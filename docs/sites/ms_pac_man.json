@@ -1,0 +1,258 @@
+{
+ "game": "ms_pac_man",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "irq.handler",
+   "addr": "0xB5B5",
+   "bytes": "f3f5c5d5e5dd",
+   "mask": "ffffffffffff",
+   "note": "the IM 2 handler that runs the whole play frame with DI (vector table 0xB400-0xB500 all 0xB5, I = 0xB4): DI / PUSH AF / PUSH BC / PUSH DE / PUSH HL / PUSH IX. Not patched"
+  },
+  {
+   "name": "irq.vector",
+   "addr": "0xB4FC",
+   "kind": "data",
+   "bytes": "b5b5b5b5b5",
+   "mask": "ffffffffff",
+   "note": "the end of the IM 2 vector table (I*256+0xFF and +0x100 read 0xB5B5); the build never writes it"
+  },
+  {
+   "name": "local.irq.setup",
+   "addr": "0xB614",
+   "kind": "data",
+   "bytes": "3eb4ed47ed5ec9",
+   "mask": "ffffffffffffff",
+   "note": "LD A,0xB4 / LD I,A / IM 2 / RET (callers 0xC270, 0xE0B4): play starts in IM 2. Not patched"
+  },
+  {
+   "name": "local.irq.mode",
+   "addr": "0xB5C4",
+   "kind": "data",
+   "bytes": "3affb3fe00c252d4",
+   "mask": "ffffffffffffffff",
+   "note": "LD A,(mode) / CP 0 / JP NZ,alt frame: mode 0 runs the play draw loop, any other mode runs local.alt.frame. Not patched"
+  },
+  {
+   "name": "local.draw.head",
+   "addr": "0xB5D2",
+   "bytes": "c5dd7e06fe00",
+   "mask": "ffffffffffff",
+   "note": "the figure draw loop head: PUSH BC / LD A,(IX+6) / CP 0 (then CALL NZ,plotter). e_draw jumps back here while figures are left"
+  },
+  {
+   "name": "local.draw.tail",
+   "addr": "0xB5E6",
+   "bytes": "10ea0606",
+   "mask": "ffffffff",
+   "note": "DJNZ draw head / LD B,6 (the move loop count). Patched: JP e_draw (3 bytes; 0xB5E9 keeps its byte, never run); no jump target inside. e_draw loops back to the head while B is not 0, after the last figure commits all 6 records as sprites, then LD B,6 and on to local.move.head"
+  },
+  {
+   "name": "local.move.head",
+   "addr": "0xB5EA",
+   "bytes": "c5dd7e06fe00",
+   "mask": "ffffffffffff",
+   "note": "the figure move loop head (PUSH BC / LD A,(IX+6) / CP 0, then CALL NZ,0xB61B): the R reads 0xBAC7..0xBAF2 run inside it. e_draw continues here"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xBC79",
+   "bytes": "dd6e14dd6615",
+   "mask": "ffffffffffff",
+   "note": "the one figure plotter (single caller 0xB5D8 CALL NZ): LD L,(IX+20) / LD H,(IX+21). Not patched: the ULA keeps every figure"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0xBC52",
+   "bytes": "7713247c",
+   "mask": "ffffffff",
+   "note": "a pixel store of the plotter's erase-and-redraw helper: LD (HL),A / INC DE / INC H / LD A,H. Not patched"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0xB300",
+   "note": "6 figure records of 32 bytes, 0xB300-0xB3BF: +6 active, +7/8 new graphic (column-major, 8 rows a column), +9 colour attribute, +18/19 new screen address, +23 flags, +24 third column when not 0"
+  },
+  {
+   "name": "local.figure.first",
+   "kind": "value",
+   "value": "0xB3A0",
+   "note": "the record the draw loop takes first (then 32 lower each time, 0xB300 last, drawn on top)"
+  },
+  {
+   "name": "local.maze.build",
+   "addr": "0xB790",
+   "bytes": "210065d5e5",
+   "mask": "ffffffffff",
+   "note": "builds a maze into the copy at 0x6500 and copies it to the screen (entries 0xB7D4/0xB7DB/0xB7E2/0xB7E9 give maps 0x8000/0x8600/0x8C00/0x9200; also called from 0xD7B0.., 0xDEF8, 0xDF57): LD HL,0x6500 / PUSH DE / PUSH HL. Patched: JP e_maze (every figure sprite off, then the displaced LD HL)"
+  },
+  {
+   "name": "local.maze.copy",
+   "kind": "value",
+   "value": "0x6500",
+   "note": "the maze copy (screen layout, 0x1AE0 bytes): the plotter ORs it back under each figure (0xBC4A, screen + 0x2500)"
+  },
+  {
+   "name": "local.maze.body",
+   "addr": "0xB793",
+   "bytes": "d5e521009e",
+   "mask": "ffffffffff",
+   "note": "the maze builder after its LD HL: PUSH DE / PUSH HL / LD HL,0x9E00. e_maze continues here (also the target of the two JR NZ at 0xB7B5, 0xB7BD)"
+  },
+  {
+   "name": "local.maze.fourth",
+   "addr": "0xB7EC",
+   "kind": "data",
+   "bytes": "cd90b7c9",
+   "mask": "ffffffff",
+   "note": "the fourth maze's call (open call 0xB7EC; 0xB7E9 LD DE,0x9200 before it, entry 0xB7E9 called from 0xCF88, 0xCFE5): CALL maze build / RET. Covered by the hook at local.maze.build (same routine, map in DE)"
+  },
+  {
+   "name": "local.alt.frame",
+   "bank": 0,
+   "addr": "0xD452",
+   "bytes": "dd2100b33a",
+   "mask": "ffffffffff",
+   "note": "the handler's other mode (mode not 0: between-play animations): LD IX,0xB300 / LD A,(mode). Patched: JP e_alt (every figure sprite off, then the displaced LD IX); 0xD455 keeps its byte, never run"
+  },
+  {
+   "name": "local.alt.body",
+   "bank": 0,
+   "addr": "0xD456",
+   "bytes": "3affb3fe02",
+   "mask": "ffffffffff",
+   "note": "the other mode after its LD IX: LD A,(mode) / CP 2. e_alt continues here"
+  },
+  {
+   "name": "local.freeze.ghost",
+   "bank": 0,
+   "addr": "0xCA44",
+   "bytes": "ddcb17d6",
+   "mask": "ffffffff",
+   "note": "the ghost-eaten freeze (0xCA36 DI; the ghost and Ms. Pac-Man erased by 0xCC5C, points shown, beeper with interrupts off, no handler): SET 2,(IX+23). Patched: JP e_ghost (every figure sprite off, the ULA shows bank 5 until the next commit); 0xCA47 keeps its byte, never run alone"
+  },
+  {
+   "name": "local.freeze.ghost.body",
+   "bank": 0,
+   "addr": "0xCA48",
+   "bytes": "2140acdd",
+   "mask": "ffffffff",
+   "note": "after SET 2,(IX+23): LD HL,0xAC40. e_ghost continues here"
+  },
+  {
+   "name": "local.freeze.death",
+   "bank": 0,
+   "addr": "0xCBD5",
+   "bytes": "3aeab3cb",
+   "mask": "ffffffff",
+   "note": "the death sequence (0xCBD4 DI; the death animation drawn on the ULA with interrupts off, no handler): LD A,(0xB3EA). Patched: JP e_death (sprites off, bank 5 shown)"
+  },
+  {
+   "name": "local.freeze.death.body",
+   "bank": 0,
+   "addr": "0xCBD8",
+   "bytes": "cb57204d",
+   "mask": "ffffffff",
+   "note": "after LD A,(0xB3EA): BIT 2,A. e_death continues here"
+  },
+  {
+   "name": "local.freeze.fruit",
+   "bank": 0,
+   "addr": "0xCD94",
+   "bytes": "dd360600",
+   "mask": "ffffffff",
+   "note": "the fruit-eaten freeze (0xCD93 DI): LD (IX+6),0. Patched: JP e_fruit (sprites off, bank 5 shown); 0xCD97 keeps its byte, never run alone"
+  },
+  {
+   "name": "local.freeze.fruit.body",
+   "bank": 0,
+   "addr": "0xCD98",
+   "bytes": "21000022",
+   "mask": "ffffffff",
+   "note": "after LD (IX+6),0: LD HL,0. e_fruit continues here"
+  },
+  {
+   "name": "local.freeze.flash",
+   "bank": 0,
+   "addr": "0xD138",
+   "bytes": "11005821",
+   "mask": "ffffffff",
+   "note": "the level-end maze flash (0xD132, three passes over the attributes, no handler): LD DE,0x5800 at the pass head (DJNZ 0xD137 comes back before it). Patched: JP e_flash (sprites off, bank 5 shown)"
+  },
+  {
+   "name": "local.freeze.flash.body",
+   "bank": 0,
+   "addr": "0xD13B",
+   "bytes": "21e05a1a",
+   "mask": "ffffffff",
+   "note": "after LD DE,0x5800: LD HL,0x5AE0. e_flash continues here"
+  },
+  {
+   "name": "local.delay.text_a",
+   "bank": 0,
+   "addr": "0xCEC8",
+   "bytes": "cd23c3cd",
+   "mask": "ffffffff",
+   "note": "the delay after the between-levels text (0xCEC1 DI, 0xCEC5 CALL 0xC45B draws it on the ULA; no handler): CALL 0xC323 (3 x 65535 loop). Patched: JP e_text_a (sprites off, bank 5 shown), which pushes 0xCECB and jumps to the delay"
+  },
+  {
+   "name": "local.delay.text_b",
+   "bank": 0,
+   "addr": "0xCFCB",
+   "bytes": "cd23c3cd",
+   "mask": "ffffffff",
+   "note": "the delay after the level-start text (0xCFC7 DI, 0xCFC8 CALL 0xC45B): CALL 0xC323. Patched: JP e_text_b (sprites off, bank 5 shown), pushes 0xCFCE, jumps to the delay"
+  },
+  {
+   "name": "local.delay.maze4",
+   "bank": 0,
+   "addr": "0xCEE8",
+   "bytes": "cd23c3dd",
+   "mask": "ffffffff",
+   "note": "the delay after 0xCEE5 CALL 0xB7F0 (a maze drawn with interrupts off): CALL 0xC323. Patched: JP e_maze4 (sprites off, bank 5 shown), pushes 0xCEEB, jumps to the delay"
+  },
+  {
+   "name": "local.delay.pause",
+   "bank": 0,
+   "addr": "0xD3D0",
+   "bytes": "cd23c3af",
+   "mask": "ffffffff",
+   "note": "the delay after 0xD3CF DI: CALL 0xC323. Patched: JP e_pause (sprites off, bank 5 shown), pushes 0xD3D3, jumps to the delay"
+  },
+  {
+   "name": "local.delay.flash0",
+   "bank": 0,
+   "addr": "0xD132",
+   "bytes": "0603cd61d1",
+   "mask": "ffffffffff",
+   "note": "the level-end flash entry (CALL target of 0xCF39, 0xCF49, 0xCFE2): LD B,3 / CALL 0xD161 (the first wait before e_flash). Patched: JP e_flash0 (sprites off, bank 5 shown), LD B,3, pushes 0xD137, jumps to the wait; 0xD134 is never a jump target"
+  },
+  {
+   "name": "local.delay.body",
+   "bank": 0,
+   "addr": "0xC323",
+   "bytes": "060321ffff",
+   "mask": "ffffffffff",
+   "note": "the delay routine: LD B,3 / LD HL,0xFFFF / DEC HL loop / DJNZ 0xC325. Never hooked (0xC325 is the DJNZ target inside a JP's bytes); the delay hooks continue here with their caller's return address pushed"
+  },
+  {
+   "name": "local.delay.flash.wait",
+   "bank": 0,
+   "addr": "0xD161",
+   "bytes": "2100c02b",
+   "mask": "ffffffff",
+   "note": "the flash wait: LD HL,0xC000 / DEC HL loop / RET. e_flash0 continues here with 0xD137 pushed"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0x5B00",
+   "kind": "data",
+   "bytes": "00000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the printer buffer, zero and never used by the game (survey): the start-up tail goes here"
+  }
+ ]
+}
