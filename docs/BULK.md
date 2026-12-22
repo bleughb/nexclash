@@ -172,9 +172,10 @@ under each figure at run time, so figures flickered colour as they moved:
   bright B: <who>, YYYY-MM-DD, "<their words>"`; `game ink N` only offers the game's own as the option `Player in game colour`, which B2 requires). A1 shows them the choice as a picture. `python
   tools/runner.py -d FOLDER player` draws frames with their pixel scale, from the run's recording or, with none (or `--keys`), from
   the snapshot played with the start keys and moves; pick one where the figure the keys move stands clear of others and of
-  detail, run it again with `FRAME X,Y` (a point on it) and copy the `- Player figure: frame N,
-  X0,Y0-X1,Y1: <evidence>` line it prints. `check` then makes `design/player_colours.png` in the run folder (never committed):
-  the whole player and nothing else is in the new colour, or take another frame. `not told: <why>` only where the frames do not
+  detail, run it again with `FRAME X,Y` (a point on its middle) and copy the `- Player figure: frame N,
+  X0,Y0-X1,Y1: <evidence>` line it prints (a player who stays put over a scrolling view too: a frame with a plain part behind
+  him). `check` then makes `design/player_colours.png` in the run folder (never committed), the outline as the notes give it:
+  look at it, the whole player and nothing else is in the new colour, or take another frame. `not told: <why>` only where the frames do not
   show who the player is, or there is no recording and the start keys are not known; the colour is then asked in words. In bulk the answers' `Player colour:` key, else dark white, never a question. Two players: each its own fixed colour, player 1 the
   chosen one (the toolkit's default, not the owner's words). Each other figure type gets one colour. A figure follows varying colours only
   where the game itself writes that figure's own colours: `- Figure colours: game: <figure>, <figure>: <evidence>`: it covers those figures only (`by type: <evidence>` where
