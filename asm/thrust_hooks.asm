@@ -309,7 +309,8 @@ measure: ld a,2
         jr nz,.top
         ei                      ; no line counter
         ret
-.go:    nextreg 0x07,0
+.go:    ld a,(V_SPD)            ; 3.5 MHz
+        nextreg 0x07,a
         ld hl,HW_SCREEN
         ld d,h
         ld e,l
