@@ -2238,6 +2238,24 @@ COLOUR_RULE_STEP = ('the notes\' `- Default 4:` line keeps the owner\'s colour r
                     'never read from the screen at run time (docs/BULK.md "Figure colours, outlines and items")')
 
 
+FIGURE_LINES_STEP = ('the Patch plan answers `- See-through effect:`, `- Player colour:` and `- Figure outline:`; `- Figure mask:` lines are '
+                     'readable (docs/BULK.md; a route with no sprites: none)')
+FIGURE_LINES_B2 = ('the figure lines of the Patch plan are readable and the build has the option they promise (`- See-through effect: '
+                   'yes` -> `Original see-through` in FOLDER/out/NAME_outputs.json "toggles")')
+
+
+def _figure_lines(ctx):
+    return trialchecks.figure_lines_problem(_notes(ctx) or '')
+
+
+def _figure_lines_built(ctx):
+    """B2, on the verify run's build: a notes line or a missing option is a fix, no attempt counted."""
+    if ctx.get('preview'):
+        return None
+    import marks
+    return trialchecks.figure_lines_problem(_notes(ctx) or '', marks.b2_facts(ctx['rundir'], '')['toggles'])
+
+
 def _colour_rule(ctx):
     return bulkmode.default4_problem(_notes(ctx) or '')
 
@@ -2250,6 +2268,7 @@ def a1(ctx):
             Step('each routine the design relies on has a `Routine ADDR: role. Evidence: ADDR instruction` line that matches the snapshot', fn=_a1_routines),
             Step(RECORDING_STEP, fn=_recording),
             Step(COLOUR_RULE_STEP, fn=_colour_rule),
+            Step(FIGURE_LINES_STEP, fn=_figure_lines),
             Step('bulk: the standing answers cover every question this design raises (`Design asks:`, `Question:` lines), recorded as '
                  '`Approved by standing answers of DATE (sha256 ...)`; else the game parks with the question (exit 4, FOLDER/QUESTIONS.md)',
                  fn=_a1_standing) if bulk else
@@ -2479,6 +2498,7 @@ def b2(ctx):
              % NEGATIVES_NEEDED, fn=lambda c: _negatives(c, NEGATIVES_NEEDED)),
         Step('FOLDER/out gets the verify run\'s build (this checkout\'s, its MD5s the record\'s): the steps below never use an older '
              'build (B1\'s)', fn=_b2_out),
+        Step(FIGURE_LINES_B2, fn=_figure_lines_built),
         Step(DRY_STEP + ', on that build', fn=lambda c: _b2_dry(c, build=True)),
         Step('pace report (a report, never a fail): passes in the same frames, original against converted, CPU speed switches counted; '
              'with a deficit a correction plan (FOLDER/pace/PACE.txt)', fn=_b2_pace),
