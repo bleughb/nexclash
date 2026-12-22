@@ -8,9 +8,9 @@ Stage: B2 (verify, look, beta release). Inputs: zombie_calavera_prologue.z80 md5
 ## Snapshot and start (0b)
 48K; PC 59658 (0xE90A); IM 1, DI, I = 0x3F; up to 0 bytes below the interrupted SP; border 0. Plain: zombie_calavera_prologue.nex: FAILED: 48K block is too short (19223 bytes); simulated boot: not run. The user tests it on the Next with the stage-1 question.
 - Recording proof: 110/133 chunks of Zombie Calavera Prologue (2010)(Ubhres Productions)(ES)(en).tzx in the recording's start RAM (83%; needs 64): proved, the recording holds the file to process
-- Pace start: 5-64:1; 110-149:SPACE; 190-229:SPACE; 270-309:SPACE; 350-389:SPACE
+- Pace start: 5-64:1
 - Pace keys: P,Q
-- Pace pass: 0xDFBC
+- Pace pass: 0xBE66
 - Start keys tested (toolkit simulator, screens seen): title menu `1` (keyboard), SPACE through the intro, then P right (player moves), Q with it in the dry run; the recording uses SPACE, O, P, Q.
 - Snapshot format: the recording's start state is SZX (MFCE block warning); the plain conversion fails on it ("48K block is too short"): convert to .z80 with SkoolKit before A1/B1 (known toolkit fault, ROM path check reads .szx as .z80).
 
@@ -65,9 +65,9 @@ Clash: none measured (0.2% of frames): black silhouettes on blue paper; gain is 
 - Blanked graphics alone (first test, 354 passes from frame 1810): registers and memory equal to the original, the time equal to the T-state (63,934,444 T each).
 - Verify: the build's machine runs in step with the original on the original's port reads; after every redraw of play all registers (R included), all memory (blanked graphics and the redraw's own cell work bytes 0xDFB3-0xDFBA apart) and every screen pixel agree, the missing ink exactly the sprites' figure pixels.
 - Callers over the whole recording (53,148 frames): redraw 0xDFAF from 0xC257 19,853 times, 0xB89F 33, 0x91D8 1, 0xBE1B 1, 0x9360 never (the game over text: its hook is unit-tested only); wipe 0x8EA0 2, picture 0x6C6A 2; the game runs no LD A,R and no LD R,A.
-- Pace, simulator: 0.971 over the divergence check's strict windows (three enemies and the player on screen), about 0.985 over the pace run. Emulator, 100 updates with the game state equal: 0.983, quietest third 0.980, busiest 0.986; past update 112 the two runs play different games and the meter says nothing.
-- Divergence (610 passes): every difference that is not timing is in 0xDFB3-0xDFBA, the eight bytes the redraw composes one cell in; it writes all eight (0xE098-0xE0A7) before it reads them (0xE1D0-0xE1EC), and nothing else reads them. They hold figure pixels in the original and none in the build, by design.
-- Start keys: the title tune is played by the processor and polls the keys between notes, so a 5-frame press of 1 is missed on the emulator; 60 frames reach play.
+- Pace, simulator: 0.986 over the divergence check's strict windows and over the pace run (start key 1, pass 0xBE66); whole recording 50.1 million of 3,568.6 million T: 1.4 percent, worst hook 7,189 T. Emulator, 100 updates with the game state equal: 0.983, quietest third 0.980, busiest 0.986; past update 112 the two runs play different games and the meter says nothing.
+- Divergence (621 passes): every difference that is not timing is in 0xDFB3-0xDFBA, the eight bytes the redraw composes one cell in; it writes all eight (0xE098-0xE0A7) before it reads them (0xE1D0-0xE1EC), and nothing else reads them. They hold figure pixels in the original and none in the build, by design.
+- Start keys: the title tune is played by the processor and polls the keys between notes, so a 5-frame press of 1 is missed on the emulator; 60 frames reach play. The key 1 alone starts play: later SPACE presses fall in play at frames that meet the two builds in other passes (look item e, a falling player a few lines apart), so none are sent.
 - Untouched areas, whole recording (53,148 frames): 0x5B00-0x61F7 (start-up tail at 0x5B00, 53 bytes) and ROM 0x3800-0x3D00 (hooks 0x386E-0x3A5D).
 
 ## Design changes

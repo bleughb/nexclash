@@ -122,6 +122,13 @@
    "bytes": "210100393600",
    "mask": "ffffffffffff",
    "note": "LD HL,1 right after the game over text's redraw call 0x9360. Patched: CALL e_text, as above"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xE38C",
+   "bytes": "7ce60eca12e40a6f",
+   "mask": "ffffffffffffffff",
+   "note": "the library's figure cell drawer (OR of one figure's cell into the work bytes); unpatched: the blanked graphics make it draw nothing, for every caller"
   }
  ]
 }
