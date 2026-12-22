@@ -1566,18 +1566,18 @@ def look_owed(text):
 
 
 def owner_look_state(notes, run):
-    """-> ('none' | 'ok' | 'failed', the owner's Look text). A failing look already sent back to B2 (RUN.json
-    `owner_look_used`) is 'none': the owner looks again at the new build."""
-    look = bulkmode.owner_look(notes, approved_ok)
+    """-> ('none' | 'ok' | 'failed' | 'ask', the owner's Look text). 'ask': the text has no verdict (bulkmode.look_verdict). A failing
+    look already sent back to B2 (RUN.json `owner_look_used`) is 'none': the owner looks again at the new build."""
+    look = bulkmode.last_look(notes, approved_ok)
     if not look or look in ((run or {}).get('owner_look_used') or []):
         return 'none', look
-    return ('failed' if bulkmode.owner_look_failed(look) else 'ok'), look
+    return {'pass': 'ok', 'fail': 'failed', None: 'ask'}[bulkmode.look_verdict(look)], look
 
 
 def _owner_gate(folder, run, stages):
     """Bulk B3 (the optional upgrade past a beta release) starts only after the owner's own look: A0-B2 run on their own with
     the agent-judged look; B3 waits.
-    -> None (go on), or (exit status, text). No look: WAITING (not a park, not a fail, no attempt; an orchestrator moves on).
+    -> None (go on), or (exit status, text). No look, or one with no verdict: WAITING (not a park, not a fail, no attempt; an orchestrator moves on).
     A failing look: back to B2 with the owner's words as the reason (journaled), then B2 runs again. Single mode has only
     that half: B2 asked for the look already, but the user may write a failing one before the hand-in."""
     if run.get('stage') != 'B3' or run.get('parked'):
@@ -1589,7 +1589,10 @@ def _owner_gate(folder, run, stages):
     state, look = owner_look_state(notes, run)
     if run.get('mode') != 'bulk':
         look = _note_line(notes, 'Look')
-        state = 'failed' if approved_ok(look) and bulkmode.owner_look_failed(look) else 'ok'
+        state = {'fail': 'failed', None: 'ask'}.get(bulkmode.look_verdict(look), 'ok') if approved_ok(look) else 'ok'
+        if state == 'ask':
+            journal(folder, run, 'check', 2, line='the look has no verdict', stage='B3', attempt=0, result='NEEDS HUMAN')
+            return 2, 'NEEDS HUMAN B3: ' + bulkmode.no_verdict(look)
     if state == 'ok':
         return None
     if state == 'failed':
@@ -1606,8 +1609,9 @@ def _owner_gate(folder, run, stages):
     journal(folder, run, 'wait', WAITING, line='waiting for the owner\'s look', stage='B3', attempt=0, result='WAITING')
     return WAITING, ('WAITING B3: waiting for the owner\'s look: %s. B2 passed on the agent-judged look (a beta release needs no '
                      'more); B3, the optional upgrade to the full-recording proof, starts when games/%s.md '
-                     'has their `- Look: YYYY-MM-DD, <their words>` line (words that start with "fail", "no" or "wrong" send the run back '
-                     'to B2). Not a park, not a fail, no attempt: move on to another game.' % (', '.join(pics), run['game']))
+                     'has their %s line (`fail:` sends the run back to B2). Not a park, not a fail, no attempt: move on to another '
+                     'game. %s.' % (', '.join(pics), run['game'], bulkmode.LOOK_FORM,
+                                    bulkmode.no_verdict(look) if state == 'ask' else bulkmode.LOOK_ASK))
 
 
 def _look_owed_gate(ctx):
@@ -1615,12 +1619,12 @@ def _look_owed_gate(ctx):
         return None
     if look_owed(_notes(ctx) or ''):
         raise Need('look owed: B2 passed on the automatic picture checks of a bulk run; nothing is handed in or stamped before the '
-                   'owner looks. Show them %s (or a `batch-report` gallery); write their answer as `- Look: YYYY-MM-DD, <their words>` '
-                   'in games/%s.md. Never answer for them' % (os.path.join(ctx['rundir'], 'look'), ctx['slug']))
+                   'owner looks. Show them %s (or a `batch-report` gallery); write their answer as %s '
+                   'in games/%s.md. %s' % (os.path.join(ctx['rundir'], 'look'), bulkmode.LOOK_FORM, ctx['slug'], bulkmode.LOOK_ASK))
     return None
 
 
-LOOK_OWED_STEP = 'no look owed: a bulk game\'s B2 look needs the owner\'s `- Look:` line before the hand-in or stamp (exit 2 until then)'
+LOOK_OWED_STEP = 'no look owed: a bulk game\'s B2 look needs the owner\'s passing `- Look:` line before the hand-in or stamp (exit 2 until then)'
 
 
 def _a1_branch(ctx):
@@ -2695,7 +2699,7 @@ def b2(ctx):
              'above 1.02; a report, never a fail)', fn=_b2_emu_flags)] if _bulk(ctx) is None else []) + [
         Step(PACE_FIX_STEP, fn=_b2_pace_fix),
         Step(LOOK_BULK_STEP, fn=_b2_look_bulk) if _bulk(ctx) is not None else
-        Step('the user has looked at the before / after pictures (FOLDER/look) and answered `Look: YYYY-MM-DD, <their words>` in the notes (exit 2 until then)',
+        Step('the user has looked at the before / after pictures (FOLDER/look) and answered `Look: YYYY-MM-DD, pass|fail: <their words>` in the notes (exit 2 until then)',
              fn=_b2_look)]
 
 
@@ -3107,8 +3111,8 @@ def simrun_frames(rzx):
 
 def _b2_look(ctx, make=None):
     """The user looks at a before / after picture of one recording frame (nexclash/looksbs.py) and answers in the notes as
-    `Look: YYYY-MM-DD, <their words>`. The files are made once per build (delete FOLDER/look to make them again); pictures
-    older than the build in FOLDER/out are made again. An answer that says it fails (bulkmode.owner_look_failed) is a fix for
+    `Look: YYYY-MM-DD, pass: <their words>` or `fail: ...` (one with no verdict is not counted: bulkmode.look_verdict). The files are made once per build (delete FOLDER/look to make them again); pictures
+    older than the build in FOLDER/out are made again. A failing answer is a fix for
     this run, held to the build they looked at (RUN.json `look_failed`): a new build is asked about again."""
     if ctx.get('preview'):
         return None
@@ -3116,10 +3120,13 @@ def _b2_look(ctx, make=None):
     sprites, plain = _out_nexes(ctx['rundir'])
     nexes = sprites + plain
     build, said = bulkmode._md5(nexes[0]) if nexes else None, _note_line(_notes(ctx) or '', 'Look')
-    if approved_ok(said) and not bulkmode.owner_look_failed(said):
+    verdict = bulkmode.look_verdict(said) if approved_ok(said) else 'none'
+    if verdict == 'pass':
         return None
+    if verdict is None:
+        raise Need('look: ' + bulkmode.no_verdict(said))
     old = ''
-    if approved_ok(said):                            # their failing look holds the build it was about, and passes no other
+    if verdict == 'fail':                            # their failing look holds the build it was about, and passes no other
         was = run.get('look_failed') or {}
         if was.get('look') != said:
             was = run['look_failed'] = {'look': said, 'build': run.get('look_asked') or build}
@@ -3151,13 +3158,13 @@ def _b2_look(ctx, make=None):
     if run.get('look_asked') != build:
         run['look_asked'] = build                    # the build these pictures show: a failing answer is about it
         save(ctx['rundir'], run)
-    ask = 'Ask the user: "same scenery, figures and colours? what differs?"'
-    note = 'Write their answer as `- Look: YYYY-MM-DD, <their words>` in games/%s.md. Never answer for them.%s' % (ctx['slug'], old)
+    ask = 'Ask the user: "same scenery, figures and colours? what differs? pass or fail?"'
+    note = 'Write their answer as %s in games/%s.md. %s. Never answer for them.%s' % (bulkmode.LOOK_FORM, ctx['slug'], bulkmode.LOOK_ASK, old)
     if pairs:
         raise Need('look: %s flips between the original (before) and the build (after); the two PNGs beside it are the same pair. %s %s'
                    % (pairs[0], ask, note))
     raise Need('look: only the before picture exists (%s; %s: the after one needs an emulator). Ask the user to run %s in an emulator and '
-               'compare it with that picture: "same scenery, figures and colours? what differs?" %s' % (
+               'compare it with that picture: "same scenery, figures and colours? what differs? pass or fail?" %s' % (
                    (glob.glob(os.path.join(out, '*_before.png')) or [out])[0], why or 'no emulator',
                    nexes[0] if nexes else 'FOLDER/out/*.nex', note))
 
@@ -6282,7 +6289,12 @@ def selfcheck_bulk():
         save(rd, dict(load(rd), stage='B3'))
         with contextlib.redirect_stdout(io.StringIO()):
             w4 = main(['-d', rd, 'next'], stages=b3s)
-        open(notes, 'a', encoding='utf-8').write('- Look: 2026-12-22, same rooms, figures solid and in front\n')
+        open(notes, 'a', encoding='utf-8').write('- Look: 2026-12-22, better, the front one still looks thin\n')
+        with contextlib.redirect_stdout(io.StringIO()) as so:
+            w4b = main(['-d', rd, 'check', '--timeout', '60'], stages=b3s)
+        want(w4b == WAITING and load(rd)['stage'] == 'B3' and 'pass or fail?' in so.getvalue() and 'still looks thin' in so.getvalue(),
+             'B3 owner gate: a look with no verdict: %r %s' % (w4b, so.getvalue()[-300:]))
+        open(notes, 'a', encoding='utf-8').write('- Look: 2026-12-22, pass: same rooms, figures solid and in front\n')
         with contextlib.redirect_stdout(io.StringIO()):
             w5 = main(['-d', rd, 'next'], stages=b3s)
         save(rd, dict(load(rd), mode='single', stage='B3'))
@@ -7347,7 +7359,9 @@ def selfcheck_path():
             raise RuntimeError('no emulator found')
         msg = need(lambda c: _b2_look(c, broken), lk) or ''
         want('NEED' in msg and 'only the before' in msg and 'no emulator found' in msg, 'B2 look: a missing emulator did not say so (%s)' % msg[:80])
-        for ans, ok in (('- Look: YYYY-MM-DD, <their words>', False), ('- Look: looks fine', False), ('- Look: 2026-12-16, same scenery, fighters darker', True)):
+        for ans, ok in (('- Look: YYYY-MM-DD, <their words>', False), ('- Look: looks fine', False), ('- Look: 2026-12-16, same scenery, fighters darker', True),
+                        ('- Look: 2026-12-22, plays well, but his coat changes shade', False), ('- Look: 2026-12-22, the borders are heavy', False),
+                        ('- Look: 2026-12-22, pass: plays well, but his coat changes shade', True)):
             open(notes, 'w').write('# Zed\n' + ans + '\n')
             want((need(lambda c: _b2_look(c, broken), lk) is None) == ok, 'B2 look: %r judged wrong' % ans)
         # a failing answer is a fix, never a pass; a new build is asked about again with the old line still there, and passes on
@@ -7365,11 +7379,12 @@ def selfcheck_path():
         want(['NEED' in x for x in r_] == [True, False, False, True, True, False, False] and all('he flickers' in x for x in r_[1:5])
              and 'replace the line' in r_[3] and 'still flickers' in r_[5] and r_[6] == '', 'B2 look: a failing answer: %r' % [x[:90] for x in r_])
         shutil.rmtree(os.path.join(t, 'F', 'out'))
-        for said_, code_ in (('16, fail: he flickers', 1), ('16, same scenery', None)):
+        for said_, code_ in (('16, fail: he flickers', 1), ('16, same scenery', None), ('23, good, but he flickers', 2), ('23, pass: good', None)):
             open(notes, 'w').write('# Zed\n- Look: 2026-12-%s\n' % said_)
             save(lk['rundir'], dict(lk['run'], stage='B3', attempts={}, fails={}, passed={'B2': 'x'}, parked=None, once={}, pending=None))
             g_ = _owner_gate(lk['rundir'], load(lk['rundir']), STAGES)
-            want((g_ and g_[0]) == code_ and load(lk['rundir'])['stage'] == ('B2' if code_ else 'B3'), 'single B3, look %r: %r' % (said_, g_))
+            want((g_ and g_[0]) == code_ and load(lk['rundir'])['stage'] == ('B2' if code_ == 1 else 'B3')
+                 and (code_ != 2 or 'pass or fail?' in g_[1]), 'single B3, look %r: %r' % (said_, g_))
         # B2 pace: a report, never a fail; the notes' and the machine player's start keys reach it; kept until the build changes
         pc_calls = []
 

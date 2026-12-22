@@ -251,7 +251,7 @@ def put_player_colour(notes, answers, offered=()):
 
 
 def owed_line(date, summary):
-    return '- %s: %s, %s; the owner\'s `- Look: YYYY-MM-DD, <their words>` line clears it' % (OWED, date, summary)
+    return '- %s: %s, %s; the owner\'s `- Look: YYYY-MM-DD, pass: <their words>` line clears it' % (OWED, date, summary)
 
 
 def put_owed(notes, line):
@@ -302,24 +302,54 @@ def put_revisit(notes, line):
 OWNER_FAIL = re.compile(r'(?i)^\W*(?:fail(?:s|ed)?|no\b(?!\s+(?:(?:visible|real|other|more) )?(?:action|change|issue|problem|fault|difference|complaint)s?\b)|not (?:ok|right|correct|good)|wrong|redo|back to b2)')
 
 
+LOOK_RULE = '2026-12-22'       # answers from this day carry a verdict; an older one is read by its first words, as it was
+LOOK_VERDICT = re.compile(r'(?i)^\W*(pass|fail)\s*:\s*\S')
+LOOK_FORM = '`- Look: YYYY-MM-DD, pass: <their words>` (or `fail: <their words>`)'
+LOOK_ASK = ('The verdict is theirs: with none given, or praise with a complaint in it ("good, but ..."), ask them "pass or fail?"; never decide '
+            'it for them')
+
+
+def _look_words(look):
+    return re.sub(r'^\s*\d{4}-\d\d-\d\d\W*', '', look or '')
+
+
+def last_look(notes, answer_ok):
+    """The last `- Look:` value that is a dated answer (answer_ok) and not agent-judged, with a verdict or without, else ''."""
+    return next((v for v in reversed(fields(notes, 'Look')) if answer_ok(v) and not agent_judged(v)), '')
+
+
+def look_verdict(look):
+    """'pass', 'fail' or None (their words carry no verdict: not counted, and no pass; the user is asked). Their own word, not a guess from
+    the words: complaints that begin with praise, or name no fault word, were read as a pass."""
+    m = LOOK_VERDICT.match(_look_words(look))
+    if m:
+        return m.group(1).lower()
+    if (look or '').strip()[:10] < LOOK_RULE:
+        return 'fail' if OWNER_FAIL.match(_look_words(look)) else 'pass'
+    return None
+
+
+def no_verdict(look):
+    """What to do about an answer with no verdict."""
+    return 'the `- Look:` answer "%s" says neither pass nor fail, so it is not counted. Write it as %s. %s' % (look, LOOK_FORM, LOOK_ASK)
+
+
 def owner_look(notes, answer_ok):
-    """The owner's own look: the last `- Look:` value that is a dated answer (answer_ok) and not agent-judged, else ''."""
-    got = ''
-    for v in fields(notes, 'Look'):
-        if answer_ok(v) and not agent_judged(v):
-            got = v
-    return got
+    """The owner's own look where it counts: last_look(), or '' when that has no verdict (the day the rule came in apart: the rule
+    stamp of tools/marks.py reads that day's answers by their words; the stage gates do not, look_verdict())."""
+    got = last_look(notes, answer_ok)
+    return '' if look_verdict(got) is None and got[:10] > LOOK_RULE else got
 
 
 def owner_look_failed(look):
-    """The owner's look says the build fails: their words (after the date) start with fail, no, not ok, wrong or redo."""
-    return bool(OWNER_FAIL.match(re.sub(r'^\s*\d{4}-\d\d-\d\d\W*', '', look or '')))
+    """The owner's look says the build fails: `fail:`; an answer with no verdict by its first words (fail, no, not ok, wrong, redo)."""
+    return (look_verdict(look) or ('fail' if OWNER_FAIL.match(_look_words(look)) else 'pass')) == 'fail'
 
 
 def look_owed(notes, answer_ok):
-    """True when the notes mark the look as owed and hold no dated `- Look:` answer of the owner."""
-    look = owner_look(notes, answer_ok)          # an agent-judged look is no owner look; a failing owner look clears nothing
-    return bool(field(notes, OWED)) and not (look and not owner_look_failed(look))
+    """True when the notes mark the look as owed and hold no passing `- Look:` answer of the owner."""
+    look = last_look(notes, answer_ok)           # an agent-judged look is no owner look; a failing one, or no verdict, clears nothing
+    return bool(field(notes, OWED)) and not (look and look_verdict(look) == 'pass')
 
 
 # --- the automatic picture checks (B2, bulk) -------------------------------------------------------------------------
@@ -1616,7 +1646,7 @@ MOMENT = 'Look moment'
 
 def agent_look_line(date, items, moments, pace_text, na=()):
     """`- Look: agent-judged DATE, ...; defer-to-owner`: below an owner look (as a machine recording is below a human one); the
-    owner's own `- Look: YYYY-MM-DD, <words>` line later overturns or confirms it. na: items not applicable (no-sprite route)."""
+    owner's own `- Look: YYYY-MM-DD, pass|fail: <words>` line later overturns or confirms it. na: items not applicable (no-sprite route)."""
     unsure = items.not_judged(na) if isinstance(items, Items) else {}
     return '- Look: %s %s, checklist a-%s passed (%s)%s%s; %d moments, %s; %s (the owner may overturn it)' % (
         AGENT, date, LOOK_ITEMS[-1][0], ', '.join(k for k, _ in LOOK_ITEMS if not items.get(k) and k not in na),
@@ -2418,7 +2448,7 @@ def gallery_html(rows, base):
            'body{font-family:sans-serif;margin:1em}section{margin:1.5em 0}img{image-rendering:pixelated;width:384px;margin:2px}'
            '.parked{color:#a00}.pass{color:#060}</style></head><body><h1>Batch look</h1>'
            '<p>Before (left: the plain build, or the original) and after (right: the sprite build), the same moments and keys. '
-           'Answer per game in its notes: <code>- Look: YYYY-MM-DD, &lt;your words&gt;</code>.</p>']
+           'Answer per game in its notes: <code>- Look: YYYY-MM-DD, pass: &lt;your words&gt;</code>, or <code>fail: &lt;your words&gt;</code>.</p>']
     for r in rows:
         out.append('<section><h2>%s</h2><p class="%s">%s at %s: %s%s</p>' % (
             html.escape(r['game']), 'pass' if r['state'] == 'pass' else 'parked', html.escape(r['state']), html.escape(str(r['stage'])),
@@ -2770,6 +2800,21 @@ def selfcheck():
     want([owner_look_failed('2026-12-22, ' + w) for w in ('fail: he flickers', 'no, wrong colours', 'no difference', 'no visible differences',
                                                           'nothing differs', 'wrong colour', 'fine')] == [True, True, False, False, False, True, False],
          'a failing look judged wrong')
+    # an answer carries its verdict: complaints with praise first, or with none of the fault words, are no pass and are asked about;
+    # `pass:` and `fail:` are taken as said, whatever the words; an answer from before the rule is read as it was
+    said = ('plays nicely, but the walkers keep changing tint', 'The borders are far too heavy', 'the birds want a border', 'his jacket flickers, cure that',
+            'all fine', 'no', 'password screen is right', 'pass', 'fail:')
+    want([look_verdict('2026-12-23, ' + w) for w in said] == [None] * len(said)
+         and [look_verdict('2026-12-23, ' + v + w) for v in ('pass: ', 'Fail: ', '"fail: ') for w in said[:2]] == ['pass'] * 2 + ['fail'] * 4
+         and [look_verdict('2026-12-21, ' + w) for w in ('fine', 'no, wrong colours', 'pass: no change')] == ['pass', 'fail', 'pass'],
+         'the verdict of a look: %r' % [look_verdict('2026-12-23, ' + w) for w in said])
+    own = lambda *ws: o + ''.join('- Look: %s\n' % w for w in ws)      # noqa: E731
+    want([look_owed(own(*ws), ok) for ws in (('2026-12-23, nice, but the hats are thin',), ('2026-12-23, pass: nice',), ('2026-12-23, fail: hats',),
+                                             ('2026-12-23, pass: nice', '2026-12-24, hats again'), ('2026-12-24, hats?', '2026-12-24, pass: fine'))]
+         == [True, False, True, True, False], 'look owed with and without a verdict')
+    want(owner_look(own('2026-12-23, nice, but the hats are thin'), ok) == '' and owner_look(own('2026-12-23, pass: nice'), ok)
+         and owner_look_failed('2026-12-23, fail: hats') and not owner_look_failed('2026-12-23, pass: no hats now')
+         and 'pass or fail?' in no_verdict('x') and 'pass: &lt;your words' in gallery_html([], t), 'an answer with no verdict counted as the owner\'s look')
     # pictures: a palette match, an outline, the room sequence, the pace
     from nexclash import looksbs
     blank = bytes(6144) + bytes([0x38]) * 768
