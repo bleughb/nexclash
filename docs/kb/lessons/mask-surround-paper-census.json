@@ -12,7 +12,7 @@
   },
   {
    "game": "games/pogo.md",
-   "text": "Pogo draws its moves as XOR delta images (old pose XOR new pose in one graphic), so a list keyed by graphic never sees a figure erased; each figure's own XOR layer, the sprite built from what is left, follows it exactly (157306 draws).",
+   "text": "Beta 1 took the outline and fill per 4 pixels from the paper of the cell under them; it passed the look, then failed on a real Next: the old cell colours stayed on screen when a cube changed. Beta 2 has one fixed outline colour, black, which stands out on every cube.",
    "quote": "a figure crossing cells of different paper needs the surround per cell",
    "shown_on": "simulator"
   }

@@ -17,7 +17,7 @@
   },
   {
    "game": "games/pogo.md",
-   "text": "Beta 1 hooked the menu screens but not the clear after a lost life (0xADA7), which the recording's player hardly reaches: every sprite of the lost life stayed. A free run with one key held loses lives in 1200 frames; run one in every verify.",
+   "text": "Beta 1 hooked the menu screens but not the clear after a lost life (0xADA7), which the recording never reaches: every sprite of the lost life stayed. A free run with one key held loses lives; run one in every verify.",
    "quote": "no hook was there, so every figure of the lost life kept its layer and its sprite",
    "shown_on": "simulator"
   }
