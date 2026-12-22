@@ -241,12 +241,13 @@ def revisit_line(date, pace, source):
 
 def runs_fast(pace):
     """True for a build that runs the game faster than the original: it breaks the overall-timing rule, so it is flagged; not
-    a fail (owner, 2026-12-20: a few percent is hardly seen in 3D games, more in platformers and shoot-em-ups)."""
-    return pace is not None and round(pace, 2) > PACE_FAST
+    a fail (owner, 2026-12-20: a few percent is hardly seen in 3D games, more in platformers and shoot-em-ups). Unrounded, as the
+    minimum is."""
+    return pace is not None and pace > PACE_FAST
 
 
 def fast_line(date, pace, source):
-    return ('- %s: %s, ratio %.2f (%s) is above %.2f: the game runs faster than the original (the overall timing rule); hold it '
+    return ('- %s: %s, ratio %.4f (%s) is above %.2f: the game runs faster than the original (the overall timing rule); hold it '
             'to the original\'s time with a pace window round the code that got faster' % (FAST_KEY, date, pace, source, PACE_FAST))
 
 
@@ -326,13 +327,14 @@ def shown_colours(scr, std=None):
 DARK_WHITE = (205, 205, 205)      # Spectrum white without BRIGHT: the main player's body (owner, 2026-12-22)
 
 
-def palette_problem(before_pic, after_pic, std=None, run=None, only=None):
+def palette_problem(before_pic, after_pic, std=None, run=None, only=None, kept=(), used=None):
     """Every colour of the after picture is a Spectrum colour the original shows: in the before picture of the same moment,
     or (run: the colours shown_colours() saw on the original's screen over the whole run) at any moment of the run. A game whose
     build reaches a screen sooner shows its own HUD colour at another moment (the_sentinel B2); a colour the original never
     shows still fails. Dark white (Spectrum white, not bright) always passes: the player's fixed colour and the default
     outline colour (owner, 2026-12-22); the fault never asks for a colour read from the screen. only: the (x, y) pixels of
-    the after picture whose colours count (compared_pixels()); None: all."""
+    the after picture whose colours count (compared_pixels()); None: all. kept: colours the
+    owner kept ('#RRGGBB', colours_kept_setting()), no fault; those met go into the set `used`."""
     std = std or _std()
     have = {colour_class(tuple(c), std) for c in colours(before_pic)} | {colour_class(tuple(c), std) for c in run or ()}
     have.add(colour_class(DARK_WHITE, std))
@@ -341,7 +343,11 @@ def palette_problem(before_pic, after_pic, std=None, run=None, only=None):
     for c in sorted(got):
         k = colour_class(tuple(c), std)
         if k is None or k not in have:
-            bad.append('#%02X%02X%02X' % tuple(c))
+            t = '#%02X%02X%02X' % tuple(c)
+            if t not in kept:
+                bad.append(t)
+            elif used is not None:
+                used.add(t)
     if not bad:
         return None
     return (('after colours the original never shows over the run: %s' if run else
@@ -632,10 +638,10 @@ def _shown(scr, x, y, std=None):
 def missing_surround(after_scr, layer, std=None, before_scr=None):
     """Figures (9 or more pixels) that do not stand out where they need a surround (owner, 2026-12-22: an outline is needed
     where a figure merges into objects or other sprites; it is also on by default for single-colour sprites, not measured here). The figure's ink is its pixels in a colour other than the paper under them (a rim in
-    the paper colour is its mask surround or outline). Where the ink meets what the build shows next to it (the paper, the
+    the paper's colour counts as its surround, also when it is a fixed colour that equals the paper here). Where the ink meets what the build shows next to it (the paper, the
     scenery's ink, another sprite) in the same colour, the figure does not stand out there; more than SURROUND_MAX of its ink
-    edge so, or ink under STAND_OUT of its pixels (a black figure on black paper), fails: it needs the surround the original's
-    mask clears (in the paper colour), or with no mask an outline. Ink against a contrasting colour needs none: an outline
+    edge so, or ink under STAND_OUT of its pixels (a black figure on black paper), fails: it needs an
+    outline in one fixed colour, from the original's mask or the figure's shape. Ink against a contrasting colour needs none: an outline
     there is an NXC option, not a fault. Paper of the ink's own colour always counts; with before_scr (the original), ink or
     another sprite of the same colour counts only where the original shows another colour there (its mask kept them apart,
     a surround the build lost), not where the original touches the same colour too (its own look). Off-screen pixels are
@@ -867,6 +873,25 @@ def figure_colours_kind(notes):
     on, why = figure_colours_setting(notes)
     v = field(section(notes or '', 'Patch plan') or notes or '', FIGURE_COLOURS) or field(notes or '', FIGURE_COLOURS)
     return None if not on or why else 'game' if v.strip().lower().startswith('game') else 'by type'
+
+
+COLOURS_KEPT = 'Colours kept'
+
+
+def colours_kept_setting(notes):
+    """`- Colours kept: #RRGGBB, #RRGGBB: owner YYYY-MM-DD, "<their words>"`: colours the owner chose to keep although the original
+    never shows them. Only these exact colours, only for that fault of item f; copied from words the owner said, never written
+    for them. -> (['#RRGGBB'], 'YYYY-MM-DD, "words"', problem: a line that cannot be read excuses nothing)"""
+    import datetime
+    v = field(section(notes or '', 'Patch plan') or notes or '', COLOURS_KEPT) or field(notes or '', COLOURS_KEPT)
+    if not v:
+        return [], '', None
+    m = re.match(r'(#[0-9A-Fa-f]{6}(?:\s*,\s*#[0-9A-Fa-f]{6})*)\s*:\s*owner,?\s+(\d{4}-\d\d-\d\d)\s*,\s*["\u201c]([^"\u201c\u201d]*\w[^"\u201c\u201d]*)["\u201d]', v.strip())
+    try:
+        datetime.date(*map(int, m.group(2).split('-')))
+    except (AttributeError, ValueError):
+        return [], '', '`- %s: %s` is not read: it needs the colours, the date and the owner\'s own words (#RRGGBB, ...: owner YYYY-MM-DD, "...")' % (COLOURS_KEPT, v.strip())
+    return sorted({c.strip().upper() for c in m.group(1).split(',')}), '%s, "%s"' % (m.group(2), m.group(3).strip()), None
 
 
 def attribute_squares_setting(notes):
@@ -1253,10 +1278,11 @@ def filled_holes(shot, others=(), lines=()):
 
 
 class Items(dict):
-    """{item letter: [faults]}; .unsure: {item letter: what of it could not be judged}, said wherever the item reads "pass"."""
+    """{item letter: [faults]}; .unsure: {item letter: what of it could not be judged}, said wherever the item reads "pass";
+    .kept: the owner's kept colours that item f let through (colours_kept_setting()), '' for none."""
     def __init__(self, *a, **k):
         dict.__init__(self, *a, **k)
-        self.unsure = {}
+        self.unsure, self.kept = {}, ''
 
     def not_judged(self, na=()):
         """The items that would read "pass" with a part not judged: {letter: why} (look/bulk_look.json `not_judged`; the B2 rule
@@ -1288,7 +1314,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     item c fails an outline that is not 1 pixel, 4-neighbour, one colour (outline_problems); item f a figure shown in two colours
     over the run (figure_colour_faults; game_colours: figure_colours_kind() of the notes); item g an item coloured by attribute squares
     (attribute_squares; squares_kept: `- Attribute squares: kept`). notes_text: the game's notes; their `- Figure mask:` lines
-    settle gaps for items c and h (figure_mask_setting())."""
+    settle gaps for items c and h (figure_mask_setting()), their `- Colours kept:` line item f (colours_kept_setting())."""
     items, lines, notes = Items((k, []) for k, _ in LOOK_ITEMS), [], []
     if not shots:
         items['a'].append('no moment was captured')
@@ -1317,21 +1343,26 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     own = own_lines(shots)
     mask_lines, unread = figure_mask_setting(notes_text)
     items['h'] += unread
-    settled = {}
+    settled, bare, used = {}, [], set()
+    kept, words, kwhy = colours_kept_setting(notes_text)
+    if kwhy:
+        items['f'].append(kwhy)
     for s in shots:
         at = _at(s)
         same = comparable(s)
         if not same:
             notes.append('frame %d%s: not comparable, the build shows another screen (game flow drifted): only the build\'s own '
                          'checks there' % (s['frame'], at))
-        p = (palette_problem(s['before_pic'], s['after_pic'], run=s.get('run_colours'), only=compared_pixels(s)) if same else
-             palette_problem(s['before_pic'], s['after_pic'], run=s['run_colours']) if s.get('run_colours') else None)
+        p = (palette_problem(s['before_pic'], s['after_pic'], run=s.get('run_colours'), only=compared_pixels(s), kept=kept, used=used) if same else
+             palette_problem(s['before_pic'], s['after_pic'], run=s['run_colours'], kept=kept, used=used) if s.get('run_colours') else None)
         if p:
             items['f'].append('frame %d%s: %s' % (s['frame'], at, p))
         o = outline_pixels(s['layer'], (lambda p, scr=s['after_scr']: _paper(scr, p[0], p[1])) if s.get('after_scr') else None)
         if o and not outlines_wanted(answers):
             items['c'].append('frame %d%s: %d outline pixels and the standing answers ask for none' % (s['frame'], at, o))
         if not s['layer']:
+            if same and s.get('after_scr') is not None:
+                bare.append((scenery_share(s['before_scr'], s['after_scr'], s['layer']), '%d%s' % (s['frame'], at)))
             continue
         found = outline_problems(s['layer'], s, own)
         for kind, first, n in found:
@@ -1395,6 +1426,11 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         g = scenery_share(s['before_scr'], s['after_scr'], s['layer'])
         if g < SCENERY_MATCH:
             items['g'].append('frame %d%s: %.0f %% of the cells away from the figures agree' % (s['frame'], at, g * 100))
+    if used:
+        items.kept = '%s kept by the owner, %s' % (', '.join(sorted(used)), words)
+    if any(b[0] < SCENERY_MATCH for b in bare):      # no sprite there: a step out of time cannot be told from changed scenery
+        items.unsure['g'] = ('at moments with no sprite the pictures show other scenery (cells that agree: %s): out of step, or the '
+                             'build changed it: compare the pictures' % ', '.join('frame %s %.0f %%' % (b[1], b[0] * 100) for b in bare))
     cmp_ = [s for s in shots if comparable(s)]
     if not no_sprites and shots:
         log = next((s['figures'] for s in shots if s.get('figures') is not None), None)
@@ -1461,7 +1497,8 @@ def checklist_text(items, see_through=False, na=()):
                                                      'pass, but not judged: ' + unsure[k] if k in unsure else 'pass')
                                           for k, _ in LOOK_ITEMS) + (
         ' (the game is set see-through: c checks the holes show what the original shows)' if see_through else '') + (
-        ' (a route with no sprites: %s not applicable)' % '-'.join((na[0], na[-1])) if na else '')
+        ' (a route with no sprites: %s not applicable)' % '-'.join((na[0], na[-1])) if na else '') + (
+        ' (f: %s)' % items.kept if getattr(items, 'kept', '') else '')
 
 
 def judge(shots, pace, answers, pace_why=None, see_through=False, no_sprites=False, game_colours=False, squares_kept=False):
@@ -2736,6 +2773,23 @@ def selfcheck():
     got = {(m_, k): [len(judge_items([gapshot(o_, f_)], 1.0, a)[0][i]) for i in 'ch'] for m_, o_ in (('mask', maskd), ('or', ored)) for k, f_ in fills.items()}
     want(got == {('mask', 'open'): [0, 0], ('mask', 'fixed'): [0, 0], ('mask', 'cell'): [0, 1],
                  ('or', 'open'): [0, 0], ('or', 'fixed'): [0, 1], ('or', 'cell'): [0, 1]}, 'a closed gap, items c and h: %r' % got)
+    # the scenery at a moment with no sprite: other scenery is "not judged" with its share, the same scenery passes
+    scen_ = lambda own_: judge_items([dict(gapshot(dots, None, own_), layer={})], 1.0, a, no_sprites=True)[0]     # noqa: E731
+    got = [(x.not_judged(NO_SPRITE_NA).get('g', ''), len(x['g'])) for x in (scen_(dots), scen_(bytes([255]) * 6144 + dots[6144:]))]
+    want(got[0] == ('', 0) and 'agree: frame 9 ' in got[1][0] and not got[1][1], 'item g at a moment with no sprite: %r' % got)
+    # colours the owner kept: only those on the line, and only with a date and the words
+    odd = dict(gapshot(dots, None), run_colours=[(0, 0, 0)])
+    odd['layer'] = {p_: (109, 109, 109) for p_ in odd['layer']}
+    odd['after_pic'] = looksbs.draw_layer(looksbs.ula_picture(dots), odd['layer'])
+
+    def keep(line):
+        got_ = judge_items([odd], 1.0, a, notes_text=line)
+        return [len([t for t in got_[0]['f'] if 'never shows' in t]), len([t for t in got_[0]['f'] if 'is not read' in t]),
+                int('kept by the owner, 2026-01-02, "Keep it grey"' in got_[1][1])]
+    got = [keep('- Colours kept: ' + t if t else '') for t in (
+        '', '#6d6d6d, #FFFFFF: owner 2026-01-02, "Keep it grey"', '#FFFFFF: owner 2026-01-02, "Keep it grey"', '#6D6D6D: owner, "Keep it grey"',
+        '#6D6D6D: owner 2026-01-02, he said to keep it', '#6D6D6D: owner 2026-13-02, "Keep it grey"', '#6D6D6D: owner 2026-01-02, ""', 'all: owner 2026-01-02, "Keep it grey"')]
+    want(got == [[1, 0, 0], [0, 0, 1], [1, 0, 0]] + [[1, 1, 0]] * 5, 'colours kept: %r' % got)
     # the game's own black line, corners and all, is no outline; the same rim added by the build is one, also where black hides it
     toon = {(x, y): (0, 0, 0) if x in (100, 119) or y in (100, 119) or (x in (101, 118) and y in (101, 118)) else (205, 205, 0)
             for x in range(100, 120) for y in range(100, 120) if (x in (100, 119)) + (y in (100, 119)) < 2}
@@ -3120,7 +3174,7 @@ def selfcheck():
     # faster than the original breaks the timing rule: flagged, not a fail
     fast = judge([shot], 1.10, a)
     want(fast[0] == [] and 'runs fast' in fast[1][0] and 'runs fast' not in judge([shot], 1.02, a)[1][0]
-         and [runs_fast(x) for x in (1.02, 1.024, 1.03, None)] == [False, False, True, False]
+         and [runs_fast(x) for x in (1.02, 1.0201, 1.03, None)] == [False, True, True, False]
          and field(put_flag('# Z\n', FAST_KEY, fast_line('2026-12-20', 1.1, 'simulator')), FAST_KEY).startswith('2026-12-20, ratio 1.10')
          and FAST_KEY not in put_flag(put_flag('# Z\n', FAST_KEY, 'x'), FAST_KEY, None),
          'a faster build: %r' % (fast,))

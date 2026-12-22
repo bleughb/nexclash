@@ -1,8 +1,8 @@
-"""The figure outline option: the paper-colour mask surround round each sprite figure, as an NXC menu option any engine can
-expose (shared plumbing, no game in it).
+"""The figure outline option: a 1-pixel outline in one fixed colour round each sprite figure, as an NXC menu option any engine
+can expose (shared plumbing, no game in it).
 
-A solid figure is solid inside the game's own mask, the surround included: the outline the original clears round a figure,
-drawn in the paper colour. A game with no separate mask gets a 1-pixel outline from the figure's shape (outline()).
+A solid figure is solid inside its body. Its outline comes from the figure's shape (outline()), or takes the place of the
+surround the original's own mask clears round it (trim()); it is never drawn in the colour of the cells behind.
 The outline rule (owner, 2026-12-22, after a look at a build with a thick 8-neighbour outline): an outline pixel is a pixel
 outside the figure that touches a figure pixel directly above, below, left or right of it - never a diagonal neighbour,
 never more than 1 pixel thick - and the whole outline is one fixed colour chosen per game (never sampled from the cells,
@@ -10,7 +10,7 @@ never different per figure); the engine records where it sets that colour so it 
 When (owner, 2026-12-22, replacing the 2026-12-21 contrast rule): outlines are on by default when the sprites are single
 colour ("outlines are tricky and aesthetic, generally YES, when sprites are single colour"); the default build carries it
 and the NXC menu line MENU (a toggle, off on every menu) gives the build without it. A game whose original has its own
-see-through effect keeps that effect, with an outline only. Where an engine has no outline by default (a multi-colour
+see-through effect is solid by default like any other; the original's look (see-through, outline only) is an NXC option. Where an engine has no outline by default (a multi-colour
 sprite set, or an owner's word for that game), MENU_ON (off on every menu) gives the build with it (toggle_on()).
 Engines add the entry to NAME_outputs.json "toggles" and say it in the A1 notes as `- Figure outline: mask|shape:
 <evidence>` (or `none: <why>`). The bulk look (tools/bulkmode.missing_surround) still measures contrast: it fails a
