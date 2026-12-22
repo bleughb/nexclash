@@ -41,8 +41,8 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - Divergence advisory: 2026-12-21 186 unknown of 433 divergence(s); first: divergence at pass 2, frame 108 not proven timing or fault: the game at 0x8055 read 0xFFFA: build 38, original 82 (last written by game code at 0x5F35: the chain goes back further) (after an interrupt was taken inside a hook call (hook 0x8017): the original gets it as many T after the site, at most 
 - Look: agent-judged 2026-12-21, checklist a-g passed (a, b, c, d, e, f, g); 4 moments, pace 1.00 (simulator); defer-to-owner (the owner may overturn it)
 - Look owed: 2026-12-21, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, <their words>` line clears it
-- Look moment 1: same room; the knight at the right rock wall is dark white all over (the original's is yellow, cyan and green by cell), his outline one black pixel, seen under his shoes on the grass; the scenery shows between his legs; nothing left behind
-- Look moment 2: same room; the knight dark white, whole, legs see-through, one black pixel under his feet; the snake on the grass at another step of its walk; flowers, rope, moon and power bar as the original's
+- Look moment 1: same room; the knight sits on the grass at the right after his fall, dark white all over (the original's is yellow, cyan and green by cell), his outline one black pixel, seen on the grass; nothing left behind
+- Look moment 2: same room; the knight stands at the rock wall, dark white, whole, legs see-through, one black pixel under his feet; the snake on the grass a step further on; flowers, rope and moon as the original's
 - Look moment 3: same room; the knight dark white and solid, no thick border; the flower behind him no longer lends him its colour; nothing left behind
 - Look moment 4: same room; the knight dark white and solid against the rock, one-pixel outline; scenery and power bar as the original's
 
@@ -66,10 +66,11 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - Verify of the window: the verify's line registers follow the hook's own time (a 28 MHz T counts 1/8): mean added 117 T at 28 MHz a call. Every hook leaves NextReg 7 selected (negative neg_sel caught).
 - Non-XOR writers over figures: 0x6759 (AND mask, frame 10570): the sprite keeps the figure's last image until the mover takes it out; ROM PLOT/DRAW and print from frame 21137 (the end sequence, B3's window).
 - Blitter evaluation: 12.6 pattern bytes and 26.8 attribute bytes a frame, made pixel by pixel: below the crossover (lesson.blitter-tiny-copies-cpu); candidate: none.
-- Pace start: 68-71:0
+- Pace start: 60-90:0
 - Pace keys: X
-- Pace pass: 0x7FFF
-- Pace pass why: 0x7FFF draws the hero once each game pass (it falls into the mover; 36 callers); the dry run (600 frames after the start, held X): original 336 passes from frame 100, build the same rule.
+- Pace pass: 0x5E3C
+- Pace pass why: 0x5E3C runs once each pass of the main loop (called at 0xEA0B; 3004 passes in 3000 frames with X held). The earlier pass 0x7FFF (the hero's draw) runs only while he moves, so the emulator meter, which presses its keys by the pass count, never started.
+- Pace, emulator (this build, 900 passes, X in random play): whole run 0.28 % faster than the original, busy third 3 % faster, quiet third 7 % slower (new figure images built there); simulator over 3000 frames 1.003.
 - Default 1: met: every figure the shared mover 0x8017 draws (22 CALL sites and 0x7FFF falling in) is a sprite set, keyed by place, rows and image; verify: the sprite layer against the toggle model after every mover call and room clear (cells with an uncovered figure pixel: 0).
 - Default 2: met: only the mover entry and the room clear are hooked (docs/sites/sir_fred.json); the room tiles 0x6CF0, the rope 0x893E, the colour writer 0x6C8A, the HUD and ROM text are unpatched, and the verify compares RAM and ports at every hook: the ULA stays the original's byte for byte.
 - Default 3: met: depth is the draw order: a later draw takes higher sprites (sprite 127 on top), and a figure drawn again where it is comes to the front (B2); verify: the hooks' list order against the model's draw order after every hook; negative neg_front caught.

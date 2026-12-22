@@ -7,7 +7,7 @@
   {
    "game": "games/sir_fred.md",
    "text": "The state page's code grew past 0xD000, the setup's origin; the page block saved at the file's end held the setup's bytes from 0xD000 and the hook looped in gkey. SAVEBIN moved to page_end.",
-   "quote": "the setup at 0xD000 shares addresses with the page's code",
+   "quote": "the page code saved at the file's end held the setup's bytes where the two blocks share addresses",
    "shown_on": "simulator"
   }
  ],
