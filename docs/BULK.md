@@ -47,7 +47,7 @@ The Patch plan names the "always ask" items of A1 step 3 this game has: `- Desig
 `- Design asks: effects, see-through, other: <text>`. A1 parks when an item has no standing answer, for any `other:` text, for any
 `- Question: <text>` line, when the Observations or the plan mention bullets, explosions or beams
 that neither `Design asks` nor a standing answer covers (not a negated one: "no bullets"; nor a card id or a `Rejected:` part), and for a `- Default N: not covered` line
-(not Defaults 1, 3 and 5 together, the route with no sprites, when the answers have `Conversion adds`; one or two of them park). A pass writes
+(not on the route with no sprites, Defaults 1, 3 and 5 together, with 4, when the answers have `Conversion adds`; one or two park; nor a line written after A1 passed, as B2 asks). A pass writes
 `- Approved by standing answers of DATE (sha256 ...): <words>` at the end of the Patch plan (or in place of an `Approved: <...>` line); it is never an
 `Approved:` line of the user.
 

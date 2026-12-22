@@ -1477,10 +1477,26 @@ def old_pace_park(parked):
     return float(m.group(1)) if m else None
 
 
+def keep_gaps(run, passed=None):
+    """RUN.json `gaps_after_a1`: the notes' `- Default N: not covered` lines written after A1 passed (B2's defaults step asks for
+    them), so an A1 that runs again does not park on them. passed: A1 passed in this run; None (a new runner folder): the
+    notes hold A1's bulk record. A line written later, at A1 itself, is no such line: it parks."""
+    try:
+        notes = open(os.path.join(ROOT, 'games', '%s.md' % run['game']), encoding='utf-8').read()
+    except OSError:
+        return
+    if passed if passed is not None else bulkmode.RECORD in notes:
+        run['gaps_after_a1'] = sorted(set(run.get('gaps_after_a1') or ()) | bulkmode.gap_lines(notes))
+
+
+def _a1_questions(ctx, notes):
+    return bulkmode.questions(notes, _bulk(ctx), ctx['run'].get('gaps_after_a1') or ())
+
+
 def _rescan_clears(ctx):
     """A bulk A1 question park from the notes' words: True when the notes, scanned again, raise no question now."""
     try:
-        qs, why = bulkmode.questions(_notes(ctx) or '', _bulk(ctx))
+        qs, why = _a1_questions(ctx, _notes(ctx) or '')
     except (Need, OSError, ValueError):
         return False
     return not why and not qs
@@ -1501,11 +1517,13 @@ def _a1_standing(ctx):
     if approved_ok(_note_line(notes, 'Approved')):
         return None
     ans = _bulk(ctx)
-    qs, why = bulkmode.questions(notes, ans)
+    qs, why = _a1_questions(ctx, notes)
     if why:
         return why
     if qs:
         _park_question(ctx, qs, rescan=True)
+    for g in sorted(bulkmode.gap_lines(notes) & set(ctx['run'].get('gaps_after_a1') or ())):
+        ctx.setdefault('report', []).append('BULK: default %s: not covered, written after A1 passed: no question here, it goes into the hand-in' % g[:200])
     from nexclash import playersheet
     notes, said = bulkmode.put_player_colour(notes, ans, playersheet.offered(os.path.join(ctx['rundir'], 'design')))
     if said:
@@ -4522,6 +4540,7 @@ def cmd_init(a, stages):
             print('init: ' + why)
             return 2
         run['session'] = ses
+    keep_gaps(run)
     save(folder, run)
     if derived:
         print('init: internal name %s, from the file name' % a.slug)
@@ -4539,6 +4558,12 @@ def cmd_init(a, stages):
 
 UNPARK_TEXT = ('Ask the user what to do. Only with their reply: python tools/runner.py -d %s unpark --reason WHY --user-words "THEIR REPLY"\n'
                '(the journal records both; a throwaway reason is refused)')
+REWORD_TEXT = ('\nThis park came from the notes\' words: where they say what the game does not have, reword them and `check` again, which clears '
+               'it with no unpark. A true gap or question stays in the notes for the user')
+
+
+def unpark_text(run, folder):
+    return UNPARK_TEXT % folder + (REWORD_TEXT if run.get('question') and run.get('rescan') else '')
 
 
 def page_text(stage, run, path):
@@ -4575,7 +4600,7 @@ def cmd_next(a, stages):
         if gate[0] == WAITING:
             return WAITING
     if run['parked']:
-        print('PARKED %s: %s\n%s' % (run['stage'], run['parked'], UNPARK_TEXT % a.dir))
+        print('PARKED %s: %s\n%s' % (run['stage'], run['parked'], unpark_text(run, a.dir)))
         code = 4 if run.get('question') else 3
     elif run['stage'] == 'DONE':
         print('DONE: every stage has passed')
@@ -4692,7 +4717,7 @@ def cmd_check(a, stages):
         save(a.dir, run)
         print('UNPARKED %s: the notes, scanned again, raise no question now (no unpark needed)' % stage)
     if run['parked']:
-        return done(4 if run.get('question') else 3, 'PARKED %s: %s\n%s' % (stage, run['parked'], UNPARK_TEXT % a.dir), result='PARKED')
+        return done(4 if run.get('question') else 3, 'PARKED %s: %s\n%s' % (stage, run['parked'], unpark_text(run, a.dir)), result='PARKED')
     gate = _owner_gate(a.dir, run, stages)
     if gate:
         print(gate[1])
@@ -4714,7 +4739,7 @@ def cmd_check(a, stages):
         run['rescan'] = bool(getattr(e, 'rescan', False))
         save(a.dir, run)
         return done(4, 'PARKED %s (a question for the owner, bulk mode; not a fail): %s\nWritten to %s. %s' % (
-            stage, e, os.path.join(a.dir, 'QUESTIONS.md'), UNPARK_TEXT % a.dir), line=str(e)[:300], result='PARKED')
+            stage, e, os.path.join(a.dir, 'QUESTIONS.md'), unpark_text(run, a.dir)), line=str(e)[:300], result='PARKED')
 
     def needs(e):
         if run.get('mode') == 'bulk':                # every owner stop of a bulk run is in QUESTIONS.md too (exit code unchanged)
@@ -4874,6 +4899,7 @@ def cmd_unpark(a, stages):
     run['unparked'].append({'time': now(), 'stage': stage, 'reason': a.reason, 'user_words': a.user_words})
     run['parked'], run['pending'] = None, None
     run.pop('question', None)
+    run.pop('rescan', None)                          # a later park (three fails) is not one that rewording clears
     run['attempts'][stage], run['fails'][stage] = 0, []
     save(a.dir, run)
     print('unparked %s: attempts reset; reason and the user\'s words recorded' % stage)
@@ -4907,6 +4933,8 @@ def cmd_back(a, stages):
         return 2
     gone = order[order.index(to):-1]
     was = run['stage']
+    if 'A1' in gone and run['passed'].get('A1'):
+        keep_gaps(run, True)
     for st in gone:
         run['passed'].pop(st, None)
         run['attempts'][st] = 0
@@ -5860,6 +5888,35 @@ def selfcheck_bulk():
         want('UNPARKED' not in b1_.getvalue() and 'UNPARKED A1' in b2_.getvalue(),
              'A176: a words park did not hold while the words park, or held after they were reworded: %r' % b2_.getvalue()[:200])
         save(rd, dict(load(rd), parked=None, question=None, rescan=None))
+        # the park text says rewording clears it only where that is so
+        want(REWORD_TEXT in b1_.getvalue() and REWORD_TEXT not in unpark_text({'parked': 'x', 'question': True}, rd)
+             and REWORD_TEXT not in unpark_text({'parked': 'x', 'rescan': True}, rd), 'the park text on rewording: %r' % b1_.getvalue()[-300:])
+        save(rd, dict(load(rd), parked='x', question=True, rescan=True))
+        go('unpark', '--reason', 'the boss stays on the ULA', '--user-words', 'yes, leave him there')
+        want(not load(rd).get('parked') and not load(rd).get('rescan'), 'an unparked question left its rescan: a later fail park would clear itself')
+        # a gap B2's defaults step asked for (in the notes when A1's pass is taken back, or when a new runner folder starts on
+        # notes A1 approved) does not park A1 again and is reported; one written at A1 itself still does, and so does a changed one
+        gap = '- Default 5: not covered: no menu was reached in the recording\n'
+        base_ = plan % 'none'
+        got = []
+        for before, at_a1, how in ((gap, gap, 'back'), ('', gap, 'back'), (gap, gap.replace('no menu', 'no pause'), 'back'),
+                                   (gap + '- %s 2026-12-19: x\n' % bulkmode.RECORD, gap, 'init'), (gap, gap, 'init')):
+            open(notes, 'w', encoding='utf-8').write(base_ + before)
+            r7 = dict(load(rd), parked=None, question=None, rescan=None, stage='B2', passed={'A0': 'x', 'A1': 'x', 'B1': 'x'})
+            r7.pop('gaps_after_a1', None)
+            if how == 'init':
+                keep_gaps(r7)
+            save(rd, r7)
+            if how == 'back':
+                with contextlib.redirect_stdout(io.StringIO()):
+                    main(['-d', rd, 'back', '--to', 'A1', '--reason', 'the design changed after the look'])
+            open(notes, 'w', encoding='utf-8').write(base_ + at_a1)
+            c7 = dict(ctx, run=load(rd), report=[])
+            got.append(('PARK default 5' in (need(_a1_standing, c7) or ''), any('written after A1 passed' in x for x in c7['report'])))
+        want(got == [(False, True), (True, False), (True, False), (False, True), (True, False)], 'A1 again on a gap from after A1: %r' % got)
+        r7 = dict(load(rd), stage='A1', passed={})
+        r7.pop('gaps_after_a1', None)
+        save(rd, r7)
         # a park the old scan made on the `- Figure outline:` line BULK.md asks for: the next `check` clears it with no owner
         # words (H5 fault 2026-12-21); a question the notes still raise holds the park
         figpark = 'question for the owner at A1: outlines: the notes say "outline" (in: - Figure outline: mask: ...)'

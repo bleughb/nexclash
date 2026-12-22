@@ -162,10 +162,17 @@ def hint_text(text):
     return '\n'.join(out)
 
 
-def questions(notes, answers):
+def gap_lines(notes):
+    """The notes' `not covered` defaults as {"N: <why>"}: how a line written after A1 passed is known again (`questions` known)."""
+    from trialchecks import noted_defaults
+    return {'%d: %s' % (n, v[1]) for n, v in noted_defaults(notes or '').items() if v[0] == 'not covered'}
+
+
+def questions(notes, answers, known=()):
     """The open questions that park a bulk game at A1: asks with no standing answer, `other:` items, the notes' `- Question:`
-    lines, hint words the plan did not declare, and an approved default the plan already says it cannot meet (not the three
-    sprite defaults of a route with no sprites, no_sprite_route(), where the answers say what a `Conversion adds`)."""
+    lines, hint words the plan did not declare, and an approved default the plan already says it cannot meet: not the figure
+    defaults (ROUTE_COVERS) of a route with no sprites, no_sprite_route(), where the answers say what a `Conversion adds`, and not a
+    line in known (gap_lines): one written after A1 passed, as B2's defaults step asks."""
     asks, other, problem = design_asks(notes)
     if problem:
         return None, problem
@@ -185,9 +192,10 @@ def questions(notes, answers):
     route = no_sprite_route(notes) and A0_KEYS['conversion adds'] in keys       # no figure to convert: the owner's answer covers it
     from trialchecks import noted_defaults              # one line may name several: `- Default 1, 3, 5: not covered: <why>`
     for n in sorted(k for k, v in noted_defaults(notes or '').items() if v[0] == 'not covered'):
-        if route and n in NO_SPRITE_DEFAULTS:
+        why = noted_defaults(notes)[n][1]
+        if route and n in ROUTE_COVERS or '%d: %s' % (n, why) in known:
             continue
-        out.append('default %d: the plan says it is not covered; the standing answers approved it' % n)
+        out.append('default %d: the plan says it is not covered (%s); the standing answers approved it' % (n, why[:160]))
     return out, None
 
 
@@ -568,6 +576,7 @@ LOOK_ITEMS = (('a', 'it reached play'),
               ('g', 'the HUD and scenery unchanged, no item coloured by attribute squares'),
               ('h', 'no gap of a figure filled in: between the legs, under an arm, inside a ring the scenery shows'))
 NO_SPRITE_DEFAULTS = (1, 3, 5)      # figures as sprites, sprite depth, sprites off (tools/trialchecks.py DEFAULTS)
+ROUTE_COVERS = (1, 3, 4, 5)         # what that route has nothing to do for: 4 is the colour of a converted figure
 NO_SPRITE_NA = ('c', 'd', 'e')      # the sprite items: not applicable to a build that converts no figure by design
 
 
@@ -2692,6 +2701,12 @@ def selfcheck():
     one = '## Patch plan\n- Design asks: none\n- Default %s: not covered: a wireframe view, no figure\n'
     parks = [len(questions(one % ns, ans)[0]) for ns, ans in (('1, 3, 5', a2), ('1, 3, 5', a), ('1, 3', a2))]
     want(parks == [0, 3, 2], 'A1, several defaults not covered on one line: parks %r' % parks)
+    # Default 4 (one colour per figure) goes with that route too, not alone or without it; a gap known from after A1 does not
+    # park, the same default with other words does
+    parks = [len(questions(nc(*ns), ans, kn)[0]) for ns, ans, kn in (
+        ((1, 3, 4, 5), a2, ()), ((4,), a2, ()), ((1, 3, 4), a2, ()), ((1, 3, 4, 5), a, ()), ((5,), a2, gap_lines(nc(5))),
+        ((2, 5), a2, gap_lines(nc(5))), ((5,), a2, {'5: other words'}))]
+    want(parks == [0, 1, 3, 4, 0, 1, 1], 'A1, Default 4 of a route with no sprites, or a gap from after A1: parks %r' % parks)
     # the pace minimum and the speed revisit flag (unrounded): 0.94 is a fix, 0.96 passes flagged, 1.00 passes unflagged
     want([speed_revisit(x) for x in (0.94, 0.96, 0.996, 1.0, 1.03, None)] == [True, True, True, False, False, False],   # unrounded
          'speed revisit judged wrong')
