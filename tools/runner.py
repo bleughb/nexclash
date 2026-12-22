@@ -74,14 +74,32 @@ def own_file(path, slug):
     return any(fnmatch.fnmatchcase(path, p.format(s=slug)) for p in OWN_FILES)
 
 
-def foreign_files(slug, rows, added, texts=None):
+def generated_view(path, texts):
+    """None: path is no view the toolkit writes from the records (its own list: nexclash/records.py VIEW_FILES). Else True when the
+    branch changed only its generated part (texts not read: taken so; the views step holds it to the records), False when more."""
+    sys.path.insert(0, ROOT)
+    from nexclash import records
+    if path not in records.VIEW_FILES:
+        return None
+    old, new = (texts or {}).get(path, (None, None))
+    return old is None or new is not None and records.view_rest(path, old) == records.view_rest(path, new)
+
+
+def foreign_files(slug, rows, added, texts=None, views=False):
     """rows: [(path, added, deleted)] of the branch diff; added: {path: [added lines]} (for the two registry files);
     texts: {path: (old text, new text)} of the shared lesson files in rows (old '' = new file, None = not known).
     -> list of problems; empty when only the game's own files, the appended registry lines and lessons added to the
-    shared lesson files changed."""
+    shared lesson files changed. views: the branch's own run regenerated the views (B1, `ownfiles`), as B2 step 6 tells it to; a
+    bundle from outside brings none."""
     out = []
     for path, add, dele in rows:
         if own_file(path, slug):
+            continue
+        view = generated_view(path, texts) if views else None
+        if view:
+            continue
+        if view is False:
+            out.append('%s: changed outside the part the records generate' % path)
             continue
         if learncheck.lesson_file(path):
             old, new = (texts or {}).get(path, (None, None))
@@ -165,10 +183,10 @@ def branch_diff(base=None):
 
 def lesson_texts(rows, base=None, root=None):
     """{path: (old, new)} of the shared lesson files in rows: old from the merge base ('' when new there; None without a
-    base: a release zip), new from the working tree (None when deleted)."""
+    base: a release zip), new from the working tree (None when deleted). The generated views too (generated_view)."""
     out, root = {}, root or ROOT
     for path, _, _ in rows:
-        if not learncheck.lesson_file(path):
+        if not learncheck.lesson_file(path) and generated_view(path, None) is None:
             continue
         p = os.path.join(root, *path.split('/'))
         new = open(p, encoding='utf-8', errors='replace').read() if os.path.isfile(p) else None
@@ -1726,17 +1744,40 @@ def _b1_accepts(ctx):
     return engine_accepts(ctx['slug'], ctx['run']['snapshot'])
 
 
+PAINT_STEP = ('your engine has the paint names of docs/ENGINE_CONTRACT.md "REQUIRED, painting", which CI asks of every new engine (a file '
+              'test, before the long runs; an engine that converts no figure: `NO_SPRITES = True` and `scenery_map` only)')
+
+
+def _b1_paint(ctx, contract=None):
+    """The paint names of the contract (tools/doccheck.py paint_contract: one definition), asked before the build and the replays:
+    seen, B1 and B2 passed and the last check before the push failed. No attempt counted."""
+    if contract is None:
+        import doccheck
+        contract = doccheck.paint_contract
+        legacy = json.load(open(os.path.join(ROOT, doccheck.PAINT_LEGACY), encoding='utf-8'))['engines']
+        fail, warn = contract([ctx['slug']], legacy={ctx['slug']} & set(legacy))
+    else:
+        fail, warn = contract([ctx['slug']])
+    ctx.setdefault('report', []).extend('PAINT: %s: %s' % (t, '; '.join(ls)) for t, ls in warn.items())
+    bad = [l for t, ls in fail.items() if 'must be paintable' in t for l in ls]
+    if not bad:
+        return None
+    return ('the engine is not paintable yet, and CI fails a new engine that is not: %s. A sprite engine: `RECOLOUR`, `recolour`, `COLOURS`, '
+            '`colour_identity` and `scenery_map` (docs/ENGINE_CONTRACT.md). An engine that converts no figure (no sprites): `NO_SPRITES = True` '
+            'and `scenery_map = scenerypaint.ula_map` (`from . import scenerypaint`) are all it needs' % '; '.join(bad))
+
+
 def _b1_own(ctx):
     if not os.path.isdir(os.path.join(ROOT, '.git')):       # a release zip, not a clone: compare with its MANIFEST.json
         got = manifest_diff()
         if got is None:
             return 'no git history and no MANIFEST.json: the own-files test needs one of them'
-        bad = foreign_files(ctx['slug'], *got, lesson_texts(got[0]))
+        bad = foreign_files(ctx['slug'], *got, lesson_texts(got[0]), views=True)
         return ('files outside the game differ from the release (MANIFEST.json): ' + '; '.join(bad[:5])) if bad else None
     base, rows, added = branch_diff()
     if base is None:
         return 'no merge base with %s (git fetch first)' % ' or '.join(base_refs())
-    bad = foreign_files(ctx['slug'], rows, added, lesson_texts(rows, base))
+    bad = foreign_files(ctx['slug'], rows, added, lesson_texts(rows, base), views=True)
     return ('branch touches files outside the game: ' + '; '.join(bad[:5])) if bad else None
 
 
@@ -2433,6 +2474,7 @@ def b1(ctx):
             Step('every open call (A0, level below machine-played) has `Disposition: entry | own-site | fallback` and its evidence; '
                  '`not safe` stops for the user', fn=_open_disposed),
             Step('`python selftest.py --rules` names no line of your own files (hardware addresses come from nexclash/hwaddr.py)', fn=_own_rules),
+            Step(PAINT_STEP, fn=_b1_paint),
             Step(CARD_BUDGET_STEP, fn=_card_budget),
             Step(COLOUR_RULE_STEP, fn=_colour_rule),
             Step('your engine accepts the runner\'s snapshot, as `auto` will pick it (a file test: a refusal here counts no attempt)', fn=_b1_accepts),
@@ -5246,7 +5288,7 @@ def cmd_ownfiles(a, stages=None):
     if base is None:
         print('ownfiles: no merge base with %s' % (a.base or 'origin/main'))
         return 2
-    bad = foreign_files(a.slug, rows, added, lesson_texts(rows, base))
+    bad = foreign_files(a.slug, rows, added, lesson_texts(rows, base), views=True)
     for line in bad:
         print('needs a maintainer decision: ' + line)
     print('ownfiles %s: %s' % (a.slug, '%d shared file(s)' % len(bad) if bad else 'only its own files'))
@@ -5534,6 +5576,28 @@ def selfcheck():
     want(foreign_files('zed', [('nexclash/engines.py', 1, 0)], {'nexclash/engines.py': ["    ('other', is_other),"]}),
          'registry line for another game not caught')
     want(foreign_files('zed', [('nexclash/zedx.py', 1, 0)], {}), 'near-name file not caught')
+    # the views the toolkit generates (its own list) are no foreign files on the game's branch; a hand edit beside the generated
+    # part, another shared file under docs/, and a view in a bundle from outside are
+    from nexclash import records as recs_
+    v_ = [(p, 9, 4) for p in recs_.VIEW_FILES]
+    gen = lambda t: 'a\n%s\n%s\n%s\nb\n' % (recs_.GEN_BEGIN, t, recs_.GEN_END)      # noqa: E731
+    want(len(v_) == 3 and not foreign_files('zed', v_, {}, views=True) and len(foreign_files('zed', v_, {})) == 3
+         and not foreign_files('zed', v_[:1], {}, {v_[0][0]: (gen('x'), gen('y'))}, views=True)
+         and 'outside the part' in str(foreign_files('zed', v_[:1], {}, {v_[0][0]: (gen('x'), gen('y') + 'z')}, views=True))
+         and foreign_files('zed', [('docs/profiles/other.json', 1, 0)], {}, views=True) and foreign_files('zed', [('docs/STATUS.md', 1, 0)], {}, views=True),
+         'the generated views on a game branch')
+    # the paint names, before the long runs: the fail names the short route; an engine that has them, a listed old one: no fail
+    import doccheck
+    st_ = {'no names': ('zed', {'auto'}, set()), 'no sprites': ('zed', {'NO_SPRITES', 'scenery_map'}, set()), 'full': ('zed', set(doccheck.PAINT), set()),
+           'no sprites, no map': ('zed', {'NO_SPRITES'}, set()), 'old': ('zed', {'auto'}, {'zed'})}
+    got = {}
+    for k_, (slug_, names_, old_) in st_.items():
+        got[k_] = _b1_paint({'slug': slug_}, lambda e, n_=names_, o_=old_: doccheck.paint_contract(
+            e, {'zed': n_}, o_, [], lambda *a: (False, 'no record'), lambda m: ([], [])))
+    want([bool(got[k_]) for k_ in st_] == [True, False, False, True, False] and 'NO_SPRITES = True' in got['no names'] and 'scenery_map' in got['no names'],
+         'B1 paint names: %r' % got)
+    fns_ = [s_.fn for s_ in b1({'slug': 'zed', 'run': {'snapshot': 'x', 'rzx': 'y'}, 'rundir': '.', 'preview': True})]
+    want(fns_.index(_b1_paint) < fns_.index(_recording), 'B1 asks for the paint names after the long runs begin')
     want(not foreign_files('zed', [('docs/targets.csv', 1, 1)], {}) and foreign_files('zed', [('docs/targets.csv', 2, 0)], {}),
          'A182: the game\'s own target-list row refused, or more rows than its own passed')
     with contextlib.redirect_stdout(io.StringIO()):
