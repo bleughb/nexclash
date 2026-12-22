@@ -251,7 +251,22 @@ def door_pictures(m):
         rows[2 * k + 1] = [d2, e2, e2, d1]
     lp, rp = m[G_POST + 1], m[G_POST + 2]
     cells = [[r[c] for r in rows] for c in range(4)] + [[lp, lp] * 4, [rp, rp] * 4]
-    return [{(b, j): 1 if v & 0x80 >> b else 2 for j, v in enumerate(col) for b in range(8)} for col in cells]
+    out = [{(b, j): 1 if v & 0x80 >> b else 2 for j, v in enumerate(col) for b in range(8)} for col in cells]
+    for k, q in door_corners(m):
+        del out[k][q]
+    return out
+
+
+def door_corners(m):
+    """[(piece, (x, y))]: the black pixels at the frame's outer corners, which touch its white only corner to corner: left out of the
+    copy (the screen shows them black as the game drew them), so its black edge follows the outline rule."""
+    rows = []
+    for k in range(2):
+        e, d, e1, d1, e2, d2 = m[G_DOOR + 6 * k:G_DOOR + 6 * k + 6]
+        rows += [[e, d, d, e1], [d2, e2, e2, d1]]
+    on = lambda x, y: 0 <= x < 32 and 0 <= y < 4 and bool(rows[y][x >> 3] & 0x80 >> (x & 7))            # not-address: the frame's width, lines read
+    return [(x >> 3, (x & 7, y)) for y in range(3) for x in range(32) if (y == 0 or x in (0, 31)) and not on(x, y)
+            and not any(on(x + i, y + j) for i, j in figoutline.NEAR4)]
 
 
 def build_tables(m, outline=True, solidf=solid):
@@ -617,9 +632,10 @@ def expected(patch, mem, figs, shapes):
             lay(d, x, y, row)
         if stage == 1 and door and not hidden:
             x0, y0 = mem[PANEL] + mem[DOOR_X], mem[PANEL + 1] + mem[FLOOR] - 48                         # not-address: a figure's lines
+            off = {(8 * k + a, b) for k, (a, b) in door_corners(mem)}
             for dy in range(48):
                 for dx in range(32):
-                    if (dy < 8 or dx < 8 or dx >= 24) and inside(x0 + dx, y0 + dy):
+                    if (dx, dy) not in off and (dy < 8 or dx < 8 or dx >= 24) and inside(x0 + dx, y0 + dy):
                         out[x0 + dx, y0 + dy] = ('screen',)
     if not mem[FLAG] & 0x80 or mem[LIGHT]:
         for k in range(4):

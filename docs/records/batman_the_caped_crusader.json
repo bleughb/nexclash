@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "batman_the_caped_crusader_sprites.nex",
-   "md5": "07327b32db2c05226d258c83abca7b7e"
+   "md5": "5f6f8cb838bb85e970ccd25de3f16915"
   }
  },
  "repro": [],
@@ -109,9 +109,9 @@
   "next_experiment": "hardware: the figures show in their colours behind door frames and items, nothing is left over a message box or the status screen"
  },
  "built_from": {
-  "sources": "b023c8ce8d1b8f5e",
+  "sources": "e66a32fe28cd788c",
   "outputs": {
-   "sprites": "07327b32db2c05226d258c83abca7b7e"
+   "sprites": "5f6f8cb838bb85e970ccd25de3f16915"
   }
  },
  "results": [
@@ -121,7 +121,7 @@
    "scope": "the recording",
    "evidence": "games/batman_the_caped_crusader.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "07327b32"
+   "build": "5f6f8cb8"
   }
  ]
 }
