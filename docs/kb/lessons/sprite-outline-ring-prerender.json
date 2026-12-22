@@ -8,6 +8,11 @@
    "text": "Figure registry: outlines pre-rendered one pixel bigger (pages 88-95); layers stored, not yet used.",
    "shown_on": "unknown",
    "quote": "outlines pre-rendered one pixel bigger (pages 88-95)."
+  },
+  {
+   "game": "games/hudson_hawk.md",
+   "text": "Hudson Hawk: 178 images made into 16 x 16 tiles at build time (the mask's surround trimmed, a 1-pixel 4-neighbour outline, also where a figure touches its box): 707 tiles in six banks, one OTIR a tile; the plot hook now runs under the original's time.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

@@ -21,10 +21,12 @@
   ]
  },
  "modules": [
-  "hudson_hawk"
+  "hudson_hawk",
+  "hudson_hawk_art"
  ],
  "own_modules": [
-  "hudson_hawk"
+  "hudson_hawk",
+  "hudson_hawk_art"
  ],
  "data": [
   "asm/hudson_hawk_hooks.asm",
@@ -51,7 +53,7 @@
   ],
   "auto_record": false,
   "minutes": 6,
-  "note": "auto: the replay with registers (R included) and RAM at every plot and flip hook; the shown sprites' pixels and colours against the figures plotted since the last flip"
+  "note": "auto: the replay with registers (R included) and RAM at every plot and flip hook; the shown sprites' pixels, outline and colours against the figures plotted since the last flip, worked out from the original's own pair buffer"
  },
  "outputs": {
   "plain": {
@@ -60,7 +62,15 @@
   },
   "sprites": {
    "file": "hudson_hawk_sprites.nex",
-   "md5": "f3bb19b1b9a8999d32a206e31225b91b"
+   "md5": "4297af36e2f645f921c52b00c3162b1a"
+  },
+  "sprites_nooutline": {
+   "file": "hudson_hawk_nooutline.nex",
+   "md5": "8ec918fa6f5726c59cf0eb18d0291e0c"
+  },
+  "sprites_joystick": {
+   "file": "hudson_hawk_joystick.nex",
+   "md5": "885e13c5afdfdd5cb1d17f1436573e5e"
   }
  },
  "repro": [],
@@ -69,7 +79,7 @@
   "engine_col": "hudson_hawk (hudson_hawk.md)",
   "build": "hudson_hawk_sprites.nex (the figures as sprites over the unchanged double-buffered screen)",
   "software": "Verified against the recording",
-  "hardware": "Not tested.",
+  "hardware": "Beta 1 played by the owner (2026-12-22): works, the changing sprite colours turned down; this build not tested yet.",
   "next": "A hardware round."
  },
  "checks": [
@@ -80,7 +90,7 @@
    "application": "hudson_hawk.r",
    "id": "patch.preserve-r",
    "revision": 3,
-   "target": "both hooks leave R as the original would (the game reads R at 0xA1D0)",
+   "target": "every hook leave R as the original would (the game reads R at 0xA1D0)",
    "phases": []
   },
   {
@@ -116,9 +126,17 @@
    "scope": "the recording",
    "evidence": "games/hudson_hawk.md#build-b1",
    "status": "pass",
-   "build": "f3bb19b1"
+   "build": "4297af36"
   }
  ],
+ "built_from": {
+  "sources": "152a67c21625adf7",
+  "outputs": {
+   "sprites": "4297af36e2f645f921c52b00c3162b1a",
+   "sprites_nooutline": "8ec918fa6f5726c59cf0eb18d0291e0c",
+   "sprites_joystick": "885e13c5afdfdd5cb1d17f1436573e5e"
+  }
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

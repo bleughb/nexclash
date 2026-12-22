@@ -5,17 +5,16 @@
 ; Each pass the game flips the shown screen (7FFD bit 3), copies the clean play-area buffer into the screen not on
 ; show and masks every figure into it with one plot core: the core pre-shifts the figure into a (mask, graphic) pair
 ; buffer, pages bank 7 and stores (screen AND mask) OR graphic, or the same mirrored through a byte-reverse table.
-;   e_plot   (core, after the pair buffer is built): the pair buffer becomes 16 x 16 4-bit patterns in the half of
-;            the sprites no one sees, each sprite placed at the figure's screen place but not shown; pixel 1 = ink
-;            (graphic bit), 2 + paper = solid inside the mask, 0 = outside (transparent); the palette offset is ink +
-;            8 * bright of the figure type's one fixed colour (fcol: Hawk dark white with black lines, the item and
-;            each object set one colour chosen from the whole recording; never the screen cell it stands in, owner
-;            2026-12-22); the mirror path sets X mirror.
+;   e_plot   (core, after the pair buffer is built): the figure's ready patterns (16 x 16, 4-bit, built once from the
+;            game's graphics: 1 = the black lines, 2 = the body in the figure type's one fixed colour, 3 = the 1-pixel
+;            outline, 0 = transparent) go into the half of the sprites no one sees, each sprite placed at the figure's
+;            screen place but not shown; the palette offset is the type's colour, never the screen cell it stands in
+;            (owner 2026-12-22); the mirror path sets X mirror.
 ;   e_commit (the screen flip): the sprites made since the last flip are shown, the half shown before is hidden.
 ; The two screen stores become LD A,(DE) (same length, same 7 T, a read of the same byte; A is reloaded before use).
-; No state page: the hooks keep 24 bytes in game RAM no code touches (local.hook.state) and talk to the sprite
-; hardware through ports, so interrupts stay on (the game's IM 2 handler pages 7FFD, which maps the ROM over slots
-; 0 and 1: the hooks live in alt ROM image 1 and never map a RAM page there). Hooks run at 28 MHz and give the
+; No state page: the hooks keep 24 bytes in game RAM no code touches (local.hook.state). Interrupts stay on: the game's
+; IM 2 handler pages 7FFD, which maps the ROM over slots 0 and 1, so the hooks live in alt ROM image 1 and the pattern
+; page in slot 0 is checked after each copy (tile). Hooks run at 28 MHz and give the
 ; caller's speed back; R is handed back as the original leaves it (the game reads R at 0xA1D0).
         DEVICE ZXSPECTRUMNEXT
 
@@ -27,25 +26,21 @@ V_HALF    EQU STV + 4                           ; first sprite / pattern number 
 V_OLD     EQU STV + 5                           ; sprites the last flip showed (in the other half)
 V_BAD     EQU STV + 6                           ; tiles dropped (no room in the half; the verifier fails on it)
 V_A2      EQU STV + 7                           ; this figure's sprite attribute 2 (palette offset, X mirror)
-V_PAP     EQU STV + 8                           ; this figure's solid pixel value (2 + paper)
-V_W       EQU STV + 9                           ; pair bytes a row (width + 1)
-V_X       EQU STV + 10                          ; the figure's byte column (E / 8)
-V_TX      EQU STV + 11                          ; tile column
-V_TY      EQU STV + 12                          ; tile row
-V_MIR     EQU STV + 13                          ; 1 = mirror path
-V_Y       EQU STV + 14                          ; the figure's top row (signed, play-area rows 0-127)
-V_C       EQU STV + 15                          ; rows
-V_R       EQU STV + 16                          ; figure row of this tile row
-V_K       EQU STV + 17                          ; pair index in the row
-V_I       EQU STV + 18                          ; tile rows left
-V_MM      EQU STV + 19                          ; this pair's AND mask (holes closed)
-V_II      EQU STV + 20                          ; this pair's inside bits (~mask | graphic)
-V_HM      EQU STV + 21                          ; one-pixel holes found so far
-V_V0      EQU STV + 22                          ; 1: the tile's left pair is in columns 4-27
-V_V1      EQU STV + 23                          ; 1: the tile's right pair is in the figure and columns 4-27
-FIG_HERO  EQU 0x38                            ; not-address: Hawk: paper 7 not bright (dark white body), ink 0 (black lines); owner 2026-12-22
-FIG_ITEM  EQU 0x38                            ; not-address: the item (the clock, 0xA3C8): its most common cell colour over the recording
-REC_SET   EQU 5                               ; not-address: an object record's set byte (the plotter's graphic = set * 8 + frame)
+V_END     EQU STV + 8                           ; 2 bytes: the byte past the figure's graphic
+V_PG      EQU STV + 10                          ; its patterns' 8K page
+V_SRC     EQU STV + 11                          ; 2 bytes: the pattern's offset in the page
+V_X0      EQU STV + 13                          ; 2 bytes: the first tile's sprite x
+V_XC      EQU STV + 15                          ; 2 bytes: this tile's
+V_YC      EQU STV + 17                          ; 2 bytes: this tile row's sprite y
+V_TW      EQU STV + 19                          ; tiles across
+V_TX      EQU STV + 20                          ; tiles left in the row
+V_TH      EQU STV + 21                          ; tile rows left
+V_MIR     EQU STV + 22                          ; 1 = mirror path
+NIMG      EQU 192                               ; not-address: image records (unused ones zero)
+RECLEN    EQU 9                                 ; not-address: bytes an image record
+PATLEN    EQU 128                               ; not-address: bytes a 16 x 16 4-bit pattern
+MAGIC     EQU 0x5A                              ; not-address: the first byte of every pattern page
+COL_LINE  EQU 0xB6                              ; not-address: the outline's one colour, dark white (Spectrum white, not bright): change it here
 HALF      EQU 64                                ; not-address: sprites a half
 DELTA_P   EQU 122                               ; not-address: R correction e_plot (O 2, E 4, N 4)
 DELTA_C   EQU 122                               ; not-address: R correction e_commit (O 1, E 4, N 3)
@@ -66,42 +61,116 @@ K_LDE     EQU STV + 19                          ; 2 bytes: the last row's screen
         INCLUDE "lib/hlib_r.asm"
 
 ; ---- plot core, pair buffer built and bank 7 paged: make the figure's sprites (not shown yet) -------------------------
-; Stack at entry: the core's AF (carry = mirror), DE (D = top row, signed; E = x pixel), the caller's return.
+; Stack at entry: the core's AF (carry = mirror), DE (D = top row, signed; E = x pixel), the caller's return. HL = the
+; byte past the figure's graphic in bank 4 or 6 (the core's own pointer, kept by bank.select): with the rows it names
+; the image, and t_rec says where its ready patterns are, how they stand to the figure's box and its one fixed colour.
 e_plot: HLIB_R_IN
         push af
         push bc
         push de
         push hl
         HLIB_SPEED_IN_SP                        ; stack: speed, HL, DE, BC, AF, core AF, core DE
+        ld (V_END),hl
+        ; the image: its end address's low byte in t_low, then the high byte and the rows in t_rec
+        ld a,l
+        ld hl,t_low
+        ld bc,NIMG
+.find:  cpir
+        jp nz,.miss
+        push hl
+        push bc
+        ld e,l                                  ; t_low is a page: the index + 1 (NIMG below 256)
+        dec e
+        ld d,RECLEN
+        mul d,e
+        ld hl,t_rec
+        add hl,de
+        ld a,(V_END + 1)
+        cp (hl)
+        jr nz,.not
+        inc hl
+        ld a,(SITE_LOCAL_PLOT_PAIRS + 1)
+        cp (hl)
+        jr z,.got
+.not:   pop bc
+        pop hl
+        ld a,b
+        or c
+        jp z,.miss
+        ld a,(V_END)
+        jr .find
+.got:   inc hl
+        pop bc
+        pop bc
+        ld a,(hl)
+        ld (V_PG),a                             ; the patterns' 8K page
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (V_SRC),de                           ; their offset in it
+        ld c,(hl)                               ; the first tile's x to the figure's box (signed)
+        inc hl
+        ld b,(hl)                               ; ... its y
+        inc hl
+        ld a,(hl)                               ; tiles down * 16 + tiles across
+        inc hl
+        ld e,a
+        and 15
+        ld (V_TW),a
+        ld a,e
+        swapnib
+        and 15
+        ld (V_TH),a
+        ld a,(hl)
+        ld (V_A2),a                             ; the palette offset: the figure's one fixed colour
         ld hl,10
         add hl,sp
-        ld a,(hl)                               ; the core's F
+        ld a,(hl)                               ; the core's F: carry = mirror
         and 1
         ld (V_MIR),a
         inc hl
         inc hl
-        ld a,(hl)                               ; E: x pixel
-        rrca
-        rrca
-        rrca
-        and 31
-        ld (V_X),a
+        ld e,(hl)                               ; x pixel
         inc hl
-        ld a,(hl)                               ; D: top row
-        ld (V_Y),a
-        inc hl
-        ld e,(hl)
-        inc hl
-        ld d,(hl)                               ; DE = the core's caller's return (fcol: the figure type)
-        ld a,(SITE_LOCAL_PLOT_PAIRS)
-        inc a
-        ld (V_W),a                              ; pairs a row
-        ld a,(SITE_LOCAL_PLOT_PAIRS + 1)
-        ld (V_C),a
-        call fcol
-        xor a
-        ld (V_TY),a
-.ty:    xor a
+        ld a,(hl)                               ; top row (signed)
+        ld l,a
+        rla
+        sbc a,a
+        ld h,a
+        ld a,b                                  ; + the tile's y (signed) + 32
+        rla
+        sbc a,a
+        ld d,a
+        ld a,b
+        push de
+        ld e,a
+        add hl,de
+        add hl,32
+        ld (V_YC),hl
+        pop de
+        ld a,c                                  ; BC = the tile's x (signed)
+        rla
+        sbc a,a
+        ld b,a
+        ld l,e
+        ld h,0                                  ; the x pixel
+        ld a,(V_MIR)
+        or a
+        jr nz,.mx
+        add hl,bc                               ; normal: x + dx + 32, tiles to the right
+        add hl,32
+        jr .sx
+.mx:    sbc hl,bc                               ; mirror (carry clear): x - dx - 15 + 32, tiles to the left
+        add hl,17
+        ld a,(V_A2)
+        or 8                                    ; X mirror
+        ld (V_A2),a
+.sx:    ld (V_X0),hl
+.ty:    ld hl,(V_X0)
+        ld (V_XC),hl
+        ld a,(V_TW)
         ld (V_TX),a
 .tx:    ld a,(V_N)
         cp HALF
@@ -110,28 +179,28 @@ e_plot: HLIB_R_IN
         inc (hl)
         jr .next
 .room:  call tile
-.next:  ld a,(V_W)
-        inc a
-        srl a                                   ; tiles across = (pairs + 1) / 2
-        ld b,a
-        ld a,(V_TX)
-        inc a
-        ld (V_TX),a
-        cp b
-        jr c,.tx
-        ld a,(V_C)
-        add a,15
-        rra                                     ; carry from the ADD: rows up to 255
-        srl a
-        srl a
-        srl a                                   ; tiles down = (rows + 15) / 16
-        ld b,a
-        ld a,(V_TY)
-        inc a
-        ld (V_TY),a
-        cp b
-        jr c,.ty
-        HLIB_SPEED_OUT_SP
+.next:  ld hl,(V_SRC)
+        add hl,PATLEN
+        ld (V_SRC),hl
+        ld hl,(V_XC)
+        ld a,(V_MIR)
+        or a
+        jr nz,.xl
+        add hl,16
+        jr .xs
+.xl:    add hl,-16
+.xs:    ld (V_XC),hl
+        ld hl,V_TX
+        dec (hl)
+        jr nz,.tx
+        ld hl,(V_YC)
+        add hl,16
+        ld (V_YC),hl
+        ld hl,V_TH
+        dec (hl)
+        jr nz,.ty
+        nextreg 0x50,0xFF                       ; slot 0 is the ROM's again
+.done:  HLIB_SPEED_OUT_SP
         pop hl
         pop de
         pop bc
@@ -142,213 +211,49 @@ e_plot: HLIB_R_IN
         pop af                                  ; the displaced POP AF / LD HL,pairs
         ld hl,SITE_LOCAL_PLOT_PAIRS
         jp SITE_LOCAL_PLOT_READY + 4
+.miss:  ld hl,V_BAD                             ; no such image: nothing drawn, the verifier fails on it
+        inc (hl)
+        jr .done
 
-; fcol: V_A2 = (ink + 8 * bright) << 4 (+ X mirror), V_PAP = 2 + paper, from the figure type's one fixed colour (owner
-; 2026-12-22: a sprite stays one colour; the core writes no attributes, so no figure has colours of its own). DE = the
-; core's caller's return; the word before it is the CALL's target: the object plotter -> the record's set byte (record
-; + 5, 0-63) indexes figcol; the item plotter or the core itself (the item's 24-copy loop) -> FIG_ITEM; any other
-; caller (the hero plotter) -> FIG_HERO. AF, BC, DE, HL lost.
-fcol:   ex de,hl
-        dec hl
-        ld a,(hl)
-        dec hl
-        ld l,(hl)
-        ld h,a                                  ; HL = the CALL's target
-        ld de,SITE_LOCAL_PLOTTER_OBJECTS
-        or a
-        sbc hl,de
-        jr z,.obj
-        add hl,de
-        ld de,SITE_LOCAL_PLOTTER_ITEM
-        or a
-        sbc hl,de
-        jr z,.item
-        add hl,de
-        ld de,SITE_PLOTTER_ENTRY
-        or a
-        sbc hl,de
-        ld a,FIG_HERO
-        jr nz,.attr
-.item:  ld a,FIG_ITEM
-        jr .attr
-.obj:   ld a,(SITE_LOCAL_OBJECT_CURRENT)
-        add a,REC_SET
-        ld l,a
-        ld h,SITE_LOCAL_OBJECT_RECORDS >> 8
-        ld a,(hl)                               ; the record's set byte
-        and 63                                  ; not-address: the sets the object plotter indexes (set * 8 + frame, 9 bits)
-        add a,figcol & 0xFF
-        ld l,a
-        adc a,figcol >> 8
-        sub l
-        ld h,a
-        ld a,(hl)                               ; the set's colour
-.attr:  res 7,a                                 ; the colour as a Spectrum attribute (no flash)
-        ld c,a
-        and 0x47                                ; bright, ink
-        bit 6,a
-        jr z,.nb
-        xor 0x48                                ; bright -> + 8
-.nb:    add a,a
-        add a,a
-        add a,a
-        add a,a
-        ld b,a
-        ld a,(V_MIR)
-        or a
-        ld a,b
-        jr z,.nm
-        or 8                                    ; X mirror
-.nm:    ld (V_A2),a
-        ld a,c
-        rrca
-        rrca
-        rrca
-        and 7
-        add a,2
-        ld (V_PAP),a
-        ret
-
-; tile: one 16 x 16 4-bit pattern from pairs (2 * V_TX, +1) of rows 16 * V_TY .. +15, into pattern / sprite V_HALF +
-; V_N, its attributes set with the sprite not shown. AF, BC, DE, HL lost.
+; tile: the pattern at V_SRC of page V_PG into pattern / sprite V_HALF + V_N, its attributes set with the sprite not
+; shown. The page stands in slot 0 while it is copied. The game's IM 2 handler writes 7FFD, which maps the ROM back over
+; slot 0: each pattern is sent again when the page's first byte (MAGIC, 0xF3 in the ROM) is gone after the copy, so
+; interrupts stay on. AF, BC, DE, HL lost.
 tile:   ld a,(V_HALF)
-        ld b,a
+        ld e,a
         ld a,(V_N)
-        add a,b
+        add a,e
+        ld e,a                                  ; E = the sprite and pattern number
         ld hl,V_N
         inc (hl)
         srl a
         jr nc,.p0
         or 0x80                                 ; odd: the 4-bit pattern's upper 128 bytes of the slot
-.p0:    ld bc,HW_PORT_SPRITE_SLOT
-        out (c),a
-        ld a,(V_TX)
-        add a,a
-        ld b,a
-        call colok
-        ld (V_V0),a
-        inc b
-        ld a,(V_W)
-        dec a
-        cp b
-        ld a,0
-        jr c,.v1                                ; no right pair in the figure
-        call colok
-.v1:    ld (V_V1),a
-        ld a,(V_TY)
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        ld (V_R),a
-        ld d,a
-        ld a,(V_TX)
-        add a,a
-        ld b,a
-        call addr                               ; HL = the tile's first pair
-        ld a,(V_PAP)
-        ld c,a
-        swapnib
-        or c
-        ld c,a                                  ; C = the solid value in both nibbles (kept to the end)
-        ld b,16
-.row:   push bc
-        push hl
-        call rowok
-        jr c,.rz                                ; past the figure or outside rows 0-127: transparent
-        ld a,(V_TX)
-        add a,a
-        ld (V_K),a
-        ld a,(V_V0)
-        or a
-        jr z,.l0
-        call emitx
-        jr .r1
-.l0:    call zero4
-        inc hl
-        inc hl
-.r1:    ld a,(V_K)
-        inc a
-        ld (V_K),a
-        ld a,(V_V1)
-        or a
-        jr z,.l1
-        call emitx
-        jr .rn
-.l1:    call zero4
-        jr .rn
-.rz:    call zero4
-        call zero4
-.rn:    pop hl
-        ld a,(V_W)
-        add a,a
-        add hl,a                                ; next row of pairs
-        ld a,(V_R)
-        inc a
-        ld (V_R),a
-        pop bc
-        djnz .row
-.done:
-        ld a,(V_HALF)
-        ld e,a
-        ld a,(V_N)
-        dec a
-        add a,e
+.p0:    ld d,a
+.again: ld a,(V_PG)
+        nextreg 0x50,a
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),d
+        ld hl,(V_SRC)
+        ld bc,PATLEN * 256 + 0x5B
+        otir
+        ld a,(0)                                ; not-address: slot 0's first byte
+        cp MAGIC
+        jr nz,.again                            ; an interrupt took the page away: this pattern again
+        ld a,e
         nextreg 0x34,a                          ; the sprite whose attributes follow
-        ; x = column * 8 + 32: column = x + 2 * tile column (normal), x - 1 - 2 * tile column (mirror)
-        ld a,(V_TX)
-        add a,a
-        ld b,a
-        ld a,(V_MIR)
-        or a
-        ld a,(V_X)
-        jr z,.an
-        sub b
-        dec a
-        jr .ax
-.an:    add a,b
-.ax:    ld l,a
-        rla
-        sbc a,a
-        ld h,a                                  ; HL = signed column
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ld de,32
-        add hl,de
+        ld hl,(V_XC)
         ld a,l
         nextreg 0x35,a
+        ld a,(V_YC)
+        nextreg 0x36,a
         ld a,h
         and 1
         ld b,a
         ld a,(V_A2)
         or b
-        ld d,a                                  ; attribute 2 waits for Y
-        ; y = top + 16 * tile row + 32 (signed top)
-        ld a,(V_Y)
-        ld l,a
-        rla
-        sbc a,a
-        ld h,a
-        ld a,(V_TY)
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        add a,32
-        ld c,a
-        ld b,0
-        add hl,bc
-        ld a,l
-        nextreg 0x36,a
-        ld a,d
         nextreg 0x37,a
-        ld a,(V_HALF)
-        ld e,a
-        ld a,(V_N)
-        dec a
-        add a,e                                 ; sprite / pattern number again
-        ld e,a
+        ld a,e
         srl a
         or 0x40                                 ; 5-byte form, not shown
         nextreg 0x38,a
@@ -357,248 +262,11 @@ tile:   ld a,(V_HALF)
         rrca
         rrca                                    ; N6 in bit 6
         or 0x80                                 ; 4-bit pattern
-        ld e,a
-        ld a,h
+        ld b,a
+        ld a,(V_YC + 1)
         and 1
-        or e
+        or b
         nextreg 0x39,a
-        ret
-
-; colok: A = 1 if pair B's screen column (x + B, mirror x - B) is in the core's columns 4-27, else 0. F lost.
-colok:  ld a,(V_MIR)
-        or a
-        ld a,(V_X)
-        jr z,.n
-        sub b
-        jr c,.no
-        jr .c
-.n:     add a,b
-.c:     cp 4
-        jr c,.no
-        cp 28
-        jr nc,.no
-        ld a,1
-        ret
-.no:    xor a
-        ret
-
-; rowok: carry = row V_R is past the figure or its screen row (top + V_R) is outside 0-127. AF, B, DE lost.
-rowok:  ld a,(V_R)
-        ld e,a
-        ld a,(V_C)
-        dec a
-        cp e
-        ret c
-        ld a,(V_Y)
-        ld d,a
-        rla
-        sbc a,a
-        ld b,a                                  ; top's high byte
-        ld a,d
-        add a,e
-        ld d,a
-        ld a,b
-        adc a,0
-        or a
-        scf
-        ret nz
-        ld a,d
-        cp 128
-        ccf
-        ret
-
-zero4:  xor a
-        out (0x5B),a
-        out (0x5B),a
-        out (0x5B),a
-        out (0x5B),a
-        ret
-
-; emitx: the pair at HL (AND mask, graphic) of row V_R, index V_K -> four pattern bytes; HL += 2. A one-pixel hole of
-; the mask (a mask pixel with no graphic bit whose four neighbours are inside the figure) is made solid.
-; C = solid value in both nibbles (kept). AF, B, DE lost.
-emitx:  ld a,(hl)
-        ld b,a                                  ; B = M
-        inc hl
-        ld a,(hl)                               ; G
-        or a
-        jr nz,.mix
-        ld a,b
-        inc a
-        jr nz,.mix
-        inc hl                                  ; M 0xFF, G 0: all outside
-        jp zero4
-.mix:   ld a,(hl)
-        cpl
-        and b                                   ; outside pixels: M & ~G
-        jr z,.ok
-        ld e,a
-        ld a,b
-        cpl
-        or (hl)                                 ; I = ~M | G
-        ld d,a
-        srl a
-        or 0x80
-        and e
-        ld e,a
-        ld a,d
-        add a,a
-        or 1
-        and e                                   ; with inside pixels left and right (the byte's ends assumed inside)
-        call nz,holes
-.ok:    call emitm
-        inc hl
-        ret
-
-; holes: A = candidate bits, B = M, HL -> G (row V_R, index V_K) -> B = M with the true one-pixel holes cleared.
-; AF, DE lost; HL, C kept.
-holes:  ld (V_HM),a
-        ld a,b
-        ld (V_MM),a
-        cpl
-        or (hl)
-        ld (V_II),a
-        ld a,(V_R)
-        or a
-        ret z                                   ; the top row: no hole
-        ld e,a
-        ld a,(V_C)
-        dec a
-        cp e
-        ret z                                   ; the bottom row: no hole
-        push hl
-        ld a,(V_W)
-        add a,a
-        ld e,a
-        ld d,0
-        or a
-        sbc hl,de                               ; the graphic above
-        dec hl
-        ld a,(hl)
-        cpl
-        inc hl
-        or (hl)
-        call .and                               ; the row above inside
-        jr z,.out
-        ld a,(V_W)
-        add a,a
-        add a,a
-        add hl,a                                ; the graphic below
-        dec hl
-        ld a,(hl)
-        cpl
-        inc hl
-        or (hl)
-        call .and                               ; the row below inside
-        jr z,.out
-        ld a,(V_R)
-        ld d,a
-        ld a,(V_K)
-        dec a
-        ld b,a
-        call geti                               ; the pair to the left: its last pixel
-        rrca
-        and 0x80
-        ld e,a
-        ld a,(V_II)
-        srl a
-        or e
-        call .and
-        ld a,(V_R)
-        ld d,a
-        ld a,(V_K)
-        inc a
-        ld b,a
-        call geti                               ; the pair to the right: its first pixel
-        rlca
-        and 1
-        ld e,a
-        ld a,(V_II)
-        add a,a
-        or e
-        call .and
-        cpl
-        ld e,a
-        ld a,(V_MM)
-        and e
-        ld b,a                                  ; the holes solid
-        pop hl
-        ret
-.out:   ld a,(V_MM)
-        ld b,a                                  ; no hole: the mask as it is
-        pop hl
-        ret
-.and:   ld e,a
-        ld a,(V_HM)
-        and e
-        ld (V_HM),a
-        ret
-
-; addr: HL = the pair (row D, index B) in the pair buffer. AF, DE lost.
-addr:   ld a,(V_W)
-        ld e,a
-        mul d,e
-        ld a,b
-        add de,a
-        ex de,hl
-        add hl,hl
-        ld de,SITE_LOCAL_PLOT_PAIRS + 2
-        add hl,de
-        ret
-
-; geti: A = inside bits (~mask | graphic) of the pair (row D, index B), 0 outside the figure. DE, HL lost.
-geti:   ld a,(V_C)
-        dec a
-        cp d
-        jr c,.o
-        ld a,(V_W)
-        dec a
-        cp b
-        jr c,.o
-        call addr
-        ld a,(hl)
-        cpl
-        inc hl
-        or (hl)
-        ret
-.o:     xor a
-        ret
-
-; emitm: B = AND mask, (HL) = graphic -> four pattern bytes (8 pixels) through the nibble tables.
-; C = solid value in both nibbles. AF, DE lost.
-emitm:  ld a,b
-        and 0xF0
-        ld e,a
-        ld a,(hl)                               ; graphic: upper nibble
-        swapnib
-        and 0x0F
-        or e
-        ld e,a
-        call .two
-        ld a,(hl)                               ; graphic: lower nibble
-        and 0x0F
-        ld e,a
-        ld a,b
-        swapnib
-        and 0xF0
-        or e
-        ld e,a
-.two:   ld d,t_sol0 >> 8
-        ld a,(de)                               ; solid pixels of the first two
-        and c
-        inc d
-        ex de,hl
-        or (hl)                                 ; ink pixels
-        ex de,hl
-        out (0x5B),a
-        inc d
-        ld a,(de)
-        and c
-        inc d
-        ex de,hl
-        or (hl)
-        ex de,hl
-        out (0x5B),a
         ret
 
 ; ---- the screen flip: show this pass's sprites, hide the last pass's --------------------------------------------------
@@ -651,77 +319,6 @@ e_commit:
         HLIB_R_OUT
         ld a,(SITE_LOCAL_SCREEN_SHOWN)          ; the displaced LD A,(shown)
         jp SITE_LOCAL_FLIP_ENTRY + 3
-; nibble tables, index = mask nibble * 16 + graphic nibble: two pattern bytes (4 pixels) a nibble pair;
-; ink = 1 where the graphic bit is set, solid = 0xF where inside the mask (mask bit 0) and no graphic bit.
-        ALIGN 256
-t_sol0:
-        DB 0xFF,0xFF,0xFF,0xFF,0xF0,0xF0,0xF0,0xF0,0x0F,0x0F,0x0F,0x0F,0x00,0x00,0x00,0x00
-        DB 0xFF,0xFF,0xFF,0xFF,0xF0,0xF0,0xF0,0xF0,0x0F,0x0F,0x0F,0x0F,0x00,0x00,0x00,0x00
-        DB 0xFF,0xFF,0xFF,0xFF,0xF0,0xF0,0xF0,0xF0,0x0F,0x0F,0x0F,0x0F,0x00,0x00,0x00,0x00
-        DB 0xFF,0xFF,0xFF,0xFF,0xF0,0xF0,0xF0,0xF0,0x0F,0x0F,0x0F,0x0F,0x00,0x00,0x00,0x00
-        DB 0xF0,0xF0,0xF0,0xF0,0xF0,0xF0,0xF0,0xF0,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
-        DB 0xF0,0xF0,0xF0,0xF0,0xF0,0xF0,0xF0,0xF0,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
-        DB 0xF0,0xF0,0xF0,0xF0,0xF0,0xF0,0xF0,0xF0,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
-        DB 0xF0,0xF0,0xF0,0xF0,0xF0,0xF0,0xF0,0xF0,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
-        DB 0x0F,0x0F,0x0F,0x0F,0x00,0x00,0x00,0x00,0x0F,0x0F,0x0F,0x0F,0x00,0x00,0x00,0x00
-        DB 0x0F,0x0F,0x0F,0x0F,0x00,0x00,0x00,0x00,0x0F,0x0F,0x0F,0x0F,0x00,0x00,0x00,0x00
-        DB 0x0F,0x0F,0x0F,0x0F,0x00,0x00,0x00,0x00,0x0F,0x0F,0x0F,0x0F,0x00,0x00,0x00,0x00
-        DB 0x0F,0x0F,0x0F,0x0F,0x00,0x00,0x00,0x00,0x0F,0x0F,0x0F,0x0F,0x00,0x00,0x00,0x00
-        DB 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
-        DB 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
-        DB 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
-        DB 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
-t_ink0:
-        DB 0x00,0x00,0x00,0x00,0x01,0x01,0x01,0x01,0x10,0x10,0x10,0x10,0x11,0x11,0x11,0x11
-        DB 0x00,0x00,0x00,0x00,0x01,0x01,0x01,0x01,0x10,0x10,0x10,0x10,0x11,0x11,0x11,0x11
-        DB 0x00,0x00,0x00,0x00,0x01,0x01,0x01,0x01,0x10,0x10,0x10,0x10,0x11,0x11,0x11,0x11
-        DB 0x00,0x00,0x00,0x00,0x01,0x01,0x01,0x01,0x10,0x10,0x10,0x10,0x11,0x11,0x11,0x11
-        DB 0x00,0x00,0x00,0x00,0x01,0x01,0x01,0x01,0x10,0x10,0x10,0x10,0x11,0x11,0x11,0x11
-        DB 0x00,0x00,0x00,0x00,0x01,0x01,0x01,0x01,0x10,0x10,0x10,0x10,0x11,0x11,0x11,0x11
-        DB 0x00,0x00,0x00,0x00,0x01,0x01,0x01,0x01,0x10,0x10,0x10,0x10,0x11,0x11,0x11,0x11
-        DB 0x00,0x00,0x00,0x00,0x01,0x01,0x01,0x01,0x10,0x10,0x10,0x10,0x11,0x11,0x11,0x11
-        DB 0x00,0x00,0x00,0x00,0x01,0x01,0x01,0x01,0x10,0x10,0x10,0x10,0x11,0x11,0x11,0x11
-        DB 0x00,0x00,0x00,0x00,0x01,0x01,0x01,0x01,0x10,0x10,0x10,0x10,0x11,0x11,0x11,0x11
-        DB 0x00,0x00,0x00,0x00,0x01,0x01,0x01,0x01,0x10,0x10,0x10,0x10,0x11,0x11,0x11,0x11
-        DB 0x00,0x00,0x00,0x00,0x01,0x01,0x01,0x01,0x10,0x10,0x10,0x10,0x11,0x11,0x11,0x11
-        DB 0x00,0x00,0x00,0x00,0x01,0x01,0x01,0x01,0x10,0x10,0x10,0x10,0x11,0x11,0x11,0x11
-        DB 0x00,0x00,0x00,0x00,0x01,0x01,0x01,0x01,0x10,0x10,0x10,0x10,0x11,0x11,0x11,0x11
-        DB 0x00,0x00,0x00,0x00,0x01,0x01,0x01,0x01,0x10,0x10,0x10,0x10,0x11,0x11,0x11,0x11
-        DB 0x00,0x00,0x00,0x00,0x01,0x01,0x01,0x01,0x10,0x10,0x10,0x10,0x11,0x11,0x11,0x11
-t_sol1:
-        DB 0xFF,0xF0,0x0F,0x00,0xFF,0xF0,0x0F,0x00,0xFF,0xF0,0x0F,0x00,0xFF,0xF0,0x0F,0x00
-        DB 0xF0,0xF0,0x00,0x00,0xF0,0xF0,0x00,0x00,0xF0,0xF0,0x00,0x00,0xF0,0xF0,0x00,0x00
-        DB 0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00
-        DB 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
-        DB 0xFF,0xF0,0x0F,0x00,0xFF,0xF0,0x0F,0x00,0xFF,0xF0,0x0F,0x00,0xFF,0xF0,0x0F,0x00
-        DB 0xF0,0xF0,0x00,0x00,0xF0,0xF0,0x00,0x00,0xF0,0xF0,0x00,0x00,0xF0,0xF0,0x00,0x00
-        DB 0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00
-        DB 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
-        DB 0xFF,0xF0,0x0F,0x00,0xFF,0xF0,0x0F,0x00,0xFF,0xF0,0x0F,0x00,0xFF,0xF0,0x0F,0x00
-        DB 0xF0,0xF0,0x00,0x00,0xF0,0xF0,0x00,0x00,0xF0,0xF0,0x00,0x00,0xF0,0xF0,0x00,0x00
-        DB 0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00
-        DB 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
-        DB 0xFF,0xF0,0x0F,0x00,0xFF,0xF0,0x0F,0x00,0xFF,0xF0,0x0F,0x00,0xFF,0xF0,0x0F,0x00
-        DB 0xF0,0xF0,0x00,0x00,0xF0,0xF0,0x00,0x00,0xF0,0xF0,0x00,0x00,0xF0,0xF0,0x00,0x00
-        DB 0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00,0x0F,0x00
-        DB 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
-t_ink1:
-        DB 0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11
-        DB 0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11
-        DB 0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11
-        DB 0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11
-        DB 0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11
-        DB 0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11
-        DB 0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11
-        DB 0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11
-        DB 0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11
-        DB 0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11
-        DB 0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11
-        DB 0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11
-        DB 0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11
-        DB 0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11
-        DB 0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11
-        DB 0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11,0x00,0x01,0x10,0x11
 ; ---- a wipe starts (room change, death): hide the shown sprites, drop the ones not shown yet ------------------------
 ; The wipe copies the shown screen to the hidden one and wipes them row by row with no flip; the next flip shows a
 ; screen the figures were wiped from, so nothing made before the wipe is shown again.
@@ -766,7 +363,7 @@ hide_sprites:                                   ; every shown sprite off at a wi
 ; them at its RET: HL past the pairs, B kept, C 0, the last row step run here (DE, A, F as the loop's), the last
 ; row's DE and BC (pairs, 1) in the two stack words the loop pushed, (mirror) E' = reversed mask AND screen byte and
 ; L' = graphic of the last pair it masked; R advanced by the loop's M1 count. The loop's time pays for the plot hook,
-; and a pad at the caller's speed (rows x the row's M1s / 64 turns of 34 T, about half of what the plot hook saves on
+; and a pad at the caller's speed (rows x the row's M1s / 8 turns of 34 T, most of what the plot hook saves on
 ; average) keeps the game near the original's pace instead of running fast.
 e_skip: HLIB_R_IN
         ld a,0
@@ -853,7 +450,7 @@ e_sk:   ld (K_MIR),a
         call hlib_r_set
         ld a,b
         call hlib_r_add
-        ; the pad: rows x M1s a row / 64 (rows 0 = 256)
+        ; the pad: rows x M1s a row / 8 (rows 0 = 256)
         ld a,(K_RM)
         ld d,a
         ld e,0
@@ -862,7 +459,7 @@ e_sk:   ld (K_MIR),a
         jr z,.p0
         ld e,a
         mul d,e
-.p0:    ld b,6
+.p0:    ld b,3
 .p6:    srl d
         rr e
         djnz .p6
@@ -984,19 +581,13 @@ e_sk:   ld (K_MIR),a
         HLIB_R_OUT
         jp SITE_LOCAL_PLOT_DONE_MIRROR
 
-; figcol: each object set's one colour (a Spectrum attribute: paper = the solid body, ink = the graphic's lines, bright),
-; chosen once from the whole recording (99,414 frames): sets that follow each other in one object record are one figure
-; and share the colour of their most common cell; sets the recording never plots take 0x38 (the most common overall).
-; Change a colour here after a board test (the engine's FIG_OBJ must say the same; verify compares them).
-figcol:
-        DB 0x38,0x28,0x28,0x28,0x28,0x28,0x38,0x38   ; not-address: sets 0-7
-        DB 0x38,0x38,0x28,0x30,0x28,0x28,0x38,0x38   ; not-address: sets 8-15
-        DB 0x38,0x28,0x38,0x28,0x30,0x30,0x30,0x30   ; not-address: sets 16-23
-        DB 0x30,0x30,0x30,0x30,0x30,0x30,0x38,0x30   ; not-address: sets 24-31
-        DB 0x38,0x30,0x28,0x28,0x28,0x28,0x28,0x28   ; not-address: sets 32-39
-        DB 0x78,0x78,0x38,0x30,0x30,0x30,0x30,0x30   ; not-address: sets 40-47
-        DB 0x78,0x78,0x38,0x38,0x78,0x38,0x78,0x78   ; not-address: sets 48-55
-        DB 0x68,0x68,0x38,0x38,0x38,0x38,0x38,0x38   ; not-address: sets 56-63
+; ---- the images (filled by the build from the game's own graphics, nexclash/hudson_hawk_art.py) --------------------------
+; t_low: the low byte of each image's end address (0: none). t_rec: RECLEN bytes an image: end address high, rows, pattern
+; page, offset in it (2), the first tile's x and y to the figure's box (signed), tiles down * 16 + across, palette
+; offset * 16 (the figure type's one fixed colour; hudson_hawk_art.TYPE_COLOUR sets it).
+        ALIGN 256
+t_low:  DS NIMG
+t_rec:  DS NIMG * RECLEN
 rom_end:
 
 ; ---- set-up (the loader stub calls it once) ---------------------------------------------------------------------------
@@ -1004,38 +595,18 @@ rom_end:
 setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increment
         nextreg 0x40,0
         ld hl,colours
-        ld d,16                                 ; offset p = ink + 8 * bright
-.k:     ld e,0
-.n:     ld a,e
-        or a
-        jr z,.z                                 ; 0: transparent
-        cp 1
-        jr nz,.pp
-        ld a,(hl)                               ; 1: the ink
-        jr .w
-.pp:    cp 10
-        jr nc,.z
-        push hl                                 ; 2 + p: paper p, the offset's bright
-        ld a,16
-        sub d
-        and 8
-        add a,e
-        sub 2
-        add a,colours & 0xFF
-        ld l,a
-        adc a,colours >> 8
-        sub l
-        ld h,a
+        ld d,16                                 ; offset p = the body's paper + 8 * bright
+.k:     nextreg 0x41,0                          ; 0: transparent
+        nextreg 0x41,0                          ; 1: the black lines
         ld a,(hl)
-        pop hl
-        jr .w
-.z:     xor a
-.w:     nextreg 0x41,a
-        inc e
-        ld a,e
-        cp 16
-        jr nz,.n
         inc hl
+        nextreg 0x41,a                          ; 2: the body
+        ld b,13                                 ; 3: the outline; 4-15: the colours a paint may use, in every offset
+        ld ix,fixed
+.n:     ld a,(ix)
+        nextreg 0x41,a
+        inc ix
+        djnz .n
         dec d
         jr nz,.k
         nextreg 0x4B,0                          ; transparent index 0
@@ -1052,8 +623,9 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
         nextreg 0x19,127
         nextreg 0x15,0x01                       ; sprites on, over the ULA
         ret
-; RRRGGGBB of palette offset p = ink + 8 * bright (the Spectrum's colours)
+; RRRGGGBB of palette offset p = paper + 8 * bright (the Spectrum's colours)
 colours: DB 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
+fixed:   DB COL_LINE,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF,0x02,0xA0,0x14,0x16,0xB4   ; the outline, then bright blue to white, dark blue, red, green, cyan, yellow
 setup_end:
 
         SAVEBIN "hudsonhawk_rom.bin",ROM_ORG,rom_end-ROM_ORG

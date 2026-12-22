@@ -144,16 +144,34 @@
    "note": "24 bytes of hook RAM: 0x5B01-0x5CC7 is never read, written or run over the whole recording (scan) and NEXLOAD keeps 0x5C00 up (it loses the printer buffer); the lowest SP is 0x5CC8 and hook plus interrupt pushes reach about 0x5C98, well above it. The build writes them zero"
   },
   {
-   "name": "local.object.current",
+   "name": "local.art.hero",
    "kind": "value",
-   "value": "0x7138",
-   "note": "the low byte of the object record 0xA6E7's walk is on (stored at 0xA702 before the object plotter runs): e_plot's fcol reads the record's set byte (record + 5) to pick the figure's one fixed colour"
+   "value": "0xC078",
+   "note": "bank 6: 58 words, the addresses of Hawk's images (0xA578 reads them; the figure number is already doubled)"
   },
   {
-   "name": "local.object.records",
+   "name": "local.art.frames",
    "kind": "value",
-   "value": "0x6F00",
-   "note": "19 object records of 13 bytes (+0 active, +1/+3 world x / y, +5 set, +6 frame: the object plotter's graphic is set * 8 + frame); fcol reads + 5 for the colour table"
+   "value": "0x765B",
+   "note": "512 bytes: the object plotter's image number of set * 8 + frame (0xA798; bit 7 mirror, 0xFF nothing drawn, 0x7F two images by the frame's bit 0)"
+  },
+  {
+   "name": "local.art.pointers",
+   "kind": "value",
+   "value": "0x783B",
+   "note": "words, the image addresses of the object images (0xA7AF); image numbers 80-97 are in bank 6, the others in bank 4 (0xA7BD)"
+  },
+  {
+   "name": "local.art.item",
+   "kind": "value",
+   "value": "0xD1A0",
+   "note": "bank 4: the item's image (0xA434, 0xA456)"
+  },
+  {
+   "name": "local.keys.joystick",
+   "kind": "value",
+   "value": "0xA21D",
+   "note": "the menu's JOYSTICK keys (0xA234, when 0x70E2 is 1): half-row and bit mask of right, left, up, down, fire, then pause and quit: 7 6 9 8 0, the Sinclair 1 keys"
   }
  ]
 }

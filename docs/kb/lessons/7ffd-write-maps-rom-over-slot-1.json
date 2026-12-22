@@ -36,8 +36,7 @@
   },
   {
    "game": "games/hudson_hawk.md",
-   "text": "Hudson Hawk: the IM 2 handler writes 7FFD every frame; the hooks keep 16 bytes of RAM in game memory the whole-recording scan proves untouched and drive the sprites through NextReg 0x34-0x39 and ports 0x303B / 0x5B, so nothing is mapped into slots 0 / 1 and interrupts stay on in every hook.",
-   "quote": "no state page, so interrupts stay on in the hooks",
+   "text": "Hudson Hawk: the IM 2 handler writes 7FFD every frame. Read-only pattern pages are mapped in slot 0; after each 128-byte copy the page's first byte is read, and the tile sent again if the ROM is back. Interrupts stay on; unit cases take the page away mid-copy, a negative without the check fails.",
    "shown_on": "simulator"
   }
  ],
