@@ -1,0 +1,488 @@
+{
+ "file": "own_espeak_b0.spb",
+ "bank_sha1": "23554f643c72efc91dae24adaeaa5e1d63004eb0",
+ "bank_bytes": 73201,
+ "pages": 9,
+ "tag": "OWN-ESPEAK-B02",
+ "voice": "own allophone voice, route b0 (eSpeak NG render)",
+ "version": "b0 v2 (speed-fit, glides kept, en-us monotone)",
+ "made_by": "make_espeak_bank.py of the speech workspace (sha1 1edc0f31bd6538878cfb227470158cc85f86a634), outside this repository",
+ "espeak": "eSpeak NG (Windows build, espeak-ng.msi), GPL-3.0-or-later: THIRD-PARTY-NOTICES",
+ "espeak_args": [
+  "-v",
+  "en-us+nxmono",
+  "-a",
+  "100"
+ ],
+ "variant": "name nxmono\nlanguage variant\npitch 100 100\n",
+ "speeds": {
+  "5": 190,
+  "6": 250,
+  "7": 350,
+  "11": 150,
+  "12": 350,
+  "15": 330,
+  "16": 150,
+  "18": 150,
+  "19": 210,
+  "20": 210,
+  "22": 330,
+  "23": 330,
+  "24": 330,
+  "26": 310,
+  "29": 250,
+  "30": 290,
+  "31": 230,
+  "32": 190,
+  "35": 150,
+  "37": 190,
+  "38": 150,
+  "40": 370,
+  "43": 150,
+  "44": 150,
+  "45": 350,
+  "47": 210,
+  "50": 150,
+  "51": 290,
+  "52": 210,
+  "53": 250,
+  "54": 150,
+  "55": 430,
+  "56": 150,
+  "58": 210,
+  "59": 250,
+  "60": 210,
+  "62": 250
+ },
+ "gain": 1.301031398781072,
+ "interface_facts": "allophone names/example words/durations from the published GI table",
+ "not_used": "No SP0256-AL2 mask ROM and no Currah uSpeech ROM: the tool refuses both by hash (e60fcb5f SP0256-AL2 mask ROM, 90dbba5a Currah uSpeech ROM)",
+ "inputs": [
+  {
+   "path": "eSpeak NG\\espeak-ng.exe",
+   "sha1": "e59379da319f78b3f06a8a2bacc5a3da85fa6f11",
+   "bytes": 27136
+  },
+  {
+   "path": "eSpeak NG\\espeak-ng-data\\en_dict",
+   "sha1": "4251cc8cf76334905aa202883747dfc086cdb4b1",
+   "bytes": 168204
+  },
+  {
+   "path": "eSpeak NG\\espeak-ng-data\\intonations",
+   "sha1": "9b69812a78f91b43ce112ce96813f5b3d31b39f4",
+   "bytes": 2312
+  },
+  {
+   "path": "eSpeak NG\\espeak-ng-data\\phondata",
+   "sha1": "6a43423775963906a33a4d79ba0786cd5c266780",
+   "bytes": 554740
+  },
+  {
+   "path": "eSpeak NG\\espeak-ng-data\\phondata-manifest",
+   "sha1": "d405ace460549b70c4ee28e4652a819fb6e4d2fd",
+   "bytes": 22855
+  },
+  {
+   "path": "eSpeak NG\\espeak-ng-data\\phonindex",
+   "sha1": "e0d6bcf38e3dd28845f4db5b5d9a94ea1f7eb8f0",
+   "bytes": 43316
+  },
+  {
+   "path": "eSpeak NG\\espeak-ng-data\\phontab",
+   "sha1": "13c62df7ecc1d34bd22dcb4b11fe49e1fd05b6bf",
+   "bytes": 58652
+  },
+  {
+   "path": "eSpeak NG\\espeak-ng-data\\lang\\gmw\\en-US",
+   "sha1": "56a6e02a96da2c528edd8201241df03dcc52859b",
+   "bytes": 272
+  },
+  {
+   "path": "eSpeak NG\\espeak-ng-data\\voices\\!v\\nxmono",
+   "sha1": "0a2e221a8b52cb4f7db83e3cf68b52d8fc57b14b",
+   "bytes": 43
+  }
+ ],
+ "mapping": [
+  {
+   "code": 0,
+   "name": "PA1",
+   "espeak": "(silence)"
+  },
+  {
+   "code": 1,
+   "name": "PA2",
+   "espeak": "(silence)"
+  },
+  {
+   "code": 2,
+   "name": "PA3",
+   "espeak": "(silence)"
+  },
+  {
+   "code": 3,
+   "name": "PA4",
+   "espeak": "(silence)"
+  },
+  {
+   "code": 4,
+   "name": "PA5",
+   "espeak": "(silence)"
+  },
+  {
+   "code": 5,
+   "name": "OY",
+   "example": "boy",
+   "espeak": "OI"
+  },
+  {
+   "code": 6,
+   "name": "AY",
+   "example": "sky",
+   "espeak": "aI"
+  },
+  {
+   "code": 7,
+   "name": "EH",
+   "example": "end",
+   "espeak": "E"
+  },
+  {
+   "code": 8,
+   "name": "KK3",
+   "example": "comb",
+   "espeak": "k+u:"
+  },
+  {
+   "code": 9,
+   "name": "PP",
+   "example": "pow",
+   "espeak": "p+A:"
+  },
+  {
+   "code": 10,
+   "name": "JH",
+   "example": "dodge",
+   "espeak": "dZ+E"
+  },
+  {
+   "code": 11,
+   "name": "NN1",
+   "example": "thin",
+   "espeak": "nnnnnnn"
+  },
+  {
+   "code": 12,
+   "name": "IH",
+   "example": "sit",
+   "espeak": "I"
+  },
+  {
+   "code": 13,
+   "name": "TT2",
+   "example": "to",
+   "espeak": "t+u:"
+  },
+  {
+   "code": 14,
+   "name": "RR1",
+   "example": "rural",
+   "espeak": "r+@"
+  },
+  {
+   "code": 15,
+   "name": "AX",
+   "example": "succeed",
+   "espeak": "@"
+  },
+  {
+   "code": 16,
+   "name": "MM",
+   "example": "milk",
+   "espeak": "mmm"
+  },
+  {
+   "code": 17,
+   "name": "TT1",
+   "example": "part",
+   "espeak": "t+A:"
+  },
+  {
+   "code": 18,
+   "name": "DH1",
+   "example": "they",
+   "espeak": "D:"
+  },
+  {
+   "code": 19,
+   "name": "IY",
+   "example": "see",
+   "espeak": "i:"
+  },
+  {
+   "code": 20,
+   "name": "EY",
+   "example": "beige",
+   "espeak": "eI"
+  },
+  {
+   "code": 21,
+   "name": "DD1",
+   "example": "could",
+   "espeak": "d+@"
+  },
+  {
+   "code": 22,
+   "name": "UW1",
+   "example": "to",
+   "espeak": "u:"
+  },
+  {
+   "code": 23,
+   "name": "AO",
+   "example": "aught",
+   "espeak": "O:"
+  },
+  {
+   "code": 24,
+   "name": "AA",
+   "example": "hot",
+   "espeak": "A:"
+  },
+  {
+   "code": 25,
+   "name": "YY2",
+   "example": "yes",
+   "espeak": "j+E"
+  },
+  {
+   "code": 26,
+   "name": "AE",
+   "example": "hat",
+   "espeak": "a"
+  },
+  {
+   "code": 27,
+   "name": "HH1",
+   "example": "he",
+   "espeak": "h+i:"
+  },
+  {
+   "code": 28,
+   "name": "BB1",
+   "example": "business",
+   "espeak": "b+I"
+  },
+  {
+   "code": 29,
+   "name": "TH",
+   "example": "thin",
+   "espeak": "T:"
+  },
+  {
+   "code": 30,
+   "name": "UH",
+   "example": "book",
+   "espeak": "U"
+  },
+  {
+   "code": 31,
+   "name": "UW2",
+   "example": "food",
+   "espeak": "u:"
+  },
+  {
+   "code": 32,
+   "name": "AW",
+   "example": "out",
+   "espeak": "aU"
+  },
+  {
+   "code": 33,
+   "name": "DD2",
+   "example": "do",
+   "espeak": "d+u:"
+  },
+  {
+   "code": 34,
+   "name": "GG3",
+   "example": "wig",
+   "espeak": "g+I"
+  },
+  {
+   "code": 35,
+   "name": "VV",
+   "example": "vest",
+   "espeak": "v:"
+  },
+  {
+   "code": 36,
+   "name": "GG1",
+   "example": "got",
+   "espeak": "g+A:"
+  },
+  {
+   "code": 37,
+   "name": "SH",
+   "example": "ship",
+   "espeak": "S:"
+  },
+  {
+   "code": 38,
+   "name": "ZH",
+   "example": "azure",
+   "espeak": "Z:"
+  },
+  {
+   "code": 39,
+   "name": "RR2",
+   "example": "brain",
+   "espeak": "r+eI"
+  },
+  {
+   "code": 40,
+   "name": "FF",
+   "example": "food",
+   "espeak": "f:"
+  },
+  {
+   "code": 41,
+   "name": "KK2",
+   "example": "sky",
+   "espeak": "k+aI"
+  },
+  {
+   "code": 42,
+   "name": "KK1",
+   "example": "can't",
+   "espeak": "k+a"
+  },
+  {
+   "code": 43,
+   "name": "ZZ",
+   "example": "zoo",
+   "espeak": "z:"
+  },
+  {
+   "code": 44,
+   "name": "NG",
+   "example": "anchor",
+   "espeak": "NNN"
+  },
+  {
+   "code": 45,
+   "name": "LL",
+   "example": "lake",
+   "espeak": "lll"
+  },
+  {
+   "code": 46,
+   "name": "WW",
+   "example": "wool",
+   "espeak": "w+U"
+  },
+  {
+   "code": 47,
+   "name": "XR",
+   "example": "repair",
+   "espeak": "e@"
+  },
+  {
+   "code": 48,
+   "name": "WH",
+   "example": "whig",
+   "espeak": "hw+I"
+  },
+  {
+   "code": 49,
+   "name": "YY1",
+   "example": "yes",
+   "espeak": "j+E"
+  },
+  {
+   "code": 50,
+   "name": "CH",
+   "example": "church",
+   "espeak": "tS"
+  },
+  {
+   "code": 51,
+   "name": "ER1",
+   "example": "letter",
+   "espeak": "3"
+  },
+  {
+   "code": 52,
+   "name": "ER2",
+   "example": "fir",
+   "espeak": "3:"
+  },
+  {
+   "code": 53,
+   "name": "OW",
+   "example": "beau",
+   "espeak": "oU"
+  },
+  {
+   "code": 54,
+   "name": "DH2",
+   "example": "bath",
+   "espeak": "D:"
+  },
+  {
+   "code": 55,
+   "name": "SS",
+   "example": "vest",
+   "espeak": "s:"
+  },
+  {
+   "code": 56,
+   "name": "NN2",
+   "example": "no",
+   "espeak": "nnnnnn"
+  },
+  {
+   "code": 57,
+   "name": "HH2",
+   "example": "hoe",
+   "espeak": "h+oU"
+  },
+  {
+   "code": 58,
+   "name": "OR",
+   "example": "store",
+   "espeak": "o@"
+  },
+  {
+   "code": 59,
+   "name": "AR",
+   "example": "alarm",
+   "espeak": "A@"
+  },
+  {
+   "code": 60,
+   "name": "YR",
+   "example": "clear",
+   "espeak": "i@"
+  },
+  {
+   "code": 61,
+   "name": "GG2",
+   "example": "guest",
+   "espeak": "g+E"
+  },
+  {
+   "code": 62,
+   "name": "EL",
+   "example": "saddle",
+   "espeak": "@L"
+  },
+  {
+   "code": 63,
+   "name": "BB2",
+   "example": "business",
+   "espeak": "b+I"
+  }
+ ]
+}
