@@ -13,6 +13,20 @@
    "units": null,
    "units_total": null,
    "until": null
+  },
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-23",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "B2",
+   "survey_skipped": "surveyed at A0, nothing new",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
   }
  ]
 }

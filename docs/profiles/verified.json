@@ -7991,6 +7991,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "thrust",
@@ -8005,7 +8006,8 @@
       "sprites_original": "dee5dfcc652e5062b96ba1f0c32f0398",
       "sprites_joystick": "5b88557a707a12c69d8c5a02f001698b"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
