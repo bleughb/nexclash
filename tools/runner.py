@@ -4515,6 +4515,41 @@ def _converted_game(snapshot):
     return None
 
 
+def _start_from(path, rzx, folder):
+    """init's inputs in any file type (nexclash/startstate.py) -> (snapshot, recording, lines to print, None or why init stops). What had
+    to be converted is written to <FOLDER>/start; the user's own files are never changed. A recording that cannot be used is
+    left out with its reason: the machine plays then."""
+    sys.path.insert(0, ROOT)
+    from nexclash import formats, startstate as S
+    say = []
+    dst = os.path.join(folder, 'start', os.path.splitext(os.path.basename(path or rzx))[0] + '.z80')
+    if path:
+        try:
+            kind = formats.identify(formats.read_file(path), path)
+            plain = kind in formats.NATIVE and not formats.advice(path) and formats.made_on(kind, formats.read_file(path))['modelled']
+        except formats.FormatError:
+            plain = formats.advice(path) is None         # damaged: the stage's own message says how
+        if not plain:
+            r = S.load(path, dst)
+            if r['status'] != S.OK:
+                return None, None, S.lines(r), 'no start state to use' + (': look at the one written first, then give it as --snapshot, '
+                                                                          'or give a snapshot of the running game' if r['snapshot'] else '')
+            say += S.lines(r)
+            path = r['snapshot']
+    if rzx:
+        try:
+            foreign = not all(formats.made_on(k, d)['modelled'] for k, d, _, _ in formats.rzx_snapshots(formats.read_file(rzx)))
+        except formats.FormatError:
+            foreign = False                              # the stage's recording proof says what is wrong with it
+        if foreign:
+            r = S.load(rzx, os.path.join(folder, 'start', 'recording.z80'))
+            say += S.lines(r)
+            if r['status'] != S.OK:
+                say.append('NOTE: the recording is left out; the machine plays instead')
+            rzx = r['rzx'] if r['status'] == S.OK else None
+    return path, rzx, say, None
+
+
 def _tape_line(path):
     """-> nexclash.survey's line for a tape given as the snapshot (init and check refuse it: the survey reads no tape), else None."""
     if not path:
@@ -4561,10 +4596,6 @@ def cmd_init(a, stages):
                 continue
             print('init: the %s %s is not a file' % (what, getattr(a, key)))
             return 2
-    tape = _tape_line(a.snapshot)
-    if tape:
-        print('init: %s. Nothing was created here.' % tape)
-        return 2
     sk, why_sk = start_key_value(getattr(a, 'start_key', None))
     if why_sk:
         print('init: ' + why_sk)
@@ -4583,10 +4614,21 @@ def cmd_init(a, stages):
         print('init: the name %s %s. Give a longer one after `init`, such as %s_48k for a 48K edition (or `python nexclash.py auto` '
               'if this IS that game; a maintainer resuming it on its branch: `--path maintainer --start B1 --adopt`)' % (a.slug, why, a.slug))
         return 2
+    given, had = (a.snapshot, a.rzx), os.path.isdir(folder)
     os.makedirs(folder, exist_ok=True)
+    a.snapshot, a.rzx, said, stop = _start_from(a.snapshot, a.rzx, folder) if a.snapshot or a.rzx else (None, None, [], None)
+    for ln in said:
+        print('init: ' + ln)
+    if stop:
+        print('init: %s. No game was started here.' % stop)
+        if not had and not os.listdir(folder):
+            os.rmdir(folder)
+        return 2
     run = {'game': a.slug, 'path': a.path, 'stage': start, 'attempts': {k: 0 for k in stages}, 'fails': {},
            'passed': {}, 'started': now(), 'parked': None, 'pending': None, 'unparked': [],
            'snapshot': os.path.abspath(a.snapshot) if a.snapshot else None, 'rzx': os.path.abspath(a.rzx) if a.rzx else None}
+    if (a.snapshot, a.rzx) != given:
+        run['given'] = [os.path.abspath(g) for g in given if g]      # what the user handed in; `snapshot` / `rzx` were made from it
     if getattr(a, 'clean', None):
         run['clean'] = os.path.abspath(a.clean)
     if a.name:
@@ -7829,8 +7871,18 @@ def selfcheck_path():
             c3 = main(['-d', os.path.join(t2, 'c'), 'check', '--snapshot', tape])
         out = o.getvalue()
         want(c1 == c2 == c3 == 2 and not load(os.path.join(t2, 'a')) and not load(os.path.join(t2, 'b'))
-             and not (load(os.path.join(t2, 'c')) or {}).get('snapshot') and out.count('is a tape, not a snapshot') == 3
-             and 'nexclash.tape2snap' in out, 'a tape given as the snapshot was accepted: ' + out[:300])
+             and not (load(os.path.join(t2, 'c')) or {}).get('snapshot') and out.count('is a tape, not a snapshot') == 1
+             and out.count('No game was started here') == 2 and 'nexclash.py load' in out, 'an unloadable tape given as the snapshot was accepted: ' + out[:300])
+        from nexclash import formats as fm
+        from nexclash.tape2snap import CODE, _tape as made_tape
+        for n_, d_, ok_ in (('Good Tape.tap', made_tape(CODE), True), ('Foreign.z80', fm.made_z80(CODE, 7, 0x10, 4), True), ('Disk.scl', b'SINCLAIR' + bytes(9), False)):
+            p_, f_ = os.path.join(t2, n_), os.path.join(t2, 'x_' + n_[:4])
+            open(p_, 'wb').write(d_)
+            with contextlib.redirect_stdout(io.StringIO()) as o:
+                c1 = main(['-d', f_, 'init', 'zed', '--snapshot', p_])
+            r_ = load(f_) or {}
+            want((c1 == 0) is ok_ and bool(r_) is ok_ and (not ok_ or (os.path.isfile(r_['snapshot']) and r_['snapshot'].startswith(os.path.join(f_, 'start'))
+                 and r_['given'] == [p_])) and open(p_, 'rb').read() == d_, 'init from %s: %s' % (n_, o.getvalue()[:300]))
     finally:
         shutil.rmtree(t2, ignore_errors=True)
     t2 = tempfile.mkdtemp(prefix='runner_selfcheck_')

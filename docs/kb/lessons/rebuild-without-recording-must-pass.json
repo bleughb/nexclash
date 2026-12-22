@@ -25,6 +25,12 @@
    "game": "notes",
    "text": "mkrecord's rebuild ran auto with no recording: an auto that needs one stopped the record (\"the rebuild failed\"); stale generated views failed it until python -m nexclash.records views ran.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/rebelstar.md",
+   "text": "Rebelstar B2: attempt 1 counted as failed on stale views after mkrecord; nothing else failed (verify, rebuilds, boot OK).",
+   "quote": "B2 attempt 1 failed only on stale generated views",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
