@@ -621,8 +621,8 @@ def _judge(rule, f, build):
         why = bulkmode.default4_problem(notes)
         if why:
             return 'not_met', why.split(': owner rule')[0]
-        if bulkmode.figure_colours_setting(notes)[0]:
-            return 'na', 'declared: the game or the figure type sets the colours (`- Figure colours:`)'
+        if bulkmode.figure_colours_kind(notes) == 'game':      # `by type` is still one fixed colour per figure: look item f judges it
+            return 'na', 'declared: the game sets its figures\' colours (`- Figure colours: game`)'
         if playercolour.setting(notes)[0] is None:
             return 'not_judged', 'no `%s dark white` line: nothing shows the player\'s colour' % playercolour.NOTE_KEY
     if rid == 'items-no-attr-squares' and bulkmode.attribute_squares_setting(notes)[0]:
@@ -1288,6 +1288,9 @@ def stamp_selfcheck():
                               (n.replace('effect: yes', 'effect: no'), 'taste-calls-as-options', 'na'),
                               (n.replace('effect: yes', 'effect: unsure'), 'taste-calls-as-options', 'not_judged')):
         want(where(run(notes), rid) == group, '%s is %s, not %s' % (rid, where(run(notes), rid), group))
+    typed = n + '- Figure colours: by type: the guards in green, the thief in cyan, one shape'
+    want(where(run(typed), 'sprite-colours-fixed') == 'met' and where(run(typed, not_judged={'f': 'no log'}), 'sprite-colours-fixed') == 'not_judged',
+         'colours by type are one fixed colour per figure: item f judges them')
     g = copy.deepcopy(good)
     g['toggles'], g['names'] = set(), {'RECOLOUR', 'recolour'}
     st = judge_rules(g, 'm', '2026-12-22')
