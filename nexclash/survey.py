@@ -43,6 +43,8 @@ JPS = {0xC3} | {0xC2, 0xCA, 0xD2, 0xDA, 0xE2, 0xEA, 0xF2, 0xFA}
 BLOCK = {(0xED, 0xB0): 'LDIR', (0xED, 0xB8): 'LDDR', (0xED, 0xA0): 'LDI', (0xED, 0xA8): 'LDD'}
 PUSHES = {0xC5, 0xD5, 0xE5, 0xF5}
 LDSP_FIRST = frozenset((0x31, 0xF9, 0xDD, 0xFD, 0xED))
+MAX_FRAMES = 1024       # shadow stack: more CALLs open than this are return addresses the game dropped, the oldest go
+CHAIN = 64              # the innermost routines kept with each RAM write (a longer chain is such a pile of dropped returns)
 SP_SLACK = 64           # bytes: an LD SP that lands this near the stack in use (or above its oldest frame) is a stack move
 
 
@@ -96,8 +98,19 @@ class PlotTracker:
 
     def on_interrupt(self, sim, prev_pc):
         R = sim.registers                     # R[24] = where it returns (as isrinfo / drawcost)
-        self.stack.append(['ISR', R[24], R[12], R[24], self.T])
-        self.chain = tuple(f[0] for f in self.stack)
+        self._push(['ISR', R[24], R[12], R[24], self.T])
+        self.chain = tuple(f[0] for f in self.stack[-CHAIN:])
+
+    def _push(self, frame):
+        """A game that POPs its return address and jumps on (a table after the CALL) leaves one frame for ever at each such CALL.
+        The pile grew without limit, and every RAM write kept a copy of it."""
+        st = self.stack
+        st.append(frame)
+        if len(st) > MAX_FRAMES:
+            n = MAX_FRAMES // 2
+            del st[:n]
+            if self.borrow is not None:
+                self.borrow = (max(0, self.borrow[0] - n),) + self.borrow[1:]
 
     def _sp_loaded(self, pc, old, sp):
         """An LD SP ran (old -> sp). Away from the stack in use, SP is a data pointer (a plotter that POPs its graphic or
@@ -150,7 +163,7 @@ class PlotTracker:
                 parent = self.stack[-1][0] if self.stack else 'top'
                 self.calls[p[1]][p[0]] += 1
                 self.parents[p[1]][parent] += 1
-                self.stack.append([p[1], (p[0] + 3) & 0xFFFF, p[2], p[0], self.T])
+                self._push([p[1], (p[0] + 3) & 0xFFFF, p[2], p[0], self.T])
                 self.moved = True
                 # The entry instruction can itself CALL (R-Type: 8979 -> 8842).
                 # Track it too, or its writes get charged to the outer routine.
@@ -163,7 +176,7 @@ class PlotTracker:
         elif op in LDSP_FIRST and _loads_sp(m, pc):
             self.ldsp = (pc, sp)
         if len(self.stack) != depth or self.moved:      # a frame came or went (one pop and one push leave the depth)
-            self.chain, self.moved = tuple(f[0] for f in self.stack) or ('top',), False
+            self.chain, self.moved = tuple(f[0] for f in self.stack[-CHAIN:]) or ('top',), False
 
     def after(self, pc, dt):
         self.T += dt
@@ -819,6 +832,26 @@ def selfcheck_a1():
     if (t.pix[0x9000], t.pix['top'], t.stack, t.borrow) != (2, 1, [], None) or ((0x9000,), 0x9004) not in t.ram[0x7000 >> 6]:
         bad.append('SP as a data pointer: stores %r, stack %r, borrow %r, RAM writers %r' % (dict(t.pix), t.stack, t.borrow,
                                                                                             dict(t.ram[0x7000 >> 6])))
+    # a CALL whose routine POPs its return address and jumps back, 5,000 times: the pile and the chain kept with a write stay
+    # short; 40 real nested CALLs (under both limits) are kept whole and unwind one by one
+    t, step = machine({0x8000: [0xCD, 0x00, 0x90], 0x9000: [0xE1], 0x9001: [0xC3, 0x00, 0x80]})
+    for k in range(5000):
+        for pc, sp, w in ((0x8000, 0x6000, ()), (0x9000, 0x5FFE, ()), (0x9001, 0x6000, (0x7000,))):
+            step(pc, sp, w)
+    chains = [k[0] for c in t.ram.values() for k in c]
+    if len(t.stack) > 2000 or max(map(len, chains)) > 200 or len(chains) > 200 or t.calls[0x9000][0x8000] != 5000:
+        bad.append('dropped return addresses: %d frames, %d chains, the longest %d' % (len(t.stack), len(chains), max(map(len, chains))))
+    t, step = machine({**{0x8000 + 16 * k: [0xCD, (16 * k + 16) & 0xFF, 0x80 + (16 * k + 16 >> 8)] for k in range(40)}, 0x8280: [0x00, 0xC9]})
+    for k in range(40):
+        step(0x8000 + 16 * k, 0x6000 - 2 * k)
+    step(0x8280, 0x6000 - 80, (0x7000,))
+    whole = tuple(0x8010 + 16 * k for k in range(40))
+    if t.chain != whole or list(t.ram[0x7000 >> 6]) != [(whole, 0x8280)]:
+        bad.append('40 nested CALLs: a chain of %d' % len(t.chain))
+    for k in reversed(range(40)):
+        step(0x8003 + 16 * k, 0x6000 - 2 * k)
+    if t.stack or t.chain != ('top',):
+        bad.append('40 nested CALLs did not unwind: %r' % t.stack)
     # the same at top level: the LD SP site stands for the routine; SP back near the stack ends it
     t, step = machine({0x8100: [0x31, 0x00, 0xC0], 0x8103: [0xE5], 0x8104: [0xF9], 0x8105: [0x00]})
     for pc, sp, w in ((0x8100, 0x6000, ()), (0x8103, 0xC000, (0x4000,)), (0x8104, 0xBFFE, (0x4001,)), (0x8105, 0x6000, (0x4002,))):
