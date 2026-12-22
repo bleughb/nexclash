@@ -2187,7 +2187,8 @@ def _a0_controls(ctx):
 FILE_KEY = 'File to process'              # notes: `- File to process: <file in the given folder>: <content reason>` (a substitute)
 PROOF_KEY = 'Recording proof'             # notes, written by the runner: the chunk count of a kept recording
 DROP_KEY = 'Recording dropped'            # notes, written by the runner: why a recording was dropped
-FILE_EXTS = ('.z80', '.sna', '.szx', '.tap', '.tzx')
+FILE_EXTS = ('.z80', '.sna', '.szx', '.tap', '.tzx', '.pzx', '.csw', '.sp', '.slt', '.trd', '.scl', '.fdi', '.udi', '.dsk', '.mgt', '.img',
+             '.opd', '.mdr', '.zip', '.gz')
 CONTENT_REASON = re.compile(r'(?i)\b(?:chunks?|bytes?|blocks?|md5|sha-?\d*|crc\d*|code|ram|loads?)\b')
 REC_PROOF_STEP = ('a person\'s recording holds the file to process, by content (`%s -m nexclash.recproof FILE RECORDING`: 256-byte chunks '
                   'of the file in the recording\'s start RAM); not proved: the recording is dropped, the machine plays the file to '
@@ -2195,11 +2196,16 @@ REC_PROOF_STEP = ('a person\'s recording holds the file to process, by content (
 
 
 def _tape_snap(ctx):
-    """The snapshot the machine route loads from a tape file to process (nexclash/tape2snap.py)."""
+    """The snapshot the machine route makes from a file to process of another type (`nexclash.py load`)."""
     return os.path.join(ctx['rundir'], 'discover', 'start.z80')
 
 
 def _is_tape(path):
+    """A file the survey cannot read as it is: a tape, a disk, an archive ... (nexclash/formats.py, by content)."""
+    sys.path.insert(0, ROOT)
+    from nexclash.formats import advice
+    if advice(path):
+        return True
     try:
         head = open(path, 'rb').read(8)
     except OSError:
@@ -2282,7 +2288,7 @@ def other_file_line(clean, rzx, snapshot, ran=None):
 
 def drop_recording(ctx, why, ran=None):
     """The person's recording is not of the file to process: it is set aside (kept on disk, named in RUN.json `rzx_dropped`),
-    the snapshot becomes the file to process (a tape: the snapshot tape2snap makes from it), and A0 runs again on the machine
+    the snapshot becomes the file to process (another file type: the snapshot `nexclash.py load` makes from it), and A0 runs again on the machine
     route. Results the dropped recording made (the survey, discover/aim.*) are renamed *.dropped, never deleted."""
     run = ctx['run']
     path = _a0_file(ctx)[0]
@@ -2435,8 +2441,8 @@ def a0(ctx):
     if why_file or dropped:                       # the file to process needs naming, or another file is worth a look: nothing else runs
         return steps + [proof] + ([Step(REC_PROOF_STEP, fn=lambda _: dropped)] if dropped else [])
     if tape:
-        steps.append(Step('%s -m nexclash.tape2snap <TAPE> -o <FOLDER>/discover/start.z80   (the file to process is a tape: the machine '
-                          'route loads it to a snapshot)' % PY, argv=['-m', 'nexclash.tape2snap', tape, '-o', snap], once=True))
+        steps.append(Step('%s nexclash.py load <FILE> -o <FOLDER>/discover/start.z80   (the file to process is a tape, disk or other type: the '
+                          'machine route makes a snapshot of it)' % PY, argv=['nexclash.py', 'load', tape, '-o', snap], once=True))
     if not ctx['run'].get('rzx'):                 # no recording: the machine plays the snapshot (bounded; played_by machine)
         rzx = _machine_rzx(ctx)
         steps.append(Step('%s -m nexclash.discover record <SNAPSHOT> -o <FOLDER>/discover/machine.rzx --minutes 8 --budget 200000   '
