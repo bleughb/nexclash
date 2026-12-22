@@ -6958,6 +6958,7 @@ def selfcheck_trials():
         # another edition is dropped before the survey, once with the file the recording does hold named; a self-writing game is kept
         with contextlib.redirect_stdout(io.StringIO()):
             from nexclash import recproof
+            frames_, recproof.RUN_FRAMES = recproof.RUN_FRAMES, 120
             pl = os.path.join(t, 'planted')
             os.makedirs(pl)
             files = recproof.planted(pl)
@@ -6975,6 +6976,7 @@ def selfcheck_trials():
             cp_ = a0ctx(files['rzx_cheat'], files['cheat'], files['fresh'])
             a0(cp_)
             p_msg = _a0_rzx_code(cp_, files['executed'], files['written'])
+            recproof.RUN_FRAMES = frames_
         want(e_ok and e_next and 'THE RECORDING PROVES ANOTHER FILE' in e_msg and 'fresh.z80' in e_msg and 'copy.z80' not in e_msg,
              'A0: another edition was not dropped before the survey, or the proved file beside it not named: %r' % e_msg)
         want('No other file beside it is proved' in n_msg and "game\'s own folder" in n_msg, 'A0: no proved file beside it: %r' % n_msg)
