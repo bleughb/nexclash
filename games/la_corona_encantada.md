@@ -99,10 +99,10 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 - [local: a two-frame pass that the draw alone keeps above one frame] worked: timing each call of the main loop in a free run showed that dropping the draw, save and copy would bring a two-frame pass near one frame, so the draw must keep its time: check the pace from both sides before taking work out.
 
 ## Friction
-- reuse: [card patch.art-from-own-unpacker] the unpacker run, the speed macros, hooklib, simpool and figoutline.trim were used as they are; dun_darach.py was the model for the verifier.
+- reuse: [card patch.art-from-own-unpacker §Evidence] the unpacker run, the speed macros, hooklib, simpool and figoutline.trim were used as they are; dun_darach.py was the model for the verifier.
 - retries: [kb lesson.negative-control-must-reach-path] one counted B2 fail (a window with no coin); before it one design-change: the sprites moved from after the box copy to before it.
 - environment: [none: no trouble with tools or machines; the emulator ran at the first try]
-- hand-rolled: [backlog] free_check() (both whole games side by side, memory compared at every pass) is written in this engine; another game would need the same.
+- hand-rolled: [kb lesson.no-rzx-equivalence-check] free_check() (both whole games side by side, memory compared at every pass) is written in this engine; another game would need the same.
 - scratch: [local: caller counts over the recording, and pictures of rooms the look does not reach] probes outside the repo; what they showed is in the plan and the lessons.
 
 ## Design changes
