@@ -74,6 +74,15 @@ KINDS = ('missing', 'left over', 'ghost', 'mirror')
 
 # ------------------------------------------------------------------ the sprite layer
 
+def clip_box(clip, nr15):
+    """The sprite clip window (NR 0x19's four bytes x1, x2, y1, y2) as the paper pixels it shows: (x1, y1, x2, y2) inclusive
+    over the 256 x 192 paper; with sprites over the border (NR 0x15 bit 1) X is in units of two dots and both from the border."""
+    x1, x2, y1, y2 = clip
+    if nr15 & 2:
+        x1, x2, y1, y2 = 2 * x1 - 32, 2 * x2 + 1 - 32, y1 - 32, y2 - 32
+    return max(x1, 0), max(y1, 0), min(x2, 255), min(y2, 191)
+
+
 class Sprites:
     """The Next's sprite layer as the build's ports and NEXTREGs set it: 128 attribute lists, 16K pattern RAM, the attribute
     and pattern indexes, NR 0x15 / 0x4B / clip window from the NextReg state."""
@@ -133,13 +142,7 @@ class Sprites:
         out = {}
         if not nr.get(0x15, 0) & 1:
             return out
-        border = nr.get(0x15, 0) & 2
-        x1, x2, y1, y2 = self.clip
-        if border:
-            cx1, cx2, cy1, cy2 = 2 * x1 - 32, 2 * x2 + 1 - 32, y1 - 32, y2 - 32
-        else:
-            cx1, cx2, cy1, cy2 = x1, x2, y1, y2
-        cx1, cy1, cx2, cy2 = max(cx1, 0), max(cy1, 0), min(cx2, 255), min(cy2, 191)
+        cx1, cy1, cx2, cy2 = clip_box(self.clip, nr.get(0x15, 0))
         tr = nr.get(0x4B, 0xE3)
         anchor = None
         for n, a in enumerate(self.attrs):

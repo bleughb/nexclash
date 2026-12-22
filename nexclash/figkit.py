@@ -15,7 +15,7 @@ the model kit and fails on its negative (one fault each, the fault rows the kit 
   T6 set-up over 128 junk records: none shown               negative: hides only its own range
   T7 never a pattern written while a shown sprite uses it   negative: upload to the front half
   T8 R and IFF at every game point as the original's        negatives: no R restore; DI left on
-  T9 cost per figure within FigSpec.budget, pace >= 0.95    negative: a slow kit
+  T9 cost per figure within FigSpec.budget, pace >= 0.96    negative: a slow kit
 
 The picture test compares what is visible: the original's ULA ink (hookdiff.ink: ink = paper is not visible) against
 the build's ULA with the sprite layer over it. hookdiff's own check runs on T4 and T6 as a second opinion (on T1's
@@ -29,7 +29,7 @@ from . import hookdiff as hd
 
 FORMATS = ('1bpp',)                          # pattern source formats the kit reads (one byte a row; more with K2)
 INK, PAPER, CLEAR = 0x00, 0xFF, 0xE3         # 8-bit pattern indexes: ink, paper (solid), transparent (NR 0x4B reset)
-PACE_MIN = 0.95
+PACE_MIN = 0.96                               # the owner's minimum, 2026-12-22, flat, compared unrounded
 
 
 @dataclass
@@ -44,7 +44,7 @@ class FigSpec:
     boxes: tuple = ()                # (x0, y0, x1, y1) boxes the game draws over figures (messages, bubbles)
     depth: str = 'order'             # 'order': later drawn in front; 'sort': the game's own sort list
     see_through: bool = False        # a figure the original shows through (default off: solid inside the mask)
-    outline: object = None           # figoutline.KINDS; the default follows contrast (mask / shape: on, none: off)
+    outline: object = None           # figoutline.KINDS; on by default for single-colour sprites (owner 2026-12-22)
     sprites: tuple = (0, 8)          # first sprite number, count
     budget: int = 6500               # T-states a figure, the kit's own work
     play: tuple = (0, 0, 255, 191)   # the play-area box in display pixels: the clip window
@@ -66,7 +66,7 @@ class FigSpec:
         if not isinstance(self.see_through, bool):
             bad.append('see_through: True or False')
         if self.outline not in figoutline.KINDS:
-            bad.append('outline: one of %s (the default follows contrast; say which in the A1 notes)' % '|'.join(figoutline.KINDS))
+            bad.append('outline: one of %s (on by default for single-colour sprites; say which in the A1 notes)' % '|'.join(figoutline.KINDS))
         first, count = self.sprites
         if not (0 <= first < 128 and count >= 1 and first + count <= 128):
             bad.append('sprites: first 0-127 and a count that fits in 128 records')
@@ -95,21 +95,25 @@ class FigSpec:
 
 # ------------------------------------------------------------------ patterns
 
-def image(rows, mask=None, outline=False, see_through=False, off=1):
+def image(rows, mask=None, outline=False, see_through=False, off=1, ring=PAPER):
     """A 16 x 16 8-bit pattern from 1bpp rows: ink, paper inside the mask (holes stay solid unless see_through), the
-    outline in paper round the mask; the figure at (off, off) whatever the outline, so the toggle keeps the layout."""
+    1-pixel outline in ring (the game's one outline colour) round it; the figure at (off, off) whatever the outline, so the
+    toggle keeps the layout. A game mask's own surround is no body: it is trimmed off (figoutline.trim())"""
+    own = mask is not None
     mask = mask or [0xFF] * len(rows)
     px = [CLEAR] * 256
-    inside = set()
-    for v, (r, m) in enumerate(zip(rows, mask)):
+    bits = lambda bs: {(u, v) for v, r in enumerate(bs) for u in range(8) if r >> (7 - u) & 1}     # noqa: E731
+    inside = bits(rows) | bits(mask[:len(rows)])
+    if own:
+        inside = figoutline.trim(bits(rows), inside)[0]
+    for v, r in enumerate(rows):
         for u in range(8):
-            if (r | m) >> (7 - u) & 1:
-                inside.add((u, v))
+            if (u, v) in inside:
                 px[(off + v) * 16 + off + u] = INK if r >> (7 - u) & 1 else (CLEAR if see_through else PAPER)
     if outline:
         for u, v in figoutline.outline(inside):
             if 0 <= off + u < 16 and 0 <= off + v < 16:
-                px[(off + v) * 16 + off + u] = PAPER
+                px[(off + v) * 16 + off + u] = ring
     return bytes(px)
 
 
@@ -556,6 +560,13 @@ def selfcheck():
         bad.append('the toggle entry does not follow the outline default')
     if FigSpec(play=(0, 0, 159, 191), over_border=True).clip() != (16, 95, 32, 223):
         bad.append('clip window over the border not in units of two dots')
+    # a game mask whose surround goes round the corners: the image has the 1-pixel outline, the toggle none
+    rows, mask = [0, 0, 0x18, 0x24, 0x24, 0x18, 0, 0], [0, 0x3C, 0x7E, 0x7E, 0x7E, 0x7E, 0x3C, 0]
+    on, off_ = image(rows, mask, outline=True, ring=0x55), image(rows, mask)
+    ring = {(i % 16 - 1, i // 16 - 1) for i in range(256) if on[i] == 0x55}
+    body = {(i % 16 - 1, i // 16 - 1) for i in range(256) if off_[i] != CLEAR}
+    if ring != figoutline.outline(body) or body != {(3, 2), (4, 2), (3, 5), (4, 5)} | {(x, y) for x in range(2, 6) for y in (3, 4)}:
+        bad.append('a mask surround is not trimmed to the 1-pixel outline: %s' % sorted(ring))
     for test, negs in NEGATIVES.items():
         got = contract(test)
         if got:

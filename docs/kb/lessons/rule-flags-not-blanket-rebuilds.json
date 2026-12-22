@@ -1,0 +1,32 @@
+{
+ "id": "lesson.rule-flags-not-blanket-rebuilds",
+ "kind": "owner-rule",
+ "claim": "A new standing default never rebuilds every game. Register it (id, date, one line), stamp builds with the rule ids met, tie board passes to the .nex MD5; flag RULES BEHIND and NEEDS BOARD TEST from the records only.",
+ "limit": "A stamp names the defaults the B2 run showed met, and why for the others; a notes line (player colour, no effect) counts as its author's word. Older hardware notes carry no MD5 (HW UNTIED) until a board result.",
+ "evidence": [
+  {
+   "game": "docs/BULK.md",
+   "text": "Owner 2026-12-22, asked whether hardware-passed builds are rebuilt when a default changes later.",
+   "quote": "this needs to scale for 100's of games, so, flags are needed",
+   "shown_on": "documentation"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "process",
+ "words": [
+  "rules behind",
+  "needs board test",
+  "board pass",
+  "build stamp",
+  "rule register",
+  "rebuild"
+ ],
+ "enforced_by": [
+  "tools/marks.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}
