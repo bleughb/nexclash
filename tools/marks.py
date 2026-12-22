@@ -527,7 +527,13 @@ def b2_facts(rundir, notes, run=None, root=ROOT, engine=None):
                 toggles |= set(json.load(open(os.path.join(out, f), encoding='utf-8')).get('toggles') or {})
             except (OSError, ValueError, AttributeError):
                 pass
-    return {'look': look, 'notes': notes or '', 'pace_builds': len(((run or {}).get('pace_fix') or {}).get('builds') or []),
+    import bulkmode
+    built = [f for f in sorted(os.listdir(out)) if f.endswith('_sprites.nex')] if os.path.isdir(out) else []
+    pace, src = bulkmode._pace(rundir), 'simulator'                  # single mode has no bulk look to hold it
+    if pace is None:
+        pace, src = bulkmode.emu_read(rundir)[0], 'emulator'
+    measured = {'md5': bulkmode._md5(os.path.join(out, built[0])) if built else None, 'pace': pace, 'pace_source': src}
+    return {'look': look, 'pace': measured, 'notes': notes or '', 'pace_builds': len(((run or {}).get('pace_fix') or {}).get('builds') or []),
             'toggles': toggles, 'names': engine_names(engine, root)}
 
 
@@ -559,10 +565,15 @@ def judge_rules(facts, build, when, reg=None):
             st['ids'].append(r['id'])
         else:
             st[kind][r['id']] = why
-    look = (facts or {}).get('look') or {}
+    look = _paced(facts or {}, build)
     if look.get('md5') == build and look.get('pace') is not None:
         st['pace'] = round(look['pace'], 4)
     return {k: v for k, v in st.items() if v or k not in WHY_KEYS}
+
+
+def _paced(f, build):
+    """Where this build's pace stands: its look's file, else the run's own meters (single mode); {} when neither is of it."""
+    return next((m for m in (f.get('look'), f.get('pace')) if m and m.get('md5') == build and m.get('pace') is not None), {})
 
 
 def _judge(rule, f, build):
@@ -582,6 +593,8 @@ def _judge(rule, f, build):
         return 'not_judged', 'no check reports this rule'
     if how != 'pace' and bulkmode.no_sprite_route(notes):
         return 'na', 'a route with no sprites'
+    if how == 'pace' and _paced(f, build):
+        look = _paced(f, build)
     if how in ('look', 'pace', 'player') and not (how == 'player' and playercolour.setting(notes)[0] == 'none'):
         if not look:
             return 'not_judged', 'no measured look (the owner\'s own look, or none)'
@@ -1290,6 +1303,10 @@ def stamp_selfcheck():
          and 'PACE BELOW MINIMUM 0.9599; RULES BEHIND: pace-min-096' in flag_line('g', f, 9), 'a build carried below the pace minimum: %s %s'
          % (st, flag_line('g', f, 9)))
     want(not flags(dict(rec, mark={'rules': run()}))['pace_low'], 'a build at the minimum is flagged slow')
+    for md5, pace, group in (('m', 0.80, 'not_met'), ('m', 0.96, 'met'), ('older', 0.80, 'not_judged'), ('m', None, 'not_judged')):   # single mode: no bulk look
+        st = judge_rules(dict(copy.deepcopy(good), look=None, pace={'md5': md5, 'pace': pace, 'pace_source': 'simulator'}), 'm', '2026-12-22')
+        low = flags({'name': 'g', 'outputs': {'sprites': {'md5': 'm'}}, 'mark': {'rules': st}})['pace_low']
+        want(where(st, PACE_RULE) == group and bool(low) == (group == 'not_met'), 'single mode, pace %s of build %s: %s' % (pace, md5, st))
     want(where(run(pace=None), PACE_RULE) == 'not_judged', 'an unmeasured pace is not said')
     n = good['notes']
     for notes, rid, group in ((n + '- Attribute squares: kept: the shared cell block at 0x9000', 'items-no-attr-squares', 'not_met'),
