@@ -75,8 +75,8 @@ thirds (FOLDER/pace/emulator.json). The look and pace use the same start (`Pace 
 moments come after the start schedule ends (`20-700:1` holds 1 to frame 700: no moment falls on the menu).
 Helpers that share one emulator set `$NEXCLASH_JNEXT_LOCK` to one lock file (for example `/srv/bulk/JNEXT.lock`): every JNext
 launch takes it just before the emulator starts and gives it back when the emulator exits, so a verify that never starts the
-emulator never waits. A holder whose process is gone is broken; `$NEXCLASH_JNEXT_LOCK_WAIT` caps the wait in minutes. Never
-hold the lock by hand around a whole `runner check`.
+emulator never waits. The lock is broken once its caller and that caller's emulator are both gone;
+`$NEXCLASH_JNEXT_LOCK_WAIT` caps the wait in minutes. Never hold the lock by hand around a whole `runner check`.
 
 Pace fix (before the look): the owner, 2026-12-22: "Change that pace, 0.96 should be the minimum, flat." Compared
 unrounded (0.9599 fails). A pace below it FAILs with the FOLDER/pace/PACE.txt correction plan (the hooks at
@@ -181,8 +181,9 @@ Each game shows one check mark (owner, 2026-12-21): **gold** a person played it 
 whole-recording replay passed, B3 (frames, how far the recording reaches; "no finish proof" when the record has none);
 **bronze** a brief test by a person (who, date); **beta** passed up to B2, not B3. The record field `mark` keeps a version
 history (version, date, build checksum, what changed, the mark that version earned and its evidence); the game shows the
-highest mark any version earned, with that version ("bronze (earned on v1.0)"). A new release carries it forward and does
-not restart at beta. It drops only on a **proven regression**: a fault in a newer release than the marked one, shown by a
+highest mark any version earned, with that version ("bronze (earned on v1.0)"). A build is its .nex MD5: another build under
+the same version number is a new entry that inherits nothing, and the shown mark says "an earlier build" until that one
+earns it. A new release carries the mark forward and does not restart at beta. It drops only on a **proven regression**: a fault in a newer release than the marked one, shown by a
 failing check or a dated owner or player report (`demote --proof`); then beta, with the proof, until a release with the fix
 is rechecked (a B3 pass, or `set`). A human mark (bronze, gold) never drops; the fault is listed with it. The field is written by `tools/marks.py` (`set`, `derive`, `version`, `demote`,
 `history`, `list`, `labels`) and by the runner (a B2 pass: that version earns beta; a B3 pass: silver), never by hand; it
@@ -199,7 +200,9 @@ bulk. `python tools/marks.py labels [--apply]` puts each game's mark label on it
 rebuilds a game by itself. `tools/build_rules.json` lists the defaults that change builds, one line each (id, date, text):
 a new default is one new line. A B2 pass stamps `mark.rules` (the ids in force, the build MD5, the date); no stamp, or one
 for another build, is built under no rules. `marks.py board SLUG --board KS3 --result pass|fail` records a board result tied
-to the .nex MD5 (a pass also earns bronze). `marks.py flags [--behind] [--rule ID] [--board] [--limit N]` reads only the
+to the tested .nex MD5 (the default build; `--output enhanced` a variant, `--build MD5` an earlier one). A pass earns bronze
+for the version that holds that MD5; on a build no version holds it is listed and earns nothing. A variant's result is not
+the default build's. `marks.py flags [--behind] [--rule ID] [--board] [--limit N]` reads only the
 records: RULES BEHIND (ids not met; bulk takes them in batches), HW PASS, NEEDS BOARD TEST (rebuilt since its board
 result: the owner's list), BOARD FAIL, HW UNTIED (a hardware note with no MD5). Flags only report.
 
