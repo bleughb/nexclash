@@ -14,6 +14,11 @@
    "game": "games/the_sentinel.md",
    "text": "One hold target a pan mode was not enough: up / down steps that compose new rows are 2 to 2.3 times longer and ran short until the target was keyed by that step too.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/the_sentinel.md",
+   "text": "Holding the clock keeps the enemies' speed, not the balance: with views drawn sooner the enemies turned every 750 ticks as before, but the player made 100 turns instead of 61 before the first drain. Count player actions for each enemy action, with keys that follow the picture, and say the result.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
