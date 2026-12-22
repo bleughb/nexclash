@@ -932,6 +932,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "batman_the_caped_crusader",
@@ -943,7 +944,8 @@
       "plain": "0262d7b7e9869414b6752ed479a7b784",
       "sprites": "5f6f8cb838bb85e970ccd25de3f16915"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
