@@ -1,8 +1,8 @@
 {
  "id": "lesson.outline-only-where-no-contrast",
  "kind": "owner-rule",
- "claim": "A figure needs an outline or mask surround only where it would not stand out (ink on paper of its colour, or same-colour ink the original's mask keeps apart). Figures that contrast get none by default; the outline is an NXC option.",
- "limit": "Measured per moment on the sprite layer; touching same-colour scenery where the original touches it too is the original's look, not a fault.",
+ "claim": "Outlines are on by default when the sprites are single colour, and wherever a figure merges into objects or other sprites: 1 pixel, up/down/left/right neighbours only, one fixed colour. The 2026-12-21 contrast-only rule is withdrawn.",
+ "limit": "Owner 2026-12-22. Taste calls (outline vs the original's own see-through look) are NXC options; the default is the standing design. The id keeps its old name so references hold.",
  "evidence": [
   {
    "game": "notes",
@@ -14,6 +14,12 @@
    "text": "Mikie: no outline by default (black figures on red/yellow/blue paper); the 1-pixel paper outline (figoutline, from the shape) is the off option Figure outlines. B2 look passed a to g on the no-outline build.",
    "quote": "Figure outline: none",
    "shown_on": "simulator"
+  },
+  {
+   "game": "docs/BULK.md",
+   "text": "Owner, 2026-12-22: \"and NO to outline rule....(outlines are tricky and aesthetic, generally YES, when sprites are single colour)\"; \"RE 4 - borders. In this case, monty merged into objects and other sprites, so a border was needed.\"",
+   "shown_on": "hardware",
+   "quote": "on when the sprites are single colour and wherever a figure merges into objects or other sprites"
   }
  ],
  "level": "observed",
@@ -21,10 +27,12 @@
  "words": [
   "outline",
   "mask surround",
-  "contrast",
+  "single colour",
   "paper colour",
   "Figure outlines",
-  "default"
+  "default",
+  "4-neighbour",
+  "merges"
  ],
  "enforced_by": [
   "tools/bulkmode.py",
