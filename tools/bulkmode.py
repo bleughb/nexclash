@@ -1181,19 +1181,30 @@ class Items(dict):
         return {k: t for k, t in sorted(self.unsure.items()) if not self.get(k) and k not in na}
 
 
+def outline_setting(notes):
+    """The notes' `- Figure outline:` line (nexclash/figoutline.setting()). -> (kind or None, evidence or problem)"""
+    from nexclash import figoutline
+    return figoutline.setting(notes or '')
+
+
+def player_colour_setting(notes):
+    """The notes' `- Player colour:` line (nexclash/playercolour.setting()). -> (setting or None, evidence or problem)"""
+    from nexclash import playercolour
+    return playercolour.setting(notes or '')
+
+
 def presence_faults(shots, rims, notes):
     """The two defaults a build must show (owner, 2026-12-22): an outline when the sprites are single colour, and a main player in
     dark white. rims: how each figure's outline read (figsplit.Split.kind). -> ([item c faults], [item f faults], [notes], {item:
     what could not be judged}). A line in the game's notes that decides otherwise ends the check: `- Figure outline: none: <why>`;
     `- Player colour: game ink N, bright B: <evidence>`, `none: <why>` or `- Figure colours: game: <evidence>`.
     Which figure is the player is not known: dark white on none of them is the fault; on some, the pictures decide."""
-    from nexclash import figoutline, playercolour
     c, f, said, unsure = [], [], [], {}
     figs = [p for s in shots for p in _front_parts(s.get('layer') or {}) if len(p) >= FIG_MIN]
     if not figs:
         return c, f, said, unsure
     many = lambda p: {k for k, n in _tally(p).items() if n >= MAIN_SHARE * len(p)}
-    kind, why = figoutline.setting(notes or '')
+    kind, why = outline_setting(notes)
     single = all(len(many(p)) <= 2 for p in figs)                   # one colour and the graphic's own lines
     if kind == 'none' and len(why.split()) < 3:
         c.append('`- Figure outline: none` gives no reason: say why this game has no outline, or build it')
@@ -1205,7 +1216,7 @@ def presence_faults(shots, rims, notes):
                      'say `- Figure outline: none: <why>`' % rims['none'])
         else:
             unsure['c'] = 'whether the single-colour sprites have their outline (no figure shows it clearly)'
-    own, why = playercolour.setting(notes or '')
+    own, why = player_colour_setting(notes)
     if why and own is None:
         f.append(why)
     elif own in (None, 'dark white') and not figure_colours_setting(notes)[0]:
