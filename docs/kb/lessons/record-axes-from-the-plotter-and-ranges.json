@@ -1,0 +1,27 @@
+{
+ "id": "lesson.record-axes-from-the-plotter-and-ranges",
+ "kind": "method",
+ "claim": "Say which byte of a figure record is x and which is y only from the plotter's own use (the byte that indexes the row table is y), then print each byte's range over the recording and compare one drawn picture before designing on it.",
+ "limit": "A range alone does not tell the axes apart when both move freely; the plotter's row table does.",
+ "evidence": [
+  {
+   "game": "games/alter_ego.md",
+   "text": "The design read the records as x, y; they were y, x, and items were drawn 8 lines below their record's y. The two kinds of skull were designed moving the wrong way; the earlier sign was the ranges over the recording (one axis only multiples of 8).",
+   "quote": "the ranges over the recording (one axis only multiples of 8)",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "figure record",
+  "x",
+  "y",
+  "axis",
+  "row table",
+  "range"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.7",
+ "next_check": "A design tool that draws the model's boxes over the original's picture at three moments."
+}
