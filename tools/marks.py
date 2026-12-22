@@ -695,17 +695,24 @@ def _judge(rule, f, build):
         why = bulkmode.default4_problem(notes)
         if why:
             return 'not_met', why.split(': owner rule')[0]
-        if bulkmode.figure_colours_kind(notes) == 'game':      # `by type` is still one fixed colour per figure: look item f judges it
-            return 'na', 'declared: the game sets its figures\' colours (`- Figure colours: game`)'
+        if bulkmode.figure_colours_kind(notes) == 'game' and not bulkmode.figure_colours_names(notes):     # else look item f judges the rest
+            return 'not_judged', 'the notes say the game sets its figures\' colours and name no figure (`- Figure colours: game: <figure>: <evidence>`)'
     if rid == 'items-no-attr-squares' and bulkmode.attribute_squares_setting(notes)[0]:
         return 'not_met', 'declared: `- Attribute squares: kept`'
-    for k in letters.split():
-        t = (look.get('items') or {}).get(k)
-        if t is None or (look.get('not_judged') or {}).get(k):
-            return 'not_judged', 'look item %s: %s' % (k, (look.get('not_judged') or {}).get(k) or 'not in the look\'s report')
+    side = 'outline' if rid == 'outline-1px-4way' else 'body'            # item c holds both rules: each answers for its own
+    mine = lambda k, t: k != 'c' or bulkmode.c_part(t) in (side, 'both')  # noqa: E731
+    got = [(k, (look.get('items') or {}).get(k)) for k in letters.split()]
+    for k, t in got:
+        t = [x for x in t or () if mine(k, x)]
         if t:
             return 'not_met', 'look item %s: %s' % (k, t[0][:160])
-        if re.search(r'LOOK CHECKLIST:.*\b%s not judged' % k, '\n'.join(look.get('lines') or [])):
+    for k, t in got:
+        # `unsure` also has what an item with a fault could not judge: that fault may be the other rule's
+        open_ = ((look.get('unsure') if t else None) or look.get('not_judged') or {}).get(k) or ''
+        open_ = '; '.join(x for x in open_.split('; ') if mine(k, x))
+        if t is None or open_:
+            return 'not_judged', 'look item %s: %s' % (k, open_ or 'not in the look\'s report')
+        if not (look.get('not_judged') or {}).get(k) and re.search(r'LOOK CHECKLIST:.*\b%s not judged' % k, '\n'.join(look.get('lines') or [])):
             return 'not_judged', 'look item %s could not judge' % k
     return 'met', ''
 
@@ -1491,7 +1498,7 @@ def stamp_selfcheck():
     ids = in_force(None, '2026-12-22')
     good = {'look': {'md5': 'm', 'items': {k: [] for k in 'abcdefgh'}, 'pace': 1.0, 'pace_source': 'simulator', 'lines': [], 'when': '2026-12-22',
                      'player_colour': '1 of 3 figures shown have it (dark white, the default), not confirmed as the player: look'},
-            'notes': '- Look: 2026-12-22, fine by me\n- Default 4: met: one fixed colour per figure type, set in COLOURS\n- Player colour: dark white\n'
+            'notes': '- Look: 2026-12-22, pass: fine by me\n- Default 4: met: one fixed colour per figure type, set in COLOURS\n- Player colour: dark white\n'
                      '- Figure outline: shape: no mask in the plotter\n- See-through effect: yes: the hero over the ladders\n',
             'toggles': {'No figure outlines', 'Original see-through'}, 'names': set(doccheck.PAINT), 'pace_builds': 0}
     def run(notes=None, **more):
@@ -1520,7 +1527,8 @@ def stamp_selfcheck():
     want(where(run(pace=None), PACE_RULE) == 'not_judged', 'an unmeasured pace is not said')
     n = good['notes']
     for notes, rid, group in ((n + '- Attribute squares: kept: the shared cell block at 0x9000', 'items-no-attr-squares', 'not_met'),
-                              (n + '- Figure colours: game: its record byte IX+9 changes', 'sprite-colours-fixed', 'na'),
+                              (n + '- Figure colours: game: its record byte IX+9 changes', 'sprite-colours-fixed', 'not_judged'),
+                              (n + '- Figure colours: game: the boss: its record byte IX+9 changes', 'sprite-colours-fixed', 'met'),
                               (n.replace('one fixed colour per figure type, set in COLOURS', 'the ink of the cell under its middle, per frame'),
                                'sprite-colours-fixed', 'not_met'),
                               (n.replace('- Player colour: dark white\n', ''), 'sprite-colours-fixed', 'met'),
@@ -1530,11 +1538,12 @@ def stamp_selfcheck():
                               (n.replace('effect: yes', 'effect: no'), 'taste-calls-as-options', 'na'),
                               (n.replace('effect: yes', 'effect: unsure'), 'taste-calls-as-options', 'not_judged')):
         want(where(run(notes), rid) == group, '%s is %s, not %s' % (rid, where(run(notes), rid), group))
-    for t, group in ((n, 'met'), (n.replace('- Look: 2026-12-22, fine by me\n', ''), 'not_judged'), (n.replace('- Look: 2026-12-22', '- Look: 2026-12-21'), 'not_judged'),
-                     (n.replace('- Look: 2026-12-22, fine', '- Look: agent-judged 2026-12-22, fine'), 'not_judged'), (n.replace('fine by me', 'wrong colour on him'), 'not_met'),
+    for t, group in ((n, 'met'), (n.replace('- Look: 2026-12-22, pass: fine by me\n', ''), 'not_judged'), (n.replace('- Look: 2026-12-22', '- Look: 2026-12-21'), 'not_judged'),
+                     (n.replace('- Look: 2026-12-22, pass: fine', '- Look: agent-judged 2026-12-22, fine'), 'not_judged'), (n.replace('pass: fine by me', 'fail: wrong colour on him'), 'not_met'),
+                     (n.replace('pass: fine by me', 'fine by me'), 'not_judged'),        # no verdict, on the rule's first day too
                      (n.replace('colour: dark white', 'colour: none: the view is from the cockpit'), 'na')):
         want(where(run(t), 'player-colour') == group, 'player-colour is %s, not %s' % (where(run(t), 'player-colour'), group))
-    want('not confirmed as the player' in run(n.replace('- Look: 2026-12-22, fine by me\n', ''))['not_judged']['player-colour'], 'the look\'s own words are lost')
+    want('not confirmed as the player' in run(n.replace('- Look: 2026-12-22, pass: fine by me\n', ''))['not_judged']['player-colour'], 'the look\'s own words are lost')
     typed = n + '- Figure colours: by type: the guards in green, the thief in cyan, one shape'
     want(where(run(typed), 'sprite-colours-fixed') == 'met' and where(run(typed, not_judged={'f': 'no log'}), 'sprite-colours-fixed') == 'not_judged',
          'colours by type are one fixed colour per figure: item f judges them')
@@ -1547,6 +1556,19 @@ def stamp_selfcheck():
     want(where(run(not_judged={'h': 'the figure is still on the ULA'}), 'figure-holes-see-through') == 'not_judged'
          and where(run(lines=['LOOK CHECKLIST: a pass; h not judged']), 'figure-holes-see-through') == 'not_judged',
          'an item the look could not judge is stamped met')
+    # item c holds two rules: an outline fault fails the outline rule only, a hole the solid rule only; no sprite, both
+    both = ('outline-1px-4way', 'sprites-solid-depth')
+    line, hole = ('frame 9: 8 outline pixel(s) a second pixel out from the figure (an outline is 1 pixel) (first at (7, 83); owner, 2026-12-22)',
+                  'frame 9: 6 see-through pixels inside a figure\'s mask where the original draws its figure (first at (7, 83)): sprites are solid')
+    lost, holes = 'the outline of 2 of 5 figure(s), never read at any moment (first frame 9)', 'holes in 1 figure(s) the original never shows'
+    for c, open_, d, groups in (([line], {}, [], ('not_met', 'met')), ([hole], {}, [], ('met', 'not_met')),
+                                (['the sprite build showed no sprite at any moment'], {}, [], ('not_met', 'not_met')),
+                                ([], {'c': lost}, [], ('not_judged', 'met')), ([], {'c': holes}, [], ('met', 'not_judged')),
+                                ([], {'c': lost + '; ' + holes}, [], ('not_judged', 'not_judged')),
+                                ([line], {'c': holes}, [], ('not_met', 'not_judged')), ([hole], {'c': lost}, [], ('not_judged', 'not_met')),
+                                ([], {'c': holes}, ['frame 9: 5 pixels in reversed order'], ('met', 'not_met'))):
+        st = run(items=dict(good['look']['items'], c=c, d=d), unsure=open_, not_judged={} if c else open_)
+        want(tuple(where(st, r) for r in both) == groups, 'item c %s, open %s, d %s: %s, not %s' % (c, open_, d, [where(st, r) for r in both], groups))
     for f in (dict(good, look=None), dict(good, look=dict(good['look'], md5='other'))):
         st = judge_rules(f, 'm', '2026-12-22')
         want(PACE_RULE in st['not_judged'] and 'sprites-solid-depth' in st['not_judged'], 'no look, or a look at another build: %s' % st)
