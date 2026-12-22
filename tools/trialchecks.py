@@ -239,7 +239,7 @@ def figure_lines_problem(notes, toggles=None):
     if root not in sys.path:
         sys.path.insert(0, root)
     import bulkmode
-    from nexclash import figmask, figoutline, playercolour, seethrough
+    from nexclash import figmask, figoutline, playercolour, playersheet, seethrough
     notes = notes or ''
     if bulkmode.no_sprite_route(notes):
         return None
@@ -259,6 +259,9 @@ def figure_lines_problem(notes, toggles=None):
         got, why = mod.setting(notes)
         if got is None and (toggles is None or there(mod.NOTE_KEY)):
             return asked % (mod.NOTE_KEY, '%s%s' % (form, ' (%s)' % why if why else ''))
+    lost = playersheet.missing(notes) if toggles is None else None
+    if lost:
+        return lost
     bad = figmask.overrides(notes)[1]
     return bad[0] if bad else None
 
@@ -396,7 +399,7 @@ def selfcheck():
         def __init__(self, im, i):
             self.im, self.i = im, i
     # the figure lines: required and answered at A1, readable and kept at B2, absent in notes from before them
-    see, col, out = '- See-through effect: %s\n', '- Player colour: dark white\n', '- Figure outline: shape: no mask at 0x9000\n'
+    see, col, out = '- See-through effect: %s\n', '- Player colour: dark white\n', '- Figure outline: shape: no mask at 0x9000\n- Player figure: frame 9, 80,98-91,117: the figure the walk key moves\n'
     good, fl = see % 'yes: the hero over ladders' + col + out, figure_lines_problem
     want(fl(good) is None and fl(good + '- Figure mask: none\n') is None and fl(good, {'Original see-through'}) is None
          and fl('', set()) is None, 'good figure lines refused: %s' % [fl(good), fl(good, {'Original see-through'}), fl('', set())])
@@ -404,6 +407,8 @@ def selfcheck():
     want(all(fl(x) for x in ('', see % 'no: solid' + col, see % 'no: solid' + out, see % 'unsure: XOR plotter' + col + out,
                              see % 'not measured (no recording)' + col + out, good + '- Figure mask: hero 3 hole\n',
                              see % 'no: solid' + out + '- Player colour: cyan\n')), 'A1: a missing or unanswered figure line passed')
+    want('FOLDER player' in (fl(good.replace('- Player figure', '- Nobody')) or '') and fl(good.replace('- Player figure', '- Nobody'), {'Original see-through'}) is None,
+         'A1: no player figure line passed, or a build from before it was asked')
     pick = '- Player colour: chosen ink 6, bright 1: owner, 2026-01-02, %s\n'
     want(fl(see % 'no: solid' + pick % '"yellow please"' + out) is None and fl(see % 'no: solid' + pick % 'yellow' + out),
          'A1: a chosen colour refused, or taken with no words')

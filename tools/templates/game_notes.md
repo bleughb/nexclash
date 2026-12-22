@@ -24,6 +24,7 @@ Stage: <stage done, what is open>. Inputs: <file names, sha256 first 12, recordi
 - Chosen: <card id> (<predicate facts>). Rejected: <card id> (<reason>).
 - See-through effect: <yes | no: what the original shows over scenery; start from the line the survey prints>
 - Player colour: <dark white | game ink N, bright B: evidence (offered as an option) | chosen ink N, bright B: who, YYYY-MM-DD, "their words" | none: why no player figure>
+- Player figure: <frame N, X0,Y0-X1,Y1: evidence that it is the player (the box fits it; for the colour sheet) | not told: why>
 - Figure outline: <mask | shape | none: evidence>
 - Figure mask: <none | NAME frame N|all X0,Y0-X1,Y1 hole|body: evidence; one line per hole or part to settle>
 - Blitter evaluation: <used | not used because ...> (docs/DDMA.md).

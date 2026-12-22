@@ -53,6 +53,61 @@ def setting(notes):
     return None, ''
 
 
+INKS = ('black', 'blue', 'red', 'magenta', 'green', 'cyan', 'yellow', 'white')
+
+
+def name(c):
+    """(ink, bright) in words."""
+    return INKS[c[0]] if not c[0] else ('bright ' if c[1] else 'dark ') + INKS[c[0]]
+
+
+def read_colour(words, offered=()):
+    """A colour a person named: `ink 6, bright 1`, `bright yellow`, `yellow` (the sheet's yellow, else not bright), or a number of
+    the sheet (offered: playersheet.offered()). -> (ink, bright), None when it names none, or not one."""
+    import re
+    t = (words or '').strip().lower()
+    m = re.match(r'(?:colou?r\s*|option\s*|number\s*|no\.?\s*)?#?(\d+)\b(?!\s*,?\s*bright)', t)
+    if m:
+        return next(((c['ink'], c['bright']) for c in offered if c['n'] == int(m.group(1))), None)
+    m = re.search(r'\bink\s+([0-7])\s*,?\s*bright\s+([01])\b', t)
+    if m:
+        return int(m.group(1)), int(m.group(2))
+    got = set()
+    for m in re.finditer(r'(?:\b(dark|bright|light)\s+)?\b(%s|grey|gray)\b' % '|'.join(INKS), t):
+        if re.search(r"(?:\bnot|n't|\bnever|\bno)\b[^,.;]*$", t[:m.start()]):
+            continue
+        ink = 7 if m.group(2) in ('grey', 'gray') else INKS.index(m.group(2))
+        on = [c['bright'] for c in offered if c['ink'] == ink]
+        got.add((ink, int(m.group(1) != 'dark') if m.group(1) else on[0] if len(on) == 1 else 0))
+    return got.pop() if len(got) == 1 else None
+
+
+def _said(answer):
+    """The parts of an answer about the player: [(a colour word was used, the words)]."""
+    import re
+    return [(bool(m.group(1)), m.group(2)) for m in re.finditer(
+        r"(?i)\bplayer(?:'s)?\b(?:\s+(?:body|sprite|figure))?(\s+colou?r)?\s*(?:(?:is|in|to|as|should be|must be)\b|[=:])?\s*([^.;\n]*)", answer or '')]
+
+
+def asked(answer, offered=()):
+    """The player's colour in an answer to the whole design question: only words about the player (`player colour 3`, `player: bright
+    yellow`), never another number or colour in it (`player 2` is no colour). -> (ink, bright) or None: none read."""
+    for worded, words in _said(answer):
+        c = None if words[:1].isdigit() and not worded else read_colour(words, offered)
+        if c:
+            return c
+    return None
+
+
+def unclear(answer, offered=()):
+    """The words about the player's colour that name no one colour (`player red or yellow`, `player colour 9`), or None."""
+    import re
+    if asked(answer, offered):
+        return None
+    return next((w.strip() for worded, w in _said(answer) if worded and w.strip() and not re.match(r'(?i)\W*default', w)
+                 or re.search(r'(?i)\b(%s|grey|gray|ink)\b' % '|'.join(INKS), w)), None)
+
+
 def wanted(got):
     """got: setting()'s first value. -> the (ink, bright) the default build's player must be in: the colour chosen for this game, else dark white. None: the
     notes settle it another way (the game's own colour on evidence, or no player figure)."""
@@ -82,6 +137,14 @@ def selfcheck():
     want([wanted(setting(x)[0]) for x in ('', '- Player colour: dark white', pick % (6, 'owner, 2026-01-02, "yes"'), '- Player colour: none: a cursor is no figure',
                               '- Player colour: game ink 5, bright 1: the hero record at 0x9000')] == [(7, 0), (7, 0), (6, 1), None, None],
          'the wanted colour wrong')
+    sheet = [{'n': 1, 'ink': 7, 'bright': 0}, {'n': 2, 'ink': 6, 'bright': 1}, {'n': 3, 'ink': 2, 'bright': 1}]
+    want([asked(t, sheet) for t in ('defaults', 'defaults, player colour 3', 'defaults, change 3 to red', 'player: bright yellow', 'make the player yellow',
+                                    'the player in dark red please', 'player colour 9', 'player not red', 'player red or yellow', 'player ink 5, bright 0')] ==
+         [None, (2, 1), None, (6, 1), (6, 1), (2, 0), None, None, None, (5, 0)], 'the player\'s colour in an answer read wrong')
+    want([bool(unclear(t, sheet)) for t in ('defaults', 'player colour 3', 'player colour default', 'player 2 is a sprite too', 'player red or yellow',
+                                            'player colour 9', 'player not red')] == [False] * 4 + [True] * 3 and asked('player 2 is a sprite too', sheet) is None,
+         'an unclear colour for the player not said, or a clear answer called unclear')
+    want(name((7, 0)) == 'dark white' and read_colour(name((6, 1))) == (6, 1) and read_colour('yellow') == (6, 0), 'a colour\'s name read wrong')
     want(NEXT8 >> 5 == 5 and (NEXT8 >> 2) & 7 == 5 and NEXT8 & 3 == 2 and DARK_WHITE == 7, 'dark white values wrong')
     return bad
 
