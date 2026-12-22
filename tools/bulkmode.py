@@ -2293,12 +2293,21 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, 'profile.json'), 'w', encoding='utf-8') as f:
         json.dump(prof, f, indent=1)
+    for f in EMU_LEFT:                           # an earlier build's files must not answer for this one
+        if os.path.exists(os.path.join(out, f)):
+            os.remove(os.path.join(out, f))
     try:
         meter([os.path.join(rundir, 'out', sprites[0]), '--original', str(snapshot), '--profile', os.path.join(out, 'profile.json'),
                '-o', out])
-        res = json.load(open(os.path.join(out, 'pace.json'), encoding='utf-8')).get('result')
-    except (Exception, SystemExit) as e:        # noqa: BLE001 - a report, never a stop
+    except (SystemExit, OSError) as e:           # the wait for the emulator lock ran out, no emulator or card, it could not start
+        return put(None, '%s: %s' % (EMU_NOT_STARTED, str(e)[:300]))
+    except Exception as e:                       # noqa: BLE001 - a report, never a stop
         return put(None, 'the emulator meter did not run: %s' % str(e)[:200])
+    res = None
+    if os.path.isfile(os.path.join(out, 'pace.json')):       # else no probe was found: RESULT.txt says so
+        res = json.load(open(os.path.join(out, 'pace.json'), encoding='utf-8')).get('result')
+        if res is None and emu_never_ran(out):
+            return put(None, '%s: %s (FOLDER/pace/emulator)' % (EMU_NOT_STARTED, emu_never_ran(out)))
     ratio = emu_ratio(res)
     if ratio is None:
         try:
@@ -2310,6 +2319,19 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
 
 
 EMU_UNSET = 'no emulator: set'
+EMU_NOT_STARTED = 'the emulator meter did not start'     # as EMU_UNSET: refused, never a counted attempt (tools/runner.py)
+EMU_LEFT = ('pace.json', 'RESULT.txt', os.path.join('original', 'run.log'), os.path.join('build', 'run.log'))
+
+
+def emu_never_ran(out):
+    """Why a meter run says nothing about the build, or None. The meter's script logs a CNT line every 50 frames, whatever the
+    program does: none from the original = the emulator never ran it; no log at all for the build = it was not started. A build
+    that started and hangs or never reaches the pass is a result."""
+    from nexclash import jnext as J
+    log = lambda tag: os.path.join(out, tag, 'run.log')
+    if not os.path.isfile(log('original')) or not J.records(log('original'), ('CNT', 'U')):
+        return 'the emulator ended before the original ran'
+    return None if os.path.isfile(log('build')) else 'the emulator left no log of the build\'s run'
 
 
 def emu_missing():
@@ -3726,6 +3748,40 @@ def selfcheck():
         emu_pace(rd, os.path.join(rd, 'out', 'zed_sprites.nex'), 'ENTER', None, '', meter=fake)
         open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'another build')
         emu_pace(rd, os.path.join(rd, 'out', 'zed_sprites.nex'), 'ENTER', None, '', meter=fake)
+    # did not start (the lock held past the cap, a program that is not there, an emulator that ended at once): said as such; a
+    # build that ran and never reached the pass is a result, and counts; a log an earlier build left never answers
+    from nexclash import jnext as J
+    line = '[1] [client] [info] %s F=50 C=1 U=0 [client 1]\n'
+    nex, em = os.path.join(rd, 'out', 'zed_sprites.nex'), os.path.join(rd, 'pace', 'emulator')
+
+    def ran(**logs):
+        def meter(argv):
+            for tag, text in logs.items():
+                os.makedirs(os.path.join(em, tag), exist_ok=True)
+                open(os.path.join(em, tag, 'run.log'), 'w').write(text)
+            json.dump({'result': None}, open(os.path.join(em, 'pace.json'), 'w'))
+            open(os.path.join(em, 'RESULT.txt'), 'w').write('PACE  RESULT: not measured: 0 updates\n')
+        return meter
+
+    def locked(argv):
+        lk = os.path.join(t, 'EMU.lock')
+        held = J.acquire_lock(lk, 'another helper')
+        try:
+            J.acquire_lock(lk, 'this run', max_wait=0, say=lambda m: None)
+        finally:
+            J.release_lock(lk, held)
+    for what, meter, started in (
+            ('the lock wait ran out', locked, False), ('no such emulator', lambda a: J.run_locked('x', [os.path.join(t, 'none.exe')]), False),
+            ('no log', ran(), False), ('the original never ran', ran(original='[error] card\n', build='[error] card\n'), False),
+            ('no log of the build', ran(original=line % 'CNT'), False),
+            ('a dead build', ran(original=line % 'CNT', build='started\n'), True),
+            ('no probe found', lambda a: open(os.path.join(em, 'RESULT.txt'), 'w').write('PACE  RESULT: not measured: no candidate\n'), True),
+            ('a broken report', lambda a: json.loads('{'), True)):
+        open(nex, 'ab').write(b'+')
+        with contextlib.redirect_stdout(io.StringIO()):
+            emu_pace(rd, nex, 'ENTER', None, '', meter=meter)
+        r_, why_ = emu_read(rd)
+        want(r_ is None and (why_ or '').startswith(EMU_NOT_STARTED) != started, 'emulator meter, %s: %r' % (what, why_))
     want(no_emu[0] is None and first[0] is not None and len(calls) == 3, 'emulator pace: a run without the emulator was kept, or a '
          'measured build measured again, or another build not measured: %r %r %d calls' % (no_emu, first, len(calls)))
     # the start keys, the held keys and the pass are part of the key, however the pass is spelled

@@ -3391,7 +3391,7 @@ def _b2_look_bulk(ctx, capture=None):
         return NotCounted('look not reached (the moments show no figure: the start keys never bring one on screen): %s. Give '
                           'start keys that reach play (`- Pace start:`; try them with `%s tools/runner.py -d FOLDER dryrun --start '
                           'KEYS`)' % (lost[:300], PY))
-    if ctx['pace_worst'] is None and str(pace_why or '').startswith(bulkmode.EMU_UNSET):
+    if ctx['pace_worst'] is None and str(pace_why or '').startswith((bulkmode.EMU_UNSET, bulkmode.EMU_NOT_STARTED)):
         return NotCounted('look: the pace is the emulator meter\'s and it could not run: %s' % pace_why)
     if ctx.get('precheck'):                          # precheck: the measured checklist only; the moment lines are check's
         return Fault('look fault, item %s: %s' % (faults[0][0], faults[0][1][:300])) if faults else None
@@ -6656,8 +6656,10 @@ def selfcheck_precheck():
         got = _b2_look_bulk(dict(ctx, pace_worst=None))
         json.dump({'ratio': None, 'why': 'the emulator meter: 0 updates'}, open(emu, 'w'))
         got2 = _b2_look_bulk(dict(ctx, pace_worst=None))
-        want(isinstance(got, NotCounted) and isinstance(got2, Fault), 'look pace: JNext unset not refused, or a meter result not counted: '
-             '%r %r' % (got, got2))
+        json.dump({'ratio': None, 'why': bulkmode.EMU_NOT_STARTED + ': emulator lock x: still held by "1 h t y"'}, open(emu, 'w'))
+        got3 = _b2_look_bulk(dict(ctx, pace_worst=None))
+        want(isinstance(got, NotCounted) and isinstance(got2, Fault) and isinstance(got3, NotCounted), 'look pace: JNext unset or not started '
+             'not refused, or a meter result not counted: %r %r %r' % (got, got2, got3))
         os.remove(emu)
         # an exception in the game's engine (international_match_day B1): refused, not counted; a check's FAIL verdict before it,
         # or an exception outside the engine, is not one
