@@ -1,7 +1,9 @@
 # Batman: The Caped Crusader, A Fete Worse Than Death (128K, comic-panel adventure)
 
+Techniques: `patch.display-atomic-switch`, `patch.preserve-r`
+
 ## Next session
-Stage: B1 (build) done; B2 (full verifier) open. Inputs: batman_the_caped_crusader.z80 (the recording's start state), batman_the_caped_crusader.rzx (64808 frames, person), file to process the "A Fete Worse than Death" tape. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: B2 (full verifier). Inputs: batman_the_caped_crusader.z80 (the recording's start state), batman_the_caped_crusader.rzx (64808 frames, person), file to process the "A Fete Worse than Death" tape. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
 ## Snapshot and start (0b)
 128K, PC 0x93F4 (interrupt handler), IM 2 (I=0xFE, vector via 0xFFFF and 0xFFF4 to 0x93F4), SP 0xFFEE, border 0, 7FFD 0x10 bank 0 at C000. The snapshot is on an interstitial screen before the menu. Plain .nex: tail at 0x5C00, 0x5B00-0x5BFF kept; simulated boot not run (128K).
@@ -49,7 +51,7 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - R: bit 7 is the interrupt's flag and the figure's direction; hooks never run LD R,A and never cross the EI at 0x9D55. The low bits are not tested by the game.
 - Memory: ROM 1 selected (7FFD 0x10), no paging after the start, IM 2 handler in RAM at 0x93F4. Hook code in the alternative ROM image 1 (0x2800-0x2E3A), state page 21 at MMU slot 0 inside a hook, pictures in Next pages 40-46 (the hidden half of a figure's 12 patterns gets a new picture), page 47 the patterns that never change; e_msg reads them at slot 2 (the screen shows bank 5 whatever is mapped there). Nothing in the game's memory. Start-up tail at 0x5C00, 0x5B00-0x5BFF kept.
 - Chosen: patch.preserve-r (exec.game_reads_r true: 0xA6CF LD A,R tests the direction flag, 0x9D78 the interrupt flag); optimise.pattern-cache (sprite.working_set_fits true: 18 patterns a pass, 34 pictures in the whole recording); patch.display-atomic-switch (hook.updates_visible_image true: one screen, sprites replaced in one burst at 0xB58E). Rejected: patch.scratch-redirect (the game has its own wait for a slot not drawn, 0xA648, so nothing needs to be drawn elsewhere); patch.timed-side-effect-replay (the hooked plots make no sound).
-- Blitter evaluation: not used because uploads are at most 18 patterns of 128 bytes in a pass of 3 frames, and the panel copy stays the game's own LDI run (its length sets the beam position of the figures' old place); plain CPU output at 28 MHz fits.
+- Blitter evaluation: CPU: about 400 bytes a frame in blocks of 128 to 1,536, below the crossover: one new picture a pass on average (16,149 in 16,156 passes; at most 3 x 12 patterns of 128 bytes = 4,608 bytes in a pass of 3 frames) by OTIR at 28 MHz, about 340 T of 3.5 MHz time a pattern, inside the 9,173 T the drawing it replaces took, and 315 attribute bytes a pass (about 830 T). Calls a pass: 1.9 figure hooks on average (3 most), 0.1 batarang, 0.24 ground figures (4 most), one e_show. The panel copy (38,900 T) stays the game's own LDI run: its length sets the beam position of all that follows.
 - Engine note: not the engine of the 1989 film game (batman_the_movie): that one draws masked parts into a buffer at 0xF000 before the copy, this one draws whole figures of 32 x 48 on the screen after the copy, with R as a flag and pictures by panels.
 - See-through effect: yes: the figures (0xA65B) are masked shapes that take the ink of the cells behind them (attribute). kept as an NXC option (`Original see-through`, off on every menu); the default build stays solid
 - Player colour: dark white
@@ -63,11 +65,11 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - Controls: the menu has keyboard, Sinclair-style keys and Kempston (0x9CED IN A,(31)); nothing to add.
 - Figure colours: game: items, door frame: both are the game's own scenery cells, drawn on the screen as before; their copies in front take the cells' colours (0xAB22 writes an item's two cells every pass, paper black and red by turns; 0xA98D sets most door frames to bright white, the others keep the wall's cells)
 - Attribute squares: kept: items: their pictures fill two whole cells and the black paper is part of the picture (the shades, the mask); the game itself blinks that paper red, 0xAB15-0xAB24, as its sign that the thing can be taken
-- Default 1: planned: Batman, both villains, the batarang and the small ground figures become sprites, solid inside their masks.
-- Default 2: planned: panels, captions, message boxes, status screen and end cards stay on the ULA.
-- Default 3: planned: the game's order, later in front, with the door frame in front of figures.
-- Default 4: planned: one fixed colour per figure type from the hooks' table, Batman dark white.
-- Default 5: planned: sprites off on the menu, the status screen, while a panel changes and on the end cards; cut under message boxes; off in the rooms the original shows in one colour (0xA9EF: dark with no torch, dazzling with no shades), where it hides every figure.
+- Default 1: met: Batman, both villains, the batarang and the small ground figures are sprites, solid inside their masks (every pixel compared at every pass).
+- Default 2: met: panels, captions, message boxes, status screen, items and end cards stay on the ULA: screen and attributes equal to the original's own run without its figures at every pass (visible colour cells still holding a figure colour: 0).
+- Default 3: met: the game's order, later in front: Batman, villain, villain, door frame, batarang, ground figures, items (fixed places in the sprite list; the model lays them in the game's drawing order and compares every pixel).
+- Default 4: met: one fixed colour per figure type from the hooks' own palette, Batman dark white (FIGPAL; compared at every pass).
+- Default 5: met: sprites off on the menu, the status screen, while a panel changes and on the end cards (0xAE52, 0xAFD3, 0xB5D0); cut under message boxes (0xAEF1); off in the rooms the original shows in one colour (0xA9EF: dark with no torch, dazzling with no shades), where it hides every figure.
 - Design asks: effects, see-through, outlines, unconvertible, items
 - Unconvertible: the end cards' figures (0xA6BF called at 0xB36D and 0xB5F4) and the Batcave screen's moving picture (0xB430) stay as in the original; both stand still or belong to the scenery.
 - Not covered: the other part of the game (A Bird in the Hand) is another file; its sites must be found by content.
