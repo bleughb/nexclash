@@ -1006,7 +1006,11 @@ def selfcheck():
 
 def check_snapshot(z80):
     """-> None, or the one-line reason the recorder cannot take this snapshot (the survey's wording): a file SkoolKit
-    cannot read (cut short) or hardware it does not model (Pentagon, +3)."""
+    cannot read (cut short), a tape, disk or other file type, or hardware it does not model (Pentagon, +3)."""
+    from .formats import advice
+    other = advice(z80)
+    if other:
+        return 'not supported: ' + other
     from skoolkit import SkoolKitError
     from skoolkit.snapshot import Snapshot
     try:
@@ -1014,9 +1018,9 @@ def check_snapshot(z80):
     except SkoolKitError as e:                  # SnapshotError included
         return 'not supported: unreadable snapshot (%s)' % e
     if getattr(s, 'machine', '') is None:
-        from .survey import hardware_name
+        from .survey import LOAD_HINT, hardware_name
         return ('not supported: %s snapshot: the toolkit simulates 48K, 128K and +2 only; take the snapshot on a 48K '
-                'or 128K setting and record again' % hardware_name(s))
+                'or 128K setting and record again' % hardware_name(s) + LOAD_HINT)
     return None
 
 
