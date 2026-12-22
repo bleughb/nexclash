@@ -956,13 +956,56 @@ def original_ink(shot, points):
     return None if b is None or a is None else {p for p in points if _on(p) and _bit(b, *p) and not _bit(a, *p)}
 
 
-def outline_problems(layer, shot=None):
+OWN_LINE = 0.66              # share of a line's pixels the original shows in the same colour, and of its outer side that shows another
+
+
+def _own_line(shot, part, sp):
+    """Is a figure's edge line the game's own drawing (a cartoon's black line, a flag's frame), not an outline the build added? The
+    original's picture has it there, in its colour, and it stands out from what is round it. An added one is not there, or only
+    looks so on a background of its own colour. The picture, not the ink bits: a line can be paper."""
+    from nexclash import figsplit
+    pic = shot.get('before_pic') if comparable(shot) else None
+    line = [p for p in (sp.line or [p for p, k in figsplit.depth(part).items() if k == 1]) if _on(p)]
+    if pic is None or not line:
+        return False
+    std = _std()
+    at = lambda p: colour_class(tuple(pic[(p[1] * 256 + p[0]) * 3:(p[1] * 256 + p[0]) * 3 + 3]), std)
+    rim = [(p, q) for p in line for q in figsplit._near([p], figsplit.N4) if q not in part and _on(q)]
+    return (sum(at(p) == colour_class(tuple(part[p]), std) for p in line) >= OWN_LINE * len(line)
+            and bool(rim) and sum(at(p) != at(q) for p, q in rim) >= OWN_LINE * len(rim))
+
+
+def _own_rims(part, sp):
+    """Every outline colour is the colour of what it stands round (most of its pixels have it inside, within 3 pixels): two figures
+    that touch, each with a rim in its own colour, not one outline in two."""
+    def round_own(c):
+        line = [p for p in sp.line if part[p] == c]
+        return 2 * sum(any(part.get((x + i, y + j)) == c and (x + i, y + j) in sp.body for i in range(-3, 4) for j in range(-3, 4))
+                       for x, y in line) > len(line)
+    return all(round_own(c) for c in sp.colours)
+
+
+def own_lines(shots):
+    """The figures (figlog.art()) whose edge line is the game's own at any moment: at another one the background may hide it."""
+    from nexclash import figlog, figsplit
+    out = set()
+    for s in shots:
+        for part in _front_parts(s.get('layer') or {}):
+            sp = figsplit.split(part)
+            if sp.kind in ('outline', 'unsure') and _own_line(s, part, sp):
+                out.add(figlog.art(part))
+    return out
+
+
+def outline_problems(layer, shot=None, own=None):
     """The owner's outline rule (2026-12-22): 1 pixel, only the up / down / left / right neighbours of the figure, one fixed
     colour. -> [(kind, first pixel, count)] kind 'diagonal' (outline pixels that touch the figure only corner to corner), 'thick'
     (a second pixel out), 'colours' (more than one outline colour in one figure); .splits: [(first pixel, figsplit.Split, the
     figure's pixels)] of every figure. shot: with it the original's own lines are known where its figure stands in the same
-    place, so one of them in the outline's colour is no second outline pixel."""
-    from nexclash import figsplit
+    place, so one of them in the outline's colour is no second outline pixel. own: own_lines() of the run (None: of this moment);
+    such a figure's kind is 'own', and its line is not judged as an outline."""
+    from nexclash import figlog, figsplit
+    own = own_lines([shot] if shot else ()) if own is None else own
     out, found, who = {}, _Found(), getattr(layer, 'who', {})
     found.splits = []
     for part in _front_parts(layer):
@@ -974,8 +1017,10 @@ def outline_problems(layer, shot=None):
             else:                                                # inside, scenery ink the original shows says nothing: not outline
                 ink |= {p for p in part if d[p] > 1 and _on(p) and _bit(shot['before_scr'], *p)}
         s = figsplit.split(part, ink)
-        own = [{part[p] for p in s.line if n in who.get(p, ())} for n in {n for p in part for n in who.get(p, ())}]
-        if len(s.colours) > 1 and own and not any(len(c) > 1 for c in own):       # one colour a sprite: two figures side by side?
+        if own and s.kind in ('outline', 'unsure') and figlog.art(part) in own:
+            s = figsplit.Split('own', part, 'the line round it is the game\'s own')
+        each = [{part[p] for p in s.line if n in who.get(p, ())} for n in {n for p in part for n in who.get(p, ())}]
+        if len(s.colours) > 1 and (each and not any(len(c) > 1 for c in each) or _own_rims(part, s)):       # one colour a sprite: two figures side by side?
             s.kind, s.why, s.colours = 'unsure', 'the outline has another colour in each sprite: one figure, or two side by side', frozenset()
         found.splits.append((min(part), s, part))
         for kind, pts in (('diagonal', s.diagonal), ('thick', s.thick), ('colours', s.line if len(s.colours) > 1 else ())):
@@ -1294,6 +1339,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     elif shots and not no_sprites and not any(s['layer'] for s in shots):
         items['c'].append('the sprite build showed no sprite at any moment')
     rims, gaps_judged, gaps_left = _Rims(), 0, 0
+    own = own_lines(shots)
     mask_lines, unread = figure_mask_setting(notes_text)
     items['h'] += unread
     settled, bare, used = {}, [], set()
@@ -1317,7 +1363,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
             if same and s.get('after_scr') is not None:
                 bare.append((scenery_share(s['before_scr'], s['after_scr'], s['layer']), '%d%s' % (s['frame'], at)))
             continue
-        found = outline_problems(s['layer'], s)
+        found = outline_problems(s['layer'], s, own)
         for kind, first, n in found:
             items['c'].append('frame %d%s: %d %s (first at %s; owner, 2026-12-22)' % (s['frame'], at, n, OUTLINE_WHY[kind], first))
         for _, sp, part in found.splits:
@@ -1388,7 +1434,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     if not no_sprites and shots:
         log = next((s['figures'] for s in shots if s.get('figures') is not None), None)
         items['c'] += ['%s (an outline stays one fixed colour; owner, 2026-12-22)' % t for t in (log.outlines() if log else ())]
-        told, untold = rims['outline'] + rims['none'], rims['unsure']
+        told, untold = rims['outline'] + rims['none'] + rims['own'], rims['unsure']
         if not told and (untold or rims['small']):
             items.unsure['c'] = (items.unsure['c'] + '; ' if items.unsure.get('c') else '') + (
                 'the outline\'s shape: no figure shows it clearly (%s)' % (rims.why or 'every figure is too thin'))
@@ -2743,6 +2789,35 @@ def selfcheck():
         '', '#6d6d6d, #FFFFFF: owner 2026-01-02, "Keep it grey"', '#FFFFFF: owner 2026-01-02, "Keep it grey"', '#6D6D6D: owner, "Keep it grey"',
         '#6D6D6D: owner 2026-01-02, he said to keep it', '#6D6D6D: owner 2026-13-02, "Keep it grey"', '#6D6D6D: owner 2026-01-02, ""', 'all: owner 2026-01-02, "Keep it grey"')]
     want(got == [[1, 0, 0], [0, 0, 1], [1, 0, 0]] + [[1, 1, 0]] * 5, 'colours kept: %r' % got)
+    # the game's own black line, corners and all, is no outline; the same rim added by the build is one, also where black hides it
+    toon = {(x, y): (0, 0, 0) if x in (100, 119) or y in (100, 119) or (x in (101, 118) and y in (101, 118)) else (205, 205, 0)
+            for x in range(100, 120) for y in range(100, 120) if (x in (100, 119)) + (y in (100, 119)) < 2}
+    ground = lambda ink_, bits: bytes(bits) + bytes([0x30 if ink_ else 0]) * 768       # noqa: E731    paper yellow, or all black
+    plain_, art_ = bytearray(6144 + 768), bytearray(6144 + 768)
+    for p_, c_ in toon.items():
+        setbit(art_, p_[0], p_[1], c_ == (0, 0, 0))
+
+    def toonshot(bits, ink_):
+        b_, a_ = ground(ink_, bits[:6144]), ground(ink_, plain_[:6144])
+        return {'frame': 9, 'before_scr': b_, 'after_scr': a_, 'layer': dict(toon), 'comparable': True, 'before_pic': looksbs.ula_picture(b_),
+                'after_pic': looksbs.draw_layer(looksbs.ula_picture(a_), toon)}
+    drawn, added, dark_ = toonshot(art_, True), toonshot(plain_, True), toonshot(plain_, False)
+    kinds = lambda sh_, own_: [k for k, _, _ in outline_problems(sh_['layer'], sh_, own_)]       # noqa: E731
+    got = [kinds(drawn, None), kinds(added, None), kinds(dark_, None), kinds(dark_, own_lines([drawn, dark_])), kinds(dark_, own_lines([added, dark_]))]
+    want(got == [[], ['diagonal'], ['diagonal'], [], ['diagonal']], 'the game\'s own line against an added outline: %r' % got)
+    # two figures that touch, a rim in each one's own colour: not judged; one figure with a rim in two foreign colours: a fault
+    def pair(left, right, rim_l, rim_r):
+        out_ = {}
+        for x in range(100, 130):
+            for y in range(100, 120):
+                if x in (100, 129) and y in (100, 119):
+                    continue
+                l_, edge_ = x < 115, x in (100, 129) or y in (100, 119)
+                out_[(x, y)] = (rim_l if l_ else rim_r) if edge_ else (left if l_ else right) if (x + y) % 3 else (0, 0, 0)
+        return [k for k, _, _ in outline_problems(out_)]
+    R_, W_, Y_ = (205, 0, 0), (205, 205, 205), (205, 205, 0)
+    got = [pair(R_, W_, R_, W_), pair(Y_, Y_, R_, W_)]
+    want(got == [[], ['colours']], 'two touching figures against one outline in two colours: %r' % got)
     # the notes settle a gap: body, so its fill is right and leaving it open is "not judged"; a line for another place or size settles nothing
     line_ = lambda box_, kind_: '- Figure mask: hero frame all %d,%d-%d,%d %s: the game fills it\n' % (box_ + (kind_,))
     def say(f_, text):

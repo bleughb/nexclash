@@ -56,7 +56,7 @@ Before B2's counted `check`, run `python tools/runner.py -d FOLDER precheck` (fr
 `--verify` first runs the 20000-frame quick verify, `--nex FILES` checks other files; `check` reuses a quick verify's pass, its own or `precheck --verify`'s, on the same build, inputs, package versions and `NEXCLASH_*` settings, notes edits aside: `REUSED`, `--rerun` runs it): one line per step for FOLDER/out's build: the
 dry runs, a short JNext reach probe of every .nex (passes of `Pace pass` after the notes' start keys; JNext unset: said, a fail
 for 128K), the pace and the look's checklist. Bulk `check` exits 6, NOT COUNTED, when no precheck passed on the record's .nex
-MD5s with the same `Pace start` / `Pace keys` / `Pace pass` and the same look settings in the notes (`See-through`, `Figure colours`, `Attribute squares`, a default not covered), when a 128K game's JNext is unset, when the look's moments reached no
+MD5s with the same `Pace start` / `Pace keys` / `Pace pass` and the same look settings in the notes (`See-through`, `Figure colours`, `Figure outline`, `Figure mask`, `Player colour`, `Attribute squares`, a default not covered), when a 128K game's JNext is unset, when the look's moments reached no
 figure (start keys needed), or on an exception in the toolkit or the engine with no FAIL verdict before it.
 
 B2 runs these steps in order. A dry run (`python tools/runner.py -d FOLDER dryrun`, free) first: after the notes' `- Pace start:`
@@ -167,7 +167,7 @@ under each figure at run time, so figures flickered colour as they moved:
 Enforced: A1 and B1 fail a `- Default 4:` line that reads the colour from the screen (`bulkmode.default4_problem`); the bulk
 look fails item c on an outline pixel that touches its figure only diagonally, a second ring or a second outline colour, in one figure
 or over the run (`outline_problems`; the outline is the ring reached from outside the figure, `nexclash/figsplit.py`, so the
-graphic's own lines in that colour are none; two pixels deep with the original's lines unknown is not judged), item f on one figure in two body colours over the whole run (`figure_colour_faults`), and item g on a cell under a sprite whose attribute differs from its figure-free value at another moment of the same room, or a
+graphic's own lines in that colour are none, nor is an edge line the original's picture shows itself; two pixels deep with the original's lines unknown is not judged), item f on one figure in two body colours over the whole run (`figure_colour_faults`), and item g on a cell under a sprite whose attribute differs from its figure-free value at another moment of the same room, or a
 square left behind (`attribute_squares`); an item that never moves, or one drawn only on the ULA, is not seen by item g.
 The word list behind the `- Default 4:` test is an early warning only; item f judges what the build shows: `nexclash/figlog.py`
 follows each figure through every frame of the look's run, whatever sprite or pattern slot it uses. A fault: one shape in two
@@ -209,7 +209,10 @@ to the tested .nex MD5 (the default build; `--output enhanced` a variant, `--bui
 for the version that holds that MD5; on a build no version holds it is listed and earns nothing. A variant's result is not
 the default build's. `marks.py flags [--behind] [--rule ID] [--slow] [--board] [--limit N]` reads only the
 records: RULES BEHIND (ids not shown met; bulk takes them in batches), PACE BELOW MINIMUM (`--slow`), HW PASS, NEEDS BOARD TEST (rebuilt since its board
-result: the owner's list), BOARD FAIL, HW UNTIED (a hardware note with no MD5). Flags only report.
+result: the owner's list), BOARD FAIL, HW UNTIED (a hardware note with no MD5). Flags only report. doccheck accepts a game
+without the paint names, or whose `- Default 4:` line truly reads the screen, only while a board pass tested exactly the
+recorded build: any output rebuilt or added, or a change to the game's own files, ends it (a rebuild to the same MD5s: record the same result again). It is listed as
+RULES BEHIND.
 
 ## Limits, as built
 
