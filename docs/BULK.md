@@ -52,6 +52,20 @@ that neither `Design asks` nor a standing answer covers (not a negated one: "no 
 `- Approved by standing answers of DATE (sha256 ...): <words>` at the end of the Patch plan (or in place of an `Approved: <...>` line); it is never an
 `Approved:` line of the user.
 
+## The build's own bytes (the divergence check)
+
+B2's divergence check compares all game memory and every register at each pass. A build that blanks the figure graphics and lets
+the game compose its cells keeps a few bytes different by design. They need a line of their own, one a range; with no line there
+is no exception:
+
+    - Build's own bytes: 0xDFB3-0xDFBA: written by 0xE05B-0xE441; read by 0xE05B-0xE441: the cell composer, figure graphics blanked
+
+The bytes stay out of the comparison and are watched instead, at every instruction of the original and the build: a read or a write
+by code the line does not name is a counted fault with its address, and so is code run from them or the stack in them. A named
+reader whose value then changes anything else fails too. At most 64 bytes a build in all, a named routine at most 2,048 bytes, never
+the screen or the system variables. The line stands in DIVERGENCE.txt, in the stage report and in what `marks.py release` says
+the PR must name. `python -m nexclash.divergence ... --own 0xA-0xB` lists who reads and writes a range: read that code, then write the line.
+
 ## The bulk look (B2)
 
 Before B2's counted `check`, run `python tools/runner.py -d FOLDER precheck` (free: no attempt, mark, flag or notes line;
