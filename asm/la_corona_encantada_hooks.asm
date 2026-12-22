@@ -4,7 +4,8 @@
 ; The patch:
 ; - the draw's three stores are NOP: the draw runs on (it is a third of the pass: without it the pass would fall towards
 ;   one frame and the game would run at twice its speed), but the buffer keeps the scenery only;
-; - e_show (the four CALLs of the box copier): the copy, then the sprites from the figure list;
+; - e_show (the four CALLs of the box copier): the sprites from the figure list, then the copy. The copy moves scenery only
+;   now, so the sprites need not wait for it: they change together, in the bottom border, where the copy starts;
 ; - e_hide (entry of the whole-picture copy): every sprite off, then the copy;
 ; - e_figs / e_room (the two CALLs of that copy that show a room): the copy, then the coin, and (e_figs) the figures;
 ; - e_build (the CALL of the room builder): the builder, then the coin's cells emptied in the buffer;
@@ -34,8 +35,9 @@ TOBUF   EQU 0xA0        ; not-address: high byte from a screen address to the ba
 
         ORG SITE_LOCAL_HOOK_AREA
 ; ---- CALL box copier -> CALL e_show ----
-e_show: call SITE_LOCAL_COPIER_BOXES
-        call enter
+e_show: call show
+        jp SITE_LOCAL_COPIER_BOXES
+show:   call enter
 neg_show:
         call figs
         jr leave
@@ -53,10 +55,11 @@ neg_room:
         call room
         jr leave
 ; ---- entry of the picture copier -> JP e_hide ----
-e_hide: call hide
+e_hide: call hide_sprites
         ld a,(SITE_LOCAL_PICTURE_PART)
         jp SITE_LOCAL_COPIER_PICTURE+3
-hide:   call enter
+hide_sprites:
+        call enter
         xor a
         ld (v_room),a
         call slot               ; A = 0

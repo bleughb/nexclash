@@ -4,7 +4,7 @@ asm/la_corona_encantada_hooks.asm; the game's places: docs/sites/la_corona_encan
 
 The game draws up to four masked figures (a plain list) into a back buffer, copies their boxes to the screen and takes
 them out again. The build turns the draw's three stores into NOPs (the draw keeps its time, the buffer keeps the
-scenery) and shows the figures as sprites after each copy. Patterns are made by the build from the game's own graphics:
+scenery) and shows the figures as sprites just before each copy (which moves scenery only now). Patterns are made by the build from the game's own graphics:
 the player's ten pictures and the coin's six are up from the start, a room's three creatures go up when their type
 changes (all twelve types are unpacked here with the game's own unpacker). Each figure is its ink in one fixed colour,
 black inside its body, and a black outline of one pixel in place of the surround of the game's mask (figoutline.trim).
@@ -1040,7 +1040,7 @@ def _verify_rec(patch, r, quick, say, first):
 
 def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
-    say('Engine    : %s (figures and coin as sprites, shown after each box copy)' % ENGINE)
+    say('Engine    : %s (figures and coin as sprites, shown at each box copy)' % ENGINE)
     ok, patch = build(z80, out, name, say)
     outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_no_outline.nex')}
     json.dump(outs, open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)

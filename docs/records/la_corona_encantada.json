@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "la_corona_encantada_sprites.nex",
-   "md5": "8dd3e6e349fb302d1d751fdc70e97c03"
+   "md5": "3e0eb3bb70cad31efc22c1e485320ce4"
   }
  },
  "repro": [],
@@ -109,9 +109,9 @@
   "next_experiment": "hardware: figures, coin and room changes"
  },
  "built_from": {
-  "sources": "113810153dde8304",
+  "sources": "b15cb8d60990c4b3",
   "outputs": {
-   "sprites": "8dd3e6e349fb302d1d751fdc70e97c03"
+   "sprites": "3e0eb3bb70cad31efc22c1e485320ce4"
   }
  },
  "results": [
@@ -121,7 +121,7 @@
    "scope": "the recording and all twelve creature types",
    "evidence": "games/la_corona_encantada.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "8dd3e6e3"
+   "build": "3e0eb3bb"
   }
  ]
 }
