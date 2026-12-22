@@ -157,6 +157,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": null,
+    "note": "one fixed colour a figure (Hawk dark white), 1-pixel dark white outline, options No figure outlines and Joystick: Sinclair 1"
    }
   ]
  }
