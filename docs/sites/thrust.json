@@ -124,19 +124,19 @@
    "note": "0xC89C-0xC949: 174 zeros between the delay table (0xC88E, 14 bytes) and 0xC94A, untouched over the whole recording; the trampolines"
   },
   {
-   "name": "gfx.ship.table",
+   "name": "local.ship.shapes",
    "kind": "value",
    "value": "0xD7A0",
    "note": "24 words: the ship's stroke shapes by angle (two sign and offset pairs, then strokes to 0xFF)"
   },
   {
-   "name": "gfx.pod",
+   "name": "local.pod.shape",
    "kind": "value",
    "value": "0x9605",
    "note": "the pod's ring, strokes from 5 lines above its middle"
   },
   {
-   "name": "gfx.shield",
+   "name": "local.shield.shape",
    "kind": "value",
    "value": "0x8A10",
    "note": "the shield's ring, strokes from its top"
@@ -148,7 +148,7 @@
    "note": "24 entries of 4 bytes: the ring's place by angle (sign, up, sign, right; sign 0xFF is minus)"
   },
   {
-   "name": "gfx.dots",
+   "name": "local.shot.pictures",
    "kind": "value",
    "value": "0xD25E",
    "note": "64 pictures of 8 bytes, a 3 x 3 cross at each place of a cell, cut at the cell's edges, end marks between the rows: the ship's shots"
@@ -217,7 +217,7 @@
    "name": "local.enemy.records",
    "kind": "value",
    "value": "0x9156",
-   "note": "records of 18 bytes: +0 x, +1 its high byte, +2 y up, +3 its high byte, +4 on, +9 age"
+   "note": "records of 18 bytes: +0 x, +1 its high byte, +2 y up, +3 its high byte, +4 on, +14 to +17 where its gun is: a shot still there is new"
   },
   {
    "name": "local.scroll.way",
@@ -230,6 +230,144 @@
    "kind": "value",
    "value": "0x619E",
    "note": "screen addresses of the play area's lines from line 24"
+  },
+  {
+   "name": "local.ship.shape",
+   "kind": "value",
+   "value": "0x6CD5",
+   "note": "word: the ship's stroke shape now, set with the angle"
+  },
+  {
+   "name": "local.ship.place",
+   "kind": "value",
+   "value": "0x6CFA",
+   "note": "word: the ship's place as its plotter leaves it: y up, x"
+  },
+  {
+   "name": "local.shield.turn",
+   "kind": "value",
+   "value": "0x88FB",
+   "note": "0 in the pass that draws the shield, 1 in the other"
+  },
+  {
+   "name": "local.swings",
+   "kind": "value",
+   "value": "0x9768",
+   "note": "the swing table: pairs x, y up, bit 7 the sign, to 0x9886"
+  },
+  {
+   "name": "local.draw.ship",
+   "kind": "value",
+   "value": "0xE0F6",
+   "note": "read only, by verify: the ship's pixel is stored"
+  },
+  {
+   "name": "local.draw.shield",
+   "kind": "value",
+   "value": "0x89AC",
+   "note": "read only, by verify: a pixel of the ring is looked at (HL, mask C), stored unless it is set already"
+  },
+  {
+   "name": "local.draw.pod",
+   "kind": "value",
+   "value": "0x958B",
+   "note": "read only, by verify: the pod's pixel is stored"
+  },
+  {
+   "name": "local.draw.shot",
+   "kind": "value",
+   "value": "0xAABA",
+   "note": "read only, by verify: a byte of the ship's shot is stored"
+  },
+  {
+   "name": "local.draw.enemy.top",
+   "kind": "value",
+   "value": "0xB018",
+   "note": "read only, by verify: an enemy shot's top pixel is stored"
+  },
+  {
+   "name": "local.draw.enemy.row",
+   "kind": "value",
+   "value": "0xB032",
+   "note": "read only, by verify: its middle row, mask in B"
+  },
+  {
+   "name": "local.draw.enemy.low",
+   "kind": "value",
+   "value": "0xB043",
+   "note": "read only, by verify: its low pixel"
+  },
+  {
+   "name": "local.start.ship",
+   "kind": "value",
+   "value": "0xE051",
+   "note": "read only, by verify: the ship is drawn from here"
+  },
+  {
+   "name": "local.start.shield",
+   "kind": "value",
+   "value": "0x88C0",
+   "note": "read only, by verify: the shield's drawing starts"
+  },
+  {
+   "name": "local.start.pod",
+   "kind": "value",
+   "value": "0x94C0",
+   "note": "read only, by verify: the pod's drawing starts"
+  },
+  {
+   "name": "local.start.shots",
+   "kind": "value",
+   "value": "0xA80F",
+   "note": "read only, by verify: the walk over the ship's shots starts"
+  },
+  {
+   "name": "local.start.shots.gone",
+   "kind": "value",
+   "value": "0xAC9F",
+   "note": "read only, by verify: the ship's shots are all cleared"
+  },
+  {
+   "name": "local.start.enemy",
+   "kind": "value",
+   "value": "0xAF18",
+   "note": "read only, by verify: the walk over the enemy shots starts"
+  },
+  {
+   "name": "local.start.one.shot",
+   "kind": "value",
+   "value": "0xAA9B",
+   "note": "read only, by verify: one of the ship's shots"
+  },
+  {
+   "name": "local.start.one.enemy",
+   "kind": "value",
+   "value": "0xAFFF",
+   "note": "read only, by verify: one enemy shot"
+  },
+  {
+   "name": "local.hit.shot",
+   "kind": "value",
+   "value": "0xAAC0",
+   "note": "read only, by verify: the ship's shot meets a pixel and is taken off"
+  },
+  {
+   "name": "local.hit.enemy",
+   "kind": "value",
+   "value": "0xB0AA",
+   "note": "read only, by verify: an enemy shot meets a pixel and is taken off"
+  },
+  {
+   "name": "local.drawn",
+   "kind": "value",
+   "value": "0xC366",
+   "note": "read only, by verify: ship, tether and shield are drawn"
+  },
+  {
+   "name": "local.unseen.enemy",
+   "kind": "value",
+   "value": "0xB0A6",
+   "note": "read only, by verify: an enemy shot (IX) outside the play area moves without being drawn"
   }
  ]
 }

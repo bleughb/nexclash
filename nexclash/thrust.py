@@ -24,18 +24,20 @@ T = sitetable.load(NAME)
 S = T.site
 PASS, SCROLL, SCROLLED, REDRAWN = S('main.loop'), S('local.scroll'), S('local.scrolled'), S('local.redrawn')
 MOVED, WIPE, FREE = S('local.shots.moved'), S('local.wipe'), S('local.free')
-SHIPS, POD, RING, RINGS = S('gfx.ship.table'), S('gfx.pod'), S('gfx.shield'), S('local.shield.table')
+SHIPS, POD, RING, RINGS = S('local.ship.shapes'), S('local.pod.shape'), S('local.shield.shape'), S('local.shield.table')
 LOST, PODLOST, HELD, MID = S('local.lost'), S('local.pod.lost'), S('local.pod.held'), S('local.mid')
 SHIPSWING, PODSWING, ANGLE, KEY = S('local.ship.swing'), S('local.pod.swing'), S('local.angle'), S('local.shield.key')
 SHOTS, GUNS, ENEMY, WAY = S('local.shot.records'), S('local.enemy.count'), S('local.enemy.records'), S('local.scroll.way')
+SHAPE, PLACE, TURN, SWINGS = S('local.ship.shape'), S('local.ship.place'), S('local.shield.turn'), S('local.swings')
 PAGE_BANK, PAT_BANK = 16, 17                         # not-address: Next banks: pages 32 (hooks) and 34-35 (patterns)
 SLOT1 = 0x2000                                       # not-address: where the hook page is seen
 FREE_END = 0xC94A                                    # not-address: first byte of code after the hole of zeros
+TAIL = 0x5B0F                                        # not-address: the start-up tail: the byte before it is the game's (level)
 ANGLES, BASE = 24, 175                               # not-address: ship pictures; screen y = 175 - the game's
 SITES = ((PASS, 'main.loop', 't_pass', 0xCD, PASS + 3), (SCROLL, 'local.scroll', 't_copy', 0xCD, S('local.copy')),
          (SCROLLED, 'local.scrolled', 't_copied', 0xCD, S('local.guns')), (REDRAWN, 'local.redrawn', 't_drawn', 0xCD, S('local.shots')),
          (MOVED, 'local.shots.moved', 't_shots', 0xCD, S('local.countdown')), (WIPE, 'local.wipe', 't_clear', 0xC3, WIPE + 6))
-DOTS = [S('gfx.dots') + 96 * r + (96 if r > 2 else 0) + (96 if r > 5 else 0) + 8 * k for r in range(8)      # not-address
+DOTS = [S('local.shot.pictures') + 96 * r + (96 if r > 2 else 0) + (96 if r > 5 else 0) + 8 * k for r in range(8)
         for k in (0, 1, 2, 4, 5, 6, 8, 9)]           # the 64 pictures of the ship's shot, end marks between them
 KINDS = ('ship', 'pod', 'shield', 'own shot', 'enemy shot')      # palette offset = place
 BODY = dict(zip(KINDS, (0xB6, 0xFC, 0x1F, 0xFF, 0xE0)))          # RRRGGGBB: dark white, bright yellow, cyan, white, red
@@ -190,7 +192,7 @@ class Patch:
     name = 'Thrust ship, pod, shield and shots -> hardware sprites over the unchanged screen (hook page at slot 1)'
     hook_page_data = b''
     uses_printer_buffer = False
-    tail_addr = None
+    tail_addr = TAIL
 
     def __init__(self, prof=None, outline=True, cmap=None):
         h = (prof or load_profile())['hooks']
@@ -205,10 +207,10 @@ class Patch:
         self.sites.append((FREE, bytes(len(self.tramp)), self.tramp))
         self.extra_banks = {}
 
-    def lines(self, way):
-        """The lines the build gives a scroll of that way (the hooks' own table)."""
-        a = self.syms['times'] - SLOT1 + way
-        return self.page[a] | self.page[a + 1] << 8
+    def lines(self, m):
+        """The lines the build gives the scroll of a state (the hooks' own table, and what pod and shield add)."""
+        a = self.syms['times'] - SLOT1 + m[WAY]
+        return (self.page[a] | self.page[a + 1] << 8) + (130 if m[HELD] else 0) + (0 if m[KEY] else 60)
 
     def apply(self, snap):
         if snap.is128:
@@ -287,7 +289,7 @@ def places(m, shots=True):
     if shots:
         for i in range(m[GUNS]):
             r = ENEMY + 18 * i
-            if m[r + 4] and m[r + 9] and not m[r + 1] and not m[r + 3] and 1 <= m[r] < 254 and 3 <= m[r + 2] < 149:
+            if m[r + 4] and (m[r] != m[r + 14] or m[r + 2] != m[r + 16]) and not m[r + 1] and not m[r + 3] and 1 <= m[r] < 254 and 3 <= m[r + 2] < 149:
                 out.append(('enemy shot', 'ENEMY', m[r], 177 - m[r + 2]))
         for i in range(4):
             r = SHOTS + 14 * i
@@ -487,12 +489,15 @@ def compare(tw, a, back, mem, regs):
 # ---------------------------------------------------------------------------------------------
 
 # where the game's plotters write a figure's pixel, and where one of them starts or gives up: the picture the original shows
-DRAWS = {0xE0F6: 'ship', 0x89B1: 'shield', 0x958B: 'pod', 0xAABA: 'own shot', 0xB018: 'enemy shot', 0xB032: 'enemy shot',
-         0xB043: 'enemy shot'}                       # not-address: read only, in verify(): the stores of the six plotters
-STARTS = {0xE051: 'ship', 0x88C0: 'shield', 0x94C0: 'pod', 0xA80F: 'own shot', 0xAC9F: 'own shot',
-          0xAF18: 'enemy shot'}                      # not-address: read only, in verify()
-SHOT_NEW, SHOT_FAIL = {0xAFFF, 0xAA9B}, {0xB0AA: 'enemy shot', 0xAAC0: 'own shot'}   # not-address: read only, in verify()
-DRAWN = 0xC366                                       # not-address: read only, in verify(): ship, tether and shield are drawn
+DRAWS = {S('local.draw.' + n): k for n, k in (('ship', 'ship'), ('shield', 'shield'), ('pod', 'pod'), ('shot', 'own shot'),
+                                               ('enemy.top', 'enemy shot'), ('enemy.row', 'enemy shot'), ('enemy.low', 'enemy shot'))}
+MASK_B = S('local.draw.enemy.row')                   # the one store whose mask is in B, not C
+STARTS = {S('local.start.' + n): k for n, k in (('ship', 'ship'), ('shield', 'shield'), ('pod', 'pod'), ('shots', 'own shot'),
+                                                 ('shots.gone', 'own shot'), ('enemy', 'enemy shot'))}
+SHOT_NEW = {S('local.start.one.shot'), S('local.start.one.enemy')}
+SHOT_FAIL = {S('local.hit.enemy'): 'enemy shot', S('local.hit.shot'): 'own shot'}
+UNSEEN = S('local.unseen.enemy')
+DRAWN = S('local.drawn')
 
 
 def _pixels(R, lit_mask):
@@ -509,7 +514,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     sites = {a: (e, back) for a, _n, e, _op, back in SITES}
     names = {a: n for a, n, *_r in SITES}
     inter = set(INTERIORS)
-    watch = {WIPE + 2} | set(sites) | set(DRAWS) | set(STARTS) | SHOT_NEW | set(SHOT_FAIL) | {DRAWN} | inter
+    watch = {WIPE + 2} | set(sites) | set(DRAWS) | set(STARTS) | SHOT_NEW | set(SHOT_FAIL) | {DRAWN, UNSEEN} | inter
     states = []
 
     class H:
@@ -517,7 +522,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             h.R = h.mem = h.tw = None
             h.frame, h.t0, h.t_scroll, h.fresh = 0, 0, None, None
             h.drawn = {k: set() for k in KINDS}
-            h.shot = set()
+            h.shot, h.unseen = set(), []
 
         def on_sim(h, sim):
             c['segments'] += 1
@@ -551,12 +556,16 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 h.fail('jump into a patched instruction', (hex(pc),))
             elif pc in DRAWS:
                 k = DRAWS[pc]
-                px = _pixels(h.R, h.R[2 if pc == 0xB032 else 3])         # not-address: read only: the mask in B, else in C
+                px = _pixels(h.R, h.R[2 if pc == MASK_B else 3])
                 if k in KINDS[3:]:
                     h.shot |= px
                 h.drawn[k] |= px
             elif pc in STARTS:
                 h.drawn[STARTS[pc]] = set()
+                if STARTS[pc] == 'enemy shot':
+                    h.unseen = []
+            elif pc == UNSEEN:
+                h.unseen.append(h.R[8] << 8 | h.R[9])
             elif pc in SHOT_NEW:
                 h.shot = set()
             elif pc in SHOT_FAIL:                    # a shot that hits is taken off again
@@ -635,7 +644,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             show = nx.shown_pixels()
             for k in KINDS:
                 mine = {p for p, v in show.get(k, {}).items() if v == LINE}
-                if k == 'shield' and not m[LOST] and not m[KEY] and m[0x88FB]:       # not-address: read only: drawn every second pass
+                if k == 'shield' and not m[LOST] and not m[KEY] and m[TURN]:       # drawn every second pass
                     c['shield in a pass the original leaves it out (report)'] += 1
                     continue
                 its = h.drawn[k]
@@ -652,10 +661,16 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                            or k == 'own shot' and ((x, y - 1) in its and y & 7 == 0 or (x, y + 1) in its and y & 7 == 7)}
                     c['shot pixels the original cuts off (report)'] += len(cut)
                     its |= cut
-                if k == 'shield':                    # and leaves out a ring pixel that is set already
-                    a = m[hwaddr.SCREEN:hwaddr.ATTR]
-                    its |= {(x, y) for x, y in mine - its if 0 <= x < 256 and 0 <= y < 192 and
-                            a[(y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x >> 3] & (0x80 >> (x & 7))}
+                    if its - mine:                   # taken off the screen since (its gun destroyed): the screen says so
+                        a = m[hwaddr.SCREEN:hwaddr.ATTR]
+                        its -= {(x, y) for x, y in its - mine
+                                if not a[(y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x >> 3] & (0x80 >> (x & 7))}
+                if k == 'enemy shot' and mine - its:     # one that comes back into view: the original draws it from the next
+                    for r in h.unseen:                                                                       # pass on
+                        x, y = m[r], 177 - m[r + 2]
+                        late = {(x, y), (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)} & mine
+                        c['enemy shots shown one pass before the original (report)'] += bool(late - its)
+                        its |= late
                 if mine != its:
                     d = sorted(mine ^ its)
                     h.fail('%s: the sprite\'s lines are not the game\'s' % k, (len(mine), len(its), d[:3], hex(h.fresh)))
@@ -698,7 +713,7 @@ def _made_up(mem, n, rnd):
     m[MID], m[MID + 1] = rnd.randrange(24, 134), rnd.randrange(34, 222)
     m[HELD], m[PODLOST], m[LOST] = int(n % 3 > 0), int(n % 11 == 5), int(n % 7 == 6)
     for p in (SHIPSWING, PODSWING):
-        a = 0x9768 + 2 * rnd.randrange(140)          # not-address: the game's own swing table, 0x9768-0x9886
+        a = SWINGS + 2 * rnd.randrange(140)          # the game's own swing table
         m[p], m[p + 1] = a & 255, a >> 8
     m[KEY] = int(n % 4 > 1)
     m[GUNS] = (3, 6, 15, 21, 27, 33)[n % 6]
@@ -708,8 +723,8 @@ def _made_up(mem, n, rnd):
         on = alive < 8 and rnd.random() < 0.4
         alive += on
         m[r:r + 10] = [rnd.choice((0, 1, 253, 254, rnd.randrange(256))), int(rnd.random() < 0.1),
-                       rnd.choice((2, 3, 148, 149, rnd.randrange(152))), 0xFF * int(rnd.random() < 0.1), int(on)] + m[r + 5:r + 9] + [
-                       rnd.randrange(3)]             # not-address: a byte of minus one
+                       rnd.choice((2, 3, 148, 149, rnd.randrange(152))), 0xFF * int(rnd.random() < 0.1), int(on)] + m[r + 5:r + 10]
+            m[r + 14:r + 18] = m[r:r + 4] if rnd.random() < 0.2 else [m[r], 0, (m[r + 2] + 3) & 0xFF, 0]     # not-address
     for i in range(4):
         r = SHOTS + 14 * i
         g, col, row = rnd.choice(DOTS), rnd.randrange(32), rnd.randrange(19)
@@ -778,18 +793,18 @@ def unit_tests(patch, states, neg=True, cases=120):
             m = list(mem)
             m[LOST], m[PODLOST], m[KEY], m[HELD], m[ANGLE] = 0, 0, 0, held, a
             m[MID], m[MID + 1] = 70 + a, 90 + 3 * a
-            for p, q in ((SHIPSWING, 0x9768 + 4 * a), (PODSWING, 0x9800 + 4 * a)):              # not-address: the swing table
+            for p, q in ((SHIPSWING, SWINGS + 4 * a), (PODSWING, SWINGS + 152 + 4 * a)):
                 m[p], m[p + 1] = q & 255, q >> 8
             q = SHIPS + 2 * a
-            m[0x6CD5], m[0x6CD6] = m[q], m[q + 1]    # not-address: the shape's address, as the game sets it with the angle
-            m[0x88FB] = 1                            # not-address: this is the pass that draws the shield
+            m[SHAPE], m[SHAPE + 1] = m[q], m[q + 1]  # the shape's address, as the game sets it with the angle
+            m[TURN] = 1                              # this is the pass that draws the shield
             m[hwaddr.ATTR:hwaddr.ATTR + hwaddr.ATTR_SIZE] = [7] * hwaddr.ATTR_SIZE
             ship = _plotted(m, regs, S('plotter.entry'), 3)
             place = list(m)
-            place[0x6CFA], place[0x6CFB] = (m[MID], m[MID + 1])          # not-address: the place the ship's plotter leaves
+            place[PLACE], place[PLACE + 1] = m[MID], m[MID + 1]          # the place the ship's plotter leaves
             if held:
                 x, y = next((x, y) for k, _n, x, y in places(m) if k == 'ship')
-                place[0x6CFA], place[0x6CFB] = BASE - y & 255, x         # not-address: as above
+                place[PLACE], place[PLACE + 1] = BASE - y & 255, x
             its = {'ship': ship, 'shield': _plotted(place, regs, S('local.shield.plotter'), 3),
                    'pod': _plotted(m, regs, S('local.pod.plotter'), 3) if held else set()}
             why = '; '.join(go(PASS, m))
@@ -832,7 +847,7 @@ def unit_tests(patch, states, neg=True, cases=120):
                 else:
                     why = '; '.join(compare(tw, REDRAWN, back, m, r))
                     total = waited + (nx.now() - t0) / 224
-                    want = patch.lines(way)
+                    want = patch.lines(m)
                     if not why and abs(total - want) > 4:
                         why = 'the scroll takes %d lines, the original %d' % (total, want)
                     if not why and nx.nr[7] & 3:
@@ -883,7 +898,7 @@ def build(z80, out, name, say=print):
     from .nextboot import check
     z80, md5 = str(z80), lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     path = lambda end: os.path.join(str(out), name + end)
-    conv = zt.convert(z80, path('.nex'), None, True, quiet=True)
+    conv = zt.convert(z80, path('.nex'), TAIL, True, quiet=True)
     bad = check(path('.nex'), z80, None, (conv[1], conv[1] + len(conv[2])))
     say('Plain     : %s  %s  boot %s' % (name + '.nex', md5(path('.nex')), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     ok = not bad

@@ -34,7 +34,7 @@ as the original shows (A1 `See-through: yes: <evidence>`). Not when figures go b
 
 **Assumptions.** Figure pixels change only by their own plots, or every other writer is hooked.
 
-**Validation gap.** Fireman OPUS, Cauldron, Dingo (XOR); Yie Ar Kung-Fu, Darkman (masked).
+**Validation gap.** Fireman OPUS, Cauldron, Dingo (XOR); Yie Ar Kung-Fu, Darkman (masked), Thrust (OR line art).
 
 ## Recognise
 - XOR figures logic may read, wanted in front (Fireman).
@@ -70,6 +70,7 @@ during hooks, alt ROM hook ranges.
 |---|---|---|---|---|
 | Cell-colour flashes beside figures (Fireman round 1) | sprite moved only at exit; half-done plot visible | `cost --at` | patch.display-atomic-switch | - |
 | Extra figures / garbage in one room (Fireman round 2) | added hook time let the ISR nest a plot | patch.isr-deferral probes | patch.isr-deferral | save/restore globals |
+| A second, line figure a cell beside the sprite at every scroll (Thrust) | the block copy of the land takes frames and carries the figure's pixels along | time the copier | start it when the beam has left the view, copy, erase and redraw at 28 MHz, set the sprites, wait out the original's time | sprite set later |
 | Sprite left where the figure was wiped or moved (Cauldron) | clears, scrolls, text overwrite XOR figures without an erase | byte trace of the figure's rows between plots | hook every other writer: it ends the sprite | XOR parity alone |
 
 ## Did not work when

@@ -17,7 +17,6 @@
 ; numbers from all of it.
 
         DEVICE ZXSPECTRUMNEXT
-        INCLUDE "lib/hlib_iff.asm"
 
 HPAGE   EQU 32          ; not-address: Next page of the hooks and their variables (bank 16)
 PATPAGE EQU 34          ; not-address: Next pages 34-35: the 106 patterns (bank 17)
@@ -127,8 +126,7 @@ h_copied: ENTER                 ; at 28 MHz since h_copy
 
 ; ---- the scroll: when the copy may start, and its own time ----
 h_copy: ENTER
-        HLIB_IFF_DI
-        push af
+        di                      ; interrupts are always on here; the original's copy runs with them off too
         call speed_in
         call line
         ld (V_LAST),hl
@@ -149,13 +147,11 @@ h_copy: ENTER
         jr c,.go
 .poll:  call tick
         jr nz,.w                ; Z: no line counter
-.go:    pop af
-        HLIB_IFF_EI
+.go:    ei
         LEAVE 0x75              ; not-address: 1 - 7 - 5
 
 h_drawn: ENTER
-        HLIB_IFF_DI
-        push af
+        di                      ; interrupts are always on here; the original's copy runs with them off too
         ld a,(SITE_LOCAL_SCROLL_WAY + 1)
         or a
         jr z,.done
@@ -167,8 +163,19 @@ h_drawn: ENTER
         add hl,de
         ld e,(hl)
         inc hl
-        ld d,(hl)               ; DE = lines the original takes from the copy to here
-        ld (V_WANT),de
+        ld d,(hl)
+        ex de,hl                ; HL = lines the original takes from the copy to here
+        ld de,T_POD
+        ld a,(SITE_LOCAL_POD_HELD)
+        or a
+        jr z,.free
+        add hl,de               ; pod and tether erased and drawn too
+.free:  ld de,T_RING
+        ld a,(SITE_LOCAL_SHIELD_KEY)
+        or a
+        jr nz,.open
+        add hl,de               ; and the shield
+.open:  ld (V_WANT),hl
         ld hl,0
         ld (V_TRY),hl
 .w:     call tick
@@ -179,8 +186,7 @@ h_drawn: ENTER
         sbc hl,de
 .negpad: jr c,.w
 .done:  call speed_out
-        pop af
-        HLIB_IFF_EI
+        ei
         LEAVE 0x75              ; not-address: 1 - 7 - 5
 
 ; the lines since the last call added to V_EL. Z: 65536 calls in this wait, no line counter. AF, BC, DE, HL lost
@@ -242,8 +248,10 @@ speed_out: ld a,(V_SPD)
         ret
 
 ; lines from the copy's CALL to the end of the redraw in the original, by the way the land moves (the word at the way's
-; own number, 2-24): the median of the recording's scrolls
-times:  dw 0,642,658,681,645,675,678,678,641,641,679,679,678,678,678,678        ; not-address
+; own number, 2-24): the mean of the recording's scrolls with the ship alone; pod and shield above
+times:  dw 0,654,665,677,659,689,677,677,653,653,677,677,683,683,683,683        ; not-address
+T_POD   EQU 130                 ; not-address
+T_RING  EQU 60                  ; not-address
 
 ; ---- the sprites: written in the order of their numbers through port 0x57, five bytes each ----
         MACRO SPR
@@ -458,9 +466,13 @@ shots:  ld bc,HW_PORT_SPRITE_SLOT
 .n:     ld a,(ix+4)
         or a
         jr z,.s
-        ld a,(ix+9)
-        or a
-        jr z,.s                 ; made in this pass, not drawn yet
+        ld a,(ix+0)
+        cp (ix+14)
+        jr nz,.on
+        ld a,(ix+2)
+        cp (ix+16)
+        jr z,.s                 ; still at the gun: made in this pass, not drawn yet
+.on:
         ld a,(ix+1)
         or (ix+3)
         jr nz,.s
