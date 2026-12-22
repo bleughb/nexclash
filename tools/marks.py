@@ -624,7 +624,7 @@ def _judge(rule, f, build):
         if bulkmode.figure_colours_kind(notes) == 'game':      # `by type` is still one fixed colour per figure: look item f judges it
             return 'na', 'declared: the game sets its figures\' colours (`- Figure colours: game`)'
         if playercolour.setting(notes)[0] is None:
-            return 'not_judged', 'no `%s dark white` line: nothing shows the player\'s colour' % playercolour.NOTE_KEY
+            return 'not_judged', 'no readable `%s` line: nothing says which colour the player has' % playercolour.NOTE_KEY
     if rid == 'items-no-attr-squares' and bulkmode.attribute_squares_setting(notes)[0]:
         return 'not_met', 'declared: `- Attribute squares: kept`'
     for k in letters.split():
