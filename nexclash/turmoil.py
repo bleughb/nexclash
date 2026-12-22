@@ -791,7 +791,7 @@ def lockstep(patch, rzx_path, stop, progress=None):
 
         class Both:
             def read_port(self, regs, port):
-                return nm.read_port(regs, port) if port in (0x243B, 0x253B) else tr.read_port(regs, port)
+                return nm.read_port(regs, port) if port in (hwaddr.PORT_NEXT_REG_SELECT, hwaddr.PORT_NEXT_REG_DATA) else tr.read_port(regs, port)
 
             def write_port(self, regs, port, v, *x):
                 nm.write_port(regs, port, v)
