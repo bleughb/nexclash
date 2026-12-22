@@ -143,6 +143,7 @@ def _tape(kind, data, r, base, machine):
         r['why'] = 'the tape did not load: %s: %s' % (info['outcome'], info['detail'])
         return
     r['snapshot'], r['status'] = base + '.z80', OK
+    r['warnings_ok'] += info['tape_notes']
     more = info['tape_remaining']['more']
     if info['outcome'] not in T.GOOD:
         r['status'] = LOOK
@@ -163,7 +164,7 @@ def load(path, out=None, member=None, machine='auto'):
         r['sha256'] = hashlib.sha256(F.read_file(path)).hexdigest()
         kind, data, r['inner'] = open_file(path, member)
         r['kind'] = kind
-        if kind in F.DISKS + ('wav', 'pzx', 'csw'):
+        if kind in F.DISKS + ('wav',):
             r['why'] = '%s is not read here: load it in an emulator and save a .z80 once the game runs' % F.WHAT[kind]
             return r
         if kind in F.NATIVE and not r['inner'] and F.advice(path) is None and F.made_on(kind, data)['modelled']:
