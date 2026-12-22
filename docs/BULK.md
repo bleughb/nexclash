@@ -169,8 +169,8 @@ Enforced: A1 and B1 fail a `- Default 4:` line that reads the colour from the sc
 look fails item c on an outline pixel that touches its figure only diagonally, a second ring or a second outline colour, in one figure
 or over the run, and on single-colour sprites with no outline at all and no `- Figure outline: none: <evidence>` (`outline_problems`; the outline is the ring reached from outside the figure, `nexclash/figsplit.py`, so the
 graphic's own lines in that colour are none, nor is an edge line the original's picture shows itself; two pixels deep with the original's lines unknown is not judged), item f on one figure in two body colours over the whole run (`figure_colour_faults`), and item g on a cell under a sprite whose attribute differs from its figure-free value at another moment of the same room, or a
-square left behind (`attribute_squares`). Item f is not judged when no figure shown has the player's colour (`presence_faults`: the look cannot
-tell which figure is the player; `game ink ...` or `none: <why>` settles it); an item that never moves, or one drawn only on the ULA, is not seen by item g.
+square left behind (`attribute_squares`). The player's colour is no part of item f: the look cannot tell which figure is the
+player, so the checklist line and bulk_look.json `player_colour` say how many figures shown have the chosen colour, `not confirmed`; the rule `player-colour` is met only by the owner's look at that build; an item that never moves, or one drawn only on the ULA, is not seen by item g.
 The word list behind the `- Default 4:` test is an early warning only; item f judges what the build shows: `nexclash/figlog.py`
 follows each figure through every frame of the look's run, whatever sprite or pattern slot it uses. A fault: one shape in two
 colours in one figure or at different times, or a figure whose colour goes with its pose or place and back. A `LOOK NOTE`,

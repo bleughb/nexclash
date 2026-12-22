@@ -517,8 +517,9 @@ def b2_facts(rundir, notes, run=None, root=ROOT, engine=None):
     out = os.path.join(rundir, 'out')
     look, toggles = None, set()
     try:
-        look = json.load(open(os.path.join(rundir, 'look', 'bulk_look.json'), encoding='utf-8'))
-    except (OSError, ValueError):
+        p = os.path.join(rundir, 'look', 'bulk_look.json')
+        look = dict(json.load(open(p, encoding='utf-8')), when=datetime.date.fromtimestamp(os.path.getmtime(p)).isoformat())
+    except (OSError, ValueError, TypeError):
         pass
     for f in sorted(os.listdir(out)) if os.path.isdir(out) else ():
         if f.endswith('_outputs.json'):
@@ -577,11 +578,11 @@ def _judge(rule, f, build):
             return 'not_judged', 'the engine module was not read'
         miss = doccheck.paint_missing(f['names'])
         return ('not_met', 'the engine lacks ' + ', '.join(miss)) if miss else ('met', '')
-    if how not in ('look', 'pace', 'outline', 'options'):
+    if how not in ('look', 'pace', 'outline', 'options', 'player'):
         return 'not_judged', 'no check reports this rule'
     if how != 'pace' and bulkmode.no_sprite_route(notes):
         return 'na', 'a route with no sprites'
-    if how in ('look', 'pace'):
+    if how in ('look', 'pace', 'player') and not (how == 'player' and playercolour.setting(notes)[0] == 'none'):
         if not look:
             return 'not_judged', 'no measured look (the owner\'s own look, or none)'
         if look.get('md5') != build:
@@ -594,6 +595,14 @@ def _judge(rule, f, build):
             return 'not_met', 'pace %.4f (%s) is below %.2f%s' % (p, src, bulkmode.PACE_MIN, ', carried after %d builds of faster hooks'
                                                                   % f['pace_builds'] if f.get('pace_builds') else '')
         return 'met', ''
+    if how == 'player':                 # no tool knows which figure is the player: only the owner's look confirms its colour
+        if playercolour.setting(notes)[0] == 'none':
+            return 'na', 'no player figure (notes)'
+        import runner
+        seen = bulkmode.owner_look(notes, runner.approved_ok)
+        if seen and look.get('when') and seen[:10] >= look['when']:      # an older one was of an earlier build
+            return ('not_met', 'the owner\'s look failed') if bulkmode.owner_look_failed(seen) else ('met', '')
+        return 'not_judged', look.get('player_colour') or 'the look has no result for the player\'s colour'
     see = bulkmode.see_through_setting(notes)[0]
     if how == 'options':
         word, _ = seethrough.setting(notes)
@@ -623,8 +632,6 @@ def _judge(rule, f, build):
             return 'not_met', why.split(': owner rule')[0]
         if bulkmode.figure_colours_kind(notes) == 'game':      # `by type` is still one fixed colour per figure: look item f judges it
             return 'na', 'declared: the game sets its figures\' colours (`- Figure colours: game`)'
-        if playercolour.setting(notes)[0] is None:
-            return 'not_judged', 'no readable `%s` line: nothing says which colour the player has' % playercolour.NOTE_KEY
     if rid == 'items-no-attr-squares' and bulkmode.attribute_squares_setting(notes)[0]:
         return 'not_met', 'declared: `- Attribute squares: kept`'
     for k in letters.split():
@@ -1252,8 +1259,9 @@ def stamp_selfcheck():
     import copy
     import doccheck
     ids = in_force(None, '2026-12-22')
-    good = {'look': {'md5': 'm', 'items': {k: [] for k in 'abcdefgh'}, 'pace': 1.0, 'pace_source': 'simulator', 'lines': []},
-            'notes': '- Default 4: met: one fixed colour per figure type, set in COLOURS\n- Player colour: dark white\n'
+    good = {'look': {'md5': 'm', 'items': {k: [] for k in 'abcdefgh'}, 'pace': 1.0, 'pace_source': 'simulator', 'lines': [], 'when': '2026-12-22',
+                     'player_colour': '1 of 3 figures shown have it (dark white, the default), not confirmed as the player: look'},
+            'notes': '- Look: 2026-12-22, fine by me\n- Default 4: met: one fixed colour per figure type, set in COLOURS\n- Player colour: dark white\n'
                      '- Figure outline: shape: no mask in the plotter\n- See-through effect: yes: the hero over the ladders\n',
             'toggles': {'No figure outlines', 'Original see-through'}, 'names': set(doccheck.PAINT), 'pace_builds': 0}
     def run(notes=None, **more):
@@ -1281,13 +1289,18 @@ def stamp_selfcheck():
                               (n + '- Figure colours: game: its record byte IX+9 changes', 'sprite-colours-fixed', 'na'),
                               (n.replace('one fixed colour per figure type, set in COLOURS', 'the ink of the cell under its middle, per frame'),
                                'sprite-colours-fixed', 'not_met'),
-                              (n.replace('- Player colour: dark white\n', ''), 'sprite-colours-fixed', 'not_judged'),
+                              (n.replace('- Player colour: dark white\n', ''), 'sprite-colours-fixed', 'met'),
                               (n + '- See-through: yes: ORed over the scenery, no mask', 'sprites-solid-depth', 'not_met'),
                               (n.replace('outline: shape', 'outline: none'), 'outline-1px-4way', 'na'),
                               (n.replace('outline: shape', 'outline: none'), 'outline-default-on', 'not_met'),
                               (n.replace('effect: yes', 'effect: no'), 'taste-calls-as-options', 'na'),
                               (n.replace('effect: yes', 'effect: unsure'), 'taste-calls-as-options', 'not_judged')):
         want(where(run(notes), rid) == group, '%s is %s, not %s' % (rid, where(run(notes), rid), group))
+    for t, group in ((n, 'met'), (n.replace('- Look: 2026-12-22, fine by me\n', ''), 'not_judged'), (n.replace('- Look: 2026-12-22', '- Look: 2026-12-21'), 'not_judged'),
+                     (n.replace('- Look: 2026-12-22, fine', '- Look: agent-judged 2026-12-22, fine'), 'not_judged'), (n.replace('fine by me', 'wrong colour on him'), 'not_met'),
+                     (n.replace('colour: dark white', 'colour: none: the view is from the cockpit'), 'na')):
+        want(where(run(t), 'player-colour') == group, 'player-colour is %s, not %s' % (where(run(t), 'player-colour'), group))
+    want('not confirmed as the player' in run(n.replace('- Look: 2026-12-22, fine by me\n', ''))['not_judged']['player-colour'], 'the look\'s own words are lost')
     typed = n + '- Figure colours: by type: the guards in green, the thief in cyan, one shape'
     want(where(run(typed), 'sprite-colours-fixed') == 'met' and where(run(typed, not_judged={'f': 'no log'}), 'sprite-colours-fixed') == 'not_judged',
          'colours by type are one fixed colour per figure: item f judges them')
