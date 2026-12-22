@@ -388,7 +388,7 @@ class Machine:
                     serving[3][0] = (R[15] - serving[2]) & 0x7F
                     serving = None
                 if trace is not None:
-                    in_hook = hc is not None and hc(pc, st) or pc in self.build_code
+                    in_hook = hc is not None and pc < 0x4000 and hc(pc, st) or pc in self.build_code
                     trace.n, trace.pc = n, pc
                     trace.block = mem[pc] == 0xED and mem[(pc + 1) % 65536] in BLOCK_MOVES
                     if in_hook and mem[pc] == 0xED:
