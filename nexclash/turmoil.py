@@ -31,12 +31,12 @@ PTRS = S('local.picture.page')
 PLAYER, ARABS, CAN, DROP, OIL = (S('local.record.' + n) for n in ('player', 'arabs', 'can', 'drop', 'oil'))
 TOP, AFTER, COPY, PASS = S('main.loop'), S('local.main.after'), S('local.picture.copy'), S('local.pass')
 END, AFTER_END, ERASE = S('local.drive'), S('local.drive.after'), S('local.erase')
-STACK = S('local.stack.top')
+STACK, IY = S('local.stack.top'), S('local.sysvars')
 PLAIN, MIRROR, SMALL, SMALLM = (S(n) for n in ('plotter.entry', 'local.plotter.mirror', 'local.plotter.small', 'local.plotter.smallm'))
 PAGE8K = 8192                   # not-address
 ROM_ORG, WINDOW, SETUP_ORG = 0x3880, 0xA000, 0xD000     # not-address: the alt ROM hooks, slot 5, the loader stub's setup
 ALT_PAGE, HPAGE, PATPAGE, SLOT5 = 24, 25, 22, 5         # 8K pages: alt ROM image, hook page, patterns; the game's slot 5
-BIGT, INFO, SMALLT = 0x400, 0x500, 0x700                # not-address: the hook page's tables
+BIGT, INFO, SMALLT, PAYBIG, PAYSML = 0x500, 0x600, 0x740, 0x800, 0xC00                # not-address: the hook page's tables
 STACK_SPAN = 64                 # not-address: bytes under the stack top that hold dead return addresses at a pass
 # site: (hook, first byte of the patched instruction, wide picture, mirrored)
 DRAWS = {S('local.player.mirrored'): ('e_mirror', 0xC2, True, True), S('local.player.plain'): ('e_plain', 0xC3, True, False),
@@ -228,6 +228,72 @@ def make(m, cmap=None, outline=True, notes=None):
     return pats + bytes(2 * PAGE8K - len(pats)), {BIGT: bytes(big), INFO: bytes(info), SMALLT: bytes(small) + bytes(2)}, first
 
 
+# the four plotters: (entry, bytes to its row loop, wide)
+PLOTTERS = ((PLAIN, 0x17, True), (MIRROR, 0x17, True), (SMALL, 0x14, False), (SMALLM, 0x14, False))
+WAIT = 6 * 13 / 8.0             # T of one step of the hooks' wait (six DJNZ at 28 MHz)
+TOPPAY = 79                    # not-address: as in the hooks: the steps the player's draw leaves out for the loop top's hook
+HOOK_T = (760, 760, 760, 760)   # not-address: T a draw's hook takes beyond the jump it replaces, measured (verify's `T more a call`)
+_rows = {}
+
+
+def wait(t):
+    n = max(0, round(t / WAIT))
+    if n > 254:
+        raise ValueError('a wait of %d steps' % n)
+    return n
+
+
+def row_times(m):
+    """{(plotter entry, width, x & 7): (T and fetches before the first row, T and fetches of a row)}, measured on the game's own
+    plotters in the simulator."""
+    from skoolkit.simulator import Simulator
+    k0 = bytes(m[SMALL:SMALLM + 0x90])
+    if k0 in _rows:
+        return _rows[k0]
+    out = {}
+    pic, ix = 0x9000, PLAYER     # not-address: a scratch picture in this simulator's memory
+    sim = Simulator(list(m), {})
+    R, mem, ops = sim.registers, sim.memory, sim.opcodes
+    mem[PTRS + 2], mem[PTRS + 3] = pic & 255, pic >> 8
+    for entry, off, wide in PLOTTERS:
+        for w in range(1, 17 if wide else 9):
+            for x in range(8):
+                mem[pic], mem[pic + 1] = 4, w
+                for i, v in enumerate((0, 2, 0, 7, 100, 64 + x)):
+                    mem[ix + i] = v
+                if not wide:
+                    mem[ix + 1], mem[ix + 2] = pic & 255, pic >> 8
+                R[8], R[9], R[10], R[11], R[12], R[24], R[25] = ix >> 8, ix & 255, IY >> 8, IY & 255, STACK - 2, entry, 0
+                n, at = 0, []
+                while len(at) < 3:
+                    if R[24] == entry + off:
+                        at.append((R[25], n))
+                    r0, op = R[15], mem[R[24]]
+                    ops[op]()
+                    n += (R[15] - r0) & 127
+                out[entry, w, x] = at[0] + (at[1][0] - at[0][0], at[1][1] - at[0][1])
+                if (at[2][0] - at[1][0], at[2][1] - at[1][1]) != out[entry, w, x][2:]:
+                    raise ValueError('rows of one figure take different times')
+    _rows[k0] = out
+    return out
+
+
+def pay_tables(m):
+    """{offset in the hook page: bytes}: for every plotter, width and x & 7 the rows left out, the wait and the fetches left out."""
+    t, both = row_times(m), {PAYBIG: b'', PAYSML: b''}
+    for (entry, off, wide), cost in zip(PLOTTERS, HOOK_T):
+        tab = bytearray()
+        for w in range(1, 17 if wide else 9):
+            for x in range(8):
+                t0, n0, tr, nr = t[entry, w, x]
+                need = cost + (TOPPAY * WAIT if wide else 0)
+                k = max(0, -int(-(need - t0) // tr))
+                tab += bytes([k, wait(t0 + k * tr - cost), (n0 + k * nr) & 127])
+        tab += bytes([0, 0, t[entry, 8, 0][1] & 127])
+        both[PAYBIG if wide else PAYSML] += bytes(tab)
+    return both
+
+
 def palette(inks=None, outline=OUTLINE):
     """The 6 x 16 sprite palette entries: a figure type's ink, the black inside it, the outline, the paint colours."""
     out = bytearray()
@@ -267,6 +333,7 @@ class Patch:
 
     def set_art(self, m):
         self.pats, tables, self.first = make(m, self.cmap, self.outline)
+        tables.update(pay_tables(m))
         page = bytearray(PAGE8K)
         page[:len(self.page_code)] = self.page_code
         for o, b in tables.items():
@@ -609,6 +676,7 @@ def event(rig, pc, mem, R, c, speed=None, at=None):
     extra = int(rig.last_t - (ro[25] - R[25]))
     c[kind + 's'] += 1
     c['T ' + kind] += extra
+    c['last T'] = extra
     c['worst T ' + kind] = max(c['worst T ' + kind], extra)
     if kind == 'copy' and nm.layer():
         fl.append('copy: sprites left over a new picture')
@@ -647,6 +715,7 @@ def look(rig, pc, mem, om, pm, R, c):
         if i & 15 in (INK, INSIDE, RING) and rig.nm.pal.get(i) != WANT_PAL[i]:
             fl.append('draw: palette entry %d is %s, not %02X' % (i, rig.nm.pal.get(i), WANT_PAL[i]))
     c['drawn ' + RECS[ix][0]] += 1
+    c['T of ' + RECS[ix][0]] += c['last T']
     c['drawn across the edge'] += x + w > 256
     c['picture pixels against the original'] += len(box)
     c['sprite pixels compared'] += len(want)
@@ -750,7 +819,23 @@ def lockstep(patch, rzx_path, stop, progress=None):
     colour, swap = patch.syms['p_colour'], patch.syms['p_swap']
     lo_copy = patch.syms['p_small']             # the plotter copies: from here to the end of the hooks in the alt ROM
     hi_copy = ROM_ORG + len(patch.rom_code)
-    st = {'pass': 0, 'live': {}, 'shot': None, 'drawn': set(), 'late': []}
+    st = {'pass': 0, 'live': {}, 'shot': None, 'drawn': set(), 'late': [], 'skip': [], 'hooked': False}
+
+    def left_out(m, R, plotter):
+        """The fetches of each instruction the original runs from its plotter's entry to the row the copy starts with."""
+        o = spare.memory
+        o[:] = m
+        q, (entry, off, wide) = spare.registers, plotter
+        q[:] = R
+        q[24], out, line = entry, [], R[7]
+        while q[24] != entry + off or q[7] != line:
+            r0, op = q[15], o[q[24]]
+            spare.opcodes[op]()
+            out.append((q[15] - r0) & 127)
+            if len(out) > 5000:
+                raise ValueError('the original does not reach the row')
+        return out
+    spare = Simulator([0] * 65536, {})
 
     def at_top():
         i = st['pass']
@@ -829,6 +914,9 @@ def lockstep(patch, rzx_path, stop, progress=None):
         while left >= 0:
             while left > 0:
                 pc = R[24]
+                if st['skip']:                  # fetches the original spends on what the build leaves out
+                    left -= st['skip'].pop(0)
+                    continue
                 hook = pc < lo_copy and ROM_ORG <= pc or nm.at != SLOT5 and WINDOW <= pc < WINDOW + PAGE8K
                 op = m[pc]
                 if pc == TOP or pc == END:
@@ -844,10 +932,13 @@ def lockstep(patch, rzx_path, stop, progress=None):
                     f = st['live'].pop(R[8] << 8 | R[9], None)
                     if f and R[8] << 8 | R[9] in st['drawn']:   # the player, hit after his draw: the original shows nothing
                         st['late'].append(f[4])                 # until the next pass, the build his last picture
-                elif pc in where:
+                elif pc in where and R[2] and st['hooked']:       # the copy starts behind the hook, rows left out
+                    st['hooked'] = False
                     ix, k = R[8] << 8 | R[9], where[pc]
+                    st['skip'] = left_out(m, R, PLOTTERS[('p_plain', 'p_mirror', 'p_small', 'p_smallm').index(k)])
                     st['drawn'].add(ix)
                     st['live'][ix] = model.figure(m, ix, k in ('p_plain', 'p_mirror'), k in ('p_mirror', 'p_smallm'))
+                    continue
                 elif pc == COPY:
                     st['live'].clear()
                 if op in (0xDD, 0xFD):
@@ -860,6 +951,7 @@ def lockstep(patch, rzx_path, stop, progress=None):
                 if not hook:
                     left -= {colour: 1, swap: 2, swap + 1: 1}.get(pc, k)
                 c['hook instructions'] += hook
+                st['hooked'] = hook
             c['frames'] += 1
             if len(nm.events) > 10000:
                 del nm.events[:]
@@ -986,7 +1078,7 @@ def _interrupt(sim):
         raise ValueError('the interrupt handler changes a register')
     for a in range(SCREEN, 65536):
         if mem[a] != keep[a]:
-            if WINDOW <= a < WINDOW + PAGE8K and not WINDOW + 0xF00 <= a < WINDOW + 0x1000:     # not-address: the hooks' own stack
+            if WINDOW <= a < WINDOW + PAGE8K and not WINDOW + 0x1700 <= a < WINDOW + 0x1800:     # not-address: the hooks' own stack
                 raise ValueError('the interrupt handler writes slot 5 at %04X' % a)
             if not 0 < (regs[12] - a) & 0xFFFF <= SLACK:
                 mem[a] = keep[a]
@@ -1031,8 +1123,8 @@ def _broken(patch, what):
         i = rom.index(b'\x16\x08')
         rom[i + 1] = 0
     elif what == 'a counter not kept':
-        i = rom.index(b'\xFD\x77\x42', y['p_plain'] - ROM_ORG)
-        rom[i:i + 3] = bytes(3)
+        i = page.index(b'\xFD\x77\x42')
+        page[i:i + 3] = bytes(3)
     q.rom_code, q.hpage, q.stub_extra = bytes(rom), bytes(page), bytes(setup)
     alt = bytearray(patch.page)
     alt[ROM_ORG - PAGE8K:ROM_ORG - PAGE8K + len(rom)] = rom
@@ -1062,6 +1154,8 @@ def _verify_rec(patch, r, quick, say, first):
     for k in ('draws', 'tops', 'copys', 'drawn PLAYER', 'drawn ARAB', 'drawn CAN', 'drawn DROP'):
         if not c[k]:
             fails['no %s in the window' % k] = 1
+    if not states.get((END, '')) and states.get((TOP, '')):     # no level ends in a short window: the hook needs the records only
+        states[END, ''] = [(END, R[:24] + [END] + R[25:], mem) for pc, R, mem in states[TOP, '']]
     u = unit_tests(patch, states)
     fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
     lc, lbad = lockstep(patch, r, min(quick or LOCK_FRAMES, LOCK_FRAMES))

@@ -199,6 +199,12 @@
    "note": "the value that LD HL loads (a counter, no address)"
   },
   {
+   "name": "local.sysvars",
+   "kind": "value",
+   "value": "0x5C3A",
+   "note": "IY: the plotters keep their counters at IY+0x32, +0x41 and +0x42"
+  },
+  {
    "name": "local.stack.top",
    "kind": "value",
    "value": "0x5CF6",

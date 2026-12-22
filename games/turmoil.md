@@ -55,8 +55,11 @@ Moving figures: yes. GATE: CHECK - 1 CALL site to a routine in code that ran was
 - Blitter evaluation: CPU: about 150 bytes a pass in blocks of 5, below the crossover; nothing is copied in play: patterns are uploaded at the start, a draw sends 10 to 40 sprite bytes in blocks of 5, below the crossover.
 - Default 1: every moving figure is a sprite at all eight caller sites: player, Arabs, carried can, falling drop with splash, dropped oil.
 - Default 2: platforms, ladders, rope, car, cans on the floor, HUD and text stay on the ULA.
+- Default 2: met: lockstep() replays the recording on the whole build and finds every cell away from the figures the same as the original's, colours included, at every pass and at the level's end; no hook writes the screen.
 - Default 3: the original's order: drop and dropped oil at the back, then player, can, Arabs 1 to 3 in front.
+- Default 3: met: each record has its own sprites, numbered in the draw order 0xD042-0xD054 (drop 0, oil 2-17, splash 18, player 20-27, can 28, Arabs 30-53), a higher number in front.
 - Default 4: one fixed colour per figure type from a table in the build: player dark white; all Arabs magenta (the original shows it at frame 100; the game draws them in the player's new colour, so they need another one); drop, splash and dropped oil yellow, the game's own; the can as the game sets it. Provisional.
+- Default 4: met: INKS in nexclash/turmoil.py, one entry a figure type, never read from the screen; the player 0xB6 (dark white).
 - Default 5: sprites off when a new picture is copied to the screen (0x6591), so at every new level, instruction page and title (0x6582 only clears the buffer at 0xE500, the old picture still shows); no window opens over play.
 - See-through effect: no: the picture is stored as an opaque box (0x63AF); solid inside the shape, open between the legs, the box round it gone.
 - Player colour: dark white
@@ -68,6 +71,7 @@ Moving figures: yes. GATE: CHECK - 1 CALL site to a routine in code that ran was
 - Paint names from the start: RECOLOUR (player, arab, can, drop, oil), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map; the character map at (0x5B06) is the hook for a later scenery paint).
 - Controls: the game's own keys (I P Q Z M), its second key set and its Kempston read (0xE1BE IN A,(C)) stay.
 - Pace start: 5-12:S
+- Pace keys: P
 - Pace pass: 0xD048
 - Not covered: the end-of-level drive (0xD708) moves only the car, which stays on the ULA.
 - Design asks: effects, outlines, colour differs, items

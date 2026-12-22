@@ -29,10 +29,15 @@ NSPR    EQU 54          ; not-address: sprites used
 FIRSTBIG EQU 20         ; not-address: the player's first sprite; those before it are drops and oil
 SPLASH  EQU 18              ; not-address: the splash's first sprite
 PALCAN  EQU 0x20        ; not-address: palette offset 2: the empty can (3: the filled one)
-BIGT    EQU WINDOW+0x400        ; not-address: picture number -> its line in INFO, 255: none
-INFO    EQU WINDOW+0x500        ; not-address: a picture: first pattern, columns, height, width of its ink, x of its ink, mirrored, 0, 0
-SMALLT  EQU WINDOW+0x700        ; not-address: 8-pixel pictures: address, then as INFO without columns, 0; address 0 ends
-HSTACK  EQU WINDOW+0x1000       ; not-address: top of the hooks' own stack
+BIGT    EQU WINDOW+0x500        ; not-address: picture number -> its line in INFO, 255: none
+INFO    EQU WINDOW+0x600        ; not-address: a picture: first pattern, columns, height, width of its ink, x of its ink, mirrored, 0, 0
+SMALLT  EQU WINDOW+0x740        ; not-address: 8-pixel pictures: address, then as INFO without columns, 0; address 0 ends
+PAYBIG  EQU WINDOW+0x800        ; not-address: width - 1, x and 7 -> rows to leave out, wait, fetches left out; mirrored behind it
+PAYSML  EQU WINDOW+0xC00        ; not-address: the same for the 8-pixel plotters
+BIGN    EQU 128                 ; not-address: lines of a table; the next one: no row left out
+SMALLN  EQU 64                  ; not-address: as BIGN
+TOPPAY  EQU 79                  ; not-address: waits the player's draw leaves out: they pay for h_top
+HSTACK  EQU WINDOW+0x1800       ; not-address: top of the hooks' own stack
 
         INCLUDE "lib/hlib_speed.asm"
 
@@ -92,16 +97,7 @@ e_end:  push af
         jp SITE_LOCAL_DRIVE_AFTER
 
 ; ---- copy of the game's routine at SITE_LOCAL_PLOTTER_SMALL: every store is a read of the same cell ----
-p_small:ld l,(ix+1)
-        ld h,(ix+2)
-        ld e,(ix+4)
-        ld d,(ix+5)
-        ld b,(hl)
-        inc hl
-        ld a,(hl)
-        ld (iy+66),a
-        inc hl
-        ex de,hl
+p_small:
 c_5:    push bc
         push hl
         ld (iy+50),h
@@ -203,20 +199,7 @@ p_addr: ld a,h
         ld l,a
         ret
 ; ---- copy of the game's routine at SITE_PLOTTER_ENTRY: every store is a read of the same cell ----
-p_plain:ld l,(ix+1)
-        ld h,SITE_LOCAL_PICTURE_PAGE>>8
-        ld e,(hl)
-        inc hl
-        ld h,(hl)
-        ld l,e
-        ld e,(ix+4)
-        ld d,(ix+5)
-        ld b,(hl)
-        inc hl
-        ld a,(hl)
-        ld (iy+66),a
-        inc hl
-        ex de,hl
+p_plain:
 c_a:    push bc
         push hl
         ld (iy+50),h
@@ -304,20 +287,7 @@ p_colour:
         ld b,(ix+3)             ; was a store; B again as the game leaves it: 12 T and one fetch more (ENTER 6)
         ret
 ; ---- copy of the game's routine at SITE_LOCAL_PLOTTER_MIRROR: every store is a read of the same cell ----
-p_mirror:ld l,(ix+1)
-        ld h,SITE_LOCAL_PICTURE_PAGE>>8
-        ld e,(hl)
-        inc hl
-        ld h,(hl)
-        ld l,e
-        ld e,(ix+4)
-        ld d,(ix+5)
-        ld b,(hl)
-        inc hl
-        ld a,(hl)
-        ld (iy+66),a
-        inc hl
-        ex de,hl
+p_mirror:
 c_12:   push bc
         push hl
         ld (iy+50),h
@@ -390,16 +360,7 @@ c_f:    rla
         djnz c_12
         jp c_13
 ; ---- copy of the game's routine at SITE_LOCAL_PLOTTER_SMALLM: every store is a read of the same cell ----
-p_smallm:ld l,(ix+1)
-        ld h,(ix+2)
-        ld e,(ix+4)
-        ld d,(ix+5)
-        ld b,(hl)
-        inc hl
-        ld a,(hl)
-        ld (iy+66),a
-        inc hl
-        ex de,hl
+p_smallm:
 c_1a:   push bc
         push hl
         ld (iy+50),h
@@ -495,7 +456,14 @@ h_big:  ENTER 6
         ld a,(hl)
         cp 255
         jp z,unknown
+        ld c,(ix+1)
+        ld b,SITE_LOCAL_PICTURE_PAGE>>8
         ld l,a
+        ld a,(bc)
+        ld (v_pic),a
+        inc c
+        ld a,(bc)
+        ld (v_pic+1),a
         ld h,0
         add hl,hl
         add hl,hl
@@ -529,7 +497,7 @@ h_small:ENTER 5
         ld a,(hl)
         inc hl
         or a
-        jr z,unknown
+        jp z,unknown
         cp (ix+2)
         jr nz,.n
         ld a,c
@@ -537,7 +505,11 @@ h_small:ENTER 5
         jr z,.y
 .n:     add hl,6
         jr .l
-.y:     ld a,(hl)
+.y:     ld a,(ix+1)
+        ld (v_pic),a
+        ld a,(ix+2)
+        ld (v_pic+1),a
+        ld a,(hl)
         add a,e
         ld b,a
         inc hl
@@ -586,7 +558,8 @@ sh_wrap:
 sh_off: ld a,(v_cnt)
         srl a
         call hide
-sh_ok:  or a
+sh_ok:  call payback
+        or a
 out:    pop hl
         pop de
         pop bc                  ; the caller's: the plotters leave C alone
@@ -604,6 +577,109 @@ unknown:
         call hide
         scf
         jr out
+; payback: the hook's time is taken out of the plotter's copy: rows whose work nothing uses are left out, and a wait makes up
+; the rest. What the copy starts with goes into the registers `out` gives back; v_r counts the fetches left out
+payback:
+        ld hl,(v_pic)
+        ld b,(hl)               ; rows
+        inc hl
+        ld a,(hl)
+        ld (iy+66),a
+        ld e,a
+        inc hl
+        ld (HSTACK-4),hl
+        ld a,(v_cnt)
+        cp 8
+        ld a,(v_a2)
+        jr nz,.s
+        ld hl,PAYBIG
+        and 8
+        jr z,.t
+        ld hl,PAYBIG+(BIGN+1)*3
+        jr .t
+.s:     ld hl,PAYSML
+        and 8
+        jr z,.t
+        ld hl,PAYSML+(SMALLN+1)*3
+.t:     push hl
+        ld d,0
+        ld a,e
+        dec a
+        add a,(ix+5)
+        jr c,.none              ; past the edge: the rows take another time
+        ld a,e
+        dec a
+        add a,a
+        add a,a
+        add a,a
+        ld e,a
+        ld a,(ix+5)
+        and 7
+        or e
+        ld e,a
+        add hl,de
+        add hl,de
+        add hl,de
+        ld a,(hl)
+        cp b
+        jr c,.go
+.none:  ld de,(BIGN)*3
+        ld a,(v_cnt)
+        cp 8
+        jr z,.n
+        ld de,SMALLN*3
+.n:     pop hl
+        push hl
+        add hl,de
+.go:    pop de
+        ld c,(hl)               ; rows left out
+        inc hl
+        ld a,b
+        sub c
+        ld (HSTACK-1),a
+        ld a,(ix+5)
+        ld (HSTACK-5),a
+        ld a,(ix+4)
+        sub c
+        ld (HSTACK-6),a
+        ld de,(HSTACK-4)
+        ld a,(v_cnt)
+        cp 8
+        ld a,c
+        jr nz,.b
+        add a,a
+.b:     add de,a
+        ld (HSTACK-4),de
+        ld c,(hl)               ; the wait
+        inc hl
+        ld a,(v_r)
+        ld b,a
+        add a,(hl)
+        xor b
+        and 0x7F
+        xor b
+        ld (v_r),a
+        ld a,(v_spr)
+        cp FIRSTBIG
+        ld a,c
+        jr nz,.w
+        sub TOPPAY
+        jr nc,.w
+        xor a
+.w:     inc a
+        ld b,a
+.w1:    djnz .w1
+        ld b,a
+.w2:    djnz .w2
+        ld b,a
+.w3:    djnz .w3
+        ld b,a
+.w4:    djnz .w4
+        ld b,a
+.w5:    djnz .w5
+        ld b,a
+.w6:    djnz .w6
+        ret
 ; h_top: records not drawn since the last call, and drops and oil the game has just taken away: sprites off
 h_top:  ENTER 6
         ld hl,recs
@@ -826,6 +902,7 @@ v_spr:  db 0
 v_cnt:  db 0
 v_flag: dw 0
 v_sp:   dw 0
+v_pic:  dw 0
 v_spd:  db 0
 v_r:    db 0
 page_end:
