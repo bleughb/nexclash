@@ -6620,13 +6620,20 @@ def selfcheck_user():
         try:
             log = os.path.join(tmp, 'logs', 'F1-a1-s0.log')
             out_file = os.path.join(tmp, 'out.txt')
-            st_ = Step('sleep', argv=['-c', 'import time; print("frame 1 of 1000", flush=True); time.sleep(2.5)'])
+            go = os.path.join(tmp, 'go')                  # the child ends when told to (at most 300 s), not after a fixed time
+            st_ = Step('sleep', argv=['-c', 'import os, sys, time\nprint("frame 1 of 1000", flush=True)\nt = time.time()\n'
+                                      'while not os.path.exists(sys.argv[1]) and time.time() - t < 300:\n    time.sleep(0.05)', go])
             rn = {'stage': 'F1'}
             with open(out_file, 'w') as fo, contextlib.redirect_stdout(fo):
                 save(tmp, rn)
-                r1 = run_step(st_, {'stage': 'F1', 'rundir': tmp}, log, rn, 0, 1.6)
+                for _ in range(60):                       # a loaded machine starts the child late: wait for its first line
+                    r1 = run_step(st_, {'stage': 'F1', 'rundir': tmp}, log, rn, 0, 1.6)
+                    if r1[0] != 'running' or 'frame 1 of' in open(log, encoding='utf-8', errors='replace').read():
+                        break
+                r1 = run_step(st_, {'stage': 'F1', 'rundir': tmp}, log, rn, 0, 1.6) if r1[0] == 'running' else r1
                 seen = open(out_file).read()
-                r2 = run_step(st_, {'stage': 'F1', 'rundir': tmp}, log, rn, 0, 30)
+                open(go, 'w').close()
+                r2 = run_step(st_, {'stage': 'F1', 'rundir': tmp}, log, rn, 0, 60)
             want(r1[0] == 'running' and r2[0] == 'ok', 'progress: step results %s %s' % (r1[0], r2[0]))
             want(seen.count('F1 step 1 still running: elapsed') >= 2, 'progress lines not in the output file while waiting: %r' % seen)
         finally:

@@ -881,17 +881,17 @@ COLOURS_KEPT = 'Colours kept'
 def colours_kept_setting(notes):
     """`- Colours kept: #RRGGBB, #RRGGBB: owner YYYY-MM-DD, "<their words>"`: colours the owner chose to keep although the original
     never shows them. Only these exact colours, only for that fault of item f; copied from words the owner said, never written
-    for them. -> ({'#RRGGBB'}, 'YYYY-MM-DD, "words"', problem: a line that cannot be read excuses nothing)"""
+    for them. -> (['#RRGGBB'], 'YYYY-MM-DD, "words"', problem: a line that cannot be read excuses nothing)"""
     import datetime
     v = field(section(notes or '', 'Patch plan') or notes or '', COLOURS_KEPT) or field(notes or '', COLOURS_KEPT)
     if not v:
-        return set(), '', None
+        return [], '', None
     m = re.match(r'(#[0-9A-Fa-f]{6}(?:\s*,\s*#[0-9A-Fa-f]{6})*)\s*:\s*owner,?\s+(\d{4}-\d\d-\d\d)\s*,\s*["\u201c]([^"\u201c\u201d]*\w[^"\u201c\u201d]*)["\u201d]', v.strip())
     try:
         datetime.date(*map(int, m.group(2).split('-')))
     except (AttributeError, ValueError):
-        return set(), '', '`- %s: %s` is not read: it needs the colours, the date and the owner\'s own words (#RRGGBB, ...: owner YYYY-MM-DD, "...")' % (COLOURS_KEPT, v.strip())
-    return {c.strip().upper() for c in m.group(1).split(',')}, '%s, "%s"' % (m.group(2), m.group(3).strip()), None
+        return [], '', '`- %s: %s` is not read: it needs the colours, the date and the owner\'s own words (#RRGGBB, ...: owner YYYY-MM-DD, "...")' % (COLOURS_KEPT, v.strip())
+    return sorted({c.strip().upper() for c in m.group(1).split(',')}), '%s, "%s"' % (m.group(2), m.group(3).strip()), None
 
 
 def attribute_squares_setting(notes):
