@@ -1,0 +1,28 @@
+{
+ "id": "lesson.szx-snapshot-convert-to-z80",
+ "kind": "fact",
+ "claim": "An SZX snapshot must be written as a .z80 before convert and before the ROM path check; both read the file as a version 1 .z80.",
+ "evidence": [
+  {
+   "game": "games/the_sentinel.md",
+   "text": "convert and the ROM path check read an SZX as a version 1 .z80 and fail with 48K block is too short; the engine converts it first and points the ROM path check at the .z80.",
+   "quote": "both read it as a version 1 .z80",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "facts": {
+  "machine": "48K"
+ },
+ "words": [
+  "szx",
+  "snapshot",
+  "z80",
+  "convert",
+  "rom paths",
+  "48K block is too short"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.7"
+}

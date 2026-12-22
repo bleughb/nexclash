@@ -1,0 +1,43 @@
+{
+ "id": "lesson.game-clock-ticked-by-draw-loop",
+ "kind": "pitfall",
+ "claim": "A game clock that a drawing loop ticks once per step (a pan or scroll step) instead of the interrupt runs faster when that loop runs at 28 MHz: hold those steps to their original time even when the other renders run free.",
+ "limit": "Only where the loop itself calls the clock; a clock ticked by the interrupt alone keeps real time whatever the render speed.",
+ "evidence": [
+  {
+   "game": "games/the_sentinel.md",
+   "text": "The Sentinel: 0x83B1 ticks the enemy timers 0x6020-0x6037; the ISR calls it each interrupt except during a pan, when the pan loop calls it once per step (0xB31B); a step takes 108,987 T median (about 1.5 frames).",
+   "quote": "except during a pan, when the pan loop calls it once per step (0xB31B)",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/the_sentinel.md",
+   "text": "One hold target a pan mode was not enough: up / down steps that compose new rows are 2 to 2.3 times longer and ran short until the target was keyed by that step too.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "facts": {
+  "draw": "back-buffer",
+  "interrupts": "on"
+ },
+ "next_check": "Disassemble every caller of the routine that decrements the game timers; a caller outside the interrupt handler that a render loop reaches marks a clock the build must hold.",
+ "words": [
+  "game clock",
+  "timer",
+  "pan",
+  "scroll step",
+  "28 mhz",
+  "pace",
+  "hold",
+  "interrupt"
+ ],
+ "enforced_by": [],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}
