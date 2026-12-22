@@ -19,6 +19,8 @@ Copyright (C) 2026 the nexclash contributors. GPL-3.0-or-later (see LICENSE).
   python nexclash.py convert GAME.z80 [--rzx R]         plain .nex only (tail placement checked)
   python nexclash.py verify GAME.z80 --rzx R            differential test of the patched build
   python nexclash.py recolour GAME_sprites.nex PAINTED.png   painted colour sheet -> GAME_sprites_painted.nex
+  python nexclash.py load FILE [-o GAME.z80]            another file type (.sp .slt .rzx, a tape, a .zip; a snapshot made on a
+                                                        +2A / +3 / Pentagon): the start state in it, or why not
   python nexclash.py rzx info FILE | rzx merge A B -o C | rzx strip A -o B
 Analysis (any game; PLAYBOOK 0b / 3 / 3b):
   python nexclash.py inspect GAME.z80                   snapshot kind: loader?, 48K/128K, ROM, IM, stack
@@ -62,10 +64,10 @@ except ImportError:
 # game's evidence (nexclash/records.py ALWAYS names nexclash/buildcore.py). Commands in the order --help lists them;
 # DEV is what runs from nexclash/devcli.py (development only), every other command from nexclash/buildcore.py.
 ORDER = ('auto', 'patch', 'new', 'contribute', 'identify', 'record', 'convert', 'verify', 'recolour', 'rzx',
-         'inspect', 'scan', 'isr', 'cost', 'preview')
+         'inspect', 'scan', 'isr', 'cost', 'preview', 'load')
 # Flags the launcher itself accepts (tools/doccheck.py reads this table, so docs may name them).
 LAUNCHER_FLAGS = {'contribute': ('--knowledge-only', '--reference', '--journal')}
-DEV = ('record', 'inspect', 'scan', 'isr', 'cost', 'preview')
+DEV = ('record', 'inspect', 'scan', 'isr', 'cost', 'preview', 'load')
 # Commands that build or verify a game: a snapshot of a record marked "blocked" prints its WARN line every time.
 BUILDS = ('auto', 'patch', 'new', 'convert', 'verify')
 
@@ -91,6 +93,11 @@ def main():
     if rest:
         ap.error('unrecognized arguments: ' + ' '.join(rest))
     buildcore.configure(a)
+    if a.cmd != 'load' and isinstance(getattr(a, 'z80', None), str):     # a tape, a disk, an archive ...: one line, not a traceback
+        from nexclash.formats import advice
+        other = advice(a.z80)
+        if other:
+            sys.exit('nexclash: ' + other)
     if a.cmd in BUILDS and isinstance(getattr(a, 'z80', None), str):     # here, not in buildcore.py (no game depends on it)
         from nexclash import records
         for r in records.blocked_for_input(a.z80):  # a record marked "blocked": its reference files are missing
