@@ -79,10 +79,13 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - scratch: [none: scratch scripts dropped]
 
 ## Technique use
-- patch.display-atomic-switch, optimise.pattern-cache, patch.whole-altrom-image: chosen, not built yet.
+- patch.display-atomic-switch: used (chosen in the design, not built yet)
+- optimise.pattern-cache: used (chosen in the design, not built yet)
+- patch.whole-altrom-image: used (chosen in the design, not built yet)
 
 ## Lesson use
-- lesson.nop-stores-keep-timing: read, the basis of the store sites. lesson.incremental-draw-engines: read, one sprite per figure at its draw.
+- lesson.nop-stores-keep-timing: used
+- lesson.incremental-draw-engines: used
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
