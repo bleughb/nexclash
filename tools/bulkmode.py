@@ -241,12 +241,13 @@ def revisit_line(date, pace, source):
 
 def runs_fast(pace):
     """True for a build that runs the game faster than the original: it breaks the overall-timing rule, so it is flagged; not
-    a fail (owner, 2026-12-20: a few percent is hardly seen in 3D games, more in platformers and shoot-em-ups)."""
-    return pace is not None and round(pace, 2) > PACE_FAST
+    a fail (owner, 2026-12-20: a few percent is hardly seen in 3D games, more in platformers and shoot-em-ups). Unrounded, as the
+    minimum is."""
+    return pace is not None and pace > PACE_FAST
 
 
 def fast_line(date, pace, source):
-    return ('- %s: %s, ratio %.2f (%s) is above %.2f: the game runs faster than the original (the overall timing rule); hold it '
+    return ('- %s: %s, ratio %.4f (%s) is above %.2f: the game runs faster than the original (the overall timing rule); hold it '
             'to the original\'s time with a pace window round the code that got faster' % (FAST_KEY, date, pace, source, PACE_FAST))
 
 
@@ -632,10 +633,10 @@ def _shown(scr, x, y, std=None):
 def missing_surround(after_scr, layer, std=None, before_scr=None):
     """Figures (9 or more pixels) that do not stand out where they need a surround (owner, 2026-12-22: an outline is needed
     where a figure merges into objects or other sprites; it is also on by default for single-colour sprites, not measured here). The figure's ink is its pixels in a colour other than the paper under them (a rim in
-    the paper colour is its mask surround or outline). Where the ink meets what the build shows next to it (the paper, the
+    the paper's colour counts as its surround, also when it is a fixed colour that equals the paper here). Where the ink meets what the build shows next to it (the paper, the
     scenery's ink, another sprite) in the same colour, the figure does not stand out there; more than SURROUND_MAX of its ink
-    edge so, or ink under STAND_OUT of its pixels (a black figure on black paper), fails: it needs the surround the original's
-    mask clears (in the paper colour), or with no mask an outline. Ink against a contrasting colour needs none: an outline
+    edge so, or ink under STAND_OUT of its pixels (a black figure on black paper), fails: it needs an
+    outline in one fixed colour, from the original's mask or the figure's shape. Ink against a contrasting colour needs none: an outline
     there is an NXC option, not a fault. Paper of the ink's own colour always counts; with before_scr (the original), ink or
     another sprite of the same colour counts only where the original shows another colour there (its mask kept them apart,
     a surround the build lost), not where the original touches the same colour too (its own look). Off-screen pixels are
@@ -2985,7 +2986,7 @@ def selfcheck():
     # faster than the original breaks the timing rule: flagged, not a fail
     fast = judge([shot], 1.10, a)
     want(fast[0] == [] and 'runs fast' in fast[1][0] and 'runs fast' not in judge([shot], 1.02, a)[1][0]
-         and [runs_fast(x) for x in (1.02, 1.024, 1.03, None)] == [False, False, True, False]
+         and [runs_fast(x) for x in (1.02, 1.0201, 1.03, None)] == [False, True, True, False]
          and field(put_flag('# Z\n', FAST_KEY, fast_line('2026-12-20', 1.1, 'simulator')), FAST_KEY).startswith('2026-12-20, ratio 1.10')
          and FAST_KEY not in put_flag(put_flag('# Z\n', FAST_KEY, 'x'), FAST_KEY, None),
          'a faster build: %r' % (fast,))

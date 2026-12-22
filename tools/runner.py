@@ -4879,7 +4879,7 @@ def cmd_status(a, stages):
                 print('  speed revisit: pace %.2f (%s, %s) below 1.00 of the original: make the hooks faster' % (
                     sr['pace'], sr.get('source') or '?', (sr.get('time') or '')[:10]))
             if rf:
-                print('  runs fast: ratio %.2f (%s, %s) above 1.02 of the original: the overall timing rule; hold it to time' % (
+                print('  runs fast: ratio %.4f (%s, %s) above 1.02 of the original: the overall timing rule; hold it to time' % (
                     rf['pace'], rf.get('source') or '?', (rf.get('time') or '')[:10]))
             n += 1
     if not n:

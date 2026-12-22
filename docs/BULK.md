@@ -30,9 +30,9 @@ Written by the owner, in their words, dated. The runner never writes or changes 
     - Standing answers: 2026-12-19, <words, read as an A1 answer: "defaults", or "defaults, change 4 to ...">
     - Effects: <bullets, explosions, beams: what to do>
     - See-through: <not read per game since 2026-12-21: solid is the default, see-through a per-game A1 setting, below>
-    - Outlines: <no | yes, ...>              (no line: allowed, the rule below; `no`: no outline pixels)
-    - Colour differs: <a figure whose data colour differs from its on-screen colour>
-    - Colour none: <a figure with no colour of its own>
+    - Outlines: <yes, ...>                   (no line: the rule below, on for single-colour sprites; `no`: the owner wants none)
+    - Colour differs: <a figure whose data names another colour than the original shows: which fixed colour it gets>
+    - Colour none: <a figure with no colour in its data: how its fixed colour is chosen, never from the cell>
     - Unconvertible: <what the hooks cannot convert>
     - Pace threshold: 0.96                  (the least converted / original pass ratio; 0.96 is the minimum and the default)
     - Controls: <e.g. the game's own keys>   (A0: no key the machine tried did anything; no question, its keys stand)
@@ -88,8 +88,8 @@ The look's checklist (`bulkmode.LOOK_ITEMS`), measured at every moment; a failin
 a it reached play; b the same room or area (figure cells left out); c every figure a sprite, solid inside its mask (no
 transparent pixel enclosed by one figure's own sprites, `bulkmode.mask_holes`, counted only where the original draws its figure there, `bulkmode.original_figure_holes`: a gap between two touching figures is none, nor one the original's own mask blanks; an outline where the figure would merge into its surroundings, `bulkmode.missing_surround`:
 a figure whose ink is the paper's own colour, or whose ink meets its own colour over more than a tenth of its edge (the
-paper, or scenery ink or a sprite where the original shows another colour: the original's mask kept them apart), needs the
-game's own mask surround, or with no mask a 1-pixel outline from the shape (every outline: the rule below, `bulkmode.outline_problems`);
+paper, or scenery ink or a sprite where the original shows another colour: the original's mask kept them apart), needs a
+1-pixel outline in one fixed colour, in place of the game's own mask surround or from the shape (every outline: the rule below, `bulkmode.outline_problems`);
 against a contrasting colour one is allowed, not required (on by default for single-colour sprites), and touching the same colour where the original does too is the original's
 look; a game set `- See-through: yes: <evidence>` in its Patch plan instead has the pixels
 through its figures show what the original shows), no outline where the answers say `Outlines: no`; d the front figure hides the back
@@ -97,8 +97,8 @@ one in the original's order (where two sprites overlap, the original's pixel say
 the original also shows a figure vote, never scenery, and an XOR-drawn original does not vote, `bulkmode.depth_votes`); e no sprite where the
 original shows no ink (a figure over its own game's ink on the build's screen is no left-over: the moments are out of step
 after a game-flow shift, so it is judged against the build's own screen and listed as a `LOOK NOTE`; a stale sprite has no
-ink of its game under it and still fails); f sprite colours stand out from the paper behind them, one fixed colour per figure type, in colours the original shows
-at some moment of its run (dark white always; a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames;
+ink of its game under it and still fails); f sprite colours stand out from the paper behind them, one fixed colour per figure type, chosen from the colours the original shows
+at some moment of its run (dark white is always allowed; any other colour fails; a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames;
 counted on the sprites and the aligned scenery only, leaving out cells whose attribute blinks in the original within 12 frames,
 `bulkmode.compared_pixels`); g the HUD
 and scenery unchanged (cells away from the figures). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
