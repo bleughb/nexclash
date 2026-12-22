@@ -19,6 +19,11 @@
    "text": "Mikie: free-run pace 0.90 with an equal pass rate until one room change (a random routine stirred in the frame-wait loop); strict-window pace 1.000, divergence PASS with 545 timing divergences, so no hook rewrite was needed.",
    "quote": "Pace 0.90 is held by a one-frame shift",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/the_sentinel.md",
+   "text": "A hook that calls the renderer leaves its return address on the stack, so passes inside a view differ in SP and read as unknown. With a pass address outside the hooked routine the 19 left of 29,891 had causes: 14 R only (an interrupt in a held wait), 4 an interrupt on the pass address, 1 the patched jump operand.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

@@ -91,7 +91,13 @@
    "result": "R, every register, the speed and the stack are put back at each hook return"
   },
   "decision": "the renderer at 28 MHz, pan steps held to their time, the interrupt routine at the game's speed; the ULA keeps everything",
-  "next_experiment": "hardware: views appear sooner, pan and enemy timing unchanged, pace at least 0.95"
+  "next_experiment": "hardware: views appear sooner, pan and enemy timing unchanged, pace at least 0.96"
+ },
+ "built_from": {
+  "sources": "97a3a78d341876ae",
+  "outputs": {
+   "sprites": "28d50c260053e08772b2cfbf71eebe92"
+  }
  },
  "mark": {
   "mark": "beta",

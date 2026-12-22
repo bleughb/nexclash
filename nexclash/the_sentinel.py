@@ -13,7 +13,7 @@ interrupt routine runs at the game's speed and that no OUT (254) runs at 28 MHz.
 import collections
 import os
 
-from . import hooklib, hwaddr, runchecks, sitetable, visiblecheck
+from . import hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
 
 GAME = 'the_sentinel'
 T = sitetable.load(GAME)
@@ -30,6 +30,8 @@ JPV = S('local.irq.jump')
 RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
 CMP = hooklib.CMP_R             # every register, R included (patch.preserve-r)
 ATTR, ATTR_SIZE = hwaddr.ATTR, hwaddr.ATTR_SIZE     # the ULA colour cells
+NO_SPRITES = True               # the smoothness route converts no figure: only the scenery map is asked (ENGINE_CONTRACT)
+scenery_map = scenerypaint.ula_map      # the view is polygon fills, no tile map: the 768 colour cells
 DEAD = 64                       # not-address: stack bytes below SP the hooks may use
 TARGET_T = {(0, 0): 106836, (1, 0): 107322, (2, 0): 95527, (3, 0): 95541, (2, 1): 186777, (3, 1): 224194}  # (mode, new rows): es_t x 14
 NEW_ROWS = 7                    # not-address: steps left after the DEC when an up / down step composes new rows
