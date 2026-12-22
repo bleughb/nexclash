@@ -1576,7 +1576,10 @@ def stamp_selfcheck():
     with tempfile.TemporaryDirectory() as t:
         for d in ('look', 'out', 'nexclash'):
             os.makedirs(os.path.join(t, d))
-        json.dump(good['look'], open(os.path.join(t, 'look', 'bulk_look.json'), 'w'))
+        with open(os.path.join(t, 'look', 'bulk_look.json'), 'w') as fh:
+            json.dump(good['look'], fh)
+        noon = datetime.datetime(2026, 12, 22, 12).timestamp()                       # the look's day is its file time: the day judged here
+        os.utime(os.path.join(t, 'look', 'bulk_look.json'), (noon, noon))
         json.dump({'toggles': {k: {} for k in good['toggles']}}, open(os.path.join(t, 'out', 'g_outputs.json'), 'w'))
         open(os.path.join(t, 'nexclash', 'g.py'), 'w').write(
             'from .scenerypaint import ula_map as scenery_map\nRECOLOUR = COLOURS = {}\ndef recolour(n, c): pass\ndef colour_identity(p): pass\n')
