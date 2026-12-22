@@ -145,6 +145,31 @@
   "evidence": {
    "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
   },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "4297af36e2f645f921c52b00c3162b1a",
+   "date": "2026-12-22",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "player-colour": "16 of 16 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 2 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 2255 (build frame 2224) at (188, 35))"
+   },
+   "look_open": {
+    "h": "the gaps of 2 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 2255 (build frame 2224) at (188, 35))"
+   },
+   "pace": 0.9998,
+   "b2": "2026-12-22"
+  },
   "history": [
    {
     "version": "1.0",
@@ -159,10 +184,20 @@
     }
    },
    {
-    "version": "1.1",
+    "version": "1.0",
     "date": null,
-    "build": null,
-    "note": "one fixed colour a figure (Hawk dark white), 1-pixel dark white outline, options No figure outlines and Joystick: Sinclair 1"
+    "build": "4297af36e2f645f921c52b00c3162b1a",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "sprites_nooutline": "8ec918fa6f5726c59cf0eb18d0291e0c",
+     "sprites_joystick": "885e13c5afdfdd5cb1d17f1436573e5e"
+    },
+    "mark": "beta",
+    "earned": "2026-12-22",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
    }
   ]
  }
