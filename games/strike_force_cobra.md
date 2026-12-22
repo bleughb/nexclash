@@ -43,7 +43,7 @@ Moving figures yes: the player's soldier and others walk the isometric rooms (pr
   - 0xF844 (CD 8E F9): JP h_copy. Same rectangle record; canvas to Layer 2 after the game's copy.
   - 0xB448 (CD B2 B4): the pass; opens the pace window and turns Layer 2 on after the first whole-room pass.
   - 0xB479 (3E 1C 32 81 DE): the end of a game: Layer 2 off before the dissolve. Menus run before 0xB448 and never turn it on.
-- Colours: 8-bit pictures of every figure graphic (0x925B 0-48, 0x9D89 12-70) made at build time from the user's file, mirrored by reading backwards. Black line work stays black, the body inside takes the type's one fixed colour. Player soldiers (one shape for all four) dark white; sentry and gun turrets, drones, robots, crawlers and loose furniture one colour each, given at B1 from the two most frequent room papers they do not equal.
+- Colours: 8-bit pictures of every figure graphic (0x925B 0-48, 0x9D89 12-70) made at build time from the user's file, mirrored by reading backwards. As the player sheet shows them: the graphic's ink (black in the original, most of the body) takes the type's one fixed colour; the paper lines enclosed in it are black. Player soldiers (one shape for all four) dark white; sentry and gun turrets, drones, robots, crawlers and loose furniture one colour each, given at B1 from colours the room papers do not use.
 - Default 1: met: every soldier, robot, gun, drone and loose object is drawn on Layer 2 from the one plotter 0x65A7, all its callers.
 - Default 2: met: rooms, doors, panel and text stay on the ULA.
 - Default 3: met: the game's own depth sort (0x70FD) orders the canvas, a front object cuts the figure per pixel.
@@ -53,8 +53,8 @@ Moving figures yes: the player's soldier and others walk the isometric rooms (pr
 - See-through effect: no: 0x65A7 clears each row from edge to edge before it draws (0x6636 AND (HL) with table 0x6300); the survey's candidate at 0x64E3 is the text font.
 - Player colour: dark white
 - Player figure: frame 4612, 163,125-177,159: the soldier the Kempston directions walk; record number 0xDE60
-- Figure outline: shape: 1 pixel, up / down / left / right only, black, drawn only where the body colour would touch the scenery (the graphic's own edge lines are already black); the menu line `No figure outlines` gives the build without it
-- Holes: rows are filled edge to edge in the original, so a gap between the legs shows bare paper there; the build leaves such gaps transparent (the ULA paper shows) and fills only the enclosed body. B1 makes them per graphic (legs 0-15 and 24-39) and lists any it had to set by hand.
+- Figure outline: shape: 1 pixel, up / down / left / right neighbours of the ink only, black, so a dark white soldier stands out on a white wall; the menu line `No figure outlines` gives the build without it
+- Holes: rows are cleared edge to edge in the original, so a gap between the legs shows bare paper there. Rule for the build: a non-ink pixel that no path of non-ink pixels joins to the figure's outside is body (black line); one that is joined to the outside is transparent, except the 1-pixel outline. B1 checks the soldier legs 0-15 and 24-39 by eye against that rule.
 - Paint names: soldier_legs_0..15, soldier_body_16..23, soldier_legs_m_24..39, soldier_body_m_40..47, object_12..object_70 (the game's graphic numbers); scenery hook: scenery_map = the 0xFD00 attribute copy and the buffer at a room redraw.
 - Pace plan: plotter, fills and copies run at 28 MHz with their hook, then wait until the original's time for that call has passed. Estimate: a median plot is 90 bytes, 720 pixels, about 11,500 T of canvas work at 28 MHz (1,440 T of the original's) beside 850 T for the game's own plot, against 6,832 T allowed; a whole-room pass has the same ratio. Target 1.00, minimum 0.96.
 - Controls: the game reads Kempston itself (0xF932): kept.
