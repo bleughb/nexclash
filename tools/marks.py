@@ -547,9 +547,7 @@ def b2_facts(rundir, notes, run=None, root=ROOT, engine=None):
                 pass
     import bulkmode
     built = [f for f in sorted(os.listdir(out)) if f.endswith('_sprites.nex')] if os.path.isdir(out) else []
-    pace, src = bulkmode._pace(rundir), 'simulator'                  # single mode has no bulk look to hold it
-    if pace is None:
-        pace, src = bulkmode.emu_read(rundir)[0], 'emulator'
+    pace, src, _ = bulkmode.worst_pace(rundir)                       # single mode has no bulk look to hold it
     measured = {'md5': bulkmode._md5(os.path.join(out, built[0])) if built else None, 'pace': pace, 'pace_source': src}
     return {'look': look, 'pace': measured, 'notes': notes or '', 'pace_builds': len(((run or {}).get('pace_fix') or {}).get('builds') or []),
             'toggles': toggles, 'names': engine_names(engine, root)}

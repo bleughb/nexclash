@@ -2751,10 +2751,10 @@ def b2(ctx):
         Step('pace report (a report, never a fail): passes in the same frames, original against converted, CPU speed switches counted; '
              'with a deficit a correction plan (FOLDER/pace/PACE.txt)', fn=_b2_pace),
         Step(DIVERGENCE_STEP, fn=_b2_divergence),
-        Step('pace in the emulator meter when the simulator could not measure (128K, a DMA build): `python -m nexclash.pace` on the '
-             'sprite build, $NEXCLASH_JNEXT and $NEXCLASH_JNEXT_CARD (a report, never a fail; FOLDER/pace/emulator.json, measured '
+        Step('pace in the emulator meter, whenever it is set up (the only figure for 128K or a DMA build; else the worse of the two '
+             'figures counts): `python -m nexclash.pace` on the sprite build, $NEXCLASH_JNEXT and $NEXCLASH_JNEXT_CARD (a report, never a fail; FOLDER/pace/emulator.json, measured '
              'again only for another build: a run without the emulator is not kept)', argv=_emu_pace_argv(ctx))] + ([
-        Step('the emulator meter\'s pace, where it measured, sets the speed flags (`- Speed revisit:` below 1.00, `- Runs fast:` '
+        Step('the worse of the simulator\'s and the emulator meter\'s pace sets the speed flags (`- Speed revisit:` below 1.00, `- Runs fast:` '
              'above 1.02; a report, never a fail)', fn=_b2_emu_flags)] if _bulk(ctx) is None else []) + [
         Step(PACE_FIX_STEP, fn=_b2_pace_fix),
         Step(LOOK_BULK_STEP, fn=_b2_look_bulk) if _bulk(ctx) is not None else
@@ -2927,14 +2927,21 @@ def _b2_precheck_gate(ctx):
 
 
 def _b2_emu_flags(ctx):
-    """Single mode: where the simulator gave no ratio (128K, DMA), the emulator meter's (the step before) sets the speed flags."""
-    if ctx.get('preview') or (ctx['pace_worst'] if 'pace_worst' in ctx else bulkmode._pace(ctx['rundir'])) is not None:
+    """Single mode: the worse of the simulator's ratio and the emulator meter's (the step before) sets the speed flags."""
+    if ctx.get('preview'):
         return None
-    ratio, why = bulkmode.emu_read(ctx['rundir'])
+    ratio, source, _ = _worst_pace(ctx)
+    emu, why = bulkmode.emu_read(ctx['rundir'])
     ctx['pace_worst'] = ratio
-    ctx.setdefault('report', []).append('Pace (emulator): %s' % ('%.2f' % ratio if ratio is not None else 'not measured: %s' % why))
-    _speed_flag(ctx, ratio, 'emulator')
+    ctx.setdefault('report', []).append('Pace (emulator): %s' % ('%.4f' % emu if emu is not None else 'not measured: %s' % why))
+    if emu is not None:                              # without it the simulator's step has set them
+        _speed_flag(ctx, ratio, source)
     return None
+
+
+def _worst_pace(ctx):
+    """bulkmode.worst_pace with this run's simulator figure (the strict windows' where the divergence check gave one)."""
+    return bulkmode.worst_pace(ctx['rundir'], *([ctx['pace_worst']] if 'pace_worst' in ctx else []))
 
 
 EMU_FLAG = re.compile(r'(?:pace|ratio) (\d+\.\d+) \((?:the )?emulator\)')
@@ -3371,10 +3378,7 @@ def _b2_pace_fix(ctx):
     here (bulk's look faults it; single reports it)."""
     if ctx.get('preview'):
         return None
-    pace = ctx['pace_worst'] if 'pace_worst' in ctx else bulkmode._pace(ctx['rundir'])
-    source = 'simulator'
-    if pace is None:
-        pace, source = bulkmode.emu_read(ctx['rundir'])[0], 'emulator'
+    pace, source, _ = _worst_pace(ctx)
     sprites, _ = _out_nexes(ctx['rundir'])
     run = ctx['run']
     try:
@@ -3430,13 +3434,8 @@ def _b2_look_bulk(ctx, capture=None):
         bulkmode.write_pictures(shots, out)
     except Exception as e:      # noqa: BLE001 - a picture that cannot be made is a fault for the run, not a question
         return Fault('look fault (a: the picture checks could not run): %s' % str(e)[:200])
-    if 'pace_worst' not in ctx:
-        ctx['pace_worst'] = bulkmode._pace(ctx['rundir'])
-    pace_why, source = None, 'simulator'
     ctx['look_shots'] = shots
-    if ctx['pace_worst'] is None:                    # 128K or DMA: the emulator meter's figure (the step before)
-        ctx['pace_worst'], pace_why = bulkmode.emu_read(ctx['rundir'])
-        source = 'emulator'
+    ctx['pace_worst'], source, pace_why = _worst_pace(ctx)   # the worse of the simulator's and the emulator meter's
     _speed_flag(ctx, ctx['pace_worst'], source)
     see, why = bulkmode.see_through_setting(notes)  # per game, from the original's evidence (A1); the default is solid
     no_spr = bulkmode.no_sprite_route(notes)       # a route that converts no figure (notes: the sprite defaults not covered)
@@ -5283,17 +5282,14 @@ def cmd_precheck(a, stages):
                 r = {'problems': ['could not run: %s' % str(e)[:200]], 'warnings': []}
             o, b = r.get('original') or {}, r.get('build') or {}
             text = '; '.join(r['problems']) or ('play reached: %s passes (original %s), first at frame %s%s' % (
-                b.get('passes'), o.get('passes'), b.get('first'), ', JNext pace %.2f' % r['ratio'] if r.get('ratio') else ''))
+                b.get('passes'), o.get('passes'), b.get('first'), ', JNext pace %.4f' % r['ratio'] if r.get('ratio') else ''))
             put('reach, JNext, %s' % name, 'FAIL' if r['problems'] else 'PASS', text + ''.join('; WARNING: ' + w for w in r['warnings']))
         _b2_pace(ctx)
-        if bulk or _is128(ctx):
-            if miss:
-                put('pace, emulator', 'FAIL' if need_emu else 'SKIP', 'not run: %s' % miss)
-            else:
-                bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', keys.split(',') if keys else None, at or '')
-        pace, src = ctx.get('pace_worst'), 'simulator'
-        if pace is None:
-            pace, src = bulkmode.emu_read(a.dir)[0], 'emulator'
+        if miss:
+            put('pace, emulator', 'FAIL' if need_emu else 'SKIP', 'not run: %s' % miss)
+        else:
+            bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', keys.split(',') if keys else None, at or '')
+        pace, src, _ = bulkmode.worst_pace(a.dir, ctx.get('pace_worst'))
         put('pace', 'WARN' if pace is not None and pace < bulkmode.PACE_MIN else 'PASS' if pace is not None else 'SKIP',
             'not measured' if pace is None else '%.4f (%s)%s' % (pace, src, '; below the %.2f minimum: check\'s pace fix step asks '
                                                                  'for faster hooks (not counted)' % bulkmode.PACE_MIN
@@ -6341,6 +6337,18 @@ def selfcheck_bulk():
              and pf(dict(b, pace_worst=0.97, run=load(rd))) == '' and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True))]
              and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True, run=dict(run, mode='single')))],
              'bulk B2 pace fix: %r %r %r %r' % (f1[:80], f1b[:80], f2[:80], f3))
+        # the simulator's figure does not hide the emulator meter's: the worse of the two meets the minimum, in the step and the flag
+        os.makedirs(os.path.join(rd, 'pace'), exist_ok=True)
+        json.dump({'ratio': 0.81, 'why': None, 'build_md5': hashlib.md5(b'both meters').hexdigest()}, open(emu, 'w'))
+        open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'both meters')
+        save(rd, dict(load(rd), pace_fix=None))
+        both = [pf(dict(b, pace_worst=x, run=load(rd))) for x in (1.17, 0.70)]
+        open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'a later build')
+        both.append(pf(dict(b, pace_worst=1.17, run=load(rd))))
+        want('pace 0.8100 (emulator)' in both[0] and 'pace 0.7000 (simulator' in both[1] and both[2] == '',
+             'pace fix: the worse of the two meters: %r' % [x[:110] for x in both])
+        os.remove(emu)
+        save(rd, dict(load(rd), pace_fix=None))
         # single mode holds the same minimum: two rounds, then on with the flag; 0.96 passes
         got = []
         save(rd, dict(load(rd), pace_fix=None))
