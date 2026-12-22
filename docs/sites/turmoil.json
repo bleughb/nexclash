@@ -185,12 +185,6 @@
    "kind": "value",
    "value": "0x5CF6",
    "note": "the stack the main loop sets"
-  },
-  {
-   "name": "local.sysvars",
-   "kind": "value",
-   "value": "0x5C3A",
-   "note": "IY: the plotters keep counters at IY+0x32, +0x41 and +0x42"
   }
  ]
 }

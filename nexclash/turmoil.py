@@ -19,7 +19,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figmask, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable
+from . import enginekit, figmask, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, tailplace
 
 ENGINE = RECORD_NAME = 'turmoil'
 T = sitetable.load(ENGINE)
@@ -30,7 +30,7 @@ SCREEN_END = ATTR + hwaddr.ATTR_SIZE
 PTRS = S('local.picture.page')
 PLAYER, ARABS, CAN, DROP, OIL = (S('local.record.' + n) for n in ('player', 'arabs', 'can', 'drop', 'oil'))
 TOP, AFTER, COPY, PASS = S('main.loop'), S('local.main.after'), S('local.picture.copy'), S('local.pass')
-STACK, IY = S('local.stack.top'), S('local.sysvars')
+STACK = S('local.stack.top')
 PLAIN, MIRROR, SMALL, SMALLM = (S(n) for n in ('plotter.entry', 'local.plotter.mirror', 'local.plotter.small', 'local.plotter.smallm'))
 PAGE8K = 8192                   # not-address
 ROM_ORG, WINDOW, SETUP_ORG = 0x3880, 0xA000, 0xD000     # not-address: the alt ROM hooks, slot 5, the loader stub's setup
@@ -242,7 +242,7 @@ class Patch:
         self.regblock = ROM_ORG + len(self.rom_code)
         self.slot1, self.altrom = (ALT_PAGE, self.regblock), (ROM_ORG, self.regblock + 20)
         self.rom = rom48()
-        if any(b != 0xFF for b in self.rom[ROM_ORG:self.regblock + 20]):
+        if any(b != 0xFF for b in self.rom[ROM_ORG:self.regblock + 20 + 100]):
             raise ValueError('the hook range is not free ($FF) in the 48K ROM')
         self.outline, self.cmap = outline, cmap
         self.jumps = [(a, bytes([v[1]]) + self.syms[v[0]].to_bytes(2, 'little')) for a, v in list(DRAWS.items()) + list(OTHERS.items())]
@@ -259,7 +259,6 @@ class Patch:
         alt = bytearray(self.rom[PAGE8K:RAM])
         alt[ROM_ORG - PAGE8K:ROM_ORG - PAGE8K + len(self.rom_code)] = self.rom_code
         self.page = bytes(alt)
-        self.extra_banks = {PATPAGE // 2: self.pats, ALT_PAGE // 2: self.page + self.hpage}
 
     def apply(self, snap):
         if snap.is128:
@@ -277,14 +276,38 @@ class Patch:
         for a, old, new in self.sites:
             ram[a - RAM:a - RAM + len(new)] = new
         snap.banks[5], snap.banks[2], snap.banks[0] = (bytes(ram[k * RAM:(k + 1) * RAM]) for k in range(3))
+        _tail(self, snap)
+        self.extra_banks = {PATPAGE // 2: self.pats, ALT_PAGE // 2: self.page + self.hpage}
 
 
-def _convert(z80, path, say, label, patch=None):
+def _tail(p, snap):
+    """The start-up tail in the printer buffer, its bytes put back from the alt ROM before the game starts (card
+    patch.tail-restore): the converter's own place, the system variables under the stack, is read by the game's ROM calls
+    (0x5C8F, frame 4,527 of the recording), and no other RAM is proved dead."""
+    if getattr(p, 'tail_place', None) is None:
+        p.tail_addr = tailplace.FALLBACK
+        enginekit.restore_tail(p, snap)
+        p.tail_place = {'mode': 'restore', 'tail': p.tail_addr, 'length': p.tail_restore_bytes, 'restore': (p.slot1[1] + 20, p.altrom[1]),
+                        'why': 'temporary, put back from the alt ROM before the game starts'}
+    else:
+        enginekit.restore_tail(p, snap)
+
+
+class PlainPatch(tailplace.PlainAltrom):
+    name = 'Turmoil plain conversion (the start-up tail put back)'
+
+    def __init__(self):
+        tailplace.PlainAltrom.__init__(self, keep_printer_buffer=True)
+
+    def apply(self, snap):
+        _tail(self, snap)
+        self.extra_banks = {self.PAGE // 2: self.page + bytes(PAGE8K)}
+
+
+def _convert(z80, path, say, label, patch):
     from . import z80tonex as zt
-    from .nextboot import check as boot
     conv = zt.convert(z80, path, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
-    span = (conv[1], conv[1] + len(conv[2]))
-    bad = boot(path, z80, patch, span) + boot(path, z80, patch, span, nexload=True)
+    bad = tailplace.boot_check(path, z80, patch) + tailplace.boot_check(path, z80, patch, nexload=True)
     say('%-10s: %s  %s  boot %s (start-up tail 0x%04X)' % (label, os.path.basename(path), hashlib.md5(open(path, 'rb').read()).hexdigest(),
                                                           'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200], conv[1]))
     return not bad
@@ -301,7 +324,7 @@ def build(z80, out, name, say=print):
     """The plain, the sprite and the no-outline build with their boot checks. -> (ok, patch)"""
     cmap = colour_map()
     patch = Patch(cmap=cmap)
-    ok = _convert(z80, os.path.join(out, name + '.nex'), say, 'Plain')
+    ok = _convert(z80, os.path.join(out, name + '.nex'), say, 'Plain', PlainPatch())
     ok = _convert(z80, os.path.join(out, name + '_sprites.nex'), say, 'Sprites', patch) and ok
     ok = _convert(z80, os.path.join(out, name + '_no_outline.nex'), say, 'No outline', Patch(outline=False, cmap=cmap)) and ok
     return ok, patch

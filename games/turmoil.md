@@ -1,12 +1,12 @@
 # Turmoil (48K, platform and ladder game collecting oil, Bug-Byte 1984)
 
-Techniques: `patch.display-atomic-switch`, `patch.whole-altrom-image`, `patch.restore-speed`
+Techniques: `patch.display-atomic-switch`, `patch.whole-altrom-image`, `patch.restore-speed`, `patch.tail-restore`
 
 ## Next session
 Stage: B1 (hooks and a booting build) done; B2 (full verifier) is next. Inputs: rec_snapshot.z80 sha256 64bd4fbed082, rec.rzx sha256 281de5ea4172, 183380 frames. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
 ## Snapshot and start (0b)
-48K; PC 52429 (0xCCCD); IM 2, DI, I = 0xCF; up to 24 bytes below the interrupted SP; border 0. Plain: rec_snapshot.nex: tail at 0x5EE0 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (201 bytes the game reads there, first 0x5B00); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
+48K; PC 52429 (0xCCCD); IM 2, DI, I = 0xCF; up to 24 bytes below the interrupted SP; border 0. Start-up tail: in the printer buffer, its bytes put back from the alt ROM before the game starts (`patch.tail-restore`), in both builds: 0x5EE0, the survey's place, holds picture data the recording never draws, and the converter's place under the stack holds system variables the ROM reads (0x5C8F, frame 4,527); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
 - Recording proof: 123/154 chunks of Turmoil (1984)(Bug-Byte).z80 in the recording's start RAM (80%; needs 64): proved, the recording holds the file to process
 
 ## Suitability and coverage (stage 0)
@@ -46,7 +46,7 @@ Moving figures: yes. GATE: CHECK - 1 CALL site to a routine in code that ran was
 - The can's picture (0x77F5) is changed by the game as it fills: 0xD5A1 flips two bits in two rows for each part, 0 to 5 (0x783B): six patterns, chosen by that count.
 - Past the right edge the game goes on at the left one, on the same line (0x63C0 LD H,0; 3,300 draws of the recording): each record has a second set of sprites 256 pixels to the left.
 - Pictures: from the game's tables at build time, both pointer pages and the small addresses above; each figure gets a 1-pixel ring, so 16 wide becomes 18 and takes 2 x 2 tiles, the usual 14 takes 1 x 2. Mirrored pictures use the sprite mirror flag. 33 figure pictures, 18 small ones and the six cans: 116 of 128 patterns (4-bit), sent once at the start; 54 sprites, each record its own.
-- Hook memory: the entries and the four plotter copies are in the alt ROM image (0x3880-0x3B28, unused bytes of the 48K ROM; the game runs ROM code at 0x03B5 and 0x24BA, so the image keeps every other byte); the sprite code, its tables, variables and stack are in one own 8K page mapped at slot 5 (0xA000) inside a hook only.
+- Hook memory: the entries and the four plotter copies are in the alt ROM image (0x3880-0x3B9F, unused bytes of the 48K ROM, the start-up tail's backup behind them; the game runs ROM code at 0x03B5 and 0x24BA, so the image keeps every other byte); the sprite code, its tables, variables and stack are in one own 8K page mapped at slot 5 (0xA000) inside a hook only.
 - Stack: main 0x5CF6 down, lowest seen 0x5CD0; the hooks keep 4 bytes on it (the plotter itself takes 8 later) and use their own stack in the hook page, with interrupts as the game has them: the handler at 0xCCCC touches nothing in slot 5 (checked with an interrupt at eight places inside the hooks).
 - Timing: the game free-runs, a pass takes 343,000 T in the median (4.9 frames). The plotter copies keep their time; a draw adds 553 T, the loop top 430 T: about 2,900 T a pass, 0.85 %. The copies run from the ROM image, where the ULA does not hold the CPU up as it does in 0x4000-0x7FFF, so a real machine loses less than the simulator says.
 - Chosen: patch.display-atomic-switch (hook.updates_visible_image true: 0x63AF LD (HL),A); patch.whole-altrom-image (0xCD26 CALL 0x03B5 and 0xCD94 JP 0x24BA run ROM code, so the image is the whole ROM). Rejected: patch.xor-overlay-keep-ula and patch.xor-shadow (0x63A2 RL D, no XOR); patch.scratch-redirect (no buffer); patch.attribute-shadow and patch.ink-rectangle-sprites (the paint is simply left out, nothing reads it: 0x67E8); patch.pace-limiter (hooks add time, they save none); one list shown at the loop top, the first design (0xD42A LD IX,(0x5B09): the can is placed from the player's new position in the same pass, so sprites set at each draw move when the original's figures do, a pass earlier); patch.isr-deferral (0xCCCC plays sound only); patch.preserve-r (exec.game_reads_r false); patch.figure-glide (10 updates a second would look smoother, but the sprites would leave the ladders and the rope; a later NXC option).
@@ -81,6 +81,8 @@ Moving figures: yes. GATE: CHECK - 1 CALL site to a routine in code that ran was
 - [kb lesson.nop-stores-keep-timing] worked: because the plotter copies run one for one with the originals, the whole recording can be replayed on the patched game with only the hook instructions left out of the count: every byte of memory and the whole picture compared at each pass, about 100 frames a second
 - [local: this game's order of clear and copy] failed: the design hid the sprites at the picture clear (0x6582), which clears a buffer off the screen; the copy 0x6591 is the moment the old picture goes. Found by reading its destination
 
+- [card patch.tail-restore] failed: the converter's tail under the stack covered ATTR_T and MASK_T (0x5C8F), which the ROM reads at frame 4,527; the 2,500-frame trial passed and B1's 10,849-frame check failed (one attempt). `Untouched` in the survey is not dead: 0x5EE0 holds picture bytes. Warning sign: a tail inside 0x5C00-0x5CB5 in a game that calls the ROM's print or line code
+
 ## Friction
 - reuse: [local: engines] la_corona_encantada's verifier shape, the speed macros, hooklib, simpool, figmask and figoutline used as they are
 - retries: [local: design changes] sprites set at the draw instead of a list at the loop top; six can pictures
@@ -91,6 +93,7 @@ Moving figures: yes. GATE: CHECK - 1 CALL site to a routine in code that ran was
 ## Technique use
 - patch.display-atomic-switch: used as designed: helped
 - patch.whole-altrom-image: used as designed: helped
+- patch.tail-restore: used: neither the converter's nor the survey's place for the tail is dead
 - patch.restore-speed: used: the caller's speed given back, checked at all four clocks
 
 ## Lesson use
