@@ -6,8 +6,8 @@ design stops.
 | | single (the default) | bulk |
 |---|---|---|
 | A1 design | the user's `- Approved: YYYY-MM-DD, <words>` line for this game | the owner's standing answers file; anything it does not cover parks the game |
-| B2 pace | a report | below the 0.96 minimum: the run makes the hooks faster itself (pace fix step), never a question |
-| B2 look | the user's `- Look: YYYY-MM-DD, <words>` line | judged by the agent (checklist a-h); a failing item is a counted fault the run fixes, never a park; a pass is `- Look: agent-judged ...` and "look owed" |
+| B2 pace | below the 0.96 minimum: the run makes the hooks faster itself (pace fix step), never a question | the same |
+| B2 look | the user's `- Look: YYYY-MM-DD, <words>` line; a failing one is a fix, and the new build is asked about again | judged by the agent (checklist a-h); a failing item is a counted fault the run fixes, never a park; a pass is `- Look: agent-judged ...` and "look owed" |
 | B3 (hand-in or stamp), merge | as before | B3 waits (exit 5) for the owner's own `- Look:` line; a failing one sends the run back to B2 |
 
 A game's own `Approved:` or `Look:` line always wins, in either mode.
@@ -39,14 +39,14 @@ Written by the owner, in their words, dated. The runner never writes or changes 
     - Controls: <e.g. the game's own keys>   (A0: no key the machine tried did anything; no question, its keys stand)
     - Conversion adds: <e.g. SD save, pause menu, speed option>   (A0: a "not suitable" Decision, no clash or no moving figure, is rewritten as a conversion)
 
-A key with no line has no standing answer: a game that needs it parks.
+A key with no line has no standing answer: a game that needs it parks (never for see-through, outlines or items: the rules below answer).
 
 ## What the game's notes need in bulk mode (A1)
 
 The Patch plan names the "always ask" items of A1 step 3 this game has: `- Design asks: none`, or e.g.
 `- Design asks: effects, see-through, other: <text>`. A1 parks when an item has no standing answer, for any `other:` text, for any
-`- Question: <text>` line, when the Observations or the plan mention bullets, explosions, beams or outlines
-that neither `Design asks` nor a standing answer covers (not a negated one: "no bullets", "outline-free"; nor a card id, a `Rejected:` part or the `Figure outline:` line), and for a `- Default N: not covered` line
+`- Question: <text>` line, when the Observations or the plan mention bullets, explosions or beams
+that neither `Design asks` nor a standing answer covers (not a negated one: "no bullets"; nor a card id or a `Rejected:` part), and for a `- Default N: not covered` line
 (not Defaults 1, 3 and 5 together, the route with no sprites, when the answers have `Conversion adds`; one or two of them park). A pass writes
 `- Approved by standing answers of DATE (sha256 ...): <words>` at the end of the Patch plan (or in place of an `Approved: <...>` line); it is never an
 `Approved:` line of the user.

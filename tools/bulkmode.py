@@ -31,14 +31,15 @@ if ROOT not in sys.path:                 # run as a tool: the toolkit's own pack
 ANSWERS_KEY = 'Standing answers'
 # the A1 "always ask" items: the notes' `- Design asks:` word -> the answers file key that answers it
 ASKS = {'effects': 'Effects', 'see-through': 'See-through', 'outlines': 'Outlines', 'colour differs': 'Colour differs',
-        'colour none': 'Colour none', 'unconvertible': 'Unconvertible', 'items': 'Items'}   # items: the owner's 2026-12-22 rule
+        'colour none': 'Colour none', 'unconvertible': 'Unconvertible', 'items': 'Items'}
+SETTLED = ('see-through', 'outlines', 'items')   # the owner's rules of 2026-12-21/22 answer these (docs/BULK.md): never a park
 # A0 questions a standing answer may cover: the controls question (no key the machine tried did anything: the game's own
 # keys as the machine found them, no question) and what a conversion adds (a "not suitable" decision, no clash or no
 # moving figure, is rewritten as a conversion: any game can be improved, owner 2026-12-20)
 A0_KEYS = {'controls': 'Controls', 'conversion adds': 'Conversion adds'}
 # words in the Observations or the Patch plan that mean an ask the plan did not declare (read wide: a park is seen)
 # (see-through is no hint since 2026-12-21: solid inside the mask is the default, see-through only an explicit option)
-HINTS = {'effects': r'\b(?:bullets?|explosions?|particles?|beams?|missiles?|lasers?)\b', 'outlines': r'\boutlin\w*\b'}
+HINTS = {'effects': r'\b(?:bullets?|explosions?|particles?|beams?|missiles?|lasers?)\b'}
 PACE_MIN = 0.96              # the owner's pace minimum, 2026-12-22: "Change that pace, 0.96 should be the minimum, flat."
 #                              compared unrounded (0.9599 fails); a lower standing answer is raised to it
 PACE_DEFAULT = PACE_MIN
@@ -170,19 +171,20 @@ def questions(notes, answers):
         return None, problem
     keys = answers.get('keys', {})
     out = ['%s: this game has it and the standing answers say nothing about it (add `- %s: <words>` to them, or answer for '
-           'this game)' % (a, ASKS[a]) for a in sorted(asks) if ASKS[a] not in keys]
+           'this game)' % (a, ASKS[a]) for a in sorted(asks) if ASKS[a] not in keys and a not in SETTLED]
     out += ['other: %s' % o for o in other]
     out += ['question: %s' % q for q in fields(notes, 'Question') if q]
     scan = hint_text(section(notes, 'Observations') + '\n' + section(notes, 'Patch plan'))
     for a, pat in sorted(HINTS.items()):
         m = re.search(pat, scan, re.I)
-        if m and a not in asks and ASKS[a] not in keys:     # a keyed standing answer ("Outlines: no") already answers it
+        if m and a not in asks and ASKS[a] not in keys:     # a keyed standing answer already answers it
             line = next(x for x in scan.splitlines() if re.search(pat, x, re.I)).strip()
             out.append('%s: the notes say "%s" (in: %s) but `Design asks` does not list %s. If the game has it, add %s to `- Design '
                        'asks:`; if it does not, say so in words the check skips ("no %s", "without %s") or drop the word'
                        % (a, m.group(0), line[:120], a, a, m.group(0).lower(), m.group(0).lower()))
     route = no_sprite_route(notes) and A0_KEYS['conversion adds'] in keys       # no figure to convert: the owner's answer covers it
-    for n in sorted(set(int(x) for x in re.findall(r'(?mi)^\s*[-*]\s*Default\s+([1-5])\s*:\s*not covered', notes or ''))):
+    from trialchecks import noted_defaults              # one line may name several: `- Default 1, 3, 5: not covered: <why>`
+    for n in sorted(k for k, v in noted_defaults(notes or '').items() if v[0] == 'not covered'):
         if route and n in NO_SPRITE_DEFAULTS:
             continue
         out.append('default %d: the plan says it is not covered; the standing answers approved it' % n)
@@ -289,7 +291,7 @@ def put_revisit(notes, line):
     return '\n'.join(r for r in rows if not r.lstrip().startswith('- ' + REVISIT + ':'))
 
 
-OWNER_FAIL = re.compile(r'(?i)^\W*(?:fail(?:s|ed)?|no\b(?!\s+(?:action|change|issue|problem|fault)s?\b)|not (?:ok|right|correct|good)|wrong|redo|back to b2)')
+OWNER_FAIL = re.compile(r'(?i)^\W*(?:fail(?:s|ed)?|no\b(?!\s+(?:(?:visible|real|other|more) )?(?:action|change|issue|problem|fault|difference|complaint)s?\b)|not (?:ok|right|correct|good)|wrong|redo|back to b2)')
 
 
 def owner_look(notes, answer_ok):
@@ -2707,6 +2709,9 @@ def selfcheck():
     nc = lambda *ns: '## Patch plan\n- Design asks: none\n' + ''.join('- Default %d: not covered: a wireframe view, no figure\n' % n for n in ns)
     parks = [len(questions(nc(*ns), ans)[0]) for ns, ans in (((1, 3, 5), a2), ((1,), a2), ((1, 3), a2), ((1, 2, 3, 5), a2), ((1, 3, 5), a))]
     want(parks == [0, 1, 2, 1, 3], 'A1, a route with no sprites: parks %r' % parks)
+    one = '## Patch plan\n- Design asks: none\n- Default %s: not covered: a wireframe view, no figure\n'
+    parks = [len(questions(one % ns, ans)[0]) for ns, ans in (('1, 3, 5', a2), ('1, 3, 5', a), ('1, 3', a2))]
+    want(parks == [0, 3, 2], 'A1, several defaults not covered on one line: parks %r' % parks)
     # the pace minimum and the speed revisit flag (unrounded): 0.94 is a fix, 0.96 passes flagged, 1.00 passes unflagged
     want([speed_revisit(x) for x in (0.94, 0.96, 0.996, 1.0, 1.03, None)] == [True, True, True, False, False, False],   # unrounded
          'speed revisit judged wrong')
@@ -2721,19 +2726,19 @@ def selfcheck():
     want(q is None and 'Design asks' in (why or ''), 'no Design asks line passed')
     q, why = questions(notes.replace('- Chosen', '- Design asks: none\n- Chosen'), a)
     want(q == [], 'a game with nothing to ask parked: %r %r' % (q, why))
-    q, _ = questions(notes.replace('- Chosen', '- Design asks: effects, outlines\n- Chosen'), a)
-    want(q and len(q) == 1 and q[0].startswith('outlines'), 'an ask with no standing answer did not park: %r' % q)
-    bare = dict(a, keys={})                              # no standing answer for effects or outlines
+    q, _ = questions(notes.replace('- Chosen', '- Design asks: effects, colour none, outlines, see-through, items\n- Chosen'), a)
+    want(q and len(q) == 1 and q[0].startswith('colour none'), 'a settled rule parked, or an ask with no standing answer did not park: %r' % q)
+    bare = dict(a, keys={})                              # no standing answer at all
     q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter and the bullets').replace('- Chosen', '- Design asks: none\n- Chosen'), bare)
     want(q and 'bullets' in q[0], 'an undeclared effect in the notes did not park: %r' % q)
     q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter and the bullets').replace('- Chosen', '- Design asks: none\n- Chosen'), a)
     want(q == [], 'an effect the keyed standing answer (Effects) covers parked: %r' % q)
-    p2 = os.path.join(t, 'answers_items.md')            # `Design asks: items` is answered by an `- Items:` line, else it parks
+    p2 = os.path.join(t, 'answers_items.md')            # `Design asks: items`: the rule answers it, with an `- Items:` line or none
     open(p2, 'w', encoding='utf-8').write('- Standing answers: 2026-12-19, defaults\n- Items: every item a sprite\n')
     ai = read_answers(p2, ok)[0]
     q, _ = questions(notes.replace('- Chosen', '- Design asks: items\n- Chosen'), ai)
     q2, _ = questions(notes.replace('- Chosen', '- Design asks: items\n- Chosen'), bare)
-    want(ai['keys'].get('Items') == 'every item a sprite' and q == [] and q2 and q2[0].startswith('items'),
+    want(ai['keys'].get('Items') == 'every item a sprite' and q == [] and q2 == [],
          'the Items key read wrong: %r %r %r' % (ai['keys'], q, q2))
     for said in ('the game has no bullets', 'outline-free figures', 'without outlines or particles', 'card patch.outline-sprites',
                  '`outline`', 'a plotter. Rejected: patch.beam-chase (bullets drawn by the ULA)'):
@@ -2744,9 +2749,9 @@ def selfcheck():
     want(q == [], 'a Sprite look line parked (A176): %r' % q)
     q, _ = questions(notes.replace('- observed: a plotter', '- observed: a plotter; no score but outlines round each figure').replace(
         '- Chosen', '- Design asks: none\n- Chosen'), a)
-    want(q and 'outlines' in q[0] and 'Design asks' in q[0], 'a real outline mention did not park: %r' % q)
+    want(q == [], 'an outline mention parked, a rule the owner settled: %r' % q)
     # the `- Figure outline:` line BULK.md asks for, and the original's own outlines described, under "Outlines: no": no park
-    # (H5 fault 2026-12-21: the required line parked every bulk game that wrote it); a real outline ask with no answer parks
+    # (H5 fault 2026-12-21: the required line parked every bulk game that wrote it); nor with no standing answer
     no = dict(a, keys=dict(a['keys'], Outlines='no'))
     fig = notes.replace('- observed: a plotter', '- observed: a plotter; the original draws a black outline round each figure').replace(
         '- Chosen', '- Design asks: none\n- Figure outline: mask: the mask gives the paper-colour surround\n- Chosen')
@@ -2755,11 +2760,9 @@ def selfcheck():
     q, _ = questions(fig.replace('the original draws a black outline round each figure', 'no outline here'), a)
     want(q == [], 'a `- Figure outline:` line parked with no outline mention elsewhere: %r' % q)
     q, _ = questions(fig, a)
-    want(q and q[0].startswith('outlines') and 'Figure outline:' not in q[0], 'an outline mention with no standing answer did not '
-         'park, or parked on the Figure outline line: %r' % q)
+    want(q == [], 'the original\'s outlines parked with no standing answer: %r' % q)
     q, _ = questions(fig.replace('- Design asks: none', '- Design asks: outlines'), a)
-    want(q and q[0].startswith('outlines') and 'standing answers say nothing' in q[0], 'a design asking for outlines with no '
-         'standing answer did not park: %r' % q)
+    want(q == [], 'a design asking for outlines with no standing answer parked: %r' % q)
     q, _ = questions(notes.replace('- Chosen', '- Design asks: none\n- Question: is the boss a sprite?\n- Chosen'), a)
     want(q == ['question: is the boss a sprite?'], 'a Question line did not park: %r' % q)
     rec = put_record(notes, a)
@@ -2769,6 +2772,9 @@ def selfcheck():
     want(look_owed(o, ok) and not look_owed(o + '- Look: 2026-12-20, same scenery, fine\n', ok) and not look_owed(rec, ok)
          and look_owed(o + '- Look: looks fine\n', ok), 'look owed judged wrong')
     want(put_owed(o, owed_line('2026-12-20', 'again')).count(OWED) == 1, 'the owed line was written twice')
+    want([owner_look_failed('2026-12-22, ' + w) for w in ('fail: he flickers', 'no, wrong colours', 'no difference', 'no visible differences',
+                                                          'nothing differs', 'wrong colour', 'fine')] == [True, True, False, False, False, True, False],
+         'a failing look judged wrong')
     # pictures: a palette match, an outline, the room sequence, the pace
     from nexclash import looksbs
     blank = bytes(6144) + bytes([0x38]) * 768
