@@ -160,7 +160,8 @@ def hint_text(text):
 
 def questions(notes, answers):
     """The open questions that park a bulk game at A1: asks with no standing answer, `other:` items, the notes' `- Question:`
-    lines, hint words the plan did not declare, and an approved default the plan already says it cannot meet."""
+    lines, hint words the plan did not declare, and an approved default the plan already says it cannot meet (not the three
+    sprite defaults of a route with no sprites, no_sprite_route(), where the answers say what a `Conversion adds`)."""
     asks, other, problem = design_asks(notes)
     if problem:
         return None, problem
@@ -177,7 +178,10 @@ def questions(notes, answers):
             out.append('%s: the notes say "%s" (in: %s) but `Design asks` does not list %s. If the game has it, add %s to `- Design '
                        'asks:`; if it does not, say so in words the check skips ("no %s", "without %s") or drop the word'
                        % (a, m.group(0), line[:120], a, a, m.group(0).lower(), m.group(0).lower()))
+    route = no_sprite_route(notes) and A0_KEYS['conversion adds'] in keys       # no figure to convert: the owner's answer covers it
     for n in sorted(set(int(x) for x in re.findall(r'(?mi)^\s*[-*]\s*Default\s+([1-5])\s*:\s*not covered', notes or ''))):
+        if route and n in NO_SPRITE_DEFAULTS:
+            continue
         out.append('default %d: the plan says it is not covered; the standing answers approved it' % n)
     return out, None
 
@@ -386,6 +390,12 @@ def compared_pixels(shot):
         if c not in skip and _cell(b, cx, cy)[0] == _cell(a, cx, cy)[0]:
             out.extend((cx * 8 + i, cy * 8 + j) for j in range(8) for i in range(8))
     return out
+
+
+def _figure_pixels(layer):
+    """The layer when its pixels are figures, None for a Layer 2 line overlay (mark_overlay()): the picture a route with no
+    sprites draws is no sprite."""
+    return None if getattr(layer, 'lines', False) else layer
 
 
 def _parts(layer):
@@ -1108,7 +1118,8 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     are LOOK_ITEMS. A pace below the minimum is no fault here: the B2 pace fix step made the hooks faster first and wrote the
     speed revisit (owner, 2026-12-21); faster than the original (above PACE_FAST) is flagged (runs_fast; owner, 2026-12-20).
     An unmeasured pace is a fault of item a (nothing to hold the build to). no_sprites (no_sprite_route(): the notes declare a
-    route that converts no figure): items c-e are not applicable, and a sprite shown at any moment fails c. Item f takes the
+    route that converts no figure): items c-e are not applicable, and a sprite shown at any moment fails c (a Layer 2 line
+    overlay is none). Item f takes the
     colours the original showed over the whole run (shots' 'run_colours'), not one moment's, at the pixels compared_pixels()
     keeps (the sprites, and the aligned scenery less the original's blinking cells). A moment that is not comparable() (the
     flow drifted to another screen) is judged on the build's own checks only (c outlines, f figures in the background's
@@ -1135,8 +1146,8 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     elif still:
         items['a'].append(NO_PLAY + ' (the same still screen before and after at frames %s)' % ', '.join(str(s['frame']) for s in shots))
         shots = []
-    elif no_sprites and any(s['layer'] for s in shots):
-        k = next(s for s in shots if s['layer'])
+    elif no_sprites and any(_figure_pixels(s['layer']) for s in shots):
+        k = next(s for s in shots if _figure_pixels(s['layer']))
         items['c'].append('frame %d%s: the notes declare a route with no sprites (Defaults %s not covered), but the build shows %d '
                           'sprite pixels' % (k['frame'], _at(k), ', '.join(map(str, NO_SPRITE_DEFAULTS)), len(k['layer'])))
     elif shots and not no_sprites and not any(s['layer'] for s in shots):
@@ -2341,6 +2352,11 @@ def selfcheck():
     a2 = read_answers(p, ok)[0]
     want(a2['keys'].get('Controls') == "the game's own keys" and a2['keys'].get('Conversion adds') == 'SD save, pause menu, speed option'
          and questions('## Patch plan\n- Design asks: none\n', a2) == ([], None), 'A0 standing-answer keys read wrong: %r' % a2['keys'])
+    # a route with no sprites (Defaults 1, 3, 5 all not covered) is the answers' `Conversion adds`: no park; one or two of them
+    # still park, and so does the route when the answers do not have that key
+    nc = lambda *ns: '## Patch plan\n- Design asks: none\n' + ''.join('- Default %d: not covered: a wireframe view, no figure\n' % n for n in ns)
+    parks = [len(questions(nc(*ns), ans)[0]) for ns, ans in (((1, 3, 5), a2), ((1,), a2), ((1, 3), a2), ((1, 2, 3, 5), a2), ((1, 3, 5), a))]
+    want(parks == [0, 1, 2, 1, 3], 'A1, a route with no sprites: parks %r' % parks)
     # the pace minimum and the speed revisit flag (unrounded): 0.94 is a fix, 0.96 passes flagged, 1.00 passes unflagged
     want([speed_revisit(x) for x in (0.94, 0.96, 0.996, 1.0, 1.03, None)] == [True, True, True, False, False, False],   # unrounded
          'speed revisit judged wrong')
@@ -2972,6 +2988,11 @@ def selfcheck():
     jr = judge_items([raw], 1.0, a)[0]
     want(not ji['c'] and not ji['d'] and not ji['f'] and jr['c'] and jr['f'],
          'Layer 2 line overlay judged wrong: marked %r / as figures %r' % ({k: v for k, v in ji.items() if v}, jr['c'][:1]))
+    # a route with no sprites draws its lines on Layer 2: no fault; a real sprite on that route still is one
+    rt = judge_items([lines_], 1.0, a, no_sprites=True)
+    rs = judge_items([dict(lshot(Layer2Tap(l2st).layer()), layer=Layer(Layer2Tap(l2st).layer()))], 1.0, a, no_sprites=True)[0]
+    want(not any(rt[0].values()) and 'c n/a' in rt[1][1] and any('a route with no sprites' in x for x in rs['c']),
+         'the no-sprite route: overlay %r, a sprite %r' % ({k: v for k, v in rt[0].items() if v}, rs['c']))
     want(any('no sprite at any moment' in x for x in judge_items([lshot(Layer2Tap(hid).layer())], 1.0, a)[0]['c']),
          'a build with Layer 2 hidden and no sprite passed item c')
     # pace in the emulator meter (128K, DMA): the profile from the pace inputs, the worst ratio, a fake meter, no emulator
