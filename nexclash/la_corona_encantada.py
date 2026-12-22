@@ -590,6 +590,11 @@ def kind_of(pc, get, R):
     return SITES[pc][1], pc + 3
 
 
+def label(kind, get):
+    """The kind a captured state is kept under: a room and its build with a coin apart from those without."""
+    return kind + ' with a coin' if kind in ('room', 'build') and coin_at(get) else kind
+
+
 def event(rig, pc, get, R, c, speed=None, at=None):
     """The original and the patched code from the same state, compared. -> [faults]"""
     k = kind_of(pc, get, R)
@@ -749,8 +754,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, only=None, abor
         k = kind_of(pc, m.__getitem__, R)
         if k is None:
             return
-        if collect and len(states[k[0]]) < collect and (len(states[k[0]]) < collect // 2 or st['frame'] % 7 == 0):
-            states[k[0]].append((pc, R, bytes(m[0:65536]), bytes(rig.area)))
+        lab = label(k[0], m.__getitem__)
+        if collect and len(states[lab]) < collect and (len(states[lab]) < collect // 2 or st['frame'] % 7 == 0):
+            states[lab].append((pc, R, bytes(m[0:65536]), bytes(rig.area)))
         for f in event(rig, pc, m.__getitem__, R, c):
             key_ = f.split(':')[0] + ' mismatch!'
             c[key_] += 1
@@ -767,6 +773,40 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, only=None, abor
         n = st['frame']
     c['frames'] = n
     return c, ex, states
+
+
+KINDS = ('draw', 'show', 'scene', 'room', 'room with a coin', 'build', 'build with a coin', 'coin', 'coin half', 'picture')
+
+
+def seek_states(patch, rzx_path, kinds, n=3):
+    """States of event kinds a short window does not reach, from the first calls in the recording (the original only; the
+    replay ends once every kind has n). The hook area of each: the room flag as the hooks would have it."""
+    from . import rzx
+    states, st = collections.defaultdict(list), {'room': 0}
+    v_room = patch.syms['v_room'] - AREA
+
+    class Stop(Exception):
+        pass
+
+    def on_pc(pc, sim):
+        m, R = sim.memory, list(sim.registers)
+        k = kind_of(pc, m.__getitem__, R)
+        if k is None:
+            return
+        lab = label(k[0], m.__getitem__)
+        if lab in kinds and len(states[lab]) < n and (k[0] not in ('coin', 'coin half') or st['room']):
+            area = bytearray(patch.area) + bytearray(AREA_END - AREA - len(patch.area))
+            area[v_room] = st['room']
+            states[lab].append((pc, R, bytes(m[0:65536]), bytes(area)))
+            if all(len(states[q]) >= n for q in kinds):
+                raise Stop
+        if k[0] in ('scene', 'room', 'picture'):
+            st['room'] = int(k[0] != 'picture')
+    try:
+        rzx.trace(rzx_path, set(SITES) | {DRAW, PICTURE}, on_pc)
+    except Stop:
+        pass
+    return states
 
 
 # ---- unit cases ----------------------------------------------------------------------------------------------------------------
@@ -808,10 +848,14 @@ def _shown_junk(rig):
 
 
 def unit_tests(patch, states, neg=None):
-    """Captured events at every speed from every sprite shown; the made-up figure lists; an interrupt inside the hooks."""
+    """Captured events at every speed from every sprite shown; the made-up figure lists; an interrupt inside the hooks.
+    neg: a broken build: its first caught case ends the run."""
     u = collections.Counter()
 
-    def go(label, pc, R, get, area, speed=None, at=None, prepare=None):
+    class Caught(Exception):
+        pass
+
+    def go(name, pc, R, get, area, speed=None, at=None, prepare=None):
         rig = Rig(patch)
         n = len(patch.area)
         v = patch.syms['v_types'] - AREA        # the state a real run would have there, but no creature is up yet
@@ -822,26 +866,33 @@ def unit_tests(patch, states, neg=None):
         if kind_of(pc, get, R)[0] in ('coin', 'coin half') and not rig.area[rig.v_room]:
             rig.nm.attrs[:] = [[0] * 5 for _ in range(128)]
         fl = event(rig, pc, get, R, collections.Counter(), speed, at)
-        u['%s %s' % (label, 'ok' if not fl else 'FAIL!')] += 1
+        u['%s %s' % (name, 'ok' if not fl else 'FAIL!')] += 1
         for f in fl[:1]:
-            u['detail: %s: %s' % (label, f)] += 1
-    for kind, lst in sorted(states.items()):
-        for pc, R, mem, area in lst[:4]:
-            for speed in hooklib.CLOCKS:
-                go('%s, speed %d' % (kind, speed), pc, R, mem.__getitem__, area, speed)
-    for pc, R, mem, area in states.get('draw', [])[:1]:
-        for label, m in _varied('show', mem.__getitem__):
-            go('draw, %s' % label, pc, R, m.__getitem__, area)
-            # the draw and the save before it run on the original, then the copy is the event
-            o = _O(m.__getitem__)
-            show = SHOWS[0]
-            r = list(R)
-            r[12] = (r[12] + 2) & 0xFFFF
-            ok, o, so = _orig(m.__getitem__, r, show - 6, {show})
-            m2 = [o[a] for a in range(65536)]
-            go('show, %s' % label, show, list(so.registers), m2.__getitem__, area)
-            for nth in (3, 40, 400, 3000, 9000):
-                go('interrupt in show, %s' % label, show, list(so.registers), m2.__getitem__, area, at=(nth, _interrupt))
+            u['detail: %s: %s' % (name, f)] += 1
+            if neg:
+                raise Caught
+    def cases():
+        for kind, lst in sorted(states.items()):
+            for pc, R, mem, area in lst[:4]:
+                for speed in hooklib.CLOCKS:
+                    go('%s, speed %d' % (kind, speed), pc, R, mem.__getitem__, area, speed)
+        for pc, R, mem, area in states.get('draw', [])[:1]:
+            for made, m in _varied('show', mem.__getitem__):
+                go('draw, %s' % made, pc, R, m.__getitem__, area)
+                # the draw and the save before it run on the original, then the copy is the event
+                o = _O(m.__getitem__)
+                show = SHOWS[0]
+                r = list(R)
+                r[12] = (r[12] + 2) & 0xFFFF
+                ok, o, so = _orig(m.__getitem__, r, show - 6, {show})
+                m2 = [o[a] for a in range(65536)]
+                go('show, %s' % made, show, list(so.registers), m2.__getitem__, area)
+                for nth in (3, 40, 400, 3000, 9000):
+                    go('interrupt in show, %s' % made, show, list(so.registers), m2.__getitem__, area, at=(nth, _interrupt))
+    try:
+        cases()
+    except Caught:
+        pass
     return u
 
 
@@ -995,9 +1046,13 @@ def _notes_line(name):
 def _verify_rec(patch, r, quick, say, first):
     c, ex, states = verify(patch, r, stop=quick, collect=6)
     fails = {k: v for k, v in c.items() if k.endswith('!')}
-    for k in ('draws', 'shows', 'rooms', 'builds', 'coins', 'pictures'):
-        if not c[k]:
-            fails['no %s event in the window' % k[:-1]] = 1
+    late = [k for k in KINDS if not states.get(k)]
+    if late:                    # a kind the window does not reach: its first calls in the recording, compared as unit cases
+        states.update(seek_states(patch, r, late))
+        say('Seek      : not in the window, taken from the whole recording: %s' % ', '.join('%s %d' % (k, len(states[k])) for k in late))
+    for k in KINDS:
+        if not states.get(k):
+            fails['no %s event anywhere' % k] = 1
     u = unit_tests(patch, states)
     fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
     if first:
@@ -1007,7 +1062,7 @@ def _verify_rec(patch, r, quick, say, first):
             fails['visible colour cells'] = 1
         clean, outcome = not fails, {}
         for name, q in negative_patches(patch):
-            uq = unit_tests(q, states)
+            uq = unit_tests(q, states, neg=True)
             caught = any(k.endswith('FAIL!') for k in uq)
             if not caught:
                 cq = verify(q, r, stop=quick, abort=True)[0]
