@@ -319,6 +319,32 @@
     }
    ]
   },
+  "5de3d4570e80a2b9c551cddae93d84fa": {
+   "game": "Alter Ego (128K)",
+   "doc": "alter_ego.md",
+   "nex": {
+    "plain": "d8b512825a48cfce9b91a61a0a8aa545",
+    "sprites": "37649cedbd05268f8626873ac6b8d5a7"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "alter_ego",
+     "game": "Alter Ego (128K)",
+     "doc": "alter_ego.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "d8b512825a48cfce9b91a61a0a8aa545",
+      "sprites": "37649cedbd05268f8626873ac6b8d5a7"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "9df49e056fdf38a2f6da21fc4dfbf34f": {
    "game": "Altered Beast (128K)",
    "doc": "altered_beast.md",
@@ -6541,6 +6567,36 @@
     }
    ]
   },
+  "8cbc78f0b8c92f7916f0c6287f295e52": {
+   "game": "Quadrax (48K)",
+   "doc": "quadrax.md",
+   "nex": {
+    "plain": "9739e9cfd3718c323f545d0991039696",
+    "sprites": "51bfc910559de0c97b274a0af494bbdc",
+    "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+    "joystick": "4fbc1684112a5e76d140e10a8786f214"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "quadrax",
+     "game": "Quadrax (48K)",
+     "doc": "quadrax.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9739e9cfd3718c323f545d0991039696",
+      "sprites": "51bfc910559de0c97b274a0af494bbdc",
+      "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+      "joystick": "4fbc1684112a5e76d140e10a8786f214"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "268b4702aa2254d61e8af027c66a3ed2": {
    "game": "Quazatron",
    "doc": "quazatron.md",
@@ -8340,6 +8396,32 @@
     }
    ],
    "edition_of": "treasure_island_title"
+  },
+  "fbe33905aaea8b836f463dd456dac8dd": {
+   "game": "Turmoil (48K)",
+   "doc": "turmoil.md",
+   "nex": {
+    "plain": "caf85ddb25a5d16d8ffbf78f5c265ad4",
+    "sprites": "efc2acfbd43ae886abf4101ae2cf194c"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "turmoil",
+     "game": "Turmoil (48K)",
+     "doc": "turmoil.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "caf85ddb25a5d16d8ffbf78f5c265ad4",
+      "sprites": "efc2acfbd43ae886abf4101ae2cf194c"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
   },
   "9f2db0ec44da647aa1d7469f1f25ed67": {
    "game": "Underwurlde",

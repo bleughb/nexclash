@@ -7,6 +7,12 @@
    "game": "games/atic_atac.md",
    "text": "A403 only queues the room's sound, so the window can end there; the first pass may beep, so it uses catch-up at 7 MHz.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/turmoil.md",
+   "text": "The interrupt handler calls the ROM beeper. With hooks at 28 MHz, 7 % of the passes took an interrupt inside a hook: one sound tick eight times too fast, seen as single passes 12,700 T short. The hooks now run at the game's speed.",
+   "quote": "one sound tick eight times too fast",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
