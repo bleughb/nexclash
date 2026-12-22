@@ -81,6 +81,11 @@ Stage: B2, 1 of 2 counted checks failed (2026-12-23) at the divergence check; it
 - Verify (B1 differential check, 20,000 frames): IDENTICAL: 40,832 lines and 1,751,125 line pixels against the original's own stepping, 3,217 clears, 3,189 layer checks (1,633,644 layer pixels), the lift hidden in 53 main-loop passes; 76 unit cases; 7 of 7 negative controls caught.
 - Visible colour: method: the view's 14 x 26 colour cells after every copy, the build's against the original's; cells checked: 14 x 26 a copy; cells holding a line colour: 0; the original had 0 (the lines have no colour cell of their own: no line routine writes an attribute).
 
+- Look moment 1: the city far below: the same small square of streets in the same place, dark white where the original's is blue; the view, the panel and every number the same.
+- Look moment 2: the street grid from 2,002 up: every line in the original's place, dark white on the green ground; no line missing, doubled or left behind; panel and message the same.
+- Look moment 3: on the ground: the craft and the pole, dotted in the original, are solid grey lines in the same places, the road dark white; the horizon, the panel and the message the same.
+- Look moment 4: turned away: the road dark white and the craft's edge grey in the same places, nothing left of the last view; the message line is a little further on than in the original.
+
 ## Lessons
 - [none: the survey ran as designed; three checks timed out waiting (540 s each) while the second survey ran, no attempt counted] failed: none
 - [none: the survey's own steps only] worked: none new
