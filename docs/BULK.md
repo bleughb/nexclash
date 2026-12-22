@@ -154,12 +154,13 @@ under each figure at run time, so figures flickered colour as they moved:
 
 - Colour: one fixed colour per figure, chosen once, never sampled from the screen at run time. The main player's body is
   dark white (Spectrum white, not bright) unless the person making it picks another colour (`- Player colour: chosen ink N,
-  bright B: <who>, YYYY-MM-DD, "<their words>"`). A1 shows them the choice as a picture. `python -m
-  nexclash.playersheet FOLDER` draws frames of the recording with their pixel scale; pick one where the figure the keys move
-  stands clear of others and of detail, run it again with `FRAME X,Y` (a point on it) and copy the `- Player figure: frame N,
+  bright B: <who>, YYYY-MM-DD, "<their words>"`). A1 shows them the choice as a picture. `python
+  tools/runner.py -d FOLDER player` draws frames with their pixel scale, from the run's recording or, with none (or `--keys`), from
+  the snapshot played with the start keys and moves; pick one where the figure the keys move stands clear of others and of
+  detail, run it again with `FRAME X,Y` (a point on it) and copy the `- Player figure: frame N,
   X0,Y0-X1,Y1: <evidence>` line it prints. `check` then makes `design/player_colours.png` in the run folder (never committed):
   the whole player and nothing else is in the new colour, or take another frame. `not told: <why>` only where the frames do not
-  show who the player is; the colour is then asked in words. In bulk the answers' `Player colour:` key, else dark white, never a question. Each other figure type gets one colour. A figure follows varying colours only
+  show who the player is, or there is no recording and the start keys are not known; the colour is then asked in words. In bulk the answers' `Player colour:` key, else dark white, never a question. Each other figure type gets one colour. A figure follows varying colours only
   where the game itself writes that figure's own colours: `- Figure colours: game: <evidence>` (`by type: <evidence>` where
   two types share one shape in their own fixed colours). A colour the original never shows fails item f unless the owner
   kept it: `- Colours kept: #RRGGBB, ...: owner YYYY-MM-DD, "<their words>"`, words that exist, copied, never written for

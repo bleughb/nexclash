@@ -407,7 +407,7 @@ def selfcheck():
     want(all(fl(x) for x in ('', see % 'no: solid' + col, see % 'no: solid' + out, see % 'unsure: XOR plotter' + col + out,
                              see % 'not measured (no recording)' + col + out, good + '- Figure mask: hero 3 hole\n',
                              see % 'no: solid' + out + '- Player colour: cyan\n')), 'A1: a missing or unanswered figure line passed')
-    want('playersheet FOLDER' in (fl(good.replace('- Player figure', '- Nobody')) or '') and fl(good.replace('- Player figure', '- Nobody'), {'Original see-through'}) is None,
+    want('FOLDER player' in (fl(good.replace('- Player figure', '- Nobody')) or '') and fl(good.replace('- Player figure', '- Nobody'), {'Original see-through'}) is None,
          'A1: no player figure line passed, or a build from before it was asked')
     pick = '- Player colour: chosen ink 6, bright 1: owner, 2026-01-02, %s\n'
     want(fl(see % 'no: solid' + pick % '"yellow please"' + out) is None and fl(see % 'no: solid' + pick % 'yellow' + out),

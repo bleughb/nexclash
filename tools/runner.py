@@ -1183,6 +1183,7 @@ TOOLS_TEXT = """## Tools you already have (free: they count no attempt). Do not 
 - `python tools/runner.py -d FOLDER dis ADDR [COUNT]` or `dis LO-HI [--out FILE]`: the snapshot's instructions.
 - `python tools/runner.py -d FOLDER refs ADDR [--out FILE]`: every CALL, JP and 16-bit load or store of ADDR in the snapshot, each
   marked code ref / data read / data write / immediate / stack load / self-modifying operand (its callers, readers, writers).
+- `python tools/runner.py -d FOLDER player [FRAME X,Y] [--keys]`: A1's `- Player figure:` line: frames to look at, then the box.
 - `python nexclash.py scan SNAPSHOT --rzx RECORDING --range 0xLO-0xHI --writers`: which code writes a memory range in the
   recording (a figure routine that draws to a back buffer is found this way; the survey lists screen writers only).
 - `python tools/runner.py -d FOLDER dryrun [--start KEYS] [--keys K,K] [--pass ADDR]`: the pace inputs in the simulator (B2's
@@ -1292,6 +1293,55 @@ def approved_ok(ans):
     return bool(re.match(r'\d{4}-\d\d-\d\d\b\W+\S', ans)) and not PLACEHOLDER.search(ans) and not not_user(ans)
 
 
+def _player_source(ctx, keys=False):
+    """Where the player sheet's frames come from: the run's recording, A0's own, or (none, or keys) the snapshot played with the start
+    keys and moves the pace report and the look use. -> (path or key schedule, None) or (None, why)."""
+    from nexclash import playersheet
+    if not ctx['run'].get('snapshot'):
+        return None, 'the run has no snapshot'
+    for p in () if keys else (ctx['run'].get('rzx'), _machine_rzx(ctx)):
+        if p and os.path.isfile(p):
+            return p, None
+    start, moves, _ = _pace_inputs(ctx)
+    if not _note_line(_notes(ctx) or '', 'Pace keys'):
+        moves = str(_discover(ctx).get('inputs', ''))
+    got, why = playersheet.schedule(start, moves)
+    return got, why if got is None else None
+
+
+def cmd_player(a, stages):
+    """The player's figure for A1: frames to look at, or (FRAME X,Y) its box as the notes line."""
+    from nexclash import playersheet
+    run = load(a.dir)
+    if not run or not run.get('snapshot'):
+        print('player: no RUN.json with a snapshot in %s' % a.dir)
+        return 2
+    ctx = {'slug': run.get('game'), 'run': run, 'rundir': a.dir}
+    source, why = _player_source(ctx, a.keys)
+    if source is None:
+        print('player: no recording, and %s. Write `%s not told: <why>`: the colour is asked in words' % (why, playersheet.NOTE_KEY))
+        return 1
+    keys = isinstance(source, list)
+    if a.frame is None or not a.point:
+        out = os.path.join(a.dir, 'design', playersheet.FRAMES)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        frames = playersheet.frames_sheet(run['snapshot'], source, out)
+        print('%s: frames %s (%s)' % (out, ', '.join(map(str, frames)), 'the start keys, then the moves in turn' if keys else source))
+        print('Find the figure the keys move, clear of others; then `player FRAME X,Y`, a point on it%s' % (', with --keys' if a.keys else
+              '' if keys else '. Not in play, or never clear: `player --keys` plays the start keys and moves instead'))
+        return 0
+    try:
+        at = tuple(int(v) for v in a.point.split(','))
+        at[1]
+    except (ValueError, IndexError):
+        print('player: the point is X,Y on the frame\'s pixel scale')
+        return 2
+    scr, others = playersheet.screens(run['snapshot'], source, a.frame)
+    box, why = playersheet.locate(scr, others, at) if scr else (None, 'no such frame')
+    print(playersheet.line(a.frame, box, keys) if box else 'player: no box, %s; try another frame' % why)
+    return 0 if box else 1
+
+
 def _player_sheet(ctx):
     """A1: the picture for the player's colour (nexclash/playersheet.py), FOLDER/design/player_colours.png. Never a stop: with no
     sheet the report says why and the colour is asked in words."""
@@ -1299,7 +1349,7 @@ def _player_sheet(ctx):
         return None
     from nexclash import playersheet
     try:
-        png, why = playersheet.make(_notes(ctx) or '', ctx['run'].get('snapshot'), ctx['run'].get('rzx'), os.path.join(ctx['rundir'], 'design'))
+        png, why = playersheet.make(_notes(ctx) or '', ctx['run'].get('snapshot'), lambda k: _player_source(ctx, k), os.path.join(ctx['rundir'], 'design'))
     except Exception as e:      # noqa: BLE001 - a sketch for a question: said, never a fail
         png, why = None, '%s: %s' % (type(e).__name__, e)
     ctx['player_sheet'] = png or ''
@@ -5694,6 +5744,14 @@ def selfcheck_bulk():
         want('changed since' not in got and load(rd)['answers']['sha256'] == bulkmode.sha256_file(ans),
              'bulk A1 (A177): the owner\'s changed answers file was not recorded again by itself: ' + got)
         ctx['run'] = run = load(rd)
+        # the sheet's frames: a recording, A0's own, else the start keys and moves; unknown start keys are said
+        src = lambda keys=False, **r: _player_source(dict(ctx, run=dict(run, snapshot='x.z80', **r)), keys)      # noqa: E731
+        want(src()[0] is None and 'start keys are not known' in src()[1] and src(start_key='N')[0][0][2] == {'N'}, 'no recording: %r' % (src(start_key='N'),))
+        os.makedirs(os.path.join(rd, 'discover'), exist_ok=True)
+        open(_machine_rzx(ctx), 'w').close()
+        want(src(start_key='N')[0] == _machine_rzx(ctx) and src(rzx=ans)[0] == ans and isinstance(src(True, rzx=ans, start_key='N')[0], list),
+             'the recording is not the first source, or --keys not taken')
+        os.remove(_machine_rzx(ctx))
         # the player's colour in bulk: no key keeps dark white, the key goes into the notes; no sheet never stops it
         from nexclash import playercolour
         coloured = (plan % 'see-through').replace('- Design asks', '- Player colour: dark white\n- Player figure: not told: two figures move alike\n- Design asks')
@@ -7501,6 +7559,10 @@ def main(argv=None, stages=None):
     p.add_argument('addr', help='an address, or a range LO-HI')
     p.add_argument('count', nargs='?', type=int, default=24)
     p.add_argument('--out', '--to', dest='to', metavar='FILE', help='write the lines to this FILE (not an end address: give LO-HI)')
+    p = sub.add_parser('player', parents=[common], help='A1: frames to find the player in; with FRAME X,Y the notes line for it (free)')
+    p.add_argument('frame', nargs='?', type=int)
+    p.add_argument('point', nargs='?', metavar='X,Y')
+    p.add_argument('--keys', action='store_true', help='play the start keys and moves, not the recording')
     p = sub.add_parser('refs', parents=[common], help='every CALL, JP and 16-bit load of an address in the run\'s snapshot (free)')
     p.add_argument('addr')
     p.add_argument('--out', '--to', dest='to', metavar='FILE', help='write the lines to this FILE')
@@ -7609,7 +7671,7 @@ def main(argv=None, stages=None):
     if a.cmd == 'ownfiles':
         return cmd_ownfiles(a)
     a.dir = os.path.abspath(a.dir or os.getcwd())
-    return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis, 'refs': cmd_refs, 'stop': cmd_stop,
+    return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis, 'player': cmd_player, 'refs': cmd_refs, 'stop': cmd_stop,
             'session': cmd_session, 'report': cmd_report, 'mode': cmd_mode, 'batch-report': cmd_batch_report, 'back': cmd_back,
             'dryrun': cmd_dryrun, 'precheck': cmd_precheck}[a.cmd](a, stages)
 
