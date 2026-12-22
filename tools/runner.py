@@ -5697,7 +5697,7 @@ def selfcheck_bulk():
              and 'checklist a-h passed (a, b, c, d, e, f, g, h)' in _note_line(text, 'Look'),
              'bulk B2: an emulator-measured pace did not give the agent-judged look: %r %s' % (got, text[-300:]))
         d = json.load(open(os.path.join(rd, 'look', 'bulk_look.json'), encoding='utf-8'))    # the rule stamp's input (tools/marks.py)
-        want(list(d['not_judged']) == ['f'] and d['not_judged']['f'] and not d['items']['f'] and 'f not judged: ' in _note_line(text, 'Look'),
+        want(list(d['not_judged']) == ['f', 'h'] and all(d['not_judged'].values()) and not d['items']['f'] and 'f not judged: ' in _note_line(text, 'Look'),
              'bulk_look.json does not say what was not judged: %r' % d.get('not_judged'))
         # the same lines for a new build are not a look at it
         open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'y')
