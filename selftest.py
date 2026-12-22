@@ -1548,6 +1548,14 @@ def mkrecord_check(mkrecord):
     a rerun keeps the record's fields the SPEC does not set (an unknown one too), a failed rebuild puts the old record back (never zeroed checksums), notes keep CRLF and are not rewritten when
     nothing is added. -> failures"""
     bad = []
+    with tempfile.TemporaryDirectory() as d:             # who played: our own recorder's file is no person's by default
+        from nexclash import rzx
+        for n, who in (('own.rzx', 'nexclash'), ('fuse.rzx', 'Fuse'), ('old.rzx', 'nexclash')):
+            rzx.write_rzx(os.path.join(d, n), [(b'z', [(1, [])])], creator=who)
+        recs = [{'name': n, 'md5': n} for n in ('own.rzx', 'fuse.rzx', 'old.rzx')]
+        new = mkrecord.credit(recs, d, {'inputs': {'recordings': [{'name': 'old.rzx', 'md5': 'old.rzx', 'played_by': 'machine'}]}})
+        if new != ['own.rzx'] or [r.get('played_by') for r in recs] != ['unconfirmed', None, 'machine']:
+            bad.append('mkrecord: who played: %s %s' % (new, recs))
     with tempfile.TemporaryDirectory() as d:
         for sub in ('docs/records', 'games', 'ref'):
             os.makedirs(os.path.join(d, sub))
