@@ -51,7 +51,7 @@ verified: the game's own verify, parity and pace still decide.
 | T6 | set-up hides all 128 records | own range only |
 | T7 | no pattern written while a shown sprite uses it | upload to the front half |
 | T8 | R and IFF at every game point as the original's | no R restore, DI left |
-| T9 | kit T a figure within the budget, pace >= 0.95 | a slow kit |
+| T9 | kit T a figure within the budget, pace >= 0.96 | a slow kit |
 
 The picture test compares visible ink both ways: the original's ULA (hookdiff.ink) against the build's ULA
 with the top sprite's ink or paper over it. With an outline, ink under a sprite's edge may be hidden.

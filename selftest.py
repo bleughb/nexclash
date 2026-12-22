@@ -1578,6 +1578,11 @@ def mkrecord_check(mkrecord):
                 bad.append('mkrecord: a stale-views line failed the rebuild, or the views were not made after it: %s' % calls)
             if b'\r\n' in open(rp, 'rb').read() or os.path.getmtime(gp) != 1:
                 bad.append('mkrecord: the record was written with CRLF, or the notes were rewritten with nothing to add')
+            import marks                    # what a board result is tied to: the source files at the build, no recipe field
+            from nexclash import records as R_
+            if rec.get('built_from') != {'sources': marks.source_digest(rec, d), 'outputs': {'plain': 'a' * 32}} or not rec['built_from']['sources'] \
+                    or R_.recipe_digest(rec) != R_.recipe_digest({k: v for k, v in rec.items() if k != 'built_from'}):
+                bad.append('mkrecord: the source hash of the build is not recorded: %s' % rec.get('built_from'))
             held = dict(rec, rom_paths_known=[{'lo': 1}], zz_unknown={'kept': 1}, order=7,
                         techniques=rec['techniques'] + [{'application': 'g.pace', 'id': 't.pace', 'revision': 1}])
             json.dump(held, open(rp, 'w'), indent=1)        # fields a later step added by hand (ant_attack, mikie B2)
@@ -1875,10 +1880,13 @@ def tools_check(src, ci=False):
     workflow = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'workflow_check.py')])
     from nexclash import nextboot as _nb
     from nexclash import l2pal as _l2, hooklib as _hl, enginekit as _ek, sk as _sk, simrun as _sr
+    from nexclash import playercolour as _pc, playersheet as _ps, scenerypaint as _sp, gauntlet_art as _ga
     ci_skipped.clear()
-    bad = R.selfcheck() + R.verified_selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
+    bad = R.selfcheck() + R.verified_selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
     sc = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
     bad += [] if sc.returncode == 0 else ['stage_close selfcheck']
+    pp = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'prepush.py'), '--selfcheck'])   # the CI workflow parser + skip rules
+    bad += [] if pp.returncode == 0 else ['prepush selfcheck']
     for mode in ('--selfcheck', ''):                                      # docs/stages briefs: budget, no local path, EXIT line, commands exist
         sg = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stagecheck.py')] + ([mode] if mode else []))
         bad += [] if sg.returncode == 0 else ['stagecheck ' + (mode or 'pages')]
@@ -2040,6 +2048,12 @@ def tools_check(src, ci=False):
           'clip, outline, set-up, upload, R/IFF, cost) and each negative fails; hookdiff agrees on clip and set-up%s' % (
               'OK' if not fkb else 'FAIL', '' if not fkb else ' (%s)' % fkb[:3]))
     bad = list(bad) + fkb
+    from nexclash import joystick as _joy
+    jyb = _joy.selfcheck()
+    print('%-4s tools: joystick option on made-up games: the stub sets joystick 1 (Sinclair / Cursor / keys by core) with '
+          '50 Hz in one write, a QAOP patch passes joystick to keys with R and flags kept; wrong bit, missing site, R off '
+          'and a wrong mode are caught%s' % ('OK' if not jyb else 'FAIL', '' if not jyb else ' (%s)' % jyb[:3]))
+    bad = list(bad) + jyb
     from nexclash import survey as _survey
     hb = _survey.selfcheck()
     print('%-4s tools: survey on a snapshot from hardware it cannot model (Pentagon, +3) or a cut-short one: a one-line '

@@ -37,7 +37,8 @@ def script(prog, prof, probe, updates, seed, orig, max_frames, state=(), candida
     s = J.Script(J.start_frame(prog))
     s.var('u')
     s.start_line(prog)
-    s.start_keys(prof, orig, when='u == 0')
+    s.start_keys(prof, orig)          # by frame, never gated on the update count: a pass that runs on the title already
+    #                                   (u > 0) must not swallow the keys that leave it (preliminary_monty B2)
     s.rule(J.counters(DI_LINES if candidates is None else ()))
     if candidates is not None:                # detector pass 2: exact counts after play_from
         p0 = prof.get('play_from_orig', prof.get('play_from', 0)) if orig else prof.get('play_from', 0)
@@ -370,6 +371,12 @@ def selfcheck():
         hi, mid, z80, rom = (script(p_, prof, a, 3, 1, o, 100) for p_, a, o in (
             (nex, 0xD476, False), (nex, 0x9000, False), (prog, 0x9000, True), (nex, 0x0100, False)))
         count = 'on execute %d when (gp == 256 or mmu[%d] == gp) do\n  set u = u + 1'
+        # the start keys go by frame even when the probe already runs before them (a title loop): no `u == 0` gate on
+        # the press or the release (a press at u == 0 with its release gated off held the key for the whole run)
+        keyed = script(prog, dict(prof, start=[[20, 'r', 5]], play_from=80), 0x9000, 3, 1, True, 100)
+        if 'on frame 20 do\n  press "r"\nend' not in keyed or 'on frame 25 do\n  release "r"\nend' not in keyed \
+                or 'when u == 0' in keyed:
+            bad.append(('start keys gated on the update count', keyed[:400]))
         if ('on io_write mask 0xC002 value 0x4000 do\n  set gp = mmu[6]' not in hi or count % (0xD476, 6) not in hi
                 or 'on execute 23296 once do\n  set gp = mmu[4]' not in mid or count % (0x9000, 4) not in mid
                 or 'when (gp == 256 or mmu[4] == gp) and u == 1 do' not in mid or 'armed' in mid

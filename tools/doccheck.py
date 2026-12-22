@@ -179,6 +179,169 @@ def auto_contract():
     return out
 
 
+PAINT = ('RECOLOUR', 'recolour', 'COLOURS', 'colour_identity', 'scenery_map')   # docs/ENGINE_CONTRACT.md, sprite engines
+PAINT_LEGACY = 'docs/paint_legacy.json'     # the engines from before the rule (2026-12-22); a new engine is never added
+
+
+BEHIND = 'RULES BEHIND, accepted: a board pass tested the current build (owner 2026-12-22: flags, not blanket rebuilds; BOARD FAIL: fix it)'
+
+
+def paint_missing(names):
+    """The PAINT names an engine module (its top-level names) lacks. NO_SPRITES excuses the sprites' names, not the scenery's:
+    every game's scenery stays paintable (`scenery_map = scenerypaint.ula_map` needs nothing of the engine)."""
+    return [x for x in PAINT if x not in names and (x == 'scenery_map' or 'NO_SPRITES' not in names)]
+
+
+def paint_shape(mod, load=None):
+    """More than the names: does the engine's paint table hold anything, and does scenery_map return a map? -> (faults, not
+    judged). Run on a blank memory; a map that cannot be read there is not judged, never a fault."""
+    import importlib
+    m = (load or (lambda x: importlib.import_module('nexclash.' + x)))(mod)
+    bad, unsure = [], []
+    if not getattr(m, 'NO_SPRITES', False):
+        if not isinstance(m.RECOLOUR, dict) or not m.RECOLOUR:
+            bad.append('RECOLOUR is no table of figure types')
+        if not m.COLOURS:
+            bad.append('COLOURS is empty')
+        bad += ['%s is not a function' % x for x in ('recolour', 'colour_identity') if not callable(getattr(m, x))]
+    try:
+        got = m.scenery_map(lambda a: 0)
+        if not isinstance(got, dict) or (got.get('attrs') is None and got.get('tiles') is None):
+            bad.append('scenery_map returns no attribute or tile map')
+    except Exception as e:      # noqa: BLE001 - a game's own map may need its data
+        unsure.append('scenery_map not judged on a blank memory (%s)' % type(e).__name__)
+    return bad, unsure
+
+
+def newness(base=None, manifest=None):
+    """-> (is_new(path), base): is a file new, against the release MANIFEST or the merge base with origin/main; (None, None) with
+    neither to compare with."""
+    if manifest is None and base is None:
+        man = os.path.join(ROOT, 'MANIFEST.json')
+        if os.path.exists(man):
+            manifest = set(json.load(open(man, encoding='utf-8')).get('files', {}))
+        else:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import learncheck
+            base = learncheck.merge_base()
+            if not base:
+                return None, None
+    if manifest is not None:
+        return (lambda rel: rel not in manifest), None
+    return (lambda rel: subprocess.run(['git', 'cat-file', '-e', '%s:%s' % (base, rel)], cwd=ROOT, capture_output=True).returncode != 0), base
+
+
+def board_tested(recs, rule, is_new=None):
+    """May these records (one game's) lack a rule of 2026-12-22? Only when a board pass tested the current build of every one
+    (marks.tested_now) and its stamp does not claim the rule. A game already on main (is_new: newness()) stays accepted when a
+    later board test fails, so the fail can be recorded: the reason names it; a new game does not. -> (True, the pass) or
+    (False, why not)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import marks
+    if not recs:
+        return False, 'no record'
+    for r in recs:
+        ok, why = marks.tested_now(r)
+        if not ok and marks.tested_now(r, failed_ok=True)[0]:
+            new = is_new or newness()[0]
+            if new and not new('docs/records/%s.json' % r['name']):
+                ok, why = marks.tested_now(r, failed_ok=True)
+        if not ok:
+            return False, why
+        if rule not in marks.flags(r)['behind']:
+            return False, 'its stamp says %s is met' % rule
+    return True, why
+
+
+def paint_contract(engines=None, defs=None, legacy=None, records=None, tested=board_tested, shape=paint_shape):
+    """Painting is required (owner, 2026-12-22): a sprite engine names PAINT (a colour + pattern table per figure type a paint
+    file replaces, its identity, the scenery map for a later Layer 2 paint). A route with no sprites sets NO_SPRITES (only the
+    scenery map is asked). The engines from before the rule are listed in PAINT_LEGACY (a warning); an entry that now passes,
+    or is no engine, fails until taken off. An engine whose current build has a board pass is accepted as it was tested, shown
+    RULES BEHIND (board_tested). -> (fail {title: lines}, warn {title: lines})."""
+    if records is None:
+        from nexclash import records as R
+        records = R.all_records()
+    engines = sorted({m for m, _ in _engines()}) if engines is None else engines
+    defs = module_names() if defs is None else defs
+    if legacy is None:
+        legacy = set(json.load(open(os.path.join(ROOT, PAINT_LEGACY), encoding='utf-8'))['engines'])
+    fail, warn = collections.defaultdict(list), collections.defaultdict(list)
+    old = 0
+    for mod in engines:
+        names = defs.get(mod, set())
+        miss = paint_missing(names)
+        why = None
+        if mod not in legacy:
+            if not miss:
+                wrong, unsure = shape(mod)
+                miss = wrong
+                if unsure:
+                    warn['engine contract: painting not judged'].append('nexclash/%s.py  %s' % (mod, ', '.join(unsure)))
+            if miss:
+                ok, why = tested([r for r in records if r.get('engine') == mod], 'paint-required')
+                if ok:
+                    warn[BEHIND].append('nexclash/%s.py  paint-required (%s): %s' % (mod, ', '.join(miss), why))
+                    continue
+        if miss and mod not in legacy:
+            fail['engine contract: a sprite engine must be paintable (docs/ENGINE_CONTRACT.md; owner, 2026-12-22)'].append(
+                'nexclash/%s.py  %s  [accepted only as board-tested: %s]' % (mod, ', '.join(miss), why))
+        elif miss:
+            old += 1
+        elif mod in legacy:
+            fail['engine contract: %s entry now passes, take it off' % PAINT_LEGACY].append(mod)
+    for m in sorted(set(legacy) - set(engines)):
+        fail['engine contract: %s entry is no engine, take it off' % PAINT_LEGACY].append(m)
+    if old:
+        warn['engine contract: not yet paintable'].append('%d engines from before 2026-12-22 (%s) lack a paint name; new '
+                                                          'engines must have them' % (old, PAINT_LEGACY))
+    return fail, warn
+
+
+def paint_contract_selfcheck():
+    """Negatives: a new sprite engine with no paint table fails; a full one, a NO_SPRITES one with its scenery map, a listed
+    old one and a board-tested one (shown RULES BEHIND) pass; a listed engine that now passes, and a listed name that is no
+    engine, fail; so do names with nothing behind them."""
+    import types
+    full = set(PAINT)
+    defs = {'new': {'auto'}, 'full': full, 'none': {'NO_SPRITES'}, 'lines': {'NO_SPRITES', 'scenery_map'}, 'old': {'RECOLOUR', 'recolour'},
+            'fixed': full, 'half': {'RECOLOUR', 'recolour', 'COLOURS', 'colour_identity'}, 'board': {'auto'}, 'hollow': full}
+    good = types.SimpleNamespace(RECOLOUR={'hero': {}}, COLOURS='x', recolour=len, colour_identity=len, scenery_map=lambda p: {'attrs': b'x'})
+    mods = {'full': good, 'lines': types.SimpleNamespace(NO_SPRITES=True, scenery_map=good.scenery_map),
+            'hollow': types.SimpleNamespace(RECOLOUR={}, COLOURS=None, recolour=1, colour_identity=len, scenery_map=lambda p: None)}
+    asked = []
+    f, w = paint_contract(list(defs), defs, {'old', 'fixed', 'gone'}, [{'engine': m, 'name': m} for m in defs],
+                          lambda recs, rule: asked.append((recs[0]['name'], rule)) or (recs[0]['name'] == 'board', 'the pass'),
+                          lambda m: paint_shape(m, mods.get))
+    lines = sorted(x.split('  [')[0] for v in f.values() for x in v)
+    ok = (lines == ['fixed', 'gone', 'nexclash/half.py  scenery_map', 'nexclash/hollow.py  RECOLOUR is no table of figure types, COLOURS is '
+                    'empty, recolour is not a function, scenery_map returns no attribute or tile map',
+                    'nexclash/new.py  RECOLOUR, recolour, COLOURS, colour_identity, scenery_map', 'nexclash/none.py  scenery_map']
+          and len(w) == 2 and len(w[BEHIND]) == 1 and w[BEHIND][0].startswith('nexclash/board.py  paint-required'))
+    raises = types.SimpleNamespace(NO_SPRITES=True, scenery_map=lambda p: b''[p(0)])
+    ok = ok and paint_shape('x', {'x': raises}.get)[0] == [] and paint_shape('x', {'x': raises}.get)[1]
+    return ([] if ok else ['paint_contract self-check failed: %r %r' % (dict(f), dict(w))]) + board_tested_selfcheck()
+
+
+def board_tested_selfcheck():
+    """board_tested() on made-up records: a pass on the current build, tied by its MD5; not a fail, another build, a claimed rule."""
+    import copy
+    import marks
+    r = {'name': 'g', 'version': '1.0', 'modules': ['scenerypaint'], 'own_modules': ['scenerypaint'],
+         'outputs': {'sprites': {'file': 'g_sprites.nex', 'md5': 'a' * 32}},
+         'mark': {'history': [{'version': '1.0', 'build': 'a' * 32, 'mark': 'beta', 'earned': '2026-12-22', 'by': 'stage B2', 'evidence': {'reason': 'x'}}]}}
+    go = lambda res: marks.board(copy.deepcopy(r), 'KS3', res, '2026-12-22', write=False)
+    ok = lambda *recs, new=True: board_tested(list(recs), 'paint-required', lambda rel: new)[0]
+    passed = go('pass')
+    rebuilt = copy.deepcopy(passed)
+    rebuilt['outputs']['sprites']['md5'] = 'b' * 32
+    claims = marks.stamp(copy.deepcopy(passed), ['paint-required'], '2026-12-22', write=False)
+    got = [ok(passed), ok(r), ok(go('fail')), ok(rebuilt), ok(claims), ok(passed, r), ok()]
+    later = marks.board(copy.deepcopy(passed), 'KS3', 'fail', '2026-12-23', write=False)       # a fail after the pass
+    got += [ok(later), ok(later, new=False), ok(go('fail'), new=False), 'BOARD FAIL KS3' in board_tested([later], 'paint-required', lambda rel: False)[1]]
+    return [] if got == [True] + [False] * 7 + [True, False, True] else ['board_tested self-check failed: %r' % got]
+
+
 # Engines from before negatives_contract (2026-12-06), whose controls report another way (unit-test Counter keys, a
 # measured() count with no expected): grandfathered as AUTO_LEGACY is; a new engine is never added here.
 NEG_LEGACY = {'abu_simbel', 'alien_8', 'alien_highway', 'altered_beast', 'arc_of_yesod', 'arkanoid', 'army_moves',
@@ -301,24 +464,11 @@ def stale_stamps(records=None, base=None, manifest=None):
     be rebuilt to restamp) only WARNs, new or not. No base to compare with (no git, no manifest) -> nothing."""
     from nexclash import records as R
     recs = records if records is not None else R.all_records()
-    man = os.path.join(ROOT, 'MANIFEST.json')
     touched = set()
-    if manifest is None and base is None:
-        if os.path.exists(man):
-            import json
-            manifest = set(json.load(open(man, encoding='utf-8')).get('files', {}))
-        else:
-            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-            import learncheck
-            base = learncheck.merge_base()
-            if not base:
-                return [], []
-    if manifest is not None:
-        def is_new(rel):
-            return rel not in manifest
-    else:
-        def is_new(rel):
-            return subprocess.run(['git', 'cat-file', '-e', '%s:%s' % (base, rel)], cwd=ROOT, capture_output=True).returncode != 0
+    is_new, base = newness(base, manifest)
+    if is_new is None:
+        return [], []
+    if base:
         d = subprocess.run(['git', 'diff', '--name-only', '-z', base, '--', 'docs/records'], cwd=ROOT, capture_output=True, text=True)
         touched = set(filter(None, d.stdout.split('\0')))
     fail, warn = [], []
@@ -348,6 +498,51 @@ def stale_stamps(records=None, base=None, manifest=None):
                   '--stamp` (seconds; it fails if the outputs changed)' % (rel, (r.get('checked') or {}).get('date'), what, r['name'])
             (fail if new and not r.get('blocked') else warn).append(msg)
     return fail, warn
+
+
+# Notes written before the owner's colour rule of 2026-12-22 whose `- Default 4:` still reads the colour from the screen at
+# run time: warned until the game's next stage rewrites the line; any other note with it fails. The list only shrinks.
+COLOUR_FROZEN = ('games/action_force_2.md', 'games/b_c_bill.md', 'games/deathchase_1983_micromega_16k.md', 'games/dun_darach.md',
+                 'games/marsport.md', 'games/mikie.md', 'games/nebulus.md', 'games/ranarama.md', 'games/rex.md', 'games/zynaps.md')
+
+
+def colour_rule_notes(notes=None, frozen=COLOUR_FROZEN, records=None, tested=board_tested):
+    """games/*.md (A1 / B1 notes): a `- Default 4:` line that reads the figures' colour from the screen at run time breaks the
+    owner's rule of 2026-12-22 (one fixed colour per figure type; bulkmode.default4_problem). A game whose current build has a
+    board pass keeps its true line, shown RULES BEHIND (board_tested). -> (fail, warn, stale frozen)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import bulkmode
+    if notes is None:
+        notes = {f.replace(os.sep, '/'): open(f, encoding='utf-8').read() for f in glob.glob('games/*.md')}
+    fail, warn = [], []
+    for f, text in sorted(notes.items()):
+        p = bulkmode.default4_problem(text)
+        if p and f not in frozen:
+            if records is None:
+                from nexclash import records as R
+                records = R.all_records()
+            ok, why = tested([r for r in records if r.get('doc') == os.path.basename(f)], 'sprite-colours-fixed')
+            if ok:
+                warn.append('%s  RULES BEHIND, accepted: sprite-colours-fixed: %s' % (f, why))
+            else:
+                fail.append('%s  %s  [accepted only as board-tested: %s]' % (f, p, why))
+        elif p:
+            warn.append('%s  %s' % (f, p))
+    stale = [f for f in frozen if f in notes and not bulkmode.default4_problem(notes[f])]
+    return fail, warn, stale
+
+
+def colour_rule_selfcheck():
+    """Negatives: a new note that samples the screen fails, a frozen one warns, a fixed colour or a declared game colour passes."""
+    bad = '- Default 4: met: per frame the ink of the screen cell under the figure\n'
+    f, w, st = colour_rule_notes({'games/new.md': bad, 'games/old.md': bad, 'games/fixed.md': '- Default 4: met: one fixed '
+                                  'colour per figure type, the player dark white\n', 'games/board.md': bad, 'games/own.md': bad + '- Figure colours: '
+                                  'game: the colour byte at IX+5 changes per level\n', 'games/done.md': ''},
+                                 frozen=('games/old.md', 'games/done.md'), records=[{'doc': 'board.md'}, {'doc': 'new.md'}],
+                                 tested=lambda recs, rule: (bool(recs) and recs[0]['doc'] == 'board.md' and rule == 'sprite-colours-fixed', 'why'))
+    ok = ([x.split()[0] for x in f] == ['games/new.md'] and [x.split()[0] for x in w] == ['games/board.md', 'games/old.md']
+          and st == ['games/done.md'] and 'RULES BEHIND' in w[0])
+    return [] if ok else ['colour_rule_notes self-check failed: %r %r %r' % (f, w, st)]
 
 
 def lf_size(f):
@@ -407,6 +602,14 @@ def main():
                     warn['path does not exist'].append('%s  %s' % (loc, p))
     for k, v in engine_contract().items():
         fail[k].extend(v)
+    cf, cw, cs = colour_rule_notes()
+    key = 'notes read the figure colour from the screen (owner rule 2026-12-22, doccheck.colour_rule_notes)'
+    fail[key].extend(cf + colour_rule_selfcheck())
+    fail[key].extend('%s  fixed: remove it from doccheck.COLOUR_FROZEN' % x for x in cs)
+    if cw:
+        warn[key].extend(cw)
+    if not fail[key]:
+        del fail[key]
     for k, v in auto_contract().items():
         fail[k].extend(v)
     for k, v in copied_pins().items():
@@ -417,6 +620,13 @@ def main():
     for k, v in nf.items():
         fail[k].extend(v)
     for k, v in nw.items():
+        warn[k].extend(v)
+    pf, pw = paint_contract()
+    if paint_contract_selfcheck():
+        fail['engine contract: paint_contract self-check'].extend(paint_contract_selfcheck())
+    for k, v in pf.items():
+        fail[k].extend(v)
+    for k, v in pw.items():
         warn[k].extend(v)
     from nexclash import jnext as _jnext       # play profiles kept here name the bytes the input must change
     for f in sorted(glob.glob('docs/profiles/*.json')):

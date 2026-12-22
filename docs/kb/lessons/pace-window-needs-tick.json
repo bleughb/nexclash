@@ -42,7 +42,9 @@
   "frame wrap",
   "hlib_pace_tick",
   "hold",
-  "lost frame"
+  "lost frame",
+  "stack frame",
+  "stateless"
  ],
  "review": "source-checked",
  "as_of": "0.1.7",

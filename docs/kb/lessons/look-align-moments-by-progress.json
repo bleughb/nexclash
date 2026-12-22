@@ -1,0 +1,32 @@
+{
+ "id": "lesson.look-align-moments-by-progress",
+ "kind": "pitfall",
+ "claim": "A bulk look moment out of step puts the build's figures over bare scenery. Align moments by pass count and nearest screen; depth votes only where the original shows a figure (not XOR); another room is not comparable, never a pass.",
+ "limit": "Alignment searches a 20th of the frames; a longer drift is not comparable. Builds that keep their figures on the ULA give item d no votes.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Batch run 2026-12-22: depth faults from a wire under two birds and from an XOR ball over a line; a blinking pill colour failing f; random rooms compared; a 6-frame offset in a fighting game. Item f now counts the sprites and aligned scenery, leaving out cells that blink in the original.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "look",
+  "out of step",
+  "not comparable",
+  "depth vote",
+  "item f",
+  "blink",
+  "bulk look"
+ ],
+ "enforced_by": [
+  "tools/bulkmode.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

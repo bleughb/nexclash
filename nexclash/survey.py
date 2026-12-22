@@ -1287,6 +1287,11 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     pf = surveypred.facts(js['measured'])
     say('- Play facts (nexclash.surveypred.facts: pace, tape, xor, back buffer; a fact not shown is not '
         'measured): %s.' % ('; '.join('%s %s' % kv for kv in sorted(pf.items())) or 'none shown'))
+    from . import seethrough
+    st = seethrough.from_survey(js['measured'], routines) if rz else []
+    js['see_through'] = {'verdict': seethrough.verdict(st)[0] if rz else None, 'figures': [f.as_dict() for f in st]}
+    say(seethrough.line(st) + ' Copy this line into the Patch plan (A1).' if rz else
+        '%s not measured (no recording: the counts need play).' % seethrough.NOTE_KEY)
     for sc_, mine, game, theirs, role in known[:6]:
         say('- Known code: %s resembles %s %s in docs/kb/games/%s.json (%.2f)%s - read games/%s.md before designing.'
             % (_h(mine), _h(theirs), ('(%s)' % role) if role else '', game, sc_, '' if sc_ < 1 else ' = same code', game))

@@ -196,8 +196,11 @@ def main(argv, run=subprocess.run):
         prior = json.loads(before) if before else None
     except ValueError:
         prior = None
+    sys.path[:0] = [x for x in (ROOT, os.path.dirname(os.path.abspath(__file__))) if x not in sys.path]
+    import marks
     rec = carry(prior, record(spec, snap, recs))    # before the rebuild: a carried `pin` or `rework` can change the build
     write_json(p, rec)                           # zeroed checksums for one rebuild only: put back below if it fails
+    source = marks.source_digest(rec, ROOT)      # before the build: an edit while it runs is not this build's
     out = run([py, 'selftest.py', ref, '--game', spec['name']], cwd=ROOT, capture_output=True,
               text=True).stdout       # the caller's environment: selftest's own access rules apply
     seeded = re.compile(r'FAIL %s rebuild (\S+) \(got ([0-9a-f]{32})\)' % re.escape(spec['name']))
@@ -214,6 +217,10 @@ def main(argv, run=subprocess.run):
             '\n'.join(other)[:3000], '\nno output for %s' % missing if missing else ''))
     for k, f in spec['outputs'].items():
         rec['outputs'][k]['md5'] = got[f]
+    mark = rec.pop('mark', None)
+    rec['built_from'] = dict(marks.built_from(rec, ROOT), sources=source)      # what a board result is tied to (tools/marks.py)
+    if mark is not None:
+        rec['mark'] = mark                       # the last field (marks.save)
     if spec.get('result'):
         sprites = rec['outputs'].get('sprites', next(iter(rec['outputs'].values())))['md5'][:8]
         rec['results'] = keep_results(prior, [dict(spec['result'], status='pass', build=sprites)])

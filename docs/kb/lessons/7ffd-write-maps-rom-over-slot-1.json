@@ -33,6 +33,12 @@
    "text": "Renegade III 1.1's pen pages in slot 1: a converter that mapped once per page passed every recording (the lockstep verifier never interrupts a hook); now each read maps the page, copies and checks a byte the ROM does not hold, retrying; a unit case injects the 7FFD writes.",
    "quote": "The interrupt routine writes 7FFD every frame, putting the ROM back in slots 0-1",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/preliminary_monty.md",
+   "text": "Preliminary Monty: the IM 2 handler writes 7FFD every frame with interrupts on; the hooks (alt ROM, slot 1) map their state page at slot 4, which the handler never touches (survey isr_slots), so no hook needs DI; graphics the game keeps in slot 4 are read with its page mapped back per line.",
+   "quote": "the state page went to slot 4, which the handler never touches",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

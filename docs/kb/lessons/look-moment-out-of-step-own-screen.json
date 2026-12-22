@@ -8,6 +8,12 @@
    "game": "notes",
    "text": "2026-12-21: original frame 1601 against build frame 1841 after a random-in-wait-loop shift; the flagged figure covered 1.00 of the build's own figure ink and 0.00 of the original's.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/rebelstar.md",
+   "text": "Whole-tile opaque 16x16 unit sprites on a game with random unit placement: ink pixels 1.00 over the build's own unit tile, paper pixels 1.00 clear, but 0.22-0.40 of all pixels inked, so item e failed them until the share counted ink pixels only.",
+   "quote": "each sat exactly on its own unit tile",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

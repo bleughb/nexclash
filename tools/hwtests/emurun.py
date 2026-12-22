@@ -26,6 +26,9 @@ import sys
 import time
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from nexclash.jnext import run_locked  # noqa: E402  ($NEXCLASH_JNEXT_LOCK: one emulator at a time; unset: none)
+
 DONE_ADDR = 0x7FFF
 DONE_VAL = 0xA5
 PRG_FLAGS = 0x6500 + 18         # nxsuite/defs.asm PRGB + PRG_FLAGS
@@ -60,10 +63,10 @@ def run_jnext(a, d):
     cfg = os.path.join(d, 'jnext-config')
     os.makedirs(cfg, exist_ok=True)
     with open(os.path.join(d, 'emulator.log'), 'w') as log:
-        r = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, cwd=d,
-                           env=dict(os.environ, JNEXT_CONFIG_DIR=cfg), timeout=a.timeout * 4 + 120)
+        rc = run_locked('jnext nxsuite', cmd, stdout=log, stderr=subprocess.STDOUT, cwd=d,
+                        env=dict(os.environ, JNEXT_CONFIG_DIR=cfg), timeout=a.timeout * 4 + 120)
     txt = open(os.path.join(d, 'emulator.log'), errors='replace').read()
-    return 'done' if 'NXDONE' in txt else 'timeout or exit %s' % r.returncode
+    return 'done' if 'NXDONE' in txt else 'timeout or exit %s' % rc
 
 
 # ---------------------------------------------------------------- CSpect (its own MCP server over HTTP)

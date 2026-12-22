@@ -24,12 +24,12 @@ the whole run all the same:
      not line up and no cause is found). Parks with the evidence; never waved through.
 3. Re-sync: the original's game state (memory 0x4000-0xFFFF but the build's own bytes, game-visible registers) is copied into
    the build at that pass, and strict comparison carries on to the next pass: a later fault is still caught.
-4. Pace over the strict windows: original T / build T summed over the windows (each starts from equal state), so a life or a
+4. Pace over the strict windows: original T / build T summed over the windows (each starts from equal state; not the lead before the first pass), so a life or a
    room lost after a timing divergence never counts as slowness.
 
 Not modelled (as pacerun): contention, DMA time, 128K (refused). A re-sync copies the original's screen too: a build that keeps
 figures off the ULA shows the original's figure pixels until its next redraw. Exit 0 PASS (no divergence, or timing only), 1 FAULT,
-2 PARK (unknown).
+2 PARK (unknown), 3 no pass in the window (not measured).
 """
 import argparse
 import copy
@@ -465,31 +465,37 @@ def own_bytes(om, cm, extra=(), gap=4):
 
 
 def check(om, cm, at, frames, own_extra=(), spare=None, progress=None, root_notes=8):
-    """Both machines from their start (equal game state but the build's own bytes) to `frames` of the original.
-    -> report dict."""
+    """Both machines from their start (equal game state but the build's own bytes) to `frames` of the original counted from its
+    first pass, which may take LEAD_CAP frames (the start keys, an intro; seen: a 1934-frame start against a window of 1500 gave
+    0 passes and PASS). The strict-window pace leaves out the stretch before that pass. -> report dict; 0 passes: UNMEASURED."""
     own = own_bytes(om, cm, own_extra)
     ov0, cv0 = om.view(), cm.view()
     cm.build_code = set(own)                       # run as hook code while the build's: game writes and equal values end it
     same0 = {a for a in own if ov0[a - GAME] == cv0[a - GAME]}     # gap bytes equal at boot: only a game write ends them
     first, regs = state_diff(om, cm, own)
-    res = {'passes': 0, 'divergences': [], 'win_o': 0, 'win_c': 0, 'own': len(own), 'start_regs': regs, 'frames': frames}
+    res = {'passes': 0, 'divergences': [], 'win_o': 0, 'win_c': 0, 'own': len(own), 'start_regs': regs, 'frames': frames,
+           'first': None}
     if first is not None or regs:
         resync(om, cm, own)
         res['divergences'].append({'pass': 0, 'frame': 0, 'cls': UNKNOWN if regs else TIMING,
                                    'why': 'the build starts with registers %s different' % '/'.join(regs) if regs else 'start'})
     rm = spare
     roots = {}
-    while om.frame < frames:
+    end = None                                     # the original's frame the window ends at, known from the first pass
+    while end is None or om.frame < end:
         so, sc = om.save(), cm.save()
         own_s, code_s = set(own), set(cm.build_code)    # the build's bytes at the window start (a traced re-run starts there)
         t_o, t_c = om.time(), cm.time()
-        if not om.go(at, frames + 1):
+        if not om.go(at, (om.frame + pacerun.LEAD_CAP if end is None else end) + 1):
             break
+        lead, end = end is None, om.frame + frames if end is None else end
+        if lead:
+            res['first'] = om.frame
         win = om.frame - so[4]
         ok = cm.go(at, cm.frame + max(4 * win, win + STALL))
         res['passes'] += 1
         if progress and res['passes'] % 100 == 0:
-            progress('divergence: pass %d, frame %d of %d, %d divergence(s)' % (res['passes'], om.frame, frames,
+            progress('divergence: pass %d, frame %d of %d, %d divergence(s)' % (res['passes'], om.frame, end,
                                                                                 len(res['divergences'])))
         d = {'pass': res['passes'], 'frame': om.frame, 'frame_build': cm.frame}
         if not ok:
@@ -500,8 +506,9 @@ def check(om, cm, at, frames, own_extra=(), spare=None, progress=None, root_note
         if cm.ports.dma:
             res['dma'] = True                       # DMA transfers are not modelled: memory would differ for no reason
             break
-        res['win_o'] += om.time() - t_o
-        res['win_c'] += cm.time() - t_c
+        if not lead:
+            res['win_o'] += om.time() - t_o
+            res['win_c'] += cm.time() - t_c
         first, regs = state_diff(om, cm, own, prune=same0)
         if first is None and not regs:
             continue
@@ -519,16 +526,20 @@ def check(om, cm, at, frames, own_extra=(), spare=None, progress=None, root_note
         key = first if first is not None else tuple(regs)
         roots[key] = roots.get(key, 0) + 1
         if got['cls'] == TIMING and roots[key] == 1 and len([x for x in res['divergences'] if x.get('root')]) < root_notes:
-            d['root'] = timing_root(om, so, at, frames + 1, first, regs, tc)
+            d['root'] = timing_root(om, so, at, end + 1, first, regs, tc)
             om.restore(o_final)
         res['divergences'].append(d)
         resync(om, cm, own)
     res['recur'] = sorted(((n, k) for k, n in roots.items()), key=lambda x: -x[0])[:5]
     res['ratio'] = res['win_o'] / res['win_c'] if res['win_c'] else None
     cls = [d['cls'] for d in res['divergences']]
-    res['verdict'] = ('UNMEASURED' if res.get('dma') else 'FAULT' if FAULT in cls else 'PARK' if UNKNOWN in cls else 'PASS')
+    res['verdict'] = ('UNMEASURED' if res.get('dma') or not res['passes'] else 'FAULT' if FAULT in cls else 'PARK' if UNKNOWN in cls else 'PASS')
     res['frames_o'], res['frames_c'] = om.frame, cm.frame
     return res
+
+
+NO_PASS = ('Divergence check: NOT MEASURED: the original never ran the pass address in %d frames, so nothing was compared (not a pass). '
+           'Name code the game runs once a game update, and the keys that start play (`- Pace pass:`, `- Pace start:`)')
 
 
 def lines(res, horizon=None):
@@ -537,8 +548,9 @@ def lines(res, horizon=None):
     by = {}
     for d in ds:
         by[d['cls']] = by.get(d['cls'], 0) + 1
-    out.append('Divergence: %d passes in %d frames of the original; %d divergence(s)%s; the build\'s own bytes %d'
-               % (res['passes'], res['frames_o'], len(ds), ''.join(', %s %d' % kv for kv in sorted(by.items())), res['own']))
+    first = res.get('first') or 0
+    out.append('Divergence: %d passes in %d frames of the original%s; %d divergence(s)%s; the build\'s own bytes %d'
+               % (res['passes'], res['frames_o'] - first, ' from its first pass (frame %d)' % first if first else '', len(ds), ''.join(', %s %d' % kv for kv in sorted(by.items())), res['own']))
     if res['ratio'] is not None:
         out.append('  pace over the strict windows (each from equal state): %.3f (original T / build T)' % res['ratio'])
     if ds:
@@ -556,6 +568,9 @@ def lines(res, horizon=None):
                    % ', '.join('%d %s' % (n, ('0x%04X' % k) if isinstance(k, int) else '/'.join(k)) for n, k in res['recur']))
     if horizon:
         out.append('  ' + horizon)
+    if res['verdict'] == 'UNMEASURED' and not res.get('dma'):
+        out.append(NO_PASS % res['frames_o'])
+        return out
     if res['verdict'] == 'UNMEASURED':
         out.append('Divergence check: not measured: the build starts the DMA at frame %d (DMA transfers are not modelled)'
                    % res['frames_o'])
@@ -621,6 +636,7 @@ def _game(rng_page=0xA0, rom_read=False, attr_read=False):
                           0xC9]
     mem[0x9000:0x9101] = [0x91] * 0x101
     mem[0x9191:0x919D] = [0xF5, 0x3E, 0x01, 0x32, 0x01, 0x93, 0xF1, 0xFB, 0xED, 0x4D]
+    mem[0x8E00:0x8E08] = [0x06, 40, 0x76, 0x10, 0xFD, 0xC3, 0x00, 0x80]       # a title: LD B,40 : HALT : DJNZ the HALT : JP loop
     mem[0xA000:0xA010] = [(i * 37 + 11) & 0xFF for i in range(16)]
     assert mem[wait + 7] == 0x28
     return mem
@@ -641,11 +657,11 @@ def _hook(delay, rfix, clobber=False, stray=False, paint=False):
     return h
 
 
-def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, **hk):
+def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=False, **hk):
     """(original Machine, build Machine, spare original) for a synthetic game and hook."""
     from skoolkit.simulator import Simulator
     from .sk import _rw_simulator
-    regs = {'PC': 0x8000, 'SP': 0xFF00, 'I': 0x90, 'R': 0x23}
+    regs = {'PC': 0x8E00 if title else 0x8000, 'SP': 0xFF00, 'I': 0x90, 'R': 0x23}
     rw = _rw_simulator()
     mk = lambda mem, cls: cls(tap_memory(mem), dict(regs))
 
@@ -711,6 +727,22 @@ def selfcheck():
             bad.append('divergence selfcheck %s: failed but not as a hook side effect' % name)
         elif want == 'PASS' and res['ratio'] is not None and not 0.98 <= res['ratio'] <= 1.02:
             bad.append('divergence selfcheck %s: strict-window pace %.3f' % (name, res['ratio']))
+    # the window starts at the first pass: a start longer than the window is still compared (a fault is found); no pass at all
+    # is not measured, never PASS
+    for name, kw, at, first, want in (('late first pass', {}, 0x8000, 40, 'PASS'),
+                                      ('late first pass, clobbered register', {'clobber': True}, 0x8000, 40, 'FAULT'),
+                                      ('no pass', {}, 0xB000, 0, 'UNMEASURED')):
+        ms = _pair(title=True, **kw)
+        cap, pacerun.LEAD_CAP = pacerun.LEAD_CAP, 60
+        try:
+            res = check(ms[0], ms[1], at, 12, spare=ms[2])
+        finally:
+            pacerun.LEAD_CAP = cap
+        said = lines(res)[-1]
+        if res['verdict'] != want or (res['first'] or 0) < first or (want == 'UNMEASURED') != ('NOT MEASURED' in said) \
+                or want == 'PASS' and res['passes'] < 8:
+            bad.append('divergence selfcheck %s: %s, first pass at %s, %d passes: %s' % (name, res['verdict'], res['first'],
+                                                                                       res['passes'], said))
     # a pass stops only with the game's own page at ADDR's slot (avalon B2: the check stopped inside hook page code at the
     # `Pace pass` address and called its registers a hook side effect); negative: with the game's page there, the same
     # code still stops (the game loop's pass and the hook's three runs: 4 a frame)
@@ -738,7 +770,7 @@ def main(argv=None):
     ap.add_argument('z80', nargs='?')
     ap.add_argument('nex', nargs='?')
     ap.add_argument('--at', type=pacerun.addr, help='the pass address (as pacerun: code the game runs once a game update)')
-    ap.add_argument('--frames', type=int, default=pacerun.FRAMES, help='frames of the original (default %d)' % pacerun.FRAMES)
+    ap.add_argument('--frames', type=int, default=pacerun.FRAMES, help='frames of the original from its first pass (default %d)' % pacerun.FRAMES)
     ap.add_argument('--keys', help='keys held after the start keys, comma separated (default %s)' % pacerun.KEYS)
     ap.add_argument('--start', default='', help="keys that start the game (as pacerun)")
     ap.add_argument('--own', action='append', default=[], help='game-memory range the build owns at run time, A-B (repeatable)')
@@ -766,7 +798,7 @@ def main(argv=None):
     res = check(om, cm, a.at, a.frames, own, spare=rm, progress=lambda s: print(s, flush=True))
     if res['verdict'] == 'UNMEASURED':
         print('\n'.join(lines(res)))
-        return 0
+        return 0 if res.get('dma') else 3
     hz = None
     if a.rzx and a.verified is not None:
         from .simrun import rzx_frames

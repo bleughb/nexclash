@@ -4,11 +4,16 @@
     python tools/marks.py list [--counts]                    every record's shown mark (none: '-')
     python tools/marks.py history GAME                       the game's versions and the mark each earned
     python tools/marks.py derive [GAME ...] [--write] [--force]   the first marks and history from the records' evidence
-    python tools/marks.py set GAME MARK [--version V --who W --date D --machine M --frames N --reach TEXT --note TEXT]
+    python tools/marks.py set GAME MARK [--version V --build MD5 --who W --date D --machine M --frames N --reach TEXT --note TEXT]
     python tools/marks.py version GAME V [--build MD5 --note TEXT]   a new release in the history (the mark carries forward)
     python tools/marks.py demote GAME --reason TEXT --proof TEXT [--version V]   a proven regression in release V
-    python tools/marks.py release GAME --beta [--pr N] [--apply]  the beta release after B2 (the default since 2026-12-21)
-    python tools/marks.py labels [--apply] [--repo OWNER/NAME]    the `mark: X` label (the shown mark) on each game's PR
+    python tools/marks.py release GAME --beta [--pr N] [--apply]  the beta release of a build that passed B2 (nothing is written
+                                                              without --apply)
+    python tools/marks.py labels [--apply] [--repo OWNER/NAME]    the `mark: X` label (the shown mark; none with BOARD FAIL)
+    python tools/marks.py rules                               the rule register (tools/build_rules.json)
+    python tools/marks.py stamp GAME --rules ID,ID | --run FOLDER [--date D]   the rules the current build was shown to meet
+    python tools/marks.py board GAME --board NAME --result pass|fail [--output ROLE | --build MD5] [--date D --who W --note TEXT]
+    python tools/marks.py flags [GAME ...] [--behind] [--rule ID] [--slow] [--board] [--limit N] [--json]   one line per game
     python tools/marks.py --selfcheck                         synthetic records only, no game data
 
 The marks, highest first:
@@ -18,8 +23,10 @@ The marks, highest first:
   bronze  a brief test by a person: who, date
   beta    passed the stages up to B2, not B3: the reason
 Each record's "mark" keeps a history: per version its date, build checksum, a note of what changed and the mark that
-version earned with its evidence. The game shows the highest mark any version earned, with that version ("bronze
-(earned on v1.0)"); a new release carries it forward and does not restart at beta. It drops only on a proven
+version earned with its evidence. A build is its default .nex MD5 (a variant's stands in the entry's "builds"): another
+build under the same version number is a new entry and inherits nothing. The game shows the highest mark any version
+earned, with that version ("bronze (earned on v1.0)", ", an earlier build" when the version was rebuilt since); a new
+release carries it forward and does not restart at beta. It drops only on a proven
 regression: a fault in a newer release than the marked one, shown by a failing check or a dated owner or player report
 (`demote --proof`). Then beta, with the proof, until a recheck of a release with the fix (a B3 pass, or `set`). A
 human mark (bronze, gold) never drops: the fault is listed with it (owner 2026-12-21). A fault in the marked build
@@ -33,9 +40,26 @@ owner-dated play or check notes in status.hardware -> bronze, on the version a n
 "(to be fixed)" there is listed as a known fault, not a regression. It never derives gold (only `set`, from the
 owner's own words). Without --write it changes nothing; with it, only records with no mark or a derived one are
 written (--force: every one).
+
+Rule flags (owner 2026-12-22: "this needs to scale for 100's of games, so, flags are needed"). tools/build_rules.json
+lists the standing defaults that change builds, one line each (id, date, text, shown_by: the check that shows it). mark.rules
+is the build stamp: a B2 pass stamps the rules its run showed met (ids), with the build checksum and the date, and says why
+of the others (not_met, na: not applicable, not_judged); no stamp, or one for another build, is built under no rules. mark.board holds board results, each tied to the tested .nex MD5 and, for one of the record's
+outputs, its name (`--output enhanced`); a pass is bronze for the version whose history holds that MD5, and for none when
+no version does. `flags` reads only the records (no emulator): RULES BEHIND (ids not shown met, "(not judged)" where
+no check looked), PACE BELOW MINIMUM (a build carried below it), HW PASS (a
+board pass on the current default build), NEEDS BOARD TEST (a board result on an earlier build or on a variant only),
+BOARD FAIL (the latest result of any current output on any board is a fail: only a later pass of that build on the same board
+clears it), HW UNTIED (a hardware note with no build checksum). Flags only report: nothing rebuilds.
+While BOARD FAIL stands the history keeps the earned mark, but no place shows it alone: STATUS, `list` and `release` say BOARD
+FAIL beside it, and where only the word fits (verified.json, the label, a .nxc's `mark=`) it is left out.
+A board result holds the hash of the source files that made the build (`built_from`, by mkrecord; an older record: "source at
+the build not recorded"). doccheck accepts a board-tested game while its files are those; a later fail warns once it is on main.
 """
 import argparse
+import contextlib
 import datetime
+import io
 import json
 import os
 import re
@@ -45,6 +69,10 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MARKS = ('beta', 'bronze', 'silver', 'gold')                       # lowest first
 HUMAN = ('bronze', 'gold')                      # a person's play: never demoted, its faults are listed
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+from nexclash.boardmark import board_latest, board_say, outputs_of  # noqa: E402
+
 BY = ('derive', 'set', 'stage B2', 'stage B3', 'demote')
 LABEL = 'mark: %s'
 LABEL_COLOURS = {'beta': 'c5def5', 'bronze': 'cd7f32', 'silver': 'c0c0c0', 'gold': 'ffd700'}
@@ -113,6 +141,11 @@ def level(rec):
     return (rec.get('mark') or {}).get('mark')
 
 
+def public(rec):
+    """The mark where only the bare word fits (the PR label): None while a board test of the build failed (board_say)."""
+    return None if board_say(rec, 'fail') else level(rec)
+
+
 def rank(m):
     return MARKS.index(m) if m in MARKS else -1
 
@@ -125,32 +158,72 @@ def cell(rec):
 
 
 def current_version(rec):
-    """The version of the record's own build: its `version`, else 1.0."""
-    return str(rec.get('version') or '1.0')
+    """The version of the record's own build: its `version`, else the latest version the history ties to that build, else 1.0."""
+    if rec.get('version'):
+        return str(rec['version'])
+    cur = build_of(rec.get('outputs'))
+    return next((h['version'] for h in reversed((rec.get('mark') or {}).get('history', [])) if cur and h.get('build') == cur), '1.0')
 
 
 def build_of(outputs):
-    o = outputs or {}
-    x = o.get('sprites') or next(iter(o.values()), None) or {}
-    return x.get('md5') if isinstance(x, dict) else None
+    """The MD5 that names a build: its default output's."""
+    return next(iter(outputs_of(outputs).values()), None)
+
+
+def role_of(outputs, build):
+    """The output (sprites, enhanced, ...) whose MD5 is build, any output -> role or None."""
+    return next((k for k, x in (outputs or {}).items() if build and isinstance(x, dict) and x.get('md5') == build), None)
+
+
+def default_roles(outputs):
+    """The outputs a board result speaks for the default build on: `sprites` and the same build with the tape's loading
+    screen (the same file name + _loading). A record with no `sprites` output does not say which is its default: all."""
+    got = outputs_of(outputs)
+    if 'sprites' not in got:
+        return set(got)
+    stem = lambda k: re.sub(r'\.nex$', '', outputs[k].get('file') or k)
+    return {k for k in got if k == 'sprites' or stem(k) == stem('sprites') + '_loading'}
+
+
+def holds(e, build):
+    """Does history entry e hold this .nex MD5 (its default build, or a variant of it)?"""
+    return bool(build) and (e.get('build') == build or build in (e.get('builds') or {}).values())
 
 
 def vkey(v):
     return [int(p) if p.isdigit() else -1 for p in re.split(r'\.', str(v))]
 
 
-def entry(m, version, build=None, note=None, date=None):
-    """The history entry of version (made when missing, in version order) -> the entry."""
+def same_build(e, build, builds):
+    """Is history entry e this build? Its default MD5 and every variant both know must agree; an entry that earned a mark
+    with no MD5 on record is not (what was tested is unknown)."""
+    if not build:
+        return True
+    if not e.get('build'):
+        return not e.get('mark')
+    return e['build'] == build and all((builds or {}).get(k, v) == v for k, v in (e.get('builds') or {}).items())
+
+
+def entry(m, version, build=None, note=None, date=None, builds=None):
+    """The history entry of version and build (made when missing, in version order) -> the entry. Another build under the
+    same version number is a new entry after the old one: it does not take over what that one earned."""
     h = m.setdefault('history', [])
-    e = next((x for x in h if x['version'] == version), None)
+    mine = [x for x in h if x['version'] == version]
+    e = next((x for x in reversed(mine) if same_build(x, build, builds)), None)
+    builds = {k: v for k, v in (builds or {}).items() if v != build}      # the variants, beside the default build
     if e is None:
-        e = {'version': version, 'date': date, 'build': build, 'note': note or 'not recorded'}
+        e = {'version': version, 'date': date, 'build': build,
+             'note': note or ('rebuilt under the same version number' if mine else 'not recorded')}
+        if builds:
+            e['builds'] = builds
         h.append(e)
         h.sort(key=lambda x: vkey(x['version']))
     else:
         for k, v in (('build', build), ('date', date)):
             if v and not e.get(k):
                 e[k] = v
+        if builds:
+            e['builds'] = dict(e.get('builds') or {}, **builds)
     return e
 
 
@@ -159,10 +232,11 @@ def versions(rec):
     and a numbered version (the earned marks come later)."""
     m = {}
     st = rec.get('verified') or rec.get('checked') or {}
-    entry(m, current_version(rec), build_of(rec.get('outputs')), "the record's own build", st.get('date'))
+    entry(m, str(rec.get('version') or '1.0'), build_of(rec.get('outputs')), "the record's own build", st.get('date'))
     for x in rec.get('rework', []):
         if x.get('outputs') and re.match(r'\d+(\.\d+)*\Z', str(x.get('version', ''))):
-            e = entry(m, str(x['version']), build_of(x['outputs']), 'rework %s' % x['name'])
+            e = next((h for h in m['history'] if h['version'] == str(x['version'])), None) or entry(
+                m, str(x['version']), build_of(x['outputs']), 'rework %s' % x['name'])
             if e['note'] == 'not recorded':
                 e['note'] = 'rework %s' % x['name']
             elif x['name'] not in e['note']:
@@ -171,12 +245,12 @@ def versions(rec):
 
 
 def best(m):
-    """The entry whose mark the game shows: the highest earned, the latest version of those. None: no mark earned."""
+    """The entry whose mark the game shows: the highest earned, the latest version (and build) of those. None: none earned."""
     earned = [e for e in m.get('history', []) if e.get('mark') in MARKS]
     if not earned:
         return None
     top = max(rank(e['mark']) for e in earned)
-    return max((e for e in earned if rank(e['mark']) == top), key=lambda e: vkey(e['version']))
+    return max((e for e in reversed(earned) if rank(e['mark']) == top), key=lambda e: vkey(e['version']))
 
 
 def refresh(m):
@@ -194,15 +268,21 @@ def refresh(m):
         m.update(mark=e['mark'], version=e['version'], date=e.get('earned'), by=e.get('by'), evidence=e.get('evidence'))
         if e.get('mark_note'):
             m['note'] = e['mark_note']
-    order = ('mark', 'version', 'date', 'by', 'evidence', 'note', 'uncertain', 'fault', 'faults_fixed', 'history')
+    order = ('mark', 'version', 'date', 'by', 'evidence', 'note', 'uncertain', 'fault', 'faults_fixed', 'rules', 'board', 'history')
     return dict(sorted(m.items(), key=lambda kv: order.index(kv[0]) if kv[0] in order else len(order)))
 
 
-def earn(m, version, mark, evidence, by, when, mark_note=None, build=None, note=None):
-    """Version earns mark (never lower than what that version already earned) -> True when it changed."""
-    e = entry(m, version, build, note)
+def earn(m, version, mark, evidence, by, when, mark_note=None, build=None, note=None, builds=None):
+    """Version (this build of it) earns mark, never lower than what it already earned -> True when it changed."""
+    return grade(entry(m, version, build, note, builds=builds), mark, evidence, by, when, mark_note)
+
+
+def grade(e, mark, evidence, by, when, mark_note=None):
     if rank(e.get('mark')) >= rank(mark):
         return False
+    ran = stage_run(e)
+    if ran:                                     # a board pass over a B2 pass: the pass stays on record
+        e['passed'] = ran
     e.update(mark=mark, earned=when, by=by, evidence=evidence)
     e.pop('mark_note', None)
     if mark_note:
@@ -210,8 +290,15 @@ def earn(m, version, mark, evidence, by, when, mark_note=None, build=None, note=
     return True
 
 
-def problems(rec):
-    """What is wrong with a record's mark: [] for none or a well-formed one."""
+def stage_run(e):
+    """The runner's B2 or B3 pass a history entry holds ("B2 2026-12-22"), None without one. An old `release` wrote another reason."""
+    if e.get('by') == 'stage B3' or e.get('by') == 'stage B2' and str((e.get('evidence') or {}).get('reason')).startswith('B2 passed'):
+        return '%s %s' % (e['by'][6:], e.get('earned'))
+    return e.get('passed')
+
+
+def problems(rec, reg=None):
+    """What is wrong with a record's mark: [] for none or a well-formed one (reg: the rule register, default the file)."""
     m = rec.get('mark')
     if m is None:
         return []
@@ -234,9 +321,12 @@ def problems(rec):
             bad.append('%s: v%s: a %s mark needs evidence %s' % (n, e['version'], e['mark'], ', '.join(miss)))
         if e['mark'] == 'gold' and e.get('by') != 'set':
             bad.append('%s: v%s: gold only by `set`, from the owner\'s own words' % (n, e['version']))
+        if (e.get('evidence') or {}).get('build') and not holds(e, e['evidence']['build']):
+            bad.append('%s: v%s: its mark was earned on build %s, not on this entry\'s' % (n, e['version'], e['evidence']['build'][:8]))
     f = m.get('fault')
     if f and not (f.get('proof') and f.get('version') and f.get('reason')):
         bad.append('%s: a demotion needs its proof, the version and the reason' % n)
+    bad += stamp_problems(n, m, reg)
     want = refresh(json.loads(json.dumps(m)))
     if any(want.get(k) != m.get(k) for k in ('mark', 'version')):
         bad.append('%s: the shown mark %s v%s is not the history\'s %s v%s' % (n, m.get('mark'), m.get('version'),
@@ -293,7 +383,7 @@ def derive(rec, when=None):
     if fp and re.match(r'B3\b', nx):
         unc.append('a finish proof, but B3 is still open (status.next)')
     whole = bool(v) and (fp or (WHOLE.search(sw) and PASSED.search(sw)))
-    m, cur = versions(rec), current_version(rec)
+    m, cur = versions(rec), str(rec.get('version') or '1.0')
     if unc:
         m['uncertain'] = '; '.join(unc)
     if whole and not unc:
@@ -322,7 +412,8 @@ def put(rec, mark, root=ROOT, write=True):
 
 def shown(rec):
     m = rec.get('mark') or {}
-    return '%s (earned on v%s)' % (m['mark'], m['version']) if m.get('mark') else 'none'
+    fail = board_say(rec, 'fail')
+    return ('%s (earned on v%s)' % (m['mark'], m['version']) if m.get('mark') else 'none') + (', BOARD FAIL ' + fail if fail else '')
 
 
 def recheck(m, version, when):
@@ -333,10 +424,11 @@ def recheck(m, version, when):
         m.pop('fault')
 
 
-def stage_passed(root, slug, stage, when=None):
+def stage_passed(root, slug, stage, when=None, reg=None, facts=None):
     """The runner after a stage passes: the current version earns beta (B2) or silver (B3, also the recheck that clears
     a regression found up to that version). The shown mark is the highest of any version: a new release carries it
-    forward. -> one line for the PASS text."""
+    forward. A B2 pass also stamps the build with the rules the run showed met (judge_rules(facts); no facts: none), the
+    others with why (mark.rules). -> the lines for the PASS text."""
     if stage not in ('B2', 'B3'):
         return ''
     rec = load(slug, root)
@@ -344,14 +436,18 @@ def stage_passed(root, slug, stage, when=None):
         return 'MARK: none set (no docs/records/%s.json)' % slug
     when, ver = when or today(), current_version(rec)
     m = json.loads(json.dumps(rec.get('mark') or {}))
-    build = build_of(rec.get('outputs'))
+    build, builds = build_of(rec.get('outputs')), outputs_of(rec.get('outputs'))
     if stage == 'B2':
-        earn(m, ver, 'beta', {'reason': 'B2 passed; B3 (the optional upgrade to silver) not run'}, 'stage B2', when, build=build)
+        earn(m, ver, 'beta', {'reason': 'B2 passed; B3 (the optional upgrade to silver) not run'}, 'stage B2', when, build=build, builds=builds)
+        m['rules'] = dict(judge_rules(facts, build, when, reg), b2=when)
     else:
-        earn(m, ver, 'silver', silver_evidence(rec), 'stage B3', when, None if rec.get('finish_proof') else NO_FINISH_PROOF, build)
+        earn(m, ver, 'silver', silver_evidence(rec), 'stage B3', when, None if rec.get('finish_proof') else NO_FINISH_PROOF, build,
+             builds=builds)
         recheck(m, ver, when)
+    credit(m)
     put(rec, m, root)
-    return 'MARK: %s; v%s passed %s (docs/records/%s.json)' % (shown(rec), ver, stage, slug)
+    return 'MARK: %s; v%s passed %s (docs/records/%s.json)%s' % (shown(rec), ver, stage, slug, (
+        ''.join('\n' + t for t in rule_lines(m['rules'])) if stage == 'B2' else ''))
 
 
 def demote(rec, reason, proof, version=None, when=None, root=ROOT, write=True):
@@ -360,12 +456,13 @@ def demote(rec, reason, proof, version=None, when=None, root=ROOT, write=True):
     earlier one (that is a fault of the marked build, not a regression: `set` a lower mark there if it must go)."""
     m = json.loads(json.dumps(rec.get('mark') or {})) or versions(rec)
     version = version or current_version(rec)
-    e = best(m)
+    e, build = best(m), build_of(rec.get('outputs')) if version == current_version(rec) else None
     if not proof or not reason:
         raise ValueError('a demotion needs --proof (a failing check, or a dated owner or player report) and --reason')
-    if e and vkey(version) <= vkey(e['version']):
+    rebuilt = e and version == e['version'] and build and e.get('build') and build != e['build']   # a later build, same number
+    if e and vkey(version) <= vkey(e['version']) and not rebuilt:
         raise ValueError('v%s is not newer than v%s, which earned %s: not a regression' % (version, e['version'], e['mark']))
-    entry(m, version, note='the release with the fault')
+    entry(m, version, build, 'the release with the fault')
     m['fault'] = {'reason': reason, 'proof': proof, 'version': version, 'date': when or today(),
                   'over': '%s on v%s' % (e['mark'], e['version']) if e else 'none'}
     return put(rec, m, root, write)
@@ -380,7 +477,8 @@ def set_mark(rec, mark, a, root=ROOT, write=True):
     ver = getattr(a, 'version', None) or current_version(rec)
     when = getattr(a, 'date', None) or today()
     note = getattr(a, 'note', None) or (NO_FINISH_PROOF if mark == 'silver' and not rec.get('finish_proof') else None)
-    earn(m, ver, mark, ev, 'set', when, note)
+    build = getattr(a, 'build', None) or (build_of(rec.get('outputs')) if ver == current_version(rec) else None)
+    earn(m, ver, mark, ev, 'set', when, note, build)
     recheck(m, ver, when)
     bad = problems(dict(rec, mark=refresh(m)))
     if bad:
@@ -392,7 +490,486 @@ def add_version(rec, version, build=None, note=None, root=ROOT, write=True):
     """A new release in the history: it earns nothing yet and the shown mark carries forward."""
     m = json.loads(json.dumps(rec.get('mark') or {})) or versions(rec)
     entry(m, version, build, note)
+    credit(m)                                   # a board pass recorded before its build was known
     return put(rec, m, root, write)
+
+
+# ------------------------------------------------------------------------------------------- rule flags
+
+RULES_FILE = os.path.join(ROOT, 'tools', 'build_rules.json')
+RULE_ID = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
+RESULTS = ('pass', 'fail')
+HW_FLAGS = ('HW PASS', 'NEEDS BOARD TEST', 'BOARD FAIL', 'HW UNTIED', 'NO BOARD TEST')
+_REG = {}
+
+
+def register(path=RULES_FILE):
+    """The rule register: [{id, date, text}] in file order (adding a rule is one line there). Refused: a malformed or
+    repeated id, a date not YYYY-MM-DD, no text."""
+    if path not in _REG:
+        reg = json.load(open(path, encoding='utf-8'))
+        seen = set()
+        for r in reg:
+            if not RULE_ID.fullmatch(str(r.get('id', ''))) or r['id'] in seen:
+                raise ValueError('%s: rule id %r malformed or repeated' % (path, r.get('id')))
+            if not DATE.fullmatch(str(r.get('date', ''))) or not r.get('text'):
+                raise ValueError('%s: rule %s needs a date YYYY-MM-DD and a text' % (path, r['id']))
+            seen.add(r['id'])
+        _REG[path] = reg
+    return _REG[path]
+
+
+def in_force(reg=None, when=None):
+    """The rule ids dated on or before `when` (default today), in register order."""
+    reg, when = register() if reg is None else reg, when or today()
+    return [r['id'] for r in reg if r['date'] <= when]
+
+
+WHY_KEYS = ('not_met', 'na', 'not_judged')      # beside `ids` (shown met): {rule id: reason}
+PACE_RULE = 'pace-min-096'
+
+
+def b2_facts(rundir, notes, run=None, root=ROOT, engine=None):
+    """What a passing B2 run knows, for judge_rules(): the look's own file, the notes, the pace builds, the engine's names and
+    the build's options."""
+    out = os.path.join(rundir, 'out')
+    look, toggles = None, set()
+    try:
+        p = os.path.join(rundir, 'look', 'bulk_look.json')
+        look = dict(json.load(open(p, encoding='utf-8')), when=datetime.date.fromtimestamp(os.path.getmtime(p)).isoformat())
+    except (OSError, ValueError, TypeError):
+        pass
+    for f in sorted(os.listdir(out)) if os.path.isdir(out) else ():
+        if f.endswith('_outputs.json'):
+            try:
+                toggles |= set(json.load(open(os.path.join(out, f), encoding='utf-8')).get('toggles') or {})
+            except (OSError, ValueError, AttributeError):
+                pass
+    import bulkmode
+    built = [f for f in sorted(os.listdir(out)) if f.endswith('_sprites.nex')] if os.path.isdir(out) else []
+    pace, src = bulkmode._pace(rundir), 'simulator'                  # single mode has no bulk look to hold it
+    if pace is None:
+        pace, src = bulkmode.emu_read(rundir)[0], 'emulator'
+    measured = {'md5': bulkmode._md5(os.path.join(out, built[0])) if built else None, 'pace': pace, 'pace_source': src}
+    return {'look': look, 'pace': measured, 'notes': notes or '', 'pace_builds': len(((run or {}).get('pace_fix') or {}).get('builds') or []),
+            'toggles': toggles, 'names': engine_names(engine, root)}
+
+
+def engine_names(engine, root=ROOT):
+    """The top-level names of the engine's module, None when it cannot be read."""
+    import ast
+    try:
+        t = ast.parse(open(os.path.join(root, 'nexclash', '%s.py' % engine), encoding='utf-8').read())
+    except (OSError, SyntaxError):
+        return None
+    got = set()
+    for n in t.body:
+        got |= ({n.name} if isinstance(n, (ast.FunctionDef, ast.ClassDef)) else
+                {x.id for x in n.targets if isinstance(x, ast.Name)} if isinstance(n, ast.Assign) else
+                {(a.asname or a.name).split('.')[0] for a in n.names} if isinstance(n, (ast.Import, ast.ImportFrom)) else set())
+    return got
+
+
+def judge_rules(facts, build, when, reg=None):
+    """mark.rules of a build after its B2 pass: `ids` the rules the run showed met; `not_met`, `na` (not applicable) and
+    `not_judged` say why for the others in force, by each rule's `shown_by` in the register. A rule with no `shown_by`, or a
+    check that did not look, is not judged, never met. facts: b2_facts(), None: nothing is judged."""
+    reg = register() if reg is None else reg
+    live = [r for r in reg if r['date'] <= when]
+    st = dict({'ids': [], 'build': build, 'date': when}, **{k: {} for k in WHY_KEYS})
+    for r in live:
+        kind, why = _judge(r, facts, build) if facts else ('not_judged', 'the run gave no measurements')
+        if kind == 'met':
+            st['ids'].append(r['id'])
+        else:
+            st[kind][r['id']] = why
+    look = (facts or {}).get('look') or {}
+    if look.get('md5') == build:
+        st['look_open'] = look_open(look)
+    look = _paced(facts or {}, build)
+    if look.get('md5') == build and look.get('pace') is not None:
+        st['pace'] = round(look['pace'], 4)
+    return {k: v for k, v in st.items() if v or k not in WHY_KEYS}
+
+
+def look_open(look):
+    """{checklist letter: why} of what the measured look could not judge (bulk_look.json)."""
+    said = '\n'.join(look.get('lines') or [])
+    got = {k: 'not in the look\'s report' for k, v in (look.get('items') or {}).items() if v is None}
+    got.update((k, 'could not judge') for k in re.findall(r'\b([a-z]) not judged', ''.join(re.findall(r'LOOK CHECKLIST:.*', said))))
+    got.update((k, str(v)[:160]) for k, v in (look.get('not_judged') or {}).items())
+    return dict(sorted(got.items()))
+
+
+def run_passed_b2(run, build):
+    """Did the run in this folder pass B2 with this very build? -> (the date, '') or (None, why not)."""
+    import hashlib
+    try:
+        when = (json.load(open(os.path.join(run, 'RUN.json'), encoding='utf-8')).get('passed') or {}).get('B2')
+    except (OSError, ValueError, AttributeError):
+        return None, 'no readable RUN.json in %s' % run
+    if not when:
+        return None, 'the run in %s has no B2 pass' % run
+    late = datetime.datetime.strptime(when, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc).timestamp()
+    try:                                        # the measured look says which build passed; else the build file, unless newer
+        md5 = [json.load(open(os.path.join(run, 'look', 'bulk_look.json'), encoding='utf-8')).get('md5')]
+    except (OSError, ValueError, AttributeError):
+        out = os.path.join(run, 'out')
+        files = [os.path.join(out, f) for f in (os.listdir(out) if os.path.isdir(out) else ()) if f.endswith('.nex')]
+        md5 = [hashlib.md5(open(f, 'rb').read()).hexdigest() for f in files if os.path.getmtime(f) <= late]
+    if not build or build not in md5:
+        return None, 'the run in %s passed B2 with another build (%s; this record\'s is %s)' % (
+            run, ', '.join(str(x)[:8] for x in md5) or 'none left from before the pass', str(build)[:8])
+    return when[:10], ''
+
+
+def _paced(f, build):
+    """Where this build's pace stands: its look's file, else the run's own meters (single mode); {} when neither is of it."""
+    return next((m for m in (f.get('look'), f.get('pace')) if m and m.get('md5') == build and m.get('pace') is not None), {})
+
+
+def _judge(rule, f, build):
+    """One rule against a B2 run's facts -> ('met' | 'not_met' | 'na' | 'not_judged', why)."""
+    sys.path[:0] = [p for p in (ROOT, os.path.join(ROOT, 'tools')) if p not in sys.path]
+    import bulkmode
+    from nexclash import figoutline, playercolour, seethrough
+    how, _, letters = (rule.get('shown_by') or '').partition(' ')
+    notes, look, rid = f['notes'], f.get('look'), rule['id']
+    if how == 'paint':
+        import doccheck
+        if f.get('names') is None:
+            return 'not_judged', 'the engine module was not read'
+        miss = doccheck.paint_missing(f['names'])
+        return ('not_met', 'the engine lacks ' + ', '.join(miss)) if miss else ('met', '')
+    if how not in ('look', 'pace', 'outline', 'options', 'player'):
+        return 'not_judged', 'no check reports this rule'
+    if how != 'pace' and bulkmode.no_sprite_route(notes):
+        return 'na', 'a route with no sprites'
+    if how == 'pace' and _paced(f, build):
+        look = _paced(f, build)
+    if how in ('look', 'pace', 'player') and not (how == 'player' and playercolour.setting(notes)[0] == 'none'):
+        if not look:
+            return 'not_judged', 'no measured look (the owner\'s own look, or none)'
+        if look.get('md5') != build:
+            return 'not_judged', 'the measured look was of another build (%s)' % str(look.get('md5'))[:8]
+    if how == 'pace':
+        p, src = look.get('pace'), look.get('pace_source') or 'source not recorded'
+        if p is None:
+            return 'not_judged', 'the pace was not measured'
+        if p < bulkmode.PACE_MIN:
+            return 'not_met', 'pace %.4f (%s) is below %.2f%s' % (p, src, bulkmode.PACE_MIN, ', carried after %d builds of faster hooks'
+                                                                  % f['pace_builds'] if f.get('pace_builds') else '')
+        return 'met', ''
+    if how == 'player':                 # no tool knows which figure is the player: only the owner's look confirms its colour
+        if playercolour.setting(notes)[0] == 'none':
+            return 'na', 'no player figure (notes)'
+        import runner
+        seen = bulkmode.owner_look(notes, runner.approved_ok)
+        if seen and look.get('when') and seen[:10] >= look['when']:      # an older one was of an earlier build
+            return ('not_met', 'the owner\'s look failed') if bulkmode.owner_look_failed(seen) else ('met', '')
+        return 'not_judged', look.get('player_colour') or 'the look has no result for the player\'s colour'
+    see = bulkmode.see_through_setting(notes)[0]
+    if how == 'options':
+        word, _ = seethrough.setting(notes)
+        if word == 'no':
+            return 'na', 'the original has no see-through effect (notes)'
+        if word != 'yes':
+            return 'not_judged', 'the notes do not say whether the original has a see-through effect (`%s`)' % seethrough.NOTE_KEY
+        why = seethrough.option_problem(notes, f.get('toggles'))
+        return ('not_met', 'no `%s` option' % seethrough.MENU) if why else ('met', '')
+    line = figoutline.setting(notes)[0]
+    if how == 'outline':
+        if line is None:
+            return 'not_judged', 'the notes have no `%s` line' % figoutline.NOTE_KEY
+        if line == 'none':
+            return 'not_met', 'declared: no outline by default (`%s none`)' % figoutline.NOTE_KEY
+        return ('met', '') if figoutline.MENU in (f.get('toggles') or ()) else ('not_met', 'no `%s` option' % figoutline.MENU)
+    # the look's checklist items
+    if rid == 'outline-1px-4way' and line == 'none':
+        return 'na', 'no outline in the default build'
+    if see and rid == 'sprites-solid-depth':
+        return 'not_met', 'declared: the default build is see-through as the original (`- See-through: yes`)'
+    if see and rid == 'figure-holes-see-through':
+        return 'na', 'the default build is see-through'
+    if rid == 'sprite-colours-fixed':
+        why = bulkmode.default4_problem(notes)
+        if why:
+            return 'not_met', why.split(': owner rule')[0]
+        if bulkmode.figure_colours_kind(notes) == 'game' and not bulkmode.figure_colours_names(notes):     # else look item f judges the rest
+            return 'not_judged', 'the notes say the game sets its figures\' colours and name no figure (`- Figure colours: game: <figure>: <evidence>`)'
+    if rid == 'items-no-attr-squares' and bulkmode.attribute_squares_setting(notes)[0]:
+        return 'not_met', 'declared: `- Attribute squares: kept`'
+    side = 'outline' if rid == 'outline-1px-4way' else 'body'            # item c holds both rules: each answers for its own
+    mine = lambda k, t: k != 'c' or bulkmode.c_part(t) in (side, 'both')  # noqa: E731
+    got = [(k, (look.get('items') or {}).get(k)) for k in letters.split()]
+    for k, t in got:
+        t = [x for x in t or () if mine(k, x)]
+        if t:
+            return 'not_met', 'look item %s: %s' % (k, t[0][:160])
+    for k, t in got:
+        # `unsure` also has what an item with a fault could not judge: that fault may be the other rule's
+        open_ = ((look.get('unsure') if t else None) or look.get('not_judged') or {}).get(k) or ''
+        open_ = '; '.join(x for x in open_.split('; ') if mine(k, x))
+        if t is None or open_:
+            return 'not_judged', 'look item %s: %s' % (k, open_ or 'not in the look\'s report')
+        if not (look.get('not_judged') or {}).get(k) and re.search(r'LOOK CHECKLIST:.*\b%s not judged' % k, '\n'.join(look.get('lines') or [])):
+            return 'not_judged', 'look item %s could not judge' % k
+    return 'met', ''
+
+
+def rule_lines(st):
+    """A stamp in words, one line per group, for the PASS text and the release text."""
+    out = ['RULES: %d shown met%s' % (len(st.get('ids') or []), ': ' + ', '.join(st['ids']) if st.get('ids') else '')]
+    for k, word in zip(WHY_KEYS, ('NOT MET', 'not applicable', 'not judged')):
+        out += ['RULES %s: %s: %s' % (word, i, why) for i, why in (st.get(k) or {}).items()]
+    return out
+
+
+def stamp_problems(n, m, reg=None):
+    """A malformed mark.rules (an unknown rule id included) or mark.board entry -> [problem]."""
+    ids, bad = {r['id'] for r in (register() if reg is None else reg)}, []
+    st = m.get('rules')
+    if st is not None:
+        if not isinstance(st, dict) or not isinstance(st.get('ids'), list) or not DATE.fullmatch(str(st.get('date', ''))):
+            bad.append('%s: mark.rules needs ids (a list), build and date' % n)
+        else:
+            unknown = [i for i in list(st['ids']) + [x for k in WHY_KEYS for x in st.get(k) or {}] if i not in ids]
+            if unknown:
+                bad.append('%s: mark.rules names unknown rule id(s) %s (tools/build_rules.json)' % (n, ', '.join(map(str, unknown))))
+    for b in m.get('board') or []:
+        if (not isinstance(b, dict) or b.get('result') not in RESULTS or not b.get('board') or not b.get('build')
+                or not DATE.fullmatch(str(b.get('date', '')))):
+            bad.append('%s: a mark.board entry needs build (the .nex MD5), board, date and result pass|fail: %r' % (n, b))
+    return bad
+
+
+def stamp(rec, ids=None, when=None, reg=None, root=ROOT, write=True, run=None):
+    """Stamp the record's current build with the rule ids it was shown to meet: named by hand (refused: none, or an unknown
+    one), or read from the folder of its B2 run (run: judge_rules(); a look at another build judges nothing)."""
+    reg = register() if reg is None else reg
+    when = when or today()
+    if run:
+        notes = os.path.join(root, 'games', rec.get('doc') or '')
+        state = os.path.join(run, 'RUN.json')
+        facts = b2_facts(run, open(notes, encoding='utf-8').read() if os.path.isfile(notes) else '',
+                         json.load(open(state, encoding='utf-8')) if os.path.isfile(state) else None, root, rec.get('engine'))
+        m = json.loads(json.dumps(rec.get('mark') or {})) or derive(rec, when)[0]
+        m['rules'] = judge_rules(facts, build_of(rec.get('outputs')), when, reg)
+        passed = run_passed_b2(run, build_of(rec.get('outputs')))[0]
+        if passed:
+            m['rules']['b2'] = passed
+        return put(rec, m, root, write)
+    if not ids:
+        raise ValueError('name the rules this build was shown to meet: --rules ID,ID, or --run FOLDER (its B2 run)')
+    ids = list(ids)
+    known = [r['id'] for r in reg]
+    unknown = [i for i in ids if i not in known]
+    if unknown:
+        raise ValueError('unknown rule id(s) %s (tools/build_rules.json: %s)' % (', '.join(unknown), ', '.join(known)))
+    m = json.loads(json.dumps(rec.get('mark') or {})) or derive(rec, when)[0]
+    m['rules'] = {'ids': [i for i in known if i in ids], 'build': build_of(rec.get('outputs')), 'date': when, 'by': 'hand',
+                  'not_judged': {i: 'not named in the hand stamp' for i in in_force(reg, when) if i not in ids}}
+    return put(rec, m, root, write)
+
+
+def credit(m):
+    """Each board pass earns bronze (a person's brief test) for the version whose history holds the tested .nex MD5, the
+    latest such; a pass on a build no version holds stays listed in mark.board and credits none."""
+    for b in m.get('board') or []:
+        e = next((h for h in reversed(m.get('history', [])) if holds(h, b['build'])), None)
+        if e and b['result'] == 'pass':
+            grade(e, 'bronze', dict({'who': b.get('who', 'owner'), 'date': b['date'], 'machine': b['board'], 'build': b['build']},
+                                    **({'output': b['output']} if b.get('output') else {})), 'set', b['date'])
+
+
+def tie(rec, build=None, output=None):
+    """The .nex a board result is about -> (MD5, the record's output of that MD5 or None). Neither given: the default
+    build, refused where the record does not say which output that is."""
+    outs = rec.get('outputs') or {}
+    if output:
+        got = (outs.get(output) or {}).get('md5')
+        if not got or (build and build != got):
+            raise ValueError('--output %s: %s' % (output, 'not the build given with --build' if got else
+                                                 'the record has %s' % (', '.join(outs) or 'no outputs')))
+        return got, output
+    if not build:
+        got = outputs_of(outs)
+        if not got:
+            raise ValueError('the record has no build checksum (outputs) and no --build was given')
+        if len(set(got.values())) > 1 and 'sprites' not in got:
+            raise ValueError('which build was tested? give --output %s (or --build MD5)' % '|'.join(got))
+        build = next(iter(got.values()))
+    return build, role_of(outs, build)
+
+
+def board(rec, name, result, when=None, who='owner', build=None, note=None, root=ROOT, write=True, output=None):
+    """A board result, tied to the .nex MD5 that was tested (default: the current default build; output: another of the
+    record's outputs). A pass is also a person's brief test: bronze for the version that holds that build, no other."""
+    if result not in RESULTS or not name:
+        raise ValueError('a board result needs --board and --result pass|fail')
+    when = when or today()
+    build, role = tie(rec, build, output)
+    if role is None and not re.fullmatch(r'[0-9a-f]{32}', build):
+        raise ValueError('--build needs the whole .nex MD5 (32 hex digits), not %r' % build)
+    m = json.loads(json.dumps(rec.get('mark') or {})) or derive(rec, when)[0]
+    e = {'build': build, 'board': name, 'date': when, 'result': result, 'who': who}
+    outs = outputs_of(rec.get('outputs'))
+    if role:
+        e['output'] = role
+    if role in outs:                            # what tested_now() holds the board pass to
+        e['builds'] = outs                      # the files that made it: as they were at the build, where that is on record
+        e['sources'], known = built_source(rec, root)
+        if not known:
+            e['sources_from'] = NOT_RECORDED
+    if note:
+        e['note'] = note
+    key = lambda x: tuple(x.get(k) for k in ('build', 'board', 'date', 'result'))
+    m['board'] = [x for x in m.get('board') or [] if key(x) != key(e)] + [e]      # the same result again replaces it
+    m['board'].sort(key=lambda x: x['date'])
+    if role in outs:                            # a build of the current version: its history entry holds it
+        entry(m, current_version(rec), build_of(rec.get('outputs')), builds=outs)
+    for x in rec.get('rework', []):             # or of a numbered rework, which keeps its own outputs
+        if not role and x.get('version') and build in outputs_of(x.get('outputs')).values():
+            entry(m, str(x['version']), build_of(x['outputs']), 'rework %s' % x.get('name', '?'), builds=outputs_of(x['outputs']))
+    credit(m)
+    return put(rec, m, root, write)
+
+
+def source_digest(rec, root=ROOT):
+    """One hash of the game's own files (nexclash.records.own: engine, hooks, profile, sites), not the shared toolkit's."""
+    import hashlib
+    sys.path.insert(0, ROOT) if ROOT not in sys.path else None
+    from nexclash import records
+    if not rec.get('modules'):
+        return None
+    got = records.hashes(sorted(records.own(rec) - set(records.PSEUDO)), root)
+    return hashlib.sha256(json.dumps(got, sort_keys=True).encode()).hexdigest()[:16]
+
+
+NOT_RECORDED = 'source at the build not recorded'
+
+
+def built_from(rec, root=ROOT):
+    """The record field `built_from` (tools/mkrecord.py): the hash of the game's own files a build was made from, with its
+    outputs. Not a recipe field: it changes no digest and makes no stamp stale."""
+    return {'sources': source_digest(rec, root), 'outputs': outputs_of(rec.get('outputs'))}
+
+
+def built_source(rec, root=ROOT):
+    """The hash of the game's own files that made the recorded outputs -> (hash, known). From `built_from` while it names these
+    outputs; the files as they are now when the last rebuild check (the `checked` stamp, the same MD5s) read exactly those;
+    else (an older record) the files as they are now, known False: taken as it is, and said (NOT_RECORDED)."""
+    now, b = source_digest(rec, root), rec.get('built_from') or {}
+    deps = (rec.get('checked') or {}).get('deps') or {}
+    from nexclash import records
+    mine = records.hashes(sorted(records.own(rec) - set(records.PSEUDO)), root) if rec.get('modules') else {}
+    if mine and all(deps.get(k) == v for k, v in mine.items()) and deps.get('recipe') == records.recipe_digest(rec):
+        return now, True
+    if b.get('sources') and b.get('outputs') == outputs_of(rec.get('outputs')):
+        return b['sources'], True
+    return now, False
+
+
+def tested_now(rec, root=ROOT, failed_ok=False):
+    """Did a board pass test exactly the build the record holds? -> (True, "board pass ...") or (False, why not). No board's
+    latest result may be a fail (failed_ok: a pass is enough, the fail is said), every output a player gets must be the one of
+    that day (a rebuilt .nex, a variant included, is untested) and the game's own files those that made it (else a rebuild
+    not yet recorded, or an edit after the tested build)."""
+    f = flags(rec)
+    outs, lead = outputs_of(rec.get('outputs')), default_roles(rec.get('outputs'))
+    passes = [x for x in (rec.get('mark') or {}).get('board') or [] if x['result'] == 'pass' and x['build'] in {outs[k] for k in lead}]
+    if not passes or not (f['hw'] == 'HW PASS' or (failed_ok and f['hw'] == 'BOARD FAIL')):
+        return False, 'no board pass on the current build (%s)' % f['hw']
+    b = passes[-1]
+    if b.get('builds') != outs:
+        return False, 'an output was rebuilt or added since the board pass of %s' % b['date']
+    if not b.get('sources') or b['sources'] != source_digest(rec, root):
+        return False, 'the game\'s own files are not those of the build in the board pass of %s' % b['date']
+    return True, '%sboard pass %s %s on build %s%s' % ('BOARD FAIL %s; ' % f['why'] if f['hw'] == 'BOARD FAIL' else '', b['board'], b['date'],
+                                                       b['build'][:8], ' (%s)' % b['sources_from'] if b.get('sources_from') else '')
+
+
+def board_note(rec, root=ROOT):
+    """One line on what the last board result was tied to and credited."""
+    m = rec.get('mark') or {}
+    b = m['board'][-1]
+    e = next((h for h in reversed(m.get('history', [])) if holds(h, b['build'])), None)
+    src = '; ' + b['sources_from'] if b.get('sources_from') else ''
+    if b.get('sources') and not src and b['sources'] != source_digest(rec, root):
+        src = '; the game\'s own files changed after this build: the result is the .nex\'s, not theirs'
+    return 'board: %s on build %s%s: %s' % (b['result'], b['build'][:8], ' (%s)' % b['output'] if b.get('output') else '', (
+        'v%s' % e['version'] if e else 'a build no player gets: no version credited' if b.get('output') else
+        'not in the version history: no version credited (`version GAME V --build MD5` names it)')) + src
+
+
+def flags(rec, reg=None):
+    """The rule and hardware flags of a record, from its fields only -> {build, behind, stamped, hw, why}."""
+    reg = register() if reg is None else reg
+    m, cur = rec.get('mark') or {}, build_of(rec.get('outputs'))
+    st = m.get('rules') or {}
+    stamped = bool(st) and st.get('build') == cur
+    have = set(st.get('ids') or []) | set(st.get('na') or {}) if stamped else set()
+    behind = [r['id'] for r in reg if r['id'] not in have]
+    why_not = dict(st.get('not_judged') or {}, **(st.get('not_met') or {})) if stamped else {}
+    unjudged = [i for i in behind if stamped and i in (st.get('not_judged') or {})]
+    slow = why_not.get(PACE_RULE) if stamped and PACE_RULE in (st.get('not_met') or {}) else None
+    tests = m.get('board') or []
+    outs, lead = outputs_of(rec.get('outputs')), default_roles(rec.get('outputs'))
+    last = board_latest(rec)                                        # {(output, board): the latest result there}
+    hw_note = (rec.get('status') or {}).get('evidence', {}).get('hardware', {}).get('level') == 'played on hardware' or human(rec)
+    if board_say(rec, 'fail'):                                      # on any board, of any output of this build
+        hw, why = 'BOARD FAIL', board_say(rec, 'fail')
+    elif any(k in lead for k, _ in last):
+        hw, why = 'HW PASS', board_say(rec, 'pass')
+    elif last:                                                      # only a variant: it says nothing on the default build
+        hw, why = 'NEEDS BOARD TEST', 'passed only on ' + board_say(rec, 'pass')
+    elif tests:
+        b = tests[-1]
+        hw, why = 'NEEDS BOARD TEST', 'last board %s %s %s on build %s' % (b['result'], b['board'], b['date'], str(b['build'])[:8])
+    elif hw_note:
+        hw, why = 'HW UNTIED', 'a hardware note, no build MD5: `board` ties one'
+    else:
+        hw, why = 'NO BOARD TEST', ''
+    return {'build': cur, 'behind': behind, 'reasons': why_not, 'not_judged': unjudged, 'pace_low': slow, 'pace': st.get('pace') if stamped else None,
+            'stamped': stamped, 'hw': hw, 'why': why,
+            'stale_stamp': bool(st) and not stamped}
+
+
+def flag_line(name, f, total):
+    if not f['behind']:
+        rules = 'rules ok'
+    elif not f['stamped']:
+        rules = 'RULES BEHIND: all %d (%s)' % (total, 'stamp is for another build' if f['stale_stamp'] else 'unstamped')
+    else:
+        rules = 'RULES BEHIND: ' + ', '.join(i + (' (not judged)' if i in f['not_judged'] else '') for i in f['behind'])
+    if f['pace_low']:
+        rules = 'PACE BELOW MINIMUM%s; ' % (' %.4f' % f['pace'] if f['pace'] is not None else '') + rules
+    return '%-40s %-16s %s%s' % (name, f['hw'], rules, ' [%s]' % f['why'] if f['why'] and f['hw'] != 'NO BOARD TEST' else '')
+
+
+def cmd_flags(a, recs=None, reg=None, out=print):
+    """One line per game, then the counts; --behind / --rule ID / --board pick, --limit N takes a batch."""
+    reg = register() if reg is None else reg
+    if a.rule and a.rule not in [r['id'] for r in reg]:
+        out('flags: unknown rule id %s' % a.rule)
+        return 2
+    recs = [r for r in (all_records() if recs is None else recs) if not a.games or r['name'] in a.games]
+    rows = [(r['name'], flags(r, reg)) for r in recs]
+    pick = [(n, f) for n, f in rows if (not a.behind or f['behind']) and (not getattr(a, 'slow', False) or f['pace_low']) and (not a.rule or a.rule in f['behind'])
+            and (not a.board or f['hw'] == 'NEEDS BOARD TEST')]
+    if a.limit:
+        pick = pick[:a.limit]
+    if a.json:
+        out(json.dumps([dict(f, name=n) for n, f in pick], indent=1))
+        return 0
+    for n, f in pick:
+        out(flag_line(n, f, len(reg)))
+    count = lambda k: sum(1 for _, f in rows if f['hw'] == k)
+    out('flags: %d game(s), %d shown; rules behind %d (unstamped %d); pace below minimum %d; %s' % (
+        len(rows), len(pick), sum(1 for _, f in rows if f['behind']), sum(1 for _, f in rows if not f['stamped']),
+        sum(1 for _, f in rows if f['pace_low']),
+        ', '.join('%s %d' % (k, count(k)) for k in HW_FLAGS)))
+    return 0
 
 
 # ------------------------------------------------------------------------------------------- GitHub labels
@@ -435,18 +1012,19 @@ def game_prs(recs, prs):
 
 
 def label_plan(recs, prs):
-    """[(PR number, record, label to add, labels to take off)] for the PRs whose mark label is missing or wrong."""
+    """[(PR number, record, label to add or None (a board fail), labels to take off)] for the PRs whose mark label is missing or wrong."""
     found, unclear = game_prs(recs, prs)
     by = {r['name']: r for r in recs}
     plan = []
     for n, p in sorted(found.items(), key=lambda kv: kv[1]['number']):
-        m = level(by[n])
-        if not m:
+        if not level(by[n]):
             continue
+        m = public(by[n])                       # None: a board fail, no label (an old one comes off)
+        lab = LABEL % m if m else None
         have = [x['name'] for x in p.get('labels', [])]
-        off = [x for x in have if x.startswith('mark: ') and x != LABEL % m]
-        if LABEL % m not in have or off:
-            plan.append((p['number'], n, LABEL % m, off))
+        off = [x for x in have if x.startswith('mark: ') and x != lab]
+        if (lab and lab not in have) or off:
+            plan.append((p['number'], n, lab, off))
     return plan, unclear
 
 
@@ -463,9 +1041,9 @@ def cmd_labels(a):
                          '--json', 'number,headRefName,title,labels']))
     plan, unclear = label_plan(all_records(), prs)
     for num, n, lab, off in plan:
-        print('%s #%d %s: %s%s' % ('APPLY' if a.apply else 'would label', num, n, lab, ' (off: %s)' % ', '.join(off) if off else ''))
+        print('%s #%d %s: %s%s' % ('APPLY' if a.apply else 'would label', num, n, lab or 'no mark label (BOARD FAIL)', ' (off: %s)' % ', '.join(off) if off else ''))
         if a.apply:
-            gh(['pr', 'edit', str(num), '-R', repo, '--add-label', lab] + sum((['--remove-label', x] for x in off), []))
+            gh(['pr', 'edit', str(num), '-R', repo] + (['--add-label', lab] if lab else []) + sum((['--remove-label', x] for x in off), []))
     print('labels: %d PR(s) %s; %d branch(es) not matched to one game: %s' % (
         len(plan), 'labelled' if a.apply else 'to label (dry run: --apply)', len(unclear), ', '.join(unclear[:20]) or '-'))
     return 0
@@ -476,8 +1054,8 @@ def cmd_labels(a):
 def release_steps(slug):
     return ['1 stage close for B2 and the lessons into the shared files: python tools/stage_close.py %s --stage B2 --note "..." '
             '(its doccheck and learncheck pass)' % slug,
-            '2 the game PR on nexclash (record, notes, engine; the version and its mark in docs/records/%s.json) and the game\'s reference files '
-            'on specnext' % slug,
+            '2 the game PR on nexclash (record, notes, engine; the version and its mark in docs/records/%s.json; main merged in and '
+            'python tools/prepush.py passing before the push) and the game\'s reference files on specnext' % slug,
             '3 the label (the shown mark: the highest any version earned): python tools/marks.py release %s --beta --pr N --apply' % slug,
             'B3 is optional: the upgrade to silver, gated on the owner\'s look, run later in bulk']
 
@@ -494,6 +1072,40 @@ def _views():
     return records.views()
 
 
+def b2_proof(rec):
+    """What shows that this record's own build passed B2: (what, '') or (None, what is missing and how to get it). The notes' B2
+    line is no proof: it stays when the game is built again."""
+    build, m = build_of(rec.get('outputs')), rec.get('mark') or {}
+    st = m.get('rules') or {}
+    if not build:
+        return None, 'the record holds no build'
+    if st.get('build') == build and st.get('b2'):
+        return 'the B2 stamp of this build (%s)' % st['b2'], ''
+    for e in m.get('history') or []:            # before the stamps: the runner's own entry
+        if e.get('build') == build and stage_run(e):
+            return 'the runner\'s pass of this build (%s)' % stage_run(e), ''
+    if board_say(rec, 'pass') and not board_say(rec, 'fail'):
+        return 'a board pass of this build (%s); no B2 pass of it on record: say so in the PR' % board_say(rec, 'pass'), ''
+    was = sorted({str(e['build'])[:8] for e in m.get('history') or [] if e.get('by') == 'stage B2' and e.get('build') not in (None, build)})
+    return None, ('nothing shows that build %s passed B2%s.\n  The run folder that passed B2 with this build: python tools/marks.py stamp %s '
+                  '--run FOLDER, then release again.\n  No such folder (built again since, or never run): pass B2 with this build first '
+                  '(python tools/runner.py check B2); it writes the stamp.' % (
+                      build[:8], ' (B2 passed with %s)' % ', '.join(was) if was else '', rec.get('name')))
+
+
+def must_say(rec):
+    """What the PR and the release text must name: the rules not met, those nobody judged, and what the look could not judge."""
+    st, low = rec['mark']['rules'], flags(rec)['pace_low']
+    out = ['PACE BELOW MINIMUM'] if low else []
+    out += [t for t in rule_lines(st)[1:] if t.startswith(('RULES NOT MET', 'RULES not judged'))]
+    out += ['RULES not judged: %s: newer than the stamp' % i for i in in_force() if i not in st['ids'] and not any(i in (st.get(k) or {}) for k in WHY_KEYS)]
+    if 'look_open' in st:
+        out += ['LOOK not judged: item %s: %s' % kv for kv in st['look_open'].items()]
+    else:
+        out.append('LOOK: no measured look of this build on record')
+    return out
+
+
 def cmd_release(a, root=ROOT, views=_views):
     if not a.beta:
         print('release: only --beta is defined (silver comes from a B3 pass)')
@@ -502,19 +1114,44 @@ def cmd_release(a, root=ROOT, views=_views):
     if rec is None:
         print('release: no docs/records/%s.json' % a.game)
         return 1
+    proof, missing = b2_proof(rec)
+    if not proof:
+        print('release: refused, nothing written: ' + missing)
+        return 1
+    before = json.dumps(rec.get('mark'), sort_keys=True)
     mk = json.loads(json.dumps(rec.get('mark') or {})) or versions(rec)
-    earn(mk, current_version(rec), 'beta', {'reason': 'beta release after B2'}, 'stage B2', today(), build=build_of(rec.get('outputs')))
-    put(rec, mk, root)                          # a new release carries the game's highest mark forward
-    stale = views()
-    m = level(rec)
+    if (mk.get('rules') or {}).get('b2') and mk['rules'].get('build') == build_of(rec.get('outputs')):
+        earn(mk, current_version(rec), 'beta', {'reason': 'B2 passed; ' + proof}, 'stage B2', mk['rules']['b2'], build=build_of(rec.get('outputs')),
+             builds=outputs_of(rec.get('outputs')))
+    credit(mk)
+    put(rec, mk, root, write=a.apply)           # a new release carries the game's highest mark forward
+    m = public(rec)
     notes = os.path.join(root, 'games', rec['doc']) if rec.get('doc') else None
     closed = bool(notes and os.path.exists(notes) and B2_CLOSED.search(open(notes, encoding='utf-8').read()))
     print('release (beta) of %s v%s, mark %s' % (a.game, current_version(rec), shown(rec)))
-    print('  record views: %s' % ('rewritten: ' + ', '.join(stale) if stale else 'up to date'))
+    print('  B2: ' + proof)
+    same = json.dumps(rec.get('mark'), sort_keys=True) == before
+    if a.apply:
+        stale = views()
+        print('  record: %s; record views: %s' % ('no change' if same else 'written', 'rewritten: ' + ', '.join(stale) if stale else 'up to date'))
+    else:
+        print('  NOTHING WRITTEN (no --apply). With it: docs/records/%s.json %s, the record views%s' % (
+            a.game, 'stays as it is' if same else 'gets this mark', ', the label %s on #%d' % (LABEL % m, a.pr) if a.pr and m else ''))
     print('  B2 stage close in games/%s: %s' % (rec.get('doc'), 'found' if closed else 'NOT FOUND'))
+    f = flags(rec)
+    print('  hardware: %s%s%s' % (f['hw'], ' [%s]' % f['why'] if f['why'] else '',
+                                  ': say BOARD FAIL in the PR and the release text; no mark label' if f['hw'] == 'BOARD FAIL' else ''))
+    if f['stamped']:
+        said = must_say(rec)
+        print('  say in the PR and the release text: %s' % (' | '.join(said) or 'every rule is met, and the look judged every item'))
+        for t in rule_lines(rec['mark']['rules']):
+            print('  ' + t)
+    else:
+        print('  rules: no stamp for this build: say RULES BEHIND in the PR (python tools/marks.py stamp %s --run FOLDER, its B2 run, '
+              'says which)' % a.game)
     for s in release_steps(a.game):
         print('  ' + s)
-    if a.pr and a.apply:
+    if a.pr and a.apply and m:
         gh(['pr', 'edit', str(a.pr), '-R', a.repo, '--add-label', LABEL % m])
         print('  labelled #%d %s' % (a.pr, LABEL % m))
     return 0 if closed else 1
@@ -646,14 +1283,401 @@ def selfcheck():
     with tempfile.TemporaryDirectory() as t:
         os.makedirs(os.path.join(t, 'docs', 'records'))
         os.makedirs(os.path.join(t, 'games'))
-        save({'name': 'r', 'doc': 'r.md', 'version': '1.0'}, t)
+        now_, old_ = 'a' * 32, 'b' * 32
+        go = types.SimpleNamespace(game='r', beta=True, pr=None, apply=True)
+        dry = types.SimpleNamespace(game='r', beta=True, pr=None, apply=False)
+        def said(args, **mark):
+            save(dict({'name': 'r', 'doc': 'r.md', 'version': '1.0', 'outputs': {'sprites': {'file': 'r.nex', 'md5': now_}}}, **mark), t)
+            raw, buf = open(rec_path('r', t), 'rb').read(), io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = cmd_release(args, t, views=lambda: calls.append(1) or ['STATUS.md'])
+            return rc, buf.getvalue(), open(rec_path('r', t), 'rb').read() != raw
         open(os.path.join(t, 'games', 'r.md'), 'w').write('# R\n- 2026-12-21 stage B2 (hooks verified): 2 user rounds.\n')
         calls = []
-        rc = cmd_release(types.SimpleNamespace(game='r', beta=True, pr=None, apply=False), t,
-                         views=lambda: calls.append(1) or ['STATUS.md'])
-        want(rc == 0 and calls == [1] and level(load('r', t)) == 'beta', 'release: B2 line found, views run: %r %r' % (rc, calls))
+        # the notes' B2 line alone proves nothing of this build; a B2 pass of an older build neither; a hand stamp neither
+        ran = lambda md5, why='B2 passed; x', by='stage B2': {'mark': 'beta', 'version': '1.0', 'by': by, 'date': '2026-12-21', 'history': [
+            {'version': '1.0', 'date': None, 'build': md5, 'mark': 'beta', 'earned': '2026-12-21', 'by': by, 'evidence': {'reason': why}}]}
+        hand = {'ids': in_force(), 'build': now_, 'date': '2026-12-22', 'by': 'hand'}
+        for what, mark in (('no mark', {}), ('an older build', {'mark': ran(old_)}), ('an old release', {'mark': ran(now_, 'beta release after B2')}),
+                           ('a hand stamp', {'mark': dict(ran(old_), rules=hand)}), ('a stamp of an older build', {'mark': dict(ran(old_), rules=dict(
+                               hand, build=old_, b2='2026-12-21'))})):
+            rc, text, wrote = said(go, **mark)
+            want(rc == 1 and not calls and not wrote and 'marks.py stamp r --run FOLDER' in text and 'runner.py check B2' in text,
+                 'release: %s taken as a B2 pass of this build: %s' % (what, text))
+        stamped = dict(ran(old_), rules={'ids': in_force()[1:], 'not_judged': {in_force()[0]: 'nobody looked'}, 'build': now_, 'date': '2026-12-22',
+                                         'b2': '2026-12-22', 'look_open': {'h': 'no figure of the original'}})
+        rc, text, wrote = said(dry, mark=stamped)
+        want(rc == 0 and not calls and not wrote and 'NOTHING WRITTEN' in text and 'gets this mark' in text, 'release without --apply: %s' % text)
+        line = next((x for x in text.splitlines() if 'say in the PR' in x), '')
+        want('RULES not judged: %s: nobody looked' % in_force()[0] in line and 'LOOK not judged: item h' in line, 'release: not judged not said: %s' % line)
+        rc, text, wrote = said(go, mark=stamped)
+        want(rc == 0 and calls == [1] and wrote and best(load('r', t)['mark'])['build'] == now_, 'release --apply on a stamped build: %r %s' % (rc, text))
+        full = dict(stamped, rules=dict(stamped['rules'], ids=in_force(), not_judged={}, look_open={}))
+        want('every rule is met' in said(dry, mark=full)[1], 'release: a clean stamp still has something to say')
+        want(said(go, mark=ran(now_))[0] == 0 and said(go, mark=ran(now_, by='stage B3'))[0] == 0, 'release: a pass from before the stamps is locked out')
+        tested = [{'build': now_, 'board': 'KS3', 'date': '2026-12-22', 'result': 'pass'}]
+        fails = tested + [{'build': now_, 'board': 'KS3', 'date': '2026-12-23', 'result': 'fail'}]
+        want('no B2 pass of it on record' in said(go, mark=dict(ran(old_), board=tested))[1] and said(go, mark=dict(ran(old_), board=fails))[0] == 1,
+             'release: a board pass of this build is no way in, or a failed one is')
+        both = board(dict({'name': 'r', 'outputs': {'sprites': {'md5': now_}}}, mark=ran(now_)), 'KS3', 'pass', '2026-12-22', write=False)
+        want(level(both) == 'bronze' and b2_proof(both)[0] == 'the runner\'s pass of this build (B2 2026-12-21)' and not problems(both),
+             'release: a board pass hides the B2 pass before it: %s' % (b2_proof(both),))
+        # stamp --run: proof only from a run that passed B2 with this build
+        import hashlib
+        run = os.path.join(t, 'run')
+        os.makedirs(os.path.join(run, 'out')); os.makedirs(os.path.join(run, 'look'))
+        nex, lookf = os.path.join(run, 'out', 'r_sprites.nex'), os.path.join(run, 'look', 'bulk_look.json')
+        open(nex, 'wb').write(b'nex')
+        md5 = hashlib.md5(b'nex').hexdigest()
+        for what, passed, look, build, ok in (
+                ('its look', {'B2': '2030-01-01T00:00:00Z'}, md5, md5, True), ('no B2 pass', {}, md5, md5, False),
+                ('another build', {'B2': '2030-01-01T00:00:00Z'}, md5, now_, False), ('a look at another build', {'B2': '2030-01-01T00:00:00Z'}, old_, md5, False),
+                ('no look file', {'B2': '2030-01-01T00:00:00Z'}, None, md5, True), ('built again after the pass', {'B2': '2020-01-01T00:00:00Z'}, None, md5, False)):
+            json.dump({'passed': passed}, open(os.path.join(run, 'RUN.json'), 'w'))
+            if look:
+                json.dump({'md5': look, 'items': {'a': [], 'h': []}, 'not_judged': {'h': 'x'}}, open(lookf, 'w'))
+            elif os.path.exists(lookf):
+                os.remove(lookf)
+            r = stamp({'name': 'r', 'doc': 'r.md', 'version': '1.0', 'outputs': {'sprites': {'md5': build}}}, run=run, root=t, write=False)
+            want(bool(b2_proof(r)[0]) == ok and (what != 'its look' or r['mark']['rules']['look_open'] == {'h': 'x'}), 'stamp --run, %s: %s' % (what, b2_proof(r)))
     want(not B2_CLOSED.search('- 2026-12-21 stage B3 (x).') and B2_CLOSED.search('- 2026-12-01 stage 2 (old).'),
          'B2 close pattern: B3 taken, or the old form missed')
+    bad += build_selfcheck() + stamp_selfcheck() + rules_selfcheck()
+    return bad
+
+
+def build_selfcheck():
+    """A board pass is credited to the version whose .nex MD5 it was made on, and to no other."""
+    bad = []
+    def want(ok, what):
+        if not ok:
+            bad.append('builds: ' + what)
+    A, B, C, D, E = (c * 32 for c in 'abcde')
+    def rec(sprites=A, **more):
+        r = {'name': 'g', 'version': '1.0', 'outputs': dict({'plain': {'file': 'g.nex', 'md5': 'f' * 32},
+             'sprites': {'file': 'g_sprites.nex', 'md5': sprites}}, **{k: {'file': 'g_%s.nex' % k, 'md5': v} for k, v in more.items()})}
+        return put(r, dict(versions(r)), write=False)
+    b2 = lambda r, d='2026-12-20': put(r, (lambda m: (earn(m, current_version(r), 'beta', {'reason': 'x'}, 'stage B2', d,
+                 build=build_of(r['outputs']), builds=outputs_of(r['outputs'])), credit(m), m)[-1])(r['mark']), write=False)
+    hist = lambda r: [(h['version'], h['build'], h.get('mark')) for h in r['mark']['history']]
+    test = lambda r, res='pass', **k: board(json.loads(json.dumps(r)), 'KS3', res, '2026-12-22', write=False, **k)
+    r = test(b2(rec()), build=E)
+    want(level(r) == 'beta' and hist(r) == [('1.0', A, 'beta')] and r['mark']['board'][0]['build'] == E and 'no version credited' in board_note(r)
+         and flags(r)['hw'] == 'NEEDS BOARD TEST' and not problems(r), 'a pass on an unknown build credits no version: %s' % hist(r))
+    r = add_version(r, '0.9', E, write=False)
+    want(level(r) == 'bronze' and r['mark']['version'] == '0.9' and hist(r)[1] == ('1.0', A, 'beta'), 'once its version is named, that one: %s' % hist(r))
+    r = test(b2(rec()))
+    want(level(r) == 'bronze' and hist(r) == [('1.0', A, 'bronze')] and cell(r) == 'bronze (earned on v1.0)', 'a pass on the current build: %s' % cell(r))
+    r['outputs']['sprites']['md5'] = B                              # rebuilt under the same version number
+    want(cell(r) == 'bronze (earned on v1.0, an earlier build)', 'a rebuild is said before any stage runs: %s' % cell(r))
+    r = b2(r, '2026-12-23')
+    want(hist(r) == [('1.0', A, 'bronze'), ('1.0', B, 'beta')] and cell(r) == 'bronze (earned on v1.0, an earlier build)'
+         and flags(r)['hw'] == 'NEEDS BOARD TEST' and not problems(r), 'the rebuild has its own entry; the mark is carried: %s %s' % (hist(r), cell(r)))
+    r = test(r, build=A)
+    want(hist(r)[1] == ('1.0', B, 'beta'), 'a later pass on the old build leaves the new one: %s' % hist(r))
+    r = test(r)
+    want(hist(r)[1] == ('1.0', B, 'bronze') and cell(r) == 'bronze (earned on v1.0)' and flags(r)['hw'] == 'HW PASS', 'the rebuild passes: %s' % cell(r))
+    r['version'] = '1.1'
+    r['outputs']['sprites']['md5'] = C
+    r = b2(r, '2026-12-24')
+    want(hist(r)[2] == ('1.1', C, 'beta') and cell(r) == 'bronze (earned on v1.0)', 'the next version carries it by name: %s' % cell(r))
+    r = test(b2(rec()), 'fail')
+    want(level(r) == 'beta' and flags(r)['hw'] == 'BOARD FAIL', 'a fail earns nothing')
+    r = test(test(b2(rec())), 'fail')
+    want(level(r) == 'bronze' and flags(r)['hw'] == 'BOARD FAIL', 'a human mark never drops')
+    # a board fail is said wherever the mark is shown, or the mark is left out; only a pass on the same board clears it
+    from nexclash import records
+    def row(r):
+        r = dict(r, game='G', doc='g.md', engine='g', status={'hardware': 'Not tested.', 'next': 'A hardware round.'}, rebuild={},
+                 inputs={'snapshot': {'md5': 's'}, 'recordings': []})
+        pr = [{'number': 1, 'headRefName': 'add-g', 'labels': [{'name': 'mark: beta'}]}]
+        cols = records.view_status([r]).split('\n')[3].split(' | ')
+        return cols[1], cols[5], cols[6], records.view_verified([r])['snapshots']['s'].get('mark'), label_plan([r], pr)[0][0][2:], shown(r)
+    on = lambda r, name, res, day, **k: board(json.loads(json.dumps(r)), name, res, '2026-12-%d' % day, write=False, **k)
+    a, b = on(b2(rec()), 'KS3', 'pass', 22), 'BOARD FAIL KS3 2026-12-23'
+    want(row(a) == ('bronze (earned on v1.0)', 'board pass: KS3 2026-12-22', '- |', 'bronze', ('mark: bronze', ['mark: beta']),
+                    'bronze (earned on v1.0)'), 'a board pass as shown: %s' % (row(a),))
+    a = on(a, 'KS3', 'fail', 23)
+    want(row(a) == ('bronze (earned on v1.0), ' + b, 'board FAIL: KS3 2026-12-23', 'A hardware round. |', None, (None, ['mark: beta']),
+                    'bronze (earned on v1.0), ' + b) and best(a['mark'])['mark'] == 'bronze' and not problems(a), 'a later fail as shown: %s' % (row(a),))
+    want(flags(on(a, 'N-Go', 'pass', 24))['hw'] == 'BOARD FAIL' and flags(on(on(b2(rec()), 'N-Go', 'pass', 24), 'KS3', 'fail', 23))['why'] == 'KS3 2026-12-23',
+         'a pass on another board hides a fail')
+    want(flags(on(a, 'ks3', 'pass', 24))['hw'] == 'HW PASS' and 'BOARD FAIL' not in cell(on(a, 'KS3', 'pass', 24)), 'a later pass on the same board clears it')
+    want(flags(on(a, 'KS3', 'pass', 24, build=E))['hw'] == 'BOARD FAIL', 'a pass of another build clears it')
+    c = on(on(b2(rec(enhanced=D)), 'KS3', 'fail', 22, output='enhanced'), 'KS3', 'pass', 23)
+    want(flags(c)['why'] == 'enhanced: KS3 2026-12-22' and flags(c)['hw'] == 'BOARD FAIL', 'a pass of one output hides the fail of another: %s' % flags(c))
+    c = dict(a, outputs={'sprites': {'file': 'g_sprites.nex', 'md5': B}})
+    want('BOARD FAIL' not in cell(c) and row(c)[1] == 'board fail: KS3 2026-12-23 (an earlier build)', 'a rebuilt game carries the old fail: %s' % (row(c),))
+    # tested_now(): the build of the board pass, and nothing built since
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        os.makedirs(os.path.join(t, 'nexclash'))
+        src = os.path.join(t, 'nexclash', 'g.py')
+        open(src, 'w').write('A = 1\n')
+        one = dict(b2(rec(enhanced=D)), modules=['g'], own_modules=['g'], data=[])
+        r = test(one, root=t)
+        now = lambda r: tested_now(r, t)[0]
+        want(now(r) and not now(one) and not now(test(one, 'fail', root=t)) and not now(test(one, output='enhanced', root=t)),
+             'a board pass on the current build: %s' % (tested_now(r, t),))
+        want(not now(test(r, 'fail', root=t)) and len(test(r, root=t)['mark']['board']) == 1, 'a later fail; the same result twice')
+        for role in ('sprites', 'enhanced'):
+            x = json.loads(json.dumps(r))
+            x['outputs'][role]['md5'] = E
+            want(not now(x) and not now(b2(x, '2026-12-23')), 'a rebuilt %s .nex uses the old board pass' % role)
+        x = json.loads(json.dumps(r))
+        x['outputs']['option'] = {'file': 'g_option.nex', 'md5': E}
+        want(not now(x), 'an added output uses the old board pass')
+        want('not recorded' in tested_now(r, t)[1] and 'not recorded' in board_note(r, t), 'an older record: its source is not on record, not said')
+        want(tested_now(test(r, 'fail', root=t), t, True)[0] and 'BOARD FAIL KS3' in tested_now(test(r, 'fail', root=t), t, True)[1]
+             and not tested_now(test(one, 'fail', root=t), t, True)[0], 'failed_ok: a fail after a pass, not a fail alone')
+        new = dict(one, built_from=built_from(one, t))
+        r2 = test(new, root=t)
+        want(now(r2) and 'not recorded' not in tested_now(r2, t)[1], 'the build\'s own source: %s' % (tested_now(r2, t),))
+        open(src, 'w').write('A = 2\n')
+        want(not now(r) and not now(r2), 'an engine changed since the board pass')
+        r2 = test(new, root=t)
+        want(not now(r2) and 'changed after this build' in board_note(r2, t), 'an engine edited after the build is vouched for: %s' % board_note(r2, t))
+        want(now(test(dict(new, built_from=built_from(new, t)), root=t)), 'rebuilt from the edited engine to the same .nex, tested')
+        want(now(test(one, root=t)), 'an older record cannot take a board pass any more')
+        want('not recorded' in board_note(test(dict(new, built_from=dict(new['built_from'], outputs={'sprites': E})), root=t), t), 'the source of other outputs is used')
+        from nexclash import records
+        deps = dict(records.hashes(['nexclash/g.py'], t), recipe=records.recipe_digest(new))
+        want(now(test(dict(new, checked={'deps': deps}), root=t)) and not now(test(dict(new, checked={'deps': dict(deps, recipe='x')}), root=t)),
+             'a passed rebuild check of the edited engine (the same outputs)')
+    # variants
+    r = test(b2(rec(enhanced=D)), output='enhanced')
+    f = flags(r)
+    want(r['mark']['board'][0]['output'] == 'enhanced' and r['mark']['board'][0]['build'] == D and level(r) == 'bronze'
+         and r['mark']['evidence']['output'] == 'enhanced' and f['hw'] == 'NEEDS BOARD TEST' and 'enhanced' in f['why'] and not problems(r),
+         'a variant\'s pass names the variant, not the default build: %s' % f)
+    want(flags(test(r))['hw'] == 'HW PASS' and flags(test(r, 'fail', output='enhanced'))['hw'] == 'BOARD FAIL', 'default pass; variant fail')
+    r['outputs']['enhanced']['md5'] = E                             # only the variant was rebuilt
+    want('an earlier build' in cell(r), 'a rebuilt variant does not inherit: %s' % cell(r))
+    r = b2(r, '2026-12-23')
+    want([h.get('mark') for h in r['mark']['history']] == ['bronze', 'beta'], 'it has its own entry: %s' % hist(r))
+    r = b2(rec())
+    r['rework'] = [{'name': 'v11', 'version': '1.1', 'outputs': {'sprites': {'file': 'g_sprites.nex', 'md5': C}}}]
+    r = test(r, build=C)
+    want(hist(r) == [('1.0', A, 'beta'), ('1.1', C, 'bronze')] and cell(r) == 'bronze (earned on v1.1)', 'a rework\'s build: its version: %s' % cell(r))
+    r = test(b2(rec()), output='plain')
+    want(level(r) == 'beta' and 'no player gets' in board_note(r), 'the plain conversion beside a sprite build earns nothing')
+    r = test(b2(rec(sprites_loading=D)), output='sprites_loading')
+    want(flags(r)['hw'] == 'HW PASS', 'the default build with its loading screen is the default build: %s' % flags(r))
+    two = rec(enhanced=D)
+    del two['outputs']['sprites']
+    for k, why in (({}, 'which of two builds'), ({'output': 'smooth'}, 'an unknown output'), ({'build': 'abc'}, 'a cut MD5')):
+        try:
+            test(two, **k)
+            bad.append('builds: %s was accepted' % why)
+        except ValueError:
+            pass
+    want(flags(test(test(two, 'fail', output='plain'), output='enhanced'))['hw'] == 'BOARD FAIL', 'no sprites output: a fail is not hidden by another\'s pass')
+    r = b2(rec())
+    r['mark']['history'][0].update(mark='silver', earned='2026-12-20', by='stage B3', evidence={'frames': 1, 'reach': 'x'})
+    r['outputs']['sprites']['md5'] = B
+    want(level(demote(r, 'aliens over the frame', 'owner report', when='2026-12-23', write=False)) == 'beta', 'a fault in the rebuild is a regression')
+    h = rec()
+    h.pop('version')
+    h['mark']['history'].append({'version': '1.1', 'build': B})
+    h['outputs']['sprites']['md5'] = B
+    want(current_version(h) == '1.1', 'no version field: the history\'s version of that build')
+    m = rec()['mark']
+    m['history'][0].update(mark='bronze', earned='2026-12-22', by='set', evidence={'who': 'o', 'date': '2026-12-22', 'build': E})
+    want(any('earned on build' in x for x in problems({'name': 'g', 'mark': refresh(m)})), 'a mark on another build\'s entry is listed')
+    return bad
+
+
+def stamp_selfcheck():
+    """judge_rules() on the real register: a good run meets every rule; a run that shows less is stamped with less, and why."""
+    bad = []
+    def want(ok, what):
+        if not ok:
+            bad.append('stamp: ' + what)
+    import copy
+    import doccheck
+    ids = in_force(None, '2026-12-22')
+    good = {'look': {'md5': 'm', 'items': {k: [] for k in 'abcdefgh'}, 'pace': 1.0, 'pace_source': 'simulator', 'lines': [], 'when': '2026-12-22',
+                     'player_colour': '1 of 3 figures shown have it (dark white, the default), not confirmed as the player: look'},
+            'notes': '- Look: 2026-12-22, pass: fine by me\n- Default 4: met: one fixed colour per figure type, set in COLOURS\n- Player colour: dark white\n'
+                     '- Figure outline: shape: no mask in the plotter\n- See-through effect: yes: the hero over the ladders\n',
+            'toggles': {'No figure outlines', 'Original see-through'}, 'names': set(doccheck.PAINT), 'pace_builds': 0}
+    def run(notes=None, **more):
+        f = copy.deepcopy(good)
+        for k, v in more.items():
+            f['look'][k] = v
+        f['notes'] = f['notes'] if notes is None else notes
+        return judge_rules(f, 'm', '2026-12-22')
+    where = lambda st, i: next((k for k in WHY_KEYS if i in st.get(k, {})), 'met' if i in st['ids'] else None)
+    st = run()
+    want(st['ids'] == ids and not any(st.get(k) for k in WHY_KEYS), 'a good run is not stamped with every rule: %s' % st)
+    want('look-align-by-pass' not in ids, 'a check method is a build default')
+    slow = copy.deepcopy(good)
+    slow['look']['pace'], slow['pace_builds'] = 0.9599, 2
+    st = judge_rules(slow, 'm', '2026-12-22')
+    rec = {'name': 'g', 'outputs': {'sprites': {'md5': 'm'}}, 'mark': {'rules': st}}
+    f = flags(rec)
+    want(where(st, PACE_RULE) == 'not_met' and 'after 2 builds' in st['not_met'][PACE_RULE] and f['behind'] == [PACE_RULE]
+         and 'PACE BELOW MINIMUM 0.9599; RULES BEHIND: pace-min-096' in flag_line('g', f, 9), 'a build carried below the pace minimum: %s %s'
+         % (st, flag_line('g', f, 9)))
+    want(not flags(dict(rec, mark={'rules': run()}))['pace_low'], 'a build at the minimum is flagged slow')
+    for md5, pace, group in (('m', 0.80, 'not_met'), ('m', 0.96, 'met'), ('older', 0.80, 'not_judged'), ('m', None, 'not_judged')):   # single mode: no bulk look
+        st = judge_rules(dict(copy.deepcopy(good), look=None, pace={'md5': md5, 'pace': pace, 'pace_source': 'simulator'}), 'm', '2026-12-22')
+        low = flags({'name': 'g', 'outputs': {'sprites': {'md5': 'm'}}, 'mark': {'rules': st}})['pace_low']
+        want(where(st, PACE_RULE) == group and bool(low) == (group == 'not_met'), 'single mode, pace %s of build %s: %s' % (pace, md5, st))
+    want(where(run(pace=None), PACE_RULE) == 'not_judged', 'an unmeasured pace is not said')
+    n = good['notes']
+    for notes, rid, group in ((n + '- Attribute squares: kept: the shared cell block at 0x9000', 'items-no-attr-squares', 'not_met'),
+                              (n + '- Figure colours: game: its record byte IX+9 changes', 'sprite-colours-fixed', 'not_judged'),
+                              (n + '- Figure colours: game: the boss: its record byte IX+9 changes', 'sprite-colours-fixed', 'met'),
+                              (n.replace('one fixed colour per figure type, set in COLOURS', 'the ink of the cell under its middle, per frame'),
+                               'sprite-colours-fixed', 'not_met'),
+                              (n.replace('- Player colour: dark white\n', ''), 'sprite-colours-fixed', 'met'),
+                              (n + '- See-through: yes: ORed over the scenery, no mask', 'sprites-solid-depth', 'not_met'),
+                              (n.replace('outline: shape', 'outline: none'), 'outline-1px-4way', 'na'),
+                              (n.replace('outline: shape', 'outline: none'), 'outline-default-on', 'not_met'),
+                              (n.replace('effect: yes', 'effect: no'), 'taste-calls-as-options', 'na'),
+                              (n.replace('effect: yes', 'effect: unsure'), 'taste-calls-as-options', 'not_judged')):
+        want(where(run(notes), rid) == group, '%s is %s, not %s' % (rid, where(run(notes), rid), group))
+    for t, group in ((n, 'met'), (n.replace('- Look: 2026-12-22, pass: fine by me\n', ''), 'not_judged'), (n.replace('- Look: 2026-12-22', '- Look: 2026-12-21'), 'not_judged'),
+                     (n.replace('- Look: 2026-12-22, pass: fine', '- Look: agent-judged 2026-12-22, fine'), 'not_judged'), (n.replace('pass: fine by me', 'fail: wrong colour on him'), 'not_met'),
+                     (n.replace('pass: fine by me', 'fine by me'), 'not_judged'),        # no verdict, on the rule's first day too
+                     (n.replace('colour: dark white', 'colour: none: the view is from the cockpit'), 'na')):
+        want(where(run(t), 'player-colour') == group, 'player-colour is %s, not %s' % (where(run(t), 'player-colour'), group))
+    want('not confirmed as the player' in run(n.replace('- Look: 2026-12-22, pass: fine by me\n', ''))['not_judged']['player-colour'], 'the look\'s own words are lost')
+    typed = n + '- Figure colours: by type: the guards in green, the thief in cyan, one shape'
+    want(where(run(typed), 'sprite-colours-fixed') == 'met' and where(run(typed, not_judged={'f': 'no log'}), 'sprite-colours-fixed') == 'not_judged',
+         'colours by type are one fixed colour per figure: item f judges them')
+    g = copy.deepcopy(good)
+    g['toggles'], g['names'] = set(), {'RECOLOUR', 'recolour'}
+    st = judge_rules(g, 'm', '2026-12-22')
+    want(set(st['not_met']) == {'paint-required', 'outline-default-on', 'taste-calls-as-options'}, 'options and paint names missing: %s' % st)
+    st = run('\n'.join('- Default %d: not covered: the view is lines, no figures' % i for i in (1, 3, 5)))
+    want(st['ids'] == [PACE_RULE, 'paint-required'] and len(st['na']) == len(ids) - 2, 'a route with no sprites: %s' % st)
+    want(where(run(not_judged={'h': 'the figure is still on the ULA'}), 'figure-holes-see-through') == 'not_judged'
+         and where(run(lines=['LOOK CHECKLIST: a pass; h not judged']), 'figure-holes-see-through') == 'not_judged',
+         'an item the look could not judge is stamped met')
+    # item c holds two rules: an outline fault fails the outline rule only, a hole the solid rule only; no sprite, both
+    both = ('outline-1px-4way', 'sprites-solid-depth')
+    line, hole = ('frame 9: 8 outline pixel(s) a second pixel out from the figure (an outline is 1 pixel) (first at (7, 83); owner, 2026-12-22)',
+                  'frame 9: 6 see-through pixels inside a figure\'s mask where the original draws its figure (first at (7, 83)): sprites are solid')
+    lost, holes = 'the outline of 2 of 5 figure(s), never read at any moment (first frame 9)', 'holes in 1 figure(s) the original never shows'
+    for c, open_, d, groups in (([line], {}, [], ('not_met', 'met')), ([hole], {}, [], ('met', 'not_met')),
+                                (['the sprite build showed no sprite at any moment'], {}, [], ('not_met', 'not_met')),
+                                ([], {'c': lost}, [], ('not_judged', 'met')), ([], {'c': holes}, [], ('met', 'not_judged')),
+                                ([], {'c': lost + '; ' + holes}, [], ('not_judged', 'not_judged')),
+                                ([line], {'c': holes}, [], ('not_met', 'not_judged')), ([hole], {'c': lost}, [], ('not_judged', 'not_met')),
+                                ([], {'c': holes}, ['frame 9: 5 pixels in reversed order'], ('met', 'not_met'))):
+        st = run(items=dict(good['look']['items'], c=c, d=d), unsure=open_, not_judged={} if c else open_)
+        want(tuple(where(st, r) for r in both) == groups, 'item c %s, open %s, d %s: %s, not %s' % (c, open_, d, [where(st, r) for r in both], groups))
+    for f in (dict(good, look=None), dict(good, look=dict(good['look'], md5='other'))):
+        st = judge_rules(f, 'm', '2026-12-22')
+        want(PACE_RULE in st['not_judged'] and 'sprites-solid-depth' in st['not_judged'], 'no look, or a look at another build: %s' % st)
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        for d in ('look', 'out', 'nexclash'):
+            os.makedirs(os.path.join(t, d))
+        json.dump(good['look'], open(os.path.join(t, 'look', 'bulk_look.json'), 'w'))
+        json.dump({'toggles': {k: {} for k in good['toggles']}}, open(os.path.join(t, 'out', 'g_outputs.json'), 'w'))
+        open(os.path.join(t, 'nexclash', 'g.py'), 'w').write(
+            'from .scenerypaint import ula_map as scenery_map\nRECOLOUR = COLOURS = {}\ndef recolour(n, c): pass\ndef colour_identity(p): pass\n')
+        f = b2_facts(t, good['notes'], {'pace_fix': {'builds': ['x', 'y']}}, t, 'g')
+        want(judge_rules(f, 'm', '2026-12-22')['ids'] == ids and f['pace_builds'] == 2, 'the facts of a run folder: %s' % judge_rules(f, 'm', '2026-12-22'))
+        rec = {'name': 'g', 'doc': 'g.md', 'engine': 'g', 'outputs': {'sprites': {'md5': 'm'}}, 'mark': {}}
+        os.makedirs(os.path.join(t, 'games'))
+        open(os.path.join(t, 'games', 'g.md'), 'w').write(good['notes'])
+        want(stamp(rec, None, '2026-12-22', None, t, False, t)['mark']['rules']['ids'] == ids, 'stamp --run')
+        f = b2_facts(os.path.join(t, 'none'), '', None, t, 'none')
+        want(not judge_rules(f, 'm', '2026-12-22')['ids'], 'an empty run folder shows a rule met')
+    st = judge_rules(good, 'm', '2026-12-22', [{'id': 'new-one', 'date': '2026-12-22', 'text': 't'}])
+    want(st['ids'] == [] and 'new-one' in st['not_judged'], 'a rule no check reports is stamped met')
+    return bad
+
+
+def rules_selfcheck():
+    """Rule flags on synthetic records and a synthetic register: stamp, rules behind, board results tied to the MD5."""
+    import tempfile
+    bad = []
+    def want(ok, what):
+        if not ok:
+            bad.append('rules: ' + what)
+    reg = [{'id': 'r-old', 'date': '2026-12-01', 'text': 'o', 'shown_by': 'look b'},
+           {'id': 'r-mid', 'date': '2026-12-10', 'text': 'm', 'shown_by': 'look e'}]
+    newer = reg + [{'id': 'r-new', 'date': '2026-12-22', 'text': 'n', 'shown_by': 'look b'}]
+    shown = lambda c: {'look': {'md5': c * 32, 'items': {'b': [], 'e': []}, 'pace': 1.0}, 'notes': ''}
+    want(in_force(newer, '2026-12-10') == ['r-old', 'r-mid'], 'in force by date')
+    with tempfile.TemporaryDirectory() as t:
+        os.makedirs(os.path.join(t, 'docs', 'records'))
+        open(os.path.join(t, 'bad.json'), 'w').write('[{"id": "a", "date": "2026-12-01", "text": "x"}, {"id": "a", "date": "2026-12-02", "text": "y"}]')
+        try:
+            register(os.path.join(t, 'bad.json'))
+            bad.append('rules: a repeated rule id in the register was accepted')
+        except ValueError:
+            pass
+        save({'name': 'g', 'doc': 'g.md', 'version': '1.0', 'outputs': {'sprites': {'file': 'g.nex', 'md5': 'a' * 32}}}, t)
+        line = stage_passed(t, 'g', 'B2', '2026-12-10', reg)
+        f = flags(load('g', t), reg)
+        want(f['stamped'] and f['behind'] == f['not_judged'] == ['r-old', 'r-mid'] and 'RULES not judged: r-old' in line
+             and 'r-old (not judged)' in flag_line('g', f, 2), 'a B2 pass with no measurements stamps nothing met: %s' % line)
+        line = stage_passed(t, 'g', 'B2', '2026-12-10', reg, shown('a'))
+        r = load('g', t)
+        want(r['mark']['rules'] == {'ids': ['r-old', 'r-mid'], 'build': 'a' * 32, 'date': '2026-12-10', 'pace': 1.0, 'look_open': {},
+                                       'b2': '2026-12-10'} and 'RULES: 2 shown met' in line, 'B2 stamps the rules in force the run showed: %s' % r['mark'].get('rules'))
+        f = flags(r, reg)
+        want(f['behind'] == [] and f['hw'] == 'NO BOARD TEST', 'a stamped build meets its rules: %s' % f)
+        f = flags(r, newer)                                         # a newer rule in the register
+        want(f['behind'] == ['r-new'] and 'RULES BEHIND: r-new' in flag_line('g', f, 3), 'a newer rule shows RULES BEHIND: %s' % f)
+        r = board(r, 'KS3', 'pass', '2026-12-11', root=t)
+        f = flags(r, reg)
+        want(f['hw'] == 'HW PASS' and level(r) == 'bronze' and r['mark']['evidence']['machine'] == 'KS3' and not problems(r, reg),
+             'a board pass on the build: HW PASS, bronze: %s %s' % (f, problems(r, reg)))
+        r = load('g', t)
+        r['outputs']['sprites']['md5'] = 'a' * 32                   # the same MD5 (a rebuild to the same bytes)
+        want(flags(r, reg)['hw'] == 'HW PASS', 'the same MD5 keeps HW PASS')
+        r['outputs']['sprites']['md5'] = 'b' * 32                   # a rebuild with a new MD5
+        save(r, t)
+        f = flags(r, reg)
+        want(f['hw'] == 'NEEDS BOARD TEST' and f['behind'] == ['r-old', 'r-mid'] and f['stale_stamp'],
+             'a new MD5 clears HW PASS and the stamp: %s' % f)
+        stage_passed(t, 'g', 'B2', '2026-12-22', newer, shown('b'))
+        r = load('g', t)
+        f = flags(r, newer)
+        want(f['behind'] == [] and f['hw'] == 'NEEDS BOARD TEST', 'a B2 restamp of the new build; the board test is still owed: %s' % f)
+        r = board(r, 'KS3', 'fail', '2026-12-23', note='colours wrong', root=t)
+        want(flags(r, newer)['hw'] == 'BOARD FAIL' and level(r) == 'bronze', 'a board fail on the current build: %s' % flags(r, newer))
+        want(cmd_flags(argparse.Namespace(games=[], behind=False, rule='r-none', board=False, limit=None, json=False),
+                       [r], newer, out=lambda *_: None) == 2, 'flags --rule with an unknown id refused')
+        for ids in (['r-old', 'r-typo'], ['x'], None):
+            try:
+                stamp(r, ids, '2026-12-23', newer, t)
+                bad.append('rules: an unknown rule id in a stamp was accepted: %s' % ids)
+            except ValueError:
+                pass
+        want(stamp_problems('g', {'rules': {'ids': ['r-typo'], 'build': 'b', 'date': '2026-12-23'}}, newer),
+             'an unknown rule id in a stored stamp is not listed as a problem')
+        want(stamp_problems('g', {'board': [{'build': 'b', 'board': 'KS3', 'date': '2026-12-23', 'result': 'good'}]}, newer),
+             'a board result other than pass|fail accepted')
+        r = stamp(r, ['r-old'], '2026-12-23', newer, t)
+        want(flags(r, newer)['behind'] == ['r-mid', 'r-new'], 'a partial stamp: %s' % flags(r, newer))
+        try:
+            board(dict(r, outputs={}), 'KS3', 'pass', '2026-12-23', root=t, write=False)
+            bad.append('rules: a board result with no build checksum was accepted')
+        except ValueError:
+            pass
+    old = {'name': 'u', 'outputs': {'sprites': {'md5': 'c' * 32}}, 'status': {'hardware': 'KS3: played by the owner 2026-11-27, good'},
+           'mark': {'mark': 'bronze'}}
+    f = flags(old, newer)
+    want(f['behind'] == ['r-old', 'r-mid', 'r-new'] and not f['stamped'] and f['hw'] == 'HW UNTIED'
+         and 'all 3 (unstamped)' in flag_line('u', f, 3), 'an unstamped game is behind on every rule; its note is untied: %s' % f)
+    want(flags({'name': 'n', 'outputs': {}}, newer)['hw'] == 'NO BOARD TEST', 'no hardware note: NO BOARD TEST')
+    seen = []
+    cmd_flags(argparse.Namespace(games=[], behind=True, rule='r-new', board=False, limit=1, json=False),
+              [old, dict(old, name='v'), {'name': 'w', 'outputs': {}, 'mark': {'rules': {'ids': ['r-new'], 'build': None, 'date': '2026-12-22'}}}],
+              newer, out=seen.append)
+    want(len(seen) == 2 and seen[0].startswith('u ') and 'rules behind 3 (unstamped 2)' in seen[1], 'flags --rule --limit takes a batch: %s' % seen)
+    try:
+        want(not stamp_problems('real', {'rules': {'ids': in_force(), 'build': 'x', 'date': today()}}), 'the register rules stamp clean')
+    except ValueError as e:
+        bad.append('rules: tools/build_rules.json: %s' % e)
     return bad
 
 
@@ -672,7 +1696,7 @@ def main(argv=None):
     p = sub.add_parser('set')
     p.add_argument('game')
     p.add_argument('mark', choices=MARKS)
-    for k in ('who', 'date', 'machine', 'reach', 'note', 'reason', 'version'):
+    for k in ('who', 'date', 'machine', 'reach', 'note', 'reason', 'version', 'build'):
         p.add_argument('--' + k)
     p.add_argument('--frames', type=int)
     p = sub.add_parser('demote')
@@ -698,6 +1722,29 @@ def main(argv=None):
     p.add_argument('--apply', action='store_true')
     p.add_argument('--create', action='store_true', help='create the four labels first where missing')
     p.add_argument('--repo', default='bleughb/nexclash')
+    sub.add_parser('rules')
+    p = sub.add_parser('stamp')
+    p.add_argument('game')
+    p.add_argument('--rules', help='comma-separated ids of the rules the build was shown to meet')
+    p.add_argument('--run', help='the folder of the B2 run of this build: stamp what it showed')
+    p.add_argument('--date')
+    p = sub.add_parser('board')
+    p.add_argument('game')
+    p.add_argument('--board', required=True, help='the machine, e.g. KS3')
+    p.add_argument('--result', required=True, choices=RESULTS)
+    p.add_argument('--date')
+    p.add_argument('--who', default='owner')
+    p.add_argument('--build', help='the tested .nex MD5 (default: the current default build)')
+    p.add_argument('--output', help='the tested output of the current build, e.g. enhanced')
+    p.add_argument('--note')
+    p = sub.add_parser('flags')
+    p.add_argument('games', nargs='*')
+    p.add_argument('--behind', action='store_true', help='only games with rules behind')
+    p.add_argument('--rule', help='only games behind on this rule id')
+    p.add_argument('--slow', action='store_true', help='only builds stamped below the pace minimum')
+    p.add_argument('--board', action='store_true', help='only NEEDS BOARD TEST (the owner\'s list)')
+    p.add_argument('--limit', type=int, help='the first N picked (a bulk batch)')
+    p.add_argument('--json', action='store_true')
     a = ap.parse_args(argv)
     if a.selfcheck:
         bad = selfcheck()
@@ -708,6 +1755,7 @@ def main(argv=None):
         if a.counts:
             for m in MARKS[::-1] + (None,):
                 print('%-7s %d' % (m or 'none', sum(1 for r in recs if level(r) == m)))
+            print('board fail (whatever the mark): %d' % sum(1 for r in recs if board_say(r, 'fail')))
         else:
             for r in recs:
                 print('%-45s %s' % (r['name'], cell(r)))
@@ -732,6 +1780,7 @@ def main(argv=None):
                                       or m['evidence'].get('date') or ''))
             cur = r.get('mark') or {}
             if a.write and (a.force or not cur or cur.get('by') == 'derive'):
+                m.update({k: cur[k] for k in ('rules', 'board') if k in cur})     # the stamp and board results stay
                 put(r, m)
                 wrote += 1
         print('counts: ' + ', '.join('%s %d' % kv for kv in sorted(counts.items())))
@@ -740,7 +1789,13 @@ def main(argv=None):
         print('gold candidates for the owner (never derived): %s' % (', '.join(hints) or 'none'))
         print('%s' % ('written: %d record(s); then python -m nexclash.records views' % wrote if a.write else 'dry run: --write writes them'))
         return 0
-    if a.cmd in ('set', 'demote', 'version', 'history'):
+    if a.cmd == 'rules':
+        for r in register():
+            print('%-26s %s  %s' % (r['id'], r['date'], r['text']))
+        return 0
+    if a.cmd == 'flags':
+        return cmd_flags(a)
+    if a.cmd in ('set', 'demote', 'version', 'history', 'stamp', 'board'):
         r = load(a.game)
         if r is None:
             print('%s: no docs/records/%s.json' % (a.cmd, a.game))
@@ -753,15 +1808,26 @@ def main(argv=None):
                                                     (e.get('build') or '-')[:12], e.get('note', '')))
             if m.get('fault'):
                 print('  regression in v%(version)s: %(reason)s (proof: %(proof)s)' % m['fault'])
+            for b in m.get('board', []):
+                print('  board %(result)s %(board)s %(date)s on build ' % b + str(b['build'])[:12] + ' ' + b.get('output', ''))
+            print('  ' + flag_line('flags', flags(r), len(register())))
             return 0
         try:
-            r = (set_mark(r, a.mark, a) if a.cmd == 'set' else
+            r = (stamp(r, a.rules.split(',') if a.rules else None, a.date, run=a.run) if a.cmd == 'stamp' else
+                 board(r, a.board, a.result, a.date, a.who, a.build, a.note, output=a.output) if a.cmd == 'board' else
+                 set_mark(r, a.mark, a) if a.cmd == 'set' else
                  demote(r, a.reason, a.proof, a.version, a.date) if a.cmd == 'demote' else
                  add_version(r, a.version, a.build, a.note))
         except ValueError as e:
             print('%s: refused: %s' % (a.cmd, e))
             return 1
         print('%s: %s; then python -m nexclash.records views' % (a.game, cell(r)))
+        if a.cmd == 'stamp' and a.run and not r['mark']['rules'].get('b2'):
+            print('  no proof of a B2 pass, so `release` will not take it: %s' % run_passed_b2(a.run, build_of(r.get('outputs')))[1])
+        if a.cmd == 'board':
+            print(board_note(r))                # the source files too, where they are not the build's or not on record
+        if a.cmd in ('stamp', 'board'):
+            print(flag_line(a.game, flags(r), len(register())))
         return 0
     if a.cmd == 'release':
         return cmd_release(a)

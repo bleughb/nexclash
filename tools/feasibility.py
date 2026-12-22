@@ -81,6 +81,23 @@ def check_records(current, previous, root):
     return bad
 
 
+def blobs(root, rev, folder):
+    """{path: bytes} of every file under folder at rev, in two git processes whatever the number of files (one `git show` per
+    record was half of learncheck's time at 600 records)."""
+    git = lambda args, data=None: subprocess.run(['git'] + args, cwd=root, capture_output=True, input=data, check=True).stdout
+    rows = [r.split(b'\t', 1) for r in git(['ls-tree', '-r', '-z', rev, folder]).split(b'\0') if r]
+    rows = [(meta.split()[2], path.decode('utf-8')) for meta, path in rows if meta.split()[1] == b'blob']
+    data, at, out = git(['cat-file', '--batch'], b''.join(sha + b'\n' for sha, _ in rows)), 0, {}
+    for sha, path in rows:                      # "SHA blob SIZE", the bytes, a line end; another answer (missing) is an error
+        end = data.index(b'\n', at)
+        got, kind, size = data[at:end].split()
+        if got != sha or kind != b'blob':
+            raise ValueError('git cat-file %s: %r' % (path, data[at:end][:80]))
+        out[path] = data[end + 1:end + 1 + int(size)]
+        at = end + 2 + int(size)
+    return out
+
+
 def check(root, base):
     current = {p.relative_to(root).as_posix(): json.loads(p.read_text())
                for p in Path(root).glob('docs/records/*.json')}
@@ -88,12 +105,5 @@ def check(root, base):
     if base:
         # ls-tree, rather than changed game notes: adding a record must not evade
         # the gate by reusing an old note file or leaving it out of the PR.
-        paths = subprocess.run(['git', 'ls-tree', '-r', '--name-only', base, 'docs/records'],
-                               cwd=root, capture_output=True, text=True, check=True).stdout.splitlines()
-        previous = {}
-        for path in paths:
-            if path.endswith('.json'):
-                raw = subprocess.run(['git', 'show', '%s:%s' % (base, path)], cwd=root,
-                                     capture_output=True, text=True, check=True).stdout
-                previous[path] = json.loads(raw)
+        previous = {path: json.loads(raw) for path, raw in blobs(root, base, 'docs/records').items() if path.endswith('.json')}
     return check_records(current, previous, root)

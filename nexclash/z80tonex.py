@@ -529,7 +529,11 @@ def build_stub(snap, tail, tail_addr, p3_off, force50, setup_call=None, slot1=No
     # Unmap DivMMC memory: OUT ($E3),0
     code += b'\xAF\xD3\xE3'                                           # XOR A / OUT ($E3),A
 
-    if force50:
+    if JOYSTICK is not None:
+        # the NXC joystick option's build (nexclash/joystick): joystick 1's mode and the 50 Hz bit in one write
+        from . import joystick
+        code += joystick.stub_code(JOYSTICK, force50)
+    elif force50:
         # Peripheral 1 ($05): clear bit 2 -> 50Hz
         code += read_nextreg(0x05) + b'\xE6\xFB' + nextreg_a(0x05)   # AND $FB
 
@@ -768,6 +772,7 @@ def automap_off_undo(nex):
 
 
 ALLOW_60HZ = False          # set by `nexclash.py ... --allow-60hz`: no build forces 50 Hz then
+JOYSTICK = None             # nexclash/joystick.Option while an engine builds the joystick option's variant; None: unchanged
 
 
 def _check_patch_data(patch):

@@ -1,6 +1,23 @@
 """Paint applied to Gauntlet's original drawings. All source pixels come from the player's tape."""
 from math import hypot
 
+
+def pixels(im):
+    """A picture's pixels in reading order under every Pillow requirements.txt allows: get_flattened_data() is new in 12.1, and
+    getdata(), which older ones have, is deprecated from there on."""
+    return (getattr(im, 'get_flattened_data', None) or im.getdata)()
+
+
+def pixels_selfcheck():
+    """pixels() with an old Pillow's picture, one of a Pillow without getdata, and the Pillow installed here. -> failures"""
+    from types import SimpleNamespace
+    from PIL import Image
+    im = Image.new('RGB', (2, 2))
+    im.putpixel((1, 0), (1, 2, 3))
+    want = [(0, 0, 0), (1, 2, 3), (0, 0, 0), (0, 0, 0)]
+    got = {'old': SimpleNamespace(getdata=lambda: want), 'new': SimpleNamespace(get_flattened_data=lambda: want), 'here': im}
+    return ['gauntlet_art.pixels: %s Pillow' % k for k, v in got.items() if list(pixels(v)) != want]
+
 # Six sprite palette lines. Zero on each line is transparent. Metal, wood,
 # flame and stone each have their own highlight, midtone and shadow.
 SHOT_COLOURS = (
@@ -226,7 +243,7 @@ def front_rasters(mem, palette, used, directory=None):
         else:
             painting = sheet_image(name) or painting
         raster = bytearray()
-        for i, rgb in enumerate(painting.get_flattened_data()):
+        for i, rgb in enumerate(pixels(painting)):
             if live_pixel(name, i%256, i//256, scr):
                 raster.append(0)
                 continue

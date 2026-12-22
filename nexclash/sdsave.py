@@ -13,6 +13,7 @@ The module (asm/sdsave.asm, assembled into docs/profiles/sdsave.json) runs from 
 48K ROM jumps to it from SA-BYTES (0x04C6) and LD-BYTES (0x0562). scan() is the detection: it lists every way the
 snapshot reaches tape, microdrive, disk or printer, and says which of them the module takes over.
 """
+import collections
 import json
 import os
 import re
@@ -734,6 +735,216 @@ def patch_disk2tape(snap):
     return done
 
 
+# ------------------------------------------------------------------------------- dedicated engines (A227, 2026-12-22)
+# A dedicated engine whose game saves with its OWN tape code (no ROM call, no copy of SA-BYTES / LD-BYTES the scan
+# finds) declares each save and load entry; the build then sends them to the module, as every SD build's ROM tape
+# calls go. Nothing here knows a game: the entries (site, block, the game's bytes there) live in the engine.
+#   EngineTape(kind, site, start, length, orig, flag=0xFF, ei=False, then=None)
+#     kind    'save' or 'load'
+#     site    where the game's own routine is entered (or the point after its own set-up, the engine's choice)
+#     start, length   the block: the bytes the game's LOAD reads, where it reads them (a save writes exactly those,
+#             so a load finds it: the module serves a headerless load the newest block of that flag and length)
+#     orig    the game's bytes at site (hex), at least as long as the entry: they are checked in the snapshot and
+#             the entry goes over them (the game's tape code is dead once the card answers)
+#     ei      EI before returning (the game's routine returned with interrupts on); then: JP there instead of RET
+#     name    (address, 1-10 bytes): the save's name in the game's memory, when the game tells its saves apart by bytes
+#             of its own (a key it asks for) and its load tries again until they match. Then a save writes a tape
+#             header (CODE, that name) before the block and a load searches the headers newest first for the name
+#             the game's memory holds (the module serves each search the next older header), so the game's own retry
+#             is never fed the same block forever. buf: the 17-byte header buffer (default: after the entry), inside
+#             the game's own tape bytes declared (orig) of any entry
+# The entry is LD IX,start / LD DE,length / LD A,flag [/ SCF / EX AF,AF' for a load] / CALL 04C6 | 0562 [/ EI] /
+# RET | JP then: the module's own SA-BYTES / LD-BYTES entries, after their pushes (no SA/LD-RET: no BORDCR border, no
+# BREAK report into the game). Return: carry set = saved / loaded, clear = the card refused (as BREAK on a tape); a
+# load with no block on the card goes on to the ROM's tape loader, as every SD build's does (SPACE gives up).
+# The ROM-paging trampoline is the module's call cell: ROM in slots 0 / 1, alt ROM off, automap on for the call only,
+# then the game's NR 0x0A / 0x8C / MMU 0, 1 and 7 back. The engine's build keeps its own alt ROM image: only its low
+# half (0x0000-0x1FFF) gains the module's two jumps and stubs (SA-BYTES's body), from a page of its own.
+ENGINE_KINDS = {'save': SA_SITE, 'load': LD_SITE}
+
+
+class EngineTape(collections.namedtuple('EngineTape', 'kind site start length orig flag ei then name buf')):
+    __slots__ = ()
+
+    def __new__(cls, kind, site, start, length, orig, flag=0xFF, ei=False, then=None, name=None, buf=None):
+        return super().__new__(cls, kind, site, start, length, bytes.fromhex(orig) if isinstance(orig, str) else
+                               bytes(orig), flag, ei, then, tuple(name) if name else None, buf)
+
+    def _tail(self):
+        return (b'\xFB' if self.ei else b'') + (b'\xC9' if self.then is None else b'\xC3' + zt.w16(self.then))
+
+    def _block(self, load):
+        c = b'\xDD\x21' + zt.w16(self.start) + b'\x11' + zt.w16(self.length) + bytes((0x3E, self.flag))
+        return c + (b'\x37\x08\xCD' + zt.w16(LD_SITE) if load else b'\xCD' + zt.w16(SA_SITE))
+
+    def code(self):
+        """The bytes that go at site. Without a name: the block alone. With one: a tape header (CODE, the name, the
+        block's length and start; built in the buffer) before the block on a save; on a load, headers newest first
+        until one holds the name the game's memory holds now (as a tape is searched), then the block after it."""
+        if not self.name:
+            return self._block(self.kind == 'load') + self._tail()
+        at, n = self.name
+        hb = self.buf_at()
+        if self.kind == 'save':
+            c = b'\x21' + zt.w16(at) + b'\x11' + zt.w16(hb + 1) + b'\x01' + zt.w16(n) + b'\xED\xB0'   # name into header
+            c += b'\xDD\x21' + zt.w16(hb) + b'\x11\x11\x00\xAF\xCD' + zt.w16(SA_SITE)              # the header, flag 0
+            blk = self._block(False)
+            return c + b'\x30' + bytes((len(blk),)) + blk + self._tail()                       # JR NC,done
+        look = b'\xDD\x21' + zt.w16(hb) + b'\x11\x11\x00\xAF\x37\x08\xCD' + zt.w16(LD_SITE)   # a header, flag 0
+        test = b'\x21' + zt.w16(hb + 1) + b'\x11' + zt.w16(at) + bytes((0x06, n)) + b'\x1A\xBE'   # LD A,(DE) / CP (HL)
+        blk = self._block(True)
+        # look / JR NC,fail / test / JR NZ,look / INC HL / INC DE / DJNZ cmp / blk / fail: tail
+        c = look + b'\x30' + bytes((len(test) + 2 + 4 + len(blk),)) + test
+        c += b'\x20' + bytes(((-(len(c) + 2)) & 255,))
+        c += b'\x23\x13\x10' + bytes(((len(look) + 2 + len(test) - 2 - (len(c) + 4)) & 255,))     # DJNZ cmp
+        return c + blk + self._tail()
+
+    def buf_at(self):
+        """The 17-byte header buffer (entries with a name): buf, else right after the code."""
+        if not self.name:
+            return None
+        if self.buf is not None:
+            return self.buf
+        return self.site + len(self._replace(buf=0).code())
+
+    def header(self):
+        """The buffer's first bytes: a tape header for the block, its name spaces (the game's bytes go in at run time)."""
+        return bytes([3]) + b' ' * 10 + zt.w16(self.length) + zt.w16(self.start) + b'\x00\x80'
+
+    def spans(self):
+        """[(first, end, what)] of the RAM this entry writes into the build (code, buffer)."""
+        out = [(self.site, self.site + len(self.code()), 'entry')]
+        if self.name:
+            out.append((self.buf_at(), self.buf_at() + 17, 'header buffer'))
+        return out
+
+def engine_problems(entries, engine_sites=()):
+    """Why these EngineTape entries cannot go into a build -> [text]; engine_sites: the engine's own (addr, old, new)."""
+    out, spans = [], []
+    if not entries:
+        return ['no entry declared']
+    for e in entries:
+        if e.kind not in ENGINE_KINDS:
+            out.append('0x%04X: kind %r is not save or load' % (e.site, e.kind))
+            continue
+        if e.name and not (1 <= e.name[1] <= 10 and 0x4000 <= e.name[0] <= 0x10000 - e.name[1]):
+            out.append('0x%04X: the name (address, 1 to 10 bytes) %r' % (e.site, e.name))
+            continue
+        n = len(e.code())
+        if len(e.orig) < n:
+            out.append('0x%04X: the entry is %d bytes, over the %d of the game\'s own bytes declared there' % (e.site, n,
+                                                                                                         len(e.orig)))
+        if not (0x4000 <= e.site and e.site + len(e.orig) <= 0x10000):
+            out.append('0x%04X: the entry is not in RAM' % e.site)
+        if not (0 < e.length and 0x4000 <= e.start and e.start + e.length <= 0x10000):
+            out.append('0x%04X: the block 0x%04X, %d bytes, is not in RAM' % (e.site, e.start, e.length))
+        if not 0 <= e.flag <= 255:
+            out.append('0x%04X: flag %r' % (e.site, e.flag))
+        spans += [(a, b, what, e) for a, b, what in e.spans()]
+    dead = [(e.site, e.site + len(e.orig)) for e in entries]
+    for a, b, what, e in spans:
+        if what != 'entry' and not any(c <= a and b <= d for c, d in dead):
+            out.append('0x%04X: its %s 0x%04X-0x%04X is not inside the game\'s own tape bytes declared' % (
+                e.site, what, a, b - 1))
+        for f in entries:
+            if f.start < b and a < f.start + f.length:
+                out.append('0x%04X: the %s block 0x%04X-0x%04X holds the %s at 0x%04X (a load would write over it)' % (
+                    f.site, f.kind, f.start, f.start + f.length - 1, what, a))
+        for c, d, w2, g in spans:
+            if (c, w2) != (a, what) and a < d and c < b:
+                out.append('0x%04X: the %s at 0x%04X and the %s at 0x%04X overlap' % (e.site, what, a, w2, c))
+        for at, old, new in engine_sites:
+            if at < b and a < at + max(len(old), len(new)):
+                out.append('0x%04X: the %s covers the engine\'s own site 0x%04X' % (e.site, what, at))
+    saves = {(e.flag, e.length, bool(e.name)) for e in entries if e.kind == 'save'}
+    for e in entries:
+        if e.kind == 'load' and saves and (e.flag, e.length, bool(e.name)) not in saves:
+            out.append('0x%04X: the load asks for flag 0x%02X, %d bytes%s; no save writes that (the card would never '
+                       'answer it): the lengths and the name must be the same' % (
+                           e.site, e.flag, e.length, ', named' if e.name else ''))
+    return sorted(set(out), key=out.index)
+
+def engine_low_image():
+    """Alt ROM image 1's low half for a dedicated engine: Sinclair's 0x0000-0x1FFF with only the module's tape jumps
+    and SA-BYTES's body stubs (no print, COPY or RST 8 hook: their stubs would need the high half, the engine's)."""
+    rom, h = zt.rom48(), profile()
+    low = bytearray(rom[:0x2000])
+    for site, orig in ((SA_SITE, SA_ORIG), (LD_SITE, LD_ORIG)):
+        if bytes(low[site:site + 3]) != orig:
+            raise ValueError('48K ROM differs at 0x%04X' % site)
+    sa = bytes.fromhex(h['romsa'])
+    low[SA_SITE:SA_SITE + len(sa)] = sa
+    low[LD_SITE:LD_SITE + 3] = bytes.fromhex(h['romld'])
+    return bytes(low)
+
+
+def add_to_engine(patch, entries, name, low_page=ALT_LO_PAGE):
+    """A dedicated engine's Patch (z80tonex.convert's) made to save to the card through its own tape code's entries
+    (EngineTape). Owner default (2026-12-10): saves go to the card, no option. The patch keeps its alt ROM image
+    (patch.altrom, slot1); low_page (a page no bank of the engine uses) holds the image's low half with the module's
+    stubs; the module's page MP is added; the module's boot copy (setup_code) runs, then the engine's own setup.
+    Refused (ValueError): an engine with no alt ROM image or with its own low half, a page clash, a bad entry.
+    -> patch (changed in place)."""
+    if getattr(patch, 'altrom', None) is None or getattr(patch, 'slot1', None) is None:
+        raise ValueError('SD for a dedicated engine: the engine has no alt ROM image (patch.altrom / slot1): not handled')
+    if getattr(patch, 'altrom_low', None):
+        raise ValueError('SD for a dedicated engine: the engine writes the alt ROM\'s low half itself: not handled')
+    if getattr(patch, 'sd_entries', None):
+        raise ValueError('SD for a dedicated engine: already added')
+    bad = engine_problems(entries, getattr(patch, 'sites', ()))
+    if bad:
+        raise ValueError('SD for a dedicated engine: ' + '; '.join(bad))
+    banks = dict(getattr(patch, 'extra_banks', None) or {})
+    for b, what in ((low_page // 2, 'the alt ROM low half (page %d)' % low_page), (MP_BANK, 'the module (page %d)' % MP)):
+        if b in banks:
+            raise ValueError('SD for a dedicated engine: bank %d (%s) is the engine\'s' % (b, what))
+    if not low_page & 1 == 0:
+        raise ValueError('SD for a dedicated engine: low_page must be a bank\'s first 8K (even)')
+    low = engine_low_image()
+    banks[low_page // 2] = low + bytes(8192)
+    banks[MP_BANK] = module_page(name)
+    patch.extra_banks = banks
+    patch.altrom_low = (low_page, low)
+    old_extra, old_call = bytes(getattr(patch, 'stub_extra', b'') or b''), getattr(patch, 'setup_call', None)
+    at = SETUP_ORG + len(old_extra)
+    if old_extra and old_call is None:
+        raise ValueError('SD for a dedicated engine: stub_extra without a setup_call')
+    patch.stub_extra = old_extra + setup_code()[:-1] + (b'\xC9' if old_call is None else b'\xC3' + zt.w16(old_call))
+    patch.setup_call = at
+    patch.sd_entries, patch.sd_name = list(entries), name
+    inner = patch.apply
+
+    def apply(snap):
+        if snap.is128:
+            if snap.port1ffd & 1 or not snap.port7ffd & 0x10:
+                raise ValueError('SD for a dedicated engine: a 128K snapshot needs ROM 1 (48K BASIC) paged')
+            patch.extra_banks[MP_BANK] = module_page(name, snap.port7ffd)
+        inner(snap)
+        write_entries(snap, entries)
+    patch.apply = apply
+    return patch
+
+
+def write_entries(snap, entries):
+    """Each EngineTape entry over the game's own bytes in the snapshot's paged RAM (refused where they differ)."""
+    top = snap.port7ffd & 7 if snap.is128 else 0
+    where = {0x4000: 5, 0x8000: 2, 0xC000: top}
+    for e in entries:
+        base = e.site & 0xC000
+        b = bytearray(snap.banks[where[base]])
+        off = e.site - base
+        if off + len(e.orig) > 0x4000:
+            raise ValueError('SD for a dedicated engine: the entry at 0x%04X crosses a bank' % e.site)
+        if bytes(b[off:off + len(e.orig)]) != e.orig:
+            raise ValueError('SD for a dedicated engine: the game\'s bytes at 0x%04X are not the declared ones' % e.site)
+    for e in entries:                                  # every site checked first: a buffer may sit in another's bytes
+        for at, data in [(e.site, e.code())] + ([(e.buf_at(), e.header())] if e.name else []):
+            bank, off = where[at & 0xC000], at & 0x3FFF
+            b = bytearray(snap.banks[bank])
+            b[off:off + len(data)] = data
+            snap.banks[bank] = bytes(b)
+
+
 def _ram(snap):
     if snap.is128:
         return bytes(16384) + snap.banks[5] + snap.banks[2] + snap.banks[snap.port7ffd & 7]
@@ -986,16 +1197,19 @@ class Machine:
     hardware: games/r_type.md), and the system's 0x5B00-0x5CFF must be the system's own."""
     SYS_OK = [0xFF, 0xFF, 10, 11, 4, 5, 0, 1]
 
-    def __init__(self, nex, files=None, fail_write=False, im=1, game_area=True, p7ffd=None, esp=None):
+    def __init__(self, nex, files=None, fail_write=False, im=1, game_area=True, p7ffd=None, esp=None, alt=None,
+                 setup=SETUP_ORG):
         """p7ffd: a 128K build, the program's 7FFD (its bank at the top, the screen it shows, ROM 1, the lock).
-        esp: a FakeEsp at the UART (none: the UART holds nothing and takes all)."""
+        esp: a FakeEsp at the UART (none: the UART holds nothing and takes all). alt: alt ROM image 1 (16K) when the
+        build is not the plain SD conversion (a dedicated engine's: nextboot.alt_image(patch)); setup: its setup_call."""
         from . import nextboot
         self.esp = esp
         banks, _, _ = nextboot.load_nex(str(nex))
         self.pages = {}
         for b, data in banks.items():
             self.pages[2 * b], self.pages[2 * b + 1] = bytearray(data[:8192]), bytearray(data[8192:])
-        self.alt = bytes(self.pages[ALT_LO_PAGE]) + bytes(self.pages[ALT_HI_PAGE])
+        self.alt = bytes(alt) if alt is not None else bytes(self.pages[ALT_LO_PAGE]) + bytes(self.pages[ALT_HI_PAGE])
+        self.setup_at = setup
         self.sysrom = zt.rom48()
         self.mmu = list(self.SYS_OK)
         self.nr = {0x8C: 0x80, 0x0A: 0x01, 0x08: 0x00}
@@ -1139,7 +1353,7 @@ class Machine:
         save = list(self.mmu)
         self.setnr(0x56, 2 * zt.STUB_BANK)
         self.setnr(0x57, 2 * zt.STUB_BANK + 1)
-        sim = self._sim({'PC': SETUP_ORG, 'SP': 0xDFF0})
+        sim = self._sim({'PC': self.setup_at, 'SP': 0xDFF0})
         R = sim.registers
         self.poke(0xDFF0, 0x00)
         self.poke(0xDFF1, 0xFF)                                  # return to 0xFF00
@@ -3035,6 +3249,169 @@ def disk2tape_check(neg=True):
     return probs
 
 
+ENG_SV, ENG_LD, ENG_BLK, ENG_LEN = 0x9000, 0x9040, 0xA000, 0x100
+ENG_NSV, ENG_NLD = 0x9100, 0x9180                # the named pair's sites: 64 bytes of the game's each
+# the test game's own tape code (made here): DI / LD A,8 / OUT (FE),A / AND A / EI / RET and NOPs: it saves nothing
+ENG_OWN = bytes.fromhex('f33e08d3fea7fbc9') + bytes(12)
+
+
+class _TestEngine:
+    """A dedicated engine made here (no game data), shaped as one with an alt ROM image: its page (the image of
+    0x2000-0x3FFF) with a byte of its own and the register block at 0x3C00-0x3CFF, its own setup (a mark in the stub
+    bank), one site of its own at 0x8010."""
+    name = 'SD test engine'
+    uses_printer_buffer = False
+    keep_printer_buffer = True
+    hook_page_data = b''
+    MARK = 0xD800
+
+    def __init__(self):
+        rom = zt.rom48()
+        self.page = bytearray(rom[0x2000:0x4000])
+        self.page[0x3C00 - 0x2000] = 0xC9
+        self.altrom = (0x3C00, 0x3D00)
+        self.slot1 = (25, REGBLOCK)
+        self.extra_banks = {12: bytes(8192) + bytes(self.page)}
+        self.stub_extra = b'\x3E\x5A\x32' + zt.w16(self.MARK) + b'\xC9'       # LD A,5A / LD (MARK),A / RET
+        self.setup_call = SETUP_ORG
+        self.sites = [(0x8010, b'\x00\x00\x00', b'\xCD\x00\x3C')]
+
+    def apply(self, snap):
+        b = bytearray(snap.banks[2])
+        b[0x10:0x13] = b'\xCD\x00\x3C'
+        snap.banks[2] = bytes(b)
+
+
+def _engine_entries(length=ENG_LEN, start=ENG_BLK):
+    return [EngineTape('save', ENG_SV, start, ENG_LEN, ENG_OWN, ei=True),
+            EngineTape('load', ENG_LD, start, length, ENG_OWN, ei=True)]
+
+
+def engine_check(neg=True):
+    """A dedicated engine's own tape code to the card (add_to_engine, A227) on the model -> [problems]: a 48K .z80
+    made here with a save and a load routine of its own (ENG_OWN) and _TestEngine's alt ROM image. The save writes the
+    block to <name>.TAP as a tape image, carry set, interrupts on (ei); the load puts it back; IM 1 and IM 2; the
+    engine's own setup still runs, its alt ROM bytes stay; a card that refuses writes gives carry clear; no file: the
+    load goes on to the ROM tape loader and changes nothing; the build boots. Negative controls: the engine built
+    without the entries saves nothing; a load of another length, a block over an entry, an entry longer than the
+    game's bytes, one over the engine's own site and bytes that differ in the snapshot are refused."""
+    import tempfile
+    from . import nextboot as nb
+    probs = []
+
+    def ck(cond, *what):
+        if not cond:
+            probs.append(('dedicated engine',) + what)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        z80 = os.path.join(tmp, 'eng.z80')
+        _test_snapshot(z80)
+        raw = bytearray(open(z80, 'rb').read())
+        for at in (ENG_SV, ENG_LD):
+            raw[30 + at - 0x4000:30 + at - 0x4000 + len(ENG_OWN)] = ENG_OWN
+        raw[30 + 0x8010 - 0x4000:30 + 0x8013 - 0x4000] = bytes(3)
+        for at in (ENG_NSV, ENG_NLD):
+            raw[30 + at - 0x4000:30 + at - 0x4000 + 64] = bytes(64)
+        open(z80, 'wb').write(bytes(raw))
+        nex = os.path.join(tmp, 'eng.nex')
+        def make(patch, out):                       # as every build: then automap off (z80tonex.automap_off)
+            zt.convert(z80, out, patch=patch, quiet=True)
+            d = open(out, 'rb').read()
+            open(out, 'wb').write(zt.automap_off(d))
+        p = add_to_engine(_TestEngine(), _engine_entries(), 'ENGTEST.TAP')
+        make(p, nex)
+        alt = nb.alt_image(p)
+        ck(alt[0x3C00] == 0xC9 and alt[SA_SITE:SA_SITE + 3] != SA_ORIG and alt[LD_SITE] == 0xC3, 'alt ROM image')
+        _, t0, tn = nb.tail_of(nex)
+        for b in nb.check(nex, z80, patch=p, nexload=True, tail=(t0, t0 + tn)) + nb.automap_check(nex):
+            probs.append(('dedicated engine', 'boot') + (tuple(b) if isinstance(b, tuple) else (b,)))
+        data = bytes((k * 13 + 5) & 255 for k in range(ENG_LEN))
+        for im in (1, 2):
+            m = Machine(nex, im=im, alt=alt, setup=p.setup_call)
+            ck(m.page(2 * zt.STUB_BANK)[p.MARK & 0x1FFF] == 0x5A, 'the engine\'s own setup ran', im)
+            for k, v in enumerate(data):
+                m.poke(ENG_BLK + k, v)
+            how, R, bad = m.call(ENG_SV, {'A': 0, 'F': 0})
+            ck(how == 'ret' and not bad and R[1] & 1 and R[26], 'save: carry, interrupts on', im, how, bad[:2])
+            ck(m.files.get('ENGTEST.TAP') == tap_block(0xFF, data), 'ENGTEST.TAP', im)
+            for k in range(ENG_LEN):
+                m.poke(ENG_BLK + k, 0)
+            how, R, bad = m.call(ENG_LD, {'A': 0, 'F': 0})
+            ck(how == 'ret' and not bad and R[1] & 1, 'load: carry', im, how, bad[:2])
+            ck(bytes(m.peek(ENG_BLK + k) for k in range(ENG_LEN)) == data, 'loaded back byte for byte', im)
+            m.files.clear()
+            m.poke(ENG_BLK, 0x55)
+            how, R, bad = m.call(ENG_LD, {'A': 0, 'F': 0})
+            ck(how == 'tape' and m.peek(ENG_BLK) == 0x55, 'no file: on to the tape, nothing changed', im, how)
+        m = Machine(nex, alt=alt, setup=p.setup_call, fail_write=True)
+        how, R, bad = m.call(ENG_SV, {'A': 0, 'F': 1})
+        ck(how == 'ret' and not R[1] & 1 and not m.files, 'a card that refuses: carry clear', how, bad[:2])
+        # named saves (the game's key at 0x7000): two keys, a load of the older one finds it, a missing key goes to tape
+        nn = os.path.join(tmp, 'engname.nex')
+        named = [EngineTape('save', ENG_NSV, ENG_BLK, ENG_LEN, bytes(64), name=(0x7000, 1), ei=True),
+                 EngineTape('load', ENG_NLD, ENG_BLK, ENG_LEN, bytes(64), name=(0x7000, 1), ei=True)]
+        pn = add_to_engine(_TestEngine(), named, 'ENGTEST.TAP')
+        make(pn, nn)
+        m = Machine(nn, alt=nb.alt_image(pn), setup=pn.setup_call)
+        blocks = {}
+        for key in b'AB':
+            blocks[key] = bytes((k * 3 + key) & 255 for k in range(ENG_LEN))
+            for k, v in enumerate(blocks[key]):
+                m.poke(ENG_BLK + k, v)
+            m.poke(0x7000, key)
+            how, R, bad = m.call(ENG_NSV, {})
+            ck(how == 'ret' and not bad and R[1] & 1, 'named save', chr(key), how, bad[:2])
+        hd = lambda key: bytes([3, key]) + b' ' * 9 + zt.w16(ENG_LEN) + zt.w16(ENG_BLK) + b'\x00\x80'
+        ck(m.files.get('ENGTEST.TAP') == b''.join(tap_block(0, hd(k)) + tap_block(0xFF, blocks[k]) for k in b'AB'),
+           'named saves: header and block each, as a tape')
+        for key in b'AB':
+            for k in range(ENG_LEN):
+                m.poke(ENG_BLK + k, 0)
+            m.poke(0x7000, key)
+            how, R, bad = m.call(ENG_NLD, {})
+            ck(how == 'ret' and not bad and R[1] & 1 and bytes(m.peek(ENG_BLK + k) for k in range(ENG_LEN)) == blocks[key],
+               'named load finds its own block', chr(key), how, bad[:2])
+        m.poke(0x7000, ord('C'))
+        how, R, bad = m.call(ENG_NLD, {})
+        ck(how == 'tape', 'a key with no save: on to the tape (SPACE gives up), never the same block again', how)
+        if neg:
+            plain = _TestEngine()
+            nex2 = os.path.join(tmp, 'engneg.nex')
+            make(plain, nex2)
+            m = Machine(nex2, alt=nb.alt_image(plain), setup=plain.setup_call)
+            m.call(ENG_SV, {})
+            if m.files:
+                probs.append(('negative control passed', 'dedicated engine without the entries'))
+            wrong = [('another length', _engine_entries(length=ENG_LEN - 4)),
+                     ('a block over an entry', _engine_entries(start=ENG_SV - 0x10)),
+                     ('an entry longer than the game\'s bytes', [EngineTape('save', ENG_SV, ENG_BLK, ENG_LEN, ENG_OWN[:8])]),
+                     ('over the engine\'s own site', [EngineTape('save', 0x800C, ENG_BLK, ENG_LEN, bytes(16))])]
+            for what, ents in wrong:
+                try:
+                    add_to_engine(_TestEngine(), ents, 'ENGTEST.TAP')
+                    probs.append(('negative control passed', 'dedicated engine: %s was not refused' % what))
+                except ValueError:
+                    pass
+            for what, ents in (('a header buffer outside the game\'s bytes', [EngineTape(
+                    'save', ENG_NSV, ENG_BLK, ENG_LEN, bytes(64), name=(0x7000, 1), buf=0x7100)]),
+                    ('a named load with no named save', [EngineTape('save', ENG_NSV, ENG_BLK, ENG_LEN, bytes(64)),
+                                                         EngineTape('load', ENG_NLD, ENG_BLK, ENG_LEN, bytes(64),
+                                                                    name=(0x7000, 1))])):
+                try:
+                    add_to_engine(_TestEngine(), ents, 'ENGTEST.TAP')
+                    probs.append(('negative control passed', 'dedicated engine: %s was not refused' % what))
+                except ValueError:
+                    pass
+            q = add_to_engine(_TestEngine(), [EngineTape('save', ENG_SV, ENG_BLK, ENG_LEN, ENG_OWN[:-1] + b'\x01')],
+                              'ENGTEST.TAP')
+            try:
+                make(q, os.path.join(tmp, 'engneg2.nex'))
+                probs.append(('negative control passed', 'dedicated engine: other bytes at the site were not refused'))
+            except ValueError:
+                pass
+    return probs
+
+
 def selfcheck(neg=True, quiet=False):
     """The module on the Next model: saves (header + data, across 0x5B00, 0x6000, 0xE000 and up to 0xFFFF), the file
     against a tape image made here, loads back newest first, the next older header, the data after a header, a
@@ -3059,6 +3436,7 @@ def selfcheck(neg=True, quiet=False):
         probs.extend(trdos_check(neg))              # TR-DOS function calls
         probs.extend(ownp3_check(neg))              # games' own +3DOS code (OWN_P3)
         probs.extend(disk2tape_check(neg))          # a DISK menu choice made the program's TAPE one (DISK_TO_TAPE)
+        probs.extend(engine_check(neg))             # a dedicated engine's own tape code (add_to_engine)
         from . import manualskip                    # --skip-manual-check: each kind on its own synthetic routine
         probs.extend(manualskip.selfcheck())
         from . import nextboot as nb                 # the build boots to the game as a plain conversion does

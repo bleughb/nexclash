@@ -13,8 +13,8 @@ Read this for: a maintainer's game session at stage 3 or 5, merging a contributi
 - specnext/reference/<game>/ (public; reference/README.md lists it) gets the record's inputs as import_reference takes
   them: snapshot, colour sheets + _layout.json, a tape-set game's start state and tapes. No .rzx (local,
   $NEXCLASH_RECORDINGS/<game>/), no built .nex (old folders keep theirs).
-- Merge rule: merge only on a green checks.yml run with `merge-guard` passed (the branch holds current main; else
-  merge main in, CI reruns). Main requires merge-guard, doccheck, windows, up-to-date branches. After an NXC
+- Merge rule: right before a merge bring the branch up to date with main and wait for that CI run: merge only when
+  it is green. An older pass (merge-guard too) stays green after main moves, and GitHub may allow it. After an NXC
   release: `python -m nexclash.loopcheck parity --nxc DIR --write`.
 - Before the merge: `selftest.py --affected --verify --stamp` in a separate worktree (LEARNINGS 2.6): rebuilds what the
   change reached, replays the canaries. Can be hours: `selftest.py --plan` first (games, why, minutes); a backlog of

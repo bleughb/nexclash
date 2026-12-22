@@ -803,7 +803,8 @@ snapshot has a check manualskip finds (owner, 2026-12-12):
 Design: docs/SDSAVE_AUTO.md. Built 2026-12-12 (nexclash/sdauto.py, called from buildcore's generic path).
 
 - **Which builds.** SD: only `auto`'s generic path, for a program no dedicated engine takes and for which it makes no
-  sprite build (text adventures, utilities, ...). Dedicated engines are not touched. A generic sprite build gets a
+  sprite build (text adventures, utilities, ...). Dedicated engines are not touched by auto (an engine adds SD itself:
+  "A dedicated engine's own tape code" below). A generic sprite build gets a
   report line only (`SD : ...; not added to the sprite build`): SD with sprites is not built yet.
 - **Detection decides.** No option turns SD on. The scan's sure finds that the module takes over (ROM tape calls,
   the program's own tape-routine copies, a changed channel P, COPY), or a manual check manualskip finds, make the
@@ -1000,6 +1001,38 @@ name shows in the table). The game reads the file only when it starts, so the lo
 the game's own start. Batman Demo Music, the Doom demo and Time Cop (demo) are patched but only read their own disk
 data, which is not there: nothing to save. Best Demo Music Part 4 has no call that this finds. `trdos_check` in
 `python -m nexclash.sdsave check` covers it, with a negative control.
+
+## A dedicated engine's own tape code (2026-12-22, A227)
+
+A game whose save is its own tape code (no ROM call, no copy the scan finds) and that a dedicated engine builds gets
+the card from the engine: `sdsave.add_to_engine(patch, entries, tape_name(z80))` on the engine's Patch, with one
+`EngineTape(kind, site, start, length, orig, flag, ei, then, name, buf)` per save and load. The entries are the
+engine's (its own file); nothing shared knows a game.
+- **The entry.** At `site`, over the game's own bytes `orig` (checked in the snapshot): `LD IX,start / LD DE,length /
+  LD A,flag` (a load: `SCF / EX AF,AF'`), `CALL 04C6` or `CALL 0562`, then RET (or `JP then`, EI first with `ei`).
+  Those are the module's entries after the ROM's pushes, so no SA/LD-RET runs: no border from BORDCR, no BREAK
+  report inside the game. Carry set: saved / loaded; clear: the card refused. A load the card cannot answer goes on to
+  the ROM's tape loader (SPACE gives up), as every SD build's does.
+- **The block** is what the game's load reads, where it reads it: the save writes exactly those bytes, so the
+  headerless load (newest block of that flag and length) finds it. A tape save that sends more (a leader inside its
+  data) keeps its own set-up in game memory: put the save entry after it.
+- **`name`** (address, 1-10 bytes): for a game that names saves with bytes of its own (a key) and retries its load
+  until they match. The save writes a CODE header with those bytes, then the block; the load reads headers newest
+  first (each search the next older) until the name matches, then the block after it. Without it such a retry would
+  get the same newest block for ever. `buf`: the 17-byte header buffer, inside any entry's `orig` bytes.
+- **The paging.** The module's call cell is the trampoline (ROM in slots 0 / 1, alt ROM off, automap on for the call
+  only, then the game's NR 0x0A / 0x8C / MMU 0, 1, 7 back). The engine keeps its alt ROM image (`altrom`, `slot1`): its
+  low half becomes Sinclair's with only the two tape jumps and SA-BYTES's body stubs (page 26, `low_page`), and the
+  module's page 90 is added. The module's boot copy runs, then the engine's own setup.
+- **Refused:** an engine with no alt ROM image or with its own low half, a bank of the engine's at page 26 or 90, an
+  entry longer than its `orig`, a block over an entry or buffer, entries over each other or over the engine's own
+  sites, a load no save answers (another length or name), other bytes at a site, a 128K snapshot with ROM 0 paged.
+- **Proof.** `engine_check` in `sdsave check` (an engine and a game made here): save to `<name>.TAP` as a tape image,
+  load back byte for byte, IM 1 and IM 2, the engine's setup and alt ROM bytes kept, a refusing card gives NC, no file
+  goes to the tape; named saves under two keys load each its own, an unsaved key goes to the tape; the build boots.
+  Negative controls: the engine without the entries saves nothing; each refusal above.
+- **Not yet:** on hardware, and in an engine's own verify. Slots 2-6 must be the game's standard ones when its tape
+  code runs (the cell restores slot 7 and 0 / 1 only).
 
 ## Stages still to come
 

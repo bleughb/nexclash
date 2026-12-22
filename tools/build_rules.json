@@ -1,0 +1,12 @@
+[
+ {"id": "sprites-solid-depth", "date": "2026-12-21", "text": "sprites solid inside the figure mask, later-drawn figures in front (Defaults 1 and 3)", "shown_by": "look c d"},
+ {"id": "sprite-colours-fixed", "date": "2026-12-22", "text": "one fixed colour per sprite, never sampled from cells at run time", "shown_by": "look f"},
+ {"id": "player-colour", "date": "2026-12-22", "text": "the main player in the colour chosen for the game, dark white by default", "shown_by": "player"},
+ {"id": "outline-1px-4way", "date": "2026-12-22", "text": "outlines 1 pixel, up/down/left/right only, one fixed colour", "shown_by": "look c"},
+ {"id": "items-no-attr-squares", "date": "2026-12-22", "text": "every item a sprite with its colour inside its own shape and outline, no attribute squares", "shown_by": "look g"},
+ {"id": "pace-min-096", "date": "2026-12-22", "text": "pace minimum 0.96 flat, unrounded", "shown_by": "pace"},
+ {"id": "figure-holes-see-through", "date": "2026-12-22", "text": "opaque is the figure body only: gaps between limbs are see-through", "shown_by": "look h"},
+ {"id": "paint-required", "date": "2026-12-22", "text": "the sprites (a colour + pattern table per figure type) and the scenery can be painted", "shown_by": "paint"},
+ {"id": "outline-default-on", "date": "2026-12-22", "text": "outline on by default when the sprites are single colour or merge into objects; the option takes it off", "shown_by": "outline"},
+ {"id": "taste-calls-as-options", "date": "2026-12-22", "text": "a matter of taste (the original's own see-through effect) is an NXC option beside the standing default", "shown_by": "options"}
+]

@@ -301,9 +301,9 @@ def scope_problem(relative, data, slug, has_record, runner):
 
 
 def owed_problem(relative, data, runner):
-    """A game's notes that mark the look as owed (a bulk run's B2) and hold no `- Look:` answer of the owner: not merged."""
+    """A game's notes that mark the look as owed (a bulk run's B2) and hold no passing `- Look:` answer of the owner: not merged."""
     if fnmatch.fnmatch(relative, 'games/*.md') and runner.look_owed(data.decode('utf-8', 'replace')):
-        return 'look owed: a bulk run passed B2 on automatic picture checks; the owner\'s `- Look: YYYY-MM-DD, <words>` line is missing'
+        return 'look owed: a bulk run passed B2 on automatic picture checks; the owner\'s passing `- Look: YYYY-MM-DD, pass: <words>` line is missing'
     return None
 
 

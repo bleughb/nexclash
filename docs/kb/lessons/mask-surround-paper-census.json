@@ -1,8 +1,8 @@
 {
  "id": "lesson.mask-surround-paper-census",
  "kind": "pitfall",
- "claim": "When a sprite draws the mask surround in the paper colour, census the paper under the mask pixels as well as the ink: one ink everywhere can hide a paper that changes by area.",
- "limit": "Holds where the area under a figure has one paper at a time; a figure across cells of different paper needs a colour per sprite or per cell.",
+ "claim": "Before choosing a figure's fixed colours, census the paper under its mask pixels as well as the ink: one ink everywhere can hide a paper that changes by area, and a fixed outline or body must stand out on each.",
+ "limit": "The game below took its surround from a window cell, before the 2026-12-22 rule: one fixed colour, never read from the screen.",
  "evidence": [
   {
    "game": "games/dun_darach.md",
