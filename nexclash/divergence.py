@@ -1322,7 +1322,8 @@ def selfcheck():
         om, cm, rm = _pair(**kw)
         cm.cyc = cyc
         res = check(om, cm, at, 3 if at == 0x8000 else 1, spare=rm)
-        if res['verdict'] != want or not res['divergences']:
+        hard = [d['cls'] for d in res['divergences'] if d['cls'] != TIMING]
+        if res['verdict'] != want or not res['divergences'] or at == 0x8000 and hard[:1] == [UNKNOWN]:     # proven in that very window
             bad.append('divergence selfcheck %s: %s, want %s (%s)' % (name, res['verdict'], want, [
                 (d['cls'], d['why'][:200], (d.get('evidence') or {}).get('unused_interrupt_points')) for d in res['divergences'] if d['cls'] != TIMING][:1]))
     if not screen_too('- Notes\n%s the ULA stays the game\'s own\n' % SCREEN_KEY) or screen_too('- the screen compared: no line\n'):
