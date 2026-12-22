@@ -458,7 +458,7 @@ class Rig:
         self.v_room = patch.syms['v_room'] - AREA
         m = bytearray(65536)
         m[SETUP_ORG:SETUP_ORG + len(patch.stub_extra)] = patch.stub_extra
-        ok, p, sim = self.run(m.__getitem__, [0] * 12 + [0xFFF0] + [0] * 17, SETUP_ORG, {0})     # not-address: stack
+        ok, p, sim = self.run(m.__getitem__, [0] * 12 + [0xFFF0] + [0] * 17, SETUP_ORG, {0})     # not-address: the set-up run's own stack
         self.ok = ok
 
     def run(self, get, regs, pc, stop, speed=None, at=None):
