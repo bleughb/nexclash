@@ -91,6 +91,10 @@ Moving figures yes: the player and others walk the rooms (preview.png). GATE: CH
 - Look of the player: his lines stay as thin as drawn, the gaps between his legs and under his arms show the floor. On a white floor he looks exactly as in the original: the dark white body and outline are the floor's own colour, so only his black lines show, no worse and no better. Against walls, doors, the sea, yellow rooms and the jungle he stands out more than in the original.
 - Not covered: graphics 33 and 34 (Dustin's other punches) and the 10 that are drawn at most a few times were met only in the unit cases; the see-through menu text stays the game's.
 
+## Open
+- The bulk look's item g can take two look-alike rooms for one, and a door's colour in one for a figure's colour square in the other: compare the rooms' pixels too, or leave out a cell the build and the original hold alike. Not fixed; the start keys avoid it here.
+- Player colour sheet of line-art figures: fixed in the toolkit after this design; kept here to watch for the next such game.
+
 ## Lessons
 - [none: survey only, no approach tried] failed: nothing
 - [doc docs/stages/A0.md §Steps] worked: the two direct screen writers named by the earlier survey are the menu intro scroller (call counts and RR/RL code)
@@ -99,15 +103,15 @@ Moving figures yes: the player and others walk the rooms (preview.png). GATE: CH
 - [kb lesson.front-scenery-redrawn-over-figures] worked: each front piece noted with the number of figures drawn before it, its masked shape cut out of their tiles; no second layer needed.
 - [kb lesson.original-time-by-running-it] failed: the copy's window padded to its counted 77,368 T ran 3.1% fast in the emulator: the count has no wait states for the 4,096 screen writes. One more build.
 - [kb lesson.identical-picture-does-not-prove-speed] process: a window set only by the emulator failed the simulator's 0.96 (0.957); two meters that model different things need one setting inside both limits.
-- [tool tools/bulkmode.py] failed: the bulk look's item g called two look-alike rooms one room and took a door's cyan for a figure's colour square (two prechecks); the start keys now keep all four moments in one room. The build writes no colour cell.
+- [deferred Open: reconsider when a toolkit change next opens the bulk look's attribute-square test] failed: the bulk look's item g called two look-alike rooms one room and took a door's cyan for a figure's colour square (two prechecks); the start keys now keep all four moments in one room. The build writes no colour cell.
 - [card patch.preserve-r §Contract] process: nothing reads R, so the hooks first left it changed; the divergence check compares it, so every hook gives it back now (one more build).
-- [kb lesson.alt-rom-spare-area-read] failed: the hooks at 0x386E covered 0x3900-0x391F, which the game's print loop reads as a graphic; the ROM path check named it. Moved to 0x3920.
-- [tool tools/runner.py] failed: A1's player colour sheet draws a black outline round figures that are black line art, so the legs fill in and the build looks worse than it is; an outline sketch should use the outline colour of the notes (dark white here).
-- [kb lesson.back-buffer-displayed-frame] worked: finding that the game saves the scenery under each figure led straight to a finished game with the same loop (Three Weeks in Paradise), whose restore-before-copy trick leaves all game memory unchanged.
+- [kb lesson.rom-claim-whole-recording] failed: the hooks at 0x386E covered 0x3900-0x391F, which the game's print loop reads as a graphic; the ROM path check named it. Moved to 0x3920.
+- [deferred Open: reconsider when another line-art player's colour sheet does not look like its build] failed: A1's player colour sheet drew a black outline round black line art and filled his legs in. The toolkit has fixed it since (the outline is the notes' colour): drawn again on 2026-12-23 it shows his thin lines and open gaps, as the build does.
+- [kb lesson.save-under-restored-before-copy] worked: finding that the game saves the scenery under each figure led straight to a finished game with the same loop (Three Weeks in Paradise), whose restore-before-copy trick leaves all game memory unchanged.
 
 ## Friction
 - reuse: [doc docs/ENGINE_TEMPLATES.md §New engine checklist]: ranarama.py's machine model and patch object, three_weeks' restore-before-copy, hlib_pace, hlib_speed, hlib_r and figoutline.trim used as they are.
-- retries: [kb lesson.original-time-by-running-it]: three builds for the pace window; [card patch.preserve-r §Contract]: one more to give R back; [kb lesson.alt-rom-spare-area-read]: one move of the alt ROM hooks.
+- retries: [kb lesson.original-time-by-running-it]: three builds for the pace window; [card patch.preserve-r §Contract]: one more to give R back; [kb lesson.rom-claim-whole-recording]: one move of the alt ROM hooks.
 - environment: [tool tools/runner.py]: the quick window ran to the first call of every site (37,904 frames), so B1's step 15 took about 25 minutes.
 - hand-rolled: [tool tools/bulkmode.py]: the before and after picture maker over the recording; the bulk look plays its own keys and cannot show later rooms.
 - scratch: [none: scripts stay in the run folder]

@@ -6,3 +6,4 @@ game's own PR (learncheck sends a game here: docs/LEARNING.md 3). Maintainers fo
 
 ## Lessons
 - B1 §Steps, games/mikie.md: `asm2profile -D` names substitute inside longer names; give a -D name no other name starts with.
+- A0 §Steps, games/dustin.md: a direct screen writer can be the menu's sliding text: check its call count and code (RR / RL along a row) before calling it a play-time bypass.
