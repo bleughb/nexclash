@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 (the full verifier). Inputs: Quadrax (1994)(Ultrasoft)(SK).z80 sha256 3ac262de453a, rec.rzx sha256 d7ea3b6be806 (the folder's recording 47AMRAK, one level, 12272 frames). Builds: quadrax.nex, quadrax_sprites.nex, options quadrax_nooutline.nex and quadrax_joystick.nex. Start with: `python tools/runner.py -d FOLDER next`.
+Stage: beta release (B2 passed); B3 is optional. Inputs: Quadrax (1994)(Ultrasoft)(SK).z80 sha256 3ac262de453a, rec.rzx sha256 d7ea3b6be806 (the folder's recording 47AMRAK, one level, 12272 frames). Builds: quadrax.nex, quadrax_sprites.nex, options quadrax_nooutline.nex and quadrax_joystick.nex. Start with: `python tools/runner.py -d FOLDER next`.
 
 ## Snapshot and start (0b)
 48K; PC 0x8F6D (menu loop, after EI : HALT); IM 2, I = 0x3A, vector table of 0xFF (handler at 0xFFFF); SP 0xFFEC; border 0.
@@ -70,6 +70,8 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Joystick: keys:right=P,left=O,up=Q,down=A,fire=M: the game's start keys (0x936F-0x93AF); it reads no joystick itself
 - Design asks: see-through, outlines, colour none, items
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-22, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; 4 moments, pace 1.00 (simulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-22, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (B1)
 - Sites: 0xF8A6 JP e_fig; 0x9529 JP e_new; 0xEB59 JP e_done; 0xE1DC JP e_quit; eight stores 77 -> BE. Hooks 0x386E-0x3A21 in the alt ROM image, register block after it; 0x3AFF and 0x3B00 stay 0xFF. Pictures in pages 25-27, start-up tail at 0x5C00 (system variables, unused).
@@ -125,3 +127,4 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - 2026-12-23 stage B1 (hooks, engine, boot check; attempt 1).
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage A1 (design: both explorers as sprites from their records, one hook at the HALT).
+- 2026-12-23 stage B2 (full verifier; hook moved after the wait; counted check passed at the first attempt).

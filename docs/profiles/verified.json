@@ -6526,6 +6526,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "quadrax",
@@ -6539,7 +6540,8 @@
       "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
       "joystick": "4fbc1684112a5e76d140e10a8786f214"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
