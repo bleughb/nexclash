@@ -40,6 +40,20 @@
    "note": "CALL 0x8BCE after both shot routines of a scroll pass. Patched: CALL t_shots, all sprites set"
   },
   {
+   "name": "local.own.drawn",
+   "addr": "0xA875",
+   "bytes": "cd9baac9dd2a",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xAA9B, one of the ship's shots is drawn at its new place. Patched: CALL t_own, the drawing as before, then that shot's sprite; back at + 3 (a shot that hits returns past it, as in the original)"
+  },
+  {
+   "name": "local.enemy.drawn",
+   "addr": "0xAF28",
+   "bytes": "cd7daf1845",
+   "mask": "ffffffffff",
+   "note": "CALL 0xAF7D, one enemy shot (IX) is moved and drawn. Patched: CALL t_enemy, the same, then its sprite; back at + 3"
+  },
+  {
    "name": "local.wipe",
    "addr": "0x9BE8",
    "bytes": "dde5dd219e610628",
@@ -118,7 +132,7 @@
   },
   {
    "name": "local.free",
-   "addr": "0xC8A0",
+   "addr": "0xC89C",
    "bytes": "00000000000000000000000000000000",
    "mask": "ffffffffffffffffffffffffffffffff",
    "note": "0xC89C-0xC949: 174 zeros between the delay table (0xC88E, 14 bytes) and 0xC94A, untouched over the whole recording; the trampolines"
@@ -368,6 +382,18 @@
    "kind": "value",
    "value": "0xB0A6",
    "note": "read only, by verify: an enemy shot (IX) outside the play area moves without being drawn"
+  },
+  {
+   "name": "local.own.record",
+   "kind": "value",
+   "value": "0xA853",
+   "note": "word: the record of the ship's shot in work"
+  },
+  {
+   "name": "local.own.hit.back",
+   "kind": "value",
+   "value": "0xA81F",
+   "note": "read only, by verify: where the walk goes on after a shot, also one that hit"
   }
  ]
 }

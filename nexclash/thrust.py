@@ -2,7 +2,7 @@
 screen. Facts and decisions: games/thrust.md; hooks: asm/thrust_hooks.asm; places: docs/sites/thrust.json.
 
 The game draws line art on the shown screen and tests the same pixels for crashes and hits, so no write and no test is
-taken away. Six hooks read the game's own variables (place, angle, held keys, shot records) and set 24 sprites whose lines
+taken away. Eight hooks read the game's own variables (place, angle, held keys, shot records) and set 49 sprites whose lines
 lie exactly on the game's; they write nothing in the game's memory. The pictures come from the user's file: its stroke
 shapes, walked at build time.
 
@@ -23,11 +23,13 @@ NAME = 'thrust'
 T = sitetable.load(NAME)
 S = T.site
 PASS, SCROLL, SCROLLED, REDRAWN = S('main.loop'), S('local.land.copy'), S('local.land.moved'), S('local.redrawn')
+OWN, FOE, OWN_BACK = S('local.own.drawn'), S('local.enemy.drawn'), S('local.own.hit.back')
 MOVED, WIPE, FREE = S('local.both.moved'), S('local.wipe'), S('local.free')
 SHIPS, POD, RING, RINGS = S('local.ship.pictures'), S('local.pod.shape'), S('local.shield.shape'), S('local.shield.table')
 LOST, PODLOST, HELD, MID = S('local.lost'), S('local.pod.lost'), S('local.pod.held'), S('local.mid')
 SHIPSWING, PODSWING, ANGLE, KEY = S('local.ship.swing'), S('local.pod.swing'), S('local.angle'), S('local.shield.key')
 SHOTS, GUNS, ENEMY, WAY = S('local.shot.records'), S('local.enemy.count'), S('local.enemy.records'), S('local.land.way')
+OWNREC = S('local.own.record')
 SHAPE, PLACE, TURN, SWINGS = S('local.shape.now'), S('local.ship.place'), S('local.shield.turn'), S('local.swings')
 PAGE_BANK, PAT_BANK = 16, 17                         # not-address: Next banks: pages 32 (hooks), 33 (start-up), 34-35 (patterns)
 REGS = 0x3880                                        # not-address: the start-up's register block, on 0xFF bytes of the ROM's copy
@@ -37,6 +39,7 @@ TAIL = 0x5B0F                                        # not-address: the start-up
 ANGLES, BASE = 24, 175                               # not-address: ship pictures; screen y = 175 - the game's
 SITES = ((PASS, 'main.loop', 't_pass', 0xCD, PASS + 3), (SCROLL, 'local.land.copy', 't_copy', 0xCD, S('local.copy')),
          (SCROLLED, 'local.land.moved', 't_copied', 0xCD, S('local.guns')), (REDRAWN, 'local.redrawn', 't_drawn', 0xCD, S('local.own.move')),
+         (OWN, 'local.own.drawn', 't_own', 0xCD, OWN + 3), (FOE, 'local.enemy.drawn', 't_enemy', 0xCD, FOE + 3),
          (MOVED, 'local.both.moved', 't_shots', 0xCD, S('local.countdown')), (WIPE, 'local.wipe', 't_clear', 0xC3, WIPE + 6))
 DOTS = [S('local.shot.pictures') + 96 * r + (96 if r > 2 else 0) + (96 if r > 5 else 0) + 8 * k for r in range(8)
         for k in (0, 1, 2, 4, 5, 6, 8, 9)]           # the 64 pictures of the ship's shot, end marks between them
@@ -296,19 +299,24 @@ def places(m, shots=True):
     if not m[LOST]:
         out.append(('ship', 'SHIP%d' % m[ANGLE], sx, BASE - sy))
     out = [(k, n, x & 255, y & 255) for k, n, x, y in out]                   # not-address: byte sums
-    if shots:
-        for i in range(m[GUNS]):
-            r = ENEMY + 18 * i
-            if m[r + 4] and (m[r] != m[r + 14] or m[r + 2] != m[r + 16]) and not m[r + 1] and not m[r + 3] and 1 <= m[r] < 254 and 3 <= m[r + 2] < 149:
-                out.append(('enemy shot', 'ENEMY', m[r], 177 - m[r + 2]))
-        for i in range(4):
-            r = SHOTS + 14 * i
-            if m[r] and m[r + 1] and m[r + 12] < 32 and m[r + 13] < 19:
-                g, a = _word(m.__getitem__, r + 6), _word(m.__getitem__, r + 8)
-                rows = {k: m[g + k] for k in range(8) if m[g + k]}               # a cross cut at the cell's edges
-                row = max(rows, key=lambda k: bin(rows[k]).count('1'))
-                bit = next(8 - v.bit_length() for v in rows.values() if bin(v).count('1') == 1)
-                out.append(('own shot', 'SHOT', (a & 31) * 8 + bit, (a >> 5 & 0xC0) | (a >> 2 & 0x38) | row))
+    return out + [p[:4] for p in shot_places(m)] if shots else out
+
+
+def shot_places(m):
+    """[(kind, figure name, x, y, record)] of the shots shown."""
+    out = []
+    for i in range(m[GUNS]):
+        r = ENEMY + 18 * i
+        if m[r + 4] and (m[r] != m[r + 14] or m[r + 2] != m[r + 16]) and not m[r + 1] and not m[r + 3] and 1 <= m[r] < 254 and 3 <= m[r + 2] < 149:
+            out.append(('enemy shot', 'ENEMY', m[r], 177 - m[r + 2], r))
+    for i in range(4):
+        r = SHOTS + 14 * i
+        if m[r] and m[r + 1] and m[r + 12] < 32 and m[r + 13] < 19:
+            g, a = _word(m.__getitem__, r + 6), _word(m.__getitem__, r + 8)
+            rows = {k: m[g + k] for k in range(8) if m[g + k]}               # a cross cut at the cell's edges
+            row = max(rows, key=lambda k: bin(rows[k]).count('1'))
+            bit = next(8 - v.bit_length() for v in rows.values() if bin(v).count('1') == 1)
+            out.append(('own shot', 'SHOT', (a & 31) * 8 + bit, (a >> 5 & 0xC0) | (a >> 2 & 0x38) | row, r))
     return out
 
 
@@ -486,7 +494,11 @@ def displaced(a, back, mem, regs):
 
 def compare(tw, a, back, mem, regs):
     """The build's state after a hook against displaced(): [problems]."""
-    w, r = displaced(a, back, mem, regs)
+    return same(tw, mem, *displaced(a, back, mem, regs))
+
+
+def same(tw, mem, w, r):
+    """The build's state against the original's memory mem with the writes w, and registers r: [problems]."""
     m, R = tw.mem, tw.R
     bad = ['register %d is %02X, the original has %02X' % (i, R[i], r[i]) for i in tuple(CMP) + (24, 26) if R[i] != r[i]]
     want = mem[hwaddr.SCREEN:]
@@ -542,7 +554,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             h.R = h.mem = h.tw = None
             h.frame, h.t0, h.t_scroll, h.fresh = 0, 0, None, None
             h.drawn = {k: set() for k in KINDS}
-            h.shot, h.unseen = set(), []
+            h.shot, h.unseen, h.wait = set(), [], None
 
         def on_sim(h, sim):
             c['segments'] += 1
@@ -566,6 +578,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 ex[k].append((h.frame,) + tuple(info))
 
         def before(h, pc):
+            if h.wait and (pc == 0x38 or pc in (OWN + 3, OWN_BACK, FOE + 3)):    # not-address: the interrupt handler
+                h.shot_done(pc)
             if pc not in watch:
                 return
             if pc == WIPE + 2:                       # met only right after the first instruction: no jump to it
@@ -595,7 +609,41 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             else:
                 h.site(pc)
 
+        def shot_site(h, pc):
+            """One shot's own routine with the hook behind it, run on the twin to its end; the original gets there by itself."""
+            tw = h.tw
+            tw.load(h.mem, h.R)
+            tw.nx.nr[7] = 0
+            r0 = tw.nx.now()
+            if not tw.run((OWN + 3, OWN_BACK) if pc == OWN else (FOE + 3,)):
+                h.fail('the hook does not come back', (names[pc],))
+                return
+            c['T of the shot hooks with the shot (report)'] += int(tw.nx.now() - r0)
+            h.wait = pc
+            h.fresh = pc
+
+        def shot_done(h, pc):
+            tw, at, h.wait = h.tw, h.wait, None
+            if pc == 0x38:                           # not-address: the interrupt handler
+                c['shots with an interrupt in them, not compared (report)'] += 1
+                return
+            c[names[at]] += 1
+            for b in same(tw, h.mem, {}, h.R)[:3]:
+                h.fail('after %s: %s' % (names[at], b.split(' is ')[0]), (b,))
+            if tw.nx.nr[7] & 3:
+                h.fail('speed after %s' % names[at])
+            if pc != OWN_BACK:                       # that shot's sprite is where the game has it
+                r = h.R[8] << 8 | h.R[9] if at == FOE else _word(h.mem.__getitem__, OWNREC)
+                want = [(x, y) for k, _n, x, y, q in shot_places(h.mem) if q == r and lit(h.mem, x, y)]
+                n = 12 + (r - ENEMY) // 18 if at == FOE else 45 + (r - SHOTS) // 14              # not-address: sprite numbers
+                a = tw.nx.attrs[n]
+                got = [(a[0] + 256 * (a[2] & 1) - 30, a[1] - 30)] if a[3] & 0x80 else []        # not-address: 9 bits
+                if want != got:
+                    h.fail('a shot\'s sprite after %s' % names[at], (hex(r), want, got))
+
         def site(h, pc):
+            if pc in (OWN, FOE):
+                return h.shot_site(pc)
             e, back = sites[pc]
             tw, nx = h.tw, h.tw.nx
             t = h.R[25] - h.t0
@@ -903,12 +951,15 @@ def _broken(patch, sym, new, off=0):
 def negative_patches(patch):
     """Broken builds the checks must catch: (what, build)."""
     delta = patch.code[patch.syms['neg_r'] - SLOT1:].index(bytes((0xC6, 0x74))) + 1
+    late = copy.copy(patch)
+    late.sites = [x if x[0] not in (OWN, FOE) else (x[0], x[1], x[1]) for x in patch.sites]
     unlit = _broken(patch, 'lit.neglit', b'\xF6\x07')                    # OR 7: every cell counts as lit
     return [('R not handed back', _broken(patch, 'neg_r', b'\x00', delta)),
             ('sprites left on the wiped screen', _broken(patch, 'neg_cl', b'\0\0\0')),
             ('no waiting after the scroll', _broken(patch, 'h_drawn.negpad', b'\0\0')),
             ('sprites shown over unlit land', unlit),
             ('figures\' quarters in the wrong place', _broken(patch, 'parts', b'\x11')),
+            ('a shot\'s sprite a pass behind its picture', late),
             ('shots left out', _broken(patch, 'shots', b'\xC9')),
             ('ship drawn as another angle', _broken(patch, 'quad', b'\x14\xC9'))]
 

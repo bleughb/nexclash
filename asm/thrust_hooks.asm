@@ -3,13 +3,14 @@
 ;
 ; The game draws everything as line art on the shown screen and finds crashes and hits by reading those pixels, so every
 ; write and every test stays. Where each figure is, its angle and whether it is shown are in memory at a few moments; the
-; hooks read that and set 24 sprites that cover the line art exactly (solid inside, 1-pixel outline). They write nothing in
+; hooks read that and set 49 sprites that cover the line art exactly (solid inside, 1-pixel outline). They write nothing in
 ; the game's memory and give back every register, the flags and R.
 ;   t_pass    after the frame's wait, before the beam reaches the play area: all sprites
 ;   t_copy    the land is about to move by a cell (two frames of copying at any beam place, the line ship moving with it): waits
 ;             until the beam has left the play area, then the game copies, erases and draws at 28 MHz
 ;   t_copied  the land has moved: ship, pod and shield at their new places (the shots' own records move later)
 ;   t_drawn   everything is drawn again: the caller's speed back, and the time the original took is waited out
+;   t_own, t_enemy  one shot has been moved and drawn, at any beam place: its sprite follows at once
 ;   t_shots   both kinds of shot have moved: all sprites
 ;   t_clear   the play area is wiped: every sprite off
 ; Trampolines in a hole of the game's code (zeros nothing uses); the hooks in one Next page, seen at slot 1 only inside a hook
@@ -35,9 +36,10 @@ C_POD   EQU 0x10        ; not-address
 C_RING  EQU 0x20        ; not-address
 C_OWN   EQU 0x30        ; not-address
 C_CROSS EQU 0x40        ; not-address
-S_SHOTS EQU 12          ; not-address: first sprite of the shots: 0-3 shield, 4-7 pod, 8-11 ship, 12-19 enemy, 20-23 own
-NENEMY  EQU 8           ; not-address: enemy shots alive at most
-NSPR    EQU 24          ; not-address
+S_SHOTS EQU 12          ; not-address: 0-3 shield, 4-7 pod, 8-11 ship, then one sprite a gun's shot
+NGUNS   EQU 33          ; not-address: guns of the largest level
+S_OWN   EQU S_SHOTS + NGUNS
+NSPR    EQU S_OWN + 4   ; not-address
 
 ; ==== trampolines, in the game's memory =============================================================================
         ORG SITE_LOCAL_FREE
@@ -48,12 +50,21 @@ NSPR    EQU 24          ; not-address
         nextreg 0x51,0xFF
         pop af
         ENDM
+; a CALL whose routine still runs, with the hook behind it: the return address is changed, so the routine meets its own stack
+; (a shot that hits drops that address and goes back one level up: its sprite waits for the next pass, R is given back before)
+        MACRO BEHIND after
+        ex (sp),hl
+        ld hl,after
+        ex (sp),hl
+        ENDM
 t_pass: TRAMP h_pass
         ld a,(SITE_LOCAL_LOST)
         ret
 t_copy: TRAMP h_copy
         jp SITE_LOCAL_COPY
-        ds SITE_LOCAL_FREE + 0x2A - $,0         ; 0xC8C8 and 0xC8C9 stay zero: 0xB77E reads a random byte at an address n * 257
+t_enemy: BEHIND e_back
+        jp SITE_LOCAL_ENEMY_PLOTTER
+        ds SITE_LOCAL_FREE + 0x2E - $,0         ; 0xC8C8 and 0xC8C9 stay zero: 0xB77E reads a random byte at an address n * 257
 t_copied: TRAMP h_copied
         jp SITE_LOCAL_GUNS
 t_drawn: TRAMP h_drawn
@@ -64,6 +75,19 @@ t_clear: TRAMP h_clear
         push ix
         ld ix,SITE_LOCAL_LINES
         jp SITE_LOCAL_WIPE + 6
+t_own:  BEHIND .back
+        ld a,r                  ; the routine loads A and HL itself. R as after the plain CALL: - 6
+        ld h,a
+        sub 6
+        xor h
+        and 0x7F
+        xor h
+        ld r,a
+        jp SITE_LOCAL_START_ONE_SHOT
+.back:  TRAMP h_own
+        jp SITE_LOCAL_OWN_DRAWN + 3
+e_back: TRAMP h_enemy
+        jp SITE_LOCAL_ENEMY_DRAWN + 3
 tramp_end:
 
 ; ==== the hook page, slot 1 =========================================================================================
@@ -123,6 +147,42 @@ h_clear: ENTER
 neg_cl: call hide
         call speed_out
         LEAVE 0x74              ; not-address: 4 - 7 - 9
+h_own:  ENTER
+        call speed_in
+        push ix
+        ld ix,(SITE_LOCAL_OWN_RECORD)
+        ld hl,(SITE_LOCAL_OWN_RECORD)
+        ld bc,SITE_LOCAL_SHOT_RECORDS
+        ld de,14                ; not-address: a record's length
+        ld a,S_OWN
+        call number
+        call own
+        pop ix
+        call speed_out
+        LEAVE 0x75              ; not-address: - 6 - 5: no CALL to here
+h_enemy: ENTER
+        call speed_in
+        push ix
+        pop hl
+        ld bc,SITE_LOCAL_ENEMY_RECORDS
+        ld de,18                ; not-address: a record's length
+        ld a,S_SHOTS
+        call number
+        call enemy
+        call speed_out
+        LEAVE 0x71              ; not-address: - 4 - 6 - 5: four before the routine
+; HL = a record, BC = the first, DE = their length, A = the first one's sprite: that record's sprite is written next
+number: or a
+        sbc hl,bc
+        ld bc,HW_PORT_SPRITE_SLOT
+.n:     or a
+        sbc hl,de
+        jr c,.out
+        inc a
+        jr .n
+.out:   out (c),a
+        ret
+
 h_copied: ENTER                 ; at 28 MHz since h_copy
         push ix
         call figures
@@ -515,73 +575,82 @@ lit:    ld a,h
 .no:    xor a
         ret
 
-; ---- shots: sprites 12-23 ----
+; ---- shots: sprites 12-48, one a record ----
 shots:  ld bc,HW_PORT_SPRITE_SLOT
         ld a,S_SHOTS
         out (c),a
         ld ix,SITE_LOCAL_ENEMY_RECORDS
         ld a,(SITE_LOCAL_ENEMY_COUNT)
-        ld c,NENEMY
-        or a
-        jr z,.rest
         ld b,a
-.n:     ld a,(ix+4)
+        ld a,NGUNS
+        sub b
+        ld c,a                  ; sprites without a gun
+        inc b
+        jr .in
+.n:     push bc
+        call enemy
+        ld de,18                ; not-address: a record's length
+        add ix,de
+        pop bc
+.in:    djnz .n
+        ld b,c
+        ld a,b
         or a
-        jr z,.s
+        call nz,hide
+        ld ix,SITE_LOCAL_SHOT_RECORDS
+        ld b,4
+.own:   push bc
+        call own
+        ld de,14                ; not-address: a record's length
+        add ix,de
+        pop bc
+        djnz .own
+        ret
+
+none:   ld b,1
+        jp hide
+
+; IX = an enemy shot's record: its sprite. AF, BC, DE, HL lost
+enemy:  ld a,(ix+4)
+        or a
+        jr z,none
         ld a,(ix+0)
         cp (ix+14)
         jr nz,.on
         ld a,(ix+2)
         cp (ix+16)
-        jr z,.s                 ; still at the gun: made in this pass, not drawn yet
-.on:
-        ld a,(ix+1)
+        jr z,none               ; still at the gun: made in this pass, not drawn yet
+.on:    ld a,(ix+1)
         or (ix+3)
-        jr nz,.s
+        jr nz,none
         ld a,(ix+0)
         dec a
         cp 0xFD
-        jr nc,.s                ; the original draws x 1-253
+        jr nc,none              ; the original draws x 1-253
         ld a,(ix+2)
         sub 3
         cp 0x92
-        jr nc,.s                ; and y 3-148
-        ld a,c
-        or a
-        jr z,.s
-        dec c
-        push bc
+        jr nc,none              ; and y 3-148
         ld b,(ix+0)
         ld a,BASE + 2
         sub (ix+2)
         ld c,a
         ld de,P_CROSS*256 + C_CROSS
-        ld a,30                 ; border 32, less the picture's 2 pixels left of its middle
-        call single
-        pop bc
-.s:     ld de,18                ; not-address: a record's length
-        add ix,de
-        djnz .n
-.rest:  ld b,c
-        ld a,b
+        jr single
+
+; IX = the record of one of the ship's shots: its sprite. AF, BC, DE, HL lost
+own:    ld a,(ix+0)
         or a
-        call nz,hide
-; the ship's own
-        ld ix,SITE_LOCAL_SHOT_RECORDS
-        ld b,4
-.own:   push bc
-        ld a,(ix+0)
-        or a
-        jr z,.off
+        jp z,none
         ld a,(ix+1)
         or a
-        jr z,.off               ; made in this pass, not drawn yet
+        jp z,none               ; made in this pass, not drawn yet
         ld a,(ix+12)
         cp 32
-        jr nc,.off
+        jp nc,none
         ld a,(ix+13)
         cp 19
-        jr nc,.off
+        jp nc,none
         ld l,(ix+6)             ; the picture: a cross of 3 x 3 somewhere in one cell, cut at the cell's edges
         ld h,(ix+7)
         ld bc,8*256
@@ -625,26 +694,15 @@ shots:  ld bc,HW_PORT_SPRITE_SLOT
         add a,c
         ld c,a
         ld de,P_OWN*256 + C_OWN
-        ld a,30                 ; as the enemy's
-        call single
-        jr .nx
-.off:   ld b,1
-        call hide
-.nx:    ld de,14                ; not-address: a record's length
-        add ix,de
-        pop bc
-        djnz .own
-        ret
 
-; one small sprite: B, C = its middle, A = what to add for the sprite's place, D, E as quad. AF, BC, HL lost
+; one small sprite: B, C = its middle, D, E as quad. AF, BC, HL lost
 single: ld h,c
         ld l,b
-        push af
         call lit
-        jr z,.off
-        pop af
-        ld h,a
-        add a,b
+        jp z,none
+        ld h,30                 ; border 32, less the picture's 2 pixels left of its middle
+        ld a,b
+        add a,h
         SPR
         ld l,0
         rl l
@@ -652,9 +710,6 @@ single: ld h,c
         add a,h
         SPR
         jp rest
-.off:   pop af
-        ld b,1
-        jp hide
 
 ; the four parts: added to the middle for the sprite's place (border 32, less 16), and the point whose cell is asked
         ALIGN 32

@@ -8,6 +8,11 @@
    "game": "games/thrust.md",
    "shown_on": "simulator",
    "text": "The land's copy takes 118,000 to 136,000 T at any beam place, 2,568 times in the recording; waiting for lines 176-207 and running it at 28 MHz ends before the beam is back; time by direction, pod and shield: within 0.1 percent of the original over the whole recording."
+  },
+  {
+   "game": "games/thrust.md",
+   "shown_on": "simulator",
+   "text": "The same double picture without a scroll: shots the game moves later in the frame than the one place that sets all sprites stood 3 pixels beside them; each figure's sprite must follow its own drawing. The check after the redraw passed 36,932 redraws, the look found it."
   }
  ],
  "level": "observed",
