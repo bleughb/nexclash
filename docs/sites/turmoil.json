@@ -83,6 +83,18 @@
    "note": "the instruction after it; e_copy comes back here"
   },
   {
+   "name": "local.drive",
+   "addr": "0xD6FF",
+   "bytes": "210032222a5b",
+   "note": "the level is done: LD HL,nn / LD (nn),HL before the car drives off with interrupts off, about 9 seconds without a pass. Patched: JP e_end, erased drops and oil off and then the same LD HL"
+  },
+  {
+   "name": "local.drive.after",
+   "addr": "0xD702",
+   "bytes": "222a5b010250",
+   "note": "the instruction after it; e_end comes back here"
+  },
+  {
    "name": "plotter.entry",
    "addr": "0x6366",
    "bytes": "dd6e0126765e23666bdd5e04dd5605",
@@ -179,6 +191,12 @@
    "kind": "value",
    "value": "0x7748",
    "note": "the 8-pixel pictures: spilled oil first, then the can and the drops"
+  },
+  {
+   "name": "local.drive.count",
+   "kind": "value",
+   "value": "0x3200",
+   "note": "the value that LD HL loads (a counter, no address)"
   },
   {
    "name": "local.stack.top",

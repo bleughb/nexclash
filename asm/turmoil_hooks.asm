@@ -8,7 +8,8 @@
 ;   know is drawn by the game's own plotter as before. The car and the instruction page keep the game's plotters.
 ; - e_top (top of the main loop): the sprites of every record not drawn since the last pass go off (every living figure is
 ;   drawn once a pass);
-; - e_copy (a new picture goes to the screen): every sprite off.
+; - e_copy (a new picture goes to the screen): every sprite off;
+; - e_end (the level is done, 9 seconds without a pass follow): the sprites of drops and oil the game has erased go off.
 ; The entries and the plotter copies are in the alt ROM; the sprite code, its tables, variables and stack are in one 8K page
 ; mapped at slot 5 inside a hook only. The game's interrupt handler (IM 2, in RAM) uses nothing in slot 5, so interrupts
 ; stay as the game has them. All patterns go up once, at the start.
@@ -26,6 +27,7 @@ PATP    EQU 0x5B        ; not-address: the sprite pattern port
 NREC    EQU 15          ; not-address: figure records
 NSPR    EQU 54          ; not-address: sprites used
 FIRSTBIG EQU 20         ; not-address: the player's first sprite; those before it are drops and oil
+SPLASH  EQU 18              ; not-address: the splash's first sprite
 PALCAN  EQU 0x20        ; not-address: palette offset 2: the empty can (3: the filled one)
 BIGT    EQU WINDOW+0x400        ; not-address: picture number -> its line in INFO, 255: none
 INFO    EQU WINDOW+0x500        ; not-address: a picture: first pattern, columns, height, width
@@ -70,6 +72,10 @@ e_top:  ld sp,SITE_LOCAL_STACK_TOP
 e_copy: HOOK h_off
         ld de,HW_SCREEN
         jp SITE_LOCAL_PICTURE_COPY2
+; ---- LD HL,nn where the level is done and the car drives off -> JP e_end ----
+e_end:  HOOK h_end
+        ld hl,SITE_LOCAL_DRIVE_COUNT
+        jp SITE_LOCAL_DRIVE_AFTER
 
 ; ---- copy of the game's routine at SITE_LOCAL_PLOTTER_SMALL: every store is a read of the same cell ----
 p_small:ld l,(ix+1)
@@ -567,6 +573,49 @@ neg_top:
 ht_n:   inc hl
         dec e
         jr nz,ht_l
+        jp out
+; h_end: the pass ends in the middle of the oil: a drop or splash not drawn in it and oil that is gone (state 0) go off;
+; every other figure still stands on the original's screen
+h_end:  ld (v_sp),sp
+        ld sp,HSTACK
+        HLIB_SPEED_IN_ABC v_spd
+        ld hl,recs
+        ld e,NREC
+he_l:   ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        inc hl
+        inc hl
+        ld a,d
+        cp FIRSTBIG
+        jr nc,he_n
+        ld a,(hl)
+        or a
+        jr z,he_n
+        dec a
+        jr nz,he_s              ; drawn in this pass
+        ld a,d
+        or a
+        jr z,he_off             ; the drop
+        cp SPLASH
+        jr z,he_off
+he_s:   ld a,(bc)
+        or a
+        jr nz,he_n
+he_off: ld (hl),0
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),d
+        dec hl
+        ld a,(hl)
+neg_end:
+        call hide
+        inc hl
+he_n:   inc hl
+        dec e
+        jr nz,he_l
         jp out
 ; h_off: every sprite off; keeps A
 h_off:  ld (v_sp),sp

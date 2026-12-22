@@ -30,6 +30,7 @@ SCREEN_END = ATTR + hwaddr.ATTR_SIZE
 PTRS = S('local.picture.page')
 PLAYER, ARABS, CAN, DROP, OIL = (S('local.record.' + n) for n in ('player', 'arabs', 'can', 'drop', 'oil'))
 TOP, AFTER, COPY, PASS = S('main.loop'), S('local.main.after'), S('local.picture.copy'), S('local.pass')
+END, AFTER_END, ERASE = S('local.drive'), S('local.drive.after'), S('local.erase')
 STACK = S('local.stack.top')
 PLAIN, MIRROR, SMALL, SMALLM = (S(n) for n in ('plotter.entry', 'local.plotter.mirror', 'local.plotter.small', 'local.plotter.smallm'))
 PAGE8K = 8192                   # not-address
@@ -42,7 +43,7 @@ DRAWS = {S('local.player.mirrored'): ('e_mirror', 0xC2, True, True), S('local.pl
          S('local.arab.plain'): ('e_plain', 0xCA, True, False), S('local.arab.mirrored'): ('e_mirror', 0xC3, True, True),
          S('local.can.plain'): ('e_small', 0xCA, False, False), S('local.can.mirrored'): ('e_smallm', 0xC3, False, True),
          S('local.drop.draw'): ('e_small', 0xC4, False, False), S('local.oil.draw'): ('e_small', 0xCD, False, False)}
-OTHERS = {TOP: ('e_top', 0xC3), COPY: ('e_copy', 0xC3)}
+OTHERS = {TOP: ('e_top', 0xC3), COPY: ('e_copy', 0xC3), END: ('e_end', 0xC3)}
 INTERIORS = tuple(a + k for a in tuple(DRAWS) + tuple(OTHERS) for k in (1, 2))
 CMP = hooklib.CMP
 F = hooklib.F
@@ -552,8 +553,8 @@ def _bit(m, x, y):
 
 # registers the game loads again before it reads them (lockstep() runs the game on with the hooks' values in them): after a draw
 # every caller tests A first and never looks at C; the top of the loop goes on with LD BC / IN A,(C) / AND and routines that
-# load IX and work from the record; the copy goes on with LD HL / LD BC / LDIR
-DEAD = {'draw': (F, 3), 'top': (0, F, 2, 3, 4, 5, 6, 7), 'copy': (F, 2, 3, 6, 7)}
+# load IX and work from the record; the copy goes on with LD HL / LD BC / LDIR; the drive with LD (nn),HL / LD BC / LD HL / LD A / LD DE
+DEAD = {'draw': (F, 3), 'top': (0, F, 2, 3, 4, 5, 6, 7), 'copy': (F, 2, 3, 6, 7), 'end': (0, F, 2, 3, 4, 5)}
 
 
 # ---- one event -------------------------------------------------------------------------------------------------------------
@@ -563,7 +564,7 @@ def event(rig, pc, mem, R, c, speed=None, at=None):
     if pc in DRAWS:
         kind, stop = 'draw', {pc + 3, _w(mem, R[12])}
     else:
-        kind, stop = ('top', {pc + 3}) if pc == TOP else ('copy', {pc + 3})
+        kind, stop = {TOP: 'top', COPY: 'copy', END: 'end'}[pc], {pc + 3}
     ok1, so = _orig(rig.Sim, mem, R, stop)
     if kind == 'draw' and so.registers[24] == pc + 3 and so.registers[25] - R[25] <= 10:
         c['draws not taken'] += 1               # the condition of the jump or call is false: the same bytes run
@@ -713,18 +714,11 @@ def lockstep(patch, rzx_path, stop, progress=None):
     from . import rzx
     import zlib
     c, bad, want = collections.Counter(), [], []
-    draws = []
 
     def on_pc(pc, sim):
-        if pc == TOP:
-            m = bytes(sim.memory[0:65536])
-            want.append((zlib.compress(m[SCREEN:SCREEN_END], 1), [zlib.crc32(m[a:a + 256]) for a in range(SCREEN_END, 65536, 256)], list(draws)))
-            del draws[:]
-        elif pc == COPY:
-            draws[:] = ['copy']
-        else:
-            draws.append((pc, sim.registers[8] << 8 | sim.registers[9]))
-    n, err = rzx.trace(rzx_path, {TOP, COPY, PLAIN, MIRROR, SMALL, SMALLM}, on_pc, stop=stop)
+        m = bytes(sim.memory[0:65536])
+        want.append((zlib.compress(m[SCREEN:SCREEN_END], 1), [zlib.crc32(m[a:a + 256]) for a in range(SCREEN_END, 65536, 256)]))
+    n, err = rzx.trace(rzx_path, {TOP, END}, on_pc, stop=stop)
     if err:
         return c, ['the recording does not replay: %s' % err]
     blocks = rp.parse_rzx(rzx_path)
@@ -751,7 +745,7 @@ def lockstep(patch, rzx_path, stop, progress=None):
         st['shot'] = None
         if i >= len(want):
             return
-        scr, crcs, seen = want[i]
+        scr, crcs = want[i]
         o = bytearray(65536)
         o[SCREEN:SCREEN_END] = zlib.decompress(scr)
         now = bytearray(m)
@@ -770,8 +764,6 @@ def lockstep(patch, rzx_path, stop, progress=None):
         boxes, own = {}, set()
         for ix in FRONT:
             f = st['live'].get(ix)
-            if f and RECS[ix][0] in ('DROP', 'OIL') and not now[ix]:
-                continue                        # taken away after its draw
             if f:
                 own |= f[4]
                 x, top, w, h, ink, sp = f
@@ -825,12 +817,15 @@ def lockstep(patch, rzx_path, stop, progress=None):
                 pc = R[24]
                 hook = pc < lo_copy and ROM_ORG <= pc or nm.at != SLOT5 and WINDOW <= pc < WINDOW + PAGE8K
                 op = m[pc]
-                if pc == TOP:
+                if pc == TOP or pc == END:
                     at_top()
-                elif pc == AFTER:               # the hook behind it: the picture with the sprites of this pass
+                    c['level ends compared'] += pc == END
+                elif pc == AFTER or pc == AFTER_END:    # the hook behind it: the picture with its sprites
                     if st['shot']:
                         picture(*st['shot'])
-                    st['live'].clear()
+                        st['shot'] = None
+                elif pc == ERASE:
+                    st['live'].pop(R[8] << 8 | R[9], None)
                 elif pc in where:
                     ix, k = R[8] << 8 | R[9], where[pc]
                     st['live'][ix] = model.figure(m, ix, k in ('p_plain', 'p_mirror'), k in ('p_mirror', 'p_smallm'))
@@ -920,13 +915,18 @@ def unit_tests(patch, states, neg=None, full=True):
             fl = ['a sprite left where the game draws the figure itself']
         if pc == TOP and not fl and rig.nm.layer():
             fl = ['a figure not drawn in the pass still shows']
+        if pc == END and not fl:
+            shown = [ix for ix in RECS if rig.nm.attrs[RECS[ix][1]][3] & 0x80]
+            due = [ix for ix in RECS if RECS[ix][0] in ('PLAYER', 'ARAB', 'CAN') or RECS[ix][0] == 'OIL' and m[ix]]
+            if sorted(shown) != sorted(due):
+                fl = ['at the end of a level the wrong figures show: %s, due %s' % (['%04X' % i for i in shown], ['%04X' % i for i in due])]
         rig.nm.nr[7] = 0
         u['%s %s' % (label.split(' at ')[0].split(' picture')[0], 'ok' if not fl else 'FAIL!')] += 1
         for f in fl[:1]:
             u['detail: %s: %s' % (label, f)] += 1
     done = set()
     for (pc, who), lst in sorted(states.items()):
-        kind = 'draw' if pc in DRAWS else 'top' if pc == TOP else 'copy'
+        kind = 'draw' if pc in DRAWS else {TOP: 'top', COPY: 'copy', END: 'end'}[pc]
         for pc, R, mem in lst[:3]:
             for speed in hooklib.CLOCKS:
                 go('%s, speed %d' % (kind, speed), pc, R, mem, speed)
@@ -975,7 +975,7 @@ def _interrupt(sim):
 
 
 NEGATIVES = ('sprites never shown', 'stores left on', 'no second copy past the edge', 'dead figures stay', 'sprites left over a new picture',
-             'speed left at 28 MHz', 'wrong figure colour', 'outline missing', 'mirror flag lost', 'a counter not kept', 'one jump not redirected')
+             'erased oil stays at the end of a level', 'speed left at 28 MHz', 'wrong figure colour', 'outline missing', 'mirror flag lost', 'a counter not kept', 'one jump not redirected')
 
 
 def _broken(patch, what):
@@ -1001,6 +1001,8 @@ def _broken(patch, what):
         put(page, WINDOW, 'neg_top', 0, b'\xCD', b'\x00\x00\x00')
     elif what == 'sprites left over a new picture':
         put(page, WINDOW, 'neg_off', 0, b'\xCD', b'\x00\x00\x00')
+    elif what == 'erased oil stays at the end of a level':
+        put(page, WINDOW, 'neg_end', 0, b'\xCD', b'\x00\x00\x00')
     elif what == 'speed left at 28 MHz':
         i = page.index(b'\xED\x92\x07')
         page[i:i + 3] = bytes(3)
@@ -1057,13 +1059,15 @@ def _verify_rec(patch, r, quick, say, first):
             caught = any(k.endswith('FAIL!') for k in uq)
             if not caught:
                 caught = any(k.endswith('!') for k in verify(q, r, stop=min(quick or 2000, 2000), abort=True)[0])
-            outcome[name] = caught
+            need = {'erased oil stays at the end of a level': END, 'sprites left over a new picture': COPY}.get(name)
+            reached = need is None or any(k[0] == need for k in states)
+            outcome[name] = caught if reached else None     # its broken path is not in this window: never a pass
         runchecks.negatives(runchecks.RUN, outcome if clean else {k: None for k in outcome},
                             why='' if clean else 'the build itself fails its verify: the controls do not count')
-        missed = [k for k, v in outcome.items() if not v]
+        missed = [k for k, v in outcome.items() if v is False]
         if missed:
             fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
-        say('Negative  : %d of %d caught%s' % (len(outcome) - len(missed), len(outcome), '' if clean else ' (not counted: the build fails its own verify)'))
+        say('Negative  : %d of %d caught%s' % (sum(1 for v in outcome.values() if v), len(outcome), '' if clean else ' (not counted: the build fails its own verify)'))
     say('Unit      : %s' % ', '.join('%s %d' % (k, v) for k, v in sorted(u.items())))
     say('Verify    : %s  %d frames: %d draws (%s), %d tops, %d new pictures -> %s' % (os.path.basename(r), c['frames'], c['draws'], ', '.join(
         '%s %d' % (n, c['drawn ' + n]) for n in ('PLAYER', 'ARAB', 'CAN', 'DROP', 'OIL')), c['tops'], c['copys'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
@@ -1073,7 +1077,7 @@ def _verify_rec(patch, r, quick, say, first):
         c['visible cells checked'], c['visible cells figure'], c['visible cells original']))
     for k in ('picture pixels against the original', 'sprite pixels compared', 'drawn across the edge', 'figures left to the game (record or picture not known)'):
         say('            %s: %d' % (k, c[k]))
-    for k in ('draw', 'top', 'copy'):
+    for k in ('draw', 'top', 'copy', 'end'):
         if c[k + 's']:
             say('Pace      : %s: %.2f calls a frame, %d T more a call (mean), %d (worst)' % (
                 k, c[k + 's'] / max(1, c['frames']), c['T ' + k] / c[k + 's'], c['worst T ' + k]))
@@ -1082,7 +1086,7 @@ def _verify_rec(patch, r, quick, say, first):
     return not fails
 
 
-LOCK_FRAMES = 3000              # not-address: the whole game's window: into the first level with every figure
+LOCK_FRAMES = 5000              # not-address: the whole game's window: the first level, its end and the next one's start
 
 
 def auto(a, z80, name, out, say):
