@@ -119,7 +119,7 @@ DISPATCH_MODULES = ('detectors', 'identify', 'footprint')      # their function-
 # module (recstore, ulaimg ...). records.py is here too: build code reads the records through recstore.py.
 DEV_ONLY = ('devcli', 'search', 'screentext', 'survey', 'surveypred', 'kb', 'gate', 'preview', 'snapinfo', 'memscan',
             'isrinfo', 'drawcost', 'tape2snap', 'records', 'dma_check', 'hookprofile', 'sites', 'editions',
-            'discover', 'screenread', 'dmalint')
+            'discover', 'screenread', 'dmalint', 'formats', 'foreign', 'startstate')
 # Shared files whose change never replays a CANARY (every game is rebuilt only, as for any change): they run no
 # verification code, and any effect they can have on a game shows in its rebuilt MD5s. Keep this list short and
 # give the reason; a file that runs verification code never belongs here.

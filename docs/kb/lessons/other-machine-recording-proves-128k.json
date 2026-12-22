@@ -1,0 +1,35 @@
+{
+ "id": "lesson.other-machine-recording-proves-128k",
+ "kind": "method",
+ "claim": "A +2A, +3 or Pentagon recording may be a plain 128K game: relabel its state and replay all of it. In sync to the end, with no 0x1FFD write, no TR-DOS entry and no differing ROM code, it converts.",
+ "limit": "Timing is not proved (frame length, contention). Without a recording a free run proves less: Viking Quest 3 ran 8,227 frames before its first disk call.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "Eight recordings replayed in sync to the end as 128K, among them Colony (277,972 frames), Stunt Car Racer (239,944) and Adventures of Buratino (55,795).",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "sessions",
+   "text": "Shadow of the Beast (+3 disk version) and Fire 'n Ice stopped at their first disk access: refused, with the port or ROM address named.",
+   "shown_on": "simulator"
+  }
+ ],
+ "enforced_by": [
+  "nexclash.foreign.prove"
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "Pentagon",
+  "+3",
+  "+2A",
+  "1FFD",
+  "TR-DOS",
+  "recording",
+  "relabel",
+  "unsupported hardware"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0"
+}

@@ -587,21 +587,14 @@ def hardware_name(snap):
     return 'unknown hardware (%s snapshot)' % getattr(snap, 'type', '?')
 
 
-TAPES = ('.tap', '.tzx', '.pzx')
+LOAD_HINT = '; or `python nexclash.py load FILE` tests whether it runs as a plain 128K state and writes that one'
 
 
 def tape_advice(path):
-    """-> the one line for a tape given where a snapshot belongs (by extension, or a TZX header), else None. Stage A0 and
-    tools/runner.py init both use it: a tape is never surveyed (SkoolKit reads no snapshot from it)."""
-    try:
-        head = open(path, 'rb').read(8)
-    except OSError:
-        head = b''
-    if not (path.lower().endswith(TAPES) or head.startswith(b'ZXTape!')):
-        return None
-    return ('%s is a tape, not a snapshot. Give a snapshot of the loaded game instead (.z80 / .sna / .szx): '
-            '`python -m nexclash.tape2snap TAPE -o GAME.z80` loads the tape and writes one; with a recording of the game, '
-            'its start state does as well (`python nexclash.py rzx extract R.rzx`)' % os.path.basename(path))
+    """-> the one line for a tape, a disk, an archive or any other file given where a snapshot belongs, else None (nexclash/formats.py,
+    by content). Stage A0 and tools/runner.py init both use it: only a .z80 / .sna / .szx is surveyed."""
+    from .formats import advice
+    return advice(path)
 
 
 def refusal(name, out, inputs, mode, message, log):
@@ -1068,7 +1061,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
         return refusal(name, out, inputs, 'unsupported-hardware',
                        'not supported: %s snapshot: the toolkit simulates 48K, 128K and +2 only (no Pentagon timing, '
                        'no +2A / +3 1FFD paging), so nothing is replayed or converted. Take the snapshot on a 48K or 128K '
-                       'setting in the emulator and record again' % hardware_name(s), log)
+                       'setting in the emulator and record again' % hardware_name(s) + LOAD_HINT, log)
     is128 = len(s.ram(-1)) == 0x20000
     js['machine'] = '128K' if is128 else '48K'
     say('# Survey: %s (%s)' % (name, '128K' if is128 else '48K'))
