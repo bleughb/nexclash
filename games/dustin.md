@@ -1,5 +1,7 @@
 # dustin (48K, prison escape action adventure through side-view rooms)
 
+Techniques: `patch.pace-limiter`, `patch.display-atomic-switch`, `patch.restore-speed`
+
 ## Next session
 Stage: B1 built; see the stage log. Files: nexclash/dustin.py, asm/dustin_hooks.asm, docs/sites/dustin.json. Inputs: dustin.z80 sha256 c4114b021794, dustin.rzx sha256 463d92371298 (38,044 frames).
 
@@ -47,7 +49,7 @@ Moving figures yes: the player and others walk the rooms (preview.png). GATE: CH
 - Pace: 4 to 5 frames a pass with nothing to wait for, so every added T slows the game. The commit's work (list walk, up to 7 figures of 6 tiles, a pattern miss 128 bytes a tile) is done at 28 MHz and paid for by running the 128-line copy (about 80,000 T) at 28 MHz too, padded to its original time less the work done (one window; the shared limiter is read at least once a frame inside it). The note hooks' few T go into the same account. Target 1.00, minimum 0.96.
 - Memory: stubs in the alt ROM; the state page at MMU slot 0 and the pattern pages (26-29) at slot 1 while a hook runs, the hooks' own stack in the state page; interrupts are off in play. The room copy 0xDDE4 writes its first 8 lines to address 0 up, so the state page is unmapped before it. Tail: as the plain build, 0x5F8C. The spans the survey calls untouched (0x6ED8-0x77BF, 0x8363-0x888F) lie inside graphics and code of rooms not met: not free. Stack: SP near 0x5CE0 in play, 0x5FEC on the menu, 16 bytes below it used by the handler.
 - Chosen: patch.pace-limiter (hook.faster_than_original true: the copy 0xDDF8 LDI runs at 28 MHz inside the hook); patch.display-atomic-switch (hook.updates_visible_image true: one screen, 0xDDF8 LDI writes it). Rejected: optimise.pattern-cache (B1: a pass uploads its own tiles, 6 a figure, into the half of the pattern memory not shown; the copy's time pays for it several times over); patch.scratch-redirect (not needed, the scenery under each figure is saved by the game itself); patch.attribute-shadow (no figure writes a cell).
-- Blitter evaluation: not used because the big move, the 128-line screen copy, already runs fast enough at 28 MHz with the game's own LDI rows and must be padded back to its old time anyway; patterns are 128 bytes each on a miss. No DDMA, no fallback path.
+- Blitter evaluation: CPU: a pass moves 4,096 bytes of screen in blocks of 32 (the game's own LDI rows at 28 MHz, about 9,700 T of 3.5 MHz time), clears nothing, puts back 160 to 200 bytes a figure in blocks of 4 and uploads 128 bytes a tile, 6 tiles a figure, in blocks of 128 (768 bytes a figure; most seen 24 tiles, 3,072 bytes). Below the crossover: the whole pass's hook work fits in the time the copy saves, and the window is padded to it, so a DMA would save nothing the player sees. Calls a pass: figure 1.5 mean, 7 worst (336 T each over the original); front scenery 0.4 mean (377 T); one copy.
 - See-through effect: no: the survey's candidate 0xF4A0 is the menu's sliding text; figures in play are masked (0xC1CD AND (HL))
 - Player colour: dark white
 - Player figure: frame 9224, 71,60-88,99: the only figure in the yard, graphics 0-7 from the record at 0xCEE5, whose place 0xCEEE the keys change
@@ -69,27 +71,43 @@ Moving figures yes: the player and others walk the rooms (preview.png). GATE: CH
 - Pace pass: 0xCD12
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
+## Results
+- Whole recording (B1's window, 37,904 of 38,044 frames): 9,539 figures, 2,396 pieces of front scenery, 6,648 copies: registers, memory and the clean room equal at every hook; 4,630,158 sprite pixels equal to an independent model of the draw order; 4,647,432 picture pixels against the original's own screen: every line drawn by the original is there, none is covered or added.
+- Visible colour: method: the attribute byte of every cell under a sprite pixel after each copy; 156,540 cells checked; 0 hold a figure colour; the original had 0 (its figures paint no cells: they show in the room's colours).
+- Unit cases: 41 graphics both ways round against the original's plotter; 24 random crowds with scenery in front at all four speeds; every hide with 64 sprites shown. 6 of 6 broken builds caught.
+- Pace: nothing in the game waits for a frame. In the emulator (500 passes, JNext, 48K wait states) the build's passes take 0.8% less time than the original's; the toolkit's simulator, which has no wait states, reads it slower than the original. The copy's window is set between the two (`TGT16`).
+- Look of the player: his lines stay as thin as drawn, the gaps between his legs and under his arms show the floor. On a white floor he looks exactly as in the original: the dark white body and outline are the floor's own colour, so only his black lines show, no worse and no better. Against walls, doors, the sea, yellow rooms and the jungle he stands out more than in the original.
+- Not covered: graphics 33 and 34 (Dustin's other punches) and the 10 that are drawn at most a few times were met only in the unit cases; the see-through menu text stays the game's.
+
 ## Lessons
 - [none: survey only, no approach tried] failed: nothing
 - [doc docs/stages/A0.md §Steps] worked: the two direct screen writers named by the earlier survey are the menu intro scroller (call counts and RR/RL code)
 - [local: this game switches its composer by writing over its first bytes; no other game here does it yet] failed: the start snapshot shows a composer at 0xDC3C that play never runs: 0xCCC5 writes a jump to 0xC18E over it. Reading only the snapshot would have put the hook on dead code. Sign: three address loads of the routine's own entry.
+- [kb lesson.survey-misses-plotters] failed: A1 looked at frames 1-12,000 and wrote that nothing but 0x8D2D draws in play; the game also draws scenery again in front of figures, first at frame 15,477. Sign missed: 0x8F77 calls a routine right after the figure's draw, with the figure's number. Cost: none, a count of every caller over the whole recording (2.5 minutes) before the hooks were written found it.
+- [kb lesson.front-scenery-redrawn-over-figures] worked: each front piece noted with the number of figures drawn before it, its masked shape cut out of their tiles; no second layer needed.
+- [kb lesson.original-time-by-running-it] failed: the copy's window padded to its counted 77,368 T ran 3.1% fast in the emulator: the count has no wait states for the 4,096 screen writes. One more build.
+- [kb lesson.alt-rom-spare-area-read] failed: the hooks at 0x386E covered 0x3900-0x391F, which the game's print loop reads as a graphic; the ROM path check named it. Moved to 0x3920.
+- [tool] failed: A1's player colour sheet draws a black outline round figures that are black line art, so the legs fill in and the build looks worse than it is; an outline sketch should use the outline colour of the notes (dark white here).
 - [kb] worked: finding that the game saves the scenery under each figure led straight to a finished game with the same loop (Three Weeks in Paradise), whose restore-before-copy trick leaves all game memory unchanged.
 
 ## Friction
-- reuse: [none: nothing at survey]
-- retries: [none: nothing at survey]
-- environment: [none: nothing at survey]
-- hand-rolled: [none: nothing at survey]
-- scratch: [none: nothing at survey]
+- reuse: ranarama.py's machine model and patch object, three_weeks' restore-before-copy, hlib_pace, hlib_speed, figoutline.trim: used as they are.
+- retries: one more build for the pace target; one move of the alt ROM hooks.
+- environment: the quick window ran to the first call of every site (37,904 frames), so B1's step 15 took about 25 minutes.
+- hand-rolled: the before / after picture maker over the recording (the bulk look plays its own keys and cannot show later rooms).
+- scratch: [none: scripts stay in the run folder]
 
 ## Technique use
-- patch.pace-limiter: planned (copy at 28 MHz in two padded halves)
-- optimise.pattern-cache: planned (about 40 graphics of 6 tiles)
-- patch.display-atomic-switch: planned (one screen)
+- patch.pace-limiter: used (the copy at 28 MHz, one padded window)
+- patch.display-atomic-switch: used (patterns to the hidden half, attributes after the copy)
+- patch.restore-speed: used
+- optimise.pattern-cache: not used (uploads fit in the copy's saved time)
 
 ## Lesson use
 - lesson.back-buffer-displayed-frame: used, sprites change at the copy, not at the draw
+- lesson.back-buffer-copy-and-sprite-commit-timing: used, the attributes are written after the copy
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage 1 design (play loop, composer switch, save list and pace read; nothing built).
+- 2026-12-22 stage 2 (B1: hooks, engine, whole recording identical; front scenery found and added to the design).

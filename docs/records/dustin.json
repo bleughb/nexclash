@@ -1,0 +1,140 @@
+{
+ "name": "dustin",
+ "game": "Dustin (48K)",
+ "doc": "dustin.md",
+ "engine": "dustin",
+ "reference": "dustin",
+ "inputs": {
+  "snapshot": {
+   "name": "dustin.z80",
+   "md5": "99d8cf044b5daa91704de16917d0773b",
+   "path": "dustin/dustin.z80",
+   "note": "the start snapshot, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "dustin.rzx",
+    "md5": "cf31d8b4aa40b01067e90cd6e2610326",
+    "path": "dustin/dustin.rzx",
+    "role": "verify: menu and play through the prison to the end-of-game picture (38044 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "dustin"
+ ],
+ "own_modules": [
+  "dustin"
+ ],
+ "data": [
+  "asm/dustin_hooks.asm",
+  "docs/profiles/dustin.json",
+  "docs/sites/dustin.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "dustin.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 6,
+  "note": "auto: the replay with registers and RAM at every hook run; the sprite layer and the picture against the original's own drawing"
+ },
+ "outputs": {
+  "plain": {
+   "file": "dustin.nex",
+   "md5": "1f89031b5edd36d337a4c2e5befef001"
+  },
+  "sprites": {
+   "file": "dustin_sprites.nex",
+   "md5": "80c6073570df8523b1f7cec987ba7264"
+  },
+  "nooutline": {
+   "file": "dustin_nooutline.nex",
+   "md5": "fcf392634502a883f0158225240190fa"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Dustin (48K)",
+  "engine_col": "dustin (dustin.md)",
+  "build": "dustin_sprites.nex (every walking figure a sprite over the clean room)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:dustin"
+ ],
+ "techniques": [
+  {
+   "application": "dustin.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the 128-line screen copy at 28 MHz pays for the hooks and is padded to its old time (the game has no frame wait)",
+   "phases": []
+  },
+  {
+   "application": "dustin.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "patterns go to the half no sprite shows; the sprites change right after the copy",
+   "phases": []
+  },
+  {
+   "application": "dustin.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the copy hook, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/dustin.md"
+   ],
+   "coverage": "the recording and 500 play passes in the emulator",
+   "result": "no frame wait: the copy's window is padded to the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/dustin.md"
+   ],
+   "coverage": "every reader of the back buffer over the recording",
+   "result": "the buffer holds the original's bytes at every point the game reads it"
+  },
+  "decision": "sprites over the clean room, the game's memory unchanged",
+  "next_experiment": "hardware: the figures show, front scenery covers them, exit 0"
+ },
+ "built_from": {
+  "sources": "d80d09b01e4f4263",
+  "outputs": {
+   "sprites": "80c6073570df8523b1f7cec987ba7264",
+   "nooutline": "fcf392634502a883f0158225240190fa"
+  }
+ },
+ "results": [
+  {
+   "application": "dustin.commit",
+   "check": "the sprite layer and the picture against the original's own drawing at every copy",
+   "scope": "the recording",
+   "evidence": "games/dustin.md#results",
+   "status": "pass",
+   "build": "80c60735"
+  }
+ ]
+}
