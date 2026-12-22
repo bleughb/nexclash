@@ -66,7 +66,7 @@ SITES = {       # addr: (hook symbol, kind, opcode)
     FIRST: ('e_copy', 'copy', 0xCD), MESSAGE: ('e_copy', 'copy', 0xCD), ROOM: ('e_room', 'room', 0xCD), FADE: ('e_fade', 'fade', 0xC3),
 }
 INTERIORS = tuple(a + k for a in SITES for k in (1, 2))
-CMP = [i for i in range(24) if i not in (14, 15)] + [26, 27]    # every register but I and R (nothing in the game reads R), T and MEMPTR
+CMP = list(range(24)) + [26, 27]        # every register, R included; not T and MEMPTR
 
 
 def load_profile():

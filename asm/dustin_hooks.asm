@@ -60,12 +60,20 @@ V_OI    EQU 0x1E22      ; scenery left to test
 V_W     EQU 0x1E23      ; bytes a row (h_rest)
 HLIB_V_PACE EQU 0x1E40  ; not-address: 26 bytes
 HLIB_PACE_NL EQU 312    ; not-address: 48K timing
+HLIB_V_R EQU 0x1E24     ; not-address: 3: R at entry, R to set, A at the exit
+; R as the original leaves it (nothing in the game reads it; the build gives it back all the same): deltas mod 128, measured by the
+; verifier (hooklib.r_check)
+D_FIG   EQU 106           ; not-address
+D_OBJ   EQU 106           ; not-address
+D_PRE   EQU 0           ; not-address
+D_POST  EQU 89           ; not-address
+D_ROOM  EQU 106           ; not-address
 HSTK    EQU 0x2000      ; not-address: the hooks' stack, down from here
 ; the copier's time, CALL 0x88A2 to its return, in 1/16 lines (14 T), less the hook's time outside the window
-; 5526 + 500: the copy as counted, and most of the wait states its screen writes meet on a 48K (about 665 in the emulator)
-TGT16   EQU 6026        ; not-address
-KFIG    EQU 27          ; not-address: a noted figure's time, 1/16 lines
-KOBJ    EQU 40          ; not-address: a noted piece of scenery's
+; 5526 + 330: the copy as counted, and half of the wait states its screen writes meet on a 48K (about 665 in the emulator)
+TGT16   EQU 5856        ; not-address
+KFIG    EQU 40          ; not-address: a noted figure's time, 1/16 lines
+KOBJ    EQU 43          ; not-address: a noted piece of scenery's
 KCOPY   EQU 24          ; not-address: e_copy's own way in and out at the caller's clock
 
         INCLUDE "lib/hlib_speed.asm"
@@ -647,6 +655,7 @@ h_post: call hlib_pace_tick
         jp hlib_pace_wait
 
         INCLUDE "lib/hlib_pace.asm"
+        INCLUDE "lib/hlib_r.asm"
 page_end:
 
 ; ---- the alt ROM ----
@@ -659,8 +668,12 @@ page_end:
         push bc
         push de
         push hl
+        HLIB_R_IN
         ENDM
-        MACRO LEAVE
+        MACRO LEAVE delta
+        ld a,delta
+        call hlib_r_set
+        HLIB_R_OUT
         pop hl
         pop de
         pop bc
@@ -671,13 +684,13 @@ page_end:
 e_fig:  ENTER
 neg_fig:
         call h_fig
-        LEAVE
+        LEAVE D_FIG
         nextreg HW_NR_MMU0,ROMPG
         jp SITE_LOCAL_COMPOSER
 
 e_obj:  ENTER
         call h_obj
-        LEAVE
+        LEAVE D_OBJ
         nextreg HW_NR_MMU0,ROMPG
         jp SITE_LOCAL_OBJECT_DRAW
 
@@ -689,7 +702,7 @@ neg_pre:
         call h_pre
         pop iy
         pop ix
-        LEAVE
+        LEAVE D_PRE
         call SITE_COPIER_ENTRY          ; at 28 MHz; its lines are 24-151, never below 0x4000
         ld (V_SP),sp
         ld sp,HSTK
@@ -697,10 +710,11 @@ neg_pre:
         push bc
         push de
         push hl
+        HLIB_R_IN
 neg_post:
         call h_post
         HLIB_SPEED_OUT_A V_SPD
-        LEAVE
+        LEAVE D_POST
         nextreg HW_NR_MMU0,ROMPG
         ret
 
@@ -710,7 +724,7 @@ neg_room:
         xor a
         ld (V_N),a
         ld (V_NO),a
-        LEAVE
+        LEAVE D_ROOM
         nextreg HW_NR_MMU0,ROMPG        ; the room copy writes to address 0 up: the ROM must be there
         jp SITE_LOCAL_ROOM_COPY
 
@@ -721,6 +735,14 @@ e_fade: push af
         nextreg 0x38,0
         dec a
         jp p,.h
+        ld a,30                 ; and as many instructions more as make 128: R is then as the original's
+.r:     nop
+        nop
+        dec a
+        jr nz,.r
+        nop
+        nop
+        nop
         pop af
         jp SITE_LOCAL_FADE_ENTRY
 rom_end:

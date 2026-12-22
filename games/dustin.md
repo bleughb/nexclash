@@ -59,14 +59,19 @@ Moving figures yes: the player and others walk the rooms (preview.png). GATE: CH
 - Paint: `RECOLOUR` (map key = graphics byte), `COLOURS`, `colour_identity`, `recolour`, `scenery_map`; no painting yet.
 - NXC options: `No figure outlines`. No `Player in game colour`: the game gives Dustin no colour of his own (black lines on the paper of the cell he stands in).
 - Controls: the game's own menu keeps its keys and joystick (0xCD63 IN A,(223)); nothing to add.
-- Default 1: planned: every figure of the depth list (0x8F50) is a sprite, solid inside its mask.
-- Default 2: planned: rooms, doors, things on the floor and the panel stay on the ULA.
-- Default 3: planned: the order of the game's sorted list, later drawn in front.
-- Default 4: planned: one fixed colour per figure type from the hooks' table: Dustin dark white, guards cyan, others yellow.
-- Default 5: planned: sprites off at each new room, message box, menu and end screen.
+- Figure mask: Dustin frame 0 11,12-18,23 body: his chest; the game's own mask (table 0xC22E, second word) clears every pixel of it, and it lies inside his drawn lines
+- Figure mask: Dustin frame 0 8,22-16,34 body: his trousers; the game's own mask (table 0xC22E, second word) clears every pixel of it, and it lies inside his drawn lines
+- Figure mask: Dustin frame 4 6,20-15,33 body: the seat of his trousers, from behind; the game's own mask (table 0xC22E, second word) clears every pixel of it, and it lies inside his drawn lines
+- Figure mask: Dustin frame 5 4,20-14,35 body: the seat of his trousers and a leg, from behind; the game's own mask (table 0xC22E, second word) clears every pixel of it, and it lies inside his drawn lines
+- Figure mask: Dustin frame 7 5,10-14,19 body: his chest, from the front; the game's own mask (table 0xC22E, second word) clears every pixel of it, and it lies inside his drawn lines
+- Default 1: met: every figure the plotter draws in play is a sprite, solid inside the game's own mask; whole recording, 9,539 figures (nexclash/dustin.py `figure_check`, `_copy_check`).
+- Default 2: met: rooms, doors, things on the floor and the panel stay on the ULA; the copy shows the game's own clean room, 6,648 copies compared byte for byte.
+- Default 3: met: sprites are numbered in the order the game draws, later in front, and scenery drawn again in front of a figure is cut out of it; sprite pixels equal to a separate model of that order over the recording and 24 random crowds.
+- Default 4: met: one fixed colour per figure type from the table `TYPES`: Dustin dark white, guards cyan, others yellow, a shot black; outline 1 pixel, up, down, left and right, dark white; no colour cell is written.
+- Default 5: met: sprites off at each new room (0xCC41) and at the fade before the menu and after the end (0x91E4); the end picture's copy shows only what was drawn for it.
 - Design asks: effects, outlines, colour none, unconvertible, items
 - Unconvertible: nothing known in play. The message box (open call 0xD1E9) and the outdoor scenes after frame 12000 are not proven yet; what the hooks do not reach stays as the original.
-- Pace start: 600-610:0
+- Pace start: 600-610:0; 680-765:A; 766-1690:P
 - Pace keys: Q
 - Pace pass: 0xCD12
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"

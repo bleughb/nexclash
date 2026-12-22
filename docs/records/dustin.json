@@ -60,11 +60,11 @@
   },
   "sprites": {
    "file": "dustin_sprites.nex",
-   "md5": "80c6073570df8523b1f7cec987ba7264"
+   "md5": "73f3359fff55d5ffc06e02f931099d77"
   },
   "nooutline": {
    "file": "dustin_nooutline.nex",
-   "md5": "fcf392634502a883f0158225240190fa"
+   "md5": "a352ae2c0016b821c0ac24eccccd7f7e"
   }
  },
  "repro": [],
@@ -121,10 +121,10 @@
   "next_experiment": "hardware: the figures show, front scenery covers them, exit 0"
  },
  "built_from": {
-  "sources": "d80d09b01e4f4263",
+  "sources": "2baccdea894364fc",
   "outputs": {
-   "sprites": "80c6073570df8523b1f7cec987ba7264",
-   "nooutline": "fcf392634502a883f0158225240190fa"
+   "sprites": "73f3359fff55d5ffc06e02f931099d77",
+   "nooutline": "a352ae2c0016b821c0ac24eccccd7f7e"
   }
  },
  "results": [
@@ -134,7 +134,7 @@
    "scope": "the recording",
    "evidence": "games/dustin.md#results",
    "status": "pass",
-   "build": "80c60735"
+   "build": "73f3359f"
   }
  ]
 }
