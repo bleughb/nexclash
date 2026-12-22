@@ -1,0 +1,33 @@
+{
+ "id": "lesson.emulator-lock-only-while-it-runs",
+ "kind": "method",
+ "claim": "Share one emulator through $NEXCLASH_JNEXT_LOCK, taken by each JNext launch and given back when it exits. A lock held by hand around a whole check also covers long verifies that never start the emulator, and a forgotten one stays.",
+ "limit": "One host: a holder on another host is never broken, only waited for.",
+ "evidence": [
+  {
+   "game": "docs/BULK.md",
+   "text": "Bulk run 2026-12-21: helpers held a shared JNext lock around whole checks, including 15-20 minute verifies with no emulator; waits of 9 to 150 minutes per game, and stale locks.",
+   "quote": "so a verify that never starts the emulator never waits",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "process",
+ "words": [
+  "JNext",
+  "emulator lock",
+  "NEXCLASH_JNEXT_LOCK",
+  "bulk",
+  "wait",
+  "stale lock",
+  "one emulator"
+ ],
+ "enforced_by": [
+  "nexclash/jnext.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

@@ -172,6 +172,44 @@ class Z80Snapshot:
         return self.banks[top][addr - 0xC000]
 
 
+SNAPSHOT_TYPES = ('.z80', '.szx', '.sna')
+
+
+def load_snapshot(path):
+    """Any start state the converter's commands take (`auto` and `convert` read it with SkoolKit's Snapshot.get) as a
+    Z80Snapshot: a .z80 as it is; a .szx or .sna through Snapshot.get, with the fields read here (registers, pc, sp, is128,
+    port7ffd, banks, read()). A .szx read as a .z80 came out as "48K block is too short" (the_sentinel B1: the ROM path
+    check, the hook spans). Another file type: ValueError naming the types."""
+    ext = os.path.splitext(path)[1].lower()
+    with open(path, 'rb') as f:
+        data = f.read()
+    magic = data[:4]
+    if ext == '.z80' and magic != b'ZXST':
+        return Z80Snapshot(path)
+    if ext not in SNAPSHOT_TYPES:
+        raise ValueError('%s: not a snapshot the converter reads (%s)' % (os.path.basename(path), ' / '.join(SNAPSHOT_TYPES)))
+    from skoolkit.snapshot import Snapshot
+    try:
+        s = Snapshot.get(data, 'szx' if magic == b'ZXST' else ext[1:])     # by content: a .szx named .z80 too
+    except Exception as e:      # noqa: BLE001 - SkoolKit's own errors: the file is named instead
+        raise ValueError('%s: SkoolKit could not read it as a snapshot (%s)' % (os.path.basename(path), e))
+    z = Z80Snapshot.__new__(Z80Snapshot)
+    z.version = 'szx' if magic == b'ZXST' else ext[1:]
+    for k in ('a', 'f', 'bc', 'de', 'hl', 'sp', 'pc', 'i', 'ix', 'iy', 'im', 'iff1', 'iff2'):
+        setattr(z, k, getattr(s, k))
+    z.r, z.border = s.r & 0xFF, s.border & 7
+    z.a_, z.f_, z.bc_, z.de_, z.hl_ = s.a2, s.f2, s.bc2, s.de2, s.hl2
+    z.issue2, z.port1ffd, z.ay_regs, z.ay_last = 0, 0, list(getattr(s, 'ay', None) or [0] * 16)[:16], 0
+    z.is128 = s.machine != '48K'
+    if z.is128:
+        z.port7ffd = s.out7ffd & 0xFF
+        z.banks = {b: bytes(s.memory.banks[b]) for b in range(8)}
+    else:
+        ram = bytes(s.ram(-1))
+        z.port7ffd, z.banks = 0, {5: ram[0:16384], 2: ram[16384:32768], 0: ram[32768:49152]}
+    return z
+
+
 # --------------------------------------------------------------------------
 # Minimal Z80/Z80N encoder helpers
 # --------------------------------------------------------------------------
@@ -491,7 +529,11 @@ def build_stub(snap, tail, tail_addr, p3_off, force50, setup_call=None, slot1=No
     # Unmap DivMMC memory: OUT ($E3),0
     code += b'\xAF\xD3\xE3'                                           # XOR A / OUT ($E3),A
 
-    if force50:
+    if JOYSTICK is not None:
+        # the NXC joystick option's build (nexclash/joystick): joystick 1's mode and the 50 Hz bit in one write
+        from . import joystick
+        code += joystick.stub_code(JOYSTICK, force50)
+    elif force50:
         # Peripheral 1 ($05): clear bit 2 -> 50Hz
         code += read_nextreg(0x05) + b'\xE6\xFB' + nextreg_a(0x05)   # AND $FB
 
@@ -730,6 +772,7 @@ def automap_off_undo(nex):
 
 
 ALLOW_60HZ = False          # set by `nexclash.py ... --allow-60hz`: no build forces 50 Hz then
+JOYSTICK = None             # nexclash/joystick.Option while an engine builds the joystick option's variant; None: unchanged
 
 
 def _check_patch_data(patch):

@@ -201,10 +201,10 @@ def _cmd_auto(a):
             say('Evidence  : stack used down to 0x%04X (proven by %s)' % (ev['stack_low_water'], ev.get('source')))
     if dec is not None:
         an = _an_from_decisions(dec)
-    elif an is not None:
-        _write_decisions(out, name, an)
     plain = os.path.join(out, name + '.nex')
     why = B.plain(z80, plain, an)
+    if dec is None and an is not None:
+        _write_decisions(out, name, an)     # after build.plain: its facts (B.PLAIN_FACTS) go with the decisions
     say('Plain     : %s  %s' % (os.path.basename(plain), why))
     sprites = os.path.join(out, name + '_sprites.nex')
     if eng == 'dizzy1_xor':                                    # Dizzy 1: every figure on Layer 2
@@ -337,7 +337,8 @@ def _decisions(an):
     return {'stack_low_water': an['stack_low_water'], 'rom_used': bool(an['rom_used']),
             'printer_buffer_touched': bool(an['printer_buffer_touched']),
             'pb_5b00_5b50_touched': any(rd[q] or wr[q] for q in range(0x5B00, 0x5B50)),
-            'altrom_hooks_read': any(rd[B.ALTROM_HOOKS[0]:B.ALTROM_HOOKS[1]])}
+            'altrom_hooks_read': any(rd[B.ALTROM_HOOKS[0]:B.ALTROM_HOOKS[1]]),
+            **(an.get('plain_facts') or {})}     # build.plain's facts from the access scan, once it has run (B.PLAIN_FACTS)
 
 
 def _an_from_decisions(d):
@@ -351,7 +352,8 @@ def _an_from_decisions(d):
     if d['altrom_hooks_read']:
         rd[B.ALTROM_HOOKS[0]] = 1
     return {'rd': rd, 'wr': wr, 'stack_low_water': d['stack_low_water'], 'rom_used': d['rom_used'],
-            'printer_buffer_touched': d['printer_buffer_touched']}
+            'printer_buffer_touched': d['printer_buffer_touched'], 'from_decisions': True,
+            'plain_facts': {k: d[k] for k in B.PLAIN_FACTS if k in d}}
 
 
 def _write_decisions(out, name, an, extra=None):

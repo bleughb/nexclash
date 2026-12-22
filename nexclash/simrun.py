@@ -80,6 +80,7 @@ def _watch(memory, hooks, regs_ref, ack=None):
         MG, MS = base.__getitem__, base.__setitem__
         # SkoolKit's own Memory: its int lookup inline (the same expression), not a second Python call per access
         flat = MG in (Memory.__getitem__, SliceableMemory.__getitem__) and MS is Memory.__setitem__
+        sliced = issubclass(base, SliceableMemory)     # SkoolKit's sliceable kind keeps its own slice path
 
         class W(base):
             def __getitem__(s, a):
@@ -91,6 +92,10 @@ def _watch(memory, hooks, regs_ref, ack=None):
                             rd(a, regs_ref[0][24], s)
                     if flat:
                         return s.memory[a // 0x4000][a % 0x4000]
+                elif type(a) is slice and not sliced:
+                    # SkoolKit 10.2's 128K Memory takes int indexes only; analysis after a run slices (survey
+                    # tile_layer_maps): a list of the paged-in 64K bytes, no read hooks (not a read by the game)
+                    return [s.memory[i // 0x4000][i % 0x4000] for i in range(*a.indices(0x10000))]
                 return MG(s, a)
 
             def __setitem__(s, a, v):
@@ -100,6 +105,10 @@ def _watch(memory, hooks, regs_ref, ack=None):
                     if flat:
                         s.memory[a // 0x4000][a % 0x4000] = v
                         return
+                elif type(a) is slice and not sliced:
+                    for i, b in zip(range(*a.indices(0x10000)), v):
+                        s.memory[i // 0x4000][i % 0x4000] = b
+                    return
                 MS(s, a, v)
         memory.__class__ = W
         return memory
@@ -301,6 +310,34 @@ def run(z80, rzx=None, hooks=None, frames=None, keys=None, stop=None):
     if rzx:
         return sum(play_rzx(r, hooks, stop or frames, keep_snapshots='auto') for r in rzx)
     return free_run(z80, frames or 500, hooks, keys)[0]
+
+
+def selfcheck():
+    """A made-up 128K memory (each bank filled with its number, bank 3 paged in at 0xC000) under the read/write
+    hooks: slices read the paged-in bytes with no hook call (survey's tile_layer_maps crashed here), int reads still
+    call the hook, slice writes land in the paged banks. -> failures"""
+    from skoolkit.pagingtracer import Memory
+    seen, bad = [], []
+
+    class H:
+        def on_read(self, a, pc, m):
+            seen.append(a)
+
+        def on_write(self, a, v, pc, m):
+            pass
+    mem = _watch(Memory(banks=[[b] * 0x4000 for b in range(8)], out7ffd=3), H(), [[0] * 32])
+    try:
+        got = mem[0x7FFE:0x8002], mem[0xFFFE:], mem[0x4000:0x4006:2]
+    except Exception as e:
+        return ['128K slice read raised %r' % e]
+    if got != ([5, 5, 2, 2], [3, 3], [5, 5, 5]) or seen:
+        bad.append('128K slice read: %r, hooks %r' % (got, seen[:4]))
+    if mem[0xC000] != 3 or seen != [0xC000]:
+        bad.append('128K int read: %r, hooks %r' % (mem[0xC000], seen[:4]))
+    mem[0xBFFF:0xC001] = [9, 8]
+    if (mem.banks[2][0x3FFF], mem.banks[3][0]) != (9, 8):
+        bad.append('128K slice write: %r' % ((mem.banks[2][0x3FFF], mem.banks[3][0]),))
+    return bad
 
 
 def addr_view(snap):

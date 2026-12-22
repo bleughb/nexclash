@@ -4993,7 +4993,7 @@
    "game": "Magicland Dizzy",
    "doc": "magicland_dizzy.md",
    "nex": {
-    "plain": "d4209fa73afd96c05936b3b90bf496a6",
+    "plain": "621307dd014f2f0d8b81f12d000f5998",
     "sprites": "f0e32785990472fb01a8370e3a187e78"
    },
    "proof": "differential",
@@ -5007,7 +5007,7 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "d4209fa73afd96c05936b3b90bf496a6",
+      "plain": "621307dd014f2f0d8b81f12d000f5998",
       "sprites": "f0e32785990472fb01a8370e3a187e78"
      },
      "grade": "machine-played",
@@ -5629,6 +5629,32 @@
       "enhanced": "85639bf0956d54bde4e764fadc1063a3",
       "loading": "efb645298dd12a25a6ba6f320e7ff902",
       "enhanced_loading": "58ba78940b60c9e23cda63dbbda136fb"
+     },
+     "grade": "human-played",
+     "mark": "bronze"
+    }
+   ]
+  },
+  "cd7f7badb838c259162f2fed21b91208": {
+   "game": "Ms. Pac-Man (128K)",
+   "doc": "ms_pac_man.md",
+   "nex": {
+    "plain": "03611b1ca82657d004baaf57fa471bf4",
+    "sprites": "4f4abe8269f1d2cc36f57cbc801e4afb"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "bronze",
+   "variants": [
+    {
+     "record": "ms_pac_man",
+     "game": "Ms. Pac-Man (128K)",
+     "doc": "ms_pac_man.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "03611b1ca82657d004baaf57fa471bf4",
+      "sprites": "4f4abe8269f1d2cc36f57cbc801e4afb"
      },
      "grade": "human-played",
      "mark": "bronze"
@@ -6349,6 +6375,32 @@
    ],
    "edition_of": "platoon"
   },
+  "ecf020548a34856a5a627885a73e8cbd": {
+   "game": "Preliminary Monty (128K)",
+   "doc": "preliminary_monty.md",
+   "nex": {
+    "plain": "4014b8c790fb053e3d38a13ebdb6e000",
+    "sprites": "1e12ae9db3d141e3a7d17943b1301884"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "bronze",
+   "variants": [
+    {
+     "record": "preliminary_monty",
+     "game": "Preliminary Monty (128K)",
+     "doc": "preliminary_monty.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "4014b8c790fb053e3d38a13ebdb6e000",
+      "sprites": "1e12ae9db3d141e3a7d17943b1301884"
+     },
+     "grade": "human-played",
+     "mark": "bronze"
+    }
+   ]
+  },
   "6515eb52c5216370de6f1ef2bbcaad4c": {
    "game": "Pssst",
    "doc": "pssst.md",
@@ -6639,6 +6691,34 @@
      },
      "grade": "human-played",
      "mark": "silver"
+    }
+   ]
+  },
+  "e50757c74ed3ee5d2aa5e10c28d0822b": {
+   "game": "Rebelstar - 1 Player (48K)",
+   "doc": "rebelstar.md",
+   "nex": {
+    "plain": "23c8f5ef4425f46b85d28d5a8aca132e",
+    "sprites": "f1e2854010e0cfa0d0a35548e06a5b1c",
+    "option": "c1b18dbcf908a6c99a97183569a44281"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "mark": "bronze",
+   "variants": [
+    {
+     "record": "rebelstar",
+     "game": "Rebelstar - 1 Player (48K)",
+     "doc": "rebelstar.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "23c8f5ef4425f46b85d28d5a8aca132e",
+      "sprites": "f1e2854010e0cfa0d0a35548e06a5b1c",
+      "option": "c1b18dbcf908a6c99a97183569a44281"
+     },
+     "grade": "machine-played",
+     "mark": "bronze"
     }
    ]
   },
