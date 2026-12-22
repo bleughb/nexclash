@@ -8124,8 +8124,8 @@
    "doc": "trashman.md",
    "nex": {
     "plain": "ef55896801aa9421615d58d410b4e9b4",
-    "sprites": "9abf7b4d977be54b789f8837ca0b6bdc",
-    "nooutline": "0b920847e8186c7246b6ccf76c5f0297"
+    "sprites": "43a99d0d4d0e47274b4a27fd1428bd7f",
+    "nooutline": "072619ecb9c83b7f056410a9fc4856d2"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -8139,8 +8139,8 @@
      "proof": "differential",
      "nex": {
       "plain": "ef55896801aa9421615d58d410b4e9b4",
-      "sprites": "9abf7b4d977be54b789f8837ca0b6bdc",
-      "nooutline": "0b920847e8186c7246b6ccf76c5f0297"
+      "sprites": "43a99d0d4d0e47274b4a27fd1428bd7f",
+      "nooutline": "072619ecb9c83b7f056410a9fc4856d2"
      },
      "grade": "human-played",
      "mark": "beta"

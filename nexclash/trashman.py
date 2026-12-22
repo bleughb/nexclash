@@ -10,6 +10,9 @@ drawn straight on the screen, masked, and paint their ink into every cell they t
   game goes on placing them in its map and redrawing them, and shows the street; the vehicles, the parked cars too (they use
   the same tiles), are sprites from the build's patterns, placed from the game's records.
 All sprites are written in one go right after the frame wait and the people's drawing, before the beam reaches the street.
+Where the game stops drawing and leaves its picture standing (play left for a text, a street flip until its redraw), the
+vehicles are painted on the screen as the original has them there and the people's sprites stay, without their lines in the
+middle third once a text clears it.
 """
 import collections
 import hashlib
@@ -26,6 +29,9 @@ CMP = list(hooklib.CMP_R)               # R included: the game seeds its random 
 
 PASS, DRAW, DRAWN, START = S('main.loop'), S('local.pass.draw'), S('local.pass.drawn'), S('local.play.start')
 LEFT, FLIP, FLASH = S('local.play.left'), S('local.flip.redraw'), S('local.flash.draw')
+REDRAW, STREET, NEWMAN = S('local.flip.columns'), S('local.flip.drawn'), S('local.flip.dustman')
+FLIPPED, CLEAR, CLEARED = S('local.flip.callee'), S('local.text.clear'), S('local.text.cleared')
+WIPE, WIPED = S('local.start.clear'), S('local.start.callee')
 HANDLER = S('irq.handler')
 POLL, POLLED = S('local.flash.poll'), S('local.flash.polled')
 PLOT, STORE, INK = S('plotter.entry'), S('plotter.write'), S('attr.writer')
@@ -38,11 +44,14 @@ CODE = 0x0800                           # not-address: the state page's code (as
 STATE, VPAGE, PPAGE = 21, 24, 26        # not-address: 8K pages (asm): the state page, vehicle patterns, people's images
 VBANK, PBANKS = 12, (13, 14)            # not-address: their 16K banks
 P_DUST, P_DOG, V_BAD, VTAB, PTAB = 0x100, 0x108, 0x120, 0x200, 0x300   # not-address: state page offsets (asm)
-KEPT = 0x3000                           # not-address: bank 14: the vehicles' tiles as the game has them (recolour reads them there)
+V_KEPT, V_TILES = 0x126, 0x128          # not-address: state page: where paint finds them, their first address and bytes (asm)
+KEPT, BARE = 0x3000, 0x3800             # not-address: bank 14: the vehicles' tiles as the game has them (recolour reads them there), bare
+KWIN = 0x3000                           # not-address: the same as the hooks see it at slot 1 (asm)
 NPAT = 6                                # not-address: 4-bit patterns a vehicle picture (2 x 3)
 NVPAT = 108                             # not-address: asm NVPAT
 NSPR, DOG_SPR, DUST_SPR = 98, 90, 94    # not-address: sprites the hooks use (15 x 6 + 2 x 4), the dog's first, the dustman's (asm)
 TOP, BOTTOM = 16, 176                   # not-address: the street's screen lines (the clip window, asm setup)
+TEXT = range(64, 128)                   # not-address: the lines the game clears for its texts
 VREC, NVEH, NMOVE = 13, 15, 7           # not-address: bytes a vehicle record, records (the last eight parked), moving ones
 CROP = 7                                # not-address: a vehicle picture's lines above the image's line 0
 
@@ -215,7 +224,7 @@ def image_banks(peek, cmap=(), ring=True):
     n = hwaddr.BANK_SIZE
     if len(v) != 128 * NVPAT or len(p) > n + KEPT:
         raise ValueError('image banks: %d vehicle bytes, %d people bytes' % (len(v), len(p)))
-    p = p.ljust(n + KEPT, b'\0') + kept(peek)
+    p = (p.ljust(n + KEPT, b'\0') + kept(peek)).ljust(n + BARE, b'\0') + bare(peek)
     p = p.ljust(n * len(PBANKS), b'\0')
     out = {VBANK: v.ljust(n, b'\0')}
     out.update((b, p[k * n:(k + 1) * n]) for k, b in enumerate(PBANKS))
@@ -227,6 +236,9 @@ def page_tables(peek):
     page = bytearray(CODE)
     page[P_DUST + 5], page[P_DUST + 6] = NVPAT, DUSTMAN_COL
     page[P_DOG + 5], page[P_DOG + 6] = NVPAT + 8, DOG_COL
+    lo, hi = tile_span(peek)
+    page[V_KEPT:V_KEPT + 2] = (KWIN - lo & 0xFFFF).to_bytes(2, 'little')
+    page[V_TILES:V_TILES + 4] = lo.to_bytes(2, 'little') + (hi - lo).to_bytes(2, 'little')
     at, n = VTAB, 0
     for a in CARS + CYCLE:
         page[at:at + 8] = a.to_bytes(2, 'little') + bytes([n, block(peek, a)[3] << 4, CROP, int(a in CYCLE), 0, 0])
@@ -253,6 +265,15 @@ def kept(peek):
     """The game's own bytes of those tiles, address by address, as bank 14 keeps them for a later paint."""
     lo, hi = tile_span(peek)
     return bytes(peek(a) for a in range(lo, hi))
+
+
+def bare(peek):
+    """The same span with the bare ground in the tiles: the hooks change the tiles in the game's memory at a street flip."""
+    lo, hi = tile_span(peek)
+    out = bytearray(kept(peek))
+    for a, d in ground(peek).items():
+        out[a - lo:a - lo + len(d)] = d
+    return bytes(out)
 
 
 def tile_span(peek):
@@ -368,7 +389,9 @@ class Patch:
         s, w = self.syms, lambda v: v.to_bytes(2, 'little')
         call = lambda name, sym: (S(name), T.expected(name)[:3], b'\xCD' + w(s[sym]))
         self.sites = [call('local.dustman.plot', 's_person'), call('local.dog.plot', 's_person'),
-                      call('local.pass.vehicles', 's_frame'), call('local.flip.redraw', 's_hide'),
+                      call('local.pass.vehicles', 's_frame'), call('local.flip.redraw', 's_flip'),
+                      call('local.flip.columns', 's_redraw'), call('local.flip.dustman', 's_newman'),
+                      call('local.start.clear', 's_hide'), call('local.text.clear', 's_cut'),
                       call('local.play.left', 's_left'), call('local.flash.draw', 's_flash'),
                       (STORE, T.expected('plotter.write')[:1], b'\0'), (INK, T.expected('attr.writer')[:1], b'\0')]
         self.sites = [v for v in self.sites if v[0] not in skip]
@@ -399,6 +422,7 @@ class Patch:
         self.hook_page_data = bytes(page)
         self.extra_banks = image_banks(peek, cmap, self.ring)
         self.own = [(a, bytes(new)) for a, _, new in self.sites + self.ground(peek)] + [(STUBS, self.ram_code)]
+        self.tiles = tile_span(peek)
 
 
 def build(z80, out, name, say, patch=None):
@@ -475,15 +499,16 @@ class Rig:
         m[org:org + len(patch.stub_extra)] = patch.stub_extra       # the start-up routine itself loads patterns and colours
         hooklib.call(self.sim, org, {RSP: 0xFFE0})      # not-address: a stack for the start-up
         self.own = patch.own                    # patched sites, bare tiles, stubs
+        self.tiles = patch.tiles                # the span of the vehicles' tiles
         self.cost = collections.defaultdict(list)
         self.low = 0
 
     def load(self, mem, regs, keep=True):
-        """The original's memory and registers; keep: the screen stays this machine's own."""
+        """The original's memory and registers; keep: the screen and the vehicles' tiles stay this machine's own."""
         m = self.sim.memory
-        old = bytes(m[SCREEN_ALL[0]:SCREEN_ALL[1]])
+        old = [(lo, bytes(m[lo:hi])) for lo, hi in (SCREEN_ALL, self.tiles)]
         m[RAM:] = mem[RAM:]
-        for lo, d in ([(SCREEN_ALL[0], old)] if keep else []) + self.own:
+        for lo, d in self.own + (old if keep else []):
             m[lo:lo + len(d)] = d
         self.nm.real, self.nm.t_last = self.nm.now(), 0
         self.sim.registers[:] = type(self.sim.registers)(self.sim.registers.typecode, regs) if hasattr(self.sim.registers, 'typecode') else list(regs)
@@ -649,6 +674,22 @@ def compare(om, pm, nm, c):
     return bad
 
 
+def still(drawn, om, pm, nm, c, text=False):
+    """The picture the game left standing (drawn: the memory when it was drawn) in the original's memory om and in the build's
+    after a hook: the same street, the vehicles painted on the build's own screen, no vehicle sprite over them; text: the
+    middle third is cleared, so no person's line stands there. -> [failure]"""
+    m = bytearray(drawn)
+    m[SCREEN_ALL[0]:SCREEN_ALL[1]] = om[SCREEN_ALL[0]:SCREEN_ALL[1]]
+    bad = compare(m, pm, nm, c)
+    n = sum(1 for a in nm.attrs[:DOG_SPR] if a[3] & 0x80)
+    if n:
+        bad['vehicle sprites over a standing picture'] = n
+    if text and any(any(q) for q in layer(nm)[TEXT[0]:TEXT[-1] + 1]):
+        bad['a person over a text'] = 1
+    c['standing pictures compared'] += 1
+    return bad
+
+
 def colour_cells(om, pm, c):
     """The street's colour cells: the build's own scenery colour wherever a cell shows a pixel. -> [failure]"""
     bad, under = 0, set()
@@ -728,7 +769,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     -> (Counter, examples[, states]); failures end in '!'."""
     from . import rzx as RZ
     c, ex, states = collections.Counter(), collections.defaultdict(list), []
-    rig, st, seen_col = Rig(patch), {'frame': 0, 'from': None, 'drawn': None, 'n': 0, 'polls': [], 'poll': 0, 'irq': 0, 'flip': False, 'before': None}, {}
+    rig, st, seen_col = Rig(patch), {'frame': 0, 'from': None, 'drawn': None, 'n': 0, 'polls': [], 'poll': 0, 'irq': 0, 'flip': None, 'street': None, 'before': None, 'last': None, 'left': False}, {}
     nm, ports = rig.nm, []
     after_in = in_points()
 
@@ -762,6 +803,29 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 if om[a + 18] == 7 and seen_col.setdefault(name, col) != col:
                     fail('a figure changed colour between moments', (name, col))
 
+    def stand(om, text=False):
+        for k, v in still(st['last'], om, rig.sim.memory, nm, c, text).items():
+            fail('left standing: ' + k, v)
+
+    def flip():
+        """A street flip inside the pass: the old picture up to the redraw, then the whole new street, before any person."""
+        if rig.run((FLIPPED,)) is None:
+            return fail('the build never reached the flip')
+        if st['drawn'] is not None:
+            stand(st['flip'])
+        if rig.run((STREET,)) is None:
+            return fail('the build never redrew the street')
+        n = sum(_line(st['street'], y) != _line(rig.sim.memory, y) for y in range(192))
+        if n or shown(nm):
+            fail('a redrawn street differs', (n, shown(nm)))
+        c['redrawn streets compared'] += 1
+
+    def text(om):
+        """What the game writes in a text (the middle third, the lines outside the street) put on the build's screen too."""
+        for y in [*range(TOP), *TEXT, *range(BOTTOM, 192)]:
+            for a, n in ((hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2, 32), (hwaddr.ATTR + 32 * (y >> 3), 32)):
+                rig.sim.memory[a:a + n] = om[a:a + n]
+
     def end(om, regs, pc):
         """The build's machine run over the pass the original just ended."""
         st['n'] += 1
@@ -773,6 +837,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             if got is None:
                 return fail('the build never reached the drawn point')
             moment(st['drawn'])
+            st['last'] = st['drawn']
+        elif st['from'] == START and (rig.run((WIPED,)) is None or shown(nm)):
+            fail('sprites left on at a new street', shown(nm))
+        if st['flip']:
+            flip()
         got = rig.run((PASS, LEFT), st['polls'])
         if got != pc:
             return fail('the build ended the pass elsewhere', (got, pc))
@@ -816,40 +885,51 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             st['polls'].append(st['poll'])
             st['poll'] = 0
             return
-        if pc == DRAWN:
+        if pc in (DRAWN, FLIP, STREET):
             if st['from']:
-                st['drawn'] = bytes(sim.memory)
+                st[{DRAWN: 'drawn', FLIP: 'flip', STREET: 'street'}[pc]] = bytes(sim.memory)
+                c['street flips'] += pc == FLIP
+            return
+        if pc in (CLEAR, CLEARED):
+            if st['left']:
+                om = bytes(sim.memory)
+                if pc == CLEAR:
+                    text(om)
+                    rig.load(om, list(sim.registers))
+                    if rig.run((CLEARED,)) is None:
+                        fail('the build never cleared a text\'s third')
+                else:
+                    stand(om, True)
             return
         om, regs = bytes(sim.memory), list(sim.registers)
         if pc in (PASS, LEFT) and st['from']:
             end(om, regs, pc)
             if pc == LEFT:
-                before = shown(nm)
                 rig.run((LEFT + 3,))
                 c['streets left'] += 1
-                c['sprites on at a leave'] += before
-                if shown(nm):
-                    fail('sprites left on after play', shown(nm))
+                stand(om)
+                st['left'] = True
             st['from'] = None
         elif pc == START or (pc == DRAW and st['live']):
-            rig.load(om, regs, keep=pc == DRAW)
+            if pc == START and st['left']:               # the texts are over: the street above and below them still stands
+                text(om)
+                stand(om, True)
+            rig.load(om, regs, keep=pc == DRAW or st['left'])
+            st['left'] = False
             st['from'], st['drawn'] = pc, None
             ports.clear()
-            st['polls'], st['poll'], st['irq'], st['flip'] = [], 0, 0, False
+            st['polls'], st['poll'], st['irq'], st['flip'] = [], 0, 0, None
             c['streets started'] += pc == START
             if collect and pc == DRAW and (st['n'] % 97 == 5) and len(states) < collect:
                 states.append((om, regs, bytes(rig.sim.memory)))
         st['live'] = pc != LEFT and (pc == START or st['live'])
-        if pc == FLIP:
-            c['street flips'] += 1
-            st['flip'] = True
     st['live'] = False
 
     def frame_end(sim):
         st['frame'] += 1
         if progress and st['frame'] % 5000 == 0:
             progress(st['frame'], c)
-    fc, err = RZ.trace(rzx_path, {PASS, DRAW, DRAWN, START, LEFT, POLL, POLLED, FLIP, HANDLER} | set(after_in), on_pc, stop=stop, on_frame_end=frame_end)
+    fc, err = RZ.trace(rzx_path, {PASS, DRAW, DRAWN, START, LEFT, POLL, POLLED, FLIP, STREET, CLEAR, CLEARED, HANDLER} | set(after_in), on_pc, stop=stop, on_frame_end=frame_end)
     if err:
         fail('replay stopped: %s' % err)
     c['frames'] = fc
@@ -1008,8 +1088,8 @@ def vehicle_cases(patch, state, step=1):
 
 
 def hide_unit(patch, states):
-    """Each hook that ends a picture (a street flip, leaving play), entered with every sprite shown, at the four speeds."""
-    after = {FLIP: S('local.flip.callee'), LEFT: LEFT + 3}
+    """The hook that ends a picture (a new street clears the screen), entered with every sprite shown, at the four speeds."""
+    after = {WIPE: WIPED}
     rig = Rig(patch)
 
     def run(pc, st, speed):
@@ -1022,7 +1102,7 @@ def hide_unit(patch, states):
         got = rig.run((after[pc],))
         fl = [] if got is not None and rig.nm.nr[7] == speed and rig.nm.slot == [0xFF, 0xFF] else ['speed, page or way out']
         return fl, [n for n, a in enumerate(rig.nm.attrs) if a[3] & 0x80]
-    c = hooklib.hide_cases(states, {FLIP: 'flip', LEFT: 'leave'}, run)
+    c = hooklib.hide_cases(states, {WIPE: 'new street'}, run)
     c['hide cases'] = sum(v for k, v in c.items() if k.endswith((' ok', ' FAIL!')))
     return c
 
@@ -1089,13 +1169,124 @@ def flash_cases(patch, state):
     return c
 
 
+def still_cases(patch, state, step=1):
+    """Every place where the game leaves its picture standing: vehicles of every kind and the dustman at every height, drawn by
+    both machines; then play left (every third time after the accident's flash) and the middle third cleared for a text, or a
+    street flip and its redraw. The two pictures compared as in the replay, the registers with R, the four CPU speeds."""
+    c, rnd = collections.Counter(), random.Random(1984)
+    o, rig = _pair(patch, state)
+    base, regs = bytearray(o.memory), list(o.registers)
+    peek = base.__getitem__
+    pave = {a: ground(peek)[block(peek, a)[2][0] & ~0x40] for a in CYCLE}
+    place = S('local.vehicle.place')
+
+    def both(name, pc, stop, speed, irq=None, **r):
+        for sim in (o, rig.sim):
+            sim.registers[RPC] = pc
+            for i, v in r.items():
+                sim.registers[int(i[1:])] = v
+        rig.nm.nr[7] = speed
+        ops, m, n = o.opcodes, o.memory, 0
+        while o.registers[RPC] != stop or not n:
+            ops[m[o.registers[RPC]]]()
+            n += 1
+        ok = rig.run((stop,), irq=irq) is not None
+        if irq:
+            o.registers[15] = rig.sim.registers[15]          # not-address: R: the handler's own fetches
+        if not ok or rig.nm.nr[7] != speed or rig.nm.slot != [0xFF, 0xFF]:
+            c['%s: way out, speed or page!' % name] += 1
+        d = [i for i in CMP if i != 1 and o.registers[i] != rig.sim.registers[i] and not (name == 'redraw' and i == 0)]      # the redraw's A and F are loaded anew at once
+        if d:
+            c['%s: registers %s differ!' % (name, d)] += 1
+
+    def look(name, drawn, text=False):
+        for k, v in still(drawn, o.memory, rig.sim.memory, rig.nm, c, text).items():
+            c['%s: %s!' % (name, k)] += v
+    for n, row in enumerate(range(2, 20)):
+        for case in range(3):
+            if (3 * n + case) % step:
+                continue
+            m = bytearray(base)
+            who = [(0, CARS[n % 7], 13), (1, CARS[(n + 3) % 7], 15), (2, CARS[-1], 17), (5, CYCLE[0], 11), (6, CYCLE[2 + n % 2], 20)]     # not-address: columns
+            for k, a, x in who:
+                cols, rows, _, _ = block(peek, a)
+                m[VEH + VREC * k:VEH + VREC * (k + 1)] = bytes([(n + 5 * k + case) % (19 + rows), 0, 0, 0, cols, x, 0, (n + k) & 7, 1, a & 255, a >> 8, 19 + rows, rows])
+                for y in range(TOP, BOTTOM) if a in CYCLE else ():
+                    m[hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x] = pave[a][y & 1]
+            q = T_DUST + 8 * (n % 4)
+            at = bytes([(row & 7) << 5 | 24, hwaddr.SCREEN >> 8 | row & 24])     # not-address: the grass column he walks in
+            rows, cols = m[q], m[q + 1]
+            m[DUST + 8:DUST + 14] = at + bytes([rows, cols, at[0], hwaddr.ATTR >> 8 | row >> 3])
+            m[DUST + 1:DUST + 7] = at + bytes([rows, cols, at[0], hwaddr.ATTR >> 8 | row >> 3])
+            m[DUST + 14:DUST + 16], m[DUST + 18], m[DUST + 22], m[DUST + 23], m[DUST + 24] = m[q + 2:q + 4], 7, 16 * rows, 0, 0
+            o.memory[:] = m
+            o.registers[:] = type(o.registers)(o.registers.typecode, regs) if hasattr(o.registers, 'typecode') else list(regs)
+            rig.load(m, regs, keep=False)
+            ret, sp = DRAWN, regs[RSP] - 2
+            for sim in (o, rig.sim):
+                sim.memory[sp], sim.memory[sp + 1] = ret & 255, ret >> 8
+            for k, a, x in who:                              # placed by the game's own routine
+                for sim in (o, rig.sim):
+                    R = sim.registers
+                    R[RSP], R[RPC], R[8], R[9] = sp, place, VEH + VREC * k >> 8, VEH + VREC * k & 255
+                    while R[RPC] != ret:
+                        sim.opcodes[sim.memory[R[RPC]]]()
+                    if a in CYCLE:
+                        rec = VEH + VREC * k
+                        for j in range(sim.memory[rec + 3]):
+                            w = MAP + 64 * (sim.memory[rec + 5] >> 5 | (sim.memory[rec + 6] & 3) << 3) - 128 + 2 * x + 64 * j
+                            sim.memory[w] = sim.memory[w] & ~0x40 | (0x40 if (n + k) & 1 else 0)
+            for sim in (o, rig.sim):
+                sim.registers[:] = type(sim.registers)(sim.registers.typecode, regs) if hasattr(sim.registers, 'typecode') else list(regs)
+            both('drawing', DRAW, DRAWN, 0)
+            c['cases'] += 1
+            irq = set(rnd.sample(range(1, 3000), 3)) if n % 2 else None      # not-address: hook instructions
+            drawn, ink = bytes(o.memory), 7
+            for k, v in compare(o.memory, rig.sim.memory, rig.nm, c).items():
+                c['drawing: %s!' % k] += v
+            if case == 0:
+                for sim in (o, rig.sim):
+                    sim.memory[DUST + 18] = ink = 0x42                   # not-address: the flash's bright red
+                both('flash', FLASH, FLASH + 3, n & 3)
+            if case < 2:
+                for sim in (o, rig.sim):                     # the bonus runs out after the cars moved on: the picture is the old one
+                    for k, _, _ in who:
+                        sim.memory[VEH + VREC * k] += 1
+                both('play left', LEFT, LEFT + 3, n & 3, irq)
+                look('play left', drawn)
+                both('text', CLEAR, CLEARED, n & 3)
+                look('text', drawn, True)
+                a = rig.nm.attrs[DUST_SPR]
+                if not a[3] & 0x80 or a[2] >> 4 != (10 if ink != 7 else DUSTMAN_COL):
+                    c['text: the dustman went or changed colour!'] += 1
+                both('new street', WIPE, WIPED, n & 3)
+                if shown(rig.nm):
+                    c['new street: sprites left on!'] += 1
+            else:
+                both('flip', FLIP, FLIPPED, n & 3, irq)
+                look('flip', drawn)
+                both('redraw', REDRAW, STREET, n & 3, r2=0x20, r3=0x14, r4=0x40, r5=0x40, r6=MAP >> 8, r7=MAP & 255)    # not-address: as the game loads them
+                if any(_line(o.memory, y) != _line(rig.sim.memory, y) for y in range(TOP, BOTTOM)) or shown(rig.nm):
+                    c['redraw: the new street differs or a sprite is on!'] += 1
+                both('new man', NEWMAN, NEWMAN + 3, n & 3)
+                if shown(rig.nm) != 4:
+                    c['new man: not shown!'] += 1
+                both('drawing', DRAW, DRAWN, n & 3)
+                for k, v in compare(o.memory, rig.sim.memory, rig.nm, c).items():
+                    c['after a flip: %s!' % k] += v
+                if left_over(o.memory, rig.sim.memory, rig.sim.memory):
+                    c['after a flip: still painted on the screen!'] += 1
+    return c
+
+
 def unit_tests(patch, states, neg=None, step=1):
     c = collections.Counter()
     if not states:
         c['no state collected!'] = 1
         return c
     for name, u in (('pictures', picture_cases(patch, states[0])), ('vehicles', vehicle_cases(patch, states[0], step)),
-                    ('hides', hide_unit(patch, states)), ('flash', flash_cases(patch, states[0])),
+                    ('hides', hide_unit(patch, states)), ('standing pictures', still_cases(patch, states[0], max(step // 2, 1))),
+                    ('flash', flash_cases(patch, states[0])),
                     ('interrupts', irq_cases(patch, states[-1]))):
         c['%s: cases' % name] = u['cases'] or u['hide cases'] or u['interrupt cases']
         c.update({'%s: %s' % (name, k): v for k, v in u.items() if k.endswith('!')})
@@ -1116,7 +1307,12 @@ def negative_patches(patch):
             ('the ink left in the cells', P(skip=(INK,))),
             ('sprites never shown', P(page_code=swap(page, b'\xF6\xC0\x24', b'\xF6\x40\x24'))),
             ('sprites kept over a street flip', P(skip=(FLIP,))),
-            ('sprites kept after play', P(skip=(LEFT,))),
+            ('vehicle sprites kept after play', P(skip=(LEFT,))),
+            ('no vehicles behind a text (the first beta)', P(page_code=swap(page, b'\x2A\x26\x01\xCD', b'\x2A\x26\x01\x21'))),
+            ('a person kept over a text', P(skip=(CLEAR,))),
+            ('people kept over a redrawn street', P(skip=(REDRAW,))),
+            ('painted vehicles left after a flip', P(page_code=swap(page, b'\x21\x00\x00\xCD', b'\x21\x00\x00\x21'))),
+            ('sprites kept into a new street', P(skip=(WIPE,))),
             ('28 MHz not given back', P(ram_code=swap(ram, b'\xF1\xED\x92\x07', b'\xF1\x00\x00\x00'))),
             ('hidden cells shown', P(page_code=swap(page, b'\xE6\xC0\x05', b'\xE6\x00\x05'))),
             ('patterns written while shown', P(page_code=swap(page, b'\xEE\x04', b'\xEE\x00'))),

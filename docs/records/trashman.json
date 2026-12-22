@@ -50,7 +50,7 @@
   ],
   "auto_record": false,
   "minutes": 6,
-  "note": "auto: the build plays every street beside the original, pass by pass, with the same key reads: registers, RAM and map flags at every pass; the screen with its sprites against the original's, pixel by pixel; colour cells; unit cases for every picture and vehicle position"
+  "note": "auto: the build plays every street beside the original, pass by pass, with the same key reads: registers, RAM and map flags at every pass; the screen with its sprites against the original's, pixel by pixel; colour cells; the pictures the game leaves standing (texts after play, street flips) against the original's; unit cases for every picture and vehicle position"
  },
  "outputs": {
   "plain": {
@@ -59,11 +59,11 @@
   },
   "sprites": {
    "file": "trashman_sprites.nex",
-   "md5": "9abf7b4d977be54b789f8837ca0b6bdc"
+   "md5": "43a99d0d4d0e47274b4a27fd1428bd7f"
   },
   "nooutline": {
    "file": "trashman_nooutline.nex",
-   "md5": "0b920847e8186c7246b6ccf76c5f0297"
+   "md5": "072619ecb9c83b7f056410a9fc4856d2"
   }
  },
  "repro": [],
@@ -103,13 +103,13 @@
    "result": "the logic reads the map's flag bits and the colour copy, both untouched"
   },
   "decision": "sprites over the bare street; the vehicles' tiles hold the ground",
-  "next_experiment": "hardware: the figures show, a street flip and the end of a street hide them"
+  "next_experiment": "hardware: the figures show, the street behind a text keeps its cars, a new street starts clean"
  },
  "built_from": {
-  "sources": "8973a6345d7bebcb",
+  "sources": "506b2a9ac061678b",
   "outputs": {
-   "sprites": "9abf7b4d977be54b789f8837ca0b6bdc",
-   "nooutline": "0b920847e8186c7246b6ccf76c5f0297"
+   "sprites": "43a99d0d4d0e47274b4a27fd1428bd7f",
+   "nooutline": "072619ecb9c83b7f056410a9fc4856d2"
   }
  },
  "results": [
@@ -119,7 +119,7 @@
    "scope": "the recording",
    "evidence": "games/trashman.md#results-b1-b2",
    "status": "pass",
-   "build": "9abf7b4d"
+   "build": "43a99d0d"
   }
  ],
  "mark": {

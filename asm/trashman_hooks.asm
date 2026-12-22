@@ -6,7 +6,14 @@
 ;   bytes (black road, the pavement's pattern under a cyclist), so every redraw of those cells shows the street;
 ; - s_frame (in place of the CALL that redraws the vehicles, right after the frame wait and the people): all the sprites
 ;   from the records, in one go, before the beam reaches the street;
-; - s_hide / s_left: a street flip and leaving play turn every sprite off; s_flash: the accident's flash.
+; - s_left (play is left: the accident, the bonus gone, the street done): the game's texts stand in the middle third of the
+;   screen and the street stays above and below them, cars and people too. The vehicles are painted on the screen itself, as
+;   the original has them there, and their sprites go off; the people's sprites stay, and s_cut takes the middle third out
+;   of them when the game clears it for a text. s_hide: a new street clears the whole screen: every sprite off;
+; - s_flip, s_redraw, s_newman (a street flip): the old picture stands until the game draws over it, column by column: the
+;   vehicles are painted on the screen and their tiles hold the game's own pixels until the next frame hook, a person goes
+;   when his column is drawn over, and the dustman is shown when the game draws him;
+; - s_flash: the accident's flash.
 ; The stubs are in free RAM, the work in the state page, mapped at slot 0 inside a hook. Interrupts stay as the game has
 ; them: its IM 2 handler is in RAM and touches one RAM byte.
 
@@ -28,6 +35,17 @@ V_PAT   EQU 0x0122
 V_X     EQU 0x0123
 VTAB    EQU 0x0200      ; not-address: 8 bytes each: block address, first pattern, colour << 4, y offset, two pictures?
 PTAB    EQU 0x0300      ; not-address: 5 bytes each: data address, columns, rows, image; address 0 ends it
+P_AT    EQU 0x10        ; not-address: a person's block + this: sprite y, x (2 bytes), colour << 4, screen column, as last shown
+V_ADD   EQU 0x0124      ; not-address: what paint adds to a tile address
+V_KEPT  EQU 0x0126      ; not-address: the same for the copy of the game's own tiles at KWIN (made by the build)
+V_TILES EQU 0x0128      ; not-address: the vehicles' tiles: first address, bytes (made by the build)
+V_SHOWN EQU 0x012C      ; not-address: 1: VSAVE holds what the vehicles' sprites show
+V_REAL  EQU 0x012D      ; not-address: 1: the vehicles' tiles hold the game's own pixels (a street flip)
+VSAVE   EQU 0x0500      ; not-address: the 15 vehicle records as last shown
+VBYTES  EQU 195         ; not-address: their bytes
+KPAGE   EQU 29          ; not-address: the 8K page (bank 14) with two copies of the vehicles' tiles
+KWIN    EQU 0x3000      ; not-address: at slot 1: the game's own
+GWIN    EQU 0x3800      ; not-address: at slot 1: the bare ones
 BUF     EQU 0x0600      ; not-address: 512 bytes: an image with its hidden cells cleared
 
         INCLUDE "lib/hlib_speed.asm"
@@ -54,17 +72,54 @@ s_frame:
         nop
         jp SITE_LOCAL_VEHICLES_DRAW
 ; ---- street flip: CALL the first map copy ----
+s_flip:
+        push hl
+        ld hl,p_flip
+        call go
+        pop hl
+        nop
+        jp SITE_LOCAL_FLIP_CALLEE
+; ---- a new street: CALL the clearing of the whole screen ----
 s_hide:
         push hl
         ld hl,hide_sprites
         call go
         pop hl
         nop
-        jp SITE_LOCAL_FLIP_CALLEE
+        jp SITE_LOCAL_START_CALLEE
+; ---- street flip: CALL the redraw of the whole street, here one column a call: a person goes with his column. The 4 fetches
+; more a column make 128 over the 32, so R comes out as the original's ----
+s_redraw:
+        push hl
+        ld hl,p_col
+        call go
+        pop hl
+        ld b,1
+        call SITE_LOCAL_MAP_DRAW
+        ld a,e
+        cp 0x60                 ; not-address: past column 31 of screen row 2
+        jr nz,s_redraw
+        ret
+; ---- street flip: CALL the dustman's redraw on the new street, shown at once ----
+s_newman:
+        call SITE_LOCAL_DUSTMAN_DRAW
+        push hl
+        ld hl,p_man
+        call go
+        pop hl
+        ret
+; ---- the middle third is cleared for a text: LD HL,(its first line) ----
+s_cut:
+        push hl
+        ld hl,p_cut
+        call go
+        pop hl
+        ld hl,HW_SCREEN + 0x0800        ; not-address: the middle third
+        ret
 ; ---- leaving play: LD A,(play flags) ----
 s_left:
         push hl
-        ld hl,hide_sprites
+        ld hl,bake
         call go
         pop hl
         ld a,(SITE_LOCAL_PLAY_FLAGS)
@@ -136,7 +191,19 @@ p_person:
 .new:   ld (iy+0),l
         ld (iy+1),h
         ld (iy+2),c
-        ld de,PTAB
+        call image
+        jr c,.miss
+        call upload
+.same:  pop iy
+        ret
+.miss:  ld hl,V_BAD
+        inc (hl)
+        ld (iy+4),0
+        ld (iy+1),0
+        jr .same
+; the image of picture HL, B columns, C = columns and hidden-cell flags -> HL = its 512 pattern bytes, the hidden cells
+; cleared, its page at slot 1; carry: not in the table
+image:  ld de,PTAB
 .find:  ld a,(de)
         cp l
         inc de
@@ -150,18 +217,13 @@ p_person:
         cp b
         jr z,.got
 .no:    or a
-        jr z,.miss
+        scf
+        ret z
         inc de
         inc de
         inc de
         inc de
         jr .find
-.miss:  ld hl,V_BAD
-        inc (hl)
-        ld (iy+4),0
-        ld (iy+1),0
-.same:  pop iy
-        ret
 .got:   inc de
         inc de
         ld a,(de)
@@ -181,7 +243,7 @@ p_person:
         ld l,0
         ld a,c
         and 0xC0
-        jr z,.up
+        ret z
         push bc
         ld de,BUF
         ld bc,512
@@ -199,7 +261,10 @@ p_person:
         bit 6,c
         call nz,clear1
 .cl:    ld hl,BUF
-.up:    ld a,(iy+3)             ; the half no sprite shows
+        and a
+        ret
+; 512 bytes from HL to the half of the person's patterns no sprite shows: the one to show from now on
+upload: ld a,(iy+3)
         xor 4
         ld (iy+3),a
         add a,(iy+5)
@@ -208,7 +273,6 @@ p_person:
         otir
         otir
         nextreg HW_NR_MMU0+1,ROMPG
-        pop iy
         ret
 ; clear the last cell (B = 2 or 3 rows) of the image's left / right half in BUF: from line 8 * B - 7 down
 clear0: ld hl,BUF
@@ -271,8 +335,257 @@ p_frame:
         ld ix,SITE_LOCAL_DUSTMAN_RECORD
         ld iy,P_DUST
         call person
+        ld hl,SITE_LOCAL_VEHICLES_RECORD
+        ld de,VSAVE
+        ld bc,VBYTES
+        ldir                    ; what they show, for bake
+        ld a,1
+        ld (V_SHOWN),a
+        ld a,(V_REAL)           ; the first frame after a flip: the painted vehicles go from under their sprites
+        or a
+        jr z,.done
+        xor a
+        ld (V_REAL),a
+        ld hl,GWIN
+        call tiles
+        ld hl,0
+        call paint
+.done:  pop iy
+        pop ix
+        ret
+
+; the vehicles as last shown, painted on the screen as the original has them there; their sprites off
+bake:   ld a,(V_SHOWN)
+        or a
+        ret z
+        xor a
+        ld (V_SHOWN),a
+        push ix
+        nextreg HW_NR_MMU0+1,KPAGE
+        ld hl,(V_KEPT)
+        call paint
+        nextreg HW_NR_MMU0+1,ROMPG
+        pop ix
+        ld bc,0x303B            ; not-address: the sprite slot port
+        xor a
+        out (c),a
+        ld b,45                 ; 90 sprites in two runs
+        call hide
+        ld b,45
+        jp hide
+; a street flip: the same, and the game's own pixels in the vehicles' tiles for the redraw
+p_flip: call bake
+        ld a,1
+        ld (V_REAL),a
+        ld hl,KWIN
+; the vehicles' tiles in the game's memory from the copy HL
+tiles:  nextreg HW_NR_MMU0+1,KPAGE
+        ld de,(V_TILES)
+        ld bc,(V_TILES+2)
+        ldir
+        nextreg HW_NR_MMU0+1,ROMPG
+        ret
+; a street flip draws column E and 31 next: the person who stands there goes
+p_col:  push iy
+        ld iy,P_DOG
+        ld d,90
+        call .who
+        ld iy,P_DUST
+        ld d,94
+        call .who
+        pop iy
+        ret
+.who:   ld a,(iy+7)
+        or a
+        ret z
+        ld a,e
+        and 31
+        cp (iy+P_AT+4)
+        ret nz
+        ld (iy+7),0
+        ld a,d
+        ld bc,0x303B            ; not-address: the sprite slot port
+        out (c),a
+        ld b,4
+        jp hide
+; the dustman alone
+p_man:  push ix
+        push iy
+        ld a,94
+        ld bc,0x303B            ; not-address: the sprite slot port
+        out (c),a
+        ld ix,SITE_LOCAL_DUSTMAN_RECORD
+        ld iy,P_DUST
+        call person
         pop iy
         pop ix
+        ret
+; the middle third of the screen is cleared: the people on show without their lines there
+p_cut:  push iy
+        ld iy,P_DOG
+        ld e,90
+        call .who
+        ld iy,P_DUST
+        ld e,94
+        call .who
+        pop iy
+        ret
+.who:   ld a,(iy+7)
+        or a
+        ret z
+        push de
+        ld l,(iy+0)
+        ld h,(iy+1)
+        ld c,(iy+2)
+        ld a,c
+        and 3
+        ld b,a
+        call image
+        ld de,BUF
+        ld a,h
+        cp d
+        jr z,.in                ; made there already
+        ld bc,512
+        ldir
+.in:    ld hl,BUF
+        ld a,(iy+P_AT)
+        sub 32                  ; the screen line of the image's line 0
+        ld b,32
+.line:  ld c,a
+        and 0xC0
+        cp 0x40
+        jr nz,.keep
+        push hl
+        call .eight
+        ld de,120
+        add hl,de               ; the line's part in the right pattern
+        call .eight
+        pop hl
+.keep:  ld de,8
+        add hl,de
+        ld a,b
+        cp 17
+        jr nz,.n
+        ld hl,BUF + 256         ; line 16: the lower patterns
+.n:     ld a,c
+        inc a
+        djnz .line
+        ld hl,BUF
+        call upload
+        pop de
+        ld a,e
+        ld bc,0x303B            ; not-address: the sprite slot port
+        out (c),a
+        jp person.put
+.eight: xor a
+        DUP 8
+        ld (hl),a
+        inc hl
+        EDUP
+        ret
+
+; the vehicles of VSAVE written on the screen's street lines, pixel bytes only (the cells keep the game's own colours). HL =
+; what is added to a tile address: 0: the tiles in the game's memory; (V_KEPT): the copy at slot 1. IX lost
+paint:  ld (V_ADD),hl
+        ld ix,VSAVE
+        ld b,15
+.veh:   push bc
+        ld a,(ix+0)
+        cp (ix+11)
+        jp nc,.next
+        ld l,(ix+9)
+        ld h,(ix+10)
+        ld a,(ix+5)
+        and 31
+        ld c,a
+        ld b,(ix+4)             ; columns
+.col:   push bc
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push hl
+        ld a,(ix+4)
+        dec a
+        jr nz,.car
+        res 6,e                 ; a cyclist: the second picture on odd pixel offsets
+        bit 0,(ix+7)
+        jr z,.car
+        set 6,e
+.car:   ld hl,(V_ADD)
+        add hl,de
+        ex de,hl
+        ld a,(ix+7)
+        and 7
+        ld b,a
+        add de,a
+        ld a,(ix+12)
+        add a,a
+        add a,a
+        add a,a
+        sub b
+        ld b,a                  ; its lines from there
+        ld a,19
+        sub (ix+0)              ; its first cell row below the street's top
+        jp p,.in
+        neg
+        add a,a
+        add a,a
+        add a,a
+        add de,a                ; the lines above the street
+        ld l,a
+        ld a,b
+        sub l
+        jr c,.done
+        jr z,.done
+        ld b,a
+        xor a
+.in:    ld l,a
+        ld a,20
+        sub l
+        add a,a
+        add a,a
+        add a,a                 ; lines to the street's end
+        cp b
+        jr nc,.fits
+        ld b,a
+.fits:  ld a,l
+        add a,2
+        ld l,a
+        and 0x18
+        or HW_SCREEN / 256
+        ld h,a
+        ld a,l
+        rrca
+        rrca
+        rrca
+        and 0xE0
+        or c
+        ld l,a
+.line:  ld a,(de)
+        inc de
+        ld (hl),a
+        inc h
+        ld a,h
+        and 7
+        jr nz,.same
+        ld a,l
+        add a,32
+        ld l,a
+        jr c,.same
+        ld a,h
+        sub 8
+        ld h,a
+.same:  djnz .line
+.done:  pop hl
+        pop bc
+        inc c
+        djnz .col
+.next:  ld bc,13
+        add ix,bc
+        pop bc
+        dec b
+        jp nz,.veh
         ret
 
 ; six sprites of the vehicle record IX (off: all six hidden)
@@ -410,9 +723,6 @@ person: ld a,(iy+4)
         or 8
 .col:   swapnib
         ld (V_COL),a
-        ld a,(iy+3)
-        add a,(iy+5)
-        ld (V_PAT),a
         ld a,(ix+8)
         and 31
         add a,a
@@ -421,6 +731,9 @@ person: ld a,(iy+4)
         ld l,a
         ld h,0
         add hl,24               ; sprite x = 32 + 8 * column - 8
+        ld a,(ix+8)
+        and 31
+        ld (iy+P_AT+4),a
         ld a,(ix+8)
         and 0xE0
         rrca
@@ -433,7 +746,20 @@ person: ld a,(iy+4)
         add a,a
         add a,b
         add a,31                ; sprite y = 32 + line - 1 (at most 215)
-        ld b,a
+        ld (iy+P_AT),a
+        ld (iy+P_AT+1),l
+        ld (iy+P_AT+2),h
+        ld a,(V_COL)
+        ld (iy+P_AT+3),a
+; his four sprites from what his block keeps (the slot is selected)
+.put:   ld a,(iy+3)
+        add a,(iy+5)
+        ld (V_PAT),a
+        ld a,(iy+P_AT+3)
+        ld (V_COL),a
+        ld l,(iy+P_AT+1)
+        ld h,(iy+P_AT+2)
+        ld b,(iy+P_AT)
         call .pair
         ld a,b
         add a,16
@@ -460,7 +786,7 @@ person: ld a,(iy+4)
         pop hl
         ret
 
-; every sprite off, nobody drawn
+; every sprite off, nobody drawn, the people's patterns to be made again
 hide_sprites: ld bc,0x303B            ; not-address: the sprite slot port
         xor a
         out (c),a
@@ -468,6 +794,9 @@ hide_sprites: ld bc,0x303B            ; not-address: the sprite slot port
         ld (P_DUST+7),a
         ld (P_DOG+4),a
         ld (P_DOG+7),a
+        ld (V_SHOWN),a
+        ld (P_DUST+1),a         ; no picture: a text may have cut the patterns (p_cut)
+        ld (P_DOG+1),a
         ld b,49                 ; 98 sprites in two runs (hide counts bytes in B)
         call hide
         ld b,49
