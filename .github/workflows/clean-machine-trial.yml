@@ -32,10 +32,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.ref }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Build the zip the way release.yml does
@@ -62,7 +62,7 @@ jobs:
         run: |
           sha256sum dist/nexclash-*.zip | tee -a "$GITHUB_STEP_SUMMARY"
           stat -c '%s bytes' dist/nexclash-*.zip | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-zip
           path: dist/nexclash-*.zip
@@ -78,11 +78,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-zip
           path: zip
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Unpack into an empty folder, make a virtual environment, install the requirements

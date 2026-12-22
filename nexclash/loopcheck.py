@@ -26,7 +26,8 @@ Every check works without a recording: the runs are the union of what exists (a 
              name) defines delivery_tests in its game's modules (docs/ENGINE_CONTRACT.md).
   release    the path from the card's top (nxc/FOLDER/FILE) of the patch and of each target is at most PATH_MAX
              characters, and the patch says where the target dump is found (a target's ZXDB entry or source).
-Known offenders on main are listed in docs/loop_open.json (shrink-only: a fixed one must leave the list).
+Known offenders on main are listed in docs/loop_open.json (shrink-only: a fixed one must leave the list). A hook-span hit
+proven never to run as code (bytes and game states, the evidence in the entry) is listed under hookspan_harmless.
 Development only: no game imports it (no record depends on it); reads bytes, runs no game code.
 """
 import argparse
@@ -275,8 +276,9 @@ def hookspan(orig, patched, executed_lists=(), is128=False, top=0, entries=(), p
 
 
 def _ram_of_snapshot(path):
+    """(RAM 0x0000-0xFFFF as paged, 128K?, the top bank, PC) of a .z80 / .szx / .sna start state (z80tonex.load_snapshot)."""
     from . import z80tonex as zt
-    s = zt.Z80Snapshot(path)
+    s = zt.load_snapshot(path)
     top = s.port7ffd & 7 if s.is128 else 0
     return bytearray(0x4000) + bytearray(s.banks[5] + s.banks[2] + s.banks[top]), s.is128, top, s.pc
 
@@ -489,6 +491,36 @@ def known_open(path=OPEN_FILE):
     return json.load(open(path, encoding='utf-8')) if os.path.exists(path) else {}
 
 
+def hookspan_known(slug, ko=None):
+    """-> (open [target], harmless {target: evidence}) of docs/loop_open.json for one game. A hook-span hit is proven
+    harmless only by bytes and game states (the evidence says which); the B1 step prints it, never fails it."""
+    ko = known_open() if ko is None else ko
+    return list(ko.get('hookspan', {}).get(slug, [])), dict(ko.get('hookspan_harmless', {}).get(slug, {}))
+
+
+def harmless_problems(ko):
+    """-> problems of docs/loop_open.json's hookspan_harmless: each entry needs evidence (bytes and states, MIN_EVIDENCE
+    characters or more), a games/<game>.md to name, and must not also be listed open."""
+    bad = []
+    for game, entries in sorted(ko.get('hookspan_harmless', {}).items()):
+        if not isinstance(entries, dict):
+            bad.append('hookspan_harmless: %s: {target: evidence} expected' % game)
+            continue
+        opened = set(ko.get('hookspan', {}).get(game, []))
+        for t, ev in sorted(entries.items()):
+            if not re.fullmatch(r'0x[0-9A-F]{4}', t):
+                bad.append('hookspan_harmless: %s: %s is not a 0xHHHH target' % (game, t))
+            if not isinstance(ev, str) or len(ev) < MIN_EVIDENCE or 'games/%s.md' % game not in ev:
+                bad.append('hookspan_harmless: %s %s: no evidence (bytes and states, %d+ characters, naming games/%s.md)'
+                           % (game, t, MIN_EVIDENCE, game))
+            if t in opened:
+                bad.append('hookspan_harmless: %s %s is also listed open' % (game, t))
+    return bad
+
+
+MIN_EVIDENCE = 200
+
+
 def shrink_only(kind, found, known):
     """-> problems: a found offender not in the known list fails; a listed one no longer found must leave the list."""
     found, known = set(found), set(known)
@@ -502,6 +534,8 @@ def rules(root=ROOT):
     ko = known_open(os.path.join(root, 'docs', 'loop_open.json'))
     tp = tape_problems(root)
     bad += shrink_only('tape start without delivery_tests', tp, ko.get('tape_delivery', []))
+    hb = harmless_problems(ko)
+    bad += hb
     lines.append('%-4s loop: tape-start engines with delivery_tests (%d known open: %s)' % (
         'OK' if not bad else 'FAIL', len(tp), ', '.join(tp) or 'none'))
     sf = os.path.join(root, 'docs', 'nxc_shipped.json')
@@ -568,6 +602,13 @@ def selfcheck():
     lone = _mem({0x7000: bytes([0xCD, 0x77, 0xA2, 0xC9]), 0xA277: orig[0xA277:0xA281]})   # only the loop's own JR re-enters
     h = hookspan(lone, bytearray(lone[:0xA277]) + bytes([0xC3, 0x00, 0xE0]) + lone[0xA27A:], pc=0x7000)
     want(not h['fail'] and h['unproven'], 'hookspan: the loop the hook replaces failed, or went unlisted: %s' % h)
+    ko = {'hookspan': {'g': ['0x1234']}, 'hookspan_harmless': {'g': {'0x820F': 'x' * MIN_EVIDENCE + ' games/g.md'}}}
+    want(hookspan_known('g', ko) == (['0x1234'], {'0x820F': ko['hookspan_harmless']['g']['0x820F']}) and
+         not harmless_problems(ko), 'hookspan: a proven-harmless entry with evidence is refused, or not read: %s' % ko)
+    want(harmless_problems({'hookspan_harmless': {'g': {'0x820F': 'text data'}}}),
+         'hookspan: a proven-harmless entry without evidence passed')
+    want(harmless_problems({'hookspan': {'g': ['0x820F']}, 'hookspan_harmless': ko['hookspan_harmless']}),
+         'hookspan: a target both open and proven harmless passed')
     # 5 tape starts
     src_bad = "def tape_start(z80, path):\n    pass\n"
     src_ok = "def tape_start(z80, path):\n    pass\ndef delivery_tests(start, tapes):\n    return {}\n"

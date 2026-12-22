@@ -1,0 +1,171 @@
+{
+ "game": "b_c_bill",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "attr.writer",
+   "addr": "0xD91A",
+   "bytes": "f5c5d5e54b3259d9",
+   "mask": "ffffffffffffffff",
+   "note": "the attribute painter (A = the ink byte, HL / DE = cell box): 21 CALL sites and the JP at 0xBDAB (0xB73A / 0xBCC8 / 0xBEEF return through it); sets 0xD959 (its LD A,n operand) and 0xD957 (row width). Patched: JP w_paint over its PUSH AF / BC / DE: the whole painter at 28 MHz with interrupts off in one pace window, padded to its exact 3.5 MHz time from its arguments; its cell store is local.paint.cell; ends at its RET"
+  },
+  {
+   "name": "local.paint.cell",
+   "addr": "0xD95A",
+   "bytes": "087ee6f87708b677",
+   "mask": "ffffffffffffffff",
+   "note": "EX AF,AF' / LD A,(HL) / AND 248 / LD (HL),A / EX AF,AF' / OR (HL) / LD (HL),A: the painter's read-modify-write of one cell. Patched: JP e_paint over the first 4 bytes, reached only inside the painter window (attr.writer) (the cell goes to the hidden attribute copy, the ULA keeps its colour); resume 0xD962"
+  },
+  {
+   "name": "local.rand.entry",
+   "addr": "0xD8E1",
+   "bytes": "d5e5ed5b03d9632e",
+   "mask": "ffffffffffffffff",
+   "note": "the random routine: steps the address at 0xD903 through all memory and reads the byte there (local.rand.read). Not patched"
+  },
+  {
+   "name": "local.rand.read",
+   "addr": "0xD8FF",
+   "bytes": "7ee1d1c9",
+   "mask": "ffffffff",
+   "note": "LD A,(HL) / POP HL / POP DE / RET: the walking read (ROM, screen, RAM). Patched: JP e_vread over 3 bytes (virtual read: the hidden copy for attribute cells, hlib_vread elsewhere); resume 0xD902"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xDC59",
+   "bytes": "d5e5eb5e235623ed5370dce6",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the figure dispatcher, called only from local.fig.call in the interrupt handler: DE = figure descriptor (plotter entry word, then one graphic pointer per frame), A = frame (AND 7), H = x pixel, L = y line; sets the CALL operand 0xDC70 (outside these bytes) and calls the XOR plotter. Not patched"
+  },
+  {
+   "name": "local.fig.call",
+   "addr": "0xB7B7",
+   "bytes": "cd59dce1c110eb",
+   "mask": "ffffffffffffff",
+   "note": "CALL plotter.entry / POP HL / POP BC / DJNZ: the interrupt handler's queue loop (5-byte entries from 0xE013, count 0xF313). Patched: CALL e_fig (the sprite toggle, then JP plotter.entry); resume 0xB7BA"
+  },
+  {
+   "name": "local.isr",
+   "addr": "0xB797",
+   "bytes": "f3f5e5c5d5d908f5",
+   "mask": "ffffffffffffffff",
+   "note": "the IM 2 handler body (DI / PUSH AF HL BC DE / EXX / EX AF,AF' / PUSH AF): drains the figure queue. Patched: JP isr_in over DI / PUSH AF / PUSH HL (a handler started in a pace window's hand-over: the pace hold starts, the window's time leaves the handler out; any other start goes straight on); resume 0xB79A"
+  },
+  {
+   "name": "local.rle.store_a",
+   "addr": "0xC9D5",
+   "bytes": "1213cd09ca",
+   "mask": "ffffffffff",
+   "note": "LD (DE),A / INC DE / CALL local.rle.wrap: the screen decoder's single-byte store (any address, attributes included). Patched: JP e_rle_a (store, mirror an attribute cell into the hidden copy, INC DE, CALL); resume 0xC9DA; reached only inside a decoder window (local.screen.draw, local.rle.attrs)"
+  },
+  {
+   "name": "local.rle.store_b",
+   "addr": "0xC9EF",
+   "bytes": "1213cd09ca10f9",
+   "mask": "ffffffffffffff",
+   "note": "LD (DE),A / INC DE / CALL local.rle.wrap / DJNZ: the screen decoder's run store. Patched: JP e_rle_b over 5 bytes; resume 0xC9F4 (the DJNZ comes back to the hooked store); reached only inside a decoder window (local.screen.draw, local.rle.attrs)"
+  },
+  {
+   "name": "local.screen.draw",
+   "addr": "0xC9BC",
+   "bytes": "3eff3213ca110040",
+   "mask": "ffffffffffffffff",
+   "note": "LD A,255 / LD (0xCA13),A / LD DE,0x4000: the decoder's whole-screen draw (from 0x6506, 0x678B, 0x7837, 0xE016), drawn over every figure. Patched: JP e_cls over 5 bytes (every figure slot freed, its sprites hidden), then the whole decoder at 28 MHz in one pace window (its 28 MHz time x K); ends at the decoder's return"
+  },
+  {
+   "name": "local.rle.attrs",
+   "addr": "0xCA14",
+   "bytes": "af3213ca110058cdc4c9c9",
+   "mask": "ffffffffffffffffffffff",
+   "note": "XOR A / LD (0xCA13),A / LD DE,0x5800 / CALL 0xC9C4 / RET: the decoder's colour-only draw (from 0xB829, 0xB8D6, 0xB922). Patched: JP w_rleat over XOR A / LD (0xCA13),A: the whole decoder at 28 MHz in one pace window (its 28 MHz time x K); ends at its RET"
+  },
+  {
+   "name": "local.rle.wrap",
+   "addr": "0xCA09",
+   "bytes": "087afe5b",
+   "mask": "ffffffff",
+   "note": "the decoder's address step after each store. Not patched; the hooks call it"
+  },
+  {
+   "name": "local.fill.loop",
+   "addr": "0xD581",
+   "bytes": "772310fcc9",
+   "mask": "ffffffffff",
+   "note": "LD (HL),A / INC HL / DJNZ -2 / RET: an attribute fill. Patched: JP e_fill (the whole loop, each cell mirrored); resume 0xD585"
+  },
+  {
+   "name": "local.plot.e16x8",
+   "addr": "0xD9AD",
+   "bytes": "f53e08180f",
+   "mask": "ffffffffff",
+   "note": "plotter entry: 16 px wide, LD A,8 rows (JR to the 2-byte path 0xD9C1)"
+  },
+  {
+   "name": "local.plot.e16x16",
+   "addr": "0xD9B2",
+   "bytes": "f53e10180a",
+   "mask": "ffffffffff",
+   "note": "plotter entry: 16 px wide, 16 rows"
+  },
+  {
+   "name": "local.plot.e16x24",
+   "addr": "0xD9B7",
+   "bytes": "f53e181805",
+   "mask": "ffffffffff",
+   "note": "plotter entry: 16 px wide, 24 rows"
+  },
+  {
+   "name": "local.plot.e16x32",
+   "addr": "0xD9BC",
+   "bytes": "f53e201800",
+   "mask": "ffffffffff",
+   "note": "plotter entry: 16 px wide, 32 rows"
+  },
+  {
+   "name": "local.plot.e24x28",
+   "addr": "0xD995",
+   "bytes": "f53e1cc37bda",
+   "mask": "ffffffffffff",
+   "note": "plotter entry: 24 px wide (JP to the 3-byte path 0xDA7B), LD A,28 rows"
+  },
+  {
+   "name": "local.plot.e24x16",
+   "addr": "0xD99B",
+   "bytes": "f53e10c37bda",
+   "mask": "ffffffffffff",
+   "note": "plotter entry: 24 px wide, 16 rows"
+  },
+  {
+   "name": "local.plot.e24x40",
+   "addr": "0xD9A1",
+   "bytes": "f53e28c37bda",
+   "mask": "ffffffffffff",
+   "note": "plotter entry: 24 px wide, 40 rows"
+  },
+  {
+   "name": "local.plot.e32x16",
+   "addr": "0xD9A7",
+   "bytes": "f53e10c35ddb",
+   "mask": "ffffffffffff",
+   "note": "plotter entry: 32 px wide (JP to the 4-byte path 0xDB5D: four graphic bytes a row, INC DE x4, five screen bytes XORed), LD A,16 rows; 1,549 plots over the whole recording"
+  },
+  {
+   "name": "local.tail.space",
+   "addr": "0x5EE4",
+   "kind": "data",
+   "bytes": "0000000000000000",
+   "mask": "ffffffffffffffff",
+   "note": "bytes no instruction writes over the whole recording (scan --writers; 0x5E80-0x5FFF); only the walking read reads them (0x5EFE at frame 16,278), so the start-up tail is NOT here since B2 (both builds use the tail restore at 0x5B00); the engine's 32 px unit case puts its descriptor and graphic here in a copy of a captured state"
+  },
+  {
+   "name": "local.hook.vread_ram",
+   "addr": "0x5F60",
+   "kind": "data",
+   "bytes": "00000000",
+   "mask": "ffffffff",
+   "note": "4 bytes the game never writes over the whole recording (scan --writers: 0 writers in 0x5E80-0x5FFF; only the walking read): HLIB_V_VREAD, the virtual read's own RAM, covered by its table"
+  }
+ ]
+}

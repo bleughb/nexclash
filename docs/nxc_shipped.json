@@ -89,7 +89,7 @@
    "version": "1.5",
    "nex_md5": "442d4cb602374e0ee669a3623c8f5369",
    "patch_md5": "ea4e4af9d833659a5a87eb5bcfae25ab",
-   "known": "no build of main at the import (base build not in any record)"
+   "known": "the shipped 1.5 also adds the Atari ST music banks (8, 9, 11, 21) and the Fire 2 mask (0x7566 AND 0x3F): features, not in main; its stale-soldier fix (1.4) is in main, the remaining banks equal main's build of the 48K release"
   },
   {
    "patch": "Cybernoid - The Fighting Machine (1988)(Hewson Consultants)(128K)/Cybernoid - The Fighting Machine (1988)(Hewson Consultants)(128K).nxc",
@@ -842,14 +842,15 @@
    "patch": "Wanted! Monty Mole (1984)(Gremlin Graphics Software)/Wanted! Monty Mole (1984)(Gremlin Graphics Software).nxc",
    "version": "1.1",
    "nex_md5": "1a6a8825cf7827625656a70cbc68a521",
-   "patch_md5": "94ceddf46169b896dbfa56679d6354d4",
-   "known": "no build of main at the import (base build not in any record)"
+   "patch_md5": "94ceddf46169b896dbfa56679d6354d4"
   },
   {
    "patch": "Darkman (1991)(Ocean)[128K]/Darkman (1991)(Ocean)[128K].nxc",
    "version": "1.2",
    "nex_md5": "cce7b152dd3aeaabef9ec0ebc326ad5e",
    "patch_md5": "14bd9ce890ac5b156d70e906cd01e28a"
+,
+   "known": "INF1 nex_md5 still names the 1.0 build; the shipped 1.2 default applies to 0d4551ac45a87e34fcda0a17f8c02ebd, main's darkman_sprites.nex"
   },
   {
    "patch": "Rick Dangerous (1989)(Firebird Software)[48-128K]/Rick Dangerous (1989)(Firebird Software)[48-128K].nxc",

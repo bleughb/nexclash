@@ -9,8 +9,9 @@ original's each time.
 e_copy ($87AD) runs to the loop's restore return ($8770; the original restores there, the build before its copy),
 or to the game-over path ($94B5, where the original's buffer still holds its figures: dead until the next screen's
 scenery). At each e_copy the figure model (records, graphics, the draw's clipping) must rebuild the original's
-composed buffer from the restored one byte for byte; the expected sprite layer is the model's opaque pixels (ink
-black, body in the figure kind's colour), later figures on top; the expected ULA play area is the restored buffer.
+composed buffer from the restored one byte for byte; the expected sprite layer is the model's opaque pixels (1.0:
+ink black, body in the figure kind's colour; Enhanced: ink black, body its painted colour; 1.2 figures: ink and
+body their pens' colours), later figures on top; the expected ULA play area is the restored buffer.
 """
 from collections import Counter
 
@@ -120,11 +121,13 @@ def expected_layer(get, figs, kind_of):
     return out
 
 
-def expected_colours(get, figs, cmap, pairs, bad):
-    """Enhanced: (y, x) -> 9-bit colour of the topmost figure's opaque pixel: ink black, a body pixel its painted
-    colour or, unpainted, the figure's 1.0 colour (nexclash/renegade_3_paint.expected_colours). A body pixel of a
-    pair no figure table entry holds (pairs: their keys) has no colour: counted in bad."""
-    from .renegade_3_paint import expected_colours as colour, master9, zone_row, key
+def expected_colours(get, figs, enh, bad):
+    """Enhanced or the 1.2 figures (enh: renegade_3_paint.Enhanced or Figures): (y, x) -> 9-bit colour of the topmost
+    figure's opaque pixel, enh.want9 (Enhanced: ink black, a body pixel its painted colour or, unpainted, the
+    figure's 1.0 colour; the 1.2 figures: each pixel its pen's). A body pixel (1.2: any opaque pixel) of a pair no
+    figure table entry holds (enh.colours.pairs: their keys) is counted in bad (1.2: it has no colour)."""
+    from .renegade_3_paint import zone_row, key
+    pairs = enh.colours.pairs
     zone = get(G_ZONE)
     zk = 'zone%d' % zone_row(zone)
     out = {}
@@ -143,12 +146,12 @@ def expected_colours(get, figs, cmap, pairs, bad):
                 for b in range(8):
                     bit = 0x80 >> b
                     x = 8 * cc + (7 - b if mir else b)
-                    if g & bit:
-                        out[(y, x)] = 0
-                    elif not m & bit:
-                        if key('shared' if p < 0x8000 else zk, p) not in pairs:
+                    if g & bit or not m & bit:
+                        known = key('shared' if p < 0x8000 else zk, p) in pairs
+                        if not known and (enh.every_pixel or not g & bit):
                             bad[0] += 1
-                        out[(y, x)] = master9(colour(cmap, zone, gfx, p, b))
+                        out[(y, x)] = enh.want9(zone, gfx, p, b, bool(g & bit)) if known or not enh.every_pixel \
+                            else None
     return out
 
 
@@ -392,10 +395,8 @@ class Runner:
         nx.mem.mmu[6], nx.mem.mmu[7] = 0, 1
         nx.pages[10][:] = bytes(8192)
         from .renegade_3 import spectrum9, KINDS
-        if getattr(self.patch, 'paint', None):          # Enhanced: every bank's pens (renegade_3_paint)
-            from .renegade_3_paint import master9
-            bad = [(n, c) for n, pens in enumerate(self.patch.enhanced.colours.pens) for c, p in pens.items()
-                   if nx.palette[16 * n + p] != master9(c)]
+        if getattr(self.patch, 'enhanced', None):       # Enhanced or the 1.2 figures: every bank's pens
+            bad = [(i, c) for i, c in self.patch.enhanced.colours.palette_want().items() if nx.palette[i] != c]
         else:
             bad = [k for k, (_, col) in enumerate(KINDS) if nx.palette[16 * k + 1] != 0 or
                    nx.palette[16 * k + 2] != spectrum9(col)]
@@ -527,9 +528,9 @@ class Runner:
                     self.note('figure model!', 'copy: %d buffer bytes' % wrong)
             self.c['figures'] += len(figs)
             self.c['pictures'] += 1
-            if getattr(self.patch, 'paint', None):
+            if getattr(self.patch, 'enhanced', None):
                 outside = [0]
-                want_l = expected_colours(oget, figs, self.patch.paint, self.patch.enhanced.colours.pairs, outside)
+                want_l = expected_colours(oget, figs, self.patch.enhanced, outside)
                 got_l = {k: nx.palette[v] for k, v in nx.layer().items()}
                 if outside[0]:
                     self.note('pixels outside the painted shapes!', 'copy: %d' % outside[0])

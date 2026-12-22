@@ -37,7 +37,8 @@ def script(prog, prof, probe, updates, seed, orig, max_frames, state=(), candida
     s = J.Script(J.start_frame(prog))
     s.var('u')
     s.start_line(prog)
-    s.start_keys(prof, orig, when='u == 0')
+    s.start_keys(prof, orig)          # by frame, never gated on the update count: a pass that runs on the title already
+    #                                   (u > 0) must not swallow the keys that leave it (preliminary_monty B2)
     s.rule(J.counters(DI_LINES if candidates is None else ()))
     if candidates is not None:                # detector pass 2: exact counts after play_from
         p0 = prof.get('play_from_orig', prof.get('play_from', 0)) if orig else prof.get('play_from', 0)
@@ -52,21 +53,42 @@ def script(prog, prof, probe, updates, seed, orig, max_frames, state=(), candida
     # A banked game and a hook can execute different code at the same address.
     # Re-arm after a real game instruction so an interrupt on the probe cannot
     # count the same update twice. Apply that guard to keyed input as well.
-    guard = ''
-    if 'probe_rearm' in prof:
+    conds = [c for c in [page_guard(s, prog, probe)] if c]
+    rearm = 'probe_rearm' in prof
+    if rearm:
         s.var('armed', 1)
         opcode = J.num(prof['probe_opcode'])
-        guard = ' when armed == 1 and mem[%d] == %d' % (probe, opcode)
+        conds.append('armed == 1 and mem[%d] == %d' % (probe, opcode))
         s.rule('on execute %d when mem[%d] == %d do\n  set armed = 1\nend\n' %
                (J.num(prof['probe_rearm']), probe, opcode))
+    guard = ' when ' + ' and '.join(conds) if conds else ''
     s.rule('on execute %d%s do\n  set u = u + 1\n  log "U u=${u} F=${FRAME} C=${CYCLE} %s%s"\nend\n' % (probe, guard, J.CNT, st))
     s.update_input(J.schedule(prof, updates, seed, orig, unit='update'), probe, guard=guard)
-    if guard:
+    if rearm:
         s.rule('on execute %d%s do\n  set armed = 0\nend\n' % (probe, guard))
     s.rule('on frame when FRAME %% 50 == 0 do\n  log "CNT F=${FRAME} C=${CYCLE} U=${u} %s"\n  set mg = 0\nend\n' % J.CNT)
     s.rule('on execute %d when u == %d do\n  exit 0\nend\n' % (probe, updates + 1))
     s.exit_at(max_frames)
     return s.text()
+
+
+def page_guard(s, prog, probe):
+    """A probe hit counts only while the probe's slot maps the game's own page (as pacerun.game_page): a hook that maps
+    its state page there during each call can have its own code at the probe address. Slots 2-5: the page mapped at the
+    program's start (the START line's PC; none known: no test); slots 6/7: the page the last 0x7FFD write left there
+    (the Next maps the 128K bank into MMU 6/7; no write yet: no test). Slots 0/1 (ROM): no test. Adds the rules to
+    s. -> a `when` condition or ''."""
+    slot = probe >> 13
+    if slot < 6:
+        pc = J.nex_pc(prog) if slot >= 2 else None
+        if pc is None:
+            return ''
+        s.var('gp', 256)
+        s.rule('on execute %d once do\n  set gp = mmu[%d]\nend\n' % (pc, slot))
+    else:
+        s.var('gp', 256)
+        s.rule('on io_write mask 0xC002 value 0x4000 do\n  set gp = mmu[%d]\nend\n' % slot)
+    return '(gp == 256 or mmu[%d] == gp)' % slot
 
 
 def detect(orig, prof, card, home, work, seed, frames=3000, build=None):
@@ -341,6 +363,25 @@ def selfcheck():
             lines, res = table(prog, prog, 0x8000, 'given', moved, b, [], [], 2, 10, 2.0, 1, reach=[1])
             if res is None or ('plays faster than the original' in lines[-1]) != want:
                 bad.append(('fast build %s' % label, lines[-1]))
+        # the probe counts only with the game's own page at its slot (avalon B2: hook page code at the pass address);
+        # negative: no page known (a .z80, a ROM slot) keeps the plain probe
+        nex = os.path.join(t, 'x.nex')
+        open(nex, 'wb').write(b'Next' + bytes(10) + bytes([0x00, 0x5B]) + bytes(496))
+        prof = J.load_profile(None)
+        hi, mid, z80, rom = (script(p_, prof, a, 3, 1, o, 100) for p_, a, o in (
+            (nex, 0xD476, False), (nex, 0x9000, False), (prog, 0x9000, True), (nex, 0x0100, False)))
+        count = 'on execute %d when (gp == 256 or mmu[%d] == gp) do\n  set u = u + 1'
+        # the start keys go by frame even when the probe already runs before them (a title loop): no `u == 0` gate on
+        # the press or the release (a press at u == 0 with its release gated off held the key for the whole run)
+        keyed = script(prog, dict(prof, start=[[20, 'r', 5]], play_from=80), 0x9000, 3, 1, True, 100)
+        if 'on frame 20 do\n  press "r"\nend' not in keyed or 'on frame 25 do\n  release "r"\nend' not in keyed \
+                or 'when u == 0' in keyed:
+            bad.append(('start keys gated on the update count', keyed[:400]))
+        if ('on io_write mask 0xC002 value 0x4000 do\n  set gp = mmu[6]' not in hi or count % (0xD476, 6) not in hi
+                or 'on execute 23296 once do\n  set gp = mmu[4]' not in mid or count % (0x9000, 4) not in mid
+                or 'when (gp == 256 or mmu[4] == gp) and u == 1 do' not in mid or 'armed' in mid
+                or 'gp' in z80 or 'gp' in rom):
+            bad.append(('probe page guard', hi[:600], mid[:300]))
     finally:
         shutil.rmtree(t, ignore_errors=True)
     return bad

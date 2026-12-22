@@ -22,6 +22,11 @@
    "test": "I22",
    "text": "N-Go board (Issue 2-compatible clone), core 3.03.00 (nxsuite I22): a continuous zxnDMA transfer covering the pulse-mode frame interrupt lost it, DI or EI, at 3.5 and 28 MHz.",
    "shown_on": "hardware"
+  },
+  {
+   "game": "games/ms_pac_man.md",
+   "text": "A 6,912-byte zxnDMA screen copy placed inside the game's own DI frame handler, before its move loop: the original's interrupts are already held off there, so the copy can only hide an interrupt the original also loses (model: handler worst 65,845 of 70,908 T).",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

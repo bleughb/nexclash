@@ -91,6 +91,9 @@ def build_sites(z80, nexes):
     for n in nexes:
         for lo, hi in site_ranges(orig, _nex_image(n, page)):
             addrs.update(range(lo, hi))
+    for a in sorted(addrs):                     # a JP / CALL whose operand alone changed (a hook): its opcode runs
+        if a - 1 not in addrs and a - 0x4000 >= 1 and orig[a - 0x4001] in ABS3:
+            addrs.add(a - 1)
     out = []
     for a in sorted(addrs):
         if out and a == out[-1][1]:
@@ -98,6 +101,10 @@ def build_sites(z80, nexes):
         else:
             out.append([a, a + 1])
     return [tuple(r) for r in out]
+
+
+ABS3 = frozenset((0xC2, 0xC3, 0xC4, 0xCA, 0xCC, 0xCD, 0xD2, 0xD4, 0xDA, 0xDC, 0xE2, 0xE4, 0xEA, 0xEC, 0xF2, 0xF4,
+                  0xFA, 0xFC))     # JP cc / JP / CALL cc / CALL nn: an operand-only change is reached when the opcode runs
 
 
 def _site_of(ranges):
