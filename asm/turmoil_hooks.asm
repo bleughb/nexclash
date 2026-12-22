@@ -725,6 +725,7 @@ page_end:
 
 ; ---- start-up, called once by the stub ----
         ORG SETUP_ORG
+        db SITE_IRQ_HANDLER>>8  ; the byte the game has here: the second one of its interrupt's jump address
 setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         nextreg 0x40,0
         ld hl,colours           ; 16 entries a figure type: 1 the ink, 2 the black inside it, 3 the outline, 4-15 for paint

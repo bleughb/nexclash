@@ -125,6 +125,12 @@
    "note": "IM 2 handler: frame counter, sound; reads and writes nothing in slots 4 and 5"
   },
   {
+   "name": "irq.vector",
+   "addr": "0xCFFF",
+   "bytes": "cccc0004",
+   "note": "the two bytes the IM 2 interrupt jumps through (I = 0xCF)"
+  },
+  {
    "name": "local.picture.table",
    "addr": "0x765E",
    "bytes": "69456c136ce16baf",

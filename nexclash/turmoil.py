@@ -237,7 +237,7 @@ class Patch:
         o = self.syms['colours'] - SETUP_ORG
         self.palette = palette(inks)
         setup[o:o + len(self.palette)] = self.palette
-        self.stub_extra, self.setup_call, self.hook_page_data = bytes(setup), SETUP_ORG, b''
+        self.stub_extra, self.setup_call, self.hook_page_data = bytes(setup), self.syms['setup'], b''
         self.uses_printer_buffer, self.keep_printer_buffer, self.tail_addr = True, True, None   # the game keeps data there
         self.regblock = ROM_ORG + len(self.rom_code)
         self.slot1, self.altrom = (ALT_PAGE, self.regblock), (ROM_ORG, self.regblock + 20)
@@ -441,7 +441,7 @@ class Rig:
         self.alt = bytes(patch.rom[:PAGE8K]) + patch.page
         m = bytearray(65536)
         m[SETUP_ORG:SETUP_ORG + len(patch.stub_extra)] = patch.stub_extra
-        sim = Simulator(m, {'SP': SETUP_ORG - 2, 'PC': SETUP_ORG})
+        sim = Simulator(m, {'SP': SETUP_ORG - 2, 'PC': patch.setup_call})
         self.nm = _Next(sim, patch, speed=0)
         self.nm.pages[HPAGE][:] = patch.hpage
         self.ok = _run(sim, {0}) and self.nm.at == SLOT5
