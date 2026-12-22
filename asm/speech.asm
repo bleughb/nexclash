@@ -22,6 +22,7 @@
 ; the last allophone's final frame repeats until another code (SPB1 loop), a pause ends in silence.
 
         DEVICE ZXSPECTRUMNEXT
+        INCLUDE "lib/hlib_iff.asm"  ; macros only: HLIB_IFF_DI / HLIB_IFF_EI
 
 MODP    EQU 84                  ; the module's page (bank 42, first 8K); bank pages from BANKP (config)
 SLOTS   EQU 311                 ; copper ring slots: lines 0..310 (311-line 128K frames too)
@@ -81,8 +82,7 @@ st_tick:
         ld b,FN_TICK
 st_common:
         ld c,a                  ; C = the game's A
-        ld a,i                  ; P/V = IFF2
-        di
+        HLIB_IFF_DI             ; P/V = the game's IFF, read twice: an interrupt can fake one "off"
         push af
         ld a,MODP
         nextreg 0x50,a          ; the module at slot 0
@@ -90,9 +90,7 @@ st_common:
         ld a,0xFF
         nextreg 0x50,a          ; ROM at slot 0 again
         pop af
-        jp po,st_noei
-        ei
-st_noei:
+        HLIB_IFF_EI
         pop bc
         pop af
         ret
