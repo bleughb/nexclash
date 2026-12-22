@@ -126,12 +126,14 @@
   },
   {
    "name": "irq.vector",
+   "kind": "data",
    "addr": "0xCFFF",
    "bytes": "cccc0004",
    "note": "the two bytes the IM 2 interrupt jumps through (I = 0xCF)"
   },
   {
    "name": "local.picture.table",
+   "kind": "data",
    "addr": "0x765E",
    "bytes": "69456c136ce16baf",
    "note": "part of the picture pointer table (page 0x76, two bytes a picture)"
