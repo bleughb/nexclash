@@ -46,6 +46,7 @@ def relocated():
     d = tempfile.mkdtemp()
     try:
         shutil.copy(os.path.join(ROOT, 'asm', 'speech_text.inc'), d)
+        shutil.copytree(os.path.join(ROOT, 'asm', 'lib'), os.path.join(d, 'lib'))      # speech.asm's INCLUDEs
         p = os.path.join(d, 'speech.asm')
         with open(p, 'w') as f:
             f.write(src)
