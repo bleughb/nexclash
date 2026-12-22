@@ -834,7 +834,7 @@ def machine_play_lines(ctx, passed=False):
     try:
         sys.path.insert(0, ROOT)
         from nexclash import controls
-        out += (['Controls the machine found (the user\'s `- Controls: Q up, A down, ...` line in the notes overrides):'] +
+        out += (['Controls the machine found (a `- Controls: Q up, A down, ...` line in the notes overrides; a person\'s only with their dated words in it):'] +
                 ['  ' + l for l in controls.lines(controls.from_discover(rep, _notes(ctx)))])
     except Exception as e:      # noqa: BLE001 - a report, not a test
         out.append('Controls: not read (%s)' % str(e)[:100])
