@@ -1,7 +1,7 @@
 """Batman: The Caped Crusader, A Fete Worse than Death (Ocean, 1988, 128K) engine 'batman_the_caped_crusader': Batman, the
 villains, the batarang and the small ground figures as hardware sprites over the untouched comic panel. Facts and design:
 games/batman_the_caped_crusader.md; hooks: asm/batman_the_caped_crusader_hooks.asm; sites:
-docs/sites/batman_the_caped_crusader.json (cards optimise.pattern-cache, patch.display-atomic-switch, patch.preserve-r).
+docs/sites/batman_the_caped_crusader.json (cards patch.display-atomic-switch, patch.preserve-r).
 
 Every pass the game copies the panel to the screen and draws its figures over it, with interrupts off. The figure hooks sit
 past the game's own cutting, make the figure's sprites and spend the drawing's own time; e_show shows them in one burst after
@@ -257,7 +257,7 @@ def build_tables(m, outline=True, solidf=solid):
     """m: 64K with the game. -> (state page, {bank: picture pages})."""
     page = bytearray(IMG + IMG_SIZE * (ID_SM + 8))
     page[V_DONE] = 1
-    pages = [bytearray() for _ in range(PIC_PAGES)] + [bytearray(0x2000)]       # not-address: 8K
+    pages = [bytearray() for _ in range(PIC_PAGES)] + [bytearray(0x2000)]       # not-address: 8K page size
     srcs = sources(m)
     if len(srcs) >= ID_BAT or len({a >> 8 for a in srcs}) != len(srcs):
         raise ValueError('the picture table is not the known one (%d pictures)' % len(srcs))
@@ -313,7 +313,7 @@ def build_tables(m, outline=True, solidf=solid):
     for k in range(16):
         at = k & 7 | (64 if k & 8 else 0)
         page[T_DOOR + k] = (ROW_DOOR + (DOOR_ROWS.index(at) if at in DOOR_ROWS else 0)) << 4
-    whole = b''.join(bytes(p) + bytes(0x2000 - len(p)) for p in pages)          # not-address: 8K
+    whole = b''.join(bytes(p) + bytes(0x2000 - len(p)) for p in pages)          # not-address: 8K page size
     return bytes(page), {PIC_BANK + k: whole[k * BANK_N:(k + 1) * BANK_N] for k in range(4)}
 
 
@@ -384,7 +384,7 @@ class Patch:
     def patterns(self):
         """The 128 pattern halves after start-up."""
         b = self.extra_banks[PIC_BANK + PIC_PAGES // 2]
-        o = 0x2000 * (PIC_PAGES & 1)            # not-address: 8K
+        o = 0x2000 * (PIC_PAGES & 1)            # not-address: 8K page size
         return bytearray(P_STAT * 128) + bytearray(b[o:o + (128 - P_STAT) * 128])
 
 
@@ -438,7 +438,7 @@ class _Nm(hooklib.NextModel):
     def pages(self, v):
         k = v - 2 * PIC_BANK
         b = self.patch.extra_banks[PIC_BANK + k // 2] if 0 <= k < 8 else None
-        return b[(k & 1) * 0x2000:(k & 1) * 0x2000 + 0x2000] if b else None         # not-address: 8K
+        return b[(k & 1) * 0x2000:(k & 1) * 0x2000 + 0x2000] if b else None         # not-address: 8K page size
 
     def nextreg(self, reg, v):
         m = self.sim.memory
@@ -454,12 +454,12 @@ class _Nm(hooklib.NextModel):
                 m[0:0x2000], self.at = new, v
         elif reg == 0x52:
             if self.scr is None:
-                self.scr = bytes(m[0x4000:0x6000])                              # not-address: slot 2
+                self.scr = bytes(m[0x4000:0x6000])                              # not-address: MMU slot 2, the screen
             new = self.scr if v == 10 else self.pages(v)
             if new is None:
                 self.bad += 1
             else:
-                m[0x4000:0x6000], self.over = new, v                            # not-address: slot 2
+                m[0x4000:0x6000], self.over = new, v                            # not-address: MMU slot 2, the screen
                 if v == 10:
                     self.scr = None
         elif reg == 0x1C and v & 2:
@@ -605,7 +605,7 @@ def expected(patch, mem, figs, shapes):
                 continue
             if pc == NARROW:                    # whole: the cut at the panel's top and foot is the clip window's
                 o = RECORDS + 5 * slot
-                a, y, h = _word(mem, o), (mem[PANEL + 1] + mem[o + 3] + 48 & 255) - 48, 48              # not-address: lines
+                a, y, h = _word(mem, o), (mem[PANEL + 1] + mem[o + 3] + 48 & 255) - 48, 48              # not-address: a figure's lines
             d = shapes.get(mem, a, w, h, back)
             if pc in (WIDE, NARROW):
                 # the kind by the object's own picture number, not by the build's table
@@ -615,7 +615,7 @@ def expected(patch, mem, figs, shapes):
                 row = 4 if pc == BAT else 3
             lay(d, x, y, row)
         if stage == 1 and door and not hidden:
-            x0, y0 = mem[PANEL] + mem[DOOR_X], mem[PANEL + 1] + mem[FLOOR] - 48                         # not-address: lines
+            x0, y0 = mem[PANEL] + mem[DOOR_X], mem[PANEL + 1] + mem[FLOOR] - 48                         # not-address: a figure's lines
             for dy in range(48):
                 for dx in range(32):
                     if (dy < 8 or dx < 8 or dx >= 24) and inside(x0 + dx, y0 + dy):
@@ -759,7 +759,7 @@ def pass_event(patch, mem, R, ns, alt, shapes, c, speed=0, plot=False):
     if len(bad) > cbad:
         f.append(('sprite pixels differ from the figures (shape, outline or place)', len(bad) - cbad, len(want), min(bad)))
     d = t_new - t_old
-    cut = any(pc == NARROW and h < 48 for pc, s, a, x, y, w, h, back in figs)                           # not-address: lines
+    cut = any(pc == NARROW and h < 48 for pc, s, a, x, y, w, h, back in figs)                           # not-address: a figure's lines
     if speed == 0 and not patch.original and not T_LOW <= d <= (T_NEW if cut and new else T_HIGH):
         f.append((TIME_FAIL, int(d), len(figs), len(new)))
     if plot:                                    # the game's own drawer against the picture decoded for the model
@@ -1054,7 +1054,7 @@ def setup_case(patch):
     sim = machine(_rw(), m, None, 'x', copy=True)
     nm = hooklib.NextModel(sim)
     base = nm.nextreg
-    page = patch.extra_banks[STAT_PAGE // 2][0x2000 * (STAT_PAGE & 1):][:0x2000]            # not-address: 8K
+    page = patch.extra_banks[STAT_PAGE // 2][0x2000 * (STAT_PAGE & 1):][:0x2000]            # not-address: 8K page size
 
     def nextreg(reg, v):
         if reg == 0x50 and v == STAT_PAGE:                  # not-address: NextReg 0x50, MMU slot 0

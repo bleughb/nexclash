@@ -79,6 +79,12 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - [local: the count needs this game's own object tables, no shared tool reads them] worked: sampling the object records every third frame with the fast (C) simulator gave the picture count of the whole 64,808-frame recording in 11 seconds, where the traced census takes minutes for 9,000 frames.
 - [local: survey evidence line of this game only] failed: the survey's evidence for the plotter named 0xA6DB as a store, but the snapshot holds NOP there: the game switches 16 stores on and off to cut figures at the panel's sides. Sign: the survey's list of rewritten instructions; the evidence line now names 0xA7B0.
 
+- [kb lesson.bound-check-partial-plots-and-hook-site-writes] worked: a hook placed after the game's own cutting leaves its switched stores exactly as the original has them (A1 had the plotter's entry, 0xA65B).
+- [kb lesson.divergence-classes-timing-or-hook-fault] worked: the general divergence check refuses 128K games; running a pass on to the next one with interrupts, and the original against itself with scrambled dead registers, took its place.
+- [card patch.display-atomic-switch §Failure lookup] failed: a hidden sprite sent with bit 6 of its fourth byte clear took 4 bytes, so the block after it was read a byte early (one stray tile, first build, found by the pixel check in the first 700 frames); hidden entries keep bit 6 set.
+- [local: the count of this game's own drawers over its recording] failed: A1 said the items are drawn in the status screen only; a count of every caller of each drawer over all 64,808 frames (5 minutes) showed 1,548 item draws in play, over the figures.
+- [local: this game's rooms shown in one colour] worked: reading the routine that fills a room's cells (0xA9EF) showed the rooms where ink equals paper hides every figure; the sprites stay off there, as the original means it.
+
 ## Friction
 - reuse: [none: survey, dis, refs and dryrun as shipped were enough]
 - retries: [none: no counted attempt lost at this stage]
@@ -87,12 +93,12 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - scratch: [none: screen rendering scripts outside the checkout, dropped]
 
 ## Technique use
-- patch.preserve-r: planned (bit 7 of R is the direction and interrupt flag)
-- optimise.pattern-cache: planned (18 patterns a pass)
-- patch.display-atomic-switch: planned (commit at 0xB58E)
+- patch.preserve-r: used (bit 7 of R is the direction and the frame flag: no hook writes R)
+- optimise.pattern-cache: no help: three figures at most, so a hidden and a shown half of 12 patterns each is enough, with no cache
+- patch.display-atomic-switch: used (every sprite in one burst at 0xB58E, new pictures in the hidden half)
 
 ## Lesson use
-- lesson.nop-stores-keep-timing: read, not needed: the game has its own wait for a slot that is not drawn
+- lesson.nop-stores-keep-timing: no help: the drawing is skipped whole and its time spent in a wait
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).

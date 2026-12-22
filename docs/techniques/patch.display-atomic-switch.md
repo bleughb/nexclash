@@ -33,7 +33,7 @@
 ## Use / do not use
 Keep the old image visible, build the new one in other pattern memory, then rewrite the sprite
 attributes in one go, when a hook changes a figure that is on screen. Not needed when images
-change only while hidden (a cleared screen, a room change). NEW engines that redraw every figure per
+change only while hidden. NEW engines that redraw every figure per
 frame use the library (ENGINE_CONTRACT "Hook library"): the frame's images into the back half
 (`hlib_db_back`, through the content cache), the attributes into a table, then `hlib_commit` right
 after the game's blit - one burst, unused sprites off, halves flipped.
@@ -55,7 +55,6 @@ Inferno: one Copper list (attributes, tilemap, layer enables) at line 224; hardw
 ## Probe and stop
 1. `cost GAME.z80 --rzx R --at PLOTTER`: T per draw (how long an intermediate state lasts).
 2. When does each hook write attributes, patterns, or hide? 3. `python -m nexclash.flicker`.
-Stop when old and new are both complete at every visible change.
 
 ## Contract
 - State: none of its own (sprite memory is outside the game's).
@@ -76,17 +75,16 @@ Spare pattern slots or a back half per frame, in the record's `owns`; HLIB_V_DB 
 | Ghost left after an XOR erase | parity per image, not per tracked unit | detect.tracked-unit | the right unit | - |
 | Blink, sprites a frame off (Nightshade) | switch before the blit | flicker | hlib_commit after it | - |
 | Out of step (Cyclone) | ULA change over a frame | flicker | 28 MHz; short of lines: wait for the interrupt | - |
+| Stray tile after a hidden sprite | bit 6 of byte 4 clear: 4 bytes, not 5 | attributes | hide with 0x40 | - |
 
 ## Verification
 - Entry-to-exit coverage where the engine has it (Fireman); else boundary checks.
 - `hooklib.NextModel`: 'upload into a shown pattern!' and `burst_ok` per hook call.
 - Negative controls: hide at entry (coverage fails); one pattern buffer; attributes split by uploads
   (`hooklib.NEGATIVES`, selftest --tools).
-- Hardware: figures moving over all scenery.
 
 ## Evidence
 - LEARNINGS 2.1e; games/incredible_shrinking_fireman-add-OPUS.md "Hardware round 1".
-- `grep -n 'def cover_of\|def _entry_case' nexclash/incredible_shrinking_fireman_add_opus.py`
 - labels `pend`, `hidep`, `show`: asm/atic_atac_hooks.asm; `e_ent`: asm/commando_hooks.asm;
   `hlib_commit`, `hlib_db_back`: asm/lib/hlib_commit.asm.
 Active: records/cauldron.json#cauldron.figures.atomic-switch
