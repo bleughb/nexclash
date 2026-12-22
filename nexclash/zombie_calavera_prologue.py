@@ -345,9 +345,9 @@ class Twin:
         def nextreg(reg, v):
             if reg == 0x53:
                 if v in (2 * PAT_BANK, 2 * PAT_BANK + 1):
-                    m[0x6000:0x8000] = list(bank[(v & 1) * 8192:(v & 1) * 8192 + 8192])     # not-address: slot 3
+                    m[0x6000:0x8000] = list(bank[(v & 1) * 8192:(v & 1) * 8192 + 8192])     # not-address: memory slot 3 during set-up
                 else:
-                    m[0x6000:0x8000] = keep[0x6000:0x8000]                                    # not-address: slot 3
+                    m[0x6000:0x8000] = keep[0x6000:0x8000]                                    # not-address: memory slot 3 during set-up
             old(reg, v)
         from . import z80n
         z80n.install(self.sim, nextreg)

@@ -263,11 +263,11 @@ setup:  nextreg 0x15,0          ; sprites off while they are set up
         xor a
         out (c),a
         nextreg 0x53,PATPAGE    ; slot 3 for a moment
-        ld hl,0x6000            ; not-address: slot 3
+        ld hl,0x6000            ; not-address: memory slot 3, setup only
         ld a,32
         call up
         nextreg 0x53,PATPAGE+1
-        ld hl,0x6000            ; not-address: slot 3
+        ld hl,0x6000            ; not-address: memory slot 3, setup only
         ld a,1
         call up
         nextreg 0x53,11         ; the game's own page back
