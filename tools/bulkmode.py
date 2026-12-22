@@ -327,17 +327,20 @@ def shown_colours(scr, std=None):
 DARK_WHITE = (205, 205, 205)      # Spectrum white without BRIGHT: the main player's body (owner, 2026-12-22)
 
 
-def palette_problem(before_pic, after_pic, std=None, run=None, only=None, kept=(), used=None):
+def palette_problem(before_pic, after_pic, std=None, run=None, only=None, kept=(), used=None, chosen=None):
     """Every colour of the after picture is a Spectrum colour the original shows: in the before picture of the same moment,
     or (run: the colours shown_colours() saw on the original's screen over the whole run) at any moment of the run. A game whose
     build reaches a screen sooner shows its own HUD colour at another moment (the_sentinel B2); a colour the original never
     shows still fails. Dark white (Spectrum white, not bright) always passes: the player's fixed colour and the default
     outline colour (owner, 2026-12-22); the fault never asks for a colour read from the screen. only: the (x, y) pixels of
     the after picture whose colours count (compared_pixels()); None: all. kept: colours the
-    owner kept ('#RRGGBB', colours_kept_setting()), no fault; those met go into the set `used`."""
+    owner kept ('#RRGGBB', colours_kept_setting()), no fault; those met go into the set `used`. chosen: the
+    player's colour picked for this game (playercolour.wanted()), as good as dark white."""
     std = std or _std()
     have = {colour_class(tuple(c), std) for c in colours(before_pic)} | {colour_class(tuple(c), std) for c in run or ()}
     have.add(colour_class(DARK_WHITE, std))
+    if chosen:
+        have.add(colour_class(chosen, std))
     bad = []
     got = colours(after_pic) if only is None else {bytes(after_pic[(y * 256 + x) * 3:(y * 256 + x) * 3 + 3]) for x, y in only}
     for c in sorted(got):
@@ -1279,15 +1282,70 @@ def filled_holes(shot, others=(), lines=()):
 
 class Items(dict):
     """{item letter: [faults]}; .unsure: {item letter: what of it could not be judged}, said wherever the item reads "pass";
-    .kept: the owner's kept colours that item f let through (colours_kept_setting()), '' for none."""
+    .kept: the owner's kept colours that item f let through (colours_kept_setting()), '' for none; .player: what is open about the
+    player's colour (presence_faults()), beside item f, not part of it; '' for nothing."""
     def __init__(self, *a, **k):
         dict.__init__(self, *a, **k)
-        self.unsure, self.kept = {}, ''
+        self.unsure, self.kept, self.player = {}, '', ''
 
     def not_judged(self, na=()):
         """The items that would read "pass" with a part not judged: {letter: why} (look/bulk_look.json `not_judged`; the B2 rule
         stamp reads it). An item with a fault, or not applicable (na), is not one."""
         return {k: t for k, t in sorted(self.unsure.items()) if not self.get(k) and k not in na}
+
+
+def presence_faults(shots, rims, notes):
+    """The two defaults a new build must show (owner, 2026-12-22): an outline when the sprites are single colour, and the main player
+    in the colour chosen for this game (playercolour.wanted(): dark white with no choice recorded). rims: how each figure's outline
+    read (figsplit.Split.kind). -> ([item c faults], {item: what could not be judged}, what is open about
+    the player's colour, '' with no player figure). The game's notes can settle both:
+    `- Figure outline: none: <evidence>`; `- Player colour: game ink N, bright B: <evidence>` or `none: <why>`. A line that cannot be
+    read is A1's and B2's to refuse (tools/trialchecks.py figure_lines_problem()), here it only leaves the item not judged. Which
+    figure is the player is not known, so its colour is no part of item f, never a fault, and never confirmed here: only a look at
+    the pictures does that."""
+    from nexclash import figoutline, looksbs, playercolour
+    notes = notes or ''
+    c, unsure, player = [], {}, ''
+    figs = [p for s in shots for p in _front_parts(s.get('layer') or {}) if len(p) >= FIG_MIN]
+    if not figs:
+        return c, unsure, 'no figure shown to look at'
+    many = lambda p: {k for k, n in _tally(p).items() if n >= MAIN_SHARE * len(p)}
+    kind, why = figoutline.setting(notes)
+    single = all(len(many(p)) <= 2 for p in figs)                   # one colour and the graphic's own lines
+    if kind == 'none' and len(why.split()) < 3 or kind is None and why:
+        unsure['c'] = why if kind is None else '`- Figure outline: none` gives no evidence'
+    elif kind != 'none' and single and not rims['outline'] and not rims['own']:       # own: the game draws a line round it
+        if rims['none'] and not rims['unsure']:
+            c.append('single-colour sprites and no outline on any of %d figure(s): an outline is on by default (owner, 2026-12-22), or '
+                     'say `- Figure outline: none: <evidence>`' % rims['none'])
+        else:
+            unsure['c'] = 'whether the single-colour sprites have their outline (no figure shows it clearly)'
+    own, why = playercolour.setting(notes)
+    must = playercolour.wanted(own)
+    if why and own is None:
+        player = why
+    elif must:
+        rgb = looksbs.STD[must[0] + 8 * must[1]]
+        name = 'dark white' if must == (playercolour.DARK_WHITE, 0) else 'ink %d, bright %d' % must
+        n = sum(any(colour_class(tuple(k)) == rgb for k in many(p)) for p in figs)
+        name += ', the default' if own in (None, 'dark white') else ', chosen for this game'
+        player = ('%d of %d figures shown have it (%s), not confirmed as the player: look' % (n, len(figs), name) if n else
+                  'no figure shown has it (%s), and which one is the player is not known: look' % name)
+    elif own == 'none':
+        player = ''                                                # no player figure
+    else:
+        player = 'the notes give the game\'s own colour (ink %d, bright %d), not confirmed as the player\'s: look' % own
+    return c, unsure, player
+
+
+MAIN_SHARE = 0.1             # share of a figure's pixels a colour needs to be one of its main colours
+
+
+def _tally(part):
+    n = {}
+    for k in part.values():
+        n[k] = n.get(k, 0) + 1
+    return n
 
 
 class _Rims(dict):
@@ -1313,8 +1371,9 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     votes only where both pictures show figures (depth_votes() with the build's screen). The owner's rules of 2026-12-22:
     item c fails an outline that is not 1 pixel, 4-neighbour, one colour (outline_problems); item f a figure shown in two colours
     over the run (figure_colour_faults; game_colours: figure_colours_kind() of the notes); item g an item coloured by attribute squares
-    (attribute_squares; squares_kept: `- Attribute squares: kept`). notes_text: the game's notes; their `- Figure mask:` lines
-    settle gaps for items c and h (figure_mask_setting()), their `- Colours kept:` line item f (colours_kept_setting())."""
+    (attribute_squares; squares_kept: `- Attribute squares: kept`). notes_text: the game's notes; with them item c also holds
+    the build to the outline default, and Items.player says what is open about the player's colour (presence_faults()); their `- Figure mask:` lines settle gaps for items c
+    and h (figure_mask_setting()), their `- Colours kept:` line item f (colours_kept_setting())."""
     items, lines, notes = Items((k, []) for k, _ in LOOK_ITEMS), [], []
     if not shots:
         items['a'].append('no moment was captured')
@@ -1345,6 +1404,9 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     items['h'] += unread
     settled, bare, used = {}, [], set()
     kept, words, kwhy = colours_kept_setting(notes_text)
+    from nexclash import looksbs, playercolour
+    pick = playercolour.wanted(playercolour.setting(notes_text)[0])
+    chosen = looksbs.STD[pick[0] + 8 * pick[1]] if pick else None
     if kwhy:
         items['f'].append(kwhy)
     for s in shots:
@@ -1353,8 +1415,8 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         if not same:
             notes.append('frame %d%s: not comparable, the build shows another screen (game flow drifted): only the build\'s own '
                          'checks there' % (s['frame'], at))
-        p = (palette_problem(s['before_pic'], s['after_pic'], run=s.get('run_colours'), only=compared_pixels(s), kept=kept, used=used) if same else
-             palette_problem(s['before_pic'], s['after_pic'], run=s['run_colours'], kept=kept, used=used) if s.get('run_colours') else None)
+        p = (palette_problem(s['before_pic'], s['after_pic'], run=s.get('run_colours'), only=compared_pixels(s), kept=kept, used=used, chosen=chosen) if same else
+             palette_problem(s['before_pic'], s['after_pic'], run=s['run_colours'], kept=kept, used=used, chosen=chosen) if s.get('run_colours') else None)
         if p:
             items['f'].append('frame %d%s: %s' % (s['frame'], at, p))
         o = outline_pixels(s['layer'], (lambda p, scr=s['after_scr']: _paper(scr, p[0], p[1])) if s.get('after_scr') else None)
@@ -1455,6 +1517,11 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         notes += ['figure colours: ' + t for t in said]
         if not_judged:
             items.unsure['f'] = not_judged
+        if notes_text is not None and not see_through and outlines_wanted(answers):
+            more, open_, items.player = presence_faults(shots, rims, notes_text)
+            items['c'] += more
+            for k, t in open_.items():
+                items.unsure[k] = '; '.join(x for x in (items.unsure.get(k), t) if x)
     if not squares_kept and not no_sprites:
         items['g'] += attribute_squares(cmp_)[:3]
     r = room_problem([(s['frame'], s['before_scr'], s['after_scr'], figure_cells(s['layer'])) for s in cmp_]) if cmp_ else None
@@ -1498,7 +1565,8 @@ def checklist_text(items, see_through=False, na=()):
                                           for k, _ in LOOK_ITEMS) + (
         ' (the game is set see-through: c checks the holes show what the original shows)' if see_through else '') + (
         ' (a route with no sprites: %s not applicable)' % '-'.join((na[0], na[-1])) if na else '') + (
-        ' (f: %s)' % items.kept if getattr(items, 'kept', '') else '')
+        ' (f: %s)' % items.kept if getattr(items, 'kept', '') else '') + (
+        '; player\'s colour not confirmed: %s' % items.player if getattr(items, 'player', '') else '')
 
 
 def judge(shots, pace, answers, pace_why=None, see_through=False, no_sprites=False, game_colours=False, squares_kept=False):
@@ -2851,6 +2919,29 @@ def selfcheck():
         col_ = ((0, 0, 0), (205, 205, 205))[f // 20 % 2]
         rims_.add(f, [(0, 10 + f, 10, col_, {**pts_, **{p_: col_ for p_ in fo_.outline(pts_)}})])
     want(any('outline in two colours' in t for t in judge_items([dict(shot, figures=rims_)], 1.0, a)[0]['c']), 'an outline that changes colour passed')
+    # the defaults a build must show: an outline on single-colour sprites, a dark-white figure for the player
+    blob = {(x, y): (205, 205, 205) for x in range(80, 96) for y in range(80, 100)}
+    ring8 = {**blob, **{p_: (0, 0, 0) for p_ in fo_.outline(blob)}}
+    paint = lambda lay, c: {p_: c if v_ == (205, 205, 205) else v_ for p_, v_ in lay.items()}
+
+    def shows(lay, text):
+        it = judge_items([{'frame': 9, 'before_scr': blank, 'after_scr': blank, 'layer': lay, 'comparable': True, 'before_pic':
+                           looksbs.ula_picture(blank), 'after_pic': looksbs.draw_layer(looksbs.ula_picture(blank), lay)}], 1.0, a, notes_text=text)[0]
+        return [any('no outline on any' in t for t in it['c']), any(h_ in t for t in it['f'] for h_ in ('#FFFF00', '#00FFFF')), 'no figure shown has it' in it.player and 'player' not in it.unsure.get('f', '')]
+    seen_ = presence_faults([{'layer': ring8}], _Rims(outline=1), '')
+    want('1 of 1 figures shown have it (dark white, the default), not confirmed' in seen_[2] and not seen_[1], 'a figure in the colour: %r' % (seen_,))
+    pick_ = '- Player colour: chosen ink %d, bright 1: owner, 2026-01-02, "yellow please"\n'      # the original here shows no yellow
+    got = [shows(ring8, ''), shows(blob, ''), shows(blob, '- Figure outline: none: black figures on coloured paper\n'),
+           shows(blob, '- Figure outline: none (owner): black on colour\n'), shows(paint(ring8, (205, 205, 0)), ''), shows(paint(ring8, (205, 205, 0)), '- Player colour: game ink 6, bright 0: the hero record at 0x9000\n'),
+           shows(paint(ring8, (205, 205, 0)), '- Player colour: none: the view is from the cockpit\n'),
+           shows(paint(ring8, (255, 255, 0)), pick_ % 6), shows(paint(ring8, (0, 255, 255)), pick_ % 6), shows(ring8, pick_ % 6)]
+    want(not presence_faults([{'layer': blob}], _Rims(own=1), '')[0] and presence_faults([{'layer': blob}], _Rims(none=1), '')[0],
+         'a line the game draws itself stands for the outline; none at all is a fault')
+    want(presence_faults([{'layer': blob}], _Rims(none=1), '- Figure outline: nothing: black on colour\n')[1]['c'].startswith('the figure outline'),
+         'an outline line that cannot be read was passed over')
+    want([''.join('-CFU'[k_ + 1 if v_ else 0] for k_, v_ in enumerate(x)) for x in got] ==
+         ['---', 'C--', '---', '---', '--U', '---', '---', '---', '-FU', '--U'],      # C no outline, F a foreign colour, U the player's not judged
+         'the outline and player colour defaults: %r' % got)
     red_, yel_ = (205, 0, 0), (205, 205, 0)
     steady, varied = (judge_items([dict(shot, figures=walk(c))], 1.0, a) for c in ((red_, red_), (red_, yel_)))
     steady[0].unsure.pop('h')                                   # no figure on either screen: item h could not look (cases below)

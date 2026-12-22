@@ -152,7 +152,8 @@ It replaces Default 4's colour as "the colour the original shows" (2026-12-19), 
 under each figure at run time, so figures flickered colour as they moved:
 
 - Colour: one fixed colour per figure, chosen once, never sampled from the screen at run time. The main player's body is
-  dark white (Spectrum white, not bright); each other figure type gets one colour. A figure follows varying colours only
+  dark white (Spectrum white, not bright) unless the person making it picks another colour (`- Player colour: chosen ink N,
+  bright B: <who>, YYYY-MM-DD, "<their words>"`); each other figure type gets one colour. A figure follows varying colours only
   where the game itself writes that figure's own colours: `- Figure colours: game: <evidence>` (`by type: <evidence>` where
   two types share one shape in their own fixed colours). A colour the original never shows fails item f unless the owner
   kept it: `- Colours kept: #RRGGBB, ...: owner YYYY-MM-DD, "<their words>"`, words that exist, copied, never written for
@@ -166,9 +167,10 @@ under each figure at run time, so figures flickered colour as they moved:
 
 Enforced: A1 and B1 fail a `- Default 4:` line that reads the colour from the screen (`bulkmode.default4_problem`); the bulk
 look fails item c on an outline pixel that touches its figure only diagonally, a second ring or a second outline colour, in one figure
-or over the run (`outline_problems`; the outline is the ring reached from outside the figure, `nexclash/figsplit.py`, so the
+or over the run, and on single-colour sprites with no outline at all and no `- Figure outline: none: <evidence>` (`outline_problems`; the outline is the ring reached from outside the figure, `nexclash/figsplit.py`, so the
 graphic's own lines in that colour are none, nor is an edge line the original's picture shows itself; two pixels deep with the original's lines unknown is not judged), item f on one figure in two body colours over the whole run (`figure_colour_faults`), and item g on a cell under a sprite whose attribute differs from its figure-free value at another moment of the same room, or a
-square left behind (`attribute_squares`); an item that never moves, or one drawn only on the ULA, is not seen by item g.
+square left behind (`attribute_squares`). The player's colour is no part of item f: the look cannot tell which figure is the
+player, so the checklist line and bulk_look.json `player_colour` say how many figures shown have the chosen colour, `not confirmed`; the rule `player-colour` is met only by the owner's look at that build; an item that never moves, or one drawn only on the ULA, is not seen by item g.
 The word list behind the `- Default 4:` test is an early warning only; item f judges what the build shows: `nexclash/figlog.py`
 follows each figure through every frame of the look's run, whatever sprite or pattern slot it uses. A fault: one shape in two
 colours in one figure or at different times, or a figure whose colour goes with its pose or place and back. A `LOOK NOTE`,

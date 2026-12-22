@@ -3134,7 +3134,7 @@ def _b2_look_bulk(ctx, capture=None):
         was = {}
     got, missing = bulkmode.moment_lines(notes, len(shots))
     with open(jpath, 'w', encoding='utf-8') as f:
-        json.dump({'lines': lines, 'faults': ['%s: %s' % kt for kt in faults], 'items': items, 'not_judged': items.not_judged(na),
+        json.dump({'lines': lines, 'faults': ['%s: %s' % kt for kt in faults], 'items': items, 'not_judged': items.not_judged(na), 'player_colour': items.player,
                    'frames': [s['frame'] for s in shots],
                    'pace': ctx['pace_worst'], 'pace_source': source, 'plain': os.path.basename(plain[0]) if plain else None,
                    'sprites': os.path.basename(sprites[0]), 'md5': md5, 'moments': was.get('moments'),
