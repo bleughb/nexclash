@@ -66,6 +66,9 @@ reader whose value then changes anything else fails too. At most 64 bytes a buil
 the screen or the system variables. The line stands in DIVERGENCE.txt, in the stage report and in what `marks.py release` says
 the PR must name. `python -m nexclash.divergence ... --own 0xA-0xB` lists who reads and writes a range: read that code, then write the line.
 
+The screen's memory (0x4000-0x5AFF) is not compared, because most builds draw there differently. A game that keeps variables in it, with a build
+that leaves the ULA screen as the original's, says so: `- Screen compared: <why>`. The check then compares it like all other memory.
+
 ## The bulk look (B2)
 
 Before B2's counted `check`, run `python tools/runner.py -d FOLDER precheck` (free: no attempt, mark, flag or notes line;
