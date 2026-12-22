@@ -9,7 +9,7 @@ on their machine; maintainers' reference files live in bleughb/specnext (current
 ## A game, stage by stage (docs/PLAYBOOK.md; meaningful session boundaries)
 0. Intake: `python -m nexclash.survey GAME.z80 --rzx R` -> survey.md (Findings: model, pacing, known
    code). Unreached callers or a desync (WARNING with the frame) -> ask for a recording first.
-   No moving figures (its WARNING; look at the game) -> stop: not suitable.
+   No moving figures (its WARNING; look) -> the smoothness route (A0.md).
    Notes: start from tools/templates/game_notes.md; `stage_close.py --dry-run GAME` checks the format.
 1. Design: ONE question - the design defaults + this game's exceptions, preview, plain .nex (3c); unknown engine: feasibility first (3d).
 2. Build: engine files only, quick runs ONLY, never the full replay (docs/stages/README.md: B1, B2).

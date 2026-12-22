@@ -235,5 +235,6 @@ The original's own see-through effects are looked for, not guessed (`nexclash/se
 or ORed over scenery, figures wearing the colours of the cells they cross, a mask that leaves scenery showing. The survey prints
 `- See-through effect: yes|no|unsure: <figures, kinds, evidence>` for A1 to copy into the Patch plan (`unsure`: look, then write
 yes or no). The default build stays solid; a `yes` keeps the original's look as the NXC option `Original see-through`, off
-(`seethrough.toggle(<build as the original>)`). A figure's holes can be settled in the notes:
+(`seethrough.toggle(<build as the original>)`). A1 needs the answered line, `- Player colour:` and `- Figure outline:`; B2 fails
+(no attempt) a `yes` without its option. A figure's holes can be settled in the notes:
 `- Figure mask: NAME frame N|all X0,Y0-X1,Y1 hole|body: <evidence>`.

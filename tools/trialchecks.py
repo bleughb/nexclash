@@ -15,6 +15,7 @@ Pure functions on data the runner reads; nothing here builds or edits a game. `s
 """
 import os
 import re
+import sys
 
 # --- 1. the IM 2 vector ---------------------------------------------------------------------------------------------
 
@@ -229,6 +230,38 @@ def default5_evidence(names, source=''):
     return False, 'no %s' % STANDS_FOR
 
 
+def figure_lines_problem(notes, toggles=None):
+    """The figure lines of the Patch plan (docs/BULK.md): `- See-through effect:`, `- Player colour:`, `- Figure outline:`,
+    `- Figure mask:`. At A1 (toggles None) the first three must be there and give an answer. Later (toggles: the build's option
+    names) a line from before they were asked may be absent; one that is there must be readable, and an effect the original
+    has must be an NXC option. A route with no sprites has none of them. -> problem or None."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    import bulkmode
+    from nexclash import figmask, figoutline, playercolour, seethrough
+    notes = notes or ''
+    if bulkmode.no_sprite_route(notes):
+        return None
+    word, _ = seethrough.setting(notes)
+    asked = '`%s` line needed in the Patch plan: %s'
+    there = lambda key: any(l.startswith(key) for l in notes.splitlines())
+    if word == 'unsure' or (word is None and (toggles is None or there(seethrough.NOTE_KEY))):
+        return asked % (seethrough.NOTE_KEY, 'yes or no, with what the original shows (the survey prints a first answer; `unsure` or '
+                        '`not measured`: look at the original over scenery)')
+    if toggles is not None and word == 'yes':
+        why = seethrough.option_problem(notes, toggles)
+        if why:
+            return why
+    for mod, form in ((playercolour, '`dark white`, `game ink N, bright B: <evidence>` or `none: <why no player figure>`'),
+                      (figoutline, '%s: <evidence>' % '|'.join(figoutline.KINDS))):
+        got, why = mod.setting(notes)
+        if got is None and (toggles is None or there(mod.NOTE_KEY)):
+            return asked % (mod.NOTE_KEY, '%s%s' % (form, ' (%s)' % why if why else ''))
+    bad = figmask.overrides(notes)[1]
+    return bad[0] if bad else None
+
+
 def _screen_colour(notes):
     """Default 4 since 2026-12-22: a `met` line that reads the colour from the screen at run time is not met (bulkmode)."""
     import bulkmode
@@ -361,6 +394,18 @@ def selfcheck():
     class S:
         def __init__(self, im, i):
             self.im, self.i = im, i
+    # the figure lines: required and answered at A1, readable and kept at B2, absent in notes from before them
+    see, col, out = '- See-through effect: %s\n', '- Player colour: dark white\n', '- Figure outline: shape: no mask at 0x9000\n'
+    good, fl = see % 'yes: the hero over ladders' + col + out, figure_lines_problem
+    want(fl(good) is None and fl(good + '- Figure mask: none\n') is None and fl(good, {'Original see-through'}) is None
+         and fl('', set()) is None, 'good figure lines refused: %s' % [fl(good), fl(good, {'Original see-through'}), fl('', set())])
+    want('Original see-through' in (fl(good, {'No figure outlines'}) or ''), 'B2: an effect with no option passed')
+    want(all(fl(x) for x in ('', see % 'no: solid' + col, see % 'no: solid' + out, see % 'unsure: XOR plotter' + col + out,
+                             see % 'not measured (no recording)' + col + out, good + '- Figure mask: hero 3 hole\n',
+                             see % 'no: solid' + out + '- Player colour: cyan\n')), 'A1: a missing or unanswered figure line passed')
+    want(fl(see % 'unsure: XOR plotter', set()) and fl('- Player colour: cyan\n', set()) and fl(see % 'no: solid', set()) is None,
+         'B2: an unanswered line passed, or an absent one failed')
+    want(fl('\n'.join('- Default %d: not covered: the view is lines' % i for i in (1, 3, 5))) is None, 'a route with no sprites was asked')
     # 1. IM 2 vector: I=0x39 reads 0x39FF / 0x3A00
     want(vector(0x39) == (0x39FF, 0x3A00) and vector(0xFF) == (0xFFFF, 0x0000), 'vector bytes')
     regs = im2_registers([{'im': 1, 'i': 0x3F, 'count': 9}], [('snapshot', S(2, 0x39))])
