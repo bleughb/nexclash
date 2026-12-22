@@ -201,7 +201,10 @@ to the tested .nex MD5 (the default build; `--output enhanced` a variant, `--bui
 for the version that holds that MD5; on a build no version holds it is listed and earns nothing. A variant's result is not
 the default build's. `marks.py flags [--behind] [--rule ID] [--slow] [--board] [--limit N]` reads only the
 records: RULES BEHIND (ids not shown met; bulk takes them in batches), PACE BELOW MINIMUM (`--slow`), HW PASS, NEEDS BOARD TEST (rebuilt since its board
-result: the owner's list), BOARD FAIL, HW UNTIED (a hardware note with no MD5). Flags only report.
+result: the owner's list), BOARD FAIL, HW UNTIED (a hardware note with no MD5). Flags only report. doccheck accepts a game
+without the paint names, or whose `- Default 4:` line truly reads the screen, only while a board pass tested exactly the
+recorded build: any output rebuilt or added, or a change to the game's own files, ends it (a rebuild to the same MD5s: record the same result again). It is listed as
+RULES BEHIND.
 
 ## Limits, as built
 
