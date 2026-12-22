@@ -38,6 +38,12 @@
    "game": "games/hudson_hawk.md",
    "text": "Hudson Hawk: the IM 2 handler writes 7FFD every frame. Read-only pattern pages are mapped in slot 0; after each 128-byte copy the page's first byte is read, and the tile sent again if the ROM is back. Interrupts stay on; unit cases take the page away mid-copy, a negative without the check fails.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/preliminary_monty.md",
+   "text": "Preliminary Monty: the IM 2 handler writes 7FFD every frame with interrupts on; the hooks (alt ROM, slot 1) map their state page at slot 4, which the handler never touches (survey isr_slots), so no hook needs DI; graphics the game keeps in slot 4 are read with its page mapped back per line.",
+   "quote": "the state page went to slot 4, which the handler never touches",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
