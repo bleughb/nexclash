@@ -86,6 +86,9 @@ def sha256_file(path):
         return hashlib.sha256(f.read()).hexdigest()
 
 
+PLAYER_KEY = 'Player colour'      # a standing answer for the player's colour; none: dark white, never a question
+
+
 def read_answers(path, answer_ok):
     """-> (answers dict, None) or (None, why). answer_ok(words): the runner's test of a dated user answer (approved_ok)."""
     try:
@@ -105,7 +108,7 @@ def read_answers(path, answer_ok):
         return None, 'Pace threshold %s: give a ratio such as 0.96' % pace
     raised = pace if pace < PACE_MIN else None
     pace = max(pace, PACE_MIN)
-    keys = {k: field(text, k) for k in list(ASKS.values()) + list(A0_KEYS.values()) if field(text, k)}
+    keys = {k: field(text, k) for k in list(ASKS.values()) + list(A0_KEYS.values()) + [PLAYER_KEY] if field(text, k)}
     return {'path': os.path.abspath(path), 'sha256': sha256_file(path), 'date': words[:10], 'words': words, 'keys': keys,
             'pace': pace, 'pace_raised_from': raised}, None
 
@@ -216,6 +219,25 @@ def _put(notes, line, prefix, replace=None):
 def put_record(notes, answers):
     """The A1 record of a bulk approval: in place of the template's `- Approved: <...>` line (never a user's)."""
     return _put(notes, record_line(answers), '- ' + RECORD, r'\s*[-*]\s*Approved:\s*<')
+
+
+def put_player_colour(notes, answers, offered=()):
+    """The standing answers' `Player colour:` key into the game's notes: -> (notes, a report line or None). It takes the place of
+    the default or of the game's own colour, not of a colour already chosen for this game, nor of `none` (no player figure). A key
+    that names no colour is said, and dark white stays: never a park."""
+    from nexclash import playercolour
+    words = (answers.get('keys') or {}).get(PLAYER_KEY)
+    if not words:
+        return notes, None
+    got, pick = playercolour.setting(notes)[0], playercolour.read_colour(words, offered)
+    if got == 'none' or isinstance(got, tuple) and got[0] == 'chosen':
+        return notes, None
+    if pick is None:
+        return notes, 'the standing answers\' `%s: %s` names no one colour: dark white is used' % (PLAYER_KEY, words)
+    if pick == (playercolour.DARK_WHITE, 0):
+        return notes, None
+    line = '%s chosen ink %d, bright %d: owner, %s, "%s"' % ((playercolour.NOTE_KEY,) + pick + (answers['date'], re.sub(r'["\u201c\u201d]', "'", words)))
+    return _put(notes, line, playercolour.NOTE_KEY), 'the player is %s, by the standing answers' % playercolour.name(pick)
 
 
 def owed_line(date, summary):
@@ -2912,6 +2934,13 @@ def selfcheck():
     free_ = dict(gapshot(dots, None), layer={})
     want('h' in lost_.not_judged() and not lost_['h'] and filled_holes(gapshot(ored, fills['fixed'], own=ored), [free_]),
          'a figure on both screens over scenery: not said, or not seen by another moment of the room: %r' % lost_.unsure)
+    # the standing answers' player colour: into the notes, from there to the look; no key, an unclear one or `none`: as it was
+    note_ = '## Patch plan\n- Player colour: %s\n'
+    keyed = lambda n_, w_: put_player_colour(note_ % n_, {'date': '2026-01-02', 'keys': {PLAYER_KEY: w_} if w_ else {}})      # noqa: E731
+    want(keyed('dark white', 'bright yellow')[0] == note_ % 'chosen ink 6, bright 1: owner, 2026-01-02, "bright yellow"'
+         and [keyed('dark white', w_)[0] == note_ % 'dark white' for w_ in ('', 'dark white', 'red or blue')] == [True] * 3
+         and keyed('dark white', 'red or blue')[1] and keyed('none: the view is from the cockpit', 'bright yellow')[0] == note_ % 'none: the view is from the cockpit',
+         'the player colour key: %r' % (keyed('dark white', 'bright yellow'),))
     from nexclash import figoutline as fo_
     rims_ = figlog.FigureLog(split_outline)                     # a black outline that turns white over the run: item c
     for f in range(60):

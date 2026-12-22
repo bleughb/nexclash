@@ -33,6 +33,7 @@ Written by the owner, in their words, dated. The runner never writes or changes 
     - Outlines: <yes, ...>                   (no line: the rule below, on for single-colour sprites; `no`: the owner wants none)
     - Colour differs: <a figure whose data names another colour than the original shows: which fixed colour it gets>
     - Colour none: <a figure with no colour in its data: how its fixed colour is chosen, never from the cell>
+    - Player colour: <e.g. bright yellow>  (no line: dark white; never parks)
     - Unconvertible: <what the hooks cannot convert>
     - Pace threshold: 0.96                  (the least converted / original pass ratio; 0.96 is the minimum and the default)
     - Controls: <e.g. the game's own keys>   (A0: no key the machine tried did anything; no question, its keys stand)
@@ -153,7 +154,9 @@ under each figure at run time, so figures flickered colour as they moved:
 
 - Colour: one fixed colour per figure, chosen once, never sampled from the screen at run time. The main player's body is
   dark white (Spectrum white, not bright) unless the person making it picks another colour (`- Player colour: chosen ink N,
-  bright B: <who>, YYYY-MM-DD, "<their words>"`); each other figure type gets one colour. A figure follows varying colours only
+  bright B: <who>, YYYY-MM-DD, "<their words>"`). A1 shows them the choice: `- Player figure: frame N, X0,Y0-X1,Y1: <evidence>`
+  makes `design/player_colours.png` in the run folder (this game's moment, the player in each colour; `not told: <why>`: asked
+  in words; never committed). In bulk the answers' `Player colour:` key, else dark white, never a question. Each other figure type gets one colour. A figure follows varying colours only
   where the game itself writes that figure's own colours: `- Figure colours: game: <evidence>` (`by type: <evidence>` where
   two types share one shape in their own fixed colours). A colour the original never shows fails item f unless the owner
   kept it: `- Colours kept: #RRGGBB, ...: owner YYYY-MM-DD, "<their words>"`, words that exist, copied, never written for

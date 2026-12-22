@@ -1292,6 +1292,37 @@ def approved_ok(ans):
     return bool(re.match(r'\d{4}-\d\d-\d\d\b\W+\S', ans)) and not PLACEHOLDER.search(ans) and not not_user(ans)
 
 
+def _player_sheet(ctx):
+    """A1: the picture for the player's colour (nexclash/playersheet.py), FOLDER/design/player_colours.png. Never a stop: with no
+    sheet the report says why and the colour is asked in words."""
+    if ctx.get('preview'):
+        return None
+    from nexclash import playersheet
+    try:
+        png, why = playersheet.make(_notes(ctx) or '', ctx['run'].get('snapshot'), ctx['run'].get('rzx'), os.path.join(ctx['rundir'], 'design'))
+    except Exception as e:      # noqa: BLE001 - a sketch for a question: said, never a fail
+        png, why = None, '%s: %s' % (type(e).__name__, e)
+    ctx['player_sheet'] = png or ''
+    ctx.setdefault('report', []).append('PLAYER COLOUR SHEET: %s' % (png or 'none, %s; ask the colour in words' % why))
+    return None
+
+
+def _player_colour_answered(ctx, ans):
+    """The player's colour in the user's answer and in the notes are the same; no word about it is the default, dark white."""
+    from nexclash import playercolour, playersheet
+    sheet = playersheet.offered(os.path.join(ctx['rundir'], 'design'))
+    pick, odd = playercolour.asked(ans, sheet), playercolour.unclear(ans, sheet)
+    if odd:
+        raise Need('the answer\'s words on the player\'s colour ("%s") name no one colour: ask which' % odd)
+    got = playercolour.setting(_notes(ctx) or '')[0]
+    if pick and playercolour.wanted(got) != pick:
+        raise Need('the answer picks %s for the player: write `%s chosen ink %d, bright %d: <who>, YYYY-MM-DD, "<their words>"` in the Patch plan'
+                   % ((playercolour.name(pick), playercolour.NOTE_KEY) + pick))
+    if not pick and isinstance(got, tuple) and got[0] == 'chosen':
+        raise Need('the notes have a chosen player colour, but the `Approved:` line picks none: copy their words on it there if they gave any '
+                   '(`player colour ...`), else the player is dark white')
+
+
 def _a1_approved(ctx):
     """The design question is the user's: nothing passes until their answer is in the notes."""
     ans = _note_line(_notes(ctx) or '', 'Approved')
@@ -1302,7 +1333,9 @@ def _a1_approved(ctx):
                    '`- Approved: YYYY-MM-DD, <their words>`. Never decide it yourself' % bad)
     if not approved_ok(ans):
         raise Need('the ONE design question is the user\'s (docs/stages/A1.md step 3): send it, then write `- Approved: YYYY-MM-DD, <their words>` '
-                   'in the Patch plan of games/%s.md. Never decide it yourself' % ctx['slug'])
+                   'in the Patch plan of games/%s.md. Never decide it yourself%s' % (ctx['slug'], '. Show them %s with it' % ctx['player_sheet']
+                                                                                      if ctx.get('player_sheet') else ''))
+    _player_colour_answered(ctx, ans)
     return None
 
 
@@ -1405,6 +1438,10 @@ def _a1_standing(ctx):
         return why
     if qs:
         _park_question(ctx, qs, rescan=True)
+    from nexclash import playersheet
+    notes, said = bulkmode.put_player_colour(notes, ans, playersheet.offered(os.path.join(ctx['rundir'], 'design')))
+    if said:
+        ctx.setdefault('report', []).append('BULK: ' + said)
     _write_notes(ctx, bulkmode.put_record(notes, ans))
     ctx['run']['approved_by'] = {'answers': ans['date'], 'sha256': ans['sha256'], 'time': now()}
     save(ctx['rundir'], ctx['run'])
@@ -2244,6 +2281,10 @@ FIGURE_LINES_B2 = ('the figure lines of the Patch plan are readable and the buil
                    'yes` -> `Original see-through` in FOLDER/out/NAME_outputs.json "toggles")')
 
 
+PLAYER_SHEET_STEP = ('the player\'s colour as a picture: FOLDER/design/player_colours.png from the notes\' `- Player figure:` line (this game\'s moment, '
+                     'the player in each colour offered); no sheet: the report says why; never a stop')
+
+
 def _figure_lines(ctx):
     return trialchecks.figure_lines_problem(_notes(ctx) or '')
 
@@ -2269,6 +2310,7 @@ def a1(ctx):
             Step(RECORDING_STEP, fn=_recording),
             Step(COLOUR_RULE_STEP, fn=_colour_rule),
             Step(FIGURE_LINES_STEP, fn=_figure_lines),
+            Step(PLAYER_SHEET_STEP, fn=_player_sheet),
             Step('bulk: the standing answers cover every question this design raises (`Design asks:`, `Question:` lines), recorded as '
                  '`Approved by standing answers of DATE (sha256 ...)`; else the game parks with the question (exit 4, FOLDER/QUESTIONS.md)',
                  fn=_a1_standing) if bulk else
@@ -5652,6 +5694,20 @@ def selfcheck_bulk():
         want('changed since' not in got and load(rd)['answers']['sha256'] == bulkmode.sha256_file(ans),
              'bulk A1 (A177): the owner\'s changed answers file was not recorded again by itself: ' + got)
         ctx['run'] = run = load(rd)
+        # the player's colour in bulk: no key keeps dark white, the key goes into the notes; no sheet never stops it
+        from nexclash import playercolour
+        coloured = (plan % 'see-through').replace('- Design asks', '- Player colour: dark white\n- Player figure: not told: two figures move alike\n- Design asks')
+        for key, ink in (('', (7, 0)), ('- Player colour: bright yellow\n', (6, 1))):
+            open(notes, 'w', encoding='utf-8').write(coloured)
+            open(ans, 'a', encoding='utf-8').write(key)
+            ctx['report'] = []
+            want(need(_player_sheet, ctx) is None and 'cannot be told' in str(ctx['report']), 'bulk A1: an unknown player figure stopped it or was not said')
+            got = need(_a1_standing, ctx)
+            ctx['run'] = run = load(rd)
+            text = open(notes, encoding='utf-8').read()
+            want(got is None and playercolour.wanted(playercolour.setting(text)[0]) == ink and 'Approved by standing' in text,
+                 'bulk A1: the player colour with key %r: %s' % (key, got))
+        open(notes, 'w', encoding='utf-8').write(plan % 'colour differs')      # as the next case needs it
         # a park from the notes' words is scanned again by `check`: reworded notes clear it (A176)
         rescan = {'A1': Stage('A1', lambda c: [Step('planted words park', fn=lambda c2: _park_question(c2, ['planted'], rescan=True))],
                               text='Fake page\n')}
@@ -6922,6 +6978,14 @@ def selfcheck_path():
                     '- Approved: 2026-12-14, defaults, but change 3 to one colour per type\n')
         want(need(_a1_approved) is None, 'A1: a written answer still needs the user')
         want('no technique card' in (_a1_plan(ctx) or ''), 'A1: an unknown card id was accepted')
+        # the player's colour: the answer and the notes' line are the same; an unclear one is asked again; the look reads the notes
+        chosen_ = '- Player colour: chosen ink 6, bright 1: the maker, 2026-12-14, "player bright yellow"\n'
+        for said_, line_, ok_ in (('defaults', '- Player colour: dark white\n', True), ('defaults, player bright yellow', chosen_, True),
+                                  ('defaults, player bright yellow', '- Player colour: dark white\n', False), ('defaults', chosen_, False),
+                                  ('defaults, player red or yellow', '- Player colour: dark white\n', False)):
+            with open(os.path.join(t, 'games', 'zed.md'), 'w') as f:
+                f.write('# Zed\n\n## Patch plan (STANDARD 4-5)\n%s- Approved: 2026-12-14, %s\n' % (line_, said_))
+            want((need(_a1_approved) is None) == ok_, 'A1: the answer "%s" with `%s`: %s' % (said_, line_.strip(), need(_a1_approved)))
         real = json.load(open(os.path.join(ROOT, 'docs', 'techniques', 'index.json'), encoding='utf-8'))[0]['id']
         for chosen in ('%s (exec.game_reads_r true: 0x8000 LD A,R). Rejected: patch.other-card (no)' % real,):
             pl = '# Zed\n\n## Patch plan (STANDARD 4-5)\n- Chosen: %s.\n- Blitter evaluation: not used\n' % chosen
