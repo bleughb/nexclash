@@ -8298,6 +8298,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "turmoil",
@@ -8309,7 +8310,8 @@
       "plain": "caf85ddb25a5d16d8ffbf78f5c265ad4",
       "sprites": "efc2acfbd43ae886abf4101ae2cf194c"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },

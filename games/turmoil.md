@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`, `patch.whole-altrom-image`, `patch.tail-restore`
 
 ## Next session
-Stage: B1 (hooks and a booting build) done; B2 (full verifier) is next. Inputs: rec_snapshot.z80 sha256 64bd4fbed082, rec.rzx sha256 281de5ea4172, 183380 frames. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: B2 passed (beta release); B3 (full-recording proof, the owner's look) is optional. Inputs: rec_snapshot.z80 sha256 64bd4fbed082, rec.rzx sha256 281de5ea4172, 183380 frames. Start with: `python tools/runner.py -d FOLDER next` (stage B3).
 
 ## Snapshot and start (0b)
 48K; PC 52429 (0xCCCD); IM 2, DI, I = 0xCF; up to 24 bytes below the interrupted SP; border 0. Start-up tail: in the printer buffer, its bytes put back from the alt ROM before the game starts (`patch.tail-restore`), in both builds: 0x5EE0, the survey's place, holds picture data the recording never draws, and the converter's place under the stack holds system variables the ROM reads (0x5C8F, frame 4,527); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -93,36 +93,38 @@ Moving figures: yes. GATE: CHECK - 1 CALL site to a routine in code that ran was
 - [local: a small picture that is also a gauge] failed: the pictures were taken to be fixed; the can's graphic changes as it fills, found at frame 900 by the replay because the model reads the live picture bytes. Cost: one rebuild. Warning sign: a routine (0xD5A1) that writes into the graphics
 - [kb lesson.nop-stores-keep-timing] worked: because the plotter copies run one for one with the originals, the whole recording can be replayed on the patched game with only the hook instructions left out of the count: every byte of memory and the whole picture compared at each pass, about 100 frames a second
 - [local: this game's order of clear and copy] failed: the design hid the sprites at the picture clear (0x6582), which clears a buffer off the screen; the copy 0x6591 is the moment the old picture goes. Found by reading its destination
+- [card patch.tail-restore §Evidence] failed: the converter's tail under the stack covered ATTR_T and MASK_T (0x5C8F), which the ROM reads at frame 4,527; the 2,500-frame trial passed and B1's 10,849-frame check failed (one attempt). `Untouched` in the survey is not dead: 0x5EE0 holds picture bytes. Warning sign: a tail inside 0x5C00-0x5CB5 in a game that calls the ROM's print or line code
 
-- [card patch.tail-restore] failed: the converter's tail under the stack covered ATTR_T and MASK_T (0x5C8F), which the ROM reads at frame 4,527; the 2,500-frame trial passed and B1's 10,849-frame check failed (one attempt). `Untouched` in the survey is not dead: 0x5EE0 holds picture bytes. Warning sign: a tail inside 0x5C00-0x5CB5 in a game that calls the ROM's print or line code
-
-- [local: this game's level end] failed: an oil spill erased in the last pass of a level kept its sprite for 9 seconds (26 times in the recording), because sprites go off at the next pass; found by timing every erase to the next loop top over the whole recording. Warning sign: a hide at the loop top and a game that leaves its loop
+- [local: this game leaves its main loop for 9 seconds at a level's end] failed: an oil spill erased in the last pass of a level kept its sprite for 9 seconds (26 times in the recording), because sprites go off at the next pass; found by timing every erase to the next loop top over the whole recording. Warning sign: a hide at the loop top and a game that leaves its loop
 
 - [local: a census of a recording whose player never dies] failed: the census of 183,380 frames missed four pictures of the player's death; the build drew them the old way (its fallback), and the look's free run showed a cyan player on an attribute square. Cost: one free precheck, a tighter pattern layout. Warning sign: lives never fall in the recording. Render the whole picture table, not only what was drawn
-- [tool divergence] failed: it named five things no memory comparison shows: C, the flags and R after a hook, and a return address in the alt ROM read by a shared routine's RET. Give back every register, and let plotter copies call copies, not the game's own subroutines
+- [tool nexclash/divergence.py] failed: it named five things no memory comparison shows: C, the flags and R after a hook, and a return address in the alt ROM read by a shared routine's RET. Give back every register, and let plotter copies call copies, not the game's own subroutines
 
-- [local: a CPU-played sound in the interrupt handler] failed: hooks at 28 MHz with waits in them let 7 % of the passes take an interrupt at 28 MHz, one sound tick eight times too fast; seen as single passes 12,700 T short in a time comparison of both games. The hooks now run at normal speed and pay their time back. Warning sign: a handler that calls the ROM beeper
-- [kb lesson.nop-stores-keep-timing] worked: a plotter whose stores are gone holds a time budget: rows left out plus a wait pay for the hooks to the T, and the fetches left out go into R
-- [tool look item e] process: this game's random numbers take in the interrupt counter, so original and build meet other Arabs after about 60 to 90 passes and the look compares different moments; a figure on empty black cells then reads as a stale sprite. Three earlier builds were flagged there (free prechecks) with one or more of the keys tried; the whole-game replay shows no sprite without its figure
+- [kb lesson.sound-in-fast-window] failed: hooks at 28 MHz with waits in them let 7 % of the passes take an interrupt at 28 MHz, one sound tick eight times too fast; seen as single passes 12,700 T short in a time comparison of both games. The hooks now run at normal speed and pay their time back. Warning sign: a handler that calls the ROM beeper
+- [kb lesson.dropped-rows-pay-for-hooks] worked: a plotter whose stores are gone holds a time budget: rows left out plus a wait pay for the hooks to the T, and the fetches left out go into R
+- [kb lesson.look-moment-out-of-step-own-screen] process: this game's random numbers take in the interrupt counter, so original and build meet other Arabs after about 60 to 90 passes and the look compares different moments; a figure on empty black cells then reads as a stale sprite. Three earlier builds were flagged there (free prechecks) with one or more of the keys tried; the whole-game replay shows no sprite without its figure
+
 
 ## Friction
 - reuse: [local: engines] la_corona_encantada's verifier shape, the speed macros, hooklib, simpool, figmask and figoutline used as they are
 - retries: [local: design changes] sprites set at the draw instead of a list at the loop top; six can pictures
 - environment: [none: nothing at intake]
-- hand-rolled: [backlog] lockstep(): a recording replayed on the whole patched game with the hook instructions not counted; any engine whose plotter copies run one for one could share it
+- hand-rolled: [local: needs a second engine whose plotter copies run one for one] lockstep(): a recording replayed on the whole patched game with the hook instructions not counted; any engine whose plotter copies run one for one could share it
 - scratch: [local: censuses] picture, record and edge counts over the whole recording, outside the repo; results in the plan
 
 ## Technique use
 - patch.display-atomic-switch: used as designed: helped
 - patch.whole-altrom-image: used as designed: helped
 - patch.tail-restore: used: neither the converter's nor the survey's place for the tail is dead
-- patch.restore-speed: dropped: the hooks stay at the game's speed (sound in the interrupt handler)
 
 ## Lesson use
 - lesson.nop-stores-keep-timing: used
 - lesson.incremental-draw-engines: used
+- lesson.sound-in-fast-window: helped: named the cause of the short passes
+- lesson.look-moment-out-of-step-own-screen: helped: explained item e, does not cover a build with no ink on the ULA
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage B1 (hooks, build, replay of the whole patched game).
 - 2026-12-22 stage A1 (design: plotter copies without stores, sprites shown once a pass).
+- 2026-12-23 stage B2 (hooks at the game's speed with their time paid back, death pictures, record, look): survey skipped: the survey entry of stage 0 stands, nothing was surveyed again.
