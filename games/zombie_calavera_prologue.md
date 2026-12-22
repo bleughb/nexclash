@@ -70,6 +70,10 @@ Clash: none measured (0.2% of frames): black silhouettes on blue paper; gain is 
 - Start keys: the title tune is played by the processor and polls the keys between notes, so a 5-frame press of 1 is missed on the emulator; 60 frames reach play. The key 1 alone starts play: later SPACE presses fall in play at frames that meet the two builds in other passes (look item e, a falling player a few lines apart), so none are sent.
 - Untouched areas, whole recording (53,148 frames): 0x5B00-0x61F7 (start-up tail at 0x5B00, 53 bytes) and ROM 0x3800-0x3D00 (hooks 0x386E-0x3A5D).
 - Build's own bytes: 0xDFB3-0xDFBA: written by 0xE098-0xE0A7, 0xE38C-0xE441; read by 0xE1D0-0xE1EC, 0xE38C-0xE441: the library's cell composer, figure graphics blanked, so no figure pixels in them; all eight are written for each cell before they are read and go to the screen only
+- Look moment 1: same room; the zombie dark white at the cliff's foot, spider yellow, skeleton cyan on the cliff, platform green, each solid with a thin black outline and its leg gaps open; trees, crosses, moon and panel unchanged; nothing left behind.
+- Look moment 2: same room; the spider lower beside the rock, the platform one step on, in the same places as the original; the zombie stands on black ground, where the original hardly shows him; no figure overlaps another.
+- Look moment 3: same room; the spider's second frame with open legs, skeleton and platform solid in their own colours, the same colours as before; scenery and panel unchanged.
+- Look moment 4: same room; the spider up beside the moon, the zombie still clear on the black ground; no square round any figure, nothing left where the spider was.
 
 ## Design changes
 - 2026-12-22 B1: one show hook instead of a move hook with a table: the library's own records hold place and frame, so nothing has to be stored.
