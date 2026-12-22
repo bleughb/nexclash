@@ -1350,7 +1350,8 @@ def cmd_player(a, stages):
         os.makedirs(os.path.dirname(out), exist_ok=True)
         frames = playersheet.frames_sheet(run['snapshot'], source, out)
         print('%s: frames %s (%s)' % (out, ', '.join(map(str, frames)), 'the start keys, then the moves in turn' if keys else source))
-        print('Find the figure the keys move, clear of others; then `player FRAME X,Y`, a point on it%s' % (', with --keys' if a.keys else
+        print('Find the figure the keys move, clear of others; then `player FRAME X,Y`, a point on its middle (the view scrolls under him: '
+              'a frame where he has a plain part of it behind him)%s' % (', with --keys' if a.keys else
               '' if keys else '. Not in play, or never clear: `player --keys` plays the start keys and moves instead'))
         return 0
     try:
@@ -3093,8 +3094,10 @@ def _b2_divergence(ctx, check=None):
         return 'the notes\' `%s` line: %s (docs/BULK.md)' % (divergence.OWN_KEY, '; '.join(wrong))
     for r in ranges:
         ctx.setdefault('report', []).append('BUILD\'S OWN BYTES (not compared by the divergence check; say it in the PR): %s' % r)
-    head = '# divergence inputs: build %s; start %s; keys %s; pass 0x%04X; window from the first pass%s' % (
-        os.path.basename(nexes[0]), start or '-', keys or '-', at, ''.join('; own bytes %s' % r for r in ranges))      # a report from before the window moved is made again
+    screen = divergence.screen_too(_notes(ctx))           # the notes' `- Screen compared:` line: the screen is compared too
+    head = '# divergence inputs: build %s; start %s; keys %s; pass 0x%04X; window from the first pass%s%s' % (
+        os.path.basename(nexes[0]), start or '-', keys or '-', at, ''.join('; own bytes %s' % r for r in ranges),
+        '; screen compared' if screen else '')      # a report from before the window moved is made again
     res = None
     if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
         kept = open(out, encoding='utf-8').read().rstrip().split('\n')
@@ -3107,7 +3110,7 @@ def _b2_divergence(ctx, check=None):
     if res is None:
         try:
             res = (check or divergence.run)(build_snapshot(ctx), nexes[0], at, start, keys.split(',') if keys else None,
-                                            **({'ranges': ranges} if ranges else {}))
+                                            **({'ranges': ranges} if ranges else {}), **({'screen': True} if screen else {}))
         except pacerun.Refused as e:
             print('Divergence: not run: %s' % e)
             return None
@@ -3298,8 +3301,20 @@ def _b2_dry(ctx, build=False, dry=None):
     return None
 
 
+def _outputs_too(got, out):
+    """The build's own list of its outputs and options (NAME_outputs.json, beside its .nex files) goes with them: the rule stamp
+    (tools/marks.py) reads the options there. An older build's list does not stay."""
+    lists = {os.path.basename(p): p for f in got for p in glob.glob(os.path.join(glob.escape(os.path.dirname(os.path.abspath(f))), '*_outputs.json'))}
+    for old in glob.glob(os.path.join(glob.escape(out), '*_outputs.json')):
+        if os.path.basename(old) not in lists:
+            os.remove(old)
+    for name, p in lists.items():
+        if os.path.abspath(p) != os.path.abspath(os.path.join(out, name)):
+            shutil.copyfile(p, os.path.join(out, name))
+
+
 def _b2_out(ctx):
-    """FOLDER/out gets the newest verify run's .nex files: the build of this checkout, which selftest has just compared with
+    """FOLDER/out gets the newest verify run's .nex files and their list of options: the build of this checkout, which selftest has just compared with
     the record's MD5s. A B1 build left there was what the pace and the look steps measured (a pass on a stale build)."""
     if ctx.get('preview'):
         return None
@@ -3327,6 +3342,7 @@ def _b2_out(ctx):
         dst = os.path.join(out, name)
         if not (os.path.exists(dst) and md5(dst) == md5(f)):
             shutil.copyfile(f, dst)                  # a new file time: the pace report and the pictures are made again
+    _outputs_too(got, out)
     ctx.setdefault('report', []).append('FOLDER/out: %s (the verify run\'s build)' % ', '.join(
         '%s %s' % (os.path.basename(f), md5(f)[:8]) for f in got))
     return None
@@ -5197,6 +5213,7 @@ def _precheck_builds(a, ctx, put):
         for f in got:
             if os.path.abspath(f) != os.path.abspath(os.path.join(out, os.path.basename(f))):
                 shutil.copyfile(f, os.path.join(out, os.path.basename(f)))
+        _outputs_too(got, out)
     return _out_nexes(a.dir)
 
 
@@ -6204,14 +6221,19 @@ def selfcheck_bulk():
         for n, body in (('zed.nex', b'plain2'), ('zed_sprites.nex', b'sprites2')):
             open(os.path.join(vd, 'zed', 'verify', n), 'wb').write(body)
         open(os.path.join(rd, 'out', 'zed_old.nex'), 'wb').write(b'stale')
+        json.dump({'toggles': {'No figure outlines': {}}}, open(os.path.join(vd, 'zed', 'verify', 'zed_outputs.json'), 'w'))
+        for n in ('zed_outputs.json', 'zed_old_outputs.json'):                                  # an older build's lists of options
+            json.dump({'toggles': {'gone': {}}}, open(os.path.join(rd, 'out', n), 'w'))
         os.makedirs(os.path.join(t, 'docs', 'records'), exist_ok=True)
         import hashlib as _h
         rec_out = {'sprites': {'file': 'zed_sprites.nex', 'md5': _h.md5(b'sprites2').hexdigest()}}
         json.dump({'name': 'zed', 'outputs': rec_out}, open(os.path.join(t, 'docs', 'records', 'zed.json'), 'w'))
         got = need(_b2_out, b)
         outs = sorted(os.listdir(os.path.join(rd, 'out')))
-        want(got is None and outs == ['zed.nex', 'zed_sprites.nex'] and open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'rb').read() == b'sprites2',
+        want(got is None and outs == ['zed.nex', 'zed_outputs.json', 'zed_sprites.nex'] and open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'rb').read() == b'sprites2',
              'B2: FOLDER/out did not get the verify run\'s build: %r %r' % (got, outs))
+        want(list(json.load(open(os.path.join(rd, 'out', 'zed_outputs.json')))['toggles']) == ['No figure outlines'],
+             'B2: FOLDER/out kept an older build\'s options')
         rec_out['sprites']['md5'] = '0' * 32
         json.dump({'name': 'zed', 'outputs': rec_out}, open(os.path.join(t, 'docs', 'records', 'zed.json'), 'w'))
         want('not the record' in (need(_b2_out, b) or ''), 'B2: a verify build that is not the record\'s was put in FOLDER/out')
@@ -7590,8 +7612,8 @@ def selfcheck_path():
         own_ = '- Build\'s own bytes: 0x9320-0x9327: written by 0x8300-0x8327; read by 0x8300-0x8327: the cell composer, graphics blanked\n'
         was_, seen_ = open(notes, encoding='utf-8').read(), []
 
-        def own_div(z80, nex, at, start, keys, ranges=()):
-            seen_.append([str(r) for r in ranges])
+        def own_div(z80, nex, at, start, keys, ranges=(), screen=False):
+            seen_.append([str(r) for r in ranges] + ['screen'] * screen)
             return dict(fake_div('PASS', 'timing', 0.99)(z80, nex, at, start, keys))
         lk['report'], got = [], []
         for t_ in (was_ + own_, was_ + own_, was_ + own_.replace('9327', '9326'), was_ + own_.replace('9327', '93FF')):
@@ -7602,6 +7624,11 @@ def selfcheck_path():
              and got[3] and not isinstance(got[3], Fault) and 'at most 64' in got[3] and len(lk['report']) == 3
              and all('BUILD\'S OWN BYTES' in x and 'graphics blanked' in x for x in lk['report'])
              and 'own bytes 0x9320-0x9326' in open(dv, encoding='utf-8').read(), 'B2 divergence: the build\'s own bytes: %r %r %r' % (got, seen_, lk['report']))
+        open(notes, 'w', encoding='utf-8').write(was_ + '- Screen compared: the ULA screen stays the game\'s own\n')     # passed on, and in the head
+        with contextlib.redirect_stdout(io.StringIO()):
+            got = _b2_divergence(lk, own_div)
+        want(got is None and seen_[-1] == ['screen'] and 'screen compared' in open(dv, encoding='utf-8').read().split('\n')[0],
+             'B2 divergence: the notes\' screen line: %r %r' % (got, seen_[-1:]))
         open(notes, 'w', encoding='utf-8').write(was_)
         os.remove(dv)
         # no pass in the window: said in the report, never a pass; a kept report from before the window started at the first pass
