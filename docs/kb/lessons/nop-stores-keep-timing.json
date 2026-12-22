@@ -39,6 +39,12 @@
    "text": "The paint ran past the attribute area into 0x5B00, read by collision; save and restore the attributes round the painter instead of removing its stores. A full-memory lockstep found it (b1 frame 5398).",
    "quote": "The paint ran past the attribute area into 0x5B00, read by collision:",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/turmoil.md",
+   "text": "Plotter copies whose stores became reads also hold a time budget: rows left out plus a wait pay for the hooks to the T (0 to 14 T left a draw, pace 1.001), and the fetches left out go into R.",
+   "quote": "rows left out plus a wait pay for the hooks to the T",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",
