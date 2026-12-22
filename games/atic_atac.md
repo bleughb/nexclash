@@ -249,8 +249,7 @@ v1.3, v1.4, v1.6 and v1.8 (pocket icons' colour): games/atic_atac_v14.md.
   slices; 19 sprites over a blank screen). Group by graphic + base line with a row mask and check the group.
 - [local: a hook remapping slot 6 / 7 before reading the IX object] read game bytes first, then remap.
 - [kb lesson.hand-assembled-hooks-and-sjasmplus: an sjasmplus syntax trap met once] `ld a,(EXPR)` is a memory read even for a constant EXPR: use an EQU.
-- [kb lesson.second-fire-button-on-kempston-game: the v14 option "Kempston Fire2 pickup"] a wrapper of a key routine is checked on every register,
-  flag and OUT, not on the byte it is there to change: the first form changed E and F unseen.
+- [kb lesson.second-fire-button-on-kempston-game] v14's Fire2 option (atic_atac_v14.md).
 - [local: this verifier's fork] map pages before overlaying the run's game writes.
 - [kb lesson.published-build-steps-in-engine: the published patch carried build steps outside the engine] (rework import, 2026-11-04) the v1.3 .nxc =
   engine output + the v1.0 package's Enhanced store and screen bank, carried by delta scripts; moved into
