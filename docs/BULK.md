@@ -81,7 +81,7 @@ figure (start keys needed), or on an exception in the toolkit or the engine with
 B2 runs these steps in order. A dry run (`python tools/runner.py -d FOLDER dryrun`, free) first: after the notes' `- Pace start:`
 keys (`SPACE then ENTER`, `K:FIRE then 0` for Kempston fire, or `5-9:ENTER; 40-47:ENTER`) the `- Pace pass:` address (0xA432
 or A432) must run often on the original, and later on the build. A missing line or a failed dry run is a FAIL with its reason
-(fix the notes; no attempt, no park); a key the emulator meter cannot press is refused there too (one key table, `SYM` / `CAPS` included); `--start`, `--keys`, `--pass` try other values. After the verify runs, FOLDER/out gets
+(fix the notes; no attempt, no park); a key the emulator meter cannot press is refused there too (one key table, `SYM` / `CAPS` included); `--start`, `--keys`, `--pass` try other values. `- Pace keys: K:LEFT, K:FIRE` (these when absent) are the held keys of every step, the emulator meter's too: it holds all of them until the first pass, then one at a time. After the verify runs, FOLDER/out gets
 their build (this checkout's, checked against the record's MD5s; a build made with `--nex` gives `*_sprites.nex`): the pace and
 the look never use an older build. The plain build (or the original snapshot) and the sprite build run with the same keys
 (the pace start and held keys, not the recording) in the toolkit's simulator (its pace window starts at the original's first hooked pass, at most 9,000 frames in); four moments are compared, the sprite build's taken when it has run the pass

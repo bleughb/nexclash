@@ -59,6 +59,19 @@ def addr(text):
     raise ValueError('not an address: %r (write it as 0xA432 or A432)' % (text,))
 
 
+def held_keys(keys):
+    """The one reader of held keys (the notes' `Pace keys`, --keys), for the dry run, the pace, the divergence check, the look and
+    the emulator meter: 'K:LEFT, K:UP' or a list -> ['K:LEFT', 'K:UP'], spaces and case aside. None or no key at all -> None:
+    the caller then holds KEYS (default_held)."""
+    ks = [k.strip().upper() for k in (keys.split(',') if isinstance(keys, str) else keys or ()) if k.strip()]
+    return ks or None
+
+
+def default_held(keys):
+    """held_keys(keys), or the default held keys when none are given."""
+    return held_keys(keys) or KEYS.split(',')
+
+
 def key_ports(keys):
     """['SPACE', 'K:FIRE', ...] -> ({half-row port high byte: bits low}, Kempston byte). SHIFT = CAPS."""
     from .simrun import ROWS, KEMPSTON
@@ -178,7 +191,7 @@ def schedule(start, keys, warm):
     """start: '5-9:SPACE; 40-44:ENTER' (simrun.parse_keys: 0-based frames, inclusive); keys: held from frame `warm` on.
     -> [(first, last or None, keys)]"""
     from .simrun import parse_keys
-    return [(a, b, sorted(k)) for a, b, k in parse_keys(start)] + ([(warm, None, list(keys))] if keys else [])
+    return [(a, b, sorted(k)) for a, b, k in parse_keys(start)] + ([(warm, None, held_keys(keys))] if held_keys(keys) else [])
 
 
 def alt_code(img, rom=None, gap=16):
@@ -383,7 +396,7 @@ def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms
     res = {'frames': frames, 'runs': [], 'sites': ['%s 0x%04X' % (n, a) for a, n in found], 'syms': syms or {},
            'start': start}
     for keys in keysets:
-        keys = KEYS.split(',') if keys is None else list(keys)
+        keys = default_held(keys) if keys is None else held_keys(keys) or []
         sched = schedule(start, keys, after)
         lead = first_pass(z80, cands, sched, phase)
         res.setdefault('lead', []).append(lead)
@@ -427,7 +440,7 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
     try:
         text = start_keys(start)
         parsed = parse_keys(text)
-        held = KEYS.split(',') if keys is None else [k.strip().upper() for k in keys if k.strip()]
+        held = default_held(keys) if keys is None else held_keys(keys) or []
         key_ports(held)
         from .jnext import jnext_key                     # A224: what the emulator meter cannot press is refused here too
         for k in sorted({k for _, _, ks in parsed for k in ks} | set(held)):
@@ -835,6 +848,12 @@ def selfcheck():
             or p.read_port(None, 0x001F) != 0x10:
         bad.append('pacerun: key ports wrong: %02X %02X %02X %02X' % (p.read_port(None, 0x7FFE), p.read_port(None, 0xFEFE),
                                                                      p.read_port(None, 0x00FE), p.read_port(None, 0x001F)))
+    # one reader of held keys: a space after a comma, lower case, an empty line, a list (brian_bloodaxe: `K:LEFT, K:UP` passed the
+    # dry run and failed the look as an unknown key)
+    want_ = ['K:LEFT', 'K:UP']
+    if [held_keys(x) for x in ('K:LEFT, K:UP', 'k:left,K:UP ,', [' K:LEFT', 'K:UP'], '', ' , ', None, [])] != [want_] * 3 + [None] * 4 \
+            or default_held('') != KEYS.split(',') or schedule('5-9:0', ['K:LEFT', ' K:UP'], 20)[-1] != (20, None, want_):
+        bad.append('pacerun: held keys: %r, %r' % (held_keys('K:LEFT, K:UP'), schedule('5-9:0', ['K:LEFT', ' K:UP'], 20)))
     beam = Ports(None, [], lambda: bt[0], {'sel': 0x1F})
     got = []
     for bt in ([0], [63 * LINE_T], [64 * LINE_T], [(64 + 247) * LINE_T]):
@@ -909,7 +928,7 @@ def report(z80, nex, sites_json=None, at=None, frames=FRAMES, keys=None, profile
     if profile and os.path.exists(profile):
         h = json.load(open(profile)).get('hooks') or {}
         syms = h.get('syms', {}) if isinstance(h, dict) else {}
-    held = keys.split(',') if keys else None
+    held = held_keys(keys)
     res = measure(z80, nex, sites, at, frames, ((), held), syms, start)
     ln, worst = lines(res)
     return ln, worst, res
@@ -941,7 +960,7 @@ def main(argv=None):
             ap.error('ORIGINAL.z80 is needed')
         sites = json.load(open(a.sites)).get('sites', []) if a.sites and os.path.exists(a.sites) else []
         try:
-            probs, ln = dry_run(a.z80, a.nex, a.start, a.keys.split(',') if a.keys else None, a.at, site_addrs(sites),
+            probs, ln = dry_run(a.z80, a.nex, a.start, held_keys(a.keys), a.at, site_addrs(sites),
                                 a.frames or DRY_FRAMES)
         except Refused as e:
             print('Dry run: not run: %s' % e)

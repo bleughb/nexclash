@@ -1,7 +1,7 @@
 {
  "id": "lesson.precheck-before-counted-check",
  "kind": "pitfall",
- "claim": "A counted B2 check must never be the first run of the look, the pace, the divergence check or JNext's reach of play: run the free `runner.py precheck` on the build first. Bulk `check` counts no attempt (exit 6) without a passing precheck of this build.",
+ "claim": "A counted B2 check must never be the first run of the look, the pace, the divergence check or JNext's reach of play: run the free `runner.py precheck` first. Bulk `check` counts no attempt (exit 6) without a passing precheck of this build.",
  "limit": "The reach probe is short (150 passes): a fault later in the run needs `precheck --verify`. Without JNext the probe is skipped, a fail only for a 128K game.",
  "evidence": [
   {

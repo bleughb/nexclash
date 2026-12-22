@@ -2687,8 +2687,8 @@ def _b1_hookdiff(ctx):
     start, keys, _ = _pace_inputs(ctx)
     argv = [sys.executable, '-m', 'nexclash.hookdiff', ctx['run']['snapshot'], sprites[0], '--frames', '300', '--budget',
             str(HOOKDIFF_SECONDS), '--start', start or 'auto', '--json', os.path.join(ctx['rundir'], 'out', 'hookdiff.json')]
-    if keys:
-        argv += ['--keys', keys]
+    if _held(keys):
+        argv += ['--keys', ','.join(_held(keys))]
     r = _hookdiff_run(argv)
     lines = [l for l in r.stdout.splitlines() if not l.startswith('progress')]
     ctx.setdefault('report', []).extend('  hookdiff: ' + l for l in lines[:14])
@@ -3116,7 +3116,7 @@ def _b2_divergence(ctx, check=None):
                 res = None
     if res is None:
         try:
-            res = (check or divergence.run)(build_snapshot(ctx), nexes[0], at, start, keys.split(',') if keys else None,
+            res = (check or divergence.run)(build_snapshot(ctx), nexes[0], at, start, _held(keys),
                                             **({'ranges': ranges} if ranges else {}), **({'screen': True} if screen else {}))
         except pacerun.Refused as e:
             print('Divergence: not run: %s' % e)
@@ -3252,6 +3252,13 @@ def _pace_inputs(ctx):
     return start, keys, _note_line(text, 'Pace pass')
 
 
+def _held(keys):
+    """`Pace keys` text -> the list every pace path holds (nexclash/pacerun.py held_keys), None: the default ones."""
+    sys.path.insert(0, ROOT)
+    from nexclash import pacerun
+    return pacerun.held_keys(keys)
+
+
 def _start_given(ctx):
     """The start schedule pace and the look use was given: the notes' `Pace start` line, else the run's `--start-key`."""
     return bool(_note_line(_notes(ctx) or '', 'Pace start') or ctx['run'].get('start_key'))
@@ -3279,7 +3286,7 @@ def dry_run(ctx, nex=None, start=None, keys=None, at=None, frames=None, dry=None
     except (OSError, ValueError, AttributeError):
         sites = []
     try:
-        return (dry or pacerun.dry_run)(build_snapshot(ctx), nex, start, keys.split(',') if keys else None, at,
+        return (dry or pacerun.dry_run)(build_snapshot(ctx), nex, start, _held(keys), at,
                                         pacerun.site_addrs(sites), frames or pacerun.DRY_FRAMES)
     except pacerun.Refused as e:
         return [], ['Dry run: not run in the simulator: %s (the emulator meter step measures the pace)' % e]
@@ -3431,7 +3438,7 @@ def _b2_look_bulk(ctx, capture=None):
         return 'look: `Pace pass`: %s' % e
     try:
         shots = (capture or bulkmode.capture)(build_snapshot(ctx), plain[0] if plain else None, sprites[0], start,
-                                              keys.split(',') if keys else None, at=at)
+                                              _held(keys), at=at)
         bulkmode.write_pictures(shots, out)
     except Exception as e:      # noqa: BLE001 - a picture that cannot be made is a fault for the run, not a question
         return Fault('look fault (a: the picture checks could not run): %s' % str(e)[:200])
@@ -5278,7 +5285,7 @@ def cmd_precheck(a, stages):
         for nex in ([] if miss else nexes):
             name = os.path.basename(nex)
             try:
-                r = bulkmode.jnext_reach(build_snapshot(ctx), nex, start or '', keys.split(',') if keys else None, at or '',
+                r = bulkmode.jnext_reach(build_snapshot(ctx), nex, start or '', _held(keys), at or '',
                                          os.path.join(a.dir, 'precheck', 'jnext', os.path.splitext(name)[0]))
             except (Exception, SystemExit) as e:        # noqa: BLE001
                 r = {'problems': ['could not run: %s' % str(e)[:200]], 'warnings': []}
@@ -5297,7 +5304,7 @@ def cmd_precheck(a, stages):
         if miss:
             put('pace, emulator', 'FAIL' if need_emu else 'SKIP', 'not run: %s' % miss)
         else:
-            bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', keys.split(',') if keys else None, at or '')
+            bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', _held(keys), at or '')
         pace, src, _ = bulkmode.worst_pace(a.dir, ctx.get('pace_worst'))
         put('pace', 'WARN' if pace is not None and pace < bulkmode.PACE_MIN else 'PASS' if pace is not None else 'SKIP',
             'not measured' if pace is None else '%.4f (%s)%s' % (pace, src, '; below the %.2f minimum: check\'s pace fix step asks '

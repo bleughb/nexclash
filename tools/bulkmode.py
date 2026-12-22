@@ -2290,7 +2290,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     frames = frames or pacerun.FRAMES
     start = pacerun.start_keys(start)
     after = max([(b if b is not None else a) + 1 for a, b, _ in parse_keys(start)] or [0])
-    sched = pacerun.schedule(start, pacerun.KEYS.split(',') if keys is None else keys, after)
+    sched = pacerun.schedule(start, pacerun.default_held(None) if keys is None else keys, after)
     again = [(a, b if b is not None else a, sorted(k)) for a, b, k in parse_keys(start)]
     marks = [after + frames * (k + 1) // (moments + 1) for k in range(moments)]     # moments in play: after the start keys
     window = max(1, frames // WINDOW)
@@ -2415,7 +2415,9 @@ EMU_JSON = os.path.join('pace', 'emulator.json')
 
 def emu_profile(start='', keys=None, at=''):
     """The JNext input profile (nexclash/jnext.py) from the pace report's inputs: `Pace start` keys at their frames, `Pace keys`
-    as the directions of random play, `Pace pass` as the probe (none: the meter's main-loop detector)."""
+    as the directions of random play, `Pace pass` as the probe (none: the meter's main-loop detector). Held keys as the
+    simulator's runs: read by pacerun.held_keys, its default when none are given; `first` = all of them held until the pass first
+    runs, as the dry run holds them."""
     from nexclash import pacerun
     from nexclash.simrun import parse_keys
     from nexclash.jnext import jnext_key as jn          # the one key table (A224): SYM / CAPS alone are JNext matrix keys
@@ -2426,8 +2428,9 @@ def emu_profile(start='', keys=None, at=''):
         last = max(last, b if b is not None else a)
     if prof['start']:
         prof['play_from'] = last + 50
-    if keys:
-        prof['dirs'] = [jn(k.strip().upper()) for k in keys if k.strip()]
+    prof['dirs'] = [jn(k) for k in pacerun.default_held(keys)]
+    prof['first'] = list(prof['dirs'])
+    prof.setdefault('play_from', last + 50)
     if at:
         prof['probe'] = '0x%04X' % pacerun.addr(at)          # A432 or 0xA432 in the notes
     return prof
@@ -4033,6 +4036,12 @@ def selfcheck():
          and pr['play_from'] == 94, 'emulator profile wrong: %r' % pr)
     pr = emu_profile('5-9:SYM+M; 20-21:CAPS', ['SYM'])          # A224: SYM / CAPS alone are JNext matrix keys, not `sym`
     want(pr['start'] == [[5, 'm', 5], [5, '7,1', 5], [20, '0,0', 2]] and pr['dirs'] == ['7,1'], 'SYM / CAPS profile wrong: %r' % pr)
+    # no `Pace keys`: the simulator's default held keys, not none (terramex: the dry run passed on them, the meter had no input);
+    # a space after a comma is no part of a key
+    from nexclash import pacerun as _pr
+    pr = [emu_profile('5-9:0', k_, '0x8950') for k_ in (None, 'K:LEFT, K:UP')]
+    want(pr[0].get('dirs') == _pr.KEYS.split(',') and pr[1].get('dirs') == ['K:LEFT', 'K:UP'] == pr[1].get('first') and pr[0].get('play_from') == 59,
+         'the emulator meter\'s held keys differ from the simulator\'s: %r' % pr)
     ph = lambda o, b: {'orig_s': o, 'build_s': b}
     want(emu_ratio({'phases': [('all', ph(30, 27)), ('quiet (fastest third)', ph(9, 8)), ('busy (slowest third)', ph(10, 11)),
                                ('worst window u1-20', ph(1, 5))]}) == 10 / 11.0 and emu_ratio(None) is None, 'emulator ratio wrong')
@@ -4147,7 +4156,7 @@ def main(argv=None):
     p.add_argument('--keys', default='', help='the notes\' `Pace keys` (comma separated)')
     p.add_argument('--pass', dest='at', default='', help='the notes\' `Pace pass` address (the meter\'s probe)')
     a = ap.parse_args(argv)
-    return emu_pace(a.rundir, a.snapshot, a.start, [k for k in a.keys.split(',') if k.strip()] or None, a.at)
+    return emu_pace(a.rundir, a.snapshot, a.start, a.keys, a.at)
 
 
 if __name__ == '__main__':
