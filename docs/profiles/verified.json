@@ -1447,6 +1447,32 @@
     }
    ]
   },
+  "eac8dcac7212fae0e453afd53c9579b6": {
+   "game": "Brian Bloodaxe (The Edge, 1985, 48K)",
+   "doc": "brian_bloodaxe.md",
+   "nex": {
+    "plain": "bcc164ffc00ed6421872988f3bcc9ab7",
+    "sprites": "11332fcd0fe530de8357ff3fc7eb17e8"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "brian_bloodaxe",
+     "game": "Brian Bloodaxe (The Edge, 1985, 48K)",
+     "doc": "brian_bloodaxe.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "bcc164ffc00ed6421872988f3bcc9ab7",
+      "sprites": "11332fcd0fe530de8357ff3fc7eb17e8"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "6e088cc665d1cdbcd32effa061ad6e8e": {
    "game": "Bruce Lee",
    "doc": "bruce_lee.md",
@@ -6563,6 +6589,36 @@
       "enhanced": "04dcb98c887222a4aa3e6a334267f22f"
      },
      "grade": "machine-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "8cbc78f0b8c92f7916f0c6287f295e52": {
+   "game": "Quadrax (48K)",
+   "doc": "quadrax.md",
+   "nex": {
+    "plain": "9739e9cfd3718c323f545d0991039696",
+    "sprites": "51bfc910559de0c97b274a0af494bbdc",
+    "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+    "joystick": "4fbc1684112a5e76d140e10a8786f214"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "quadrax",
+     "game": "Quadrax (48K)",
+     "doc": "quadrax.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9739e9cfd3718c323f545d0991039696",
+      "sprites": "51bfc910559de0c97b274a0af494bbdc",
+      "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+      "joystick": "4fbc1684112a5e76d140e10a8786f214"
+     },
+     "grade": "human-played",
      "mark": "beta"
     }
    ]
