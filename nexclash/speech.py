@@ -34,6 +34,9 @@ BANKP = 64                      # the bank's first page: banks 32..41
 MAX_PAGES = 20
 STUB_LO, STUB_HI = 0x3B00, 0x3B80   # the stubs' and tick trampolines' place in alt ROM image 1 (0xFF in the 48K ROM)
 TRAMP = 0x3B60                  # tick trampolines: CALL st_tick / JP the routine the tick site called
+IRQ_TRAMP = 0x3B68              # ROM path: CALL st_irq / JP KEYBOARD, called from the IM 1 routine
+WS_HEAD = 0xFF51                # the unit's workspace: buffer head, pointer 0xFF54, flags 0xFF57
+IRQ_SITE, IRQ_ORIG = 0x004A, bytes.fromhex('CDBF02')   # the 48K ROM's IM 1 routine: CALL KEYBOARD
 LINES = 311                     # copper ring slots per frame
 FRAME_T = 69888                 # 48K frame, T-states at 3.5 MHz
 SPB_RATE = 875000 / 90          # SPB1 sample rates (spb1.py RATE / HI_RATE)
@@ -43,12 +46,20 @@ SPB_HI_RATE = 875000 / 84
 # LD (DE),A / LD (1000),A after DE = 3000 + bit 6: Terrahawks), r busy read, p0 / p1 pitch, togw / togr page toggle
 # (write / read form), r39 the unit's ROM byte at 0x0039. tick: (address of CALL nn in the interrupt routine, nn).
 # enable: (address, original hex, new hex): the game's own uSpeech detection made to find one.
+# rompath (the Currah ROM path, M2): the game speaks through the unit's workspace (FIFO at 0xFF51, pointer 0xFF54,
+# flags 0xFF57) and / or BASIC s$; the IM 1 routine calls the module. Keys: basic (scan s$ and keys), init (set up
+# the workspace in the snapshot at build time, as the unit does at power-on: the snapshot was taken without a unit;
+# not at the first interrupt, because a game may run with interrupts off until its first feed, Lunar Jetman [a2]),
+# flags (the flag byte the set-up writes). proof: (address, original hex) that identify the snapshot.
+LJ_FEED = 'F32151FF1A13CB7F2004772B18F6E67F772254FFFBC9'
 GAMES = {
     'terrahawks': dict(
         title='Terrahawks (1984)(CRL Group)',
         sites=[(0xB917, '323800', 'togw'), (0xB91A, '3A0010', 'r'), (0xB930, '320010', 'w'),
                (0xB941, '12320010', 'w6'), (0xB945, '323800', 'togw')],
         tick=(0xAE0F, 0xB911),
+        # M2: the title and menu speech is BASIC s$ (lines 565-3000), spoken by the ROM path.
+        rompath=dict(basic=True, init=True, flags=0x02),
         # The BASIC (line 500) sets 0xFF03, the speech flag, only when PEEK 65367 <> 62: on a machine whose uSpeech
         # moved RAMTOP. The phrase routine 0x9449 tests it: LD A,(FF03) -> LD A,1 (speech builds only).
         enable=[(0x944B, '3A03FF', '3E0100')]),
@@ -58,6 +69,18 @@ GAMES = {
                (0xA419, '320030', 'p0'), (0xA41C, '320010', 'w'), (0xA41F, '323800', 'togw'),
                (0x7668, '3A3800', 'togr'), (0x766B, '3A0010', 'r'), (0x766E, '323800', 'togw')],
         tick=(0xAAAC, 0xA400)),
+    'lunar_jetman': dict(
+        title='Lunar Jetman (1983)(Ultimate Play The Game)[a]',
+        sites=[], proof=[(0xB9C0, LJ_FEED)],
+        rompath=dict(basic=False, init=True, flags=0x02)),
+    'lunar_rescue': dict(
+        title='Lunar Rescue (1983)(Lyversoft)',
+        sites=[], proof=[(0xD6D8, '21EBD61151FF06097E12231B10FAEB2254FFC9')],
+        rompath=dict(basic=False, init=True, flags=0x02)),
+    'lunar_jetman_a2': dict(
+        title='Lunar Jetman (1983)(Ultimate Play The Game)[a2]',
+        sites=[], proof=[(0xB9BC, LJ_FEED)],
+        rompath=dict(basic=False, init=True, flags=0x02)),
 }
 STUB_OF = {'w': 'st_w', 'w6': 'st_w6', 'r': 'st_r', 'p0': 'st_p0', 'p1': 'st_p1', 'togw': 'st_togw',
            'togr': 'st_togr', 'r39': 'st_r39'}
@@ -98,8 +121,9 @@ def steps():
     return round(256 * SPB_RATE / out), round(256 * SPB_HI_RATE / out)
 
 
-def module_page(tag, enabled=True):
-    """The module's bank (page MODP, then page MODP + 1, free), configured: the expected bank tag, on / off."""
+def module_page(tag, enabled=True, rompath=None):
+    """The module's bank (page MODP, then page MODP + 1, free), configured: the expected bank tag, on / off, the
+    Currah ROM path (GAMES rompath dict or None)."""
     h = profile()
     mod = bytearray(bytes.fromhex(h['module']))
     rom = zt.rom48()
@@ -109,6 +133,8 @@ def module_page(tag, enabled=True):
         mod[sym(name)] = v
     t = sym('cfg_tag')
     mod[t:t + 14] = tag
+    if rompath:
+        mod[sym('cfg_rp')] = 1 | (2 if rompath.get('basic') else 0)
     if mod[2:6] != b'SPK1':
         raise ValueError('speech module: config block moved')
     return bytes(mod) + bytes(16384 - len(mod))
@@ -126,9 +152,12 @@ def find_game(snap):
     """-> GAMES key whose every site (and tick site) holds its original bytes in the snapshot, or None."""
     ram = sd._ram(snap)
     for key, g in GAMES.items():
-        ok = all(ram[a:a + len(o) // 2] == bytes.fromhex(o) for a, o, _ in g['sites'] + g.get('enable', []))
-        t, n = g['tick']
-        if ok and ram[t:t + 3] == b'\xCD' + n.to_bytes(2, 'little'):
+        ok = all(ram[a:a + len(o) // 2] == bytes.fromhex(o) for a, o, *_ in g['sites'] + g.get('enable', [])
+                 + g.get('proof', []))
+        if 'tick' in g:
+            t, n = g['tick']
+            ok = ok and ram[t:t + 3] == b'\xCD' + n.to_bytes(2, 'little')
+        if ok and (g['sites'] or g.get('proof')):
             return key
     return None
 
@@ -167,14 +196,20 @@ def patch_game(snap, key):
         if ram[a:a + len(o) // 2] != bytes.fromhex(o):
             raise ValueError('%s: 0x%04X is not %s' % (g['title'], a, o))
         _poke(snap, a, bytes.fromhex(new))
+    for a, o in g.get('proof', ()):
+        if ram[a:a + len(o) // 2] != bytes.fromhex(o):
+            raise ValueError('%s: 0x%04X is not %s' % (g['title'], a, o))
+    if 'tick' not in g:
+        return list(g['sites']), b''
     t, n = g['tick']
     tramp = b'\xCD' + sym('st_tick').to_bytes(2, 'little') + b'\xC3' + n.to_bytes(2, 'little')
     _poke(snap, t, b'\xCD' + TRAMP.to_bytes(2, 'little'))
     return list(g['sites']), tramp
 
 
-def hi_image(hi, tramp):
-    """Alt ROM image 1's high 8K with the speech stubs and the tick trampoline."""
+def hi_image(hi, tramp, irq=False):
+    """Alt ROM image 1's high 8K with the speech stubs, the tick trampoline and (irq) the ROM path's IM 1
+    trampoline."""
     h = profile()
     img = bytearray(hi)
     stubs = bytes.fromhex(h['stubs'])
@@ -184,6 +219,20 @@ def hi_image(hi, tramp):
         raise ValueError('the speech stubs\' place 0x%04X-0x%04X is not free in the alt ROM' % (STUB_LO, STUB_HI))
     img[STUB_LO - 0x2000:STUB_LO - 0x2000 + len(stubs)] = stubs
     img[TRAMP - 0x2000:TRAMP - 0x2000 + len(tramp)] = tramp
+    if irq:
+        t = b'\xCD' + sym('st_irq').to_bytes(2, 'little') + b'\xC3' + IRQ_ORIG[1:]
+        if len(tramp) > IRQ_TRAMP - TRAMP or IRQ_TRAMP + len(t) > STUB_HI:
+            raise ValueError('speech: the IM 1 trampoline does not fit')
+        img[IRQ_TRAMP - 0x2000:IRQ_TRAMP - 0x2000 + len(t)] = t
+    return bytes(img)
+
+
+def lo_image(low):
+    """Alt ROM image 1's low 8K with the IM 1 routine's CALL KEYBOARD -> CALL the ROM path's trampoline."""
+    img = bytearray(low)
+    if bytes(img[IRQ_SITE:IRQ_SITE + 3]) != IRQ_ORIG:
+        raise ValueError('speech: the alt ROM differs at 0x%04X' % IRQ_SITE)
+    img[IRQ_SITE:IRQ_SITE + 3] = b'\xCD' + IRQ_TRAMP.to_bytes(2, 'little')
     return bytes(img)
 
 
@@ -191,15 +240,16 @@ class SpeechPatch(sd.SdPatch):
     """The SD save build + speech: the engine, the bank and the game's Currah direct sites. enabled=False: the
     engine is off (negative control: as if no unit were fitted). tag: the bank tag the module expects (default the
     bank's own; another = the wrong-bank control)."""
-    name = 'SD save + speech (Currah uSpeech direct)'
+    name = 'SD save + speech (Currah uSpeech)'
 
-    def __init__(self, bank, name='SAVES.TAP', enabled=True, tag=None, game=None):
+    def __init__(self, bank, name='SAVES.TAP', enabled=True, tag=None, game=None, rompath=None):
         super().__init__(name)
         self.bank = bank
         self.hdr = read_bank(bank)
         self.tag = tag if tag is not None else self.hdr['tag']
         self.enabled = enabled
         self.game = game
+        self.rompath = rompath          # --rompath with --direct: a ROM-path program without a GAMES entry
 
     def apply(self, snap):
         if snap.is128:
@@ -213,20 +263,28 @@ class SpeechPatch(sd.SdPatch):
                 raise ValueError('speech: no GAMES entry matches this snapshot (python -m nexclash.speech scan)')
             self.game = key
             self.sites, tramp = patch_game(snap, key)
-        self.page = hi_image(self.page, tramp)
+            self.rompath = GAMES[key].get('rompath')
+        self.page = hi_image(self.page, tramp, bool(self.rompath))
+        if self.rompath and self.rompath.get('init'):
+            _poke(snap, WS_HEAD, bytes([0, 0, 0]) + WS_HEAD.to_bytes(2, 'little')
+                  + bytes([0, self.rompath.get('flags', 0x02)]))
+        if self.rompath:
+            pg, low = self.altrom_low
+            self.altrom_low = (pg, lo_image(low))
+            self.extra_banks[pg // 2] = self.altrom_low[1] + bytes(8192)
         self.extra_banks[sd.ALT_HI_PAGE // 2] = self.page + bytes(8192)
         for b in list(bank_banks(self.bank)) + [MOD_BANK]:
             if b in self.extra_banks or b in snap.banks:
                 raise ValueError('speech: bank %d is already used' % b)
-        self.extra_banks[MOD_BANK] = module_page(self.tag, self.enabled)
+        self.extra_banks[MOD_BANK] = module_page(self.tag, self.enabled, self.rompath)
         self.extra_banks.update(bank_banks(self.bank))
 
 
-def build(z80, out, bank=None, enabled=True, tag=None, game=None, quiet=True):
+def build(z80, out, bank=None, enabled=True, tag=None, game=None, quiet=True, rompath=None):
     """A speech .nex: z80tonex.convert with SpeechPatch, then the automap-off preamble (as sdsave.build)."""
     with open(bank or OWN_BANK, 'rb') as f:
         data = f.read()
-    p = SpeechPatch(data, sd.tape_name(z80), enabled, tag, game)
+    p = SpeechPatch(data, sd.tape_name(z80), enabled, tag, game, rompath)
     r = zt.convert(str(z80), str(out), None, patch=p, quiet=quiet)
     with open(out, 'rb') as f:
         done = zt.automap_off(f.read())
@@ -245,6 +303,8 @@ def main(argv=None):
     b.add_argument('--off', action='store_true', help='engine off (negative control)')
     b.add_argument('--direct', action='store_true', help='the program calls the stubs itself (no GAMES sites)')
     b.add_argument('--tag', help='expect this bank tag (another than the bank\'s = wrong-bank control)')
+    b.add_argument('--rompath', action='store_true', help='with --direct: also the Currah ROM path (BASIC s$, '
+                   'keys and the 0xFF51 buffer; workspace set up at the first interrupt)')
     s = sub.add_parser('scan', help='list the uSpeech access instructions in a .z80')
     s.add_argument('z80')
     a = ap.parse_args(argv)
@@ -255,9 +315,15 @@ def main(argv=None):
         print('GAMES entry:', find_game(snap))
         return 0
     tag = a.tag.encode('ascii')[:14].ljust(14, b'\0') if a.tag else None
-    p, _ = build(a.z80, a.out, a.bank, not a.off, tag, 'direct' if a.direct else None)
-    what = 'direct (calls the stubs)' if p.game == 'direct' else '%s, %d sites + tick 0x%04X' % (
-        GAMES[p.game]['title'], len(p.sites), GAMES[p.game]['tick'][0])
+    rp = dict(basic=True, init=True, flags=0x02) if a.rompath else None
+    p, _ = build(a.z80, a.out, a.bank, not a.off, tag, 'direct' if a.direct else None, rompath=rp)
+    if p.game == 'direct':
+        what = 'direct (calls the stubs)'
+    else:
+        g = GAMES[p.game]
+        what = '%s, %d sites%s' % (g['title'], len(p.sites), ' + tick 0x%04X' % g['tick'][0] if 'tick' in g else '')
+    if p.rompath:
+        what += ', Currah ROM path (%s)' % ', '.join(k for k in ('basic', 'init') if p.rompath.get(k))
     print('%s: %s, bank %s (%d pages), engine %s' % (a.out, what, p.hdr['tag'].rstrip(b'\0').decode(),
                                                      p.hdr['pages'], 'on' if p.enabled else 'OFF'))
     return 0
