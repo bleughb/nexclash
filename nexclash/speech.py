@@ -304,10 +304,12 @@ def main(argv=None):
     b.add_argument('--direct', action='store_true', help='the program calls the stubs itself (no GAMES sites)')
     b.add_argument('--tag', help='expect this bank tag (another than the bank\'s = wrong-bank control)')
     b.add_argument('--rompath', action='store_true', help='with --direct: also the Currah ROM path (BASIC s$, '
-                   'keys and the 0xFF51 buffer; workspace set up at the first interrupt)')
+                   'keys and the 0xFF51 buffer; the workspace is set up in the build)')
     s = sub.add_parser('scan', help='list the uSpeech access instructions in a .z80')
     s.add_argument('z80')
     a = ap.parse_args(argv)
+    if a.cmd == 'build' and a.rompath and not a.direct:
+        ap.error('--rompath goes with --direct: a game in GAMES has its own ROM-path setting')
     if a.cmd == 'scan':
         snap = zt.Z80Snapshot(a.z80)
         for addr, kind in scan(snap):
