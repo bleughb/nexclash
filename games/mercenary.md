@@ -91,7 +91,7 @@ Stage: B2 PASS (2026-12-23), beta. The three earlier failures were toolkit gaps,
 ## Lessons
 - [none: the survey ran as designed; three checks timed out waiting (540 s each) while the second survey ran, no attempt counted] failed: none
 - [none: the survey's own steps only] worked: none new
-- [tool nexclash/divergence.py] failed (B2): a hook that borrows the game's own copy, interrupts inside hooks and variables in the screen's memory were called hook faults; the check follows all three now. A game with variables under 0x5B00 needs the `- Screen compared:` line.
+- [local: the tool side is on main already (#787)] failed (B2): a hook that borrows the game's own copy, interrupts inside hooks and variables in the screen's memory were called hook faults; the check follows all three now. A game with variables under 0x5B00 needs the `- Screen compared:` line.
 - [kb lesson.one-instruction-hook-site] failed: the copy (LD A,14 / LD HL,0xB3E6) and the clear (LD A,2 / LD (0xCC72),A) first hooked as 5-byte sites; the replay entered each once at its second instruction (an interrupt return between them). Now one instruction a site.
 - [kb lesson.line-truth-from-original-writes] worked: the line truth is the original's own buffer writes with the mask in E (set, clear or dotted alike): 1,751,125 line pixels over 20,000 frames.
 - [kb lesson.line-colour-follows-room-paper] worked: underground the line colour is the room's PAPER (0x462D), so a dark room stays dark; bright magenta maps to 0xE7.
