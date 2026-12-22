@@ -145,7 +145,7 @@ def locate(scr, others, at, reach=32):
 
 def frames_sheet(z80, source, out, n=12):
     """N moments of the source (_shots(); a schedule: from the end of its start keys) with their frame numbers and a pixel scale, to point at the player. -> [frames]"""
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
     from .simrun import rzx_frames
     if isinstance(source, list):
         first = source[-(PLAY + 700) // 60][0] if len(source) >= (PLAY + 700) // 60 else 0
@@ -154,7 +154,7 @@ def frames_sheet(z80, source, out, n=12):
         total = min(rzx_frames(source)[0], EARLY)
         want = [max(1, total // (n + 1)) * (k + 1) for k in range(n)]
     shots = sorted(_shots(z80, source, want).items())
-    w, h, font = 2 * 256 + 40, 2 * 192 + 44, ImageFont.load_default(14)
+    w, h, font = 2 * 256 + 40, 2 * 192 + 44, _font(14)
     im = Image.new('RGB', (3 * w, (len(shots) + 2) // 3 * h), (28, 28, 28))
     d = ImageDraw.Draw(im)
     for k, (f, scr) in enumerate(shots):
@@ -232,19 +232,29 @@ def picture(scr, body=None, light=(), colour=None):
     return bytes(looksbs.draw_layer(pic, layer))
 
 
+def _font(size, fonts=None):
+    """Pillow's own font at a size; before Pillow 10.1 it has one size only and takes none (requirements.txt allows 9)."""
+    if fonts is None:
+        from PIL import ImageFont as fonts
+    try:
+        return fonts.load_default(size)
+    except TypeError:
+        return fonts.load_default()
+
+
 def draw(scr, box, body, light, offered, out):
     """Write the sheet: the original first, then one tile a colour, numbered."""
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
     w, h = CROP
     cx, cy = (box[0] + box[2]) // 2, (box[1] + box[3]) // 2
     x0, y0 = max(0, min(256 - w, cx - w // 2)), max(0, min(192 - h, cy - h // 2))
-    big, small = ImageFont.load_default(20), ImageFont.load_default(15)
+    big, small = _font(20), _font(15)
     tiles = [('The original', '', picture(scr))]
     tiles += [('%d  %s' % (c['n'], c['name']), c['why'], picture(scr, body, light, (c['ink'], c['bright']))) for c in offered]
     tw, th, top = w * ZOOM + 12, h * ZOOM + 40, 44
     im = Image.new('RGB', (COLS * tw + 12, top + (len(tiles) + COLS - 1) // COLS * th), (28, 28, 28))
     d = ImageDraw.Draw(im)
-    d.text((12, 11), 'Which colour for the player? 1 is used if you do not say. (A sketch, not a build.)', fill='white', font=big)
+    d.text((12, 11), 'Which colour for the player? Answer like "player colour %d". 1 is used if you do not say. (A sketch, not a build.)' % min(3, len(offered)), fill='white', font=big)
     for k, (title, why, pic) in enumerate(tiles):
         x, y = 12 + k % COLS * tw, top + k // COLS * th
         d.text((x, y), title, fill='white', font=big)
@@ -411,6 +421,24 @@ def selfcheck():
          and b[0][:3] == [(155, 159, {'N'}), (190, 194, {'Y'}), (195, 239, {'I'})] and schedule('none: in play', '')[0][0] == (0, 44, {'K:LEFT'})
          and schedule('5-9:SPACE', 'Q')[0][:2] == [(5, 9, {'SPACE'}), (10, 54, {'Q'})], 'the keys schedule: %r %r' % (a[0][:4], b[0][:3]))
     want([bool(schedule(t, '')[0]) for t in ('', None, 'none detected', 'press start')] == [False] * 4, 'unknown start keys were taken')
+    class Old:                                      # Pillow 9: no size
+        @staticmethod
+        def load_default():
+            return 'old'
+
+    class New:
+        @staticmethod
+        def load_default(size=None):
+            return size
+    want((_font(20, Old), _font(20, New)) == ('old', 20), 'the font of an older Pillow')
+    real = globals()['_font']
+    with tempfile.TemporaryDirectory() as tmp:      # and the whole sheet with that font
+        globals()['_font'] = lambda size: real(size, type('F', (), {'load_default': staticmethod(lambda: __import__('PIL.ImageFont').ImageFont.load_default())}))
+        try:
+            draw(scr, box, body, light, choices(scr, box), os.path.join(tmp, 'x.png'))
+            want(os.path.getsize(os.path.join(tmp, 'x.png')) > 500, 'no sheet with an older Pillow\'s font')
+        finally:
+            globals()['_font'] = real
     with tempfile.TemporaryDirectory() as tmp:
         p, why = make(note + '- Player colour: game ink 6, bright 1: the record at 0x9000\n', 'z', lambda k: ('r', None), tmp, lambda *a: (scr, others))
         want(why is None and os.path.getsize(p) > 500 and [x['name'] for x in offered(tmp)][:2] == ['dark white', 'bright yellow'], 'no sheet: %s' % why)

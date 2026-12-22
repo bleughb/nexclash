@@ -100,8 +100,16 @@ def asked(answer, offered=()):
 
 
 def unclear(answer, offered=()):
-    """The words about the player's colour that name no one colour (`player red or yellow`, `player colour 9`), or None."""
+    """The words that may be about the player's colour but name no one colour (`player red or yellow`, `player colour 9`), or could
+    be a default's number as well (`3` alone, `colour 3`), or None."""
     import re
+    text = re.sub(r'^\s*\d{4}-\d\d-\d\d\W*', '', answer or '').strip()
+    lone = re.match(r'(?i)(?:(?:number|option|no\.?)\s*)?#?\d+\W*$', text)
+    if lone:
+        return text
+    loose = re.search(r"(?i)(?<!player )(?<!player's )\bcolou?r\s+#?\d+\b", text)
+    if loose:
+        return loose.group(0)
     if asked(answer, offered):
         return None
     return next((w.strip() for worded, w in _said(answer) if worded and w.strip() and not re.match(r'(?i)\W*default', w)
@@ -142,7 +150,9 @@ def selfcheck():
                                     'the player in dark red please', 'player colour 9', 'player not red', 'player red or yellow', 'player ink 5, bright 0')] ==
          [None, (2, 1), None, (6, 1), (6, 1), (2, 0), None, None, None, (5, 0)], 'the player\'s colour in an answer read wrong')
     want([bool(unclear(t, sheet)) for t in ('defaults', 'player colour 3', 'player colour default', 'player 2 is a sprite too', 'player red or yellow',
-                                            'player colour 9', 'player not red')] == [False] * 4 + [True] * 3 and asked('player 2 is a sprite too', sheet) is None,
+                                            'player colour 9', 'player not red',
+                                            '3', '2026-12-22, 3.', 'colour 3', '2026-12-22, defaults, change 3', "the player's colour 2", '2026-12-22, player colour 3')]
+         == [False] * 4 + [True] * 6 + [False] * 3 and asked('player 2 is a sprite too', sheet) is None,
          'an unclear colour for the player not said, or a clear answer called unclear')
     want(name((7, 0)) == 'dark white' and read_colour(name((6, 1))) == (6, 1) and read_colour('yellow') == (6, 0), 'a colour\'s name read wrong')
     want(NEXT8 >> 5 == 5 and (NEXT8 >> 2) & 7 == 5 and NEXT8 & 3 == 2 and DARK_WHITE == 7, 'dark white values wrong')
