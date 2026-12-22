@@ -53,10 +53,9 @@ def setting(notes):
     return None, ''
 
 
-def wanted(notes):
-    """The (ink, bright) the default build's player must be in: the colour chosen for this game, else dark white. None: the
+def wanted(got):
+    """got: setting()'s first value. -> the (ink, bright) the default build's player must be in: the colour chosen for this game, else dark white. None: the
     notes settle it another way (the game's own colour on evidence, or no player figure)."""
-    got = setting(notes)[0]
     if isinstance(got, tuple) and got[0] == 'chosen':
         return got[1:]
     return (DARK_WHITE, 0) if got in (None, 'dark white') else None
@@ -80,7 +79,7 @@ def selfcheck():
          'a chosen colour not read')
     want(all(setting(pick % x)[0] is None for x in ((8, 'owner, 2026-01-02, "yes"'), (6, 'owner, "yes"'), (6, 'owner, 2026-13-02, "yes"'),
                                                     (6, 'owner, 2026-01-02, yes'), (6, ''))), 'a choice with no colour, date or words was read')
-    want([wanted(x) for x in ('', '- Player colour: dark white', pick % (6, 'owner, 2026-01-02, "yes"'), '- Player colour: none: a cursor is no figure',
+    want([wanted(setting(x)[0]) for x in ('', '- Player colour: dark white', pick % (6, 'owner, 2026-01-02, "yes"'), '- Player colour: none: a cursor is no figure',
                               '- Player colour: game ink 5, bright 1: the hero record at 0x9000')] == [(7, 0), (7, 0), (6, 1), None, None],
          'the wanted colour wrong')
     want(NEXT8 >> 5 == 5 and (NEXT8 >> 2) & 7 == 5 and NEXT8 & 3 == 2 and DARK_WHITE == 7, 'dark white values wrong')

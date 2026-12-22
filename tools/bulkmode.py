@@ -1293,18 +1293,6 @@ class Items(dict):
         return {k: t for k, t in sorted(self.unsure.items()) if not self.get(k) and k not in na}
 
 
-def outline_setting(notes):
-    """The notes' `- Figure outline:` line (nexclash/figoutline.setting()). -> (kind or None, evidence or problem)"""
-    from nexclash import figoutline
-    return figoutline.setting(notes or '')
-
-
-def player_colour_setting(notes):
-    """The notes' `- Player colour:` line (nexclash/playercolour.setting()). -> (setting or None, evidence or problem)"""
-    from nexclash import playercolour
-    return playercolour.setting(notes or '')
-
-
 def presence_faults(shots, rims, notes):
     """The two defaults a new build must show (owner, 2026-12-22): an outline when the sprites are single colour, and the main player
     in the colour chosen for this game (playercolour.wanted(): dark white with no choice recorded). rims: how each figure's outline
@@ -1313,13 +1301,14 @@ def presence_faults(shots, rims, notes):
     read is A1's and B2's to refuse (tools/trialchecks.py figure_lines_problem()), here it only leaves the item not judged. Which
     figure is the player is not known, so its colour is never a fault: a figure in it is noted, for the pictures to confirm; none
     is not judged."""
-    from nexclash import looksbs, playercolour
+    from nexclash import figoutline, looksbs, playercolour
+    notes = notes or ''
     c, said, unsure = [], [], {}
     figs = [p for s in shots for p in _front_parts(s.get('layer') or {}) if len(p) >= FIG_MIN]
     if not figs:
         return c, said, unsure
     many = lambda p: {k for k, n in _tally(p).items() if n >= MAIN_SHARE * len(p)}
-    kind, why = outline_setting(notes)
+    kind, why = figoutline.setting(notes)
     single = all(len(many(p)) <= 2 for p in figs)                   # one colour and the graphic's own lines
     if kind == 'none' and len(why.split()) < 3 or kind is None and why:
         unsure['c'] = why if kind is None else '`- Figure outline: none` gives no evidence'
@@ -1329,8 +1318,8 @@ def presence_faults(shots, rims, notes):
                      'say `- Figure outline: none: <evidence>`' % rims['none'])
         else:
             unsure['c'] = 'whether the single-colour sprites have their outline (no figure shows it clearly)'
-    own, why = player_colour_setting(notes)
-    must = playercolour.wanted(notes)
+    own, why = playercolour.setting(notes)
+    must = playercolour.wanted(own)
     if why and own is None:
         unsure['f'] = why
     elif must:
@@ -1412,7 +1401,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     settled, bare, used = {}, [], set()
     kept, words, kwhy = colours_kept_setting(notes_text)
     from nexclash import looksbs, playercolour
-    pick = playercolour.wanted(notes_text)
+    pick = playercolour.wanted(playercolour.setting(notes_text)[0])
     chosen = looksbs.STD[pick[0] + 8 * pick[1]] if pick else None
     if kwhy:
         items['f'].append(kwhy)
