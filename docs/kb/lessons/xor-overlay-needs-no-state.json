@@ -29,7 +29,7 @@
   },
   {
    "game": "games/sir_fred.md",
-   "text": "A list keyed by (place, rows, image bytes) toggled by each side of a shared XOR mover stays exact over 2000 frames of sprite-layer compares; 3258 redraws cancel, 9 erases of unshown keys appear.",
+   "text": "A list keyed by (place, rows, image bytes) toggled by each side of a shared XOR mover stays exact over 20000 frames of sprite-layer compares; 3258 redraws cancel, 9 erases of unshown keys appear.",
    "quote": "each side is keyed by (place, rows, image bytes)",
    "shown_on": "analysis"
   }

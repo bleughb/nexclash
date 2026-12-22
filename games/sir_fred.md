@@ -133,3 +133,4 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - 2026-12-21 B1 (bulk): engine sir_fred: mover hook 0x8017 (every XOR figure a sprite) and room-clear hook 0x73F7; outline option; quick window verified, 7 of 7 negative controls caught.
 - 2026-12-21 B2 (bulk): printer buffer, draw-order depth, R, the game's own stack, hook pages as hook code; parked on the look after 2 counted attempts.
 - 2026-12-21 stage B2 (unparked by the owner: outline per colour cell, the mover body at 28 MHz in a pace window (0.973 to 1.002), mask_holes per figure colour): 2 user rounds, 1 retry (toolkit-gap), survey skipped: bulk beta; the look is agent-judged.
+- 2026-12-22 stage B2 (hardware result fixed: fixed colours, 1-pixel outline, gaps see-through; paintable; beta 1.1): 1 user round, survey skipped: redo after a hardware test; the A0 survey stands.
