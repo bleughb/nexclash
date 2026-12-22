@@ -2187,7 +2187,8 @@ def _a0_controls(ctx):
 FILE_KEY = 'File to process'              # notes: `- File to process: <file in the given folder>: <content reason>` (a substitute)
 PROOF_KEY = 'Recording proof'             # notes, written by the runner: the chunk count of a kept recording
 DROP_KEY = 'Recording dropped'            # notes, written by the runner: why a recording was dropped
-FILE_EXTS = ('.z80', '.sna', '.szx', '.tap', '.tzx')
+FILE_EXTS = ('.z80', '.sna', '.szx', '.tap', '.tzx', '.pzx', '.csw', '.sp', '.slt', '.trd', '.scl', '.fdi', '.udi', '.dsk', '.mgt', '.img',
+             '.opd', '.mdr', '.zip', '.gz')
 CONTENT_REASON = re.compile(r'(?i)\b(?:chunks?|bytes?|blocks?|md5|sha-?\d*|crc\d*|code|ram|loads?)\b')
 REC_PROOF_STEP = ('a person\'s recording holds the file to process, by content (`%s -m nexclash.recproof FILE RECORDING`: 256-byte chunks '
                   'of the file in the recording\'s start RAM); not proved: the recording is dropped, the machine plays the file to '
@@ -2195,11 +2196,16 @@ REC_PROOF_STEP = ('a person\'s recording holds the file to process, by content (
 
 
 def _tape_snap(ctx):
-    """The snapshot the machine route loads from a tape file to process (nexclash/tape2snap.py)."""
+    """The snapshot the machine route makes from a file to process of another type (`nexclash.py load`)."""
     return os.path.join(ctx['rundir'], 'discover', 'start.z80')
 
 
 def _is_tape(path):
+    """A file the survey cannot read as it is: a tape, a disk, an archive ... (nexclash/formats.py, by content)."""
+    sys.path.insert(0, ROOT)
+    from nexclash.formats import advice
+    if advice(path):
+        return True
     try:
         head = open(path, 'rb').read(8)
     except OSError:
@@ -2282,7 +2288,7 @@ def other_file_line(clean, rzx, snapshot, ran=None):
 
 def drop_recording(ctx, why, ran=None):
     """The person's recording is not of the file to process: it is set aside (kept on disk, named in RUN.json `rzx_dropped`),
-    the snapshot becomes the file to process (a tape: the snapshot tape2snap makes from it), and A0 runs again on the machine
+    the snapshot becomes the file to process (another file type: the snapshot `nexclash.py load` makes from it), and A0 runs again on the machine
     route. Results the dropped recording made (the survey, discover/aim.*) are renamed *.dropped, never deleted."""
     run = ctx['run']
     path = _a0_file(ctx)[0]
@@ -2435,8 +2441,8 @@ def a0(ctx):
     if why_file or dropped:                       # the file to process needs naming, or another file is worth a look: nothing else runs
         return steps + [proof] + ([Step(REC_PROOF_STEP, fn=lambda _: dropped)] if dropped else [])
     if tape:
-        steps.append(Step('%s -m nexclash.tape2snap <TAPE> -o <FOLDER>/discover/start.z80   (the file to process is a tape: the machine '
-                          'route loads it to a snapshot)' % PY, argv=['-m', 'nexclash.tape2snap', tape, '-o', snap], once=True))
+        steps.append(Step('%s nexclash.py load <FILE> -o <FOLDER>/discover/start.z80   (the file to process is a tape, disk or other type: the '
+                          'machine route makes a snapshot of it)' % PY, argv=['nexclash.py', 'load', tape, '-o', snap], once=True))
     if not ctx['run'].get('rzx'):                 # no recording: the machine plays the snapshot (bounded; played_by machine)
         rzx = _machine_rzx(ctx)
         steps.append(Step('%s -m nexclash.discover record <SNAPSHOT> -o <FOLDER>/discover/machine.rzx --minutes 8 --budget 200000   '
@@ -3082,8 +3088,13 @@ def _b2_divergence(ctx, check=None):
         hz = divergence.horizon_line(B2_VERIFY_FRAMES, simrun_frames(rzx)) if rzx and os.path.exists(rzx) else None
     except Exception:           # noqa: BLE001 - the horizon is a printed line only
         hz = None
-    head = '# divergence inputs: build %s; start %s; keys %s; pass 0x%04X; window from the first pass' % (
-        os.path.basename(nexes[0]), start or '-', keys or '-', at)      # a report from before the window moved is made again
+    ranges, wrong = divergence.declared(_notes(ctx))      # the notes' `- Build's own bytes:` lines: left out of the comparison, watched
+    if wrong:
+        return 'the notes\' `%s` line: %s (docs/BULK.md)' % (divergence.OWN_KEY, '; '.join(wrong))
+    for r in ranges:
+        ctx.setdefault('report', []).append('BUILD\'S OWN BYTES (not compared by the divergence check; say it in the PR): %s' % r)
+    head = '# divergence inputs: build %s; start %s; keys %s; pass 0x%04X; window from the first pass%s' % (
+        os.path.basename(nexes[0]), start or '-', keys or '-', at, ''.join('; own bytes %s' % r for r in ranges))      # a report from before the window moved is made again
     res = None
     if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
         kept = open(out, encoding='utf-8').read().rstrip().split('\n')
@@ -3095,7 +3106,8 @@ def _b2_divergence(ctx, check=None):
                 res = None
     if res is None:
         try:
-            res = (check or divergence.run)(build_snapshot(ctx), nexes[0], at, start, keys.split(',') if keys else None)
+            res = (check or divergence.run)(build_snapshot(ctx), nexes[0], at, start, keys.split(',') if keys else None,
+                                            **({'ranges': ranges} if ranges else {}))
         except pacerun.Refused as e:
             print('Divergence: not run: %s' % e)
             return None
@@ -7572,6 +7584,25 @@ def selfcheck_path():
             globals()['DIVERGENCE_GATING'] = False
         want(got and not isinstance(got, Fault) and 'not proven' in got, 'B2 divergence: with gating on, an unproven divergence did not '
              'stop uncounted (single mode) (%r)' % (got,))
+        os.remove(dv)
+        # the notes' own bytes: passed on, in the report and in DIVERGENCE.txt's head (another line: measured again); a wrong line
+        # stops uncounted before anything runs
+        own_ = '- Build\'s own bytes: 0x9320-0x9327: written by 0x8300-0x8327; read by 0x8300-0x8327: the cell composer, graphics blanked\n'
+        was_, seen_ = open(notes, encoding='utf-8').read(), []
+
+        def own_div(z80, nex, at, start, keys, ranges=()):
+            seen_.append([str(r) for r in ranges])
+            return dict(fake_div('PASS', 'timing', 0.99)(z80, nex, at, start, keys))
+        lk['report'], got = [], []
+        for t_ in (was_ + own_, was_ + own_, was_ + own_.replace('9327', '9326'), was_ + own_.replace('9327', '93FF')):
+            open(notes, 'w', encoding='utf-8').write(t_)
+            with contextlib.redirect_stdout(io.StringIO()):
+                got.append(_b2_divergence(lk, own_div))
+        want(got[:3] == [None] * 3 and len(seen_) == 2 and seen_[0][0].startswith('0x9320-0x9327: written') and '0x9326' in seen_[1][0]
+             and got[3] and not isinstance(got[3], Fault) and 'at most 64' in got[3] and len(lk['report']) == 3
+             and all('BUILD\'S OWN BYTES' in x and 'graphics blanked' in x for x in lk['report'])
+             and 'own bytes 0x9320-0x9326' in open(dv, encoding='utf-8').read(), 'B2 divergence: the build\'s own bytes: %r %r %r' % (got, seen_, lk['report']))
+        open(notes, 'w', encoding='utf-8').write(was_)
         os.remove(dv)
         # no pass in the window: said in the report, never a pass; a kept report from before the window started at the first pass
         # (its head names no window) is made again, a new one is kept
