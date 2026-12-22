@@ -322,7 +322,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Marsport (48K) (marsport): `marsport.nex` a710a170739ab6d81e75b6d40909547e, `marsport_sprites.nex` a4a0bca07281dbb194a950ff6e40ac49; verified never
 - Mikie (48K) (mikie): `mikie.nex` 6b3e4b8f38e00039800e50fbce5723e3, `mikie_sprites.nex` 77b677a53dec4d8eaf7ba652ba1b5140; verified 2026-12-21
 - Nebulus (48K) (nebulus): `nebulus.nex` 7b4464d1e42aa0106d044e4333da7952, `nebulus_sprites.nex` 39cd9d980d7e1542e790f38b4753a2f3; verified never
-- Pogo (48K) (pogo): `pogo.nex` b4e07dae7fae259bf8a6a1675a164492, `pogo_sprites.nex` 327b20f34e63d9b55cb7b28087ee9210; verified never
+- Pogo (48K) (pogo): `pogo.nex` b4e07dae7fae259bf8a6a1675a164492, `pogo_sprites.nex` b09c95b73620d352e37f0048f87323ff, `pogo_nooutline.nex` 31f307b1593e977bc9df3f7618d2f021, `pogo_seethrough.nex` f911545bd54ce7b0fc8ec14fedfb2f9c, `pogo_gamecolour.nex` d1354f089ce189870a4ab9caca29bd0b; verified never
 - Ranarama (48K) (ranarama): `ranarama.nex` ac70ac074091f76c6468fb868f2ee569, `ranarama_sprites.nex` ddeef6e2d21f006f800d857df2a2b23b; verified 2026-12-20
 - Rex (128K) (rex): `rex.nex` 41095aa97441cd2a6210c22b09deb9b8, `rex_sprites.nex` 36830e0af73034efad7444c3eb497a8d; verified never (player unconfirmed)
 - Soldier of Fortune (1988, 48K) (soldier_of_fortune_1988_firebird): `soldier_of_fortune_1988_firebird.nex` 8c46594f7479d9051a00cd229b9306f2, `soldier_of_fortune_1988_firebird_sprites.nex` 92db4480d48754f9019802a27fbfdeed; verified 2026-12-20 (machine-played)

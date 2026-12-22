@@ -3,16 +3,19 @@
 ;
 ; One routine draws every moving figure: plotter.entry XORs the graphic DE (B rows of C bytes) at byte column H >> 3,
 ; line L. Moves are XOR delta images (one graphic = the old pose XOR the new one), so a figure is the XOR sum of the
-; graphics drawn for it, never one graphic: each figure keeps its own XOR layer. A draw joins the layer of its class
-; (the caller's return address: player, enemy, object, list) whose content box it touches, else starts a new layer.
+; graphics drawn for it, never one graphic: each figure keeps its own XOR layer. A draw joins the layer of its own
+; figure: the class (the caller's return address: player, enemy, object, list) and, for the enemies and the list, the
+; game's own record of it (its address is on the stack at each call: work); no such layer: a new one. A box test in
+; place of the record mixed two enemies that touched, and their sprites stayed behind (owner's hardware test).
 ; A layer is a window of WC x WR bytes (screen bytes, rows), placed at (column - 1, line - 9) when it starts and
 ; moved (content kept, what falls out counted) when a draw does not fit. An empty layer ends its figure.
 ; Each figure: 4 sprites of 16 x 16 (4-bit), a 32 x 32 square 4 pixels left of its first content column and one
-; line above its first content row; ink pixels in the ink of the colour cell under the content's middle (palette
-; offset ink + 8 x BRIGHT), a 1-pixel outline from the shape and the fill inside it, each 4 pixels in the paper of the
-; 8 x 8 colour cell under them (pattern index 8 + paper; option byte v_outl, the shared NXC option `No figure outlines`
-; clears it). Sprites in layer order (a later layer in
-; front). Each layer has two pattern sets used in turn, so a shown sprite's pattern is never rewritten.
+; line above its first content row; body pixels (index 1) in the class's one fixed colour (ccol; never read from the
+; screen), a 1-pixel outline (index 2, OUTLINE: up, down, left and right neighbours only), and a ball (class 2) solid:
+; the pixels inside its rim in the outline colour. v_opt: 0 the default; 1 no outline (`No figure outlines`); 2 the
+; outline alone, so the game's own XOR figure and its cells' colours show inside it (`Original see-through`). Sprites
+; in layer order (a later layer in front). Each layer has two pattern sets used in turn, so a shown sprite's pattern is
+; never rewritten.
 ; The hook does the layer work first, then runs the plotter's own rows (pl_go, a copy whose row loop stays in it).
 ; The level start (screen.clear) hides every sprite and empties every layer. State: Next page SPAGE at slot 6
 ; while a hook runs (the ROM's IM 1 handler never touches slot 6; a graphic the game keeps in slot 6 is read with
@@ -54,7 +57,7 @@ V_CS    EQU ST+16               ; not-address: the square's first window column
 V_NR    EQU ST+17               ; not-address: the square's content rows
 V_DC    EQU ST+18               ; not-address: the draw's column in the window
 V_DR    EQU ST+19               ; not-address: the draw's row in the window
-V_PAP   EQU ST+20               ; not-address: the paper of the layer's colour cell
+V_KEY   EQU ST+20               ; not-address: the draw's figure: its record's low byte (0: the class has one)
 V_WB    EQU ST+21               ; not-address: 2 bytes: a window's address (the window move)
 V_T     EQU ST+23               ; not-address: a byte in the window move
 ORDER   EQU ST+0x20             ; not-address: NLIVE layer numbers, first = back
@@ -69,17 +72,9 @@ V_NZ    EQU ST+26               ; not-address: square rows that can hold a pixel
 V_LO    EQU ST+27               ; not-address: scan: the first and last window rows to read
 V_HIR   EQU ST+28               ; not-address
 V_RB    EQU ST+29               ; not-address: R before the plotter's rows
-V_QL    EQU ST+30               ; not-address: the line of the square's row 0 (wraps)
-V_QC    EQU ST+31               ; not-address: the cell column of the square's first 4 pixels (wraps)
-V_QL2   EQU ST+0x1F0            ; not-address: q_h: the line of the next row
-V_QE    EQU ST+0x1F2            ; not-address: q_h: pixel rows left
-V_QP    EQU ST+0x1F3            ; not-address: 2 bytes: q_h: the next segment's outline bytes (in MB)
 V_SL    EQU ST+0x1F5            ; not-address: the 256-byte pattern slot of the set's first pattern
 V_E0    EQU ST+0x1F6            ; not-address: content rows of patterns 0, 1 and of patterns 2, 3
 V_E1    EQU ST+0x1F7            ; not-address
-MB      EQU ST+0x130            ; not-address: outline bytes, 8 a cell row (band 0 .. 4 from row 0's), cell columns
-                                ; V_QC + 0 .. 4 at +0 .. 4
-QCOL    EQU ST+0x158            ; not-address: those 5 cell columns, clamped to 0 .. 31
 CLRF    EQU ST+0x160            ; not-address: 64 bytes, one a 128-byte pattern (slot x 2 + N6): its bottom rows known
                                 ; clear (0 at start: none known)
 V_W     EQU ST+0x1E4            ; not-address: fill: 4 bytes, this row's figure and ring
@@ -100,11 +95,13 @@ R_BX0   EQU 4                   ; not-address: content box, screen columns and l
 R_BY0   EQU 5                   ; not-address
 R_BX1   EQU 6                   ; not-address
 R_BY1   EQU 7                   ; not-address
-R_PAL   EQU 8                   ; not-address: palette offset (ink + 8 x BRIGHT)
+R_PAL   EQU 8                   ; not-address: palette offset: the class's fixed colour (ink + 8 x BRIGHT)
 R_SET   EQU 9                   ; not-address: pattern set shown (0 / 1)
 R_XL    EQU 10                  ; not-address: sprite X of the square (border included), bit 8 in R_XH
 R_XH    EQU 11                  ; not-address
 R_SY    EQU 12                  ; not-address: sprite Y of the square
+R_KEY   EQU 13                  ; not-address: the figure's record (V_KEY)
+OUTLINE EQU 0x00                ; not-address: the outline's colour (RRRGGGBB, black; one for every figure)
 
 ; R kept (the game reads R): R_ENTRY at each hook's entry pushes the caller's AF and the R read there (both under
 ; save's frame); the hook advances that R by the original's M1s (r_fix); R_EXIT sets R from it, then the caller's AF.
@@ -365,11 +362,9 @@ ctab:   dw SITE_LOCAL_RET_PLAYER_DELTA
         db 4
         dw 0
 
-; (qd and masks live in the alt ROM block: the state page's code is full)
-; qd: pattern A (0 - 3) of the set: its slot selected (V_SL + A >> 1, N6 = A & 1), E content rows from BC (outline
-; bytes from HL in MB, the first row's line in V_QL2), then clear rows only down to what CLRF knows clear; CLRF set.
-qd:     ld (V_QP),hl
-        rrca                    ; bit 0 -> bit 7 (N6), bit 1 -> bit 0
+; qd: pattern A (0 - 3) of the set: its slot selected (V_SL + A >> 1, N6 = A & 1), E content rows from BC, then clear
+; rows only down to what CLRF knows clear; CLRF set.
+qd:     rrca                    ; bit 0 -> bit 7 (N6), bit 1 -> bit 0
         ld d,a
         and 1
         ld hl,V_SL
@@ -398,121 +393,14 @@ qd_1:   ld d,a
         ld (hl),a               ; now rows E up are clear
         jp q_h
 
-; masks: MB from the colour cells of the bands rows 0 .. V_NZ - 1 lie in (lines from V_QL, wrapping: 192 - 223 read
-; as 191, 224 up as 0) and the cell columns V_QC + 0 .. 4 (0xE0 up read as 0, 32 up as 31): each the outline byte of
-; its cell, the pattern index of its paper in both nibbles (TOB; 0 with the option off).
-masks:  ld a,(V_QC)
-        ld hl,QCOL
-        ld b,5
-mk_c:   ld c,a
-        cp 0xE0
-        jr c,mk_1
-        xor a
-mk_1:   cp 32
-        jr c,mk_2
-        ld a,31
-mk_2:   ld (hl),a
-        inc hl
-        ld a,c
-        inc a
-        djnz mk_c
-        ld a,(v_outl)           ; the option off: every outline byte 0
-        or a
-        jr nz,mk_o
-        ld hl,MB
-        ld b,40
-mk_z:   ld (hl),a
-        inc hl
-        djnz mk_z
-        ret
-mk_o:   ld a,(V_QL)             ; bands: ((V_QL & 7) + V_NZ - 1) >> 3 + 1
-        and 7
-        ld c,a
-        ld a,(V_NZ)
-        dec a
-        add a,c
-        rrca
-        rrca
-        rrca
-        and 0x1F
-        inc a
-        ld b,a
-        ld a,(V_QL)
-        and 0xF8
-        ld (V_T),a              ; the band's first line (wraps)
-        ld ix,MB
-        ld d,TOB >> 8
-mk_b:   ld a,(V_T)
-        cp 0xE0
-        jr c,mk_3
-        xor a
-mk_3:   cp 192
-        jr c,mk_4
-        ld a,191
-mk_4:   and 0xF8
-        ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl
-        ld a,h
-        add a,HW_ATTR >> 8
-        ld h,a
-        ld c,l                  ; L is a multiple of 32: a column ORs in
-        ld a,(QCOL+0)
-        or c
-        ld l,a
-        ld e,(hl)
-        ld a,(de)
-        ld (ix+0),a
-        ld a,(QCOL+1)
-        or c
-        ld l,a
-        ld e,(hl)
-        ld a,(de)
-        ld (ix+1),a
-        ld a,(QCOL+2)
-        or c
-        ld l,a
-        ld e,(hl)
-        ld a,(de)
-        ld (ix+2),a
-        ld a,(QCOL+3)
-        or c
-        ld l,a
-        ld e,(hl)
-        ld a,(de)
-        ld (ix+3),a
-        ld a,(QCOL+4)
-        or c
-        ld l,a
-        ld e,(hl)
-        ld a,(de)
-        ld (ix+4),a
-        ld a,(V_T)
-        add a,8
-        ld (V_T),a
-        push de
-        ld de,8
-        add ix,de
-        pop de
-        djnz mk_b
-        ret
-
-; TOB[attribute] = the pattern index of its paper in both nibbles: BRIGHT papers 1 - 6 index 2 - 7 (the palette's
-; BRIGHT colours), the others 8 + paper (bright black is black; bright white, which no Pogo screen shows, as white)
-        ALIGN 256
-TOB:
-x = 0
-        DUP 256
-p = (x >> 3) & 7
-        IF (x & 0x40) && p >= 1 && p <= 6
-        db (p + 1) * 0x11
-        ELSE
-        db (8 + p) * 0x11
-        ENDIF
-x = x + 1
-        EDUP
-v_outl: db 0xFF                 ; the outline option: 0xFF on (default), 0 = `No figure outlines`
+; the colour of each class's figures (palette offset: ink + 8 x BRIGHT), never read from the screen. nexclash/pogo.py
+; CLASS_COL holds the same table; a paint file replaces it.
+ccol:   db 7                    ; class 0: a caller not in the table
+        db 7                    ; 1 the player: dark white
+        db 7                    ; 2 the balls
+        db 2                    ; 3 the object: the snake
+        db 2                    ; 4 the list: the creatures
+v_opt:  db 0                    ; 0 the default, 1 `No figure outlines`, 2 `Original see-through`
 rom_end:
 
 ; ---- the state page's own code (Next page SPAGE, seen at slot 6 while a hook runs; built into the page) ---------
@@ -544,6 +432,19 @@ work:   ld a,(ix+16)            ; C: bytes a row
         ld h,(ix+27)
         call cls
         ld (V_CLS),a
+        ld b,0                  ; the figure: an enemy's or a list entry's record, whose address + 1 the caller has
+        cp 2                    ; pushed (three words up the stack from the return address; four when a list entry is
+        jr z,wk_k               ; put on)
+        cp 4
+        jr nz,wk_o
+        ld a,(ix+26)
+        cp SITE_LOCAL_RET_LIST_ON & 0xFF
+        jr nz,wk_k
+        ld b,(ix+34)
+        jr wk_o
+wk_k:   ld b,(ix+32)
+wk_o:   ld a,b
+        ld (V_KEY),a
         ld e,(ix+14)
         ld d,(ix+15)
         ld a,(V_B)
@@ -672,8 +573,7 @@ wp_e:   pop bc
         pop de
         ret
 
-; find: the layer of the draw's class whose content box touches the draw (first in order), else a new one.
-; -> IY, V_K; carry: no free layer.
+; find: the draw's figure's layer (its class and its record), else a new one. -> IY, V_K; carry: no free layer.
 find:   ld a,(V_N)
         or a
         jr z,fd_new
@@ -685,29 +585,11 @@ fd_l:   ld a,(hl)
         cp (iy+R_CLS)
 neg_find:
         jr nz,fd_n
-        cp 1                    ; the player: one layer, wherever his draws fall (two of his layers stacked would each
-        jr z,fd_ok              ; hold a part that only XORs to him together: look item d)
-        ld a,(V_COL)
-        add a,2
-        cp (iy+R_BX0)
-        jr c,fd_n               ; the draw ends left of the box
-        ld a,(iy+R_BX1)
-        ld c,a
-        ld a,(V_COL)
-        cp c
-        jr z,fd_1
-        jr nc,fd_n              ; the draw starts right of the box
-fd_1:   ld a,(V_Y)
-        ld c,a
-        ld a,(V_B)
-        dec a
-        add a,c
-        cp (iy+R_BY0)
-        jr c,fd_n               ; the draw ends above the box
-        ld a,(iy+R_BY1)
-        cp c
-        jr c,fd_n               ; the box ends above the draw
-fd_ok:  ld a,(hl)
+        ld a,(V_KEY)
+        cp (iy+R_KEY)
+neg_key:
+        jr nz,fd_n
+        ld a,(hl)
         ld (V_K),a
         or a                    ; found: carry clear
         ret
@@ -730,6 +612,8 @@ fd_g:   ld a,c
         ld (iy+R_USED),1
         ld a,(V_CLS)
         ld (iy+R_CLS),a
+        ld a,(V_KEY)
+        ld (iy+R_KEY),a
         ld a,(V_COL)
         dec a
         ld (iy+R_C0),a
@@ -1040,58 +924,14 @@ bx_3:   ld (V_NR),a
         ld (iy+R_SY),a
         ret
 
-; colour: the colour cell under the content's middle -> R_PAL (its ink; the player: his own ink byte, which 0xA92A writes
-; into his cells only after the plot); V_PAP = that cell's paper. BRIGHT is not used (look item f: the bright inks of the
-; cube faces' cells are colours the original does not show at those moments).
-colour: ld a,(iy+R_BX0)
-        add a,(iy+R_BX1)
-        rra
-        and 31
-        ld e,a
-        ld a,(iy+R_BY1)
-        sub (iy+R_BY0)
-        srl a
-        add a,(iy+R_BY0)
-        jr c,co_c
-        cp 192
-        jr c,co_o
-co_c:   ld a,191
-co_o:   and 0xF8
-        ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl
+; colour: the class's fixed colour -> R_PAL. HL, DE, A lost.
+colour: ld e,(iy+R_CLS)
         ld d,0
+        ld hl,ccol
         add hl,de
-        ld de,HW_ATTR
-        add hl,de
-        ld a,(hl)
-        ld c,a
-        ld a,(iy+R_CLS)
-        dec a
-        ld a,c
-        jr nz,co_i
-        ld a,(SITE_LOCAL_PLAYER_INK)
-co_i:
 neg_ink:
-        and 7
-        ld b,a                  ; an ink the same as the paper (no BRIGHT to part them) would hide the figure: black
-        ld a,c
-        rrca
-        rrca
-        rrca
-        and 7
-        cp b
-        ld a,b
-        jr nz,co_b
-        xor a
-co_b:   ld (iy+R_PAL),a
-        ld a,c
-        rrca
-        rrca
-        rrca
-        and 7
-        ld (V_PAP),a
+        ld a,(hl)
+        ld (iy+R_PAL),a
         ret
 
 ; image: the square's pixels: IMG row 1 + k = window row V_RMIN + k, columns V_CS .. + 2, 4 pixels in (a nibble
@@ -1183,69 +1023,79 @@ im_e:   ld (hl),a
         djnz im_e
         ret
 
-; build: the ring of rows 0 .. V_NZ - 1 (the 3 x 3 grow of the pixels, less the pixels) at the odd bytes; the 4
-; patterns of the layer's next set uploaded from the tables; the set swapped.
+; build: the ring of rows 0 .. V_NZ - 1 (the pixels' upper, lower, left and right neighbours, less the pixels) at the
+; odd bytes; the 4 patterns of the layer's next set uploaded from the tables; the set swapped.
 build:  ld ix,IMG
         ld a,(V_NZ)
         ld b,a
-bd_m:   push bc
-        ld a,(ix-8)
-        or (ix+0)
-        or (ix+8)
-        ld d,a
-        ld a,(ix-6)
-        or (ix+2)
-        or (ix+10)
-        ld e,a
-        ld a,(ix-4)
-        or (ix+4)
-        or (ix+12)
-        ld b,a
-        ld a,(ix-2)
-        or (ix+6)
-        or (ix+14)
-        ld c,a                  ; v = D E B C (32 pixels, three rows ORed)
-        ld h,TG                 ; m = TG[v] (v | v << 1 | v >> 1) and the neighbour bytes' edge pixels;
-        ld l,d                  ; the ring = m XOR the pixels (m holds them)
+        ld h,TG                 ; TG[v] = v | v << 1 | v >> 1, and the neighbour bytes' edge pixels
+bd_m:   ld l,(ix+0)
         ld a,(hl)
-        bit 7,e
+        bit 7,(ix+2)
         jr z,bm_0
         or 1
-bm_0:   xor (ix+0)
+bm_0:   or (ix-8)
+neg_ring:
+        or (ix+8)
+        xor l
         ld (ix+1),a
-        ld l,e
+        ld l,(ix+2)
         ld a,(hl)
-        bit 7,b
+        bit 7,(ix+4)
         jr z,bm_1
         or 1
-bm_1:   bit 0,d
+bm_1:   bit 0,(ix+0)
         jr z,bm_2
         or 0x80
-bm_2:   xor (ix+2)
+bm_2:   or (ix-6)
+        or (ix+10)
+        xor l
         ld (ix+3),a
-        ld l,b
+        ld l,(ix+4)
         ld a,(hl)
-        bit 7,c
+        bit 7,(ix+6)
         jr z,bm_3
         or 1
-bm_3:   bit 0,e
+bm_3:   bit 0,(ix+2)
         jr z,bm_4
         or 0x80
-bm_4:   xor (ix+4)
+bm_4:   or (ix-4)
+        or (ix+12)
+        xor l
         ld (ix+5),a
-        ld l,c
+        ld l,(ix+6)
         ld a,(hl)
-        bit 0,b
+        bit 0,(ix+4)
         jr z,bm_5
         or 0x80
-bm_5:   xor (ix+6)
+bm_5:   or (ix-2)
+        or (ix+14)
+        xor l
         ld (ix+7),a
         ld de,8
         add ix,de
-        pop bc
-        dec b
-        jp nz,bd_m
-        call fill
+        djnz bd_m
+        ld a,(v_opt)
+        or a
+        jr nz,bd_o
+        ld a,(iy+R_CLS)         ; a ball: solid inside its rim
+        cp 2
+neg_fill:
+        call z,fill
+        jr bd_s
+bd_o:   ld hl,IMG+1             ; an option: 1 the ring taken out, 2 the pixels (the outline alone)
+        dec a
+        jr z,bd_o1
+        dec l
+bd_o1:  ld a,(V_NZ)
+        add a,a
+        add a,a
+        ld b,a
+        ld de,2
+bd_o2:  ld (hl),d
+        add hl,de
+        djnz bd_o2
+bd_s:
         ld a,(iy+R_SET)         ; the set not shown: (layer x 2 + set) x 2 = its first 256-byte pattern slot
         xor 1
         ld (iy+R_SET),a
@@ -1255,15 +1105,6 @@ bm_5:   xor (ix+6)
         add a,c
         add a,a
         ld (V_SL),a
-        ld a,(V_RMIN)           ; V_QL = the line of square row 0 (one above the first content row), wraps
-        add a,(iy+R_Y0)
-        dec a
-        ld (V_QL),a
-        ld a,(V_CS)             ; V_QC = the cell column of the square's first 4 pixels (first content column - 1)
-        add a,(iy+R_C0)
-        dec a
-        ld (V_QC),a
-        call masks
         ld a,(V_NZ)             ; content rows: patterns 0, 1 (rows 0 - 15) and 2, 3 (rows 16 - 31)
         cp 17
         jr c,bd_1
@@ -1277,44 +1118,30 @@ bd_2:   ld (V_E1),a
         push iy
         ld a,(V_E0)
         ld e,a
-        ld a,(V_QL)
-        ld (V_QL2),a
         xor a
         ld bc,IMG
-        ld hl,MB
         call qd
         ld a,(V_E0)
         ld e,a
-        ld a,(V_QL)
-        ld (V_QL2),a
         ld a,1
         ld bc,IMG+4
-        ld hl,MB+2
         call qd
         ld a,(V_E1)
         ld e,a
-        ld a,(V_QL)
-        add a,16
-        ld (V_QL2),a
         ld a,2
         ld bc,IMG+16*8
-        ld hl,MB+16
         call qd
         ld a,(V_E1)
         ld e,a
-        ld a,(V_QL)
-        add a,16
-        ld (V_QL2),a
         ld a,3
         ld bc,IMG+16*8+4
-        ld hl,MB+18
         call qd
         pop iy
         ret
 
-; fill: solid inside the figure (look item c): every pixel of rows 0 .. V_NZ - 1 between the figure's (pixels and
-; ring) leftmost and rightmost in its row AND between its top and bottom in its column joins the ring (the outline colour,
-; paper). A hole the figure encloses lies in both spans. Pass 1 (down, BCDE): TMPW row = the OR of the rows above and
+; fill: a ball solid inside its rim: every pixel of rows 0 .. V_NZ - 1 between the figure's (pixels and ring) leftmost
+; and rightmost in its row AND between its top and bottom in its column joins the ring (the outline colour): for a ball,
+; the pixels its rim encloses. Pass 1 (down, BCDE): TMPW row = the OR of the rows above and
 ; itself; pass 2 (up, B'C'D'E' the OR from below, H' the row count): ring |= row span & ~wall & below & above.
 ; AF, BC, DE, HL, IX and the alternate BC, DE, HL lost (save keeps the caller's).
 fill:   ld a,(V_NZ)
@@ -1563,46 +1390,15 @@ smr:    exx
         exx
         ret
 
-; q_h: 16 rows of one 16-pixel pattern: E rows from BC (a row every 8 bytes), then D clear rows. V_QL2 = the line of
-; the first row (wraps), V_QP = its band's outline bytes in MB for this pattern's 3 cell columns. Each 8 pixels, (BC) the
-; figure, (BC + 1) the ring outside it -> 4 pattern bytes TFk[figure] | TRk[ring] AND the outline byte of the 8 x 8
-; colour cell under each 4 pixels (look item c: the surround in the paper under it, per cell): the pattern's pixel
-; groups 0 / 1 2 / 3 lie in its cell columns 0 / 1 / 2; rows run in segments that stay in one cell row (IXL, IXH, IYL =
-; the three cells' outline bytes, IYH = the segment's rows). AF, BC, DE, HL, IX, IY lost.
+; q_h: 16 rows of one 16-pixel pattern: E rows from BC (a row every 8 bytes), then D clear rows. Each 8 pixels, (BC) the
+; figure, (BC + 1) its outline and fill -> 4 pattern bytes TFk[figure] | TRk[ring]. AF, BC, DE, HL, IYH lost.
 q_h:    push de
         ld a,e
-        ld (V_QE),a
         or a
         jp z,qh_z
-qh_s:   ld a,(V_QL2)            ; a segment: up to the end of this line's cell row, at most the rows left
-        and 7
-        sub 8
-        neg
-        ld hl,V_QE
-        cp (hl)
-        jr c,qh_1
-        ld a,(hl)
-qh_1:   ld iyh,a
-        ld e,a
-        ld a,(hl)
-        sub e
-        ld (hl),a
-        ld a,(V_QL2)
-        add a,e
-        ld (V_QL2),a
-        ld hl,(V_QP)
-        ld a,(hl)
-        ld ixl,a
-        inc hl
-        ld a,(hl)
-        ld ixh,a
-        inc hl
-        ld a,(hl)
-        ld iyl,a
-        ld de,6
-        add hl,de
-        ld (V_QP),hl
+        ld iyh,a
 qh_l:
+        DUP 2
         ld a,(bc)
         ld l,a
         inc bc
@@ -1610,86 +1406,40 @@ qh_l:
         ld e,a
         inc bc
         or l
-        jr z,qz1
+        jr z,1F
         ld h,TF
         ld d,TR
         ld a,(de)
-        and ixl
-neg_pix:
         or (hl)
         out (PATP),a
         inc h
         inc d
         ld a,(de)
-        and ixl
         or (hl)
         out (PATP),a
         inc h
         inc d
         ld a,(de)
-neg_cell:
-        and ixh
         or (hl)
         out (PATP),a
         inc h
         inc d
         ld a,(de)
-        and ixh
         or (hl)
         out (PATP),a
-        jr qe1
-qz1:    out (PATP),a
+        jr 2F
+1:      out (PATP),a
         out (PATP),a
         out (PATP),a
         out (PATP),a
-qe1:
-        ld a,(bc)
-        ld l,a
-        inc bc
-        ld a,(bc)
-        ld e,a
-        inc bc
-        or l
-        jr z,qz2
-        ld h,TF
-        ld d,TR
-        ld a,(de)
-        and ixh
-        or (hl)
-        out (PATP),a
-        inc h
-        inc d
-        ld a,(de)
-        and ixh
-        or (hl)
-        out (PATP),a
-        inc h
-        inc d
-        ld a,(de)
-        and iyl
-        or (hl)
-        out (PATP),a
-        inc h
-        inc d
-        ld a,(de)
-        and iyl
-        or (hl)
-        out (PATP),a
-        jr qe2
-qz2:    out (PATP),a
-        out (PATP),a
-        out (PATP),a
-        out (PATP),a
-qe2:
+2:
+        EDUP
         inc bc
         inc bc
         inc bc
         inc bc
         dec iyh
         jp nz,qh_l
-        ld a,(V_QE)
-        or a
-        jp nz,qh_s
 qh_z:   pop de
         ld a,d
         or a
@@ -1941,8 +1691,8 @@ tg_w:   djnz tg_v
 
         INCLUDE "lib/hlib_pace.asm"
 
-; pattern tables (page-aligned): TF0..3[x] = the figure nibbles (1) of pixel pair k of byte x, TR0..3[x] = 0xF
-; nibbles of the same pairs (ANDed with the outline byte)
+; pattern tables (page-aligned): TF0..3[x] = the figure nibbles (1) of pixel pair k of byte x, TR0..3[x] = the outline
+; nibbles (2) of the same pairs
         ALIGN 256
 tabs:
 k = 0
@@ -1958,7 +1708,7 @@ k = 0
         DUP 4
 x = 0
         DUP 256
-        db (((x >> (7 - 2 * k)) & 1) * 0xF0) | (((x >> (6 - 2 * k)) & 1) * 0x0F)
+        db (((x >> (7 - 2 * k)) & 1) * 0x20) | (((x >> (6 - 2 * k)) & 1) * 0x02)
 x = x + 1
         EDUP
 k = k + 1
@@ -1986,19 +1736,9 @@ st_o:   xor a
         and 7
         call col
         nextreg 0x41,a          ; index 1: the ink
-        ld hl,colours+9         ; indices 2 - 7: the BRIGHT colours 1 - 6 (BRIGHT papers under the outline)
-        ld b,6
-st_z:   ld a,(hl)
-        inc hl
-        nextreg 0x41,a
-        djnz st_z
-        ld e,0
-st_p:   ld a,e
-        call col
-        nextreg 0x41,a          ; index 8 + paper: the outline
-        inc e
-        ld a,e
-        cp 8
+        ld e,14                 ; index 2 the outline, 3 - 15 unused: the same
+st_p:   nextreg 0x41,OUTLINE
+        dec e
         jr nz,st_p
         inc d
         ld a,d
@@ -2027,7 +1767,7 @@ cl_k:   ld a,(hl)
         ret
 colours:
         db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6
-        db 0x00,0x03,0xE0,0xE3,0x1C,0x1F,0xFC,0xFF
+        db 0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
 setup_end:
 
         SAVEBIN "pogo_rom.bin",e_pl,rom_end-e_pl

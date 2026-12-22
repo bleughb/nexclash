@@ -13,6 +13,12 @@
    "game": "notes",
    "text": "First game seen: one XOR plotter stores 1.37 million pixel bytes and 153 colour bytes where the game writes 345 thousand colour bytes; its figures show the cube tops through them and take their colours. Read as a candidate (xor, attribute).",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/pogo.md",
+   "text": "The effect kept as an option at the cost of one byte: the XOR pixels and cell colours stay on the ULA in every build, so the option's sprites hold the outline only and the original's figure shows inside it, lighter on the pillars' BRIGHT face.",
+   "quote": "the sprites hold the outline only, and inside it the game's XOR pixels and cell colours",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

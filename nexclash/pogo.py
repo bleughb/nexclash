@@ -1,19 +1,20 @@
 """Pogo (Ocean, 1984, 48K) - engine 'pogo': every figure a hardware sprite over the game's own XOR pixels
-(patch.xor-overlay-keep-ula), solid inside a 1-pixel paper-colour outline from its shape (the shared NXC option
-`No figure outlines` turns the outline off). Facts and decisions: games/pogo.md; hooks: asm/pogo_hooks.asm;
-sites: docs/sites/pogo.json.
+(patch.xor-overlay-keep-ula): the body in its type's one fixed colour, a 1-pixel outline in one fixed colour (up, down,
+left, right), never a colour read from the screen. Three builds more are NXC options: `No figure outlines` (the bodies
+alone), `Player in game colour` and `Original see-through` (the outlines alone: the game's own XOR figures and their cells' colours show inside
+them). Facts and decisions: games/pogo.md; hooks: asm/pogo_hooks.asm; sites: docs/sites/pogo.json.
 
 One routine draws every moving figure (plotter.entry: the graphic DE, B rows of 3 bytes, XORed at byte column H >> 3,
 line L). Moves are XOR delta images (old pose XOR new pose in one graphic), so a figure is the XOR sum of its draws:
-each figure keeps an XOR layer (a 5 x 40 byte window in screen bytes). A draw joins the layer of its class (the
-caller's return address: player, enemy, object, list) whose content box it touches, else starts one; an empty layer
-ends its figure. The level start (screen.clear) empties every layer and hides every sprite. The ULA keeps the
-game's own pixels and colours.
+each figure keeps an XOR layer (a 5 x 40 byte window in screen bytes). A draw joins the layer of its own figure: the
+class (the caller's return address: player, enemy, object, list) and, for enemies and list entries, the game's record of
+it, whose address the caller has pushed; an empty layer ends its figure. The level start (screen.clear) empties every
+layer and hides every sprite. The ULA keeps the game's own pixels and colours.
 """
 import collections
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, sitetable, tailplace, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, playercolour, runchecks, scenerypaint, seethrough, sitetable, tailplace, visiblecheck
 
 GAME = 'pogo'
 T = sitetable.load(GAME)
@@ -27,8 +28,8 @@ CLASSES = {S(n): c for n, c in (
     ('local.ret.player.clip2', 1), ('local.ret.player.clip3', 1), ('local.ret.player.start', 1),
     ('local.ret.enemy.off', 2), ('local.ret.enemy.on', 2), ('local.ret.object.off', 3), ('local.ret.object.on', 3),
     ('local.ret.object.end_a', 3), ('local.ret.object.end_b', 3), ('local.ret.list.off', 4), ('local.ret.list.on', 4))}
-ATTR0 = hwaddr.ATTR
-PLAYER_INK = S('local.player.ink')     # the player's ink byte (0xA92A writes it into his cells after the plot)
+KEYED = {S('local.ret.enemy.off'): 6, S('local.ret.enemy.on'): 6, S('local.ret.list.off'): 6, S('local.ret.list.on'): 8}
+#                                 not-address: where, up the stack from the return address, the caller has the figure's record
 ROM_ORG = 0x386E                # not-address: the alt ROM image's free span starts here
 ALT_PAGE = 24                   # not-address: Next page of alt ROM image 1 (0x2000-0x3FFF)
 SPAGE = 25                      # not-address: Next page of the hooks' state (the asm's SPAGE)
@@ -51,9 +52,75 @@ SITE_NAMES = {PLOT: 'plotter.entry', CLEAR: 'screen.clear', COPY: 'local.menu_co
 SITE_NAMES.update({S(n): n for n in OFF_SITES})
 CALL_KINDS = ('off', 'off_de')
 INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
-COLOUR_NOTE = ('every figure: ink = the ink of the colour cell under the middle of its layer at each draw (no BRIGHT; '
-               'the player: his own ink), outline and fill = the paper of the cell under each pixel (agent choice, '
-               'provisional)')
+# One fixed colour a class (ink + 8 x BRIGHT), never read from the screen; the asm's ccol is the same table. Class 0: a caller
+# not in the table.
+CLASS_NAMES = ('other', 'player', 'ball', 'snake', 'creature')
+CLASS_COL = (7, 7, 7, 2, 2)
+SPRITE_RGB8 = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)    # asm colours
+BALL = 2                        # not-address: the class whose rim is filled (asm fill)
+DEFAULT, NO_OUTLINE, SEE_THROUGH = 0, 1, 2      # the option byte v_opt
+COLOUR_NOTE = ('one fixed colour a figure type (%s), outline black; never read from the screen' % ', '.join(
+    '%s %d' % x for x in zip(CLASS_NAMES[1:], CLASS_COL[1:])))
+
+# Painting (docs/COLOURS.md): a figure here is the XOR sum of delta images, no graphic of its own, so a paint file gives each
+# type its one colour: entries 'type:<class>' with the same palette index (ink + 8 x BRIGHT) in all eight places.
+COLOURS = 'docs/profiles/pogo_colours.json'
+OUTPUTS = ('sprites', 'nooutline', 'seethrough')
+PLAYER_INK = 3                  # not-address: the player's own ink in the game (its ink byte, 0x5DB6): magenta
+RECOLOUR = {'game': GAME, 'output': 'sprites', 'outputs': OUTPUTS, 'colours': COLOURS, 'clear': False,
+            'note': 'Pogo: type:<class> (1 player, 2 ball, 3 snake, 4 creature) -> its colour (ink + 8 x BRIGHT) eight times'}
+scenery_map = scenerypaint.ula_map      # the cubes are drawn straight into the screen's own cells
+
+
+def class_colours(cmap):
+    """The five class colours with a colour map over the defaults. ValueError on a key or a mixed entry."""
+    cols = list(CLASS_COL)
+    for key, e in (cmap or {}).items():
+        k = key[5:]
+        if not key.startswith('type:') or k not in ('1', '2', '3', '4'):
+            raise ValueError('paint entry %s is no figure type (type:1 to type:4)' % key)
+        if len(set(e[2])) != 1:
+            raise ValueError('paint entry %s mixes colours: a Pogo figure has one colour' % key)
+        cols[int(k)] = e[2][0] or cols[int(k)]
+    return bytes(cols)
+
+
+def load_colours():
+    from . import coloursheet, recolour as rc
+    p = rc.build_colours_path(COLOURS)
+    return coloursheet.load(p if os.path.isabs(p) else os.path.join(rc.HERE, p))
+
+
+def colour_identity(peek):
+    """What a colour map's keys mean for this game (docs/COLOURS.md, Identity)."""
+    import hashlib
+    code = bytes(peek(CLEAR_BODY + i) for i in range(5)) + bytes(peek(a + i) for a in sorted(CLASSES) for i in range(3))
+    return {'schema': 1, 'game': GAME, 'engine': GAME, 'keys': 'figure-type-1', 'inputs': hashlib.md5(code).hexdigest(),
+            'geometry': None}
+
+
+def recolour(nex, cmap):
+    """A sprite build (or its No figure outlines / Original see-through build) painted with cmap -> (bytes, info): only the
+    class colour table in the alt ROM bank changes. ValueError for any .nex that is not this build."""
+    from . import recolour as rc
+    banks = rc.banks(nex)
+    p = Patch(cmap={})
+    peek = rc.nex_peek(nex)
+    for a, old, new in p.sites:
+        if bytes(peek(a + k) for k in range(len(new))) != new:
+            raise ValueError('not a Pogo sprite build: site %04X' % a)
+    alt = bytearray(banks.get(ALT_PAGE // 2, b''))
+    lo, at = ROM_ORG - 0x2000, p.syms['ccol'] - 0x2000      # not-address: places in the alt ROM page
+    opt = p.syms['v_opt'] - 0x2000                          # not-address: the option byte's place in the page
+    got, want = bytearray(alt[lo:lo + len(p.rom_code)]), bytearray(p.rom_code)
+    for b in (got, want):
+        b[at - lo:at - lo + len(CLASS_COL)] = bytes(len(CLASS_COL))
+        b[opt - lo:opt - lo + 1] = b'\0'
+    if got != want:
+        raise ValueError('not a Pogo sprite build of this version')
+    alt[at:at + len(CLASS_COL)] = class_colours(cmap)
+    out, changed = rc.splice(nex, {ALT_PAGE // 2: bytes(alt)})
+    return out, {'banks changed': changed}
 
 
 def load_profile():
@@ -78,14 +145,18 @@ class Patch:
     hook_page_data = b''
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside game memory
 
-    def __init__(self, prof=None, rom_code=None, page_code=None, outline=True):
+    def __init__(self, prof=None, rom_code=None, page_code=None, option=DEFAULT, cmap=None):
         from .build import rom48
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         code = bytearray(rom_code or bytes.fromhex(h['rom']))
-        if not outline:
-            code[self.syms['v_outl'] - ROM_ORG] = 0
+        if option:
+            code[self.syms['v_opt'] - ROM_ORG] = option
+        self.option = option
+        self.cols = class_colours(load_colours() if cmap is None else cmap)
+        if rom_code is None:
+            code[self.syms['ccol'] - ROM_ORG:self.syms['ccol'] - ROM_ORG + len(self.cols)] = self.cols
         self.rom_code = bytes(code)
         self.page_code = page_code or bytes.fromhex(h['page'])
         self.stub_extra = bytes.fromhex(h['setup'])
@@ -146,18 +217,21 @@ def build(z80, out, name, say=print):
     bad2 = boots(spr, patch)
     say(tailplace.line(patch.info))
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
-    offp = Patch(outline=False)
-    offf = os.path.join(out, name + '_nooutline.nex')
-    zt.convert(z80, offf, None, True, quiet=True, patch=offp, keep_printer_buffer=True)
-    b0, b1 = open(spr, 'rb').read(), open(offf, 'rb').read()
-    ndiff = sum(1 for x, y in zip(b0, b1) if x != y) if len(b0) == len(b1) else -1
-    say('Toggle    : "%s" %s  %s  %s' % (figoutline.MENU, os.path.basename(offf), md5(offf),
-                                         'the base with 1 byte changed (the option byte)' if ndiff == 1 else
-                                         'NOT one byte from the base (%d)' % ndiff))
+    b0, one, files = open(spr, 'rb').read(), True, {}
+    for menu, tag, q in ((figoutline.MENU, 'nooutline', dict(option=NO_OUTLINE)), (seethrough.MENU, 'seethrough', dict(option=SEE_THROUGH)),
+                         (playercolour.MENU, 'gamecolour', dict(cmap=dict(load_colours(), **{'type:1': [0, 0, [PLAYER_INK] * 8]})))):
+        f = files[tag] = os.path.join(out, '%s_%s.nex' % (name, tag))
+        zt.convert(z80, f, None, True, quiet=True, patch=Patch(**q), keep_printer_buffer=True)
+        b1 = open(f, 'rb').read()
+        ndiff = sum(1 for x, y in zip(b0, b1) if x != y) if len(b0) == len(b1) else -1
+        one = one and ndiff == 1
+        say('Toggle    : "%s" %s  %s  %s' % (menu, os.path.basename(f), md5(f), 'the base with 1 byte changed'
+                                             if ndiff == 1 else 'NOT one byte from the base (%d)' % ndiff))
+    toggles = dict(figoutline.toggle(os.path.basename(files['nooutline'])), **seethrough.toggle(os.path.basename(files['seethrough'])))
+    toggles.update(playercolour.toggle(os.path.basename(files['gamecolour'])))
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
-        json.dump(dict(default=os.path.basename(spr), plain=os.path.basename(plain), colours={},
-                       toggles=figoutline.toggle(os.path.basename(offf)), other=[]), f, indent=1)
-    return not bad and not bad2 and ndiff == 1, patch
+        json.dump(dict(default=os.path.basename(spr), plain=os.path.basename(plain), colours={}, toggles=toggles, other=[]), f, indent=1)
+    return not bad and not bad2 and one, patch
 
 
 # ---------------------------------------------------------------------------------------------
@@ -247,16 +321,19 @@ class Layer:
         self.cls = self.c0 = self.y0 = 0
         self.win = bytearray(WC * WR)
         self.box = (0, 0, 0, 0)         # content box: columns bx0, bx1, lines by0, by1 (screen)
-        self.pal = self.paper = 0
+        self.key = 0                    # the figure's record (its low byte), 0: the class has one figure
+        self.pal = 0                    # the class's fixed colour
         self.pix = set()                # the square's ink pixels (screen)
-        self.ring = {}                  # outline and fill pixels -> pattern index of the paper of the cell under each
+        self.ring = set()               # the outline's pixels
+        self.fill = set()               # a ball's pixels inside its rim
         self.used = False
 
 
 class Model:
     """The figures the build shows: one XOR layer per figure, as the hooks keep them (independent of the patterns)."""
 
-    def __init__(self):
+    def __init__(self, cols=CLASS_COL):
+        self.cols = cols
         self.recs = [Layer() for _ in range(NLIVE)]
         self.order = []
         self.odd = self.ovf = self.big = self.lost = 0
@@ -277,14 +354,14 @@ class Model:
             self.odd += 1
             return
         cls = CLASSES.get(ret, 0)
+        key = get((R[RSP] + KEYED[ret]) & 0xFFFF) if ret in KEYED else 0
         g = [get((de + i) & 0xFFFF) for i in range(3 * B)]
         if not any(g):
             return
         k = None
         for i in self.order:
             r = self.recs[i]
-            bx0, bx1, by0, by1 = r.box
-            if r.cls == cls and (cls == 1 or col + 2 >= bx0 and col <= bx1 and L + B - 1 >= by0 and by1 >= L):
+            if r.cls == cls and r.key == key:
                 k = i
                 break
         if k is None:
@@ -293,7 +370,7 @@ class Model:
                 self.ovf += 1
                 return
             r = self.recs[k]
-            r.used, r.cls, r.c0, r.y0 = True, cls, (col - 1) & 255, (L - 9) & 255
+            r.used, r.cls, r.key, r.c0, r.y0 = True, cls, key, (col - 1) & 255, (L - 9) & 255
             self.order.append(k)
         r = self.recs[k]
         dc, dr = (col - r.c0) & 255, (L - r.y0) & 255
@@ -330,33 +407,35 @@ class Model:
         if nr > CROWS:
             self.big += 1
             nr = CROWS
-        bx0, bx1, by0, by1 = r.box
-        cx = ((bx0 + bx1) & 255) >> 1 & 31
-        ln = ((by1 - by0) & 255) // 2 + by0
-        if ln >= 192:
-            ln = 191
-        a = get(ATTR0 + (ln & 0xF8) * 4 + cx)
-        ink = get(PLAYER_INK) if r.cls == 1 else a        # the player's own ink (written into his cells after the plot)
-        r.pal, r.paper = ink & 7, (a >> 3) & 7            # no BRIGHT (look item f)
-        if r.pal == r.paper:                              # the same as the paper: black (look item c, stand out)
-            r.pal = 0
+        r.pal = self.cols[cls]
         X = ((((r.c0 + cs) & 255) * 8 + 28) & 0x1FF) - 32 + 4     # the square's first content pixel (layer x)
         Y = ((r.y0 + rmin + 31) & 255) - 32 + 1
         r.pix = {(X + 8 * j + b, Y + i) for i in range(nr) for j in range(3)
                  for b in range(8) if r.win[(rmin + i) * WC + cs + j] & (0x80 >> b)}
-        ring = figoutline.outline(r.pix)
-        r.ring = {p: cell_paper(get, p) for p in ring | fill(r.pix | set(ring))}   # each pixel: its cell's paper
+        r.ring = set(figoutline.outline(r.pix))
+        r.fill = fill(r.pix | r.ring) if cls == BALL else set()
 
-    def expected(self, outline=True):
+    def expected(self, option=DEFAULT):
         out = {}
         for k in [k for k in self.order if self.recs[k].cls != 1] + [k for k in self.order if self.recs[k].cls == 1]:
             r = self.recs[k]                            # the player's layers painted last: in front (look item d)
-            if outline:
-                for p, i in r.ring.items():
-                    out[p] = (r.pal, i)
-            for p in r.pix:
-                out[p] = (r.pal, 1)
+            if option != NO_OUTLINE:
+                for p in r.ring:
+                    out[p] = (r.pal, 2)
+            if option == DEFAULT:
+                for p in r.fill:
+                    out[p] = (r.pal, 2)
+            if option != SEE_THROUGH:
+                for p in r.pix:
+                    out[p] = (r.pal, 1)
         return out
+
+    def twins(self):
+        """Layers of one class that hold the same figure at the same place: a draw went to the wrong layer and one of the two
+        sprites would stay behind. -> [(layer, layer)]."""
+        use = [k for k in self.order if len(self.recs[k].pix) > 8]
+        return [(a, b) for i, a in enumerate(use) for b in use[i + 1:] if self.recs[a].cls == self.recs[b].cls
+                and len(self.recs[a].pix & self.recs[b].pix) > 0.9 * min(len(self.recs[a].pix), len(self.recs[b].pix))]
 
 
 class _Ports:
@@ -477,7 +556,7 @@ def _lit(get, x, y):
     return bool(get(a) & (0x80 >> (x & 7)))
 
 
-def event(patch, pc, get, R, ns, model, alt, psite, outline=True):
+def event(patch, pc, get, R, ns, model, alt, psite, option=None):
     """Both machines from the same state to the same resume point; the model updated; the sprite layer compared.
     -> (failures, kind, added T (3.5 MHz T of real time: the build's less the original's), (cells checked, cells with an uncovered figure pixel, original cells lit))."""
     from .simpool import machine
@@ -548,7 +627,9 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True):
     if list(ns.page[0x20:0x20 + n]) != model.order:
         fl.append('order list %s, the model %s' % (list(ns.page[0x20:0x20 + n]), model.order))
     lay, high = ns.layer()
-    exp = model.expected(outline)
+    exp = model.expected(patch.option if option is None else option)
+    if model.twins():
+        fl.append('one figure in two layers: a sprite would stay behind')
     if high:
         fl.append('%d sprites from %d up shown' % (high, 4 * NLIVE))
     if lay != exp:
@@ -566,12 +647,12 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True):
             cells.add(cl)
             if _lit(after, *q):
                 lit.add(cl)
-                if q not in lay:
+                if q not in lay and patch.option != SEE_THROUGH:
                     uncov.add(cl)
     return fl, kind, ns.now - (so.registers[RT] - R[RT]), (len(cells), len(uncov), len(lit))
 
 
-def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
+def verify(patch, rzx_path, stop=None, progress=None, collect=0):
     """Replay the RZX on the original; at every hook site run the original and the patched code to the same point
     and compare registers, memory, speed, slot 6 and ports; after each, the sprite layer against the figures the
     XOR layers hold (the model). -> (Counter, examples, states)."""
@@ -600,7 +681,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
             h.sim = sim
             c['segments'] += 1
             h.ns = NextState(patch)
-            h.model = Model()
+            h.model = Model(patch.cols)
 
         def on_desync(h, *a):
             h.fail('replay desynchronised', a[:2])
@@ -631,13 +712,13 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
             if collect and sum(1 for s in states if s[0] == kind) < collect and (kind != 'plot' or h.model.order):
                 states.append((kind, pc, list(R), bytearray(h.get(a) for a in range(65536)), h.ns.copy(patch),
                                h.model.copy()))
-            fl, kind, t, vc = event(patch, pc, h.get, R, h.ns, h.model, alt, psite, outline)
+            fl, kind, t, vc = event(patch, pc, h.get, R, h.ns, h.model, alt, psite)
             c['hook T ' + kind] += t
             c['visible colour cells checked'] += vc[0]
             c['cells with a figure pixel not covered'] += vc[1]
             c['cells with the figure lit on the ULA (original)'] += vc[2]
             c['figures shown (sum over hooks)'] += len(h.model.order)
-            c['sprite pixels compared'] += len(h.model.expected(outline))
+            c['sprite pixels compared'] += len(h.model.expected(patch.option))
             pk = h.pace.setdefault(kind, dict(calls=0, t=0, worst=0))
             pk['calls'] += 1
             pk['t'] += t
@@ -662,20 +743,8 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
     return c, ex, states
 
 
-def cell_paper(get, p):
-    """The pattern index of the paper of the 8 x 8 colour cell under layer pixel p, as the hook's `masks` reads it at the
-    draw (look item c, the surround per cell): columns and lines wrap to 8 bits, then 0xE0 up -> 0, columns 32 up -> 31,
-    lines 192 up -> 191. BRIGHT papers 1 - 6 -> index 2 - 7 (the palette's BRIGHT colours), the others 8 + paper."""
-    cc, yy = (p[0] >> 3) & 255, p[1] & 255
-    cc = 0 if cc >= 0xE0 else min(cc, 31)
-    yy = 0 if yy >= 0xE0 else min(yy, 191)
-    a = get(ATTR0 + (yy & 0xF8) * 4 + cc)
-    paper = (a >> 3) & 7
-    return paper + 1 if a & 0x40 and 1 <= paper <= 6 else 8 + paper
-
-
 def fill(wall):
-    """The pixels inside a figure (look item c, solid): between its leftmost and rightmost pixel in their row and between its
+    """The pixels inside a ball's rim: between its leftmost and rightmost pixel in their row and between its
     top and bottom one in their column, less the figure itself (the hook's `fill`)."""
     rows, cols = {}, {}
     for x, y in wall:
@@ -687,7 +756,7 @@ def fill(wall):
             if (x, y) not in wall and x in cols and cols[x][0] <= y <= cols[x][1]}
 
 
-def unit_tests(patch, states, outline=True):
+def unit_tests(patch, states):
     """Every captured hook state again at all four CPU speeds, from the replay's state (its sprites, patterns and
     layers, the build's own page code put back) and from an empty one (nothing shown). -> Counter, failures end in FAIL!"""
     c = collections.Counter()
@@ -703,8 +772,8 @@ def unit_tests(patch, states, outline=True):
                 ns = NextState(patch, speed) if fresh else ns0.copy(patch)
                 ns.page[PCODE:PCODE + len(patch.page_code)] = patch.page_code   # this build's code, not the replay's
                 ns.nr[hwaddr.NR_TURBO] = speed
-                model = Model() if fresh else m0.copy()
-                fl, _k, _t, _v = event(patch, pc, get, R, ns, model, alt, psite, outline)
+                model = Model(patch.cols) if fresh else m0.copy()
+                fl, _k, _t, _v = event(patch, pc, get, R, ns, model, alt, psite)
                 c['%s cases' % kind] += 1
                 if fl:
                     c['%s: %s FAIL!' % (kind, fl[0])] += 1
@@ -721,7 +790,7 @@ def unit_tests(patch, states, outline=True):
                 ns = base[4].copy(patch)
                 ns.page[PCODE:PCODE + len(patch.page_code)] = patch.page_code
                 ns.nr[hwaddr.NR_TURBO] = speed
-                fl, _k, _t, _v = event(patch, a, base[3].__getitem__, R, ns, base[5].copy(), alt, psite, outline)
+                fl, _k, _t, _v = event(patch, a, base[3].__getitem__, R, ns, base[5].copy(), alt, psite)
                 c['%s cases (site %04X, not in the recording)' % (kind, a)] += 1
                 if fl:
                     c['%s %04X: %s FAIL!' % (kind, a, fl[0])] += 1
@@ -732,15 +801,15 @@ def unit_tests(patch, states, outline=True):
 
 NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by the verify or the unit cases
     ('a draw never joins its layer', 'neg_find', b'\x18'),
-    ('the outline missing', 'v_outl', b'\0'),
+    ('a draw joins another figure of its class', 'neg_key', b'\0\0'),
+    ('the outline of the lower side missing', 'neg_ring', b'\0\0\0'),
+    ('a ball not solid inside its rim', 'neg_fill', b'\0\0\0'),
     ('the level start leaves the layers', 'neg_clr', b'\0\0\0'),
-    ('left pixel of each pair lost', 'neg_pix', b'\x3e\x00'),
     ('speed left at 28 MHz', 'neg_spd', b'\xf1\0\0\0'),
     ('depth by start order (no move to the front)', 'neg_front', b'\0\0\0'),
     ('the pace window not waited', 'neg_wait', b'\0\0\0'),
     ('a menu screen leaves the layers', 'neg_off', b'\0\0\0'),
-    ('palette offset from the paper bits', 'neg_ink', b'\xe6\x38'),
-    ('the outline of one cell over the next (not per cell)', 'neg_cell', b'\xdd\xa5'),
+    ('a figure in another class\'s colour', 'neg_ink', b'\x7d'),
     ('clear pattern rows skipped that are not known clear', 'neg_skip', b'\x3e\x00'),
     ('R not kept at a plot hook\'s exit (neg_r)', 'neg_r', b'\0\0'),
 )
@@ -758,6 +827,8 @@ def negative_patches(patch):
             off = a - ROM_ORG
             rom[off:off + len(new)] = new
         out.append((name, Patch(patch.prof, bytes(rom), bytes(page))))
+    out.append(('the outline missing', Patch(option=NO_OUTLINE)))
+    out[-1][1].option = DEFAULT                # judged as the default build
     return out
 
 
@@ -791,9 +862,13 @@ def auto(a, z80, name, out, say):
         fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
         if not u:
             fails['no unit case captured'] = 1
-        offp = Patch(outline=False)
-        co = verify(offp, r, stop=min(quick or 1500, 1500), outline=False)[0]
-        fails.update({'no outline: ' + k: v for k, v in co.items() if k.endswith('!')})
+        co = {}
+        for option, menu in ((NO_OUTLINE, figoutline.MENU), (SEE_THROUGH, seethrough.MENU)):
+            co[menu] = verify(Patch(option=option), r, stop=min(quick or 1500, 1500))[0]
+            fails.update({'%s: %s' % (menu, k): v for k, v in co[menu].items() if k.endswith('!')})
+        painted = Patch(cmap={'type:%d' % k: [0, 0, [9 + k] * 8] for k in range(1, 5)})
+        co['painted'] = verify(painted, r, stop=min(quick or 600, 600))[0]
+        fails.update({'painted: ' + k: v for k, v in co['painted'].items() if k.endswith('!')})
         outcomes = {}
         for nm, q in negative_patches(patch):
             nc = verify(q, r, stop=min(quick or 1500, 1500))[0]
@@ -807,9 +882,9 @@ def auto(a, z80, name, out, say):
             ', '.join('%s %d' % (k, v) for k, v in sorted(u.items())), len(outcomes) - len(missed), len(outcomes)))
         ok = ok and not fails
         say('Verify    : %s  %d frames, %d segments, %d plot hooks, %d level starts, %d menu screens, %d figures shown (sum), '
-            '%d sprite pixels, no-outline build %d frames -> %s' % (
+            '%d sprite pixels; the two option builds and a painted build %s frames -> %s' % (
                 os.path.basename(str(r)), c['frames'], c['segments'], c['plot'], c['clear'], c['off'] + c['off_de'],
-                c['figures shown (sum over hooks)'], c['sprite pixels compared'], co['frames'],
+                c['figures shown (sum over hooks)'], c['sprite pixels compared'], ', '.join(str(x['frames']) for x in co.values()),
                 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         for ln in pace_lines(patch):
             say('Pace      : ' + ln)

@@ -51,7 +51,7 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every plotter and level-start hook; the sprite layer against the figures' XOR layers (a layer model) after every hook, solid inside a 1-pixel outline in the paper of the cell under each figure, the latest draw in front (the order list against the model); visible colour cells; the no-outline build; the pace window against the original's time per call; unit tests at four speeds and negative controls"
+  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every plotter and level-start hook; the sprite layer against the figures' XOR layers (a layer model keyed by the game's own records) after every hook: one fixed colour a type, a 1-pixel outline, no figure in two layers, the latest draw in front; visible colour cells; the option builds and a painted build; the pace window against the original's time per call; unit tests at four speeds and negative controls"
  },
  "outputs": {
   "plain": {
@@ -60,16 +60,28 @@
   },
   "sprites": {
    "file": "pogo_sprites.nex",
-   "md5": "327b20f34e63d9b55cb7b28087ee9210"
+   "md5": "b09c95b73620d352e37f0048f87323ff"
+  },
+  "nooutline": {
+   "file": "pogo_nooutline.nex",
+   "md5": "31f307b1593e977bc9df3f7618d2f021"
+  },
+  "seethrough": {
+   "file": "pogo_seethrough.nex",
+   "md5": "f911545bd54ce7b0fc8ec14fedfb2f9c"
+  },
+  "gamecolour": {
+   "file": "pogo_gamecolour.nex",
+   "md5": "d1354f089ce189870a4ab9caca29bd0b"
   }
  },
  "repro": [],
  "status": {
   "title": "Pogo (48K)",
   "engine_col": "pogo (pogo.md)",
-  "build": "pogo_sprites.nex (every figure the plotter XORs as solid sprites over the game's own pixels)",
+  "build": "pogo_sprites.nex (every figure the plotter XORs as a sprite in its type's one colour with a 1-pixel outline); options: no outlines, original see-through, player in game colour",
   "software": "Verified against the recording",
-  "hardware": "Not tested.",
+  "hardware": "Beta 1 failed on a real Next (2026-12-22: sprites stayed, cells kept old colours); beta 2 not tested.",
   "next": "Stage B3 (whole-recording verify) and a hardware round."
  },
  "checks": [
@@ -130,9 +142,18 @@
    "scope": "the recording",
    "evidence": "games/pogo.md#verify-b2",
    "status": "pass",
-   "build": "327b20f3"
+   "build": "b09c95b7"
   }
  ],
+ "built_from": {
+  "sources": "6f76d2eea818bef5",
+  "outputs": {
+   "sprites": "b09c95b73620d352e37f0048f87323ff",
+   "nooutline": "31f307b1593e977bc9df3f7618d2f021",
+   "seethrough": "f911545bd54ce7b0fc8ec14fedfb2f9c",
+   "gamecolour": "d1354f089ce189870a4ab9caca29bd0b"
+  }
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",
