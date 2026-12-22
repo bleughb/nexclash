@@ -2942,7 +2942,7 @@ def selfcheck():
            shows(paint(ring8, (255, 255, 0)), pick_ % 6), shows(paint(ring8, (0, 255, 255)), pick_ % 6), shows(ring8, pick_ % 6)]
     want(not presence_faults([{'layer': blob}], _Rims(own=1), '')[0] and presence_faults([{'layer': blob}], _Rims(none=1), '')[0],
          'a line the game draws itself stands for the outline; none at all is a fault')
-    want(presence_faults([{'layer': blob}], _Rims(none=1), '- Figure outline: none (owner): black on colour\n')[2]['c'].startswith('the figure outline'),
+    want(presence_faults([{'layer': blob}], _Rims(none=1), '- Figure outline: nothing: black on colour\n')[2]['c'].startswith('the figure outline'),
          'an outline line that cannot be read was passed over')
     want([''.join('-CFU'[k_ + 1 if v_ else 0] for k_, v_ in enumerate(x)) for x in got] ==
          ['---', 'C--', '---', '---', '--U', '---', '---', '---', '-FU', '--U'],      # C no outline, F a foreign colour, U the player's not judged

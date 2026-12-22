@@ -79,14 +79,14 @@ def toggle_on(with_outline, loading=None, colours=None):
 
 def setting(notes):
     """The A1 notes' figure outline line: -> (kind or None, evidence or problem). None when the notes have no line."""
+    import re
     for line in notes.splitlines():
         if line.startswith(NOTE_KEY):
             v = line[len(NOTE_KEY):].strip()
-            kind, _, ev = v.partition(':')
-            kind = kind.strip().lower()
-            if kind not in KINDS:
+            m = re.match(r'(?i)(%s)(?:\s+needed)?\s*(?::\s*(.*)|(\(.*)|)$' % '|'.join(KINDS), v)     # also `none (why)`, `none needed: why`
+            if not m:
                 return None, 'the figure outline line names no kind (%s): %s' % ('|'.join(KINDS), v)
-            return kind, ev.strip()
+            return m.group(1).lower(), (m.group(2) or m.group(3) or '').strip()
     return None, ''
 
 
@@ -116,6 +116,8 @@ def selfcheck():
     t = toggle_on('x_outline.nex')
     want(t[MENU_ON]['default'] == 'x_outline.nex' and t[MENU_ON]['logic'] is False and len(MENU_ON) <= 25, 'toggle_on entry wrong')
     want(setting('- Figure outline: none: black figures on coloured paper')[0] == 'none', 'setting none read wrong')
+    want([setting('- Figure outline: ' + t)[0] for t in ('none (owner 2026-01-02: black figures)', 'none needed: opaque tiles', 'none', 'shape by hand: x',
+                                                       'mask or shape: x')] == ['none', 'none', 'none', None, None], 'an old or unclear line read wrong')
     want(setting('- Figure outline: mask: the original clears a ring round each figure') == ('mask', 'the original clears a ring round each figure')
          and setting('x')[0] is None and setting('- Figure outline: maybe')[0] is None, 'setting read wrong')
     return bad
