@@ -664,32 +664,10 @@ def survey_targets(survey_dir):
     return out, args[0]
 
 
-def extract_z80(path, out, index=0):
-    """rzx.extract() into a real .z80, whatever the recording holds (an SZX or SNA block is converted): SkoolKit picks the reader by
-    the file's extension, so another format's bytes under a .z80 name do not load. -> out."""
-    import shutil, tempfile
-    from types import SimpleNamespace
-    from skoolkit.simulator import Simulator
-    from skoolkit.simutils import from_snapshot, get_state
-    from skoolkit.snapshot import Snapshot, write_snapshot
-    from .rzx import extract
-    with tempfile.TemporaryDirectory() as td:
-        got, ext = extract(path, os.path.join(td, 'start'), index)
-        if ext == 'z80':
-            shutil.copyfile(got, out)
-            return out
-        os.rename(got, got + '.' + ext)
-        s = Snapshot.get(got + '.' + ext)
-        sim = from_snapshot(Simulator, s)
-        sim.set_tracer(SimpleNamespace(border=s.border, outfe=s.border, ay=s.ay or [0] * 16, outfffd=s.outfffd or 0))
-        write_snapshot(out, *get_state(sim))
-    return out
-
-
 def human_starts(rzx_path, targets, stop, work, log=_say):
     """States of a person's recording to search from: per target, the last surveyed frame where code within NEAR bytes
     of it ran, and the last surveyed frame. -> [(snapshot path, label)]"""
-    from .rzx import trace, cut, frame_count
+    from .rzx import trace, cut, extract_z80, frame_count
     near = set()
     for t in targets:
         near |= set(range(max(RAMLO, t - NEAR), min(0x10000, t + NEAR)))
@@ -919,7 +897,14 @@ def selfcheck():
                     + body + b'\x80' + (18 + len(frames)).to_bytes(4, 'little') + (6).to_bytes(4, 'little') + bytes(9) + frames)
         try:
             from skoolkit.snapshot import Snapshot
+            from .rzx import extract_z80
             s = Snapshot.get(extract_z80(os.path.join(t, 's.rzx'), os.path.join(t, 's_out.z80')))
+            cli = os.path.join(t, 's_cli.z80')                      # `nexclash.py rzx extract R -o GAME.z80`: the same file
+            import subprocess
+            subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'nexclash.py'),
+                            'rzx', 'extract', os.path.join(t, 's.rzx'), '-o', cli], capture_output=True, timeout=300)
+            if list(Snapshot.get(cli).ram(-1)) != spin:
+                bad.append('`rzx extract -o X.z80` of an SZX start state is no .z80')
             if list(s.ram(-1)) != spin or (s.pc, s.sp, s.bc, s.i, s.iff1, s.im, s.border) != (32768, 65000, 4660, 9, 0, 2, 3):
                 bad.append('an SZX start state is not the same machine state as a .z80')
             got = [Snapshot.get(p).pc for p, _ in human_starts(os.path.join(t, 's.rzx'), [0x8000], None, t, log=lambda m: None)]

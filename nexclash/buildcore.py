@@ -556,8 +556,11 @@ def run(a):
             for f in a.files:
                 print(rzxmod.info(f))
         elif a.action == 'extract':
-            o, ext = rzxmod.extract(a.files[0], a.output)
-            print('snapshot 0 (%s) -> %s' % (ext, o))
+            if (a.output or '').lower().endswith('.z80'):     # a real .z80, whatever the recording holds (Fuse writes SZX)
+                print('snapshot 0 -> %s' % rzxmod.extract_z80(a.files[0], a.output))
+            else:
+                o, ext = rzxmod.extract(a.files[0], a.output)
+                print('snapshot 0 (%s) -> %s' % (ext, o))
         elif a.action == 'strip':
             out = a.output or os.path.splitext(a.files[0])[0] + '_stripped.rzx'
             print('dropped %d autosave snapshot(s)' % rzxmod.strip(a.files[0], out))
