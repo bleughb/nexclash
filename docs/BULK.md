@@ -197,13 +197,15 @@ must PASS; it runs every CI step), and the `mark: beta` label (`python tools/mar
 bulk. `python tools/marks.py labels [--apply]` puts each game's mark label on its merged PR (`add-SLUG` branches).
 
 **Rule flags** (owner 2026-12-22: "this needs to scale for 100's of games, so, flags are needed"). A later default never
-rebuilds a game by itself. `tools/build_rules.json` lists the defaults that change builds, one line each (id, date, text):
-a new default is one new line. A B2 pass stamps `mark.rules` (the ids in force, the build MD5, the date); no stamp, or one
-for another build, is built under no rules. `marks.py board SLUG --board KS3 --result pass|fail` records a board result tied
+rebuilds a game by itself. `tools/build_rules.json` lists the defaults that change builds, one line each (id, date, text,
+`shown_by`: the check that shows it): a new default is one new line. A B2 pass stamps `mark.rules` with the ids its run
+showed met, the build MD5 and the date; the others in force carry a reason: `not_met` (a pace carried below 0.96, a declared
+exception), `na` (a route with no sprites) or `not_judged` (no check looked: never met). No stamp, or one for another build,
+is built under no rules (`marks.py stamp SLUG --run FOLDER` stamps a build from its B2 run). `marks.py release` prints what the PR and the release text must say (PACE BELOW MINIMUM, not met). `marks.py board SLUG --board KS3 --result pass|fail` records a board result tied
 to the tested .nex MD5 (the default build; `--output enhanced` a variant, `--build MD5` an earlier one). A pass earns bronze
 for the version that holds that MD5; on a build no version holds it is listed and earns nothing. A variant's result is not
-the default build's. `marks.py flags [--behind] [--rule ID] [--board] [--limit N]` reads only the
-records: RULES BEHIND (ids not met; bulk takes them in batches), HW PASS, NEEDS BOARD TEST (rebuilt since its board
+the default build's. `marks.py flags [--behind] [--rule ID] [--slow] [--board] [--limit N]` reads only the
+records: RULES BEHIND (ids not shown met; bulk takes them in batches), PACE BELOW MINIMUM (`--slow`), HW PASS, NEEDS BOARD TEST (rebuilt since its board
 result: the owner's list), BOARD FAIL, HW UNTIED (a hardware note with no MD5). Flags only report.
 
 ## Limits, as built
