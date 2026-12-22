@@ -1,0 +1,180 @@
+{
+ "game": "dustin",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.figure.call",
+   "addr": "0x8D2D",
+   "bytes": "cd3cdcf3c9",
+   "mask": "ffffffffff",
+   "note": "the one play-time call of the figure composer: CALL 0xDC3C / DI / RET; E = x (bit 0 dropped by the plotter), D = buffer row, (local.figure.number) = graphic number, bit 6 mirrored; patched: CALL e_fig"
+  },
+  {
+   "name": "local.object.call",
+   "addr": "0x8B22",
+   "bytes": "c3ced22818cb7c",
+   "mask": "ffffffffffffff",
+   "note": "JP 0xD2CE: a piece of scenery standing in front of the figure just drawn is drawn again over it; A = object number, bit 7 mirrored, E = x, D = buffer row; patched: JP e_obj"
+  },
+  {
+   "name": "local.object.draw",
+   "addr": "0xD2CE",
+   "bytes": "fde5f3f5d5e67f3d",
+   "mask": "ffffffffffffffff",
+   "note": "draws scenery object A at DE through the composer (a room being built, and in front of a figure in play); not patched"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x894C",
+   "bytes": "dd21c0e32100e50680c3eddd",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "copies 128 lines of 32 bytes from the back buffer to screen lines 24-151 by the line table; not patched, the copy hooks call it at 28 MHz"
+  },
+  {
+   "name": "local.copy.play",
+   "addr": "0xCE75",
+   "bytes": "cda288cde791",
+   "mask": "ffffffffffff",
+   "note": "the play loop's CALL of the copier (0x88A2 jumps to it), once a pass; patched: CALL e_copy"
+  },
+  {
+   "name": "local.copy.first",
+   "addr": "0xCCB9",
+   "bytes": "cda288cda588",
+   "mask": "ffffffffffff",
+   "note": "a new room's first copy, before any figure is drawn; patched: CALL e_copy"
+  },
+  {
+   "name": "local.copy.message",
+   "addr": "0xD1E9",
+   "bytes": "cda288a7cd1e",
+   "mask": "ffffffffffff",
+   "note": "the copy that shows the end-of-game picture (one run at frame 37,854 of the recording); patched: CALL e_copy"
+  },
+  {
+   "name": "local.room.call",
+   "addr": "0xCC41",
+   "bytes": "cde4ddcdaed9",
+   "mask": "ffffffffffff",
+   "note": "a new room's scenery to the whole screen: CALL 0xDDE4; patched: CALL e_room"
+  },
+  {
+   "name": "local.room.copy",
+   "addr": "0xDDE4",
+   "bytes": "dd2180e32100e506c0",
+   "mask": "ffffffffffffffffff",
+   "note": "copies 192 lines by the line table; its first 8 lines go to address 0, so no page may be mapped at slot 0 while it runs; not patched"
+  },
+  {
+   "name": "local.fade.jump",
+   "addr": "0x91E4",
+   "bytes": "c32095c35195",
+   "mask": "ffffffffffff",
+   "note": "JP 0x9520, the screen fade at the game's start and end; patched: JP e_fade"
+  },
+  {
+   "name": "local.fade.entry",
+   "addr": "0x9520",
+   "bytes": "060a218813c5e511",
+   "mask": "ffffffffffffffff",
+   "note": "the screen fade: ANDs the screen with a pattern ten times, then clears it; not patched"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xC18E",
+   "bytes": "dde5fde57932bec1",
+   "mask": "ffffffffffffffff",
+   "note": "the masked figure plotter of play: IX graphic, IY mask, C columns, B cell rows, DE place; not patched"
+  },
+  {
+   "name": "local.save.under",
+   "addr": "0x88EB",
+   "bytes": "d5c5ed73cb5bed7bcd5b",
+   "mask": "ffffffffffffffffffff",
+   "note": "saves the scenery under a figure on a list of its own (pointer local.save.ptr); not patched"
+  },
+  {
+   "name": "local.save.restore",
+   "addr": "0x890C",
+   "bytes": "ed73cb5bed7bcd5b",
+   "mask": "ffffffffffffffff",
+   "note": "writes the saved scenery back, last in, first out; not patched"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0xC22E",
+   "kind": "data",
+   "bytes": "006080677860f867",
+   "mask": "ffffffffffffffff",
+   "note": "graphic number * 4 -> graphic, mask (41 figures)"
+  },
+  {
+   "name": "local.size.list",
+   "addr": "0xC2F6",
+   "kind": "data",
+   "bytes": "08010200000901020000",
+   "mask": "ffffffffffffffffffff",
+   "note": "number, columns, rows, x shift, y shift of the figures that are not 3 x 5 cells; 0 ends it"
+  },
+  {
+   "name": "local.object.table",
+   "addr": "0xBD28",
+   "kind": "data",
+   "bytes": "30ac98b4050748adb0b50309",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "scenery object number - 1, * 6 -> graphic, mask, columns, rows"
+  },
+  {
+   "name": "local.composer",
+   "kind": "value",
+   "value": "0xDC3C",
+   "note": "the composer's entry: its first 3 bytes are rewritten by the game (JP 0xC18E in play, the build version while a room is made), so it is never patched"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xE500",
+   "note": "the back buffer, 32 bytes a line, line 0 = screen line 24 in play"
+  },
+  {
+   "name": "local.save.ptr",
+   "kind": "value",
+   "value": "0x5BCD",
+   "note": "pointer to the save-under list: C, B, E, D, address low, high per figure; address 0 ends it"
+  },
+  {
+   "name": "local.figure.number",
+   "kind": "value",
+   "value": "0x5BDF",
+   "note": "the graphic number being drawn, bit 6 = mirrored"
+  },
+  {
+   "name": "local.mirror.graphic",
+   "kind": "value",
+   "value": "0xD674",
+   "note": "the mirrored copy of the graphic about to be drawn"
+  },
+  {
+   "name": "local.mirror.mask",
+   "kind": "value",
+   "value": "0xD7DC",
+   "note": "the mirrored copy of its mask"
+  },
+  {
+   "name": "main.loop",
+   "kind": "value",
+   "value": "0xCD12",
+   "note": "the top of the play loop"
+  },
+  {
+   "name": "local.line.table",
+   "addr": "0xE3C0",
+   "kind": "data",
+   "bytes": "6040604160426043",
+   "mask": "ffffffffffffffff",
+   "note": "screen address of buffer lines 0-127"
+  }
+ ]
+}
