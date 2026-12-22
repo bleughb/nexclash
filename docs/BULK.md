@@ -163,7 +163,9 @@ under each figure at run time, so figures flickered colour as they moved:
 
 Enforced: A1 and B1 fail a `- Default 4:` line that reads the colour from the screen (`bulkmode.default4_problem`); the bulk
 look fails item c on an outline pixel that touches its figure only diagonally, a second ring or a second outline colour, in one figure
-or over the run (`outline_problems`; the outline is the ring reached from outside the figure, `nexclash/figsplit.py`, so the
+or over the run, on single-colour sprites with no outline at all and no `- Figure outline: none: <why>`, item f when no figure is
+dark white (`presence_faults`: which figure is the player the pictures must say; `- Player colour: game ink N, bright B: <evidence>`, or
+`none: <why>` with no player figure, decides otherwise) (`outline_problems`; the outline is the ring reached from outside the figure, `nexclash/figsplit.py`, so the
 graphic's own lines in that colour are none; two pixels deep with the original's lines unknown is not judged), item f on one figure in two body colours over the whole run (`figure_colour_faults`), and item g on a cell under a sprite whose attribute differs from its figure-free value at another moment of the same room, or a
 square left behind (`attribute_squares`); an item that never moves, or one drawn only on the ULA, is not seen by item g.
 The word list behind the `- Default 4:` test is an early warning only; item f judges what the build shows: `nexclash/figlog.py`
