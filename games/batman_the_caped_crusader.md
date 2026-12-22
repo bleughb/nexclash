@@ -85,6 +85,7 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - [kb lesson.divergence-classes-timing-or-hook-fault] worked: the general divergence check refuses 128K games; running a pass on to the next one with interrupts, and the original against itself with scrambled dead registers, took its place.
 - [kb lesson.hidden-sprite-keeps-five-attribute-bytes] failed: a hidden sprite sent with bit 6 of its fourth byte clear took 4 bytes, so the block after it was read a byte early (one stray tile, first build, found by the pixel check in the first 700 frames); hidden entries keep bit 6 set.
 - [local: the count of this game's own drawers over its recording] failed: A1 said the items are drawn in the status screen only; a count of every caller of each drawer over all 64,808 frames (5 minutes) showed 1,548 item draws in play, over the figures.
+- [local: this game's random number is turned in its hiss sound] failed: B2 the 20000-frame verify named the random number at 0x8E03 in 10 passes: the hiss loop turns it once a round until the interrupt, so 100 T decide one round; the check now turns the other side as often and then asks for the same number.
 - [local: this game's rooms shown in one colour] worked: reading the routine that fills a room's cells (0xA9EF) showed the rooms where ink equals paper hides every figure; the sprites stay off there, as the original means it.
 
 ## Friction

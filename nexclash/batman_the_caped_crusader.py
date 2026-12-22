@@ -26,6 +26,7 @@ WIDE, NARROW, SOURCE = S('local.fig.wide'), S('local.fig.narrow'), S('local.fig.
 BAT, SMALL, ITEMS = S('local.bat.draw'), S('local.small.draw'), S('local.items')
 OLD, FADE, END, MESSAGE = S('local.panel.old'), S('local.fade'), S('local.end'), S('local.message')
 PLOTTER, RECORDS, OBJECTS = S('plotter.entry'), S('figure.table'), S('local.objects')
+TURN, RANDOM = S('local.turn'), S('local.random')
 PANEL, SP_SAVE = S('local.panel.x'), S('local.sp.save')
 FLAG, DOOR_X, FLOOR = S('local.door.flag'), S('local.door.x'), S('local.floor.y')
 ITEM_TABLE, LIGHT, TICK = S('local.floor.list'), S('local.light'), S('local.tick')
@@ -781,17 +782,26 @@ FRAME_T = 70908                         # not-address: a 128K frame
 WHOLE_EVERY = 16
 
 
+def turn(m):
+    """The game's random number (0x7971) turned once in memory m."""
+    c = (m[RANDOM] >> 3 ^ m[RANDOM + 1]) & 1
+    for a in (RANDOM + 2, RANDOM + 1, RANDOM):
+        v = m[a] << 1 | c
+        m[a], c = v & 255, v >> 8
+
+
 def whole_event(patch, mem, R, ns, alt):
     """From this pass's CALLS to the next one, the original and the patched game each with its own clock and the frame interrupts,
     from one state (the general divergence check does not run 128K games): registers, R's flag bit and all memory equal.
     -> (failures, reached?)"""
     from .simpool import machine
-    ends = []
+    ends, turns = [], []
     for side in 'op':
         sim = machine(_rw(), patched_mem(patch, mem, alt) if side == 'p' else mem, list(R), side, copy=True)
         r, m, ops = sim.registers, sim.memory, sim.opcodes
         nm = _Nm(sim, ns, alt, patch, speed=0, t_line=228, lines=311)       # the original writes no NextReg: a plain clock and ports
         at, n = nm.now() + FRAME_T - R[25] % FRAME_T, 0
+        turns.append(0)
         while True:
             if nm.now() >= at:
                 at += FRAME_T
@@ -799,23 +809,29 @@ def whole_event(patch, mem, R, ns, alt):
                     if m[r[24]] == 0x76:                    # not-address: HALT
                         r[24] = r[24] + 1 & 0xFFFF
                     sim.accept_interrupt(r, m, 0)
+            turns[-1] += r[24] == TURN
             ops[m[r[24]]]()
             n += 1
             if r[24] == CALLS:
                 break
             if n > 300000 or r[24] in (OLD, FADE, MESSAGE, END):            # not-address: instruction budget; the panel ends
-                return [], False
-        ends.append((list(r), bytes(m)))
+                return [], 0
+        ends.append((list(r), bytearray(m)))
     (ro, oa), (rp, pa) = ends
     # R's low bits follow the time waited for the interrupt, and AF' is a scratch register each user loads first (0xA6CB, 0xA84A ...)
     diff = [k for k in CMP + [24] if ro[k] != rp[k] and k not in (16, 17)] + [15] * bool((ro[15] ^ rp[15]) & 0x80)
     f = [('registers differ at the next pass', diff, [ro[k] for k in diff], [rp[k] for k in diff])] if diff else []
     sites = _sites(patch)
+    # the hiss sound turns the random number in every round of its wait for the interrupt: a round more or less is time alone, and the
+    # number turned as often must be the same one
+    less = oa if turns[0] < turns[1] else pa
+    for _ in range(abs(turns[0] - turns[1])):
+        turn(less)
     # the picture of the pass is on the screen: the figures the original draws there are the build's sprites
     md = [a for a in _diffs(oa, pa, hwaddr.ATTR) if not 0 < (R[12] - a) & 0xFFFF <= MAX_CLEARANCE and a not in sites]
     if md:
         f.append(('memory differs at the next pass', len(md), ['%04X' % a for a in md[:6]]))
-    return f, True
+    return f, 1 + (turns[0] != turns[1])
 
 
 def source_event(patch, mem, R, ns, alt, speed=0):
@@ -930,7 +946,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             fw = []
             if c['pass'] % WHOLE_EVERY == 1:
                 fw, reached = whole_event(patch, mem, R, ns.copy(), alt)
-                c['passes run on to the next one'] += reached
+                c['passes run on to the next one'] += bool(reached)
+                c['... with another number of rounds in the hiss sound'] += reached == 2
             fl, info = pass_event(patch, mem, R, ns, alt, shapes, c, plot=c['pass'] % PLOT_EVERY == 1)
             fl = fl + fw
             if info:

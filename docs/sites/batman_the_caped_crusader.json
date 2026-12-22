@@ -298,6 +298,19 @@
    "note": "bit 7: Batman is alone in this panel"
   },
   {
+   "name": "local.turn",
+   "addr": "0x7971",
+   "bytes": "21038e4e2c7ecb39cb39",
+   "mask": "ffffffffffffffffffff",
+   "note": "LD HL,0x8E03 ...: turns the 3-byte random number once; also called in every round of the hiss loop 0x9D95, which runs until the interrupt. Not patched"
+  },
+  {
+   "name": "local.random",
+   "kind": "value",
+   "value": "0x8E03",
+   "note": "the random number, 3 bytes"
+  },
+  {
    "name": "buffer.base",
    "kind": "value",
    "value": "0x8000",
