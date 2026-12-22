@@ -37,6 +37,7 @@ Stage: B2, beta 2 (owner board round: one fixed colour a figure, dark white outl
 - Player colour: dark white
 - Player figure: frame 2306, 121,48-140,67: Hawk in mid-jump, plotted by 0xA4A1 from the hero record 0x7107 the keys move (the recording's keys move this figure in every room)
 - Figure outline: mask: the game's masks clear a surround round most figures (1 pixel, corners filled); figoutline.trim takes it off and every figure, those without a surround too, gets the 1-pixel up / down / left / right outline in dark white (asm COL_LINE); NXC option `No figure outlines`
+- Figure mask: money bag frame all 2,6-12,13 body: the bag itself (image 4:D1F4): the game's own mask covers it, so the original shows no scenery in it
 - Joystick: sinclair1: the game reads no Kempston port; its menu line 2 (JOYSTICK) selects the key table 0xA21D, half-row EF: 7 right, 6 left, 9 up, 8 down, 0 fire, the Sinclair 1 keys, so the Next's Sinclair 1 mode plays it with no patch; NXC option `Joystick: Sinclair 1`, off by default
 - Effects: anything drawn by other code than the core 0xA585 stays on the ULA as the original (standing answer).
 - Blitter evaluation: not used in the first build because the figures become hardware sprites and the frame timing stays the original's; DDMA review (core 3.03.00): the 0x9ED7 buffer-to-hidden-screen copy (LDI runs, 66.5k T a pass) is the one DMA candidate if B2's pace needs it, with the LDI code as the no-blitter fallback.
