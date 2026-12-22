@@ -101,7 +101,7 @@ ink of its game under it and still fails); f sprite colours stand out from the p
 at some moment of its run (dark white always; a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames;
 counted on the sprites and the aligned scenery only, leaving out cells whose attribute blinks in the original within 12 frames,
 `bulkmode.compared_pixels`); g the HUD
-and scenery unchanged (cells away from the figures). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
+and scenery unchanged (cells away from the figures; other scenery at a moment with no sprite is not judged, with the shares). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
 body (`nexclash/figmask.body_masks`: the game's mask, else its shape), so the space between legs, under an arm or inside a ring
 shows the scenery; a sprite covering it past a 1-pixel surround fails, a gap the builder recorded a doubt on never does, and
 a `- Figure mask:` line in the notes settles one either way (matched by its size and place in the figure, and said in a `LOOK NOTE`). A gap the
@@ -154,7 +154,9 @@ under each figure at run time, so figures flickered colour as they moved:
 - Colour: one fixed colour per figure, chosen once, never sampled from the screen at run time. The main player's body is
   dark white (Spectrum white, not bright); each other figure type gets one colour. A figure follows varying colours only
   where the game itself writes that figure's own colours: `- Figure colours: game: <evidence>` (`by type: <evidence>` where
-  two types share one shape in their own fixed colours).
+  two types share one shape in their own fixed colours). A colour the original never shows fails item f unless the owner
+  kept it: `- Colours kept: #RRGGBB, ...: owner YYYY-MM-DD, "<their words>"`, words that exist, copied, never written for
+  them; only those colours, and the checklist says so.
 - Items (pickups, objects, enemies, anything drawn over the scenery) carry their colour inside their own shape and outline,
   as sprites with a fixed colour, never as attribute squares. One the hooks cannot convert: `- Attribute squares: kept:
   <reason and evidence>`.
