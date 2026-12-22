@@ -1639,6 +1639,12 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
                           'sprite pixels' % (k['frame'], _at(k), ', '.join(map(str, NO_SPRITE_DEFAULTS)), len(k['layer'])))
     elif shots and not no_sprites and not any(s['layer'] for s in shots):
         items['c'].append('the sprite build showed no sprite at any moment')
+    never, open_ = unsent_patterns(shots)
+    items['c'] += never
+    if never or open_:
+        items.unsure['e'] = open_ or 'figures whose patterns never came are not in the pictures (item c)'
+    if open_:
+        items.unsure['c'] = open_
     rims, gaps_judged, gaps_left, holes_seen, holes_left, doubts = _Rims(), 0, 0, set(), {}, {}
     own = own_lines(shots)
     log = next((s['figures'] for s in shots if s.get('figures') is not None), None)
@@ -1973,6 +1979,7 @@ class SpriteTap:
         self.pal9, self.half = [((i << 1) | (1 if i & 3 else 0)) for i in range(256)], None
         self.trans, self.pal_n, self._images = 0xE3, 0, {}      # pal_n: counts the palette's changes (image())
         self.clip, self.clipi = [0, 255, 0, 191], 0
+        self.sent, self.dma, self.unsent = set(), False, []    # pattern halves (128 bytes) written; a DMA port written; shown()
 
     def read_port(self, regs, port):
         return self.inner.read_port(regs, port) if self.inner is not None else 0xFF
@@ -2031,13 +2038,18 @@ class SpriteTap:
                 self.idx, self.pos = (self.idx + 1) & 0x7F, 0
         elif port & 0xFF == 0x5B:
             self.pat[self.ptr & 0x3FFF] = value
+            self.sent.add((self.ptr & 0x3FFF) >> 7)
             self.ptr += 1
+        elif port & 0xFF in (0x6B, 0x0B):
+            self.dma = True                                 # a transfer the simulator does not run: patterns may come that way
         if self.inner is not None:
             return self.inner.write_port(regs, port, value, *x)
 
     def shown(self):
         """The anchor sprites NR 0x15 and their own visible bit show: [(number, x, y on the paper, image key, image)]; image
-        {(0-15, 0-15): rgb} of the pixels that are not transparent, one for equal keys. A few frames' work: images are kept."""
+        {(0-15, 0-15): rgb} of the pixels that are not transparent, one for equal keys. A few frames' work: images are kept.
+        self.unsent: those inside the clip window whose pattern no write ever filled: [(number, x, y)]."""
+        self.unsent = []
         if self.st is None:
             return []
         self.sync()
@@ -2050,6 +2062,9 @@ class SpriteTap:
             four = bool(a[3] & 0x40 and a[4] & 0x80)
             x, y = a[0] | (a[2] & 1) << 8, a[1] | ((a[4] & 1) << 8 if a[3] & 0x40 else 0)
             pat = ((a[3] & 63) << 8) | (128 if four and a[4] & 0x40 else 0)
+            if not {pat >> 7, pat >> 7 if four else (pat >> 7) + 1} <= self.sent and (
+                    self.clip[0] - 16 < x - 32 <= self.clip[1] and self.clip[2] - 16 < y - 32 <= self.clip[3]):
+                self.unsent.append((n, x - 32, y - 32))
             key = (bytes(self.pat[pat:pat + (128 if four else 256)]), a[2] & 0xFE, self.trans, self.pal_n)
             if key not in self._images:
                 self._images[key] = self._image(key[0], a[2], four)
@@ -2174,9 +2189,33 @@ class Layer2Tap:
         return out
 
 
+class SpriteLayer(dict):
+    """A moment's sprite pixels, with the sprites on show whose pattern was never sent (SpriteTap.unsent), and whether the build
+    starts a DMA the simulator does not run (it may send them)."""
+    unsent, dma = (), False
+
+
+def unsent_patterns(shots):
+    """-> (item c faults, what items c and e cannot judge): a sprite on show with a pattern nothing ever sent is a figure the
+    player does not see, and one the other items cannot miss (a picture without it still passes them)."""
+    c, unsure = [], ''
+    for s in shots:
+        lay = s.get('layer')
+        got = getattr(lay, 'unsent', ())
+        if got:
+            what = 'frame %d%s: %d sprite(s) on show whose pattern was never sent (first: sprite %d at (%d, %d))' % (
+                (s['frame'], _at(s), len(got)) + got[0])
+            if lay.dma:
+                unsure = unsure or what + '; the build starts a DMA, which the simulator does not run'
+            else:
+                c.append(what)
+    return c, unsure
+
+
 def shown_layer(tap):
     """The layer a moment judges: the sprite layer; a build that shows no sprite then, its Layer 2 overlay (A223), if shown."""
-    lay = tap.layer()
+    lay = SpriteLayer(tap.layer())
+    lay.unsent, lay.dma = tuple(getattr(tap, 'unsent', ())), getattr(tap, 'dma', False)
     if lay or getattr(tap, 'st', None) is None:
         return lay
     if getattr(tap, 'l2', None) is None:
@@ -3584,6 +3623,28 @@ def selfcheck():
          and hidden_figures(redscr, red) == [] and scenery_share(redscr, redscr, red) == 1.0
          and scenery_share(_inked(redscr, 0, 8, 31, 23), redscr, red) < SCENERY_MATCH,
          'items e / f / g judged wrong: %r %r' % (left_behind(redscr, far), hidden_figures(redscr, white)))
+    # a figure whose pattern is never sent (trashman's cars, sent with OUTINB, which the boot model skipped): attributes alone
+    # put two sprites on the road. Pattern sent: nothing said; not sent: item c fails; a DMA may have sent it: c and e not judged
+    for g_sent, g_dma in ((True, False), (False, False), (False, True)):
+        g_tap = SpriteTap(None, {'nr': {0x15: 1}, 'nrlog': []})
+        g_tap.write_port(None, 0x303B, 0)
+        for v in [0x11] * 128 + ([0x22] * 128 if g_sent else []):       # 4-bit patterns 0 and (or not) 1
+            g_tap.write_port(None, 0x5B, v)
+        if g_dma:
+            g_tap.write_port(None, 0x6B, 0xCF)
+        g_tap.write_port(None, 0x303B, 0)
+        for v in (100, 60, 0, 0xC0, 0x80, 140, 60, 0, 0xC0, 0xC0, 140, 250, 0, 0xC1, 0x80):    # the third below the window
+            g_tap.write_port(None, 0x57, v)
+        g_lay = shown_layer(g_tap)
+        g_road = bytes(6144) + bytes([7]) * 768
+        g_shot = {'frame': 5, 'before_scr': g_road, 'after_scr': g_road, 'layer': g_lay, 'before_pic': looksbs.ula_picture(g_road),
+                  'after_pic': looksbs.draw_layer(looksbs.ula_picture(g_road), g_lay)}
+        g_c, g_open = unsent_patterns([g_shot])
+        g_items = judge_items([g_shot], 1.0, a)[0]
+        g_seen = (any('never sent' in t for t in g_items['c']), 'never sent' in g_items.unsure.get('c', ''), 'e' in g_items.unsure)
+        want(bool(g_lay) and (len(g_c), bool(g_open)) == (int(not g_sent and not g_dma), g_dma)
+             and g_seen == (not g_sent and not g_dma, g_dma, not g_sent), 'items c / e, a pattern %s: %r %r %r' % (
+                 'sent' if g_sent else 'never sent (DMA)' if g_dma else 'never sent', g_c, g_open, g_seen))
     # item g compares what shows: 80 blank black cells with another ink are the same scenery (trashman); another paper, bright
     # on coloured paper, a flash, or the ink under a set pixel is not
     g_road = bytes(6144) + bytes([0x07]) * 768
