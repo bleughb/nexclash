@@ -17,11 +17,15 @@ A note, not a fault (the evidence allows an honest build):
 - one art in two colours on screen together, no track changing: two figure types that share their art, each in its own;
 - one art in two colours, changing only while the figure stands still: the game's own flash, or its cell repainted;
 - one change, one way, in a track: a pose in another colour, or another figure (an explosion) in its place;
-- a plain filled box in two colours: too little art to know a figure by.
+- a plain filled box in two colours: too little art to know a figure by;
+- one art of which PAINTED keeps its colours: a painted figure seen from the other side, or one part in the cell's colour.
 by_type (the notes say two types share art, each in its own colour): only what one track shows is a fault.
-A view counts from HOLD frames in a row: between two port writes a sprite may have its new pattern and its old colour.
+A view counts from HOLD frames in a row, or with the same colours the time before and the time after it (a figure whose pattern
+is new every frame, or that is drawn every other frame): between two port writes a sprite may have its new pattern and its old
+colour. .untold() gives the figures no view counted of.
 """
-MOVE = 12            # pixels a figure may move between two frames and still be the same one
+MOVE = 16            # pixels a figure may move between two frames and still be the same one (a step of two cells)
+LASTS = 8            # frames a figure must last before "never read" is said of it
 LOST = 8             # frames a figure may be gone (a flicker, a hidden frame) before its track ends
 HOLD = 2             # frames in a row a view must be shown to count
 LIKE = 0.5           # share of the pixels of two poses together that both have, for poses of one figure
@@ -100,15 +104,30 @@ class View(object):
     def other(self, v):
         """Each of the two has a main colour the other does not show at all, and is not one painted figure seen from another side: a
         blue suit with a face, then with a pack. Black lines, or a face on clothes that change, do not make it one."""
-        same = lambda w: sum(w.count[c] for c in self.colours & v.colours if any(c)) >= PAINTED * sum(w.count.values())     # noqa: E731
-        return bool(self.main - v.colours and v.main - self.colours) and not (same(self) and same(v))
+        return bool(self.main - v.colours and v.main - self.colours) and not self.painted(v)
+
+    def painted(self, v):
+        """PAINTED of both is in colours they share, black aside."""
+        return all(sum(w.count[c] for c in self.colours & v.colours if any(c)) >= PAINTED * sum(w.count.values()) for w in (self, v))
 
 
 class _Track(object):
     def __init__(self, f, at, size, view):
-        self.at, self.size, self.last = at, size, f
+        self.at, self.size, self.last, self.first = at, size, f, f
         self.view, self.since = view, f
+        self.was = []                        # the last two times it was shown: (frame, place, View)
+        self.arts, self.over = {view.art}, set()     # over: the inks (0-7, 0x40 bright) of the cells it crossed
+        self.shown, self.read = 0, set()             # how many frames it was shown, the frames a view counted
         self.seen = []                       # [[first frame, last frame, first place, View, {places}]] of the views that held
+
+    def count(self, first, last, at, view):
+        """The view counts: it goes on, or is a new one."""
+        self.read.update((first, last))
+        if self.seen and self.seen[-1][3] is view:
+            self.seen[-1][1] = max(last, self.seen[-1][1])
+            self.seen[-1][4].add(at)
+        else:
+            self.seen.append([first, last, at, view, {at}])
 
 
 def _hx(cs):
@@ -120,14 +139,19 @@ class FigureLog(object):
     def __init__(self, split=None):
         self.split, self.views, self.tracks, self.live, self.frames, self.unclear = split, {}, [], [], 0, 0
         self._last, self._figs = None, []
+        self.met = None                                          # (frame, place) where the boxes of two figures first overlap
 
-    def add(self, f, sprites):
-        """sprites: [(number, x, y, image key, image)] shown at frame f, image {(0-15, 0-15): (r, g, b)}; equal keys are equal
+    def add(self, f, sprites, attrs=None):
+        """attrs: the 768 attribute bytes of the build's own screen then, or None. sprites: [(number, x, y, image key, image)] shown at frame f, image {(0-15, 0-15): (r, g, b)}; equal keys are equal
         images."""
         self.frames += 1
         state = [s[:4] for s in sprites]
         if state != self._last:
             self._last, self._figs = state, self._group(sprites)
+            for i, g in enumerate(self._figs if self.met is None else ()):
+                for h in self._figs[i + 1:]:
+                    if all(g[0][k] < h[0][k] + h[1][k] + 16 and h[0][k] < g[0][k] + g[1][k] + 16 for k in (0, 1)):
+                        self.met = (f, g[0])
         figs, free = self._figs, [t for t in self.live if f - t.last <= LOST]
         near = lambda t, g: t.size == g[1] and abs(t.at[0] - g[0][0]) <= MOVE and abs(t.at[1] - g[0][1]) <= MOVE
         now = []
@@ -145,12 +169,16 @@ class FigureLog(object):
             elif t.view is not g[2] or f - t.last > 1:
                 t.view, t.since = g[2], f
             t.at, t.last = g[0], f
+            t.arts.add(t.view.art)
+            t.shown += 1
+            if attrs is not None:
+                t.over.update(attrs[cy * 32 + cx] & 0x47 for cy in range(max(0, t.at[1] >> 3), min(23, t.at[1] + t.size[1] + 15 >> 3) + 1)
+                              for cx in range(max(0, t.at[0] >> 3), min(31, t.at[0] + t.size[0] + 15 >> 3) + 1))
             if f - t.since + 1 >= HOLD:
-                if t.seen and t.seen[-1][3] is t.view:
-                    t.seen[-1][1] = f
-                    t.seen[-1][4].add(t.at)
-                else:
-                    t.seen.append([t.since, f, t.at, t.view, {t.at}])
+                t.count(t.since, f, t.at, t.view)
+            elif len(t.was) == 2 and t.was[0][2].colours == t.was[1][2].colours == t.view.colours and t.was[0][2].line == t.was[1][2].line == t.view.line:
+                t.count(t.was[1][0], *t.was[1])
+            t.was = t.was[-1:] + [(f, t.at, t.view)]
             now.append(t)
         self.live = now + [t for t in free if t not in now]
 
@@ -173,8 +201,42 @@ class FigureLog(object):
         """The tracks a view held in."""
         return [t for t in self.tracks if t.seen]
 
+    def kin(self):
+        """{art: one art that stands for its figure}: the poses of one track are one figure."""
+        up = {}
+
+        def top(a):
+            while up.setdefault(a, a) != a:
+                a = up[a]
+            return a
+        for t in self.tracks:
+            arts = list(t.arts)
+            for a in arts:
+                up[top(a)] = top(arts[0])
+        return {a: top(a) for a in list(up)}
+
+    def untold(self):
+        """The tracks shown LASTS frames or more in which a view counted in under half of them, their art not read in another track.
+        -> [track]"""
+        few = lambda t: 2 * len(t.read) < t.shown                # noqa: E731
+        told = {s[3].art for t in self.figures() if not few(t) for s in t.seen}
+        return [t for t in self.tracks if few(t) and t.shown >= LASTS and not t.arts & told]
+
+    def one_cell(self, rgb):
+        """Figures (LASTS frames or more) that crossed cells of one ink only, in every track, and have that colour: read from the
+        cell, it would look the same. rgb(ink with its bright bit) -> [colours like it]. -> [track], the first of each figure."""
+        kin, of = self.kin(), {}
+        for t in self.figures():
+            of.setdefault(kin[t.seen[0][3].art], []).append(t)
+        out = []
+        for ts in of.values():
+            over, main = set().union(*[t.over for t in ts]), set().union(*[s[3].main for t in ts for s in t.seen])
+            if len(over) == 1 and sum(t.shown for t in ts) >= LASTS and any(rgb(min(over), c) for c in main):
+                out.append(ts[0])
+        return out
+
     def verdict(self, by_type=False):
-        """-> ([fault text], [note text])."""
+        """-> ([fault text], [note text]), KEEP of each at most; .changed: how many figures a fault was found in."""
         faults, notes, by_art, told = [], [], {}, set()
         for t in self.figures():
             own, path, hit, still = {}, [], None, None
@@ -192,7 +254,10 @@ class FigureLog(object):
                 by_art.setdefault(v.art, {}).setdefault(v.colours, []).append((t, s))
             if hit:
                 told.update(own)
-                if hit[1][3].plain:
+                if hit[0][3].painted(hit[1][3]):
+                    notes.append('a painted figure with a part in two colours as it moves: %s: turned (its face, its back), or that part takes '
+                                 'the colour of the cell under it: look' % self._two(*hit))
+                elif hit[1][3].plain:
                     notes.append('a plain box in two colours (%s): too little art to say it is one figure' % self._two(*hit))
                 else:
                     faults.append('one figure in two colours as it moves: %s' % self._two(*hit))
@@ -212,23 +277,36 @@ class FigureLog(object):
             else:
                 notes.append('a figure changes colour once: %s: a pose in another colour (a fault: look at the pictures), or another '
                              'figure in its place' % self._two(*steps[0]))
-        pairs_told = set()
+        pairs_told, todo = set(), []
         for a, cols in by_art.items():
-            if len(cols) < 2 or a in told or frozenset(cols) in pairs_told:
+            if len(cols) < 2 or a in told:
                 continue
-            pairs_told.add(frozenset(cols))              # the next pose of the same figures says nothing new
             sets = list(cols.values())
             pairs = [(x, y) for i, xs in enumerate(sets) for ys in sets[i + 1:] for x in xs for y in ys]
-            both = [(x, y) for x, y in pairs if x[1][0] <= y[1][1] and y[1][0] <= x[1][1]]
+            both = [(x, y) for x, y in pairs if x[0] is not y[0] and x[0].first <= y[0].last and y[0].first <= x[0].last]   # two figures at once
+            todo.append((not both, cols, sets, pairs, both))
+        for _, cols, sets, pairs, both in sorted(todo, key=lambda t: t[0]):
+            key = frozenset(frozenset(c) - frozenset.intersection(*cols) for c in cols)      # (eyes in one colour, or a third figure beside, are in all)
+            if any(key <= k for k in pairs_told):
+                continue
+            pairs_told.add(key)                          # the next pose of the same figures says nothing new
             x, y = (both or pairs)[0]
+            # a flash on the spot: every showing in the rarer colours has the usual one in its place just before or after (another
+            # figure met there cuts the track in two)
+            most = max(sets, key=lambda xs: sum(z[1][1] - z[1][0] + 1 for z in xs))
+            spot = lambda z: next((u for u in most if z[1][4] & u[1][4] and z[1][0] - u[1][1] <= LOST and u[1][0] - z[1][1] <= LOST), None)      # noqa: E731
+            rare = [(spot(z), z) for xs in sets if xs is not most for z in xs]
             if len(set().union(*[z[1][4] for xs in sets for z in xs])) == 1:
                 notes.append(self._flash(x[1], y[1]))
+            elif all(u for u, _ in rare):
+                notes.append(self._flash(rare[0][0][1], rare[0][1][1]))
             elif both or by_type or x[1][3].plain:
                 notes.append('two figures with one shape, each in its own colour%s: %s: right for two figure types (say so: `- Figure '
                              'colours: by type: <evidence>`), wrong for one type' % (' at the same time' if both else '',
                                                                                     self._two(x[1], y[1])))
             else:
                 faults.append('one figure in two colours at different times: %s' % self._two(x[1], y[1]))
+        self.changed = len(faults)
         return faults[:KEEP], notes[:KEEP]
 
     def outlines(self):
@@ -247,7 +325,7 @@ class FigureLog(object):
 
     @classmethod
     def _flash(cls, a, b):
-        return ('a figure that stands still changes colour: %s: the game\'s own flash (say so: `- Figure colours: game: <evidence>`), or '
+        return ('a figure that stands still changes colour: %s: the game\'s own flash (say so: `- Figure colours: game: <figure>: <evidence>`), or '
                 'the cell under it was repainted' % cls._two(a, b))
 
     @staticmethod
@@ -316,6 +394,51 @@ def selfcheck():
             log.add(f, [(0, f, 50, f // 16 % 2, part(near, *b_) if f // 16 % 2 else part(apart, *a_))])
         turns.append(len(log.verdict()[0]))
     want(turns == [0, 1, 1], 'a painted figure that turns, clothes that change under one face, and between black lines: faults %r' % turns)
+    # a pattern new every frame (drawn shifted), a figure drawn every other frame, a step of two cells: seen, whatever the colour
+    # does; a colour that changes at every frame is never read twice: said, not passed
+    cell = lambda x: (Y, C)[x // 32 % 2]                         # noqa: E731
+    fast = lambda col: [[(0, 8 + f & ~7, 50, ['.' * (f & 7) + r for r in apart], col(8 + f))] for f in range(150)]      # noqa: E731
+    want(v(fast(cell))[0] == 1 and v(fast(lambda x: Y)) == (0, 0), 'a walker drawn anew every frame: %r' % (run(fast(cell)).verdict(),))
+    want(v([[(0, f, 50, apart, cell(f))] if f % 2 else [] for f in range(150)])[0] == 1, 'a figure drawn every other frame, in its cell\'s colour')
+    want(v([[(0, 16 * (f // 4), 50, pose(f), (Y, C)[f // 4 % 2])] for f in range(56)])[0] == 1, 'poses in two colours, 16 pixels a step')
+    flicker, still_ = (run([[(0, f, 50, apart, c[f % 2])] for f in range(60)]) for c in ((Y, C), (Y, Y)))
+    want(len(flicker.untold()) == 1 and not still_.untold() and not flicker.figures(), 'a colour that changes every frame: not said')
+    # a figure in one colour that only crossed cells of that ink: said; over cells of two inks, or in another colour: not
+    same = lambda ink, c: (Y if ink == 6 else C) == c             # noqa: E731
+    got = []
+    for cells_, col in ((bytes([6] * 768), Y), (bytes([6] * 700 + [5] * 68), Y), (bytes(([6] * 16 + [5] * 16) * 24), Y), (bytes([6] * 768), C)):
+        log = FigureLog()
+        for f in range(150):
+            log.add(f, [(0, f, 50, f // 4 % 2, img(pose(f), col))], cells_)
+        got.append(len(log.one_cell(same)))
+    want(got == [1, 1, 0, 0], 'a figure that crossed cells of one ink: %r' % got)
+    log = run([[(0, f, 50, pose(f), Y), (1, f, 150, dots, C)] for f in range(40)])
+    kin_ = log.kin()
+    want(kin_[art(img(apart, Y))] == kin_[art(img(near, Y))] != kin_[art(img(dots, C))] and log.met is None, 'the poses of one figure')
+    # a painted figure whose face is hair from behind, same shape: a note; the clothes in two colours under one face: a fault
+    log2 = [FigureLog(), FigureLog()]
+    for f in range(80):
+        for log, low, cols in zip(log2, (4, 4), (((B, S), (B, K)), ((Y, S), (C, S)))):
+            col, top_ = cols[f // 16 % 2]
+            log.add(f, [(0, f, 50, f // 16 % 2, part(apart, col, top_, low))])
+    want([tuple(len(t) for t in log.verdict()) for log in log2] == [(0, 1), (1, 0)], 'a face that is hair from behind: %r' % [log.verdict() for log in log2])
+    # a figure that flashes where it stands, its track cut there; the same colour also shown on its way: a fault
+    got = []
+    for way in (0, 1):
+        log = FigureLog()
+        for f in range(120):
+            red = 80 <= f < 84 or way and 20 <= f < 24
+            cut = 78 <= f < 90                                       # a second figure in its place: which is which is unclear
+            log.add(f, [(0, min(f, 60) + 20, 50, (0, red), img(apart, C if red else Y))] + ([(1, 86, 56, (1, 0), img(dots, K))] if cut else []))
+        got.append((len(log.verdict()[0]), any('stands still' in t for t in log.verdict()[1]), len([t for t in log.tracks if 80 in range(t.first, t.last + 1)]) > 1))
+    want([g[:2] for g in got] == [(0, True), (1, False)] and got[0][2], 'a flash on the spot, its track cut: %r' % got)
+    # two ghosts in their own colours seen together in one pose; another pose never at once, there with eyes: still two types
+    eyed = lambda c: {**img(near, c), (4, 2): K, (5, 2): K}       # noqa: E731
+    ghosts = FigureLog()
+    for f in range(120):
+        ghosts.add(f, [(n_, 20 + 100 * n_, 20 + f, (n_, 0), img(apart, c)) for n_, c in enumerate((Y, C))] if f < 40 else
+                   [(0, (20, 150)[f // 70], 20 + f % 70, (f // 70, 1), eyed((Y, C)[f // 70]))] if not 65 < f < 75 else [])
+    want(tuple(len(t) for t in ghosts.verdict()) == (0, 1), 'two types of figure, one pose never seen together: %r' % (ghosts.verdict(),))
     # one change of one art-alike pose, one way: a note
     want(v([[(0, 50, 50, apart if f < 20 else near, Y if f < 20 else C)] for f in range(40)]) == (0, 1), 'one change: not a note')
     want(art(img(apart, Y)) == art({(30 - x, y): C for x, y in img(apart, Y)}) != art(img(near, Y)), 'art: mirror or colour counted')

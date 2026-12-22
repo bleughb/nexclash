@@ -1363,8 +1363,8 @@ def _player_colour_answered(ctx, ans):
     sheet = playersheet.offered(os.path.join(ctx['rundir'], 'design'))
     pick, odd = playercolour.asked(ans, sheet), playercolour.unclear(ans, sheet)
     if odd:
-        raise Need('the answer\'s words on the player\'s colour ("%s") name no one colour, or may mean one of the numbered '
-                   'defaults: ask which is meant (`player colour 3` is the sheet\'s number 3, `change 3` is default 3)' % odd)
+        raise Need('the answer\'s words on the player\'s colour ("%s") name no one colour, do not say whose it is, or may mean a numbered '
+                   'default: ask which is meant (`player yellow`; `player colour 3` is the sheet\'s number 3, `change 3` is default 3)' % odd)
     got = playercolour.setting(_notes(ctx) or '')[0]
     if pick and playercolour.wanted(got) != pick:
         raise Need('the answer picks %s for the player: write `%s chosen ink %d, bright %d: <who>, YYYY-MM-DD, "<their words>"` in the Patch plan'
@@ -2660,7 +2660,7 @@ def _look_readers():
             return [v, t if v is None else len(t.split()) >= 3]
         return value
     out = {'bulkmode.' + n: getattr(bulkmode, n) for n in dir(bulkmode) if n.endswith('_setting')}
-    out.update({'bulkmode.' + n: getattr(bulkmode, n) for n in ('no_sprite_route', 'figure_colours_kind')})
+    out.update({'bulkmode.' + n: getattr(bulkmode, n) for n in ('no_sprite_route', 'figure_colours_kind', 'figure_colours_names', 'items_on_ula')})
     out['bulkmode.mark_overlay'] = lambda notes: noted_defaults(notes or '').get(1, ('',))[0] == 'not covered'
     out['figoutline.setting'], out['playercolour.setting'] = word(figoutline.setting), word(playercolour.setting)
     out['figmask.overrides'] = figmask.overrides
@@ -3227,7 +3227,7 @@ def _b2_look_bulk(ctx, capture=None):
         was = {}
     got, missing = bulkmode.moment_lines(notes, len(shots))
     with open(jpath, 'w', encoding='utf-8') as f:
-        json.dump({'lines': lines, 'faults': ['%s: %s' % kt for kt in faults], 'items': items, 'not_judged': items.not_judged(na), 'player_colour': items.player,
+        json.dump({'lines': lines, 'faults': ['%s: %s' % kt for kt in faults], 'items': items, 'not_judged': items.not_judged(na), 'unsure': items.unsure, 'player_colour': items.player,
                    'frames': [s['frame'] for s in shots],
                    'pace': ctx['pace_worst'], 'pace_source': source, 'plain': os.path.basename(plain[0]) if plain else None,
                    'sprites': os.path.basename(sprites[0]), 'md5': md5, 'moments': was.get('moments'),
@@ -5907,7 +5907,7 @@ def selfcheck_bulk():
              and 'checklist a-h passed (a, b, c, d, e, f, g, h)' in _note_line(text, 'Look'),
              'bulk B2: an emulator-measured pace did not give the agent-judged look: %r %s' % (got, text[-300:]))
         d = json.load(open(os.path.join(rd, 'look', 'bulk_look.json'), encoding='utf-8'))    # the rule stamp's input (tools/marks.py)
-        want(list(d['not_judged']) == ['f', 'h'] and all(d['not_judged'].values()) and not d['items']['f'] and 'f not judged: ' in _note_line(text, 'Look'),
+        want(list(d['not_judged']) == ['d', 'f', 'h'] and d['unsure'] and all(d['not_judged'].values()) and not d['items']['f'] and 'f not judged: ' in _note_line(text, 'Look'),
              'bulk_look.json does not say what was not judged: %r' % d.get('not_judged'))
         # the same lines for a new build are not a look at it
         open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'y')
