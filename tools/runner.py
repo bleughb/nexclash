@@ -2693,8 +2693,8 @@ def _b1_hookdiff(ctx):
     start, keys, _ = _pace_inputs(ctx)
     argv = [sys.executable, '-m', 'nexclash.hookdiff', ctx['run']['snapshot'], sprites[0], '--frames', '300', '--budget',
             str(HOOKDIFF_SECONDS), '--start', start or 'auto', '--json', os.path.join(ctx['rundir'], 'out', 'hookdiff.json')]
-    if keys:
-        argv += ['--keys', keys]
+    if _held(keys):
+        argv += ['--keys', ','.join(_held(keys))]
     r = _hookdiff_run(argv)
     lines = [l for l in r.stdout.splitlines() if not l.startswith('progress')]
     ctx.setdefault('report', []).extend('  hookdiff: ' + l for l in lines[:14])
@@ -2757,10 +2757,10 @@ def b2(ctx):
         Step('pace report (a report, never a fail): passes in the same frames, original against converted, CPU speed switches counted; '
              'with a deficit a correction plan (FOLDER/pace/PACE.txt)', fn=_b2_pace),
         Step(DIVERGENCE_STEP, fn=_b2_divergence),
-        Step('pace in the emulator meter when the simulator could not measure (128K, a DMA build): `python -m nexclash.pace` on the '
-             'sprite build, $NEXCLASH_JNEXT and $NEXCLASH_JNEXT_CARD (a report, never a fail; FOLDER/pace/emulator.json, measured '
+        Step('pace in the emulator meter, whenever it is set up (the only figure for 128K or a DMA build; else the worse of the two '
+             'figures counts): `python -m nexclash.pace` on the sprite build, $NEXCLASH_JNEXT and $NEXCLASH_JNEXT_CARD (a report, never a fail; FOLDER/pace/emulator.json, measured '
              'again only for another build: a run without the emulator is not kept)', argv=_emu_pace_argv(ctx))] + ([
-        Step('the emulator meter\'s pace, where it measured, sets the speed flags (`- Speed revisit:` below 1.00, `- Runs fast:` '
+        Step('the worse of the simulator\'s and the emulator meter\'s pace sets the speed flags (`- Speed revisit:` below 1.00, `- Runs fast:` '
              'above 1.02; a report, never a fail)', fn=_b2_emu_flags)] if _bulk(ctx) is None else []) + [
         Step(PACE_FIX_STEP, fn=_b2_pace_fix),
         Step(LOOK_BULK_STEP, fn=_b2_look_bulk) if _bulk(ctx) is not None else
@@ -2933,14 +2933,21 @@ def _b2_precheck_gate(ctx):
 
 
 def _b2_emu_flags(ctx):
-    """Single mode: where the simulator gave no ratio (128K, DMA), the emulator meter's (the step before) sets the speed flags."""
-    if ctx.get('preview') or (ctx['pace_worst'] if 'pace_worst' in ctx else bulkmode._pace(ctx['rundir'])) is not None:
+    """Single mode: the worse of the simulator's ratio and the emulator meter's (the step before) sets the speed flags."""
+    if ctx.get('preview'):
         return None
-    ratio, why = bulkmode.emu_read(ctx['rundir'])
+    ratio, source, _ = _worst_pace(ctx)
+    emu, why = bulkmode.emu_read(ctx['rundir'])
     ctx['pace_worst'] = ratio
-    ctx.setdefault('report', []).append('Pace (emulator): %s' % ('%.2f' % ratio if ratio is not None else 'not measured: %s' % why))
-    _speed_flag(ctx, ratio, 'emulator')
+    ctx.setdefault('report', []).append('Pace (emulator): %s' % ('%.4f' % emu if emu is not None else 'not measured: %s' % why))
+    if emu is not None:                              # without it the simulator's step has set them
+        _speed_flag(ctx, ratio, source)
     return None
+
+
+def _worst_pace(ctx):
+    """bulkmode.worst_pace with this run's simulator figure (the strict windows' where the divergence check gave one)."""
+    return bulkmode.worst_pace(ctx['rundir'], *([ctx['pace_worst']] if 'pace_worst' in ctx else []))
 
 
 EMU_FLAG = re.compile(r'(?:pace|ratio) (\d+\.\d+) \((?:the )?emulator\)')
@@ -3115,7 +3122,7 @@ def _b2_divergence(ctx, check=None):
                 res = None
     if res is None:
         try:
-            res = (check or divergence.run)(build_snapshot(ctx), nexes[0], at, start, keys.split(',') if keys else None,
+            res = (check or divergence.run)(build_snapshot(ctx), nexes[0], at, start, _held(keys),
                                             **({'ranges': ranges} if ranges else {}), **({'screen': True} if screen else {}))
         except pacerun.Refused as e:
             print('Divergence: not run: %s' % e)
@@ -3127,6 +3134,7 @@ def _b2_divergence(ctx, check=None):
         with open(os.path.join(os.path.dirname(out), 'divergence.json'), 'w', encoding='utf-8') as f:
             json.dump(res, f, default=str)
     print('\n'.join(lines))
+    ctx['divergence'] = (res.get('verdict'), lines[-1].replace('Divergence check: ', '') if lines else '')
     if res.get('verdict') == 'UNMEASURED':
         ctx.setdefault('report', []).append('DIVERGENCE: ' + lines[-1].replace('Divergence check: ', ''))
     timing = [d for d in res.get('divergences', ()) if d.get('cls') == divergence.TIMING]
@@ -3155,7 +3163,7 @@ def _b2_divergence(ctx, check=None):
         d = bad[0]
         q = ('divergence at pass %s, frame %s not proven timing or fault: %s; evidence %s (FOLDER/pace/DIVERGENCE.txt)'
              % (d.get('pass'), d.get('frame'), d.get('why'), d.get('evidence') or '-'))
-    notes = _notes(ctx)
+    notes = _notes(ctx) if not ctx.get('precheck') else None    # precheck writes no notes line
     if notes is not None:                       # advisory: the notes keep one line with the count and the first unknown
         line = ('- %s: %s %d unknown of %d divergence(s); first: %s' % (DIVERGENCE_KEY, now()[:10], len(bad), len(res['divergences']),
                                                                        q[:300])) if q else None
@@ -3168,7 +3176,7 @@ def _b2_divergence(ctx, check=None):
         print('Divergence: ADVISORY (not a park: DIVERGENCE_GATING is off): %s' % q)
         ctx.setdefault('report', []).append('DIVERGENCE (advisory): %d unknown divergence(s) reported, not gating' % len(bad))
         return None
-    if _bulk(ctx) is not None:
+    if _bulk(ctx) is not None and not ctx.get('precheck'):
         _park_question(ctx, [q])
     return q
 
@@ -3250,6 +3258,13 @@ def _pace_inputs(ctx):
     return start, keys, _note_line(text, 'Pace pass')
 
 
+def _held(keys):
+    """`Pace keys` text -> the list every pace path holds (nexclash/pacerun.py held_keys), None: the default ones."""
+    sys.path.insert(0, ROOT)
+    from nexclash import pacerun
+    return pacerun.held_keys(keys)
+
+
 def _start_given(ctx):
     """The start schedule pace and the look use was given: the notes' `Pace start` line, else the run's `--start-key`."""
     return bool(_note_line(_notes(ctx) or '', 'Pace start') or ctx['run'].get('start_key'))
@@ -3277,7 +3292,7 @@ def dry_run(ctx, nex=None, start=None, keys=None, at=None, frames=None, dry=None
     except (OSError, ValueError, AttributeError):
         sites = []
     try:
-        return (dry or pacerun.dry_run)(build_snapshot(ctx), nex, start, keys.split(',') if keys else None, at,
+        return (dry or pacerun.dry_run)(build_snapshot(ctx), nex, start, _held(keys), at,
                                         pacerun.site_addrs(sites), frames or pacerun.DRY_FRAMES)
     except pacerun.Refused as e:
         return [], ['Dry run: not run in the simulator: %s (the emulator meter step measures the pace)' % e]
@@ -3377,10 +3392,7 @@ def _b2_pace_fix(ctx):
     here (bulk's look faults it; single reports it)."""
     if ctx.get('preview'):
         return None
-    pace = ctx['pace_worst'] if 'pace_worst' in ctx else bulkmode._pace(ctx['rundir'])
-    source = 'simulator'
-    if pace is None:
-        pace, source = bulkmode.emu_read(ctx['rundir'])[0], 'emulator'
+    pace, source, _ = _worst_pace(ctx)
     sprites, _ = _out_nexes(ctx['rundir'])
     run = ctx['run']
     try:
@@ -3432,17 +3444,12 @@ def _b2_look_bulk(ctx, capture=None):
         return 'look: `Pace pass`: %s' % e
     try:
         shots = (capture or bulkmode.capture)(build_snapshot(ctx), plain[0] if plain else None, sprites[0], start,
-                                              keys.split(',') if keys else None, at=at)
+                                              _held(keys), at=at)
         bulkmode.write_pictures(shots, out)
     except Exception as e:      # noqa: BLE001 - a picture that cannot be made is a fault for the run, not a question
         return Fault('look fault (a: the picture checks could not run): %s' % str(e)[:200])
-    if 'pace_worst' not in ctx:
-        ctx['pace_worst'] = bulkmode._pace(ctx['rundir'])
-    pace_why, source = None, 'simulator'
     ctx['look_shots'] = shots
-    if ctx['pace_worst'] is None:                    # 128K or DMA: the emulator meter's figure (the step before)
-        ctx['pace_worst'], pace_why = bulkmode.emu_read(ctx['rundir'])
-        source = 'emulator'
+    ctx['pace_worst'], source, pace_why = _worst_pace(ctx)   # the worse of the simulator's and the emulator meter's
     _speed_flag(ctx, ctx['pace_worst'], source)
     see, why = bulkmode.see_through_setting(notes)  # per game, from the original's evidence (A1); the default is solid
     no_spr = bulkmode.no_sprite_route(notes)       # a route that converts no figure (notes: the sprite defaults not covered)
@@ -5227,7 +5234,8 @@ def cmd_precheck(a, stages):
     """Free, never counted: the steps of B2's `check` that judge the build, on FOLDER/out's build with the same inputs: the
     dry runs (the pace inputs reach play in the simulator), a short JNext reach probe of every .nex (did play start with the
     notes' `Pace start` / `Pace keys`, and how many passes went by), the pace (simulator, and the emulator meter where
-    `check` runs it) and the bulk look's measured checklist. One line per step. It writes no attempt, mark, flag or notes
+    `check` runs it), the divergence check on the sprite build (a hook side effect there is a counted fault in `check`; FOLDER/pace
+    keeps its result for this build, `check` does not run it again) and the bulk look's measured checklist. One line per step. It writes no attempt, mark, flag or notes
     line; a pass is kept in RUN.json `precheck` (the build's MD5s, the inputs), which bulk B2's `check` asks for."""
     t0 = time.time()
     run = load(a.dir)
@@ -5283,23 +5291,27 @@ def cmd_precheck(a, stages):
         for nex in ([] if miss else nexes):
             name = os.path.basename(nex)
             try:
-                r = bulkmode.jnext_reach(build_snapshot(ctx), nex, start or '', keys.split(',') if keys else None, at or '',
+                r = bulkmode.jnext_reach(build_snapshot(ctx), nex, start or '', _held(keys), at or '',
                                          os.path.join(a.dir, 'precheck', 'jnext', os.path.splitext(name)[0]))
             except (Exception, SystemExit) as e:        # noqa: BLE001
                 r = {'problems': ['could not run: %s' % str(e)[:200]], 'warnings': []}
             o, b = r.get('original') or {}, r.get('build') or {}
             text = '; '.join(r['problems']) or ('play reached: %s passes (original %s), first at frame %s%s' % (
-                b.get('passes'), o.get('passes'), b.get('first'), ', JNext pace %.2f' % r['ratio'] if r.get('ratio') else ''))
+                b.get('passes'), o.get('passes'), b.get('first'), ', JNext pace %.4f' % r['ratio'] if r.get('ratio') else ''))
             put('reach, JNext, %s' % name, 'FAIL' if r['problems'] else 'PASS', text + ''.join('; WARNING: ' + w for w in r['warnings']))
         _b2_pace(ctx)
-        if bulk or _is128(ctx):
-            if miss:
-                put('pace, emulator', 'FAIL' if need_emu else 'SKIP', 'not run: %s' % miss)
-            else:
-                bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', keys.split(',') if keys else None, at or '')
-        pace, src = ctx.get('pace_worst'), 'simulator'
-        if pace is None:
-            pace, src = bulkmode.emu_read(a.dir)[0], 'emulator'
+        try:
+            got = _b2_divergence(ctx)
+        except Exception as e:      # noqa: BLE001 - a step that could not run is its failing line
+            got = 'could not run: %s' % str(e)[:200]
+        verdict, said = ctx.get('divergence') or (None, 'not run: %s' % ('a 128K game' if _is128(ctx) else 'the line above says why'))
+        put('divergence', 'FAIL' if got else 'PASS' if verdict == 'PASS' else 'SKIP' if verdict is None else 'WARN',
+            '%s (check would %s)' % (got, 'count it' if isinstance(got, Fault) else 'not count it') if got else said[:300])
+        if miss:
+            put('pace, emulator', 'FAIL' if need_emu else 'SKIP', 'not run: %s' % miss)
+        else:
+            bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', _held(keys), at or '')
+        pace, src, _ = bulkmode.worst_pace(a.dir, ctx.get('pace_worst'))
         put('pace', 'WARN' if pace is not None and pace < bulkmode.PACE_MIN else 'PASS' if pace is not None else 'SKIP',
             'not measured' if pace is None else '%.4f (%s)%s' % (pace, src, '; below the %.2f minimum: check\'s pace fix step asks '
                                                                  'for faster hooks (not counted)' % bulkmode.PACE_MIN
@@ -6347,6 +6359,18 @@ def selfcheck_bulk():
              and pf(dict(b, pace_worst=0.97, run=load(rd))) == '' and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True))]
              and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True, run=dict(run, mode='single')))],
              'bulk B2 pace fix: %r %r %r %r' % (f1[:80], f1b[:80], f2[:80], f3))
+        # the simulator's figure does not hide the emulator meter's: the worse of the two meets the minimum, in the step and the flag
+        os.makedirs(os.path.join(rd, 'pace'), exist_ok=True)
+        json.dump({'ratio': 0.81, 'why': None, 'build_md5': hashlib.md5(b'both meters').hexdigest()}, open(emu, 'w'))
+        open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'both meters')
+        save(rd, dict(load(rd), pace_fix=None))
+        both = [pf(dict(b, pace_worst=x, run=load(rd))) for x in (1.17, 0.70)]
+        open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'a later build')
+        both.append(pf(dict(b, pace_worst=1.17, run=load(rd))))
+        want('pace 0.8100 (emulator)' in both[0] and 'pace 0.7000 (simulator' in both[1] and both[2] == '',
+             'pace fix: the worse of the two meters: %r' % [x[:110] for x in both])
+        os.remove(emu)
+        save(rd, dict(load(rd), pace_fix=None))
         # single mode holds the same minimum: two rounds, then on with the flag; 0.96 passes
         got = []
         save(rd, dict(load(rd), pace_fix=None))
@@ -6583,7 +6607,7 @@ def selfcheck_precheck():
     def want(cond, what):
         if not cond:
             bad.append('precheck: ' + what)
-    keep = {k: globals()[k] for k in ('ROOT', 'dry_run', '_b2_pace', '_quick_verify', '_verify_key')}
+    keep = {k: globals()[k] for k in ('ROOT', 'dry_run', '_b2_pace', '_b2_divergence', '_quick_verify', '_verify_key')}
     keep_bm = {k: getattr(bulkmode, k) for k in ('emu_missing', 'jnext_reach', 'emu_pace', 'capture')}
     env_keep = {k: os.environ.get(k) for k in ('NEXCLASH_JNEXT', 'NEXCLASH_JNEXT_CARD')}
     t, rd = tempfile.mkdtemp(prefix='runner_precheck_'), tempfile.mkdtemp(prefix='runner_precheck_run_')
@@ -6626,6 +6650,7 @@ def selfcheck_precheck():
         fk = {'miss': None, 'shots': good, 'reach': []}
         globals()['dry_run'] = lambda ctx, nex=None, *a_, **k_: ([], ['Dry run: planted'])
         globals()['_b2_pace'] = lambda ctx, report=None: ctx.update(pace_worst=0.99)
+        globals()['_b2_divergence'] = lambda ctx, check=None: ctx.update(divergence=('PASS', 'planted'))
         bulkmode.emu_missing = lambda: fk['miss']
         bulkmode.jnext_reach = lambda *a_, **k_: {'problems': list(fk['reach']), 'warnings': [], 'ratio': 0.99,
                                                   'original': {'passes': 150, 'first': 60}, 'build': {'passes': 150, 'first': 61}}
@@ -6644,6 +6669,32 @@ def selfcheck_precheck():
              and bulkmode._journal(rd)[-1].get('attempt') == 0 and bulkmode._journal(rd)[-1].get('command') == 'precheck',
              'precheck touched the counters, marks, flags or notes: %r' % ({k: (before.get(k), after.get(k)) for k in after
                                                                           if k != 'precheck' and before.get(k) != after.get(k)},))
+        # the divergence check runs here too, after the pace: a hook side effect fails the precheck, an unproven one warns; neither
+        # writes the notes nor counts (la_corona_encantada: a passing precheck, then a counted attempt)
+        from nexclash import divergence
+        seen_div, keep_run = [], divergence.run
+
+        def planted_div(verdict, cls):
+            def run_(*a_, **k_):
+                seen_div.append(a_[2])
+                return {'verdict': verdict, 'divergences': [{'cls': cls, 'pass': 7, 'frame': 90, 'why': 'R differs', 'registers': ['R']}] if cls else [],
+                        'ratio': 0.99, 'passes': 9, 'frames_o': 100, 'frames_c': 100, 'own': 0, 'recur': []}
+            return run_
+        fake_step = globals()['_b2_divergence']
+        try:
+            globals()['_b2_divergence'] = keep['_b2_divergence']
+            for verdict, cls, code_w, line_w in (('FAULT', divergence.FAULT, 1, 'PRECHECK FAIL divergence: divergence: hook side effect at pass 7'),
+                                                 ('PARK', 'unknown', 0, 'PRECHECK WARN divergence'), ('PASS', None, 0, 'PRECHECK PASS divergence')):
+                divergence.run = planted_div(verdict, cls)
+                shutil.rmtree(os.path.join(rd, 'pace'), ignore_errors=True)
+                code, out = go('precheck')
+                want(code == code_w and line_w in out and ('(check would count it)' in out) == (verdict == 'FAULT'),
+                     'precheck, divergence %s: %s %s' % (verdict, code, out[-900:]))
+            want(seen_div == [0x8123] * 3 and {k: v for k, v in load(rd).items() if k != 'precheck'} == before
+                 and open(notes, encoding='utf-8').read() == text0, 'precheck\'s divergence step: %d run(s), or it touched the notes or RUN.json' % len(seen_div))
+        finally:
+            divergence.run, globals()['_b2_divergence'] = keep_run, fake_step
+            shutil.rmtree(os.path.join(rd, 'pace'), ignore_errors=True)
         # a real game fault after a passing precheck still counts
         gate_then = lambda fault: {'B2': Stage('B2', lambda c: [Step(PRECHECK_STEP, fn=_b2_precheck_gate),
                                                                 Step('planted', fn=lambda c2: fault)], text='Fake page\n')}

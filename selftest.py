@@ -2346,6 +2346,10 @@ def tools_check(src, ci=False):
           'palette_check: %d palettes, %d warn (report only)%s' % (
               'OK' if not mbad else 'FAIL', seen, len(off), '' if not mbad else ' (%s)' % str(mbad)[:200]))
     cbad += len(mbad)
+    rbad = [(n, i) for n, good, i in rom_data_check() if not good]
+    print('%-4s tools: rom paths - a ROM byte the build holds differently and the game reads as data fails; the IM 2 vector, a replaced '
+          'instruction and rom_paths_known pass%s' % ('OK' if not rbad else 'FAIL', '' if not rbad else ' (%s)' % str(rbad)[:400]))
+    cbad += len(rbad)
     rec = R.load('chuckie_egg')
     work = tempfile.mkdtemp(prefix='nexclash_tools_')
     if ci:                                      # the rest of this function replays Chuckie Egg from the reference folder
@@ -2824,6 +2828,67 @@ def runtime_entry_check():
             result.append(('rom paths: explicit runtime entry '+mode,status==expected and boot.call_args.args[1]==0x8000,
                            (status,why,coverage)))
     return result
+
+
+def rom_data_check():
+    """A ROM byte the build holds differently and the game reads as data is a fault, never a listed line (no game data: one
+    synthetic frame, the build's hook code over 0x3100, an alt ROM image). Allowed: the IM 2 vector an interrupt reads, a read
+    by an instruction the build replaced, a range of the record's rom_paths_known. -> [(name, ok, info)]"""
+    from types import SimpleNamespace
+    from unittest import mock
+    from nexclash import nextboot as nb, simrun, runchecks, z80tonex as zt
+    original = list(zt.rom48())
+    image = bytearray(original)
+    image[0x3100] ^= 255                        # hook code where the game's table was
+    image[0x39FF] ^= 255                        # the build's IM 2 vector
+    ram = [0] * 49152
+    ram[0x9673 - 0x4000] = ram[0x9700 - 0x4000] = 0x4E                      # LD C,(HL), twice
+    ram[0x9800 - 0x4000:0x9802 - 0x4000] = [0xED, 0xB0]                     # LDIR
+    built = list(image) + ram
+    built[0x9700:0x9703] = [0xC3, 0x00, 0x30]                               # the second one is a hook site in the build
+    state = dict(nr={0x8C: 0x80}, mmu=[255] * 8, p1ffd=4, alt=[image, image], mem=built)
+    game = original + ram
+    out = []
+    for what, reads, known, want, line in (
+            ('game code reads a hook byte as a table', [(0x3100, 0x9673)], (), 'fail', 'MISMATCH: reads 1 ROM bytes held differently on the Next'),
+            ('an interrupt reads the build\'s IM 2 vector', ['int'], (), 'pass', 'as an IM 2 vector: image 1 0x39FF'),
+            ('game code reads the vector\'s address as data', ['int', (0x39FF, 0x9673)], (), 'fail', 'MISMATCH'),
+            ('only an instruction the build replaced reads it', [(0x3100, 0x9700)], (), 'pass', 'only by instructions the build replaced'),
+            ('an LDIR copies it onto itself, a delay', ['itself'], (), 'pass', 'onto themselves'),
+            ('an LDIR copies it to RAM', [(0x3100, 0x9800)], (), 'fail', 'PC 0x9800'),
+            ('a replaced instruction and one still the game\'s', [(0x3100, 0x9700), (0x3100, 0x9673)], (), 'fail', 'PC 0x9673'),
+            ('the record names it', [(0x3100, 0x9673)], [(1, 0x3100, 0x3100, 'drawn off screen')], 'pass', 'drawn off screen')):
+        def replay(path, hooks, stop=None, keep_snapshots=False, reads=reads):
+            mem, regs = list(game), [0] * 29
+            regs[14], regs[24], regs[27] = 0x39, 0x9673, 2
+            sim = SimpleNamespace(memory=mem, registers=regs)
+            hooks.on_sim(sim)
+            hooks.on_frame(1)
+            for r in reads:
+                if r == 'int':
+                    getattr(hooks, 'on_interrupt', lambda *x: None)(sim, 0)
+                    hooks.on_read(0x39FF, regs[24], mem)
+                    hooks.on_read(0x3A00, regs[24], mem)
+                    regs[25] += 19
+                elif r == 'itself':
+                    regs[4], regs[5] = 0x31, 0x00
+                    hooks.on_read(0x3100, 0x9800, mem)
+                else:
+                    hooks.on_read(r[0], r[1], mem)
+            return 1
+        with mock.patch.object(nb, 'tail_of', return_value=(0x8000, 0x5B00, 20)), mock.patch.object(nb, 'boot', return_value=state), \
+                mock.patch.object(nb, 'boot_restores', return_value=set()), \
+                mock.patch.object(zt, 'load_snapshot', return_value=SimpleNamespace(read=game.__getitem__)), \
+                mock.patch.object(simrun, 'rzx_frames', return_value=(1, 1)), mock.patch.object(simrun, 'play_rzx', replay):
+            report = nb.rom_paths(['t_sprites.nex'], ['t.rzx'], z80='t.z80', known=known)
+        status = runchecks.rom_paths(report, ['t.rzx'], ['t_sprites.nex'])[0]
+        lines = report['t_sprites.nex'][1]
+        out.append(('rom paths: %s: %s' % (what, want), status == want and any(line in x for x in lines), (status, lines[:3])))
+    rp = dict(first={0x7100: (0x9673, 1)}, only={}, tread={}, data={(0x7100, 0x9673): 1}, ops={0x9673: (0x4E, 0, 0, 0)}, n=1)
+    with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, NEXCLASH_ROM_PATHS_CACHE=d):
+        nb._cache_put('k', (1, 1, 1, rp))
+        out.append(('rom paths: a cached replay keeps who read each byte', nb._cache_get('k') == (1, 1, 1, rp), nb._cache_get('k')))
+    return out
 
 
 def rom_paths_check(src, ez, er, work, ok):

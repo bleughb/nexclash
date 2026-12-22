@@ -17,6 +17,7 @@ A key that is absent has no standing answer: a game that needs it parks. A pace 
 Pure functions on text and pictures; the runner reads the files. capture() runs both builds in the toolkit's simulator.
 `selfcheck()` runs in `python tools/runner.py --selfcheck`.
 """
+import glob
 import hashlib
 import html
 import json
@@ -2289,7 +2290,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     frames = frames or pacerun.FRAMES
     start = pacerun.start_keys(start)
     after = max([(b if b is not None else a) + 1 for a, b, _ in parse_keys(start)] or [0])
-    sched = pacerun.schedule(start, pacerun.KEYS.split(',') if keys is None else keys, after)
+    sched = pacerun.schedule(start, pacerun.default_held(None) if keys is None else keys, after)
     again = [(a, b if b is not None else a, sorted(k)) for a, b, k in parse_keys(start)]
     marks = [after + frames * (k + 1) // (moments + 1) for k in range(moments)]     # moments in play: after the start keys
     window = max(1, frames // WINDOW)
@@ -2408,13 +2409,15 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     return out
 
 
-# --- pace in the emulator, when the simulator cannot measure (128K snapshots, a build that starts the DMA) ---------------
+# --- pace in the emulator: whenever it is configured; the only figure for 128K snapshots and a build that starts the DMA --
 EMU_JSON = os.path.join('pace', 'emulator.json')
 
 
 def emu_profile(start='', keys=None, at=''):
     """The JNext input profile (nexclash/jnext.py) from the pace report's inputs: `Pace start` keys at their frames, `Pace keys`
-    as the directions of random play, `Pace pass` as the probe (none: the meter's main-loop detector)."""
+    as the directions of random play, `Pace pass` as the probe (none: the meter's main-loop detector). Held keys as the
+    simulator's runs: read by pacerun.held_keys, its default when none are given; `first` = all of them held until the pass first
+    runs, as the dry run holds them."""
     from nexclash import pacerun
     from nexclash.simrun import parse_keys
     from nexclash.jnext import jnext_key as jn          # the one key table (A224): SYM / CAPS alone are JNext matrix keys
@@ -2425,8 +2428,9 @@ def emu_profile(start='', keys=None, at=''):
         last = max(last, b if b is not None else a)
     if prof['start']:
         prof['play_from'] = last + 50
-    if keys:
-        prof['dirs'] = [jn(k.strip().upper()) for k in keys if k.strip()]
+    prof['dirs'] = [jn(k) for k in pacerun.default_held(keys)]
+    prof['first'] = list(prof['dirs'])
+    prof.setdefault('play_from', last + 50)
     if at:
         prof['probe'] = '0x%04X' % pacerun.addr(at)          # A432 or 0xA432 in the notes
     return prof
@@ -2437,13 +2441,14 @@ def emu_ratio(result):
     same game updates (the simulator's ratio: below 1 the build is slower), or None."""
     ph = dict((n.split()[0], s) for n, s in ((result or {}).get('phases') or [])[:3])
     got = [s['orig_s'] / s['build_s'] for s in ph.values() if s.get('build_s')]
-    return round(min(got), 4) if got else None
+    return min(got) if got else None             # unrounded: 0.95996 is below the 0.96 minimum
 
 
 def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
-    """Bulk B2, before the look: when the simulator gave no pace ratio (FOLDER/pace/pace.json `worst` null), measure the sprite
-    build against the original in the emulator meter (`python -m nexclash.pace`, headless JNext: $NEXCLASH_JNEXT or jnext on
-    PATH, $NEXCLASH_JNEXT_CARD; docs/CHECKS.md). Writes FOLDER/pace/emulator.json {ratio, why}; never fails (a report). A figure is
+    """B2, before the look: measure the sprite build against the original in the emulator meter (`python -m nexclash.pace`,
+    headless JNext: $NEXCLASH_JNEXT or jnext on PATH, $NEXCLASH_JNEXT_CARD; docs/CHECKS.md), also when the simulator measured:
+    its fixed 8 x model of a 28 MHz hook passes builds the emulator shows about 19 % slow (worst_pace gates on the worse of the
+    two). Writes FOLDER/pace/emulator.json {ratio, why}; never fails (a report). A figure is
     kept for the same build, original, start keys, held keys and pass address (seen: new start keys kept the old figure).
     meter: the pace meter's main (tests pass a fake)."""
     path = os.path.join(rundir, EMU_JSON)
@@ -2452,13 +2457,8 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(dict(extra, ratio=ratio, why=why), f, indent=1)
-        print('Pace (emulator): %s' % ('ratio %.2f (original / build time, worst of the run and its thirds)' % ratio if ratio is not None
+        print('Pace (emulator): %s' % ('ratio %.4f (original / build time, worst of the run and its thirds)' % ratio if ratio is not None
                                        else 'not measured: ' + why))
-        return 0
-    if _pace(rundir) is not None:
-        if os.path.exists(path):
-            os.remove(path)
-        print('Pace (emulator): not needed: the simulator measured %.2f' % _pace(rundir))
         return 0
     sprites = sorted(f for f in os.listdir(os.path.join(rundir, 'out')) if f.endswith('_sprites.nex')) \
         if os.path.isdir(os.path.join(rundir, 'out')) else []
@@ -2473,7 +2473,7 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
     try:                                         # measured before with the same key: kept (a run that gave no ratio never is)
         old = json.load(open(path, encoding='utf-8'))
         if old.get('ratio') is not None and all(old.get(k) == v for k, v in key.items()):
-            print('Pace (emulator): ratio %.2f, measured before on this build with these keys and pass (FOLDER/pace/emulator.json)' % old['ratio'])
+            print('Pace (emulator): ratio %.4f, measured before on this build with these keys and pass (FOLDER/pace/emulator.json)' % old['ratio'])
             return 0
     except (OSError, ValueError, AttributeError):
         pass
@@ -2597,12 +2597,24 @@ def _md5(path):
 
 
 def emu_read(rundir):
-    """-> (ratio or None, why) from FOLDER/pace/emulator.json."""
+    """-> (ratio or None, why) from FOLDER/pace/emulator.json; a figure of another build than FOLDER/out's is none."""
     try:
         d = json.load(open(os.path.join(rundir, EMU_JSON), encoding='utf-8'))
+        now = [_md5(f) for f in sorted(glob.glob(os.path.join(rundir, 'out', '*_sprites.nex')))[:1]]
+        if d.get('ratio') is not None and now and d.get('build_md5') not in (None, now[0]):
+            return None, 'the emulator meter measured another build'
         return (None if d.get('ratio') is None else float(d['ratio'])), d.get('why')
     except (OSError, ValueError, TypeError):
         return None, 'the emulator pace step has not run'
+
+
+def worst_pace(rundir, *sim):
+    """The pace the minimum is held to: the worse of the simulator's figure (sim; not given: FOLDER/pace/pace.json) and the
+    emulator meter's (both unrounded; one alone where the other gave none). -> (pace or None, its source, why none)."""
+    s, (e, why) = sim[0] if sim else _pace(rundir), emu_read(rundir)
+    if s is None or e is not None and e <= s:
+        return e, 'emulator', why
+    return s, 'simulator' if e is None else 'simulator; emulator %.4f' % e, None
 
 
 def write_pictures(shots, out):
@@ -2696,7 +2708,7 @@ def game_row(folder, root, answer_ok=None):
         pairs.append((os.path.join(folder, 'look', b), os.path.join(folder, 'look', a) if os.path.exists(os.path.join(folder, 'look', a)) else None))
     qs = os.path.join(folder, 'QUESTIONS.md')
     return {'game': slug, 'folder': folder, 'mode': run.get('mode') or 'single', 'stage': run.get('stage'), 'state': state,
-            'reason': (why or '').replace('\n', ' ')[:300], 'pace': _pace(folder) if _pace(folder) is not None else emu_read(folder)[0], 'cost': cost,
+            'reason': (why or '').replace('\n', ' ')[:300], 'pace': worst_pace(folder)[0], 'cost': cost,
             'look_owed': look_owed(notes, answer_ok), 'look': look, 'pairs': pairs,
             'questions': open(qs, encoding='utf-8').read() if os.path.exists(qs) else ''}
 
@@ -4024,9 +4036,16 @@ def selfcheck():
          and pr['play_from'] == 94, 'emulator profile wrong: %r' % pr)
     pr = emu_profile('5-9:SYM+M; 20-21:CAPS', ['SYM'])          # A224: SYM / CAPS alone are JNext matrix keys, not `sym`
     want(pr['start'] == [[5, 'm', 5], [5, '7,1', 5], [20, '0,0', 2]] and pr['dirs'] == ['7,1'], 'SYM / CAPS profile wrong: %r' % pr)
+    # no `Pace keys`: the simulator's default held keys, not none (terramex: the dry run passed on them, the meter had no input);
+    # a space after a comma is no part of a key
+    from nexclash import pacerun as _pr
+    pr = [emu_profile('5-9:0', k_, '0x8950') for k_ in (None, 'K:LEFT, K:UP')]
+    want(pr[0].get('dirs') == _pr.KEYS.split(',') and pr[1].get('dirs') == ['K:LEFT', 'K:UP'] == pr[1].get('first') and pr[0].get('play_from') == 59,
+         'the emulator meter\'s held keys differ from the simulator\'s: %r' % pr)
     ph = lambda o, b: {'orig_s': o, 'build_s': b}
     want(emu_ratio({'phases': [('all', ph(30, 27)), ('quiet (fastest third)', ph(9, 8)), ('busy (slowest third)', ph(10, 11)),
-                               ('worst window u1-20', ph(1, 5))]}) == round(10 / 11.0, 4) and emu_ratio(None) is None, 'emulator ratio wrong')
+                               ('worst window u1-20', ph(1, 5))]}) == 10 / 11.0 and emu_ratio(None) is None, 'emulator ratio wrong')
+    want(emu_ratio({'phases': [('all', ph(95996, 100000))]}) < PACE_MIN, 'an emulator ratio of 0.95996 was rounded up to the 0.96 minimum')
     rd = os.path.join(t, 'run')
     os.makedirs(os.path.join(rd, 'out'))
     os.makedirs(os.path.join(rd, 'pace'))
@@ -4042,7 +4061,7 @@ def selfcheck():
     import io
     with contextlib.redirect_stdout(io.StringIO()):
         emu_pace(rd, 'zed.z80', 'ENTER', None, '', meter=fake)
-    want(calls and calls[0][0].endswith('zed_sprites.nex') and emu_read(rd) == (round(10 / 10.5, 4), None), 'emulator pace: %r %r' % (calls, emu_read(rd)))
+    want(calls and calls[0][0].endswith('zed_sprites.nex') and emu_read(rd) == (10 / 10.5, None), 'emulator pace: %r %r' % (calls, emu_read(rd)))
     saved = {k: os.environ.pop(k, None) for k in ('NEXCLASH_JNEXT', 'NEXCLASH_JNEXT_CARD')}
     os.remove(os.path.join(rd, EMU_JSON))         # the build measured above would be kept
     try:
@@ -4055,7 +4074,17 @@ def selfcheck():
     json.dump({'worst': 0.97}, open(os.path.join(rd, 'pace', 'pace.json'), 'w'))
     with contextlib.redirect_stdout(io.StringIO()):
         emu_pace(rd, 'zed.z80', 'ENTER', meter=fake)
-    want(len(calls) == 1 and not os.path.exists(os.path.join(rd, EMU_JSON)), 'the emulator ran although the simulator measured')
+    # the meter runs although the simulator measured, and the worse figure is the pace, either way round (a 48K build the
+    # simulator gave 1.17 ran slow in the emulator); a figure of an earlier build is none
+    want(len(calls) == 2 and worst_pace(rd)[:2] == (10 / 10.5, 'emulator'),
+         'the simulator measured 0.97 and the emulator meter was not run or not used: %d run(s), %r' % (len(calls), worst_pace(rd)))
+    want(worst_pace(rd, 0.9)[:2] == (0.9, 'simulator; emulator %.4f' % (10 / 10.5)) and worst_pace(rd, None)[:2] == (10 / 10.5, 'emulator'),
+         'the worse pace figure: %r %r' % (worst_pace(rd, 0.9), worst_pace(rd, None)))
+    d_ = json.load(open(os.path.join(rd, EMU_JSON), encoding='utf-8')) if os.path.exists(os.path.join(rd, EMU_JSON)) else {}
+    json.dump(dict(d_, build_md5='0' * 32), open(os.path.join(rd, EMU_JSON), 'w'))
+    want(worst_pace(rd)[:2] == (0.97, 'simulator') and worst_pace(rd, None)[0] is None, 'an earlier build\'s emulator figure was used: %r' % (worst_pace(rd),))
+    os.remove(os.path.join(rd, EMU_JSON))
+    calls.pop()
     # the step is not `once`: a run without the emulator is measured again when it is set; a measured build is kept
     # (seen: "no emulator" stayed cached after the environment was set, until `check --rerun`)
     json.dump({'worst': None}, open(os.path.join(rd, 'pace', 'pace.json'), 'w'))
@@ -4120,14 +4149,14 @@ def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description='bulk mode helpers run as runner steps (docs/BULK.md)')
     sub = ap.add_subparsers(dest='cmd', required=True)
-    p = sub.add_parser('emupace', help='pace in the emulator meter when the simulator could not measure (FOLDER/pace/emulator.json)')
+    p = sub.add_parser('emupace', help='pace in the emulator meter (FOLDER/pace/emulator.json)')
     p.add_argument('rundir')
     p.add_argument('snapshot')
     p.add_argument('--start', default='', help='the notes\' `Pace start` keys')
     p.add_argument('--keys', default='', help='the notes\' `Pace keys` (comma separated)')
     p.add_argument('--pass', dest='at', default='', help='the notes\' `Pace pass` address (the meter\'s probe)')
     a = ap.parse_args(argv)
-    return emu_pace(a.rundir, a.snapshot, a.start, [k for k in a.keys.split(',') if k.strip()] or None, a.at)
+    return emu_pace(a.rundir, a.snapshot, a.start, a.keys, a.at)
 
 
 if __name__ == '__main__':
