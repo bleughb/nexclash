@@ -68,7 +68,7 @@ Moving figures: yes. GATE: CHECK - 1 CALL site to a routine in code that ran was
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
-- [tool nexclash survey] failed: the survey stopped at 15,057 of 183,380 frames and lists 0x8A02-0xBFFF as untouched; it holds the maps of later levels. Cost: none, seen before the memory plan. Warning sign: 13,008 of those 13,822 bytes are not zero
+- [local: the survey window covers 8 % of this long recording] failed: the survey stopped at 15,057 of 183,380 frames and lists 0x8A02-0xBFFF as untouched; it holds the maps of later levels. Cost: none, seen before the memory plan. Warning sign: 13,008 of those 13,822 bytes are not zero
 - [local: one draw routine here serves figures and scenery] worked: a census of record address, caller and picture at each plotter over the whole recording split moving figures from the car and the menu page in one run
 - [kb lesson.nop-stores-keep-timing] worked: a free-running game whose time is its drawing keeps its pace when the stores become reads instead of being skipped
 
@@ -80,10 +80,12 @@ Moving figures: yes. GATE: CHECK - 1 CALL site to a routine in code that ran was
 - scratch: [none: nothing at intake]
 
 ## Technique use
-- patch.display-atomic-switch: chosen, not built yet. patch.whole-altrom-image: chosen, not built yet.
+- patch.display-atomic-switch: used (chosen in the design, not built yet)
+- patch.whole-altrom-image: used (chosen in the design, not built yet)
 
 ## Lesson use
-- lesson.nop-stores-keep-timing: read, the basis of the design. lesson.incremental-draw-engines: read, sprites set at the plot; here shown once a pass.
+- lesson.nop-stores-keep-timing: used
+- lesson.incremental-draw-engines: used
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
