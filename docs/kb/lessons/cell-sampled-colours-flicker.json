@@ -2,7 +2,7 @@
  "id": "lesson.cell-sampled-colours-flicker",
  "kind": "pitfall",
  "claim": "A sprite coloured from the screen cell under it at run time changes colour as it crosses cells, seen as flicker on hardware: give each figure type one fixed colour (player dark white) and a one-colour outline.",
- "limit": "Where the game writes a figure's own colours the sprite may follow them (`- Figure colours: game: <evidence>`). The look matches figures by shape, so an animation frame is checked only against itself.",
+ "limit": "Where the game writes a figure's own colours the sprite may follow them (`- Figure colours: game: <evidence>`). The look follows each figure over its run only: a figure those keys never bring on screen is not checked.",
  "evidence": [
   {
    "game": "docs/BULK.md",
@@ -15,12 +15,18 @@
    "text": "A Default 4 written under the old rule: the figure sprite's colour comes from the attribute byte at the hook, the cell's own ink where the drawer leaves it unpainted.",
    "quote": "from the attribute byte at the hook",
    "shown_on": "simulator"
+  },
+  {
+   "game": "notes",
+   "text": "2026-12-22: a build that samples the cell passed the look at four moments (each a new pose); the log of every frame of the same run (nexclash/figlog.py) showed one figure in white and cyan, at 0.3 s of a 45 s look.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
  "area": "design",
  "enforced_by": [
-  "tools/bulkmode.py"
+  "tools/bulkmode.py",
+  "nexclash/figlog.py"
  ],
  "words": [
   "colour",

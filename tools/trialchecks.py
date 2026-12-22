@@ -15,6 +15,7 @@ Pure functions on data the runner reads; nothing here builds or edits a game. `s
 """
 import os
 import re
+import sys
 
 # --- 1. the IM 2 vector ---------------------------------------------------------------------------------------------
 
@@ -229,6 +230,48 @@ def default5_evidence(names, source=''):
     return False, 'no %s' % STANDS_FOR
 
 
+def figure_lines_problem(notes, toggles=None):
+    """The figure lines of the Patch plan (docs/BULK.md): `- See-through effect:`, `- Player colour:`, `- Figure outline:`,
+    `- Figure mask:`. At A1 (toggles None) the first three must be there and give an answer. Later (toggles: the build's option
+    names) a line from before they were asked may be absent; one that is there must be readable, and an effect the original
+    has must be an NXC option. A route with no sprites has none of them. -> every problem in one text, or None."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    import bulkmode
+    from nexclash import figmask, figoutline, playercolour, playersheet, seethrough
+    notes = notes or ''
+    if bulkmode.no_sprite_route(notes):
+        return None
+    word, _ = seethrough.setting(notes)
+    out = []
+    asked = '`%s` line needed in the Patch plan: %s'
+    route = ' (a game with no figure to convert: `- Default 1, 3, 5: not covered: <why>` instead)'
+    there = lambda key: any(l.startswith(key) for l in notes.splitlines())
+    if word == 'unsure' or (word is None and (toggles is None or there(seethrough.NOTE_KEY))):
+        out.append(asked % (seethrough.NOTE_KEY, 'yes or no, with what the original shows (the survey prints a first answer; `unsure` or '
+                        '`not measured`: look at the original over scenery)'))
+    if toggles is not None and word == 'yes':
+        why = seethrough.option_problem(notes, toggles)
+        if why:
+            out.append(why)
+    why = playercolour.option_problem(notes, toggles) if toggles is not None else None
+    if why:
+        out.append(why)
+    for mod, form in ((playercolour, '`dark white`, `game ink N, bright B: <evidence>`, `chosen ink N, bright B: <who>, YYYY-MM-DD, "<their '
+                       'words>"` or `none: <why no player figure>`'),
+                      (figoutline, '%s: <evidence>' % '|'.join(figoutline.KINDS))):
+        got, why = mod.setting(notes)
+        if got is None and (toggles is None or there(mod.NOTE_KEY)):
+            out.append(asked % (mod.NOTE_KEY, '%s%s' % (form, ' (%s)' % why if why else '')))
+    lost = playersheet.missing(notes) if toggles is None else None
+    if out and 'line needed' in out[-1]:
+        out[-1] += route                                  # said once
+    out += [lost] if lost else []
+    out += figmask.overrides(notes)[1]
+    return ' | '.join(out) or None
+
+
 def _screen_colour(notes):
     """Default 4 since 2026-12-22: a `met` line that reads the colour from the screen at run time is not met (bulkmode)."""
     import bulkmode
@@ -268,7 +311,7 @@ def defaults_check(notes, approved, evidence):
             lines.append(head + 'not stated')
             bad.append('Default %d (%s): the runner cannot measure it. Write `- Default %d: met: <the evidence: what the build '
                        'does and where it shows>` or `- Default %d: not covered: <why>` in games/<slug>.md' % (n, what, n, n))
-    return lines, (bad[0] if bad else None)
+    return lines, (' | '.join(bad) if bad else None)
 
 
 # --- 3. negative controls -------------------------------------------------------------------------------------------
@@ -361,6 +404,30 @@ def selfcheck():
     class S:
         def __init__(self, im, i):
             self.im, self.i = im, i
+    # the figure lines: required and answered at A1, readable and kept at B2, absent in notes from before them
+    see, col, out = '- See-through effect: %s\n', '- Player colour: dark white\n', '- Figure outline: shape: no mask at 0x9000\n- Player figure: frame 9, 80,98-91,117: the figure the walk key moves\n'
+    good, fl = see % 'yes: the hero over ladders' + col + out, figure_lines_problem
+    want(fl(good) is None and fl(good + '- Figure mask: none\n') is None and fl(good, {'Original see-through'}) is None
+         and fl('', set()) is None, 'good figure lines refused: %s' % [fl(good), fl(good, {'Original see-through'}), fl('', set())])
+    want('Original see-through' in (fl(good, {'No figure outlines'}) or ''), 'B2: an effect with no option passed')
+    want(all(fl(x) for x in ('', see % 'no: solid' + col, see % 'no: solid' + out, see % 'unsure: XOR plotter' + col + out,
+                             see % 'not measured (no recording)' + col + out, good + '- Figure mask: hero 3 hole\n',
+                             see % 'no: solid' + out + '- Player colour: cyan\n')), 'A1: a missing or unanswered figure line passed')
+    every = fl('') or ''                             # all the missing lines at once, in A1's one fail; one missing: that one alone
+    want([k in every for k in ('- See-through effect:', '- Player colour:', '- Figure outline:', '- Player figure:')] == [True] * 4
+         and every.count(' | ') == 3 and ' | ' not in (fl(good.replace('- Figure outline', '- Outline')) or ' | '),
+         'A1: not every missing figure line named in one check: %r' % every)
+    want('FOLDER player' in (fl(good.replace('- Player figure', '- Nobody')) or '') and fl(good.replace('- Player figure', '- Nobody'), {'Original see-through'}) is None,
+         'A1: no player figure line passed, or a build from before it was asked')
+    pick = '- Player colour: chosen ink 6, bright 1: owner, 2026-01-02, %s\n'
+    want(fl(see % 'no: solid' + pick % '"yellow please"' + out) is None and fl(see % 'no: solid' + pick % 'yellow' + out),
+         'A1: a chosen colour refused, or taken with no words')
+    game = see % 'no: solid' + '- Player colour: game ink 5, bright 1: the hero record at 0x9000\n' + out
+    want(fl(game) is None and 'Player in game colour' in (fl(game, {'No figure outlines'}) or '') and fl(game, {'Player in game colour'}) is None,
+         'B2: the game\'s own player colour with no option passed, or was refused with one')
+    want(fl(see % 'unsure: XOR plotter', set()) and fl('- Player colour: cyan\n', set()) and fl(see % 'no: solid', set()) is None,
+         'B2: an unanswered line passed, or an absent one failed')
+    want(fl('\n'.join('- Default %d: not covered: the view is lines' % i for i in (1, 3, 5))) is None, 'a route with no sprites was asked')
     # 1. IM 2 vector: I=0x39 reads 0x39FF / 0x3A00
     want(vector(0x39) == (0x39FF, 0x3A00) and vector(0xFF) == (0xFFFF, 0x0000), 'vector bytes')
     regs = im2_registers([{'im': 1, 'i': 0x3F, 'count': 9}], [('snapshot', S(2, 0x39))])
@@ -456,6 +523,9 @@ def selfcheck():
     want(fail and 'not evidence' in fail, 'bad: notes say met against the evidence passed')
     _, fail = defaults_check(full.replace('- Default 3: met: the build does this, see the look pictures\n', ''), 'x', {1: ev1, 5: (True, 'y')})
     want(fail and fail.startswith('Default 3'), 'bad: default 3 not stated passed')
+    _, fail = defaults_check('', 'x', {1: ev1, 5: (False, 'no hide site')})
+    want(fail and [n for n in range(1, 6) if 'Default %d (' % n in fail] == [2, 3, 4, 5] and '- Default 4: met: <the evidence' in fail,
+         'bad: not every missing default is named with its form: %s' % fail)
     _, fail = defaults_check(full.replace('- Default 3: met: the build does this, see the look pictures\n', ''), 'x, change 3', {1: ev1, 5: (True, 'y')})
     want(fail is None, 'good: a changed default needs no line: %s' % fail)
     # 3. negative controls: counted only with a clean base over the same frames

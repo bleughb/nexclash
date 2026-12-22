@@ -1,0 +1,540 @@
+{
+ "game": "rebelstar",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "unknown",
+ "inputs": {
+  "z80": "e50757c74ed3ee5d2aa5e10c28d0822b",
+  "rzx": [
+   "1648d2f76f57c236009fa673745026f2"
+  ],
+  "coverage_revision": 8,
+  "args": [
+   null,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 6001,
+ "model": "cell copier (8 pixel bytes per call): figures are composed off screen, as cells or in a buffer",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 313,
+ "source_buffers": {
+  "33522": [
+   [
+    33408,
+    33535,
+    517366
+   ],
+   [
+    55488,
+    55615,
+    389864
+   ],
+   [
+    23552,
+    23615,
+    206946
+   ]
+  ]
+ },
+ "coverage_gaps": 2,
+ "plain": {
+  "file": "Rebelstar - 1 Player (1986)(Firebird).nex",
+  "tail": "tail at 0x5B00 (converter default, checked safe)",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "analysed",
+ "routines": [
+  {
+   "routine": 33522,
+   "role": "character printer",
+   "pixel_bytes": 827792,
+   "attr_bytes": 103474,
+   "block_copy_bytes": 0,
+   "calls": 103474,
+   "T_median": 634,
+   "fingerprint": {
+    "n": 45,
+    "full": "5182e82668",
+    "win": [
+     "08f3539679",
+     "092ca6206e",
+     "0b28c24f9c",
+     "0b480b96a4",
+     "2102b16b5e",
+     "22384a75e3",
+     "23edcc8480",
+     "2c1d4fa2a6",
+     "3964ed7a45",
+     "414c943f56",
+     "476ba654c9",
+     "4f0f3db5f0",
+     "508c18fec9",
+     "56bf16ea7f",
+     "6508909605",
+     "664f52e5ea",
+     "70335dfc43",
+     "75452b4a55",
+     "7b4cfd2f2d",
+     "7c2b9965a8",
+     "7da851a7d9",
+     "7f8bf887f6",
+     "847dc92ad2",
+     "86236252e9",
+     "9d6909e651",
+     "9fe926b888",
+     "a0cd32ae26",
+     "a503f847a6",
+     "a55f7f3a74",
+     "a5d6c9322e",
+     "a820f303d0",
+     "b7f88e823e",
+     "c6ee0a35ec",
+     "c7e4eb8d2e",
+     "c9d3ae87b9",
+     "d6975d9b89",
+     "e42d17c985",
+     "e8e0a7d08b",
+     "e8f6e4acfd",
+     "f5052fcf46"
+    ]
+   },
+   "callers": 20
+  },
+  {
+   "routine": 30102,
+   "role": "rectangle filler",
+   "pixel_bytes": 6144,
+   "attr_bytes": 768,
+   "block_copy_bytes": 6911,
+   "calls": 1,
+   "T_median": 146940,
+   "fingerprint": {
+    "n": 6,
+    "full": "7f9e4f41d2",
+    "win": [
+     "7f9e4f41d2"
+    ]
+   },
+   "callers": 1
+  }
+ ],
+ "measured": {
+  "frames": 6001,
+  "recordings": 1,
+  "whole": true,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   2,
+   2
+  ],
+  "ld_a_r_run": {
+   "31310": 4041,
+   "31316": 4041
+  },
+  "r_uses": {
+   "31310": "other",
+   "31316": "other"
+  },
+  "ld_r_a_run": {},
+  "interrupts_accepted": 313,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "3": "rw",
+   "5": "r"
+  },
+  "attr_writes": 104242,
+  "pace": {
+   "busy": 112,
+   "halt": 80,
+   "spin": 121
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "halt 7997": 80,
+   "spin 683": 33,
+   "spin 662": 31,
+   "spin 665": 26,
+   "spin 684": 20,
+   "busy 683": 14
+  },
+  "wait_gaps": {
+   "1": 79
+  },
+  "tape": {
+   "ula_reads": 1472071,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 833936
+  },
+  "xor_pcs": {},
+  "copies": {
+   "static": 264674,
+   "zero": 569262
+  },
+  "fresh_pcs": {},
+  "same_source": {
+   "unwritten": 188085
+  },
+  "screen_reads": {
+   "attr draw": 767,
+   "pixel draw": 6144
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     2,
+     2
+    ],
+    "ld_a_r_executed": 8082,
+    "ld_a_r_pcs": [
+     31310,
+     31316
+    ],
+    "r_flag_pcs": [],
+    "r_random_pcs": [],
+    "r_other_pcs": [
+     31310,
+     31316
+    ],
+    "r_dead_pcs": [],
+    "ld_r_a_pcs": [],
+    "r_pace_critical": false
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "interrupts_accepted": 313,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     5
+    ],
+    "free_of_2_to_5": [
+     4
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "attribute_writes": 104242
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 833936,
+    "fresh": 0.0,
+    "same": 0.0
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 6001 frames, every recording whole",
+   "basis": {
+    "copies": 264674,
+    "same": 0.0,
+    "fresh": 0.0
+   }
+  }
+ ],
+ "controls": {
+  "schema": 1,
+  "input_types": [
+   {
+    "type": "keyboard",
+    "how": "read from the code"
+   }
+  ],
+  "ports_read": [
+   "0x7FFE",
+   "0xBFFE",
+   "0xDFFE",
+   "0xEFFE",
+   "0xF7FE",
+   "0xFBFE",
+   "0xFDFE",
+   "0xFEFE"
+  ],
+  "start": {
+   "sequence": [
+    "wait 150, N",
+    "Y",
+    "1"
+   ],
+   "how": "seen to respond"
+  },
+  "keys": [
+   {
+    "key": "I",
+    "function": "unknown",
+    "how": "seen to respond",
+    "effect": "RAM changed (40 bytes), no clear move on screen"
+   },
+   {
+    "key": "J",
+    "function": "unknown",
+    "how": "seen to respond",
+    "effect": "RAM changed (33 bytes), no clear move on screen"
+   },
+   {
+    "key": "Y",
+    "function": "unknown",
+    "how": "seen to respond",
+    "effect": "RAM changed (17 bytes), no clear move on screen"
+   },
+   {
+    "key": "V",
+    "function": "unknown",
+    "how": "seen to respond",
+    "effect": "RAM changed (17 bytes), no clear move on screen"
+   },
+   {
+    "key": "T",
+    "function": "unknown",
+    "how": "seen to respond",
+    "effect": "RAM changed (17 bytes), no clear move on screen"
+   },
+   {
+    "key": "M",
+    "function": "unknown",
+    "how": "seen to respond",
+    "effect": "RAM changed (17 bytes), no clear move on screen"
+   },
+   {
+    "key": "N",
+    "function": "right",
+    "how": "seen to respond",
+    "effect": "ink moved right (+199, +64 px) while held"
+   },
+   {
+    "key": "C",
+    "function": "down-right",
+    "how": "seen to respond",
+    "effect": "ink moved down-right (+80, +80 px) while held"
+   },
+   {
+    "key": "Z",
+    "function": "down",
+    "how": "seen to respond",
+    "effect": "ink moved down (+0, +80 px) while held"
+   },
+   {
+    "key": "0",
+    "function": "unknown",
+    "how": "seen to respond",
+    "effect": "another screen (192 attribute cells changed)"
+   },
+   {
+    "key": "SPACE",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "SYM",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "B",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "ENTER",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "L",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "K",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "H",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "P",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "O",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "U",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "9",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "8",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "7",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "6",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "1",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "2",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "3",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "4",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "5",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "Q",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "W",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "E",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "R",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "A",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "S",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "D",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "F",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "G",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "SHIFT",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   },
+   {
+    "key": "X",
+    "function": "unknown",
+    "how": "read from the code",
+    "effect": "its half-row or port was read"
+   }
+  ]
+ }
+}

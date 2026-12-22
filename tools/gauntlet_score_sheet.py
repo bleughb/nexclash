@@ -1,9 +1,13 @@
 """Apply edited score and initials sheets to a private Gauntlet colour map."""
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from nexclash.gauntlet_art import pixels as picture_pixels  # noqa: E402
 
 
 def apply_sheets(colour_map, layouts):
@@ -25,7 +29,7 @@ def apply_sheets(colour_map, layouts):
             baseline = cell['pixels']
             old = {row['symbol']: tuple(row['rgb']) for row in layout['palette']}
             pixels = []
-            for colour, original in zip(tile.get_flattened_data(), baseline):
+            for colour, original in zip(picture_pixels(tile), baseline):
                 if colour == old[original]:
                     pixels.append(original)
                 elif colour in rgb:

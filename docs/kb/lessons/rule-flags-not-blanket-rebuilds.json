@@ -2,7 +2,7 @@
  "id": "lesson.rule-flags-not-blanket-rebuilds",
  "kind": "owner-rule",
  "claim": "A new standing default never rebuilds every game. Register it (id, date, one line), stamp builds with the rule ids met, tie board passes to the .nex MD5; flag RULES BEHIND and NEEDS BOARD TEST from the records only.",
- "limit": "A stamp says which defaults were in force when B2 passed, not a fresh check of each one. Older hardware notes carry no MD5 (HW UNTIED) until a board result is recorded for a build.",
+ "limit": "A stamp names the defaults the B2 run showed met, and why for the others; a notes line (player colour, no effect) counts as its author's word. Older hardware notes carry no MD5 (HW UNTIED) until a board result.",
  "evidence": [
   {
    "game": "docs/BULK.md",

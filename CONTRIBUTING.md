@@ -9,8 +9,15 @@ First time in a checkout: `python tools/depcheck.py --for build` lists what is m
    Per-stage briefs: `docs/stages/README.md` (a contributor ends at `contribute`, not a stamp).
    Many games at once: bulk mode (`runner.py -d FOLDER mode bulk --answers FILE`, standing answers instead of per-game stops; docs/BULK.md).
    `python nexclash.py new MyGame.z80` only writes a first-look folder (plain `.nex`, what was found, a checklist); it is not the path.
-   Only a tape (.tap / .tzx)? `python -m nexclash.tape2snap TAPE -o MyGame.z80` first: it writes a labelled snapshot and
-   its sidecar (first-round input only: exit 0 means RUNNING with no tape left, 3 a WARNING; read the sidecar).
+   Another file type (a tape: `.tap` `.tzx` `.pzx` `.csw`; `.sp`, `.slt`, a `.zip`, a disk or cartridge image, a recording only, or a snapshot made on a +2A / +3 / Pentagon)? `init` takes it, and
+   `python nexclash.py load FILE -o MyGame.z80` does the same step alone: it writes the start state and `MyGame.load.json` (exit 0 use it,
+   3 look at it first, 1 refused with the reason, 2 name one game of an archive with `--member`). A state from another machine is taken
+   only when a run shows it is a plain 128K one (`nexclash/foreign.py`); its timing was not the 128K's, and the text says so. The `.nxc`
+   then fits the start state `load` wrote (the same file always gives the same one), not the file it came from.
+   Disks (`.trd` `.scl` Hobeta `.fdi` `.udi` `.dsk` `.mgt` `.img` `.opd` `.mdr`): a snapshot saved on the disk, else the disk's own BASIC loader runs and
+   gets its files by name; `--program` picks one of several. No disk ROM is needed. Refused by name: copy-protected layouts, a disk that
+   starts from its own boot sector, +3DOS calls, a game's own sector code. A game that reads the disk as it is played ends with exit 3.
+   A tape's or disk's state is first-round input only (`python -m nexclash.tape2snap`, its states and warnings are in the module's own help).
    `python -m nexclash.tapeclass TAPE [--machine 48|128]` reads the tape's blocks only (no emulation) and prints JSON plus one line:
    class single-load, level-overlay, independent-parts or unknown, with the reasons (data against RAM, CODE loads reusing one address
    range, BASIC programs). A lead for whether one snapshot can stand for the whole tape; never proof.
@@ -116,7 +123,8 @@ For an engine branch started before early December 2026. Merge or rebase onto cu
    its bytes changed. Then `python -m nexclash.records views` rewrites the generated lists; commit them (CI runs `views --check`
    and fails on stale lists).
 5. **Before every push**: merge current origin/main, then run `python tools/prepush.py` (every CI step of
-   `.github/workflows/checks.yml` here, merge guard included; `--fix-views` rewrites stale views first). Push only on PASS.
+   `.github/workflows/checks.yml` here, merge guard included; `--fix-views` rewrites stale views first). Push only on PASS;
+   INCOMPLETE names the checks this machine could not make (a tool not here, or not the pinned version): get the tool, or let CI judge those.
 
 ## New engines
 A new engine names every game place in a sites table, not in address literals: docs/SITES_PLAYBOOK.md (skeleton: tools/templates/named_sites/).

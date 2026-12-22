@@ -158,6 +158,11 @@ class WorkflowChecks(unittest.TestCase):
             self.assertEqual(len(module.check(d, base)), 1)
             git('add', '.'); git('commit', '-m', 'new engine')
             self.assertEqual(len(module.check(d, base)), 1)
+            (records/'empty.json').write_bytes(b''); (records/'z\u00e9 1.txt').write_bytes(b'a\nblob 5\n\r\n')
+            git('add', '.'); git('commit', '-m', 'odd names and bytes')
+            got = module.blobs(d, 'HEAD', 'docs/records')
+            self.assertEqual({p: (Path(d)/p).read_bytes() for p in got}, got)
+            self.assertEqual((len(got), got['docs/records/z\u00e9 1.txt'], module.blobs(d, 'HEAD', 'docs/none')), (4, b'a\nblob 5\n\r\n', {}))
 
     def test_committed_git_contribution(self):
         from nexclash import userflow
