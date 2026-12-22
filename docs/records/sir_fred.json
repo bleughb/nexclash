@@ -51,7 +51,7 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every mover and room-clear hook; the sprite layer against the figures the XOR shows (a content-keyed toggle model) after every hook; one fixed colour per figure (the hero dark white; the hooks' colour per graphic constant over the run), its 1-pixel gaps black, wider gaps (between the legs) see-through, a 1-pixel black outline up, down, left and right only, later draws in front; visible colour cells; the no-outline build; unit tests at four speeds and negative controls; the mover's time (its pace window) against the original's per call"
+  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every mover and room-clear hook; the sprite layer against the figures the XOR shows (a content-keyed toggle model) after every hook; one fixed colour per figure (the hero dark white in every state: on land, swimming, whatever stands at his place, and a made-up case a state; the hooks' colour per graphic constant over the run), its 1-pixel gaps black, wider gaps (between the legs) see-through, a 1-pixel black outline up, down, left and right only, later draws in front; visible colour cells; the no-outline build; unit tests at four speeds and negative controls; the mover's time (its pace window) against the original's per call"
  },
  "outputs": {
   "plain": {
@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "sir_fred_sprites.nex",
-   "md5": "8c39110cc13414aa737eed3e02b06aaa"
+   "md5": "09f9f5f3c92a2075fc6b80d7e0b552eb"
   }
  },
  "repro": [],
@@ -69,7 +69,7 @@
   "engine_col": "sir_fred (sir_fred.md)",
   "build": "sir_fred_sprites.nex (every figure the shared XOR mover draws as a sprite over the game's own pixels, gaps between limbs see-through)",
   "software": "Verified against the recording",
-  "hardware": "Owner, real Next, 2026-12-22: \"Sir Fred , main character changes colours, fix the rule that allowed this please AND the border is too thick.\" Fixed in the next build (one colour a figure, the hero dark white; 1-pixel outline, no diagonals; gaps between the legs see-through); not yet tested on hardware.",
+  "hardware": "Owner, real Next, 2026-12-22: \"Sir Fred , main character changes colours, fix the rule that allowed this please AND the border is too thick.\" Fixed in the next builds (one colour a figure, the hero dark white, since 1.2 in the water too; 1-pixel outline, no diagonals; gaps between the legs see-through); not yet tested on hardware.",
   "next": "The owner's hardware test of the fixed build; then B3 (whole-recording verify)."
  },
  "checks": [
@@ -144,13 +144,13 @@
    "evidence": "games/sir_fred.md#verify-b2",
    "application": "sir_fred.figures",
    "status": "pass",
-   "build": "8c39110c"
+   "build": "09f9f5f3"
   }
  ],
  "built_from": {
-  "sources": "41911b47e6f74145",
+  "sources": "4d7da4ba2b359567",
   "outputs": {
-   "sprites": "8c39110cc13414aa737eed3e02b06aaa"
+   "sprites": "09f9f5f3c92a2075fc6b80d7e0b552eb"
   }
  },
  "mark": {
@@ -209,6 +209,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.2",
+    "date": null,
+    "build": null,
+    "note": "the hero dark white in the water too, no outline between the swimmer's halves, the second person bright yellow"
    }
   ]
  }

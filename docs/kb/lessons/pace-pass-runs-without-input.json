@@ -8,6 +8,12 @@
    "text": "0x7FFF (the hero's draw) ran in the simulator with X held and never on the emulator, whose screenshot showed play. The main loop 0x5E3C as the pass measured both.",
    "quote": "The earlier pass 0x7FFF (the hero's draw) runs only while he moves",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/sir_fred.md",
+   "text": "The meter gave 0.94 in the quiet third for a build at the original's speed, and 0.56 to 0.85 for the plain build, which has no hook. Counted from the hero's first step with a key held, both give 0.993 or more.",
+   "quote": "26 to 30 passes run before his first step, another number in each run",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",
@@ -28,5 +34,6 @@
  "as_of": "1.3.0",
  "stage": [
   "B2"
- ]
+ ],
+ "limit": "A pass that also runs before play starts at another count in each run: the keys and windows no longer match. Then count from the first change of a `reach` byte, hold the keys, and measure the plain build as a control."
 }

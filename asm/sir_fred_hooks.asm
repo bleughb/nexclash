@@ -7,13 +7,13 @@
 ; any other side puts it in. Figures that come in are shown at the hook's entry, figures that go out are hidden at
 ; its exit (after the mover's last row), so the sprites cover the XOR from entry to exit. Each figure: 4 sprites of
 ; 16 x 16 (4-bit) at (x - 1, y - 1). Colours are fixed per figure, never read from the screen (owner, 2026-12-22): the
-; figure's own pixels (its body) in the palette offset of its graphic (fcol, table COLT: the hero dark white, every
-; other graphic one colour of its own), its 1-pixel gaps (its lines) in LINE_INK; wider gaps stay see-through; a 1-pixel outline in
+; figure's own pixels (its body) in the palette offset of its graphic (fcol, table COLT: the hero dark white, on
+; land and swimming; every other graphic one colour of its own), its 1-pixel gaps (its lines) in LINE_INK; wider gaps stay see-through; a 1-pixel outline in
 ; OUTL_INK: the pixels outside that solid shape directly above, below, left or right of it, never diagonal (option
 ; byte v_outl, the shared NXC option `No figure outlines` clears it). The list is in
 ; draw order: a later figure takes higher sprites (sprite 127 on top), and a figure drawn again where it is (both
 ; sides the same) comes to the front. Patterns: a cache of 32 images (4 patterns
-; each) keyed by (rows, image); a miss builds the image at 28 MHz.
+; each) keyed by (rows, image, the swimmer's seam); a miss builds the image at 28 MHz.
 ; The room clear (local.room.clear) hides every sprite and empties the list: the room draw that follows overwrites
 ; every figure without the mover. State: Next page SPAGE at slot 6 while a hook runs (the ROM's IM 1 handler never
 ; touches slot 6; an image the game keeps in slot 6 is read with the game's page put back for each byte).
@@ -66,6 +66,7 @@ T_OUT   EQU 78                  ; not-address: T at 3.5 MHz outside the window (
 V_SPD   EQU ST+0xE0             ; not-address: the caller's speed (e_mv's entry), for mv_back's exit
 V_TGT   EQU ST+0xE1             ; not-address: 2 bytes: the window's target, 1/16 lines
 V_DE    EQU ST+0xE3             ; not-address: 2 bytes: the side's graphic address (the game's DE or DE'), for fcol
+V_SEAM  EQU ST+0xE5             ; not-address: 2 bytes: the swimmer's seam (seam): bit 15 - r = the left half's last pixel of row r
 COLT    EQU ST+0x9A0            ; not-address: fcol's table (graphic address, palette offset), built by the engine
 TMP     EQU ST+0x50             ; not-address: one list entry in work (front), after LIVE's NLIVE x 8
 T1      EQU ST+0x1400           ; not-address: 4 x 256: figure byte -> pattern byte j, nibbles 1 (Patch fills them)
@@ -74,7 +75,7 @@ T3      EQU ST+0x1C00           ; not-address: 4 x 256: outline pixels -> patter
 LIVE    EQU ST+0x10             ; not-address: NLIVE x 8: x, y, rows, cache, palette offset, leaving, graphic address
 IMG_N   EQU ST+0x60             ; not-address: the drawn side's image (48 bytes)
 IMG_O   EQU ST+0x90             ; not-address: the other side's image
-CACHE   EQU ST+0x100            ; not-address: NCACHE x 64: rows (0 = empty), 0, 48 image bytes
+CACHE   EQU ST+0x100            ; not-address: NCACHE x 64: rows (0 = empty), 0, 48 image bytes, 2 bytes V_SEAM
 BUF_I   EQU ST+0xA00            ; not-address: 34 rows x 3: the figure's pixels, rows -1 .. 32
 SOFF    EQU 102                 ; not-address: BUF_S - BUF_I (an IX displacement)
 BUF_S   EQU BUF_I+SOFF          ; not-address: 34 rows x 3: the solid shape (the figure and its 1-pixel lines)
@@ -615,6 +616,7 @@ tg_c:   call fcol               ; the figure's fixed colour (its graphic's), nev
         ld (ix+6),a             ; the graphic's address, kept with the entry (the verify reads it)
         ld a,(V_DE+1)
         ld (ix+7),a
+        call seam
         call cget
         ld (ix+3),a
         ld hl,V_N
@@ -690,12 +692,22 @@ fr_y:   dec c                   ; the entries after it
 
 ; fcol: the figure's fixed colour from its graphic's address V_DE -> A = palette offset (ink + 8 x BRIGHT). COLT
 ; (built by nexclash/sir_fred.py from games/sir_fred.md, Colours): 3-byte entries (address low, high, offset), the
-; last (0, 0, offset) the colour of every graphic not listed. The hero's two graphics give dark white (7). Never
-; read from the screen, so a figure keeps one colour wherever it goes. HL, DE kept.
+; last (0, 0, offset) the colour of every graphic not listed. Every graphic of the hero, on land (local.hero.frame) and
+; swimming (local.hero.swim, two halves), gives dark white (7). Never read from the screen, so a figure keeps one colour
+; wherever it goes. The game composes a second person in the swimming buffer too, 24 rows (local.person.draw; the
+; swimmer's halves have 16): looked up at the address + 1. IX = the list entry (its rows). HL, DE kept.
 fcol:   push hl
         push de
         ld de,(V_DE)
-        ld hl,COLT
+        ld a,d
+        cp SITE_LOCAL_HERO_SWIM>>8
+        jr nz,fc_g
+        ld a,(ix+2)
+        cp MAXROWS
+neg_rows:
+        jr nz,fc_g
+        inc e
+fc_g:   ld hl,COLT
 fc_l:   ld a,(hl)
         inc hl
         or (hl)
@@ -722,6 +734,38 @@ neg_col:
         pop hl
         ret
 
+; seam: V_SEAM for the figure V_DE in the list entry IX: 0, but for the swimmer's right half (16 rows, 16 pixels to the
+; right of the left one and drawn after it) the last pixel of each row of the left half: where it is lit the right
+; half has no outline pixel over it (the two halves are one figure). The left half is still in the game's buffer, 32
+; bytes before. HL, F, A lost.
+seam:   ld hl,0
+        ld (V_SEAM),hl
+        ld hl,(V_DE)
+        ld a,h
+        cp SITE_LOCAL_HERO_SWIM>>8
+        ret nz
+        bit 5,l                 ; the halves lie at + 0 / + 32, the last frame's at + 64 / + 96
+        ret z
+        ld a,(ix+2)
+        cp 16
+        ret nz
+        push bc
+        push de
+        ld de,1-32
+        add hl,de
+        ld b,16
+sm_l:   ld a,(hl)
+        rra
+        rl e
+        rl d
+        inc hl
+        inc hl
+        djnz sm_l
+        ld (V_SEAM),de
+        pop de
+        pop bc
+        ret
+
 ; cptr: cache entry A -> HL its image bytes. Only HL and F change.
 cptr:   push de
         ld l,a
@@ -738,7 +782,7 @@ cptr:   push de
         ret
 
 ; cget: image DE, B rows -> A the cache entry holding its patterns (built on a miss). The patterns depend on the
-; image only (the colours are the sprite's palette offset and fixed indexes). IX kept.
+; image and V_SEAM only (the colours are the sprite's palette offset and fixed indexes). IX kept.
 cget:   ld iy,CACHE
         xor a
 cg_l:   ld (V_K),a
@@ -755,6 +799,13 @@ cg_l:   ld (V_K),a
         pop de
         pop bc
 neg_cache:
+        jr nz,cg_n
+        ld hl,(V_SEAM)
+        ld a,l
+        cp (iy+50)
+        jr nz,cg_n
+        ld a,h
+        cp (iy+51)
         jr nz,cg_n
         ld a,(V_K)
         ret
@@ -791,6 +842,14 @@ cg_f:   ld (V_K),a
         ld c,a
         ld b,0
         ldir                    ; rows and the image
+        ld a,(V_K)
+        call cptr
+        ld c,48
+        add hl,bc
+        ld de,(V_SEAM)
+        ld (hl),e
+        inc hl
+        ld (hl),d
         pop de
         pop bc
         call build
@@ -895,6 +954,18 @@ neg_thick:
         add iy,de
         dec b
         jp nz,bd_m
+        ld de,(V_SEAM)          ; no outline over the swimmer's other half: the ring pixel left of image row r
+        ld hl,BUF_M+3
+        ld b,16
+bd_s:   sla e
+        rl d
+        jr nc,bd_t
+neg_seam:
+        res 7,(hl)
+bd_t:   inc hl
+        inc hl
+        inc hl
+        djnz bd_s
         ld a,(V_K)
         add a,a
         ld bc,HW_PORT_SPRITE_SLOT

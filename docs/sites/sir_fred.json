@@ -113,9 +113,26 @@
    "mask": "ffffffffffff",
    "note": "attribute-only writer (no pixel store). Not patched"
   },
+  {"name": "local.grave", "kind": "value", "value": "0xBA50", "note": "a gravestone (the picture reads R I P) drawn at local.hero.place, 16 rows, by the mover call at 0xE68F, not reached in the recording: not the hero, so not in his colour"},
   {"name": "local.gfx.f01", "kind": "value", "value": "0x6542", "note": "a figure graphic the mover draws (8 rows; callers 0x68e8; 150 appearances in the recording); its fixed sprite colour is palette offset 14 (ink 6 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"},
-  {"name": "local.gfx.f02", "kind": "value", "value": "0x9900", "note": "a figure graphic the mover draws (16/24 rows; callers 0x9f3a, 0x7cc1; 475 appearances in the recording); its fixed sprite colour is palette offset 9 (ink 1 BRIGHT), the colour its cells showed at 77% of its appearances (games/sir_fred.md, Colours)"},
-  {"name": "local.gfx.f03", "kind": "value", "value": "0x9920", "note": "a figure graphic the mover draws (16 rows; callers 0x9f57; 464 appearances in the recording); its fixed sprite colour is palette offset 9 (ink 1 BRIGHT), the colour its cells showed at 89% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.hero.swim", "kind": "value", "value": "0x9900", "note": "the swimming hero's new frame, 32 x 16: the left half (16 rows of 2 bytes), the right half 32 bytes on; composed at local.hero.swimdraw from the graphics at 0xA678 and drawn as two sides at local.hero.place and 16 pixels to its right. The same bytes hold the second person's 24-row frame (local.person.draw)"},
+  {"name": "local.hero.swimright", "kind": "value", "value": "0x9920", "note": "the right half of local.hero.swim"},
+  {"name": "local.hero.swimold", "kind": "value", "value": "0x9940", "note": "the swimming hero's last frame, the left half, the graphic the mover XORs off (24 rows: the second person's last frame)"},
+  {"name": "local.hero.swimoldright", "kind": "value", "value": "0x9960", "note": "the right half of local.hero.swimold"},
+  {
+   "name": "local.hero.swimdraw",
+   "addr": "0x9F25",
+   "bytes": "2a9684110099",
+   "mask": "ffffffffffff",
+   "note": "the swimming hero drawn: LD HL,(local.hero.place) / LD DE,local.hero.swim, C and C' = 16, then the mover twice (0x9F37 the left halves, 0x9F54 the right ones, x + 16). Not patched"
+  },
+  {
+   "name": "local.person.draw",
+   "addr": "0x7C90",
+   "bytes": "cdc27c210099",
+   "mask": "ffffffffffff",
+   "note": "the second person (the opponent of the sword fight, the figure of the end sequence): composes the hero's body parts into local.hero.swim (its operands pointed there and back by 0x7CDB), then the mover at 0x7CBE, 24 rows. The place is the operand at 0x7CA4 (0x7BA1, at the end 0xBBB1). Not patched"
+  },
   {"name": "local.gfx.f04", "kind": "value", "value": "0xA5F8", "note": "a figure graphic the mover draws (16 rows; callers 0xedc3; 3 appearances in the recording); its fixed sprite colour is palette offset 10 (ink 2 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"},
   {"name": "local.gfx.f05", "kind": "value", "value": "0xA618", "note": "a figure graphic the mover draws (8 rows; callers 0x7787; 172 appearances in the recording); its fixed sprite colour is palette offset 14 (ink 6 BRIGHT), the colour its cells showed at 67% of its appearances (games/sir_fred.md, Colours)"},
   {"name": "local.gfx.f06", "kind": "value", "value": "0xA958", "note": "a figure graphic the mover draws (16 rows; callers 0x8d82; 1 appearances in the recording); its fixed sprite colour is palette offset 14 (ink 6 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"},

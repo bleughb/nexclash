@@ -32,44 +32,68 @@ PATBYTES = 128 * 128            # not-address: sprite pattern memory (128 4-bit 
 T1, T2, T3 = 0x1400, 0x1800, 0x1C00  # not-address: the pattern tables' offsets in the state page (the asm's T1 - ST ...)
 TEND = 0x2000                   # not-address: the end of the state page (the tables' end)
 COLT = 0x09A0                   # not-address: fcol's table in the state page (the asm's COLT - ST)
+COLT_END = 0x0A00               # not-address: its end (the asm's BUF_I - ST)
 LIVE0, V_N, CACHE0 = 0x10, 0, 0x100  # not-address: list, count, cache (state page)
 TOPBIT = 1 << 15                # not-address: the left pixel of a 2-byte row
 RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
 CMP = hooklib.CMP_R             # every register, R included (the game reads R: 8 LD A,R in the snapshot), not T, MEMPTR
+PLACE = S('local.hero.place')
+GRAVE = S('local.grave')         # the one graphic drawn at the hero's place that is not the hero
 DEAD = 96                       # not-address: stack bytes below SP the hooks use (calls and pushes)
 # patched site: (hook symbol, length, kind)
 HK = {MOVER: ('e_mv', 4, 'mover'), CLEAR: ('e_clr', 3, 'clear')}
 SITE_NAMES = {MOVER: 'local.mover.entry', CLEAR: 'local.room.clear'}
 INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
 # Colours (owner 2026-12-22: one colour a figure, the player dark white; games/sir_fred.md, Colours). Palette offsets:
-# ink + 8 x BRIGHT. The hero's two graphics dark white (7); every other graphic the colour its cells showed most over
-# the whole recording, fixed; a graphic not listed OTHER. Lines and outline colours: the asm's LINE_INK / OUTL_INK.
+# ink + 8 x BRIGHT. Every graphic of the hero dark white (7): on land (the frame and the last frame) and swimming (two
+# halves of each); the second person, whom the game composes in the swimming buffer (24 rows, the swimmer's halves 16),
+# the bright yellow the original shows; every other graphic the colour its cells showed most over the whole recording,
+# fixed; a graphic not listed OTHER. Lines and outline colours: the asm's LINE_INK / OUTL_INK.
 HERO_COLOUR = 7
 OTHER_COLOUR = 14
-GFX_COLOURS = {'local.gfx.f01': 14, 'local.gfx.f02': 9, 'local.gfx.f03': 9, 'local.gfx.f04': 10, 'local.gfx.f05': 14,
+PERSON_COLOUR = 14
+GFX_COLOURS = {'local.gfx.f01': 14, 'local.gfx.f04': 10, 'local.gfx.f05': 14,
                'local.gfx.f06': 14, 'local.gfx.f07': 14, 'local.gfx.f08': 14, 'local.gfx.f09': 12, 'local.gfx.f10': 12,
                'local.gfx.f11': 14, 'local.gfx.f12': 14, 'local.gfx.f13': 14, 'local.gfx.f14': 14, 'local.gfx.f15': 12,
                'local.gfx.f16': 14, 'local.gfx.f17': 11, 'local.gfx.f18': 15, 'local.gfx.f19': 12, 'local.gfx.f20': 14,
                'local.gfx.f21': 11, 'local.gfx.f22': 15}
 FIG_COLOURS = {S(k): v for k, v in GFX_COLOURS.items()}
-FIG_COLOURS.update({S('local.hero.frame'): HERO_COLOUR, S('local.hero.old'): HERO_COLOUR})
+SWIM = (S('local.hero.swim'), S('local.hero.swimright'), S('local.hero.swimold'), S('local.hero.swimoldright'))
+HERO = (S('local.hero.frame'), S('local.hero.old')) + SWIM      # every graphic of the hero, in every state
+PERSON = (SWIM[0] + 1, SWIM[2] + 1)     # the second person's keys in fcol's table (gkey)
+FIG_COLOURS.update({a: HERO_COLOUR for a in HERO})
+FIG_COLOURS.update({a: PERSON_COLOUR for a in PERSON})
 _KEY = {S(k): k.rsplit('.', 1)[1] for k in GFX_COLOURS}
-# Painting (docs/COLOURS.md): a colour map gives a figure type another fixed colour. Keys: 'hero', 'other' and the graphics'
-# site names less 'local.gfx.' (f01 ...); a map entry holds that one palette offset (1-15) for all eight pixels.
+_KEY.update({a: 'hero' for a in HERO})
+_KEY.update({a: 'person' for a in PERSON})
+# Painting (docs/COLOURS.md): a colour map gives a figure type another fixed colour. Keys: 'hero' (every state), 'person'
+# (the second person), 'other' and the graphics' site names less 'local.gfx.' (f01 ...); a map entry holds that one palette offset (1-15) for all eight pixels.
 COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', GAME + '_colours.json')
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'note': 'one fixed colour a figure type: hero, other, or a graphic f01-f22 of docs/sites/sir_fred.json'}
-PAINT_KEYS = ('hero', 'other') + tuple(sorted(k.rsplit('.', 1)[1] for k in GFX_COLOURS))
+            'note': 'one fixed colour a figure type: hero, person, other, or a graphic f01-f22 of docs/sites/sir_fred.json'}
+PAINT_KEYS = ('hero', 'person', 'other') + tuple(sorted(k.rsplit('.', 1)[1] for k in GFX_COLOURS))
 scenery_map = scenerypaint.ula_map      # the rooms' colours are the screen's cells; their tiles go straight to the screen
-COLOUR_NOTE = ('fixed per figure, never read from the screen: the hero dark white (7), every other graphic one colour '
-               '(the table in nexclash/sir_fred.py, GFX_COLOURS); 1-pixel gaps (lines) and the 1-pixel outline (up, down, '
+COLOUR_NOTE = ('fixed per figure, never read from the screen: the hero dark white (7) on land and swimming, every '
+               'other graphic one colour (the table in nexclash/sir_fred.py, GFX_COLOURS); 1-pixel gaps (lines) and the 1-pixel outline (up, down, '
                'left, right) black (the asm\'s LINE_INK, OUTL_INK); wider gaps see-through')
 
 
-def colour(de):
-    """The palette offset of a figure drawn from graphic address de (fixed: never the screen's)."""
+def gkey(de, rows):
+    """fcol's table key of a graphic: its address, + 1 for the second person (24 rows from the swimmer's buffer)."""
+    return de + 1 if de >> 8 == SWIM[0] >> 8 and rows == MAXROWS else de
+
+
+def colour(de, rows):
+    """The palette offset of a figure drawn from graphic address de, rows high (fixed: never the screen's)."""
     cols, other = _drawn(rc.build_colours_path(COLOURS))
-    return cols.get(de, other)
+    return cols.get(gkey(de, rows), other)
+
+
+def seam(get, de, rows):
+    """{rows} of the swimmer's right half where the left half (32 bytes before) has its last pixel lit: no outline there."""
+    if de not in (SWIM[1], SWIM[3]) or rows != 16:
+        return frozenset()
+    return frozenset(r for r in range(16) if get(de - 32 + 2 * r + 1) & 1)
 
 
 @functools.lru_cache(4)
@@ -77,8 +101,7 @@ def _drawn(path):
     """({graphic address: palette offset}, the others' offset) of the build's colour map (the model's side)."""
     from . import coloursheet
     m = {k: e[2][0] for k, e in coloursheet.load(path).items() if e[2][0]}
-    hero = (S('local.hero.frame'), S('local.hero.old'))
-    return ({a: m.get('hero' if a in hero else _KEY[a], c) for a, c in FIG_COLOURS.items()}, m.get('other', OTHER_COLOUR))
+    return ({a: m.get(_KEY[a], c) for a, c in FIG_COLOURS.items()}, m.get('other', OTHER_COLOUR))
 
 
 def load_colours():
@@ -100,12 +123,12 @@ def colour_table(cmap=None):
             paint[k] = min(c)
     cols = dict(FIG_COLOURS)
     for k, c in paint.items():
-        if k == 'hero':
-            cols[S('local.hero.frame')] = cols[S('local.hero.old')] = c
-        elif k != 'other':
-            cols[S('local.gfx.' + k)] = c
-    return b''.join(bytes((a & 0xFF, a >> 8, c)) for a, c in sorted(cols.items())) + bytes(
+        cols.update({a: c for a, n in _KEY.items() if n == k})
+    out = b''.join(bytes((a & 0xFF, a >> 8, c)) for a, c in sorted(cols.items())) + bytes(
         (0, 0, paint.get('other', OTHER_COLOUR)))
+    if COLT + len(out) > COLT_END:
+        raise ValueError('colour table too long')
+    return out
 
 
 def colour_identity(peek):
@@ -359,7 +382,7 @@ class Model:
     """The figures the build shows, as the XOR toggles them (independent of the hooks' cache and sprite order)."""
 
     def __init__(self):
-        self.live = []                  # [x, y, rows, image, palette offset, graphic address, leaving]
+        self.live = []                  # [x, y, rows, image, palette offset, graphic address, leaving, seam rows]
         self.overflow = self.big = 0
 
     def copy(self):
@@ -385,7 +408,7 @@ class Model:
         if len(self.live) >= NLIVE:
             self.overflow += 1
             return
-        self.live.append([s[0], s[1], s[2], s[3], colour(de), de, False])
+        self.live.append([s[0], s[1], s[2], s[3], colour(de, s[2]), de, False, seam(get, de, s[2])])
 
     def fronts(self, get, R):
         """At the mover's entry: True when the call draws a shown figure again where it is and it is not the last."""
@@ -411,7 +434,7 @@ class Model:
 
     def expected(self, outline=True):
         out = {}
-        for x, y, rows, img, pal, _de, _l in self.live:
+        for x, y, rows, img, pal, _de, _l, cut in self.live:
             fig = set()
             for r in range(rows):
                 w = img[2 * r] << 8 | img[2 * r + 1]
@@ -420,7 +443,8 @@ class Model:
                         fig.add((x + c, y + r))
             sol = solid(fig)
             if outline:
-                for p in ring4(sol):            # the outline: index 3 (OUTL_INK)
+                for p in ring4(sol) - {(x - 1, y + r) for r in cut}:    # the outline: index 3 (OUTL_INK), never
+                                                # over the swimmer's other half
                     out[p] = (pal, 3)
             for p in sol - fig:                 # the figure's 1-pixel gaps (lines): index 2 (LINE_INK)
                 out[p] = (pal, 2)
@@ -621,7 +645,7 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True):
             extra, miss, sum(1 for k in exp if k in lay and lay[k] != exp[k])))
     cells, uncov, lit = set(), set(), set()
     after = lambda a: o.ov.get(a, get(a))
-    for x, y, rows, img, _p, _q, _l in model.live:
+    for x, y, rows, img, *_ in model.live:
         for r in range(rows):
             w = img[2 * r] << 8 | img[2 * r + 1]
             for c in range(16):
@@ -724,17 +748,23 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
             h.fn += 1
             for k in fl:
                 h.fail('%s: %s' % (kind, k))
+            hero = colour(HERO[0], MAXROWS)
+            at = (h.get(PLACE), h.get(PLACE + 1)) if kind == 'mover' and h.get(PLACE) == R[7] and (
+                h.get(PLACE + 1) == R[6]) and R[5] | R[4] << 8 != GRAVE else None
+            rows = R[3]
             pg = h.ns.page                      # one colour a figure, the hero dark white (owner 2026-12-22)
             for i in range(min(pg[V_N], NLIVE)):
                 e = LIVE0 + 8 * i
-                de, pal = pg[e + 6] | pg[e + 7] << 8, pg[e + 4]
+                de, pal = gkey(pg[e + 6] | pg[e + 7] << 8, pg[e + 2]), pg[e + 4]
                 seen = h.cols.setdefault(de, set())
                 if pal not in seen:
                     seen.add(pal)
                     if len(seen) > 1:
                         h.fail('figure colour changes between moments', ('%04X' % de, sorted(seen)))
-                if de in (S('local.hero.frame'), S('local.hero.old')) and pal != colour(de):
+                if de in HERO and pal != hero:
                     h.fail('the hero not dark white', (pal,))
+                if (pg[e], pg[e + 1]) == at and pg[e + 2] == rows and pal != hero:    # whatever graphic: a new state
+                    h.fail('the figure at the hero\'s place in another colour', ('%04X' % de, pal))
             c['figure colours checked'] += min(pg[V_N], NLIVE)
 
     hk = H()
@@ -746,6 +776,49 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
     if not c['sprite pixels compared']:
         hk.fail('no figure shown: nothing verified')
     return c, ex, states
+
+
+STATES = ('hero on land', 'swimmer, left half', 'swimmer, right half', 'second person')
+
+
+def swim_states(patch, states):
+    """Made-up mover cases, one for each state the hero (and the second person, from the same buffer) is drawn in: a
+    made-up image in the game's own buffers, so that a short window proves the colour in states it does not reach."""
+    st = next((s for s in states if s[0] == 'mover'), None)
+    if st is None:
+        return []
+    _k, pc, R0, mem0, _ns, _m = st
+    out = []
+    x, y = 100, 60                              # clear of the screen's edges and of slot 6
+    for kind, de, rows, dx in zip(STATES, (HERO[0], SWIM[0], SWIM[1], SWIM[0]), (MAXROWS, 16, 16, MAXROWS), (0, 0, 16, 0)):
+        mem, R = bytearray(mem0), list(R0)
+        for r in range(rows):                   # a made-up image whose rows reach both edges, so the swimmer's halves meet
+            mem[de + 2 * r], mem[de + 2 * r + 1] = 0xF0, 0x0F
+        if kind == STATES[2]:
+            for r in range(16):
+                mem[SWIM[0] + 2 * r + 1] = 0x0F if r % 3 else 0
+        mem[PLACE], mem[PLACE + 1] = (x, y) if kind != STATES[3] else (x + 60, y)
+        R[7], R[6], R[3], R[5], R[4] = x + dx, y, rows, de & 0xFF, de >> 8
+        R[19] = 0                               # nothing taken off
+        out.append((kind, pc, R, mem, NextState(patch), Model()))
+    return out
+
+
+def state_faults(kind, get, R, ns, outline):
+    """The colour rule read off the sprites themselves (not the model): the hero in his one colour in every state, the
+    second person in his own; no outline pixel over the swimmer's other half."""
+    lay = ns.layer()[0]
+    body = {pal for (x, y), (pal, i) in lay.items() if i == 1}
+    want = colour(HERO[0], MAXROWS) if kind != STATES[3] else colour(SWIM[0], MAXROWS)
+    fl = [] if body == {want} else ['body colour %s, not %d' % (sorted(body), want)]
+    if kind == STATES[2] and outline:
+        x, y = R[7] - 1, R[6]
+        for r in range(16):
+            over = (x, y + r) in lay
+            if over == bool(get(SWIM[0] + 2 * r + 1) & 1):
+                fl.append('outline %s the left half at row %d' % ('over' if over else 'missing beside', r))
+                break
+    return fl
 
 
 def unit_tests(patch, states, outline=True):
@@ -765,6 +838,7 @@ def unit_tests(patch, states, outline=True):
         R[7], R[6], R[3] = x, y, rows
         R[23], R[22], R[19], R[21], R[20] = x, y, rows, R[5], R[4]
         states = list(states) + [('front (made up)', pc, R, mem, ns0, m0)]
+    states = list(states) + swim_states(patch, states)
     for kind, pc, R, mem, ns0, m0 in states:      # 'front': a mover call that brings a shown figure to the front
         if kind == 'clear' and shown:           # a clear with figures shown (the state of a mover case; the clear
             ns0, m0 = shown                     # reads no game memory)
@@ -773,9 +847,12 @@ def unit_tests(patch, states, outline=True):
                 get = mem.__getitem__
                 ns = NextState(patch, speed) if fresh else ns0.copy(patch)
                 ns.page[PCODE:TEND] = patch.state0[PCODE:TEND]  # the replay's state, this build's code and tables
+                ns.page[COLT:COLT_END] = patch.state0[COLT:COLT_END]
                 ns.nr[hwaddr.NR_TURBO] = speed
                 model = Model() if fresh else m0.copy()
                 fl, _k, _t, _v = event(patch, pc, get, R, ns, model, alt, psite, outline)
+                if kind in STATES and not fl:
+                    fl = state_faults(kind, get, R, ns, outline)
                 c['%s cases' % kind] += 1
                 if fl:
                     c['%s: %s FAIL!' % (kind, fl[0])] += 1
@@ -791,6 +868,8 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('speed left at 28 MHz', 'neg_spd', b'\xf1\0\0\0'),
     ('R not put back (the game reads R)', 'neg_r', b'\0\0'),
     ('colour changes between moments (the palette offset from R, not the graphic)', 'neg_col', b'\xed\x5f\0'),
+    ('the second person takes the swimming hero\'s colour (the rows not looked at)', 'neg_rows', b'\x18'),
+    ('an outline pixel over the swimmer\'s other half', 'neg_seam', b'\0\0'),
     ('the cache ignores the image bytes', 'neg_cache', b'\0\0'),
     ('diagonal outline pixel (the row above spread sideways)', 'neg_diag', b'\xdd\xb6\xfe'),
     ('outline 2 px (the row two below)', 'neg_thick', b'\xdd\xb6\x07'),
@@ -810,6 +889,13 @@ def negative_patches(patch):
             off = a - ROM_ORG
             rom[off:off + len(new)] = new
         out.append((name, Patch(patch.prof, bytes(rom), bytes(page))))
+    q = Patch(patch.prof)                       # the 1.1 build's table: the hero in another colour while he swims
+    st, tab = bytearray(q.state0), colour_table()
+    for i in range(0, len(tab), 3):
+        if tab[i] | tab[i + 1] << 8 in SWIM:
+            st[COLT + i + 2] = 9
+    q.state0 = bytes(st)
+    out.append(('the hero in another colour while he swims', q))
     return out
 
 
