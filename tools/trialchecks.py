@@ -244,7 +244,7 @@ def figure_lines_problem(notes, toggles=None):
     if bulkmode.no_sprite_route(notes):
         return None
     word, _ = seethrough.setting(notes)
-    asked = '`%s` line needed in the Patch plan: %s'
+    asked = '`%s` line needed in the Patch plan: %s (a game with no figure to convert: `- Default 1, 3, 5: not covered: <why>` instead)'
     there = lambda key: any(l.startswith(key) for l in notes.splitlines())
     if word == 'unsure' or (word is None and (toggles is None or there(seethrough.NOTE_KEY))):
         return asked % (seethrough.NOTE_KEY, 'yes or no, with what the original shows (the survey prints a first answer; `unsure` or '
@@ -305,7 +305,7 @@ def defaults_check(notes, approved, evidence):
             lines.append(head + 'not stated')
             bad.append('Default %d (%s): the runner cannot measure it. Write `- Default %d: met: <the evidence: what the build '
                        'does and where it shows>` or `- Default %d: not covered: <why>` in games/<slug>.md' % (n, what, n, n))
-    return lines, (bad[0] if bad else None)
+    return lines, (' | '.join(bad) if bad else None)
 
 
 # --- 3. negative controls -------------------------------------------------------------------------------------------
@@ -510,6 +510,9 @@ def selfcheck():
     want(fail and 'not evidence' in fail, 'bad: notes say met against the evidence passed')
     _, fail = defaults_check(full.replace('- Default 3: met: the build does this, see the look pictures\n', ''), 'x', {1: ev1, 5: (True, 'y')})
     want(fail and fail.startswith('Default 3'), 'bad: default 3 not stated passed')
+    _, fail = defaults_check('', 'x', {1: ev1, 5: (False, 'no hide site')})
+    want(fail and [n for n in range(1, 6) if 'Default %d (' % n in fail] == [2, 3, 4, 5] and '- Default 4: met: <the evidence' in fail,
+         'bad: not every missing default is named with its form: %s' % fail)
     _, fail = defaults_check(full.replace('- Default 3: met: the build does this, see the look pictures\n', ''), 'x, change 3', {1: ev1, 5: (True, 'y')})
     want(fail is None, 'good: a changed default needs no line: %s' % fail)
     # 3. negative controls: counted only with a clean base over the same frames

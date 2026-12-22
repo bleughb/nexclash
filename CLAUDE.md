@@ -15,8 +15,8 @@ on their machine; maintainers' reference files live in bleughb/specnext (current
 2. Build: engine files only, quick runs ONLY, never the full replay (docs/stages/README.md: B1, B2).
 3. Prove + deliver: the ONE full verification, `selftest.py --game <record> --verify --stamp`
    (6a); sprite build + colour sheets (docs/COLOURS.md) + hardware checklist to the user.
-NOT done until it prints `stamped: <game> (verified)` - hours of work (PLAYBOOK intro): never stop
-early by choice. After later edits: `selftest.py --game <record> --stamp` (rebuild; doccheck).
+Done = the beta after B2 (docs/BULK.md "Check marks"); silver only when stage 3 prints `stamped: <game> (verified)`.
+Never stop before the beta by choice. After later edits: `selftest.py --game <record> --stamp` (rebuild; doccheck).
 4. Hardware + colour rounds: recolour (skill) for paintings; fixes as stage 2-3.
 5. Close: "End of every stage" below.
 Each stage keeps the "Next session" block in games/<game>.md; give a new-chat prompt when handing off
@@ -61,8 +61,8 @@ version; tools/sjasmplus/README.md). Maintainers: docs/MAINTAIN.md.
   control that uses the broken patch's own tables - restore only the run-time byte ranges of captured
   states (a copy of the whole state area puts the good tables back and the control passes: Smash TV).
 - Keep changes additive and limited to the new engine: one module, one .asm, one profile, one
-  games/ file, one line in nexclash/engines.py + is_<game> in detectors.py, one record docs/records/<game>.json.
-  Both are rebuild-only (they pick the module): a new game re-verifies alone.
+  games/ file, one sites table (`"register": true`: no engines.py row, no detector), one record docs/records/<game>.json.
+  A new game re-verifies alone.
 - Speed: every simulator a verifier builds per event comes from `simpool.machine(Sim, mem, regs,
   slot)` (~3 ms each, more than the code it runs). Profile before guessing: `python -m cProfile -s
   tottime nexclash.py auto ... --quick 300 | head -30`.
