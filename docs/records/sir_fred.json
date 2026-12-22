@@ -155,8 +155,8 @@
  },
  "mark": {
   "mark": "beta",
-  "version": "1.1",
-  "date": "2026-12-22",
+  "version": "1.2",
+  "date": "2026-12-23",
   "by": "stage B2",
   "evidence": {
    "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
@@ -170,20 +170,20 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "8c39110cc13414aa737eed3e02b06aaa",
-   "date": "2026-12-22",
+   "build": "09f9f5f3c92a2075fc6b80d7e0b552eb",
+   "date": "2026-12-23",
    "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 120, (71, 63): look there)",
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 162, (105, 53): look there)",
     "player-colour": "4 of 8 figures shown have it (dark white, the default), not confirmed as the player: look",
     "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures",
     "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
    },
    "look_open": {
-    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 120, (71, 63): look there)",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 162, (105, 53): look there)",
     "h": "no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
    },
-   "pace": 1.0024,
-   "b2": "2026-12-22"
+   "pace": 1.0021,
+   "b2": "2026-12-23"
   },
   "history": [
    {
@@ -213,8 +213,14 @@
    {
     "version": "1.2",
     "date": null,
-    "build": null,
-    "note": "the hero dark white in the water too, no outline between the swimmer's halves, the second person bright yellow"
+    "build": "09f9f5f3c92a2075fc6b80d7e0b552eb",
+    "note": "the hero dark white in the water too, no outline between the swimmer's halves, the second person bright yellow",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
    }
   ]
  }
