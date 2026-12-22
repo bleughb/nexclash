@@ -65,6 +65,7 @@ LOADER_LO, LOADER_HI = 0x0550, 0x0610       # ROM LD-BYTES / LD-EDGE area (+ the
 RUNON_MIN = 250                             # frames after the tape ends before judging (5 s)
 RUNON_MAX = 1000                            # extra wait for a blank screen / ROM-only state (20 s)
 IDLE_FRAMES = 500                           # tape not ended but not moving for 10 s
+PATIENT_FRAMES = 6000                       # the same for a second try: a loader may work this long between two blocks
 ALIVE_FRAMES = 500                          # EI + PC in RAM for 10 s while the tape still plays
 SIM_CAP_S = 1200                            # simulated seconds cap per attempt
 LOADER_INS = 500                            # IN per frame above which a DI program is an edge-polling loader
@@ -210,8 +211,9 @@ class Watch:
     tap2sna itself stops when the tape has ended (PC in RAM / custom loader / 1 s after); the watcher stops earlier
     only when the tape has NOT ended but the program evidently no longer needs it, or at the caps."""
 
-    def __init__(self, wall_cap=WALL_CAP_S):
-        self.wall_cap = wall_cap
+    def __init__(self, wall_cap=WALL_CAP_S, idle=IDLE_FRAMES):
+        self.wall_cap, self.idle = wall_cap, idle
+        self.gave_up = False                # stopped because the tape stood still, not because the program waits for a key
         self.tracer = None
         self.frames = 0
         self.t0 = time.time()
@@ -247,7 +249,7 @@ class Watch:
                     self.key_wait = True
                     return self._stop('tape left, program waits for a key (%s) for %d frames'
                                       % ('BASIC PAUSE' if pause >= 0.9 else 'ROM KEY-SCAN', idle))
-            if idle >= IDLE_FRAMES:
+            if idle >= self.idle:
                 w = list(self.hist)[-100:]
                 loader = sum(1 for p, i in w if LOADER_LO <= p < LOADER_HI) / len(w)
                 if loader < 0.5:
@@ -256,6 +258,7 @@ class Watch:
                         self.key_wait = True
                         return self._stop('tape left, program idle in ROM with interrupts on for %d frames '
                                           '(INPUT/editor wait)' % idle)
+                    self.gave_up = True
                     return self._stop('tape not ended, idle %d frames: the program no longer reads it' % idle)
             if len(self.hist) >= ALIVE_FRAMES:
                 w = list(self.hist)[-ALIVE_FRAMES:]
@@ -297,14 +300,14 @@ def check_skoolkit():
                            % (getattr(skoolkit, 'VERSION', '?'), ' (missing %s)' % ', '.join(miss) if miss else ''))
 
 
-def run_load(name, data, machine, limit=None, presses=None, wall_cap=WALL_CAP_S):
+def run_load(name, data, machine, limit=None, presses=None, wall_cap=WALL_CAP_S, idle=IDLE_FRAMES):
     """Phase 1: tap2sna's simulated LOAD (in process; SkoolKit 10.2's tap2sna internals) -> dict with the watcher."""
     from skoolkit import tap2sna as T2S
     from skoolkit import loadtracer as LTM
     from skoolkit.config import get_config
     from skoolkit.loadtracer import LoadTracer
     from skoolkit.tape import TapeError
-    w = Watch(wall_cap)
+    w = Watch(wall_cap, idle)
 
     class LT(LoadTracer):
         def __init__(self, *a, **k):
@@ -579,13 +582,13 @@ def replaces(best, att):
 
 # ------------------------------------------------------------------------------------------- one tape
 
-def attempt(name, data, machine, limit, tmpdir, tag, presses=None, wall_cap=WALL_CAP_S):
+def attempt(name, data, machine, limit, tmpdir, tag, presses=None, wall_cap=WALL_CAP_S, idle=IDLE_FRAMES):
     from skoolkit.snapshot import write_snapshot
     from skoolkit.simutils import get_state, PC, IFF, T
-    p1 = run_load(name, data, machine, limit, presses, wall_cap)
+    p1 = run_load(name, data, machine, limit, presses, wall_cap, idle)
     w = p1['watch']
     att = {'machine': machine, 'load_frames': w.frames, 'stop': p1.get('stop'), 'error': p1.get('error'),
-           'presses': dict(presses or {}), 'press_block': p1.get('press_block'), 'typed': []}
+           'presses': dict(presses or {}), 'press_block': p1.get('press_block'), 'typed': [], 'gave_up': w.gave_up}
     for k in ('tape_ended', 'custom_loader', 'blocks_on_tape', 'blocks_consumed', 'data_share_read'):
         att[k] = p1.get(k)
     if w.tracer is None or (p1.get('error') and not w.reason):
@@ -656,12 +659,12 @@ def convert(tape_path, out_z80, machine='auto', time_cap=TIME_CAP_S):
     best, tried, capped = None, [], False
     reason = {'forced': 'forced by --machine', 'content:0x33': 'the hardware block of the tape'}.get(source, 'first machine of the ladder')
     for mch in order:
-        presses = {}
+        presses, idle = {}, IDLE_FRAMES
         while True:
             if best is not None and time.time() > deadline:
                 capped = True
                 break
-            att, mach = attempt(fname, data, mch, limit, tmpdir, tag, presses, max(1.0, min(WALL_CAP_S, deadline - time.time())))
+            att, mach = attempt(fname, data, mch, limit, tmpdir, tag, presses, max(1.0, min(WALL_CAP_S, deadline - time.time())), idle)
             tried.append([mch, att['class']])
             if best is None:
                 best = (att, mach)
@@ -676,6 +679,9 @@ def convert(tape_path, out_z80, machine='auto', time_cap=TIME_CAP_S):
             if n and n not in presses and len(presses) < MAX_PRESSES:
                 presses = dict(presses)
                 presses[n] = KEY
+                continue
+            if att.get('gave_up') and att['class'] not in GOOD and idle == IDLE_FRAMES:
+                idle = PATIENT_FRAMES             # no game runs and the tape was not read on: it may only have been slow
                 continue
             break
         if capped or best[0]['class'] in GOOD:
