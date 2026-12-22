@@ -2131,7 +2131,8 @@ def emu_ratio(result):
 def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
     """Bulk B2, before the look: when the simulator gave no pace ratio (FOLDER/pace/pace.json `worst` null), measure the sprite
     build against the original in the emulator meter (`python -m nexclash.pace`, headless JNext: $NEXCLASH_JNEXT or jnext on
-    PATH, $NEXCLASH_JNEXT_CARD; docs/CHECKS.md). Writes FOLDER/pace/emulator.json {ratio, why}; never fails (a report).
+    PATH, $NEXCLASH_JNEXT_CARD; docs/CHECKS.md). Writes FOLDER/pace/emulator.json {ratio, why}; never fails (a report). A figure is
+    kept for the same build, original, start keys, held keys and pass address (seen: new start keys kept the old figure).
     meter: the pace meter's main (tests pass a fake)."""
     path = os.path.join(rundir, EMU_JSON)
 
@@ -2151,11 +2152,16 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
         if os.path.isdir(os.path.join(rundir, 'out')) else []
     if not sprites:
         return put(None, 'no sprite build (*_sprites.nex) in FOLDER/out')
-    md5s = {'build_md5': _md5(os.path.join(rundir, 'out', sprites[0])), 'original_md5': _md5(str(snapshot))}
-    try:                                         # this build measured before: kept (a run that gave no ratio never is)
+    try:
+        prof = emu_profile(start, keys, at)
+    except ValueError as e:
+        return put(None, 'Pace start / Pace keys / Pace pass: %s' % e)
+    key = {'build_md5': _md5(os.path.join(rundir, 'out', sprites[0])), 'original_md5': _md5(str(snapshot)),
+           'inputs': json.loads(json.dumps(prof))}
+    try:                                         # measured before with the same key: kept (a run that gave no ratio never is)
         old = json.load(open(path, encoding='utf-8'))
-        if old.get('ratio') is not None and all(old.get(k) == v for k, v in md5s.items()):
-            print('Pace (emulator): ratio %.2f, measured before on this build (FOLDER/pace/emulator.json)' % old['ratio'])
+        if old.get('ratio') is not None and all(old.get(k) == v for k, v in key.items()):
+            print('Pace (emulator): ratio %.2f, measured before on this build with these keys and pass (FOLDER/pace/emulator.json)' % old['ratio'])
             return 0
     except (OSError, ValueError, AttributeError):
         pass
@@ -2166,10 +2172,6 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
         meter = meter_mod.main
     out = os.path.join(rundir, 'pace', 'emulator')
     os.makedirs(out, exist_ok=True)
-    try:
-        prof = emu_profile(start, keys, at)
-    except ValueError as e:
-        return put(None, 'Pace start / Pace keys / Pace pass: %s' % e)
     with open(os.path.join(out, 'profile.json'), 'w', encoding='utf-8') as f:
         json.dump(prof, f, indent=1)
     try:
@@ -2185,7 +2187,7 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
         except (OSError, IndexError):
             why = 'no result'
         return put(None, 'the emulator meter: %s (FOLDER/pace/emulator)' % why[:200])
-    return put(ratio, None, build=sprites[0], original=os.path.basename(str(snapshot)), **md5s)
+    return put(ratio, None, build=sprites[0], original=os.path.basename(str(snapshot)), **key)
 
 
 EMU_UNSET = 'no emulator: set'
@@ -3530,6 +3532,13 @@ def selfcheck():
         emu_pace(rd, os.path.join(rd, 'out', 'zed_sprites.nex'), 'ENTER', None, '', meter=fake)
     want(no_emu[0] is None and first[0] is not None and len(calls) == 3, 'emulator pace: a run without the emulator was kept, or a '
          'measured build measured again, or another build not measured: %r %r %d calls' % (no_emu, first, len(calls)))
+    # the start keys, the held keys and the pass are part of the key, however the pass is spelled
+    n_ = []
+    for inp in (('SPACE', None, ''), ('SPACE', ['K:LEFT'], ''), ('SPACE', ['K:LEFT'], '0xA432'), ('SPACE', ['K:LEFT'], 'A432'), ('SPACE', ['K:LEFT'], '0xA432')):
+        with contextlib.redirect_stdout(io.StringIO()):
+            emu_pace(rd, os.path.join(rd, 'out', 'zed_sprites.nex'), *inp, meter=fake)
+        n_.append(len(calls))
+    want(n_ == [4, 5, 6, 6, 6], 'emulator pace: other keys or another pass kept the old figure, or the same ones were measured again: %r' % n_)
     want(gallery_html([], t).startswith('<!DOCTYPE html>') and report_text([]).startswith('# Batch report'), 'empty report or gallery')
     import shutil
     shutil.rmtree(t, ignore_errors=True)
