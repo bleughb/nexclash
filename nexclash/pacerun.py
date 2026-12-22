@@ -33,8 +33,9 @@ SPEEDS = ('3.5', '7', '14', '28')
 DEFICIT = 0.98               # converted / original passes below this: a deficit (2 %, the toolkit's pace tolerance)
 FAST = 1.02                  # above this: the build runs the game faster than the original (the same tolerance)
 SWITCH_T = 60               # 3.5 MHz T a hook spends to save NR 7, set 28 MHz and restore it (A165)
-HAND_ON = 0.95               # below this the plan says to hand it on with the plan (the owner's pace minimum, 2026-12-20)
+HAND_ON = 0.96               # below this the plan says to hand it on with the plan (the owner's pace minimum, 2026-12-22, unrounded)
 FRAMES = 1500
+LEAD_CAP = 9000              # frames the pace window may wait for the original's first hooked pass (an intro, a demo: A225)
 KEYS = 'K:LEFT,K:FIRE'       # the keys-held run's default: a direction and fire on the Kempston port
 RETS = (0xC9, 0xC0, 0xC8, 0xD0, 0xD8, 0xE0, 0xE8, 0xF0, 0xF8)
 DMA_PORTS = (0x6B, 0x0B)     # zxnDMA / MB02 DMA port low bytes
@@ -356,6 +357,22 @@ def start_keys(text, gap=35, hold=5, first=5):
     return '; '.join('%d-%d:%s' % (first + i * gap, first + i * gap + hold - 1, '+'.join(k.split())) for i, k in enumerate(keys))
 
 
+def first_pass(z80, cands, sched, phase, cap=None):
+    """The frame of the original's first pass of any candidate under this schedule (A225: the pace window starts there, so an
+    intro or demo longer than the window is not counted as 0 passes); 0 when one runs in the first frame, None when none runs
+    in `cap` frames (the window then starts at frame 0, as before, and the report says not measured)."""
+    if not cands:
+        return None
+    got, cap = [], LEAD_CAP if cap is None else cap
+
+    def seen(f, counts):
+        if any(counts.get(c) for c in cands):
+            got.append(f - 1)                       # counts so far ran in frame f - 1 (on_frame comes at a frame's end)
+            return True
+    run(original_sim(z80)[0], cap, cands, sched, phase=phase, on_frame=seen)
+    return got[0] if got else None
+
+
 def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms=None, start=''):
     """-> report dict. keysets: key lists; None = the default held keys (KEYS). start: start_keys() text, pressed the
     same frames in both runs; held keys begin when it ends."""
@@ -373,10 +390,12 @@ def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms
     for keys in keysets:
         keys = KEYS.split(',') if keys is None else list(keys)
         sched = schedule(start, keys, after)
-        o = run(original_sim(z80)[0], frames, cands, sched, phase=phase)
+        lead = first_pass(z80, cands, sched, phase)
+        res.setdefault('lead', []).append(lead)
+        o = run(original_sim(z80)[0], frames, cands, sched, phase=phase, warm=lead or 0)
         if res['runs']:
             sim0, st0 = converted_sim(nex, snap.pc)
-        c = run(sim0, frames, cands, sched, st=st0, phase=phase)
+        c = run(sim0, frames, cands, sched, st=st0, phase=phase, warm=lead or 0)
         res['runs'].append({'keys': keys, 'orig': o, 'conv': c})
     o0 = res['runs'][0]['orig']['counts']
     p = at if at is not None else pick_pass(cands, o0, frames)
@@ -415,6 +434,9 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
         parsed = parse_keys(text)
         held = KEYS.split(',') if keys is None else [k.strip().upper() for k in keys if k.strip()]
         key_ports(held)
+        from .jnext import jnext_key                     # A224: what the emulator meter cannot press is refused here too
+        for k in sorted({k for _, _, ks in parsed for k in ks} | set(held)):
+            jnext_key(k)
     except ValueError as e:                              # Refused too: an unknown key name
         return ['the keys: %s' % e], lines
     after = max([(b if b is not None else a) + 1 for a, b, _ in parsed] or [0])
@@ -519,11 +541,14 @@ def lines(res):
     out, fr, p = [], res['frames'], res['pass']
     if p is None:
         out.append('Pace: not measured: no pass address (no hooked site the original ran at most once a frame in %d '
-                   'frames; give one with --at ADDR)' % fr)
+                   'frames%s; give one with --at ADDR)' % (fr, ', nor any in its first %d frames' % LEAD_CAP
+                                                            if None in (res.get('lead') or ()) else ''))
         return out, None
-    out.append('Pace: passes of 0x%04X (%s) in %d frames%s; the toolkit\'s simulator (no contention, NR 7 speed switches '
+    lead = [x for x in res.get('lead') or () if x]
+    out.append('Pace: passes of 0x%04X (%s) in %d frames%s%s; the toolkit\'s simulator (no contention, NR 7 speed switches '
                'counted): compare the ratios, not the counts' % (
-                   p, res['pass_name'], fr, ', start keys %s' % res['start'] if res.get('start') else ''))
+                   p, res['pass_name'], fr, ' from the original\'s first hooked pass (frame %s)' % '/'.join(map(str, lead))
+                   if lead else '', ', start keys %s' % res['start'] if res.get('start') else ''))
     worst = best = None
     for r in res['runs']:
         o, c = r['orig']['counts'].get(p, 0), r['conv']['counts'].get(p, 0)
@@ -732,7 +757,7 @@ def selfcheck():
         m[0x8000:0x8010] = [0xFB, 0x01, 0xFE, 0x7F, 0xED, 0x78, 0x1F, 0x38, 0xF8, 0xFB, 0x76, 0xCD, 0x00, 0x90, 0x18, 0xF9]
         m[0x9000] = 0xC9
         return Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0}), type('S', (), {'tstates': 0, 'pc': 0x8000})()
-    keep = globals()['original_sim']
+    keep = keep_orig = globals()['original_sim']
     globals()['original_sim'] = waiter
     try:
         ok, _ = dry_run('x.z80', None, 'SPACE', [], 0x9000, frames=80)
@@ -775,6 +800,34 @@ def selfcheck():
     if late or k128 or 'the build alone' not in ln128[0] or not k128_none or 'build: 0x9000 never ran' not in k128_none[0] \
             or no_build:
         bad.append('pacerun: dry run, lead-in / 128K build side: %r %r %r %r %r' % (late or late_ln, k128, ln128[:1], k128_none, no_build))
+    # A225: the pace window starts at the original's first hooked pass: a 250-frame lead-in after SPACE is longer than this
+    # 100-frame window (from frame 0 it saw no pass: "not measured"); with no pass inside the cap it stays not measured
+    saved = {k: globals()[k] for k in ('original_sim', 'converted_sim', 'LEAD_CAP')}
+    try:
+        globals().update(original_sim=lead(250), converted_sim=lambda nex, pc: (lead(250)(nex)[0], None))
+        lr = measure('x.z80', 'x.nex', (), 0x9000, 100, ((),), start='SPACE')
+        lln, lw = lines(lr)
+        globals()['LEAD_CAP'] = 200
+        cr = measure('x.z80', 'x.nex', (), 0x9000, 100, ((),), start='SPACE')
+        cln, cw = lines(cr)
+    finally:
+        globals().update(saved)
+    if not (lr['lead'][0] and 250 <= lr['lead'][0] <= 270) or lw != 1.0 or 'first hooked pass (frame %d)' % lr['lead'][0] not in lln[0] \
+            or cr['lead'] != [None] or cw is not None:
+        bad.append('pacerun (A225): the window did not start at the first pass, or the cap was not kept: %r %r %r / %r %r' % (
+            lr.get('lead'), lw, lln[:2], cr.get('lead'), cw))
+    # A224: the dry run refuses a key the emulator meter cannot press (one key table: nexclash.jnext.jnext_key)
+    from . import jnext as _J
+    keep = dict(_J.TOOLKIT_KEYS)
+    globals()['original_sim'] = waiter
+    try:
+        _J.TOOLKIT_KEYS.pop('SYM')
+        nosym, _ = dry_run('x.z80', None, 'SYM', [], 0x9000, frames=40)
+    finally:
+        _J.TOOLKIT_KEYS.clear(); _J.TOOLKIT_KEYS.update(keep)
+        globals()['original_sim'] = keep_orig
+    if not nosym or 'cannot press' not in nosym[0]:
+        bad.append('pacerun (A224): the dry run passed a key the emulator meter cannot press: %r' % nosym)
     # a 128K original's paging (the dry run and the look run it): a 7FFD write pages the bank at 0xC000 until the lock bit
     from skoolkit.pagingtracer import Memory
     m128 = Memory([[b] * 0x4000 for b in range(8)], 0x10)

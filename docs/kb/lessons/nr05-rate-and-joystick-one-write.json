@@ -1,0 +1,29 @@
+{
+ "id": "lesson.nr05-rate-and-joystick-one-write",
+ "kind": "pitfall",
+ "claim": "NR 0x05 holds the joystick modes and the 50/60 Hz bit, and a new rate reads back as the old one until the next frame: a second read-modify-write after the stub's 50 Hz write puts 60 Hz back. Write both in one.",
+ "limit": "The read-back delay is from a published Next port design note (docs/NEXT_REGISTERS.md $05), not measured here.",
+ "evidence": [
+  {
+   "game": "docs/NEXT_REGISTERS.md",
+   "quote": "a new rate takes effect at the NEXT frame and $05 reads back the OLD rate until then",
+   "text": "The joystick option's stub code therefore replaces the 50 Hz line with one AND / OR / NEXTREG that clears bit 2 and sets joystick 1's mode (nexclash/joystick.stub_code).",
+   "shown_on": "documentation"
+  }
+ ],
+ "level": "inferred",
+ "area": "platform",
+ "words": [
+  "NR 0x05",
+  "50 Hz",
+  "60 Hz",
+  "joystick",
+  "read-modify-write",
+  "stub"
+ ],
+ "enforced_by": [
+  "nexclash/joystick.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}
