@@ -7979,6 +7979,34 @@
     }
    ]
   },
+  "54335a1e131a4b2d4e7b391b8b9420a3": {
+   "game": "Thrust (48K)",
+   "doc": "thrust.md",
+   "nex": {
+    "plain": "23eaf62a1e211ffed84dd0ed1d811ca3",
+    "sprites": "60606cf3755f1eaee059f8c57deefbda",
+    "sprites_nooutline": "4f8e8f597687989d8a46ef7692fbf5ab",
+    "sprites_joystick": "54f1de79970d97e52a196ba9d8654056"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "thrust",
+     "game": "Thrust (48K)",
+     "doc": "thrust.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "23eaf62a1e211ffed84dd0ed1d811ca3",
+      "sprites": "60606cf3755f1eaee059f8c57deefbda",
+      "sprites_nooutline": "4f8e8f597687989d8a46ef7692fbf5ab",
+      "sprites_joystick": "54f1de79970d97e52a196ba9d8654056"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "0252b9ae70c3612075065c446722fcc5": {
    "game": "Thunderbirds",
    "doc": "thunderbirds.md",

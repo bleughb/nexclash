@@ -1,0 +1,142 @@
+{
+ "name": "thrust",
+ "game": "Thrust (48K)",
+ "doc": "thrust.md",
+ "engine": "thrust",
+ "reference": "thrust",
+ "inputs": {
+  "snapshot": {
+   "name": "thrust.z80",
+   "md5": "54335a1e131a4b2d4e7b391b8b9420a3",
+   "path": "thrust/thrust.z80",
+   "note": "the recording's own start state"
+  },
+  "recordings": [
+   {
+    "name": "thrust.rzx",
+    "md5": "aea4ed81dabb265ed2f5f209d3c822bc",
+    "path": "thrust/thrust.rzx",
+    "role": "verify: levels 1 to 6 played by a person (43,817 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "thrust"
+ ],
+ "own_modules": [
+  "thrust"
+ ],
+ "data": [
+  "asm/thrust_hooks.asm",
+  "docs/profiles/thrust.json",
+  "docs/sites/thrust.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "thrust.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: at every hook site of the recording the hook beside the displaced code (registers with R, all memory); after every redraw the sprites' lines against the pixels the game's own plotters drew; the scroll's time; unit cases (all 24 angles beside the original's plotters, made-up states, interrupts inside hooks) and 7 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "thrust.nex",
+   "md5": "23eaf62a1e211ffed84dd0ed1d811ca3"
+  },
+  "sprites": {
+   "file": "thrust_sprites.nex",
+   "md5": "60606cf3755f1eaee059f8c57deefbda"
+  },
+  "sprites_nooutline": {
+   "file": "thrust_nooutline.nex",
+   "md5": "4f8e8f597687989d8a46ef7692fbf5ab"
+  },
+  "sprites_joystick": {
+   "file": "thrust_joystick.nex",
+   "md5": "54f1de79970d97e52a196ba9d8654056"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Thrust (48K)",
+  "engine_col": "thrust (thrust.md)",
+  "build": "thrust_sprites.nex (ship, pod, shield and shots as sprites over the unchanged screen; the land scrolls between two pictures)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:thrust"
+ ],
+ "techniques": [
+  {
+   "application": "thrust.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "every screen write and pixel test of the game stays; sprites on the line art",
+   "phases": []
+  },
+  {
+   "application": "thrust.show",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "all sprites in one burst after the erase, before the beam reaches the play area",
+   "phases": []
+  },
+  {
+   "application": "thrust.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz in the hooks and through the scroll, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/thrust.md#build-b1"
+   ],
+   "coverage": "the recording, every pass and every scroll",
+   "result": "a pass's hook takes 1,400 T of a frame that waits at its HALT; the scrolls take the original's time within 0.1 percent over the recording"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/thrust.md#build-b1"
+   ],
+   "coverage": "all game memory after every hook",
+   "result": "the hooks write nothing in the game's memory"
+  },
+  "decision": "sprites from the game's own variables over an unchanged screen",
+  "next_experiment": "hardware: no second ship while the land scrolls, ship steady at full thrust"
+ },
+ "built_from": {
+  "sources": "b7706cd7d3988964",
+  "outputs": {
+   "sprites": "60606cf3755f1eaee059f8c57deefbda",
+   "sprites_nooutline": "4f8e8f597687989d8a46ef7692fbf5ab",
+   "sprites_joystick": "54f1de79970d97e52a196ba9d8654056"
+  }
+ },
+ "results": [
+  {
+   "application": "thrust.overlay",
+   "check": "registers, memory and every figure's line pixels against the original after every redraw",
+   "scope": "the recording",
+   "evidence": "games/thrust.md#build-b1",
+   "status": "pass",
+   "build": "60606cf3"
+  }
+ ]
+}
