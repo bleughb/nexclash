@@ -9,6 +9,7 @@ other preference is provided"). Engines add the entry to NAME_outputs.json
 "toggles" and say it in the A1 notes: `- Player colour: dark white`, `- Player colour: game ink <0-7>, bright <0/1>:
 <evidence>` (the game's own fixed colour for its player, offered as the option), `- Player colour: chosen ink <0-7>, bright <0/1>:
 <who>, YYYY-MM-DD, "<their words>"` (the default build has the player in it) or `- Player colour: none: <why no player figure>`.
+Two players: each its own fixed colour, player 1 in the chosen one (the toolkit's default, not words of the owner).
 """
 
 MENU = 'Player in game colour'   # the menu line (at most 25 characters): off on every menu, so dark white is the default
@@ -82,16 +83,33 @@ def read_colour(words, offered=()):
     return got.pop() if len(got) == 1 else None
 
 
+OTHERS = (r"(?i)\b(?:enem(?:y|ies)|baddies|monsters?|ghosts?|guards?|aliens?|boss(?:es)?|items?|pickups?|objects?|bullets?|missiles?|"
+          r"outlines?|surrounds?|borders?|backgrounds?|scenery|rooms?|floors?|walls?|sky|paper|text|letters|menu|score|panel|hud|screens?)\b")
+
+
+def _clauses(answer):
+    """An answer cut where its subject can change: `player yellow, enemies red`. The date in front is left out."""
+    import re
+    return [t.strip() for t in re.split(r'(?i)[,.;\n]|\b(?:and|with|but|while)\b', re.sub(r'^\s*\d{4}-\d\d-\d\d\W*', '', answer or '')) if t.strip()]
+
+
 def _said(answer):
     """The parts of an answer about the player: [(a colour word was used, the words)]."""
     import re
     return [(bool(m.group(1)), m.group(2)) for m in re.finditer(
-        r"(?i)\bplayer(?:'s)?\b(?:\s+(?:body|sprite|figure))?(\s+colou?r)?\s*(?:(?:is|in|to|as|should be|must be)\b|[=:])?\s*([^.;\n]*)", answer or '')]
+        r"(?i)\bplayer(?:'s)?\b(?:\s+(?:body|sprite|figure))?(\s+colou?r)?\s*(?:(?:is|in|to|as|should be|must be)\b|[=:])?\s*([^.;\n]*)", _own(answer))]
+
+
+def _own(answer):
+    """The answer without the clauses on another figure or thing (OTHERS) that name no player: `player yellow, enemies red`."""
+    import re
+    return '; '.join(re.sub(r'(?i)\bink\s+([0-7])\s*;?\s*bright', r'ink \1 bright', t) for t in _clauses(
+        re.sub(r'(?i)(\bink\s+[0-7])\s*,\s*(bright\b)', r'\1 \2', answer or '')) if re.search(r'(?i)\bplayer', t) or not re.search(OTHERS, t))
 
 
 def asked(answer, offered=()):
     """The player's colour in an answer to the whole design question: only words about the player (`player colour 3`, `player: bright
-    yellow`), never another number or colour in it (`player 2` is no colour). -> (ink, bright) or None: none read."""
+    yellow`), never another number or colour in it (`player 2` is no colour; `enemies red` is another figure's). -> (ink, bright) or None: none read."""
     for worded, words in _said(answer):
         c = None if words[:1].isdigit() and not worded else read_colour(words, offered)
         if c:
@@ -100,8 +118,8 @@ def asked(answer, offered=()):
 
 
 def unclear(answer, offered=()):
-    """The words that may be about the player's colour but name no one colour (`player red or yellow`, `player colour 9`), or could
-    be a default's number as well (`3` alone, `colour 3`), or None."""
+    """The words that may be about the player's colour but name no one colour (`player red or yellow`, `player colour 9`), do not say
+    whose colour they are (`make him yellow`, `yellow`), or could be a default's number as well (`3` alone, `colour 3`), or None."""
     import re
     text = re.sub(r'^\s*\d{4}-\d\d-\d\d\W*', '', answer or '').strip()
     lone = re.match(r'(?i)(?:(?:number|option|no\.?)\s*)?#?\d+\W*$', text)
@@ -110,6 +128,10 @@ def unclear(answer, offered=()):
     loose = re.search(r"(?i)(?<!player )(?<!player's )\bcolou?r\s+#?\d+\b", text)
     if loose:
         return loose.group(0)
+    named = r'(?i)\b(?:%s|grey|gray)\b' % '|'.join(INKS)
+    whose = next((t for t in _clauses(text) if re.search(named, t) and not re.search(r'(?i)\bplayer', t) and not re.search(OTHERS, t)), None)
+    if whose:
+        return whose
     if asked(answer, offered):
         return None
     return next((w.strip() for worded, w in _said(answer) if worded and w.strip() and not re.match(r'(?i)\W*default', w)
@@ -117,11 +139,21 @@ def unclear(answer, offered=()):
 
 
 def wanted(got):
-    """got: setting()'s first value. -> the (ink, bright) the default build's player must be in: the colour chosen for this game, else dark white. None: the
-    notes settle it another way (the game's own colour on evidence, or no player figure)."""
+    """got: setting()'s first value. -> the (ink, bright) the default build's player must be in: the colour chosen for this game,
+    else dark white, also where the notes give the game's own colour (the option MENU). None: no player figure."""
     if isinstance(got, tuple) and got[0] == 'chosen':
         return got[1:]
-    return (DARK_WHITE, 0) if got in (None, 'dark white') else None
+    return None if got == 'none' else (DARK_WHITE, 0)
+
+
+def option_problem(notes, menu_lines):
+    """`- Player colour: game ink ...` needs the NXC option (not where that colour is dark white): -> a problem, or None.
+    menu_lines: the build's toggle names."""
+    got = setting(notes)[0]
+    if isinstance(got, tuple) and got[0] != 'chosen' and got != (DARK_WHITE, 0) and MENU not in (menu_lines or ()):
+        return ('`%s game ink %d, bright %d` but the build has no `%s` option: the default player is dark white, the game\'s own colour an NXC '
+                'option (nexclash/playercolour.toggle)' % ((NOTE_KEY,) + got + (MENU,)))
+    return None
 
 
 def selfcheck():
@@ -143,8 +175,11 @@ def selfcheck():
     want(all(setting(pick % x)[0] is None for x in ((8, 'owner, 2026-01-02, "yes"'), (6, 'owner, "yes"'), (6, 'owner, 2026-13-02, "yes"'),
                                                     (6, 'owner, 2026-01-02, yes'), (6, ''))), 'a choice with no colour, date or words was read')
     want([wanted(setting(x)[0]) for x in ('', '- Player colour: dark white', pick % (6, 'owner, 2026-01-02, "yes"'), '- Player colour: none: a cursor is no figure',
-                              '- Player colour: game ink 5, bright 1: the hero record at 0x9000')] == [(7, 0), (7, 0), (6, 1), None, None],
+                              '- Player colour: game ink 5, bright 1: the hero record at 0x9000')] == [(7, 0), (7, 0), (6, 1), None, (7, 0)],
          'the wanted colour wrong')
+    own = '- Player colour: game ink %d, bright 0: the hero record at 0x9000'
+    want([bool(option_problem(n, m)) for n, m in ((own % 5, ()), (own % 5, (MENU,)), (own % 7, ()), ('- Player colour: dark white', ()), (pick % (6, 'owner, 2026-01-02, "yes"'), ()))]
+         == [True] + [False] * 4, 'the option for the game\'s own colour')
     sheet = [{'n': 1, 'ink': 7, 'bright': 0}, {'n': 2, 'ink': 6, 'bright': 1}, {'n': 3, 'ink': 2, 'bright': 1}]
     want([asked(t, sheet) for t in ('defaults', 'defaults, player colour 3', 'defaults, change 3 to red', 'player: bright yellow', 'make the player yellow',
                                     'the player in dark red please', 'player colour 9', 'player not red', 'player red or yellow', 'player ink 5, bright 0')] ==
@@ -154,6 +189,12 @@ def selfcheck():
                                             '3', '2026-12-22, 3.', 'colour 3', '2026-12-22, defaults, change 3', "the player's colour 2", '2026-12-22, player colour 3')]
          == [False] * 4 + [True] * 6 + [False] * 3 and asked('player 2 is a sprite too', sheet) is None,
          'an unclear colour for the player not said, or a clear answer called unclear')
+    # a colour that does not say whose it is asks; another figure's colour, or the outline's, is no word on the player
+    asks = ('defaults, make him yellow', 'the hero bright yellow', 'yellow', '2026-12-22, defaults, yellow for the main character', 'player red and yellow')
+    fine = ('player yellow, enemies red', 'player bright yellow with black outline', 'defaults, enemies red', 'red enemies and a black border', 'player ink 5, bright 0')
+    want(all(unclear(t, sheet) for t in asks) and not any(unclear(t, sheet) for t in fine)
+         and [asked(t, sheet) for t in fine] == [(6, 1), (6, 1), None, None, (5, 0)],
+         'whose colour: %r' % [(unclear(t, sheet), asked(t, sheet)) for t in asks + fine])
     want(name((7, 0)) == 'dark white' and read_colour(name((6, 1))) == (6, 1) and read_colour('yellow') == (6, 0), 'a colour\'s name read wrong')
     want(NEXT8 >> 5 == 5 and (NEXT8 >> 2) & 7 == 5 and NEXT8 & 3 == 2 and DARK_WHITE == 7, 'dark white values wrong')
     return bad
