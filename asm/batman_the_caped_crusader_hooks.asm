@@ -675,7 +675,8 @@ doortab:
         DB 24,8,P_DOOR+5, 24,16,P_DOOR+5, 24,24,P_DOOR+5, 24,32,P_DOOR+5, 24,40,P_DOOR+5    ; not-address: the right post
 
 ; ---- every sprite off (keeps all registers) ------------------------------------------------------------------------------
-hide:   push af
+sprites_off:
+        push af
         push bc
         push de
         push hl
@@ -697,18 +698,18 @@ hide:   push af
         ret
 
 e_old:  di                                      ; 0xAE52: the finished panel
-        call hide
+        call sprites_off
         ld hl,SITE_BUFFER_BASE
         jp SITE_LOCAL_PANEL_OLD + 4
 
-e_fade: call hide                               ; 0xAFD3: A = the colour the screen fades to
+e_fade: call sprites_off                               ; 0xAFD3: A = the colour the screen fades to
         ei
         ld (SITE_LOCAL_OPERAND_FADE),a
         jp SITE_LOCAL_FADE + 4
 
 e_end:  out (HW_PORT_ULA),a                     ; 0xB5D0: the end of a game
         ld (SITE_LOCAL_SOUND),a
-        call hide
+        call sprites_off
         jp SITE_LOCAL_END + 5
 
 ; ---- 0xAEF1: the message box is about to open: the sprites under it --------------------------------------------------------

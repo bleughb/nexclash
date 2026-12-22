@@ -8,7 +8,7 @@ Stage: B2 (full verifier). Inputs: batman_the_caped_crusader.z80 (the recording'
 ## Snapshot and start (0b)
 128K, PC 0x93F4 (interrupt handler), IM 2 (I=0xFE, vector via 0xFFFF and 0xFFF4 to 0x93F4), SP 0xFFEE, border 0, 7FFD 0x10 bank 0 at C000. The snapshot is on an interstitial screen before the menu. Plain .nex: tail at 0x5C00, 0x5B00-0x5BFF kept; simulated boot not run (128K).
 Start keys (tried in the simulator): 1 takes Keyboard on the menu and play starts: `200-215:1` (dry run pass, 196 passes of 0xB57F in 600 frames).
-B2: menu line 3 (keys 6 left, 7 right, 0 fire) with 7 to frame 620 and then 6 held walks Batman through three panels and back past the door frame; with menu line 1 the held keys left him standing.
+B2: menu line 3 (keys 6 left, 7 right, 0 fire) with 7 held walks Batman through the first three panels; with menu line 1 the held keys left him standing.
 File to process: the named tape Batman - The Caped Crusader (1988)(Ocean).tap is not among the game's files; used "A Fete Worse than Death" (1988)(Ocean).tap: the part the recording plays (155 of 185 chunks, against 38 of 187 for the other part).
 - Recording proof: 155/185 chunks of Batman - The Caped Crusader - A Fete Worse than Death (1988)(Ocean).tap in the recording's start RAM (84%; needs 64): proved, the recording holds the file to process
 
@@ -33,7 +33,7 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - Routine 0xA7E6: figure plotter. Evidence: 0xA7EA LD (HL),A
 - Routine 0xA874: figure plotter. Evidence: 0xA897 LD (HL),E
 - Routine 0xA26D: back buffer writer. Evidence: 0xA2B7 LD (HL),A
-- Routine 0xB430: figure plotter. Evidence: 0xB454 LD (HL),E
+- Routine 0xB430: other. Evidence: 0xB454 LD (HL),E: Robin in his bonds in the last room, two 32 x 48 pictures stored whole with their background at one fixed place (0x502F): scenery, not a moving figure
 - Routine notes:
   - Order of a pass (0xB56F to 0xB5CD): controls and sound 0x9DC8, wait 0x9CB8, scenery animation in the buffer 0xB3E3, wait 0xB578, copy of the whole panel 0xA21F (0x8000-0x8DFF, so every figure is wiped), three figures 0xA639, doorway 0xA874, batarang 0xA42B, Batcave screen 0xB430, small ground figures 0xA820, then the logic.
   - 0xA21F is the panel copier (no `Routine` line: its run of LDI at 0xA22D-0xA264 is switched on by the panel's width, and the start snapshot holds NOP there; the game writes LDI in play).
@@ -73,9 +73,9 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - Default 5: met: sprites off on the menu, the status screen, while a panel changes and on the end cards (0xAE52, 0xAFD3, 0xB5D0); cut under message boxes (0xAEF1); off in the rooms the original shows in one colour (0xA9EF: dark with no torch, dazzling with no shades), where it hides every figure.
 - Design asks: effects, see-through, outlines, unconvertible, items
 - Unconvertible: the end cards' figures (0xA6BF called at 0xB36D and 0xB5F4) and the Batcave screen's moving picture (0xB430) stay as in the original; both stand still or belong to the scenery.
-- Not covered: the other part of the game (A Bird in the Hand) is another file; its sites must be found by content.
-- Pace start: 200-215:3; 230-620:7
-- Pace keys: 6
+- Not covered: the other part of the game (A Bird in the Hand) is another file; its sites must be found by content. Robin (0xB430) is drawn over the figures by the game; in the build a figure crossing him is in front.
+- Pace start: 200-215:3
+- Pace keys: 7
 - Pace pass: 0xB57F
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
@@ -88,6 +88,7 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - [kb lesson.hidden-sprite-keeps-five-attribute-bytes] failed: a hidden sprite sent with bit 6 of its fourth byte clear took 4 bytes, so the block after it was read a byte early (one stray tile, first build, found by the pixel check in the first 700 frames); hidden entries keep bit 6 set.
 - [local: the count of this game's own drawers over its recording] failed: A1 said the items are drawn in the status screen only; a count of every caller of each drawer over all 64,808 frames (5 minutes) showed 1,548 item draws in play, over the figures.
 - [local: this game's random number is turned in its hiss sound] failed: B2 the 20000-frame verify named the random number at 0x8E03 in 10 passes: the hiss loop turns it once a round until the interrupt, so 100 T decide one round; the check now turns the other side as often and then asks for the same number.
+- [backlog] failed: B2 the look's item h called 28 pixels between Batman and the door frame a filled gap (keys 7 to frame 620, then 6): the door frame's sprites touch him, the two read as one figure, and the ground between them as its gap; the game's own mask blanks those pixels. Not worked round in the game; the look uses keys that end away from a door frame.
 - [local: this game's rooms shown in one colour] worked: reading the routine that fills a room's cells (0xA9EF) showed the rooms where ink equals paper hides every figure; the sprites stay off there, as the original means it.
 
 ## Friction
