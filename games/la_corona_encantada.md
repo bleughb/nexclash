@@ -3,7 +3,7 @@
 Techniques: `patch.art-from-own-unpacker`, `patch.restore-speed`
 
 ## Next session
-Stage: B1 (hooks and a booting build) done; B2 (full verifier) is next. The build and the pace keys use the tape's own state (`tape_state.z80`); the recording is for the replay checks. Inputs: la_corona_encantada.z80 sha256 71c6014ca4e6, la_corona_encantada.rzx sha256 e16acadec76c, and the tape (the file to process). Start with: `python tools/runner.py -d FOLDER next`.
+Stage: B2 parked after two failed counted checks (2026-12-22). Every comparison of memory, registers and pictures passes; the divergence check fails because the hooks do not keep R and because a hook variable in the game's RAM is counted as game state. The game holds no LD A,R (no ED 5F in the tape state). Next: in the three plotter stores FD 77 becomes FD 7E (LD A,(IY+n): same time, same R, A is loaded again before it is used) in place of three NOPs; every hook gives R back (asm/lib/hlib_r.asm); no hook variable may hold the original's 0 at a pass. The build and the pace keys use the tape's own state (`tape_state.z80`); the recording is for the replay checks.
 - Pace start: 80-85:0; 200-205:SPACE
 - Pace keys: P
 - Pace pass: 0x6BA7
@@ -92,6 +92,7 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 - [kb lesson.no-rzx-equivalence-check] worked: running both whole games side by side in the simulator with the same keys and comparing all memory at every pass checked the code the recording cannot reach (its author's two pokes) and proved the pace at once; it was the first test after the boot check.
 - [card patch.art-from-own-unpacker §Evidence] worked: the twelve creature types come from the game's own unpacker, run at build time; the verifier holds each against the live graphics.
 - [kb lesson.negative-control-must-reach-path] failed: the first counted B2 check failed on a coin the 2,000-frame window never reaches (the first one is at frame 7,037): the engine asked for every event kind inside the window. It now takes the missing kinds from their first calls in the recording, a room and its build with a coin counted as kinds of their own. Warning sign: B1's window had been 7,204 frames, just past the first coin. The B2 windows are run by `precheck --verify`, free, before the counted check.
+- [local: this build's hooks lost R, though A1's survey said the game never reads it] failed: the second counted B2 check stopped at the divergence check, which compares R at every pass; the engine's own verifier left R out (hooklib.CMP) because the game has no LD A,R. Three NOPs for a two-fetch store already change R. Warning sign: the free precheck does not run the divergence check, so its pass did not cover this; `python -m nexclash.divergence` is free and takes three minutes.
 - [local: this game's two picture-copy calls] failed: the design read the call at 0x98AD as `a room with figures` and 0x98B6 as `a room without`; the replay's return addresses showed 182 calls of 0x98B6 (every new room) against 72 of 0x98AD (talking scenes). Built as designed the coin would have been missing in every room. Counting a routine's callers over the whole recording takes three minutes and belongs before the hook table.
 - [local: needs a second game with the same pattern before a card] failed: the recording proof passed (98/151) but its start state froze the game clock with two RET pokes; the survey code comparison does not run for a tape, so it was found by loading the tape in the simulator and comparing executed bytes; a clock that never moves on screen was the sign.
 - [local: a general habit, already asked by the batch brief] worked: comparing the clock on screen between recorded and restored bytes proved the pokes in two short simulator runs.
@@ -100,7 +101,7 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 
 ## Friction
 - reuse: [card patch.art-from-own-unpacker §Evidence] the unpacker run, the speed macros, hooklib, simpool and figoutline.trim were used as they are; dun_darach.py was the model for the verifier.
-- retries: [kb lesson.negative-control-must-reach-path] one counted B2 fail (a window with no coin); before it one design-change: the sprites moved from after the box copy to before it.
+- retries: [kb lesson.negative-control-must-reach-path] two counted B2 fails (a window with no coin; the divergence check on R); before them one design-change: the sprites moved from after the box copy to before it.
 - environment: [none: no trouble with tools or machines; the emulator ran at the first try]
 - hand-rolled: [kb lesson.no-rzx-equivalence-check] free_check() (both whole games side by side, memory compared at every pass) is written in this engine; another game would need the same.
 - scratch: [local: caller counts over the recording, and pictures of rooms the look does not reach] probes outside the repo; what they showed is in the plan and the lessons.
@@ -120,5 +121,5 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage A1 (design from the code: list plotter 0x9A89, copy 0x9A3B, creatures unpacked per room from 0xC81E, coin 0x85FC; release from the tape state; bulk).
-- 2026-12-22 stage B2 (sprites moved before the copy, record, look).
+- 2026-12-22 stage B2 parked: sprites moved before the copy, record, precheck passed, two counted checks failed (no coin in the window; R in the divergence check).
 - 2026-12-22 stage B1 (hooks, build from the tape state; free run of both games identical over 574 passes; every hook compared in the replay).
