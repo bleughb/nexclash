@@ -5,7 +5,7 @@ What differs from the 128K, and what is asked:
 - paging    the +2A / +3 have a second paging port (0x1FFD: all-RAM layouts, two more ROMs), which a 128K decodes as 0x7FFD. Asked:
             the state has all-RAM paging off, and no write to 0x1FFD (or to another address a 128K takes for 0x7FFD) is made while
             the game runs. A Pentagon with more than 128K pages by bits 6-7 of 0x7FFD: asked that they are never set.
-- ROM       the +2A / +3 48 BASIC ROM is the 128K's except for the ranges PLUS3_ROM; the Pentagon's is the same bytes, but code run at
+- ROM       the +2A / +3 48 BASIC ROM is the 128K's except for the ranges PLUS3_ROM; the Pentagon's is the same bytes (its editor ROM differs in PENTAGON_ROM0), but code run at
             0x3D00-0x3DFF there pages in the TR-DOS disk ROM. Asked: nothing outside the common bytes is executed, and with another
             ROM selected nothing in the ROM is executed at all. An IM 2 vector read from a differing byte counts too.
 - timing    NOT the same and never claimed: Pentagon frames are 71680 T with no contended memory, +2A / +3 contention differs. The
@@ -30,6 +30,7 @@ PLUS3_ROM = ((0x0013, 0x0014), (0x006D, 0x006D), (0x09A2, 0x09B7), (0x0B53, 0x0B
 # and then tests; with the flag clear that is the same work in as many instructions, and only these addresses of the 128K's are run.
 SAME_WORK = frozenset((0x3870, 0x3874, 0x3879, 0x387C, 0x387E))
 TRDOS_ROM = ((0x3D00, 0x3DFF),)
+PENTAGON_ROM0 = ((0x2785, 0x281A), (0x3BEC, 0x3C1F))                # its 128K editor ROM against the 128K's, the same way
 FREE_FRAMES = 3000                              # one minute
 KEYS = ('ENTER', 'SPACE', '1', '0', 'K:FIRE', 'S', 'Q', 'A', 'O', 'P', 'K:LEFT', 'K:RIGHT', 'K:UP', 'K:DOWN', 'M', '5')
 TIMING = {'+': 'contended memory differs from the 128K\'s', 'P': 'frames are 71680 T-states with no contended memory (128K: 70908, contended)'}
@@ -61,12 +62,15 @@ class Watch:
     def executed(self, pcs):
         """ROM addresses run while self.p7 was the paging."""
         rom = [a for a in pcs if a < 0x4000]
-        if rom and not self.p7 & 0x10:
+        differ = self.differ
+        if rom and not self.p7 & 0x10 and not self.plus3:
+            differ = PENTAGON_ROM0
+        elif rom and not self.p7 & 0x10:
             self.note('it runs code at 0x%04X in a ROM the 128K does not have there' % min(rom))
-        for lo, hi in self.differ:
+        for lo, hi in differ:
             hit = [a for a in rom if lo <= a <= hi and not (self.plus3 and a in SAME_WORK)]
             if hit:
-                self.note('it runs ROM code at 0x%04X, %s' % (min(hit), 'where the two ROMs differ' if self.plus3 else
+                self.note('it runs ROM code at 0x%04X, %s' % (min(hit), 'where the two ROMs differ' if differ is not TRDOS_ROM else
                                                               'which on the Pentagon is the TR-DOS disk system'))
 
     def vector(self, regs):
