@@ -155,11 +155,35 @@
  },
  "mark": {
   "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-21",
+  "version": "1.1",
+  "date": "2026-12-22",
   "by": "stage B2",
   "evidence": {
    "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "8c39110cc13414aa737eed3e02b06aaa",
+   "date": "2026-12-22",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 120, (71, 63): look there)",
+    "player-colour": "4 of 8 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 120, (71, 63): look there)",
+    "h": "no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 1.0024,
+   "b2": "2026-12-22"
   },
   "history": [
    {
@@ -178,7 +202,13 @@
     "version": "1.1",
     "date": null,
     "build": "8c39110cc13414aa737eed3e02b06aaa",
-    "note": "one fixed colour a figure (the hero dark white), 1-pixel outline up/down/left/right, gaps see-through; figure types paintable"
+    "note": "one fixed colour a figure (the hero dark white), 1-pixel outline up/down/left/right, gaps see-through; figure types paintable",
+    "mark": "beta",
+    "earned": "2026-12-22",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
    }
   ]
  }

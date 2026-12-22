@@ -1,0 +1,32 @@
+{
+ "id": "lesson.pace-pass-runs-without-input",
+ "kind": "pitfall",
+ "claim": "Name a `Pace pass` that runs with no key held (the main loop), not the player's draw: the emulator meter presses its keys by the pass count, so a pass that needs a key never starts and reads as 'the start keys do not reach play'.",
+ "evidence": [
+  {
+   "game": "games/sir_fred.md",
+   "text": "0x7FFF (the hero's draw) ran in the simulator with X held and never on the emulator, whose screenshot showed play. The main loop 0x5E3C as the pass measured both.",
+   "quote": "The earlier pass 0x7FFF (the hero's draw) runs only while he moves",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "machine": "48K"
+ },
+ "next_check": "Dry-run the pass address with no key held after the start keys: it must run as often as the main loop.",
+ "words": [
+  "Pace pass",
+  "emulator meter",
+  "precheck",
+  "start keys",
+  "main loop",
+  "input"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}
