@@ -26,6 +26,9 @@ the whole run all the same:
    the build at that pass, and strict comparison carries on to the next pass: a later fault is still caught.
 4. Pace over the strict windows: original T / build T summed over the windows (each starts from equal state; not the lead before the first pass), so a life or a
    room lost after a timing divergence never counts as slowness.
+5. A pass inside a hook call (the game's own routine called by a hook, the pass in an interrupt) is no place to compare: the hook's
+   return address is on the stack. The window goes on to the next pass outside the call, and is left out of the pace with the one
+   after it. A call open for over OPEN_FRAMES frames, or to the end, is unknown.
 
 The build's own run-time bytes. Bytes that differ at boot count again once the game holds the original's value there. A few
 bytes the build keeps different by design while it runs (a cell the game composes with its figure graphics blanked) need a
@@ -547,6 +550,12 @@ def _comes_back(mem, sp, away):
     return away(a)
 
 
+def _returns(mem, pc):
+    """True when the instruction at pc is a RET: the return address it read is the hook's own where a hook called the routine."""
+    op = mem[pc]
+    return op == 0xC9 or op & 0xC7 == 0xC0 or op == 0xED and mem[(pc + 1) % 65536] & 0xC7 == 0x45
+
+
 def _calls(op, op2):
     """True when opcode op (op2 the next byte) calls: CALL, CALL cc, RST (the hook calls game code and comes back)."""
     return op is not None and (op == 0xCD or op & 0xC7 in (0xC4, 0xC7))
@@ -732,7 +741,7 @@ def classify(rm, cm, so, sc, at, limit, own, c_final, passes=1):
     for x, y in zip(cr, orr):
         if (x[1], x[2]) != (y[1], y[2]):
             break
-        if x[3] != y[3] and x[2] not in tc.returns:
+        if x[3] != y[3] and x[2] not in tc.returns and not _returns(cm.mem, x[1]):
             a = x[2]
             w = where(a, own, cm)
             wr = tc.writer.get(a)
@@ -819,7 +828,7 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
     same0 = {a for a in own if ov0[a - GAME] == cv0[a - GAME]}     # gap bytes equal at boot: only a game write ends them
     first, regs = state_diff(om, cm, own)
     res = {'passes': 0, 'divergences': [], 'win_o': 0, 'win_c': 0, 'own': len(own), 'start_regs': regs, 'frames': frames,
-           'first': None, 'declared': list(ranges), 'screen': screen, 'joined': 0, 'r_free': r_free, 'r_only': 0, 'r_read': None}
+           'first': None, 'declared': list(ranges), 'screen': screen, 'joined': 0, 'r_free': r_free, 'r_only': 0, 'r_read': None, 'unpaced': 0}
     if first is not None or regs:
         resync(om, cm, own)
         res['divergences'].append({'pass': 0, 'frame': 0, 'cls': UNKNOWN if regs else TIMING,
@@ -835,9 +844,25 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
                     told.add(key)
                     res['divergences'].append(dict(d, cls=FAULT, why=why))
     end = None                                     # the original's frame the window ends at, known from the first pass
-    since = None          # a hook call was open at the last pass: [the window's start, passes since, passes to try next, that pass]
+    since = None          # a hook call was open at the last pass: [passes to look again after, its first pass, frame, the build's frame]
+    pend, skip = None, False         # the window at hand: [original T, build T, passes]; the one before was joined: this one is no pace
+
+    def paced():
+        """The closed window's time goes into the pace: not when a hook call was open at a pass in it (the build may have finished
+        the call and gone on while the original was still in it: other work), nor the next one (it takes up the clocks' offset)."""
+        nonlocal pend, skip
+        if pend is None:
+            return
+        o, c, n = pend
+        if n > 1 or skip:
+            res['unpaced'] += n
+        else:
+            res['win_o'] += o
+            res['win_c'] += c
+        pend, skip = None, n > 1
     while end is None or om.frame < end or since is not None:
         if since is None:
+            paced()
             so, sc = om.save(), cm.save()
             own_s, code_s = set(own), set(cm.build_code)    # the build's bytes at the window start (a traced re-run starts there)
             k = 0
@@ -861,15 +886,14 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
         if not ok:
             res['divergences'].append(dict(d, cls=UNKNOWN, why='the build did not reach the pass within %d frames of the '
                                            'original\'s %d' % (max(4 * win, win + STALL), win)))
-            since = None
+            since = pend = None
             resync(om, cm, own)
             continue
         if cm.ports.dma:
             res['dma'] = True                       # DMA transfers are not modelled: memory would differ for no reason
             break
         if not lead:
-            res['win_o'] += om.time() - t_o
-            res['win_c'] += cm.time() - t_c
+            pend = [om.time() - t_o + (pend[0] if pend else 0), cm.time() - t_c + (pend[1] if pend else 0), k]
         first, regs = state_diff(om, cm, own, prune=same0)
         res['r_read'] = next((m.r_read for m in (om, cm) if m.r_read is not None), None)
         if r_free and res['r_read'] is not None:
@@ -878,7 +902,7 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
             res['r_only'] += bool(r_free) and om.R[15] != cm.R[15]
             since = None
             continue
-        if since is not None and k < since[0] and cm.frame - sc[4] <= OPEN_FRAMES and cm.R[12] != om.R[12]:
+        if since is not None and k < since[0] and cm.frame - since[3] <= OPEN_FRAMES and cm.R[12] != om.R[12]:
             res['joined'] += 1                      # looked at again after half as many passes more, or when the stacks agree
             continue
         c_final = (cm.view(), regs_of(cm), cm.save())
@@ -893,11 +917,11 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
         cm.restore(c_final[2])
         state_diff(om, cm, own, prune=same0)
         if got['cls'] is None:                      # inside a hook call: its return address is on the stack; the next pass outside one
-            if cm.frame - sc[4] <= OPEN_FRAMES:
-                since = [k + max(1, k // 2), res['passes'], om.frame]
+            since = [k + max(1, k // 2)] + (since[1:] if since is not None else [res['passes'], om.frame, cm.frame])
+            if cm.frame - since[3] <= OPEN_FRAMES:
                 res['joined'] += 1
                 continue
-            got.update(cls=UNKNOWN, why='a hook call stayed open for %d frames (%d passes): nothing was compared in it' % (cm.frame - sc[4], k))
+            got.update(cls=UNKNOWN, why='a hook call stayed open for %d frames (%d passes): nothing was compared in it' % (cm.frame - since[3], k))
         since = None
         d.update(got, byte=None if first is None else '0x%04X' % first, registers=regs)
         key = first if first is not None else tuple(regs)
@@ -907,13 +931,14 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
             om.restore(o_final)
         res['divergences'].append(d)
         resync(om, cm, own)
+    paced()
     d = {'pass': res['passes'], 'frame': om.frame, 'frame_build': cm.frame}
     if r_free and res['r_read'] is not None:
         res['divergences'].append(dict(d, cls=UNKNOWN, why='R was left out as never read, and the game\'s code at 0x%04X read it' % res['r_read']))
     watched(d)
     if since is not None:
         res['divergences'].append(dict(d, cls=UNKNOWN, why='a hook call was open from pass %d (frame %d) to the end: nothing was compared '
-                                       'after it' % tuple(since[1:])))
+                                       'after it' % tuple(since[1:3])))
     res['recur'] = sorted(((n, k) for k, n in roots.items()), key=lambda x: -x[0])[:5]
     res['ratio'] = res['win_o'] / res['win_c'] if res['win_c'] else None
     cls = [d['cls'] for d in res['divergences']]
@@ -942,7 +967,8 @@ def lines(res, horizon=None):
     if res.get('r_again'):
         out.append('  R compared as always: %s, but the game\'s code at 0x%04X read it here' % res['r_again'])
     if res.get('joined'):
-        out.append('  %d passes inside a hook call: compared at the next pass outside one' % res['joined'])
+        out.append('  %d passes inside a hook call: compared at the next pass outside one; %d passes so left out of the pace' % (
+            res['joined'], res['unpaced']))
     for r in res.get('declared') or ():
         used = '; '.join('%s %d times by %s' % (word, sum(r.seen[k].values()), ', '.join('0x%04X' % pc for pc in sorted(r.seen[k])[:12]) +
                          (' and %d more' % (len(r.seen[k]) - 12) if len(r.seen[k]) > 12 else '') or 'no code')
@@ -1262,16 +1288,16 @@ def selfcheck():
                            (' (the hook\'s own wait)', {'long': 24}, ('PASS',)),
                            (', a register lost', {'borrow': 'call', 'slow': 24, 'clobber': True}, ('FAULT', 'PARK')),
                            (', a stray write', {'borrow': True, 'slow': 24, 'stray': True}, ('FAULT', 'PARK')),
-                           (', open for too long', {'borrow': 'call', 'slow': 60}, ('PARK',))):
+                           (', open for too long', {'borrow': 'call', 'slow': 90}, ('PARK',))):
         global OPEN_FRAMES
         om, cm, rm = _pair(**kw)
-        cap, OPEN_FRAMES = OPEN_FRAMES, 1 if 'too long' in name else OPEN_FRAMES
+        cap, OPEN_FRAMES = OPEN_FRAMES, 0 if 'too long' in name else OPEN_FRAMES
         try:
             res = check(om, cm, 0x9191, 5, spare=rm)
         finally:
             OPEN_FRAMES = cap
         why = [d['why'] for d in res['divergences'] if d['cls'] != TIMING]
-        if res['verdict'] not in want or not res['joined'] or 'inside a hook call' not in '\n'.join(lines(res)) \
+        if res['verdict'] not in want or not res['joined'] or not res['unpaced'] or 'inside a hook call' not in '\n'.join(lines(res)) \
                 or 'too long' in name and not any('stayed open' in x for x in why):
             bad.append('divergence selfcheck a pass inside a hook call%s: %s, want %s, %d joined (%s)' % (
                 name, res['verdict'], want, res['joined'], [x[:200] for x in why][:2]))
