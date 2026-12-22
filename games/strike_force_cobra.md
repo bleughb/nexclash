@@ -54,15 +54,17 @@ Moving figures yes: the player's soldier and others walk the isometric rooms (pr
 - Player colour: dark white
 - Player figure: frame 4612, 163,125-177,159: the soldier the Kempston directions walk; record number 0xDE60
 - Figure outline: shape: 1 pixel, up / down / left / right only, black, drawn only where the body colour would touch the scenery (the graphic's own edge lines are already black); the menu line `No figure outlines` gives the build without it
-- Figure mask: rows are filled edge to edge in the original, so a gap between the legs shows bare paper there; the build leaves such gaps transparent (the ULA paper shows) and fills only the enclosed body. B1 makes them per graphic (legs 0-15 and 24-39) and lists any it had to set by hand.
+- Holes: rows are filled edge to edge in the original, so a gap between the legs shows bare paper there; the build leaves such gaps transparent (the ULA paper shows) and fills only the enclosed body. B1 makes them per graphic (legs 0-15 and 24-39) and lists any it had to set by hand.
 - Paint names: soldier_legs_0..15, soldier_body_16..23, soldier_legs_m_24..39, soldier_body_m_40..47, object_12..object_70 (the game's graphic numbers); scenery hook: scenery_map = the 0xFD00 attribute copy and the buffer at a room redraw.
 - Pace plan: plotter, fills and copies run at 28 MHz with their hook, then wait until the original's time for that call has passed. Estimate: a median plot is 90 bytes, 720 pixels, about 11,500 T of canvas work at 28 MHz (1,440 T of the original's) beside 850 T for the game's own plot, against 6,832 T allowed; a whole-room pass has the same ratio. Target 1.00, minimum 0.96.
 - Controls: the game reads Kempston itself (0xF932): kept.
 - Pace start: 239:K:FIRE; 277-282:K:RIGHT; 297:K:FIRE; 325-328:K:RIGHT; 345:K:FIRE; 379-382:K:RIGHT; 405:K:FIRE; 433-434:K:RIGHT; 449:K:FIRE; 481-484:K:RIGHT; 501:K:FIRE; 529-532:K:RIGHT; 555:K:FIRE; 593-596:K:RIGHT; 614:K:FIRE; 641-644:K:RIGHT; 651-656:K:RIGHT; 663-668:K:RIGHT; 675-682:K:RIGHT; 695-698:K:RIGHT; 729:K:FIRE
+- Pace keys: K:DOWN,K:RIGHT
 - Pace pass: 0xB448
 - Blitter evaluation: used for the canvas rectangle fills and the canvas to Layer 2 copies (whole rows, 8-256 bytes); not used for the plot, whose rows carry transparent pixels and mirrored order (docs/DDMA.md).
 - Not covered: doors (0xA7) and the lift part (0xAD) move as scenery on the ULA; rooms and object types the recording does not show; effect lines between guns stay the original's.
 - Design asks: effects
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
 - [local: the see-through candidate named a text printer, game specific] failed: survey line `See-through effect: yes` points at 0x64B6, which is the menu text printer (calls stop when play starts)
