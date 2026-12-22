@@ -147,6 +147,12 @@
    "build": "8c39110c"
   }
  ],
+ "built_from": {
+  "sources": "41911b47e6f74145",
+  "outputs": {
+   "sprites": "8c39110cc13414aa737eed3e02b06aaa"
+  }
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",
@@ -167,6 +173,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "8c39110cc13414aa737eed3e02b06aaa",
+    "note": "one fixed colour a figure (the hero dark white), 1-pixel outline up/down/left/right, gaps see-through; figure types paintable"
    }
   ]
  }

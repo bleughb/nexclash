@@ -11,6 +11,12 @@
    "shown_on": "hardware"
   },
   {
+   "game": "games/sir_fred.md",
+   "text": "The cell under the hero gave his colour (3028 of his appearances bright yellow, the rest 8 others). A table keyed by the graphic address the game hands its plotter (hero 7), and a verify that fails when one graphic shows two palette offsets, fixed it.",
+   "quote": "the hooks read table COLT (fcol) by the graphic address the game hands the mover",
+   "shown_on": "simulator"
+  },
+  {
    "game": "games/deathchase_1983_micromega_16k.md",
    "text": "A Default 4 written under the old rule: the figure sprite's colour comes from the attribute byte at the hook, the cell's own ink where the drawer leaves it unpainted.",
    "quote": "from the attribute byte at the hook",

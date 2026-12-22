@@ -11,9 +11,10 @@ toggles the same way). The room clear (local.room.clear) hides every sprite: the
 figure without the mover. The ULA keeps the game's own pixels and colours.
 """
 import collections
+import functools
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, sitetable, tailplace, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, recolour as rc, runchecks, scenerypaint, sitetable, tailplace, visiblecheck
 
 GAME = 'sir_fred'
 T = sitetable.load(GAME)
@@ -50,8 +51,16 @@ GFX_COLOURS = {'local.gfx.f01': 14, 'local.gfx.f02': 9, 'local.gfx.f03': 9, 'loc
                'local.gfx.f11': 14, 'local.gfx.f12': 14, 'local.gfx.f13': 14, 'local.gfx.f14': 14, 'local.gfx.f15': 12,
                'local.gfx.f16': 14, 'local.gfx.f17': 11, 'local.gfx.f18': 15, 'local.gfx.f19': 12, 'local.gfx.f20': 14,
                'local.gfx.f21': 11, 'local.gfx.f22': 15}
-COLOURS = {S(k): v for k, v in GFX_COLOURS.items()}
-COLOURS.update({S('local.hero.frame'): HERO_COLOUR, S('local.hero.old'): HERO_COLOUR})
+FIG_COLOURS = {S(k): v for k, v in GFX_COLOURS.items()}
+FIG_COLOURS.update({S('local.hero.frame'): HERO_COLOUR, S('local.hero.old'): HERO_COLOUR})
+_KEY = {S(k): k.rsplit('.', 1)[1] for k in GFX_COLOURS}
+# Painting (docs/COLOURS.md): a colour map gives a figure type another fixed colour. Keys: 'hero', 'other' and the graphics'
+# site names less 'local.gfx.' (f01 ...); a map entry holds that one palette offset (1-15) for all eight pixels.
+COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', GAME + '_colours.json')
+RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'note': 'one fixed colour a figure type: hero, other, or a graphic f01-f22 of docs/sites/sir_fred.json'}
+PAINT_KEYS = ('hero', 'other') + tuple(sorted(k.rsplit('.', 1)[1] for k in GFX_COLOURS))
+scenery_map = scenerypaint.ula_map      # the rooms' colours are the screen's cells; their tiles go straight to the screen
 COLOUR_NOTE = ('fixed per figure, never read from the screen: the hero dark white (7), every other graphic one colour '
                '(the table in nexclash/sir_fred.py, GFX_COLOURS); 1-pixel gaps (lines) and the 1-pixel outline (up, down, '
                'left, right) black (the asm\'s LINE_INK, OUTL_INK); wider gaps see-through')
@@ -59,7 +68,81 @@ COLOUR_NOTE = ('fixed per figure, never read from the screen: the hero dark whit
 
 def colour(de):
     """The palette offset of a figure drawn from graphic address de (fixed: never the screen's)."""
-    return COLOURS.get(de, OTHER_COLOUR)
+    cols, other = _drawn(rc.build_colours_path(COLOURS))
+    return cols.get(de, other)
+
+
+@functools.lru_cache(4)
+def _drawn(path):
+    """({graphic address: palette offset}, the others' offset) of the build's colour map (the model's side)."""
+    from . import coloursheet
+    m = {k: e[2][0] for k, e in coloursheet.load(path).items() if e[2][0]}
+    hero = (S('local.hero.frame'), S('local.hero.old'))
+    return ({a: m.get('hero' if a in hero else _KEY[a], c) for a, c in FIG_COLOURS.items()}, m.get('other', OTHER_COLOUR))
+
+
+def load_colours():
+    """The build's colour map ({} = the defaults above)."""
+    from . import coloursheet
+    return coloursheet.load(rc.build_colours_path(COLOURS))
+
+
+def colour_table(cmap=None):
+    """A colour map -> fcol's table: (graphic address, palette offset) entries, the last (0, 0, every other graphic)."""
+    paint = {}
+    for k, e in (cmap or {}).items():
+        if k not in PAINT_KEYS:
+            raise ValueError('no figure type %r (figure types: %s)' % (k, ', '.join(PAINT_KEYS)))
+        c = set(e[2])
+        if len(c) != 1 or not 0 <= min(c) <= max(c) <= 15:
+            raise ValueError('%s: one colour (0-15) for the whole figure, got %s' % (k, sorted(c)))
+        if min(c):                      # 0: the default
+            paint[k] = min(c)
+    cols = dict(FIG_COLOURS)
+    for k, c in paint.items():
+        if k == 'hero':
+            cols[S('local.hero.frame')] = cols[S('local.hero.old')] = c
+        elif k != 'other':
+            cols[S('local.gfx.' + k)] = c
+    return b''.join(bytes((a & 0xFF, a >> 8, c)) for a, c in sorted(cols.items())) + bytes(
+        (0, 0, paint.get('other', OTHER_COLOUR)))
+
+
+def colour_identity(peek):
+    """What a paint file's keys mean: the graphics' addresses, in the game whose unpatched named code bytes these are."""
+    import hashlib
+    d = hashlib.md5()
+    for k in sorted(GFX_COLOURS):
+        d.update(S(k).to_bytes(2, 'little'))
+    for k in sorted(T.sites):
+        if S(k) not in HK:
+            d.update(bytes(peek(S(k) + i) for i in range(len(T.expected(k)))))
+    return {'schema': 1, 'game': GAME, 'engine': GAME, 'keys': 'figure type, one palette offset (1)',
+            'inputs': d.hexdigest(), 'geometry': None}
+
+
+def recolour(nex, cmap):
+    """A build of this engine (outline on or off) with the figure types' colours of cmap ({}: the defaults)."""
+    b = rc.banks(nex)
+    bank = ALT_PAGE // 2
+    if bank not in b:
+        raise ValueError('not a Sir Fred sprite build (no bank %d)' % bank)
+    patch = Patch(cmap={})
+    want = bytearray(patch.page + patch.state0)
+    new = bytearray(b[bank])
+    at = 0x2000 + COLT                  # not-address: bank 12's upper half is the state page
+    n = len(colour_table())
+    want[at:at + n] = new[at:at + n]
+    r0, r1 = patch.regblock - 0x2000, 0x3D00 - 0x2000   # not-address: the start registers and the tail's backup
+    want[r0:r1] = new[r0:r1]
+    o = patch.syms['v_outl'] - 0x2000   # not-address: the option byte's place in the alt ROM page
+    if new[o] in (0, 0xFF):
+        want[o] = new[o]
+    if new != want:
+        raise ValueError('not this version\'s Sir Fred sprite build (its hook bank differs)')
+    new[at:at + n] = colour_table(cmap)
+    out, changed = rc.splice(nex, {bank: bytes(new)})
+    return out, {'banks changed': changed}
 
 
 def solid(fig):
@@ -98,7 +181,7 @@ class Patch:
     hook_page_data = b''
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside game memory
 
-    def __init__(self, prof=None, rom_code=None, page_code=None, outline=True):
+    def __init__(self, prof=None, rom_code=None, page_code=None, outline=True, cmap=None):
         from .build import rom48
         self.prof = prof or load_profile()
         h = self.prof['hooks']
@@ -130,7 +213,7 @@ class Patch:
                 hi, lo = b >> (7 - 2 * j) & 1, b >> (6 - 2 * j) & 1
                 for t, n in ((T1, 1), (T2, 2), (T3, 3)):
                     st[t + 256 * j + b] = (hi << 4 | lo) * n
-        colt = b''.join(bytes((a & 0xFF, a >> 8, c)) for a, c in sorted(COLOURS.items())) + bytes((0, 0, OTHER_COLOUR))
+        colt = colour_table(load_colours() if cmap is None else cmap)
         st[COLT:COLT + len(colt)] = colt
         self.state0 = bytes(st)
         self.sites = []
@@ -650,7 +733,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
                     seen.add(pal)
                     if len(seen) > 1:
                         h.fail('figure colour changes between moments', ('%04X' % de, sorted(seen)))
-                if de in (S('local.hero.frame'), S('local.hero.old')) and pal != HERO_COLOUR:
+                if de in (S('local.hero.frame'), S('local.hero.old')) and pal != colour(de):
                     h.fail('the hero not dark white', (pal,))
             c['figure colours checked'] += min(pg[V_N], NLIVE)
 

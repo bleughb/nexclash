@@ -6,7 +6,7 @@
   {
    "game": "games/sir_fred.md",
    "text": "B1 copied the replay's state page, code included; the negative for the redraw-to-front path was caught only after the copy took the build's own code.",
-   "quote": "Unit cases from the replay's state now run this build's page code and tables",
+   "quote": "unit cases started from a copy of the replay's hook page, which holds the hook code too",
    "shown_on": "analysis"
   }
  ],
