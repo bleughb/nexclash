@@ -20,6 +20,11 @@
    "text": "A1 read frames 1-12,000 and wrote that the figure plotter has one caller in play; from frame 15,477 the game also draws scenery again in front of a figure (0x8B22 JP 0xD2CE, 2,396 times). A count of every caller over the whole recording (2.5 minutes) found it.",
    "quote": "2,396 times, first at frame 15,477",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/dustin.md",
+   "text": "The two direct screen writers the survey named were only the menu's sliding text: check a writer's call count and code (RR / RL along a row) before calling it a play-time bypass.",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",

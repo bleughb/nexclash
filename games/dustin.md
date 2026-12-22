@@ -97,7 +97,7 @@ Moving figures yes: the player and others walk the rooms (preview.png). GATE: CH
 
 ## Lessons
 - [none: survey only, no approach tried] failed: nothing
-- [doc docs/stages/A0.md §Steps] worked: the two direct screen writers named by the earlier survey are the menu intro scroller (call counts and RR/RL code)
+- [kb lesson.survey-misses-plotters] worked: the two direct screen writers named by the earlier survey are the menu intro scroller (call counts and RR/RL code)
 - [local: this game switches its composer by writing over its first bytes; no other game here does it yet] failed: the start snapshot shows a composer at 0xDC3C that play never runs: 0xCCC5 writes a jump to 0xC18E over it. Reading only the snapshot would have put the hook on dead code. Sign: three address loads of the routine's own entry.
 - [kb lesson.survey-misses-plotters] failed: A1 looked at frames 1-12,000 and wrote that nothing but 0x8D2D draws in play; the game also draws scenery again in front of figures, first at frame 15,477. Sign missed: 0x8F77 calls a routine right after the figure's draw, with the figure's number. Cost: none, a count of every caller over the whole recording (2.5 minutes) before the hooks were written found it.
 - [kb lesson.front-scenery-redrawn-over-figures] worked: each front piece noted with the number of figures drawn before it, its masked shape cut out of their tiles; no second layer needed.
