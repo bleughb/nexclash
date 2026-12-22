@@ -1,7 +1,7 @@
 """Controls as data: a game's input types, start sequence and keys, each fact with how it was established.
 
     python -m nexclash.controls FOLDER [--notes games/GAME.md]   the controls the machine player found in
-                                     FOLDER/discover/*.discover.json (and the notes' person lines), as text
+                                     FOLDER/discover/*.discover.json (and the notes' Controls lines), as text
     python -m nexclash.controls FOLDER --json                     the same as the kb entry's `controls` value
 
 The machine player (nexclash/discover.py record) writes what it pressed and read; `from_discover` turns that into
@@ -15,13 +15,16 @@ entry when FOLDER/discover holds a report) and shown by `lines` (a status screen
      "keys": [{"key": "P", "function": "right", "how": "seen to respond", "effect": "ink moved right 8 px while held"}]}
 
 `how` is one of HOW: read from the code (the key's half-row or the joystick port was read: the key may be one of
-five), seen to respond (holding it changed the game's RAM), confirmed by a person (the notes or `--keys`), unknown.
+five), seen to respond (holding it changed the game's RAM), unknown, or a line of the notes, by who wrote it: confirmed by
+a person only when the line carries that person's dated words (below); else written by the assistant, with its ground: tested
+in the simulator (the key was seen to respond, or the line says so), from the code, or none given. Keys handed over with
+`--keys` say so: who gave them is not recorded. Nothing is a person's by default.
 `function` is left, right, up, down, a diagonal (up-left ...) when the screen ink moved that way while the key
 was held (`shift`: what appeared against what vanished, a figure's step; a scrolling game moves the other way),
-a person's word, else unknown: never a guess from the key's name.
-Person lines in games/<game>.md (bullet dash allowed; the last line of each wins):
-    - Controls: Q up, A down, O left, P right, SPACE fire
-    - Controls start: SPACE then 1
+the notes' word, else unknown: never a guess from the key's name.
+Lines in games/<game>.md (bullet dash allowed; the last line of each wins):
+    - Controls: Q up, A down, O left, P right, SPACE fire (tested in the simulator)
+    - Controls start: SPACE then 1 (user 2026-12-22: "space, then 1 for the keyboard")
 No game's dependency (docs/records): changing this module re-verifies nothing.
 """
 import argparse
@@ -32,7 +35,10 @@ import re
 import sys
 
 SCHEMA = 1
-HOW = ('read from the code', 'seen to respond', 'confirmed by a person', 'unknown')
+PERSON, ASSISTANT, GIVEN = 'confirmed by a person', 'written by the assistant', 'given with --keys, by whom not recorded'
+TESTED, FROM_CODE = ASSISTANT + ', tested in the simulator', ASSISTANT + ', from the code'
+HOW = ('read from the code', 'seen to respond', PERSON, TESTED, FROM_CODE, ASSISTANT, GIVEN, 'unknown')
+SAID = re.compile(r'(?i)\b(?:user|owner|player|contributor|tester)\b[^"]{0,20}\b\d{4}-\d\d-\d\d\b[^"]{0,20}"\s*\w[^"]*"')     # who, when, their words
 MOVES = ('left', 'right', 'up', 'down', 'up-left', 'up-right', 'down-left', 'down-right')
 MIN_PIXELS = 4          # set pixels that appeared and vanished, each, before a move is named
 MIN_STEP = 2.0          # pixels the ink's centre moved
@@ -120,6 +126,21 @@ def _range(word):
     return list(row[row.index(a):row.index(b) + 1])
 
 
+def who_wrote(text, start=False):
+    """Who the last `Controls:` (`Controls start:`) line of the notes rests on -> one of HOW. A person only with their dated words
+    in the line; the notes are the assistant's own text otherwise, whatever it says of itself."""
+    last = ''
+    for line in (text or '').splitlines():
+        m = re.match(r'\s*(?:[-*]\s*)?Controls( start)?:\s*(.*)$', line)
+        if m and bool(m.group(1)) == start:
+            last = m.group(2)
+    if SAID.search(last):
+        return PERSON
+    if re.search(r'(?i)\b(?:simulator|emulator|replay|tested|measured|seen to)\b', last):
+        return TESTED
+    return FROM_CODE if re.search(r'(?i)\b(?:code|routine|key table|reads?)\b|\b0x[0-9a-f]{4}\b', last) else ASSISTANT
+
+
 def person_lines(text):
     """Notes text -> ({key: function}, [start keys]) from the last `Controls:` / `Controls start:` lines. Key names only:
     each comma part counts when its first word is a key, a chord (CS+0) or a range (A-Z); words in brackets and parts that
@@ -153,6 +174,7 @@ def from_discover(rep, notes=None):
     inputs = str(rep.get('inputs') or '')
     given = '(given)' in inputs
     said, said_start = person_lines(notes)
+    wrote = who_wrote(notes)
     responded, tail = _keys_of(inputs)
     if 'none responded' in inputs or 'read by the code' in tail:
         responded = []
@@ -170,7 +192,7 @@ def from_discover(rep, notes=None):
            'input_types': [{'type': t, 'how': 'read from the code'} for t in types if t] or [{'type': 'unknown', 'how': 'unknown'}],
            'ports_read': list(rep.get('ports_read') or [])}
     if said_start:
-        out['start'] = {'sequence': said_start, 'how': 'confirmed by a person'}
+        out['start'] = {'sequence': said_start, 'how': who_wrote(notes, start=True)}
     else:
         seq = [k for k in re.split(r'\s+then\s+', str(rep.get('start') or '')) if k and k != 'none detected']
         out['start'] = {'sequence': seq, 'how': 'seen to respond' if seq else 'unknown'}
@@ -183,7 +205,7 @@ def from_discover(rep, notes=None):
             keys[k] = {'key': k, 'function': 'unknown', 'how': 'unknown', 'effect': 'not measured'}
         keys[k].update(v)
     for k in responded:
-        put(k, how='confirmed by a person' if given else 'seen to respond')
+        put(k, how=GIVEN if given else 'seen to respond')
     for k in read_keys:
         if k not in keys:
             put(k, how='read from the code', effect='its half-row or port was read' if not k.startswith('K:') else 'the joystick port was read')
@@ -198,7 +220,8 @@ def from_discover(rep, notes=None):
         for k in responded:
             put(k, function='typed', effect='typed words (given)')
     for k, fn in said.items():
-        put(k, how='confirmed by a person', function=fn)
+        pressed = keys.get(k, {}).get('how') == 'seen to respond' or (effects.get(k) or {}).get('ram_bytes')
+        put(k, how=TESTED if pressed and wrote != PERSON else wrote, function=fn)
     out['keys'] = [keys[k] for k in order]
     return out
 
@@ -277,7 +300,7 @@ def selfcheck():
            'key_effects': [{'key': 'P', 'ram_bytes': 40, 'attr_cells': 0, 'shift': [8.0, 0.0]},
                            {'key': 'SPACE', 'ram_bytes': 6, 'attr_cells': 2, 'shift': None},
                            {'key': 'H', 'ram_bytes': 900, 'attr_cells': 600, 'shift': [1.0, 3.0]}]}
-    c = from_discover(rep, '- Controls: O left, Q jump\n')
+    c = from_discover(rep, '- Controls: O left, Q jump (user 2026-12-22: "o is left and q jumps")\n')
     k = {x['key']: x for x in c['keys']}
     want = {'P': ('right', 'seen to respond'), 'O': ('left', 'confirmed by a person'), 'SPACE': ('unknown', 'seen to respond'),
             'H': ('unknown', 'seen to respond'), 'I': ('unknown', 'read from the code'), 'U': ('unknown', 'read from the code'),
@@ -296,10 +319,21 @@ def selfcheck():
         bad.append('controls: grouped lines %r' % ls)
     c2 = from_discover({'start': 'none detected', 'inputs': 'none responded', 'inputs_read': 'none in 600 frames'},
                        '- Controls start: SPACE then 1\n')
-    if c2['keys'] or c2['start'] != {'sequence': ['SPACE', '1'], 'how': 'confirmed by a person'} or c2['input_types'][0]['how'] != 'unknown':
+    if c2['keys'] or c2['start'] != {'sequence': ['SPACE', '1'], 'how': ASSISTANT} or c2['input_types'][0]['how'] != 'unknown':
         bad.append('controls: nothing found %r' % c2)
+    # the same line without a person's dated words is the assistant's, with its ground; no wording of its own makes it a person's
+    for tail, start, q, o in (('', '', ASSISTANT, TESTED), (' (tested in the simulator)', '', TESTED, TESTED), (' (key table 0x9000)', '', FROM_CODE, TESTED),
+                              (' (confirmed by the user)', '', ASSISTANT, TESTED), (' (user 2026-12-22)', '', ASSISTANT, TESTED),
+                              (' (owner, 2026-12-22: "")', '', ASSISTANT, TESTED), (' (owner, 2026-12-22, "yes, those keys")', '', PERSON, PERSON)):
+        notes = '- Controls start: 1 then S%s\n- Controls: O left, Q jump%s\n' % (tail, tail)
+        c = from_discover(rep, notes)
+        k = {x['key']: x['how'] for x in c['keys']}
+        if (k['Q'], k['O'], c['start']['how']) != (q, o, q) or problems(c) or k['P'] != 'seen to respond':
+            bad.append('controls: who wrote %r: %r %r' % (tail, k, c['start']))
+    if PERSON in str(from_discover({'inputs': 'Q A (given)', 'start': 'SPACE'}, '- Controls: Q up\n- Controls start: SPACE\n')):
+        bad.append('controls: a person credited by default')
     c3 = from_discover({'inputs': 'Q A (given)'})
-    if [(x['key'], x['how'], x['function']) for x in c3['keys']] != [('Q', 'confirmed by a person', 'unknown'), ('A', 'confirmed by a person', 'unknown')]:
+    if [(x['key'], x['how'], x['function']) for x in c3['keys']] != [('Q', GIVEN, 'unknown'), ('A', GIVEN, 'unknown')]:
         bad.append('controls: given keys %r' % c3['keys'])
     c5 = from_discover({'inputs': 'A B ENTER (given)', 'keys_kind': 'typed words',
                         'key_effects': [{'key': 'A', 'ram_bytes': 13, 'attr_cells': 0, 'shift': [2.9, -0.5]}]})
@@ -334,7 +368,7 @@ def selfcheck():
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='python -m nexclash.controls', description=__doc__.split('\n')[0])
     ap.add_argument('folder', help='the runner folder (holds discover/)')
-    ap.add_argument('--notes', help='games/GAME.md: its `Controls:` lines (a person\'s word)')
+    ap.add_argument('--notes', help='games/GAME.md: its `Controls:` lines')
     ap.add_argument('--json', action='store_true')
     a = ap.parse_args(argv)
     rep = discover_report(a.folder)
