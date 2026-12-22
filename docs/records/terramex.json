@@ -60,16 +60,16 @@
   },
   "sprites": {
    "file": "terramex_sprites.nex",
-   "md5": "a13efd434506083094ae082ceba9eec2"
+   "md5": "2c05de3d52f46579f4508cd1940c98f0"
   }
  },
  "repro": [],
  "status": {
   "title": "Terramex (128K)",
   "engine_col": "terramex (terramex.md)",
-  "build": "terramex_sprites.nex (the figures and items as sprites over the copied screen)",
+  "build": "terramex_sprites.nex (the figures and items as sprites in one fixed colour each, 1-pixel outline)",
   "software": "Verified against the recording",
-  "hardware": "Not tested.",
+  "hardware": "Beta 1 failed the owner's look (2026-12-22: changing colours); beta 2 not tested.",
   "next": "A hardware round."
  },
  "checks": [
@@ -116,9 +116,15 @@
    "scope": "the recording",
    "evidence": "games/terramex.md#b1-build-hooks-and-a-booting-build",
    "status": "pass",
-   "build": "a13efd43"
+   "build": "2c05de3d"
   }
  ],
+ "built_from": {
+  "sources": "5147068adb87002a",
+  "outputs": {
+   "sprites": "2c05de3d52f46579f4508cd1940c98f0"
+  }
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

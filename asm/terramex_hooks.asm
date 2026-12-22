@@ -13,6 +13,8 @@
 ; Colours (owner, hardware test 2026-12-22): never read from the screen. The explorer (figure slot 0) PLAYER_COL, dark
 ; white; every other figure and item graphic its own fixed palette offset from the tables FCOL / ICOL (state page,
 ; filled by the engine: nexclash/terramex.py FIG_COL / ITEM_COL); the outline OUTLINE (setup). Change them there.
+; Paint (docs/COLOURS.md): a graphic a paint file colours has its ready 26 x 26 image in the paint pages (table PPAGE);
+; the build routine sends that image (mirrored here when the figure is) in place of the one it makes from the graphic.
 ; Pattern cache (card optimise.pattern-cache): an image is fixed by (graphic, mirror, figure or item): the graphics
 ; never changed over the recording. 32 entries of 4 patterns; a miss builds into the entry unused longest, never one
 ; the last commit or this one shows.
@@ -48,6 +50,14 @@ GI        EQU WG + 64                           ; not-address: state: column 0's
 WS        EQU WG + 384                          ; not-address: state: the 24 x 24 image, screen column c row r at WS + 24 c + r
 H1        EQU ST + 0x800                        ; not-address: state: byte -> its left and right neighbours inside the byte
 V1        EQU ST + 0x900                        ; not-address: state: byte -> the pixels it adds to the rows above and below
+PPAGE     EQU ST + 0xA00                        ; not-address: state: graphic -> its painted image's page, 0 = not painted;
+                                                ; +0x100 / +0x200 its address (low, high); +0x300 the same for items
+CPAGE     EQU ST + 0x1000                       ; not-address: state: the same for the five characters' graphics 0-63, 0x100 each:
+                                                ; 64 pages, 64 address lows, 64 address highs
+CSIG      EQU ST + 0x20                         ; not-address: state: byte CSIG_AT of each character's graphics (all differ)
+CSIG_AT   EQU 4                                 ; not-address: its offset in the graphics
+NCHAR     EQU 64                                ; not-address: graphics 0-63 are the picked character's
+PIMG_W    EQU 13                                ; not-address: a painted image: 26 rows of 13 bytes (26 x 26 pixels, 4-bit)
 PLAYER_COL EQU 0x70                             ; not-address: the explorer's body: palette offset 7, dark white (owner)
 NENT      EQU 32                                ; not-address: cache entries
 MAXSPR    EQU 64                                ; not-address: sprites 0-63 (8 images of 4)
@@ -305,7 +315,46 @@ mir:    push hl
 ; the body whose left, right, upper or lower neighbour is (H1 / V1 tables: never a diagonal, 1 pixel); then 4 patterns:
 ; (columns 0-1, rows 0-15), (columns 2-3, rows 0-15), (columns 0-1, rows 16-31), (columns 2-3, rows 16-31). IX kept.
 build:  push ix
+        ld a,(V_F)
+        and 1
+        ld h,high PPAGE + 3
+        jr nz,.pp
+        ld h,high PPAGE
         ld a,(V_G)
+        cp NCHAR
+        jr nc,.pp
+        ld hl,CSIG                              ; graphics 0-63: the character the player picked, told by one byte of his
+        ld a,(SITE_GFX_TABLE + CSIG_AT)
+        ld b,5
+.cs:    cp (hl)
+        jr z,.cf
+        inc l
+        djnz .cs
+        jr .np
+.cf:    ld a,l
+        sub low CSIG
+        add a,high CPAGE
+        ld h,a
+        ld a,(V_G)
+        ld l,a
+        ld a,(hl)
+        or a
+        jr z,.np
+        ld b,a
+        ld a,l
+        add a,64
+        ld l,a
+        ld e,(hl)
+        add a,64
+        ld l,a
+        ld d,(hl)
+        jp painted.at
+.pp:    ld a,(V_G)
+        ld l,a
+        ld a,(hl)
+        or a
+        jp nz,painted
+.np:    ld a,(V_G)
         ld l,a
         ld h,0
         add hl,hl
@@ -428,6 +477,102 @@ quart:  ld d,16
         jr nz,.l
         ret
 
+; The painted image of V_G / V_F: A = its page, HL -> that byte of PPAGE (at .at: B, DE). Rows 0-25, bytes 0-12, sent as the 4 patterns
+; build makes (bytes 0-7 / 8-12, rows 0-15 / 16-25, the rest 0); mirrored: bytes 12..5 / 4..0 with their nibbles swapped.
+painted:
+        ld b,a
+        inc h
+        ld e,(hl)
+        inc h
+        ld d,(hl)
+.at:    push bc                                 ; B = the page, DE = the image
+        ld a,(V_E)
+        add a,a
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld a,(V_F)
+        and 0x80
+        ld ixh,a                                ; 0x80 = mirrored
+        pop bc
+        ld a,b
+        nextreg 0x55,a                          ; the paint page over the state page: no state access until STATE is back
+        ld c,0x5B
+        ld hl,0
+        call phalf                              ; rows 0-15
+        ld hl,16 * PIMG_W
+        call phalf                              ; rows 16-25 and 6 clear ones
+        nextreg 0x55,STATE
+        pop ix
+        ret
+
+; DE = the image, HL = the first row's offset (0: 16 rows, else 10 rows + 6 clear): the left pattern, then the right. DE kept.
+phalf:  add hl,de
+        push hl
+        ld a,ixh
+        or a
+        jr z,.l
+        add hl,12
+.l:     ld ixl,8
+        call pquart
+        pop hl
+        ld a,ixh
+        or a
+        ld a,8
+        jr z,.r
+        ld a,4
+.r:     add hl,a
+        ld ixl,5
+        ; falls into pquart
+; HL = the first byte, IXL = bytes a row (8, or 5 and 3 clear), IXH = mirrored. The rows end at the image's end (row 26).
+pquart: ld b,16
+.row:   push bc
+        push hl                                 ; past the last row: clear
+        or a
+        sbc hl,de
+        ld a,h
+        cp high (26 * PIMG_W)
+        jr c,.in
+        ld a,l
+        cp low (26 * PIMG_W)
+        jr c,.in
+        pop hl
+        ld b,8
+        call pzero
+        jr .nx
+.in:    pop hl
+        ld b,ixl
+        ld a,ixh
+        or a
+        jr nz,.m
+.a:     ld a,(hl)
+        out (c),a
+        inc hl
+        djnz .a
+        ld a,PIMG_W
+        sub ixl
+        jr .e
+.m:     ld a,(hl)
+        swapnib
+        out (c),a
+        dec hl
+        djnz .m
+        ld a,PIMG_W
+        add a,ixl
+.e:     add hl,a
+        ld a,8
+        sub ixl
+        ld b,a
+        call nz,pzero
+.nx:    pop bc
+        djnz .row
+        ret
+
+; B = that many clear pattern bytes out
+pzero:  xor a
+.z:     out (c),a
+        djnz .z
+        ret
+
 ; A = body byte, E = outline byte -> 4 pattern bytes out (NIB: 2 bytes per (body nibble, outline nibble)). D, E kept.
 put:    push de
         ld d,a
@@ -488,6 +633,14 @@ e_hidel:
         push bc
         HLIB_SPEED_IN_SP
         call hide_sprites
+        push hl                                 ; the images forgotten: the next game may have another character, whose
+        ld hl,KEYS + 1                          ; graphics take the numbers of this one's
+        ld b,NENT
+.k:     ld (hl),0xFF
+        inc l
+        inc l
+        djnz .k
+        pop hl
         HLIB_SPEED_OUT_SP
         ld a,DELTA_L
         call hlib_r_set
@@ -528,7 +681,14 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
         cp 2
         ld a,OUTLINE                            ; index 2: the outline
         jr z,.w
-        xor a                                   ; every other index black (unused)
+        ld a,e
+        or a
+        jr z,.w                                 ; index 0: transparent
+        push hl
+        ld hl,paints - 3
+        add hl,a
+        ld a,(hl)                               ; indexes 3-15: the paint colours, the same in every row
+        pop hl
         jr .w
 .b:     ld a,(hl)                               ; index 1: the body, palette offset p
 .w:     nextreg 0x41,a
@@ -555,6 +715,8 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
         ret
 ; RRRGGGBB of palette offset p = ink + 8 * bright (the Spectrum's colours): the body colour of row p
 colours: DB 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
+; the paint colours of indexes 3-15: red, magenta, green, cyan, yellow, white, then bright blue to bright white
+paints: DB 0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
 setup_end:
 
         SAVEBIN "terramex_rom.bin",ROM_ORG,rom_end-ROM_ORG

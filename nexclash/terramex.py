@@ -16,7 +16,7 @@ import collections
 import hashlib
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, sitetable, visiblecheck
+from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
 
 ENGINE = 'terramex'
 T = sitetable.load(ENGINE)
@@ -28,6 +28,7 @@ STORE_B = S('local.plotter.write_aligned')
 STORE_I = S('local.item.write')
 STORES = (STORE_A + 3, STORE_A + 8, STORE_B + 3, STORE_I + 3, STORE_I + 8)
 COMMIT, ROOM, LEAVE = S('copier.exit'), S('local.room.setup'), S('local.play.leave')
+LEAVE_CALLEE = S('local.leave.callee')
 HIDES = {ROOM: 'room', LEAVE: 'leave'}
 FIGS = S('figure.table')
 GFX, IGFX = S('gfx.table'), S('local.item.graphics')
@@ -72,6 +73,176 @@ FIG_COL = {g: col for gs, col in FIG_GROUPS for g in gs}          # figure graph
 ITEM_COL = {0: 13, 1: 7, 2: 6, 3: 7, 4: 7, 5: 13, 6: 7, 7: 13, 8: 6, 9: 13, 10: 6, 11: 13, 12: 6, 13: 13, 14: 7,
             16: 7, 17: 7, 18: 7, 19: 7, 20: 7, 21: 13, 22: 13, 23: 14, 24: 7, 27: 6}     # item graphic -> palette offset
 FCOL, ICOL, H1, V1 = 0x400, 0x500, 0x800, 0x900     # not-address: state page offsets (asm)
+
+
+# Painting (docs/COLOURS.md): a colour map {'%04X' of a graphic byte: [the byte, 0, 8 colours]} (docs/profiles/
+# terramex_colours.json; none = the defaults). A graphic with paint gets a ready 26 x 26 4-bit image (its body and outline
+# with the paint over them) in the paint banks; the hooks send it in place of the image they make. Pixel values: 1 the
+# type's fixed colour, 2 the outline, 3-15 the paint colours, the same for every figure.
+COLOURS = 'docs/profiles/terramex_colours.json'
+RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'note': 'Terramex: graphic byte -> 8 colour indexes (0 = the default); indexes 1-15 as on the sheet'}
+PAINT_BANKS = (13, 14, 15)              # not-address: 16K banks the game never maps (every build carries them)
+PPAGE = 0xA00                           # not-address: state page offset: page, address low, address high; +0x300 items (asm)
+PW, PH, PER_PAGE = 13, 26, 24           # not-address: a painted image: bytes a row, rows; images in an 8K page
+PAINT_COLS = (2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15)     # the colours (ink + 8 * bright) of indexes 3-15 (asm paints)
+NEXT8 = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)    # asm colours
+FIG_BYTES = 72                          # not-address: a graphic: 3 columns of 24 bytes
+
+
+# Graphics 0-63 are the picked character's: the character choice copies them to the graphic table from one of five sets
+# the game unpacks into banks 4 and 3 (bank, offset). A paint key is an address: 0x4000-0xFFFF, or 0x10000 + 0x4000 *
+# bank + offset for a character's set (xpeek).
+NCHAR, CHAR_BYTES = 64, 0x1200          # not-address: a character's graphics, their bytes
+CHARS = [0x10000 + 0x4000 * b + o for b, o in ((4, 0), (4, 0x1200), (4, 0x2400), (3, 0), (3, 0x1200))]     # not-address: see above
+CPAGE, CSIG, CSIG_AT = 0x1000, 0x20, 4  # not-address: state page offsets of the characters' paint tables and marks (asm)
+
+
+def xpeek(banks):
+    """{bank: 16384 bytes} -> peek(a) over the key addresses (above)."""
+    order = {1: 5, 2: 2, 3: 0}                  # not-address: the bank at each 16K of the address space
+    return lambda a: banks[(a - 0x10000) >> 14][a & 0x3FFF] if a >= 0x10000 else banks[order[a >> 14]][a & 0x3FFF] if a >= 0x4000 else 0
+
+
+def nex_peek(nex):
+    """The colour identity's and the sheet's view of a .nex (nexclash/recolour.py)."""
+    from . import recolour as rc
+    return xpeek(rc.banks(nex))
+
+
+def paint_index(col):
+    """The paint index (3-15) that shows colour col (ink + 8 * bright) on every figure."""
+    return 3 + PAINT_COLS.index(col)
+
+
+def load_colours():
+    from . import coloursheet, recolour
+    p = recolour.build_colours_path(COLOURS)
+    return coloursheet.load(p if os.path.isabs(p) else os.path.join(recolour.HERE, p))
+
+
+def paint_key(a):
+    """A key address -> ((item, character or None, graphic), byte 0-71), or None: no figure or item graphic."""
+    for c, base in enumerate(CHARS):
+        if base <= a < base + CHAR_BYTES:
+            g, k = divmod(a - base, FIG_BYTES)
+            return (False, c, g), k
+    if GFX + FIG_BYTES * NCHAR <= a < IGFX:
+        g, k = divmod(a - GFX, FIG_BYTES)
+        return (False, None, g), k
+    if IGFX <= a < IGFX + FIG_BYTES * 28:       # not-address: the item graphics seen are 0-27
+        g, k = divmod(a - IGFX, FIG_BYTES)
+        return (True, None, g), k
+    return None
+
+
+def graphic_at(item, char, g):
+    return (IGFX if item else GFX if char is None else CHARS[char]) + FIG_BYTES * g
+
+
+def paint_plan(peek, cmap):
+    """The painted graphics: {(item, character, graphic): {(dx, dy): value}} in the 26 x 26 box (the body 1 pixel right and
+    down). ValueError on an entry that is no graphic byte of this game."""
+    out = {}
+    for key, e in cmap.items():
+        a = int(key, 16)
+        at = paint_key(a)
+        if at is None:
+            raise ValueError('paint entry %s is no figure or item graphic' % key)
+        if peek(a) != e[0]:
+            raise ValueError('paint entry %s was made for byte %02X, the game has %02X' % (key, e[0], peek(a)))
+        fig, k = at
+        d = out.setdefault(fig, {})
+        for bit, v in enumerate(e[2]):
+            if v:
+                d[(8 * (k // 24) + bit + 1, k % 24 + 1)] = paint_index(PLAYER_COL) if v == 1 else v
+    return {k: v for k, v in out.items() if v}
+
+
+def paint_image(peek, base, paint):
+    """-> the 338 bytes of a painted image of the graphic at base: default body 1 and outline 2, the paint over them."""
+    body = {(8 * c + b + 1, y + 1) for c in range(3) for y in range(24) for b in range(8)
+            if peek(base + 24 * c + y) & (0x80 >> b)}
+    px = {(x + dx, y + dy): 2 for x, y in body for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))}
+    px.update((p, 1) for p in body)
+    px.update(paint)
+    img = bytearray(PW * PH)
+    for (x, y), v in px.items():
+        img[PW * y + x // 2] |= v << 4 if not x & 1 else v
+    return bytes(img)
+
+
+def paint_banks(peek, cmap):
+    """-> (the state page's paint tables from PPAGE on, {bank: 16384 bytes})."""
+    plan = paint_plan(peek, cmap)
+    if len(plan) > 2 * PER_PAGE * len(PAINT_BANKS):
+        raise ValueError('%d graphics painted, the build holds %d' % (len(plan), 2 * PER_PAGE * len(PAINT_BANKS)))
+    table, store = bytearray(CPAGE + 0x500 - PPAGE), bytearray(hwaddr.BANK_SIZE * len(PAINT_BANKS))
+    for n, (item, char, g) in enumerate(sorted(plan, key=lambda f: (f[0], f[1] is not None, f[1] or 0, f[2]))):
+        page, i = divmod(n, PER_PAGE)
+        at = i * PW * PH
+        store[page * 0x2000 + at:page * 0x2000 + at + PW * PH] = paint_image(peek, graphic_at(item, char, g), plan[(item, char, g)])
+        t, step = (0x300 * item + g, 0x100) if char is None else (CPAGE - PPAGE + 0x100 * char + g, NCHAR)
+        table[t], table[t + step], table[t + 2 * step] = 2 * PAINT_BANKS[0] + page, (SLOT5 + at) & 0xFF, (SLOT5 + at) >> 8
+    return bytes(table), {b: bytes(store[k * hwaddr.BANK_SIZE:(k + 1) * hwaddr.BANK_SIZE]) for k, b in enumerate(PAINT_BANKS)}
+
+
+def _gfx_md5(peek):
+    return hashlib.md5(bytes(peek(a) for lo, hi in
+                             [(c, c + CHAR_BYTES) for c in CHARS] + [(GFX + FIG_BYTES * NCHAR, IGFX), (IGFX, IGFX + FIG_BYTES * 28)]
+                             for a in range(lo, hi))).hexdigest()
+
+
+def colour_identity(peek):
+    """What a colour map's keys mean for this game (docs/COLOURS.md, Identity)."""
+    return {'schema': 1, 'game': ENGINE, 'engine': ENGINE, 'keys': 'graphic-byte-1', 'inputs': _gfx_md5(peek), 'geometry': None}
+
+
+scenery_map = scenerypaint.ula_map       # the play area's tiles are read through the screen's own colour cells
+
+
+def recolour(nex, cmap):
+    """A sprite build painted with cmap -> (bytes, info). Only the paint banks and the state page's paint table change: the
+    game never maps either. ValueError for any .nex that is not this build."""
+    from . import recolour as rc
+    from .z80tonex import STUB_BANK
+    banks = rc.banks(nex)
+    p = Patch(cmap={})
+    peek = xpeek(banks)
+    for a, new in ((a, new) for a, old, new in p.hook_sites(bytes(BANK_N * 3))):
+        if bytes(peek(a + k) for k in range(len(new))) != new:
+            raise ValueError('not a Terramex sprite build: site %04X' % a)
+    lo = ROM_ORG - 0x2000                       # not-address: the hooks' place in the alt ROM page
+    state = bytearray(banks[STUB_BANK])
+    base = 0x2000                               # not-address: the state page: the stub bank's upper 8K
+    if banks.get(ALT_BANK, b'')[lo:lo + len(p.rom_code)] != p.rom_code or any(b not in banks for b in PAINT_BANKS) or \
+            bytes(state[base + NIB:base + PPAGE]) != p.hook_page_data[NIB:PPAGE]:
+        raise ValueError('not a Terramex sprite build of this version')
+    table, paint = paint_banks(peek, cmap)
+    state[base + PPAGE:base + PPAGE + len(table)] = table
+    out, changed = rc.splice(nex, {**paint, STUB_BANK: bytes(state)})
+    return out, {'banks changed': changed, 'graphics painted': len(paint_plan(peek, cmap))}
+
+
+def sheets(peek, stem, colours=None):
+    """The painting sheet, one figure a graphic in the colours the build draws: the five characters' poses, the creatures and
+    items seen in the recording. STEM_PAINTING_SPRITES.png and its layout. -> figures."""
+    from . import coloursheet
+    rgb = coloursheet.palette_rgb([0, NEXT8[PLAYER_COL], 0] + [NEXT8[c] for c in PAINT_COLS])
+    figs = [('character %d' % c, False, c, g, 1) for c in range(len(CHARS)) for g in range(36)]
+    figs += [('creatures', False, None, g, paint_index(FIG_COL[g])) for g in sorted(FIG_COL) if g >= NCHAR]
+    figs += [('items', True, None, g, paint_index(ITEM_COL[g])) for g in sorted(ITEM_COL)]
+    comps = []
+    for group, item, char, g, d in figs:
+        base = graphic_at(item, char, g)
+        px = [(8 * (k // 24) + b, k % 24, '%04X' % (base + k), b, on, d * on) for k in range(FIG_BYTES) for b in range(8)
+              for on in (1 if peek(base + k) & (0x80 >> b) else 0,)]
+        if any(q[4] for q in px):
+            comps.append({'group': group, 'count': 1, 'parts': [
+                {'id': '%s-%d' % (group, g), 'size': 24, 'w': 24, 'h': 24, 'dx': 0, 'dy': 0, 'dmir': 0, 'pixels': px,
+                 'entries': {'%04X' % (base + k): [peek(base + k), 0] for k in range(FIG_BYTES)}}]})
+    return coloursheet.write(comps, stem + '_PAINTING_SPRITES.png', stem + '_PAINTING_SPRITES_layout.json', rgb,
+                             colours=colours, unique=True, paint_clear=True, identity=colour_identity(peek))
 
 
 def fig_col(g):
@@ -134,7 +305,7 @@ def outline_tables(mode='orth'):
 
 
 def page_data(outline='orth'):
-    page = bytearray(0xA00)
+    page = bytearray(0x1000)                    # the paint table (PPAGE) empty: Patch.apply fills it
     for e in range(NENT):
         page[KEYS + 2 * e], page[KEYS + 2 * e + 1] = 0, 0xFF       # flags 0xFF: no key matches
         page[STAMP + e] = 0x80                                     # every entry old (unshown)
@@ -150,7 +321,8 @@ def page_data(outline='orth'):
 class Patch:
     name = 'Terramex: figures and items -> hardware sprites (alt ROM hooks, state page at slot 5, plotter stores read)'
 
-    def __init__(self, hooks=True, rom_code=None, keep_stores=False, hide=True, outline='orth', keep_item_stores=False):
+    def __init__(self, hooks=True, rom_code=None, keep_stores=False, hide=True, outline='orth', keep_item_stores=False,
+                 cmap=None):
         self.hooks = hooks
         self.prof = load_profile() if hooks else None
         self.rom_code = (rom_code or bytes.fromhex(self.prof['hooks']['rom'])) if hooks else b''
@@ -160,6 +332,8 @@ class Patch:
         self.hook_page_data = page_data(outline) if hooks else b''
         self.uses_printer_buffer = False
         self.keep_printer_buffer = True         # the game reads 0x5B04 on (figure table, data): the stub restores 0x5B00-0x5BFF
+        self.cmap = load_colours() if cmap is None and hooks else cmap or {}
+        self.painted = {}                       # apply(): (item, graphic) -> {(dx, dy): value}
         self.keep_stores = keep_stores
         self.keep_item_stores = keep_item_stores     # a broken build (negative): the items stay on the ULA as well
         self.hide = hide
@@ -199,6 +373,15 @@ class Patch:
             raise ValueError('not the Terramex dump: site %s holds %s, expected %s' % (bad[0][0], bad[0][2], bad[0][1]))
         if self.hooks:
             self.sites = self.hook_sites(ram)
+            peek = xpeek({b: bytes(snap.banks[b]) for b in (5, 2, 0, 3, 4)})
+            CHAR_SETS[:] = [bytes(peek(c + k) for k in range(CHAR_BYTES)) for c in CHARS]
+            marks = bytes(peek(c + CSIG_AT) for c in CHARS)
+            if len(set(marks)) != len(CHARS):
+                raise ValueError('the five characters share a mark byte: not the Terramex dump')
+            table, paint = paint_banks(peek, self.cmap)
+            self.painted = paint_plan(peek, self.cmap)
+            self.hook_page_data = self.hook_page_data[:CSIG] + marks + self.hook_page_data[CSIG + len(marks):PPAGE] + table
+            self.extra_banks.update(paint)
             for a, old, new in self.sites:
                 ram[a - BANK_N:a - BANK_N + len(new)] = new
             snap.banks[5] = bytes(ram[:BANK_N])
@@ -237,13 +420,14 @@ class Ns:
         self.nr = {7: 0}
         self.state = bytearray(8192)
         self.state[:len(patch.hook_page_data)] = patch.hook_page_data
+        self.paint = {2 * b + k: d[k * 0x2000:(k + 1) * 0x2000] for b, d in patch.extra_banks.items() if b in PAINT_BANKS for k in (0, 1)}
         self.pace = collections.Counter()
 
     def copy(self):
         q = Ns.__new__(Ns)
         q.attrs = [list(a) for a in self.attrs]
         q.pattern, q.nr, q.state = bytearray(self.pattern), dict(self.nr), bytearray(self.state)
-        q.pace = collections.Counter()
+        q.pace, q.paint = collections.Counter(), self.paint
         return q
 
 
@@ -251,17 +435,24 @@ class _Nm(hooklib.NextModel):
     """NextModel plus MMU 5: NextReg 0x55 = STATE maps the state page over 0xA000-0xBFFF, GAME_PG gives the game's back."""
 
     def __init__(self, sim, ns, **kw):
-        self.ns, self.mapped, self.badmap, self.saved = ns, False, 0, None
+        self.ns, self.mapped, self.badmap, self.saved, self.over = ns, False, 0, None, False
         hooklib.NextModel.__init__(self, sim, **kw)
 
     def nextreg(self, reg, v):
         m = self.sim.memory
         if reg == 0x55:
-            if v == STATE and not self.mapped:
+            if v in self.ns.paint and self.mapped:      # a painted image over the state page, STATE again after it
+                self.ns.state[:] = m[SLOT5:SLOT5 + 0x2000]
+                m[SLOT5:SLOT5 + 0x2000] = self.ns.paint[v]
+                self.over = True
+            elif v == STATE and self.over:
+                m[SLOT5:SLOT5 + 0x2000] = self.ns.state
+                self.over = False
+            elif v == STATE and not self.mapped:
                 self.saved = bytes(m[SLOT5:SLOT5 + 0x2000])
                 m[SLOT5:SLOT5 + 0x2000] = self.ns.state
                 self.mapped = True
-            elif v == GAME_PG and self.mapped:
+            elif v == GAME_PG and self.mapped and not self.over:
                 self.ns.state[:] = m[SLOT5:SLOT5 + 0x2000]
                 m[SLOT5:SLOT5 + 0x2000] = self.saved
                 self.mapped = False
@@ -388,16 +579,29 @@ def figure_pixels(mem, g, flags, item):
     return r
 
 
-def model_layer(mem, want):
-    """The sprite layer the rule gives: each figure's body 1 and outline 2, later figures on top, inside the clip."""
+def char_of(mem):
+    """Which character's graphics the game memory holds (0-4), None: none."""
+    now = bytes(mem[GFX:GFX + CHAR_BYTES])
+    return next((n for n, d in enumerate(CHAR_SETS) if d == now), None)
+
+
+CHAR_SETS = []                          # apply(): the five characters' graphics
+
+
+def model_layer(mem, want, painted=()):
+    """The sprite layer the rule gives: each figure's body 1 and outline 2, a painted graphic's paint over them, later
+    figures on top, inside the clip."""
     out = {}
     for x, y, col, g, fl, item in want:
         body, outline, zone = figure_pixels(mem, g, fl, item)
-        for v, pts in ((2, outline), (1, body)):
-            for dx, dy in pts:
-                px, py = x + dx, y + dy
-                if 0 <= px < 256 and 0 <= py < CLIP_Y:
-                    out[(px, py)] = v
+        char = None if item or g >= NCHAR else char_of(mem)
+        paint = painted[(item, char, g)] if (item, char, g) in painted else {}
+        layers = [(2, p) for p in outline] + [(1, p) for p in body] + \
+            [(v, (24 - dx if fl else dx - 1, dy - 1)) for (dx, dy), v in paint.items()]
+        for v, (dx, dy) in layers:
+            px, py = x + dx, y + dy
+            if 0 <= px < 256 and 0 <= py < CLIP_Y:
+                out[(px, py)] = v
     return out
 
 
@@ -444,6 +648,12 @@ def composite_check(orig, patched, ns, boxes=(), mem=None, want=()):
         exp = model_layer(mem, want)
         shape = sum(1 for k in set(exp) | set(layer) if exp.get(k, 0) != layer.get(k, 0))
     return len(layer), bad, erased, shape
+
+
+def paint_check(ns, mem, want, painted):
+    """The layer of a painted build against the model with the paint -> pixels that differ."""
+    layer, exp = sprite_layer(ns), model_layer(mem, want, painted)
+    return sum(1 for k in set(exp) | set(layer) if exp.get(k, 0) != layer.get(k, 0))
 
 
 def _run(sim, stop, watch=(), limit=2000000):   # not-address: instruction budget
@@ -685,6 +895,72 @@ def unit_tests(patch, states, neg=None):
             for k in fl:
                 c['%s at speed %d: %s!' % (kind, speed, k[0] if isinstance(k, tuple) else k)] += 1
     c.update(hide_unit(patch, states))
+    c.update(paint_unit(patch, states))
+    c.update(cache_unit(patch, states))
+    return c
+
+
+def trial_paint(states, peek):
+    """A made-up colour map over every graphic the collected figure passes show (every character's, for the explorer): every
+    third byte painted, set and clear pixels alike, in all the indexes 1-15."""
+    cmap = {}
+    for kind, R, mem, ns0 in states:
+        for x, y, col, g, fl, item in expected_figures(mem) if kind == 'f' else ():
+            for char in (None,) if item or g >= NCHAR else range(len(CHARS)):
+                base = graphic_at(item, char, g)
+                for a in range(base, base + FIG_BYTES, 3):
+                    cmap['%04X' % a] = [peek(a), 0, [(a + 5 * b) % 16 for b in range(8)]]
+    return cmap
+
+
+def paint_unit(patch, states, table=True):
+    """Each collected figure pass, with each of the five characters, in a build painted with trial_paint, from an empty
+    pattern cache, plain and mirrored: the layer against the model with the paint. table=False: the paint left out of the
+    build (the negative control)."""
+    c = collections.Counter()
+    alt, Sim = alt_of(patch), _rw()
+    mems = [st[2] for st in states if st[0] == 'f']
+    if not mems:
+        return c
+
+    def peek(a):
+        return CHAR_SETS[CHARS.index(max(b for b in CHARS if b <= a))][a - max(b for b in CHARS if b <= a)] if a >= 0x10000 else mems[0][a]
+    cmap = trial_paint(states, peek)
+    tab, banks = paint_banks(peek, cmap)
+    plan = paint_plan(peek, cmap)
+    for n, (kind, R, mem, ns0) in enumerate(st for st in states if st[0] == 'f'):
+        for char, flip in [(k, f) for k in range(len(CHARS)) for f in (0, 0x80)]:
+            m = bytearray(mem)
+            m[GFX:GFX + CHAR_BYTES] = CHAR_SETS[char]
+            for k in range(5):
+                m[FIGS + 4 * k + 3] ^= flip
+            ns = Ns(patch)
+            if table:
+                ns.state[PPAGE:PPAGE + len(tab)] = tab
+                ns.paint = {2 * b + k: d[k * 0x2000:(k + 1) * 0x2000] for b, d in banks.items() for k in (0, 1)}
+            fl, oa, pa, info = hook_event(patch, kind, m, R, ns, alt, Sim)
+            c['paint cases'] += 1
+            if fl or paint_check(ns, m, expected_figures(m), plan):
+                c['painted build unlike the paint!'] += 1
+    return c
+
+
+def cache_unit(patch, states):
+    """Leaving play must empty the pattern cache: the next game may have another character under the same graphic numbers.
+    Each collected state with the program counter at the leave hook, run to the displaced call's callee."""
+    from .simpool import machine
+    c = collections.Counter()
+    alt, Sim = alt_of(patch), _rw()
+    for kind, R, mem, ns0 in states:
+        ns, regs = ns0.copy(), list(R)
+        regs[24] = LEAVE
+        sp = machine(Sim, patched_mem(patch, mem, alt), regs, 'p', copy=True)
+        nm = _Nm(sp, ns, speed=0, t_line=228, lines=311)
+        nm.attrs, nm.pattern, nm.nr = ns.attrs, ns.pattern, ns.nr
+        done, _ = _run(sp, lambda r: r[24] == LEAVE_CALLEE)
+        c['leave cases'] += 1
+        if not done or nm.mapped or shown_sprites(ns) or any(ns.state[KEYS + 2 * e + 1] != 0xFF for e in range(NENT)):
+            c['an image of the last character kept after leaving play!'] += 1
     return c
 
 
@@ -723,7 +999,8 @@ def _rom_with(patch, old, new, start=0):
 
 NEGATIVES = ('sprites never shown', 'figures left in the buffer', 'R not handed back', 'sprites left on at room set-up',
              'stale pattern cache', 'colour changes between moments', 'item left as attribute squares',
-             'attribute square left after an item moves', 'diagonal outline pixel', '2-px outline')
+             'attribute square left after an item moves', 'diagonal outline pixel', '2-px outline', 'paint left out',
+             'images kept after leaving play')
 V_G, V_COL = 0xA009, 0xA00B             # not-address: the state page's V_G / V_COL as the hooks address them (asm)
 SQUARE = 0x5910                         # not-address: an attribute cell mid play area (the broken build's colour square)
 
@@ -731,6 +1008,8 @@ SQUARE = 0x5910                         # not-address: an attribute cell mid pla
 def negative_patches(patch):
     out = []
     for n in NEGATIVES:
+        if n == 'paint left out':               # auto runs paint_unit(table=False) for it
+            continue
         if n == 'sprites never shown':
             p = Patch(rom_code=_rom_with(patch, b'\xF6\xC0\xED\x92\x38', b'\xF6\x40\xED\x92\x38'))
         elif n == 'sprites left on at room set-up':
@@ -749,6 +1028,8 @@ def negative_patches(patch):
             p = Patch(outline='diag')
         elif n == '2-px outline':
             p = Patch(outline='thick')
+        elif n == 'images kept after leaving play':
+            p = Patch(rom_code=_rom_with(patch, b'\x36\xFF\x2C\x2C\x10', b'\x7E\x00\x2C\x2C\x10'))
         elif n == 'stale pattern cache':        # the key without the mirror bit: a mirrored figure reuses the plain image
             p = Patch(rom_code=_rom_with(patch, b'\xDD\x7E\x03\xE6\x80', b'\xDD\x7E\x03\xE6\x00'))
         else:                                   # e_commit's R correction off by one
@@ -861,9 +1142,14 @@ def auto(a, z80, name, out, say):
             k = sum(v for kk, v in nc.items() if kk.endswith('!'))
             if n == 'sprites left on at room set-up':     # the hide states are also run with every sprite shown
                 k += sum(v for kk, v in hide_unit(p, states).items() if kk.endswith('!'))
+            if n == 'images kept after leaving play':
+                k += sum(v for kk, v in cache_unit(p, states).items() if kk.endswith('!'))
             got = bool(k) if nc['passes'] else None
             outcomes[n] = True if outcomes.get(n) or got else got if outcomes.get(n) is None else outcomes[n]
             say('Negative  : %s: %d failures -> %s' % (n, k, 'caught' if k else 'MISSED' if outcomes[n] is not None else 'never reached'))
+        k = paint_unit(patch, states, table=False)['painted build unlike the paint!']
+        outcomes['paint left out'] = bool(k)
+        say('Paint     : %d painted cases (five characters, plain and mirrored); negative, paint left out: %s' % (u['paint cases'], 'caught' if k else 'MISSED'))
     if a.rzx:
         ok = ok and hide_cases > 0
         runchecks.negatives(runchecks.RUN, outcomes)
@@ -872,3 +1158,15 @@ def auto(a, z80, name, out, say):
     ok = ok and all(outcomes.values())
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
+
+
+def _main(argv):
+    """python -m nexclash.terramex sheet SPRITE_BUILD.nex STEM: the painting sheet of the build's own game memory."""
+    if len(argv) != 3 or argv[0] != 'sheet':
+        raise SystemExit(_main.__doc__)
+    print('%d figures' % sheets(nex_peek(open(argv[1], 'rb').read()), argv[2]))
+
+
+if __name__ == '__main__':
+    import sys
+    _main(sys.argv[1:])
