@@ -5,9 +5,9 @@ What differs from the 128K, and what is asked:
 - paging    the +2A / +3 have a second paging port (0x1FFD: all-RAM layouts, two more ROMs), which a 128K decodes as 0x7FFD. Asked:
             the state has all-RAM paging off, and no write to 0x1FFD (or to another address a 128K takes for 0x7FFD) is made while
             the game runs. A Pentagon with more than 128K pages by bits 6-7 of 0x7FFD: asked that they are never set.
-- ROM       the +2A / +3 48 BASIC ROM is the 128K's except for the ranges PLUS3_ROM; the Pentagon's is the same bytes (its editor ROM differs in PENTAGON_ROM0), but code run at
-            0x3D00-0x3DFF there pages in the TR-DOS disk ROM. Asked: nothing outside the common bytes is executed, and with another
-            ROM selected nothing in the ROM is executed at all. An IM 2 vector read from a differing byte counts too.
+- ROM       the +2A / +3 48 BASIC ROM is the 128K's except for the ranges PLUS3_ROM. The Pentagon's is the same bytes (its editor ROM
+            differs in PENTAGON_ROM0), but code run at 0x3D00-0x3DFF there pages in the TR-DOS disk ROM. Asked: nothing outside the
+            common bytes is executed. An IM 2 vector read from a differing byte counts too.
 - timing    NOT the same and never claimed: Pentagon frames are 71680 T with no contended memory, +2A / +3 contention differs. The
             label says so; a pace measured on the result is the 128K's, a beam-timed effect may differ.
 
