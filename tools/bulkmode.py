@@ -709,13 +709,10 @@ def missing_surround(after_scr, layer, std=None, before_scr=None):
     outline in one fixed colour, from the original's mask or the figure's shape. Ink against a contrasting colour needs none: an outline
     there is an NXC option, not a fault. Paper of the ink's own colour always counts; with before_scr (the original), ink or
     another sprite of the same colour counts only where the original shows another colour there (its mask kept them apart,
-    a surround the build lost), not where the original touches the same colour too (its own look). Pixels off the screen
-    or outside the build's clip window (layer.clip) are not counted: a figure at the edge of the play area is cut there, its
-    outline with it.
+    a surround the build lost), not where the original touches the same colour too (its own look). Off-screen pixels are
+    not counted.
     -> [(x, y) of each figure]; .why: {(x, y): 'lost' | 'blend' | 'hidden'}."""
     out = _Found()
-    clip = getattr(layer, 'clip', None)
-    cut = lambda q: clip is not None and not (clip[0] <= q[0] <= clip[2] and clip[1] <= q[1] <= clip[3])
     for part in _parts(layer):
         on = [p for p in part if _on(p)]
         if len(on) < 9:
@@ -729,7 +726,7 @@ def missing_surround(after_scr, layer, std=None, before_scr=None):
         pairs = blend = lost = 0
         for p in ink:
             for q in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)):
-                if not _on(q) or q in ink or cut(q):
+                if not _on(q) or q in ink:
                     continue
                 pairs += 1
                 paper = q not in layer and not _bit(after_scr, q[0], q[1])
@@ -1220,30 +1217,6 @@ def _same_room(a, b, skip):
     return a is not None and b is not None and cells_agree(a, b, skip) >= ROOM_MATCH
 
 
-def _stayed(a, b, cells, skip):
-    """The scenery round a figure's cells is the same in two screens of one side: of the cells next to `cells` and not under a
-    figure (skip), ROOM_MATCH hold the same colours and the same pixels. A game that scrolls keeps its frame and most of its
-    colours, so two moments pass for one room while another piece of scenery stands in each cell."""
-    near = {c + 32 * j + i for c in cells for i in (-1, 0, 1) for j in (-1, 0, 1) if 0 <= c % 32 + i < 32 and 0 <= c // 32 + j < 24} - set(skip)
-    whole = lambda scr, c: bytes(scr[(c >> 8) << 11 | r << 8 | c & 255] for r in range(8)) + bytes(scr[6144 + c:6145 + c])
-    return bool(near) and sum(whole(a, c) == whole(b, c) for c in near) >= ROOM_MATCH * len(near)
-
-
-def _cell_groups(cells):
-    """A set of attribute cells in its 8-connected groups: about one figure each."""
-    left, out = set(cells), []
-    while left:
-        todo, one = [left.pop()], set()
-        while todo:
-            c = todo.pop()
-            one.add(c)
-            near = {c + 32 * j + i for i in (-1, 0, 1) for j in (-1, 0, 1) if 0 <= c % 32 + i < 32} & left
-            left -= near
-            todo += near
-        out.append(one)
-    return out
-
-
 ITEM_WORDS = r'(?i)\b(?:items?|pick-?ups?|objects?|platforms?|collectables?|bonus(?:es)?|fruits?|pills?|lifts?|bullets?|shots?)\b'
 
 
@@ -1263,8 +1236,7 @@ def attribute_squares(shots):
     squares. A cell under a sprite at one moment whose build attribute differs from the cell's own, figure-free attribute (the
     same cell at another moment of the same room with no sprite over it, where the build and the original agree) shows the
     figure's colour block; a cell with no sprite over it where the build differs from the original, and a sprite was there at
-    another moment of the room, holds a square left behind. The scenery round the figure must be the same at both moments
-    (_stayed): in a game that scrolls, the cell held another piece of it. -> [fault text]."""
+    another moment of the room, holds a square left behind. -> [fault text]."""
     out = []
     cells = [figure_cells(s.get('layer') or {}) for s in shots]
     ok = [s.get('after_scr') is not None and s.get('before_scr') is not None for s in shots]
@@ -1278,12 +1250,11 @@ def attribute_squares(shots):
             skip = cells[k] | cells[j]
             if not (_same_room(s['before_scr'], t['before_scr'], skip) and _same_room(s['after_scr'], t['after_scr'], skip)):
                 continue
-            stayed = lambda of: sorted(c for g in _cell_groups(of) if _stayed(s['after_scr'], t['after_scr'], g, skip) for c in g)
-            for c in stayed(cells[k] - cells[j]):
+            for c in sorted(cells[k] - cells[j]):
                 free = t['before_scr'][6144 + c]
                 if t['after_scr'][6144 + c] == free and s['after_scr'][6144 + c] != free and c not in shown:
                     shown.append(c)
-            for c in stayed(cells[j] - cells[k]):
+            for c in sorted(cells[j] - cells[k]):
                 if s['after_scr'][6144 + c] != s['before_scr'][6144 + c] and c not in behind:
                     behind.append(c)
         for what, cs in (('shows its colour as attribute squares', shown), ('left attribute squares behind', behind)):
@@ -1987,11 +1958,10 @@ def _rgb9(v9):
 
 class Layer(dict):
     """{(x, y): rgb} of the front sprite pixel; .under: {(x, y): [rgb of the sprites behind it, back to front]} (depth_votes);
-    .who: {(x, y): [sprite numbers there, back to front]}; .box: {sprite number: (x, y) of its 16 x 16 box} (mask_holes);
-    .clip: the clip window (x1, y1, x2, y2) the build shows its sprites through, None: not known."""
+    .who: {(x, y): [sprite numbers there, back to front]}; .box: {sprite number: (x, y) of its 16 x 16 box} (mask_holes)."""
     def __init__(self, *a, **k):
         dict.__init__(self, *a, **k)
-        self.under, self.who, self.box, self.clip = {}, {}, {}, None
+        self.under, self.who, self.box = {}, {}, {}
 
 
 class SpriteTap:
@@ -2128,8 +2098,8 @@ class SpriteTap:
         if self.st is None or not self.st['nr'].get(0x15, 0) & 1:
             return {}
         from nexclash.hookdiff import clip_box
+        cx1, cy1, cx2, cy2 = clip_box(self.clip, self.st['nr'].get(0x15, 0))
         out = Layer()
-        cx1, cy1, cx2, cy2 = out.clip = clip_box(self.clip, self.st['nr'].get(0x15, 0))
         for n, x, y, _, image in shown:
             out.box[n] = (x, y)
             for (i, j), c in image.items():
@@ -3175,16 +3145,6 @@ def selfcheck():
     for x_, y_ in figoutline.outline(dark):
         cleared[((y_ & 0xC0) << 5) | ((y_ & 7) << 8) | ((y_ & 0x38) << 2) | (x_ >> 3)] &= ~(0x80 >> (x_ & 7)) & 0xFF
     cleared = bytes(cleared)
-    # an outlined figure at the edge of the play area: the clip window cuts the outline there, the black frame begins next to it
-    # (seen: a ball on the last rows of a clip window of 128 rows); the same figure with no outline inside the window still fails
-    whole_ = Layer({p_: c_ for p_, c_ in lined.items() if p_[1] <= 35 and p_[0] >= 20})
-    frame_ = _inked(on_yellow, 0, 0, 31, 23)                                           # black scenery ink all over
-    open_ = missing_surround(frame_, whole_)
-    whole_.clip = (20, 0, 223, 35)
-    bare_ = Layer(dark)
-    bare_.clip = (0, 0, 255, 100)
-    want(open_ == [(20, 19)] and missing_surround(frame_, whole_) == [] and missing_surround(frame_, bare_) == [(20, 20)],
-         'an outline the clip window cuts: %r, with the window %r, no outline %r' % (open_, missing_surround(frame_, whole_), missing_surround(frame_, bare_)))
     lost = missing_surround(scen, dark, before_scr=cleared)
     ring = {**dark, **{p_: (205, 205, 0) for p_ in figoutline.outline(dark)}}       # the surround in the paper colour (yellow)
     want(lost == [(20, 20)] and lost.why[(20, 20)] == 'lost' and missing_surround(scen, ring, before_scr=cleared) == []
@@ -3828,13 +3788,6 @@ def selfcheck():
     sq = attribute_squares(kept)
     want(attribute_squares(clean) == [] and any('as attribute squares' in x for x in sq) and any('behind' in x for x in sq),
          'attribute squares: clean %r, kept %r' % (attribute_squares(clean), sq))
-    # the same screens with the scenery scrolled on between the two moments: a yellow wall stands in the cells the figure left, no square
-    wall = lambda scr, xs: bytes(scr[:6144]) + bytes(0x30 if i % 32 in xs and i < 384 else scr[6144 + i] for i in range(768))
-    cols = sorted({i % 32 for i in figure_cells(good)})
-    pan = [dict(m1, before_scr=wall(blank, cols), after_scr=wall(blank, cols)),
-           {'frame': 200, 'layer': far, 'before_scr': wall(blank, [c + 6 for c in cols]), 'after_scr': wall(blank, [c + 6 for c in cols])}]
-    want(_same_room(pan[0]['after_scr'], pan[1]['after_scr'], figure_cells(good) | figure_cells(far)) and attribute_squares(pan) == [],
-         'attribute squares in a room that scrolled: %r' % attribute_squares(pan))
     pics = lambda ms: [dict(m, before_pic=looksbs.ula_picture(m['before_scr']),
                             after_pic=looksbs.draw_layer(looksbs.ula_picture(m['after_scr']), m['layer'])) for m in ms]
     want(judge_items(pics(kept), 1.0, a)[0]['g'] and not judge_items(pics(kept), 1.0, a, squares_kept=True)[0]['g']
@@ -4009,7 +3962,7 @@ def selfcheck():
     for v in (232, 40, 0, 0x80):                                  # sprite 1 at x 200 (the panel), past the window's x 191
         tap.write_port(None, 0x57, v)
     clipped = tap.layer()
-    want(clipped.clip == (0, 0, 191, 191) and set(clipped) == set(got) and not any(x_ >= 192 for x_, _ in clipped),
+    want(set(clipped) == set(got) and not any(x_ >= 192 for x_, _ in clipped),
          'sprite tap drew a sprite outside the clip window: %r' % sorted(p_ for p_ in clipped if p_[0] >= 192)[:3])
     st['nrlog'] += [(0x1C, 2), (0x19, 0), (0x19, 255), (0x19, 0), (0x19, 191)]
     want(any(x_ >= 192 for x_, _ in tap.layer()), 'the full clip window hid a sprite at x 200')
