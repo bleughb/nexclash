@@ -249,10 +249,10 @@ RULES BEHIND.
 - A snapshot that is the recording's own start state may carry its author's patch (a trainer or POKE): give a clean dump
   (`init`/`check --clean FILE`) and A0 lists the code bytes that differ; a `- Snapshot code:` notes line answers it.
 - Recording proof: a person's recording is used only when it holds the file to process (`--clean`): `nexclash.recproof`
-  finds the file's 256-byte chunks in the recording's start RAM (64, or half a small file's). Not proved, or in bulk a
-  recording whose code differs from the file with no `- Snapshot code:` line: A0 drops it (`- Recording dropped:`, RUN.json
-  `rzx_dropped`) and the machine plays the file. Never a question. A named file that is absent: the notes name a same-game
-  file of its folder, `- File to process: <file>: <content reason>`; nothing else is searched.
+  finds the file's 256-byte chunks in the recording's start RAM (64, or half a small file's). Not proved, or in bulk its
+  code differs (another edition: seen before the survey; bytes the game writes itself never count) with no `- Snapshot
+  code:` line: A0 drops it (`- Recording dropped:`) and names the file the recording does prove, to take first; none: the
+  machine plays. Never a question. A named file that is absent: `- File to process: <file>: <content reason>`.
 
 - Keys: the pictures use the pace start and held keys, not the recording; a game that needs a route to show its figures parks or passes on what those keys reach.
 - Sprites: the picture check draws anchor sprites only (no relative sprites, rotation or scaling) over the ULA in the standard colours. A build that shows no sprite at a moment is judged on its Layer 2 (256 x 192 only, the first Layer 2 palette); with `- Default 1: not covered:` (no figure plotter) that overlay is lines, so items c-f judge no mask, surround or figure colour on it.
