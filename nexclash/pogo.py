@@ -47,10 +47,12 @@ COPY = S('local.menu_copy_f')                 # LD DE,screen before a screen thi
 CL_LINE = S('local.rom.cl_line')     # the ROM's CL-LINE the menu sites call (a value site)
 # patched site: (hook symbol, length, kind); the menu sites are CALLs, the others JPs
 HK = {PLOT: ('e_pl', 4, 'plot'), CLEAR: ('e_clr', 3, 'clear'), COPY: ('sprites_off_de', 3, 'off_de')}
+LIFE = S('local.life_clear')            # the game's own clear when a life is lost
+HK[LIFE] = ('sprites_off_hl', 3, 'off_hl')
 HK.update({S(n): ('sprites_off', 3, 'off') for n in OFF_SITES})
-SITE_NAMES = {PLOT: 'plotter.entry', CLEAR: 'screen.clear', COPY: 'local.menu_copy_f'}
+SITE_NAMES = {PLOT: 'plotter.entry', CLEAR: 'screen.clear', COPY: 'local.menu_copy_f', LIFE: 'local.life_clear'}
 SITE_NAMES.update({S(n): n for n in OFF_SITES})
-CALL_KINDS = ('off', 'off_de')
+CALL_KINDS = ('off', 'off_de', 'off_hl')
 INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
 # One fixed colour a class (ink + 8 x BRIGHT), never read from the screen; the asm's ccol is the same table. Class 0: a caller
 # not in the table.
@@ -246,6 +248,7 @@ class NextState:
         self.sel = 0
         self.spi = self.spb = 0         # the attribute port's sprite and byte
         self.ports = []
+        self.after = None               # the original's memory after the last event
         self.page = bytearray(patch.state0)
         self.now = 0.0                  # T at 3.5 MHz since the hook's start (a T at 28 MHz counts 1/8): the line
 
@@ -568,7 +571,7 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
         stop = (ret, (R[RSP] + 2) & 0xFFFF)
     elif kind == 'off':
         stop = (CL_LINE, (R[RSP] - 2) & 0xFFFF)
-    elif kind == 'off_de':
+    elif kind in ('off_de', 'off_hl'):
         stop = ((pc + 3) & 0xFFFF, R[RSP])
     else:
         stop = (CLEAR_BODY, None)
@@ -638,7 +641,7 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
         fl.append('sprite layer differs from the figures (%d extra, %d missing, %d other colour)' % (
             extra, miss, sum(1 for k in exp if k in lay and lay[k] != exp[k])))
     cells, uncov, lit = set(), set(), set()
-    after = lambda a: o.ov.get(a, get(a))
+    after = ns.after = lambda a: o.ov.get(a, get(a))
     for k in model.order:
         for q in model.recs[k].pix:
             if not (0 <= q[0] < 256 and 0 <= q[1] < 192):
@@ -652,11 +655,37 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
     return fl, kind, ns.now - (so.registers[RT] - R[RT]), (len(cells), len(uncov), len(lit))
 
 
-def verify(patch, rzx_path, stop=None, progress=None, collect=0):
-    """Replay the RZX on the original; at every hook site run the original and the patched code to the same point
+LIVES_KEYS, LIVES_FRAMES = '210-217:2; 300-:K:UP', 2600     # a play that stands still and loses lives (the recording's player
+#                                                             avoids it): frames of the free run
+
+
+def wiped(model, get, seen):
+    """A figure whose pixels the game took off the screen without the plotter: under its layer the scenery (the screen XOR
+    the layers) has turned over since the last hook at nearly every pixel. seen: {layer: (key, {pixel: lit})}, kept here.
+    -> [layer]."""
+    n, out, now = collections.Counter(), [], {}
+    for k in model.order:
+        n.update(model.recs[k].pix)
+    for k in model.order:
+        r = model.recs[k]
+        pix = {q: _lit(get, *q) ^ (n[q] & 1) for q in r.pix if 0 <= q[0] < 256 and 0 <= q[1] < 192}
+        key = (r.cls, r.key)
+        old = seen.get(k)
+        if old and old[0] == key:
+            both = [q for q in pix if q in old[1]]
+            if len(both) > 20 and sum(pix[q] != old[1][q] for q in both) > 0.8 * len(both):
+                out.append(k)
+        now[k] = (key, pix)
+    seen.clear()
+    seen.update(now)
+    return out
+
+
+def verify(patch, rzx_path, stop=None, progress=None, collect=0, z80=None, keys=None):
+    """Replay (or, with z80 and keys, a free run of `stop` frames: no recording) the RZX on the original; at every hook site run the original and the patched code to the same point
     and compare registers, memory, speed, slot 6 and ports; after each, the sprite layer against the figures the
     XOR layers hold (the model). -> (Counter, examples, states)."""
-    from .simrun import play_rzx
+    from .simrun import free_run, play_rzx
     c = collections.Counter()
     ex = collections.defaultdict(list)
     states = []
@@ -671,6 +700,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
             h.ft = h.fn = 0
             h.worst = (0, 0, 0)
             h.prev = None
+            h.seen = {}
 
         def get(h, a):
             m = h.sim.memory
@@ -709,6 +739,8 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
             R = h.sim.registers
             kind = HK[pc][2]
             c[kind] += 1
+            if wiped(h.model, h.get, h.seen):
+                h.fail('a figure the game wiped off the screen still has its sprite')
             if collect and sum(1 for s in states if s[0] == kind) < collect and (kind != 'plot' or h.model.order):
                 states.append((kind, pc, list(R), bytearray(h.get(a) for a in range(65536)), h.ns.copy(patch),
                                h.model.copy()))
@@ -725,11 +757,15 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
             pk['worst'] = max(pk['worst'], t)
             h.ft += t
             h.fn += 1
+            wiped(h.model, h.ns.after or h.get, h.seen)
             for k in fl:
                 h.fail('%s: %s' % (kind, k))
 
     hk = H()
-    play_rzx(rzx_path, hk, stop=stop)
+    if z80:
+        free_run(z80, stop, hk, keys)
+    else:
+        play_rzx(rzx_path, hk, stop=stop)
     m = getattr(hk, 'model', None)
     for k, v in (('draws the layers do not take', 'odd'), ('draws with no free layer', 'ovf'),
                  ('layers larger than a square', 'big'), ('layer bytes lost by a window move', 'lost')):
@@ -808,6 +844,7 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('speed left at 28 MHz', 'neg_spd', b'\xf1\0\0\0'),
     ('depth by start order (no move to the front)', 'neg_front', b'\0\0\0'),
     ('the pace window not waited', 'neg_wait', b'\0\0\0'),
+    ('a life lost leaves the layers', 'neg_life', b'\0\0\0'),
     ('a menu screen leaves the layers', 'neg_off', b'\0\0\0'),
     ('a figure in another class\'s colour', 'neg_ink', b'\x7d'),
     ('clear pattern rows skipped that are not known clear', 'neg_skip', b'\x3e\x00'),
@@ -869,6 +906,12 @@ def auto(a, z80, name, out, say):
         painted = Patch(cmap={'type:%d' % k: [0, 0, [9 + k] * 8] for k in range(1, 5)})
         co['painted'] = verify(painted, r, stop=min(quick or 600, 600))[0]
         fails.update({'painted: ' + k: v for k, v in co['painted'].items() if k.endswith('!')})
+        lives = verify(patch, None, LIVES_FRAMES, z80=z80, keys=LIVES_KEYS)
+        fails.update({'losing lives: ' + k: v for k, v in lives[0].items() if k.endswith('!')})
+        if not lives[0]['off_hl']:
+            fails['no life lost in the free run'] = 1
+        say('Lives     : a free run of %d frames, %d lives lost, %d plot hooks: %s' % (
+            lives[0]['frames'], lives[0]['off_hl'], lives[0]['plot'], str(dict(lives[1]))[:300] or 'IDENTICAL'))
         outcomes = {}
         for nm, q in negative_patches(patch):
             nc = verify(q, r, stop=min(quick or 1500, 1500))[0]
@@ -883,7 +926,7 @@ def auto(a, z80, name, out, say):
         ok = ok and not fails
         say('Verify    : %s  %d frames, %d segments, %d plot hooks, %d level starts, %d menu screens, %d figures shown (sum), '
             '%d sprite pixels; the two option builds and a painted build %s frames -> %s' % (
-                os.path.basename(str(r)), c['frames'], c['segments'], c['plot'], c['clear'], c['off'] + c['off_de'],
+                os.path.basename(str(r)), c['frames'], c['segments'], c['plot'], c['clear'], c['off'] + c['off_de'] + c['off_hl'],
                 c['figures shown (sum over hooks)'], c['sprite pixels compared'], ', '.join(str(x['frames']) for x in co.values()),
                 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         for ln in pace_lines(patch):

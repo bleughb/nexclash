@@ -221,6 +221,13 @@
    "note": "LD DE,screen before LDIR of 0xCA00 to the top third (2048 bytes, never ran in the recording): a screen replaced without the plotter. Patched: CALL sprites_off_de (every layer emptied, every sprite hidden, then LD DE,screen and RET)"
   },
   {
+   "name": "local.life_clear",
+   "addr": "0xADA7",
+   "bytes": "210000400e003e5871",
+   "mask": "ffffffffffffffffff",
+   "note": "a life lost: LD HL,0 / LD B,B / LD C,0 / LD A,88 then the loop clears 0x0000-0x57FF (every pixel), and the pyramid is drawn again with no figure taken off by the plotter. Patched: CALL sprites_off_hl (every layer emptied, every sprite hidden), which does the LD HL,0"
+  },
+  {
    "name": "local.rom.cl_line",
    "kind": "value",
    "value": "0x0E44",

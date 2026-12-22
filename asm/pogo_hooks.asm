@@ -228,6 +228,18 @@ sprites_off_de:
         R_EXIT
         ld de,HW_SCREEN
         ret
+; a life lost: the game clears every pixel itself and draws the pyramid again
+sprites_off_hl:
+        R_ENTRY
+        call save
+        ld a,R_OFFDE
+        call r_fix0
+neg_life:
+        call clr
+        call rest
+        R_EXIT
+        ld hl,0
+        ret
 
 ; save: every register, the caller's speed, then 28 MHz and the state page at slot 6. Flags kept until the push.
 save:   ex (sp),hl

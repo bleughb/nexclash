@@ -6354,10 +6354,10 @@
    "doc": "pogo.md",
    "nex": {
     "plain": "b4e07dae7fae259bf8a6a1675a164492",
-    "sprites": "b09c95b73620d352e37f0048f87323ff",
-    "nooutline": "31f307b1593e977bc9df3f7618d2f021",
-    "seethrough": "f911545bd54ce7b0fc8ec14fedfb2f9c",
-    "gamecolour": "d1354f089ce189870a4ab9caca29bd0b"
+    "sprites": "a70d5a71b6db7909c428e3d29d3289e4",
+    "nooutline": "474862fe9a9a089e6e2a3c1f6ef9b896",
+    "seethrough": "79e5b7236f2b4e599859886541691ef7",
+    "gamecolour": "29dfad7a755f053afb160468d08e9f19"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -6371,10 +6371,10 @@
      "proof": "differential",
      "nex": {
       "plain": "b4e07dae7fae259bf8a6a1675a164492",
-      "sprites": "b09c95b73620d352e37f0048f87323ff",
-      "nooutline": "31f307b1593e977bc9df3f7618d2f021",
-      "seethrough": "f911545bd54ce7b0fc8ec14fedfb2f9c",
-      "gamecolour": "d1354f089ce189870a4ab9caca29bd0b"
+      "sprites": "a70d5a71b6db7909c428e3d29d3289e4",
+      "nooutline": "474862fe9a9a089e6e2a3c1f6ef9b896",
+      "seethrough": "79e5b7236f2b4e599859886541691ef7",
+      "gamecolour": "29dfad7a755f053afb160468d08e9f19"
      },
      "grade": "human-played",
      "mark": "beta"
