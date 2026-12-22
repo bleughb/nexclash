@@ -255,6 +255,9 @@ def figure_lines_problem(notes, toggles=None):
         why = seethrough.option_problem(notes, toggles)
         if why:
             out.append(why)
+    why = playercolour.option_problem(notes, toggles) if toggles is not None else None
+    if why:
+        out.append(why)
     for mod, form in ((playercolour, '`dark white`, `game ink N, bright B: <evidence>`, `chosen ink N, bright B: <who>, YYYY-MM-DD, "<their '
                        'words>"` or `none: <why no player figure>`'),
                       (figoutline, '%s: <evidence>' % '|'.join(figoutline.KINDS))):
@@ -419,6 +422,9 @@ def selfcheck():
     pick = '- Player colour: chosen ink 6, bright 1: owner, 2026-01-02, %s\n'
     want(fl(see % 'no: solid' + pick % '"yellow please"' + out) is None and fl(see % 'no: solid' + pick % 'yellow' + out),
          'A1: a chosen colour refused, or taken with no words')
+    game = see % 'no: solid' + '- Player colour: game ink 5, bright 1: the hero record at 0x9000\n' + out
+    want(fl(game) is None and 'Player in game colour' in (fl(game, {'No figure outlines'}) or '') and fl(game, {'Player in game colour'}) is None,
+         'B2: the game\'s own player colour with no option passed, or was refused with one')
     want(fl(see % 'unsure: XOR plotter', set()) and fl('- Player colour: cyan\n', set()) and fl(see % 'no: solid', set()) is None,
          'B2: an unanswered line passed, or an absent one failed')
     want(fl('\n'.join('- Default %d: not covered: the view is lines' % i for i in (1, 3, 5))) is None, 'a route with no sprites was asked')
