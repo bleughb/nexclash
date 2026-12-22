@@ -2,7 +2,8 @@
 with the player in each colour offered (shared plumbing, no game in it).
 
 The person making a conversion picks the player's colour; dark white is used when they pick none (owner, 2026-12-22). Which figure
-is the player is never guessed: the notes say it, `- Player figure: frame N, X0,Y0-X1,Y1: <evidence>` (a frame of the run's
+is the player is never guessed: a person or helper points at it (`python -m nexclash.playersheet FOLDER`, then with a frame and a
+point: the box is found and the notes line printed), the notes say it, `- Player figure: frame N, X0,Y0-X1,Y1: <evidence>` (a frame of the run's
 recording; the box fits the figure on every side), or `not told: <why>`, and then the question goes without a sheet. A sketch from
 the original's screens, not a build. It is a picture of the game: it stays in the run folder, never in this repository.
 """
@@ -13,13 +14,15 @@ import re
 from . import figmask, figoutline, looksbs, playercolour
 
 NOTE_KEY = '- Player figure:'
-PNG, JSON = 'player_colours.png', 'player_colours.json'
+PNG, JSON, FRAMES = 'player_colours.png', 'player_colours.json', 'player_frames.png'
 LEAST = 9                    # figure pixels needed to draw it
 FIT = 2                      # the figure found must reach this near every side of the box the notes give
+SURE = 0.15                  # of the box: more pixels the other moments disagree on (the figure, or another, stands there too) are no scenery
 ROOM = 0.75                  # attribute cells alike for another moment to be the same room
 AWAY = (-600, -300, -150, -80, -40, 40, 80, 150, 300, 600)      # frames from the moment where the scenery alone may show
 OTHERS = 4                   # colours offered beside dark white and the game's own
 APART = 110                  # least RGB distance from the scene's colours for a colour that stands out
+EARLY = 15000                # the frames to point at come from the recording's first five minutes
 CROP, ZOOM, COLS = (112, 80), 4, 3
 
 
@@ -37,6 +40,16 @@ def where(notes):
                 return None, 'the notes say the player\'s figure cannot be told (%s)' % v.split(':', 1)[1].strip()
             return None, '`%s %s` is not read (frame N, X0,Y0-X1,Y1: <evidence>)' % (NOTE_KEY, v)
     return None, 'the notes do not say which figure is the player (`%s frame N, X0,Y0-X1,Y1: <evidence>`)' % NOTE_KEY
+
+
+def missing(notes):
+    """At A1: the notes have no readable player figure line -> how to get one, or None (they have, or there is no player figure)."""
+    at, why = where(notes)
+    if at or 'cannot be told' in why or playercolour.setting(notes)[0] == 'none':
+        return None
+    return why + ('. `python -m nexclash.playersheet FOLDER` draws frames of the recording; find the figure the keys move, then the same with '
+                  'FRAME X,Y (a point on it, where it is clear of others and of detail) prints the line; look at the sheet `check` makes: the whole player '
+                  'and nothing else in the new colour, or take another frame. `%s not told: <why>` only where the frames do not show who it is' % NOTE_KEY)
 
 
 def _bit(scr, x, y):
@@ -65,14 +78,13 @@ def figure(scr, others, box):
     pts = [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
     rim = [(x, y) for x in range(max(0, x0 - 2), min(256, x1 + 3)) for y in range(max(0, y0 - 2), min(192, y1 + 3))
            if not (x0 <= x <= x1 and y0 <= y <= y1)]
-    room = [o for o in others if sum(o[6144 + i] == scr[6144 + i] for i in range(768)) >= ROOM * 768
-            and sum(_bit(o, *p) == _bit(scr, *p) for p in rim) >= .9 * len(rim)]
+    room = [o for o in _room(scr, others) if sum(_bit(o, *p) == _bit(scr, *p) for p in rim) >= .9 * len(rim)]
     tries = []
-    if len(room) >= 3:
-        tries.append(lambda p: 2 * sum(_bit(o, *p) for o in room) > len(room))
     if len({_bit(scr, *p) for p in rim}) == 1:
         plain = _bit(scr, *rim[0])
         tries.append(lambda p: plain)
+    if len(room) >= 3 and sum(min(n, len(room) - n) * 5 > len(room) for n in (sum(_bit(o, *p) for o in room) for p in pts)) <= SURE * len(pts):
+        tries.append(lambda p: 2 * sum(_bit(o, *p) for o in room) > len(room))      # the moments agree on what is behind it
     for scenery in tries:
         mine = {p for p in pts if _bit(scr, *p) != scenery(p)}
         if len(mine) < LEAST or len(mine) > .95 * len(pts):
@@ -82,7 +94,11 @@ def figure(scr, others, box):
             continue
         w, h = x1 - x0 + 1, y1 - y0 + 1
         body = {(x + x0, y + y0) for x, y in figmask.body_masks([(w, h, {(x - x0, y - y0) for x, y in mine})])[0].body}
-        light = set()
+        shown = lambda p: _rgb(_pair(scr, *p)[1 - _bit(scr, *p)])                             # noqa: E731
+        light = {p for p in mine if _lum(shown(p)) > 0}
+        if len(light) * 2 > len(mine):                           # drawn in its own colour: those pixels take the new one
+            return body, light, None
+        light = set()                                            # drawn in black: what it leaves light does
         for p in body:
             ink, paper = (_lum(_rgb(c)) for c in _pair(scr, *p))
             if (ink > paper) == bool(_bit(scr, *p)):
@@ -92,6 +108,57 @@ def figure(scr, others, box):
         return body, light, None
     return None, None, ('the figure in the box does not stand apart from the scenery at that frame: give one where the player has '
                         'moved within the room, and a box that fits the whole figure')
+
+
+def _room(scr, others):
+    return [o for o in others if sum(o[6144 + i] == scr[6144 + i] for i in range(768)) >= ROOM * 768]
+
+
+def locate(scr, others, at, reach=32):
+    """The box of the figure at a point someone took for the player: the joined pixels (gaps of up to 2) there that are not
+    scenery, taken only when figure() finds a whole figure in it. -> (box, None) or (None, why)."""
+    px, py = at
+    win = [(x, y) for x in range(max(0, px - reach), min(256, px + reach + 1)) for y in range(max(0, py - reach), min(192, py + reach + 1))]
+    room, found, why = _room(scr, others), [], 'nothing but scenery within 6 pixels of that point'
+    for scenery in ([lambda p: 2 * sum(_bit(o, *p) for o in room) > len(room)] if len(room) >= 3 else []) + [lambda p: 0, lambda p: 1]:
+        left = {p for p in win if _bit(scr, *p) != scenery(p)}
+        near = min(left, key=lambda p: max(abs(p[0] - px), abs(p[1] - py)), default=None)
+        if near is None or max(abs(near[0] - px), abs(near[1] - py)) > 6:
+            continue
+        got, todo = {near}, [near]
+        while todo:
+            x, y = todo.pop()
+            new = {(x + i, y + j) for i in range(-3, 4) for j in range(-3, 4)} & left - got
+            got |= new
+            todo += new
+        box = (min(p[0] for p in got), min(p[1] for p in got), max(p[0] for p in got), max(p[1] for p in got))
+        body, _, why = figure(scr, others, box)
+        if body is not None and max(box[2] - box[0], box[3] - box[1]) < 2 * reach - 2:
+            found.append(box)
+        why = why or 'the figure there runs into the scenery round it'
+    if found:                                                    # the least of them: a larger one has a platform it stands on
+        return min(found, key=lambda b: (b[2] - b[0]) * (b[3] - b[1])), None
+    return None, why
+
+
+def frames_sheet(z80, rzx, out, n=12):
+    """N moments of the recording with their frame numbers and a pixel scale, to point at the player. -> [frames]"""
+    from PIL import Image, ImageDraw, ImageFont
+    from .simrun import rzx_frames
+    shots = looksbs.recording_frames(z80, [rzx], n, min(rzx_frames(rzx)[0], EARLY))
+    w, h, font = 2 * 256 + 40, 2 * 192 + 44, ImageFont.load_default(14)
+    im = Image.new('RGB', (3 * w, (len(shots) + 2) // 3 * h), (28, 28, 28))
+    d = ImageDraw.Draw(im)
+    for k, (f, scr) in enumerate(shots):
+        x, y = k % 3 * w + 32, k // 3 * h + 38
+        im.paste(Image.frombytes('RGB', (256, 192), bytes(looksbs.ula_picture(scr))).resize((512, 384), 0), (x, y))
+        d.text((x, y - 37), 'frame %d' % f, fill='white', font=font)
+        for v in range(0, 256, 32):
+            d.text((x + 2 * v, y - 18), '|%d' % v, fill=(170, 170, 170), font=font)
+            if v < 192:
+                d.text((x - 30, y + 2 * v - 2), '%3d-' % v, fill=(170, 170, 170), font=font)
+    im.save(out)
+    return [f for f, _ in shots]
 
 
 def choices(scr, box, own=None):
@@ -225,6 +292,12 @@ def selfcheck():
     want(got[0] is None or got[0] <= {(x + 80, y + 125) for x, y in man}, 'scenery drawn as the player')
     want(figure(scr, [scr] * 4, (80, 90, 120, 117))[0] is None and figure(scr, others, (20, 20, 40, 40))[0] is None
          and figure(inside, [], (80, 125, 91, 144))[0] is None, 'a loose box, an empty one or a figure lost in scenery was taken')
+    want(locate(scr, others, (87, 104)) == (box, None),
+         'pointing at the player: %r' % (locate(scr, others, (87, 104)),))
+    want(locate(scr, others, (30, 40))[0] is None and locate(scr, others, (30, 130))[0] is None, 'pointing at paper or at the bricks found a figure')
+    ghosts = [room((83, 98)), room((78, 98))] * 2 + others
+    want(figure(room((80, 110)), [room((84, 110)), room((77, 110)), room((20, 110))], (80, 110, 91, 129))[0] is None, 'moments with the figure near by passed as scenery')
+    want(figure(scr, ghosts, box)[0] == body, 'plain paper round it was not enough')
     c = choices(scr, box)
     want((c[0]['ink'], c[0]['bright'], c[0]['n']) == (7, 0, 1) and 2 <= len(c) <= 1 + OTHERS and not any(x['ink'] == 5 for x in c[1:]),
          'the colours offered (cyan paper): %r' % c)
@@ -239,6 +312,8 @@ def selfcheck():
     want(where(line)[0] == (9, box) and all(where(x)[0] is None and where(x)[1] for x in (
         '', NOTE_KEY + ' not told: two figures move', NOTE_KEY + ' frame 9, 91,98-80,117: he walks right', NOTE_KEY + ' frame 9, 80,98-91,117: he')),
          'the notes line read wrong')
+    want([bool(missing(t)) for t in ('', line, NOTE_KEY + ' not told: two figures move', NOTE_KEY + ' frame 9', '- Player colour: none: seen from the cockpit')]
+         == [True, False, False, True, False], 'the missing line is not asked for, or asked for in vain')
     with tempfile.TemporaryDirectory() as tmp:
         p, why = make(line + '- Player colour: game ink 6, bright 1: the record at 0x9000\n', 'z', 'r', tmp, lambda *a: (scr, others))
         want(why is None and os.path.getsize(p) > 500 and [x['name'] for x in offered(tmp)][:2] == ['dark white', 'bright yellow'], 'no sheet: %s' % why)
@@ -246,7 +321,32 @@ def selfcheck():
     return bad
 
 
+def main(argv):
+    """FOLDER: design/player_frames.png. FOLDER FRAME X,Y: the `- Player figure:` line for the figure at that point."""
+    run = json.load(open(os.path.join(argv[0], 'RUN.json'), encoding='utf-8'))
+    z80, rzx = run.get('snapshot'), run.get('rzx')
+    if not (z80 and rzx):
+        print('no snapshot or recording in this run yet')
+        return 1
+    if len(argv) < 3:
+        out = os.path.join(argv[0], 'design', FRAMES)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        print('%s: frames %s' % (out, ', '.join(map(str, frames_sheet(z80, rzx, out)))))
+        print('Find the figure the keys move, clear of other figures; then: python -m nexclash.playersheet FOLDER FRAME X,Y (a point on it)')
+        return 0
+    scr, others = screens(z80, rzx, int(argv[1]))
+    box, why = locate(scr, others, tuple(int(v) for v in argv[2].split(','))) if scr else (None, 'the recording has no such frame')
+    if box is None:
+        print('no box: %s; try another frame' % why)
+        return 1
+    print('%s frame %s, %d,%d-%d,%d: <how you know it is the player>' % ((NOTE_KEY, argv[1]) + box))
+    return 0
+
+
 if __name__ == '__main__':
+    import sys
+    if sys.argv[1:]:
+        raise SystemExit(main(sys.argv[1:]))
     b = selfcheck()
     print('playersheet selfcheck: %s' % ('PASS' if not b else 'FAIL ' + '; '.join(b)))
     raise SystemExit(1 if b else 0)

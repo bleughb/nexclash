@@ -2275,7 +2275,7 @@ COLOUR_RULE_STEP = ('the notes\' `- Default 4:` line keeps the owner\'s colour r
                     'never read from the screen at run time (docs/BULK.md "Figure colours, outlines and items")')
 
 
-FIGURE_LINES_STEP = ('the Patch plan answers `- See-through effect:`, `- Player colour:` and `- Figure outline:`; `- Figure mask:` lines are '
+FIGURE_LINES_STEP = ('the Patch plan answers `- See-through effect:`, `- Player colour:`, `- Player figure:` and `- Figure outline:`; `- Figure mask:` lines are '
                      'readable (docs/BULK.md; a route with no sprites: none)')
 FIGURE_LINES_B2 = ('the figure lines of the Patch plan are readable and the build has the option they promise (`- See-through effect: '
                    'yes` -> `Original see-through` in FOLDER/out/NAME_outputs.json "toggles")')
