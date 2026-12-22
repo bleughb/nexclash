@@ -1,7 +1,7 @@
 # rec_snapshot_48k (48K, single-screen platform collector by Redwood Software)
 
 ## Next session
-Stage: A0 (survey and suitability) closes with this check; A1 (the design) is open. Inputs: rec_snapshot_48k.z80 sha256 f40a6ed459e9, rec.rzx sha256 40ebf3e606e9, 8293 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage A1). Run snapshot is run/rec_snapshot_48k.z80 (48K, at the menu). The only human recording in the game folder starts from a +3 snapshot, which the toolkit cannot replay; the recording used is machine-played (kept local). Read F8DD calls by their HL load.
+Stage: A1 (design) closes with this check; B1 (the hooks) is open. Inputs: rec_snapshot_48k.z80 sha256 f40a6ed459e9, rec.rzx sha256 40ebf3e606e9, 8293 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1). Run snapshot is run/rec_snapshot_48k.z80 (48K, at the menu). The only human recording in the game folder starts from a +3 snapshot, which the toolkit cannot replay; the recording used is machine-played (kept local). Read F8DD calls by their HL load.
 
 ## Snapshot and start (0b)
 48K; PC 58389 (0xE415); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: rec_snapshot_48k.nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -25,17 +25,55 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 - observed: Start keys (simulator, from the run's snapshot, which is at the instructions menu): SPACE at 'PRESS SPACE TO PLAY GAME', then after the title 'PUSH FIRE TO START' SPACE (also ENTER Q A Z M 0; Kempston fire did not start). In play: O left, P right, A moved the player up, Z/X/SPACE use one of the x99 counter.
 - observed: Pacing: IM 1, 8221 interrupts accepted in 8293 frames, 2 handlers not returned before the next; snapshot taken with DI. 7FFD is written by OUT (C),L at 0x9549 and 0x9555 (seen in the handler trace) although the run is 48K.
 - inferred: The player is the figure drawn through HL=0xE700 from 0xA96A (it moves with O/P and sits on the floor where that caller draws).
-- inferred: Figures are drawn straight on the screen and erased by restoring the 0x9500 copy, so there is no separate scratch for clean scenery to build.
-- unknown: Which caller draws the bird, the green creature and the ball; how often 0x9500 is restored per update; whether figure pixels are read back for hits.
-- unknown: Self-modified code at 0x952F-0x9543 (written by 0xE789): it is inside the 0x9500 copy area, so the survey's 'self-modifying' rows are that data, to confirm at A1.
+- observed: 0xE700 and 0xE931 do not only draw: they take the clean picture from the copy at 0x9500 (0xE749 LD DE,0x5500 added to the screen address), put the figure in through its mask and write the whole box, 32 x 24 or 16 x 8, to the screen. The border of the box rubs out the last position.
+- settled at A1: who draws what, the 0x9500 copy, the code at 0x952F (start-up code, later covered by the copy).
 - unknown: The 4 open calls (machine search did not reach them).
 
 ## Patch plan (STANDARD 4-5)
-not yet (stage 1)
+- Structure (read at A1): compiled BASIC. A machine-code part is called with LD HL,part / CALL 0xF8DD, and the BC it returns goes into the random seed (0x5C76): a hook must leave BC as the original does. The room is drawn once and copied to 0x9500 (0xE783) and 0xE44E (colours). One round: read the keys (0xB4EB), player (0xA8C3), one of the up to 3 enemies (0xAE9C, number in (0xE144)), player again, then the flying objects 1 to 12 (0xCA7B-0xCFEF, number in (0xE13C)).
+- Routine 0xE700: figure plotter. Evidence: 0xE76A LD (HL),A
+- Routine 0xE931: erase. Evidence: 0xE99B LD (HL),A
+- Routine 0xE78D: screen copier. Evidence: 0xE796 LDIR
+- Routine 0xE783: back buffer writer. Evidence: 0xE789 LDIR
+- Routine 0xE7EE: attribute writer. Evidence: 0xE7F7 LDIR
+- Routine 0xA8C3: other. Evidence: 0xA969 LD (HL),E
+- Census (recording 5,999 frames plus simulator runs with P, O, A, SPACE held): 0xE700 from 0xA96D the player (24 x 24, 17 pictures), from 0xD3A7 the player once after a hit, from 0xAECB the enemies: bee 0x8300 0x8390 (left) 0x8420 0x84B0 (right), bird 0x8B40 0x8E40. The picture 0xFF58 is empty: it rubs the figure out (the blink after a hit). All 24 pictures lie at 0x8300-0x908F, five in each 0x300 bytes (+0x00 +0x90 +0x120 +0x1B0 +0x240): 72 bytes of ink, 72 of mask. Position: operand 0xE72E (x) and 0xE72F (175 - y of the top line).
+- Flying objects are characters 0x3E-0x40 and 0x6F-0x72 (thrown apple, sparks, dropped fruit) printed by the ROM with an ink the game sets (0xE124) on black paper, one cell a round: 0xCFD3 moves one, 0xACDA starts one. 0xE931 with an empty picture and 0xCB25 put the last cell back. So each shows as a black square on the sky, and the figures, which set no colour, turn blue, green, magenta and yellow with the cells behind them (19.8 % of frames).
+- Settled at A1: hook.updates_visible_image true (0xE76A LD (HL),A writes the shown screen); render.composition.xor false (0xE760 AND (HL), 0xE768 OR C: masked); render.target.back_buffer false (0x9500 holds the clean room, no figure is put there: 0xE76A); render.paints_figure_attributes false for 0xE700 (no colour store in it), true for the objects (ROM print at 0xCFD3); mem.hook_page_slot_free true for slot 3 (the ROM interrupt handler never uses 0x6000-0x7FFF); screen.gameplay_reads_figure_pixels false and screen.gameplay_reads_figure_attributes false (hits compare positions: 0xD312, 0xCB69); exec.game_reads_r false.
+- Design, figures: 0xE70B LD HL,(0x5C7B) gets another address, a word that points to 144 zero bytes, so the drawer writes the clean room instead of the figure, in the same time to the T state and with the same BC. A hook at its first instruction (0xE700 LD HL,0xE34E) shows the sprite: who from the return address (0xAECE enemy, else player), which picture from (0x5C7B), where from 0xE72E / 0xE72F; picture 0xFF58 hides it; a picture that is not in the table is left to the original drawer.
+- Design, objects: at 0xCFD3 and 0xACDA (CALL 0xFA59) the hook shows sprite number (0xE13C) at row (0xE140), column (0xE178) and lets the ROM print a space with OVER 1 and all colours transparent, so its time stays and nothing changes on the screen. At 0xCFDF (LD HL,(0xE13C), the end of every object's turn) an object that was not printed in its turn is hidden.
+- Pictures: the 24 pictures as 2 x 2 tiles (96 patterns) and 7 characters (7): 103 of 128, fixed, loaded at the start. Ink in the figure's colour, body black inside the game's mask, the mask's black surround (up to 2 pixels, also diagonal) cut down to the 1-pixel ring. At most 4 + 12 + 12 sprites.
+- Speech bubbles are printed over the room while the game waits (0xAED2): at 0xAF5D, when their place is known, an enemy that meets the bubble's box is hidden until it is drawn again. The player stands below his bubble.
+- Hook memory: one own 8K page mapped in slot 3 inside a hook and put back; stubs, the zero picture and its pointer in the spare part of the ROM image, 0x386E-0x3CFF. The game runs the ROM all the time, so every other ROM byte stays. 0x6054-0x7FCF is not free although untouched: it holds rooms of other levels.
+- Stack: BASIC's, lowest seen 0x5FBA; the hooks use at most 8 bytes.
+- Timing: no HALT in the round; it takes 171,000-313,000 T (median 251,000 T), sound included. The replaced work keeps its time; a hook costs about 400 T of game time at 28 MHz, 3 to 8 a round: expected pace 0.99.
+- Chosen: patch.display-atomic-switch (hook.updates_visible_image true: 0xE76A LD (HL),A; each figure's sprites change in one short burst at its draw); patch.whole-altrom-image (0xFA5D RST 16 and the calculator run ROM code all the time). Rejected: patch.xor-overlay-keep-ula and patch.xor-shadow (0xE760 AND (HL), no XOR); patch.scratch-redirect (nothing is composed in a buffer: 0xE76A); patch.pixel-ownership (the clean copy at 0x9500 already keeps the room); patch.isr-deferral (the ROM handler only); patch.pace-limiter (no time is saved); patch.preserve-r (exec.game_reads_r false); patch.attribute-shadow (the objects' colours are simply not set); patch.figure-glide (a later NXC option: 4 pixels a round would look smoother).
+- Nearest finished game: Chuckie Egg (one sprite a figure, set at its draw, original drawer kept for the time). Differences: the drawer rebuilds the room from a clean copy, so an empty picture replaces the erase; two-colour figures with a mask; objects printed by the ROM; a random seed fed by the drawers' BC.
+- Blitter evaluation: not used because no picture is copied by the hooks and patterns are fixed (docs/DDMA.md); the no-blitter path is the default.
+- Default 1: player, bees, birds and every flying object are sprites, all callers of 0xE700 included.
+- Default 2: rooms, things to collect (part of the clean copy), chest, bubbles, titles, HUD and text stay on the ULA.
+- Default 3: the original has no fixed order (the last one drawn covers the box); objects in front, then the player, then enemies 1 to 3.
+- Default 4: one fixed colour per figure type from a table in the build: player dark white, bees bright yellow, birds bright cyan, bodies black as in the pictures; objects the ink the game gives them: apple and sparks bright red, dropped fruit bright yellow. Provisional.
+- Default 5: sprites off when the play area is cleared (0xAAD5: new room, title of a branch, game over) and when the room is put back whole (0xB240: after a hit); each comes back at its next draw.
+- See-through effect: no: 0xE700 draws through a mask; the body is solid black inside, gaps outside the mask stay open
+- Player colour: dark white
+- Player figure: frame 511 by keys, 129,104-147,126: the figure walks left with O held and stands still without a key; drawn by 0xA96D, whose place the keys change
+- Figure outline: mask: 1 pixel, up / down / left / right, black, one colour for all, cut from the game's own black surround, which is wider and has diagonals. NXC option `No figure outlines`, off
+- Figure colours: by type: bee and bird have their own pictures (0x8300-0x84B0, 0x8B40 / 0x8E40); objects are told apart by their character
+- Attribute squares: all go: the objects' black cells (ROM print at 0xCFD3, 0xACDA) are no longer set.
+- Paint names from the start: RECOLOUR (player, bee, bird, apple, spark, fruit), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map; the clean copy at 0x9500 / 0xE44E is the hook for a later scenery paint).
+- Controls: P right, O left, A jump, Q, SPACE throw (0xE79A), fixed. No Kempston read: offer the option `Joystick: keys` (right=P, left=O, up=A, down=Q, fire=SPACE), off by default.
+- Pace start: 20-30:SPACE; 300-310:SPACE
+- Pace keys: O
+- Pace pass: 0xE700
+- Not covered: later branches (the only person's recording starts from a +3 state and cannot be replayed); the 4 open calls draw no figure and keep the original code: read at their HL load, 0xA977 runs 0xE7E1 (saves the room's colours), 0xBBA1 0xE8DD (a sound), 0xC3F7 0xE26C (scrolls a window of the screen up, buffer 0x5BE0), 0xD592 0xA57E (a bare return).
+- Design asks: effects, outlines, colour none, items
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
-- [none: no approach failed this stage] failed: none
-- [none: nothing new at intake] worked: none
+- [local: compiled BASIC, each drawer is reached through one call-through] worked: logging the drawer, the caller two return addresses up and the picture pointer at 0xE700 gave the whole figure census
+- [local: this game's drawer writes clean room plus figure] worked: feeding the original drawer an empty picture removes the figure, keeps the time and does the erase, with one changed operand
+- [local: machine recording with an idle player] failed: the kept recording never moves the player, so his 17 pictures and his box could not be read from it; a simulator run with P, O, A and SPACE showed them. Cost: small. Warning sign: one position in all 2,573 player draws
 
 ## Friction
 - reuse: [none: nothing at intake]
@@ -45,10 +83,13 @@ not yet (stage 1)
 - scratch: [none: nothing at intake]
 
 ## Technique use
-- [none: no card or probe used this stage]
+- patch.display-atomic-switch: used (chosen in the design, not built yet)
+- patch.whole-altrom-image: used (chosen in the design, not built yet)
 
 ## Lesson use
-- [none: no shared lesson read]
+- lesson.nop-stores-keep-timing: used
+- lesson.incremental-draw-engines: used
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
+- 2026-12-22 stage A1 (design: original drawers fed an empty picture, sprites set at each draw).
