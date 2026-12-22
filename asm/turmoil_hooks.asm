@@ -31,16 +31,15 @@ SPLASH  EQU 18              ; not-address: the splash's first sprite
 PALCAN  EQU 0x20        ; not-address: palette offset 2: the empty can (3: the filled one)
 BIGT    EQU WINDOW+0x500        ; not-address: picture number -> its line in INFO, 255: none
 INFO    EQU WINDOW+0x600        ; not-address: a picture: first pattern, columns, height, width of its ink, x of its ink, mirrored, 0, 0
-SMALLT  EQU WINDOW+0x740        ; not-address: 8-pixel pictures: address, then as INFO without columns, 0; address 0 ends
-PAYBIG  EQU WINDOW+0x800        ; not-address: width - 1, x and 7 -> rows to leave out, wait (2 bytes, in STEP), fetches left out; mirrored behind it
+SMALLT  EQU WINDOW+0x730        ; not-address: 8-pixel pictures: address, then as INFO without columns, 0; address 0 ends
+PAYBIG  EQU WINDOW+0x800        ; not-address: width - 1, x and 7 -> rows to leave out, wait (2 bytes, in T), fetches left out; mirrored behind it
 PAYSML  EQU WINDOW+0xC40        ; not-address: the same for the 8-pixel plotters
 BIGN    EQU 128                 ; not-address: lines of a table; the next one: no row left out
 SMALLN  EQU 64                  ; not-address: as BIGN
-TOPDEBT EQU 174                 ; not-address: h_top's time in steps of the wait (3.25 T)
-OFFDEBT EQU 254                 ; not-address: h_off's
+TOPDEBT EQU 1963                ; not-address: T of h_top with no record shown
+OFFDEBT EQU 4102                ; not-address: T of h_off
+WRAPT   EQU 420                 ; not-address: T more of a figure past the edge
 HSTACK  EQU WINDOW+0x1800       ; not-address: top of the hooks' own stack
-
-        INCLUDE "lib/hlib_speed.asm"
 
         MACRO HOOK routine
         ld a,r
@@ -431,7 +430,9 @@ c_17:   rla
 rom_end:
 
 ; ==== the hooks' page, at slot 5 inside a hook ====
-; ENTER m1: the hooks' stack; A = R at the hook's start (after LD A,R): the value LD R,A needs, m1 instructions back; 28 MHz
+; ENTER m1: the hooks' stack; A = R at the hook's start (after LD A,R): the value LD R,A needs, m1 instructions back.
+; The hooks run at the game's own speed: the game's interrupt handler plays its sound with the CPU, and an interrupt inside a
+; hook at 28 MHz would play one tick of it eight times too fast
         MACRO ENTER m1
         ld (v_sp),sp
         ld sp,HSTACK
@@ -444,7 +445,6 @@ rom_end:
         and 0x7F
         xor b                   ; bit 7 as it was
         ld (v_r),a
-        HLIB_SPEED_IN_ABC v_spd
         ENDM
 
         ORG WINDOW
@@ -504,7 +504,7 @@ h_small:ENTER 5
         ld a,c
         cp (ix+1)
         jr z,.y
-.n:     add hl,6
+.n:     add hl,7
         jr .l
 .y:     ld a,(ix+1)
         ld (v_pic),a
@@ -525,11 +525,16 @@ show:   ld (v_cols),bc
         ld e,(hl)               ; width of the ink
         inc hl
         push hl
+        push de
         inc hl
         inc hl
-        ld a,(v_corr)
-        add a,(hl)              ; this picture's own time
-        ld (v_corr),a
+        ld e,(hl)               ; this picture's own time
+        inc hl
+        ld d,(hl)
+        ld hl,(v_corr)
+        add hl,de
+        ld (v_corr),hl
+        pop de
         pop hl
         ld b,(hl)               ; where it starts in the picture
         ld a,31
@@ -560,6 +565,12 @@ show:   ld (v_cols),bc
 neg_wrap:
         jr nc,sh_off
 sh_wrap:
+        push hl
+        ld hl,(v_corr)
+        ld bc,WRAPT
+        add hl,bc
+        ld (v_corr),hl
+        pop hl
         dec h                   ; past the right edge: the game goes on at the left one, on the same line
         call figure
         jr sh_ok
@@ -571,7 +582,6 @@ sh_ok:  call payback
 out:    pop hl
         pop de
         pop bc                  ; the caller's: the plotters leave C alone
-        HLIB_SPEED_OUT_A v_spd
         ld a,(v_r)
         ld sp,(v_sp)
         ret
@@ -671,26 +681,31 @@ payback:
         xor b
         ld (v_r),a
         ld hl,(v_debt)          ; what the hooks before this one still owe
-        ld a,(v_corr)           ; and what this one took beyond the table's figure
-        add hl,a
+        ld bc,(v_corr)          ; and what this one took beyond the table's figure
+        add hl,bc
         ex de,hl
         or a
         sbc hl,de
-        ld de,0
         bit 7,h
-        jr z,.w
-        ex de,hl
+        jr nz,.o
+        ld de,-23               ; T of one turn
+.w:     add hl,de
+        jr c,.w
+.o:     ex de,hl                ; less than nothing left: owed to the next draw
+        ld hl,0
         or a
         sbc hl,de
-        ex de,hl
-        ld hl,0
-.w:     ld (v_debt),de
-        inc hl
-.w1:    dec hl
-        ld a,h
-        or l
-        jr nz,.w1
+        ld (v_debt),hl
         ret
+; OWE t: t T more to be paid back
+        MACRO OWE t
+        push hl
+        ld hl,(v_debt)
+        ld bc,t
+        add hl,bc
+        ld (v_debt),hl
+        pop hl
+        ENDM
 ; h_top: records not drawn since the last call, and drops and oil the game has just taken away: sprites off
 h_top:  ENTER 6
         ld hl,recs
@@ -710,10 +725,10 @@ ht_l:   ld c,(hl)
         jr z,ht_off
         ld a,d
         cp FIRSTBIG
-        jr nc,ht_n
+        jr nc,ht_big
         ld a,(bc)               ; a drop or a spill: 0 = none. A caught drop is taken away after its draw
         or a
-        jr nz,ht_n
+        jr nz,ht_small
         ld (hl),a
 ht_off: ld bc,HW_PORT_SPRITE_SLOT
         out (c),d
@@ -722,9 +737,21 @@ ht_off: ld bc,HW_PORT_SPRITE_SLOT
 neg_top:
         call hide
         inc hl
+        OWE 277
+        ld a,d
+        cp FIRSTBIG
+        jr c,ht_n
+        OWE 434
+        jr ht_n
+ht_small:
+        OWE 140
+        jr ht_n
+ht_big: OWE 110
 ht_n:   inc hl
+        inc hl
+        inc hl
         dec e
-        jr nz,ht_l
+        jp nz,ht_l
         ld de,TOPDEBT
 owe:    ld hl,(v_debt)
         add hl,de
@@ -768,6 +795,8 @@ neg_end:
         call hide
         inc hl
 he_n:   inc hl
+        inc hl
+        inc hl
         dec e
         jr nz,he_l
         jp out
@@ -776,7 +805,7 @@ h_off:  ENTER 6
         ld hl,recs+5
         ld b,NREC
 .l:     ld (hl),0
-        add hl,6
+        add hl,8
         djnz .l
         ld bc,HW_PORT_SPRITE_SLOT
         xor a
@@ -805,15 +834,11 @@ find:   ld hl,recs
         ld a,(hl)
         cp ixh
         jr z,.y
-.n:     add hl,5
+.n:     add hl,7
         djnz .l
         scf
         ret
 .y:     inc hl
-        ld a,NREC               ; the search: two steps a record
-        sub b
-        add a,a
-        ld (v_corr),a
         ld a,(hl)
         ld (v_spr),a
         inc hl
@@ -826,6 +851,12 @@ find:   ld hl,recs
         inc hl
         ld (hl),2
         ld (v_flag),hl
+        inc hl
+        ld a,(hl)               ; the time of the search
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld (v_corr),hl
         or a
         ret
 ; figure: the figure's sprites at HL = x of its first column; keeps HL, E
@@ -893,27 +924,28 @@ neg_show:
         out (ATTRP),a
         ret
 
-; a record: address, first sprite, palette offset, sprites, 2 drawn since the last pass / 1 not yet / 0 not shown.
+; a record: address, first sprite, palette offset, sprites, 2 drawn since the last pass / 1 not yet / 0 not shown, T.
 ; A higher sprite is in front: the drop, the oil and the splash, the player, the can, the Arabs.
-        MACRO REC addr,first,pal,count
+        MACRO REC line,addr,first,pal,count
         dw addr
         db first,pal,count,0
+        dw line*62              ; T of the search
         ENDM
-recs:   REC SITE_LOCAL_RECORD_DROP,0,0x40,2
-        REC SITE_LOCAL_RECORD_OIL,2,0x50,2
-        REC SITE_LOCAL_RECORD_OIL+9,4,0x50,2
-        REC SITE_LOCAL_RECORD_OIL+18,6,0x50,2
-        REC SITE_LOCAL_RECORD_OIL+27,8,0x50,2
-        REC SITE_LOCAL_RECORD_OIL+36,10,0x50,2
-        REC SITE_LOCAL_RECORD_OIL+45,12,0x50,2
-        REC SITE_LOCAL_RECORD_OIL+54,14,0x50,2
-        REC SITE_LOCAL_RECORD_OIL+63,16,0x50,2
-        REC SITE_LOCAL_RECORD_OIL+72,18,0x40,2
-        REC SITE_LOCAL_RECORD_PLAYER,20,0x00,8
-        REC SITE_LOCAL_RECORD_CAN,28,PALCAN,2
-        REC SITE_LOCAL_RECORD_ARABS,30,0x10,8
-        REC SITE_LOCAL_RECORD_ARABS+11,38,0x10,8
-        REC SITE_LOCAL_RECORD_ARABS+22,46,0x10,8
+recs:   REC 0,SITE_LOCAL_RECORD_DROP,0,0x40,2
+        REC 1,SITE_LOCAL_RECORD_OIL,2,0x50,2
+        REC 2,SITE_LOCAL_RECORD_OIL+9,4,0x50,2
+        REC 3,SITE_LOCAL_RECORD_OIL+18,6,0x50,2
+        REC 4,SITE_LOCAL_RECORD_OIL+27,8,0x50,2
+        REC 5,SITE_LOCAL_RECORD_OIL+36,10,0x50,2
+        REC 6,SITE_LOCAL_RECORD_OIL+45,12,0x50,2
+        REC 7,SITE_LOCAL_RECORD_OIL+54,14,0x50,2
+        REC 8,SITE_LOCAL_RECORD_OIL+63,16,0x50,2
+        REC 9,SITE_LOCAL_RECORD_OIL+72,18,0x40,2
+        REC 10,SITE_LOCAL_RECORD_PLAYER,20,0x00,8
+        REC 11,SITE_LOCAL_RECORD_CAN,28,PALCAN,2
+        REC 12,SITE_LOCAL_RECORD_ARABS,30,0x10,8
+        REC 13,SITE_LOCAL_RECORD_ARABS+11,38,0x10,8
+        REC 14,SITE_LOCAL_RECORD_ARABS+22,46,0x10,8
 v_cols: db 0
 v_pat:  db 0
 v_y:    db 0
@@ -924,8 +956,7 @@ v_flag: dw 0
 v_sp:   dw 0
 v_pic:  dw 0
 v_debt: dw 0
-v_corr: db 0
-v_spd:  db 0
+v_corr: dw 0
 v_r:    db 0
 page_end:
 

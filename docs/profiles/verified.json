@@ -8294,7 +8294,7 @@
    "doc": "turmoil.md",
    "nex": {
     "plain": "caf85ddb25a5d16d8ffbf78f5c265ad4",
-    "sprites": "0fc06eeff7ddc0c21081c493660fc47c"
+    "sprites": "efc2acfbd43ae886abf4101ae2cf194c"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -8307,7 +8307,7 @@
      "proof": "differential",
      "nex": {
       "plain": "caf85ddb25a5d16d8ffbf78f5c265ad4",
-      "sprites": "0fc06eeff7ddc0c21081c493660fc47c"
+      "sprites": "efc2acfbd43ae886abf4101ae2cf194c"
      },
      "grade": "human-played"
     }

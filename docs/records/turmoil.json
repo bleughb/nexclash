@@ -31,9 +31,7 @@
   "docs/profiles/turmoil.json",
   "docs/sites/turmoil.json"
  ],
- "shared_data": [
-  "asm/lib/hlib_speed.asm"
- ],
+ "shared_data": [],
  "rebuild": {
   "args": [
    "--no-record"
@@ -59,7 +57,7 @@
   },
   "sprites": {
    "file": "turmoil_sprites.nex",
-   "md5": "db5a559bc4ec794a3f8e5b516f7d49cf"
+   "md5": "efc2acfbd43ae886abf4101ae2cf194c"
   }
  },
  "repro": [],
@@ -90,13 +88,6 @@
    "phases": []
   },
   {
-   "application": "turmoil.speed",
-   "id": "patch.restore-speed",
-   "revision": 1,
-   "target": "28 MHz inside every hook, the caller's speed back",
-   "phases": []
-  },
-  {
    "application": "turmoil.tail",
    "id": "patch.tail-restore",
    "revision": 1,
@@ -109,8 +100,8 @@
    "evidence": [
     "games/turmoil.md"
    ],
-   "coverage": "every pass of the recording for the hooks' time",
-   "result": "a pass of 343,000 T gets about 2,900 T longer: 0.99"
+   "coverage": "467 and 440 passes from equal state, every draw's time over 5,000 frames",
+   "result": "1.001: the plotter copies leave out rows and wait, so the hooks' time is paid back"
   },
   "dependencies": {
    "evidence": [
@@ -123,9 +114,9 @@
   "next_experiment": "hardware: figures, the right edge, a new level"
  },
  "built_from": {
-  "sources": "8f9119ec40f07f22",
+  "sources": "fc71b7758dafcafe",
   "outputs": {
-   "sprites": "db5a559bc4ec794a3f8e5b516f7d49cf"
+   "sprites": "efc2acfbd43ae886abf4101ae2cf194c"
   }
  },
  "results": [
@@ -135,7 +126,7 @@
    "scope": "the recording and made-up records with every picture",
    "evidence": "games/turmoil.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "db5a559b"
+   "build": "efc2acfb"
   }
  ]
 }

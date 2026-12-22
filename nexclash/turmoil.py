@@ -36,7 +36,7 @@ PLAIN, MIRROR, SMALL, SMALLM = (S(n) for n in ('plotter.entry', 'local.plotter.m
 PAGE8K = 8192                   # not-address
 ROM_ORG, WINDOW, SETUP_ORG = 0x3880, 0xA000, 0xD000     # not-address: the alt ROM hooks, slot 5, the loader stub's setup
 ALT_PAGE, HPAGE, PATPAGE, SLOT5 = 24, 25, 22, 5         # 8K pages: alt ROM image, hook page, patterns; the game's slot 5
-BIGT, INFO, SMALLT, PAYBIG, PAYSML = 0x500, 0x600, 0x740, 0x800, 0xC40                # not-address: the hook page's tables
+BIGT, INFO, SMALLT, PAYBIG, PAYSML = 0x500, 0x600, 0x730, 0x800, 0xC40                # not-address: the hook page's tables
 STACK_SPAN = 64                 # not-address: bytes under the stack top that hold dead return addresses at a pass
 # site: (hook, first byte of the patched instruction, wide picture, mirrored)
 DRAWS = {S('local.player.mirrored'): ('e_mirror', 0xC2, True, True), S('local.player.plain'): ('e_plain', 0xC3, True, False),
@@ -205,18 +205,22 @@ def columns(w):
     return 1 if w + 2 <= 16 else 2
 
 
-BIG2, SMALL1, CANX = 11, 4, 0     # steps: a figure of two columns, each line of the 8-pixel list searched, the can
+BIG2, CANX = 289, 82           # T: a figure of two columns, the can
+NOROW = 74                      # T: no row can be left out
+PASSED = (99, 124)              # T: a line of the 8-pixel list searched past, another high byte / the same
 
 
-def extra(line, k):
-    return SMALL1 * line + (CANX if k[0] == 'CAN' else 0)
+def extra(k, a, lines, cols=1):
+    """The T a picture's hook takes beyond HOOK_T: 2 bytes of its line. lines: the addresses searched before it."""
+    t = BIG2 * (cols - 1) + sum(PASSED[b >> 8 == a >> 8] for b in lines) + (CANX if k[0] == 'CAN' else 0)
+    return t.to_bytes(2, 'little')
 
 
 def make(m, cmap=None, outline=True, notes=None):
     """-> (16K of patterns, {offset in the hook page: table bytes}, {key: first pattern})"""
     pics = pictures(m)
     body = bodies(pics, notes)
-    pats, first = b'', {}
+    pats, first, lines = b'', {}, []
     big, info, small = bytearray(b'\xFF' * 256), bytearray(), bytearray()
     for k, (a, h, w, ink) in pics.items():
         n = first[k] = len(pats) // 128
@@ -226,10 +230,11 @@ def make(m, cmap=None, outline=True, notes=None):
         if k[0] == 'CAN' and k[1]:
             pass                                # its patterns follow the empty can's
         elif k[0] in ('SMALL', 'CAN'):
-            small += a.to_bytes(2, 'little') + bytes([n, h, w, 0, 0, extra(len(small) // 8, k)])
+            small += a.to_bytes(2, 'little') + bytes([n, h, w, 0, 0]) + extra(k, a, lines)
+            lines.append(a)
         else:
             big[k[1]] = len(info) // 8
-            info += bytes([n, columns(cw), h, cw, x0, w - x0 - cw, BIG2 * (columns(cw) - 1), 0])
+            info += bytes([n, columns(cw), h, cw, x0, w - x0 - cw]) + extra(k, a, (), columns(cw))
     if len(pats) > 2 * PAGE8K or len(info) > SMALLT - INFO:
         raise ValueError('too many pictures')
     return pats + bytes(2 * PAGE8K - len(pats)), {BIGT: bytes(big), INFO: bytes(info), SMALLT: bytes(small) + bytes(2)}, first
@@ -237,9 +242,8 @@ def make(m, cmap=None, outline=True, notes=None):
 
 # the four plotters: (entry, bytes to its row loop, wide)
 PLOTTERS = ((PLAIN, 0x17, True), (MIRROR, 0x17, True), (SMALL, 0x14, False), (SMALLM, 0x14, False))
-STEP = 26 / 8.0                 # T of one step of the hooks' wait (at 28 MHz)
-MARGIN = 900                    # not-address: T a wide figure's draw can pay back for the other hooks of the pass
-HOOK_T = (682, 688, 621, 621)   # not-address: T a draw's hook takes, the least; the rest is counted (corrections())
+MARGIN = 8000                   # not-address: T a wide figure's draw can pay back for the other hooks of the pass
+HOOK_T = (2917, 2969, 2430, 2461)       # not-address: T a draw's hook takes beyond the jump it replaces (corrections: extra())
 _rows = {}
 
 
@@ -287,9 +291,9 @@ def pay_tables(m):
             for x in range(8):
                 t0, n0, tr, nr = t[entry, w, x]
                 k = max(0, -int(-(cost + (MARGIN if wide else 0) - t0) // tr))
-                tab += bytes([k]) + round((t0 + k * tr - cost) / STEP).to_bytes(2, 'little') + bytes([(n0 + k * nr) & 127])
+                tab += bytes([k]) + (t0 + k * tr - cost).to_bytes(2, 'little') + bytes([(n0 + k * nr) & 127])
         t0, n0 = t[entry, 8, 0][:2]
-        tab += bytes([0]) + (round((t0 - cost) / STEP) & 0xFFFF).to_bytes(2, 'little') + bytes([n0 & 127])
+        tab += bytes([0]) + (t0 - cost - NOROW & 0xFFFF).to_bytes(2, 'little') + bytes([n0 & 127])
         both[PAYBIG if wide else PAYSML] += bytes(tab)
     return both
 
@@ -1006,7 +1010,7 @@ def _shown_junk(rig):
         rig.nm.attrs[n] = [40 + 3 * n, 60, 0x10, 0xC0, 0x80]
     o = rig.patch.syms['recs'] - WINDOW
     for i in range(len(RECS)):
-        rig.nm.pages[HPAGE][o + 6 * i + 5] = 1
+        rig.nm.pages[HPAGE][o + 8 * i + 5] = 1
     rig.nm._shown = None
 
 
@@ -1086,7 +1090,7 @@ def _interrupt(sim):
 
 
 NEGATIVES = ('sprites never shown', 'stores left on', 'no second copy past the edge', 'dead figures stay', 'sprites left over a new picture',
-             'erased oil stays at the end of a level', 'speed left at 28 MHz', 'wrong figure colour', 'outline missing', 'mirror flag lost', 'a counter not kept', 'one jump not redirected')
+             'erased oil stays at the end of a level', 'R not given back', 'wrong figure colour', 'outline missing', 'mirror flag lost', 'a counter not kept', 'one jump not redirected')
 
 
 def _broken(patch, what):
@@ -1114,9 +1118,9 @@ def _broken(patch, what):
         put(page, WINDOW, 'neg_off', 0, b'\xCD', b'\x00\x00\x00')
     elif what == 'erased oil stays at the end of a level':
         put(page, WINDOW, 'neg_end', 0, b'\xCD', b'\x00\x00\x00')
-    elif what == 'speed left at 28 MHz':
-        i = page.index(b'\xED\x92\x07')
-        page[i:i + 3] = bytes(3)
+    elif what == 'R not given back':
+        i = rom.index(b'\xED\x4F')              # LD R,A of the first hook
+        rom[i:i + 2] = bytes(2)
     elif what == 'wrong figure colour':
         setup[y['colours'] - SETUP_ORG + 1] ^= 0x02
     elif what == 'mirror flag lost':
