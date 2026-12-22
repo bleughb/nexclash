@@ -1,0 +1,125 @@
+{
+ "name": "zombie_calavera_prologue",
+ "game": "Zombie Calavera Prologue (48K)",
+ "doc": "zombie_calavera_prologue.md",
+ "engine": "zombie_calavera_prologue",
+ "reference": "zombie_calavera_prologue",
+ "inputs": {
+  "snapshot": {
+   "name": "zombie_calavera_prologue.z80",
+   "md5": "57e45ce79cfe07152c98c9a62a91cb72",
+   "path": "zombie_calavera_prologue/zombie_calavera_prologue.z80",
+   "note": "the recording's own start state (its SZX saved as .z80, RAM and registers compared equal)"
+  },
+  "recordings": [
+   {
+    "name": "zombie_calavera_prologue.rzx",
+    "md5": "79951731e71f56153c695f54f05ec270",
+    "path": "zombie_calavera_prologue/zombie_calavera_prologue.rzx",
+    "role": "verify: a play from the menu to the ending picture (53148 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "zombie_calavera_prologue"
+ ],
+ "own_modules": [
+  "zombie_calavera_prologue"
+ ],
+ "data": [
+  "asm/zombie_calavera_prologue_hooks.asm",
+  "docs/profiles/zombie_calavera_prologue.json",
+  "docs/sites/zombie_calavera_prologue.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "zombie_calavera_prologue.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: the build run in step with the original on its port reads; after every redraw registers, all game memory and every screen pixel (the figures only as sprites), the beam never on a changing figure; unit cases and 7 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "zombie_calavera_prologue.nex",
+   "md5": "b3f690869c25c92c6f46be62771a0326"
+  },
+  "sprites": {
+   "file": "zombie_calavera_prologue_sprites.nex",
+   "md5": "3284e1bbc21182d16f86a6a8eaa2b119"
+  },
+  "sprites_nooutline": {
+   "file": "zombie_calavera_prologue_nooutline.nex",
+   "md5": "288bc3888031d7d000b98f37864da591"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Zombie Calavera Prologue (48K)",
+  "engine_col": "zombie_calavera_prologue (zombie_calavera_prologue.md)",
+  "build": "zombie_calavera_prologue_sprites.nex (the figures as sprites, their graphics blanked in the game's sprite library)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:zombie_calavera_prologue"
+ ],
+ "techniques": [
+  {
+   "application": "zombie_calavera_prologue.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/zombie_calavera_prologue.md#build-b1"
+   ],
+   "coverage": "the recording, every redraw",
+   "result": "the library keeps its own time to the T-state; the hook adds about 1 percent a pass, most of it waiting for the beam"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/zombie_calavera_prologue.md#build-b1"
+   ],
+   "coverage": "every reader of the blanked graphics and of the cell work bytes",
+   "result": "only the library's cell drawer reads them"
+  },
+  "decision": "sprites at the places the sprite library keeps, its graphics blanked",
+  "next_experiment": "hardware: figures whole while moving, none left on the ending picture"
+ },
+ "built_from": {
+  "sources": "e11c02ba7d3f6ae7",
+  "outputs": {
+   "sprites": "3284e1bbc21182d16f86a6a8eaa2b119",
+   "sprites_nooutline": "288bc3888031d7d000b98f37864da591"
+  }
+ },
+ "results": [
+  {
+   "application": "zombie_calavera_prologue.speed",
+   "check": "registers, memory and every screen pixel of the build against the original after every redraw",
+   "scope": "the recording",
+   "evidence": "games/zombie_calavera_prologue.md#build-b1",
+   "status": "pass",
+   "build": "3284e1bb"
+  }
+ ]
+}

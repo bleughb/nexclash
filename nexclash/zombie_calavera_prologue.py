@@ -234,7 +234,8 @@ def recolour(nex, cmap):
     peek = lambda a: mem.get(a, 0)
     outline = page[KEEP - 1] == 0
     new = patterns(peek, outline, cmap).ljust(hwaddr.BANK_SIZE, b'\0')
-    return rc.splice(nex, {PAT_BANK: new}), {'banks changed': [PAT_BANK] if new != banks[PAT_BANK] else []}
+    out, changed = rc.splice(nex, {PAT_BANK: new})
+    return out, {'banks changed': changed}
 
 
 
