@@ -3,7 +3,7 @@
 Techniques: `patch.art-from-own-unpacker`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 parked after two failed counted checks (2026-12-22); the cause of both is fixed (2026-12-23) and every free check passes. Left: the unpark (the owner's words) and one counted check. The build and the pace keys use the tape's own state (`tape_state.z80`); the recording is for the replay checks.
+Stage: B2 passed 2026-12-23 (beta), on the third counted check; the first two failed and their causes were fixed. B3, the full-recording proof, is optional and not started. The build and the pace keys use the tape's own state (`tape_state.z80`); the recording is for the replay checks.
 - Pace start: 80-85:0; 200-205:SPACE
 - Pace keys: P
 - Pace pass: 0x6BA7
@@ -86,6 +86,13 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 - Joystick: none: the game offers Kempston and Sinclair joysticks and its own key choice in its menu (2, 3, 4); kept.
 - Speed: the original pace, 25 passes a second.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Divergence advisory: 2026-12-22 3 unknown of 3 divergence(s); first: divergence at pass 2, frame 355 not proven timing or fault: the replay differs and no first cause was found; evidence {'byte': None, 'registers': ['R'], 'writer': None, 'replay_reached_pass': True, 'unused_interrupt_points': 2, 'notes': [], 'approximate': 'an interrupt was taken inside a hook call (
+- Look moment 1: same room, energy bar and clock (19:57); the red beast solid in front of the dark white player at the foot of the step (his head above it, his feet below), as the original draws them; the yellow bird at the right tree and the magenta ball by the right cloud one animation step ahead of the original; pictures differ only at the figures, nothing left behind
+- Look moment 2: same room, shorter energy bar and clock (19:51) equal; the beast red and solid left of the player, who stands thin and dark white by the step; the yellow bird over the left tree a step on from the original, the magenta ball solid over the dotted skyline; nothing left behind
+- Look moment 3: same room, energy bar and clock (19:45) equal; the red beast solid before the middle trunk, clear of the dark white player; the yellow bird under the top left cloud and the magenta ball one wing or spike picture ahead of the original; nothing left behind
+- Look moment 4: same room, energy bar (no green left) and clock (19:39) equal; the red beast solid over the foot of the middle trunk, the player dark white in the same standing pose, the yellow bird beside the middle cloud and the magenta ball by the right one, colours clear; nothing left behind
+- Look: agent-judged 2026-12-22, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: holes in 1 figure(s) the original never shows in the same place and pose (frame 806: 1 open pixel(s) at (125, 115)); h not judged: the gaps of 2 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 506 at (177, 37)); 4 moments, pace 1.00 (simulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-22, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [kb lesson.back-buffer-copy-and-sprite-commit-timing] failed: the sprites were first shown after the box copy, as the shared lesson says; the copy ends about screen line 50, so figures would have been torn there, and the bulk look failed item d (it sampled the original in the middle of its copy while the sprites still stood one pass back). The buffer holds no figures here, so the sprites now change before the copy, in the bottom border. Warning sign: a copy that moves scenery only has nothing for the sprites to wait for.
@@ -125,4 +132,5 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage A1 (design from the code: list plotter 0x9A89, copy 0x9A3B, creatures unpacked per room from 0xC81E, coin 0x85FC; release from the tape state; bulk).
 - 2026-12-22 stage B2 parked: sprites moved before the copy, record, precheck passed, two counted checks failed (no coin in the window; R in the divergence check).
+- 2026-12-23 stage B2 passed (unparked by the owner; the third counted check: loads for the stores, R given back in every hook, event kinds from the whole recording; pace 1.00; beta).
 - 2026-12-22 stage B1 (hooks, build from the tape state; free run of both games identical over 574 passes; every hook compared in the replay).
