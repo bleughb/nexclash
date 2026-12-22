@@ -5367,6 +5367,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "mercenary",
@@ -5379,7 +5380,8 @@
       "sprites": "6042c1bd09d091d7778aaa2f0f7d42d1",
       "speed": "9dacb26bb385615820c201ac73dc315f"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },

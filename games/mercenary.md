@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: B2, 1 of 2 counted checks failed (2026-12-23) at the divergence check; its cause was the check, not the build (Stage log). Before that: the two attempts of 2026-12-21 failed on toolkit gaps since fixed (the look reads a Layer 2 overlay, the pace window starts at the original's first pass, SYM is in the shared key table). Inputs: mercenary.z80 sha256 b92e4408d791, mercenary.rzx sha256 c6b4314da6ef. Next: a board test of the default build and of its two options (never run on a board); SD save (parked, Build).
+Stage: B2 PASS (2026-12-23), beta. The three earlier failures were toolkit gaps, all fixed (Stage log). Inputs: mercenary.z80 sha256 b92e4408d791, mercenary.rzx sha256 c6b4314da6ef. Next: a board test of the default build and of its two options (never run on a board); SD save (parked, Build).
 
 ## Snapshot and start (0b)
 48K; PC 45030 (0xAFE6); IM 2, EI, I = 0x98; up to 24 bytes below the interrupted SP; border 0. Plain: mercenary.nex: tail at 0x5CF8 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (25 bytes the game reads there, first 0x5B02); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -45,7 +45,9 @@ Stage: B2, 1 of 2 counted checks failed (2026-12-23) at the divergence check; it
 - Design asks: none
 - See-through: no: lines only, no sprites
 - Approved by standing answers of 2026-12-19 (sha256 2c9089dc49a157f6a6733b2b432f4d1a3cb0521113a9e20f52757c13df10fce4): 2026-12-19, the owner's own words: "your list is good" (accepting the list below as written, unchanged)
-- Speed revisit: 2026-12-22, pace 0.9875 (simulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Speed revisit: 2026-12-22, pace 0.9873 (simulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-22, checklist a-h passed (a, b, f, g, h); c, d, e not applicable (a route with no sprites); 4 moments, pace 0.99 (simulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-22, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (B1)
 - Sites (docs/sites/mercenary.json, register true): the 8 quadrant entries (3-byte LD A,(end) -> JP veneer), the copy at its second instruction 0xC457 (LD HL,0xB3E6), the clear at its second instruction 0xCADA (LD (0xCC72),A), the main loop's CALL 0xF72A at 0xC4DE. One instruction a site: the first replay hit 0xC457 and 0xCADA from an interrupt that came between the two instructions of the 5-byte sites first tried, so each site is now one instruction and their first instruction runs as before.
@@ -89,6 +91,7 @@ Stage: B2, 1 of 2 counted checks failed (2026-12-23) at the divergence check; it
 ## Lessons
 - [none: the survey ran as designed; three checks timed out waiting (540 s each) while the second survey ran, no attempt counted] failed: none
 - [none: the survey's own steps only] worked: none new
+- [tool nexclash/divergence.py] failed (B2): a hook that borrows the game's own copy, interrupts inside hooks and variables in the screen's memory were called hook faults; the check follows all three now. A game with variables under 0x5B00 needs the `- Screen compared:` line.
 - [kb lesson.one-instruction-hook-site] failed: the copy (LD A,14 / LD HL,0xB3E6) and the clear (LD A,2 / LD (0xCC72),A) first hooked as 5-byte sites; the replay entered each once at its second instruction (an interrupt return between them). Now one instruction a site.
 - [kb lesson.line-truth-from-original-writes] worked: the line truth is the original's own buffer writes with the mask in E (set, clear or dotted alike): 1,751,125 line pixels over 20,000 frames.
 - [kb lesson.line-colour-follows-room-paper] worked: underground the line colour is the room's PAPER (0x462D), so a dark room stays dark; bright magenta maps to 0xE7.
@@ -121,3 +124,4 @@ Stage: B2, 1 of 2 counted checks failed (2026-12-23) at the divergence check; it
 - 2026-12-22 B2 again on current main: Defaults 3 and 5 named not covered (no sprite is ever shown), the paint names, solid outdoor lines dark white 0xB6 (new .nex files).
 - 2026-12-23 B2 counted check: FAILED (1 of 2) at the divergence check only: 138 of 241 passes called a hook side effect; in 137 the replay ends equal but for R (cause not proved; interrupts inside the long copy hook are the lead), in one also 0xDD78 differs (unexplained).
 - 2026-12-23 the cause: the check, not the build. It took the copy hook's jump into the game's own copy for the hook's end; it counted the fetches of an interrupt inside a hook in R, which the hook gives back without them; and it left out the game's variables in the screen's memory. With all three followed: 241 passes, 206 differences, every one timing, 0xDD78 included (same .nex files).
+- 2026-12-23 B2 PASS (the second counted check): 241 passes, every difference timing; pace 0.99 (simulator), 1.00 (JNext); look a, b, f, g, h pass, c-e do not apply (no sprites).
