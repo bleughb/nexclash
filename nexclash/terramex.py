@@ -5,8 +5,9 @@ docs/sites/terramex.json (card patch.scratch-redirect).
 The game ORs each figure into a back buffer with the masked plotter 0x9C7E and draws the items into buffer and screen
 with 0x9DF8, then copies the dirty boxes to the screen. The build turns the five plotter stores into loads (the buffer
 and the screen keep the scenery; flags and registers as the original) and, after the copier, makes four 16 x 16 4-bit
-sprites of every figure slot and item slot: the figure in its type's ink, the mask's surround black (the play area's
-paper), the rest transparent, in the game's draw order. Room set-up and leaving play turn the sprites off. The
+sprites of every figure slot and item slot: the figure's body in its type's one fixed colour (the explorer dark white),
+a 1-pixel outline (up / down / left / right neighbours only) in one fixed colour, the rest transparent, in the game's draw
+order; no colour is ever read from the screen and no attribute cell is written. Room set-up and leaving play turn the sprites off. The
 interrupt routine writes 7FFD (music), which puts the ROM back in slots 0 and 1, so the hooks keep their state page at
 slot 5 (never touched by the interrupt routine) and leave interrupts as the game has them. The engine brings its own
 verify and boot check (the generic ones are 48K only).
@@ -52,15 +53,33 @@ INTERIORS = {a + k: a for a, n in SITES_HOOK.items() for k in range(1, n)}
 PCS = {DRAW} | set(SITES_HOOK) | set(INTERIORS)
 CLIP_Y = 128                            # not-address: the sprite clip window: the buffer's 128 lines (asm setup)
 
-# Default 4 (games/terramex.md, B2): a figure takes the ink (and bright) of the screen cell under its box's middle at the
-# commit, the colour the original shows it in (the plotters write no attribute: a figure is drawn in its cell's ink).
-MID = 12                                # not-address: half the 24-pixel figure box
+# Default 4 (games/terramex.md; owner hardware test 2026-12-22): one fixed colour a figure type, never read from the screen
+# (the beta 1 build took the cell under each figure at every commit, so the sprites changed colour as they moved). The
+# game writes no figure colour of its own (the plotters write pixels only), so: the explorer (figure slot 0, every pose)
+# PLAYER_COL, dark white; every other figure and item graphic the most common colour (ink + 8 * bright) of the cell under
+# its box's middle over the whole recording, one colour an animation group (graphics that follow each other in a slot);
+# graphics never seen: dark white. Palette offset p = ink + 8 * bright; the asm's setup turns p into the Spectrum colour.
+# Change a colour here (the hooks read these tables from the state page); the outline colour is the asm's OUTLINE.
+PLAYER_COL = 7                          # not-address: palette offset 7, white (not bright): dark white (asm PLAYER_COL)
+DEFAULT_COL = 7                         # not-address: a graphic the recording never showed
+# Figure groups (one creature's animation) and their colour over the whole recording (51148 frames, the cell under the
+# box's middle at every pass): 7 white, 13 bright cyan, 15 bright white, 6 yellow.
+FIG_GROUPS = (((36,), 6), ((43,), 13), ((44,), 7), (range(64, 69), 13), (range(69, 79), 15), ((79, 80), 7),
+              (range(81, 85), 7), ((86, 87), 7), (range(88, 92), 7), (range(92, 96), 7), (range(96, 100), 13),
+              (range(100, 104), 7), (range(107, 111), 13), (range(111, 115), 7), ((117,), 7), (range(120, 124), 13),
+              ((143,), 7), ((145, 146, 147, 149, 151), 13), ((153, 154), 6), ((158,), 7), ((159,), 13))
+FIG_COL = {g: col for gs, col in FIG_GROUPS for g in gs}          # figure graphic -> palette offset
+ITEM_COL = {0: 13, 1: 7, 2: 6, 3: 7, 4: 7, 5: 13, 6: 7, 7: 13, 8: 6, 9: 13, 10: 6, 11: 13, 12: 6, 13: 13, 14: 7,
+            16: 7, 17: 7, 18: 7, 19: 7, 20: 7, 21: 13, 22: 13, 23: 14, 24: 7, 27: 6}     # item graphic -> palette offset
+FCOL, ICOL, H1, V1 = 0x400, 0x500, 0x800, 0x900     # not-address: state page offsets (asm)
 
 
-def cell_ink(mem, x, y):
-    """Palette offset (ink + 8 * bright) of the attribute cell under the middle of a 24 x 24 box at (x, y)."""
-    a = mem[hwaddr.ATTR + ((y + MID) >> 3) * 32 + ((x + MID) >> 3)]
-    return (a & 7) | (8 if a & 0x40 else 0)
+def fig_col(g):
+    return FIG_COL.get(g, DEFAULT_COL)
+
+
+def item_col(g):
+    return ITEM_COL.get(g, DEFAULT_COL)
 
 
 def load_profile():
@@ -90,38 +109,59 @@ def is_terramex(snap):
 
 
 def nib_table():
-    """(graphic nibble << 4 | mask nibble) -> 2 pattern bytes, 4 pixels: 1 figure, 2 the mask's surround, 0 transparent."""
+    """(body nibble << 4 | outline nibble) -> 2 pattern bytes, 4 pixels: 1 the body, 2 the outline, 0 transparent."""
     t = bytearray(512)
     for idx in range(256):
-        g, m = idx >> 4, idx & 15
-        px = [1 if g >> (3 - p) & 1 else (0 if m >> (3 - p) & 1 else 2) for p in range(4)]
+        g, o = idx >> 4, idx & 15
+        px = [1 if g >> (3 - p) & 1 else (2 if o >> (3 - p) & 1 else 0) for p in range(4)]
         t[2 * idx], t[2 * idx + 1] = px[0] << 4 | px[1], px[2] << 4 | px[3]
     return bytes(t)
 
 
-def page_data():
-    page = bytearray(0x400)
+def outline_tables(mode='orth'):
+    """H1: a byte -> the pixels beside its pixels inside the byte; V1: a row byte -> the pixels it adds to the rows above
+    and below. 'orth' is the rule (left / right, up / down: 1 pixel, no diagonal); 'diag' adds the diagonals and 'thick'
+    a second pixel left and right (the negatives' broken builds)."""
+    h1, v1 = bytearray(256), bytearray(256)
+    for v in range(256):
+        h1[v] = (v << 1 | v >> 1) & 0xFF
+        v1[v] = v
+        if mode == 'diag':
+            v1[v] = (v | v << 1 | v >> 1) & 0xFF
+        elif mode == 'thick':
+            h1[v] = (v << 1 | v >> 1 | v << 2 | v >> 2) & 0xFF
+    return bytes(h1), bytes(v1)
+
+
+def page_data(outline='orth'):
+    page = bytearray(0xA00)
     for e in range(NENT):
         page[KEYS + 2 * e], page[KEYS + 2 * e + 1] = 0, 0xFF       # flags 0xFF: no key matches
         page[STAMP + e] = 0x80                                     # every entry old (unshown)
     page[NIB:NIB + 512] = nib_table()
+    for g in range(256):
+        page[FCOL + g] = fig_col(g) << 4
+        page[ICOL + g] = item_col(g) << 4
+    h1, v1 = outline_tables(outline)
+    page[H1:H1 + 256], page[V1:V1 + 256] = h1, v1
     return bytes(page)
 
 
 class Patch:
     name = 'Terramex: figures and items -> hardware sprites (alt ROM hooks, state page at slot 5, plotter stores read)'
 
-    def __init__(self, hooks=True, rom_code=None, keep_stores=False, hide=True):
+    def __init__(self, hooks=True, rom_code=None, keep_stores=False, hide=True, outline='orth', keep_item_stores=False):
         self.hooks = hooks
         self.prof = load_profile() if hooks else None
         self.rom_code = (rom_code or bytes.fromhex(self.prof['hooks']['rom'])) if hooks else b''
         self.syms = {k: int(v, 16) for k, v in self.prof['hooks']['syms'].items()} if hooks else {}
         self.stub_extra = bytes.fromhex(self.prof['hooks']['setup']) if hooks else b''
         self.setup_call = self.syms['setup'] if hooks else None
-        self.hook_page_data = page_data() if hooks else b''
+        self.hook_page_data = page_data(outline) if hooks else b''
         self.uses_printer_buffer = False
         self.keep_printer_buffer = True         # the game reads 0x5B04 on (figure table, data): the stub restores 0x5B00-0x5BFF
         self.keep_stores = keep_stores
+        self.keep_item_stores = keep_item_stores     # a broken build (negative): the items stay on the ULA as well
         self.hide = hide
         self.tail_addr = TAIL
         self.max_tail = 0x80                    # not-address: the 128 free bytes at start.tail
@@ -146,7 +186,8 @@ class Patch:
         if self.hide:
             want += [(ROOM, j(s['e_hider'])), (LEAVE, j(s['e_hidel']))]
         if not self.keep_stores:
-            want += [(a, b'\x0A' if a < STORE_I else b'\x1A') for a in STORES]   # LD (BC),A -> LD A,(BC); (DE) alike
+            want += [(a, b'\x0A' if a < STORE_I else b'\x1A') for a in STORES
+                     if not (self.keep_item_stores and a >= STORE_I)]   # LD (BC),A -> LD A,(BC); (DE) alike
         return [(a, bytes(ram[a - BANK_N:a - BANK_N + len(n)]), n) for a, n in want]
 
     def apply(self, snap):
@@ -300,15 +341,63 @@ def shown_sprites(ns):
 
 
 def expected_figures(mem):
-    """The figures the pass draws, in draw order: (x, y, ink) of the slots (graphic != 127) then the items (< 254)."""
+    """The figures the pass draws, in draw order: (x, y, colour, graphic, flags, item) of the slots (graphic != 127), then
+    the items (< 254). Colour: the explorer (slot 0) PLAYER_COL, else the graphic's fixed colour."""
     out = []
     for k in range(5):
         a = FIGS + 4 * k
-        if mem[a + 2] != EMPTY:
-            out.append((mem[a], mem[a + 1], cell_ink(mem, mem[a], mem[a + 1])))
+        g = mem[a + 2]
+        if g != EMPTY:
+            out.append((mem[a], mem[a + 1], PLAYER_COL if k == 0 else fig_col(g), g, mem[a + 3] & 0x80, False))
     for a in ITEMS:
-        if mem[a + 2] < 254:
-            out.append((mem[a] & 0xF8, mem[a + 1], cell_ink(mem, mem[a] & 0xF8, mem[a + 1])))
+        g = mem[a + 2]
+        if g < 254:
+            out.append((mem[a] & 0xF8, mem[a + 1], item_col(g), g, 0, True))
+    return out
+
+
+_FCACHE = {}
+
+
+def figure_pixels(mem, g, flags, item):
+    """The figure's body (the plotter's graphic pixels, mirrored as the plotter mirrors) and the outline the rule gives
+    (pixels not in the body with a body pixel directly left, right, above or below), as (dx, dy) sets from the box's
+    corner; zone = the original's own cleared surround (all eight neighbours, inside the 24 x 24 box)."""
+    base = (IGFX if item else GFX) + 72 * g
+    data = bytes(mem[base:base + 72])
+    key = (data, flags, bytes(mem[MIRROR:MIRROR + 256]) if flags else b'')
+    r = _FCACHE.get(key)
+    if r is not None:
+        return r
+    body = set()
+    for c in range(3):
+        for row in range(24):
+            b = data[24 * c + row]
+            if flags:
+                b = mem[MIRROR + b]
+            sc = 2 - c if flags else c
+            for bit in range(8):
+                if b & (0x80 >> bit):
+                    body.add((8 * sc + bit, row))
+    near = lambda d: {(x + dx, y + dy) for x, y in body for dx, dy in d}
+    outline = near(((1, 0), (-1, 0), (0, 1), (0, -1))) - body
+    zone = {(x, y) for x, y in near([(i, j) for i in (-1, 0, 1) for j in (-1, 0, 1)]) if 0 <= x < 24 and 0 <= y < 24} - body
+    if len(_FCACHE) > 4096:
+        _FCACHE.clear()
+    r = _FCACHE[key] = (body, outline, zone)
+    return r
+
+
+def model_layer(mem, want):
+    """The sprite layer the rule gives: each figure's body 1 and outline 2, later figures on top, inside the clip."""
+    out = {}
+    for x, y, col, g, fl, item in want:
+        body, outline, zone = figure_pixels(mem, g, fl, item)
+        for v, pts in ((2, outline), (1, body)):
+            for dx, dy in pts:
+                px, py = x + dx, y + dy
+                if 0 <= px < 256 and 0 <= py < CLIP_Y:
+                    out[(px, py)] = v
     return out
 
 
@@ -326,26 +415,35 @@ def _in_boxes(x, y, boxes):
     return any(bx <= x < bx + 24 and by <= y < by + 24 for bx, by in boxes)
 
 
-def composite_check(orig, patched, ns, boxes=()):
-    """The screen the player sees (the patched screen under the sprites) against the original's screen, as pixels.
-    boxes: item erase boxes (erase_boxes), where the original's figure pixels are gone for one frame.
-    -> (opaque sprite pixels, pixels that differ, pixels that differ inside an erase box)."""
+def composite_check(orig, patched, ns, boxes=(), mem=None, want=()):
+    """The screen the player sees (the patched screen under the sprites) against the original's screen, as pixels, and
+    the sprite layer against the rule's model (body, 1-pixel up / down / left / right outline, draw order).
+    boxes: item erase boxes (erase_boxes), where the original's figure pixels are gone for one frame. Inside a figure's
+    own cleared surround (zone) the original shows no scenery: the build shows the outline or the scenery there.
+    -> (opaque sprite pixels, pixels that differ, pixels that differ inside an erase box, layer pixels unlike the model)."""
     layer = sprite_layer(ns)
+    zone = set()
+    for x, y, col, g, fl, item in want:
+        zone.update((x + dx, y + dy) for dx, dy in figure_pixels(mem, g, fl, item)[2])
     bad = erased = 0
     for (x, y), v in layer.items():
-        if (v == 1) != bool(pix(orig, x, y)):
+        if v == 1 and not pix(orig, x, y):
             if boxes and _in_boxes(x, y, boxes):
                 erased += 1
-            else:
+            elif (x, y) not in zone:            # a later figure's surround cleared it in the original
                 bad += 1
     for a in _diffs(orig, patched, hwaddr.SCREEN, hwaddr.ATTR):
         y = (a >> 5 & 0xC0) | (a >> 8 & 7) | (a >> 2 & 0x38)
         x0 = (a & 31) * 8
         d = orig[a] ^ patched[a]
         for b in range(8):
-            if d & (0x80 >> b) and (x0 + b, y) not in layer:
+            if d & (0x80 >> b) and (x0 + b, y) not in layer and (x0 + b, y) not in zone:
                 bad += 1
-    return len(layer), bad, erased
+    shape = 0
+    if mem is not None:
+        exp = model_layer(mem, want)
+        shape = sum(1 for k in set(exp) | set(layer) if exp.get(k, 0) != layer.get(k, 0))
+    return len(layer), bad, erased, shape
 
 
 def _run(sim, stop, watch=(), limit=2000000):   # not-address: instruction budget
@@ -449,6 +547,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         SITE_BYTES.update(range(a, a + len(new)))
     states = []
     vis_cells = set()
+    seen_col = {}
     hits = collections.Counter()
     st = {'frame': 0}
     fr = collections.Counter()
@@ -492,24 +591,39 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 if info.get('foreground'):
                     # Not covered: the foreground block drawn over the explorer; the explorer's sprite stays in front
                     c['passes with the foreground block over the explorer (not covered)'] += 1
-                    n, bad, fg = composite_check(oa, pa, ns, [(mem[FIGS], mem[FIGS + 1])] + erase_boxes(mem))
+                    n, bad, fg, shape = composite_check(oa, pa, ns, [(mem[FIGS], mem[FIGS + 1])] + erase_boxes(mem), mem, want)
                     c['  explorer pixels in front of the foreground block'] += fg
                 else:
-                    n, bad, erased = composite_check(oa, pa, ns, erase_boxes(mem))
+                    n, bad, erased, shape = composite_check(oa, pa, ns, erase_boxes(mem), mem, want)
                     if erased:
                         c['passes where an item erase box hides figure pixels for one frame (sprites show them)'] += 1
                         c['  figure pixels inside item erase boxes'] += erased
                 c['sprite pixels compared'] += n
                 if bad:
                     fl.append(('the screen differs from the original', bad))
-                for x, y, ink in want:
-                    vis_cells.update((r >> 3) * 32 + q for r in range(y >> 3, min((y + 23) >> 3, 15) + 1)
-                                     for q in range(x >> 3, min((x + 23) >> 3, 31) + 1))
+                if shape:
+                    fl.append(('sprite pixels unlike the rule (body, 1-pixel up / down / left / right outline)', shape))
+                cells = set()
+                for x, y, col, g, f, item in want:
+                    cells.update((r >> 3) * 32 + q for r in range(y >> 3, min((y + 23) >> 3, 15) + 1)
+                                 for q in range(x >> 3, min((x + 23) >> 3, 31) + 1))
+                vis_cells.update(cells)
+                A = hwaddr.ATTR
+                c['attribute cells under figures and items checked'] += len(cells)
+                sq = sum(1 for k in cells if pa[A + k] != oa[A + k])
+                if sq:
+                    fl.append(('an attribute square under a figure or item (not the scenery\'s own cell)', sq))
                 got = [(a[0] | (a[2] & 1) << 8, a[1], a[2] >> 4) for a in ns.attrs[:4 * len(want):4]]
-                exp = [(x + 32, y + 32, ink) for x, y, ink in want]
+                exp = [(x + 31, y + 31, col) for x, y, col, g, f, item in want]
                 c['figure colours checked'] += len(want)
                 if got != exp or shown_sprites(ns) != 4 * len(want):
                     fl.append(('sprites differ from the figures (place, colour or count)', exp[:3], got[:3]))
+                for k, (x, y, col, g, f, item) in enumerate(want):       # one colour a type, at every moment
+                    t = 'explorer' if not item and mem[FIGS + 2] == g and k == 0 and mem[FIGS + 2] != EMPTY else ('item' if item else 'figure', g)
+                    shown = got[k][2] if k < len(got) else None
+                    if seen_col.setdefault(t, shown) != shown:
+                        fl.append(('a figure type changed colour between moments', t, seen_col[t], shown))
+                c['figure types seen (one colour each)'] = len(seen_col)
             c['pattern cache misses on show'] = ns.state[V_FORCE]
         for k in fl:
             fail('%s: %s' % (kind, k[0] if isinstance(k, tuple) else k), k[1:] if isinstance(k, tuple) else ())
@@ -563,9 +677,11 @@ def unit_tests(patch, states, neg=None):
             c['cases'] += 1
             if not fl:
                 fg = [(mem[FIGS], mem[FIGS + 1])] if info.get('foreground') else []
-                n, bad, erased = composite_check(oa, pa, ns, fg + erase_boxes(mem))
+                n, bad, erased, shape = composite_check(oa, pa, ns, fg + erase_boxes(mem), mem, expected_figures(mem))
                 if bad:
                     fl.append('the screen differs from the original')
+                if shape:
+                    fl.append('sprite pixels unlike the rule')
             for k in fl:
                 c['%s at speed %d: %s!' % (kind, speed, k[0] if isinstance(k, tuple) else k)] += 1
     c.update(hide_unit(patch, states))
@@ -606,7 +722,10 @@ def _rom_with(patch, old, new, start=0):
 
 
 NEGATIVES = ('sprites never shown', 'figures left in the buffer', 'R not handed back', 'sprites left on at room set-up',
-             'stale pattern cache')
+             'stale pattern cache', 'colour changes between moments', 'item left as attribute squares',
+             'attribute square left after an item moves', 'diagonal outline pixel', '2-px outline')
+V_G, V_COL = 0xA009, 0xA00B             # not-address: the state page's V_G / V_COL as the hooks address them (asm)
+SQUARE = 0x5910                         # not-address: an attribute cell mid play area (the broken build's colour square)
 
 
 def negative_patches(patch):
@@ -618,6 +737,18 @@ def negative_patches(patch):
             p = Patch(hide=False)
         elif n == 'figures left in the buffer':
             p = Patch(keep_stores=True)
+        elif n == 'colour changes between moments':    # the type's table lookup becomes LD A,R / AND 0xF0 / NOP
+            old = b'\x3A' + V_G.to_bytes(2, 'little') + b'\x6F\x7E'
+            p = Patch(rom_code=_rom_with(patch, old, b'\xED\x5F\xE6\xF0\x00'))
+        elif n == 'item left as attribute squares':    # the item plotter's stores kept: items drawn in their cells' colours
+            p = Patch(keep_item_stores=True)
+        elif n == 'attribute square left after an item moves':   # the colour goes into an attribute cell, never put back
+            old = b'\x32' + V_COL.to_bytes(2, 'little')
+            p = Patch(rom_code=_rom_with(patch, old, b'\x32' + SQUARE.to_bytes(2, 'little')))
+        elif n == 'diagonal outline pixel':
+            p = Patch(outline='diag')
+        elif n == '2-px outline':
+            p = Patch(outline='thick')
         elif n == 'stale pattern cache':        # the key without the mirror bit: a mirrored figure reuses the plain image
             p = Patch(rom_code=_rom_with(patch, b'\xDD\x7E\x03\xE6\x80', b'\xDD\x7E\x03\xE6\x00'))
         else:                                   # e_commit's R correction off by one

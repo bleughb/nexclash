@@ -6,9 +6,13 @@
 ; with the plotter 0x9C7E, the items into buffer and screen with 0x9DF8, then copies the dirty boxes to the screen. The
 ; build turns the plotters' stores into loads (same length and time; card patch.scratch-redirect) and adds three hooks:
 ;   e_commit (after the copier, the frame's scenery complete on the screen): every figure slot and item slot becomes
-;            four 16 x 16 4-bit sprites (24 x 24 used): pixel 1 = the figure (its type's ink), 2 = the mask's surround
-;            (black, the play area's paper), 0 = transparent; draw order kept (later on top).
+;            four 16 x 16 4-bit sprites (26 x 26 used): pixel 1 = the figure's body in its type's one fixed colour,
+;            2 = the outline (1 pixel, up / down / left / right neighbours of the body only, one fixed colour),
+;            0 = transparent; draw order kept (later on top). No attribute cell is written: the scenery keeps its own.
 ;   e_hider  (room set-up) and e_hidel (leaving play): every figure sprite off; the next commit shows them again.
+; Colours (owner, hardware test 2026-12-22): never read from the screen. The explorer (figure slot 0) PLAYER_COL, dark
+; white; every other figure and item graphic its own fixed palette offset from the tables FCOL / ICOL (state page,
+; filled by the engine: nexclash/terramex.py FIG_COL / ITEM_COL); the outline OUTLINE (setup). Change them there.
 ; Pattern cache (card optimise.pattern-cache): an image is fixed by (graphic, mirror, figure or item): the graphics
 ; never changed over the recording. 32 entries of 4 patterns; a miss builds into the entry unused longest, never one
 ; the last commit or this one shows.
@@ -33,11 +37,18 @@ V_F       EQU ST + 0x0A                         ; not-address: state: key: bit 7
 V_COL     EQU ST + 0x0B                         ; not-address: state: palette offset (high nibble)
 V_X       EQU ST + 0x0C                         ; not-address: state: x pixel, then y line at V_X + 1
 V_FORCE   EQU ST + 0x0F                         ; not-address: state: misses that took an entry on show
+V_PL      EQU ST + 0x10                         ; not-address: state: 1 while figure slot 0 (the explorer) is placed
 KEYS      EQU ST + 0x100                        ; not-address: state: 32 keys of 2 bytes (graphic, flags)
 STAMP     EQU ST + 0x140                        ; not-address: state: V_CUR at each entry's last use
-NIB       EQU ST + 0x200                        ; not-address: state: 256 x 2 bytes: (graphic nibble, mask nibble) -> 4 pixels
-WG        EQU ST + 0x600                        ; not-address: state: image bytes, screen column c row r at WG + 24 c + r
-WM        EQU WG + 72                           ; not-address: state: the mask bytes, same layout
+NIB       EQU ST + 0x200                        ; not-address: state: 256 x 2 bytes: (body nibble, outline nibble) -> 4 pixels
+FCOL      EQU ST + 0x400                        ; not-address: state: figure graphic -> palette offset (high nibble)
+ICOL      EQU ST + 0x500                        ; not-address: state: item graphic -> palette offset (high nibble)
+WG        EQU ST + 0x600                        ; not-address: state: columns -1..4 of 64 bytes: body rows 0-31, outline rows 0-31
+GI        EQU WG + 64                           ; not-address: state: column 0's body (the image 1 pixel right and down)
+WS        EQU WG + 384                          ; not-address: state: the 24 x 24 image, screen column c row r at WS + 24 c + r
+H1        EQU ST + 0x800                        ; not-address: state: byte -> its left and right neighbours inside the byte
+V1        EQU ST + 0x900                        ; not-address: state: byte -> the pixels it adds to the rows above and below
+PLAYER_COL EQU 0x70                             ; not-address: the explorer's body: palette offset 7, dark white (owner)
 NENT      EQU 32                                ; not-address: cache entries
 MAXSPR    EQU 64                                ; not-address: sprites 0-63 (8 images of 4)
 EMPTY     EQU 127                               ; not-address: the figure slots' empty graphic (all zero bytes)
@@ -65,6 +76,8 @@ e_commit:
         xor a
         ld (V_NEW),a
         ld ix,SITE_FIGURE_TABLE
+        ld a,1
+        ld (V_PL),a                             ; slot 0 first: the explorer
         ld b,5
 .f:     push bc
         ld a,(ix+2)
@@ -77,7 +90,9 @@ e_commit:
         ld l,(ix+0)
         ld h,(ix+1)
         call place
-.fn:    ld de,4
+.fn:    xor a
+        ld (V_PL),a
+        ld de,4
         add ix,de
         pop bc
         djnz .f
@@ -137,35 +152,19 @@ place:  ld (V_X),hl
         ret
 .ok:    call lookup
         call nc,build
-        ld a,(V_X + 1)                          ; colour: the ink of the cell under the box's middle
-        add a,12
-        and 0xF8
+        ld a,(V_PL)                             ; colour: fixed, never read from the screen
+        or a
+        ld a,PLAYER_COL
+        jr nz,.cs
+        ld a,(V_F)
+        and 1
+        ld h,high FCOL
+        jr z,.ct
+        ld h,high ICOL
+.ct:    ld a,(V_G)
         ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl                               ; 32 * cell row
-        ld a,(V_X)
-        add a,12
-        rrca
-        rrca
-        rrca
-        and 0x1F
-        or l
-        ld l,a
-        ld a,h
-        add a,high HW_ATTR
-        ld h,a
         ld a,(hl)
-        ld b,a
-        and 7
-        bit 6,b
-        jr z,.c
-        or 8
-.c:     rlca
-        rlca
-        rlca
-        rlca                                    ; palette offset in the high nibble
-        ld (V_COL),a
+.cs:    ld (V_COL),a
         ld c,0                                  ; quarter q: column q and 1, row q >> 1
 .q:     ld a,(V_NEW)
         nextreg 0x34,a
@@ -175,7 +174,7 @@ place:  ld (V_X),hl
         rrca
         rrca
         rrca                                    ; 16 * (q and 1)
-        add a,32
+        add a,31                                ; the image sits 1 pixel right and down in its box
         ld l,a
         ld h,0
         ld a,(V_X)
@@ -183,7 +182,7 @@ place:  ld (V_X),hl
         ld l,a
         adc a,h
         sub l
-        ld h,a                                  ; HL = X = 32 + x + 16 * column
+        ld h,a                                  ; HL = X = 31 + x + 16 * column
         ld a,l
         nextreg 0x35,a
         ld a,h
@@ -194,9 +193,9 @@ place:  ld (V_X),hl
         add a,a
         add a,a
         add a,a                                 ; 16 * row
-        add a,32
+        add a,31
         ld hl,V_X + 1
-        add a,(hl)                              ; Y = 32 + y + 16 * row (y at most 104)
+        add a,(hl)                              ; Y = 31 + y + 16 * row (y at most 104)
         nextreg 0x36,a
         ld a,(V_COL)
         or b
@@ -301,10 +300,10 @@ mir:    push hl
 .n:     pop hl
         ret
 
-; The image of V_G / V_F into entry V_E: the plotter's bytes (graphic, mask = table[above | row | below], the row
-; above column's first row 0, the row below the last row the next byte in memory, as 0x9C7E reads them), mirrored in
-; screen column order when V_F bit 7, then 4 patterns: (columns 0-1, rows 0-15), (column 2), (columns 0-1, rows 16-23),
-; (column 2, rows 16-23); the rest transparent. IX kept.
+; The image of V_G / V_F into entry V_E: the plotter's graphic bytes, mirrored in screen column order when V_F bit 7, put
+; 1 pixel right and down into a 32 x 32 body image (columns 0-3 of 64 bytes, rows 0-31); the outline = every pixel not in
+; the body whose left, right, upper or lower neighbour is (H1 / V1 tables: never a diagonal, 1 pixel); then 4 patterns:
+; (columns 0-1, rows 0-15), (columns 2-3, rows 0-15), (columns 0-1, rows 16-31), (columns 2-3, rows 16-31). IX kept.
 build:  push ix
         ld a,(V_G)
         ld l,a
@@ -324,33 +323,18 @@ build:  push ix
         jr z,.g
         ld de,SITE_LOCAL_ITEM_GRAPHICS
 .g:     add hl,de
-        ld ix,WG
+        ld ix,WS
         ld a,(V_F)
         rla
         jr nc,.c0
-        ld ix,WG + 48                           ; mirrored: graphic column 0 is screen column 2
+        ld ix,WS + 48                           ; mirrored: graphic column 0 is screen column 2
 .c0:    ld b,3
 .col:   push bc
-        ld c,0                                  ; the row above the first row
         ld b,24
 .row:   ld a,(hl)
         call mir
-        ld d,a
-        inc hl
-        ld a,(hl)
-        call mir
-        or d
-        or c
-        ld e,a
-        ld a,d
         ld (ix+0),a
-        ld c,a
-        push hl
-        ld h,high SITE_MASK_TABLE
-        ld l,e
-        ld a,(hl)
-        pop hl
-        ld (ix+72),a
+        inc hl
         inc ix
         djnz .row
         ld a,(V_F)
@@ -360,60 +344,91 @@ build:  push ix
         add ix,de
 .nx:    pop bc
         djnz .col
+        ld hl,GI                                ; columns 0-3 cleared (columns -1 and 4 stay zero)
+        ld de,GI + 1
+        ld bc,255
+        ld (hl),0
+        ldir
+        ld hl,WS
+        ld ix,GI + 1                            ; row 1 of column 0
+        ld c,3
+.sc:    ld b,24
+.sr:    ld a,(hl)
+        srl a                                   ; 1 pixel right: bit 0 goes to bit 7 of the next column
+        jr nc,.sn
+        set 7,(ix+64)
+.sn:    or (ix+0)
+        ld (ix+0),a
+        inc hl
+        inc ix
+        djnz .sr
+        ld de,64 - 24
+        add ix,de
+        dec c
+        jr nz,.sc
+        ld ix,GI
+        ld c,4
+.oc:    ld b,27                                 ; rows 0-26: the body is rows 1-24
+.or:    ld e,(ix+0)
+        ld h,high H1
+        ld l,e
+        ld d,(hl)                               ; left and right inside the byte
+        ld h,high V1
+        ld l,(ix-1)
+        ld a,(hl)                               ; the row above
+        ld l,(ix+1)
+        or (hl)                                 ; the row below
+        or d
+        ld d,a
+        ld a,(ix-64)                            ; the column to the left: its bit 0 is our bit 7's left neighbour
+        rrca
+        and 0x80
+        or d
+        ld d,a
+        ld a,(ix+64)                            ; the column to the right: its bit 7
+        rlca
+        and 1
+        or d
+        ld d,a
+        ld a,e
+        cpl
+        and d                                   ; never on the body
+        ld (ix+32),a
+        inc ix
+        djnz .or
+        ld de,64 - 27
+        add ix,de
+        dec c
+        jr nz,.oc
         ld a,(V_E)
         add a,a
         ld bc,HW_PORT_SPRITE_SLOT
         out (c),a                               ; pattern 4 e, from its first byte
-        ld ix,WG
-        ld d,16
-.tl:    ld a,(ix+0)
-        ld e,(ix+72)
-        call put
-        ld a,(ix+24)
-        ld e,(ix+96)
-        call put
-        inc ix
-        dec d
-        jr nz,.tl
-        ld ix,WG + 48
-        ld d,16
-.tr:    ld a,(ix+0)
-        ld e,(ix+72)
-        call put
-        ld b,4
-        call zeros
-        inc ix
-        dec d
-        jr nz,.tr
-        ld ix,WG + 16
-        ld d,8
-.bl:    ld a,(ix+0)
-        ld e,(ix+72)
-        call put
-        ld a,(ix+24)
-        ld e,(ix+96)
-        call put
-        inc ix
-        dec d
-        jr nz,.bl
-        ld b,64
-        call zeros
-        ld ix,WG + 64
-        ld d,8
-.br:    ld a,(ix+0)
-        ld e,(ix+72)
-        call put
-        ld b,4
-        call zeros
-        inc ix
-        dec d
-        jr nz,.br
-        ld b,64
-        call zeros
+        ld ix,GI
+        call quart
+        ld ix,GI + 128
+        call quart
+        ld ix,GI + 16
+        call quart
+        ld ix,GI + 144
+        call quart
         pop ix
         ret
 
-; A = graphic byte, E = mask byte -> 4 pattern bytes out (NIB: 2 bytes per (graphic nibble, mask nibble)). D, E kept.
+; IX = the body byte of the quarter's first column and row: 16 rows of 2 columns out (8 pattern bytes a row)
+quart:  ld d,16
+.l:     ld a,(ix+0)
+        ld e,(ix+32)
+        call put
+        ld a,(ix+64)
+        ld e,(ix+96)
+        call put
+        inc ix
+        dec d
+        jr nz,.l
+        ret
+
+; A = body byte, E = outline byte -> 4 pattern bytes out (NIB: 2 bytes per (body nibble, outline nibble)). D, E kept.
 put:    push de
         ld d,a
         and 0xF0
@@ -445,13 +460,6 @@ nib:    ld l,a
         add hl,hl                               ; NIB + 2 * index
         ld bc,0x025B
         otir
-        ret
-
-; B = count: that many transparent pattern bytes out
-zeros:  ld c,0x5B
-        xor a
-.z:     out (c),a
-        djnz .z
         ret
 
 ; ---- room set-up and leaving play: every figure sprite off (Default 5; the next commit shows them again) ----------------
@@ -508,6 +516,7 @@ rom_end:
 
 ; ---- start-up, called once by the stub ------------------------------------------------------------------------------
         ORG 0xD000                              ; not-address: the loader stub's own setup origin, outside game memory
+OUTLINE   EQU 0x00                              ; not-address: the outline colour (RRRGGGBB, black; owner: one fixed colour)
 setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increment
         nextreg 0x40,0
         ld hl,colours
@@ -515,9 +524,13 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
 .k:     ld e,0
 .n:     ld a,e
         cp 1
-        ld a,0                                  ; every other index black (2 = the mask surround)
-        jr nz,.w
-        ld a,(hl)
+        jr z,.b
+        cp 2
+        ld a,OUTLINE                            ; index 2: the outline
+        jr z,.w
+        xor a                                   ; every other index black (unused)
+        jr .w
+.b:     ld a,(hl)                               ; index 1: the body, palette offset p
 .w:     nextreg 0x41,a
         inc e
         ld a,e
@@ -540,7 +553,7 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
         nextreg 0x19,127
         nextreg 0x15,0x01                       ; sprites on, over the ULA, sprite 127 on top
         ret
-; RRRGGGBB of palette offset p = ink + 8 * bright (the Spectrum's colours)
+; RRRGGGBB of palette offset p = ink + 8 * bright (the Spectrum's colours): the body colour of row p
 colours: DB 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
 setup_end:
 

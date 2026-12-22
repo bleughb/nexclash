@@ -7760,7 +7760,7 @@
    "doc": "terramex.md",
    "nex": {
     "plain": "5fba98100e65329a9a26a2a9abf3b231",
-    "sprites": "4c009095d6b5705ce210e7823a7d0da6"
+    "sprites": "a13efd434506083094ae082ceba9eec2"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -7774,7 +7774,7 @@
      "proof": "differential",
      "nex": {
       "plain": "5fba98100e65329a9a26a2a9abf3b231",
-      "sprites": "4c009095d6b5705ce210e7823a7d0da6"
+      "sprites": "a13efd434506083094ae082ceba9eec2"
      },
      "grade": "human-played",
      "mark": "beta"
