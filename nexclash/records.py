@@ -1584,7 +1584,8 @@ MARK_NOTES = (('uncertain', 'uncertain'), ('note', 'no finish proof'))
 
 def mark_cell(rec):
     """The check mark a record's line shows (record field "mark", written by tools/marks.py): '-' without one. The mark
-    is the highest any version earned, with that version; a proven regression shows beta and the release with it."""
+    is the highest any version earned, with that version ("an earlier build": rebuilt since under that number); a proven
+    regression shows beta and the release with it."""
     m = rec.get('mark') or {}
     if m.get('mark') not in ('beta', 'bronze', 'silver', 'gold'):
         return '-'
@@ -1592,6 +1593,12 @@ def mark_cell(rec):
     if f and m['mark'] == 'beta':
         return 'beta (regression in v%s; %s before)' % (f.get('version'), f.get('over', 'none'))
     extra = ['earned on v%s' % m['version']] if m.get('version') else []
+    h = m.get('history') or []
+    e = next((x for x in reversed(h) if x.get('version') == m.get('version') and x.get('mark') == m['mark']), {})
+    tested = (e.get('evidence') or {}).get('build') or e.get('build')     # the .nex the mark was earned on
+    now = {x.get('md5') for o in [rec] + (rec.get('rework') or []) for x in (o.get('outputs') or {}).values() if isinstance(x, dict)}
+    if tested and now and tested not in now and h[-1].get('version') == m['version'] == str(rec.get('version') or m['version']):
+        extra.append('an earlier build')                                  # rebuilt since under the same version number
     if f:
         extra.append('fault open in v%s' % f.get('version'))
     extra += [w for k, w in MARK_NOTES if m.get(k) and (k != 'uncertain' or m['mark'] == 'beta')
