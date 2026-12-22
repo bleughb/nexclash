@@ -29,8 +29,8 @@
   },
   {
    "game": "games/dustin.md",
-   "text": "The 128-line screen copy is 77,368 T counted without contention; a window padded to that ran 3.1% fast in JNext (500 passes): the writes to the screen cost about 9,300 T more a copy on a 48K.",
-   "quote": "penalty -3.08% over 500 updates",
+   "text": "The 128-line screen copy is 77,368 T counted without contention; a window padded to that ran 3.1% fast in JNext over 500 passes: the count leaves out the wait states of its screen writes.",
+   "quote": "padded to its counted 77,368 T ran 3.1% fast in the emulator",
    "shown_on": "jnext"
   }
  ],

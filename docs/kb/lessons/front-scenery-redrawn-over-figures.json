@@ -1,8 +1,8 @@
 {
  "id": "lesson.front-scenery-redrawn-over-figures",
  "kind": "method",
- "claim": "When a game draws a piece of scenery again over a figure that stands behind it, note each such draw with the number of figures drawn before it, and cut the piece's masked shape out of those figures' sprites; the screen shows the scenery there.",
- "limit": "One game; needs the front piece to be part of the room picture already, so the clean copy shows it.",
+ "claim": "When a game draws scenery again over a figure behind it, note each such draw with the number of figures drawn so far and cut the scenery's masked shape out of those figures' sprites.",
+ "limit": "One game; the front piece must be part of the room picture already, so the clean copy shows it.",
  "evidence": [
   {
    "game": "games/dustin.md",

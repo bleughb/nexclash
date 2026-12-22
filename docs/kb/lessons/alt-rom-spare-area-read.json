@@ -34,12 +34,6 @@
    "text": "The explosion 0x6AC2 reads ROM bytes from 0x3CDD upward and the printer the ROM font; 0x3800-0x3CDC is never read (scan, 3000 frames), so the hooks sit at 0x386E-0x3A79 and Patch refuses an image reaching 0x3CDD.",
    "quote": "the explosion 0x6AC2 reads ROM bytes from 0x3CDD upward",
    "shown_on": "simulator"
-  },
-  {
-   "game": "games/dustin.md",
-   "text": "The game's print loop (0x9A28) reads ROM bytes 0x3900-0x391F as a graphic; the hooks sat over them at 0x386E-0x3947 and B1's ROM path check named the 31 bytes. They start at 0x3920 now (scan of the whole recording: the rest of 0x386E-0x3CFF is never read).",
-   "quote": "0x3900-0x391F     (32 bytes, r), first: read at PC 39464",
-   "shown_on": "simulator"
   }
  ],
  "level": "observed",

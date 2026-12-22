@@ -2777,6 +2777,34 @@
     }
    ]
   },
+  "99d8cf044b5daa91704de16917d0773b": {
+   "game": "Dustin (48K)",
+   "doc": "dustin.md",
+   "nex": {
+    "plain": "1f89031b5edd36d337a4c2e5befef001",
+    "sprites": "73f3359fff55d5ffc06e02f931099d77",
+    "nooutline": "a352ae2c0016b821c0ac24eccccd7f7e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "dustin",
+     "game": "Dustin (48K)",
+     "doc": "dustin.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1f89031b5edd36d337a4c2e5befef001",
+      "sprites": "73f3359fff55d5ffc06e02f931099d77",
+      "nooutline": "a352ae2c0016b821c0ac24eccccd7f7e"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "3470d12b21edb24d6b665dfac5e8d84d": {
    "game": "Dynamite Dan",
    "doc": "dynamite_dan.md",

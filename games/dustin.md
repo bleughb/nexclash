@@ -99,24 +99,24 @@ Moving figures yes: the player and others walk the rooms (preview.png). GATE: CH
 - [kb lesson.front-scenery-redrawn-over-figures] worked: each front piece noted with the number of figures drawn before it, its masked shape cut out of their tiles; no second layer needed.
 - [kb lesson.original-time-by-running-it] failed: the copy's window padded to its counted 77,368 T ran 3.1% fast in the emulator: the count has no wait states for the 4,096 screen writes. One more build.
 - [kb lesson.identical-picture-does-not-prove-speed] process: a window set only by the emulator failed the simulator's 0.96 (0.957); two meters that model different things need one setting inside both limits.
-- [tool] failed: the bulk look's item g called two look-alike rooms one room and took a door's cyan for a figure's colour square (two prechecks); the start keys now keep all four moments in one room. The build writes no colour cell.
-- [doc docs/BULK.md] process: nothing reads R, so the hooks first left it changed; the divergence check compares it, so every hook gives it back now (one more build).
+- [tool tools/bulkmode.py] failed: the bulk look's item g called two look-alike rooms one room and took a door's cyan for a figure's colour square (two prechecks); the start keys now keep all four moments in one room. The build writes no colour cell.
+- [card patch.preserve-r §Contract] process: nothing reads R, so the hooks first left it changed; the divergence check compares it, so every hook gives it back now (one more build).
 - [kb lesson.alt-rom-spare-area-read] failed: the hooks at 0x386E covered 0x3900-0x391F, which the game's print loop reads as a graphic; the ROM path check named it. Moved to 0x3920.
-- [tool] failed: A1's player colour sheet draws a black outline round figures that are black line art, so the legs fill in and the build looks worse than it is; an outline sketch should use the outline colour of the notes (dark white here).
-- [kb] worked: finding that the game saves the scenery under each figure led straight to a finished game with the same loop (Three Weeks in Paradise), whose restore-before-copy trick leaves all game memory unchanged.
+- [tool tools/runner.py] failed: A1's player colour sheet draws a black outline round figures that are black line art, so the legs fill in and the build looks worse than it is; an outline sketch should use the outline colour of the notes (dark white here).
+- [kb lesson.back-buffer-displayed-frame] worked: finding that the game saves the scenery under each figure led straight to a finished game with the same loop (Three Weeks in Paradise), whose restore-before-copy trick leaves all game memory unchanged.
 
 ## Friction
-- reuse: ranarama.py's machine model and patch object, three_weeks' restore-before-copy, hlib_pace, hlib_speed, figoutline.trim: used as they are.
-- retries: one more build for the pace target; one move of the alt ROM hooks.
-- environment: the quick window ran to the first call of every site (37,904 frames), so B1's step 15 took about 25 minutes.
-- hand-rolled: the before / after picture maker over the recording (the bulk look plays its own keys and cannot show later rooms).
+- reuse: [doc docs/ENGINE_TEMPLATES.md §New engine checklist]: ranarama.py's machine model and patch object, three_weeks' restore-before-copy, hlib_pace, hlib_speed, hlib_r and figoutline.trim used as they are.
+- retries: [kb lesson.original-time-by-running-it]: three builds for the pace window; [card patch.preserve-r §Contract]: one more to give R back; [kb lesson.alt-rom-spare-area-read]: one move of the alt ROM hooks.
+- environment: [tool tools/runner.py]: the quick window ran to the first call of every site (37,904 frames), so B1's step 15 took about 25 minutes.
+- hand-rolled: [tool tools/bulkmode.py]: the before and after picture maker over the recording; the bulk look plays its own keys and cannot show later rooms.
 - scratch: [none: scripts stay in the run folder]
 
 ## Technique use
-- patch.pace-limiter: used (the copy at 28 MHz, one padded window)
-- patch.display-atomic-switch: used (patterns to the hidden half, attributes after the copy)
+- patch.pace-limiter: used: the copy at 28 MHz, one padded window
+- patch.display-atomic-switch: used: patterns to the hidden half, attributes after the copy
 - patch.restore-speed: used
-- optimise.pattern-cache: not used (uploads fit in the copy's saved time)
+- patch.preserve-r: used
 
 ## Lesson use
 - lesson.back-buffer-displayed-frame: used, sprites change at the copy, not at the draw
@@ -126,3 +126,4 @@ Moving figures yes: the player and others walk the rooms (preview.png). GATE: CH
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage 1 design (play loop, composer switch, save list and pace read; nothing built).
 - 2026-12-22 stage 2 (B1: hooks, engine, whole recording identical; front scenery found and added to the design).
+- 2026-12-23 stage 3 (B2 pass: whole recording identical in B1, 20,000-frame verify, bulk look a-h; front scenery cut out, R given back).

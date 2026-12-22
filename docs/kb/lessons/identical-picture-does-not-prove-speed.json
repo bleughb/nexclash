@@ -16,7 +16,7 @@
   },
   {
    "game": "games/dustin.md",
-   "text": "The hook runs the game's screen copy at 28 MHz and pads it to the old time. The simulator, with no contention, read the same build 0.957 to 0.985 where JNext read 1.008 to 1.017: the 4,096 contended screen writes a copy are the difference. The window was set so that both meters stay inside 0.96 to 1.02.",
+   "text": "A screen copy at 28 MHz padded to its old time: the simulator (no contention) read 0.957 to 0.985 where JNext read 1.008 to 1.017; the contended screen writes are the difference. The window keeps both meters inside 0.96 to 1.02.",
    "shown_on": "jnext"
   }
  ],
