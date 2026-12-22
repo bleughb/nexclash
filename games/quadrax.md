@@ -97,8 +97,8 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 
 ## Lessons
 - [kb lesson.check-patch-sites-for-self-modification] failed: the design read the figure routine and missed that the byte 0xF9B2 is written with an instruction that blanks the picture: an explorer that blinks when chosen would have been shown steadily. Evidence: 0x932F-0x9350. Warning sign: an operand or opcode written into a drawing routine that the design does not explain; list them all at A1.
-- [doc] failed: the design hid the figures for a menu and a message that write one text row only; the original leaves them on show. Read what a menu writes before hiding for it.
-- [card patch.preserve-r] failed: a hook that takes the game's EI / HALT / DI holds the HALT inside the hook; R then depends on how long it waits and no check can prove it was given back (the divergence check says unknown at every pass). A site a fixed time after the wait, with interrupts off, gave exact R and kept the wait the game's own. Cost: one move of the hook at B2. Warning sign: an interrupt taken inside a hook.
+- [kb lesson.other-screen-writers-hide-figures] failed: the design hid the figures for a menu and a message that write one text row only; the original leaves them on show. Read what a menu writes before hiding for it.
+- [kb lesson.r-fixup-keeps-interrupt-counts] failed: a hook that takes the game's EI / HALT / DI holds the HALT inside the hook; R then depends on how long it waits and no check can prove it was given back (the divergence check says unknown at every pass). A site a fixed time after the wait, with interrupts off, gave exact R and kept the wait the game's own. Cost: one move of the hook at B2. Warning sign: an interrupt taken inside a hook.
 - [local: a picture layout, useful with run-time mirroring only] worked: the picture centred in the 16-pixel sprite (4 clear columns each side), so the mirror flag turns it in place and one x offset serves both directions.
 - [local: this game has room in time for it] worked: two small patterns sent every pass need no state, no cache and no hook variable (about 1,000 T a pass at 3.5 MHz time).
 - [local: a property of this game's recordings, not a method] failed: recording 01 of the folder shows only the menu and does not hold the file (17/165); choose a recording by the content proof and by what it plays.
@@ -107,7 +107,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - [local: the clash measure of this game reads low] worked: counting the attributes under the figures' own boxes (six colours) showed the clash that the 1.9 % measure hides
 
 ## Friction
-- reuse: [doc] the engine follows the step-by-step replay of another library-figure game's engine (twin machine, port reads handed over); docs/ENGINE_CONTRACT.md does not show that shape, tools/templates/verify_contract.py only the per-site one
+- reuse: [doc docs/ENGINE_CONTRACT.md §Verify loop] the engine follows the step-by-step replay of another library-figure game's engine (twin machine, port reads handed over); docs/ENGINE_CONTRACT.md does not show that shape, tools/templates/verify_contract.py only the per-site one
 - retries: [none: B1 and B2 passed the counted check at the first attempt]
 - environment: [none: no git or harness workaround was needed]
 - hand-rolled: [tool nexclash/pacerun.py] a viewer that runs a key schedule and shows the screen at given frames, to find a level with moving things for the look (a password typed in the start keys); dropped
@@ -115,7 +115,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 
 ## Technique use
 - patch.display-atomic-switch: used (both explorers in one burst after the game's own wait)
-- optimise.pattern-cache: rejected (chosen in the design; two pictures of 144 bytes sent every pass need no cache and no state)
+- optimise.pattern-cache: corrected: not built (chosen in the design; two pictures of 144 bytes sent every pass need no cache and no state)
 - patch.whole-altrom-image: used (hooks at 0x386E-0x3A21; 0x3AFF and 0x3B00 stay 0xFF)
 
 ## Lesson use

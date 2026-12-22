@@ -28,7 +28,7 @@
   },
   {
    "game": "games/quadrax.md",
-   "text": "Quadrax writes one byte into its figure shifter (0xF9B2: NOP or XOR A) from a counter: every second pass the picture of the explorer just chosen is blank, a blink on purpose. The design had not explained the byte and would have shown him steadily; the hook reads the same byte and hides the sprite. List every opcode written into a drawing routine at A1 and say what it does to the picture.",
+   "text": "0xF9B2 in the figure shifter is written NOP or XOR A from a counter: the explorer just chosen blinks on purpose. The design had not explained the byte and would have shown him steadily. At A1 list every opcode written into a drawing routine and what it does to the picture.",
    "shown_on": "simulator"
   }
  ],
