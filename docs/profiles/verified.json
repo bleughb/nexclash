@@ -6541,6 +6541,36 @@
     }
    ]
   },
+  "8cbc78f0b8c92f7916f0c6287f295e52": {
+   "game": "Quadrax (48K)",
+   "doc": "quadrax.md",
+   "nex": {
+    "plain": "9739e9cfd3718c323f545d0991039696",
+    "sprites": "51bfc910559de0c97b274a0af494bbdc",
+    "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+    "joystick": "4fbc1684112a5e76d140e10a8786f214"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "quadrax",
+     "game": "Quadrax (48K)",
+     "doc": "quadrax.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9739e9cfd3718c323f545d0991039696",
+      "sprites": "51bfc910559de0c97b274a0af494bbdc",
+      "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+      "joystick": "4fbc1684112a5e76d140e10a8786f214"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "268b4702aa2254d61e8af027c66a3ed2": {
    "game": "Quazatron",
    "doc": "quazatron.md",
