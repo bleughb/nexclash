@@ -45,7 +45,8 @@ A key with no line has no standing answer: a game that needs it parks.
 The Patch plan names the "always ask" items of A1 step 3 this game has: `- Design asks: none`, or e.g.
 `- Design asks: effects, see-through, other: <text>`. A1 parks when an item has no standing answer, for any `other:` text, for any
 `- Question: <text>` line, when the Observations or the plan mention bullets, explosions, beams or outlines
-that neither `Design asks` nor a standing answer covers (not a negated one: "no bullets", "outline-free"; nor a card id, a `Rejected:` part or the `Figure outline:` line), and for a `- Default N: not covered` line. A pass writes
+that neither `Design asks` nor a standing answer covers (not a negated one: "no bullets", "outline-free"; nor a card id, a `Rejected:` part or the `Figure outline:` line), and for a `- Default N: not covered` line
+(not Defaults 1, 3 and 5 together, the route with no sprites, when the answers have `Conversion adds`; one or two of them park). A pass writes
 `- Approved by standing answers of DATE (sha256 ...): <words>` at the end of the Patch plan (or in place of an `Approved: <...>` line); it is never an
 `Approved:` line of the user.
 
@@ -55,7 +56,7 @@ Before B2's counted `check`, run `python tools/runner.py -d FOLDER precheck` (fr
 `--verify` first runs the 20000-frame quick verify, `--nex FILES` checks other files; `check` reuses a quick verify's pass, its own or `precheck --verify`'s, on the same build, inputs, package versions and `NEXCLASH_*` settings, notes edits aside: `REUSED`, `--rerun` runs it): one line per step for FOLDER/out's build: the
 dry runs, a short JNext reach probe of every .nex (passes of `Pace pass` after the notes' start keys; JNext unset: said, a fail
 for 128K), the pace and the look's checklist. Bulk `check` exits 6, NOT COUNTED, when no precheck passed on the record's .nex
-MD5s with the same `Pace start` / `Pace keys` / `Pace pass` and the same look settings in the notes (`See-through`, `Figure colours`, `Attribute squares`, a default not covered), when a 128K game's JNext is unset, when the look's moments reached no
+MD5s with the same `Pace start` / `Pace keys` / `Pace pass` and the same look settings in the notes (`See-through`, `Figure colours`, `Figure outline`, `Figure mask`, `Player colour`, `Attribute squares`, a default not covered), when a 128K game's JNext is unset, when the look's moments reached no
 figure (start keys needed), or on an exception in the toolkit or the engine with no FAIL verdict before it.
 
 B2 runs these steps in order. A dry run (`python tools/runner.py -d FOLDER dryrun`, free) first: after the notes' `- Pace start:`
@@ -103,7 +104,7 @@ counted on the sprites and the aligned scenery only, leaving out cells whose att
 and scenery unchanged (cells away from the figures). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
 body (`nexclash/figmask.body_masks`: the game's mask, else its shape), so the space between legs, under an arm or inside a ring
 shows the scenery; a sprite covering it past a 1-pixel surround fails, a gap the builder recorded a doubt on never does. A route that converts no figure by design (the notes name Defaults 1, 3 and 5
-`not covered`) has c-e not applicable, and a sprite shown then fails c. Item a also fails when: the sprite build
+`not covered`) has c-e not applicable, and a sprite shown then fails c (a Layer 2 line overlay is no sprite). Item a also fails when: the sprite build
 never reaches a moment's game progress (twice the frames); neither the simulator nor
 the emulator gave a pace; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
 is needed; no sprite or room fault is reported then); no sprite was ever shown (when the before side never ran the `Pace pass`, the reason names the start keys:
