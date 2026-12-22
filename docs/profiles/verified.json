@@ -5635,6 +5635,32 @@
     }
    ]
   },
+  "cd7f7badb838c259162f2fed21b91208": {
+   "game": "Ms. Pac-Man (128K)",
+   "doc": "ms_pac_man.md",
+   "nex": {
+    "plain": "03611b1ca82657d004baaf57fa471bf4",
+    "sprites": "4f4abe8269f1d2cc36f57cbc801e4afb"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "bronze",
+   "variants": [
+    {
+     "record": "ms_pac_man",
+     "game": "Ms. Pac-Man (128K)",
+     "doc": "ms_pac_man.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "03611b1ca82657d004baaf57fa471bf4",
+      "sprites": "4f4abe8269f1d2cc36f57cbc801e4afb"
+     },
+     "grade": "human-played",
+     "mark": "bronze"
+    }
+   ]
+  },
   "e2dc6d0ab472ea80442991a6d7165db4": {
    "game": "Navy SEALs (128K)",
    "doc": "navy_seals.md",
@@ -6348,6 +6374,32 @@
     }
    ],
    "edition_of": "platoon"
+  },
+  "ecf020548a34856a5a627885a73e8cbd": {
+   "game": "Preliminary Monty (128K)",
+   "doc": "preliminary_monty.md",
+   "nex": {
+    "plain": "4014b8c790fb053e3d38a13ebdb6e000",
+    "sprites": "1e12ae9db3d141e3a7d17943b1301884"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "bronze",
+   "variants": [
+    {
+     "record": "preliminary_monty",
+     "game": "Preliminary Monty (128K)",
+     "doc": "preliminary_monty.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "4014b8c790fb053e3d38a13ebdb6e000",
+      "sprites": "1e12ae9db3d141e3a7d17943b1301884"
+     },
+     "grade": "human-played",
+     "mark": "bronze"
+    }
+   ]
   },
   "6515eb52c5216370de6f1ef2bbcaad4c": {
    "game": "Pssst",
