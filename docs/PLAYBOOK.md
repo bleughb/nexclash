@@ -14,7 +14,7 @@ Read: this intro, Sessions, then ONLY your stage; survey.md before any other doc
 
 Known games (`auto` PASS): a few tool runs and a short report; disassemble only what the tools flag.
 An unknown engine is hours: survey (minutes), design + question, build (most of it: hooks, verifier,
-unit tests, quick runs), one full replay (10-40 min). Done = stage 3 prints `stamped: <game> (verified)`.
+unit tests, quick runs), one full replay (10-40 min). Done = the beta after B2 (BULK.md); silver = stage 3's stamp.
 Stop earlier only for what only the user has (design answer, recording) or an unsuitable game - never because
 it "will not fit the session": save the Next session block.
 
@@ -142,8 +142,8 @@ Then, per engine, track "player drawn" from the plotter's/eraser's own screen wr
   --writers` lists every routine that draws into the screen / buffer first.
 - Render still frames (ULA + planned sprites) from the RZX at several points and, where the
   recording does not reach them, from later levels: figures against every kind of scenery they
-  overlap. Use the frames to settle with the user in ONE round: which figures, colours, solid or
-  see-through, and the overlap (depth) rule - the game's own rule, always in front, or another.
+  overlap. Use the frames to settle with the user in ONE round: which figures, colours,
+  and the overlap (depth) rule - the game's own rule, always in front, or another.
 - Design defaults (the stage-1 question is these + this game's exceptions).
   Ask in ONE message, numbered, each line the default and what this game shows, so the user can
   answer "defaults" or "change 3":
@@ -154,7 +154,7 @@ Then, per engine, track "player drawn" from the plotter's/eraser's own screen wr
      in their own shape, no attribute squares; outline 1 px, 4-neighbour, one colour (BULK.md).
   5. Menus, pause and message windows over the play area: Layer 2 and sprites off while up (step 4).
   ALWAYS ASK, no default yet (list what the preview shows): bullets, explosions, particles, beams and other
-  effects (the PR lists what was done with each); see-through figures; anything the hooks cannot convert.
+  effects (the PR lists what was done with each); anything the hooks cannot convert.
   A new standing answer from the user -> add it here with the date.
   Attach the preview frames and the plain .nex (for its hardware test) to the same message.
 - List every caller of each plotter from the code, not only those the RZX shows, and convert them all.
