@@ -73,8 +73,8 @@
   "engine_col": "rebelstar (rebelstar.md)",
   "build": "rebelstar_sprites.nex (the units as sprites over the unchanged tiles; NXC option Faster computer turns, off)",
   "software": "Verified against the machine recording and unit cases",
-  "hardware": "Not tested.",
-  "next": "A hardware round; the owner's look."
+  "hardware": "KS3: 1.0, the default build and the Faster computer turns build, played by the owner 2026-12-22: \"rebelstar plays well (all versions)\"",
+  "next": "A later rebuild: the paint parts, faster hooks (pace 0.988)."
  },
  "checks": [
   "asm2profile:rebelstar"
@@ -131,25 +131,92 @@
   }
  ],
  "mark": {
-  "mark": "beta",
+  "mark": "bronze",
   "version": "1.0",
   "date": "2026-12-22",
-  "by": "stage B2",
+  "by": "set",
   "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+   "who": "owner",
+   "date": "2026-12-22",
+   "machine": "KS3",
+   "build": "f1e2854010e0cfa0d0a35548e06a5b1c",
+   "output": "sprites"
   },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096"
+   ],
+   "build": "f1e2854010e0cfa0d0a35548e06a5b1c",
+   "date": "2026-12-22",
+   "not_met": {
+    "paint-required": "the engine lacks RECOLOUR, recolour, COLOURS, colour_identity, scenery_map",
+    "outline-default-on": "declared: no outline by default (`- Figure outline: none`)"
+   },
+   "na": {
+    "outline-1px-4way": "no outline in the default build"
+   },
+   "not_judged": {
+    "player-colour": "the look has no result for the player's colour",
+    "figure-holes-see-through": "look item h: not in the look's report",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {},
+   "pace": 0.9882,
+   "b2": "2026-12-21"
+  },
+  "board": [
+   {
+    "build": "f1e2854010e0cfa0d0a35548e06a5b1c",
+    "board": "KS3",
+    "date": "2026-12-22",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "f1e2854010e0cfa0d0a35548e06a5b1c",
+     "option": "c1b18dbcf908a6c99a97183569a44281"
+    },
+    "sources": "4c0ac0bc527c5703",
+    "sources_from": "source at the build not recorded"
+   },
+   {
+    "build": "c1b18dbcf908a6c99a97183569a44281",
+    "board": "KS3",
+    "date": "2026-12-22",
+    "result": "pass",
+    "who": "owner",
+    "output": "option",
+    "builds": {
+     "sprites": "f1e2854010e0cfa0d0a35548e06a5b1c",
+     "option": "c1b18dbcf908a6c99a97183569a44281"
+    },
+    "sources": "4c0ac0bc527c5703",
+    "sources_from": "source at the build not recorded"
+   }
+  ],
   "history": [
    {
     "version": "1.0",
     "date": null,
     "build": "f1e2854010e0cfa0d0a35548e06a5b1c",
     "note": "not recorded",
-    "mark": "beta",
+    "mark": "bronze",
     "earned": "2026-12-22",
-    "by": "stage B2",
+    "by": "set",
     "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
+     "who": "owner",
+     "date": "2026-12-22",
+     "machine": "KS3",
+     "build": "f1e2854010e0cfa0d0a35548e06a5b1c",
+     "output": "sprites"
+    },
+    "builds": {
+     "option": "c1b18dbcf908a6c99a97183569a44281"
+    },
+    "passed": "B2 2026-12-22"
    }
   ]
  }

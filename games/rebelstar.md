@@ -5,7 +5,12 @@
 Techniques: `patch.preserve-r`, `patch.pace-limiter`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 (full verifier) passed 2026-12-22 after the owner's unpark ("Yes, unpark Rebelstar"): pace keys Z (units on screen), look checklist a-g passed with the toolkit's look fix (item e judged on a figure's ink pixels), verify on the machine recording, 9 of 9 negatives, divergence PASS (pass 0x8714); beta. Next: B3 (optional silver) when the owner looks. Inputs: Rebelstar - 1 Player (1986)(Firebird).z80 (record rebelstar.z80, md5 e50757c7), the machine recording (6001 frames). Start with: `python tools/runner.py -d FOLDER next` (stage B3).
+Stage: beta released (B2 passed 2026-12-21, after the owner's unpark "Yes, unpark Rebelstar"); both builds played on a KS3 by the owner 2026-12-22: f1e28540 (default) and c1b18dbc (Faster computer turns). Next: a later rebuild with the paint parts and faster hooks (pace 0.988 is flagged); then B3 (optional silver). Any rebuild is untested on hardware again. Inputs: Rebelstar - 1 Player (1986)(Firebird).z80 (record rebelstar.z80, md5 e50757c7), the machine recording (6001 frames). Start with: `python tools/marks.py flags rebelstar`.
+
+## Hardware
+- 2026-12-22, KS3, rebelstar_sprites.nex f1e2854010e0cfa0d0a35548e06a5b1c (the default build): pass. Owner: "rebelstar plays well (all versions)".
+- 2026-12-22, KS3, rebelstar_faster_turns.nex c1b18dbcf908a6c99a97183569a44281 (the option Faster computer turns): pass, the same words.
+- Rules behind, kept as tested: no paint parts, no outline by default (the units are whole opaque tiles). Not judged by the B2 look: the player's colour, gaps in the figures, a see-through effect of the original.
 
 ## Snapshot and start (0b)
 48K; PC 7997 (0x1F3D); IM 1, EI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: Rebelstar - 1 Player (1986)(Firebird).nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
