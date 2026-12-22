@@ -288,6 +288,13 @@ class Machine:
                 return func
             eds[k] = wrap(eds[k])
 
+    def hook(self, pc):
+        """True when the code at pc is the build's: its ROM hooks (hook_code), its own bytes in game memory, or a page of its own
+        mapped at a game slot."""
+        if pc < GAME:
+            return self.hook_code is not None and bool(self.hook_code(pc, self.st))
+        return pc in self.build_code or not self.own(pc)
+
     def held(self, f):
         return sorted({k for a, b, ks in self.sched if a <= f and (b is None or f <= b) for k in ks})
 
@@ -342,7 +349,7 @@ class Machine:
     def go(self, at, limit, trace=None):
         """Run until PC == at (at least one instruction first) with the game's own page at its slot (pacerun.game_page: a
         hook page's code at the same address is no pass) or frame `limit`. -> True at the pass, False (limit)."""
-        R, mem, ops, nr, st, hc = self.R, self.mem, self.ops, self.nr, self.st, self.hook_code
+        R, mem, ops, nr = self.R, self.mem, self.ops, self.nr
         self.trace, rp, n = trace, (trace.replay if trace is not None else None), 0
         w = self.watch
         inside = None                                   # trace: [entry, sp at entry, last opcode] of the hook call in progress
@@ -388,7 +395,7 @@ class Machine:
                     serving[3][0] = (R[15] - serving[2]) & 0x7F
                     serving = None
                 if trace is not None:
-                    in_hook = hc is not None and pc < 0x4000 and hc(pc, st) or pc in self.build_code
+                    in_hook = self.hook(pc)
                     trace.n, trace.pc = n, pc
                     trace.block = mem[pc] == 0xED and mem[(pc + 1) % 65536] in BLOCK_MOVES
                     if in_hook and mem[pc] == 0xED:
@@ -403,8 +410,8 @@ class Machine:
                         trace.entries[pc] = inside[3] + 1
                     elif in_hook and inside is not None:
                         inside[2], lent = mem[pc], False        # the hook's last opcode: a CALL / RST out of it calls game code
-                    elif not in_hook and inside is not None and trace.hook is not None and R[12] < inside[1] and hc is not None and (
-                            not _calls(inside[2], mem[(prev + 1) % 65536]) and _comes_back(mem, R[12], hc, st)):
+                    elif not in_hook and inside is not None and trace.hook is not None and R[12] < inside[1] and (
+                            not _calls(inside[2], mem[(prev + 1) % 65536]) and _comes_back(mem, R[12], self.hook)):
                         lent = True                     # no CALL, but the return address on the stack is the hook's: no exit yet
                     elif not in_hook and inside is not None and trace.hook is not None and (
                             R[12] >= inside[1] or not _calls(inside[2], mem[(prev + 1) % 65536])):
@@ -444,8 +451,7 @@ class Machine:
                             self.cyc += (13 if R[27] != 2 else 19) * 8
                         if took and trace is not None:
                             lost = None
-                            if inside is not None and trace.hook is not None and sp_was >= inside[1] and not (
-                                    hc is not None and nxt < GAME and hc(nxt, st) or nxt in self.build_code):
+                            if inside is not None and trace.hook is not None and sp_was >= inside[1] and not self.hook(nxt):
                                 key = (nxt, trace.hits.get(nxt, 0))      # right after the hook's last jump: the call is over
                                 trace.ints += [Point(key, x) for x in trace.deferred]
                                 for mk in trace.timed:
@@ -481,10 +487,10 @@ class Machine:
             self.trace = None
 
 
-def _comes_back(mem, sp, hc, st):
+def _comes_back(mem, sp, hook):
     """True when the word at the stack pointer is an address in the hook's own code: what runs now returns into the hook."""
     a = mem[sp & 0xFFFF] | mem[(sp + 1) & 0xFFFF] << 8
-    return a < GAME and bool(hc(a, st))
+    return a < GAME and hook(a)
 
 
 def _calls(op, op2):
@@ -510,7 +516,7 @@ class Tap:
 
         def put(s, a, v):
             base_set(s, a, v)
-            if isinstance(a, int):
+            if isinstance(a, int) and (a < GAME or m.own(a)):      # not a page of the build's at a game slot: no game byte
                 t.writer[a] = (t.pc, t.hook)
                 if t.own is not None and t.hook is None and a >= SCREEN_END:
                     if t.block and t.last in t.own and t.last not in getattr(t.own, 'keep', ()):     # never out of declared bytes
@@ -1066,6 +1072,16 @@ def selfcheck():
         if pages != {5} or not lo <= stops <= hi:
             bad.append('divergence selfcheck: hook page %d at the pass address: %d stops in 20 frames (want %d-%d), slot 5 '
                        'pages at the stops %s (want [5])' % (page, stops, lo, hi, sorted(pages)))
+    # a hook page's code at a game slot is the hook's: one call, one return, no game run of 0xA000 in it; with the game's page
+    # there the same code is the game's
+    for page, runs in ((pacerun.HOOK_PAGE, 1), (5, 4)):
+        sim, st = pacerun.hook_page_sim(True, page)
+        m, tr = Machine(sim, st, 0, [(0, None, [])], pacerun.default_hook_code()), Trace()
+        m.go(0x8000, 20)
+        m.go(0x8000, 20, tr)
+        if tr.hits.get(0xA000) != runs or {k[0] for k in tr.exits} != {0x8008}:
+            bad.append('divergence selfcheck: page %d at slot 5: the game ran 0xA000 %s times (want %d), hook returns at %s' % (
+                page, tr.hits.get(0xA000), runs, sorted('0x%04X' % k[0] for k in tr.exits)))
     # interrupts inside a hook call: R without their fetches is no fault, any other R is; the same when the hook runs the game's
     # own routine. A variable in the screen's memory: compared with `screen`, and a hook's write to it is found only then
     for name, kw, screen, want, held in (
