@@ -52,7 +52,7 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - Default 5: met: 0xD274 clears the sprites before every room, menu and text screen.
 - Player colour: dark white
 - Figure colours: game: objects of the list 0x5B7D: byte 15 of each record (0x5B13) is painted by 0xD15B, constant for the object's life
-- Player figure: frame 1876, 168,28-183,43: drawn from 0xCD8B by 0xCC7B, the routine the control keys reach
+- Player figure: frame 8071, 45,118-58,133: the masked man drawn by 0xCC7B from 0xCD8B, the routine the control keys reach
 - Attribute squares: none on the display: the objects' boxes go to the shadow, so a cloud or a tower keeps its colours when a bird crosses it.
 - Items: the wall switches (pixels by 0xCE12, one cell of colour by 0xCE73 / 0xCE9F) stay on the ULA: black paper, one ink cell that holds only the switch, so no square shows.
 - See-through effect: yes: the figures are XORed over the scenery (0xD0FD XOR (HL)), scenery shows inverted inside them; the default build is solid, the original's look is the NXC option `Original see-through`, off
@@ -70,6 +70,7 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - Not covered: the five open calls (three text, two attribute, no figure); rooms after frame 15,000 may hold graphics not listed.
 - Unconvertible: the life bar and the switches stay as the original.
 - Design asks: effects, see-through, unconvertible
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
 - [none: nothing was tried and failed beyond the counted steps; A0 is survey and reading only] failed: none
