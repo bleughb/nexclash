@@ -22,21 +22,21 @@ from . import recolour as rc
 NAME = 'thrust'
 T = sitetable.load(NAME)
 S = T.site
-PASS, SCROLL, SCROLLED, REDRAWN = S('main.loop'), S('local.scroll'), S('local.scrolled'), S('local.redrawn')
-MOVED, WIPE, FREE = S('local.shots.moved'), S('local.wipe'), S('local.free')
-SHIPS, POD, RING, RINGS = S('local.ship.shapes'), S('local.pod.shape'), S('local.shield.shape'), S('local.shield.table')
+PASS, SCROLL, SCROLLED, REDRAWN = S('main.loop'), S('local.land.copy'), S('local.land.moved'), S('local.redrawn')
+MOVED, WIPE, FREE = S('local.both.moved'), S('local.wipe'), S('local.free')
+SHIPS, POD, RING, RINGS = S('local.ship.pictures'), S('local.pod.shape'), S('local.shield.shape'), S('local.shield.table')
 LOST, PODLOST, HELD, MID = S('local.lost'), S('local.pod.lost'), S('local.pod.held'), S('local.mid')
 SHIPSWING, PODSWING, ANGLE, KEY = S('local.ship.swing'), S('local.pod.swing'), S('local.angle'), S('local.shield.key')
-SHOTS, GUNS, ENEMY, WAY = S('local.shot.records'), S('local.enemy.count'), S('local.enemy.records'), S('local.scroll.way')
-SHAPE, PLACE, TURN, SWINGS = S('local.ship.shape'), S('local.ship.place'), S('local.shield.turn'), S('local.swings')
+SHOTS, GUNS, ENEMY, WAY = S('local.shot.records'), S('local.enemy.count'), S('local.enemy.records'), S('local.land.way')
+SHAPE, PLACE, TURN, SWINGS = S('local.shape.now'), S('local.ship.place'), S('local.shield.turn'), S('local.swings')
 PAGE_BANK, PAT_BANK = 16, 17                         # not-address: Next banks: pages 32 (hooks) and 34-35 (patterns)
 SLOT1 = 0x2000                                       # not-address: where the hook page is seen
 FREE_END = 0xC94A                                    # not-address: first byte of code after the hole of zeros
 TAIL = 0x5B0F                                        # not-address: the start-up tail: the byte before it is the game's (level)
 ANGLES, BASE = 24, 175                               # not-address: ship pictures; screen y = 175 - the game's
-SITES = ((PASS, 'main.loop', 't_pass', 0xCD, PASS + 3), (SCROLL, 'local.scroll', 't_copy', 0xCD, S('local.copy')),
-         (SCROLLED, 'local.scrolled', 't_copied', 0xCD, S('local.guns')), (REDRAWN, 'local.redrawn', 't_drawn', 0xCD, S('local.shots')),
-         (MOVED, 'local.shots.moved', 't_shots', 0xCD, S('local.countdown')), (WIPE, 'local.wipe', 't_clear', 0xC3, WIPE + 6))
+SITES = ((PASS, 'main.loop', 't_pass', 0xCD, PASS + 3), (SCROLL, 'local.land.copy', 't_copy', 0xCD, S('local.copy')),
+         (SCROLLED, 'local.land.moved', 't_copied', 0xCD, S('local.guns')), (REDRAWN, 'local.redrawn', 't_drawn', 0xCD, S('local.own.move')),
+         (MOVED, 'local.both.moved', 't_shots', 0xCD, S('local.countdown')), (WIPE, 'local.wipe', 't_clear', 0xC3, WIPE + 6))
 DOTS = [S('local.shot.pictures') + 96 * r + (96 if r > 2 else 0) + (96 if r > 5 else 0) + 8 * k for r in range(8)
         for k in (0, 1, 2, 4, 5, 6, 8, 9)]           # the 64 pictures of the ship's shot, end marks between them
 KINDS = ('ship', 'pod', 'shield', 'own shot', 'enemy shot')      # palette offset = place
@@ -357,8 +357,8 @@ class Model(hooklib.NextModel):
 
     def shown_pixels(self):
         """{kind: {(x, y): palette entry}} of every visible sprite inside the clip window (the kind is the palette offset).
-        lines: {kind: its line pixels}, also those under the outline of another sprite of the kind."""
-        out, self.lines = collections.defaultdict(dict), collections.defaultdict(set)
+        ink: {kind: its line pixels}, also those under the outline of another sprite of the kind."""
+        out, self.ink = collections.defaultdict(dict), collections.defaultdict(set)
         for a in self.attrs:
             if not a[3] & 0x80:
                 continue
@@ -367,7 +367,7 @@ class Model(hooklib.NextModel):
             for px, py, v in self._cells((a[3] & 63) * 256 + (128 if a[4] & 0x40 else 0)):
                 if self.clip[0] <= x + px <= self.clip[1] and self.clip[2] <= y + py <= self.clip[3]:
                     if v == LINE:
-                        self.lines[k].add((x + px, y + py))
+                        self.ink[k].add((x + px, y + py))
                     out[k][x + px, y + py] = v
         return out
 
@@ -495,8 +495,8 @@ def compare(tw, a, back, mem, regs):
 DRAWS = {S('local.draw.' + n): k for n, k in (('ship', 'ship'), ('shield', 'shield'), ('pod', 'pod'), ('shot', 'own shot'),
                                                ('enemy.top', 'enemy shot'), ('enemy.row', 'enemy shot'), ('enemy.low', 'enemy shot'))}
 MASK_B = S('local.draw.enemy.row')                   # the one store whose mask is in B, not C
-STARTS = {S('local.start.' + n): k for n, k in (('ship', 'ship'), ('shield', 'shield'), ('pod', 'pod'), ('shots', 'own shot'),
-                                                 ('shots.gone', 'own shot'), ('enemy', 'enemy shot'))}
+STARTS = {S('local.start.' + n): k for n, k in (('ship', 'ship'), ('shield', 'shield'), ('pod', 'pod'), ('walk', 'own shot'),
+                                                 ('none', 'own shot'), ('enemy', 'enemy shot'))}
 SHOT_NEW = {S('local.start.one.shot'), S('local.start.one.enemy')}
 SHOT_FAIL = {S('local.hit.enemy'): 'enemy shot', S('local.hit.shot'): 'own shot'}
 UNSEEN = S('local.unseen.enemy')
@@ -646,7 +646,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['redraws compared'] += 1
             nx.shown_pixels()
             for k in KINDS:
-                mine = nx.lines[k]
+                mine = nx.ink[k]
                 if k == 'shield' and not m[LOST] and not m[KEY] and m[TURN]:       # drawn every second pass
                     c['shield in a pass the original leaves it out (report)'] += 1
                     continue

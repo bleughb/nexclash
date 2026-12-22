@@ -12,14 +12,14 @@
    "note": "LD A,(0x6D18) right after the wait and the erase: ship, tether and shield are drawn next. Patched: CALL t_pass, all sprites set, the displaced load"
   },
   {
-   "name": "local.scroll",
+   "name": "local.land.copy",
    "addr": "0xC3B0",
    "bytes": "cd6c9dcd4ac9",
    "mask": "ffffffffffff",
    "note": "CALL 0x9D6C, the land's copy by one cell. Patched: CALL t_copy, waits until the beam has left the play area, then the copy at 28 MHz"
   },
   {
-   "name": "local.scrolled",
+   "name": "local.land.moved",
    "addr": "0xC3B3",
    "bytes": "cd4ac9cd78cd",
    "mask": "ffffffffffff",
@@ -33,7 +33,7 @@
    "note": "CALL 0xA7F8 after the figures are drawn again. Patched: CALL t_drawn, the copy's own time given back, the caller's speed"
   },
   {
-   "name": "local.shots.moved",
+   "name": "local.both.moved",
    "addr": "0xC3F0",
    "bytes": "cdce8b3a227d",
    "mask": "ffffffffffff",
@@ -100,10 +100,10 @@
    "addr": "0xC94A",
    "bytes": "3acf6ca72007",
    "mask": "ffffffffffff",
-   "note": "called by local.scrolled's displaced CALL"
+   "note": "called by local.land.moved's displaced CALL"
   },
   {
-   "name": "local.shots",
+   "name": "local.own.move",
    "addr": "0xA7F8",
    "bytes": "3a176da7c29fac",
    "mask": "ffffffffffffff",
@@ -114,7 +114,7 @@
    "addr": "0x8BCE",
    "bytes": "3a6463fe02ca2f8c",
    "mask": "ffffffffffffffff",
-   "note": "called by local.shots.moved's displaced CALL"
+   "note": "called by local.both.moved's displaced CALL"
   },
   {
    "name": "local.free",
@@ -124,7 +124,7 @@
    "note": "0xC89C-0xC949: 174 zeros between the delay table (0xC88E, 14 bytes) and 0xC94A, untouched over the whole recording; the trampolines"
   },
   {
-   "name": "local.ship.shapes",
+   "name": "local.ship.pictures",
    "kind": "value",
    "value": "0xD7A0",
    "note": "24 words: the ship's stroke shapes by angle (two sign and offset pairs, then strokes to 0xFF)"
@@ -220,7 +220,7 @@
    "note": "records of 18 bytes: +0 x, +1 its high byte, +2 y up, +3 its high byte, +4 on, +14 to +17 where its gun is: a shot still there is new"
   },
   {
-   "name": "local.scroll.way",
+   "name": "local.land.way",
    "kind": "value",
    "value": "0x6CDA",
    "note": "bits 1-4: the way the land moves"
@@ -232,7 +232,7 @@
    "note": "screen addresses of the play area's lines from line 24"
   },
   {
-   "name": "local.ship.shape",
+   "name": "local.shape.now",
    "kind": "value",
    "value": "0x6CD5",
    "note": "word: the ship's stroke shape now, set with the angle"
@@ -316,13 +316,13 @@
    "note": "read only, by verify: the pod's drawing starts"
   },
   {
-   "name": "local.start.shots",
+   "name": "local.start.walk",
    "kind": "value",
    "value": "0xA80F",
    "note": "read only, by verify: the walk over the ship's shots starts"
   },
   {
-   "name": "local.start.shots.gone",
+   "name": "local.start.none",
    "kind": "value",
    "value": "0xAC9F",
    "note": "read only, by verify: the ship's shots are all cleared"

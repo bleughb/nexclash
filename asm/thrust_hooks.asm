@@ -55,7 +55,7 @@ t_copy: TRAMP h_copy
 t_copied: TRAMP h_copied
         jp SITE_LOCAL_GUNS
 t_drawn: TRAMP h_drawn
-        jp SITE_LOCAL_SHOTS
+        jp SITE_LOCAL_OWN_MOVE
 t_shots: TRAMP h_shots
         jp SITE_LOCAL_COUNTDOWN
 t_clear: TRAMP h_clear
@@ -133,7 +133,7 @@ h_copy: ENTER
         ld hl,0
         ld (V_EL),hl
         ld (V_TRY),hl
-        ld a,(SITE_LOCAL_SCROLL_WAY + 1)
+        ld a,(SITE_LOCAL_LAND_WAY + 1)
         or a
         jr z,.go                ; nothing will be copied
 .w:     ld hl,(V_LAST)
@@ -152,10 +152,10 @@ h_copy: ENTER
 
 h_drawn: ENTER
         di                      ; interrupts are always on here; the original's copy runs with them off too
-        ld a,(SITE_LOCAL_SCROLL_WAY + 1)
+        ld a,(SITE_LOCAL_LAND_WAY + 1)
         or a
         jr z,.done
-        ld a,(SITE_LOCAL_SCROLL_WAY)
+        ld a,(SITE_LOCAL_LAND_WAY)
         and 0x1E
         ld hl,times
         ld d,0
