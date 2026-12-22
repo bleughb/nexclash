@@ -183,7 +183,7 @@ PAINT = ('RECOLOUR', 'recolour', 'COLOURS', 'colour_identity', 'scenery_map')   
 PAINT_LEGACY = 'docs/paint_legacy.json'     # the engines from before the rule (2026-12-22); a new engine is never added
 
 
-BEHIND = 'RULES BEHIND, accepted: a board pass tested the current build (owner 2026-12-22: flags, not blanket rebuilds)'
+BEHIND = 'RULES BEHIND, accepted: a board pass tested the current build (owner 2026-12-22: flags, not blanket rebuilds; BOARD FAIL: fix it)'
 
 
 def paint_missing(names):
@@ -213,15 +213,39 @@ def paint_shape(mod, load=None):
     return bad, unsure
 
 
-def board_tested(recs, rule):
+def newness(base=None, manifest=None):
+    """-> (is_new(path), base): is a file new, against the release MANIFEST or the merge base with origin/main; (None, None) with
+    neither to compare with."""
+    if manifest is None and base is None:
+        man = os.path.join(ROOT, 'MANIFEST.json')
+        if os.path.exists(man):
+            manifest = set(json.load(open(man, encoding='utf-8')).get('files', {}))
+        else:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import learncheck
+            base = learncheck.merge_base()
+            if not base:
+                return None, None
+    if manifest is not None:
+        return (lambda rel: rel not in manifest), None
+    return (lambda rel: subprocess.run(['git', 'cat-file', '-e', '%s:%s' % (base, rel)], cwd=ROOT, capture_output=True).returncode != 0), base
+
+
+def board_tested(recs, rule, is_new=None):
     """May these records (one game's) lack a rule of 2026-12-22? Only when a board pass tested the current build of every one
-    (marks.tested_now) and its stamp does not claim the rule. -> (True, the pass) or (False, why not)."""
+    (marks.tested_now) and its stamp does not claim the rule. A game already on main (is_new: newness()) stays accepted when a
+    later board test fails, so the fail can be recorded: the reason names it; a new game does not. -> (True, the pass) or
+    (False, why not)."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import marks
     if not recs:
         return False, 'no record'
     for r in recs:
         ok, why = marks.tested_now(r)
+        if not ok and marks.tested_now(r, failed_ok=True)[0]:
+            new = is_new or newness()[0]
+            if new and not new('docs/records/%s.json' % r['name']):
+                ok, why = marks.tested_now(r, failed_ok=True)
         if not ok:
             return False, why
         if rule not in marks.flags(r)['behind']:
@@ -307,13 +331,15 @@ def board_tested_selfcheck():
          'outputs': {'sprites': {'file': 'g_sprites.nex', 'md5': 'a' * 32}},
          'mark': {'history': [{'version': '1.0', 'build': 'a' * 32, 'mark': 'beta', 'earned': '2026-12-22', 'by': 'stage B2', 'evidence': {'reason': 'x'}}]}}
     go = lambda res: marks.board(copy.deepcopy(r), 'KS3', res, '2026-12-22', write=False)
-    ok = lambda *recs: board_tested(list(recs), 'paint-required')[0]
+    ok = lambda *recs, new=True: board_tested(list(recs), 'paint-required', lambda rel: new)[0]
     passed = go('pass')
     rebuilt = copy.deepcopy(passed)
     rebuilt['outputs']['sprites']['md5'] = 'b' * 32
     claims = marks.stamp(copy.deepcopy(passed), ['paint-required'], '2026-12-22', write=False)
     got = [ok(passed), ok(r), ok(go('fail')), ok(rebuilt), ok(claims), ok(passed, r), ok()]
-    return [] if got == [True] + [False] * 6 else ['board_tested self-check failed: %r' % got]
+    later = marks.board(copy.deepcopy(passed), 'KS3', 'fail', '2026-12-23', write=False)       # a fail after the pass
+    got += [ok(later), ok(later, new=False), ok(go('fail'), new=False), 'BOARD FAIL KS3' in board_tested([later], 'paint-required', lambda rel: False)[1]]
+    return [] if got == [True] + [False] * 7 + [True, False, True] else ['board_tested self-check failed: %r' % got]
 
 
 # Engines from before negatives_contract (2026-12-06), whose controls report another way (unit-test Counter keys, a
@@ -438,24 +464,11 @@ def stale_stamps(records=None, base=None, manifest=None):
     be rebuilt to restamp) only WARNs, new or not. No base to compare with (no git, no manifest) -> nothing."""
     from nexclash import records as R
     recs = records if records is not None else R.all_records()
-    man = os.path.join(ROOT, 'MANIFEST.json')
     touched = set()
-    if manifest is None and base is None:
-        if os.path.exists(man):
-            import json
-            manifest = set(json.load(open(man, encoding='utf-8')).get('files', {}))
-        else:
-            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-            import learncheck
-            base = learncheck.merge_base()
-            if not base:
-                return [], []
-    if manifest is not None:
-        def is_new(rel):
-            return rel not in manifest
-    else:
-        def is_new(rel):
-            return subprocess.run(['git', 'cat-file', '-e', '%s:%s' % (base, rel)], cwd=ROOT, capture_output=True).returncode != 0
+    is_new, base = newness(base, manifest)
+    if is_new is None:
+        return [], []
+    if base:
         d = subprocess.run(['git', 'diff', '--name-only', '-z', base, '--', 'docs/records'], cwd=ROOT, capture_output=True, text=True)
         touched = set(filter(None, d.stdout.split('\0')))
     fail, warn = [], []
