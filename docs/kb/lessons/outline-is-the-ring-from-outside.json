@@ -1,0 +1,33 @@
+{
+ "id": "lesson.outline-is-the-ring-from-outside",
+ "kind": "pitfall",
+ "claim": "Tell a sprite's outline by its shape, as the ring reached from outside the figure, not by its colour: the graphic's own black lines share the outline's colour, and a colour test then reads a right outline as thick or misses a thick one.",
+ "limit": "An edge 2 pixels deep in one colour may be a 2-pixel outline or 1 pixel round a line of the graphic: only the original's own ink tells, and without it the look says not judged.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Made-up figures: a right outline with a 3 x 3 black detail inside failed as thick; with a 6 x 6 one no outline fault was seen; 3 and 4 pixels passed. On the look pictures of 25 builds the shape test finds corner pixels in the outlines of 9, the colour test in 2.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "outline",
+  "diagonal",
+  "thick",
+  "ring",
+  "bulk look",
+  "item c"
+ ],
+ "enforced_by": [
+  "nexclash/figsplit.py",
+  "tools/bulkmode.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

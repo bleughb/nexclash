@@ -2601,6 +2601,8 @@ def selfcheck():
          'the 0.96 minimum: 0.80 / 0.96 / 1.00 judged %r' % ([judge([shot], x, a) for x in (0.80, 0.96, 1.0)],))
     from nexclash import figlog
     bad += ['figlog: ' + x for x in figlog.selfcheck()]
+    from nexclash import figsplit
+    bad += ['figsplit: ' + x for x in figsplit.selfcheck()]
     # item f over the whole run: a walker whose colour goes with its pose looks right at each moment (every pose its own shape);
     # the run's figure log fails it; the same walker in one colour passes plainly; with no log the line says what was not judged
     legs = (['XXXXXXXX'] * 10 + ['XXX..XXX'] * 4, ['XXXXXXXX'] * 10 + ['..XXXX..'] * 4)
