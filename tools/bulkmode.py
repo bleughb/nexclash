@@ -966,6 +966,22 @@ def _front_parts(layer):
     return out
 
 
+def _whole_parts(layer):
+    """_front_parts() with the pixels other figures hide: a right outline half behind another figure is still a right one."""
+    who, under, out = getattr(layer, 'who', None), getattr(layer, 'under', {}), []
+    if not who:
+        return _front_parts(layer)
+    for fig in figures(layer):
+        mine = {}
+        for p, ns in who.items():
+            k = max((i for i, n in enumerate(ns) if n in fig), default=None)
+            if k is not None and p in layer:
+                stack = under.get(p, []) + [layer[p]]
+                mine[p] = stack[k] if len(stack) == len(ns) else layer[p]
+        out += [{p: mine[p] for p in part} for part in _parts(mine)]
+    return out
+
+
 def split_outline(part):
     """(body pixels, outline pixels, outline colours) of a figure part, None when it shows no outline or is too thin or too
     unclear to tell (nexclash/figsplit.py)."""
@@ -993,7 +1009,8 @@ def _own_line(shot, part, sp):
     looks so on a background of its own colour. The picture, not the ink bits: a line can be paper."""
     from nexclash import figsplit
     pic = shot.get('before_pic') if comparable(shot) else None
-    line = [p for p in (sp.line or [p for p, k in figsplit.depth(part).items() if k == 1]) if _on(p)]
+    front = shot.get('layer') or part                            # not where another figure hides it
+    line = [p for p in (sp.line or [p for p, k in figsplit.depth(part).items() if k == 1]) if _on(p) and front.get(p) == part[p]]
     if pic is None or not line:
         return False
     std = _std()
@@ -1018,7 +1035,7 @@ def own_lines(shots):
     from nexclash import figlog, figsplit
     out = set()
     for s in shots:
-        for part in _front_parts(s.get('layer') or {}):
+        for part in _whole_parts(s.get('layer') or {}):
             sp = figsplit.split(part)
             if sp.kind in ('outline', 'unsure') and _own_line(s, part, sp):
                 out.add(figlog.art(part))
@@ -1036,8 +1053,8 @@ def outline_problems(layer, shot=None, own=None):
     own = own_lines([shot] if shot else ()) if own is None else own
     out, found, who = {}, _Found(), getattr(layer, 'who', {})
     found.splits = []
-    for part in _front_parts(layer):
-        ink = original_ink(shot, part) if shot and comparable(shot) else None
+    for part in _whole_parts(layer):
+        ink = original_ink(shot, [p for p in part if layer.get(p) == part[p]]) if shot and comparable(shot) else None
         if ink is not None:
             d = figsplit.depth(part)
             if len(ink) < INK_LEAST or sum(1 for p in ink if d[p] == 1) > ON_EDGE * len(ink):
@@ -1151,25 +1168,57 @@ def attribute_squares(shots):
 FILLED_MIN = 4               # sprite pixels over one figure's holes and gaps, beyond its 1-pixel surround, before item h fails
 SAME_PICTURE = 0.9           # share of a sprite's pixels in the ink's colour that are the original's ink there, and the other way
 DITHER = 0.1                 # share of a figure's ink with no ink beside it: more is a dithered body, whose paper is no gap
+IN_PLACE = 0.9               # share of the original's figure ink that lies on the sprite's ink colours: the same place and pose
+SHIFT = 3                    # pixels a figure out of step is looked for each way
 MASKED_MIN = 3               # scenery pixels in a gap the original must hide before its mask is known to blank that gap
 MASKED_SHOWN = 0.2           # ... and the share of the gap's scenery pixels it may still show there
+
+
+def _ink_side(layer, part, mine, line=()):
+    """A sprite's pixels in its ink colours: those most of whose pixels, the outline (line) left out, are the original's ink (mine);
+    with none, a sprite of one colour (a gap filled in its own ink colour); with more, another picture: nothing."""
+    n, hit = {}, {}
+    for p in part:
+        if p not in line:
+            n[layer[p]] = n.get(layer[p], 0) + 1
+            hit[layer[p]] = hit.get(layer[p], 0) + (p in mine)
+    inks = {c for c in n if 2 * hit[c] >= n[c]} or (set(n) if len(n) == 1 else set())
+    return {p for p in part if layer[p] in inks and p not in line}
+
+
+def _in_place(layer, part, mine, line=()):
+    """Is the ink the original's figure at the sprite's own place, in its pose? The ink lies on the sprite's ink (_ink_side()) or its
+    line, what the sprite leaves open inside itself aside (ink off the sprite may be scenery where all the sprite's ink is covered),
+    and no step of up to SHIFT pixels lays it better. A gap filled in any colour changes none of it; a moment out of step does."""
+    body = _ink_side(layer, part, mine, line)
+    if not body:
+        return False
+    lies = len(mine & body)
+    on = len(mine & (body | set(line)))
+    if on < IN_PLACE * len(mine - _holes(dict.fromkeys(part), dict.fromkeys(part))) and (
+            on < IN_PLACE * len(mine.intersection(part)) or lies < max(INK_LEAST, IN_PLACE * len(body))):
+        return False
+    return not any(len({(x + i, y + j) for x, y in mine} & body) > lies + 1 for i in range(-SHIFT, SHIFT + 1) for j in range(-SHIFT, SHIFT + 1))
 
 
 def _figure_ink(shot, part, others=()):
     """The ink of the original's own figure in a sprite figure's box, the original's screen against scenery with no figure in it:
     1 the build's own screen, where the build draws the figure as a sprite only; 2 with the figure still on that screen:
     another moment of the same room with no sprite in the box; 3 plain paper, where neither screen has ink in or round the box
-    outside the figure. 2 and 3 count only where the sprite is the same picture in the same place (its pixels in the ink's
-    colour are the ink's: SAME_PICTURE). -> (ink pixels, that screen or None for plain paper) or None: the figure cannot be told."""
+    outside the figure. Only where the sprite is the same picture in the same place: 1 _in_place(), 2 and 3 also its pixels in the
+    ink's colour are the ink's (SAME_PICTURE). -> (ink pixels, that screen or None for plain paper) or None: the figure cannot be
+    told, or the original's stands elsewhere or in another pose."""
     before, after = shot['before_scr'], shot['after_scr']
     x0, x1, y0, y1 = min(p[0] for p in part), max(p[0] for p in part), min(p[1] for p in part), max(p[1] for p in part)
     box = [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
     ink = lambda scr: {p for p in box if _bit(before, *p) and not (scr is not None and _bit(scr, *p))}
     layer = shot['layer']
+    cut = split_outline({p: layer[p] for p in part})
+    line = cut[1] if cut else ()
 
     def figure(scr, sure):
         """The figure's ink against this scenery, with its ink over scenery ink by the colour the sprite has there; None when too
-        little, or (sure) when the sprite is another picture or stands elsewhere."""
+        little, or when the sprite is another picture or stands elsewhere (sure: there may be scenery in it)."""
         mine, n = ink(scr), {}
         if len(mine) < INK_LEAST:
             return None
@@ -1178,6 +1227,8 @@ def _figure_ink(shot, part, others=()):
         top = max(n, key=n.get)
         if sure and (top is None or n[top] < SAME_PICTURE * len(mine) or n[top] < SAME_PICTURE * sum(
                 1 for p in part if layer[p] == top and not (scr is not None and _bit(scr, *p)))):
+            return None
+        if not _in_place(layer, part, mine, line):
             return None
         return mine | {p for p in part if top is not None and layer[p] == top and _bit(before, *p)}
     mine = figure(after, False)
@@ -1229,20 +1280,22 @@ def _settled(region, ink, lines):
 class Gaps(_Found):
     """filled_holes(): the figures with a gap filled in; .why, .first by figure; .judged / .left: figures judged, and not;
     .see: every pixel a judged figure's gaps hold; .blank: [(figure, first pixel)] the original's own mask blanks a gap there;
-    .notes: {NAME: 'hole' | 'body'} the notes' lines that settled one; .open: [(NAME, first pixel)] one they
+    .same / .away: [pixels] the figures judged, and those left; .doubt: [(figure's pixels, box in it)] a closed plain region, filled in or left
+    open, which the shape alone does not call body or hole; .notes: {NAME: 'hole' | 'body'} the notes' lines that settled one; .open: [(NAME, first pixel)] one they
     call body, left open; .paper: figures with such a gap filled in the paper's own colour (.sampled: in two papers' colours, each its cell's)."""
     def __init__(self):
         _Found.__init__(self)
         self.first, self.judged, self.left, self.see, self.blank, self.paper, self.sampled = {}, 0, 0, set(), [], [], []
-        self.notes, self.open = {}, []
+        self.notes, self.open, self.same, self.away, self.doubt = {}, [], [], [], []
 
 
 def filled_holes(shot, others=(), lines=()):
     """Figures whose sprite fills a gap of the figure (owner, 2026-12-22: "The area between the legs should be see through!
     it's a person."): solid means the figure's body, not its box and not every paper pixel inside its outline. Per sprite
     figure (4-connected sprite pixels, 9 or more) with the original's figure known (_figure_ink(); .left counts the others: not
-    judged, never a pass). nexclash/figmask.body_masks() gives that figure's holes and gaps (the holes with a doubt recorded are
-    left out: never a fault on a guess). A fault is FILLED_MIN or more sprite pixels over them, more than a pixel from the
+    judged, never a pass). nexclash/figmask.body_masks() gives that figure's holes and gaps. A hole with a doubt recorded (a closed
+    plain region: a shirt or a ring) is a fault only where the original shows the scenery's ink through it and masks its figures
+    (one that XORs shows it through a solid body too). A fault is FILLED_MIN or more sprite pixels over them, more than a pixel from the
     figure's ink (a 1-pixel surround or outline is allowed), where the build's picture differs from the original's.
     A gap the original's own mask blanks (it hides the scenery's ink there) may be open or filled in a fixed colour: both are
     right, but a fill that takes the colour of the cell behind is not (.sampled: two such colours in one figure; one alone
@@ -1263,12 +1316,15 @@ def filled_holes(shot, others=(), lines=()):
         got = _figure_ink(shot, on, others)
         if got is None:
             out.left += 1
+            out.away.append(on)
             continue
         out.judged += 1
+        out.same.append(on)
         fig, scenery = got
         x0, x1, y0, y1 = min(p[0] for p in on), max(p[0] for p in on), min(p[1] for p in on), max(p[1] for p in on)
         m = figmask.body_masks([(x1 - x0 + 1, y1 - y0 + 1, {(x - x0, y - y0) for x, y in fig})])[0]
         gaps, body = m.see_through(sure=True), set(m.body)
+        doubt = [r - gaps for r in m.holes if not r <= gaps]
         if lines:
             box = {(x, y) for x in range(m.w) for y in range(m.h)}
             for region in _parts(dict.fromkeys(box - m.ink)):
@@ -1278,11 +1334,14 @@ def filled_holes(shot, others=(), lines=()):
                     bare = [(x + x0, y + y0) for x, y in region if (x + x0, y + y0) not in layer]
                     if said[1] == 'body' and len(bare) >= FILLED_MIN:
                         out.open.append((said[0], min(bare)))
+                    doubt = [r for r in doubt if not r & set(region)]
                     gaps, body = (gaps | set(region), body - set(region)) if said[1] == 'hole' else (gaps - set(region), body | set(region))
         near = {(x + dx, y + dy) for x, y in body for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
-        out.see |= {(x + x0, y + y0) for x, y in gaps}
+        out.see |= {(x + x0, y + y0) for x, y in gaps.union(*doubt)}
         bad, papers = [], {}
-        for region in _parts(dict.fromkeys(gaps)):
+        hidden = {(x + x0, y + y0) for x, y in gaps.union(*doubt)}
+        xor = scenery is not None and sum(_bit(scenery, *p) and not _bit(before, *p) and p not in hidden for p in _ink_side(layer, on, fig)) >= MASKED_MIN
+        for region in _parts(dict.fromkeys(gaps)) + [sorted(r) for r in doubt]:
             here = [(x + x0, y + y0) for x, y in region]
             scen = [(x + x0, y + y0) for x, y in region if (x, y) not in near]
             scen = [p for p in scen if scenery is not None and _bit(scenery, *p)]
@@ -1292,6 +1351,9 @@ def filled_holes(shot, others=(), lines=()):
                 for p in fill:
                     c = colour_class(tuple(layer[p]))
                     papers.setdefault(c if c == _paper(after, *p) else None, []).append(p)
+            elif any(region[0] in r for r in doubt) and (xor or len(scen) < MASKED_MIN or sum(_bit(before, *p) for p in scen) < (1 - MASKED_SHOWN) * len(scen)):
+                if sum((x, y) not in near for x, y in region) >= FILLED_MIN:
+                    out.doubt.append((on, (min(p[0] for p in region), min(p[1] for p in region), max(p[0] for p in region), max(p[1] for p in region))))
             elif scenery is after or len(scen) >= MASKED_MIN or (scenery is None and m.gaps.intersection(region)):     # else a guess
                 bad += [p for p in fill if a is None or b is None or o(a, p) != o(b, p)]
         own = {c: ps for c, ps in papers.items() if len(ps) >= FILLED_MIN}
@@ -1422,13 +1484,13 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
                           'sprite pixels' % (k['frame'], _at(k), ', '.join(map(str, NO_SPRITE_DEFAULTS)), len(k['layer'])))
     elif shots and not no_sprites and not any(s['layer'] for s in shots):
         items['c'].append('the sprite build showed no sprite at any moment')
-    rims, gaps_judged, gaps_left = _Rims(), 0, 0
+    rims, gaps_judged, gaps_left, holes_seen, holes_left, doubts = _Rims(), 0, 0, set(), {}, {}
     own = own_lines(shots)
     mask_lines, unread = figure_mask_setting(notes_text)
     items['h'] += unread
     settled, bare, used = {}, [], set()
     kept, words, kwhy = colours_kept_setting(notes_text)
-    from nexclash import looksbs, playercolour
+    from nexclash import figlog, looksbs, playercolour
     pick = playercolour.wanted(playercolour.setting(notes_text)[0])
     chosen = looksbs.STD[pick[0] + 8 * pick[1]] if pick else None
     if kwhy:
@@ -1470,6 +1532,16 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
                                  % ((s['frame'], at) + fh.open[0]))
         gaps_judged, gaps_left = gaps_judged + fh.judged, gaps_left + fh.left
         hc = original_figure_holes(s, h) - fh.see if not see_through else ()     # a gap the original's mask blanks may stay open
+        inside = lambda on, p: min(q[0] for q in on) <= p[0] <= max(q[0] for q in on) and min(q[1] for q in on) <= p[1] <= max(q[1] for q in on)     # noqa: E731
+        holes_seen |= {figlog.art({p: s['layer'][p] for p in on}) for on in fh.same}
+        for on in fh.away:                       # the original's figure is not known to stand there: its place or pose may differ
+            out_ = {p for p in hc if inside(on, p) and not any(inside(t, p) for t in fh.same)}
+            if out_:
+                holes_left.setdefault(figlog.art({p: s['layer'][p] for p in on}), 'frame %d%s: %d open pixel(s) at %s' % (s['frame'], at, len(out_), min(out_)))
+                hc = hc - out_
+        for on, where in fh.doubt:
+            doubts.setdefault(figlog.art({p: s['layer'][p] for p in on}), 'frame %d%s: the figure at %s, %d,%d-%d,%d in it: '
+                              '`- Figure mask: NAME frame all %d,%d-%d,%d hole|body: <evidence>` settles it' % ((s['frame'], at, min(on)) + where * 2))
         if hc:
             items['c'].append('frame %d%s: %d see-through pixels inside a figure\'s mask where the original draws its figure (first '
                               'at %s): sprites are solid inside the mask unless the game is set see-through from the original\'s '
@@ -1493,7 +1565,8 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         if fh:
             items['h'].append('frame %d%s: %d figure(s) with a gap filled in (first at %s: %d sprite pixels over background the '
                               'original shows inside the figure\'s outline, from %s): solid is the figure\'s body, the gaps between '
-                              'legs, under arms and inside rings show the scenery (nexclash/figmask.py)'
+                              'legs, under arms and inside rings show the scenery (nexclash/figmask.py; part of the body after all: '
+                              '`- Figure mask: NAME frame N X0,Y0-X1,Y1 body: <evidence>`)'
                               % (s['frame'], at, len(fh), fh[0], fh.why[fh[0]], fh.first[fh[0]]))
         d = depth_problem(s['before_scr'], s['layer'], after_scr=s.get('after_scr'))
         if d:
@@ -1527,6 +1600,10 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
                 'the outline\'s shape: no figure shows it clearly (%s)' % (rims.why or 'every figure is too thin'))
         elif untold:
             notes.append('outlines: %d figure(s) judged, %d not (%s)' % (told, untold, rims.why))
+        holes_left = [t for k, t in holes_left.items() if k not in holes_seen]
+        if holes_left:
+            items.unsure['c'] = '; '.join(x for x in (items.unsure.get('c'), 'holes in %d figure(s) the original never shows in the same place and pose (%s)'
+                                                      % (len(holes_left), holes_left[0])) if x)
         if settled:
             notes.append('gaps settled by the notes\' `- Figure mask:` lines (matched by size and place: check the pictures): %s'
                          % ', '.join('%s %s' % kv for kv in sorted(settled.items())))
@@ -1536,6 +1613,9 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
                                                % gaps_left if gaps_left else 'no comparable moment with a sprite'))
         elif gaps_left:
             notes.append('gaps: %d figure(s) judged, %d not (the original\'s figure could not be told from its scenery)' % (gaps_judged, gaps_left))
+        if doubts:
+            items.unsure['h'] = '; '.join(x for x in (items.unsure.get('h'), '%d figure(s) with a closed plain region, body or hole? Look (%s)'
+                                                      % (len(doubts), next(iter(doubts.values())))) if x)
         faults, said, not_judged = figure_colour_faults(shots, game_colours)
         items['f'] += faults
         notes += ['figure colours: ' + t for t in said]
@@ -3084,7 +3164,12 @@ def selfcheck():
     inked = bytearray(yel)
     for x_, y_ in gap:
         inked[((y_ & 0xC0) << 5) | ((y_ & 7) << 8) | ((y_ & 0x38) << 2) | (x_ >> 3)] |= 0x80 >> (x_ & 7)
-    fist = dict(shot, before_scr=yel, before_pic=looksbs.ula_picture(yel), after_scr=yel, layer=man,
+    drawn_ = bytearray(yel)
+    for x_, y_ in man:
+        setbit(drawn_, x_, y_, 1)
+        setbit(inked, x_, y_, 1)
+    drawn_ = bytes(drawn_)
+    fist = dict(shot, before_scr=drawn_, before_pic=looksbs.ula_picture(drawn_), after_scr=yel, layer=man,
                 after_pic=looksbs.draw_layer(looksbs.ula_picture(yel), man))
     ink_ = dict(fist, before_scr=bytes(inked), before_pic=looksbs.ula_picture(bytes(inked)))
     fc = lambda sh: [x for x in judge_items([sh], 1.0, a)[0]['c'] if 'see-through pixels inside' in x]
@@ -3133,6 +3218,57 @@ def selfcheck():
     want(not hf(good_h) and hf(filled_h) and ' 16 sprite pixels' in hf(filled_h)[0] and not hf(unseen)
          and not hf(hshot_(ring1 | legs, orig)) and not judge_items([filled_h], 1.0, a, see_through=True)[0]['h'],
          'item h (a filled gap) judged wrong: good %r, filled %r, unseen %r' % (hf(good_h), hf(filled_h), hf(unseen)))
+    # h and c only where the original shows the same picture in the same place: a right build 1 or 2 pixels out of step, or in
+    # another pose, is not judged (never a fault); in step its filled gap still fails, and so does a hole in its body
+    def drawn_as(sh_, pts_):
+        b_ = bytearray(wall)
+        for p_ in pts_ | {(x + i, y + j) for x, y in pts_ for i in (-1, 0, 1) for j in (-1, 0, 1)}:
+            setbit(b_, p_[0], p_[1], p_ in pts_)
+        return dict(sh_, before_scr=bytes(b_), before_pic=looksbs.ula_picture(bytes(b_)))
+    shut = {(x, y) for x in range(60, 72) for y in range(60, 78) if y < 68 or 63 <= x < 69}
+    off = [judge_items([drawn_as(good_h, w_)], 1.0, a)[0] for w_ in [{(x + d_, y) for x, y in walker} for d_ in (0, 1, 2, 3)] + [shut]]
+    want([(len(x['h']), 'h' in x.unsure) for x in off] == [(0, False)] + [(0, True)] * 4 and hf(drawn_as(filled_h, walker))
+         and not hf(drawn_as(filled_h, {(x + 2, y) for x, y in walker})), 'item h with the original out of step: %r' % [(x['h'], x.unsure) for x in off])
+    loop_ = {(x, y) for x in range(60, 74) for y in range(60, 74) if not (64 <= x < 70 and 64 <= y < 70)}
+    nick = {(61, 61), (62, 61), (61, 62)}
+    open_ = lambda body_, at_: (lambda lay: judge_items([drawn_as(dict(shot, after_scr=wall, layer=lay, after_pic=looksbs.draw_layer(  # noqa: E731
+        looksbs.ula_picture(wall), lay)), at_)], 1.0, a)[0])({p_: (0, 0, 0) for p_ in body_})
+    got = [open_(loop_, loop_), open_(loop_, {(x + 3, y) for x, y in loop_}), open_(loop_ - nick, loop_)]
+    got = [(sum('see-through' in t for t in g_['c']), 'the same place and pose' in g_.unsure.get('c', '')) for g_ in got]
+    want(got == [(0, False), (0, True), (1, False)], 'item c with the original out of step: %r' % got)
+    # a closed plain region (a shirt, a ring): body or hole is asked, filled in or left open; a `- Figure mask:` line settles it,
+    # and so does the scenery the original shows through it
+    shirt = {(x, y) for x in range(60, 76) for y in range(60, 80)} - {(x, y) for x in range(64, 72) for y in range(66, 74)}
+    inner_ = {(x, y) for x in range(64, 72) for y in range(66, 74)}
+
+    def panel(fill_, line_='', scenery_=plainscr):
+        b_ = bytearray(scenery_)
+        for x, y in shirt | {(x + i, y + j) for x, y in shirt for i in (-1, 0, 1) for j in (-1, 0, 1)} - inner_:
+            setbit(b_, x, y, (x, y) in shirt)
+        lay = {**{p_: (0, 0, 0) for p_ in shirt}, **{p_: (0, 205, 205) for p_ in inner_ if fill_}}
+        it = judge_items([dict(shot, before_scr=bytes(b_), before_pic=looksbs.ula_picture(bytes(b_)), after_scr=scenery_, layer=lay, after_pic=looksbs.
+                               draw_layer(looksbs.ula_picture(scenery_), lay))], 1.0, a, notes_text=line_)[0]
+        return ('F' if it['h'] else '-') + ('?' if 'body or hole' in it.unsure.get('h', '') and '- Figure mask: NAME frame all 4,6-11,13 hole|body:' in it.unsure['h'] else '-')
+    says = '- Figure mask: hero frame all 4,6-11,13 %s: its picture\n'
+    got = [panel(1), panel(0), panel(1, says % 'body'), panel(1, says % 'hole'), panel(0, says % 'hole'), panel(1, '', wall), panel(0, '', wall)]
+    want(got == ['-?', '-?', '--', 'F-', '--', 'F-', '--'], 'a closed plain region: %r' % got)
+    # two right figures, each with its outline, one partly behind the other: no fault at any distance; a diagonal outline behind is one
+    n4_ = lambda b_, rim_, col_: {**{p_: (0, 0, 0) for p_ in {(x + i, y + j) for x, y in b_ for i, j in rim_} - b_}, **{p_: col_ for p_ in b_}}     # noqa: E731
+    cross_ = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+    round_ = {(x, y) for x in range(12) for y in range(14) if (x in (0, 11)) + (y in (0, 13)) < 2}
+
+    def couple(dx, dy, rim_):
+        lay = Layer()
+        for n_, (ox, oy, r_, c_) in enumerate(((80, 60, rim_, (205, 205, 0)), (80 + dx, 60 + dy, cross_, (0, 205, 205)))):
+            lay.box[n_] = (ox - 1, oy - 1)
+            for p_, k_ in n4_({(ox + x, oy + y) for x, y in round_}, r_, c_).items():
+                if p_ in lay:
+                    lay.under.setdefault(p_, []).append(lay[p_])
+                lay[p_] = k_
+                lay.who.setdefault(p_, []).append(n_)
+        return [k_ for k_, _, _ in outline_problems(lay)]
+    got = [(dx, dy, couple(dx, dy, cross_)) for dx in range(0, 15) for dy in (0, 3, 4, 8) if couple(dx, dy, cross_)]
+    want(not got and 'diagonal' in couple(6, 6, cross_ + [(1, 1), (-1, -1), (1, -1), (-1, 1)]), 'two outlined figures that overlap: %r' % got)
     # d: two overlapping figures; the original shows the later one (its paper over 14-17) in front of the back one's ink
     deep = bytearray(_inked(bytes(6144) + bytes([0x38]) * 768, 1, 1, 2, 2))
     front = {(x, y) for x in range(14, 18) for y in range(14, 18)}

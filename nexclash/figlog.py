@@ -11,7 +11,8 @@ uploaded anew each frame), so two kinds of evidence are kept apart from it:
 FigureLog.add(frame, sprites) takes the shown sprites of a frame; .verdict(by_type) -> (faults, notes).
 A fault, one figure in two colours:
 - one art in two colours in one track; or in two tracks that are never on screen together (the same figure met again);
-- in one track, poses that look alike (LIKE of their pixels) going from one colour to another and back, or through three.
+- in one track, poses that look alike (LIKE of their pixels) going from one colour to another and back, or through three; a
+  painted figure that keeps PAINTED of itself in the same colours has turned.
 A note, not a fault (the evidence allows an honest build):
 - one art in two colours on screen together, no track changing: two figure types that share their art, each in its own;
 - one art in two colours, changing only while the figure stands still: the game's own flash, or its cell repainted;
@@ -25,6 +26,7 @@ LOST = 8             # frames a figure may be gone (a flicker, a hidden frame) b
 HOLD = 2             # frames in a row a view must be shown to count
 LIKE = 0.5           # share of the pixels of two poses together that both have, for poses of one figure
 MAIN = 0.1           # share of a figure's pixels a colour needs to be one of its main colours
+PAINTED = 0.5        # share of both poses in colours they have in common, black aside, for one painted figure that turns
 FEW = 3              # main colours at most for the pose test: a many-coloured figure shows others as it turns
 LEAST = 16           # pixels a figure needs (bullets and dots are not judged)
 KEEP = 4             # faults or notes of one kind listed
@@ -91,12 +93,15 @@ class View(object):
         self.shape, self.art = frozenset(pixels), art(pixels)
         self.colours = frozenset(n)
         self.main = frozenset(c for c in n if n[c] >= MAIN * len(body))
+        self.count = n
         self.plain = len(set(pixels.values())) == 1 and len(pixels) == (max(p[0] for p in pixels) - min(p[0] for p in pixels) + 1) * (
             max(p[1] for p in pixels) - min(p[1] for p in pixels) + 1)
 
     def other(self, v):
-        """Each of the two has a main colour the other does not show at all."""
-        return bool(self.main - v.colours and v.main - self.colours)
+        """Each of the two has a main colour the other does not show at all, and is not one painted figure seen from another side: a
+        blue suit with a face, then with a pack. Black lines, or a face on clothes that change, do not make it one."""
+        same = lambda w: sum(w.count[c] for c in self.colours & v.colours if any(c)) >= PAINTED * sum(w.count.values())     # noqa: E731
+        return bool(self.main - v.colours and v.main - self.colours) and not (same(self) and same(v))
 
 
 class _Track(object):
@@ -300,6 +305,17 @@ def selfcheck():
     for f in range(40):
         log.add(f, [(0, f, 50, f // 4 % 2, face if f // 4 % 2 else img(apart, W))])
     want(log.verdict() == ([], []), 'a pose that shows one more colour: %r' % (log.verdict(),))
+    # a painted figure that turns, its suit blue from both sides: no change; a face or black lines kept while the clothes change are
+    def part(rows, col, top_, low):
+        return {p: top_ if p[1] < low else col for p in img(rows, col)}
+    B, S = (0, 0, 205), (205, 0, 205)
+    turns = []
+    for a_, b_ in (((B, S, 5), (B, G, 5)), ((Y, W, 4), (C, W, 4)), ((Y, K, 8), (C, K, 8))):
+        log = FigureLog()
+        for f in range(80):
+            log.add(f, [(0, f, 50, f // 16 % 2, part(near, *b_) if f // 16 % 2 else part(apart, *a_))])
+        turns.append(len(log.verdict()[0]))
+    want(turns == [0, 1, 1], 'a painted figure that turns, clothes that change under one face, and between black lines: faults %r' % turns)
     # one change of one art-alike pose, one way: a note
     want(v([[(0, 50, 50, apart if f < 20 else near, Y if f < 20 else C)] for f in range(40)]) == (0, 1), 'one change: not a note')
     want(art(img(apart, Y)) == art({(30 - x, y): C for x, y in img(apart, Y)}) != art(img(near, Y)), 'art: mirror or colour counted')
