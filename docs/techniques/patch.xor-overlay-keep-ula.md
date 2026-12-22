@@ -34,7 +34,7 @@ as the original shows (A1 `See-through: yes: <evidence>`). Not when figures go b
 
 **Assumptions.** Figure pixels change only by their own plots, or every other writer is hooked.
 
-**Validation gap.** Fireman OPUS, Cauldron, Dingo (XOR); Yie Ar Kung-Fu, Darkman (masked), Thrust (OR line art).
+**Validation gap.** Fireman OPUS, Cauldron, Dingo (XOR); Yie Ar Kung-Fu, Darkman (masked).
 
 ## Recognise
 - XOR figures logic may read, wanted in front (Fireman).
