@@ -1,0 +1,325 @@
+{
+ "game": "batman_the_caped_crusader",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "main.loop",
+   "addr": "0xB56F",
+   "bytes": "cdc89dcdb89ccde3b3",
+   "mask": "ffffffffffffffffff",
+   "note": "CALL 0x9DC8 / CALL 0x9CB8 / CALL 0xB3E3: one pass every 3 frames. Not patched"
+  },
+  {
+   "name": "local.figures.call",
+   "addr": "0xB57F",
+   "bytes": "cd39a6cd74a8",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xA639 (the three figures) / CALL 0xA874 (the door frame), after the panel copy. The pace pass. Not patched"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xA65B",
+   "bytes": "3c28ea2690cd",
+   "mask": "ffffffffffff",
+   "note": "one figure: INC A / JR Z (absent: the game's own wait) / LD H,0x90 / CALL 0xA628. Not patched: its cutting and its stores switched on and off run as before"
+  },
+  {
+   "name": "local.fig.wide",
+   "addr": "0xA6BA",
+   "bytes": "3a348e8257cda3e559",
+   "mask": "ffffffffffffffffff",
+   "note": "LD A,(0x8E34) / ADD A,D / LD D,A / CALL 0xE5A3: past the cutting, before the drawing. E = screen x, D = record y, BC = graphic, AF' = flags. Patched: JP e_fig (3 bytes)"
+  },
+  {
+   "name": "local.fig.narrow",
+   "addr": "0xA78C",
+   "bytes": "2a338e7d835f7c82",
+   "mask": "ffffffffffffffff",
+   "note": "LD HL,(0x8E33) / LD A,L / ADD A,E / LD E,A ...: the same place for the climbing pictures (3 bytes a line). Patched: JP e_nar (3 bytes)"
+  },
+  {
+   "name": "local.fig.source",
+   "addr": "0xA5E3",
+   "bytes": "d1ed5ffaf0a5dd7500",
+   "mask": "ffffffffffffffffff",
+   "note": "POP DE / LD A,R / JP M ...: HL = the graphic before it is mirrored into a buffer, IX = the record. Patched: JP e_src (3 bytes)"
+  },
+  {
+   "name": "local.bat.draw",
+   "addr": "0xA44E",
+   "bytes": "ed73fe92f9eb0847",
+   "mask": "ffffffffffffffff",
+   "note": "LD (nn),SP / LD SP,HL / EX DE,HL ...: the batarang; HL = graphic, DE = screen address. Patched: JP e_bat (3 bytes)"
+  },
+  {
+   "name": "local.small.draw",
+   "addr": "0xA869",
+   "bytes": "ed73fe92f9eb0606",
+   "mask": "ffffffffffffffff",
+   "note": "LD (nn),SP / LD SP,HL / EX DE,HL / LD B,6: the small ground figures; HL = graphic, DE = screen address. Patched: JP e_small (3 bytes)"
+  },
+  {
+   "name": "local.commit",
+   "addr": "0xB58E",
+   "bytes": "cdbdaacd77b4",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xAABD (the items, the last drawing of a pass) / CALL 0xB477. Patched: JP e_show (3 bytes)"
+  },
+  {
+   "name": "local.commit.after",
+   "kind": "value",
+   "value": "0xB591",
+   "note": "the instruction after it: e_show returns here"
+  },
+  {
+   "name": "local.items",
+   "addr": "0xAABD",
+   "bytes": "3a0f90b7f2c9aa3a0390b7c8",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "draws the panel's items (two cells each, black paper or red by turns). Not patched; e_show calls it"
+  },
+  {
+   "name": "local.panel.old",
+   "addr": "0xAE52",
+   "bytes": "f321008001000e",
+   "mask": "ffffffffffffff",
+   "note": "DI / LD HL,0x8000 / LD BC,0x0E00: the finished panel turns to hatching. Patched: JP e_old (3 bytes of the first 4)"
+  },
+  {
+   "name": "local.fade",
+   "addr": "0xAFD3",
+   "bytes": "fb32f9af320cb0",
+   "mask": "ffffffffffffff",
+   "note": "EI / LD (0xAFF9),A / LD (0xB00C),A: every screen change starts with this fade (new panel, status screen, cards). Patched: JP e_fade (3 bytes of the first 4)"
+  },
+  {
+   "name": "local.fade.operand",
+   "kind": "value",
+   "value": "0xAFF9",
+   "note": "the operand that store fills"
+  },
+  {
+   "name": "local.end",
+   "addr": "0xB5D0",
+   "bytes": "d3fe320990cd929c",
+   "mask": "ffffffffffffffff",
+   "note": "OUT (0xFE),A / LD (0x9009),A / CALL 0x9C92: the end of a game. Patched: JP e_end (3 bytes of the first 5)"
+  },
+  {
+   "name": "local.sound",
+   "kind": "value",
+   "value": "0x9009",
+   "note": "the sound number that store clears"
+  },
+  {
+   "name": "local.message",
+   "addr": "0xAEF1",
+   "bytes": "210608111910cdb9a9",
+   "mask": "ffffffffffffffffff",
+   "note": "LD HL,0x0806 / LD DE,0x1019 / CALL 0xA9B9: the message box \"you now have the ...\" (cells 6-25, rows 8-16). Patched: JP e_msg (3 bytes)"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0xA7B0",
+   "bytes": "772dd17ea3",
+   "mask": "ffffffffff",
+   "note": "LD (HL),A / DEC L / POP DE / LD A,(HL) / AND E: a store of the shared 3-byte drawer. Not patched"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0x93F4",
+   "bytes": "fbf53effed4ff1ed4d",
+   "mask": "ffffffffffffffffff",
+   "note": "EI / PUSH AF / LD A,255 / LD R,A / POP AF / RETI: R bit 7 tells the game the frame has come. Not patched"
+  },
+  {
+   "name": "local.ret.slot1",
+   "kind": "value",
+   "value": "0xA63E",
+   "note": "return address of the first figure (Batman)"
+  },
+  {
+   "name": "local.ret.slot2",
+   "kind": "value",
+   "value": "0xA656",
+   "note": "return address of the second figure"
+  },
+  {
+   "name": "local.ret.slot3",
+   "kind": "value",
+   "value": "0xB582",
+   "note": "return address of the third figure (0xA65B is entered by falling through)"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0x9044",
+   "note": "the records of the three figures, 5 bytes each: graphic, x, y, flags (bit 7 mirrored, bit 6 narrow, 0-5 pairs of lines)"
+  },
+  {
+   "name": "local.objects",
+   "kind": "value",
+   "value": "0x9013",
+   "note": "the three objects, 6 bytes apart: x, y, picture number"
+  },
+  {
+   "name": "local.sp.save",
+   "kind": "value",
+   "value": "0x92FE",
+   "note": "where every drawer saves SP"
+  },
+  {
+   "name": "local.panel.x",
+   "kind": "value",
+   "value": "0x8E33",
+   "note": "the panel on the screen: x, y (0x8E34), width (0x8E35), height (0x8E36)"
+  },
+  {
+   "name": "local.door.flag",
+   "kind": "value",
+   "value": "0x900F",
+   "note": "bit 5: this panel has a door frame; bit 7: items hidden in the dark"
+  },
+  {
+   "name": "local.door.x",
+   "kind": "value",
+   "value": "0x92FC",
+   "note": "the door frame's x in the panel"
+  },
+  {
+   "name": "local.floor.y",
+   "kind": "value",
+   "value": "0x900E",
+   "note": "the floor line in the panel"
+  },
+  {
+   "name": "local.items.table",
+   "kind": "value",
+   "value": "0x902C",
+   "note": "4 items on the floor: number (bit 7 = none), x, y"
+  },
+  {
+   "name": "local.items.light",
+   "kind": "value",
+   "value": "0x9003",
+   "note": "0 with 0x900F bit 7 set: the dark room, no items drawn"
+  },
+  {
+   "name": "local.tick",
+   "kind": "value",
+   "value": "0x900B",
+   "note": "counts passes; bit 1 is the items' black or red paper"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0x8F00",
+   "bytes": "000000bc189c000000bc989c000000c81886000080c99886",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the picture table, 6 bytes a picture: dx, dy, graphic base, flags, offset list. Not patched",
+   "kind": "data"
+  },
+  {
+   "name": "local.gfx.offsets",
+   "kind": "value",
+   "value": "0x9000",
+   "note": "the page of the offset lists (8 words a list)"
+  },
+  {
+   "name": "local.climb.pictures",
+   "addr": "0xD7C0",
+   "bytes": "ff00ff00bf001f40ff00ff00ff00f800",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the 4 climbing pictures, 288 bytes apart (pictures 26 and 27 point to one of them by turns). Not patched",
+   "bank": 0,
+   "kind": "data"
+  },
+  {
+   "name": "local.bat.pictures",
+   "addr": "0xDC40",
+   "bytes": "f100ff00ff00e00ef0077f007f00e00f",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the 4 batarang pictures, 32 bytes apart. Not patched",
+   "bank": 0,
+   "kind": "data"
+  },
+  {
+   "name": "local.small.pictures",
+   "addr": "0xE840",
+   "bytes": "ff00ff00ff007f00ff00fc00f8036200",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the 8 pictures of the small ground figures, 72 bytes apart. Not patched",
+   "bank": 0,
+   "kind": "data"
+  },
+  {
+   "name": "local.item.pictures",
+   "addr": "0xDEF2",
+   "bytes": "80007bb216d4145896d473b6000080014606",
+   "mask": "ffffffffffffffffffffffffffffffffffff",
+   "note": "the item pictures, 18 bytes each: 8 lines of 2 bytes, 2 attributes. Not patched",
+   "bank": 0,
+   "kind": "data"
+  },
+  {
+   "name": "local.door.pictures",
+   "addr": "0xE22E",
+   "bytes": "000000fcff3f7ffffefeff7f7ffffe1e007879ff9e5e007a",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the door frame: 4 pairs of lines, then the post bytes at 0xA8AB. Not patched",
+   "bank": 0,
+   "kind": "data"
+  },
+  {
+   "name": "local.door.posts",
+   "addr": "0xA8AB",
+   "bytes": "117a5e0e05",
+   "mask": "ffffffffff",
+   "note": "LD DE,0x5E7A / LD C,5: the bytes of the posts. Not patched"
+  },
+  {
+   "name": "local.figures.make",
+   "addr": "0xA581",
+   "bytes": "3a3a8e3d470e061180",
+   "mask": "ffffffffffffffffff",
+   "note": "LD A,(0x8E3A) / DEC A / LD B,A / LD C,6: makes the figures' records from the objects, once a pass. Not patched; the unit cases call it"
+  },
+  {
+   "name": "local.figures.count",
+   "kind": "value",
+   "value": "0x8E3A",
+   "note": "one more than the objects made into records"
+  },
+  {
+   "name": "local.pair.flag",
+   "kind": "value",
+   "value": "0x8E47",
+   "note": "bit 7: Batman is alone in this panel"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0x8000",
+   "note": "the panel's own picture, copied to the screen every pass"
+  },
+  {
+   "name": "local.room",
+   "kind": "value",
+   "value": "0x8E4B",
+   "note": "the kind of room"
+  },
+  {
+   "name": "local.shades",
+   "kind": "value",
+   "value": "0x9007",
+   "note": "bit 7: the shades are worn (rooms of kind 3 dazzle without them)"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x5C00",
+   "note": "the start-up tail: the system variables, not used by the game"
+  }
+ ]
+}
