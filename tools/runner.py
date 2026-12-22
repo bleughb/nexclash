@@ -1365,12 +1365,18 @@ def _player_sheet(ctx):
     if ctx.get('preview'):
         return None
     from nexclash import playersheet
+    if bulkmode.no_sprite_route(_notes(ctx) or ''):
+        ctx['player_sheet'] = ''
+        ctx.setdefault('report', []).append('PLAYER COLOUR SHEET: none needed: this route converts no figure, so no colour is asked')
+        return None
     try:
         png, why = playersheet.make(_notes(ctx) or '', ctx['run'].get('snapshot'), lambda k: _player_source(ctx, k), os.path.join(ctx['rundir'], 'design'))
     except Exception as e:      # noqa: BLE001 - a sketch for a question: said, never a fail
         png, why = None, '%s: %s' % (type(e).__name__, e)
     ctx['player_sheet'] = png or ''
-    ctx.setdefault('report', []).append('PLAYER COLOUR SHEET: %s' % (png or 'none, %s; ask the colour in words' % why))
+    ctx.setdefault('report', []).append('PLAYER COLOUR SHEET: %s' % (png or 'none, %s; %s' % (
+        why, 'nobody is asked: the standing answers\' `Player colour:`, else dark white' if ctx['run'].get('mode') == 'bulk' else
+        'ask the colour in words')))
     return None
 
 
@@ -1881,6 +1887,9 @@ USER_PART = {'A0': 'nothing unless the check asks (the controls, or a recording 
              'A1': 'their answer to the one design question, in their own words', 'B1': 'nothing',
              'B2': 'a look at the before / after pictures, in their own words',
              'B3': 'nothing until the hand-in; then they send the zips themselves'}
+BULK_USER_PART = {'A1': 'nothing (their standing answers; a question those do not cover parks the game)',
+                  'B2': 'nothing (you judge the look from the checklist and the pictures; theirs comes later, for B3)',
+                  'B3': 'their own look at the pictures, pass or fail (a beta release needs none)'}
 NEXT_BY = {'NEXT': ('do the steps below, then `check --timeout 540`', None),
            'PASS': ('a fresh session runs `next`', None),
            'FAIL': ('fix the failing line above, then `check` again', None),
@@ -1902,6 +1911,8 @@ def where_line(run, result):
         result = 'PARKED'
     order = list(STAGE_WHAT)
     nxt, user = NEXT_BY.get(result, NEXT_BY['NEXT'])
+    if user is None and run.get('mode') == 'bulk' and st in BULK_USER_PART:
+        user = BULK_USER_PART[st]
     if user is None:
         user = 'nothing' if (st == 'B3' and run.get('path') == 'maintainer') else USER_PART.get(st, 'nothing')
     return 'WHERE: stage %s (%s, %s of %d). NEXT: %s. FROM THE USER: %s.' % (
@@ -5868,12 +5879,19 @@ def selfcheck_bulk():
             open(notes, 'w', encoding='utf-8').write(coloured)
             open(ans, 'a', encoding='utf-8').write(key)
             ctx['report'] = []
-            want(need(_player_sheet, ctx) is None and 'cannot be told' in str(ctx['report']), 'bulk A1: an unknown player figure stopped it or was not said')
+            want(need(_player_sheet, ctx) is None and 'cannot be told' in str(ctx['report']) and 'in words' not in str(ctx['report']),
+                 'bulk A1: an unknown player figure stopped it, was not said, or was to be asked of the user')
+            want(need(_player_sheet, dict(ctx, run=dict(run, mode='single'))) is None and 'in words' in ctx['report'][-1], 'single A1: no sheet, and nobody told to ask')
             got = need(_a1_standing, ctx)
             ctx['run'] = run = load(rd)
             text = open(notes, encoding='utf-8').read()
             want(got is None and playercolour.wanted(playercolour.setting(text)[0]) == ink and 'Approved by standing' in text,
                  'bulk A1: the player colour with key %r: %s' % (key, got))
+        open(notes, 'w', encoding='utf-8').write((plan % 'none') + '- Default 1, 3, 5: not covered: the view is drawn in lines\n')
+        for mode in ('single', 'bulk'):
+            c12 = dict(ctx, run=dict(run, mode=mode), report=[])
+            want(need(_player_sheet, c12) is None and 'none needed' in str(c12['report']) and 'in words' not in str(c12['report']),
+                 '%s A1: a route with no sprites was told to ask the player\'s colour: %r' % (mode, c12['report']))
         open(notes, 'w', encoding='utf-8').write(plan % 'colour differs')      # as the next case needs it
         # a park from the notes' words is scanned again by `check`: reworded notes clear it (A176)
         rescan = {'A1': Stage('A1', lambda c: [Step('planted words park', fn=lambda c2: _park_question(c2, ['planted'], rescan=True))],
@@ -6841,6 +6859,10 @@ def selfcheck_user():
     want('the answer to the question above' in where_line({'stage': 'A1'}, 'NEEDS HUMAN'), 'where line: a question without the user part')
     want('design question' in where_line({'stage': 'A1'}, 'FAIL') and 'NEXT: stop' in where_line({'stage': 'B1', 'parked': 'x'}, 'FAIL'),
          'where line: stage need or park')
+    bw = {st: where_line({'stage': st, 'mode': 'bulk', 'path': 'contributor'}, 'NEXT') for st in ('A0', 'A1', 'B1', 'B2', 'B3')}
+    want(all('FROM THE USER: nothing' in bw[s] for s in ('A0', 'A1', 'B1', 'B2')) and 'own look' in bw['B3'] and 'answer to the question' in where_line(
+        {'stage': 'A1', 'mode': 'bulk'}, 'NEEDS HUMAN') and 'unpark' in where_line({'stage': 'A1', 'mode': 'bulk', 'parked': 'x'}, 'PASS')
+         and 'a look at' in where_line({'stage': 'B2', 'mode': 'single'}, 'NEXT'), 'where line in bulk mode: %r' % bw)
     want('zips' in where_line({'stage': 'DONE', 'path': 'contributor'}, 'DONE') and where_line(
         {'stage': 'DONE', 'path': 'maintainer'}, 'DONE').endswith('FROM THE USER: nothing.'), 'where line at DONE')
     # (a) the cost estimate: a number only from enough recorded games, always with caveats; the real data does not crash it
