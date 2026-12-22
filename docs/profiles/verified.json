@@ -4846,7 +4846,7 @@
    "doc": "la_corona_encantada.md",
    "nex": {
     "plain": "540032a301962bec2c2e06479cde357e",
-    "sprites": "3e0eb3bb70cad31efc22c1e485320ce4"
+    "sprites": "848faf2bdbc1325eca7a3db434cfb471"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -4859,7 +4859,7 @@
      "proof": "differential",
      "nex": {
       "plain": "540032a301962bec2c2e06479cde357e",
-      "sprites": "3e0eb3bb70cad31efc22c1e485320ce4"
+      "sprites": "848faf2bdbc1325eca7a3db434cfb471"
      },
      "grade": "human-played"
     }

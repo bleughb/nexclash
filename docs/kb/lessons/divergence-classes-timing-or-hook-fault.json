@@ -19,6 +19,12 @@
    "text": "Mikie: free-run pace 0.90 with an equal pass rate until one room change (a random routine stirred in the frame-wait loop); strict-window pace 1.000, divergence PASS with 545 timing divergences, so no hook rewrite was needed.",
    "quote": "Pace 0.90 is held by a one-frame shift",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/la_corona_encantada.md",
+   "text": "Run it before the counted B2 check (the precheck does not): 727 of 727 passes were hook side effects though the own verifier passed, R left out of it and a hook variable at 0 taken for the game's. With R given back and no variable at 0: no side effect, 3 unknown (an interrupt inside a hook).",
+   "quote": "is free, takes three minutes and is not part of the precheck",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

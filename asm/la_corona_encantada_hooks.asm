@@ -2,7 +2,8 @@
 ; Every game address is a SITE_* name (docs/sites/la_corona_encantada.json); hardware values are HW_* names.
 ; The game draws up to four masked figures into a back buffer, copies their boxes to the screen and takes them out again.
 ; The patch:
-; - the draw's three stores are NOP: the draw runs on (it is a third of the pass: without it the pass would fall towards
+; - the draw's three stores LD (IY+n),A become LD A,(IY+n), one byte each, the same time, R and flags (A is loaded again
+;   before it is used): the draw runs on (it is a third of the pass: without it the pass would fall towards
 ;   one frame and the game would run at twice its speed), but the buffer keeps the scenery only;
 ; - e_show (the four CALLs of the box copier): the sprites from the figure list, then the copy. The copy moves scenery only
 ;   now, so the sprites need not wait for it: they change together, in the bottom border, where the copy starts;
@@ -14,6 +15,8 @@
 ; All patterns are made by the build. The player and the coin go up at start-up; the pictures of a room's creatures go up
 ; when their type changes, from pages mapped at slot 5: the interrupt handler (IM 2, in RAM) runs on meanwhile, uses
 ; nothing in slot 5 and its port 0x7FFD write leaves that slot alone. No DI anywhere: no frame interrupt is lost.
+; Every hook gives R back as the original would leave it (the game never reads R; the toolkit compares it). No variable
+; here is 0 while the game runs: these bytes are 0 in the original, and a 0 would pass for the game's own.
 
         DEVICE ZXSPECTRUMNEXT
 
@@ -29,6 +32,14 @@ SPRITES EQU 20          ; not-address: sprites used: coin 0-3, figures 4-19 (a l
 ATTRP   EQU 0x57        ; not-address: the sprite attribute port
 PATP    EQU 0x5B        ; not-address: the sprite pattern port
 WINDOW  EQU 0xA000      ; not-address: slot 5's address
+NOROOM  EQU 0x80        ; not-address: v_room: no room of the game on the screen; + 1: a room
+INROOM  EQU 0x81        ; not-address: the same with a room
+K_SHOW  EQU 114         ; not-address: what R gains in each hook (enter below); measured, checked by the verifier
+K_PICT  EQU 115         ; not-address: the same
+K_HIDE  EQU 113         ; not-address: the same
+K_BUILD EQU 115         ; not-address: the same
+K_COIN1 EQU 109         ; not-address: the same
+K_COIN2 EQU 110         ; not-address: the same
 TOBUF   EQU 0xA0        ; not-address: high byte from a screen address to the back buffer
 
         INCLUDE "lib/hlib_speed.asm"
@@ -38,12 +49,14 @@ TOBUF   EQU 0xA0        ; not-address: high byte from a screen address to the ba
 e_show: call show
         jp SITE_LOCAL_COPIER_BOXES
 show:   call enter
+        db K_SHOW
 neg_show:
         call figs
         jr leave
 ; ---- CALL picture copier, a room with its figures -> CALL e_figs ----
 e_figs: call SITE_LOCAL_COPIER_PICTURE
         call enter
+        db K_PICT
         call room
 neg_figs:
         call figs
@@ -51,6 +64,7 @@ neg_figs:
 ; ---- CALL picture copier, a room before its figures -> CALL e_room ----
 e_room: call SITE_LOCAL_COPIER_PICTURE
         call enter
+        db K_PICT
 neg_room:
         call room
         jr leave
@@ -60,9 +74,11 @@ e_hide: call hide_sprites
         jp SITE_LOCAL_COPIER_PICTURE+3
 hide_sprites:
         call enter
-        xor a
+        db K_HIDE
+        ld a,NOROOM
         ld (v_room),a
-        call slot               ; A = 0
+        xor a
+        call slot
         ld e,SPRITES
 neg_hide:
 .h:     call off
@@ -73,57 +89,65 @@ neg_hide:
 e_build:
         call SITE_LOCAL_BUILDER
         call enter
+        db K_BUILD
         call coin
         jr nz,leave
         call blank              ; HL = the record's second address
         dec hl
         dec hl
         call blank
-; leave: the caller's speed and registers back
-leave:  HLIB_SPEED_OUT_A v_spd
-        pop hl
-        pop de
-        pop bc
+; leave: the caller's speed, R and registers back
+leave:  HLIB_SPEED_OUT_SP
         pop af
-        ret
-; enter: AF, BC, DE, HL onto the stack (leave: takes them and returns), 28 MHz
-enter:  ex (sp),hl
-        ld (v_ret+1),hl
+        ld r,a
+        pop af
+        pop bc
+        pop de
         pop hl
-        push af
-        push bc
+        ret
+; enter: called with a byte after the CALL: what R must gain from here to leave's LD R,A (M1 cycles, modulo 128: the
+; original's count over the hook less the hook's own outside the two; the verifier measures it). HL, DE, BC, AF, that R
+; and the caller's speed onto the stack, 28 MHz, then on behind the byte.
+enter:  ex (sp),hl
         push de
+        push bc
+        push af
+        ld a,r
+        ld b,a
+        add a,(hl)
+        xor b
+        and 0x7F                ; bit 7 stays as it was
+        xor b
+        push af
+        inc hl
+        HLIB_SPEED_IN_SP
         push hl
-        HLIB_SPEED_IN_ABC v_spd
-v_ret:  jp 0
+        ret
 ; ---- CALL tile plotter for the coin's first half -> CALL e_coin1; second half -> e_coin2 ----
 e_coin1:
-        ld a,(v_room)
-        or a
-        jp z,SITE_LOCAL_TILE_PLOTTER
-neg_coin:
-        call newcoin
+        call turn
+        jr plot
 e_coin2:
-        ld a,(v_room)
-        or a
+        call same
+; the plotter as called; in a room its rows go to 0x00xx-0x07xx: the ROM. Both ways the same M1 cycles.
+plot:   ld a,(v_room)
+        rrca
 neg_away:
-        jp z,SITE_LOCAL_TILE_PLOTTER
-        push de
-        ld d,0                  ; rows at 0x00xx-0x07xx: the ROM
-        call SITE_LOCAL_TILE_PLOTTER
-        ex (sp),hl
-        push af
-        ld a,h
-        add a,8                 ; DE as the plotter leaves it
-        ld d,a
-        pop af
-        pop hl
-        ret
-
-newcoin:
-        call enter
-        call coinsp
-        jp leave
+        jr c,.r
+        nop
+        jp SITE_LOCAL_TILE_PLOTTER
+.r:     ld d,0                  ; (DE is loaded again before the game reads it)
+        jp SITE_LOCAL_TILE_PLOTTER
+turn:   call enter
+        db K_COIN1
+        ld a,(v_room)
+        rrca
+neg_coin:
+        call c,coinsp
+        jr leave
+same:   call enter
+        db K_COIN2
+        jr leave
 
 ; blank: one half of the coin (two cells) emptied in the buffer: HL = the high byte of its screen address in the record
 blank:  ld d,(hl)
@@ -160,7 +184,7 @@ coin:   ld hl,(SITE_LOCAL_ROOM_RECORD)
 .no:    or 1
         ret
 ; room: a room is on the screen; its coin
-room:   ld a,1
+room:   ld a,INROOM
         ld (v_room),a
 ; coinsp: the coin's four sprites with the picture the game shows
 coinsp: xor a
@@ -258,6 +282,7 @@ pat:    ld de,-SITE_LOCAL_CREATURE_PICTURES
         ld a,(hl)
         inc a
         swapnib
+        and 0xF0
         ld c,a
         ld a,e
         or a
@@ -279,7 +304,8 @@ pat:    ld de,-SITE_LOCAL_CREATURE_PICTURES
         scf
         ret
 ; four: D = x, E = y, A = first pattern, C = palette offset: 2 x 2 sprites, one pixel up and left (the outline)
-four:   ld (v_pat),a
+four:   or 0x80                 ; never 0; the bit falls into attribute 3's own bit 6 below
+        ld (v_pat),a
         ld b,0
 .t:     bit 0,b
         ld a,31
@@ -343,9 +369,10 @@ ty_k:   ld hl,SITE_LOCAL_TYPE_POINTERS
         srl a
         ld hl,v_types
         add hl,de
+        or 0x80                 ; never 0
         cp (hl)
         jr z,ty_n
-        cp NTYPES
+        cp NTYPES+0x80
         jr nc,ty_n
         ld (hl),a
         ld c,a
@@ -383,10 +410,9 @@ ty_n:   inc e
         cp 3
         jr nz,ty_k
         ret
-v_types: db 0xFF,0xFF,0xFF      ; the creature types whose patterns are up
-v_room: db 0                    ; 1: a room of the game is on the screen
-v_pat:  db 0
-v_spd:  db 0
+v_types: db 0xFF,0xFF,0xFF      ; the creature types whose patterns are up, bit 7 set
+v_room: db NOROOM
+v_pat:  db 0x80                 ; the first pattern of the figure being placed, bit 7 set
 area_end:
 
 ; ---- start-up, called once by the stub ----

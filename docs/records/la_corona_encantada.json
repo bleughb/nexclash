@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "la_corona_encantada_sprites.nex",
-   "md5": "3e0eb3bb70cad31efc22c1e485320ce4"
+   "md5": "848faf2bdbc1325eca7a3db434cfb471"
   }
  },
  "repro": [],
@@ -88,6 +88,13 @@
    "revision": 1,
    "target": "28 MHz inside every hook, the caller's speed back",
    "phases": []
+  },
+  {
+   "application": "corona.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook gives R back; the game never reads it",
+   "phases": []
   }
  ],
  "feasibility": {
@@ -105,13 +112,13 @@
    "coverage": "every reader of the back buffer and the screen attributes",
    "result": "only the copies, the saves and the draw read the buffer; nothing reads the attributes"
   },
-  "decision": "sprites over the unchanged rooms, the draw kept running with its stores out",
+  "decision": "sprites over the unchanged rooms, the draw kept running with its stores turned into loads",
   "next_experiment": "hardware: figures, coin and room changes"
  },
  "built_from": {
-  "sources": "4c6b4f2eff160274",
+  "sources": "8faa5a3d9b646eef",
   "outputs": {
-   "sprites": "3e0eb3bb70cad31efc22c1e485320ce4"
+   "sprites": "848faf2bdbc1325eca7a3db434cfb471"
   }
  },
  "results": [
@@ -121,7 +128,7 @@
    "scope": "the recording and all twelve creature types",
    "evidence": "games/la_corona_encantada.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "3e0eb3bb"
+   "build": "848faf2b"
   }
  ]
 }

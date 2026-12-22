@@ -3,7 +3,7 @@ the creatures and the coin as hardware sprites. Facts and design: games/la_coron
 asm/la_corona_encantada_hooks.asm; the game's places: docs/sites/la_corona_encantada.json (no address stands here).
 
 The game draws up to four masked figures (a plain list) into a back buffer, copies their boxes to the screen and takes
-them out again. The build turns the draw's three stores into NOPs (the draw keeps its time, the buffer keeps the
+them out again. The build turns the draw's three stores into loads (the draw keeps its time and R, the buffer keeps the
 scenery) and shows the figures as sprites just before each copy (which moves scenery only now). Patterns are made by the build from the game's own graphics:
 the player's ten pictures and the coin's six are up from the start, a room's three creatures go up when their type
 changes (all twelve types are unpacked here with the game's own unpacker). Each figure is its ink in one fixed colour,
@@ -41,7 +41,8 @@ TAKEOUT = S('local.pass.show') + 3
 FIGS, ROOM, BUILD = S('local.room.figures'), S('local.room.plain'), S('local.room.build')
 COIN1, COIN2 = S('local.coin.half1'), S('local.coin.half2')
 SHOWS = (S('local.pass.show'), S('local.message.show1'), S('local.message.show2'), S('local.message.show3'))
-STORES = (S('local.plotter.store1'), S('local.plotter.store2'), S('local.plotter.store3'))
+STORE_NAMES = ('local.plotter.store1', 'local.plotter.store2', 'local.plotter.store3')
+STORES = tuple(S(n) for n in STORE_NAMES)
 SETUP_ORG = 0xD000              # not-address: the loader stub's setup origin
 PAGES, SLOT5, WINDOW = 24, 5, 0xA000    # not-address: first pattern page, the game's page at slot 5, slot 5's address
 PAGE8K = 8192                   # not-address
@@ -53,7 +54,8 @@ INK, INSIDE, RING = 1, 2, 3     # the pattern values
 SITES = dict([(a, ('e_show', 'show')) for a in SHOWS] + [(FIGS, ('e_figs', 'scene')), (ROOM, ('e_room', 'room')),
              (BUILD, ('e_build', 'build')), (COIN1, ('e_coin1', 'coin')), (COIN2, ('e_coin2', 'coin half'))])
 INTERIORS = tuple(a + k for a in tuple(SITES) + (PICTURE,) + STORES for k in (1, 2))
-CMP = hooklib.CMP
+CMP = hooklib.CMP_R             # R too: the game never reads it, but every hook gives it back
+INROOM = 0x81                   # not-address: the hooks' v_room while a room of the game is on the screen (0x80: none)
 RECORD_NAME = ENGINE
 
 # The sprite colours (RRRGGGBB), one fixed colour a figure type: change them here.
@@ -250,7 +252,7 @@ class Patch:
         self.outline, self.cmap = outline, cmap
         self.sites = [(AREA, None, self.area), (PICTURE, None, self._op(0xC3, 'e_hide'))]
         self.sites += [(a, None, self._op(0xCD, sym)) for a, (sym, kind) in SITES.items()]
-        self.sites += [(a, None, bytes(3)) for a in STORES]
+        self.sites += [(a, None, b'\xFD\x7E' + T.expected(n)[2:3]) for n, a in zip(STORE_NAMES, STORES)]   # LD (IY+n),A -> LD A,(IY+n)
         self.pages, self.extra_banks = None, {}
 
     def _op(self, op, sym):
@@ -601,7 +603,7 @@ def event(rig, pc, get, R, c, speed=None, at=None):
     if k is None:
         return []
     kind, stop = k
-    room = rig.area[rig.v_room]
+    room = rig.area[rig.v_room] == INROOM
     ok1, o, so = _orig(get, R, pc, {stop}, at and (0, at[1]))
     # the build's own view: its buffer never holds a figure, nor in a room the coin
     view = {}
@@ -616,9 +618,9 @@ def event(rig, pc, get, R, c, speed=None, at=None):
     if not ok1 or not ok2:
         return ['%s: no return (%s %s)' % (kind, ok1, ok2)]
     fl += ['%s: register %d %02X/%02X' % (kind, i, so.registers[i], sp.registers[i]) for i in CMP if so.registers[i] != sp.registers[i] and
-           not (i == hooklib.F and kind in ('coin', 'coin half'))]
-    # (the flags after a coin half are dead: the plotter's callers go on with LD HL,(nn) / LD BC / ADD HL,BC, or RET to
-    # code that loads its own registers and sets the flags before it tests them)
+           not (i in (hooklib.F, hooklib.D, hooklib.E) and kind in ('coin', 'coin half')) and not (at and i == hooklib.R)]
+    # (after a coin half the flags and DE are dead: the first half's caller loads HL, BC and DE again, the second returns to
+    # code that loads its own registers before it reads them. With an interrupt inside a hook R loses the handler's count.)
     if rig.fault:
         fl.append('%s: %s' % (kind, rig.fault))
         rig.fault = None
@@ -796,7 +798,7 @@ def seek_states(patch, rzx_path, kinds, n=3):
         lab = label(k[0], m.__getitem__)
         if lab in kinds and len(states[lab]) < n and (k[0] not in ('coin', 'coin half') or st['room']):
             area = bytearray(patch.area) + bytearray(AREA_END - AREA - len(patch.area))
-            area[v_room] = st['room']
+            area[v_room] = INROOM if st['room'] else INROOM - 1
             states[lab].append((pc, R, bytes(m[0:65536]), bytes(area)))
             if all(len(states[q]) >= n for q in kinds):
                 raise Stop
@@ -863,7 +865,7 @@ def unit_tests(patch, states, neg=None):
         _shown_junk(rig)
         if prepare:
             prepare(rig)
-        if kind_of(pc, get, R)[0] in ('coin', 'coin half') and not rig.area[rig.v_room]:
+        if kind_of(pc, get, R)[0] in ('coin', 'coin half') and rig.area[rig.v_room] != INROOM:
             rig.nm.attrs[:] = [[0] * 5 for _ in range(128)]
         fl = event(rig, pc, get, R, collections.Counter(), speed, at)
         u['%s %s' % (name, 'ok' if not fl else 'FAIL!')] += 1
@@ -914,7 +916,8 @@ def _interrupt(sim):
 
 NEGATIVES = ('no figures after the copy', 'no coin in a room', 'sprites left over a picture', 'coin not emptied in the buffer',
              'coin drawn on the screen', 'creature patterns not sent', 'stores left on', 'wrong figure colour', 'no clip window',
-             'outline missing', 'depth reversed', 'picture entry not hooked', 'coin does not turn')
+             'outline missing', 'depth reversed', 'picture entry not hooked', 'coin does not turn',
+             'R not given back')
 
 
 def _broken(patch, what):
@@ -934,9 +937,11 @@ def _broken(patch, what):
         assert area[i:i + 3] == b'\x12\x1C\x12'
         area[i], area[i + 2] = 0, 0
     elif what == 'coin drawn on the screen':
-        area[y['neg_away'] - AREA] = 0xC3       # JP Z -> JP
+        nop('neg_away', 2)                      # JR C -> NOP: always the original's drawing
     elif what == 'creature patterns not sent':
         nop('neg_upload', 2)
+    elif what == 'R not given back':
+        area[y['neg_show'] - AREA - 1] ^= 1     # the byte enter adds to R
     elif what == 'coin does not turn':
         nop('neg_coin', 3)
     elif what == 'no clip window':

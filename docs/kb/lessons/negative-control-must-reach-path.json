@@ -38,12 +38,6 @@
    "text": "Two negatives passed unseen on 2000 frames because the first cavern change is near frame 4000.",
    "quote": "Choose each negative's replay length from when its hook first runs",
    "shown_on": "simulator"
-  },
-  {
-   "game": "games/la_corona_encantada.md",
-   "text": "A short window may hold no event of a kind at all (the first coin is at frame 7,037, the window ended at 2,000): the missing kinds are taken from their first calls in the whole recording and run as unit cases, for the good build and for every broken one.",
-   "quote": "It now takes the missing kinds from their first calls in the recording",
-   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",
