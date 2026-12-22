@@ -3128,6 +3128,7 @@ def _b2_divergence(ctx, check=None):
         with open(os.path.join(os.path.dirname(out), 'divergence.json'), 'w', encoding='utf-8') as f:
             json.dump(res, f, default=str)
     print('\n'.join(lines))
+    ctx['divergence'] = (res.get('verdict'), lines[-1].replace('Divergence check: ', '') if lines else '')
     if res.get('verdict') == 'UNMEASURED':
         ctx.setdefault('report', []).append('DIVERGENCE: ' + lines[-1].replace('Divergence check: ', ''))
     timing = [d for d in res.get('divergences', ()) if d.get('cls') == divergence.TIMING]
@@ -3156,7 +3157,7 @@ def _b2_divergence(ctx, check=None):
         d = bad[0]
         q = ('divergence at pass %s, frame %s not proven timing or fault: %s; evidence %s (FOLDER/pace/DIVERGENCE.txt)'
              % (d.get('pass'), d.get('frame'), d.get('why'), d.get('evidence') or '-'))
-    notes = _notes(ctx)
+    notes = _notes(ctx) if not ctx.get('precheck') else None    # precheck writes no notes line
     if notes is not None:                       # advisory: the notes keep one line with the count and the first unknown
         line = ('- %s: %s %d unknown of %d divergence(s); first: %s' % (DIVERGENCE_KEY, now()[:10], len(bad), len(res['divergences']),
                                                                        q[:300])) if q else None
@@ -3169,7 +3170,7 @@ def _b2_divergence(ctx, check=None):
         print('Divergence: ADVISORY (not a park: DIVERGENCE_GATING is off): %s' % q)
         ctx.setdefault('report', []).append('DIVERGENCE (advisory): %d unknown divergence(s) reported, not gating' % len(bad))
         return None
-    if _bulk(ctx) is not None:
+    if _bulk(ctx) is not None and not ctx.get('precheck'):
         _park_question(ctx, [q])
     return q
 
@@ -5220,7 +5221,8 @@ def cmd_precheck(a, stages):
     """Free, never counted: the steps of B2's `check` that judge the build, on FOLDER/out's build with the same inputs: the
     dry runs (the pace inputs reach play in the simulator), a short JNext reach probe of every .nex (did play start with the
     notes' `Pace start` / `Pace keys`, and how many passes went by), the pace (simulator, and the emulator meter where
-    `check` runs it) and the bulk look's measured checklist. One line per step. It writes no attempt, mark, flag or notes
+    `check` runs it), the divergence check on the sprite build (a hook side effect there is a counted fault in `check`; FOLDER/pace
+    keeps its result for this build, `check` does not run it again) and the bulk look's measured checklist. One line per step. It writes no attempt, mark, flag or notes
     line; a pass is kept in RUN.json `precheck` (the build's MD5s, the inputs), which bulk B2's `check` asks for."""
     t0 = time.time()
     run = load(a.dir)
@@ -5285,6 +5287,13 @@ def cmd_precheck(a, stages):
                 b.get('passes'), o.get('passes'), b.get('first'), ', JNext pace %.4f' % r['ratio'] if r.get('ratio') else ''))
             put('reach, JNext, %s' % name, 'FAIL' if r['problems'] else 'PASS', text + ''.join('; WARNING: ' + w for w in r['warnings']))
         _b2_pace(ctx)
+        try:
+            got = _b2_divergence(ctx)
+        except Exception as e:      # noqa: BLE001 - a step that could not run is its failing line
+            got = 'could not run: %s' % str(e)[:200]
+        verdict, said = ctx.get('divergence') or (None, 'not run: %s' % ('a 128K game' if _is128(ctx) else 'the line above says why'))
+        put('divergence', 'FAIL' if got else 'PASS' if verdict == 'PASS' else 'SKIP' if verdict is None else 'WARN',
+            '%s (check would %s)' % (got, 'count it' if isinstance(got, Fault) else 'not count it') if got else said[:300])
         if miss:
             put('pace, emulator', 'FAIL' if need_emu else 'SKIP', 'not run: %s' % miss)
         else:
@@ -6585,7 +6594,7 @@ def selfcheck_precheck():
     def want(cond, what):
         if not cond:
             bad.append('precheck: ' + what)
-    keep = {k: globals()[k] for k in ('ROOT', 'dry_run', '_b2_pace', '_quick_verify', '_verify_key')}
+    keep = {k: globals()[k] for k in ('ROOT', 'dry_run', '_b2_pace', '_b2_divergence', '_quick_verify', '_verify_key')}
     keep_bm = {k: getattr(bulkmode, k) for k in ('emu_missing', 'jnext_reach', 'emu_pace', 'capture')}
     env_keep = {k: os.environ.get(k) for k in ('NEXCLASH_JNEXT', 'NEXCLASH_JNEXT_CARD')}
     t, rd = tempfile.mkdtemp(prefix='runner_precheck_'), tempfile.mkdtemp(prefix='runner_precheck_run_')
@@ -6628,6 +6637,7 @@ def selfcheck_precheck():
         fk = {'miss': None, 'shots': good, 'reach': []}
         globals()['dry_run'] = lambda ctx, nex=None, *a_, **k_: ([], ['Dry run: planted'])
         globals()['_b2_pace'] = lambda ctx, report=None: ctx.update(pace_worst=0.99)
+        globals()['_b2_divergence'] = lambda ctx, check=None: ctx.update(divergence=('PASS', 'planted'))
         bulkmode.emu_missing = lambda: fk['miss']
         bulkmode.jnext_reach = lambda *a_, **k_: {'problems': list(fk['reach']), 'warnings': [], 'ratio': 0.99,
                                                   'original': {'passes': 150, 'first': 60}, 'build': {'passes': 150, 'first': 61}}
@@ -6646,6 +6656,32 @@ def selfcheck_precheck():
              and bulkmode._journal(rd)[-1].get('attempt') == 0 and bulkmode._journal(rd)[-1].get('command') == 'precheck',
              'precheck touched the counters, marks, flags or notes: %r' % ({k: (before.get(k), after.get(k)) for k in after
                                                                           if k != 'precheck' and before.get(k) != after.get(k)},))
+        # the divergence check runs here too, after the pace: a hook side effect fails the precheck, an unproven one warns; neither
+        # writes the notes nor counts (la_corona_encantada: a passing precheck, then a counted attempt)
+        from nexclash import divergence
+        seen_div, keep_run = [], divergence.run
+
+        def planted_div(verdict, cls):
+            def run_(*a_, **k_):
+                seen_div.append(a_[2])
+                return {'verdict': verdict, 'divergences': [{'cls': cls, 'pass': 7, 'frame': 90, 'why': 'R differs', 'registers': ['R']}] if cls else [],
+                        'ratio': 0.99, 'passes': 9, 'frames_o': 100, 'frames_c': 100, 'own': 0, 'recur': []}
+            return run_
+        fake_step = globals()['_b2_divergence']
+        try:
+            globals()['_b2_divergence'] = keep['_b2_divergence']
+            for verdict, cls, code_w, line_w in (('FAULT', divergence.FAULT, 1, 'PRECHECK FAIL divergence: divergence: hook side effect at pass 7'),
+                                                 ('PARK', 'unknown', 0, 'PRECHECK WARN divergence'), ('PASS', None, 0, 'PRECHECK PASS divergence')):
+                divergence.run = planted_div(verdict, cls)
+                shutil.rmtree(os.path.join(rd, 'pace'), ignore_errors=True)
+                code, out = go('precheck')
+                want(code == code_w and line_w in out and ('(check would count it)' in out) == (verdict == 'FAULT'),
+                     'precheck, divergence %s: %s %s' % (verdict, code, out[-900:]))
+            want(seen_div == [0x8123] * 3 and {k: v for k, v in load(rd).items() if k != 'precheck'} == before
+                 and open(notes, encoding='utf-8').read() == text0, 'precheck\'s divergence step: %d run(s), or it touched the notes or RUN.json' % len(seen_div))
+        finally:
+            divergence.run, globals()['_b2_divergence'] = keep_run, fake_step
+            shutil.rmtree(os.path.join(rd, 'pace'), ignore_errors=True)
         # a real game fault after a passing precheck still counts
         gate_then = lambda fault: {'B2': Stage('B2', lambda c: [Step(PRECHECK_STEP, fn=_b2_precheck_gate),
                                                                 Step('planted', fn=lambda c2: fault)], text='Fake page\n')}
