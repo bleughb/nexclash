@@ -10,9 +10,9 @@
     python tools/marks.py release GAME --beta [--pr N] [--apply]  the beta release after B2 (the default since 2026-12-21)
     python tools/marks.py labels [--apply] [--repo OWNER/NAME]    the `mark: X` label (the shown mark) on each game's PR
     python tools/marks.py rules                               the rule register (tools/build_rules.json)
-    python tools/marks.py stamp GAME [--rules ID,ID] [--date D]   the rules the current build was built under
+    python tools/marks.py stamp GAME --rules ID,ID | --run FOLDER [--date D]   the rules the current build was shown to meet
     python tools/marks.py board GAME --board NAME --result pass|fail [--output ROLE | --build MD5] [--date D --who W --note TEXT]
-    python tools/marks.py flags [GAME ...] [--behind] [--rule ID] [--board] [--limit N] [--json]   one line per game
+    python tools/marks.py flags [GAME ...] [--behind] [--rule ID] [--slow] [--board] [--limit N] [--json]   one line per game
     python tools/marks.py --selfcheck                         synthetic records only, no game data
 
 The marks, highest first:
@@ -41,11 +41,12 @@ owner's own words). Without --write it changes nothing; with it, only records wi
 written (--force: every one).
 
 Rule flags (owner 2026-12-22: "this needs to scale for 100's of games, so, flags are needed"). tools/build_rules.json
-lists the standing defaults that change builds, one line each (id, date, text). mark.rules is the build stamp: the rule
-ids, the build checksum and the date; a B2 pass stamps the rules in force that day; no stamp, or one for another build,
-is built under no rules. mark.board holds board results, each tied to the tested .nex MD5 and, for one of the record's
+lists the standing defaults that change builds, one line each (id, date, text, shown_by: the check that shows it). mark.rules
+is the build stamp: a B2 pass stamps the rules its run showed met (ids), with the build checksum and the date, and says why
+of the others (not_met, na: not applicable, not_judged); no stamp, or one for another build, is built under no rules. mark.board holds board results, each tied to the tested .nex MD5 and, for one of the record's
 outputs, its name (`--output enhanced`); a pass is bronze for the version whose history holds that MD5, and for none when
-no version does. `flags` reads only the records (no emulator): RULES BEHIND (ids the build does not meet), HW PASS (a
+no version does. `flags` reads only the records (no emulator): RULES BEHIND (ids not shown met, "(not judged)" where
+no check looked), PACE BELOW MINIMUM (a build carried below it), HW PASS (a
 board pass on the current default build), NEEDS BOARD TEST (a board result on an earlier build or on a variant only),
 BOARD FAIL (any current output), HW UNTIED (a hardware note with no build checksum).
 Flags only report: nothing rebuilds.
@@ -405,10 +406,11 @@ def recheck(m, version, when):
         m.pop('fault')
 
 
-def stage_passed(root, slug, stage, when=None, reg=None):
+def stage_passed(root, slug, stage, when=None, reg=None, facts=None):
     """The runner after a stage passes: the current version earns beta (B2) or silver (B3, also the recheck that clears
     a regression found up to that version). The shown mark is the highest of any version: a new release carries it
-    forward. A B2 pass also stamps the build with the rules in force that day (mark.rules). -> one line for the PASS text."""
+    forward. A B2 pass also stamps the build with the rules the run showed met (judge_rules(facts); no facts: none), the
+    others with why (mark.rules). -> the lines for the PASS text."""
     if stage not in ('B2', 'B3'):
         return ''
     rec = load(slug, root)
@@ -419,7 +421,7 @@ def stage_passed(root, slug, stage, when=None, reg=None):
     build, builds = build_of(rec.get('outputs')), outputs_of(rec.get('outputs'))
     if stage == 'B2':
         earn(m, ver, 'beta', {'reason': 'B2 passed; B3 (the optional upgrade to silver) not run'}, 'stage B2', when, build=build, builds=builds)
-        m['rules'] = {'ids': in_force(reg, when), 'build': build, 'date': when}
+        m['rules'] = judge_rules(facts, build, when, reg)
     else:
         earn(m, ver, 'silver', silver_evidence(rec), 'stage B3', when, None if rec.get('finish_proof') else NO_FINISH_PROOF, build,
              builds=builds)
@@ -427,7 +429,7 @@ def stage_passed(root, slug, stage, when=None, reg=None):
     credit(m)
     put(rec, m, root)
     return 'MARK: %s; v%s passed %s (docs/records/%s.json)%s' % (shown(rec), ver, stage, slug, (
-        '; RULES: stamped %d (python tools/marks.py flags %s)' % (len(m['rules']['ids']), slug) if stage == 'B2' else ''))
+        ''.join('\n' + t for t in rule_lines(m['rules'])) if stage == 'B2' else ''))
 
 
 def demote(rec, reason, proof, version=None, when=None, root=ROOT, write=True):
@@ -505,6 +507,145 @@ def in_force(reg=None, when=None):
     return [r['id'] for r in reg if r['date'] <= when]
 
 
+WHY_KEYS = ('not_met', 'na', 'not_judged')      # beside `ids` (shown met): {rule id: reason}
+PACE_RULE = 'pace-min-096'
+
+
+def b2_facts(rundir, notes, run=None, root=ROOT, engine=None):
+    """What a passing B2 run knows, for judge_rules(): the look's own file, the notes, the pace builds, the engine's names and
+    the build's options."""
+    out = os.path.join(rundir, 'out')
+    look, toggles = None, set()
+    try:
+        look = json.load(open(os.path.join(rundir, 'look', 'bulk_look.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        pass
+    for f in sorted(os.listdir(out)) if os.path.isdir(out) else ():
+        if f.endswith('_outputs.json'):
+            try:
+                toggles |= set(json.load(open(os.path.join(out, f), encoding='utf-8')).get('toggles') or {})
+            except (OSError, ValueError, AttributeError):
+                pass
+    return {'look': look, 'notes': notes or '', 'pace_builds': len(((run or {}).get('pace_fix') or {}).get('builds') or []),
+            'toggles': toggles, 'names': engine_names(engine, root)}
+
+
+def engine_names(engine, root=ROOT):
+    """The top-level names of the engine's module, None when it cannot be read."""
+    import ast
+    try:
+        t = ast.parse(open(os.path.join(root, 'nexclash', '%s.py' % engine), encoding='utf-8').read())
+    except (OSError, SyntaxError):
+        return None
+    got = set()
+    for n in t.body:
+        got |= ({n.name} if isinstance(n, (ast.FunctionDef, ast.ClassDef)) else
+                {x.id for x in n.targets if isinstance(x, ast.Name)} if isinstance(n, ast.Assign) else
+                {(a.asname or a.name).split('.')[0] for a in n.names} if isinstance(n, (ast.Import, ast.ImportFrom)) else set())
+    return got
+
+
+def judge_rules(facts, build, when, reg=None):
+    """mark.rules of a build after its B2 pass: `ids` the rules the run showed met; `not_met`, `na` (not applicable) and
+    `not_judged` say why for the others in force, by each rule's `shown_by` in the register. A rule with no `shown_by`, or a
+    check that did not look, is not judged, never met. facts: b2_facts(), None: nothing is judged."""
+    reg = register() if reg is None else reg
+    live = [r for r in reg if r['date'] <= when]
+    st = dict({'ids': [], 'build': build, 'date': when}, **{k: {} for k in WHY_KEYS})
+    for r in live:
+        kind, why = _judge(r, facts, build) if facts else ('not_judged', 'the run gave no measurements')
+        if kind == 'met':
+            st['ids'].append(r['id'])
+        else:
+            st[kind][r['id']] = why
+    look = (facts or {}).get('look') or {}
+    if look.get('md5') == build and look.get('pace') is not None:
+        st['pace'] = round(look['pace'], 4)
+    return {k: v for k, v in st.items() if v or k not in WHY_KEYS}
+
+
+def _judge(rule, f, build):
+    """One rule against a B2 run's facts -> ('met' | 'not_met' | 'na' | 'not_judged', why)."""
+    sys.path[:0] = [p for p in (ROOT, os.path.join(ROOT, 'tools')) if p not in sys.path]
+    import bulkmode
+    from nexclash import figoutline, playercolour, seethrough
+    how, _, letters = (rule.get('shown_by') or '').partition(' ')
+    notes, look, rid = f['notes'], f.get('look'), rule['id']
+    if how == 'paint':
+        import doccheck
+        if f.get('names') is None:
+            return 'not_judged', 'the engine module was not read'
+        miss = doccheck.paint_missing(f['names'])
+        return ('not_met', 'the engine lacks ' + ', '.join(miss)) if miss else ('met', '')
+    if how not in ('look', 'pace', 'outline', 'options'):
+        return 'not_judged', 'no check reports this rule'
+    if how != 'pace' and bulkmode.no_sprite_route(notes):
+        return 'na', 'a route with no sprites'
+    if how in ('look', 'pace'):
+        if not look:
+            return 'not_judged', 'no measured look (the owner\'s own look, or none)'
+        if look.get('md5') != build:
+            return 'not_judged', 'the measured look was of another build (%s)' % str(look.get('md5'))[:8]
+    if how == 'pace':
+        p, src = look.get('pace'), look.get('pace_source') or 'source not recorded'
+        if p is None:
+            return 'not_judged', 'the pace was not measured'
+        if p < bulkmode.PACE_MIN:
+            return 'not_met', 'pace %.4f (%s) is below %.2f%s' % (p, src, bulkmode.PACE_MIN, ', carried after %d builds of faster hooks'
+                                                                  % f['pace_builds'] if f.get('pace_builds') else '')
+        return 'met', ''
+    see = bulkmode.see_through_setting(notes)[0]
+    if how == 'options':
+        word, _ = seethrough.setting(notes)
+        if word == 'no':
+            return 'na', 'the original has no see-through effect (notes)'
+        if word != 'yes':
+            return 'not_judged', 'the notes do not say whether the original has a see-through effect (`%s`)' % seethrough.NOTE_KEY
+        why = seethrough.option_problem(notes, f.get('toggles'))
+        return ('not_met', 'no `%s` option' % seethrough.MENU) if why else ('met', '')
+    line = figoutline.setting(notes)[0]
+    if how == 'outline':
+        if line is None:
+            return 'not_judged', 'the notes have no `%s` line' % figoutline.NOTE_KEY
+        if line == 'none':
+            return 'not_met', 'declared: no outline by default (`%s none`)' % figoutline.NOTE_KEY
+        return ('met', '') if figoutline.MENU in (f.get('toggles') or ()) else ('not_met', 'no `%s` option' % figoutline.MENU)
+    # the look's checklist items
+    if rid == 'outline-1px-4way' and line == 'none':
+        return 'na', 'no outline in the default build'
+    if see and rid == 'sprites-solid-depth':
+        return 'not_met', 'declared: the default build is see-through as the original (`- See-through: yes`)'
+    if see and rid == 'figure-holes-see-through':
+        return 'na', 'the default build is see-through'
+    if rid == 'sprite-colours-fixed':
+        why = bulkmode.default4_problem(notes)
+        if why:
+            return 'not_met', why.split(': owner rule')[0]
+        if bulkmode.figure_colours_setting(notes)[0]:
+            return 'na', 'declared: the game or the figure type sets the colours (`- Figure colours:`)'
+        if playercolour.setting(notes)[0] is None:
+            return 'not_judged', 'no `%s dark white` line: nothing shows the player\'s colour' % playercolour.NOTE_KEY
+    if rid == 'items-no-attr-squares' and bulkmode.attribute_squares_setting(notes)[0]:
+        return 'not_met', 'declared: `- Attribute squares: kept`'
+    for k in letters.split():
+        t = (look.get('items') or {}).get(k)
+        if t is None or (look.get('not_judged') or {}).get(k):
+            return 'not_judged', 'look item %s: %s' % (k, (look.get('not_judged') or {}).get(k) or 'not in the look\'s report')
+        if t:
+            return 'not_met', 'look item %s: %s' % (k, t[0][:160])
+        if re.search(r'LOOK CHECKLIST:.*\b%s not judged' % k, '\n'.join(look.get('lines') or [])):
+            return 'not_judged', 'look item %s could not judge' % k
+    return 'met', ''
+
+
+def rule_lines(st):
+    """A stamp in words, one line per group, for the PASS text and the release text."""
+    out = ['RULES: %d shown met%s' % (len(st.get('ids') or []), ': ' + ', '.join(st['ids']) if st.get('ids') else '')]
+    for k, word in zip(WHY_KEYS, ('NOT MET', 'not applicable', 'not judged')):
+        out += ['RULES %s: %s: %s' % (word, i, why) for i, why in (st.get(k) or {}).items()]
+    return out
+
+
 def stamp_problems(n, m, reg=None):
     """A malformed mark.rules (an unknown rule id included) or mark.board entry -> [problem]."""
     ids, bad = {r['id'] for r in (register() if reg is None else reg)}, []
@@ -513,7 +654,7 @@ def stamp_problems(n, m, reg=None):
         if not isinstance(st, dict) or not isinstance(st.get('ids'), list) or not DATE.fullmatch(str(st.get('date', ''))):
             bad.append('%s: mark.rules needs ids (a list), build and date' % n)
         else:
-            unknown = [i for i in st['ids'] if i not in ids]
+            unknown = [i for i in list(st['ids']) + [x for k in WHY_KEYS for x in st.get(k) or {}] if i not in ids]
             if unknown:
                 bad.append('%s: mark.rules names unknown rule id(s) %s (tools/build_rules.json)' % (n, ', '.join(map(str, unknown))))
     for b in m.get('board') or []:
@@ -523,17 +664,29 @@ def stamp_problems(n, m, reg=None):
     return bad
 
 
-def stamp(rec, ids=None, when=None, reg=None, root=ROOT, write=True):
-    """Stamp the record's current build with rule ids (default: every rule in force on `when`). Refused: an unknown id."""
+def stamp(rec, ids=None, when=None, reg=None, root=ROOT, write=True, run=None):
+    """Stamp the record's current build with the rule ids it was shown to meet: named by hand (refused: none, or an unknown
+    one), or read from the folder of its B2 run (run: judge_rules(); a look at another build judges nothing)."""
     reg = register() if reg is None else reg
     when = when or today()
-    ids = in_force(reg, when) if ids is None else list(ids)
+    if run:
+        notes = os.path.join(root, 'games', rec.get('doc') or '')
+        state = os.path.join(run, 'RUN.json')
+        facts = b2_facts(run, open(notes, encoding='utf-8').read() if os.path.isfile(notes) else '',
+                         json.load(open(state, encoding='utf-8')) if os.path.isfile(state) else None, root, rec.get('engine'))
+        m = json.loads(json.dumps(rec.get('mark') or {})) or derive(rec, when)[0]
+        m['rules'] = judge_rules(facts, build_of(rec.get('outputs')), when, reg)
+        return put(rec, m, root, write)
+    if not ids:
+        raise ValueError('name the rules this build was shown to meet: --rules ID,ID, or --run FOLDER (its B2 run)')
+    ids = list(ids)
     known = [r['id'] for r in reg]
     unknown = [i for i in ids if i not in known]
     if unknown:
         raise ValueError('unknown rule id(s) %s (tools/build_rules.json: %s)' % (', '.join(unknown), ', '.join(known)))
     m = json.loads(json.dumps(rec.get('mark') or {})) or derive(rec, when)[0]
-    m['rules'] = {'ids': [i for i in known if i in ids], 'build': build_of(rec.get('outputs')), 'date': when}
+    m['rules'] = {'ids': [i for i in known if i in ids], 'build': build_of(rec.get('outputs')), 'date': when, 'by': 'hand',
+                  'not_judged': {i: 'not named in the hand stamp' for i in in_force(reg, when) if i not in ids}}
     return put(rec, m, root, write)
 
 
@@ -610,8 +763,11 @@ def flags(rec, reg=None):
     m, cur = rec.get('mark') or {}, build_of(rec.get('outputs'))
     st = m.get('rules') or {}
     stamped = bool(st) and st.get('build') == cur
-    have = set(st.get('ids') or []) if stamped else set()
+    have = set(st.get('ids') or []) | set(st.get('na') or {}) if stamped else set()
     behind = [r['id'] for r in reg if r['id'] not in have]
+    why_not = dict(st.get('not_judged') or {}, **(st.get('not_met') or {})) if stamped else {}
+    unjudged = [i for i in behind if stamped and i in (st.get('not_judged') or {})]
+    slow = why_not.get(PACE_RULE) if stamped and PACE_RULE in (st.get('not_met') or {}) else None
     tests = m.get('board') or []
     outs, lead = outputs_of(rec.get('outputs')), default_roles(rec.get('outputs'))
     last = {}                                                       # the latest result of each output of this build
@@ -638,7 +794,8 @@ def flags(rec, reg=None):
         hw, why = 'HW UNTIED', 'a hardware note, no build MD5: `board` ties one'
     else:
         hw, why = 'NO BOARD TEST', ''
-    return {'build': cur, 'behind': behind, 'stamped': stamped, 'hw': hw, 'why': why,
+    return {'build': cur, 'behind': behind, 'reasons': why_not, 'not_judged': unjudged, 'pace_low': slow, 'pace': st.get('pace') if stamped else None,
+            'stamped': stamped, 'hw': hw, 'why': why,
             'stale_stamp': bool(st) and not stamped}
 
 
@@ -648,7 +805,9 @@ def flag_line(name, f, total):
     elif not f['stamped']:
         rules = 'RULES BEHIND: all %d (%s)' % (total, 'stamp is for another build' if f['stale_stamp'] else 'unstamped')
     else:
-        rules = 'RULES BEHIND: ' + ', '.join(f['behind'])
+        rules = 'RULES BEHIND: ' + ', '.join(i + (' (not judged)' if i in f['not_judged'] else '') for i in f['behind'])
+    if f['pace_low']:
+        rules = 'PACE BELOW MINIMUM%s; ' % (' %.4f' % f['pace'] if f['pace'] is not None else '') + rules
     return '%-40s %-16s %s%s' % (name, f['hw'], rules, ' [%s]' % f['why'] if f['why'] and f['hw'] != 'NO BOARD TEST' else '')
 
 
@@ -660,7 +819,7 @@ def cmd_flags(a, recs=None, reg=None, out=print):
         return 2
     recs = [r for r in (all_records() if recs is None else recs) if not a.games or r['name'] in a.games]
     rows = [(r['name'], flags(r, reg)) for r in recs]
-    pick = [(n, f) for n, f in rows if (not a.behind or f['behind']) and (not a.rule or a.rule in f['behind'])
+    pick = [(n, f) for n, f in rows if (not a.behind or f['behind']) and (not getattr(a, 'slow', False) or f['pace_low']) and (not a.rule or a.rule in f['behind'])
             and (not a.board or f['hw'] == 'NEEDS BOARD TEST')]
     if a.limit:
         pick = pick[:a.limit]
@@ -670,8 +829,9 @@ def cmd_flags(a, recs=None, reg=None, out=print):
     for n, f in pick:
         out(flag_line(n, f, len(reg)))
     count = lambda k: sum(1 for _, f in rows if f['hw'] == k)
-    out('flags: %d game(s), %d shown; rules behind %d (unstamped %d); %s' % (
+    out('flags: %d game(s), %d shown; rules behind %d (unstamped %d); pace below minimum %d; %s' % (
         len(rows), len(pick), sum(1 for _, f in rows if f['behind']), sum(1 for _, f in rows if not f['stamped']),
+        sum(1 for _, f in rows if f['pace_low']),
         ', '.join('%s %d' % (k, count(k)) for k in HW_FLAGS)))
     return 0
 
@@ -795,6 +955,15 @@ def cmd_release(a, root=ROOT, views=_views):
     print('release (beta) of %s v%s, mark %s' % (a.game, current_version(rec), shown(rec)))
     print('  record views: %s' % ('rewritten: ' + ', '.join(stale) if stale else 'up to date'))
     print('  B2 stage close in games/%s: %s' % (rec.get('doc'), 'found' if closed else 'NOT FOUND'))
+    f = flags(rec)
+    if f['stamped']:
+        said = [t for t in rule_lines(rec['mark']['rules'])[1:] if t.startswith('RULES NOT MET')]
+        print('  say in the PR and the release text: %s' % ('every rule judged is met' if not said else
+              ('PACE BELOW MINIMUM; ' if f['pace_low'] else '') + ' | '.join(said)))
+        for t in rule_lines(rec['mark']['rules']):
+            print('  ' + t)
+    else:
+        print('  rules: no stamp for this build (a B2 pass writes it): say RULES BEHIND in the PR')
     for s in release_steps(a.game):
         print('  ' + s)
     if a.pr and a.apply:
@@ -937,7 +1106,7 @@ def selfcheck():
         want(rc == 0 and calls == [1] and level(load('r', t)) == 'beta', 'release: B2 line found, views run: %r %r' % (rc, calls))
     want(not B2_CLOSED.search('- 2026-12-21 stage B3 (x).') and B2_CLOSED.search('- 2026-12-01 stage 2 (old).'),
          'B2 close pattern: B3 taken, or the old form missed')
-    bad += build_selfcheck() + rules_selfcheck()
+    bad += build_selfcheck() + stamp_selfcheck() + rules_selfcheck()
     return bad
 
 
@@ -1023,6 +1192,84 @@ def build_selfcheck():
     return bad
 
 
+def stamp_selfcheck():
+    """judge_rules() on the real register: a good run meets every rule; a run that shows less is stamped with less, and why."""
+    bad = []
+    def want(ok, what):
+        if not ok:
+            bad.append('stamp: ' + what)
+    import copy
+    import doccheck
+    ids = in_force(None, '2026-12-22')
+    good = {'look': {'md5': 'm', 'items': {k: [] for k in 'abcdefgh'}, 'pace': 1.0, 'pace_source': 'simulator', 'lines': []},
+            'notes': '- Default 4: met: one fixed colour per figure type, set in COLOURS\n- Player colour: dark white\n'
+                     '- Figure outline: shape: no mask in the plotter\n- See-through effect: yes: the hero over the ladders\n',
+            'toggles': {'No figure outlines', 'Original see-through'}, 'names': set(doccheck.PAINT), 'pace_builds': 0}
+    def run(notes=None, **more):
+        f = copy.deepcopy(good)
+        for k, v in more.items():
+            f['look'][k] = v
+        f['notes'] = f['notes'] if notes is None else notes
+        return judge_rules(f, 'm', '2026-12-22')
+    where = lambda st, i: next((k for k in WHY_KEYS if i in st.get(k, {})), 'met' if i in st['ids'] else None)
+    st = run()
+    want(st['ids'] == ids and not any(st.get(k) for k in WHY_KEYS), 'a good run is not stamped with every rule: %s' % st)
+    want('look-align-by-pass' not in ids, 'a check method is a build default')
+    slow = copy.deepcopy(good)
+    slow['look']['pace'], slow['pace_builds'] = 0.9599, 2
+    st = judge_rules(slow, 'm', '2026-12-22')
+    rec = {'name': 'g', 'outputs': {'sprites': {'md5': 'm'}}, 'mark': {'rules': st}}
+    f = flags(rec)
+    want(where(st, PACE_RULE) == 'not_met' and 'after 2 builds' in st['not_met'][PACE_RULE] and f['behind'] == [PACE_RULE]
+         and 'PACE BELOW MINIMUM 0.9599; RULES BEHIND: pace-min-096' in flag_line('g', f, 9), 'a build carried below the pace minimum: %s %s'
+         % (st, flag_line('g', f, 9)))
+    want(not flags(dict(rec, mark={'rules': run()}))['pace_low'], 'a build at the minimum is flagged slow')
+    want(where(run(pace=None), PACE_RULE) == 'not_judged', 'an unmeasured pace is not said')
+    n = good['notes']
+    for notes, rid, group in ((n + '- Attribute squares: kept: the shared cell block at 0x9000', 'items-no-attr-squares', 'not_met'),
+                              (n + '- Figure colours: game: its record byte IX+9 changes', 'sprite-colours-fixed', 'na'),
+                              (n.replace('one fixed colour per figure type, set in COLOURS', 'the ink of the cell under its middle, per frame'),
+                               'sprite-colours-fixed', 'not_met'),
+                              (n.replace('- Player colour: dark white\n', ''), 'sprite-colours-fixed', 'not_judged'),
+                              (n + '- See-through: yes: ORed over the scenery, no mask', 'sprites-solid-depth', 'not_met'),
+                              (n.replace('outline: shape', 'outline: none'), 'outline-1px-4way', 'na'),
+                              (n.replace('outline: shape', 'outline: none'), 'outline-default-on', 'not_met'),
+                              (n.replace('effect: yes', 'effect: no'), 'taste-calls-as-options', 'na'),
+                              (n.replace('effect: yes', 'effect: unsure'), 'taste-calls-as-options', 'not_judged')):
+        want(where(run(notes), rid) == group, '%s is %s, not %s' % (rid, where(run(notes), rid), group))
+    g = copy.deepcopy(good)
+    g['toggles'], g['names'] = set(), {'RECOLOUR', 'recolour'}
+    st = judge_rules(g, 'm', '2026-12-22')
+    want(set(st['not_met']) == {'paint-required', 'outline-default-on', 'taste-calls-as-options'}, 'options and paint names missing: %s' % st)
+    st = run('\n'.join('- Default %d: not covered: the view is lines, no figures' % i for i in (1, 3, 5)))
+    want(st['ids'] == [PACE_RULE, 'paint-required'] and len(st['na']) == len(ids) - 2, 'a route with no sprites: %s' % st)
+    want(where(run(not_judged={'h': 'the figure is still on the ULA'}), 'figure-holes-see-through') == 'not_judged'
+         and where(run(lines=['LOOK CHECKLIST: a pass; h not judged']), 'figure-holes-see-through') == 'not_judged',
+         'an item the look could not judge is stamped met')
+    for f in (dict(good, look=None), dict(good, look=dict(good['look'], md5='other'))):
+        st = judge_rules(f, 'm', '2026-12-22')
+        want(PACE_RULE in st['not_judged'] and 'sprites-solid-depth' in st['not_judged'], 'no look, or a look at another build: %s' % st)
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        for d in ('look', 'out', 'nexclash'):
+            os.makedirs(os.path.join(t, d))
+        json.dump(good['look'], open(os.path.join(t, 'look', 'bulk_look.json'), 'w'))
+        json.dump({'toggles': {k: {} for k in good['toggles']}}, open(os.path.join(t, 'out', 'g_outputs.json'), 'w'))
+        open(os.path.join(t, 'nexclash', 'g.py'), 'w').write(
+            'from .scenerypaint import ula_map as scenery_map\nRECOLOUR = COLOURS = {}\ndef recolour(n, c): pass\ndef colour_identity(p): pass\n')
+        f = b2_facts(t, good['notes'], {'pace_fix': {'builds': ['x', 'y']}}, t, 'g')
+        want(judge_rules(f, 'm', '2026-12-22')['ids'] == ids and f['pace_builds'] == 2, 'the facts of a run folder: %s' % judge_rules(f, 'm', '2026-12-22'))
+        rec = {'name': 'g', 'doc': 'g.md', 'engine': 'g', 'outputs': {'sprites': {'md5': 'm'}}, 'mark': {}}
+        os.makedirs(os.path.join(t, 'games'))
+        open(os.path.join(t, 'games', 'g.md'), 'w').write(good['notes'])
+        want(stamp(rec, None, '2026-12-22', None, t, False, t)['mark']['rules']['ids'] == ids, 'stamp --run')
+        f = b2_facts(os.path.join(t, 'none'), '', None, t, 'none')
+        want(not judge_rules(f, 'm', '2026-12-22')['ids'], 'an empty run folder shows a rule met')
+    st = judge_rules(good, 'm', '2026-12-22', [{'id': 'new-one', 'date': '2026-12-22', 'text': 't'}])
+    want(st['ids'] == [] and 'new-one' in st['not_judged'], 'a rule no check reports is stamped met')
+    return bad
+
+
 def rules_selfcheck():
     """Rule flags on synthetic records and a synthetic register: stamp, rules behind, board results tied to the MD5."""
     import tempfile
@@ -1030,8 +1277,10 @@ def rules_selfcheck():
     def want(ok, what):
         if not ok:
             bad.append('rules: ' + what)
-    reg = [{'id': 'r-old', 'date': '2026-12-01', 'text': 'o'}, {'id': 'r-mid', 'date': '2026-12-10', 'text': 'm'}]
-    newer = reg + [{'id': 'r-new', 'date': '2026-12-22', 'text': 'n'}]
+    reg = [{'id': 'r-old', 'date': '2026-12-01', 'text': 'o', 'shown_by': 'look b'},
+           {'id': 'r-mid', 'date': '2026-12-10', 'text': 'm', 'shown_by': 'look e'}]
+    newer = reg + [{'id': 'r-new', 'date': '2026-12-22', 'text': 'n', 'shown_by': 'look b'}]
+    shown = lambda c: {'look': {'md5': c * 32, 'items': {'b': [], 'e': []}, 'pace': 1.0}, 'notes': ''}
     want(in_force(newer, '2026-12-10') == ['r-old', 'r-mid'], 'in force by date')
     with tempfile.TemporaryDirectory() as t:
         os.makedirs(os.path.join(t, 'docs', 'records'))
@@ -1043,9 +1292,13 @@ def rules_selfcheck():
             pass
         save({'name': 'g', 'doc': 'g.md', 'version': '1.0', 'outputs': {'sprites': {'file': 'g.nex', 'md5': 'a' * 32}}}, t)
         line = stage_passed(t, 'g', 'B2', '2026-12-10', reg)
+        f = flags(load('g', t), reg)
+        want(f['stamped'] and f['behind'] == f['not_judged'] == ['r-old', 'r-mid'] and 'RULES not judged: r-old' in line
+             and 'r-old (not judged)' in flag_line('g', f, 2), 'a B2 pass with no measurements stamps nothing met: %s' % line)
+        line = stage_passed(t, 'g', 'B2', '2026-12-10', reg, shown('a'))
         r = load('g', t)
-        want(r['mark']['rules'] == {'ids': ['r-old', 'r-mid'], 'build': 'a' * 32, 'date': '2026-12-10'} and 'RULES: stamped 2' in line,
-             'B2 stamps the rules in force: %s' % r['mark'].get('rules'))
+        want(r['mark']['rules'] == {'ids': ['r-old', 'r-mid'], 'build': 'a' * 32, 'date': '2026-12-10', 'pace': 1.0}
+             and 'RULES: 2 shown met' in line, 'B2 stamps the rules in force the run showed: %s' % r['mark'].get('rules'))
         f = flags(r, reg)
         want(f['behind'] == [] and f['hw'] == 'NO BOARD TEST', 'a stamped build meets its rules: %s' % f)
         f = flags(r, newer)                                         # a newer rule in the register
@@ -1062,7 +1315,7 @@ def rules_selfcheck():
         f = flags(r, reg)
         want(f['hw'] == 'NEEDS BOARD TEST' and f['behind'] == ['r-old', 'r-mid'] and f['stale_stamp'],
              'a new MD5 clears HW PASS and the stamp: %s' % f)
-        stage_passed(t, 'g', 'B2', '2026-12-22', newer)
+        stage_passed(t, 'g', 'B2', '2026-12-22', newer, shown('b'))
         r = load('g', t)
         f = flags(r, newer)
         want(f['behind'] == [] and f['hw'] == 'NEEDS BOARD TEST', 'a B2 restamp of the new build; the board test is still owed: %s' % f)
@@ -1070,7 +1323,7 @@ def rules_selfcheck():
         want(flags(r, newer)['hw'] == 'BOARD FAIL' and level(r) == 'bronze', 'a board fail on the current build: %s' % flags(r, newer))
         want(cmd_flags(argparse.Namespace(games=[], behind=False, rule='r-none', board=False, limit=None, json=False),
                        [r], newer, out=lambda *_: None) == 2, 'flags --rule with an unknown id refused')
-        for ids in (['r-old', 'r-typo'], ['x']):
+        for ids in (['r-old', 'r-typo'], ['x'], None):
             try:
                 stamp(r, ids, '2026-12-23', newer, t)
                 bad.append('rules: an unknown rule id in a stamp was accepted: %s' % ids)
@@ -1149,7 +1402,8 @@ def main(argv=None):
     sub.add_parser('rules')
     p = sub.add_parser('stamp')
     p.add_argument('game')
-    p.add_argument('--rules', help='comma-separated rule ids (default: every rule in force on --date)')
+    p.add_argument('--rules', help='comma-separated ids of the rules the build was shown to meet')
+    p.add_argument('--run', help='the folder of the B2 run of this build: stamp what it showed')
     p.add_argument('--date')
     p = sub.add_parser('board')
     p.add_argument('game')
@@ -1164,6 +1418,7 @@ def main(argv=None):
     p.add_argument('games', nargs='*')
     p.add_argument('--behind', action='store_true', help='only games with rules behind')
     p.add_argument('--rule', help='only games behind on this rule id')
+    p.add_argument('--slow', action='store_true', help='only builds stamped below the pace minimum')
     p.add_argument('--board', action='store_true', help='only NEEDS BOARD TEST (the owner\'s list)')
     p.add_argument('--limit', type=int, help='the first N picked (a bulk batch)')
     p.add_argument('--json', action='store_true')
@@ -1234,7 +1489,7 @@ def main(argv=None):
             print('  ' + flag_line('flags', flags(r), len(register())))
             return 0
         try:
-            r = (stamp(r, a.rules.split(',') if a.rules else None, a.date) if a.cmd == 'stamp' else
+            r = (stamp(r, a.rules.split(',') if a.rules else None, a.date, run=a.run) if a.cmd == 'stamp' else
                  board(r, a.board, a.result, a.date, a.who, a.build, a.note, output=a.output) if a.cmd == 'board' else
                  set_mark(r, a.mark, a) if a.cmd == 'set' else
                  demote(r, a.reason, a.proof, a.version, a.date) if a.cmd == 'demote' else

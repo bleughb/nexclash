@@ -183,6 +183,11 @@ PAINT = ('RECOLOUR', 'recolour', 'COLOURS', 'colour_identity', 'scenery_map')   
 PAINT_LEGACY = 'docs/paint_legacy.json'     # the engines from before the rule (2026-12-22); a new engine is never added
 
 
+def paint_missing(names):
+    """The PAINT names an engine module (its top-level names) lacks."""
+    return [] if 'NO_SPRITES' in names else [x for x in PAINT if x not in names]
+
+
 def paint_contract(engines=None, defs=None, legacy=None):
     """Painting is required (owner, 2026-12-22): a sprite engine names PAINT (a colour + pattern table per figure type a paint
     file replaces, its identity, the scenery map for a later Layer 2 paint). A route with no sprites sets NO_SPRITES. The
@@ -196,7 +201,7 @@ def paint_contract(engines=None, defs=None, legacy=None):
     old = 0
     for mod in engines:
         names = defs.get(mod, set())
-        miss = [] if 'NO_SPRITES' in names else [x for x in PAINT if x not in names]
+        miss = paint_missing(names)
         if miss and mod not in legacy:
             fail['engine contract: a sprite engine must be paintable (docs/ENGINE_CONTRACT.md; owner, 2026-12-22)'].append(
                 'nexclash/%s.py  %s' % (mod, ', '.join(miss)))
