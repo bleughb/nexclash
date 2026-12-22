@@ -1578,6 +1578,11 @@ def mkrecord_check(mkrecord):
                 bad.append('mkrecord: a stale-views line failed the rebuild, or the views were not made after it: %s' % calls)
             if b'\r\n' in open(rp, 'rb').read() or os.path.getmtime(gp) != 1:
                 bad.append('mkrecord: the record was written with CRLF, or the notes were rewritten with nothing to add')
+            import marks                    # what a board result is tied to: the source files at the build, no recipe field
+            from nexclash import records as R_
+            if rec.get('built_from') != {'sources': marks.source_digest(rec, d), 'outputs': {'plain': 'a' * 32}} or not rec['built_from']['sources'] \
+                    or R_.recipe_digest(rec) != R_.recipe_digest({k: v for k, v in rec.items() if k != 'built_from'}):
+                bad.append('mkrecord: the source hash of the build is not recorded: %s' % rec.get('built_from'))
             held = dict(rec, rom_paths_known=[{'lo': 1}], zz_unknown={'kept': 1}, order=7,
                         techniques=rec['techniques'] + [{'application': 'g.pace', 'id': 't.pace', 'revision': 1}])
             json.dump(held, open(rp, 'w'), indent=1)        # fields a later step added by hand (ant_attack, mikie B2)
