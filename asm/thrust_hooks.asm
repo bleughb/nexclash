@@ -51,19 +51,21 @@ NSPR    EQU S_OWN + 4   ; not-address
         pop af
         ENDM
 ; a CALL whose routine still runs, with the hook behind it: the return address is changed, so the routine meets its own stack
-; (a shot that hits drops that address and goes back one level up: its sprite waits for the next pass, R is given back before)
-        MACRO BEHIND after
+; (a shot that hits drops that address and goes back one level up: its sprite waits for the next pass). The routine loads A and
+; the flags itself; HL and R are as after the plain CALL
+        MACRO BEHIND after, routine
         ex (sp),hl
+        call r_before
         ld hl,after
         ex (sp),hl
+        jp routine
         ENDM
 t_pass: TRAMP h_pass
         ld a,(SITE_LOCAL_LOST)
         ret
 t_copy: TRAMP h_copy
         jp SITE_LOCAL_COPY
-t_enemy: BEHIND e_back
-        jp SITE_LOCAL_ENEMY_PLOTTER
+t_enemy: BEHIND e_back, SITE_LOCAL_ENEMY_PLOTTER
         ds SITE_LOCAL_FREE + 0x2E - $,0         ; 0xC8C8 and 0xC8C9 stay zero: 0xB77E reads a random byte at an address n * 257
 t_copied: TRAMP h_copied
         jp SITE_LOCAL_GUNS
@@ -75,19 +77,20 @@ t_clear: TRAMP h_clear
         push ix
         ld ix,SITE_LOCAL_LINES
         jp SITE_LOCAL_WIPE + 6
-t_own:  BEHIND .back
-        ld a,r                  ; the routine loads A and HL itself. R as after the plain CALL: - 6
-        ld h,a
-        sub 6
-        xor h
-        and 0x7F
-        xor h
-        ld r,a
-        jp SITE_LOCAL_START_ONE_SHOT
+t_own:  BEHIND .back, SITE_LOCAL_START_ONE_SHOT
 .back:  TRAMP h_own
         jp SITE_LOCAL_OWN_DRAWN + 3
 e_back: TRAMP h_enemy
         jp SITE_LOCAL_ENEMY_DRAWN + 3
+; R less the eight instructions BEHIND adds up to its LD R,A and after it. A, F, H lost
+r_before: ld a,r
+        ld h,a
+        sub 8
+        xor h
+        and 0x7F
+        xor h
+        ld r,a
+        ret
 tramp_end:
 
 ; ==== the hook page, slot 1 =========================================================================================
@@ -170,7 +173,7 @@ h_enemy: ENTER
         call number
         call enemy
         call speed_out
-        LEAVE 0x71              ; not-address: - 4 - 6 - 5: four before the routine
+        LEAVE 0x75              ; not-address: as h_own
 ; HL = a record, BC = the first, DE = their length, A = the first one's sprite: that record's sprite is written next
 number: or a
         sbc hl,bc

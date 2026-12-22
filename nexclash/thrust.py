@@ -935,6 +935,13 @@ def unit_tests(patch, states, neg=True, cases=120):
                     if not why and nx.nr[7] & 3:
                         why = 'speed'
             said('scroll\'s time', why)
+    for site, first in ((OWN, S('local.start.one.shot')), (FOE, S('local.enemy.plotter'))):
+        for r0 in (0, 3, 0x7F, 0x80, 0x85, 0xFF):    # not-address: R before the CALL; the routine starts as the original's
+            r = list(regs)
+            r[24], r[15], r[6], r[7] = site, r0, 0x12, 0x34              # not-address: any HL
+            tw.load(mem, r)
+            ok = tw.run((first,)) and tw.R[15] == (r0 & 0x80 | r0 + 1 & 0x7F) and tw.R[6:8] == r[6:8] and tw.R[12] == r[12] - 2
+            said('a shot\'s routine entered as before', '' if ok else 'R %02X from %02X' % (tw.R[15], r0))
     code = tw.nx.page[patch.syms['original'] - SLOT1]
     tw.nx.page[patch.syms['original'] - SLOT1] = 1
     said('option: the original\'s look', '; '.join(go(PASS, _made_up(mem, 1, rnd))) or ('sprites shown' if nx.visible() else ''))
