@@ -60,7 +60,7 @@ Stage: A1 (design) closes with this check; B1 (the hooks) is open. Inputs: Under
 - Figure colours: game: creatures, hunter, shot: a creature's ink is in its record (0xE7D8 LD A,(IX+11), top three bits); the hunter takes a new ink when it bounces (0xE9BF LD A,(0xECD6)); the shot's ink goes with its picture (0xD6EF LD A,0, set by the game to 0, 1, 2, 3)
 - Attribute squares: none left by figures: both plotters' cell stores and the objects' LDI pairs are taken out
 - Paint names from the start: RECOLOUR (player, shot, one name per creature picture set, drop, objects 0-9, pointer), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map; rooms are drawn from tiles by 0xFBA8 / 0xFBFC, the hook for a later room paint).
-- Controls: the game's own menu stays: 1 keyboard, 2 Kempston, 3 redefine. The game reads the joystick at port 0xDF (0xD595 IN A,(223)), which the Next also uses for sound; B1 changes that operand to 0x1F, the same bits, and checks choice 2 with a joystick.
+- Controls: the default keys are Q up, A down, O left, P right, M shoots (table 0xD912, read at 0xD568; the survey's "M down" was the shot). The game's own menu stays: 1 keyboard, 2 Kempston, 3 redefine. The game reads the joystick at port 0xDF (0xD595 IN A,(223)), which the Next also uses for sound; B1 changes that operand to 0x1F, the same bits, and checks choice 2 with a joystick.
 - Pace start: 0
 - Pace keys: P
 - Pace pass: 0xCF1C
