@@ -74,9 +74,9 @@ ROW_ITEM  EQU 0x50                              ; not-address: palette offset of
 ; times, in units of 26 T of the waiting loop (the drawing's own time less the hook's)
 U_WIDE    EQU 13                                ; not-address: a pair of lines, 4 bytes wide
 U_NARROW  EQU 10                                ; not-address: a pair of lines, 3 bytes wide
-U_UP      EQU 14                                ; not-address: a pattern sent
+U_UP      EQU 13                                ; not-address: a pattern sent
 U_BAT     EQU 7                                 ; not-address: what is left of the batarang's drawing
-U_SMALL   EQU 40                                ; not-address: what is left of a ground figure's drawing
+U_SMALL   EQU 46                                ; not-address: what is left of a ground figure's drawing
 
 ; the message box in sprite units (x + 32, y + 32): cells 6-25, rows 8-16
 BOX_X     EQU 6 * 8 + 32                        ; not-address: as above
@@ -252,6 +252,14 @@ fig:    ld (V_SLOT),a
         jr c,.no
         ld e,(ix+6)
         ld d,0
+        ld a,(V_SLOT)                           ; the first figure also pays for e_show and its door frame
+        or a
+        jr nz,.nd
+        ld a,(SITE_LOCAL_DOOR_FLAG)
+        and 0x20
+        add a,e
+        ld e,a
+.nd:    or a
         sbc hl,de
         jr c,.no
         jr nz,.go

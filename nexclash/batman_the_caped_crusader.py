@@ -229,15 +229,14 @@ def tiles(ink, msk, w, outline=True, solidf=solid):
 
 
 def item_picture(m, n):
-    """{(x, y): palette index} of item n: 8 lines of 2 bytes (every other line right to left), its two cells' colours."""
+    """{(x, y): palette index} of item n: 8 lines of 2 bytes, its two cells' colours."""
     a, d = G_ITEM + 18 * n, {}                  # not-address: 18 bytes an item
     for j in range(8):
         for i in range(2):
-            c = i if j & 1 == 0 else 1 - i
-            at = m[a + 16 + c]
+            at = m[a + 16 + i]
             for b in range(8):
                 on = m[a + 2 * j + i] & 0x80 >> b
-                d[8 * c + b, j] = INK_AT.get(at & 71, 9) if on else 1 if at & 64 else 2       # not-address: ink, bright
+                d[8 * i + b, j] = INK_AT.get(at & 71, 9) if on else 1 if at & 64 else 2       # not-address: ink, bright
     return d
 
 
@@ -318,7 +317,7 @@ def build_tables(m, outline=True, solidf=solid):
     return bytes(page), {PIC_BANK + k: whole[k * BANK_N:(k + 1) * BANK_N] for k in range(4)}
 
 
-OFF_FIG, OFF_SHOW = 13, 60              # not-address: units of 26 T: a figure hook's own time; e_show's, taken off the first figure's
+OFF_FIG, OFF_SHOW = 25, 55              # not-address: units of 26 T: a figure hook's own time; e_show's, taken off the first figure's
 
 
 class Patch:
@@ -771,7 +770,8 @@ def pass_event(patch, mem, R, ns, alt, shapes, c, speed=0, plot=False):
             r = plotted(mem, g)
             ink, msk = decode(mem, g[2], g[5], g[6], g[7])
             on = lambda ps: {(g[3] + a, g[4] + b) for a, b in ps if px <= g[3] + a < px + pw}
-            if r is None or r[0] != on(ink) or r[1] != on(msk):
+            keep = lambda ps: {q for q in ps if px <= q[0] < px + pw}          # the climbing drawer does not cut at the sides
+            if r is None or keep(r[0]) != on(ink) or keep(r[1]) != on(msk):
                 f.append(('the drawer stores other pixels than its picture', g[0], g[2]))
             info['plots'] = info.get('plots', 0) + 1
     return f, info
@@ -986,7 +986,7 @@ def picture_cases(patch, state, every=1):
             other = (pw // 2, ph - 48, 36 if p < 32 else 0)                     # not-address: another kind's picture
             m, md = posed(mem, [(x, y, p), other, (20, ph - 48, 33)][:1 + n % 3], R, patch, ns, alt)
             for i in range(8):                              # sprites of an earlier pass
-                ns.attrs[60 + i][:] = [100, 100, 0, 0xC0, 0x80] if 60 + i < N_LIST else [0] * 5
+                ns.attrs[N_LIST - 1 - i][:] = [100, 100, 0, 0xC0 | P_ITEM >> 1, 0x80]
             c['picture cases'] += 1
             if md:
                 c['picture %d: memory differs after the game\'s own set-up!' % p] += 1
