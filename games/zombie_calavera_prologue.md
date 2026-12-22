@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`
 
 ## Next session
-Stage: B2 (verify, look, beta release). Inputs: zombie_calavera_prologue.z80 md5 57e45ce7 (the recording's SZX start state saved as .z80, RAM and registers equal), zombie_calavera_prologue.rzx sha256 6e5475d2def6, 53,148 frames. Start with: `python tools/runner.py -d FOLDER next`.
+Stage: B2 passed 2026-12-23 (attempt 1), beta. Next: a board test, then the speed revisit (about 0.98) and B3 (the full replay stamp, the owner's look). Inputs: zombie_calavera_prologue.z80 md5 57e45ce7 (the recording's SZX start state saved as .z80, RAM and registers equal), zombie_calavera_prologue.rzx sha256 6e5475d2def6, 53,148 frames. Start with: `python tools/marks.py flags zombie_calavera_prologue`.
 
 ## Snapshot and start (0b)
 48K; PC 59658 (0xE90A); IM 1, DI, I = 0x3F; up to 0 bytes below the interrupted SP; border 0. Plain: zombie_calavera_prologue.nex: FAILED: 48K block is too short (19223 bytes); simulated boot: not run. The user tests it on the Next with the stage-1 question.
@@ -60,6 +60,9 @@ Clash: none measured (0.2% of frames): black silhouettes on blue paper; gain is 
 - Effects in this game: explosions stay as the original (ULA, black); bullets are small moving figures and become sprites.
 - Risk: the game never waits for the frame: the beam wait above answers it in the emulator's and the model's line counter; not yet seen on a real Next.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-22, pace 0.9861 (simulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-22, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 65, (-17, -17): look there); 4 moments, pace 0.99 (simulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-22, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (B1)
 - Blanked graphics alone (first test, 354 passes from frame 1810): registers and memory equal to the original, the time equal to the T-state (63,934,444 T each).
@@ -112,4 +115,5 @@ Clash: none measured (0.2% of frames): black silhouettes on blue paper; gain is 
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage 1 (design: read the sprite library, blank-graphics design).
 - 2026-12-22 stage B1 (hooks, engine, whole recording in step).
-- 2026-12-23 stage B2 (pace given back, record, look).
+- 2026-12-23 stage B2 (hooks after the redraw call, R given back, record).
+- 2026-12-23 stage B2 (counted check passed at attempt 1; divergence with the build's own bytes named).

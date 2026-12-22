@@ -8667,6 +8667,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "zombie_calavera_prologue",
@@ -8679,7 +8680,8 @@
       "sprites": "c384c0845cc444106a96c7cb9c5fe07f",
       "sprites_nooutline": "0e8d43e084a947c8dbc3e5f517c8597a"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
