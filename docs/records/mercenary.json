@@ -52,7 +52,7 @@
   ],
   "auto_record": false,
   "minutes": 60,
-  "note": "auto: at every hook site the original against the patched code (registers incl. R, RAM outside the dead stack, clock, MMU, ports); at every line the Layer 2 pixels against the pixels the original's quadrant routine stepped through, in the line colour; after every clear the back buffer empty; after every copy the shown buffer exactly the pass's lines; visible colour cells; pace window cases at 6.5 x and 8 x; unit tests at each CPU speed and the view's edges; 7 negative controls"
+  "note": "auto: at every hook site the original against the patched code (registers incl. R, RAM outside the dead stack, clock, MMU, ports); at every line the Layer 2 pixels against the pixels the original's quadrant routine stepped through, in the line colour; after every clear the back buffer empty; after every copy the shown buffer exactly the pass's lines; visible colour cells; pace window cases at 6.5 x and 8 x; unit tests at each CPU speed and the view's edges; the copy and the hidings of Layer 2 entered at 35 places of the video beam (every frame shows one whole view); 9 negative controls"
  },
  "outputs": {
   "plain": {
@@ -61,11 +61,11 @@
   },
   "sprites": {
    "file": "mercenary_sprites.nex",
-   "md5": "6042c1bd09d091d7778aaa2f0f7d42d1"
+   "md5": "3b9567f43a03c2337dc6c68e5a4d8734"
   },
   "speed": {
    "file": "mercenary_fast.nex",
-   "md5": "9dacb26bb385615820c201ac73dc315f"
+   "md5": "197c90a5deffc6315fec1d42e739ffa0"
   }
  },
  "repro": [],
@@ -85,7 +85,7 @@
    "application": "mercenary.lines",
    "id": "patch.display-atomic-switch",
    "revision": 3,
-   "target": "the line routines: each line plotted into the hidden Layer 2 buffer, the buffers swapped at the view copy",
+   "target": "the line routines: each line plotted into the hidden Layer 2 buffer, the buffers swapped with the view copy, both off the video beam",
    "phases": []
   },
   {
@@ -128,14 +128,14 @@
    "scope": "the recording",
    "evidence": "games/mercenary.md#results",
    "status": "pass",
-   "build": "6042c1bd"
+   "build": "3b9567f4"
   }
  ],
  "built_from": {
-  "sources": "ca7dd465d3554304",
+  "sources": "6e90fabfcb151790",
   "outputs": {
-   "sprites": "6042c1bd09d091d7778aaa2f0f7d42d1",
-   "speed": "9dacb26bb385615820c201ac73dc315f"
+   "sprites": "3b9567f43a03c2337dc6c68e5a4d8734",
+   "speed": "197c90a5deffc6315fec1d42e739ffa0"
   }
  },
  "mark": {

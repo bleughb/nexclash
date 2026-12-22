@@ -6,12 +6,14 @@
 ;   h_qN   each quadrant routine's entry (its 3-byte LD A,(end)): the same pixels the routine is about to step through
 ;          (start, count, slope, carries and stops) plotted into the back Layer 2 buffer in the line colour, the line
 ;          noted; then the displaced load and on into the game's routine
-;   h_copy the copy's LD HL,buffer (one instruction, after its LD A,14): the game's own copy at 28 MHz, then the Layer 2 buffers swapped (NR 0x12)
-;          and Layer 2 shown (hidden while the lift moves); a pace window pads to the copy's original time less the
-;          hooks' time outside it (the debt)
+;   h_copy the copy's LD HL,buffer (one instruction, after its LD A,14): the game's own copy at 28 MHz and the Layer 2
+;          buffers swapped (NR 0x12), both while the video beam cannot show half of either (beam, below), and Layer 2
+;          shown (hidden while the lift moves); a pace window pads to the copy's original time less the hooks' time
+;          outside it (the debt)
 ;   h_clr  the view clear's LD (mode),A (after its LD A,2): the back buffer's noted lines plotted again in the transparent colour (a
-;          full clear when the note list overflowed), then the displaced instructions
-;   h_main the main loop's CALL of its first routine: Layer 2 hidden while the lift or the effect count runs
+;          full clear when the note list overflowed), then the displaced instructions; Layer 2 hidden when the crash's
+;          effect count ends here (the game then fills the view)
+;   h_main the main loop's CALL of its first routine: Layer 2 hidden while the lift moves
 ; The code page (CODE_PAGE) sits at slot 1 while a hook runs; the Layer 2 pages are mapped at slot 0 (the game runs
 ; in IM 2 from RAM and never calls the ROM) only while a line is plotted. Hooks give the caller's speed back and leave
 ; R as the original (the game takes random numbers from R).
@@ -38,6 +40,8 @@ DELTA_COPY EQU 75
 DELTA_CLR EQU 116
 DELTA_MAIN EQU 117
 COPY_T16 EQU 3843               ; the copy's original time from its LD HL (55,109 T) less the hook's own time outside the wait (about 1,300 T, centred between 6.5 x and 8 x), 1/16 lines at 3.5 MHz (measured by window_cases)
+BEAM_TOP EQU 13                 ; the last video line (+ 1) a change of view may start on above the view (its first row is line 16)
+BEAM_CHASE EQU 102              ; from this video line on, a copy at 28 MHz stays behind the beam to the view's last row (line 127)
 DEBT_IN EQU 8                   ; 1/16 lines a hook spends at 3.5 MHz before its debt window opens (entry, exit)
 
         INCLUDE "lib/hlib_speed.asm"
@@ -381,7 +385,13 @@ q8:     ld (hl),c               ; x + 1, y - 1
 .j:     inc l
         jr q8
 
-; ---------------------------------------------------------------- the copy: the game's own, then the swap
+; ---------------------------------------------------------------- the copy: the game's own, and the swap
+; The view is shown on two layers: the ULA's lines (the copy, 31 to 38 lines of the beam at 28 MHz) under the Layer 2 lines
+; (one register write). A frame must show both old or both new, so the beam's place decides the order:
+;   line 128 up to BEAM_TOP - 1 (outside the view): the swap, then the copy, which starts above the beam and is faster
+;   BEAM_CHASE to 127: the copy, which stays behind the beam (this frame still shows the old view), then the swap
+;                      once the beam has left the view
+;   BEAM_TOP to BEAM_CHASE - 1: wait for BEAM_CHASE (inside the pace window, so the pad takes it off again)
 copy:   HLIB_R_IN
         HLIB_SPEED_IN v_spdc
         push af
@@ -389,6 +399,10 @@ copy:   HLIB_R_IN
         push de
         push hl
         call hlib_pace_open
+        call beam
+        ld (v_late),a
+        or a
+        call z,swap
         pop hl
         pop de
         pop bc
@@ -401,6 +415,10 @@ copy:   HLIB_R_IN
         push bc
         push de
         push hl
+        ld a,(v_late)
+        or a
+        jr z,.neg_pace
+        call off_view
         call swap
 .neg_pace: ld a,(v_fast)
         or a
@@ -418,6 +436,45 @@ copy:   HLIB_R_IN
         HLIB_SPEED_OUT v_spdc
         HLIB_R_OUT
         jp ven_ret
+
+; beam: waits until a copy and its swap can go unseen -> A = 0 swap first, 1 copy first. off_view: waits until the beam is
+; outside the view. A wait gives up after 65536 polls (no line counter). AF, BC, DE, HL lost.
+beam:   ld de,0
+.p:     call hlib_line          ; HL = the video line, 0 = the screen's first pixel row; DE kept
+        ld a,h
+        or a
+        jr nz,.first
+        ld a,l
+        cp BEAM_TOP
+        jr c,.first
+        cp VIEW_Y + VIEW_H
+        jr nc,.first
+        cp BEAM_CHASE
+        jr nc,.late
+        dec de
+        ld a,d
+        or e
+        jr nz,.p
+.first: xor a
+        ret
+.late:  ld a,1
+        ret
+off_view:
+        ld de,0
+.p:     call hlib_line
+        ld a,h
+        or a
+        ret nz
+        ld a,l
+        cp BEAM_TOP
+        ret c
+        cp VIEW_Y + VIEW_H
+        ret nc
+        dec de
+        ld a,d
+        or e
+        jr nz,.p
+        ret
 
 ; the buffer drawn becomes the one shown; Layer 2 on unless the option is off or the lift moves
 swap:   ld a,(v_back)
@@ -441,7 +498,8 @@ swap:   ld a,(v_back)
         ld a,2
         jr .vis
 .hide:  xor a
-.vis:   ld bc,HW_PORT_LAYER2
+.vis:   ld (v_vis),a
+        ld bc,HW_PORT_LAYER2
         out (c),a
         ret
 
@@ -456,7 +514,13 @@ clr:    HLIB_R_IN
         push hl
         push ix
         call hlib_debt_open
-        call wipe
+        ld a,(SITE_LOCAL_VAR_UNDERGROUND)
+        or a
+        jr nz,.on
+        ld a,(SITE_LOCAL_VAR_EFFECT)
+        dec a
+        call z,hide             ; the count's last pass: the game's fill of the view comes next, nothing may lie over it
+.on:    call wipe
         nextreg 0x50,255
         ld a,DEBT_IN
         call hlib_debt_close
@@ -528,18 +592,29 @@ full:   ld a,(v_bpage)
         djnz .p
         ret
 
-; ---------------------------------------------------------------- the main loop: hide while the lift or effect runs
+; hide: Layer 2 off, once the beam is outside the view. AF, BC, DE, HL lost.
+hide:   ld a,(v_vis)
+        or a
+        ret z                   ; hidden already
+        call off_view
+        xor a
+        ld (v_vis),a
+        ld bc,HW_PORT_LAYER2
+        out (c),a
+        ret
+
+; ---------------------------------------------------------------- the main loop: hide while the lift moves
 main:   HLIB_R_IN
         push af
         push bc
         ld a,(SITE_LOCAL_VAR_LIFT)
-        ld b,a
-        ld a,(SITE_LOCAL_VAR_EFFECT)
-        or b
+        or a
         jr z,.out
-        xor a
-        ld bc,HW_PORT_LAYER2
-        out (c),a
+        push de
+        push hl
+        call hide
+        pop hl
+        pop de
 .out:   ld a,DELTA_MAIN
         call hlib_r_set
         pop bc
@@ -572,6 +647,8 @@ v_px:   db 0
 v_py:   db 0
 v_pn:   db 0
 v_ps:   db 0
+v_late: db 0                    ; this copy: 1 the swap waits for the beam to leave the view, 0 swapped before the copy
+v_vis:  db 0                    ; the last value given to port 0x123B (2 shown, 0 hidden)
 vars_end:
         ASSERT vars_end <= 0x2F00
         ORG 0x3000

@@ -79,7 +79,7 @@
    "addr": "0xC455",
    "bytes": "3e0e21e6b311434008d5eda0",
    "mask": "ffffffffffffffffffffffff",
-   "note": "the copy of the back buffer to the screen: LD A,14 / LD HL,buffer top / LD DE,0x4043, 112 rows of 26 LDI, flipped. Patched: JP to the copy hook, which runs the copy at 28 MHz from +5 and swaps the Layer 2 buffers after it"
+   "note": "the copy of the back buffer to the screen: LD A,14 / LD HL,buffer top / LD DE,0x4043, 112 rows of 26 LDI, flipped. Patched: JP to the copy hook, which runs the copy at 28 MHz from +5 and swaps the Layer 2 buffers with it, both off the video beam"
   },
   {
    "name": "local.lift.copy",

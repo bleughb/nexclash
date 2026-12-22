@@ -5388,8 +5388,8 @@
    "doc": "mercenary.md",
    "nex": {
     "plain": "9b4c691f5c84a6394d4900795509d395",
-    "sprites": "6042c1bd09d091d7778aaa2f0f7d42d1",
-    "speed": "9dacb26bb385615820c201ac73dc315f"
+    "sprites": "3b9567f43a03c2337dc6c68e5a4d8734",
+    "speed": "197c90a5deffc6315fec1d42e739ffa0"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -5403,8 +5403,8 @@
      "proof": "differential",
      "nex": {
       "plain": "9b4c691f5c84a6394d4900795509d395",
-      "sprites": "6042c1bd09d091d7778aaa2f0f7d42d1",
-      "speed": "9dacb26bb385615820c201ac73dc315f"
+      "sprites": "3b9567f43a03c2337dc6c68e5a4d8734",
+      "speed": "197c90a5deffc6315fec1d42e739ffa0"
      },
      "grade": "human-played",
      "mark": "beta"

@@ -4,8 +4,8 @@ overlay over the game's own view. Facts and decisions: games/mercenary.md; hooks
 The game draws every line of its 208 x 112 view into a 1-bit back buffer with one of eight quadrant routines (entered
 by PUSH DE / RET from its dispatcher) and copies the buffer to the screen once a pass. Nothing the game does changes:
 the ULA keeps its horizon and its own lines. Each quadrant routine's entry plots the same pixels into the back Layer 2
-buffer in the line colour; the copy swaps the Layer 2 buffers; the view clear removes the back buffer's lines; the
-main loop hides Layer 2 while a lift moves. The verify runs every quadrant routine on the original and takes the
+buffer in the line colour; the copy swaps the Layer 2 buffers, both off the video beam (a frame shows one whole view); the view clear removes the back buffer's lines; the
+main loop hides Layer 2 while a lift moves, the clear when the game is about to fill the view (a crash). The verify runs every quadrant routine on the original and takes the
 pixels it stepped through (every byte it writes, with the mask in E) as the truth for the Layer 2 pixels.
 """
 import collections
@@ -463,6 +463,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 if left:
                     h.fail('back Layer 2 buffer not clear after the clear', (len(left), sorted(left.items())[:3]))
                     h.resync()
+                if h.get(V_EFFECT) == 1 and not h.get(V_UG):
+                    c['clear: Layer 2 hidden for the game\'s fill'] += 1
+                    if h.st.show:
+                        h.fail('Layer 2 shown over the game\'s fill of the view', ())
             elif kind == 'copy':
                 shown = h.st.nr.get(0x12)
                 c['layer checks'] += 1
@@ -488,9 +492,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                     h.fail('Layer 2 shown state wrong after the copy', (h.st.show, vis))
                 c['copies with Layer 2 shown'] += 1 if h.st.show else 0
             elif kind == 'main':
-                if (h.get(V_LIFT) or h.get(V_EFFECT)) and h.st.show:
-                    h.fail('Layer 2 shown while the lift or effect runs', (h.get(V_LIFT), h.get(V_EFFECT)))
-                c['main: lift or effect'] += 1 if (h.get(V_LIFT) or h.get(V_EFFECT)) else 0
+                if h.get(V_LIFT) and h.st.show:
+                    h.fail('Layer 2 shown while the lift moves', (h.get(V_LIFT),))
+                c['main: lift'] += 1 if h.get(V_LIFT) else 0
 
         def line(h, pc, o, wr, col, back):
             px = truth_pixels(h.get, wr)
@@ -600,6 +604,126 @@ def window_cases(patch, states):
     return c
 
 
+# ---- a change of view against the video beam ---------------------------------------------------------------------------
+# The view is on two layers: the ULA's copy (many lines of the beam long) and the Layer 2 swap (one register). A frame that
+# shows part of either change shows old and new lines together, and the original's own lines beside the coloured ones: no
+# compare of memory, layers or passes can see that, only the time of each write against the row the beam is on.
+BEAM_LINES = sorted(set(range(0, NLINES, 12)) | {12, 13, 16, 100, 101, 102, 103, 126, 127, 128})
+
+
+class _OvB(_OvP):
+    """The patched machine, noting when the first and the last byte of each view row on the ULA screen is written."""
+    now, rows = None, None
+
+    def __setitem__(self, a, v):
+        if self.rows is not None and RAM <= a < hwaddr.ATTR:
+            y = (a >> 8 & 7) | (a >> 2 & 0x38) | (a >> 5 & 0xC0)
+            if VIEW_Y <= y < VIEW_Y + VIEW_H and VIEW_X // 8 <= (a & 31) < (VIEW_X + VIEW_W) // 8:
+                t = self.now()
+                self.rows[y] = (self.rows.get(y, (t,))[0], t)
+        _OvP.__setitem__(self, a, v)
+
+
+class _Beam(hooklib.NextModel):
+    """NextModel, noting when the Layer 2 buffer (NR 0x12) and its visibility (port 0x123B) change."""
+    def __init__(self, *a, **kw):
+        self.swaps, self.vis = [], []
+        hooklib.NextModel.__init__(self, *a, **kw)
+
+    def nextreg(self, reg, v):
+        if reg == 0x12:
+            self.swaps.append(self.now())
+        hooklib.NextModel.nextreg(self, reg, v)
+
+    def write_port(self, regs, port, value, *x):
+        if port == hwaddr.PORT_LAYER2:
+            self.vis.append(self.now())
+        hooklib.NextModel.write_port(self, regs, port, value, *x)
+
+
+def _beam_run(patch, pc, R, mem, code, line, fast, limit=6000000):
+    """One hook entered with the beam at that video line. -> (the memory with its rows, the model, T taken), or None."""
+    from .simpool import machine
+    _prep(patch)
+    R = list(R)
+    R[24] = pc
+    stop, sp0 = _stop(pc, mem.__getitem__, R)
+    st = State(patch)
+    st.code[:] = code
+    for a, b in ((0, patch.syms['code_end'] - 0x2000), (patch.syms['ven'] - 0x2000, patch.syms['ven_end'] - 0x2000)):
+        st.code[a:b] = patch.ram[a:b]
+    st.code[patch.syms['v_pace'] - 0x2000:patch.syms['v_pace'] - 0x2000 + 26] = bytes(26)
+    for s in ('v_on', 'v_fast'):
+        st.code[patch.syms[s] - 0x2000] = patch.ram[patch.syms[s] - 0x2000]
+    m = _OvB(mem.__getitem__, patch, st)
+    sp = machine(_rw(), m, R, 'mer-beam')
+    nm = _Beam(sp, speed=0, fast=fast, line=line)
+    st.nr = nm.nr
+    st.nr.update({0x50: 255, 0x51: 255})
+    m.now, m.rows = nm.now, {}
+    t0, n = nm.now(), 0
+    while n == 0 or sp.registers[24] != stop or sp.registers[12] != sp0:
+        sp.opcodes[m[sp.registers[24]]]()
+        n += 1
+        if n > limit:
+            return None
+    return m, nm, nm.now() - t0
+
+
+def half_frames(rows, swaps, vis, t0, t1):
+    """The frames between t0 and t1 that show a half-made change of view. rows: {screen row: (first, last write)}; swaps, vis:
+    the times of the Layer 2 changes. A row is new once all of it is written before the beam's line begins, old while the
+    line ends before the first write. -> the frame count."""
+    bad = 0
+    for f in range(int(t0 // (NLINES * T_LINE)), int(t1 // (NLINES * T_LINE)) + 2):
+        seen = set()
+        for y in range(VIEW_Y, VIEW_Y + VIEW_H):
+            a = (f * NLINES + y) * T_LINE
+            for ch in ([rows[y]] if y in rows else []) + [(t, t) for t in swaps[-1:] + vis[-1:]]:
+                seen.add('new' if ch[1] <= a else 'old' if ch[0] >= a + T_LINE else 'half')
+        bad += len(seen) > 1 or 'half' in seen
+    return bad
+
+
+def beam_cases(patch, states):
+    """The copy entered with the beam at every part of the frame: every frame shows the whole old or the whole new view, on
+    both layers, and the pace window still ends at the original's time; the two hidings of Layer 2 (the lift, the fill of the
+    view after a crash) are off the view."""
+    c = collections.Counter()
+    for pc, R, mem, code in [s for s in states if s[0] == COPY][:1]:
+        t_o = window_time(patch, R, mem, code)[0]
+        for fast in (FAST, 8.0):
+            for line in BEAM_LINES:
+                r = _beam_run(patch, COPY, R, mem, code, line, fast)
+                if r is None or len(r[0].rows) != VIEW_H or not r[1].swaps:
+                    c['beam: the copy or its swap did not happen!'] += 1
+                    continue
+                m, nm, t_b = r
+                c['beam cases, copy'] += 1
+                t0 = line * T_LINE
+                if half_frames(m.rows, nm.swaps, nm.vis, t0, t0 + t_b):
+                    c['beam: a frame shows a half-made change of view!'] += 1
+                if not patch.fast and hooklib.pace_check(t_o, t_b):
+                    c['beam: pace window off the original\'s time!'] += 1
+                if patch.fast:
+                    c['beam: worst wait of the full-speed copy, T'] = max(c['beam: worst wait of the full-speed copy, T'], int(t_b))
+    for pc, R, mem, code in [s for s in states if s[0] == MAIN][:1] + [s for s in states if s[0] == CLEAR][:1]:
+        m2, code2 = bytearray(mem), bytearray(code)
+        m2[V_UG], m2[V_EFFECT], m2[V_LIFT] = 0, 1 if pc == CLEAR else 0, 1 if pc == MAIN else 0
+        if 'v_vis' in patch.syms:
+            code2[patch.syms['v_vis'] - 0x2000] = 2
+        for line in BEAM_LINES:
+            r = _beam_run(patch, pc, R, bytes(m2), bytes(code2), line, FAST)
+            c['beam cases, hiding Layer 2'] += 1
+            if r is None or not r[1].vis:
+                c['beam: Layer 2 not hidden!'] += 1
+            elif half_frames({}, [], r[1].vis, line * T_LINE, line * T_LINE + r[2]):
+                c['beam: Layer 2 hidden in the middle of the view!'] += 1
+    if not c['beam cases, copy']:
+        c['beam: no copy to try!'] += 1
+    return c
+
+
 # ---- cases the recording may not reach, the broken builds ------------------------------------------------------------
 def _site_run(patch, pc, R, mem, code, speed):
     _prep(patch)
@@ -690,6 +814,8 @@ def negative_patches(patch):
             ('wrong outdoor colour', _broken(patch, 'colour.neg_col', b'\x3e\xff')),
             ('hook leaves the CPU at 28 MHz', _broken(patch, 'line.neg_spd', bytes(4), 1)),
             ('lines never noted', _broken(patch, 'note', b'\xc9')),
+            ('changes of view not timed to the beam', _broken(patch, 'beam', b'\xaf\xc9')),
+            ('swap inside the view', _broken(patch, 'off_view', b'\xc9')),
             ('quadrant 1 site not applied', no_site)]
 
 
@@ -748,20 +874,28 @@ def auto(a, z80, name, out, say):
                             'the interrupt\'s own fill)')
         u = unit_tests(patch, states)
         fails.update({k: v for k, v in u.items() if k.endswith('!')})
+        b = beam_cases(patch, states)
+        fails.update({k: v for k, v in b.items() if k.endswith('!')})
         w = window_cases(patch, states)
         fails.update({k: v for k, v in w.items() if k.endswith('!')})
         for key, q in alt.items():
             oc = verify(q, r, stop=min(quick or 6000, 6000))[0]
+            oc.update(beam_cases(q, states))
             fails.update({key + ' toggle: ' + k: v for k, v in oc.items() if k.endswith('!')})
             say('Toggle    : "%s" verified over %d frames, %d lines, %d layer checks' % (
                 key, oc['frames'], sum(v for k, v in oc.items() if k.startswith('lines, q')), oc['layer checks']))
         for nm, q in negative_patches(patch):
             nc = verify(q, r, stop=MIN_FRAMES)[0]
-            neg_out[nm] = any(k.endswith('!') for k in nc) or any(k.endswith('!') for k in unit_tests(q, states[:6]))
+            neg_out[nm] = any(k.endswith('!') for k in nc) or any(k.endswith('!') for k in unit_tests(q, states[:6])) \
+                or any(k.endswith('!') for k in beam_cases(q, states))
         say('Units     : %d cases%s; pace window %s' % (
             sum(v for k, v in u.items() if not k.startswith('  ')),
             '' if not any(k.endswith('!') for k in u) else ' (failures %s)' % [k for k in u if k.endswith('!')][:3],
             dict(w)))
+        say('Beam      : %d copies and %d hidings of Layer 2 entered at every part of the frame: %s' % (
+            b['beam cases, copy'], b['beam cases, hiding Layer 2'],
+            'every frame shows one whole view' if not any(k.endswith('!') for k in b) else
+            'FAILED %s' % {k: v for k, v in b.items() if k.endswith('!')}))
         ok = ok and not fails
         say('Verify    : %s  %d frames, %d lines, %d line pixels, %d clears, %d copies (layer checks), %d layer pixels'
             ' -> %s' % (os.path.basename(str(r)), c['frames'], sum(v for k, v in c.items() if k.startswith('lines, q')),
