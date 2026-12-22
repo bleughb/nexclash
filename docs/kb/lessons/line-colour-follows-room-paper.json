@@ -9,6 +9,11 @@
    "text": "Underground the hook reads the room attribute at 0x462D: PAPER (and BRIGHT) through a 16-entry Spectrum-to-RRRGGGBB table; the verify checks each line's colour against the same rule (7,218 lines in 0xB6 over 20,000 frames).",
    "quote": "underground the room's PAPER (0x462D), so a dark room stays dark",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/mercenary.md",
+   "text": "Mercenary: solid outdoor lines first drawn in bright white, a colour the original never shows in play, failed the look; the dark white of the game's own panel passes the palette rule and still stands clear of the green ground and blue sky.",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

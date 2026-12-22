@@ -12,7 +12,7 @@ import collections
 import copy
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, sitetable, visiblecheck
+from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
 
 T = sitetable.load('mercenary')
 S = T.site
@@ -45,11 +45,13 @@ MIN_FRAMES = 3500                  # the recording's first view pass is at frame
                                    # shorter window would verify nothing, so every replay here runs at least this far
 DEAD = 64                          # stack bytes below SP a hook may leave different (its own calls and pushes)
 VIEW_X, VIEW_Y, VIEW_W, VIEW_H = 24, 16, 208, 112
+NO_SPRITES = True                  # the lines go to Layer 2, no figure is a sprite: only the scenery map is asked
+scenery_map = scenerypaint.ula_map      # the view is lines and a filled horizon, no tile map: the 768 colour cells
 ATTR_VIEW = hwaddr.ATTR + 2 * 32 + 3            # the view's top-left colour cell (row 2, column 3)
 TRANS = 0xE3
-COL_DOT, COL_SOLID, MODE_DOT = 0x6D, 0xFF, 0x05
+COL_DOT, COL_SOLID, MODE_DOT = 0x6D, 0xB6, 0x05
 SPEC = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
-COLOUR_NOTE = ('outdoors grey 0x6D (dotted lines) and white 0xFF (solid lines); underground the room\'s PAPER '
+COLOUR_NOTE = ('outdoors grey 0x6D (dotted lines) and dark white 0xB6 (solid lines); underground the room\'s PAPER '
                '(bright magenta as 0xE7, never the transparent 0xE3)')
 ON_TOGGLE = 'Coloured lines'
 ON_WHAT = 'the lines in colour on Layer 2 (off: the original look, Layer 2 never shown)'

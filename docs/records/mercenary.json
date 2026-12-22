@@ -61,11 +61,11 @@
   },
   "sprites": {
    "file": "mercenary_sprites.nex",
-   "md5": "11c031c0fcdf29af5fd6b98705f2a96f"
+   "md5": "6042c1bd09d091d7778aaa2f0f7d42d1"
   },
   "speed": {
    "file": "mercenary_fast.nex",
-   "md5": "cc6b92b03c799aa086ac1d19fd25f442"
+   "md5": "9dacb26bb385615820c201ac73dc315f"
   }
  },
  "repro": [],
@@ -128,7 +128,14 @@
    "scope": "the recording",
    "evidence": "games/mercenary.md#results",
    "status": "pass",
-   "build": "11c031c0"
+   "build": "6042c1bd"
   }
- ]
+ ],
+ "built_from": {
+  "sources": "ca7dd465d3554304",
+  "outputs": {
+   "sprites": "6042c1bd09d091d7778aaa2f0f7d42d1",
+   "speed": "9dacb26bb385615820c201ac73dc315f"
+  }
+ }
 }

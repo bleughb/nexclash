@@ -29,7 +29,7 @@ NREC    EQU 300                 ; lines a buffer's note list holds
 RECSZ   EQU 5                   ; quadrant, x, y, count, slope
 MODE_DOT EQU 0x05               ; the draw mode byte: dotted (DEC B), solid writes 0x10 (DJNZ)
 COL_DOT EQU 0x6D                ; outdoors, dotted lines: grey (RRRGGGBB 011 011 01)
-COL_SOLID EQU 0xFF              ; outdoors, solid lines: white
+COL_SOLID EQU 0xB6              ; outdoors, solid lines: dark white, the panel's (the view never shows bright white)
 HLIB_V_R EQU v_r
 HLIB_V_PACE EQU v_pace
 HLIB_PACE_NL EQU 312
@@ -137,7 +137,7 @@ line:   HLIB_R_IN
         HLIB_R_OUT
         ret
 
-; the line colour -> A: underground the room's PAPER (a dark room stays dark), outdoors grey dotted / white solid
+; the line colour -> A: underground the room's PAPER (a dark room stays dark), outdoors grey dotted / dark white solid
 colour: ld a,(SITE_LOCAL_VAR_UNDERGROUND)
         or a
         jr z,.out
