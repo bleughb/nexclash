@@ -128,3 +128,4 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage A1 (design: both explorers as sprites from their records, one hook at the HALT).
 - 2026-12-23 stage B2 (full verifier; hook moved after the wait; counted check passed at the first attempt).
+- 2026-12-23 stage B2 (stage close: B2 passed at the first counted check): survey skipped: survey entry written at intake, unchanged since.
