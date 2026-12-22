@@ -115,7 +115,7 @@ def _detail(region, ink):
             continue
         todo, group, own = [p], set(), True
         seen.add(p)
-        while todo and own:
+        while todo:                                 # the whole group: a part of the wall left over would read as detail
             x, y = todo.pop()
             group.add((x, y))
             for dx, dy in _N4 + _ND:
@@ -365,6 +365,9 @@ def selfcheck():
          'a ring is not a hole with its doubt')
     dot = _art(['############', '#...########', '#...########', '#...########', '############', '############'])
     want(body_masks([dot])[0].holes and any('size alone' in t for _, t in body_masks([dot])[0].doubts), 'a small plain region: no doubt')
+    # a thick wall round a wide plain region is one group: not a detail standing inside it
+    thick = (24, 24, {(x, y) for x in range(24) for y in range(24) if not (7 <= x < 17 and 8 <= y < 16)})
+    want([len(q) for q in body_masks([thick])[0].holes] == [80], 'a plain region in a thick wall is not a hole')
     # a corner-to-corner gap: the region meets the outside through a gap of no pixels: a hole when wide, body (doubt) when small
     leak = _art(['.#####.', '.#...#.', '.#...#.', '.#...#.', '..####.', '.#.....'])
     want(len(body_masks([leak])[0].hole_pixels()) == 9, 'a corner gap region is not a hole')

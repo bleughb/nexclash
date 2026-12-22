@@ -22,8 +22,8 @@ WHAT = 'figures without the 1-pixel outline round them; the default build has it
 MENU_ON = 'Figure outlines'      # where the default has none: off on every menu, so no outline is the default
 WHAT_ON = 'a 1-pixel outline round each figure; the default build has none'
 NOTE_KEY = '- Figure outline:'
-KINDS = ('mask', 'shape', 'none')   # mask: the game's own mask surround; shape: 1 pixel from the figure's shape (no mask);
-#                                     none: no outline by default (MENU_ON gives it)
+KINDS = ('mask', 'shape', 'none')   # mask: the body from the game's own mask, its surround trimmed to the 1-pixel outline (trim());
+#                                     shape: 1 pixel from the figure's shape (no mask); none: no outline by default (MENU_ON gives it)
 
 
 NEAR4 = ((1, 0), (-1, 0), (0, 1), (0, -1))      # up, down, left, right: the only neighbours that make an outline pixel
@@ -35,6 +35,22 @@ def outline(shape):
     to be drawn in the game's one outline colour."""
     shape = set(shape)
     return {(x + dx, y + dy) for x, y in shape for dx, dy in NEAR4} - shape
+
+
+def trim(ink, mask):
+    """A game's own mask -> (body pixels, outline pixels): the surround the mask clears round the figure taken off, and the
+    1-pixel outline of what is left (outline()). A game's surround may be wider than 1 pixel or go round the corners, and the
+    outline rule holds for it too. A layer of the mask's edge is surround when at least half of it is not ink; a mask with no
+    surround stays whole. ink: the figure's ink pixels; mask: every pixel its mask covers."""
+    ink, body = set(ink), set(ink) | set(mask)
+    while body:
+        edge = {(x, y) for x, y in body if any((x + dx, y + dy) not in body for dx, dy in NEAR4)}
+        off = edge - ink
+        if len(off) * 2 < len(edge):
+            break
+        off |= {(x, y) for x, y in body - ink if sum((x + dx, y + dy) in off for dx, dy in NEAR4) >= 2}     # its inner corners
+        body -= off
+    return body, outline(body)
 
 
 def mask_from_shape(rows):
@@ -86,6 +102,12 @@ def selfcheck():
     # negatives: the faults the owner saw (2026-12-22) are not in the generator's output
     want(not ring & {(2, 4), (7, 4), (2, 6), (7, 6)}, 'diagonal outline pixel: a corner filled')
     want(not ring & {(x, 3) for x in range(2, 8)}, 'outline 2 px thick: a second ring drawn')
+    # the game's own surround: 1 pixel with the corners, or 2 pixels, trimmed to the 1-pixel ring; a mask without one stays whole
+    man = {(x, y) for x in range(4, 14) for y in range(4, 16) if not (x < 7 and y > 11)}
+    line = {p for p in man if any((p[0] + dx, p[1] + dy) not in man for dx, dy in NEAR4)}      # ink round a paper body
+    wide = lambda n: {(x + dx, y + dy) for x, y in man for dx in range(-n, n + 1) for dy in range(-n, n + 1)}     # noqa: E731
+    want(trim(line, man) == (man, outline(man)) and trim(line, wide(1)) == (man, outline(man)) and trim(line, wide(2)) == (man, outline(man))
+         and trim(line, man | outline(man)) == (man, outline(man)), 'a mask surround not trimmed to the 1-pixel outline')
     want(len(MENU) <= 25, 'menu line too long')
     w, rows = mask_from_shape([0x18, 0x18])
     want(w == 10 and rows == [0x030, 0x078, 0x078, 0x030], 'mask from shape wrong: %r' % rows)

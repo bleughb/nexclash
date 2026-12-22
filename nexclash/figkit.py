@@ -95,21 +95,25 @@ class FigSpec:
 
 # ------------------------------------------------------------------ patterns
 
-def image(rows, mask=None, outline=False, see_through=False, off=1):
+def image(rows, mask=None, outline=False, see_through=False, off=1, ring=PAPER):
     """A 16 x 16 8-bit pattern from 1bpp rows: ink, paper inside the mask (holes stay solid unless see_through), the
-    outline in paper round the mask; the figure at (off, off) whatever the outline, so the toggle keeps the layout."""
+    1-pixel outline in ring (the game's one outline colour) round it; the figure at (off, off) whatever the outline, so the
+    toggle keeps the layout. A game mask's own surround is no body: it is trimmed off (figoutline.trim())"""
+    own = mask is not None
     mask = mask or [0xFF] * len(rows)
     px = [CLEAR] * 256
-    inside = set()
-    for v, (r, m) in enumerate(zip(rows, mask)):
+    bits = lambda bs: {(u, v) for v, r in enumerate(bs) for u in range(8) if r >> (7 - u) & 1}     # noqa: E731
+    inside = bits(rows) | bits(mask[:len(rows)])
+    if own:
+        inside = figoutline.trim(bits(rows), inside)[0]
+    for v, r in enumerate(rows):
         for u in range(8):
-            if (r | m) >> (7 - u) & 1:
-                inside.add((u, v))
+            if (u, v) in inside:
                 px[(off + v) * 16 + off + u] = INK if r >> (7 - u) & 1 else (CLEAR if see_through else PAPER)
     if outline:
         for u, v in figoutline.outline(inside):
             if 0 <= off + u < 16 and 0 <= off + v < 16:
-                px[(off + v) * 16 + off + u] = PAPER
+                px[(off + v) * 16 + off + u] = ring
     return bytes(px)
 
 
@@ -556,6 +560,13 @@ def selfcheck():
         bad.append('the toggle entry does not follow the outline default')
     if FigSpec(play=(0, 0, 159, 191), over_border=True).clip() != (16, 95, 32, 223):
         bad.append('clip window over the border not in units of two dots')
+    # a game mask whose surround goes round the corners: the image has the 1-pixel outline, the toggle none
+    rows, mask = [0, 0, 0x18, 0x24, 0x24, 0x18, 0, 0], [0, 0x3C, 0x7E, 0x7E, 0x7E, 0x7E, 0x3C, 0]
+    on, off_ = image(rows, mask, outline=True, ring=0x55), image(rows, mask)
+    ring = {(i % 16 - 1, i // 16 - 1) for i in range(256) if on[i] == 0x55}
+    body = {(i % 16 - 1, i // 16 - 1) for i in range(256) if off_[i] != CLEAR}
+    if ring != figoutline.outline(body) or body != {(3, 2), (4, 2), (3, 5), (4, 5)} | {(x, y) for x in range(2, 6) for y in (3, 4)}:
+        bad.append('a mask surround is not trimmed to the 1-pixel outline: %s' % sorted(ring))
     for test, negs in NEGATIVES.items():
         got = contract(test)
         if got:
