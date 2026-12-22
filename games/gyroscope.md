@@ -1,7 +1,7 @@
 # rec_snapshot (128K, isometric gyroscope rolling down scrolling slopes)
 
 ## Next session
-Stage: A0 (survey and suitability) closes with this check; A1 (the design) is open. Inputs: rec_snapshot.z80 sha256 536fc3af0527, rec.rzx sha256 704e5a4b1803, 15322 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1). Figures have no own colour: the standing colour rules apply (player dark white by default), do not ask. The ROM scroll (0x0E00) moves the whole screen: any sprite must be re-placed or hidden across it.
+Stage: A1 (design) closes with this check; B1 (the build) is open. Inputs: rec_snapshot.z80 sha256 536fc3af0527, rec.rzx sha256 704e5a4b1803, 15322 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1). Figures have no own colour: the standing colour rules apply (player dark white by default), do not ask. The ROM scroll (0x0E00) moves the whole screen: any sprite must be re-placed or hidden across it.
 
 ## Snapshot and start (0b)
 128K; PC 50453 (0xC515); IM 1, DI, I = 0x00; up to 26 bytes below the interrupted SP; border 0. Plain: rec_snapshot.nex: tail at 0x5CC0 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (3 bytes the game reads there, first 0x5B66); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
