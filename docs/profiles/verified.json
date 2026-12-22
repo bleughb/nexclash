@@ -5722,7 +5722,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
    "variants": [
     {
      "record": "nether_earth",
@@ -5735,7 +5735,7 @@
       "sprites": "61a2425aacff5ea8f4cbe2511ad011f3"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "bronze"
     }
    ]
   },

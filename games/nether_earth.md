@@ -3,7 +3,12 @@
 Techniques: none (no card: a one-sprite-per-plot conversion of the figure callers of one masked plotter on a back buffer the game clears every redraw)
 
 ## Next session
-Stage: B3 2026-12-21 (sprite reuse: figures of one colour share 16 x 16 cells; 13 negatives; pace 1.00 in the simulator; full replay PASSED (279871 frames, peak 59 sprites); finish proof 5 states, 6 of 6 sites). Inputs: nether_earth.z80 (sha256 10e86419dfc5), nether_earth.rzx (92dd3cc4a0b6, 16725 frames, first 15000 surveyed). Start with: the owner's hardware test (the late interrupt take).
+Stage: B3 replay passed 2026-12-21 (sprite reuse: figures of one colour share 16 x 16 cells; 13 negatives; pace 1.00 in the simulator; full replay PASSED (279871 frames, peak 59 sprites); finish proof 5 states, 6 of 6 sites); played on a KS3 by the owner 2026-12-22, build 61a2425a. Next: a measured look of this build (the one on record is of the build before the sprite reuse, 16fa32a2), then a later rebuild with fixed figure colours and the paint parts. Any rebuild is untested on hardware again. Inputs: nether_earth.z80 (sha256 10e86419dfc5), nether_earth.rzx (92dd3cc4a0b6, 16725 frames, first 15000 surveyed). Start with: `python tools/marks.py flags nether_earth`.
+
+## Hardware
+- 2026-12-22, KS3, nether_earth_sprites.nex 61a2425aacff5ea8f4cbe2511ad011f3: pass. Owner: "nether earth plays well". The late interrupt take was not looked at by itself.
+- Rule stamp: B2 passed with the build before the sprite reuse (16fa32a2), so no rule is shown met for 61a2425a. Its `outline-default-on` line ("no option") also comes from that run's files: this build does make the option `No figure outlines` (nether_earth_nooutline.nex, not tested on a board).
+- Known point, kept as tested: a figure's colour is counted from the screen cells it lands in at each plot (`- Default 4:` below). The rule since 2026-12-22 is one fixed colour per sprite. No paint parts.
 
 ## Snapshot and start (0b)
 48K, PC 0xC4FD (RAM), IM 2 (vector 0xFEFF -> 0xFDFD -> 0xC4FD), DI, SP 0xFFF8, border 0. Plain-.nex boot: nether_earth.nex, converter default tail (no proven-safe tail location), simulated boot OK.

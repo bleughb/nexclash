@@ -69,8 +69,8 @@
   "engine_col": "nether_earth (nether_earth.md)",
   "build": "nether_earth_sprites.nex (the map view's figures as sprites over the game's own map buffer)",
   "software": "Verified against the recording",
-  "hardware": "Not tested.",
-  "next": "A hardware round (lost-interrupt check)."
+  "hardware": "KS3: 1.0 played by the owner 2026-12-22: \"nether earth plays well\"",
+  "next": "A measured look of this build; a later rebuild: fixed figure colours (now counted from the cells under the figure), the paint parts."
  },
  "checks": [
   "asm2profile:nether_earth"
@@ -102,29 +102,6 @@
    "build": "61a2425a"
   }
  ],
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-21",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "16fa32a29174bae48d080ed3276120a8",
-    "note": "not recorded",
-    "mark": "beta",
-    "earned": "2026-12-21",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
- },
  "finish_proof": {
   "made": "2026-12-22",
   "from": [
@@ -512,6 +489,7 @@
    "docs/profiles/nether_earth.json": "c82f8cbf2cc71db3",
    "docs/sites/nether_earth.json": "2378935058291c70",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "3d23cec2709443d8",
    "nexclash/buildcore.py": "a965a5bf0a571011",
    "nexclash/common.py": "375e5de793040ba4",
@@ -523,14 +501,17 @@
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "4ff89be0268cb35a",
-   "nexclash/figoutline.py": "06cb9337f88190e3",
+   "nexclash/figoutline.py": "380483662d9234dd",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
    "nexclash/hooklib.py": "798702101030f445",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
    "nexclash/nether_earth.py": "e1e386a23760be98",
    "nexclash/nextboot.py": "4c17bd10771e461f",
    "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
    "nexclash/runchecks.py": "9184ae00fe371f50",
    "nexclash/rzx.py": "adcd783028da2f12",
@@ -539,9 +520,10 @@
    "nexclash/sitetable.py": "eaec55d910c6096e",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
    "nexclash/z80n.py": "57cbd63fc23bc7ac",
-   "nexclash/z80tonex.py": "3a8adf58b80581bf",
+   "nexclash/z80tonex.py": "dacd5b105c86d844",
    "skoolkit": "10.2",
    "recipe": "2e6be3a0f9ef2028",
    "proof": "61b0d9f3ec82a890",
@@ -551,5 +533,81 @@
   "date": "2026-12-22",
   "accepted": "nether_earth",
   "via": "registered"
+ },
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-22",
+  "by": "set",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-12-22",
+   "machine": "KS3",
+   "build": "61a2425aacff5ea8f4cbe2511ad011f3",
+   "output": "sprites"
+  },
+  "rules": {
+   "ids": [],
+   "build": "61a2425aacff5ea8f4cbe2511ad011f3",
+   "date": "2026-12-22",
+   "not_met": {
+    "paint-required": "the engine lacks RECOLOUR, recolour, COLOURS, colour_identity, scenery_map",
+    "outline-default-on": "no `No figure outlines` option"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "the measured look was of another build (16fa32a2)",
+    "sprite-colours-fixed": "the measured look was of another build (16fa32a2)",
+    "player-colour": "the measured look was of another build (16fa32a2)",
+    "outline-1px-4way": "the measured look was of another build (16fa32a2)",
+    "items-no-attr-squares": "the measured look was of another build (16fa32a2)",
+    "pace-min-096": "the measured look was of another build (16fa32a2)",
+    "figure-holes-see-through": "the measured look was of another build (16fa32a2)",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   }
+  },
+  "board": [
+   {
+    "build": "61a2425aacff5ea8f4cbe2511ad011f3",
+    "board": "KS3",
+    "date": "2026-12-22",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "61a2425aacff5ea8f4cbe2511ad011f3"
+    },
+    "sources": "03c6d61ad79c28d9"
+   }
+  ],
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "16fa32a29174bae48d080ed3276120a8",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "61a2425aacff5ea8f4cbe2511ad011f3",
+    "note": "rebuilt under the same version number",
+    "mark": "bronze",
+    "earned": "2026-12-22",
+    "by": "set",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-22",
+     "machine": "KS3",
+     "build": "61a2425aacff5ea8f4cbe2511ad011f3",
+     "output": "sprites"
+    }
+   }
+  ]
  }
 }
