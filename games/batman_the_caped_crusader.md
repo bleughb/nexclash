@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`, `patch.preserve-r`
 
 ## Next session
-Stage: B2 (full verifier). Inputs: batman_the_caped_crusader.z80 (the recording's start state), batman_the_caped_crusader.rzx (64808 frames, person), file to process the "A Fete Worse than Death" tape. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: B2 passed 2026-12-23 (beta 1.0). Open: a board test, the owner's look, then B3 (the full replay and stamp). Inputs: batman_the_caped_crusader.z80 (the recording's start state), batman_the_caped_crusader.rzx (64808 frames, person), file to process the "A Fete Worse than Death" tape. Start with: `python tools/runner.py -d FOLDER next` (stage B3).
 
 ## Snapshot and start (0b)
 128K, PC 0x93F4 (interrupt handler), IM 2 (I=0xFE, vector via 0xFFFF and 0xFFF4 to 0x93F4), SP 0xFFEE, border 0, 7FFD 0x10 bank 0 at C000. The snapshot is on an interstitial screen before the menu. Plain .nex: tail at 0x5C00, 0x5B00-0x5BFF kept; simulated boot not run (128K).
@@ -82,6 +82,8 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - Look moment 3: as moment 2: Batman whole, one colour, the chair stands in the doorway as in the original, panels behind unchanged
 - Look moment 4: as moment 2: the same place, nothing moved or left over, the door frame shown, scenery and old panels as the original's
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-22, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 586, (96, 80): look there); h not judged: no figure of the original could be told from its scenery at any moment (7 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-22, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [local: the count needs this game's own object tables, no shared tool reads them] worked: sampling the object records every third frame with the fast (C) simulator gave the picture count of the whole 64,808-frame recording in 11 seconds, where the traced census takes minutes for 9,000 frames.
