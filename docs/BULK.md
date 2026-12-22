@@ -7,10 +7,11 @@ design stops.
 |---|---|---|
 | A1 design | the user's `- Approved: YYYY-MM-DD, <words>` line for this game | the owner's standing answers file; anything it does not cover parks the game |
 | B2 pace | below the 0.96 minimum: the run makes the hooks faster itself (pace fix step), never a question | the same |
-| B2 look | the user's `- Look: YYYY-MM-DD, <words>` line; a failing one is a fix, and the new build is asked about again | judged by the agent (checklist a-h); a failing item is a counted fault the run fixes, never a park; a pass is `- Look: agent-judged ...` and "look owed" |
-| B3 (hand-in or stamp), merge | as before | B3 waits (exit 5) for the owner's own `- Look:` line; a failing one sends the run back to B2 |
+| B2 look | the user's `- Look: YYYY-MM-DD, pass: <words>` line; `fail: <words>` is a fix, and the new build is asked about again | judged by the agent (checklist a-h); a failing item is a counted fault the run fixes, never a park; a pass is `- Look: agent-judged ...` and "look owed" |
+| B3 (hand-in or stamp), merge | as before | B3 waits (exit 5) for the owner's own `- Look:` line; `fail:` sends the run back to B2 |
 
-A game's own `Approved:` or `Look:` line always wins, in either mode.
+A game's own `Approved:` or `Look:` line always wins, in either mode. A `Look:` answer with no `pass:` or `fail:` is not counted, and is no
+pass: ask the user "pass or fail?" (also for praise with a complaint in it), never decide for them.
 
 ## Commands
 
@@ -47,7 +48,7 @@ The Patch plan names the "always ask" items of A1 step 3 this game has: `- Desig
 `- Design asks: effects, see-through, other: <text>`. A1 parks when an item has no standing answer, for any `other:` text, for any
 `- Question: <text>` line, when the Observations or the plan mention bullets, explosions or beams
 that neither `Design asks` nor a standing answer covers (not a negated one: "no bullets"; nor a card id or a `Rejected:` part), and for a `- Default N: not covered` line
-(not Defaults 1, 3 and 5 together, the route with no sprites, when the answers have `Conversion adds`; one or two of them park). A pass writes
+(not on the route with no sprites, Defaults 1, 3 and 5 together, with 4, when the answers have `Conversion adds`; one or two park; nor a line written after A1 passed, as B2 asks). A pass writes
 `- Approved by standing answers of DATE (sha256 ...): <words>` at the end of the Patch plan (or in place of an `Approved: <...>` line); it is never an
 `Approved:` line of the user.
 
@@ -118,16 +119,16 @@ Each moment is aligned by game progress (the `Pace pass` count, then the nearest
 passes, the nearest screen either side of the frame) and a `LOOK ALIGN` line says how. A moment whose build picture still shows
 another room is "not comparable" (only the build's own checks there); with no comparable moment the look is not comparable: not a
 pass and not a counted fault (fix the `Pace pass` or the start keys).
-The emulator meter runs again for another build; a run without the emulator is not kept. When the checklist passes, the
+The emulator meter runs again for another build, start keys, held keys or `Pace pass`; a run without the emulator is not kept. When the checklist passes, the
 agent looks at each moment's pictures and writes `- Look moment K: <what it sees>` (K = 1..4; "fault: ..." is a fault; the
 lines of an earlier build do not count). A pass adds `- Look: agent-judged DATE, checklist a-h passed ...; defer-to-owner`
 (below an owner's look, as a machine recording is below a human one; the owner may overturn it) and `- Look owed: DATE, ...`.
 
 B3 (not the default next step: a beta release follows B2; B3 is the optional upgrade to the full-recording proof) waits for
 the owner: `next` and `check` at B3 exit 5 ("waiting for the owner's look: <pictures>"; no park, no fail, no
-attempt: move on to another game) until the notes hold the owner's `- Look: YYYY-MM-DD, <their words>`. Words that start with
-"fail", "no", "wrong", "not ok" or "redo" send the run back to B2 with their words as the reason. A pace below 1.00 (a pass at 0.96 included) also writes `- Speed revisit: DATE, pace ...`
-to the notes and `speed_revisit` to RUN.json (listed by `status`): the hooks are to be made faster; 1.00 clears it. A ratio
+attempt: move on to another game) until the notes hold the owner's `- Look: YYYY-MM-DD, pass: <their words>`; `fail: <their
+words>` sends the run back to B2 with them as the reason. A pace below 1.00 (a pass at 0.96 included) also writes `- Speed revisit: DATE, pace ...`
+to the notes and `speed_revisit` to RUN.json (listed by `status`): the hooks are to be made faster; 1.00 clears it, but the simulator's figure never clears the emulator's for the same build. A ratio
 above 1.02 (faster than the original) breaks the overall timing rule but is not a fail: `- Runs fast: DATE, ratio ...` and
 `runs_fast` are written the same way. The pictures (FOLDER/look/bulk_m*_before.png, _after.png, _flip.gif) wait for the owner's
 batch look; `batch-report` writes `batch_report.md` (stage, result, reason, pace, cost from the journal and docs/kb/cost) and

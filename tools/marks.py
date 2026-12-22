@@ -1486,7 +1486,7 @@ def stamp_selfcheck():
     ids = in_force(None, '2026-12-22')
     good = {'look': {'md5': 'm', 'items': {k: [] for k in 'abcdefgh'}, 'pace': 1.0, 'pace_source': 'simulator', 'lines': [], 'when': '2026-12-22',
                      'player_colour': '1 of 3 figures shown have it (dark white, the default), not confirmed as the player: look'},
-            'notes': '- Look: 2026-12-22, fine by me\n- Default 4: met: one fixed colour per figure type, set in COLOURS\n- Player colour: dark white\n'
+            'notes': '- Look: 2026-12-22, pass: fine by me\n- Default 4: met: one fixed colour per figure type, set in COLOURS\n- Player colour: dark white\n'
                      '- Figure outline: shape: no mask in the plotter\n- See-through effect: yes: the hero over the ladders\n',
             'toggles': {'No figure outlines', 'Original see-through'}, 'names': set(doccheck.PAINT), 'pace_builds': 0}
     def run(notes=None, **more):
@@ -1526,11 +1526,12 @@ def stamp_selfcheck():
                               (n.replace('effect: yes', 'effect: no'), 'taste-calls-as-options', 'na'),
                               (n.replace('effect: yes', 'effect: unsure'), 'taste-calls-as-options', 'not_judged')):
         want(where(run(notes), rid) == group, '%s is %s, not %s' % (rid, where(run(notes), rid), group))
-    for t, group in ((n, 'met'), (n.replace('- Look: 2026-12-22, fine by me\n', ''), 'not_judged'), (n.replace('- Look: 2026-12-22', '- Look: 2026-12-21'), 'not_judged'),
-                     (n.replace('- Look: 2026-12-22, fine', '- Look: agent-judged 2026-12-22, fine'), 'not_judged'), (n.replace('fine by me', 'wrong colour on him'), 'not_met'),
+    for t, group in ((n, 'met'), (n.replace('- Look: 2026-12-22, pass: fine by me\n', ''), 'not_judged'), (n.replace('- Look: 2026-12-22', '- Look: 2026-12-21'), 'not_judged'),
+                     (n.replace('- Look: 2026-12-22, pass: fine', '- Look: agent-judged 2026-12-22, fine'), 'not_judged'), (n.replace('pass: fine by me', 'fail: wrong colour on him'), 'not_met'),
+                     (n.replace('pass: fine by me', 'fine by me'), 'not_judged'),        # no verdict, on the rule's first day too
                      (n.replace('colour: dark white', 'colour: none: the view is from the cockpit'), 'na')):
         want(where(run(t), 'player-colour') == group, 'player-colour is %s, not %s' % (where(run(t), 'player-colour'), group))
-    want('not confirmed as the player' in run(n.replace('- Look: 2026-12-22, fine by me\n', ''))['not_judged']['player-colour'], 'the look\'s own words are lost')
+    want('not confirmed as the player' in run(n.replace('- Look: 2026-12-22, pass: fine by me\n', ''))['not_judged']['player-colour'], 'the look\'s own words are lost')
     typed = n + '- Figure colours: by type: the guards in green, the thief in cyan, one shape'
     want(where(run(typed), 'sprite-colours-fixed') == 'met' and where(run(typed, not_judged={'f': 'no log'}), 'sprite-colours-fixed') == 'not_judged',
          'colours by type are one fixed colour per figure: item f judges them')
