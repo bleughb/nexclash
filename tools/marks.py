@@ -734,9 +734,12 @@ def board(rec, name, result, when=None, who='owner', build=None, note=None, root
     outs = outputs_of(rec.get('outputs'))
     if role:
         e['output'] = role
+    if role in outs:                            # what tested_now() holds the board pass to
+        e['builds'], e['sources'] = outs, source_digest(rec, root)
     if note:
         e['note'] = note
-    m.setdefault('board', []).append(e)
+    key = lambda x: tuple(x.get(k) for k in ('build', 'board', 'date', 'result'))
+    m['board'] = [x for x in m.get('board') or [] if key(x) != key(e)] + [e]      # the same result again replaces it
     m['board'].sort(key=lambda x: x['date'])
     if role in outs:                            # a build of the current version: its history entry holds it
         entry(m, current_version(rec), build_of(rec.get('outputs')), builds=outs)
@@ -745,6 +748,33 @@ def board(rec, name, result, when=None, who='owner', build=None, note=None, root
             entry(m, str(x['version']), build_of(x['outputs']), 'rework %s' % x.get('name', '?'), builds=outputs_of(x['outputs']))
     credit(m)
     return put(rec, m, root, write)
+
+
+def source_digest(rec, root=ROOT):
+    """One hash of the game's own files (nexclash.records.own: engine, hooks, profile, sites), not the shared toolkit's."""
+    import hashlib
+    sys.path.insert(0, ROOT) if ROOT not in sys.path else None
+    from nexclash import records
+    if not rec.get('modules'):
+        return None
+    got = records.hashes(sorted(records.own(rec) - set(records.PSEUDO)), root)
+    return hashlib.sha256(json.dumps(got, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def tested_now(rec, root=ROOT):
+    """Did a board pass test exactly the build the record holds? -> (True, "board pass ...") or (False, why not). The latest
+    result on the default build must be a pass, every output a player gets must be the one of that day (a rebuilt .nex, a
+    variant included, is untested) and the game's own files unchanged since (a rebuild not yet recorded)."""
+    f = flags(rec)
+    if f['hw'] != 'HW PASS':
+        return False, 'no board pass on the current build (%s)' % f['hw']
+    outs, lead = outputs_of(rec.get('outputs')), default_roles(rec.get('outputs'))
+    b = [x for x in rec['mark']['board'] if x['result'] == 'pass' and x['build'] in {outs[k] for k in lead}][-1]
+    if b.get('builds') != outs:
+        return False, 'an output was rebuilt or added since the board pass of %s' % b['date']
+    if not b.get('sources') or b['sources'] != source_digest(rec, root):
+        return False, 'the game\'s own files changed since the board pass of %s' % b['date']
+    return True, 'board pass %s %s on build %s' % (b['board'], b['date'], b['build'][:8])
 
 
 def board_note(rec):
@@ -1149,6 +1179,27 @@ def build_selfcheck():
     want(level(r) == 'beta' and flags(r)['hw'] == 'BOARD FAIL', 'a fail earns nothing')
     r = test(test(b2(rec())), 'fail')
     want(level(r) == 'bronze' and flags(r)['hw'] == 'BOARD FAIL', 'a human mark never drops')
+    # tested_now(): the build of the board pass, and nothing built since
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        os.makedirs(os.path.join(t, 'nexclash'))
+        src = os.path.join(t, 'nexclash', 'g.py')
+        open(src, 'w').write('A = 1\n')
+        one = dict(b2(rec(enhanced=D)), modules=['g'], own_modules=['g'], data=[])
+        r = test(one, root=t)
+        now = lambda r: tested_now(r, t)[0]
+        want(now(r) and not now(one) and not now(test(one, 'fail', root=t)) and not now(test(one, output='enhanced', root=t)),
+             'a board pass on the current build: %s' % (tested_now(r, t),))
+        want(not now(test(r, 'fail', root=t)) and len(test(r, root=t)['mark']['board']) == 1, 'a later fail; the same result twice')
+        for role in ('sprites', 'enhanced'):
+            x = json.loads(json.dumps(r))
+            x['outputs'][role]['md5'] = E
+            want(not now(x) and not now(b2(x, '2026-12-23')), 'a rebuilt %s .nex uses the old board pass' % role)
+        x = json.loads(json.dumps(r))
+        x['outputs']['option'] = {'file': 'g_option.nex', 'md5': E}
+        want(not now(x), 'an added output uses the old board pass')
+        open(src, 'w').write('A = 2\n')
+        want(not now(r), 'an engine changed since the board pass')
     # variants
     r = test(b2(rec(enhanced=D)), output='enhanced')
     f = flags(r)
