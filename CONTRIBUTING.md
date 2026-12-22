@@ -9,7 +9,7 @@ First time in a checkout: `python tools/depcheck.py --for build` lists what is m
    Per-stage briefs: `docs/stages/README.md` (a contributor ends at `contribute`, not a stamp).
    Many games at once: bulk mode (`runner.py -d FOLDER mode bulk --answers FILE`, standing answers instead of per-game stops; docs/BULK.md).
    `python nexclash.py new MyGame.z80` only writes a first-look folder (plain `.nex`, what was found, a checklist); it is not the path.
-   Another file type (a tape, `.sp`, `.slt`, a `.zip`, a recording only, or a snapshot made on a +2A / +3 / Pentagon)? `init` takes it, and
+   Another file type (a tape: `.tap` `.tzx` `.pzx` `.csw`; `.sp`, `.slt`, a `.zip`, a recording only, or a snapshot made on a +2A / +3 / Pentagon)? `init` takes it, and
    `python nexclash.py load FILE -o MyGame.z80` does the same step alone: it writes the start state and `MyGame.load.json` (exit 0 use it,
    3 look at it first, 1 refused with the reason, 2 name one game of an archive with `--member`). A state from another machine is taken
    only when a run shows it is a plain 128K one (`nexclash/foreign.py`); its timing was not the 128K's, and the text says so. The `.nxc`
