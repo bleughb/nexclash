@@ -587,21 +587,14 @@ def hardware_name(snap):
     return 'unknown hardware (%s snapshot)' % getattr(snap, 'type', '?')
 
 
-TAPES = ('.tap', '.tzx', '.pzx')
+LOAD_HINT = '; or `python nexclash.py load FILE` tests whether it runs as a plain 128K state and writes that one'
 
 
 def tape_advice(path):
-    """-> the one line for a tape given where a snapshot belongs (by extension, or a TZX header), else None. Stage A0 and
-    tools/runner.py init both use it: a tape is never surveyed (SkoolKit reads no snapshot from it)."""
-    try:
-        head = open(path, 'rb').read(8)
-    except OSError:
-        head = b''
-    if not (path.lower().endswith(TAPES) or head.startswith(b'ZXTape!')):
-        return None
-    return ('%s is a tape, not a snapshot. Give a snapshot of the loaded game instead (.z80 / .sna / .szx): '
-            '`python -m nexclash.tape2snap TAPE -o GAME.z80` loads the tape and writes one; with a recording of the game, '
-            'its start state does as well (`python nexclash.py rzx extract R.rzx`)' % os.path.basename(path))
+    """-> the one line for a tape, a disk, an archive or any other file given where a snapshot belongs, else None (nexclash/formats.py,
+    by content). Stage A0 and tools/runner.py init both use it: only a .z80 / .sna / .szx is surveyed."""
+    from .formats import advice
+    return advice(path)
 
 
 def refusal(name, out, inputs, mode, message, log):
@@ -1035,7 +1028,7 @@ def tile_layer_maps(pt, routines, mem, js, top=2):
 def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False,
            plain=True, preview=True, whole=False):
     from skoolkit.snapshot import Snapshot, SnapshotError
-    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred, surveyclash, codescan
+    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred, surveyclash, codescan, recproof
     from .simrun import run
     from .identify import identify
     from .engines import find
@@ -1068,7 +1061,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
         return refusal(name, out, inputs, 'unsupported-hardware',
                        'not supported: %s snapshot: the toolkit simulates 48K, 128K and +2 only (no Pentagon timing, '
                        'no +2A / +3 1FFD paging), so nothing is replayed or converted. Take the snapshot on a 48K or 128K '
-                       'setting in the emulator and record again' % hardware_name(s), log)
+                       'setting in the emulator and record again' % hardware_name(s) + LOAD_HINT, log)
     is128 = len(s.ram(-1)) == 0x20000
     js['machine'] = '128K' if is128 else '48K'
     say('# Survey: %s (%s)' % (name, '128K' if is128 else '48K'))
@@ -1196,6 +1189,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     # stay the game's), and the code the recording ran (the approved routines it never ran)
     js['interrupt_modes'] = [{'im': m, 'i': i, 'count': c} for (m, i), c in sorted(it.modes.items(), key=str)]
     js['executed'] = exec_ranges(sc.flags, memscan.EXEC)
+    js['written_code'] = recproof.written_ranges(sc.flags, js['executed'], memscan.WRITE)    # the game's own writes into its code
     js['clash'] =dict(ct.numbers(), word=surveyclash.word(ct.numbers()))
     js['measured'] = surveypred.counts(mt, it, n, len(rz), rz and all(f <= (stop or frames or f) for f in rec_frames))
     js['predicates'] = surveypred.measure(js['measured'])

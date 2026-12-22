@@ -95,6 +95,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from .recstore import RECORDS, load, all_records, rom_identity       # reading: build modules import recstore, not this file
+from .boardmark import board_say
 PKG = os.path.join(ROOT, 'nexclash')
 # Every build and verification goes through the build core (the command code of auto / verify / convert ...: nexclash/
 # buildcore.py) and the engine table. nexclash.py is only the launcher (a command table and a loop, no build or verify
@@ -118,7 +119,7 @@ DISPATCH_MODULES = ('detectors', 'identify', 'footprint')      # their function-
 # module (recstore, ulaimg ...). records.py is here too: build code reads the records through recstore.py.
 DEV_ONLY = ('devcli', 'search', 'screentext', 'survey', 'surveypred', 'kb', 'gate', 'preview', 'snapinfo', 'memscan',
             'isrinfo', 'drawcost', 'tape2snap', 'records', 'dma_check', 'hookprofile', 'sites', 'editions',
-            'discover', 'screenread', 'dmalint')
+            'discover', 'screenread', 'dmalint', 'formats', 'foreign', 'startstate', 'pulses', 'disks', 'diskboot')
 # Shared files whose change never replays a CANARY (every game is rebuilt only, as for any change): they run no
 # verification code, and any effect they can have on a game shows in its rebuilt MD5s. Keep this list short and
 # give the reason; a file that runs verification code never belongs here.
@@ -1031,7 +1032,8 @@ LEGEND = ('Notes in brackets say who played the recordings a game was checked ag
           'not a person, which covers less of the game; such games are first-round and may be deferred to a person if '
           'problems appear. "player unconfirmed": not yet recorded who played them. Mark: how well the game was checked, '
           'highest first: gold (a person played it 100%), silver (a whole-recording replay passed), bronze (a brief test by a '
-          'person), beta (passed up to B2, not B3); docs/BULK.md "Check marks".')
+          'person), beta (passed up to B2, not B3); docs/BULK.md "Check marks". BOARD FAIL: the latest test of the build '
+          'shown here on that board failed, whatever its mark.')
 
 
 def replayed(rec, x=None):
@@ -1579,19 +1581,47 @@ def grouped(recs):
     return sorted(recs, key=key)
 
 
+def hardware_cell(rec):
+    """STATUS.md's Hardware text: the board results of this build (or the last one, of an earlier build), then the record's own
+    words, unless those only say it is untested."""
+    said = (rec.get('status') or {}).get('hardware', '-')
+    got = ['board %s: %s' % (r, w) for r, w in (('FAIL', board_say(rec, 'fail')), ('pass', board_say(rec, 'pass'))) if w]
+    tests = (rec.get('mark') or {}).get('board') or []
+    if tests and not got:
+        b = tests[-1]
+        got = ['board %s: %s %s (an earlier build)' % (b.get('result'), b.get('board'), b.get('date'))]
+    return '; '.join(got + ([] if got and UNTESTED.fullmatch(said) else [said]))
+
+
+UNTESTED = re.compile(r'\s*(?:-|none|untested|not (?:tested|run|tried))?\.?\s*', re.I)
+FIRST_ROUND = re.compile(r'\s*(?:a )?hardware (?:round|test)\.?\s*', re.I)       # status.next: done once this build has a pass
+
+
 MARK_NOTES = (('uncertain', 'uncertain'), ('note', 'no finish proof'))
 
 
 def mark_cell(rec):
     """The check mark a record's line shows (record field "mark", written by tools/marks.py): '-' without one. The mark
-    is the highest any version earned, with that version; a proven regression shows beta and the release with it."""
+    is the highest any version earned, with that version ("an earlier build": rebuilt since under that number); a proven
+    regression shows beta and the release with it. BOARD FAIL stands beside any mark while the latest test of this build on
+    a board is a fail: a reader never sees the mark alone."""
     m = rec.get('mark') or {}
+    failed = board_say(rec, 'fail')
+    if failed:
+        rest = mark_cell(dict(rec, mark={k: v for k, v in m.items() if k != 'board'}))
+        return ('' if rest == '-' else rest + ', ') + 'BOARD FAIL ' + failed
     if m.get('mark') not in ('beta', 'bronze', 'silver', 'gold'):
         return '-'
     f = m.get('fault')
     if f and m['mark'] == 'beta':
         return 'beta (regression in v%s; %s before)' % (f.get('version'), f.get('over', 'none'))
     extra = ['earned on v%s' % m['version']] if m.get('version') else []
+    h = m.get('history') or []
+    e = next((x for x in reversed(h) if x.get('version') == m.get('version') and x.get('mark') == m['mark']), {})
+    tested = (e.get('evidence') or {}).get('build') or e.get('build')     # the .nex the mark was earned on
+    now = {x.get('md5') for o in [rec] + (rec.get('rework') or []) for x in (o.get('outputs') or {}).values() if isinstance(x, dict)}
+    if tested and now and tested not in now and h[-1].get('version') == m['version'] == str(rec.get('version') or m['version']):
+        extra.append('an earlier build')                                  # rebuilt since under the same version number
     if f:
         extra.append('fault open in v%s' % f.get('version'))
     extra += [w for k, w in MARK_NOTES if m.get(k) and (k != 'uncertain' or m['mark'] == 'beta')
@@ -1608,7 +1638,8 @@ def view_status(recs):
         rows.append('| %s | %s | %s | %s | %s | %s | %s |' % (
             st.get('title', r['game']), mark_cell(r), st.get('engine_col', '%s (%s)' % (r['engine'], r['doc'])), st.get('build', '-'),
             note if note and st.get('software') == 'TBD' else st.get('software', '-') + (' (%s)' % note if note else ''),
-            st.get('hardware', '-'), st.get('next', '-')))
+            hardware_cell(r), '-' if FIRST_ROUND.fullmatch(st.get('next', '-')) and board_say(r, 'pass') and not board_say(r, 'fail')
+            else st.get('next', '-')))
     return GEN_BEGIN + '\n' + '\n'.join(rows) + '\n\n' + LEGEND + '\n' + GEN_END
 
 
@@ -1646,7 +1677,7 @@ def _releases(r):
     base = {'record': r['name'], 'game': game, 'doc': r['doc'],
             'args': [x for x in r['rebuild'].get('args', []) if x != '--no-record'], 'proof': _proof(r),
             'nex': {k: v['md5'] for k, v in r['outputs'].items()}, 'grade': SHOWN[grade(r)]}   # every release says
-    if mark_cell(r) != '-':                                                             # its check mark (tools/marks.py)
+    if (r.get('mark') or {}).get('mark') and not board_say(r, 'fail'):       # its check mark (tools/marks.py): no bare word beside a board fail
         base['mark'] = r['mark']['mark']
     if r.get('defer'):                                                                  # its grade: never implied
         base['deferred'] = dict(r['defer'])
@@ -1751,14 +1782,25 @@ def _write_eol(path, text, eol):
         f.write(text.replace('\n', eol))
 
 
+VIEW_FILES = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json')    # what views() writes, all of it
+
+
+def view_rest(path, text):
+    """The hand-written rest of a view's text: what is outside its generated block ('' for a file that is generated whole)."""
+    if path.endswith('.json'):
+        return ''
+    return _replace_block(text.replace('\r\n', '\n'), '', '')
+
+
 def views(check=False):
     """Regenerate STATUS.md's table, VERIFICATION.md's checksum list and verified.json. check=True:
     write nothing, return the list of files that are out of date."""
     recs = all_records()
     stale = []
+    paths = [os.path.join(ROOT, *p.split('/')) for p in VIEW_FILES]
     targets = [
-        (os.path.join(ROOT, 'STATUS.md'), lambda t: _replace_block(t, view_status(recs), '<!-- status table -->')),
-        (os.path.join(ROOT, 'docs', 'VERIFICATION.md'),
+        (paths[0], lambda t: _replace_block(t, view_status(recs), '<!-- status table -->')),
+        (paths[1],
          lambda t: _replace_block(t, view_checksums(recs), '<!-- checksum list -->')),
     ]
     for path, fn in targets:
@@ -1768,7 +1810,7 @@ def views(check=False):
             stale.append(os.path.relpath(path, ROOT))
             if not check:
                 _write_eol(path, new, eol)
-    vp = os.path.join(ROOT, 'docs', 'profiles', 'verified.json')
+    vp = paths[2]
     new = json.dumps(view_verified(recs), indent=1)
     old, eol = _read_keep_eol(vp)
     if old != new:

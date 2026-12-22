@@ -14,8 +14,8 @@ body_masks(frames, masks, overrides) gives one Mask per frame. Order of evidence
      background), or
    - it is wider than SMALL and has no detail inside (no ink of its own).
    A region SMALL or less across (an eye, a belt gap) stays body, and so does a wider one with detail inside (a face).
-3. Where these disagree, or a plain region is a hole by its size alone (a small one, or a large part of the figure: a
-   bag drawn as an outline reads as a ring), the choice and the doubt are recorded per frame (Mask.doubts, report()):
+3. Where these disagree, or a plain region is closed in every frame (a shirt or a bag drawn as an outline reads as a ring;
+   one that meets the outside at a corner is no doubt), the choice and the doubt are recorded per frame (Mask.doubts, report()):
    never a silent guess. A doubtful region is a hole unless it is small: the original shows the scenery there too.
 A game's notes settle a doubt, or correct a choice, by frame and rectangle (overrides()):
 `- Figure mask: NAME frame N|all X0,Y0-X1,Y1 hole|body: <evidence>`.
@@ -26,7 +26,6 @@ The bulk look measures the same on the pictures (tools/bulkmode.filled_holes).
 import re
 
 SMALL = 2            # an enclosed region at most this many pixels across its narrower side is a detail: body
-PLAIN_DOUBT = 12     # a plain enclosed region under this many pixels is a hole by its size alone: recorded as a doubt
 OPEN_SHARE = 0.5     # share of a region's pixels open to the outside in another frame for "open there" (a small region: all)
 BIG_SHARE = 0.2      # a plain enclosed region this share of the figure (its ink and all it encloses) may be a plain body: a doubt
 NOTE_KEY = '- Figure mask:'
@@ -115,7 +114,7 @@ def _detail(region, ink):
             continue
         todo, group, own = [p], set(), True
         seen.add(p)
-        while todo and own:
+        while todo:                                 # the whole group: a part of the wall left over would read as detail
             x, y = todo.pop()
             group.add((x, y))
             for dx, dy in _N4 + _ND:
@@ -191,8 +190,8 @@ def _shape(i, frame, opens):
             if len(r) >= BIG_SHARE * (len(ink) + len(shut)):
                 doubts.append((r, 'region %s (%d px) is plain and a large part of the figure (a ring, or a plain body?): hole'
                                % (_where(r), len(r))))
-            elif len(r) < PLAIN_DOUBT and not corner:
-                doubts.append((r, 'region %s (%d px) is plain and enclosed in every frame: hole by its size alone'
+            elif not corner:
+                doubts.append((r, 'region %s (%d px) is plain and enclosed in every frame: a shirt or a window? hole by its shape alone'
                                % (_where(r), len(r))))
     return body, holes, doubts
 
@@ -262,6 +261,8 @@ def overrides(notes):
         if not line.startswith(NOTE_KEY):
             continue
         v = line[len(NOTE_KEY):].strip()
+        if re.match(r'none\b(?!\s+frame\b)', v, re.I):        # nothing to settle
+            continue
         m = re.match(r'(.+?)\s+frame\s+(\d+|all)\s+(\d+)\s*,\s*(\d+)\s*-\s*(\d+)\s*,\s*(\d+)\s+(\w+)\s*:\s*(.*)$', v)
         if not m or m.group(7).lower() not in KINDS or not m.group(8).strip():
             bad.append('`%s` line not read (NAME frame N|all X0,Y0-X1,Y1 %s: <evidence>): %s' % (NOTE_KEY, '|'.join(KINDS), v))
@@ -364,7 +365,10 @@ def selfcheck():
     want(len(rg.hole_pixels()) == 25 and any('large part' in t for _, t in rg.doubts) and not rg.see_through(sure=True),
          'a ring is not a hole with its doubt')
     dot = _art(['############', '#...########', '#...########', '#...########', '############', '############'])
-    want(body_masks([dot])[0].holes and any('size alone' in t for _, t in body_masks([dot])[0].doubts), 'a small plain region: no doubt')
+    want(body_masks([dot])[0].holes and any('shape alone' in t for _, t in body_masks([dot])[0].doubts), 'a small plain region: no doubt')
+    # a thick wall round a wide plain region is one group: not a detail standing inside it
+    thick = (24, 24, {(x, y) for x in range(24) for y in range(24) if not (7 <= x < 17 and 8 <= y < 16)})
+    want([len(q) for q in body_masks([thick])[0].holes] == [80], 'a plain region in a thick wall is not a hole')
     # a corner-to-corner gap: the region meets the outside through a gap of no pixels: a hole when wide, body (doubt) when small
     leak = _art(['.#####.', '.#...#.', '.#...#.', '.#...#.', '..####.', '.#.....'])
     want(len(body_masks([leak])[0].hole_pixels()) == 9, 'a corner gap region is not a hole')

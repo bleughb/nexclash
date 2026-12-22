@@ -20,12 +20,12 @@ REQUIRED (doccheck):
 | `unit_tests(patch, states, neg...)` | cases the RZX does not reach + the negative control (CLAUDE.md rule) -> Counter, failures end in `!` |
 | `CMP` | default: all but T, MEMPTR (`hooklib.CMP_R`); exceptions as above |
 
-REQUIRED for sprite engines, painting (owner, 2026-12-22; doccheck; older: docs/paint_legacy.json; no sprites: `NO_SPRITES = True`):
+REQUIRED, painting (owner, 2026-12-22; older: docs/paint_legacy.json; `NO_SPRITES = True`: `scenery_map` only; board-tested: BULK.md):
 
 | Name | Contract |
 |---|---|
 | `RECOLOUR = {...}` + `recolour(nex_bytes, cmap)` | one colour + pattern table per figure type a paint file replaces (COLOURS.md) |
-| `COLOURS`, `colour_identity(peek)` (+ `nex_peek` 128K) | map path (`recolour.build_colours_path`); what a map means (COLOURS.md) |
+| `COLOURS`, `colour_identity(peek)` (+ `nex_peek` 128K) | map path (`recolour.build_colours_path`); its meaning (COLOURS.md) |
 | `scenery_map(peek)` | attribute + tile map kept for a later Layer 2 paint (`scenery_map = scenerypaint.ula_map`) |
 
 OPTIONAL:
