@@ -319,6 +319,32 @@
     }
    ]
   },
+  "5de3d4570e80a2b9c551cddae93d84fa": {
+   "game": "Alter Ego (128K)",
+   "doc": "alter_ego.md",
+   "nex": {
+    "plain": "d8b512825a48cfce9b91a61a0a8aa545",
+    "sprites": "37649cedbd05268f8626873ac6b8d5a7"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "alter_ego",
+     "game": "Alter Ego (128K)",
+     "doc": "alter_ego.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "d8b512825a48cfce9b91a61a0a8aa545",
+      "sprites": "37649cedbd05268f8626873ac6b8d5a7"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "9df49e056fdf38a2f6da21fc4dfbf34f": {
    "game": "Altered Beast (128K)",
    "doc": "altered_beast.md",
