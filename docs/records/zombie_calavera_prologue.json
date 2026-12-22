@@ -50,7 +50,7 @@
   ],
   "auto_record": false,
   "minutes": 12,
-  "note": "auto: the build run in step with the original on its port reads; after every redraw registers, all game memory and every screen pixel (the figures only as sprites), the beam never on a changing figure; unit cases and 7 negative controls"
+  "note": "auto: the build run in step with the original on its port reads; after every redraw registers with R, all game memory and every screen pixel (the figures only as sprites), the beam never on a changing figure; unit cases and 8 negative controls"
  },
  "outputs": {
   "plain": {
@@ -59,11 +59,11 @@
   },
   "sprites": {
    "file": "zombie_calavera_prologue_sprites.nex",
-   "md5": "3284e1bbc21182d16f86a6a8eaa2b119"
+   "md5": "c384c0845cc444106a96c7cb9c5fe07f"
   },
   "sprites_nooutline": {
    "file": "zombie_calavera_prologue_nooutline.nex",
-   "md5": "288bc3888031d7d000b98f37864da591"
+   "md5": "0e8d43e084a947c8dbc3e5f517c8597a"
   }
  },
  "repro": [],
@@ -93,7 +93,7 @@
     "games/zombie_calavera_prologue.md#build-b1"
    ],
    "coverage": "the recording, every redraw",
-   "result": "the library keeps its own time to the T-state; the hook adds about 1 percent a pass, most of it waiting for the beam"
+   "result": "the library keeps its own time to the T-state; the hooks add 1 to 3 percent a pass"
   },
   "dependencies": {
    "evidence": [
@@ -106,10 +106,10 @@
   "next_experiment": "hardware: figures whole while moving, none left on the ending picture"
  },
  "built_from": {
-  "sources": "e11c02ba7d3f6ae7",
+  "sources": "84d6387ac6b7e5a0",
   "outputs": {
-   "sprites": "3284e1bbc21182d16f86a6a8eaa2b119",
-   "sprites_nooutline": "288bc3888031d7d000b98f37864da591"
+   "sprites": "c384c0845cc444106a96c7cb9c5fe07f",
+   "sprites_nooutline": "0e8d43e084a947c8dbc3e5f517c8597a"
   }
  },
  "results": [
@@ -119,7 +119,7 @@
    "scope": "the recording",
    "evidence": "games/zombie_calavera_prologue.md#build-b1",
    "status": "pass",
-   "build": "3284e1bb"
+   "build": "c384c084"
   }
  ]
 }

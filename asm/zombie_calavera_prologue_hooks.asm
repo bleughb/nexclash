@@ -1,12 +1,12 @@
 ; Zombie Calavera Prologue (Ubhres Productions, 2010, 48K) - the moving figures as hardware sprites.
 ; Every figure is a sprite of the game's own sprite library: one entry moves it (local.sprite.move), one draws every
 ; changed cell (local.redraw). The build blanks the figures' graphics in the game's memory, so the library does all its
-; own work in its own time and stores scenery only. After the redraw e_show reads each library sprite's own record
+; own work in its own time and stores scenery only. After each redraw in play a hook reads each library sprite's own record
 ; (row, column, pixel offsets, first cell's graphic pointer) and puts four hardware sprites (18 x 18: the 16 x 16 figure
 ; and its 1-pixel outline) exactly where the library drew it; a small shot takes one. The explosion keeps its graphics
 ; and stays the library's: its sprites go off. The game has no frame sync (DI throughout): before a figure's sprites
 ; change the hook lets the beam pass their lines (bounded), so no figure is torn. Hooks live in alt ROM image 1 with no
-; RAM of their own, 28 MHz inside.
+; RAM of their own, 28 MHz inside, and give back every register, the flags and R.
 
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
@@ -26,27 +26,57 @@ S_CELL  EQU 6           ; high byte first
 C_GFX   EQU 7           ; in the cell: its graphic pointer, low byte first
 
         ORG 0x386E
-; ---- local.show (CALL): the library's redraw, then every figure's sprites. Keeps every register -------------------
-e_show: call SITE_LOCAL_REDRAW
+; R as the original leaves it: A = the R read at the hook's start, off the stack; delta mod 128. Keeps BC
+        MACRO R_BACK delta
+        pop af
+        push bc
+        ld b,a
+        and 0x80
+        ld c,a
+        ld a,b
+        add a,delta
+        and 0x7F
+        or c
+        pop bc
+        ld r,a
+        ENDM
+
+; ---- local.loop.shown, local.room.shown, local.text.shown (CALL, 3 bytes): the LD HL,nn right after a redraw call.
+; The displaced load, then every figure's sprites. Every register, the flags and R as the original: R is read 6 M1s
+; after the site (CALL, LD HL, JR, PUSH AF, LD A,R), the original is 1 on, 2 follow LD R,A (POP AF, RET): 1 - 2 - 6 ----
+e_loop: ld hl,8                 ; not-address: the displaced operand
+        jr e_go
+e_room: ld hl,5                 ; not-address: the displaced operand
+        jr e_go
+e_text: ld hl,1                 ; not-address: the displaced operand
+        jr e_go
+e_go:   push af
+        ld a,r
         push af
         push bc
         push de
         push hl
         push ix
+        push iy
         HLIB_SPEED_IN_SP
         call scenery
-        ld hl,slots
+        ld iy,0x007F            ; not-address: IYl a bit a slot still to set, IYh rounds left (0: 256)
+.round: ld hl,slots
 .next:  ld e,(hl)
         inc hl
         ld d,(hl)               ; DE = where the game keeps this sprite's record address
         inc hl
         ld a,d
         or a
-        jr z,.done
+        jr z,.end
         ld c,(hl)               ; C = first hardware sprite, B = how many
         inc hl
         ld b,(hl)
         inc hl
+        ld a,iyl
+        rrca                    ; this slot's bit: to carry and to bit 7
+        ld iyl,a
+        jr nc,.next
         push hl
         ex de,hl
         ld a,(hl)
@@ -57,13 +87,26 @@ e_show: call SITE_LOCAL_REDRAW
         pop ix
         call figure
         pop hl
+        jr c,.next              ; the beam is on it: the next round
+        ld a,iyl
+        and 0x7F
+        ld iyl,a
         jr .next
+.end:   ld a,iyl
+        rrca                    ; the eighth turn: the bits are back in place
+        ld iyl,a
+        and 0x7F
+        jr z,.done
+        dec iyh
+        jr nz,.round
 .done:
         HLIB_SPEED_OUT_SP
+        pop iy
         pop ix
         pop hl
         pop de
         pop bc
+neg_r:  R_BACK 0x79             ; not-address: -7 mod 128
         pop af
         ret
 
@@ -79,13 +122,17 @@ e_picture: call all_off
         ld de,SITE_LOCAL_PACKED_ADDRESS
         jp SITE_LOCAL_PICTURE + 3
 
+; R: read 5 M1s after the site (JP, CALL, PUSH AF, LD A,R), the original is 1 on, 4 follow LD R,A (POP AF, RET, LD DE, JP)
 all_off: push af
+        ld a,r
+        push af
         push bc
         HLIB_SPEED_IN_SP
         ld bc,NSPR*256
 neg_ao: call off
         HLIB_SPEED_OUT_SP
         pop bc
+        R_BACK 0x78             ; not-address: -8 mod 128
         pop af
         ret
 
@@ -98,7 +145,7 @@ off:    ld a,c
         djnz off
         ret
 
-; IX = library sprite, C = first hardware sprite, B = how many (4, or 1 for a shot)
+; IX = library sprite, C = first hardware sprite, B = how many (4, or 1 for a shot). Carry: not set, the beam is on it
 figure: ld a,(ix+S_ROW)
         add a,2                 ; rows and columns 254 and 255 are -2 and -1: a figure coming in over the edge
         cp ROWS_ON+2
@@ -137,7 +184,13 @@ figure: ld a,(ix+S_ROW)
         add a,(ix+S_Y)
         add a,OFFS
         ld e,a                  ; E = y
+        push bc
         call beam
+        pop bc
+        jr nc,.set
+        pop bc
+        ret                     ; carry set: later
+.set:
         ld a,(ix+S_COL)
         ld l,a
         ld h,0
@@ -196,40 +249,36 @@ part2:  push af
         nextreg 0x38,a
         pop af
         nextreg 0x39,a
+        or a                    ; carry clear: done
         ret
 
-; E = sprite y (+32): wait while the beam is on the figure's lines (4 above to 19 below its top), at most 768 looks.
-; Keeps BC, DE, IX
-beam:   push bc
-        push de
+; E = sprite y (+32) -> carry: the beam is on the figure's lines (4 above to 19 below its top). In the last round never
+; (a machine with no line counter goes on). Keeps DE, IX, IY; loses A, BC, HL
+beam:   ld a,iyh
+        dec a
+        jr z,.last              ; the last of 256 rounds
         ld a,e
         sub 36
-        ld d,a                  ; D = first line to keep clear of
-        ld hl,768               ; not-address: the bound (a machine with no line counter goes on)
-.look:  ld bc,HW_PORT_NEXT_REG_SELECT
+        ld h,a                  ; H = first line to keep clear of
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x1E
         out (c),a
         inc b
-        in e,(c)                ; bit 0: line 256 and up
+        in l,(c)                ; bit 0: line 256 and up
         dec b
         ld a,0x1F
         out (c),a
         inc b
         in a,(c)
-        bit 0,e
+        bit 0,l
         jr z,.low
         cp 4                    ; the picture may have begun between the two reads (311 / 0): look again
-        jr c,.again
+        ret c
         sub 56                  ; not-address: 312 lines: 256-311 count as -56 to -1, the lines before the picture's first
-.low:   sub d
+.low:   sub h
         cp 24
-        jr nc,.clear
-.again: dec hl
-        ld a,h
-        or l
-        jr nz,.look
-.clear: pop de
-        pop bc
+        ret
+.last:  or a
         ret
 
 ; record address place, first hardware sprite, how many. The higher number is in front: enemies (and the platform),

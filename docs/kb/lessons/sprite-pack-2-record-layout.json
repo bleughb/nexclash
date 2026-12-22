@@ -1,8 +1,8 @@
 {
  "id": "lesson.sprite-pack-2-record-layout",
  "kind": "method",
- "claim": "Games in C on Sprite Pack 2 (Mojon Twins' Churrera games) keep each figure's place and frame in its library record: row +0, column +1, x pixel +4, y pixel +5, first cell pointer +6 (high byte first); that cell's graphic pointer +7/+8 plus 2 x the y pixel is the frame shown.",
- "limit": "One hook after the library's update call reads it all, no hook at the move entry and no state. Rows and columns are signed: 254 and 255 are -2 and -1, a figure coming in over the edge; other rows past the clip window are parked. The library's window is its clip rectangle: give it to NR 0x19.",
+ "claim": "Sprite Pack 2 games (Churrera) keep a figure's place and frame in its record: row +0, column +1, x +4, y +5, first cell +6 (high byte first); the cell's graphic pointer (+7) plus 2 x y is the frame shown.",
+ "limit": "One hook after the library's update call reads it all. Rows and columns are signed: 254 and 255 are -2 and -1 (coming in over the edge); other rows past the clip are parked. Give the library's clip to NR 0x19.",
  "evidence": [
   {
    "game": "games/zombie_calavera_prologue.md",

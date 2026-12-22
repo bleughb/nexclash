@@ -1,8 +1,8 @@
 {
  "id": "lesson.beam-wait-across-line-zero",
  "kind": "pitfall",
- "claim": "A hook that waits for the beam to pass a figure must treat lines 256-311 as -56 to -1: the lines just before the picture are not safe for a figure at the top. The two halves of the line number are read apart: a high bit with a low half under 4 may be line 0, read again.",
- "limit": "A bounded wait (a machine with no line counter goes on). 312 lines assumed; a few lines' margin covers 311 and 320.",
+ "claim": "A hook that waits for the beam to pass a figure must count lines 256-311 as -56 to -1: the lines just before the picture are not safe for a figure at the top.",
+ "limit": "The two halves of the line number are read apart: a high bit with a low half under 4 may be line 0, read again. Bound the wait. 312 lines assumed; a few lines' margin covers 311 and 320.",
  "evidence": [
   {
    "game": "games/zombie_calavera_prologue.md",

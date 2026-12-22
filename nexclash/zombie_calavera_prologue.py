@@ -24,8 +24,9 @@ from . import recolour as rc
 NAME = 'zombie_calavera_prologue'
 T = sitetable.load(NAME)
 S = T.site
-SHOW, SHOW_EXIT, REDRAW = S('local.show'), S('local.after.show'), S('local.redraw')
-WIPE, PICTURE, ENDING = S('local.wipe'), S('local.picture'), S('local.ending.show')
+SHOWN = {S('local.loop.shown'): ('local.loop.shown', 'e_loop'), S('local.room.shown'): ('local.room.shown', 'e_room'),
+         S('local.text.shown'): ('local.text.shown', 'e_text')}
+WIPE, PICTURE = S('local.wipe'), S('local.picture')
 WORK = S('local.cell.work')                          # 8 bytes: one cell being composed, figure pixels in the original
 GFX, SHOT_GFX = S('gfx.table'), S('local.shot.gfx')
 PLAYER, ENEMIES, SHOTS = S('local.player.sprite'), S('local.enemy.sprites'), S('local.shot.sprites')
@@ -43,9 +44,10 @@ NFRAMES, SHOT = 17, 16                               # not-address: frames; the 
 SLOTS = ((ENEMIES, 0, 4), (ENEMIES + 2, 4, 4), (ENEMIES + 4, 8, 4), (SHOTS, 12, 1), (SHOTS + 2, 13, 1), (SHOTS + 4, 14, 1),
          (PLAYER, 16, 4))                            # record address place, first hardware sprite, how many
 CLIP = (8, 0, 247, 159)                              # not-address: the library's window, columns 1-30, rows 0-19
-CMP = [i for i in hooklib.CMP_R if i != 15]          # every register but R: the game never reads R (notes, Observations)
-DEAD = 64                                            # not-address: stack bytes below SP a hook may leave different
-INTERIORS = tuple(a + k for a in (SHOW, WIPE, PICTURE, ENDING) for k in (1, 2))
+CMP = hooklib.CMP_R                                  # every register, R included
+NCODE = 5                                            # not-address: code sites, before the blanked ranges in Patch.sites
+DEAD = 44                                            # not-address: dead stack below SP at the compare point (the game's own lowest SP)
+INTERIORS = tuple(a + k for a in (*SHOWN, WIPE, PICTURE) for k in (1, 2))
 VIS_METHOD = ('every attribute byte of the build against the original after every redraw; the cells the sprites\' figure pixels '
               'show in')
 VIS_ZERO = 'the library ORs the figures into the cells and leaves each cell its background tile\'s colour, in the original too'
@@ -160,10 +162,9 @@ class Patch:
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
         self.page = bytes(page)
         to = lambda op, a: bytes((op,)) + a.to_bytes(2, 'little')
-        self.sites = [(SHOW, T.expected('local.show')[:3], to(0xCD, self.syms['e_show'])),
-                      (WIPE, T.expected('local.wipe')[:3], to(0xC3, self.syms['e_wipe'])),
-                      (PICTURE, T.expected('local.picture')[:3], to(0xC3, self.syms['e_picture'])),
-                      (ENDING, T.expected('local.ending.show')[:3], to(0xCD, REDRAW))]
+        self.sites = [(a, T.expected(n)[:3], to(0xCD, self.syms[e])) for a, (n, e) in SHOWN.items()]
+        self.sites += [(a, T.expected(n)[:3], to(0xC3, self.syms[e])) for a, n, e in (
+            (WIPE, 'local.wipe', 'e_wipe'), (PICTURE, 'local.picture', 'e_picture'))]
         self.extra_banks = {}
 
     def apply(self, snap):
@@ -182,7 +183,7 @@ class Patch:
         if hashlib.md5(_raw(peek)).hexdigest() != GFX_MD5:
             raise ValueError('the figure graphics are not the expected ones: %s' % hashlib.md5(_raw(peek)).hexdigest())
         self.extra_banks = {PAT_BANK: patterns(peek, self.outline, self.cmap).ljust(hwaddr.BANK_SIZE, b'\0')}
-        self.sites = self.sites[:4] + ([(a, bytes(ram[a - n:a - n + k]), bytes(k)) for a, k in BLANK] if self.blank else [])
+        self.sites = self.sites[:NCODE] + ([(a, bytes(ram[a - n:a - n + k]), bytes(k)) for a, k in BLANK] if self.blank else [])
         for a, old, new in self.sites:
             cur = bytes(ram[a - n:a - n + len(old)])
             if cur != old:
@@ -318,7 +319,7 @@ class Twin:
         rom = rom48()
         m = list(rom[:0x2000]) + list(patch.page) + list(mem[hwaddr.SCREEN:0x10000])
         peek = lambda a: mem[a]
-        for a, _old, new in patch.sites[:4]:
+        for a, _old, new in patch.sites[:NCODE]:
             m[a:a + len(new)] = list(new)
         pats = patterns(peek, patch.outline, patch.cmap)
         if patch.blank:
@@ -423,12 +424,12 @@ def _screen_diff(o, t, nx):
 
 
 def _state_diff(o, oR, t, tR, blank):
-    """Registers (R apart) and memory outside the screen's pixels, the blanked graphics and the cell work bytes."""
+    """Registers and memory outside the screen's pixels, the blanked graphics and the cell work bytes."""
     bad = ['register %d: original %02X, build %02X' % (i, oR[i], tR[i]) for i in CMP if oR[i] != tR[i]]
     if oR[12] != tR[12]:
         bad.append('stack pointer')
     sp = oR[12]
-    cuts = sorted([(a, a + n) for a, n in blank] + [(a, a + 3) for a in (SHOW, WIPE, PICTURE, ENDING)] + [(WORK, WORK + 8), (sp - DEAD, sp)])
+    cuts = sorted([(a, a + n) for a, n in blank] + [(a, a + 3) for a in (*SHOWN, WIPE, PICTURE)] + [(WORK, WORK + 8), (sp - DEAD, sp)])
     pos = hwaddr.ATTR
     for a, b in cuts + [(0x10000, 0x10000)]:             # not-address: the end of memory
         if o[pos:a] != t[pos:a]:
@@ -448,7 +449,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     from .simrun import play_rzx
     c = collections.Counter()
     ex = collections.defaultdict(list)
-    STOPS = {SHOW_EXIT, WIPE + 3, PICTURE + 3}
+    SHOWS = {a + 3 for a in SHOWN}                       # both machines stand after the displaced load
+    HOOKS = {patch.syms[e] for _n, e in SHOWN.values()}
+    STOPS = SHOWS | {WIPE + 3, PICTURE + 3}
     INTER = set(INTERIORS)
     states = []
     blank = BLANK if patch.blank else ()
@@ -484,22 +487,18 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 h.fail('jump into a patched instruction', (hex(pc),))
             if pc not in STOPS or h.dead:
                 return
-            sp = h.R[12]
-            if pc == SHOW_EXIT and h.mem[sp] | h.mem[sp + 1] << 8 == ENDING + 3:
-                c['redraw before the ending picture'] += 1       # the build calls the redraw itself there
-                return
             h.step(pc)
 
         def step(h, pc):
             tw, nx = h.tw, h.tw.nx
-            if pc == SHOW_EXIT:
-                got = tw.run(STOPS | {patch.syms['e_show'] + 3, SHOW + 3} if patch.sites[0][2][0] == 0xCD else STOPS)
+            if pc in SHOWS:
+                got = tw.run(STOPS | HOOKS)
                 t0 = nx.now()
-                if got == patch.syms['e_show'] + 3:
+                if got in HOOKS:
                     if collect and len(states) < collect and c['redraws'] % 40 == 20:
                         states.append((list(tw.R), tw.mem[:]))
                     got = tw.run(STOPS)
-                    cost = nx.now() - t0 + 17
+                    cost = nx.now() - t0 + 7                 # the CALL for the LD HL
                     c['hook T at 3.5 MHz (report)'] += int(cost)
                     c['worst hook T (report)'] = max(c['worst hook T (report)'], int(cost))
                 now = nx.now()
@@ -526,7 +525,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             if nx.torn:
                 h.fail('a sprite changed while the beam was on it', (nx.torn,))
                 nx.torn = 0
-            if pc == SHOW_EXIT:
+            if pc in SHOWS:
                 c['redraws'] += 1
                 bad, n, cells, where = _screen_diff(h.mem, tw.mem, nx)
                 for k in bad:
@@ -604,7 +603,7 @@ def unit_tests(patch, states, neg=True, start=None):
     raw = {a + k: v for a, r in _hook.raw for k, v in enumerate(r)}
     peek = lambda a: raw.get(a, 0)
     inks = [frame_ink(peek, f) for f in range(NFRAMES)]
-    ret = patch.syms['e_show'] + 3
+    ret = patch.syms['e_loop']
 
     def fail(label, why):
         c[label + (' FAIL!' if why else ' ok')] += 1
@@ -634,14 +633,13 @@ def unit_tests(patch, states, neg=True, start=None):
             want = {q for q in want if CLIP[0] <= q[0] <= CLIP[2] and CLIP[1] <= q[1] <= CLIP[3]}
             speed = hooklib.CLOCKS[n % 4] if hasattr(hooklib, 'CLOCKS') else n % 4
             frozen = None if n % 9 else 100
-            # from the point after the redraw: the redraw itself is the game's own code
             m2 = list(mem)
             sp = regs[12]
             nx, b, a, done, t, _m = _enter(patch, m2, regs, ret, speed, (n * 37 if n % 3 else 306 + n % 6) % 312, slots, frozen)
             why = ''
             if not done:
                 why = 'did not return'
-            elif [b[i] for i in CMP if i not in (12, 24)] != [a[i] for i in CMP if i not in (12, 24)] or a[12] != sp:
+            elif [b[i] for i in CMP if i not in (6, 7, 12, 24)] != [a[i] for i in CMP if i not in (6, 7, 12, 24)] or a[12] != sp or a[7] != 8 or a[6]:
                 why = 'registers'
             elif nx.nr[7] & 3 != speed & 3:
                 why = 'speed'
@@ -672,7 +670,7 @@ def unit_tests(patch, states, neg=True, start=None):
 
 def _enter(patch, mem, regs, entry, speed, line, slots, frozen, shown=False):
     if shown:
-        _hook(patch, mem, regs, patch.syms['e_show'] + 3, 0, 0, slots, None)
+        _hook(patch, mem, regs, patch.syms['e_loop'], 0, 0, slots, None)
     return _hook(patch, mem, regs, entry, speed, line, slots, frozen)
 
 
@@ -698,6 +696,7 @@ def negative_patches(patch):
             ('player taken from an enemy\'s record', _broken(patch, 'neg_pl', ENEMIES.to_bytes(2, 'little'))),
             ('player\'s first block shown as the second', _broken(patch, 'blocks', b'\x02', 3)),
             ('explosion shown as a sprite', _broken(patch, 'blocks', b'\x00', 11)),
+            ('R not handed back', _broken(patch, 'neg_r', b'\xF1\x18\x0C')),
             ('no wait for the beam', _broken(patch, 'beam', b'\xC9')),
             ('clip window to the bottom of the screen', clip)]
 

@@ -1,8 +1,8 @@
 {
  "id": "lesson.blank-figure-graphics-keep-the-time",
  "kind": "method",
- "claim": "A game that builds its screen through a sprite library (background OR figure, cell by cell) can keep its exact time: set the figures' graphics to zero in the build and show sprites from the library's own records. It then does the same work and stores scenery only.",
- "limit": "Only where the drawing time does not depend on the graphic bytes and no other code reads them: count the readers of the range in a replay, and compare the time of a pass with the blanked bytes alone first. Scratch bytes the library composes a cell in differ (exclude them by name).",
+ "claim": "A sprite library that ORs figures into background cells keeps its exact time if the build zeroes the figures' graphics: it does the same work, stores scenery only, and sprites show from the library's own records.",
+ "limit": "Only where drawing time does not depend on the graphic bytes and nothing else reads them: count the readers in a replay and time a pass with the bytes blanked alone. The library's scratch bytes for a cell differ.",
  "evidence": [
   {
    "game": "games/zombie_calavera_prologue.md",

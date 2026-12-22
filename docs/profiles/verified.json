@@ -8631,6 +8631,32 @@
    ],
    "edition_of": "yie_ar_kung_fu"
   },
+  "57e45ce79cfe07152c98c9a62a91cb72": {
+   "game": "Zombie Calavera Prologue (48K)",
+   "doc": "zombie_calavera_prologue.md",
+   "nex": {
+    "plain": "b3f690869c25c92c6f46be62771a0326",
+    "sprites": "c384c0845cc444106a96c7cb9c5fe07f",
+    "sprites_nooutline": "0e8d43e084a947c8dbc3e5f517c8597a"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "zombie_calavera_prologue",
+     "game": "Zombie Calavera Prologue (48K)",
+     "doc": "zombie_calavera_prologue.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b3f690869c25c92c6f46be62771a0326",
+      "sprites": "c384c0845cc444106a96c7cb9c5fe07f",
+      "sprites_nooutline": "0e8d43e084a947c8dbc3e5f517c8597a"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "de929eb17798c9bbcd5987e24b39dc3b": {
    "game": "Zynaps (48K)",
    "doc": "zynaps.md",

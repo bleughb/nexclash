@@ -23,28 +23,21 @@
    "addr": "0xDC98",
    "bytes": "cda0dce1e1c9",
    "mask": "ffffffffffff",
-   "note": "CALL 0xDCA0 in the library's move entry 0xDC95: all nine movers pass here; unpatched (the verify counts it)"
+   "note": "CALL 0xDCA0 in the library's move entry 0xDC95: all nine movers pass here; unpatched"
   },
   {
    "name": "local.show",
    "addr": "0xDFAF",
    "bytes": "cdbcdfc9",
    "mask": "ffffffff",
-   "note": "CALL 0xDFBC / RET: draw every changed cell. Patched: CALL e_show, which calls the redraw itself and then sets the sprites"
-  },
-  {
-   "name": "local.after.show",
-   "addr": "0xDFB2",
-   "bytes": "c90000000000",
-   "mask": "ffffffffffff",
-   "note": "the RET after it: the verify compares both machines here"
+   "note": "CALL 0xDFBC / RET: draw every changed cell, five callers; unpatched, so the redraw meets the original's stack"
   },
   {
    "name": "local.redraw",
    "addr": "0xDFBC",
    "bytes": "1100402179cd0119cd",
    "mask": "ffffffffffffffffff",
-   "note": "the library's redraw over its map of changed cells; unpatched, called by e_show"
+   "note": "the library's redraw over its map of changed cells; unpatched"
   },
   {
    "name": "local.wipe",
@@ -65,7 +58,7 @@
    "addr": "0x91D8",
    "bytes": "cdafdf21ad6be5",
    "mask": "ffffffffffffff",
-   "note": "CALL 0xDFAF between the wipe and the ending picture, figures still in place: patched to CALL the redraw itself, so no figure comes back for that moment"
+   "note": "CALL 0xDFAF between the wipe and the ending picture, figures still in place: unpatched, so no sprite comes back there"
   },
   {
    "name": "local.packed.address",
@@ -108,6 +101,27 @@
    "kind": "value",
    "value": "0xDFB3",
    "note": "eight bytes the redraw composes one cell in (written and read only by it: background, then OR each figure); they hold figure pixels in the original, none in the build"
+  },
+  {
+   "name": "local.loop.shown",
+   "addr": "0xC25A",
+   "bytes": "210800393600",
+   "mask": "ffffffffffff",
+   "note": "LD HL,8 right after the play loop's redraw call 0xC257. Patched: CALL e_loop, the sprites set, HL as the original"
+  },
+  {
+   "name": "local.room.shown",
+   "addr": "0xB8A2",
+   "bytes": "210500e5cd86",
+   "mask": "ffffffffffff",
+   "note": "LD HL,5 right after a new room's redraw call 0xB89F. Patched: CALL e_room, as above"
+  },
+  {
+   "name": "local.text.shown",
+   "addr": "0x9363",
+   "bytes": "210100393600",
+   "mask": "ffffffffffff",
+   "note": "LD HL,1 right after the game over text's redraw call 0x9360. Patched: CALL e_text, as above"
   }
  ]
 }
