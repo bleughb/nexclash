@@ -22,7 +22,7 @@
   },
   {
    "game": "games/the_sentinel.md",
-   "text": "A hook that calls the renderer leaves its return address on the stack, so passes inside a view differ in SP and read as unknown. With a pass address outside the hooked routine the 19 left of 29,891 had causes: 14 R only (an interrupt in a held wait), 4 an interrupt on the pass address, 1 the patched jump operand.",
+   "text": "A hook that calls the renderer leaves its return address on the stack: passes inside a view differ in SP and read as unknown. With a pass address outside it, 19 of 29,891 were left: 14 R only (an interrupt in a held wait), 4 an interrupt on the pass address, 1 the patched jump operand.",
    "shown_on": "simulator"
   }
  ],
