@@ -247,7 +247,7 @@ def mark_of(h, nex_md5):
     on a board is a fail: the key has no room to say so."""
     r, x = record_build(h, nex_md5)
     if r:
-        from nexclash.records import board_say
+        from .boardmark import board_say
         if board_say(r, 'fail'):
             return None
     m = ((r or {}).get('mark') or {}).get('mark')

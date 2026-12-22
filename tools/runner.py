@@ -4765,7 +4765,7 @@ def mark_lines(ctx, stage):
         facts = marks.b2_facts(ctx['rundir'], _notes(ctx), ctx.get('run'), ROOT, (marks.load(ctx['slug'], ROOT) or {}).get('engine'))
     out = '\n' + marks.stage_passed(ROOT, ctx['slug'], stage, facts=facts)
     if stage == 'B2':
-        out += ('\nRELEASE (beta), the default after B2: python tools/marks.py release %s --beta (stage close, lessons into the '
+        out += ('\nRELEASE (beta), the default after B2: python tools/marks.py release %s --beta --pr N --apply (stage close, lessons into the '
                 'shared files, the game PR and its specnext files, label `mark: beta`); B3 is optional, the upgrade to silver '
                 '(docs/BULK.md "Check marks")' % ctx['slug'])
     return out
