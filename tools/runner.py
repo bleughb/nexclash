@@ -2993,9 +2993,9 @@ def _b2_look_bulk(ctx, capture=None):
     no_spr = bulkmode.no_sprite_route(notes)       # a route that converts no figure (notes: the sprite defaults not covered)
     bulkmode.mark_overlay(shots, notes)              # A223: a Layer 2 line overlay (Default 1 not covered) has no figure to mask
     na = bulkmode.NO_SPRITE_NA if no_spr else ()
-    gcol, gwhy = bulkmode.figure_colours_setting(notes)     # the game writes its figures' own colours (owner rule 2026-12-22)
+    _, gwhy = bulkmode.figure_colours_setting(notes)     # the game writes its figures' own colours (owner rule 2026-12-22)
     kept, kwhy = bulkmode.attribute_squares_setting(notes)  # an item that cannot be converted keeps its attribute squares
-    items, lines = bulkmode.judge_items(shots, ctx['pace_worst'], ans, pace_why, see, no_spr, gcol and not gwhy, kept and not kwhy)
+    items, lines = bulkmode.judge_items(shots, ctx['pace_worst'], ans, pace_why, see, no_spr, bulkmode.figure_colours_kind(notes), kept and not kwhy)
     if why:
         items['c'].insert(0, why)
     if gwhy:
@@ -3011,7 +3011,8 @@ def _b2_look_bulk(ctx, capture=None):
         was = {}
     got, missing = bulkmode.moment_lines(notes, len(shots))
     with open(jpath, 'w', encoding='utf-8') as f:
-        json.dump({'lines': lines, 'faults': ['%s: %s' % kt for kt in faults], 'items': items, 'frames': [s['frame'] for s in shots],
+        json.dump({'lines': lines, 'faults': ['%s: %s' % kt for kt in faults], 'items': items, 'not_judged': items.not_judged(na),
+                   'frames': [s['frame'] for s in shots],
                    'pace': ctx['pace_worst'], 'pace_source': source, 'plain': os.path.basename(plain[0]) if plain else None,
                    'sprites': os.path.basename(sprites[0]), 'md5': md5, 'moments': was.get('moments'),
                    'moments_md5': was.get('moments_md5')}, f, indent=1)      # the agent's lines of the last build that passed
@@ -5604,6 +5605,9 @@ def selfcheck_bulk():
              and bulkmode.agent_judged(_note_line(text, 'Look')) and bulkmode.DEFER in _note_line(text, 'Look')
              and 'checklist a-h passed (a, b, c, d, e, f, g, h)' in _note_line(text, 'Look'),
              'bulk B2: an emulator-measured pace did not give the agent-judged look: %r %s' % (got, text[-300:]))
+        d = json.load(open(os.path.join(rd, 'look', 'bulk_look.json'), encoding='utf-8'))    # the rule stamp's input (tools/marks.py)
+        want(list(d['not_judged']) == ['f'] and d['not_judged']['f'] and not d['items']['f'] and 'f not judged: ' in _note_line(text, 'Look'),
+             'bulk_look.json does not say what was not judged: %r' % d.get('not_judged'))
         # the same lines for a new build are not a look at it
         open(os.path.join(rd, 'out', 'zed_sprites.nex'), 'wb').write(b'y')
         got = need(lambda c: _b2_look_bulk(c, lambda *x, **k: good), dict(b, pace_worst=None)) or ''

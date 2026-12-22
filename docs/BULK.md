@@ -159,10 +159,16 @@ under each figure at run time, so figures flickered colour as they moved:
 
 Enforced: A1 and B1 fail a `- Default 4:` line that reads the colour from the screen (`bulkmode.default4_problem`); the bulk
 look fails item c on an outline pixel that touches its figure only diagonally, a second ring or a second outline colour
-(`outline_problems`), item f on one figure shape in two body colours at one moment or between moments (`colour_changes`), and
-item g on a cell under a sprite whose attribute differs from its figure-free value at another moment of the same room, or a
-square left behind (`attribute_squares`). Limits: figures are matched by shape (an animation frame is its own shape); an item
-that never moves, or one drawn only on the ULA, is not seen by item g.
+(`outline_problems`), item f on one figure in two body colours over the whole run (`figure_colour_faults`), and item g on a cell under a sprite whose attribute differs from its figure-free value at another moment of the same room, or a
+square left behind (`attribute_squares`); an item that never moves, or one drawn only on the ULA, is not seen by item g.
+The word list behind the `- Default 4:` test is an early warning only; item f judges what the build shows: `nexclash/figlog.py`
+follows each figure through every frame of the look's run, whatever sprite or pattern slot it uses. A fault: one shape in two
+colours in one figure or at different times, or a figure whose colour goes with its pose or place and back. A `LOOK NOTE`,
+yours to judge from the pictures: two figures of one shape on screen together, each in its own colour; a figure that changes
+once, or while it stands still. `game:` turns the check off;
+`by type:` still holds each figure on screen to one colour. What an item could not judge stands in the checklist (`f pass, but
+not judged: ...`) and in FOLDER/look/bulk_look.json `not_judged` ({letter: why}); an item with a fault is never listed there.
+Neither the notes' words nor an engine's `COLOURS` / `colour_identity` (what a paint file's keys mean) stand in for it.
 
 ## Check marks and the beta release
 
