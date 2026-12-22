@@ -87,7 +87,7 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - Outline: black (OUTL_INK, asm/sir_fred_hooks.asm), contrast to the dark white hero over red rock and green grass; 1 pixel, only pixels directly above, below, left or right of the figure and its lines, so it also runs round the inside edge of a wide gap.
 - Body and gaps: the opaque pixels of all 132 images the mover drew over the recording agree with the shared body mask (nexclash/figmask: no gap filled, no body pixel open).
 - Painting: `python nexclash.py recolour` with a colours json gives a figure type another fixed colour (keys hero, person, other, f01-f22; one palette offset 1-15 a figure): it rewrites COLT only (Next bank 12), so the replay's proof holds. Not built: a pattern of several colours inside one figure (the patterns are made at run time from the game's images; the place for it is cget's cache miss). Scenery: the screen's colour cells (scenerypaint.ula_map).
-- Attribute squares: the sprites carry every figure's colour; the ULA cells keep the game's attributes under them (the verify keeps the ULA byte for byte). At the look moments the cells around items hold no scenery pixels in another colour (black paper; checked on the pictures).
+- Attribute squares: the sprites carry every figure's colour; the ULA cells keep the game's attributes under them, byte for byte.
 
 ## Lessons
 - [kb lesson.colour-by-character-not-graphic] failed then worked (B2 redo, 2026-12-23): one colour a graphic address made the hero blue when he swam, as his swimming frames come from another buffer; list every state's graphics by character (who is at the player's place), and test each state by a made-up case
@@ -135,3 +135,4 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - 2026-12-21 B2 (bulk): printer buffer, draw-order depth, R, the game's own stack, hook pages as hook code; parked on the look after 2 counted attempts.
 - 2026-12-21 stage B2 (unparked by the owner: outline per colour cell, the mover body at 28 MHz in a pace window (0.973 to 1.002), mask_holes per figure colour): 2 user rounds, 1 retry (toolkit-gap), survey skipped: bulk beta; the look is agent-judged.
 - 2026-12-22 stage B2 (hardware result fixed: fixed colours, 1-pixel outline, gaps see-through; paintable; beta 1.1): 1 user round, survey skipped: redo after a hardware test; the A0 survey stands.
+- 2026-12-23 stage B2 (dark white in the water too, swimmer's seam; beta 1.2): 1 user round, survey skipped: redo of a fault; the A0 survey stands.
