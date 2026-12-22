@@ -1,4 +1,4 @@
-"""Tape classifier: a .tap / .tzx read as blocks only (no emulation, stdlib only) and sorted by how its data is laid out.
+"""Tape classifier: a .tap / .tzx / .pzx / .csw read as blocks only (no emulation, stdlib only) and sorted by how its data is laid out.
 `python -m nexclash.tapeclass TAPE [--machine 48|128] [--markers REGEX]` prints one JSON document, then one human line.
 
 What it reads: the block list (headers with a following data block are one "load": BASIC program, CODE with its address,
@@ -95,7 +95,19 @@ def _tzx_blocks(d):
 
 
 def read_blocks(data):
-    """(format, blocks, note) of a tape's bytes: TZX by its signature, else TAP."""
+    """(format, blocks, note) of a tape's bytes: TZX, PZX, CSW by signature, else TAP. A CSW and TZX blocks 0x18 / 0x19 are decoded first
+    (nexclash/pulses.py); what is only edges after that holds no block to read, and the note says so."""
+    from . import formats, pulses
+    fmt = 'csw' if data[:23] == b'Compressed Square Wave\x1a' else None
+    try:
+        kind, data, notes = pulses.normal(data)
+    except formats.FormatError as e:
+        return fmt, [], str(e)
+    if kind == 'pzx':
+        b, note = pulses.pzx_data(data)
+        return fmt or 'pzx', b, note or (notes[0] if notes else '')
+    if fmt:
+        return fmt, _std_blocks(data)[0], ''
     if data[:8] == b'ZXTape!\x1a':
         b, note = _tzx_blocks(data)
         return 'tzx', b, note
@@ -324,6 +336,17 @@ def selfcheck():
     tb = b'ZXTape!\x1a\x01\x14' + b'\x11' + bytes(15) + (9).to_bytes(3, 'little') + bytes([0xAA]) * 9
     if classify(tb)['blocks']['turbo'] != 1:
         bad.append('turbo block not counted')
+    from . import formats, pulses
+    small = _basic('ld') + _code('g', 32768, 700)
+    edges, last = pulses.made_edges(formats.tap_blocks(small)), formats.tap_blocks(small)[-1]
+    g19 = tzx_of(small)[:-(len(last) + 5)] + pulses.made_generalised(last)
+    for k, t in (('csw', pulses.made_csw(edges)), ('tzx', g19)):
+        r = classify(t)
+        if r['format'] != k or r['class'] != 'single-load' or r['code_loads'] != 1 or r['data_bytes'] != classify(small)['data_bytes']:
+            bad.append('%s read as %s, %s, %d bytes' % (k, r['format'], r['class'], r['data_bytes']))
+    r = classify(pulses.pzx(edges))
+    if r['format'] != 'pzx' or r['blocks']['total']:
+        bad.append('a .pzx of edges only: %s' % r['blocks'])
     m = classify(lv, '48', 'lv[0-9]')
     if m.get('name_leads') != ['lv0', 'lv1', 'lv2', 'lv3'] or classify(lv)['class'] != m['class']:
         bad.append('markers must list names and never change the class: %s' % m.get('name_leads'))
