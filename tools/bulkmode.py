@@ -389,6 +389,8 @@ def compared_pixels(shot):
 
 
 def _parts(layer):
+    if getattr(layer, 'lines', False):           # a Layer 2 line overlay: lines, no figure (Layer2Layer)
+        return []
     seen, out = set(), []
     for p in layer:
         if p in seen:
@@ -566,6 +568,8 @@ def figures(layer):
     corner, 16 pixels apart, the way one figure is built from several sprites); sprites that overlap or touch at other
     offsets are different figures. A layer with no sprite numbers (layer.who) is one figure. -> [set of sprite numbers]"""
     box = getattr(layer, 'box', None)
+    if getattr(layer, 'lines', False):           # a Layer 2 line overlay: no figure
+        return []
     if not box:
         return [None]
     up = {n: n for n in box}
@@ -1438,6 +1442,107 @@ class SpriteTap:
         return out
 
 
+class Layer2Layer(Layer):
+    """A Layer 2 overlay as a layer (Layer2Tap.layer()): {(x, y): rgb} of its shown, non-transparent pixels. .lines: a line /
+    wireframe overlay with no figure plotter (mark_overlay: the notes name Default 1 not covered): no figure, so no mask,
+    surround or outline is judged on it (figures() and _parts() see none)."""
+    def __init__(self, *a, **k):
+        Layer.__init__(self, *a, **k)
+        self.lines = False
+
+
+class Layer2Tap:
+    """The Layer 2 a build shows (A223), from the Next model's state at a moment: port 0x123B bit 1 (shown), NR 0x12 (the shown
+    16K bank; NR 0x13 is the shadow bank, drawn into, not shown), NR 0x70 bits 5-4 (256 x 192 only; another resolution is not
+    read: .why says so), the scroll NR 0x16 / 0x17, the palette offset NR 0x70 bits 3-0, the global transparent colour NR 0x14
+    against each pixel's palette colour, the first Layer 2 palette (NR 0x43 bits 6-4 = 1, then 0x40, 0x41, 0x44) and the clip
+    window NR 0x18 (its index reset by NR 0x1C bit 0). NEXTREG writes are read from st['nrlog'] in order, the pages from
+    st['pages'] (8K pages: bank N is pages 2N to 2N + 5)."""
+
+    def __init__(self, st):
+        self.st, self.seen, self.why = st, 0, None
+        self.pal_i = self.pal_sel = 0
+        self.pal9, self.half = [((i << 1) | (1 if i & 3 else 0)) for i in range(256)], None
+        self.clip, self.clipi = [0, 255, 0, 191], 0
+
+    def sync(self):
+        log = (self.st or {}).get('nrlog') or []
+        for reg, val in log[self.seen:]:
+            if reg == 0x43:
+                self.pal_sel, self.half = val, None
+            elif reg == 0x40:
+                self.pal_i, self.half = val, None
+            elif reg == 0x18:
+                self.clip[self.clipi] = val
+                self.clipi = (self.clipi + 1) & 3
+            elif reg == 0x1C and val & 1:
+                self.clipi = 0
+            elif reg in (0x41, 0x44) and (self.pal_sel >> 4) & 7 == 1:      # the first Layer 2 palette
+                if reg == 0x41:
+                    self.pal9[self.pal_i] = (val << 1) | (1 if val & 3 else 0)
+                elif self.half is None:
+                    self.half = val
+                    continue
+                else:
+                    self.pal9[self.pal_i], self.half = (self.half << 1) | (val & 1), None
+                if not self.pal_sel & 0x80:
+                    self.pal_i = (self.pal_i + 1) & 0xFF
+        self.seen = len(log)
+
+    def layer(self):
+        """-> Layer2Layer over the 256 x 192 paper; empty while Layer 2 is hidden (port 0x123B bit 1 clear) or not read."""
+        out = Layer2Layer()
+        if self.st is None:
+            return out
+        self.sync()
+        nr, pages = self.st['nr'], self.st.get('pages') or {}
+        if not (self.st.get('ports') or {}).get(0x123B, 0) & 2:
+            return out
+        if nr.get(0x70, 0) & 0x30:
+            self.why = 'Layer 2 at another resolution than 256 x 192 (NR 0x70 = 0x%02X) is not read' % nr[0x70]
+            return out
+        bank, sx, sy, off = nr.get(0x12, 8) & 0x7F, nr.get(0x16, 0), nr.get(0x17, 0) % 192, (nr.get(0x70, 0) & 15) << 4
+        trans = nr.get(0x14, 0xE3)
+        rgb = [None if self.pal9[(v + off) & 0xFF] >> 1 == trans else _rgb9(self.pal9[(v + off) & 0xFF]) for v in range(256)]
+        x1, x2, y1, y2 = self.clip[0], self.clip[1], self.clip[2], min(self.clip[3], 191)
+        blank = bytes(256)
+        for y in range(y1, y2 + 1):
+            my = (y + sy) % 192
+            pg = pages.get(2 * bank + (my >> 5))
+            row = bytes(pg[(my & 31) * 256:(my & 31) * 256 + 256]) if pg is not None else blank
+            if rgb[row[0]] is None and row.count(row[0]) == 256:
+                continue
+            for x in range(x1, x2 + 1):
+                c = rgb[row[(x + sx) & 255]]
+                if c is not None:
+                    out[(x, y)] = c
+        return out
+
+
+def shown_layer(tap):
+    """The layer a moment judges: the sprite layer; a build that shows no sprite then, its Layer 2 overlay (A223), if shown."""
+    lay = tap.layer()
+    if lay or getattr(tap, 'st', None) is None:
+        return lay
+    if getattr(tap, 'l2', None) is None:
+        tap.l2 = Layer2Tap(tap.st)
+    return tap.l2.layer() or lay
+
+
+def mark_overlay(shots, notes):
+    """A Layer 2 overlay of lines (the notes name `- Default 1: not covered:` the game has no figure plotter): its layers are
+    lines, not figures (Layer2Layer.lines). -> True when marked."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from trialchecks import noted_defaults
+    if noted_defaults(notes or '').get(1, ('',))[0] != 'not covered':
+        return False
+    got = False
+    for s in shots:
+        if isinstance(s.get('layer'), Layer2Layer):
+            s['layer'].lines = got = True
+    return got
+
+
 def booted(nex, pc):
     """pacerun.converted_sim with the sprite tap in the Next model's own port tracer from the first boot instruction on (the
     start-up code uploads the patterns before the game runs). -> (sim, st, tap)"""
@@ -1545,7 +1650,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
                 return False
             scr = bank128.shown_screen(sim, st)       # the screen on show: bank 7 while 7FFD bit 3 is set (128K)
             if want is not None:                     # a pass is not a frame: within WINDOW frames of the count, the frame
-                lay = tap.layer()                    # showing the original's screen: attributes, then the bitmap away from
+                lay = shown_layer(tap)                    # showing the original's screen: attributes, then the bitmap away from
                 score = (looksbs.attr_score(ref[k][1], scr), scenery_share(ref[k][1], scr, lay),   # the figures (a scroll a
                          0 if want[k] else -abs(f - marks[k]))       # line out of phase); by frame, a tie goes to the nearest
                 if not near or score > near[0][0]:  # the sprite layer is judged as it is
@@ -1558,7 +1663,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
                 how = ('by %d passes of the `Pace pass`, then the nearest screen within %d frames' % (want[k], window) if want[k]
                        else 'by the nearest screen within %d frames either side (no passes)' % window)
             else:
-                layer, how = tap.layer(), 'by frame'
+                layer, how = shown_layer(tap), 'by frame'
             shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n, how))
             return len(shots) >= len(marks) and not own
         limit = horizon + 1 if horizon is not None else frames if want is None else int(frames * SLACK)
@@ -2750,6 +2855,48 @@ def selfcheck():
     ishot = {'frame': 300, 'before_scr': blank, 'before_pic': looksbs.ula_picture(blank), 'after_scr': blank,
              'after_pic': looksbs.draw_layer(looksbs.ula_picture(blank), inside), 'layer': inside}
     want(inside and judge_items([ishot], 1.0, a)[0]['f'], 'a wrong colour inside the clip window passed item f: %r' % sorted(set(inside.values())))
+    # the Layer 2 tap (A223): a line on a transparent 256 x 192 Layer 2 at bank 8 (pages 16-21), shown by port 0x123B bit 1
+    pg = {n: bytearray([0xE3]) * 8192 for n in range(16, 22)}
+    pg[16][10 * 256 + 20:10 * 256 + 61] = bytes([0xFF]) * 41            # row 10, x 20-60, index 0xFF (white)
+    l2st = {'nr': {0x12: 8, 0x14: 0xE3}, 'nrlog': [], 'pages': pg, 'ports': {0x123B: 2}}
+    line = Layer2Tap(l2st).layer()
+    want(len(line) == 41 and set(line.values()) == {(255, 255, 255)} and (20, 10) in line and (61, 10) not in line,
+         'Layer 2 tap layer wrong: %d pixels %r' % (len(line), sorted(line.items())[:3]))
+    l2st['nr'][0x16] = 4                                           # scrolled 4 to the left
+    want((16, 10) in Layer2Tap(l2st).layer() and (60, 10) not in Layer2Tap(l2st).layer(), 'Layer 2 tap ignored the X scroll')
+    l2st['nr'][0x16] = 0
+    l2st['nrlog'] = [(0x1C, 1), (0x18, 0), (0x18, 39), (0x18, 0), (0x18, 191)]          # clip x 0-39
+    want(max(x_ for x_, _ in Layer2Tap(l2st).layer()) == 39, 'Layer 2 tap drew outside its clip window')
+    l2st['nrlog'] = []
+    hid = dict(l2st, ports={0x123B: 0})
+    clear = dict(l2st, pages={n: bytearray([0xE3]) * 8192 for n in range(16, 22)})
+    wide = dict(l2st, nr={**l2st['nr'], 0x70: 0x10})
+    wt = Layer2Tap(wide)
+    want(not Layer2Tap(hid).layer() and not Layer2Tap(clear).layer() and not wt.layer()
+         and 'resolution' in (wt.why or ''), 'Layer 2 hidden / all transparent / 320 x 256 gave pixels: %r' % wt.why)
+    l2st['nrlog'] = [(0x43, 0x10), (0x40, 0xFF), (0x41, 0xE3)]  # index 0xFF set to the transparent colour: nothing shown
+    want(not Layer2Tap(l2st).layer(), 'Layer 2 tap showed pixels in the transparent colour')
+    l2st['nrlog'] = []
+    # the look takes the sprite layer; only a build that shows no sprite then is judged on its Layer 2 overlay
+    stap = SpriteTap(None, dict(l2st, nr=dict(l2st['nr'])))
+    want(isinstance(shown_layer(stap), Layer2Layer) and len(shown_layer(stap)) == 41
+         and shown_layer(SpriteTap(None, None)) == {} and shown_layer(tap) == tap.layer(),
+         'shown_layer: Layer 2 fallback %r, sprite build %r' % (len(shown_layer(stap)), len(shown_layer(tap))))
+    # a line overlay in the paper's own colour (bright white on bright white): as figures it fails c and f; marked lines (Default 1 not
+    # covered: no figure plotter) no mask, surround or figure colour is judged, and it is no 'no sprite' build
+    bwhite = bytes(6144) + bytes([0x78]) * 768                     # bright white paper
+    lshot = lambda lay: {'frame': 300, 'before_scr': bwhite, 'before_pic': looksbs.ula_picture(bwhite), 'after_scr': bwhite,
+                         'after_pic': looksbs.draw_layer(looksbs.ula_picture(bwhite), lay), 'layer': lay}
+    raw, lines_ = lshot(Layer2Tap(l2st).layer()), lshot(Layer2Tap(l2st).layer())
+    d1 = '- Default 1: not covered: the game has no figure plotter, the lines go to Layer 2\n- Default 3: met: order\n'
+    want(mark_overlay([lines_], d1) and lines_['layer'].lines and not mark_overlay([raw], d1.replace('1: not covered', '1: met'))
+         and not raw['layer'].lines, 'mark_overlay wrong')
+    ji = judge_items([lines_], 1.0, a)[0]
+    jr = judge_items([raw], 1.0, a)[0]
+    want(not ji['c'] and not ji['d'] and not ji['f'] and jr['c'] and jr['f'],
+         'Layer 2 line overlay judged wrong: marked %r / as figures %r' % ({k: v for k, v in ji.items() if v}, jr['c'][:1]))
+    want(any('no sprite at any moment' in x for x in judge_items([lshot(Layer2Tap(hid).layer())], 1.0, a)[0]['c']),
+         'a build with Layer 2 hidden and no sprite passed item c')
     # pace in the emulator meter (128K, DMA): the profile from the pace inputs, the worst ratio, a fake meter, no emulator
     pr = emu_profile('5-9:2; 40-44:K:FIRE', ['K:LEFT', 'K:RIGHT'], '0x8950')
     want(pr['start'] == [[5, '2', 5], [40, 'K:FIRE', 5]] and pr['dirs'] == ['K:LEFT', 'K:RIGHT'] and pr['probe'] == '0x8950'
