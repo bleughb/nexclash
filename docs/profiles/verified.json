@@ -6520,9 +6520,9 @@
    "doc": "quadrax.md",
    "nex": {
     "plain": "9739e9cfd3718c323f545d0991039696",
-    "sprites": "e3e85f69472bc9e68a6beb4e27860e97",
-    "nooutline": "391fdc364e673fdca029fd45cd62b22c",
-    "joystick": "4ccda83bddb72d3dffa991ecc324abd7"
+    "sprites": "51bfc910559de0c97b274a0af494bbdc",
+    "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+    "joystick": "4fbc1684112a5e76d140e10a8786f214"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -6535,9 +6535,9 @@
      "proof": "differential",
      "nex": {
       "plain": "9739e9cfd3718c323f545d0991039696",
-      "sprites": "e3e85f69472bc9e68a6beb4e27860e97",
-      "nooutline": "391fdc364e673fdca029fd45cd62b22c",
-      "joystick": "4ccda83bddb72d3dffa991ecc324abd7"
+      "sprites": "51bfc910559de0c97b274a0af494bbdc",
+      "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+      "joystick": "4fbc1684112a5e76d140e10a8786f214"
      },
      "grade": "human-played"
     }

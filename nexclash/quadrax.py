@@ -2,8 +2,8 @@
 games/quadrax.md; hooks: asm/quadrax_hooks.asm; places: docs/sites/quadrax.json.
 
 Once a pass the game rubs both explorers out and ORs them in, straight on the screen. In the build the eight stores of that
-work are compares (same time, nothing written) and one hook, in the place of the game's own wait for the frame, sets four
-hardware sprites from the game's records. The 121 pictures (8 x 16) come from the user's file, each with a 1-pixel black
+work are compares (same time, nothing written) and one hook, right after the rubbing out and a fixed time after the
+frame interrupt, sets four hardware sprites from the game's records. The 121 pictures (8 x 16) come from the user's file, each with a 1-pixel black
 outline; the hook sends the two in use every pass, so it keeps no state. Stones, lifts, levers and doors stay the game's.
 
 verify() runs the whole recording twice in step: the original, and the build (its real hooks and patched bytes on a model of
@@ -23,7 +23,8 @@ from . import recolour as rc
 NAME = 'quadrax'
 T = sitetable.load(NAME)
 S = T.site
-WAIT, CLEAR, DONE, QUIT = (S('local.' + n) for n in ('figures.wait', 'level.clear', 'level.done', 'quit'))
+SHOW, CLEAR, DONE, QUIT = (S('local.' + n) for n in ('figures.show', 'level.clear', 'level.done', 'quit'))
+WAIT = S('local.figures.wait')
 STORES = tuple(S('local.%s.%s' % (k, n)) for k in ('rub', 'draw') for n in ('two.a', 'two.b', 'one.a', 'one.b'))
 RECORDS = (S('local.explorer.one'), S('local.explorer.two'))
 SETOPS = (S('local.set.one'), S('local.set.two'))
@@ -45,8 +46,8 @@ BODY = (0xB6, 0x1F)                                  # RRRGGGBB: explorer 1 dark
 FIRST_SPRITE = (2, 0)                                # hardware sprites and pattern slot of explorer 1, explorer 2
 CMP = hooklib.CMP_R                                  # every register, R included
 DEAD = 64                                            # not-address: dead stack below SP at the compare points
-INTERIORS = (CLEAR + 1, CLEAR + 2)
-SEQUELS = {WAIT + 2: WAIT, DONE + 1: DONE, QUIT + 1: QUIT}      # 1-byte instructions inside a site: run as often as its first
+INTERIORS = (SHOW + 1, SHOW + 2, SHOW + 3, CLEAR + 1, CLEAR + 2)
+SEQUELS = {DONE + 1: DONE, QUIT + 1: QUIT}      # 1-byte instructions inside a site: run as often as its first
 VIS_METHOD = ('every attribute byte of the build against the original after every pass; the cells the sprites\' figure pixels '
               'show in')
 VIS_ZERO = 'the game never writes a colour for the explorers: they wear the colours of the level\'s cells, in the original too'
@@ -165,7 +166,7 @@ class Patch:
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
         self.page = bytes(page)
         to = lambda op, e: bytes((op,)) + self.syms[e].to_bytes(2, 'little')
-        self.sites = [(WAIT, T.expected('local.figures.wait')[:3], to(0xCD, 'e_fig')),
+        self.sites = [(SHOW, T.expected('local.figures.show')[:3], to(0xC3, 'e_fig')),
                       (CLEAR, T.expected('local.level.clear')[:3], to(0xC3, 'e_new')),
                       (DONE, T.expected('local.level.done')[:3], to(0xC3, 'e_done')),
                       (QUIT, T.expected('local.quit')[:3], to(0xC3, 'e_quit'))]
@@ -319,7 +320,7 @@ class Twin:
         self.mem, self.R = self.sim.memory, self.sim.registers
         self.R[:] = list(regs)[:len(self.R)]
         self.nx = Model(self.sim)
-        self.waits = 0
+        self.waits, self.r_wait = 0, None            # r_wait: the R the original left its last wait with
         if patched:
             self.nx.data = patch.pages(pics)
             self.setup(patch)
@@ -347,7 +348,7 @@ class Twin:
             pc = R[24]
             if m[pc] == 0x76:
                 R[24], R[26] = (pc + 1) & 0xFFFF, 0
-                R[15] = R[15] & 0x80 | (R[15] + 1) & 0x7F
+                R[15] = R[15] & 0x80 | (R[15] + 1) & 0x7F if self.r_wait is None else self.r_wait
                 self.nx.real, self.nx.t_last = 0.0, R[25]    # the frame starts
                 self.waits += 1
             else:
@@ -436,7 +437,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pics=None):
     ex = collections.defaultdict(list)
     STOPS = {PASS, BACK, CLEAR + 3}
     INTER, FIRSTS = set(INTERIORS), set(SEQUELS) | set(SEQUELS.values())
-    WATCH = STOPS | INTER | FIRSTS | {CLEAR}
+    WATCH = STOPS | INTER | FIRSTS | {CLEAR, WAIT + 2}
     ran = collections.Counter()
     states, seen = [], set()
 
@@ -468,6 +469,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pics=None):
         def before(h, pc):
             if pc not in WATCH:
                 return
+            if pc == WAIT + 2 and h.tw is not None:
+                h.tw.r_wait = h.R[15]                    # HALT counts R up as long as it waits
             if pc in FIRSTS:
                 ran[pc] += 1
             if pc in INTER:
@@ -505,7 +508,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pics=None):
             if pc == PASS:
                 if tw.waits != waits + 1:
                     h.fail('waits in a pass', (tw.waits - waits,))
-                tw.R[15] = h.R[15]                        # R counts the HALT's own turns: see the unit cases
+                if nx.last_t > BEAM:
+                    h.fail('a sprite set after the beam reached the picture', (int(nx.last_t),))
                 c['worst T from the frame interrupt to the last sprite (report)'] = max(
                     c['worst T from the frame interrupt to the last sprite (report)'], int(nx.last_t))
             for k in _state_diff(h.mem, h.R, tw.mem, tw.R, patch.sites)[:3]:
@@ -636,14 +640,12 @@ def unit_tests(patch, states, neg=True, pics=None):
                 why = 'sprites shown'
             elif any(v[1] != (0 if v[0] >= 2 else 1) for v in nx.values()):
                 why = 'colour'
-            elif [i for i in CMP if i != 15 and o.R[i] != t.R[i]]:
-                why = 'registers %s' % [i for i in CMP if i != 15 and o.R[i] != t.R[i]]
+            elif [i for i in CMP if o.R[i] != t.R[i]]:
+                why = 'registers %s' % [i for i in CMP if o.R[i] != t.R[i]]
             elif t.nx.nr[7] & 3 != speed:
                 why = 'speed'
             elif any(t.mem[hwaddr.SCREEN:hwaddr.ATTR]):
                 why = 'the build draws on the screen'
-            elif (t.R[15] - o.R[15]) & 0x7F not in (0, 4):   # the HALT is met 17 T later: 4 of its turns fewer, given back
-                why = 'R %d' % ((t.R[15] - o.R[15]) & 0x7F)
         result('explorers', why)
         if case % 20:
             continue
@@ -711,6 +713,7 @@ def negative_patches(patch):
             ('explorer 1 from explorer 2\'s record', _broken(patch, 'neg_e1', RECORDS[1].to_bytes(2, 'little'), 1)),
             ('pictures the wrong way round', mirrored),
             ('one picture on in the second set', _broken(patch, 'sets', b'\x09', 5)),
+            ('R not handed back in play', _broken(patch, 'neg_r', b'\xF1\x18\x0C')),
             ('R not handed back at the level\'s end', _broken(patch, 'neg_lv', b'\x3E\x01\xED\x4F')),
             ('sprites not hidden on a new level', _without(patch, (CLEAR,))),
             ('pictures not left on the screen at the end', _broken(patch, 'paint', b'\xC9'))]
@@ -809,4 +812,5 @@ def auto(a, z80, name, out, say):
     return ok
 
 
+BEAM = 64 * 224                                      # not-address: T from the frame interrupt to the picture's first line
 NEG_FRAMES = 3000                                    # not-address: frames of a negative control's replay

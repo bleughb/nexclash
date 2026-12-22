@@ -47,6 +47,8 @@ with it injected inside (lesson.r-fixup-keeps-interrupt-counts).
 
 ## Did not work when
 Hooks skip long plots and the RNG reads R (Majikazo): take the exception.
+The hook holds the game's own HALT (Quadrax): R then depends on how long it waits, and the divergence check says
+unknown at every pass. Hook a site after the wait, interrupts off: R is exact.
 
 ## Recognise
 `ED 5F` in game code; a build whose encounters differ from the original's with the same keys (Atic

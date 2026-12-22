@@ -30,7 +30,14 @@
    "addr": "0xF81F",
    "bytes": "fb76f3dd7e02",
    "mask": "ffffffffffff",
-   "note": "EI / HALT / DI, then LD A,(IX+2). Patched: CALL e_fig, the same wait, then the sprites"
+   "note": "EI / HALT / DI, the pass waits for the frame interrupt; unpatched"
+  },
+  {
+   "name": "local.figures.show",
+   "addr": "0xF8A6",
+   "bytes": "dd21b4facde4ee",
+   "mask": "ffffffffffffff",
+   "note": "LD IX,0xFAB4 / CALL 0xEEE4, once a pass between the rub-out and the draw. Patched: JP e_fig, the sprites, the displaced instruction, back at + 4"
   },
   {
    "name": "local.rub.two.a",

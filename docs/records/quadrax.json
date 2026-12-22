@@ -50,7 +50,7 @@
   ],
   "auto_record": false,
   "minutes": 6,
-  "note": "auto: the build run in step with the original on its port reads; after every pass registers, all game memory, every attribute and every figure pixel; unit cases for all 121 pictures both ways and 9 negative controls"
+  "note": "auto: the build run in step with the original on its port reads; after every pass registers, all game memory, every attribute and every figure pixel; unit cases for all 121 pictures both ways and 10 negative controls"
  },
  "outputs": {
   "plain": {
@@ -59,15 +59,15 @@
   },
   "sprites": {
    "file": "quadrax_sprites.nex",
-   "md5": "e3e85f69472bc9e68a6beb4e27860e97"
+   "md5": "51bfc910559de0c97b274a0af494bbdc"
   },
   "nooutline": {
    "file": "quadrax_nooutline.nex",
-   "md5": "391fdc364e673fdca029fd45cd62b22c"
+   "md5": "3a6a8c3700c54db5c2e90082d97e79a2"
   },
   "joystick": {
    "file": "quadrax_joystick.nex",
-   "md5": "4ccda83bddb72d3dffa991ecc324abd7"
+   "md5": "4fbc1684112a5e76d140e10a8786f214"
   }
  },
  "repro": [],
@@ -87,7 +87,7 @@
    "application": "quadrax.figures",
    "id": "patch.display-atomic-switch",
    "revision": 3,
-   "target": "both explorers change in one burst right after the game's own frame wait",
+   "target": "both explorers change in one burst at the top of the frame, a fixed time after the game's own wait",
    "phases": []
   },
   {
@@ -104,7 +104,7 @@
     "games/quadrax.md#pacing-measurement"
    ],
    "coverage": "the recording, every pass",
-   "result": "the game waits for the frame once a pass; the hook adds about 1,000 T to a pass of 3 frames"
+   "result": "the game waits for the frame once a pass; the hook adds about 1,150 T to a pass of 3 frames"
   },
   "dependencies": {
    "evidence": [
@@ -113,15 +113,15 @@
    "coverage": "the recording and 48 others, every level",
    "result": "nothing reads the explorers' pixels: memory is equal after every pass"
   },
-  "decision": "sprites from the game's records at its own frame wait, its explorer stores turned into compares",
+  "decision": "sprites from the game's records right after its own frame wait, its explorer stores turned into compares",
   "next_experiment": "hardware: both explorers show, the chosen one blinks, none left on the menu"
  },
  "built_from": {
-  "sources": "fb5ee6957ea772e6",
+  "sources": "8308188ff097c420",
   "outputs": {
-   "sprites": "e3e85f69472bc9e68a6beb4e27860e97",
-   "nooutline": "391fdc364e673fdca029fd45cd62b22c",
-   "joystick": "4ccda83bddb72d3dffa991ecc324abd7"
+   "sprites": "51bfc910559de0c97b274a0af494bbdc",
+   "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+   "joystick": "4fbc1684112a5e76d140e10a8786f214"
   }
  },
  "results": [
@@ -131,7 +131,7 @@
    "scope": "the recording",
    "evidence": "games/quadrax.md#results",
    "status": "pass",
-   "build": "e3e85f69"
+   "build": "51bfc910"
   }
  ]
 }

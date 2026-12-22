@@ -2,8 +2,8 @@
 ; name (docs/sites/quadrax.json), hardware values are HW_*.
 ; Once a pass the game builds both explorers' pictures, waits (EI / HALT / DI), rubs the old pictures out and ORs the new
 ; ones in. The eight stores of that rubbing out and drawing are compares in the build: same time, nothing written. The
-; hook takes the three bytes of the wait: it waits as the game does, then puts both explorers in place from the game's own
-; records, 1,000 T after the interrupt, before the beam reaches the picture.
+; hook takes the instruction between the two and puts both explorers in place from the game's own records: interrupts are
+; off, the frame interrupt is under 10,000 T back and the beam has not reached the picture.
 ; - an explorer the game blanks (it blinks when it is chosen) is hidden for the same passes;
 ; - the level's end and the way back to the menu: the pictures go onto the screen as the original left them, sprites off;
 ; - a new level: sprites off before the screen is cleared.
@@ -42,11 +42,9 @@ R_FRAME EQU 2           ; bit 7: the direction the pictures have in the file
         ld r,a
         ENDM
 
-; ---- local.figures.wait (CALL, 3 bytes: EI / HALT / DI). R stops counting the original's way only to the T-state the
-; HALT is met at; on the average the original is 2 on --------------------------------------------------------------
-e_fig:  ei
-e_halt: halt
-        di
+; ---- local.figures.show (JP, over LD IX,nn). R is read 4 M1s after the site (JP, PUSH AF, LD A,R), 4 follow LD R,A (POP AF,
+; LD IX, JP), the original is 2 on ----------------------------------------------------------------------------------
+e_fig:
         push af
         ld a,r
         push af
@@ -69,9 +67,10 @@ neg_e1: ld hl,SITE_LOCAL_EXPLORER_ONE
         pop hl
         pop de
         pop bc
-neg_r:  R_BACK 0x7E             ; not-address: -2 mod 128
+neg_r:  R_BACK 0x7A             ; not-address: -6 mod 128
         pop af
-        ret
+        ld ix,SITE_LOCAL_DRAWN
+        jp SITE_LOCAL_FIGURES_SHOW + 4
 
 ; one explorer. A = the game's own patch byte (0, or the one that blanks the picture), DE = address of the picture set in
 ; use, HL = record, B = palette offset << 4, C = first hardware sprite and pattern slot. Loses A, F, B, C, D, E, H, L

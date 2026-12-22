@@ -25,6 +25,11 @@
    "game": "games/mikie.md",
    "text": "Mikie's figure plotter has a second mode: an entry before it rewrites the shift-table operand, the IY chain and two shift opcodes, so the same exit plots another window of the graphic; the exit hook reads the operand and shows no sprite in that mode (1,694 plots in the whole recording).",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/quadrax.md",
+   "text": "Quadrax writes one byte into its figure shifter (0xF9B2: NOP or XOR A) from a counter: every second pass the picture of the explorer just chosen is blank, a blink on purpose. The design had not explained the byte and would have shown him steadily; the hook reads the same byte and hides the sprite. List every opcode written into a drawing routine at A1 and say what it does to the picture.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
