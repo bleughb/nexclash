@@ -280,11 +280,21 @@ def earn(m, version, mark, evidence, by, when, mark_note=None, build=None, note=
 def grade(e, mark, evidence, by, when, mark_note=None):
     if rank(e.get('mark')) >= rank(mark):
         return False
+    ran = stage_run(e)
+    if ran:                                     # a board pass over a B2 pass: the pass stays on record
+        e['passed'] = ran
     e.update(mark=mark, earned=when, by=by, evidence=evidence)
     e.pop('mark_note', None)
     if mark_note:
         e['mark_note'] = mark_note
     return True
+
+
+def stage_run(e):
+    """The runner's B2 or B3 pass a history entry holds ("B2 2026-12-22"), None without one. An old `release` wrote another reason."""
+    if e.get('by') == 'stage B3' or e.get('by') == 'stage B2' and str((e.get('evidence') or {}).get('reason')).startswith('B2 passed'):
+        return '%s %s' % (e['by'][6:], e.get('earned'))
+    return e.get('passed')
 
 
 def problems(rec, reg=None):
@@ -1071,12 +1081,11 @@ def b2_proof(rec):
         return None, 'the record holds no build'
     if st.get('build') == build and st.get('b2'):
         return 'the B2 stamp of this build (%s)' % st['b2'], ''
-    for e in m.get('history') or []:            # before the stamps: the runner's own entry; an old `release` wrote another reason
-        if e.get('build') == build and (e.get('by') == 'stage B3' or e.get('by') == 'stage B2'
-                                        and str((e.get('evidence') or {}).get('reason')).startswith('B2 passed')):
-            return 'the runner\'s %s pass of this build (%s)' % (e['by'][6:], e.get('earned')), ''
+    for e in m.get('history') or []:            # before the stamps: the runner's own entry
+        if e.get('build') == build and stage_run(e):
+            return 'the runner\'s pass of this build (%s)' % stage_run(e), ''
     if board_say(rec, 'pass') and not board_say(rec, 'fail'):
-        return 'a board pass of this build (%s), no B2 pass: say so in the PR' % board_say(rec, 'pass'), ''
+        return 'a board pass of this build (%s); no B2 pass of it on record: say so in the PR' % board_say(rec, 'pass'), ''
     was = sorted({str(e['build'])[:8] for e in m.get('history') or [] if e.get('by') == 'stage B2' and e.get('build') not in (None, build)})
     return None, ('nothing shows that build %s passed B2%s.\n  The run folder that passed B2 with this build: python tools/marks.py stamp %s '
                   '--run FOLDER, then release again.\n  No such folder (built again since, or never run): pass B2 with this build first '
@@ -1308,8 +1317,11 @@ def selfcheck():
         want(said(go, mark=ran(now_))[0] == 0 and said(go, mark=ran(now_, by='stage B3'))[0] == 0, 'release: a pass from before the stamps is locked out')
         tested = [{'build': now_, 'board': 'KS3', 'date': '2026-12-22', 'result': 'pass'}]
         fails = tested + [{'build': now_, 'board': 'KS3', 'date': '2026-12-23', 'result': 'fail'}]
-        want('no B2 pass: say so' in said(go, mark=dict(ran(old_), board=tested))[1] and said(go, mark=dict(ran(old_), board=fails))[0] == 1,
+        want('no B2 pass of it on record' in said(go, mark=dict(ran(old_), board=tested))[1] and said(go, mark=dict(ran(old_), board=fails))[0] == 1,
              'release: a board pass of this build is no way in, or a failed one is')
+        both = board(dict({'name': 'r', 'outputs': {'sprites': {'md5': now_}}}, mark=ran(now_)), 'KS3', 'pass', '2026-12-22', write=False)
+        want(level(both) == 'bronze' and b2_proof(both)[0] == 'the runner\'s pass of this build (B2 2026-12-21)' and not problems(both),
+             'release: a board pass hides the B2 pass before it: %s' % (b2_proof(both),))
         # stamp --run: proof only from a run that passed B2 with this build
         import hashlib
         run = os.path.join(t, 'run')
