@@ -21,14 +21,14 @@ from . import enginekit, figoutline, hooklib, hwaddr, recolour as rc, runchecks,
 ENGINE = 'batman_the_caped_crusader'
 T = sitetable.load(ENGINE)
 S = T.site
-CALLS, COMMIT, AFTER = S('local.figures.call'), S('local.commit'), S('local.commit.after')
+CALLS, COMMIT, AFTER = S('local.figures.call'), S('local.commit'), S('local.after.commit')
 WIDE, NARROW, SOURCE = S('local.fig.wide'), S('local.fig.narrow'), S('local.fig.source')
 BAT, SMALL, ITEMS = S('local.bat.draw'), S('local.small.draw'), S('local.items')
 OLD, FADE, END, MESSAGE = S('local.panel.old'), S('local.fade'), S('local.end'), S('local.message')
 PLOTTER, RECORDS, OBJECTS = S('plotter.entry'), S('figure.table'), S('local.objects')
 PANEL, SP_SAVE = S('local.panel.x'), S('local.sp.save')
 FLAG, DOOR_X, FLOOR = S('local.door.flag'), S('local.door.x'), S('local.floor.y')
-ITEM_TABLE, LIGHT, TICK = S('local.items.table'), S('local.items.light'), S('local.tick')
+ITEM_TABLE, LIGHT, TICK = S('local.floor.list'), S('local.light'), S('local.tick')
 ROOM, SHADES = S('local.room'), S('local.shades')
 G_TABLE, G_LISTS = S('gfx.table'), S('local.gfx.offsets')
 G_CLIMB, G_BAT, G_SMALL = S('local.climb.pictures'), S('local.bat.pictures'), S('local.small.pictures')

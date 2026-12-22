@@ -68,7 +68,7 @@
    "note": "CALL 0xAABD (the items, the last drawing of a pass) / CALL 0xB477. Patched: JP e_show (3 bytes)"
   },
   {
-   "name": "local.commit.after",
+   "name": "local.after.commit",
    "kind": "value",
    "value": "0xB591",
    "note": "the instruction after it: e_show returns here"
@@ -95,7 +95,7 @@
    "note": "EI / LD (0xAFF9),A / LD (0xB00C),A: every screen change starts with this fade (new panel, status screen, cards). Patched: JP e_fade (3 bytes of the first 4)"
   },
   {
-   "name": "local.fade.operand",
+   "name": "local.operand.fade",
    "kind": "value",
    "value": "0xAFF9",
    "note": "the operand that store fills"
@@ -195,13 +195,13 @@
    "note": "the floor line in the panel"
   },
   {
-   "name": "local.items.table",
+   "name": "local.floor.list",
    "kind": "value",
    "value": "0x902C",
    "note": "4 items on the floor: number (bit 7 = none), x, y"
   },
   {
-   "name": "local.items.light",
+   "name": "local.light",
    "kind": "value",
    "value": "0x9003",
    "note": "0 with 0x900F bit 7 set: the dark room, no items drawn"

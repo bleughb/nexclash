@@ -505,7 +505,7 @@ e_show: call SITE_LOCAL_ITEMS
 .items: ld a,(SITE_LOCAL_DOOR_FLAG)
         or a
         jp p,.lit
-        ld a,(SITE_LOCAL_ITEMS_LIGHT)
+        ld a,(SITE_LOCAL_LIGHT)
         or a
         jr z,.noit
 .lit:   call items
@@ -537,7 +537,7 @@ e_show: call SITE_LOCAL_ITEMS
         pop de
         pop bc
         pop af
-        jp SITE_LOCAL_COMMIT_AFTER
+        jp SITE_LOCAL_AFTER_COMMIT
 
 dark:   ld a,(SITE_LOCAL_DOOR_FLAG)             ; Z: the game shows this room in one colour (0xA9EF): no figure is seen
         cpl
@@ -545,13 +545,13 @@ dark:   ld a,(SITE_LOCAL_DOOR_FLAG)             ; Z: the game shows this room in
         ret nz
         ld a,(SITE_LOCAL_ROOM)
         cp 3
-        ld a,(SITE_LOCAL_ITEMS_LIGHT)
+        ld a,(SITE_LOCAL_LIGHT)
         jr nz,.t
         ld a,(SITE_LOCAL_SHADES)
 .t:     and 0x80
         ret
 
-items:  ld hl,SITE_LOCAL_ITEMS_TABLE
+items:  ld hl,SITE_LOCAL_FLOOR_LIST
         ld de,LIST + 5 * L_IT
         ld b,4
 .i:     ld a,(hl)
@@ -703,7 +703,7 @@ e_old:  di                                      ; 0xAE52: the finished panel
 
 e_fade: call hide                               ; 0xAFD3: A = the colour the screen fades to
         ei
-        ld (SITE_LOCAL_FADE_OPERAND),a
+        ld (SITE_LOCAL_OPERAND_FADE),a
         jp SITE_LOCAL_FADE + 4
 
 e_end:  out (HW_PORT_ULA),a                     ; 0xB5D0: the end of a game
