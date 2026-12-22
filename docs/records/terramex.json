@@ -144,13 +144,11 @@
     "outline-1px-4way",
     "items-no-attr-squares",
     "pace-min-096",
-    "paint-required"
+    "paint-required",
+    "outline-default-on"
    ],
    "build": "2c05de3d52f46579f4508cd1940c98f0",
    "date": "2026-12-22",
-   "not_met": {
-    "outline-default-on": "no `No figure outlines` option"
-   },
    "na": {
     "taste-calls-as-options": "the original has no see-through effect (notes)"
    },
@@ -190,6 +188,9 @@
     "by": "stage B2",
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    },
+    "builds": {
+     "nooutline": "1b100b210a64cbbd464e69e7dda81eee"
     }
    }
   ]
