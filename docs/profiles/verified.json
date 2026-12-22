@@ -5644,7 +5644,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
    "variants": [
     {
      "record": "ms_pac_man",
@@ -5657,7 +5657,7 @@
       "sprites": "4f4abe8269f1d2cc36f57cbc801e4afb"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "bronze"
     }
    ]
   },

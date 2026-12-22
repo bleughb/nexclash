@@ -3,7 +3,11 @@
 Techniques: `patch.preserve-r`, `patch.display-atomic-switch`
 
 ## Next session
-Stage: B1 (hooks and a booting build) passed 2026-12-22 (bulk, standing answers); B2 (the full verifier) is next. Inputs: ms_pac_man.z80 sha256 8fff4b5ff51c, ms_pac_man.rzx sha256 c08287373038, 16519 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: beta released (B2 passed 2026-12-21); played on a KS3 by the owner 2026-12-22, build 4f4abe82. Next: a later rebuild with the paint parts and the figure outline as an NXC option; then B3 (the full replay). Any rebuild is untested on hardware again. Inputs: ms_pac_man.z80 sha256 8fff4b5ff51c, ms_pac_man.rzx sha256 c08287373038. Start with: `python tools/marks.py flags ms_pac_man`.
+
+## Hardware
+- 2026-12-22, KS3, ms_pac_man_sprites.nex 4f4abe8269f1d2cc36f57cbc801e4afb: pass. Owner: "ms pacman plays well".
+- Rules behind, kept as tested: no paint parts, no outline by default (`- Figure outline:` below). Not judged by the B2 look: the player's colour, holes in the figures (the enclosed ones are filled with the paper colour), a see-through effect of the original.
 
 ## Snapshot and start (0b)
 128K; PC 56940 (0xDE6C); IM 1, DI, I = 0x3F; up to 48 bytes below the interrupted SP; border 0. Plain: ms_pac_man.nex: tail at 0x5B00 (printer buffer never used by the game); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
