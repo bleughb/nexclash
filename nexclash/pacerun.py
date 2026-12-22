@@ -28,6 +28,7 @@ import sys
 FRAME_T = 69888              # T a frame at 3.5 MHz (48K timing: 312 lines of 224 T)
 LINE_T = 224
 INT_T = 32                   # T the /INT line is held
+INT_LINE = 248               # the frame interrupt's video line as NR 0x1E / 0x1F count it (0 = the first ULA pixel row; 48K)
 MULT = (8, 4, 2, 1)          # master (28 MHz) cycles a T at NR 7 speed 0, 1, 2, 3
 SPEEDS = ('3.5', '7', '14', '28')
 DEFICIT = 0.98               # converted / original passes below this: a deficit (2 %, the toolkit's pace tolerance)
@@ -96,7 +97,7 @@ class Ports:
                     v &= ~bits & 0xFF
             return v
         if self.st is not None and port == 0x253B and self.st.get('sel') in (0x1E, 0x1F):
-            line = (self.clock() // LINE_T) % 312
+            line = (self.clock() // LINE_T + INT_LINE) % 312      # the clock counts from the interrupt
             return (line >> 8) & 1 if self.st['sel'] == 0x1E else line & 0xFF
         if port & 0xFF == 0x1F:
             return self.kemp
@@ -834,6 +835,15 @@ def selfcheck():
             or p.read_port(None, 0x001F) != 0x10:
         bad.append('pacerun: key ports wrong: %02X %02X %02X %02X' % (p.read_port(None, 0x7FFE), p.read_port(None, 0xFEFE),
                                                                      p.read_port(None, 0x00FE), p.read_port(None, 0x001F)))
+    beam = Ports(None, [], lambda: bt[0], {'sel': 0x1F})
+    got = []
+    for bt in ([0], [63 * LINE_T], [64 * LINE_T], [(64 + 247) * LINE_T]):
+        beam.st['sel'] = 0x1E
+        hi = beam.read_port(None, 0x253B)
+        beam.st['sel'] = 0x1F
+        got.append(hi << 8 | beam.read_port(None, 0x253B))
+    if got != [INT_LINE, 311, 0, 247]:                    # hooks compare the line with 248 (cyclone, scooby_doo, rainbow)
+        bad.append('pacerun: video line base: %r (the interrupt at line %d, the first pixel row 0)' % (got, INT_LINE))
     bad += _hook_page_check()
     return bad
 
