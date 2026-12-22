@@ -1,7 +1,7 @@
 # dustin (48K, prison escape action adventure through side-view rooms)
 
 ## Next session
-Stage: A0 (survey and suitability) closes with this check; A1 (the design) is open. Inputs: dustin.z80 sha256 c4114b021794, dustin.rzx sha256 463d92371298, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage A1).
+Stage: A1 (design) done; B1 (build) open. Inputs: dustin.z80 sha256 c4114b021794, dustin.rzx sha256 463d92371298, 15001 frames surveyed (of 38044). Start with: `python tools/runner.py -d FOLDER next` (stage B1), then `grep -n '^def ' nexclash/three_weeks.py` (the nearest engine) and the Design lines of the Patch plan.
 
 ## Snapshot and start (0b)
 48K; PC 56 (0x0038); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: dustin.nex: tail at 0x5F8C (below the stack, checked safe); 0x5B00-0x5BFF kept (54 bytes the game reads there, first 0x5B00); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -23,21 +23,56 @@ Moving figures yes: the player and others walk the rooms (preview.png). GATE: CH
 - observed: the recording's start RAM holds 154/157 chunks of the file; differences are system variables, stack and 0x5CF9-0x5FFB work area: no patched code seen.
 - inferred: figures are composed by 0xDC3C (masked) over tile copies, so the plotter is the hook point; figures take the room's ink (red on black in the recording's rooms).
 - unknown: which 0xDC3C callers draw figures and which draw objects or panel; the pass address (`- Pace pass:`); whether logic reads buffer pixels; other levels (outdoor scenes).
+- observed (A1): play is the loop 0xCD12-0xCEB4 (interrupts off): keys, moves, a depth-sorted list, 0x8F50 draws it, 0xCE75 copies the buffer to the screen, 0xCE7B puts the scenery back. A pass takes 3 to 8 frames, mostly 4 (1,197 of 2,300) or 5 (749): it runs as fast as its code does, nothing waits for the frame.
+- observed (A1): in play the composer's entry 0xDC3C holds JP 0xC18E (written by 0xCCC5); while a room is built it holds NOP / RES 0,E (written by 0xCC09) and the code after it. So every figure in play is drawn by 0xC18E, and nothing else is. Its only caller in play is 0x8D2D.
+- observed (A1): frames 1-12000: 3,674 draws in 2,300 passes; 1 figure in 1,358 passes, 2 in 738, 3 to 7 in 201. Sizes in cells: 3 x 5 (2,966), 6 x 2 lying (345), 1 x 1 shots (351), 4 x 5 (12). One draw takes 22,766 T in the middle case.
+- observed (A1): graphic numbers: 0-7 Dustin, 11-18 guards (they share Dustin's masks), 19-37 blows and falls, 38 a man lying, 39 a shot. Bit 6 of the number is the mirrored side (built into 0xD674 / 0xD7DC before the draw).
+- observed (A1): buffer readers over frames 1-12000: the plotter itself (0xC1CB-0xC1EC), the save 0xDCD4, the copiers, room building. No logic reads figure pixels. No figure writes a colour cell: the cells come once a room from 0xFD20 (0xD9AE).
 
 ## Patch plan (STANDARD 4-5)
-- Routine 0xDC3C: figure plotter. Evidence: 0xDC3C DI then shifted graphic and mask stores into the 0xE500 buffer (survey back buffer writers, 0xDC3C run)
-- Routine 0x88A2: screen copier. Evidence: 0x894C block copy, all 100% by block copy
-- Chosen: not yet (stage 1)
-- See-through effect: yes: the survey candidate 0xF4A0 is under the intro scroller 0xF456, not a figure; figures through 0xDC3C use a mask (A1 to confirm solid)
+- Routine 0xC18E: figure plotter. Evidence: 0xC1D2 LD (DE),A
+- Routine 0xDCC3: other. Evidence: 0xDCD5 LD (HL),A
+- Routine 0xDDED: screen copier. Evidence: 0xDDF8 LDI
+- Routine 0xDC3C: back buffer writer. Evidence: 0xDC78 LD (HL),A
+- Routine 0xD9AE: attribute writer. Evidence: 0xD9B7 LDIR
+- Routine 0xDDD6: rectangle filler. Evidence: 0xDDE1 LDIR
+- Routine notes:
+  - 0x8D2D CALL 0xDC3C: at the call E = x in pixels (even), D = y in lines, C = columns, B = cell rows, IX = graphic, IY = mask (for a mirrored figure the copies at 0xD674 / 0xD7DC), 0x5BDF = graphic number with bit 6 mirrored. Table 0xC22E + 4 * number: [graphic][mask]; sizes other than 3 x 5 in the list at 0xC2F6 (number, columns, rows, x and y shift, 0 ends it).
+  - 0x88EB saves the scenery under each figure on a stack of its own (pointer 0x5BCD, bytes below 0xF53C, data from 0xF565); 0x890C pops it last in, first out and writes it back after the copy.
+  - 0x894C (through 0x88A2) copies 128 lines from 0xE500 with the line table 0xE3C0; callers 0xCE75 (play), 0xCCB9 (first picture of a room), 0xD1E9 (open call: a message box, not run).
+  - 0x8CA7 takes HL = place, A = number, from 0x8F6E only; Dustin's record is 0xCEE5, his place 0xCEEE.
+- Design: Three Weeks in Paradise's build moved onto this game: the game's code and buffer run unchanged. The figure call only logs the figure, then draws it as before. At the copy the hook first writes the saved scenery back over the figures (walking 0x890C's list without changing it), so the screen gets the room alone; then it puts the logged figures up as sprites; the game's own 0x890C later writes the same bytes again. No game memory differs from the original, only the screen. What differs from Three Weeks: one plotter instead of five, no colour cells to clean, mirrored figures use the sprite's own mirror bit.
+- Hooks (for B1): 0x8D2D (CD 3C DC) log; 0xCE75 (CD A2 88) restore, copy, commit; hides 0xCCB9 (CD A2 88), 0xD1E9 (CD A2 88) and 0xCC41 (CD E4 DD). All are CALLs whose target is replaced: three bytes each, no jump into them.
+- Pace: 4 to 5 frames a pass with nothing to wait for, so every added T slows the game. The commit's work (list walk, up to 7 figures of 6 tiles, a pattern miss 128 bytes a tile) is done at 28 MHz and paid for by running the 128-line copy (about 80,000 T) at 28 MHz too, in two halves of 64 lines, each padded to its original time less the work done (a window must stay under one frame). The log hook's few T go into the same account. Target 1.00, minimum 0.96.
+- Memory: hook code in the alt ROM (the ROM is entered only by the interrupt at 0x0038 on menus; B1 checks), pages at MMU slots 3-5 while a hook runs, interrupts are off in play. Tail: as the plain build, 0x5F8C. The spans the survey calls untouched (0x6ED8-0x77BF, 0x8363-0x888F) lie inside graphics and code of rooms not met: not free. Stack: SP near 0x5CE0 in play, 0x5FEC on the menu, 16 bytes below it used by the handler.
+- Chosen: patch.pace-limiter (hook.faster_than_original true: the copy 0xDDF8 LDI runs at 28 MHz inside the hook); optimise.pattern-cache (about 40 graphics of 6 tiles and lying ones of 6: more than 128 tiles, at most 42 sprites at once); patch.display-atomic-switch (hook.updates_visible_image true: one screen, 0xDDF8 LDI writes it). Rejected: patch.scratch-redirect (not needed, the scenery under each figure is saved by the game itself); patch.attribute-shadow (no figure writes a cell).
+- Blitter evaluation: not used because the big move, the 128-line screen copy, already runs fast enough at 28 MHz with the game's own LDI rows and must be padded back to its old time anyway; patterns are 128 bytes each on a miss. No DDMA, no fallback path.
+- See-through effect: no: the survey's candidate 0xF4A0 is the menu's sliding text; figures in play are masked (0xC1CD AND (HL))
 - Player colour: dark white
-- Player figure: not told: Dustin, the walking man in the cell and rooms; box not taken
-- Figure outline: not yet (stage 1)
-- Figure mask: not yet (stage 1)
-- Blitter evaluation: not yet (stage 1)
+- Player figure: frame 9224, 71,60-88,99: the only figure in the yard, graphics 0-7 from the record at 0xCEE5, whose place 0xCEEE the keys change
+- Figure outline: mask: the game's mask leaves a surround of paper; trimmed to 1 pixel, up, down, left and right only, one fixed colour, dark white
+- Colours: the graphics are black lines and dark parts on the cell's paper. Black stays black; the light pixels of a body get the figure's colour: Dustin dark white, guards cyan, other walkers yellow, a shot black as drawn. All are colours the original shows. By graphic number: 0-7 Dustin, 11-18 guards; the shared poses 19-38 by the place in the list (Dustin's when it equals 0xCEEE). One table in the hooks, for painting.
+- Items: things lying in a room are part of the room picture drawn once (0xD98F) and have no colour squares of their own that move; they stay on the ULA. Shots are sprites.
+- Paint: `RECOLOUR` (one entry per graphic number), `COLOURS`, `colour_identity`, `scenery_map` from the first build.
+- NXC options: `No figure outlines`; `Player in game colour`.
+- Controls: the game's own menu keeps its keys and joystick (0xCD63 IN A,(223)); nothing to add.
+- Default 1: planned: every figure of the depth list (0x8F50) is a sprite, solid inside its mask.
+- Default 2: planned: rooms, doors, things on the floor and the panel stay on the ULA.
+- Default 3: planned: the order of the game's sorted list, later drawn in front.
+- Default 4: planned: one fixed colour per figure type from the hooks' table: Dustin dark white, guards cyan, others yellow.
+- Default 5: planned: sprites off at each new room, message box, menu and end screen.
+- Design asks: effects, outlines, colour none, unconvertible, items
+- Unconvertible: nothing known in play. The message box (open call 0xD1E9) and the outdoor scenes after frame 12000 are not proven yet; what the hooks do not reach stays as the original.
+- Pace start: 600-610:0
+- Pace keys: Q
+- Pace pass: 0xCD12
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
 - [none: survey only, no approach tried] failed: nothing
 - [doc docs/stages/A0.md §Steps] worked: the two direct screen writers named by the earlier survey are the menu intro scroller (call counts and RR/RL code)
+- [local: this game switches its composer by writing over its first bytes; no other game here does it yet] failed: the start snapshot shows a composer at 0xDC3C that play never runs: 0xCCC5 writes a jump to 0xC18E over it. Reading only the snapshot would have put the hook on dead code. Sign: three address loads of the routine's own entry.
+- [kb] worked: finding that the game saves the scenery under each figure led straight to a finished game with the same loop (Three Weeks in Paradise), whose restore-before-copy trick leaves all game memory unchanged.
 
 ## Friction
 - reuse: [none: nothing at survey]
@@ -47,10 +82,13 @@ Moving figures yes: the player and others walk the rooms (preview.png). GATE: CH
 - scratch: [none: nothing at survey]
 
 ## Technique use
-- [none: no card or probe used this stage]
+- patch.pace-limiter: planned (copy at 28 MHz in two padded halves)
+- optimise.pattern-cache: planned (about 40 graphics of 6 tiles)
+- patch.display-atomic-switch: planned (one screen)
 
 ## Lesson use
-- [none: no shared lesson read]
+- lesson.back-buffer-displayed-frame: used, sprites change at the copy, not at the draw
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
+- 2026-12-22 stage 1 design (play loop, composer switch, save list and pace read; nothing built).
