@@ -115,3 +115,4 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage 1 design (plotters, object records, pictures of the whole recording and screen readers read; nothing built).
 - 2026-12-23 stage B1 (hooks, engine, sites): see Patch plan "Hooks (as built)".
+- 2026-12-23 stage B2 (record, verify, look: beta 1.0).
