@@ -2803,10 +2803,44 @@ def _b2_emu_flags(ctx):
     return None
 
 
+EMU_FLAG = re.compile(r'(?:pace|ratio) (\d+\.\d+) \((?:the )?emulator\)')
+
+
+def _emulator_flag(ctx, build):
+    """The pace of the speed flag the emulator set for this build, else None. RUN.json says which build; a flag with no build named
+    (an older RUN.json, or only the notes' line: a new runner folder) is held to the build now in FOLDER/out."""
+    run = ctx.get('run')
+    if run is None:
+        return None
+    notes = _notes(ctx) or ''
+    for key, field in ((bulkmode.REVISIT, 'speed_revisit'), (bulkmode.FAST_KEY, 'runs_fast')):
+        was, line = run.get(field), EMU_FLAG.search(_note_line(notes, key))
+        if not was and line:
+            was = {'pace': float(line.group(1)), 'source': 'emulator', 'time': now()}
+        if not was or 'emulator' not in str(was.get('source')) or was.get('build') not in (None, build):
+            continue
+        if was.get('build') is None and build:
+            run[field] = dict(was, build=build)
+            save(ctx['rundir'], run)
+        return was['pace']
+    return None
+
+
 def _speed_flag(ctx, pace, source):
     """A build measured below 1.00 of the original's pace (it may pass at the 0.96 minimum): the notes get `- Speed revisit:`
-    and RUN.json `speed_revisit` (runner `status` lists it), so the hooks are made faster later; 1.00 or more clears both."""
+    and RUN.json `speed_revisit` (runner `status` lists it), so the hooks are made faster later; 1.00 or more clears both.
+    A flag the emulator set holds against the simulator's figure for the same build (no contention or DMA time in it: seen, 1.00
+    beside the emulator's 0.97): an emulator figure or a new build changes it, and both numbers are reported."""
     if pace is None or ctx.get('preview') or ctx.get('precheck'):      # precheck: measures, writes no flag
+        return
+    sprites, plain = _out_nexes(ctx['rundir'])
+    build = bulkmode._md5((sprites + plain)[0]) if sprites or plain else None
+    held = None if 'emulator' in source else _emulator_flag(ctx, build)
+    if held:
+        said = 'PACE DIFFERS: %.4f (%s), %.4f (emulator) on the same build: the emulator\'s flag stays until the emulator measures again or the ' \
+               'build changes' % (pace, source, held)
+        if round(pace, 2) != round(held, 2) and said not in ctx.setdefault('report', []):
+            ctx['report'].append(said)
         return
     for key, field, flag, line in ((bulkmode.REVISIT, 'speed_revisit', bulkmode.speed_revisit(pace), bulkmode.revisit_line),
                                    (bulkmode.FAST_KEY, 'runs_fast', bulkmode.runs_fast(pace), bulkmode.fast_line)):
@@ -2817,8 +2851,8 @@ def _speed_flag(ctx, pace, source):
                 _write_notes(ctx, new)
         run = ctx.get('run')
         was = (run or {}).get(field) or {}
-        if run is not None and (bool(was) != flag or flag and was.get('pace') != pace):
-            run[field] = {'pace': pace, 'source': source, 'time': now()} if flag else None
+        if run is not None and (bool(was) != flag or flag and (was.get('pace'), was.get('source'), was.get('build')) != (pace, source, build)):
+            run[field] = {'pace': pace, 'source': source, 'time': now(), 'build': build} if flag else None
             save(ctx['rundir'], run)
 
 
@@ -5980,6 +6014,30 @@ def selfcheck_bulk():
         with contextlib.redirect_stdout(io.StringIO()):
             _b2_pace(c128)
         want(json.load(open(os.path.join(rd, 'pace', 'pace.json'))).get('worst') is None, '128K: the simulator pace report ran')
+        # the emulator's flag holds against the simulator's 1.00 for the same build (from RUN.json, or only the notes' line), with both
+        # numbers said; an emulator figure or a new build clears it; the simulator's own flag clears as before
+        nex_ = os.path.join(rd, 'out', 'zed_sprites.nex')
+        was_ = open(nex_, 'rb').read()
+        flagged = bulkmode.put_flag(plan % 'none', bulkmode.REVISIT, bulkmode.revisit_line('2026-12-20', 0.97, 'emulator'))
+        sim_ = flagged.replace('(emulator)', '(simulator)')
+        got = []
+        for text_, state_, figure, body in (
+                (flagged, {'pace': 0.97, 'source': 'emulator', 'build': hashlib.md5(was_).hexdigest()}, (1.0, 'simulator'), was_),
+                (flagged, None, (1.0, 'simulator, strict windows'), was_), (flagged, None, (1.0, 'simulator'), was_ + b'new'),
+                (flagged, None, (1.0, 'emulator'), was_), (sim_, None, (1.0, 'simulator'), was_),
+                (flagged, {'pace': 0.97, 'source': 'emulator', 'build': 'another'}, (1.0, 'simulator'), was_)):
+            open(notes, 'w', encoding='utf-8').write(text_)
+            c9 = dict(b, run=dict(load(rd), speed_revisit=state_), report=[])
+            if body != was_:                         # first seen with the old build, then rebuilt
+                _speed_flag(c9, 1.0, 'simulator')
+                open(nex_, 'wb').write(body)
+            _speed_flag(c9, *figure)
+            open(nex_, 'wb').write(was_)
+            got.append((bool(_note_line(open(notes, encoding='utf-8').read(), bulkmode.REVISIT)), bool(c9['run'].get('speed_revisit')),
+                        any('1.0000' in x and '0.9700' in x for x in c9['report'])))
+        want(got == [(True, True, True), (True, True, True), (False, False, True), (False, False, False), (False, False, False), (False, False, False)],
+             'the emulator\'s speed flag against a simulator figure: %r' % got)
+        save(rd, dict(load(rd), speed_revisit=None))
         os.remove(emu)
         os.remove(os.path.join(rd, 'pace', 'pace.json'))
         open(notes, 'w', encoding='utf-8').write((plan % 'none') + '- Pace start: ENTER\n' + ml)
