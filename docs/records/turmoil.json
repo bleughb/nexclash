@@ -1,0 +1,141 @@
+{
+ "name": "turmoil",
+ "game": "Turmoil (48K)",
+ "doc": "turmoil.md",
+ "engine": "turmoil",
+ "reference": "turmoil",
+ "inputs": {
+  "snapshot": {
+   "name": "turmoil.z80",
+   "md5": "fbe33905aaea8b836f463dd456dac8dd",
+   "path": "turmoil/turmoil.z80",
+   "note": "the recording's start state (the title); 123 of the 154 chunks of the file to process are in it"
+  },
+  "recordings": [
+   {
+    "name": "turmoil.rzx",
+    "md5": "d20cf4504f767e66d8a45a9ad9544ab3",
+    "path": "turmoil/turmoil.rzx",
+    "role": "verify: a long play by a person (183,380 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "turmoil"
+ ],
+ "own_modules": [
+  "turmoil"
+ ],
+ "data": [
+  "asm/turmoil_hooks.asm",
+  "docs/profiles/turmoil.json",
+  "docs/sites/turmoil.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "turmoil.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto: the replay with registers, memory, the original's picture and the sprites at every hook run; made-up records with every picture at the edges; an interrupt inside the hooks; the recording replayed on the whole patched game, memory and picture compared at every pass"
+ },
+ "outputs": {
+  "plain": {
+   "file": "turmoil.nex",
+   "md5": "caf85ddb25a5d16d8ffbf78f5c265ad4"
+  },
+  "sprites": {
+   "file": "turmoil_sprites.nex",
+   "md5": "aa5a125109bd2e20c988f2564e040675"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Turmoil (48K)",
+  "engine_col": "turmoil (turmoil.md)",
+  "build": "turmoil_sprites.nex (player, Arabs, can, drops and oil as sprites over the unchanged platforms and car)",
+  "software": "Verified against the recording and as a whole patched game",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:turmoil"
+ ],
+ "techniques": [
+  {
+   "application": "turmoil.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "sprites set at each of the eight draws; the plotters' copies store nothing",
+   "phases": []
+  },
+  {
+   "application": "turmoil.rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "the 48K ROM with the plotter copies in its unused bytes",
+   "phases": []
+  },
+  {
+   "application": "turmoil.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside every hook, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "turmoil.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail in the printer buffer, put back before the game starts",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/turmoil.md"
+   ],
+   "coverage": "every pass of the recording for the hooks' time",
+   "result": "a pass of 343,000 T gets about 2,900 T longer: 0.99"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/turmoil.md"
+   ],
+   "coverage": "every reader of the screen",
+   "result": "every test reads the character map or the records, none the screen"
+  },
+  "decision": "sprites over the unchanged screen, set where the game draws",
+  "next_experiment": "hardware: figures, the right edge, a new level"
+ },
+ "built_from": {
+  "sources": "6a7fb61b8da38ce6",
+  "outputs": {
+   "sprites": "aa5a125109bd2e20c988f2564e040675"
+  }
+ },
+ "results": [
+  {
+   "application": "turmoil.figures",
+   "check": "the sprite layer against the live pictures and the original's screen at every draw",
+   "scope": "the recording and made-up records with every picture",
+   "evidence": "games/turmoil.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "aa5a1251"
+  }
+ ]
+}

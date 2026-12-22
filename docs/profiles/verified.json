@@ -8289,6 +8289,30 @@
    ],
    "edition_of": "treasure_island_title"
   },
+  "fbe33905aaea8b836f463dd456dac8dd": {
+   "game": "Turmoil (48K)",
+   "doc": "turmoil.md",
+   "nex": {
+    "plain": "caf85ddb25a5d16d8ffbf78f5c265ad4",
+    "sprites": "aa5a125109bd2e20c988f2564e040675"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "turmoil",
+     "game": "Turmoil (48K)",
+     "doc": "turmoil.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "caf85ddb25a5d16d8ffbf78f5c265ad4",
+      "sprites": "aa5a125109bd2e20c988f2564e040675"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "9f2db0ec44da647aa1d7469f1f25ed67": {
    "game": "Underwurlde",
    "doc": "underwurlde.md",
