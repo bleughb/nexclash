@@ -105,11 +105,11 @@ counted on the sprites and the aligned scenery only, leaving out cells whose att
 `bulkmode.compared_pixels`); g the HUD
 and scenery unchanged (cells away from the figures; other scenery at a moment with no sprite is not judged, with the shares). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
 body (`nexclash/figmask.body_masks`: the game's mask, else its shape), so the space between legs, under an arm or inside a ring
-shows the scenery; a sprite covering it past a 1-pixel surround fails, a gap the builder recorded a doubt on never does, and
+shows the scenery; a sprite covering it past a 1-pixel surround fails; a closed plain region (a shirt or a ring) is asked, not failed; and
 a `- Figure mask:` line in the notes settles one either way (matched by its size and place in the figure, and said in a `LOOK NOTE`). A gap the
 original's own mask blanks (its scenery ink is hidden there) may stay open or be filled in one fixed colour: neither c nor h
 fails; a fill in the colours of the cells behind fails h. The figure is the original's ink against the build's own screen, or
-where the build keeps its figures there, against another moment of the room or plain paper; none told at any moment: h is not judged. A route that converts no figure by design (the notes name Defaults 1, 3 and 5
+where the build keeps its figures there, against another moment of the room or plain paper; none told in the sprite's place and pose at any moment: h is not judged. A route that converts no figure by design (the notes name Defaults 1, 3 and 5
 `not covered`) has c-e not applicable, and a sprite shown then fails c (a Layer 2 line overlay is no sprite). Item a also fails when: the sprite build
 never reaches a moment's game progress (twice the frames); neither the simulator nor
 the emulator gave a pace; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
