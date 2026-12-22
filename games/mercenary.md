@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: B2 again on current main (2026-12-22): the two attempts of 2026-12-21 failed on toolkit gaps since fixed (the look reads a Layer 2 overlay, the pace window starts at the original's first pass, SYM is in the shared key table). Inputs: mercenary.z80 sha256 b92e4408d791, mercenary.rzx sha256 c6b4314da6ef. Next: a board test of the default build and of its two options (never run on a board); SD save (parked, Build).
+Stage: B2, NOT passed (2026-12-23, 1 of 2: the divergence check, see the Stage log; look first at the pass where 0xDD78 differs). Before that: the two attempts of 2026-12-21 failed on toolkit gaps since fixed (the look reads a Layer 2 overlay, the pace window starts at the original's first pass, SYM is in the shared key table). Inputs: mercenary.z80 sha256 b92e4408d791, mercenary.rzx sha256 c6b4314da6ef. Next: a board test of the default build and of its two options (never run on a board); SD save (parked, Build).
 
 ## Snapshot and start (0b)
 48K; PC 45030 (0xAFE6); IM 2, EI, I = 0x98; up to 24 bytes below the interrupted SP; border 0. Plain: mercenary.nex: tail at 0x5CF8 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (25 bytes the game reads there, first 0x5B02); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -45,6 +45,7 @@ Stage: B2 again on current main (2026-12-22): the two attempts of 2026-12-21 fai
 - Design asks: none
 - See-through: no: lines only, no sprites
 - Approved by standing answers of 2026-12-19 (sha256 2c9089dc49a157f6a6733b2b432f4d1a3cb0521113a9e20f52757c13df10fce4): 2026-12-19, the owner's own words: "your list is good" (accepting the list below as written, unchanged)
+- Speed revisit: 2026-12-22, pace 0.9875 (simulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
 
 ## Build (B1)
 - Sites (docs/sites/mercenary.json, register true): the 8 quadrant entries (3-byte LD A,(end) -> JP veneer), the copy at its second instruction 0xC457 (LD HL,0xB3E6), the clear at its second instruction 0xCADA (LD (0xCC72),A), the main loop's CALL 0xF72A at 0xC4DE. One instruction a site: the first replay hit 0xC457 and 0xCADA from an interrupt that came between the two instructions of the 5-byte sites first tried, so each site is now one instruction and their first instruction runs as before.
@@ -112,3 +113,4 @@ Stage: B2 again on current main (2026-12-22): the two attempts of 2026-12-21 fai
 - 2026-12-21 stage 0 (intake: survey, gate, notes).
 - 2026-12-21 A1 (design), B1 (build: 20,000 frames identical), B2 (pace inputs, record, lessons promoted, SD save parked); B2 parked at the bulk look after 2 attempts (pace unmeasured, no hardware sprite to judge).
 - 2026-12-22 B2 again on current main: Defaults 3 and 5 named not covered (no sprite is ever shown), the paint names, solid outdoor lines dark white 0xB6 (new .nex files).
+- 2026-12-23 B2 counted check: FAILED (1 of 2) at the divergence check only: 138 of 241 passes called a hook side effect; in 137 the replay ends equal but for R (cause not proved; interrupts inside the long copy hook are the lead), in one also 0xDD78 differs (unexplained).
