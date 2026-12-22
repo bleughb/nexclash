@@ -51,8 +51,8 @@ NSPR    EQU S_OWN + 4   ; not-address
         pop af
         ENDM
 ; a CALL whose routine still runs, with the hook behind it: the return address is changed, so the routine meets its own stack
-; (a shot that hits drops that address and goes back one level up: its sprite waits for the next pass). The routine loads A and
-; the flags itself; HL and R are as after the plain CALL
+; (a shot that hits drops that address and goes back one level up: its sprite waits for the next pass). Every register and R
+; are as after the plain CALL
         MACRO BEHIND after, routine
         ex (sp),hl
         call r_before
@@ -82,14 +82,16 @@ t_own:  BEHIND .back, SITE_LOCAL_START_ONE_SHOT
         jp SITE_LOCAL_OWN_DRAWN + 3
 e_back: TRAMP h_enemy
         jp SITE_LOCAL_ENEMY_DRAWN + 3
-; R less the eight instructions BEHIND adds up to its LD R,A and after it. A, F, H lost
-r_before: ld a,r
+; R less the ten instructions BEHIND adds up to its LD R,A and after it. H lost
+r_before: push af
+        ld a,r
         ld h,a
-        sub 8
+        sub 10
         xor h
         and 0x7F
         xor h
         ld r,a
+        pop af
         ret
 tramp_end:
 

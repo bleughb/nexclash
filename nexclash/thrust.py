@@ -940,7 +940,7 @@ def unit_tests(patch, states, neg=True, cases=120):
             r = list(regs)
             r[24], r[15], r[6], r[7] = site, r0, 0x12, 0x34              # not-address: any HL
             tw.load(mem, r)
-            ok = tw.run((first,)) and tw.R[15] == (r0 & 0x80 | r0 + 1 & 0x7F) and tw.R[6:8] == r[6:8] and tw.R[12] == r[12] - 2
+            ok = tw.run((first,)) and tw.R[15] == (r0 & 0x80 | r0 + 1 & 0x7F) and tw.R[:8] == r[:8] and tw.R[12] == r[12] - 2
             said('a shot\'s routine entered as before', '' if ok else 'R %02X from %02X' % (tw.R[15], r0))
     code = tw.nx.page[patch.syms['original'] - SLOT1]
     tw.nx.page[patch.syms['original'] - SLOT1] = 1
