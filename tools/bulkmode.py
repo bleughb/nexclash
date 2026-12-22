@@ -855,8 +855,18 @@ def hidden_figures(after_scr, layer, std=None):
     return out
 
 
+def _cell_seen(scr, cx, cy):
+    """_cell() as far as it shows: a cell with no set pixel and no flash shows its paper only, so its ink is left out (and bright
+    too on black paper). (Trashman: the original's cars leave their ink behind on 80 cells of blank black road.)"""
+    bits, a = _cell(scr, cx, cy)
+    if any(bits) or a & 0x80:
+        return bits, a
+    return bits, a & 0x78 if a & 0x38 else 0
+
+
 def scenery_share(before_scr, after_scr, layer):
-    """Share of the cells away from the figures (figure cells and their 8 neighbours left out) equal, bitmap and attribute."""
+    """Share of the cells away from the figures (figure cells and their 8 neighbours left out) equal, bitmap and attribute as
+    shown (_cell_seen)."""
     near = set()
     for c in figure_cells(layer):
         cx, cy = c % 32, c // 32
@@ -864,7 +874,7 @@ def scenery_share(before_scr, after_scr, layer):
     keep = [(cx, cy) for cy in range(24) for cx in range(32) if (cx, cy) not in near]
     if not keep:
         return 1.0
-    return sum(1 for cx, cy in keep if _cell(before_scr, cx, cy) == _cell(after_scr, cx, cy)) / len(keep)
+    return sum(1 for cx, cy in keep if _cell_seen(before_scr, cx, cy) == _cell_seen(after_scr, cx, cy)) / len(keep)
 
 
 SEE_THROUGH = 'See-through'
@@ -3574,6 +3584,14 @@ def selfcheck():
          and hidden_figures(redscr, red) == [] and scenery_share(redscr, redscr, red) == 1.0
          and scenery_share(_inked(redscr, 0, 8, 31, 23), redscr, red) < SCENERY_MATCH,
          'items e / f / g judged wrong: %r %r' % (left_behind(redscr, far), hidden_figures(redscr, white)))
+    # item g compares what shows: 80 blank black cells with another ink are the same scenery (trashman); another paper, bright
+    # on coloured paper, a flash, or the ink under a set pixel is not
+    g_road = bytes(6144) + bytes([0x07]) * 768
+    g_recol = lambda scr, v: scr[:6144] + bytes([v]) * 80 + scr[6224:]     # the first 80 cells
+    g_lines, g_paper = _inked(g_road, 0, 0, 31, 2), bytes(6144) + bytes([0x17]) * 768
+    g_same, g_other = scenery_share(g_road, g_recol(g_road, 0x43), {}), 1 - 80 / 768
+    g_diff = [scenery_share(x, g_recol(x, v), {}) for x, v in ((g_road, 0x17), (g_paper, 0x57), (g_road, 0x87), (g_lines, 0x43))]
+    want(g_same == 1.0 and all(abs(d - g_other) < 1e-9 for d in g_diff), 'item g, blank cells: %r %r' % (g_same, g_diff))
     # the owner's rules of 2026-12-22: one fixed colour per figure type; outlines 1 pixel, 4-neighbour, one colour; items carry
     # their colour inside their own shape and outline, never in attribute squares
     n4 = lambda sh: {q for x, y in sh for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))} - set(sh)
