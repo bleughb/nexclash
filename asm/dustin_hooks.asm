@@ -581,7 +581,7 @@ h_cut:  ld a,(ix+0)
         ret
 
 ; every sprite off
-h_hide: xor a
+hide_sprites: xor a
         ld (V_CNT),a
 ; this pass's sprites on, the others off; nothing noted any more
 h_commit:
@@ -720,7 +720,7 @@ neg_post:
 
 e_room: ENTER
 neg_room:
-        call h_hide
+        call hide_sprites
         xor a
         ld (V_N),a
         ld (V_NO),a

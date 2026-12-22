@@ -13,6 +13,11 @@
    "game": "notes",
    "text": "T5 2026-12-16, the same trial build in the toolkit's simulator, 1,500 frames: original 199 passes, converted 160 (0.80; emulator 229 and 184). Keys held: W+D 0.79, A 0.84 (emulator 0.83, keys unknown). The screen copy hook took most of the extra time, at 28 MHz.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/dustin.md",
+   "text": "The hook runs the game's screen copy at 28 MHz and pads it to the old time. The simulator, with no contention, read the same build 0.957 to 0.985 where JNext read 1.008 to 1.017: the 4,096 contended screen writes a copy are the difference. The window was set so that both meters stay inside 0.96 to 1.02.",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

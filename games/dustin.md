@@ -71,7 +71,7 @@ Moving figures yes: the player and others walk the rooms (preview.png). GATE: CH
 - Default 5: met: sprites off at each new room (0xCC41) and at the fade before the menu and after the end (0x91E4); the end picture's copy shows only what was drawn for it.
 - Design asks: effects, outlines, colour none, unconvertible, items
 - Unconvertible: nothing known in play. The message box (open call 0xD1E9) and the outdoor scenes after frame 12000 are not proven yet; what the hooks do not reach stays as the original.
-- Pace start: 600-610:0; 680-765:A; 766-1690:P
+- Pace start: 600-610:0; 680-765:A; 766-1750:P
 - Pace keys: Q
 - Pace pass: 0xCD12
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
@@ -80,7 +80,7 @@ Moving figures yes: the player and others walk the rooms (preview.png). GATE: CH
 - Whole recording (B1's window, 37,904 of 38,044 frames): 9,539 figures, 2,396 pieces of front scenery, 6,648 copies: registers, memory and the clean room equal at every hook; 4,630,158 sprite pixels equal to an independent model of the draw order; 4,647,432 picture pixels against the original's own screen: every line drawn by the original is there, none is covered or added.
 - Visible colour: method: the attribute byte of every cell under a sprite pixel after each copy; 156,540 cells checked; 0 hold a figure colour; the original had 0 (its figures paint no cells: they show in the room's colours).
 - Unit cases: 41 graphics both ways round against the original's plotter; 24 random crowds with scenery in front at all four speeds; every hide with 64 sprites shown. 6 of 6 broken builds caught.
-- Pace: nothing in the game waits for a frame. In the emulator (500 passes, JNext, 48K wait states) the build's passes take 0.8% less time than the original's; the toolkit's simulator, which has no wait states, reads it slower than the original. The copy's window is set between the two (`TGT16`).
+- Pace: nothing in the game waits for a frame. In the emulator (JNext, 48K wait states) the build's passes take 1.7% less time than the original's; the toolkit's simulator, which has no wait states, reads them 1.5 to 3% slower. The copy's window (`TGT16`) is set so that both stay inside 0.96 to 1.02; the emulator is the nearer to a real machine.
 - Look of the player: his lines stay as thin as drawn, the gaps between his legs and under his arms show the floor. On a white floor he looks exactly as in the original: the dark white body and outline are the floor's own colour, so only his black lines show, no worse and no better. Against walls, doors, the sea, yellow rooms and the jungle he stands out more than in the original.
 - Not covered: graphics 33 and 34 (Dustin's other punches) and the 10 that are drawn at most a few times were met only in the unit cases; the see-through menu text stays the game's.
 
@@ -91,6 +91,9 @@ Moving figures yes: the player and others walk the rooms (preview.png). GATE: CH
 - [kb lesson.survey-misses-plotters] failed: A1 looked at frames 1-12,000 and wrote that nothing but 0x8D2D draws in play; the game also draws scenery again in front of figures, first at frame 15,477. Sign missed: 0x8F77 calls a routine right after the figure's draw, with the figure's number. Cost: none, a count of every caller over the whole recording (2.5 minutes) before the hooks were written found it.
 - [kb lesson.front-scenery-redrawn-over-figures] worked: each front piece noted with the number of figures drawn before it, its masked shape cut out of their tiles; no second layer needed.
 - [kb lesson.original-time-by-running-it] failed: the copy's window padded to its counted 77,368 T ran 3.1% fast in the emulator: the count has no wait states for the 4,096 screen writes. One more build.
+- [kb lesson.identical-picture-does-not-prove-speed] process: a window set only by the emulator failed the simulator's 0.96 (0.957); two meters that model different things need one setting inside both limits.
+- [tool] failed: the bulk look's item g called two look-alike rooms one room and took a door's cyan for a figure's colour square (two prechecks); the start keys now keep all four moments in one room. The build writes no colour cell.
+- [doc docs/BULK.md] process: nothing reads R, so the hooks first left it changed; the divergence check compares it, so every hook gives it back now (one more build).
 - [kb lesson.alt-rom-spare-area-read] failed: the hooks at 0x386E covered 0x3900-0x391F, which the game's print loop reads as a graphic; the ROM path check named it. Moved to 0x3920.
 - [tool] failed: A1's player colour sheet draws a black outline round figures that are black line art, so the legs fill in and the build looks worse than it is; an outline sketch should use the outline colour of the notes (dark white here).
 - [kb] worked: finding that the game saves the scenery under each figure led straight to a finished game with the same loop (Three Weeks in Paradise), whose restore-before-copy trick leaves all game memory unchanged.
