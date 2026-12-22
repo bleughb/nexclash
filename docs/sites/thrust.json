@@ -1,0 +1,235 @@
+{
+ "game": "thrust",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "main.loop",
+   "addr": "0xC351",
+   "bytes": "3a186da7200a",
+   "mask": "ffffffffffff",
+   "note": "LD A,(0x6D18) right after the wait and the erase: ship, tether and shield are drawn next. Patched: CALL t_pass, all sprites set, the displaced load"
+  },
+  {
+   "name": "local.scroll",
+   "addr": "0xC3B0",
+   "bytes": "cd6c9dcd4ac9",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x9D6C, the land's copy by one cell. Patched: CALL t_copy, waits until the beam has left the play area, then the copy at 28 MHz"
+  },
+  {
+   "name": "local.scrolled",
+   "addr": "0xC3B3",
+   "bytes": "cd4ac9cd78cd",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xC94A right after the copy. Patched: CALL t_copied, ship, pod and shield at their new places"
+  },
+  {
+   "name": "local.redrawn",
+   "addr": "0xC3DF",
+   "bytes": "cdf8a73e02cd",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xA7F8 after the figures are drawn again. Patched: CALL t_drawn, the copy's own time given back, the caller's speed"
+  },
+  {
+   "name": "local.shots.moved",
+   "addr": "0xC3F0",
+   "bytes": "cdce8b3a227d",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x8BCE after both shot routines of a scroll pass. Patched: CALL t_shots, all sprites set"
+  },
+  {
+   "name": "local.wipe",
+   "addr": "0x9BE8",
+   "bytes": "dde5dd219e610628",
+   "mask": "ffffffffffffffff",
+   "note": "PUSH IX / LD IX,0x619E: the play area is cleared, five callers. Patched: JP t_clear, every sprite off, the displaced code, back at + 6"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xE04D",
+   "bytes": "a7ca38e1cdaa93ed43fa6c",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the ship's stroke plotter (A = 0: erase); unpatched: every screen write and pixel test stays"
+  },
+  {
+   "name": "local.place",
+   "addr": "0x93AA",
+   "bytes": "3af96cfe012809ed4be96c",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the ship's place from the middle and the swing table; unpatched, the hook does the same sum and writes nothing"
+  },
+  {
+   "name": "local.shield.plotter",
+   "addr": "0x88B8",
+   "bytes": "a7caea89fe02283c3a186d",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the shield's ring; unpatched"
+  },
+  {
+   "name": "local.pod.plotter",
+   "addr": "0x9470",
+   "bytes": "473af96ca7c878a7cade95",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the pod's ring; unpatched"
+  },
+  {
+   "name": "local.shot.plotter",
+   "addr": "0xAA9B",
+   "bytes": "3a217d3c32217d2a53a8",
+   "mask": "ffffffffffffffffffff",
+   "note": "one of the ship's shots; unpatched"
+  },
+  {
+   "name": "local.enemy.plotter",
+   "addr": "0xAF7D",
+   "bytes": "dd7e09ddbe0dca45b0",
+   "mask": "ffffffffffffffffff",
+   "note": "one enemy shot; unpatched"
+  },
+  {
+   "name": "local.copy",
+   "addr": "0x9D6C",
+   "bytes": "fe00c2559f3adb6c",
+   "mask": "ffffffffffffffff",
+   "note": "the land's copy: colours, then eight copiers with interrupts off, then the new edge"
+  },
+  {
+   "name": "local.guns",
+   "addr": "0xC94A",
+   "bytes": "3acf6ca72007",
+   "mask": "ffffffffffff",
+   "note": "called by local.scrolled's displaced CALL"
+  },
+  {
+   "name": "local.shots",
+   "addr": "0xA7F8",
+   "bytes": "3a176da7c29fac",
+   "mask": "ffffffffffffff",
+   "note": "called by local.redrawn's displaced CALL"
+  },
+  {
+   "name": "local.countdown",
+   "addr": "0x8BCE",
+   "bytes": "3a6463fe02ca2f8c",
+   "mask": "ffffffffffffffff",
+   "note": "called by local.shots.moved's displaced CALL"
+  },
+  {
+   "name": "local.free",
+   "addr": "0xC8A0",
+   "bytes": "00000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "0xC89C-0xC949: 174 zeros between the delay table (0xC88E, 14 bytes) and 0xC94A, untouched over the whole recording; the trampolines"
+  },
+  {
+   "name": "gfx.ship.table",
+   "kind": "value",
+   "value": "0xD7A0",
+   "note": "24 words: the ship's stroke shapes by angle (two sign and offset pairs, then strokes to 0xFF)"
+  },
+  {
+   "name": "gfx.pod",
+   "kind": "value",
+   "value": "0x9605",
+   "note": "the pod's ring, strokes from 5 lines above its middle"
+  },
+  {
+   "name": "gfx.shield",
+   "kind": "value",
+   "value": "0x8A10",
+   "note": "the shield's ring, strokes from its top"
+  },
+  {
+   "name": "local.shield.table",
+   "kind": "value",
+   "value": "0x8A64",
+   "note": "24 entries of 4 bytes: the ring's place by angle (sign, up, sign, right; sign 0xFF is minus)"
+  },
+  {
+   "name": "gfx.dots",
+   "kind": "value",
+   "value": "0xD25E",
+   "note": "64 pictures of 8 bytes, a 3 x 3 cross at each place of a cell, cut at the cell's edges, end marks between the rows: the ship's shots"
+  },
+  {
+   "name": "local.lost",
+   "kind": "value",
+   "value": "0x6D18",
+   "note": "not 0: the ship is lost"
+  },
+  {
+   "name": "local.pod.lost",
+   "kind": "value",
+   "value": "0x6D19",
+   "note": "not 0: the pod is lost"
+  },
+  {
+   "name": "local.pod.held",
+   "kind": "value",
+   "value": "0x6CF9",
+   "note": "1: the pod hangs from the ship"
+  },
+  {
+   "name": "local.mid",
+   "kind": "value",
+   "value": "0x6CE9",
+   "note": "word: y up (screen y = 175 - it), x: the ship, or with the pod the middle both swing round"
+  },
+  {
+   "name": "local.ship.swing",
+   "kind": "value",
+   "value": "0x6CFC",
+   "note": "pointer to the ship's place from the middle: x, y up, bit 7 the sign"
+  },
+  {
+   "name": "local.pod.swing",
+   "kind": "value",
+   "value": "0x6CF4",
+   "note": "pointer to the pod's place, the same form"
+  },
+  {
+   "name": "local.angle",
+   "kind": "value",
+   "value": "0x6D27",
+   "note": "0-23"
+  },
+  {
+   "name": "local.shield.key",
+   "kind": "value",
+   "value": "0x941B",
+   "note": "0: the shield key is held"
+  },
+  {
+   "name": "local.shot.records",
+   "kind": "value",
+   "value": "0xACAD",
+   "note": "4 records of 14 bytes: +0 on, +1 age, +6 picture, +8 screen address, +12 column, +13 row"
+  },
+  {
+   "name": "local.enemy.count",
+   "kind": "value",
+   "value": "0x9150",
+   "note": "guns of the level, 3 to 33; at most 8 shots alive (0x9151)"
+  },
+  {
+   "name": "local.enemy.records",
+   "kind": "value",
+   "value": "0x9156",
+   "note": "records of 18 bytes: +0 x, +1 its high byte, +2 y up, +3 its high byte, +4 on, +9 age"
+  },
+  {
+   "name": "local.scroll.way",
+   "kind": "value",
+   "value": "0x6CDA",
+   "note": "bits 1-4: the way the land moves"
+  },
+  {
+   "name": "local.lines",
+   "kind": "value",
+   "value": "0x619E",
+   "note": "screen addresses of the play area's lines from line 24"
+  }
+ ]
+}
