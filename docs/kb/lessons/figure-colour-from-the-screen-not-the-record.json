@@ -1,13 +1,19 @@
 {
  "id": "lesson.figure-colour-from-the-screen-not-the-record",
  "kind": "pitfall",
- "claim": "A figure's colour is what the original shows on screen, not a colour byte in its object record: sample the original's pixels at the same moments before choosing a sprite colour.",
- "limit": "One game so far. A sprite has one colour, while a game that colours a figure cell by cell shows parts of it in other inks.",
+ "claim": "Choose each figure type's one fixed colour once, from what the original shows over the whole recording, not from a colour byte in its object record; never take it from the screen cell under the figure at run time.",
+ "limit": "Since 2026-12-22 the main player's body is dark white whatever the census shows (lesson.cell-sampled-colours-flicker); a figure follows the game only where the game writes that figure's own colours.",
  "evidence": [
   {
    "game": "sessions",
    "text": "Kokotoni Wilf: the player's record holds ink 0 in every sample, yet the game draws him in the screen cell's ink, white without BRIGHT (dark white). A bright-white default chosen from the record was rejected by the owner; pixels of the plain build at the same moments gave the right colour.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "docs/BULK.md",
+   "text": "Owner, 2026-12-22, after hardware tests: sampled colours made the main character change colour as it moved; one fixed colour per figure type, the player dark white.",
+   "shown_on": "hardware",
+   "quote": "one fixed colour per figure, chosen once, never sampled from the screen at run time"
   }
  ],
  "level": "observed",
@@ -22,5 +28,5 @@
   "Kokotoni Wilf"
  ],
  "review": "extracted",
- "as_of": "1.2.0"
+ "as_of": "1.3.0"
 }
