@@ -545,7 +545,10 @@ signed: ld a,(hl)
         ret
 
 ; L = x, H = y on the screen: NZ when the cell there shows ink. AF, HL lost
-lit:    ld a,h
+lit:    ld a,(original)
+        or a
+        jr nz,.no
+        ld a,h
         cp YMAX
         jr nc,.no
         push de
@@ -713,6 +716,7 @@ single: ld h,c
         jp rest
 
 ; the four parts: added to the middle for the sprite's place (border 32, less 16), and the point whose cell is asked
+original: db 0                  ; the option `Original see-through` has 1 here: no sprite is shown, the game's own lines stand
         ALIGN 32
 parts:  db 16,16,-4,-4, 32,16,3,-4, 16,32,-4,3, 32,32,3,3
 parts_end:

@@ -57,7 +57,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Default 3: order, front first: own shots, enemy shots, ship, pod, shield; the shield is a ring, open inside.
 - Default 4: one fixed colour per figure type from a table in the build: ship dark white, pod bright yellow, shield bright cyan, own shots bright white, enemy shots bright red. Provisional choices.
 - Default 5: sprites off when the play area is cleared (0x9BE8), between levels, in text screens and while the ship is lost.
-- See-through effect: yes: the figures are lines with nothing between them and take the colour of the cells they cross (0xE0F5 OR (HL)). Solid by default; the NXC option `Original see-through` is the game's own drawing (the plain build), off
+- See-through effect: yes: the figures are lines with nothing between them and take the colour of the cells they cross (0xE0F5 OR (HL)). Solid by default; the NXC option `Original see-through` shows no sprite, the game's own lines stand (one byte of the hook page, so it goes with the other options), off
 - Player colour: dark white
 - Player figure: frame 13836, 117,101-129,115: the ship, place at 0x6CFA, angle at 0x6D27, turned and driven by the keys (0x9416 reads them)
 - Figure outline: shape: 1 pixel, up / down / left / right, black, one colour for all figures; the figures are single colour. NXC option `No figure outlines`, off

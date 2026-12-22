@@ -202,7 +202,7 @@ class Patch:
     slot1 = (2 * PAGE_BANK + 1, REGS)                # first hook's way out (the first wipe, before play) puts the ROM back
     tail_addr = TAIL
 
-    def __init__(self, prof=None, outline=True, cmap=None):
+    def __init__(self, prof=None, outline=True, cmap=None, original=False):
         h = (prof or load_profile())['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         self.tramp, self.code = bytes.fromhex(h['tramp']), bytes.fromhex(h['page'])
@@ -212,6 +212,9 @@ class Patch:
             raise ValueError('the register block would not sit on free bytes of the ROM')
         self.stub_extra, self.setup_call = bytes.fromhex(h['setup']), self.syms['setup']
         self.outline = outline
+        if original:                                 # the option: no sprite shown, the game's own lines
+            k = self.syms['original'] - SLOT1
+            self.code = self.code[:k] + b'\x01' + self.code[k + 1:]
         self.cmap = cmap if cmap is not None else _load_map(rc.build_colours_path(COLOURS))
         if FREE + len(self.tramp) > FREE_END:
             raise ValueError('trampolines too long')
@@ -264,7 +267,8 @@ def recolour(nex, cmap):
     """A build of this engine with the colour map cmap: only the pattern bank changes."""
     banks = rc.banks(nex)
     p = Patch(cmap={})
-    if PAGE_BANK not in banks or PAT_BANK not in banks or bytes(banks[PAGE_BANK][:len(p.code)]) != p.code:
+    k = p.syms['original'] - SLOT1                   # the one byte an option changes
+    if PAGE_BANK not in banks or PAT_BANK not in banks or bytes(banks[PAGE_BANK][:k]) != p.code[:k]:
         raise ValueError('not a Thrust sprite build of this version')
     ram = bytes(hwaddr.BANK_SIZE) + bytes(banks[5]) + bytes(banks[2]) + bytes(banks[0])
     outline = bytes(banks[PAT_BANK]).rstrip(b'\0') != patterns(ram.__getitem__, False, {}).rstrip(b'\0')
@@ -931,6 +935,10 @@ def unit_tests(patch, states, neg=True, cases=120):
                     if not why and nx.nr[7] & 3:
                         why = 'speed'
             said('scroll\'s time', why)
+    code = tw.nx.page[patch.syms['original'] - SLOT1]
+    tw.nx.page[patch.syms['original'] - SLOT1] = 1
+    said('option: the original\'s look', '; '.join(go(PASS, _made_up(mem, 1, rnd))) or ('sprites shown' if nx.visible() else ''))
+    tw.nx.page[patch.syms['original'] - SLOT1] = code
     if neg:
         m = _made_up(mem, 8, rnd)
         m[WAY], m[WAY + 1] = 2, 1
@@ -996,6 +1004,7 @@ def build(z80, out, name, say=print):
     ok = one('Sprites', '_sprites.nex', first) and ok
     say(tailplace.line(first.tail_place))
     ok = one('No outline', '_nooutline.nex', Patch(outline=False), ' (NXC option: %s)' % figoutline.MENU) and ok
+    ok = one('Original', '_original.nex', Patch(original=True), ' (NXC option: %s)' % seethrough.MENU) and ok
     opt = joystick.parse(JOY)
     with joystick.building(opt):
         ok = one('Joystick', '_joystick.nex', Patch(), ' (NXC option: %s)' % opt.menu()) and ok
@@ -1004,7 +1013,7 @@ def build(z80, out, name, say=print):
         say('Joystick  : %s' % bad)
         ok = False
     toggles = dict(figoutline.toggle(name + '_nooutline.nex'))
-    toggles.update(seethrough.toggle(name + '.nex'))                     # the original's own drawing: the plain build
+    toggles.update(seethrough.toggle(name + '_original.nex'))            # the game's own drawing
     toggles.update(joystick.toggle(name + '_joystick.nex', opt))
     with open(path('_outputs.json'), 'w') as f:
         json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': toggles}, f, indent=1)
