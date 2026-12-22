@@ -86,7 +86,7 @@ pace and the run goes on to the look. Above 1.02 stays a `Runs fast` flag only.
 
 The look's checklist (`bulkmode.LOOK_ITEMS`), measured at every moment; a failing item is a counted fault (the stage's attempts):
 a it reached play; b the same room or area (figure cells left out); c every figure a sprite, solid inside its mask (no
-transparent pixel enclosed by one figure's own sprites, `bulkmode.mask_holes`, counted only where the original draws its figure there, `bulkmode.original_figure_holes`: a gap between two touching figures is none; an outline where the figure would merge into its surroundings, `bulkmode.missing_surround`:
+transparent pixel enclosed by one figure's own sprites, `bulkmode.mask_holes`, counted only where the original draws its figure there, `bulkmode.original_figure_holes`: a gap between two touching figures is none, nor one the original's own mask blanks; an outline where the figure would merge into its surroundings, `bulkmode.missing_surround`:
 a figure whose ink is the paper's own colour, or whose ink meets its own colour over more than a tenth of its edge (the
 paper, or scenery ink or a sprite where the original shows another colour: the original's mask kept them apart), needs the
 game's own mask surround, or with no mask a 1-pixel outline from the shape (every outline: the rule below, `bulkmode.outline_problems`);
@@ -103,7 +103,11 @@ counted on the sprites and the aligned scenery only, leaving out cells whose att
 `bulkmode.compared_pixels`); g the HUD
 and scenery unchanged (cells away from the figures). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
 body (`nexclash/figmask.body_masks`: the game's mask, else its shape), so the space between legs, under an arm or inside a ring
-shows the scenery; a sprite covering it past a 1-pixel surround fails, a gap the builder recorded a doubt on never does. A route that converts no figure by design (the notes name Defaults 1, 3 and 5
+shows the scenery; a sprite covering it past a 1-pixel surround fails, a gap the builder recorded a doubt on never does, and
+a `- Figure mask:` line in the notes settles one either way (matched by its size and place in the figure, and said in a `LOOK NOTE`). A gap the
+original's own mask blanks (its scenery ink is hidden there) may stay open or be filled in one fixed colour: neither c nor h
+fails; a fill in the colours of the cells behind fails h. The figure is the original's ink against the build's own screen, or
+where the build keeps its figures there, against another moment of the room or plain paper; none told at any moment: h is not judged. A route that converts no figure by design (the notes name Defaults 1, 3 and 5
 `not covered`) has c-e not applicable, and a sprite shown then fails c (a Layer 2 line overlay is no sprite). Item a also fails when: the sprite build
 never reaches a moment's game progress (twice the frames); neither the simulator nor
 the emulator gave a pace; every moment shows the same still screen with no sprite (the look never reached play: a start schedule
@@ -159,8 +163,9 @@ under each figure at run time, so figures flickered colour as they moved:
   has its own see-through effect both looks are built: the standing design the default, the effect (outline only) an NXC option.
 
 Enforced: A1 and B1 fail a `- Default 4:` line that reads the colour from the screen (`bulkmode.default4_problem`); the bulk
-look fails item c on an outline pixel that touches its figure only diagonally, a second ring or a second outline colour
-(`outline_problems`), item f on one figure in two body colours over the whole run (`figure_colour_faults`), and item g on a cell under a sprite whose attribute differs from its figure-free value at another moment of the same room, or a
+look fails item c on an outline pixel that touches its figure only diagonally, a second ring or a second outline colour, in one figure
+or over the run (`outline_problems`; the outline is the ring reached from outside the figure, `nexclash/figsplit.py`, so the
+graphic's own lines in that colour are none, nor is an edge line the original's picture shows itself; two pixels deep with the original's lines unknown is not judged), item f on one figure in two body colours over the whole run (`figure_colour_faults`), and item g on a cell under a sprite whose attribute differs from its figure-free value at another moment of the same room, or a
 square left behind (`attribute_squares`); an item that never moves, or one drawn only on the ULA, is not seen by item g.
 The word list behind the `- Default 4:` test is an early warning only; item f judges what the build shows: `nexclash/figlog.py`
 follows each figure through every frame of the look's run, whatever sprite or pattern slot it uses. A fault: one shape in two

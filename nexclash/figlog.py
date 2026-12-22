@@ -83,6 +83,8 @@ class View(object):
     def __init__(self, pixels, split=None):
         s = split(pixels) if split else None
         body = {p: pixels[p] for p in s[0]} if s else pixels
+        self.line = frozenset(s[2]) if s else frozenset()       # the outline's colours, and the picture inside it
+        self.inner = art(body) if s and body else None
         n = {}
         for c in body.values():
             n[c] = n.get(c, 0) + 1
@@ -224,6 +226,20 @@ class FigureLog(object):
                 faults.append('one figure in two colours at different times: %s' % self._two(x[1], y[1]))
         return faults[:KEEP], notes[:KEEP]
 
+    def outlines(self):
+        """The outline's colour over the run (one fixed colour): the same figure, by the art inside its outline, shown with
+        another outline colour at another moment or place. -> [fault text]"""
+        seen, out = {}, []
+        for t in self.figures():
+            for f, _, at, v, _ in t.seen:
+                if v.inner is None or v.line & v.colours:      # a rim in the figure's own colour: its colours are verdict()'s
+                    continue
+                was = seen.setdefault(v.inner, (v.line, f, at))
+                if was[0] != v.line and v.inner not in out:
+                    out.append(v.inner)
+                    seen[v.inner] = was + ('%s at frame %d %s, %s at frame %d %s' % (_hx(was[0]), was[1], was[2], _hx(v.line), f, at),)
+        return ['one figure with its outline in two colours: %s' % seen[k][3] for k in out[:KEEP]]
+
     @classmethod
     def _flash(cls, a, b):
         return ('a figure that stands still changes colour: %s: the game\'s own flash (say so: `- Figure colours: game: <evidence>`), or '
@@ -288,6 +304,30 @@ def selfcheck():
     want(v([[(0, 50, 50, apart if f < 20 else near, Y if f < 20 else C)] for f in range(40)]) == (0, 1), 'one change: not a note')
     want(art(img(apart, Y)) == art({(30 - x, y): C for x, y in img(apart, Y)}) != art(img(near, Y)), 'art: mirror or colour counted')
     want(v([[(0, f, 50, ['X' * 8] * 8, (Y, C)[f // 16 % 2])] for f in range(80)]) == (0, 1), 'a plain box: not a note')
+    # the outline: one colour over the run, whatever the figure's own colours do
+    from nexclash import figsplit
+
+    def ringed(f, line, body):
+        pts = img(apart, body)
+        pts.update({p: line for p in figsplit._near(pts, figsplit.N4) if p not in pts})
+        return [(0, 30 + f, 50, (line, body), pts)]
+
+    def cut(pixels):
+        s = figsplit.split(pixels)
+        return (s.body, s.line, s.colours) if s.kind == 'outline' else None
+    lined = lambda c: {**{p: K for p in img(apart, K)}, **{(x, y): c for x in range(3, 7) for y in range(2, 9)}}     # noqa: E731
+    rim = FigureLog(cut)                                        # two types of one art, a rim in each one's own colour round a black line
+    for f in range(60):
+        c = (Y, C)[f // 30]
+        pts = lined(c)
+        pts.update({p: c for p in figsplit._near(pts, figsplit.N4) if p not in pts})
+        rim.add(f, [(0, 30 + f, 50, c, pts)])
+    want(not rim.outlines() and any(v.line for v in rim.views.values()), 'a rim in the figure\'s own colour judged as an outline: %r' % rim.outlines())
+    logs = [FigureLog(cut) for _ in range(3)]
+    for f in range(80):
+        for log, line, body in zip(logs, (K, (K, W)[f // 16 % 2], K), (Y, Y, (Y, C)[f // 16 % 2])):
+            log.add(f, ringed(f, line, body))
+    want([len(log.outlines()) for log in logs] == [0, 1, 0], 'the outline colour over the run: %r' % [log.outlines() for log in logs])
     return bad
 
 
