@@ -12,7 +12,7 @@
   },
   {
    "game": "games/pogo.md",
-   "text": "B2 2026-12-22: figures cross cube cells of blue, cyan and BRIGHT cyan paper; one surround colour (the paper under the figure's middle) failed the look (14 of 72 edge pairs blended); the surround and fill per 4 pixels in the paper of the cell under them, BRIGHT papers as their own palette entries, passed; negative control neg_cell caught.",
+   "text": "Pogo draws its moves as XOR delta images (old pose XOR new pose in one graphic), so a list keyed by graphic never sees a figure erased; each figure's own XOR layer, the sprite built from what is left, follows it exactly (157306 draws).",
    "quote": "a figure crossing cells of different paper needs the surround per cell",
    "shown_on": "simulator"
   }

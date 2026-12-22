@@ -29,7 +29,7 @@
   },
   {
    "game": "games/pogo.md",
-   "text": "Pogo draws its moves as XOR delta images (one graphic = old pose XOR new pose), so a toggle list keyed by graphic never sees a figure taken off; one XOR layer per figure (each draw XORed into its own figure's window, the sprite built from what is left) stays exact: 9980 draws verified with no difference.",
+   "text": "Pogo draws its moves as XOR delta images (old pose XOR new pose in one graphic), so a list keyed by graphic never sees a figure erased; each figure's own XOR layer, the sprite built from what is left, follows it exactly (157306 draws).",
    "quote": "follow XOR delta moves exactly, where a toggle list keyed by graphic never sees a figure taken off",
    "shown_on": "simulator"
   }

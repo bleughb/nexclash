@@ -9,14 +9,14 @@ Stage: B2 (the full verifier, bulk) 2026-12-22, beta 2 after the owner's hardwar
 
 ## Snapshot and start (0b)
 48K; PC 58 (0x003A); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 7. Plain: pogo.nex: tail at 0x5D10 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (2 bytes the game reads there, first 0x5B1D); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
-- Start-state warnings (survey): loader snapshot: a BASIC program is running (PC in ROM; its program is in memory). Handled by: the loader snapshot sits in the ROM with its BASIC program (LOAD ""SCREEN$, RANDOMIZE USR 57064, USR 65464); A1 and the build start from the USR target, B1's dry run boots from the snapshot (the only check of that start path).
+- Start-state warnings (survey): loader snapshot: a BASIC program is running (LOAD ""SCREEN$, RANDOMIZE USR 57064, USR 65464). Handled by: A1 and the build start from the USR target; B1's dry run boots from the snapshot.
 
 ## Suitability and coverage (stage 0)
 Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GATE: OK - every CALL site to the top plot routines in code that ran was reached. Open calls: none (survey/open_calls.json has no sites). Machine-played calls: 0 (all by a recording).
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
-- observed: XOR plotter 0x9330 writes 68% of pixel bytes (13 CALL sites, some text); cube/tile plotter 0x6E38 (attribute writer 0x6E77) shares pixels with figures; 0xC300 unknown plotter; screen copier 0xE0C1. Interrupts mostly off (2215 of 15001 frames accepted): pacing is the game's own code run time. 6 self-modified instruction bytes (0x9438, 0x995B, 0xA630, 0xE1E8). Clash CLEAR.
+- observed: XOR plotter 0x9330 writes 68% of pixel bytes (13 CALL sites, some text); cube plotter 0x6E38 (attribute writer 0x6E77) shares pixels with figures. Interrupts mostly off: pacing is the game's own code run time. 6 self-modified instruction bytes. Clash CLEAR.
 - inferred: The pace pass routine and the exact set of moving figures follow from the plotters but are not measured.
 - unknown: Pace pass address; UNPROVEN screen names at 0xC31B, 0xDAF3, 0xDB65, 0xDD11 never ran; the loader start path (USR 57064/65464) is not covered by the scan.
 
@@ -34,7 +34,7 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 - Effects in this game: none seen beyond the cube tops changing colour; any flash stays as the original (standing answer item a).
 - Figure outline: shape: no figure has a mask (0x9338 XOR only); 1 pixel, up / down / left / right neighbours only, one fixed colour, black (asm `OUTLINE`), as the figures are single colour; the NXC option `No figure outlines` gives the build without it
 - See-through effect: yes: every figure is XORed over the cubes (0x9338 XOR (HL)) and takes the colours of the cells it crosses: the cube tops show through the balls and the snake, and Pogo turns lighter where he crosses the BRIGHT face of a pillar (his ink over the cell's BRIGHT). The default is the standing design (fixed colours, solid bodies, outline); the NXC option `Original see-through` shows the original's own drawing with the 1-pixel outline round it: the sprites hold the outline only, and inside it the game's XOR pixels and cell colours on the ULA, which every build keeps byte for byte
-- Attribute squares: kept: the player's cells: the game writes his ink into the cells he crosses and puts the cube's colours back itself (0xA92A, his ink byte 0x5DB6); every build keeps the game's own writes, so `Original see-through` shows them and no scenery cell can be left wrong. The default build's sprite covers them: of 31437 lit pixels in his ink round him in a free run (226 samples, two lives lost) none showed past the sprite; in the recording's first 3000 frames 111 of 75090 did, in 3 samples of 534
+- Attribute squares: kept: the game writes the player's ink (0x5DB6) into the cells he crosses and puts the cube's colours back itself (0xA92A); every build keeps those writes, which `Original see-through` shows. The default build's sprite covers them: of 31437 lit pixels in his ink round him in a free run (226 samples, two lives lost) none showed; in the recording's first 3000 frames 111 of 75090, in 3 samples of 534
 - Player colour: game ink 3, bright 0: the player's ink byte 0x5DB6 holds 3 (magenta) at every frame of the recording; the default build has him dark white
 - Player figure: frame 5765, 144,40-159,59: the round figure with the legs that hops from cube to cube by the recording's keys; the plotter's caller 0x9348 draws him from (0x5DB4)
 - Unconvertible: anything the hooks cannot convert stays as the original and is listed (standing answer item d).
@@ -67,7 +67,7 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 - Pace start: 210-217:2
 - Pace keys: K:UP
 - Pace pass: 0x95D5
-- Pace pass why: 0x95D5 is the main loop after its keyboard read (0x95D0 CALL 0x028E / DEC E / RET Z, then the movers from 0x95D5; JP 0x95D0 from 0xADDA); the dry run (600 frames after the start, K:UP held): original 490 passes from frame 438. Held K:LEFT + K:FIRE leaves the loop after one pass (the RET Z), so the keys are K:UP, the recording's first move.
+- Pace pass why: 0x95D5 is the main loop after its keyboard read (0x95D0 CALL 0x028E / DEC E / RET Z). Held K:LEFT + K:FIRE leaves the loop after one pass (the RET Z), so the keys are K:UP, the recording's first move.
 
 ## Hardware
 - 2026-12-22, owner, real Next, beta 1: "Pogo has issues with sprites staying and cells not changing colours, the original game has a clever transparency effect which should be maintained, for pogo, only an outline is really needed to improve play."; "the pogo nooutline nex works very well - better than the original, BUT, pogo character loses the clever transparency efect of the lighter colored pillars"; "The sprites build was broken." (shown_on hardware). On the design: "1 taste call - the standing design is the default, but the engine needs to detect any clever transparency or see through effects. ... 2 - make this an NXC option."
