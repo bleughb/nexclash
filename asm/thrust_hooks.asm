@@ -113,6 +113,9 @@ h_shots: ENTER
         LEAVE 0x75              ; not-address: 1 - 7 - 5
 h_clear: ENTER
         call speed_in
+        ld a,(V_WAITS)
+        or a
+        call z,measure
         ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
@@ -163,6 +166,12 @@ h_drawn: ENTER
         ld d,0
         ld e,a
         add hl,de
+        ld a,(V_WAITS)
+        dec a
+        jr z,.table
+        ld e,times_free - times
+        add hl,de
+.table:
         ld e,(hl)
         inc hl
         ld d,(hl)
@@ -177,7 +186,14 @@ h_drawn: ENTER
         or a
         jr nz,.open
         add hl,de               ; and the shield
-.open:  ld (V_WANT),hl
+.open:  ld a,(V_SPD)            ; the original at a faster clock is faster
+        or a
+        jr z,.clock
+        ld b,a
+.half:  srl h
+        rr l
+        djnz .half
+.clock: ld (V_WANT),hl
         ld hl,0
         ld (V_TRY),hl
 .w:     call tick
@@ -208,6 +224,48 @@ tick:   call line
         ld (V_TRY),hl
         ld a,h
         or l
+        ret
+
+; Once, before play (the first wipe): does the screen's memory make the CPU wait here, as on a 48K? 1,536 bytes of the screen
+; copied onto themselves at 3.5 MHz from the picture's first line: 144 lines without waits, more with. V_WAITS = 1 or 2 (no
+; waits: a machine with contention off, or a faster clock). Interrupts are off for it. AF, BC, DE, HL lost
+measure: ld a,2
+        ld (V_WAITS),a
+        ld a,(V_SPD)
+        or a
+        ret nz                  ; a faster clock never waits
+        ld (V_TRY),a
+        ld (V_TRY + 1),a
+        di
+.top:   call line
+        ld a,h
+        or l
+        jr z,.go
+        ld hl,(V_TRY)
+        dec hl
+        ld (V_TRY),hl
+        ld a,h
+        or l
+        jr nz,.top
+        ei                      ; no line counter
+        ret
+.go:    nextreg 0x07,0
+        ld hl,HW_SCREEN
+        ld d,h
+        ld e,l
+        ld bc,1536              ; not-address: bytes
+        ldir
+        nextreg 0x07,3
+        call line
+        ei
+        ld a,h
+        or a
+        ret nz                  ; no line counter that counts
+        ld a,l
+        cp 152                  ; not-address: lines
+        ret c
+        ld a,1
+        ld (V_WAITS),a
         ret
 
 ; HL = the video line, read until its high bit holds still. AF, BC lost
@@ -250,8 +308,10 @@ speed_out: ld a,(V_SPD)
         ret
 
 ; lines from the copy's CALL to the end of the redraw in the original, by the way the land moves (the word at the way's
-; own number, 2-24): the mean of the recording's scrolls with the ship alone; pod and shield above
+; own number, 2-24), with the ship alone; pod and shield above. As the recording has them on a 48K, whose screen memory makes
+; the CPU wait, and the same code without waits
 times:  dw 0,654,665,677,659,689,677,677,653,653,677,677,683,683,683,683        ; not-address
+times_free: dw 0,560,561,579,560,581,580,580,558,558,580,580,587,587,587,587    ; not-address: ten lines less: the hooks of a scroll take them
 T_POD   EQU 130                 ; not-address
 T_RING  EQU 60                  ; not-address
 
@@ -607,6 +667,7 @@ V_LAST  EQU 0x3F04              ; not-address: the video line at the last look
 V_EL    EQU 0x3F06              ; not-address: lines since the scroll began
 V_TRY   EQU 0x3F08              ; not-address: looks left
 V_WANT  EQU 0x3F0A              ; not-address: lines the original takes
+V_WAITS EQU 0x3F0C              ; not-address: 1: the screen's memory makes the CPU wait, 2: not, 0: not measured yet
 
 ; ==== start-up, called once by the stub =============================================================================
         ORG 0xD000              ; not-address: the loader stub's setup origin, outside game memory

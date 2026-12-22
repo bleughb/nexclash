@@ -26,6 +26,11 @@
    "text": "run it WITH 48K contention (skoolkit CMIOSimulator): the copier is 120,243 T without and 135,305 T with measured.",
    "quote": "run it WITH 48K contention (skoolkit CMIOSimulator): the copier is 120,243 T without and 135,305 T with",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/thrust.md",
+   "text": "A scroll timed from the recording's T-states holds the 48K's waits on screen memory (160,000 T), the same code run in the simulator has none (137,000 T): a pad from one is 7 percent off on the other machine; the hook times an LDIR on the screen once and picks its table.",
+   "shown_on": "jnext"
   }
  ],
  "level": "demonstrated",

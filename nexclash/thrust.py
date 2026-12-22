@@ -216,9 +216,10 @@ class Patch:
         self.sites.append((FREE, bytes(len(self.tramp)), self.tramp))
         self.extra_banks = {}
 
-    def lines(self, m):
-        """The lines the build gives the scroll of a state (the hooks' own table, and what pod and shield add)."""
-        a = self.syms['times'] - SLOT1 + m[WAY]
+    def lines(self, m, waits=True):
+        """The lines the build gives the scroll of a state (the hooks' own tables, and what pod and shield add), on a machine
+        whose screen memory makes the CPU wait, as a 48K's does, or on one without waits."""
+        a = self.syms['times' if waits else 'times_free'] - SLOT1 + m[WAY]
         return (self.code[a] | self.code[a + 1] << 8) + (130 if m[HELD] else 0) + (0 if m[KEY] else 60)
 
     def apply(self, snap):
@@ -425,6 +426,13 @@ class Twin:
         R[:] = save
         R[25] = nx.t_last = t
 
+    def waits(self, v=None):
+        """What the hooks measured about the screen's memory (1 waits, 2 none, 0 not yet); v: set it."""
+        a = self.patch.syms['V_WAITS'] - SLOT1
+        if v is not None:
+            self.nx.page[a] = v
+        return self.nx.page[a]
+
     def load(self, mem, regs, line=None):
         """The original's state, the build's own bytes on top."""
         m, R, nx = self.mem, self.R, self.nx
@@ -603,6 +611,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 nx.nr[7] = 0
             if collect and len(states) < collect and c[names[pc]] % 400 == 5:
                 states.append((pc, h.mem[:], list(h.R)))
+            tw.waits(1)                              # the recording's times are those of a real 48K: its memory waits
             r0 = nx.now()
             if not tw.run((back,)):
                 h.fail('the hook does not come back', (names[pc],))
@@ -836,8 +845,17 @@ def unit_tests(patch, states, neg=True, cases=120):
             if not why and site in (PASS, MOVED):
                 why = pictures_ok(m)
             said('interrupt inside a hook', why)
-    for way in (2, 4, 6, 8, 10, 16, 20, 24):
-        for line in range(0, 312, 39 if neg else 156):                   # not-address: lines
+    for t_line, want in ((224, 2), (190, 1)):        # no waits; a line that is over sooner, as with waits: the hooks' own test
+        tw.waits(0)
+        nx.t_line = t_line
+        why = '; '.join(go(WIPE, _made_up(mem, 5, rnd), 0, 100))
+        nx.t_line = 224
+        said('waits of the screen memory', why or ('' if tw.waits() == want else 'found %d' % tw.waits()))
+    tw.waits(0)
+    said('waits of the screen memory', '; '.join(go(WIPE, _made_up(mem, 5, rnd), 1, 100)) or ('' if tw.waits() == 2 else 'fast clock'))
+    for way, waits in [(w, v) for v in (1, 2) for w in (2, 4, 6, 8, 10, 16, 20, 24)]:
+        for line in range(7 * waits, 312, 39 if neg else 156):           # not-address: lines
+            tw.waits(waits)
             m = _made_up(mem, 2 * way, rnd)
             m[WAY], m[WAY + 1] = way, 1
             why = '; '.join(go(SCROLL, m, 0, line))
@@ -859,7 +877,7 @@ def unit_tests(patch, states, neg=True, cases=120):
                 else:
                     why = '; '.join(compare(tw, REDRAWN, back, m, r))
                     total = waited + (nx.now() - t0) / 224
-                    want = patch.lines(m)
+                    want = patch.lines(m, waits == 1)
                     if not why and abs(total - want) > 4:
                         why = 'the scroll takes %d lines, the original %d' % (total, want)
                     if not why and nx.nr[7] & 3:
