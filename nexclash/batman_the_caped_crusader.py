@@ -777,6 +777,47 @@ def pass_event(patch, mem, R, ns, alt, shapes, c, speed=0, plot=False):
     return f, info
 
 
+FRAME_T = 70908                         # not-address: a 128K frame
+WHOLE_EVERY = 16
+
+
+def whole_event(patch, mem, R, ns, alt):
+    """From this pass's CALLS to the next one, the original and the patched game each with its own clock and the frame interrupts,
+    from one state (the general divergence check does not run 128K games): registers, R's flag bit and all memory equal.
+    -> (failures, reached?)"""
+    from .simpool import machine
+    ends = []
+    for side in 'op':
+        sim = machine(_rw(), patched_mem(patch, mem, alt) if side == 'p' else mem, list(R), side, copy=True)
+        r, m, ops = sim.registers, sim.memory, sim.opcodes
+        nm = _Nm(sim, ns, alt, patch, speed=0, t_line=228, lines=311)       # the original writes no NextReg: a plain clock and ports
+        at, n = nm.now() + FRAME_T - R[25] % FRAME_T, 0
+        while True:
+            if nm.now() >= at:
+                at += FRAME_T
+                if r[26]:
+                    if m[r[24]] == 0x76:                    # not-address: HALT
+                        r[24] = r[24] + 1 & 0xFFFF
+                    sim.accept_interrupt(r, m, 0)
+            ops[m[r[24]]]()
+            n += 1
+            if r[24] == CALLS:
+                break
+            if n > 300000 or r[24] in (OLD, FADE, MESSAGE, END):            # not-address: instruction budget; the panel ends
+                return [], False
+        ends.append((list(r), bytes(m)))
+    (ro, oa), (rp, pa) = ends
+    # R's low bits follow the time waited for the interrupt, and AF' is a scratch register each user loads first (0xA6CB, 0xA84A ...)
+    diff = [k for k in CMP + [24] if ro[k] != rp[k] and k not in (16, 17)] + [15] * bool((ro[15] ^ rp[15]) & 0x80)
+    f = [('registers differ at the next pass', diff, [ro[k] for k in diff], [rp[k] for k in diff])] if diff else []
+    sites = _sites(patch)
+    # the picture of the pass is on the screen: the figures the original draws there are the build's sprites
+    md = [a for a in _diffs(oa, pa, hwaddr.ATTR) if not 0 < (R[12] - a) & 0xFFFF <= MAX_CLEARANCE and a not in sites]
+    if md:
+        f.append(('memory differs at the next pass', len(md), ['%04X' % a for a in md[:6]]))
+    return f, True
+
+
 def source_event(patch, mem, R, ns, alt, speed=0):
     """0xA5E3 .. the jump on the direction: the same registers and memory, the graphic noted. -> failures"""
     f = []
@@ -886,7 +927,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             fl = hide_event(patch, mem, R, ns, alt, pc)
         else:
             before = ns.copy() if collect else None
+            fw = []
+            if c['pass'] % WHOLE_EVERY == 1:
+                fw, reached = whole_event(patch, mem, R, ns.copy(), alt)
+                c['passes run on to the next one'] += reached
             fl, info = pass_event(patch, mem, R, ns, alt, shapes, c, plot=c['pass'] % PLOT_EVERY == 1)
+            fl = fl + fw
             if info:
                 n = info['figs']
                 c['figures'] += n
@@ -1297,9 +1343,9 @@ def auto(a, z80, name, out, say):
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:300]))
         say('            pass time over the original: mean %d T, least %d, most %d (a pass takes three frames of 70908 T); %d drawings run by the game '
-            'itself; %d passes in a dark room; message boxes: %d sprite pixels left, %d taken away' % (
+            'itself; %d passes run on to the next one, interrupts and all; %d passes in a dark room; message boxes: %d sprite pixels left, %d taken away' % (
                 cc['pass T over the original: mean'], cc['pass T over the original: least'], cc['pass T over the original: most'],
-                cc['drawings run by the game itself'], cc['passes in a dark room'], cc['message pixels left'], cc['message pixels under the box']))
+                cc['drawings run by the game itself'], cc['passes run on to the next one'], cc['passes in a dark room'], cc['message pixels left'], cc['message pixels under the box']))
         vis = (cc['visible colour cells checked'], cc['visible colour cells holding a figure colour'], cc['visible colour cells the original paints'])
         vc = visiblecheck.report(runchecks.RUN, VIS_METHOD, vis[0], vis[1], vis[2], '' if vis[2] else VIS_ZERO)
         ok = ok and vc.get('status') != 'fail'
