@@ -1,10 +1,8 @@
 # Atic Atac (Ultimate Play The Game, 1983; 48K) - engine atic_atac (stage 2 done: built + verified in software)
 
 ## Next session
-Rework v14: v1.8 pocket colour fix landed; **Kempston Fire2 pickup** toggle added (game-RAM stub at 0xD510,
-  games/atic_atac_v14.md "Kempston Fire2 pickup") — needs selftest on reference + hardware + .nxc package.
-  Next: `selftest.py --game atic_atac` with `NEXCLASH_REWORK=atic_atac_v14`, play on the Next (keys + Kempston Fire2),
-  package .nxc.
+Rework v14: v1.8 pocket colour fix on main; the option "Kempston Fire2 pickup" added (games/atic_atac_v14.md), verified in software.
+  Next: a board test (carry keys across rooms; Kempston: Fire2 picks up and drops), then package .nxc 1.8 as 1.7 (cheats, picture, .nfo).
 Stage: 3 (prove + deliver)    State: engine complete 2026-10-26; full RZX already IDENTICAL (Results)
 Inputs: specnext/reference/atic_atac/ (snapshot, AticAtac.rzx)    Branch: claude/atic_atac (both repos)
 Start with: `python selftest.py --game atic_atac --verify --stamp` (the one full verification, ~12 min
@@ -251,6 +249,8 @@ v1.3, v1.4, v1.6 and v1.8 (pocket icons' colour): games/atic_atac_v14.md.
   slices; 19 sprites over a blank screen). Group by graphic + base line with a row mask and check the group.
 - [local: a hook remapping slot 6 / 7 before reading the IX object] read game bytes first, then remap.
 - [kb lesson.hand-assembled-hooks-and-sjasmplus: an sjasmplus syntax trap met once] `ld a,(EXPR)` is a memory read even for a constant EXPR: use an EQU.
+- [kb lesson.second-fire-button-on-kempston-game: the v14 option "Kempston Fire2 pickup"] a wrapper of a key routine is checked on every register,
+  flag and OUT, not on the byte it is there to change: the first form changed E and F unseen.
 - [local: this verifier's fork] map pages before overlaying the run's game writes.
 - [kb lesson.published-build-steps-in-engine: the published patch carried build steps outside the engine] (rework import, 2026-11-04) the v1.3 .nxc =
   engine output + the v1.0 package's Enhanced store and screen bank, carried by delta scripts; moved into

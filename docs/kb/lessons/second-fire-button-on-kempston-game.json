@@ -1,0 +1,34 @@
+{
+ "id": "lesson.second-fire-button-on-kempston-game",
+ "kind": "method",
+ "claim": "A game that reads Kempston itself can give Fire2 (port 0x1F bit 5) to a key-only action: wrap the routine that reads that key, test Fire2 only when the game's own menu has Kempston chosen, and leave registers and flags as the original's.",
+ "limit": "Only for a game with its own Kempston read; one with fixed keys takes the routes of docs/JOYSTICK.md. Bit 5 is fire 2 from documentation (the C button of a Mega Drive pad); a one-button joystick never sets it. No board test recorded.",
+ "evidence": [
+  {
+   "game": "atic_atac",
+   "text": "0x938B reads Z / Symbol Shift for pick up; a 38-byte stub in untouched game RAM (0xD510, no access in three recordings) adds Fire2 when (0x5E00) & 6 = 2. In game RAM, not the alt ROM another toggle owns: two .nxc toggles may not change the same byte. 1,536 cases equal the original with Z held; both toggles together too.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "atic_atac",
+   "text": "The first form of the stub gave the right pickup byte but changed E and F, and its unit test looked at that byte only: compare every register, flag, memory byte and OUT with the original's.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "inferred",
+ "area": "method",
+ "next_check": "A board test: Kempston chosen, Fire2 picks up and drops, Fire 1 still fires, the keyboard still works.",
+ "words": [
+  "joystick",
+  "kempston",
+  "fire 2",
+  "fire2",
+  "port 0x1F",
+  "pickup",
+  "toggle",
+  "controls"
+ ],
+ "enforced_by": [],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}
