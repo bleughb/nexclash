@@ -54,14 +54,14 @@ e_halt: halt
         push de
         push hl
         HLIB_SPEED_IN_SP
-        ld a,(SITE_LOCAL_BLANK_2)
-        ld de,(SITE_LOCAL_SET_2)
-        ld hl,SITE_LOCAL_EXPLORER_2
+        ld a,(SITE_LOCAL_BLANK_TWO)
+        ld de,(SITE_LOCAL_SET_TWO)
+        ld hl,SITE_LOCAL_EXPLORER_TWO
         ld bc,PAL2*256+0        ; hardware sprites 0 and 1, pattern slot 0: behind
         call show
-        ld a,(SITE_LOCAL_BLANK_1)
-        ld de,(SITE_LOCAL_SET_1)
-neg_e1: ld hl,SITE_LOCAL_EXPLORER_1
+        ld a,(SITE_LOCAL_BLANK_ONE)
+        ld de,(SITE_LOCAL_SET_ONE)
+neg_e1: ld hl,SITE_LOCAL_EXPLORER_ONE
         ld bc,PAL1*256+2        ; hardware sprites 2 and 3, pattern slot 2: in front
         call show
         nextreg 0x55,GAMEP5

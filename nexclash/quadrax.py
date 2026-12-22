@@ -24,13 +24,14 @@ NAME = 'quadrax'
 T = sitetable.load(NAME)
 S = T.site
 WAIT, CLEAR, DONE, QUIT = (S('local.' + n) for n in ('figures.wait', 'level.clear', 'level.done', 'quit'))
-STORES = tuple(S('local.%s.%s' % (k, n)) for k in ('rub', 'draw') for n in ('2a', '2b', '1a', '1b'))
-RECORDS = (S('local.explorer.1'), S('local.explorer.2'))
-SETOPS = (S('local.set.1'), S('local.set.2'))
-BLANKS = (S('local.blank.1'), S('local.blank.2'))
+STORES = tuple(S('local.%s.%s' % (k, n)) for k in ('rub', 'draw') for n in ('two.a', 'two.b', 'one.a', 'one.b'))
+RECORDS = (S('local.explorer.one'), S('local.explorer.two'))
+SETOPS = (S('local.set.one'), S('local.set.two'))
+BLANKS = (S('local.blank.one'), S('local.blank.two'))
 DRAWN = S('local.drawn')                             # explorer 2 (address, 32 bytes), explorer 1 the same
 SETS = tuple((n, S('local.set.' + n), k) for n, k in (('walk', 8), ('push', 8), ('lever', 17), ('climb', 16), ('door', 14),
                                                       ('spike', 8), ('lift', 14), ('lower', 13), ('teleport', 23)))
+FIRST_PIC = {a: (sum(k for _n, _a, k in SETS[:i]), k) for i, (_m, a, k) in enumerate(SETS)}      # set -> first picture, how many
 CALLER = S('local.figures.call')
 PASS = CALLER + 3
 BACK = S('local.level.back')
@@ -393,12 +394,12 @@ def _screen_diff(o, t, nx, rubbed):
     """Original screen against the build's with its sprites -> ([problems], figure ink pixels, cells, scenery kept). rubbed:
     every place an explorer has been since the level was drawn: there the original may have rubbed scenery out."""
     a, b = o[hwaddr.SCREEN:hwaddr.ATTR], t[hwaddr.SCREEN:hwaddr.ATTR]
-    got = {p for p, v in nx.pixels().items() if v[2] != 2}
-    rubbed |= got
+    shown = nx.pixels()
+    got, black = {p for p, v in shown.items() if v[2] != 2}, {p for p, v in shown.items() if v[2] == 2}
+    rubbed |= got | black                                # black: the other explorer's ink may be under it
     want, kept, bad = set(), set(), []
     if a != b:
         want, kept = _bits(a, b), _bits(b, a)
-    black = {p for p, v in nx.pixels().items() if v[2] == 2}
     lost = want - got - black                            # under the other explorer's outline: hidden by design
     if lost:
         bad.append(('a figure pixel of the original has no sprite pixel', len(lost), sorted(lost)[:3]))
@@ -437,7 +438,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pics=None):
     INTER, FIRSTS = set(INTERIORS), set(SEQUELS) | set(SEQUELS.values())
     WATCH = STOPS | INTER | FIRSTS | {CLEAR}
     ran = collections.Counter()
-    states = []
+    states, seen = [], set()
 
     class H:
         def __init__(h):
@@ -473,8 +474,25 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pics=None):
                 h.fail('jump into a patched instruction', (hex(pc),))
             if pc == CLEAR and h.tw is None:             # the first level drawn: the build starts here, equal to the original
                 h.tw = Twin(patch, h.mem, h.R, pics if pics is not None else graphics(h.mem.__getitem__))
-            if pc in STOPS and h.tw is not None:
+            if pc == PASS and h.tw is None:
+                h.join()
+            elif pc in STOPS and h.tw is not None:
                 h.step(pc)
+
+        def join(h):
+            """A recording that starts inside a level: the build from here, the explorers taken off its screen as the original
+            would do it before the next picture."""
+            h.tw = Twin(patch, h.mem, h.R, pics if pics is not None else graphics(h.mem.__getitem__))
+            m, h.rubbed = h.tw.mem, set()
+            for d in (DRAWN, DRAWN + 34):
+                a = m[d] | m[d + 1] << 8
+                for i in range(16):
+                    for k in (0, 1):
+                        m[a + k] &= ~m[d + 2 + 2 * i + k] & 0xFF
+                    y = ((a >> 5 & 0xC0) | (a >> 8 & 7) | (a >> 2 & 0x38)) + 1
+                    h.rubbed |= {((a & 31) * 8 + x, y - 1) for x in range(16)}
+                    a = hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | a & 31
+            c['joined inside a level'] += 1
 
         def step(h, pc):
             tw, nx = h.tw, h.tw.nx
@@ -518,6 +536,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pics=None):
                 for k in (0, 1):
                     if h.mem[BLANKS[k]]:
                         c['blanked by the game: explorer %d' % (k + 1)] += 1
+                    adr = h.mem[SETOPS[k]] | h.mem[SETOPS[k] + 1] << 8
+                    if adr in FIRST_PIC and h.mem[RECORDS[k] + 2] & 127 < FIRST_PIC[adr][1]:
+                        seen.add(FIRST_PIC[adr][0] + (h.mem[RECORDS[k] + 2] & 127))
+                    else:
+                        h.fail('a picture outside the sets', (hex(adr), h.mem[RECORDS[k] + 2]))
+                c['pictures of the 121 shown'] = len(seen)
                 if collect and len(states) < collect and c['passes'] % 60 == 30:
                     states.append((list(h.R), list(h.mem)))
             else:
@@ -528,9 +552,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pics=None):
 
     c['frames'] = play_rzx(rzx_path, H(), stop=stop)
     for a, first in SEQUELS.items():
-        if not 0 <= ran[first] - ran[a] <= 1:
+        if abs(ran[first] - ran[a]) > 1:              # the replay may start or stop inside a site
             c['jump into a patched instruction!'] += 1
             ex['jump into a patched instruction'].append((hex(a), ran[a], ran[first]))
+    ex['pictures'] = sorted(seen)
     return (c, dict(ex), states) if collect else (c, dict(ex))
 
 
@@ -556,7 +581,7 @@ def _load(tw, mem, regs, patch, patched):
     tw.R[25] = tw.nx.t_last = t
 
 
-STONES = (S('local.stone.1'), S('local.stone.2'))
+STONES = (S('local.stone.one'), S('local.stone.two'))
 
 
 def unit_tests(patch, states, neg=True, pics=None):
@@ -587,7 +612,6 @@ def unit_tests(patch, states, neg=True, pics=None):
             tw.mem[BLANKS[k]] = flash[k]
         tw.nx.set_speed(speed)
         tw.nx.events.clear()
-        tw.nx.c.clear()
     ink_of = lambda nx, first: {p for p, v in nx.items() if v[0] in (first, first + 1) and v[2] != 2}
     for case in range(2 * total + 24):
         p1, p2 = case % total, (case * 7 + 3) % total
@@ -620,11 +644,17 @@ def unit_tests(patch, states, neg=True, pics=None):
                 why = 'the build draws on the screen'
             elif (t.R[15] - o.R[15]) & 0x7F not in (0, 4):   # the HALT is met 17 T later: 4 of its turns fewer, given back
                 why = 'R %d' % ((t.R[15] - o.R[15]) & 0x7F)
-            elif t.nx.c['upload into a shown pattern!'] and case < 0:
-                why = 'upload'
         result('explorers', why)
         if case % 20:
             continue
+        put(t, a, b, flash, speed)
+        t.mem[hwaddr.SCREEN:hwaddr.ATTR] = [0xFF] * hwaddr.SCREEN_SIZE
+        for d in (DRAWN, DRAWN + 34):
+            t.mem[d + 2:d + 34] = [0xFF] * 32
+        done = t.run({PASS}, 200000) == PASS
+        result('scenery under the explorers kept', '' if done and set(t.mem[hwaddr.SCREEN:hwaddr.ATTR]) == {0xFF} else 'rubbed out')
+        put(t, a, b, flash, speed)
+        t.run({PASS}, 200000)
         for label, at, end in (('new level', CLEAR, CLEAR + 3), ('level done', DONE, None), ('to the menu', QUIT, None)):
             save = [(tw, tw.mem[:], list(tw.R)) for tw in (o, t)]
             t.nx.set_speed(speed)
@@ -773,7 +803,8 @@ def auto(a, z80, name, out, say):
             if not k.endswith('!') and k not in ('frames', 'passes', 'figure pixels compared', 'levels drawn'):
                 say('            %s: %d' % (k, c[k]))
         for k, v in ex.items():
-            say('            %s: %s' % (k, str(v)[:300]))
+            if k != 'pictures':
+                say('            %s: %s' % (k, str(v)[:300]))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
 

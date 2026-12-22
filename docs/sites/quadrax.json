@@ -33,56 +33,56 @@
    "note": "EI / HALT / DI, then LD A,(IX+2). Patched: CALL e_fig, the same wait, then the sprites"
   },
   {
-   "name": "local.rub.2a",
+   "name": "local.rub.two.a",
    "addr": "0xF827",
    "bytes": "772cdd7e",
    "mask": "ffffffff",
    "note": "rub-out, explorer 2, first byte: LD (HL),A. Patched: CP (HL), same time and access, nothing written"
   },
   {
-   "name": "local.rub.2b",
+   "name": "local.rub.two.b",
    "addr": "0xF82E",
    "bytes": "772d3e00",
    "mask": "ffffffff",
    "note": "rub-out, explorer 2, second byte: LD (HL),A. Patched: CP (HL), same time and access, nothing written"
   },
   {
-   "name": "local.rub.1a",
+   "name": "local.rub.one.a",
    "addr": "0xF865",
    "bytes": "772cdd7e",
    "mask": "ffffffff",
    "note": "rub-out, explorer 1, first byte: LD (HL),A. Patched: CP (HL), same time and access, nothing written"
   },
   {
-   "name": "local.rub.1b",
+   "name": "local.rub.one.b",
    "addr": "0xF86C",
    "bytes": "772d3e00",
    "mask": "ffffffff",
    "note": "rub-out, explorer 1, second byte: LD (HL),A. Patched: CP (HL), same time and access, nothing written"
   },
   {
-   "name": "local.draw.2a",
+   "name": "local.draw.two.a",
    "addr": "0xF8CF",
    "bytes": "772c1a13",
    "mask": "ffffffff",
    "note": "draw, explorer 2, first byte: LD (HL),A. Patched: CP (HL), same time and access, nothing written"
   },
   {
-   "name": "local.draw.2b",
+   "name": "local.draw.two.b",
    "addr": "0xF8D4",
    "bytes": "772d247c",
    "mask": "ffffffff",
    "note": "draw, explorer 2, second byte: LD (HL),A. Patched: CP (HL), same time and access, nothing written"
   },
   {
-   "name": "local.draw.1a",
+   "name": "local.draw.one.a",
    "addr": "0xF8E9",
    "bytes": "772c1a13",
    "mask": "ffffffff",
    "note": "draw, explorer 1, first byte: LD (HL),A. Patched: CP (HL), same time and access, nothing written"
   },
   {
-   "name": "local.draw.1b",
+   "name": "local.draw.one.b",
    "addr": "0xF8EE",
    "bytes": "772d247c",
    "mask": "ffffffff",
@@ -138,37 +138,37 @@
    "note": "mirrors a picture set in place when the direction changes (the bit table at 0x5B00); unpatched"
   },
   {
-   "name": "local.explorer.1",
+   "name": "local.explorer.one",
    "kind": "value",
    "value": "0xFA3A",
    "note": "record: +0 x, +1 y in pixels, +2 frame, bit 7 the direction"
   },
   {
-   "name": "local.explorer.2",
+   "name": "local.explorer.two",
    "kind": "value",
    "value": "0xFA57",
    "note": "the second explorer, the same"
   },
   {
-   "name": "local.set.1",
+   "name": "local.set.one",
    "kind": "value",
    "value": "0xF7E8",
    "note": "operand of LD HL,nn at 0xF7E7: the picture set explorer 1 uses this pass"
   },
   {
-   "name": "local.set.2",
+   "name": "local.set.two",
    "kind": "value",
    "value": "0xF802",
    "note": "operand of LD HL,nn at 0xF801: explorer 2"
   },
   {
-   "name": "local.blank.1",
+   "name": "local.blank.one",
    "kind": "value",
    "value": "0x5CCE",
    "note": "the byte the game puts at 0xF9B2 for explorer 1: 0 (NOP) or 0xAF (XOR A: picture blanked, every second pass after he is chosen)"
   },
   {
-   "name": "local.blank.2",
+   "name": "local.blank.two",
    "kind": "value",
    "value": "0x5CCF",
    "note": "the same for explorer 2"
@@ -180,13 +180,13 @@
    "note": "what is on the screen: explorer 2 address and 32 picture bytes, then explorer 1 the same"
   },
   {
-   "name": "local.stone.1",
+   "name": "local.stone.one",
    "kind": "value",
    "value": "0xF86F",
    "note": "1 while explorer 1 pushes a stone (operand)"
   },
   {
-   "name": "local.stone.2",
+   "name": "local.stone.two",
    "kind": "value",
    "value": "0xF831",
    "note": "the same for explorer 2"
