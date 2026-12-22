@@ -2,7 +2,7 @@
  "id": "lesson.look-moment-out-of-step-own-screen",
  "kind": "pitfall",
  "claim": "After a game-flow shift, pass-count look moments fall out of step: a sprite where the original shows no figure is no left-over when the build's own screen has its game's figure ink under it. A stale sprite has none.",
- "limit": "Needs a build that still draws its figures on the ULA under the sprites; one that skips that drawing is judged against the original as before.",
+ "limit": "Needs a build that still draws its figures on the ULA under the sprites. The share counts the figure's ink pixels only; paper pixels over the build's ink count against it (whole-tile opaque sprites).",
  "evidence": [
   {
    "game": "notes",
@@ -24,7 +24,9 @@
   "left behind",
   "timing",
   "random",
-  "out of step"
+  "out of step",
+  "opaque",
+  "ink pixels"
  ],
  "enforced_by": [
   "tools/bulkmode.py"
