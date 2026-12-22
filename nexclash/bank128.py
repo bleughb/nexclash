@@ -140,15 +140,17 @@ def expected_bank(table):
 # --- the screen-bank double buffer -------------------------------------------------------------------------------------
 class PagingTracker:
     """simrun hooks for a 128K run: 7FFD writes (value, PC of the OUT, frame), the screen shown at each frame end, the
-    screen bytes written to banks 5 and 7. 48K: inert."""
+    screen bytes written to banks 5 and 7. 48K: inert, a 48K recording after a 128K one in the same pass too."""
 
     def __init__(self):
         self.writes, self.shown, self.scr = [], collections.Counter(), collections.Counter()
         self.flip_frames, self.flip_sites, self.frame, self.last, self.mem = set(), collections.Counter(), 0, None, None
+        self.live = False                         # the run being watched now has 128K memory (mem: one of them had)
 
     def on_sim(self, sim):
         mem = sim.memory
-        if not hasattr(mem, 'out7ffd'):
+        self.live = hasattr(mem, 'out7ffd')
+        if not self.live:
             return
         self.mem, R, orig = mem, sim.registers, mem.out7ffd
         if self.last is None:
@@ -165,7 +167,7 @@ class PagingTracker:
         mem.out7ffd = out
 
     def on_write(self, a, v, pc, mem):
-        if self.mem is None:
+        if not self.live:
             return
         if 0x4000 <= a < 0x4000 + SCREEN:
             self.scr[5] += 1
@@ -176,7 +178,7 @@ class PagingTracker:
 
     def on_frame(self, n):
         self.frame = n
-        if self.mem is not None:
+        if self.live:
             self.shown[7 if self.mem.o7ffd & 8 else 5] += 1
 
 
@@ -307,6 +309,18 @@ def selfcheck():
             t.on_write(0x4010, 1, 0x8000, m)
             t.on_frame(f)
         return screen_kind(t), m
+    # two recordings in one pass, a 128K one and then a 48K one (its memory has no 7FFD): the second counts nothing, and no crash
+    t = PagingTracker()
+    t.on_sim(type('Sim', (), {'memory': Memory([[0] * 0x4000 for _ in range(8)], 0x10), 'registers': [0] * 28})())
+    t.on_frame(1)
+    before = screen_kind(t)
+    flat = type('L', (), {'__getitem__': lambda s, a: 0})()
+    t.on_sim(type('Sim', (), {'memory': flat, 'registers': [0] * 28})())
+    t.on_write(0xC010, 1, 0x8000, flat)
+    t.on_write(0x4010, 1, 0x8000, flat)
+    t.on_frame(2)
+    if screen_kind(t) != before or before['kind'] != 'normal':
+        bad.append('bank128: a 48K recording after a 128K one: %r, before it %r' % (screen_kind(t), before))
     k, m = run([0x17, 0x1D] * 4)
     if k['kind'] != 'double' or k['sites'] != [0x8000] or k['writes'].get(7, 0) < 4 or k['writes'].get(5, 0) < 4:
         bad.append('bank128: a screen-bank double buffer not seen: %r' % k)

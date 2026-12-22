@@ -1028,7 +1028,7 @@ def tile_layer_maps(pt, routines, mem, js, top=2):
 def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False,
            plain=True, preview=True, whole=False):
     from skoolkit.snapshot import Snapshot, SnapshotError
-    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred, surveyclash, codescan
+    from . import snapinfo, memscan, isrinfo, preview as P, build as B, z80tonex as zt, nextboot, surveypred, surveyclash, codescan, recproof
     from .simrun import run
     from .identify import identify
     from .engines import find
@@ -1189,6 +1189,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     # stay the game's), and the code the recording ran (the approved routines it never ran)
     js['interrupt_modes'] = [{'im': m, 'i': i, 'count': c} for (m, i), c in sorted(it.modes.items(), key=str)]
     js['executed'] = exec_ranges(sc.flags, memscan.EXEC)
+    js['written_code'] = recproof.written_ranges(sc.flags, js['executed'], memscan.WRITE)    # the game's own writes into its code
     js['clash'] =dict(ct.numbers(), word=surveyclash.word(ct.numbers()))
     js['measured'] = surveypred.counts(mt, it, n, len(rz), rz and all(f <= (stop or frames or f) for f in rec_frames))
     js['predicates'] = surveypred.measure(js['measured'])

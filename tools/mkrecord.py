@@ -1,5 +1,5 @@
 """mkrecord.py SPEC.json REFERENCE_DIR [--stamp] [--views] [--played-by machine|unconfirmed]: write a new game's evidence record in
-one go. `mkrecord.py --example [SLUG]` prints a complete SPEC to copy and fill (EXAMPLE below). --played-by labels every recording of the spec (absent = human; nexclash/records.py grade).
+one go. `mkrecord.py --example [SLUG]` prints a complete SPEC to copy and fill (EXAMPLE below). --played-by labels every recording of the spec (absent = human, but `unconfirmed` for one the toolkit's own recorder wrote; nexclash/records.py grade).
 The generated views (STATUS.md, docs/VERIFICATION.md, docs/profiles/verified.json) are left alone, as a trial must not
 change them (stage B2): --views regenerates them after the final record. Stale views never stop the rebuild here; selftest
 fails on them until `python -m nexclash.records views` runs (after mkrecord). A failed rebuild puts the previous record back
@@ -90,6 +90,22 @@ def stage(spec, ref):
         recs.append({'name': n + '.pok', 'md5': md5(os.path.join(d, n + '.pok')), 'path': '%s/%s.pok' % (n, n),
                      'note': spec['pok'][1]})
     return snap, recs
+
+
+def credit(recs, folder, prior):
+    """Nobody said who played (no --played-by): a recording this toolkit's own recorder wrote is never a person's by default. It
+    is labelled `unconfirmed`, unless the record had it already (same MD5: its label, or none, stays). -> the names labelled"""
+    sys.path.insert(0, ROOT)
+    from nexclash.rzx import creator
+    had = {x.get('md5'): x for x in ((prior or {}).get('inputs') or {}).get('recordings') or []}
+    out = []
+    for x in recs:
+        if x['md5'] in had:
+            x.update({k: had[x['md5']][k] for k in ('played_by', 'machine_run') if k in had[x['md5']]})
+        elif x['name'].lower().endswith('.rzx') and creator(os.path.join(folder, x['name'])) == 'nexclash':
+            x['played_by'] = 'unconfirmed'
+            out.append(x['name'])
+    return out
 
 
 def record(spec, snap, recs):
@@ -196,6 +212,11 @@ def main(argv, run=subprocess.run):
         prior = json.loads(before) if before else None
     except ValueError:
         prior = None
+    if '--played-by' not in argv:
+        new = credit(recs, os.path.join(ref, spec['name']), prior)
+        if new:
+            print('NOTE: %s written by the toolkit\'s recorder and nobody said who played: labelled `unconfirmed` '
+                  '(--played-by human | machine says it)' % ', '.join(new))
     sys.path[:0] = [x for x in (ROOT, os.path.dirname(os.path.abspath(__file__))) if x not in sys.path]
     import marks
     rec = carry(prior, record(spec, snap, recs))    # before the rebuild: a carried `pin` or `rework` can change the build
