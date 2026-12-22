@@ -32,6 +32,12 @@
    "text": "A game whose cycle already runs past its 5-frame wait (busy 357722 T a pass against 349440) loses passes to any added hook time: solid planes took Z-held pace from 291 to 290 of 293; skipping empty pattern bytes did not move it.",
    "quote": "the cycle already runs past its 5-frame wait",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/la_corona_encantada.md",
+   "text": "Pace 1.00 in play, but a talking scene with its own loop, a pass on the edge of one frame, took 291 frames against 255: time every loop that calls the hooked plotter, not the main one only.",
+   "quote": "Its own loop (0x9247, HALT inside) does a pass in one or two frames",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
