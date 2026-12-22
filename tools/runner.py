@@ -921,6 +921,7 @@ def _a0_rzx_code(ctx, executed=None, written=()):
         except (OSError, ValueError):
             return 'no survey.json to say which bytes are code: the survey step first'
     from nexclash import recproof
+    written = list(written) + ((run.get('rzx_proof') or {}).get('written') or [])       # by the game before a cut recording starts
     diff, own = recproof.code_diff(run['snapshot'], run.get('rzx'), clean, executed, written) or ([], [])
     if _is_tape(clean) and run.get('rzx') and os.path.isfile(run['rzx']):
         n = recproof.tape_laid(run['snapshot'], clean)
@@ -2192,7 +2193,7 @@ FILE_EXTS = ('.z80', '.sna', '.szx', '.tap', '.tzx', '.pzx', '.csw', '.sp', '.sl
              '.opd', '.mdr', '.zip', '.gz')
 CONTENT_REASON = re.compile(r'(?i)\b(?:chunks?|bytes?|blocks?|md5|sha-?\d*|crc\d*|code|ram|loads?)\b')
 REC_PROOF_STEP = ('a person\'s recording holds the file to process, by content (`%s -m nexclash.recproof FILE RECORDING`: 256-byte chunks '
-                  'of the file in the recording\'s start RAM); not proved: the recording is dropped, the machine plays the file to '
+                  'of the file in the recording\'s RAM, and the code it runs); not proved: the recording is dropped, the machine plays the file to '
                   'process, and the notes say why (`- %s:`)' % (PY, DROP_KEY))
 
 
@@ -2282,9 +2283,9 @@ def other_file_line(clean, rzx, snapshot, ran=None):
         return ('THE RECORDING PROVES ANOTHER FILE beside it, %s (%d/%d chunks): take that file, not the machine: %s'
                 % (os.path.basename(p), pr['hit'], pr['total'], take % ('"%s"' % p, '"%s"' % (snapshot if own else p), rzx)))
     return ('No other file beside it is proved. Before the machine plays, look in the game\'s own folder (where the file to process came '
-            'from) for the file the recording does hold: `%s -m nexclash.recproof FILE "%s"` on each (a packed tape proves nothing by its '
-            'blocks: load it first, `%s -m nexclash.tape2snap TAPE -o FILE.z80`). One is proved: take it, %s'
-            % (PY, rzx, PY, take % ('FILE', '"%s"' % snapshot if own else 'FILE', rzx)))
+            'from) for the file the recording does hold: `%s -m nexclash.recproof FILE "%s"` on each (a packed tape is loaded for '
+            'it). One is proved: take it, %s'
+            % (PY, rzx, take % ('FILE', '"%s"' % snapshot if own else 'FILE', rzx)))
 
 
 def drop_recording(ctx, why, ran=None):
@@ -2348,6 +2349,11 @@ def _a0_recording(ctx):
             pr = recproof.prove(path, rzx)
         except (OSError, ValueError, IndexError, KeyError) as e:
             pr = {'hit': 0, 'total': 0, 'ratio': 0.0, 'ok': False, 'line': 'the recording or the file to process cannot be read (%s)' % e}
+        if pr['ok'] and (pr['segment'] or pr['frame'] or pr['parts'] > 1):      # the file is held from there on: that part is the recording to use
+            whole, rzx = rzx, recproof.part(rzx, os.path.join(ctx['rundir'], 'recording_part.rzx'), pr['segment'], pr['frame'])
+            run.update(rzx=rzx, rzx_whole=whole, snapshot=recproof.start_file(rzx, ctx['rundir']))
+            pr['line'] += '; used from there: %s (of %s)' % (os.path.basename(rzx), os.path.basename(whole))
+            key[3:] = [os.path.abspath(rzx), os.path.getsize(rzx), int(os.path.getmtime(rzx))]
         pr['key'] = key
         run['rzx_proof'] = pr
         save(ctx['rundir'], run)
@@ -2356,12 +2362,12 @@ def _a0_recording(ctx):
     ctx.setdefault('report', []).append(line)
     if not pr['ok']:
         drop_recording(ctx, 'the recording %s is not proved by content: %s' % (os.path.basename(rzx), pr['line']))
-    elif run.get('mode') == 'bulk' and not _note_line(_notes(ctx) or '', 'Snapshot code'):
+    elif not _note_line(_notes(ctx) or '', 'Snapshot code'):          # single mode too: another build's recording surveys another program
         if pr.get('code_of') != run['snapshot']:                      # another edition can share most chunks: its code is compared before the survey
             print('A0: the recording\'s first %d frames against the code of the file to process (under a minute) ...' % recproof.PROBE_FRAMES)
             sys.stdout.flush()
             try:
-                pr['code'] = recproof.probe(run['snapshot'], rzx, path)
+                pr['code'] = recproof.probe(run['snapshot'], rzx, path, written=pr.get('written') or ())
             except Exception as e:      # noqa: BLE001 - an early look only: the survey's comparison still decides
                 pr['code'] = None
                 print('A0: the early comparison could not run (%s)' % str(e)[:200])
@@ -6921,6 +6927,7 @@ def selfcheck_trials():
              'A0 snapshot from a recording, code against the clean dump: %r %r %r' % (d1, d2, d3))
         # A0 recording proof (nexclash/recproof.py): a person's recording is kept only when it holds the file to process
         import random
+        from nexclash import recproof
         rnd = random.Random(5)
         game = bytearray(0xC000)
         game[0x1B00:] = bytes(rnd.randrange(256) for _ in range(0xC000 - 0x1B00))
@@ -6966,6 +6973,16 @@ def selfcheck_trials():
             cf['run']['rzx_proof'] = {'ok': True, 'line': 'forged', 'key': ['stale']}
             a0(cf)
             f_ok = routed(cf)
+            both = os.path.join(t, 'both.rzx')                         # (3a) its second part holds the file: used from there on
+            rzxmod.write_rzx(both, [(open(z_, 'rb').read(), [(100, [])]) for z_ in (os_, gs)])
+            cm = a0ctx(both, os_, gf)
+            m_argv = argvs(cm)
+            m_line = cm['run']['rzx_proof']['line']
+            argvs(cm)
+            m_ok = ((cm['run']['rzx'] or '').endswith('recording_part.rzx') and cm['run']['rzx_whole'] == both and rzxmod.frame_count(cm['run']['rzx']) == 1
+                    and recproof.snapshot_ram(cm['run']['snapshot']) == recproof.snapshot_ram(gs) and 'segment 2 of 2' in m_line
+                    and cm['run']['rzx_proof']['line'] == m_line
+                    and any('nexclash.survey ' + cm['run']['snapshot'] + ' --rzx ' + cm['run']['rzx'] in v for v in m_argv))
             cw = a0ctx(r_bad, os_, gf)                                 # (3b) negative: the selftest's detector catches a wrongly kept one
             cw['run']['rzx_proof'] = {'ok': True, 'line': 'wrongly kept', 'key': None}
             real = _a0_recording
@@ -6991,7 +7008,6 @@ def selfcheck_trials():
             s_far = _a0_file(sub)[0]
         # another edition is dropped before the survey, once with the file the recording does hold named; a self-writing game is kept
         with contextlib.redirect_stdout(io.StringIO()):
-            from nexclash import recproof
             frames_, recproof.RUN_FRAMES = recproof.RUN_FRAMES, 120
             pl = os.path.join(t, 'planted')
             os.makedirs(pl)
@@ -7000,6 +7016,9 @@ def selfcheck_trials():
             e_steps = a0(ce)
             e_msg = e_steps[-1].fn(ce)
             e_ok = not [s_ for s_ in e_steps if s_.argv] and ce['run']['rzx'] is None
+            es = a0ctx(files['rzx'], files['start'], files['edition'], mode='single')
+            a0(es)
+            e_ok = e_ok and es['run']['rzx'] is None                   # single mode: the same
             e_next = any('discover record ' in v for v in argvs(ce))   # the next check goes on, on the machine
             os.makedirs(os.path.join(pl, 'alone'))
             cn = a0ctx(files['rzx'], files['start'], shutil.copy(files['edition'], os.path.join(pl, 'alone')))
@@ -7022,6 +7041,7 @@ def selfcheck_trials():
              'A0 recording proof: the recording of the file to process was not kept: %r' % ck['run'].get('rzx_proof'))
         want(d_ok and 'NOT proved' in cd['run']['rzx_dropped'][0]['why'], 'A0 recording proof: another release\'s recording was not dropped '
              'or the route did not switch: %r' % cd['run'])
+        want(m_ok, 'A0 recording proof: a recording whose second part holds the file was not used from there: %r' % cm['run'])
         want(f_ok, 'A0 recording proof: a forged proof in RUN.json kept another release\'s recording')
         want(w_caught, 'A0 recording proof (negative): a wrongly kept recording was not caught by the check')
         want(c_ok and s_msg and 'Snapshot code' in s_msg and cs_['run']['rzx'], 'A0 recording proof: code differs in bulk: %r; single: %r' % (c_msg, s_msg))

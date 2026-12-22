@@ -253,8 +253,9 @@ RULES BEHIND.
 - A snapshot that is the recording's own start state may carry its author's patch (a trainer or POKE): give a clean dump
   (`init`/`check --clean FILE`) and A0 lists the code bytes that differ; a `- Snapshot code:` notes line answers it.
 - Recording proof: a person's recording is used only when it holds the file to process (`--clean`): `nexclash.recproof`
-  finds the file's 256-byte chunks in the recording's start RAM (64, or half a small file's). Not proved, or in bulk its
-  code differs (another edition: seen before the survey; bytes the game writes itself never count) with no `- Snapshot
+  finds the file's 256-byte chunks in the recording's start RAM (64, or half a small file's); a tape also as it loads, a
+  recording also from a later part or once its game has unpacked (then used from there). Not proved, or its
+  code is another edition's (seen before the survey), or in bulk differs at all (bytes the game writes itself never count) with no `- Snapshot
   code:` line: A0 drops it (`- Recording dropped:`) and names the file the recording does prove, to take first; none: the
   machine plays. Never a question. A named file that is absent: `- File to process: <file>: <content reason>`.
 

@@ -664,10 +664,32 @@ def survey_targets(survey_dir):
     return out, args[0]
 
 
+def extract_z80(path, out, index=0):
+    """rzx.extract() into a real .z80, whatever the recording holds (an SZX or SNA block is converted): SkoolKit picks the reader by
+    the file's extension, so another format's bytes under a .z80 name do not load. -> out."""
+    import shutil, tempfile
+    from types import SimpleNamespace
+    from skoolkit.simulator import Simulator
+    from skoolkit.simutils import from_snapshot, get_state
+    from skoolkit.snapshot import Snapshot, write_snapshot
+    from .rzx import extract
+    with tempfile.TemporaryDirectory() as td:
+        got, ext = extract(path, os.path.join(td, 'start'), index)
+        if ext == 'z80':
+            shutil.copyfile(got, out)
+            return out
+        os.rename(got, got + '.' + ext)
+        s = Snapshot.get(got + '.' + ext)
+        sim = from_snapshot(Simulator, s)
+        sim.set_tracer(SimpleNamespace(border=s.border, outfe=s.border, ay=s.ay or [0] * 16, outfffd=s.outfffd or 0))
+        write_snapshot(out, *get_state(sim))
+    return out
+
+
 def human_starts(rzx_path, targets, stop, work, log=_say):
     """States of a person's recording to search from: per target, the last surveyed frame where code within NEAR bytes
     of it ran, and the last surveyed frame. -> [(snapshot path, label)]"""
-    from .rzx import trace, cut, extract, frame_count
+    from .rzx import trace, cut, frame_count
     near = set()
     for t in targets:
         near |= set(range(max(RAMLO, t - NEAR), min(0x10000, t + NEAR)))
@@ -691,7 +713,7 @@ def human_starts(rzx_path, targets, stop, work, log=_say):
     for f in sorted(set(at)):
         cz = os.path.join(work, '%s_at%d.rzx' % (os.path.splitext(os.path.basename(rzx_path))[0], f))
         cut(rzx_path, f, 1, cz)
-        z, _ = extract(cz, os.path.splitext(cz)[0] + '.z80')
+        z = extract_z80(cz, os.path.splitext(cz)[0] + '.z80')
         out.append((z, '%s frame %d' % (os.path.basename(rzx_path), f)))
     return out
 
@@ -870,6 +892,7 @@ def selfcheck():
     """Made-up bytes only (search.GAME: walking right enters rooms, room N runs the RET at 0xA000 + 32 N + 31).
     -> failures
     - aimed at room 5's address, the search reaches it; the written recording replayed runs it (reached_in);
+    - the start states taken from a recording that embeds an SZX load as the .z80 files they are named;
     - an address no code runs (0xB000) stays unreached; the report says what was tried;
     - a prompt in a made-up font in RAM ("PRESS K TO CONTINUE") gives the press K, a page with QUIT gives none."""
     import tempfile, shutil
@@ -886,6 +909,24 @@ def selfcheck():
             mem[i - 0x4000] = 0xC9 if i % 32 == 31 else 0
         z = os.path.join(t, 'game.z80')
         write_snapshot(z, mem, ('pc=32768', 'sp=65000'), (), '48K')
+        spin = [k * 7 & 0xFF for k in range(0x4000)] + [0x18, 0xFE] + [0] * 0x7FFE
+        write_snapshot(os.path.join(t, 's.szx'), spin, ('pc=32768', 'sp=65000', 'bc=4660', 'i=9'), ('iff=0', 'im=2', 'border=3'), '48K')
+        with open(os.path.join(t, 's.szx'), 'rb') as f:
+            body = f.read()
+        frames = b'\x64\0\0\0' * 6                                   # six frames of 100 fetches, no port read
+        with open(os.path.join(t, 's.rzx'), 'wb') as f:
+            f.write(b'RZX!\0\x0d' + bytes(4) + b'\x30' + (17 + len(body)).to_bytes(4, 'little') + bytes(4) + b'szx\0' + len(body).to_bytes(4, 'little')
+                    + body + b'\x80' + (18 + len(frames)).to_bytes(4, 'little') + (6).to_bytes(4, 'little') + bytes(9) + frames)
+        try:
+            from skoolkit.snapshot import Snapshot
+            s = Snapshot.get(extract_z80(os.path.join(t, 's.rzx'), os.path.join(t, 's_out.z80')))
+            if list(s.ram(-1)) != spin or (s.pc, s.sp, s.bc, s.i, s.iff1, s.im, s.border) != (32768, 65000, 4660, 9, 0, 2, 3):
+                bad.append('an SZX start state is not the same machine state as a .z80')
+            got = [Snapshot.get(p).pc for p, _ in human_starts(os.path.join(t, 's.rzx'), [0x8000], None, t, log=lambda m: None)]
+        except Exception as e:      # noqa: BLE001 - what the caller would meet
+            got = repr(e)
+        if not got or set(got) != {0x8000}:
+            bad.append('starts from a recording with an SZX: %s' % got)
         far, never = 0xA000 + 32 * 5 + 31, 0xB000
         r = DiscoverRecorder(z, 1, log=None, targets={far, never})
         r.m.cov = r.cov
