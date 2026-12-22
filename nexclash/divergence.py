@@ -68,6 +68,7 @@ REGS = tuple(range(0, 13)) + tuple(range(14, 25)) + (26, 27)   # A F B C D E H L
 NAMES = {0: 'A', 1: 'F', 2: 'B', 3: 'C', 4: 'D', 5: 'E', 6: 'H', 7: 'L', 8: 'IXh', 9: 'IXl', 10: 'IYh', 11: 'IYl', 12: 'SP',
          14: 'I', 15: 'R', 16: "A'", 17: "F'", 18: "B'", 19: "C'", 20: "D'", 21: "E'", 22: "H'", 23: "L'", 24: 'PC',
          26: 'IFF', 27: 'IM'}
+JUMPS = frozenset([0xC3, 0xCD] + list(range(0xC2, 0x100, 8)) + list(range(0xC4, 0x100, 8)))    # JP nn, CALL nn, JP / CALL cc,nn
 BLOCK_MOVES = (0xA0, 0xA8, 0xB0, 0xB8)    # LDI LDD LDIR LDDR (after ED)
 DEAD_STACK = 128             # bytes below SP not compared: dead stack, where hooks push and pop
 STALL = 100                   # frames over the original's window (and 4 x it) before the build is said not to reach the pass
@@ -253,9 +254,14 @@ class Trace:
     def __init__(self, replay=None):
         self.ints, self.ports, self.exits, self.reads, self.writer = [], [], {}, [], {}
         self.hits, self.unknown, self.n, self.replay = {}, [], 0, replay
+        self.sites = {}                              # executions of the build's own bytes in game memory, by address
         self.pc, self.hook, self.block, self.last, self.own = 0, None, False, None, None
         self.deferred, self.approx, self.approx_why = [], None, None
-        self.entries, self.mark, self.timed = {}, None, []   # hook call entries by pc; replay: entry seen; markers open
+        self.mark, self.timed = None, []             # replay: entry seen; markers open
+
+    def count(self, pc):
+        """How many times pc has run in the window: the number the original's replay has there too."""
+        return self.hits.get(pc, 0) + self.sites.get(pc, 0)
 
 
 class Machine:
@@ -294,6 +300,13 @@ class Machine:
         if pc < GAME:
             return self.hook_code is not None and bool(self.hook_code(pc, self.st))
         return pc in self.build_code or not self.own(pc)
+
+    def site(self, pc):
+        """True when the instruction at pc is the game's own JP or CALL with only its address patched, to a hook: its opcode is no
+        byte of the build's, but the call into the hook starts here."""
+        bc, mem = self.build_code, self.mem
+        return ((pc + 1) % 65536 in bc or (pc + 2) % 65536 in bc) and mem[pc] in JUMPS and self.hook(
+            mem[(pc + 1) % 65536] | mem[(pc + 2) % 65536] << 8)
 
     def held(self, f):
         return sorted({k for a, b, ks in self.sched if a <= f and (b is None or f <= b) for k in ks})
@@ -352,27 +365,26 @@ class Machine:
         R, mem, ops, nr = self.R, self.mem, self.ops, self.nr
         self.trace, rp, n = trace, (trace.replay if trace is not None else None), 0
         w = self.watch
-        inside = None                                   # trace: [entry, sp at entry, last opcode] of the hook call in progress
+        inside = None                                   # trace: the hook call in progress: [entry, sp there, last opcode, times
+                                                        # the entry had run, cyc there, n there when it is a site() (else -1)]
         lent = False                                    # the hook pushed its own address and jumped into game code: a call
         r_read, taken = False, []                       # this hook call has read R; the interrupts taken in it
         owed = None                                     # replay: an interrupt the simulator could not take yet
         serving = None                                  # an interrupt taken inside a hook call: [sp, return address, R, lost]
+        ran = False                                     # trace: the last instruction was the hook's
         prev = R[24]
         try:
             while True:
                 pc = R[24]
                 if w is not None:
                     w.pc, w.sp = pc, R[12]
-                if pc == at and n and self.own(pc):
-                    return True
-                if rp is not None:
+                if rp is not None:                      # before the pass test: an interrupt can be due at the pass address itself
                     key = (pc, trace.hits.get(pc, 0))
                     head = rp['ints'][0] if rp['ints'] else None
                     if type(head) is list:              # an interrupt the build took inside a hook call: by T from its entry
                         if key == head[1]:
                             trace.mark = (head[1], R[25])
-                        if trace.mark is not None and trace.mark[0] == head[1] and (
-                                R[25] - trace.mark[1] >= head[2] or key == head[3]):
+                        if key == head[3] or trace.mark is not None and trace.mark[0] == head[1] and R[25] - trace.mark[1] >= head[2]:
                             head = key
                     if head == key or owed is not None:
                         due, owed = owed if owed is not None else rp['ints'].pop(0), None
@@ -390,13 +402,31 @@ class Machine:
                         trace.exits[key] = (n, [R[i] for i in REGS], None)
                     if n > rp['limit']:
                         return False
-                n += 1
                 if serving is not None and pc == serving[1] and R[12] == serving[0]:
                     serving[3][0] = (R[15] - serving[2]) & 0x7F
                     serving = None
                 if trace is not None:
+                    trace.pc = pc
                     in_hook = self.hook(pc)
-                    trace.n, trace.pc = n, pc
+                    site = not in_hook and self.site(pc)
+                    in_hook = in_hook or site
+                    if not in_hook and inside is not None and ran:      # game code right after the hook's
+                        called = _calls(inside[2], mem[(prev + 1) % 65536])
+                        if R[12] < inside[1] and not called and _comes_back(mem, R[12], self.hook):
+                            lent = True                 # no CALL, but the return address on the stack is the hook's: no exit yet
+                        elif R[12] >= inside[1] or not called:
+                            key = (pc, trace.count(pc))
+                            trace.exits[key] = (n + 1, [R[i] for i in REGS], inside[0])
+                            trace.ints += [Point(key, w) for w in trace.deferred]     # interrupts taken inside the call: the original gets them here
+                            for mk in trace.timed:
+                                mk[3] = key             # ... or at the latest here
+                            trace.deferred, trace.timed, inside = [], [], None
+                            r_read, taken = False, []
+                if pc == at and n and self.own(pc):
+                    return True
+                n += 1
+                if trace is not None:
+                    trace.n = n
                     trace.block = mem[pc] == 0xED and mem[(pc + 1) % 65536] in BLOCK_MOVES
                     if in_hook and mem[pc] == 0xED:
                         op2 = mem[(pc + 1) % 65536]
@@ -406,25 +436,15 @@ class Machine:
                             for x in taken:
                                 x[2] = x[2] or x[1]
                     if in_hook and inside is None:
-                        inside = [pc, R[12], None, trace.entries.get(pc, 0), self.cyc]
-                        trace.entries[pc] = inside[3] + 1
-                    elif in_hook and inside is not None:
+                        inside = [pc, R[12], mem[pc] if pc < GAME else None, trace.count(pc), self.cyc, n if site else -1]
+                    elif in_hook:
                         inside[2], lent = mem[pc], False        # the hook's last opcode: a CALL / RST out of it calls game code
-                    elif not in_hook and inside is not None and trace.hook is not None and R[12] < inside[1] and (
-                            not _calls(inside[2], mem[(prev + 1) % 65536]) and _comes_back(mem, R[12], self.hook)):
-                        lent = True                     # no CALL, but the return address on the stack is the hook's: no exit yet
-                    elif not in_hook and inside is not None and trace.hook is not None and (
-                            R[12] >= inside[1] or not _calls(inside[2], mem[(prev + 1) % 65536])):
-                        key = (pc, trace.hits.get(pc, 0))
-                        trace.exits[key] = (n, [R[i] for i in REGS], inside[0])
-                        trace.ints += [Point(key, w) for w in trace.deferred]     # interrupts taken inside the call: the original gets them here
-                        for mk in trace.timed:
-                            mk[3] = key                 # ... or at the latest here
-                        trace.deferred, trace.timed, inside = [], [], None
-                        r_read, taken = False, []
-                    trace.hook = inside[0] if in_hook and inside is not None else None
+                    ran = in_hook
+                    trace.hook = inside[0] if in_hook and not site else None      # a site()'s own push is the game's
                     if not in_hook:
                         trace.hits[pc] = trace.hits.get(pc, 0) + 1
+                    elif pc >= GAME:
+                        trace.sites[pc] = trace.sites.get(pc, 0) + 1
                 prev = pc
                 if mem[pc] == 0x76 and R[26]:              # HALT, interrupts on: asleep until the next interrupt
                     if rp is not None:
@@ -451,22 +471,24 @@ class Machine:
                             self.cyc += (13 if R[27] != 2 else 19) * 8
                         if took and trace is not None:
                             lost = None
-                            if inside is not None and trace.hook is not None and sp_was >= inside[1] and not self.hook(nxt):
-                                key = (nxt, trace.hits.get(nxt, 0))      # right after the hook's last jump: the call is over
+                            if inside is not None and ran and sp_was >= inside[1] and not self.hook(nxt):
+                                key = (nxt, trace.count(nxt))      # right after the hook's last jump: the call is over
                                 trace.ints += [Point(key, x) for x in trace.deferred]
                                 for mk in trace.timed:
                                     mk[3] = key
-                                trace.deferred, trace.timed, inside, trace.hook = [], [], None, None
+                                trace.deferred, trace.timed, inside, ran = [], [], None, False
                                 r_read, taken = False, []
                             if inside is not None:
                                 inside[2] = 0xCD        # the game's interrupt routine runs inside the call: no exit there
                                 lost = [0, r_read, False]
                                 taken.append(lost)
                                 serving = [sp_was, nxt, r_was, lost]
-                            if lent and trace.hook is None:     # in the game's own routine the hook runs: the original has this very place
-                                trace.ints.append(Point((nxt, trace.hits.get(nxt, 0)), lost))
+                            if lent and not ran:     # in the game's own routine the hook runs: the original has this very place
+                                trace.ints.append(Point((nxt, trace.count(nxt)), lost))
                             elif inside is None:
-                                trace.ints.append((nxt, trace.hits.get(nxt, 0)))
+                                trace.ints.append((nxt, trace.count(nxt)))
+                            elif inside[5] == n:        # nothing of the hook has run: the original takes it after the same jump
+                                trace.ints.append(['T', (inside[0], inside[3]), 1, None, lost])
                             elif inside[0] >= GAME:     # the hook's site: the original takes it as many T after the site
                                 mk = ['T', (inside[0], inside[3]), (start - inside[4]) // 8, None, lost]
                                 trace.ints.append(mk)
@@ -1100,6 +1122,19 @@ def selfcheck():
         if res['verdict'] not in want or res['passes'] < 4 or held and not got or screen != ('compared as well' in '\n'.join(lines(res))):
             bad.append('divergence selfcheck %s: %s after %d passes, want %s (%s)' % (name, res['verdict'], res['passes'], want, [
                 (d['cls'], d['why'][:200]) for d in res['divergences'] if d['cls'] != TIMING][:2] or got))
+    # an interrupt on the way into a hook (the site's own CALL just ran), and one on the pass address itself: both have their
+    # place in the original's replay, and a fault next to them is still found
+    for name, at, cyc, kw, want in (('an interrupt at a hook\'s entry', 0x8000, FRAME_C - 8, {}, 'PASS'),
+                                    ('the same, R miscounted by 1', 0x8000, FRAME_C - 8, {'roff': 1}, 'FAULT'),
+                                    ('the same, a register lost', 0x8000, FRAME_C - 8, {'clobber': True}, 'FAULT'),
+                                    ('an interrupt on the pass address', 0x8200, 5 * 64, {}, 'PASS'),
+                                    ('the same, a register lost', 0x8200, 5 * 64, {'clobber': True}, 'FAULT')):
+        om, cm, rm = _pair(**kw)
+        cm.cyc = cyc
+        res = check(om, cm, at, 3, spare=rm)
+        if res['verdict'] != want or not res['divergences']:
+            bad.append('divergence selfcheck %s: %s, want %s (%s)' % (name, res['verdict'], want, [
+                (d['cls'], d['why'][:200], (d.get('evidence') or {}).get('unused_interrupt_points')) for d in res['divergences'] if d['cls'] != TIMING][:1]))
     if not screen_too('- Notes\n%s the ULA stays the game\'s own\n' % SCREEN_KEY) or screen_too('- the screen compared: no line\n'):
         bad.append('divergence selfcheck: the notes\' screen line is read wrong')
     return bad + _selfcheck_own()
