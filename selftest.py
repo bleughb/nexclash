@@ -2226,11 +2226,12 @@ def tools_check(src, ci=False):
           'headerless data and a TZX block it cannot step over are reported, markers are only a lead, TAP and TZX agree%s' % (
               'OK' if not tcb else 'FAIL', '' if not tcb else ' (%s)' % str(tcb)[:300]))
     cbad += len(tcb)
-    from nexclash import foreign, formats, startstate      # `nexclash.py load`: made-up files of every type, no game data
-    ldb = formats.selfcheck() + foreign.selfcheck() + startstate.selfcheck()
+    from nexclash import foreign, formats, pulses, startstate      # `nexclash.py load`: made-up files of every type, no game data
+    ldb = formats.selfcheck() + foreign.selfcheck() + startstate.selfcheck() + pulses.selfcheck()
     print('%-4s tools: load - each file type named by content, good files read and damaged ones refused in words; a +3 / Pentagon state is '
           'relabelled only when its run used nothing a 128K lacks (1FFD, TR-DOS, other ROM bytes, a recording out of sync: refused); archives, '
-          'tapes and .sp / .slt end as a state with the code in it%s' % ('OK' if not ldb else 'FAIL', '' if not ldb else ' (%s)' % str(ldb)[:300]))
+          'tapes and .sp / .slt end as a state with the code in it; a CSW gives its ROM blocks back or plays as recorded, generalised TZX data '
+          'plays the same edges%s' % ('OK' if not ldb else 'FAIL', '' if not ldb else ' (%s)' % str(ldb)[:300]))
     cbad += len(ldb)
     depbad = dependency_rule_check()
     print('%-4s tools: dependency rule - no record depends on the launcher nexclash.py or a development-only module '
