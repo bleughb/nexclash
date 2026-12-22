@@ -1,7 +1,7 @@
 # strike_force_cobra (48K, isometric commando rescue through rooms, four soldiers)
 
 ## Next session
-Stage: A0 (survey and suitability) closes with this check; A1 (the design) is open. Inputs: strike_force_cobra.z80 sha256 e5db5819c10d, strike_force_cobra.rzx sha256 d69cfde63d9c, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage A1).
+Stage: A1 (design) closes with this check; B1 (build) is open. Inputs: strike_force_cobra.z80 sha256 e5db5819c10d, strike_force_cobra.rzx sha256 d69cfde63d9c, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
 
 ## Snapshot and start (0b)
 48K; PC 58 (0x003A); IM 1, DI, I = 0x3F; up to 14 bytes below the interrupted SP; border 2. Plain: strike_force_cobra.nex: tail at 0x8F89 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (127 bytes the game reads there, first 0x5B01); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -14,29 +14,62 @@ Moving figures yes: the player's soldier and others walk the isometric rooms (pr
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
-- observed: jump table 0xF700-0xF729 fronts the draw and input code. 0xF703 -> 0xF844 is the figure plotter (OR, stream read through SP), 4204 calls, 91% of pixel bytes; callers seen 0x9025 and 0xB4DA. 0xF706 -> 0xF7DB is a second SP-fed plotter; callers 0x8FAB, 0xB4BF. Other entries: 0xF709 -> 0xF7C8 (table lookup), 0xF70F -> 0xF94B (11+ callers), 0xF71B -> 0xF911 (controls), 0xF71E -> 0xF758 (screen address from x, y). Variables at 0xDE00 up (0xDED2 x, 0xDED4 y, 0xDED8).
+- observed: jump table 0xF700-0xF729 fronts the draw and input code. 0xF703 -> 0xF844 is the biggest screen writer (A0 took it for a figure plotter; corrected below), 4204 calls, 91% of pixel bytes; callers seen 0x9025 and 0xB4DA. 0xF706 -> 0xF7DB fills through SP; callers 0x8FAB, 0xB4BF. Other entries: 0xF709 -> 0xF7C8 (table lookup), 0xF70F -> 0xF94B (11+ callers), 0xF71B -> 0xF911 (controls), 0xF71E -> 0xF758 (screen address from x, y). Variables at 0xDE00 up (0xDED2 x, 0xDED4 y, 0xDED8).
 - observed: 0x64B6 is the proportional TEXT printer of the team-select and biography screens (1682 calls, none after play starts), not a figure.
 - observed: pacing: interrupts mostly off (729 accepted in 15001 frames, the menus); no HALT pacing in play; LD A,R at 0xBEA9/0xBEB4 is the random source; 96 self-modified instruction bytes, writer 0x8381 among them (0x61B9 up).
 - observed: keys tested in the simulator from the recording's start snapshot (it sits on the team-select screen): the recording's first keys (Kempston FIRE/RIGHT picking four soldiers, FIRE on ATTACK by frame 729) reach a room by frame 820. `- Pace start:` schedule: 239:K:FIRE; 277-282:K:RIGHT; 297:K:FIRE; 325-328:K:RIGHT; 345:K:FIRE; 379-382:K:RIGHT; 405:K:FIRE; 433-434:K:RIGHT; 449:K:FIRE; 481-484:K:RIGHT; 501:K:FIRE; 529-532:K:RIGHT; 555:K:FIRE; 593-596:K:RIGHT; 614:K:FIRE; 641-644:K:RIGHT; 651-656:K:RIGHT; 663-668:K:RIGHT; 675-682:K:RIGHT; 695-698:K:RIGHT; 729:K:FIRE
 - observed: in play the recording uses Kempston directions plus keys Q, C, X, Z and 2.
 - observed: the recording's start RAM differs from the file to process only in system variables, BASIC stack 0x609B-0x60AE, leftover data 0x6186-0x61A6 (below the entry code at 0x61A7) and 0xFF00-0xFFFF: no patched instruction seen.
-- inferred: figures are drawn straight to the display (no back buffer: the survey's back_buffer fact rests on 0xDEC0-0xDEFF reads, which are variables and work bytes); 1-4 select the soldier.
-- unknown: how scenery is restored under a moving figure; the main loop address (`- Pace pass:`); what 0xF7DB draws; whether 0xF709/0xF70F write figure pixels; whether game logic reads screen pixels.
+- corrected at A1 (read from the code): there IS a back buffer, 0xDF00-0xF6FF, 32 bytes a row, 192 rows (row table 0xFB22). 0xF844 is not a figure plotter: it copies one dirty rectangle of it to the display (POP DE / LD (HL),E / INC L). 0xF7DB fills the same rectangle with zeros first (PUSH DE). 0xF70F is a self-linking CALL: it replaces the two bytes after `CALL 0xF70F` by the target address.
+- observed (A1): the update loop is 0xB448-0xB477; `CALL 0xB4B2` at 0xB448 runs once a pass (2,046 passes in the first 15,000 frames, 2-13 frames each, median about 4.5; median 318,190 T, p10 134,105, p90 830,380). 0xB4B2: 0xB501 builds the list of up to 21 dirty rectangles (0xDED0, count 0xDE2E), 0xF706 clears each, 0x698E and 0x70FD depth-sort and draw the objects that touch them, 0xF703 copies each. 1-7 rectangles a pass; 1-3 in 91% of passes. 0xDEBF not 0 = whole room redrawn (up to 156 plots), attributes copied from 0xFD00 by 0x8DE7.
+- observed (A1): objects are 34-byte records (table of pointers 0x7735; IX+0 type, +2/+3/+4 room position, +5/+6/+7 size, +20 body graphic). 0x7279 draws one: type below 0x80 = a soldier (0x7326: two plots, legs graphic type - 2, body graphic IX+20, +24 when facing the other way; graphics table 0x925B); type 0x80 up = everything else, graphics table 0x9D89: 0x80-0xA0 robots, guns, drones and loose furniture (0x72D4), 0xA1-0xB3 walls, doors and windows (jump table 0x73AF).
+- observed (A1): every picture goes through one plotter, 0x65A7 (graphic number 0xDE00, mirror flag 0xDE02 bit 7, x 0xDED2, bottom row y 0xDED4; rows go up). A row is one run: low nibble = bytes skipped, high nibble = bytes. Ink is ORed in and the row is cleared first from one pixel left of its leftmost ink to one pixel right of its rightmost (tables 0x6200 and 0x6300): masked, solid, no scenery inside a figure. No figure writes an attribute. 13,967 plots in 6,000 frames, median 6,832 T.
+- observed (A1): in 40,000 frames one soldier is drawn in nearly every pass; moving non-soldier types are 0x81, 0x83, 0x84, 0x88, 0x89, 0x90-0x94, 0x96, 0x98, 0x99, 0x9E; doors 0xA7 and lift part 0xAD move too; at most 10 objects moved in a pass, 3 or fewer in 97%.
+- observed (A1): collisions compare the record boxes (0x7186); the buffer's readers in 15,000 frames are the plotter, the copier and the text and panel routines, no game logic.
+- observed (A1): play runs with interrupts off; 0xF911 reads the keyboard row 0xEFFE (0, 9, 8, 7, 6) and Kempston port 0x1F, so a joystick works in the original.
+- unknown: what 0x76BD (8-row characters ORed into the buffer) shows over a figure; whether the room-border painter 0x8D3E can run after a figure.
 
 ## Patch plan (STANDARD 4-5)
-- Routine 0xF703: figure plotter. Evidence: 0xF844 sets x/y and clip then streams bytes through SP (survey role: OR plotter, POP then LD (HL),A)
-- Routine 0x8DE7: screen copier. Evidence: 0x8DE7 block copy of 768 attribute bytes (survey writers table)
-- Chosen: not yet (stage 1)
-- See-through effect: no: the survey's candidate at 0x64E3 (routine 0x64B6) is the text font, not a figure; whether room figures are masked or plain OR is for A1 to check.
+- Routine 0x65A7: figure plotter. Evidence: 0x6638 LD (DE),A
+- Routine 0xF844: screen copier. Evidence: 0xF8EA LD (HL),E
+- Routine 0xF7DB: erase. Evidence: 0xF836 PUSH DE
+- Routine 0x8DE7: attribute writer. Evidence: 0x8DF0 LDIR
+- Route: Layer 2 companion of the game's own composed buffer. Nearest finished game: movie (isometric rooms, dirty rectangles, one stream-fed plotter, Layer 2 colour from a scratch canvas); then great_escape. Differences here: figures only (rooms stay on the ULA), a 32 x 192 buffer copied straight, one plotter with one run a row instead of eight chunk plotters, and the pass is not frame-locked.
+- Chosen: patch.pace-limiter (hook.faster_than_original true: 0x65A7 at 28 MHz takes an eighth of its 6,832 T, play has no HALT). Chosen: patch.restore-speed, patch.preserve-r (exec.game_reads_r true: 0xBEA9 LD A,R). Rejected: patch.scratch-redirect (the canvas is a second, 8-bit picture, the game's own buffer keeps every pixel), patch.xor-overlay-keep-ula (0x6638 masks, no XOR), patch.ink-rectangle-sprites (no figure writes an attribute), patch.pixel-ownership (the draw order into the canvas already settles ownership).
+- Design: a canvas of 8-bit pixels in Next pages mirrors the buffer. Each rectangle clear also clears the canvas there to transparent. Each plot also draws in the canvas, in the game's own order: a figure (types 0x02-0x11, 0x80-0xA0) writes its colours; a wall, door or window (0xA1-0xB3) and an effect write transparent over their whole row runs, so what stands in front hides the figure pixel by pixel. Each rectangle copy also copies the canvas rectangle to the shown Layer 2. The game's buffer, screen, attributes and RAM stay the original's: the ULA still holds the black-ink figure exactly under its Layer 2 copy.
+- Hooks (all with interrupts off in play, SP the game's stack in the printer buffer, lowest seen 0x5BDA, so each hook switches to its own stack):
+  - 0xF7DB (CD 8E F9): JP h_clear. A = rectangle number, rectangle at (0xDED0) + 8 x A: x0 word, y0 word, x1 word, y1 word. Runs the game's fill, then the canvas fill.
+  - 0x65AE (08 3A E0 DE, just after the clip): JP h_plot. HL = stream, B = rows, carry' of the EX pair = shifted or not, 0xDE00 graphic, 0xDE02 mirror, 0xDED2 x, 0xDED4 bottom y, 0xDEC6 / IX = the record (IX+0 the type).
+  - 0xF844 (CD 8E F9): JP h_copy. Same rectangle record; canvas to Layer 2 after the game's copy.
+  - 0xB448 (CD B2 B4): the pass; opens the pace window and turns Layer 2 on after the first whole-room pass.
+  - 0xB479 (3E 1C 32 81 DE): the end of a game: Layer 2 off before the dissolve. Menus run before 0xB448 and never turn it on.
+- Colours: 8-bit pictures of every figure graphic (0x925B 0-48, 0x9D89 12-70) made at build time from the user's file, mirrored by reading backwards. Black line work stays black, the body inside takes the type's one fixed colour. Player soldiers (one shape for all four) dark white; sentry and gun turrets, drones, robots, crawlers and loose furniture one colour each, given at B1 from the two most frequent room papers they do not equal.
+- Default 1: met: every soldier, robot, gun, drone and loose object is drawn on Layer 2 from the one plotter 0x65A7, all its callers.
+- Default 2: met: rooms, doors, panel and text stay on the ULA.
+- Default 3: met: the game's own depth sort (0x70FD) orders the canvas, a front object cuts the figure per pixel.
+- Default 4: met: one fixed colour a figure type from a table in the build, player dark white; no screen cell is read.
+- Default 5: met: Layer 2 is off outside 0xB448-0xB477; the biography window (0x8FAB) clears its rectangle in the canvas through 0xF7DB, so it covers the figures.
+- Attribute squares: none: no figure or object writes an attribute (attributes come whole from 0xFD00 at a room redraw).
+- See-through effect: no: 0x65A7 clears each row from edge to edge before it draws (0x6636 AND (HL) with table 0x6300); the survey's candidate at 0x64E3 is the text font.
 - Player colour: dark white
-- Player figure: not told: the soldier walking the room (one of four chosen); frame and box not taken
-- Figure outline: not yet (stage 1)
-- Figure mask: not yet (stage 1)
-- Blitter evaluation: not yet (stage 1)
+- Player figure: frame 4612, 163,125-177,159: the soldier the Kempston directions walk; record number 0xDE60
+- Figure outline: shape: 1 pixel, up / down / left / right only, black, drawn only where the body colour would touch the scenery (the graphic's own edge lines are already black); the menu line `No figure outlines` gives the build without it
+- Figure mask: rows are filled edge to edge in the original, so a gap between the legs shows bare paper there; the build leaves such gaps transparent (the ULA paper shows) and fills only the enclosed body. B1 makes them per graphic (legs 0-15 and 24-39) and lists any it had to set by hand.
+- Paint names: soldier_legs_0..15, soldier_body_16..23, soldier_legs_m_24..39, soldier_body_m_40..47, object_12..object_70 (the game's graphic numbers); scenery hook: scenery_map = the 0xFD00 attribute copy and the buffer at a room redraw.
+- Pace plan: plotter, fills and copies run at 28 MHz with their hook, then wait until the original's time for that call has passed. Estimate: a median plot is 90 bytes, 720 pixels, about 11,500 T of canvas work at 28 MHz (1,440 T of the original's) beside 850 T for the game's own plot, against 6,832 T allowed; a whole-room pass has the same ratio. Target 1.00, minimum 0.96.
+- Controls: the game reads Kempston itself (0xF932): kept.
+- Pace start: 239:K:FIRE; 277-282:K:RIGHT; 297:K:FIRE; 325-328:K:RIGHT; 345:K:FIRE; 379-382:K:RIGHT; 405:K:FIRE; 433-434:K:RIGHT; 449:K:FIRE; 481-484:K:RIGHT; 501:K:FIRE; 529-532:K:RIGHT; 555:K:FIRE; 593-596:K:RIGHT; 614:K:FIRE; 641-644:K:RIGHT; 651-656:K:RIGHT; 663-668:K:RIGHT; 675-682:K:RIGHT; 695-698:K:RIGHT; 729:K:FIRE
+- Pace pass: 0xB448
+- Blitter evaluation: used for the canvas rectangle fills and the canvas to Layer 2 copies (whole rows, 8-256 bytes); not used for the plot, whose rows carry transparent pixels and mirrored order (docs/DDMA.md).
+- Not covered: doors (0xA7) and the lift part (0xAD) move as scenery on the ULA; rooms and object types the recording does not show; effect lines between guns stay the original's.
+- Design asks: effects
 
 ## Lessons
 - [local: the see-through candidate named a text printer, game specific] failed: survey line `See-through effect: yes` points at 0x64B6, which is the menu text printer (calls stop when play starts)
 - [doc docs/stages/A0.md §Steps] worked: nexclash.rzx.start_keys then a simulator run reaches play from a team-select start state
+
+- [local: A0 named the dirty-rectangle copier 0xF844 a figure plotter, game specific] failed: the design would have hooked a copier; reading its store loop (POP DE, LD (HL),E with no OR) and its source table 0xFB22 at A1 showed the back buffer and the real plotter 0x65A7. Cost: none beyond A1 reading. Early sign: callers pass only a rectangle number.
+- [local: this game's self-linking CALL 0xF70F hides callees from a static caller search] worked: dumping RAM from a frame in play and disassembling that, not the start snapshot, shows the linked CALL targets.
 
 ## Friction
 - reuse: [none: nothing at survey]
@@ -53,3 +86,4 @@ Moving figures yes: the player's soldier and others walk the isometric rooms (pr
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
+- 2026-12-22 stage A1 (design: Layer 2 companion of the composed buffer).
