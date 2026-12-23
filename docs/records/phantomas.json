@@ -1,0 +1,136 @@
+{
+ "name": "phantomas",
+ "game": "Phantomas (Dinamic, 1986, 48K)",
+ "doc": "phantomas.md",
+ "engine": "phantomas",
+ "reference": "phantomas",
+ "inputs": {
+  "snapshot": {
+   "name": "phantomas.z80",
+   "md5": "0d8fdbddccbaaee55f6301bb98e2ed6e",
+   "path": "phantomas/phantomas.z80",
+   "note": "the file to process (English text); the recording's start state holds the same program with Spanish text"
+  },
+  "recordings": [
+   {
+    "name": "phantomas.rzx",
+    "md5": "0ba179cea9e8a6568a0b3981f45f4c11",
+    "path": "phantomas/phantomas.rzx",
+    "role": "verify: a play through 63 of the 64 rooms, the helicopter and the rocket (102678 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "phantomas"
+ ],
+ "own_modules": [
+  "phantomas"
+ ],
+ "data": [
+  "asm/phantomas_hooks.asm",
+  "docs/profiles/phantomas.json",
+  "docs/sites/phantomas.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "phantomas.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto: at every hook the original and the build run from the same state and end the same (registers with R, all memory, the colours the logic reads); the sprites on show against the original's switched list of figures; the beam; the pictures proved on the original's screen; unit cases (every picture at every shift, crowds, the small hooks) and negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "phantomas.nex",
+   "md5": "d3d44b28f28db061aedf72d386b9eaca"
+  },
+  "sprites": {
+   "file": "phantomas_sprites.nex",
+   "md5": "265e01f9b3b0e84f7e24a836dc4bdd66"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Phantomas (48K)",
+  "engine_col": "phantomas (phantomas.md)",
+  "build": "phantomas_sprites.nex (every moving figure as solid sprites over the game's own XOR picture)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then stage B3."
+ },
+ "checks": [
+  "asm2profile:phantomas"
+ ],
+ "techniques": [
+  {
+   "application": "phantomas.figures",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "both XOR plotters: every figure on show a group of sprites",
+   "phases": []
+  },
+  {
+   "application": "phantomas.colours",
+   "id": "patch.attribute-shadow",
+   "revision": 1,
+   "target": "the figures' colour boxes go to a shadow the logic reads",
+   "phases": []
+  },
+  {
+   "application": "phantomas.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the plotter's time, measured with contention, waited out on the video line",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/phantomas.md#build-b1"
+   ],
+   "coverage": "the pace report and the emulator's meter: same keys, original against converted",
+   "result": "see games/phantomas.md Verify (B2)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/phantomas.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "both plotters, the box painter, the window's emptier, every writer and reader of the colours",
+   "result": "the game's memory stays byte for byte but for the screen's colour cells, whose old values its logic finds in the shadow"
+  },
+  "decision": "figures as sprites over the kept picture",
+  "next_experiment": "hardware: the figures show, no flicker, the logic (floors, deaths) as before"
+ },
+ "built_from": {
+  "sources": "e273bb09c5814e30",
+  "outputs": {
+   "sprites": "265e01f9b3b0e84f7e24a836dc4bdd66"
+  }
+ },
+ "results": [
+  {
+   "application": "phantomas.figures",
+   "check": "the sprites on show at every hook against the figures the XOR draws leave on the original's screen",
+   "scope": "the recording",
+   "evidence": "games/phantomas.md#build-b1",
+   "status": "pass",
+   "build": "265e01f9"
+  }
+ ]
+}

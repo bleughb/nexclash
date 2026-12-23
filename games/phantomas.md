@@ -1,5 +1,7 @@
 # phantomas (48K, flip-screen XOR platform explorer, Dinamic 1986)
 
+Techniques: `patch.xor-overlay-keep-ula`, `patch.attribute-shadow`, `patch.pace-limiter`
+
 ## Next session
 Stage: B1 (hooks, engine, first verifier) built; B2 (full verifier) open. Inputs: Phantomas (1986)(Dinamic)(ES)(en).z80 (file to process, MD5 0d8fdbddccbaaee55f6301bb98e2ed6e); recording start snapshot rec_snapshot.z80; recording rec.rzx (sha256 3e92d3d8d582, 102678 frames). Start with: `python tools/runner.py -d FOLDER next`.
 
@@ -106,6 +108,15 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - Design asks: effects, see-through, unconvertible
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
+## Build (B1)
+- Verify: the recording plays on the original; at every hook the original and the build run from the same state and must end the same: registers with R, all memory (dead stack apart), and in the shadow the colours the original has on its screen in the window. The sprites on show must be the original's switched figures: place, colour, pattern bytes, the player in front. Never a sprite changed while the beam is on it. Each picture is also proved on the original's screen: its draw changes exactly these pixels, once for every shift met.
+- The same comparison ran over a free play of the original with random keys through all 64 rooms, no recording needed: no difference.
+- Seen in an emulator, paused, beside the original: all rooms, a room change frame by frame (the old figures go with their third of the window, in the same frame or one later), the helicopter's and the rocket's whole journeys (every picture at the same frame), the arrows, the hand and its line, the colour room, game over. The original's figures are missing or cut in many frames, because it takes each one off and draws it again; the build's never are.
+- Time: the first 12 draws run at the game's own speed and are timed by the video line; the table's times, taken without contention, are scaled by that measure (128 = the same: 128 in a simulator without contention, 132 in one emulator). So the pace follows the machine it runs on.
+
+## Verify (B2)
+- Pace, emulator meter against the original .z80, same keys, 500 passes, game state equal at every pass: whole -0.37 %, quiet third -0.60 %, busy third -0.14 % (the build a trace faster). Against the plain .nex the same build reads 3.3 % slower: the plain .nex runs on the Next's own 48K ROM, whose calculator is quicker than Sinclair's (the calls between taking a figure off and drawing it: 6,400 to 7,200 T there, 8,200 T in Sinclair's), and this game calculates each object's picture with it. The build brings Sinclair's ROM along, so it keeps the original's time.
+
 ## Lessons
 - [none: nothing was tried and failed beyond the counted steps; A0 is survey and reading only] failed: none
 - [none: the standard survey steps were enough at stage 0] worked: none
@@ -118,6 +129,9 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - [kb lesson.displaced-loop-entries] failed: two hooks were laid over the target of a jump: 0xFCC6 JR NZ back to 0xFCA6, the third byte of the patch at 0xFCA4, and 0xCE46 / 0xCE8A to 0xCEA1, the third byte at 0xCE9F. The comparison site by site (41,000 frames, every register and byte equal) could not see it: it stops where the hook hands back. The emulator showed it as a player falling through a floor in room 57; found by comparing the whole memory of both versions. Sign: a loop or a skip near the site. The toolkit's `loopcheck hookspan` finds it before any run: do it right after the first build. Now the verifier counts the original's instructions behind each site's first one, and a unit case looks for relative jumps into the patched bytes.
 - [local: a forced room and a play of the original with random keys, both versions run from the same state at every site] worked: the free play in the simulator covers 64 rooms in minutes and needs no recording
 - [local: sizes taken from the design] failed: height and width of the plotter's box were the wrong way round in the notes; the sheet of pictures made from them was scrambled at once. Cost: one look
+
+- [local: this game calls the ROM's calculator for every object] failed: the pace looked 3 to 6 % too slow against the plain .nex, and the waits were blamed; a list of times at each step of one pass showed the extra time in the game's own ROM calls. The plain .nex has another ROM than the original. Measure against the .z80
+- [local: a scale measured by the build itself] worked: 12 draws at the start timed at the game's speed give one factor for the machine's contention; one build has a pace of 1.00 with and without it
 
 ## Friction
 - reuse: [none: only the toolkit commands were used]

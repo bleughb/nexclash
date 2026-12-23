@@ -6609,6 +6609,30 @@
    ],
    "edition_of": "phantis"
   },
+  "0d8fdbddccbaaee55f6301bb98e2ed6e": {
+   "game": "Phantomas (Dinamic, 1986, 48K)",
+   "doc": "phantomas.md",
+   "nex": {
+    "plain": "d3d44b28f28db061aedf72d386b9eaca",
+    "sprites": "265e01f9b3b0e84f7e24a836dc4bdd66"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "phantomas",
+     "game": "Phantomas (Dinamic, 1986, 48K)",
+     "doc": "phantomas.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "d3d44b28f28db061aedf72d386b9eaca",
+      "sprites": "265e01f9b3b0e84f7e24a836dc4bdd66"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "12b2b90720c396c1aa5dbe768a880ed5": {
    "game": "Platoon",
    "doc": "platoon.md",

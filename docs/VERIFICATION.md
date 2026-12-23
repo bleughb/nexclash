@@ -334,6 +334,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Ms. Pac-Man (128K) (ms_pac_man): `ms_pac_man.nex` 03611b1ca82657d004baaf57fa471bf4, `ms_pac_man_sprites.nex` 4f4abe8269f1d2cc36f57cbc801e4afb; verified never
 - Nebulus (48K) (nebulus): `nebulus.nex` 7b4464d1e42aa0106d044e4333da7952, `nebulus_sprites.nex` 39cd9d980d7e1542e790f38b4753a2f3; verified never
 - Nether Earth (48K) (nether_earth): `nether_earth.nex` bc601e5995fd3cea2c94bede237f6b22, `nether_earth_sprites.nex` 61a2425aacff5ea8f4cbe2511ad011f3; verified 2026-12-22
+- Phantomas (Dinamic, 1986, 48K) (phantomas): `phantomas.nex` d3d44b28f28db061aedf72d386b9eaca, `phantomas_sprites.nex` 265e01f9b3b0e84f7e24a836dc4bdd66; verified never
 - Preliminary Monty (128K) (preliminary_monty): `preliminary_monty.nex` 4014b8c790fb053e3d38a13ebdb6e000, `preliminary_monty_sprites.nex` 1e12ae9db3d141e3a7d17943b1301884; verified never
 - Quadrax (48K) (quadrax): `quadrax.nex` 9739e9cfd3718c323f545d0991039696, `quadrax_sprites.nex` 51bfc910559de0c97b274a0af494bbdc, `quadrax_nooutline.nex` 3a6a8c3700c54db5c2e90082d97e79a2, `quadrax_joystick.nex` 4fbc1684112a5e76d140e10a8786f214; verified never
 - Ranarama (48K) (ranarama): `ranarama.nex` ac70ac074091f76c6468fb868f2ee569, `ranarama_sprites.nex` ddeef6e2d21f006f800d857df2a2b23b; verified 2026-12-20
