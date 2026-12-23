@@ -1,5 +1,7 @@
 # Elevator Action (48K-128K release, agent and enemies on coloured floors)
 
+Techniques: `patch.scratch-redirect`, `patch.display-atomic-switch`, `patch.restore-speed`
+
 ## Next session
 Stage: B1. The design is in the Patch plan. Start with: `python tools/runner.py -d FOLDER next`.
 

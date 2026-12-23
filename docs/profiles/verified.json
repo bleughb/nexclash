@@ -3117,6 +3117,36 @@
     }
    ]
   },
+  "25429f2ac0271853a6d2407439c5b7c2": {
+   "game": "Elevator Action (48K-128K)",
+   "doc": "elevator_action.md",
+   "nex": {
+    "plain": "340701b7ad9514417fb05b8ebf106e84",
+    "sprites": "e290ce6c6342a483c4c0a36611bb0ea4",
+    "sprites_nooutline": "a022ef044b50f020ec2fba4e89b0113d",
+    "sprites_white": "6f6661069dccc557579f4c6c50590f10",
+    "sprites_yellow": "d2d10d9bff01d0131b99b4f84b67df4e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "elevator_action",
+     "game": "Elevator Action (48K-128K)",
+     "doc": "elevator_action.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "340701b7ad9514417fb05b8ebf106e84",
+      "sprites": "e290ce6c6342a483c4c0a36611bb0ea4",
+      "sprites_nooutline": "a022ef044b50f020ec2fba4e89b0113d",
+      "sprites_white": "6f6661069dccc557579f4c6c50590f10",
+      "sprites_yellow": "d2d10d9bff01d0131b99b4f84b67df4e"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "800d9e11bfd7d01d1478abfe3a7b2406": {
    "game": "Elite",
    "doc": "elite.md",
