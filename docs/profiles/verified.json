@@ -7948,7 +7948,7 @@
    "doc": "terra_cresta.md",
    "nex": {
     "plain": "b8bc2dbae98346941f673fbc4c1002ef",
-    "sprites": "3cb2d20af554432eaf134aa43793c44a"
+    "sprites": "5a695153239172e9250c4f2041cb1b96"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -7962,7 +7962,7 @@
      "proof": "differential",
      "nex": {
       "plain": "b8bc2dbae98346941f673fbc4c1002ef",
-      "sprites": "3cb2d20af554432eaf134aa43793c44a"
+      "sprites": "5a695153239172e9250c4f2041cb1b96"
      },
      "grade": "human-played",
      "mark": "beta"
