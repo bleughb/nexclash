@@ -96,18 +96,16 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Event ending: "Congratulations you have killed Nosferatu" (forced on an emulator: the same page, no sprite left): page, figures none.
 - Not understood: none. Not reached in the recordings: the end pages, a dark room (all forced on an emulator, equal), the tape load of part 2.
 - Parts: two (the menu of the game knows PART#1 and PART#2), no third. Part 2 is one tape block, 0x5B00-0x75EF: it writes no picture, no hook site and no start-up tail, so the build of part 1 plays part 2 when it is loaded from tape by the game itself; the converter also takes a snapshot of part 2 (its whole recording is verified). A saved game is the same block.
-- Look moment 1: yellow bathroom, Jonathan dark white, cut by the fireplace exactly as the original's; one magenta spider whole, one half behind the bath
-- Look moment 2: the same place; one spider behind the fireplace, cut by its posts, one by the wall; room and panel as the original
-- Look moment 3: Jonathan a step to the right; a spider free, a bit of one behind the hearth; nothing left behind
-- Look moment 4: two spiders free on the floor, whole, black outline; they walk by chance, so they stand elsewhere than in the original
+- Look moment 1: yellow bathroom, Jonathan dark white in the original's place and pose, cut by the fireplace as there; one magenta spider free, one seen through the fireplace, cut by its posts
+- Look moment 2: the same place; a spider stands behind Jonathan and shows between his arm and leg, one through the fireplace; room and panel as the original
+- Look moment 3: two spiders free, whole, black outline; nothing left where they were
+- Look moment 4: two spiders free on the floor; they walk by chance, so they stand elsewhere than in the original
 - Design asks: effects, outlines, colour differs, colour none, items
 - Pace start: 20-22:1; 110-206:X; 210-300:N
 - Pace keys: N, M, Z, X
 - Pace pass: 0x7E21
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 - Speed revisit: 2026-12-23, pace 0.9982 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
-- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 2 of 4 figure(s), never read at any moment (first frame 901 (build frame 978) at (57, 114)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 301, (86, 79): look there); h not judged: no figure of the original could be told from its scenery at any moment (13 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
-- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [local: this game's key tables only] worked: reading the key tables at 0x955D-0x9581 as (row, ignore mask) pairs gave the keys, and a keyed free run proved them.
