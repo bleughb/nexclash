@@ -930,7 +930,7 @@
    "doc": "batman_the_movie.md",
    "nex": {
     "plain": "553ebfd19d575ba5b79e63dbe0640c14",
-    "sprites": "252e75326b1b8f2e0b249fbf2c7016ff"
+    "sprites": "48bf2d93b5d8601b6ceb76e519ae83ec"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -943,7 +943,7 @@
      "proof": "differential",
      "nex": {
       "plain": "553ebfd19d575ba5b79e63dbe0640c14",
-      "sprites": "252e75326b1b8f2e0b249fbf2c7016ff"
+      "sprites": "48bf2d93b5d8601b6ceb76e519ae83ec"
      },
      "grade": "human-played"
     }

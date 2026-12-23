@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "batman_the_movie_sprites.nex",
-   "md5": "252e75326b1b8f2e0b249fbf2c7016ff"
+   "md5": "48bf2d93b5d8601b6ceb76e519ae83ec"
   }
  },
  "repro": [],
@@ -117,9 +117,9 @@
   "next_experiment": "hardware: the figures show in their colours, go piece by piece with the view when a life is lost, nothing is left on the level cards"
  },
  "built_from": {
-  "sources": "0ce1624c7a4495c8",
+  "sources": "840f8ccab2e6c645",
   "outputs": {
-   "sprites": "252e75326b1b8f2e0b249fbf2c7016ff"
+   "sprites": "48bf2d93b5d8601b6ceb76e519ae83ec"
   }
  },
  "results": [
@@ -129,7 +129,7 @@
    "scope": "the recording",
    "evidence": "games/batman_the_movie.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "252e7532"
+   "build": "48bf2d93"
   }
  ]
 }
