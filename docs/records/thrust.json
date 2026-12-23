@@ -57,19 +57,19 @@
   },
   "sprites": {
    "file": "thrust_sprites.nex",
-   "md5": "4397c2633b2326ecf120d7b037ae9a53"
+   "md5": "6486fde635d55b7235037137428006d5"
   },
   "sprites_nooutline": {
    "file": "thrust_nooutline.nex",
-   "md5": "b627f7fa3c3d0df293fe04e4c9015d5c"
+   "md5": "2e61e701d51b6bf94609aaa5098e8868"
   },
   "sprites_original": {
    "file": "thrust_original.nex",
-   "md5": "dee5dfcc652e5062b96ba1f0c32f0398"
+   "md5": "dc06da7e9401bdb7813dbe36d449571c"
   },
   "sprites_joystick": {
    "file": "thrust_joystick.nex",
-   "md5": "5b88557a707a12c69d8c5a02f001698b"
+   "md5": "2572a17891a99c17d78152b9f30a805e"
   }
  },
  "repro": [],
@@ -126,12 +126,12 @@
   "next_experiment": "hardware: no second ship while the land scrolls, ship steady at full thrust"
  },
  "built_from": {
-  "sources": "7b7078ea9a70762f",
+  "sources": "f5eeea7d53db3638",
   "outputs": {
-   "sprites": "4397c2633b2326ecf120d7b037ae9a53",
-   "sprites_nooutline": "b627f7fa3c3d0df293fe04e4c9015d5c",
-   "sprites_original": "dee5dfcc652e5062b96ba1f0c32f0398",
-   "sprites_joystick": "5b88557a707a12c69d8c5a02f001698b"
+   "sprites": "6486fde635d55b7235037137428006d5",
+   "sprites_nooutline": "2e61e701d51b6bf94609aaa5098e8868",
+   "sprites_original": "dc06da7e9401bdb7813dbe36d449571c",
+   "sprites_joystick": "2572a17891a99c17d78152b9f30a805e"
   }
  },
  "results": [
@@ -141,7 +141,7 @@
    "scope": "the recording",
    "evidence": "games/thrust.md#build-b1",
    "status": "pass",
-   "build": "4397c263"
+   "build": "6486fde6"
   }
  ],
  "mark": {

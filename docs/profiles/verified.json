@@ -8148,10 +8148,10 @@
    "doc": "thrust.md",
    "nex": {
     "plain": "23eaf62a1e211ffed84dd0ed1d811ca3",
-    "sprites": "4397c2633b2326ecf120d7b037ae9a53",
-    "sprites_nooutline": "b627f7fa3c3d0df293fe04e4c9015d5c",
-    "sprites_original": "dee5dfcc652e5062b96ba1f0c32f0398",
-    "sprites_joystick": "5b88557a707a12c69d8c5a02f001698b"
+    "sprites": "6486fde635d55b7235037137428006d5",
+    "sprites_nooutline": "2e61e701d51b6bf94609aaa5098e8868",
+    "sprites_original": "dc06da7e9401bdb7813dbe36d449571c",
+    "sprites_joystick": "2572a17891a99c17d78152b9f30a805e"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -8165,10 +8165,10 @@
      "proof": "differential",
      "nex": {
       "plain": "23eaf62a1e211ffed84dd0ed1d811ca3",
-      "sprites": "4397c2633b2326ecf120d7b037ae9a53",
-      "sprites_nooutline": "b627f7fa3c3d0df293fe04e4c9015d5c",
-      "sprites_original": "dee5dfcc652e5062b96ba1f0c32f0398",
-      "sprites_joystick": "5b88557a707a12c69d8c5a02f001698b"
+      "sprites": "6486fde635d55b7235037137428006d5",
+      "sprites_nooutline": "2e61e701d51b6bf94609aaa5098e8868",
+      "sprites_original": "dc06da7e9401bdb7813dbe36d449571c",
+      "sprites_joystick": "2572a17891a99c17d78152b9f30a805e"
      },
      "grade": "human-played",
      "mark": "beta"
