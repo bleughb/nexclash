@@ -1,0 +1,242 @@
+{
+ "name": "pogo",
+ "game": "Pogo (48K)",
+ "doc": "pogo.md",
+ "engine": "pogo",
+ "reference": "pogo",
+ "inputs": {
+  "snapshot": {
+   "name": "pogo.z80",
+   "md5": "4591ddcb067f5e7c23693dc1c502ecfb",
+   "path": "pogo/pogo.z80",
+   "note": "the recording's own starting snapshot (bulk batch_005)"
+  },
+  "recordings": [
+   {
+    "name": "pogo.rzx",
+    "md5": "ce708126c966aa5753fb664eff6e84bb",
+    "path": "pogo/pogo.rzx",
+    "role": "verify: a play through the first levels (53577 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "pogo"
+ ],
+ "own_modules": [
+  "pogo"
+ ],
+ "data": [
+  "asm/pogo_hooks.asm",
+  "docs/profiles/pogo.json",
+  "docs/sites/pogo.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "pogo.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every plotter, screen-clear and list-end hook; the sprite layer against the figures' XOR layers (a layer model keyed by the game's own records) after every hook: the outlines alone in the default, one fixed colour a type with solid figures, a 1-pixel outline, no figure in two layers, the latest draw in front, no sprite gone while its figure is still on the screen; visible colour cells of the solid build (the default keeps the game's own colours by the owner's choice); the option builds and a painted build; the pace window against the original's time per call; unit tests at four speeds and negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "pogo.nex",
+   "md5": "b4e07dae7fae259bf8a6a1675a164492"
+  },
+  "sprites": {
+   "file": "pogo_sprites.nex",
+   "md5": "afff33de23803e5adb72e80172330d20"
+  },
+  "nooutline": {
+   "file": "pogo_nooutline.nex",
+   "md5": "a5cdacf26508c67dbd6b89359129c825"
+  },
+  "solid": {
+   "file": "pogo_solid.nex",
+   "md5": "f3fbc866810a0a938210faf58997b325"
+  },
+  "solidmagenta": {
+   "file": "pogo_solidmagenta.nex",
+   "md5": "31474dde69df55e91d8164116e5fa075"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Pogo (48K)",
+  "engine_col": "pogo (pogo.md)",
+  "build": "pogo_sprites.nex (the game's own see-through figures and cell colours inside a 1-pixel outline of sprites); options: solid figures in one colour a type, the same with Pogo magenta, no outlines",
+  "software": "Verified against the recording",
+  "hardware": "Beta 1 failed on a real Next (2026-12-22: sprites stayed, cells kept old colours); beta 2 and beta 3 not tested on one.",
+  "next": "Stage B3 (whole-recording verify) and a hardware round."
+ },
+ "checks": [
+  "asm2profile:pogo"
+ ],
+ "techniques": [
+  {
+   "application": "pogo.figures",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "the plotter: each figure an XOR layer shown as outline sprites (solid ones an option) over the unchanged ULA, the XOR kept",
+   "phases": []
+  },
+  {
+   "application": "pogo.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the hook and the plotter's rows at 28 MHz in one window, waited to the original's T for each call",
+   "phases": []
+  },
+  {
+   "application": "pogo.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail at 0x5B00 put back from the alt ROM before the game starts",
+   "phases": []
+  },
+  {
+   "application": "pogo.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks run at 28 MHz and give the caller's speed back last",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/pogo.md#verify-b2"
+   ],
+   "coverage": "the pace report: same keys, original against converted",
+   "result": "see games/pogo.md Verify (B2)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/pogo.md#b1-findings-build-2026-12-21"
+   ],
+   "coverage": "every plotter caller and the level start",
+   "result": "the game's XOR pixels stay on the ULA byte for byte; the game never sees the sprites"
+  },
+  "decision": "outline sprites over the kept XOR pixels; solid figures an option",
+  "next_experiment": "hardware: Pogo turns lighter on the bright pillar faces inside a steady outline, at the game's speed"
+ },
+ "results": [
+  {
+   "application": "pogo.figures",
+   "check": "the sprite layer against the figures' XOR layers at every plotter call and screen clear",
+   "scope": "the recording",
+   "evidence": "games/pogo.md#verify-b2",
+   "status": "pass",
+   "build": "afff33de"
+  }
+ ],
+ "built_from": {
+  "sources": "bca474362979e7ad",
+  "outputs": {
+   "sprites": "afff33de23803e5adb72e80172330d20",
+   "nooutline": "a5cdacf26508c67dbd6b89359129c825",
+   "solid": "f3fbc866810a0a938210faf58997b325",
+   "solidmagenta": "31474dde69df55e91d8164116e5fa075"
+  }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "afff33de23803e5adb72e80172330d20",
+   "date": "2026-12-23",
+   "not_met": {
+    "sprites-solid-depth": "declared: the default build is see-through as the original (`- See-through: yes`)",
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
+   },
+   "na": {
+    "figure-holes-see-through": "the default build is see-through"
+   },
+   "not_judged": {
+    "player-colour": "no figure shown has it (ink 3, bright 0, chosen for this game), and which one is the player is not known: look",
+    "outline-1px-4way": "look item c: the outline's shape: no figure shows it clearly (every figure is too thin)",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "c": "the outline's shape: no figure shows it clearly (every figure is too thin)",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 570, (124, 25): look there)"
+   },
+   "pace": 0.9942,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "327b20f34e63d9b55cb7b28087ee9210",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-22",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "a70d5a71b6db7909c428e3d29d3289e4",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "nooutline": "474862fe9a9a089e6e2a3c1f6ef9b896",
+     "seethrough": "79e5b7236f2b4e599859886541691ef7",
+     "gamecolour": "29dfad7a755f053afb160468d08e9f19"
+    },
+    "mark": "beta",
+    "earned": "2026-12-22",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "afff33de23803e5adb72e80172330d20",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "nooutline": "a5cdacf26508c67dbd6b89359129c825",
+     "solid": "f3fbc866810a0a938210faf58997b325",
+     "solidmagenta": "31474dde69df55e91d8164116e5fa075"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
