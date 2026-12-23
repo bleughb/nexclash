@@ -20,6 +20,11 @@
    "text": "The copier's second CALL (rows 8-9, the end of a full copy) becomes a CALL to a stub that CALLs the copier, then the commit: 386 commits in 2000 frames, the sprite layer equal to the live figures' visible pixels at each.",
    "quote": "the copier's second CALL 0x7D23 becomes a CALL to a stub that runs the copier, then the commit",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/strike_force_cobra.md",
+   "text": "A second, 8-bit composed buffer goes to Layer 2 one row behind the game's own copy of the same row: with the beam started at six lines no picture line showed half of a change. An outline lies one pixel outside the game's dirty rectangles: the ring round each needs its own rule (outline pixels come and go there, a figure's own pixels are never touched).",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

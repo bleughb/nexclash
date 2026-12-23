@@ -83,26 +83,26 @@ Moving figures yes: the player's soldier and others walk the isometric rooms (pr
 - Figures: 7,900,000 pixels that the original's own plotter left visible have the figure's colour on Layer 2, no other pixel has one. Exception, reported and capped: one or two pixels beside a rectangle in 54 of the 14,131 passes, each gone with the next copy there.
 - Unit cases: every graphic both ways round at six places over the edges, at all four speeds (1,500 plots); 6 clears, wall columns and copies from play; the copy with the beam started at six lines: no line of the picture shows half of a change; the melt from a made-up picture. 7 of 7 broken builds caught.
 - Divergence check (own keys, 622 passes, the screen compared too): no divergence.
-- Pace: no frame wait in the game; every hook pads to the original's time. Simulator 1.01; emulator PACE_HERE; a second emulator, the recording from frame 4,672 to its end on both builds: 0.996 with the constants of an earlier build (then a line more a plot), 14,000 passes with every port read as recorded.
+- Pace: no frame wait in the game; every hook pads to the original's time. Simulator 1.01; emulator 1.007; a second emulator, the recording from frame 4,672 to its end on both builds: 0.996 with the constants of an earlier build (then a line more a plot), 14,000 passes with every port read as recorded.
 - Blitter evaluation: CPU: 128 to 49,152 bytes a copy in rows of 34 to 256, a row with its ULA row; the whole-room copy (285 in 123,199 frames) is the only block above the crossover, and it has to follow the ULA row by row: candidate: none.
 - Screen compared: the hooks write nothing on the ULA screen; every pixel and colour cell stays the game's own.
 - Seen by eye beside the original: two room changes frame by frame (the old soldier stays until the new room's rows pass over him, both show in the one frame that is half drawn, as in the original); rooms with droid, saucer, drones, walker, ball, scientist, grenade, explosion; the end of the game with its melt.
 
 ## Lessons
 - [local: the see-through candidate named a text printer, game specific] failed: survey line `See-through effect: yes` points at 0x64B6, which is the menu text printer (calls stop when play starts)
-- [doc docs/stages/A0.md §Steps] worked: nexclash.rzx.start_keys then a simulator run reaches play from a team-select start state
+- [local: the recording of this game starts on its team-select screen] worked: the recording's own first keys, played from that screen, reach play; one more key (4, then up) gives a room with a droid and a scientist for the look.
 
 - [local: A0 named the dirty-rectangle copier 0xF844 a figure plotter, game specific] failed: the design would have hooked a copier; reading its store loop (POP DE, LD (HL),E with no OR) and its source table 0xFB22 at A1 showed the back buffer and the real plotter 0x65A7. Cost: none beyond A1 reading. Early sign: callers pass only a rectangle number.
 - [local: this game's design read the loop counter, not the loop's entry] failed: the design gave the clear and the copy one row more than they work on (B = y1 - y0 + 2, but both loops are entered at their DJNZ). The build and its first check shared the mistake and agreed; a check of the copied rectangle alone found it. Sign missed: a whole-room copy of 193 rows would have written into the attributes.
-- [local: outline pixels outside this game's dirty rectangles] failed: the outline first went with the rectangle and left single pixels behind; the ring round every rectangle needs its own rule: outline pixels come and go there, nothing else. Three builds. Early sign: 515 of 3,800 figures touch the top of their rectangle.
+- [kb lesson.back-buffer-copy-and-sprite-commit-timing] failed: the outline first went with the rectangle and left single pixels behind; the ring round every rectangle needs its own rule: outline pixels come and go there, nothing else. Three builds. Early sign: 515 of 3,800 figures touch the top of their rectangle.
 - [kb lesson.approved-defaults-are-requirements] worked: the design's place where Layer 2 went off (0xB479) was replaced before the first hook: the original shifts its figures to pieces for 24 frames there, so Layer 2 does the same shift, row by row.
 - [kb lesson.back-buffer-copy-and-sprite-commit-timing] worked: one row of the screen, then the same row of Layer 2: at most one picture line shows half a change, at any place of the beam.
-- [local: this game's code lies in contended memory] worked: the plotter's time was fitted on SkoolKit's contended simulator: 1.23 times the plain T states; the build measures at the start whether the machine slows video memory down.
+- [kb lesson.original-time-by-running-it] worked: the plotter's time was fitted on SkoolKit's contended simulator: 1.23 times the plain T states; the build measures at the start whether the machine slows video memory down.
 - [local: this game's self-linking CALL 0xF70F hides callees from a static caller search] worked: dumping RAM from a frame in play and disassembling that, not the start snapshot, shows the linked CALL targets.
 
 ## Friction
 - reuse: [doc docs/ENGINE_CONTRACT.md §Hook library (new engines; old ones keep theirs)]: hlib_pace and hlib_speed as they are; the step-by-step twin of Quadrax's verify was the pattern for this one
-- retries: [local: outline pixels outside this game's dirty rectangles]: three builds, found by the whole recording, not by the first 2,000 frames
+- retries: [kb lesson.back-buffer-copy-and-sprite-commit-timing]: three builds, found by the whole recording, not by the first 2,000 frames
 - environment: [local: a source file changed while the stage check ran, so its child was stopped by hand] one counted B1 attempt lost, not to the build
 - hand-rolled: [local: timing of 4,700 captured calls with and without contention] a script outside the repository
 - scratch: [none: scripts stay outside the repository]
@@ -115,7 +115,7 @@ Moving figures yes: the player's soldier and others walk the isometric rooms (pr
 
 ## Lesson use
 - lesson.back-buffer-copy-and-sprite-commit-timing: used
-- lesson.mmu-slot-0-with-interrupts: checked: interrupts are off at all 555,000 hook calls of the recording, menus included
+- lesson.mmu-slot-0-with-interrupts: used: interrupts are off at all 555,000 hook calls of the recording, menus included
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).

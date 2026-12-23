@@ -37,6 +37,11 @@
    "game": "games/bounder.md",
    "text": "The view copy is 70,211 T counted without contention and about 75,800 T with it; a window near the first figure ran 2.8% fast in JNext. The window is set close to the contended time.",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/strike_force_cobra.md",
+   "text": "4,700 captured calls run on the contended simulator: a plotter whose own code lies at 0x65A7 takes 1.23 times its plain T states, a clear in high memory 1.00, a copy to the screen 1.07. The build measures at the start whether the machine slows video memory down and scales its targets.",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",
