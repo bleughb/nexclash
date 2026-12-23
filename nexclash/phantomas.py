@@ -61,7 +61,7 @@ ARROW_T = (1500,) * 8
 PLOT_OWN = 190                          # T a draw's hook spends outside its window
 
 PLOT, ARROW, BOX = S('plotter.entry'), S('local.arrow.plotter'), S('local.box.painter')
-JP = {PLOT: 'e_plot', ARROW: 'e_arrow', BOX: 'e_box', S('local.map.copy'): 'e_attr', S('local.pass.controls'): 'e_pass',
+JP = {S('local.plot.store'): 'e_plot', ARROW: 'e_arrow', BOX: 'e_box', S('local.map.copy'): 'e_attr', S('local.pass.controls'): 'e_pass',
       S('local.switch.colour'): 'e_switch', S('local.item.colour'): 'e_item', S('local.fill.entry'): 'e_fill',
       S('local.sign.entry'): 'e_sign', S('local.cycle.entry'): 'e_cycle', S('local.walls.flash'): 'e_walls',
       S('local.print.entry'): 'e_print'}
@@ -665,7 +665,7 @@ class Pair:
         return [] if ch == want else ['the original\'s draw of %04X at %d,%d is not its picture' % (k[2], k[0], k[1])]
 
 
-SITES = set(JP) | set(WIPES) | set(READS) | {S('local.wipe.end'), S('local.main.loop')}
+SITES = {PLOT} | set(JP) - {S('local.plot.store')} | set(WIPES) | set(READS) | {S('local.wipe.end'), S('local.main.loop')}
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):
@@ -713,6 +713,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     c['frames'] = n
     for a, k in sorted(inside.items()):
         site = a - 1 if a - 1 in came else a - 2
+        if site not in came:                            # the plotter's: its DI in front is the place counted
+            site = PLOT
         if k > came[site]:
             c['jumps into a patched site!'] += k - came[site]
             ex['jumps'].append(('%04X' % a, k, T_NAMES.get(site), came[site]))

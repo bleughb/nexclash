@@ -9,7 +9,14 @@
    "addr": "0xD0C1",
    "bytes": "f332f1d12a045bed",
    "mask": "ffffffffffffffff",
-   "note": "the figure plotter: DI / LD (0xD1F1),A / LD HL,(0x5B04); A = 1 erase, 2 or 0x80 fixed piece or player, else draw; patched: JP e_plot"
+   "note": "the figure plotter: DI / LD (0xD1F1),A / LD HL,(0x5B04); A = 1 erase, 2 or 0x80 fixed piece or player, else draw; its DI stays"
+  },
+  {
+   "name": "local.plot.store",
+   "addr": "0xD0C2",
+   "bytes": "32f1d12a045bed",
+   "mask": "ffffffffffffff",
+   "note": "its second instruction, LD (0xD1F1),A; patched: JP e_plot"
   },
   {
    "name": "local.plot.body",

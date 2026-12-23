@@ -61,7 +61,7 @@
   },
   "sprites": {
    "file": "phantomas_sprites.nex",
-   "md5": "265e01f9b3b0e84f7e24a836dc4bdd66"
+   "md5": "17ea028e33137f5802d8b026d19a60f7"
   }
  },
  "repro": [],
@@ -118,9 +118,9 @@
   "next_experiment": "hardware: the figures show, no flicker, the logic (floors, deaths) as before"
  },
  "built_from": {
-  "sources": "e273bb09c5814e30",
+  "sources": "22f335239f4c3927",
   "outputs": {
-   "sprites": "265e01f9b3b0e84f7e24a836dc4bdd66"
+   "sprites": "17ea028e33137f5802d8b026d19a60f7"
   }
  },
  "results": [
@@ -130,7 +130,7 @@
    "scope": "the recording",
    "evidence": "games/phantomas.md#build-b1",
    "status": "pass",
-   "build": "265e01f9"
+   "build": "17ea028e"
   }
  ]
 }

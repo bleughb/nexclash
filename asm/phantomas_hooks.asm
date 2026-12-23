@@ -129,8 +129,7 @@ T_CYCLE EQU 3570        ; not-address
         ld r,a
         ENDM
 
-e_plot: di
-        ld (SITE_LOCAL_PLOT_MODE),a     ; the plotter's first two instructions
+e_plot: ld (SITE_LOCAL_PLOT_MODE),a     ; the plotter's second instruction; its first, the DI, stands where it was
         PAGE_IN
         jp p_plot
 x_body: PAGE_OUT
