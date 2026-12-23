@@ -7578,6 +7578,38 @@
    ],
    "edition_of": "sabre_wulf"
   },
+  "7361da94347c84bb24d30038efa16661": {
+   "game": "Samurai Warrior: The Battles of Usagi Yojimbo (48K)",
+   "doc": "samurai_warrior.md",
+   "nex": {
+    "plain": "4fe823e55b0f9b2ebea661ef91d43dd7",
+    "sprites": "720f62aafa05ab6a7de3c11277913ee5",
+    "nooutline": "d97e832c6ca36c5dab11b61add139075",
+    "yellow": "4aff9c718baf0734faf5c41279947fe8",
+    "cyan": "0bc7e6b3692cf33bd65ea5a6f259f72d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "samurai_warrior",
+     "game": "Samurai Warrior: The Battles of Usagi Yojimbo (48K)",
+     "doc": "samurai_warrior.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "4fe823e55b0f9b2ebea661ef91d43dd7",
+      "sprites": "720f62aafa05ab6a7de3c11277913ee5",
+      "nooutline": "d97e832c6ca36c5dab11b61add139075",
+      "yellow": "4aff9c718baf0734faf5c41279947fe8",
+      "cyan": "0bc7e6b3692cf33bd65ea5a6f259f72d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "8a82e06f6829a2a1c30781491cfbc42e": {
    "game": "Scooby Doo in the Castle Mystery",
    "doc": "scooby_doo.md",
