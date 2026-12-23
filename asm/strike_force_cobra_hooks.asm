@@ -48,7 +48,7 @@ RK_WALL EQU 120
 RK_MELT EQU 121
 C_CLEAR EQU 18
 C_COPY  EQU 32
-C_PLOT  EQU -6
+C_PLOT  EQU -14
 C_WALL  EQU 37
 C_MELT  EQU 605                 ; eight rows of the screen, 16 * 66 T each
 V_CONT  EQU VARS+42             ; the machine slows video memory down: 0 not known, 1 no, 2 yes
@@ -61,6 +61,8 @@ V_W     EQU VARS+48             ; pairs of bytes the game works on
 V_ROW   EQU VARS+49             ; the screen row at hand
 V_LEFT  EQU VARS+50             ; the copy: first pixel column
 V_ALT   EQU VARS+52             ; 6 bytes: the game's other registers during the copy
+V_RS    EQU VARS+59             ; the copy's ring: first column, columns
+V_RN    EQU VARS+60
 V_RR    EQU VARS+58             ; R as a row hook began
 V_BC    EQU STACK-4             ; the game's registers as the hook began
 V_AF    EQU STACK-2
@@ -452,6 +454,24 @@ ringrow: call canrow
         djnz .p
         ret
 
+; the pixel at HL (canvas), DE (Layer 2). A lost
+        MACRO RINGPIX
+        ld a,(hl)
+        cp OUTL
+        jr z,.w
+        ld a,(de)
+        cp OUTL
+        jr nz,.x                ; mostly: no outline on either
+        ld a,TRANS
+        jr .v
+.w:     ld a,(de)
+        cp TRANS
+        jr nz,.x
+        ld a,OUTL
+.v:     ld (de),a
+.x:
+        ENDM
+
 ; ---- the copy: the game's own loop, each of its rows followed by the same row of Layer 2 ----------------------------
 copy:   call rect
         ld hl,tc_copy
@@ -465,35 +485,51 @@ copy:   call rect
         ld a,(V_R)
         and 0x80
         ld (hr_b7+1),a
-        ld a,(V_B0)             ; columns: one left of the rectangle to one right of what the game copies
+        ld a,(V_B0)
         add a,a
         add a,a
         add a,a
+        ld (V_LEFT),a
         ld l,a
         ld h,0
-        ld a,(V_W)
-        swapnib
-        ld e,a
-        ld d,0
-        cp 1
-        jr nz,.w
-        ld de,256               ; not-address: 16 pairs
-.w:     push hl
+        or a                    ; the ring's left column: none at the screen's edge
+        ld b,a
+        call jump
+        ld (l2_nl),a
+        ld a,b
+        or a
+        jr z,.f
+        dec a
+.f:     ld (V_RS),a
+        ld a,(V_W)              ; 16 columns a pair, up to the screen's edge
+        ld d,a
+        ld e,16
+        mul d,e
         add hl,de
-        inc hl
         ld a,h
         or a
         jr z,.e
         ld hl,256               ; not-address: columns
-.e:     pop de
-        ld a,e
+.e:     ld a,l
         or a
-        jr z,.s
-        dec e
-.s:     ld a,e
-        ld (V_LEFT),a
+        call jump
+        ld (l2_nr),a
+        push hl
+        ld a,h
         or a
-        sbc hl,de               ; HL = columns, 1-256
+        jr nz,.g
+        inc l
+.g:     ld a,(V_RS)
+        ld e,a
+        ld a,l
+        sub e
+        ld (V_RN),a             ; the ring's columns, 0 = 256
+        pop hl
+        ld a,(V_LEFT)
+        ld e,a
+        ld d,0
+        or a
+        sbc hl,de
         add hl,hl               ; an LDI is two bytes
         ex de,hl
         ld hl,ldis+512          ; not-address: 256 LDIs
@@ -501,21 +537,40 @@ copy:   call rect
         sbc hl,de
         ld (l2_go+1),hl
         ld a,(V_S)
-        ld (V_ROW),a
         or a
-        jr z,.r
-        dec a                   ; the ring's top row
+        call nz,ringabove
+        ld a,(V_S)
         call setrow
-        call l2row
-        jr .t
-.r:     call setrow
-.t:     call trap
+        call trap
         GO_ON RK_COPY
         push hl
         ld hl,SITE_LOCAL_COPY + 3
         ex (sp),hl
         jp SITE_LOCAL_RECT_GET
+; Z -> A = the opcode JR Z, NZ -> JR NZ: at l2_nl and l2_nr, where Z is never set
+jump:   ld a,0x28               ; not-address: JR Z
+        ret z
+        ld a,0x20               ; not-address: JR NZ
+        ret
 
+; the ring: the rows above and below the rectangle and the columns beside it. The game does not copy there, and what the
+; canvas holds outside a rectangle is no whole picture: only outline pixels come and go there, a figure's stay
+ringabove: dec a
+ringat: call setrow             ; row A
+        ld a,(l2_h+1)
+        ld h,a
+        add a,L2ROW-CVROW
+        ld d,a
+        ld a,(V_RS)
+        ld l,a
+        ld e,a
+        ld a,(V_RN)
+        ld b,a
+rp_p:   RINGPIX
+        inc l
+        inc e
+        djnz rp_p
+        ret
 ; the pages and addresses of row A, for l2row
 setrow: ld (V_ROW),a
         ld h,a
@@ -547,7 +602,25 @@ l2_go:  jp ldis
 ldis:   DUP 256
         ldi
         EDUP
-        ld a,(V_ROW)
+        ld a,1
+        or a
+l2_nr:  jr nz,.r                ; or JR Z: no column right of it
+        jr .nr
+.r:     RINGPIX
+.nr:    ld a,(l2_h+1)
+        ld h,a
+        add a,L2ROW-CVROW
+        ld d,a
+        ld a,(V_LEFT)
+        dec a
+        ld l,a
+        ld e,a
+        ld a,1
+        or a
+l2_nl:  jr nz,.l                ; or JR Z: no column left of it
+        jr .nl
+.l:     RINGPIX
+.nl:    ld a,(V_ROW)
         inc a
         ld (V_ROW),a
         ld b,a
@@ -581,7 +654,10 @@ hr_b7:  or 0                    ; bit 7 of R, put here by the copy hook
         jp SITE_LOCAL_COPY_ROW + 3
 
 ; the ring's bottom row
-lastrow: jp l2row
+lastrow: ld a,(V_ROW)
+        cp 192                  ; not-address: screen rows
+        ret nc
+        jp ringat
 
 ; ---- the plotter ---------------------------------------------------------------------------------------------------
 plot:   ld a,(SITE_LOCAL_GRAPHIC)

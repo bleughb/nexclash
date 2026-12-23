@@ -479,10 +479,15 @@ class Truth:
         np, want = self.np, self.shown
         fig, line = want != TRANS, layer == OUTL
         near = self.line[1:193, 1:257]
+        beside = np.zeros_like(fig)
+        beside[1:] |= fig[:-1]
+        beside[:-1] |= fig[1:]
+        beside[:, 1:] |= fig[:, :-1]
+        beside[:, :-1] |= fig[:, 1:]
         out = {'figure pixels compared': int((fig & ~line).sum()),
                'a figure pixel of the original missing or in another colour!': int((fig & ~line & (layer != want)).sum()),
                'a colour where the original shows no figure!': int((~fig & ~line & (layer != TRANS)).sum()),
-               'an outline pixel where no figure\'s edge is!': int((line & ~near).sum()),
+               'an outline pixel where no figure\'s edge is!': int((line & ~near & ~beside).sum()),
                'outline pixels (report)': int((line & ~fig).sum()),
                'figure pixels under another figure\'s outline (report)': int((fig & line).sum()),
                'figure edges without an outline (report)': int((near & (layer == TRANS)).sum())}
@@ -524,8 +529,9 @@ def state_diff(o, oR, t, tR, sites):
     return bad
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None):
-    """The recording on the original with the build in step. -> (Counter, examples[, states])"""
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
+    """The recording on the original with the build in step, from the first whole room drawn at or after frame start.
+    -> (Counter, examples[, states])"""
     from .simrun import play_rzx
     c, ex = collections.Counter(), collections.defaultdict(list)
     HOOKS = {PLOT, CLEAR, COPY, WALL}
@@ -569,7 +575,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 ran[pc] += 1
             if pc in inter:
                 return h.fail('jump into a patched instruction', (hex(pc),))
-            if pc == MAIN and h.tw is None and m[REDRAW]:       # play begins: the whole room is about to be drawn
+            if pc == MAIN and h.tw is None and m[REDRAW] and h.frame >= start:       # play begins: the whole room is about to be drawn
                 h.tw = Twin(patch, m, h.R)
                 h.truth = Truth(graphics(m.__getitem__), patch)
                 h.t0 = h.now(), h.tw.nx.now()
