@@ -44,7 +44,7 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Default 4: colours are the game's own, a byte for each cell of the picture, never from the screen: skeleton, ghost, skull bright white, Drutt yellow, bats green, spiders red, monsters as drawn. Berk's body dark white by the player rule, the game's blue as the option; all his other colours stay.
 - Default 5: figures stay as long as the original shows them: Layer 2 changes only when a pass is drawn; where the game fills or recolours the screen without a pass, the hook shows bank 5, which is the original's picture.
 - Hide 0xD191: the original keeps its figures +0 frames (recording; nothing moving at its one call, 0xB6F7 after the last scene): all colours filled for the menu, bank 5 shown and Layer 2 off there
-- Hide 0xD14F: the original keeps its figures +22 frames (recording): end of a level (0x8F09) and end of a game (0xD207): the colours of all cells run on for 7 or 21 rounds, figures too; the hook shows bank 5 for it, so nothing is taken off
+- Hide 0xD14F: the original keeps its figures +22 frames (recording): 0x8F09 (63 times in the recording: some changes of place, and the end of a level) and 0xD207 (not reached): the colours of all cells run on for 7 or 21 rounds, figures too; the hook shows bank 5 for it, so nothing is taken off
 - Hide 0xD27F: the original keeps its figures +9 frames (recording): room change; the old picture stands until the next pass draws; Layer 2 is left alone there
 - Player colour: game ink 1, bright 1: Berk's cells hold colour 0x01 or paper 0x08 in the picture data, bright from 0xD380 SET 6
 - Player figure: frame 92092, 36,120-91,171: Berk, type 0x1F, moved by the keys (record at (0x85C0)); key C gives the keys to Drutt, type 0x12 (record at (0x85C2)), yellow in the game
@@ -61,7 +61,7 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Draws 0xD18E: both maps emptied, erases.
 - Draws 0xD2D0, 0xD2D7-0xD2D8: cells outside the room, stays (bank 7 gets the same colour).
 - Draws 0xD376-0xD382, 0xD3AC-0xD3C4: changed cells to bank 5, stays; the panel's own calls (0xB8E9) are copied to bank 7.
-- Draws 0xD173: colours run on at the end of a level, stays (bank 5 shown).
+- Draws 0xD173: colours run on at 0x8F09, stays (bank 5 shown).
 - Draws 0xD19A-0xD19B: all colours filled, erases.
 - Draws 0xBA62-0xBA75: characters: menu, score line, HOME SWEET HOME, stays (copied to bank 7).
 - Event first start: menu (bank 5), S, 0xD27F, first pass; figures from its end, drawn by 0xD380 and Layer 2.
@@ -90,6 +90,7 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Not understood: none in the drawing code.
 - Rooms: not forced: the recording plays all four levels to the end; every record of the four lists is read above.
 - Blitter evaluation: CPU: single cells of 64 bytes, below the crossover; the first full clear of both pictures may use DMA
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
 - [local: a model of the cells before any card] failed: the first model drew holes in Berk: cells with a paper of their own are body, not background; the picture showed it at once, the data has the colour byte that tells them apart
