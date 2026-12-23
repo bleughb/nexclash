@@ -444,7 +444,7 @@ class Truth:
     def rect(m, a):
         r = (m[RECTS] | m[RECTS + 1] << 8) + 8 * a
         b0, y0, b1, y1 = m[r] >> 3, m[r + 2], m[r + 4] >> 3, m[r + 6]
-        return b0, b1, 2 * ((b1 - b0) // 2 + 1), 191 - y1, min(192, 193 - y0)
+        return b0, b1, 2 * ((b1 - b0) // 2 + 1), 191 - y1, 192 - y0
 
     def step(self, pc, m, a):
         """The original is about to run the instruction at pc (one of the hooked sites), A = a."""
@@ -510,7 +510,6 @@ class _Rec:
         return v
 
 
-FRAME = 69888                                   # not-address: T states a frame
 END = MELT + 42                                 # not-address: the instruction after the melt's last round
 VIS_METHOD = 'every attribute byte of the build against the original after every pass; the cells Layer 2 shows figure pixels in'
 VIS_ZERO = 'the game never writes a colour for a figure: figures are black ink on the colours of the room, in the original too'
@@ -559,9 +558,6 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
             if progress and n % 1000 == 0:
                 progress(n, c)
 
-        def now(h):
-            return h.frame * FRAME + h.R[RT] % FRAME
-
         def fail(h, k, info=(), n=1):
             c[k + '!'] += n
             if len(ex[k]) < 5:
@@ -578,7 +574,6 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
             if pc == MAIN and h.tw is None and m[REDRAW] and h.frame >= start:       # play begins: the whole room is about to be drawn
                 h.tw = Twin(patch, m, h.R)
                 h.truth = Truth(graphics(m.__getitem__), patch)
-                h.t0 = h.now(), h.tw.nx.now()
                 c['games'] += 1
                 return
             if h.tw is None:
@@ -609,10 +604,6 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
                 h.fail('the build is at another point', (hex(pc), hex(tw.R[RPC])))
                 h.tw = None
                 return
-            t = h.now() - h.t0[0], nx.now() - h.t0[1]
-            c['T original'] += t[0]
-            c['T build'] += int(t[1])
-            h.t0 = h.now(), nx.now()
             for k in state_diff(h.mem, h.R, tw.mem, tw.R, patch.sites)[:3]:
                 h.fail(k.split(':')[0].split(' ')[0] + ' differs', (hex(pc), k))
             if nx.feed or nx.short:
@@ -653,8 +644,6 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
             ex['jump into a patched instruction'].append((hex(a), ran[a], ran[first]))
     if h.truth is not None:
         ex['graphics'] = sorted(h.truth.plots)
-    if c['T original']:
-        c['pace of play, 1/1000 (report)'] = int(1000 * c['T original'] / c['T build'])
     return (c, dict(ex), states) if collect else (c, dict(ex))
 
 
@@ -745,6 +734,19 @@ def unit_tests(patch, states, neg=True, few=False):
             if (got != truth.buf)[~line].any():
                 k = truth.np.argwhere((got != truth.buf) & ~line)
                 why.append('canvas: %d pixels, first %s' % (len(k), k[0]))
+        else:                                                   # Layer 2 = the canvas in the rectangle, untouched outside
+            np = truth.np
+            pic = np.where(np.random.default_rng(i).random((192, 256)) < 0.5, 0x1F, 0x55).astype(np.uint8)    # not-address: colours
+            for k in range(6):
+                t.nx.pages[CVPG + k] = pic[32 * k:32 * k + 32].reshape(PAGE).tolist()
+                t.nx.pages[L2PG + k] = [TRANS] * PAGE
+            put(t, m, regs, pc, i % 4)
+            t.run({end}, 8000000)
+            b0, _b1, n, top, bottom = Truth.rect(m, regs[0])
+            want = np.full((192, 256), TRANS, np.uint8)
+            want[top:bottom, 8 * b0:8 * (b0 + n)] = pic[top:bottom, 8 * b0:8 * (b0 + n)]
+            if (t.layer() != want).any():
+                why.append('Layer 2 is not the canvas: %d pixels' % int((t.layer() != want).sum()))
         result('state: ' + name, '; '.join(why[:3]))
     # every graphic, both ways round, in the middle and over the edges, through the game's own clip
     pc, regs, ram = next(s for s in states if s[0] == PLOT)

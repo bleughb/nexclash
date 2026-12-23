@@ -46,9 +46,9 @@ RK_ROW  EQU 124
 RK_PLOT EQU 109
 RK_WALL EQU 120
 RK_MELT EQU 121
-C_CLEAR EQU 18
-C_COPY  EQU 32
-C_PLOT  EQU -14
+C_CLEAR EQU 24
+C_COPY  EQU 46
+C_PLOT  EQU -16
 C_WALL  EQU 37
 C_MELT  EQU 605                 ; eight rows of the screen, 16 * 66 T each
 V_CONT  EQU VARS+42             ; the machine slows video memory down: 0 not known, 1 no, 2 yes
@@ -230,7 +230,8 @@ leave:  ld a,(V_CLK)
 
 
 ; ---- the rectangle A of the game's list -> V_S, V_ROWS, V_B0, V_B1, V_W --------------------------------------------
-; The game's rows count upwards from the bottom of the screen; it works on rows y1 down to y0 - 1.
+; The game's rows count upwards from the bottom of the screen; it works on rows y1 down to y0
+; (its counter is two more: the loops start with the DJNZ).
 rect:   ld a,(V_AF+1)
         ld l,a
         ld h,0
@@ -254,7 +255,7 @@ rect:   ld a,(V_AF+1)
         ld a,(hl)               ; y1
         ld b,a
         sub c
-        add a,2
+        inc a
         ld (V_ROWS),a
         ld a,191                ; not-address: the bottom screen row
         sub b
@@ -335,7 +336,7 @@ cv_t:   ld a,(V_S)
         jr c,cv_cl
         cp 192                  ; not-address: screen rows
         jr c,cv_in
-cv_cl:  ld a,192                ; not-address: the game works on one row under the picture
+cv_cl:  ld a,192                ; not-address: never more than the screen
 cv_in:  push af                 ; the first row under the rectangle
         sub b
         ld c,a                  ; C = rows
@@ -589,7 +590,7 @@ setrow: ld (V_ROW),a
 
 ; row V_ROW from the canvas to the screen, V_ROW on. AF, BC, DE, HL lost
 l2row:  ld a,(V_ROW)
-        cp 192                  ; not-address: screen rows: the game copies one row under the picture
+        cp 192                  ; not-address: screen rows
         ret nc
 l2_h:   ld h,0
         ld a,h
