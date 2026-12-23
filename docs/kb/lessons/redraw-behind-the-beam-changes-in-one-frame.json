@@ -1,0 +1,33 @@
+{
+ "id": "lesson.redraw-behind-the-beam-changes-in-one-frame",
+ "kind": "method",
+ "claim": "A game's own top-to-bottom room drawer can change the picture in one frame: start it at 28 MHz when the beam has shown row 0. It is slower than the beam, so it stays behind it: this frame shows the old room whole, the next the new one.",
+ "limit": "The drawer must take longer than 8 lines a row and less than a frame and its rows in all. Sprites and the Layer 2 buffer change over in the frame's lower part. The time saved is waited out, or the game runs faster.",
+ "evidence": [
+  {
+   "game": "games/terramex_clean_scenery.md",
+   "text": "Waiting for the play area's end first instead was overtaken by the beam in the last rows; filling Layer 2 after the drawing ended up to 51 lines too late, so a second buffer is filled before it. Then no torn frame at the recording's room changes.",
+   "quote": "stays behind the beam",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "room change",
+  "beam",
+  "raster line",
+  "NR 0x1F",
+  "28 MHz",
+  "Layer 2 buffer",
+  "tearing",
+  "one frame"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8",
+ "stage": [
+  "A1",
+  "B1",
+  "B2"
+ ]
+}
