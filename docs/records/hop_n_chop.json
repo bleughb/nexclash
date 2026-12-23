@@ -61,15 +61,15 @@
   },
   "sprites": {
    "file": "hop_n_chop_sprites.nex",
-   "md5": "d8b327bc5592f64ebf124b3600e9e88e"
+   "md5": "f7a8c90b909717d1af2e60d0ffd0eeaf"
   },
   "sprites_nooutline": {
    "file": "hop_n_chop_nooutline.nex",
-   "md5": "eb1021fd7fb97245264b09b2b43cbc3b"
+   "md5": "6bf490d0dd1e0cd1c699264b5fa166b8"
   },
   "sprites_joystick": {
    "file": "hop_n_chop_joystick.nex",
-   "md5": "f17192201d9bc977433bc8424d2f2847"
+   "md5": "959b20d27bd8ea0695d8541db205a442"
   }
  },
  "repro": [],
@@ -133,11 +133,11 @@
   "next_experiment": "hardware: no torn figure, the player sinks into the water, the bubble cuts what is under it"
  },
  "built_from": {
-  "sources": "475f7d8193d8097d",
+  "sources": "df529c22f03d232c",
   "outputs": {
-   "sprites": "d8b327bc5592f64ebf124b3600e9e88e",
-   "sprites_nooutline": "eb1021fd7fb97245264b09b2b43cbc3b",
-   "sprites_joystick": "f17192201d9bc977433bc8424d2f2847"
+   "sprites": "f7a8c90b909717d1af2e60d0ffd0eeaf",
+   "sprites_nooutline": "6bf490d0dd1e0cd1c699264b5fa166b8",
+   "sprites_joystick": "959b20d27bd8ea0695d8541db205a442"
   }
  },
  "results": [
@@ -147,7 +147,7 @@
    "scope": "the recording, 52 forced rooms, the bonus room and the ending",
    "evidence": "games/hop_n_chop.md#build-b1",
    "status": "pass",
-   "build": "d8b327bc"
+   "build": "f7a8c90b"
   }
  ]
 }
