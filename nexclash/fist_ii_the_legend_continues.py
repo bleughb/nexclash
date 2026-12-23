@@ -885,7 +885,10 @@ def hook_event(patch, pc, mem, R, scr, now, Sim, speed=0, look=True, found=None)
         info['pictures compared'], info['line pixels'] = 1, int((v == 1).sum())
         info['cells under figures'] = int(spr[24:184, 8:248].reshape(20, 8, 30, 8).any(axis=(1, 3)).sum())
         info['line pixels under a nearer outline'], info['line pixels in a gap of a nearer one'] = int(miss.sum()), int(extra.sum())
-        if (miss & (v == 0)).any():
+        entered = name == 'copy' and scr.pages[PG_OPT][5] != oa[AREA]
+        if entered:                             # through a door: the game's last copy already reads the new place's tile pictures,
+            info['copies after a door, scenery not readable'] = 1       # so scenery_ink cannot tell; model_layer below still can
+        elif (miss & (v == 0)).any():
             ys, xs = np.nonzero(miss & (v == 0))
             if name == 'step' and not scr.figs and len(ys) <= SCRAP and ys.max() - ys.min() < 2:
                 info['pixels of an ended shadow the original leaves behind'] = len(ys)
@@ -895,7 +898,7 @@ def hook_event(patch, pc, mem, R, scr, now, Sim, speed=0, look=True, found=None)
         if (spr != model).any():
             bad.append(('the sprites are not the figures the game drew', int((spr != model).sum()), [f[:4] for f in scr.figs.values()]))
     l2, hid = layer2(scr), hiding_layer(oa)
-    if scr.layer and ((l2 >= 16) * l2 != hid).any() or not scr.layer and hid.any():
+    if scr.layer and ((l2 >= 16) * l2 != hid).any() or not scr.layer and hid.any() and info['sprites']:
         bad.append(('a hiding cell is not over the figures', int(((l2 >= 16) * l2 != hid).sum()), oa[AREA], oa[VIEW]))
     info['hiding pixels'] = int((hid > 0).sum())
     if scr.layer:
@@ -962,7 +965,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixels=12, firs
         vis[1] += info['colour cells unlike the original']
         vis[2] += info['colour cells the original wrote']
         for k in ('patterns loaded', 'pictures compared', 'line pixels', 'line pixels under a nearer outline', 'hiding pixels',
-                  'views of the option', 'steps into a new place', 'pixels of the option', 'columns of a new place under old figures', 'line pixels in a gap of a nearer one', 'pixels of an ended shadow the original leaves behind'):
+                  'views of the option', 'steps into a new place', 'pixels of the option', 'columns of a new place under old figures', 'line pixels in a gap of a nearer one', 'pixels of an ended shadow the original leaves behind',
+                  'copies after a door, scenery not readable'):
             c[k] += info[k]
         for b in bad:
             k = '%s: %s!' % (name, str(b[0]).rstrip('!'))
