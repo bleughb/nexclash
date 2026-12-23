@@ -72,7 +72,7 @@
    "addr": "0xD3D9",
    "bank": 0,
    "bytes": "cd440e2ae3",
-   "note": "after the bonus: CALL the ROM's clear of rows 3-23. Patched: CALL e_wipe: every sprite off"
+   "note": "after the bonus: CALL the ROM's clear of rows 3-23. Patched: CALL hide_sprites: every sprite off"
   },
   {
    "name": "local.title.copy",

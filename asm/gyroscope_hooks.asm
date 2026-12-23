@@ -5,7 +5,7 @@
 ; - e_player, e_other (the plotter's CALLs): the figure's frame and place kept;
 ; - e_show (the HALT of a pass): the HALT, then the three sprites, then the rest of the game's own wait loop;
 ; - e_fall (the falling player), e_burst (the crash burst, which stays on the ULA and takes the player's place);
-; - e_clear, e_level, e_wipe: the sprites the original erases there go off;
+; - e_clear, e_level, hide_sprites: the sprites the original erases there go off;
 ; - e_scroll: the others go up with the scrolled picture; e_title: figures go as the title picture is written over them;
 ; - e_text: a box printed over figures: what its cells cover is cut out of the sprites, row by row.
 ; A sprite's attributes change only while the beam is off its old and its new lines. Entries in the loader's old BASIC lines
@@ -78,7 +78,7 @@ e_burst: ENTRY h_burst
 e_scroll: ENTRY h_scroll
 e_level: ENTRY h_level
 e_clear: ENTRY h_clear
-e_wipe: ENTRY h_wipe
+hide_sprites: ENTRY h_wipe
 e_title: ENTRY h_title
 e_text: ENTRY h_text
 x_ret:  nextreg 0x55,GPAGE
@@ -104,6 +104,10 @@ s2:     db 0,0,0,0,0, 0,0,0,0, 2,0
 tab:    ds 32
         ASSERT high tab == high (tab+31)
         ASSERT high s0 == high (s2+FIG)
+
+        ALIGN 16
+plot_t: ds 16                   ; the plot's time by shift, less the hook's, in rounds of 26 T: the engine fills them in
+        ASSERT high plot_t == high (plot_t+15)
 
 ; ---- CALL plotter -> the player ----
 h_player:
@@ -147,25 +151,73 @@ neg_other:
         ld hl,SITE_PLOTTER_ENTRY
         push hl
         jp x_ret
-; ---- CALL plotter -> the falling player ----
+; ---- CALL plotter -> the falling player: his plot is left out (an empty picture) and its time spent here: the sprite goes up at
+; the plot's end, and what the hook and its wait for the beam take comes off that time, so the fall keeps the original's length ----
 h_fall: ld (s0),a
         ld (s0+1),bc
         ld (s0+2),de
+        KEEP
         ld hl,s0+4
 neg_fall:
         ld (hl),1
-        call SITE_PLOTTER_ENTRY
-        KEEP
+        ld a,d                  ; the plot's time goes by the picture's shift
+        and 7
+        add a,a
+        add a,low plot_t
+        ld l,a
+        ld h,high plot_t
+        ld e,(hl)
+        inc l
+        ld d,(hl)
+        ex de,hl
+        call delay
         ld ix,s0
+        ld hl,1024              ; not-address: as beam counts
+        ld (v_polls),hl
         call commit
-        BACK 109
+        ld hl,1024              ; not-address
+        ld de,(v_polls)
+        or a
+        sbc hl,de               ; the looks at the beam's line, 13 rounds each
+        ld a,l
+        cp LOOKS
+        jr c,.l
+        ld a,LOOKS
+.l:     ld l,a
+        ld a,LOOKS
+        sub l
+        ld l,a
+        ld h,0
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,de
+        add hl,hl
+        add hl,hl
+        add hl,de               ; x 13
+        call delay
+        BACK 0
         jp x_ret
+LOOKS   EQU 14                  ; not-address: the most looks a figure's lines take
+delay:  inc hl                  ; HL rounds of 26 T
+.d:     dec hl
+        ld a,h
+        or l
+        jr nz,.d
+        ret
 ; ---- CALL plotter -> the burst ----
 h_burst:
         call SITE_PLOTTER_ENTRY
+        push af
+        ld a,(s0+4)             ; 30 bursts: the sprite goes at the first
+        or a
+        jr z,.n
+        pop af
         KEEP
         call off0
         BACK 116
+        jp x_ret
+.n:     pop af
         jp x_ret
 off0:   ld ix,s0
 neg_burst:

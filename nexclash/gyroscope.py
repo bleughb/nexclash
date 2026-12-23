@@ -43,7 +43,7 @@ LEVEL, CLEAR, WIPE, TITLE = S('local.level.scroll'), S('local.others.clear'), S(
 TEXTS = tuple(S('local.text.' + n) for n in ('bonus', 'over', 'won'))
 SITES = {WAIT: ('e_show', 'show'), PLAYER: ('e_player', 'player'), OTHERS: ('e_other', 'other'), FALL: ('e_fall', 'fall'),
          BURST: ('e_burst', 'burst'), SCROLL: ('e_scroll', 'scroll'), LEVEL: ('e_level', 'level'), CLEAR: ('e_clear', 'clear'),
-         WIPE: ('e_wipe', 'wipe'), TITLE: ('e_title', 'title')}
+         WIPE: ('hide_sprites', 'wipe'), TITLE: ('e_title', 'title')}
 SITES.update({a: ('e_text', 'text') for a in TEXTS})
 INTERIORS = tuple(a + k for a in SITES for k in (1, 2))
 ENDS = {LEVEL: S('local.scroll.entry'), CLEAR: S('local.others.erase'), WIPE: S('local.rom.clear'), PLAYER: PLOT, OTHERS: PLOT}
@@ -52,6 +52,8 @@ COLOURS_AT = S('local.title.literal') + 0x18      # not-address: the unpacker's 
 VARS, BUFFERS = S('local.plot.vars'), S('local.save.buffers')
 YTOP, YEND = 16, 191            # not-address: the view: rows 2-23
 LINES, T_LINE, INT_LINE = 311, 228, 248         # not-address: 128K timing: lines a frame, T a line, the interrupt's line
+PLOT_T = (9843, 12307, 14067, 15827, 17587, 19347, 21107, 22867)      # not-address: the plotter's time by the picture's shift
+FALL_T = 6390                   # not-address: what the falling player's hook takes of it by itself
 LINE, BODY, RING = 1, 2, 3      # the pattern values
 
 FIGURES = ['GYROSCOPE', 'TOP', 'BALL', 'SPARKS']
@@ -188,6 +190,8 @@ class Patch:
         i, j = self.at('tab'), self.at('pats')
         self.page[i:i + NFR] = bytes(KINDS[f] << 4 | self.art.up[f] for f in range(NFR))
         self.page[j:j + len(self.pats)] = self.pats
+        i = self.at('plot_t')
+        self.page[i:i + 16] = b''.join(((n - FALL_T) // 26).to_bytes(2, 'little') for n in PLOT_T)      # not-address: T a round
         self.raw = bytes(get(a) for a in range(*SPAN))
 
     @property
@@ -588,7 +592,8 @@ def ends(pc, get, R):
 
 
 CMP = list(hooklib.CMP)            # every register, but what the plotter loads first (DEAD); R is compared apart
-DEAD = {'player': (hooklib.F, hooklib.H, hooklib.L), 'other': (hooklib.F, hooklib.H, hooklib.L)}      # the plotter loads them first
+DEAD = {'player': (hooklib.F, hooklib.H, hooklib.L), 'other': (hooklib.F, hooklib.H, hooklib.L),      # the plotter loads them first
+        'fall': (hooklib.A, hooklib.F, hooklib.H, hooklib.L, 8, 9)}     # not-address: and leaves these; the fall loads them again
 FREE_R = ('title', 'text', 'fall', 'burst', 'scroll', 'level', 'clear', 'wipe', 'show')
 
 
@@ -635,7 +640,8 @@ def _after(rig, kind, o, p, sp, speed):
     if rig.nm.nr[7] & 3 != (speed or 0):
         fl.append('%s: the speed is not given back' % kind)
     for a in sorted(set(o.ov) | set(p.ov)):
-        if p[a] != o[a] and not 0 < (sp - a) & 0xFFFF <= 64 and a not in rig.psite and a != WAIT:   # not-address: the dead stack
+        if p[a] != o[a] and not 0 < (sp - a) & 0xFFFF <= 64 and a not in rig.psite and a != WAIT and not (
+                kind == 'fall' and VARS <= a < VARS + 11):   # not-address: the dead stack
             fl.append('%s: memory %04X %02X/%02X' % (kind, a, o[a], p[a]))
             break
     if rig.nm.torn:

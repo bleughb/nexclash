@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "gyroscope_sprites.nex",
-   "md5": "0b9581a3971ad15766caf9c61ea59859"
+   "md5": "b39b6a6ae55233e1437a0c3728fef934"
   }
  },
  "repro": [],
@@ -110,9 +110,9 @@
   "next_experiment": "hardware: figures steady, the boxes over figures, the scroll to the next screen"
  },
  "built_from": {
-  "sources": "ea9adc4ec802e772",
+  "sources": "bddad51d4a09651d",
   "outputs": {
-   "sprites": "0b9581a3971ad15766caf9c61ea59859"
+   "sprites": "b39b6a6ae55233e1437a0c3728fef934"
   }
  },
  "results": [
@@ -122,7 +122,7 @@
    "scope": "the recording",
    "evidence": "games/gyroscope.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "0b9581a3"
+   "build": "b39b6a6a"
   }
  ]
 }

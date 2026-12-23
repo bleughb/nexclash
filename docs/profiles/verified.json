@@ -3982,7 +3982,7 @@
    "doc": "gyroscope.md",
    "nex": {
     "plain": "8eeff0523bbdc3bd356358b300f92571",
-    "sprites": "0b9581a3971ad15766caf9c61ea59859"
+    "sprites": "b39b6a6ae55233e1437a0c3728fef934"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -3995,7 +3995,7 @@
      "proof": "differential",
      "nex": {
       "plain": "8eeff0523bbdc3bd356358b300f92571",
-      "sprites": "0b9581a3971ad15766caf9c61ea59859"
+      "sprites": "b39b6a6ae55233e1437a0c3728fef934"
      },
      "grade": "human-played"
     }
