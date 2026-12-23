@@ -3,7 +3,7 @@
 Techniques: `patch.inbetween-views`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: B2 again: the build that passed (a76846e1) could hang after a very long pause and is withdrawn; af64e416 has the fix and waits for its counted check. Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256 1b87368c42b9, 16006 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
+Stage: B2 passed, beta (default build af64e416; a76846e1, which had passed before it, is withdrawn). Next: a board test of the default build and of its option; the owner's look; B3 is optional. Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256 1b87368c42b9, 16006 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
 
 ## Snapshot and start (0b)
 48K; PC 65021 (0xFDFD); IM 2, DI, I = 0xFE; up to 26 bytes below the interrupted SP; border 0. Plain: carlos_sainz.nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -41,7 +41,7 @@ Stage: B2 again: the build that passed (a76846e1) could hang after a very long p
 - Hook 0xFDFD (the IM 2 entry): the game's handler first, at the game's speed (sound, delay loops); then, at 28 MHz, the view drawn a frame ago to the screen, off the beam, and the next view drawn: 13 x 9 tiles by POP / LD (nn),HL, the figures through pictures shifted 0-7 pixels beforehand, the copy with BSLA for the last 0-7 pixels.
 - Hook 0x851A (the road call): the road drawer's time is known (2 lengths), so timing it gives this machine's 28 MHz factor at every pass. Hook 0xAB4A (every figure): picture, turn and place noted. Hook 0x8544 (the copy): map window, camera and figures handed to the interrupt; then the wait for the original's time. The game still draws its own back buffer.
 - Between view A and view B (M frames, normally the length of the pass) the camera and every figure move in M equal steps to the nearest pixel; the shadow and the car relative to the view, objects in the world, matched by record. Poses are A's in the first half, B's in the second. Step M is the game's own view exactly. No way between: a step of 64 pixels or more.
-- The last view of a pass comes 4 frames after the original's: the next pass is worked out in that time.
+- The last view of a pass comes 4 frames (0.08 s) after the original's time: the next pass is worked out in that time. Steering is seen that much later; the movement towards it starts before the original's jump.
 - Hooks 0xCBE1 (message boxes), 0xCD77 and 0xCD85 (after a stage): the last view shown whole, the engine off, the game's speed back.
 - Writers of the road window in play, whole recording (749,610 frames, 84 stages, 90,864 passes): the copy 0xADF3-0xAE21, and 0xA832 / 0xA836 once a stage (the window's colours). Before play and after it: 0xC068 (text), 0xA888 (clear), 0xA806 (panel picture), 0xCB63 (box).
 - Chosen: patch.inbetween-views (hook.faster_than_original true: 0xADF3 LDI), patch.pace-limiter (the same), patch.preserve-r (exec.game_reads_r true: 0x8C67 LD A,R). Rejected: optimise.pattern-cache, patch.xor-overlay-keep-ula (no sprites: the masked plot 0xADC8 AND (IY+0) stays), patch.substep-updates (it changes how the game steps).
@@ -66,10 +66,10 @@ Stage: B2 again: the build that passed (a76846e1) could hang after a very long p
 - Pace pass: 0x935D
 - Pace note: the keys begin at frame 40 because the build makes its figure pictures first (0.45 s).
 - Blitter evaluation: CPU: the copy is 3,072 bytes a frame in rows of 24, each byte shifted on the way, which no DMA does; the tiles are 117 blocks of 32 bytes, below the crossover.
-- Speed revisit: 2026-12-23, pace 0.9911 (simulator; emulator 1.0115) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
-- Divergence advisory: 2026-12-23 3 unknown of 140 divergence(s); first: divergence at pass 233, frame 759 not proven timing or fault: registers R differ at the return of hook 0xAB4A (at 0x9468): build R=01, original R=22 (after an interrupt was taken inside a hook call (hook 0xAB4A): the original gets it as many T after the site, at most at the return); evidence {'byte'
-- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, f, g, h); c, d, e not applicable (a route with no sprites); 4 moments, pace 0.99 (simulator; emulator 1.0115); defer-to-owner (the owner may overturn it)
-- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator; emulator 1.0115); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
+- Speed revisit: 2026-12-23, pace 0.9898 (simulator; emulator 1.0123) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Divergence advisory: 2026-12-23 4 unknown of 144 divergence(s); first: divergence at pass 233, frame 759 not proven timing or fault: registers R differ at the return of hook 0xAB4A (at 0x9468): build R=01, original R=22 (after an interrupt was taken inside a hook call (hook 0xAB4A): the original gets it as many T after the site, at most at the return); evidence {'byte'
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator; emulator 1.0123); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, f, g, h); c, d, e not applicable (a route with no sprites); 4 moments, pace 0.99 (simulator; emulator 1.0123); defer-to-owner (the owner may overturn it)
 
 ## Pacing measurement
 - Original, lines of 224 T, half of the 48K's contention counted: road 819 (camera x even) or 1,475 (odd), copy 295; the rest of a pass is timed at 28 MHz and multiplied by the factor the road gives. A new map window adds about 1,050.
@@ -86,7 +86,7 @@ Stage: B2 again: the build that passed (a76846e1) could hang after a very long p
 - Made-up cases: 1,500 views (map edges, jumps, 14 figures partly outside), 68 copies begun at every part of the frame (none torn), 12 stops at a box or a stage's end.
 - A second emulator, single frames at low speed: 236 changes of picture, none half old and half new; in the original 24 of 72 changes are caught half copied.
 - Pause and leaving a stage, beside the original on a second emulator, every frame: the picture stands still in the pause, the drive goes on, and the last view stays until the game closes its blind over it.
-- Divergence check, 1,502 frames: 760 passes, 140 differences, 137 proved timing. The 3 others have one cause: the original draws an object with interrupts off and loses a frame's interrupt that falls there, the build takes it (0x9464 DI, 0x9468 EI kept; one sound step and R).
+- Divergence check, 1,502 frames, 760 passes: every difference proved timing but 4 of 144. Each of these has the same cause, named by the check itself (an interrupt point where the original has interrupts off: 0xADBB, 0xAD04, 0xAD16, 0xAD7D, all inside the plotter 0xAC5E): the original draws an object between DI (0x9464) and EI (0x9468) and loses a frame's interrupt that falls there; the build takes it. What differs: R, and one more run of the sound handler (0xA8C0-0xA8C5, 0xA9A0-0xA9A3). The sound bytes are read only by the sound code (0xA8C6-0xAA41), so they cannot reach the game's state. R can: the game's next LD A,R (0x8C67, 0x8C76: which way a crash turns the car; 0x8E79, 0x8F56; the rivals' times in the menus) may draw another number, as it does in the original whenever an interrupt falls differently. Not proved: that such a number never matters.
 - Look moment 1: build af64e416: a straight road at 134: car, shadow, board, bushes and panel in the same places, no pixel differs from the original.
 - Look moment 2: build af64e416: the car turned across the road at 23, the REPSOL board behind it: no pixel differs.
 - Look moment 3: build af64e416: the car on the grass beside a tree and its black shadow, whole and in front as in the original: no pixel differs.
@@ -99,7 +99,7 @@ Stage: B2 again: the build that passed (a76846e1) could hang after a very long p
 - [local: one signed range tested in two directions, in this game's own model] failed: a made-up pass with a step of exactly -64 pixels: the model and the hook took the partner of a figure from opposite sides.
 - [local: this engine's own rule for a camera jump, found by made-up passes] failed: a jump of the camera left the old view up for good: the last step has to show view B itself, not A plus nothing. The recording never jumps.
 - [local: the made-up cases of this engine now hold it (pause_case)] failed: the first build hung after a pause: the time spent waiting for a key was priced as the game's work and the wait for it never ended. The recording never pauses and no toolkit check does; found by pressing the pause key on an emulator beside the original.
-- [local: the made-up cases of this engine now hold it (cost_cases)] failed: the build that first passed B2 (a76846e1) could still hang, about once in 1,000 pauses longer than four seconds: the 16-bit line clock goes round, and a length below the road's own time became negative. Found by asking what the clock shows after a very long wait; every check had passed.
+- [kb lesson.pause-wraps-a-pace-clock] failed: the build that first passed B2 (a76846e1) could still hang, about once in 1,000 pauses longer than four seconds: the 16-bit line clock goes round, and a length below the road's own time became negative. Found by asking what the clock shows after a very long wait; every check had passed.
 - [kb lesson.inbetween-views-in-the-interrupt] worked: views drawn in the interrupt from a copy of the pass's state, the game's own pass at 28 MHz beside it: a new view every frame.
 - [kb lesson.known-routine-calibrates-28mhz] worked: the road drawer's time is known, so timing it gives this machine's 28 MHz factor at every pass.
 - [local: reading order at design, nothing for a shared card] worked: reading the drive loop's CALL list once gave every draw step, its order and its share of the pass
@@ -128,3 +128,4 @@ Stage: B2 again: the build that passed (a76846e1) could hang after a very long p
 - 2026-12-23 stage B2: PASS (the first counted check); look a, b, f, g, h pass, c-e do not apply (no sprites); pace 0.99 (simulator), 1.01 (emulator); whole recording verified.
 - 2026-12-23 stage B2 (B1 and B2 in one session; the route changed from sprites to a new view every frame).
 - 2026-12-23 back to B2: the build that passed could hang after a pause longer than four seconds (Lessons); rebuilt as af64e416, one test added where a pass is priced, 4,500 made-up lengths hold it.
+- 2026-12-23 stage B2: PASS again on af64e416 (its first counted check): look a, b, f, g, h pass, c-e do not apply; pace 0.99 (simulator), 1.01 (emulator); whole recording verified on this build.
