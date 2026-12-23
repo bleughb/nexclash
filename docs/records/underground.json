@@ -1,0 +1,154 @@
+{
+ "name": "underground",
+ "game": "Under Ground (48K)",
+ "doc": "underground.md",
+ "engine": "underground",
+ "reference": "underground",
+ "inputs": {
+  "snapshot": {
+   "name": "underground.z80",
+   "md5": "abba3a3e9ecbd3768b52ea534ae42c16",
+   "path": "underground/underground.z80",
+   "note": "the start snapshot, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "underground.rzx",
+    "md5": "4ab13e5794c4f22ac8eb792adb5b2aa5",
+    "path": "underground/underground.rzx",
+    "role": "verify: menu, play in the first room, lost lives, game over (6,000 frames, played by a program)",
+    "played_by": "machine"
+   },
+   {
+    "name": "underground_aim.rzx",
+    "md5": "c3518a9755621bf3642c45a8d1587dcf",
+    "path": "underground/underground_aim.rzx",
+    "role": "verify: the falling drop, an object picked up (2,078 frames, played by a program)",
+    "played_by": "machine"
+   }
+  ]
+ },
+ "modules": [
+  "underground"
+ ],
+ "own_modules": [
+  "underground"
+ ],
+ "data": [
+  "asm/underground_hooks.asm",
+  "docs/profiles/underground.json",
+  "docs/sites/underground.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "underground.rzx",
+   "underground_aim.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 8,
+  "note": "auto: at every hook of the recordings the original and the build from the same state (registers with R, memory); the sprite layer against the original's switched figures; every draw of both plotters; unit cases and seven broken builds"
+ },
+ "outputs": {
+  "plain": {
+   "file": "underground.nex",
+   "md5": "ea37e616a3f297694b17c246de1239d8"
+  },
+  "sprites": {
+   "file": "underground_sprites.nex",
+   "md5": "97ebb8723ecd62f937a645a6bf8d49ae"
+  },
+  "nooutline": {
+   "file": "underground_nooutline.nex",
+   "md5": "6039dacdecffa7331071da034285ddbc"
+  },
+  "seethrough": {
+   "file": "underground_seethrough.nex",
+   "md5": "e3a9c8cc9bfeb45c89a2390248168814"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Under Ground (48K)",
+  "engine_col": "underground (underground.md)",
+  "build": "underground_sprites.nex (every XORed figure a sprite; the plotters store nothing)",
+  "software": "Verified against two recordings played by a program",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:underground"
+ ],
+ "techniques": [
+  {
+   "application": "underground.plotters",
+   "id": "patch.preserve-r",
+   "revision": 1,
+   "target": "both plotters run on with their stores turned into CP (HL); every hook gives R back: the game takes random numbers from it",
+   "phases": []
+  },
+  {
+   "application": "underground.rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 1,
+   "target": "hooks in the free block of the 48K ROM",
+   "phases": []
+  },
+  {
+   "application": "underground.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/underground.md#build-b1"
+   ],
+   "coverage": "both recordings and 1,500 frames of play beside the original",
+   "result": "two HALTs a pass keep the time; a draw outside the lists gets the original's time back"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/underground.md#observations-basis-scope-this-recording"
+   ],
+   "coverage": "every reader of the screen in 9,048 frames and 57 rooms",
+   "result": "nothing reads the figures back; R is preserved"
+  },
+  "decision": "figures are sprites, the plotters store nothing",
+  "next_experiment": "hardware: the figures show, exit 0"
+ },
+ "built_from": {
+  "sources": "1cb3d955c8f75da2",
+  "outputs": {
+   "sprites": "97ebb8723ecd62f937a645a6bf8d49ae",
+   "nooutline": "6039dacdecffa7331071da034285ddbc",
+   "seethrough": "e3a9c8cc9bfeb45c89a2390248168814"
+  }
+ },
+ "results": [
+  {
+   "application": "underground.plotters",
+   "check": "the sprite layer against the original's switched figures at every list and draw",
+   "scope": "both recordings",
+   "evidence": "games/underground.md#build-b1",
+   "status": "pass",
+   "build": "97ebb872"
+  }
+ ]
+}

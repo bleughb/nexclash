@@ -836,9 +836,8 @@ def _verify_rec(patch, r, quick, say, first):
                             c['visible cells painted by the build'], c['visible cells painted by the original'])
         outcome = {}
         for nname, q in negative_patches(patch):
-            cq = verify(q, r, stop=min(quick or 800, 800))[0]
-            uq = unit_tests(q, states)
-            outcome[nname] = bool([k for k in cq if k.endswith('!')] or [k for k in uq if k.endswith('FAIL!')])
+            caught = [k for k in verify(q, r, stop=min(quick or 800, 800))[0] if k.endswith('!')]
+            outcome[nname] = bool(caught or [k for k in unit_tests(q, states) if k.endswith('FAIL!')])
         clean = not fails
         runchecks.negatives(runchecks.RUN, outcome if clean else {k: None for k in outcome},
                             why='' if clean else 'the build itself fails its verify: the controls do not count')

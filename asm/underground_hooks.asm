@@ -503,10 +503,11 @@ h_beam: push bc
         ld e,a
         ld d,0                  ; 256 looks at the most: no line counter, no wait
 .l:     call h_line
-        dec h
-        jr z,.done              ; line 256 on
         ld a,l
-        sub e
+        dec h
+        jr nz,.low
+        sub 312 - 256           ; not-address: line 256 on: so many lines before line 0
+.low:   sub e
         cp 24
         jr nc,.done
         ld b,30

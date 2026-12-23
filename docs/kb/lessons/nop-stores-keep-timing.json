@@ -39,6 +39,12 @@
    "text": "The paint ran past the attribute area into 0x5B00, read by collision; save and restore the attributes round the painter instead of removing its stores. A full-memory lockstep found it (b1 frame 5398).",
    "quote": "The paint ran past the attribute area into 0x5B00, read by collision:",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/underground.md",
+   "text": "Eight stores of two XOR plotters became CP (HL): registers, R and time stay the original's, so its random numbers do too; for the one call whose picture must stay on the screen the hook puts the stores back for that draw.",
+   "quote": "with the stores made CP (HL) the plotters keep their time and their count of instructions, which also keeps the game's random numbers",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",
