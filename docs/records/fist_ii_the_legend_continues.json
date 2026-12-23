@@ -156,5 +156,58 @@
    "to": "0x004C",
    "why": "the noise routine 0x7AEB / 0x7B01 takes ROM bytes (AND H) as lengths of a DJNZ delay between two OUTs to port 0xFE; the build holds the 128K's own ROM 1 bytes there (6E 38), the recording was made with the 48K ROM's (BF 02)"
   }
- ]
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "df127b520404d48f92c9eb1c81b14f3c",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 388, (41, 129): look there)",
+    "player-colour": "9 of 9 figures shown have it (dark white, the default), not confirmed as the player: look"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 388, (41, 129): look there)"
+   },
+   "pace": 1.0359,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "df127b520404d48f92c9eb1c81b14f3c",
+    "note": "not recorded",
+    "builds": {
+     "sprites_nooutline": "20842d928fded0c5efb2b4769be0aafa",
+     "sprites_clean": "671aec9929b5fe81ff117140cfb1f285",
+     "sprites_clean_nooutline": "0459ad2b8ccdd797e5975ac2c8c3a7c7"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
 }

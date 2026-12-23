@@ -3,7 +3,7 @@
 Techniques: `patch.scratch-redirect`, `patch.display-atomic-switch`, `optimise.pattern-cache`
 
 ## Next session
-Stage: B1 (hooks) is built and checked; B2 (the counted check) is open. Inputs: fist_ii_the_legend_continues.z80 sha256 626d19803f5e, fist_ii_the_legend_continues.rzx sha256 e60ac5b0524d. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: B2 passed on 2026-12-24 (beta); B3 is open. Inputs: fist_ii_the_legend_continues.z80 sha256 626d19803f5e, fist_ii_the_legend_continues.rzx sha256 e60ac5b0524d. Start with: `python tools/runner.py -d FOLDER next` (stage B3).
 
 ## Snapshot and start (0b)
 128K; PC 62305 (0xF361); IM 1, DI, I = 0x00; up to 0 bytes below the interrupted SP; border 0. Plain: fist_ii_the_legend_continues.nex: tail at 0x5F16, put back before the game starts (restore_tail): the survey called these 128 bytes unused, but it had seen 15,001 frames; they are the opponents' moves, first run at frame 23,980; 0x5B00-0x5BFF kept (193 bytes the game reads there, first 0x5B00); simulated boot: the engine's own 128K boot check (boot_check).
@@ -131,6 +131,9 @@ Measured on the whole recording, from the address to the last frame that shows a
 - Code in the ROM area (0x2800 on; the alternate ROM: code only, a write there is lost, every variable is in page 32 or 34), data pages through slot 0, Layer 2 and patterns through slot 3 (0x6000: only the game's own page, given back).
 - Start-up tail 0x5F16, restored from the ROM image before the first instruction of the game (card patch.tail-restore, here on a 128K game); printer buffer kept.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Runs fast: 2026-12-23, ratio 1.0359 (emulator) is above 1.02: the game runs faster than the original (the overall timing rule); hold it to the original's time with a pace window round the code that got faster
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 388, (41, 129): look there); 4 moments, pace 1.04 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.04 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [local: a menu quirk of this game only] failed: the first down-key presses did not move the menu cursor; 12-frame holds well after the menu appeared did. Sign: the hand pointer icon still animating.
@@ -164,3 +167,4 @@ Measured on the whole recording, from the address to the last frame that shows a
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-23 stage B1: hooks, engine, two options, whole recording, pace level with the original on JNext.
+- 2026-12-24 stage B2: passed on the first counted check, after an independent tester's pass on two emulators; mark beta.
