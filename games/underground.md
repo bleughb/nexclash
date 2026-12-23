@@ -3,7 +3,7 @@
 Techniques: `patch.preserve-r`, `patch.whole-altrom-image`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 passed 2026-12-24, beta 1. Next: a board test; B3 is optional. Inputs: Under Ground (1988)(System 4)(ES).z80 sha256 d4d7fca6da2e, no recording (the machine played), 8082 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: B2 passed 2026-12-24, beta 1. Next: a board test; B3 is optional. Inputs: Under Ground (1988)(System 4)(ES).z80 sha256 d4d7fca6da2e, no recording (the machine played), 8082 frames surveyed.
 
 ## Snapshot and start (0b)
 48K; PC 982 (0x03D6); IM 2, DI, I = 0xFE; up to 26 bytes below the interrupted SP; border 0. Plain: Under Ground (1988)(System 4)(ES).nex: tail at 0x5CC0 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (11 bytes the game reads there, first 0x5B04); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -21,12 +21,8 @@ Stage: B2 passed 2026-12-24, beta 1. Next: a board test; B3 is optional. Inputs:
 - observed: XOR figure plotters 0xD964 (pixel stores 0xD9B7/0xD9BB/0xD9BF, attribute store 0xD987; 13 CALL sites, main object loop from 0xD95D) and 0xEA93 (stores 0xEAE6/0xEAEA/0xEAEE, attribute store 0xEAB6; callers 0xEA6D/0xE646); copiers 0xFB2C (back buffer 0x8000-0x823F to screen), 0xE3FD/0xE419 (title block copy), 0xE3A6 (stores 0xE3B0/0xE3B4, full 256x192 draws from 0xE15D/0xE204).
 - observed: IM 2, I=0xFE, vector 0xFEFF -> 0xEEEE (table not uniform), 7596 interrupts in 8082 frames, stack up to 26 bytes below SP; the survey reads the pace as frame-wait. LD A,R at 0xCD94, 0xCE6F, 0xE97A, 0xEB65, 0xEBC2. 36 operand bytes self-modified, no opcode.
 - observed: Printer buffer 0x5B00-0x5BFF is read before written (0x5B68-0x5B87 from PC 0xEACC): the build needs keep_printer_buffer and a tail elsewhere. Unused in these runs: 0x6520-0x72DA, 0x9174-0x9A3D, 0xB724-0xCBE7, 0xEF88-0xF6C1.
-- observed: Controls seen by the machine: Q up, P right, M down (ink moved); start key 0 (menu 0 JUGAR, 1 TECLADO) tested in the simulator.
-- inferred: the white skull-headed figure is the player (it moves with the held keys; other creatures take cell colours); the two XOR plotters split the moving objects between them; each writes its own attribute cells.
 - settled at A1: 0xD964 draws the player and his shot from the list at 0x5B04, 0xEA93 the creatures from the list at 0xEE48; the rules read a map of cells at 0x8000 (0 free, 1 solid, 2 ladder), made once when a room is drawn (0xFC95), never the screen; 0xE3A6 scrolls the title.
-- observed (A1): with a list switched by (graphic, x, y) at every draw, and emptied where the screen is, both machine recordings never hold more than 6 figures: figures are taken off by the same draw, colour 2.
-- observed (A1): the room drawer 0xFB2C run in the simulator for the 53 rooms of the table at 0x79DA draws every one but room 54: 1 to 3 creatures a room, 64 creature pictures in all, 0x8664 to 0x8F08, inks 2 to 7; the place of every room's object is on empty cells.
-- corrected (2026-12-23): the table has 68 entries (0-67); 11 are unused (200, 200): 7, 18, 28, 29, 30, 37, 38, 39, 61, 64, 65. The other 57 were all entered in the game's own loop (0xCED4 set, on at 0xCE06).
+- observed (A1): the room table 0x79DA (drawer 0xFB2C): 1 to 3 creatures a room, 64 creature pictures, 0x8664 to 0x8F08, inks 2 to 7; every room's object stands on empty cells. 68 entries (0-67); 11 are unused (200, 200): 7, 18, 28, 29, 30, 37, 38, 39, 61, 64, 65. The other 57 were all entered in the game's own loop (0xCED4 set, on at 0xCE06).
 
 ## Patch plan (STANDARD 4-5)
 - Structure (read at A1): the pass 0xCF1C updates the creatures (0xE614, records of 16 bytes at 0x8200), waits for the interrupt and draws their list (0xEA6D, 0xEA75 HALT), then the objects, a delay, the keys, the player and his shot, waits again and draws their list (0xD93E, 0xD946 HALT): two frames a pass, sometimes 3 or 4. A list entry is x, y, graphic, colour (5 bytes, 255 ends). Every figure is 16 x 16, 32 bytes unshifted, XORed at any pixel by one of two copies of the same plotter, which first paints the 4 to 9 cells it touches in the entry's colour. It is taken off by the same draw in colour 2, so scenery it crossed is left red.
