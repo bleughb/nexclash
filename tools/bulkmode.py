@@ -2435,7 +2435,7 @@ def emu_profile(start='', keys=None, at=''):
     return prof
 
 
-EMU_VERSION = 2             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run)
+EMU_VERSION = 3             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run; 3: emu_beyond)
 THIRD_KEY = 'Pace third'
 
 
@@ -2455,6 +2455,14 @@ def emu_thirds(result):
     return {k: v for k, v in emu_phases(result).items() if k != 'all'}
 
 
+def emu_beyond(result):
+    """The phases in which the build spends more time an update than its hooks can cost: over their measured time (NR 7 not at 3.5 MHz)
+    and one frame lost by them. Beside a simulator figure at the minimum (it counts hooks at 3.5 MHz too, from equal states) that is
+    no slowness: the two runs are in different games (action_force_2: 54 ms more an update, hooks 7.6 ms: a death tune in one run)."""
+    return [n.split()[0] for n, s in ((result or {}).get('phases') or [])[:3]
+            if s.get('updates') and 'hook_ms' in s and (s['build_s'] - s['orig_s']) * 1000 / s['updates'] > s['hook_ms'] + 20]
+
+
 def slow_thirds(rundir, notes=''):
     """The emulator figure's thirds below PACE_MIN -> [(name, ratio, 'drift' | 'slow' | None, words)]: what the notes say of each,
     `- Pace third: quiet 0.8707: drift: <update or frame, and what differs between the two runs there>`, or `slow: <where>`: that third
@@ -2465,7 +2473,9 @@ def slow_thirds(rundir, notes=''):
         return []
     said = {(m.group(1).lower(), m.group(2)): (m.group(3).lower(), m.group(4).strip()) for m in re.finditer(
         r'(?mi)^\s*[-*]\s*%s:\s*(quiet|busy)\s+(\d\.\d{4})\s*:\s*(drift|slow)\s*:\s*(.+)$' % THIRD_KEY, notes or '')}
-    return [(k, v) + said.get((k, '%.4f' % v), (None, '')) for k, v in sorted((d.get('thirds') or {}).items())
+    aside = (d.get('beyond') or []) if (_pace(rundir) or 0) >= PACE_MIN else []
+    return [(k, v) + said.get((k, '%.4f' % v), ('drift', 'over 20 ms an update more than the hooks cost: another game') if k in aside or 'all' in aside
+                              else (None, '')) for k, v in sorted((d.get('thirds') or {}).items())
             if v < PACE_MIN and emu_read(rundir)[0] is not None]
 
 
@@ -2546,7 +2556,7 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
         except (OSError, IndexError):
             why = 'no result'
         return put(None, 'the emulator meter: %s (FOLDER/pace/emulator)' % why[:200])
-    return put(ratio, None, thirds=emu_thirds(res), build=sprites[0], original=os.path.basename(str(snapshot)), **key)
+    return put(ratio, None, thirds=emu_thirds(res), beyond=emu_beyond(res), build=sprites[0], original=os.path.basename(str(snapshot)), **key)
 
 
 EMU_UNSET = 'no emulator: set'
@@ -2652,6 +2662,8 @@ def worst_pace(rundir, *sim, notes=''):
     (slow_thirds) counts too. -> (pace or None, its source, why none)."""
     s, (e, why) = sim[0] if sim else _pace(rundir), emu_read(rundir)
     e = min([e] + [v for _, v, word, _ in slow_thirds(rundir, notes) if word == 'slow']) if e is not None else e
+    if e is not None and e < PACE_MIN <= (s or 0) and 'all' in (json.load(open(os.path.join(rundir, EMU_JSON), encoding='utf-8')).get('beyond') or ()):
+        return s, 'simulator; emulator %.4f set aside: the runs drifted apart, more time than the hooks cost' % e, None
     if s is None or e is not None and e <= s:
         return e, 'emulator', why
     return s, 'simulator' if e is None else 'simulator; emulator %.4f' % e, None
@@ -4137,6 +4149,13 @@ def selfcheck():
     want(got == [False, False, True, True, False] and worst_pace(rd, notes=say('slow: the boss draw'))[:2] == (10 / 10.5, 'emulator')
          and worst_pace(rd, notes=say('drift: from update 212 the build is in room 4'))[0] == 30 / 31, 'a slow third: %r, %r' % (got, slow_thirds(rd, say('slow: x'))))
     d_ = json.load(open(os.path.join(rd, EMU_JSON), encoding='utf-8')) if os.path.exists(os.path.join(rd, EMU_JSON)) else {}
+    # more time than the hooks can cost: the runs drifted apart (0.69 beside the simulator's 0.98); not so when the hooks can cost it,
+    # nor when the simulator is slow too or has no figure (128K)
+    ms = lambda more, hook: {'phases': [('all', {'orig_s': 45.5, 'build_s': 45.5 + .38 * more, 'updates': 380, 'hook_ms': hook})]}
+    want((emu_beyond(ms(54, 7.6)), emu_beyond(ms(16.7, 8.1)), emu_beyond(ms(30, 33))) == (['all'], [], []), 'time beyond the hooks: %r' % emu_beyond(ms(54, 7.6)))
+    json.dump(dict(d_, ratio=0.69, thirds={'busy': 0.78}, beyond=['all']), open(os.path.join(rd, EMU_JSON), 'w'))
+    got = [worst_pace(rd, x)[0] for x in (0.98, 0.9, None)] + [worst_pace(rd, 0.98)[1], thirds_open(rd)]
+    want(got[:3] == [0.98, 0.69, 0.69] and 'set aside' in got[3] and got[4] is None, 'a drifted emulator run: %r' % got)
     json.dump(dict(d_, build_md5='0' * 32), open(os.path.join(rd, EMU_JSON), 'w'))
     want(worst_pace(rd)[:2] == (0.97, 'simulator') and worst_pace(rd, None)[0] is None, 'an earlier build\'s emulator figure was used: %r' % (worst_pace(rd),))
     os.remove(os.path.join(rd, EMU_JSON))
