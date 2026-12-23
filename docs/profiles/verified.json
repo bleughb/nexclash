@@ -8809,6 +8809,34 @@
     }
    ]
   },
+  "61996c3065a6242b8ce43525fbd361f9": {
+   "game": "Venturama (48K)",
+   "doc": "venturama.md",
+   "nex": {
+    "plain": "321721db1f1acc4b5e999f6cc30116fe",
+    "sprites": "885c49f4ab4cfd066f9d3a1d25bc71d8",
+    "nooutline": "8819853538a9deee6981f902ddde6aff",
+    "steps": "4cf9dca1bf648313611b388590a5c357"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "venturama",
+     "game": "Venturama (48K)",
+     "doc": "venturama.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "321721db1f1acc4b5e999f6cc30116fe",
+      "sprites": "885c49f4ab4cfd066f9d3a1d25bc71d8",
+      "nooutline": "8819853538a9deee6981f902ddde6aff",
+      "steps": "4cf9dca1bf648313611b388590a5c357"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "2435c5b4870ee326f7ebab0de5efa4c2": {
    "game": "Wanted! Monty Mole",
    "doc": "wanted_monty_mole.md",

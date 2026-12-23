@@ -1,0 +1,144 @@
+{
+ "name": "venturama",
+ "game": "Venturama (48K)",
+ "doc": "venturama.md",
+ "engine": "venturama",
+ "reference": "venturama",
+ "inputs": {
+  "snapshot": {
+   "name": "venturama.z80",
+   "md5": "61996c3065a6242b8ce43525fbd361f9",
+   "path": "venturama/venturama.z80",
+   "note": "the recording's start: the title, waiting for a key"
+  },
+  "recordings": [
+   {
+    "name": "venturama.rzx",
+    "md5": "193bf0925a7c2b0a4ba7e868cac218f4",
+    "path": "venturama/venturama.rzx",
+    "role": "verify: one whole game played to its end (27,490 frames, 53 rooms drawn)"
+   }
+  ]
+ },
+ "modules": [
+  "venturama"
+ ],
+ "own_modules": [
+  "venturama"
+ ],
+ "data": [
+  "asm/venturama_hooks.asm",
+  "docs/profiles/venturama.json",
+  "docs/sites/venturama.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "venturama.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 4,
+  "note": "auto: the original and the build whole and in step: registers, all memory, all colours at every hook, the screen once a pass, every sprite after every interrupt (its way, its pixels, its colour, at rest the original's own pixels); unit cases for all pictures, rides, tamed creatures, cleared rooms and fades with and without the glide, 14 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "venturama.nex",
+   "md5": "321721db1f1acc4b5e999f6cc30116fe"
+  },
+  "sprites": {
+   "file": "venturama_sprites.nex",
+   "md5": "885c49f4ab4cfd066f9d3a1d25bc71d8"
+  },
+  "nooutline": {
+   "file": "venturama_nooutline.nex",
+   "md5": "8819853538a9deee6981f902ddde6aff"
+  },
+  "steps": {
+   "file": "venturama_steps.nex",
+   "md5": "4cf9dca1bf648313611b388590a5c357"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Venturama (48K)",
+  "engine_col": "venturama (venturama.md)",
+  "build": "venturama_sprites.nex (player, creatures and raft as sprites that glide from cell to cell)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:venturama"
+ ],
+ "techniques": [
+  {
+   "application": "venturama.glide",
+   "id": "patch.figure-glide",
+   "revision": 1,
+   "target": "whole-cell steps every 3 to 8 frames shown a pixel or two a frame, moved in the frame interrupt",
+   "phases": []
+  },
+  {
+   "application": "venturama.rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "the game runs the ROM all the time: the whole ROM stays, stubs and an empty font in its spare bytes, a JP at the interrupt handler",
+   "phases": []
+  },
+  {
+   "application": "venturama.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/venturama.md#results"
+   ],
+   "coverage": "every hook of the recording",
+   "result": "the ROM prints the same characters in the same time; the hooks add about 100 T a frame beside that"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/venturama.md#results"
+   ],
+   "coverage": "the recording, every hook and pass",
+   "result": "colours are read back and stay equal; no pixel of a figure is read"
+  },
+  "decision": "the game's own prints from an empty font, sprites set as goals and moved by the interrupt",
+  "next_experiment": "hardware: no jerk or torn figure while walking, exit 0"
+ },
+ "built_from": {
+  "sources": "0c42cd393a20e1bc",
+  "outputs": {
+   "sprites": "885c49f4ab4cfd066f9d3a1d25bc71d8",
+   "nooutline": "8819853538a9deee6981f902ddde6aff",
+   "steps": "4cf9dca1bf648313611b388590a5c357"
+  }
+ },
+ "results": [
+  {
+   "application": "venturama.glide",
+   "check": "registers, memory, colours and every sprite of the build against the original, the screen once a pass",
+   "scope": "the recording",
+   "evidence": "games/venturama.md#results",
+   "status": "pass",
+   "build": "885c49f4"
+  }
+ ]
+}
