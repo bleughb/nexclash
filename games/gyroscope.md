@@ -61,11 +61,15 @@ Moving figures: yes. GATE: OK - every CALL site to the top plot routines in code
 - Figure outline: shape: black, 1 pixel, up/down/left/right only: the graphics carry their own closed black edge almost everywhere; the build adds black only where a body pixel touches the outside directly (frames 3, 10, 13 and the sparks 16-19), never a second ring. A ball's picture stands one row higher in its pattern where the ring needs the row below its box.
 - Figure holes: none in the player, top and ball frames; the gaps between the sparks (frames 16-19) are mask 255 and stay open.
 - Paint names: gyroscope, top, ball, sparks (falling frames belong to gyroscope).
-- Pace measured: emulator, build b39b6a6a, 600 updates with the key O held at random (the player stays on his peak, both runs play one game): 1.0000 in every window. With the key Q both runs are equal for the first 328 updates, the first two lost lives included (63 and 133 frames for the same updates in both, 874 frames in all); then one pass of 5 frames against 4, faster in the build, while the sound runs in the interrupt, and from there two different games: the meter says drift.
+- Pace measured: emulator, build b39b6a6a. The rule was set before the routes were run: 600 updates or more, the player moving in most, a life lost, the game's state the same in both runs at every update and the same picture at the end. Routes picked on the original alone, for their movement. Every run made:
+  - keys Q,A,O,P: meets the rule: moving at all 600 updates, three lives lost, 1,868 frames in both, place, lives, score, timer and the others' places equal at every update, same last picture: 1.0000 (quiet third 1.0000, busy third 1.0000). Five passes have another length, by one or two frames, and even out (at update 133: 6 against 4, 5 against 6). This is the measured route.
+  - keys Q,P: fails the rule: equal to update 408 (three lives lost), 1.0000 up to there; then passes of 4 frames against 3 and 4 against 5 while the sound runs in the interrupt, and two games.
+  - key Q (the design's): fails it: equal for 328 updates and 874 frames, two lives lost; then one pass of 4 frames in the build against 5, and two games: the meter's ratio over the whole run is 0.7613, no measurement of one game.
+  - key O: 1.0000 over 600 updates, but the player stands still: quiet play only.
 - Clean scenery: not built; possible: every screen is made of 8 x 8 tiles with one colour byte each from a table (0xE7C5, 0xE7D2), changed only by the scroll to the next screen (0xE768).
 - Controls: the menu's own choices stay: keys 0 and others, and a Kempston choice (0xE6B4 sets the flag 0xD015, 0xD324 IN A,(31)); nothing to add.
 - Pace start: 30-40:0
-- Pace keys: Q
+- Pace keys: Q,A,O,P
 - Pace pass: 0xCEF0
 - Pace: same plot work and the same HALT; what the hooks of a pass cost (209 T for the player, 246 T for each other figure, the sprites' attributes at 28 MHz) comes off the game's wait loop: 0 T more a pass with two others, 500 T less with none. Dry run on the original 722 passes in 1500 frames (two frames a pass); target 1.00, floor 0.96.
 - Default 1: met: 5,048 player plots, 3,323 plots of the others and 88 falling frames of the recording, each a sprite; the build's own screen holds no figure at any pass (0 of 52,144 cells, look() in nexclash/gyroscope.py).
