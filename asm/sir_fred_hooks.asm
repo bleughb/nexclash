@@ -7,8 +7,8 @@
 ; any other side puts it in. One switch a figure: the game's pixels and the sprites change together, inside one call, with
 ; the beam off the rows of every figure that changes (bwait), so no displayed frame shows a part of a move. Calls that belong
 ; to one move (HOLDC below: the swimmer's two halves, a creature taken off and put on, a fighter and his sword) wait for the
-; last of them: until then the game's body runs on an empty image (the screen keeps the old figure; registers, time and
-; variables as the original's), and the last call XORs the kept sides and shows the new sprites. Each figure: 4 sprites of
+; last of them: until then a copy of the game's body runs on an empty image (the screen keeps the old figure; registers, R,
+; time and variables as the original's), and the last call XORs the kept sides and shows the new sprites. Each figure: 4 sprites of
 ; 16 x 16 (4-bit) at (x - 1, y - 1). Colours are fixed per figure, never read from the screen (owner, 2026-12-22): the
 ; figure's own pixels (its body) in the palette offset of its graphic (fcol, table COLT: the hero dark white, on
 ; land and swimming; every other graphic one colour of its own), its 1-pixel gaps (its lines) in LINE_INK; wider gaps stay see-through; a 1-pixel outline in
@@ -77,15 +77,19 @@ V_BOT   EQU ST+0xEA             ; not-address: the line after their last
 V_ROWS  EQU ST+0xEB             ; not-address: rows to XOR in this switch
 V_ADD   EQU ST+0xEC             ; not-address: figures this call puts in
 V_ODE   EQU ST+0xED             ; not-address: 4 bytes: what a held call's DE and DE' lack at its return (own image - ZIMG)
+V_CPY   EQU ST+0xF4             ; not-address: 1 = COPY is made
+V_R0    EQU ST+0xF5             ; not-address: R before and after the copy's run
+V_R1    EQU ST+0xF6             ; not-address: its second byte
 V_S     EQU ST+0xF3             ; not-address: the sprite paint writes
 V_POLL  EQU ST+0xF1             ; not-address: 2 bytes: polls left of a beam wait
-HELD    EQU ST+0x1300           ; not-address: NHELD x 64: x, y, rows, 0, 48 image bytes
+HELD    EQU ST+0x1D00           ; not-address: NHELD x 64: x, y, rows, 0, 48 image bytes
 NHELD   EQU 4                   ; not-address: sides kept at most (one move: 3)
 COLT    EQU ST+0x9A0            ; not-address: fcol's table (graphic address, palette offset), built by the engine
 TMP     EQU ST+0x50             ; not-address: one list entry in work (front), after LIVE's NLIVE x 8
 T1      EQU ST+0x1400           ; not-address: 4 x 256: figure byte -> pattern byte j, nibbles 1 (Patch fills them)
 T2      EQU ST+0x1800           ; not-address: 4 x 256: enclosed (line) pixels -> pattern byte j, nibbles 2
-T3      EQU ST+0x1C00           ; not-address: 4 x 256: outline pixels -> pattern byte j, nibbles 3
+COPY    EQU ST+0x1C17           ; not-address: the game's mover body, made at the first use (mkcopy): the same low bytes
+BODYC   EQU COPY+SITE_LOCAL_MOVER_BODY-SITE_LOCAL_MOVER_ENTRY
 LIVE    EQU ST+0x10             ; not-address: NLIVE x 8: x, y, rows, cache, palette offset, leaving, graphic address
 IMG_N   EQU ST+0x60             ; not-address: the drawn side's image (48 bytes)
 IMG_O   EQU ST+0x90             ; not-address: the other side's image
@@ -157,7 +161,10 @@ e_mv:   ENTER
         call pre
         ld ix,0
         add ix,sp
-        call switch             ; the move goes on in the next call: an empty image; else the beam wait, the kept sides
+        call switch             ; else the beam wait and the kept sides
+        ld a,(V_HOLD)           ; the move goes on in the next call
+        or a
+        jp nz,held
         ld a,(ix+16)            ; the displaced LD A,L / DEC A / RLC A, into the frame's AF
         dec a
         rlc a
@@ -179,7 +186,7 @@ mv_back:                        ; the mover's RET comes here (28 MHz); the calle
         call save
         ld ix,0
         add ix,sp
-        ld hl,(V_RET)
+mv_go:  ld hl,(V_RET)
         ld (ix+22),l
         ld (ix+23),h
         ld a,(V_SPD)
@@ -787,11 +794,96 @@ hptr:   rrca
         ld l,a
         ld h,HELD>>8
         ret
-; kept: the game's own body on each kept side (place, rows, image), nothing on its other side. IX kept.
+; mkcopy: the game's body (local.mover.entry on, 0xE0 bytes) copied into the state page, its own addresses with it.
+mkcopy: ld a,(V_CPY)
+        or a
+        ret nz
+        ld hl,SITE_LOCAL_MOVER_ENTRY
+        ld de,COPY
+        ld bc,0xE0              ; not-address: its length
+        ldir
+        ld hl,FIXC
+        ld b,9
+mk_l:   ld e,(hl)
+        inc hl
+        ld d,COPY>>8
+        ld a,(de)
+        add a,(COPY-SITE_LOCAL_MOVER_ENTRY)>>8
+        ld (de),a
+        djnz mk_l
+        ld a,1
+        ld (V_CPY),a
+        ret
+FIXC:   db 0x25,0x28,0x38,0x3B,0x43,0x4C,0x82,0xC6,0xF0  ; not-address: where the high bytes of its 9 absolute operands lie
+; held: a call whose move goes on (IX = the frame, the images empty): the copy of the body gives the registers, the R and
+; the two operands the original leaves; then as after the game's body.
+held:   call mkcopy
+        ld l,(ix+10)
+        ld h,(ix+11)
+        ld e,(ix+8)
+        ld d,(ix+9)
+        ld c,(ix+6)
+        ld b,(ix+7)
+        exx
+        ld l,(ix+16)
+        ld h,(ix+17)
+        ld e,(ix+12)
+        ld d,(ix+13)
+        ld c,(ix+14)
+        ld b,(ix+15)
+        ld a,r
+        ld (V_R0),a
+        ld a,l
+        dec a
+        rlc a
+        call BODYC
+        push af
+        ld a,r
+        ld (V_R1),a
+        ld (ix+16),l
+        ld (ix+17),h
+        ld (ix+12),e
+        ld (ix+13),d
+        ld (ix+14),c
+        ld (ix+15),b
+        exx
+        ld (ix+10),l
+        ld (ix+11),h
+        ld (ix+8),e
+        ld (ix+9),d
+        ld (ix+6),c
+        ld (ix+7),b
+        exx
+        pop hl
+        ld (ix+20),l
+        ld (ix+21),h
+        ld a,(COPY+SITE_LOCAL_MOVER_SHIFTM-SITE_LOCAL_MOVER_ENTRY)
+        ld (SITE_LOCAL_MOVER_SHIFTM),a
+        ld a,(COPY+SITE_LOCAL_MOVER_SHIFTS-SITE_LOCAL_MOVER_ENTRY)
+        ld (SITE_LOCAL_MOVER_SHIFTS),a
+        ld a,(V_R0)             ; V_RB as mv_back would read it: the site's R + 4 (displaced) + the body's M1 + 30
+        ld b,a
+        ld a,(V_R1)
+        sub b
+        ld b,a                  ; the body's M1 + 9 (the instructions round it)
+        ld a,(V_RB)
+        ld c,a
+        add a,b
+        sub 9+7
+        and 0x7F
+        ld b,a
+        ld a,c
+        and 0x80
+        or b
+        ld (V_RB),a
+        jp mv_go
+; kept: the copy of the game's own body on each kept side (place, rows, image), nothing on its other side. IX kept.
 kept:   ld a,(V_HN)
         or a
         ret z
+        call mkcopy
         push ix
+        ld a,(V_HN)
         ld b,a
         xor a
 kp_l:   push bc
@@ -812,7 +904,7 @@ kp_l:   push bc
         ld a,l
         dec a
         rlc a
-        call SITE_LOCAL_MOVER_BODY
+        call BODYC
         pop af
         inc a
         pop bc
@@ -868,19 +960,11 @@ fl_l:   push bc
         ld a,(V_HN)
         or a
         jr z,fl_d
-        ld hl,(SITE_LOCAL_MOVER_SHIFTS)         ; the body writes its own two shift operands: put back
-        push hl
-        ld hl,(SITE_LOCAL_MOVER_SHIFTM)
-        push hl
         ex af,af'
         push af
         call kept
         pop af
         ex af,af'
-        pop hl
-        ld (SITE_LOCAL_MOVER_SHIFTM),hl
-        pop hl
-        ld (SITE_LOCAL_MOVER_SHIFTS),hl
 fl_d:   ld a,7                  ; not-address: the hook's own entry and exit, 1/16 lines
         call hlib_debt_close
 fl_n:   call none
@@ -1460,7 +1544,7 @@ qr_l:   push bc
         ret
 
 ; emit: C = 8 figure pixels, B = 8 solid pixels (the figure's too), E = 8 ring pixels (the solid's too) -> 4 pattern
-; bytes: byte j = T1[j][figure] | T2[j][lines] | T3[j][outline] (nibbles 1, 2, 3; table page j). A, BC, DE, HL lost.
+; bytes: byte j = T1[j][figure or outline] | T2[j][lines or outline] (nibbles 1, 2, 3 = 1 + 2; table page j). A, BC, DE, HL lost.
 emit:   ld a,c
         or e
         jr nz,em_g
@@ -1478,44 +1562,32 @@ em_g:   ld a,b
         ld e,a                  ; the outline pixels (none with the option off)
         ld a,c
         cpl
-        and b
-        ld l,c
-        ld c,a                  ; the enclosed pixels (the lines)
+        and b                   ; the enclosed pixels (the lines)
+        or e                    ; nibble 3 = 1 + 2: an outline pixel is in both tables
+        ld b,a
+        ld a,c
+        or e
+        ld l,a
+        ld c,b
         ld h,T1>>8
         ld b,T2>>8
-        ld d,T3>>8
         ld a,(bc)
-        ex de,hl
-        or (hl)
-        ex de,hl
 neg_pix:
         or (hl)
         out (PATP),a
         inc b
-        inc d
         inc h
         ld a,(bc)
-        ex de,hl
-        or (hl)
-        ex de,hl
         or (hl)
         out (PATP),a
         inc b
-        inc d
         inc h
         ld a,(bc)
-        ex de,hl
-        or (hl)
-        ex de,hl
         or (hl)
         out (PATP),a
         inc b
-        inc d
         inc h
         ld a,(bc)
-        ex de,hl
-        or (hl)
-        ex de,hl
         or (hl)
         out (PATP),a
         ret

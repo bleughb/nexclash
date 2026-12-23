@@ -31,10 +31,9 @@ SLOT6 = 6 * 0x2000              # not-address: the first address of MMU slot 6 (
 PCODE = 0x0AD0                  # not-address: offset of the page's code in the state page (the asm's PCODE - ST)
 NLIVE, MAXROWS = 8, 24          # not-address: figures with sprites, tallest side (the asm's)
 PATBYTES = 128 * 128            # not-address: sprite pattern memory (128 4-bit patterns of 128 bytes)
-T1, T2, T3 = 0x1400, 0x1800, 0x1C00  # not-address: the pattern tables' offsets in the state page (the asm's T1 - ST ...)
-TEND = 0x2000                   # not-address: the end of the state page (the tables' end)
+T1, T2, T3 = 0x1400, 0x1800, 0x1C00  # not-address: the pattern tables' offsets in the state page, T3 their end (the asm's T1 - ST ...)
 COLT = 0x09A0                   # not-address: fcol's table in the state page (the asm's COLT - ST)
-HELD, NHELD = 0x1300, 4         # not-address: the kept sides in the state page (the asm's HELD - ST), at most
+NHELD = 4                       # not-address: the kept sides at most (the asm's)
 COLT_END = 0x0A00               # not-address: its end (the asm's BUF_I - ST)
 LIVE0, V_N, CACHE0 = 0x10, 0, 0x100  # not-address: list, count, cache (state page)
 TOPBIT = 1 << 15                # not-address: the left pixel of a 2-byte row
@@ -231,7 +230,7 @@ class Patch:
         self.regblock = ROM_ORG + len(self.rom_code)
         if self.regblock + 20 > 0x3D00:
             raise ValueError('ROM hooks too long')
-        if PCODE + len(self.page_code) > HELD:
+        if PCODE + len(self.page_code) > T1:
             raise ValueError('state page code too long')
         self.slot1 = (ALT_PAGE, self.regblock)
         self.altrom = (ROM_ORG, self.regblock + 20)
@@ -246,7 +245,7 @@ class Patch:
         for j in range(4):              # the pattern build's tables: byte j of 8 pixels, nibbles 1 / 2 / 3
             for b in range(256):
                 hi, lo = b >> (7 - 2 * j) & 1, b >> (6 - 2 * j) & 1
-                for t, n in ((T1, 1), (T2, 2), (T3, 3)):
+                for t, n in ((T1, 1), (T2, 2)):
                     st[t + 256 * j + b] = (hi << 4 | lo) * n
         colt = colour_table(load_colours() if cmap is None else cmap)
         st[COLT:COLT + len(colt)] = colt
@@ -1040,8 +1039,7 @@ def unit_tests(patch, states, outline=True):
             for fresh in (False, True):
                 get = mem.__getitem__
                 ns = NextState(patch, speed) if fresh else ns0.copy(patch)
-                ns.page[PCODE:HELD] = patch.state0[PCODE:HELD]  # the replay's state, this build's code and tables
-                ns.page[T1:TEND] = patch.state0[T1:TEND]
+                ns.page[PCODE:T3] = patch.state0[PCODE:T3]  # the replay's state, this build's code and tables
                 ns.page[COLT:COLT_END] = patch.state0[COLT:COLT_END]
                 ns.nr[hwaddr.NR_TURBO] = speed
                 if kind not in ('clear', 'wipe'):       # the beam just above, at the top of, inside and just under the figure
