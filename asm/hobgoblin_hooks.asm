@@ -593,7 +593,7 @@ neg_box:
         HLIB_SPEED_IN V_SPD
         call h_commit
         H_OUT 0
-        call SITE_TEXT_PRINTER
+        call SITE_LOCAL_TEXT_PRINTER
         H_IN
         HLIB_SPEED_OUT_A V_SPD
         H_OUT 0

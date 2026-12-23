@@ -643,8 +643,9 @@ def compare(so, sp_, o, p, m, mem, c, own=(), regs=CMP):
     q = bytearray(p)
     for a in m.psite:
         q[a] = mem[a]
-    if o[hwaddr.ATTR + 768:] != q[hwaddr.ATTR + 768:]:          # not-address: cells of a screen
-        for ad in range(hwaddr.ATTR + 768, 65536):
+    end = hwaddr.ATTR + hwaddr.ATTR_SIZE
+    if o[end:] != q[end:]:
+        for ad in range(end, 65536):
             if o[ad] != q[ad] and not _dead(ad, top) and not any(lo <= ad < hi for lo, hi in own):
                 fl.append('memory: %04X original %02X, patched %02X' % (ad, o[ad], q[ad]))
                 break
@@ -658,7 +659,7 @@ def compare(so, sp_, o, p, m, mem, c, own=(), regs=CMP):
     return fl
 
 
-FADEBUF = (hwaddr.ATTR + 768, hwaddr.ATTR + 768 + 0x600)        # not-address: the fade's two copies of the colours
+FADEBUF = (hwaddr.ATTR + hwaddr.ATTR_SIZE, hwaddr.ATTR + 3 * hwaddr.ATTR_SIZE)      # the fade's two copies of the colours
 
 
 def picture(m, o, p, c, limit, pick, box=False):
@@ -1051,7 +1052,7 @@ def unit_tests(patch, states, cases=24):
         patch.prepare(mem0.__getitem__)
     rnd = random.Random(1991)
     c = collections.Counter()
-    clear, printer, boxlist = S('local.window.clear'), S('text.printer'), S('local.over.text')
+    clear, boxlist = S('local.window.clear'), S('local.over.text')
     for k in range(cases):
         m, model, speed = Machine(patch), Model(patch, mem0.__getitem__), k & 3
         m.n = k
