@@ -67,7 +67,7 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 - Player colour: dark white
 - Player colour, look at it: dark white is the rule's default, but the air of nearly all rooms is dark white too: only his ring is seen there. Best on the sheet (run/design/choice.png): black with a bright white ring, which is Zorro as drawn and stands out on wall, window and cave; bright blue and bright white also work. NXC options built: `Zorro black, white ring`, `Guards bright red`; a person chooses the default from the picture.
 - Player figure: frame 2498, 53,144-71,164: record 0 at 0x637E (0xE8E2 writes it from his place); the box is the ink of his picture 2 at the record's place
-- Figure outline: mask: people and plant bring a ring of paper: its pixels above, below, left and right of the ink stay, 1 pixel, black (bright white if the hero is black); swords get a ring from their ink, the black things of the rooms a dark white one: not seen on the light walls, it carries them over black walls and floors, where the original's XOR turns them light (keys, tools, the plant were gone there). Without it: things in the cave's colours and the black pictures whose ink never lies over black in the whole recording (`BARE`). NXC option `No figure outlines`, off
+- Figure outline: mask: people and plant bring a ring of paper: its pixels above, below, left and right of the ink stay, 1 pixel, black (bright white if the hero is black); swords get a ring from their ink, the black things of the rooms a dark white one: not seen on the light walls, it keeps them visible over black walls and doors. The original shows some of them light there (the carried plant before a wall) and loses others itself (keys and tools before the black doors); with the edge all can be seen. Without it: things in the cave's colours and the black pictures whose ink never lies over black in the whole recording (`BARE`). NXC option `No figure outlines`, off
 - Holes: the masks' own: between legs and arms open
 - Game mask: hero_1: picture 0xBB68, mask 0xBB98, 16x24, rows, set: 0xF68A-0xF696 clears the box by the mask, then ORs the picture in
 - Game mask: hero_1b: picture 0xBBCA, mask 0xBC12, 24x24, rows, set: 0xF68A-0xF696 clears the box by the mask, then ORs the picture in
@@ -119,10 +119,10 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 - Pace keys: K:LEFT, K:RIGHT, K:UP, K:DOWN, K:FIRE
 - Pace pass: 0xF2D2
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
-- Look moment 1: build d2b5022f: same room, the hero falls beside the ladder; dark white with his black ring; bull, barrels, lying man, horseshoe as in the original, their dark white edge not seen on the light wall.
-- Look moment 2: build d2b5022f: same place; hero with his sword before the black pillar: his body covers it, the ring parts him from the light wall; the bull's eyes light as in the original.
-- Look moment 3: build d2b5022f: same place; the guard steps out of the left doorway, dark red, plain before the black arch where the original loses him; the horseshoe is away in both.
-- Look moment 4: build d2b5022f: same place; guard gone in both, nothing left in the doorway; horseshoe back in both; no coloured cell anywhere.
+- Look moment 1: build aaf05804: same room, the hero falls beside the ladder; dark white with his black ring; bull, barrels, lying man, horseshoe as in the original, their dark white edge not seen on the light wall.
+- Look moment 2: build aaf05804: same place; hero with his sword before the black pillar: his body covers it, the ring parts him from the light wall; the bull's eyes light as in the original.
+- Look moment 3: build aaf05804: same place; the guard steps out of the left doorway, dark red, plain before the black arch where the original loses him; the horseshoe is away in both.
+- Look moment 4: build aaf05804: same place; guard gone in both, nothing left in the doorway; horseshoe back in both; no coloured cell anywhere.
 
 ## Build (B1)
 - Engine `zorro`: the box is shown one step earlier, sprites from the records' shown half in place of the copy.
@@ -131,7 +131,7 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 
 ## Lessons
 - [local: this game starts out of a running BASIC program] failed: the plain build had no ROM of its own and fell into NextZXOS's welcome page on the emulator that boots NextZXOS; the boot check on Sinclair's ROM passed. First blamed on the start keys. A plain build of a start file with its PC in ROM or BASIC needs Sinclair's ROM (tailplace.PlainAltrom)
-- [local: black things as sprites over black walls] failed: the original draws the box by mask and OR and its things by XOR, light over black; the same ink as a black sprite was gone over black. Count, for the whole recording, how much of each figure's ink lies over its own colour
+- [kb lesson.outline-only-where-no-contrast] failed: black things as black sprites without an edge were gone over black walls where the original shows one of them light (the plant); found by the independent tester, not by the verifier, whose model had the same black. Count over the whole recording how much of each figure's ink lies over its own colour
 - [local: figures kept out of the box this game copies back from the screen] failed: the plan's four bytes left 1.8 KB of the box store different in every pass; showing the box one step earlier brings that down to at most 204 bytes, not to none. A verifier that starts both codes from one state at each box cannot see it; the divergence check and a side by side run of the whole recording do
 - [local: pictures the game makes when it starts] worked: compare the picture bytes of the start file with those at the end of the recording before cutting patterns; 19 of 110 were empty in the file.
 - [local: a plotter that stores what lies under it is made to write the same back] worked: four bytes, no time, no hook; the records' own "shown now" fields then place every sprite exactly.
@@ -145,8 +145,7 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 - scratch: [none: scratch kept outside the repository]
 
 ## Technique use
-- patch.scratch-redirect: the plotter runs on with an empty picture
-- patch.display-atomic-switch: sprites change right after the box is shown
+- patch.display-atomic-switch: helped
 
 ## Lesson use
 - [none: no shared lesson read]
