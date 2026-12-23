@@ -761,10 +761,16 @@ h_commit:
         HLIB_R_OUT
         ret
 
-; ---- the hide: CALL h_hide replaces LD DE,0x6201 at the start of the screen clear (room entry, menus): every sprite off
+; ---- the hides: every sprite off. CALL h_hide replaces LD DE,0x6201 at the start of the screen clear (room entry), CALL h_fade the
+; LD DE,0 of the screen dissolve (the end of a game: the original's figures dissolve with the picture, before the menu)
+h_fade:
+        HLIB_R_IN
+        ld de,0
+        jr h_off
 h_hide:
         HLIB_R_IN
-        HLIB_SPEED_IN V_SPD
+        ld de,SITE_LOCAL_BUF_BACK + 1
+h_off:  HLIB_SPEED_IN V_SPD
         push af
         push bc
         push de
@@ -775,9 +781,6 @@ h_hide:
         pop hl
         pop de
         pop bc
-        pop af
-        ld de,SITE_LOCAL_BUF_BACK + 1
-        push af
         ld a,123                ; R: delta 1 - 2 - 4 (the original LD DE,nn is 1 M1; here CALL and RET)
         call hlib_r_set
         pop af

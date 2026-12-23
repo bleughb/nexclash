@@ -113,6 +113,7 @@ class Patch:
         return [(POST, ram_of(POST, 3), b'\xCD' + self.syms['h_plot'].to_bytes(2, 'little')),
                 (RESTORE, ram_of(RESTORE, 4), b'\xCD' + self.syms['h_commit'].to_bytes(2, 'little') + b'\x00'),
                 (S('screen.clear'), ram_of(S('screen.clear'), 3), b'\xCD' + self.syms['h_hide'].to_bytes(2, 'little')),
+                (FADE, ram_of(FADE, 3), b'\xCD' + self.syms['h_fade'].to_bytes(2, 'little')),
                 (S('local.attr.call_shots'), ram_of(S('local.attr.call_shots'), 3),
                  b'\xCD' + self.syms['h_attr'].to_bytes(2, 'little'))]
 
@@ -229,6 +230,7 @@ def _rw():
 # ---------------------------------------------------------------------------------------------
 
 HIDE = S('screen.clear')
+FADE = S('screen.fade')
 ATTR = S('local.attr.call_shots')
 RECT_COLS, RECT_ROWS = 6, 4             # not-address: the largest attribute rectangle the shot hook puts back
 ATTR_BUF = S('local.attr.buf')
@@ -256,7 +258,7 @@ def _render(get_pat, entries, bg, x0, y0, wp, h):
 
 def sites_of(patch):
     """The patched sites by name: [(addr, old, new)] in the order of Patch.new_sites."""
-    return dict(zip(('plot', 'commit', 'hide', 'attr'), (s for s in patch.new_sites(lambda ad, n: b'\0' * n))))
+    return dict(zip(('plot', 'commit', 'hide', 'fade', 'attr'), (s for s in patch.new_sites(lambda ad, n: b'\0' * n))))
 
 
 def _setup_pair(patch, kind, hp, mem0, regs, ns, Sim):
@@ -272,8 +274,9 @@ def _setup_pair(patch, kind, hp, mem0, regs, ns, Sim):
     return so, sp_, (a, len(new))
 
 
-KIND_PC = {'plot': POST, 'commit': RESTORE, 'hide': HIDE, 'attr': ATTR}
-KIND_END = {'plot': None, 'commit': RESTORE + 4, 'hide': HIDE + 3, 'attr': ATTR + 3}
+KIND_PC = {'plot': POST, 'commit': RESTORE, 'hide': HIDE, 'fade': FADE, 'attr': ATTR}
+PC_KIND = {pc: kind for kind, pc in KIND_PC.items()}
+KIND_END = {'plot': None, 'commit': RESTORE + 4, 'hide': HIDE + 3, 'fade': FADE + 3, 'attr': ATTR + 3}
 
 
 def _list_of(mem, n):
@@ -403,7 +406,7 @@ def run_kind(patch, kind, hp, mem0, regs, ns, Sim, ret=None, mode='normal'):
             info['shown'] = n_before
             if hp[H_N - 0x2000] != 0 or hp[H_PREV - 0x2000] != n_before:
                 fl.append(('commit state', hp[H_N - 0x2000], hp[H_PREV - 0x2000]))
-        elif kind == 'hide':
+        elif kind in ('hide', 'fade'):
             shown = [i for i in range(128) if ns.attr[i][3] & 0x80]
             if shown:
                 fl.append(('sprites left shown', shown[:6]))
@@ -485,7 +488,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     def on_pc(pc, sim):
         R, M = sim.registers, sim.memory
         sp = R[12]
-        if only and {POST: 'plot', RESTORE: 'commit', HIDE: 'hide', ATTR: 'attr'}[pc] not in only:
+        if only and PC_KIND[pc] not in only:
             return
         mem0 = bytes(M)
         regs = list(R)
@@ -501,7 +504,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 c['plots'] += 1
                 c[name] += 1
         else:
-            kind = {RESTORE: 'commit', HIDE: 'hide', ATTR: 'attr'}[pc]
+            kind = PC_KIND[pc]
             ret = None
             name = kind
             c[kind + ' hooks'] += 1
@@ -531,14 +534,14 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['attr paint not undone (rectangle too big)'] += info.get('attr_fallback', 0)
         elif kind == 'commit':
             c['sprites shown (sum)'] += info.get('shown', 0)
-        elif kind == 'hide':
+        elif kind in ('hide', 'fade'):
             c['sprites hidden by a hide (sum)'] += info.get('hidden', 0)
         if kind == 'plot' and mode == 'normal' and not info.get('debt_before') \
                 and info.get('t_real', 0) < info.get('t_o', 0) - 2 * T_LINE:
             fail('plot faster than the original with no debt (limiter not waiting)', (info.get('t_o'), int(info.get('t_real', 0))))
         account('other' if mode == 'other' else kind, info, block_bytes(kind, info))
 
-    fc, err = RZ.trace(rzx_path, {POST, RESTORE, HIDE, ATTR}, on_pc, stop=stop, on_frame_end=on_frame_end)
+    fc, err = RZ.trace(rzx_path, set(PC_KIND), on_pc, stop=stop, on_frame_end=on_frame_end)
     if err:
         c['replay stopped: %s!' % err] += 1
     c['frames'] = fc
@@ -610,11 +613,11 @@ def unit_tests(patch, states, neg=None, quick=False):
                 c['  first failure of %s: %s' % (name, str(fls[0])[:150])] = 0
 
     # every hook at every CPU clock: same result, exit speed = incoming speed
-    kinds = [k for k in ('plot', 'commit', 'hide', 'attr') if by[k]]
+    kinds = [k for k in ('plot', 'commit', 'hide', 'fade', 'attr') if by[k]]
 
     def run_site(kind, clock):
         st = by[kind][0]
-        fl, info, ns, hp = _state_run(patch, st, speed=clock, all_visible=(kind == 'hide'))
+        fl, info, ns, hp = _state_run(patch, st, speed=clock, all_visible=(kind in ('hide', 'fade')))
         sim = info.get('_sim')
         if fl:
             return -1, ('failed', str(fl[0])[:60])
@@ -630,9 +633,9 @@ def unit_tests(patch, states, neg=None, quick=False):
     # hide hooks with every sprite visible first
     if by['hide']:
         def run_hide(pc, st, speed):
-            fl, info, ns, hp = _state_run(patch, st, speed=speed, all_visible=True)
+            fl, info, ns, hp = _state_run(patch, st, speed=speed, all_visible=True, kind=PC_KIND[pc], mutate=lambda mem, hp, regs: regs.__setitem__(24, pc))
             return fl, [i for i in range(128) if ns.attr[i][3] & 0x80]
-        hc = hooklib.hide_cases(by['hide'], {HIDE: 'screen clear'}, run_hide, per_site=3)
+        hc = hooklib.hide_cases(by['hide'], {HIDE: 'screen clear', FADE: 'screen dissolve'}, run_hide, per_site=3)
         for k, v in hc.items():
             c[k.replace(' FAIL!', ' FAIL!')] += v
     # a caller that stays on the ULA passes through untouched (item icon, floor pad)
@@ -691,11 +694,12 @@ def negative_patches(patch):
     """The broken builds of the negative controls: [(name, patch, kinds replayed, frames)]. Each uses the build's own tables."""
     out = []
     for nm, kind in (('hide site not applied (sprites stay up in menus and room changes)', 'hide'),
+                     ('dissolve site not applied (sprites stay up over the menu after a game)', 'fade'),
                      ('commit site not applied (sprites never shown)', 'commit'),
                      ('shot paint site not applied (the figure colour stays on the ULA)', 'attr')):
         q = copy.copy(patch)
         q.skip = (kind,)
-        out.append((nm, q, ('plot', 'commit', 'hide') if kind != 'attr' else ('attr',), 1500 if kind != 'attr' else 10400))
+        out.append((nm, q, ('plot', 'commit', 'hide', 'fade') if kind != 'attr' else ('attr',), 1500 if kind != 'attr' else 10400))
     out.append(('hide hook leaves R off by one', _code_edit(patch, 'h_hide', b'\x3E\x7B', b'\x3E\x7C'), ('hide',), 1500))
     out.append(('tile black bits not complemented (silhouette lost)', _code_edit(patch, 'rowbyte', b'\x78\xB1\x2F', b'\x78\xB1\x00'), ('plot',), 1500))
     out.append(('toggled picture bits ignore the real buffer (shifted plots)', _code_edit(patch, 'rowbyte', b'\x47\x2F\xA1\x20', b'\x47\x2F\xA1\x18'), ('plot',), 1500))

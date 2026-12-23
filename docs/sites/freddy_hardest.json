@@ -91,6 +91,14 @@
    "note": "clears the back buffer (LDIR 0x6201.. from a zero at 0x6200) then fills the attribute buffer with white ink (0x07): room entry, 217 times in the recording"
   },
   {
+   "name": "screen.fade",
+   "addr": "0xCA64",
+   "bank": 0,
+   "bytes": "1100000614c5210040",
+   "mask": "ffffffffffffffffff",
+   "note": "the screen dissolve (20 passes that AND the display with the ROM bytes from DE = 0 on), after all attributes went to yellow: before the menu, when a game ends"
+  },
+  {
    "name": "local.attr.backup",
    "addr": "0xCD3F",
    "bank": 0,
