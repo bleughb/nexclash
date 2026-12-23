@@ -4374,9 +4374,9 @@
    "doc": "hop_n_chop.md",
    "nex": {
     "plain": "79acd65cb0841d6c42e149d917b4a67f",
-    "sprites": "e9c6404ab2378701bab4f1e5d137af38",
-    "sprites_nooutline": "de8adc492c87dcd7ac46499039e76156",
-    "sprites_joystick": "25a7077404d5ecc0a04780b8b1ff328c"
+    "sprites": "d8b327bc5592f64ebf124b3600e9e88e",
+    "sprites_nooutline": "eb1021fd7fb97245264b09b2b43cbc3b",
+    "sprites_joystick": "f17192201d9bc977433bc8424d2f2847"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -4389,9 +4389,9 @@
      "proof": "differential",
      "nex": {
       "plain": "79acd65cb0841d6c42e149d917b4a67f",
-      "sprites": "e9c6404ab2378701bab4f1e5d137af38",
-      "sprites_nooutline": "de8adc492c87dcd7ac46499039e76156",
-      "sprites_joystick": "25a7077404d5ecc0a04780b8b1ff328c"
+      "sprites": "d8b327bc5592f64ebf124b3600e9e88e",
+      "sprites_nooutline": "eb1021fd7fb97245264b09b2b43cbc3b",
+      "sprites_joystick": "f17192201d9bc977433bc8424d2f2847"
      },
      "grade": "machine-played"
     }
