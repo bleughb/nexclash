@@ -81,44 +81,10 @@
    "note": "draws the panel's items (two cells each, black paper or red by turns). Not patched; e_show calls it"
   },
   {
-   "name": "local.panel.old",
-   "addr": "0xAE52",
-   "bytes": "f321008001000e",
-   "mask": "ffffffffffffff",
-   "note": "DI / LD HL,0x8000 / LD BC,0x0E00: the finished panel turns to hatching. Patched: JP e_old (3 bytes of the first 4)"
-  },
-  {
-   "name": "local.fade",
-   "addr": "0xAFD3",
-   "bytes": "fb32f9af320cb0",
-   "mask": "ffffffffffffff",
-   "note": "EI / LD (0xAFF9),A / LD (0xB00C),A: every screen change starts with this fade (new panel, status screen, cards). Patched: JP e_fade (3 bytes of the first 4)"
-  },
-  {
    "name": "local.operand.fade",
    "kind": "value",
    "value": "0xAFF9",
    "note": "the operand that store fills"
-  },
-  {
-   "name": "local.end",
-   "addr": "0xB5D0",
-   "bytes": "d3fe320990cd929c",
-   "mask": "ffffffffffffffff",
-   "note": "OUT (0xFE),A / LD (0x9009),A / CALL 0x9C92: the end of a game. Patched: JP e_end (3 bytes of the first 5)"
-  },
-  {
-   "name": "local.sound",
-   "kind": "value",
-   "value": "0x9009",
-   "note": "the sound number that store clears"
-  },
-  {
-   "name": "local.message",
-   "addr": "0xAEF1",
-   "bytes": "210608111910cdb9a9",
-   "mask": "ffffffffffffffffff",
-   "note": "LD HL,0x0806 / LD DE,0x1019 / CALL 0xA9B9: the message box \"you now have the ...\" (cells 6-25, rows 8-16). Patched: JP e_msg (3 bytes)"
   },
   {
    "name": "plotter.write",
@@ -163,6 +129,87 @@
    "kind": "value",
    "value": "0x9013",
    "note": "the three objects, 6 bytes apart: x, y, picture number"
+  },
+  {
+   "name": "local.panel.old",
+   "addr": "0xAE52",
+   "bytes": "f321008001000e",
+   "mask": "ffffffffffffff",
+   "note": "DI / LD HL,0x8000 / LD BC,0x0E00: the finished panel turns to hatching in the buffer. Not patched (a negative control hides the sprites here)"
+  },
+  {
+   "name": "local.panel.copy",
+   "addr": "0xAE64",
+   "bytes": "cd1fa2cd74a8",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xA21F / CALL 0xA874: the finished panel, turned to hatching in the buffer (2.5 frames), goes to the screen: here the figures of the original go. Patched: JP e_old (3 bytes)"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xA21F",
+   "bytes": "01000eed73fe922100803100e6",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "the panel copier: LD BC,bytes / LD (nn),SP / LD HL,0x8000 / LD SP,0xE600 / POP DE ...; e_old runs it eight lines at a time by its three operands, put back after it. Not patched"
+  },
+  {
+   "name": "local.copier.lines",
+   "kind": "value",
+   "value": "0xE600",
+   "note": "the screen address of every line of the panel"
+  },
+  {
+   "name": "local.fade.round",
+   "addr": "0xAFE9",
+   "bytes": "2100583e18080e02",
+   "mask": "ffffffffffffffff",
+   "note": "LD HL,0x5800 / LD A,24 / EX AF,AF' / LD C,2: a round of the fade every screen change starts with: some more cells turn to one colour. Patched: JP e_round (3 bytes)"
+  },
+  {
+   "name": "local.fade.next",
+   "addr": "0xB01A",
+   "bytes": "c110c876f3f1",
+   "mask": "ffffffffffff",
+   "note": "POP BC / DJNZ 0xAFE5 / HALT / DI / POP AF: the end of a round. Patched: JP e_next (3 bytes)"
+  },
+  {
+   "name": "local.fade.wait",
+   "addr": "0xAFE5",
+   "bytes": "c5cd559d",
+   "mask": "ffffffff",
+   "note": "PUSH BC / CALL 0x9D55: the next round, at a frame interrupt. Not patched"
+  },
+  {
+   "name": "local.operand.fade",
+   "kind": "value",
+   "value": "0xAFF9",
+   "note": "the colour the cells turn to"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0x9BF6",
+   "bytes": "21005801ff02c397e5",
+   "mask": "ffffffffffffffffff",
+   "note": "LD HL,0x5800 / LD BC,0x02FF / JP 0xE597: all cells to one colour: what the last round left of a figure goes. Patched: JP e_fill (3 bytes)"
+  },
+  {
+   "name": "local.message",
+   "addr": "0xAEF1",
+   "bytes": "210608111910cdb9a9",
+   "mask": "ffffffffffffffffff",
+   "note": "LD HL,0x0806 / LD DE,0x1019 / CALL 0xA9B9: the frame of the message box \"you now have the ...\" (cells 6-25, rows 8-16). Patched: JP e_msg (3 bytes)"
+  },
+  {
+   "name": "local.box.fill",
+   "addr": "0xAF02",
+   "bytes": "cd9f79cd0e9b",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x799F / CALL 0x9B0E: the box is filled: what was under it goes. Patched: JP e_box (3 bytes)"
+  },
+  {
+   "name": "local.box.filler",
+   "kind": "value",
+   "value": "0x799F",
+   "note": "the cell filler"
   },
   {
    "name": "local.sp.save",

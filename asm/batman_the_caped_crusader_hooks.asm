@@ -10,8 +10,10 @@
 ;   e_bat, e_small   the batarang and the ground figures: the same, their pictures are in the sprite memory from the start.
 ;   e_show           after the items (the pass's last drawing): door frame and items once more as sprites, in front of the
 ;                    figures as in the game, then every sprite in one burst; the clip window is the panel.
-;   e_old, e_fade, e_end   the panel turns to hatching, a screen fades, the game ends: every sprite off.
-;   e_msg            the message box opens over the panel: the sprites under it are hidden or cut at its edge.
+;   e_old            the finished panel is copied over as hatching: the sprites go line by line with the original's figures.
+;   e_round, e_next  a round of the fade before every other screen: the sprites lose the cells that turned to one colour.
+;   e_fill           all cells to one colour (the fade's end, the end of a game): the rest goes, row by row.
+;   e_msg, e_box     the message box: the sprites under it are cut at its edge, and shown so when the box is filled.
 ; Dark or dazzling rooms (no torch, no shades) hide the figures in the original (ink = paper): their sprites stay off.
 ; One fixed colour a figure kind (figpal), never read from the screen. The door frame and the items are the game's own scenery
 ; cells, drawn on the ULA as before: their copies in front take the cells' own colours.
@@ -25,7 +27,7 @@
 ROM_ORG   EQU 0x2800                            ; not-address: the alt ROM image's hook origin
 STATE     EQU 21                                ; not-address: z80tonex.STUB_PAGE_HI, mapped at slot 0 inside a hook
 PAGE_ST   EQU 47                                ; not-address: Next page of the patterns sent at start-up
-SCR_PAGE  EQU 10                                ; not-address: the ULA screen's own page (bank 5), slot 2 outside e_msg's cutting
+LOW_PAGE  EQU 11                                ; not-address: the page at slot 3 (bank 5's upper half) outside the cutting
 
 ; the state page
 V_DONE    EQU 0x0010                            ; not-address: state page: 1 = LIST has been shown
@@ -41,12 +43,32 @@ V_UP      EQU 0x001B                            ; not-address: patterns sent
 V_BX      EQU 0x001C                            ; not-address: 2 bytes: sprite x of the picture's left side, less 16
 V_AT2     EQU 0x001E                            ; not-address: palette offset and mirror bit
 V_PAT     EQU 0x001F                            ; not-address: next pattern half
-V_CUT     EQU 0x0020                            ; not-address: patterns cut under the message box
+V_CUT     EQU 0x0020                            ; not-address: pattern halves taken for cut sprites
 V_I       EQU 0x0021                            ; not-address: entry of LIST
-V_E0      EQU 0x0022                            ; not-address: screen x of a row's first pixel (sprite units)
-V_STEP    EQU 0x0023                            ; not-address: +1, or -1 for a mirrored sprite
-V_ROWS    EQU 0x0024                            ; not-address: rows left
+V_CUTS    EQU 0x0022                            ; not-address: 1 = sprites have been cut since the last pass
+V_BOXED   EQU 0x0023                            ; not-address: 1 = the message box is up
+V_ROWS    EQU 0x0024                            ; not-address: rows sent
 V_NEW     EQU 0x0025                            ; not-address: the cut pattern's half
+V_FADE    EQU 0x0028                            ; not-address: 1 = cut by the fade's cells
+V_TILES   EQU 0x0029                            ; not-address: sprites cut in this round
+V_SPEED   EQU 0x002A                            ; not-address: the caller's speed during a round
+V_PX      EQU 0x002B                            ; not-address: how far in its first cell the sprite stands, x
+V_PY      EQU 0x002C                            ; not-address: ... y
+V_CX      EQU 0x002D                            ; not-address: its first cell + 4
+V_CY      EQU 0x002E                            ; not-address: its first row + 4
+V_ANY     EQU 0x002F                            ; not-address: 1 = a cell of it is covered
+V_FREE    EQU 0x0030                            ; not-address: 1 = a cell of it is not
+V_LEFT    EQU 0x0032                            ; not-address: 2 bytes: bytes still to copy
+V_BYTES   EQU 0x0034                            ; not-address: 2 bytes: the copier's own count
+V_FROM    EQU 0x0036                            ; not-address: 2 bytes: buffer address of the next lines
+V_LINES   EQU 0x0038                            ; not-address: 2 bytes: ... of their screen addresses
+V_TOP     EQU 0x003A                            ; not-address: first line not copied yet
+V_SCAN    EQU 0x0040                            ; not-address: sprites looked at in this round
+V_ON      EQU 0x003B                            ; not-address: 1 = sprites are on show
+V_CLIP    EQU 0x003C                            ; not-address: 3 bytes: the clip window's left, right and last line
+CELLS     EQU 0x0060                            ; not-address: 9 bytes: the 3 x 3 cells under a sprite
+MASK      EQU 0x0070                            ; not-address: 8 bytes: what is left of a pattern row
+ORG_      EQU 0x0700                            ; not-address: 1 byte a sprite: 128 + the pattern half it had before it was cut
 V_DOORX   EQU 0x0026                            ; not-address: door frame x
 V_DOORY   EQU 0x0027                            ; not-address: door frame y
 V_SRC     EQU SITE_FIGURE_TABLE & 0xFF          ; not-address: the graphics before mirroring, at the records' own low addresses
@@ -78,11 +100,15 @@ U_UP      EQU 13                                ; not-address: a pattern sent
 U_BAT     EQU 7                                 ; not-address: what is left of the batarang's drawing
 U_SMALL   EQU 46                                ; not-address: what is left of a ground figure's drawing
 
-; the message box in sprite units (x + 32, y + 32): cells 6-25, rows 8-16
-BOX_X     EQU 6 * 8 + 32                        ; not-address: as above
-BOX_W     EQU 20 * 8                            ; not-address: as above
-BOX_Y     EQU 8 * 8 + 32                        ; not-address: as above
-BOX_H     EQU 9 * 8                             ; not-address: as above
+U_ROUND   EQU 1096                              ; not-address: a fade round's cells, less their time at 28 MHz
+U_SCAN    EQU 27                                ; not-address: a sprite looked at
+U_TILE    EQU 40                                ; not-address: a sprite cut
+
+; the message box in cells
+BOX_X     EQU 6                                 ; not-address: as above
+BOX_W     EQU 20                                ; not-address: as above
+BOX_Y     EQU 8                                 ; not-address: as above
+BOX_H     EQU 9                                 ; not-address: as above
 
         ORG ROM_ORG
 
@@ -195,6 +221,7 @@ fig:    ld (V_SLOT),a
         cp (ix+0)
         jr z,.same
         ld (ix+0),a
+        ld (ix+7),a                             ; for e_next, which clears +0
         ld a,(ix+1)
         xor 1
         ld (ix+1),a                             ; the half that is not shown
@@ -306,6 +333,8 @@ begin:  ld a,(V_DONE)
         xor a
         ld (V_DONE),a
         ld (V_SMN),a
+        ld (V_CUTS),a
+        ld (V_BOXED),a
 clear:  ld hl,LIST + 3
         ld de,5
         ld b,N_LIST
@@ -509,28 +538,22 @@ e_show: call SITE_LOCAL_ITEMS
         or a
         jr z,.noit
 .lit:   call items
-.noit:  ld bc,HW_PORT_SPRITE_SLOT
-        xor a
-        out (c),a
-        ld hl,LIST
-        ld bc,((5 * N_LIST & 0xFF) << 8) | 0x57 ; not-address: 315 bytes: 59, then 256
-        otir
-        otir
+.noit:  call show
         inc a
         ld (V_DONE),a
-        nextreg 0x1C,2                          ; the clip window: the panel
-        ld hl,(SITE_LOCAL_PANEL_X)
+        ld hl,(SITE_LOCAL_PANEL_X)              ; the clip window: the panel
         ld de,(SITE_LOCAL_PANEL_X + 2)
         ld a,l
-        nextreg 0x19,a
+        ld (V_CLIP),a
         add a,e
         dec a
-        nextreg 0x19,a
+        ld (V_CLIP + 1),a
         ld a,h
-        nextreg 0x19,a
         add a,d
         dec a
-        nextreg 0x19,a
+        ld (V_CLIP + 2),a
+        ld a,h
+        call clip_top
         HLIB_SPEED_OUT_SP
         nextreg 0x50,0xFF
         pop hl
@@ -681,15 +704,20 @@ sprites_off:
         push de
         push hl
         nextreg 0x50,STATE
+        HLIB_SPEED_IN_SP
         call clear
         xor a
         ld (V_SMN),a
         ld (V_DONE),a
+        ld (V_CUTS),a
+        ld (V_BOXED),a
+        ld (V_ON),a
 .h:     nextreg 0x34,a
         nextreg 0x38,0
         inc a
         cp N_LIST
         jr nz,.h
+        HLIB_SPEED_OUT_SP
         nextreg 0x50,0xFF
         pop hl
         pop de
@@ -697,22 +725,196 @@ sprites_off:
         pop af
         ret
 
-e_old:  di                                      ; 0xAE52: the finished panel
-        call sprites_off
+clip_top:                                       ; A = the first line the sprites may still show in; A lost (state page mapped)
+        push af
+        nextreg 0x1C,2
+        ld a,(V_CLIP)
+        nextreg 0x19,a
+        ld a,(V_CLIP + 1)
+        nextreg 0x19,a
+        pop af
+        nextreg 0x19,a
+        ld a,(V_CLIP + 2)
+        nextreg 0x19,a
+        ret
+
+; ---- 0xAE64: the hatched panel is copied over the old one, eight lines at a time; the sprites go with the lines -----------
+e_old:  nextreg 0x50,STATE
+        ld a,(V_ON)
+        or a
+        jr nz,.on
+        nextreg 0x50,0xFF
+        call SITE_COPIER_ENTRY
+        jp SITE_LOCAL_PANEL_COPY + 3
+.on:    call fast                               ; all but the copying at 28 MHz: the panel's end keeps its time
+        ld hl,(SITE_COPIER_ENTRY + 1)           ; bytes to copy
+        ld (V_LEFT),hl
+        ld (V_BYTES),hl
         ld hl,SITE_BUFFER_BASE
-        jp SITE_LOCAL_PANEL_OLD + 4
+        ld (V_FROM),hl
+        ld hl,SITE_LOCAL_COPIER_LINES
+        ld (V_LINES),hl
+        ld a,(SITE_LOCAL_PANEL_X + 1)
+        ld (V_TOP),a
+.band:  ld hl,(V_FROM)
+        ld (SITE_COPIER_ENTRY + 8),hl
+        ld hl,(V_LINES)
+        ld (SITE_COPIER_ENTRY + 11),hl
+        ld a,(SITE_LOCAL_PANEL_X + 2)           ; width in pixels = bytes in 8 lines
+        ld e,a
+        ld d,0
+        ld hl,(V_LEFT)
+        or a
+        sbc hl,de
+        jr nc,.full
+        add hl,de
+        ex de,hl
+        ld hl,0
+.full:  ld (V_LEFT),hl
+        ld (SITE_COPIER_ENTRY + 1),de
+        ld hl,(V_FROM)
+        add hl,de
+        ld (V_FROM),hl
+        ld hl,(V_LINES)
+        ld a,16                                 ; not-address: 8 lines of 2 bytes
+        add hl,a
+        ld (V_LINES),hl
+        ld hl,(V_LEFT)                          ; the last lines are copied fast: that pays for the rest
+        ld a,h
+        or l
+        jr z,.last
+        ld a,(V_SPEED)
+        nextreg 0x07,a
+.last:  call SITE_COPIER_ENTRY
+        nextreg 0x07,3
+        ld a,(V_TOP)
+        add a,8
+        ld (V_TOP),a
+        call clip_top
+        ld hl,(V_LEFT)
+        ld a,h
+        or l
+        jr nz,.band
+        ld hl,(V_BYTES)                         ; the operands as they were
+        ld (SITE_COPIER_ENTRY + 1),hl
+        ld hl,SITE_BUFFER_BASE
+        ld (SITE_COPIER_ENTRY + 8),hl
+        ld hl,SITE_LOCAL_COPIER_LINES
+        ld (SITE_COPIER_ENTRY + 11),hl
+        ld a,(V_SPEED)
+        nextreg 0x07,a
+        call sprites_off                        ; gives slot 0 back
+        jp SITE_LOCAL_PANEL_COPY + 3
 
-e_fade: call sprites_off                               ; 0xAFD3: A = the colour the screen fades to
-        ei
-        ld (SITE_LOCAL_OPERAND_FADE),a
-        jp SITE_LOCAL_FADE + 4
-
-e_end:  out (HW_PORT_ULA),a                     ; 0xB5D0: the end of a game
-        ld (SITE_LOCAL_SOUND),a
+; ---- 0x9BF6: all cells to the colour at HL', three rows at a time (0xE597 as the game runs it) ------------------------------
+e_fill: nextreg 0x50,STATE
+        ld a,(V_ON)
+        or a
+        jr nz,.on
+        nextreg 0x50,0xFF
+        ld hl,HW_ATTR
+        jp SITE_ATTR_WRITER + 3
+.on:    exx
+        ld a,(hl)
+        inc hl
+        exx
+        ld hl,HW_ATTR
+        ld de,HW_ATTR + 1
+        ld (hl),a
+        ld bc,95                                ; not-address: three rows less the first cell
+        xor a
+.r:     push af
+        ldir
+        pop af
+        add a,24                                ; not-address: lines
+        push af
+        call clip_top
+        pop af
+        ld bc,96                                ; not-address: three rows
+        cp 192                                  ; not-address: the screen's lines
+        jr nz,.r
+        ld bc,0
         call sprites_off
-        jp SITE_LOCAL_END + 5
+        exx
+        dec hl
+        ld a,(hl)
+        inc hl
+        ret
 
-; ---- 0xAEF1: the message box is about to open: the sprites under it --------------------------------------------------------
+; ---- 0xAFE9 .. 0xB01A: a round of the fade: at 28 MHz, then the figures lose the cells it took; the round's own time kept ------
+e_round:
+        nextreg 0x50,STATE
+        ld a,(V_ON)
+        or a
+        call nz,fast
+        nextreg 0x50,0xFF
+        ld hl,HW_ATTR
+        jp SITE_LOCAL_FADE_ROUND + 3
+
+e_next: nextreg 0x50,STATE
+        ld a,(V_ON)
+        or a
+        jr z,.off
+        push af
+        push de
+        push hl
+        push ix
+        ld a,1
+        ld (V_FADE),a
+        xor a
+        ld (V_TILES),a
+        ld (V_SCAN),a
+        call cutall
+        xor a
+        ld (V_FADE),a
+        ld (SLOTS),a                            ; the patterns on show are cut: every figure's are sent again
+        ld (SLOTS + 8),a
+        ld (SLOTS + 16),a
+        ld a,(V_TILES)
+        ld e,a
+        ld d,U_TILE
+        mul d,e
+        ld hl,U_ROUND
+        or a
+        sbc hl,de
+        jr c,.done
+        ld a,(V_SCAN)
+        ld e,a
+        ld d,U_SCAN
+        mul d,e
+        or a
+        sbc hl,de
+        jr c,.done
+        jr z,.done
+        ld a,(V_SPEED)
+        nextreg 0x07,a
+.w:     dec hl
+        ld a,h
+        or l
+        jr nz,.w
+.done:  ld a,(V_SPEED)
+        nextreg 0x07,a
+        pop ix
+        pop hl
+        pop de
+        pop af
+.off:   nextreg 0x50,0xFF
+        pop bc
+        dec b
+        jp nz,SITE_LOCAL_FADE_WAIT
+        jp SITE_LOCAL_FADE_NEXT + 3
+
+fast:   ld bc,HW_PORT_NEXT_REG_SELECT           ; 28 MHz, the caller's speed in V_SPEED; A, B, C lost
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        ld (V_SPEED),a
+        nextreg 0x07,3
+        ret
+
+; ---- 0xAEF1: the message box is about to be drawn: the sprites under it are cut into patterns no sprite shows ------------------
 e_msg:  push af
         push bc
         push de
@@ -720,42 +922,159 @@ e_msg:  push af
         push ix
         nextreg 0x50,STATE
         HLIB_SPEED_IN_SP
+        ld a,1
+        ld (V_BOXED),a
+        call cutall
+        HLIB_SPEED_OUT_SP
+        nextreg 0x50,0xFF
+        pop ix
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ld hl,0x0806                            ; not-address: the box's first cell, as the displaced instruction
+        jp SITE_LOCAL_MESSAGE + 3
+
+; ---- 0xAF02: the box is filled: now the cut sprites show ----------------------------------------------------------------------
+e_box:  call SITE_LOCAL_BOX_FILLER
+        push af
+        push bc
+        push hl
+        nextreg 0x50,STATE
+        HLIB_SPEED_IN_SP
+        call show
+        HLIB_SPEED_OUT_SP
+        nextreg 0x50,0xFF
+        pop hl
+        pop bc
+        pop af
+        jp SITE_LOCAL_BOX_FILL + 3
+
+show:   ld bc,HW_PORT_SPRITE_SLOT               ; LIST to the sprites
+        ld a,1
+        ld (V_ON),a
+        xor a
+        out (c),a
+        ld hl,LIST
+        ld bc,((5 * N_LIST & 0xFF) << 8) | 0x57 ; not-address: 315 bytes: 59, then 256
+        otir
+        otir
+        ret
+
+; ---- every sprite of LIST loses the cells that are covered: by the box (V_BOXED), by the fade (V_FADE) ----------------------
+cutall: ld a,(V_CUTS)
+        or a
+        jr nz,.on
+        inc a
+        ld (V_CUTS),a
         xor a
         ld (V_CUT),a
+        ld hl,ORG_
+        ld b,N_LIST
+.o:     ld (hl),a
+        inc l
+        djnz .o
+.on:    xor a
         ld (V_I),a
         ld ix,LIST
 .e:     bit 7,(ix+3)
-        jp z,.next
-        bit 0,(ix+2)
-        jp nz,.next                             ; x 256 and more: right of the box
-        ld a,(ix+0)
-        cp BOX_X + BOX_W
-        jp nc,.next
-        cp BOX_X - 15
-        jp c,.next
-        ld a,(ix+1)
-        cp BOX_Y + BOX_H
-        jp nc,.next
-        cp BOX_Y - 15
-        jp c,.next
-        cp BOX_Y                                ; wholly under it?
-        jr c,.cut
-        cp BOX_Y + BOX_H - 15
-        jr nc,.cut
-        ld a,(ix+0)
-        cp BOX_X
-        jr c,.cut
-        cp BOX_X + BOX_W - 15
-        jr nc,.cut
-.off:   ld (ix+3),0x40
+        call nz,cutone
+        ld de,5
+        add ix,de
         ld a,(V_I)
-        nextreg 0x34,a
-        nextreg 0x38,0
-        jp .next
-.cut:   ld a,(V_CUT)
+        inc a
+        ld (V_I),a
+        cp N_LIST
+        jr nz,.e
+        ret
+
+cutone: ld hl,V_SCAN
+        inc (hl)
+        ld l,(ix+0)                             ; its first cell, + 4 (sprite units), and how far in it stands
+        ld a,(ix+2)
+        and 1
+        ld h,a
+        ld a,l
+        and 7
+        ld (V_PX),a
+        srl h
+        rr l
+        srl l
+        srl l
+        ld a,l
+        ld (V_CX),a
+        ld a,(ix+1)
+        ld b,a
+        and 7
+        ld (V_PY),a
+        ld a,b
+        rrca
+        rrca
+        rrca
+        and 31
+        ld (V_CY),a
+        ld hl,CELLS                             ; 3 x 3 cells: 1 = covered
+        xor a
+        ld (V_ANY),a
+        ld (V_FREE),a
+        ld b,0                                  ; row
+.y:     ld c,0                                  ; column
+.x:     call covered
+        ld (hl),a
+        inc l
+        ld d,a
+        ld a,c                                  ; a third column or row counts only when the sprite reaches it
+        cp 2
+        jr nz,.c
+        ld a,(V_PX)
+        or a
+        jr z,.n
+.c:     ld a,b
+        cp 2
+        jr nz,.r
+        ld a,(V_PY)
+        or a
+        jr z,.n
+.r:     ld a,d
+        or a
+        ld a,1
+        jr z,.f
+        ld (V_ANY),a
+        jr .n
+.f:     ld (V_FREE),a
+.n:     inc c
+        ld a,c
+        cp 3
+        jr nz,.x
+        inc b
+        ld a,b
+        cp 3
+        jr nz,.y
+        ld a,(V_ANY)
+        or a
+        ret z
+        ld a,(V_FREE)
+        or a
+        jr nz,.cut
+.off:   ld (ix+3),0x40                          ; wholly covered
+        jp .attr
+.cut:   ld a,(V_I)                              ; which pattern half it may change
+        ld l,a
+        ld h,ORG_ >> 8
+        ld a,(hl)
+        or a
+        jr nz,.own
+        ld a,(V_FADE)
+        or a
+        jr z,.new
+        ld a,(V_I)
+        cp 3 * N_FIG
+        jr c,.own                               ; a figure's own, in place
+.new:   ld a,(V_CUT)                            ; one no sprite shows: a figure's other half
         cp 3 * N_FIG
         jr nc,.off
-        ld hl,SLOTS + 1                         ; the cut pattern goes to a half no sprite shows
+        push hl
+        ld hl,SLOTS + 1
 .hs:    sub N_FIG
         jr c,.hf
         ld de,8
@@ -772,16 +1091,30 @@ e_msg:  push af
         ld a,(hl)
         add a,c
         ld (V_NEW),a
+        ld hl,V_CUT
+        inc (hl)
+        call half
+        pop hl
+        or 0x80
+        ld (hl),a                               ; the pattern it had
+        push hl
+        ld a,(V_NEW)
+        ld (V_PAT),a
+        push ix
+        pop de
+        inc de
+        inc de
+        inc de
+        call pattern
+        pop hl
+.own:   call half
         rrca
         ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
-        ld a,(V_CUT)
-        inc a
-        ld (V_CUT),a
-        ld a,(V_I)                              ; where the pattern's bytes are
+        ld a,(V_I)                              ; where the whole pattern's bytes are
         cp 3 * N_FIG
         jr nc,.stat
-        ld hl,SLOTS
+        ld hl,SLOTS + 7                         ; the picture shown (kept there past the first round)
 .fs:    sub N_FIG
         jr c,.ff
         ld de,8
@@ -798,104 +1131,166 @@ e_msg:  push af
         inc l
         ld d,(hl)
         jr .have
-.stat:  ld a,(ix+4)
-        rlca
-        rlca                                    ; carry = the half
-        ld a,(ix+3)
-        rla
+.stat:  ld a,(hl)
         and 127
         sub P_STAT
         ld c,a
         ld de,0
         ld a,PAGE_ST
-.have:  nextreg 0x52,a
+.have:  nextreg 0x53,a                          ; at 0x6000: interrupts may come, the game's code and data there are not used now
         ld l,0
         ld h,c
         srl h
         rr l                                    ; 128 bytes a pattern
         add hl,de
         ld a,h
-        or HW_SCREEN >> 8
+        or 0x60                                 ; not-address: slot 3
         ld h,a
-        ld a,(ix+0)
-        ld c,1
-        bit 3,(ix+2)
-        jr z,.dir
-        add a,15
-        ld c,-1
-.dir:   ld (V_E0),a
-        ld a,c
-        ld (V_STEP),a
-        ld a,16
+        xor a
         ld (V_ROWS),a
-        ld d,(ix+1)
-.row:   ld a,(V_E0)
-        ld e,a
-        ld b,8                                  ; not-address: bytes a row
-.byte:  ld c,(hl)
-        inc hl
-        ld a,d
-        sub BOX_Y
-        cp BOX_H
-        jr nc,.all
-        ld a,e
-        sub BOX_X
-        cp BOX_W
-        jr nc,.p1
-        ld a,c
-        and 0x0F
-        ld c,a
-.p1:    ld a,(V_STEP)
-        add a,e
-        ld e,a
-        sub BOX_X
-        cp BOX_W
-        jr nc,.p2
-        ld a,c
-        and 0xF0
-        ld c,a
-.p2:    ld a,(V_STEP)
-        add a,e
-        ld e,a
-.all:   ld a,c
+        ld a,(V_PY)
+        ld b,a                                  ; line of the cell the row is in
+        ld de,CELLS
+        push de
+        call mask
+.row:   ld de,MASK
+        DUP 8
+        ld a,(de)
+        and (hl)
         out (0x5B),a
-        djnz .byte
-        inc d
+        inc hl
+        inc e
+        EDUP
         ld a,(V_ROWS)
-        dec a
+        inc a
+        cp 16
+        jr z,.sent
         ld (V_ROWS),a
+        inc b
+        ld a,b
+        cp 8
         jr nz,.row
-        nextreg 0x52,SCR_PAGE
+        ld b,0
+        pop de
+        ld a,e
+        add a,3
+        ld e,a
+        push de
+        call mask
+        jr .row
+.sent:  pop de
+        nextreg 0x53,LOW_PAGE
+        ld hl,V_TILES
+        inc (hl)
+.attr:  ld a,(V_FADE)                           ; the box: shown with the box itself (e_box)
+        or a
+        ret z
         ld a,(V_I)
         nextreg 0x34,a
-        ld a,(V_NEW)
-        ld (V_PAT),a
-        push ix
-        pop de
-        inc de
-        inc de
-        inc de
-        call pattern
         ld a,(ix+3)
         nextreg 0x38,a
         ld a,(ix+4)
         nextreg 0x39,a
-.next:  ld de,5
-        add ix,de
-        ld a,(V_I)
-        inc a
-        ld (V_I),a
-        cp N_LIST
-        jp nz,.e
-        HLIB_SPEED_OUT_SP
-        nextreg 0x50,0xFF
-        pop ix
+        ret
+
+half:   ld a,(ix+4)                             ; A = the pattern half entry IX shows
+        rlca
+        rlca                                    ; carry = the half
+        ld a,(ix+3)
+        rla
+        and 127
+        ret
+
+mask:   push bc                                 ; DE = a row of three cells -> MASK: 8 pattern bytes, 0 where covered
+        push hl
+        ld a,(V_PX)
+        ld c,a                                  ; pixel in the cell
+        ld hl,MASK
+        ld b,16
+        bit 3,(ix+2)
+        jr nz,.back
+.p:     call .bit
+        rld                                     ; two pixels a byte, the left one high
+        bit 0,b
+        jr z,.p1
+        inc l
+.p1:    djnz .p
         pop hl
-        pop de
         pop bc
-        pop af
-        ld hl,0x0806                            ; not-address: the box's first cell, as the displaced instruction
-        jp SITE_LOCAL_MESSAGE + 3
+        ret
+.back:  ld hl,MASK + 7                          ; mirrored: from the last byte back, the left pixel low
+.q:     call .bit
+        rrd
+        bit 0,b
+        jr z,.q1
+        dec l
+.q1:    djnz .q
+        pop hl
+        pop bc
+        ret
+.bit:   ld a,(de)
+        dec a
+        and 15                                  ; covered (1): 0; free (0): 15
+        inc c
+        bit 3,c
+        ret z
+        ld c,0
+        inc e
+        ret
+
+covered:                                        ; B, C = row, column of the 3 x 3 -> A = 1: that cell is covered
+        push hl
+        push bc
+        ld a,(V_CX)
+        add a,c
+        sub 4
+        ld c,a                                  ; the screen's cell
+        ld a,(V_CY)
+        add a,b
+        sub 4
+        ld b,a
+        ld a,(V_BOXED)
+        or a
+        jr z,.nb
+        ld a,c
+        sub BOX_X
+        cp BOX_W
+        jr nc,.nb
+        ld a,b
+        sub BOX_Y
+        cp BOX_H
+        jr c,.yes
+.nb:    ld a,(V_FADE)
+        or a
+        jr z,.no
+        ld a,c
+        cp 32
+        jr nc,.no
+        ld a,b
+        cp 24
+        jr nc,.no
+        ld l,b
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,l
+        or c
+        ld l,a
+        ld a,h
+        or HW_ATTR >> 8
+        ld h,a
+        ld a,(SITE_LOCAL_OPERAND_FADE)
+        cp (hl)
+        jr nz,.no
+.yes:   ld a,1
+        jr .end
+.no:    xor a
+.end:   pop bc
+        pop hl
+        ret
 rom_end:
 
 ; ---- start-up, once, in the loader stub ----------------------------------------------------------------------------------
