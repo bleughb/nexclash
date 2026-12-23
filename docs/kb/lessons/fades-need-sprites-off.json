@@ -19,6 +19,12 @@
    "text": "Off, but not early: sprites hidden where the game begins to end a panel or a fade were gone 3 to 6 frames before the original's figures. Checks at hooks passed; original and build side by side, frame by frame from the last pass, show it.",
    "quote": "Batman vanished 3 frames before the panel did",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/city_connection.md",
+   "text": "The warp ride ANDs the colours down until the window is black for one copy (6 frames): the car wears the cell's ink and is gone, the sprite stood there white. The hook reads the fade mask (0xB780) and shows no figure at 0. No recording reached it; one bit forced at the game's own test did.",
+   "quote": "Its colours fade by an AND mask",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

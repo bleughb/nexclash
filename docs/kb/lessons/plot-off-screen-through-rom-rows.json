@@ -9,6 +9,11 @@
    "text": "Stormlord: the three object plotters run with D = 0xF0 (lines 0xF0-0xFF go to 0x0000); 0x8DF8, the clipped plot's self-modified code and B, C, E, A, F stay as the original's; 159,473 plots identical.",
    "quote": "then the original plotter runs with D = 0xF0 (its lines go to the ROM): every other effect stays.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/fist_ii_the_legend_continues.md",
+   "text": "The one picture routine takes its address in DE: DE = 0 sends every figure into the ROM; time, registers and R stay the original's. Nothing read the figures back in 20,000 frames.",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

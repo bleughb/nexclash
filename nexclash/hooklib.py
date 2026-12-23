@@ -455,8 +455,10 @@ def shared_names(sources=None, own=None):
     classes, kin = [], {('hooklib', 'NextModel')}               # [(module, class, its bases as (module, name))]
     heads = {mod: re.findall(r'^\s*class (\w+)\(([^)]*)\)', text, re.M) for mod, text in sources.items()}
     near = {mod for mod, text in sources.items() if 'NextModel' in text}        # the rest is parsed only when a class of it derives from a name one of these defines
-    names_ = {c for mod in near for c, _ in heads[mod]}
-    near |= {mod for mod, hs in heads.items() if any(b.split('.')[-1].strip() in names_ for _, bs in hs for b in bs.split(','))}
+    before = None
+    while near != before:
+        before, names_ = set(near), {c for mod in near for c, _ in heads[mod]}
+        near |= {mod for mod, hs in heads.items() if any(b.split('.')[-1].strip() in names_ for _, bs in hs for b in bs.split(','))}
     for mod, text in sorted((m, sources[m]) for m in near):
         tree, names = ast.parse(text), {}                       # names: what an import calls a module or a class
         for n in ast.walk(tree):
@@ -502,7 +504,8 @@ def _t_names():
     for name, src, want in (('__init__', {'g': base + init % 'fast'}, 1), ('a method', {'g': base + 'def nextreg(self, r, v):\n        self.x, self.sel = r, v\n'}, 1),
                             ('a class variable', {'g': base + 'frozen = 3\n'}, 1), ('a method so named', {'g': base + 'def dma(self):\n        pass\n'}, 1),
                             ('an imported class', {'g': 'from .hooklib import NextModel as N\n\n\nclass M(N):\n    lines = 3\n'}, 1),
-                            ('a model of a model', {'g': base + 'pass\n', 'h': 'from . import g as base\n\n\nclass More(base.Model):\n    events = ()\n'}, 1),
+                            ('a model of a model', {'g': base + 'pass\n', 'h': 'from . import g as base\n\n\nclass More(base.Model):\n    events = ()\n',
+                                                    'i': 'from .h import More\n\n\nclass Most(More):\n    lines = 1\n'}, 2),
                             ('a name of its own', {'g': base + init % 'rom'}, 0), ('the same meaning', {'g': base + init % 'attrs'}, 0),
                             ('no NextModel', {'g': 'class Model(object):\n    fast = 1\n'}, 0)):
         got = shared_names(src, {'fast', 'sel', 'frozen', 'dma', 'lines', 'events', 'attrs'})

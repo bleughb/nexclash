@@ -1,0 +1,31 @@
+{
+ "id": "lesson.xor-redraw-in-place-to-front",
+ "kind": "method",
+ "claim": "A shared XOR mover that draws a figure again where it is (both sides the same image, place and rows) changes no pixel, but it is still the latest draw: with draw-order depth, move that figure to the front of the sprite list.",
+ "evidence": [
+  {
+   "game": "games/sir_fred.md",
+   "text": "Over 20000 frames the mover drew a shown figure again in place 228 times; 164 of them moved it in front of another figure.",
+   "quote": "228 such calls, 164 moved a figure",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "machine": "48K"
+ },
+ "words": [
+  "xor",
+  "depth",
+  "draw order",
+  "sprite",
+  "overlay",
+  "redraw"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

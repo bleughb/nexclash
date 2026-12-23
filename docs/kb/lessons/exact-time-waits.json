@@ -9,6 +9,12 @@
    "text": "A K window was wrong in both directions: K is a ratio of body time, and the body's clock ratio differs by path (LDI heavy against register heavy). Replays give the original routines' exact T by path; waiting those out gave +0.1% against +-5%.",
    "quote": "Replays give the original routines' exact T by path; waiting those out gave +0.1% against +-5%, and needs no tuning per emulator.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/sir_fred.md",
+   "text": "The mover body's T per call is a closed form of its two sides (rows, x shift, character-row crossings); the hook runs the body at 28 MHz in a window waited to that T: pace 0.973 to 1.002 (strict windows).",
+   "quote": "checked against the original's T on 20000 random sides and exact on 1477 of 1728 replayed calls",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",
@@ -20,7 +26,8 @@
   "replay",
   "pace",
   "LDI",
-  "ratio"
+  "ratio",
+  "closed form"
  ],
  "review": "source-checked",
  "as_of": "0.1.7"

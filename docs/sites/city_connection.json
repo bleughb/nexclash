@@ -1,0 +1,403 @@
+{
+ "game": "city_connection",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.copy.wait",
+   "addr": "0x8152",
+   "bytes": "0b78b1c25281",
+   "mask": "ffffffffffff",
+   "note": "DEC BC / LD A,B / OR C / JP NZ: the wait of 463 turns between the HALT and the copy, interrupts off; patched: JP e_copy"
+  },
+  {
+   "name": "local.copy.loop",
+   "addr": "0x8158",
+   "bytes": "d9fd222c81222e81",
+   "mask": "ffffffffffffffff",
+   "note": "the copy: 24 rows, six words at a time with the stack pointer, colours by 0x86FD; not patched, runs at 28 MHz"
+  },
+  {
+   "name": "local.copy.end",
+   "addr": "0x81D0",
+   "bytes": "2a2e81fd2a2c81d9",
+   "mask": "ffffffffffffffff",
+   "note": "LD HL,(0x812E) after the copy: HL and IY given back, EXX, POP AF, EI, RET; patched: JP e_end"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x8130",
+   "bytes": "f33a0580cb57c245",
+   "mask": "ffffffffffffffff",
+   "note": "DI ... HALT: the one routine that copies the buffer (0xE300, colours 0xFB00) to the screen, columns 3-28; not patched"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x7DC5",
+   "bytes": "cd0093cd7079cd0f",
+   "mask": "ffffffffffffffff",
+   "note": "one pass of play: figures out, moves, street scrolled, figures in, roads, copy"
+  },
+  {
+   "name": "local.back.pass",
+   "addr": "0x7E32",
+   "bytes": "18912109",
+   "mask": "ffffffff",
+   "note": "return of the copy of a pass of play: car, balloon, vans, oil, spikes, cat, cans stand in the buffer, drawn in this order"
+  },
+  {
+   "name": "local.back.ready",
+   "addr": "0x7D7C",
+   "bytes": "21f6bacd",
+   "mask": "ffffffff",
+   "note": "return of the first copy of a street (\"PLAYER NO.1 READY?\"): the car alone"
+  },
+  {
+   "name": "local.back.count",
+   "addr": "0x7D85",
+   "bytes": "21c8fe22",
+   "mask": "ffffffff",
+   "note": "return of the copies while the READY text counts: the car alone"
+  },
+  {
+   "name": "local.back.pieces",
+   "addr": "0xB93F",
+   "bytes": "dd214b6c",
+   "mask": "ffffffff",
+   "note": "return of the copy while the lost car's 16 pieces fly: vans, oil, spikes, cat, pieces"
+  },
+  {
+   "name": "local.back.warp",
+   "addr": "0xB642",
+   "bytes": "3a0a80e6",
+   "mask": "ffffffff",
+   "note": "return of the copy of the warp page, which draws the car (0xB62B): the car alone"
+  },
+  {
+   "name": "local.back.street",
+   "addr": "0x79E0",
+   "bytes": "cd00bb06",
+   "mask": "ffffffff",
+   "note": "return of the first copy of the page after a finished street: the can"
+  },
+  {
+   "name": "local.back.bonus",
+   "addr": "0x7B10",
+   "bytes": "3e04321e",
+   "mask": "ffffffff",
+   "note": "return of the copies while its bonus counts: the can"
+  },
+  {
+   "name": "local.back.balloon",
+   "addr": "0x7AD7",
+   "bytes": "c93a2b7c",
+   "mask": "ffffffff",
+   "note": "return of the copy after each balloon of that page: the can and the balloons so far"
+  },
+  {
+   "name": "local.plot.mask",
+   "addr": "0x8A39",
+   "bytes": "0eff3ea6c3648a",
+   "mask": "ffffffffffffff",
+   "note": "stamps a figure's mask into the buffer; its callers show which figures are drawn; not patched, read by the verifier"
+  },
+  {
+   "name": "local.plot.shape",
+   "addr": "0x8A60",
+   "bytes": "0e003eb632a08b",
+   "mask": "ffffffffffffff",
+   "note": "ORs its picture in; not patched"
+  },
+  {
+   "name": "local.plot.shifted",
+   "addr": "0x8B49",
+   "bytes": "3aa08ba7cc028c3a",
+   "mask": "ffffffffffffffff",
+   "note": "the plotter for an x that is no multiple of 8, reached from the same mask and shape calls; not patched"
+  },
+  {
+   "name": "local.can.draw",
+   "addr": "0x95B9",
+   "bytes": "01cc99087e120a77",
+   "mask": "ffffffffffffffff",
+   "note": "LD BC,the can's picture: a can is about to be drawn, HL = its cell in the buffer; not patched, read by the verifier"
+  },
+  {
+   "name": "local.car.table",
+   "addr": "0x8C76",
+   "bytes": "0412000004124800041290000412d800",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "20 pictures of the car: width in bytes, height, offset from the first picture",
+   "kind": "data"
+  },
+  {
+   "name": "local.gfx.car",
+   "addr": "0x6D0C",
+   "bytes": "00000000000000e0000003800001ffc0",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the car's pictures; the masks lie 0x631 further on",
+   "kind": "data"
+  },
+  {
+   "name": "local.gfx.van",
+   "addr": "0x5C68",
+   "bytes": "fff8ffc0077fbfff9f40006f7ffff77f",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the masks of the vans, 45 bytes each; the pictures lie 0x168 before",
+   "kind": "data"
+  },
+  {
+   "name": "local.gfx.cat",
+   "addr": "0xA066",
+   "bytes": "ffc7ffd3e0d8ca569f1ab5963f9a6ed6",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the cat: mask, then picture, 36 bytes each; the second one 72 further on",
+   "kind": "data"
+  },
+  {
+   "name": "local.gfx.balloon",
+   "addr": "0x9BB5",
+   "bytes": "f81ff3cfe767eeb7ef57eeb7ef57e7a7",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the balloon's mask; the picture is at 0x9B95",
+   "kind": "data"
+  },
+  {
+   "name": "local.gfx.oil",
+   "addr": "0x9B6D",
+   "bytes": "fe3ffc9ff9cff367f6b3f75bf3b3f9e7",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the thrown oil: mask, then picture, 20 bytes each",
+   "kind": "data"
+  },
+  {
+   "name": "local.gfx.spike",
+   "addr": "0x9BD5",
+   "bytes": "c7d7d399b5b9347a747a740100101018",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the spike: mask 12 bytes, then picture",
+   "kind": "data"
+  },
+  {
+   "name": "local.gfx.can",
+   "addr": "0x99CC",
+   "bytes": "007e7a667a667a66",
+   "mask": "ffffffffffffffff",
+   "note": "the oil can: one cell",
+   "kind": "data"
+  },
+  {
+   "name": "local.gfx.debris",
+   "addr": "0xBAA3",
+   "bytes": "0028747c38100000d7ab757dbbd7efff",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the small piece the lost car's parts turn into: picture, then mask",
+   "kind": "data"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xE300",
+   "note": "the game's picture buffer: a whole screen in the Spectrum's own order, colours at 0xFB00"
+  },
+  {
+   "name": "local.car.x",
+   "kind": "value",
+   "value": "0x8006",
+   "note": "the car's x in pixels"
+  },
+  {
+   "name": "local.car.y",
+   "kind": "value",
+   "value": "0x8007",
+   "note": "the line of its last row"
+  },
+  {
+   "name": "local.car.picture",
+   "kind": "value",
+   "value": "0x8A35",
+   "note": "its picture, 0-19"
+  },
+  {
+   "name": "local.balloon",
+   "kind": "value",
+   "value": "0x9A23",
+   "note": "the balloon: flag, x, y"
+  },
+  {
+   "name": "local.oil.first",
+   "kind": "value",
+   "value": "0x9A15",
+   "note": "the first thrown oil: flag, x, y; the second 7 bytes on"
+  },
+  {
+   "name": "local.spike.first",
+   "kind": "value",
+   "value": "0x9A28",
+   "note": "the first spike: flag, x, y, two bytes, lines + 1; the second 6 bytes on"
+  },
+  {
+   "name": "local.cat",
+   "kind": "value",
+   "value": "0xA00F",
+   "note": "the cat: flag, x, y, its mask's address"
+  },
+  {
+   "name": "local.vans",
+   "kind": "value",
+   "value": "0xA01A",
+   "note": "four vans: flag, x, y + 14, picture"
+  },
+  {
+   "name": "local.van.gfx",
+   "kind": "value",
+   "value": "0xA016",
+   "note": "address of the vans' pictures (set to 0x5B00 at a street's start)"
+  },
+  {
+   "name": "local.can.first",
+   "kind": "value",
+   "value": "0x932A",
+   "note": "the first can: flag bit 0, column, row, where the 8 bytes under it are, its cell in the buffer, its colour cell, that colour; the second 10 bytes on"
+  },
+  {
+   "name": "local.fade.mask",
+   "kind": "value",
+   "value": "0xB780",
+   "note": "the warp ride: ANDed with every colour of the buffer; 0: the window is black, nothing in it can be seen"
+  },
+  {
+   "name": "local.warp.start",
+   "kind": "value",
+   "value": "0xB400",
+   "note": "the warp: the ride, WARP BONUS, the ride into another city"
+  },
+  {
+   "name": "local.warp.finish",
+   "kind": "value",
+   "value": "0xB403",
+   "note": "its second part"
+  },
+  {
+   "name": "local.flying.list",
+   "kind": "value",
+   "value": "0x6C00",
+   "note": "the lost car's 16 pieces: flag (bit 2: turned into debris), x, y, dx, dy"
+  },
+  {
+   "name": "local.piece.masks",
+   "kind": "value",
+   "value": "0xFF80",
+   "note": "the masks of its pieces, 8 bytes each"
+  },
+  {
+   "name": "local.road.cells",
+   "kind": "value",
+   "value": "0x6900",
+   "note": "which cells of the road strips are there: 32 bits for each strip, 24 bytes apart"
+  },
+  {
+   "name": "local.plot.x",
+   "kind": "value",
+   "value": "0x8A30",
+   "note": "the plotter's parameters: x, y, width in bytes, lines; + 7: the picture's address"
+  },
+  {
+   "name": "local.letter",
+   "kind": "value",
+   "value": "0xB1B2",
+   "note": "the mask of a letter in the window: text, no figure"
+  },
+  {
+   "name": "local.copy.halt",
+   "kind": "value",
+   "value": "0x814A",
+   "note": "EI / HALT before the wait"
+  },
+  {
+   "name": "local.copy.di",
+   "kind": "value",
+   "value": "0x814C",
+   "note": "the DI after it"
+  },
+  {
+   "name": "local.draw.car",
+   "kind": "value",
+   "value": "0x8CC9",
+   "note": "the car drawn where its record says, its background kept first"
+  },
+  {
+   "name": "local.draw.balloon",
+   "kind": "value",
+   "value": "0x9DF9",
+   "note": "the balloon drawn"
+  },
+  {
+   "name": "local.draw.vans",
+   "kind": "value",
+   "value": "0xA009",
+   "note": "the vans drawn"
+  },
+  {
+   "name": "local.draw.oil",
+   "kind": "value",
+   "value": "0x9A00",
+   "note": "the thrown oil drawn"
+  },
+  {
+   "name": "local.draw.spikes",
+   "kind": "value",
+   "value": "0x9A0C",
+   "note": "the spikes drawn, one line higher"
+  },
+  {
+   "name": "local.draw.cat",
+   "kind": "value",
+   "value": "0xA000",
+   "note": "the cat drawn"
+  },
+  {
+   "name": "local.draw.cans",
+   "kind": "value",
+   "value": "0x930C",
+   "note": "the cans drawn"
+  },
+  {
+   "name": "local.draw.roads",
+   "kind": "value",
+   "value": "0x8121",
+   "note": "the roads laid over the figures"
+  },
+  {
+   "name": "local.copy.call",
+   "kind": "value",
+   "value": "0x8100",
+   "note": "the copier's entry in its jump table"
+  },
+  {
+   "name": "local.pieces.start",
+   "kind": "value",
+   "value": "0xB800",
+   "note": "the car broken into its 16 pieces"
+  },
+  {
+   "name": "local.pieces.pass",
+   "kind": "value",
+   "value": "0xB803",
+   "note": "one pass of the flying pieces, with its copy"
+  },
+  {
+   "name": "local.back.page",
+   "kind": "value",
+   "value": "0x7C6C",
+   "note": "return of the copy of an empty page (GAME OVER, the menu's first): no figure"
+  },
+  {
+   "name": "local.copy.hl",
+   "kind": "value",
+   "value": "0x812E",
+   "note": "HL' while the copy runs"
+  }
+ ]
+}

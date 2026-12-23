@@ -1,0 +1,35 @@
+{
+ "id": "lesson.figure-ends-without-its-drawer",
+ "kind": "pitfall",
+ "claim": "Sprites that follow a game's figure draws outlive figures the game ends another way: a wipe of cells, a curtain or text drawn over them, a clear. A verify whose model ends figures by the same draws agrees with the fault.",
+ "limit": "A wipe under a figure that is taken off and put on again is no end. Colour changes by the game's own code are none either, unless they hide the figure (ink as paper, a curtain's cell).",
+ "evidence": [
+  {
+   "game": "games/sir_fred.md",
+   "text": "A bomb and its sparks stayed about 350 frames after the blast wiped their cells (AND); hero and princess stood before the final curtain and THE END. The whole-recording replay passed. Asking the original's screen which pixels were overwritten without XOR found both, at 3 blasts and 1 ending.",
+   "quote": "the model ended figures as the hooks did, by the mover's XOR alone",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "next_check": "Log every store to the picture, over the whole recording, that is not the figure drawer's and meets a shown figure's pixels or colour cells: each such place needs a hook or a reason.",
+ "words": [
+  "wipe",
+  "curtain",
+  "bomb",
+  "explosion",
+  "sprite stays",
+  "left behind",
+  "overwritten",
+  "text over figure",
+  "hide"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1",
+  "B2"
+ ]
+}

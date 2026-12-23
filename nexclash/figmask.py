@@ -275,13 +275,13 @@ def overrides(notes):
 
 
 GAME_KEY = '- Game mask:'
-GAME_FORM = GAME_KEY + ' NAME: picture 0xADDR, mask 0xADDR|none, WxH, rows|columns|cells, set|clear[, N pictures 0xSTEP apart][, bytes N apart][, bank N]: <evidence>'
+GAME_FORM = GAME_KEY + ' NAME: picture 0xADDR, mask 0xADDR|none, WxH, rows|rows to and fro|columns|cells, set|clear[, N pictures 0xSTEP apart][, bytes N apart][, bank N]: <evidence>'
 FULL_SHARE = 0.95    # a mask that covers this share of its box, or all of its own bounding box, tells no figure from a gap
 
 
 def game_mask_lines(notes):
     """The notes' lines that say where the game keeps a figure's own mask: GAME_FORM. W x H in pixels (W a multiple of 8). rows: byte by
-    byte along each pixel row; columns: down each byte column; cells: 8 bytes a character cell, cell by cell. set / clear: which mask
+    byte along each pixel row; rows to and fro: the same, every second row from right to left (the drawer turns round at the row's end); columns: down each byte column; cells: 8 bytes a character cell, cell by cell. set / clear: which mask
     bit is the figure (left out with mask none: a picture drawn without one, for its own lines only). bytes N apart: picture and mask bytes in turn. bank: the 128K bank of addresses from 0xC000. A line is
     where to look, never a proof: game_pictures() reads the bytes. -> ([dict], [lines not read])"""
     out, bad = [], []
@@ -291,7 +291,7 @@ def game_mask_lines(notes):
         v = line[len(GAME_KEY):].strip()
         if re.match(r'none\b', v, re.I):
             continue
-        m = re.match(r'([^:]+?)\s*:\s*picture\s+(0x[0-9A-Fa-f]{4})\s*,\s*mask\s+(0x[0-9A-Fa-f]{4}|none)\s*,\s*(\d+)\s*x\s*(\d+)\s*,\s*(rows|columns|cells)(?:\s*,\s*(set|clear))?'
+        m = re.match(r'([^:]+?)\s*:\s*picture\s+(0x[0-9A-Fa-f]{4})\s*,\s*mask\s+(0x[0-9A-Fa-f]{4}|none)\s*,\s*(\d+)\s*x\s*(\d+)\s*,\s*(rows to and fro|rows|columns|cells)(?:\s*,\s*(set|clear))?'
                      r'(?:\s*,\s*(\d+)\s+pictures\s+(0x[0-9A-Fa-f]+)\s+apart)?(?:\s*,\s*bytes\s+(\d+)\s+apart)?(?:\s*,\s*bank\s+([0-7]))?\s*:\s*(\S.*)$', v)
         d = m and dict(name=m.group(1), picture=int(m.group(2), 16), mask=None if m.group(3) == 'none' else int(m.group(3), 16), w=int(m.group(4)), h=int(m.group(5)), order=m.group(6),
                        set=m.group(7) == 'set', n=int(m.group(8) or 1), step=int(m.group(9) or '0', 16), apart=int(m.group(10) or 1),
@@ -306,7 +306,7 @@ def game_mask_lines(notes):
 def _plane(d, base):
     """[(address, x of its left pixel, y)] of one picture's or mask's bytes."""
     c, h = d['w'] // 8, d['h']
-    at = {'rows': lambda x, y: y * c + x, 'columns': lambda x, y: x * h + y, 'cells': lambda x, y: (y // 8 * c + x) * 8 + y % 8}[d['order']]
+    at = {'rows': lambda x, y: y * c + x, 'rows to and fro': lambda x, y: y * c + (c - 1 - x if y & 1 else x), 'columns': lambda x, y: x * h + y, 'cells': lambda x, y: (y // 8 * c + x) * 8 + y % 8}[d['order']]
     return [(base + at(x, y) * d['apart'], 8 * x, y) for y in range(h) for x in range(c)]
 
 
@@ -459,7 +459,7 @@ def selfcheck():
     want(ov == {'walker': [(1, (3, 7, 7, 10), 'body'), (None, (3, 1, 3, 1), 'hole')]} and len(pb) == 2, 'override lines read wrong: %r %r' % (ov, pb))
     # the game's own mask, read where the notes say: a figure of 16 x 8 with a black face; its bytes in every order, and what is refused
     ink_, mask_ = [0x3FFC, 0x2004, 0x2004, 0x3FFC, 0x0180, 0x0660, 0x0C30, 0x0C30], [0x7FFE, 0x7FFE, 0x7FFE, 0x7FFE, 0x03C0, 0x0FF0, 0x1E78, 0x1E78]
-    for order, at in (('rows', lambda x, y: 2 * y + x), ('columns', lambda x, y: 8 * x + y), ('cells', lambda x, y: 8 * x + y)):
+    for order, at in (('rows', lambda x, y: 2 * y + x), ('rows to and fro', lambda x, y: 2 * y + (1 - x if y & 1 else x)), ('columns', lambda x, y: 8 * x + y), ('cells', lambda x, y: 8 * x + y)):
         for word, flip in (('set', 0), ('clear', 0xFF)):
             mem = bytearray(65536)
             for y in range(8):
@@ -474,6 +474,9 @@ def selfcheck():
             want(why and ('outside that mask' in why if word == 'set' else 'whole box' in why), 'game mask at a wrong address: %s' % why)
             why = game_pictures(game_mask_lines(line % 0x9000)[0][0], mem.__getitem__)[1]
             want(word == 'set' or why and 'outside that mask' in why, 'game mask: the picture itself: %s' % why)
+            if order == 'rows to and fro':                          # the same bytes read straight on are no picture of it
+                got, why = game_pictures(game_mask_lines(line.replace(order, 'rows') % 0x9001)[0][0], mem.__getitem__)
+                want(why or got[0][2] != pixels(ink_, 16)[2], 'game mask: rows to and fro read as rows gave the same picture')
     mem[0x9101:0x9121:2] = bytes(16)
     want('whole box' in str(game_pictures(game_mask_lines(line % 0x9101)[0][0], mem.__getitem__)[1]), 'a mask that is a box was taken')
     want([len(x) for x in game_mask_lines('- Game mask: none\n- Game mask: hero: the bytes at 0x9000\n' + line % 0x9001 + '\n' + (line % 0x9001).split(': 0xE760')[0])] == [1, 2],
