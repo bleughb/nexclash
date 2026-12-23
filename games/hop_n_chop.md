@@ -106,7 +106,10 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 
 ## Build (B1)
 - Eleven patched places: ten jumps or calls into the hooks and one byte in the drawer. The verify runs both games whole and in step: the original on the recording, the build with its real hooks, port reads and interrupts beside it; every register (R, A' and F' too), all memory, each figure's pixels after it is drawn, the whole screen each round, and no sprite changing under the beam. 560 unit cases, 19 negative controls.
-- Beyond the recording (which shows one room and 7 pictures): the same comparison on random keys in all 52 rooms, from the start of each world, in the bonus room and with the tree's flash: 43,200 frames, no difference.
+- Beyond the recording (which shows one room and 7 pictures): the verify itself plays 52 forced rooms, the start of the worlds, the bonus room, a tree's flash and the ending (57 scenes, 8,880 frames of made-up keys, 26 of the 34 pictures; the unit cases show all 34); outside it 43,200 frames of the same with other keys, no difference.
+- Single frames on an emulator beside the plain build: a hit, a pick-up, a room change, game over, sinking, the tree, four worlds, the ending: figures come and go in the same frame. 1,851 views of figures in 300 single frames of play: none torn.
+- Pace: 1.002 (simulator, strict windows 1.003), 1.00 (JNext). Divergence check: 872 passes, timing only, no hook side effect.
+- Open: the look's item h (a masked black body read as a filled gap, a limit of the look, see Lessons); the ending and the later rooms were entered by hand, not played to; no board test.
 - The original leaves a figure's top line on the screen when it drops by 2 pixels at a cell's edge (seen once in room 4); the build does not.
 
 ## Lessons
