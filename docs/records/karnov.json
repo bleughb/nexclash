@@ -68,10 +68,10 @@
  "status": {
   "title": "Karnov",
   "engine_col": "karnov (karnov.md)",
-  "build": "karnov_sprites.nex (every figure of the plot loop as 16 x 16 4-bit sprites, one colour per figure type; scenery, HUD and text from the game's own buffer copy)",
-  "software": "replay of 1 recording (see the verify)",
+  "build": "karnov_sprites.nex 1.0: DOES NOT PLAY ON NEXTZXOS, it hangs at the start; a repair follows (every figure of the plot loop as 16 x 16 4-bit sprites, one colour per figure type; scenery, HUD and text from the game's own buffer copy)",
+  "software": "On Sinclair's ROM only: a replay of 1 recording. That says nothing of a Next: with the Next's ROM the checks refuse the build",
   "hardware": "none",
-  "next": "owner play of the build; the first stretch only: later levels, bosses, death and menus not covered"
+  "next": "the repair of the sprite build (games/karnov.md), then a play of it; the first stretch only: later levels, bosses, death and menus not covered"
  },
  "checks": [
   "asm2profile:karnov"
@@ -114,74 +114,12 @@
   {
    "application": "karnov.figures",
    "check": "verify replay of the recording against the original code and the plotter's own pixels",
-   "scope": "this recording: the first stretch (forest, house, castle wall); not later levels, bosses past those met, death, menus",
+   "scope": "on Sinclair's ROM only: the build does not play on NextZXOS; this recording: the first stretch (forest, house, castle wall); not later levels, bosses past those met, death, menus",
    "evidence": "games/karnov.md",
    "status": "pass",
    "build": "cfcaabcb"
   }
  ],
- "verified": {
-  "deps": {
-   "asm/karnov_hooks.asm": "5bc4d80741c54397",
-   "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
-   "asm/lib/hlib_pcache.asm": "e312737f71ce583c",
-   "docs/profiles/karnov.json": "91dbf297ebcafeaf",
-   "docs/sites/karnov.json": "bd55a8a099446573",
-   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
-   "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/buildcore.py": "755b3d290d6eaaeb",
-   "nexclash/coloursheet.py": "86e523d262f680d2",
-   "nexclash/common.py": "cadc6d97da34b4de",
-   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "854150fcbbb287f0",
-   "nexclash/dizzy1.py": "a195c34a881e1534",
-   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
-   "nexclash/dizzy5.py": "77f5d59367478c11",
-   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
-   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
-   "nexclash/dizzy_sheets.py": "7f251827037ae729",
-   "nexclash/dma.py": "d2269fe29b927362",
-   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "3e9110eab139a7d8",
-   "nexclash/footprint.py": "2ccdf193f21fc940",
-   "nexclash/hooklib.py": "2c99cebaa18a206a",
-   "nexclash/hwaddr.py": "95579e46f2916186",
-   "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/karnov.py": "5e8c141063aadd26",
-   "nexclash/l2pal.py": "69b5300cc237cda8",
-   "nexclash/loader.py": "69bd417e450ab5f8",
-   "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "79a3e403ec20c952",
-   "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/nxc.py": "43be8b1d79bd8b09",
-   "nexclash/recolour.py": "868e8f96699d6e9a",
-   "nexclash/recorder.py": "f88c159d655911f7",
-   "nexclash/recstore.py": "588ee4eaf2420ac8",
-   "nexclash/runchecks.py": "2f09f0e926d842ab",
-   "nexclash/rzx.py": "162b17ecb58407dd",
-   "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "f7fb56605a7818e2",
-   "nexclash/sitetable.py": "74dd83f297536a21",
-   "nexclash/sk.py": "9ea6afb7e6841592",
-   "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/tid128.py": "79ab2984db563644",
-   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
-   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
-   "nexclash/tid_layer2.py": "bc9beda611be4d53",
-   "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "c417501d34ed1673",
-   "skoolkit": "10.2",
-   "pillow": "13.0.0",
-   "recipe": "0305665698ff7325",
-   "proof": "e13afce3c677e517",
-   "rom": "sinclair",
-   "dispatch": "578a1091ac2c8435"
-  },
-  "date": "2026-12-13",
-  "accepted": "karnov"
- },
  "checked": {
   "deps": {
    "asm/karnov_hooks.asm": "5bc4d80741c54397",
@@ -254,6 +192,21 @@
   "evidence": {
    "reason": "no whole-recording replay on record"
   },
+  "board": [
+   {
+    "build": "925333b45cb8210eeedf50becb411334",
+    "board": "JNext emulator with NextZXOS's ROM",
+    "date": "2026-12-24",
+    "result": "fail",
+    "who": "emulator run",
+    "output": "sprites",
+    "builds": {
+     "sprites": "925333b45cb8210eeedf50becb411334"
+    },
+    "sources": "b85dd6e75fe73d05",
+    "note": "hangs in its first frames: NextZXOS's interrupt routine calls 0x386E while the hook page is in slot 1; a repair follows"
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -268,5 +221,6 @@
     }
    }
   ]
- }
+ },
+ "excluded": "The sprite build 1.0 does not play on NextZXOS: it hangs in its first frames (2026-12-24, seen on JNext; the ROM paths check with the Next's ROM names it). A repair follows and takes this line away (games/karnov.md). The plain build plays; `selftest.py --game karnov` still runs both."
 }
