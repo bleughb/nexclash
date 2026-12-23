@@ -22,6 +22,12 @@ PATCUT  EQU 56          ; the player's with cells cut out, an even number
 GMAX    EQU 8           ; a step of a cell takes this many frames at most
 SPR     EQU 32          ; the sprite border
 FONT0   EQU 0x3AE0      ; not-address: 544 zeros in the ROM image: 68 empty characters
+; what a hook costs the game, 256 = 1,170 T: the interrupt, a sprite written, his cells cut, a figure's new place, a slow print
+D_ISR   EQU 97
+D_SHOW  EQU 40
+D_CUT   EQU 370
+D_PLACE EQU 90
+D_PRINT EQU 45
 NENT    EQU 7           ; 5 pieces of creatures, the raft, the player
 ; a record
 E_ON    EQU 0           ; on show
@@ -86,9 +92,38 @@ e_isr:  push af
 ; ---- figure.print.* (CALL over CALL print): A = the character ---------------------------------------------------------------
 e_print:
         push hl
+        push af
+        nextreg 0x53,HPAGE
+        ld hl,(v_debt)          ; what the hooks have cost, 256 = what a print at 28 MHz saves
+        inc h
+        dec h
+        jr z,.slow
+        dec h
+        ld (v_debt),hl
+        nextreg 0x53,GAMEP3
+        push bc
+        ld l,a
+        HLIB_SPEED_IN_SP
+        ld a,l
         ld hl,(HW_CHARS)
         push hl
         ld hl,FONT0 - 0x20*8    ; not-address: a figure's first character is 0x20
+        ld (HW_CHARS),hl
+        call SITE_LOCAL_CHAR_PRINT
+        pop hl
+        ld (HW_CHARS),hl
+        HLIB_SPEED_OUT_SP
+        pop bc
+        pop af
+        pop hl
+        ret
+.slow:  add hl,D_PRINT
+        ld (v_debt),hl
+        nextreg 0x53,GAMEP3
+        pop af
+        ld hl,(HW_CHARS)
+        push hl
+        ld hl,FONT0 - 0x20*8    ; not-address: as above
         ld (HW_CHARS),hl
         call SITE_LOCAL_CHAR_PRINT
         pop hl
@@ -99,7 +134,7 @@ e_print:
 e_mon:  HOOK_IN
         call p_mon
         HOOK_OUT
-        jr e_print
+        jp e_print
 ; the player is printed (CALL over CALL ROM 0x0D4D)
 e_ply:  HOOK_IN
         call p_ply
@@ -165,6 +200,7 @@ v_cut:  db 0                    ; the player's pattern on show
 v_glide: db 1                   ; 0: whole steps, as in the original (an option of the build)
 v_cov:  ds 3                    ; for three rows of cells: bits 0-2 = the cells that hide him
 v_msk:  ds 8
+v_debt: dw 0
 PLY     EQU v_ent + 96          ; not-address: the player's record
 RAFT    EQU v_ent + 80          ; not-address: the raft's
         ASSERT low v_ent == 0
@@ -207,6 +243,12 @@ p_isr:  ld a,(v_busy)
         cp low (v_ent + NENT*16)
         jr nz,.e
         pop ix
+        ld hl,(v_debt)          ; with a limit: a menu prints no figure for a long time
+        ld a,h
+        cp 16
+        ret nc
+        add hl,D_ISR
+        ld (v_debt),hl
         ret
 
 ; A = the way left, signed -> this frame's part of it, one E_Nth, rounded
@@ -236,6 +278,9 @@ part:   or a
 
 ; the record's sprites as it says
 show:   ld (ix+E_DIRTY),0
+        ld hl,(v_debt)
+        add hl,D_SHOW
+        ld (v_debt),hl
         ld d,(ix+E_PAT)
         ld a,ixl
         cp low PLY
@@ -325,6 +370,9 @@ place:  ld a,1
 .same:  ld a,1
         ld (ix+E_ON),a
         ld (ix+E_DIRTY),a
+        ld hl,(v_debt)
+        add hl,D_PLACE
+        ld (v_debt),hl
         xor a
         ld (v_busy),a
         ret
@@ -606,6 +654,9 @@ cover:  ld a,(ix+E_Y)
         ld (v_cut),a
         ret
 .cut:   push bc
+        ld hl,(v_debt)
+        add hl,D_CUT
+        ld (v_debt),hl
         ld d,a
         ld e,128
         mul d,e

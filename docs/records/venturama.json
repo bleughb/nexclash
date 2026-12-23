@@ -59,15 +59,15 @@
   },
   "sprites": {
    "file": "venturama_sprites.nex",
-   "md5": "766a0e4f5bbf19807ede4c4afe2edcd6"
+   "md5": "549f15e73b0727186ffc9f57b3f1b9f1"
   },
   "nooutline": {
    "file": "venturama_nooutline.nex",
-   "md5": "7fd3d13c44e9fd31164c7362cf1179b3"
+   "md5": "e8155e374f34306c8cb8c31788e9ef17"
   },
   "steps": {
    "file": "venturama_steps.nex",
-   "md5": "39936c1ef521f5af42ffd0efbed6c10a"
+   "md5": "2846d8a9965c77bd4fc46d2089798e6d"
   }
  },
  "repro": [],
@@ -110,8 +110,8 @@
    "evidence": [
     "games/venturama.md#results"
    ],
-   "coverage": "every hook of the recording",
-   "result": "the ROM prints the same characters in the same time; the hooks add about 100 T a frame beside that"
+   "coverage": "every hook of 12,000 frames of the recording",
+   "result": "the ROM prints the same characters; the hooks count their own time and give it back by printing single characters at 28 MHz: 11 T a frame off over 12,000 frames"
   },
   "dependencies": {
    "evidence": [
@@ -124,11 +124,11 @@
   "next_experiment": "hardware: no jerk or torn figure while walking, exit 0"
  },
  "built_from": {
-  "sources": "758b07b444d5affe",
+  "sources": "618a91156d987e1c",
   "outputs": {
-   "sprites": "766a0e4f5bbf19807ede4c4afe2edcd6",
-   "nooutline": "7fd3d13c44e9fd31164c7362cf1179b3",
-   "steps": "39936c1ef521f5af42ffd0efbed6c10a"
+   "sprites": "549f15e73b0727186ffc9f57b3f1b9f1",
+   "nooutline": "e8155e374f34306c8cb8c31788e9ef17",
+   "steps": "2846d8a9965c77bd4fc46d2089798e6d"
   }
  },
  "results": [
@@ -138,7 +138,7 @@
    "scope": "the recording",
    "evidence": "games/venturama.md#results",
    "status": "pass",
-   "build": "766a0e4f"
+   "build": "549f15e7"
   }
  ],
  "rom_paths_known": [

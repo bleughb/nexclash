@@ -8814,9 +8814,9 @@
    "doc": "venturama.md",
    "nex": {
     "plain": "0ff126374524e9041a7ebe6197bf00cc",
-    "sprites": "766a0e4f5bbf19807ede4c4afe2edcd6",
-    "nooutline": "7fd3d13c44e9fd31164c7362cf1179b3",
-    "steps": "39936c1ef521f5af42ffd0efbed6c10a"
+    "sprites": "549f15e73b0727186ffc9f57b3f1b9f1",
+    "nooutline": "e8155e374f34306c8cb8c31788e9ef17",
+    "steps": "2846d8a9965c77bd4fc46d2089798e6d"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -8829,9 +8829,9 @@
      "proof": "differential",
      "nex": {
       "plain": "0ff126374524e9041a7ebe6197bf00cc",
-      "sprites": "766a0e4f5bbf19807ede4c4afe2edcd6",
-      "nooutline": "7fd3d13c44e9fd31164c7362cf1179b3",
-      "steps": "39936c1ef521f5af42ffd0efbed6c10a"
+      "sprites": "549f15e73b0727186ffc9f57b3f1b9f1",
+      "nooutline": "e8155e374f34306c8cb8c31788e9ef17",
+      "steps": "2846d8a9965c77bd4fc46d2089798e6d"
      },
      "grade": "human-played"
     }

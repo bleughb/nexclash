@@ -50,7 +50,7 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - Sprites: player 1, creatures 5, raft 3; clip window x 0-255, y 0-127.
 - Memory: nothing of the game's own is used. ROM code runs all the time: only 0x386E-0x3CFF of the image changes (stubs, then 544 zeros as the empty font) and the first three bytes of the interrupt handler at 0x0038. One 8K page of hooks in slot 3 inside a hook.
 - Interrupts: IM 1, ROM handler, on. The glide hangs on it: JP at 0x0038, at most 3,700 T of the 13,400 T before the picture starts; most frames under 200 T. It can come inside another hook, so it gives back the page in slot 3 and the selected register as it found them.
-- Pace: the prints keep their time; the glide costs under 100 T of the game's time a frame. Expected 1.00. The BEEPER (0x03F8, called from 0xAA03, 0xB039, 0xB057, 0xB153, 0xB16B) runs at 3.5 MHz.
+- Pace: the hooks count what they cost, the interrupt most of it (about 700 T a frame), and pay it back by letting one of the game's own figure prints run at 28 MHz whenever that much has come together. Over 12,000 frames of play the build is 11 T a frame off the original's time. The BEEPER (0x03F8, called from 0xAA03, 0xB039, 0xB057, 0xB153, 0xB16B) runs at 3.5 MHz.
 - Default 1: met: player, all creatures and the raft are sprites, solid, from every call that prints them (the verify finds nothing under a figure once a pass)
 - Default 2: met: rooms, thread, things to take, lamps, text and panel stay on the ULA (whole screen compared once a pass)
 - Default 3: met: corrected at B1: creatures, bright scenery and things are in front of the player, cell by cell, as in the original; the player in front of the raft and of dark scenery
