@@ -1,0 +1,355 @@
+{
+ "game": "batman_the_movie",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "main.loop",
+   "addr": "0xCE1D",
+   "bytes": "0600fb7605f21fceaf",
+   "mask": "ffffffffffffffffff",
+   "note": "LD B,0 / EI / HALT / DEC B / JP P: one pass of level 1 every 3 frames. Not patched",
+   "bank": 0
+  },
+  {
+   "name": "local.first.draw",
+   "addr": "0xCE08",
+   "bytes": "cd38d8cd6f5f",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xD838 / CALL 0x5F6F: Batman into the first view, then its reveal. Not patched",
+   "bank": 0
+  },
+  {
+   "name": "local.pass",
+   "addr": "0xCE37",
+   "bytes": "cda8dbcdde60cd38d8",
+   "mask": "ffffffffffffffffff",
+   "note": "CALL 0xDBA8 (the view into the buffer) / CALL 0x60DE (music) / CALL 0xD838 (the player): the pace pass. Not patched",
+   "bank": 0
+  },
+  {
+   "name": "local.draw",
+   "addr": "0xCE3D",
+   "bytes": "cd38d8cd9dcecd82cf",
+   "mask": "ffffffffffffffffff",
+   "note": "CALL 0xD838 / CALL 0xCE9D / CALL 0xCF82: the first figure of a pass. Not patched",
+   "bank": 0
+  },
+  {
+   "name": "local.after.copy",
+   "addr": "0xCE55",
+   "bytes": "cd105fcd82ce18c0",
+   "mask": "ffffffffffffffff",
+   "note": "CALL 0x5F10 / CALL 0xCE82 / JR: the copy is done. Not patched",
+   "bank": 0
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xDED2",
+   "bytes": "7a87962357087bcb2f300124",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "LD A,D / ADD A,A / SUB (HL) / INC HL ...: a part as stored; HL = record, D = y / 2, E = x / 4. The entry 0xDECF is JP C to the mirrored one; four calls come in here. Patched: JP e_s1 (3 bytes)",
+   "bank": 0
+  },
+  {
+   "name": "local.plot.mirror",
+   "addr": "0xE0DE",
+   "bytes": "7a87962357087bcb2f300224",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the same for a mirrored part. Patched: JP e_m1 (3 bytes)",
+   "bank": 0
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0xDFA9",
+   "bytes": "1ae1a5b4121c1ae1a5b4121c",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "LD A,(DE) / POP HL / AND L / OR H / LD (DE),A / INC E ...: 14 stores to 0xE016. Patched: each LD (DE),A becomes NOP, the drawer runs on with its own time, R and registers",
+   "bank": 0
+  },
+  {
+   "name": "local.write.mirror",
+   "addr": "0xE1CB",
+   "bytes": "1ac169a668b6121d1ac169a668b6",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "LD A,(DE) / POP BC / LD L,C / AND (HL) / LD L,B / OR (HL) / LD (DE),A ...: 14 stores to 0xE253. Patched: NOP as above",
+   "bank": 0
+  },
+  {
+   "name": "local.shot",
+   "addr": "0xDA82",
+   "bytes": "57e6f087b35f7ae60fc6f057c5e5",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "LD D,A / AND 240 / ADD A,A / OR E ...: A = line, E = column + 1. Patched: JP e_t1 (3 bytes)",
+   "bank": 0
+  },
+  {
+   "name": "local.missile.end",
+   "addr": "0xDAC2",
+   "bytes": "31e8efe1c12d2c",
+   "mask": "ff0000ffffffff",
+   "note": "LD SP,nn (rewritten) / POP HL / POP BC / DEC L / INC L: after a shot. Not patched",
+   "bank": 0
+  },
+  {
+   "name": "plotter.exit",
+   "addr": "0xE022",
+   "bytes": "100431e8efc9",
+   "mask": "ffffff0000ff",
+   "note": "LD SP,nn (rewritten) / RET: every drawing that draws ends here. Patched: JP e_x1 (3 bytes)",
+   "bank": 0
+  },
+  {
+   "name": "local.sp.stored",
+   "addr": "0xDF92",
+   "bytes": "f3ed7325e0f9627a",
+   "mask": "ffffff0000ffffff",
+   "note": "DI / LD (nn),SP / LD SP,HL / LD H,D ...: the stored drawer saves SP. Patched: nn = local.spare",
+   "bank": 0
+  },
+  {
+   "name": "local.sp.mirror",
+   "addr": "0xE1B2",
+   "bytes": "f3ed7325e0f9627a",
+   "mask": "ffffff0000ffffff",
+   "note": "the same in the mirrored drawer. Patched: nn = local.spare",
+   "bank": 0
+  },
+  {
+   "name": "local.write.shot",
+   "addr": "0xDA9B",
+   "bytes": "1aa5b4121ce11aa5b4121002",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "LD A,(DE) / AND L / OR H / LD (DE),A ...: 4 stores to 0xDAB4. Patched: NOP as above",
+   "bank": 0
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xDD8A",
+   "bytes": "3a70dcfd6f3a08defd67f32130",
+   "mask": "ff0000ffffff0000ffffffffff",
+   "note": "LD A,(nn) / LD IYl,A / LD A,(nn) / LD IYh,A / DI: buffer to screen, 57,800 T. Patched: JP e_c1 (3 bytes)",
+   "bank": 0
+  },
+  {
+   "name": "local.copy.band",
+   "addr": "0xDE9B",
+   "bytes": "dd26f0dd7dc612dac2",
+   "mask": "ffffffffffffffffff",
+   "note": "LD IXh,0xF0 / LD A,IXl / ADD A,18: every 16 lines of the copy. Patched by e_c1 while a list waits for the beam, put back by e_b1",
+   "bank": 0
+  },
+  {
+   "name": "local.reveal",
+   "addr": "0x5F6F",
+   "bytes": "3a1a61b7f53e072100c0cce16011",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "LD A,(0x611A) / OR A / PUSH AF ...: the buffer comes to the screen in random 4 x 4 pieces. Patched: JP e_rv (3 bytes)"
+  },
+  {
+   "name": "local.piece.draw",
+   "addr": "0x5FD7",
+   "bytes": "eb0604792fa6771aa1b67724",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "EX DE,HL / LD B,4 / LD A,C / CPL ...: one piece. Patched by e_rv while sprites are on show, put back by e_re"
+  },
+  {
+   "name": "local.piece.done",
+   "addr": "0x5FED",
+   "bytes": "2a8e5f7de61f2002",
+   "mask": "ffffffffffffffff",
+   "note": "LD HL,(0x5F8E) / LD A,L / AND 31 ...: after a piece. Not patched"
+  },
+  {
+   "name": "local.view.done",
+   "addr": "0x5FFB",
+   "bytes": "f1cad960c9",
+   "mask": "ffffffffff",
+   "note": "POP AF / JP Z,0x60D9 / RET. Patched: JP e_re (3 bytes)"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0x6089",
+   "bytes": "afcda160cdca602100f001ff0f711101",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "XOR A / CALL 0x60A1 (every cell black) / CALL 0x60CA ...: before a card. Patched: JP e_cl (3 bytes)"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0x60A1",
+   "bytes": "2122581105000e10061b772c10fc",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "LD HL,0x5822 ...: the play area's cells take A. Not patched"
+  },
+  {
+   "name": "local.level.swap",
+   "addr": "0x620B",
+   "bytes": "0100e0110300216f62",
+   "mask": "ff0000ffffffffffff",
+   "note": "LD BC,nn / LD DE,3 / LD HL,0x626F: brings level block A in, the old one goes back to its bank byte for byte, patched sites and all. Not patched"
+  },
+  {
+   "name": "local.level5.offset",
+   "kind": "value",
+   "value": "0x04FD",
+   "note": "level 5 (cathedral) holds the same drawers this much higher in memory"
+  },
+  {
+   "name": "local.level5.draw",
+   "kind": "value",
+   "value": "0xD332",
+   "note": "local.draw in level 5 (its main loop is laid out otherwise)"
+  },
+  {
+   "name": "local.level5.after",
+   "kind": "value",
+   "value": "0xD34A",
+   "note": "local.after.copy in level 5"
+  },
+  {
+   "name": "local.level5.first",
+   "kind": "value",
+   "value": "0xD2FD",
+   "note": "local.first.draw in level 5"
+  },
+  {
+   "name": "local.level5.pass",
+   "kind": "value",
+   "value": "0xD32F",
+   "note": "local.pass in level 5"
+  },
+  {
+   "name": "local.operand.shot",
+   "kind": "value",
+   "value": "0xDA96",
+   "note": "the operand of LD SP,(nn) at 0xDA94: which shot picture"
+  },
+  {
+   "name": "local.missiles",
+   "kind": "value",
+   "value": "0xCB9D",
+   "note": "level 1: 32 pointers to shot pictures ([lines][2] then (mask, data))"
+  },
+  {
+   "name": "local.level5.shots",
+   "kind": "value",
+   "value": "0xD09D",
+   "note": "the same in level 5"
+  },
+  {
+   "name": "local.operand.noise",
+   "kind": "value",
+   "value": "0xDC70",
+   "note": "operand of the view builder the copier takes its noise state from"
+  },
+  {
+   "name": "local.operand.reveal",
+   "kind": "value",
+   "value": "0x611A",
+   "note": "0: music plays during a reveal"
+  },
+  {
+   "name": "local.music.after",
+   "kind": "value",
+   "value": "0x60D9",
+   "note": "the music call a reveal ends in"
+  },
+  {
+   "name": "local.spare",
+   "kind": "value",
+   "value": "0xE040",
+   "note": "2 bytes inside a third drawer variant (0xE033-0xE0DD, a figure melting in noise) that nothing calls: SP is saved here"
+  },
+  {
+   "name": "local.band.code",
+   "kind": "value",
+   "value": "0x26DD",
+   "note": "the first two bytes at local.copy.band, low byte first"
+  },
+  {
+   "name": "local.last.band.byte",
+   "kind": "value",
+   "value": "0x00F0",
+   "note": "the third"
+  },
+  {
+   "name": "local.piece.code",
+   "kind": "value",
+   "value": "0x06EB",
+   "note": "the first two bytes at local.piece.draw, low byte first"
+  },
+  {
+   "name": "local.last.piece.byte",
+   "kind": "value",
+   "value": "0x0004",
+   "note": "the third"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0x6700",
+   "note": "level 1: the player's part records, 4 bytes: y offset, x offset, picture"
+  },
+  {
+   "name": "local.level5.figures",
+   "kind": "value",
+   "value": "0xCD00",
+   "note": "the same in level 5"
+  },
+  {
+   "name": "local.objects",
+   "kind": "value",
+   "value": "0x7C00",
+   "note": "both levels: part records of everything else; the next page holds the pictures drawn half a cell on"
+  },
+  {
+   "name": "mask.table",
+   "kind": "value",
+   "value": "0xC900",
+   "note": "level 1: each byte turned round, for the mirrored drawer; entry 0x3A is 0x4C, not 0x5C: one pixel short"
+  },
+  {
+   "name": "local.level5.mirror.table",
+   "kind": "value",
+   "value": "0xCE00",
+   "note": "the same in level 5"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xF000",
+   "note": "the back buffer, 8 bands of 16 lines"
+  },
+  {
+   "name": "local.level.stack",
+   "kind": "value",
+   "value": "0x6389",
+   "note": "the stack the game calls the level routine with (the block takes 0x638D-0xEFFF)"
+  },
+  {
+   "name": "local.level5.spare.stack",
+   "kind": "value",
+   "value": "0xEFD0",
+   "note": "a stack place inside the game's own, for made-up cases"
+  },
+  {
+   "name": "local.level.now",
+   "kind": "value",
+   "value": "0x626F",
+   "note": "which level block is in place"
+  },
+  {
+   "name": "state.lives",
+   "kind": "value",
+   "value": "0x6113",
+   "note": "lives left"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x6271",
+   "note": "the start-up tail: code of the tape version's loader, never run"
+  }
+ ]
+}

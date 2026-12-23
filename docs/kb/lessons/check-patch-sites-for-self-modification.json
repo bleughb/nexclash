@@ -30,6 +30,11 @@
    "game": "games/quadrax.md",
    "text": "0xF9B2 in the figure shifter is written NOP or XOR A from a counter: the explorer just chosen blinks on purpose. The design had not explained the byte and would have shown him steadily. At A1 list every opcode written into a drawing routine and what it does to the picture.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/pang.md",
+   "text": "Two planned hooks stood on LD SP,nn whose operand the game itself writes just before (0x7253 writes 0x7297, 0xC6EF writes 0xC759): a JP there would have had its address overwritten. Both moved to the JP NZ in front.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

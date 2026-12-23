@@ -11,6 +11,12 @@
    "shown_on": "simulator"
   },
   {
+   "game": "games/batman_the_movie.md",
+   "text": "One reveal routine (0x5F6F, random 4x4 pieces, 64 frames) brings a view and takes one away with its figures. A Layer 2 cover written piece by piece in a hook on the game's own loop lets the sprites come and go with the pieces; hiding them at its start would have been 64 frames early.",
+   "quote": "takes sprites off only when the last piece has gone",
+    "shown_on": "simulator"
+   },
+   {
    "game": "games/pippo.md",
    "text": "At the end of a level the original leaves its last view, figures included, for about 190 frames round the BONUS banner; sprites switched off there left an empty board until the buffer with the pictures was copied to the screen first.",
    "quote": "where the original keeps its figures for 190 frames",

@@ -1,0 +1,185 @@
+{
+ "name": "batman_the_movie",
+ "game": "Batman: The Movie (128K)",
+ "doc": "batman_the_movie.md",
+ "engine": "batman_the_movie",
+ "reference": "batman_the_movie",
+ "inputs": {
+  "snapshot": {
+   "name": "batman_the_movie.z80",
+   "md5": "0226a0dddaa5193ec670dea18ef6d1a1",
+   "path": "batman_the_movie/batman_the_movie.z80",
+   "note": "the recording's own start state, at the menu"
+  },
+  "recordings": [
+   {
+    "name": "batman_the_movie.rzx",
+    "md5": "e2b71e2036bbb06a36df950118cfa6b6",
+    "path": "batman_the_movie/batman_the_movie.rzx",
+    "role": "verify: a person's whole game, all five levels (50,443 frames); levels 1 and 5 carry the figures"
+   }
+  ]
+ },
+ "modules": [
+  "batman_the_movie"
+ ],
+ "own_modules": [
+  "batman_the_movie"
+ ],
+ "data": [
+  "asm/batman_the_movie_hooks.asm",
+  "docs/profiles/batman_the_movie.json",
+  "docs/sites/batman_the_movie.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "batman_the_movie.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 20,
+  "note": "auto: at every pass of levels 1 and 5 the original with its drawers' stores left out and the converted game from one state: every register with R, memory, buffer and screen equal, every sprite pixel against the picture decoded from the bytes the game would draw, no sprite write while the beam is in the play area, the pass's time; every 16th pass the game's own drawer run for each drawing; every reveal run whole with its interrupts beside the original; every record and shot picture of both levels at the four speeds; both option builds; 13 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "batman_the_movie.nex",
+   "md5": "553ebfd19d575ba5b79e63dbe0640c14"
+  },
+  "sprites": {
+   "file": "batman_the_movie_sprites.nex",
+   "md5": "00f5f9ddd222aa094d4e2409199ae04f"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Batman: The Movie (128K)",
+  "engine_col": "batman_the_movie (batman_the_movie.md)",
+  "build": "batman_the_movie_sprites.nex (levels 1 and 5: Batman, gunmen, the Joker, shots and falling things as sprites in fixed colours over the unchanged view; levels 2-4 as the original)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then B3; the driving levels need their own design."
+ },
+ "checks": [
+  "asm2profile:batman_the_movie"
+ ],
+ "techniques": [
+  {
+   "application": "batman_the_movie.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "a pass's sprites in one burst outside the play area's lines, at the game's copy",
+   "phases": []
+  },
+  {
+   "application": "batman_the_movie.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R given back by every hook as the original leaves it",
+   "phases": []
+  },
+  {
+   "application": "batman_the_movie.cache",
+   "id": "optimise.pattern-cache",
+   "revision": 4,
+   "target": "128 pattern slots, none on show ever sent",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/batman_the_movie.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every pass of the replay",
+   "result": "the copy begins 144 T later on average (least -2,659, most 5,336) over 9,422 passes held at 3 frames by HALT; no pass takes a frame more"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/batman_the_movie.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every pass of the replay with the drawers' stores left out",
+   "result": "registers and memory stay the original's: no game logic reads figure pixels"
+  },
+  "decision": "sprites in place of the drawings, the drawers run on without their stores",
+  "next_experiment": "hardware: the figures show in their colours, go piece by piece with the view when a life is lost, nothing is left on the level cards"
+ },
+ "built_from": {
+  "sources": "d04974a696e7e212",
+  "outputs": {
+   "sprites": "00f5f9ddd222aa094d4e2409199ae04f"
+  }
+ },
+ "results": [
+  {
+   "application": "batman_the_movie.figures",
+   "check": "every sprite pixel against the figures' own graphics at every pass; registers, memory, buffer and screen; every reveal piece by piece",
+   "scope": "the recording",
+   "evidence": "games/batman_the_movie.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "00f5f9dd"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "00f5f9ddd222aa094d4e2409199ae04f",
+   "date": "2026-12-23",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 259, (114, 100): look there)",
+    "player-colour": "21 of 25 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 2 of 10 figure(s), never read at any moment (first frame 559 (build frame 558) at (32, 128): the edge's colour also goes on inside at 75 % of the places); the outline of 1 black figure(s) beside outlined ones (first frame 559 (build frame 558) at (108, 50)): a black outline would look the same: look",
+    "figure-holes-see-through": "look item h: the gaps of 2 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 559 (build frame 558) at (32, 103))"
+   },
+   "look_open": {
+    "c": "the outline of 2 of 10 figure(s), never read at any moment (first frame 559 (build frame 558) at (32, 128): the edge's colour also goes on inside at 75 % of the",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 259, (114, 100): look there)",
+    "h": "the gaps of 2 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 559 (build frame 558) at (32, 103))"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "00f5f9ddd222aa094d4e2409199ae04f",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

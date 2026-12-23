@@ -1,0 +1,510 @@
+{
+ "game": "pang",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.flip.store",
+   "addr": "0x683F",
+   "bytes": "22d673c9",
+   "mask": "ffffffff",
+   "note": "the screen flip 0x6826, just after its OUT to 0x7FFD: LD (line table),HL / RET. Patched: JP e_show, which does the store. Callers 0x5E99, 0x6340, 0x7248"
+  },
+  {
+   "name": "local.line.table",
+   "kind": "value",
+   "value": "0x73D6",
+   "note": "the word that names the line table of the screen that is not shown (operand of the LD SP in the copier)"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x73D1",
+   "bytes": "ed73e07331e373fd21df73c3",
+   "mask": "ffff0000ff0000ffff0000ff",
+   "note": "draws the stage's compiled picture into the screen that is not shown: LD (nn),SP / LD SP,line table / LD IY / JP. Never patched; the ropes are written into its operands"
+  },
+  {
+   "name": "local.line.ball",
+   "addr": "0x8507",
+   "bytes": "2ad6733e",
+   "mask": "ffffffff",
+   "note": "ball plotter: LD HL,(line table) / LD A,n. Patched operand: a word in the ROM that names a table of 256 equal ROM addresses"
+  },
+  {
+   "name": "local.line.item",
+   "addr": "0x6618",
+   "bytes": "2ad6735f",
+   "mask": "ffffffff",
+   "note": "item plotter: LD HL,(line table) / LD E,A; patched the same way"
+  },
+  {
+   "name": "local.line.shot",
+   "addr": "0x66FA",
+   "bytes": "2ad67319",
+   "mask": "ffffffff",
+   "note": "shot plotter: LD HL,(line table) / ADD HL,DE; patched the same way"
+  },
+  {
+   "name": "local.line.player",
+   "addr": "0x68DF",
+   "bytes": "2ad6735f",
+   "mask": "ffffffff",
+   "note": "player and tag plotter: LD HL,(line table) / LD E,A; patched the same way"
+  },
+  {
+   "name": "local.rope.store.n1",
+   "addr": "0x6CEF",
+   "bytes": "77190b7e02e6",
+   "mask": "ffffffffffff",
+   "note": "line 8 of a rope cell: LD (HL),A into the operand of the compiled picture. Patched: CP (HL), the same time"
+  },
+  {
+   "name": "local.rope.store.n2",
+   "addr": "0x6CF8",
+   "bytes": "77190b7e02e6",
+   "mask": "ffffffffffff",
+   "note": "line 7 of a rope cell: LD (HL),A into the operand of the compiled picture. Patched: CP (HL), the same time"
+  },
+  {
+   "name": "local.rope.store.n3",
+   "addr": "0x6D01",
+   "bytes": "77190b7e02e6",
+   "mask": "ffffffffffff",
+   "note": "line 6 of a rope cell: LD (HL),A into the operand of the compiled picture. Patched: CP (HL), the same time"
+  },
+  {
+   "name": "local.rope.store.n4",
+   "addr": "0x6D0A",
+   "bytes": "77190b7e02e6",
+   "mask": "ffffffffffff",
+   "note": "line 5 of a rope cell: LD (HL),A into the operand of the compiled picture. Patched: CP (HL), the same time"
+  },
+  {
+   "name": "local.rope.store.n5",
+   "addr": "0x6D13",
+   "bytes": "77190b7e02e6",
+   "mask": "ffffffffffff",
+   "note": "line 4 of a rope cell: LD (HL),A into the operand of the compiled picture. Patched: CP (HL), the same time"
+  },
+  {
+   "name": "local.rope.store.n6",
+   "addr": "0x6D1C",
+   "bytes": "77190b7e02e6",
+   "mask": "ffffffffffff",
+   "note": "line 3 of a rope cell: LD (HL),A into the operand of the compiled picture. Patched: CP (HL), the same time"
+  },
+  {
+   "name": "local.rope.store.n7",
+   "addr": "0x6D25",
+   "bytes": "77190b7e02e6",
+   "mask": "ffffffffffff",
+   "note": "line 2 of a rope cell: LD (HL),A into the operand of the compiled picture. Patched: CP (HL), the same time"
+  },
+  {
+   "name": "local.rope.store.n8",
+   "addr": "0x6D2E",
+   "bytes": "770bc531f85e",
+   "mask": "ffffffffffff",
+   "note": "line 1 of a rope cell: LD (HL),A into the operand of the compiled picture. Patched: CP (HL), the same time"
+  },
+  {
+   "name": "local.plane.store.n1",
+   "addr": "0xC742",
+   "bank": 1,
+   "bytes": "772cd17e0203",
+   "mask": "ffffffffffff",
+   "note": "the aeroplane on the map, byte 1 of a line: LD (HL),A on the shown screen. Patched: CP (HL)"
+  },
+  {
+   "name": "local.plane.store.n2",
+   "addr": "0xC74A",
+   "bank": 1,
+   "bytes": "772cd17e0203",
+   "mask": "ffffffffffff",
+   "note": "the aeroplane on the map, byte 2 of a line: LD (HL),A on the shown screen. Patched: CP (HL)"
+  },
+  {
+   "name": "local.plane.store.n3",
+   "addr": "0xC752",
+   "bank": 1,
+   "bytes": "77083dc22dc7",
+   "mask": "ffffffffffff",
+   "note": "the aeroplane on the map, byte 3 of a line: LD (HL),A on the shown screen. Patched: CP (HL)"
+  },
+  {
+   "name": "local.ball.jump.n0",
+   "addr": "0x8449",
+   "bytes": "2885e18250fb",
+   "mask": "ffffffffffff",
+   "note": "where 0x8523 JP (HL) goes for a ball of size 0: the word names the drawing code. Patched: the note hook, which goes on there"
+  },
+  {
+   "name": "local.ball.jump.n1",
+   "addr": "0x8451",
+   "bytes": "a285d97aa0fa",
+   "mask": "ffffffffffff",
+   "note": "where 0x8523 JP (HL) goes for a ball of size 1: the word names the drawing code. Patched: the note hook, which goes on there"
+  },
+  {
+   "name": "local.ball.jump.n2",
+   "addr": "0x8459",
+   "bytes": "2786c96aa0f9",
+   "mask": "ffffffffffff",
+   "note": "where 0x8523 JP (HL) goes for a ball of size 2: the word names the drawing code. Patched: the note hook, which goes on there"
+  },
+  {
+   "name": "local.ball.jump.n3",
+   "addr": "0x8461",
+   "bytes": "d0863eff327d",
+   "mask": "ffffffffffff",
+   "note": "where 0x8523 JP (HL) goes for a ball of size 3: the word names the drawing code. Patched: the note hook, which goes on there"
+  },
+  {
+   "name": "local.ball.draw.n0",
+   "addr": "0x8528",
+   "bytes": "110200ed531b",
+   "mask": "ff0000ffffff",
+   "note": "the drawing code of a ball of size 0: LD DE,n / LD (nn),DE; the note hook goes on here"
+  },
+  {
+   "name": "local.ball.draw.n1",
+   "addr": "0x85A2",
+   "bytes": "110150ed531b",
+   "mask": "ff0000ffffff",
+   "note": "the drawing code of a ball of size 1: LD DE,n / LD (nn),DE; the note hook goes on here"
+  },
+  {
+   "name": "local.ball.draw.n2",
+   "addr": "0x8627",
+   "bytes": "110100ed531b",
+   "mask": "ff0000ffffff",
+   "note": "the drawing code of a ball of size 2: LD DE,n / LD (nn),DE; the note hook goes on here"
+  },
+  {
+   "name": "local.ball.draw.n3",
+   "addr": "0x86D0",
+   "bytes": "110050ed531b",
+   "mask": "ff0000ffffff",
+   "note": "the drawing code of a ball of size 3: LD DE,n / LD (nn),DE; the note hook goes on here"
+  },
+  {
+   "name": "local.ball.call",
+   "addr": "0x8434",
+   "bytes": "cd6384c1d1e1",
+   "mask": "ffffffffffff",
+   "note": "CALL the ball plotter, its only caller; BC, DE and HL are on the stack round it. Patched: CALL e_ball"
+  },
+  {
+   "name": "local.ball.go",
+   "addr": "0x8523",
+   "bytes": "e931ee5e",
+   "mask": "ffffffff",
+   "note": "ball plotter: JP (HL) to the drawing code of the size, SP in the picture; the unit of the verifier"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0x8463",
+   "bytes": "3eff327d637ee5dd",
+   "mask": "ffffffffffffffff",
+   "note": "the ball plotter: HL = its record. Called from 0x8434 only. Never patched; the unit tests call it"
+  },
+  {
+   "name": "local.ball.line",
+   "kind": "value",
+   "value": "0x850B",
+   "note": "operand of LD A,n: the ball's line in the window"
+  },
+  {
+   "name": "local.ball.x",
+   "kind": "value",
+   "value": "0x8513",
+   "note": "operand of LD A,n: the ball's pixel column in the window"
+  },
+  {
+   "name": "local.player.draw",
+   "addr": "0x68E8",
+   "bytes": "c3528bff0007",
+   "mask": "ffffffffffff",
+   "note": "player and tag plotter: JP to the masked drawer; SP is in the picture. Patched: JP n_fig"
+  },
+  {
+   "name": "local.item.draw",
+   "addr": "0x6627",
+   "bytes": "c3528b606c11",
+   "mask": "ffffffffffff",
+   "note": "item plotter: the same JP. Patched: JP n_fig"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0x8B52",
+   "bytes": "d97ec60f4f234623d10aa3b2",
+   "mask": "ffffff00ffffffffffffffff",
+   "note": "the masked drawer, 3 bytes a line: EXX / LD A,(HL) / ADD A,n / LD C,A ... LD (BC),A"
+  },
+  {
+   "name": "local.figure.column",
+   "kind": "value",
+   "value": "0x8B55",
+   "note": "operand of ADD A,n: the figure's cell column in the window"
+  },
+  {
+   "name": "local.wipe.start",
+   "addr": "0x724B",
+   "bytes": "cd9a723e7f32",
+   "mask": "ffffffffffff",
+   "note": "the wipe at a stage's end: CALL the colours of the window. Patched: CALL e_wipe"
+  },
+  {
+   "name": "local.wipe.colours",
+   "addr": "0x729A",
+   "bytes": "212158cda372",
+   "mask": "ffffffffffff",
+   "note": "sets the colours of the window in both screens"
+  },
+  {
+   "name": "local.wipe.step",
+   "addr": "0x7259",
+   "bytes": "32917231fa67",
+   "mask": "ffff00ffffff",
+   "note": "one of the wipe's eight steps begins: LD (counter),A"
+  },
+  {
+   "name": "local.wipe.next",
+   "addr": "0x7293",
+   "bytes": "c2597231f85e",
+   "mask": "ffffffffffff",
+   "note": "a step of the wipe is done: JP NZ to the next. SP is in the line table. Patched: JP e_step"
+  },
+  {
+   "name": "local.wipe.exit",
+   "addr": "0x7296",
+   "bytes": "31f85ec92121",
+   "mask": "ff0000ffffff",
+   "note": "the wipe is over: LD SP,kept / RET (its operand is written at 0x7253: no patch here)"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0x72B7",
+   "bytes": "210040110140",
+   "mask": "ffffffffffff",
+   "note": "the whole screen cleared: LD HL,0x4000 / LD DE. Patched: CALL e_off"
+  },
+  {
+   "name": "local.text.ready",
+   "addr": "0x636D",
+   "bytes": "cd7971c33963",
+   "mask": "ffffffffffff",
+   "note": "GET READY and its blanks over the first picture: CALL the text routine. Patched: CALL e_text"
+  },
+  {
+   "name": "local.text.time.n1",
+   "addr": "0x63D4",
+   "bytes": "cd7971110bc8",
+   "mask": "ffffffffffff",
+   "note": "TIME OVER on the screen in page 5; patched the same way"
+  },
+  {
+   "name": "local.text.time.n2",
+   "addr": "0x63DD",
+   "bytes": "cd79713eff32",
+   "mask": "ffffffffffff",
+   "note": "TIME OVER on the screen in page 7; patched the same way"
+  },
+  {
+   "name": "local.text.over.n1",
+   "addr": "0x6406",
+   "bytes": "cd7971012164",
+   "mask": "ffffffffffff",
+   "note": "GAME OVER on the screen in page 5; patched the same way"
+  },
+  {
+   "name": "local.text.over.n2",
+   "addr": "0x640F",
+   "bytes": "cd797106b4c5",
+   "mask": "ffffffffffff",
+   "note": "GAME OVER on the screen in page 7; patched the same way"
+  },
+  {
+   "name": "local.text.print",
+   "addr": "0x7179",
+   "bytes": "7a080aa7c86f",
+   "mask": "ffffffffffff",
+   "note": "the text routine: BC = characters, 0 ends, DE = screen address"
+  },
+  {
+   "name": "local.stage.start",
+   "addr": "0x5E52",
+   "bytes": "cd6d5e0606c5",
+   "mask": "ffffffffffff",
+   "note": "a new stage: CALL its set-up. Patched: CALL e_new"
+  },
+  {
+   "name": "local.stage.setup",
+   "addr": "0x5E6D",
+   "bytes": "01fd7f3e14ed",
+   "mask": "ffffffffffff",
+   "note": "the set-up of a stage"
+  },
+  {
+   "name": "local.plane.start",
+   "addr": "0xC727",
+   "bank": 1,
+   "bytes": "fd22b6c6",
+   "mask": "ffffffff",
+   "note": "the aeroplane's place is worked out, SP is in its picture: LD (nn),IY. Patched: JP e_plane, which does the store"
+  },
+  {
+   "name": "local.plane.kept",
+   "kind": "value",
+   "value": "0xC6B6",
+   "note": "where that store goes: operand of the LD IY of the routine that puts the map back"
+  },
+  {
+   "name": "local.plane.draw",
+   "addr": "0xC72B",
+   "bank": 1,
+   "bytes": "3e1108fd",
+   "mask": "ffffffff",
+   "note": "LD A,17 lines / EX AF,AF: the drawing starts"
+  },
+  {
+   "name": "local.plane.exit",
+   "addr": "0xC758",
+   "bank": 1,
+   "bytes": "31f85ec90200",
+   "mask": "ff0000ffffff",
+   "note": "the aeroplane is drawn: LD SP,kept / RET (its operand is written at 0xC6EF)"
+  },
+  {
+   "name": "local.plane.x",
+   "kind": "value",
+   "value": "0x6FE0",
+   "note": "the aeroplane's place across, in pixels; bit 0 does not count"
+  },
+  {
+   "name": "local.plane.y",
+   "kind": "value",
+   "value": "0x6FE1",
+   "note": "the aeroplane's line"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0x5E95",
+   "bytes": "f3cd7c63cd2668cd9464cdd1",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the whole game pass, run by the interrupt: DI, then the routines of a pass"
+  },
+  {
+   "name": "local.pass.end",
+   "addr": "0x5EC6",
+   "bytes": "ed5f32145efb",
+   "mask": "ffffffffffff",
+   "note": "the end of a pass: LD A,R / LD (nn),A / EI: the one R read of every pass"
+  },
+  {
+   "name": "local.handler",
+   "kind": "value",
+   "value": "0x8182",
+   "note": "the word that names the interrupt routine: play, map or title"
+  },
+  {
+   "name": "local.shots",
+   "kind": "value",
+   "value": "0x662A",
+   "note": "8 shots of 6 bytes: bit 7 in use, line at +1, cell column at +2"
+  },
+  {
+   "name": "local.ropes",
+   "kind": "value",
+   "value": "0x6B02",
+   "note": "4 ropes of 10 bytes: cells + 1 in the low 6 bits, place of the top cell at +4"
+  },
+  {
+   "name": "map.cells",
+   "kind": "value",
+   "value": "0x5F00",
+   "note": "the map of the window's blocks, 32 bytes a row"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0x8338",
+   "note": "24 balls of 8 bytes"
+  },
+  {
+   "name": "local.players",
+   "kind": "value",
+   "value": "0x5DE8",
+   "note": "two players of 22 bytes"
+  },
+  {
+   "name": "local.gfx.balls",
+   "addr": "0x8443",
+   "bytes": "e88880fcf38a2885e18250fbe38aa285d97aa0fad38a2786c96aa0f9c38ad086",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the balls' sizes, 8 bytes each: x, line limits, the list of the eight pictures (+4), the drawing code (+6)"
+  },
+  {
+   "name": "local.gfx.players",
+   "addr": "0xDB40",
+   "bank": 7,
+   "bytes": "ff00ff00ff00f8003f00ff00f0031fc0",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "32 pictures of 24 x 24, mask and ink bytes in turn"
+  },
+  {
+   "name": "local.gfx.items",
+   "addr": "0xFC00",
+   "bank": 7,
+   "bytes": "ff00fe0007a89f00f80007d000300007",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "9 pictures of 24 x 8, mask and ink bytes in turn"
+  },
+  {
+   "name": "local.gfx.tags",
+   "addr": "0x68EB",
+   "bytes": "ff000700ff00fe0007f0ff00fc0107f0",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the tags 1 and 2, twice each, 24 x 8, mask and ink bytes in turn"
+  },
+  {
+   "name": "local.gfx.plane",
+   "addr": "0xFBFC",
+   "bank": 1,
+   "bytes": "fc00ff00ff00f8037f00ff00f0073f80",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the aeroplane, 24 x 17, mask and ink bytes in turn (page 1)"
+  },
+  {
+   "name": "local.flip.side",
+   "kind": "value",
+   "value": "0x6827",
+   "note": "0x80: the screen in page 7 is shown, 0: the one in page 5"
+  },
+  {
+   "name": "local.ball.sp",
+   "kind": "value",
+   "value": "0x8525",
+   "note": "the ball plotter's kept SP (operand of its LD SP,nn)"
+  },
+  {
+   "name": "local.lives",
+   "kind": "value",
+   "value": "0x6FDE",
+   "note": "lives left of player 1; the unit tests write it"
+  },
+  {
+   "name": "local.clock",
+   "kind": "value",
+   "value": "0x6ECE",
+   "note": "the time left, two bytes of digits; the unit tests write it"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x5C20",
+   "note": "128 bytes nothing in the recording runs, reads or writes: the start-up tail"
+  }
+ ]
+}
