@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "laser_squad_sprites.nex",
-   "md5": "46b6a0c83b69d7b9aa5d74372a235a4e"
+   "md5": "46cf203ba0e112b579f0ddafd5f18605"
   }
  },
  "repro": [],
@@ -116,9 +116,9 @@
   "next_experiment": "hardware: the figures show, view prints and the clear hide them"
  },
  "built_from": {
-  "sources": "e787c33378a2cac9",
+  "sources": "c53d830b43580d54",
   "outputs": {
-   "sprites": "46b6a0c83b69d7b9aa5d74372a235a4e"
+   "sprites": "46cf203ba0e112b579f0ddafd5f18605"
   }
  },
  "results": [
@@ -128,7 +128,7 @@
    "scope": "the person's recording and the unit cases",
    "evidence": "games/laser_squad.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "46b6a0c8"
+   "build": "46cf203b"
   }
  ]
 }

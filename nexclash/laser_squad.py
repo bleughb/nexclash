@@ -53,8 +53,10 @@ CMP = hooklib.CMP_R             # every register, R included (A1: exec.game_read
 PC, SP, TT = 24, 12, 25         # not-address: SkoolKit register indexes
 LIMIT = 4000000                 # not-address: instructions of one hooked call
 DEAD = {'redraw': 96}           # not-address: stack bytes below the final SP a wrapper may leave different
-PAD_LOW = 2200                  # not-address: T a padded redraw may finish early: the original's own redraws spread over
-                                # 1815 T (the view's contents), one fixed pad (asm RED_LINES) sits inside the spread
+CONTENDED = 1.2075              # not-address: a view redraw's time on a 128K / without contention: 300369-306797 T for 251796, mean
+                                # 304031 (SkoolKit's contention model, nine places of the beam); the replay's clock has none
+PAD_LOW, PAD_HIGH = 3300, 1300  # not-address: T a padded redraw may finish early / late against that: the four redraws spread over
+                                # 1815 T, one fixed pad (asm RED_LINES) serves them all
 TAIL = 0x5DA3                   # not-address: the start-up tail: the deep stack (SP 0x5E33 at the snapshot), 83 zero bytes
                                 # the game writes before it reads them over the whole 49,651-frame recording (B1 scan);
                                 # the converter's own choice (just below SP) holds 2 bytes read first
@@ -612,8 +614,8 @@ def event(patch, pc, get, R, ns, model, c, Sim=None):
         name = HOOKS[pc]
         c['redraw T min ' + name] = min(c['redraw T min ' + name] or 1 << 30, t_orig)
         c['redraw T max ' + name] = max(c['redraw T max ' + name], t_orig)
-        if speed == 0 and not (t_orig - PAD_LOW <= real <= t_orig + 3 * T_LINE + 600):
-            fl.append('redraw time outside the pace window: original %d T, patched %d T' % (t_orig, real))
+        if speed == 0 and not (CONTENDED * t_orig - PAD_LOW <= real <= CONTENDED * t_orig + PAD_HIGH):
+            fl.append('redraw time outside the pace window: original %d T (%d T contended), patched %d T' % (t_orig, CONTENDED * t_orig, real))
         elif speed == 0:
             c['redraws in the pace window'] += 1
     if model is not None:
@@ -911,6 +913,7 @@ def auto(a, z80, name, out, say):
                 say('            %s (%d)' % (k, v))
         tc = {k: cc['original T, ' + k] for k in ('tile', 'print', 'spark', 'clear', 'redraw')}
         rc = {k: cc['real T, ' + k] for k in tc}
+        tc['redraw'] = int(CONTENDED * tc['redraw'])        # what the pad stands for
         extra = sum(rc.values()) - sum(tc.values())
         say('Pace      : hook T over the original %d (%s) = %.0f T a frame, %.2f%% of a %d T frame (the redraws '
             'padded: real / original %.4f)' % (extra, ', '.join('%s %d' % (k, rc[k] - tc[k]) for k in tc),

@@ -35,7 +35,7 @@
   },
   {
    "game": "games/laser_squad.md",
-   "text": "Four view redraws at 28 MHz: the original takes 251,794 to 253,609 T by the view's contents, so one fixed pad of 1,106 video lines sits inside that spread and the pace check allows the spread, not one number.",
+   "text": "The replay's clock has no contention: four view redraws padded to its 1,106 video lines made the view scroll 19% faster than the original in an emulator. With the contended time (1,333 to 1,347 lines, one pad of 1,335) both games stood at the same place in all 24 samples.",
    "shown_on": "simulator"
   }
  ],

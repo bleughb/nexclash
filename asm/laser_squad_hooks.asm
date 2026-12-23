@@ -27,8 +27,9 @@ PLAYER_ATTR EQU 0x07            ; not-address: the one they get here: dark white
 NCELL    EQU 121                ; not-address: view cells, one sprite each
 NLINES   EQU 311                ; not-address: video lines a 128K frame
 POLLS    EQU 0xFFFF             ; not-address: line polls before a wait gives up
-PRE_LINES EQU 836              ; not-address: lines of the pad waited before the fast redraw (it takes about 200 lines)
-RED_LINES EQU 1106              ; not-address: a view redraw's pad in video lines: the original takes 251794-253609 T (B1 replay), 1106 lines sit inside it
+PRE_LINES EQU 1065             ; not-address: lines of the pad waited before the fast redraw (it takes about 220 lines)
+RED_LINES EQU 1335             ; not-address: a view redraw's pad in video lines: the original's 251794-253609 T are 300400-310300 T
+                                ; with the 128K's contended memory (code and screen both in bank 5), 1333 to 1347 lines on average
 
 ; R deltas (mod 128): the original's M1s minus the hook's, from the fixed R reading; measured by the verifier
 D_TILE   EQU 115                  ; not-address: tile hook, the drawer goes on by itself
