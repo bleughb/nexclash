@@ -389,10 +389,10 @@
    "note": "bit 7: the shades are worn (rooms of kind 3 dazzle without them)"
   },
   {
-   "name": "start.tail",
+   "name": "local.tile.colours",
    "kind": "value",
-   "value": "0x5C00",
-   "note": "the start-up tail: the system variables, not used by the game"
+   "value": "0x5B00",
+   "note": "the scenery blocks' colours, one byte a block number (0x5B00-0x5C7E), read at 0xA2A6 while a panel is built, never written; which rooms use a number differs, so a scan of the first rooms misses most of 0x5C00 up"
   }
  ]
 }
