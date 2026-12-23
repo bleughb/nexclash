@@ -24,6 +24,12 @@
    "game": "games/navy_moves.md",
    "text": "Sprites change with the window copy; the page between two zones wipes the window on the screen without one, and the sprites stood on it. A replay that compares at copies passes over it: look too whenever no copy comes for longer than a pass.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/hudson_hawk.md",
+   "text": "Hudson Hawk hid every sprite at a room wipe's first step: too soon. That step only turns the colours grey; the original's figures stay until their rows are written over. Hide a figure when its rows go, drop sprites made for a screen when it is cleared, and test for figures gone too soon too.",
+   "quote": "the original keeps its figures on show until the wipe has written over their rows",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
