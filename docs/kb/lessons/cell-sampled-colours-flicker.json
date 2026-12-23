@@ -32,6 +32,12 @@
    "game": "notes",
    "text": "2026-12-22: a build that samples the cell passed the look at four moments (each a new pose); the log of every frame of the same run (nexclash/figlog.py) showed one figure in white and cyan, at 0.3 s of a 45 s look.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/hudson_hawk.md",
+   "text": "Hudson Hawk beta 1 read ink and paper from the hidden screen's cell at each figure's middle at every plot; the owner turned it down on a board. Now one fixed colour per image from a table, Hawk dark white; the verify fails a type whose colour changes.",
+   "quote": "sprite should stay 1 colour only",
+   "shown_on": "hardware"
   }
  ],
  "level": "observed",
