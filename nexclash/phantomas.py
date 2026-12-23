@@ -261,9 +261,7 @@ class Patch:
         hp[V_FRESH] = 1
         self.hpage = bytes(hp)
         self.extra_banks = {HOOK_BANK: self.page + self.hpage}
-        if len(pages) > PIC_PAGES:
-            raise ValueError('the pictures need %d pages' % len(pages))
-        pages += [bytes(PAGE)] * (PIC_PAGES - len(pages))       # as many in every variant: they are options of one build
+        pages += [bytes(PAGE)] * max(PIC_PAGES - len(pages), len(pages) & 1)       # as many in every variant: they are options of one build
         for k in range(0, len(pages), 2):
             self.extra_banks[PIC_BANK + k // 2] = pages[k] + pages[k + 1]
         return self
