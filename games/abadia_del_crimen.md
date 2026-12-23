@@ -11,6 +11,12 @@ assets and both tapes into specnext/reference/abadia_del_crimen; then `selftest.
 --stamp` (the verified stamp is 1.0's) and stage_close. evidence/2026-12-16-nxb-abadia: the round trip, the coverage
 check, the OverSpec cases, the release script.
 
+Record and rebuild differ (2026-12-23): on a Windows PC the 10 sprite builds get other MD5s than the record and the published 1.1.
+Only the front end's text pictures differ (pages 58-60, 68-73, 76; the title, story and controls pages): the same letters, words a
+pixel apart, because Pillow lays the text out with another engine there (no Raqm). Hooks, tables, sound and the .nxb are the
+same bytes. A release zip has no Noto Serif and no art, so `patch` stops with "the front end's font ... not installed" there: use
+the published patch. Fix with the next version: name Pillow's basic layout in `_ttf`, fall back when no font is found.
+
 ## Owner decisions
 - 2026-12-08: "both games are monochrome, we we need to turn the game into hardware sprites, build out the nxc/nxcr for
   both with the poke ... build out the translation for english from spanish. both should be in the menu"; "theres no
@@ -173,6 +179,7 @@ Moving figures: yes (gate pass; survey GATE OK on 15,001 frames after the survey
 - [tool nexclash.nxcr] A pending asset's bank bytes were not masked in the views that show them (only the features' mapped assets were): nxc's release check warned for the three phrase tables in every view, and an editor refused their edits. nxcr.create now masks an editable pending asset's spans in every view its owner reaches (3D Stock Car's engine-pitch table too).
 - [local: this record's outputs] The engine's report prints each build's MD5 before the build core's last step (automap off, every .nex) rewrites the file: a first record update took them from a folder read while the run was still going. Take a record's outputs from the files once the run has ended.
 - [tool selftest.py] A record's assets could not keep folders of their own: stage copied each to assets/<name> with only assets/ made. It now makes the name's folder (checked by reference_pack.safe_relative), so the painted inputs keep art/, paint/, rooms/, hud/, music/. The same rebuild read the engine's zx0 room cache in ~/.cache, no input of the record: the engine skips it when NEXCLASH_INPUT_AUDIT is set.
+- [local: the only engine that draws its pages from a TrueType font] failed: the record's MD5s, made where Pillow has the Raqm text layout, cannot be rebuilt on a Windows PC: Pillow lays words out a pixel apart there. Sign: every sprite build differs, the plain build and the .nxb do not, and only text pages change. Name the layout engine wherever a build draws text.
 
 ## Friction
 - reuse: [tool nexclash.pausemenu] the in-game menu's pictures, their unpacking and a keyboard script for menu cases, written here as a shared module (no game in it).

@@ -43,6 +43,8 @@ JPS = {0xC3} | {0xC2, 0xCA, 0xD2, 0xDA, 0xE2, 0xEA, 0xF2, 0xFA}
 BLOCK = {(0xED, 0xB0): 'LDIR', (0xED, 0xB8): 'LDDR', (0xED, 0xA0): 'LDI', (0xED, 0xA8): 'LDD'}
 PUSHES = {0xC5, 0xD5, 0xE5, 0xF5}
 LDSP_FIRST = frozenset((0x31, 0xF9, 0xDD, 0xFD, 0xED))
+MAX_FRAMES = 1024       # shadow stack: more CALLs open than this are return addresses the game dropped, the oldest go
+CHAIN = 64              # the innermost routines kept with each RAM write (a longer chain is such a pile of dropped returns)
 SP_SLACK = 64           # bytes: an LD SP that lands this near the stack in use (or above its oldest frame) is a stack move
 
 
@@ -96,8 +98,19 @@ class PlotTracker:
 
     def on_interrupt(self, sim, prev_pc):
         R = sim.registers                     # R[24] = where it returns (as isrinfo / drawcost)
-        self.stack.append(['ISR', R[24], R[12], R[24], self.T])
-        self.chain = tuple(f[0] for f in self.stack)
+        self._push(['ISR', R[24], R[12], R[24], self.T])
+        self.chain = tuple(f[0] for f in self.stack[-CHAIN:])
+
+    def _push(self, frame):
+        """A game that POPs its return address and jumps on (a table after the CALL) leaves one frame for ever at each such CALL.
+        The pile grew without limit, and every RAM write kept a copy of it."""
+        st = self.stack
+        st.append(frame)
+        if len(st) > MAX_FRAMES:
+            n = MAX_FRAMES // 2
+            del st[:n]
+            if self.borrow is not None:
+                self.borrow = (max(0, self.borrow[0] - n),) + self.borrow[1:]
 
     def _sp_loaded(self, pc, old, sp):
         """An LD SP ran (old -> sp). Away from the stack in use, SP is a data pointer (a plotter that POPs its graphic or
@@ -150,7 +163,7 @@ class PlotTracker:
                 parent = self.stack[-1][0] if self.stack else 'top'
                 self.calls[p[1]][p[0]] += 1
                 self.parents[p[1]][parent] += 1
-                self.stack.append([p[1], (p[0] + 3) & 0xFFFF, p[2], p[0], self.T])
+                self._push([p[1], (p[0] + 3) & 0xFFFF, p[2], p[0], self.T])
                 self.moved = True
                 # The entry instruction can itself CALL (R-Type: 8979 -> 8842).
                 # Track it too, or its writes get charged to the outer routine.
@@ -163,7 +176,7 @@ class PlotTracker:
         elif op in LDSP_FIRST and _loads_sp(m, pc):
             self.ldsp = (pc, sp)
         if len(self.stack) != depth or self.moved:      # a frame came or went (one pop and one push leave the depth)
-            self.chain, self.moved = tuple(f[0] for f in self.stack) or ('top',), False
+            self.chain, self.moved = tuple(f[0] for f in self.stack[-CHAIN:]) or ('top',), False
 
     def after(self, pc, dt):
         self.T += dt
@@ -747,6 +760,23 @@ def selfcheck_batch(t):
         if word not in unknown_lead({'pixel_bytes': per * 3, 'calls': 3}):
             bad.append('unknown_lead %d: %s' % (per, unknown_lead({'pixel_bytes': per * 3, 'calls': 3})))
 
+    # a recording whose second snapshot is a new start (a tape loaded in between) is said, not surveyed as its short intro;
+    # one whose second snapshot is an autosave gives no warning
+    from . import rzx as RZ
+    starts = []
+    for k, seed in enumerate((3, 200)):
+        ram = [(a * seed + (a >> 7)) & 0xFF for a in range(0xC000)]
+        ram[0x4000:0x4002] = [0x18, 0xFE]
+        write_snapshot(os.path.join(t, 'start%d.z80' % k), ram, ['pc=32768', 'sp=65000'], ['iff=0'])
+        starts.append(open(os.path.join(t, 'start%d.z80' % k), 'rb').read())
+    for second, want in ((1, True), (0, False)):
+        rec = os.path.join(t, 'parts%d.rzx' % second)
+        RZ.write_rzx(rec, [(starts[0], [(100, [])] * 30), (starts[second], [(100, [])] * 400)], creator='Fuse')
+        text, js = survey(os.path.join(t, 'start0.z80'), [rec], os.path.join(t, 'parts%d' % second), log=lambda m: None, full=True, plain=False, preview=False)
+        said = 'new starts, not autosaves: parts of 30, 400 frames' in text, 'recording_parts' in js
+        if said != (want, want):
+            bad.append('a recording of several parts: warned %r, wanted %r' % (said, want))
+
     def snap(fn, pc, sp, state, poke=()):
         ram = [0] * 0xC000
         for a, v in poke:
@@ -802,6 +832,26 @@ def selfcheck_a1():
     if (t.pix[0x9000], t.pix['top'], t.stack, t.borrow) != (2, 1, [], None) or ((0x9000,), 0x9004) not in t.ram[0x7000 >> 6]:
         bad.append('SP as a data pointer: stores %r, stack %r, borrow %r, RAM writers %r' % (dict(t.pix), t.stack, t.borrow,
                                                                                             dict(t.ram[0x7000 >> 6])))
+    # a CALL whose routine POPs its return address and jumps back, 5,000 times: the pile and the chain kept with a write stay
+    # short; 40 real nested CALLs (under both limits) are kept whole and unwind one by one
+    t, step = machine({0x8000: [0xCD, 0x00, 0x90], 0x9000: [0xE1], 0x9001: [0xC3, 0x00, 0x80]})
+    for k in range(5000):
+        for pc, sp, w in ((0x8000, 0x6000, ()), (0x9000, 0x5FFE, ()), (0x9001, 0x6000, (0x7000,))):
+            step(pc, sp, w)
+    chains = [k[0] for c in t.ram.values() for k in c]
+    if len(t.stack) > 2000 or max(map(len, chains)) > 200 or len(chains) > 200 or t.calls[0x9000][0x8000] != 5000:
+        bad.append('dropped return addresses: %d frames, %d chains, the longest %d' % (len(t.stack), len(chains), max(map(len, chains))))
+    t, step = machine({**{0x8000 + 16 * k: [0xCD, (16 * k + 16) & 0xFF, 0x80 + (16 * k + 16 >> 8)] for k in range(40)}, 0x8280: [0x00, 0xC9]})
+    for k in range(40):
+        step(0x8000 + 16 * k, 0x6000 - 2 * k)
+    step(0x8280, 0x6000 - 80, (0x7000,))
+    whole = tuple(0x8010 + 16 * k for k in range(40))
+    if t.chain != whole or list(t.ram[0x7000 >> 6]) != [(whole, 0x8280)]:
+        bad.append('40 nested CALLs: a chain of %d' % len(t.chain))
+    for k in reversed(range(40)):
+        step(0x8003 + 16 * k, 0x6000 - 2 * k)
+    if t.stack or t.chain != ('top',):
+        bad.append('40 nested CALLs did not unwind: %r' % t.stack)
     # the same at top level: the LD SP site stands for the routine; SP back near the stack ends it
     t, step = machine({0x8100: [0x31, 0x00, 0xC0], 0x8103: [0xE5], 0x8104: [0xF9], 0x8105: [0x00]})
     for pc, sp, w in ((0x8100, 0x6000, ()), (0x8103, 0xC000, (0x4000,)), (0x8104, 0xBFFE, (0x4001,)), (0x8105, 0x6000, (0x4002,))):
@@ -1095,7 +1145,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     js['mode'] = 'full'
 
     # recordings
-    rz, rec_frames = [], []
+    rz, rec_frames, idled = [], [], 0
     if rzx:
         from skoolkit.rzxplay import parse_rzx
         from . import rzx as RZ
@@ -1121,7 +1171,18 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             say('- %s: %s' % (os.path.basename(r), 'autosave snapshots: %d, stripped -> %s' % (auto, os.path.basename(r2))
                               if auto else 'no autosave snapshots' + (
                                   ' (%d recorder episodes, each from its own snapshot)' % nsnap if nsnap > 1 else '')))
+            pieces = recproof.parts(r) if auto else []
+            if len(pieces) > 1:                            # a tape loaded in between: the stripped replay loses sync there
+                msg = ('%s: WARNING: %d of its snapshots are new starts, not autosaves: parts of %s frames. Only the first, %d frames, can be '
+                       'analysed here (it may be an intro). The runner uses the longest part that holds the game; by hand: '
+                       'python -c "from nexclash import recproof; recproof.part(IN, OUT, SEGMENT)", SEGMENT one of %s (0 = the first)' % (
+                           os.path.basename(r), len(pieces) - 1, ', '.join(str(n) for _, _, n in pieces), pieces[0][2],
+                           ', '.join(str(k) for k, _, _ in pieces)))
+                log('survey: ' + msg)
+                say('  - ' + msg)
+                js.setdefault('recording_parts', []).append([os.path.basename(r)] + [n for _, _, n in pieces])
             idle = _idle_frames(blocks, stop)
+            idled += idle
             if idle:
                 say('  - %d of the first %s recording frames hold no emulated time (the emulator was paused or lagging): '
                     'the replay skips them, so "frames analysed" reads %d lower than --stop and is not a cut-short replay.'
@@ -1143,6 +1204,11 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             keys=keys, stop=stop)
     mt.finish()
     js['frames'] = n
+    lost = total - n - idled
+    if rz and lost > max(100, total // 10):                # said, or an intro passes for the game
+        msg = 'WARNING: only %d of the %d recording frames asked for were analysed: the replay ended early (see the desync line)' % (n, total)
+        log('survey: ' + msg)
+        say('- ' + msg)
     if rz:                         # the window the survey saw against the whole recording (claims that "every routine ran" say it)
         js['recording_frames'] = sum(rec_frames)
         js['window_frames'] = min(stop or sum(rec_frames), sum(rec_frames))      # frames analysed: less by idle frames
