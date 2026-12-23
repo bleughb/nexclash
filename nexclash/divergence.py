@@ -62,6 +62,8 @@ figures off the ULA shows the original's figure pixels until its next redraw. Ex
 2 PARK (unknown), 3 no pass in the window (not measured).
 """
 import argparse
+import array
+import collections
 import copy
 import hashlib
 import itertools
@@ -259,13 +261,42 @@ class Point(tuple):
         return p
 
 
+READS_MAX = 20_000_000       # game data reads one traced window keeps (320 MB): past it the window goes on, its later reads are not kept
+
+
+class Reads:
+    """[(n, pc, addr, value)] in 16 bytes each (a list of tuples took 23 GB on a window of 2,161 frames), READS_MAX at most; .cut: how
+    many instructions of the window had run when the first read was left out, None: every read is here."""
+
+    def __init__(self):
+        self.n, self.what, self.cut, self.kept = array.array('Q'), array.array('Q'), None, False
+
+    def append(self, r):
+        self.kept = len(self.n) < READS_MAX
+        if self.kept:
+            self.n.append(r[0])
+            self.what.append(r[1] << 24 | r[2] << 8 | r[3])
+        elif self.cut is None:
+            self.cut = r[0]
+
+    def pop(self):
+        if self.kept:                                # else the last read was never put in
+            self.n.pop()
+            self.what.pop()
+            self.kept = False
+
+    def __iter__(self):
+        for n, w in zip(self.n, self.what):
+            yield n, w >> 24, w >> 8 & 0xFFFF, w & 0xFF
+
+
 class Trace:
     """What a traced window saw. ints: [(pc, hits)] where an interrupt was taken; ports: [(port, value)] game reads; exits:
-    {(pc, hits): (n, regs)} at hook returns; reads: [(n, pc, addr, value)] game data reads; writer: {addr: (pc, hook entry or
+    {(pc, hits): (n, regs)} at hook returns; reads: Reads, the game's data reads; writer: {addr: (pc, hook entry or
     None)}; hits: executions by address; unknown: reasons the proof cannot be made."""
 
     def __init__(self, replay=None):
-        self.ints, self.ports, self.exits, self.reads, self.writer = [], [], {}, [], {}
+        self.ints, self.ports, self.exits, self.reads, self.writer = [], [], {}, Reads(), {}
         self.hits, self.unknown, self.n, self.replay = {}, [], 0, replay
         self.sites = {}                              # executions of the build's own bytes in game memory, by address
         self.pc, self.hook, self.block, self.last, self.own = 0, None, False, None, None
@@ -483,7 +514,7 @@ class Machine:
                     trace.hook = inside[0] if in_hook and not site else None      # a site()'s own push is the game's
                     if not in_hook:
                         trace.hits[pc] = trace.hits.get(pc, 0) + 1
-                    elif pc >= GAME:
+                    elif pc >= GAME and self.own(pc):       # not a page of the build's at a game slot: no place the original reaches
                         trace.sites[pc] = trace.sites.get(pc, 0) + 1
                 prev = pc
                 if mem[pc] == 0x76 and R[26]:              # HALT, interrupts on: asleep until the next interrupt
@@ -608,7 +639,7 @@ class Tap:
                 return self.read_port(regs, port)
             if rp is not None:
                 if rp['ports'] and rp['ports'][0][0] == port:
-                    return rp['ports'].pop(0)[1]
+                    return rp['ports'].popleft()[1]
                 t.unknown.append('the original read port 0x%04X the build did not read there' % port)
                 return self.read_port(regs, port)
             v = self.read_port(regs, port)
@@ -721,7 +752,7 @@ def classify(rm, cm, so, sc, at, limit, own, c_final, passes=1):
             continue
         ints = [Point(_alt(i), _lost(i)) if exact and _alt(i) else list(i) if type(i) is list else i for i in tc.ints]
         rm.restore(so)
-        rp = {'ints': ints, 'ports': list(tc.ports), 'exits': {k: v[1][14] for k, v in tc.exits.items()},
+        rp = {'ints': ints, 'ports': collections.deque(tc.ports), 'exits': {k: v[1][14] for k, v in tc.exits.items()},
               'limit': 50 * tc.n + 1_000_000, 'hold_r': hold, 'held': []}
         ok_r, tr = traced(rm, at, limit, rp, passes=passes)
         first, regs = state_diff(rm, cm, own) if ok_r else (None, None)
@@ -748,8 +779,8 @@ def classify(rm, cm, so, sc, at, limit, own, c_final, passes=1):
                               ' '.join('%s=%02X' % (NAMES[i], a) for i, a in zip(REGS, got[1]) if NAMES[i] in bad)), FAULT))
                 break
     both = set(tc.hits) & set(tr.hits)
-    cr = [r for r in tc.reads if r[1] in both]
-    orr = [r for r in tr.reads if r[1] in both]
+    cr = (r for r in tc.reads if r[1] in both)
+    orr = (r for r in tr.reads if r[1] in both)
     for x, y in zip(cr, orr):
         if (x[1], x[2]) != (y[1], y[2]):
             break
@@ -779,6 +810,8 @@ def classify(rm, cm, so, sc, at, limit, own, c_final, passes=1):
         for n, pc, a, v in tc.reads:
             if a in keep:
                 was = seen.get((pc, a))
+                if not was and tr.reads.cut is not None:
+                    continue                                # the original's read may be one that was not kept
                 if not was or was.pop(0) != v:
                     off.append((n, pc))
         if off:
@@ -797,6 +830,10 @@ def classify(rm, cm, so, sc, at, limit, own, c_final, passes=1):
         return dict(out, cls=UNKNOWN, why='%s (after %s)' % (ev[0][1], tc.approx_why), evidence=evidence)
     if tc.unknown:
         return dict(out, cls=UNKNOWN, why=tc.unknown[0], evidence=evidence)
+    cut = [r.cut for r in (tc.reads, tr.reads) if r.cut is not None]
+    if cut and not ev:                                        # never a pass: the end states differ, only the cause is not known
+        return dict(out, cls=UNKNOWN, why='the replay differs, and the window is too long to trace whole: the game\'s reads after its first %d '
+                    'of %d instructions were not kept, a cause there is not seen (NOT MEASURED beyond that)' % (min(cut), tc.n), evidence=evidence)
     return dict(out, cls=UNKNOWN, why=ev[0][1] if ev else 'the replay differs and no first cause was found', evidence=evidence)
 
 
@@ -1244,6 +1281,20 @@ def selfcheck():
             bad.append('divergence selfcheck %s: failed but not as a hook side effect' % name)
         elif want == 'PASS' and res['ratio'] is not None and not 0.98 <= res['ratio'] <= 1.02:
             bad.append('divergence selfcheck %s: strict-window pace %.3f' % (name, res['ratio']))
+    # a window longer than what may be kept (the_sentinel: 2,161 frames to its first pass): a side effect among the reads kept is found, one
+    # past them is unknown with the place, never a pass; a timing divergence needs no reads: its proof is the end state
+    global READS_MAX
+    full = READS_MAX
+    try:
+        for most, kw, want, word in ((full, {'rom_read': True, 'rom_diff': True}, 'FAULT', 'ROM'), (4000, {'rom_read': True, 'rom_diff': True}, 'FAULT', 'ROM'),
+                                     (0, {'rom_read': True, 'rom_diff': True}, 'PARK', 'NOT MEASURED beyond'), (0, {}, 'PASS', '')):
+            READS_MAX = most
+            ms = _pair(**kw)
+            res = check(ms[0], ms[1], 0x8000, 12, spare=ms[2])
+            if res['verdict'] != want or not any(word in str(d['why']) for d in res['divergences']):
+                bad.append('divergence selfcheck, %d reads kept: %s, want %s with "%s" (%s)' % (most, res['verdict'], want, word, [d['why'] for d in res['divergences']][:2]))
+    finally:
+        READS_MAX = full
     # the window starts at the first pass: a start longer than the window is still compared (a fault is found); no pass at all
     # is not measured, never PASS
     for name, kw, at, first, want in (('late first pass', {}, 0x8000, 40, 'PASS'),
@@ -1283,6 +1334,17 @@ def selfcheck():
         if tr.hits.get(0xA000) != runs or {k[0] for k in tr.exits} != {0x8008}:
             bad.append('divergence selfcheck: page %d at slot 5: the game ran 0xA000 %s times (want %d), hook returns at %s' % (
                 page, tr.hits.get(0xA000), runs, sorted('0x%04X' % k[0] for k in tr.exits)))
+        # an interrupt point is an address and its count: the page's own code there counted 3 more, a place the original's replay never
+        # reached (sir_fred, pass 1497); the build's own bytes in game memory are still counted
+        if tr.count(0xA000) != runs:
+            bad.append('divergence selfcheck: page %d at slot 5: 0xA000 counted %d times (want %d)' % (page, tr.count(0xA000), runs))
+    sim, st = pacerun.hook_page_sim(True, 5)
+    m, tr = Machine(sim, st, 0, [(0, None, [])], pacerun.default_hook_code()), Trace()
+    m.build_code = {0xA000, 0xA001}
+    m.go(0x8000, 20)
+    m.go(0x8000, 20, tr)
+    if tr.sites.get(0xA000) != 4 or tr.count(0xA000) != 4:
+        bad.append('divergence selfcheck: the build\'s own bytes at 0xA000 counted %s times (want 4)' % tr.sites.get(0xA000))
     # interrupts inside a hook call: R without their fetches is no fault, any other R is; the same when the hook runs the game's
     # own routine. A variable in the screen's memory: compared with `screen`, and a hook's write to it is found only then
     for name, kw, screen, want, held in (
