@@ -32,6 +32,11 @@
    "text": "A list keyed by (place, rows, image bytes) toggled by each side of a shared XOR mover stays exact over 20000 frames of sprite-layer compares; 3258 redraws cancel, 9 erases of unshown keys appear.",
    "quote": "each side is keyed by (place, rows, image bytes)",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/brian_bloodaxe.md",
+   "text": "A list of lit keys (column, line, graphic, mirrored) held over 146,092 frames. A census of every plot first showed no graphic ever changes, so the build makes all patterns: no cache. Records with ink 0 on coloured paper are drawn inside out: the figure is the clear bits.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
