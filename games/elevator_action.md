@@ -29,8 +29,8 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Seen: the whole recording, 92,832 frames: rounds 1 to 8 (all four pairs of wall colours), each from the helicopter to the car. A hit agent, the last life and stairs upwards forced.
 - Structure (read at A1): a pass is 0xA7DF-0xAA49. The scenery behind the figures is put back into a buffer (0x6000-0x77FF, laid out like the screen, colours at 0x7800) from the level map (0xAC84), lifts and doors move, figures are drawn into the buffer (0xC729), shots and numbers after them, then 0xAD40 waits for the interrupt and copies rows 2 to 23. 5 frames a pass (9,252 of 15,654), up to 8 when much moves.
 - The copy (0xB07D, 22 times) also plays the music: every line of 32 bytes ends with an OUT of a bit from the list at IX. It takes 2.06 to 2.14 frames: the beam passes it, so the picture changes in three pieces in three frames.
-- Routine 0xC11C: figure plotter (place in the start file; the program moves up by 0x06C7 before the menu: 0xC7E3 in play). Evidence: 0xC126 LD (HL),A
-- Routine 0xC1FC: figure plotter, the head on the stairs (0xC8C3 in play). Evidence: 0xC1FE LD (HL),A
+- Routine 0xC11C: figure plotter. Evidence: 0xC126 LD (HL),A; places in the start file: the program moves up by 0x06C7 before the menu, 0xC7E3 in play
+- Routine 0xC1FC: figure plotter. Evidence: 0xC1FE LD (HL),A; the head on the stairs, 0xC8C3 in play
 - Routine 0xB07D: screen copier. Evidence: 0xA9B7 LDI
 - Routine 0xB3A6: back buffer writer. Evidence: 0xACE0 LD (HL),A
 - Where the code lies: the start file holds the program 0x06C7 lower than it runs: once at the start it is moved up (0x9435), so the evidence above names the unmoved place (0xC126 is 0xC7ED in play). All other addresses here are those of play. The build has to patch the moved program: start it from a state after the move (the menu), or patch 0x06C7 lower.
