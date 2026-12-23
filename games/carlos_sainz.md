@@ -3,7 +3,7 @@
 Techniques: `patch.inbetween-views`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: B2 passed, beta. Next: a board test of the default build and of its option; the owner's look; B3 is optional. Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256 1b87368c42b9, 16006 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
+Stage: B2 again: the build that passed (a76846e1) could hang after a very long pause and is withdrawn; af64e416 has the fix and waits for its counted check. Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256 1b87368c42b9, 16006 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
 
 ## Snapshot and start (0b)
 48K; PC 65021 (0xFDFD); IM 2, DI, I = 0xFE; up to 26 bytes below the interrupted SP; border 0. Plain: carlos_sainz.nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -123,3 +123,4 @@ Stage: B2 passed, beta. Next: a board test of the default build and of its optio
 - 2026-12-23 stage B1 (route changed to no sprites and a new view every frame; B1 check passed, 5 of 5 negative controls).
 - 2026-12-23 stage B2: PASS (the first counted check); look a, b, f, g, h pass, c-e do not apply (no sprites); pace 0.99 (simulator), 1.01 (emulator); whole recording verified.
 - 2026-12-23 stage B2 (B1 and B2 in one session; the route changed from sprites to a new view every frame).
+- 2026-12-23 back to B2: the build that passed could hang after a pause longer than four seconds (Lessons); rebuilt as af64e416, one test added where a pass is priced, 4,500 made-up lengths hold it.
