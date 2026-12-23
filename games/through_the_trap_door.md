@@ -48,7 +48,7 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Default 5: figures stay as long as the original shows them: Layer 2 changes only when a pass is drawn; where the game fills or recolours the screen without a pass, the hook shows bank 5, which is the original's picture.
 - Hide 0xD191: the original keeps its figures +0 frames (recording; nothing moving at its one call, 0xB6F7 after the last scene): all colours filled for the menu, bank 5 shown and Layer 2 off there
 - Hide 0xD150: the original keeps its figures +22 frames (recording): the first instruction of each round of 0xD14F, reached from 0x8F09 (some changes of place, the end of a level) and 0xD207 (not in the recording): the colours of all cells run on for 7 or 21 rounds, figures too; the hook shows bank 5 for it, so nothing is taken off
-- Hide 0xD2CD: the original keeps its figures +7 frames (recording): the end of a room change; the old picture stands until the next pass draws; Layer 2 is left alone there, the hook only notes that all scenery is new
+- Hide 0xD2CD: the original keeps its figures +7 frames (recording): the end of a room change; the old picture stands until the next pass draws; Layer 2 is left alone there, the hook only counts the cells outside the new room and notes that all scenery is new
 - Player colour: game ink 1, bright 1: Berk's cells hold colour 0x01 or paper 0x08 in the picture data, bright from 0xD380 SET 6
 - Player figure: frame 92092, 36,120-91,171: Berk, type 0x1F, moved by the keys (record at (0x85C0)); key C gives the keys to Drutt, type 0x12 (record at (0x85C2)), yellow in the game
 - See-through effect: no: a cell replaces what is below it (0xB3EB LD (DE),A)
@@ -71,18 +71,18 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Event menu: figures none, 0xD191 at 0xB6F7.
 - Event room change: figures stay until the next pass is drawn (0xD27F at 0x8893 and 0xD4CB).
 - Event lost life: the game has no lives; the skull row in the panel is the time (0x85A2).
-- Event game over: "YOUR TIME IS UP" (0xB851, row 22): figures stay under it, the game waits for a key (0xBB46); not reached in the recording, read in code.
+- Event game over: "YOUR TIME IS UP" (0xB851, row 22): figures stay under it, the game waits for a key (0xBB46); not reached in the recording, forced beside the original (unit_tests).
 - Event second game: through 0x8686 and the menu, reached (frame 99534).
 - Event pause: key P (0xBB15, 0xBB46): figures stay, nothing is drawn.
 - Event box: none.
 - Event pick-up: a thing in the hands is a record moved with the figure, Layer 2 as before.
 - Event level end: 0x8F09: colours run on, then the next level's room (frames 22808, 41257, 64428, 98661).
-- Event ending: HOME SWEET HOME printed over the last picture (0xB86D, frame 99114): figures stay, wait for a key; no figure stands behind the text.
+- Event ending: HOME SWEET HOME printed over the last picture (0xB86D, frame 99114): figures stay, wait for a key; a character printed over a figure takes the figure's cell off Layer 2, as in the game's own picture.
 - Reads its own picture: no: the maps are read by 0xD312 and 0xD216 only and stay the original's. The no-trace trial with the map writer is no answer: without its cells 0xD312 is quicker and the runs part in time.
 - Timing: the map clear (69,038 T) and the composer (60,000 to 420,000 T) run at 28 MHz; the hooks measure on the video line how long the composer took and wait out what it would have taken at 3.5 MHz (how much faster this machine is: four map clears timed at the first pass). Time over is owed to the next passes. A pass comes out within 1,300 T of the original's 350,000 to 630,000 T; the first pass of a room owes up to 2 frames.
 - Beam: the original draws 150,000 to 190,000 T (2 to 3 frames) while the picture is shown, so figures come in from top to bottom; in the build Layer 2 changes between two frames.
-- Hook memory: page 24 at slot 1 for good (code, variables, the list, the ROM's 0x3D00-0x3FFF for 0xBA6C); the same bytes stand in the ROM image behind it, because the 0x7FFD write puts the ROM back for one instruction. Other pages at slots 3, 5, 6, 7 inside h_pass only, with interrupts off. Slot 0 stays the ROM, slot 2 the system variables, slot 4 the stack.
-- Next pages: 24 hook, 25-28 maps and cells, 29-31 colour tables, 32-39 index, 40-41 masks, 42 pointers, 44-55 Layer 2 twice, 56-71 drawn cells, 14 bank 7
+- Hook memory: page 24 at slot 1 for good (code, variables, the list of 544 cells, the ROM's 0x3D00-0x3FFF for 0xBA6C); the same bytes stand in the ROM image behind it, because the 0x7FFD write puts the ROM back for one instruction. Page 43 (code) at slot 2 and data pages at slots 3, 5, 6, 7 inside h_pass only, with interrupts off. Slot 0 stays the ROM, slot 4 the stack.
+- Next pages: 24 and 43 code, 25-28 maps and cells, 29-31 colour tables, 32-39 index, 40-41 masks, 42 pointers, 44-55 Layer 2 twice, 56-71 drawn cells, 14 bank 7
 - Interrupts: the listed file starts inside the ROM's interrupt routine, whose EI leaves interrupts on for the whole game (the recording has them off). That routine writes SET 5,(IY+1) at a new key, through the game's own IY: in the file as listed a key press can change a byte of the game's data (Berk drawn behind bricks), in the original as in the build.
 - Design asks: effects, colour differs
 - Controls: keys can be chosen in the menu, Kempston by J: kept.
@@ -91,7 +91,7 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Pace pass: 0xD312
 - Not reached: time running out; rooms the player did not visit; four pictures only the game's tables name (their masks are made too).
 - Not understood: none in the drawing code.
-- Rooms: not forced: the recording plays all four levels to the end; every record of the four lists is read above.
+- Rooms: the recording plays all four levels to the end; every room of the level in memory is also forced beside the original (unit_tests).
 - Blitter evaluation: CPU: single cells of 64 bytes, below the crossover; the first full clear of both pictures may use DMA
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
@@ -99,11 +99,12 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - [local: a model of the cells before any card] failed: the first model drew holes in Berk: cells with a paper of their own are body, not background; the picture showed it at once, the data has the colour byte that tells them apart
 - [local: figure or scenery told by one bit] worked: bit 7 of byte 10 of the 13-byte records divides figures from scenery in all four levels; checked against the pictures of every type
 - [local: the gain was named from a count] failed: the count of coloured cells said that figures recolour pillars; the cells show that they replace them, so the gain is the black squares, less than it looked
-- [backlog] worked: showing bank 7 with the clean picture while the game draws into bank 5 untouched keeps all its memory and time; to be proved at B1
+- [local: bank 7 shown by a 48K game] worked: showing bank 7 with the clean picture while the game draws into bank 5 untouched keeps all its memory and time; proved at B1: the game's memory and registers equal the original's at every pass
 - [local: the free-run menu sheet gave this game's key list and start key] worked: S from the listed loader snapshot reached play.
 
 - [local: a do-nothing build first] worked: a build that only copied the screen to bank 7 and showed it answered the design's first question in ten minutes (the look, the boot check and the divergence check take port 0x7FFD bit 3 in a 48K build) and showed at once that interrupts are on in the listed file
-- [backlog] failed: the hook place 0xB41F of the design is read by the game as data; only the scan of the patched bytes over the whole recording showed it; warning sign: a table pointer (0x85C8) near code
+- [kb lesson.hook-site-read-as-data] failed: the hook place 0xB41F of the design is read by the game as data; only the scan of the patched bytes over the whole recording showed it; warning sign: a table pointer (0x85C8) near code
+- [kb lesson.snapshot-in-rom-isr-turns-interrupts-on] failed: the design said that no interrupt runs (true of the recording): the listed file starts inside the ROM's routine and leaves them on; cost one hour of a wrong picture; warning sign: PC 0x0038 in the notes
 - [local: time of a long game routine] worked: the game's composer run at 28 MHz and its original time waited out, scaled by a gauge of the machine's own speed (the map clear, whose time is known), holds every pass within 0.3 %
 - [local: masks for all poses] worked: a small interpreter of the game's picture language found every cell the recording draws (0 of 2,370 missing) and 260 more, so no picture falls back to a black box
 
@@ -115,13 +116,13 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - scratch: [none: a note-filling script, dropped]
 
 ## Technique use
-- patch.display-atomic-switch: implemented: h_pass changes Layer 2 and bank 7 together between two pictures of the beam
-- patch.pace-limiter: implemented: `pay`, a wait of its own (the composer's time is scaled by the machine's measured speed)
-- patch.restore-speed: implemented: NR 7 read at the map clear and given back by h_clear, h_scan, h_pass; read again by the panel hooks
+- patch.display-atomic-switch: used: h_pass changes Layer 2 and bank 7 together between two pictures of the beam
+- patch.pace-limiter: used: `pay`, a wait of its own (the composer's time is scaled by the machine's measured speed)
+- patch.restore-speed: used: NR 7 read at the map clear and given back by h_clear, h_scan, h_pass; read again by the panel hooks
 
 ## Lesson use
-- lesson.clash-by-layer-and-no-clash: read (the sister game)
-- lesson.bulk-look-layer2-overlay: read (the look reads a Layer 2 picture)
+- lesson.clash-by-layer-and-no-clash: used (the sister game)
+- lesson.bulk-look-layer2-overlay: helped (the look reads a Layer 2 picture)
 
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).

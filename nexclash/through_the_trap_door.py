@@ -989,7 +989,11 @@ def player_room(mem, room):
     return {mem[S(v)] | mem[S(v) + 1] << 8: room for v in ('local.var.berk', 'local.var.drutt')}
 
 
-def cases(patch, states, quick=False):
+class _Caught(Exception):
+    """A broken build has shown its fault: no more cases are run on it."""
+
+
+def unit_tests(patch, states, quick=False, first=False):
     """Free runs from captured passes: as they are; interrupts on, often; every speed; every part of the frame; the
     colours run on, the menu's fill, a room change and the panel's text forced, each followed by passes. -> Counter."""
     c = collections.Counter()
@@ -1000,6 +1004,8 @@ def cases(patch, states, quick=False):
         for q, v in k.c.items():
             if q.endswith('!'):
                 c['%s: %s' % (name, q)] += v
+                if first:
+                    raise _Caught('%s: %s' % (name, q))
         if not k.c['pass']:
             c['%s: no pass was run!' % name] += 1
         return k
@@ -1037,7 +1043,7 @@ def _broken(patch, sym, new, skip=0):
 
 
 def negative_patches(patch):
-    """Broken builds, each of which cases() must catch."""
+    """Broken builds, each of which unit_tests() must catch."""
     def no_site(name):
         q = copy.copy(patch)
         q.sites = [x for x in patch.sites if x[0] != S(name)]
@@ -1094,15 +1100,17 @@ def auto(a, z80, name, out, say):
                             '(a model from the original\'s own cells); the original\'s screen has the figures\' colours in them',
                             c['visible: cells checked'], c['visible: cells with a figure colour (build)'],
                             c['visible: cells with a figure colour (original)'])
-        u = cases(patch, states)
+        u = unit_tests(patch, states)
         fails.update({k: v for k, v in u.items() if k.endswith('!')})
         for label, q in ((figoutline.MENU, plain), (WHITE_MENU, white)):
-            t = cases(q, states, quick=True)
+            t = unit_tests(q, states, quick=True)
             fails.update({label + ': ' + k: v for k, v in t.items() if k.endswith('!')})
         caught = {}
         for label, q in negative_patches(patch):
             try:
-                caught[label] = any(k.endswith('!') for k in cases(q, states, quick=True))
+                caught[label] = any(k.endswith('!') for k in unit_tests(q, states, quick=True, first=True))
+            except _Caught:
+                caught[label] = True
             except Exception as x:                     # a broken build may run anywhere
                 caught[label] = True
                 say('            negative "%s": %s' % (label, str(x)[:80]))
