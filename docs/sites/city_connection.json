@@ -110,6 +110,13 @@
    "note": "ORs its picture in; not patched"
   },
   {
+   "name": "local.plot.shifted",
+   "addr": "0x8B49",
+   "bytes": "3aa08ba7cc028c3a",
+   "mask": "ffffffffffffffff",
+   "note": "the plotter for an x that is no multiple of 8, reached from the same mask and shape calls; not patched"
+  },
+  {
    "name": "local.can.draw",
    "addr": "0x95B9",
    "bytes": "01cc99087e120a77",

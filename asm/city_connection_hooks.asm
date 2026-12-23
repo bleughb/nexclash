@@ -740,7 +740,7 @@ h_commit:
         ld c,0
         ld iy,SPR
         or a
-        jr z,.hd
+        jr z,sprites_off
 .w:     ld a,c
         nextreg 0x34,a
         ld a,(iy+0)
@@ -763,7 +763,8 @@ h_commit:
         add iy,de
         inc c
         djnz .w
-.hd:    ld a,(V_PREV)
+sprites_off:                    ; what the last copy showed and this one does not: a page with no figure in it takes all off
+        ld a,(V_PREV)
         sub c
         jr c,.d
         jr z,.d
