@@ -635,7 +635,20 @@ clear:  ld a,b
         call .px
         ld a,b
         call .px
-        ld a,(V_LAST)
+        ld a,c
+        cp 3                    ; not-address: columns: the agent's own place (he gets into the car): his outline goes with him
+        jr nz,.box
+        ld hl,V_RX
+        dec (hl)
+        inc hl
+        inc (hl)
+        inc (hl)
+        inc hl
+        dec (hl)
+        inc hl
+        inc (hl)
+        inc (hl)
+.box:   ld a,(V_LAST)
         or a
         ret z
         ld l,0

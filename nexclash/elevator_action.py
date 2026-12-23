@@ -491,9 +491,9 @@ class Show:
                 lay[r] = lay[r] & ~m | v
                 odd[r] = (odd[r] | (ink[r] | body[r]) & g) & ~o
                 ink[r], body[r], op[r], msk[r] = ink[r] & ~o | i, body[r] & ~o | b, op[r] | o, msk[r] | g
-        for row, col, rows, cols in self.cuts:
-            m = sum(255 << 8 * (W - 1 - 32 - x) for x in range(8 * col, min(256, 8 * (col + cols))))
-            for r in range(8 * row, min(192, 8 * (row + rows))):
+        for top, left, high, wide in self.cuts:        # pixels
+            m = sum(255 << 8 * (W - 1 - 32 - x) for x in range(left, min(256, left + wide)))
+            for r in range(top, min(192, top + high)):
                 lay[r] &= ~m
                 for q in (ink, body, op, msk, odd):
                     q[r] &= ~_bits(m)
@@ -541,8 +541,9 @@ class Original:
             bc = R[2] << 8 | R[3]
             pal = 0 if bc == word(M, AGENT) else 2 if bc == FIGURES + PIC_N * HUNDRED else 1
             mask, n = word(M, MASK), (bc - FIGURES) // PIC_N
-            if bc != MADE_INK and mask != bc + MASKS.get(n, MASK_AT):       # lying down or getting up, the agent is drawn once with another
-                mask = bc + MASKS.get(n, MASK_AT)    # picture's mask: the build shows him whole
+            own = MADE_MASK if bc == MADE_INK else bc + MASKS.get(n, MASK_AT)
+            if mask != own:                          # lying down, getting up or landing, the agent is drawn once with another picture's mask: the build shows him whole
+                mask = own
                 self.free.append((8 * col, 8 * row))
             self.figs.append([self.picture('figure', rd(bc, PIC_N), rd(mask, PIC_N)), pal, 8 * col, 8 * row])
         elif pc in HEADS:
@@ -558,13 +559,14 @@ class Original:
             for f in self.figs + self.kept:
                 f[3] += -8 if pc == ROLL[0] else 8
         elif pc == ROPE:
-            self.rope = [(R[4], R[5], 1, 1)]
+            self.rope = [(8 * R[4], 8 * R[5], 8, 8)]
         elif pc == CLEAR:
             if R[2] >= 24:                           # not-address: the whole screen
                 self.on.clear()
                 self.figs = []
             else:
-                self.on.cuts.append((R[4], R[5], R[2], R[3]))
+                g = R[3] == 3                        # not-address: columns: the agent's own place: his outline goes with him
+                self.on.cuts.append((8 * R[4] - g, 8 * R[5] - g, 8 * R[2] + 2 * g, 8 * R[3] + 2 * g))
             self.looks.append((pc, [tuple(f) for f in self.on.figs], list(self.on.cuts), None, []))
         elif pc == SHOW:
             if word(M, R[12]) == DROPPED:   # the original leaves shots and numbers where they are
