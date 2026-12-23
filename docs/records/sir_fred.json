@@ -51,7 +51,7 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every mover and room-clear hook; the sprite layer against the figures the XOR shows (a content-keyed toggle model) after every hook; one fixed colour per figure (the hero dark white in every state: on land, swimming, whatever stands at his place, and a made-up case a state; the hooks' colour per graphic constant over the run), its 1-pixel gaps black, wider gaps (between the legs) see-through, a 1-pixel black outline up, down, left and right only, later draws in front; visible colour cells; the no-outline build; unit tests at four speeds and negative controls; the mover's time (its pace window) against the original's per call"
+  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every mover and room-clear hook; the sprite layer against the figures the XOR shows (a content-keyed toggle model) after every hook; one fixed colour per figure (the hero dark white in every state: on land, swimming, whatever stands at his place, and a made-up case a state; the hooks' colour per graphic constant over the run), its 1-pixel gaps black, wider gaps (between the legs) see-through, a 1-pixel black outline up, down, left and right only, later draws in front; a figure's move shown in one switch: the sprites and figure pixels never change on the beam's line, all calls of one move together; visible colour cells; the no-outline build; unit tests at four speeds and negative controls; the mover's time (its pace window) against the original's per call"
  },
  "outputs": {
   "plain": {
@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "sir_fred_sprites.nex",
-   "md5": "09f9f5f3c92a2075fc6b80d7e0b552eb"
+   "md5": "e5141d9dbe4b7e9d8a16781fb38bfc27"
   }
  },
  "repro": [],
@@ -144,13 +144,13 @@
    "evidence": "games/sir_fred.md#verify-b2",
    "application": "sir_fred.figures",
    "status": "pass",
-   "build": "09f9f5f3"
+   "build": "e5141d9d"
   }
  ],
  "built_from": {
-  "sources": "4d7da4ba2b359567",
+  "sources": "c7fd1944594dcf8a",
   "outputs": {
-   "sprites": "09f9f5f3c92a2075fc6b80d7e0b552eb"
+   "sprites": "e5141d9dbe4b7e9d8a16781fb38bfc27"
   }
  },
  "mark": {
@@ -221,6 +221,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.3",
+    "date": null,
+    "build": "e5141d9dbe4b7e9d8a16781fb38bfc27",
+    "note": "a figure's move is one switch, pixels and sprites together with the beam off it: the swimmer's halves never apart"
    }
   ]
  }

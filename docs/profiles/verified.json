@@ -7542,7 +7542,7 @@
    "doc": "sir_fred.md",
    "nex": {
     "plain": "0ad2a267c3caa861cd42d7bc92f55bc0",
-    "sprites": "09f9f5f3c92a2075fc6b80d7e0b552eb"
+    "sprites": "e5141d9dbe4b7e9d8a16781fb38bfc27"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -7556,7 +7556,7 @@
      "proof": "differential",
      "nex": {
       "plain": "0ad2a267c3caa861cd42d7bc92f55bc0",
-      "sprites": "09f9f5f3c92a2075fc6b80d7e0b552eb"
+      "sprites": "e5141d9dbe4b7e9d8a16781fb38bfc27"
      },
      "grade": "human-played",
      "mark": "beta"
