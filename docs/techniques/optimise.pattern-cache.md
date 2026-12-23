@@ -28,8 +28,8 @@
 ```
 
 ## Use / do not use
-Reuse a slot when an image shows again and the working set fits; not when graphics change in place
-with no stable key, or the worst scene's distinct images exceed the cache. NEW engines: the library's content cache (`hlib_pc_upload`):
+Use when images repeat and the working set fits; not when graphics change in place
+with no stable key, or the worst scene's images exceed the cache. NEW engines: the library's content cache (`hlib_pc_upload`):
 - an immutable image's key names its bytes for good (`hooklib.pcache_key(page, row)`, never 0);
 - a mutable image (a work buffer the hook rebuilds): key 0, always uploaded, the slot's key invalidated;
 - free, hide and clear keep pattern RAM and the keys; other pattern writers call `hlib_pc_inval` / `_reset`.
@@ -37,23 +37,23 @@ with no stable key, or the worst scene's distinct images exceed the cache. NEW e
 
 **Assumptions.** The game never rewrites the bytes behind an immutable key; keys are per physical slot.
 
-**Validation gap.** The Atic Atac v1.1 candidate in JNext; the library on the simulator only.
+**Validation gap.** The library: simulator only.
 
 ## Recognise
-- Distinct images far fewer than plots (Commando: ~110 frames in ~4,300 plots).
+- Distinct images far fewer than plots (Commando: ~110 in ~4,300).
 - Keys identify the image: (page, frame offset, lines) Commando; (source page, row) Atic Atac.
 
 ## Probe and stop
 1. `cost GAME.z80 --rzx R --at PLOTTER --group IX`: draws per frame and per object.
-2. Distinct images per frame in the worst scene; graphics changed in place?
-Stop at the worst scene's working set.
+2. Distinct images per frame in the worst scene; changed in place?
+Stop at its working set.
 
 ## Contract
 - State: none.
 - Time: hit = 101 T, attributes only; miss = 256 OUTI (4,096 T; `HLIB_PC_OTIR`: 5,371 T, 508 bytes less code).
   Hook stack: 2 bytes; interrupt headroom: as the hook.
 - Display: a slot shown this frame is never overwritten; a miss takes its probe window's oldest unshown
-  slot, not the first from the hash (that thrashed animation frames: Jack the Nipper II).
+  slot, not the first from the hash (thrashed: Jack the Nipper II).
 
 ## Resources owned
 Pattern slots (or a store in Next pages); HLIB_PCACHE (128 bytes, 256-aligned).
@@ -79,6 +79,7 @@ reused. Negative control: the invalidation removed (`hooklib.NEGATIVES`
 | Cyclone | RZX + bookmarks | mask cache, 3 entries | 157 distinct in 682 renders | - | 28 MHz |
 | Atic Atac v1.1 | 1,300 frames | 4-bit pairs | draw 2.98M -> 0.25M T | setup 20 ms | JNext |
 | Ghosts 'n Goblins | c8 | 32 groups | 3,073 / 747 | hooks -42% T | 28 MHz |
+| Terra Cresta | RZX | Next RAM, 32 groups | commit 77.6K -> 3.3K T | 29K T | 28 MHz |
 | Inferno | gate | 128 slots, recency | 0 evictions | L1 | 28 MHz |
 
 ## Evidence
