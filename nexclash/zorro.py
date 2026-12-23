@@ -478,6 +478,8 @@ class Show:
 # verify
 # ---------------------------------------------------------------------------------------------
 
+PASS = S('local.box.pass')                           # once a pass: the 13 records go to the screen
+BOXES = STORES, 0x10000                              # not-address: the end of memory: the box and the records' stores behind it, the last from 0xFFA0
 KIND = {BOX: 'box', ROW: 'row of a new room', TEXT: 'end page'}
 WATCH = set(KIND) | {COPIED, TEXT + 3}
 INK_PAL = {0: 2, 3: 3, 6: 4, 1: 5}                   # a thing's palette offset by its record's ink
@@ -720,14 +722,34 @@ def interiors(patch):
     return {a + k for a, old, _new in patch.sites for k in range(1, len(old))} - {ROW + 1}      # INC E / LD D,0: two instructions, run one after the other
 
 
+def game_state(patch, m):
+    """The game's memory as one number: the patched bytes, the start-up tail and the box with its stores apart."""
+    q = bytearray(m[GAME:])
+    for a, old, _new in patch.sites:
+        q[a - GAME:a - GAME + len(old)] = old
+    q[BOXES[0] - GAME:BOXES[1] - GAME] = bytes(BOXES[1] - BOXES[0])
+    q[TAIL - GAME:TAIL - GAME + TAIL_N] = bytes(TAIL_N)
+    q[COPYSTORE - GAME] = q[INKS - GAME] = 0         # the replay's own two patches
+    return hash(bytes(q))
+
+
+def moment(pc, busy):
+    """Is the screen between two pictures after this instruction? (a box or a new room on its way)"""
+    return False if pc in (COPIED, TEXT + 3) else True if pc in (BOX, ROW, TEXT) else busy
+
+
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     """-> (Counter, examples[, states]); failures end in '!'."""
     c, ex, states, inside = collections.Counter(), [], [], interiors(patch)
     if not patch.sites:
         raise ValueError('verify needs an applied patch')
-    o, fr = Original(patch.outline), [0]
+    o, fr, busy, still, last, passes = Original(patch.outline), [0], [False], [], [None, None], []
 
     def on_pc(pc, sim):
+        busy[0] = moment(pc, busy[0])
+        if pc == PASS:
+            passes.append(game_state(patch, sim.memory))
+            return
         if pc in inside:
             c['jump into a patched instruction!'] += 1
             return
@@ -735,33 +757,51 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         if collect and pc == COPIED and len(o.on.figs) > 2 and fr[0] > 700 * (len(states) + 1) and len(states) < collect:     # not-address: frames
             states.append(capture(sim) + [len(o.looks)])      # and the same moment's bare screen, below
 
-    def frame(_sim):
+    def frame(sim):                                  # every frame, also those in which the game draws nothing
         fr[0] += 1
-    n, err = replay(rzx_path, WATCH | inside, on_pc, stop, frame)
+        q = None if busy[0] or not o.looks else bytes(sim.memory[SCREEN:GAME])
+        if q is not None and q != last[0]:
+            last[:] = q, zlib.compress(q, 1)
+        still.append(None if q is None else last[1])
+    n, err = replay(rzx_path, WATCH | inside | {PASS}, on_pc, stop, frame)
     if err:
         c['the recording does not replay!'] += 1
         ex.append(str(err)[:100])
-    tw = Twin(patch, o, c, ex)
+    tw, seen, there = Twin(patch, o, c, ex), [None], [0]
 
     def on_pc2(pc, sim):
-        if pc in WATCH:
+        if pc == PASS:                               # both games side by side: the box may differ, nothing else ever
+            k = there[0]
+            there[0] += 1
+            if k >= len(passes) or game_state(patch, sim.memory) != passes[k]:
+                tw.fail('side by side: game memory outside the box differs', k)
+            c['passes compared side by side'] += 1
+        elif pc in WATCH:
             tw.event(pc, sim)
             for q in states:
                 if q[2:] == [tw.k]:
                     q[2] = bytes(sim.memory[SCREEN:GAME])
 
-    def frame2(_sim):
+    def frame2(sim):
+        want = still[tw.frame] if tw.frame < len(still) else None
         tw.frame += 1
+        if want is not None:
+            now = bytes(sim.memory[SCREEN:GAME])
+            if (want, now, tw.k) != seen[0]:
+                seen[0] = want, now, tw.k
+                for w in compare(tw.build.nx, tw.on, zlib.decompress(want), now, collections.Counter()):
+                    tw.fail('at a frame\'s end: %s' % w)
+            c['frames compared, also those without a new picture'] += 1
         if progress and tw.frame % 1000 == 0:
             progress(tw.frame, c)
         if sum(v for k, v in c.items() if k.endswith('!')) > 60:
             raise _Enough
     try:
-        n2, err = replay(rzx_path, WATCH, on_pc2, stop, frame2, lambda sim: data_patches(patch, sim.memory))
+        n2, err = replay(rzx_path, WATCH | {PASS}, on_pc2, stop, frame2, lambda sim: data_patches(patch, sim.memory))
         if err:
             c['the patched game does not replay!'] += 1
             ex.append(str(err)[:100])
-        elif n2 != n or tw.k != len(o.looks):
+        elif n2 != n or tw.k != len(o.looks) or there[0] != len(passes):
             c['the patched game showed another number of pictures!'] += 1
     except _Enough:
         pass
@@ -905,14 +945,28 @@ def scene(patch, state, name, speed=None, frames=None):
     n = frames or n
     c, ex = collections.Counter(), []
     o = Original(patch.outline)
-    play(state, pokes, sched, n, o.event)
+    busy, still = [True], []
+
+    def first(pc, sim):
+        busy[0] = moment(pc, busy[0])
+        o.event(pc, sim)
+
+    def frame(_k):
+        still.append(None if busy[0] or not o.looks else zlib.compress(bytes(run[0].memory[SCREEN:GAME]), 1))
+    run = [None]
+    play(state, pokes, sched, n, first, lambda sim: run.__setitem__(0, sim), frame)
     tw = Twin(patch, o, c, ex, speed)
     tw.skip = QUIET
 
-    def tick(k):
+    def tick(k):                                     # every frame, also those in which the game draws nothing
         tw.frame = k
+        if still[k] is not None and tw.k > tw.skip:
+            c['frames compared'] += 1
+            for w in compare(tw.build.nx, tw.on, zlib.decompress(still[k]), bytes(run[0].memory[SCREEN:GAME]), collections.Counter()):
+                tw.fail('at a frame\'s end: %s' % w)
 
     def bare(sim):
+        run[0] = sim
         data_patches(patch, sim.memory)
         sim.memory[SCREEN:GAME] = state[2]           # the scenery alone, as the build has it at this moment
     play(state, pokes, sched, n, tw.event, bare, tick)
