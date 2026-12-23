@@ -26,6 +26,12 @@
    "text": "The other way round when the buffer holds no figures any more: the copy moves scenery only, so commit BEFORE it. It starts in the bottom border and ends about screen line 50: sprites committed after it would tear there, and the look read them one pass late (a false depth fault).",
    "quote": "so the sprites now change before the copy, in the bottom border",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/city_connection.md",
+   "text": "A copier slower than the beam shows its picture whole a frame later; its start swings 64 lines with the interrupt's sound. The hook waits for line 192, changes the sprites, copies at 28 MHz before line 24 and waits out the original's 523.9 lines.",
+   "quote": "so the hook first waits for line 192",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

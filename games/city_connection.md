@@ -3,7 +3,7 @@
 Techniques: `patch.pixel-ownership`, `patch.pace-limiter`, `patch.display-atomic-switch`, `patch.restore-speed`, `patch.preserve-r`
 
 ## Next session
-Stage: B1. One hook at the copy; build, engine and verifier are there. Start with: `python tools/runner.py -d FOLDER next`.
+Stage: B2. One hook at the copy; build, engine and verifier are there. Start with: `python tools/runner.py -d FOLDER next`.
 
 ## Snapshot and start (0b)
 48K; PC 64812 (0xFD2C); IM 1, DI, I = 0x3F; SP 0xBFF8; border 5; single load.
@@ -40,7 +40,7 @@ Stage: B1. One hook at the copy; build, engine and verifier are there. Start wit
 - Design (changed at B1): one hook, at the copy. The figures stay in the buffer AND on the ULA as the game draws them: their shape is right there, only the ink is the cell's; a sprite that covers the whole body lies on each. The hook reads the figures from the game's own records, not from the plotter: at 16,000 copies in both trails, with lost lives, that list and the plotter's calls were the same. Only the two cans, whole cells with a colour of their own, are exchanged with the cells under them for the time of the copy and put back after it.
 - Which figures: by the return address of the copy: 0x7E32 play: car, balloon, vans, oil, spikes, cat, cans; 0x7D7C, 0x7D85 READY and 0xB642 warp page: the car; 0xB93F lost life: vans, oil, spikes, cat, 16 pieces; 0x79E0, 0x7B10 bonus page: the can; 0x7AD7: the can and the balloons so far, one every 12 pixels from x 100; every other page: none. Records: car 0x8006, 0x8007, 0x8A35; balloon 0x9A23; vans 0xA01A; oil 0x9A15, 0x9A1C; spikes 0x9A28, 0x9A2E (as many lines as their sixth byte less one); cat 0xA00F; cans 0x932A, 0x9334; pieces 0x6C00.
 - Roads in front: 0x868D stores the road strips (lines 64-71, 104-111, 144-151, 184-191) over the figures, where the strip has a cell (0x6964 on, bit 7). Those cells are cut out of a figure's pattern when it touches a strip.
-- Copy and beam: the hook takes over at 0x8152 (0B 78 B1, right after the HALT). The interrupt's sound makes that line -59 to +5, 13 % of the passes later than -40; so the hook first waits for line 192. Then, all below the picture: sprites made and shown (at most 78 lines on in the simulator, 41 in JNext's play), cans exchanged, the game's own copy at 28 MHz (69 lines in JNext), which ends before line 24 of the next frame. The original's copy is slower than the beam and shows its picture whole from that same frame on. At 0x81D0 (2A 2E 81) the cans go back and the hook waits until the original would be there.
+- Copy and beam: the hook takes over at 0x8152 (0B 78 B1, right after the HALT). The interrupt's sound makes that line -59 to +5, 13 % of the passes later than -40; so the hook first waits for line 192. Then, all below the picture: sprites made and shown (at most 78 lines on in the simulator), cans exchanged, the game's own copy at 28 MHz (69 lines in JNext), which ends before line 24 of the next frame. The original's copy is slower than the beam and shows its picture whole from that same frame on. At 0x81D0 (2A 2E 81) the cans go back and the hook waits until the original would be there.
 - Pace: nothing in the pass changes but the copy, whose time is waited out in full; no other instruction is touched. Expected 1.00.
 - Interrupts: off from the game's DI (0x814C) to its EI (0x81DC), the hook lies inside; the handler at 0xBFBF (tune, engine) never runs at 28 MHz.
 - Pictures: 94 fixed patterns loaded at the start (car 20 pictures, vans 8, cat 2, balloon, oil, spike, can, debris; `make_tables`), 16 for the pieces of the car's present picture, loaded in the waiting time when the picture changes, 18 for patterns cut by a road.
@@ -108,6 +108,13 @@ Stage: B1. One hook at the copy; build, engine and verifier are there. Start wit
 - [local: a buffer the game also uses to test for touching figures] worked: figures cannot stay out of it; exchanging their cells with clean ones only for the copy keeps every other read as it was; found by the no-trace trial (436 frames differ) before any hook was planned
 - [local: return addresses at one plotter] worked: one log at the plotter's common body over the whole recording told all eight kinds of figure apart by who called
 
+- [local: the picture sheet read with ink and mask the right way round] failed: the design called the figures black lines filled with the cell's paper; they are solid ink with details of paper. The mask was drawn in light blue where it KEEPS the scenery. Cost: the whole exchange of cells was planned for nothing; warning sign: the lost car's pieces are plainly solid. Draw ink, blanked and kept pixels as three marks before a figure is described
+- [local: the time of a copy taken from a simulator that knows memory waits] failed: the plan had about 350 lines for the copy and the start at line -63; it is 450 (474 with memory waits) and the start swings by 64 lines with the interrupt's sound. CMIOSimulator, JNext and OverSpec agree within half a line; measure the start line over many passes, not one
+- [local: the figures read from the game's records instead of its plotter] worked: list and plotter calls were equal at 16,000 copies, so no hook touches the pass, R or the free RAM; the return address of the one copier tells which records count
+- [kb lesson.back-buffer-copy-and-sprite-commit-timing] worked: wait for line 192, then sprites and copy together
+- [local: random keys without the jump key] failed: the design's random play held O, P, Z and M; the jump is SPACE, so no run ever jumped. Press every key alone from a state in play and look at the player's own place, not at any changed byte
+- [local: a hook at the head of a counting loop] failed: the site is reached at every turn of the wait in the original, 463 times a copy; the replay compared the copy 463 times until it asked for the loop's first count
+
 ## Friction
 - reuse: [none: toolkit survey and machine player used as they are]
 - retries: [none: no counted attempt lost in this stage]
@@ -116,11 +123,16 @@ Stage: B1. One hook at the copy; build, engine and verifier are there. Start wit
 - scratch: [none: scratch key-press scripts dropped, not needed again]
 
 ## Technique use
-- [none: stage 0 used no technique card or probe]
+- patch.pixel-ownership: used: the sprite owns every pixel of the body, the ULA keeps the game's drawing
+- patch.pace-limiter: used: one window round the copy, each timed by itself
+- patch.display-atomic-switch: used: sprites and copy in the gap below the picture
+- patch.restore-speed: used
+- patch.preserve-r: used, at both hooks
 
 ## Lesson use
-- [none: no shared lesson card was read beyond the stage page's list]
+- lesson.back-buffer-copy-and-sprite-commit-timing: used, with evidence added
 
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-23 stage A1 (design: figures exchanged for clean cells during the copy, shown as sprites; copy at 28 MHz above the window).
+- 2026-12-23 stage B1 (one hook at the copy; design changed: figures stay on the ULA under their sprites).
