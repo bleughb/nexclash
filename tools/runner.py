@@ -2951,7 +2951,11 @@ def _b2_emu_flags(ctx):
 
 def _worst_pace(ctx):
     """bulkmode.worst_pace with this run's simulator figure (the strict windows' where the divergence check gave one)."""
-    return bulkmode.worst_pace(ctx['rundir'], *([ctx['pace_worst']] if 'pace_worst' in ctx else []), notes=_notes(ctx) or '')
+    return bulkmode.worst_pace(ctx['rundir'], *_sim(ctx), notes=_notes(ctx) or '')
+
+
+def _sim(ctx):
+    return [ctx['pace_worst']] if 'pace_worst' in ctx else []
 
 
 EMU_FLAG = re.compile(r'(?:pace|ratio) (\d+\.\d+) \((?:the )?emulator\)')
@@ -3418,8 +3422,11 @@ def _b2_pace_fix(ctx):
     faults it; single reports it)."""
     if ctx.get('preview'):
         return None
-    pace, source, _ = _worst_pace(ctx)
     sprites, _ = _out_nexes(ctx['rundir'])
+    drift = bulkmode.drift_open(ctx['rundir'], bulkmode._md5(sprites[0]) if sprites else None, _notes(ctx) or '', *_sim(ctx))
+    if drift:
+        raise Need(drift)
+    pace, source, _ = _worst_pace(ctx)
     run = ctx['run']
     try:
         jl = open(os.path.join(ctx['rundir'], 'journal.jsonl'), encoding='utf-8').read().splitlines()
@@ -5418,7 +5425,10 @@ def cmd_precheck(a, stages):
             bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', _held(keys), at or '')
         pace, src, _ = bulkmode.worst_pace(a.dir, ctx.get('pace_worst'), notes=_notes(ctx) or '')
         third = bulkmode.thirds_open(a.dir, _notes(ctx) or '')
-        if third and (pace is None or pace >= bulkmode.PACE_MIN):
+        drift = bulkmode.drift_open(a.dir, md5s.get(os.path.basename(sprites[0])) if sprites else None, _notes(ctx) or '', ctx.get('pace_worst'))
+        if drift:
+            put('pace, drift', 'WARN', '%s (check stops on it, not counted)' % drift)
+        elif third and (pace is None or pace >= bulkmode.PACE_MIN):
             put('pace, thirds', 'WARN', '%s (check stops on it, not counted)' % third)
         put('pace', 'WARN' if pace is not None and pace < bulkmode.PACE_MIN else 'PASS' if pace is not None else 'SKIP',
             'not measured' if pace is None else '%.4f (%s)%s' % (pace, src, '; below the %.2f minimum: check\'s pace fix step asks '
@@ -6529,8 +6539,21 @@ def selfcheck_bulk():
                    '- Pace third: quiet 0.8707: slow: the boss draw\n'):
             open(notes, 'w', encoding='utf-8').write(keep_n.rstrip('\n') + '\n' + l_)
             got.append(pf(dict(b, pace_worst=1.0, run=load(rd))))
+        # two runs in different games: no measurement; it needs a person, spends nothing, and the decision holds for that build only
+        json.dump({'ratio': 0.69, 'thirds': {}, 'drift': {'time': '54 ms more'}, 'why': None, 'build_md5': nex_}, open(emu, 'w'))
+        dr = []
+        for l_ in ('', '- Pace drift decided: 2026-12-23, build %s: a maintainer: the simulator stands\n' % nex_[:8],
+                   '- Pace drift decided: 2026-12-23, build 00000000: a maintainer: the simulator stands\n'):
+            open(notes, 'w', encoding='utf-8').write(keep_n.rstrip('\n') + '\n' + l_)
+            c_ = dict(b, pace_worst=1.0, run=load(rd))
+            try:
+                dr.append(_b2_pace_fix(c_) or 'on')
+            except Need as e:
+                dr.append('NEED ' + str(e))
         open(notes, 'w', encoding='utf-8').write(keep_n)
         os.remove(emu)
+        want([x[:42] for x in dr] == ['NEED pace: NOT MEASURED on the emulator: t', 'on', 'NEED pace: NOT MEASURED on the emulator: t'],
+             'a drifted emulator run: %r' % [x[:80] for x in dr])
         want(got[0].startswith("pace: the emulator meter's quiet third is 0.8707") and got[1] == '' and got[2].startswith('pace fix, round 1 of 2')
              and 'pace 0.8707 (emulator)' in got[2], 'a slow third of the emulator run: %r' % [x[:90] for x in got])
         save(rd, dict(load(rd), pace_fix=None))

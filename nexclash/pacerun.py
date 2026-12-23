@@ -251,8 +251,9 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     """Free-run sim for warm + `frames` interrupts; passes and time are counted after the first `warm` frames. keys: a
     schedule (schedule()) or a list held throughout. watch: addresses whose executions are counted while their slot maps
     the game's own page (game_page: never a hook page's code at the same address). st: the Next model's state
-    (NR 7 speed, MMU) or None (the original at 3.5 MHz). hook_code(pc, st) -> True for hook code (default: slot 0/1
-    mapped to RAM, or the build's bytes in the alt ROM). on_frame(frame, counts) at each frame's end (before its interrupt);
+    (NR 7 speed, MMU) or None (the original at 3.5 MHz). hook_code(pc, st) -> True for hook code below 0x4000 (default: slot 0/1
+    mapped to RAM, or the build's bytes in the alt ROM); above it, code in any page that is not the game's own there (game_page) is hook
+    code (Sir Fred's page at slot 6 ran as game code, its hook time counted nowhere). on_frame(frame, counts) at each frame's end (before its interrupt);
     True stops the run; it may append rows to a schedule list, read from the next frame on (the bulk look presses the start
     keys again). -> dict(counts, busy, idle, hooks {entry: [calls, cycles, cycles by speed]}, dma, frames).
     LD A,I / LD A,R read P/V = 0 (the IFF2 quirk) exactly when this loop takes an interrupt right after them, on this
@@ -295,7 +296,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 warm = 0
             if pc in watch and own(pc):
                 counts[pc] += 1
-            in_hook = mmu is not None and pc < 0x4000 and hook_code(pc, st)
+            in_hook = mmu is not None and (hook_code(pc, st) if pc < 0x4000 else not own(pc))    # above it: a page of the build's own
             if in_hook and not was_hook and not (inside is not None and was_ret):
                 inside = [pc, R[12]]                                # a new entry (not a return from code it called)
                 hooks.setdefault(pc, [0, 0, [0, 0, 0, 0]])[0] += 1
@@ -909,6 +910,12 @@ def _hook_page_check():
     if not 90 <= orig <= 101 or built != orig or raw < 3 * orig:
         bad.append('pacerun: hook page code at the pass address: build %d passes, original %d (want equal), %d by PC alone '
                    '(want 4x: the case runs the hook page there)' % (built, orig, raw))
+    sim, st = hook_page_sim(True)                                 # the hook's code in its page at slot 5 is hook time, one call a frame
+    got = run(sim, 100, [0xA000], st=st)['hooks']
+    sim, st = hook_page_sim(True, page=5)
+    less = run(sim, 100, [0xA000], st=st)['hooks']                # the same hook calling the game's own code there: not the hook's time
+    if set(got) != {0x2000} or not 90 <= got[0x2000][0] <= 101 or 0x2000 not in less or got[0x2000][1] < 3 * less[0x2000][1]:
+        bad.append('pacerun: hook code in a page over game memory: %r, the game\'s own page there: %r' % (got, less))
     sim, st = hook_page_sim(True, page=5)                         # negative: the game's own page there still counts
     mine = run(sim, 100, [0xA000], st=st)['counts'][0xA000]
     if mine != raw:
