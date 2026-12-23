@@ -20,6 +20,12 @@
    "text": "Any added time changes game speed (unpaced game).",
    "quote": "any added time changes game speed (unpaced game).",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/marauder.md",
+   "text": "Battlecar Marauder: the lightest two-frame update is 1,900 T from fitting one frame; each hook waits out the drawer it replaces (a count per picture, measured at build time by running that drawer): whole updates stay within a few hundred T of 51,000-97,000.",
+   "shown_on": "simulator",
+   "quote": "whole updates stay within a few hundred T of 51,000-97,000"
   }
  ],
  "level": "observed",

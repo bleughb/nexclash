@@ -1,0 +1,27 @@
+{
+ "id": "lesson.dropped-rows-pay-for-hooks",
+ "kind": "method",
+ "claim": "In a game whose drawing is its clock, pay for hook time inside the plotter that no longer stores: start its copy some rows further on, wait for the rest, and add the fetches left out to R.",
+ "limit": "Needs a plotter whose rows take one fixed time for a width and x position, and hooks that run at the game's speed with a known time on each path. Very small pictures cannot pay: carry what they owe to the next larger one.",
+ "evidence": [
+  {
+   "game": "games/turmoil.md",
+   "text": "Row times measured on the game's own plotter in the simulator at build time, 2 tables of rows to leave out, wait and fetches by width and x and 7; 0 to 14 T left a draw, pace 1.001, registers and R equal at every draw of 20,000 frames.",
+   "quote": "rows left out plus a wait pay for the hooks to the T",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "pace",
+  "free-running",
+  "plotter",
+  "rows",
+  "wait",
+  "R",
+  "hook time"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0"
+}

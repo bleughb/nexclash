@@ -1,0 +1,33 @@
+{
+ "id": "lesson.save-under-undone-before-the-copy",
+ "kind": "method",
+ "claim": "When a composer saves the scenery under each figure and puts it back after the copy, let the plots run, write the saved pieces back before the copy yourself, and show the noted figures as sprites: memory, time and R stay the original's.",
+ "limit": "The restore must be repeatable (same bytes, last saved first) and nothing may read the buffer between the plots and the copy. Check empty records: their piece can carry the address 0, where a hook's page is mapped.",
+ "evidence": [
+  {
+   "game": "games/bounder.md",
+   "text": "Five figures a pass through one plotter: the hook writes the saved pieces back, runs the copy at 28 MHz padded to its own time and shows up to 20 sprites; registers, R and memory equal at every hook, no divergence in 412 passes from the loaded tape.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "card": "patch.display-atomic-switch",
+ "facts": {
+  "draw": "back-buffer"
+ },
+ "words": [
+  "save-under",
+  "restore",
+  "back buffer",
+  "composer",
+  "clean copy",
+  "plots keep running"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}

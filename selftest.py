@@ -1888,9 +1888,9 @@ def tools_check(src, ci=False):
     workflow = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'workflow_check.py')])
     from nexclash import nextboot as _nb
     from nexclash import l2pal as _l2, hooklib as _hl, enginekit as _ek, sk as _sk, simrun as _sr
-    from nexclash import playercolour as _pc, playersheet as _ps, scenerypaint as _sp, gauntlet_art as _ga
+    from nexclash import playercolour as _pc, playersheet as _ps, scenerypaint as _sp, cleanscenery as _cs, gauntlet_art as _ga
     ci_skipped.clear()
-    bad = R.selfcheck() + R.verified_selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
+    bad = R.selfcheck() + R.verified_selfcheck() + snapinfo.selfcheck() + _nb.ports_selfcheck() + _l2.selfcheck() + _hl.drift_selfcheck() + _ek.selfcheck() + _sk.selfcheck() + _sr.selfcheck() + _pc.selfcheck() + _ps.selfcheck() + _sp.selfcheck() + _cs.selfcheck() + _ga.pixels_selfcheck() + ([] if workflow.returncode == 0 else ['workflow checks'])
     sc = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stage_close.py'), '--selfcheck'])   # Stage log + token usage
     bad += [] if sc.returncode == 0 else ['stage_close selfcheck']
     pp = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'prepush.py'), '--selfcheck'])   # the CI workflow parser + skip rules
@@ -2234,11 +2234,13 @@ def tools_check(src, ci=False):
           'headerless data and a TZX block it cannot step over are reported, markers are only a lead, TAP and TZX agree%s' % (
               'OK' if not tcb else 'FAIL', '' if not tcb else ' (%s)' % str(tcb)[:300]))
     cbad += len(tcb)
-    from nexclash import foreign, formats, startstate      # `nexclash.py load`: made-up files of every type, no game data
-    ldb = formats.selfcheck() + foreign.selfcheck() + startstate.selfcheck()
+    from nexclash import diskboot, foreign, formats, pulses, startstate      # `nexclash.py load`: made-up files of every type, no game data
+    ldb = formats.selfcheck() + foreign.selfcheck() + startstate.selfcheck() + pulses.selfcheck() + diskboot.selfcheck()
     print('%-4s tools: load - each file type named by content, good files read and damaged ones refused in words; a +3 / Pentagon state is '
           'relabelled only when its run used nothing a 128K lacks (1FFD, TR-DOS, other ROM bytes, a recording out of sync: refused); archives, '
-          'tapes and .sp / .slt end as a state with the code in it%s' % ('OK' if not ldb else 'FAIL', '' if not ldb else ' (%s)' % str(ldb)[:300]))
+          'tapes and .sp / .slt end as a state with the code in it; a CSW gives its ROM blocks back or plays as recorded, generalised TZX data '
+          'plays the same edges; the loader on a made-up disk of each kind runs to the game, a missing file, damaged sector, own sector code, '
+          '+3DOS paging and a save are refused by name%s' % ('OK' if not ldb else 'FAIL', '' if not ldb else ' (%s)' % str(ldb)[:300]))
     cbad += len(ldb)
     depbad = dependency_rule_check()
     print('%-4s tools: dependency rule - no record depends on the launcher nexclash.py or a development-only module '

@@ -1,0 +1,32 @@
+{
+ "id": "lesson.start-a-disk-game-with-its-own-loader",
+ "kind": "method",
+ "claim": "A disk game reaches play without a disk system or its ROM: run its own BASIC loader and hand it files by name at the ROM's tape routine and at TR-DOS's two entries. What asks for anything else is refused by that name.",
+ "limit": "Copy-protected disks, +3DOS calls and a game's own sector code (0x3D2F) stay refused. Programs sit above the disk system's variables (TR-DOS 112 bytes, Interface 1 58).",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "About 36% of 236 disks of wanted games reached a running program; where another dump of the same game exists in memory form, up to 99% of its code pieces were found in the state.",
+   "shown_on": "simulator"
+  }
+ ],
+ "enforced_by": [
+  "nexclash.diskboot.start"
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "disk",
+  "TR-DOS",
+  "+3DOS",
+  "trd",
+  "scl",
+  "dsk",
+  "mgt",
+  "Hobeta",
+  "loader",
+  "15619"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0"
+}

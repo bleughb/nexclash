@@ -13,8 +13,10 @@ tape still holds after this point (later levels, a second side) is not in it, an
             pressed, at most 3 times, and recorded in the sidecar.
 - run-on    the loaded state runs on frame by frame on nexclash.machine.Machine (no keys) until the evidence shows a running
             program, then it is classified (below) and written.
-- format    TAP or TZX is decided by the tape's content, not its extension (PZX is refused). A TZX block SkoolKit cannot play
-            ends the load there (the rest counts as tape left); at the very start it is UNSUPPORTED_BLOCK.
+- format    TAP, TZX, PZX or CSW is decided by the tape's content, not its extension. A CSW, and the TZX blocks 0x18 (CSW recording)
+            and 0x19 (generalised data), are first rewritten as data SkoolKit plays (nexclash/pulses.py; `tape_notes` in the sidecar
+            says what was done and what was not checked). A block it still cannot play ends the load there (the rest counts as tape
+            left); at the very start it is UNSUPPORTED_BLOCK.
 RUNNING is proven only by evidence: at most 30% of the last 100 frames in the ROM, no ROM menu or loader text on the screen,
 a screen the program drew (loader text alone does not count), and signs of life (the PC in 3+ places, or RAM above the system
 variables or the screen still changing, or the program's own key poll). Key poll: the program, not the ROM interrupt routine,
@@ -58,7 +60,7 @@ SIDE = ('.tape2snap.json',)
 WARN_EXIT = 3                   # written but not proven: see the module docstring
 LABEL = 'tape-derived snapshot: first-round input, not proof of the full game'
 FPS = 50
-UNSUPPORTED = {0x16: 'C64 ROM data', 0x17: 'C64 turbo data', 0x18: 'CSW recording', 0x19: 'generalized data'}
+UNSUPPORTED = {0x16: 'C64 ROM data', 0x17: 'C64 turbo data', 0x18: 'damaged CSW recording', 0x19: 'damaged generalized data'}
 LOADER_LO, LOADER_HI = 0x0550, 0x0610       # ROM LD-BYTES / LD-EDGE area (+ the LD-8-BITS tail)
 RUNON_MIN = 250                             # frames after the tape ends before judging (5 s)
 RUNON_MAX = 1000                            # extra wait for a blank screen / ROM-only state (20 s)
@@ -95,8 +97,8 @@ def _xor(data):
 
 def static_check(raw):
     """The tape's blocks, from its bytes. -> dict; `verdict` is NOT_A_TAPE / UNSUPPORTED_FORMAT when it cannot be played."""
-    from skoolkit.tape import parse_tap, parse_tzx, TapeError
-    kind = 'tzx' if raw[:8] == b'ZXTape!\x1a' else 'tap'
+    from skoolkit.tape import parse_pzx, parse_tap, parse_tzx, TapeError
+    kind = 'tzx' if raw[:8] == b'ZXTape!\x1a' else 'pzx' if raw[:4] == b'PZXT' else 'tap'
     res = {'kind': kind, 'size': len(raw), 'blocks': 0, 'data_blocks': 0, 'bad_checksum': [], 'unsupported': [],
            'error': None, 'hardware': [], 'blocks_after_stop': 0, 'direct': 0, 'verdict': None, 'verdict_class': None,
            'stop48': [], 'data_before_cut': 0}
@@ -104,19 +106,28 @@ def static_check(raw):
         if kind == 'tzx':
             tape = parse_tzx(raw, info=True, timings=False)
         else:
-            if raw[:4] == b'PZXT':
-                res['error'] = 'PZX is not supported'
-                res['verdict'] = 'UNSUPPORTED_FORMAT'
-                return res
-            tape = parse_tap(raw)
+            tape = parse_pzx(raw) if kind == 'pzx' else parse_tap(raw)
+    except IndexError:                                  # SkoolKit's PZX reader on a block shorter than its own counts
+        res['error'] = 'damaged %s' % kind.upper()
+        res['verdict'] = 'NOT_A_TAPE'
+        return res
     except TapeError as e:
         res['error'] = str(e)
         res['verdict'] = 'NOT_A_TAPE'
         return res
     res['error'] = tape.error
     stop_seen = False
-    for b in tape.blocks:
+    for k, b in enumerate(tape.blocks):
         bid = b.block_id if kind == 'tzx' else 0x10
+        if kind == 'pzx':
+            if b.block_id == 'STOP':
+                stop_seen = stop_seen or not b.block_data[0] & 1
+                if b.block_data[0] & 1:
+                    res['stop48'].append(b.number)
+            nxt = tape.blocks[k + 1].block_id if k + 1 < len(tape.blocks) else ''
+            if b.block_id == 'PULS' and nxt != 'DATA' and len(b.timings.pulses) > 100:
+                res['direct'] += 1                      # a recorded signal, not a pilot
+            bid = 0x10 if b.standard else 0x14
         res['blocks'] += 1
         if bid in UNSUPPORTED:
             if not res['unsupported']:
@@ -609,17 +620,22 @@ def convert(tape_path, out_z80, machine='auto', time_cap=TIME_CAP_S):
     """-> the result dict (see sidecar()); the snapshot is written to out_z80 when a state was reached."""
     t0 = time.time()
     deadline = t0 + time_cap
-    data = read_bin_file(tape_path)
+    from . import formats, pulses
+    data = raw = read_bin_file(tape_path)
     name = os.path.basename(tape_path)
-    st = static_check(data)
+    try:
+        _, data, notes = pulses.normal(data)
+        st = static_check(data)
+    except formats.FormatError as e:
+        notes, st = [], dict(static_check(b''), error=str(e), verdict='NOT_A_TAPE')
     order, source = machine_order(st)
     if machine != 'auto':
         order, source = [machine], 'forced'
-    info = {'tape': name, 'sha256': hashlib.sha256(data).hexdigest(), 'machine_source': source, 'machine_order': order,
+    info = {'tape': name, 'sha256': hashlib.sha256(raw).hexdigest(), 'tape_notes': notes, 'machine_source': source, 'machine_order': order,
             'tape_blocks': st['blocks'], 'hardware_blocks': st['hardware'], 'bad_checksum_blocks': st['bad_checksum'],
             'z80': None, 'keys_pressed': [], 'outcome': None, 'detail': None, 'machine': None, 'tape_cut': None}
     if st['verdict'] in ('NOT_A_TAPE', 'UNSUPPORTED_FORMAT') or st['verdict_class'] == 'EMPTY':
-        info.update(outcome='NOT_LOADED', detail=st['verdict'] or 'no data blocks', seconds=round(time.time() - t0, 2))
+        info.update(outcome='NOT_LOADED', detail=st['error'] or st['verdict'] or 'no data blocks', seconds=round(time.time() - t0, 2))
         info.update(_remaining(st, None, None, None))
         return info
     limit = None
@@ -710,11 +726,11 @@ def sidecar(info, argv=None, accepted=False):
             'tried': info.get('tried'), 'outcome': info['outcome'], 'proven_running': info['outcome'] in GOOD,
             'complete': not rem['more'], 'accept_tape_left': accepted, 'detail': info['detail'],
             'tape_remaining': rem, 'time_cap_reached': info.get('time_cap_reached', False),
-            'keys_pressed': info['keys_pressed'], 'text': info.get('text', [])}
+            'keys_pressed': info['keys_pressed'], 'tape_notes': info['tape_notes'], 'text': info.get('text', [])}
 
 
 def main(argv=None):
-    """python -m nexclash.tape2snap TAPE.(tap|tzx) -o OUT.z80 [--machine auto|48|128] (see the module docstring)."""
+    """python -m nexclash.tape2snap TAPE.(tap|tzx|pzx|csw) -o OUT.z80 [--machine auto|48|128] (see the module docstring)."""
     ap = argparse.ArgumentParser(prog=TOOL, description=__doc__.split('\n')[0])
     ap.add_argument('tape')
     ap.add_argument('-o', '--out', help='the snapshot to write (default: the tape name with .z80, in this folder)')
@@ -900,6 +916,16 @@ def selfcheck():
             rc, err, wrote, sc, _ = run(ext, _tzx(good) if 'tzx as' in k else good)
             if rc != 0 or sc is None or sc['outcome'] != 'RUNNING':
                 bad.append('%s: rc %s %s' % (k, rc, err[-200:]))
+        from . import formats, pulses
+        edges = pulses.made_edges(formats.tap_blocks(good))
+        turbo = [v * 3 // 4 for v in edges]                              # too fast for the ROM: the load must fail, never run
+        body = b'\xff' + CODE + bytes([_xor(b'\xff' + CODE)])
+        g19 = _tzx(good)[:-(len(body) + 5)] + pulses.made_generalised(body)
+        for k, ext, raw, want in (('csw', 'c.csw', pulses.made_csw(edges), True), ('pzx', 'p.pzx', pulses.pzx(edges), True),
+                                  ('csw at another speed', 't.csw', pulses.made_csw(turbo), False), ('generalised data', 'g.tzx', g19, True)):
+            rc, err, wrote, sc, _ = run(ext, raw)
+            if (rc == 0) is not want or (want and (sc is None or sc['outcome'] != 'RUNNING')) or 'raised' in str(rc):
+                bad.append('%s: rc %s %s %s' % (k, rc, err[-200:], sc and sc['tape_notes']))
         sc = never_running('GO TO loop (1)', 'goto.tap', gototape)           # (1) not RUNNING on either machine
         if sc is not None and [t[0] for t in sc['tried']].count('128') == 0 and sc['outcome'] != 'LOADER_STOP':
             bad.append('GO TO loop: the 128K attempt was not made: %s' % sc['tried'])

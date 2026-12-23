@@ -19,3 +19,9 @@ tools/zx0/ - the ZX0 compressor (C sources and LICENSE-zx0; no binary: tools/zx0
 tools/sjasmplus/ - the pinned assembler
     https://github.com/z00m128/sjasmplus (tools/sjasmplus/pin.json). BSD-3-Clause:
     tools/sjasmplus/LICENSE-sjasmplus.md.
+
+assets/speech/own_espeak_b0.spb - the own speech bank (SPB1: 64 allophone recordings, 8-bit PCM)
+    Rendered with eSpeak NG (https://github.com/espeak-ng/espeak-ng), GPL-3.0-or-later, Copyright (C) 2005-2017
+    Jonathan Duddington and (C) 2015-2017 Reece H. Dunn and the eSpeak NG contributors. No eSpeak NG code or data
+    is bundled: the bank holds sounds eSpeak NG made, from the US English voice with a monotone variant.
+    How it was made and from what: assets/speech/PROVENANCE.json. No SP0256-AL2 or Currah uSpeech ROM was used.

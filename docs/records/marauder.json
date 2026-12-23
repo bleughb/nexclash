@@ -1,0 +1,176 @@
+{
+ "name": "marauder",
+ "game": "Battlecar Marauder (128K)",
+ "doc": "marauder.md",
+ "engine": "marauder",
+ "reference": "marauder",
+ "inputs": {
+  "snapshot": {
+   "name": "marauder.z80",
+   "md5": "758b6aee4ac65d214fa44939c506e8b1",
+   "path": "marauder/marauder.z80",
+   "note": "the file to process: the loader's BASIC at its PAUSE"
+  },
+  "recordings": [
+   {
+    "name": "marauder.rzx",
+    "md5": "83deaaf679e23c4d105752a9b337f9b8",
+    "path": "marauder/marauder.rzx",
+    "role": "verify: a person's whole game, 17 minutes of play (51,487 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "marauder"
+ ],
+ "own_modules": [
+  "marauder"
+ ],
+ "data": [
+  "asm/marauder_hooks.asm",
+  "docs/profiles/marauder.json",
+  "docs/sites/marauder.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "marauder.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: at every update of the replay the original without its figures and the converted game from one state: registers (R and four dead ones left out, see the notes), memory, screen and colour cells equal, every sprite pixel against the game's own drawers, the update's time against the original's; every 16th update on through the two shifters against the original itself; both option builds; every picture alone; 11 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "marauder.nex",
+   "md5": "e70743399fd007ef02c47d44e66541ca"
+  },
+  "sprites": {
+   "file": "marauder_sprites.nex",
+   "md5": "500db8c7461a33aeafa184af0cf7e686"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Battlecar Marauder (128K)",
+  "engine_col": "marauder (marauder.md)",
+  "build": "marauder_sprites.nex (car, shots, enemies and aircraft as sprites in fixed colours over the unchanged ground)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then B3."
+ },
+ "checks": [
+  "asm2profile:marauder"
+ ],
+ "techniques": [
+  {
+   "application": "marauder.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "every figure noted at the object jump (0x9558), shown in one burst when the view is complete (0x84B5)",
+   "phases": []
+  },
+  {
+   "application": "marauder.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "e_view and the drawers' own time: the view hook at 28 MHz gives the caller's speed back, the object hook waits at the game's speed",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/marauder.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every update of the whole recording",
+   "result": "an update is 278 T longer on average (least -1,054, most 3,217 of two frames of 70,908 T); it waits 7,157 T at least"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/marauder.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every screen store and read of the drawers",
+   "result": "the view is redrawn in full every update and nothing reads the figures back from the screen"
+  },
+  "decision": "sprites in place of the drawers, each drawer's own time kept",
+  "next_experiment": "hardware: the figures show in their colours, the ground scrolls at its old speed, nothing left behind at the game's end"
+ },
+ "built_from": {
+  "sources": "d889cc831a619261",
+  "outputs": {
+   "sprites": "500db8c7461a33aeafa184af0cf7e686"
+  }
+ },
+ "results": [
+  {
+   "application": "marauder.figures",
+   "check": "every sprite pixel against the game's own drawers at every update; screen, memory and registers",
+   "scope": "the recording",
+   "evidence": "games/marauder.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "500db8c7"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "500db8c7461a33aeafa184af0cf7e686",
+   "date": "2026-12-23",
+   "not_met": {
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 407, (140, 68): look there)",
+    "player-colour": "2 of 6 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 407, (140, 68): look there)",
+    "h": "no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "500db8c7461a33aeafa184af0cf7e686",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

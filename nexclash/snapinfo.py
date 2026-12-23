@@ -22,7 +22,7 @@ def _rom_place(pc):
 
 
 def _w(m, a):
-    return m[a] | m[(a + 1) & 0xFFFF] << 8
+    return m[a & 0xFFFF] | m[(a + 1) & 0xFFFF] << 8
 
 
 def _usr_targets(m):
@@ -57,6 +57,16 @@ def _follow(m, a, n=4):
         chain.append(a)
         n -= 1
     return chain
+
+
+def selfcheck():
+    """An IM 2 entry at 0xFFFF goes on at 0x0000: a JP there (starstrike_ii crashed the survey) and a JR. -> failures"""
+    m = bytearray(65536)
+    m[0xFFFF], m[0], m[1] = 0xC3, 0x34, 0x92
+    got = [_follow(m, 0xFFFF)]
+    m[0xFFFF], m[0] = 0x18, 0xF3
+    got.append(_follow(m, 0xFFFF))
+    return [] if got == [[0xFFFF, 0x9234], [0xFFFF, 0xFFF4]] else ['snapinfo: an entry at 0xFFFF followed wrong: %s' % got]
 
 
 BASIC_RETURNS = (0x1B76, 0x1303)        # STMT-RET and MAIN-4: on the stack while BASIC runs a statement (PAUSE, LOAD, USR)

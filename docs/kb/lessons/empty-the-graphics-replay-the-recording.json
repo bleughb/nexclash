@@ -1,0 +1,27 @@
+{
+ "id": "lesson.empty-the-graphics-replay-the-recording",
+ "kind": "method",
+ "claim": "Empty an OR or plain-store plotter's graphics instead of its stores: it keeps its time and draws nothing, and the whole recording replays on the emptied game, its memory comparable with the original's at every pass.",
+ "limit": "Point others that draw from the same graphics (panel icons) at copies first. Not for masked or XOR plotters, nor graphics the game reads as data.",
+ "evidence": [
+  {
+   "game": "games/alter_ego.md",
+   "text": "Five plotters ran on zeros and a build that only empties graphics adds no instruction, so the recording's input still fits: 18,516 passes with the same memory outside the buffer and the view, so nothing reads figure pixels.",
+   "quote": "a build that only empties graphics adds no instruction, so the recording's input still fits",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "graphics",
+  "empty",
+  "plotter",
+  "replay",
+  "timing",
+  "panel icon"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.7",
+ "next_check": "A second game whose plotters run on emptied graphics."
+}

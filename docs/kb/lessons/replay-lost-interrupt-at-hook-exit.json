@@ -1,0 +1,34 @@
+{
+ "id": "lesson.replay-lost-interrupt-at-hook-exit",
+ "kind": "method",
+ "claim": "A hook that must hold interrupts off can take the frame interrupt it held off at its exit: read the video line at entry and exit; if the interrupt's line came and the caller had interrupts on, jump through the IM 2 vector.",
+ "limit": "The handler runs late by the hook's window (up to about 40 lines here) and returns to the caller's next instruction, where the original could take it too; the verifier must stop at the handler and check each take against the frame position.",
+ "evidence": [
+  {
+   "game": "games/nether_earth.md",
+   "text": "The figure hook's DI window (plotter and sprites at 28 MHz) lost about 3 % of the interrupts and the game counts its passes in them: 253 passes to the original's 267. Taken at the hook's exit, 265 of 267 (0.99 in the simulator, the line base fixed to the Next's).",
+   "quote": "a held-off interrupt taken at the exit through the IM 2 vector",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "interrupts": "on"
+ },
+ "card": "patch.isr-deferral",
+ "words": [
+  "lost interrupts",
+  "DI",
+  "IM 2 vector",
+  "video line",
+  "NR 0x1E",
+  "pace",
+  "replay"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

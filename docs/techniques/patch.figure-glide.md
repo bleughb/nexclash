@@ -19,14 +19,14 @@
             "cross": ["the ISR never selects port 303B while the main code uploads patterns: it counts the step and the main code makes it up",
                       "a publish clears the steps counted for the old moves"]},
   "owns": {"next_pages": "param", "hook_state": ["G_BUSY", "G_MISS", "HK_FR"]},
-  "examples": ["r_type", "quazatron"],
+  "examples": ["r_type", "quazatron", "alter_ego"],
   "sources": ["quazatron games/quazatron.md sessions 4-9 (glide in page 27, droid and shot interpolation)",
               "specnext reference/r_type/intake/glide.asm; l2sprites_body.asm (g_call, glide_publish, g_hold / g_release); PRs #98-#99"]
 }
 ```
 
 ## Use / do not use
-Use when figures are hardware sprites whose positions change in coarse steps (8 px per 3-9 frames) and the owner wants smooth movement; game logic, collisions and timing stay original. Tag each plot with its object (IY or table slot) + graphic + order among that object's plots; match it to the previous update (same object, graphic and order; else same object and order for a new animation frame). At publish show it 1/P of the way from its old place, P = the frames the last update took, counted on every interrupt; the ISR moves it on 1/P each frame (8.8 fixed point). Do not glide moves over a few cells (respawns, teleports), flashing figures (colour override: they pair with effects sharing the object; optimise.flash-palette-offset) or figures first seen this update. Smoothness needs an even update rhythm: hold updates at a fixed frame count (play pace; title 4 frames for 16 px moves).
+Use when figures are hardware sprites whose positions change in coarse steps (8 px per 3-9 frames) and the owner wants smooth movement; game logic, collisions and timing stay original. Tag each plot with its object (IY or table slot) + graphic + order among that object's plots; match it to the previous update (same object, graphic and order; else same object and order for a new animation frame). At publish show it 1/P of the way from its old place, P = the frames the last update took, counted on every interrupt; the ISR moves it on 1/P each frame (8.8 fixed point). Do not glide moves over a few cells (respawns, teleports), flashing figures (colour override: they pair with effects sharing the object; optimise.flash-palette-offset) or figures first seen this update. Smoothness needs an even update rhythm: hold updates at a fixed frame count (play pace; title 4 frames for 16 px moves). A pass that always lasts two frames needs no ISR: half way at the copy, in place after the second HALT (alter_ego).
 
 **Assumptions.** Each plot can be tied to a game object (IY or a table slot) and the update length can be counted on every interrupt.
 

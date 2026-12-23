@@ -1,0 +1,30 @@
+{
+ "id": "lesson.rewrite-tape-blocks-the-player-lacks",
+ "kind": "method",
+ "claim": "A tape block the simulated load cannot play (TZX 0x19 generalised data, 0x18 CSW) is not a dead end: written out again as pulse and pure data blocks it plays the same edges, and the data bytes stay readable.",
+ "limit": "Uneven bits become bare pulses (no bytes to read). A CSW is trusted as data only where every ROM block's checksum is right.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "28 tapes with such blocks, none played to the end before: 25 now reach a running game; Impossible Mission's four and Dan Dare II's five big blocks are byte-identical to those of the same game's ordinary tapes.",
+   "shown_on": "simulator"
+  }
+ ],
+ "enforced_by": [
+  "nexclash.pulses.normal"
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "TZX",
+  "generalised",
+  "generalized",
+  "0x19",
+  "CSW",
+  "PZX",
+  "unsupported block",
+  "tape2snap"
+ ],
+ "review": "extracted",
+ "as_of": "1.2.0"
+}

@@ -80,6 +80,8 @@ was read for ideas only and no code was copied.
 - https://table.specnext.dev - the Z80N opcode table.
 - https://github.com/zxdb/ZXDB and https://spectrumcomputing.co.uk - ZXDB (data under the ODbL 1.0) and Spectrum Computing: game ids, titles, publishers.
 - https://worldofspectrum.org - World of Spectrum: game information and titles.
+- https://maziac.github.io/currah_uspeech_tests (maziac) - the Currah uSpeech manual copy (allophone table, s$ and keys rules) used for the speech ROM-path model (docs/SPEECH.md).
+- World of Spectrum's Currah uSpeech feature - the unit's workspace (buffer at 0xFF51, pointer, flag byte).
 - https://github.com/jattree/nxc (Jon Attree) - the NXC loader and published patches that NexClash builds target; its early .nxc work was ported in (see games/*.md).
 
 ## Tools in use

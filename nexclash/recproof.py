@@ -194,19 +194,23 @@ def _flat(snap):
 
 
 def stored(mem, ref, addresses):
-    """The addresses an absolute store in the game's code writes (LD (nn),A / HL / BC / DE / SP / IX / IY). The store must stand
-    at the same place in both images: a trainer's own, in one of them, says nothing."""
+    """The addresses (flat) an absolute store in the game's code writes (LD (nn),A / HL / BC / DE / SP / IX / IY). The store must
+    stand at the same place in both images: a trainer's own, in one of them, says nothing. An address in a 128K bank takes a
+    store in that bank, or below 0xC000."""
     out = set()
-    for nn in addresses:
-        for base in (nn, nn - 1):
-            if not 0x4000 <= base < 0x10000:
+    for a in addresses:
+        bank = (a - 0xC000) // 0x4000 if a >= 0xC000 else None
+        cpu = a if bank is None else 0xC000 + (a - 0xC000) % 0x4000
+        for back in (0, 1):
+            if cpu - back < 0x4000:
                 continue
-            w, at = base.to_bytes(2, 'little'), mem.find(base.to_bytes(2, 'little'), 0x4002)
-            while at >= 0 and nn not in out:
+            w = (cpu - back).to_bytes(2, 'little')
+            at = mem.find(w, 0x4002)
+            while at >= 0 and a not in out:
                 p, p2 = mem[at - 1], mem[at - 2]
                 n = 1 if p == 0x32 else 2 if p == 0x22 or p2 == 0xED and p in STORES_ED else 0
-                if n > nn - base and mem[at - 2:at + 2] == ref[at - 2:at + 2]:
-                    out.add(nn)
+                if n > back and mem[at - 2:at + 2] == ref[at - 2:at + 2] and (at < 0xC000 or bank is None or (at - 0xC000) // 0x4000 == bank):
+                    out.add(a)
                 at = mem.find(w, at + 1)
     return out
 
@@ -430,6 +434,10 @@ def selfcheck():
         t1 = a[:0xB900] + bytes.fromhex('af320091') + a[0xB904:]                  # a trainer's own store, in one image only
         if stored(a, b, [0x8002, 0x9100]) != {0x8002} or stored(t1, b, [0x9100]) or stored(t1, t1, [0x9100]) != {0x9100}:
             bad.append('recproof: the absolute stores are read wrong')
+        b4 = bytearray(0xC000 + 8 * 0x4000)                            # LD (0xC018),HL in bank 4 writes bank 4's, not bank 3's
+        b4[0x1D0D0:0x1D0D3] = bytes.fromhex('2218c0')
+        if stored(bytes(b4), bytes(b4), [0x1C018, 0x1C019, 0x18018]) != {0x1C018, 0x1C019}:
+            bad.append('recproof: a store in a 128K bank is read wrong')
         rest, own = code_diff(g['cheat'], g['rzx_cheat'], g['fresh'], *ran)
         if [x[0] for x in rest] != [0x9100] or len(own) != 44:
             bad.append('recproof: a POKE in code the game never writes was not caught: %r' % rest[:4])

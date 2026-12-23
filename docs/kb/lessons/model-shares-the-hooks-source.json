@@ -8,6 +8,11 @@
    "game": "games/fairlight.md",
    "text": "The animate flag read IX at 0xED44 (the overlap loop's last record, not the region's owner) in both hook and model: the replay passed, OverSpec showed no sprites in play; the flag now comes from the region owner.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/brian_bloodaxe.md",
+   "text": "Model and build took a mirrored picture from the same number-to-graphic table; the game mirrors the steps in the opposite order, so figures walking left were doubled while 146,092 frames passed. Pictures of the verify's state showed it; the model now reads the plotter's own pointer.",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

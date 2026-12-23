@@ -1,0 +1,183 @@
+{
+ "name": "turmoil",
+ "game": "Turmoil (48K)",
+ "doc": "turmoil.md",
+ "engine": "turmoil",
+ "reference": "turmoil",
+ "inputs": {
+  "snapshot": {
+   "name": "turmoil.z80",
+   "md5": "fbe33905aaea8b836f463dd456dac8dd",
+   "path": "turmoil/turmoil.z80",
+   "note": "the recording's start state (the title); 123 of the 154 chunks of the file to process are in it"
+  },
+  "recordings": [
+   {
+    "name": "turmoil.rzx",
+    "md5": "d20cf4504f767e66d8a45a9ad9544ab3",
+    "path": "turmoil/turmoil.rzx",
+    "role": "verify: a long play by a person (183,380 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "turmoil"
+ ],
+ "own_modules": [
+  "turmoil"
+ ],
+ "data": [
+  "asm/turmoil_hooks.asm",
+  "docs/profiles/turmoil.json",
+  "docs/sites/turmoil.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "turmoil.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto: the replay with registers, memory, the original's picture and the sprites at every hook run; made-up records with every picture at the edges; an interrupt inside the hooks; the recording replayed on the whole patched game, memory and picture compared at every pass"
+ },
+ "outputs": {
+  "plain": {
+   "file": "turmoil.nex",
+   "md5": "caf85ddb25a5d16d8ffbf78f5c265ad4"
+  },
+  "sprites": {
+   "file": "turmoil_sprites.nex",
+   "md5": "efc2acfbd43ae886abf4101ae2cf194c"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Turmoil (48K)",
+  "engine_col": "turmoil (turmoil.md)",
+  "build": "turmoil_sprites.nex (player, Arabs, can, drops and oil as sprites over the unchanged platforms and car)",
+  "software": "Verified against the recording and as a whole patched game",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:turmoil"
+ ],
+ "techniques": [
+  {
+   "application": "turmoil.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "sprites set at each of the eight draws; the plotters' copies store nothing",
+   "phases": []
+  },
+  {
+   "application": "turmoil.rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "the 48K ROM with the plotter copies in its unused bytes",
+   "phases": []
+  },
+  {
+   "application": "turmoil.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail in the printer buffer, put back before the game starts",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/turmoil.md"
+   ],
+   "coverage": "467 and 440 passes from equal state, every draw's time over 5,000 frames",
+   "result": "1.001: the plotter copies leave out rows and wait, so the hooks' time is paid back"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/turmoil.md"
+   ],
+   "coverage": "every reader of the screen",
+   "result": "every test reads the character map or the records, none the screen"
+  },
+  "decision": "sprites over the unchanged screen, set where the game draws",
+  "next_experiment": "hardware: figures, the right edge, a new level"
+ },
+ "built_from": {
+  "sources": "84af7084c91e3664",
+  "outputs": {
+   "sprites": "efc2acfbd43ae886abf4101ae2cf194c"
+  }
+ },
+ "results": [
+  {
+   "application": "turmoil.figures",
+   "check": "the sprite layer against the live pictures and the original's screen at every draw",
+   "scope": "the recording and made-up records with every picture",
+   "evidence": "games/turmoil.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "efc2acfb"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "efc2acfbd43ae886abf4101ae2cf194c",
+   "date": "2026-12-23",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 2 figure(s) the original never shows in the same place and pose (frame 313 (build frame 312): 1 open pixel(s) at (201, 135))",
+    "player-colour": "4 of 16 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"platforms, ladders, rope, car, cans on the floor, HUD and text stay on the ULA\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`",
+    "figure-holes-see-through": "look item h: the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 313 (build frame 312) at (49, 135))"
+   },
+   "look_open": {
+    "c": "holes in 2 figure(s) the original never shows in the same place and pose (frame 313 (build frame 312): 1 open pixel(s) at (201, 135))",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 134, (132, 121): look there)",
+    "g": "items the notes keep on the ULA (\"platforms, ladders, rope, car, cans on the floor, HUD and text stay on the ULA\"), where they have the game's attribute squares",
+    "h": "the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 313 (build frame 312) at (49, 135))"
+   },
+   "pace": 1.0007,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "efc2acfbd43ae886abf4101ae2cf194c",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

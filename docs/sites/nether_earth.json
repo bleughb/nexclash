@@ -1,0 +1,30 @@
+{
+ "game": "nether_earth",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {"name": "plotter.entry", "addr": "0xCF2D", "bytes": "4fcb037b82d6186f", "mask": "ffffffffffffffff", "note": "the one graphic plotter: A graphic, D/E map position, (local.plot.height + 4) height; masked store into the map buffer, bottom-up; the figure hooks call it with plotter.write turned into a load"},
+  {"name": "plotter.write", "addr": "0xCFBF", "bytes": "12231310f7", "mask": "ffffffffff", "note": "the plotter's store LD (DE),A / INC HL / INC DE / DJNZ; a figure hook makes it LD A,(DE) (same timing) while the figure is plotted"},
+  {"name": "local.plot.height", "addr": "0xCF3B", "bytes": "c66493d60067", "mask": "ffffffff00ff", "note": "ADD A,100 / SUB E / SUB n: n (operand at +4) is the self-modified height offset of the next plot"},
+  {"name": "gfx.table", "addr": "0xD6E8", "kind": "data", "bytes": "3a8e2c8f1e90b090", "mask": "ffffffffffffffff", "note": "graphic table: word per (graphic * 2 + half-byte shift) -> height, width in bytes, then rows of mask/graphic byte pairs, bottom row first"},
+  {"name": "local.fig.origin", "addr": "0xCCE5", "bytes": "cd2dcf2a", "mask": "ffffffff", "note": "CALL plotter: graphic 1 at the view origin; patched CALL e_fig1"},
+  {"name": "local.fig.cell", "addr": "0xCD8A", "bytes": "cd2dcfd1", "mask": "ffffffff", "note": "CALL plotter: graphic 0 for a map cell with bit 7; patched CALL e_fig2"},
+  {"name": "local.fig.robot", "addr": "0xCF19", "bytes": "cd2dcff1", "mask": "ffffffff", "note": "CALL plotter: one robot part (graphic 22 + part); patched CALL e_fig3"},
+  {"name": "local.fig.shot", "addr": "0xCE50", "bytes": "cd2dcfd1", "mask": "ffffffff", "note": "CALL plotter: shots and explosions from the 0xFF01 table; patched CALL e_fig4"},
+  {"name": "local.fig.object", "addr": "0xCEE2", "bytes": "cd2dcfd1", "mask": "ffffffff", "note": "CALL plotter: graphic 43 + C for the 5 entries at 0xD7D3; never reached in the recording: not patched (not covered)"},
+  {"name": "local.scenery.call", "addr": "0xCD28", "bytes": "cd2dcff1", "mask": "ffffffff", "note": "CALL plotter: the scenery tile of a map cell; stays on the ULA, not patched"},
+  {"name": "local.view.draw", "addr": "0xCCBD", "bytes": "cdd7cfcdc6cc", "mask": "ffffffffffff", "note": "the map view redraw: clear the buffer, plot the cells, then local.view.copyjump"},
+  {"name": "local.view.copyjump", "addr": "0xCCC3", "bytes": "c371d021", "mask": "ffffffff", "note": "JP copier.entry at the end of the map view redraw; patched JP e_commit (copy, then the new sprites shown)"},
+  {"name": "copier.entry", "addr": "0xD071", "bytes": "21005b1121400e14", "mask": "ffffffffffffffff", "note": "copies the 20 x 160 buffer to the screen window at 0x4021 (LDI rows)"},
+  {"name": "local.screen_cls", "addr": "0xD0B9", "bytes": "afd3fe210040", "mask": "ffffffffffff", "note": "the whole-screen clear (XOR A / OUT (254),A / LD HL,0x4000 ... LDIR) before every other screen (factory menu 0xC865, 0xC100, 0xC34A) and before the map screen (0xD0CA); patched JP e_cls (sprites off)"},
+  {"name": "screen.clear", "addr": "0xCFFE", "bytes": "ed7308fd3180", "mask": "ffffffffffff", "note": "the buffer clear (PUSH fill) at the start of each map view redraw"},
+  {"name": "local.text.printer", "addr": "0xD42D", "bytes": "d9e17e23e5b7", "mask": "ffffffffffff", "note": "inline-string text printer; stays on the ULA"},
+  {"name": "local.radar.copier", "addr": "0xD59E", "bytes": "c5061011c650", "mask": "ffffffffffff", "note": "radar copy from its 0xD800 buffer to the screen; stays on the ULA"},
+  {"name": "attr.writer", "addr": "0xD5BD", "bytes": "06107123", "mask": "ffffffff", "note": "radar attributes; stays on the ULA"},
+  {"name": "irq.handler", "addr": "0xC4FD", "bytes": "f50dccdbc5d9", "mask": "ffffffffffff", "note": "IM 2 handler: DEC C / EXX / DEC C / DEC B music counters in the main and alternate registers (hooks run DI)"},
+  {"name": "irq.vector", "addr": "0xFEFB", "kind": "data", "bytes": "fdfdfdfdfd", "mask": "ffffffffff", "note": "the IM 2 vector table end: the vector bytes (I = 0xFE) at +4 and +5, never written by the build"},
+  {"name": "buffer.base", "kind": "value", "value": "0x5B00", "note": "the map view back buffer, 20 bytes x 160 rows"},
+  {"name": "start.tail", "kind": "value", "value": "0x5C00", "note": "the start-up tail: map buffer row 12, cleared by screen.clear at every redraw (build report: never read before written)"}
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "id": "lesson.front-scenery-redrawn-over-figures",
+ "kind": "method",
+ "claim": "When a game draws scenery again over a figure behind it, note each such draw with the number of figures drawn so far and cut the scenery's masked shape out of those figures' sprites.",
+ "limit": "One game; the front piece must be part of the room picture already, so the clean copy shows it.",
+ "evidence": [
+  {
+   "game": "games/dustin.md",
+   "text": "After each figure 0x8A77 tests the room's list and 0x8B22 draws the piece in front again; the hook notes number, place and figure count, and the copy hook cuts the tiles. 2,396 draws of the recording and 24 random crowds: sprite pixels equal to an independent model of the draw order.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "card": "detect.behind-scenery",
+ "words": [
+  "front scenery",
+  "depth",
+  "behind",
+  "cut out",
+  "sprite mask",
+  "redraw",
+  "draw order"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}

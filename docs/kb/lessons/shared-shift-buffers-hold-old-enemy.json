@@ -1,0 +1,27 @@
+{
+ "id": "lesson.shared-shift-buffers-hold-old-enemy",
+ "kind": "pitfall",
+ "claim": "Pre-shifted pictures can live in buffers the game fills during play and shares between enemy kinds, so a cut from the start state is noise; make the shifted poses from the unshifted ones and compare with the game's draws.",
+ "evidence": [
+  {
+   "game": "games/marauder.md",
+   "text": "Battlecar Marauder: 15 buffers at 0xF400 are filled as a level brings new enemies; 51 of 145 pictures are made at build time from the unshifted pose and checked against the game's own draws in the replay.",
+   "shown_on": "simulator",
+   "quote": "the buffers are filled during play and shared between enemy kinds"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "facts": {},
+ "words": [
+  "pre-shift",
+  "buffer",
+  "graphics",
+  "build time",
+  "enemy",
+  "noise",
+  "shifted picture"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.7"
+}

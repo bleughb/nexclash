@@ -1,0 +1,34 @@
+{
+ "id": "lesson.sprite-cells-shared-by-colour-run",
+ "kind": "method",
+ "claim": "When figures built of many parts overflow the sprites, draw each run of same-colour figures into one grid of 16 x 16 cells (later pixels over earlier, see-through keeps what is under) and make each used cell one sprite.",
+ "limit": "One palette offset a sprite: a colour change closes the run. Measure the whole recording's peak first (here 59 cells a redraw). Give the cells a whole half's room (64 x 128 bytes, one 8K page): 52 lost pixels.",
+ "evidence": [
+  {
+   "game": "games/nether_earth.md",
+   "text": "One 16 x 16 sprite per figure part overflowed the 64-sprite half (up to 148 a redraw); cells shared by runs of same-colour figures peaked at 59 a frame over the whole recording (IDENTICAL), and the pace rose to 1.00.",
+   "quote": "one cell grid per run of same-colour figures, later pixels over earlier",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "draw": "back-buffer"
+ },
+ "card": "patch.scratch-redirect",
+ "words": [
+  "sprite reuse",
+  "sprite overflow",
+  "64 sprites",
+  "cells",
+  "composite",
+  "robot parts",
+  "scratch page"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B3"
+ ]
+}

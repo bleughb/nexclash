@@ -1,0 +1,27 @@
+{
+ "id": "lesson.picture-is-the-one-last-shifted",
+ "kind": "pitfall",
+ "claim": "Where a game shifts a figure into a buffer after the draw, for the next update, the object record can already name the next picture; take the picture number as it was when the buffer was filled.",
+ "evidence": [
+  {
+   "game": "games/marauder.md",
+   "text": "Battlecar Marauder: the car (0x8A64) and the missile (0x9470) are shifted after the view for the next one; the hook reads the heading of the buffer (0xFA30) and keeps a copy of the missiles' directions at each update's end.",
+   "shown_on": "simulator",
+   "quote": "the record can already hold the next picture"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "facts": {},
+ "words": [
+  "pre-shift",
+  "buffer",
+  "picture number",
+  "object record",
+  "next frame",
+  "stale picture",
+  "heading"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.7"
+}

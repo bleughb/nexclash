@@ -19,7 +19,7 @@ Copyright (C) 2026 the nexclash contributors. GPL-3.0-or-later (see LICENSE).
   python nexclash.py convert GAME.z80 [--rzx R]         plain .nex only (tail placement checked)
   python nexclash.py verify GAME.z80 --rzx R            differential test of the patched build
   python nexclash.py recolour GAME_sprites.nex PAINTED.png   painted colour sheet -> GAME_sprites_painted.nex
-  python nexclash.py load FILE [-o GAME.z80]            another file type (.sp .slt .rzx, a tape, a .zip; a snapshot made on a
+  python nexclash.py load FILE [-o GAME.z80]            another file type (.sp .slt .rzx, a tape, a disk, a .zip; a snapshot made on a
                                                         +2A / +3 / Pentagon): the start state in it, or why not
   python nexclash.py rzx info FILE | rzx merge A B -o C | rzx strip A -o B
 Analysis (any game; PLAYBOOK 0b / 3 / 3b):
