@@ -138,21 +138,21 @@
    "note": "the same, (IX+1): CALL e_rd1"
   },
   {
-   "name": "local.read.middle_only",
+   "name": "local.read.only_middle",
    "addr": "0xCC04",
    "bytes": "dd7e01e640",
    "mask": "ffffffffff",
    "note": "the same, (IX+1)"
   },
   {
-   "name": "local.read.left_even",
+   "name": "local.read.even_left",
    "addr": "0xCC11",
    "bytes": "dd7e00e640",
    "mask": "ffffffffff",
    "note": "the same, (IX+0)"
   },
   {
-   "name": "local.read.right_even",
+   "name": "local.read.even_right",
    "addr": "0xCC1C",
    "bytes": "dd7e01e640",
    "mask": "ffffffffff",
@@ -424,7 +424,7 @@
    "note": "the rocket on the ground, 6 x 2 cells"
   },
   {
-   "name": "local.gfx.rocket.air",
+   "name": "local.gfx.flying_rocket",
    "addr": "0x7B6C",
    "kind": "data",
    "bytes": "00000000000101010000000000808080",

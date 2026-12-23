@@ -58,8 +58,8 @@ JP = {PLOT: 'e_plot', ARROW: 'e_arrow', BOX: 'e_box', S('local.map.copy'): 'e_at
       S('local.sign.entry'): 'e_sign', S('local.cycle.entry'): 'e_cycle', S('local.walls.flash'): 'e_walls',
       S('local.print.entry'): 'e_print'}
 WIPES = tuple(S('local.wipe.' + n) for n in ('top', 'middle', 'bottom'))
-READS = {S('local.read.left'): 'e_rd0', S('local.read.left_even'): 'e_rd0', S('local.read.middle'): 'e_rd1',
-         S('local.read.middle_only'): 'e_rd1', S('local.read.right_even'): 'e_rd1', S('local.read.right'): 'e_rd2',
+READS = {S('local.read.left'): 'e_rd0', S('local.read.even_left'): 'e_rd0', S('local.read.middle'): 'e_rd1',
+         S('local.read.only_middle'): 'e_rd1', S('local.read.even_right'): 'e_rd1', S('local.read.right'): 'e_rd2',
          S('local.read.side'): 'e_rdhl'}
 NOPS = tuple(S('local.plot.end_' + n) for n in ('draw', 'erase', 'fixed'))
 JOY = S('local.joystick.port')
@@ -112,7 +112,7 @@ def pictures(peek):
                     out[g + w * h * 8 * (f + 4 * d), h, w] = (0, True)
     for name, n, h, w, colour in (('local.gfx.player', 18, 2, 2, PLAYER | WHITE), ('local.gfx.astronaut', 18, 2, 2, PLAYER | WHITE),
                                   ('local.gfx.helicopter', 1, 3, 5, CYAN), ('local.gfx.rotor', 5, 1, 4, CYAN), ('local.gfx.tail', 5, 2, 1, CYAN),
-                                  ('local.gfx.rocket', 1, 6, 2, WHITE), ('local.gfx.rocket.air', 1, 5, 2, WHITE), ('local.gfx.flame', 4, 1, 2, WHITE),
+                                  ('local.gfx.rocket', 1, 6, 2, WHITE), ('local.gfx.flying_rocket', 1, 5, 2, WHITE), ('local.gfx.flame', 4, 1, 2, WHITE),
                                   ('local.gfx.hand', 3, 2, 2, WHITE), ('local.gfx.ball', 3, 2, 2, WHITE), ('local.gfx.arrow', 1, 1, 2, WHITE)):
         for k in range(n):
             out[S(name) + 8 * h * w * k, h, w] = (colour, True)
@@ -825,8 +825,8 @@ def unit_tests(patch, states):
              ('local.fill.entry', {**cell, 0: 0x47, 2: 4, 3: 8}, {}, ()), ('local.sign.entry', {0: 0x43}, {}, ()),
              ('local.cycle.entry', {}, {}, ()), ('local.map.copy', {}, {}, ()), ('local.walls.flash', {4: 0, 5: 32, 6: 0x5A, 7: 0x43}, {}, ()),
              ('local.print.entry', {4: 0x7E, 5: 0xF4}, corner, ())) + tuple((n, {6: 0x59, 7: 0x45, 8: 0x59, 9: 0x45}, {}, ()) for n in (
-                 'local.read.left', 'local.read.right', 'local.read.middle', 'local.read.middle_only', 'local.read.left_even',
-                 'local.read.right_even', 'local.read.side'))
+                 'local.read.left', 'local.read.right', 'local.read.middle', 'local.read.only_middle', 'local.read.even_left',
+                 'local.read.even_right', 'local.read.side'))
     for name, regs, mem, st in small:
         for fresh in (0, 1):
             pair = Pair(patch, peek)
