@@ -1,0 +1,140 @@
+{
+ "name": "carlos_sainz",
+ "game": "Carlos Sainz: Campeonato del Mundo de Rallies (48K)",
+ "doc": "carlos_sainz.md",
+ "engine": "carlos_sainz",
+ "reference": "carlos_sainz",
+ "inputs": {
+  "snapshot": {
+   "name": "carlos_sainz.z80",
+   "md5": "2f4da0f8dc794e188a9e08352b263c73",
+   "path": "carlos_sainz/carlos_sainz.z80",
+   "note": "the run's snapshot: the main menu, before play"
+  },
+  "recordings": [
+   {
+    "name": "carlos_sainz.rzx",
+    "md5": "d6b629cee4c43e97dac205dbf7c4ef87",
+    "path": "carlos_sainz/carlos_sainz.rzx",
+    "role": "verify: a person's play (749,610 frames, 84 stages, from its own start snapshot; the first pass of the drive loop at frame 1455)"
+   }
+  ]
+ },
+ "modules": [
+  "carlos_sainz"
+ ],
+ "own_modules": [
+  "carlos_sainz"
+ ],
+ "data": [
+  "asm/carlos_sainz_hooks.asm",
+  "docs/profiles/carlos_sainz.json",
+  "docs/sites/carlos_sainz.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "carlos_sainz.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 600,
+  "note": "auto: at every hook site the original against the patched code (registers incl. R, interrupts, RAM outside the dead stack and the road window, ports, MMU, speed); every view the engine shows against the original's drawing rules at that camera, the last view of each pass against the original's own back buffer; every copy against the video beam; made-up passes, copies and stops; the whole build played beside the original; 5 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "carlos_sainz.nex",
+   "md5": "a20e88301e0339c1c9e1d349e77dc3e5"
+  },
+  "sprites": {
+   "file": "carlos_sainz_sprites.nex",
+   "md5": "db852abf0b55c80c69b22419d920694a"
+  },
+  "original": {
+   "file": "carlos_sainz_original.nex",
+   "md5": "e4d9386e22aa7ec09c15184696d1ecec"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Carlos Sainz: Campeonato del Mundo de Rallies (48K)",
+  "engine_col": "carlos_sainz (carlos_sainz.md)",
+  "build": "carlos_sainz_sprites.nex (a new road view every frame at the original's pace; no sprites: the game has no clash)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:carlos_sainz"
+ ],
+ "techniques": [
+  {
+   "application": "carlos_sainz.views",
+   "id": "patch.inbetween-views",
+   "revision": 2,
+   "target": "the views between two passes, drawn in the interrupt",
+   "phases": []
+  },
+  {
+   "application": "carlos_sainz.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "each pass at 28 MHz, then a wait for the original's time",
+   "phases": []
+  },
+  {
+   "application": "carlos_sainz.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R as the original's after every hook",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/carlos_sainz.md#pacing-measurement"
+   ],
+   "coverage": "1,500 updates in the emulator, the simulator's play case",
+   "result": "within 2 percent of the original, the fastest third equal"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/carlos_sainz.md#dependency-investigation"
+   ],
+   "coverage": "the whole recording",
+   "result": "nothing reads the back buffer but the game's own drawing and copy"
+  },
+  "decision": "no sprites; the road drawn again every frame",
+  "next_experiment": "hardware: smooth road, no tearing, the original's speed"
+ },
+ "built_from": {
+  "sources": "c8aecaf770c9eba2",
+  "outputs": {
+   "sprites": "db852abf0b55c80c69b22419d920694a",
+   "original": "e4d9386e22aa7ec09c15184696d1ecec"
+  }
+ },
+ "results": [
+  {
+   "application": "carlos_sainz.views",
+   "check": "every view shown against the original's drawing rules, the last view of each pass against the original's own buffer",
+   "scope": "the recording",
+   "evidence": "games/carlos_sainz.md#results",
+   "status": "pass",
+   "build": "db852abf"
+  }
+ ]
+}

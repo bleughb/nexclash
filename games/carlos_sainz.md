@@ -1,5 +1,7 @@
 # Carlos Sainz - Campeonato del Mundo de Rallies (48K, top-down rally driving over a scrolling isometric map)
 
+Techniques: `patch.inbetween-views`, `patch.pace-limiter`, `patch.preserve-r`
+
 ## Next session
 Stage: B1 (the build). Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256 1b87368c42b9, 16006 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
 

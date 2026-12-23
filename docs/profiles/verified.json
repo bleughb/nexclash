@@ -1733,6 +1733,32 @@
     }
    ]
   },
+  "2f4da0f8dc794e188a9e08352b263c73": {
+   "game": "Carlos Sainz: Campeonato del Mundo de Rallies (48K)",
+   "doc": "carlos_sainz.md",
+   "nex": {
+    "plain": "a20e88301e0339c1c9e1d349e77dc3e5",
+    "sprites": "db852abf0b55c80c69b22419d920694a",
+    "original": "e4d9386e22aa7ec09c15184696d1ecec"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "carlos_sainz",
+     "game": "Carlos Sainz: Campeonato del Mundo de Rallies (48K)",
+     "doc": "carlos_sainz.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a20e88301e0339c1c9e1d349e77dc3e5",
+      "sprites": "db852abf0b55c80c69b22419d920694a",
+      "original": "e4d9386e22aa7ec09c15184696d1ecec"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "00ee637a4f63ffe61fc3503de42d7822": {
    "game": "Cauldron",
    "doc": "cauldron.md",
