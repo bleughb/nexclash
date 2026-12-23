@@ -675,6 +675,8 @@ def common(patch, f, so, sp, nm, ns, speed, sp0, dead=()):
         f.append(('registers differ', diff, [ro[k] for k in diff], [rp[k] for k in diff]))
     if nm.at != 0xFF or nm.over or nm.bad:
         f.append(('a page left mapped, written or a stray MMU write', nm.at, nm.over, nm.bad))
+    if nm.at == 0xFF and bytes(sp.memory[0:hwaddr.SCREEN]) != bytes(nm.alt):
+        f.append('a hook wrote into the alternate ROM: lost on the machine')
     if nm.palw:
         f.append('a sprite colour changed in play')
     if ns.nr[7] != speed:
