@@ -50,7 +50,7 @@ scenery_map = scenerypaint.ula_map
 PLOT, PLOTC = S('plotter.entry'), S('local.plotter.creature')
 LISTP, LISTC = S('local.player.list.head'), S('local.creature.list.head')
 CALLS = {S('local.call.' + n): ('e_draw', PLOT) for n in (
-    'object', 'pick_nine', 'pick_eight', 'mine_shot', 'mine_hit', 'bomb_hit', 'death', 'puff', 'piece_taken', 'object_moved', 'pointer')}
+    'room_object', 'pick_nine', 'pick_eight', 'mine_shot', 'mine_hit', 'bomb_hit', 'death', 'puff', 'piece_taken', 'object_moved', 'pointer')}
 CALLS.update({S('local.call.' + n): ('e_drawc', PLOTC) for n in ('drop_off', 'drop_on')})
 PIECE = S('local.call.piece_panel')
 STORES = [S('local.store.' + n) for n in ('player_cell', 'player_right', 'player_middle', 'player_left',
@@ -59,7 +59,7 @@ CELLS = [S('local.object.cells_top'), S('local.object.cells_bottom')]
 ROOM, ENDING, TITLE, WIPE = S('local.room.clear'), S('local.ending.clear'), S('local.title.clear'), S('local.wipe.step')
 JOY = S('local.joystick.port')
 JUMPS = {LISTP: ('e_listp', S('local.player.list.loop')), LISTC: ('e_listc', S('local.creature.list.loop')),
-         ROOM: ('e_room', S('local.room.clear_on')), ENDING: ('e_ending', ENDING + 3), TITLE: ('e_title', TITLE + 3),
+         ROOM: ('e_room', S('local.room.goes_on')), ENDING: ('e_ending', ENDING + 3), TITLE: ('e_title', TITLE + 3),
          WIPE: ('e_wipe', WIPE + 3)}                    # site: (hook, where both versions meet again)
 HIDES = (ROOM, ENDING, TITLE)
 INTERIORS = tuple(a + k for a in list(JUMPS) + list(CALLS) + [PIECE] for k in (1, 2))
@@ -296,7 +296,7 @@ def _rw():
     return _rw_simulator()
 
 
-def _run(sim, stop, sp=None, limit=60000):
+def _run(sim, stop, sp=None, limit=70000):
     """To PC = stop (at stack sp); a HALT ends at once, as if its interrupt had come. -> False at the limit."""
     R, ops, mem = sim.registers, sim.opcodes, sim.memory
     for _ in range(limit):
@@ -361,7 +361,7 @@ class Machine:
         nm = self.nm = _model()(Simulator(mem, {}), speed=0)
         sim = Simulator(mem, {'SP': STUB_SP, 'PC': SETUP_ORG})
         self.bind(sim)
-        win = S('local.room.clear_map') + PAGE          # slot 5, the pattern pages' window
+        win = S('local.room.cells') + PAGE          # slot 5, the pattern pages' window
         old = nm.nextreg
 
         def paged(reg, v):
@@ -469,7 +469,7 @@ def list_of(get, ix):
     return out
 
 
-def _both(m, get, R, stop, slot, sp=None, limit=60000):
+def _both(m, get, R, stop, slot, sp=None, limit=70000):
     """(original, patched) simulators run from the same state to stop. -> (so, sp, problems)"""
     from . import simpool
     so = simpool.machine(_rw(), _Ov(get, m.rom), list(R), slot=ENGINE + slot + 'o')

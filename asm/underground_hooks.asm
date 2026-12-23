@@ -94,7 +94,7 @@ h_leave:
         ret
 
 e_listp:
-        ld (SITE_LOCAL_PLAYER_LIST_HEAD_PTR),ix
+        ld (SITE_LOCAL_PLAYER_LIST_NEXT_PTR),ix
         halt
         ENTER
         call h_list
@@ -102,7 +102,7 @@ e_listp:
         jp SITE_LOCAL_PLAYER_LIST_LOOP
 
 e_listc:
-        ld (SITE_LOCAL_CREATURE_LIST_HEAD_PTR),ix
+        ld (SITE_LOCAL_CREATURE_LIST_NEXT_PTR),ix
         halt
         ENTER
         call h_list
@@ -177,8 +177,8 @@ e_room: ENTER
         call h_clear
         LEAVE D_ROOM
         push hl
-        ld hl,SITE_LOCAL_ROOM_CLEAR_MAP
-        jp SITE_LOCAL_ROOM_CLEAR_ON
+        ld hl,SITE_LOCAL_ROOM_CELLS
+        jp SITE_LOCAL_ROOM_GOES_ON
 
 e_ending:
         ENTER
@@ -479,7 +479,7 @@ h_switch:
         ret
 
 ; ---- the beam: HL = its line, 0-311. A, B, C lost
-h_line: ld bc,0x243B
+h_line: ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x1F
         out (c),a
         inc b

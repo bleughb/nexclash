@@ -47,7 +47,7 @@
    "note": "the same loop for the creatures"
   },
   {
-   "name": "local.call.object",
+   "name": "local.call.room_object",
    "addr": "0xCE45",
    "bytes": "cd64d9c1",
    "mask": "ffffffff",
@@ -222,7 +222,7 @@
    "note": "a new room: map, colours and pixels of the play area emptied; patched: JP e_room"
   },
   {
-   "name": "local.room.clear_on",
+   "name": "local.room.goes_on",
    "addr": "0xFB30",
    "bytes": "11018001ff01",
    "mask": "ffffffffffff",
@@ -281,19 +281,19 @@
    "kind": "data"
   },
   {
-   "name": "local.player.list.head_ptr",
+   "name": "local.player.list.next_ptr",
    "kind": "value",
    "value": "0xD93C",
    "note": "the word where the list builder writes the player list's next entry"
   },
   {
-   "name": "local.creature.list.head_ptr",
+   "name": "local.creature.list.next_ptr",
    "kind": "value",
    "value": "0xEA6B",
    "note": "the same for the creatures"
   },
   {
-   "name": "local.room.clear_map",
+   "name": "local.room.cells",
    "kind": "value",
    "value": "0x8000",
    "note": "the map of cells the rules read, emptied for a new room"
