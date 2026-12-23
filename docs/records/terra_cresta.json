@@ -127,8 +127,8 @@
  },
  "mark": {
   "mark": "beta",
-  "version": "1.1",
-  "date": "2026-12-22",
+  "version": "1.2",
+  "date": "2026-12-23",
   "by": "stage B2",
   "evidence": {
    "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
@@ -141,22 +141,22 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "3cb2d20af554432eaf134aa43793c44a",
-   "date": "2026-12-22",
+   "build": "32f9e3debf3266110ce4562c0d83555c",
+   "date": "2026-12-23",
    "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 253, (168, 143): look there)",
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 283, (168, 143): look there)",
     "player-colour": "6 of 6 figures shown have it (dark white, the default), not confirmed as the player: look",
     "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"the view copy, ground objects , the side bar , HUD and text stay on the ULA\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`",
     "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (6 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures",
     "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
    },
    "look_open": {
-    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 253, (168, 143): look there)",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 283, (168, 143): look there)",
     "g": "items the notes keep on the ULA (\"the view copy, ground objects , the side bar , HUD and text stay on the ULA\"), where they have the game's attribute squares: c",
     "h": "no figure of the original could be told from its scenery at any moment (6 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
    },
-   "pace": 0.9999,
-   "b2": "2026-12-22"
+   "pace": 1.0,
+   "b2": "2026-12-23"
   },
   "history": [
    {
@@ -187,7 +187,13 @@
     "version": "1.2",
     "date": null,
     "build": "32f9e3debf3266110ce4562c0d83555c",
-    "note": "the WINGER READY text and the figures at the view's top no longer late for the beam (all images built before the first life, sprites written before the beam comes to them); the exploding ship and the flying ship have images of their own; the docked wings in their right shape"
+    "note": "the WINGER READY text and the figures at the view's top no longer late for the beam (all images built before the first life, sprites written before the beam comes to them); the exploding ship and the flying ship have images of their own; the docked wings in their right shape",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
    }
   ]
  }
