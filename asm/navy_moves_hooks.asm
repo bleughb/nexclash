@@ -26,7 +26,7 @@
 
 PAGE    EQU 24                  ; not-address: Next page of the hooks (slot 0 while one runs)
 PATPAGE EQU 25                  ; not-address: first Next page of the patterns (slot 1 while they are sent)
-WORKPAGE EQU 31                 ; not-address: the last of them: its second half is the work area of zone 1's window
+WORKPAGE EQU 33                 ; not-address: the last of them: its second half is the work area of zone 1's window
 SEA     EQU 0x3000              ; not-address: 20 lines x 32 bytes: the waves
 RINGS   EQU 0x3300              ; not-address: 4 x 180 bytes: the waves' black rings, by the engine
 SRCS    EQU 0x3600              ; not-address: 54 words: where each line of the lower six rows comes from, by the engine
@@ -206,6 +206,7 @@ V_SP    dw 0
 V_X     dw 0                    ; the figure's place, as sprite coordinates
 V_Y     db 0
 V_BUF   dw 0                    ; the next free byte in ATTRS
+V_PASS: db 0                    ; 0: the outlines behind, 1: the figures
 V_FREE  dw 0                    ; the next free place in SENT
 V_TOP   db 0                    ; the lines of the figure's tile that show
 V_END   db 0
@@ -583,6 +584,10 @@ figures: ld hl,ATTRS
         ld a,(f_notes)
         and 0x7F
         jp z,.end
+        xor a                   ; first the outlines that lie behind every part of a figure, then the figures
+.pass:  ld (V_PASS),a
+        ld a,(f_notes)
+        and 0x7F
         ld b,a
         ld iy,NOTES
 .one:   push bc
@@ -591,6 +596,9 @@ figures: ld hl,ATTRS
         ld de,8
         add iy,de
         djnz .one
+        ld a,(V_PASS)
+        xor 1                   ; not-address: a flag
+        jr nz,.pass
 .fr:    ld hl,(V_FREE)          ; a picture's patterns are this list's only
         ld a,l
         cp low SENT
@@ -662,6 +670,20 @@ figure: ld a,(iy+4)
         ld d,(hl)
         push de
         pop ix                  ; IX = the picture: palette offset, tiles, page, address (2), slot, height, then dx, dy, dx turned
+        ld a,(V_PASS)
+        or a
+        jr nz,.front
+        bit 7,(ix+6)            ; not-address: a flag: the same of its outline behind the parts follows
+        ret z
+        ld a,(ix+1)
+        ld e,a
+        add a,a
+        add a,e
+        add a,7                 ; not-address: the bytes before the tiles' places
+        ld e,a
+        ld d,0
+        add ix,de
+.front:
         ld a,(iy+4)
         and 0x80
         ld (V_MIRR),a
@@ -687,7 +709,9 @@ figure: ld a,(iy+4)
         add a,40                ; not-address: as above
         ld (V_Y),a
         ; does the game cut it at the top or the bottom inside the window?
-        ld d,(ix+6)             ; height, no more than 63
+        ld a,(ix+6)             ; height, no more than 63
+        and 0x7F                ; not-address: without the flag
+        ld d,a
         ld bc,(V_TOP)           ; C = top, B = end
         xor a
         ld (V_CUT),a
@@ -1097,9 +1121,9 @@ HTAB:   ds 2 * HSIZE,0          ; not-address: by a record's high byte: a list o
 HSIZE   EQU 36                  ; not-address: 0x75 to 0x98
         ORG 0x0E00              ; not-address
 NOTES:  ds 8 * FULL,0           ; not-address
-ATTRS:  ds 5 * MOST + 4 * MOST,0        ; not-address
+ATTRS:  ds 5 * MOST,0           ; not-address: 5 bytes a sprite, 4 for one that goes
         ds (-$) & 0xFF,0        ; not-address
-SENT:   ds 256,0                ; not-address: the pictures whose patterns this list sent: the address of their slot byte
+SENT:   ds 2 * FULL,0                ; not-address: the pictures whose patterns this list sent: the address of their slot byte
 INFO:                           ; the pictures: written by the engine from here to the page's end
         ORG 0x1FFF              ; not-address
         db 0

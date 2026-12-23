@@ -31,7 +31,7 @@ WIDTH, LINES = 32, 96                                # the buffer: bytes a line,
 PAGE, PAT0, SLOT = 24, 25, 0x2000                    # not-address: Next pages: hooks, patterns; a page's size
 NOISE = 0x0400                                       # not-address: the ROM bytes the interrupt handler reads for a noise
 FULL, MOST = 64, 100                                 # not-address: notes and patterns a half; sprites
-WORK = (31, 0x3000)                                  # not-address: the work area of zone 1's window: page, place at slot 1
+WORK = (33, 0x3000)                                  # not-address: the work area of zone 1's window: page, place at slot 1
 SEA, RINGS, SRCS, CONST = WORK[1], 0x3300, 0x3600, 0x3700        # not-address: as in the hooks
 TILE = 128                                           # not-address: bytes a 16 x 16 pattern of 4 bits a pixel
 INK, BLACK, WHITE, CYAN = 1, 2, 9, 7                 # colours inside a figure's palette group
@@ -60,6 +60,17 @@ RECOLOUR = dict(game=NAME, output='sprites', colours='docs/profiles/%s_colours.j
                      'nibbles index the 16 colours of the figure type\'s palette group.')
 scenery_map = scenerypaint.ula_map
 CMP = hooklib.CMP_R                                  # every register at the unit cases, R too
+
+
+# Figures the game puts together from several pictures. Their joints are where the game's own mask clears nothing (a flat edge at a byte's
+# end) or where the part is drawn without a mask (UNMASKED): an outline there would run through the figure.
+PARTS = {k: tuple(int(a, 16) for a in v.split()) for k, v in {
+    'boat and man': '7898 790A 797C 79EE 7A20 7A62 7A94 7AC6 7AF8', 'jet-ski and rider': '7CBE 7D20 7D3A 7D84',
+    'shark': '7E94 7E2E 7E50 7E72 7EC6 7EF8 7F2A 96F0', 'octopus': '8418 8626 8670 86A2 8462 8544 9634 9676 96FA 921E 9338 9452',
+    'crane': '82B8 82EA 832C 8336 8348', 'monster': '86EC 876E 87F0 8872 88F4 8976 89A8 89EA', 'small submarine': '8A4C 8A7E',
+    'diver and air': '815E 81B0 8202 9758', 'the end': '956C 95FE'}.items()}
+PART_OF = {a: k for k, v in PARTS.items() for a in v}
+UNMASKED = (0x86EC, 0x876E, 0x87F0, 0x8872, 0x88F4, 0x8976)     # the monster's heads and the left halves of its neck
 
 
 def is_navy_moves(snap):
@@ -174,6 +185,18 @@ def pixels(a, pic, outline=True, cmap=None):
     return {p: v for p, v in out.items() if v}
 
 
+def behind(a, pic):
+    """The black pixels of a part, outline and closed gaps, that go behind every part of its figure: all the game's own mask does not clear."""
+    if a not in PART_OF:
+        return set()
+    ink, (w, h, raw) = ink_of(pic), pic
+    gaps = closed(ink, w * 8, h)
+    edge = figoutline.outline(ink | gaps) | gaps
+    if a in UNMASKED:
+        return edge
+    return edge - {(x * 8 + k, y) for y, row in enumerate(ring(w, h, raw)) for x in range(-1, w + 1) for k in range(8) if not row[x + 1] >> (7 - k) & 1}
+
+
 def tiles(px):
     """A picture's 16 x 16 pieces: [(dx, dy, 128 bytes)]; dx even (the game's cuts and places are)."""
     out = []
@@ -194,17 +217,24 @@ def tiles(px):
 class Art:
     """Every picture's pieces, and the build's pages: the tables behind the hooks, the pattern pages."""
 
-    def __init__(self, pics, outline=True, cmap=None):
+    def __init__(self, pics, outline=True, cmap=None, layers=True):
         self.pics = pics
         self.px = {a: pixels(a, p, outline, cmap) for a, p in pics.items()}
+        self.back = {}                               # outlines in sprites behind the figures' (layers False: the fault this is for, for the tests)
+        for a in pics if outline and layers else ():
+            back = {p for p in behind(a, pics[a]) if self.px[a].get(p) == BLACK}
+            if back:
+                self.back[a] = tiles({p: BLACK for p in back})
+                self.px[a] = {p: v for p, v in self.px[a].items() if p not in back}
         self.tiles = {a: tiles(p) for a, p in self.px.items()}
         self.pages, self.at = [bytearray()], {}
         for a in sorted(pics):
-            data = b''.join(t[2] for t in self.tiles[a])
-            if len(self.pages[-1]) + len(data) > SLOT:
-                self.pages.append(bytearray())
-            self.at[a] = (PAT0 + len(self.pages) - 1, SLOT + len(self.pages[-1]))
-            self.pages[-1] += data
+            for k, ts in ((a, self.tiles[a]), ((a, 'back'), self.back.get(a, ()))):
+                data = b''.join(t[2] for t in ts)
+                if len(self.pages[-1]) + len(data) > SLOT:
+                    self.pages.append(bytearray())
+                self.at[k] = (PAT0 + len(self.pages) - 1, SLOT + len(self.pages[-1]))
+                self.pages[-1] += data
         full = WORK[0] - PAT0 + 1
         if len(self.pages) > full or len(self.pages) == full and len(self.pages[-1]) > SEA - SLOT:
             raise ValueError('the patterns run into the work area')
@@ -237,9 +267,11 @@ class Art:
         info = {}
         for a in sorted(self.pics):
             w, h, _raw = self.pics[a]
-            ts, (pg, adr) = self.tiles[a], self.at[a]
-            rec = bytes((KIND_OF[a] << 4, len(ts), pg, adr & 255, adr >> 8, 0xFF, h))
-            rec += b''.join(bytes((dx & 255, dy & 255, (w * 8 - 16 - dx) & 255)) for dx, dy, _d in ts)
+            rec = b''
+            for ts, (pg, adr), more in ((self.tiles[a], self.at[a], a in self.back), (self.back.get(a, ()), self.at[a, 'back'], False)):
+                if ts or not rec:
+                    rec += bytes((KIND_OF[a] << 4, len(ts), pg, adr & 255, adr >> 8, 0xFF, h | more << 7))
+                    rec += b''.join(bytes((dx & 255, dy & 255, (w * 8 - 16 - dx) & 255)) for dx, dy, _d in ts)
             info[a] = at
             page[at:at + len(rec)] = rec
             at += len(rec)
@@ -556,12 +588,12 @@ class Twin:
 def expected(notes, art, see=False):
     """The sprites the original's own plotter calls ask for: [(x, y, group, turned round, pattern bytes)]."""
     out = []
-    for rec, x, line, turned, top, end in notes:
+    for places, (rec, x, line, turned, top, end) in [(art.back, n) for n in notes] + [(art.tiles, n) for n in notes]:
         w = art.pics[rec][0] * 8
         h = art.pics[rec][1]
         line += 256 if line < -64 else 0             # no picture is higher than 63 lines: this one is below the window
         cut = top and line < top or line + h > end + 1 and end + 1 != LINES
-        for dx, dy, data in art.tiles[rec]:
+        for dx, dy, data in places.get(rec, ()):
             if cut:
                 data = b''.join(data[8 * r:8 * r + 8] if top <= line + dy + r <= end else bytes(8) for r in range(16))
             out.append(((x + (w - 16 - dx if turned else dx) + 40) & 511, (line + dy + 40) & 255, KIND_OF[rec], turned, data))
@@ -616,6 +648,30 @@ def model(clean, notes, art, y0, x0):
     return rows
 
 
+def seams(notes, pics, rows, ours, y0, x0):
+    """Pixels where black of ours runs through a figure made of parts: ours black, the original's screen (rows) with the ink of a part
+    there, and no other figure in front. Asked of the sprites on show, not of how they were made. -> [(x, y)]"""
+    ns = [n for n in notes if n[0] not in WAVES]
+    if sum(n[0] in PART_OF for n in ns) < 2:
+        return []
+    out = []
+    lift = lambda s, n: {((pics[n[0]][0] * 8 - 1 - x if n[3] else x) + n[1] + 8, y + n[2] + 8) for x, y in s if n[4] <= y + n[2] <= n[5]}
+    of = [PART_OF.get(n[0]) for n in ns]
+    ink = [lift(ink_of(pics[n[0]]), n) for n in ns]
+    body = [i | lift(closed(ink_of(pics[n[0]]), pics[n[0]][0] * 8, pics[n[0]][1]), n) for i, n in zip(ink, ns)]
+    for k, (o, (_u, _f, b)) in enumerate(zip(rows, ours)):
+        v = o & b
+        while v:
+            x, y = 255 - (v.bit_length() - 1), y0 + k
+            v &= ~(1 << 255 - x)
+            for i, f in enumerate(of):               # a thing of its own in front (a shot, an explosion, a fish) keeps its outline
+                if f and (x, y) in ink[i] and of.count(f) > 1 and not any(of[j] != f and (
+                        (x, y) in body[j] or (x, y) in figoutline.outline(body[j])) for j in range(i + 1, len(ns))):
+                    out.append((x, y))
+                    break
+    return out
+
+
 def compare(om, t, nx, notes, art, y0, x0, c, fail, exact=True):
     """The original's window against the build's after the same copy: scenery + the noted pictures drawn the original's way must
     be the original's screen to the pixel (so every note has its true place), and the sprites must be exactly those pictures."""
@@ -628,6 +684,13 @@ def compare(om, t, nx, notes, art, y0, x0, c, fail, exact=True):
         if o != v and exact:
             fail('the original shows something else', (y, bin(o ^ v).count('1'), hex(o ^ v)))
             break
+    shown = [int.from_bytes(bytes(om[i] for i in range(a + x0 // 8, a + 31)), 'big') << 8 for a in (
+        hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 for y in range(y0, y0 + len(ours)))]
+    cuts = seams(notes, art.pics, shown, ours, y0, x0)
+    c['copies looked at for an outline through a figure of parts'] += 1
+    if cuts:
+        c['outline pixels through a figure of parts'] += len(cuts)
+        fail('an outline runs through a figure made of parts', (len(cuts), cuts[:3], [('%04X' % n[0],) + tuple(n[1:4]) for n in notes]))
     want = expected([n[:6] for n in notes], art)
     have = nx.sprites()
     if have != want:
@@ -1155,6 +1218,8 @@ def negative_patches(patch):
     le = lambda v: v.to_bytes(2, 'little')
     s = patch.syms
     turned = copy.copy(patch)
+    one = copy.copy(patch)
+    one.art = lambda pics: Art(pics, patch.outline, patch.cmap, layers=False)
     turned.art = lambda pics: Art({a: (w, h, bytes(_mirror(raw[y * w + w - 1 - k]) for y in range(h) for k in range(w)))
                                    for a, (w, h, raw) in pics.items()}, patch.outline, patch.cmap)
     return [('the figures stay in the buffer too', _find(patch, b'\x3e\x7e\x32', b'\x3e\x77\x32')),
@@ -1165,6 +1230,7 @@ def negative_patches(patch):
             ('sprites left on the page between two zones', _without(patch, 'local.page.clear')),
             ('one half of the pattern memory only', _find(patch, b'\x3a' + le(s['V_HALF']) + b'\xee\x40', b'\x3a' + le(s['V_HALF']) + b'\xee\x00')),
             ('a turned picture shown unturned', _find(patch, b'\x07\x07\x07\x07\xb0', b'\xaf\xaf\xaf\xaf\xb0')),
+            ('every part of a figure with its whole outline in front', one),
             ('every picture the wrong way round', turned),
             ('the game\'s cuts forgotten', _find(patch, b'\x3e\x01\x32' + le(s['V_CUT']), b'\x3e\x00\x32' + le(s['V_CUT']))),
             ('R\'s correction interrupted and not started again', _stub(patch, b'\x7e\x92\x77', b'\x7e\x00\x77')),        # s_isr_out: SUB D -> NOP
