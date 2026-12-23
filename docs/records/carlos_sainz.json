@@ -136,5 +136,52 @@
    "status": "pass",
    "build": "a76846e1"
   }
- ]
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "a76846e15e771e7aa15e1a9e8c6833ee",
+   "date": "2026-12-23",
+   "na": {
+    "sprites-solid-depth": "a route with no sprites",
+    "sprite-colours-fixed": "a route with no sprites",
+    "player-colour": "a route with no sprites",
+    "outline-1px-4way": "a route with no sprites",
+    "items-no-attr-squares": "a route with no sprites",
+    "figure-holes-see-through": "a route with no sprites",
+    "outline-default-on": "a route with no sprites",
+    "taste-calls-as-options": "a route with no sprites"
+   },
+   "look_open": {},
+   "pace": 0.9911,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "a76846e15e771e7aa15e1a9e8c6833ee",
+    "note": "not recorded",
+    "builds": {
+     "original": "79bce6c6d083031375919817b51dbcff"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
 }

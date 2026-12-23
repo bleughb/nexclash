@@ -3,7 +3,7 @@
 Techniques: `patch.inbetween-views`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: B2. Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256 1b87368c42b9, 16006 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
+Stage: B2 passed, beta. Next: a board test of the default build and of its option; the owner's look; B3 is optional. Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256 1b87368c42b9, 16006 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
 
 ## Snapshot and start (0b)
 48K; PC 65021 (0xFDFD); IM 2, DI, I = 0xFE; up to 26 bytes below the interrupted SP; border 0. Plain: carlos_sainz.nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -66,6 +66,10 @@ Stage: B2. Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256
 - Pace pass: 0x935D
 - Pace note: the keys begin at frame 40 because the build makes its figure pictures first (0.45 s).
 - Blitter evaluation: CPU: the copy is 3,072 bytes a frame in rows of 24, each byte shifted on the way, which no DMA does; the tiles are 117 blocks of 32 bytes, below the crossover.
+- Speed revisit: 2026-12-23, pace 0.9911 (simulator; emulator 1.0115) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Divergence advisory: 2026-12-23 3 unknown of 140 divergence(s); first: divergence at pass 233, frame 759 not proven timing or fault: registers R differ at the return of hook 0xAB4A (at 0x9468): build R=01, original R=22 (after an interrupt was taken inside a hook call (hook 0xAB4A): the original gets it as many T after the site, at most at the return); evidence {'byte'
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, f, g, h); c, d, e not applicable (a route with no sprites); 4 moments, pace 0.99 (simulator; emulator 1.0115); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator; emulator 1.0115); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Pacing measurement
 - Original, lines of 224 T, half of the 48K's contention counted: road 819 (camera x even) or 1,475 (odd), copy 295; the rest of a pass is timed at 28 MHz and multiplied by the factor the road gives. A new map window adds about 1,050.
@@ -120,3 +124,4 @@ Stage: B2. Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage 1 (design: car, people, bird as sprites; clean copy; smooth road as an option).
 - 2026-12-23 stage B1 (route changed to no sprites and a new view every frame; B1 check passed, 5 of 5 negative controls).
+- 2026-12-23 stage B2: PASS (the first counted check); look a, b, f, g, h pass, c-e do not apply (no sprites); pace 0.99 (simulator), 1.01 (emulator); whole recording verified.
