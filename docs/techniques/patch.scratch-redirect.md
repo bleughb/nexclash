@@ -40,7 +40,7 @@ Inferno (tile writes carry collision ownership), Rick Dangerous (nothing gained)
 ## Recognise
 - A back buffer copied to the screen by a block copy (survey rows).
 - Several plotters calling one address helper (Midnight Resistance: CALL 0x7EC1).
-- Address in a register: point it at ROM; time and R exact (fist_ii_the_legend_continues, replay only).
+- Address in a register: point it at ROM (fist_ii_the_legend_continues, replay only).
 - Plotters using SP as a row pointer (Smash TV: `LD (op),SP`): redirect at entry with a trampoline.
 
 ## Probe and stop
@@ -54,7 +54,7 @@ Stop when each exit has a map-back and the slot is proven free.
 - State: the game's loop runs unchanged; the buffer under a converted figure is what the original
   would leave minus the figure; flags at loop exits redone on the real address (Midnight Resistance FIXDEF).
 - Time: page mapped only inside hooks; 28 MHz inside, 3.5 MHz restored. Hook stack: in the hook
-  page; interrupt headroom when IFF is on (Midnight Resistance: ISR uses 20 bytes).
+  page; interrupt headroom when IFF is on.
 - Display: converted figures appear at the commit, not as the screen copy passes (approved).
 - Display: software = return/boundary only; hardware = checklist item "figures appear every frame; none left after level end or shop"
 
