@@ -48,7 +48,7 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Default 2: met: scenery, doors, webs, panel (skulls and time, rows 22-23) and texts stay on the ULA.
 - Default 3: met: the original's order: layer from 0x85B6 down, list order inside a layer, scenery between figures kept.
 - Default 4: met: colours are the game's own, a byte for each cell of the picture, never from the screen: skeleton, ghost, skull bright white, Drutt yellow, bats green, spiders red, monsters as drawn. Berk's body dark white by the player rule, the game's blue as the option; all his other colours stay.
-- Default 5: met: figures show as long as the original shows them, counted row by row with the beam: the picture changes in the pass in which the game draws it, with its own rows; where the game fills or recolours the screen without a pass, the hook shows bank 5, which is the original's picture (black squares and blue Berk for the length of a colour run).
+- Default 5: met: figures show as long as the original shows them, counted row by row with the beam: the picture changes in the pass in which the game draws it, with its own rows; where the game fills or recolours the screen without a pass, the hook shows bank 5, which is the original's picture.
 - Hide 0xD191: the original keeps its figures +0 frames (recording; nothing moving at its one call, 0xB6F7 after the last scene): all colours filled for the menu, bank 5 shown and Layer 2 off there
 - Hide 0xD150: the original keeps its figures +22 frames (recording): the first instruction of each round of 0xD14F, reached from 0x8F09 (some changes of place, the end of a level) and 0xD207 (not in the recording): the colours of all cells run on for 7 or 21 rounds, figures too; the hook shows bank 5 for it, so nothing is taken off
 - Hide 0xD2CD: the original keeps its figures +7 frames (recording): the end of a room change; the old picture stands until the next pass draws, there and here; Layer 2 is left alone there, the hook only counts the cells outside the new room and notes that all scenery is new
@@ -58,7 +58,7 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Figure outline: shape: 1 pixel, up / down / left / right, black, one colour, inside the figure's own cells (20 % of it would fall outside them and is left out, as scenery starts there in the original too). NXC option `No figure outlines`, off
 - Figure colours: game: Berk, Drutt, bat, spider, worm, ghost, skeleton, skull, monster, truck, key, weight, seahorse: each cell of a picture has its own colour byte in the picture data (0xB3FA LD A,(IX+$00))
 - Attribute squares: none left: figure colours go to Layer 2 only, bank 7 holds scenery colours
-- Types (all looked at, one sheet; L = level): 0x01, 0x04 small bugs L1; 0x02, 0x09 balls L2; 0x03, 0x07, 0x08 bowls L4; 0x05, 0x06, 0x0A, 0x0B small things L3; 0x0C weight L3; 0x0D-0x0F seahorses L3; 0x10 one-eyed yellow L2; 0x11 key; 0x12 Drutt; 0x13, 0x15 skulls; 0x14 truck L4; 0x18 worm; 0x19 caterpillar L2; 0x1A big face L3; 0x1B-0x1D spiders on threads L1; 0x1E several (bat L1, claw on a chain L3, long neck L4); 0x1F Berk (with wings, arms and all poses); 0x24 skeleton L4; 0x28-0x2E eyes or rings L4. Names by eye.
+- Types (all looked at, one sheet; L = level): 0x01, 0x04 small bugs L1; 0x02, 0x09 balls L2; 0x03, 0x07, 0x08 bowls L4; 0x05, 0x06, 0x0A, 0x0B small things L3; 0x0C weight L3; 0x0D-0x0F seahorses L3; 0x10 one-eyed yellow L2; 0x11 key; 0x12 Drutt; 0x13, 0x15 skulls; 0x14 truck L4; 0x18 worm; 0x19 caterpillar L2; 0x1A big face L3; 0x1B-0x1D spiders on threads L1; 0x1E several (bat L1, claw on a chain L3, long neck L4); 0x1F Berk (with wings, arms and all poses); 0x24 skeleton L4; 0x28-0x2E eyes or rings L4.
 - Paint names from the start: RECOLOUR (type names above, body colours), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map on bank 7).
 - Clean scenery: not: on Layer 2
 - Smooth redesign: not a scrolling game; steps between two passes are possible later (figures are known by record and place), but the game runs without interrupts, so they would have to be drawn inside a pass.
@@ -70,7 +70,7 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Draws 0xD173: colours run on at 0x8F09, stays (bank 5 shown).
 - Draws 0xD19A-0xD19B: all colours filled, erases.
 - Draws 0xBA62-0xBA75: characters: menu, score line, HOME SWEET HOME, stays (copied to bank 7).
-- Event first start: menu (bank 5), S, 0xD27F, first pass; its figures come in on the game's own screen; Layer 2 from the end of that pass on.
+- Event first start: menu (bank 5), S, 0xD27F, first pass, on the game's own screen; Layer 2 from its end on (after a colour run too).
 - Event menu: none, 0xD191 at 0xB6F7.
 - Event room change: figures stay until the next pass is drawn (0xD27F at 0x8893 and 0xD4CB).
 - Event lost life: the game has no lives; the skull row in the panel is the time (0x85A2).
@@ -104,8 +104,8 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Beam: Layer 2 and bank 7 change between two pictures (line 192 to 300), in the midst of the game's drawing; the scenery is drawn at least 30 lines ahead of the beam (a new room is drawn aside first and copied).
 - Bytes used: the start-up tail 0x5B00-0x5B38 is never read, written or run in the whole recording (99,729 frames); of the patched bytes (0x8706, 0x870C, 0xB359, 0xB424, 0xBA59, 0xB8E9, 0xD150, 0xD191, 0xD2CD, 0xD366) none is read as data. No other byte of the game's memory is used.
 - Visible colour: method: the 704 colour cells of bank 7 after every pass against the scenery alone; 2,274,624 cells checked; 0 hold a figure colour; the original had 101,196.
-- Figures against the original's, picture by picture, with the beam in the model (all 276 room changes, 47 runs of the colours and the ending of the recording): 9,782 rows with a figure that changed: 6,164 in the same television picture, 2,855 one earlier, 759 one later, 4 single rows two later, none more. No gap and no figure over a picture that is not there: a new room that comes in over four pictures or more is shown on the game's own screen until it is complete. The game has no lives, so no death.
-- In the engine: a row three pictures off fails, or more than one in 200 two off; in the forced cases, which start with an empty store of cells and owe a second for it, one in ten (17 of 257).
+- Figures against the original's, picture by picture, with the beam in the model (all 276 room changes, 47 runs of the colours and the ending of the recording): 11,117 rows with a figure that changed: 6,280 in the same television picture, 4,026 one earlier, 810 one later, 1 row two later, none more. No gap, no figure over a picture that is not there, no flash of the game's own blue Berk at a room change. The game has no lives, so no death.
+- In the engine: a row three pictures off fails, or more than one in 200 two off; in the forced cases, which partly start cold, one in 50 (3 of 339).
 - The build made from the file listed for the game: played in the emulator from cold beside this build and the plain one, 1,740 frames with the same keys, two room changes: the same events at the same time; only the small creatures wander differently.
 - Pace: emulator meter (it has the 48K's waits on screen memory) 0.9984 over 600 updates, busy third 0.9973, quiet third 0.9985; simulator 1.00, from equal states 1.006. A new room owes up to 2 frames at once and gives them back in the next passes.
 - Divergence check: no divergence in 220 passes; the build and the original play the same game to the byte.
@@ -114,14 +114,14 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 ## Lessons
 - [local: a model of the cells before any card] failed: the first model drew holes in Berk: cells with a paper of their own are body, not background; the picture showed it at once, the data has the colour byte that tells them apart
 - [local: figure or scenery told by one bit] worked: bit 7 of byte 10 of the 13-byte records divides figures from scenery in all four levels; checked against the pictures of every type
-- [local: the gain was named from a count] failed: the count of coloured cells said that figures recolour pillars; the cells show that they replace them, so the gain is the black squares, less than it looked
 - [local: bank 7 shown by a 48K game] worked: showing bank 7 with the clean picture while the game draws into bank 5 untouched keeps all its memory and time; proved at B1: the game's memory and registers equal the original's at every pass
 - [local: the free-run menu sheet gave this game's key list and start key] worked: S from the listed loader snapshot reached play.
 
-- [kb lesson.do-nothing-build-answers-first] worked: a build that only copied the screen to bank 7 and showed it answered the design's first question in ten minutes (the look, the boot check and the divergence check take port 0x7FFD bit 3 in a 48K build) and showed at once that interrupts are on in the listed file
+- [kb lesson.do-nothing-build-answers-first] worked: a build that only copied the screen to bank 7 and showed it answered the design's first question in ten minutes and showed at once that interrupts are on in the listed file
 - [kb lesson.hook-site-read-as-data] failed: the hook place 0xB41F of the design is read by the game as data; only the scan of the patched bytes over the whole recording showed it; warning sign: a table pointer (0x85C8) near code
-- [kb lesson.snapshot-in-rom-isr-turns-interrupts-on] failed: the design said that no interrupt runs (true of the recording): the listed file starts inside the ROM's routine and leaves them on; cost one hour of a wrong picture; warning sign: PC 0x0038 in the notes
+- [kb lesson.snapshot-in-rom-isr-turns-interrupts-on] failed: the design said that no interrupt runs (true of the recording): the listed file starts inside the ROM's routine and leaves them on; warning sign: PC 0x0038 in the notes
 - [local: time of a long game routine] worked: the game's composer run at 28 MHz and its original time waited out, scaled by a gauge of the machine's own speed (the map clear, whose time is known), holds every pass within 0.3 %
+- [local: a time estimate for the picture change] failed, then worked: fitted by eye it was up to 300 lines off in full rooms; counted from the T-states of the game's own loop it is within 25 lines of 1,500
 - [local: this game's own picture language walked branch by branch] worked: a small interpreter of the game's picture language found every cell the recording draws (0 of 2,370 missing) and 260 more, so no picture falls back to a black box
 
 ## Friction
