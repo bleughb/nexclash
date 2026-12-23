@@ -29,7 +29,7 @@
 Default for every NEW engine (owner decision 2026-11-04): the same inputs give the original's game, so
 recordings stay in step and the pace meter compares like with like.
 Needed whenever the game reads R (Atic Atac: 9 sites; Nightshade). Existing games: an opt-in rework with a
-version bump. Without R readers play is the same, but B2's divergence check compares R. Equivalence is close, not 1:1 (owner,
+version bump. No R reader: still cheap; the divergence check compares R (Dustin). Equivalence is close, not 1:1 (owner,
 2026-11-10): keep this card where it is cheap (the library); where exact R needs costly machinery (timed
 windows, lost-IRQ accounting), a replay feeds the recorded `LD A,R` values instead (detect.routine-removal).
 Record consumer evidence and limits for that exception; also validate natural gameplay.

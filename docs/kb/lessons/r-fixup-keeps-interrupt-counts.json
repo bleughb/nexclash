@@ -14,6 +14,12 @@
    "game": "games/quadrax.md",
    "text": "A hook that took the game's EI / HALT / DI held the HALT inside it: R depends on the wait and the divergence check said unknown at every pass. At a site a fixed time after the wait, interrupts off, R is exact and the check passes.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/mad_mix_game.md",
+   "text": "Where the routine has a DI of its own, the hook goes behind it: no interrupt can fall inside, an absolute set is exact, and every refused call is already gone. Equal R at every queued figure of the replay.",
+   "quote": "the hook moved behind the routine's own DI, where every refused call is already gone",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

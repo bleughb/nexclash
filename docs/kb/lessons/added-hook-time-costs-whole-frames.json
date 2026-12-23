@@ -34,10 +34,10 @@
    "shown_on": "simulator"
   },
   {
-   "game": "games/la_corona_encantada.md",
-   "text": "Pace 1.00 in play, but a talking scene with its own loop, a pass on the edge of one frame, took 291 frames against 255: time every loop that calls the hooked plotter, not the main one only.",
-   "quote": "Its own loop (0x9247, HALT inside) does a pass in one or two frames",
-   "shown_on": "simulator"
+   "game": "games/marauder.md",
+   "text": "Battlecar Marauder, the reverse: an update that loses one interrupt by being long must not become shorter; the original waits 69,030 T at most, so measure the largest wait as well as the smallest before a hook saves time.",
+   "shown_on": "simulator",
+   "quote": "measure the largest wait as well as the smallest"
   }
  ],
  "level": "observed",
