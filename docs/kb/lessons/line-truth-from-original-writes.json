@@ -1,0 +1,30 @@
+{
+ "id": "lesson.line-truth-from-original-writes",
+ "kind": "method",
+ "claim": "To verify a line replacement, run the original on an overlay: each write into its buffer, with the mask register at that moment, is a pixel it stepped through; compare those with the replacement's pixels in any mode.",
+ "limit": "Needs one write a pixel with a one-bit mask in a known register; a routine that writes whole bytes needs the byte difference instead.",
+ "evidence": [
+  {
+   "game": "games/mercenary.md",
+   "text": "The 8 quadrant routines AND (or OR) the mask in E into the back buffer; every write in the buffer range, with E, gives the pixel; 1,751,125 line pixels matched over 20,000 frames.",
+   "quote": "line pixels against the original's own stepping",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "line routine",
+  "verify truth",
+  "mask register",
+  "buffer writes",
+  "dotted lines",
+  "overlay"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}
