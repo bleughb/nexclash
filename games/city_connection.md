@@ -45,7 +45,7 @@ Stage: B2. One hook at the copy; build, engine and verifier are there. Start wit
 - Interrupts: off from the game's DI (0x814C) to its EI (0x81DC), the hook lies inside; the handler at 0xBFBF (tune, engine) never runs at 28 MHz.
 - Pictures: 94 fixed patterns loaded at the start (car 20 pictures, vans 8, cat 2, balloon, oil, spike, can, debris; `make_tables`), 16 for the pieces of the car's present picture, loaded in the waiting time when the picture changes, 18 for patterns cut by a road.
 - Sprites 16 x 16, 4 bits, clip window x 24-231, y 24-183 (row 23 is the lowest road, always whole, in front of every figure).
-- Hook memory: nothing in the game's RAM: stubs in free ROM bytes (0x3920), page 21 at slot 0 and the pattern banks 13-16 at slot 1 while the hook runs. Start-up tail 0xBFB3-0xBFE7 (stack, interrupt entry): filled with other values, the whole recording ran the same. Printer buffer 0x5B00 holds the vans' pictures: kept.
+- Hook memory: nothing in the game's RAM: stubs in free ROM bytes (0x3920), page 21 at slot 0 and the pattern banks 13-16 at slot 1 while the hook runs. Start-up tail 0xBFB3-0xBFE7 (stack, interrupt entry): its bytes matter nowhere in the recording. Printer buffer 0x5B00 holds the vans' pictures: kept.
 - Nearest finished game: Bounder (records noted, padded copy); here nothing is noted and the figures stay on the ULA.
 - Default 1: met: car, vans, cat, balloon, oil, spikes, cans and the car's pieces are sprites, solid; letters stay.
 - Default 2: met: street, roads, panel, letters stay on the ULA.
@@ -117,7 +117,7 @@ Stage: B2. One hook at the copy; build, engine and verifier are there. Start wit
 - Event level end: as room change.
 - Event ending: none seen; the cities come round again.
 - Reads its own picture: yes: 0xA944 (car on van, in the buffer), 0x903B, 0xA116, 0x9C0C, 0xBA1D, 0x95DD (backgrounds saved with other figures in them); no-trace trial: 436 of 18,798 recorded frames differ outside the saves. The figures stay in the buffer, so every read is the original's.
-- Not understood: none. Not reached in real play: the warp (0xB400: a ride along the street, WARP BONUS, a ride into another city). Forced once in each trail (0x8009 bit 5 set at 0x7DFE), in the simulator and in OverSpec beside the original: equal copy by copy. Its colours fade by an AND mask (0xB780) until the window is black for one copy, 6 frames: no car is shown then (`h_list`), as in the original.
+- Not understood: none. Not reached in real play: the warp (0xB400). Forced once in each trail (0x8009 bit 5 set at 0x7DFE), in the simulator and in OverSpec beside the original: equal copy by copy. Its colours fade by an AND mask (0xB780) until the window is black for one copy, 6 frames: no car is shown then (`h_list`), as in the original.
 - Design asks: effects, outlines, colour differs, colour none, items
 - Pace start: 20-60:SPACE; 150-160:SPACE; 200-210:SPACE; 250-260:SPACE; 350-360:ENTER; 450-460:ENTER; 550-560:1
 - Pace keys: P, SPACE, O
