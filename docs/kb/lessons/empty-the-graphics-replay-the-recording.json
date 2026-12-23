@@ -9,6 +9,12 @@
    "text": "Five plotters ran on zeros and a build that only empties graphics adds no instruction, so the recording's input still fits: 18,516 passes with the same memory outside the buffer and the view, so nothing reads figure pixels.",
    "quote": "a build that only empties graphics adds no instruction, so the recording's input still fits",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/nosferatu_the_vampyre.md",
+   "text": "A masked plotter whose mask comes from the picture's own byte (zero = open) runs on zeros too; the panel's icons get their pictures back for the call; 24,723 boxes with the original's memory.",
+   "quote": "this plotter masks: a picture byte holds two halves and a zero byte is open",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

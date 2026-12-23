@@ -13,6 +13,12 @@
    "game": "games/thrust.md",
    "text": "The design called 0x9264-0x93A9 free because 15,000 frames never touched it: zeros right behind a table with a count byte (0x9150) are its last levels' records, 33 of 18 bytes on level 6. Read who loads the count.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/nosferatu_the_vampyre.md",
+   "text": "0x6411, untouched in one recording, is level data of rooms never entered and lies inside the next part's tape block. Scan every part, and read what the loader writes.",
+   "quote": "level data of rooms never entered, and the tape block of part 2 (0x5B00-0x75EF) is loaded over it",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",

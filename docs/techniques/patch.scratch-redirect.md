@@ -34,9 +34,9 @@ own unchanged loop draws a converted figure into a scratch copy of the buffer; b
 the commit. For back-buffer composers whose plotters share an address helper. Do not use when
 gameplay reads the buffer's figure pixels, or no slot is free from the ISR while interrupts are on.
 
-**Check first.** 5 of 8 games did not use it: Altered Beast, Solomon's Key (cheaper: the blit
+**Check first.** 6 of 9 games did not use it: Altered Beast, Solomon's Key (cheaper: the blit
 reads the clean copy; lesson.clean-buffer-composers), Heartbroken (destination is the live ULA),
-Inferno (tile writes carry collision ownership), Rick Dangerous (no scratch gained, same T-states).
+Inferno (tile writes carry collision ownership), Rick Dangerous (no scratch gained, same T-states), Nosferatu (emptied pictures).
 
 ## Recognise
 - A back buffer copied to the screen by a block copy (survey rows).
