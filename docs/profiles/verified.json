@@ -8669,6 +8669,30 @@
     }
    ]
   },
+  "177d1df167c04d613866176c5f6ed51d": {
+   "game": "Video Pool (48K)",
+   "doc": "video_pool.md",
+   "nex": {
+    "plain": "9610ac66f52d2058040c2b42887f2300",
+    "sprites": "fd7a628d63a37ee18614315c5078ac28"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "video_pool",
+     "game": "Video Pool (48K)",
+     "doc": "video_pool.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9610ac66f52d2058040c2b42887f2300",
+      "sprites": "fd7a628d63a37ee18614315c5078ac28"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "2435c5b4870ee326f7ebab0de5efa4c2": {
    "game": "Wanted! Monty Mole",
    "doc": "wanted_monty_mole.md",

@@ -1,7 +1,9 @@
 # Video Pool (48K, top-down pool game with numbered balls)
 
+Techniques: `patch.preserve-r`, `patch.restore-speed`
+
 ## Next session
-Stage: B1 done, B2 open. Inputs: Video Pool (1985)(Oxford Computer Publishing)[aka Billardo].z80 sha256 9f0b74882d51, rec.rzx sha256 51520ed4555e (48,042 frames, all replayed). Start with: `python tools/runner.py -d FOLDER next`.
+Stage: B2 (the counted check waits for the look fixes in the toolkit). Inputs: Video Pool (1985)(Oxford Computer Publishing)[aka Billardo].z80 sha256 9f0b74882d51, rec.rzx sha256 51520ed4555e (48,042 frames, all replayed). Start with: `python tools/runner.py -d FOLDER next`.
 
 ## Snapshot and start (0b)
 48K; PC 0x0038 (interrupt handler, returns to 0xB91C); IM 1, DI in the handler, I = 0x3F; SP 0xCFF8; border 0.
