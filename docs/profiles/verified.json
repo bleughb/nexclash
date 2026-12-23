@@ -5097,6 +5097,34 @@
     }
    ]
   },
+  "d67e371de0b2d25aeb775fcc6ab54ed1": {
+   "game": "Mad Mix Game (128K)",
+   "doc": "mad_mix_game.md",
+   "nex": {
+    "plain": "84d156666f2dc98d6de3fc9e7f73f23c",
+    "sprites": "383243b1f20f9d5c69705180c6b83125",
+    "sprites_nooutline": "67a8f4d79a3bfd32c40677a290d4bb8d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "mad_mix_game",
+     "game": "Mad Mix Game (128K)",
+     "doc": "mad_mix_game.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "84d156666f2dc98d6de3fc9e7f73f23c",
+      "sprites": "383243b1f20f9d5c69705180c6b83125",
+      "sprites_nooutline": "67a8f4d79a3bfd32c40677a290d4bb8d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "53078ac60141cd808b609600b85f4094": {
    "game": "Magicland Dizzy",
    "doc": "magicland_dizzy.md",
