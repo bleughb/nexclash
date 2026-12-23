@@ -13,6 +13,11 @@
    "game": "games/thrust.md",
    "text": "The design called 0x9264-0x93A9 free because 15,000 frames never touched it: zeros right behind a table with a count byte (0x9150) are its last levels' records, 33 of 18 bytes on level 6. Read who loads the count.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/fist_ii_the_legend_continues.md",
+   "text": "0x5F16, 'unused' in a 15,001-frame survey, is code of the later fights, first run at frame 23,980: past a 20,000-frame check, and no hook check sees it (each starts from the original's memory). A scan of the whole recording did; the tail is now restored.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

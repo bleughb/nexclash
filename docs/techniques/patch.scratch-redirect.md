@@ -34,13 +34,13 @@ own unchanged loop draws a converted figure into a scratch copy of the buffer; b
 the commit. For back-buffer composers whose plotters share an address helper. Do not use when
 gameplay reads the buffer's figure pixels, or no slot is free from the ISR while interrupts are on.
 
-**Check first.** 5 of 8 games did not use it: Altered Beast, Solomon's Key (lesson.clean-buffer-composers), Heartbroken (destination is the live ULA),
-Inferno (tile writes carry collision ownership), Rick Dangerous (nothing gained).
+**Check first.** 5 of 8 games did not use it: Altered Beast, Solomon's Key (cheaper: the blit
+reads the clean copy; lesson.clean-buffer-composers), Heartbroken (destination is the live ULA),
+Inferno (tile writes carry collision ownership), Rick Dangerous (no scratch gained, same T-states).
 
 ## Recognise
 - A back buffer copied to the screen by a block copy (survey rows).
-- Several plotters calling one address helper (Midnight Resistance: CALL 0x7EC1).
-- Address in a register: point it at ROM (fist_ii_the_legend_continues, replay only).
+- Several plotters calling one address helper (Midnight Resistance: CALL 0x7EC1 at 5 sites).
 - Plotters using SP as a row pointer (Smash TV: `LD (op),SP`): redirect at entry with a trampoline.
 
 ## Probe and stop

@@ -1,0 +1,24 @@
+{
+ "id": "lesson.hook-variables-in-the-alternate-rom-are-lost",
+ "kind": "pitfall",
+ "claim": "FAILURE: Variables kept beside hook code in the alternate ROM (0x2000-0x3FFF) read back in a simulator that models it as RAM; on the machine the write is lost. Keep them in a mapped page.",
+ "limit": "Warning: the emulator's pace does not move when a time constant does; a layer drawn at one fixed column. Probe: the verifier fails when a hook changes a byte there. Not for engines that map a RAM page at slot 1.",
+ "evidence": [
+  {
+   "game": "games/fist_ii_the_legend_continues.md",
+   "text": "A speed, R and the time account lived there: every simulator check passed, OverSpec showed a black bar and JNext the same pace whatever the account said.",
+   "shown_on": "emulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "alternate rom",
+  "alt rom",
+  "hook variables",
+  "write lost",
+  "simulator"
+ ],
+ "review": "source-checked",
+ "as_of": "1.4.0"
+}

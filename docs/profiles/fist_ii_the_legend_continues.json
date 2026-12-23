@@ -26,5 +26,12461 @@
    "setup": "0xD000"
   },
   "assembled_with": "sjasmplus 1.24.0"
+ },
+ "clean_scenery": {
+  "schema": 1,
+  "game": "fist2",
+  "option": "Clean scenery",
+  "width": {
+   "0": 224,
+   "1": 224,
+   "2": 224,
+   "3": 94,
+   "4": 224,
+   "5": 214,
+   "6": 224,
+   "7": 71,
+   "8": 168,
+   "9": 100,
+   "10": 115
+  },
+  "marks": {
+   "4": "e92a5dab",
+   "5": "0b656697",
+   "10": "f096ffa8",
+   "11": "bd7e0c02",
+   "12": "4b51fff4",
+   "13": "4bbed3aa",
+   "15": "00fb875b",
+   "16": "e6537f92",
+   "22": "7a7ba162",
+   "23": "02c6ef02",
+   "24": "10277e0d",
+   "25": "063181a5",
+   "26": "11ff39e3",
+   "31": "95fbc74e",
+   "32": "134f66ff",
+   "34": "d370b7e0",
+   "37": "281ef31a",
+   "38": "012227c0",
+   "39": "2641b5d6",
+   "40": "810880d1",
+   "41": "e3c8634c",
+   "42": "f9ccd1c7",
+   "43": "05c68005",
+   "44": "364242f4",
+   "45": "90df96cb",
+   "46": "e6ae37da",
+   "47": "d4f4a24b",
+   "57": "5ff953d0",
+   "59": "a807dddf",
+   "60": "5a5928b8",
+   "62": "104a6c16",
+   "63": "c23281e2",
+   "64": "b70bff67",
+   "65": "bee00e0e",
+   "66": "f059b18c",
+   "69": "c35a3cf8",
+   "70": "ab45ab16",
+   "100": "7dbf4404",
+   "103": "80cb707c",
+   "115": "2effd309",
+   "207": "c7bb80cc",
+   "208": "b027c441",
+   "213": "fdbc9b34"
+  },
+  "entries": [
+   {
+    "tile": 4,
+    "by": "hand",
+    "px": {
+     "13": "c2008000008070c0"
+    },
+    "why": "two palms, a bush and the hill in one block, each inside its outline"
+   },
+   {
+    "tile": 5,
+    "by": "hand",
+    "px": {
+     "13": "8301000001000100"
+    },
+    "why": "two palms, a bush and the hill in one block, each inside its outline"
+   },
+   {
+    "tile": 4,
+    "by": "hand",
+    "px": {
+     "13": "c2008000008070c0"
+    },
+    "why": "palm top against the sky"
+   },
+   {
+    "tile": 5,
+    "by": "hand",
+    "px": {
+     "13": "8301000001000100"
+    },
+    "why": "palm top against the sky"
+   },
+   {
+    "tile": 4,
+    "by": "proposed",
+    "px": {
+     "13": "c2008000008070c0"
+    }
+   },
+   {
+    "tile": 5,
+    "by": "proposed",
+    "px": {
+     "13": "8301000001000100"
+    }
+   },
+   {
+    "tile": 10,
+    "by": "proposed",
+    "px": {
+     "13": "c200000000000000"
+    }
+   },
+   {
+    "tile": 12,
+    "by": "hand",
+    "px": {
+     "13": "0100000101021333"
+    },
+    "why": "two palms, a bush and the hill in one block, each inside its outline"
+   },
+   {
+    "tile": 5,
+    "by": "proposed",
+    "px": {
+     "13": "8301000000000100",
+     "15": "0000000001000000"
+    }
+   },
+   {
+    "tile": 13,
+    "by": "proposed",
+    "px": {
+     "13": "00800000c0808163"
+    }
+   },
+   {
+    "tile": 12,
+    "by": "proposed",
+    "px": {
+     "13": "0100000101021333"
+    }
+   },
+   {
+    "tile": 5,
+    "by": "proposed",
+    "px": {
+     "13": "8301000000000000"
+    }
+   },
+   {
+    "tile": 4,
+    "by": "proposed",
+    "px": {
+     "13": "c200000000000000"
+    }
+   },
+   {
+    "tile": 15,
+    "by": "proposed",
+    "px": {
+     "13": "0000000000000c08"
+    }
+   },
+   {
+    "tile": 16,
+    "by": "hand",
+    "px": {
+     "13": "0000000000010133"
+    },
+    "why": "two palms, a bush and the hill in one block, each inside its outline"
+   },
+   {
+    "tile": 12,
+    "by": "proposed",
+    "px": {
+     "13": "0000000101021333"
+    }
+   },
+   {
+    "tile": 13,
+    "by": "proposed",
+    "px": {
+     "13": "00000000c0808163"
+    }
+   },
+   {
+    "tile": 22,
+    "by": "proposed",
+    "px": {
+     "13": "c000000000000000"
+    }
+   },
+   {
+    "tile": 23,
+    "by": "proposed",
+    "px": {
+     "13": "6300000000000000"
+    }
+   },
+   {
+    "tile": 24,
+    "by": "proposed",
+    "px": {
+     "13": "f180000000000000"
+    }
+   },
+   {
+    "tile": 25,
+    "by": "proposed",
+    "px": {
+     "13": "8f773c1810100000"
+    }
+   },
+   {
+    "tile": 26,
+    "by": "proposed",
+    "px": {
+     "13": "c701010000000000"
+    }
+   },
+   {
+    "tile": 32,
+    "by": "proposed",
+    "px": {
+     "4": "40c0e060e0c08080"
+    }
+   },
+   {
+    "tile": 34,
+    "by": "proposed",
+    "px": {
+     "4": "0001010103010100"
+    }
+   },
+   {
+    "tile": 37,
+    "by": "proposed",
+    "px": {
+     "13": "c000000000000000"
+    }
+   },
+   {
+    "tile": 31,
+    "by": "proposed",
+    "px": {
+     "13": "7000000000000000"
+    }
+   },
+   {
+    "tile": 38,
+    "by": "proposed",
+    "px": {
+     "13": "3f01000000000000"
+    }
+   },
+   {
+    "tile": 39,
+    "by": "proposed",
+    "px": {
+     "13": "f8e0000000000000"
+    }
+   },
+   {
+    "tile": 23,
+    "by": "proposed",
+    "px": {
+     "13": "6000000000000000"
+    }
+   },
+   {
+    "tile": 26,
+    "by": "hand",
+    "px": {
+     "4": "0001010000000000",
+     "13": "c700000000000000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 31,
+    "by": "hand",
+    "px": {
+     "13": "7000000000000000"
+    },
+    "why": "hill: above its top line sky, below its bottom line ground"
+   },
+   {
+    "tile": 37,
+    "by": "hand",
+    "px": {
+     "13": "c000000000000000"
+    },
+    "why": "hill: above its top line sky, below its bottom line ground"
+   },
+   {
+    "tile": 23,
+    "by": "hand",
+    "px": {
+     "13": "6300000000000000"
+    },
+    "why": "hill top line"
+   },
+   {
+    "tile": 40,
+    "by": "proposed",
+    "px": {
+     "4": "0000000000000080"
+    }
+   },
+   {
+    "tile": 41,
+    "by": "proposed",
+    "px": {
+     "4": "000000000444c4ee"
+    }
+   },
+   {
+    "tile": 42,
+    "by": "proposed",
+    "px": {
+     "4": "0000000000000103"
+    }
+   },
+   {
+    "tile": 37,
+    "by": "hand",
+    "px": {
+     "13": "4000000000000000"
+    },
+    "why": "hill: above its top line sky, below its bottom line ground"
+   },
+   {
+    "tile": 43,
+    "by": "proposed",
+    "px": {
+     "12": "000000010307071f"
+    }
+   },
+   {
+    "tile": 44,
+    "by": "proposed",
+    "px": {
+     "4": "0100000000000000"
+    }
+   },
+   {
+    "tile": 45,
+    "by": "proposed",
+    "px": {
+     "4": "e101000000000000"
+    }
+   },
+   {
+    "tile": 46,
+    "by": "proposed",
+    "px": {
+     "4": "c300000000000000"
+    }
+   },
+   {
+    "tile": 47,
+    "by": "proposed",
+    "px": {
+     "4": "ffff3e190f040000"
+    }
+   },
+   {
+    "tile": 11,
+    "by": "hand",
+    "px": {
+     "13": "0f03030101010000"
+    },
+    "why": "the tip of the palm"
+   },
+   {
+    "tile": 38,
+    "by": "hand",
+    "px": {
+     "13": "3f00000000000000"
+    },
+    "why": "hill top line"
+   },
+   {
+    "tile": 24,
+    "by": "proposed",
+    "px": {
+     "4": "8080000000000000",
+     "13": "7100000000000000"
+    }
+   },
+   {
+    "tile": 43,
+    "by": "hand",
+    "px": {
+     "12": "000080e1f3e7e79f",
+     "13": "fffc781000000000"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 44,
+    "by": "proposed",
+    "px": {
+     "13": "0100000000000000"
+    }
+   },
+   {
+    "tile": 45,
+    "by": "proposed",
+    "px": {
+     "13": "e000000000000000"
+    }
+   },
+   {
+    "tile": 47,
+    "by": "hand",
+    "px": {
+     "4": "0101000000000000"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 24,
+    "by": "hand",
+    "px": {
+     "4": "f180000000000000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 25,
+    "by": "proposed",
+    "px": {
+     "4": "8f773c1810100000"
+    }
+   },
+   {
+    "tile": 26,
+    "by": "proposed",
+    "px": {
+     "4": "c701010000000000"
+    }
+   },
+   {
+    "tile": 47,
+    "by": "proposed",
+    "px": {
+     "4": "ffff3e190f070303"
+    }
+   },
+   {
+    "tile": 24,
+    "by": "proposed",
+    "px": {
+     "4": "f180000000000000"
+    }
+   },
+   {
+    "tile": 23,
+    "by": "hand",
+    "px": {
+     "9": "0100000000000000"
+    },
+    "why": "hill top line"
+   },
+   {
+    "tile": 37,
+    "by": "hand",
+    "px": {
+     "9": "8000000000000000"
+    },
+    "why": "hill top line"
+   },
+   {
+    "tile": 42,
+    "by": "proposed",
+    "px": {
+     "4": "0000000000000143"
+    }
+   },
+   {
+    "tile": 46,
+    "by": "proposed",
+    "px": {
+     "4": "c000000000000000"
+    }
+   },
+   {
+    "tile": 43,
+    "by": "hand",
+    "px": {
+     "12": "fffcf8f1f3e7e79f"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 31,
+    "by": "hand",
+    "px": {
+     "12": "7000000000000000"
+    },
+    "why": "hill top line"
+   },
+   {
+    "tile": 11,
+    "by": "proposed",
+    "px": {
+     "13": "0f03030101010000"
+    }
+   },
+   {
+    "tile": 24,
+    "by": "proposed",
+    "px": {
+     "4": "f100000000000000",
+     "6": "0080000000000000"
+    }
+   },
+   {
+    "tile": 57,
+    "by": "hand",
+    "px": {
+     "12": "9fbf3d3d38786561"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 59,
+    "by": "proposed",
+    "px": {
+     "4": "0101010101000000"
+    }
+   },
+   {
+    "tile": 60,
+    "by": "proposed",
+    "px": {
+     "6": "0000000000000046"
+    }
+   },
+   {
+    "tile": 32,
+    "by": "proposed",
+    "px": {
+     "6": "40c0e060e0c08080"
+    }
+   },
+   {
+    "tile": 62,
+    "by": "hand",
+    "px": {
+     "6": "00000000000040ff"
+    },
+    "why": "hill: above its top line sky, below its bottom line ground"
+   },
+   {
+    "tile": 22,
+    "by": "hand",
+    "px": {
+     "9": "8000000000000000"
+    },
+    "why": "hill top line"
+   },
+   {
+    "tile": 57,
+    "by": "hand",
+    "px": {
+     "12": "1f3f3d3d38786561"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 60,
+    "by": "hand",
+    "px": {
+     "6": "0000000000000046"
+    },
+    "why": "hill: above its top line sky, below its bottom line ground"
+   },
+   {
+    "tile": 63,
+    "by": "proposed",
+    "px": {
+     "6": "0000000000004063"
+    }
+   },
+   {
+    "tile": 64,
+    "by": "proposed",
+    "px": {
+     "6": "00000000000000f0"
+    }
+   },
+   {
+    "tile": 43,
+    "by": "hand",
+    "px": {
+     "6": "0000000000000080",
+     "12": "000000010307071f"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 46,
+    "by": "hand",
+    "px": {
+     "4": "c300000000000000"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 34,
+    "by": "proposed",
+    "px": {
+     "6": "0001010103010100"
+    }
+   },
+   {
+    "tile": 43,
+    "by": "hand",
+    "px": {
+     "6": "00c0c0e0f0e0e080",
+     "12": "000000010307071f"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 40,
+    "by": "hand",
+    "px": {
+     "6": "0000000000000084"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 41,
+    "by": "proposed",
+    "px": {
+     "6": "000000000444c4ee"
+    }
+   },
+   {
+    "tile": 66,
+    "by": "proposed",
+    "px": {
+     "6": "00006040c0c0c1c3"
+    }
+   },
+   {
+    "tile": 42,
+    "by": "proposed",
+    "px": {
+     "6": "0000000000000143"
+    }
+   },
+   {
+    "tile": 42,
+    "by": "hand",
+    "px": {
+     "6": "0000000000000143"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 32,
+    "by": "hand",
+    "px": {
+     "6": "40c0e060e0c08080"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 24,
+    "by": "proposed",
+    "px": {
+     "4": "f080000000000000",
+     "9": "0100000000000000"
+    }
+   },
+   {
+    "tile": 25,
+    "by": "proposed",
+    "px": {
+     "9": "8f773c1810100000"
+    }
+   },
+   {
+    "tile": 26,
+    "by": "proposed",
+    "px": {
+     "9": "c701010000000000"
+    }
+   },
+   {
+    "tile": 24,
+    "by": "proposed",
+    "px": {
+     "9": "f180000000000000"
+    }
+   },
+   {
+    "tile": 26,
+    "by": "hand",
+    "px": {
+     "4": "c600000000000000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 66,
+    "by": "hand",
+    "px": {
+     "4": "00006040c0c0c000",
+     "6": "00000000000001c3"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 31,
+    "by": "hand",
+    "px": {
+     "6": "00000000008080c2"
+    },
+    "why": "two palms, a bush and the hill in one block, each inside its outline"
+   },
+   {
+    "tile": 23,
+    "by": "hand",
+    "px": {
+     "6": "0000000000000042"
+    },
+    "why": "two palms, a bush and the hill in one block, each inside its outline"
+   },
+   {
+    "tile": 57,
+    "by": "hand",
+    "px": {
+     "6": "8080000000000000",
+     "12": "1f3f3d3d38786561"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 47,
+    "by": "hand",
+    "px": {
+     "13": "0303020000000000"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 25,
+    "by": "hand",
+    "px": {
+     "13": "8f773c1810100000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 69,
+    "by": "proposed",
+    "px": {
+     "12": "6060404000000000"
+    }
+   },
+   {
+    "tile": 70,
+    "by": "proposed",
+    "px": {
+     "6": "000101808080c0c1"
+    }
+   },
+   {
+    "tile": 37,
+    "by": "proposed",
+    "px": {
+     "9": "c000000000000000"
+    }
+   },
+   {
+    "tile": 31,
+    "by": "proposed",
+    "px": {
+     "9": "7000000000000000"
+    }
+   },
+   {
+    "tile": 38,
+    "by": "proposed",
+    "px": {
+     "9": "3f01000000000000"
+    }
+   },
+   {
+    "tile": 39,
+    "by": "proposed",
+    "px": {
+     "9": "f8e0000000000000"
+    }
+   },
+   {
+    "tile": 23,
+    "by": "proposed",
+    "px": {
+     "9": "6300000000000000"
+    }
+   },
+   {
+    "tile": 32,
+    "by": "hand",
+    "px": {
+     "4": "40c0e060e0c08080"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 25,
+    "by": "hand",
+    "px": {
+     "13": "0101000000000000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 26,
+    "by": "hand",
+    "px": {
+     "13": "c701010000000000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 24,
+    "by": "hand",
+    "px": {
+     "13": "f180000000000000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 25,
+    "by": "proposed",
+    "px": {
+     "6": "8f773c1810100000"
+    }
+   },
+   {
+    "tile": 26,
+    "by": "proposed",
+    "px": {
+     "6": "c701010000000000"
+    }
+   },
+   {
+    "tile": 34,
+    "by": "hand",
+    "px": {
+     "13": "0001010103010100"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 32,
+    "by": "proposed",
+    "px": {
+     "13": "40c0e060e0c08080"
+    }
+   },
+   {
+    "tile": 70,
+    "by": "proposed",
+    "px": {
+     "6": "000000808080c0c1"
+    }
+   },
+   {
+    "tile": 11,
+    "by": "hand",
+    "px": {
+     "13": "0f03000000000000"
+    },
+    "why": "the tip of the palm"
+   },
+   {
+    "tile": 24,
+    "by": "proposed",
+    "px": {
+     "6": "f180000000000000"
+    }
+   },
+   {
+    "tile": 43,
+    "by": "hand",
+    "px": {
+     "6": "fffc781000000000",
+     "12": "000080e1f3e7e79f"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 44,
+    "by": "proposed",
+    "px": {
+     "6": "0100000000000000"
+    }
+   },
+   {
+    "tile": 45,
+    "by": "proposed",
+    "px": {
+     "6": "e000000000000000"
+    }
+   },
+   {
+    "tile": 47,
+    "by": "hand",
+    "px": {
+     "6": "0101000000000000"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 24,
+    "by": "hand",
+    "px": {
+     "6": "f180000000000000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 26,
+    "by": "proposed",
+    "px": {
+     "9": "0101010000000000",
+     "13": "c600000000000000"
+    }
+   },
+   {
+    "tile": 25,
+    "by": "proposed",
+    "px": {
+     "9": "8800000000000000",
+     "13": "07773c1810100000"
+    }
+   },
+   {
+    "tile": 39,
+    "by": "hand",
+    "px": {
+     "13": "f8e0000000000000"
+    },
+    "why": "hill: above its top line sky, below its bottom line ground"
+   },
+   {
+    "tile": 47,
+    "by": "hand",
+    "px": {
+     "13": "0101000000000000"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 26,
+    "by": "proposed",
+    "px": {
+     "4": "0000010000000000",
+     "13": "c701000000000000"
+    }
+   },
+   {
+    "tile": 47,
+    "by": "hand",
+    "px": {
+     "9": "0101000000000000"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 24,
+    "by": "hand",
+    "px": {
+     "9": "f180000000000000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 26,
+    "by": "hand",
+    "px": {
+     "4": "0001010000000000",
+     "9": "c700000000000000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 31,
+    "by": "hand",
+    "px": {
+     "9": "7000000000000000"
+    },
+    "why": "hill: above its top line sky, below its bottom line ground"
+   },
+   {
+    "tile": 37,
+    "by": "hand",
+    "px": {
+     "13": "4000000000000000"
+    },
+    "why": "hill top line"
+   },
+   {
+    "tile": 41,
+    "by": "proposed",
+    "px": {
+     "4": "000000000404040e"
+    }
+   },
+   {
+    "tile": 42,
+    "by": "hand",
+    "px": {
+     "4": "0000000000000143"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 42,
+    "by": "proposed",
+    "px": {
+     "4": "0000000000000100",
+     "6": "0000000000000043"
+    }
+   },
+   {
+    "tile": 59,
+    "by": "proposed",
+    "px": {
+     "6": "0101010101000000"
+    }
+   },
+   {
+    "tile": 25,
+    "by": "proposed",
+    "px": {
+     "6": "8000000000000000"
+    }
+   },
+   {
+    "tile": 26,
+    "by": "proposed",
+    "px": {
+     "6": "c000000000000000"
+    }
+   },
+   {
+    "tile": 24,
+    "by": "proposed",
+    "px": {
+     "6": "0100000000000000"
+    }
+   },
+   {
+    "tile": 26,
+    "by": "hand",
+    "px": {
+     "6": "c701010000000000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 45,
+    "by": "hand",
+    "px": {
+     "6": "0101000000000000"
+    },
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 46,
+    "by": "proposed",
+    "px": {
+     "13": "c300000000000000"
+    }
+   },
+   {
+    "tile": 115,
+    "by": "proposed",
+    "px": {
+     "12": "0000000080c0e0f0"
+    }
+   },
+   {
+    "tile": 43,
+    "by": "hand",
+    "px": {
+     "12": "000000010307071f"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 45,
+    "by": "hand",
+    "px": {
+     "6": "0101000000000000"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 45,
+    "by": "proposed",
+    "px": {
+     "13": "e101000000000000"
+    }
+   },
+   {
+    "tile": 47,
+    "by": "proposed",
+    "px": {
+     "13": "ffff3e190f070303"
+    }
+   },
+   {
+    "tile": 100,
+    "by": "hand",
+    "px": {
+     "12": "3000000000000000"
+    },
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 59,
+    "by": "proposed",
+    "px": {
+     "13": "0101010101000000"
+    }
+   },
+   {
+    "tile": 39,
+    "by": "hand",
+    "px": {
+     "13": "f860000000000000"
+    },
+    "why": "hill: above its top line sky, below its bottom line ground"
+   },
+   {
+    "tile": 43,
+    "by": "hand",
+    "px": {
+     "6": "fffcf8f0f0e0e080",
+     "12": "000000010307071f"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 47,
+    "by": "hand",
+    "px": {
+     "6": "0000000103070303"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 103,
+    "by": "hand",
+    "px": {
+     "12": "c0c0c00000000000"
+    },
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 25,
+    "by": "proposed",
+    "px": {
+     "4": "0f773c1810100000"
+    }
+   },
+   {
+    "tile": 59,
+    "by": "hand",
+    "px": {
+     "6": "0000000001000000"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 70,
+    "by": "hand",
+    "px": {
+     "6": "000000808080c0c0"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 63,
+    "by": "hand",
+    "px": {
+     "6": "0000000000000003"
+    },
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 59,
+    "by": "hand",
+    "px": {
+     "6": "0101010101000000"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 70,
+    "by": "proposed",
+    "px": {
+     "4": "0001010000000001",
+     "6": "000000808080c0c0"
+    }
+   },
+   {
+    "tile": 23,
+    "by": "hand",
+    "px": {
+     "12": "6000000000000000"
+    },
+    "why": "hill top line"
+   },
+   {
+    "tile": 43,
+    "by": "hand",
+    "px": {
+     "12": "80c0e0f1f3e7e79f"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 45,
+    "by": "proposed",
+    "px": {
+     "4": "e000000000000000"
+    }
+   },
+   {
+    "tile": 26,
+    "by": "proposed",
+    "px": {
+     "6": "0001010000000000",
+     "13": "c700000000000000"
+    }
+   },
+   {
+    "tile": 34,
+    "by": "hand",
+    "px": {
+     "6": "0001010103010100"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 40,
+    "by": "hand",
+    "px": {
+     "4": "0000000000000080",
+     "6": "0000000000000004"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 25,
+    "by": "hand",
+    "px": {
+     "13": "8000000000000000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 40,
+    "by": "hand",
+    "px": {
+     "6": "0000000000000004"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 25,
+    "by": "proposed",
+    "px": {
+     "9": "0f773c1810100000",
+     "15": "8000000000000000"
+    }
+   },
+   {
+    "tile": 24,
+    "by": "proposed",
+    "px": {
+     "9": "d180000000000000",
+     "15": "2000000000000000"
+    }
+   },
+   {
+    "tile": 26,
+    "by": "proposed",
+    "px": {
+     "9": "c301010000000000",
+     "15": "0400000000000000"
+    }
+   },
+   {
+    "tile": 25,
+    "by": "proposed",
+    "px": {
+     "13": "8000000000000000"
+    }
+   },
+   {
+    "tile": 34,
+    "by": "proposed",
+    "px": {
+     "9": "0001010103010100"
+    }
+   },
+   {
+    "tile": 26,
+    "by": "proposed",
+    "px": {
+     "9": "c000000000000000"
+    }
+   },
+   {
+    "tile": 24,
+    "by": "proposed",
+    "px": {
+     "9": "0100000000000000"
+    }
+   },
+   {
+    "tile": 26,
+    "by": "hand",
+    "px": {
+     "9": "c701010000000000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 32,
+    "by": "hand",
+    "px": {
+     "9": "40c0e060e0c08080"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 24,
+    "by": "proposed",
+    "px": {
+     "13": "0100000000000000"
+    }
+   },
+   {
+    "tile": 34,
+    "by": "hand",
+    "px": {
+     "4": "0000000000000100"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 41,
+    "by": "hand",
+    "px": {
+     "4": "000000000040c0e0"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 40,
+    "by": "hand",
+    "px": {
+     "4": "0000000000000004"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 62,
+    "by": "proposed",
+    "px": {
+     "6": "000000000080c0ff"
+    }
+   },
+   {
+    "tile": 42,
+    "by": "proposed",
+    "px": {
+     "4": "0000000000000101",
+     "6": "0000000000000042"
+    }
+   },
+   {
+    "tile": 62,
+    "by": "hand",
+    "px": {
+     "6": "000000000000007f"
+    },
+    "why": "hill: above its top line sky, below its bottom line ground"
+   },
+   {
+    "tile": 66,
+    "by": "hand",
+    "px": {
+     "4": "00006040c0c0c0c0",
+     "6": "0000000000000103"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 42,
+    "by": "hand",
+    "px": {
+     "9": "0000000000000143"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 25,
+    "by": "hand",
+    "px": {
+     "9": "8f773c1810100000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 24,
+    "by": "hand",
+    "px": {
+     "9": "0100000000000000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 34,
+    "by": "hand",
+    "px": {
+     "9": "0000000000000100"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 41,
+    "by": "hand",
+    "px": {
+     "9": "000000000444c4ee"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 40,
+    "by": "hand",
+    "px": {
+     "9": "0000000000000084"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 41,
+    "by": "proposed",
+    "px": {
+     "9": "000000000444c4ee"
+    }
+   },
+   {
+    "tile": 34,
+    "by": "hand",
+    "px": {
+     "9": "0001010103010100"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 25,
+    "by": "hand",
+    "px": {
+     "9": "8000000000000000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 26,
+    "by": "hand",
+    "px": {
+     "9": "c000000000000000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 42,
+    "by": "proposed",
+    "px": {
+     "9": "0000000000000143"
+    }
+   },
+   {
+    "tile": 32,
+    "by": "hand",
+    "px": {
+     "9": "00c0e060e0c08080"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 46,
+    "by": "proposed",
+    "px": {
+     "9": "c300000000000000"
+    }
+   },
+   {
+    "tile": 207,
+    "by": "proposed",
+    "px": {
+     "9": "fffefefcf8f0e0c0"
+    }
+   },
+   {
+    "tile": 208,
+    "by": "proposed",
+    "px": {
+     "9": "ff7f7f3f1f0f0f07"
+    }
+   },
+   {
+    "tile": 26,
+    "by": "hand",
+    "px": {
+     "4": "0701010000000000",
+     "9": "c000000000000000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 24,
+    "by": "hand",
+    "px": {
+     "4": "f080000000000000",
+     "9": "0100000000000000"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 43,
+    "by": "hand",
+    "px": {
+     "9": "fffc781000000000",
+     "12": "000080e1f3e7e79f"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 44,
+    "by": "proposed",
+    "px": {
+     "9": "0100000000000000"
+    }
+   },
+   {
+    "tile": 45,
+    "by": "proposed",
+    "px": {
+     "9": "e000000000000000"
+    }
+   },
+   {
+    "tile": 26,
+    "by": "proposed",
+    "px": {
+     "6": "0001010000000000",
+     "9": "c700000000000000"
+    }
+   },
+   {
+    "tile": 26,
+    "by": "proposed",
+    "px": {
+     "4": "0000010000000000",
+     "9": "c701000000000000"
+    }
+   },
+   {
+    "tile": 22,
+    "by": "proposed",
+    "px": {
+     "9": "c000000000000000"
+    }
+   },
+   {
+    "tile": 38,
+    "by": "proposed",
+    "px": {
+     "6": "0001000000000000",
+     "9": "3f00000000000000"
+    }
+   },
+   {
+    "tile": 45,
+    "by": "proposed",
+    "px": {
+     "9": "e101000000000000"
+    }
+   },
+   {
+    "tile": 26,
+    "by": "proposed",
+    "px": {
+     "4": "c000000000000000"
+    }
+   },
+   {
+    "tile": 47,
+    "by": "proposed",
+    "px": {
+     "4": "fffe3e1800000000",
+     "6": "000100010f070303"
+    }
+   },
+   {
+    "tile": 40,
+    "by": "hand",
+    "px": {
+     "4": "0000000000000084"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 66,
+    "by": "hand",
+    "px": {
+     "4": "00006040c0c0c1c3"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 60,
+    "by": "proposed",
+    "px": {
+     "12": "0000000000000006"
+    }
+   },
+   {
+    "tile": 26,
+    "by": "proposed",
+    "px": {
+     "4": "0701010000000000"
+    }
+   },
+   {
+    "tile": 59,
+    "by": "proposed",
+    "px": {
+     "4": "0001010101000000",
+     "6": "0100000000000000"
+    }
+   },
+   {
+    "tile": 65,
+    "by": "hand",
+    "px": {
+     "4": "fffefcf8e0e08000"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 70,
+    "by": "hand",
+    "px": {
+     "6": "000101808080c0c1"
+    },
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 213,
+    "by": "hand",
+    "px": {
+     "4": "0f0f0f0f0f0f0f0f"
+    },
+    "why": "the bright cell behind the pole is the same meadow"
+   },
+   {
+    "tile": 41,
+    "by": "hand",
+    "px": {
+     "6": "000000000444c4ee"
+    },
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   }
+  ],
+  "rooms": {
+   "0": [
+    [
+     115,
+     0
+    ],
+    [
+     116,
+     1
+    ],
+    [
+     167,
+     2
+    ],
+    [
+     168,
+     3
+    ],
+    [
+     275,
+     4
+    ],
+    [
+     276,
+     5
+    ],
+    [
+     338,
+     6
+    ],
+    [
+     340,
+     7
+    ],
+    [
+     342,
+     4
+    ],
+    [
+     343,
+     5
+    ],
+    [
+     383,
+     4
+    ],
+    [
+     384,
+     8
+    ],
+    [
+     391,
+     9
+    ],
+    [
+     392,
+     10
+    ],
+    [
+     489,
+     4
+    ],
+    [
+     490,
+     8
+    ],
+    [
+     498,
+     6
+    ],
+    [
+     500,
+     7
+    ],
+    [
+     502,
+     4
+    ],
+    [
+     503,
+     5
+    ],
+    [
+     543,
+     4
+    ],
+    [
+     544,
+     5
+    ],
+    [
+     550,
+     4
+    ],
+    [
+     551,
+     11
+    ],
+    [
+     552,
+     12
+    ],
+    [
+     553,
+     5
+    ],
+    [
+     562,
+     13
+    ],
+    [
+     563,
+     14
+    ],
+    [
+     566,
+     9
+    ],
+    [
+     567,
+     10
+    ],
+    [
+     606,
+     6
+    ],
+    [
+     608,
+     7
+    ],
+    [
+     713,
+     9
+    ],
+    [
+     714,
+     10
+    ],
+    [
+     722,
+     13
+    ],
+    [
+     723,
+     14
+    ],
+    [
+     726,
+     9
+    ],
+    [
+     727,
+     10
+    ],
+    [
+     767,
+     9
+    ],
+    [
+     768,
+     10
+    ],
+    [
+     774,
+     9
+    ],
+    [
+     775,
+     15
+    ],
+    [
+     776,
+     16
+    ],
+    [
+     777,
+     10
+    ],
+    [
+     830,
+     13
+    ],
+    [
+     831,
+     14
+    ],
+    [
+     1006,
+     17
+    ],
+    [
+     1007,
+     18
+    ],
+    [
+     1008,
+     19
+    ],
+    [
+     1009,
+     20
+    ],
+    [
+     1010,
+     21
+    ],
+    [
+     1166,
+     17
+    ],
+    [
+     1167,
+     18
+    ],
+    [
+     1168,
+     19
+    ],
+    [
+     1169,
+     20
+    ],
+    [
+     1170,
+     21
+    ],
+    [
+     1191,
+     17
+    ],
+    [
+     1192,
+     18
+    ],
+    [
+     1228,
+     17
+    ],
+    [
+     1232,
+     22
+    ],
+    [
+     1234,
+     23
+    ],
+    [
+     1255,
+     17
+    ],
+    [
+     1256,
+     18
+    ],
+    [
+     1276,
+     19
+    ],
+    [
+     1277,
+     20
+    ],
+    [
+     1278,
+     21
+    ],
+    [
+     1282,
+     17
+    ],
+    [
+     1283,
+     24
+    ],
+    [
+     1284,
+     25
+    ],
+    [
+     1285,
+     26
+    ],
+    [
+     1286,
+     27
+    ],
+    [
+     1287,
+     28
+    ],
+    [
+     1289,
+     18
+    ],
+    [
+     1388,
+     17
+    ],
+    [
+     1392,
+     22
+    ],
+    [
+     1394,
+     23
+    ],
+    [
+     1404,
+     19
+    ],
+    [
+     1405,
+     20
+    ],
+    [
+     1406,
+     29
+    ],
+    [
+     1407,
+     30
+    ],
+    [
+     1408,
+     26
+    ],
+    [
+     1409,
+     27
+    ],
+    [
+     1410,
+     24
+    ],
+    [
+     1411,
+     24
+    ],
+    [
+     1412,
+     25
+    ],
+    [
+     1413,
+     26
+    ],
+    [
+     1414,
+     27
+    ],
+    [
+     1417,
+     31
+    ],
+    [
+     1418,
+     25
+    ],
+    [
+     1419,
+     26
+    ],
+    [
+     1420,
+     27
+    ],
+    [
+     1421,
+     24
+    ],
+    [
+     1422,
+     25
+    ],
+    [
+     1423,
+     26
+    ],
+    [
+     1424,
+     27
+    ],
+    [
+     1425,
+     24
+    ],
+    [
+     1426,
+     24
+    ],
+    [
+     1427,
+     25
+    ],
+    [
+     1428,
+     24
+    ],
+    [
+     1429,
+     24
+    ],
+    [
+     1430,
+     25
+    ],
+    [
+     1431,
+     26
+    ],
+    [
+     1432,
+     24
+    ],
+    [
+     1433,
+     24
+    ],
+    [
+     1434,
+     25
+    ],
+    [
+     1435,
+     26
+    ],
+    [
+     1436,
+     24
+    ],
+    [
+     1437,
+     25
+    ],
+    [
+     1438,
+     26
+    ],
+    [
+     1439,
+     27
+    ],
+    [
+     1440,
+     32
+    ],
+    [
+     1446,
+     24
+    ],
+    [
+     1447,
+     25
+    ],
+    [
+     1448,
+     26
+    ],
+    [
+     1449,
+     27
+    ],
+    [
+     1450,
+     18
+    ],
+    [
+     1451,
+     24
+    ],
+    [
+     1456,
+     33
+    ],
+    [
+     1457,
+     34
+    ],
+    [
+     1458,
+     35
+    ],
+    [
+     1461,
+     25
+    ],
+    [
+     1464,
+     36
+    ],
+    [
+     1465,
+     24
+    ],
+    [
+     1466,
+     25
+    ],
+    [
+     1467,
+     26
+    ],
+    [
+     1468,
+     27
+    ],
+    [
+     1469,
+     24
+    ],
+    [
+     1470,
+     24
+    ],
+    [
+     1471,
+     25
+    ],
+    [
+     1472,
+     26
+    ],
+    [
+     1473,
+     27
+    ],
+    [
+     1474,
+     24
+    ],
+    [
+     1475,
+     24
+    ],
+    [
+     1476,
+     25
+    ],
+    [
+     1477,
+     26
+    ],
+    [
+     1478,
+     27
+    ],
+    [
+     1481,
+     31
+    ],
+    [
+     1482,
+     25
+    ],
+    [
+     1483,
+     26
+    ],
+    [
+     1484,
+     27
+    ],
+    [
+     1485,
+     24
+    ],
+    [
+     1486,
+     25
+    ],
+    [
+     1487,
+     26
+    ],
+    [
+     1488,
+     27
+    ],
+    [
+     1489,
+     24
+    ],
+    [
+     1490,
+     24
+    ],
+    [
+     1491,
+     25
+    ],
+    [
+     1492,
+     24
+    ],
+    [
+     1493,
+     24
+    ],
+    [
+     1494,
+     25
+    ],
+    [
+     1495,
+     26
+    ],
+    [
+     1496,
+     24
+    ],
+    [
+     1497,
+     24
+    ],
+    [
+     1498,
+     25
+    ],
+    [
+     1499,
+     17
+    ],
+    [
+     1500,
+     22
+    ],
+    [
+     1502,
+     23
+    ],
+    [
+     1507,
+     37
+    ],
+    [
+     1508,
+     38
+    ],
+    [
+     1509,
+     39
+    ],
+    [
+     1510,
+     40
+    ],
+    [
+     1511,
+     41
+    ],
+    [
+     1514,
+     24
+    ],
+    [
+     1515,
+     25
+    ],
+    [
+     1516,
+     26
+    ],
+    [
+     1517,
+     27
+    ],
+    [
+     1518,
+     42
+    ],
+    [
+     1606,
+     24
+    ],
+    [
+     1607,
+     25
+    ],
+    [
+     1608,
+     43
+    ],
+    [
+     1616,
+     33
+    ],
+    [
+     1617,
+     34
+    ],
+    [
+     1618,
+     35
+    ],
+    [
+     1621,
+     25
+    ],
+    [
+     1624,
+     44
+    ],
+    [
+     1625,
+     20
+    ],
+    [
+     1626,
+     45
+    ],
+    [
+     1627,
+     46
+    ],
+    [
+     1628,
+     47
+    ],
+    [
+     1630,
+     48
+    ],
+    [
+     1631,
+     49
+    ],
+    [
+     1632,
+     50
+    ],
+    [
+     1633,
+     51
+    ],
+    [
+     1634,
+     38
+    ],
+    [
+     1635,
+     39
+    ],
+    [
+     1636,
+     40
+    ],
+    [
+     1637,
+     52
+    ],
+    [
+     1648,
+     53
+    ],
+    [
+     1649,
+     50
+    ],
+    [
+     1650,
+     51
+    ],
+    [
+     1663,
+     54
+    ],
+    [
+     1672,
+     55
+    ],
+    [
+     1681,
+     37
+    ],
+    [
+     1682,
+     38
+    ],
+    [
+     1683,
+     39
+    ],
+    [
+     1684,
+     40
+    ],
+    [
+     1685,
+     52
+    ],
+    [
+     1697,
+     37
+    ],
+    [
+     1698,
+     38
+    ],
+    [
+     1699,
+     39
+    ],
+    [
+     1700,
+     40
+    ],
+    [
+     1701,
+     52
+    ],
+    [
+     1712,
+     53
+    ],
+    [
+     1713,
+     50
+    ],
+    [
+     1714,
+     51
+    ],
+    [
+     1724,
+     33
+    ],
+    [
+     1725,
+     34
+    ],
+    [
+     1726,
+     56
+    ],
+    [
+     1728,
+     37
+    ],
+    [
+     1729,
+     38
+    ],
+    [
+     1730,
+     39
+    ],
+    [
+     1731,
+     57
+    ],
+    [
+     1735,
+     58
+    ],
+    [
+     1736,
+     38
+    ],
+    [
+     1737,
+     39
+    ],
+    [
+     1738,
+     40
+    ],
+    [
+     1739,
+     52
+    ],
+    [
+     1742,
+     59
+    ],
+    [
+     1743,
+     26
+    ],
+    [
+     1744,
+     27
+    ],
+    [
+     1745,
+     32
+    ],
+    [
+     1746,
+     60
+    ],
+    [
+     1831,
+     61
+    ],
+    [
+     1832,
+     50
+    ],
+    [
+     1833,
+     51
+    ],
+    [
+     1841,
+     37
+    ],
+    [
+     1842,
+     38
+    ],
+    [
+     1843,
+     39
+    ],
+    [
+     1844,
+     40
+    ],
+    [
+     1845,
+     52
+    ],
+    [
+     1848,
+     22
+    ],
+    [
+     1850,
+     62
+    ],
+    [
+     1861,
+     63
+    ],
+    [
+     1862,
+     64
+    ],
+    [
+     1866,
+     64
+    ],
+    [
+     1868,
+     64
+    ],
+    [
+     1872,
+     65
+    ],
+    [
+     1874,
+     23
+    ],
+    [
+     1875,
+     53
+    ],
+    [
+     1876,
+     50
+    ],
+    [
+     1877,
+     51
+    ],
+    [
+     1878,
+     64
+    ],
+    [
+     1880,
+     66
+    ],
+    [
+     1882,
+     64
+    ],
+    [
+     1885,
+     54
+    ],
+    [
+     1898,
+     67
+    ],
+    [
+     1900,
+     38
+    ],
+    [
+     1901,
+     39
+    ],
+    [
+     1902,
+     40
+    ],
+    [
+     1903,
+     52
+    ],
+    [
+     1905,
+     68
+    ],
+    [
+     1909,
+     63
+    ],
+    [
+     1911,
+     69
+    ],
+    [
+     1912,
+     66
+    ],
+    [
+     1914,
+     64
+    ],
+    [
+     1916,
+     69
+    ],
+    [
+     1917,
+     66
+    ],
+    [
+     1919,
+     64
+    ],
+    [
+     1921,
+     68
+    ],
+    [
+     1925,
+     63
+    ],
+    [
+     1926,
+     64
+    ],
+    [
+     1930,
+     64
+    ],
+    [
+     1932,
+     64
+    ],
+    [
+     1936,
+     65
+    ],
+    [
+     1938,
+     23
+    ],
+    [
+     1939,
+     53
+    ],
+    [
+     1940,
+     50
+    ],
+    [
+     1941,
+     51
+    ],
+    [
+     1942,
+     64
+    ],
+    [
+     1944,
+     66
+    ],
+    [
+     1946,
+     64
+    ],
+    [
+     1952,
+     68
+    ],
+    [
+     1957,
+     70
+    ],
+    [
+     1958,
+     71
+    ],
+    [
+     1959,
+     62
+    ],
+    [
+     1963,
+     63
+    ],
+    [
+     1965,
+     64
+    ],
+    [
+     1966,
+     72
+    ],
+    [
+     1967,
+     38
+    ],
+    [
+     1968,
+     39
+    ],
+    [
+     1969,
+     73
+    ],
+    [
+     1971,
+     60
+    ],
+    [
+     2055,
+     65
+    ],
+    [
+     2057,
+     74
+    ],
+    [
+     2059,
+     75
+    ],
+    [
+     2060,
+     38
+    ],
+    [
+     2061,
+     39
+    ],
+    [
+     2062,
+     40
+    ],
+    [
+     2063,
+     52
+    ],
+    [
+     2065,
+     68
+    ],
+    [
+     2069,
+     63
+    ],
+    [
+     2071,
+     64
+    ],
+    [
+     2072,
+     76
+    ],
+    [
+     2073,
+     77
+    ],
+    [
+     2074,
+     78
+    ],
+    [
+     2076,
+     70
+    ],
+    [
+     2077,
+     71
+    ],
+    [
+     2079,
+     76
+    ],
+    [
+     2080,
+     77
+    ],
+    [
+     2081,
+     79
+    ],
+    [
+     2083,
+     70
+    ],
+    [
+     2084,
+     71
+    ],
+    [
+     2096,
+     76
+    ],
+    [
+     2097,
+     77
+    ],
+    [
+     2098,
+     80
+    ],
+    [
+     2099,
+     81
+    ],
+    [
+     2101,
+     74
+    ],
+    [
+     2109,
+     82
+    ],
+    [
+     2110,
+     83
+    ],
+    [
+     2111,
+     84
+    ],
+    [
+     2121,
+     85
+    ],
+    [
+     2122,
+     50
+    ],
+    [
+     2123,
+     86
+    ],
+    [
+     2127,
+     63
+    ],
+    [
+     2128,
+     64
+    ],
+    [
+     2129,
+     87
+    ],
+    [
+     2131,
+     70
+    ],
+    [
+     2132,
+     71
+    ],
+    [
+     2145,
+     78
+    ],
+    [
+     2147,
+     70
+    ],
+    [
+     2148,
+     71
+    ],
+    [
+     2160,
+     76
+    ],
+    [
+     2161,
+     77
+    ],
+    [
+     2162,
+     80
+    ],
+    [
+     2163,
+     81
+    ],
+    [
+     2165,
+     74
+    ],
+    [
+     2171,
+     88
+    ],
+    [
+     2174,
+     89
+    ],
+    [
+     2176,
+     87
+    ],
+    [
+     2178,
+     70
+    ],
+    [
+     2179,
+     71
+    ],
+    [
+     2183,
+     78
+    ],
+    [
+     2185,
+     70
+    ],
+    [
+     2186,
+     71
+    ],
+    [
+     2190,
+     90
+    ],
+    [
+     2191,
+     58
+    ],
+    [
+     2195,
+     91
+    ],
+    [
+     2196,
+     92
+    ],
+    [
+     2197,
+     21
+    ],
+    [
+     2279,
+     76
+    ],
+    [
+     2280,
+     77
+    ],
+    [
+     2281,
+     79
+    ],
+    [
+     2283,
+     90
+    ],
+    [
+     2287,
+     63
+    ],
+    [
+     2288,
+     64
+    ],
+    [
+     2289,
+     87
+    ],
+    [
+     2291,
+     70
+    ],
+    [
+     2292,
+     71
+    ],
+    [
+     2299,
+     93
+    ],
+    [
+     2302,
+     94
+    ],
+    [
+     2306,
+     93
+    ],
+    [
+     2309,
+     94
+    ],
+    [
+     2323,
+     76
+    ],
+    [
+     2324,
+     77
+    ],
+    [
+     2325,
+     79
+    ],
+    [
+     2333,
+     22
+    ],
+    [
+     2335,
+     23
+    ],
+    [
+     2336,
+     95
+    ],
+    [
+     2337,
+     96
+    ],
+    [
+     2338,
+     97
+    ],
+    [
+     2339,
+     98
+    ],
+    [
+     2340,
+     99
+    ],
+    [
+     2341,
+     96
+    ],
+    [
+     2342,
+     97
+    ],
+    [
+     2343,
+     98
+    ],
+    [
+     2344,
+     99
+    ],
+    [
+     2345,
+     100
+    ],
+    [
+     2349,
+     70
+    ],
+    [
+     2350,
+     71
+    ],
+    [
+     2354,
+     93
+    ],
+    [
+     2357,
+     94
+    ],
+    [
+     2370,
+     93
+    ],
+    [
+     2373,
+     94
+    ],
+    [
+     2387,
+     76
+    ],
+    [
+     2388,
+     77
+    ],
+    [
+     2389,
+     79
+    ],
+    [
+     2401,
+     93
+    ],
+    [
+     2404,
+     94
+    ],
+    [
+     2408,
+     93
+    ],
+    [
+     2411,
+     94
+    ],
+    [
+     2414,
+     78
+    ],
+    [
+     2415,
+     62
+    ],
+    [
+     2421,
+     101
+    ],
+    [
+     2422,
+     102
+    ],
+    [
+     2498,
+     103
+    ],
+    [
+     2499,
+     104
+    ],
+    [
+     2500,
+     105
+    ],
+    [
+     2507,
+     78
+    ],
+    [
+     2509,
+     70
+    ],
+    [
+     2510,
+     71
+    ],
+    [
+     2514,
+     93
+    ],
+    [
+     2517,
+     94
+    ],
+    [
+     2557,
+     76
+    ],
+    [
+     2558,
+     77
+    ],
+    [
+     2559,
+     79
+    ],
+    [
+     2569,
+     76
+    ],
+    [
+     2570,
+     77
+    ],
+    [
+     2571,
+     79
+    ],
+    [
+     2572,
+     93
+    ],
+    [
+     2575,
+     94
+    ],
+    [
+     2639,
+     78
+    ],
+    [
+     2641,
+     70
+    ],
+    [
+     2642,
+     71
+    ],
+    [
+     2646,
+     106
+    ],
+    [
+     2647,
+     103
+    ],
+    [
+     2648,
+     92
+    ],
+    [
+     2649,
+     102
+    ],
+    [
+     2722,
+     107
+    ],
+    [
+     2724,
+     74
+    ],
+    [
+     2732,
+     93
+    ],
+    [
+     2735,
+     94
+    ],
+    [
+     2864,
+     93
+    ],
+    [
+     2867,
+     108
+    ],
+    [
+     2868,
+     76
+    ],
+    [
+     2869,
+     77
+    ],
+    [
+     2870,
+     80
+    ],
+    [
+     2871,
+     81
+    ],
+    [
+     2874,
+     60
+    ],
+    [
+     2946,
+     76
+    ],
+    [
+     2947,
+     77
+    ],
+    [
+     2948,
+     79
+    ],
+    [
+     3095,
+     76
+    ],
+    [
+     3096,
+     77
+    ],
+    [
+     3097,
+     79
+    ],
+    [
+     3100,
+     109
+    ],
+    [
+     3101,
+     60
+    ],
+    [
+     3325,
+     42
+    ],
+    [
+     3551,
+     42
+    ],
+    [
+     3778,
+     42
+    ],
+    [
+     4168,
+     110
+    ],
+    [
+     4169,
+     104
+    ],
+    [
+     4170,
+     105
+    ],
+    [
+     4388,
+     110
+    ],
+    [
+     4389,
+     104
+    ],
+    [
+     4390,
+     111
+    ],
+    [
+     4391,
+     112
+    ],
+    [
+     4392,
+     113
+    ],
+    [
+     4394,
+     114
+    ],
+    [
+     4395,
+     115
+    ],
+    [
+     4396,
+     104
+    ],
+    [
+     4397,
+     105
+    ]
+   ],
+   "1": [
+    [
+     134,
+     0
+    ],
+    [
+     135,
+     1
+    ],
+    [
+     151,
+     2
+    ],
+    [
+     152,
+     3
+    ],
+    [
+     165,
+     0
+    ],
+    [
+     166,
+     1
+    ],
+    [
+     181,
+     2
+    ],
+    [
+     182,
+     3
+    ],
+    [
+     275,
+     4
+    ],
+    [
+     276,
+     5
+    ],
+    [
+     357,
+     6
+    ],
+    [
+     359,
+     7
+    ],
+    [
+     361,
+     4
+    ],
+    [
+     362,
+     5
+    ],
+    [
+     375,
+     9
+    ],
+    [
+     376,
+     10
+    ],
+    [
+     388,
+     6
+    ],
+    [
+     390,
+     7
+    ],
+    [
+     392,
+     4
+    ],
+    [
+     393,
+     5
+    ],
+    [
+     405,
+     9
+    ],
+    [
+     406,
+     10
+    ],
+    [
+     490,
+     4
+    ],
+    [
+     491,
+     5
+    ],
+    [
+     499,
+     9
+    ],
+    [
+     500,
+     10
+    ],
+    [
+     581,
+     13
+    ],
+    [
+     582,
+     14
+    ],
+    [
+     585,
+     9
+    ],
+    [
+     586,
+     10
+    ],
+    [
+     612,
+     13
+    ],
+    [
+     613,
+     14
+    ],
+    [
+     616,
+     9
+    ],
+    [
+     617,
+     10
+    ],
+    [
+     714,
+     9
+    ],
+    [
+     715,
+     10
+    ],
+    [
+     1025,
+     17
+    ],
+    [
+     1026,
+     18
+    ],
+    [
+     1027,
+     19
+    ],
+    [
+     1028,
+     20
+    ],
+    [
+     1029,
+     21
+    ],
+    [
+     1056,
+     17
+    ],
+    [
+     1057,
+     18
+    ],
+    [
+     1058,
+     19
+    ],
+    [
+     1059,
+     20
+    ],
+    [
+     1060,
+     21
+    ],
+    [
+     1178,
+     19
+    ],
+    [
+     1179,
+     20
+    ],
+    [
+     1180,
+     21
+    ],
+    [
+     1193,
+     17
+    ],
+    [
+     1194,
+     18
+    ],
+    [
+     1211,
+     19
+    ],
+    [
+     1212,
+     20
+    ],
+    [
+     1213,
+     116
+    ],
+    [
+     1223,
+     85
+    ],
+    [
+     1224,
+     117
+    ],
+    [
+     1225,
+     21
+    ],
+    [
+     1226,
+     18
+    ],
+    [
+     1247,
+     17
+    ],
+    [
+     1251,
+     22
+    ],
+    [
+     1253,
+     23
+    ],
+    [
+     1266,
+     17
+    ],
+    [
+     1267,
+     24
+    ],
+    [
+     1268,
+     25
+    ],
+    [
+     1269,
+     26
+    ],
+    [
+     1270,
+     27
+    ],
+    [
+     1271,
+     28
+    ],
+    [
+     1273,
+     18
+    ],
+    [
+     1278,
+     17
+    ],
+    [
+     1282,
+     22
+    ],
+    [
+     1284,
+     23
+    ],
+    [
+     1296,
+     17
+    ],
+    [
+     1297,
+     24
+    ],
+    [
+     1298,
+     25
+    ],
+    [
+     1299,
+     26
+    ],
+    [
+     1300,
+     27
+    ],
+    [
+     1301,
+     28
+    ],
+    [
+     1303,
+     18
+    ],
+    [
+     1342,
+     118
+    ],
+    [
+     1390,
+     17
+    ],
+    [
+     1391,
+     24
+    ],
+    [
+     1392,
+     25
+    ],
+    [
+     1393,
+     26
+    ],
+    [
+     1394,
+     27
+    ],
+    [
+     1395,
+     28
+    ],
+    [
+     1397,
+     18
+    ],
+    [
+     1398,
+     19
+    ],
+    [
+     1399,
+     20
+    ],
+    [
+     1400,
+     45
+    ],
+    [
+     1401,
+     46
+    ],
+    [
+     1402,
+     47
+    ],
+    [
+     1404,
+     119
+    ],
+    [
+     1405,
+     103
+    ],
+    [
+     1406,
+     20
+    ],
+    [
+     1407,
+     120
+    ],
+    [
+     1408,
+     24
+    ],
+    [
+     1409,
+     25
+    ],
+    [
+     1410,
+     26
+    ],
+    [
+     1411,
+     27
+    ],
+    [
+     1412,
+     24
+    ],
+    [
+     1413,
+     24
+    ],
+    [
+     1414,
+     25
+    ],
+    [
+     1415,
+     26
+    ],
+    [
+     1416,
+     27
+    ],
+    [
+     1419,
+     31
+    ],
+    [
+     1420,
+     25
+    ],
+    [
+     1421,
+     26
+    ],
+    [
+     1422,
+     27
+    ],
+    [
+     1423,
+     24
+    ],
+    [
+     1424,
+     25
+    ],
+    [
+     1425,
+     26
+    ],
+    [
+     1426,
+     27
+    ],
+    [
+     1427,
+     24
+    ],
+    [
+     1428,
+     24
+    ],
+    [
+     1429,
+     25
+    ],
+    [
+     1430,
+     24
+    ],
+    [
+     1431,
+     19
+    ],
+    [
+     1432,
+     20
+    ],
+    [
+     1433,
+     45
+    ],
+    [
+     1434,
+     46
+    ],
+    [
+     1435,
+     47
+    ],
+    [
+     1437,
+     121
+    ],
+    [
+     1438,
+     122
+    ],
+    [
+     1439,
+     83
+    ],
+    [
+     1440,
+     123
+    ],
+    [
+     1441,
+     124
+    ],
+    [
+     1442,
+     97
+    ],
+    [
+     1443,
+     98
+    ],
+    [
+     1444,
+     95
+    ],
+    [
+     1445,
+     95
+    ],
+    [
+     1446,
+     96
+    ],
+    [
+     1447,
+     22
+    ],
+    [
+     1449,
+     23
+    ],
+    [
+     1451,
+     31
+    ],
+    [
+     1452,
+     25
+    ],
+    [
+     1453,
+     26
+    ],
+    [
+     1454,
+     27
+    ],
+    [
+     1455,
+     24
+    ],
+    [
+     1456,
+     25
+    ],
+    [
+     1457,
+     26
+    ],
+    [
+     1458,
+     27
+    ],
+    [
+     1459,
+     24
+    ],
+    [
+     1460,
+     24
+    ],
+    [
+     1461,
+     25
+    ],
+    [
+     1462,
+     24
+    ],
+    [
+     1463,
+     24
+    ],
+    [
+     1464,
+     25
+    ],
+    [
+     1465,
+     26
+    ],
+    [
+     1466,
+     24
+    ],
+    [
+     1467,
+     24
+    ],
+    [
+     1468,
+     25
+    ],
+    [
+     1469,
+     26
+    ],
+    [
+     1470,
+     24
+    ],
+    [
+     1475,
+     33
+    ],
+    [
+     1476,
+     34
+    ],
+    [
+     1477,
+     35
+    ],
+    [
+     1480,
+     25
+    ],
+    [
+     1483,
+     36
+    ],
+    [
+     1484,
+     24
+    ],
+    [
+     1485,
+     25
+    ],
+    [
+     1486,
+     26
+    ],
+    [
+     1487,
+     27
+    ],
+    [
+     1488,
+     24
+    ],
+    [
+     1491,
+     37
+    ],
+    [
+     1492,
+     38
+    ],
+    [
+     1493,
+     39
+    ],
+    [
+     1494,
+     40
+    ],
+    [
+     1495,
+     41
+    ],
+    [
+     1498,
+     24
+    ],
+    [
+     1499,
+     25
+    ],
+    [
+     1500,
+     26
+    ],
+    [
+     1501,
+     24
+    ],
+    [
+     1506,
+     33
+    ],
+    [
+     1507,
+     34
+    ],
+    [
+     1508,
+     35
+    ],
+    [
+     1511,
+     25
+    ],
+    [
+     1514,
+     36
+    ],
+    [
+     1515,
+     24
+    ],
+    [
+     1516,
+     25
+    ],
+    [
+     1517,
+     26
+    ],
+    [
+     1518,
+     24
+    ],
+    [
+     1521,
+     37
+    ],
+    [
+     1522,
+     38
+    ],
+    [
+     1523,
+     39
+    ],
+    [
+     1524,
+     40
+    ],
+    [
+     1525,
+     41
+    ],
+    [
+     1528,
+     24
+    ],
+    [
+     1529,
+     25
+    ],
+    [
+     1530,
+     26
+    ],
+    [
+     1531,
+     27
+    ],
+    [
+     1607,
+     24
+    ],
+    [
+     1608,
+     25
+    ],
+    [
+     1609,
+     43
+    ],
+    [
+     1612,
+     125
+    ],
+    [
+     1615,
+     37
+    ],
+    [
+     1616,
+     38
+    ],
+    [
+     1617,
+     39
+    ],
+    [
+     1618,
+     40
+    ],
+    [
+     1619,
+     41
+    ],
+    [
+     1622,
+     22
+    ],
+    [
+     1624,
+     62
+    ],
+    [
+     1631,
+     23
+    ],
+    [
+     1635,
+     37
+    ],
+    [
+     1636,
+     38
+    ],
+    [
+     1637,
+     39
+    ],
+    [
+     1638,
+     40
+    ],
+    [
+     1639,
+     52
+    ],
+    [
+     1650,
+     53
+    ],
+    [
+     1651,
+     50
+    ],
+    [
+     1652,
+     51
+    ],
+    [
+     1655,
+     22
+    ],
+    [
+     1657,
+     62
+    ],
+    [
+     1664,
+     23
+    ],
+    [
+     1667,
+     37
+    ],
+    [
+     1668,
+     38
+    ],
+    [
+     1669,
+     39
+    ],
+    [
+     1670,
+     40
+    ],
+    [
+     1672,
+     126
+    ],
+    [
+     1673,
+     127
+    ],
+    [
+     1682,
+     53
+    ],
+    [
+     1683,
+     50
+    ],
+    [
+     1684,
+     51
+    ],
+    [
+     1700,
+     37
+    ],
+    [
+     1701,
+     38
+    ],
+    [
+     1702,
+     39
+    ],
+    [
+     1703,
+     40
+    ],
+    [
+     1704,
+     52
+    ],
+    [
+     1712,
+     37
+    ],
+    [
+     1713,
+     38
+    ],
+    [
+     1714,
+     39
+    ],
+    [
+     1715,
+     57
+    ],
+    [
+     1719,
+     58
+    ],
+    [
+     1720,
+     38
+    ],
+    [
+     1721,
+     39
+    ],
+    [
+     1722,
+     40
+    ],
+    [
+     1723,
+     52
+    ],
+    [
+     1731,
+     37
+    ],
+    [
+     1732,
+     38
+    ],
+    [
+     1733,
+     39
+    ],
+    [
+     1734,
+     40
+    ],
+    [
+     1735,
+     52
+    ],
+    [
+     1742,
+     37
+    ],
+    [
+     1743,
+     38
+    ],
+    [
+     1744,
+     39
+    ],
+    [
+     1745,
+     57
+    ],
+    [
+     1749,
+     58
+    ],
+    [
+     1750,
+     38
+    ],
+    [
+     1751,
+     39
+    ],
+    [
+     1752,
+     40
+    ],
+    [
+     1753,
+     52
+    ],
+    [
+     1790,
+     69
+    ],
+    [
+     1832,
+     61
+    ],
+    [
+     1833,
+     50
+    ],
+    [
+     1834,
+     51
+    ],
+    [
+     1836,
+     37
+    ],
+    [
+     1837,
+     38
+    ],
+    [
+     1838,
+     39
+    ],
+    [
+     1839,
+     57
+    ],
+    [
+     1843,
+     58
+    ],
+    [
+     1844,
+     38
+    ],
+    [
+     1845,
+     39
+    ],
+    [
+     1848,
+     78
+    ],
+    [
+     1850,
+     70
+    ],
+    [
+     1851,
+     71
+    ],
+    [
+     1853,
+     76
+    ],
+    [
+     1854,
+     77
+    ],
+    [
+     1855,
+     128
+    ],
+    [
+     1857,
+     64
+    ],
+    [
+     1859,
+     68
+    ],
+    [
+     1863,
+     63
+    ],
+    [
+     1864,
+     64
+    ],
+    [
+     1868,
+     64
+    ],
+    [
+     1870,
+     64
+    ],
+    [
+     1874,
+     65
+    ],
+    [
+     1876,
+     23
+    ],
+    [
+     1877,
+     53
+    ],
+    [
+     1878,
+     50
+    ],
+    [
+     1880,
+     77
+    ],
+    [
+     1881,
+     78
+    ],
+    [
+     1883,
+     70
+    ],
+    [
+     1884,
+     71
+    ],
+    [
+     1886,
+     76
+    ],
+    [
+     1887,
+     77
+    ],
+    [
+     1888,
+     79
+    ],
+    [
+     1889,
+     64
+    ],
+    [
+     1891,
+     68
+    ],
+    [
+     1895,
+     63
+    ],
+    [
+     1896,
+     64
+    ],
+    [
+     1900,
+     64
+    ],
+    [
+     1902,
+     64
+    ],
+    [
+     1906,
+     65
+    ],
+    [
+     1908,
+     23
+    ],
+    [
+     1909,
+     53
+    ],
+    [
+     1910,
+     50
+    ],
+    [
+     1911,
+     51
+    ],
+    [
+     1912,
+     64
+    ],
+    [
+     1914,
+     66
+    ],
+    [
+     1916,
+     64
+    ],
+    [
+     1918,
+     72
+    ],
+    [
+     1919,
+     38
+    ],
+    [
+     1920,
+     39
+    ],
+    [
+     1921,
+     40
+    ],
+    [
+     1922,
+     52
+    ],
+    [
+     1924,
+     68
+    ],
+    [
+     1928,
+     63
+    ],
+    [
+     1930,
+     69
+    ],
+    [
+     1931,
+     66
+    ],
+    [
+     1933,
+     64
+    ],
+    [
+     1935,
+     64
+    ],
+    [
+     1936,
+     68
+    ],
+    [
+     1941,
+     70
+    ],
+    [
+     1942,
+     71
+    ],
+    [
+     1943,
+     62
+    ],
+    [
+     1947,
+     63
+    ],
+    [
+     1949,
+     72
+    ],
+    [
+     1950,
+     38
+    ],
+    [
+     1951,
+     39
+    ],
+    [
+     1952,
+     40
+    ],
+    [
+     1953,
+     52
+    ],
+    [
+     1955,
+     68
+    ],
+    [
+     1959,
+     63
+    ],
+    [
+     1961,
+     69
+    ],
+    [
+     1962,
+     66
+    ],
+    [
+     1964,
+     64
+    ],
+    [
+     1966,
+     68
+    ],
+    [
+     1971,
+     70
+    ],
+    [
+     1972,
+     71
+    ],
+    [
+     1973,
+     62
+    ],
+    [
+     1977,
+     63
+    ],
+    [
+     1979,
+     64
+    ],
+    [
+     2056,
+     65
+    ],
+    [
+     2058,
+     74
+    ],
+    [
+     2060,
+     90
+    ],
+    [
+     2065,
+     70
+    ],
+    [
+     2066,
+     71
+    ],
+    [
+     2067,
+     62
+    ],
+    [
+     2071,
+     129
+    ],
+    [
+     2073,
+     93
+    ],
+    [
+     2076,
+     94
+    ],
+    [
+     2083,
+     78
+    ],
+    [
+     2085,
+     70
+    ],
+    [
+     2086,
+     71
+    ],
+    [
+     2098,
+     76
+    ],
+    [
+     2099,
+     77
+    ],
+    [
+     2100,
+     80
+    ],
+    [
+     2101,
+     81
+    ],
+    [
+     2103,
+     74
+    ],
+    [
+     2106,
+     93
+    ],
+    [
+     2109,
+     94
+    ],
+    [
+     2115,
+     78
+    ],
+    [
+     2117,
+     70
+    ],
+    [
+     2118,
+     71
+    ],
+    [
+     2130,
+     76
+    ],
+    [
+     2131,
+     77
+    ],
+    [
+     2132,
+     80
+    ],
+    [
+     2133,
+     81
+    ],
+    [
+     2135,
+     74
+    ],
+    [
+     2142,
+     90
+    ],
+    [
+     2146,
+     63
+    ],
+    [
+     2147,
+     64
+    ],
+    [
+     2148,
+     87
+    ],
+    [
+     2150,
+     70
+    ],
+    [
+     2151,
+     71
+    ],
+    [
+     2160,
+     78
+    ],
+    [
+     2162,
+     70
+    ],
+    [
+     2163,
+     71
+    ],
+    [
+     2167,
+     78
+    ],
+    [
+     2169,
+     70
+    ],
+    [
+     2170,
+     71
+    ],
+    [
+     2173,
+     90
+    ],
+    [
+     2177,
+     63
+    ],
+    [
+     2178,
+     64
+    ],
+    [
+     2179,
+     87
+    ],
+    [
+     2181,
+     70
+    ],
+    [
+     2182,
+     71
+    ],
+    [
+     2190,
+     78
+    ],
+    [
+     2192,
+     70
+    ],
+    [
+     2193,
+     71
+    ],
+    [
+     2197,
+     78
+    ],
+    [
+     2199,
+     70
+    ],
+    [
+     2200,
+     71
+    ],
+    [
+     2280,
+     76
+    ],
+    [
+     2281,
+     77
+    ],
+    [
+     2282,
+     79
+    ],
+    [
+     2284,
+     78
+    ],
+    [
+     2286,
+     70
+    ],
+    [
+     2287,
+     71
+    ],
+    [
+     2291,
+     78
+    ],
+    [
+     2293,
+     70
+    ],
+    [
+     2294,
+     71
+    ],
+    [
+     2308,
+     93
+    ],
+    [
+     2311,
+     94
+    ],
+    [
+     2325,
+     76
+    ],
+    [
+     2326,
+     77
+    ],
+    [
+     2327,
+     79
+    ],
+    [
+     2340,
+     93
+    ],
+    [
+     2343,
+     94
+    ],
+    [
+     2357,
+     76
+    ],
+    [
+     2358,
+     77
+    ],
+    [
+     2359,
+     79
+    ],
+    [
+     2366,
+     78
+    ],
+    [
+     2368,
+     70
+    ],
+    [
+     2369,
+     71
+    ],
+    [
+     2373,
+     93
+    ],
+    [
+     2376,
+     94
+    ],
+    [
+     2385,
+     93
+    ],
+    [
+     2388,
+     94
+    ],
+    [
+     2392,
+     93
+    ],
+    [
+     2395,
+     94
+    ],
+    [
+     2397,
+     78
+    ],
+    [
+     2399,
+     70
+    ],
+    [
+     2400,
+     71
+    ],
+    [
+     2404,
+     93
+    ],
+    [
+     2407,
+     94
+    ],
+    [
+     2415,
+     93
+    ],
+    [
+     2418,
+     94
+    ],
+    [
+     2422,
+     93
+    ],
+    [
+     2425,
+     94
+    ],
+    [
+     2499,
+     103
+    ],
+    [
+     2500,
+     104
+    ],
+    [
+     2501,
+     105
+    ],
+    [
+     2509,
+     93
+    ],
+    [
+     2512,
+     94
+    ],
+    [
+     2516,
+     93
+    ],
+    [
+     2519,
+     94
+    ],
+    [
+     2591,
+     93
+    ],
+    [
+     2594,
+     94
+    ],
+    [
+     2622,
+     93
+    ],
+    [
+     2625,
+     94
+    ],
+    [
+     2723,
+     107
+    ],
+    [
+     2725,
+     74
+    ],
+    [
+     2947,
+     76
+    ],
+    [
+     2948,
+     77
+    ],
+    [
+     2949,
+     79
+    ],
+    [
+     4096,
+     110
+    ],
+    [
+     4097,
+     104
+    ],
+    [
+     4098,
+     105
+    ],
+    [
+     4101,
+     110
+    ],
+    [
+     4102,
+     104
+    ],
+    [
+     4103,
+     110
+    ],
+    [
+     4104,
+     104
+    ],
+    [
+     4105,
+     105
+    ],
+    [
+     4108,
+     110
+    ],
+    [
+     4109,
+     104
+    ],
+    [
+     4110,
+     105
+    ],
+    [
+     4142,
+     110
+    ],
+    [
+     4143,
+     104
+    ],
+    [
+     4144,
+     105
+    ],
+    [
+     4196,
+     110
+    ],
+    [
+     4197,
+     104
+    ],
+    [
+     4198,
+     105
+    ],
+    [
+     4201,
+     110
+    ],
+    [
+     4202,
+     104
+    ],
+    [
+     4203,
+     110
+    ],
+    [
+     4204,
+     104
+    ],
+    [
+     4205,
+     105
+    ],
+    [
+     4208,
+     110
+    ],
+    [
+     4209,
+     104
+    ],
+    [
+     4210,
+     105
+    ],
+    [
+     4319,
+     110
+    ],
+    [
+     4320,
+     130
+    ],
+    [
+     4322,
+     74
+    ],
+    [
+     4323,
+     110
+    ],
+    [
+     4324,
+     104
+    ],
+    [
+     4325,
+     131
+    ],
+    [
+     4329,
+     132
+    ],
+    [
+     4330,
+     104
+    ],
+    [
+     4331,
+     133
+    ],
+    [
+     4332,
+     81
+    ],
+    [
+     4334,
+     132
+    ],
+    [
+     4335,
+     104
+    ],
+    [
+     4336,
+     105
+    ],
+    [
+     4362,
+     110
+    ],
+    [
+     4363,
+     104
+    ],
+    [
+     4364,
+     111
+    ],
+    [
+     4365,
+     112
+    ],
+    [
+     4366,
+     113
+    ],
+    [
+     4368,
+     114
+    ],
+    [
+     4369,
+     115
+    ],
+    [
+     4370,
+     104
+    ],
+    [
+     4371,
+     105
+    ],
+    [
+     4419,
+     110
+    ],
+    [
+     4420,
+     130
+    ],
+    [
+     4422,
+     74
+    ],
+    [
+     4423,
+     110
+    ],
+    [
+     4424,
+     104
+    ],
+    [
+     4425,
+     131
+    ],
+    [
+     4429,
+     132
+    ],
+    [
+     4430,
+     104
+    ],
+    [
+     4431,
+     133
+    ],
+    [
+     4432,
+     81
+    ],
+    [
+     4434,
+     132
+    ],
+    [
+     4435,
+     104
+    ],
+    [
+     4436,
+     105
+    ]
+   ],
+   "2": [
+    [
+     82,
+     2
+    ],
+    [
+     83,
+     3
+    ],
+    [
+     97,
+     0
+    ],
+    [
+     98,
+     1
+    ],
+    [
+     164,
+     0
+    ],
+    [
+     165,
+     1
+    ],
+    [
+     260,
+     4
+    ],
+    [
+     261,
+     5
+    ],
+    [
+     306,
+     9
+    ],
+    [
+     307,
+     10
+    ],
+    [
+     320,
+     6
+    ],
+    [
+     322,
+     7
+    ],
+    [
+     324,
+     4
+    ],
+    [
+     325,
+     5
+    ],
+    [
+     387,
+     6
+    ],
+    [
+     389,
+     7
+    ],
+    [
+     391,
+     4
+    ],
+    [
+     392,
+     5
+    ],
+    [
+     483,
+     6
+    ],
+    [
+     485,
+     7
+    ],
+    [
+     544,
+     13
+    ],
+    [
+     545,
+     14
+    ],
+    [
+     548,
+     9
+    ],
+    [
+     549,
+     10
+    ],
+    [
+     556,
+     134
+    ],
+    [
+     557,
+     135
+    ],
+    [
+     558,
+     136
+    ],
+    [
+     579,
+     136
+    ],
+    [
+     611,
+     13
+    ],
+    [
+     612,
+     14
+    ],
+    [
+     615,
+     9
+    ],
+    [
+     616,
+     10
+    ],
+    [
+     707,
+     13
+    ],
+    [
+     708,
+     14
+    ],
+    [
+     782,
+     129
+    ],
+    [
+     787,
+     134
+    ],
+    [
+     788,
+     135
+    ],
+    [
+     789,
+     136
+    ],
+    [
+     818,
+     136
+    ],
+    [
+     988,
+     17
+    ],
+    [
+     989,
+     18
+    ],
+    [
+     990,
+     19
+    ],
+    [
+     991,
+     20
+    ],
+    [
+     992,
+     21
+    ],
+    [
+     1013,
+     129
+    ],
+    [
+     1021,
+     137
+    ],
+    [
+     1023,
+     138
+    ],
+    [
+     1045,
+     136
+    ],
+    [
+     1047,
+     137
+    ],
+    [
+     1048,
+     46
+    ],
+    [
+     1049,
+     139
+    ],
+    [
+     1050,
+     135
+    ],
+    [
+     1051,
+     140
+    ],
+    [
+     1055,
+     17
+    ],
+    [
+     1056,
+     18
+    ],
+    [
+     1057,
+     19
+    ],
+    [
+     1058,
+     20
+    ],
+    [
+     1059,
+     21
+    ],
+    [
+     1153,
+     19
+    ],
+    [
+     1154,
+     20
+    ],
+    [
+     1155,
+     21
+    ],
+    [
+     1197,
+     17
+    ],
+    [
+     1198,
+     24
+    ],
+    [
+     1199,
+     25
+    ],
+    [
+     1200,
+     26
+    ],
+    [
+     1201,
+     27
+    ],
+    [
+     1202,
+     28
+    ],
+    [
+     1204,
+     18
+    ],
+    [
+     1210,
+     17
+    ],
+    [
+     1214,
+     22
+    ],
+    [
+     1216,
+     23
+    ],
+    [
+     1227,
+     93
+    ],
+    [
+     1245,
+     68
+    ],
+    [
+     1250,
+     141
+    ],
+    [
+     1254,
+     136
+    ],
+    [
+     1271,
+     68
+    ],
+    [
+     1275,
+     142
+    ],
+    [
+     1277,
+     17
+    ],
+    [
+     1281,
+     22
+    ],
+    [
+     1283,
+     23
+    ],
+    [
+     1376,
+     17
+    ],
+    [
+     1377,
+     22
+    ],
+    [
+     1379,
+     23
+    ],
+    [
+     1384,
+     19
+    ],
+    [
+     1385,
+     20
+    ],
+    [
+     1386,
+     120
+    ],
+    [
+     1387,
+     24
+    ],
+    [
+     1388,
+     24
+    ],
+    [
+     1389,
+     25
+    ],
+    [
+     1390,
+     26
+    ],
+    [
+     1391,
+     27
+    ],
+    [
+     1392,
+     24
+    ],
+    [
+     1393,
+     24
+    ],
+    [
+     1402,
+     143
+    ],
+    [
+     1403,
+     24
+    ],
+    [
+     1404,
+     25
+    ],
+    [
+     1405,
+     26
+    ],
+    [
+     1406,
+     27
+    ],
+    [
+     1407,
+     24
+    ],
+    [
+     1408,
+     24
+    ],
+    [
+     1409,
+     25
+    ],
+    [
+     1410,
+     24
+    ],
+    [
+     1411,
+     24
+    ],
+    [
+     1412,
+     25
+    ],
+    [
+     1413,
+     26
+    ],
+    [
+     1414,
+     24
+    ],
+    [
+     1415,
+     24
+    ],
+    [
+     1416,
+     25
+    ],
+    [
+     1417,
+     26
+    ],
+    [
+     1418,
+     27
+    ],
+    [
+     1419,
+     24
+    ],
+    [
+     1422,
+     37
+    ],
+    [
+     1423,
+     38
+    ],
+    [
+     1424,
+     39
+    ],
+    [
+     1425,
+     40
+    ],
+    [
+     1426,
+     41
+    ],
+    [
+     1429,
+     24
+    ],
+    [
+     1430,
+     25
+    ],
+    [
+     1431,
+     26
+    ],
+    [
+     1432,
+     27
+    ],
+    [
+     1433,
+     24
+    ],
+    [
+     1438,
+     33
+    ],
+    [
+     1439,
+     34
+    ],
+    [
+     1440,
+     35
+    ],
+    [
+     1443,
+     25
+    ],
+    [
+     1446,
+     36
+    ],
+    [
+     1447,
+     24
+    ],
+    [
+     1458,
+     93
+    ],
+    [
+     1468,
+     144
+    ],
+    [
+     1483,
+     144
+    ],
+    [
+     1487,
+     145
+    ],
+    [
+     1488,
+     146
+    ],
+    [
+     1491,
+     70
+    ],
+    [
+     1492,
+     71
+    ],
+    [
+     1495,
+     78
+    ],
+    [
+     1497,
+     70
+    ],
+    [
+     1498,
+     71
+    ],
+    [
+     1500,
+     24
+    ],
+    [
+     1505,
+     33
+    ],
+    [
+     1506,
+     34
+    ],
+    [
+     1507,
+     35
+    ],
+    [
+     1510,
+     25
+    ],
+    [
+     1513,
+     36
+    ],
+    [
+     1514,
+     24
+    ],
+    [
+     1515,
+     25
+    ],
+    [
+     1516,
+     26
+    ],
+    [
+     1517,
+     42
+    ],
+    [
+     1601,
+     33
+    ],
+    [
+     1602,
+     34
+    ],
+    [
+     1603,
+     56
+    ],
+    [
+     1605,
+     147
+    ],
+    [
+     1606,
+     45
+    ],
+    [
+     1607,
+     46
+    ],
+    [
+     1608,
+     47
+    ],
+    [
+     1610,
+     48
+    ],
+    [
+     1611,
+     49
+    ],
+    [
+     1612,
+     50
+    ],
+    [
+     1613,
+     51
+    ],
+    [
+     1615,
+     37
+    ],
+    [
+     1616,
+     38
+    ],
+    [
+     1617,
+     39
+    ],
+    [
+     1618,
+     40
+    ],
+    [
+     1619,
+     52
+    ],
+    [
+     1630,
+     53
+    ],
+    [
+     1631,
+     50
+    ],
+    [
+     1632,
+     51
+    ],
+    [
+     1643,
+     37
+    ],
+    [
+     1644,
+     38
+    ],
+    [
+     1645,
+     39
+    ],
+    [
+     1646,
+     57
+    ],
+    [
+     1650,
+     58
+    ],
+    [
+     1651,
+     38
+    ],
+    [
+     1652,
+     39
+    ],
+    [
+     1653,
+     40
+    ],
+    [
+     1654,
+     52
+    ],
+    [
+     1663,
+     37
+    ],
+    [
+     1664,
+     38
+    ],
+    [
+     1665,
+     39
+    ],
+    [
+     1666,
+     40
+    ],
+    [
+     1667,
+     52
+    ],
+    [
+     1692,
+     90
+    ],
+    [
+     1696,
+     148
+    ],
+    [
+     1697,
+     149
+    ],
+    [
+     1700,
+     150
+    ],
+    [
+     1701,
+     71
+    ],
+    [
+     1707,
+     90
+    ],
+    [
+     1711,
+     151
+    ],
+    [
+     1714,
+     93
+    ],
+    [
+     1717,
+     94
+    ],
+    [
+     1720,
+     93
+    ],
+    [
+     1723,
+     152
+    ],
+    [
+     1730,
+     37
+    ],
+    [
+     1731,
+     38
+    ],
+    [
+     1732,
+     39
+    ],
+    [
+     1733,
+     40
+    ],
+    [
+     1734,
+     52
+    ],
+    [
+     1741,
+     153
+    ],
+    [
+     1742,
+     60
+    ],
+    [
+     1828,
+     22
+    ],
+    [
+     1830,
+     62
+    ],
+    [
+     1837,
+     23
+    ],
+    [
+     1839,
+     68
+    ],
+    [
+     1843,
+     63
+    ],
+    [
+     1844,
+     64
+    ],
+    [
+     1848,
+     64
+    ],
+    [
+     1850,
+     64
+    ],
+    [
+     1854,
+     65
+    ],
+    [
+     1856,
+     23
+    ],
+    [
+     1857,
+     53
+    ],
+    [
+     1858,
+     50
+    ],
+    [
+     1859,
+     51
+    ],
+    [
+     1860,
+     64
+    ],
+    [
+     1862,
+     66
+    ],
+    [
+     1864,
+     64
+    ],
+    [
+     1866,
+     64
+    ],
+    [
+     1867,
+     68
+    ],
+    [
+     1872,
+     70
+    ],
+    [
+     1873,
+     71
+    ],
+    [
+     1874,
+     62
+    ],
+    [
+     1878,
+     63
+    ],
+    [
+     1880,
+     64
+    ],
+    [
+     1881,
+     72
+    ],
+    [
+     1882,
+     38
+    ],
+    [
+     1883,
+     39
+    ],
+    [
+     1884,
+     40
+    ],
+    [
+     1885,
+     52
+    ],
+    [
+     1887,
+     68
+    ],
+    [
+     1891,
+     63
+    ],
+    [
+     1893,
+     69
+    ],
+    [
+     1894,
+     66
+    ],
+    [
+     1896,
+     64
+    ],
+    [
+     1916,
+     78
+    ],
+    [
+     1918,
+     70
+    ],
+    [
+     1919,
+     71
+    ],
+    [
+     1923,
+     93
+    ],
+    [
+     1926,
+     94
+    ],
+    [
+     1931,
+     78
+    ],
+    [
+     1933,
+     70
+    ],
+    [
+     1934,
+     71
+    ],
+    [
+     1948,
+     75
+    ],
+    [
+     1949,
+     38
+    ],
+    [
+     1950,
+     39
+    ],
+    [
+     1951,
+     40
+    ],
+    [
+     1952,
+     52
+    ],
+    [
+     1954,
+     68
+    ],
+    [
+     1958,
+     63
+    ],
+    [
+     1960,
+     64
+    ],
+    [
+     1961,
+     66
+    ],
+    [
+     1962,
+     72
+    ],
+    [
+     1963,
+     38
+    ],
+    [
+     1964,
+     39
+    ],
+    [
+     1965,
+     73
+    ],
+    [
+     1967,
+     60
+    ],
+    [
+     2048,
+     88
+    ],
+    [
+     2051,
+     89
+    ],
+    [
+     2052,
+     76
+    ],
+    [
+     2053,
+     77
+    ],
+    [
+     2054,
+     78
+    ],
+    [
+     2056,
+     70
+    ],
+    [
+     2057,
+     71
+    ],
+    [
+     2059,
+     76
+    ],
+    [
+     2060,
+     77
+    ],
+    [
+     2061,
+     79
+    ],
+    [
+     2063,
+     78
+    ],
+    [
+     2065,
+     70
+    ],
+    [
+     2066,
+     71
+    ],
+    [
+     2078,
+     76
+    ],
+    [
+     2079,
+     77
+    ],
+    [
+     2080,
+     80
+    ],
+    [
+     2081,
+     81
+    ],
+    [
+     2083,
+     74
+    ],
+    [
+     2091,
+     78
+    ],
+    [
+     2093,
+     70
+    ],
+    [
+     2094,
+     71
+    ],
+    [
+     2098,
+     78
+    ],
+    [
+     2100,
+     70
+    ],
+    [
+     2101,
+     71
+    ],
+    [
+     2105,
+     90
+    ],
+    [
+     2109,
+     63
+    ],
+    [
+     2110,
+     64
+    ],
+    [
+     2111,
+     87
+    ],
+    [
+     2113,
+     70
+    ],
+    [
+     2114,
+     71
+    ],
+    [
+     2141,
+     93
+    ],
+    [
+     2144,
+     149
+    ],
+    [
+     2156,
+     93
+    ],
+    [
+     2159,
+     94
+    ],
+    [
+     2172,
+     90
+    ],
+    [
+     2176,
+     63
+    ],
+    [
+     2177,
+     64
+    ],
+    [
+     2178,
+     87
+    ],
+    [
+     2180,
+     70
+    ],
+    [
+     2181,
+     71
+    ],
+    [
+     2186,
+     90
+    ],
+    [
+     2187,
+     58
+    ],
+    [
+     2191,
+     91
+    ],
+    [
+     2192,
+     92
+    ],
+    [
+     2193,
+     21
+    ],
+    [
+     2279,
+     93
+    ],
+    [
+     2282,
+     94
+    ],
+    [
+     2288,
+     93
+    ],
+    [
+     2291,
+     94
+    ],
+    [
+     2305,
+     76
+    ],
+    [
+     2306,
+     77
+    ],
+    [
+     2307,
+     79
+    ],
+    [
+     2316,
+     93
+    ],
+    [
+     2319,
+     94
+    ],
+    [
+     2323,
+     93
+    ],
+    [
+     2326,
+     94
+    ],
+    [
+     2329,
+     78
+    ],
+    [
+     2331,
+     70
+    ],
+    [
+     2332,
+     71
+    ],
+    [
+     2336,
+     93
+    ],
+    [
+     2339,
+     94
+    ],
+    [
+     2396,
+     78
+    ],
+    [
+     2398,
+     70
+    ],
+    [
+     2399,
+     71
+    ],
+    [
+     2403,
+     93
+    ],
+    [
+     2406,
+     94
+    ],
+    [
+     2410,
+     78
+    ],
+    [
+     2411,
+     62
+    ],
+    [
+     2417,
+     101
+    ],
+    [
+     2418,
+     102
+    ],
+    [
+     2554,
+     93
+    ],
+    [
+     2557,
+     94
+    ],
+    [
+     2621,
+     93
+    ],
+    [
+     2624,
+     94
+    ],
+    [
+     2635,
+     78
+    ],
+    [
+     2637,
+     70
+    ],
+    [
+     2638,
+     71
+    ],
+    [
+     2642,
+     106
+    ],
+    [
+     2643,
+     103
+    ],
+    [
+     2644,
+     92
+    ],
+    [
+     2645,
+     102
+    ],
+    [
+     2860,
+     93
+    ],
+    [
+     2863,
+     108
+    ],
+    [
+     2864,
+     76
+    ],
+    [
+     2865,
+     77
+    ],
+    [
+     2866,
+     80
+    ],
+    [
+     2867,
+     81
+    ],
+    [
+     2870,
+     60
+    ],
+    [
+     3091,
+     76
+    ],
+    [
+     3092,
+     77
+    ],
+    [
+     3093,
+     79
+    ],
+    [
+     3096,
+     109
+    ],
+    [
+     3097,
+     60
+    ],
+    [
+     3321,
+     42
+    ],
+    [
+     3547,
+     42
+    ],
+    [
+     3774,
+     42
+    ],
+    [
+     4134,
+     110
+    ],
+    [
+     4135,
+     104
+    ],
+    [
+     4136,
+     105
+    ],
+    [
+     4172,
+     110
+    ],
+    [
+     4173,
+     104
+    ],
+    [
+     4174,
+     105
+    ],
+    [
+     4177,
+     110
+    ],
+    [
+     4178,
+     104
+    ],
+    [
+     4179,
+     110
+    ],
+    [
+     4180,
+     104
+    ],
+    [
+     4181,
+     105
+    ],
+    [
+     4184,
+     110
+    ],
+    [
+     4185,
+     104
+    ],
+    [
+     4186,
+     105
+    ],
+    [
+     4354,
+     110
+    ],
+    [
+     4355,
+     104
+    ],
+    [
+     4356,
+     111
+    ],
+    [
+     4357,
+     112
+    ],
+    [
+     4358,
+     113
+    ],
+    [
+     4360,
+     114
+    ],
+    [
+     4361,
+     115
+    ],
+    [
+     4362,
+     104
+    ],
+    [
+     4363,
+     105
+    ],
+    [
+     4395,
+     110
+    ],
+    [
+     4396,
+     130
+    ],
+    [
+     4398,
+     74
+    ],
+    [
+     4399,
+     110
+    ],
+    [
+     4400,
+     104
+    ],
+    [
+     4401,
+     131
+    ],
+    [
+     4405,
+     132
+    ],
+    [
+     4406,
+     104
+    ],
+    [
+     4407,
+     133
+    ],
+    [
+     4408,
+     81
+    ],
+    [
+     4410,
+     132
+    ],
+    [
+     4411,
+     104
+    ],
+    [
+     4412,
+     105
+    ]
+   ],
+   "3": [
+    [
+     147,
+     4
+    ],
+    [
+     148,
+     5
+    ],
+    [
+     240,
+     6
+    ],
+    [
+     242,
+     7
+    ],
+    [
+     334,
+     13
+    ],
+    [
+     335,
+     14
+    ],
+    [
+     520,
+     19
+    ],
+    [
+     521,
+     20
+    ],
+    [
+     522,
+     21
+    ],
+    [
+     562,
+     118
+    ],
+    [
+     613,
+     17
+    ],
+    [
+     614,
+     22
+    ],
+    [
+     616,
+     23
+    ],
+    [
+     619,
+     44
+    ],
+    [
+     620,
+     20
+    ],
+    [
+     621,
+     21
+    ],
+    [
+     708,
+     33
+    ],
+    [
+     711,
+     154
+    ],
+    [
+     712,
+     38
+    ],
+    [
+     713,
+     155
+    ],
+    [
+     715,
+     119
+    ],
+    [
+     716,
+     103
+    ],
+    [
+     717,
+     20
+    ],
+    [
+     718,
+     156
+    ],
+    [
+     750,
+     69
+    ],
+    [
+     803,
+     22
+    ],
+    [
+     805,
+     62
+    ],
+    [
+     812,
+     157
+    ],
+    [
+     895,
+     88
+    ],
+    [
+     897,
+     158
+    ],
+    [
+     898,
+     77
+    ],
+    [
+     899,
+     78
+    ],
+    [
+     901,
+     70
+    ],
+    [
+     902,
+     71
+    ],
+    [
+     904,
+     76
+    ],
+    [
+     905,
+     77
+    ],
+    [
+     906,
+     79
+    ],
+    [
+     994,
+     93
+    ],
+    [
+     997,
+     94
+    ]
+   ],
+   "4": [
+    [
+     97,
+     0
+    ],
+    [
+     98,
+     1
+    ],
+    [
+     149,
+     2
+    ],
+    [
+     150,
+     3
+    ],
+    [
+     164,
+     0
+    ],
+    [
+     165,
+     1
+    ],
+    [
+     260,
+     4
+    ],
+    [
+     261,
+     5
+    ],
+    [
+     320,
+     6
+    ],
+    [
+     322,
+     7
+    ],
+    [
+     324,
+     4
+    ],
+    [
+     325,
+     5
+    ],
+    [
+     351,
+     4
+    ],
+    [
+     352,
+     5
+    ],
+    [
+     373,
+     9
+    ],
+    [
+     374,
+     10
+    ],
+    [
+     387,
+     6
+    ],
+    [
+     389,
+     7
+    ],
+    [
+     391,
+     4
+    ],
+    [
+     392,
+     5
+    ],
+    [
+     483,
+     6
+    ],
+    [
+     485,
+     7
+    ],
+    [
+     544,
+     13
+    ],
+    [
+     545,
+     14
+    ],
+    [
+     548,
+     9
+    ],
+    [
+     549,
+     10
+    ],
+    [
+     556,
+     134
+    ],
+    [
+     557,
+     135
+    ],
+    [
+     558,
+     136
+    ],
+    [
+     574,
+     6
+    ],
+    [
+     576,
+     7
+    ],
+    [
+     579,
+     19
+    ],
+    [
+     580,
+     159
+    ],
+    [
+     611,
+     13
+    ],
+    [
+     612,
+     14
+    ],
+    [
+     615,
+     9
+    ],
+    [
+     616,
+     10
+    ],
+    [
+     707,
+     13
+    ],
+    [
+     708,
+     14
+    ],
+    [
+     782,
+     129
+    ],
+    [
+     798,
+     13
+    ],
+    [
+     799,
+     14
+    ],
+    [
+     988,
+     17
+    ],
+    [
+     989,
+     18
+    ],
+    [
+     990,
+     19
+    ],
+    [
+     991,
+     20
+    ],
+    [
+     992,
+     21
+    ],
+    [
+     1027,
+     160
+    ],
+    [
+     1055,
+     17
+    ],
+    [
+     1056,
+     18
+    ],
+    [
+     1057,
+     19
+    ],
+    [
+     1058,
+     20
+    ],
+    [
+     1059,
+     21
+    ],
+    [
+     1153,
+     19
+    ],
+    [
+     1154,
+     20
+    ],
+    [
+     1155,
+     21
+    ],
+    [
+     1162,
+     17
+    ],
+    [
+     1163,
+     18
+    ],
+    [
+     1181,
+     19
+    ],
+    [
+     1182,
+     20
+    ],
+    [
+     1183,
+     116
+    ],
+    [
+     1186,
+     85
+    ],
+    [
+     1187,
+     161
+    ],
+    [
+     1188,
+     162
+    ],
+    [
+     1189,
+     83
+    ],
+    [
+     1190,
+     163
+    ],
+    [
+     1193,
+     85
+    ],
+    [
+     1194,
+     117
+    ],
+    [
+     1195,
+     21
+    ],
+    [
+     1210,
+     17
+    ],
+    [
+     1214,
+     22
+    ],
+    [
+     1216,
+     23
+    ],
+    [
+     1227,
+     93
+    ],
+    [
+     1244,
+     19
+    ],
+    [
+     1245,
+     20
+    ],
+    [
+     1246,
+     21
+    ],
+    [
+     1257,
+     134
+    ],
+    [
+     1258,
+     135
+    ],
+    [
+     1259,
+     136
+    ],
+    [
+     1264,
+     17
+    ],
+    [
+     1265,
+     24
+    ],
+    [
+     1266,
+     25
+    ],
+    [
+     1267,
+     26
+    ],
+    [
+     1268,
+     27
+    ],
+    [
+     1269,
+     28
+    ],
+    [
+     1271,
+     18
+    ],
+    [
+     1277,
+     17
+    ],
+    [
+     1281,
+     22
+    ],
+    [
+     1283,
+     23
+    ],
+    [
+     1376,
+     17
+    ],
+    [
+     1377,
+     22
+    ],
+    [
+     1379,
+     23
+    ],
+    [
+     1382,
+     36
+    ],
+    [
+     1383,
+     25
+    ],
+    [
+     1384,
+     26
+    ],
+    [
+     1385,
+     27
+    ],
+    [
+     1388,
+     31
+    ],
+    [
+     1389,
+     25
+    ],
+    [
+     1390,
+     26
+    ],
+    [
+     1391,
+     27
+    ],
+    [
+     1392,
+     24
+    ],
+    [
+     1393,
+     25
+    ],
+    [
+     1394,
+     26
+    ],
+    [
+     1395,
+     27
+    ],
+    [
+     1396,
+     24
+    ],
+    [
+     1397,
+     24
+    ],
+    [
+     1398,
+     25
+    ],
+    [
+     1399,
+     24
+    ],
+    [
+     1400,
+     24
+    ],
+    [
+     1401,
+     24
+    ],
+    [
+     1402,
+     24
+    ],
+    [
+     1403,
+     25
+    ],
+    [
+     1404,
+     19
+    ],
+    [
+     1405,
+     164
+    ],
+    [
+     1407,
+     165
+    ],
+    [
+     1408,
+     85
+    ],
+    [
+     1409,
+     83
+    ],
+    [
+     1410,
+     166
+    ],
+    [
+     1414,
+     167
+    ],
+    [
+     1415,
+     83
+    ],
+    [
+     1416,
+     168
+    ],
+    [
+     1417,
+     169
+    ],
+    [
+     1419,
+     170
+    ],
+    [
+     1420,
+     20
+    ],
+    [
+     1421,
+     120
+    ],
+    [
+     1422,
+     24
+    ],
+    [
+     1423,
+     25
+    ],
+    [
+     1424,
+     24
+    ],
+    [
+     1425,
+     24
+    ],
+    [
+     1426,
+     25
+    ],
+    [
+     1427,
+     26
+    ],
+    [
+     1428,
+     24
+    ],
+    [
+     1429,
+     24
+    ],
+    [
+     1430,
+     25
+    ],
+    [
+     1431,
+     26
+    ],
+    [
+     1432,
+     27
+    ],
+    [
+     1433,
+     24
+    ],
+    [
+     1438,
+     33
+    ],
+    [
+     1439,
+     34
+    ],
+    [
+     1440,
+     35
+    ],
+    [
+     1443,
+     25
+    ],
+    [
+     1446,
+     36
+    ],
+    [
+     1447,
+     24
+    ],
+    [
+     1464,
+     25
+    ],
+    [
+     1465,
+     26
+    ],
+    [
+     1466,
+     27
+    ],
+    [
+     1467,
+     17
+    ],
+    [
+     1468,
+     22
+    ],
+    [
+     1470,
+     23
+    ],
+    [
+     1473,
+     36
+    ],
+    [
+     1483,
+     129
+    ],
+    [
+     1486,
+     24
+    ],
+    [
+     1489,
+     37
+    ],
+    [
+     1490,
+     38
+    ],
+    [
+     1491,
+     39
+    ],
+    [
+     1492,
+     40
+    ],
+    [
+     1493,
+     41
+    ],
+    [
+     1496,
+     24
+    ],
+    [
+     1497,
+     25
+    ],
+    [
+     1498,
+     26
+    ],
+    [
+     1499,
+     27
+    ],
+    [
+     1500,
+     24
+    ],
+    [
+     1505,
+     33
+    ],
+    [
+     1506,
+     34
+    ],
+    [
+     1507,
+     35
+    ],
+    [
+     1510,
+     25
+    ],
+    [
+     1513,
+     36
+    ],
+    [
+     1514,
+     24
+    ],
+    [
+     1515,
+     25
+    ],
+    [
+     1516,
+     26
+    ],
+    [
+     1517,
+     42
+    ],
+    [
+     1601,
+     33
+    ],
+    [
+     1602,
+     34
+    ],
+    [
+     1603,
+     56
+    ],
+    [
+     1604,
+     37
+    ],
+    [
+     1605,
+     38
+    ],
+    [
+     1606,
+     39
+    ],
+    [
+     1607,
+     40
+    ],
+    [
+     1608,
+     52
+    ],
+    [
+     1619,
+     53
+    ],
+    [
+     1620,
+     50
+    ],
+    [
+     1621,
+     51
+    ],
+    [
+     1628,
+     22
+    ],
+    [
+     1634,
+     171
+    ],
+    [
+     1635,
+     172
+    ],
+    [
+     1636,
+     173
+    ],
+    [
+     1637,
+     34
+    ],
+    [
+     1641,
+     76
+    ],
+    [
+     1642,
+     77
+    ],
+    [
+     1646,
+     51
+    ],
+    [
+     1663,
+     37
+    ],
+    [
+     1664,
+     38
+    ],
+    [
+     1665,
+     39
+    ],
+    [
+     1666,
+     40
+    ],
+    [
+     1667,
+     52
+    ],
+    [
+     1686,
+     137
+    ],
+    [
+     1687,
+     38
+    ],
+    [
+     1688,
+     39
+    ],
+    [
+     1689,
+     40
+    ],
+    [
+     1690,
+     52
+    ],
+    [
+     1692,
+     33
+    ],
+    [
+     1693,
+     34
+    ],
+    [
+     1694,
+     56
+    ],
+    [
+     1710,
+     37
+    ],
+    [
+     1711,
+     38
+    ],
+    [
+     1712,
+     39
+    ],
+    [
+     1713,
+     57
+    ],
+    [
+     1717,
+     58
+    ],
+    [
+     1718,
+     38
+    ],
+    [
+     1719,
+     39
+    ],
+    [
+     1720,
+     40
+    ],
+    [
+     1721,
+     52
+    ],
+    [
+     1730,
+     37
+    ],
+    [
+     1731,
+     38
+    ],
+    [
+     1732,
+     39
+    ],
+    [
+     1733,
+     40
+    ],
+    [
+     1734,
+     52
+    ],
+    [
+     1741,
+     153
+    ],
+    [
+     1742,
+     60
+    ],
+    [
+     1828,
+     68
+    ],
+    [
+     1832,
+     63
+    ],
+    [
+     1833,
+     64
+    ],
+    [
+     1837,
+     64
+    ],
+    [
+     1839,
+     64
+    ],
+    [
+     1843,
+     65
+    ],
+    [
+     1845,
+     23
+    ],
+    [
+     1846,
+     53
+    ],
+    [
+     1847,
+     50
+    ],
+    [
+     1848,
+     51
+    ],
+    [
+     1849,
+     174
+    ],
+    [
+     1851,
+     64
+    ],
+    [
+     1852,
+     76
+    ],
+    [
+     1858,
+     175
+    ],
+    [
+     1862,
+     76
+    ],
+    [
+     1863,
+     77
+    ],
+    [
+     1864,
+     79
+    ],
+    [
+     1867,
+     76
+    ],
+    [
+     1870,
+     23
+    ],
+    [
+     1871,
+     53
+    ],
+    [
+     1872,
+     50
+    ],
+    [
+     1873,
+     51
+    ],
+    [
+     1874,
+     64
+    ],
+    [
+     1876,
+     66
+    ],
+    [
+     1878,
+     64
+    ],
+    [
+     1880,
+     64
+    ],
+    [
+     1881,
+     72
+    ],
+    [
+     1882,
+     38
+    ],
+    [
+     1883,
+     39
+    ],
+    [
+     1884,
+     40
+    ],
+    [
+     1885,
+     52
+    ],
+    [
+     1887,
+     68
+    ],
+    [
+     1891,
+     63
+    ],
+    [
+     1893,
+     69
+    ],
+    [
+     1894,
+     66
+    ],
+    [
+     1896,
+     64
+    ],
+    [
+     1910,
+     68
+    ],
+    [
+     1914,
+     63
+    ],
+    [
+     1921,
+     176
+    ],
+    [
+     1928,
+     93
+    ],
+    [
+     1934,
+     68
+    ],
+    [
+     1939,
+     70
+    ],
+    [
+     1940,
+     71
+    ],
+    [
+     1941,
+     62
+    ],
+    [
+     1945,
+     63
+    ],
+    [
+     1947,
+     64
+    ],
+    [
+     1948,
+     72
+    ],
+    [
+     1949,
+     38
+    ],
+    [
+     1950,
+     39
+    ],
+    [
+     1951,
+     40
+    ],
+    [
+     1952,
+     52
+    ],
+    [
+     1954,
+     68
+    ],
+    [
+     1958,
+     63
+    ],
+    [
+     1960,
+     64
+    ],
+    [
+     1961,
+     66
+    ],
+    [
+     1962,
+     72
+    ],
+    [
+     1963,
+     38
+    ],
+    [
+     1964,
+     39
+    ],
+    [
+     1965,
+     73
+    ],
+    [
+     1967,
+     60
+    ],
+    [
+     2048,
+     88
+    ],
+    [
+     2051,
+     89
+    ],
+    [
+     2052,
+     177
+    ],
+    [
+     2054,
+     70
+    ],
+    [
+     2055,
+     71
+    ],
+    [
+     2067,
+     76
+    ],
+    [
+     2068,
+     77
+    ],
+    [
+     2069,
+     80
+    ],
+    [
+     2070,
+     81
+    ],
+    [
+     2072,
+     74
+    ],
+    [
+     2077,
+     78
+    ],
+    [
+     2079,
+     70
+    ],
+    [
+     2080,
+     71
+    ],
+    [
+     2092,
+     76
+    ],
+    [
+     2093,
+     77
+    ],
+    [
+     2094,
+     80
+    ],
+    [
+     2095,
+     81
+    ],
+    [
+     2097,
+     74
+    ],
+    [
+     2105,
+     90
+    ],
+    [
+     2109,
+     63
+    ],
+    [
+     2110,
+     64
+    ],
+    [
+     2111,
+     87
+    ],
+    [
+     2113,
+     70
+    ],
+    [
+     2114,
+     71
+    ],
+    [
+     2134,
+     78
+    ],
+    [
+     2136,
+     70
+    ],
+    [
+     2137,
+     71
+    ],
+    [
+     2139,
+     88
+    ],
+    [
+     2142,
+     89
+    ],
+    [
+     2144,
+     64
+    ],
+    [
+     2158,
+     78
+    ],
+    [
+     2160,
+     70
+    ],
+    [
+     2161,
+     71
+    ],
+    [
+     2165,
+     78
+    ],
+    [
+     2167,
+     70
+    ],
+    [
+     2168,
+     71
+    ],
+    [
+     2172,
+     90
+    ],
+    [
+     2176,
+     63
+    ],
+    [
+     2177,
+     64
+    ],
+    [
+     2178,
+     87
+    ],
+    [
+     2180,
+     70
+    ],
+    [
+     2181,
+     71
+    ],
+    [
+     2186,
+     90
+    ],
+    [
+     2187,
+     58
+    ],
+    [
+     2191,
+     91
+    ],
+    [
+     2192,
+     92
+    ],
+    [
+     2193,
+     21
+    ],
+    [
+     2277,
+     93
+    ],
+    [
+     2280,
+     94
+    ],
+    [
+     2294,
+     76
+    ],
+    [
+     2295,
+     77
+    ],
+    [
+     2296,
+     79
+    ],
+    [
+     2302,
+     93
+    ],
+    [
+     2305,
+     94
+    ],
+    [
+     2319,
+     76
+    ],
+    [
+     2320,
+     77
+    ],
+    [
+     2321,
+     79
+    ],
+    [
+     2329,
+     78
+    ],
+    [
+     2331,
+     70
+    ],
+    [
+     2332,
+     71
+    ],
+    [
+     2336,
+     93
+    ],
+    [
+     2339,
+     94
+    ],
+    [
+     2359,
+     93
+    ],
+    [
+     2362,
+     94
+    ],
+    [
+     2383,
+     93
+    ],
+    [
+     2386,
+     94
+    ],
+    [
+     2390,
+     93
+    ],
+    [
+     2393,
+     94
+    ],
+    [
+     2396,
+     78
+    ],
+    [
+     2398,
+     70
+    ],
+    [
+     2399,
+     71
+    ],
+    [
+     2403,
+     93
+    ],
+    [
+     2406,
+     94
+    ],
+    [
+     2410,
+     78
+    ],
+    [
+     2411,
+     62
+    ],
+    [
+     2417,
+     101
+    ],
+    [
+     2418,
+     102
+    ],
+    [
+     2554,
+     93
+    ],
+    [
+     2557,
+     94
+    ],
+    [
+     2621,
+     93
+    ],
+    [
+     2624,
+     94
+    ],
+    [
+     2635,
+     78
+    ],
+    [
+     2637,
+     70
+    ],
+    [
+     2638,
+     71
+    ],
+    [
+     2642,
+     106
+    ],
+    [
+     2643,
+     103
+    ],
+    [
+     2644,
+     92
+    ],
+    [
+     2645,
+     102
+    ],
+    [
+     2860,
+     93
+    ],
+    [
+     2863,
+     108
+    ],
+    [
+     2864,
+     76
+    ],
+    [
+     2865,
+     77
+    ],
+    [
+     2866,
+     80
+    ],
+    [
+     2867,
+     81
+    ],
+    [
+     2870,
+     60
+    ],
+    [
+     3091,
+     76
+    ],
+    [
+     3092,
+     77
+    ],
+    [
+     3093,
+     79
+    ],
+    [
+     3096,
+     109
+    ],
+    [
+     3097,
+     60
+    ],
+    [
+     3321,
+     42
+    ],
+    [
+     3547,
+     42
+    ],
+    [
+     3774,
+     42
+    ],
+    [
+     4134,
+     110
+    ],
+    [
+     4135,
+     104
+    ],
+    [
+     4136,
+     105
+    ],
+    [
+     4172,
+     110
+    ],
+    [
+     4173,
+     104
+    ],
+    [
+     4174,
+     105
+    ],
+    [
+     4177,
+     110
+    ],
+    [
+     4178,
+     104
+    ],
+    [
+     4179,
+     110
+    ],
+    [
+     4180,
+     104
+    ],
+    [
+     4181,
+     105
+    ],
+    [
+     4184,
+     110
+    ],
+    [
+     4185,
+     104
+    ],
+    [
+     4186,
+     105
+    ],
+    [
+     4354,
+     110
+    ],
+    [
+     4355,
+     104
+    ],
+    [
+     4356,
+     111
+    ],
+    [
+     4357,
+     112
+    ],
+    [
+     4358,
+     113
+    ],
+    [
+     4360,
+     114
+    ],
+    [
+     4361,
+     115
+    ],
+    [
+     4362,
+     104
+    ],
+    [
+     4363,
+     105
+    ],
+    [
+     4395,
+     110
+    ],
+    [
+     4396,
+     130
+    ],
+    [
+     4398,
+     74
+    ],
+    [
+     4399,
+     110
+    ],
+    [
+     4400,
+     104
+    ],
+    [
+     4401,
+     131
+    ],
+    [
+     4405,
+     132
+    ],
+    [
+     4406,
+     104
+    ],
+    [
+     4407,
+     133
+    ],
+    [
+     4408,
+     81
+    ],
+    [
+     4410,
+     132
+    ],
+    [
+     4411,
+     104
+    ],
+    [
+     4412,
+     105
+    ]
+   ],
+   "6": [
+    [
+     32,
+     81
+    ],
+    [
+     35,
+     178
+    ],
+    [
+     36,
+     169
+    ],
+    [
+     50,
+     179
+    ],
+    [
+     51,
+     168
+    ],
+    [
+     52,
+     169
+    ],
+    [
+     54,
+     180
+    ],
+    [
+     55,
+     179
+    ],
+    [
+     56,
+     168
+    ],
+    [
+     105,
+     178
+    ],
+    [
+     106,
+     169
+    ],
+    [
+     108,
+     181
+    ],
+    [
+     109,
+     182
+    ],
+    [
+     110,
+     183
+    ],
+    [
+     111,
+     184
+    ],
+    [
+     115,
+     183
+    ],
+    [
+     116,
+     184
+    ],
+    [
+     119,
+     185
+    ],
+    [
+     120,
+     122
+    ],
+    [
+     121,
+     186
+    ],
+    [
+     123,
+     185
+    ],
+    [
+     124,
+     122
+    ],
+    [
+     125,
+     179
+    ],
+    [
+     126,
+     187
+    ],
+    [
+     130,
+     180
+    ],
+    [
+     131,
+     179
+    ],
+    [
+     132,
+     168
+    ],
+    [
+     133,
+     169
+    ],
+    [
+     135,
+     180
+    ],
+    [
+     136,
+     179
+    ],
+    [
+     137,
+     168
+    ],
+    [
+     146,
+     122
+    ],
+    [
+     147,
+     179
+    ],
+    [
+     148,
+     168
+    ],
+    [
+     151,
+     122
+    ],
+    [
+     152,
+     179
+    ],
+    [
+     153,
+     122
+    ],
+    [
+     154,
+     179
+    ],
+    [
+     155,
+     168
+    ],
+    [
+     158,
+     122
+    ],
+    [
+     159,
+     179
+    ],
+    [
+     160,
+     168
+    ],
+    [
+     163,
+     122
+    ],
+    [
+     164,
+     186
+    ],
+    [
+     166,
+     185
+    ],
+    [
+     167,
+     122
+    ],
+    [
+     168,
+     179
+    ],
+    [
+     169,
+     187
+    ],
+    [
+     173,
+     180
+    ],
+    [
+     174,
+     179
+    ],
+    [
+     175,
+     168
+    ],
+    [
+     176,
+     169
+    ],
+    [
+     178,
+     180
+    ],
+    [
+     179,
+     179
+    ],
+    [
+     180,
+     168
+    ],
+    [
+     256,
+     183
+    ],
+    [
+     257,
+     184
+    ],
+    [
+     258,
+     188
+    ],
+    [
+     260,
+     183
+    ],
+    [
+     261,
+     184
+    ],
+    [
+     262,
+     178
+    ],
+    [
+     263,
+     189
+    ],
+    [
+     266,
+     183
+    ],
+    [
+     269,
+     181
+    ],
+    [
+     270,
+     182
+    ],
+    [
+     271,
+     183
+    ],
+    [
+     272,
+     184
+    ],
+    [
+     276,
+     183
+    ],
+    [
+     277,
+     184
+    ],
+    [
+     326,
+     183
+    ],
+    [
+     327,
+     184
+    ],
+    [
+     328,
+     188
+    ],
+    [
+     330,
+     183
+    ],
+    [
+     331,
+     184
+    ],
+    [
+     332,
+     188
+    ],
+    [
+     336,
+     183
+    ],
+    [
+     337,
+     184
+    ],
+    [
+     338,
+     188
+    ],
+    [
+     341,
+     183
+    ],
+    [
+     342,
+     184
+    ],
+    [
+     343,
+     178
+    ],
+    [
+     344,
+     169
+    ],
+    [
+     347,
+     178
+    ],
+    [
+     348,
+     169
+    ],
+    [
+     350,
+     181
+    ],
+    [
+     351,
+     182
+    ],
+    [
+     352,
+     183
+    ],
+    [
+     353,
+     184
+    ],
+    [
+     357,
+     183
+    ],
+    [
+     358,
+     184
+    ],
+    [
+     372,
+     165
+    ],
+    [
+     373,
+     85
+    ],
+    [
+     374,
+     83
+    ],
+    [
+     375,
+     166
+    ],
+    [
+     379,
+     167
+    ],
+    [
+     380,
+     83
+    ],
+    [
+     381,
+     168
+    ],
+    [
+     382,
+     169
+    ],
+    [
+     384,
+     167
+    ],
+    [
+     385,
+     83
+    ],
+    [
+     386,
+     168
+    ],
+    [
+     387,
+     169
+    ],
+    [
+     390,
+     178
+    ],
+    [
+     391,
+     169
+    ],
+    [
+     393,
+     181
+    ],
+    [
+     394,
+     182
+    ],
+    [
+     395,
+     183
+    ],
+    [
+     396,
+     184
+    ],
+    [
+     400,
+     183
+    ],
+    [
+     401,
+     184
+    ],
+    [
+     404,
+     165
+    ],
+    [
+     487,
+     183
+    ],
+    [
+     488,
+     184
+    ],
+    [
+     489,
+     188
+    ],
+    [
+     491,
+     183
+    ],
+    [
+     492,
+     184
+    ],
+    [
+     493,
+     188
+    ],
+    [
+     497,
+     183
+    ],
+    [
+     498,
+     184
+    ],
+    [
+     499,
+     188
+    ],
+    [
+     502,
+     183
+    ],
+    [
+     545,
+     134
+    ],
+    [
+     546,
+     190
+    ],
+    [
+     547,
+     136
+    ],
+    [
+     568,
+     183
+    ],
+    [
+     569,
+     184
+    ],
+    [
+     570,
+     188
+    ],
+    [
+     572,
+     183
+    ],
+    [
+     573,
+     184
+    ],
+    [
+     574,
+     188
+    ],
+    [
+     578,
+     183
+    ],
+    [
+     579,
+     184
+    ],
+    [
+     580,
+     188
+    ],
+    [
+     583,
+     183
+    ],
+    [
+     584,
+     184
+    ],
+    [
+     589,
+     134
+    ],
+    [
+     590,
+     190
+    ],
+    [
+     591,
+     136
+    ],
+    [
+     596,
+     178
+    ],
+    [
+     597,
+     169
+    ],
+    [
+     599,
+     181
+    ],
+    [
+     600,
+     182
+    ],
+    [
+     601,
+     183
+    ],
+    [
+     602,
+     184
+    ],
+    [
+     606,
+     183
+    ],
+    [
+     607,
+     184
+    ],
+    [
+     611,
+     183
+    ],
+    [
+     612,
+     184
+    ],
+    [
+     613,
+     188
+    ],
+    [
+     615,
+     183
+    ],
+    [
+     616,
+     184
+    ],
+    [
+     617,
+     188
+    ],
+    [
+     621,
+     183
+    ],
+    [
+     622,
+     184
+    ],
+    [
+     623,
+     188
+    ],
+    [
+     626,
+     183
+    ],
+    [
+     731,
+     134
+    ],
+    [
+     732,
+     190
+    ],
+    [
+     733,
+     136
+    ],
+    [
+     771,
+     129
+    ],
+    [
+     815,
+     129
+    ],
+    [
+     817,
+     160
+    ],
+    [
+     818,
+     184
+    ],
+    [
+     819,
+     188
+    ],
+    [
+     821,
+     183
+    ],
+    [
+     822,
+     184
+    ],
+    [
+     823,
+     188
+    ],
+    [
+     827,
+     183
+    ],
+    [
+     828,
+     184
+    ],
+    [
+     829,
+     188
+    ],
+    [
+     832,
+     183
+    ],
+    [
+     833,
+     184
+    ],
+    [
+     834,
+     188
+    ],
+    [
+     957,
+     129
+    ],
+    [
+     969,
+     191
+    ],
+    [
+     972,
+     192
+    ],
+    [
+     973,
+     191
+    ],
+    [
+     976,
+     192
+    ],
+    [
+     1000,
+     191
+    ],
+    [
+     1003,
+     192
+    ],
+    [
+     1004,
+     191
+    ],
+    [
+     1007,
+     192
+    ],
+    [
+     1027,
+     85
+    ],
+    [
+     1028,
+     83
+    ],
+    [
+     1029,
+     84
+    ],
+    [
+     1079,
+     134
+    ],
+    [
+     1080,
+     190
+    ],
+    [
+     1081,
+     136
+    ],
+    [
+     1158,
+     191
+    ],
+    [
+     1161,
+     192
+    ],
+    [
+     1162,
+     191
+    ],
+    [
+     1165,
+     192
+    ],
+    [
+     1191,
+     85
+    ],
+    [
+     1192,
+     83
+    ],
+    [
+     1193,
+     193
+    ],
+    [
+     1200,
+     194
+    ],
+    [
+     1201,
+     83
+    ],
+    [
+     1202,
+     84
+    ],
+    [
+     1216,
+     93
+    ],
+    [
+     1222,
+     85
+    ],
+    [
+     1223,
+     83
+    ],
+    [
+     1224,
+     193
+    ],
+    [
+     1231,
+     194
+    ],
+    [
+     1232,
+     83
+    ],
+    [
+     1233,
+     84
+    ],
+    [
+     1247,
+     85
+    ],
+    [
+     1248,
+     83
+    ],
+    [
+     1249,
+     195
+    ],
+    [
+     1250,
+     196
+    ],
+    [
+     1251,
+     197
+    ],
+    [
+     1253,
+     121
+    ],
+    [
+     1254,
+     122
+    ],
+    [
+     1255,
+     83
+    ],
+    [
+     1256,
+     198
+    ],
+    [
+     1260,
+     93
+    ],
+    [
+     1305,
+     129
+    ],
+    [
+     1320,
+     191
+    ],
+    [
+     1323,
+     192
+    ],
+    [
+     1324,
+     191
+    ],
+    [
+     1327,
+     192
+    ],
+    [
+     1376,
+     95
+    ],
+    [
+     1377,
+     95
+    ],
+    [
+     1378,
+     96
+    ],
+    [
+     1379,
+     97
+    ],
+    [
+     1380,
+     85
+    ],
+    [
+     1381,
+     83
+    ],
+    [
+     1382,
+     193
+    ],
+    [
+     1389,
+     194
+    ],
+    [
+     1390,
+     83
+    ],
+    [
+     1391,
+     199
+    ],
+    [
+     1392,
+     95
+    ],
+    [
+     1393,
+     96
+    ],
+    [
+     1394,
+     97
+    ],
+    [
+     1395,
+     98
+    ],
+    [
+     1396,
+     95
+    ],
+    [
+     1397,
+     95
+    ],
+    [
+     1398,
+     96
+    ],
+    [
+     1402,
+     93
+    ],
+    [
+     1410,
+     97
+    ],
+    [
+     1411,
+     98
+    ],
+    [
+     1412,
+     200
+    ],
+    [
+     1413,
+     95
+    ],
+    [
+     1414,
+     96
+    ],
+    [
+     1415,
+     22
+    ],
+    [
+     1417,
+     23
+    ],
+    [
+     1424,
+     22
+    ],
+    [
+     1426,
+     23
+    ],
+    [
+     1427,
+     96
+    ],
+    [
+     1428,
+     95
+    ],
+    [
+     1429,
+     95
+    ],
+    [
+     1430,
+     96
+    ],
+    [
+     1431,
+     97
+    ],
+    [
+     1432,
+     98
+    ],
+    [
+     1433,
+     95
+    ],
+    [
+     1434,
+     95
+    ],
+    [
+     1435,
+     96
+    ],
+    [
+     1436,
+     201
+    ],
+    [
+     1448,
+     23
+    ],
+    [
+     1455,
+     22
+    ],
+    [
+     1457,
+     23
+    ],
+    [
+     1458,
+     97
+    ],
+    [
+     1459,
+     95
+    ],
+    [
+     1460,
+     95
+    ],
+    [
+     1461,
+     96
+    ],
+    [
+     1462,
+     97
+    ],
+    [
+     1463,
+     98
+    ],
+    [
+     1464,
+     95
+    ],
+    [
+     1465,
+     95
+    ],
+    [
+     1466,
+     96
+    ],
+    [
+     1467,
+     97
+    ],
+    [
+     1468,
+     98
+    ],
+    [
+     1469,
+     200
+    ],
+    [
+     1470,
+     99
+    ],
+    [
+     1471,
+     100
+    ],
+    [
+     1473,
+     62
+    ],
+    [
+     1490,
+     98
+    ],
+    [
+     1491,
+     95
+    ],
+    [
+     1492,
+     95
+    ],
+    [
+     1493,
+     96
+    ],
+    [
+     1494,
+     97
+    ],
+    [
+     1495,
+     98
+    ],
+    [
+     1496,
+     95
+    ],
+    [
+     1497,
+     95
+    ],
+    [
+     1498,
+     96
+    ],
+    [
+     1499,
+     97
+    ],
+    [
+     1500,
+     98
+    ],
+    [
+     1501,
+     200
+    ],
+    [
+     1502,
+     99
+    ],
+    [
+     1503,
+     95
+    ],
+    [
+     1504,
+     96
+    ],
+    [
+     1505,
+     97
+    ],
+    [
+     1506,
+     98
+    ],
+    [
+     1507,
+     95
+    ],
+    [
+     1508,
+     96
+    ],
+    [
+     1509,
+     97
+    ],
+    [
+     1510,
+     98
+    ],
+    [
+     1511,
+     95
+    ],
+    [
+     1512,
+     95
+    ],
+    [
+     1513,
+     96
+    ],
+    [
+     1514,
+     95
+    ],
+    [
+     1515,
+     95
+    ],
+    [
+     1516,
+     96
+    ],
+    [
+     1517,
+     97
+    ],
+    [
+     1518,
+     95
+    ],
+    [
+     1519,
+     95
+    ],
+    [
+     1520,
+     96
+    ],
+    [
+     1521,
+     97
+    ],
+    [
+     1522,
+     98
+    ],
+    [
+     1536,
+     85
+    ],
+    [
+     1537,
+     83
+    ],
+    [
+     1538,
+     84
+    ],
+    [
+     1542,
+     85
+    ],
+    [
+     1543,
+     83
+    ],
+    [
+     1544,
+     193
+    ],
+    [
+     1551,
+     194
+    ],
+    [
+     1552,
+     83
+    ],
+    [
+     1553,
+     168
+    ],
+    [
+     1604,
+     22
+    ],
+    [
+     1606,
+     23
+    ],
+    [
+     1613,
+     22
+    ],
+    [
+     1615,
+     23
+    ],
+    [
+     1619,
+     53
+    ],
+    [
+     1620,
+     50
+    ],
+    [
+     1621,
+     51
+    ],
+    [
+     1632,
+     202
+    ],
+    [
+     1633,
+     190
+    ],
+    [
+     1634,
+     52
+    ],
+    [
+     1637,
+     53
+    ],
+    [
+     1638,
+     50
+    ],
+    [
+     1639,
+     203
+    ],
+    [
+     1640,
+     34
+    ],
+    [
+     1641,
+     35
+    ],
+    [
+     1645,
+     53
+    ],
+    [
+     1646,
+     50
+    ],
+    [
+     1647,
+     51
+    ],
+    [
+     1650,
+     35
+    ],
+    [
+     1656,
+     37
+    ],
+    [
+     1657,
+     38
+    ],
+    [
+     1658,
+     39
+    ],
+    [
+     1659,
+     40
+    ],
+    [
+     1660,
+     204
+    ],
+    [
+     1673,
+     51
+    ],
+    [
+     1679,
+     205
+    ],
+    [
+     1680,
+     34
+    ],
+    [
+     1681,
+     35
+    ],
+    [
+     1687,
+     37
+    ],
+    [
+     1688,
+     38
+    ],
+    [
+     1689,
+     39
+    ],
+    [
+     1690,
+     40
+    ],
+    [
+     1691,
+     52
+    ],
+    [
+     1695,
+     205
+    ],
+    [
+     1696,
+     126
+    ],
+    [
+     1697,
+     206
+    ],
+    [
+     1699,
+     70
+    ],
+    [
+     1700,
+     71
+    ],
+    [
+     1719,
+     37
+    ],
+    [
+     1720,
+     38
+    ],
+    [
+     1721,
+     39
+    ],
+    [
+     1722,
+     40
+    ],
+    [
+     1723,
+     52
+    ],
+    [
+     1734,
+     53
+    ],
+    [
+     1735,
+     50
+    ],
+    [
+     1736,
+     51
+    ],
+    [
+     1750,
+     93
+    ],
+    [
+     1756,
+     85
+    ],
+    [
+     1757,
+     83
+    ],
+    [
+     1758,
+     195
+    ],
+    [
+     1759,
+     196
+    ],
+    [
+     1760,
+     197
+    ],
+    [
+     1762,
+     121
+    ],
+    [
+     1763,
+     122
+    ],
+    [
+     1764,
+     95
+    ],
+    [
+     1765,
+     96
+    ],
+    [
+     1766,
+     22
+    ],
+    [
+     1768,
+     23
+    ],
+    [
+     1775,
+     22
+    ],
+    [
+     1826,
+     53
+    ],
+    [
+     1827,
+     50
+    ],
+    [
+     1828,
+     203
+    ],
+    [
+     1832,
+     63
+    ],
+    [
+     1833,
+     64
+    ],
+    [
+     1837,
+     76
+    ],
+    [
+     1838,
+     77
+    ],
+    [
+     1839,
+     79
+    ],
+    [
+     1843,
+     65
+    ],
+    [
+     1845,
+     23
+    ],
+    [
+     1846,
+     53
+    ],
+    [
+     1855,
+     207
+    ],
+    [
+     1858,
+     63
+    ],
+    [
+     1859,
+     64
+    ],
+    [
+     1861,
+     22
+    ],
+    [
+     1863,
+     23
+    ],
+    [
+     1865,
+     64
+    ],
+    [
+     1869,
+     65
+    ],
+    [
+     1874,
+     208
+    ],
+    [
+     1875,
+     69
+    ],
+    [
+     1876,
+     66
+    ],
+    [
+     1878,
+     64
+    ],
+    [
+     1880,
+     68
+    ],
+    [
+     1884,
+     209
+    ],
+    [
+     1885,
+     64
+    ],
+    [
+     1897,
+     23
+    ],
+    [
+     1898,
+     53
+    ],
+    [
+     1899,
+     50
+    ],
+    [
+     1900,
+     51
+    ],
+    [
+     1901,
+     64
+    ],
+    [
+     1903,
+     66
+    ],
+    [
+     1905,
+     64
+    ],
+    [
+     1907,
+     66
+    ],
+    [
+     1909,
+     64
+    ],
+    [
+     1911,
+     68
+    ],
+    [
+     1915,
+     63
+    ],
+    [
+     1916,
+     64
+    ],
+    [
+     1920,
+     64
+    ],
+    [
+     1921,
+     210
+    ],
+    [
+     1922,
+     93
+    ],
+    [
+     1925,
+     211
+    ],
+    [
+     1926,
+     81
+    ],
+    [
+     1938,
+     69
+    ],
+    [
+     1939,
+     66
+    ],
+    [
+     1941,
+     64
+    ],
+    [
+     1943,
+     68
+    ],
+    [
+     1947,
+     63
+    ],
+    [
+     1948,
+     64
+    ],
+    [
+     1952,
+     64
+    ],
+    [
+     1954,
+     64
+    ],
+    [
+     1958,
+     65
+    ],
+    [
+     1960,
+     23
+    ],
+    [
+     1961,
+     53
+    ],
+    [
+     1962,
+     50
+    ],
+    [
+     1963,
+     51
+    ],
+    [
+     1964,
+     64
+    ],
+    [
+     1966,
+     66
+    ],
+    [
+     1968,
+     64
+    ],
+    [
+     1970,
+     64
+    ],
+    [
+     1982,
+     62
+    ],
+    [
+     1988,
+     53
+    ],
+    [
+     1989,
+     50
+    ],
+    [
+     1990,
+     203
+    ],
+    [
+     1991,
+     77
+    ],
+    [
+     1992,
+     175
+    ],
+    [
+     1999,
+     33
+    ],
+    [
+     2002,
+     212
+    ],
+    [
+     2048,
+     88
+    ],
+    [
+     2050,
+     22
+    ],
+    [
+     2054,
+     70
+    ],
+    [
+     2055,
+     71
+    ],
+    [
+     2067,
+     76
+    ],
+    [
+     2068,
+     77
+    ],
+    [
+     2069,
+     80
+    ],
+    [
+     2070,
+     81
+    ],
+    [
+     2080,
+     70
+    ],
+    [
+     2081,
+     71
+    ],
+    [
+     2085,
+     76
+    ],
+    [
+     2086,
+     77
+    ],
+    [
+     2087,
+     79
+    ],
+    [
+     2093,
+     76
+    ],
+    [
+     2094,
+     77
+    ],
+    [
+     2095,
+     80
+    ],
+    [
+     2096,
+     81
+    ],
+    [
+     2098,
+     74
+    ],
+    [
+     2104,
+     78
+    ],
+    [
+     2106,
+     70
+    ],
+    [
+     2107,
+     71
+    ],
+    [
+     2116,
+     76
+    ],
+    [
+     2117,
+     77
+    ],
+    [
+     2118,
+     79
+    ],
+    [
+     2119,
+     76
+    ],
+    [
+     2120,
+     77
+    ],
+    [
+     2121,
+     80
+    ],
+    [
+     2122,
+     81
+    ],
+    [
+     2124,
+     74
+    ],
+    [
+     2135,
+     78
+    ],
+    [
+     2137,
+     70
+    ],
+    [
+     2138,
+     71
+    ],
+    [
+     2150,
+     76
+    ],
+    [
+     2151,
+     77
+    ],
+    [
+     2152,
+     80
+    ],
+    [
+     2153,
+     81
+    ],
+    [
+     2167,
+     78
+    ],
+    [
+     2169,
+     70
+    ],
+    [
+     2170,
+     71
+    ],
+    [
+     2182,
+     76
+    ],
+    [
+     2183,
+     77
+    ],
+    [
+     2184,
+     80
+    ],
+    [
+     2185,
+     81
+    ],
+    [
+     2187,
+     74
+    ],
+    [
+     2204,
+     76
+    ],
+    [
+     2205,
+     77
+    ],
+    [
+     2206,
+     78
+    ],
+    [
+     2208,
+     70
+    ],
+    [
+     2209,
+     71
+    ],
+    [
+     2211,
+     76
+    ],
+    [
+     2214,
+     74
+    ],
+    [
+     2274,
+     76
+    ],
+    [
+     2275,
+     77
+    ],
+    [
+     2276,
+     79
+    ],
+    [
+     2277,
+     93
+    ],
+    [
+     2280,
+     94
+    ],
+    [
+     2294,
+     76
+    ],
+    [
+     2295,
+     77
+    ],
+    [
+     2296,
+     79
+    ],
+    [
+     2303,
+     93
+    ],
+    [
+     2306,
+     94
+    ],
+    [
+     2320,
+     76
+    ],
+    [
+     2321,
+     77
+    ],
+    [
+     2322,
+     79
+    ],
+    [
+     2329,
+     93
+    ],
+    [
+     2332,
+     94
+    ],
+    [
+     2346,
+     76
+    ],
+    [
+     2347,
+     77
+    ],
+    [
+     2348,
+     79
+    ],
+    [
+     2360,
+     93
+    ],
+    [
+     2363,
+     94
+    ],
+    [
+     2377,
+     76
+    ],
+    [
+     2378,
+     213
+    ],
+    [
+     2392,
+     93
+    ],
+    [
+     2395,
+     94
+    ],
+    [
+     2409,
+     76
+    ],
+    [
+     2410,
+     77
+    ],
+    [
+     2411,
+     79
+    ],
+    [
+     2431,
+     93
+    ],
+    [
+     2434,
+     94
+    ],
+    [
+     2436,
+     76
+    ],
+    [
+     2437,
+     77
+    ],
+    [
+     2438,
+     79
+    ],
+    [
+     4082,
+     110
+    ],
+    [
+     4083,
+     104
+    ],
+    [
+     4084,
+     105
+    ],
+    [
+     4087,
+     110
+    ],
+    [
+     4088,
+     104
+    ],
+    [
+     4089,
+     110
+    ],
+    [
+     4090,
+     104
+    ],
+    [
+     4091,
+     105
+    ],
+    [
+     4094,
+     110
+    ],
+    [
+     4095,
+     104
+    ],
+    [
+     4096,
+     105
+    ],
+    [
+     4157,
+     110
+    ],
+    [
+     4158,
+     104
+    ],
+    [
+     4159,
+     105
+    ],
+    [
+     4163,
+     110
+    ],
+    [
+     4164,
+     104
+    ],
+    [
+     4165,
+     105
+    ],
+    [
+     4168,
+     110
+    ],
+    [
+     4169,
+     104
+    ],
+    [
+     4170,
+     110
+    ],
+    [
+     4171,
+     104
+    ],
+    [
+     4172,
+     105
+    ],
+    [
+     4175,
+     110
+    ],
+    [
+     4176,
+     104
+    ],
+    [
+     4177,
+     105
+    ],
+    [
+     4209,
+     110
+    ],
+    [
+     4210,
+     104
+    ],
+    [
+     4211,
+     105
+    ],
+    [
+     4214,
+     110
+    ],
+    [
+     4215,
+     104
+    ],
+    [
+     4216,
+     110
+    ],
+    [
+     4217,
+     104
+    ],
+    [
+     4218,
+     105
+    ],
+    [
+     4221,
+     110
+    ],
+    [
+     4222,
+     104
+    ],
+    [
+     4223,
+     105
+    ],
+    [
+     4305,
+     110
+    ],
+    [
+     4306,
+     130
+    ],
+    [
+     4308,
+     74
+    ],
+    [
+     4309,
+     110
+    ],
+    [
+     4310,
+     104
+    ],
+    [
+     4311,
+     131
+    ],
+    [
+     4315,
+     132
+    ],
+    [
+     4316,
+     104
+    ],
+    [
+     4317,
+     133
+    ],
+    [
+     4318,
+     81
+    ],
+    [
+     4320,
+     132
+    ],
+    [
+     4321,
+     104
+    ],
+    [
+     4322,
+     105
+    ],
+    [
+     4377,
+     110
+    ],
+    [
+     4378,
+     104
+    ],
+    [
+     4379,
+     111
+    ],
+    [
+     4380,
+     112
+    ],
+    [
+     4381,
+     113
+    ],
+    [
+     4383,
+     114
+    ],
+    [
+     4384,
+     115
+    ],
+    [
+     4385,
+     104
+    ],
+    [
+     4386,
+     110
+    ],
+    [
+     4387,
+     130
+    ],
+    [
+     4389,
+     74
+    ],
+    [
+     4390,
+     110
+    ],
+    [
+     4391,
+     104
+    ],
+    [
+     4392,
+     131
+    ],
+    [
+     4396,
+     132
+    ],
+    [
+     4397,
+     104
+    ],
+    [
+     4398,
+     133
+    ],
+    [
+     4399,
+     81
+    ],
+    [
+     4401,
+     132
+    ],
+    [
+     4402,
+     104
+    ],
+    [
+     4403,
+     105
+    ],
+    [
+     4432,
+     110
+    ],
+    [
+     4433,
+     130
+    ],
+    [
+     4435,
+     74
+    ],
+    [
+     4436,
+     110
+    ],
+    [
+     4437,
+     104
+    ],
+    [
+     4438,
+     131
+    ],
+    [
+     4442,
+     132
+    ],
+    [
+     4443,
+     104
+    ],
+    [
+     4444,
+     133
+    ],
+    [
+     4445,
+     81
+    ],
+    [
+     4447,
+     132
+    ],
+    [
+     4448,
+     104
+    ],
+    [
+     4449,
+     105
+    ]
+   ]
+  },
+  "kept": [
+   {
+    "tile": 21,
+    "room": 0,
+    "cell": 1005,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 0,
+    "cell": 1165,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 0,
+    "cell": 1190,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 0,
+    "cell": 1227,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 0,
+    "cell": 1254,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 0,
+    "cell": 1281,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 0,
+    "cell": 1387,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 0,
+    "cell": 1605,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 0,
+    "cell": 1828,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 56,
+    "room": 0,
+    "cell": 1829,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 23,
+    "room": 0,
+    "cell": 1899,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 0,
+    "cell": 2051,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 56,
+    "room": 0,
+    "cell": 2052,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 0,
+    "cell": 2274,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 56,
+    "room": 0,
+    "cell": 2275,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 31,
+    "room": 0,
+    "cell": 2332,
+    "why": "hill top line"
+   },
+   {
+    "tile": 71,
+    "room": 0,
+    "cell": 2875,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 0,
+    "cell": 2944,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 56,
+    "room": 0,
+    "cell": 2945,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 0,
+    "cell": 3167,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 56,
+    "room": 0,
+    "cell": 3168,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 71,
+    "room": 0,
+    "cell": 3326,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 0,
+    "cell": 3390,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 71,
+    "room": 0,
+    "cell": 3552,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 72,
+    "room": 0,
+    "cell": 3553,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 0,
+    "cell": 3613,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 56,
+    "room": 0,
+    "cell": 3614,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 0,
+    "cell": 3836,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 56,
+    "room": 0,
+    "cell": 3837,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 75,
+    "room": 0,
+    "cell": 4226,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 1,
+    "cell": 1024,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 1,
+    "cell": 1055,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 1,
+    "cell": 1192,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 1,
+    "cell": 1246,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 1,
+    "cell": 1265,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 1,
+    "cell": 1277,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 1,
+    "cell": 1295,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 1,
+    "cell": 1389,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 1,
+    "cell": 1606,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 1,
+    "cell": 1829,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 56,
+    "room": 1,
+    "cell": 1830,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 1,
+    "cell": 2052,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 56,
+    "room": 1,
+    "cell": 2053,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 1,
+    "cell": 2275,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 56,
+    "room": 1,
+    "cell": 2276,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 1,
+    "cell": 2945,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 56,
+    "room": 1,
+    "cell": 2946,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 1,
+    "cell": 3168,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 56,
+    "room": 1,
+    "cell": 3169,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 1,
+    "cell": 3391,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 1,
+    "cell": 3614,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 56,
+    "room": 1,
+    "cell": 3615,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 1,
+    "cell": 3837,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 56,
+    "room": 1,
+    "cell": 3838,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 104,
+    "room": 2,
+    "cell": 112,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 113,
+    "room": 2,
+    "cell": 501,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 44,
+    "room": 2,
+    "cell": 555,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 44,
+    "room": 2,
+    "cell": 576,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 45,
+    "room": 2,
+    "cell": 577,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 46,
+    "room": 2,
+    "cell": 578,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 93,
+    "room": 2,
+    "cell": 723,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 113,
+    "room": 2,
+    "cell": 725,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 44,
+    "room": 2,
+    "cell": 786,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 58,
+    "room": 2,
+    "cell": 800,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 59,
+    "room": 2,
+    "cell": 803,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 44,
+    "room": 2,
+    "cell": 815,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 45,
+    "room": 2,
+    "cell": 816,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 46,
+    "room": 2,
+    "cell": 817,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 121,
+    "room": 2,
+    "cell": 947,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 123,
+    "room": 2,
+    "cell": 949,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 113,
+    "room": 2,
+    "cell": 952,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 2,
+    "cell": 987,
+    "why": "hill top line"
+   },
+   {
+    "tile": 63,
+    "room": 2,
+    "cell": 1004,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 64,
+    "room": 2,
+    "cell": 1005,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 44,
+    "room": 2,
+    "cell": 1022,
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 46,
+    "room": 2,
+    "cell": 1024,
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 104,
+    "room": 2,
+    "cell": 1038,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 44,
+    "room": 2,
+    "cell": 1042,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 45,
+    "room": 2,
+    "cell": 1043,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 46,
+    "room": 2,
+    "cell": 1044,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 21,
+    "room": 2,
+    "cell": 1054,
+    "why": "hill top line"
+   },
+   {
+    "tile": 9,
+    "room": 2,
+    "cell": 1170,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 124,
+    "room": 2,
+    "cell": 1171,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 118,
+    "room": 2,
+    "cell": 1172,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 123,
+    "room": 2,
+    "cell": 1173,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 93,
+    "room": 2,
+    "cell": 1174,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 113,
+    "room": 2,
+    "cell": 1176,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 2,
+    "cell": 1196,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 2,
+    "cell": 1209,
+    "why": "hill top line"
+   },
+   {
+    "tile": 70,
+    "room": 2,
+    "cell": 1230,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 63,
+    "room": 2,
+    "cell": 1235,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 64,
+    "room": 2,
+    "cell": 1236,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 44,
+    "room": 2,
+    "cell": 1251,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 45,
+    "room": 2,
+    "cell": 1252,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 46,
+    "room": 2,
+    "cell": 1253,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 63,
+    "room": 2,
+    "cell": 1264,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 64,
+    "room": 2,
+    "cell": 1265,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 59,
+    "room": 2,
+    "cell": 1269,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 21,
+    "room": 2,
+    "cell": 1276,
+    "why": "hill top line"
+   },
+   {
+    "tile": 39,
+    "room": 2,
+    "cell": 1401,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 70,
+    "room": 2,
+    "cell": 1461,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 59,
+    "room": 2,
+    "cell": 1478,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 44,
+    "room": 2,
+    "cell": 1484,
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 45,
+    "room": 2,
+    "cell": 1485,
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 46,
+    "room": 2,
+    "cell": 1486,
+    "why": "palm: all inside its outline is palm, dark and yellow cells too; outside it is what stands behind"
+   },
+   {
+    "tile": 31,
+    "room": 2,
+    "cell": 1824,
+    "why": "two palms, a bush and the hill in one block, each inside its outline"
+   },
+   {
+    "tile": 71,
+    "room": 2,
+    "cell": 2871,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 71,
+    "room": 2,
+    "cell": 3322,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 71,
+    "room": 2,
+    "cell": 3548,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 72,
+    "room": 2,
+    "cell": 3549,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 75,
+    "room": 3,
+    "cell": 142,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 75,
+    "room": 3,
+    "cell": 236,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 75,
+    "room": 3,
+    "cell": 424,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 31,
+    "room": 3,
+    "cell": 801,
+    "why": "two palms, a bush and the hill in one block, each inside its outline"
+   },
+   {
+    "tile": 104,
+    "room": 4,
+    "cell": 112,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 104,
+    "room": 4,
+    "cell": 119,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 44,
+    "room": 4,
+    "cell": 555,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 26,
+    "room": 4,
+    "cell": 581,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 104,
+    "room": 4,
+    "cell": 791,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 32,
+    "room": 4,
+    "cell": 803,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 34,
+    "room": 4,
+    "cell": 805,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 104,
+    "room": 4,
+    "cell": 813,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 21,
+    "room": 4,
+    "cell": 987,
+    "why": "hill top line"
+   },
+   {
+    "tile": 63,
+    "room": 4,
+    "cell": 1004,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 64,
+    "room": 4,
+    "cell": 1005,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 41,
+    "room": 4,
+    "cell": 1028,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 21,
+    "room": 4,
+    "cell": 1054,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 4,
+    "cell": 1161,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 4,
+    "cell": 1209,
+    "why": "hill top line"
+   },
+   {
+    "tile": 70,
+    "room": 4,
+    "cell": 1230,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 44,
+    "room": 4,
+    "cell": 1256,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 21,
+    "room": 4,
+    "cell": 1263,
+    "why": "hill top line"
+   },
+   {
+    "tile": 21,
+    "room": 4,
+    "cell": 1276,
+    "why": "hill top line"
+   },
+   {
+    "tile": 63,
+    "room": 4,
+    "cell": 1705,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 64,
+    "room": 4,
+    "cell": 1706,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 104,
+    "room": 4,
+    "cell": 1709,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 31,
+    "room": 4,
+    "cell": 1824,
+    "why": "two palms, a bush and the hill in one block, each inside its outline"
+   },
+   {
+    "tile": 31,
+    "room": 4,
+    "cell": 1859,
+    "why": "hill top line"
+   },
+   {
+    "tile": 70,
+    "room": 4,
+    "cell": 1931,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 71,
+    "room": 4,
+    "cell": 2871,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 71,
+    "room": 4,
+    "cell": 3322,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 71,
+    "room": 4,
+    "cell": 3548,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 72,
+    "room": 4,
+    "cell": 3549,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 75,
+    "room": 4,
+    "cell": 4222,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 75,
+    "room": 4,
+    "cell": 4446,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 104,
+    "room": 6,
+    "cell": 287,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 34,
+    "room": 6,
+    "cell": 361,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 24,
+    "room": 6,
+    "cell": 369,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 75,
+    "room": 6,
+    "cell": 479,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 41,
+    "room": 6,
+    "cell": 503,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 42,
+    "room": 6,
+    "cell": 504,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 44,
+    "room": 6,
+    "cell": 544,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 42,
+    "room": 6,
+    "cell": 585,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 44,
+    "room": 6,
+    "cell": 588,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 32,
+    "room": 6,
+    "cell": 593,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 41,
+    "room": 6,
+    "cell": 627,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 42,
+    "room": 6,
+    "cell": 628,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 104,
+    "room": 6,
+    "cell": 635,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 101,
+    "room": 6,
+    "cell": 727,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 44,
+    "room": 6,
+    "cell": 730,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 75,
+    "room": 6,
+    "cell": 927,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 63,
+    "room": 6,
+    "cell": 993,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 64,
+    "room": 6,
+    "cell": 994,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 104,
+    "room": 6,
+    "cell": 997,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 63,
+    "room": 6,
+    "cell": 1037,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 64,
+    "room": 6,
+    "cell": 1038,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 104,
+    "room": 6,
+    "cell": 1041,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 44,
+    "room": 6,
+    "cell": 1078,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 63,
+    "room": 6,
+    "cell": 1179,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 64,
+    "room": 6,
+    "cell": 1180,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 104,
+    "room": 6,
+    "cell": 1183,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 70,
+    "room": 6,
+    "cell": 1219,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 70,
+    "room": 6,
+    "cell": 1263,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 75,
+    "room": 6,
+    "cell": 1375,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 70,
+    "room": 6,
+    "cell": 1405,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 34,
+    "room": 6,
+    "cell": 1480,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 63,
+    "room": 6,
+    "cell": 1527,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 64,
+    "room": 6,
+    "cell": 1528,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 104,
+    "room": 6,
+    "cell": 1531,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 25,
+    "room": 6,
+    "cell": 1669,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 42,
+    "room": 6,
+    "cell": 1704,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 70,
+    "room": 6,
+    "cell": 1753,
+    "why": "the same palm, cut at the left"
+   },
+   {
+    "tile": 31,
+    "room": 6,
+    "cell": 1886,
+    "why": "hill top line"
+   },
+   {
+    "tile": 34,
+    "room": 6,
+    "cell": 1928,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 24,
+    "room": 6,
+    "cell": 1929,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 25,
+    "room": 6,
+    "cell": 1930,
+    "why": "bush: inside its outline green, outside what stands behind; the middle leaf is open only at its tip"
+   },
+   {
+    "tile": 214,
+    "room": 6,
+    "cell": 2013,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 184,
+    "room": 8,
+    "cell": 3076,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 291,
+    "room": 9,
+    "cell": 298,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 291,
+    "room": 9,
+    "cell": 398,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 291,
+    "room": 9,
+    "cell": 498,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 291,
+    "room": 9,
+    "cell": 598,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 291,
+    "room": 9,
+    "cell": 698,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 291,
+    "room": 9,
+    "cell": 798,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 291,
+    "room": 9,
+    "cell": 898,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 291,
+    "room": 9,
+    "cell": 998,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 322,
+    "room": 9,
+    "cell": 1107,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 324,
+    "room": 9,
+    "cell": 1109,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 330,
+    "room": 9,
+    "cell": 1209,
+    "why": "same picture as the game: nothing to correct here"
+   },
+   {
+    "tile": 337,
+    "room": 9,
+    "cell": 1309,
+    "why": "same picture as the game: nothing to correct here"
+   }
+  ]
  }
 }

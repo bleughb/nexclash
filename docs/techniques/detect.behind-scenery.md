@@ -39,7 +39,6 @@ eye from the sorted list, not proved.
 ## Recognise
 - The figure plotter reads a per-cell map before writing a cell and skips the cell on one value
   (R-Type 8ED6: owner map 7E00 = FF -> scenery wins).
-- Cells with ink = paper hide a figure: depth too (fist_ii_the_legend_continues).
 - The recording checklist item "figures walking in front of and behind scenery" shows figures cut
   in 8x8 squares where they meet scenery.
 

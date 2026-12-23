@@ -25,7 +25,7 @@
 
 ## Use / do not use
 Use in an engine build when `z80tonex.choose_tail_addr` refuses ("no automatic place for the start-up tail") or its place is not proven unread. `enginekit.restore_tail(p, s)`, last in `apply()`, `p.tail_addr` set: the tail's overwritten bytes and a routine go into the alt ROM after the register block (`slot1[1]+20`); the tail jumps there, the routine copies them back (DI, LDIR), repeats the register restore, jumps to the game. `tailplace.place(p, s)` decides: the converter's place if any (byte-identical), else 0x5B00 restored.
-Not for: plain conversions (`convert`, survey: no alt ROM; an engine's plain output can use `tailplace.PlainAltrom`); 128K without bank 0 at 0xC000 and ROM 1 at the start (Fist II has both: works, own routine); `ram_slot1_after_alt` (tail 4 bytes longer than the backup); alt ROM bytes after the register block (`restore_tail` ends `p.altrom` at its code); a register block outside the 48K ROM's 0xFF block (Smash TV style); a game reading that block. No predicate covers these yet.
+Not for: plain conversions (`convert`, survey: no alt ROM; an engine's plain output can use `tailplace.PlainAltrom`); 128K (unproven: `restored_boot_check` compares bank 0 at 0xC000; the register block shows only with ROM 1 selected); `ram_slot1_after_alt` (tail 4 bytes longer than the backup); alt ROM bytes after the register block (`restore_tail` ends `p.altrom` at its code); a register block outside the 48K ROM's 0xFF block (Smash TV style); a game reading that block. No predicate covers these yet.
 
 **Assumptions.** About 95 free 0xFF bytes after the register block, ending by 0x3D00; the game never reads them. The tail ends below 0xC000.
 

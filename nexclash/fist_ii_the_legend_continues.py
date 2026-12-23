@@ -52,7 +52,6 @@ HEADS = range(73, 103)                  # pictures: heads, six a kind
 HIDE = {0: 16, 9: 17, 15: 18, 14: 19}   # ink = paper: colour (ink + 8 * bright) -> Layer 2 index with the priority bit
 FRAME, LINE, LINES, HALT_LINE, COPPER_LINE = 70908, 228, 311, 248, 184      # not-address: a 128K frame, its lines; asm COPL
 STALL = 8000                            # not-address: T a hook event may take over the original's own time
-OPTION_SHEET = 'docs/profiles/fist_ii_the_legend_continues_clean_scenery.json'
 
 # Colours: one a figure, by its place in the object table and the opponent's kind, never read from the screen (owner, 2026-12-22).
 # Palette offset -> body (ink + 8 * bright); the outline is the same dark white for all (asm spal).
@@ -340,8 +339,9 @@ def hiding(peek, found=None):
     return page.ljust(P8, b'\0')
 
 
-def sheet_path():
-    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), *OPTION_SHEET.split('/'))
+def load_sheet():
+    """The Clean scenery sheet: the profile's "clean_scenery"."""
+    return load_profile()['clean_scenery']
 
 
 def option_pages(peek, sheet, found=None):
@@ -358,7 +358,7 @@ def option_picture(peek, path, sheet=None):
     """The sheet for a person to look at: every map, the game left, the sheet right (cleanscenery.picture)."""
     from . import cleanedges
     ms, _, cells, _ = maps(peek)
-    cleanscenery.picture(cleanedges.view(ms, cells), sheet or cleanscenery.load_sheet(sheet_path()), path)
+    cleanscenery.picture(cleanedges.view(ms, cells), sheet or load_sheet(), path)
 
 
 # ---- colours ----------------------------------------------------------------------------------------------------------------
@@ -470,7 +470,7 @@ class Patch:
         self.uses_printer_buffer = False
         self.keep_printer_buffer = True
         self.cmap = load_colours() if cmap is None and hooks else cmap or {}
-        self.sheet = (sheet or cleanscenery.load_sheet(sheet_path())) if clean else None
+        self.sheet = (sheet or load_sheet()) if clean else None
         self.tail_addr = TAIL
         self.max_tail = 0x80                    # not-address: the free bytes at start.tail
         self.regblock = ROM_ORG + len(self.rom_code)

@@ -1,6 +1,6 @@
 # Fist II (128K, scrolling martial-arts fighting and exploration game)
 
-Techniques: `patch.scratch-redirect`, `patch.copper-sprite-list`, `optimise.pattern-cache`
+Techniques: `patch.scratch-redirect`, `patch.display-atomic-switch`, `optimise.pattern-cache`
 
 ## Next session
 Stage: B1 (hooks) is built and checked; B2 (the counted check) is open. Inputs: fist_ii_the_legend_continues.z80 sha256 626d19803f5e, fist_ii_the_legend_continues.rzx sha256 e60ac5b0524d. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
@@ -112,7 +112,7 @@ Measured on the whole recording, from the address to the last frame that shows a
 - The body: solid pixels without the pixel at the rim. Gaps to leave open (between the legs down to the shadow, under an arm) cannot be told by a rule: GAPS in the engine, settled by eye once, one point a gap; the picture for the owner is with the first build.
 - 375 different 16 x 16 patterns, 48,000 bytes (4 bits a pixel): three 16K banks, a fourth spare for a painted build. Mirrored and upside-down figures by the sprite's own flags. At most 27 at once, two sets fit in 128.
 - Attributes change only while the beam is outside the figure's lines: the sprite list goes into the Copper, which writes it at line 184, below the view, or at once when a scroll step's copy
-  runs below it already; the list's last move, a number in NR 0x7F, says that it was shown (card patch.copper-sprite-list). A beam wait instead cost 2.7 % pace.
+  runs below it already; the list's last move, a number in NR 0x7F, says that it was shown (card patch.display-atomic-switch; lesson.copper-sprite-list-without-interrupts). A beam wait instead cost 2.7 % pace.
 - Time account: the hooks book their cost in turns of 26 T; the scenery composer 0xB8FD runs at 28 MHz, pays them and waits out the rest. Booked with 100 turns a list for the wait states of 28 MHz.
 - Code in the ROM area (0x2800 on; the alternate ROM: code only, a write there is lost, every variable is in page 32 or 34), data pages through slot 0, Layer 2 and patterns through slot 3 (0x6000: only the game's own page, given back).
 - Start-up tail 0x5F16, restored from the ROM image before the first instruction of the game (card patch.tail-restore, here on a 128K game); printer buffer kept.
@@ -120,13 +120,13 @@ Measured on the whole recording, from the address to the last frame that shows a
 
 ## Lessons
 - [local: a menu quirk of this game only] failed: the first down-key presses did not move the menu cursor; 12-frame holds well after the menu appeared did. Sign: the hand pointer icon still animating.
-- [card patch.scratch-redirect §Recognise] worked: the picture routine draws into ROM instead of a scratch page: writes are lost, time and R stay exact. Evidence: 20,000 frames replayed, no desync. Applies when the plotter takes its address in a register, writes only through it, and what it reads back changes no path.
+- [kb lesson.plot-off-screen-through-rom-rows: DE = 0 at the one call] worked: the picture routine draws into ROM instead of a scratch page: writes are lost, time and R stay exact. Evidence: 20,000 frames replayed, no desync. Applies when the plotter takes its address in a register, writes only through it, and what it reads back changes no path.
 - [local: the count is this game's own art] failed: the body as everything enclosed by ink: the neck is open (the head is another object) and the legs are closed by the shadow. Evidence: rendered table of 95 pictures. Earlier sign: heads and bodies are separate objects.
-- [card detect.behind-scenery §Recognise] worked: cells with ink and paper of one colour hide a figure drawn in ink and paper: count them under the figures before a sprite goes in front. Evidence: over 10,000 cells in the recording.
-- [card patch.copper-sprite-list §Contract] worked: with interrupts off 97 % of the time the Copper switches all sprites below the view; a beam wait at each copy cost 2.7 %. Evidence: JNext pace and film. Applies when the copy a figure goes with runs at any beam position.
-- [doc docs/ENGINE_CONTRACT.md §Verify loop (the part every engine repeats; adapt chuckie.verify with tools/templates/verify_contract.py)] failed: hook variables inside the alternate ROM: the simulator kept them, the machine loses the write; R, a speed and the time account were wrong and every check passed. Sign: the emulator's pace did not move when a time constant did. The verifier must fail on any byte a hook changes at 0x2000-0x3FFF.
-- [card patch.copper-sprite-list §Verification] worked: the picture check composes the figures from the game's own object table and pictures, not from what the hooks noted; every sprite pixel must equal it, so no pixel tolerance is needed.
-- [card patch.tail-restore §Use / do not use] failed: the survey's "unused" 128 bytes after 15,001 frames were code of the later fights. No check of the hooks could see it: each starts from the original's memory; a scan of the whole recording did. Restore the tail always; the 128K boot check then compares all RAM.
+- [kb lesson.invisible-bitmap-ink-equals-paper: pillars and black walls] worked: cells with ink and paper of one colour hide a figure drawn in ink and paper: count them under the figures before a sprite goes in front. Evidence: over 10,000 cells in the recording.
+- [kb lesson.copper-sprite-list-without-interrupts: the list at line 184] worked: with interrupts off 97 % of the time the Copper switches all sprites below the view; a beam wait at each copy cost 2.7 %. Evidence: JNext pace and film. Applies when the copy a figure goes with runs at any beam position.
+- [kb lesson.hook-variables-in-the-alternate-rom-are-lost: R, speed and time account] failed: hook variables inside the alternate ROM: the simulator kept them, the machine loses the write; R, a speed and the time account were wrong and every check passed. Sign: the emulator's pace did not move when a time constant did. The verifier must fail on any byte a hook changes at 0x2000-0x3FFF.
+- [kb lesson.compare-with-figures-from-the-games-objects: model_layer] worked: the picture check composes the figures from the game's own object table and pictures, not from what the hooks noted; every sprite pixel must equal it, so no pixel tolerance is needed.
+- [kb lesson.tail-place-needs-no-reader-either: 0x5F16] failed: the survey's "unused" 128 bytes after 15,001 frames were code of the later fights. No check of the hooks could see it: each starts from the original's memory; a scan of the whole recording did. Restore the tail always; the 128K boot check then compares all RAM.
 - [local: the restart is drawn unseen] failed: figures back at the first copy after the blackout: a fighter on the black end screen for a few frames. Evidence: one flag in the whole recording, frame 96300, first taken for a gap in the check. Now a unit case and a broken build.
 - [local: this game's drawer masks whole screen bytes, so the rim moves with x] failed: comparing a figure's rim with the original pixel by pixel: the rim depends on the bit position inside the byte.
 
