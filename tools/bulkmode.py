@@ -2462,14 +2462,21 @@ DRIFTED = 'NOT MEASURED on the emulator: the two runs drifted into different gam
 
 def emu_drift(result):
     """What shows that the original's run and the build's are not in the same game -> {'time': words, 'ports': words}, {} when nothing does.
-    time: the build spends more time an update than its hooks can cost, over their measured time (NR 7 not at 3.5 MHz) and one frame
+    time: over the run or a third of it the build spends more time an update than its hooks can cost, over their measured time (NR 7 not at 3.5 MHz) and one frame
     lost by them (action_force_2: 54 ms more, hooks 7.6 ms: a death tune in one run); it counts only while the simulator does not say
     slow as well (emu_drifted). ports: one run writes the beeper or the AY steadily, the other never."""
     out, r = {}, result or {}
-    for n, s in (r.get('phases') or [])[:1]:
-        more = (s['build_s'] - s['orig_s']) * 1000 / s['updates'] if s.get('updates') else 0
-        if 'hook_ms' in s and more > s['hook_ms'] + 20:
-            out['time'] = 'the build spends %.1f ms more an update, its hooks take %.1f ms' % (more, s['hook_ms'])
+    ph = [dict(s, where=n.split()[0]) for n, s in (r.get('phases') or [])[:3] if s.get('updates') and 'hook_ms' in s]
+    if len(ph) == 3 and ph[0]['updates'] > ph[1]['updates'] + ph[2]['updates']:            # and the updates between the two thirds
+        n = ph[0]['updates'] - ph[1]['updates'] - ph[2]['updates']
+        ph.append(dict({k: ph[0][k] - ph[1][k] - ph[2][k] for k in ('orig_s', 'build_s')}, updates=n, where='middle', hook_ms=max(
+            0, ph[0]['hook_ms'] * ph[0]['updates'] - ph[1]['hook_ms'] * ph[1]['updates'] - ph[2]['hook_ms'] * ph[2]['updates']) / n))
+    for s in ph:
+        more = (s['build_s'] - s['orig_s']) * 1000 / s['updates']
+        if more > s['hook_ms'] + 20:
+            out['time'] = 'over the %s the build spends %.1f ms more an update, its hooks take %.1f ms' % (
+                'run' if s['where'] == 'all' else s['where'] + ' third', more, s['hook_ms'])
+            break
     for k, name in (('BP', 'port 0xFE'), ('AY', 'the AY')):
         a, b = [(r.get(t) or {}).get(k) for t in ('original', 'build')]
         if a is not None and b is not None and min(a, b) < 1 and max(a, b) > 200:
@@ -4190,6 +4197,9 @@ def selfcheck():
     # the hooks can cost it or the simulator is slow too. A maintainer decides, for that build only; 128K the same
     ms = lambda more, hook, a=0, b=0: {'phases': [('all', {'orig_s': 45.5, 'build_s': 45.5 + .38 * more, 'updates': 380, 'hook_ms': hook})],
                                        'original': {'BP': a, 'AY': 0}, 'build': {'BP': b, 'AY': 0}}
+    mid = {'phases': [('all', dict(orig_s=30, build_s=41, updates=600, hook_ms=1)), ('quiet', dict(orig_s=9, build_s=9, updates=200, hook_ms=1)),
+                      ('busy', dict(orig_s=11, build_s=11, updates=200, hook_ms=1))]}          # both thirds 1.00, the run 0.73 (ms_pac_man)
+    want(sorted(emu_drift(mid)) == ['time'] and 'middle third' in emu_drift(mid)['time'], 'a drift between the thirds: %r' % emu_drift(mid))
     got = [sorted(emu_drift(x)) for x in (ms(54, 7.6), ms(16.7, 8.1), ms(30, 33, 0, 4300), ms(1, 8, 95, 11), None)]
     want(got == [['time'], [], ['ports'], [], []], 'signs of drift: %r' % got)
     json.dump(dict(d_, ratio=0.69, thirds={'busy': 0.78}, drift={'time': '54 ms'}), open(os.path.join(rd, EMU_JSON), 'w'))
