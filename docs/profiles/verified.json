@@ -8217,6 +8217,38 @@
     }
    ]
   },
+  "24df469c9de54d9e0d8c9a7f0a4be062": {
+   "game": "Terramex (128K)",
+   "doc": "terramex.md",
+   "nex": {
+    "plain": "5fba98100e65329a9a26a2a9abf3b231",
+    "sprites": "cf48d84d1dd6056c5bacd79ca8f9df54",
+    "nooutline": "828a8604268ea2c69c320d36283b72aa",
+    "clean": "98adebfbd2410f09d635eeb593fe1392",
+    "clean_nooutline": "b0a9d0a2076686db8c2edfdda8aa1e21"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "terramex",
+     "game": "Terramex (128K)",
+     "doc": "terramex.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5fba98100e65329a9a26a2a9abf3b231",
+      "sprites": "cf48d84d1dd6056c5bacd79ca8f9df54",
+      "nooutline": "828a8604268ea2c69c320d36283b72aa",
+      "clean": "98adebfbd2410f09d635eeb593fe1392",
+      "clean_nooutline": "b0a9d0a2076686db8c2edfdda8aa1e21"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "ff400566fee18b14e2b52647ae64eaae": {
    "game": "That Sinking Feeling",
    "doc": "that_sinking_feeling.md",
