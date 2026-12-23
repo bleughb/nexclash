@@ -8,7 +8,6 @@
   {"name": "local.loop.road", "addr": "0x851A", "bytes": "cd1090cd9e90", "mask": "ffffffffffff", "note": "the drive loop's CALL of the camera and road drawer. Patched: CALL h_road (times it, forgets the last pass's figures)"},
   {"name": "local.loop.copy", "addr": "0x8544", "bytes": "cd4dab3a7385", "mask": "ffffffffffff", "note": "the drive loop's CALL of the window copy. Patched: CALL h_commit (hands the new view to the interrupt, waits for the original's time)"},
   {"name": "local.plot.vector", "addr": "0xAB4A", "bytes": "c35eacc3dfad", "mask": "ffffffffffff", "note": "the jump every figure goes through (shadow, car, objects). Patched: JP h_plot (notes number, turn and place), then the game's plotter"},
-  {"name": "local.object.di", "addr": "0x9464", "bytes": "f3cd4aabfb", "mask": "ffffffffff", "note": "DI before an object is drawn: a frame's interrupt would be lost there. Patched: NOP"},
   {"name": "local.box.entry", "addr": "0xCBE1", "bytes": "dd2191ccdd7500dd7401", "mask": "ffffffffffffffffffff", "note": "the message box drawer: LD IX,record. Patched: JP h_box (the last view shown whole, the smooth view off)"},
   {"name": "local.stage.end.training", "addr": "0xCD77", "bytes": "321acefde1", "mask": "ffffffffff", "note": "after a training stage's drive loop: LD (nn),A. Patched: CALL h_end1"},
   {"name": "local.stage.end.race", "addr": "0xCD85", "bytes": "3a318ba7282e", "mask": "ffffffffffff", "note": "after a race stage's drive loop: LD A,(nn). Patched: CALL h_end2"},
@@ -30,6 +29,8 @@
   {"name": "local.var.buffer.start", "kind": "value", "value": "0xAE53", "note": "where the shown window starts in the back buffer"},
   {"name": "local.var.row.table", "kind": "value", "value": "0xAB50", "note": "address of the copy's screen row table"},
   {"name": "local.var.box.record", "kind": "value", "value": "0xCC91", "note": "the box drawer's record"},
+  {"name": "local.var.game.first", "kind": "value", "value": "0xD400", "note": "the game's variables (speed, damage, keys, clock), first byte compared by the play case"},
+  {"name": "local.var.game.last", "kind": "value", "value": "0xD800", "note": "and the byte after the last"},
   {"name": "local.var.training", "kind": "value", "value": "0xCE1A", "note": "1 while a training stage runs"},
   {"name": "local.var.abandoned", "kind": "value", "value": "0x8B31", "note": "1 when a stage was left or lost"}
  ]

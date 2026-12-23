@@ -45,6 +45,7 @@ HLIB_V_R EQU v_r
 D_ROAD  EQU 102                   ; R: original M1s minus the hook's (hooklib.r_delta), measured by the verify
 D_ROAD2 EQU 0
 D_PLOT  EQU 115
+D_OBJ   EQU 113
 D_COMMIT EQU 121
 D_FIRST EQU 116
 D_BOX   EQU 114
@@ -67,6 +68,7 @@ ITEMSZ  EQU 8                   ; a display item: picture * 2 + turned, 1 relati
         ORG 0x2000
 page:
         INCLUDE "lib/hlib_r.asm"
+        INCLUDE "lib/hlib_speed.asm"
 
 ; HL = the video line; AF, BC lost
 line:   ld bc,HW_PORT_NEXT_REG_SELECT
@@ -487,15 +489,17 @@ items:  ld (v_out),de
         ld a,(iy + S_N)
         ld b,a
         ld a,(v_i)
-        cp b
-        jr nc,.none             ; (the shadow and the car are always there: 0 and 1 of both lists)
         cp 2
         jr nc,.key
+        cp b
+        jr nc,.none             ; (the shadow and the car: 0 and 1 of both lists)
         ld hl,(v_other)
         call fig_at
         jr .pair
 .key:   ld a,b                  ; an object: the same record in the other list
         sub 2
+        jr z,.none
+        jr c,.none
         ld b,a
         push bc
         ld a,2
@@ -650,6 +654,7 @@ view:   ld a,(v_k)
         ld a,(v_m)
         sub b
         sub 1
+.neg_full:
         sbc a,a
         ld (v_full),a           ; 0xFF: the whole way, view B itself
         ld hl,(v_step)          ; the fraction = k * step
@@ -662,14 +667,23 @@ view:   ld a,(v_k)
         mul d,e
         add a,e
         ld (v_frac),a
-        ld ix,(v_a)             ; the camera
+        ld ix,(v_b)             ; the camera: B's own at the last step, else a part of the way from A's
+        ld a,(v_full)
+        or a
+        ld a,0
+        jr nz,.whole
+        ld ix,(v_a)
         ld a,(v_dcx)
+.whole: push af
         call way
         ld e,(ix + S_CX)
         ld d,(ix + S_CX + 1)
         add hl,de
         ld (v_x),hl
+        pop af
+        jr nz,.whole2
         ld a,(v_dcy)
+.whole2:
         call way
         ld e,(ix + S_CY)
         ld d,(ix + S_CY + 1)
@@ -996,6 +1010,7 @@ plot_skip:
         ld hl,(f_hl)
 plot_row:
         jp (ix)
+plot_units:
         DUP 9
         pop de
         ld a,(hl)
@@ -1082,12 +1097,14 @@ plot_in:
         ld (vh_sp),sp
         ld sp,vh_stack
         push af
-        ld a,1
-        ld (v_in),a
-        ei
         push bc
         push de
         push hl
+        ld a,(v_ncap)
+        cp 2
+        sbc a,a
+        inc a
+        ld (v_isobj),a          ; the shadow and the car first, then the objects (drawn with interrupts off)
         ld a,(v_ncap)
         cp MAXF
         jr nc,.out
@@ -1142,11 +1159,26 @@ plot_in:
         ld (hl),d
         ld hl,v_ncap
         inc (hl)
-.out:   di
-        xor a
-        ld (v_in),a
+.out:   ld a,(v_isobj)
+        or a
         ld a,D_PLOT
-        jp road_end
+        jr z,.r
+        ld a,D_OBJ
+.r:     call hlib_r_set
+        ld a,(v_isobj)
+        or a
+        pop hl
+        pop de
+        pop bc
+        jr nz,.obj
+        pop af
+        ld sp,(vh_sp)
+        HLIB_R_OUT
+        jp ven_car
+.obj:   pop af
+        ld sp,(vh_sp)
+        HLIB_R_OUT
+        jp ven_obj
 
 ; ---------------------------------------------------------------- the drive loop's copy call
 commit: HLIB_R_IN
@@ -1215,7 +1247,7 @@ commit: HLIB_R_IN
         ld (v_in),a
         call mclk
         ld (v_mstart),hl
-        ld a,D_COMMIT
+.neg_r: ld a,D_COMMIT
         call hlib_r_set
         pop iy
         pop ix
@@ -1497,7 +1529,8 @@ stop:   HLIB_R_IN
 ; ---------------------------------------------------------------- setup: the figure pictures at every pixel shift
 ; Every picture both ways round and moved 0 to 7 pixels right, a mask byte and a picture byte in turn, one byte a row
 ; wider than the game's: made from the game's own memory at the start (slots 2 and 3 hold its pages 0 and 1).
-make:   nextreg 0x52,0
+make:   HLIB_SPEED_IN_ABC v_spd
+        nextreg 0x52,0
         nextreg 0x53,1
         ld iy,v_meta
         ld de,GFX_WIN
@@ -1574,6 +1607,7 @@ make:   nextreg 0x52,0
         nextreg 0x52,10
         nextreg 0x53,11
         nextreg 0x54,4
+        HLIB_SPEED_OUT_A v_spd
         ret
 ; a row's bytes from HL to DE + 1; the byte after them = the byte before them
 .load:  ld a,(de)
@@ -1707,6 +1741,7 @@ vi_sp:  dw 0
 vi_sp2: dw 0
 vh_sp:  dw 0
 v_ncap: db 0
+v_isobj: db 0
 v_cap:  ds MAXF * FIGSZ,0
 v_meta: ds NPIC * 4,0
 items_a: ds MAXF * ITEMSZ,0
@@ -1753,10 +1788,17 @@ h_road: di
         ret
 h_plot: di
         nextreg 0x51,CODE_PAGE
-        call plot_in
+        jp plot_in
+ven_car:
         nextreg 0x51,255
         ei
         jp SITE_LOCAL_PLOTTER
+ven_obj:                        ; a frame's interrupt would be lost in the game's DI: on for the plotter, off again after it
+        nextreg 0x51,255
+        ei
+        call SITE_LOCAL_PLOTTER
+        di
+        ret
 h_commit:
         di
         nextreg 0x51,CODE_PAGE

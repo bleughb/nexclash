@@ -14,7 +14,6 @@ SITES = {   # name: (new opcode, hook symbol)
     'local.loop.road': (0xCD, 'h_road'),
     'local.loop.copy': (0xCD, 'h_commit'),
     'local.plot.vector': (0xC3, 'h_plot'),
-    'local.object.di': (0x00, None),
     'local.box.entry': (0xC3, 'h_box'),
     'local.stage.end.training': (0xCD, 'h_end1'),
     'local.stage.end.race': (0xCD, 'h_end2'),
@@ -30,7 +29,7 @@ VIEW_W, VIEW_H, VIEW_Y, VIEW_X = 192, 128, 8, 8     # not-address: the road wind
 BEAM_TOP = 64 + VIEW_Y                  # lines from the interrupt to the window's first row
 SITE = {S(n): n for n in SITES}
 RETURNS = {'local.loop.road': 3, 'local.loop.copy': 3}      # the CALL sites: the event ends behind them
-INTERIORS = {S(n) + k: S(n) for n, v in SITES.items() if v[1] for k in (1, 2)}
+INTERIORS = {S(n) + k: S(n) for n in SITES for k in (1, 2)}
 HANDLER, COPY, MAP, TILES, TABLE = (S('local.handler'), S('local.copy'), S('local.var.tile.map'), S('local.var.tiles'),
                                     S('local.var.sprite.table'))
 CAM_X, CAM_Y, WIN_X, WIN_Y = (S('local.var.camera.x'), S('local.var.camera.y'), S('local.var.window.x'),
@@ -38,6 +37,7 @@ CAM_X, CAM_Y, WIN_X, WIN_Y = (S('local.var.camera.x'), S('local.var.camera.y'), 
 BUF_START, PLOT_X, PLOT_Y, CAR_PICTURE = (S('local.var.buffer.start'), S('local.var.plot.x'), S('local.var.plot.y'),
                                           S('local.var.car.picture'))
 NPIC, MAXF = 25, 14
+MIN_FRAMES = 1900                       # the recording's first drive loop pass is at frame 1455
 BUF_AT, S_END = 5 << 13, 8               # the buffer page's window (slot 5) and the field of a view state: its frame
 GAME_PAGES = {10: 2, 11: 3, 4: 4, 5: 5, 0: 6, 1: 7}         # page -> the slot the game has it in
 ON_TOGGLE = 'New view every frame'
@@ -81,8 +81,7 @@ class Patch:
                             COL_PAGE // 2: cols + bytes(RAM - len(cols))}
         self.sites = []
         for n, (op, sym) in SITES.items():
-            k = 3 if sym else 1
-            self.sites.append((S(n), T.expected(n)[:k], bytes((op,)) + (self.syms[sym].to_bytes(2, 'little') if sym else b'')))
+            self.sites.append((S(n), T.expected(n)[:3], bytes((op,)) + self.syms[sym].to_bytes(2, 'little')))
 
     def apply(self, snap):
         if not is_carlos_sainz(snap):
@@ -189,8 +188,9 @@ def between(a, b, k, m, tiles, pics):
         pa = pb = me
         if q is not None:
             o = place(q, other)
-            if near(o[0] - me[0]) and near(o[1] - me[1]):
-                pa, pb = (me, o) if here is a else (o, me)
+            qa, qb = (me, o) if here is a else (o, me)
+            if near(qb[0] - qa[0]) and near(qb[1] - qa[1]):
+                pa, pb = qa, qb
         px, py = pa[0] + part(pb[0] - pa[0], k, m, step), pa[1] + part(pb[1] - pa[1], k, m, step)
         if not rel:
             px, py = px - x, py - y
@@ -356,10 +356,8 @@ def event(patch, pc, get, R, st):
     name = SITE[pc]
     if name in RETURNS:
         stops, sp = (pc + RETURNS[name],), R[12]
-    elif name == 'local.isr.jump':
+    elif name in ('local.isr.jump', 'local.plot.vector'):       # to the caller (the plotter is run in both)
         stops, sp = (get(R[12]) | get(R[12] + 1) << 8,), R[12] + 2 & 0xFFFF
-    elif name == 'local.plot.vector':
-        stops, sp = (S('local.plotter'),), R[12]
     elif name == 'local.box.entry':
         stops, sp = (pc + 4,), R[12]
     else:
@@ -510,15 +508,14 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['site ' + name[6:]] += 1
             st = h.st
             R = list(h.R)
-            if name == 'local.object.di':
-                return                              # DI -> NOP: one byte, no hook
-            if name == 'local.plot.vector':
-                R[26] = 1                           # the build has no DI before an object (local.object.di)
-            if not R[26] and name != 'local.isr.jump':
-                h.fail('interrupts are off at a hook that turns them on', (name,))
+            objects = name == 'local.plot.vector' and st.v('v_ncap') >= 2
+            if name != 'local.isr.jump' and R[26] == objects:
+                h.fail('interrupts: not as this hook expects them', (name, R[26]))
             if collect and sum(1 for x in states if x[0] == pc) < collect and c['site ' + name[6:]] % 7 == 1:
                 states.append((pc, R, bytes(h.get(a) for a in range(65536)), {k: bytes(v) for k, v in st.pages.items()},
                                dict(st.nr)))
+            if h.stopped(name):
+                return
             if name == 'local.loop.road':
                 h.figs = []
             elif name == 'local.plot.vector' and len(h.figs) < MAXF:
@@ -554,6 +551,15 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             elif name == 'local.isr.jump' and was:
                 h.engine(ready, p)
 
+        def stopped(h, name):
+            """The engine is on at a message box or a stage's end: that hook waits for interrupts (stop_cases runs it)."""
+            st = h.st
+            if name[6:15] not in ('box.entry', 'stage.end') or not st.v('v_active'):
+                return False
+            c['stops with the engine on (run by stop_cases)'] += 1
+            h.st, h.a, h.b, h.next = None, None, None, None
+            return True
+
         def engine(h, ready, p):
             st = h.st
             if ready:                               # last frame's view went to the screen
@@ -588,3 +594,386 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     for a, n in cnt.items():                        # a site's bytes entered in the middle
         c['entered inside a site at %04X!' % a] = n
     return (c, ex, states) if collect else (c, ex)
+
+
+# ---- cases the recording does not reach, and broken builds -----------------------------------------------------------
+def _call(patch, st, get, sym, clock=None, regs=None, ints=False, limit=3000000, fast=None):
+    """Run a routine of the code page (CODE_PAGE at slot 1) to its RET -> (reached, the memory view, registers)."""
+    from .simpool import machine
+    from .z80n import install
+    p = _Patched(get, st, patch.psite)
+    clock = clock if clock is not None else [0.0]
+    p.clock = clock
+    R = [0] * 29
+    R[12], R[24] = patch.syms['vi_stack'], patch.syms[sym]
+    st.mmu[1] = CODE_PAGE
+    q = machine(_sim(), p, R, 'cs-p')
+    install(q, st.nextreg)
+    q.set_tracer(_Ports(clock, st))
+    p[R[12]], p[R[12] + 1] = 0, 0
+    global FAST
+    keep, FAST = FAST, fast or FAST
+    try:
+        ok = _run(q, (0,), R[12] + 2, clock, st, limit)
+    except Exception:                               # a broken hook (a negative control)
+        ok = False
+    finally:
+        FAST = keep
+    st.mmu[1] = 255
+    return ok, p
+
+
+def _state_from(rec):
+    """A collected machine state -> (get, State)."""
+    pc, R, mem, pages, nr = rec
+    return pc, list(R), mem.__getitem__, pages, dict(nr)
+
+
+def _load(patch, pages, nr):
+    st = State(patch)
+    for k, v in pages.items():
+        if k == CODE_PAGE:                          # the variables of the state, the code of this patch
+            o = patch.syms['v_r'] - 0x2000
+            st.pages[k][o:patch.syms['ven'] - 0x2000] = v[o:patch.syms['ven'] - 0x2000]
+        else:
+            st.pages[k][:] = v
+    st.nr = nr
+    return st
+
+
+def view_cases(patch, states, n=160, seed=1, trace=None):
+    """Made-up passes: any step of any length, a camera that crosses the map window's edges both ways or jumps, up to 14
+    figures partly or wholly outside: the engine's view against between()."""
+    import random
+    c = collections.Counter()
+    rnd = random.Random(seed)
+    base = [s for s in states if SITE[s[0]] == 'local.loop.copy' and s[3][CODE_PAGE][patch.syms['v_active'] - 0x2000]]
+    if not base:
+        c['view cases: no state!'] += 1
+        return c
+    for i in range(n):
+        pc, R, get, pages, nr = _state_from(base[i % len(base)])
+        st = _load(patch, pages, nr)
+        nr[7] = 3
+        tiles = bytes(get(TILES + k) for k in range(8192))
+        pics = pictures(get)
+        codes = sorted(set(get(MAP + k) for k in range(384)))
+        vs = []
+        ox, oy = 192 * rnd.randint(1, 15), 128 * rnd.randint(1, 20)
+        x, y = ox + rnd.randint(0, 191), oy + rnd.randint(0, 127)
+        far = 150 if i % 16 == 15 else 40
+        for j in range(2):
+            v = View.__new__(View)
+            v.x, v.y = x, y
+            v.ox, v.oy = x // 192 * 192, y // 128 * 128
+            v.map = bytes(rnd.choice(codes) for _ in range(384))
+            v.figs = []
+            for k in range(rnd.choice((2, 3, 5, 9, 14))):
+                prev = vs[0].figs[k] if j and k < len(vs[0].figs) else None
+                if prev and rnd.random() < .8:
+                    fx, fy, key = prev[2] + rnd.randint(-48, 48), prev[3] + rnd.randint(-30, 30), prev[0]
+                else:
+                    fx, fy, key = x + rnd.randint(-90, 210), y + rnd.randint(-50, 150), k if k < 2 else 20 + rnd.randint(0, 99)
+                v.figs.append((key, rnd.randint(0, 2 * NPIC - 1), fx & 0xFFFC, fy))     # not-address: a mask
+            seen, figs = set(), []
+            for f in v.figs:
+                if f[0] not in seen:
+                    figs.append(f)
+                seen.add(f[0])
+            v.figs = figs
+            vs.append(v)
+            x, y = max(0, x + rnd.randint(-far, far)), max(0, y + rnd.randint(-far // 2, far // 2))
+        a, b = vs
+        m = rnd.choice((1, 2, 3, 5, 7, 8, 11, 14, 23, 40))
+        buf = st.pages[BUF_PAGE]
+        for slot, v in ((0, a), (1, b)):
+            at = 0x1200 + 0x200 * slot              # not-address: the states in the buffer page
+            buf[at:at + 384] = v.map
+            f = at + 384
+            buf[f:f + 11] = b''.join((q & 0xFFFF).to_bytes(2, 'little') for q in (v.x, v.y, v.ox, v.oy)) \
+                + bytes((m if slot else 0, 0, len(v.figs)))
+            for k, (key, g, fx, fy) in enumerate(v.figs):
+                buf[f + 16 + 6 * k:f + 22 + 6 * k] = bytes((key, g)) + (fx & 0xFFFF).to_bytes(2, 'little') \
+                    + (fy & 0xFFFF).to_bytes(2, 'little')
+        base_at = BUF_AT + 0x1200 + 384             # not-address: the first state's fields
+        st.put('v_a', base_at + 0x400, 2)
+        st.put('v_b', base_at, 2)
+        st.put('v_n', base_at + 0x200, 2)
+        st.put('v_frame', 0)
+        st.mmu[5] = BUF_PAGE
+        ok, p = _call(patch, st, get, 'segment')
+        k = rnd.randint(1, m)
+        st.put('v_k', k)
+        want = between(a, b, k, m, tiles, pics)
+        c['view cases'] += 1
+        if want is None:
+            c['view cases, a jump'] += 1
+            if not st.v('v_jump'):
+                c['a jump was not seen!'] += 1
+            continue
+        ok2, p = _call(patch, st, get, 'view')
+        if not ok or not ok2:
+            c['a view case did not end!'] += 1
+            continue
+        src, sh = st.v('v_src', 2) - BUF_AT, st.v('v_shift')
+        got = [int.from_bytes(buf[src + 32 * r:src + 32 * r + 25], 'big') >> 8 - sh & FULL for r in range(VIEW_H)]
+        if got != want:
+            c['view case differs!'] += 1
+            if trace:
+                trace(locals())
+        if not (a.holds(*_at(a, b, k, m)) or b.holds(*_at(a, b, k, m))):
+            c['view cases, across a corner of the map window'] += 1
+    return c
+
+
+def _at(a, b, k, m):
+    s = 0xFFFF // m
+    return a.x + part(b.x - a.x, k, m, s), a.y + part(b.y - a.y, k, m, s)
+
+
+def beam_cases(patch, states):
+    """The copy begun at every part of the frame, at both 28 MHz factors: never half of it shown."""
+    c = collections.Counter()
+    base = [s for s in states if SITE[s[0]] == 'local.loop.copy' and s[3][CODE_PAGE][patch.syms['v_active'] - 0x2000]]
+    for rel in range(0, 200, 6):
+        for fast in (6.5, 8.0):
+            if not base:
+                break
+            pc, R, get, pages, nr = _state_from(base[0])
+            st = _load(patch, pages, nr)
+            nr[7] = 3
+            for s, v in (('v_ready', 1), ('v_dirty', 0), ('v_pend', 0), ('v_k', 1), ('v_m', 1), ('v_ctime', 60)):
+                st.put(s, v)
+            st.put('vi_l0', 0, 2)
+            st.put('v_rel', rel, 2)
+            ok, p = _call(patch, st, get, 'engine', clock=[float(rel * T_LINE)], fast=fast)
+            c['beam cases'] += 1
+            if not ok or len({a for a, t in p.wr}) != len(WINDOW):
+                c['a copy did not end!'] += 1
+            elif torn(p.wr):
+                c['a copy met the beam!'] += 1
+    if not base:
+        c['beam cases: no state!'] += 1
+    return c
+
+
+def stop_cases(patch, states):
+    """A message box or the end of a stage with the engine on, at every kind of moment, interrupts coming: the last view
+    whole on the screen, registers kept, the engine off, the game's speed back."""
+    from .simpool import machine
+    from .z80n import install
+    c = collections.Counter()
+    base = [s for s in states if SITE[s[0]] == 'local.loop.copy' and s[3][CODE_PAGE][patch.syms['v_active'] - 0x2000]]
+    for i, (sym, end) in enumerate((s, e) for s in ('h_box', 'h_end1', 'h_end2') for e in range(4)):
+        if not base:
+            c['stop cases: no state!'] += 1
+            break
+        pc, R, mem, pages, nr = base[i % len(base)]
+        get = mem.__getitem__
+        st = _load(patch, pages, nr=dict(nr))
+        st.nr[7] = 3
+        tiles, pics = bytes(get(TILES + k) for k in range(8192)), pictures(get)
+        pend, k = end & 1, (1, st.v('v_m'))[end >> 1]
+        st.put('v_pend', pend)
+        st.put('v_k', k)
+        st.put('v_ready', 0)
+        want = _stored(st, 'v_n' if pend else 'v_b')
+        want = between(want, want, 1, 1, tiles, pics)
+        R = list(R)
+        R[24], R[26] = patch.syms[sym], 1
+        clock = [100.0 * T_LINE]
+        p = _Patched(get, st, patch.psite)
+        p.clock = clock
+        q = machine(_sim(), p, R, 'cs-p')
+        install(q, st.nextreg)
+        q.set_tracer(_Ports(clock, st))
+        stop = {'h_box': S('local.box.entry') + 4}.get(sym, get(R[12]) | get(R[12] + 1) << 8)
+        rr, frame = q.registers, NLINES * T_LINE
+        n, nxt = 0, frame
+        while (rr[24] != stop or st.mmu != st.home) and n < 2000000:      # (the columns' code lies there too)
+            t = rr[25]
+            q.opcodes[p[rr[24]]]()
+            clock[0] += (rr[25] - t) / FAST if st.nr[7] == 3 else rr[25] - t
+            n += 1
+            if clock[0] >= nxt:
+                nxt += frame
+                if rr[26]:
+                    q.accept_interrupt(rr, p, 0)
+        c['stop cases'] += 1
+        got = [int.from_bytes(bytes(p[row_addr(y) + j] for j in range(24)), 'big') for y in range(VIEW_H)]
+        if rr[24] != stop:
+            c['a stop did not end!'] += 1
+        elif got != want:
+            c['a stop left another view!'] += 1
+        elif st.v('v_active') or st.nr[7] or st.mmu != st.home or not rr[26]:
+            c['a stop left the engine on!'] += 1
+        elif any(rr[k] != R[k] for k in CMP if k not in (0, 8, 9, 12, 15, 24)):
+            c['a stop changed a register!'] += 1
+    return c
+
+
+def _stored(st, sym):
+    """A view state of the buffer page as a View."""
+    b, f = st.pages[BUF_PAGE], st.v(sym, 2) - BUF_AT
+    w = lambda o: b[f + o] | b[f + o + 1] << 8
+    v = View.__new__(View)
+    v.map = bytes(b[f - 384:f])
+    v.x, v.y, v.ox, v.oy = w(0), _s16(w(2)), w(4), w(6)
+    v.figs = [(b[f + 16 + 6 * k], b[f + 17 + 6 * k], _s16(w(18 + 6 * k)), _s16(w(20 + 6 * k))) for k in range(b[f + 10])]
+    return v
+
+
+def play_case(patch, z80, frames=1100, start='1 then 1 then SPACE then SPACE then SPACE', keys=('Q',)):
+    """The whole build and the original played with the same keys from the menu into a stage (the toolkit's Next model,
+    interrupts on): the same game at every pass (all variables, registers), every view of the original shown exactly,
+    how often the picture changes, and the time a pass takes."""
+    import tempfile
+    from . import pacerun
+    c = collections.Counter()
+    pas, first = S('local.loop.copy') + 3, S('local.loop.road')
+    got = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        nex = os.path.join(tmp, 'play.nex')
+        from . import z80tonex as zt
+        zt.convert(str(z80), nex, None, True, quiet=True, patch=patch)
+        for who in ('original', 'build'):
+            if who == 'build':
+                sim, st = pacerun.converted_sim(nex, pacerun.snapshot_of(z80).pc)
+            else:
+                (sim, _), st = pacerun.original_sim(z80), None
+            R, m, now, rows, passes = sim.registers, sim.memory, [0], [], []
+            ld = sim.opcodes[0x3A]
+
+            def at_pass(ld=ld, R=R, m=m, now=now, passes=passes):
+                if R[24] == pas:
+                    passes.append((now[0], bytes(m[a] for a in range(CAM_X, CAM_Y + 2)),
+                                   bytes(m[a] for a in range(S('local.var.game.first'), S('local.var.game.last'))),
+                                   tuple(R[k] for k in range(12)), _screen(m, R)))
+                ld()
+            sim.opcodes[0x3A] = at_pass
+
+            def frame(f, counts, m=m, now=now, rows=rows, R=R):
+                now[0] = f
+                rows.append(_screen(m, R))
+            pacerun.run(sim, frames, keys=pacerun.schedule(pacerun.start_keys(start), list(keys), 200), st=st, on_frame=frame)
+            got[who] = passes, rows
+    (po, ro), (pb, rb) = got['original'], got['build']
+    n = min(len(po), len(pb))
+    same = next((i for i in range(n) if po[i][1:4] != pb[i][1:4]), n)
+    c['play: passes compared'] = n
+    if same < n or n < 20:
+        c['play: another game from pass %d!' % same] += 1
+        return c
+    missing = 0
+    for i in range(1, n - 2):
+        if po[i][4] not in rb[max(0, pb[i][0] - 3):pb[i][0] + 40]:
+            missing += 1
+    c['play: original views shown exactly'] = n - 3 - missing
+    if missing:
+        c['play: original views never shown!'] = missing
+    fo, fb = po[n - 1][0] - po[1][0], pb[n - 1][0] - pb[1][0]
+    c['play: pace, thousandths of the original'] = round(1000 * fo / max(fb, 1))
+    if not 0.96 <= fo / max(fb, 1) <= 1.03:
+        c['play: pace!'] += 1
+    seen = lambda rows, a, b: sum(1 for i in range(a, b) if rows[i] != rows[i - 1])
+    c['play: new pictures in %d frames, original' % fo] = seen(ro, po[1][0], po[n - 1][0])
+    c['play: new pictures in %d frames, build' % fb] = seen(rb, pb[1][0], pb[n - 1][0])
+    return c
+
+
+def _screen(m, R):
+    return bytes(m[row_addr(y) + i] for y in range(VIEW_H) for i in range(24))
+
+
+NEGATIVES = {   # name: (symbol, new bytes): what must be caught
+    'no wait for the original\'s time': ('commit.neg_wait', b'\0\0'),
+    'a copy never waits for the beam': ('off_beam', b'\xC9'),
+    'a figure\'s mask is not applied': ('plot_units', None),
+    'the last step is no step': ('view.neg_full', b'\xAF'),
+    'R is not given back': ('commit.neg_r', b'\x3E\0'),
+}
+
+
+def negative_patches(on=True):
+    out = []
+    for nm, (sym, new) in NEGATIVES.items():
+        q = Patch()
+        a = q.syms[sym] - 0x2000
+        if new is None:                             # AND E of every unrolled plot unit -> AND A
+            for k in range(9):
+                assert q.ram[a + 2 + 6 * k] == 0xA3
+                q.ram[a + 2 + 6 * k] = 0xA7
+        else:
+            q.ram[a:a + len(new)] = new
+        q.extra_banks[CODE_PAGE // 2] = bytes(q.ram) + bytes(q.page)
+        out.append((nm, q))
+    return out
+
+
+def auto(a, z80, name, out, say):
+    import hashlib
+    import json
+    from . import nextboot
+    from . import z80tonex as zt
+    md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
+    say('Game      : %s' % name)
+    say('Engine    : carlos_sainz (no colour clash, no sprites: the road drawn again every frame, the game at its own pace)')
+    path = lambda s: os.path.join(str(out), name + s)
+    ok, made = True, {}
+    for label, suffix, patch in (('Plain', '.nex', None), ('Smooth', '_sprites.nex', Patch()),
+                                 ('Original', '_original.nex', Patch(on=False))):
+        zt.convert(str(z80), path(suffix), None, True, quiet=True, patch=patch)
+        _pc, t0, tn = nextboot.tail_of(path(suffix))
+        bad = nextboot.check(path(suffix), str(z80), patch, tail=(t0, t0 + tn)) if patch else \
+            nextboot.check(path(suffix), str(z80), tail=(t0, t0 + tn))
+        say('%-10s: %s  %s  boot %s' % (label, name + suffix, md5(path(suffix)), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
+        ok, made[suffix] = ok and not bad, patch
+    b0, b1 = open(path('_sprites.nex'), 'rb').read(), open(path('_original.nex'), 'rb').read()
+    nd = sum(1 for x, y in zip(b0, b1) if x != y) if len(b0) == len(b1) else -1
+    say('Toggle    : "%s" off = %s: %s' % (ON_TOGGLE, name + '_original.nex',
+                                          'one byte (the option byte)' if nd == 1 else 'NOT one byte from the base (%d)' % nd))
+    ok = ok and nd == 1
+    with open(path('_outputs.json'), 'w') as f:
+        json.dump(dict(default=name + '_sprites.nex', plain=name + '.nex', colours={}, other=[],
+                       toggles={ON_TOGGLE: dict(logic=False, what=ON_WHAT, default=name + '_original.nex', loading=None,
+                                                colours={})}), f, indent=1)
+    patch = made['_sprites.nex']
+    neg = {}
+    for r in list(a.rzx or []):
+        quick = max(a.quick, MIN_FRAMES) if getattr(a, 'quick', None) else None
+        c, ex, states = verify(patch, r, stop=quick, collect=3)
+        u = view_cases(patch, states) + beam_cases(patch, states) + stop_cases(patch, states) + play_case(patch, z80)
+        off = verify(made['_original.nex'], r, stop=MIN_FRAMES)[0]
+        fails = {k: v for k, v in list(c.items()) + list(u.items()) if k.endswith('!')}
+        fails.update({ON_TOGGLE + ' off: ' + k: v for k, v in off.items() if k.endswith('!')})
+        if not c['views compared'] or not c['passes']:
+            fails['no view shown: nothing verified'] = 1
+        visiblecheck.report(runchecks.RUN, 'the 24 x 16 colour cells of the road window at every copy: the build writes '
+                            'none, the memory compare at every hook covers all 768', 384 * c['passes'], 0, 0,
+                            'the original has no clash: the window has one ink on black in every cell, figures included')
+        for nm, q in negative_patches():
+            bad = {}
+            for run in (lambda: view_cases(_prep(q), states, 40), lambda: beam_cases(_prep(q), states),
+                        lambda: verify(q, r, stop=MIN_FRAMES)[0], lambda: play_case(q, z80, 700)):
+                bad = [k for k in run() if k.endswith('!')]
+                if bad:
+                    break
+            neg[nm] = bool(bad)
+        say('Units     : %s' % ', '.join('%s %d' % (k, v) for k, v in sorted(u.items())))
+        ok = ok and not fails
+        say('Verify    : %s  %d frames, %d passes, %d views compared pixel by pixel, %d last views equal to the original\'s '
+            'own buffer -> %s' % (os.path.basename(str(r)), c['frames'], c['passes'], c['views compared'],
+                                  c['pass views equal to the original\'s buffer'],
+                                  'IDENTICAL' if not fails else 'FAILED %s' % str(fails)[:600]))
+        for k in sorted(c):
+            if not k.endswith('!') and k != 'frames':
+                say('            %s: %s' % (k, c[k]))
+        for k, v in ex.items():
+            say('            %s: %s' % (k, str(v)[:300]))
+    if neg:
+        runchecks.negatives(runchecks.RUN, neg)
+        missed = sorted(nm for nm, v in neg.items() if not v)
+        say('Negatives : %d of %d caught%s' % (len(neg) - len(missed), len(neg), '; not caught: %s' % ', '.join(missed) if missed else ''))
+        ok = ok and not missed
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok
