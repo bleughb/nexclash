@@ -3,7 +3,7 @@
 Techniques: `patch.pixel-ownership`, `patch.pace-limiter`, `patch.display-atomic-switch`, `patch.restore-speed`, `patch.preserve-r`
 
 ## Next session
-Stage: B2. One hook at the copy; build, engine and verifier are there. Start with: `python tools/runner.py -d FOLDER next`.
+Stage: B2 passed (beta). B3 waits for the owner's look: `python tools/runner.py -d FOLDER next`.
 
 ## Snapshot and start (0b)
 48K; PC 64812 (0xFD2C); IM 1, DI, I = 0x3F; SP 0xBFF8; border 5; single load.
@@ -134,7 +134,7 @@ Stage: B2. One hook at the copy; build, engine and verifier are there. Start wit
 - Whole recording (by hand, not B3's stamp): 18,798 frames, 2,750 copies, 9,667 figures: registers with R, all memory, screen, sprites (1,655,687 pixels against the plotter's own calls) and the original's picture (968,217 pixels of ink): nothing differs.
 - Free play with random keys (SPACE, the jump, among them) in all eight cities of both trails, with lost lives, READY and bonus pages (2,640 copies): nothing differs.
 - Visible colour: method: the attribute byte of every cell under a sprite pixel and of every can after each copy, against the game's own record of the cell; 44,352 cells checked, 0 hold a figure colour; the original had 4,007 (the cans).
-- Pace: a copy with its wait: original 117,400 T with memory waits, build within 547 T of it at 688 copies.
+- Pace: a copy with its wait: original 117,400 T with memory waits, build within 323 T of it at 688 copies; JNext 1.000 over 480 updates, the simulator 0.995 from equal states.
 
 ## Lessons
 - [local: keys found by pressing each key from a saved state] worked: comparing each key against an idle run from the same saved state showed which keys the play reads (O, P, Z, M).
