@@ -150,5 +150,58 @@
    "status": "pass",
    "build": "bcb3b96d"
   }
- ]
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "bcb3b96d3d8836ac4d6377e6653f40fd",
+   "date": "2026-12-24",
+   "not_judged": {
+    "sprite-colours-fixed": "look item f: the notes say the game sets the colours of creatures, hunter, shot: 1 figure(s) change colour (one figure in two colours at different times: #FFFFFF at frame 156 (78, 88), #FFFF00 at frame 208 (84, 88))",
+    "player-colour": "4 of 16 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 5 of 12 figure(s), never read at any moment (first frame 310 (build frame 309) at (124, 56): the edge's colour also goes on inside at 55 % of the places); the outline of 5 black figure(s) beside outlined ones (first frame 310 (build frame 309) at (136, 98)): a black outline would look the same: look",
+    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"rooms, ladders, panel, the objects collected in it, score, cauldron in the panel, texts, title and high scores stay on t\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`",
+    "figure-holes-see-through": "look item h: the gaps of 4 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 310 (build frame 309) at (135, 89))"
+   },
+   "look_open": {
+    "c": "the outline of 5 of 12 figure(s), never read at any moment (first frame 310 (build frame 309) at (124, 56): the edge's colour also goes on inside at 55 % of the",
+    "f": "the notes say the game sets the colours of creatures, hunter, shot: 1 figure(s) change colour (one figure in two colours at different times: #FFFFFF at frame 15",
+    "g": "items the notes keep on the ULA (\"rooms, ladders, panel, the objects collected in it, score, cauldron in the panel, texts, title and high scores stay on t\"), wh",
+    "h": "the gaps of 4 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 310 (build frame 309) at (135, 89))"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "bcb3b96d3d8836ac4d6377e6653f40fd",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "613e058712a0411fbb06f37a51dba7d9",
+     "seethrough": "3583134e9686a0d45acfb0f504ff6ce4"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
 }

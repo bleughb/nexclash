@@ -3,7 +3,7 @@
 Techniques: `patch.preserve-r`, `patch.whole-altrom-image`, `patch.restore-speed`
 
 ## Next session
-Stage: B1 passed; B2 (the full verifier) is open. Inputs: Under Ground (1988)(System 4)(ES).z80 sha256 d4d7fca6da2e, no recording (the machine played), 8082 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: B2 passed 2026-12-24, beta 1. Next: a board test; B3 is optional. Inputs: Under Ground (1988)(System 4)(ES).z80 sha256 d4d7fca6da2e, no recording (the machine played), 8082 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
 ## Snapshot and start (0b)
 48K; PC 982 (0x03D6); IM 2, DI, I = 0xFE; up to 26 bytes below the interrupted SP; border 0. Plain: Under Ground (1988)(System 4)(ES).nex: tail at 0x5CC0 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (11 bytes the game reads there, first 0x5B04); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -101,6 +101,9 @@ Stage: B1 passed; B2 (the full verifier) is open. Inputs: Under Ground (1988)(Sy
 - Not covered: the rooms were entered, and picking up, a wrong object and the ending reached, only by putting the player or an object there; no person's recording exists. All draws go through the same two plotters.
 - Design asks: effects, see-through, outlines, colour differs, colour none
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-23, pace 1.0000 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 5 of 12 figure(s), never read at any moment (first frame 310 (build frame 309) at (124, 56): the edge's colour also goes on inside at 55 % of the places); the outline of 5 black figure(s) beside outlined ones (first frame 310 (build frame 309) at (136, 98)): a black outline would look the same: look; f not judged: the notes say the game sets the colours of creatures, hunter, shot: 1 figure(s) change colour (one figure in two colours at different times: #FFFFFF at frame 156 (78, 88), #FFFF00 at frame 208 (84, 88)); g not judged: items the notes keep on the ULA ("rooms, ladders, panel, the objects collected in it, score, cauldron in the panel, texts, title and high scores stay on t"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`; h not judged: the gaps of 4 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 310 (build frame 309) at (135, 89)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (B1)
 - Verify: both machine recordings play on the original; at every hook the original and the build run from the same state and must end the same: registers with R, all memory (dead stack apart), and the sprite layer pixel by pixel what the original's switched figures are, in their colours; every draw of both plotters: the build's writes nothing on the screen, the original's changes exactly the picture it is taken for.
@@ -147,6 +150,7 @@ Stage: B1 passed; B2 (the full verifier) is open. Inputs: Under Ground (1988)(Sy
 - 2026-12-22 stage A1 (design: both XOR plotters draw nothing; one switched list shown as sprites).
 - 2026-12-23 A1 corrected from the game's own file: figures stay as the original shows them; every drawing place answered.
 - 2026-12-23 stage B1 (hooks, engine, record; both machines compared frame by frame).
+- 2026-12-24 stage B2 passed (first counted check), beta.
 
 ## Look
 - Look moment 1: build bcb3b96d: same place, the tree and clouds; the player stands on the ground dark white where the original has bright white, the horned head is one bright magenta, the claw creature red; cloud, tree and grass keep their colours, nothing left behind.
