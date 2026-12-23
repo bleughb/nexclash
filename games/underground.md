@@ -10,7 +10,7 @@ Stage: B2 passed 2026-12-24, beta 1. Next: a board test; B3 is optional. Inputs:
 
 ## Suitability and coverage (stage 0)
 - Moving figures: yes (preview and player frames: white player figure and several creatures over coloured scenery in a 256x128 play area). GATE: CHECK - 3 CALL site(s) to screen writers never reached (the open calls below; a report, not a stop).
-- Gameplay reached: yes, the machine's run shows the play screen with moving figures, score panel, the high score table and the menu (player frames 461-5532).
+- Gameplay reached: yes, the machine's run shows the play screen with moving figures, score panel, the high score table and the menu.
 - Open call 53116 -> 55652 (0xCF7C -> 0xD964): none. Disposition: own-site: `local.call.pick_nine` in the sites table: CALL 0xD964 becomes CALL e_draw (object 9 taken off its place); run in the unit cases and, forced, frame by frame beside the original.
 - Open call 53285 -> 55652 (0xD025 -> 0xD964): none. Disposition: own-site: `local.call.mine_shot` in the sites table: CALL 0xD964 becomes CALL e_draw (what the hunter laid, taken off when it is shot); same hook and same cases.
 - Open call 57511 -> 58278 (0xE0A7 -> 0xE3A6): none. Disposition: fallback: the title scroller, the original look is drawn there; no figure is on show and nothing of it is patched (0xE06B has emptied the list before).
@@ -19,8 +19,8 @@ Stage: B2 passed 2026-12-24, beta 1. Next: a board test; B3 is optional. Inputs:
 
 ## Observations (basis; scope: this recording)
 - observed: XOR figure plotters 0xD964 (pixel stores 0xD9B7/0xD9BB/0xD9BF, attribute store 0xD987; 13 CALL sites, main object loop from 0xD95D) and 0xEA93 (stores 0xEAE6/0xEAEA/0xEAEE, attribute store 0xEAB6; callers 0xEA6D/0xE646); copiers 0xFB2C (back buffer 0x8000-0x823F to screen), 0xE3FD/0xE419 (title block copy), 0xE3A6 (stores 0xE3B0/0xE3B4, full 256x192 draws from 0xE15D/0xE204).
-- observed: IM 2, I=0xFE, vector 0xFEFF -> 0xEEEE (table not uniform), 7596 interrupts in 8082 frames, stack up to 26 bytes below SP; the survey reads the pace as frame-wait. LD A,R at 0xCD94, 0xCE6F, 0xE97A, 0xEB65, 0xEBC2. 36 operand bytes self-modified, no opcode.
-- observed: Printer buffer 0x5B00-0x5BFF is read before written (0x5B68-0x5B87 from PC 0xEACC): the build needs keep_printer_buffer and a tail elsewhere. Unused in these runs: 0x6520-0x72DA, 0x9174-0x9A3D, 0xB724-0xCBE7, 0xEF88-0xF6C1.
+- observed: IM 2, I=0xFE, vector 0xFEFF -> 0xEEEE (table not uniform), 7596 interrupts in 8082 frames, stack up to 26 bytes below SP; the survey reads the pace as frame-wait.
+- observed: Printer buffer 0x5B00-0x5BFF is read before written (0x5B68-0x5B87 from PC 0xEACC): the build needs keep_printer_buffer and a tail elsewhere.
 - settled at A1: 0xD964 draws the player and his shot from the list at 0x5B04, 0xEA93 the creatures from the list at 0xEE48; the rules read a map of cells at 0x8000 (0 free, 1 solid, 2 ladder), made once when a room is drawn (0xFC95), never the screen; 0xE3A6 scrolls the title.
 - observed (A1): the room table 0x79DA (drawer 0xFB2C): 1 to 3 creatures a room, 64 creature pictures, 0x8664 to 0x8F08, inks 2 to 7; every room's object stands on empty cells. 68 entries (0-67); 11 are unused (200, 200): 7, 18, 28, 29, 30, 37, 38, 39, 61, 64, 65. The other 57 were all entered in the game's own loop (0xCED4 set, on at 0xCE06).
 
