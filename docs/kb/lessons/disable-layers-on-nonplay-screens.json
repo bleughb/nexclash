@@ -16,12 +16,6 @@
    "quote": "Checked in MAME by the contributor (2026-10-13)."
   },
   {
-   "game": "games/inferno.md",
-   "text": "Original L4 gameplay return, frame 51,805: the 9019 hook stops Copper and hides all replacement layers.",
-   "shown_on": "unknown",
-   "quote": "Original L4 gameplay return, frame 51,805: 9019 hook stops Copper, hides all replacement layers,"
-  },
-  {
    "game": "games/rainbow_islands.md",
    "text": "Non-play screens (main loop start 65029, play state ended 65076: death / continue / round end / game over) go through alt-ROM stubs that write NextReg $15 = 0 (sprites off) before the original call; the next commit sets $15 = 1.",
    "shown_on": "unknown",
@@ -38,6 +32,12 @@
    "text": "Rick Dangerous: stale figures on the level text, the menu and over the game over box until the clear and the box hid them",
    "quote": "The first build left the last",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/terra_cresta.md",
+   "text": "Sprites are committed by the play loop only; the last enemies stayed over the ready screen of the next life. The recording never lost a life: the bulk look's pictures showed it. Hooks at the life's setup, the ready screen and the game's end, with made-up unit cases.",
+   "quote": "the last enemies stayed on the WINGER READY screen after a life lost",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

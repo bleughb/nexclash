@@ -232,14 +232,14 @@ def default5_evidence(names, source=''):
 
 def figure_lines_problem(notes, toggles=None):
     """The figure lines of the Patch plan (docs/BULK.md): `- See-through effect:`, `- Player colour:`, `- Figure outline:`,
-    `- Figure mask:`. At A1 (toggles None) the first three must be there and give an answer. Later (toggles: the build's option
+    `- Figure mask:`. At A1 (toggles None) the first three and `- Clean scenery:` must be there and give an answer. Later (toggles: the build's option
     names) a line from before they were asked may be absent; one that is there must be readable, and an effect the original
     has must be an NXC option. A route with no sprites has none of them. -> every problem in one text, or None."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if root not in sys.path:
         sys.path.insert(0, root)
     import bulkmode
-    from nexclash import figmask, figoutline, playercolour, playersheet, seethrough
+    from nexclash import cleanscenery, figmask, figoutline, playercolour, playersheet, seethrough
     notes = notes or ''
     if bulkmode.no_sprite_route(notes):
         return None
@@ -264,6 +264,8 @@ def figure_lines_problem(notes, toggles=None):
         got, why = mod.setting(notes)
         if got is None and (toggles is None or there(mod.NOTE_KEY)):
             out.append(asked % (mod.NOTE_KEY, '%s%s' % (form, ' (%s)' % why if why else '')))
+    if toggles is None and not re.search(r'^- %s: (possible|not)\b: *[^<\s].{8}' % cleanscenery.MENU, notes, re.M):
+        out.append(asked % ('- %s:' % cleanscenery.MENU, '`possible` or `not`, then the kind of scenery and what decides it (card patch.clean-scenery)'))
     lost = playersheet.missing(notes) if toggles is None else None
     if out and 'line needed' in out[-1]:
         out[-1] += route                                  # said once
@@ -405,7 +407,7 @@ def selfcheck():
         def __init__(self, im, i):
             self.im, self.i = im, i
     # the figure lines: required and answered at A1, readable and kept at B2, absent in notes from before them
-    see, col, out = '- See-through effect: %s\n', '- Player colour: dark white\n', '- Figure outline: shape: no mask at 0x9000\n- Player figure: frame 9, 80,98-91,117: the figure the walk key moves\n'
+    see, col, out = '- See-through effect: %s\n', '- Player colour: dark white\n', '- Figure outline: shape: no mask at 0x9000\n- Player figure: frame 9, 80,98-91,117: the figure the walk key moves\n- Clean scenery: not: figures on plain paper\n'
     good, fl = see % 'yes: the hero over ladders' + col + out, figure_lines_problem
     want(fl(good) is None and fl(good + '- Figure mask: none\n') is None and fl(good, {'Original see-through'}) is None
          and fl('', set()) is None, 'good figure lines refused: %s' % [fl(good), fl(good, {'Original see-through'}), fl('', set())])
@@ -414,11 +416,13 @@ def selfcheck():
                              see % 'not measured (no recording)' + col + out, good + '- Figure mask: hero 3 hole\n',
                              see % 'no: solid' + out + '- Player colour: cyan\n')), 'A1: a missing or unanswered figure line passed')
     every = fl('') or ''                             # all the missing lines at once, in A1's one fail; one missing: that one alone
-    want([k in every for k in ('- See-through effect:', '- Player colour:', '- Figure outline:', '- Player figure:')] == [True] * 4
-         and every.count(' | ') == 3 and ' | ' not in (fl(good.replace('- Figure outline', '- Outline')) or ' | '),
+    want([k in every for k in ('- See-through effect:', '- Player colour:', '- Figure outline:', '- Player figure:', '- Clean scenery:')] == [True] * 5
+         and every.count(' | ') == 4 and ' | ' not in (fl(good.replace('- Figure outline', '- Outline')) or ' | '),
          'A1: not every missing figure line named in one check: %r' % every)
     want('FOLDER player' in (fl(good.replace('- Player figure', '- Nobody')) or '') and fl(good.replace('- Player figure', '- Nobody'), {'Original see-through'}) is None,
          'A1: no player figure line passed, or a build from before it was asked')
+    want('Clean scenery' in (fl(good.replace('not: figures', '<not>: figures')) or '') and fl(good.replace('- Clean', '- Old'), {'Original see-through'}) is None,
+         'A1: no clean scenery answer passed, or a build from before it was asked')
     pick = '- Player colour: chosen ink 6, bright 1: owner, 2026-01-02, %s\n'
     want(fl(see % 'no: solid' + pick % '"yellow please"' + out) is None and fl(see % 'no: solid' + pick % 'yellow' + out),
          'A1: a chosen colour refused, or taken with no words')
