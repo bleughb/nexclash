@@ -2,16 +2,16 @@
 Techniques: `patch.preserve-r`, `patch.pace-limiter`, `patch.restore-speed`
 
 ## Next session
-Stage: B1 redone and B2, 2026-12-23 (colours, outline, sparks, all seven scenarios, the original as input). Inputs: laser_squad.z80 md5 02c7dc23 (the publisher's tape, Laser Squad (1988)(Target Games).tap md5 b7816966, loaded on a 128K, scenario 2 chosen and its own block loaded), laser_squad.rzx md5 f3d581da (49,400 frames). Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: B2 passed 2026-12-23, beta; next a board test and the owner's look, then B3; or all seven scenarios in one build. Inputs: laser_squad.z80 md5 02c7dc23 (the publisher's tape, Laser Squad (1988)(Target Games).tap md5 b7816966, loaded on a 128K, scenario 2 chosen and its own block loaded), laser_squad.rzx md5 f3d581da (49,400 frames). Start with: `python tools/runner.py -d FOLDER next`.
 
 ## Snapshot and start (0b)
 128K, PC 0x02AE (ROM, the game reads a key), IM 1 DI, SP 0x5E33, border 0, 7FFD 0x10 (ROM 1, bank 0). Tail at 0x5DA3 (B1). The start state is the game's menu "WHICH CONTROLS ?" with scenario 2 in memory.
 - The input is the original since 2026-12-23. Before, the start state and the recording were of the Remix (another entry, a cracked and packed copy with a cheat): found because banks 1, 3, 4, 6 and 7 held its packed scenarios. Unpacked it is the same game at the same addresses: 62 bytes of code and text differ (0xABE5-0xABEB, 0xB050-0xB066, 0xB1C2-0xB1E1, 0xB1ED, 0xB614-0xB620), so the design below holds; the banks of this start state are empty.
 - The recording: a person's play of scenario 2, made on the Remix. Its start state was replaced by the original's memory (one stack byte, 0x5E1F, kept). It replays in step for 49,400 frames, and every 5,000 frames the memory equals the Remix's but for those 62 bytes. The last 250 frames are cut: there the two scenario menus differ.
-- The clean 128K snapshots of the later edition (one a scenario) have the same code at every patched place; the engine takes all seven.
+- The later edition's clean 128K snapshots (one a scenario) have the same code at every patched place; the engine takes all seven.
 
 ## Suitability and coverage (stage 0)
-Moving figures: yes (soldiers and shots move square by square on a scrolling tile map; turn-based, so figures are still between moves), but they are tiles of one cell-map renderer, not separate sprites: unclear whether a figure layer can be separated. GATE: CHECK (6 unreached CALL sites, report not a stop). Clash CLEAR 22.9%; no interrupts accepted (interrupts off).
+Moving figures: yes (soldiers and shots move square by square on a scrolling tile map), tiles of one cell-map renderer. GATE: CHECK (6 unreached CALL sites, report not a stop). Clash CLEAR 22.9%; interrupts off.
 - Open call 32144 -> 24620 (0x7D90 -> 0x602C): none. the survey guesses plotter (read the code), 165888 pixel / 20736 attribute bytes; nearest code run: 15 bytes away at 32159 (0x7D9F). Disposition: entry - 0x602C XOR A falls into the hooked fill entry 0x602D (screen.clear), hooked by v_clr (hide every sprite, then the displaced LD HL,0x5AFF with A kept, on at 0x6030); 0xB182 / 0x8497 call 0x602D itself; the verifier compares it at every call; disassembly: 0x7D90 CALL 0x602C, the site 0x602C XOR A / 0x602D LD HL,0x5AFF (the hook takes no register in, the call passes none)
 - Open call 33628 -> 24690 (0x835C -> 0x6072): none. the survey guesses plotter (read the code), 299432 pixel / 37429 attribute bytes; nearest code run: 1 bytes away at 33627 (0x835B). Disposition: entry - 0x6072 (local.char.print) is hooked at its entry by v_prt (hide the sprite of the view cell printed into, then the original from 0x6075 with HL, DE, AF as pushed); the verifier compares it at every call; disassembly: 0x8356 JR Z,0x835C / 0x835C CALL 0x6072 (A = the character, the cell at 0x5CFE as set by the caller; the hook pushes HL, DE, AF as 0x6072 PUSH HL / PUSH DE / PUSH AF does and runs on from 0x6075)
 - Open call 35156 -> 33868 (0x8954 -> 0x844C): none. the survey guesses plotter (read the code), 64262 pixel / 0 attribute bytes; nearest code run: 11 bytes away at 35167 (0x895F). Disposition: fallback - 0x844C is the line-of-fire XOR pixel plotter (an effect, 64262 pixel and no attribute bytes): left on the ULA in the original's look; it is not hooked, NOPped or moved, and a trace pixel under a shown figure sprite is hidden while the sprite shows (games notes: effects)
@@ -23,7 +23,6 @@ Moving figures: yes (soldiers and shots move square by square on a scrolling til
 
 ## Observations (basis; scope: this recording)
 - observed: cell copier 0x6107 (writes 77% of pixel bytes, reads cell data 0xED00-0xEDBF, 0xE8C0-0xE93F, 0xEC40-0xEC7F) called by 0x60AF (attribute/cell loop, 12 callers); 0x64F7 draws 407136 pixel bytes plus attributes; 0x6072 and 0x602C copy larger blocks; 0x844C draws 64262 bytes. Interrupts off the whole run; pixel memory redrawn 93% of 306 s. Preview shows deploy screen, map views and unit menus in a 3-D-ish tile style.
-- settled at A1 and B1: a figure is a whole tile of the map renderer, one attribute, plain store; units are map elements 140-159, each with its own entry in the element table.
 
 ## Patch plan (STANDARD 4-5)
 - Routine 0x60AF: figure plotter. Evidence: 0x60FB LD (HL),A
@@ -66,11 +65,11 @@ Moving figures: yes (soldiers and shots move square by square on a scrolling til
 - Visible colour proof: method: after each view redraw what a person sees in every shown sprite's place (sprite over the build's screen) against the original's picture with the first side in its one colour, all 64 pixels of each cell; the first 4,001 frames: 576 cells checked, 0 wrong, 576 with the figure in the original.
 - Pace: OverSpec, the same keys held on the original and the build from the same place: 24 samples over 320 frames (scrolling right, scrolling up, a soldier turning) give the same place and the same action points in both, 1.00. Simulator, the recording's first 4,001 frames: hook time over the original 510 T a frame, 0.72% of 70,908 T (the B1 build of 2026-12-21 had 983 T).
 - Whole recording: the build beside the original at every hooked call of all 49,400 frames: 244,450 layer checks, 2,578 redraws, 44,906 sparks (122 over a soldier), 10,476 cells of the seen picture: no difference.
-- Look moment 1: same view; the eight soldiers on the moon dust stand on the original's places, whole, dark white instead of yellow, the one who walked in his walking pose; map, panel and frame unchanged
-- Look moment 2: same as moment 1, nothing left behind where the cursor passed
+- Look moment 1: same view; the eight soldiers on the moon dust stand on the original's places, whole, dark white instead of yellow, the one who walked in his walking pose
+- Look moment 2: same, nothing left behind
 - Look moment 3: same, the cursor square at the left edge in both pictures; soldiers whole, one colour
 - Look moment 4: same as moment 1; the four moments hold no enemy, no shot and no fallen soldier
-- Look, more than the four moments: seen beside the original in an emulator over 8,600 frames: armour screen, deployment, walking, INFO page, aiming view with its line, sparks over soldiers, hit star, a computer turn, turn 2; all seven scenarios as far as a walk. A soldier has one colour in all of them.
+- Look, more than the four moments: beside the original in an emulator over 8,600 frames: armour screen, deployment, walking, INFO page, aiming view, sparks over soldiers, hit star, a computer turn; all seven scenarios up to a walk. A soldier has one colour in all of them.
 - Design asks: effects, outlines, see-through, colour differs, unconvertible
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 - Speed revisit: 2026-12-23, pace 0.9628 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
@@ -91,8 +90,8 @@ Moving figures: yes (soldiers and shots move square by square on a scrolling til
 - reuse: [none: no earlier game with a similar cell copier in the kb]
 - environment: [none: no workaround needed]
 - hand-rolled: [none: no missing command]
-- scratch: [tool nexclash/tailplace.py] one read-before-write scan over the full recording (simrun on_read/on_write) to choose the tail; no toolkit step offers it for 128K.
-- retries: [tool tools/runner.py] the B1 open-call `entry` disposition wants Z80 disassembly words in the evidence; a prose description failed the notes test once.
+- scratch: [tool nexclash/tailplace.py] a read-before-write scan over the recording to choose the tail; no step offers it for 128K.
+- retries: [tool tools/runner.py] an open call's `entry` disposition wants Z80 disassembly words.
 
 ## Technique use
 - [none: no card or probe used this stage]
@@ -102,6 +101,6 @@ Moving figures: yes (soldiers and shots move square by square on a scrolling til
 
 ## Stage log
 - 2026-12-20 stage 0 (intake: survey, gate, notes).
-- 2026-12-21 stage A1 (design: units as sprites over unchanged tiles, padded 28 MHz view redraws with R kept, NXC option Faster computer turns off by default; bulk, standing answers).
-- 2026-12-21 stage B1 (engine laser_squad: tile/print/clear hooks + padded redraws in the alt ROM, 66 patterns, tail 0x5DA3; verify IDENTICAL 2603 frames, unit cases pass, 7 of 7 negatives caught; hook time 742 T a frame outside the padded redraws).
+- 2026-12-21 stage A1 (design: units as sprites over unchanged tiles, padded 28 MHz view redraws, R kept).
+- 2026-12-21 stage B1 (engine, tail 0x5DA3).
 - 2026-12-23 stage B1 again and B2 (the original as input, colours and outline by the rules of 2026-12-22, figure tables per scenario, spark hook, short print hooks; model claude-opus-5-6).
