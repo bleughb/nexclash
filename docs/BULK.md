@@ -77,7 +77,8 @@ that leaves the ULA screen as the original's, says so: `- Screen compared: <why>
 
 Hooks keep R (patch.preserve-r), and the check compares it. Only when the survey replayed every recording whole and found no read of R
 is a difference in R alone advisory: DIVERGENCE.txt counts it, and one LD A,R by the game brings the comparison back. A survey cut short
-proves nothing. A pass inside a hook call is compared at the next pass outside it.
+proves nothing. A pass inside a hook call is compared at the next pass outside it. A window too long to trace whole keeps its first 20 million
+reads: a difference with no cause among them is unknown ("NOT MEASURED beyond"), never a pass.
 
 ## The bulk look (B2)
 
@@ -121,13 +122,13 @@ a it reached play; b the same room or area (figure cells left out); c every figu
 transparent pixel enclosed by one figure's own sprites, `bulkmode.mask_holes`, counted only where the original draws its figure there, `bulkmode.original_figure_holes`: a gap between two touching figures is none, nor one the original's own mask blanks; an outline where the figure would merge into its surroundings, `bulkmode.missing_surround`:
 a figure whose ink is the paper's own colour, or whose ink meets its own colour over more than a tenth of its edge (the
 paper, or scenery ink or a sprite where the original shows another colour: the original's mask kept them apart), needs a
-1-pixel outline in one fixed colour, in place of the game's own mask surround or from the shape (every outline: the rule below, `bulkmode.outline_problems`);
+1-pixel outline in one fixed colour (what the build's clip window, NR 0x19, cuts off is not counted), in place of the game's own mask surround or from the shape (every outline: the rule below, `bulkmode.outline_problems`);
 against a contrasting colour one is allowed, not required (on by default for single-colour sprites), and touching the same colour where the original does too is the original's
 look; a game set `- See-through: yes: <evidence>` in its Patch plan instead has the pixels
 through its figures show what the original shows), no outline where the answers say `Outlines: no`; d the front figure hides the back
 one in the original's order (where two sprites overlap, the original's pixel says which is in front; only overlaps where
 the original also shows a figure vote, never scenery, and an XOR-drawn original does not vote, `bulkmode.depth_votes`); e no sprite where the
-original shows no ink (a figure over its own game's ink on the build's screen is no left-over: the moments are out of step
+original shows no ink (with `- See-through: yes` the pieces of one outline sprite are one figure; a figure over its own game's ink on the build's screen is no left-over: the moments are out of step
 after a game-flow shift, so it is judged against the build's own screen and listed as a `LOOK NOTE`; a stale sprite has no
 ink of its game under it and still fails); f sprite colours stand out from the paper behind them, one fixed colour per figure type, chosen from the colours the original shows
 at some moment of its run (dark white is always allowed; any other colour fails; a colour it has not shown by the last moment: its run goes on to the build's limit, twice the frames;
@@ -135,7 +136,7 @@ counted on the sprites and the aligned scenery only, leaving out cells whose att
 `bulkmode.compared_pixels`); g the HUD
 and scenery unchanged (cells away from the figures; other scenery at a moment with no sprite is not judged, with the shares). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
 body (`nexclash/figmask.body_masks`: the game's mask, else its shape), so the space between legs, under an arm or inside a ring
-shows the scenery; a sprite covering it past a 1-pixel surround fails; a closed plain region (a shirt or a ring) is asked, not failed; and
+shows the scenery (two figures that touch are judged each by itself); a sprite covering it past a 1-pixel surround fails; a closed plain region (a shirt or a ring) is asked, not failed; and
 a `- Figure mask:` line in the notes settles one either way (matched by its size and place in the figure, and said in a `LOOK NOTE`). A gap the
 original's own mask blanks (its scenery ink is hidden there) may stay open or be filled in one fixed colour: neither c nor h
 fails; a fill in the colours of the cells behind fails h. The figure is the original's ink against the build's own screen, or
@@ -209,7 +210,7 @@ Enforced: A1 and B1 fail a `- Default 4:` line that reads the colour from the sc
 look fails item c on an outline pixel that touches its figure only diagonally, a second ring or a second outline colour, in one figure
 or over the run, on a single-colour figure with no outline at any moment and no `- Figure outline: none: <evidence>`, and on a declared outline no figure shows (`outline_problems`; the outline is the ring reached from outside the figure, `nexclash/figsplit.py`, so the
 graphic's own lines in that colour are none, nor is an edge line the original's picture shows itself (its mask's surround is no line); two pixels deep with the original's lines unknown is not judged), item f on one figure in two body colours over the whole run (`figure_colour_faults`), and item g on a cell under a sprite whose attribute differs from its figure-free value at another moment of the same room, or a
-square left behind (`attribute_squares`). The player's colour is no part of item f: the look cannot tell which figure is the
+square left behind (`attribute_squares`; only where the scenery round the figure stands the same at both moments: a room that scrolled is no evidence). The player's colour is no part of item f: the look cannot tell which figure is the
 player, so the checklist line and bulk_look.json `player_colour` say how many figures shown have the chosen colour, `not confirmed`; the rule `player-colour` is met only by the owner's look at that build; items the notes keep on the ULA leave item g not judged. Not judged, with how many and where the first is: a figure whose outline (c) or gaps (h) were read at no moment in any pose, a black figure beside outlined ones (c), or whose colours were not read in most of its frames, or that only crossed cells of its own colour (f); d with no overlap in the four moments; a figure that is always on cells of another colour than those round it, as in the original (g).
 The word list behind the `- Default 4:` test is an early warning only; item f judges what the build shows: `nexclash/figlog.py`
 follows each figure through every frame of the look's run, whatever sprite or pattern slot it uses. A fault: one shape in two
@@ -274,7 +275,7 @@ RUN.json `rzx_whole` the person's file; the notes say what was left out). Not pr
   machine plays. Never a question. A named file that is absent: `- File to process: <file>: <content reason>`.
 
 - Keys: the pictures use the pace start and held keys, not the recording; a game that needs a route to show its figures parks or passes on what those keys reach.
-- Sprites: the picture check draws anchor sprites only (no relative sprites, rotation or scaling) over the ULA in the standard colours. A build that shows no sprite at a moment is judged on its Layer 2 (256 x 192 only, the first Layer 2 palette); with `- Default 1: not covered:` (no figure plotter) that overlay is lines, so items c-f judge no mask, surround or figure colour on it.
+- Sprites: the picture check draws anchor sprites, mirrored, turned and scaled (no relative sprites), over the ULA in the standard colours. A build that shows no sprite at a moment is judged on its Layer 2 (256 x 192 only, the first Layer 2 palette); with `- Default 1: not covered:` (no figure plotter) that overlay is lines, so items c-f judge no mask, surround or figure colour on it.
 - Moments: four moments over the pace frames (aligned by the `Pace pass` count and the nearest screen; without one, by the nearest screen within the window, so a drift longer than the window is not comparable); a figure that appears only between them is not checked (the owner's batch look is). After a game-flow shift (random numbers stirred by other timing) the build's moment is another game moment: item e then reads the build's own screen, which needs a build that still draws its figures on the ULA under the sprites.
 - Depth (item d) needs two sprites over the same pixels at a moment, and the moments aligned closely enough that the original's figures are at the same place; holes (item c) are enclosed pixels per 4-connected figure, so a hole open to the figure's edge is not seen.
 - No budget caps: the runner launches no agents and spends nothing; whoever drives it keeps its own limits.
