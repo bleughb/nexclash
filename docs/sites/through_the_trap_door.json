@@ -1,0 +1,155 @@
+{
+ "game": "Through the Trap Door (Piranha, 1987, 48K)",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.clear.call",
+   "addr": "0x8706",
+   "bytes": "cd16d2cd4bb3",
+   "mask": "ffffffffffff",
+   "note": "CALL the map clear, then the composer. Patched: CALL h_clear (the same clear at 28 MHz, the time paid back before the copy)"
+  },
+  {
+   "name": "local.copy.call",
+   "addr": "0x870C",
+   "bytes": "cd12d3cd4de9",
+   "mask": "ffffffffffff",
+   "note": "CALL the map copy. Patched: CALL h_pass (the pass's figures to Layer 2, its scenery to bank 7), which goes on into the copy itself"
+  },
+  {
+   "name": "local.scan",
+   "addr": "0xB359",
+   "bytes": "1600dd2abc851e06",
+   "mask": "ffffffffffffffff",
+   "note": "the composer's search through the object list, once a layer. Patched: JP h_scan (the same search at 28 MHz, each object found told figure or scenery and composed by the game's own code)"
+  },
+  {
+   "name": "local.cell.take",
+   "addr": "0xB41B",
+   "bytes": "e638b0b112e1",
+   "mask": "ffffffffffff",
+   "note": "end of a cell whose paper is taken from the cell below: AND 56 / OR B / OR C / LD (DE),A / POP HL. Patched: JP h_take"
+  },
+  {
+   "name": "local.cell.put",
+   "addr": "0xB41F",
+   "bytes": "12e1dd7e01fe",
+   "mask": "ffffffffffff",
+   "note": "end of a cell with a paper of its own: LD (DE),A / POP HL / LD A,(IX+1). Patched: JP h_put, which goes back to the CP 255"
+  },
+  {
+   "name": "local.cell.next",
+   "addr": "0xB424",
+   "bytes": "feffca52b5e67f",
+   "mask": "ffffffffffffff",
+   "note": "CP 255 / JP Z: where both cell hooks go back to"
+  },
+  {
+   "name": "local.colours.run",
+   "addr": "0xD150",
+   "bytes": "21005801c0027e",
+   "mask": "ffffffffffffff",
+   "note": "LD HL,22528: each round of the colours running on (called from 0x8F09 and 0xD207). Patched: CALL h_bank5"
+  },
+  {
+   "name": "local.colours.fill",
+   "addr": "0xD191",
+   "bytes": "2100585d541301",
+   "mask": "ffffffffffffff",
+   "note": "LD HL,22528: all colours filled for the menu. Patched: CALL h_bank5"
+  },
+  {
+   "name": "local.panel.cell",
+   "addr": "0xB8E9",
+   "bytes": "cd80d3c179fe20",
+   "mask": "ffffffffffffff",
+   "note": "CALL the cell drawer for a panel cell (IX its colour cell). Patched: CALL h_panel (the cell to bank 7 too)"
+  },
+  {
+   "name": "local.char.end",
+   "addr": "0xBA59",
+   "bytes": "a7ed42c9",
+   "mask": "ffffffff",
+   "note": "end of the character printer: AND A / SBC HL,BC / RET. Patched: JP h_char (the two cells to bank 7 too)"
+  },
+  {
+   "name": "local.room.end",
+   "addr": "0xD2CD",
+   "bytes": "dde1c9dd360012",
+   "mask": "ffffffffffffff",
+   "note": "end of the room change: POP IX / RET. Patched: JP h_room (the next pass draws all scenery and counts the cells outside the room)"
+  },
+  {
+   "name": "local.map.clear",
+   "addr": "0xD216",
+   "bytes": "2ae78501c002110300",
+   "mask": "ffffffffffffffffff",
+   "note": "empties the new cell map, the cells outside the room left"
+  },
+  {
+   "name": "local.map.copy",
+   "addr": "0xD312",
+   "bytes": "dd2100582180ef11c0f7",
+   "mask": "ffffffffffffffffffff",
+   "note": "draws the cells of the new map that differ from the old one; the pass"
+  },
+  {
+   "name": "local.object.draw",
+   "addr": "0xB38D",
+   "bytes": "dd5e02dd56033ab985",
+   "mask": "ffffffffffffffffff",
+   "note": "composes one object into the new map"
+  },
+  {
+   "name": "local.cell.draw",
+   "addr": "0xD380",
+   "bytes": "cbf7dd7700af6867",
+   "mask": "ffffffffffffffff",
+   "note": "draws one cell: colour, then its 8 bytes"
+  },
+  {
+   "name": "local.var.map",
+   "kind": "value",
+   "value": "0x85E7",
+   "note": "the new map's address, 0xEF80 or 0xF7C0"
+  },
+  {
+   "name": "local.var.set",
+   "kind": "value",
+   "value": "0x85DC",
+   "note": "the tile set of the cells being composed"
+  },
+  {
+   "name": "local.tiles.sets",
+   "kind": "value",
+   "value": "0x6978",
+   "note": "address table of the tile sets"
+  },
+  {
+   "name": "local.tiles.mirror",
+   "kind": "value",
+   "value": "0x6996",
+   "note": "256 bytes: each byte turned round"
+  },
+  {
+   "name": "local.map.a",
+   "kind": "value",
+   "value": "0xEF80",
+   "note": "cell map A, 32 x 22 x 3"
+  },
+  {
+   "name": "local.map.b",
+   "kind": "value",
+   "value": "0xF7C0",
+   "note": "cell map B"
+  },
+  {
+   "name": "local.var.list",
+   "kind": "value",
+   "value": "0x85BC",
+   "note": "address of the level's object list"
+  }
+ ]
+}
