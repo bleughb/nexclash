@@ -141,7 +141,7 @@
     "outline-default-on",
     "taste-calls-as-options"
    ],
-   "build": "5f6f8cb838bb85e970ccd25de3f16915",
+   "build": "8364ad31c11d0c17cbaecd3f15f578cd",
    "date": "2026-12-23",
    "not_met": {
     "items-no-attr-squares": "declared: `- Attribute squares: kept`"
@@ -164,6 +164,18 @@
     "date": null,
     "build": "5f6f8cb838bb85e970ccd25de3f16915",
     "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "8364ad31c11d0c17cbaecd3f15f578cd",
+    "note": "rebuilt under the same version number",
     "mark": "beta",
     "earned": "2026-12-23",
     "by": "stage B2",
