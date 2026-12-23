@@ -85,6 +85,8 @@ V_REAL  EQU VARS + 0x4E         ; 2: lines they took
 V_PLAIN EQU VARS + 0x50         ; 2: lines the table says, 1/16
 V_F     EQU VARS + 0x52         ; this machine's time for a draw against the table's, 128 = the same
 V_T0    EQU VARS + 0x54         ; 2: the line a timed draw began on
+V_LINE  EQU VARS + 0x56         ; option bytes: pages on to the pictures without outline (0: with it),
+V_SEE   EQU VARS + 0x57         ; and on to those the scenery shows through (0: solid)
 REC     EQU VARS + 0x40         ; 11: the record of the picture drawn
 
 ; R as the original leaves it: deltas mod 128, measured by the verifier
@@ -614,6 +616,9 @@ h_figure:
         dec c
         jr nz,.c
         pop ix
+        ld a,(ix + P_PLAY)
+        or a
+        call z,h_alone
         ld a,(V_LATER)
         or a
         jp z,h_hide
@@ -816,7 +821,13 @@ h_load: call h_first
 .set0:  ld (ix + P_IMG),c
 .slot:  ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
+        ld a,(V_LINE)
+        ld d,a
+        ld a,(V_SEE)
+        add a,d
+        ld d,a
         ld a,(REC + R_PAGE)
+        add a,d
         nextreg HW_NR_MMU0 + 1,a
         ld a,(REC + R_OFF)
         ld d,a
@@ -855,6 +866,17 @@ neg_hide:
         ld b,8
 .l:     nextreg 0x78,0
         djnz .l
+        ret
+
+; ---- another figure is taken off while the player waits: his own draw did not follow at once, so a scene goes on without him
+h_alone:
+        ld a,(PLACES + (NPLACE - 1) * 16 + P_STATE)
+        cp 2
+        ret nz
+        push ix
+        ld ix,PLACES + (NPLACE - 1) * 16
+        call h_hide
+        pop ix
         ret
 
 ; ---- every place that waits: off

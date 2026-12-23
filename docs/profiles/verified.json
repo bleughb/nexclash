@@ -6670,7 +6670,7 @@
    "doc": "phantomas.md",
    "nex": {
     "plain": "d3d44b28f28db061aedf72d386b9eaca",
-    "sprites": "17ea028e33137f5802d8b026d19a60f7"
+    "sprites": "3a4c5ba7dfdb2d2364d9868f81bebafb"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -6683,7 +6683,7 @@
      "proof": "differential",
      "nex": {
       "plain": "d3d44b28f28db061aedf72d386b9eaca",
-      "sprites": "17ea028e33137f5802d8b026d19a60f7"
+      "sprites": "3a4c5ba7dfdb2d2364d9868f81bebafb"
      },
      "grade": "human-played"
     }

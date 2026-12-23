@@ -25,11 +25,12 @@ SETUP_ORG = 0xD000                      # not-address: the loader stub's setup o
 TAIL = 0x5CC0                           # not-address: the tail's place
 HOOK_BANK = 12                          # pages 24 (the alt ROM image's source) and 25 (the hooks' page, at slot 0)
 ALT_PAGE, HPAGE = 24, 25                # not-address
-PIC_BANK, PIC_PAGES = 13, 8              # the pictures' patterns, pages 26 to 33
+PIC_BANK, PIC_PAGES = 13, 10             # the pictures' patterns from page 26 on: four sets of this many pages, one after the other
+SETS = [(True, True), (False, True), (True, False), (False, False)]      # (outline, solid): the options pick one, each with a byte of its own
 ROM_KEPT = 0x3B8                        # not-address: ROM bytes kept in the hooks' page: the interrupt and the keyboard
 HEADS, RECS, SHADOW, TIMES = 0xE00, 0xF00, 0x1800, 0x1B00       # not-address: in that page
 VARS = 0x1C00                           # not-address
-PLACES, V_SPD, V_FRESH, V_LOST, V_KNOWN, V_CAL, V_F = VARS + 0x80, VARS + 0x22, VARS + 0x30, VARS + 0x31, VARS + 0x2A, VARS + 0x4C, VARS + 0x52
+PLACES, V_SPD, V_FRESH, V_LOST, V_KNOWN, V_CAL, V_F, V_LINE, V_SEE = VARS + 0x80, VARS + 0x22, VARS + 0x30, VARS + 0x31, VARS + 0x2A, VARS + 0x4C, VARS + 0x52, VARS + 0x56, VARS + 0x57
 CALS = 12                               # draws timed at the start
 RECLEN, NPLACE = 11, 8
 SPECTRUM = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
@@ -74,6 +75,7 @@ JOY = S('local.joystick.port')
 MAP = S('local.colour.map')
 INTERIORS = tuple(a + k for a in list(JP) + list(WIPES) + list(READS) for k in (1, 2))
 NOT_JUMPS = (S('local.not_a_jump.operand'), S('local.not_a_jump.text'))     # bytes that only look like jumps into a patched site
+LINGER = 2                              # frame ends an erased figure may stay for the draw that follows it (the original's own gap)
 CMP = list(range(24)) + [26, 27]        # every register, R included; not T and MEMPTR
 
 
@@ -171,10 +173,12 @@ def picture(peek, key, cmap=None, solid=True, outline=True):
     return out
 
 
-def tiles(pix):
-    """(dx, dy, columns, rows, patterns) of a picture's sprites."""
-    x0, y0 = min(p[0] for p in pix), min(p[1] for p in pix)
-    cols, rows = (max(p[0] for p in pix) - x0 + 16) // 16, (max(p[1] for p in pix) - y0 + 16) // 16
+def tiles(pix, full=None):
+    """(dx, dy, columns, rows, patterns) of a picture's sprites; full: the picture that gives the sprites' places (the default's: the
+    options change patterns only, never a place or a time)."""
+    full = full or pix
+    x0, y0 = min(p[0] for p in full), min(p[1] for p in full)
+    cols, rows = (max(p[0] for p in full) - x0 + 16) // 16, (max(p[1] for p in full) - y0 + 16) // 16
     t = bytearray(128 * cols * rows)
     for (x, y), v in pix.items():
         i, j = x - x0, y - y0
@@ -192,28 +196,35 @@ def time_rows():
     return rows, bytes(tab)
 
 
-def tables(peek, cmap=None, solid=True, outline=True):
-    """(chain heads, records, pattern pages)."""
-    heads, recs, pages = bytearray(256), bytearray(), [bytearray()]
+def tables(peek, cmap=None):
+    """(chain heads, records, the pattern pages of each of SETS)."""
+    heads, recs, sets = bytearray(256), bytearray(), [[bytearray()] for _ in SETS]
     rows, _ = time_rows()
     arrow = S('local.gfx.arrow')
     for n, (key, (colour, figure)) in enumerate(sorted(pictures(peek).items()), 1):
         g, h, w = key
         page = off = tl = dx = dy = 0
         if figure:
-            dx, dy, c, r, pats = tiles(picture(peek, key, cmap, solid, outline))
+            full = picture(peek, key, cmap)
+            forms = [tiles(picture(peek, key, cmap, solid, outline), full) for outline, solid in SETS]
+            dx, dy, c, r, pats = forms[0]
             if c * r > 8:
                 raise ValueError('picture %04X needs %d sprites' % (g, c * r))
+            pages = sets[0]
             if len(pages[-1]) + len(pats) > PAGE:
-                pages.append(bytearray())
+                for q in sets:
+                    q.append(bytearray())
             page, off, tl = 2 * PIC_BANK + len(pages) - 1, len(pages[-1]) // 128, r << 4 | c
-            pages[-1] += pats
+            for q, form in zip(sets, forms):
+                q[-1] += form[4]
         q = ((g >> 3 & 31) | (g << 5 & 0xE0)) + (g >> 8) & 255
         recs += bytes([g & 255, g >> 8, h << 4 | w, page, off, tl, dx & 255, dy & 255, colour, rows['arrow' if g == arrow else (h, w)], heads[q]])
         heads[q] = n
     if len(recs) > SHADOW - RECS or n > 255:
         raise ValueError('%d pictures do not fit' % n)
-    return bytes(heads), bytes(recs), [bytes(p.ljust(PAGE, b'\0')) for p in pages]
+    if len(sets[0]) > PIC_PAGES:
+        raise ValueError('%d pages of pictures, room for %d' % (len(sets[0]), PIC_PAGES))
+    return bytes(heads), bytes(recs), [[bytes(p.ljust(PAGE, b'\0')) for p in q] + [bytes(PAGE)] * (PIC_PAGES - len(q)) for q in sets]
 
 
 def colour_identity(peek):
@@ -261,15 +272,16 @@ class Patch:
         self.extra_banks, self.hook_page_data = {}, b''
 
     def prepare(self, peek):
-        heads, recs, pages = tables(peek, self.cmap, self.solid, self.outline)
+        heads, recs, sets = tables(peek, self.cmap)
         hp = bytearray(PAGE)
         hp[:ROM_KEPT] = self.rom[:ROM_KEPT]
         for a, b in ((ROM_KEPT, self.page_code), (HEADS, heads), (RECS, recs), (TIMES, time_rows()[1])):
             hp[a:a + len(b)] = b
         hp[V_FRESH], hp[V_CAL], hp[V_F] = 1, CALS, 128
+        hp[V_LINE], hp[V_SEE] = 0 if self.outline else PIC_PAGES, 0 if self.solid else 2 * PIC_PAGES
         self.hpage = bytes(hp)
         self.extra_banks = {HOOK_BANK: self.page + self.hpage}
-        pages += [bytes(PAGE)] * max(PIC_PAGES - len(pages), len(pages) & 1)       # as many in every variant: they are options of one build
+        pages = [p for q in sets for p in q]
         for k in range(0, len(pages), 2):
             self.extra_banks[PIC_BANK + k // 2] = pages[k] + pages[k + 1]
         return self
@@ -301,14 +313,17 @@ def recolour(nex, cmap):
         if bytes(peek(a + k) for k in range(len(new))) != new:
             raise ValueError('patch site 0x%04X does not hold this build\'s hook' % a)
     p.prepare(peek)
-    if have.get(HOOK_BANK) != p.extra_banks[HOOK_BANK]:
+    mine, theirs = bytearray(p.extra_banks[HOOK_BANK]), bytearray(have.get(HOOK_BANK) or b'')
+    for v in (V_LINE, V_SEE):                           # the options' bytes
+        theirs[PAGE + v:PAGE + v + 1] = mine[PAGE + v:PAGE + v + 1]
+    if theirs != mine:
         raise ValueError('alt ROM image / hook code differs from this version\'s')
     out, changed = splice(nex, {b: d for b, d in p.extra_banks.items() if b >= PIC_BANK})
     return out, {'banks changed': changed}
 
 
 VARIANTS = (('sprites', 'Sprites   ', {}), ('nooutline', 'No outline', {'outline': False}),
-            ('seethrough', 'See-through', {'outline': False, 'solid': False}))
+            ('seethrough', 'See-through', {'solid': False}))
 
 
 def _convert(z80, path, patch, say, label):
@@ -481,6 +496,8 @@ class Figures:
             return 'scenery'
         if k in self.on:
             c = self.on.pop(k)
+            if not self.player(k):                          # a scene that goes on without the player
+                self.wait = {q: v for q, v in self.wait.items() if not self.player(q)}
             if ret in self.later or ret == 'arrow' and k[0] < S('local.arrow.end') or ret == S('local.player.back') and ret2 not in self.still:
                 self.wait[k] = c
             return 'off'
@@ -495,7 +512,7 @@ class Figures:
 
     def tiles(self, key):
         if key not in self.cache:
-            self.cache[key] = tiles(picture(self.peek, key, self.patch.cmap, self.patch.solid, self.patch.outline))
+            self.cache[key] = tiles(picture(self.peek, key, self.patch.cmap, self.patch.solid, self.patch.outline), picture(self.peek, key, self.patch.cmap))
         return self.cache[key]
 
     def wanted(self):
@@ -676,8 +693,21 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     st = {'frame': 0, 'p': None, 'skip': {}}
     c, came, inside = collections.Counter(), collections.Counter(), collections.Counter()
 
+    age = collections.Counter()
+
     def on_frame_end(sim):
         st['frame'] += 1
+        wait = st['p'].f.wait if st['p'] else {}            # taken off by the original, still shown by the build: at every frame, drawn in or not
+        for k in list(age):
+            if k not in wait:
+                del age[k]
+        for k in wait:
+            age[k] += 1
+            c['most frames an erased figure stays'] = max(c['most frames an erased figure stays'], age[k])
+            if age[k] == LINGER + 1:
+                c['an erased figure stays on show!'] += 1
+                if len(ex['stays']) < 5:
+                    ex['stays'].append((st['frame'], '%04X at %d,%d' % (k[2], k[0], k[1])))
         if progress and st['frame'] % 1000 == 0:
             progress(st['frame'], c)
 
