@@ -283,7 +283,7 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
     if not builds:
         return out
     o48, o128 = _roms()
-    pbuf = {}
+    pbuf, state_of = {}, {b[0]: b[3] for b in builds}
     snap = None
     if z80 is not None:
         snap = zt.load_snapshot(z80)
@@ -356,11 +356,14 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
             if data_d:
                 if kind != 'plain':
                     faults[name] = faults.get(name, []) + data_d
-                lines.append('            %sreads %d ROM bytes held differently on the Next (data, the build\'s own bytes): %s; keep the '
+                at = {k[0] << 14 | k[1] for k in data_d if type(k[0]) is int}     # every reader: one harmless reader proves nothing for the next
+                by = sorted({pc for a, pc in rp['data'] if a in at and not _replaced(state_of[nex], snap, pc, rp['ops'][pc])})
+                lines.append('            %sreads %d ROM bytes held differently on the Next (data, the build\'s own bytes): %s; read by %s; keep the '
                              'ROM\'s bytes there (move the hooks or their state), or the record\'s rom_paths_known says why '
                              'the game never uses them' % ('MISMATCH: ' if kind != 'plain' else '', len(data_d), ', '.join(
                                  '%s0x%04X (%02X here, %02X recorded; PC 0x%04X frame %d)' % (
-                                     (img(k[0]), k[1], diff[k][3], diff[k][2]) + diff[k][:2]) for k in data_d[:4])))
+                                     (img(k[0]), k[1], diff[k][3], diff[k][2]) + diff[k][:2]) for k in data_d[:4]),
+                                 '%d instruction(s): %s' % (len(by), ', '.join('0x%04X' % pc for pc in by[:12])) + ' ...' * (len(by) > 12)))
             for what, why in (('vector', 'as an IM 2 vector'), ('itself', 'only to copy them onto themselves (a delay)'), ('hooked', 'only by instructions the build replaced')):
                 v = [k for k in own_d if k[2] == what]
                 if v:

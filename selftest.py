@@ -2861,6 +2861,7 @@ def rom_data_check():
             ('an LDIR copies it onto itself, a delay', ['itself'], (), 'pass', 'onto themselves'),
             ('an LDIR copies it to RAM', [(0x3100, 0x9800)], (), 'fail', 'PC 0x9800'),
             ('a replaced instruction and one still the game\'s', [(0x3100, 0x9700), (0x3100, 0x9673)], (), 'fail', 'PC 0x9673'),
+            ('two of the game\'s instructions read it: both are named', [(0x3100, 0x9673), (0x3100, 0x9800)], (), 'fail', 'read by 2 instruction(s): 0x9673, 0x9800'),
             ('the record names it', [(0x3100, 0x9673)], [(1, 0x3100, 0x3100, 'drawn off screen')], 'pass', 'drawn off screen')):
         def replay(path, hooks, stop=None, keep_snapshots=False, reads=reads):
             mem, regs = list(game), [0] * 29
