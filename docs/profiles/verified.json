@@ -8513,6 +8513,38 @@
     }
    ]
   },
+  "a8252a8fda222fbde023ec3ea07b2396": {
+   "game": "Tir Na Nog (48K)",
+   "doc": "tir_na_nog.md",
+   "nex": {
+    "plain": "b447e7e23026d668a800d3d1decb6857",
+    "sprites": "269c8c7b5bffc76149bb1bd37ac978bb",
+    "nooutline": "d402b2fa5800c185c3c37b2c1b751f8e",
+    "seethrough": "a4ea28a43cb643c911dddb92726b3f77",
+    "joystick": "3565b7bfdf46a3cd10eaeffc36056b5b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "tir_na_nog",
+     "game": "Tir Na Nog (48K)",
+     "doc": "tir_na_nog.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b447e7e23026d668a800d3d1decb6857",
+      "sprites": "269c8c7b5bffc76149bb1bd37ac978bb",
+      "nooutline": "d402b2fa5800c185c3c37b2c1b751f8e",
+      "seethrough": "a4ea28a43cb643c911dddb92726b3f77",
+      "joystick": "3565b7bfdf46a3cd10eaeffc36056b5b"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "50c665e674e5831125889f5e89ff2eec": {
    "game": "Trantor - The Last Stormtrooper",
    "doc": "trantor.md",
