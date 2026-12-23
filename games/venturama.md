@@ -85,12 +85,11 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - Draws 0xE76B: a window of colours set (black before a room is drawn, panel), erases.
 - Draws 0xDCED-0xDD1D, 0xDD65, 0xDD87, 0xDDA9, 0xDDCB, 0xE5D1-0xE5E2: the room's colours collected in a table at 0xE478, stays.
 - The ROM draws for 0xFA5D: all characters: player, creatures, raft: sprite; everything else: stays; 0xEE1B, 0xF6EA, 0xE7C0: positions and lines, 0xD1EB, 0xD332, 0xD6F9, 0xBB31, 0xB6BD: whole screen or lines cleared, stays.
-- Event first start: title page, then the first room; the player with the first print.
-- Event menu: title page, figures none.
+- Event first start, second game: title page, then the first room; the player with the first print.
+- Event menu: figures none.
 - Event room change: figures go at 0xCEAD.
 - Event lost life: a heart goes (panel), the room goes black and is drawn anew (0xD106, 0xCEAD).
 - Event game over: three fades (0xD1D4), then the page; in the closing-walls room the page at once.
-- Event second game: from the title page.
 - Event pause: not found.
 - Event box: none.
 - Event pick-up: its cell is printed empty (0xC623), figures stay.
