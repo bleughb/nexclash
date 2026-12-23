@@ -268,7 +268,7 @@ h_list: xor a
         and M_PCS
 neg_pieces:
         call z,h_pieces         ; the first copy: the pieces of the picture it was lost in
-        ld ix,SITE_LOCAL_PIECES
+        ld ix,SITE_LOCAL_FLYING_LIST
         ld b,0
 .p:     ld a,(ix+0)
         or a

@@ -255,7 +255,7 @@
    "note": "the first can: flag bit 0, column, row, where the 8 bytes under it are, its cell in the buffer, its colour cell, that colour; the second 10 bytes on"
   },
   {
-   "name": "local.pieces",
+   "name": "local.flying.list",
    "kind": "value",
    "value": "0x6C00",
    "note": "the lost car's 16 pieces: flag (bit 2: turned into debris), x, y, dx, dy"
