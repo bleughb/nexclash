@@ -939,6 +939,8 @@ def auto(a, z80, name, out, say):
         if k.startswith('  ') and k != '  example':
             say('            %s: %s' % (k.strip(), u[k]))
     for n, b in negative_patches(patch):
+        if windows[0].get(n):                   # caught on the recording
+            continue
         nu = unit_tests(b, states)
         windows.append({n: any(k.endswith('!') for k in nu)})
     outcomes = runchecks.over_windows(windows)
