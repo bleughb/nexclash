@@ -7,6 +7,12 @@
    "game": "games/arc_of_yesod.md",
    "text": "Reads of the screen that the first game never made appeared once the paint stopped writing; scan the screen's readers.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/hudson_hawk.md",
+   "text": "Hudson Hawk: the whole-recording reader scan found no game-logic reader of figure pixels, only screen-to-screen transition copies (wipe, column copy, mirror); they carry no figures once the stores are reads, a picture check for B2.",
+   "quote": "In the original those copies carry figure pixels",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
