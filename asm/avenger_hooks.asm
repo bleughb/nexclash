@@ -23,9 +23,9 @@ PATPG   EQU 26          ; not-address: banks 13 and 14: the pictures, 512 bytes 
 HOOKSLOT1 EQU 0x2000    ; not-address: slot 1
 OFF     EQU 32          ; not-address: sprite x and y of the screen's corner
 VIEW_X1 EQU 40          ; not-address: the window: columns 5-27, rows 1-14
-VIEW_X2 EQU 223         ; not-address
-VIEW_Y1 EQU 8           ; not-address
-VIEW_Y2 EQU 119         ; not-address
+VIEW_X2 EQU 223         ; not-address: the clip window in lines
+VIEW_Y1 EQU 8           ; not-address: the clip window in lines
+VIEW_Y2 EQU 119         ; not-address: the clip window in lines
 RECSIZE EQU 28          ; not-address
 SDYN    EQU 38          ; not-address: pattern slots 0-31: two sets of 4 for records 0-3; 32-37: two for records 4-6; then cuts
 MAXSPR  EQU 32          ; not-address
@@ -133,7 +133,7 @@ neg_ink:
         or a
         jr nz,.sh
         ld bc,VIEW_X1 * 256 + VIEW_X2   ; not-address: an open picture shows them all
-        ld de,VIEW_Y1 * 256 + VIEW_Y2   ; not-address
+        ld de,VIEW_Y1 * 256 + VIEW_Y2   ; not-address: the clip window in lines
         call clip
 .sh:    ld a,SDYN
         ld (V_DYN),a
@@ -535,7 +535,7 @@ h_send: ld a,(V_BASE)
         ld a,(V_REC)
         cp 4
         jr nc,.e
-        ld bc,0x8000 + SPORT    ; not-address
+        ld bc,0x8000 + SPORT    ; not-address: 128 bytes, the pattern port
         otir
         ld b,0
         otir
@@ -625,7 +625,7 @@ h_close: ld a,12
         ld a,VIEW_X1
         add a,b
         ld b,a
-        ld de,VIEW_Y1 * 256 + VIEW_Y2   ; not-address
+        ld de,VIEW_Y1 * 256 + VIEW_Y2   ; not-address: the clip window in lines
 ; the window: B left, C right, D top, E bottom
 clip:   nextreg 0x1C,2
         ld a,b
@@ -651,10 +651,10 @@ h_open: ld a,d
         ld a,127
         sub d
         ld e,a
-        ld bc,VIEW_X1 * 256 + VIEW_X2   ; not-address
+        ld bc,VIEW_X1 * 256 + VIEW_X2   ; not-address: the clip window in lines
         jr clip
 h_shut: ld bc,0xFF00            ; not-address: nothing: left of the right edge
-        ld de,0xFF00            ; not-address
+        ld de,0xFF00            ; not-address: the clip window in lines
         jr clip
 
 h_wipe: xor a
@@ -769,7 +769,7 @@ cut1:   xor a
         dec a
         call slot
         ld hl,CUTB
-        ld bc,0x8000 + SPORT    ; not-address
+        ld bc,0x8000 + SPORT    ; not-address: 128 bytes, the pattern port
         otir
         ret
 ; carry: the text at IX does not touch it

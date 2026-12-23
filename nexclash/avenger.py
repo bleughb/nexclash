@@ -90,12 +90,12 @@ def pictures():
     for k in range(15):
         out.append(('thing %d' % k, 'star' if k in (11, 12) else 'thing', base + 64 * k, base + 64 * k + 32, 2))
     n = base + 0x3C0            # not-address: offset of the ninja's pictures
-    for group in (0, 0xB00):    # not-address: with bare hands; with a sword
-        for steps, singles in (((0, 3), 0), ((0x300, 2), 0), ((0x500, 2), 0), ((0x700, 1), 4 if not group else 3)):
-            at, many = steps
-            for i in range(many if not singles else singles):
-                pic = n + group + at + (0x80 * i if not singles else 0x100 * i)         # not-address: offsets
-                out.append(('ninja %d' % (len(out) - 15), 'ninja', pic, pic + 0x80 * (many if not singles else 1), 4))      # not-address
+    for group, single in ((0, 4), (0xB00, 3)):  # not-address: offsets: with bare hands, with a sword
+        sets = [(0, 3), (6, 2), (10, 2)] + [(14 + 2 * i, 1) for i in range(single)]     # place in 128 bytes, steps
+        for at, steps in sets:
+            for i in range(steps):
+                pic = n + group + 128 * (at + i)
+                out.append(('ninja %d' % (len(out) - 15), 'ninja', pic, pic + 128 * steps, 4))
     b = base + 0x18C0           # not-address: offset of the beasts' pictures
     for k, kind in enumerate(('axe_man', 'beast', 'swordsman', 'ogre', 'serpent', 'spider', 'bone_man', 'robed_man', 'unused',
                               'unused', 'burst', 'smoke')):
@@ -889,7 +889,7 @@ def scene(rnd, mem, k):
         x, y = max(0, min(x, 700)), max(0, min(y, 330))
         if 4 <= r < 6 or r == 0:
             x, y = x & ~7, y & ~7
-        w(a, x & 0xFFFE)
+        w(a, x & ~1)
         w(a + 2, y)
         w(a + 6, f[2])
         w(a + 8, f[3])
