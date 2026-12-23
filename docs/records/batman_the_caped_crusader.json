@@ -127,7 +127,7 @@
  ],
  "mark": {
   "mark": "beta",
-  "version": "1.0",
+  "version": "1.1",
   "date": "2026-12-23",
   "by": "stage B2",
   "evidence": {
@@ -142,14 +142,14 @@
     "outline-default-on",
     "taste-calls-as-options"
    ],
-   "build": "8364ad31c11d0c17cbaecd3f15f578cd",
+   "build": "ee4106a7bb194d9372526f2ee1a9cd2b",
    "date": "2026-12-23",
    "not_met": {
     "items-no-attr-squares": "declared: `- Attribute squares: kept`"
    },
    "not_judged": {
     "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 586, (96, 80): look there)",
-    "player-colour": "4 of 7 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "player-colour": "4 of 46 figures shown have it (dark white, the default), not confirmed as the player: look",
     "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (7 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
    },
    "look_open": {
@@ -177,6 +177,18 @@
     "date": null,
     "build": "8364ad31c11d0c17cbaecd3f15f578cd",
     "note": "rebuilt under the same version number",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "ee4106a7bb194d9372526f2ee1a9cd2b",
+    "note": "not recorded",
     "mark": "beta",
     "earned": "2026-12-23",
     "by": "stage B2",
