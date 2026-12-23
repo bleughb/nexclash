@@ -3,7 +3,7 @@
 Techniques: `patch.xor-overlay-keep-ula`, `patch.attribute-shadow`, `patch.pace-limiter`
 
 ## Next session
-Stage: B1 passed; B2 (full verifier) open. Inputs: Phantomas (1986)(Dinamic)(ES)(en).z80 (file to process, MD5 0d8fdbddccbaaee55f6301bb98e2ed6e); recording start snapshot rec_snapshot.z80; recording rec.rzx (sha256 3e92d3d8d582, 102678 frames). Start with: `python tools/runner.py -d FOLDER next`.
+Stage: B2 passed, beta; B3 open. Inputs: Phantomas (1986)(Dinamic)(ES)(en).z80 (file to process, MD5 0d8fdbddccbaaee55f6301bb98e2ed6e); recording start snapshot rec_snapshot.z80; recording rec.rzx (sha256 3e92d3d8d582, 102678 frames). Start with: `python tools/runner.py -d FOLDER next`.
 
 ## Snapshot and start (0b)
 48K, PC 0xC7F8 (title tune), IM 1, DI, SP 0x5F92, border 0; plain .nex boots in simulation, tail at 0x5CC0, printer buffer 0x5B00-0x5BFF holds the plotter parameters (keep_printer_buffer).
@@ -11,11 +11,11 @@ Stage: B1 passed; B2 (full verifier) open. Inputs: Phantomas (1986)(Dinamic)(ES)
 
 ## Suitability and coverage (stage 0)
 Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK - 5 CALL sites never reached; frames 1-15000 of 102678 analysed.
-- Open call 53829 -> 53876 (0xD245 -> 0xD274): none. attribute-only: draws no pixels; machine search: 83983 frames explored from 8 start(s); nearest code run: none within reach; the search saw it run, the replay of the written file did not. Disposition: own-site: the callee 0xD274 empties the window by three CALLs (0xD279, 0xD281, 0xD289), all three hooked (`local.wipe.top`, `.middle`, `.bottom`), so every caller passes the hook.
-- Open call 64449 -> 53876 (0xFBC1 -> 0xD274): none. attribute-only: draws no pixels; machine search: 551913 frames explored from 8 start(s); nearest code run: 23 bytes away at 64472 (0xFBD8). Disposition: own-site: the same callee, the same three hooked CALLs (`local.wipe.top`, `.middle`, `.bottom`).
+- Open call 53829 -> 53876 (0xD245 -> 0xD274): none. attribute-only: draws no pixels; machine search: 83983 frames explored from 8 start(s); nearest code run: none within reach; the search saw it run, the replay of the written file did not. Disposition: own-site: the callee 0xD274 empties the window; its first CALL, 0xD279, is hooked, so every caller passes the hook.
+- Open call 64449 -> 53876 (0xFBC1 -> 0xD274): none. attribute-only: draws no pixels; machine search: 551913 frames explored from 8 start(s); nearest code run: 23 bytes away at 64472 (0xFBD8). Disposition: own-site: the same callee, the same hooked CALL.
 - Open call 64531 -> 55378 (0xFC13 -> 0xD852): none. the survey reads character printer from a code signature (read the code), 23792 pixel / 2974 attribute bytes; machine search: 83983 frames explored from 8 start(s); nearest code run: none within reach; the search saw it run, the replay of the written file did not. Disposition: entry: the printer's own entry 0xD852 is hooked (`local.print.entry`, LD HL,(0x5B04) replayed, all registers as before): it prints as always, its colour goes to the shadow as well.
-- Open call 64582 -> 55378 (0xFC46 -> 0xD852): none. the survey reads character printer from a code signature (read the code), 23792 pixel / 2974 attribute bytes; machine search: 551913 frames explored from 8 start(s); nearest code run: 1 bytes away at 64581 (0xFC45). Disposition: entry: the printer's own entry 0xD852 is hooked (`local.print.entry`, LD HL,(0x5B04) replayed, all registers as before): it prints as always, its colour goes to the shadow as well.
-- Open call 64653 -> 55378 (0xFC8D -> 0xD852): none. the survey reads character printer from a code signature (read the code), 23792 pixel / 2974 attribute bytes; machine search: 551913 frames explored from 8 start(s); nearest code run: 1 bytes away at 64652 (0xFC8C). Disposition: entry: the printer's own entry 0xD852 is hooked (`local.print.entry`, LD HL,(0x5B04) replayed, all registers as before): it prints as always, its colour goes to the shadow as well.
+- Open call 64582 -> 55378 (0xFC46 -> 0xD852): none. the survey reads character printer from a code signature (read the code), 23792 pixel / 2974 attribute bytes; machine search: 551913 frames explored from 8 start(s); nearest code run: 1 bytes away at 64581 (0xFC45). Disposition: entry: the printer's own entry 0xD852 is hooked, as above.
+- Open call 64653 -> 55378 (0xFC8D -> 0xD852): none. the survey reads character printer from a code signature (read the code), 23792 pixel / 2974 attribute bytes; machine search: 551913 frames explored from 8 start(s); nearest code run: 1 bytes away at 64652 (0xFC8C). Disposition: entry: the printer's own entry 0xD852 is hooked, as above.
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
@@ -30,8 +30,7 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - observed (A1): attributes: 0xD1AC paints the box, 0xD1E6 paints the same box in a second map 0x5FD0-0x62CF (screen attribute + 0x7D0), 0xD1DB reads that map back when the player is drawn. Game logic reads the screen's own attributes: 0xCC65 and 0xCBDF-0xCC1C test bit 6 (bright = an object or a deadly cell), through the address from 0xCEAC. It also reads pixels (0xCC2B-0xCC3F and 0xCC4B floor and walls, 0xCDB0 and 0xCE4A switches).
 - observed (A1): attribute writers in 9,000 frames: 0xD1CE (the box painter), 0xD2AE, 0xD308, 0xD400, 0xD877 (room set-up and text), 0xBF53 (event flash), 0xCE73 and 0xCE9F (switches), ROM 0x0C08; 0xB858 (colour cycling) later in the recording.
 - observed (A1): a pass is 159,028 T median (p10 92,591, p90 223,888, min 69,538): number and size of the plots plus the per-room busy wait 0xAEBD. LD A,R stands at 0xFCB3 and did not run.
-- inferred: clash measure is low (3.1% of frames), so the gain is Next sprites with own colour plus the smoothness route.
-- unknown: the five unreached CALL sites (two attribute, three text); behaviour past frame 15000; whether collision reads screen pixels.
+- inferred: clash measure is low (3.1% of frames).
 
 ## Patch plan (STANDARD 4-5)
 - Routine 0xD0C1: figure plotter. Evidence: 0xD0FE LD (HL),A
@@ -132,17 +131,16 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - Divergence check, English build against the English original: PASS, timing only.
 - Memory scanned over the whole recording: the start-up tail 0x5CC0-0x5D0F is never read, written or run.
 - The look check's item g (squares left behind) is the original's doing: round the first room's bird the build holds the room's own colour 0x07 at every frame looked at, the original the bird's 0x44.
-- Editions: the file to process is the English one, the recording is of the Spanish one. 1,286 bytes of RAM differ and nothing moves: every hooked place and every expected byte of the sites table is the same in both. Different: texts (0xB788-0xB805, 0xBF74, 0xC386-0xC3B1, 0xD487-0xD4D1, 0xD5E6-0xD639), letters (0xC111-0xC12F, 0xC1D8-0xC1DF, 0xFC3B), single bytes 0xC756 and 0xD516, and variables and stack below 0x60A0. A comparison run needs each edition's own original.
+- Editions: the file to process is the English one, the recording is of the Spanish one. 1,286 bytes of RAM differ and nothing moves: every hooked place and every expected byte of the sites table is the same in both. Different: texts, a few letters, single bytes 0xC756 and 0xD516, and variables and stack below 0x60A0. A comparison run needs each edition's own original.
 
 ## Lessons
 - [local: this game's own check, the card has the toggled list already] worked: counting the toggled (graphic, x, y, size) list against the game's own object count at every pass proved the pairing of draws and erases before any hook: 3,638 passes, no entry left over.
-- [local: the first look at A0 read the attribute painting as display only] failed: the attribute readers 0xCBDF-0xCC65 test the bright bit that the object painter sets, so dropping the paint would change deaths; found with `scan --range 0x5800-0x5AFF --writers`. Early sign: a second attribute map 0x5FD0 kept beside the screen's.
+- [local: the first look at A0 read the attribute painting as display only] failed: the attribute readers 0xCBDF-0xCC65 test the bright bit that the object painter sets, so dropping the paint would change deaths; found with `scan --range 0x5800-0x5AFF --writers`.
 
-- [local: a survey cut at 15,000 frames] failed: "the one XOR plotter" was true only up to there; room 61 has a second one (arrows), and three more colour writers run later; found by comparing the drawing places of all 64 rooms and of the whole recording with the plan; cost none before the build
+- [local: a survey cut at 15,000 frames] failed: "the one XOR plotter" was true only up to there; room 61 has a second one (arrows), and three more colour writers run later; found by comparing all 64 rooms and the whole recording with the plan
 
 - [kb lesson.displaced-loop-entries] failed: two hooks lay over the target of a jump (0xFCC6 to 0xFCA6, 0xCE46 / 0xCE8A to 0xCEA1). The comparison site by site (41,000 frames equal) could not see it; in an emulator a player fell through a floor. `loopcheck hookspan` finds it before any run: do it right after the first build.
 - [local: a forced room and a play with random keys, both versions from the same state at every site] worked: 64 rooms in minutes, no recording needed
-- [local: sizes taken from the design] failed: height and width of the plotter's box were the wrong way round; the first sheet of pictures showed it
 
 - [local: this game calls the ROM's calculator for every object] failed: the pace looked 3 to 6 % too slow against the plain .nex, and the waits were blamed; times taken at each step of one pass showed the game's own ROM calls. Measure against the .z80
 - [local: a scale measured by the build itself] worked: 12 draws timed at the start give one factor for the machine's contention: pace 1.00 with and without it

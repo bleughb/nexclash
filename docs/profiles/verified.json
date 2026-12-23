@@ -6846,6 +6846,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "phantomas",
@@ -6857,7 +6858,8 @@
       "plain": "d3d44b28f28db061aedf72d386b9eaca",
       "sprites": "17dc48698e4b0fe7ccf5bf88300eb7ee"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
