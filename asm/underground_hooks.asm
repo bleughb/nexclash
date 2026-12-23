@@ -183,7 +183,7 @@ h_store:
         ret
 
 e_room: ENTER
-        call h_clear
+        call hide_sprites
         LEAVE D_ROOM
         push hl
         ld hl,SITE_LOCAL_ROOM_CELLS
@@ -191,14 +191,14 @@ e_room: ENTER
 
 e_ending:
         ENTER
-        call h_clear
+        call hide_sprites
         LEAVE D_CLEAR
         ld hl,HW_ATTR
         jp SITE_LOCAL_ENDING_CLEAR + 3
 
 e_title:
         ENTER
-        call h_clear
+        call hide_sprites
         LEAVE D_CLEAR
         ld hl,HW_ATTR
         jp SITE_LOCAL_TITLE_CLEAR + 3
@@ -574,7 +574,7 @@ h_wait: ld a,(HSTK - 4)         ; x
 
 ; ---- the wipe: A = steps done. The window closes with it; the bars meet at step 8 and nothing is left
 h_wipe: cp 8
-        jr nc,h_clear
+        jr nc,hide_sprites
         add a,a
         add a,a
         add a,a
@@ -596,7 +596,7 @@ neg_wipe:
         ret
 
 ; ---- nothing on show, the window whole again
-h_clear:
+hide_sprites:
         ld hl,LIST
         ld b,NPLACE
 .l:     ld a,(hl)
@@ -618,7 +618,8 @@ rom_end:
 
 ; ---- start-up, called once by the stub ----
         ORG SETUP_ORG
-setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
+setup:  nextreg 0x07,3          ; 28 MHz: at 3.5 the patterns alone take five frames
+        nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         nextreg 0x40,0
         ld d,0                  ; 16 rows: index 1 the row's colour (row 0: blue), 2-15 the colours themselves; row 8 all black
 .row:   xor a
@@ -665,6 +666,7 @@ setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
         nextreg 0x19,0
         nextreg 0x19,127
         nextreg 0x15,0x01       ; sprites on, over the ULA, inside the display; a later sprite is in front
+        nextreg 0x07,0          ; as the stub left it: the game has not started
         ret
 .page:  nextreg 0x55,a
         ld hl,SWIN

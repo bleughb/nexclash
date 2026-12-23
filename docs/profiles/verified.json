@@ -8596,9 +8596,9 @@
    "doc": "underground.md",
    "nex": {
     "plain": "ea37e616a3f297694b17c246de1239d8",
-    "sprites": "c827edc1573d427a1dc22e415d6bf334",
-    "nooutline": "77ccd5dddc7f66955a7885899af13455",
-    "seethrough": "98d982dbcfd0ce73413626b3d2e673c4"
+    "sprites": "bcb3b96d3d8836ac4d6377e6653f40fd",
+    "nooutline": "613e058712a0411fbb06f37a51dba7d9",
+    "seethrough": "3583134e9686a0d45acfb0f504ff6ce4"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -8611,9 +8611,9 @@
      "proof": "differential",
      "nex": {
       "plain": "ea37e616a3f297694b17c246de1239d8",
-      "sprites": "c827edc1573d427a1dc22e415d6bf334",
-      "nooutline": "77ccd5dddc7f66955a7885899af13455",
-      "seethrough": "98d982dbcfd0ce73413626b3d2e673c4"
+      "sprites": "bcb3b96d3d8836ac4d6377e6653f40fd",
+      "nooutline": "613e058712a0411fbb06f37a51dba7d9",
+      "seethrough": "3583134e9686a0d45acfb0f504ff6ce4"
      },
      "grade": "machine-played"
     }

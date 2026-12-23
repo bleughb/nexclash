@@ -69,15 +69,15 @@
   },
   "sprites": {
    "file": "underground_sprites.nex",
-   "md5": "c827edc1573d427a1dc22e415d6bf334"
+   "md5": "bcb3b96d3d8836ac4d6377e6653f40fd"
   },
   "nooutline": {
    "file": "underground_nooutline.nex",
-   "md5": "77ccd5dddc7f66955a7885899af13455"
+   "md5": "613e058712a0411fbb06f37a51dba7d9"
   },
   "seethrough": {
    "file": "underground_seethrough.nex",
-   "md5": "98d982dbcfd0ce73413626b3d2e673c4"
+   "md5": "3583134e9686a0d45acfb0f504ff6ce4"
   }
  },
  "repro": [],
@@ -134,11 +134,11 @@
   "next_experiment": "hardware: the figures show, exit 0"
  },
  "built_from": {
-  "sources": "5fddaffef815ba61",
+  "sources": "a476eccc82476871",
   "outputs": {
-   "sprites": "c827edc1573d427a1dc22e415d6bf334",
-   "nooutline": "77ccd5dddc7f66955a7885899af13455",
-   "seethrough": "98d982dbcfd0ce73413626b3d2e673c4"
+   "sprites": "bcb3b96d3d8836ac4d6377e6653f40fd",
+   "nooutline": "613e058712a0411fbb06f37a51dba7d9",
+   "seethrough": "3583134e9686a0d45acfb0f504ff6ce4"
   }
  },
  "results": [
@@ -148,7 +148,7 @@
    "scope": "both recordings",
    "evidence": "games/underground.md#build-b1",
    "status": "pass",
-   "build": "c827edc1"
+   "build": "bcb3b96d"
   }
  ]
 }
