@@ -31,6 +31,8 @@ WIDTH, LINES = 32, 96                                # the buffer: bytes a line,
 PAGE, PAT0, SLOT = 24, 25, 0x2000                    # not-address: Next pages: hooks, patterns; a page's size
 NOISE = 0x0400                                       # not-address: the ROM bytes the interrupt handler reads for a noise
 FULL, MOST = 64, 100                                 # not-address: notes and patterns a half; sprites
+WORK = (31, 0x3000)                                  # not-address: the work area of zone 1's window: page, place at slot 1
+SEA, RINGS, SRCS, CONST = WORK[1], 0x3300, 0x3600, 0x3700        # not-address: as in the hooks
 TILE = 128                                           # not-address: bytes a 16 x 16 pattern of 4 bits a pixel
 INK, BLACK, WHITE, CYAN = 1, 2, 9, 7                 # colours inside a figure's palette group
 GFX_MD5 = '2840eb00aa2329c3ab2233c3e7c194a0'         # every picture, the way the file has it
@@ -50,9 +52,8 @@ _KIND = {                                            # picture (its address in t
     'wave': '7530 760A 76E4 77BE'}
 KIND_OF = {int(a, 16): KINDS.index(k) for k, v in _KIND.items() for a in v.split()}
 WAVES = tuple(int(a, 16) for a in _KIND['wave'].split())
-STATIC = [(S('local.mast.colour.' + k), b'\x36', b'\x3E') for k in 'abcd']
-STATIC += [(S('local.crew.colour') + o, b'\x77', b'\xBE') for o in (2, 4, 9, 11, 13, 15)]
-STORES = {S('plotter.write'): 0x77, S('local.plotter.colour'): 0x77, S('local.boat.write'): 0x77, S('local.boat.colour'): 0x36}
+STATIC = [(S('local.crew.colour') + o, b'\x77', b'\xBE') for o in (2, 4, 9, 11, 13, 15)]
+STORES = {S('plotter.write'): 0x77, S('local.plotter.colour'): 0x77}
 COLOURS = os.path.join(rc.HERE, 'docs', 'profiles', NAME + '_colours.json')
 RECOLOUR = dict(game=NAME, output='sprites', colours='docs/profiles/%s_colours.json' % NAME, clear=True,
                 note='Key picture:byte (the picture\'s address in the file, hex; its byte number, the way the file starts); '
@@ -203,7 +204,28 @@ class Art:
                 self.pages.append(bytearray())
             self.at[a] = (PAT0 + len(self.pages) - 1, SLOT + len(self.pages[-1]))
             self.pages[-1] += data
+        full = WORK[0] - PAT0 + 1
+        if len(self.pages) > full or len(self.pages) == full and len(self.pages[-1]) > SEA - SLOT:
+            raise ValueError('the patterns run into the work area')
+        while len(self.pages) < full:
+            self.pages.append(bytearray())
+        self.pages[-1] = bytearray(self.pages[-1]).ljust(SLOT, b'\0')
+        for a, v in self.work().items():
+            self.pages[-1][a - SLOT:a - SLOT + len(v)] = v
         self.patterns = b''.join(bytes(p).ljust(SLOT, b'\0') for p in self.pages)
+
+    def work(self):
+        """The work area of zone 1's window: the waves' rings, the lines and colours that never change, and where each line of the
+        lower six rows comes from (0xF505's list: eight lines and their colours, six times): 28 empty lines, the 20 of the waves."""
+        rings = b''.join(row[1:10] for a in WAVES for row in ring(*self.pics[a]))
+        const = bytes(32) + b'\x07' * 32 + b'\x07' * 29 + b'\x05' * 3 + b'\x05' * 32
+        src, line = b'', 48
+        for row in range(6, 12):
+            for _k in range(8):
+                src += (CONST if line < WAVE_LINE else SEA + 32 * (line - WAVE_LINE)).to_bytes(2, 'little')
+                line += 1
+            src += (CONST + (96 if row == 11 else 64 if row == 10 else 32)).to_bytes(2, 'little')
+        return {RINGS: rings, SRCS: src, CONST: const}
 
     def tables(self, page, syms):
         """HTAB and INFO written into the hook page."""
@@ -266,7 +288,7 @@ class Patch:
         page = bytearray(SLOT)
         page[:len(self.code)] = self.code
         page[NOISE:NOISE + 256] = self.rom[NOISE:NOISE + 256]
-        page[self.syms['see']] = 3 if self.see else 0
+        page[self.syms['see']] = 3 if self.see else 0xFF
         art.tables(page, self.syms)
         return bytes(page)
 
@@ -347,6 +369,7 @@ class Model(hooklib.NextModel):
     def __init__(self, sim, rom, page, patterns, **kw):
         self.pages = {0xFF: list(rom[:SLOT]), PAGE: list(page)}
         self.rom1, self.patterns, self.low, self.high = list(rom[SLOT:2 * SLOT]), patterns, 0xFF, 0xFF
+        self.last = list(patterns[-SLOT:])
         self.clip, self.clipi, self.pal = [0, 255, 0, 191], 0, {}
         self.feed, self.outs, self.short = collections.deque(), [], 0
         hooklib.NextModel.__init__(self, sim, **kw)
@@ -360,9 +383,11 @@ class Model(hooklib.NextModel):
                 self.low = v
                 m[0:SLOT] = self.pages[v]
         elif reg == hwaddr.NR_MMU0 + 1:
-            self.high = v
             k = (v - PAT0) * SLOT
-            m[SLOT:2 * SLOT] = self.rom1 if v == 0xFF else list(self.patterns[k:k + SLOT])
+            if self.high == WORK[0]:
+                self.last = m[SLOT:2 * SLOT]         # this page is written too
+            self.high = v
+            m[SLOT:2 * SLOT] = self.rom1 if v == 0xFF else self.last if v == WORK[0] else list(self.patterns[k:k + SLOT])
         elif reg == 0x1C and v & 2:
             self.clipi = 0
         elif reg == 0x19:
@@ -582,7 +607,7 @@ def model(clean, notes, art, y0, x0):
     return rows
 
 
-def compare(om, t, nx, notes, art, y0, x0, c, fail):
+def compare(om, t, nx, notes, art, y0, x0, c, fail, exact=True):
     """The original's window against the build's after the same copy: scenery + the noted pictures drawn the original's way must
     be the original's screen to the pixel (so every note has its true place), and the sprites must be exactly those pictures."""
     ours = _windows(t, nx, y0, x0)
@@ -591,7 +616,7 @@ def compare(om, t, nx, notes, art, y0, x0, c, fail):
         y = y0 + k
         a = hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2
         o = int.from_bytes(bytes(om[i] for i in range(a + x0 // 8, a + 31)), 'big') << 8
-        if o != v:
+        if o != v and exact:
             fail('the original shows something else', (y, bin(o ^ v).count('1'), hex(o ^ v)))
             break
     want = expected([n[:6] for n in notes], art)
@@ -754,10 +779,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pics=None, seed
             if collect and len(states) < collect and c['copies'] > 40 * len(states) + 5:
                 states.append((list(h.R), [h.mem[i] for i in range(0x10000)]))
             pos = 0x4000                             # not-address: where the RAM begins
-            # zone 1 never empties its buffer above line 48 (never shown) nor below line 84 (the waves cover it; the window
-            # comparison sees it): old figures stay there in the original only
-            top = [(BUFFER, BUFFER + 48 * WIDTH), (BUFFER + 84 * WIDTH, BUF_ATTR + 6 * WIDTH)] if pc == LOWER or h.zone1() else []
-            for a, b in sorted(skip + top + [(LISTS, BUFFER)]) + [(0x10000, 0x10000)]:       # not-address: the end
+            for a, b in sorted(skip + [(LISTS, BUFFER)]) + [(0x10000, 0x10000)]:       # not-address: the end
                 if a > pos:
                     k = next((i for i in range(pos, a) if o[i] != t[i]), None)
                     if k is not None:
@@ -801,10 +823,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pics=None, seed
                 h.fail('the change ran into the beam or the frame interrupt', (a, b))
             compare(h.mem, tw.mem, nx, h.notes, tw.art, y0, x0, c, h.fail)
             h.shown = None
-            if h.zone1():                            # zone 1's rows, painted once a pass: white, the lowest cyan (and the
-                #                                          last cell above it, which is left out here)
-                for r in range(6, 12):
-                    if set(tw.mem[BUF_ATTR + r * WIDTH:BUF_ATTR + r * WIDTH + 29]) != {5 if r == 11 else 7}:
+            if h.zone1():                            # zone 1's rows as the game paints them before its figures: white, the lowest
+                for r in range(7, 13):               # cyan (and the last cell above it, which is left out here)
+                    if set(tw.mem[hwaddr.ATTR + r * WIDTH + 1:hwaddr.ATTR + r * WIDTH + 30]) != {5 if r == 12 else 7}:
                         c['cells still a figure colour'] += 1
                         h.fail('a colour of a figure in the window', (r,))
                         break
@@ -874,7 +895,13 @@ class Pair:
         for a, _old, new in self.patch.sites:
             self.t.mem[a:a + len(new)] = list(new)
         self.t.nx.set_speed(speed)
-        self.notes = []
+        self.notes, self.z1, self.mixed = [], False, False
+
+    def sea(self):
+        """Zone 1's own state: the lower half of the buffer as the game empties it, both machines."""
+        for tw in (self.o, self.t):
+            tw.mem[BUFFER + 48 * WIDTH:BUFFER + LINES * WIDTH] = [0] * (48 * WIDTH)
+            tw.mem[BUF_ATTR + 6 * WIDTH:BUF_ATTR + 12 * WIDTH] = [7] * (4 * WIDTH + 29) + [5] * (WIDTH + 3)
 
     def call(self, at, ret=BACK, regs=None, hits=(), poke=None):
         """Both run the routine at `at` to its return. -> '' or what went wrong"""
@@ -896,6 +923,7 @@ class Pair:
     def draw(self, rec, x, line, zone1=False, turned=0, top=0, end=95, mode=0, spread=1, ret=BACK):
         """One picture through a plotter, both machines; x in the plotter's own steps."""
         flip = {rec: self.mem[rec] & 0x7F | turned << 7}
+        self.z1 = zone1
         w, h, raw = self.t.pics[rec]
         if turned:                                   # as the game turns it: the picture's bytes in place
             raw = bytes(_mirror(raw[y * w + w - 1 - k]) for y in range(h) for k in range(w))
@@ -909,6 +937,7 @@ class Pair:
         if ret in SCENERY or zone1 and ret == WAVE and not spread:
             return why
         if not zone1 and self.patch.see and mode == 3:
+            self.mixed = True                        # drawn by the game, sprites always in front: only the sprites can be compared
             return why
         self.notes.append((rec, (4 if zone1 else 2) * x, line, turned, 0 if zone1 else top, end, mode != 3 and spread != 0))
         return why
@@ -921,7 +950,8 @@ class Pair:
         c, bad = collections.Counter({'copies': 1}), []
         nx = self.t.nx
         y0, x0 = COPIES[kind]
-        compare(self.o.mem, self.t.mem, nx, self.notes, self.t.art, y0, x0, c, lambda k, info=(): bad.append('%s %s' % (k, str(info)[:120])))
+        compare(self.o.mem, self.t.mem, nx, self.notes, self.t.art, y0, x0, c, lambda k, info=(): bad.append('%s %s' % (k, str(info)[:120])),
+                not self.mixed)
         if [i for i in (0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) if self.o.R[i] != self.t.R[i]]:
             bad.append('registers')
         if nx.c['upload into a shown pattern!']:
@@ -929,7 +959,12 @@ class Pair:
             nx.c['upload into a shown pattern!'] = 0
         if nx.low != 0xFF or nx.high != 0xFF or self.t.mem[self.patch.syms['f_hook']] or not self.t.R[26]:
             bad.append('pages %02X %02X, flag %d, interrupts %d' % (nx.low, nx.high, self.t.mem[self.patch.syms['f_hook']], self.t.R[26]))
-        own = self.patch.see or not clean
+        o, t = self.o.mem, self.t.mem
+        if self.z1 and o[BUFFER:BUF_ATTR + 12 * WIDTH] != t[BUFFER:BUF_ATTR + 12 * WIDTH]:
+            bad.append('zone 1: the buffer is not the original\'s')
+        if self.z1 and any(t[hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x] for y in range(56, 84) for x in range(1, 31)):
+            bad.append('a figure in the window above the waves')
+        own = self.patch.see or not clean or self.z1
         if not own and self.t.mem[BUFFER + (y0 - 8) * WIDTH:BUFFER + 76 * WIDTH] != self.mem[BUFFER + (y0 - 8) * WIDTH:BUFFER + 76 * WIDTH]:
             bad.append('a figure in the buffer')
         if not own and self.t.mem[BUF_ATTR:BUF_ATTR + 12 * WIDTH] != self.mem[BUF_ATTR:BUF_ATTR + 12 * WIDTH]:
@@ -983,12 +1018,13 @@ def unit_tests(patch, states, neg=False, pics=None):
         n += 1
     for i in range(0, 2 * len(recs), 4 * step):      # zone 1: a wave behind, two figures, a wave in front
         P.load(n % 4)
-        why = P.draw(WAVES[n % 4], n * 2 % 60 - 8, WAVE_LINE, True, spread=0, ret=WAVE)
+        P.sea()
+        why = P.draw(WAVES[n % 4], n * 2 % 60 - 18, WAVE_LINE, True, spread=0, ret=WAVE)
         for j in range(2):
             k = (i + j * 5) % (2 * len(recs))
             why = why or P.draw(recs[k % len(recs)], (n * 11 + j * 13) % 64 - 6, 48 + (n * 7 + j * 9) % 40, True, turned=k // len(recs),
                                 end=87 if n % 3 == 0 and j else 95)
-        why = why or P.draw(WAVES[(n + 1) % 4], n * 6 % 60 - 8, WAVE_LINE, True, ret=WAVE)
+        why = why or P.draw(WAVES[(n + 1) % 4], n * 6 % 60 - 16, WAVE_LINE, True, ret=WAVE)
         result('zone 1 with a wave in front', why or P.copy(S('local.copy.six')))
         n += 1
     for i, (top, end) in enumerate(((18, 95), (0, 83), (18, 95), (0, 83)) * (1 if neg else 6)):
@@ -996,6 +1032,14 @@ def unit_tests(patch, states, neg=False, pics=None):
         why = P.draw(recs[(i * 7) % len(recs)], 20 + i, top - 9 + i if top else end - 12 + i, turned=i & 1, top=top, end=end)
         result('a picture the game cuts', why or P.copy(S('copier.entry')))
         P.clear()
+    for i in range(4 if neg else 24):                # the end of zone 1: waves only, with their rings, and what sinks
+        P.load(i % 4)
+        P.sea()
+        why = ''
+        for j in range(5):
+            why = why or P.draw(WAVES[(i + j) % 4], 2 * ((i * 5 + j * 9) % 40) - 18, WAVE_LINE, True, ret=S('local.wave.end.call') + 3)
+        why = why or P.draw(recs[i * 3 % len(recs)], 10 + i, 70, True)
+        result('zone 1, the waves at its end', why or P.copy(S('local.copy.six' if i % 3 else 'copier.entry'), clean=False))
     for ret in sorted(SCENERY - {S('local.wave.end.call') + 3}):
         P.load()
         why = P.draw(recs[30], 40, 40, ret=ret) or P.draw(recs[31], 60, 30)
@@ -1061,8 +1105,9 @@ def negative_patches(patch):
     turned = copy.copy(patch)
     turned.art = lambda pics: Art({a: (w, h, bytes(_mirror(raw[y * w + w - 1 - k]) for y in range(h) for k in range(w)))
                                    for a, (w, h, raw) in pics.items()}, patch.outline, patch.cmap)
-    return [('the figures stay in the buffer too', _find(patch, b'\x3e\x7e\x18', b'\x3e\x77\x18')),
-            ('zone 1\'s figures stay in the buffer too', _find(patch, b'\x3e\x7e\x32', b'\x3e\x77\x32')),
+    return [('the figures stay in the buffer too', _find(patch, b'\x3e\x7e\x32', b'\x3e\x77\x32')),
+            ('zone 1 shown from the game\'s buffer', _find(patch, b'\xe6\x01\xc8\x32' + le(s['V_Z1']), b'\xe6\x00\xc8\x32' + le(s['V_Z1']))),
+            ('the front waves without their ring', _find(patch, b'\xdd\xa6\x00\x4f', b'\xdd\xb6\x00\x4f')),
             ('the notes are not dropped at the undo', _without(patch, 'local.list.empty')),
             ('sprites left when the screen is cleared', _without(patch, 'screen.clear')),
             ('one half of the pattern memory only', _find(patch, b'\x3a' + le(s['V_HALF']) + b'\xee\x40', b'\x3a' + le(s['V_HALF']) + b'\xee\x00')),

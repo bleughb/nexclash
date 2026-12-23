@@ -2,9 +2,11 @@
 ; decisions games/navy_moves.md, places docs/sites/navy_moves.json (SITE_* names); hardware values are HW_* names.
 ;
 ; The game draws scenery and figures into a buffer (240 x 96) and copies it to the screen, about 7 times a second. In the build:
-; - its two figure plotters start in a hook that notes the picture (record, place, way round, the lines it may show in) and
-;   turns the plotter's own two stores into loads: the plotter does all its work in its own time and writes nothing. For a
-;   piece of scenery (the waves, the water surface, the dock's ground: told by the return address) the stores stay stores;
+; - its two figure plotters start in a hook that notes the picture (record, place, way round, the lines it may show in);
+; - zones 2 and 3: that hook turns the plotter's own two stores into loads: the plotter does all its work in its own time and writes
+;   nothing. For a piece of scenery (the water surface, the dock's ground: told by the return address) the stores stay stores;
+; - zone 1: the game never empties all of its buffer, so there the buffer stays the original's to the byte, figures and all, and
+;   the window is made from the only scenery it has, the five waves, noted like the figures;
 ; - every copy of the buffer is a hook: the noted pictures' patterns go to the half of the sprite memory that is not on show;
 ;   then the beam is waited for until it has left the window; then sprites and window change in one go at 28 MHz with
 ;   interrupts off, never while line 248 (the frame interrupt) can come; then the time that is left of the original's slow
@@ -23,6 +25,10 @@
 
 PAGE    EQU 24                  ; not-address: Next page of the hooks (slot 0 while one runs)
 PATPAGE EQU 25                  ; not-address: first Next page of the patterns (slot 1 while they are sent)
+WORKPAGE EQU 31                 ; not-address: the last of them: its second half is the work area of zone 1's window
+SEA     EQU 0x3000              ; not-address: 20 lines x 32 bytes: the waves
+RINGS   EQU 0x3300              ; not-address: 4 x 180 bytes: the waves' black rings, by the engine
+SRCS    EQU 0x3600              ; not-address: 54 words: where each line of the lower six rows comes from, by the engine
 MOST    EQU 100                 ; not-address: sprites
 FULL    EQU 64                  ; not-address: notes, and patterns of one half of the sprite memory
 SPRP    EQU 0x57                ; not-address: the sprite attribute port
@@ -49,7 +55,7 @@ NOTECOST EQU 24                 ; not-address: what a noted picture costs at 3.5
         ORG SITE_SCRATCH_AREA
 stubs:
 f_hook: db 0                    ; 1 while a hook runs at 28 MHz (the handler then runs at the caller's speed)
-f_notes: db 0                   ; pictures noted
+f_notes: db 0x80                ; pictures noted + 0x80: never the 0 the game has there, so a state check knows the byte as the build's
 s_note: nextreg HW_NR_MMU0,PAGE
         jp note
 x_note: nextreg HW_NR_MMU0,0xFF
@@ -66,7 +72,7 @@ x_fig1: nextreg HW_NR_MMU0,0xFF
         jp SITE_LOCAL_BOAT_ENTRY + 4
 s_clear: push af
         push bc
-        xor a
+        ld a,0x80
         ld (f_notes),a
         R_ADD 1 - 7 - 4
         pop bc
@@ -75,7 +81,7 @@ s_clear: push af
         jp SITE_LOCAL_LIST_EMPTY + 3
 s_empty: push af
         push bc
-        xor a
+        ld a,0x80
         ld (f_notes),a
         R_ADD 1 - 7 - 4
         pop bc
@@ -125,16 +131,17 @@ s_isr_out: ld a,(f_hook)
         pop ix
         jp SITE_LOCAL_IRQ_END + 4
 stubs_end:
-K_NOTE  EQU -64                 ; not-address: counts, as K_CLS, one for each way through a note
-K_FIG1  EQU -71                 ; not-address
-K_FRONT EQU -77                 ; not-address
-K_REAR  EQU -31                 ; not-address
+K_NOTE  EQU -66                 ; not-address: counts, as K_CLS, one for each way through a note
+K_FIG1  EQU -67                 ; not-address
+K_FRONT EQU -72                 ; not-address
+K_REAR  EQU -72                 ; not-address
+K_LAST  EQU -71                 ; not-address
 K_CLS   EQU -12                 ; not-address: a count, found by the unit case (the hook has no branch)
 
 ; ---- the hook page -----------------------------------------------------------------------------------------------------------
         ORG 0x0000              ; not-address: slot 0
         ds 16,0                 ; not-address: nothing at the restarts
-see:    db 0                    ; the option "Original see-through": 3 = the pictures the game draws without a mask stay its own
+see:    db 0xFF                 ; the option "Original see-through": 3 = the pictures the game draws without a mask stay its own
 V_SPD   db 0                    ; the caller's speed
 V_OLD   db 0                    ; sprites on show
 V_HALF  db 0                    ; the half of the pattern memory to fill next: 0 or 64
@@ -147,11 +154,14 @@ V_BUF   dw 0                    ; the next free byte in ATTRS
 V_FREE  dw 0                    ; the next free place in SENT
 V_TOP   db 0                    ; the lines of the figure's tile that show
 V_END   db 0
+V_COLS  db 0
 V_CUT   db 0
 V_MIRR  db 0
 V_R     db 0                    ; R at the hook's start
 V_RI    db 0                    ; fetches of the interrupts inside a copy's hook
 V_RS    db 0                    ; R when such an interrupt began
+V_FLAG  db 0
+V_Z1    db 0                    ; this copy is zone 1's: the window is made from the noted waves
 V_ADJ   db 0                    ; lines a frame is shorter than NL
 V_PACE  ds 26,0
 
@@ -198,13 +208,11 @@ note:   ld a,r
         cp high (SITE_LOCAL_QUAY_CALL_A + 3)
         jr z,.quay
 .fig:   ld a,(see)
-        or a
-        jr z,.solid
         ld c,a
         ld a,(SITE_LOCAL_MASK_MODE)
         cp c
         jr z,.scen
-.solid: call record
+        call record
         jr z,.scen              ; no room (never seen): the game draws it
         ld a,(SITE_LOCAL_CLIP_TOP)
         ld (bc),a
@@ -234,7 +242,7 @@ note:   ld a,r
 
 ; a picture into the list -> BC = its place for the lines it may show in; Z: the list is full
 record: ld a,(f_notes)
-        cp FULL
+        cp FULL + 0x80
         ret z
         ld c,a
         inc a
@@ -265,26 +273,28 @@ record: ld a,(f_notes)
         inc c                   ; NZ
         ret
 
-; ---- 0xD327, zone 1: HL = record, E = x / 4, D = line --------------------------------------------------------------------------
-fig1:   ld a,r
-        ld (V_R),a
-        pop bc
+; ---- 0xD327, zone 1: HL = record, E = x / 4, D = line. Flags of a note: 1 this plotter's scale, 2 a wave, 4 with its black ring,
+; 8 in front of the boat: shown as sprites too ------------------------------------------------------------------------------------
+fig1:   pop bc
         push bc
         ld a,b
         cp high (SITE_LOCAL_WAVE_CALL + 3)
         jr z,.wave
         cp high (SITE_LOCAL_WAVE_END_CALL + 3)
         jr z,.last
-.fig:   ld a,0x7E               ; LD A,(HL)
-        ld (SITE_LOCAL_BOAT_WRITE),a
-        ld a,0x3E               ; LD A,n
-        ld (SITE_LOCAL_BOAT_COLOUR),a
-.rec:   call record
-        jr z,.full
-        dec c                   ; the zone 1 plotter's scale: bit 0
-        ld a,(bc)
-        inc a
-        ld (bc),a
+.fig:   R_ADD K_FIG1            ; from here on every way is as long as the next
+        ld a,1
+.rec:   ld (V_FLAG),a
+        call record
+        jr z,.out               ; no room (never seen)
+        dec c
+        ld a,(V_FLAG)
+        push hl
+        ld h,b
+        ld l,c
+        or (hl)
+        ld (hl),a
+        pop hl
         inc c
         xor a
         ld (bc),a
@@ -292,38 +302,25 @@ fig1:   ld a,r
         ld a,(SITE_LOCAL_BOAT_BOTTOM + 1)
         dec a
         ld (bc),a
-        ld a,(SITE_LOCAL_BOAT_WRITE)
-        cp 0x77
-        jr z,.front
-        R_ADD K_FIG1
-        jp x_fig1
-.front: R_ADD K_FRONT
-        jp x_fig1
-.out:   ld a,(V_R)
-        R_SET 3 - 6 - 7
-        jp x_fig1
-.stay:  R_ADD K_REAR
-        jp x_fig1
-.full:  call .stores            ; no room (never seen): the game draws it
-        jr .out
+.out:   jp x_fig1
 .wave:  ld a,c
         cp low (SITE_LOCAL_WAVE_CALL + 3)
         jr nz,.fig
-        call .stores
         ld a,(SITE_LOCAL_MASK_SPREAD)
         or a
-        jr nz,.rec              ; a front wave: scenery, and once more as sprites
-        jr .stay
+        jr z,.rear
+        R_ADD K_FRONT
+        ld a,1 + 2 + 4 + 8
+        jr .rec
+.rear:  R_ADD K_REAR
+        ld a,1 + 2
+        jr .rec
 .last:  ld a,c
         cp low (SITE_LOCAL_WAVE_END_CALL + 3)
         jr nz,.fig
-        call .stores
-        jr .out
-.stores: ld a,0x77              ; LD (HL),A
-        ld (SITE_LOCAL_BOAT_WRITE),a
-        ld a,0x36               ; LD (HL),n
-        ld (SITE_LOCAL_BOAT_COLOUR),a
-        ret
+        R_ADD K_LAST
+        ld a,1 + 2 + 4
+        jr .rec
 
 ; ---- a copy of the buffer: A = its line in the table (low byte); the original leaves AF, BC, DE, HL as the line loop does --------
 copy:   ld b,a
@@ -349,9 +346,11 @@ copy:   ld b,a
         call hlib_pace_open
         push ix
         call figures
+        call waves
         pop ix
         ; the notes' own time at the game's speed goes to the debt
         ld a,(f_notes)
+        and 0x7F
         ld l,a
         ld h,0
         ld e,l
@@ -427,12 +426,30 @@ copy:   ld b,a
 .sent:  ld l,(ix+0)
         ld h,(ix+1)
         ld b,(ix+2)
-        call .loop
+        ld a,(V_Z1)
+        or a
+        jr z,.whole
+        ld a,b                  ; zone 1: the rows above its window (its first copy only), its last line for the registers' sake, then
+        sub 54                  ; not-address: the lines of the lower six rows
+        ld b,a
+        call nz,.loop
+        ld hl,SITE_LOCAL_ROWS_SIX + 53 * 4
+        ld b,1
+        call SITE_LOCAL_LINES_MAIN
         push af
         push bc
         push de
         push hl
-        call hlib_line
+        push ix
+        call sea
+        pop ix
+        jr .shown
+.whole: call .loop
+        push af
+        push bc
+        push de
+        push hl
+.shown: call hlib_line
         ld (B_STOP),hl
 .done:
         ld a,(V_CNT)
@@ -482,7 +499,7 @@ figures: ld hl,ATTRS
         ld hl,SENT
         ld (V_FREE),hl
         ld a,(f_notes)
-        or a
+        and 0x7F
         jp z,.end
         ld b,a
         ld iy,NOTES
@@ -529,7 +546,11 @@ figures: ld hl,ATTRS
         ret
 
 ; one note at IY: +0 record, +2 D, +3 E, +4 bit 7 turned round, bit 0 zone 1's scale, +5 first line, +6 last line it may show in.
-figure: ld c,(iy+5)
+figure: ld a,(iy+4)
+        and 2 + 8
+        cp 2
+        ret z                   ; a wave that hides nothing
+        ld c,(iy+5)
         ld a,(iy+6)
         inc a
         ld b,a                  ; B = end, C = top
@@ -783,6 +804,172 @@ upload: ld bc,HW_PORT_SPRITE_SLOT
 .done:  nextreg HW_NR_MMU0 + 1,0xFF
         ret
 
+; ---- zone 1's window, ahead of the change: the noted waves in the game's order on 20 empty lines in the work page ------------------
+waves:  xor a
+        ld (V_Z1),a
+        ld a,(f_notes)
+        and 0x7F
+        ret z
+        ld b,a
+        ld a,(NOTES + 4)
+        and 1
+        ret z
+        ld (V_Z1),a
+        nextreg HW_NR_MMU0 + 1,WORKPAGE
+        push bc
+        ld hl,SEA
+        ld de,SEA + 1
+        ld bc,20 * 32 - 1       ; not-address: a size
+        ld (hl),0
+        ldir
+        pop bc
+        ld iy,NOTES
+.one:   push bc
+        bit 1,(iy+4)
+        call nz,wave
+        ld de,8
+        add iy,de
+        pop bc
+        djnz .one
+        nextreg HW_NR_MMU0 + 1,0xFF
+        ret
+; one wave: 9 bytes a line, always on byte columns; the columns -8 to 29 are possible
+wave:   ld a,(iy+3)
+        sra a                   ; the first column, signed
+        ld c,a
+        ld b,9                  ; B = columns shown
+        ld e,0                  ; E = columns left out on the left
+        bit 7,a
+        jr z,.right
+        neg
+        ld e,a
+        ld a,9
+        sub e
+        ret z
+        ret c
+        ld b,a
+        ld c,0
+        jr .go
+.right: ld a,30
+        sub c
+        ret z
+        ret c
+        cp 9
+        jr nc,.go
+        ld b,a
+.go:    ld a,b
+        ld (V_COLS),a
+        ld l,(iy+0)
+        ld h,(iy+1)
+        ld d,0
+        inc hl
+        inc hl
+        add hl,de               ; HL = the picture's bytes
+        push hl
+        ld a,(iy+0)             ; which of the four: by its low byte
+        ld hl,WAVELOW
+        ld b,0                  ; not-address: a count
+.n:     cp (hl)
+        jr z,.m0
+        inc hl
+        inc b
+        jr .n
+.m0:    ld a,b
+        ld hl,RINGS
+        push de
+        ld de,180               ; not-address: bytes of a wave's ring
+        or a
+        jr z,.r0
+.rn:    add hl,de
+        dec a
+        jr nz,.rn
+.r0:    pop de
+        add hl,de
+        push hl
+        pop ix                  ; IX = its ring's bytes
+        ld hl,SEA
+        ld b,0
+        add hl,bc
+        pop de                  ; HL = place in the work lines, DE = the picture's bytes
+        ld c,20                 ; not-address: lines
+        bit 2,(iy+4)
+        jr nz,.ring
+.row:   push bc
+        push hl
+        ld a,(V_COLS)
+        ld c,a
+        ld b,0
+        push de
+        ex de,hl
+        ldir
+        pop hl
+        ld c,9
+        add hl,bc
+        ex de,hl
+        pop hl
+        ld c,32
+        add hl,bc
+        pop bc
+        dec c
+        jr nz,.row
+        ret
+.ring:  push bc
+        push hl
+        push de
+        push ix
+        ld a,(V_COLS)
+        ld b,a
+.b:     ld a,(hl)
+        and (ix+0)
+        ld c,a
+        ld a,(de)
+        or c
+        ld (hl),a
+        inc hl
+        inc de
+        inc ix
+        djnz .b
+        pop ix
+        ld de,9
+        add ix,de
+        pop hl
+        add hl,de
+        ex de,hl
+        pop hl
+        ld bc,32
+        add hl,bc
+        pop bc
+        dec c
+        jr nz,.ring
+        ret
+
+WAVELOW: db 0x30,0x0A,0xE4,0xBE ; not-address: the low bytes of the four waves' records
+
+; the lower six rows of the window from the work page: screen places from the game's own line list, sources from SRCS
+sea:    nextreg HW_NR_MMU0 + 1,WORKPAGE
+        ld hl,SITE_LOCAL_ROWS_SIX
+        ld ix,SRCS
+        ld a,54                 ; not-address: lines
+.l:     ld (V_COLS),a
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        inc hl
+        inc hl
+        push hl
+        ld l,(ix+0)
+        ld h,(ix+1)
+        inc ix
+        inc ix
+        call SITE_LOCAL_LINE_COPY
+        pop hl
+        ld a,(V_COLS)
+        dec a
+        jr nz,.l
+        nextreg HW_NR_MMU0 + 1,0xFF
+        ret
+
 ; every sprite off, for the screen's clearing: A, BC and HL are free there, DE is kept
 hide:   ld bc,HW_PORT_SPRITE_SLOT
         xor a
@@ -817,14 +1004,14 @@ V_AF:   db 0
 B_START: dw 0                   ; for the tests: the change's first and last line
 B_STOP: dw 0
 code_end:
-        ASSERT $ <= 0x0A80      ; not-address: the tables
-        ORG 0x0A80              ; not-address
-        ds 96,0                 ; not-address: the hooks' stack
+        ASSERT $ <= 0x0C80      ; not-address: the tables
+        ORG 0x0C80              ; not-address
+        ds 128,0                ; not-address: the hooks' stack
 STACK:
-        ORG 0x0B00              ; not-address
+        ORG 0x0D00              ; not-address
 HTAB:   ds 2 * HSIZE,0          ; not-address: by a record's high byte: a list of (low byte, picture's address), 0xFF ends it
 HSIZE   EQU 36                  ; not-address: 0x75 to 0x98
-        ORG 0x0C00              ; not-address
+        ORG 0x0E00              ; not-address
 NOTES:  ds 8 * FULL,0           ; not-address
 ATTRS:  ds 5 * MOST + 4 * MOST,0        ; not-address
         ds (-$) & 0xFF,0        ; not-address

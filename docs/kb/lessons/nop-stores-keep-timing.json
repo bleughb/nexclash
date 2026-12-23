@@ -42,7 +42,7 @@
   },
   {
    "game": "games/navy_moves.md",
-   "text": "One plotter draws figures and scenery: a hook at its head sets its two stores for every call, loads (LD A,(HL), LD A,n) for a figure, stores for a wave or the ground, told by the return address. The back buffer then holds scenery only, no undo or put-back is needed, and the game's memory equals the original's after every one of 4,769 passes.",
+   "text": "One plotter draws figures and scenery: a hook at its head sets its two stores for every call, loads (LD A,(HL)) for a figure, stores for the ground, told by the return address. The back buffer then holds scenery only at 3,618 copies, no undo or put-back is needed. Not where the game leaves old figures in a buffer it never empties wholly (its zone 1): there the buffer stays the original's and the window is made from the noted scenery.",
    "shown_on": "simulator"
   }
  ],
