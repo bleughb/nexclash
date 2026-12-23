@@ -163,7 +163,7 @@ def original_sim(z80, allow128=False):
     return from_snapshot(Simulator, snap), snap
 
 
-def converted_sim(nex, pc):
+def converted_sim(nex, pc, tail=True):
     """The .nex booted by the Next model to the game's PC (the start-up tail first), every Z80N instruction installed."""
     from . import nextboot, z80n
     made, base = [], nextboot._rw_simulator
@@ -178,14 +178,45 @@ def converted_sim(nex, pc):
         return Kept
     nextboot._rw_simulator = capture
     try:
-        st = nextboot.boot(nex, pc, sysrom=nextboot.system_rom3()[0], nexload=True, after=nextboot._tail_addr(nex))
+        st = nextboot.boot(nex, pc, sysrom=nextboot.system_rom3()[0], nexload=True, after=nextboot._tail_addr(nex) if tail else None)
     finally:
         nextboot._rw_simulator = base
     sim = made[-1]
     keep = (sim.after_ED[0x91], sim.after_ED[0x92])            # boot()'s NEXTREG: MMU and paging
     z80n.install(sim, None, strict=False)
     sim.after_ED[0x91], sim.after_ED[0x92] = keep
+    watch_rom(sim, st)
     return sim, st
+
+
+ROM_WRITES = 200             # lost writes kept a run
+
+
+def watch_rom(sim, st):
+    """Note every write of a hook that a ROM swallows: st['rom_writes'] {(PC, address): (value, the byte that stays)}, the first at each.
+    A hook in the alternate ROM that keeps a variable beside itself never changes it on the machine; a verifier whose area is RAM
+    passes it (Fist II: R, a speed and the time account wrong). A write of the byte that is there already changes nothing, what the
+    game's own code writes there is the original's, and below 0x2000 only the build's own bytes count: a hook that does the game's drawing also
+    does its writes through a null pointer (Bubble Bobble, 0x0002-0x0015). With Layer 2 write-over on (port 0x123B) the write goes to Layer 2 (Elite)."""
+    own, hook, R, mem, got = game_page(st), default_hook_code(), sim.registers, sim.memory, {}
+    mine = lambda a: a >= 0x2000 or hook(a, st)                # noqa: E731
+
+    def lost(a, v):
+        pc = R[24]
+        if len(got) < ROM_WRITES and not st.get('l2_over') and (pc, a) not in got and (hook(pc, st) if pc < 0x4000 else not own(pc)) and mine(a) and mem[a] != v:
+            got[(pc, a)] = (v, mem[a])
+    st['rom_writes'], st['on_lost'] = got, lost
+    return got
+
+
+def rom_writes_text(got):
+    """One line for watch_rom()'s notes, None for none."""
+    if not got:
+        return None
+    at = sorted({a for _, a in got})
+    (pc, a), (v, was) = sorted(got.items())[0]
+    return ('a hook writes into ROM, the write is lost on the machine: %d address(es) from 0x%04X to 0x%04X, first by the hook code at 0x%04X: 0x%02X to '
+            '0x%04X, which stays 0x%02X (keep a hook\'s variables in RAM: a page of its own or the game\'s free bytes)' % (len(at), at[0], at[-1], pc, v, a, was))
 
 
 def schedule(start, keys, warm):
@@ -617,6 +648,43 @@ def lines(res):
     return out, worst
 
 
+def _rom_writes_check():
+    """watch_rom() on the boot's own model: a hook in the alternate ROM at 0x0800 that writes 0x2810 while it is ROM is noted;
+    not the byte already there, not with a RAM page mapped there, not the game's own code writing there. -> failures"""
+    import tempfile
+    bad, hdr = [], bytearray(512)
+    hdr[0:8] = b'NextV1.2'
+    hdr[12:16] = bytes((0xF0, 0xBF, 0x00, 0xC0))             # SP 0xBFF0, PC 0xC000
+    hdr[18 + 10] = 1
+    hdr[139] = 10
+    write = '321028'                                          # LD (0x2810),A
+    for name, hook, game, want in (('a hook\'s variable in ROM', '3E5A' + write, '', {(0x0802, 0x2810): (0x5A, 0x30)}),
+                                   ('the same byte', '3E30' + write, '', {}),
+                                   ('a RAM page there', '3E5A' 'ED915118' + write + 'ED9151FF', '', {}),
+                                   ('Layer 2 there', '013B12' '3E13' 'ED79' '3E03' 'ED79' '3E11' 'ED79' '3E5A' + write, '', {}),
+                                   ('Layer 2 no more', '013B12' '3E01' 'ED79' 'AF' 'ED79' '3E5A' + write, '', {(0x080C, 0x2810): (0x5A, 0x30)}),
+                                   ('a null pointer\'s write', '3E5A' '320500', '', {}),
+                                   ('the hook\'s own byte below 0x2000', '3E5A3C' '320108', '', {(0x0803, 0x0801): (0x5B, 0x5A)}),
+                                   ('the game\'s own write', '3E5A', write, {})):
+        hook, game = bytes.fromhex(hook + 'C9'), bytes.fromhex(game or '000000')
+        code = bytes.fromhex('ED918E03' 'ED918CC0' '210000' '110000' '010040' 'EDB0' '2140C0' '110008' '012000' 'EDB0' 'ED918C80' '00' 'CD0008') + game + b'\x00'   # the ROM's copy, the hook; stop at 0xC022, then the call
+        fd, nex = tempfile.mkstemp(suffix='.nex')
+        os.write(fd, bytes(hdr) + (code.ljust(64, b'\0') + hook).ljust(16384, b'\0'))
+        os.close(fd)
+        try:
+            sim, st = converted_sim(nex, 0xC022, tail=False)
+            R = sim.registers
+            while R[24] != 0xC029:
+                sim.opcodes[sim.memory[R[24]]]()
+            if st['rom_writes'] != want or bool(want) != bool(rom_writes_text(st['rom_writes'])):
+                bad.append('rom writes, %s: %r, want %r' % (name, st['rom_writes'], want))
+        except RuntimeError as e:
+            bad.append('rom writes, %s: %s' % (name, e))
+        finally:
+            os.remove(nex)
+    return bad
+
+
 def selfcheck():
     """-> failures. A synthetic 48K program (no game data): a main loop that HALTs, counts a pass and burns time; the
     'converted' copy calls a hook in slot 1 RAM that burns more, at 3.5 MHz then at 28 MHz."""
@@ -866,6 +934,7 @@ def selfcheck():
     if got != [INT_LINE, 311, 0, 247]:                    # hooks compare the line with 248 (cyclone, scooby_doo, rainbow)
         bad.append('pacerun: video line base: %r (the interrupt at line %d, the first pixel row 0)' % (got, INT_LINE))
     bad += _hook_page_check()
+    bad += _rom_writes_check()
     return bad
 
 

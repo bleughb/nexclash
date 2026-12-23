@@ -1,0 +1,34 @@
+{
+ "id": "lesson.second-picture-follows-the-copy-row-by-row",
+ "kind": "method",
+ "claim": "Where many figures share one back buffer, a second coloured buffer that goes to Layer 2 row by row behind the game's own copy keeps colour and pixels together without waiting for the beam.",
+ "evidence": [
+  {
+   "game": "games/strike_force_cobra.md",
+   "text": "An 8-bit second buffer goes to Layer 2 row by row behind the game's own copy: no picture line shows half a change. Outlines lie one pixel outside the dirty rectangles: in the ring round each only outline pixels may come and go.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "facts": {
+  "draw": "back-buffer"
+ },
+ "when": [
+  "render.target.back_buffer"
+ ],
+ "card": "patch.display-atomic-switch",
+ "words": [
+  "layer 2",
+  "back buffer",
+  "dirty rectangle",
+  "row by row",
+  "tearing",
+  "outline"
+ ],
+ "review": "extracted",
+ "as_of": "1.4.0",
+ "stage": [
+  "B1"
+ ]
+}
