@@ -3,8 +3,9 @@
 Techniques: `patch.xor-overlay-keep-ula`
 
 ## Next session
-Stage: engine built (nexclash/antiquity_jones.py, asm/antiquity_jones_hooks.asm, profile, record, detector, registry row); the full verify runs once and is stamped, PR #536 draft. Next: owner play of antiquity_jones_sprites.nex (JNext or hardware); a recording past the first game (later rooms, pause); on hardware the 128K ROM 1 is the Next's ROM 3 (the 128K ROM 1's IM 1 keypad poll and AY writes are absent; the game never reads the keypad).
-Open: the spawn call site 0x8F96 is never reached by the recording (unit test only); X >= 240 is not reached (the plotter wraps its third column there, sprites do not); the game-over return to BASIC runs the 128K ROM 0, which the Next model does not carry.
+Version 1.1, 2026-12-24: both builds bring both of the 128K's ROMs; 1.0 reset at the first key on a Next ("The ROMs under it" below).
+Stage: engine built (nexclash/antiquity_jones.py, asm/antiquity_jones_hooks.asm, profile, record, detector, registry row); the full verify runs once and is stamped, PR #536 draft. Next: owner play of antiquity_jones_sprites.nex (JNext or hardware); a recording past the first game (later rooms, pause).
+Open: the spawn call site 0x8F96 is never reached by the recording (unit test only); X >= 240 is not reached (the plotter wraps its third column there, sprites do not).
 
 ## Identity
 The BASIC loader's REM lines read "Antiquity Jones" and "(c) Paul Jenkinson 2012"; the title screen (frame 29672) shows ANTIQUITY JONES and "(c) Paul Jenkinson 2012", and the HUD row shows the same name. The title agrees with the inputs folder.
@@ -61,7 +62,14 @@ Hook time (measured in the verify): about 1,100 T an event, worst 2,092 T, 2 to 
 ## Colours (chosen; owner default: one colour per figure type, sprites off in menus and pause)
 Scenery is blue and cyan on dark blue, so no blue or cyan. Type 0 (images 0-5, the only type kept through room changes: the player, inferred) bright yellow; 1 bright red; 2 bright magenta; 3 white; 4 orange; 5 bright green; 6 pink; 7 white-green. The builder lists the final colours in the PR.
 
+## The ROMs under it (1.1, 2026-12-24)
+- 1.0, seen on JNext with NextZXOS's ROMs, default and plain build: the title shows, the first key resets the machine. Traced: the key ends the machine code's title loop and the game goes back to its BASIC program; the ROM switch at 0x5B00 runs (the 128K's own, in the printer buffer) and selects ROM 0; one frame later the machine runs 0x0000 and starts again. The recording runs 350 addresses of ROM 0. On the 128K they are its BASIC editor; NextZXOS has another program there.
+- 1.1: ROM 1 and ROM 0 of the 128K are the build's own alternate ROMs, in both builds (`tailplace.bring_rom128`; the record's `plain_rom` 128). The start-up's register block takes 20 of ROM 1's unused bytes at 0x3CA0. No hook changed.
+- From cold on JNext, both builds: a key, a game played until the energy is gone, GAME OVER, the return to BASIC, the title without figures, a second game.
+- Why no check said it: the ROM paths check compared only the 48K BASIC ROM; what ran in ROM 0 was not judged. It is a fault now.
+
 ## Lessons
+- [kb lesson.start-and-interrupt-on-the-nexts-own-rom: the same fault with the 128K's ROM 0] failed: a 128K game that works from its BASIC program was released on NextZXOS's ROMs and reset at the first key. worked: both of the 128K's ROMs as the build's own
 - [local: 128K ROM 1 owns the usual hook area] A 128K game that keeps ROM 1 selected runs the 128K ROM 1's 0x386E-0x3CFE code from its IM 1 handler, so the alt-ROM hook area is not free there; hooks in a proven-untouched RAM hole avoid it.
 - [local: snapshot at an interrupt entry] PC 0xFFFF with a relative jump that reads ROM byte 0 lands on 0xFFF4: start there.
 - [local: figures are swapped by a depth sort] Sprite slots keyed by a figure's table index break when the game swaps whole entries: hook the swap and keep an entry-to-pair map; the differential check that every pixel a plot changes is under a sprite found it in the first 3,000 frames.
@@ -88,3 +96,4 @@ Scenery is blue and cyan on dark blue, so no blue or cyan. Type 0 (images 0-5, t
 - 2026-12-08 stage 1 (design question drafted): about 0.1 h, about 8 tool calls.
 - 2026-12-13 stage 2 (analysis: 128K answer, design, sites table): usage not found (no Claude Code transcript for this folder: --usage TEXT).
 - 2026-12-13 stage 3 (engine, hooks, verify, full replay stamped): usage none recorded.
+- 2026-12-24 version 1.1 (both of the 128K's ROMs come with both builds; no hook changed).

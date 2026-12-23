@@ -1,5 +1,5 @@
 """Antiquity Jones (128K, one-man BASIC + machine code game) - engine 'antiquity_jones': the figures as hardware sprites over the game's
-own pixels (overlay, no alt ROM). Facts and decisions: games/antiquity_jones.md; hooks: asm/antiquity_jones_hooks.asm; places:
+own pixels (overlay). Facts and decisions: games/antiquity_jones.md; hooks: asm/antiquity_jones_hooks.asm; places:
 docs/sites/antiquity_jones.json.
 
 One XOR plotter draws every figure (16 x 16, one bit a pixel, 3 bytes a row, no attributes) for 12 figure records. The pass over the
@@ -7,7 +7,8 @@ records calls it three ways (erase, draw, erase+draw in one loop); a spawn routi
 wrapped: a record owns two sprites, the new appearance is shown in the idle one before the plot, the old one is hidden after it.
 The room draw, the start clear and the exit to BASIC hide everything. The game does not read figure pixels, and the ULA stays the
 game's own byte for byte. The game is genuinely 128K (ROM 0 / ROM 1 swaps through its trampoline at 0x5B00, AY, the 128K ROM 1's
-interrupt code), so the verify and the boot check here are this engine's own 128K ones (the toolkit's are 48K).
+interrupt code), so the verify and the boot check here are this engine's own 128K ones (the toolkit's are 48K). Both builds bring both of the 128K's ROMs
+(tailplace.bring_rom128): the machine code works from a BASIC program, and NextZXOS has other programs in those ROMs.
 """
 import collections
 import hashlib
@@ -36,6 +37,7 @@ NREC, RECLEN = 12, 15                                  # not-address: figure rec
 SCRATCH = S('scratch.area')
 V_PAR = SCRATCH + 0x1000                               # not-address: the asm's parity bytes (V_PAR)
 TAIL_ADDR = SCRATCH + 0x1800                           # not-address: the start-up tail, apart from hooks and state
+ROM_PAGE = 24                      # not-address: the pages with the 128K's ROM 1 (ROM_PAGE: its upper half, the start-up's registers in it)
 START_PC = 0xFFF4                  # not-address: the snapshot's PC 0xFFFF is a JR whose target is here (JP the IM 2 handler)
 UNPACKED_PC = START_PC             # the first run of the game's own code in a recording: the IM 2 entry (the BASIC loader before it is not the build's)
 PAT_BYTES = 128                                        # not-address: one 16 x 16 4-bit pattern
@@ -71,7 +73,7 @@ def patterns(snap):
 
 
 class Patch:
-    name = 'Antiquity Jones figures -> hardware sprites over the game\'s own pixels (RAM hole hooks, no alt ROM)'
+    name = 'Antiquity Jones figures -> hardware sprites over the game\'s own pixels (RAM hole hooks; the 128K\'s own two ROMs)'
 
     def __init__(self, prof=None, hooks=None):
         self.prof = prof or load_profile()
@@ -86,7 +88,8 @@ class Patch:
         self.keep_printer_buffer = True              # the 128K ROM trampoline at 0x5B00 is read before it is written
         self.tail_addr = TAIL_ADDR
         self.max_tail = 0x400
-        self.altrom = None
+        from .tailplace import bring_rom128
+        bring_rom128(self, ROM_PAGE)
         self.sites = []
         self.start_pc = START_PC
         self.omit = set()                            # site kinds left unpatched (the negative controls)
@@ -133,7 +136,7 @@ def build(z80, out, name, say=print):
     from . import z80tonex as zt
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')
-    conv = zt.convert(z80, plain, TAIL_ADDR, True, quiet=True)
+    conv = zt.convert(z80, plain, TAIL_ADDR, True, quiet=True, keep_printer_buffer=True)     # the record's plain_rom: the 128K's ROMs
     bad = boot_check(plain, z80, None, (conv[1], conv[1] + len(conv[2])))
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     patch = Patch()
@@ -146,8 +149,8 @@ def build(z80, out, name, say=print):
 
 def boot_check(nex, z80, patch=None, tail=None):
     """Boot the NEX in the Next model (nextboot.boot) to the start PC: registers, the NEX banks = the (patched) snapshot's (the
-    patterns ride in the stub bank, not in a game bank), RAM view, MMU, paging (7FFD = the snapshot's, ROM 1), $8C = 0, sprites
-    enabled with the palette and the patterns the Next shows. No alt ROM is built, so nothing about ROM 3 against the 128K ROM 1."""
+    patterns ride in the stub bank, not in a game bank), RAM view, MMU, paging (7FFD = the snapshot's, ROM 1), both of the
+    128K's ROMs as the alternate ROM ($8C = 0x80), sprites enabled with the palette and the patterns the Next shows."""
     import copy
     from . import nextboot, z80tonex as zt
     s = zt.Z80Snapshot(z80)
@@ -177,8 +180,14 @@ def boot_check(nex, z80, patch=None, tail=None):
         bad.append(('paging', hex(st['p7ffd']), hex(s.port7ffd), hex(st['p1ffd'])))
     if st['mmu'] != [0xFF, 0xFF, 10, 11, 4, 5, 2 * top, 2 * top + 1]:
         bad.append(('MMU', st['mmu']))
-    if st['nr'].get(0x8C, 0) != 0:
+    if st['nr'].get(0x8C, 0) != 0x80:
         bad.append(('$8C', st['nr'].get(0x8C)))
+    from skoolkit import ROM128, read_bin_file
+    for k in (0, 1):
+        own, regs = read_bin_file(ROM128[k], 16384), range(0x3CA0, 0x3CB4) if k else ()          # not-address: the start-up's registers in ROM 1
+        off = [a for a in range(16384) if st['alt'][k][a] != own[a] and a not in regs]
+        if off:
+            bad.append(('alternate ROM image %d is not the 128K\'s ROM %d' % (k, k), len(off), off[:4]))
     if patch is not None:
         if (0x15, 0x01) not in st['nrlog']:
             bad.append(('sprites not enabled',))

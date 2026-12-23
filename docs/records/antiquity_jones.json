@@ -51,14 +51,15 @@
   "minutes": 60,
   "note": "auto: the replay with every plot call site (pair, draw, erase), the depth-sort swap, the room draw, the start clear and the exit to BASIC: original and hook from the same state (registers, memory, ULA byte for byte), every pixel the game's own plotter changes under an opaque sprite in the figure's colour, the sprites equal to the plotter's own pixels run on a screen that reads 0, sprites against the figure table at every frame wait; unit cases for every frame, shift and edge X/Y, the spawn call site, twelve live records, parity, the hide-all sites and the swap; nine broken builds counted against the recording and the unit cases"
  },
+ "plain_rom": "128",
  "outputs": {
   "plain": {
    "file": "antiquity_jones.nex",
-   "md5": "c7a73415eb20460a8631814f65a9968a"
+   "md5": "1abb738f8ef988d93ca3b95d52cee94d"
   },
   "sprites": {
    "file": "antiquity_jones_sprites.nex",
-   "md5": "0847d2f46416f2b84f31322c1bf84b5a"
+   "md5": "7ba0550acec6cc24dc15d3183ea7bc3f"
   }
  },
  "repro": [],
