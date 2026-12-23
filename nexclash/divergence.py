@@ -103,6 +103,7 @@ NAMES = {0: 'A', 1: 'F', 2: 'B', 3: 'C', 4: 'D', 5: 'E', 6: 'H', 7: 'L', 8: 'IXh
 JUMPS = frozenset([0xC3, 0xCD] + list(range(0xC2, 0x100, 8)) + list(range(0xC4, 0x100, 8)))    # JP nn, CALL nn, JP / CALL cc,nn
 BLOCK_MOVES = (0xA0, 0xA8, 0xB0, 0xB8)    # LDI LDD LDIR LDDR (after ED)
 DEAD_STACK = 128             # bytes below SP not compared: dead stack, where hooks push and pop
+HANDLER_MAX = 2_000_000       # instructions an interrupt routine may run (other_r)
 OPEN_FRAMES = 300            # frames of the build a hook call may stay open over passes (a view drawn in one call): then unknown
 STALL = 100                   # frames over the original's window (and 4 x it) before the build is said not to reach the pass
 OWN_KEY = "- Build's own bytes:"    # the notes line that declares a range (declared())
@@ -385,6 +386,9 @@ class Trace:
     def __init__(self, replay=None):
         self.ints, self.ports, self.exits, self.reads, self.writer = [], [], {}, Reads(), {}
         self.hits, self.unknown, self.n, self.replay = {}, [], 0, replay
+        self.serving = None                          # replay: the handler of an interrupt the build took in a hook: [sp, return, R read there, ...]
+        self.calls, self.ran, self.until = {}, None, None        # {a hook call's entry: (its exit, {pc: runs between them})}; the call open now:
+                                                     # its runs, and (replay) its exit
         self.sites = {}                              # executions of the build's own bytes in game memory, by address
         self.pc, self.hook, self.block, self.last, self.own = 0, None, False, None, None
         self.deferred, self.approx, self.approx_why = [], None, None
@@ -499,6 +503,31 @@ class Machine:
     def time(self):
         return self.cyc
 
+    def at_return(self, sp):
+        """What an interrupt routine left: memory but the dead stack, the registers but R."""
+        v = bytearray(self.view())
+        for a in dead_stack(sp):
+            v[a - GAME] = 0
+        return bytes(v), [self.R[i] for i in REGS if i != 15]
+
+    def other_r(self, sv, trace):
+        """The rest of the interrupt routine, from its first LD A,R, with the original's own R and with every bit of it turned: [at_return()]
+        of each, None when it does not come back. The machine is left as it was."""
+        R, mem, ops, rp, out = self.R, self.mem, self.ops, trace.replay, []
+        s, ports, unknown, reads, writer = self.save(), rp['ports'], len(trace.unknown), trace.reads, dict(trace.writer)
+        for flip in (0, 0xFF):
+            rp['ports'], trace.reads = collections.deque(ports), Reads()
+            R[15] = s[2][15] ^ flip
+            for _ in range(HANDLER_MAX):
+                if R[24] == sv[1] and R[12] == sv[0]:
+                    out.append(self.at_return(sv[0]))
+                    break
+                ops[mem[R[24]]]()
+            self.restore(s)
+        rp['ports'], trace.reads, trace.writer = ports, reads, writer
+        del trace.unknown[unknown:]
+        return out if len(out) == 2 else None
+
     # --- running ---
     def go(self, at, limit, trace=None, passes=1):
         """Run until PC == at (at least one instruction first) with the game's own page at its slot (pacerun.game_page: a
@@ -522,6 +551,22 @@ class Machine:
                 if w is not None:
                     w.pc, w.sp = pc, R[12]
                 if rp is not None:                      # before the pass test: an interrupt can be due at the pass address itself
+                    sv = trace.serving
+                    if sv is not None:
+                        if pc == sv[1] and R[12] == sv[0]:           # the handler is over
+                            if sv[4] is not None:
+                                if any(self.at_return(sv[0]) != x for x in sv[4]):
+                                    trace.unknown.append('the interrupt routine does not only make noise from R: with another R it leaves another state')
+                                    return False
+                                R[15] = (R[15] - sv[3]) & 0x7F | R[15] & 0x80 ^ sv[3] & 0x80
+                            trace.serving = None
+                        elif sv[4] is None and mem[pc] == 0xED and mem[(pc + 1) % 65536] == 0x5F:
+                            sv[4] = self.other_r(sv, trace)
+                            if sv[4] is None:
+                                trace.unknown.append('the interrupt routine with another R did not come back')
+                                return False
+                            sv[3] = (sv[2] - R[15]) & 0x7F | (sv[2] ^ R[15]) & 0x80
+                            R[15] = sv[2]
                     key = (pc, trace.hits.get(pc, 0))
                     head = rp['ints'][0] if rp['ints'] else None
                     if type(head) is list:              # an interrupt the build took inside a hook call: by T from its entry
@@ -532,9 +577,12 @@ class Machine:
                     if head == key or owed is not None:
                         due, owed = owed if owed is not None else rp['ints'].pop(0), None
                         if R[26]:
+                            sp_was = R[12]
                             if not self.sim.accept_interrupt(R, mem, prev):
                                 owed = due              # right after an EI (or a prefix): it comes one instruction later
                             lost = None if owed is not None else due[4] if type(due) is list else getattr(due, 'lost', None)
+                            if rp.get('noise') and lost and lost[4] is not None and trace.serving is None:
+                                trace.serving = [sp_was, pc, lost[4], None, None]
                             if lost and lost[2] and rp.get('hold_r') == 'all':        # the hook gave R back without this interrupt's fetches
                                 R[15] = R[15] & 0x80 | (R[15] - lost[0]) & 0x7F
                             elif lost and lost[2] and rp.get('hold_r'):
@@ -543,6 +591,14 @@ class Machine:
                             trace.unknown.append('an interrupt point with interrupts off in the original (0x%04X)' % pc)
                         if owed is None:
                             continue
+                    if trace.until == key:
+                        there = rp['calls'][trace.mine][1]
+                        for a in set(there) | set(trace.ran):
+                            trace.hits[a] = trace.hits.get(a, 0) + there.get(a, 0) - trace.ran.get(a, 0)
+                        trace.ran = trace.until = None
+                    if trace.ran is None and key in rp['calls'] and key not in trace.calls:
+                        trace.ran, trace.mine, trace.until = {}, key, rp['calls'][key][0]
+                        trace.calls[key] = None
                     if key in rp['exits'] and key not in trace.exits and rp.get('hold_r') == 'exit':
                         held = [x[0] for x in rp['held'] if x[3] == key]           # at the call's return: is R off by just some of them?
                         off = (R[15] - rp['exits'][key]) & 0x7F
@@ -568,6 +624,10 @@ class Machine:
                             lent = True                 # no CALL, but the return address on the stack is the hook's: no exit yet
                         elif R[12] >= inside[1] or not called:
                             key = (pc, trace.count(pc))
+                            if not frames and trace.ran is not None:
+                                if inside[0] >= GAME:                # an entry in the ROM is no place of the original's: it runs its own code there
+                                    trace.calls[(inside[0], inside[3])] = (key, trace.ran)
+                                trace.ran = None
                             if all(f[4] for f in frames):       # else the original's interrupt comes elsewhere: other registers
                                 trace.exits[key] = (n + 1, [R[i] for i in REGS], inside[0])
                             trace.ints += [Point(key, *w) for w in trace.deferred]    # interrupts taken inside the call: the original gets them here
@@ -587,6 +647,12 @@ class Machine:
                 if trace is not None:
                     trace.n = n
                     trace.block = mem[pc] == 0xED and mem[(pc + 1) % 65536] in BLOCK_MOVES
+                    if not in_hook and frames and mem[pc] == 0xED and rp is None:
+                        op2, it = mem[(pc + 1) % 65536], frames[0][3]           # the handler of an interrupt a hook call was stopped by
+                        if op2 == 0x5F and it[4] is None:
+                            it[4] = R[15]
+                        elif op2 == 0x4F:           # LD R,A: what the hook makes of R after that is nobody's sum of fetches
+                            it[5] = True
                     if in_hook and mem[pc] == 0xED:
                         op2 = mem[(pc + 1) % 65536]
                         if op2 == 0x5F:                 # LD A,R
@@ -596,6 +662,8 @@ class Machine:
                                 x[2] = x[2] or x[1]
                     if in_hook and inside is None:
                         inside = [pc, R[12], mem[pc] if pc < GAME else None, trace.count(pc), self.cyc, n if site else -1]
+                        if not frames and rp is None:
+                            trace.ran = {}
                     elif in_hook:
                         inside[2], lent = mem[pc], False        # the hook's last opcode: a CALL / RST out of it calls game code
                     ran = in_hook
@@ -604,6 +672,8 @@ class Machine:
                         trace.hits[pc] = trace.hits.get(pc, 0) + 1
                     elif pc >= GAME and self.own(pc):       # not a page of the build's at a game slot: no place the original reaches
                         trace.sites[pc] = trace.sites.get(pc, 0) + 1
+                    if trace.ran is not None and (not in_hook or pc >= GAME and self.own(pc)):
+                        trace.ran[pc] = trace.ran.get(pc, 0) + 1
                 prev = pc
                 if mem[pc] == 0x76 and R[26]:              # HALT, interrupts on: asleep until the next interrupt
                     if rp is not None:
@@ -632,13 +702,17 @@ class Machine:
                             lost = None
                             if inside is not None and ran and sp_was >= inside[1] and not self.hook(nxt):
                                 key = (nxt, trace.count(nxt))      # right after the hook's last jump: the call is over
+                                if not frames and trace.ran is not None:
+                                    if inside[0] >= GAME:
+                                        trace.calls[(inside[0], inside[3])] = (key, trace.ran)
+                                    trace.ran = None
                                 trace.ints += [Point(key, *x) for x in trace.deferred]
                                 for mk in trace.timed:
                                     mk[3] = key
                                 trace.deferred, trace.timed, inside, ran = [], [], None, False
                                 r_read, taken = False, []
                             if inside is not None:
-                                lost = [0, r_read, False, None]
+                                lost = [0, r_read, False, None, None, False]
                                 taken.append(lost)
                             alt = None if ran or inside is None else (nxt, trace.count(nxt))      # in game code the hook called
                             exact = lent and not ran or inside is not None and inside[5] == n
@@ -854,7 +928,7 @@ def where(a, own, cm):
 
 def _lost(i):
     """The `lost` of a replay's interrupt (Point), or a harmless one."""
-    return (i[4] if type(i) is list else getattr(i, 'lost', None)) or (0, 0, False, None)
+    return (i[4] if type(i) is list else getattr(i, 'lost', None)) or (0, 0, False, None, None, False)
 
 
 def _alt(i):
@@ -880,13 +954,17 @@ def classify(rm, cm, so, sc, at, limit, own, c_final, passes=1):
     # R and its write of R are not in it: 'exit', at each call's return only what that hook lost, as some hooks count them; 'all'); an
     # interrupt in game code the hook had CALLed at the same instruction; both
     first_try = None
-    for hold, exact in ((None, False), ('exit', False), ('all', False), (None, True), ('exit', True), ('all', True)):
+    # last, each of them with the R the build's interrupt routine read in a hook (noise: the original's own is as much by chance), when
+    # that routine sets no R and leaves the same with others
+    noisy = [_lost(i) for i in tc.ints if _lost(i)[4] is not None]
+    for hold, exact, noise in ((h, x, z) for z in ((False, True) if noisy and not any(i[5] for i in noisy) else (False,)) for h, x in (
+            (None, False), ('exit', False), ('all', False), (None, True), ('exit', True), ('all', True))):
         if hold and not any(_lost(i)[2] for i in tc.ints) or exact and not any(_alt(i) for i in tc.ints):
             continue
         ints = [Point(_alt(i), _lost(i)) if exact and _alt(i) else list(i) if type(i) is list else i for i in tc.ints]
         rm.restore(so)
-        rp = {'ints': ints, 'ports': collections.deque(tc.ports), 'exits': {k: v[1][14] for k, v in tc.exits.items()},
-              'limit': 50 * tc.n + 1_000_000, 'hold_r': hold, 'held': []}
+        rp = {'ints': ints, 'ports': collections.deque(tc.ports), 'exits': {k: v[1][14] for k, v in tc.exits.items()}, 'calls': tc.calls,
+              'limit': 50 * tc.n + 1_000_000, 'hold_r': hold, 'held': [], 'noise': noise}
         ok_r, tr = traced(rm, at, limit, rp, passes=passes)
         first, regs = state_diff(rm, cm, own) if ok_r else (None, None)
         if ok_r and first is None and regs and own.figure:
@@ -898,11 +976,14 @@ def classify(rm, cm, so, sc, at, limit, own, c_final, passes=1):
             out['_tc'] = tc
             if hold:
                 out['held_r'] = True
+            if noise:
+                out['noise'] = len(noisy)
             if rm.R[15] != cm.R[15]:
                 out['r_off'] = True                 # own.r_free: R alone differs from the replay's
             return dict(out, cls=TIMING, why='a same-content replay of the original with the build\'s interrupt points and inputs ends '
                         'in the build\'s state%s: only time differed' % (', R counted without the interrupts taken between a hook\'s read '
-                                                                         'and its write of R (the hook gives R back as if none had come)' if hold else ''))
+                                                                         'and its write of R (the hook gives R back as if none had come)' if hold else '')
+                        + (', the interrupt routine given the R it read in the build (it leaves the same with others)' if noise else ''))
         first_try = first_try or (ok_r, tr, first, regs, rp)
     ok_r, tr, first, regs, rp = first_try                    # the evidence is the plain replay's
     ev = []                                                   # (conv instruction index, what, class)
@@ -1212,6 +1293,10 @@ def lines(res, horizon=None):
         out.append('  A HOOK SWITCHED OFF BY THIS CHECK: the re-sync at pass %d, frame %d put the original\'s address 0x%04X over the build\'s 0x%04X (hook code) at 0x%04X: '
                    'from there on the build ran without that hook. Name the bytes: `%s 0x%04X-0x%04X: written by <the code that fills them in>; read by '
                    '<the code that uses them, for a jump the jump itself, 0x%04X-0x%04X>: <why>`' % (n, f, now, was, a, OWN_KEY, a, a + 1, a - 1, a - 1))
+    loud = sum(d.get('noise', 0) for d in res['divergences'])
+    if loud:
+        out.append('  %d interrupt(s) in hooks read R for a noise: replayed with the R the build had there, after a proof that the routine leaves the '
+                   'same state with another R; how the noise sounds is not compared' % loud)
     if res['ratio'] is not None:
         out.append('  pace over the strict windows (each from equal state): %.3f (original T / build T)' % res['ratio'])
     if ds:
@@ -1390,13 +1475,15 @@ def machines(z80, nex, start='', keys=None):
 #   'use': and keeps the value (0x9307); 'test': and compares it; 'back': the loop copies a screen byte into the box (0x9328), 'backtest': and compares it; 'ldir': the same with the graphic moved in by LDIR; 'move': the LDIR goes to game data (0x9340), not the screen.
 #   peek: work reads the cell buffer (0x9323) and drops the value; the build's hook does not.
 #   slow: work then waits slow * 3,300 T and keeps the frame flag as it finds it (0x9308): where an interrupt lands in it matters.
-def _game(rng_page=0xA0, rom_read=False, attr_read=False, compose=None, low=False, slow=0, reads_r=False, two=False, peek=False):
+def _game(rng_page=0xA0, rom_read=False, attr_read=False, compose=None, low=False, slow=0, reads_r=False, two=False, again=False, noise=None, peek=False):
     from .build import rom48
     mem = list(rom48()[:0x4000]) + [0] * 0xC000
     loop = [0xCD, 0x00, 0x81, 0x79, 0x3C, 0x4F, 0x32, 0x00, 0x93, 0xAF, 0x32, 0x01, 0x93]
     if two:
         loop[3:3] = [0xCD, 0x40, 0x81]                          # a second routine, a RET alone
         mem[0x8140] = 0xC9
+    if again:
+        loop[3:3] = [0xCD, 0x00, 0x81]                          # the hooked routine once more, by a CALL no hook sits on
     if rom_read:
         loop += [0x3A, 0x05, 0x00, 0x32, 0x05, 0x93]            # LD A,(0x0005) : LD (0x9305),A
     if attr_read:
@@ -1427,6 +1514,11 @@ def _game(rng_page=0xA0, rom_read=False, attr_read=False, compose=None, low=Fals
     mem[0x8E00:0x8E08] = [0x06, 40, 0x76, 0x10, 0xFD, 0xC3, 0x00, 0x80]       # a title: LD B,40 : HALT : DJNZ the HALT : JP loop
     if low:                                                     # the interrupt counts frames in the attributes (0x5820); the loop keeps it
         mem[0x9191:0x91A2] = [0xF5, 0x3E, 0x01, 0x32, 0x01, 0x93, 0x3A, 0x20, 0x58, 0x3C, 0x32, 0x20, 0x58, 0xF1, 0xFB, 0xED, 0x4D]
+    if noise:   # PUSH AF : PUSH BC : LD A,1 : LD (0x9301),A : LD A,R : AND 0x1F : INC A : LD B,A : DJNZ $ : ['store' LD (0x930A),A; 'bit' the
+        code = [0xF5, 0xC5, 0x3E, 0x01, 0x32, 0x01, 0x93, 0xED, 0x5F, 0xE6, 0x1F, 0x3C, 0x47, 0x10, 0xFE]           # same of its bit 4 alone;
+        code += {'store': [0x32, 0x0A, 0x93], 'bit': [0x3D, 0xE6, 0x10, 0x32, 0x0A, 0x93], 'set': [0x3E, 0x3F, 0xED, 0x4F]}.get(noise, [])
+        code += [0xC1, 0xF1, 0xFB, 0xED, 0x4D]                    # 'set' LD A,0x3F : LD R,A] : POP BC : POP AF : EI : RETI
+        mem[0x9191:0x9191 + len(code)] = code
     mem[0xA000:0xA010] = [(i * 37 + 11) & 0xFF for i in range(16)]
     if slow:                    # LD A,(0x9302) : LD (0x9303),A : PUSH BC : LD C,slow : LD B,0 : DJNZ $ : DEC C : JR NZ : POP BC : LD A,(0x9301) : LD (0x9308),A : RET
         mem[0x8106:0x8118] = [0xC5, 0x0E, slow, 0x06, 0x00, 0x10, 0xFE, 0x0D, 0x20, 0xF9, 0xC1, 0x3A, 0x01, 0x93, 0x32, 0x08, 0x93, 0xC9]
@@ -1444,7 +1536,7 @@ def _hook(delay, rfix, clobber=False, stray=False, paint=False, long=0, borrow=F
     h = [0xF5, 0xED, 0x5F, 0x32, 0x00, 0x3A, 0xF1, 0x3A, 0x02, 0x93, 0x32, 0x03, 0x93,
          0xC5, 0x06, delay, 0x10, 0xFE, 0xC1]
     if borrow:                                                    # PUSH HL : LD HL,back : EX (SP),HL : JP work : back:
-        h[7:13] = [0xCD, 0x00, 0x81] if borrow == 'call' else [0xE5, 0x21, 0x0F, 0x39, 0xE3, 0xC3, 0x00, 0x81]
+        h[7:13] = [0xCD, 0x00, 0x81] * (2 if borrow == 'twice' else 1) if borrow in ('call', 'twice') else [0xE5, 0x21, 0x0F, 0x39, 0xE3, 0xC3, 0x00, 0x81]
     if long:                                                      # PUSH BC : LD C,long : LD B,0 : DJNZ $ : DEC C : JR NZ : POP BC (F is lost)
         h += [0xF5, 0xC5, 0x0E, long, 0x06, 0x00, 0x10, 0xFE, 0x0D, 0x20, 0xF9, 0xC1, 0xF1]
     if mark:
@@ -1466,7 +1558,7 @@ def _hook(delay, rfix, clobber=False, stray=False, paint=False, long=0, borrow=F
     return h
 
 
-def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=False, compose=None, low=False, slow=0, reads_r=False, two=False, peek=False, **hk):
+def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=False, compose=None, low=False, slow=0, reads_r=False, two=False, again=False, noise=None, peek=False, **hk):
     """(original Machine, build Machine, spare original) for a synthetic game and hook. isr: the interrupt routine is hooked too
     (JP 0x3980), its hook ends with a RET; 'bad': and loses B. two: a second routine with a hook that waits over a frame and hands R on with the
     interrupts' fetches in it; 'bad': one too many."""
@@ -1477,11 +1569,11 @@ def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=
     mk = lambda mem, cls: cls(tap_memory(mem), dict(regs))
 
     def orig():
-        sim = mk(_game(rng_page, rom_read, attr_read, compose, low, slow, reads_r, two, peek), Simulator)
+        sim = mk(_game(rng_page, rom_read, attr_read, compose, low, slow, reads_r, two, again, noise, peek), Simulator)
         sim.registers[26], sim.registers[27] = 1, 2
         return Machine(sim, None, 0, [(0, None, [])])
     def build(rfix, rfix2=0):
-        mem = _game(rng_page, rom_read, attr_read, compose, low, slow, reads_r, two, peek)
+        mem = _game(rng_page, rom_read, attr_read, compose, low, slow, reads_r, two, again, noise, peek)
         if compose:
             mem[0x9330:0x9338] = [0] * 8                          # the figure's graphic blanked
         mem[0x8001:0x8003] = [0x00, 0x39]
@@ -1605,6 +1697,12 @@ def selfcheck():
                 or bool(res['switched']) and res['switched'].get(0x9192, ())[:2] != (0x3900, 0x8200):
             bad.append('divergence selfcheck, interrupt jump %s: %s, want %s with %r; switched off %s (%s)' % (
                 name, res['verdict'], want, words, res['switched'], wrong or said[-400:]))
+    # such a wrapper is entered in the ROM: no hook call the original's counts could be put right by, for it runs its own ROM there (ant_attack)
+    m, tr = _wrapped()[1], Trace()
+    m.go(0x8010, 5)
+    m.go(0x8010, 12, tr, passes=3)
+    if not any(x is not None and x[2] == 0x3900 for x in tr.exits.values()) or any(k[0] < GAME for k in tr.calls):
+        bad.append('divergence selfcheck: a hook entered in the ROM noted as a call: %s; returns %s' % (sorted(tr.calls), sorted(x[2] for x in tr.exits.values())))
     # a hook's write that the ROM swallows is a fault even when every pass agrees; none of them is none
     for got, want in (({(0x2802, 0x2810): (0x5A, 0)}, 'FAULT'), ({}, 'PASS')):
         ms = _pair()
@@ -1682,6 +1780,25 @@ def selfcheck():
         if res['verdict'] not in want or res['passes'] < 4 or held and not got or screen != ('compared as well' in '\n'.join(lines(res))):
             bad.append('divergence selfcheck %s: %s after %d passes, want %s (%s)' % (name, res['verdict'], res['passes'], want, [
                 (d['cls'], d['why'][:200]) for d in res['divergences'] if d['cls'] != TIMING][:2] or got))
+    # a hook that runs the game's routine once more than the original (navy_moves: 55 line copies for 54): an interrupt in a later run of
+    # that routine is counted from the hook's return, or the replay waits for a run that never comes; a lost register is still one
+    for name, kw, want in (('', {}, ('PASS',)), (', a register lost', {'clobber': True}, ('FAULT', 'PARK')), (', R miscounted by 1', {'roff': 1}, ('FAULT', 'PARK'))):
+        om, cm, rm = _pair(slow=24, borrow='twice', again=True, **kw)
+        res = check(om, cm, 0x8000, 40, spare=rm)
+        if res['verdict'] not in want or res['passes'] < 4 or not res['divergences']:
+            bad.append('divergence selfcheck a hook that runs the game\'s routine twice%s: %s after %d passes, want %s (%s)' % (name, res['verdict'], res['passes'], want, [
+                (d['cls'], d['why'][:200]) for d in res['divergences'] if d['cls'] != TIMING][:2]))
+    # an interrupt routine that makes noise from R (navy_moves), in a hook that counts its fetches: no fault, and said; one that stores what
+    # it read (all of it, one bit), one that sets R, and a hook that miscounts stay faults: there the build's R is not as good as any
+    for name, kw, want in (('', {'noise': 'loop'}, ('PASS',)), (' and stores it', {'noise': 'store'}, ('FAULT', 'PARK')), (' and stores a bit of it', {'noise': 'bit'}, ('FAULT', 'PARK')),
+                           (' and sets R', {'noise': 'set'}, ('FAULT', 'PARK')), (', the hook one fetch off', {'noise': 'loop', 'two': 'bad'}, ('FAULT', 'PARK')),
+                           (', a register lost', {'noise': 'loop', 'clobber': True}, ('FAULT', 'PARK'))):
+        om, cm, rm = _pair(**dict({'two': True}, **kw))
+        res = check(om, cm, 0x8006, 30, spare=rm)       # right after the hook: the wait loop's own interrupt would set R alike again
+        said = 'for a noise' in chr(10).join(lines(res))
+        if res['verdict'] not in want or res['passes'] < 4 or want == ('PASS',) and not said:
+            bad.append('divergence selfcheck an interrupt routine that reads R for a noise%s: %s after %d passes, want %s (%s)' % (name, res['verdict'], res['passes'], want, [
+                (d['cls'], d['why'][:200]) for d in res['divergences'] if d['cls'] != TIMING][:2] or said))
     # an interrupt in the game's routine a hook CALLs, late (pre: the hook waits first): its place there counts, not its time
     for name, kw, want in (('', {}, ('PASS',)), (', a register lost', {'clobber': True}, ('FAULT', 'PARK'))):
         om, cm, rm = _pair(slow=1, borrow='call', pre=1, **kw)
