@@ -17,6 +17,7 @@ First time in a checkout: `python tools/depcheck.py --for build` lists what is m
    Disks (`.trd` `.scl` Hobeta `.fdi` `.udi` `.dsk` `.mgt` `.img` `.opd` `.mdr`): a snapshot saved on the disk, else the disk's own BASIC loader runs and
    gets its files by name; `--program` picks one of several. No disk ROM is needed. Refused by name: copy-protected layouts, a disk that
    starts from its own boot sector, +3DOS calls, a game's own sector code. A game that reads the disk as it is played ends with exit 3.
+   Refused? Save a snapshot in an emulator that loads it.
    A tape's or disk's state is first-round input only (`python -m nexclash.tape2snap`, its states and warnings are in the module's own help).
    `python -m nexclash.tapeclass TAPE [--machine 48|128]` reads the tape's blocks only (no emulation) and prints JSON plus one line:
    class single-load, level-overlay, independent-parts or unknown, with the reasons (data against RAM, CODE loads reusing one address

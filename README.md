@@ -50,7 +50,6 @@ The last lines tell you how far it is proven:
   `python nexclash.py verify MyGame.z80 --rzx MyGame.rzx`.
 - **not supported yet** - see the next section.
 
-A tape, disk image or other snapshot type: `python nexclash.py load FILE -o MyGame.z80` first (CONTRIBUTING.md step 1).
 Snapshot tips: taken at the title screen, controls set to keyboard. The .nex forces 50 Hz video (as
 the verified builds); `--allow-60hz` keeps the Next's own setting (then the report cannot match the
 verified MD5s).
@@ -118,7 +117,6 @@ reworks, each with its own proof and version (games/<game>.md "Rework"):
 | Match Day | v2: the trophy screen drawn clean (start-up tail moved) | `--altrom-fill whole` |
 | Atic Atac | v1.3: faster hooks, flicker fix, QAOP toggle, Enhanced | `NEXCLASH_REWORK=atic_atac_v13` |
 | Atic Atac | v1.8: v1.3 + the pace limiter, later repairs | `NEXCLASH_REWORK=atic_atac_v14` |
-| Fantasy World, Yolkfolk, Magicland Dizzy | v1.5: Dizzy kept beside boxes | `NEXCLASH_DIZZY_WHITE=1` and `NEXCLASH_FWD_V15=1` / `_YOLK_V15` / `_ML_V15` |
 | Rainbow Islands (Z80N) | the sky fix: the squares round objects match the bright sky | `NEXCLASH_REWORK=rainbow_z80n_sky` |
 
 ## For patch makers: new tools
@@ -143,10 +141,10 @@ Maintainers put this two line prompt into an AI agent chat (tested with OPUS 5.5
 Add GAME NAME to nexclash. Snapshot and my RZX are attached.
 Clone bleughb/nexclash and bleughb/specnext side by side and follow nexclash/AGENTS.md
 ```
-(No reference files (bleughb/specnext, currently public)? The runner above needs none.) Recommended OPUS 5.5 on MEDIUM.
-Optional: a developer directory the AI app can use saves tokens (`python tools/depcheck.py`
-lists tools with licence and source; install only what you agree to). Complex games take
-several sessions of tokens.
+(No reference files (bleughb/specnext, currently public)? The runner above needs none.) Recommended OPUS 5.5 on MEDIUM; Sonnet 5.5 used MORE tokens, was verbose and less accurate; lower models untried.
+Please post your success stories. Optional: a developer directory the AI app can use saves tokens (`python tools/depcheck.py`
+lists tools with licence and source; install only what you agree to). It all works within the context window, BUT complex
+games WILL eat multiple sessions of tokens; the more games you convert, the more local tools exist and the fewer tokens you use.
 The system improves itself: the agent prepares contributions, you send them (CONTRIBUTING.md).
 
 ### Continue a game (handoff at meaningful boundaries)
