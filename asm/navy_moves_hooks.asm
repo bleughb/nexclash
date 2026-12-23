@@ -137,11 +137,12 @@ s_isr_out: ld a,(f_hook)
         pop ix
         jp SITE_LOCAL_IRQ_END + 4
 stubs_end:
-K_NOTE  EQU -66                 ; not-address: counts, as K_CLS, one for each way through a note
-K_FIG1  EQU -67                 ; not-address
-K_FRONT EQU -72                 ; not-address
-K_REAR  EQU -72                 ; not-address
-K_LAST  EQU -71                 ; not-address
+K_COPY  EQU -67                 ; not-address
+K_NOTE  EQU -70                 ; not-address: counts, as K_CLS, one for each way through a note
+K_FIG1  EQU -71                 ; not-address
+K_FRONT EQU -76                 ; not-address
+K_REAR  EQU -76                 ; not-address
+K_LAST  EQU -75                 ; not-address
 K_PAGE  EQU -3                  ; not-address
 K_CLS   EQU -12                 ; not-address: a count, found by the unit case (the hook has no branch)
 
@@ -181,7 +182,7 @@ V_PACE  ds 26,0
         db a1,a2
         dw time
         db x1,y1
-        db (rk - 9 - 17) & 0x7F
+        db (rk + K_COPY) & 0x7F
         ENDM
         align 16
 k_six:  KIND SITE_LOCAL_ROWS_SIX,54,SITE_LOCAL_LINES_MAIN,102,227,T_SIX,8,56,54*75+4
@@ -207,6 +208,7 @@ HLIB_PACE_NL EQU NL
 ; ---- 0xC3DD, zones 2 and 3: HL = record, D = x / 2, E = line; A, F, B, C are free ---------------------------------------------
 note:   ld a,r
         ld (V_R),a
+        ld (V_BC),bc
         pop bc
         push bc
         ld a,b
@@ -230,6 +232,7 @@ note:   ld a,r
         ld (SITE_PLOTTER_WRITE),a
         ld (SITE_LOCAL_PLOTTER_COLOUR),a
         R_ADD K_NOTE            ; the way nearly every picture goes: an interrupt on it keeps its count
+        ld bc,(V_BC)
         jp x_note
 .water: ld a,c
         cp low (SITE_LOCAL_WATER_CALL + 3)
@@ -244,7 +247,8 @@ note:   ld a,r
 .set:   ld (SITE_PLOTTER_WRITE),a
         ld (SITE_LOCAL_PLOTTER_COLOUR),a
         ld a,(V_R)
-        R_SET 3 - 6 - 7
+        R_SET 3 - 6 - 9
+        ld bc,(V_BC)
         jp x_note
 
 ; a picture into the list -> BC = its place for the lines it may show in; Z: the list is full
@@ -282,7 +286,8 @@ record: ld a,(f_notes)
 
 ; ---- 0xD327, zone 1: HL = record, E = x / 4, D = line. Flags of a note: 1 this plotter's scale, 2 a wave, 4 with its black ring,
 ; 8 in front of the boat: shown as sprites too ------------------------------------------------------------------------------------
-fig1:   pop bc
+fig1:   ld (V_BC),bc
+        pop bc
         push bc
         ld a,b
         cp high (SITE_LOCAL_WAVE_CALL + 3)
@@ -309,7 +314,8 @@ fig1:   pop bc
         ld a,(SITE_LOCAL_BOAT_BOTTOM + 1)
         dec a
         ld (bc),a
-.out:   jp x_fig1
+.out:   ld bc,(V_BC)
+        jp x_fig1
 .wave:  ld a,c
         cp low (SITE_LOCAL_WAVE_CALL + 3)
         jr nz,.fig
@@ -331,8 +337,10 @@ fig1:   pop bc
 
 ; ---- a copy of the buffer: A = its line in the table (low byte); the original leaves AF, BC, DE, HL as the line loop does --------
 copy:   ld b,a
-        ld a,r
-        ld (V_R),a
+        push af                 ; the line loop leaves S, Z and carry as they came
+        pop hl
+        ld a,l
+        ld (V_F),a
         xor a
         ld (V_RI),a
         ld a,b
@@ -344,12 +352,19 @@ copy:   ld b,a
         ld l,a
         push hl
         pop ix                  ; IX = the copy's line in the table
-        HLIB_IFF_DI
-        push af
-        HLIB_IFF_EI
         HLIB_SPEED_IN_ABC V_SPD
+        HLIB_IFF_DI             ; a few instructions: an interrupt comes before R is read, or is one of the hook's own
+        push af
+        ld a,r
+        ld (V_R),a
         ld a,1
         ld (f_hook),a
+        pop af
+        push af
+        pop bc
+        HLIB_IFF_EI
+        ld a,c
+        ld (V_IFF),a
         call hlib_pace_open
         push ix
         call figures
@@ -440,6 +455,7 @@ copy:   ld b,a
         sub 54                  ; not-address: the lines of the lower six rows
         ld b,a
         call nz,.loop
+        call .flags
         ld hl,SITE_LOCAL_ROWS_SIX + 53 * 4
         ld b,1
         call SITE_LOCAL_LINES_MAIN
@@ -451,7 +467,8 @@ copy:   ld b,a
         call sea
         pop ix
         jr .shown
-.whole: call .loop
+.whole: call .flags
+        call .loop
         push af
         push bc
         push de
@@ -461,9 +478,7 @@ copy:   ld b,a
 .done:
         ld a,(V_CNT)
         ld (V_OLD),a
-        ld hl,8                 ; under the four words: the caller's IFF
-        add hl,sp
-        ld a,(hl)
+        ld a,(V_IFF)
         and 0x04                ; P/V
         jr z,.off
         ei
@@ -471,25 +486,33 @@ copy:   ld b,a
         ld h,(ix+8)
         ld a,(V_SPD)
         call hlib_pace_wait
-        xor a
-        ld (f_hook),a
-        HLIB_SPEED_OUT_A V_SPD
+        di                      ; a few instructions at 28 MHz, as at the start
         ld a,(V_RI)
         add a,(ix+11)
         ld b,a
         ld a,(V_R)
         R_SET b
+        xor a
+        ld (f_hook),a
+        ld a,(V_IFF)
+        and 0x04                ; P/V
+        ld a,(V_SPD)
+        jr z,.o2
+        ei                      ; an interrupt waits for one more instruction: the speed is the caller's then
+.o2:    nextreg 0x07,a
         pop hl
         pop de
         pop bc
         pop af
-        ld (V_AF),a             ; the flags are nobody's: the callers load or call at once
-        pop af                  ; the IFF word
-        ld a,(V_AF)
         pop iy
         pop ix
         ld sp,(V_SP)
         jp x_copy
+.flags: ld a,(V_F)
+        ld e,a
+        push de
+        pop af
+        ret
 .loop:  push hl
         ld l,(ix+3)
         ld h,(ix+4)
@@ -1007,7 +1030,9 @@ isr_out: ld a,r
         jp hlib_pace_resume
 
 POLLS:  dw 0
-V_AF:   db 0
+V_F:    db 0                    ; the caller's flags
+V_IFF:  db 0                    ; the caller's IFF: P/V of LD A,I
+V_BC:   dw 0                    ; BC at a note's start: an interrupt just after the hook puts it on the stack
 B_START: dw 0                   ; for the tests: the change's first and last line
 B_STOP: dw 0
 code_end:

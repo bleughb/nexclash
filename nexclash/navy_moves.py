@@ -150,11 +150,12 @@ def closed(ink, w, h):
 def pixels(a, pic, outline=True, cmap=None):
     """{(x, y): palette index} of a picture's sprite: the lines in the figure's colour, closed gaps black, a 1-pixel black
     outline up / down / left / right. A front wave shows what the game shows of it: its line in the sea's own colours (white,
-    cyan in the lowest row) and the game's black ring, corners too, inside the picture's own bytes."""
+    cyan in the lowest row) and the game's black ring without its corners (the outline rule), inside the picture's own bytes."""
     ink, (w, h, raw) = ink_of(pic), pic
     if a in WAVES:
+        near = figoutline.outline(ink)
         out = {(x * 8 + k, y): BLACK for y, row in enumerate(ring(w, h, raw)) for x in range(w) for k in range(8)
-               if not row[x + 1] >> (7 - k) & 1}
+               if not row[x + 1] >> (7 - k) & 1 and (x * 8 + k, y) in near}
         out.update({(x, y): CYAN if WAVE_LINE + y >= 88 else WHITE for x, y in ink})
     else:
         body = ink | closed(ink, w * 8, h)
@@ -971,8 +972,8 @@ class Pair:
         y0, x0 = COPIES[kind]
         compare(self.o.mem, self.t.mem, nx, self.notes, self.t.art, y0, x0, c, lambda k, info=(): bad.append('%s %s' % (k, str(info)[:120])),
                 not self.mixed)
-        if [i for i in (0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) if self.o.R[i] != self.t.R[i]]:
-            bad.append('registers')
+        if [i for i in range(13) if (self.o.R[i] ^ self.t.R[i]) & (0xD7 if i == 1 else 0xFFFF)]:     # F's bits 3 and 5: the last byte
+            bad.append('registers %s' % [(i, hex(self.o.R[i]), hex(self.t.R[i])) for i in range(13) if self.o.R[i] != self.t.R[i]])
         if nx.c['upload into a shown pattern!']:
             bad.append('a pattern on show was changed')
             nx.c['upload into a shown pattern!'] = 0

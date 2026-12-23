@@ -5914,9 +5914,9 @@
    "doc": "navy_moves.md",
    "nex": {
     "plain": "007f1e9e011324a714297160fab2c914",
-    "sprites": "3e285257b67efcc890bce2d2a144ca10",
-    "nooutline": "7c8a59cf2a7d224d785b8a8dad4dce47",
-    "seethrough": "652d3dd56dd5698b7642aad2fab8aa1f"
+    "sprites": "8c9ab348e67ddb2eb1a64c11b6061d59",
+    "nooutline": "f54b88d9eb1d1d86842a5c88e956e153",
+    "seethrough": "e06637457c6fd583e95c0c1ca8d7aa35"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -5929,9 +5929,9 @@
      "proof": "differential",
      "nex": {
       "plain": "007f1e9e011324a714297160fab2c914",
-      "sprites": "3e285257b67efcc890bce2d2a144ca10",
-      "nooutline": "7c8a59cf2a7d224d785b8a8dad4dce47",
-      "seethrough": "652d3dd56dd5698b7642aad2fab8aa1f"
+      "sprites": "8c9ab348e67ddb2eb1a64c11b6061d59",
+      "nooutline": "f54b88d9eb1d1d86842a5c88e956e153",
+      "seethrough": "e06637457c6fd583e95c0c1ca8d7aa35"
      },
      "grade": "human-played"
     }
