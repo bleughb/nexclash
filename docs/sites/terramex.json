@@ -72,7 +72,7 @@
    "addr": "0x99A4",
    "bytes": "2100001100f8",
    "mask": "ffffffffffff",
-   "note": "the room drawer (one CALL, 0x990E): LD HL,0 / LD DE,0xF800; 512 tiles, left to right, top to bottom, attribute then 8 lines, into screen and buffer. Patched: JP to e_draw (row 0 of the figures off), which does both and goes on at local.room.cell_loop"
+   "note": "the room drawer (one CALL, 0x990E): LD HL,0 / LD DE,0xF800; 512 tiles, left to right, top to bottom, attribute then 8 lines, into screen and buffer. Patched in the default build: JP to e_draw (row 0 of the figures off), which does both and goes on at local.room.cell_loop. Clean scenery: e_build calls it at 28 MHz"
   },
   {
    "name": "local.room.cell_loop",
@@ -86,7 +86,7 @@
    "addr": "0x99EB",
    "bytes": "cb4c28bbc9",
    "mask": "ffffffffff",
-   "note": "the end of the tile loop, HL = the next tile: BIT 1,H / JR Z,0x99AA / RET. Patched: JP to e_cell (at a new row the figures' lines of it off, after the last tile every sprite off), which does the test and the RET"
+   "note": "the end of the tile loop, HL = the next tile: BIT 1,H / JR Z,0x99AA / RET. Patched: JP to e_cell, which does the test and the RET (default build: at a new row the figures' lines of it off, after the last tile every sprite off; Clean scenery: at row 11 every sprite off and the new clean colours on)"
   },
   {
    "name": "local.menu.clear",
@@ -103,11 +103,11 @@
    "note": "after the clear: LD HL,0x5800 / LD DE,0x5801 (the colour cells). e_clear goes on here"
   },
   {
-   "name": "local.room.built",
-   "addr": "0x9911",
-   "bytes": "c33fb9",
+   "name": "local.room.build.call",
+   "addr": "0x990E",
+   "bytes": "cda499",
    "mask": "ffffff",
-   "note": "after the room build (0x990E CALL 0x99A4) has drawn the room's 512 tiles into buffer and screen and their colours into the attribute cells: JP 0xB93F (the room's items). Patched only by the option Clean scenery: JP to e_room"
+   "note": "CALL 0x99A4, the room build (512 tiles into buffer and screen, their colours into the attribute cells; its map 0xF800 is ready, it takes no register). Patched only by the option Clean scenery: CALL e_build"
   },
   {
    "name": "local.tile.buffer",
@@ -203,12 +203,6 @@
    "kind": "value",
    "value": "0x5C01",
    "note": "the room on show (0-71)"
-  },
-  {
-   "name": "local.room.items",
-   "kind": "value",
-   "value": "0xB93F",
-   "note": "the room's items, set up after the room build; e_room jumps here as the displaced JP does"
   },
   {
    "name": "local.room.map",

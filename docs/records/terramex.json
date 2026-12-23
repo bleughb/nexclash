@@ -37,7 +37,8 @@
  "shared_data": [
   "asm/lib/hlib_speed.asm",
   "asm/lib/hlib_r.asm",
-  "asm/lib/clean_scenery.asm"
+  "asm/lib/clean_scenery.asm",
+  "asm/lib/clean_scenery_setup.asm"
  ],
  "rebuild": {
   "args": [
@@ -72,11 +73,11 @@
   },
   "clean": {
    "file": "terramex_clean.nex",
-   "md5": "78777205aee7f81e956311396844a61d"
+   "md5": "98adebfbd2410f09d635eeb593fe1392"
   },
   "clean_nooutline": {
    "file": "terramex_clean_nooutline.nex",
-   "md5": "38b69f902e5f54654a32f6d5e30c5050"
+   "md5": "b0a9d0a2076686db8c2edfdda8aa1e21"
   }
  },
  "repro": [],
@@ -136,12 +137,12 @@
   }
  ],
  "built_from": {
-  "sources": "cfc5ea34d1c81685",
+  "sources": "c9b526606d2a5596",
   "outputs": {
    "sprites": "cf48d84d1dd6056c5bacd79ca8f9df54",
    "nooutline": "828a8604268ea2c69c320d36283b72aa",
-   "clean": "78777205aee7f81e956311396844a61d",
-   "clean_nooutline": "38b69f902e5f54654a32f6d5e30c5050"
+   "clean": "98adebfbd2410f09d635eeb593fe1392",
+   "clean_nooutline": "b0a9d0a2076686db8c2edfdda8aa1e21"
   }
  },
  "mark": {

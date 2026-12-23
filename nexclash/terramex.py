@@ -58,11 +58,11 @@ PCS = {DRAW, ROOM, LEAVE} | set(SITES_HOOK) | set(INTERIORS)
 
 # The option "Clean scenery" (nexclash/cleanscenery.py, asm/lib/clean_scenery.asm): a build of its own, assembled from the
 # same source (asm/terramex_clean_hooks.asm). The default build has none of it.
-BUILT, TILE1, TILE2, INVERT = S('local.room.built'), S('local.tile.buffer'), S('local.tile.both'), S('local.invert')
+BUILT, TILE1, TILE2, INVERT = S('local.room.build.call'), S('local.tile.buffer'), S('local.tile.both'), S('local.invert')
 CLEAN_SITES = {BUILT: 3, TILE1: 3, TILE2: 3, INVERT: 3}     # not-address: bytes of game code each hook's JP covers
 ROOM_NO, ROOM_MAP = S('local.room.number'), S('local.room.map')
 CLEAN_BANK, CLEAN_PAGE = 17, 34         # not-address: the option's own bank, its page (asm CS_PAGE)
-L2_PAGE, L2_PAGES, SLOT3, SLOT3_PG = 36, 4, 0x6000, 11      # not-address: Layer 2's run-time pages, the slot they are written through (asm)
+L2_PAGE, L2_PAGES, SLOT3, SLOT3_PG = 36, 10, 0x6000, 11      # not-address: Layer 2's run-time pages, the slot they are written through (asm)
 CLEAN_SHEET = 'docs/profiles/terramex_clean_scenery.json'
 NROOMS, NTILES, MAP_CELLS = 72, 256, 512                    # not-address: rooms, tiles, cells of a room's map
 ROOM_BLOCKS, BLOCKS = 0xD600, 0xC600    # not-address: bank 0: a room's 8 x 4 blocks (0x991C), a block's 4 x 4 tiles (0x9936)
@@ -434,9 +434,10 @@ class Patch:
         j = lambda t: b'\xC3' + t.to_bytes(2, 'little')
         want = [(COMMIT, j(s['e_commit']))]
         if self.hide:
-            want += [(RDRAW, j(s['e_draw'])), (CELL, j(s['e_cell'])), (CLEAR, j(s['e_clear']))]
+            want += [(CLEAR, j(s['e_clear'])), (CELL, j(s['e_cell']))] + ([] if self.clean else [(RDRAW, j(s['e_draw']))])
         if self.clean:
-            want += [(a, j(s[e])) for a, e in ((BUILT, 'e_room'), (TILE1, 'e_tile1'), (TILE2, 'e_tile2'), (INVERT, 'e_inv'))
+            want += [(a, (b'\xCD' if a == BUILT else b'\xC3') + s[e].to_bytes(2, 'little'))
+                     for a, e in ((BUILT, 'e_build'), (TILE1, 'e_tile1'), (TILE2, 'e_tile2'), (INVERT, 'e_inv'))
                      if a not in self.clean_skip]
         if not self.keep_stores:
             want += [(a, b'\x0A' if a < STORE_I else b'\x1A') for a in STORES
@@ -523,7 +524,7 @@ class Ns:
         self.state = bytearray(8192)
         self.state[:len(patch.hook_page_data)] = patch.hook_page_data
         self.paint = {2 * b + k: d[k * 0x2000:(k + 1) * 0x2000] for b, d in patch.extra_banks.items() if b in PAINT_BANKS for k in (0, 1)}
-        self.pace = collections.Counter()
+        self.pace, self.late = collections.Counter(), []
         self.clean = bytearray(patch.extra_banks[CLEAN_BANK][:0x2000]) if CLEAN_BANK in patch.extra_banks else None     # not-address: size
         self.l2 = [bytearray(0x2000) for _ in range(L2_PAGES)]      # not-address: Layer 2 as the set-up leaves it: clear, off
         self.clip = {k: list(OPEN) for k in CLIPS}                  # the clip windows as the set-up leaves them
@@ -532,7 +533,7 @@ class Ns:
         q = Ns.__new__(Ns)
         q.attrs = [list(a) for a in self.attrs]
         q.pattern, q.nr, q.state = bytearray(self.pattern), dict(self.nr), bytearray(self.state)
-        q.pace, q.paint = collections.Counter(), self.paint
+        q.pace, q.late, q.paint = collections.Counter(), [], self.paint
         q.clean, q.l2 = self.clean and bytearray(self.clean), [bytearray(p) for p in self.l2]
         q.clip = {k: list(v) for k, v in self.clip.items()}
         return q
@@ -544,11 +545,13 @@ class _Nm(hooklib.NextModel):
     def __init__(self, sim, ns, **kw):
         self.ns, self.mapped, self.badmap, self.saved, self.over = ns, False, 0, None, False
         self.slot3, self.saved3 = None, None    # Clean scenery: the Layer 2 page in slot 3, the game's bytes there
-        self.clip_at = dict.fromkeys(CLIPS, 0)
+        self.clip_at, self.shown_at = dict.fromkeys(CLIPS, 0), 0
         hooklib.NextModel.__init__(self, sim, **kw)
 
     def nextreg(self, reg, v):
         m = self.sim.memory
+        if reg == 0x69 and v:                   # not-address: NextReg: Layer 2 on, the end of a room change
+            self.shown_at = self.now()
         if reg == 0x1C:                         # not-address: NextReg: the clip indexes
             self.clip_at.update((k, 0) for k, bit in CLIPS.items() if v & bit)
         elif reg in CLIPS:
@@ -579,6 +582,10 @@ class _Nm(hooklib.NextModel):
             elif v == STATE and self.over:
                 m[SLOT5:SLOT5 + 0x2000] = self.ns.state
                 self.over = False
+            elif (v, self.mapped) in ((STATE, 'clean'), (CLEAN_PAGE, True)) and not self.over:      # e_build: one page for the other
+                old, new, self.mapped = (self.ns.state, self.ns.clean, 'clean') if v == CLEAN_PAGE else (self.ns.clean, self.ns.state, True)
+                old[:] = m[SLOT5:SLOT5 + 0x2000]
+                m[SLOT5:SLOT5 + 0x2000] = new
             elif v == STATE and not self.mapped:
                 self.saved = bytes(m[SLOT5:SLOT5 + 0x2000])
                 m[SLOT5:SLOT5 + 0x2000] = self.ns.state
@@ -659,12 +666,18 @@ def sprite_layer(ns):
     return out
 
 
+def l2_shown(ns):
+    """The 128 lines of the Layer 2 buffer on show (NextReg 0x12; two buffers, the hooks change them over at a room change)."""
+    k = 2 * ns.nr.get(0x12, L2_PAGE // 2) - L2_PAGE         # not-address: NextReg
+    return b''.join(bytes(p) for p in ns.l2[k:k + 4])
+
+
 def scenery_layer(ns):
     """What Layer 2 shows of the option Clean scenery: {(x, line): colour} inside its clip window; off: nothing."""
     if ns.clean is None or not ns.nr.get(0x69, 0) & 0x80:       # not-address: NextReg
         return {}
     x1, x2, y1, y2 = ns.clip[0x18]              # not-address: NextReg
-    return {(x, y): v for (x, y), v in cleanscenery.layer2(b''.join(bytes(p) for p in ns.l2), CLIP_Y).items()
+    return {(x, y): v for (x, y), v in cleanscenery.layer2(l2_shown(ns), CLIP_Y).items()
             if x1 <= x <= x2 and y1 <= y <= y2}
 
 
@@ -686,12 +699,14 @@ class Standing:
     """The figures (and the clean colours) of the last picture while it goes: at every moment of drawn_to the sprite layer and
     Layer 2 must be what stood before, from that line down, and nothing above it."""
 
-    def __init__(self, ns):
-        self.ns, self.was = ns, (sprite_layer(ns), scenery_layer(ns))
-        self.moments, self.bad, self.seen = 0, [], set()
+    def __init__(self, ns, nm, clean):
+        self.ns, self.nm, self.clean, self.was = ns, nm, clean, (sprite_layer(ns), scenery_layer(ns))
+        self.moments, self.bad, self.seen, self.top = 0, [], set(), None
 
     def look(self, m, R):
         first = drawn_to(m, R)
+        if self.clean and R[24] in (BUILT, RDRAW, CELL_LOOP):
+            return self.one_frame(R[24], first)
         if first is None or first in self.seen:
             return
         self.seen.add(first)
@@ -703,6 +718,35 @@ class Standing:
                 self.bad.append(('%s gone before the game draws over them' % what, 'line %d' % first, gone))
             if left:
                 self.bad.append(('%s over what the game has drawn' % what, 'line %d' % first, left))
+
+
+    def one_frame(self, pc, first):
+        """Clean scenery's room change: the game's build runs behind the beam, so the frame it starts in shows the last picture
+        whole; figures and clean colours stand until the beam is below the play area, the new ones are ready before the
+        next frame starts (end())."""
+        if pc == BUILT:
+            first = 0
+        if first is None or (pc, first) in self.seen:
+            return
+        self.seen.add((pc, first))
+        self.moments += pc != RDRAW
+        now = int(self.nm.now() // self.nm.t_line)
+        if pc == RDRAW:
+            self.top = now - self.nm.line()
+        line = 0 if pc == BUILT else now - self.top
+        if pc == CELL_LOOP and line + 20 >= self.nm.lines + first - 8:      # not-address: a row takes 14 lines
+            self.bad.append(('the next frame shows a row of the last room', first, line))
+        if pc != BUILT and line < max(first, 8):
+            self.bad.append(('the new room drawn before the beam has shown the last one', first, line))
+        if line < CLIP_Y and (sprite_layer(self.ns), scenery_layer(self.ns)) != self.was:
+            self.bad.append(('the last picture not whole while the beam shows it', line))
+
+    def end(self):
+        if self.clean and self.top is not None:
+            late = int(self.nm.shown_at // self.nm.t_line) - self.top
+            self.ns.late.append(late)
+            if not CLIP_Y <= late < self.nm.lines or shown_sprites(self.ns):
+                self.bad.append(('the new room not complete when its first frame starts', late))
 
 
 def shown_sprites(ns):
@@ -877,7 +921,7 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0, play=None):
     nm = _Nm(sp, ns, speed=speed, t_line=228, lines=311)
     nm.attrs, nm.pattern, nm.nr = ns.attrs, ns.pattern, ns.nr
     low = [sp0]
-    stand = Standing(ns) if kind == 'h' else None
+    stand = Standing(ns, nm, patch.clean and BUILT not in patch.clean_skip) if kind == 'h' else None
     t0 = nm.now()
     stores = 0
     try:
@@ -886,7 +930,7 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0, play=None):
             pc = Rr[24]
             if pc in STORES and m[pc] in (0x02, 0x12):
                 stores += 1
-            if stand and (pc in (RDRAW, CELL_LOOP, CLEAR) or m[pc] == 0xED):
+            if stand and (pc in (BUILT, RDRAW, CELL_LOOP, CLEAR) or m[pc] == 0xED):
                 stand.look(m, Rr)
             ops[m[pc]]()
             if Rr[12] < low[0] and sp0 - Rr[12] < 0x8000:      # not-address: size, mask or offset
@@ -910,6 +954,7 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0, play=None):
     if ns.nr[7] != speed:
         f.append(('speed not restored', ns.nr[7], speed))
     if stand:
+        stand.end()
         f += stand.bad[:2]
         if stand.moments != (3 if R[24] == LEAVE else 17):      # not-address: the picture whole, then 2 thirds or 16 rows
             f.append(('the picture was not seen going', stand.moments))
@@ -955,7 +1000,7 @@ def clean_check(patch, ns, mem, room):
         return []
     tiles = mem[ROOM_MAP:ROOM_MAP + MAP_CELLS]
     want = cleanscenery.expected(patch.sheet, room, tiles, map_number)
-    layer = cleanscenery.layer2(b''.join(bytes(p) for p in ns.l2), CLIP_Y)
+    layer = cleanscenery.layer2(l2_shown(ns), CLIP_Y)
     turned = 0x3F if ns.nr.get(0x43, 0) & 4 else 0          # not-address: the inverted colour cells' palette
     shown = {}
 
@@ -1023,7 +1068,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     rooms_seen, area = set(), PlayArea()
     room = [None]                               # Clean scenery: the room on show
     KIND = {DRAW: 'f', TILE1: 't', TILE2: 't', INVERT: 'i'}
-    sites_hook = {**SITES_HOOK, **(CLEAN_SITES if patch.clean else {})}
+    sites_hook = {COMMIT: 3, CELL: 3, CLEAR: 3, **CLEAN_SITES} if patch.clean else SITES_HOOK     # not-address: lengths, as there
     interiors = {a + k: a for a, n in sites_hook.items() for k in range(1, n)}
 
     def fail(k, info=()):
@@ -1033,7 +1078,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
     def on_pc(pc, sim):
         hits[pc] += 1
-        if pc in interiors or pc in (COMMIT, BUILT, RDRAW, CELL, CLEAR):
+        if pc in interiors or pc in INTERIORS or pc in (COMMIT, BUILT, RDRAW, CELL, CLEAR):
             return
         R = list(sim.registers)
         mem = flat64(sim.memory)
@@ -1059,7 +1104,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 fl += clean_check(patch, ns, pa, room[0])
             area.after(oa, pa)
             if room[0] is not None:
-                c['Clean scenery: most pixels on Layer 2'] = max(c['Clean scenery: most pixels on Layer 2'], sum(len(p) - p.count(0) for p in ns.l2))
+                c['Clean scenery: most pixels on Layer 2'] = max(c['Clean scenery: most pixels on Layer 2'], CLIP_Y * 256 - l2_shown(ns).count(0))
                 rooms_seen.add(room[0])
                 c['Clean scenery: rooms seen'] = len(rooms_seen)
         if kind == 'h':
@@ -1129,6 +1174,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['jump into a patched instruction (%X)!' % a] += 1
     c['frames'] = fc
     c['visible colour cells checked'] = len(vis_cells)
+    if patch.clean:
+        c['Clean scenery: lines from a frame\'s top to the change, first'], c['Clean scenery: lines from a frame\'s top to the change, last'] = min(ns.late or [0]), max(ns.late or [0])
     c['hooks never run'] = sum(1 for a in sites_hook if not hits[a])
     for k in 'fhti':
         if ns.pace[k + '#']:
@@ -1281,7 +1328,7 @@ def clean_unit(patch, states):
         SITE_BYTES.update(range(a, a + len(new)))
     _, regs, mem, ns0 = play
     mem, ns = bytearray(mem), ns0.copy()
-    ns.clean, ns.l2 = Ns(patch).clean, Ns(patch).l2     # this build's own page, Layer 2 clear
+    ns.clean, ns.l2, ns.nr = Ns(patch).clean, Ns(patch).l2, Ns(patch).nr     # this build's own page, Layer 2 clear
 
     def step(what, kind, pc, room, a=None, hl=None):
         nonlocal mem
@@ -1325,7 +1372,7 @@ def clean_unit(patch, states):
 CLEAN_NEGATIVES = ('clean: tile changes not followed', 'clean: room set-ups not followed', 'clean: the last room left on',
                    'clean: inverted colours not followed', 'clean: left on after leaving play', 'clean: one cell to the right',
                    'clean: a colour not in the sheet', 'clean: a black pixel coloured', 'clean: drawn without the tile test',
-                   'clean: R not handed back')
+                   'clean: R not handed back', 'clean: the beam not waited for')
 
 
 def clean_negatives(patch):
@@ -1369,7 +1416,7 @@ def clean_negatives(patch):
         return Patch(clean=True, rom_code=_rom_with(patch, b'\xED\x92\x69', b'\xED\x92\x7F', patch.syms['e_clear'] - ROM_ORG))
 
     def off_r():
-        i = patch.rom_code.find(b'\xCD' + patch.syms['hlib_r_set'].to_bytes(2, 'little'), patch.syms['e_room'] - ROM_ORG)
+        i = patch.rom_code.find(b'\xCD' + patch.syms['hlib_r_set'].to_bytes(2, 'little'), patch.syms['e_build'] - ROM_ORG)
         code = bytearray(patch.rom_code)
         code[i - 1] = (code[i - 1] + 1) & 0x7F
         return Patch(clean=True, rom_code=bytes(code))
@@ -1377,7 +1424,8 @@ def clean_negatives(patch):
     make = (lambda: Patch(clean=True, clean_skip=(TILE1, TILE2)), lambda: Patch(clean=True, clean_skip=(BUILT,)),
             page(bytes_out(walk, bytes(3), first=True)), lambda: Patch(clean=True, clean_skip=(INVERT,)), leave, page(right),
             page(lambda p, s: shapes(p, s, lambda k, px: bytes(px[:1] + [px[1] ^ 1] + px[2:]) if k == 0 else bytes(px))),
-            page(lambda p, s: shapes(p, s, black)), page(bytes_out(b'\xBE\x20', b'\xBE\x06')), off_r)
+            page(lambda p, s: shapes(p, s, black)), page(bytes_out(b'\xBE\x20', b'\xBE\x06')), off_r,
+            lambda: Patch(clean=True, rom_code=_rom_with(patch, b'\x7C\xB5\x20', b'\x7C\xB5\x06', patch.syms['e_build'] - ROM_ORG)))      # JR NZ -> LD B
     return list(zip(CLEAN_NEGATIVES, [f() for f in make]))
 
 

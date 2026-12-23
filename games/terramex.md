@@ -58,7 +58,7 @@ Beta 3 (2026-12-23) keeps the figures through a room change (Default 5). Inputs:
   (3) in play, a slot the game has emptied: off at the pass that puts the tiles back, as the original.
   (4) nothing is hidden at the inverted colours (0x916A), messages (0x94F9 writes text, no room) or the pause key (0x9062).
   Known difference: the 8 lines of a row go when the row starts, up to a third of a frame before the original's own cell; a third of the menu's clear likewise (at most 0.6 frame).
-  Checked at every room change of the recording (86) and leaving play: at 1,465 moments the sprite layer is what stood before, below the drawn rows, and nothing above; the beta 2 hooks fail it. Cost 8,667 T a room, 0.12 frame (beta 2: 846).
+  Checked at every room change of the recording (86) and leaving play: at 1,465 moments the sprite layer is what stood before, below the drawn rows, and nothing above; the beta 2 hooks fail it. Cost 8,667 T a room, 0.12 frame. Clean scenery changes the room in one frame instead.
 - Negative controls (3000 frames): sprites never shown, figures left in the buffer, R not handed back, sprites left on at room set-up, stale pattern cache, figures gone before the room or the menu, figures a row too long: all caught.
 
 ## B2 (verify, colours, pace)

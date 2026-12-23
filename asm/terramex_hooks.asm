@@ -11,7 +11,7 @@
 ;            0 = transparent; draw order kept (later on top). No attribute cell is written: the scenery keeps its own.
 ;   e_draw, e_cell (the room drawer 0x99A4, before the first tile and after each) and e_clear (the menu's clear 0x93AF): the
 ;            last picture's figures stand until the game draws over them, row by row; then every figure sprite is off
-;            and the next commit shows them again.
+;            and the next commit shows them again. (Clean scenery: e_build in place of the first two.)
 ; Colours (owner, hardware test 2026-12-22): never read from the screen. The explorer (figure slot 0) PLAYER_COL, dark
 ; white; every other figure and item graphic its own fixed palette offset from the tables FCOL / ICOL (state page,
 ; filled by the engine: nexclash/terramex.py FIG_COL / ITEM_COL); the outline OUTLINE (setup). Change them there.
@@ -66,11 +66,10 @@ MAXSPR    EQU 64                                ; not-address: sprites 0-63 (8 i
 EMPTY     EQU 127                               ; not-address: the figure slots' empty graphic (all zero bytes)
 DELTA     EQU 118                                 ; not-address: R correction of e_commit (verifier: hooklib.r_check)
         IFDEF CLEAN_SCENERY
-DELTA_H   EQU 98                                  ; not-address: R correction of a room drawn (e_draw, 512 x e_cell)
 DELTA_L   EQU 100                                 ; not-address: R correction of e_clear
         ELSE
-DELTA_H   EQU 66                                  ; not-address: the same, without the Layer 2 clip
-DELTA_L   EQU 106                                 ; not-address
+DELTA_L   EQU 106                                 ; not-address: the same, without the Layer 2 clip
+DELTA_H   EQU 66                                  ; not-address: R correction of a room drawn (e_draw, 512 x e_cell)
         ENDIF
 
         INCLUDE "lib/hlib_speed.asm"
@@ -630,6 +629,7 @@ nib:    ld l,a
         nextreg 0x19,a
         ENDM
 
+        IFNDEF CLEAN_SCENERY                    ; the option's build shows a new room in one frame: e_build
 ; A room is about to be drawn, tile by tile, from the top left (0x99A4): until a row is reached the last room stands, its
 ; figures too. AF is free here.
 e_draw: ld a,8
@@ -665,6 +665,7 @@ e_cell: ld a,l
         xor a                                   ; A and F as the original's loop ends
         bit 1,h
         ret
+        ENDIF
 
 ; Play is left (game over, quit): the picture stands until the menu clears the screen (0x93AF), 2048 bytes a third. The
 ; figures of a third go when its clearing starts.
@@ -745,12 +746,120 @@ all_off:
         nextreg 0x55,GAME_PG
         ENDM
 
-; the room's tiles are on the screen (0x99A4 has returned)
-e_room: CS_IN
+; the room build (0x990E CALL 0x99A4; the map 0xF800 is ready, the build takes no register): the new room in one frame.
+; Its clean colours are drawn into the Layer 2 buffer not on show. When the beam has shown row 0 of the last room the game's
+; own build runs at 28 MHz. It takes 13 lines a row or more, the beam 8, so it stays behind the beam: this frame still shows
+; the last room whole, its figures and clean colours too. With the beam below the play area the sprites go and the buffers
+; change over (e_cell); the next frame shows the new room whole: its rows are drawn before the beam comes to them. Then the
+; time saved is waited out at the caller's speed. The build's registers go back to the game.
+e_build:
+        nextreg 0x55,CS_PAGE
+        HLIB_R_IN
+        HLIB_SPEED_IN CS_ORG + 10
+        call togo
+        push hl
+        ld hl,(CS_CUR)                          ; the buffers' lists change places, and their pages
+        ld de,(CS_CUR2)
+        ld (CS_CUR2),hl
+        ld (CS_CUR),de
+        ld a,(CS_PG)
+        xor CS_L2 ^ CS_L2B
+        ld (CS_PG),a
         ld a,(SITE_LOCAL_ROOM_NUMBER)
         call cs_room
-        CS_OUT DELTA_R
-        jp SITE_LOCAL_ROOM_ITEMS                ; the displaced JP
+        call togo
+        pop de                                  ; DE, HL = the lines to the start, at the way in and now
+        or a
+        sbc hl,de
+        jr c,.d
+        jr z,.d
+        ld hl,311                               ; the first chance was missed: a frame more
+        add hl,de
+        ex de,hl
+.d:     ld h,d
+        ld l,e
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,de                               ; 9 turns of 26 T a line (228 T): 3 % more, for the way in and out
+        ex de,hl
+        ld hl,BUILD_WAIT
+        or a
+        sbc hl,de
+        ld (CS_ORG + 12),hl
+.b:     call togo
+        ld a,h
+        or l
+        jr nz,.b
+        nextreg 0x55,GAME_PG
+        call SITE_LOCAL_ROOM_DRAW
+        nextreg 0x55,CS_PAGE
+        push af
+        push bc
+        HLIB_SPEED_OUT CS_ORG + 10
+        ld bc,(CS_ORG + 12)                     ; 26 T a turn
+.w:     dec bc
+        ld a,b
+        or c
+        jr nz,.w
+        ld a,DELTA_R
+        call hlib_r_set
+        pop bc
+        pop af
+        HLIB_R_OUT
+        nextreg 0x55,GAME_PG
+        ret
+
+; A tile of the new room is drawn, HL = the next one. The displaced BIT 1,H / JR Z (RET after the last). At row TURN_ROW the
+; beam is below the play area: the figures go and the new clean colours come.
+e_cell: bit 1,h
+        ret nz
+        ld a,l
+        cp low (32 * TURN_ROW)
+        jp nz,SITE_LOCAL_ROOM_CELL_LOOP
+        bit 0,h
+        jp z,SITE_LOCAL_ROOM_CELL_LOOP
+        nextreg 0x55,STATE
+        call all_off
+        nextreg 0x55,CS_PAGE
+        ld a,(CS_PG)
+        srl a
+        nextreg 0x12,a                          ; the buffer's 16K bank
+        nextreg 0x69,0x80
+        nextreg 0x55,GAME_PG
+        jp SITE_LOCAL_ROOM_CELL_LOOP
+
+; HL = the lines until the build may start: 0 while the beam is at lines BEAM_LO .. BEAM_LO + BEAM_N - 1. A, F, BC, DE lost.
+togo:   call beam
+        ex de,hl
+        ld hl,BEAM_LO
+        or a
+        sbc hl,de
+        ret nc                                  ; the beam is in row 0 (or just there)
+        ld hl,BEAM_LO + BEAM_N - 1
+        or a
+        sbc hl,de
+        ld hl,0
+        ret nc
+        ld hl,311 + BEAM_LO                     ; the rest of the frame (311 lines), then row 0
+        or a
+        sbc hl,de
+        ret
+
+; HL = the line the beam is on (NextRegs 0x1E, 0x1F; 0 = the first of the play area). A, F, BC lost.
+beam:   ld bc,0x243B
+        ld a,0x1E
+        out (c),a
+        inc b
+        in a,(c)
+        and 1
+        ld h,a
+        dec b
+        ld a,0x1F
+        out (c),a
+        inc b
+        in l,(c)
+        ret
 
 ; a tile changes in play (A = the tile, HL = its place in the map): both of the game's routines
 e_tile1:
@@ -787,13 +896,22 @@ CS_MMU  EQU 0x53                                ; not-address: NextReg of slot 3
 CS_WIN  EQU 0x6000                              ; not-address: slot 3
 CS_BACK EQU 11                                  ; not-address: the game's own page at slot 3 (bank 5, upper half)
 CS_L2   EQU 36                                  ; not-address: Layer 2's first page (banks 18-20, run-time only)
+CS_L2B  EQU 42                                  ; not-address: the second buffer's first page (banks 21-23, run-time only)
+CS_CUR2 EQU CS_ORG + 14                         ; not-address: the list of the room in the buffer not on show
 CS_MAP  EQU SITE_LOCAL_ROOM_MAP
 CS_ROOMS EQU ST + 0x200                         ; not-address: the page's tables (nexclash/cleanscenery.py pack)
-DELTA_R EQU 119                                 ; not-address: R correction of e_room
+BEAM_LO EQU 8                                   ; not-address: the first line after row 0
+TURN_ROW EQU 11                                 ; not-address: 11 rows behind the beam: past line 128, before the next frame
+BEAM_N  EQU 24                                  ; not-address: lines from it on in which the build may start
+BUILD_WAIT EQU 13920                                ; not-address: turns of 26 T: the build's time at 3.5 MHz less what the hook took
+DELTA_R EQU 122                                 ; not-address: R correction of e_build
 DELTA_T EQU 118                                 ; not-address: R correction of e_tile1 / e_tile2
 DELTA_I EQU 118                                 ; not-address: R correction of e_inv
         ORG CS_ORG + 0x10
         INCLUDE "lib/clean_scenery.asm"
+        INCLUDE "lib/clean_scenery_setup.asm"
+CS_PG   EQU cs_one.r + 6                        ; not-address: the operand of the ADD A,CS_L2 there: the page of the buffer drawn into
+        ASSERT {b CS_PG - 1} == 0xC6 && {b CS_PG} == CS_L2
 cs_end:
         ASSERT cs_end <= CS_ROOMS
         ENDIF
@@ -844,7 +962,7 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
         nextreg 0x19,127
         nextreg 0x15,0x01                       ; sprites on, over the ULA, sprite 127 on top
         IFDEF CLEAN_SCENERY
-        CS_SETUP cs_pals, 4, 128
+        CS_SETUP cs_pals, 10, 128                ; both buffers
         ENDIF
         ret
 ; RRRGGGBB of palette offset p = ink + 8 * bright (the Spectrum's colours): the body colour of row p
