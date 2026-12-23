@@ -50,6 +50,8 @@ The last lines tell you how far it is proven:
   `python nexclash.py verify MyGame.z80 --rzx MyGame.rzx`.
 - **not supported yet** - see the next section.
 
+Only a tape, a disk image or another snapshot type? `python nexclash.py load FILE -o MyGame.z80` makes the start snapshot (CONTRIBUTING.md step 1);
+for a supported game it may differ from the dump the build was checked with.
 Snapshot tips: taken at the title screen, controls set to keyboard. The .nex forces 50 Hz video (as
 the verified builds); `--allow-60hz` keeps the Next's own setting (then the report cannot match the
 verified MD5s).
@@ -116,7 +118,10 @@ reworks, each with its own proof and version (games/<game>.md "Rework"):
 | Jet Pac | v1.1: rocket / fuel / flames fix, Enhanced, loading screen | `--altrom-fill whole` |
 | Match Day | v2: the trophy screen drawn clean (start-up tail moved) | `--altrom-fill whole` |
 | Atic Atac | v1.3: faster hooks, flicker fix, QAOP toggle, Enhanced | `NEXCLASH_REWORK=atic_atac_v13` |
-| Atic Atac | v1.4: v1.3 + the pace limiter (original pace, never faster) | `NEXCLASH_REWORK=atic_atac_v14` |
+| Atic Atac | v1.8: v1.3 + the pace limiter (original pace, never faster) and later repairs | `NEXCLASH_REWORK=atic_atac_v14` |
+| Fantasy World Dizzy | v1.5: upside down below the well, Dizzy kept beside boxes | `NEXCLASH_DIZZY_WHITE=1` and `NEXCLASH_FWD_V15=1` |
+| Prince of the Yolkfolk | v1.5: Dizzy kept beside the inventory boxes | `NEXCLASH_DIZZY_WHITE=1` and `NEXCLASH_YOLK_V15=1` |
+| Magicland Dizzy | v1.5: Dizzy kept beside the inventory boxes | `NEXCLASH_DIZZY_WHITE=1` and `NEXCLASH_ML_V15=1` |
 | Rainbow Islands (Z80N) | the sky fix: the squares round objects match the bright sky | `NEXCLASH_REWORK=rainbow_z80n_sky` |
 
 ## For patch makers: new tools

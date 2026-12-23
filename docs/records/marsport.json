@@ -67,8 +67,8 @@
  "status": {
   "title": "Marsport (48K)",
   "engine_col": "marsport (marsport.md)",
-  "build": "Marsport (1985)(Gargoyle Games)_sprites.nex (the figures as sprites over the unchanged screen)",
-  "software": "Verify in progress (B2 stopped: owner rule, solid figures, not built)",
+  "build": "Marsport (1985)(Gargoyle Games)_sprites.nex (the figures as solid sprites with a paper outline (NXC option, on) over the unchanged screen)",
+  "software": "Quick verify (B2) passed on this build; the whole recording is not verified yet",
   "hardware": "Not tested.",
   "next": "A hardware round."
  },

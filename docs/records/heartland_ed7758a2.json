@@ -40,11 +40,11 @@
   },
   "sprites": {
    "file": "heartland_ed7758a2_sprites.nex",
-   "md5": "ff4f04ca4a80a2c969f0321b3ccb7772"
+   "md5": "4f722d3d0f7d89190234c8b8601cc0b4"
   },
   "enhanced": {
    "file": "heartland_ed7758a2_enhanced.nex",
-   "md5": "f1a746b241abd15b2355ccdf6cc12da4"
+   "md5": "d7ebdf20843026b735a08fe14838531c"
   }
  },
  "repro": [],
@@ -143,6 +143,12 @@
     "evidence": {
      "reason": "an edition: built from another dump, not verified"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "4f722d3d0f7d89190234c8b8601cc0b4",
+    "note": "built with the Heartland 1.1 engine (the game's interrupt inside the copy hooks keeps its R count)"
    }
   ]
  }
