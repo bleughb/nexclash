@@ -521,7 +521,7 @@ class Pictures:
             r = []
             for j in range(16):
                 v = [q for x in b[8 * j:8 * j + 8] for q in (x >> 4, x & 15)]
-                bit = lambda f: sum(0x8000 >> i for i in range(16) if f(v[i]))
+                bit = lambda f: sum(1 << 15 - i for i in range(16) if f(v[i]))
                 r.append((bit(lambda q: q), bit(lambda q: q in (1, 4)), bit(lambda q: q == 3), bit(lambda q: q == 4)))
                 if any(q > 4 for q in v):
                     r[-1] = None
@@ -645,7 +645,7 @@ def twin(patch, mem, R, ns, alt, stop, speed=0, irq=None, line=None):
 
                 def there(q):
                     left[0] -= 1
-                    return left[0] < 0 and q[26]
+                    return left[0] < 0 and q[26] or stop(q)
                 if not _run(sim, there):
                     return so, sp, nm, 'no place for the interrupt', 0, 0
                 if stop(sim.registers):
@@ -977,6 +977,10 @@ def picture_cases(patch, state, every=1):
                 for k in r[0]:
                     c['taken out of the room: %s!' % _name(k)] += 1
                 mem2 = r[2]
+            mine = picture(mem2, p)[2]
+            if any(q != a and mem2[q + 4] & 127 != p and picture(mem2, mem2[q + 4] & 127)[2] == mine for q, _l in nodes(mem2)):
+                c['pictures left out: another one in the room has the same bytes and turns them round'] += 1
+                continue
             for i, (x, y) in enumerate(((24 + 5 * n % 60, 40 + 7 * n % 70), (-5, 60), (120, 90), (60, 185), (50, 0))):
                 mem2[a + 4], mem2[a + 5], mem2[a + 6], mem2[a + 7], mem2[a + 8] = p | way, x & 255, 2 * w, y & 255, h
                 ns1 = ns.copy()
@@ -1039,7 +1043,7 @@ def dark_cases(patch, state):
         if bool(ns.nr[0x15] & 1) != on or table_of(ns) != was:
             c['colour %02X: figures wrong!' % a] += 1
     others = [a for a, _l in nodes(mem) if KIND_OF.get(mem[a + 4] & 127) in (1, 2)]
-    for a in others + [S('local.person.2')]:        # the player goes over to another person (keys 1, 2, 3 in part 2), nothing else happens
+    for a in others + [S('local.second.person')]:        # the player goes over to another person (keys 1, 2, 3 in part 2), nothing else happens
         q, m = ns.copy(), bytearray(mem)
         m[DRIVEN:DRIVEN + 2] = a.to_bytes(2, 'little')
         c['driven cases'] += 1

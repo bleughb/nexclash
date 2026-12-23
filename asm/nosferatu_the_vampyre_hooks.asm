@@ -99,13 +99,13 @@ NREC      EQU 32                                ; not-address: records
 FT        EQU 0x1600                            ; not-address: 16 bytes a figure picture and way: see figure_table()
 FIG0      EQU 0x1A                              ; not-address: the first figure picture
 ICONPG    EQU 40                                ; not-address: page of the things' own bytes (e_icon)
-WIN       EQU 0xC000                            ; not-address: slot 6
+WIN       EQU 0xC000                            ; not-address: the data window, MMU slot 6
 ; record
 R_NODE    EQU 0                                 ; not-address: 2 bytes: node, 0 = free
 R_GEN     EQU 2                                 ; not-address: walk that met it last
 R_N       EQU 3                                 ; not-address: sprites
 R_X       EQU 4                                 ; not-address: its place when it was made
-R_Y       EQU 5                                 ; not-address
+R_Y       EQU 5                                 ; not-address: ... and its bottom line
 R_ATT     EQU 8                                 ; not-address: their attributes, 5 bytes each
 R_PAT     EQU 40                                ; not-address: their patterns
 NOTVIEW   EQU 0xA1                              ; not-address: x of a node that is not in view

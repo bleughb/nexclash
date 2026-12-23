@@ -131,7 +131,7 @@
    "note": "the node of the person the player drives (2 bytes)"
   },
   {
-   "name": "local.person.2",
+   "name": "local.second.person",
    "kind": "value",
    "value": "0x5B78",
    "note": "the node of the second person (Lucy); the first is at 0x5B44, the third at 0x5BAC"
