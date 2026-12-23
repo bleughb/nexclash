@@ -897,6 +897,13 @@ def unit_tests(patch, states):
             if pair.m.sprites():
                 fl.append('sprites left on the empty window')
             ok('the window emptied under a crowd', speed(fl))
+    for n in range(8):                                                  # the wipe begun at eight places of the beam, a figure in each third
+        pair, fl = Pair(patch, peek), []
+        q = next(q for q, v in sorted(pair.f.pics.items()) if v[1] and not v[0] & PLAYER)
+        for x, y in ((60, 140), (100, 90), (140, 45)):
+            fl += _case(pair, base, PLOT, {0: 0}, *_draw_at(peek, (x, y, *q), S('local.main.loop')), fresh=0 if x == 60 else None)
+        fl += _case(pair, base, WIPES[0], {4: 0, 5: 7, 6: 0x40, 7: 0x21, 25: n * 8736}, fresh=None)
+        ok('the window emptied at any beam', fl + (['sprites left'] if pair.m.sprites() else []))
     for n in range(4):                                                  # game over: the window painted by the game itself, then emptied
         pair = Pair(patch, peek)
         k = (100, 90, *next(q for q, v in sorted(pair.f.pics.items()) if v[1]))
@@ -953,13 +960,17 @@ def _byte(sym, new, off=0, block='page'):
 
 
 def _late(patch):
-    """As the first form was: the figures go most of a frame after the wipe has begun."""
+    """As the first form was: a third is emptied first, then the figures go."""
     prof = copy.deepcopy(patch.prof)
-    h, at = prof['hooks'], int(patch.prof['hooks']['syms']['p_wipe.on'], 16) - 2 - ROM_KEPT
-    b = bytearray(bytes.fromhex(h['page']))
-    b[at:at + 2] = (ROM_KEPT + len(b)).to_bytes(2, 'little')
-    b += b'\x01\0\x50\x0B\x78\xB1\x20\xFB\xC3' + int(h['syms']['neg_off'], 16).to_bytes(2, 'little')     # wait 66,000 T, then on
-    h['page'] = b.hex().upper()
+    h = prof['hooks']
+    y = {k: int(v, 16) for k, v in h['syms'].items()}
+    w = lambda a: a.to_bytes(2, 'little')                                   # noqa: E731
+    rom, page = bytes.fromhex(h['rom']), bytes.fromhex(h['page'])
+    at, x = ROM_ORG + len(rom), y['x_wipe'] - ROM_ORG
+    rom += b'\xCD' + w(S('local.wipe.third')) + rom[y['e_wipe'] - ROM_ORG:x] + rom[x:x + 4] + b'\xC9'      # CALL; page in, JP; page out, RET
+    k = page.index(b'\xC3' + w(y['x_wipe']))
+    page = page[:k + 1] + w(at + 3 + x - (y['e_wipe'] - ROM_ORG)) + page[k + 3:]
+    h['rom'], h['page'], h['syms']['e_wipe'] = rom.hex().upper(), page.hex().upper(), '0x%04X' % at
     return Patch(prof=prof, colours=patch.cmap, outline=patch.outline, solid=patch.solid)
 
 
