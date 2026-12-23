@@ -3,7 +3,7 @@
 Techniques: `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 is open again: build e26bb262 had passed it and then failed an independent emulator test (Design changes); the repaired build waits for that test and a new check. Inputs: Video Pool (1985)(Oxford Computer Publishing)[aka Billardo].z80 sha256 9f0b74882d51, rec.rzx sha256 51520ed4555e (48,042 frames, all replayed). Start with: `python tools/runner.py -d FOLDER next`.
+Stage: B2 is open again: build e26bb262 had passed it and then failed an independent emulator test (Design changes); the repaired build 913714c0 has passed that test in two emulators. Inputs: Video Pool (1985)(Oxford Computer Publishing)[aka Billardo].z80 sha256 9f0b74882d51, rec.rzx sha256 51520ed4555e (48,042 frames, all replayed). Start with: `python tools/runner.py -d FOLDER next`.
 
 ## Snapshot and start (0b)
 48K; PC 0x0038 (interrupt handler, returns to 0xB91C); IM 1, DI in the handler, I = 0x3F; SP 0xCFF8; border 0.
@@ -74,7 +74,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Pace start: 5-9:0; 40-44:B; 700-760:M; 800-860:SPACE
 - Pace keys: M
 - Pace pass: 0x9155
-- Not covered: the trick-shot and two-player screens in 0xA702-0xC5FF ran in part only; they draw balls through the same 0x9548 (0xC281, 0xC2F1), so the hooks take them, but no replay proves them.
+- Not covered: not reached in play, by the recording or by the independent emulator test: typing a name and the table of the best, two players (with it the table clear 0x94C5), small pockets, the game variations, the table editor. The trick-shot screens in 0xA702-0xC5FF ran in part only; they draw balls through the same 0x9548 (0xC281, 0xC2F1), so the hooks take them, but no replay proves them.
 - Design asks: see-through, outlines, colour differs, colour none
 - Look moment 1: (build 913714c0) the same table as the original, all balls in the same places: 1, 3, 5 dark blue, 2, 4 dark red, the cue ball dark white, each with a black line round it; the digits read green, as the table shows through; no ball left where one was
 - Look moment 2: (build 913714c0) the same places; the panel is the original's: ball 6 and the three spare balls blue; the cross on the left cushion green as there, a step from the original's
