@@ -10,8 +10,8 @@
 ; - e_text: a box printed over figures: what its cells cover is cut out of the sprites, row by row.
 ; A sprite's attributes change only while the beam is off its old and its new lines. Entries in the loader's old BASIC lines
 ; (the trampolines), everything else in a page of its own at 0xA000-0xBFFF, mapped inside the hooks only: the interrupt's code,
-; the stack and what the hooks read are elsewhere. Interrupts stay as they are; only e_show (behind the interrupt) runs at 28 MHz,
-; so the game's sound routine, which runs in the interrupt, keeps its pitch.
+; the stack and what the hooks read are elsewhere. Interrupts stay as they are; only e_show (behind the interrupt) and the few lines
+; of a cut run at 28 MHz, so the game's sound routine, which runs in the interrupt, keeps its pitch.
 
         DEVICE ZXSPECTRUMNEXT
 
@@ -171,24 +171,28 @@ off0:   ld ix,s0
 neg_burst:
         ld (ix+4),0
         jp commit
-; ---- CALL the scroll of one row -> the others go with the picture ----
+; ---- CALL the scroll of one row -> the others go with the picture: half the row before the ROM's scroll (two frames, line by
+; line), half behind it ----
 h_scroll:
+        KEEP
+        call ups
+        BACK 0
         call SITE_LOCAL_ROM_SCROLL
         KEEP
-        ld ix,s0
+        call ups
+        BACK 112
+        jp x_ret
+ups:    ld ix,s0
         call up
         ld ix,s1
         call up
         ld ix,s2
-        call up
-        BACK 116
-        jp x_ret
 up:     ld a,(ix+4)
         or a
         ret z
         ld a,(ix+1)
 neg_scroll:
-        sub 8
+        sub 4
         ld (ix+1),a
         jr z,.o
         jp nc,commit
@@ -625,6 +629,7 @@ cut:    push hl
         ret nc                  ; right of it, or nothing
         ld d,a                  ; D = the first column
         push de
+        HLIB_SPEED_IN_ABC v_spd ; short: a few lines, no wait for the beam inside
         ld a,(ix+0)
         cp CUT
         jr nc,.have
@@ -711,6 +716,7 @@ ct_ev:  ld bc,HW_PORT_SPRITE_SLOT
         ld l,(ix+11)
         ld h,(ix+12)
         otir
+        HLIB_SPEED_OUT_A v_spd
         jp commit
 where:  add a,low tab
         ld l,a

@@ -1,5 +1,7 @@
 # Gyroscope (128K, isometric gyroscope rolling down scrolling slopes)
 
+Techniques: `patch.restore-speed`, `patch.preserve-r`
+
 ## Next session
 Stage: B1 (the build). Inputs: rec_snapshot.z80 sha256 536fc3af0527, rec.rzx sha256 704e5a4b1803, 15322 frames. Files: asm/gyroscope_hooks.asm, nexclash/gyroscope.py, docs/sites/gyroscope.json. The published 48K dump of the game is the same code on a 48K machine; the engine takes the 128K state only.
 
@@ -35,7 +37,7 @@ Moving figures: yes. GATE: OK - every CALL site to the top plot routines in code
 - Design: the graphics of frames 0-22 are blanked in the file (ink 0, mask 255: 0xEA8A-0xF049), so save, plot and restore run in full, take the original's time and put back exactly the scenery they read; the engine takes the 23 pictures from the user's file into fixed sprite patterns. Frame 23 (the burst, a full block) keeps its bytes and shows on the ULA as in the original. The hooks live in a page of their own at slot 5 (0xA000), their entries (83 bytes) in the loader's old BASIC lines at 0x5CC0, which 15,322 recorded frames and 15,000 frames of machine play never touch.
 - Hook e_player at 0xD0BF, e_other at 0xE8B4: keep D, C, A for figure 0 / the record's figure, then the original 0xE36E. Hook e_show at 0xD059 (its first 3 bytes, HALT and LD B,10, become CALL e_show; 0xD05C is a loop target and stays): the HALT, then the sprites' attributes, each while the video line is off its old and its new lines. The sound routine runs inside the interrupt for up to 60,000 T, so the HALT can end in the middle of the picture: what the hook waits for the beam, and what the hooks cost, comes off the game's own wait loop (B = the rounds left).
 - Hook e_fall at 0xD741: the falling frame, shown when its plot is through. Hook e_burst at 0xD75C: the burst's plot, then the player's sprite off. Hook e_clear at 0xD71F (CALL Z,0xD6F7): others off. Hook e_level at 0xD18B (CALL 0xE768 at the bottom edge, where 0xD0A4 has erased the player): player off. Hook e_wipe at 0xD3D9 (CALL 0x0E44, rows 3-23 cleared after a bonus): all off.
-- Hook e_scroll at 0xE77C (CALL 0x0E00, B = 21, one character row up a call): the others move up 8 lines a call, as their pixels do in the original, and go off above row 2. Clip window y 16-191 keeps them out of the HUD.
+- Hook e_scroll at 0xE77C (CALL 0x0E00, B = 21, one character row up a call): the others move up 8 lines a call, as their pixels do in the original, and go off above row 2: 4 lines before the ROM's scroll and 4 behind it, because it moves the picture line by line over two frames. Clip window y 16-191 keeps them out of the HUD.
 - Hook e_text at 0xD383, 0xD5E7, 0xD620 (the bonus, GAME OVER and CONGRATULATIONS boxes: CALL 0xD4C5 with the text behind it): the figures stay, as in the original, and lose the cells each printed row covers (a cut copy of the pattern, two a figure, never written while shown). Hook e_title at 0xE624 (the title unpacked over the picture): the unpacker's own loops for the picture's three thirds; a figure goes when its third is written.
 - Chosen: none: no card is needed: 23 fixed patterns, 3 sprites, one burst after HALT; the original's plot time stays, so no limiter. Rejected: optimise.pattern-cache (23 patterns, under 64); patch.xor-overlay-keep-ula (masked plot: 0xE3D0 AND (HL), 0xE3D1 OR E); patch.scratch-redirect (not needed: the blank graphic leaves the screen as it was); patch.pixel-ownership (nothing keeps figure pixels).
 - Later option, not built: `Smooth movement`: a pass is two frames and positions are 8.8 fixed point (0xD7CF, 0xD7D1), so an in-between place can be shown on the second frame (patch.figure-glide).
@@ -63,7 +65,7 @@ Moving figures: yes. GATE: OK - every CALL site to the top plot routines in code
 - Pace start: 30-40:0
 - Pace keys: Q
 - Pace pass: 0xD000
-- Pace: same plot work and the same HALT; hooks add a few hundred T a pass at 28 MHz; dry run on the original 722 passes in 1500 frames (two frames a pass); target 1.00, floor 0.96.
+- Pace: same plot work and the same HALT; what the hooks of a pass cost (209 T for the player, 246 T for each other figure, the sprites' attributes at 28 MHz) comes off the game's wait loop: 0 T more a pass with two others, 500 T less with none. Dry run on the original 722 passes in 1500 frames (two frames a pass); target 1.00, floor 0.96.
 - Design asks: effects, see-through, outlines, colour none
 - Effects in this game: the crash burst (frame 23) stays as the original.
 - Risk: the interrupt handler writes 7FFD and uses the ROM (slots 0-2, 6, 7), so the hook page is in slot 5; only e_show, behind the interrupt, runs at 28 MHz: the others run at the game's speed, because the game's sound is made inside the interrupt and would be pitched up. R is given back as the original has it (0xD2C8 takes two bits of it for a bump's direction).
@@ -73,7 +75,7 @@ Moving figures: yes. GATE: OK - every CALL site to the top plot routines in code
 - [local: this game's title picture at 0xDBB2, found by one machine-played game over] failed: A1 took 0xDBA4-0xE36D as free because the recording never touched it; it holds the packed title picture, read again after every game over. Cost: a new place for the hooks before the first build. Earlier sign: the bytes were not zero.
 - [local: the three boxes and the bonus path of this game] failed: A1 switched the figures off under the boxes, in the bonus scroll and at game over; the original keeps them there. Found by reading each place that hides a sprite against what the original draws after it. Cost: one more hook (e_text) and none after the build.
 - [local: a HALT behind this game's sound interrupt] failed: A1 wrote the sprites right behind the HALT and called that the border; the sound routine runs inside the interrupt and can end the HALT at any line of the picture. The video line is looked at instead, and the wait comes off the game's own wait loop.
-- [kb lesson.empty-the-graphics-replay-the-recording] worked: the whole recording played on the emptied game with every hook beside the original's code: no difference in 5,474 pictures, compared pixel by pixel, on the third try of the verifier (the first two faults were the verifier's own).
+- [kb lesson.empty-the-graphics-replay-the-recording] worked: the whole recording played on the emptied game with every hook beside the original's code: 5,049 passes with the same memory, no difference in 5,474 pictures, compared pixel by pixel, on the third try of the verifier (the first two faults were the verifier's own).
 - [local: a replay steps a HALT as thousands of instructions] process: a tracked address on a HALT is met once every 4 T of the wait; the verifier takes the instruction behind it.
 
 ## Friction
