@@ -38,7 +38,7 @@ Moving figures: yes (preview.png: the player fighter, enemy fighters and a panth
 - observed: nothing reads the figures' pixels. 20,000 frames replayed with every picture drawn into ROM (nowhere): no desync, R the same at all 39 points; only the
   buffer, the screen, dead stack and the drawer's own address word 0xB520 differ.
 - observed: the main loop passes 0x69F4 once an update: 16,590 in the recording, 8.6 a second. A scroll step waits for one interrupt (0xC2C1 / 0xC573, HALT written there by 0xA5D7).
-- unknown: a pause key (none found in the main loop; two keys together at 0x6625 end the game)
+- observed: keys (default keyboard): Q W E A D Z X C move and strike; ENTER pauses (0x6624: waits for ENTER up, down, up; nothing is drawn, no clock runs); G and H together start again (0x6641)
 
 ## Patch plan (STANDARD 4-5)
 - Routine 0xB235: figure plotter. Evidence: 0xB4AB LD (DE),A
@@ -112,6 +112,14 @@ Measured on the whole recording, from the address to the last frame that shows a
 - Hide 0x69D5: the original keeps its figures +27 frames (recording): this address starts the painting of all 30 columns; nothing goes here, the last figure goes with its own column at 0xB19B.
 - Hide 0xA534: the original keeps its figures +1 frames (recording): the time of the colours' own clearing loop.
 - Left out on purpose: before 6 of the 74 new places the original's last scroll step wipes the ended player but for a scrap of his shadow (two of them compared: 9 and 12 pixels, two lines high) for up to 14 frames; the build has none of it.
+
+### How a figure ends, and what is drawn over one
+- Ways a figure ends: picture 0, gone with the copy of its box (0xB6AE); a new place (0xB19B); game over and the end (0xA534); G and H (a new place). Each run beside the original, frame by frame, in both builds; a lost life and game over from a recorded fight with 0xAC7B (player down) set, because the recording has neither.
+- Drawn over a figure: nothing but the hiding cells. At each of the 60,309 frames of the recording outside the hooked routines the play area is what the last of them left, but for two: the end text (0xC190 from 0xA54B) on the black screen, with no figure on show. So no erase can pass unseen, and the last picture stands as in the original.
+- Keys: taps of 2 to 25 frames, standing, during and after a new place, after a pause and at the start of play: taken at the same frames as the original (2 frames about two in three, 4 always).
+- Game memory the build changes: 16 places of 3 bytes and, until the game starts, the tail's 53 bytes at 0x5F16. Scanned over the whole recording: the 16 places are only run, never written and never jumped into the middle of; 0x5F16 to 0x5F95 is run from frame 23,980 on, with the game's own bytes put back.
+- Long pause: 10,000 frames standing and 3,000 paused change nothing; the build has no clock (it counts lists, 1 to 127, and compares only equal or not).
+- Black screen after game over: 194 frames, the original 195 (the game's own delay loop 0x612E).
 
 ### For B1
 - Hook 0xB779 (CALL 0xBC18): note object, picture, place; DE = 0x0000 (ROM: writes are lost, reads change no path), then the game's own routine runs. Time, registers and R stay the
