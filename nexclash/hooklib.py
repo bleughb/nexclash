@@ -233,9 +233,13 @@ class NextModel(object):
     """The Next as a hook sees it, for a SkoolKit Simulator: z80n installed with this NextReg model, the
     port tracer set. Time runs at the current NR 7 clock (fast = 28 MHz's real factor: 8 on core 3.03, the target;
     about 6.5 with core 3.02's read wait states, LEARNINGS 2.1f); the video line follows it (t_line T a line at 3.5 MHz, lines a
-    frame). Not modelled: contention, interrupts, the bus-idle latch of a speed change."""
+    frame). Not modelled: contention, interrupts, the bus-idle latch of a speed change. rom: (lo, hi), hi left out, the hooks' area while
+    it is ROM (a patch with altrom: 0x2000, 0x4000): a simulator that keeps writes there passes a hook whose variable the machine never
+    changes; call() counts one that did ('...lost on the machine!'). An engine's own model derives from this class and has fields of its own: a new
+    field set here takes a name none of them stores (selfcheck: shared_names())."""
 
-    def __init__(self, sim, speed=0, t_line=224, lines=312, fast=8.0, line=0):
+    def __init__(self, sim, speed=0, t_line=224, lines=312, fast=8.0, line=0, rom=None):
+        self._romarea, self._romarea_was = rom, bytes(sim.memory[a] for a in range(*rom)) if rom else b''
         self.sim, self.R = sim, sim.registers
         self.t_line, self.lines, self.fast = t_line, lines, fast
         self.nr = {7: speed & 3}
@@ -385,7 +389,131 @@ def call(sim, addr, regs=None, limit=5000000):
         n += 1
         if n > limit:
             raise RuntimeError('call %04X: no RET after %d instructions (PC %04X)' % (addr, limit, Rg[PC]))
+    nm = sim.tracer
+    if getattr(nm, '_romarea', None):
+        for a, was in zip(range(*nm._romarea), nm._romarea_was):
+            if m[a] != was:
+                nm.c['write into ROM at 0x%04X, lost on the machine!' % a] += 1
+                m[a] = was                                       # as on the machine
     return n
+
+
+def _t_rom():
+    """A hook at 0x2800 that keeps a variable beside itself, in ROM and in RAM, and one that keeps it at 0x9000."""
+    from .sk import rw_simulator
+    bad = []
+    for at, rom, want in ((0x2810, (0x2000, 0x4000), 1), (0x2810, None, 0), (0x9000, (0x2000, 0x4000), 0)):
+        m = [0] * 65536
+        m[0x2800:0x2806] = [0x3E, 0x5A, 0x32, at & 255, at >> 8, 0xC9]
+        sim = rw_simulator()(m, {'SP': 0xFF00})
+        nm = NextModel(sim, rom=rom)
+        call(sim, 0x2800)
+        got = sum(n for k, n in nm.c.items() if k.startswith('write into ROM'))
+        if got != want or sim.memory[at] != (0 if want else 0x5A):
+            bad.append('a hook writes 0x%04X, ROM %s: %d noted, want %d; the byte is 0x%02X' % (at, rom, got, want, sim.memory[at]))
+
+    class Own(NextModel):                                      # an engine's model with a ROM image of its own under the plain name
+        def __init__(self, sim):
+            NextModel.__init__(self, sim)
+            self.rom = [bytes(8192), bytes(8192)]
+    sim = rw_simulator()([0x3E, 0x5A, 0xC9] + [0] * 65533, {'SP': 0xFF00})
+    nm = Own(sim)
+    try:
+        call(sim, 0)
+        if nm.c or nm.rom != [bytes(8192)] * 2:
+            bad.append('a model with a field `rom` of its own: %s' % dict(nm.c))
+    except Exception as e:                                     # noqa: BLE001 - a selfcheck reports
+        bad.append('a model with a field `rom` of its own: %r' % e)
+    return bad
+
+
+# What an engine's model may store under a name NextModel sets: it means the same there (the event's own state, clock and simulator put in).
+# Any other name NextModel.__init__ sets belongs to it alone.
+SAME_MEANING = frozenset(('R', '_shown', 'abyte', 'aidx', 'attrs', 'nr', 'pattern', 'pidx', 'real', 'sim', 't_last'))
+
+
+def shared_names(sources=None, own=None):
+    """The names NextModel.__init__ sets that a class derived from it, in any module, stores, defines or deletes as its own -> [problems]. A shared field
+    `rom` of 2026-12-24 stopped the verify of three finished engines that kept their ROM image under that name; no test runs those.
+    sources: {module name: source}, by default nexclash/*.py; own: NextModel's names, by default read from its source."""
+    import ast
+    if sources is None:
+        sources = {}
+        for p in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), '*.py')):
+            with open(p, encoding='utf-8') as f:
+                sources[os.path.basename(p)[:-3]] = f.read()
+
+    def stored(node):
+        out = {}
+        for n in ast.walk(node):
+            if isinstance(n, ast.Attribute) and isinstance(n.ctx, (ast.Store, ast.Del)) and isinstance(n.value, ast.Name) and n.value.id == 'self':
+                out.setdefault(n.attr, n.lineno)
+        return out
+    if own is None:
+        model = next(c for c in ast.parse(sources['hooklib']).body if isinstance(c, ast.ClassDef) and c.name == 'NextModel')
+        own = set(stored(next(f for f in model.body if isinstance(f, ast.FunctionDef) and f.name == '__init__')))
+    classes, kin = [], {('hooklib', 'NextModel')}               # [(module, class, its bases as (module, name))]
+    heads = {mod: re.findall(r'^\s*class (\w+)\(([^)]*)\)', text, re.M) for mod, text in sources.items()}
+    near = {mod for mod, text in sources.items() if 'NextModel' in text}        # the rest is parsed only when a class of it derives from a name one of these defines
+    before = None
+    while near != before:
+        before, names_ = set(near), {c for mod in near for c, _ in heads[mod]}
+        near |= {mod for mod, hs in heads.items() if any(b.split('.')[-1].strip() in names_ for _, bs in hs for b in bs.split(','))}
+    for mod, text in sorted((m, sources[m]) for m in near):
+        tree, names = ast.parse(text), {}                       # names: what an import calls a module or a class
+        for n in ast.walk(tree):
+            if isinstance(n, ast.ImportFrom):
+                for a in n.names:
+                    names[a.asname or a.name] = ((n.module or '').split('.')[-1], a.name)
+            elif isinstance(n, ast.Import):
+                for a in n.names:
+                    names[a.asname or a.name.split('.')[-1]] = ('', a.name.split('.')[-1])
+        for c in ast.walk(tree):
+            if isinstance(c, ast.ClassDef):
+                bases = []
+                for b in c.bases:
+                    if isinstance(b, ast.Attribute) and isinstance(b.value, ast.Name):
+                        bases.append((names.get(b.value.id, ('', b.value.id))[1], b.attr))
+                    elif isinstance(b, ast.Name):
+                        bases.append((names[b.id][0], names[b.id][1]) if b.id in names and names[b.id][0] else (mod, b.id))
+                classes.append((mod, c, bases))
+    grown = True
+    while grown:                                                # a model derived from another engine's model
+        new = {(mod, c.name) for mod, c, bases in classes if kin & set(bases)} - kin
+        kin |= new
+        grown = bool(new)
+    bad = []
+    for mod, c, bases in classes:
+        if not kin & set(bases):
+            continue
+        has = stored(c)
+        for x in c.body:
+            for name in [x.name] if isinstance(x, (ast.FunctionDef, ast.ClassDef)) else [t.id for t in getattr(x, 'targets', [getattr(x, 'target', None)]) if isinstance(t, ast.Name)]:
+                has.setdefault(name, x.lineno)
+        bad += ['%s.py line %d: %s keeps its own `%s`, a name hooklib.NextModel.__init__ sets: rename the newer of the two (or, with the same meaning, '
+                'add it to hooklib.SAME_MEANING)' % (mod, has[n], c.name, n) for n in sorted((set(has) & own) - SAME_MEANING)]
+    return bad
+
+
+def _t_names():
+    """No engine clashes today; planted: a clash in __init__, in a method, by a class variable and by a method's name, in a model of a model, each
+    found; the same names in a class that is no NextModel, and a state put in under its own meaning, are none."""
+    bad = shared_names()
+    base = 'from . import hooklib\n\n\nclass Model(hooklib.NextModel):\n    '
+    init = 'def __init__(self, sim):\n        hooklib.NextModel.__init__(self, sim)\n        self.%s = 1\n'
+    for name, src, want in (('__init__', {'g': base + init % 'fast'}, 1), ('a method', {'g': base + 'def nextreg(self, r, v):\n        self.x, self.sel = r, v\n'}, 1),
+                            ('a class variable', {'g': base + 'frozen = 3\n'}, 1), ('a method so named', {'g': base + 'def dma(self):\n        pass\n'}, 1),
+                            ('an imported class', {'g': 'from .hooklib import NextModel as N\n\n\nclass M(N):\n    lines = 3\n'}, 1),
+                            ('a model of a model', {'g': base + 'pass\n', 'h': 'from . import g as base\n\n\nclass More(base.Model):\n    events = ()\n',
+                                                    'i': 'from .h import More\n\n\nclass Most(More):\n    lines = 1\n'}, 2),
+                            ('a name of its own', {'g': base + init % 'rom'}, 0), ('the same meaning', {'g': base + init % 'attrs'}, 0),
+                            ('no NextModel', {'g': 'class Model(object):\n    fast = 1\n'}, 0)):
+        got = shared_names(src, {'fast', 'sel', 'frozen', 'dma', 'lines', 'events', 'attrs'})
+        if len(got) != want:
+            bad.append('planted, %s: %d found, want %d %s' % (name, len(got), want, got))
+    if len(shared_names({'g': base + init % 'rom'}, {'rom', 'rom_was'})) != 1:       # as it was in #812
+        bad.append('planted, a shared field `rom`: not found')
+    return bad
 
 
 def hide_cases(states, sites, run, speeds=4, per_site=4):
@@ -1390,6 +1518,8 @@ def selfcheck():
     out.append(('hooklib pace limiter, game-routine windows (x K): %d windows (2 factors, 4 clocks, 16 phases) '
                 'within K / 16 + 2 lines, means within 2%% (worst %.2f%%)' % (kc['windows'], kc['worst mean, % x100'] / 100.0),
                 [k for k in kc if k.endswith('!')]))
+    out.append(('hooklib NextModel(rom=): a hook that keeps a variable in its own ROM is counted, one in RAM is not', _t_rom()))
+    out.append(('hooklib NextModel: no engine\'s model keeps something else under a name it sets', _t_names()))
     nc2 = _t_nest(code, syms)
     out.append(('hooklib pace limiter, nested hooks left out of a K window, into the debt: %d windows (2 factors, 4 '
                 'clocks, nested 0 / 37 / 75 lines, 16 phases), time less debt unchanged by the nested length (worst %.2f '

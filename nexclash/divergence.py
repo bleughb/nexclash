@@ -42,6 +42,25 @@ or the stack in it. A named reader whose value then changes anything that is com
 before. At most OWN_CAP bytes a build in all (a cell or a line buffer, not a game's data), above the screen and outside the
 system variables. `--own A-B` with no routines keeps its range too, lists who reads and writes it, and is no proof for B2.
 
+A figure buffer. A build whose figures are sprites may leave them out of the buffer the game composes its picture in: that buffer
+then differs all over, by design. One notes line each declares it, of any size:
+
+  - Figure buffer: 0xA-0xB[, N times 0xSTEP apart]: drawn by 0xC-0xD[, ...]; copied by 0xE-0xF[, ...]: <what the build leaves out of it>
+
+The line proves nothing: the check does, on the ORIGINAL, over this run and over the recording (--rzx, BUFFER_FRAMES at most; without one the
+report says so). Every read of those bytes comes from the routines named. And what they read there goes only onto the screen or back
+into the buffers (nexclash/valueflow.py follows it from instruction to instruction, off the screen again as well: a box the game copies
+back from there): a compare, a flag or a count that a jump goes by, an address, a port or a store anywhere else is a FAULT, in a named
+routine too, whatever the value was. In the build only those routines and the build's hooks may touch it. A read by any other code is a FAULT with its PC, so
+is code run from the buffer, and a stack there but for PUSH and POP of a named routine (a picture moved through the stack). All else
+is compared as before, so what a named reader does with other values may reach nothing else. The routines named span at most
+FIGURE_CODE bytes in all. (N times: stores that lie at one distance, each with bytes of the game's own between them, a width or an address: those are
+counts and places, no picture, and stay out of the line.) A save area for what stood under a figure, or the graphic shifted into place before it is drawn, is a buffer of its
+own: declare it too. Such a build runs no plotter, so the registers a plotter leaves behind differ at the pass. Only with a figure
+buffer declared, and only for A F B C D E H L IX IY and their shadows, the check asks the original whether they are dead: it runs on from the
+pass with the build's values in them, and again with all their bits turned over; when both end at the next pass in the state it
+reaches by itself, nothing read them, and they are counted and said, no divergence. One read of them, and they are.
+
 A game that keeps variables in the screen's memory (mercenary: its frame counter at 0x4280) needs that memory compared too, else a
 timing difference there goes unseen and its result, a pass later, looks like a fault. A build that leaves the ULA screen as the
 original's says so with one notes line, `- Screen compared: <why>` (--screen): it only adds to what is compared.
@@ -72,7 +91,7 @@ import os
 import re
 import sys
 
-from . import pacerun
+from . import pacerun, valueflow
 
 FRAME_C = pacerun.FRAME_T * 8
 GAME = 0x4000                 # game memory starts here (the screen is 0x4000-0x5AFF)
@@ -88,6 +107,10 @@ OPEN_FRAMES = 300            # frames of the build a hook call may stay open ove
 STALL = 100                   # frames over the original's window (and 4 x it) before the build is said not to reach the pass
 OWN_KEY = "- Build's own bytes:"    # the notes line that declares a range (declared())
 SCREEN_KEY = '- Screen compared:'    # the notes line that has the screen compared too (screen_too())
+FIGURE_KEY = '- Figure buffer:'      # the notes line that declares a buffer the build leaves its figures out of (declared())
+FIGURE_CODE = 0x1000          # bytes all routines named for the figure buffers may span together: plotters and copiers, not the game
+BUFFER_FRAMES = 100_000       # frames of the recording whose reads of the figure buffers are looked at (about 120 a second in CPython)
+STACK_OPS = frozenset(range(0xC1, 0x100, 16)) | frozenset(range(0xC5, 0x100, 16))     # POP rr, PUSH rr
 OWN_CAP = 64                  # bytes one build may declare in all: a cell or a line buffer fits, a game's data does not
 ROUTINE_CAP = 0x800           # bytes one named routine may span: a routine, not the whole program
 SYSVARS = range(0x5C00, 0x5CB6)          # the 48K ROM's system variables
@@ -102,49 +125,68 @@ def tap_memory(mem):
 
 class OwnRange:
     """A declared range of the build's own run-time bytes: lo-hi, the routines that write and read it [(first, last)], why. No
-    writers and readers (None): a bare --own range, listed and not watched."""
+    writers and readers (None): a bare --own range, listed and not watched. figure: (drawers, copiers) of a figure buffer; both may
+    read and write it (a copier may clear as it goes); times, step: so many pieces, so far apart, the first is lo-hi."""
 
-    def __init__(self, lo, hi, writers=None, readers=None, why=''):
-        self.lo, self.hi, self.writers, self.readers, self.why = lo, hi, writers, readers, why
+    def __init__(self, lo, hi, writers=None, readers=None, why='', figure=None, times=1, step=0):
+        self.times, self.step = times, step
+        self.lo, self.hi, self.writers, self.readers, self.why, self.figure = lo, hi, writers, readers, why, figure
+        if figure is not None:
+            self.writers = self.readers = figure[0] + figure[1]
         self.seen = {'read': {}, 'write': {}}         # {pc: times} over both machines
 
     @property
     def bare(self):
         return self.writers is None
 
+    def pieces(self):
+        return [(self.lo + k * self.step, self.hi + k * self.step) for k in range(self.times)]
+
+    def cells(self):
+        return (a for x, y in self.pieces() for a in range(x, y + 1))
+
     def name(self):
-        return '0x%04X-0x%04X' % (self.lo, self.hi)
+        return '0x%04X-0x%04X' % (self.lo, self.hi) + (', %d times 0x%X apart' % (self.times, self.step) if self.times > 1 else '')
 
     def __str__(self):
         spans = lambda v: ', '.join('0x%04X' % a if a == b else '0x%04X-0x%04X' % (a, b) for a, b in v)
         if self.bare:
             return self.name()
+        if self.figure:
+            return '%s: drawn by %s; copied by %s: %s' % (self.name(), spans(self.figure[0]), spans(self.figure[1]), self.why)
         return '%s: written by %s; read by %s: %s' % (self.name(), spans(self.writers), spans(self.readers), self.why)
 
 
 _ADDR = r'0x[0-9A-Fa-f]{4}(?:-0x[0-9A-Fa-f]{4})?'
 _SPANS = r'(%s(?:(?:\s*,\s*|\s+and\s+)%s)*)' % (_ADDR, _ADDR)
 OWN_LINE = re.compile(r'(%s)\s*:\s*written by\s+%s\s*[;,]\s*read by\s+%s\s*:\s*(.+)$' % (_ADDR, _SPANS, _SPANS))
+FIGURE_LINE = re.compile(r'(%s)(?:\s*,\s*(\d+)\s+times\s+(0x[0-9A-Fa-f]+)\s+apart)?\s*:\s*drawn by\s+%s\s*[;,]\s*copied by\s+%s\s*:\s*(.+)$' % (_ADDR, _SPANS, _SPANS))
 
 
-def own_range(text, bare=False):
-    """One declared range in words -> OwnRange; ValueError says what is missing. bare: A-B alone is allowed (--own)."""
+def own_range(text, bare=False, figure=False):
+    """One declared range in words -> OwnRange; ValueError says what is missing. bare: A-B alone is allowed (--own). figure: the
+    words of a figure buffer's line."""
     def span(t):
         a, _, b = t.partition('-')
         return int(a, 16), int(b or a, 16)
     text = text.strip()
     if bare and re.fullmatch(_ADDR, text):
         return OwnRange(*span(text))
-    m = OWN_LINE.match(text)
+    m = (FIGURE_LINE if figure else OWN_LINE).match(text)
+    if not m and figure:
+        raise ValueError('`%s 0xA-0xB[, N times 0xSTEP apart]: drawn by 0xC-0xD; copied by 0xE-0xF: <what the build leaves out>` is the form, not: %s' % (FIGURE_KEY, text))
     if not m:
         raise ValueError('`%s 0xA-0xB: written by 0xC-0xD; read by 0xE-0xF: <why>` is the form, not: %s' % (OWN_KEY, text))
     lo, hi = span(m.group(1))
-    return OwnRange(lo, hi, *[[span(x) for x in re.findall(_ADDR, m.group(k))] for k in (2, 3)], m.group(4).strip())
+    named = [[span(x) for x in re.findall(_ADDR, m.group(k))] for k in ((4, 5) if figure else (2, 3))]
+    if figure:
+        return OwnRange(lo, hi, why=m.group(6).strip(), figure=tuple(named), times=int(m.group(2) or 1), step=int(m.group(3) or '0', 16))
+    return OwnRange(lo, hi, *named, m.group(4).strip())
 
 
 def own_problems(ranges):
     """What is wrong with the declared ranges themselves -> [problem]."""
-    bad, total = [], set()
+    bad, total, code = [], set(), set()
     for r in ranges:
         n = r.name()
         if r.hi < r.lo:
@@ -152,21 +194,30 @@ def own_problems(ranges):
             continue
         if r.lo < SCREEN_END:
             bad.append('%s is ROM or the screen: never the build\'s own' % n)
-        if r.lo < SYSVARS.stop and r.hi >= SYSVARS.start:
+        if r.times < 1 or r.times > 1 and r.step <= r.hi - r.lo or r.pieces()[-1][1] > 0xFFFF:
+            bad.append('%s: the pieces lie over each other or end beyond the memory' % n)
+            continue
+        if r.lo < SYSVARS.stop and r.hi >= SYSVARS.start and not r.figure:      # a figure buffer: the ROM that reads one there is a reader like any other
             bad.append('%s holds system variables: never the build\'s own' % n)
-        mine = set(range(r.lo, r.hi + 1))
+        mine = set(r.cells())
         if mine & total:
             bad.append('%s is declared twice' % n)
         total |= mine
-        for a, b in (r.writers or []) + (r.readers or []):
+        for a, b in (r.writers or []) + ((r.readers or []) if not r.figure else []):
+            if r.figure and b >= a:
+                code |= set(range(a, b + 1))
             if b < a or b - a >= ROUTINE_CAP:
                 bad.append('%s: 0x%04X-0x%04X is no routine (at most %d bytes)' % (n, a, b, ROUTINE_CAP))
-            elif a <= r.hi and b >= r.lo:
+            elif any(a <= y and b >= x for x, y in r.pieces()):
                 bad.append('%s: the routine 0x%04X-0x%04X covers the range itself' % (n, a, b))
         if not r.bare and len(re.findall(r'[A-Za-z]{2,}', r.why)) < 3:
             bad.append('%s: say why the bytes differ and why that is harmless' % n)
-    if len(total) > OWN_CAP:
-        bad.append('%d bytes declared, at most %d a build: a cell or line buffer, not a game\'s data' % (len(total), OWN_CAP))
+    small = sum(r.hi - r.lo + 1 for r in ranges if not r.figure and r.hi >= r.lo)
+    if small > OWN_CAP:
+        bad.append('%d bytes declared, at most %d a build: a cell or line buffer, not a game\'s data (a buffer the figures are left out of: `%s`)' % (
+            small, OWN_CAP, FIGURE_KEY))
+    if len(code) > FIGURE_CODE:
+        bad.append('the routines named for the figure buffers span %d bytes, at most %d: name the plotters and copiers alone' % (len(code), FIGURE_CODE))
     return bad
 
 
@@ -177,21 +228,22 @@ def screen_too(notes):
 
 
 def declared(notes):
-    """The notes' `- Build's own bytes:` lines -> ([OwnRange], [problems])."""
+    """The notes' `- Build's own bytes:` and `- Figure buffer:` lines -> ([OwnRange], [problems])."""
     out, bad = [], []
     for line in (notes or '').splitlines():
-        if line.startswith(OWN_KEY):
-            try:
-                out.append(own_range(line[len(OWN_KEY):]))
-            except ValueError as e:
-                bad.append(str(e))
+        for key in (OWN_KEY, FIGURE_KEY):
+            if line.startswith(key):
+                try:
+                    out.append(own_range(line[len(key):], figure=key == FIGURE_KEY))
+                except ValueError as e:
+                    bad.append(str(e))
     return out, bad + own_problems(out)
 
 
 class OwnBytes(set):
     """The build's own bytes. keep: the declared ones, which stay whatever the game writes there. screen: the screen and the
-    attributes are compared as well (screen_too()). r_free: a difference in R alone is advisory (r_unread())."""
-    keep, screen, r_free = frozenset(), False, False
+    attributes are compared as well (screen_too()). figure: a figure buffer is among them (dead_registers()). r_free: a difference in R alone is advisory (r_unread())."""
+    keep, screen, r_free, figure = frozenset(), False, False, False
 
     def discard(self, a):
         if a not in self.keep:
@@ -207,7 +259,7 @@ class Watch:
 
     def __init__(self, m, ranges, side):
         self.pc, self.sp, self.side, self.faults, self.m, self.ranges = 0, 0, side, {}, m, ranges
-        of = {a: r for r in ranges for a in range(r.lo, r.hi + 1)}
+        of = {a: r for r in ranges for a in r.cells()}
         cls, w = type(m.mem), self
         base_get, base_set = cls.__getitem__, cls.__setitem__
 
@@ -230,22 +282,57 @@ class Watch:
         pc, sp = self.pc, self.sp
         if not self.m.own(a):
             return                                    # another page is mapped there: not the game's byte
-        if kind == 'read' and 0 <= a - pc < 4:
+        # the address in a jump that starts before them, named as their reader (an interrupt jump the game's set-up fills in, the build's wrapper
+        # in it: The Sentinel) is read, not run from; an instruction that starts inside them is
+        jump = 1 <= a - pc <= 2 and pc < r.lo and r.readers is not None and self.m.mem[pc] in JUMPS and any(x <= pc <= y for x, y in r.readers)
+        if kind == 'read' and 0 <= a - pc < 4 and not jump:
             return self.fault('code', r, 'the code at 0x%04X runs from them' % pc)
-        if (sp - 2 <= a < sp) if kind == 'write' else (sp <= a < sp + 2):
+        if (sp - 1 - a if kind == 'write' else a - sp) & 0xFFFF < 2 and not (r.figure and self.moves(pc) and self.may(r, kind, pc)):
             return self.fault('stack', r, 'the stack is there (0x%04X, at 0x%04X)' % (a, pc))
         r.seen[kind][pc] = r.seen[kind].get(pc, 0) + 1
-        named = r.readers if kind == 'read' else r.writers
-        if named is not None and not (any(x <= pc <= y for x, y in named) and (pc < GAME or self.m.own(pc))):
+        if not self.may(r, kind, pc):
             self.fault(kind, r, 'the code at 0x%04X %s 0x%04X and the notes line does not name it' % (
                 pc, 'reads' if kind == 'read' else 'writes', a))
 
+    def may(self, r, kind, pc):
+        """The code at pc is named for this access; a figure buffer is the build's hooks' to use as well."""
+        named = r.readers if kind == 'read' else r.writers
+        return named is None or any(x <= pc <= y for x, y in named) and (pc < GAME or self.m.own(pc)) or bool(r.figure) and self.m.hook(pc)
+
+    def moves(self, pc):
+        """The instruction at pc is a PUSH or a POP: data moved through the stack pointer, no CALL, RET or interrupt."""
+        mem = self.m.mem
+        return mem[pc] in STACK_OPS or mem[pc] in (0xDD, 0xFD) and mem[(pc + 1) % 65536] in (0xE1, 0xE5)
+
     def at_pass(self):
-        sp = self.m.R[12]
+        sp = self.m.R[12] or 0x10000
         for r in self.ranges:
-            if r.lo < sp + 2 and r.hi >= sp - DEAD_STACK:
+            if any(x < sp + 2 and y >= sp - DEAD_STACK for x, y in r.pieces()):
                 self.pc = self.m.R[24]
-                self.fault('stack', r, 'the stack pointer is 0x%04X' % sp)
+                self.fault('stack', r, 'the stack pointer is 0x%04X' % (sp & 0xFFFF))
+
+
+def follow(m, ranges):
+    """Follow what the original reads from the figure buffers (valueflow.Flow), or None: there is none. m.flow: switched off while a window
+    runs again (timing_root())."""
+    src = {a for r in ranges if r.figure for a in r.cells()}
+    if not src:
+        return None
+    flow, cls = valueflow.Flow(src), type(m.mem)
+    base_get, base_set, live = cls.__getitem__, cls.__setitem__, flow.live
+
+    def get(s, a):
+        if a.__class__ is int and a in live:
+            flow.read(a)
+        return base_get(s, a)
+
+    def put(s, a, v):
+        if a.__class__ is int:
+            flow.write(a)
+        base_set(s, a, v)
+    cls.__getitem__, cls.__setitem__ = get, put
+    m.flow = flow.start(m.sim, lambda a: list.__getitem__(m.mem, a))
+    return flow
 
 
 class Point(tuple):
@@ -315,6 +402,7 @@ class Machine:
     resumable at a pass, saved and restored."""
 
     def __init__(self, sim, st, phase, sched, hook_code=None):
+        self.lost = (st or {}).get('rom_writes')      # writes of hooks that a ROM swallowed (pacerun.watch_rom)
         self.sim, self.st, self.R, self.mem, self.ops = sim, st, sim.registers, sim.memory, sim.opcodes
         self.nr = st['nr'] if st is not None else {}
         self.hook_code = hook_code
@@ -323,7 +411,7 @@ class Machine:
         self.sched = sched
         self.ports = pacerun.Ports(sim.tracer, self.held(0), lambda: self.cyc // 8 % pacerun.FRAME_T, st)
         sim.set_tracer(self.ports)
-        self.watch = None                            # the declared bytes' Watch
+        self.watch = self.flow = None                # the declared bytes' Watch; what is read from a figure buffer, followed
         self.trace, self.build_code = None, frozenset()   # build_code: the build's own bytes in game memory, run as hook code
         self.r_read = None                           # where the game's own code ran LD A,R
         eds, R = sim.after_ED, self.R
@@ -675,6 +763,12 @@ def regs_of(m):
     return [m.R[i] for i in REGS]
 
 
+def dead_stack(sp):
+    """The addresses below the stack pointer that are not compared. SP 0 (LD SP,0): the stack grows down from 0x10000."""
+    top = max(SCREEN_END, sp or 0x10000)
+    return range(max(SCREEN_END, top - DEAD_STACK), top)
+
+
 def state_diff(om, cm, own, prune=None):
     """(first differing game byte or None, [register names that differ]) between two machines at a pass. prune: own bytes that
     now hold the original's value leave the set (the game wrote over the build's start-up bytes); prune is the set of gap bytes
@@ -683,8 +777,7 @@ def state_diff(om, cm, own, prune=None):
     if prune:
         own.difference_update([a for a in own if ov[a - GAME] == cv[a - GAME]])
         cm.build_code.difference_update([a for a in cm.build_code if a not in prune and ov[a - GAME] == cv[a - GAME]])
-    sp = cm.R[12]
-    dead = range(max(SCREEN_END, sp - DEAD_STACK), sp) if om.R[12] == sp else ()
+    dead = dead_stack(cm.R[12]) if om.R[12] == cm.R[12] else ()
     for v in (ov, cv):
         if not getattr(own, 'screen', False):
             v[0:SCREEN_END - GAME] = bytes(SCREEN_END - GAME)
@@ -700,13 +793,53 @@ def state_diff(om, cm, own, prune=None):
 
 
 def resync(om, cm, own):
-    """The original's game state into the build: memory 0x4000-0xFFFF but the build's own bytes, game-visible registers."""
+    """The original's game state into the build: memory 0x4000-0xFFFF but the build's own bytes, game-visible registers. -> [(address, the hook's,
+    the original's)] of each address of hook code that the game's own code put there from an operand the build patched (own.pairs: an interrupt
+    jump the set-up fills in, a pointer): no own byte (equal at boot), so the re-sync switches that hook off."""
     ov, cv = bytearray(om.view()), cm.view()
     for a in own:
         ov[a - GAME] = cv[a - GAME]
+    off, pairs, seen = [], getattr(own, 'pairs', ()), set()
+    if ov != cv and pairs:
+        word = lambda m, a: m[a - GAME] | m[a + 1 - GAME] << 8    # noqa: E731
+        for i in (i for i in range(len(ov)) if ov[i] != cv[i]):
+            for a in (i + GAME - 1, i + GAME):
+                if a < GAME or a >= 0xFFFF or a in seen:
+                    continue
+                seen.add(a)
+                if (word(cv, a), word(ov, a)) in pairs and min(word(cv, a), word(ov, a)) >= 0x100 and cm.hook(word(cv, a)):       # (below: a count, not an address)
+                    off.append((a, word(cv, a), word(ov, a)))
     cm.put(ov)
     for i in REGS + (13, 28, 29):
         cm.R[i] = om.R[i]
+    return off
+
+
+def dead_registers(rm, state, regs, values, at):
+    """Does the original, in `state` at a pass, overwrite these registers (names) before it reads them? It runs to the next pass three times:
+    as it is, with `values` (the build's) in them, with the values' bits turned over. True when it ends in the same memory (the screen too, the dead
+    stack not) and registers (R too: the same instructions) each time; one it has not touched yet may still hold what was put in."""
+    at_ = [i for i in REGS if NAMES[i] in regs]
+    if not at_ or len(at_) != len(regs) or any(i in (12, 14, 15, 24, 26, 27) for i in at_):
+        return False
+    base = None
+    for put in (None, [values[i] for i in at_], [values[i] ^ 0xFF for i in at_]):
+        rm.restore(state)
+        for i, v in zip(at_, put or ()):
+            rm.R[i] = v
+        if not rm.go(at, rm.frame + STALL):
+            return False
+        view = bytearray(rm.view())
+        for a in dead_stack(rm.R[12]):
+            view[a - GAME] = 0
+        end = (view, regs_of(rm))
+        if base is None:
+            base = end
+            continue
+        held = {REGS.index(i): v for i, v in zip(at_, put)}
+        if end[0] != base[0] or any(a != b and held.get(k) != b for k, (a, b) in enumerate(zip(base[1], end[1]))):
+            return False
+    return True
 
 
 def where(a, own, cm):
@@ -756,6 +889,11 @@ def classify(rm, cm, so, sc, at, limit, own, c_final, passes=1):
               'limit': 50 * tc.n + 1_000_000, 'hold_r': hold, 'held': []}
         ok_r, tr = traced(rm, at, limit, rp, passes=passes)
         first, regs = state_diff(rm, cm, own) if ok_r else (None, None)
+        if ok_r and first is None and regs and own.figure:
+            kept = rm.save()
+            if dead_registers(rm, kept, regs, cm.R, at):
+                out['dead'], regs = regs, []
+            rm.restore(kept)
         if ok_r and first is None and not regs and not rp['ints']:
             out['_tc'] = tc
             if hold:
@@ -840,8 +978,14 @@ def classify(rm, cm, so, sc, at, limit, own, c_final, passes=1):
 def timing_root(om, so, at, limit, first, regs, tc, passes=1):
     """A short description of a timing divergence's root for the notes: the original's own window traced, against the
     build's (tc)."""
+    if om.flow is not None:
+        om.flow.on = False                                    # this window has been followed
     om.restore(so)
-    ok, to = traced(om, at, limit, passes=passes)
+    try:
+        ok, to = traced(om, at, limit, passes=passes)
+    finally:
+        if om.flow is not None:
+            om.flow.on = True
     w = tc.writer.get(first) if first is not None else None
     what = ('byte 0x%04X' % first) if first is not None else 'registers ' + '/'.join(regs or ())
     s = '%s; interrupts in the window: original %d, build %d' % (what, len(to.ints), len(tc.ints))
@@ -863,28 +1007,40 @@ def own_bytes(om, cm, extra=(), gap=4):
     return out
 
 
-def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8, screen=False, r_free=None):
+def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8, screen=False, r_free=None, recorded=None):
     """Both machines from their start (equal game state but the build's own bytes) to `frames` of the original counted from its
     first pass, which may take LEAD_CAP frames (the start keys, an intro; seen: a 1934-frame start against a window of 1500 gave
     0 passes and PASS). The strict-window pace leaves out the stretch before that pass. r_free: why a difference in R alone is
-    advisory (r_unread()). -> report dict; 0 passes: UNMEASURED."""
-    keep = frozenset(a for r in ranges for a in range(r.lo, r.hi + 1))
+    advisory (r_unread()). recorded: recording_reads(), judged with the figure buffers. -> report dict; 0 passes: UNMEASURED."""
+    keep = frozenset(a for r in ranges for a in r.cells())
     own = own_bytes(om, cm, keep)
-    own.keep, own.screen, own.r_free = keep, screen, bool(r_free)
-    watches = [Watch(m, ranges, side) for m, side in ((om, 'original'), (cm, 'build'))] if ranges else []
+    own.keep, own.screen, own.r_free, own.figure = keep, screen, bool(r_free), any(r.figure for r in ranges)
     ov0, cv0 = om.view(), cm.view()
+    own.pairs = {(cv0[b - GAME] | cv0[b + 1 - GAME] << 8, ov0[b - GAME] | ov0[b + 1 - GAME] << 8) for a in own if SCREEN_END <= a for b in (a - 1, a)
+                 if GAME < b < 0xFFFF and cv0[b - GAME:b + 2 - GAME] != ov0[b - GAME:b + 2 - GAME]
+                 and cv0[b - 1 - GAME] == ov0[b - 1 - GAME] in JUMPS | {0x01, 0x11, 0x21}}            # an operand: LD BC / DE / HL / IX / IY,nn, a jump
+    watches = [Watch(m, ranges, side) for m, side in ((om, 'original'), (cm, 'build'))] if ranges else []
+    flow = follow(om, ranges)
     cm.build_code = set(own) - keep                 # run as hook code while the build's: game writes and equal values end it
     same0 = {a for a in own if ov0[a - GAME] == cv0[a - GAME]}     # gap bytes equal at boot: only a game write ends them
     first, regs = state_diff(om, cm, own)
     res = {'passes': 0, 'divergences': [], 'win_o': 0, 'win_c': 0, 'own': len(own), 'start_regs': regs, 'frames': frames,
-           'first': None, 'declared': list(ranges), 'screen': screen, 'joined': 0, 'r_free': r_free, 'r_only': 0, 'r_read': None, 'unpaced': 0}
+           'first': None, 'declared': list(ranges), 'screen': screen, 'joined': 0, 'r_free': r_free, 'r_only': 0, 'r_read': None, 'unpaced': 0, 'switched': {}, 'recorded': recorded, 'dead': {}}
+
+    def switched(off):
+        for a, was, now in off:
+            res['switched'].setdefault(a, (was, now, res['passes'], om.frame))
     if first is not None or regs:
-        resync(om, cm, own)
+        switched(resync(om, cm, own))
         res['divergences'].append({'pass': 0, 'frame': 0, 'cls': UNKNOWN if regs else TIMING,
                                    'why': 'the build starts with registers %s different' % '/'.join(regs) if regs else 'start'})
     rm = spare
     roots = {}
     told = set()
+
+    def dead(regs):
+        for n in regs:
+            res['dead'][n] = res['dead'].get(n, 0) + 1
 
     def watched(d):
         for w in watches:
@@ -892,6 +1048,10 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
                 if key not in told:                    # one line for the same fault in both machines
                     told.add(key)
                     res['divergences'].append(dict(d, cls=FAULT, why=why))
+        for key, why in list(flow.faults.items()) if flow is not None else ():
+            if key not in told:
+                told.add(key)
+                res['divergences'].append(dict(d, cls=FAULT, why='figure buffer: ' + why))
     end = None                                     # the original's frame the window ends at, known from the first pass
     since = None          # a hook call was open at the last pass: [passes to look again after, its first pass, frame, the build's frame]
     pend, skip = None, False         # the window at hand: [original T, build T, passes]; the one before was joined: this one is no pace
@@ -936,7 +1096,7 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
             res['divergences'].append(dict(d, cls=UNKNOWN, why='the build did not reach the pass within %d frames of the '
                                            'original\'s %d' % (max(4 * win, win + STALL), win)))
             since = pend = None
-            resync(om, cm, own)
+            switched(resync(om, cm, own))
             continue
         if cm.ports.dma:
             res['dma'] = True                       # DMA transfers are not modelled: memory would differ for no reason
@@ -944,6 +1104,11 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
         if not lead:
             pend = [om.time() - t_o + (pend[0] if pend else 0), cm.time() - t_c + (pend[1] if pend else 0), k]
         first, regs = state_diff(om, cm, own, prune=same0)
+        if first is None and regs and own.figure and since is None and dead_registers(rm, om.save(), regs, cm.R, at):
+            dead(regs)
+            for i in REGS:                          # they are the original's again; its screen is not copied for them
+                cm.R[i] = om.R[i]
+            regs = []
         res['r_read'] = next((m.r_read for m in (om, cm) if m.r_read is not None), None)
         if r_free and res['r_read'] is not None:
             break                                   # the game reads R after all: nothing here is advisory (run() starts again)
@@ -963,6 +1128,7 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
         got = classify(rm, cm, so, sc, at, cm.frame + max(4 * win, win + STALL), own, c_final, k)
         tc = got.pop('_tc', None)
         res['r_only'] += bool(got.get('r_off'))
+        dead(got.pop('dead', ()))
         cm.restore(c_final[2])
         state_diff(om, cm, own, prune=same0)
         if got['cls'] is None:                      # inside a hook call: its return address is on the stack; the next pass outside one
@@ -979,12 +1145,16 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
             d['root'] = timing_root(om, so, at, end + 1, first, regs, tc, k)
             om.restore(o_final)
         res['divergences'].append(d)
-        resync(om, cm, own)
+        switched(resync(om, cm, own))
     paced()
     d = {'pass': res['passes'], 'frame': om.frame, 'frame_build': cm.frame}
+    lost = pacerun.rom_writes_text(cm.lost)
+    if lost:
+        res['divergences'].append(dict(d, cls=FAULT, why=lost))
     if r_free and res['r_read'] is not None:
         res['divergences'].append(dict(d, cls=UNKNOWN, why='R was left out as never read, and the game\'s code at 0x%04X read it' % res['r_read']))
     watched(d)
+    res['divergences'] += [dict(d, cls=FAULT, why=x) for x in recording_faults(ranges, recorded)]
     if since is not None:
         res['divergences'].append(dict(d, cls=UNKNOWN, why='a hook call was open from pass %d (frame %d) to the end: nothing was compared '
                                        'after it' % tuple(since[1:3])))
@@ -1022,8 +1192,26 @@ def lines(res, horizon=None):
         used = '; '.join('%s %d times by %s' % (word, sum(r.seen[k].values()), ', '.join('0x%04X' % pc for pc in sorted(r.seen[k])[:12]) +
                          (' and %d more' % (len(r.seen[k]) - 12) if len(r.seen[k]) > 12 else '') or 'no code')
                          for k, word in (('write', 'written'), ('read', 'read')))
-        out.append("  BUILD'S OWN BYTES, not compared: %s%s" % (r, ' (--own with no routines: listed, not watched, no proof for B2)' if r.bare else ''))
+        out.append("  %s, not compared: %s%s" % ('FIGURE BUFFER' if r.figure else "BUILD'S OWN BYTES", r, ' (--own with no routines: listed, not watched, no proof for B2)' if r.bare else ''))
         out.append('    seen in both machines, traced windows again: %s' % used)
+        if r.figure:
+            rec = res.get('recorded')
+            by = (rec['reads'].get(r.name()) or {}) if rec else {}
+            out.append('    in the recording: %s' % ('NOT LOOKED AT (no recording given): its readers are proven for this run alone' if not rec else
+                                                     'the first %d of %d frames%s: read by %s' % (
+                                                         min(rec['frames'], rec['of']), rec['of'], ' (the replay lost it at frame %d)' % rec['desync'][0] if rec['desync'] else '',
+                                                         ', '.join('0x%04X' % pc for pc in sorted(by)[:12]) + (' and %d more' % (len(by) - 12) if len(by) > 12 else '') or 'no code')))
+    if res.get('dead'):
+        out.append('  registers a plotter that did not run would have left, passes at which they differ: %s. No divergence: the original, run on from there with the build\'s '
+                   'values and with other ones, overwrites them before it reads them' % ', '.join('%s %d' % kv for kv in sorted(res['dead'].items())))
+    if any(r.figure for r in res.get('declared') or ()):
+        out.append('  COVERED: the build was compared in these %d passes only (frames %d-%d, these keys). The recording says who reads the buffers, not what else the build '
+                   'leaves different in rooms this run never reached: a byte outside the declared ranges is a fault in the first run that gets there' % (
+                       res['passes'], first, res['frames_o']))
+    for a, (was, now, n, f) in sorted((res.get('switched') or {}).items()):
+        out.append('  A HOOK SWITCHED OFF BY THIS CHECK: the re-sync at pass %d, frame %d put the original\'s address 0x%04X over the build\'s 0x%04X (hook code) at 0x%04X: '
+                   'from there on the build ran without that hook. Name the bytes: `%s 0x%04X-0x%04X: written by <the code that fills them in>; read by '
+                   '<the code that uses them, for a jump the jump itself, 0x%04X-0x%04X>: <why>`' % (n, f, now, was, a, OWN_KEY, a, a + 1, a - 1, a - 1))
     if res['ratio'] is not None:
         out.append('  pace over the strict windows (each from equal state): %.3f (original T / build T)' % res['ratio'])
     if ds:
@@ -1048,7 +1236,8 @@ def lines(res, horizon=None):
         out.append('Divergence check: not measured: the build starts the DMA at frame %d (DMA transfers are not modelled)'
                    % res['frames_o'])
         return out
-    out.append('Divergence check: %s' % {'PASS': 'PASS (strict to the end; divergences timing only)' if ds else 'PASS (no divergence)',
+    without = ', the last part without a hook this check switched off (see above)' if res.get('switched') else ''
+    out.append('Divergence check: %s' % {'PASS': 'PASS (strict to the end; divergences timing only%s)' % without if ds else 'PASS (no divergence)',
                                           'FAULT': 'FAULT (a hook side effect: see above)',
                                           'PARK': 'PARK (a divergence the check could not prove: evidence above)'}[res['verdict']])
     return out
@@ -1080,16 +1269,18 @@ def r_unread(z80, survey):
     return None
 
 
-def run(z80, nex, at, start='', keys=None, frames=pacerun.FRAMES, ranges=(), progress=None, screen=False, survey=None):
+def run(z80, nex, at, start='', keys=None, frames=pacerun.FRAMES, ranges=(), progress=None, screen=False, survey=None, rzx=None, cache=None):
     """The check on a snapshot and a build: -> report dict (check()). ranges: the declared OwnRanges (declared()); screen:
-    screen_too(); survey: the survey.json for r_unread(), by default the run folder's (FOLDER/survey, the build in FOLDER/out)."""
+    screen_too(); survey: the survey.json for r_unread(), by default the run folder's (FOLDER/survey, the build in FOLDER/out). rzx: the recording
+    a figure buffer's readers are looked for in; cache: recording_reads()'s."""
     if survey is None:
         survey = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(nex))), 'survey', 'survey.json')
     r_free = r_unread(z80, survey)
     seen = [copy.deepcopy(r.seen) for r in ranges]
+    rec = recording_reads(rzx, ranges, cache=cache) if rzx else None
     for why in (r_free, None):
         om, cm, rm = machines(z80, nex, start, keys)
-        res = check(om, cm, at, frames, ranges, spare=rm, progress=progress, screen=screen, r_free=why)
+        res = check(om, cm, at, frames, ranges, spare=rm, progress=progress, screen=screen, r_free=why, recorded=rec)
         if why is None or res['r_read'] is None:
             break
         for r, s in zip(ranges, seen):
@@ -1097,6 +1288,78 @@ def run(z80, nex, at, start='', keys=None, frames=pacerun.FRAMES, ranges=(), pro
     if r_free and why is None:
         res['r_again'] = (r_free, res['r_read'] or 0)
     return res
+
+
+def recording_reads(rzx, ranges, stop=None, cache=None):
+    """Who reads the figure buffers in the recording, and where it goes (valueflow): the original replayed over it, `stop` (BUFFER_FRAMES) frames
+    at most. -> dict(frames, of, desync, reads {the buffer's name: {pc: [times, first frame]}}, faults [words]), None without a figure buffer. cache: a file the result is kept in for the same
+    recording and the same buffers (the routines named do not matter to it)."""
+    from .simrun import play_rzx, rzx_frames
+    ranges = [r for r in ranges if r.figure]
+    if not ranges:
+        return None
+    stop = BUFFER_FRAMES if stop is None else stop
+    with open(rzx, 'rb') as f:
+        key = '%s %d %s' % (hashlib.md5(f.read()).hexdigest(), stop, ' '.join(sorted(r.name() for r in ranges)))
+    if cache and os.path.exists(cache):
+        try:
+            with open(cache, encoding='utf-8') as f:
+                js = json.load(f)
+            if js.pop('key') == key:
+                js['reads'] = {n: {int(pc): v for pc, v in t.items()} for n, t in js['reads'].items()}
+                return js
+        except (OSError, ValueError, KeyError, AttributeError):
+            pass
+    reads = {r.name(): {} for r in ranges}
+    of = {a: reads[r.name()] for r in ranges for a in r.cells()}
+    flow = valueflow.Flow(of)
+    out = {'frames': 0, 'of': rzx_frames(rzx)[0], 'desync': None, 'reads': reads}
+    at = [1]
+
+    class H:
+        read_filter = (0, flow.live)
+
+        def on_sim(self, sim):
+            mem = sim.memory
+            raw = getattr(mem, 'm', None)                      # simrun's watched 48K list
+            flow.start(sim, raw.__getitem__ if raw is not None else lambda a: mem.memory[a >> 14][a & 0x3FFF])
+
+        def on_read(self, a, pc, mem):
+            flow.read(a)
+            t = of.get(a)
+            if t is None:
+                return
+            if pc in t:
+                t[pc][0] += 1
+            else:
+                t[pc] = [1, at[0]]
+
+        def on_write(self, a, v, pc, mem):
+            flow.write(a)
+
+        def on_frame(self, n):
+            at[0] = n
+
+        def on_desync(self, frame, why):
+            out['desync'] = [frame, str(why)[:120]]
+    out['frames'] = play_rzx(rzx, H(), stop if stop < out['of'] else None, keep_snapshots='auto')
+    out['faults'] = list(flow.faults.values())
+    if cache:
+        os.makedirs(os.path.dirname(cache) or '.', exist_ok=True)
+        with open(cache, 'w', encoding='utf-8') as f:
+            json.dump(dict(out, key=key), f)
+    return out
+
+
+def recording_faults(ranges, rec):
+    """What recording_reads() found that a figure buffer's line does not name -> [words]."""
+    out = ['figure buffer: in the recording, ' + x for x in (rec or {}).get('faults') or ()]
+    for r in ranges:
+        for pc, (n, frame) in sorted(((rec or {}).get('reads', {}).get(r.name()) or {}).items(), key=lambda kv: kv[1][1]):
+            if not any(x <= pc <= y for x, y in r.readers):
+                out.append('declared bytes %s: the code at 0x%04X reads them in the recording (%d times, first at frame %d) and the notes line does not name it' % (
+                    r.name(), pc, n, frame))
+    return out
 
 
 def machines(z80, nex, start='', keys=None):
@@ -1124,9 +1387,10 @@ def machines(z80, nex, start='', keys=None):
 #   The build's hook at 0x3900 does work's job, waits (time only) and puts R right (it adds time: the wait loop stirs fewer).
 #   compose: CALL 0x8300 each loop: 8 graphic bytes (0x9330, every other time the empty 0x9338) byte by byte into the cell
 #   buffer 0x9320, from there by LDIR to the screen; the build's graphic is blank. 'read': the loop also reads the buffer;
-#   'use': and keeps the value (0x9307); 'ldir': the same with the graphic moved in by LDIR; 'move': the LDIR goes to game data (0x9340), not the screen.
+#   'use': and keeps the value (0x9307); 'test': and compares it; 'back': the loop copies a screen byte into the box (0x9328), 'backtest': and compares it; 'ldir': the same with the graphic moved in by LDIR; 'move': the LDIR goes to game data (0x9340), not the screen.
+#   peek: work reads the cell buffer (0x9323) and drops the value; the build's hook does not.
 #   slow: work then waits slow * 3,300 T and keeps the frame flag as it finds it (0x9308): where an interrupt lands in it matters.
-def _game(rng_page=0xA0, rom_read=False, attr_read=False, compose=None, low=False, slow=0, reads_r=False, two=False):
+def _game(rng_page=0xA0, rom_read=False, attr_read=False, compose=None, low=False, slow=0, reads_r=False, two=False, peek=False):
     from .build import rom48
     mem = list(rom48()[:0x4000]) + [0] * 0xC000
     loop = [0xCD, 0x00, 0x81, 0x79, 0x3C, 0x4F, 0x32, 0x00, 0x93, 0xAF, 0x32, 0x01, 0x93]
@@ -1148,8 +1412,10 @@ def _game(rng_page=0xA0, rom_read=False, attr_read=False, compose=None, low=Fals
         mem[0x8300:0x8300 + len(code)] = code
         mem[0x9330:0x9338] = [0x18, 0x3C, 0x7E, 0xFF, 0xFF, 0x7E, 0x3C, 0x18]
         loop = loop[:-3] + [0xC5] + loop[-3:] + [0xC1]            # C is the loop's counter
-        if compose in ('read', 'use', 'ldir'):
-            loop += [0x3A, 0x23, 0x93] + ([0x32, 0x07, 0x93] if compose != 'read' else [])     # LD A,(0x9323) [: LD (0x9307),A]
+        if compose in ('read', 'use', 'ldir', 'test'):         # LD A,(0x9323) [: LD (0x9307),A / : CP 0x47 : JR Z,$+2]
+            loop += [0x3A, 0x23, 0x93] + ([0xFE, 0x47, 0x28, 0x00] if compose == 'test' else [0x32, 0x07, 0x93] if compose != 'read' else [])
+        if compose in ('back', 'backtest'):                    # a cell of the screen back into the box: LD A,(0x4000) : LD (0x9328),A [: CP 0x47 : JR Z,$+2]
+            loop += [0x3A, 0x00, 0x40, 0x32, 0x28, 0x93] + [0xFE, 0x47, 0x28, 0x00] * (compose == 'backtest')
     wait = 0x8000 + len(loop)
     loop += [0xCD, 0x00, 0x82, 0x3A, 0x01, 0x93, 0xB7, 0x28, 0xF7, 0xC3, 0x00, 0x80]
     mem[0x8000:0x8000 + len(loop)] = loop
@@ -1164,11 +1430,13 @@ def _game(rng_page=0xA0, rom_read=False, attr_read=False, compose=None, low=Fals
     mem[0xA000:0xA010] = [(i * 37 + 11) & 0xFF for i in range(16)]
     if slow:                    # LD A,(0x9302) : LD (0x9303),A : PUSH BC : LD C,slow : LD B,0 : DJNZ $ : DEC C : JR NZ : POP BC : LD A,(0x9301) : LD (0x9308),A : RET
         mem[0x8106:0x8118] = [0xC5, 0x0E, slow, 0x06, 0x00, 0x10, 0xFE, 0x0D, 0x20, 0xF9, 0xC1, 0x3A, 0x01, 0x93, 0x32, 0x08, 0x93, 0xC9]
+    if peek:                    # work also reads a byte of the cell buffer and drops it
+        mem[0x8100:0x810A] = [0x3A, 0x23, 0x93, 0x3A, 0x02, 0x93, 0x32, 0x03, 0x93, 0xC9]
     assert mem[wait + 7] == 0x28
     return mem
 
 
-def _hook(delay, rfix, clobber=False, stray=False, paint=False, long=0, borrow=False, mark=False, pre=0):
+def _hook(delay, rfix, clobber=False, stray=False, paint=False, long=0, borrow=False, mark=False, pre=0, left=False):
     """The hook at 0x3900: PUSH AF : LD A,R : LD (0x3A00),A : POP AF, work's two loads, a wait (B kept), [faults], then
     R = saved + rfix (bit 7 kept) with A, F, B kept, RET. long: a wait of that many 3,300 T more (over a frame: interrupts come
     inside the call). borrow: work itself runs, the hook's own address pushed and a jump. mark: it writes the game's byte 0x5820.
@@ -1183,8 +1451,13 @@ def _hook(delay, rfix, clobber=False, stray=False, paint=False, long=0, borrow=F
         h += [0xF5, 0x3E, 0x77, 0x32, 0x20, 0x58, 0xF1]           # LD A,0x77 : LD (0x5820),A
     if clobber:
         h += [0x0E, 0x55]                                         # LD C,0x55: a register the game uses
+    if left:
+        h += [0x16, 0x55]                                         # LD D,0x55: the composer loads DE before it reads it
     if stray:
-        h += [0xF5, 0x3E, 0xAA, 0x32, 0x10, 0x93, 0xF1]           # a write over a game byte (0x9310)
+        if stray == 'late':                                       # from the game's 6th loop on: LD A,(0x9300) : CP 6 : JR C,$+7
+            h += [0xF5, 0x3A, 0x00, 0x93, 0xFE, 0x06, 0x38, 0x05, 0x3E, 0xAA, 0x32, 0x10, 0x93, 0xF1]
+        else:
+            h += [0xF5, 0x3E, 0xAA, 0x32, 0x10, 0x93, 0xF1]       # a write over a game byte (0x9310)
     if paint:
         h += [0xF5, 0x3E, 0x47, 0x32, 0x00, 0x58, 0xF1]           # an attribute the build paints (the game reads it)
     if pre:                                                       # over the PUSH AF before LD A,R; borrow 'call' only (no address in it)
@@ -1193,7 +1466,7 @@ def _hook(delay, rfix, clobber=False, stray=False, paint=False, long=0, borrow=F
     return h
 
 
-def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=False, compose=None, low=False, slow=0, reads_r=False, two=False, **hk):
+def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=False, compose=None, low=False, slow=0, reads_r=False, two=False, peek=False, **hk):
     """(original Machine, build Machine, spare original) for a synthetic game and hook. isr: the interrupt routine is hooked too
     (JP 0x3980), its hook ends with a RET; 'bad': and loses B. two: a second routine with a hook that waits over a frame and hands R on with the
     interrupts' fetches in it; 'bad': one too many."""
@@ -1204,15 +1477,15 @@ def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=
     mk = lambda mem, cls: cls(tap_memory(mem), dict(regs))
 
     def orig():
-        sim = mk(_game(rng_page, rom_read, attr_read, compose, low, slow, reads_r, two), Simulator)
+        sim = mk(_game(rng_page, rom_read, attr_read, compose, low, slow, reads_r, two, peek), Simulator)
         sim.registers[26], sim.registers[27] = 1, 2
         return Machine(sim, None, 0, [(0, None, [])])
     def build(rfix, rfix2=0):
-        mem = _game(rng_page, rom_read, attr_read, compose, low, slow, reads_r, two)
+        mem = _game(rng_page, rom_read, attr_read, compose, low, slow, reads_r, two, peek)
         if compose:
             mem[0x9330:0x9338] = [0] * 8                          # the figure's graphic blanked
         mem[0x8001:0x8003] = [0x00, 0x39]
-        h = _hook(hk.get('delay', 40), rfix, hk.get('clobber'), hk.get('stray'), hk.get('paint'), hk.get('long', 0), hk.get('borrow'), hk.get('mark'), hk.get('pre', 0))
+        h = _hook(hk.get('delay', 40), rfix, hk.get('clobber'), hk.get('stray'), hk.get('paint'), hk.get('long', 0), hk.get('borrow'), hk.get('mark'), hk.get('pre', 0), hk.get('left'))
         mem[0x3900:0x3900 + len(h)] = h
         if rom_diff:
             mem[0x0005] ^= 0xFF
@@ -1230,7 +1503,7 @@ def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=
         s = mk(mem, cls)
         s.registers[24], s.registers[12] = 0x8000, 0xFF00
         return _r_delta(s, 0x8003)
-    rfix = (delta(_game(rng_page, rom_read, attr_read, compose, slow=slow), Simulator) - delta(build(0), rw)) & 0x7F   # measured, as a verifier does
+    rfix = (delta(_game(rng_page, rom_read, attr_read, compose, slow=slow, peek=peek), Simulator) - delta(build(0), rw)) & 0x7F   # measured, as a verifier does
     rfix2 = 0
     if two:
         s = [mk(_game(two=True), Simulator), mk(build(0), rw)]
@@ -1241,6 +1514,27 @@ def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=
     sim.registers[26], sim.registers[27] = 1, 2
     c = Machine(sim, None, 0, [(0, None, [])], hook_code=lambda pc, st: 0x3900 <= pc < 0x3A00)
     return orig(), c, orig()
+
+
+def _wrapped():
+    """(original, build, spare) of a game whose set-up fills in its interrupt jump: 0x8000 LD HL,0x8200 / 0x8003 LD (0x9192),HL / LD HL,0 / IM 2 and EI / 0x8010
+    the pass: HALT, count in 0x9300, again. 0x9191: JP to the handler (both 0 at boot). The build's operand is its wrapper 0x3900, which
+    keeps every register, R too, and goes on at 0x8200."""
+    from skoolkit.simulator import Simulator
+    from .sk import _rw_simulator
+
+    def game(entry):
+        m = [0] * 65536
+        m[0x8000:0x800E] = [0x21, entry & 255, entry >> 8, 0x22, 0x92, 0x91, 0x21, 0, 0, 0xED, 0x5E, 0xFB, 0x18, 2]      # JR 0x8010
+        m[0x8010:0x801B] = [0x76, 0x3A, 0x00, 0x93, 0x3C, 0x32, 0x00, 0x93, 0xC3, 0x10, 0x80]
+        m[0x8200:0x820A] = [0xF5, 0x3E, 0x01, 0x32, 0x01, 0x93, 0xF1, 0xFB, 0xED, 0x4D]
+        m[0x9000:0x9101] = [0x91] * 257
+        m[0x9191] = 0xC3
+        m[0x3900:0x3913] = [0xF5, 0x3E, 0x10, 0x3D, 0x20, 0xFD, 0xED, 0x5F, 0xD6, 38, 0xE6, 0x7F, 0xED, 0x4F, 0xF1, 0xC3, 0x00, 0x82, 0]   # PUSH AF, 16 rounds, R less its own
+        return m
+    regs = {'PC': 0x8000, 'SP': 0xFF00, 'I': 0x90, 'R': 0x23}
+    orig = lambda: Machine(Simulator(tap_memory(game(0x8200)), dict(regs)), None, 0, [(0, None, [])])       # noqa: E731
+    return orig(), Machine(_rw_simulator()(tap_memory(game(0x3900)), dict(regs)), None, 0, [(0, None, [])], hook_code=lambda pc, st: 0x3900 <= pc < 0x3A00), orig()
 
 
 def _r_delta(sim, stop):
@@ -1295,6 +1589,29 @@ def selfcheck():
                 bad.append('divergence selfcheck, %d reads kept: %s, want %s with "%s" (%s)' % (most, res['verdict'], want, word, [d['why'] for d in res['divergences']][:2]))
     finally:
         READS_MAX = full
+    # an interrupt jump whose address the game's own set-up fills in, from an operand the build patched to its wrapper (The Sentinel): the
+    # re-sync puts the original's address there, and says so; declared with the jump as the reader it stays, and the check goes on; the jump
+    # itself inside the range, or not named, is code run from declared bytes
+    line = '%s 0x9%%s-0x9193: written by 0x8003-0x8003; read by %%s: the set-up puts the wrapper into the interrupt jump' % OWN_KEY
+    for name, note, want, words, off in (('not declared', '', ('PARK', 'FAULT', 'PASS'), 'A HOOK SWITCHED OFF', True),
+                                         ('declared, the jump named', line % ('192', '0x9191-0x9191'), ('PASS',), '', False),
+                                         ('the jump inside the range', line % ('191', '0x8300-0x8310'), ('FAULT',), 'runs from them', False),
+                                         ('the jump not named', line % ('192', '0x8300-0x8310'), ('FAULT',), 'runs from them', False)):
+        ranges, wrong = declared(note)
+        ms = _wrapped()
+        res = check(ms[0], ms[1], 0x8010, 12, ranges, spare=ms[2])
+        said = '\n'.join(lines(res))
+        if wrong or res['verdict'] not in want or words not in said or bool(res['switched']) != off or res['passes'] < 8 \
+                or bool(res['switched']) and res['switched'].get(0x9192, ())[:2] != (0x3900, 0x8200):
+            bad.append('divergence selfcheck, interrupt jump %s: %s, want %s with %r; switched off %s (%s)' % (
+                name, res['verdict'], want, words, res['switched'], wrong or said[-400:]))
+    # a hook's write that the ROM swallows is a fault even when every pass agrees; none of them is none
+    for got, want in (({(0x2802, 0x2810): (0x5A, 0)}, 'FAULT'), ({}, 'PASS')):
+        ms = _pair()
+        ms[1].lost = got
+        res = check(ms[0], ms[1], 0x8000, 12, spare=ms[2])
+        if res['verdict'] != want or bool(got) != ('writes into ROM' in str([d['why'] for d in res['divergences']])):
+            bad.append('divergence selfcheck, a hook\'s write into ROM %r: %s, want %s' % (got, res['verdict'], want))
     # the window starts at the first pass: a start longer than the window is still compared (a fault is found); no pass at all
     # is not measured, never PASS
     for name, kw, at, first, want in (('late first pass', {}, 0x8000, 40, 'PASS'),
@@ -1416,9 +1733,18 @@ def selfcheck():
         if res['verdict'] != want or not res['divergences'] or at == 0x8000 and hard[:1] == [UNKNOWN]:     # proven in that very window
             bad.append('divergence selfcheck %s: %s, want %s (%s)' % (name, res['verdict'], want, [
                 (d['cls'], d['why'][:200], (d.get('evidence') or {}).get('unused_interrupt_points')) for d in res['divergences'] if d['cls'] != TIMING][:1]))
+    # the stack below LD SP,0: 128 bytes under 0x10000 are dead, the next one and any at another SP are not
+    for sp_c, a, want in ((0, 0xFFE0, None), (0, 0xFF80, None), (0, 0xFF7F, 0xFF7F), (0xFFFE, 0xFFE0, 0xFFE0)):
+        ms = _pair()
+        for m in ms[:2]:                              # the synthetic game's memory is a few bytes short at its end
+            list.extend(m.mem, [0] * (0x10000 - len(m.mem)))
+        ms[0].R[12], ms[1].R[12], own = 0, sp_c, own_bytes(ms[0], ms[1])
+        ms[1].mem[a] ^= 0xFF
+        if state_diff(ms[0], ms[1], own)[0] != want:
+            bad.append('divergence selfcheck: a byte at 0x%04X with SP 0 and 0x%04X: %s, want %s' % (a, sp_c, state_diff(ms[0], ms[1], own)[0], want))
     if not screen_too('- Notes\n%s the ULA stays the game\'s own\n' % SCREEN_KEY) or screen_too('- the screen compared: no line\n'):
         bad.append('divergence selfcheck: the notes\' screen line is read wrong')
-    return bad + _selfcheck_r() + _selfcheck_own()
+    return bad + _selfcheck_r() + _selfcheck_own() + _selfcheck_figure() + valueflow.selfcheck()
 
 
 def _selfcheck_r():
@@ -1526,9 +1852,140 @@ def _selfcheck_own():
         w.access(kind, a, r)
         if len(w.faults) != want:
             say('stack %s at 0x%04X, SP 0x%04X' % (kind, a, sp), w.faults)
+    for a, sp, kind, want in ((0xFFFE, 0, 'write', 1), (0xFFFF, 0, 'pass', 1), (0xFF80, 0, 'pass', 1), (0xFF70, 0, 'pass', 0), (0xFFF0, 0, 'write', 0)):
+        r = own_range('0x%04X-0x%04X' % (a, a), bare=True)      # the same with LD SP,0
+        w = Watch(rm, [r], 'test')
+        w.pc, w.sp, was, rm.R[12] = 0x8000, sp, rm.R[12], sp
+        w.at_pass() if kind == 'pass' else w.access(kind, a, r)
+        rm.R[12] = was
+        if len(w.faults) != want:
+            say('stack %s at 0x%04X, SP 0' % (kind, a), w.faults)
     res = check(om, cm, 0x8000, 12, [own_range('0x9320-0x9327', bare=True)], spare=rm)
     if res['verdict'] != 'PASS' or 'no proof for B2' not in '\n'.join(lines(res)) or 'written' not in '\n'.join(lines(res)):
         say('--own A-B', lines(res))
+    return bad
+
+
+def _selfcheck_figure():
+    """A figure buffer of any size, both ways: declared it passes when the original's own run proves the line; a reader that is not
+    named (in the original alone, or in the recording alone), one named that neither draws nor shows, any other difference, code and a
+    call's stack in it fail."""
+    import tempfile
+    from skoolkit.snapshot import write_snapshot
+    from .rzx import write_rzx
+    bad = []
+    say = lambda what, got: bad.append('divergence selfcheck, figure buffer: %s: %s' % (what, got))
+    good = '0x9320-0x93FF: drawn by 0x8300-0x8327; copied by 0x8300-0x8327: the figures\' graphics are blank'      # 224 bytes
+    draws, shows = good.replace('drawn by', 'drawn by 0x8000-0x8040,'), good.replace('copied by', 'copied by 0x8000-0x8040,')
+    for name, line, kw, want, words in (
+            ('declared', good, {'compose': 'cell'}, 'PASS', ''),
+            ('not declared', None, {'compose': 'cell'}, 'FAULT', 'the build changed'),
+            ('a reader not named, the value dropped', good, {'compose': 'read'}, 'FAULT', 'the code at 0x8012 reads 0x9323'),
+            ('a reader of the original alone, a hook stands there in the build', good, {'compose': 'cell', 'peek': True}, 'FAULT', '(in the original)'),
+            ('one named that drops the value', draws, {'compose': 'read'}, 'PASS', ''),
+            ('game logic named as drawing, the value kept', draws, {'compose': 'use'}, 'FAULT', 'the code at 0x8015 writes it to 0x9307'),
+            ('named as copying, a compare that never meets', shows, {'compose': 'test'}, 'FAULT', 'the code at 0x8017 goes one way or another by it'),
+            ('a box the game copies back from the screen (zorro)', draws, {'compose': 'back'}, 'PASS', ''),
+            ('the same, and not declared so far', draws.replace('0x93FF', '0x9327'), {'compose': 'back'}, 'FAULT', 'the code at 0x8015 writes it to 0x9328'),
+            ('the same box, and the game compares what it finds on the screen', draws, {'compose': 'backtest'}, 'FAULT', 'the code at 0x801A goes one way or another by it'),
+            ('two pieces', good.replace('0x9320-0x93FF', '0x9320-0x9323, 2 times 0x4 apart'), {'compose': 'cell'}, 'PASS', ''),
+            ('two pieces with a byte between them', good.replace('0x9320-0x93FF', '0x9320-0x9323, 2 times 0x5 apart'), {'compose': 'cell'}, 'FAULT', '0x9324'),
+            ('a copy into game data', good.replace('0x93FF', '0x932F'), {'compose': 'move'}, 'FAULT', ''),
+            ('another byte differs as well', good, {'compose': 'cell', 'stray': True}, 'FAULT', '0x9310'),
+            ('a register lost as well', good, {'compose': 'cell', 'clobber': True}, 'FAULT', 'registers C'),
+            ('a register the composer overwrites, as a plotter that did not run leaves it', good, {'compose': 'cell', 'left': True, 'at': 0x8003}, 'PASS', ''),
+            ('the same with a random byte stirred', good, {'compose': 'cell', 'left': True, 'at': 0x8003, 'delay': 200}, 'PASS', ''),
+            ('the same register, and no figure buffer', good.replace('0x9320-0x93FF: drawn', '0x9320-0x9327: written').replace('copied', 'read'),
+             {'compose': 'cell', 'left': True, 'at': 0x8003}, 'FAULT', 'registers D'),
+            ('one the game reads', good, {'compose': 'cell', 'clobber': True, 'at': 0x8003}, 'FAULT', 'registers C'),
+            ('one of each', good, {'compose': 'cell', 'clobber': True, 'left': True, 'at': 0x8003}, 'FAULT', 'C'),
+            ('code that runs in it', good.replace('0x9320-0x93FF', '0x8200-0x82FF'), {'compose': 'cell'}, 'FAULT', 'runs from them'),
+            ('the game\'s stack in it', good.replace('0x9320-0x93FF', '0xFE00-0xFEFF'), {'compose': 'cell'}, 'FAULT', 'stack')):
+        ranges, wrong = declared('%s %s' % (OWN_KEY if line and 'written by' in line else FIGURE_KEY, line) if line else 'no line')
+        at = kw.pop('at', 0x8000)
+        om, cm, rm = _pair(**kw)
+        res = check(om, cm, at, 12, ranges, spare=rm)
+        why = [d['why'] + str(d.get('evidence') or '') for d in res['divergences'] if d['cls'] != TIMING]
+        said = '\n'.join(lines(res))
+        if wrong or res['verdict'] != want or res['passes'] < 8 or words and not any(words in x for x in why):
+            say(name, '%s, want %s with %r (%s)' % (res['verdict'], want, words, wrong or why[:2]))
+        if line and want == 'PASS' and not ('FIGURE BUFFER, not compared: 0x9320-0x93' in said and 'NOT LOOKED AT' in said):
+            say(name + ': not said in the report', said)
+        if ('registers a plotter that did not run would have left' in said) != ('left' in kw and want == 'PASS'):
+            say(name + ': the registers left', said)
+    # a byte outside the declared ranges that differs only later on (zorro: the colour cells of its stores, in rooms far into the recording): a run that ends
+    # before says how far it looked, one that gets there is a fault
+    for frames, want in ((3, 'PASS'), (12, 'FAULT')):
+        om, cm, rm = _pair(compose='cell', stray='late')
+        res = check(om, cm, 0x8000, frames, declared('%s %s' % (FIGURE_KEY, good))[0], spare=rm)
+        said = '\n'.join(lines(res))
+        if res['verdict'] != want or 'COVERED: the build was compared in these %d passes only' % res['passes'] not in said or want == 'FAULT' and '0x9310' not in str(res['divergences']):
+            say('another byte, only later, %d frames' % frames, '%s, want %s: %s' % (res['verdict'], want, said[-600:]))
+    # the registers alone: read, overwritten, never touched; the stack pointer and R never are dead
+    om, cm, rm = _pair(compose='cell')
+    rm.go(0x8003, 5)
+    state = rm.save()
+    for regs, want in ((['C'], False), (['D'], True), (['D', 'E', "B'"], True), (['D', 'C'], False), (['SP'], False), (['R'], False), (['IXh', 'R'], False), (['B'], True)):
+        if dead_registers(rm, state, regs, [7] * 29, 0x8003) != want:
+            say('the registers %s dead' % '/'.join(regs), not want)
+    # a picture moved with PUSH and POP by a named routine is data; a return address there is the stack, and so is a PUSH of other code. A hook of
+    # the build may use the buffer, the same place in the original's ROM may not
+    om, cm, rm = _pair(compose='cell')
+    for side, pc, op, kind, a, want in (('original', 0x8310, 0xD1, 'read', 0x9324, None), ('original', 0x8310, 0xD5, 'write', 0x9322, None),
+                                        ('original', 0x8310, 0xC9, 'read', 0x9324, 'stack'), ('original', 0x8310, 0xCD, 'write', 0x9322, 'stack'),
+                                        ('original', 0x8210, 0xD1, 'read', 0x9324, 'stack'), ('original', 0x3910, 0x7E, 'read', 0x9330, 'read'),
+                                        ('build', 0x3910, 0x7E, 'read', 0x9330, None), ('build', 0x8210, 0x7E, 'read', 0x9330, 'read')):
+        m = om if side == 'original' else cm
+        r = own_range(good, figure=True)
+        w, was = Watch(m, [r], side), m.mem[pc]
+        m.mem[pc] = op
+        w.pc, w.sp = pc, 0x9324
+        w.access(kind, a, r)
+        m.mem[pc] = was
+        if [k[0] for k in w.faults] != ([want] if want else []):
+            say('%s, opcode %02X at 0x%04X, %s' % (side, op, pc, kind), w.faults)
+    # the recording: the copier alone reads the buffer; the same with a routine that does it once, late; and with that routine named, which compares
+    with tempfile.TemporaryDirectory() as d:
+        for late, want, says in ((0, 'PASS', ''), (1, 'FAULT', '0x8100 reads them in the recording'), (2, 'FAULT', 'in the recording, what the game reads there goes further than the picture: the code at 0x8105')):
+            m = [0] * 0x10000                       # DI; loop: LD A,(0x9320) : LD (0x4000),A : DEC HL : LD A,H : OR L : CALL Z,0x8100 : JR loop
+            m[0x8000:0x800F] = [0xF3, 0x3A, 0x20, 0x93, 0x32, 0x00, 0x40, 0x2B, 0x7C, 0xB5, 0xCC, 0x00, 0x81, 0x18, 0xF2]
+            m[0x8100:0x8107] = [0x3A, 0x55, 0x93, 0xFE, 0x01, 0xC8, 0xC9] if late == 2 else [0x3A, 0x55, 0x93, 0xC9, 0, 0, 0]       # LD A,(0x9355) [: CP 1 : RET Z] : RET
+            z80, rzx = os.path.join(d, 'g.z80'), os.path.join(d, 'g%d.rzx' % late)
+            write_snapshot(z80, m[0x4000:], ['PC=32768', 'SP=65000', 'HL=%d' % (2500 if late else 65535)], ['iff=0'])
+            with open(z80, 'rb') as f:
+                write_rzx(rzx, [(f.read(), [(2000, [])] * 12)])
+            ranges = [own_range(good.replace('copied by', 'copied by 0x8000-0x800F,' + ' 0x8100-0x8106,' * (late == 2)), figure=True)]
+            kept = os.path.join(d, 'reads.json')
+            rec = recording_reads(rzx, ranges, cache=kept)
+            again, short = recording_reads(rzx, ranges, cache=kept), recording_reads(rzx, ranges, stop=2, cache=kept)
+            om, cm, rm = _pair(compose='cell')
+            res = check(om, cm, 0x8000, 12, ranges, spare=rm, recorded=rec)
+            why = str([x['why'] for x in res['divergences']])
+            if res['verdict'] != want or says not in why or not late and 'recording' in why \
+                    or 'in the recording: the first %d of 12 frames' % min(rec['frames'], 12) not in '\n'.join(lines(res)):
+                say('the recording%s' % (', a late reader' if late else ''), '%s, want %s: %s' % (res['verdict'], want, rec))
+            if again != rec or rec['frames'] < 11 or short['frames'] > 3 or recording_faults(ranges, short):
+                say('the recording read again, cut short', (rec, again, short))
+        if recording_reads(rzx, [own_range('0x9320-0x9327', bare=True)]) is not None:
+            say('a replay with no figure buffer', 'made')
+    # the lines themselves: any size, system variables too (the ROM that reads one is a reader like any other); never the screen, nor
+    # half the game named as its drawing code
+    for name, text, words in (
+            ('24 KB', good.replace('0x9320-0x93FF', '0xA000-0xFFFF'), None), ('system variables', good.replace('0x9320-0x93FF', '0x5B00-0x60FF'), None),
+            ('beside 8 own bytes', good + '\n%s 0x9400-0x9407: written by 0x8300-0x8327; read by 0x8300-0x8327: the cell composer, figure graphics blanked' % OWN_KEY, None),
+            ('the screen', good.replace('0x9320-0x93FF', '0x5800-0x5FFF'), 'the screen'), ('declared twice', good + '\n%s %s' % (FIGURE_KEY, good), 'declared twice'),
+            ('too much code named', good.replace('drawn by', 'drawn by 0xA000-0xA7FF, 0xA800-0xAFFF,'), 'span 4136 bytes'),
+            ('one routine too long', good.replace('drawn by', 'drawn by 0xA000-0xA800,'), 'is no routine'),
+            ('the routine covers it', good.replace('drawn by', 'drawn by 0x9300-0x9330,'), 'covers the range itself'),
+            ('pieces over each other', good.replace('0x9320-0x93FF', '0x9320-0x932F, 3 times 0x8 apart'), 'lie over each other'),
+            ('pieces beyond the memory', good.replace('0x9320-0x93FF', '0xF000-0xF0FF, 20 times 0x100 apart'), 'beyond the memory'),
+            ('no copier', good.replace('; copied by 0x8300-0x8327', ''), 'is the form'), ('no reason', good[:good.rindex(':')] + ': ok', 'say why')):
+        got, wrong = declared('%s %s' % (FIGURE_KEY, text))
+        if (words is None) != (not wrong) or words and not any(words in x for x in wrong) or words is None and not got[0].figure:
+            say('the line, ' + name, wrong)
+    if [[str(r) for r in declared('%s %s' % (FIGURE_KEY, x))[0]] for x in (good, good.replace('0x93FF', '0x9327, 3 times 0x20 apart'))] != [[good], [
+            good.replace('0x93FF', '0x9327, 3 times 0x20 apart')]]:
+        say('the line in words', declared('%s %s' % (FIGURE_KEY, good))[0])
     return bad
 
 
@@ -1541,10 +1998,11 @@ def main(argv=None):
     ap.add_argument('--keys', help='keys held after the start keys, comma separated (default %s)' % pacerun.KEYS)
     ap.add_argument('--start', default='', help="keys that start the game (as pacerun)")
     ap.add_argument('--own', action='append', default=[], help='bytes the build owns at run time (repeatable): 0xA-0xB, or "0xA-0xB: written by 0xC-0xD; read by 0xE-0xF: why"')
+    ap.add_argument('--figure', action='append', default=[], help='a buffer the build leaves its figures out of (repeatable): "0xA-0xB: drawn by 0xC-0xD; copied by 0xE-0xF: what"')
     ap.add_argument('--screen', action='store_true', help='compare the screen and the attributes too (the notes\' `%s` line)' % SCREEN_KEY)
     ap.add_argument('--survey', help='the survey.json that may say the game never reads R (default: ../survey of the build\'s folder)')
     ap.add_argument('--verified', type=int, help='frames the verify covers (prints the verify horizon with --rzx)')
-    ap.add_argument('--rzx', help='the recording (its frame count, for the verify horizon)')
+    ap.add_argument('--rzx', help='the recording: its frame count, for the verify horizon; who reads a figure buffer in it')
     ap.add_argument('--json', help='write the whole report (every divergence) to this file')
     ap.add_argument('--selfcheck', action='store_true')
     a = ap.parse_args(argv)
@@ -1557,14 +2015,14 @@ def main(argv=None):
     if not (a.z80 and a.nex and a.at is not None):
         ap.error('ORIGINAL.z80, BUILD.nex and --at are needed')
     try:
-        ranges = [own_range(t, bare=True) for t in a.own]
+        ranges = [own_range(t, bare=True) for t in a.own] + [own_range(t, figure=True) for t in a.figure]
     except ValueError as e:
-        ap.error('--own: %s' % e)
+        ap.error('--own / --figure: %s' % e)
     if own_problems(ranges):
-        ap.error('--own: ' + '; '.join(own_problems(ranges)))
+        ap.error('--own / --figure: ' + '; '.join(own_problems(ranges)))
     try:
         res = run(a.z80, a.nex, a.at, a.start, a.keys.split(',') if a.keys else None, a.frames, ranges,
-                  progress=lambda s: print(s, flush=True), screen=a.screen, survey=a.survey)
+                  progress=lambda s: print(s, flush=True), screen=a.screen, survey=a.survey, rzx=a.rzx)
     except pacerun.Refused as e:
         print('Divergence: not run: %s' % e)
         return 0

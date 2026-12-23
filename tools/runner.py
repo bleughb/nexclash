@@ -61,7 +61,8 @@ SLUG = re.compile(r'^[a-z0-9][a-z0-9_]*$')
 PAGES = 'docs/stages'
 
 # --- own files of a game (B1 scan): the one table. {s} = slug. Anything else changed on the branch fails B1. ---
-OWN_FILES = ('nexclash/{s}.py', 'asm/{s}_hooks.asm', 'docs/profiles/{s}.json', 'docs/sites/{s}.json',
+OWN_FILES = ('nexclash/{s}.py', 'asm/{s}_hooks.asm', 'docs/profiles/{s}.json', 'docs/profiles/{s}_clean_scenery.json',
+             'docs/profiles/{s}_colours.json', 'docs/sites/{s}.json',
              'docs/sites/{s}.json.planned', 'games/{s}.md', 'docs/records/{s}.json', 'docs/kb/*/{s}.json',
              'tools/probes/*', 'nexclash/{s}_*.py', 'tools/{s}_checks.py')
 # the two shared files that may only GROW at the end: path -> (max added lines, a pattern every addition set must hit)
@@ -2825,7 +2826,7 @@ def _look_readers():
     out.update({'bulkmode.' + n: getattr(bulkmode, n) for n in ('no_sprite_route', 'figure_colours_kind', 'figure_colours_names', 'items_on_ula')})
     out['bulkmode.mark_overlay'] = lambda notes: noted_defaults(notes or '').get(1, ('',))[0] == 'not covered'
     out['figoutline.setting'], out['playercolour.setting'] = word(figoutline.setting), word(playercolour.setting)
-    out['figmask.overrides'] = figmask.overrides
+    out['figmask.overrides'], out['figmask.game_mask_lines'] = figmask.overrides, figmask.game_mask_lines
     return out
 
 
@@ -3090,7 +3091,7 @@ def checks_tag(look=False):
     check had learnt since)."""
     if look not in _TAG:
         h, root = hashlib.md5(), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        for f in ['nexclash/%s.py' % m for m in ('pacerun', 'divergence', 'nextboot', 'simrun')] + ['tools/bulkmode.py'] * look:
+        for f in ['nexclash/%s.py' % m for m in ('pacerun', 'divergence', 'valueflow', 'nextboot', 'simrun')] + ['tools/bulkmode.py'] * look:
             with open(os.path.join(root, f), 'rb') as fh:
                 h.update(fh.read().replace(b'\r\n', b'\n'))
         _TAG[look] = 'checks ' + h.hexdigest()[:8]
@@ -3120,22 +3121,23 @@ def _b2_divergence(ctx, check=None):
     if at is None:
         print('Divergence: not run: no pass address (`- Pace pass: 0xADDR` in the notes)')
         return None
-    hz = None
+    hz, rzx = None, ctx['run'].get('rzx')
     try:
-        rzx = ctx['run'].get('rzx')
         hz = divergence.horizon_line(B2_VERIFY_FRAMES, simrun_frames(rzx)) if rzx and os.path.exists(rzx) else None
     except Exception:           # noqa: BLE001 - the horizon is a printed line only
         hz = None
-    ranges, wrong = divergence.declared(_notes(ctx))      # the notes' `- Build's own bytes:` lines: left out of the comparison, watched
+    ranges, wrong = divergence.declared(_notes(ctx))      # the notes' `- Build's own bytes:` and `- Figure buffer:` lines: left out of the comparison, watched
     if wrong:
-        return 'the notes\' `%s` line: %s (docs/BULK.md)' % (divergence.OWN_KEY, '; '.join(wrong))
+        return 'the notes\' `%s` / `%s` line: %s (docs/BULK.md)' % (divergence.OWN_KEY, divergence.FIGURE_KEY, '; '.join(wrong))
     for r in ranges:
-        ctx.setdefault('report', []).append('BUILD\'S OWN BYTES (not compared by the divergence check; say it in the PR): %s' % r)
+        ctx.setdefault('report', []).append('%s (not compared by the divergence check; say it in the PR): %s' % ('FIGURE BUFFER' if r.figure else 'BUILD\'S OWN BYTES', r))
+    figure = {'rzx': rzx, 'cache': os.path.join(os.path.dirname(out), 'figure_buffer_reads.json')} if rzx and os.path.exists(rzx) and any(
+        r.figure for r in ranges) else {}                 # who reads a declared figure buffer in the recording: replayed once for the same buffers
     screen = divergence.screen_too(_notes(ctx))           # the notes' `- Screen compared:` line: the screen is compared too
     survey = os.path.join(ctx['rundir'], 'survey', 'survey.json')     # it says whether the game reads R
     head = '# divergence inputs: build %s; start %s; keys %s; pass 0x%04X; %s, survey %s%s%s' % (
         os.path.basename(nexes[0]), start or '-', keys or '-', at, checks_tag(), bulkmode._md5(survey)[:8] if os.path.exists(survey) else '-',
-        ''.join('; own bytes %s' % r for r in ranges), '; screen compared' if screen else '')
+        ''.join('; %s %s' % ('figure buffer' if r.figure else 'own bytes', r) for r in ranges), '; screen compared' if screen else '')
     res = None
     if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
         kept = open(out, encoding='utf-8').read().rstrip().split('\n')
@@ -3148,7 +3150,7 @@ def _b2_divergence(ctx, check=None):
     if res is None:
         try:
             res = (check or divergence.run)(build_snapshot(ctx), nexes[0], at, start, _held(keys),
-                                            **({'ranges': ranges} if ranges else {}), **({'screen': True} if screen else {}))
+                                            **({'ranges': ranges} if ranges else {}), **({'screen': True} if screen else {}), **figure)
         except pacerun.Refused as e:
             print('Divergence: not run: %s' % e)
             return None
@@ -3472,13 +3474,14 @@ def _b2_look_bulk(ctx, capture=None):
     start, keys, at = _pace_inputs(ctx)
     try:
         sys.path.insert(0, ROOT)
-        from nexclash import pacerun
+        from nexclash import figmask, pacerun
         at = pacerun.addr(at) if at else bulkmode.pace_pass(ctx['rundir'])
     except ValueError as e:
         return 'look: `Pace pass`: %s' % e
+    masks = figmask.game_mask_lines(notes)[0]
     try:
         shots = (capture or bulkmode.capture)(build_snapshot(ctx), plain[0] if plain else None, sprites[0], start,
-                                              _held(keys), at=at)
+                                              _held(keys), at=at, mask_lines=masks)
         bulkmode.write_pictures(shots, out)
     except Exception as e:      # noqa: BLE001 - a picture that cannot be made is a fault for the run, not a question
         return Fault('look fault (a: the picture checks could not run): %s' % str(e)[:200])
@@ -6900,7 +6903,8 @@ def selfcheck_precheck():
                              ('- Default 1: not covered: no figure plotter\n', 'mark overlay'),
                              ('- Figure outline: none: the figures never merge\n', 'figoutline'),
                              ('- Player colour: game ink 6, bright 1: the game paints him\n', 'playercolour'),
-                             ('- Figure mask: walk frame all 0,0-3,3 hole: between the legs\n', 'figmask.overrides')):
+                             ('- Figure mask: walk frame all 0,0-3,3 hole: between the legs\n', 'figmask.overrides'),
+                             ('- Game mask: walk: picture 0x9000, mask 0x9048, 24x24, cells, set: 0xE700 draws it\n', 'figmask.game mask lines')):
             open(notes, 'w', encoding='utf-8').write(text0 + extra)
             got = gate()
             want(got is None if stale is None else isinstance(got, NotCounted) and stale in got,
@@ -7864,8 +7868,8 @@ def selfcheck_path():
         own_ = '- Build\'s own bytes: 0x9320-0x9327: written by 0x8300-0x8327; read by 0x8300-0x8327: the cell composer, graphics blanked\n'
         was_, seen_ = open(notes, encoding='utf-8').read(), []
 
-        def own_div(z80, nex, at, start, keys, ranges=(), screen=False):
-            seen_.append([str(r) for r in ranges] + ['screen'] * screen)
+        def own_div(z80, nex, at, start, keys, ranges=(), screen=False, rzx=None, cache=None):
+            seen_.append([str(r) for r in ranges] + ['screen'] * screen + ([rzx, os.path.basename(cache)] if rzx else []))
             return dict(fake_div('PASS', 'timing', 0.99)(z80, nex, at, start, keys))
         lk['report'], got = [], []
         for t_ in (was_ + own_, was_ + own_, was_ + own_.replace('9327', '9326'), was_ + own_.replace('9327', '93FF')):
@@ -7876,6 +7880,19 @@ def selfcheck_path():
              and got[3] and not isinstance(got[3], Fault) and 'at most 64' in got[3] and len(lk['report']) == 3
              and all('BUILD\'S OWN BYTES' in x and 'graphics blanked' in x for x in lk['report'])
              and 'own bytes 0x9320-0x9326' in open(dv, encoding='utf-8').read(), 'B2 divergence: the build\'s own bytes: %r %r %r' % (got, seen_, lk['report']))
+        # a figure buffer of any size: passed on with the recording its readers are looked for in; none given, none passed
+        buf_, had_ = '- Figure buffer: 0x9320-0x9FFF: drawn by 0x8300-0x8327; copied by 0x8300-0x8327: the figures are sprites\n', lk['run'].get('rzx')
+        open(notes, 'w', encoding='utf-8').write(was_ + buf_)
+        got, lk['report'] = [], []
+        for rz_ in (None, notes):
+            lk['run']['rzx'] = rz_
+            with contextlib.redirect_stdout(io.StringIO()):
+                got.append(_b2_divergence(lk, own_div))
+            head_ = open(dv, encoding='utf-8').read().split('\n')[0]
+            os.remove(dv)
+        lk['run']['rzx'] = had_
+        want(got == [None, None] and seen_[-2] == [buf_[17:].strip()] and seen_[-1] == [buf_[17:].strip(), notes, 'figure_buffer_reads.json'] and 'figure buffer 0x9320-0x9FFF' in head_
+             and all(x.startswith('FIGURE BUFFER (not compared') for x in lk['report']), 'B2 divergence: a figure buffer: %r %r %r' % (got, seen_[-2:], lk['report']))
         open(notes, 'w', encoding='utf-8').write(was_ + '- Screen compared: the ULA screen stays the game\'s own\n')     # passed on, and in the head
         with contextlib.redirect_stdout(io.StringIO()):
             got = _b2_divergence(lk, own_div)
@@ -8426,6 +8443,8 @@ def main(argv=None, stages=None):
         r += controls.selfcheck() + discover.selfcheck()   # controls as data (kb entry `controls`) and the machine player's key effects
         from nexclash import survey
         r += survey.selfcheck()             # the A0 survey: refusals and the back buffer writers' text
+        from nexclash import wholescan
+        r += wholescan.selfcheck()          # does the game use these bytes anywhere in a recording (the survey's tail and free memory, rom_paths)
         from nexclash import recproof
         r += recproof.selfcheck()           # the A0 recording proof: a recording of the file proves, another release's does not
         for x in r:
