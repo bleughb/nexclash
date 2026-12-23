@@ -12,7 +12,9 @@ memory and registers must be the same, and bank 7 and Layer 2 those of a model m
 """
 import collections
 import copy
+import hashlib
 import itertools
+import json
 import os
 
 import numpy as np
@@ -22,9 +24,14 @@ from . import enginekit, hooklib, hwaddr, scenerypaint, sitetable
 NAME = 'through_the_trap_door'
 T = sitetable.load(NAME)
 S = T.site
-CODE_PAGE, DATA_PAGE, CUR_PAGE, PREV_PAGE, COL_PAGE, BERK_PAGE, CUT_PAGE, IDX_PAGE, MASK_PAGE, PTR_PAGE = 24, 25, 26, 27, 29, 30, 31, 32, 36, 38
-L2_BANKS = (20, 23)
+CODE_PAGE, DATA_PAGE, CUR_PAGE, PREV_PAGE, COL_PAGE, BERK_PAGE, CUT_PAGE, IDX_PAGE, MASK_PAGE, PTR_PAGE = 24, 25, 26, 27, 29, 30, 31, 32, 40, 42
+CODE2_PAGE = 43
+L2_BANKS = (22, 25)
+IMG_PAGES = range(56, 72)
 PAGE = 0x2000                      # not-address: an 8K page
+RAM = 2 * PAGE
+SLOT5, SLOT6, SLOT7 = 5 * PAGE, 6 * PAGE, 7 * PAGE     # where the hooks map their pages
+IDX_PAGES = 8
 FONT = 0x3D00                      # not-address: the ROM's character set, kept in the hook page (0xBA6C reads it)
 ROWS, COLS = 22, 32
 CELLS = ROWS * COLS
@@ -32,17 +39,25 @@ TRANS, MARK = 0xE3, 0xFE
 PTRS_AT = 0x100                    # not-address: offset in PTR_PAGE (PTRS in the hook source)
 L2COL = (0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)      # the eight bright colours; magenta never the clear 0xE3
 PLAYER_INK, DARK_WHITE = 1, 0xB6
+WHITE_MENU = 'Player dark white'
+WHITE_WHAT = 'Berk\'s body dark white, as the other games have it; the default build keeps the blue the game gives him'
+MIN_FRAMES = 2000                  # the recording's first pass is at frame 832
 SITES = {   # address: (bytes replaced, opcode, hook)
     S('local.clear.call'): (3, 0xCD, 'h_clear'), S('local.copy.call'): (3, 0xCD, 'h_pass'),
-    S('local.scan'): (3, 0xC3, 'h_scan'), S('local.cell.take'): (3, 0xC3, 'h_take'),
-    S('local.cell.put'): (3, 0xC3, 'h_put'), S('local.colours.run'): (3, 0xCD, 'h_bank5'),
+    S('local.scan'): (3, 0xC3, 'h_scan'), S('local.cell.next'): (3, 0xC3, 'h_cell'), S('local.colours.run'): (3, 0xCD, 'h_bank5'),
     S('local.colours.fill'): (3, 0xCD, 'h_bank5'), S('local.panel.cell'): (3, 0xCD, 'h_panel'),
     S('local.char.end'): (3, 0xC3, 'h_char'), S('local.room.end'): (3, 0xC3, 'h_room'),
 }
-SITE_NAMES = {S(n): n for n in ('local.clear.call', 'local.copy.call', 'local.scan', 'local.cell.take', 'local.cell.put',
+SITE_NAMES = {S(n): n for n in ('local.clear.call', 'local.copy.call', 'local.scan', 'local.cell.next',
                                 'local.colours.run', 'local.colours.fill', 'local.panel.cell', 'local.char.end', 'local.room.end')}
 INTERIORS = {a + k: a for a in SITES for k in (1, 2)}
 scenery_map = scenerypaint.ula_map
+COLOURS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', 'profiles', NAME + '_colours.json')    # a painting read back; none yet
+RECOLOUR = {'game': NAME, 'output': 'sprites', 'colours': 'docs/profiles/%s_colours.json' % NAME, 'clear': False,
+            'note': 'Through the Trap Door colour map (docs/COLOURS.md): key = place in the picture data and tile ("%04X.%02X", check = '
+                    'the tile\'s 8 bytes), 64 hex digits, one a pixel of the cell, row by row: 0 the build\'s own, else the Spectrum colour '
+                    '1-15 (8 black).'}
+FIGURE_KINDS = {1: 'all the others: each cell its own colour byte in the picture data', 2: 'Berk: his body blue as in the game, dark white as the option'}
 
 
 def is_through_the_trap_door(snap):
@@ -56,7 +71,7 @@ def load_profile():
 # ---- the picture language (0xB3B3, its commands from 0xEC up) --------------------------------------------------------
 def walk(mem, start, tset, choose, limit=3000):
     """One way through a picture. mem: the 64K memory; choose(kind, address, count) -> which branch.
-    -> [(row, column, place, tile, colour byte, own paper, tile set)], in drawing order, from the picture's origin."""
+    -> [(row, column, place, tile, colour byte, own paper, tile set, paper from the cell below)], in drawing order, from the picture's origin."""
     out, ix, y, x, oy, ox, dcol, calls, over = [], start, 0, 0, 0, 0, 0, [], {}
     n1 = n2 = p1 = p2 = 0
 
@@ -74,7 +89,7 @@ def walk(mem, start, tset, choose, limit=3000):
                 ix += 1
                 raw = g(ix)
             step = g(ix + 1)
-            out.append((y, x, ix, t, raw, bool(raw & 56), tset))
+            out.append((y, x, ix, t, raw, bool(raw & 56), tset, not raw & 56 and not step & 128))
             if step != 0xFF:
                 step &= 127
                 x = (x + step - 32 + 128) % 256 - 128
@@ -199,7 +214,7 @@ def picture_mask(mem, cells, outline):
     h, w = max(y for y, _ in top) - y0 + 2, max(x for _, x in top) - x0 + 2
     ink = np.zeros((h * 8, w * 8), bool)
     at = {}
-    for (y, x), (_, _, place, tile, raw, own, tset) in top.items():
+    for (y, x), (_, _, _, tile, raw, own, tset, _) in top.items():
         at[y, x] = r = (slice((y - y0) * 8, (y - y0) * 8 + 8), slice((x - x0) * 8, (x - x0) * 8 + 8))
         ink[r] = True if own else bits(tile_bytes(mem, tset, tile, raw))
     free = ~ink
@@ -224,40 +239,38 @@ def masks(mem, outline=True):
     out, seen = {}, set()
     for start, tset, fig in load_profile()['pictures']:
         for cells in variants(mem, start, tset):
-            key = (fig, tuple(cells))
+            key = (fig > 0, tuple(cells))
             if not cells or key in seen:
                 continue
             seen.add(key)
             for (place, tile), m in picture_mask(mem, cells, bool(fig) and outline).items():
-                k = (fig, place, tile)
+                k = (int(fig > 0), place, tile)
                 out[k] = bytes(a & b for a, b in zip(out[k], m)) if k in out else m
     return out
 
 
 def mask_pages(found):
-    """masks() -> (4 index pages, 2 mask pages). Index page = bits 10-11 of the place, bucket = bits 0-9 (2-byte address, 0 none);
-    entry: place high byte (bit 7 clear = scenery), tile, mask address (bit 14 set: the second mask page), next entry."""
-    base = 0xA000                                      # not-address: slot 5, where the hook maps them
+    """masks() -> (8 index pages, 2 mask pages). Index page = bits 0-2 of the place, bucket = bits 3-12 (2-byte address, 0
+    none); entry: next entry (2), place high byte (bit 7 clear = scenery), tile, mask address (2; bit 14: the second mask
+    page), then the hook's own: page, address, colour byte and kind of the cell once drawn (5, 0 = not yet)."""
+    base = SLOT5
     where, store = {}, bytearray()
     for m in sorted(set(found.values())):
-        if len(store) % PAGE + 8 > PAGE:
-            store += bytes(-len(store) % PAGE)
-        n = len(store)
+        where[m] = base + len(store) % PAGE | (RAM if len(store) >= PAGE else 0)
         store += m
-        where[m] = base + n % PAGE | (0x4000 if n >= PAGE else 0)
     if len(store) > 2 * PAGE:
         raise ValueError('%d bytes of masks' % len(store))
-    pages = [bytearray(PAGE) for _ in range(4)]
-    free = [0x800] * 4
+    pages = [bytearray(PAGE) for _ in range(IDX_PAGES)]
+    free = [0x800] * IDX_PAGES
     for (fig, place, tile), m in sorted(found.items(), reverse=True):
-        if place < 0x8000:
+        if place < 2 * RAM:
             raise ValueError('a picture below 0x8000')
-        k = place >> 10 & 3
-        pg, b, e = pages[k], (place & 0x3FF) * 2, free[k]
-        if e + 6 > PAGE:
+        k = place & 7
+        pg, b, e = pages[k], (place >> 3 & 0x3FF) * 2, free[k]
+        if e + 11 > PAGE:
             raise ValueError('index page %d is full' % k)
-        free[k] += 6
-        pg[e:e + 6] = bytes((place >> 8 if fig else place >> 8 & 0x7F, tile)) + where[m].to_bytes(2, 'little') + pg[b:b + 2]
+        free[k] += 11
+        pg[e:e + 6] = pg[b:b + 2] + bytes((place >> 8 if fig else place >> 8 & 0x7F, tile)) + where[m].to_bytes(2, 'little')
         pg[b:b + 2] = (base + e).to_bytes(2, 'little')
     return pages, [bytes(store[:PAGE].ljust(PAGE, b'\0')), bytes(store[PAGE:].ljust(PAGE, b'\0'))]
 
@@ -278,22 +291,146 @@ def cut_page():
     return bytes(one) * 8
 
 
+# ---- painting: a cell of a figure drawn at build time instead of in play ----------------------------------------------
+def load_colours(path=None):
+    """The colour map a build loads ($NEXCLASH_COLOURS, else COLOURS); {} when there is none."""
+    from .recolour import build_colours_path
+    p = path or build_colours_path(COLOURS)
+    if not os.path.exists(p):
+        return {}
+    with open(p) as f:
+        d = json.load(f)
+    return d.get('map', d) if isinstance(d, dict) else {}
+
+
+def colour_identity(peek):
+    h = hashlib.md5()
+    for a in range(S('local.tiles.sets'), S('local.tiles.mirror') + 0x100):
+        h.update(bytes((peek(a),)))
+    return {'schema': 1, 'game': NAME, 'engine': NAME, 'keys': 'ttd-cell-1: %04X place . %02X tile, 64 digits a cell',
+            'inputs': h.hexdigest(), 'geometry': None}
+
+
+class Images(list):
+    """The pages of drawn cells and where the hook goes on (page, address)."""
+    next = (IMG_PAGES[0], SLOT6 + 8)
+
+
+SPECTRUM = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)
+
+
+def cell_image(mem, tset, tile, raw, take, black, colours):
+    """One figure cell as the hook draws it: 8 x 8 Layer 2 colours. black: its 8 mask bytes."""
+    z = np.full((8, 8), TRANS, np.uint8)
+    paper = raw >> 3 & 7
+    if paper and not take:
+        z[...] = colours[paper]
+    else:
+        z[bits(black)] = 0
+    z[bits(tile_bytes(mem, tset, tile, raw))] = colours[raw & 7]
+    return z
+
+
+def paint_images(mem, cmap, found, idx, player):
+    """The painted cells into image pages, their index entries marked as drawn. -> Images"""
+    cells = {}
+    for start, tset, kind in load_profile()['pictures']:
+        if kind:
+            for pic in variants(mem, start, tset):
+                for _, _, place, tile, raw, _, ts, take in pic:
+                    cells.setdefault((place, tile), (raw, ts, take, kind))
+    out = Images([bytearray(PAGE)])
+    x, y = 8, 0
+    for key in sorted(cmap):
+        place, tile = (int(v, 16) for v in key.split('.'))
+        v = cmap[key]
+        digits = v['colours'] if isinstance(v, dict) else v
+        if (place, tile) not in cells:
+            raise ValueError('colour map: no figure cell %s' % key)
+        raw, ts, take, kind = cells[place, tile]
+        if isinstance(v, dict) and v.get('check') and bytes(tile_bytes(mem, ts, tile, 0)).hex() != v['check']:
+            continue                                   # other graphics at that place
+        colours = list(L2COL)
+        if kind == 2:
+            colours[PLAYER_INK] = player
+        z = cell_image(mem, ts, tile, raw, take, found[1, place, tile], colours)
+        for i, d in enumerate(digits):
+            if d != '0' and z[i // 8, i % 8] != TRANS:
+                z[i // 8, i % 8] = SPECTRUM[int(d, 16)]
+        for r in range(8):
+            o = (y + r) * 256 + x
+            out[-1][o:o + 8] = z[r].tobytes()
+        pg, e = idx[place & 7], (place >> 3 & 0x3FF) * 2
+        e = int.from_bytes(pg[e:e + 2], 'little')
+        while e and (pg[e - SLOT5 + 2], pg[e - SLOT5 + 3]) != (place >> 8, tile):
+            e = int.from_bytes(pg[e - SLOT5:e - SLOT5 + 2], 'little')
+        kinds = ts | 0x40 | (0x20 if kind == 2 else 0) | (0x80 if take else 0)
+        pg[e - SLOT5 + 6:e - SLOT5 + 11] = bytes((IMG_PAGES[0] + len(out) - 1, x, (SLOT7 >> 8) + y, raw, kinds))
+        x += 8
+        if x == 0xF8:
+            x, y = 0, y + 8
+        if y == 32:
+            y = 0
+            out.append(bytearray(PAGE))
+    out.next = (IMG_PAGES[0] + len(out) - 1, SLOT6 + y * 256 + x)
+    return out
+
+
+def _with_banks(nex, more):
+    """The .nex with room for these banks, and without image banks it no longer needs."""
+    from . import z80tonex as zt
+    from .recolour import nex_offsets
+    off = nex_offsets(nex)
+    body = {b: nex[o:o + RAM] for b, o in off.items() if b not in [p // 2 for p in IMG_PAGES]}
+    body.update({b: bytes(RAM) for b in more})
+    head = bytearray(nex[:min(off.values())])
+    for b in range(112):
+        head[18 + b] = b in body
+    head[9] = len(body)
+    return bytes(head) + b''.join(bytes(body[b]) for b in zt.BANK_FILE_ORDER if b in body)
+
+
+def recolour(nex, cmap):
+    """A build's bytes with another colour map: its own pages only. -> (nex, info)."""
+    from .recolour import banks, nex_peek, splice
+    have, peek = banks(nex), nex_peek(nex)
+    white = have[CODE2_PAGE // 2][Patch(colours={}).syms['v_player'] - RAM + PAGE] == DARK_WHITE
+    from .build import rom48
+    mem = bytearray(rom48()) + bytes(peek(a) & 0xFF for a in range(RAM, 4 * RAM))
+    p = Patch(colours=cmap, white=white)
+    for a, old, new in p.sites:
+        if bytes(mem[a:a + len(new)]) != new:
+            raise ValueError('not a Through the Trap Door build of this version')
+        mem[a:a + len(old)] = old
+    if have[MASK_PAGE // 2] != b''.join(Patch(colours={}).pages(mem)[MASK_PAGE + i] for i in (0, 1)):
+        p.outline = False
+    pages = p.pages(mem)
+    new = {b: pages[2 * b] + pages[2 * b + 1] for b in [*range(CODE_PAGE // 2, PTR_PAGE // 2 + 1)]}
+    more = {p_ // 2: pages[p_] + pages[p_ + 1] for p_ in IMG_PAGES[::2] if p_ in pages}
+    nex = _with_banks(nex, more)
+    new.update(more)
+    out, changed = splice(nex, new)
+    return out, {'banks changed': changed}
+
+
 class Patch:
     uses_printer_buffer = False
     hook_page_data = b''
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside game memory
     ram_slot1_after_alt = True
 
-    def __init__(self, outline=True, white=False):
+    def __init__(self, outline=True, white=False, colours=None):
         from .build import rom48
         self.name = 'Through the Trap Door: the figures on Layer 2 over the clean scenery'
         h = load_profile()['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         self.outline, self.white = outline, white
+        self.cmap = load_colours() if colours is None else colours
         self.player = DARK_WHITE if white else L2COL[PLAYER_INK]
         self.stub_extra = bytes.fromhex(h['setup'])
-        self.page = bytearray.fromhex(h['page'])
-        self.page[self.syms['v_player'] - PAGE] = self.player
+        self.page, self.page2 = bytearray.fromhex(h['page']), bytearray.fromhex(h['code2'])
+        self.page2 += bytes(PAGE - len(self.page2))
+        self.page2[self.syms['v_player'] - RAM] = self.player
         self.page[FONT - PAGE:] = rom48()[FONT:2 * PAGE]
         self.slot1 = (CODE_PAGE, self.syms['regblock'])
         self.altrom = (PAGE, FONT)
@@ -305,15 +442,23 @@ class Patch:
         """The build's own pages, made from the game's memory: {page: 8K}."""
         data = bytearray(PAGE)
         for c in range(CELLS):
-            data[PTRS_AT + 3 * c:PTRS_AT + 3 * c + 2] = (0xC000 + 8 * c).to_bytes(2, 'little')
+            data[PTRS_AT + 3 * c:PTRS_AT + 3 * c + 2] = (SLOT6 + 8 * c).to_bytes(2, 'little')
         colours = list(L2COL)
         berk = colours[:]
         berk[PLAYER_INK] = self.player
-        idx, msk = mask_pages(masks(mem, self.outline))
-        out = {CODE_PAGE: bytes(self.page), DATA_PAGE: bytes(PAGE), PTR_PAGE: bytes(data), PTR_PAGE + 1: bytes(PAGE), CUR_PAGE: bytes(PAGE), PREV_PAGE: bytes(PAGE),
+        found = masks(mem, self.outline)
+        idx, msk = mask_pages(found)
+        images = paint_images(mem, self.cmap, found, idx, self.player) if self.cmap else []
+        out = {CODE_PAGE: bytes(self.page), DATA_PAGE: bytes(PAGE), PTR_PAGE: bytes(data), CODE2_PAGE: bytes(self.page2), CUR_PAGE: bytes(PAGE), PREV_PAGE: bytes(PAGE),
                PREV_PAGE + 1: bytes(PAGE), COL_PAGE: colour_page(colours), BERK_PAGE: colour_page(berk), CUT_PAGE: cut_page()}
         out.update({IDX_PAGE + i: bytes(p) for i, p in enumerate(idx)})
         out.update({MASK_PAGE + i: p for i, p in enumerate(msk)})
+        if images:                                     # painted cells: drawn already, the hook goes on behind them
+            out.update({p: bytes(images[i]) if i < len(images) else bytes(PAGE) for i, p in enumerate(IMG_PAGES)})
+            code = bytearray(self.page)
+            code[self.syms['v_ipage'] - PAGE] = images.next[0]
+            code[self.syms['v_iat'] - PAGE:self.syms['v_iat'] - PAGE + 2] = images.next[1].to_bytes(2, 'little')
+            out[CODE_PAGE] = bytes(code)
         return out
 
     def apply(self, snap):
@@ -322,7 +467,7 @@ class Patch:
         from .build import rom48
         ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
         pages = self.pages(rom48() + bytes(ram))
-        self.extra_banks = {b: pages[2 * b] + pages[2 * b + 1] for b in range(CODE_PAGE // 2, PTR_PAGE // 2 + 1)}
+        self.extra_banks = {b: pages[2 * b] + pages[2 * b + 1] for b in [*range(CODE_PAGE // 2, PTR_PAGE // 2 + 1), *(IMG_PAGES[::2] and [p // 2 for p in IMG_PAGES[::2]])] if 2 * b in pages}
         base, n = hwaddr.SCREEN, hwaddr.BANK_SIZE
         for a, old, new in self.sites:
             if bytes(ram[a - base:a - base + len(old)]) != old:
@@ -343,6 +488,7 @@ CMP = tuple(hooklib.CMP)           # all but R, T, MEMPTR: the game never reads 
 FAST = 6.5                         # 28 MHz's real factor with the read wait states (hooklib.NextModel)
 FRAME_T, LINE_T, NLINES, INT_LINE = 69888, 224, 312, 248       # not-address: 48K timing
 BEAM_OK = (192, 300)               # video lines a change of picture may start on
+SYSVARS = range(hwaddr.SYSVARS, hwaddr.SYSVARS + 182)    # what the ROM's interrupt routine keeps for itself
 DEAD = 64                          # stack bytes below SP a hook may leave different (its own calls and pushes)
 PASS_FROM, PASS_TO = S('local.clear.call'), S('local.map.copy')
 GAME_PAGES = (10, 11, 4, 5, 0, 1)
@@ -364,15 +510,20 @@ class Next:
         for b in L2_BANKS:
             for k in range(6):
                 self.pages[2 * b + k] = bytearray([TRANS]) * PAGE
-        for p in (14, 15) + GAME_PAGES:
+        for p in (14, 15, *IMG_PAGES) + GAME_PAGES:
             self.pages[p] = bytearray(PAGE)
         self.pages[14][:6912] = mem[hwaddr.SCREEN:hwaddr.SCREEN + 6912]
         self.nr = {7: 0, 8: 0, 0x12: L2_BANKS[1]}
         self.mmu = [255, CODE_PAGE, 10, 11, 4, 5, 0, 1]
         self.p7ffd, self.l2, self.sel = 0x30, 0, 0
+        self.roms = (memoryview(self.alt)[:PAGE], memoryview(self.alt)[PAGE:])
+        self.remap()
         self.clock = 0.0                 # real T at 3.5 MHz since the first interrupt line
-        self.bad, self.outs, self.beam = [], [], []
+        self.bad, self.outs, self.beam, self.irqs, self.pc = [], [], [], 0, 0
         self.psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
+
+    def remap(self):
+        self.view = [self.roms[i] if m == 255 else self.pages[m] for i, m in enumerate(self.mmu)]
 
     def v(self, sym, n=1):
         a = self.patch.syms[sym] - PAGE
@@ -383,7 +534,7 @@ class Next:
 
     def load(self, mem):
         for i, p in enumerate(GAME_PAGES):
-            self.pages[p][:] = mem[0x4000 + i * PAGE:0x4000 + (i + 1) * PAGE]
+            self.pages[p][:] = mem[RAM + i * PAGE:RAM + (i + 1) * PAGE]
         for a, v in self.psite.items():
             self.pages[GAME_PAGES[(a >> 13) - 2]][a & 0x1FFF] = v
 
@@ -398,14 +549,15 @@ class Next:
         return np.frombuffer(b''.join(bytes(self.pages[2 * b + k]) for k in range(6)), np.uint8).reshape(192, 256)
 
     def nextreg(self, reg, val):
-        if reg == 0x12 or 0x50 <= reg <= 0x57 and reg in (0x50, 0x52, 0x54):
+        if reg == 0x12 or 0x50 <= reg <= 0x57 and reg in (0x50, 0x54):
             if reg == 0x12:
                 self.beam.append(('picture', self.line()))
             else:
-                self.bad.append('slot %d remapped (the ROM, the system variables, the stack)' % (reg - 0x50))
+                self.bad.append('slot %d remapped (the ROM, the stack)' % (reg - 0x50))
         self.nr[reg] = val
         if 0x50 <= reg <= 0x57:
             self.mmu[reg - 0x50] = val
+            self.remap()
 
     def read_port(self, regs, port):
         if port == hwaddr.PORT_NEXT_REG_DATA:
@@ -413,7 +565,7 @@ class Next:
                 n = self.line()
                 return n >> 8 if self.sel == 0x1E else n & 255
             return self.nr.get(self.sel, 0)
-        return 0xFF
+        return 0xFD if self.irqs % 6 < 3 and self.irqs and not port & 0x100 else 0xFF     # under interrupts: a key pressed again and again
 
     def write_port(self, regs, port, value, *x):
         if port == hwaddr.PORT_NEXT_REG_SELECT:
@@ -429,12 +581,13 @@ class Next:
                 self.bad.append('7FFD written while locked')
             self.p7ffd = value
             self.mmu[0:2], self.mmu[6:8] = [255, 255], [2 * (value & 7), 2 * (value & 7) + 1]
+            self.remap()
         else:
             self.outs.append((port & 255, value))
 
 
 class _NMem(list):
-    """The patched machine's 64K view through the MMU."""
+    """The patched machine's 64K view through the MMU (nx.view: the 8 pages as they are mapped)."""
     def __init__(self, nx):
         list.__init__(self)
         self.nx = nx
@@ -443,24 +596,23 @@ class _NMem(list):
         return 65536
 
     def __getitem__(self, a):
-        nx = self.nx
-        m = nx.mmu[a >> 13]
-        return nx.alt[a] if m == 255 else nx.pages[m][a & 0x1FFF]
+        return self.nx.view[a >> 13][a & 0x1FFF]
 
     def __setitem__(self, a, v):
         nx = self.nx
         m = nx.mmu[a >> 13]
         if m == 255:
-            if nx.nr[7] and a >= 2 * 3 * COLS:       # below: rows 22 and 23, the game's own way past its map's end
+            if nx.pc < RAM:               # the game itself composes past its map's end, into the ROM; a hook must not
                 nx.bad.append('hook wrote the ROM at %04X' % a)
             return
         if m == 14 and a & 0x1FFF < 0x1AC0 and nx.nr[7]:
             nx.beam.append(('scenery', nx.line()))
-        nx.pages[m][a & 0x1FFF] = v
+        nx.view[a >> 13][a & 0x1FFF] = v
 
 
-def _run_next(nx, regs, stop, sp=None, limit=3000000):
-    """Run the patched machine from regs to pc `stop` (and SP `sp`). -> its registers, None when it never arrives."""
+def _run_next(nx, regs, stop, sp=None, limit=3000000, irq=0):
+    """Run the patched machine from regs to pc `stop` (and SP `sp`); irq: an interrupt every so many T where they are on.
+    -> its registers, None when it never arrives."""
     from .sk import rw_simulator
     from .z80n import install
     sim = rw_simulator()(_NMem(nx), {})
@@ -468,12 +620,18 @@ def _run_next(nx, regs, stop, sp=None, limit=3000000):
     install(sim, nx.nextreg)
     sim.set_tracer(nx)
     R, ops, mem = sim.registers, sim.opcodes, sim.memory
+    due = nx.clock + irq
     for n in range(limit):
-        if n and R[24] == stop and (sp is None or R[12] == sp):
+        pc = R[24]
+        if n and pc == stop and (sp is None or R[12] == sp):
             return R
         t = R[25]
         fast = nx.nr[7] & 3
-        ops[mem[R[24]]]()
+        nx.pc = pc
+        ops[mem[pc]]()
+        if irq and nx.clock >= due and R[26] and sim.accept_interrupt(R, mem, pc):
+            due = nx.clock + irq
+            nx.irqs += 1
         nx.clock += (R[25] - t) / FAST if fast else R[25] - t
     return None
 
@@ -584,10 +742,10 @@ class Model:
 
 def shown_cells(scr):
     """A 6912-byte screen -> (attributes 24 x 32, pixels 192 x 256)."""
-    b = np.frombuffer(scr[:6144], np.uint8)
+    b = np.frombuffer(scr[:hwaddr.SCREEN_SIZE], np.uint8)
     rows = np.array([(y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 for y in range(192)])
     px = np.unpackbits(b[(rows[:, None] + np.arange(32)[None])], axis=1).astype(bool)
-    return np.frombuffer(scr[6144:6912], np.uint8).reshape(24, 32), px
+    return np.frombuffer(scr[hwaddr.SCREEN_SIZE:6912], np.uint8).reshape(24, 32), px
 
 
 # ---- the comparison, at every site of a running original --------------------------------------------------------------
@@ -600,13 +758,13 @@ ENDS = {S('local.colours.run'): S('local.colours.run') + 3, S('local.colours.fil
 class Check:
     """before(pc) at every instruction of the original (a replay or a free run) does the same step on the build and
     compares: registers, the game's memory, ports; after a pass the scenery (bank 7) and the figures (Layer 2) with Model."""
-    def __init__(self, patch, get64, regs, collect=0, every=1):
+    def __init__(self, patch, get64, regs, collect=0, irq=0):
         self.patch, self.get64, self.R = patch, get64, regs
         mem = get64()
         self.nx = Next(patch, mem)
         self.model = Model(mem, masks(mem, patch.outline), patch.player)
         self.c, self.ex, self.states = collections.Counter(), collections.defaultdict(list), []
-        self.collect, self.every, self.frame = collect, every, 0
+        self.collect, self.irq, self.frame = collect, irq, 0
         self.real = 0.0
 
     def fail(self, k, info=()):
@@ -622,11 +780,11 @@ class Check:
         c, nx = self.c, self.nx
         kind = 'pass' if pc == PASS_FROM else KINDS[pc]
         c[kind] += 1
-        if c[kind] % self.every and kind == 'pass':
-            pass
         mem, R = self.get64(), list(self.R)
+        if self.irq:                                    # the ROM's routine writes through IY: at its own variables here
+            R[10], R[11] = hwaddr.SYSVARS >> 8, 0x3A
         if self.collect and sum(1 for s in self.states if s[0] == pc) < self.collect and c[kind] % 7 == 1:
-            self.states.append((pc, R, mem, copy.deepcopy(nx)))
+            self.states.append((pc, R, mem))
         if kind == 'pass':
             stop, sp = PASS_TO, R[12] - 2
             self.model.start(mem[S('local.var.map')] | mem[S('local.var.map') + 1] << 8)
@@ -641,7 +799,7 @@ class Check:
         nx.beam, nx.outs, t0 = [], [], nx.clock
         speed, panel = nx.nr[7], None
         try:
-            p = _run_next(nx, R, stop, sp)
+            p = _run_next(nx, R, stop, sp, irq=self.irq)
         except Exception as x:                          # a broken build running away (a negative control)
             self.fail('hook crashed', (kind, str(x)[:80]))
             return False
@@ -655,11 +813,12 @@ class Check:
         bad = [i for i in CMP if o[i] != p[i]]
         if bad:
             self.fail('%s: registers' % kind, [(i, o[i], p[i]) for i in bad[:4]])
-        got, want = nx.game(), bytearray(om[0x4000:])
+        got, want = nx.game(), bytearray(om[RAM:])
         for a, v in nx.psite.items():
-            want[a - 0x4000] = v
+            want[a - RAM] = v
         if got != bytes(want):
-            d = [a + 0x4000 for a in range(0xC000) if got[a] != want[a] and not o[12] - DEAD <= a + 0x4000 < o[12]]
+            d = [a + RAM for a in range(3 * RAM) if got[a] != want[a] and not o[12] - DEAD <= a + RAM < o[12] and not (
+                self.irq and a + RAM in SYSVARS)]
             if d:
                 self.fail('%s: game memory' % kind, (len(d), ['%04X' % a for a in d[:4]]))
         if nx.outs != outs:
@@ -673,6 +832,14 @@ class Check:
         nx.bad = []
         if kind == 'pass':
             self.look(om)
+        elif kind == 'character' and nx.p7ffd & 8:      # the cell as the game's own screen has it, no figure over it
+            at = R[6] * 256 + R[7] - hwaddr.ATTR
+            for i in (at, at - COLS):
+                y, x = divmod(i, COLS)
+                (a0, p0), (a1, p1) = shown_cells(bytes(want[:6912])), shown_cells(nx.shadow())
+                r = (slice(y * 8, y * 8 + 8), slice(x * 8, x * 8 + 8))
+                if a0[y, x] != a1[y, x] or (p0[r] != p1[r]).any() or (nx.layer()[r] != TRANS).any():
+                    self.fail('a character is not as in the game\'s own picture', (y, x))
         elif kind == 'colours' and (nx.p7ffd & 8 or nx.l2 & 2):
             self.fail('the game\'s own screen not shown while it colours all of it')
         own, sh = bytes(want[:6912]), nx.shadow()
@@ -717,8 +884,9 @@ class Check:
             self.fail('the cell list is full', (len(self.model.ev),))
 
 
-def free_run(patch, mem, regs, passes, collect=0, keys=None):
-    """The original run on from a state for so many passes with no key (or keys(port) -> byte), everything compared."""
+def free_run(patch, mem, regs, passes, collect=0, keys=None, irq=0, clock=0, prepare=None, force=None):
+    """The original run on from a state for so many passes with no key (or keys(port) -> byte), everything compared.
+    force: (address, A, {address: byte}) called after the first pass, as if the game's main loop did."""
     from skoolkit.simulator import Simulator
     sim = Simulator(list(mem), {})
     sim.registers[:] = regs
@@ -731,10 +899,225 @@ def free_run(patch, mem, regs, passes, collect=0, keys=None):
             pass
     sim.set_tracer(Ports())
     R, m, ops = sim.registers, sim.memory, sim.opcodes
-    k = Check(patch, lambda: bytes(m), R, collect)
-    while k.c['pass'] < passes and R[25] - regs[25] < passes * 40 * FRAME_T:
+    k = Check(patch, lambda: bytes(m), R, collect, irq)
+    if prepare:
+        prepare(k.nx)
+    want = passes + (force is not None)
+    while R[25] - regs[25] < (want + 1) * 40 * FRAME_T:
         k.frame = (R[25] - regs[25]) // FRAME_T
-        k.nx.clock = max(k.nx.clock, 0) if R[25] == regs[25] else R[25] + k.real
+        k.nx.clock = clock + R[25] - regs[25] + k.real
+        if R[24] == PASS_FROM:
+            if force and k.c['pass'] == 1:
+                for a, v in force[2].items():
+                    m[a] = v
+                R[0], R[12], R[24] = force[1], R[12] - 2, force[0]
+                m[R[12]], m[R[12] + 1] = PASS_FROM & 255, PASS_FROM >> 8
+                force = None
+                continue
+            if k.c['pass'] >= want:
+                return k
         k.before(R[24])
         ops[m[R[24]]]()
+    k.fail('the run did not come back to its main loop')
     return k
+
+
+# ---- the recording, cases it does not reach, broken builds ------------------------------------------------------------
+def verify(patch, rzx_path, stop=None, collect=0, progress=None):
+    """Replay the recording; every pass and every other hooked place through Check. -> (Counter, examples[, states])."""
+    from .simrun import play_rzx
+    total, ex, states = collections.Counter(), collections.defaultdict(list), []
+
+    class H:
+        k = R = mem = None
+
+        def on_sim(h, sim):
+            h.R, h.mem, h.k = sim.registers, sim.memory, None
+
+        def on_desync(h, *a):
+            total['replay desynchronised!'] += 1
+
+        def on_frame(h, n):
+            h.n = n
+            if h.k:
+                h.k.frame = n
+            if progress and n % 500 == 0:
+                progress(n, total)
+
+        def get(h):
+            m = h.mem
+            return bytes(m.m) if hasattr(m, 'm') else bytes(m[a] for a in range(65536)) if not isinstance(m, (list, bytearray)) else bytes(m)
+
+        def before(h, pc):
+            if pc == PASS_FROM or pc in KINDS:
+                if h.k is None:
+                    h.k = Check(patch, h.get, h.R, collect)
+                    h.k.c, h.k.ex, h.k.states, h.t0 = total, ex, states, h.R[25]
+                h.k.frame = getattr(h, 'n', 0)
+                h.k.nx.clock = (h.R[25] - h.t0 + h.k.real) % (1 << 40)
+                h.k.step(pc)
+    h = H()
+    n = play_rzx(rzx_path, h, stop=stop)
+    total['frames'] = n
+    if h.k:
+        total['T the hooks add in all'] = int(h.k.real)
+        ex['hook time, % of the recording'] = [round(100 * h.k.real / (FRAME_T * max(1, n)), 3)]
+    return (total, dict(ex), states) if collect else (total, dict(ex))
+
+
+def rooms(mem):
+    """The rooms of the level in memory: those its objects stand in."""
+    a, n, out = mem[S('local.var.list')] | mem[S('local.var.list') + 1] << 8, 6, set()
+    while mem[a] != 0xFF:
+        if mem[a] == 0xFE:
+            a, n = a + 1, 13
+            continue
+        out.add(mem[a])
+        a += n
+    return sorted(r for r in out if 0 < r < 0x20)
+
+
+def outside(mem, room):
+    """Does the room leave cells of the screen outside (its window: 5 bytes a room, columns and rows)?"""
+    a = (mem[S('local.var.windows')] | mem[S('local.var.windows') + 1] << 8) + 5 * (room - 1)
+    left, right, top, bottom = mem[a + 1:a + 5]
+    return left > 0 or right < COLS - 1 or top > 0 or bottom < ROWS - 1
+
+
+def player_room(mem, room):
+    """Both characters in that room: {address: byte}."""
+    return {mem[S(v)] | mem[S(v) + 1] << 8: room for v in ('local.var.berk', 'local.var.drutt')}
+
+
+def cases(patch, states, quick=False):
+    """Free runs from captured passes: as they are; interrupts on, often; every speed; every part of the frame; the
+    colours run on, the menu's fill, a room change and the panel's text forced, each followed by passes. -> Counter."""
+    c = collections.Counter()
+
+    def run(name, mem, regs, n=2, **kw):
+        k = free_run(patch, mem, regs, n, **kw)
+        c['cases: ' + name] += 1
+        for q, v in k.c.items():
+            if q.endswith('!'):
+                c['%s: %s' % (name, q)] += v
+        if not k.c['pass']:
+            c['%s: no pass was run!' % name] += 1
+        return k
+    states = [s for s in states if s[0] == PASS_FROM]
+    for i, (_, regs, mem) in enumerate(states[:1 if quick else 3]):
+        run('as captured', mem, regs, 4)
+        on = list(regs)
+        on[26] = 1
+        for t in (3001, 7919, 14011) if not quick else (3001,):
+            c['interrupts taken in hooks and between'] += run('interrupts on', mem, on, 3, irq=t).nx.irqs
+        for speed in (1, 2, 3) if not quick else (2,):
+            run('speed %d kept' % speed, mem, regs, 2, prepare=lambda nx, v=speed: nx.nr.__setitem__(7, v))
+        for part in range(0, NLINES, 13 if not quick else 78):
+            run('part of the frame', mem, regs, 1, clock=part * LINE_T)
+        for name, addr, a in (('colours run on', 'local.colours.seven', 0), ('colours run on, long', 'local.colours.long', 0),
+                              ('menu fill', 'local.colours.fill', 0x7F), ('time is up', 'local.text.time', 0),
+                              ('score line', 'local.text.score', 0)):
+            run(name, mem, regs, 1, force=(S(addr), a, {}))
+        run('text over the picture', mem, regs, 0, force=(S('local.text.home'), 0, {}))
+        for room in rooms(mem) if not quick else [r for r in rooms(mem) if outside(mem, r)][:1]:
+            run('room change', mem, regs, 1, force=(S('local.room.start'), 0, player_room(mem, room)))
+        blank = bytearray(mem)
+        blank[S('local.var.map'):S('local.var.map') + 2] = bytes(2)
+        run('no map yet', bytes(blank), regs)
+    return c
+
+
+def _broken(patch, sym, new, skip=0):
+    q = copy.copy(patch)
+    q.page, q.page2 = bytearray(patch.page), bytearray(patch.page2)
+    a = patch.syms[sym] + skip
+    page, a = (q.page, a - PAGE) if a < RAM else (q.page2, a - RAM)
+    page[a:a + len(new)] = new
+    return q
+
+
+def negative_patches(patch):
+    """Broken builds, each of which cases() must catch."""
+    def no_site(name):
+        q = copy.copy(patch)
+        q.sites = [x for x in patch.sites if x[0] != S(name)]
+        return q
+    no_masks = copy.copy(patch)
+    no_masks.pages = lambda mem: {**patch.pages(mem), MASK_PAGE: bytes(PAGE), MASK_PAGE + 1: bytes(PAGE)}
+    berk = copy.copy(patch)
+    berk.pages = lambda mem: {**patch.pages(mem), BERK_PAGE: colour_page([0xFF] * 8)}
+    return [('the black inside and the outline left out', no_masks), ('the player in another colour', berk),
+            ('a figure in front of another lost', _broken(patch, 'append', b'\xc9')),
+            ('no change of picture off the beam', _broken(patch, 'h_pass.beam', b'\xc3' + patch.syms['h_pass.now'].to_bytes(2, 'little'))),
+            ('28 MHz left on', _broken(patch, 'h_pass.neg_speed', bytes(4))),
+            ('the game\'s screen not shown for its fills', _broken(patch, 'show5', b'\xc9')),
+            ('panel cells not copied', _broken(patch, 'copycell', b'\xc9')),
+            ('scenery changes not drawn', _broken(patch, 'sccell', b'\xc9')),
+            ('interrupts left on in the pass', _broken(patch, 'h_pass.neg_iff', b'\x00', 7)),
+            ('room change not seen', no_site('local.room.end'))]
+
+
+def auto(a, z80, name, out, say):
+    from . import figoutline, nextboot, runchecks, visiblecheck
+    from . import z80tonex as zt
+    md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
+    at = lambda t: os.path.join(str(out), name + t + '.nex')
+    say('Game      : %s' % name)
+    say('Engine    : %s (the figures on Layer 2 over the clean scenery in bank 7)' % NAME)
+    ok = True
+
+    def convert(path, patch, label):
+        zt.convert(str(z80), path, None, True, quiet=True, patch=patch)
+        _, t0, tn = nextboot.tail_of(path)
+        bad = nextboot.check(path, str(z80), patch, tail=(t0, t0 + tn)) + nextboot.nexload_check(path, str(z80))[0]
+        say('%-10s: %s  %s  boot %s' % (label, os.path.basename(path), md5(path), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
+        return not bad
+    ok = convert(at(''), None, 'Plain') and ok
+    patch = Patch()
+    ok = convert(at('_sprites'), patch, 'Sprites') and ok
+    plain, white = Patch(outline=False), Patch(white=True)
+    ok = convert(at('_nooutline'), plain, 'No outline') and ok
+    ok = convert(at('_whiteplayer'), white, 'White Berk') and ok
+    toggles = dict(figoutline.toggle(name + '_nooutline.nex'))
+    toggles[WHITE_MENU] = dict(logic=False, what=WHITE_WHAT, default=name + '_whiteplayer.nex', loading=None, colours={})
+    with open(os.path.join(str(out), name + '_outputs.json'), 'w') as f:
+        json.dump(dict(default=name + '_sprites.nex', plain=name + '.nex', colours={}, toggles=toggles, other=[]), f, indent=1)
+    if not a.rzx:
+        say('Verify    : no recording: build only, nothing verified')
+    for r in list(a.rzx or []):
+        quick = getattr(a, 'quick', None)
+        c, ex, states = verify(patch, r, stop=max(quick, MIN_FRAMES) if quick else None, collect=5)
+        fails = {k: v for k, v in c.items() if k.endswith('!')}
+        if not c['passes compared']:
+            fails['no pass was run: nothing verified'] = 1
+        visiblecheck.report(runchecks.RUN, 'the 704 colour cells bank 7 shows after every pass against the scenery alone '
+                            '(a model from the original\'s own cells); the original\'s screen has the figures\' colours in them',
+                            c['visible: cells checked'], c['visible: cells with a figure colour (build)'],
+                            c['visible: cells with a figure colour (original)'])
+        u = cases(patch, states)
+        fails.update({k: v for k, v in u.items() if k.endswith('!')})
+        for label, q in ((figoutline.MENU, plain), (WHITE_MENU, white)):
+            t = cases(q, states, quick=True)
+            fails.update({label + ': ' + k: v for k, v in t.items() if k.endswith('!')})
+        caught = {}
+        for label, q in negative_patches(patch):
+            try:
+                caught[label] = any(k.endswith('!') for k in cases(q, states, quick=True))
+            except Exception as x:                     # a broken build may run anywhere
+                caught[label] = True
+                say('            negative "%s": %s' % (label, str(x)[:80]))
+        runchecks.negatives(runchecks.RUN, caught)
+        missed = sorted(k for k, v in caught.items() if v is not True)
+        ok = ok and not fails and not missed
+        say('Units     : %d cases, %d interrupts taken%s' % (sum(v for k, v in u.items() if k.startswith('cases: ')), u['interrupts taken in hooks and between'],
+                                                           '' if not any(k.endswith('!') for k in u) else ' (failures)'))
+        say('Negatives : %d of %d caught%s' % (len(caught) - len(missed), len(caught), '; not caught: ' + ', '.join(missed) if missed else ''))
+        say('Verify    : %s  %d frames, %d passes, %d figure pixels -> %s' % (os.path.basename(str(r)), c['frames'], c['passes compared'],
+            c['figure pixels compared'], 'IDENTICAL' if not fails else 'FAILED %s' % str(fails)[:900]))
+        for k in sorted(c):
+            if not k.endswith('!') and k != 'frames':
+                say('            %s: %s' % (k, c[k]))
+        for k, v in ex.items():
+            say('            %s: %s' % (k, str(v)[:300]))
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

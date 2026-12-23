@@ -4,15 +4,17 @@
 ; differ from the last map into its own screen (bank 5). All of that runs on, byte for byte. The machine shows bank 7
 ; instead, which these hooks keep as the scenery alone, with the figures on a double Layer 2 picture over it:
 ;   h_clear  the map clear (one place, a constant time): the same clear at 28 MHz, the pass's cell list opened
-;   h_scan   the search through the object list, once a layer: at 28 MHz, each object found told figure or scenery
-;   h_take, h_put   the end of each cell: cell, place in the picture data, set, tile and colour noted in the list
+;   h_scan   the search through the object list, once a layer, and the composing, at 28 MHz; each object found told figure
+;            or scenery
+;   h_cell   the end of each cell: cell, place in the picture data, set, tile and colour noted in the list
 ;   h_pass   before the game draws the map: the list becomes Layer 2 cells (the back picture) and bank 7 cells; both
 ;            change together, off the video beam's picture; then the time the clear saved is waited out
 ;   h_bank5  where the game recolours or fills the whole screen: its own screen shown, Layer 2 off, until the next pass
 ;   h_room   the end of a room change: all scenery new at the next pass
 ;   h_panel, h_char   panel cells and characters: into bank 7 too
-; The game may run with the ROM's interrupt routine on (the listed snapshot does): slot 0 keeps the ROM, slot 2 the
-; system variables and slot 4 the game's stack in every hook, and each stack used here has room below it.
+; The game may run with the ROM's interrupt routine on (the listed snapshot does), which also writes through the game's IY:
+; the hooks that change IY or the memory map hold interrupts off; the others leave IY, the map and the ROM as they are, and
+; each stack used here has room below it.
         DEVICE ZXSPECTRUMNEXT
 CODE_PAGE EQU 24                ; slot 1 for good: this code, its list, the ROM's character set at 0x3D00
 DATA_PAGE EQU 25                ; slot 5 in h_pass: scenery maps
@@ -21,11 +23,14 @@ PREV_PAGE EQU 27                ; slot 7: the cells of Layer 2 picture 0 (and th
 COL_PAGE EQU 29                 ; slot 7 while a cell is drawn: 8 colours x 256 pairs of nibbles x 4 pixels
 BERK_PAGE EQU 30                ; the same with the player's own body colour
 CUT_PAGE EQU 31                 ; the same for scenery in front: everything it covers clear
-IDX_PAGE EQU 32                 ; slot 5 while a cell is drawn: 4 pages, picture place and tile -> mask
-MASK_PAGE EQU 36                ; 2 pages of 8-byte masks
-PTR_PAGE EQU 38                 ; slot 3 while the list is read: cell pointers
-L2_BANK0 EQU 20                 ; pages 40-45
-L2_BANK1 EQU 23                 ; pages 46-51
+IDX_PAGE EQU 32                 ; slot 5 while a cell is drawn: 8 pages, picture place and tile -> mask, drawn picture
+MASK_PAGE EQU 40                ; 2 pages of 8-byte masks
+PTR_PAGE EQU 42                 ; slot 3 while the list is read: cell pointers
+CODE2_PAGE EQU 43               ; slot 2 in h_pass: the code only it needs
+L2_BANK0 EQU 22                 ; pages 44-49
+L2_BANK1 EQU 25                 ; pages 50-55
+IMG_PAGE EQU 56                 ; 16 pages of figure cells drawn once, each 8 x 8 in a 256 x 32 picture, 124 a page
+IMG_PAGES EQU 16
 SHADOW_PAGE EQU 14              ; bank 7's screen
 TRANS   EQU 0xE3
 MARK    EQU 0xFE                ; no picture holds this colour: LDIX copies everything but it
@@ -42,58 +47,65 @@ TPREV   EQU PREV + CELLS * 8
 WIN6    EQU 0xC000              ; not-address: slot 6 as a window on Layer 2 or bank 7
 LINES   EQU 312
 CLEAR_LINES EQU 308             ; the map clear's 69,038 T
-FIXED_LINES EQU 6               ; the hooks' time outside the two windows, a pass
+CLEAR_T4 EQU 39450              ; not-address: 32 x the lines of four of them
+COUNT_LINES EQU 25              ; counting the cells outside a new room
+FIXED_LINES EQU 25              ; the hooks' other time, a pass; and 2 lines an object (measured, the panel's cells included)
 ROOM_LINES EQU 300              ; last video line a change of picture may start on
 BERK    EQU 0x1F                ; the player's type
 
+        INCLUDE "lib/hlib_iff.asm"
+; A = 0xFB (EI) or 0 (NOP): what gives the caller's interrupt state back; interrupts off
+        MACRO IFF_OFF
+        HLIB_IFF_DI
+        ld a,0
+        jp po,$+5
+        ld a,0xFB
+        ENDM
         ORG 0x2000
 page:
 ; ------------------------------------------------------------- the end of a cell
-; The cell's event, 8 bytes, downwards: place (IX), the cell's colour address (DE), tile, colour byte, set + kind, -.
-; C = the picture's own colour byte (before any paper is taken from the cell below); the game's BC is on the stack.
-        MACRO CELL_END knd, bits, spl
-        ld (spl + 1),sp
+; The game has just composed a cell: A = the step to the next, DE = the cell's colour address, IX = the place in the picture
+; (its colour byte, or its tile while one colour holds for all). The cell's event, 8 bytes, downwards: place, colour address,
+; tile, colour byte, set + kind, -. (Not at 0xB41F, where the colour is written: the game reads the bytes 0xB41E-0xB422 as the
+; window of "room 0".)
+h_cell: ld (.bc + 1),bc
+        ld (.sp + 1),sp
         ld sp,(v_lp)
         push ix
         push de
-        ld h,d
-        ld l,e
-        dec hl
-        ld b,(hl)
+        ld a,(SITE_LOCAL_VAR_COLOUR)
+        or a
+        jr nz,.one
+        ld a,(ix + 0)
+.one:   ld c,a                  ; the picture's own colour byte, before any paper is taken from the cell below
+        dec de
+        ld a,(de)
+        ld b,a
         push bc
-        dec hl
-        ld a,(hl)
-knd:    or bits
-        push af
+        dec de
+        ld a,c
+        and 56
+        jr nz,.own
+        bit 7,(ix + 1)
+        jr nz,.own
+        ld a,(de)
+.take:  or 0
+        jr .put
+.own:   ld a,(de)
+.kind:  or 0
+.put:   push af
+        inc de
+        inc de
         ld (v_lp),sp
         ld a,(v_lp + 1)
         cp list_low / 256
         call c,list_full
-spl:    ld sp,0
-        pop bc
-        pop hl
+.sp:    ld sp,0
+.bc:    ld bc,0
         ld a,(ix + 1)
-        ENDM
-
-h_take: nextreg 7,3
-        and 56
-        or b
-        or c
-        ld (de),a               ; the game's own write
-        push bc
-        ld a,b
-        or c
-        ld c,a
-        CELL_END k_take, 0x80, s_take
-k_spd1: nextreg 7,0
-        jp SITE_LOCAL_CELL_NEXT
-h_put:  nextreg 7,3
-        ld (de),a
-        push bc
-        ld c,a
-        CELL_END k_put, 0, s_put
-k_spd2: nextreg 7,0
-        jp SITE_LOCAL_CELL_NEXT
+        cp 255                  ; the game's own two instructions
+        jp z,SITE_LOCAL_PICTURE_END
+        jp SITE_LOCAL_CELL_STEP
 
 list_full:                      ; no room: the event is dropped (the next one takes its place)
         ld a,(v_lp)
@@ -104,14 +116,20 @@ list_full:                      ; no room: the event is dropped (the next one ta
         ld (v_lp + 1),a
         ret
 
-; ------------------------------------------------------------- the search through the object list
-; The game reads the whole list once a layer to find the objects of this room and layer: the same steps at 28 MHz, each
-; one's time at 3.5 MHz counted in HL (units of 5 T) for the wait in h_pass. An object found is composed by the game's code
-; at the game's speed; its kind goes into the cell hooks: figure
+; ------------------------------------------------------------- the search through the object list, and the composing
+; The game reads the whole list once a layer to find the objects of this room and layer, and composes each one found: the
+; same steps, and the game's own composing, at 28 MHz. The time it took is counted; h_pass waits out what it would have
+; taken at 3.5 MHz (v_k: how much faster this machine ran the map clear). Each object's kind goes into the cell hook: figure
 ; (0x40: bit 7 of byte 10 of a 13-byte record), the player (0x60) or scenery (0x20).
 h_scan: nextreg 7,3
+        push bc
+        call tick
+        ld hl,(v_el)
+        ld (v_el0),hl
+        xor a
+        ld (v_objs),a
+        pop bc
         ld d,0
-        ld hl,0
 .layer: ld ix,(SITE_LOCAL_VAR_LIST)
         ld e,6
 .rec:   ld a,(ix + 0)
@@ -123,12 +141,10 @@ h_scan: nextreg 7,3
         inc ix
         ld a,(ix + 0)
 .r:     cp b
-        jr nz,.other
+        jr nz,.next
         ld a,c
         cp (ix + 1)
-        jr nz,.lay
-        ld a,30                 ; (174 T less what is run at 3.5 MHz here)
-        add hl,a
+        jr nz,.next
         ld a,e
         cp 13
         jr nz,.scen
@@ -141,36 +157,44 @@ h_scan: nextreg 7,3
         ld a,0x60
         jr .set
 .scen:  ld a,0x20
-.set:   ld (k_put + 1),a
+.set:   ld (h_cell.kind + 1),a
         or 0x80
-        ld (k_take + 1),a
+        ld (h_cell.take + 1),a
         exx
         push ix
-.spd3:  nextreg 7,0
         call SITE_LOCAL_OBJECT_DRAW
-        nextreg 7,3
         pop ix
         exx
-        jr .next
-.lay:   ld a,25                 ; 125 T
-        jr .add
-.other: ld a,19                 ; 95 T
-.add:   add hl,a
+        push bc
+        push de
+        call tick
+        ld hl,v_objs
+        inc (hl)
+        pop de
+        pop bc
 .next:  add ix,de
         jr .rec
-.end:   ld a,33                 ; 164 T
-        add hl,a
-        ld a,255
-        cp a
-        dec c
+.end:   dec c
         jr nz,.layer
-        ld (v_scan),hl
+        push af
+        push bc
+        push de
+        call tick
+        ld hl,(v_el)
+        ld de,(v_el0)
+        or a
+        sbc hl,de
+        ld (v_comp),hl
+        ld a,(v_spd)
+        nextreg 7,a
+        pop de
+        pop bc
+        pop af
         ld hl,(SITE_LOCAL_VAR_MAP)
-.spd4:  nextreg 7,0
         ret
 
 ; ------------------------------------------------------------- the video line
-rdline: ld bc,0x243B            ; -> DE = the line, 0 = the picture's first
+rdline: ld bc,HW_PORT_NEXT_REG_SELECT            ; -> DE = the line, 0 = the picture's first
         ld a,0x1E
         out (c),a
         inc b
@@ -206,17 +230,13 @@ tick:   call rdline             ; v_el += lines since the last tick
 
 ; ------------------------------------------------------------- the map clear, at 28 MHz
 h_clear:
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,7
         out (c),a
         inc b
         in a,(c)
         and 3
         ld (v_spd),a
-        ld (k_spd1 + 3),a
-        ld (k_spd2 + 3),a
-        ld (h_scan.spd3 + 3),a
-        ld (h_scan.spd4 + 3),a
         nextreg 7,3
         call rdline
         ld (v_line),de
@@ -231,6 +251,9 @@ h_clear:
         ld a,(SITE_LOCAL_VAR_MAP + 1)   ; a game's first pass has no map yet (address 0, the ROM)
         or a
         jr z,.game
+        ld a,(v_k)
+        or a
+        jr z,.first
         ld hl,(SITE_LOCAL_VAR_MAP)      ; no cell outside the room: all of it, from the end down
         ld de,MAPSIZE
         add hl,de
@@ -251,6 +274,7 @@ h_clear:
         ld de,MAPSIZE
         add hl,de
         jr .same
+.first: call gauge
 .game:  call SITE_LOCAL_MAP_CLEAR
 .same:  push hl
         call tick
@@ -260,6 +284,25 @@ h_clear:
         ld de,3                 ; as the game's routine leaves them
         ld bc,0
         xor a
+        ret
+
+; how fast this machine is at 28 MHz: four map clears of 69,038 T each, timed. v_k = 32 x as fast as at 3.5 MHz
+gauge:  ld b,4
+.c:     push bc
+        call SITE_LOCAL_MAP_CLEAR
+        pop bc
+        djnz .c
+        call tick
+        ld de,(v_el)
+        ld hl,CLEAR_T4
+        ld a,255
+.d:     inc a
+        cp 255
+        jr z,.k
+        or a
+        sbc hl,de
+        jr nc,.d
+.k:     ld (v_k),a
         ret
 
 ; ------------------------------------------------------------- a pass
@@ -276,9 +319,13 @@ h_pass: ld (v_sp),sp
         push de
         push hl
         exx
+.neg_iff:
+        IFF_OFF
+        ld (.ei),a
         nextreg 7,3
         call rdline
         ld (v_line),de
+        nextreg 0x52,CODE2_PAGE
         nextreg 0x55,DATA_PAGE
         nextreg 0x56,CUR_PAGE
         ld a,(v_back)
@@ -295,9 +342,6 @@ h_pass: ld (v_sp),sp
         call cells
         call tick
         nextreg 0x55,DATA_PAGE
-        ld a,(v_room)
-        or a
-        call nz,count_ff
         ld hl,(v_sd)            ; anything to change? the back picture, the scenery, or the picture before
         ld de,SDIRTY
         or a
@@ -340,12 +384,13 @@ h_pass: ld (v_sp),sp
         ld (hl),0
         inc hl
         ld (hl),a
+        nextreg 0x52,10
         nextreg 0x55,5
         nextreg 0x56,0
         nextreg 0x57,1
         call pay
         ld a,(v_spd)
-        nextreg 7,a
+.neg_speed: nextreg 7,a
         exx
         pop hl
         pop de
@@ -358,48 +403,62 @@ h_pass: ld (v_sp),sp
         pop bc
         pop af
         ld sp,(v_sp)
+.ei:    nop
         jp SITE_LOCAL_MAP_COPY
 
 ; the time the clear and this hook should take in all, less what they took: waited out, or owed
-pay:    ld hl,list_top
+pay:    ld a,(v_spd)            ; the player runs the machine faster: no wait
+        or a
+        jr z,.count
+        ld hl,0
+        ld (v_debt),hl
+        ret
+.count: ld a,(v_comp)           ; the composing: lines x v_k / 32
+        ld e,a
+        ld a,(v_k)
+        ld d,a
+        mul d,e
+        ex de,hl
+        ld b,5
+        call halve
+        ld a,(v_comp + 1)
+        or a
+        jr z,.low
+        ld a,(v_k)
+        ld e,a
+        ld d,8
+        mul d,e
+        add hl,de
+.low:   push hl
+        ld hl,list_top          ; less the cell hook's part of it: 3/2 lines a cell
         ld de,(v_lp)
         or a
-        sbc hl,de               ; 8 a cell: 28 T a cell = 1/8 line
-        ld b,6
-.d:     srl h
-        rr l
-        djnz .d
-        ex de,hl
-        ld hl,(v_ff)            ; 32 T less for each cell outside the room: 1/7 line
-        srl h
-        rr l
-        srl h
-        rr l
-        srl h
-        rr l
+        sbc hl,de               ; 8 a cell
+        ld d,h
+        ld e,l
+        add hl,hl
         add hl,de
-        ex de,hl
-        ld hl,(v_scan)          ; the search: units of 5 T, 1/64 + 1/128 - 1/1024 of them lines
+        add hl,hl
+        add hl,hl               ; 96 a cell
         ld b,6
         call halve
-        push hl
-        ld b,1
-        call halve
-        ex (sp),hl
-        push hl
-        ld b,4
-        call halve
-        ld b,h
-        ld c,l
+        ld de,(v_ff)            ; and 32 T, 1/7 line, for each cell outside the room: the clear was shorter
+        srl d
+        rr e
+        srl d
+        rr e
+        srl d
+        rr e
+        add hl,de
+        ld a,(v_objs)
+        add hl,a
+        add hl,a
+        ex de,hl
         pop hl
         or a
-        sbc hl,bc
-        pop bc
-        add hl,bc
+        sbc hl,de
         ld bc,CLEAR_LINES - FIXED_LINES
         add hl,bc
-        or a
-        sbc hl,de
         ld de,(v_debt)
         or a
         sbc hl,de
@@ -435,6 +494,299 @@ halve:  srl h
         djnz halve
         ret
 
+; BC = a cell's place in CUR -> A = its Layer 2 page, at slot 6, DE = its first byte there. BC, HL kept.
+l2at:   ld a,b
+        and 0x1F
+        rrca
+        rrca
+        and 7
+        ld d,a
+        ld a,(v_back)
+        or a
+        ld a,L2_BANK0 * 2
+        jr z,.p
+        ld a,L2_BANK1 * 2
+.p:     add a,d
+        nextreg 0x56,a
+        push af
+        ld a,b
+        and 3
+        rlca
+        rlca
+        rlca
+        or WIN6 / 256
+        ld d,a
+        ld e,c
+        pop af
+        ret
+
+; the 8 x 8 pixels at DE in colour A; DE kept, HL and B lost
+fill:   ld h,d
+        ld l,e
+        ld b,8
+.r:
+        DUP 7
+        ld (hl),a
+        inc l
+        EDUP
+        ld (hl),a
+        ld l,e
+        inc h
+        djnz .r
+        ret
+
+; ------------------------------------------------------------- which picture the machine shows
+; port 0x7FFD puts the ROM into slot 1: these bytes stand in the ROM image the game's machine shows there too
+show7:  ld a,0x38
+        call page7
+        ld bc,HW_PORT_LAYER2
+        ld a,2
+        out (c),a
+        ld a,1
+        ld (v_shown),a
+        ret
+page7:  push af
+        ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,8
+        out (c),a
+        inc b
+        in a,(c)
+        or 0x80                 ; 48K paging unlocked for the next write, which locks it again
+        out (c),a
+        ld bc,HW_PORT_PAGING_7FFD
+        pop af
+        out (c),a
+        nextreg 0x51,CODE_PAGE
+        ret
+show5:  push bc
+        ld bc,HW_PORT_LAYER2
+        xor a
+        out (c),a
+        ld a,0x30
+        call page7
+        xor a
+        ld (v_shown),a
+        inc a
+        ld (v_full),a
+        pop bc
+        ret
+h_bank5: push af
+        ld a,(v_shown)
+        or a
+        call nz,show5
+        pop af
+        ld hl,HW_ATTR
+        ret
+h_room: pop ix
+        push af
+        push bc
+        push de
+        push hl
+        call fast
+        ld a,1
+        ld (v_full),a
+        ld hl,SITE_LOCAL_MAP_A  ; the cells outside the new room (they are marked in both maps): counted now, the next
+        ld de,0                 ; map clear must know them
+        ld bc,CELLS
+.c:     ld a,(hl)
+        inc a
+        jr nz,.n
+        inc de
+.n:     add hl,3
+        dec bc
+        ld a,b
+        or c
+        jr nz,.c
+        ld (v_ff),de
+        ld hl,(v_debt)
+        add hl,COUNT_LINES
+        ld (v_debt),hl
+        ld a,(v_spd2)
+        nextreg 7,a
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ret
+fast:   ld bc,HW_PORT_NEXT_REG_SELECT     ; the speed kept in v_spd2, 28 MHz
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        ld (v_spd2),a
+        nextreg 7,3
+        ret
+
+; ------------------------------------------------------------- panel cells and characters: into bank 7 too
+h_panel: call SITE_LOCAL_CELL_DRAW
+        push af
+        push bc
+        push de
+        push hl
+        push ix
+        pop hl
+        call copycell
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ret
+h_char: push af                 ; HL = the colour cell of the lower half, BC = 32
+        push bc
+        push de
+        push hl
+        call copycell
+        pop hl
+        push hl
+        call nofigure
+        pop hl
+        push hl
+        ld bc,-32
+        add hl,bc
+        push hl
+        call copycell
+        pop hl
+        call nofigure
+        pop hl
+        pop de
+        pop bc
+        pop af
+        and a
+        sbc hl,bc
+        ret
+; HL = a colour cell of the game's screen with a character: a figure shown there goes, as in the game's own picture
+nofigure: ld a,(v_shown)
+        or a
+        ret z
+        ld bc,CUR / 8 - HW_ATTR         ; -> its place in CUR
+        add hl,bc
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,h
+        cp CUR / 256 + 22
+        ret nc
+        ex de,hl
+        IFF_OFF
+        ld (.ei),a
+        call fast
+        ld b,d
+        ld c,e
+        ld a,(v_back)
+        xor 1
+        ld (v_back),a           ; (the picture shown, for l2at)
+        add a,PREV_PAGE
+        push af
+        push bc
+        call l2at
+        ld a,TRANS
+        call fill
+        pop hl
+        pop af
+        nextreg 0x56,a
+        ld a,l
+        or 7
+        ld l,a
+        ld (hl),0xFF            ; nothing a later pass can take for the same
+        ld a,(v_back)
+        xor 1
+        ld (v_back),a
+        nextreg 0x56,0
+        ld a,(v_spd2)
+        nextreg 7,a
+.ei:    nop
+        ret
+; HL = a colour cell of the game's screen: the cell to bank 7
+copycell: ex de,hl
+        IFF_OFF
+        ld (.ei),a
+        call fast
+        ex de,hl
+        nextreg 0x56,SHADOW_PAGE
+        ld d,h
+        ld e,l
+        set 7,d
+        ld a,(hl)
+        ld (de),a
+        ld a,h
+        add a,a
+        add a,a
+        add a,a
+        and 0x5B
+        ld h,a
+        ld d,a
+        set 7,d
+        ld b,8
+.b:     ld a,(hl)
+        ld (de),a
+        inc h
+        inc d
+        djnz .b
+        nextreg 0x56,0
+        ld a,(v_spd2)
+        nextreg 7,a
+.ei:    nop
+        ret
+code_end:
+
+; ------------------------------------------------------------- variables
+v_lp:   dw list_top             ; the list's last event
+v_sp:   dw 0
+v_spd:  db 0
+v_spd2: db 0
+v_line: dw 0
+v_el:   dw 0
+v_goal: dw 0
+v_comp: dw 0                    ; lines the composing took
+v_el0:  dw 0
+v_k:    db 0
+v_objs: db 0
+v_debt: dw 0
+v_back: db 0                    ; the Layer 2 picture not shown
+v_prev: db 0
+v_tc:   dw 0
+v_tpp:  dw 0
+v_tp0:  dw TPREV                ; ends of the two pictures' lists
+v_tp1:  dw TPREV
+v_sd:   dw 0
+v_seenp: dw 0
+v_new:  dw 0
+v_gone: dw 0
+v_drawn: db 0                   ; this pass changed the back picture (keep the order: h_pass)
+v_drawn2: db 0
+v_full: db 1
+v_shown: db 0                   ; 0 the game's screen, 1 bank 7 and Layer 2
+v_ff:   dw 0                    ; cells outside the room
+v_miss: dw 0
+v_ntick: db 32
+r_ev:   dw 0
+r_last: dw 0
+r_cols: dw 0
+r_kind: db 0
+r_page: db 0
+r_img:  db 0
+r_dest: dw 0
+v_ipage: db IMG_PAGE            ; where the next drawn figure cell goes
+v_iat:  dw WIN6 + 8
+        ALIGN 32
+work:   ds 16,0
+regblock: ds 20,0
+        ds 160,0
+hstack:
+        ds 64,0                 ; an interrupt on the list's stack
+        ds (0x2C00 - $) & 0x7FFF,0      ; not-address: room for 544 events (485 at most in the recording)
+list_low EQU $ & 0xFF00         ; not-address: a page mask
+        ds 0x3D00 - $,0
+list_top:
+        ds HW_ATTR_SIZE,0            ; the ROM's character set, put there by the engine
+page_end:
+        ASSERT list_low + 8 * 544 <= list_top
+        ASSERT SDIRTY + 2 * ((list_top - list_low) / 8) + 32 <= 0xE000   ; not-address: the page's end
+
+; ============================================================= the second code page: slot 2, in h_pass only
+        ORG 0x4000              ; not-address: slot 2 while h_pass runs
+page2:
 ; ------------------------------------------------------------- the list -> this pass's scenery map and figure cells
 events: ld (.sp + 1),sp
         ld sp,SNEW + MAPSIZE
@@ -906,47 +1258,6 @@ cells:  ld a,(v_back)           ; the list of the cells this picture held
         ld (hl),d
         ret
 
-; BC = a cell's place in CUR -> its Layer 2 page at slot 6, DE = its first byte there, (r_x) = E. BC, HL kept.
-l2at:   ld a,b
-        and 0x1F
-        rrca
-        rrca
-        and 7
-        ld d,a
-        ld a,(v_back)
-        or a
-        ld a,L2_BANK0 * 2
-        jr z,.p
-        ld a,L2_BANK1 * 2
-.p:     add a,d
-        nextreg 0x56,a
-        ld a,b
-        and 3
-        rlca
-        rlca
-        rlca
-        or WIN6 / 256
-        ld d,a
-        ld e,c
-        ld a,c
-        ld (rows.x + 1),a
-        ret
-
-; the 8 x 8 pixels at DE in colour A; DE kept, HL and B lost
-fill:   ld h,d
-        ld l,e
-        ld b,8
-.r:
-        DUP 7
-        ld (hl),a
-        inc l
-        EDUP
-        ld (hl),a
-        ld l,e
-        inc h
-        djnz .r
-        ret
-
 ; one cell of the back picture from its events, back to front. HL = its place in CUR
 render: ld c,(hl)               ; the last event
         inc l
@@ -956,11 +1267,12 @@ render: ld c,(hl)               ; the last event
         ld b,h
         ld c,l
         call l2at
-        ld (.de + 1),de
+        ld (r_page),a
+        ld (r_dest),de
         pop hl
         ld (r_last),hl
-        ld a,1
-        ld (r_first),a
+        ld a,MARK               ; the first figure is copied whole, clear pixels too
+        ld (r_skip + 1),a
 .ev:    set 2,l                 ; the next event
         ld a,(hl)
         inc l
@@ -975,7 +1287,153 @@ render: ld c,(hl)               ; the last event
         inc l
         ld b,(hl)               ; tile
         bit 6,a
-        jp z,.cut
+        jp z,render_cut
+        call find
+        jr z,.new               ; not in the table
+        inc hl                  ; HL = the entry's mask: page, address, colour byte, kind of its drawn picture behind
+        inc hl
+        ld a,(hl)
+        or a
+        jr z,.make
+        ld (r_img),a
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,(hl)
+        cp c
+        jr nz,.new              ; the same tile in other colours now: drawn aside, not kept
+        inc hl
+        ld a,(r_kind)
+        cp (hl)
+        jr nz,.new
+        ex de,hl
+        ld a,(r_img)
+        jr copy
+.new:   ld a,IMG_PAGE           ; (the first picture of the first page is the place for that)
+        ld hl,WIN6
+        push af
+        push hl
+        call draw
+        pop hl
+        set 5,h
+        pop af
+        jr copy
+.make:  ld a,(v_ipage)          ; room for one more?
+        cp IMG_PAGE + IMG_PAGES
+        jr nc,.new
+        ld (hl),a
+        inc hl
+        ld de,(v_iat)
+        set 5,d
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (hl),c
+        inc hl
+        ld a,(r_kind)
+        ld (hl),a
+        ld hl,(v_iat)
+        ld a,(v_ipage)
+        push af
+        push hl
+        call draw
+        pop hl
+        push hl
+        ld a,l                  ; the next place: 31 in a row (the last column would carry into the next line)
+        add a,8
+        cp 0xF8
+        jr nz,.col
+        ld a,h
+        add a,8
+        ld h,a
+        cp 0xE0
+        ld a,0
+        jr nz,.col
+        ld hl,v_ipage
+        inc (hl)
+        ld hl,WIN6
+.col:   ld l,a
+        ld (v_iat),hl
+        pop hl
+        set 5,h
+        pop af
+; A = page, HL = address (slot 7) of a drawn cell -> the cell of the back picture, clear pixels skipped but in the first
+copy:   nextreg 0x57,a
+        ld a,(r_page)
+        nextreg 0x56,a
+        ld de,(r_dest)
+        ld a,l
+        ld (copyrow.l1 + 1),a
+        ld a,e
+        ld (copyrow.e1 + 1),a
+        cp 0xF8
+        ld a,0x14               ; INC D
+        jr nz,.d
+        xor a                   ; the last column: DE goes into the next line by itself
+.d:     ld (copyrow.i1),a
+        ld ixl,8
+r_skip: ld a,MARK
+copyrow:
+        DUP 8
+        ldix
+        EDUP
+.i1:    inc d
+        inc h
+.e1:    ld e,0
+.l1:    ld l,0
+        dec ixl
+        jp nz,copyrow
+        ld a,TRANS
+        ld (r_skip + 1),a
+        jr evnext
+
+render_cut:                     ; scenery in front: what it covers shows bank 7
+        nextreg 0x57,CUT_PAGE
+        ld de,(r_dest)
+        ld (draw.de + 1),de
+        ld a,e
+        ld (rows.x + 1),a
+        ld a,(r_page)
+        nextreg 0x56,a
+        ld a,(r_kind)
+        rlca
+        jr c,.part
+        ld a,c
+        and 56
+        jr z,.part
+        ld a,TRANS
+        call fill
+        jr evnext
+.part:  call mask
+        xor a
+        ld (rows.empty + 1),a
+        ld a,TRANS
+        ld (rows.ink + 1),a
+        ld a,PREV / 1024
+        ld (rows.k1 + 1),a
+        ld (rows.k2 + 1),a
+        call tile
+        call rows
+evnext: ld hl,(r_ev)
+        ld de,(r_last)
+        or a
+        sbc hl,de
+        add hl,de
+        jp nz,render.ev
+        nextreg 0x56,CUR_PAGE
+        ld a,(v_prev)
+        nextreg 0x57,a
+        ret
+
+; one figure cell alone into page A at HL (slot 6). B = tile, C = colour byte, (r_kind)
+draw:   nextreg 0x56,a
+        ld (.de + 1),hl
+        ld a,l
+        ld (rows.x + 1),a
+        ld a,(r_kind)
         bit 5,a
         ld a,COL_PAGE
         ld hl,cols
@@ -984,6 +1442,8 @@ render: ld c,(hl)               ; the last event
         ld hl,colsb
 .pg:    ld (r_cols),hl
         nextreg 0x57,a
+        ld a,1
+        ld (rows.empty + 1),a
         ld a,(r_kind)
         rlca
         jr c,.plain             ; its paper was taken from below: none of its own
@@ -999,65 +1459,28 @@ render: ld c,(hl)               ; the last event
         call fill
         pop bc
         xor a
-        ld (r_first),a
-        call mask0
+        ld (rows.empty + 1),a
+        call mask_all           ; (A = 0: no black of its own)
+        ld a,TRANS
         jr .draw
 .plain: call mask
-.draw:  ld a,c
+        ld a,MARK
+.draw:  ld (rows.a1 + 1),a
+        ld (rows.a2 + 1),a
+        ld a,c
         and 7
         push af
         call colour
         ld (rows.ink + 1),a
-        ld a,(r_first)
-        or a
-        ld (rows.empty + 1),a
-        ld a,TRANS
-        jr z,.over
-        ld a,MARK
-.over:  ld (rows.a1 + 1),a
-        ld (rows.a2 + 1),a
         pop af
         add a,PREV / 1024
         ld (rows.k1 + 1),a
         ld (rows.k2 + 1),a
         call tile
         call rows
-        xor a
-        ld (r_first),a
-        jr .nx
-.cut:   ld a,(r_kind)           ; scenery in front: what it covers shows bank 7
-        rlca
-        jr c,.cutp
-        ld a,c
-        and 56
-        jr z,.cutp
-        ld de,(.de + 1)
-        ld a,TRANS
-        call fill
-        jr .nx
-.cutp:  nextreg 0x57,CUT_PAGE
-        call mask
-        xor a
-        ld (rows.empty + 1),a
-        ld a,TRANS
-        ld (rows.ink + 1),a
-        ld a,MARK
+        ld a,MARK               ; (scenery in front expects it so)
         ld (rows.a1 + 1),a
         ld (rows.a2 + 1),a
-        ld a,PREV / 1024
-        ld (rows.k1 + 1),a
-        ld (rows.k2 + 1),a
-        call tile
-        call rows
-.nx:    ld hl,(r_ev)
-        ld de,(r_last)
-        or a
-        sbc hl,de
-        add hl,de
-        jp nz,.ev
-        nextreg 0x56,CUR_PAGE
-        ld a,(v_prev)
-        nextreg 0x57,a
         ret
 
 ; A = 0-7 -> A = its Layer 2 colour (bright). BC kept
@@ -1107,48 +1530,60 @@ tile:   push bc
         pop bc
         ret
 
-mask0:  xor a
-        jr mask_all
-; (r_ev) = the event (its place), B = tile, kind -> the 8 mask bytes at work + 1, 3 ...; not known: all. BC kept
-mask:   push bc
-        ld hl,(r_ev)
+; (r_ev) = the event (its place), B = tile, (r_kind) -> HL = its entry's mask address, NZ; Z: not known. BC kept, slot 5 the page
+find:   ld hl,(r_ev)
         ld a,l
         add a,6
         ld l,a
         ld e,(hl)
         inc l
-        ld d,(hl)               ; DE = the place, always above 0x8000: bit 15 says scenery
-        ld a,d
-        rrca
-        rrca
-        and 3
+        ld d,(hl)               ; DE = the place, always above 0x8000: bit 15 says figure
+        ld a,e
+        and 7
         add a,IDX_PAGE
         nextreg 0x55,a
-        ld a,d
-        and 3
-        ld h,a
+        ld h,d
         ld l,e
-        add hl,hl
-        set 7,h
-        set 5,h                 ; HL = the bucket at 0xA000
+        srl h
+        rr l
+        srl h
+        rr l
+        res 0,l
+        ld a,h
+        and 7
+        or 0xA0
+        ld h,a                  ; HL = the bucket at 0xA000
         ld a,(r_kind)
         bit 6,a
-        jr nz,.f
+        jr nz,.on
         res 7,d
-.f:     ld a,(hl)
-        inc l
+.on:    ld a,(hl)               ; a bucket, or the head of an entry: the address of the next one
+        inc hl
         ld h,(hl)
         ld l,a
         or h
-        jr z,.none
-.try:   ld a,(hl)
+        ret z
+        push hl
+        inc hl
+        inc hl
+        ld a,(hl)
         inc hl
         cp d
-        jr nz,.no1
+        jr nz,.no
         ld a,(hl)
         inc hl
         cp b
-        jr nz,.no2
+        jr nz,.no
+        pop de
+        or 1
+        ret
+.no:    pop hl
+        jr .on
+
+mask:   call find
+        ld a,0xFF
+        jr z,.none
+        push bc
         ld e,(hl)
         inc hl
         ld d,(hl)
@@ -1169,21 +1604,10 @@ mask:   push bc
         djnz .b
         pop bc
         ret
-.no1:   inc hl
-.no2:   inc hl
-        inc hl
-        ld a,(hl)
-        inc hl
-        ld h,(hl)
-        ld l,a
-        or h
-        jr nz,.try
 .none:  ld hl,(v_miss)
         inc hl
         ld (v_miss),hl
-        ld a,0xFF
-        pop bc
-mask_all:
+mask_all:                       ; all 8 bytes A
         push bc
         ld hl,work + 1
         ld b,8
@@ -1197,7 +1621,7 @@ mask_all:
 ; 8 rows: ink over mask over what is there (or clear), two pixels tables of 4 a row
 rows:   push bc
         ld ix,work
-        ld de,(render.de + 1)
+        ld de,(draw.de + 1)
 .row:   ld a,(ix + 0)
         ld b,(ix + 1)
         ld c,a
@@ -1311,7 +1735,7 @@ scenery: nextreg 0x56,SHADOW_PAGE
         ret z
         nextreg 0x57,1
         ld hl,SITE_LOCAL_MAP_A          ; outside the room: red
-        ld de,WIN6 + 0x1800
+        ld de,WIN6 + HW_SCREEN_SIZE
         ld bc,CELLS
 .ff:    ld a,(hl)
         inc a
@@ -1396,7 +1820,7 @@ sccell: ld d,h
         ld e,a
         ld a,l
         and 3
-        or (WIN6 + 0x1800) / 256
+        or (WIN6 + HW_SCREEN_SIZE) / 256
         ld l,a                  ; the colour's page
         ld a,d
         and 24
@@ -1447,188 +1871,8 @@ sccell: ld d,h
         djnz .mir
         ret
 
-; a new room: how many cells lie outside it
-count_ff: xor a
-        ld (v_room),a
-        nextreg 0x57,1          ; the game's maps: these cells are marked in both
-        ld hl,SITE_LOCAL_MAP_A
-        ld de,0
-        ld bc,CELLS
-.c:     ld a,(hl)
-        inc a
-        jr nz,.n
-        inc de
-.n:     inc hl
-        inc hl
-        inc hl
-        dec bc
-        ld a,b
-        or c
-        jr nz,.c
-        ld (v_ff),de
-        ret
-
-; ------------------------------------------------------------- which picture the machine shows
-; port 0x7FFD puts the ROM into slot 1: these bytes stand in the ROM image the game's machine shows there too
-show7:  ld a,0x38
-        call page7
-        ld bc,HW_PORT_LAYER2
-        ld a,2
-        out (c),a
-        ld a,1
-        ld (v_shown),a
-        ret
-page7:  push af
-        ld bc,0x243B
-        ld a,8
-        out (c),a
-        inc b
-        in a,(c)
-        or 0x80                 ; 48K paging unlocked for the next write, which locks it again
-        out (c),a
-        ld bc,0x7FFD
-        pop af
-        out (c),a
-        nextreg 0x51,CODE_PAGE
-        ret
-show5:  push bc
-        ld bc,HW_PORT_LAYER2
-        xor a
-        out (c),a
-        ld a,0x30
-        call page7
-        xor a
-        ld (v_shown),a
-        inc a
-        ld (v_full),a
-        pop bc
-        ret
-h_bank5: push af
-        ld a,(v_shown)
-        or a
-        call nz,show5
-        pop af
-        ld hl,HW_ATTR
-        ret
-h_room: pop ix
-        push af
-        ld a,1
-        ld (v_room),a
-        ld (v_full),a
-        pop af
-        ret
-
-; ------------------------------------------------------------- panel cells and characters: into bank 7 too
-h_panel: call SITE_LOCAL_CELL_DRAW
-        push af
-        push bc
-        push de
-        push hl
-        push ix
-        pop hl
-        call copycell
-        pop hl
-        pop de
-        pop bc
-        pop af
-        ret
-h_char: push af                 ; HL = the colour cell of the lower half, BC = 32
-        push bc
-        push de
-        push hl
-        call copycell
-        pop hl
-        push hl
-        ld bc,0xFFE0
-        add hl,bc
-        call copycell
-        pop hl
-        pop de
-        pop bc
-        pop af
-        and a
-        sbc hl,bc
-        ret
-; HL = a colour cell of the game's screen: the cell to bank 7
-copycell: ld bc,0x243B
-        ld a,7
-        out (c),a
-        inc b
-        in a,(c)
-        and 3
-        ld (.sp + 3),a
-        nextreg 7,3
-        nextreg 0x56,SHADOW_PAGE
-        ld d,h
-        ld e,l
-        set 7,d
-        ld a,(hl)
-        ld (de),a
-        ld a,h
-        add a,a
-        add a,a
-        add a,a
-        and 0x5B
-        ld h,a
-        ld d,a
-        set 7,d
-        ld b,8
-.b:     ld a,(hl)
-        ld (de),a
-        inc h
-        inc d
-        djnz .b
-        nextreg 0x56,0
-.sp:    nextreg 7,0
-        ret
-code_end:
-
-; ------------------------------------------------------------- variables
-v_lp:   dw list_top             ; the list's last event
-v_sp:   dw 0
-v_spd:  db 0
-v_line: dw 0
-v_el:   dw 0
-v_goal: dw 0
-v_scan: dw 0
-v_debt: dw 0
-v_back: db 0                    ; the Layer 2 picture not shown
-v_prev: db 0
-v_tc:   dw 0
-v_tpp:  dw 0
-v_tp0:  dw TPREV                ; ends of the two pictures' lists
-v_tp1:  dw TPREV
-v_sd:   dw 0
-v_seenp: dw 0
-v_new:  dw 0
-v_gone: dw 0
-v_drawn: db 0                   ; this pass changed the back picture (keep the order: h_pass)
-v_drawn2: db 0
-v_full: db 1
-v_room: db 1
-v_shown: db 0                   ; 0 the game's screen, 1 bank 7 and Layer 2
-v_ff:   dw 0                    ; cells outside the room
-v_miss: dw 0
-v_ntick: db 32
-r_ev:   dw 0
-r_last: dw 0
-r_cols: dw 0
-r_kind: db 0
-r_first: db 0
-        ALIGN 32
-work:   ds 16,0
-regblock: ds 20,0
-        ds 160,0
-hstack:
-        ALIGN 256
-        ds 64,0                 ; an interrupt on the list's stack
-list_low EQU $ & 0xFF00
-        ds 0x3D00 - $,0
-list_top:
-        ds 0x300,0              ; the ROM's character set, put there by the engine
-page_end:
-        ASSERT list_low + 8 * 512 <= list_top
-        ASSERT SDIRTY + 2 * ((list_top - list_low) / 8) + 32 <= 0xE000   ; not-address: the page's end
+page2_end:
+        ASSERT page2_end <= 0x6000      ; not-address: the page's end
 
 ; ------------------------------------------------------------- setup (stub bank, 0xD000)
 WIN5    EQU 0xA000              ; not-address: slot 5 as a window
@@ -1676,4 +1920,5 @@ setup:  ld a,L2_BANK0 * 2
 setup_end:
 
         SAVEBIN "ttd_page.bin",page,page_end-page
+        SAVEBIN "ttd_code2.bin",page2,page2_end-page2
         SAVEBIN "ttd_setup.bin",setup,setup_end-setup

@@ -30,21 +30,35 @@
    "addr": "0xB41B",
    "bytes": "e638b0b112e1",
    "mask": "ffffffffffff",
-   "note": "end of a cell whose paper is taken from the cell below: AND 56 / OR B / OR C / LD (DE),A / POP HL. Patched: JP h_take"
+   "note": "a cell whose paper is taken from the cell below: AND 56 / OR B / OR C, then on to the store. Read by the checks only"
   },
   {
    "name": "local.cell.put",
    "addr": "0xB41F",
    "bytes": "12e1dd7e01fe",
    "mask": "ffffffffffff",
-   "note": "end of a cell with a paper of its own: LD (DE),A / POP HL / LD A,(IX+1). Patched: JP h_put, which goes back to the CP 255"
+   "note": "every cell's store: LD (DE),A / POP HL / LD A,(IX+1). Not patched: the game reads 0xB41E-0xB422 as the window of room 0"
   },
   {
    "name": "local.cell.next",
    "addr": "0xB424",
    "bytes": "feffca52b5e67f",
    "mask": "ffffffffffffff",
-   "note": "CP 255 / JP Z: where both cell hooks go back to"
+   "note": "after each cell: CP 255 / JP Z,the picture's end. Patched: JP h_cell (the cell noted in the pass's list), which does both"
+  },
+  {
+   "name": "local.cell.step",
+   "addr": "0xB429",
+   "bytes": "e67fd621ca3cb4",
+   "mask": "ffffffffffffff",
+   "note": "the step to the next cell: where h_cell goes back to"
+  },
+  {
+   "name": "local.picture.end",
+   "addr": "0xB552",
+   "bytes": "af32de852ae985",
+   "mask": "ffffffffffffff",
+   "note": "the end of a picture: h_cell's other way back"
   },
   {
    "name": "local.colours.run",
@@ -150,6 +164,72 @@
    "kind": "value",
    "value": "0x85BC",
    "note": "address of the level's object list"
+  },
+  {
+   "name": "local.colours.seven",
+   "addr": "0xD14D",
+   "bytes": "0607c5210058",
+   "mask": "ffffffffffff",
+   "note": "LD B,7: the colours run on for 7 rounds, then the maps are cleared (called from 0x8F09)"
+  },
+  {
+   "name": "local.colours.long",
+   "addr": "0xD149",
+   "bytes": "06151802",
+   "mask": "ffffffff",
+   "note": "LD B,21: ... for 21 rounds (0xD207)"
+  },
+  {
+   "name": "local.room.start",
+   "addr": "0xD27F",
+   "bytes": "cd41d2dde5cd83d1",
+   "mask": "ffffffffffffffff",
+   "note": "a room change: the room's window, both maps emptied, the cells outside marked"
+  },
+  {
+   "name": "local.text.time",
+   "addr": "0xB851",
+   "bytes": "06203ec7dd2131b8",
+   "mask": "ffffffffffffffff",
+   "note": "prints YOUR TIME IS UP in the panel"
+  },
+  {
+   "name": "local.text.home",
+   "addr": "0xB86D",
+   "bytes": "060f3e44dd215eb8",
+   "mask": "ffffffffffffffff",
+   "note": "prints HOME SWEET HOME over the picture"
+  },
+  {
+   "name": "local.text.score",
+   "addr": "0xBA0C",
+   "bytes": "fd21e5b921c05a",
+   "mask": "ffffffffffffff",
+   "note": "prints the score line in the panel"
+  },
+  {
+   "name": "local.var.colour",
+   "kind": "value",
+   "value": "0x85DE",
+   "note": "one colour for all cells of the picture, 0: each cell has its own byte"
+  },
+  {
+   "name": "local.var.windows",
+   "kind": "value",
+   "value": "0x85C8",
+   "note": "address of the level's room windows, 5 bytes a room: layers, left, right, top, bottom"
+  },
+  {
+   "name": "local.var.berk",
+   "kind": "value",
+   "value": "0x85C0",
+   "note": "address of Berk's record (its byte 0: the room)"
+  },
+  {
+   "name": "local.var.drutt",
+   "kind": "value",
+   "value": "0x85C2",
+   "note": "address of Drutt's record"
   }
  ]
 }
