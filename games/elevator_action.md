@@ -111,7 +111,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Not understood: none. Not reached: stairs upwards and the hits only by forced states; a lamp shot down on a spy; high score entry.
 - Biggest risk: the time of hook 3 against waits as short as 0.05 frame, with the music in the copy.
 - Design asks: effects, outlines, colour differs, colour none, items
-- Pace start: 20-30:0
+- Pace start: 250-290:0
 - Pace keys: O, P, Q, A, SYM
 - Pace pass: 0xAD45
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
