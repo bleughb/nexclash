@@ -70,15 +70,14 @@ Moving figures: yes (preview.png: the player fighter, enemy fighters and a panth
 - Blitter evaluation: used: pattern uploads by sprite DMA, 128 bytes a move, only when a pose is not in the cache: 9,295 in the whole recording, 0.6 a copy, worst 20 (2,560 bytes); the attributes go through the Copper.
 - Checked over the whole recording (96,570 frames), the default build, and Clean scenery just before the black-screen fix: 42,497 figures, 14,472 copies, 4,320 scroll steps, 74 places, 1 blackout; 3206 pictures equal to the pixel, 4,394 views of the option as the sheet; 18,866 sprite lists, at most 27 sprites; no difference in registers, R, memory or speed.
 - Pace: 0xB779 a figure 529 T; 0xB6AE a copy 3,798 T with its list, worst 12,379; the composer pays them back (7,950 T a rectangle); a scroll step 8,100 T early, worst 64,826 late (its HALT); in all 1.1 % ahead on the simulator (no wait states), 0.6 % ahead on JNext, game state equal at 400 of 400 updates.
-- Pace start: 300-311:CAPS+6; 400-411:ENTER
+- Pace start: 300-303:CAPS+6; 350-355:ENTER
 - Pace keys: A
 - Pace pass: 0x69F4
-- Default 1: met by design: all 95 pictures, every object, through the one call.
-- Default 2: scenery, score, text on the ULA. The hiding cells (ink = paper) are laid again over the sprites: Layer 2 priority colours, black, bright blue, white, bright yellow, in a ring of
-  columns that scrolls with the game's own copy; places without such cells need nothing.
-- Default 3: the game's own order: layer 0, 1, 2, then the table's order; the hiding cells in front.
-- Default 4: one fixed colour per figure, chosen by object and kind, never read from the screen.
-- Default 5: figures leave the screen when the original's do (list below); at the menu none is on show.
+- Default 1: met: all 95 pictures, every object, go through the one call 0xB779 that the build hooks.
+- Default 2: met: scenery, score and text stay on the ULA, no attribute is written (visible cells unlike the original: 0). The hiding cells (ink = paper) lie over the sprites as Layer 2 priority colours, black, bright blue, white, bright yellow, in a ring of 32 columns that scrolls with the game's own copy.
+- Default 3: met: the game's own order, layer 0, 1, 2, then the table's order; every sprite pixel equals the figures composed in that order (3206 pictures); the hiding cells in front.
+- Default 4: met: one fixed colour a figure, chosen by object and opponent's kind, never read from the screen; the model check holds each figure's palette offset too.
+- Default 5: met: figures leave the screen exactly when the original's do (table and Hide lines below).
 - Clean scenery: possible: a map of tile columns that scrolls by whole cells, dark lines on coloured paper; Layer 2 ring (the same ring as the hiding cells), two 8K data pages of its own bank,
   hooks 0x69D5, 0xC201, 0xC23D, 0xC2C3, 0xC575, 0xC31D, 0xC5D3, 0xB6AE. All 11 maps have a colour sheet corrected by hand; the owner has seen it running: "ok, i had concerns - new one looks great"
   (2026-12-23). Off by default; the default loads none of its data.
@@ -132,17 +131,21 @@ Measured on the whole recording, from the address to the last frame that shows a
 - [local: this game's drawer masks whole screen bytes, so the rim moves with x] failed: comparing a figure's rim with the original pixel by pixel: the rim depends on the bit position inside the byte.
 
 ## Friction
-- reuse: [none: nothing at survey]
-- retries: [none: nothing at survey]
-- environment: [none: nothing at survey]
-- hand-rolled: [none: nothing at survey]
-- scratch: [none: nothing at survey]
+- reuse: [none: the shared library had what was needed] the Layer 2 ring and its R and speed macros came from the shared library; Terramex gave the shape of the module, 128K boot check and options.
+- retries: [kb lesson.hook-variables-in-the-alternate-rom-are-lost: found last] the time account was tuned three times against JNext before its variables were found to be lost in the alternate ROM.
+- environment: [local: a film of a held key in one emulator] a key pressed anew each frame loses presses in an emulator film; hold it from a saved state.
+- hand-rolled: [local: the first game here whose sprite list the Copper writes] a model of the Copper (line, list, NR 0x7F) inside the verifier; the divergence check does not run 128K games.
+- scratch: [local: a person's judgement of this game's drawings] one look at every body picture for the gaps (GAPS); no rule finds them.
 
 ## Technique use
-- [none: survey only, no card or probe used]
+- patch.scratch-redirect: used (the ROM is the scratch place)
+- patch.display-atomic-switch: used (one burst, here by the Copper)
+- optimise.pattern-cache: used (128 slots, two marks a slot)
+- patch.tail-restore: used (own routine for a 128K game)
+- detect.behind-scenery: used (ink = paper cells)
 
 ## Lesson use
-- [none: no shared lesson read beyond the ones the survey prints]
+- lesson.tail-place-needs-no-reader-either: no help: read only after the same fault was found here
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
