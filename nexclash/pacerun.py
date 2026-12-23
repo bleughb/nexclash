@@ -163,7 +163,7 @@ def original_sim(z80, allow128=False):
     return from_snapshot(Simulator, snap), snap
 
 
-def converted_sim(nex, pc):
+def converted_sim(nex, pc, tail=True):
     """The .nex booted by the Next model to the game's PC (the start-up tail first), every Z80N instruction installed."""
     from . import nextboot, z80n
     made, base = [], nextboot._rw_simulator
@@ -178,14 +178,45 @@ def converted_sim(nex, pc):
         return Kept
     nextboot._rw_simulator = capture
     try:
-        st = nextboot.boot(nex, pc, sysrom=nextboot.system_rom3()[0], nexload=True, after=nextboot._tail_addr(nex))
+        st = nextboot.boot(nex, pc, sysrom=nextboot.system_rom3()[0], nexload=True, after=nextboot._tail_addr(nex) if tail else None)
     finally:
         nextboot._rw_simulator = base
     sim = made[-1]
     keep = (sim.after_ED[0x91], sim.after_ED[0x92])            # boot()'s NEXTREG: MMU and paging
     z80n.install(sim, None, strict=False)
     sim.after_ED[0x91], sim.after_ED[0x92] = keep
+    watch_rom(sim, st)
     return sim, st
+
+
+ROM_WRITES = 200             # lost writes kept a run
+
+
+def watch_rom(sim, st):
+    """Note every write of a hook that a ROM swallows: st['rom_writes'] {(PC, address): (value, the byte that stays)}, the first at each.
+    A hook in the alternate ROM that keeps a variable beside itself never changes it on the machine; a verifier whose area is RAM
+    passes it (Fist II: R, a speed and the time account wrong). A write of the byte that is there already changes nothing, what the
+    game's own code writes there is the original's, and below 0x2000 only the build's own bytes count: a hook that does the game's drawing also
+    does its writes through a null pointer (Bubble Bobble, 0x0002-0x0015)."""
+    own, hook, R, mem, got = game_page(st), default_hook_code(), sim.registers, sim.memory, {}
+    mine = lambda a: a >= 0x2000 or hook(a, st)                # noqa: E731
+
+    def lost(a, v):
+        pc = R[24]
+        if len(got) < ROM_WRITES and (pc, a) not in got and (hook(pc, st) if pc < 0x4000 else not own(pc)) and mine(a) and mem[a] != v:
+            got[(pc, a)] = (v, mem[a])
+    st['rom_writes'], st['on_lost'] = got, lost
+    return got
+
+
+def rom_writes_text(got):
+    """One line for watch_rom()'s notes, None for none."""
+    if not got:
+        return None
+    at = sorted({a for _, a in got})
+    (pc, a), (v, was) = sorted(got.items())[0]
+    return ('a hook writes into ROM, the write is lost on the machine: %d address(es) from 0x%04X to 0x%04X, first by the hook code at 0x%04X: 0x%02X to '
+            '0x%04X, which stays 0x%02X (keep a hook\'s variables in RAM: a page of its own or the game\'s free bytes)' % (len(at), at[0], at[-1], pc, v, a, was))
 
 
 def schedule(start, keys, warm):

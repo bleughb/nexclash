@@ -315,6 +315,7 @@ class Machine:
     resumable at a pass, saved and restored."""
 
     def __init__(self, sim, st, phase, sched, hook_code=None):
+        self.lost = (st or {}).get('rom_writes')      # writes of hooks that a ROM swallowed (pacerun.watch_rom)
         self.sim, self.st, self.R, self.mem, self.ops = sim, st, sim.registers, sim.memory, sim.opcodes
         self.nr = st['nr'] if st is not None else {}
         self.hook_code = hook_code
@@ -982,6 +983,9 @@ def check(om, cm, at, frames, ranges=(), spare=None, progress=None, root_notes=8
         resync(om, cm, own)
     paced()
     d = {'pass': res['passes'], 'frame': om.frame, 'frame_build': cm.frame}
+    lost = pacerun.rom_writes_text(cm.lost)
+    if lost:
+        res['divergences'].append(dict(d, cls=FAULT, why=lost))
     if r_free and res['r_read'] is not None:
         res['divergences'].append(dict(d, cls=UNKNOWN, why='R was left out as never read, and the game\'s code at 0x%04X read it' % res['r_read']))
     watched(d)
@@ -1295,6 +1299,13 @@ def selfcheck():
                 bad.append('divergence selfcheck, %d reads kept: %s, want %s with "%s" (%s)' % (most, res['verdict'], want, word, [d['why'] for d in res['divergences']][:2]))
     finally:
         READS_MAX = full
+    # a hook's write that the ROM swallows is a fault even when every pass agrees; none of them is none
+    for got, want in (({(0x2802, 0x2810): (0x5A, 0)}, 'FAULT'), ({}, 'PASS')):
+        ms = _pair()
+        ms[1].lost = got
+        res = check(ms[0], ms[1], 0x8000, 12, spare=ms[2])
+        if res['verdict'] != want or bool(got) != ('writes into ROM' in str([d['why'] for d in res['divergences']])):
+            bad.append('divergence selfcheck, a hook\'s write into ROM %r: %s, want %s' % (got, res['verdict'], want))
     # the window starts at the first pass: a start longer than the window is still compared (a fault is found); no pass at all
     # is not measured, never PASS
     for name, kw, at, first, want in (('late first pass', {}, 0x8000, 40, 'PASS'),
