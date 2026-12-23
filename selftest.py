@@ -3445,6 +3445,11 @@ def _plain_from_decisions(bd):
             neg, why3 = run(z, bc._an_from_decisions(old))
             if neg[0] is not None and 0x5B00 <= neg[0] < 0x5C00:
                 bad.append('rebuild from decisions without plain facts (%s): tail at 0x%04X: %r' % (case, neg[0], why3))
+            # 60 bytes of dead stack below SP 0xA2F9: the tail goes there, not on bytes this play merely never touched
+            write_snapshot(z, ram, ['PC=32768', 'SP=41721'], [])
+            got, why = run(z, dict(an, stack_low_water=41661, plain_facts={}))
+            if got[::2] != (None, '_PlainCompact') or '0xA2BD (dead stack)' not in why or ('kept' in why) != (case == 'keep'):
+                bad.append('build.plain (%s): untouched bytes taken before the dead stack: %r %r' % (case, got, why))
     return bad
 
 
