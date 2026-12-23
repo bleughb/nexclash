@@ -65,7 +65,7 @@ PLOT, ARROW, BOX = S('plotter.entry'), S('local.arrow.plotter'), S('local.box.pa
 JP = {S('local.plot.store'): 'e_plot', ARROW: 'e_arrow', BOX: 'e_box', S('local.map.copy'): 'e_attr', S('local.pass.controls'): 'e_pass',
       S('local.switch.colour'): 'e_switch', S('local.item.colour'): 'e_item', S('local.fill.entry'): 'e_fill',
       S('local.sign.entry'): 'e_sign', S('local.cycle.entry'): 'e_cycle', S('local.walls.flash'): 'e_walls',
-      S('local.print.entry'): 'e_print'}
+      S('local.print.entry'): 'e_print', S('local.over.entry'): 'e_over'}
 WIPES = (S('local.wipe.top'),)            # the window's emptier: all its callers come by here
 READS = {S('local.read.left'): 'e_rd0', S('local.read.even_left'): 'e_rd0', S('local.read.middle'): 'e_rd1',
          S('local.read.only_middle'): 'e_rd1', S('local.read.even_right'): 'e_rd1', S('local.read.right'): 'e_rd2',
@@ -533,7 +533,7 @@ class Figures:
 
 T_NAMES = {S(n): n for n in T.sites}
 STOPS = {S('local.pass.controls'): S('local.pass.on'), S('local.switch.colour'): S('local.switch.on'), S('local.item.colour'): S('local.item.on'),
-         S('local.walls.flash'): S('local.walls.on')}
+         S('local.walls.flash'): S('local.walls.on'), S('local.over.entry'): S('local.over.on')}
 
 
 class Pair:
@@ -615,7 +615,6 @@ class Pair:
         c['lines tried'] += 1
         m.start = float((c['lines tried'] * 37 % 312 if line is None else line) * 224)
         nm.wrote, nm.events, was, ups = [], [], [list(a) for a in nm.attrs], nm.c['upload into a shown pattern!']
-        fresh = m.own[V_FRESH]
         fl = m.run(ram, R, stop, end)
         a, b, mo, mb = so.registers, m.sim.registers, bytearray(so.memory), m.mem
         ma = mo[:]
@@ -640,7 +639,7 @@ class Pair:
         if name not in ('local.walls.flash',):
             fl += self.shadow()
         if pc in WIPES:
-            if not fresh and any(m.colours[i] != now[i] for i in WINDOW):
+            if any(m.colours[i] != now[i] for i in WINDOW):
                 fl.append('the sprites go, but the colours under them are not the original\'s')
             fl += self.beam(so, ram, R, was)
         # sprites
@@ -897,7 +896,19 @@ def unit_tests(patch, states):
             fl = _case(pair, base, w, {4: 0, 5: 7, 6: 0x40, 7: 0x21}, fresh=None)
             if pair.m.sprites():
                 fl.append('sprites left on the empty window')
-            ok('a third emptied under a crowd', speed(fl))
+            ok('the window emptied under a crowd', speed(fl))
+    for n in range(4):                                                  # game over: the window painted by the game itself, then emptied
+        pair = Pair(patch, peek)
+        k = (100, 90, *next(q for q, v in sorted(pair.f.pics.items()) if v[1]))
+        fl = _case(pair, base, PLOT, {0: 0}, *_draw_at(peek, k, S('local.main.loop')), fresh=0)
+        fl += _case(pair, base, S('local.over.entry'), {0: n, 1: 0x45 * n & 255, 15: 31 * n}, fresh=None)
+        paint = bytearray(pair.after)
+        for i in WINDOW:
+            paint[ATTR - RAM + i] = 6
+        pair.after, pair.last = bytes(paint), bytes(paint[ATTR - RAM:ATTR_END - RAM])
+        pair.m.colours = bytes(6 if i in set(WINDOW) else v for i, v in enumerate(pair.m.colours))
+        fl += _case(pair, base, WIPES[0], {4: 0, 5: 7, 6: 0x40, 7: 0x21}, fresh=None)
+        ok('game over: the painted window emptied', fl + (['sprites left'] if pair.m.sprites() else []))
     cell = {6: 0x59, 7: 0x45}                                           # not-address: a cell of the window
     corner = {S('local.plot.x'): 2, S('local.plot.x') + 1: 3, S('local.plot.height'): 6, S('local.plot.graphic'): 0x43, S('local.plot.graphic') + 1: 0x48}
     small = (('local.switch.colour', cell, {}, (0x1234, 0)), ('local.item.colour', {**cell, 0: 0x43}, {}, (0x1234, 0)),
@@ -982,6 +993,7 @@ NEGATIVES = {
     'the colour boxes on the screen, not in the shadow': _byte('p_box.shad', b'\0\0'),
     'the logic reads the screen\'s colours': _byte('e_rdhl', b'\0\0', 4, 'rom'),
     'an outline two pixels thick': _thick,
+    'the room\'s colours back at game over': _byte('e_over', b'\0\0\0', 7, 'rom'),
 }
 
 

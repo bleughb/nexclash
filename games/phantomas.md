@@ -49,7 +49,7 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
   - 0xD1F2 (21 00 58): the colours to the second map. Only after the window was emptied are they taken from the screen; else from the shadow, which holds what the original has on its screen, figures' boxes included (0x6E72, 0xBB3D and 0xFBED call it with figures on show).
   - 0xD279 (CD 8E D2): the window is about to be emptied: the figures' colours to the screen, the sprites off.
   - 0xAECB (DD 21 3D): once a pass, behind the room's scene: an erased figure that no draw followed goes.
-  - Colours the game changes, to the shadow too: 0xCE73, 0xCE9B, 0xBF4C, 0xB6FD, 0xB84A, 0xFCA2, and 0xD852, the character printer (doors and texts printed in a room). 0xB07C needs none: nothing reads the colours between it and the next room.
+  - Colours the game changes, to the shadow too: 0xCE73, 0xCE9B, 0xBF4C, 0xB6FD, 0xB84A, 0xFCA2, and 0xD852, the character printer (doors and texts printed in a room). 0xB07C (game over) only marks the shadow old.
   - 0xAFA5: the Kempston port 0xDF becomes 0x1F, the same joystick (0xDF is the SpecDrum on a Next).
 - Default 1: met: player, walkers, birds, clouds and platforms that move, rocket, helicopter, hand and flash: every caller of 0xD0C1 but the life bar and the start tower, which never moves; the arrows of 0xB45C.
 - Default 2: met: rooms, frame, life bar, text and the wall switches stay on the ULA.
@@ -92,7 +92,7 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - Event lost life: no lives; the life bar shrinks, figures stay.
 - Ways a figure ends: (1) drawn over by its next picture, every pass; (2) the window emptied (0xD274, all 19 callers by 0xD279): room change, game over, abort, scene change; (3) the game's sweep of the objects (0xCD6C) before a room, the helicopter and the rocket: at once; (4) the player alone taken off for a scene: into the helicopter (0xBB40, 0xBC0C), the rolling ground (0xBCB9), the rocket (0x6E6A), from the moon (0x6EEC): he goes at his erase or, where the scene is not in the hooks' list, at the next erase of another figure (h_alone); (5) no draw follows in the pass: at 0xAECB.
 - Drawn over a figure: no text, no curtain, over the whole recording (under a figure only the thing he takes and the switch he presses change). The end text after the last scene is not reached.
-- Event game over: figures stay while the window flashes (0xB046-0xB06D), then are wiped with it.
+- Event game over: figures stay while the window flashes (0xB046, all four causes), then are wiped with it, in its last yellow: 0xB046 (06 30 3E) is hooked to say that the shadow is old.
 - Event second game: from the menu.
 - Event pause: ENTER during play (0xB02D): the game stands until another key; figures stay, nothing is drawn.
 - Event box: none.

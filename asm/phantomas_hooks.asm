@@ -12,6 +12,7 @@
 ; - e_attr, e_cycle, e_print, e_fill, e_walls, e_sign, e_switch, e_item: the game's own colour changes go to the shadow too;
 ; - e_wipe (the emptier of the window begins: room change, scene, game over, menu): the figures' colours go to the screen and the
 ;   sprites go off, before the first line is cleared. What stands there then is the original's own picture, which the game wipes;
+; - e_over (game over begins): the shadow's colours are not the window's any more;
 ; - e_pass (once a pass): an erased figure that no draw followed goes.
 ; Entries in the alt ROM image; the work, the lists, the shadow and a stack in a page of its own at slot 0. That page holds
 ; the ROM's interrupt code as well (0x0000-0x03B7), so interrupts may stay on while it is there.
@@ -108,6 +109,7 @@ D_RDHL  EQU 112           ; not-address
 D_SIGN  EQU 114         ; not-address
 D_SWITCH EQU 113        ; not-address
 D_ITEM  EQU 115         ; not-address
+D_OVER  EQU 116         ; not-address
 ; the original's times in 1/16 lines, less what the hook spends outside its window
 T_TIMED EQU 64          ; not-address: a timed draw against the table: the hook's own way in and out and the box painter
 T_SMALL EQU 75          ; not-address: a pass's small hooks (the colour reads, this one), made up for by the next draw
@@ -158,6 +160,18 @@ x_aback:
 
 e_box:  PAGE_IN
         jp p_box
+
+; the power is gone: the game paints the whole window, in turns and at last yellow, with its own code: the shadow is old from here on
+e_over: push af
+        PAGE_IN
+        ld a,1
+        ld (V_FRESH),a
+        PAGE_OUT
+        RSTEP D_OVER
+        pop af
+        ld b,0x30
+        ld a,7
+        jp SITE_LOCAL_OVER_ON
 
 e_pass: ld ix,SITE_LOCAL_CONTROLS
         PAGE_IN

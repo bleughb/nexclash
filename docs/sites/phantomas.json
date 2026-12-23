@@ -250,6 +250,20 @@
    "note": "the piece of wall that flashes: SBC HL,DE / LD B,0x40, before its loop; patched: JP e_walls"
   },
   {
+   "name": "local.over.entry",
+   "addr": "0xB046",
+   "bytes": "06303e07",
+   "mask": "ffffffff",
+   "note": "the power is gone, all four causes jump here: LD B,0x30 / LD A,7; patched: JP e_over"
+  },
+  {
+   "name": "local.over.on",
+   "addr": "0xB04A",
+   "bytes": "3273b0",
+   "mask": "ffffff",
+   "note": "where the hook goes on; the loop head is behind it"
+  },
+  {
    "name": "local.walls.on",
    "addr": "0xFCA6",
    "bytes": "78e5c5060677",
