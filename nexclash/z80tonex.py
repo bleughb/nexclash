@@ -423,14 +423,19 @@ def rom_start(snap, pc=None, sp=None, read=None):
 
 
 ROM3_KEYS = 0x386E, b'\xC3\xBF\x02'     # not-address: where NextZXOS's interrupt routine calls (0x004A), and the JP 0x02BF its ROM has there
-PLAIN_ROM = None             # 'sinclair': the record's "plain_rom" of the game being built (buildcore), where a run showed the need and no byte does
+PLAIN_ROM = None             # 'sinclair', '128' (both of the 128K's ROMs): the record's "plain_rom" of the game being built (buildcore), where a run showed the need and no byte does
 
 
 def plain_patch(snap, tail=None, keep_printer_buffer=False):
     """The patch a plain build of this snapshot gets when none is given: Sinclair's ROM as its own where the start hangs on it (rom_start()) or
-    the game's record says so (PLAIN_ROM), else None. convert() and nextboot.check() ask it alike."""
-    if PLAIN_ROM not in (None, 'sinclair'):
-        raise ValueError('the record\'s plain_rom is %r, not sinclair' % PLAIN_ROM)
+    the game's record says so (PLAIN_ROM; '128': both of the 128K's ROMs), else None. convert() and nextboot.check() ask it alike."""
+    if PLAIN_ROM not in (None, 'sinclair', '128'):
+        raise ValueError('the record\'s plain_rom is %r, not sinclair or 128' % PLAIN_ROM)
+    if PLAIN_ROM == '128':
+        from .tailplace import Plain128
+        patch = Plain128(keep_printer_buffer)
+        patch.tail_addr = tail
+        return patch
     if not rom_start(snap)[0] and PLAIN_ROM is None:
         return None
     from .tailplace import PlainAltrom

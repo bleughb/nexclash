@@ -2355,9 +2355,9 @@ def tools_check(src, ci=False):
           'palette_check: %d palettes, %d warn (report only)%s' % (
               'OK' if not mbad else 'FAIL', seen, len(off), '' if not mbad else ' (%s)' % str(mbad)[:200]))
     cbad += len(mbad)
-    rbad = [(n, i) for n, good, i in rom_data_check() if not good]
+    rbad = [(n, i) for n, good, i in rom_data_check() + rom0_check() if not good]
     print('%-4s tools: rom paths - a ROM byte the build holds differently and the game reads as data fails; the IM 2 vector, a replaced '
-          'instruction and rom_paths_known pass%s' % ('OK' if not rbad else 'FAIL', '' if not rbad else ' (%s)' % str(rbad)[:400]))
+          'instruction and rom_paths_known pass; a game that runs the 128K\'s ROM 0 needs a build that brings it%s' % ('OK' if not rbad else 'FAIL', '' if not rbad else ' (%s)' % str(rbad)[:400]))
     cbad += len(rbad)
     rec = R.load('chuckie_egg')
     work = tempfile.mkdtemp(prefix='nexclash_tools_')
@@ -2807,6 +2807,41 @@ def keypad_check():
             out.append(('rom paths: negative - game code (PC 0x8000) reading keypad byte 0x%04X as data, the Next\'s '
                         'differing: MISMATCH' % a, bool(faults.get('k.rzx')) and any('MISMATCH' in x for x in lines),
                         lines[:2]))
+    return out
+
+
+def rom0_check():
+    """A game that runs the 128K's ROM 0 needs a build that brings it (no game data: one synthetic frame, 0x0018 run with ROM 0 selected): a plain
+    build and an alt ROM build with another program there -> MISMATCH; image 0 holding the 128K's ROM 0, only a read of it, or the same address
+    run in ROM 1 -> no fault. -> [(name, ok, info)]"""
+    from types import SimpleNamespace
+    from unittest import mock
+    from skoolkit import ROM128, read_bin_file
+    from nexclash import nextboot as nb, simrun, z80tonex as zt
+    rom0, rom1 = list(read_bin_file(ROM128[0], 16384)), list(read_bin_file(ROM128[1], 16384))
+    other = [0] * 16384
+
+    class Mem(list):
+        o7ffd = 0
+    out = []
+    for what, image0, sel, pc, want in (
+            ('a plain build', None, 0, 0x0018, True), ('another program in image 0', other, 0, 0x0018, True),
+            ('the 128K\'s ROM 0 in image 0', rom0, 0, 0x0018, False), ('a plain build, the byte only read', None, 0, 0x8000, False),
+            ('a plain build, ROM 1 selected', None, 0x10, 0x0018, False)):
+        st = dict(nr={0x8C: 0x80 if image0 else 0}, mmu=[255] * 8, p1ffd=4, alt=[bytearray(image0 or other), bytearray(rom1)], mem=rom1 + [0] * 49152)
+
+        def replay(path, hooks, stop=None, keep_snapshots=False, sel=sel, pc=pc):
+            mem = Mem((rom1 if sel else rom0) + [0] * 49152)
+            mem.o7ffd = sel
+            hooks.on_sim(SimpleNamespace(memory=mem))
+            hooks.on_frame(1)
+            hooks.on_read(0x0018, pc, mem)
+            return 1
+        with mock.patch.object(nb, 'tail_of', return_value=(0x8000, 0x5B00, 20)), mock.patch.object(nb, 'boot', return_value=st), \
+                mock.patch.object(simrun, 'rzx_frames', return_value=(1, 1)), mock.patch.object(simrun, 'play_rzx', replay):
+            kind, lines, faults, cover = nb.rom_paths(['k.nex'], ['k.rzx'], sysrom=bytes(zt.rom48()))['k.nex']
+        named = any("runs the 128K's ROM 0 (1 addresses, first 0x0018)" in x and 'MISMATCH' in x for x in lines)
+        out.append(('rom paths: %s: %s' % (what, 'the ROM 0 fault' if want else 'no ROM 0 fault'), named == want and (not want or bool(faults.get('k.rzx'))), lines[:3]))
     return out
 
 
