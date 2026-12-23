@@ -22,8 +22,6 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 - observed: 0xF8DD is no plotter: a call-through (LD BC,0xF8E3; PUSH BC; PUSH HL; RET), used as LD HL,routine / CALL 0xF8DD. Read the HL load to see what is drawn.
 - observed: 0xE700: masked figure plotter, 24x24: copies the picture at (0x5C7B) to 0xE34E, shifts it, then blits 24 rows x 4 bytes to the screen (data IX+0, mask IX+96). HL=0xE700 is loaded at 0x885E 0xA96A 0xAEC8 0xD3A4.
 - observed: 0xE931: second masked figure plotter, 16x16 (2 char rows, mask IX+16, blit loop to 0xE9A7, store at 0xE99B); HL=0xE931 loaded at 0xCB09.
-- observed: 0xE783 copies 4096 bytes to 0x9500 and 0xE78D copies 0x9500 back to 0x4000 (top two thirds restore); HL=0xE78D loaded at 0xB240. 0xE7EE copies 0x280 bytes 0xE44E to attributes 0x5800 (0xB249); 0xE7E0 area saves them.
-- observed: Start keys (simulator, from the run's snapshot, which is at the instructions menu): SPACE at 'PRESS SPACE TO PLAY GAME', then after the title 'PUSH FIRE TO START' SPACE (also ENTER Q A Z M 0; Kempston fire did not start). In play: O left, P right, A moved the player up, Z/X/SPACE use one of the x99 counter.
 - observed: Pacing: IM 1, 8221 interrupts accepted in 8293 frames, 2 handlers not returned before the next; snapshot taken with DI. 7FFD is written by OUT (C),L at 0x9549 and 0x9555 (seen in the handler trace) although the run is 48K.
 - observed: 0xE700 and 0xE931 do not only draw: they take the clean picture from the copy at 0x9500 (0xE749 LD DE,0x5500 added to the screen address), put the figure in through its mask and write the whole box, 32 x 24 or 16 x 8, to the screen. The border of the box rubs out the last position.
 
@@ -56,8 +54,12 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 - Default 4: met: one fixed colour per figure type from a table in the build: player dark white, bees bright yellow, birds bright cyan, snakes bright green, penguins bright white, monkeys bright magenta, bodies black as in the pictures; objects the ink the game gives them, bright. Chosen once in the asm's palette; outline 1 pixel, four neighbours, black. Provisional.
 - Default 5: figures stay as long as the original shows them: beside a bubble, during the sky's colour flash, when the player is hit. They go when the play area is cleared (0xAAD5: new room, title of a branch, end messages, game over) and as the clean room is copied back (0xE793: after a pick-up, a filled basket, a tree that is gone), the top third first, then the rest; each comes back at its next draw.
 - Hide 0xAAD5: the original keeps its figures +1 frames (random keys)
-- Hide 0xE793: the original keeps its figures +0 frames (single frames on an emulator, a forced pick-up): the copy takes 1.2 frames and wipes the top third first, so the hook copies in two parts and takes each part's sprites off after it. The first design hid all at 0xB240, 2 frames too early for a figure at the bottom
-- Hide 0xAF5D: the original keeps its figures +55 frames (random keys): only the part under the bubble goes, at once; the rest stays for the whole wait
+- Hide 0xE793: the original keeps its figures +1 frames (random keys): the copy itself takes 1.2 frames, the top third first; the hook copies in two parts and takes each part's sprites off after it
+- Hide 0xACE1: the original keeps its figures +0 frames (random keys): the object's cell was wiped at its turn's start
+- Hide 0xCCF0: the original keeps its figures +0 frames (random keys): the same
+- Hide 0xCD5C: the original keeps its figures +0 frames (random keys): the same
+- Hide 0xA765: the original keeps its figures +1 frames (random keys): only objects under the line of text go
+- Hide 0xAF5D: the original keeps its figures +55 frames (random keys): only the part under the bubble goes, at once
 - See-through effect: no: 0xE700 draws through a mask; the body is solid black inside, gaps outside the mask stay open
 - Player colour: dark white
 - Player figure: frame 511 by keys, 129,104-147,126: the figure walks left with O held and stands still without a key; drawn by 0xA96D, whose place the keys change
@@ -96,7 +98,7 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 - Pace start: 20-30:SPACE; 300-350:SPACE
 - Pace keys: O
 - Pace pass: 0xE700
-- Not covered: later branches (the only person's recording starts from a +3 state and cannot be replayed); the 4 open calls draw no figure and keep the original code: read at their HL load, 0xA977 runs 0xE7E1 (saves the room's colours), 0xBBA1 0xE8DD (a sound), 0xC3F7 0xE26C (scrolls a window of the screen up, buffer 0x5BE0), 0xD592 0xA57E (a bare return).
+- Not covered: a played ending and later branches (the only person's recording starts from a +3 state and cannot be replayed).
 - Design asks: effects, outlines, colour none, items
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
@@ -113,7 +115,7 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 - [local: sprites over a game that draws in colour cells] failed: the first build passed 6,000 compared frames and showed the player in front of the water he sinks into: cells with ink = paper hide the original's figure, and pixel bytes do not tell. Cost: one round. Warning sign: a colour with equal ink and paper in a room
 - [local: patterns counted against the wrong size] failed: the design planned 155 patterns of 4 bits, the sprite memory holds 128; mirrored pairs brought 136 to 72. Warning sign: a number of patterns with no memory size beside it
 - [local: this game calls the 48K ROM at fixed places all the time] failed: the plain build hung in JNext after the first key: the Next runs its own 48K ROM there. It now carries Sinclair's ROM (tailplace.PlainAltrom). Warning sign: 23 % of the time in the ROM
-- [deferred to the toolkit: a game branch may not change the look] failed: the look's item h calls the bird's black body a filled gap: its line has breaks of one pixel, so body and outside are one region, and no `- Figure mask:` line can name it. Logged
+- [local: nearly all this game's bodies are dark inside lines with breaks of one pixel] failed: the look's item h read the bird's and the player's black body, all inside the game's mask, as filled gaps; reported for the toolkit, not worked round in the picture
 - [local: a comparison of forced rooms that compared nothing] failed: 0 rounds and a pass, because the state carried the recording's running T count and every frame ended at once. Now 0 rounds fail. Warning sign: counts nobody reads
 - [local: this drawer fed an empty picture leaves other registers] failed: the divergence check found buffer, HL and R changed at every draw (797 of 872 passes). LD (BC),A at the store, BC in the ROM, keeps the figure off the screen with nothing else touched; R, A', F' go back by constants measured per hook: 0 of 872
 - [local: a room of this game forced by its number alone] failed: the original wrote over its own code; the branch's variables belong to it. Cost: small
