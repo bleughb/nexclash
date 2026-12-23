@@ -1447,6 +1447,32 @@
     }
    ]
   },
+  "eac8dcac7212fae0e453afd53c9579b6": {
+   "game": "Brian Bloodaxe (The Edge, 1985, 48K)",
+   "doc": "brian_bloodaxe.md",
+   "nex": {
+    "plain": "bcc164ffc00ed6421872988f3bcc9ab7",
+    "sprites": "11332fcd0fe530de8357ff3fc7eb17e8"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "brian_bloodaxe",
+     "game": "Brian Bloodaxe (The Edge, 1985, 48K)",
+     "doc": "brian_bloodaxe.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "bcc164ffc00ed6421872988f3bcc9ab7",
+      "sprites": "11332fcd0fe530de8357ff3fc7eb17e8"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "6e088cc665d1cdbcd32effa061ad6e8e": {
    "game": "Bruce Lee",
    "doc": "bruce_lee.md",
@@ -2797,6 +2823,34 @@
      "nex": {
       "plain": "b7f81b63c2c4597283186811c4b113ef",
       "sprites": "d4a5917b599dee26ae5d9115a4ca1c48"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "99d8cf044b5daa91704de16917d0773b": {
+   "game": "Dustin (48K)",
+   "doc": "dustin.md",
+   "nex": {
+    "plain": "1f89031b5edd36d337a4c2e5befef001",
+    "sprites": "73f3359fff55d5ffc06e02f931099d77",
+    "nooutline": "a352ae2c0016b821c0ac24eccccd7f7e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "dustin",
+     "game": "Dustin (48K)",
+     "doc": "dustin.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1f89031b5edd36d337a4c2e5befef001",
+      "sprites": "73f3359fff55d5ffc06e02f931099d77",
+      "nooutline": "a352ae2c0016b821c0ac24eccccd7f7e"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -6537,6 +6591,36 @@
       "enhanced": "04dcb98c887222a4aa3e6a334267f22f"
      },
      "grade": "machine-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "8cbc78f0b8c92f7916f0c6287f295e52": {
+   "game": "Quadrax (48K)",
+   "doc": "quadrax.md",
+   "nex": {
+    "plain": "9739e9cfd3718c323f545d0991039696",
+    "sprites": "51bfc910559de0c97b274a0af494bbdc",
+    "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+    "joystick": "4fbc1684112a5e76d140e10a8786f214"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "quadrax",
+     "game": "Quadrax (48K)",
+     "doc": "quadrax.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9739e9cfd3718c323f545d0991039696",
+      "sprites": "51bfc910559de0c97b274a0af494bbdc",
+      "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+      "joystick": "4fbc1684112a5e76d140e10a8786f214"
+     },
+     "grade": "human-played",
      "mark": "beta"
     }
    ]

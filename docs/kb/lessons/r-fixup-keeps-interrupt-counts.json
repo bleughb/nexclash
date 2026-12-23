@@ -9,6 +9,11 @@
    "text": "Absolute R sets at the exits of hooks 0xA56F and 0xA615: 56 of 77 unit cases with the game's IM 2 interrupt inside the copy failed on R against the original; a second vector that keeps the routine's count passes 77 of 77.",
    "quote": "56 of 77 unit cases with the game's interrupt inside the screen copies failed on R against the original",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/quadrax.md",
+   "text": "A hook that took the game's EI / HALT / DI held the HALT inside it: R depends on the wait and the divergence check said unknown at every pass. At a site a fixed time after the wait, interrupts off, R is exact and the check passes.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

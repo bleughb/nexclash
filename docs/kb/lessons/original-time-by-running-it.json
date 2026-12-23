@@ -28,6 +28,12 @@
    "shown_on": "simulator"
   },
   {
+   "game": "games/dustin.md",
+   "text": "The 128-line screen copy is 77,368 T counted without contention; a window padded to that ran 3.1% fast in JNext over 500 passes: the count leaves out the wait states of its screen writes.",
+   "quote": "padded to its counted 77,368 T ran 3.1% fast in the emulator",
+   "shown_on": "jnext"
+  },
+  {
    "game": "games/thrust.md",
    "text": "A scroll timed from the recording's T-states holds the 48K's waits on screen memory (160,000 T), the same code run in the simulator has none (137,000 T): a pad from one is 7 percent off on the other machine; the hook times an LDIR on the screen once and picks its table.",
    "shown_on": "jnext"
