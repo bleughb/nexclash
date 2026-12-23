@@ -140,5 +140,60 @@
    "status": "pass",
    "build": "6097f064"
   }
- ]
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "6097f0647ed60e075640f6127da52626",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 5 figure(s) the original never shows in the same place and pose (frame 411 (build frame 408): 2 open pixel(s) at (217, 154))",
+    "sprite-colours-fixed": "look item f: figure colours between the moments (no sprite figure was followed)",
+    "player-colour": "4 of 11 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 11 figure(s), never read at any moment (first frame 1011 (build frame 1007) at (35, 155): the outline has another colour in each sprite: one figure, or two side by side)",
+    "figure-holes-see-through": "look item h: the gaps of 8 of 11 figure(s), never told from the scenery in the sprite's place and pose (first frame 411 (build frame 408) at (203, 143)); 1 figure(s) with a closed plain region, body or hole? Look (frame 411 (build frame 408): the figure at (120, 70), 2,4-6,11 in it: `- Figure mask: NAME frame all 2,4-6,11 hole|body: <evidence>` settles it)"
+   },
+   "look_open": {
+    "c": "the outline of 1 of 11 figure(s), never read at any moment (first frame 1011 (build frame 1007) at (35, 155): the outline has another colour in each sprite: one",
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "figure colours between the moments (no sprite figure was followed)",
+    "h": "the gaps of 8 of 11 figure(s), never told from the scenery in the sprite's place and pose (first frame 411 (build frame 408) at (203, 143)); 1 figure(s) with a "
+   },
+   "pace": 0.9938,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "6097f0647ed60e075640f6127da52626",
+    "note": "not recorded",
+    "builds": {
+     "sprites_nooutline": "78165bbf8d7988a90f0e21cf6c588105",
+     "sprites_blueplayer": "78cd3739bb963543b0fa7c125cd23ca4"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
 }
