@@ -32,6 +32,12 @@
    "text": "The compositor's, shots' and bullets' originals (stores already loads) run at 28 MHz in their hooks; the compositor's JNext ratio per call ran 82-131 x 16 (screen contention), so one K would have made some segments longer than the original's: not padded, the HALT-paced game keeps the original's pace",
    "quote": "A routine whose stores were made loads can run at 28 MHz with the",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/batman_the_movie.md",
+   "text": "Silent drawers at 28 MHz; a table of time won a line by width, fitted to 2,070 simulated drawings, less the hooks' own costs, is spent before the screen copy: it begins 144 T after the original's on average, and a one-frame scenery tear from a late copy was gone.",
+   "quote": "the time won is spent before the copy",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

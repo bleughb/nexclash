@@ -1,13 +1,13 @@
 # batman_the_movie (128K, Ocean 1989 flip-screen and driving action game)
 
 ## Next session
-Stage: A1 (design) done; B1 (build) open. Inputs: batman_the_movie.z80 (the recording's start state) sha256 45516e4c4281, batman_the_movie.rzx sha256 b63ea83e03e1 (50443 frames; the first 15000 surveyed), file to process md5 74d842ce22966e2ed66084c99c65ab51. Start with: `python tools/runner.py -d FOLDER next` (stage B1), then `grep -n '^def ' nexclash/robocop.py` (the nearest engine) and the Design lines of the Patch plan.
+Stage: B1 done, B2 open. Inputs: batman_the_movie.z80 (the recording's start state) sha256 45516e4c4281, batman_the_movie.rzx sha256 b63ea83e03e1 (50443 frames, all replayed), file to process md5 74d842ce22966e2ed66084c99c65ab51. Start with: `python tools/runner.py -d FOLDER next`.
 
 ## Snapshot and start (0b)
 128K; recording start PC 0x5F9F, IM 2, DI, I = 0xEE, SP 0xEFEA, border 0, 7FFD = 0x00 (ROM 0, bank 0). The file to process is a menu-time snapshot. Plain: batman_the_movie.nex, tail 0x6271 (128 bytes untouched over the replay); 0x5B00-0x5BFF kept (112 bytes read there); boot not simulated (128K).
-- Keys from the file to process (tested, SkoolKit simulator, 7FFD paged, 48K frame timing): ENTER (title), 1 (keyboard), then ENTER at the level card; first game pass about 70 frames later. Without the second ENTER no game pass by frame 900.
+- Keys (tested in the simulator and OverSpec): ENTER (title), 1 (keyboard), then ENTER once the level card stands whole (frame 250; at 140 an emulator with 128K timing misses it).
 - In play (tested): K and L change the player's X word 0xD899, A changes the player's part frames, SPACE adds sprite draws (fire). Up/jump key not identified.
-- Start-state warnings (survey): ROM 0 (128K editor) selected: the Next has no ROM 0 image for the patched build (alt ROM image 0 is not filled) - run to a point where the game selects ROM 1. Handled by: not yet (stage 1): boot from a point where the game has ROM 1 paged, or prove it never reads ROM.
+- Start-state warnings (survey): ROM 0 (128K editor) selected: the Next has no ROM 0 image for the patched build (alt ROM image 0 is not filled) - run to a point where the game selects ROM 1. Handled by: the build fills alt ROM image 0; the game reads no ROM byte over the whole recording.
 - Recording proof: 139/163 chunks of Batman - The Movie (1989)(Ocean)(128K).z80 in the recording's start RAM (85%; needs 64): proved, the recording holds the file to process
 - Snapshot code: keep. The 131 bytes that differ from the file to process are the game's own run-time state in a recording that starts in mid play (self-modified operands: saved SP, LD HL/A operands, JP and CALL targets; object records at 0xCB1B up, blank in the menu-time dump), no trainer or POKE: nothing to restore.
 
@@ -47,39 +47,52 @@ Moving figures: yes (Batman, gunmen, level 2 cars and Batmobile in preview.png).
   - Callers keep nothing from the plotter: each reloads or pops DE and HL after it; IY (the slot) must stay. It is DI from 0xDF92 and nothing enables interrupts before 0xCE1F.
   - 0xDA4C: 10 records of 4 bytes at 0xCB1A (first two the player's batarangs, eight enemy shots), 2 bytes wide, rows from the graphic at the table 0xDA96 points to; a record value 0xFE goes to 0xDA2F, a spark drawn as a part through 0xD044.
   - 0xDB23: the grapple rope, single pixels ORed into the buffer before the player is drawn.
-- Design: Robocop's build moved onto this game's sites. Each part and shot is logged (graphic, place, mirrored, slot kind) and its draw into the buffer is left out; the commit at the copier's entry (0xCE52 CALL 0xDD8A) turns the log into 16x16 4-bit sprites from a 128-pattern cache, in plot order, later in front; clip window x 16-231, y 8-135. The composer 0xDBA8 redraws the whole buffer each pass, so nothing has to be erased. What differs from Robocop: no scratch page (the plotter's code and the stack share MMU slot 7 with the buffer, so the draw is skipped, not redirected); two plotter bodies in three level blocks at different addresses; sound comes from the copier (0xDE8F OUT (254) and 0xDE0F), which therefore stays as it is.
-- Hooks (for B1), level 1 / driving and Batwing / cathedral: part log 0xDED2, 0xE0DE / 0xD7C8 and wide 0xD32F / 0xE3CF, 0xE5DB; shots 0xDA82 (Y in A, E = column, table operand at 0xDA96) / 0xDFA4 area / 0xDF7F; commit 0xDD8A / 0xCDD1 and 0xDD9B / 0xE287; hide all sprites at 0x60C7, 0x60CA and 0x5F6F (low memory, one copy for every level). Every level-block site is patched in the stored block too (bank 1, bank 6), found by content, original bytes checked.
-- First picture of a level: 0xCE08 CALL 0xD838 draws the player into the buffer and 0x5F6F reveals it in random 4x4 pieces. That one call sets a flag that lets the original plotter run, so the reveal looks as before; the first commit replaces it with sprites.
-- Pace: 3 frames a pass, held by HALT. Work saved by not drawing would let some passes finish in 2 frames, so each log hook runs at 28 MHz and then waits until the original draw's time (rows * width model, measured in the simulator) has passed; the commit does its work inside the copier's own time (copier at 28 MHz, padded to its original time as Robocop's blit, its OUT (254) spacing kept: else the copier stays at 3.5 MHz and the commit takes its time out of the draws' credit). Target 1.00, minimum 0.96.
-- Memory: 7FFD keeps ROM 0 selected in play and the game's code never runs ROM, so hook code goes into alt ROM image 0 as in Robocop (this also settles the start-state warning); hook data page at MMU slot 2 while a hook runs (interrupts are off there; the handler itself reads slot 2); start-up tail 0x6271-0x6379 (265 bytes untouched in frames 1-15000; recheck over the whole recording). Stack: SP near 0xEFE8, at least 20 bytes below it are used by the game itself.
+- Design (as built): levels 1 and 5, the two platform levels; levels 2, 3 and 4 run exactly as in the original. The stores of the three drawers (part as stored, part mirrored, shot) are NOPs: the drawers run on with their own R and registers, the back buffer keeps the scenery. Hooks at the drawers' entries turn each part and shot into 16x16 4-bit pieces, made at build time from the snapshot's own pictures (black drawing, light inside in the kind's one fixed colour, 1-pixel outline), in draw order, later in front; a 128-slot pattern cache never touches a slot on show. The view builder and the copier stay at the game's speed: they are also the noise generator.
+- Hooks (as built), level 1; level 5 the same 0x4FD higher (its stored block, found by content, carries them; the game's own level routine 0x620B swaps the blocks byte for byte): parts 0xDED2, 0xE0DE; the drawers' common end 0xE024; shots 0xDA82; the copy 0xDD8A, and 0xDE9B only while a finished list waits for the beam. In every level: the reveal 0x5F6F, its piece loop 0x5FD7 (only while sprites are on show), its end 0x5FFB; the clearing of the cells 0x6089.
+- Beam: a pass's sprites change in one burst while the beam is outside lines 8-135: at the copy's start, or at one of its eight bands; the verify counts every sprite write inside those lines as a fault (none in 9,422 passes).
+- Drawing places (every writer of the screen or buffer over frames 1-12700 and 33500-50443): 0xDA9E-0xDAB4 shots: sprite. 0xDFAD-0xE016 parts as stored: sprite. 0xE1D1-0xE253 parts mirrored: sprite. 0xDB72 the rope: stays. 0xDC9C-0xDD45 view builder: stays. 0xDDAD-0xDE7C copier: stays. 0x5FDD-0x5FE1 reveal: stays, sprites follow it. 0x6096, 0x60D2 buffer fills: stay. 0x60AB cells of the play area: stays. 0xCE76 and 0xD36B text into the buffer: stay. 0x5E40, 0x5EFD, 0x5F26, 0x6140 panel: stay. The variant 0xE033-0xE0DD (a figure melting in noise) is called by nothing in either level.
+- Event menu, level card: no figure. Event first view: Batman alone, drawn by 0xD838 from 0xCE08, comes with the reveal's pieces. Event lost life, game over, level end: figures stay to the reveal and go with its pieces. Event pause: figures stay (0x6061 waits for a key, nothing is drawn). Event ending: as a level end, then text only.
+- Hide 0x5F6F: the original keeps its figures +64 frames (random keys): they go here piece by piece with the view, and so do the sprites: a Layer 2 cover takes each 4 x 4 piece in the same turn of the loop
+- Hide 0x5FFB: the original keeps its figures +0 frames (random keys)
+- Hide 0x6089: the original keeps its figures +0 frames (keys I, K, M, C together: the game's own level skip, the only way here with figures on show)
+- First picture of a level: 0xCE08 (level 5: 0xD2FD) draws Batman and 0x5F6F reveals the view in random 4 x 4 pieces. His sprites are on show from the reveal's start behind a Layer 2 copy of what the screen shows there (the level card); each piece the game copies takes its piece of that cover away.
+- Pace: 3 frames a pass, held by HALT. The silent drawers run at 28 MHz; the time won (a table by width, fitted to 2,070 simulated drawings) less the hooks' own time is spent before the copy, so the copy begins when the original's does: 144 T later on average over 9,422 passes (least -2,659, most 5,336); no pass takes a frame more. A reveal: at most 1 frame out of step in 64.
+- Memory: 7FFD keeps ROM 0 selected in play and the game runs no ROM: hook code in alt ROM image 0 (0x2800-0x34B3; pages 24-25), state page 21 at MMU slot 2 inside a hook with interrupts off, picture lists 26-27, patterns 28-43, Layer 2 cover 44-49. Start-up tail 0x6271 (a loader's code that never runs; read or written by nothing in the whole recording). SP of a drawer is kept at 0xE040, inside the uncalled variant.
 - Chosen: patch.preserve-r (exec.game_reads_r true: 0xE877 LD A,R, right after a figure plot at 0xE874); patch.display-atomic-switch (hook.updates_visible_image true: one screen bank, the commit at 0xDD8A sets the shown sprites in one burst, patterns first); optimise.pattern-cache (working set: 3 to 14 plots a pass, Robocop's 128-pattern cache held its 14). Rejected: patch.scratch-redirect (the plotter's code is in the slot of its buffer); patch.timed-side-effect-replay (the copier keeps its own sound); patch.xor-overlay-keep-ula (composition is AND mask, OR data: 0xDFAB AND L, 0xDFAC OR H).
 - Blitter evaluation: not used because no large block moves: patterns are at most 128 bytes each and only on a cache miss, the screen copy stays the game's own stack copier; plain CPU output is within the budget as in Robocop, so no DDMA and no fallback path. B1 measures it again if uploads in the driving level exceed 40 patterns a pass.
 - See-through effect: no: the survey's candidate 0x5FE1 is the random reveal of a finished picture (0x5F6F), not a figure; every figure is masked (0xDFAB AND L, 0xDFAC OR H)
 - Player colour: dark white
 - Player figure: not told: Batman stays near the middle while the view scrolls under him, so the frames never show him against known scenery (eight frames tried); he is the figure of the three layers drawn by 0xD838, the Batmobile and Batwing in the driving block
 - Figure outline: mask: the game's own mask clears a surround of paper round every part; trimmed to 1 pixel, up, down, left and right only, one fixed colour, dark white
-- Colours: the graphics are drawn in black ink on the zone's light paper in the works and the cathedral, in light ink on black in the driving levels. Dark pixels stay black; the light pixels of a figure's body get its fixed colour: Batman, his vehicles and batarangs dark white; gunmen and other walking enemies bright yellow; shots, bombs and sparks bright white; other level objects yellow; street vehicles and balloons bright cyan. All are colours the original shows. The table goes by plotter caller and the slot's kind byte (IY+0), one entry each, in one place of the hooks for painting.
-- Items: shots, sparks and objects are sprites with their own fixed colour; no figure routine writes an attribute, so there are no attribute squares to remove
+- Colours: the drawing is black in the game and stays black; the light inside a figure gets its kind's one fixed colour: Batman dark white; gunmen bright yellow; shots, bombs, gas bright white; stones and the rope ladder yellow; the Joker bright magenta; acid bright green; rats bright red. The outline is dark white for all. The kind goes by the picture's record number (KIND1, KIND5, KINDS in the engine), never by the screen. All but Batman's are agent-chosen, provisional.
+- Items: drops, splashes, stones, the ladder and shots are sprites with their own fixed colour; no figure routine writes a colour cell, so there are no attribute squares to remove
 - Paint: `RECOLOUR`, `COLOURS`, `colour_identity`, `scenery_map` from the first build; `scenery_map` reads the tile map the composer 0xDBA8 uses.
-- NXC options: `No figure outlines`; `Player in game colour`.
+- NXC options: `No figure outlines`; `Player in game colour` (bright cyan, the view's paper).
 - Controls: the game's own menu keeps keyboard, Sinclair, Kempston (0x6051 IN A,(31)) and redefined keys; nothing to add.
-- Default 1: planned: every part and shot from all plotter bodies in the three level blocks becomes a sprite, solid inside its mask.
-- Default 2: planned: scenery, frame, score, time, portrait and text stay on the ULA.
-- Default 3: planned: the game's draw order (player, objects, shots), later in front.
-- Default 4: planned: one fixed colour per figure type from the hooks' table, player dark white; dark pixels black.
-- Default 5: planned: sprites off at every fill and reveal (0x60C7, 0x60CA, 0x5F6F), so in menus, level cards and the end of a life.
+- Default 1: every part and shot in levels 1 and 5 is a sprite, solid inside its mask; levels 2-4 are the original's.
+- Default 2: scenery, frame, score, time, portrait and text stay on the ULA.
+- Default 3: the game's draw order (player, objects, shots), later in front.
+- Default 4: one fixed colour per figure type from the engine's table, player dark white; never read from the screen; the drawing itself black as in the game.
+- Default 5: figures stay as long as the original shows them: they go piece by piece with the reveal at 0x5F6F (off at 0x5FFB), and at 0x6089.
 - Design asks: effects, outlines, colour none, unconvertible, items
-- Unconvertible: the grapple rope (0xDB23) stays on the ULA in the scenery's colour, behind the player as drawn; the cave puzzle between the driving levels draws no figure and stays as it is; the four 0xDED2 callers of level objects and the cathedral's boss are hooked but not proven until the recording reaches them.
-- Pace start: 20-26:ENTER; 60-66:1; 140-146:ENTER
+- Unconvertible: the grapple rope (0xDB23) stays on the ULA in the scenery's colour, behind the figures as drawn. Levels 2 and 4 (Batmobile, Batwing): cars, lamp posts and opaque pieces of buildings go through one depth-sorted list, which needs its own design; left whole as the original. Level 3 (the puzzle) draws no moving figure.
+- Clean scenery: not: the play area has one paper and one ink, so no cell shows another colour
+- Smooth redesign: hard: the view is built whole every pass from a tile map, 4 pixels a step sideways, 3 frames a pass; the builder doubles as the noise generator
+- Scroll: 0xDBA8 (level 5 0xE0A5) builds 27 x 16 cells from 16 x 16 pre-shifted tiles, position words 0xD899 / 0xD89B (0xDD96 / 0xDD98), map rows 48 wide from 0x96E0 (level 5: 22 wide from 0x9580), one update in 3 frames; sound and timing hang on it (OUT 254 by the count table at 0x6118) and on HALT. Writers into the play area and readers: the drawing places above; nothing reads the picture back. Free: Next pages from 50 up; hooks use 21, 24-49.
+- Pace start: 20-26:ENTER; 60-66:1; 250-258:ENTER
 - Pace keys: K
 - Pace pass: 0xCE37
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
 - [local: recording-start state of a multiload 128K game, one title only] worked: the 131 executed bytes differing from the menu-time dump were operands the game writes itself; reading each run against the self-modified list showed no trainer, so the recording was kept with a `- Snapshot code:` line.
-- [tool tools/runner.py] failed: bulk mode drops a person's recording for any executed byte that differs from the file to process, including the game's own self-modified operands when the dump and the recording start at different moments; cost one dropped survey and about 40 minutes.
-- [local: how this game was matched to a finished one; no shared file lists engines by shape] worked: the buffer address, the band layout and the part record were compared with the notes of finished back-buffer games; Robocop has all three, which gave the build plan without a feasibility study. The survey's code fingerprint said "no routine resembles a game".
-- [kb] failed: the survey named one figure plotter entry (0xDECF) but four more calls enter 3 bytes later (0xDED2); a hook at the first entry would have left level objects on the ULA. Sign: the entry is a conditional jump and nothing else.
+- [local: one title's recording dropped by the runner, reported to the toolkit's fault list] failed: bulk mode drops a person's recording for any executed byte that differs from the file to process, including the game's own self-modified operands when the dump and the recording start at different moments; cost one dropped survey and about 40 minutes.
+- [local: how this game was matched to a finished one; no shared file lists engines by shape] worked: the buffer address, the band layout and the part record were compared with the notes of finished back-buffer games; Robocop has all three, which gave the build plan without a feasibility study.
+- [local: this game's drawer has two entries 3 bytes apart] failed: the survey named one figure plotter entry (0xDECF) but four more calls enter 3 bytes later (0xDED2); a hook at the first entry would have left level objects on the ULA. Sign: the entry is a conditional jump and nothing else.
+- [kb lesson.buffer-reveal-shows-figures-outside-commits] failed: the design switched the sprites off at the reveal 0x5F6F, where the original's figures go piece by piece over 64 frames; the build takes sprites off only when the last piece has gone. Found before the first hook by standing still until a life was lost.
+- [local: the shared lesson on NOP stores is at its evidence limit] worked: 32 stores of three drawers are NOPs in both level blocks; no R model, no scratch page and no time model for the drawers was needed.
+- [kb lesson.fast-draw-must-pad-to-original-time] failed: with the hooks' time simply added the copy began about 5,000 T late, and in single emulator frames the lower scenery was torn in 11 of 701; now the drawers run at 28 MHz and the time won is spent before the copy.
+- [local: one byte of this game's mirror table] worked: checking the decoded pictures against the game's own drawer showed one wrong byte in its mirror table (0x3A gives 0x4C, not 0x5C): one pixel missing in some mirrored figures of the original; the sprites have it.
 
 ## Friction
 - reuse: [none: nothing built this stage]
@@ -89,9 +102,9 @@ Moving figures: yes (Batman, gunmen, level 2 cars and Batmobile in preview.png).
 - scratch: [none: scratch scripts dropped]
 
 ## Technique use
-- patch.preserve-r: planned (R read at 0xE877)
-- patch.display-atomic-switch: planned (one screen bank)
-- optimise.pattern-cache: planned (3 to 14 plots a pass)
+- patch.preserve-r: used (each hook sets R to the original's; equal in every pass)
+- patch.display-atomic-switch: used (one burst outside the play area's lines)
+- optimise.pattern-cache: used (2,432 pieces sent for 60,824 drawings, at most 12 a pass)
 
 ## Lesson use
 - lesson.back-buffer-128k-multiload-nex: used, the three level blocks were compared
@@ -100,3 +113,4 @@ Moving figures: yes (Batman, gunmen, level 2 cars and Batmobile in preview.png).
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage 1 design (plotters, level blocks, pace and buffer readers read; nothing built).
+- 2026-12-23 stage B1 (hooks, engine, sites; levels 1 and 5): see Patch plan.

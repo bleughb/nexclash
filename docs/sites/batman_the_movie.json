@@ -94,9 +94,9 @@
   },
   {
    "name": "plotter.exit",
-   "addr": "0xE024",
-   "bytes": "31e8efc9",
-   "mask": "ff0000ff",
+   "addr": "0xE022",
+   "bytes": "100431e8efc9",
+   "mask": "ffffff0000ff",
    "note": "LD SP,nn (rewritten) / RET: every drawing that draws ends here. Patched: JP e_x1 (3 bytes)",
    "bank": 0
   },
@@ -268,7 +268,7 @@
    "note": "the first two bytes at local.copy.band, low byte first"
   },
   {
-   "name": "local.band.code.3",
+   "name": "local.band.code.last",
    "kind": "value",
    "value": "0x00F0",
    "note": "the third"
@@ -280,7 +280,7 @@
    "note": "the first two bytes at local.reveal.piece, low byte first"
   },
   {
-   "name": "local.piece.code.3",
+   "name": "local.piece.code.last",
    "kind": "value",
    "value": "0x0004",
    "note": "the third"

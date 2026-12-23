@@ -253,7 +253,7 @@ e_c5:   COPY SITE_LOCAL_OPERAND_NOISE + LEVEL5, SITE_LOCAL_COPY_BAND + LEVEL5, e
         jr .s
 .d:     ld hl,SITE_LOCAL_BAND_CODE              ; shown: the game's own bytes back
         ld (band),hl
-        ld a,SITE_LOCAL_BAND_CODE_3
+        ld a,SITE_LOCAL_BAND_CODE_LAST
         ld (band + 2),a
 .x:     LEAVE K_BAND
         ld ixh,SITE_BUFFER_BASE >> 8
@@ -925,7 +925,7 @@ e_re:   ENTER
         nextreg 0x52,SCREEN_PG
         ld hl,SITE_LOCAL_PIECE_CODE & 0xFFFF
         ld (SITE_LOCAL_REVEAL_PIECE),hl
-        ld a,SITE_LOCAL_PIECE_CODE_3
+        ld a,SITE_LOCAL_PIECE_CODE_LAST
         ld (SITE_LOCAL_REVEAL_PIECE + 2),a
         nextreg 0x52,STATE
         pop bc

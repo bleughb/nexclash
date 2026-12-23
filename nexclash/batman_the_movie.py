@@ -26,7 +26,7 @@ DRAW, AFTER, DRAW5, AFTER5 = S('local.draw'), S('local.after.copy'), S('local.le
 STORED, MIRROR, SHOT = S('plotter.entry'), S('local.plot.mirror'), S('local.shot')
 COPY, BAND = S('copier.entry'), S('local.copy.band')
 REVEAL, PIECE, PIECE_END, REVEAL_END = S('local.reveal'), S('local.reveal.piece'), S('local.reveal.piece.end'), S('local.reveal.end')
-EXIT, SPARE, SAVES = S('plotter.exit'), S('local.spare'), (S('local.sp.stored'), S('local.sp.mirror'))
+EXIT, SPARE, SAVES = S('plotter.exit') + 2, S('local.spare'), (S('local.sp.stored'), S('local.sp.mirror'))
 CLEAR, SWAP, LEVEL_NOW = S('screen.clear'), S('local.level.swap'), S('local.level.now')
 OPER_SHOT, SHOTS, SHOTS5 = S('local.operand.shot'), S('local.shots'), S('local.level5.shots')
 FIGURES, FIGURES5, OBJECTS = S('figure.table'), S('local.level5.figures'), S('local.objects')
@@ -404,7 +404,8 @@ class Patch:
         for a, n in (HOOKS5 if level else HOOKS1).items():
             if n not in self.leave:
                 out.append((a, bytes(view[a:a + 3]), b'\xC3' + self.syms[n].to_bytes(2, 'little')))
-                if bytes(view[a:a + 1]) != _expected(a - off)[:1] or a - off not in (COPY, EXIT) and bytes(view[a:a + 3]) != _expected(a - off)[:3]:
+                want = b'\x31' if a - off == EXIT else _expected(a - off)       # LD SP,nn: its operand is rewritten
+                if bytes(view[a:a + 1]) != want[:1] or a - off not in (COPY, EXIT) and bytes(view[a:a + 3]) != want[:3]:
                     raise ValueError('level %d: %04X holds %s' % (5 if level else 1, a, bytes(view[a:a + 3]).hex()))
         for lo, hi, code, count in () if self.stores else WRITES:
             got = [lo + off + i + 2 for i in range(hi - lo) if bytes(view[lo + off + i:lo + off + i + 3]) == code]
@@ -496,7 +497,7 @@ class Ns:
 
     def __init__(self, patch):
         self.attrs = [[0] * 5 for _ in range(128)]
-        self.pattern = bytearray(16384)
+        self.pattern = bytearray(BANK_N)
         self.nr, self.layer = {7: 0, 0x15: ORDER_N}, 0
         self.state = bytearray(PAGE_N)
         self.state[:len(patch.hook_page_data)] = patch.hook_page_data
@@ -1283,11 +1284,11 @@ def crowd_case(patch):
     c = collections.Counter()
     for level in (0, 1):
         off, ns = L5 if level else 0, Ns(patch)
-        big = [i for t, i, _y, _x, g, _k in records(patch.views[level], level) if t == 1 and patch.views[level][g] * patch.views[level][g + 1] >= 40]
-        item = lambda n: (STORED + off, OBJECTS + 4 * big[n % len(big)], 28 + n % 5, 20 + 2 * (n % 7))
-        half = lambda n: (STORED + off, OBJECTS + 4 * big[n % len(big)], 28 + n % 5, 21 + 2 * (n % 7))
-        stay = [item(n) for n in range(6)]      # the same six in every pass, new ones beside them
-        lists = [stay + [(item, half)[k >> 2 & 1](6 + 8 * k + j) for j in range(8)] for k in range(12)]
+        base = (FIGURES5 if level else FIGURES, OBJECTS)
+        big = [base[t] + 4 * i for t, i, _y, _x, g, _k in records(patch.views[level], level) if t < 2 and patch.views[level][g] * patch.views[level][g + 1] >= 24]
+        item = lambda n: (STORED + off, big[n % len(big)], 28 + n % 5, 20 + 2 * (n % 7))
+        stay = [item(n) for n in range(6)]      # the same six at the end of every pass, new ones before them
+        lists = [[item(6 + 8 * k + j) for j in range(8)] + stay for k in range(20)]
         for n, work in enumerate(lists):
             c['crowded passes'] += 1
             for k in list_event(patch, level, work, ns, t=n * 7919 % FRAME):
@@ -1330,7 +1331,7 @@ def setup_case(patch):
     nm = Nm(sim)
     for a in nm.attrs:
         a[3] = 0x80
-    if not _run(sim, lambda q: q[12] == 0xBFF2):            # not-address: returned
+    if not _run(sim, lambda q: q[12] == 0xBFF2):            # not-address: the stack after its RET
         return ['the start-up code does not return']
     bad = []
     if bytes(v for r, v in log if r == 0x41) != patch.pal:
