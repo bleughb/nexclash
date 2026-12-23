@@ -360,7 +360,9 @@ e_commit:
         nextreg 0x38,a
         inc e
         djnz .sh
-.nn:    ld a,(V_HALF)
+.nn:
+hide_sprites:                                   ; the screen that goes takes its sprites off: with a message or the menu, all of them
+        ld a,(V_HALF)
         xor HALF
         ld e,a                                  ; the half shown so far
         ld a,(V_OLD)

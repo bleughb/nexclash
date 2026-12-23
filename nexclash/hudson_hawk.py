@@ -537,7 +537,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, ims=None):
         if oa is not None:
             A = 0xD800 if kind == 'p' and not mem[SHOWN] & 1 else hwaddr.ATTR   # not-address: bank 7's attributes
             c['visible colour cells the original plot wrote'] += sum(1 for k in range(hwaddr.ATTR_SIZE) if oa[A + k] != mem[A + k]) if kind == 'p' else 0
-            c['visible colour cells a converted hook wrote (figure colour)'] += sum(1 for k in range(hwaddr.ATTR_SIZE) if pa[A + k] != mem[A + k])
+            was = mem if kind == 'p' else oa     # past a plot the span runs the game's own colour copies too: what the original leaves there
+            c['visible colour cells a converted hook wrote (figure colour)'] += sum(1 for k in range(hwaddr.ATTR_SIZE) if pa[A + k] != was[A + k])
         if kind == 'p' and not fl:
             c['screen bytes kept out'] += getattr(ns, 'c_kept', 0)
             im, got = recs[-1][6], ns.state[V_A2] >> 4
