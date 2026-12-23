@@ -34,13 +34,11 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - See-through: no: the XOR shows scenery inside the hero's shape and inverts it (3878 frames), the XOR-broken look; standing answer item b: solid inside his shape, front hides back.
 - Unconvertible: anything the hooks cannot convert stays as the original and is listed (standing answer item d).
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
-- Look moment 1: same room; the knight sits against the rock after his fall, whole, dark white from hat to boots where the original has him yellow, cyan and green; one petal pixel of the flower behind shows in the open notch between hat and nose
-- Look moment 2: same room; he stands at the rock wall, whole and solid, thin black lines at belt and arm, black between his legs, one black row under his boots; the flower's cyan no longer on him
-- Look moment 3: same room; he stands in the same pose, solid, dark white; grass, creeper, pink flower and power bar as in the original
-- Look moment 4: same room; the same knight in place, whole; the snake further along the grass, as in the original
+- Look moment 1: same room (1.4's own pictures): he sits against the rock after his fall, whole, dark white from hat to boots where the original has him yellow, cyan and green; black lines at belly and arm, a black row under him; one cyan petal pixel of the flower behind shows in the open notch between hat and nose
+- Look moment 2: same room; he stands at the rock wall, whole, black round the belt buckle, scenery black between his legs, a black row under his boots; the flower's cyan and the grass's green no longer on him; the rope hangs askew as in the original
+- Look moment 3: same room; the same pose, solid, dark white; the flower's leaves stand whole at his left; creeper, pink flowers, moon and the shorter power bar as in the original; nothing of an older pose
+- Look moment 4: same room; the knight unmoved and whole, his foot clear of the red rock; the snake at another place in the grass than in moment 3, as in the original; no square or trail behind it
 - Speed revisit: 2026-12-24, pace 0.9968 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
-- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 254, (137, 143): look there); h not judged: no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 0.98 (emulator); defer-to-owner (the owner may overturn it)
-- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 0.98 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## B1 findings (build, 2026-12-21)
 - The hero is not the only moving figure: 0x8083/0x80C7 belong to a shared XOR mover at 0x8017 (local.mover.entry): 22 CALL sites (0x6287 ... 0xEDC0) and 0x7FFF falling into it; 12467 runs in the recording, at most 5 a frame, about 20 graphics. Main set: graphic DE at HL (L = x pixel, H = y line), C rows of 2 bytes; alternate set: DE', HL', C'. Either side may have 0 rows.
@@ -120,7 +118,6 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - [kb lesson.ld-a-r-means-preserve-r] failed (B1, found at B2): B1 compared every register but R on the notes' word that the game never reads R; the snapshot holds 8 LD A,R: count them before leaving R out
 - [kb lesson.hook-body-on-game-stack] worked (B2): CALLing the game's routine body from the hook left SP 2 lower inside it; the caller's return slot holding the hook's post-work address keeps SP the original's
 - [kb lesson.hook-page-code-is-hook-code] failed (tool, B2): the divergence check treated the state page's code as game code, so interrupts there read as R faults; page 16 and above is now hook code
-- [kb lesson.cell-sampled-colours-flicker] failed then worked (B2 redo, hardware): the colour of the cell under the figure made the hero change colour on a real Next; one colour per graphic from a table (the hero dark white) fixed it
 - [kb lesson.outline-4-neighbour-of-solid-shape] failed then worked (B2 redo, hardware): the 8-neighbour ring was too thick; the 4-neighbour ring of the figure and its 1-pixel lines gives no diagonal pixel and leaves gaps between the legs see-through
 - [kb lesson.pace-pass-runs-without-input] failed then worked (B2 redo): the probe pressed its keys by the pass count, and the pass (the hero's draw) needs a key: 0 passes; the main loop 0x5E3C as the pass measured it
 - [card patch.pace-limiter §Use / do not use] worked (B2): the game's own routine body inside the window at 28 MHz with a per-call exact target took the pace from 0.973 to 1.002; the card now says so (lesson.exact-time-waits evidence)
@@ -140,6 +137,7 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - patch.restore-speed: used (B2): the caller's speed read first and put back last; never a constant on exit
 
 ## Lesson use
+- lesson.cell-sampled-colours-flicker: helped: on hardware the hero changed colour with the cell under him; a table of fixed colours ended it
 - lesson.xor-overlay-needs-no-state: helped: the toggle model keyed by content
 - lesson.screen-writers-beyond-the-recording: used: the 15 unrun users of 0x8056 read
 - lesson.exact-time-waits: helped: the body's T per call from its parameters, not a K ratio
