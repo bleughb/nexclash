@@ -167,7 +167,7 @@
    "note": "first node in front of all"
   },
   {
-   "name": "local.box",
+   "name": "local.area",
    "kind": "value",
    "value": "0x5C3C",
    "note": "the box being drawn: x and bottom line, width, lines (x and width in steps of 2 pixels)"

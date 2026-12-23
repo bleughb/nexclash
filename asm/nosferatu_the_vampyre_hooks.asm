@@ -260,7 +260,7 @@ tick:   ld a,(V_IRQS)
 pad:    ld a,(V_SP7)
         or a
         ret nz
-        ld a,(SITE_LOCAL_BOX + 2)               ; width in 2-pixel steps: 4, 8 .. 20
+        ld a,(SITE_LOCAL_AREA + 2)               ; width in 2-pixel steps: 4, 8 .. 20
         rrca
         and 0x0E
         ld l,a
@@ -270,7 +270,7 @@ pad:    ld a,(V_SP7)
         ld e,(hl)
         inc l
         ld d,(hl)                               ; DE = 1/256 lines a line
-        ld a,(SITE_LOCAL_BOX + 3)
+        ld a,(SITE_LOCAL_AREA + 3)
         ld b,a                                  ; lines
         ld c,e
         ld e,a                                  ; D x lines, 256ths carried from E x lines
@@ -1140,7 +1140,7 @@ recat:  ld h,a
         ret
 
 ; touch: carry when the game draws this node in the box (its own test, 0xA0A0). AF, HL lost.
-touch:  ld hl,SITE_LOCAL_BOX
+touch:  ld hl,SITE_LOCAL_AREA
         ld a,(V_NX)
         sub (hl)
         jp m,.xl
@@ -1154,7 +1154,7 @@ touch:  ld hl,SITE_LOCAL_BOX
         dec a
         add a,l
         ret nc
-.y:     ld hl,SITE_LOCAL_BOX + 1
+.y:     ld hl,SITE_LOCAL_AREA + 1
         ld a,(V_NX + 2)
         sub (hl)
         jp m,.yl
@@ -1827,7 +1827,7 @@ clip:   ld a,(V_BLD)
         ld c,a
         ld de,64 * 256 + 64                     ; D = first step not drawn (list 0), E = first drawn (list 1)
         jr nz,.b
-        ld hl,SITE_LOCAL_BOX
+        ld hl,SITE_LOCAL_AREA
         ld a,(hl)
         cp e
         jr nc,.b                                ; right of x 128: only list 1 is drawn, and all of it is there
