@@ -320,6 +320,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Brian Bloodaxe (The Edge, 1985, 48K) (brian_bloodaxe): `brian_bloodaxe.nex` bcc164ffc00ed6421872988f3bcc9ab7, `brian_bloodaxe_sprites.nex` 11332fcd0fe530de8357ff3fc7eb17e8; verified never
 - Deathchase (48K) (deathchase_1983_micromega_16k): `deathchase_1983_micromega_16k.nex` 542a22e3b1dad2cb448729876a97b87d, `deathchase_1983_micromega_16k_sprites.nex` 8a8d25d8a3d40fca196a7e58b55d13d8; verified 2026-12-20 (machine-played)
 - Dun Darach (48K) (dun_darach): `dun_darach.nex` b7f81b63c2c4597283186811c4b113ef, `dun_darach_sprites.nex` d4a5917b599dee26ae5d9115a4ca1c48; verified never
+- Dustin (48K) (dustin): `dustin.nex` 1f89031b5edd36d337a4c2e5befef001, `dustin_sprites.nex` 73f3359fff55d5ffc06e02f931099d77, `dustin_nooutline.nex` a352ae2c0016b821c0ac24eccccd7f7e; verified never
 - Kokotoni Wilf 1984 Elite Systems (48K) (kokotoni_wilf_1984_elite_systems): `kokotoni_wilf_1984_elite_systems.nex` b448131f56208aa0f61fe880bde95c02, `kokotoni_wilf_1984_elite_systems_sprites.nex` 2936cabc1f9a4a9e652dd45ab8a83553; verified 2026-12-19
 - Marsport (48K) (marsport): `marsport.nex` a710a170739ab6d81e75b6d40909547e, `marsport_sprites.nex` a4a0bca07281dbb194a950ff6e40ac49; verified never
 - Mikie (48K) (mikie): `mikie.nex` 6b3e4b8f38e00039800e50fbce5723e3, `mikie_sprites.nex` 77b677a53dec4d8eaf7ba652ba1b5140; verified 2026-12-21
