@@ -26,7 +26,7 @@ Stage: B2 (full checks). Inputs: Contact Sam Cruise (1986)(Microsphere).z80 sha2
 
 ## Patch plan (STANDARD 4-5)
 - First questions: clash: yes, clear (all people are one black on the paper of walls, doors and shop fronts, so they take white, yellow, green, red, cyan). BASIC: no. Edition: 48K, Microsphere 1986. In play: yes.
-- Nearest finished game: back_to_skool / skool_daze (same makers, the same cell composer and object pages, read in code). Different here: three depth layers with scenery in front of figures, a view that also moves up and down, screens filled blue, pictures the game makes in play. Same frame: Layer 2 as a ring behind the game's own column counter.
+- Nearest finished game: back_to_skool / skool_daze (same makers, the same cell composer and object pages). Different here: scenery in front of figures, a view that also moves up and down, blue screens, pictures made in play.
 - Structure (read in code, checked by the model below): the window is 32 x 20 cells (rows 0-19) of a map 256 x 40 cells; 0x7FFE = map column and 0x7FFF = map row of the top left cell. Sixteen objects, pages 0xD7-0xE6: +0 picture (bit 7 = turned round), +1 map column, +2 map row, +4 layer (1 behind, 2 middle, 4 front). Object 15 is Sam. Moves are whole cells, so figures always lie on the cell grid.
 - The composer 0xE70C makes one cell: colour 0xE763 to 0xA81E, tile to the scratch column 0xA01E (0xE700), objects of layer 1 (0xE79A or 0xE7CB), scenery in front (0xE7A3-0xE7B8: OR and AND bytes, two halves of a cell; or the whole tile in front: 0xE7CB not taken), objects of layers 2 and 4 (0xE7D0), then colour and cell to the screen (0xE7D3-0xE7E3).
 - Object painter 0xE8F8: size by the picture number n = +0 AND 0x7F: n >= 0x78 2 x 2 cells; n AND 7 = 7 5 x 3; else 3 x 5. Cell tile = page 0xD7 + column x height + row, low byte n OR 0x80 (n AND 7 = 0: n + 2, picture 0 is picture 2). Tile pixels page 0xC7 + 2 x line, mask 0xC8 + 2 x line: cell = (cell OR pixels) AND mask; turned round by the table at page 0x7E. Tile 0 = nothing.
@@ -96,7 +96,7 @@ Stage: B2 (full checks). Inputs: Contact Sam Cruise (1986)(Microsphere).z80 sha2
 - Event pick-up: rolling things and money are objects, gone when the game takes the object away; panel items by 0x6E10.
 - Event level end: none found; a change of clothes (0xF969) redraws Sam at his next cell.
 - Event ending: not reached.
-- Not reached: ending, pause, controls page; a phone or door scene outside the recording.
+- Not reached: ending, pause, controls page.
 - Not understood: none in the drawing code; the names of some people.
 - Design asks: effects, outlines, colour none
 - Controls: Q, A, O, P and letters; Kempston by K on the menu page (0xEABC): kept.
@@ -115,6 +115,11 @@ Stage: B2 (full checks). Inputs: Contact Sam Cruise (1986)(Microsphere).z80 sha2
 - Unit cases: all 128 picture numbers, turned and not, over another figure, in all eight sets of clothes; the random reader at every patched place, in the ROM, the window, the panel and 600 other places with the ring at three origins; scroll step, hop and blue screen with the beam started at four lines: no picture shows a half of a change.
 - Scroll frame by frame on a second emulator, both builds, 330 frames: the original's picture is torn over two or three frames of every step; the build's scenery, figures and new column all change in one single frame of the step, and nothing changes in the frames between. Only when the view goes up a floor can the last five cells of the new top row come one frame later (two of six steps looked at; the original's whole row does). The steps come at the same frames (3 or 4 apart).
 - Blitter evaluation: CPU: 64-byte cells (a figure cell 64 bytes to the stage and 64 to Layer 2, at most 19 cells a frame), below the crossover; candidate: the scroll's 5,580 (5,472) bytes a step, in rows of 31 (32), estimated saving 12,000 T at 28 MHz a step: not needed, the step ends before the beam is back.
+- Pace: emulator 1.0000 over the way to the street and the walk along it (600 updates), simulator 1.00; the divergence check finds only interrupt timing (R apart, which the game never reads: the survey over the whole recording).
+- Look moment 1: same street (doors 19 and 17), Sam dark white and solid with his black lines before the yellow house where the original's Sam is yellow, the man in the suit magenta; Sam one step on; nothing left behind.
+- Look moment 2: same street, Sam two cells to the left of the original's, before fence and steps, whole and dark white; nothing left behind.
+- Look moment 3: same yard, Sam at the same place and pose beside the stairs, a rolling thing at his feet and the cat before the bins; nothing left behind.
+- Look moment 4: another part of the street (the game's random flow drifted: the build is further left): Sam, a policeman in blue under the lamp and the cat, all whole; the scenery is the game's own.
 
 ## Lessons
 - [local: this game's start path only] worked: the way out of the house (stairs, K for the door) was read from Sam's position in the recording, so the pace and look moments stand in the street with him, not at a window
@@ -122,12 +127,12 @@ Stage: B2 (full checks). Inputs: Contact Sam Cruise (1986)(Microsphere).z80 sha2
 - [local: the design was modelled before a card was chosen] worked: a model of the cell composer beside the game's own on eight frames gave the look sheet at once and showed the 43 % that decided Layer 2 against sprites
 - [local: tiles were taken as the unit of a figure's outline] failed: 97 tiles have another outline from picture to picture, so the colour cells are kept per picture and place; cost minutes
 - [kb lesson.composer-last-loop-registers] worked: the sister game's place for the clean cell (background fill) holds here too, but scenery in front must be laid over both columns
-- [local: this game makes lying figures at run time from the standing picture] failed: the design took the tiles of the lying figures from the file, where they are empty; comparing the colour cells with every picture the recording shows (one script, a minute) found it before the first build. Early sign: a tile number in a picture's list whose tile is all zero in the file.
+- [local: this game makes lying figures at run time from the standing picture] failed: the design took their tiles from the file, where they are empty; comparing the colour cells with every picture of the recording found it in a minute, before the first build
 - [kb lesson.composer-last-loop-registers] worked: the same three places as in the sister game (clean tile, object cell, last copy) gave a right picture on the first build
 - [local: the shadow registers are in use in this composer] failed: the first form of the object hook used EX AF,AF' as a scratch; the register comparison named it at once. Cost: one run
 - [kb lesson.back-buffer-copy-and-sprite-commit-timing] worked: a screen the game scrolls by copying can be moved whole in the lower border at 28 MHz together with the Layer 2 scroll register, and the new column drawn by the game's own loop before the beam returns
 - [local: the lesson card 7ffd-write-maps-rom-over-slot-1 is full, this adds the DivMMC case] failed: the long hooks' stack stood in the slot-1 page; a conversion without the last step (DivMMC's automatic paging off) stopped for good at the second story screen on one emulator, not on another and not in the simulator. Cost: an hour. Early sign: any stack in 0x2000-0x3FFF with interrupts on
-- [local: a branch pattern in the map's data names an address inside a longer displaced instruction] failed: hooks at a loop's end covered 0xE8AF and 0xE8E9, which bytes of the map data name; a CALL of three bytes with one instruction displaced is the safe place. Cost: two stage checks of 15 minutes, none counted
+- [local: bytes of the map data look like a branch into a hook of five bytes] failed: hooks at a loop's end covered 0xE8AF and 0xE8E9; one CALL of three bytes is the safe place. Cost: two stage checks of 15 minutes, none counted
 
 ## Friction
 - reuse: [none: no missing shared part met]
@@ -148,3 +153,4 @@ Stage: B2 (full checks). Inputs: Contact Sam Cruise (1986)(Microsphere).z80 sha2
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-23 stage A1 (design: figures on a Layer 2 ring, made where the game makes its cell).
 - 2026-12-23 stage B1 (hooks, engine, whole recording in step).
+- 2026-12-24 stage B2 (record, checks, look).

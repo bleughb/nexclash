@@ -910,6 +910,7 @@ def unit_tests(patch, states, neg=True, few=False):
         result('state: ' + kind, why)
     cell = next(s for s in states if s[3] == 'cell')
     pictures(patch, mem_of(cell), cell[1], result, c, few)
+    shots(patch, mem_of(cell), cell[1], result)
     reader(patch, mem_of(cell), cell[1], result, few, random.Random(7))
     for kind in ('scroll', 'hop up', 'hop down', 'blue screen'):
         done = set()
@@ -963,6 +964,28 @@ def pictures(patch, m, regs, result, c, few):
                     why += compare_cell(t, truth, o.mem, 9 + y, 8 + x)
             c['pictures'] += 1
             result('picture', ['%02X turned %d clothes %d: %s' % (g, turned, n, x) for x in sorted(set(why))])
+
+
+def shots(patch, m, regs, result):
+    """A shot at eight places of the window, over a figure's cell and not (a recording may show its first one late)."""
+    for i in range(8):
+        row, col, y = (5 * i + 2) % ROWS, (11 * i + 3) % COLS, (3 * i + 1) % 8
+        a = scraddr(col, 8 * row + y)
+        r = list(regs)
+        r[RD], r[RE], r[RPC] = a >> 8, a & 255, SHOT - 5
+        truth = Truth(m, patch.outline)
+        o, t = pair(patch, m, r, i % 4, truth)
+        if i % 2:
+            truth.any[row, col] = True
+            t.mem[t.syms['v_flags'] + 32 * row + col] = 1
+        _k, at, sp = span_end(SHOT - 5, m, r)
+        if not trace(o, truth, at, sp, 100) or not t.run(at, sp, 5000):
+            result('shot', ['did not come back'])
+            continue
+        why = state_diff(o.mem, o.R, t.mem, t.R, patch.sites) + compare_window(t, truth, o.mem)
+        if t.nx.nr[hwaddr.NR_TURBO] & 3 != i % 4 or t.nx.at != GAME3:
+            why.append('speed or page')
+        result('shot', why)
 
 
 def reader(patch, m, regs, result, few, rnd):
