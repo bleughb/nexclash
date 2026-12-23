@@ -666,7 +666,7 @@ setup:  nextreg 0x07,3          ; 28 MHz: at 3.5 the patterns alone take five fr
         nextreg 0x19,0
         nextreg 0x19,127
         nextreg 0x15,0x01       ; sprites on, over the ULA, inside the display; a later sprite is in front
-        nextreg 0x07,0          ; as the stub left it: the game has not started
+        nextreg 0x07,0          ; speed: start-up: as the stub left it, the game has not started
         ret
 .page:  nextreg 0x55,a
         ld hl,SWIN
