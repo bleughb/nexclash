@@ -1,0 +1,30 @@
+{
+ "id": "lesson.find-save-by-stopping-mid-save",
+ "kind": "method",
+ "claim": "To find a game's own save routine, start a save in an emulator, stop it while the tape output runs and step back to the routine's entry and caller; then prove it by bytes (OUT (254) loop, address, length).",
+ "limit": "A lead, not yet run here: this game's routine was found from its bytes (the OUT (254) loop at 0xDCD7) because its recording never saves.",
+ "evidence": [
+  {
+   "game": "games/mercenary.md",
+   "text": "The save path is not in the recording; the routine at 0xDCB0 was read from the snapshot. The stop-and-step-back method is the way to find a save routine that the bytes alone do not show.",
+   "quote": "custom tape code at 0xDCB0",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "inferred",
+ "area": "method",
+ "words": [
+  "save routine",
+  "stop mid-save",
+  "step back",
+  "emulator",
+  "tape output",
+  "caller"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A0",
+  "B1"
+ ]
+}
