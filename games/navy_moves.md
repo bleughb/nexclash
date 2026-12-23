@@ -3,10 +3,10 @@
 Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 (full verifier); B1 done 2026-12-23. Inputs: Navy Moves (Side A tape state).z80 sha256 b8bdafa91da6, navy_moves.rzx sha256 4d94f6831e11. Start with: `python tools/runner.py -d FOLDER next`.
+Stage: B3; B2 passed, beta. Inputs: Navy Moves (Side A tape state).z80 sha256 b8bdafa91da6, navy_moves.rzx sha256 4d94f6831e11. Start with: `python tools/runner.py -d FOLDER next`.
 
 ## Snapshot and start (0b)
-48K; PC 65021 (0xFDFD); IM 2, DI, I = 0xFE; up to 18 bytes below the interrupted SP; border 0. Plain: Navy Moves (Side A tape state).nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
+48K; PC 65021 (0xFDFD); IM 2, DI, I = 0xFE; up to 18 bytes below the interrupted SP; border 0. Plain: Navy Moves (Side A tape state).nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging).
 - Recording proof: 98/154 chunks of Navy Moves (Side A tape state).z80 in the recording's start RAM (64%; needs 64): proved, the recording holds the file to process
 
 ## Suitability and coverage (stage 0)
@@ -40,12 +40,12 @@ Moving figures: yes: the commando on a boat, jumping frogmen, and underwater a d
 - Mask: the game makes it while drawing: every line pixel spread by one pixel each way (0xC604; off when 0xC605 is 0), so figures have a black ring but are open inside; the code slips at byte edges (a few ring pixels missing: nexclash/navy_moves.py ring() repeats them). The diver, the small submarine, the player's shots and the monster's head are drawn without it, plain OR (0xC511 = 3): see-through.
 - Chosen: patch.display-atomic-switch (hook.updates_visible_image true: 0xF553 LDI writes the shown screen); patch.pace-limiter (the copy at 28 MHz); patch.restore-speed (the interrupt plays the sound at the caller's speed); patch.preserve-r (LD A,R at 0xEE1D, 0xEE2E, 0xEE34, 0xEE82 makes noise only, but the state check compares R). Rejected: optimise.pattern-cache (never more than 49 patterns a list); patch.xor-shadow (0xC515 OR); patch.scratch-redirect, patch.attribute-shadow (nobody reads the figures back); patch.isr-deferral (the interrupt is the clock 0xAE8C and the sound).
 - Design, zones 2 and 3 (simplified at B1): before a figure is drawn the hook at the plotter's head turns the plotter's own two stores into loads (0xC518 and 0xC566: LD (HL),A to LD A,(HL)), before scenery it turns them back. The plotter does all its work in its own time and writes nothing: the buffer always holds scenery only, nothing has to be undone early or put back.
-- Design, zone 1 (changed at B1): the game never empties all of its buffer there (rows of old figures stay above line 48 and below line 84), so the buffer stays the original's to the byte, figures and all, and the window is made anew at each copy from the only scenery it has: the five noted waves on empty lines (three behind copied, two in front with the game's own ring), and the fixed colours. The two in front are shown as sprites too, in the game's order: they hide boat and man to the pixel as in the original, and no pattern has to be cut.
+- Design, zone 1: the game never empties all of its buffer there (rows of old figures stay above line 48 and below line 84), so the buffer stays the original's to the byte, figures and all, and the window is made anew at each copy from the only scenery it has: the five noted waves on empty lines (three behind copied, two in front with the game's own ring), and the fixed colours. The two in front are sprites too, in the game's order: they hide boat and man to the pixel as in the original.
 - Hooks: 0xC3DD and 0xD327 (note the picture; the first sets the stores), 0xC35A (the undo's end) and 0xF4D9 (the buffer emptied without an undo) drop the notes, the heads of the four copies 0xF505, 0xF50C, 0xF513, 0xC712 (each does the whole copy through the game's own line loop 0xF518 / 0xC717, zone 1 through its line copier 0xF553), 0xAF75 (the screen's pixels cleared), 0xD7A8 (the page between two zones), 0xAF3A and 0xAF53 (the interrupt's two ends: only a flag test unless a hook was interrupted). One-byte changes: six of 0xC179-0xC186 (the dock crew's colours, painted by the game itself beside the plotter).
 - The fight with the monster (loop 0xC6CD-0xC710) has a copier of its own, 0xC712: 90 lines, the right 22 of the 30 columns (it enters 0xF553 at 0xF563); the left 8 are not renewed: clip window x 72-247 there.
 - Drawn by a figure plotter but scenery, told by the return address: 0xBCAA (water surface at the start of zone 2), 0xBFC7 and 0xBFDD (the dock's ground), 0xBC52 (the waves after zone 1), 0xE883 with 0xC605 = 0 (the waves behind).
-- Beam (B1): the original's copy starts at any line and takes 32,500 to 65,000 T, so it tears. The hook sends the patterns first (the half not on show), waits until the beam has left the window, changes sprites and window at 28 MHz with interrupts off, and waits out the rest of the original's time. In zone 1 only the lower six rows change: it may start until line 20 of the next picture. Never where line 248 (the frame interrupt) could come.
-- Cuts the game makes inside the window (found at B1): 0xC32A = 18 while the submarine dives under the base (first line drawn), 0xC32B = 83 for the submarine in the dock, 0xD35A / 0xD386 = 88 for one jet-ski picture (0xE9B9): such a figure gets its own patterns without those lines.
+- Beam: the original's copy starts at any line and takes 32,500 to 65,000 T, so it tears. The hook sends the patterns first (the half not on show), waits until the beam has left the window, changes sprites and window at 28 MHz with interrupts off, and waits out the rest of the original's time. In zone 1 only the lower six rows change: it may start until line 20 of the next picture. Never where line 248 (the frame interrupt) could come.
+- Cuts the game makes inside the window: 0xC32A = 18 while the submarine dives under the base (first line drawn), 0xC32B = 83 for the submarine in the dock, 0xD35A / 0xD386 = 88 for one jet-ski picture (0xE9B9): own patterns without those lines.
 - Pace: figures cost their original time because the original does all the work of drawing them; what the notes cost (about 300 T a picture) is taken off the wait after the copy. Target 1.00, minimum 0.96.
 - Sprites: 16 x 16, 4 bits; two halves of 64 patterns in turn. Most at once in the recording: 85 of 100 sprites, 57 of 64 patterns. Past either (tested) the pictures drawn last are left out for that copy; the next is right. Clip window per copy: y from 56, 24, 8, 24; x from 72 in the fight.
 - Hook memory: ROM code never runs, but the game reads all 16K of the ROM as random numbers (0xF4D3): hook page at slot 0, pattern page at slot 1 only while a hook runs. The interrupt handler reads 0x0400-0x04FF only (0xEE5E): those bytes are in the hook page, so interrupts stay on but for the change itself. Entry stubs at 0x7404 (300 zero bytes nobody touched in 47,568 frames). Start-up tail 0x5B00.
@@ -70,9 +70,9 @@ Moving figures: yes: the commando on a boat, jumping frogmen, and underwater a d
 - Attribute squares: none left: in zones 2 and 3 the colour store is a load for a figure and the crew's own painter (0xC179-0xC186) is taken out; in zone 1 the window gets the colours the game paints its rows in, not the figures' (the mast's 0xEAC2-0xEAD0 among them)
 - Paint names from the start: RECOLOUR (one name a figure type above), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map; new columns come from 0xD556, tiles by 0xD604).
 - Controls: the game's menu has keyboard, Kempston and Sinclair: kept. The recording plays with Q, A, O, P and SPACE (codes at 0xBA74-0xBA78, read by 0xB02F), H pauses, G gives up (0xBA68).
-- Smooth redesign: possible: views between two passes, since figures are sprites and the buffer is clean at every copy; a ring in Layer 2 for the sea bed would be the third step.
-- Scroll: 4 pixels a pass, about 7 passes a second; sky (zone 1) shifted on the screen by 0xD496, the rest in the buffer by 0xD4F6 (0xD528 moves the colours a cell every second pass); map: a list of column numbers at (0xF4AF), columns drawn by 0xD556, tiles by 0xD604; writers of the play area in the Draws lines; nothing reads it back; Next pages 24-33 used, those above free; the interrupt is clock (0xAE8C) and sound, zones 2 and 3 wait for 7 of them (0xBE1A), zone 1 waits for nothing.
-- Blitter evaluation: CPU: the window by the game's own LDI loop at 28 MHz (at most 3,240 bytes in blocks of 30, 7 times a second) and at most 57 patterns of 128 bytes a list, both inside the time of the original's copy, which is waited out anyway: no gain from DMA
+- Smooth redesign: possible: views between two passes, since figures are sprites and the buffer is clean at every copy.
+- Scroll: 4 pixels a pass, about 7 passes a second; sky (zone 1) shifted on the screen by 0xD496, the rest in the buffer by 0xD4F6 (0xD528 moves the colours a cell every second pass); map: a list of column numbers at (0xF4AF), columns drawn by 0xD556, tiles by 0xD604; nothing reads it back; Next pages 24-33 used, those above free; the interrupt is clock (0xAE8C) and sound, zones 2 and 3 wait for 7 of them (0xBE1A), zone 1 waits for nothing.
+- Blitter evaluation: CPU: the window by the game's own LDI loop at 28 MHz (at most 3,240 bytes in blocks of 30, 7 times a second) and at most 57 patterns of 128 bytes, inside the original copy's time, waited out anyway: no gain from DMA
 - Draws 0xD3F2, 0xD43C: zone 1's pictures and their colours, into the buffer as ever, which is not shown: figures are sprites, waves are drawn again from the notes.
 - Draws 0xC518, 0xC566: figures of zones 2 and 3 and their colours, sprite (the stores are loads).
 - Draws 0xC398, 0xC3D3: the save-under put back, erases.
@@ -103,7 +103,7 @@ Moving figures: yes: the commando on a boat, jumping frogmen, and underwater a d
 - Event level end: "ZONE N COMPLETED." on an empty window; hangar scene after zone 2.
 - Event ending: submarine base, "ACCESS CODE" text (0xBEEE) over the last picture; the submarine's last copy stays under it, as in the original.
 - Reads its own picture: no (no-trace trial of both plotters over the whole recording; three frames differ only in bytes just pushed on the stack).
-- Settled at B1: 0xC511 = 3 is what the zone loops leave standing (0xBDC5, 0xC6F8); 0xC82F sets 0 only for the half of a neck ring that has to hide the ring behind it and 0xC83E puts 3 back. It decides the mask of the original's drawing, nothing of a solid sprite.
+- Settled at B1: 0xC511 = 3 is what the zone loops leave standing (0xBDC5, 0xC6F8); 0xC82F sets 0 only for the half of a neck ring that has to hide the ring behind it and 0xC83E puts 3 back. It matters to no solid sprite.
 - Not reached: part 2 (Side B).
 - Design asks: effects, see-through, outlines, colour differs, colour none
 - Clean scenery: possible: the buffer holds scenery only at every copy (0x6482, 96 lines, colours at 0x7082)
@@ -121,7 +121,7 @@ Moving figures: yes: the commando on a boat, jumping frogmen, and underwater a d
 
 ## Build (B1)
 - Sites: twelve three-byte jumps and calls into stubs at 0x7404-0x74F3, six one-byte changes of colour stores; the plotter 0xC3DD's own two stores are set by the hook at every call. Hook page 24, patterns in pages 25-32, the work area of zone 1's window in page 33; sprites 0-127 by two halves of 64 patterns.
-- Proof: the build in step with the original over the whole recording (47,568 frames, 4,755 copies, 4,769 passes, 46,978 interrupts at the same places, 3,928 copies with one inside the hook): every window to the pixel (scenery + the noted pictures drawn the original's way = its screen), every sprite as the original's own calls ask for it, clip window, all game memory after the pass, R over every copy with no interrupt in it, and, where no copy comes for 14 frames, that the sprites' figures still stand on the original's screen. Left out: stubs, patched bytes, zones 2 and 3's list of covered places (clean bytes now), two rows of colours below the window (the crew's).
+- Proof: the build in step with the original over the whole recording (47,568 frames, 4,755 copies, 4,769 passes, 46,978 interrupts at the same places, 3,928 copies with one inside the hook): every window to the pixel (scenery + the noted pictures drawn the original's way = its screen), every sprite as the original's own calls ask, clip window, all game memory after the pass, R over every copy with no interrupt in it; where no copy comes for 14 frames, that the figures still stand on the original's screen. Left out: stubs, patched bytes, zones 2 and 3's list of covered places (clean bytes now), two rows of colours below the window (the crew's).
 - Unit cases: every picture both ways round in and beyond the window, the four copies, the four speeds, interrupts inside the hook, the game's cuts, scenery told from figures, a list that is too long (the rest is drawn by the game), the screen's clearing, the page between two zones. An interrupt at every instruction of the notes' and small hooks: R keeps its fetches (the first build lost them in all ten). `seams()`: no black of ours over a part's ink that the original shows, every copy: 0. Negative controls 14 of 14.
 - Not in the recording: game over (0xC30A) and giving up (key G): both looked at in an emulator beside the original, no sprite left; pause; the pictures 0x7E72, 0x906E, 0x9730.
 
@@ -134,26 +134,26 @@ Moving figures: yes: the commando on a boat, jumping frogmen, and underwater a d
 - Visible colour: 27,586 cells under figure pixels checked, 0 hold a figure colour; the original coloured 12,751 of them.
 
 ## Pacing measurement
-- The original's copies take 40,770 T (0xF505), 64,480 T (0xF50C) and 53,890 T (0xC712) in an emulated Next at 3.5 MHz, 54 / 90 x 601 T and 90 x 491 T without memory waits. The hook waits out 36,620, 59,290, 71,160 (0xF513) and 49,040 T less what the notes took.
+- The original's copies take 40,770 T (0xF505), 64,480 T (0xF50C) and 53,890 T (0xC712) in an emulated Next at 3.5 MHz. The hook waits out 36,620, 59,290, 71,160 (0xF513) and 49,040 T less what the notes took.
 - Emulated Next, original beside build, same keys, time of the same passes: zone 1 0.998 (242 passes), zone 2 1.003 (64), dock 1.004 (67), zone 3 1.003 (66), monster 0.996 (56), base 1.000 (72); as many interrupts taken.
-- The change of sprites and window lasts 23 to 49 lines and ends at least 10 lines before the beam is back at the window's first line, in all 580 changes logged there; never over line 248.
+- The change of sprites and window lasts 23 to 49 lines and ends at least 10 lines before the beam is back at the window's first line, in all 580 changes logged.
 
 ## Lessons
-- [local: this maker's records hold no mask] failed: the first sheet read each line as picture and mask
-- [local: the whole recording asked before the design] worked: one log at both plotters gave all pictures, colours, places and callers; the first 15,000 frames hold only half of them
-- [local: this game has two copiers of one window] failed: the design first knew three heads of the copy; the monster fight has its own, 0xC712
-- [local: R read, corrected and written back in five instructions] failed (B2): "interrupts stay on" cost an interrupt's fetches when it fell between; one routine (rfix), begun again by the handler's hook. Interrupts held off instead (88 T; the signal lasts 32) lost one in 30 seconds: seen in the emulator's gap line
-- [kb lesson.save-under-undone-before-the-copy] worked: a plotter's stores set at each call, loads for a figure, stores for scenery: no undo, no time to give back
-- [local: a buffer the game never empties wholly] failed: the same way in zone 1 left the buffer without the rows of old figures the original keeps; every state check meets it. Leaving that buffer alone and making the window from the noted scenery was less code
-- [kb lesson.mmu-slot-0-with-interrupts] worked: the ROM bytes the interrupt handler reads are carried in the hook page, so interrupts stay on inside every hook
-- [kb lesson.ld-a-i-simulator-int-active] failed: one unit case in 70 came back with interrupts off, for some wait times only; the simulator's own interrupt window upsets LD A,I
-- [local: the design took a frame painter for a wipe] failed: 0xB9A5 was in the plan as "the window emptied"; it draws the frame's two sides: read what a hide place writes, not only that it writes
-- [kb lesson.other-screen-writers-hide-figures] failed: the plan said the zone pages copy an empty buffer; they wipe the window on the screen without a copy, and boat and mast stood over "ZONE 1 COMPLETED." for 200 frames. The replay compared at copies only; it now also looks when no copy comes for a while
-- [local: figure colours painted beside the plotter] failed: the design called 0xEAC2 "the sea turned red at a hit"; it is the mast's own green, and 0xC179 the dock crew's cyan. Compare every cell's colours with the same window without figures
+- [local: this maker's records hold no mask] failed: a sheet read each line as picture and mask
+- [local: the whole recording asked before the design] worked: one log at both plotters gave all pictures and callers; the first 15,000 frames hold half
+- [local: this game has two copiers of one window] failed: the monster fight has its own, 0xC712
+- [local: R read, corrected and written back in five instructions] failed (B2): "interrupts stay on" cost an interrupt's fetches when it fell between; one routine (rfix), begun again by the handler's hook. Interrupts held off instead (88 T; the signal lasts 32) lost one in 30 seconds
+- [kb lesson.save-under-undone-before-the-copy] worked: a plotter's stores set at each call, loads for a figure, stores for scenery: no undo
+- [local: a buffer the game never empties wholly] failed: the same way in zone 1 lost the rows of old figures the original keeps. Now that buffer is left alone and the window made from the noted scenery
+- [kb lesson.mmu-slot-0-with-interrupts] worked: the hook page carries the ROM bytes the interrupt handler reads
+- [kb lesson.ld-a-i-simulator-int-active] failed: one unit case in 70 came back with interrupts off: the simulator's interrupt window upsets LD A,I
+- [local: the design took a frame painter for a wipe] failed: 0xB9A5 draws the frame's two sides
+- [kb lesson.other-screen-writers-hide-figures] failed: the zone pages wipe the window on the screen without a copy: boat and mast stood over "ZONE 1 COMPLETED." for 200 frames. The replay now also looks when no copy comes for a while
+- [local: figure colours painted beside the plotter] failed: 0xEAC2 is the mast's own green, 0xC179 the dock crew's cyan. Compare with the same window without figures
 - [kb lesson.outline-round-the-whole-figure] failed (B2, by the tester): an outline for each picture
 - [kb lesson.model-shares-the-hooks-source] failed (B2): the verifier used the same outline; it asks the original's screen now
-- [local: cuts the game sets for single figures] failed: three operands (0xC32A, 0xC32B, 0xD35A) cut single figures inside the window; the design had one clip window. Log the clip variables with every call
-- [local: the original's mask has slips at byte edges] worked: the ring made again byte by byte as the game's code does it gave the original's screen to the pixel: no tolerance needed
+- [local: cuts the game sets for single figures] failed: 0xC32A, 0xC32B and 0xD35A cut single figures; the design had one clip window. Log the clip variables with every call
+- [local: the original's mask has slips at byte edges] worked: the ring made again byte by byte as the game's code does it gave its screen to the pixel
 
 ## Friction
 - reuse: [none: the screen copier matches army_moves' by code; read its notes at stage 1]
