@@ -61,7 +61,7 @@ Stage: A1 (design) closes with this check; B1 is open. Inputs: Contact Sam Cruis
 - Player colour: dark white
 - Player figure: frame 12125, 119,79-129,111: object 15, the one the keys move (0xE600 = its page; 0xEC7B moves the view after it), standing on a roof
 - Figure outline: shape: 1 pixel, up / down / left / right, dark white, one colour for all: the game's own rim is the same pixels and also goes to the corners; corner pixels show the scenery. NXC option `No figure outlines`, off
-- Figure mask: the game's mask, less the rim; hollows between legs that the game's mask blanks stay filled
+- Mask used: the game's mask, less the rim; hollows between legs that the game's mask blanks stay filled
 - Figure colours: by type: the picture number names the figure; Sam's picture numbers are his alone
 - Attribute squares: none left: 0xE98C is the only place where an object could colour a cell, and it never ran (page 0xDB holds 0 for tiles 0xF8-0xFF)
 - Paint names from the start: RECOLOUR (one name a type above), COLOURS, colour_identity, scenery_map (tiles by 0xE70C).
@@ -103,6 +103,7 @@ Stage: A1 (design) closes with this check; B1 is open. Inputs: Contact Sam Cruis
 - Pace start: 200-205:N; 1300-1305:N; 2560-2561:0
 - Pace keys: P
 - Pace pass: 0xEA80
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
 - [local: start path of this game only, kept here for stage A1] worked: the start keys were found by running the snapshot in the simulator and saving screens; two story screens stand before play and only the first can be cut short.
