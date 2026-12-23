@@ -1,7 +1,9 @@
 # batman_the_movie (128K, Ocean 1989 flip-screen and driving action game)
 
+Techniques: `patch.display-atomic-switch`, `patch.preserve-r`, `optimise.pattern-cache`
+
 ## Next session
-Stage: B1 done, B2 open. Inputs: batman_the_movie.z80 (the recording's start state) sha256 45516e4c4281, batman_the_movie.rzx sha256 b63ea83e03e1 (50443 frames, all replayed), file to process md5 74d842ce22966e2ed66084c99c65ab51. Start with: `python tools/runner.py -d FOLDER next`.
+Stage: B2 (the counted check waits for the look fixes in the toolkit). Inputs: batman_the_movie.z80 (the recording's start state) sha256 45516e4c4281, batman_the_movie.rzx sha256 b63ea83e03e1 (50443 frames, all replayed), file to process md5 74d842ce22966e2ed66084c99c65ab51. Start with: `python tools/runner.py -d FOLDER next`.
 
 ## Snapshot and start (0b)
 128K; recording start PC 0x5F9F, IM 2, DI, I = 0xEE, SP 0xEFEA, border 0, 7FFD = 0x00 (ROM 0, bank 0). The file to process is a menu-time snapshot. Plain: batman_the_movie.nex, tail 0x6271 (128 bytes untouched over the replay); 0x5B00-0x5BFF kept (112 bytes read there); boot not simulated (128K).
@@ -59,7 +61,8 @@ Moving figures: yes (Batman, gunmen, level 2 cars and Batmobile in preview.png).
 - Pace: 3 frames a pass, held by HALT. The silent drawers run at 28 MHz; the time won (a table by width, fitted to 2,070 simulated drawings) less the hooks' own time is spent before the copy, so the copy begins when the original's does: 144 T later on average over 9,422 passes (least -2,659, most 5,336); no pass takes a frame more. A reveal: at most 1 frame out of step in 64.
 - Memory: 7FFD keeps ROM 0 selected in play and the game runs no ROM: hook code in alt ROM image 0 (0x2800-0x34B3; pages 24-25), state page 21 at MMU slot 2 inside a hook with interrupts off, picture lists 26-27, patterns 28-43, Layer 2 cover 44-49. Start-up tail 0x6271 (a loader's code that never runs; read or written by nothing in the whole recording). SP of a drawer is kept at 0xE040, inside the uncalled variant.
 - Chosen: patch.preserve-r (exec.game_reads_r true: 0xE877 LD A,R, right after a figure plot at 0xE874); patch.display-atomic-switch (hook.updates_visible_image true: one screen bank, the commit at 0xDD8A sets the shown sprites in one burst, patterns first); optimise.pattern-cache (working set: 3 to 14 plots a pass, Robocop's 128-pattern cache held its 14). Rejected: patch.scratch-redirect (the plotter's code is in the slot of its buffer); patch.timed-side-effect-replay (the copier keeps its own sound); patch.xor-overlay-keep-ula (composition is AND mask, OR data: 0xDFAB AND L, 0xDFAC OR H).
-- Blitter evaluation: not used because no large block moves: patterns are at most 128 bytes each and only on a cache miss, the screen copy stays the game's own stack copier; plain CPU output is within the budget as in Robocop, so no DDMA and no fallback path. B1 measures it again if uploads in the driving level exceed 40 patterns a pass.
+- Blitter evaluation: CPU: 11 bytes a frame on average (2,432 pieces over 28,266 frames of play), at most 1,536 a pass of 3 frames, in blocks of 128 (one 16x16 piece, 2,700 T at 28 MHz), plus at most 150 attribute bytes in one burst: below the crossover. The one large fill, 40 KB of Layer 2 after a view has gone (0.4 frame, no figure on show, the next view not begun), happens once a level: a DMA fill would save 0.3 frame there, not worth a second path.
+- Visible-colour proof: method: at every pass the colour cells of the build after the pass against the original run without its figures; cells checked 243,177; cells still holding a figure colour 0; cells the original shows a figure in 243,177 (its drawers write no colour cell: every figure is black on the view's one paper).
 - See-through effect: no: the survey's candidate 0x5FE1 is the random reveal of a finished picture (0x5F6F), not a figure; every figure is masked (0xDFAB AND L, 0xDFAC OR H)
 - Player colour: dark white
 - Player figure: not told: Batman stays near the middle while the view scrolls under him, so the frames never show him against known scenery (eight frames tried); he is the figure of the three layers drawn by 0xD838, the Batmobile and Batwing in the driving block
@@ -69,11 +72,11 @@ Moving figures: yes (Batman, gunmen, level 2 cars and Batmobile in preview.png).
 - Paint: `RECOLOUR`, `COLOURS`, `colour_identity`, `scenery_map` from the first build; `scenery_map` reads the tile map the composer 0xDBA8 uses.
 - NXC options: `No figure outlines`; `Player in game colour` (bright cyan, the view's paper).
 - Controls: the game's own menu keeps keyboard, Sinclair, Kempston (0x6051 IN A,(31)) and redefined keys; nothing to add.
-- Default 1: every part and shot in levels 1 and 5 is a sprite, solid inside its mask; levels 2-4 are the original's.
-- Default 2: scenery, frame, score, time, portrait and text stay on the ULA.
-- Default 3: the game's draw order (player, objects, shots), later in front.
-- Default 4: one fixed colour per figure type from the engine's table, player dark white; never read from the screen; the drawing itself black as in the game.
-- Default 5: figures stay as long as the original shows them: they go piece by piece with the reveal at 0x5F6F (off at 0x5FFB), and at 0x6089.
+- Default 1: met: every part and shot in levels 1 and 5 is a sprite, solid inside its mask (60,824 drawings, every pixel compared); levels 2-4 are the original's.
+- Default 2: met: scenery, frame, score, time, portrait and text stay on the ULA: buffer and screen equal the original's without its figures at every pass.
+- Default 3: met: the game's draw order (player, objects, shots), later in front: the verify lays the figures in that order and compares every sprite pixel.
+- Default 4: met: one fixed colour per figure type from the engine's table (KINDS), player dark white; never read from the screen; the drawing itself black as in the game.
+- Default 5: met: figures stay as long as the original shows them: they go piece by piece with the reveal at 0x5F6F (off at 0x5FFB), and at 0x6089.
 - Design asks: effects, outlines, colour none, unconvertible, items
 - Unconvertible: the grapple rope (0xDB23) stays on the ULA in the scenery's colour, behind the figures as drawn. Levels 2 and 4 (Batmobile, Batwing): cars, lamp posts and opaque pieces of buildings go through one depth-sorted list, which needs its own design; left whole as the original. Level 3 (the puzzle) draws no moving figure.
 - Clean scenery: not: the play area has one paper and one ink, so no cell shows another colour
