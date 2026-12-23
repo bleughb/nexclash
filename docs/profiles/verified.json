@@ -4451,6 +4451,36 @@
     }
    ]
   },
+  "89aa30f2824f9f5c54e75ac87c2d8d0d": {
+   "game": "Hudson Hawk (128K)",
+   "doc": "hudson_hawk.md",
+   "nex": {
+    "plain": "9107db88da2c86f69805e1fa4ecd95aa",
+    "sprites": "f1e025d4255a8f3281aaec25cebb9a40",
+    "sprites_nooutline": "8a21b09c4f14f8cff1ce081bc83cd6af",
+    "sprites_joystick": "b1093d448d3875ec70e1f83776144913"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "hudson_hawk",
+     "game": "Hudson Hawk (128K)",
+     "doc": "hudson_hawk.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9107db88da2c86f69805e1fa4ecd95aa",
+      "sprites": "f1e025d4255a8f3281aaec25cebb9a40",
+      "sprites_nooutline": "8a21b09c4f14f8cff1ce081bc83cd6af",
+      "sprites_joystick": "b1093d448d3875ec70e1f83776144913"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "744a9304515fb959cc2cc2abdef7eb80": {
    "game": "Hysteria",
    "doc": "hysteria.md",
@@ -8477,6 +8507,38 @@
      "nex": {
       "plain": "f934a10ef89865f0764e13a4eaba07ec",
       "sprites": "e20dcd9755589548125bbce665a16e00"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "a8252a8fda222fbde023ec3ea07b2396": {
+   "game": "Tir Na Nog (48K)",
+   "doc": "tir_na_nog.md",
+   "nex": {
+    "plain": "b447e7e23026d668a800d3d1decb6857",
+    "sprites": "269c8c7b5bffc76149bb1bd37ac978bb",
+    "nooutline": "d402b2fa5800c185c3c37b2c1b751f8e",
+    "seethrough": "a4ea28a43cb643c911dddb92726b3f77",
+    "joystick": "3565b7bfdf46a3cd10eaeffc36056b5b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "tir_na_nog",
+     "game": "Tir Na Nog (48K)",
+     "doc": "tir_na_nog.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b447e7e23026d668a800d3d1decb6857",
+      "sprites": "269c8c7b5bffc76149bb1bd37ac978bb",
+      "nooutline": "d402b2fa5800c185c3c37b2c1b751f8e",
+      "seethrough": "a4ea28a43cb643c911dddb92726b3f77",
+      "joystick": "3565b7bfdf46a3cd10eaeffc36056b5b"
      },
      "grade": "human-played",
      "mark": "beta"
