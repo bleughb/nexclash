@@ -134,7 +134,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - [local: drawing the figures over the blanked game] worked: what stayed on the clean picture showed a second plotter (the agent's head on the stairs, 152 of 15,655 passes) that neither the survey nor the fact page had named as one.
 - [local: pictures read from the end of the recording] failed: the agent in the air and on the rope is put together in memory (0xEC6A, 36 kinds); the model was wrong in 3,059 copies until his picture was read at the moment of drawing. Cost: three runs. Sign: a mask that does not fit its ink on the sheet.
 - [local: the figure stood a row too low on the rope only] worked: the buffer is moved after the drawing there; the notes must move with it.
-- [local: this game clears only the agent's cells when he gets into the car] failed: his outline stood a pixel outside them and stayed for 290 frames, with no new picture coming (rounds 1 to 4: a black line on black, one black pixel on grey). The verifier compared pictures and not frames; a look at every rectangle cleared, for sprite pixels within two pixels of it, shows it
+- [kb lesson.cut-sprites-under-a-message] failed: the game clears just the agent's cells when he gets into the car; his outline, a pixel outside them, stayed for 290 frames with no new picture coming. The verifier compared pictures, not frames; a look at every cleared rectangle, for sprite pixels within two pixels of it, shows it
 - [local: time taken with a frame of 48K length] failed: the simulator's own frame length must be set for a 128K game, else the waits come out too long.
 
 ## Friction
@@ -145,8 +145,8 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - scratch: [none: nothing kept]
 
 ## Technique use
-- patch.scratch-redirect: the routine that makes the address is replaced for the figure plotters only
-- patch.display-atomic-switch: buffer and sprites in one go above the window
+- patch.scratch-redirect: helped
+- patch.display-atomic-switch: helped
 
 ## Lesson use
 - [none: no shared lesson read]
