@@ -11,6 +11,12 @@
    "shown_on": "unknown"
   },
   {
+   "game": "games/pippo.md",
+   "text": "Steps of 4 pixels every 4 or 5 frames: one pixel a frame towards the new place, held for a frame when the pass takes 5; no division and no update length to measure.",
+   "quote": "one pixel a frame towards the new place",
+   "shown_on": "simulator"
+  },
+  {
    "game": "games/venturama.md",
    "text": "The print hooks only set goals; the frame interrupt moves and writes every sprite before the picture starts, so no upload meets the beam. Cells that hide the player at rest are cut from him while he glides too.",
    "quote": "with every sprite written in the frame interrupt and only goals set by the print hooks",
