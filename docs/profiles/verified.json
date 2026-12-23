@@ -4068,6 +4068,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "gyroscope",
@@ -4079,7 +4080,8 @@
       "plain": "8eeff0523bbdc3bd356358b300f92571",
       "sprites": "b39b6a6ae55233e1437a0c3728fef934"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
