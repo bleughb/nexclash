@@ -1421,6 +1421,34 @@
    ],
    "edition_of": "booty"
   },
+  "baa6d4355f29343d4943a2612e35b877": {
+   "game": "Bounder (48K)",
+   "doc": "bounder.md",
+   "nex": {
+    "plain": "e7af58f50e5f9aeb0f39c6219cd7e5ee",
+    "sprites": "f87b664033e63d4ac7b1585c6e9395c0",
+    "nooutline": "527a027a882a7b194dcb1dc1c0f6d3e5"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "bounder",
+     "game": "Bounder (48K)",
+     "doc": "bounder.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e7af58f50e5f9aeb0f39c6219cd7e5ee",
+      "sprites": "f87b664033e63d4ac7b1585c6e9395c0",
+      "nooutline": "527a027a882a7b194dcb1dc1c0f6d3e5"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "54806bd3eb71452ae2342a5d034ac015": {
    "game": "BraveStarr",
    "doc": "bravestarr.md",
@@ -5066,6 +5094,34 @@
      },
      "grade": "player unconfirmed",
      "mark": "bronze"
+    }
+   ]
+  },
+  "d67e371de0b2d25aeb775fcc6ab54ed1": {
+   "game": "Mad Mix Game (128K)",
+   "doc": "mad_mix_game.md",
+   "nex": {
+    "plain": "84d156666f2dc98d6de3fc9e7f73f23c",
+    "sprites": "383243b1f20f9d5c69705180c6b83125",
+    "sprites_nooutline": "67a8f4d79a3bfd32c40677a290d4bb8d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "mad_mix_game",
+     "game": "Mad Mix Game (128K)",
+     "doc": "mad_mix_game.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "84d156666f2dc98d6de3fc9e7f73f23c",
+      "sprites": "383243b1f20f9d5c69705180c6b83125",
+      "sprites_nooutline": "67a8f4d79a3bfd32c40677a290d4bb8d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
