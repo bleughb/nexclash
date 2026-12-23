@@ -60,7 +60,7 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - Hide 0xE278: the original keeps its figures +1 frames (recording): only its eighth step, black on black, takes them off
 - Hide 0xC752: the original keeps its figures +1 frames (recording): the plant is wiped and drawn anew as scenery in the same go
 - Hide 0xC946: the original keeps its figures +1 frames (recording): the beast likewise
-- Hide 0x0D6B: not reached with a figure on show: the whole screen cleared for title and end page
+- The whole screen is cleared (0x0D6B) only for the title and the end page, after the fade: no figure is on show then.
 - See-through effect: no: a printed cell replaces what was there
 - Player colour: dark white
 - Player figure: frame 2790, 56,96-71,111: the small man, the only figure the keys move, printed at 0xC360-0xC4BD
