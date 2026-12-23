@@ -18,6 +18,12 @@
    "game": "games/thrust.md",
    "text": "The design called 0x9264-0x93A9 free because 15,000 frames never touched it: zeros right behind a table with a count byte (0x9150) are its last levels' records, 33 of 18 bytes on level 6. Read who loads the count.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/batman_the_caped_crusader.md",
+   "text": "Tail at 0x5C00, untouched in the survey's 15,000 of 64,808 frames: scenery colours first read at 35,598; 17 panels wrong in a released beta. The boot check excused the tail's bytes; one that excuses none, with a planted tail, finds it without a recording. 128K fix: tail_in_rom.",
+   "quote": "the engine's own boot check left out the very bytes the tail lay on",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
