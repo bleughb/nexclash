@@ -39,6 +39,11 @@
    "text": "The paint ran past the attribute area into 0x5B00, read by collision; save and restore the attributes round the painter instead of removing its stores. A full-memory lockstep found it (b1 frame 5398).",
    "quote": "The paint ran past the attribute area into 0x5B00, read by collision:",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/navy_moves.md",
+   "text": "One plotter draws figures and scenery: a hook at its head sets its two stores for every call, loads (LD A,(HL), LD A,n) for a figure, stores for a wave or the ground, told by the return address. The back buffer then holds scenery only, no undo or put-back is needed, and the game's memory equals the original's after every one of 4,769 passes.",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

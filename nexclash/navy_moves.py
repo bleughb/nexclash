@@ -501,7 +501,10 @@ class Twin:
                 hits.pop(0)
                 self.interrupt()
                 pc = R[24]
-            ops[m[pc]]()
+            if m[pc] == 0x76:                        # HALT: the interrupt that ends it comes from the caller
+                R[24] = (pc + 1) & 0xFFFF
+            else:
+                ops[m[pc]]()
             n += 1
             if R[24] in stop and (at is None or all(R[k] == at[k] for k in same)) and (rand is None or m[NOISEP] == rand):
                 for _h in hits:
@@ -995,7 +998,7 @@ def unit_tests(patch, states, neg=False, pics=None):
     P.load()                                         # more pictures than the list holds: the rest is drawn by the game
     why = ''
     for i in range(FULL + 3):
-        why = why or P.draw(int(_KIND['shot'][:4], 16), i * 3 % 110, 20 + i, mode=3, spread=0)
+        why = why or P.draw(int(_KIND['shot'][:4], 16), i * 3 % 110, 20 + i)
     extra, P.notes = P.notes[FULL:], P.notes[:FULL]
     result('a full list', why or P.call(S('copier.entry')) or ('' if len(P.t.nx.sprites()) == FULL and len(extra) == 3 else
                                                                'sprites %d' % len(P.t.nx.sprites())))

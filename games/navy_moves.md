@@ -112,11 +112,38 @@ Moving figures: yes: the commando on a boat, jumping frogmen, and underwater a d
 - Pace pass: 0xF529
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
+## Build (B1)
+- Sites: eleven three-byte jumps into stubs at 0x7404-0x7496, ten one-byte changes of colour stores; the plotters' own four stores are set by the hooks at every call. Hook page 24 (code to 0x0933, ROM bytes 0x0400-0x04FF, tables to 0x1BE6), patterns in pages 25-31, sprites 0-127 by two halves of 64 patterns.
+- Proof: the build in step with the original over the whole recording (47,568 frames, 4,755 copies, 4,769 passes, the original's 46,978 interrupts at the same places, 3,928 copies with one inside the hook): every window to the pixel (scenery + the noted pictures drawn the original's way = the original's screen, so every note has its true place), all 162,030 sprites equal to what the original's own calls ask for, clip window, all game memory after the pass. Differences allowed: the stubs, the patched bytes, the list of covered places (it saves clean bytes now), two rows of colours below the window (the crew's), old figures in the parts of zone 1's buffer that are never shown.
+- Unit cases: every picture both ways round in and beyond the window, the four copies, the four speeds, interrupts inside the hook, the game's cuts, scenery told from figures, a list that is too long (the rest is drawn by the game), the screen's clearing. Negative controls 9 of 9.
+- Not reached in the recording: game over (0xC30A: the buffer emptied at 0xF4D9 and copied: unit case), pause, 5 pictures (0x7E72, 0x906E, 0x9730 never drawn).
+
+## Results
+- Default 1: met: every call of the two plotters is a sprite but the 104 scenery calls told by their return address; the front waves are both.
+- Default 2: met: after every copy the window's own bytes hold no figure (3,608 windows compared with the same window after the game's undo).
+- Default 3: met: sprites in the order of the calls, front waves between.
+- Default 4: met: palette offset by the picture's address, fixed in the build (hook tables), compared at every copy.
+- Default 5: met: sprites change with the copy that changes the original's picture; the screen's clearing takes them off with the window's last line.
+- Visible colour: 27,586 cells under figure pixels checked, 0 hold a figure colour; the original coloured 12,751 of them.
+
+## Pacing measurement
+- The original's copies take 40,770 T (0xF505), 64,480 T (0xF50C) and 53,890 T (0xC712) in an emulated Next at 3.5 MHz, 54 / 90 x 601 T and 90 x 491 T without memory waits. The hook waits out 36,620, 59,290, 71,160 (0xF513) and 49,040 T less what the notes took.
+- Emulated Next, original beside build, same keys, time of the same passes: zone 1 1.000 (242 passes), zone 2 1.010 (64), dock 1.004 (67), zone 3 1.003 (66), monster 0.999 (57), base 1.000 (72); the same number of interrupts taken.
+- The change of sprites and window lasts 23 to 47 lines and ends at least 13 lines before the beam is back at the window's first line, in all 580 changes logged there; never over line 248.
+
 ## Lessons
 - [local: masks were looked for in the picture data] failed: the first sheet read each line as picture and mask and showed torn figures; the data has no mask, the game makes it while drawing; seen at once on the sheet, cost minutes
 - [local: the whole recording and every picture asked before the design] worked: one log at both plotters gave all 105 pictures, their colours, places and callers, and showed that the first 15,000 frames the survey used hold only the first half of the figures
 
 - [local: a second copier] failed: the design first knew three heads of the window copy; counting undo calls without a copy before them (1,153) showed the monster fight's own copier 0xC712; cost minutes, would have left its figures without sprites
+
+- [kb lesson.nop-stores-keep-timing] worked: the plotters' stores set at each call, loads for a figure, stores for scenery: simpler than the design's undo before the copy, one way for all three zones, no time to give back
+- [kb lesson.mmu-slot-0-with-interrupts] worked: the ROM bytes the interrupt handler reads are carried in the hook page, so interrupts stay on inside every hook
+- [kb lesson.ld-a-i-simulator-int-active] failed: one unit case in 70 came back with interrupts off, for some wait times only; 20 minutes; the simulator's own interrupt window upsets LD A,I in a machine whose interrupts the test gives
+- [local: the design took a frame painter for a wipe] failed: 0xB9A5 was in the plan as "the window emptied"; it draws the frame's two sides. A unit case that compared both screens after it showed it at once; read what a hide place writes, not only that it writes there
+- [local: figure colours painted beside the plotter] failed: the design called 0xEAC2 "the sea turned red at a hit"; it is the mast's own green, and 0xC179 the dock crew's cyan. Compare the colours of every cell after a copy with the same window without figures
+- [local: cuts the game sets for single figures] failed: three operands (0xC32A, 0xC32B, 0xD35A) cut single figures inside the window; the design had one clip window. Log the plotters' clip variables with every call
+- [local: the original's mask has slips at byte edges] worked: the ring made again byte by byte as the game's code does it gave the original's screen to the pixel, so the comparison needs no tolerance and a figure one pixel off would fail
 
 ## Friction
 - reuse: [none: the screen copier matches army_moves' by code; read its notes at stage 1]
@@ -126,11 +153,17 @@ Moving figures: yes: the commando on a boat, jumping frogmen, and underwater a d
 - scratch: [none: probes dropped]
 
 ## Technique use
-- [none: no card or probe used at intake]
+- patch.display-atomic-switch: used (sprites and window in one go out of the beam)
+- patch.pace-limiter: used (asm/lib/hlib_pace.asm: windows, debt, hold / resume)
+- patch.restore-speed: used (the caller's speed after the copy and inside the interrupt handler)
 
 ## Lesson use
-- [none: no shared lesson opened at intake]
+- lesson.nop-stores-keep-timing: used
+- lesson.save-under-undone-before-the-copy: read, not used (the stores as loads need no undo)
+- lesson.mmu-slot-0-with-interrupts: used
+- lesson.other-screen-writers-hide-figures: used
 
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-23 stage A1 (design: save-under undone before the copy, figures as sprites, front waves cut the boat).
+- 2026-12-23 stage B1 (sites, hooks, engine, verifier; the design simplified: stores as loads).
