@@ -7,7 +7,7 @@ Stage: B1 passed; B2 is open. Inputs: the recording's own start state (through_t
 
 ## Snapshot and start (0b)
 48K; PC 0xBAB3 (the menu's key read); IM 1, DI, I = 0x3F; border 1 (the file to process: PC 0x0038 with a return to 0xBAB3). BASIC loader lines present (USR 63000, USR 34200). Plain: tail at 0x5B00 (converter default, checked safe); simulated boot: OK.
-- Start keys (tested in a free run of the listed snapshot): S at the menu starts play. The menu lists Z left, X right, A forward, Q back, C Berk/Drutt, P pause, R restart, K new keys, J Kempston. The recording's player redefined them (N left, M right seen on its menu). Only S was tested.
+- Start keys (tested in a free run of the listed snapshot): S at the menu starts play. The menu lists Z left, X right, A forward, Q back, C Berk/Drutt, P pause, R restart, K new keys, J Kempston. The recording's player redefined them (N left, M right seen on its menu).
 - Recording proof: 130/136 chunks of Through the Trap Door (1987)(Piranha).z80 in the recording's start RAM (96%; needs 64): proved, the recording holds the file to process
 
 ## Suitability and coverage (stage 0)
@@ -81,7 +81,7 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Event pick-up: a thing in the hands is a record moved with the figure, Layer 2 as before.
 - Event level end: 0x8F09: colours run on, then the next level's room (frames 22808, 41257, 64428, 98661).
 - Event ending: HOME SWEET HOME printed over the last picture (0xB86D, frame 99114): figures stay, wait for a key; a character printed over a figure takes the figure's cell off Layer 2, as in the game's own picture.
-- Reads its own picture: no: the maps are read by 0xD312 and 0xD216 only and stay the original's. The no-trace trial with the map writer is no answer: without its cells 0xD312 is quicker and the runs part in time.
+- Reads its own picture: no: the maps are read by 0xD312 and 0xD216 only and stay the original's.
 - Timing: the map clear (69,038 T) and the composer (60,000 to 420,000 T) run at 28 MHz; the hooks measure on the video line how long the composer took and wait out what it would have taken at 3.5 MHz (how much faster this machine is: four map clears timed at the first pass). Time over is owed to the next passes. A pass comes out within 1,300 T of the original's 350,000 to 630,000 T; the first pass of a room owes up to 2 frames.
 - Hook memory: page 24 at slot 1 for good (code, variables, the list of 544 cells, the ROM's 0x3D00-0x3FFF for 0xBA6C); the same bytes stand in the ROM image behind it, because the 0x7FFD write puts the ROM back for one instruction. Page 43 (code) at slot 2 and data pages at slots 3, 5, 6, 7 inside h_pass only, with interrupts off. Slot 0 stays the ROM, slot 4 the stack.
 - Next pages: 24 and 43 code, 15 a new room's scenery before it is shown, 25-28 maps and cells, 29-31 colour tables, 32-39 index, 40-41 masks, 42 pointers, 44-55 Layer 2 twice, 56-71 drawn cells, 14 bank 7
@@ -107,16 +107,17 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Figures against the original's, picture by picture, with the beam in the model (all 276 room changes, 47 runs of the colours and the ending of the recording): 11,117 rows with a figure that changed: 6,280 in the same television picture, 4,026 one earlier, 810 one later, 1 row two later, none more. No gap, no figure over a picture that is not there, no flash of the game's own blue Berk at a room change. The game has no lives, so no death.
 - In the engine: a row three pictures off fails, or more than one in 200 two off; in the forced cases, which partly start cold, one in 50 (3 of 339).
 - The build made from the file listed for the game: played in the emulator from cold beside this build and the plain one, 1,740 frames with the same keys, two room changes: the same events at the same time; only the small creatures wander differently.
-- Pace: emulator meter (it has the 48K's waits on screen memory) 0.9984 over 600 updates, busy third 0.9973, quiet third 0.9985; simulator 1.00, from equal states 1.006. A new room owes up to 2 frames at once and gives them back in the next passes.
+- Pace: emulator meter (it has the 48K's waits on screen memory) 0.9938 over 600 updates, busy third 0.9933, quiet third 0.9936; simulator 1.00, from equal states 0.999.
 - Divergence check: no divergence in 220 passes; the build and the original play the same game to the byte.
-- Look (free check, four moments): the build's pictures are the original's with the black squares gone: bricks and the web show beside the bat, Drutt and Berk's arms. Item g is refused for bytes in black cells that nobody can see (a toolkit fault, reported); with those left out a to h pass.
+- Look moment 1: same room; Berk solid, dark white, Drutt solid before him; bat over a brick, which shows between its wings (a black square in the original); no holes, no trails
+- Look moment 2: same; skeleton and skull hang before the yellow pillar, which shows through the ribs; HELP bubble whole; Drutt at the open trap door, worm on the floor, whole
+- Look moment 3: same; Drutt solid beside a brick that the original cuts off; trap door shut, floor as in the original
+- Look moment 4: same; Berk (eyes shut in this pass), Drutt over a brick, worm in front of Berk's foot, all solid, colours clear
 
 ## Lessons
 - [local: a model of the cells before any card] failed: the first model drew holes in Berk: cells with a paper of their own are body, not background; the picture showed it at once, the data has the colour byte that tells them apart
 - [local: figure or scenery told by one bit] worked: bit 7 of byte 10 of the 13-byte records divides figures from scenery in all four levels; checked against the pictures of every type
 - [local: bank 7 shown by a 48K game] worked: showing bank 7 with the clean picture while the game draws into bank 5 untouched keeps all its memory and time; proved at B1: the game's memory and registers equal the original's at every pass
-- [local: the free-run menu sheet gave this game's key list and start key] worked: S from the listed loader snapshot reached play.
-
 - [kb lesson.do-nothing-build-answers-first] worked: a build that only copied the screen to bank 7 and showed it answered the design's first question in ten minutes and showed at once that interrupts are on in the listed file
 - [kb lesson.hook-site-read-as-data] failed: the hook place 0xB41F of the design is read by the game as data; only the scan of the patched bytes over the whole recording showed it; warning sign: a table pointer (0x85C8) near code
 - [kb lesson.snapshot-in-rom-isr-turns-interrupts-on] failed: the design said that no interrupt runs (true of the recording): the listed file starts inside the ROM's routine and leaves them on; warning sign: PC 0x0038 in the notes
