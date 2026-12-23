@@ -1969,6 +1969,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "city_connection",
@@ -1981,7 +1982,8 @@
       "sprites": "a1c1fc2eab32aba8450091b3ab517f83",
       "nooutline": "8dd636506aeaed7e4a1c8d18fcee56b4"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
