@@ -38,7 +38,7 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - Look moment 2: same room; he stands at the rock wall, whole and solid, thin black lines at belt and arm, black between his legs, one black row under his boots; the flower's cyan no longer on him
 - Look moment 3: same room; he stands in the same pose, solid, dark white; grass, creeper, pink flower and power bar as in the original
 - Look moment 4: same room; the same knight in place, whole; the snake further along the grass, as in the original
-- Speed revisit: 2026-12-23, pace 0.9792 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Speed revisit: 2026-12-24, pace 0.9968 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
 - Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 254, (137, 143): look there); h not judged: no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 0.98 (emulator); defer-to-owner (the owner may overturn it)
 - Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 0.98 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
@@ -54,15 +54,15 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - Depth (B2 fix): the latest draw in front: a figure the mover draws again where it is (no pixel changes) moves to the end of the list and is repainted. Over 20000 frames: 228 such calls, 164 moved a figure. Verify: the hooks' list against the model's draw order after every hook; negative neg_front caught.
 - R (B2 fix): the snapshot holds 8 LD A,R and R differed at the mover's return. save reads R, the hand-ons set it from that plus a constant per path; the verify compares R at every hook return; negative neg_r caught.
 - Stack (B2 fix): B1 CALLed the mover body, so SP inside the body was 2 lower than the original's. B2 jumps to the body with mv_back in the caller's return slot (lesson.hook-body-on-game-stack) and puts the caller back there.
-- Divergence check (1500 frames, held X, main at #808): PASS, 512 of 512 timing only; strict-window pace 1.001. Tool fix: the check counted the state page's code (slot 6, 0xCC00 up) as game code.
+- Divergence check (1500 frames, held X, main at #808): PASS, 512 of 512 timing only; strict-window pace 1.002. Tool fix: the check counted the state page's code (slot 6, 0xCC00 up) as game code.
 - Speed (B2): the mover body runs at 28 MHz inside a pace window (LEAN) round the hook and the body; mv_back waits to the original's T for that call: a closed form of the two sides, checked against the original's T on 20000 random sides and exact on 1477 of 1728 replayed calls; overruns go to the debt.
 - Blitter evaluation: 12.6 pattern bytes and 26.8 attribute bytes a frame, made pixel by pixel: below the crossover (lesson.blitter-tiny-copies-cpu); candidate: none.
 - Pace start: 60-90:0
 - Pace keys: X
 - Pace pass: 0x5E3C
 - Pace pass why: 0x5E3C runs once each pass of the main loop (called at 0xEA0B; 3004 passes in 3000 frames with X held). The earlier pass 0x7FFF (the hero's draw) runs only while he moves, so the emulator meter, which presses its keys by the pass count, never started.
-- Pace, emulator (1.3's mover code, updates counted from the hero's first step in each run, the same key held, his path equal), whole run / quiet third / busy third: X 1.000 / 0.991 / 1.000 and K with X 0.996 / 0.991 / 0.994 over 570 updates; in the water (395 of 484 updates swimming, from the room's state at frame 2008) 0.998 / 1.002 / 1.001. The plain build, with no hook: 0.996 / 0.993 / 1.011, water 0.995 / 0.996 / 0.995.
-- Pace third: quiet 0.7880: drift: his first step is update 26 in the original and 29 in the build, so the keys come at other moments; in step (Pace, emulator) the third is 0.991.
+- Pace, emulator (updates counted from the hero's first step in each run, the same key held, his path equal), whole run / quiet third / busy third: 1.4: X 1.003 / 0.990 / 1.003 and K with X 1.002 / 0.997 / 1.002 over 570 updates; in the water (1.3, 484 updates from the room's state at frame 2008) 0.998 / 1.002 / 1.001. The plain build, with no hook: 0.996 / 0.993 / 1.011, water 0.995 / 0.996 / 0.995.
+- Pace third: quiet 0.9384: drift: his first step is update 26 in the original and 29 in the build, so the keys come at other moments; in step (Pace, emulator) the third is 0.990.
 - Pace, emulator, what misleads: the meter counts updates from the first pass, and 26 to 30 passes run before his first step, another number in each run: the plain build got 0.56 to 0.85 in the quiet third. Compare with the plain build first.
 - Default 1: met: every figure the shared mover 0x8017 draws (22 CALL sites and 0x7FFF falling in) is a sprite set, keyed by place, rows and image; verify: the sprite layer against the toggle model after every hook.
 - Default 2: met: only the mover entry, the two clears, a blast's end and the curtain's line are hooked (docs/sites/sir_fred.json); tiles, rope, colour writer, HUD and ROM text are unpatched; the ULA is the original's byte for byte, but for a move that goes on.
@@ -82,12 +82,13 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 ## Ends (2026-12-23): how a figure leaves the screen
 - Fault up to build ef9f4de0: figures ended only by a mover call or a clear. A blast's end wipes its cells with AND (0x6759): bomb and sparks stood until the room was left (350 frames). The final curtain is drawn by the ROM (DRAW, 0x93DE, 0x93F3): the hero and the princess stood before it and THE END. As a blast ended the hero was missing for a frame (0x9432 takes him off, 0x67A0 puts him on).
 - Why the verify passed: the model ended figures as the hooks did, by the mover's XOR alone, and nothing asked the original's own screen. Now it does (`lost`, `stays`): a pixel overwritten without XOR, or a colour cell set by the ROM, ends that part of the figure; a sprite that still shows it after 8 frames is a fault. Made-up blast and curtain cases run in every window; ef9f4de0 fails them and the replay (blasts at frames 10570, 12445, 15353; curtain from 21137).
-- By the mover: off for good 0x68E5 (star), 0x7230 and 0x7784 (archer, falling items), 0x9DA3 (arrow), 0xEDC0, 0x6287 (cloud): the sprites go in the same call. Off and on again: One switch a figure; new there: 0x943E (the lift 0x638D, a blast's end): the pixels go at once, the sprites stay to the second call. The original blinks him at each step of the lift; here not.
+- By the mover: off for good 0x68E5 (star), 0x7230 and 0x7784 (archer, falling items), 0x9DA3 (arrow), 0xEDC0, 0x6287 (cloud): the sprites go in the same call. Off and on again: One switch a figure; new there: 0x943E (the lift 0x638D, a blast's end): the pixels go at once, the sprites stay to the second call. The original blinks him on the lift; here not.
 - Not reached in the recording: 0x719D / 0x71AB (archer turned), 0xE68F (gravestone), 0xBAA0, 0x7B54 (blades): each of the ten calls that only take off, made up in the simulator: pixels and sprites both gone in the call. The item wipe 0x9C31 and the lift's tiles met no figure. Text over the play area: only THE END.
+- Seen on two emulators: a blast (every frame), the curtain to THE END, a sword fight.
 - Hide 0x6799: the original keeps its figures +0 frames (recording): a figure with no pixel left on the screen goes, with the hero's redraw 100 T later
-- Hide 0x93FC: the original keeps its figures +281 frames (recording): the curtain takes them colour cell by colour cell, and the sprites are cut the same way before each of its lines
+- Hide 0x93FC: the original keeps its figures +281 frames (recording): the curtain takes them colour cell by colour cell, the sprites are cut the same way before each line
 - Hide 0x73F7: the original keeps its figures +0 frames (recording)
-- Hide 0xE6FD: not reached: the recording has no game over; its LDIR from 0x4000 takes 2 frames, the sprites go at its start (game over looked at on an emulator)
+- Hide 0xE6FD: not reached: the recording has no game over; its LDIR takes 2 frames, the sprites go at its start (seen on an emulator)
 
 ## Hardware
 - 2026-12-22, owner, after playing the beta on a real Next (shown_on hardware): "Sir Fred , main character changes colours, fix the rule that allowed this please AND the border is too thick."
