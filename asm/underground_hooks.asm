@@ -1,0 +1,594 @@
+; Under Ground (System 4, 48K) - every figure as hardware sprites (games/underground.md).
+; Every game address is a SITE_* name (docs/sites/underground.json); hardware values are HW_* names.
+; The game XORs 16 x 16 figures on the screen with two copies of one plotter, most of them from two drawing lists (creatures,
+; then player and shot, each behind a HALT), and takes a figure off by drawing it again. Both plotters still run, with their
+; stores turned into CP (HL): the same time and the same number of instructions, nothing on the screen. The patch:
+; - e_listp / e_listc (the head of a list, HALT included): the whole list is read right after the interrupt, each entry
+;   switches a figure (picture, x, y) on or off, and the sprites change above the picture;
+; - e_draw / e_drawc (the calls of the plotters outside the lists): the same for one figure; a figure switched on is shown
+;   at once (the beam not on it), one switched off goes with the next change, so nothing blinks;
+; - e_piece: an object laid in the panel is drawn by the game's own plotter: the stores are put back for that one draw;
+; - e_wipe: the sprites' clip window closes with the wipe after a death; e_room, e_ending, e_title: every sprite off.
+; Each figure has five sprites: its shape in black one pixel up, down, left and right (the outline), then the figure.
+; Code in the alt ROM image, list and stack in unused RAM. Interrupts stay on: the game's own handler never comes here.
+
+        DEVICE ZXSPECTRUMNEXT
+
+ORGROM  EQU 0x386E      ; not-address: the free block of the 48K ROM
+SETUP_ORG EQU 0xD000    ; not-address: the loader stub's setup origin, outside the game's memory
+SPORT   EQU 0x5B        ; not-address: the sprite pattern port (low byte)
+SWIN    EQU 0xA000      ; not-address: slot 5, the pattern pages' window at the start
+PATPAGE EQU 26          ; not-address: bank 13: 128 patterns of 128 bytes, in two pages
+
+; the list: 16 places of 8 bytes (see 'place' below), each with its own five sprites: a later place is in front
+STATE   EQU 0x5E00      ; not-address: 0x5E00-0x5F7F, zero and unused in the original
+LIST    EQU STATE       ; not-address: +0 flags (bit 0 on, bit 1 changed, bit 2: x - 256), +1 x, +2 y, +3 picture, +4 palette row * 16
+NPLACE  EQU 16
+V_SP    EQU STATE + 0x80        ; not-address: 2: the game's stack
+V_SPD   EQU STATE + 0x82        ; not-address: the caller's CPU speed
+V_COL   EQU STATE + 0x83        ; not-address: the colour of a figure drawn outside the lists
+V_DROP  EQU STATE + 0x84        ; not-address: figures that found no place
+HLIB_V_R EQU STATE + 0x88       ; not-address: 3
+HSTK    EQU STATE + 0x170       ; not-address: the hooks' stack, down from here
+
+; places
+P_OBJ   EQU 0                   ; 2: the room's object
+P_CRE   EQU 2                   ; 8: creatures, hunter, drop and what they leave
+P_SHOT  EQU 10                  ; 4: shot, puffs, the menu's pointer
+P_PLAY  EQU 14                  ; 2: the player
+; pictures (numbers in the graphics table)
+G_SHOT  EQU 14
+G_CRE   EQU 17
+G_OBJ   EQU 23
+G_OBJ_END EQU 33
+G_NUM   EQU 104
+G_POINT EQU 104
+ROW_WHITE EQU 0x70              ; not-address: palette rows: 1-7 the Spectrum inks, 9-15 bright, 8 black, 0 an object's own colours
+ROW_BLACK EQU 0x80              ; not-address
+OP_STORE EQU 0x77               ; LD (HL),A
+OP_QUIET EQU 0xBE               ; CP (HL)
+
+; R as the original leaves it (the game takes random numbers from it): deltas mod 128, measured by hooklib.r_check
+D_LIST  EQU 107         ; not-address
+D_DRAW  EQU 105         ; not-address
+D_PIECE EQU 0           ; not-address
+D_ROOM  EQU 107         ; not-address
+D_CLEAR EQU 107         ; not-address
+D_WIPE  EQU 107         ; not-address
+
+        INCLUDE "lib/hlib_speed.asm"
+
+        ORG ORGROM
+        INCLUDE "lib/hlib_r.asm"
+        MACRO ENTER
+        ld (V_SP),sp
+        ld sp,HSTK
+        push af
+        push bc
+        push de
+        push hl
+        call h_enter
+        ENDM
+        MACRO LEAVE delta
+        ld a,delta
+        call h_leave
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ld sp,(V_SP)
+        ENDM
+h_enter:
+        HLIB_R_IN
+        HLIB_SPEED_IN_ABC V_SPD
+        ret
+h_leave:
+        call hlib_r_set
+        HLIB_SPEED_OUT_A V_SPD
+        HLIB_R_OUT
+        ret
+
+e_listp:
+        ld (SITE_LOCAL_PLAYER_LIST_HEAD_PTR),ix
+        halt
+        ENTER
+        call h_list
+        LEAVE D_LIST
+        jp SITE_LOCAL_PLAYER_LIST_LOOP
+
+e_listc:
+        ld (SITE_LOCAL_CREATURE_LIST_HEAD_PTR),ix
+        halt
+        ENTER
+        call h_list
+        LEAVE D_LIST
+        jp SITE_LOCAL_CREATURE_LIST_LOOP
+
+e_draw: ex af,af'
+        ld (V_COL),a
+        ex af,af'
+        ENTER
+        call h_draw
+        LEAVE D_DRAW
+        jp SITE_PLOTTER_ENTRY
+
+e_drawc:
+        ex af,af'
+        ld (V_COL),a
+        ex af,af'
+        ENTER
+        call h_draw
+        LEAVE D_DRAW
+        jp SITE_LOCAL_PLOTTER_CREATURE
+
+; the plotter's stores back for one draw (it lands on whole cells of the panel, outside every figure's way)
+e_piece:
+        push af
+        ld a,OP_STORE
+        call h_store
+        pop af
+        call SITE_PLOTTER_ENTRY
+        HLIB_R_IN
+        push af
+        ld a,OP_QUIET
+        call h_store
+        ld a,D_PIECE
+        call hlib_r_set
+        pop af
+        HLIB_R_OUT
+        ret
+h_store:
+        ld (SITE_LOCAL_STORE_PLAYER_CELL),a
+        ld (SITE_LOCAL_STORE_PLAYER_RIGHT),a
+        ld (SITE_LOCAL_STORE_PLAYER_MIDDLE),a
+        ld (SITE_LOCAL_STORE_PLAYER_LEFT),a
+        ret
+
+e_room: ENTER
+        call h_clear
+        LEAVE D_ROOM
+        push hl
+        ld hl,SITE_LOCAL_ROOM_CLEAR_MAP
+        jp SITE_LOCAL_ROOM_CLEAR_ON
+
+e_ending:
+        ENTER
+        call h_clear
+        LEAVE D_CLEAR
+        ld hl,HW_ATTR
+        jp SITE_LOCAL_ENDING_CLEAR + 3
+
+e_title:
+        ENTER
+        call h_clear
+        LEAVE D_CLEAR
+        ld hl,HW_ATTR
+        jp SITE_LOCAL_TITLE_CLEAR + 3
+
+e_wipe: ENTER
+        ld hl,(V_SP)
+        inc hl
+        ld a,11                 ; steps done: 1 to 10; as many cells are gone on every side
+        sub (hl)
+        call h_wipe
+        LEAVE D_WIPE
+        ld hl,SITE_LOCAL_WIPE_DELAY
+        jp SITE_LOCAL_WIPE_STEP + 3
+
+; ---- a drawing list at IX: every entry switched, then the changes shown (right after the interrupt: the beam is below)
+h_list: push ix
+.l:     ld c,(ix+0)
+        ld a,c
+        inc a
+        jr z,.end
+        ld b,(ix+1)
+        ld l,(ix+2)
+        ld h,(ix+3)
+        ld a,(ix+4)
+        call h_switch
+        ld bc,5
+        add ix,bc
+        jr .l
+.end:   pop ix
+neg_list:
+        jr h_show
+
+; ---- one figure drawn outside the lists
+h_draw: ld bc,(HSTK - 4)        ; ENTER's BC: y, x
+        ld a,h
+        push af
+        ld a,(V_COL)
+        push hl
+        push bc
+        call h_switch
+        pop bc
+        pop hl
+        push af
+        ld a,c                  ; a puff past the right edge: the original's screen address runs on, so the part beyond the
+        cp 241                  ; edge shows at the left, a character row lower: a second figure, 256 pixels to the left
+        jr c,.whole
+        ld a,b
+        add a,8
+        ld b,a
+        ld a,(V_COL)
+        call h_switch
+        jr z,.whole
+        ld a,l
+        and 0xF8
+        ld l,a
+        set 2,(hl)
+.whole: pop af
+        pop hl                  ; H = the high byte of its picture's address
+        jr nz,.on
+        ld a,h
+        cp SITE_LOCAL_POINTER_GFX >> 8
+        ret nz                  ; switched off: it goes with the next change (the pointer has none behind it: now)
+.on:    ld hl,LIST
+        ld b,NPLACE
+.w:     bit 1,(hl)
+        call nz,h_beam
+        ld a,l
+        add a,8
+        ld l,a
+        djnz .w
+        ; and on into h_show
+
+; ---- every changed place to its five sprites
+h_show: ld hl,LIST
+        ld c,0                  ; sprite number
+.l:     bit 1,(hl)
+        jr z,.next
+        res 1,(hl)
+        ld a,c
+        nextreg 0x34,a
+        bit 0,(hl)
+        jr nz,.on
+        ld b,5
+.off:   nextreg 0x78,0
+        djnz .off
+        jr .next
+.on:    push bc
+        push hl
+        ld d,(hl)
+        inc l
+        ld a,(hl)
+        add a,32
+        ld e,a
+        ld a,0
+        adc a,a
+        bit 2,d
+        jr z,.right
+        xor a                   ; the second part: 256 to the left
+.right: ld d,a                  ; DE = sprite x
+        inc l
+        ld a,(hl)
+        add a,32
+        ld b,a                  ; B = sprite y
+        inc l
+        ld a,(hl)               ; picture N: attribute 3 = shown, 5 bytes, N >> 1; attribute 4 = 4 bits, N & 1 in bit 6
+        inc l
+        ld c,(hl)               ; C = palette row
+        push bc
+        ld l,0x80
+        srl a
+        jr nc,.even
+        ld l,0xC0
+.even:  or 0xC0
+        ld h,a
+.opt:
+        jr .edges               ; the build without outlines: to .none
+.edges: dec b
+        call h_edge
+        inc b
+        inc b
+        call h_edge
+        dec b
+        dec de
+        call h_edge
+        inc de
+        inc de
+        call h_edge
+        dec de
+.body:  pop bc
+        ld a,d
+        or c
+        call h_one
+        pop hl
+        pop bc
+.next:  ld a,c
+        add a,5
+        ld c,a
+        ld a,l
+        add a,8
+        ld l,a
+        cp NPLACE * 8
+        jr nz,.l
+        ret
+.none:  ld c,4
+.n:     nextreg 0x78,0
+        dec c
+        jr nz,.n
+        jr .body
+
+; one black copy at DE, B: H = attribute 3, L = attribute 4
+h_edge: ld a,d
+        or ROW_BLACK
+h_one:  ld c,a
+        ld a,e
+        nextreg 0x35,a
+        ld a,b
+        nextreg 0x36,a
+        ld a,c
+        nextreg 0x37,a
+        ld a,l
+        nextreg 0x39,a
+        ld a,h
+        nextreg 0x78,a          ; and the next sprite
+        ret
+
+; ---- a figure drawn: BC = y x, HL = its graphic, A = its colour. Drawn there already: off; else on. NZ: on
+h_switch:
+        ld e,a
+        ld a,h
+        cp SITE_LOCAL_POINTER_GFX >> 8
+        ld d,G_POINT
+        jr z,.known
+        sub SITE_GFX_TABLE >> 8
+        ret c                   ; the empty picture in the printer buffer: nothing to show
+        add a,a
+        add a,a
+        add a,a
+        ld d,a
+        ld a,l
+        rlca
+        rlca
+        rlca
+        and 7
+        or d
+        sub (SITE_GFX_TABLE & 0xFF) >> 5
+        cp G_NUM
+        jr c,.in
+        xor a                   ; no figure of the table
+        ret
+.in:    ld d,a
+.known: ld a,e                  ; the palette row: the ink, bit 7 its brightness
+        and 7
+        bit 6,e
+        jr z,.dark
+        or 8
+.dark:  or a
+        jr nz,.ink
+        ld a,8
+.ink:   swapnib
+        ld e,a
+        ld a,d                  ; the place: by the picture
+        ld h,LIST >> 8
+        cp G_SHOT
+        jr nc,.n1
+        ld e,ROW_WHITE          ; the player: one colour in every state
+        ld l,P_PLAY * 8
+        ld a,2
+        jr .find
+.n1:    ld l,P_SHOT * 8
+        cp G_CRE
+        jr c,.four
+        cp G_POINT
+        jr z,.four
+        cp G_OBJ
+        jr c,.cre
+        cp G_OBJ_END
+        jr nc,.cre
+        ld e,0                  ; an object: its quarters' colours are in the picture
+        ld l,P_OBJ * 8
+        ld a,2
+        jr .find
+.four:  ld a,4
+        jr .find
+.cre:   ld l,P_CRE * 8
+        ld a,8
+.find:  push ix
+        ld ixl,a                ; places to look at
+        ld ixh,a
+        push hl
+.s:     bit 0,(hl)
+        jr z,.no
+        inc l
+        ld a,(hl)
+        cp c
+        jr nz,.no1
+        inc l
+        ld a,(hl)
+        cp b
+        jr nz,.no2
+        inc l
+        ld a,(hl)
+        cp d
+        jr nz,.no3
+        dec l
+        dec l
+        dec l
+        ld (hl),2               ; found: off, changed
+        pop hl
+        pop ix
+        xor a
+        ret
+.no3:   dec l
+.no2:   dec l
+.no1:   dec l
+.no:    ld a,l
+        add a,8
+        ld l,a
+        dec ixl
+        jr nz,.s
+        pop hl
+        ld a,ixh
+        ld ixl,a
+.f:     bit 0,(hl)
+        jr z,.free
+        ld a,l
+        add a,8
+        ld l,a
+        dec ixl
+        jr nz,.f
+        pop ix
+        ld hl,V_DROP
+        inc (hl)
+        xor a
+        ret
+.free:  pop ix
+        ld (hl),3
+        inc l
+        ld (hl),c
+        inc l
+        ld (hl),b
+        inc l
+        ld (hl),d
+        inc l
+        ld (hl),e
+        ld a,1
+        or a
+        ret
+
+; ---- wait until the beam is off the place at HL (its lines and a few more). BC, HL kept
+h_beam: push bc
+        push hl
+        inc l
+        inc l
+        ld a,(hl)
+        sub 4
+        ld e,a
+        ld d,0                  ; 256 looks at the most: no line counter, no wait
+        ld bc,0x243B
+.l:     ld a,0x1E
+        out (c),a
+        inc b
+        in a,(c)
+        dec b
+        rra
+        jr c,.done              ; line 256 on
+        ld a,0x1F
+        out (c),a
+        inc b
+        in a,(c)
+        dec b
+        sub e
+        cp 24
+        jr nc,.done
+        push bc
+        ld b,30
+.d:     djnz .d
+        pop bc
+        dec d
+        jr nz,.l
+.done:  pop hl
+        pop bc
+        ret
+
+; ---- the wipe: A = steps done. The window closes with it; the bars meet at step 8 and nothing is left
+h_wipe: cp 8
+        jr nc,h_clear
+        add a,a
+        add a,a
+        add a,a
+        ld b,a
+        push bc
+        call h_show             ; a puff just switched off
+        pop bc
+neg_wipe:
+        nextreg 0x1C,2
+        ld a,b
+        nextreg 0x19,a
+        cpl                     ; 255 - 8 n
+        nextreg 0x19,a
+        ld a,b
+        nextreg 0x19,a
+        ld a,127
+        sub b
+        nextreg 0x19,a
+        ret
+
+; ---- nothing on show, the window whole again
+h_clear:
+        ld hl,LIST
+        ld b,NPLACE
+.l:     ld a,(hl)
+        and 1
+        add a,a
+        or (hl)                 ; changed, if it was on
+        and 2
+        ld (hl),a
+        ld a,l
+        add a,8
+        ld l,a
+        djnz .l
+neg_clear:
+        call h_show
+        ld b,0
+        jr neg_wipe
+
+rom_end:
+
+; ---- start-up, called once by the stub ----
+        ORG SETUP_ORG
+setup:  nextreg 0x43,0x20       ; sprite palette 0, auto-increment
+        nextreg 0x40,0
+        ld d,0                  ; 16 rows: index 1 the row's colour (row 0: blue), 2-15 the colours themselves; row 8 all black
+.row:   xor a
+        nextreg 0x41,a
+        ld a,d
+        or a
+        jr nz,.own
+        inc a
+.own:   ld hl,colours
+        add hl,a
+        ld a,(hl)
+        nextreg 0x41,a
+        ld hl,colours + 2
+        ld b,14
+.k:     ld a,d
+        cp 8
+        ld a,0
+        jr z,.black
+        ld a,(hl)
+.black: nextreg 0x41,a
+        inc hl
+        djnz .k
+        inc d
+        bit 4,d
+        jr z,.row
+        nextreg 0x4B,0          ; 4-bit index 0 see-through
+        xor a
+.h:     nextreg 0x34,a
+        nextreg 0x38,0
+        inc a
+        cp 128
+        jr nz,.h
+        ld bc,HW_PORT_SPRITE_SLOT
+        xor a
+        out (c),a
+        ld a,PATPAGE
+        call .page
+        ld a,PATPAGE + 1
+        call .page
+        nextreg 0x55,5          ; the game's own page back at slot 5
+        nextreg 0x1C,2          ; the sprites' clip window: the play area, lines 0-127
+        nextreg 0x19,0
+        nextreg 0x19,255
+        nextreg 0x19,0
+        nextreg 0x19,127
+        nextreg 0x15,0x01       ; sprites on, over the ULA, inside the display; a later sprite is in front
+        ret
+.page:  nextreg 0x55,a
+        ld hl,SWIN
+        ld bc,SPORT             ; B = 0: 256 bytes a turn
+        ld a,32
+.p:     otir
+        dec a
+        jr nz,.p
+        ret
+colours:                        ; RRRGGGBB: 0 not used, then the ULA's own Spectrum colours; 8 = black, 9-15 bright
+        db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
+setup_end:
+
+        SAVEBIN "under_rom.bin",ORGROM,rom_end-ORGROM
+        SAVEBIN "under_setup.bin",SETUP_ORG,setup_end-SETUP_ORG

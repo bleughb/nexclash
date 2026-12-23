@@ -1,0 +1,308 @@
+{
+ "game": "underground",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xD964",
+   "bytes": "78e6071e035320011d79",
+   "mask": "ffffffffffffffffffff",
+   "note": "16 x 16 figure at B = y, C = x (pixels), HL = graphic (32 bytes), AF' A = colour: paints the 4 to 9 cells it touches, then XORs the figure; the player's copy. Runs on, with its four stores patched to CP (HL)"
+  },
+  {
+   "name": "local.plotter.creature",
+   "addr": "0xEA93",
+   "bytes": "78e6071e035320011d79",
+   "mask": "ffffffffffffffffffff",
+   "note": "the same plotter, the creatures' copy"
+  },
+  {
+   "name": "local.player.list.head",
+   "addr": "0xD942",
+   "bytes": "dd223cd976",
+   "mask": "ffffffffff",
+   "note": "LD (0xD93C),IX / HALT before the player's drawing list is drawn; patched: JP e_listp"
+  },
+  {
+   "name": "local.player.list.loop",
+   "addr": "0xD947",
+   "bytes": "dd4e00793cc8dd46",
+   "mask": "ffffffffffffffff",
+   "note": "the loop over the list: an entry is x, y, graphic, colour (5 bytes), 0xFF ends it"
+  },
+  {
+   "name": "local.creature.list.head",
+   "addr": "0xEA71",
+   "bytes": "dd226bea76",
+   "mask": "ffffffffff",
+   "note": "LD (0xEA6B),IX / HALT before the creatures' list; patched: JP e_listc"
+  },
+  {
+   "name": "local.creature.list.loop",
+   "addr": "0xEA76",
+   "bytes": "dd4e00793cc8dd46",
+   "mask": "ffffffffffffffff",
+   "note": "the same loop for the creatures"
+  },
+  {
+   "name": "local.call.object",
+   "addr": "0xCE45",
+   "bytes": "cd64d9c1",
+   "mask": "ffffffff",
+   "note": "the room's object, drawn once behind the room; CALL 0xD964; patched: CALL e_draw"
+  },
+  {
+   "name": "local.call.pick_nine",
+   "addr": "0xCF7C",
+   "bytes": "cd64d93a",
+   "mask": "ffffffff",
+   "note": "object 9 picked up: taken off; CALL 0xD964; patched: CALL e_draw"
+  },
+  {
+   "name": "local.call.pick_eight",
+   "addr": "0xCFD6",
+   "bytes": "cd64d93a",
+   "mask": "ffffffff",
+   "note": "object 8 picked up: taken off; CALL 0xD964; patched: CALL e_draw"
+  },
+  {
+   "name": "local.call.mine_shot",
+   "addr": "0xD025",
+   "bytes": "cd64d93e",
+   "mask": "ffffffff",
+   "note": "the thing the hunter laid, taken off: shot; CALL 0xD964; patched: CALL e_draw"
+  },
+  {
+   "name": "local.call.mine_hit",
+   "addr": "0xD059",
+   "bytes": "cd64d911",
+   "mask": "ffffffff",
+   "note": "the same: touched; CALL 0xD964; patched: CALL e_draw"
+  },
+  {
+   "name": "local.call.bomb_hit",
+   "addr": "0xD085",
+   "bytes": "cd64d911",
+   "mask": "ffffffff",
+   "note": "the other thing the hunter leaves: touched; CALL 0xD964; patched: CALL e_draw"
+  },
+  {
+   "name": "local.call.death",
+   "addr": "0xD117",
+   "bytes": "cd64d921",
+   "mask": "ffffffff",
+   "note": "the dying player taken off; CALL 0xD964; patched: CALL e_draw"
+  },
+  {
+   "name": "local.call.puff",
+   "addr": "0xD23B",
+   "bytes": "cd64d9c9",
+   "mask": "ffffffff",
+   "note": "the two puffs of a death; CALL 0xD964; patched: CALL e_draw"
+  },
+  {
+   "name": "local.call.piece_taken",
+   "addr": "0xD2DF",
+   "bytes": "cd64d9ed",
+   "mask": "ffffffff",
+   "note": "objects 0-7 in their right order: taken off the room; CALL 0xD964; patched: CALL e_draw"
+  },
+  {
+   "name": "local.call.object_moved",
+   "addr": "0xD421",
+   "bytes": "cd64d9c9",
+   "mask": "ffffffff",
+   "note": "an object shot goes to another room: taken off; CALL 0xD964; patched: CALL e_draw"
+  },
+  {
+   "name": "local.call.pointer",
+   "addr": "0xDF40",
+   "bytes": "cd64d9c9",
+   "mask": "ffffffff",
+   "note": "the menu's pointer; CALL 0xD964; patched: CALL e_draw"
+  },
+  {
+   "name": "local.call.piece_panel",
+   "addr": "0xD2FC",
+   "bytes": "cd64d9c1",
+   "mask": "ffffffff",
+   "note": "the object just taken is drawn in its place in the panel (x 48-112, y 152 or 168, on whole cells): stays on the ULA; CALL 0xD964; patched: CALL e_piece (the plotter's stores back for this one draw)"
+  },
+  {
+   "name": "local.call.drop_off",
+   "addr": "0xEC43",
+   "bytes": "cd93eac1",
+   "mask": "ffffffff",
+   "note": "the hunter's falling drop, taken off; CALL 0xEA93; patched: CALL e_drawc"
+  },
+  {
+   "name": "local.call.drop_on",
+   "addr": "0xEC6A",
+   "bytes": "cd93eac3",
+   "mask": "ffffffff",
+   "note": "the hunter's falling drop, drawn 2 lines lower; CALL 0xEA93; patched: CALL e_drawc"
+  },
+  {
+   "name": "local.store.player_cell",
+   "addr": "0xD987",
+   "bytes": "772c10fc",
+   "mask": "ffffffff",
+   "note": "LD (HL),A: a cell's colour; patched: CP (HL)"
+  },
+  {
+   "name": "local.store.player_right",
+   "addr": "0xD9B7",
+   "bytes": "772d7aae",
+   "mask": "ffffffff",
+   "note": "LD (HL),A: a figure's pixels; patched: CP (HL)"
+  },
+  {
+   "name": "local.store.player_middle",
+   "addr": "0xD9BB",
+   "bytes": "772d7bae",
+   "mask": "ffffffff",
+   "note": "the same"
+  },
+  {
+   "name": "local.store.player_left",
+   "addr": "0xD9BF",
+   "bytes": "77247ce6",
+   "mask": "ffffffff",
+   "note": "the same"
+  },
+  {
+   "name": "local.store.creature_cell",
+   "addr": "0xEAB6",
+   "bytes": "772c10fc",
+   "mask": "ffffffff",
+   "note": "the same in the creatures' copy"
+  },
+  {
+   "name": "local.store.creature_right",
+   "addr": "0xEAE6",
+   "bytes": "772d7aae",
+   "mask": "ffffffff",
+   "note": "the same"
+  },
+  {
+   "name": "local.store.creature_middle",
+   "addr": "0xEAEA",
+   "bytes": "772d7bae",
+   "mask": "ffffffff",
+   "note": "the same"
+  },
+  {
+   "name": "local.store.creature_left",
+   "addr": "0xEAEE",
+   "bytes": "77247ce6",
+   "mask": "ffffffff",
+   "note": "the same"
+  },
+  {
+   "name": "local.object.cells_top",
+   "addr": "0xCE59",
+   "bytes": "eda0eda0",
+   "mask": "ffffffff",
+   "note": "LDI / LDI: the object's upper two cell colours; patched: four NOPs (the colours are in the sprite)"
+  },
+  {
+   "name": "local.object.cells_bottom",
+   "addr": "0xCE63",
+   "bytes": "eda0eda0",
+   "mask": "ffffffff",
+   "note": "LDI / LDI: its lower two; patched: four NOPs"
+  },
+  {
+   "name": "local.room.clear",
+   "addr": "0xFB2C",
+   "bytes": "e521008011018001",
+   "mask": "ffffffffffffffff",
+   "note": "a new room: map, colours and pixels of the play area emptied; patched: JP e_room"
+  },
+  {
+   "name": "local.room.clear_on",
+   "addr": "0xFB30",
+   "bytes": "11018001ff01",
+   "mask": "ffffffffffff",
+   "note": "where e_room goes on"
+  },
+  {
+   "name": "local.ending.clear",
+   "addr": "0xD42E",
+   "bytes": "210058110158",
+   "mask": "ffffffffffff",
+   "note": "the ending picture: all colours cleared; patched: JP e_ending"
+  },
+  {
+   "name": "local.title.clear",
+   "addr": "0xE06B",
+   "bytes": "210058110158",
+   "mask": "ffffffffffff",
+   "note": "game over or the game left with BREAK: all colours cleared; patched: JP e_title"
+  },
+  {
+   "name": "local.wipe.step",
+   "addr": "0xD201",
+   "bytes": "21b0362d20",
+   "mask": "ffffffffff",
+   "note": "the closing wipe after a death, behind the four bars of a step (its count, 10 down to 1, is the high byte of the word on the stack); patched: JP e_wipe"
+  },
+  {
+   "name": "local.joystick.port",
+   "addr": "0xD595",
+   "bytes": "dbdfa717",
+   "mask": "ffffffff",
+   "note": "IN A,(223): the joystick; patched: port 31, the same bits (223 is a sound port on the Next)"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0x8244",
+   "bytes": "00703a987dc7673f4367535ed38067b8",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "104 graphics of 32 bytes, 16 x 16, the left byte first: the player 0-13, shots and puffs 14-16, objects 23-32, the rest creatures",
+   "kind": "data"
+  },
+  {
+   "name": "local.pointer.gfx",
+   "addr": "0x9D56",
+   "bytes": "0000000000000000001e007f01ff07fdfff103f3007f003e0000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the menu's pointer, 16 x 16",
+   "kind": "data"
+  },
+  {
+   "name": "local.object.table",
+   "addr": "0xCEDC",
+   "bytes": "248547434743448545454545648545454747848543474347a48546464646c48545454646e48544444444048645474547248646064646448647474747",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "ten objects: graphic (2), the colours of its four cells",
+   "kind": "data"
+  },
+  {
+   "name": "local.player.list.head_ptr",
+   "kind": "value",
+   "value": "0xD93C",
+   "note": "the word where the list builder writes the player list's next entry"
+  },
+  {
+   "name": "local.creature.list.head_ptr",
+   "kind": "value",
+   "value": "0xEA6B",
+   "note": "the same for the creatures"
+  },
+  {
+   "name": "local.room.clear_map",
+   "kind": "value",
+   "value": "0x8000",
+   "note": "the map of cells the rules read, emptied for a new room"
+  },
+  {
+   "name": "local.wipe.delay",
+   "kind": "value",
+   "value": "0x36B0",
+   "note": "the wipe's delay count for one step"
+  }
+ ]
+}
