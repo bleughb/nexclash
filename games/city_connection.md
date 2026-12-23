@@ -15,14 +15,12 @@ Stage: B2. One hook at the copy; build, engine and verifier are there. Start wit
 ## Suitability and coverage (stage 0)
 - Moving figures: yes. The car, police cars, cats and pickups over scrolling city scenery (preview frames).
 - GATE: CHECK (1 CALL site not reached). Clash: clear (18.4% of frames).
-- Open call 31549 -> 33024 (0x7B3D -> 0x8100): none. the survey reads screen copier from a code signature (read the code), 13728000 pixel / 0 attribute bytes; machine search: 722083 frames explored from 5 start(s); nearest code run: 126 bytes away at 31423 (0x7ABF); prompts answered: 168. Disposition: entry: 0x7B3D is CALL 0x8100, whose one body is hooked at 0x8152 and 0x81D0 for every caller; its return address (0x7B40, the GAME OVER page) names a page with no figure, so the hook takes the sprites off; reached by random keys in both trails, 8 times
+- Open call 31549 -> 33024 (0x7B3D -> 0x8100): none. The GAME OVER page's copy. Disposition: entry: 0x7B3D is CALL 0x8100, whose one body is hooked at 0x8152 and 0x81D0 for every caller; its return address (0x7B40, the GAME OVER page) names a page with no figure, so the hook takes the sprites off; reached by random keys in both trails, 8 times
 - Machine-played calls: 0 (a person's recording).
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
 - observed: 0x8100 copies the back buffer (0x8000-0x81FF area) to the screen, 99% of pixel bytes; 0x86FD copies attributes; 0x7C99 draws a whole view once; 0x8D07 and 0x96D7 and the interrupt handler compose into 0x8000-0x813F. 96 instruction bytes written during play (44 opcode): check patch sites. LD A,R used as a random number at 0x9636, 0x9D25, 0xA1A3, 0xA40B, 0xA7CD: keep R. Printer buffer 0x5B00-0x5BFF is read before written: keep_printer_buffer. Pace: frame wait; 15730 interrupts in 18799 frames. 48K, no paging.
-- observed: kb code match for the attribute copier 0x86FD (army_moves and other games' screen copiers, similarity 1.00): read games/army_moves.md before design.
-- inferred: figures are drawn into the back buffer before the copy, so sprites need the composing routines, not the copier.
 - settled at A1: plotter, callers, copy (Patch plan). unknown: which of Z and M jumps.
 
 ## Patch plan (STANDARD 4-5)
@@ -122,13 +120,13 @@ Stage: B2. One hook at the copy; build, engine and verifier are there. Start wit
 - Pace start: 20-60:SPACE; 150-160:SPACE; 200-210:SPACE; 250-260:SPACE; 350-360:ENTER; 450-460:ENTER; 550-560:1
 - Pace keys: P, SPACE, O
 - Pace pass: 0x814D
-- Pace third: quiet 0.8373: drift: updates 0 to 260 take the same frames in both runs (within 4 in 1,020); from update 261 on two different games: the original loses its car at update 340 and counts READY (3 frames an update) while the build still drives (6 to 8), the build loses its own at update 401; READY takes 64 frames in 20 updates in both
+- Pace third: quiet 0.8373: drift: updates 0 to 260 take the same frames in both; from 261 on two different games: the original loses its car at update 340 and counts READY (3 frames an update), the build still drives (6 to 8) and loses its own at 401
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
-- Look moment 1: London, the car in a jump: the same picture in both, dark white with its windows and wheels in black and a thin black edge; two red cans without the square round them. One can stands on another road than in the original: the game drops them by R, which a line of time changes
-- Look moment 2: the car is lost: red van and white cat stand where the original has them black, the van in the next of its two pictures; the small white stones of the car are at other places (chosen by R), each whole, none left behind
-- Look moment 3: PLAYER NO.1 READY: the car waits on the road above the text, at the same place, text and street untouched
-- Look moment 4: the car jumps over a red van; the cat under the bridge a few pixels further on; streets, roads and panel the same in both
-- Speed revisit: 2026-12-23, pace 0.9947 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look moment 1: London, the car flies nose up over the gap: the same picture in both, dark white, windows black, a thin black edge; the red cans stand clean on their roads. One can is on another road than in the original (its place comes from R)
+- Look moment 2: the lost car: bright red van and bright white cat at the original's places, the van a picture further on; the car's stones, dark white and whole, fly elsewhere (their paths come from R); one crosses the cat, no hole in either, nothing left behind
+- Look moment 3: PLAYER NO.1 READY 3.3: the white car waits on the same spot of the road, text, street and panel as in the original
+- Look moment 4: the car jumps over the red van, both whole and apart; the white cat under the bridge a few pixels on; cans, roads and scenery the same
+- Speed revisit: 2026-12-23, pace 0.9954 (simulator; emulator 1.0004) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
 - Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: frame 1161 (build frame 1162): the notes call a gap of car body, the build leaves one of that size and place open (at (205, 96)); the outline of 1 of 8 figure(s), never read at any moment (first frame 861 (build frame 857) at (119, 49)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 891, (116, 46): look there); h not judged: the gaps of 5 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 1161 (build frame 1162) at (125, 53)); 4 moments, pace 0.99 (emulator); defer-to-owner (the owner may overturn it)
 - Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 0.99 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
