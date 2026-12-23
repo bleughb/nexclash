@@ -27,10 +27,10 @@ T = sitetable.load(NAME)
 S = T.site
 PLOT, BODY, PLOT_END = S('plotter.entry'), S('local.plotter.body'), S('plotter.exit') + 3      # not-address: its RET
 PRINT, NEW, OFF, HIT, CAUGHT = (S('local.object.' + n) for n in ('print', 'new', 'end', 'hit', 'caught'))
-CLEAR, RESTORE, BUBBLE, TEXT = S('local.room.clear'), S('local.room.copy'), S('local.bubble'), S('local.text.line')
+CLEAR, RESTORE, BUBBLE, TEXT = S('local.room.clear'), S('local.room.copy'), S('local.bubble.start'), S('local.text.line')
 BUBBLE_END, LOST, ROUND = S('local.bubble.end'), S('local.life.lost'), S('main.loop')
 ENEMY_BACK = S('local.enemy.back')
-PICTURE, NONE, BUFFER = S('local.sys.picture'), S('local.picture.none'), S('local.buffer')
+PICTURE, NONE, BUFFER = S('local.sys.picture'), S('local.none.picture'), S('local.buffer')
 PLACE_X, PLACE_Y = S('local.place.x'), S('local.place.y')
 ENEMY, OBJECT, INK = S('local.enemy.number'), S('local.object.number'), S('local.object.ink')
 OBJECTS, PLACE = S('local.object.table'), S('local.sys.place')
@@ -55,6 +55,7 @@ PAIRS = tuple((k, GFX + a, None if b is None else GFX + b) for k, a, b in (
 GFX_MD5 = '2a4321c7f1fef2d5a3c3f68d1b0ba104'         # graphics(): the 18 pictures and nine characters
 FIG_X, FIG_XM, FIG_Y = 31, 25, 31                    # sprite place less the figure's (plain, mirrored; line)
 OBJ_SPRITE, NOBJ = 16, 12
+ROOM_LINES = 128                                     # not-address: the clean copy's lines; the sprites are clipped to them
 COLOUR = {'player': 0xB6, 'snake': 0x1C, 'penguin': 0xFF, 'monkey': 0xE7, 'bee': 0xFC, 'bird': 0x1F}      # RRRGGGBB, the asm's palette
 INKS = (0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)      # not-address: the objects': the bright Spectrum colours
 # every register but R (no LD A,R stands in the game or in the ROM it calls) and A', F' (the ROM's printer leaves them, and
@@ -203,7 +204,7 @@ class Patch:
             (NEW, 'local.object.new', 0xCD, 'e_obj'), (OFF, 'local.object.end', 0xCD, 'e_off'),
             (HIT, 'local.object.hit', 0xC3, 'e_hit'), (CAUGHT, 'local.object.caught', 0xCD, 'e_caught'),
             (CLEAR, 'local.room.clear', 0xCD, 'e_clear'), (RESTORE, 'local.room.copy', 0xC3, 'e_restore'),
-            (BUBBLE, 'local.bubble', 0xCD, 'e_bub'), (TEXT, 'local.text.line', 0xCD, 'e_text'))]
+            (BUBBLE, 'local.bubble.start', 0xCD, 'e_bub'), (TEXT, 'local.text.line', 0xCD, 'e_text'))]
         self.extra_banks = {}
 
     def patterns(self, pics):
@@ -273,7 +274,7 @@ class Model(hooklib.NextModel):
 
     def __init__(self, sim, pages, **kw):
         self.pages, self.at, self.pal = pages, {SLOT3: None, SLOT4: None}, {}
-        self.game, self.torn = {}, 0
+        self.game, self.torn, self.clip = {}, 0, [0, 255, 0, 191]
         hooklib.NextModel.__init__(self, sim, **kw)
 
     def nextreg(self, reg, v):
@@ -292,6 +293,8 @@ class Model(hooklib.NextModel):
             else:
                 m[lo:lo + PAGE] = self.pages[v]
                 self.at[lo] = v
+        elif reg == 0x19:
+            self.clip = (self.clip + [v])[-4:]               # the build writes all four, from index 0
         elif reg == 0x41:
             self.pal[self.nr.get(0x40, 0)] = v
         hooklib.NextModel.nextreg(self, reg, v)
@@ -331,7 +334,7 @@ class Model(hooklib.NextModel):
                 for x in range(16):
                     v = row[x >> 1] & 15 if x & 1 else row[x >> 1] >> 4
                     px = x0 + (15 - x if a[2] & 8 else x)
-                    if v and 0 <= px < 256 and 0 <= y0 + y < 192:
+                    if v and self.clip[0] <= px <= self.clip[1] and self.clip[2] <= y0 + y <= self.clip[3]:
                         out[(px, y0 + y)] = (a[2] >> 4, v)
         return out
 
@@ -652,7 +655,7 @@ class Duo:
                 self.fail('a character the build does not know', ch)
             else:
                 want = {(col * 8 + x, row * 8 + y): v for s, v in zip(self.art[i], (1, 2)) for x, y in s
-                        if 0 <= col * 8 + x < 256 and row * 8 + y >= 0}
+                        if 0 <= col * 8 + x < 256 and 0 <= row * 8 + y < ROOM_LINES}
                 if {p for p, v in spr.items() if v[1] == 1} != glyph or {p: v[1] for p, v in spr.items()} != want:
                     self.fail('an object\'s pixels', n + 1, ch, col, row)
                 if {v[0] for v in spr.values()} != {8 + (o[ATTR + 32 * row + col] & 7)}:
@@ -713,7 +716,7 @@ class Duo:
         hidden = {(cx, cy) for cx, cy in _cells(max(x - 1, 0), max(y - 1, 0), SIDE + 2, SIDE + 2)
                   if (b[ATTR + 32 * cy + cx] >> 3 ^ b[ATTR + 32 * cy + cx]) & 7 == 0}          # ink = paper: the water
         shown = {p for p in shown if (p[0] >> 3, p[1] >> 3) not in hidden}
-        want = {p: c for p, c in want.items() if 0 <= p[0] < 256 and p[1] >= 0 and (p[0] >> 3, p[1] >> 3) not in hidden}
+        want = {p: c for p, c in want.items() if 0 <= p[0] < 256 and 0 <= p[1] < ROOM_LINES and (p[0] >> 3, p[1] >> 3) not in hidden}
         self.c['figures partly in the water'] += bool(hidden)
         if got != shown:
             self.fail('a figure\'s pixels', k, hex(pic), x, y, len(got ^ shown))
@@ -760,7 +763,7 @@ class Duo:
         free = set(self.objs.values())
         for box in self.boxes.values():
             free |= box
-        rows = 16 * 8                                        # not-address: lines of the clean copy
+        rows = ROOM_LINES
         bad = set()
         for y in range(192):
             a = _line(y)
@@ -914,7 +917,7 @@ def unit_tests(patch, states, neg=False, pics=None):
         return q.call(PLOT, 'pictures looked at', (BACK, ENEMY_BACK if k < 3 else PLAYER_BACK, LOOP))
 
     def flying(n, ch, ink, col, row):
-        for a, v in ((OBJECT, n), (S('local.object.char'), ch), (INK, ink), (S('local.object.column'), col), (S('local.object.row'), row)):
+        for a, v in ((OBJECT, n), (S('local.object.char'), ch), (INK, ink), (S('local.object.at.column'), col), (S('local.object.at.row'), row)):
             q.poke(a, *w(v))
         return q.call(DRAW_OBJECT, 'objects moved (hook)', (LOOP,) * 2) or q.call(DRAW_OBJECT, 'object cells the original colours', (LOOP,) * 2)
 

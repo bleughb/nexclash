@@ -110,7 +110,7 @@
    "note": "its last instructions: OR C / JR NZ / RET"
   },
   {
-   "name": "local.bubble",
+   "name": "local.bubble.start",
    "addr": "0xAF5D",
    "bytes": "cd6ffa3e11d7",
    "mask": "ffffffffffff",
@@ -244,13 +244,13 @@
    "note": "the ink of the object just printed"
   },
   {
-   "name": "local.object.row",
+   "name": "local.object.at.row",
    "kind": "value",
    "value": "0xE140",
    "note": "the row of the object to draw"
   },
   {
-   "name": "local.object.column",
+   "name": "local.object.at.column",
    "kind": "value",
    "value": "0xE178",
    "note": "its column"
@@ -316,7 +316,7 @@
    "note": "the clean copy of its colours, 640 bytes"
   },
   {
-   "name": "local.picture.none",
+   "name": "local.none.picture",
    "kind": "value",
    "value": "0xFF58",
    "note": "the picture address that means an empty picture"

@@ -207,7 +207,7 @@ p_fig:  call hlib_pace_open
         djnz .s
         call gone               ; no picture, or one the build does not know: the drawer draws it
         ld hl,(SITE_LOCAL_SYS_PICTURE)
-        ld de,SITE_LOCAL_PICTURE_NONE
+        ld de,SITE_LOCAL_NONE_PICTURE
         or a
         sbc hl,de
         add hl,de
@@ -1007,11 +1007,11 @@ setup:  nextreg 0x15,0          ; sprites off while they are set up
         inc d
         jr nz,.c
         nextreg 0x4B,0
-        nextreg 0x1C,0x02       ; the clip window: the whole screen
+        nextreg 0x1C,0x02       ; the clip window: the room's 128 lines; the game draws no figure lower
         nextreg 0x19,0
         nextreg 0x19,255
         nextreg 0x19,0
-        nextreg 0x19,191
+        nextreg 0x19,127
         nextreg 0x15,0x01       ; sprites on, the higher number in front
         ret
 .send:  ld bc,128*256 + 0x5B    ; not-address: the sprite pattern port, 128 bytes
