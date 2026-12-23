@@ -1738,8 +1738,8 @@
    "doc": "carlos_sainz.md",
    "nex": {
     "plain": "a20e88301e0339c1c9e1d349e77dc3e5",
-    "sprites": "db852abf0b55c80c69b22419d920694a",
-    "original": "e4d9386e22aa7ec09c15184696d1ecec"
+    "sprites": "a76846e15e771e7aa15e1a9e8c6833ee",
+    "original": "79bce6c6d083031375919817b51dbcff"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -1752,8 +1752,8 @@
      "proof": "differential",
      "nex": {
       "plain": "a20e88301e0339c1c9e1d349e77dc3e5",
-      "sprites": "db852abf0b55c80c69b22419d920694a",
-      "original": "e4d9386e22aa7ec09c15184696d1ecec"
+      "sprites": "a76846e15e771e7aa15e1a9e8c6833ee",
+      "original": "79bce6c6d083031375919817b51dbcff"
      },
      "grade": "human-played"
     }

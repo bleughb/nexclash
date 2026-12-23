@@ -60,11 +60,11 @@
   },
   "sprites": {
    "file": "carlos_sainz_sprites.nex",
-   "md5": "db852abf0b55c80c69b22419d920694a"
+   "md5": "a76846e15e771e7aa15e1a9e8c6833ee"
   },
   "original": {
    "file": "carlos_sainz_original.nex",
-   "md5": "e4d9386e22aa7ec09c15184696d1ecec"
+   "md5": "79bce6c6d083031375919817b51dbcff"
   }
  },
  "repro": [],
@@ -121,10 +121,10 @@
   "next_experiment": "hardware: smooth road, no tearing, the original's speed"
  },
  "built_from": {
-  "sources": "c8aecaf770c9eba2",
+  "sources": "03f6e9dd0d2a8dae",
   "outputs": {
-   "sprites": "db852abf0b55c80c69b22419d920694a",
-   "original": "e4d9386e22aa7ec09c15184696d1ecec"
+   "sprites": "a76846e15e771e7aa15e1a9e8c6833ee",
+   "original": "79bce6c6d083031375919817b51dbcff"
   }
  },
  "results": [
@@ -134,7 +134,7 @@
    "scope": "the recording",
    "evidence": "games/carlos_sainz.md#results",
    "status": "pass",
-   "build": "db852abf"
+   "build": "a76846e1"
   }
  ]
 }
