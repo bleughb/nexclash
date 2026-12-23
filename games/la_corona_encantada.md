@@ -87,10 +87,10 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 - Joystick: none: the game's own menu offers Kempston, Sinclair and a key choice; kept.
 - Speed: the original pace, 25 passes a second.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
-- Look moment 1: same room, energy bar and clock; the red beast solid in front of the dark white player at the foot of the step, as the original draws them; the yellow bird and the magenta ball one animation step ahead of the original; nothing left behind
-- Look moment 2: same room, energy bar and clock; the beast red and solid beside the dark white player; the yellow bird over the left tree, the magenta ball solid over the dotted skyline; nothing left behind
-- Look moment 3: same room, energy bar and clock; the red beast solid before the middle trunk, clear of the dark white player; the yellow bird and the magenta ball one picture ahead of the original; nothing left behind
-- Look moment 4: same room, energy bar and clock; the red beast solid over the foot of the trunk, the player dark white, the yellow bird by the middle cloud, the magenta ball by the right one, colours clear; nothing left behind
+- Look moment 1: same room, energy bar and clock; the red beast solid in front of the dark white player, as the original draws them; bird and ball one animation step ahead of the original; nothing left behind
+- Look moment 2: same room, energy bar and clock; the beast red and solid beside the dark white player; bird and ball solid over tree and skyline; nothing left behind
+- Look moment 3: same room, energy bar and clock; the red beast solid before the middle trunk, clear of the dark white player; bird and ball one picture ahead of the original; nothing left behind
+- Look moment 4: same room, energy bar and clock; the red beast solid over the foot of the trunk, the player dark white, bird and ball by their clouds, colours clear; nothing left behind
 - Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 - Divergence advisory: 1 of 727 passes not proved: an interrupt inside a hook, only R differs.
 - Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: holes in 1 figure(s) the original never shows in the same place and pose (frame 806: 1 open pixel(s) at (125, 115)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 450, (135, 95): look there); h not judged: the gaps of 2 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 506 at (177, 37)); 4 moments, pace 1.00 (simulator); defer-to-owner (the owner may overturn it)
@@ -112,14 +112,14 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 - [local: a two-frame pass that the draw alone keeps above one frame] worked: time each call of the main loop; check the pace from both sides.
 
 ## Friction
-- reuse: [card patch.art-from-own-unpacker §Evidence] the unpacker run, the speed macros, hooklib, simpool and figoutline.trim were used as they are; dun_darach.py was the model for the verifier.
+- reuse: [card patch.art-from-own-unpacker §Evidence] the unpacker run, the speed macros, hooklib, simpool and figoutline.trim as they are; dun_darach.py the verifier's model.
 - retries: [kb lesson.divergence-classes-timing-or-hook-fault] two counted B2 fails (a window with no coin; the divergence check on R), a design-change after them, one before them (the sprites moved to before the box copy).
 - environment: [none: no trouble with tools or machines]
 - hand-rolled: [kb lesson.no-rzx-equivalence-check] free_check() (both whole games side by side) is written in this engine; another game would need the same.
 - scratch: [local: caller counts, room pictures] probes outside the repo; the plan and the lessons hold what they showed.
 
 ## Design changes
-- B1: 0x98B6 is every new room, 0x98AD only the talking scenes, so both show the coin; no hook at the unpacker 0x982B: the show hook sends a creature's pictures when its type changes.
+- B1: 0x98B6 is every new room, 0x98AD only the talking scenes: both show the coin; the show hook sends a creature's pictures when its type changes.
 - B2: the sprites change before the box copy, not after it (torn figures about line 50; the copy moves scenery only).
 - B2 (2026-12-23): the three stores become loads, not NOPs, and every hook gives R back.
 - B2, second build (2026-12-23): two-part creatures, figures leave with the copy, no write under the beam, the scenes' time won back; the coin's two hooks are one.
@@ -135,7 +135,8 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
-- 2026-12-22 stage A1 (design from the code: list plotter 0x9A89, copy 0x9A3B, creatures unpacked per room from 0xC81E, coin 0x85FC; release from the tape state; bulk).
+- 2026-12-22 stage A1 (design from the code; release from the tape state; bulk).
 - 2026-12-22 stage B2 parked: two counted checks failed (no coin in the window; R in the divergence check).
 - 2026-12-22 stage B1 (hooks, build from the tape state; free run of both games identical over 574 passes; every hook compared in the replay).
 - 2026-12-23 stage B2 (B2 passed on the third counted check after the owner's unpark; both earlier causes fixed; pace 1.00 in play, slower in a talking scene (open)): 2 retries (design-change).
+- 2026-12-23 stage B2 (the second build: two-part creatures, figures leave with the copy, no write under the beam, the scenes' time won back; B2 passed on its first counted check).

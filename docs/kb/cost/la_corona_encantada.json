@@ -16,12 +16,10 @@
   },
   {
    "calls": null,
-   "causes": [
-    "design-change"
-   ],
+   "causes": [],
    "date": "2026-12-23",
    "hours": null,
-   "retries": 2,
+   "retries": 0,
    "rounds": null,
    "stage": "B2",
    "tokens": null,
