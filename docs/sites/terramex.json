@@ -105,9 +105,9 @@
   {
    "name": "local.room.build.call",
    "addr": "0x990E",
-   "bytes": "cda499",
-   "mask": "ffffff",
-   "note": "CALL 0x99A4, the room build (512 tiles into buffer and screen, their colours into the attribute cells; its map 0xF800 is ready, it takes no register). Patched only by the option Clean scenery: CALL e_build"
+   "bytes": "cda499c33fb9",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x99A4 / JP 0xB93F, the room build (512 tiles into buffer and screen, their colours into the attribute cells; its map 0xF800 is ready, it takes no register). Patched only by the option Clean scenery: CALL e_build"
   },
   {
    "name": "local.tile.buffer",

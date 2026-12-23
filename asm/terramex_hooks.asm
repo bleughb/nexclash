@@ -847,7 +847,7 @@ togo:   call beam
         ret
 
 ; HL = the line the beam is on (NextRegs 0x1E, 0x1F; 0 = the first of the play area). A, F, BC lost.
-beam:   ld bc,0x243B
+beam:   ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x1E
         out (c),a
         inc b
@@ -893,7 +893,7 @@ rom_end:
 CS_PAGE EQU 34                                  ; not-address: the option's 8K page (bank 17, its own bank)
 CS_ORG  EQU ST                                  ; not-address: slot 5
 CS_MMU  EQU 0x53                                ; not-address: NextReg of slot 3
-CS_WIN  EQU 0x6000                              ; not-address: slot 3
+CS_WIN  EQU 0x6000                              ; not-address: slot 3, where Layer 2 is written through
 CS_BACK EQU 11                                  ; not-address: the game's own page at slot 3 (bank 5, upper half)
 CS_L2   EQU 36                                  ; not-address: Layer 2's first page (banks 18-20, run-time only)
 CS_L2B  EQU 42                                  ; not-address: the second buffer's first page (banks 21-23, run-time only)

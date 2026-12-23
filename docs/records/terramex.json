@@ -21,8 +21,7 @@
   ]
  },
  "modules": [
-  "terramex",
-  "cleanscenery"
+  "terramex"
  ],
  "own_modules": [
   "terramex"
