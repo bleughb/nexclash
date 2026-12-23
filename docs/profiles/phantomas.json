@@ -30,6 +30,7 @@
    "h_hide": "0x0A0B",
    "h_later": "0x075F",
    "h_show": "0x08AD",
+   "hide_sprites": "0x38BF",
    "neg_hide": "0x0A1E",
    "neg_off": "0x0BDA",
    "p_back": "0x0608",

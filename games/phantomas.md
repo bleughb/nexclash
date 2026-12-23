@@ -55,6 +55,7 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - Default 2: met: rooms, frame, life bar, text and the wall switches stay on the ULA.
 - Default 3: met: the game's draw order: objects in list order, the player in front.
 - Default 4: met: one fixed colour a figure: the player dark white, each object the ink of its own record. No screen cell is read.
+- Default 5: met: hide_sprites takes the figures off with the third of the window the original empties; in the pause and the flashes they stay, as in the original.
 - Default 5: figures stay as long as the original shows them: the window goes empty third by third (0xD28E) before every room, menu and text screen, and each figure goes with the third its feet are in; while the window flashes at game over (0xB046), in the flashing rooms and in the pause they stay.
 - Hide 0xD279: the original keeps its figures +1 frames (recording)
 - Hide 0xD281: the original keeps its figures +1 frames (recording)
@@ -116,6 +117,10 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 
 ## Verify (B2)
 - Pace, emulator meter against the original .z80, same keys, 500 passes, game state equal at every pass: whole -0.37 %, quiet third -0.60 %, busy third -0.14 % (the build a trace faster). Against the plain .nex the same build reads 3.3 % slower: the plain .nex runs on the Next's own 48K ROM, whose calculator is quicker than Sinclair's (the calls between taking a figure off and drawing it: 6,400 to 7,200 T there, 8,200 T in Sinclair's), and this game calculates each object's picture with it. The build brings Sinclair's ROM along, so it keeps the original's time.
+
+- Whole recording on the final build: 102,678 frames, 381,425 plotter calls, 548,739 comparisons of the sprites: no difference.
+- Divergence check, each edition against its own original: no hook side effect; everything timing but one difference of R, met only when ENTER is still held as play begins (an interrupt taken inside a hook reads the keyboard at another point): not proved harmless by the tool. With the key released before play the check passes.
+- The recording is of the Spanish edition, the file to process is the English one: a check that sets the English build against the recording's start snapshot reports faults that are the editions' differences.
 
 ## Lessons
 - [none: nothing was tried and failed beyond the counted steps; A0 is survey and reading only] failed: none

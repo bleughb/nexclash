@@ -161,6 +161,7 @@ e_pass: ld ix,SITE_LOCAL_CONTROLS
 x_pass: PAGE_OUT
         jp SITE_LOCAL_PASS_ON
 
+hide_sprites:                            ; the figures of the third just emptied
 e_wipe: call SITE_LOCAL_WIPE_THIRD
         PAGE_IN
         jp p_wipe
