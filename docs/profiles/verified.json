@@ -6257,6 +6257,30 @@
    ],
    "edition_of": "north_star"
   },
+  "0e127896992d7f6954ccbecd1325392e": {
+   "game": "Nosferatu the Vampyre (48K game in a 128K state)",
+   "doc": "nosferatu_the_vampyre.md",
+   "nex": {
+    "plain": "f66b9f2823d6cf475f313057bbcb700f",
+    "sprites": "e26aaceb0ff5518525b131a8549743c7"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "nosferatu_the_vampyre",
+     "game": "Nosferatu the Vampyre (48K game in a 128K state)",
+     "doc": "nosferatu_the_vampyre.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f66b9f2823d6cf475f313057bbcb700f",
+      "sprites": "e26aaceb0ff5518525b131a8549743c7"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "5967a2ea00bd0ff5cea81778fb72eb0e": {
    "game": "Olli and Lissa: The Ghost of Shilmoore Castle",
    "doc": "olli_and_lissa.md",
