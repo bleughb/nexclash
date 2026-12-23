@@ -522,11 +522,14 @@ class Screen:
         self.attrs, self.pattern = [[0] * 5 for _ in range(128)], bytearray(16384)       # not-address: 128 slots of 128 bytes
         self.cop, self.cadr, self.mode, self.arm, self.done = bytearray(2048), 0, 0, None, 0
         self.scroll, self.layer, self.clip, self.clip_n = 0, 0, [8, 247, 24, 183], 0
+        self.dark = False                       # the view is black until a place is painted: nothing may show
         self.noted, self.figs = {}, {}          # the figures the game drew since the last copy, those on show (note)
         self.c = collections.Counter()
 
     def copied(self, m):
         """The game's copy: what it drew is on show; an object that has ended goes."""
+        if self.dark:
+            return
         for a in list(self.figs):
             if a not in self.noted and m[a] & 2 and not m[a + 1]:
                 del self.figs[a]
@@ -814,6 +817,7 @@ def hook_event(patch, pc, mem, R, scr, now, Sim, speed=0, look=True, found=None)
     if name in ('place', 'black'):
         scr.noted.clear()
         scr.figs.clear()
+        scr.dark = name == 'black'
     if done is None:
         return [('the original did not return',)], info
     pb = bytearray(mem)
@@ -1014,6 +1018,18 @@ def unit_tests(patch, states):
                 r[24] = at
                 bad, info = hook_event(patch, at, mem, r, s, now, Sim, speed=speed, found=found)
                 c['cases' if at == pc else 'hide cases'] += 1
+                if at == DARK and scr.figs:             # the game draws on, black on black: nothing may show
+                    eng, was = s.pages[PG_ENG], scr.pages[PG_ENG]
+                    for k in range(0, 96, 8):           # asm STATE -> NEWF: the figures on show before, noted again
+                        eng[0xA0 + k:0xA8 + k] = was[0x40 + k:0x48 + k]
+                        eng[0xA5 + k] = int(was[0x40 + k] > 0)
+                    s.noted.update(scr.figs)
+                    black = bytearray(mem)
+                    black[hwaddr.ATTR + 96:hwaddr.ATTR + 736] = bytes(640)
+                    r[24] = RECT
+                    more, _ = hook_event(patch, RECT, black, r, s, now + FRAME, Sim, speed=speed, found=found)
+                    bad += more
+                    c['black screen cases'] += 1
                 for b in bad:
                     c['%s: %s!' % (KIND[at], str(b[0]).rstrip('!'))] += 1
     return c
@@ -1039,6 +1055,7 @@ def negative_patches(patch):
                                               q('local.step.left.low'), PLACE, q('local.place.column')])),
            ('figures left in the buffer', dict(skip=[FIGURE])),
            ('figures left on in the black', dict(skip=[DARK])),
+           ('figures on the black screen', dict(rom_code=_rom_with(patch, b'\x3A\x1C\x00\xB7\xC0', b'\x3A\x1C\x00\xB7\x00'))),
            ('old figures stay over a new place', dict(skip=[q('local.place.column')])),
            ('pillars behind the figures', dict(hide_page=bytes(P8))),
            ('the opponent in another colour', dict(rom_code=_rom_with(patch, kind, b'\x3E\x07\x00'))),
@@ -1156,9 +1173,9 @@ def auto(a, z80, name, out, say):
                     VIS_METHOD, c['visible cells under figures'], c['visible cells unlike the original'], c['visible cells the original wrote'], VIS_ZERO))
             if patch.outline:
                 u = unit_tests(patch, states)
-                ok = ok and not fails(u) and u['hide cases'] > 0
+                ok = ok and not fails(u) and u['hide cases'] > 0 and u['black screen cases'] > 0
                 hides += u['hide cases']
-                say('Unit      : %d cases, %d hide cases (four speeds) -> %s' % (u['cases'], u['hide cases'], 'PASS' if not fails(u) else 'FAIL %s' % fails(u)))
+                say('Unit      : %d cases, %d hide cases, %d on the black screen (four speeds) -> %s' % (u['cases'], u['hide cases'], u['black screen cases'], 'PASS' if not fails(u) else 'FAIL %s' % fails(u)))
                 for n, p in clean_negatives(patch) if patch.clean else negative_patches(patch):
                     _applied(p, z80)
                     _OPT.clear()

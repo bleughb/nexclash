@@ -68,6 +68,7 @@ E_LATE  EQU 22                                  ; lists replaced before the Copp
 E_DEBT  EQU 24                                  ; the time account, turns of 26 T (word)
 E_SPD   EQU 26                                  ; the caller's speed, in h_row and h_col
 E_RSV   EQU 27                                  ; R, in h_row
+E_DARK  EQU 28                                  ; 1: the view is black (game over, the end) until a place is painted
 STATE   EQU 0x40                                ; 12 figures of 8 bytes: picture, flags, X (word), Y, noted, layer, palette
 NEWF    EQU 0xA0
 MARK    EQU 0x100                               ; a slot: bit 0 on show, bit 1 in the list that waits
@@ -225,6 +226,9 @@ commits: ld hl,(E_DEBT)
 
 ; The noted figures become the figures on show; one whose object has ended goes. AF, BC, DE, HL, AF' lost.
 commit:
+        ld a,(E_DARK)                           ; the game draws its restart unseen, black on black
+        or a
+        ret nz
         ld hl,NEWF + 5
         ld c,0                                  ; C: anything new
         ld b,12
@@ -746,6 +750,8 @@ e_full: call SITE_SCREEN_CLEAR
         djnz .h
         nextreg 0x50,PG_ENG
         call alloff
+        xor a
+        ld (E_DARK),a
         nextreg 0x50,CR_PG1
         nextreg 0x1C,1                          ; Layer 2 is whole again
         nextreg 0x18,8
@@ -787,6 +793,8 @@ h_col:  E_IN
 h_dark: E_IN
         nextreg 0x69,0
         call alloff
+        ld a,1
+        ld (E_DARK),a
         E_OUT D_DARK
         ld hl,0x5860                            ; not-address: the original instruction, colour row 3 of the view
         ret

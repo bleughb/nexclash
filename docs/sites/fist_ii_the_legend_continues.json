@@ -241,7 +241,7 @@
    "addr": "0xA534",
    "bytes": "216058116158",
    "mask": "ffffffffffff",
-   "note": "all colours of the view to black (a lost life, the end): LD HL,0x5860 / LD DE,0x5861. Patched: CALL h_dark"
+   "note": "all colours of the view to black (game over, the end): LD HL,0x5860 / LD DE,0x5861. Patched: CALL h_dark"
   },
   {
    "name": "main.loop",

@@ -47,7 +47,7 @@ Moving figures: yes (preview.png: the player fighter, enemy fighters and a panth
 - Routine 0xC33C: character printer. Evidence: 0xC36B LD (HL),A
 - Routine 0xB130: attribute writer. Evidence: 0xB179 LD (DE),A
 - Routine 0xA534: erase. Evidence: 0xA53F LDIR
-- What they do: 0xB8FD the scenery under a rectangle, from tile codes at 0xA90C; 0xBE4F one rectangle; 0xBDEF the lower view, 80 lines, after a scroll step; 0xC378 left, 8 lines a call; 0xC5F0 the same to the right; 0xC33C a new column of scenery cells; 0xB130 the whole view, column by column; 0xA534 all colours of the view to black: a lost life, the end.
+- What they do: 0xB8FD the scenery under a rectangle, from tile codes at 0xA90C; 0xBE4F one rectangle; 0xBDEF the lower view, 80 lines, after a scroll step; 0xC378 left, 8 lines a call; 0xC5F0 the same to the right; 0xC33C a new column of scenery cells; 0xB130 the whole view, column by column; 0xA534 all colours of the view to black: game over (0x69B8), the end of the quest (0x6C3D); an ordinary lost life does not come here.
 - Chosen: patch.scratch-redirect (render.target.back_buffer true: 0xBF2B LDIR copies 0xF117 to the screen; plot.call_target_redirectable true: 0xB779 CALL 0xBC18 is the only call;
   screen.gameplay_reads_figure_pixels false: the replay above; mem.hook_page_slot_free true: pages are mapped only inside the hooks, over the ROM area and at 0x6000, with interrupts off, and given back).
 - Chosen: optimise.pattern-cache (sprite.working_set_fits true: at most 12 patterns a body, measured: at most 27 sprites at once).
@@ -89,7 +89,8 @@ Moving figures: yes (preview.png: the player fighter, enemy fighters and a panth
 | an object ends (picture 0) | stays until the copy of its old box (0xB6AE) shows the scenery | its sprites go at that copy |
 | a new place (areas, caves, doors) | 0xB130 paints 30 columns from left to right in 16 to 27 frames; the old figures stand until their column is painted | the sprites' left clip edge moves with the column |
 | a scroll step | all figures are redrawn with the lower view (0xBDEF, or 0xBE4F when the box is the whole width) | the sprites change at that copy, not at the redraw |
-| a lost life, the end | 0xA534 turns all colours of the view black at once, then waits | sprites off at 0xA534, also under the end text |
+| a lost life | 0x69B5: no blackout; play goes on at 0x69A8, a new place is painted as above | as above |
+| game over, the end | 0xA534 turns all colours of the view black at once; the restart is then drawn unseen, black on black, until 0xB130 paints it | sprites off at 0xA534 and kept off until a place is painted |
 | title and menu | no figure drawn | none |
 
 Measured on the whole recording, from the address to the last frame that shows a pixel of the figure:
@@ -119,6 +120,7 @@ Measured on the whole recording, from the address to the last frame that shows a
 - [card patch.copper-sprite-list §Contract] worked: with interrupts off 97 % of the time the Copper switches all sprites below the view; a beam wait at each copy cost 2.7 %. Evidence: JNext pace and film. Applies when the copy a figure goes with runs at any beam position.
 - [doc docs/ENGINE_CONTRACT.md §Verify loop (the part every engine repeats; adapt chuckie.verify with tools/templates/verify_contract.py)] failed: hook variables inside the alternate ROM: the simulator kept them, the machine loses the write; R, a speed and the time account were wrong and every check passed. Sign: the emulator's pace did not move when a time constant did. The verifier must fail on any byte a hook changes at 0x2000-0x3FFF.
 - [card patch.copper-sprite-list §Verification] worked: the picture check composes the figures from the game's own object table and pictures, not from what the hooks noted; every sprite pixel must equal it, so no pixel tolerance is needed.
+- [local: the restart is drawn unseen] failed: figures back at the first copy after the blackout: a fighter on the black end screen for a few frames. Evidence: one flag in the whole recording, frame 96300, first taken for a gap in the check. Now a unit case and a broken build.
 - [local: this drawer's masks] failed: comparing a figure's rim with the original pixel by pixel: the rim depends on the bit position inside the byte.
 
 ## Friction
