@@ -107,6 +107,10 @@ Moving figures: yes: the commando on a boat, jumping frogmen, and underwater a d
 - Not reached: part 2 (Side B).
 - Design asks: effects, see-through, outlines, colour differs, colour none
 - Clean scenery: possible: the buffer holds scenery only at every copy (0x6482, 96 lines, colours at 0x7082)
+- Look moment 1: build 6ca5c0e9: same place; man thrown, dark white; explosion red over a cyan boat, no red square as in the original; waves and panel the same.
+- Look moment 2: build 6ca5c0e9: same place; man dark white on a cyan boat, two of its waves in front as in the original; nothing left behind.
+- Look moment 3: build 6ca5c0e9: same place; the man alone in the air in the same white; sea and waves the same.
+- Look moment 4: build 6ca5c0e9: same place; boat and man as at moment 2 beside a high wave; no square round any figure.
 - Pace start: 20-24:4
 - Pace keys: P
 - Pace pass: 0xBBFF
@@ -132,19 +136,19 @@ Moving figures: yes: the commando on a boat, jumping frogmen, and underwater a d
 - The change of sprites and window lasts 23 to 49 lines and ends at least 10 lines before the beam is back at the window's first line, in all 580 changes logged there; never over line 248.
 
 ## Lessons
-- [local: this maker's records hold no mask, the game makes it] failed: the first sheet read each line as picture and mask and showed torn figures; seen at once on the sheet
+- [local: this maker's records hold no mask] failed: the first sheet read each line as picture and mask
 - [local: the whole recording asked before the design] worked: one log at both plotters gave all pictures, colours, places and callers; the first 15,000 frames hold only half of them
 - [local: this game has two copiers of one window] failed: the design first knew three heads of the copy; the monster fight has its own, 0xC712
 - [local: R read, corrected and written back in five instructions] failed (B2): "interrupts stay on" cost an interrupt's fetches when it fell between; one routine (rfix), begun again by the handler's hook. Interrupts held off instead (88 T; the signal lasts 32) lost one in 30 seconds: seen in the emulator's gap line
-- [kb lesson.save-under-undone-before-the-copy] worked: a plotter's stores set at each call, loads for a figure, stores for scenery: simpler than the design's undo before the copy, no time to give back
-- [local: a buffer the game never empties wholly] failed: the same way in zone 1 left the buffer without the rows of old figures the original keeps; nothing shows it on the screen, but every state check meets it (0x6A35, 0x6FAB, 0x7132). Leaving that buffer alone and making the window from the noted scenery was less code than putting figures back
+- [kb lesson.save-under-undone-before-the-copy] worked: a plotter's stores set at each call, loads for a figure, stores for scenery: no undo, no time to give back
+- [local: a buffer the game never empties wholly] failed: the same way in zone 1 left the buffer without the rows of old figures the original keeps; every state check meets it. Leaving that buffer alone and making the window from the noted scenery was less code
 - [kb lesson.mmu-slot-0-with-interrupts] worked: the ROM bytes the interrupt handler reads are carried in the hook page, so interrupts stay on inside every hook
-- [kb lesson.ld-a-i-simulator-int-active] failed: one unit case in 70 came back with interrupts off, for some wait times only; 20 minutes; the simulator's own interrupt window upsets LD A,I in a machine whose interrupts the test gives
-- [local: the design took a frame painter for a wipe] failed: 0xB9A5 was in the plan as "the window emptied"; it draws the frame's two sides. A unit case that compared both screens after it showed it at once; read what a hide place writes, not only that it writes there
-- [kb lesson.other-screen-writers-hide-figures] failed: the plan said the zone pages copy an empty buffer; they wipe the window on the screen without a copy, and boat and mast stood over "ZONE 1 COMPLETED." for 200 frames. The replay in step did not see it: it compared at copies only. Found by looking at the emulator's frames over a room change; the replay now also looks whenever no copy comes for a while
+- [kb lesson.ld-a-i-simulator-int-active] failed: one unit case in 70 came back with interrupts off, for some wait times only; the simulator's own interrupt window upsets LD A,I
+- [local: the design took a frame painter for a wipe] failed: 0xB9A5 was in the plan as "the window emptied"; it draws the frame's two sides: read what a hide place writes, not only that it writes
+- [kb lesson.other-screen-writers-hide-figures] failed: the plan said the zone pages copy an empty buffer; they wipe the window on the screen without a copy, and boat and mast stood over "ZONE 1 COMPLETED." for 200 frames. The replay compared at copies only; it now also looks when no copy comes for a while
 - [local: figure colours painted beside the plotter] failed: the design called 0xEAC2 "the sea turned red at a hit"; it is the mast's own green, and 0xC179 the dock crew's cyan. Compare the colours of every cell after a copy with the same window without figures
 - [local: cuts the game sets for single figures] failed: three operands (0xC32A, 0xC32B, 0xD35A) cut single figures inside the window; the design had one clip window. Log the plotters' clip variables with every call
-- [local: the original's mask has slips at byte edges] worked: the ring made again byte by byte as the game's code does it gave the original's screen to the pixel, so the comparison needs no tolerance and a figure one pixel off would fail
+- [local: the original's mask has slips at byte edges] worked: the ring made again byte by byte as the game's code does it gave the original's screen to the pixel: no tolerance needed
 
 ## Friction
 - reuse: [none: the screen copier matches army_moves' by code; read its notes at stage 1]
