@@ -19,6 +19,12 @@
    "text": "Mikie: free-run pace 0.90 with an equal pass rate until one room change (a random routine stirred in the frame-wait loop); strict-window pace 1.000, divergence PASS with 545 timing divergences, so no hook rewrite was needed.",
    "quote": "Pace 0.90 is held by a one-frame shift",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/batman_the_caped_crusader.md",
+   "text": "The check refuses 128K games. In its place every 16th pass of the replay runs on to the next pass in both games, each with its own clock and the frame interrupts, and all memory is compared; the original against itself with the registers called dead scrambled gave no difference in 77 passes.",
+   "quote": "the general divergence check refuses 128K games",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
