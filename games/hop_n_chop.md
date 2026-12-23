@@ -37,13 +37,13 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 - Routine 0xE783: back buffer writer. Evidence: 0xE789 LDIR
 - Routine 0xE7EE: attribute writer. Evidence: 0xE7F7 LDIR
 - Routine 0xA8C3: other. Evidence: 0xA969 LD (HL),E
-- Census (recording 5,999 frames plus simulator runs with P, O, A, SPACE held): 0xE700 from 0xA96D the player (24 x 24, 18 pictures), from 0xD3A7 the player once after a hit, from 0xAECB the enemies: bee 0x8300 0x8390 (left) 0x8420 0x84B0 (right), bird 0x8B40 0x8E40. The picture 0xFF58 is empty: it rubs the figure out (the blink after a hit). All 24 pictures lie at 0x8300-0x908F, five in each 0x300 bytes (+0x00 +0x90 +0x120 +0x1B0 +0x240): 72 bytes of ink, 72 of mask. Position: operand 0xE72E (x) and 0xE72F (175 - y of the top line).
+- Census (recording 5,999 frames plus simulator runs with P, O, A, SPACE held): 0xE700 from 0xA96D the player (24 x 24, 18 pictures), from 0xD3A7 the player once after a hit, from 0xAECB the enemies: corrected 2026-12-23 from all 52 rooms: snake 0x7D00 0x7D90 (left) 0x7E20 0x7EB0 (right), penguin 0x8000 0x8090 / 0x8120 0x81B0, monkey 0x7F40 0x8240 / 0x8540 0x8840, bee 0x8300 0x8390 / 0x8420 0x84B0, bird 0x8B40 0x8E40. The picture 0xFF58 is empty: it rubs the figure out (the blink after a hit). All 34 pictures lie at 0x7D00-0x913F (looked at on one sheet; the next one, 0x9140, is no picture), five in each 0x300 bytes (+0x00 +0x90 +0x120 +0x1B0 +0x240): 72 bytes of ink, 72 of mask. Position: operand 0xE72E (x) and 0xE72F (175 - y of the top line).
 - Flying objects are characters 0x3E-0x40 and 0x6F-0x72 (thrown apple, sparks, dropped fruit) printed by the ROM with an ink the game sets (0xE124) on black paper, one cell a round: 0xCFD3 moves one, 0xACDA starts one. 0xE931 with an empty picture and 0xCB25 put the last cell back. So each shows as a black square on the sky, and the figures, which set no colour, turn blue, green, magenta and yellow with the cells behind them (19.8 % of frames).
 - Settled at A1: hook.updates_visible_image true (0xE76A LD (HL),A writes the shown screen); render.composition.xor false (0xE760 AND (HL), 0xE768 OR C: masked); render.target.back_buffer false (0x9500 holds the clean room, no figure is put there: 0xE76A); render.paints_figure_attributes false for 0xE700 (no colour store in it), true for the objects (ROM print at 0xCFD3); mem.hook_page_slot_free true for slot 3 (the ROM interrupt handler never uses 0x6000-0x7FFF); screen.gameplay_reads_figure_pixels false and screen.gameplay_reads_figure_attributes false (hits compare positions: 0xD312, 0xCB69); exec.game_reads_r false.
-- Design, figures: 0xE70B LD HL,(0x5C7B) gets another address, a word that points to 144 zero bytes, so the drawer writes the clean room instead of the figure, in the same time to the T state and with the same BC. A hook at its first instruction (0xE700 LD HL,0xE34E) shows the sprite: who from the return address (0xAECE enemy, else player), which picture from (0x5C7B), where from 0xE72E / 0xE72F; picture 0xFF58 hides it; a picture that is not in the table is left to the original drawer.
+- Design, figures: 0xE70B LD HL,(0x5C7B) gets another address, a word that points to 144 zero bytes, so the drawer writes the clean room instead of the figure, in the same time to the T state and with the same BC. A hook at its first instruction (0xE700 LD HL,0xE34E) shows the sprite: who from the return address (0xAECE enemy, else player), which picture from (0x5C7B), where from 0xE72E / 0xE72F; picture 0xFF58 hides it; a picture that is not in the table is left to the original drawer (none is known: 52 rooms drew only the 34 and 0xFF58).
 - Design, objects: at 0xCFD3 and 0xACDA (CALL 0xFA59) the hook shows sprite number (0xE13C) at row (0xE140), column (0xE178) and lets the ROM print a space with OVER 1 and all colours transparent, so its time stays and nothing changes on the screen. At 0xCFDF (LD HL,(0xE13C), the end of every object's turn) an object that was not printed in its turn is hidden.
-- Pictures: the 24 pictures as 2 x 2 tiles (96 patterns) and 7 characters (7): 103 of 128, fixed, loaded at the start. Ink in the figure's colour, body black inside the game's mask, the mask's black surround (up to 2 pixels, also diagonal) cut down to the 1-pixel ring. At most 4 + 12 + 12 sprites.
-- Speech bubbles are printed over the room while the game waits (0xAED2): at 0xAF5D, when their place is known, an enemy that meets the bubble's box is hidden until it is drawn again. The player stands below his bubble.
+- Pictures: the 34 pictures as 2 x 2 tiles are 136 patterns and 7 characters more, too many for the 128 of 8 bits: use 4-bit patterns (256; two colours a figure are enough): 143, and up to 12 for figures cut by a bubble (below): 155, fixed, loaded at the start. Ink in the figure's colour, body black inside the game's mask, the mask's black surround (up to 2 pixels, also diagonal) cut down to the 1-pixel ring. At most 4 + 12 + 12 sprites.
+- Speech bubbles are printed over the room while the game waits (0xAED2). The original keeps every figure beside the bubble for the whole wait and cuts only what lies under it. At 0xAF5D, when the place is known (row (0xE1A4), column (0xE138), whole cells): a flying object on one of its cells is hidden; an enemy that meets it gets a copy of its four patterns with the bubble's pixels taken out (12 spare patterns for 3 enemies) until its next draw. The player stands below his bubble.
 - Hook memory: one own 8K page mapped in slot 3 inside a hook and put back; stubs, the zero picture and its pointer in the spare part of the ROM image, 0x386E-0x3CFF. The game runs the ROM all the time, so every other ROM byte stays. 0x6054-0x7FCF is not free although untouched: it holds rooms of other levels.
 - Stack: BASIC's, lowest seen 0x5FBA; the hooks use at most 8 bytes.
 - Timing: no HALT in the round; it takes 171,000-313,000 T (median 251,000 T), sound included. The replaced work keeps its time; a hook costs about 400 T of game time at 28 MHz, 3 to 8 a round: expected pace 0.99.
@@ -53,16 +53,44 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 - Default 1: player, bees, birds and every flying object are sprites, all callers of 0xE700 included.
 - Default 2: rooms, things to collect (part of the clean copy), chest, bubbles, titles, HUD and text stay on the ULA.
 - Default 3: the original has no fixed order (the last one drawn covers the box); objects in front, then the player, then enemies 1 to 3.
-- Default 4: one fixed colour per figure type from a table in the build: player dark white, bees bright yellow, birds bright cyan, bodies black as in the pictures; objects the ink the game gives them: apple and sparks bright red, dropped fruit bright yellow. Provisional.
-- Default 5: sprites off when the play area is cleared (0xAAD5: new room, title of a branch, game over) and when the room is put back whole (0xB240: after a hit); each comes back at its next draw.
+- Default 4: one fixed colour per figure type from a table in the build: player dark white, bees bright yellow, birds bright cyan, snakes bright green, penguins bright white, monkeys bright magenta, bodies black as in the pictures; objects the ink the game gives them: apple and sparks bright red, dropped fruit bright yellow. Provisional.
+- Default 5: figures stay as long as the original shows them: beside a bubble, during the sky's colour flash, when the player is hit. They go when the play area is cleared (0xAAD5: new room, title of a branch, end messages, game over) and when the room is put back whole (0xB240: after a hit or the flash); each comes back at its next draw.
+- Hide 0xAAD5: the original keeps its figures +1 frames (random keys)
+- Hide 0xB240: the original keeps its figures +1 frames (random keys)
+- Hide 0xAF5D: the original keeps its figures +55 frames (random keys): only the part under the bubble goes, at once; the rest stays for the whole wait
 - See-through effect: no: 0xE700 draws through a mask; the body is solid black inside, gaps outside the mask stay open
 - Player colour: dark white
 - Player figure: frame 511 by keys, 129,104-147,126: the figure walks left with O held and stands still without a key; drawn by 0xA96D, whose place the keys change
 - Figure outline: mask: 1 pixel, up / down / left / right, black, one colour for all, cut from the game's own black surround, which is wider and has diagonals. NXC option `No figure outlines`, off
-- Figure colours: by type: bee and bird have their own pictures (0x8300-0x84B0, 0x8B40 / 0x8E40); objects are told apart by their character
+- Figure colours: by type: each enemy has its own pictures (list in the census); objects are told apart by their character
 - Attribute squares: all go: the objects' black cells (ROM print at 0xCFD3, 0xACDA) are no longer set.
-- Paint names from the start: RECOLOUR (player, bee, bird, apple, spark, fruit), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map; the clean copy at 0x9500 / 0xE44E is the hook for a later scenery paint).
+- Paint names from the start: RECOLOUR (player, snake, penguin, monkey, bee, bird, apple, spark, fruit), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map; the clean copy at 0x9500 / 0xE44E is the hook for a later scenery paint).
 - Controls: P right, O left, A jump, Q, SPACE throw (0xE79A), fixed. No Kempston read: offer the option `Joystick: keys` (right=P, left=O, up=A, down=Q, fire=SPACE), off by default.
+- In play: yes. Clash: yes. BASIC: no (compiled; 23 % of the time in the ROM's printer). Edition: 48K program of the 48K-128K tape; the 128K extras are not judged.
+- Rooms: 1 to 52 are real (0xE17C; at 0xC354 set it and go on at 0xDA1A; start keys with two more SPACE at 400 and 500); 53 and up are no rooms. Worlds: green, snow, sand, red, then 51 and 52 (bonus, night).
+- Draws 0xCB25: puts back the colour of the cell an object left, erases (works on clean cells now).
+- Draws 0xE2C0-0xE329: scrolls a window by lines: the title's running border (0xE2E2) and a strip of the room (0xE26C from 0xC3F4, seen in room 1 as a short line in the sky), stays; the figures are not in it any more.
+- Draws 0xE6EB: colours of a window, room and texts, stays.
+- Draws 0xE76A: player and enemies, sprite.
+- Draws 0xE796, 0xE7F7: the clean room and its colours put back, erases.
+- Draws 0xE99B: the clean cell under an object, erases.
+- Draws 0xE33A: recolours the sky while it flashes (paper changed in place, five colours), stays; the sprites keep their colours.
+- Draws 0xD3FE: a room cell changed in the clean copy, stays.
+- Draws 0xDDAC, 0xDDC6, 0xDDE0, 0xDDFA, 0xE789, 0xE7EA: the clean copy of the room, stays.
+- The ROM draws for 0xFA5D (all characters: room, objects, bubbles, texts; the objects only from 0xCFD3 and 0xACDA), 0xF6EA (print position), 0x9699 (start-up), 0xA758 (whole screen cleared for the title, after 0xAAD5 or before any figure), stays.
+- Event first start: figures none, title and branch name.
+- Event menu: figures none (title screen).
+- Event room change: figures go at 0xAAD5.
+- Event lost life: figures stay under the bubble (heart taken, no new room), the player blinks (picture 0xFF58), then go at 0xB240.
+- Event game over: figures go at 0xAAD5 ("Hit the road Jack!", "Out of time!").
+- Event second game: figures none, title.
+- Event pause: none found in the round.
+- Event box: figures stay beside the bubble, cut by it, at 0xAF5D.
+- Event pick-up: figures stay; the cell goes from the clean copy; the flash (0xC069-0xC0B3) ends at 0xB240.
+- Event level end: figures go at 0xAAD5 ("All logs delivered", "Catch a falling star").
+- Event ending: not reached; what follows room 52 was not seen.
+- Reads its own picture: no (no-trace trial: 18,057 frames of random keys and 400 frames in each of 52 rooms). 0xAD71, 0xB3AC, 0xB632, 0xB9F3 read the clean copy, where no figure is.
+- Not understood: 0xC293-0xC2FE prints blanks with a colour of its own in a loop while (0xE1F8) is set (0xB8A5, never ran): some effect of a later level.
 - Pace start: 20-30:SPACE; 300-310:SPACE
 - Pace keys: O
 - Pace pass: 0xE700
@@ -74,6 +102,8 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 - [local: compiled BASIC, each drawer is reached through one call-through] worked: logging the drawer, the caller two return addresses up and the picture pointer at 0xE700 gave the whole figure census
 - [local: this game's drawer writes clean room plus figure] worked: feeding the original drawer an empty picture removes the figure, keeps the time and does the erase, with one changed operand
 - [local: machine recording with an idle player] failed: the kept recording never moves the player, so his 18 pictures and his box could not be read from it; a simulator run with P, O, A and SPACE showed them. Cost: small. Warning sign: one position in all 2,573 player draws
+
+- [local: a census of pictures from one level] failed: two enemies were found, there are five (34 pictures, not 24, so 136 patterns, not 96); the enemies of the later worlds never came up in play from the start; found by entering all 52 rooms and logging the drawer; cost none before the build, warning sign: untouched memory just below the picture table
 
 ## Friction
 - reuse: [none: nothing at intake]
@@ -92,4 +122,5 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
+- 2026-12-23 A1 corrected from the game's own file: all enemies, bubbles, figures stay as the original shows them.
 - 2026-12-22 stage A1 (design: original drawers fed an empty picture, sprites set at each draw).
