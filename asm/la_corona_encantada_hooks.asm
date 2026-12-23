@@ -2,19 +2,22 @@
 ; Every game address is a SITE_* name (docs/sites/la_corona_encantada.json); hardware values are HW_* names.
 ; The game draws up to four masked figures into a back buffer, copies their boxes to the screen and takes them out again.
 ; The patch:
-; - the draw's three stores LD (IY+n),A become LD A,(IY+n), one byte each, the same time, R and flags (A is loaded again
-;   before it is used): the draw runs on (it is a third of the pass: without it the pass would fall towards
-;   one frame and the game would run at twice its speed), but the buffer keeps the scenery only;
-; - e_show (the four CALLs of the box copier): the sprites from the figure list, then the copy. The copy moves scenery only
-;   now, so the sprites need not wait for it: they change together, in the bottom border, where the copy starts;
-; - e_hide (entry of the whole-picture copy): every sprite off, then the copy;
-; - e_figs / e_room (the two CALLs of that copy that show a room): the copy, then the coin, and (e_figs) the figures;
+; - the draw's three stores LD (IY+n),A and some of its loads LD A,(IY+n) become LD A,n / NOP: the same length and R, 8 T
+;   less each (what it works out is not kept any more). The draw runs on (it is a third of the pass: without it the pass would fall towards one frame and the game
+;   would run at twice its speed), but the buffer keeps the scenery only. The time saved pays for the hooks: in
+;   the scenes that play by themselves a pass stands on the edge of one frame;
+; - e_show (the four CALLs of the box copier): the sprites from the figure list, then the copy (it moves scenery only now).
+;   A figure the beam is on is left for after the copy (p_late): no figure is torn;
+; - the picture copier is done here in four parts (e_figs, e_room, e_hide): each figure and the coin leave halfway through the
+;   copy of their third of the screen, as the original's copy wipes them, not before; a new coin comes the same way. In a
+;   talking scene (e_figs) that goes on the figures move there and never go off; its new creatures come after the copy;
 ; - e_build (the CALL of the room builder): the builder, then the coin's cells emptied in the buffer;
-; - e_coin1 / e_coin2 (the CALLs that draw the coin's two halves): in a room the drawing goes to the ROM (same time, same
+; - e_coin (the code that draws the coin's two halves): in a room the drawing goes to the ROM (same time, same
 ;   registers, nothing written) and the coin's sprite takes the picture; elsewhere (menu, story) the original draws.
 ; All patterns are made by the build. The player and the coin go up at start-up; the pictures of a room's creatures go up
-; when their type changes, from pages mapped at slot 5: the interrupt handler (IM 2, in RAM) runs on meanwhile, uses
-; nothing in slot 5 and its port 0x7FFD write leaves that slot alone. No DI anywhere: no frame interrupt is lost.
+; when their type changes, from pages mapped at slot 5. The larger part of the hooks (p_*) runs in a page of its own at slot 5
+; as well: the interrupt handler (IM 2, in RAM) runs on meanwhile, uses nothing in slot 5 and its port 0x7FFD write leaves
+; that slot alone. No DI anywhere: no frame interrupt is lost.
 ; Every hook gives R back as the original would leave it (the game never reads R; the toolkit compares it). No variable
 ; here is 0 while the game runs: these bytes are 0 in the original, and a 0 would pass for the game's own.
 
@@ -22,134 +25,480 @@
 
 SETUP_ORG EQU 0xD000    ; not-address: the loader stub's setup origin
 PAGES   EQU 24          ; not-address: first 8K page of the patterns: the player and the coin, then 4 creature types a page
+CODE    EQU 28          ; not-address: the 8K page of the hooks' larger part
 SLOT5   EQU 5           ; not-address: the game's own 8K page at slot 5
 NPLAYER EQU 10          ; not-address: player pictures
 COINPAT EQU 40          ; not-address: first 4-bit pattern of the coin
 CREPAT  EQU 64          ; not-address: first 4-bit pattern of the creatures, 16 a creature
 NTYPES  EQU 12          ; not-address: creature types
 COINPAL EQU 0xD0        ; not-address: palette offset 13
-SPRITES EQU 20          ; not-address: sprites used: coin 0-3, figures 4-19 (a later figure in front)
 ATTRP   EQU 0x57        ; not-address: the sprite attribute port
 PATP    EQU 0x5B        ; not-address: the sprite pattern port
 WINDOW  EQU 0xA000      ; not-address: slot 5's address
-NOROOM  EQU 0x80        ; not-address: v_room: no room of the game on the screen; + 1: a room
-INROOM  EQU 0x81        ; not-address: the same with a room
-K_SHOW  EQU 114         ; not-address: what R gains in each hook (enter below); measured, checked by the verifier
-K_PICT  EQU 115         ; not-address: the same
-K_HIDE  EQU 113         ; not-address: the same
-K_BUILD EQU 115         ; not-address: the same
-K_COIN1 EQU 109         ; not-address: the same
-K_COIN2 EQU 110         ; not-address: the same
+NOROOM  EQU 0x80        ; not-address: v_room: no room of the game on the screen
+INROOM  EQU 0x81        ; not-address: a room, its figures come with the next pass
+INSCENE EQU 0x83        ; not-address: a room of a talking scene, shown with its figures
+NEWSCENE EQU 0x85       ; not-address: the same with other creatures than before: they come after the copy
+COINBIT EQU 4           ; not-address: v_late: bits 0-3 the figures, 4 the coin; bit 7 always set
+QUARTER EQU 0x400       ; not-address: half a third of the screen
+THIRD   EQU 0x800       ; not-address
+CELLS   EQU 0x200       ; not-address: the play area's colour cells
+K_SHOW  EQU 86          ; not-address: what R gains in each hook (enter below); measured, checked by the verifier
+K_LATE  EQU 84          ; not-address: the same
+K_UP    EQU 0           ; not-address: the same
+K_LOW   EQU 23          ; not-address: the same
+K_END   EQU 85          ; not-address: the same
+K_PART  EQU 77          ; not-address: the same
+K_BUILD EQU 84          ; not-address: the same
+K_COIN  EQU 77          ; not-address: the same
 TOBUF   EQU 0xA0        ; not-address: high byte from a screen address to the back buffer
 
         INCLUDE "lib/hlib_speed.asm"
 
         ORG SITE_LOCAL_HOOK_AREA
+; Every hook is CALL enter / DB K / DW next / its work / JP far or leave: it goes on at `next` with everything as it was.
 ; ---- CALL box copier -> CALL e_show ----
-e_show: call show
-        jp SITE_LOCAL_COPIER_BOXES
-show:   call enter
+e_show: call enter
         db K_SHOW
+        dw SITE_LOCAL_COPIER_BOXES
+        ld hl,p_show
 neg_show:
-        call figs
+        call page
+        ld a,(v_late)
+        add a,a
+        jr z,leave
+        ld hl,12                ; the beam was on a figure: by way of late, not straight to the copier
+        add hl,sp
+        ld de,late
+        ld (hl),e
+        inc hl
+        ld (hl),d
         jr leave
-; ---- CALL picture copier, a room with its figures -> CALL e_figs ----
-e_figs: call SITE_LOCAL_COPIER_PICTURE
+late:   call SITE_LOCAL_COPIER_BOXES
         call enter
-        db K_PICT
-        call room
-neg_figs:
-        call figs
-        jr leave
-; ---- CALL picture copier, a room before its figures -> CALL e_room ----
-e_room: call SITE_LOCAL_COPIER_PICTURE
-        call enter
-        db K_PICT
-neg_room:
-        call room
-        jr leave
-; ---- entry of the picture copier -> JP e_hide ----
-e_hide: call hide_sprites
+        db K_LATE
+        dw done
+        ld hl,p_late
+; far: HL = a routine of the page: run it there, then leave the hook
+far:    call page
+; leave: R, the registers and the caller's speed back, on at `next`
+leave:  pop af
+        ld r,a
+        pop hl
+        pop de
+        HLIB_SPEED_OUT_SP
+        pop bc
+        pop af
+done:   ret
+page:   nextreg HW_NR_MMU0+5,CODE
+        call .go
+        nextreg HW_NR_MMU0+5,SLOT5
+        ret
+.go:    jp (hl)
+; enter: called with a byte and a word after the CALL: what R must gain from here to leave's LD R,A (M1 cycles, modulo
+; 128: the original's count over the hook less the hook's own outside the two; the verifier measures it), and where to go
+; after leave. 28 MHz comes first: the slow part runs in contended memory. On the stack: next, AF, BC, the caller's speed,
+; DE, HL, R.
+enter:  push af
+        push bc
+        HLIB_SPEED_IN_SP
+        push de
+        push hl
+        ld hl,10
+        add hl,sp
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; DE = the byte after the CALL
+        ld a,(de)
+        ld c,a
+        inc de
+        ld a,(de)
+        dec hl
+        ld (hl),a
+        inc de
+        inc hl
+        ld a,(de)
+        ld (hl),a
+        inc de
+        ld a,r
+        ld b,a
+        add a,c
+        xor b
+        and 0x7F                ; bit 7 stays as it was
+        xor b
+        push af
+        push de
+        ret
+; ---- the picture copier, from its three kinds of caller: a room with its figures (CALL e_figs), a room before its figures
+; (CALL e_room), any other picture (its entry: JP e_hide). A is loaded again by the copier. ----
+e_figs: ld a,INSCENE
+        nop
+        jr pic
+e_room: ld a,INROOM
+        nop
+        jr pic
+e_hide: ld a,NOROOM
+        jr pic
+pic:    ld (v_room),a
         ld a,(SITE_LOCAL_PICTURE_PART)
-        jp SITE_LOCAL_COPIER_PICTURE+3
-hide_sprites:
+        cp 1
+        jr z,pc_part
+        ld hl,SITE_LOCAL_BACK_BUFFER
+        ld de,HW_SCREEN
+        call quart
         call enter
-        db K_HIDE
-        ld a,NOROOM
-        ld (v_room),a
-        xor a
-        call slot
-        ld e,SPRITES
-neg_hide:
-.h:     call off
-        dec e
-        jr nz,.h
-        jr leave
+        db K_UP
+        dw pc_low
+        ld hl,p_up
+neg_up:
+        jp far
+pc_low: call quart
+        call quart
+        call enter
+        db K_LOW
+        dw pc_last
+        ld hl,p_low
+neg_low:
+        jp far
+pc_last:
+        call quart
+        ld hl,SITE_LOCAL_CELL_BUFFER
+        ld de,HW_ATTR
+        ld bc,CELLS
+        push af
+        ld a,(v_room)
+        and 6
+        jr nz,pc_scene
+        pop af
+        jp SITE_LOCAL_COPY_RETURN
+pc_scene:
+        pop af
+        call SITE_LOCAL_COPY_RETURN
+        call enter
+        db K_END
+        dw done
+        ld hl,p_end
+        jp far
+pc_part:
+        ld hl,SITE_LOCAL_BACK_BUFFER+THIRD      ; the middle third only
+        ld de,HW_SCREEN+THIRD
+        call quart
+        call enter
+        db K_PART
+        dw quart
+        ld hl,p_low
+        jp far
+quart:  ld bc,QUARTER
+        jp SITE_LOCAL_COPY_RETURN               ; the game's own LDIR / RET
 ; ---- CALL room builder -> CALL e_build ----
 e_build:
         call SITE_LOCAL_BUILDER
         call enter
         db K_BUILD
-        call coin
-        jr nz,leave
-        call blank              ; HL = the record's second address
-        dec hl
-        dec hl
-        call blank
-; leave: the caller's speed, R and registers back
-leave:  HLIB_SPEED_OUT_SP
-        pop af
-        ld r,a
-        pop af
-        pop bc
-        pop de
-        pop hl
-        ret
-; enter: called with a byte after the CALL: what R must gain from here to leave's LD R,A (M1 cycles, modulo 128: the
-; original's count over the hook less the hook's own outside the two; the verifier measures it). HL, DE, BC, AF, that R
-; and the caller's speed onto the stack, 28 MHz, then on behind the byte.
-enter:  ex (sp),hl
-        push de
-        push bc
-        push af
-        ld a,r
-        ld b,a
-        add a,(hl)
-        xor b
-        and 0x7F                ; bit 7 stays as it was
-        xor b
-        push af
-        inc hl
-        HLIB_SPEED_IN_SP
-        push hl
-        ret
-; ---- CALL tile plotter for the coin's first half -> CALL e_coin1; second half -> e_coin2 ----
-e_coin1:
-        call turn
-        jr plot
-e_coin2:
-        call same
-; the plotter as called; in a room its rows go to 0x00xx-0x07xx: the ROM. Both ways the same M1 cycles.
+        dw done
+        ld hl,p_build
+        jp far
+; ---- the coin's two halves (CALL tile plotter, twice, and RET) -> JP e_coin: the sprite takes the picture, the plotter runs
+; as called, but in a room its rows go to 0x00xx-0x07xx: the ROM. Both ways the same M1 cycles. ----
+e_coin: call enter
+        db K_COIN
+        dw .plots
+        ld hl,p_turn
+        jp far
+.plots: call plot
+        ld hl,(SITE_LOCAL_COIN_POINTER)
+        ld bc,16                ; not-address: the lower half
+        add hl,bc
+        ld e,(ix+3)
+        ld d,(ix+4)
 plot:   ld a,(v_room)
         rrca
 neg_away:
         jr c,.r
         nop
         jp SITE_LOCAL_TILE_PLOTTER
-.r:     ld d,0                  ; (DE is loaded again before the game reads it)
+.r:     ld d,0                  ; (DE is dead after it)
         jp SITE_LOCAL_TILE_PLOTTER
-turn:   call enter
-        db K_COIN1
+; upload: the 16 patterns of creature type C (bit 7 set) for creature E, from their page; called from the page of the hooks.
+; Its sprites are off.
+upload: push de
+        push hl
+        ld a,e
+        add a,a
+        add a,a
+        add a,a
+        add a,CREPAT/2
+        ld e,a
+        ld a,c
+        rrca
+        rrca
+        and 3
+        add a,PAGES+1
+        nextreg HW_NR_MMU0+5,a
+        ld a,c
+        and 3
+        add a,a
+        add a,a
+        add a,a
+        add a,WINDOW>>8
+        ld h,a
+        ld l,0
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),e
+        ld bc,PATP
+        ld a,8
+neg_upload:
+.u:     otir
+        dec a
+        jr nz,.u
+        nextreg HW_NR_MMU0+5,CODE
+        pop hl
+        pop de
+        ret
+v_types: db 0xFF,0xFF,0xFF      ; the creature types whose patterns are up, bit 7 set
+v_room: db NOROOM
+v_late: db 0x80                 ; what the beam was on: to be placed after the copy
+v_y:    db 0xFF,0xFF,0xFF,0xFF,0xFF     ; the coin and the four figures: the line each sprite group stands on (bit 0 set), 0xFF: off
+area_end:
+
+; ---- the page at slot 5 ----
+        ORG WINDOW
+; p_show: the sprites of the figure list, the room's creature pictures first when they changed
+p_show: call types
+        ld hl,v_late
+        ld a,(hl)
+        and 0x80+(1<<COINBIT)
+        ld (hl),a
+        and 0x7F
+        call nz,p_late.coin
+        call line
+p_place:
+        ld b,4
+        ld hl,SITE_FIGURE_TABLE
+        ld de,v_y+1
+sh_f:   ld a,c
+        inc a
+        jr z,sh_on              ; the beam is in the border
+        ld a,(hl)               ; where it goes, 255: none
+        call beam
+        jr c,sh_wait
+        ld a,(de)               ; where it stands
+        call beam
+neg_beam:
+        jr c,sh_wait
+sh_on:  call place
+sh_n:   add hl,16
+        inc de
+        djnz sh_f
+        ret
+sh_wait:
+        push hl
+        push bc
+        ld a,4
+        sub b
+        ld b,a
+        inc b
+        ld a,0x80
+.b:     rlca
+        djnz .b                 ; bit B-1
+        ld hl,v_late
+        or (hl)
+        ld (hl),a
+        pop bc
+        pop hl
+        jr sh_n
+; p_late: what p_show or the coin left because the beam was on it
+p_late: ld a,(v_late)
+        ld c,a
+        ld a,0x80
+        ld (v_late),a
+        bit COINBIT,c
+        push bc
+        call nz,coinsp
+        pop bc
+        ld b,4
+        ld hl,SITE_FIGURE_TABLE
+        ld de,v_y+1
+.f:     rr c
+        call c,place
+        add hl,16
+        inc de
+        djnz .f
+        ret
+.coin:  ld a,(v_late)
+        and 0xFF-(1<<COINBIT)
+        ld (v_late),a
+        jp coinsp
+; line: C = the video line, 255: 255 or more, the border
+line:   ld bc,0x243B            ; NR 0x1E / 0x1F
+        ld a,0x1E
+        out (c),a
+        inc b
+        in a,(c)
+        rrca
+        jr c,.border
+        dec b
+        ld a,0x1F
+        out (c),a
+        inc b
+        in a,(c)
+        ld c,a
+        ret
+.border:
+        ld c,255
+        ret
+; beam: A = the line a sprite group stands on (255: none), C = the video line: carry = the beam is on it or just above
+beam:   cp 0xFF
+        ret z                   ; (carry clear)
+        sub c
+        neg
+        add a,6                 ; from 6 lines above to 26 below its top line (24 lines, the outline)
+        cp 33
+        ret
+; place: HL = a figure's list record, DE = its v_y, B = 4 less its number: its four sprites. HL, DE, BC kept
+place:  push bc
+        push de
+        push hl
+        push de
+        ld a,20
+        sub b
+        sub b
+        sub b
+        sub b
+        push bc
+        call slot
+        pop bc
+        ld e,(hl)               ; y, 255: none
+        inc hl
+        ld d,(hl)               ; x
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld a,e
+        inc a
+        jr z,.none
+        push de
+        call pat
+        pop de
+        jr c,.none
+        call four
+        pop hl
+        ld a,e
+        or 1
+        ld (hl),a
+        jr .out
+.none:  call four_off
+        pop hl
+        ld (hl),0xFF
+.out:   pop hl
+        pop de
+        pop bc
+        ret
+; p_up: the first half of the upper third is copied: what stands there goes, a new room's coin comes. A scene that goes on
+; with the same creatures: its figures and coin take their new places and none goes off
+p_up:   ld a,(v_room)
+        bit 1,a
+        jr z,.room
+        call sametypes
+        jr z,.scene
+        ld a,NEWSCENE
+        ld (v_room),a
+.room:  ld c,0
+        call hide
+        jr newcoin
+.scene: ld hl,v_late
+        set COINBIT,(hl)
+        jp p_show
+; p_low: the same for the lower third; what is left goes
+p_low:  ld a,(v_room)
+        bit 1,a
+        jp nz,p_late
+        ld c,1
+        call hide
+        jr newcoin
+; p_end: after the copy: a scene's new creatures
+p_end:  ld a,(v_room)
+        bit 2,a
+        ret z
+        call types
+        ld c,255
+        jp p_place
+; sametypes: Z = the patterns of all three creatures of the room are up
+sametypes:
+        ld de,v_types
+        ld hl,SITE_LOCAL_TYPE_POINTERS
+        ld b,3
+.t:     ld a,(hl)
+        sub SITE_LOCAL_TYPE_TABLE&255
+        srl a
+        or 0x80
+        ld c,a
+        ld a,(de)
+        cp c
+        ret nz
+        inc hl
+        inc hl
+        inc de
+        djnz .t
+        ret
+; newcoin: a new room's coin, when the old one is off and its third is copied (C = 0: upper, 1: both)
+newcoin:
         ld a,(v_room)
         rrca
-neg_coin:
-        call c,coinsp
-        jr leave
-same:   call enter
-        db K_COIN2
-        jr leave
-
-; blank: one half of the coin (two cells) emptied in the buffer: HL = the high byte of its screen address in the record
+        ret nc
+        ld a,(v_y)
+        inc a
+        ret nz
+        call coin
+neg_room:
+        ret nz
+        ld a,h                  ; HL = the high byte of the second half's address in the record
+        ld a,(hl)
+        and 0x18                ; the third of the second half
+        ld b,a
+        ld a,c
+        or a
+        jp nz,coinsp
+        ld a,b
+        or a
+        ret nz
+        jp coinsp
+; hide: C = 0: the groups that stand in the upper third; 1: all
+hide:   ld hl,v_y
+        ld b,5
+hi_g:   ld a,(hl)
+        inc a
+        jr z,hi_n
+        ld a,c
+        or a
+        jr nz,hi_o
+        ld a,(hl)
+        add a,7
+        cp 64
+        jr nc,hi_n
+hi_o:   ld (hl),0xFF
+        ld a,5
+        sub b
+        add a,a
+        add a,a
+        push bc
+        call slot
+neg_hide:
+        call four_off
+        pop bc
+hi_n:   inc hl
+        djnz hi_g
+        ret
+; p_build: the coin's cells emptied in the buffer
+p_build:
+        call coin
+        ret nz
+        call blank              ; HL = the record's second address
+        dec hl
+        dec hl
+; blank: one half of the coin (two cells): HL = the high byte of its screen address in the record
 blank:  ld d,(hl)
         dec hl
         ld e,(hl)
@@ -183,15 +532,30 @@ coin:   ld hl,(SITE_LOCAL_ROOM_RECORD)
         ret
 .no:    or 1
         ret
-; room: a room is on the screen; its coin
-room:   ld a,INROOM
-        ld (v_room),a
+; p_turn: the coin's next picture; with the beam on it, with the next pass
+p_turn: ld a,(v_room)
+        rrca
+neg_coin:
+        ret nc
+        call line
+        inc c
+        jr z,coinsp
+        dec c
+        ld a,(v_y)
+        call beam
+        jr nc,coinsp
+        ld hl,v_late
+        set COINBIT,(hl)
+        ret
 ; coinsp: the coin's four sprites with the picture the game shows
 coinsp: xor a
         call slot
         call coin
-        jp nz,four_off
-        ld hl,(SITE_LOCAL_ROOM_RECORD)
+        jr z,.on
+        ld a,0xFF
+        ld (v_y),a
+        jp four_off
+.on:    ld hl,(SITE_LOCAL_ROOM_RECORD)
         inc hl
         ld e,(hl)
         inc hl
@@ -207,6 +571,8 @@ coinsp: xor a
         and 0x38
         or d
         ld h,a                  ; and the row
+        inc a
+        ld (v_y),a
         ld a,e
         and 31
         rlca
@@ -226,37 +592,6 @@ coinsp: xor a
         pop de
         ld c,COINPAL
         jr four
-; figs: the sprites of the figure list, the room's creature pictures first when they changed
-figs:   call types
-        ld a,4
-        call slot
-        ld hl,SITE_FIGURE_TABLE
-        ld b,4
-.f:     push bc
-        push hl
-        ld e,(hl)               ; y, 255: none
-        inc hl
-        ld d,(hl)               ; x
-        inc hl
-        ld a,(hl)
-        inc hl
-        ld h,(hl)
-        ld l,a
-        ld a,e
-        inc a
-        jr z,.none
-        push de
-        call pat
-        pop de
-        jr c,.none
-        call four
-        jr .n
-.none:  call four_off
-.n:     pop hl
-        add hl,16
-        pop bc
-        djnz .f
-        ret
 ; pat: HL = a figure's graphic -> A = its first 4-bit pattern, C = its palette offset; carry: no graphic we know
 pat:    ld de,-SITE_LOCAL_CREATURE_PICTURES
         add hl,de
@@ -303,63 +638,88 @@ pat:    ld de,-SITE_LOCAL_CREATURE_PICTURES
         jr c,.d
         scf
         ret
-; four: D = x, E = y, A = first pattern, C = palette offset: 2 x 2 sprites, one pixel up and left (the outline)
-four:   or 0x80                 ; never 0; the bit falls into attribute 3's own bit 6 below
-        ld (v_pat),a
-        ld b,0
-.t:     bit 0,b
-        ld a,31
-        jr z,.x
-        ld a,47
-.x:     ld l,d
-        ld h,0
-        add hl,a
-        ld a,l
-        out (ATTRP),a
-        ld a,b
-        and 2
-        add a,a
-        add a,a
-        add a,a
-        add a,31
-        add a,e
-        out (ATTRP),a
-        ld a,c
-        or h
-        out (ATTRP),a
-        ld a,(v_pat)
-        add a,b
-        srl a
-        ld l,a
-        sbc a,a
-        and 0x40
-        or 0x80
-        ld h,a
-        ld a,l
+; four: D = x, E = y, A = first pattern, C = palette offset: 2 x 2 sprites, one pixel up and left (the outline). E kept
+four:   or a
+        rra
         or 0xC0
+        ld b,a                  ; attribute 3 of the first two (the first pattern is a multiple of 4)
+        ld a,e
+        add a,31
+        ld e,a                  ; y
+        ld a,d
+        add a,31
+        ld d,a                  ; x of the left two
+        ld a,0
+        adc a,c
+        ld h,a                  ; attribute 2 of the left two: x bit 8
+        ld a,d
+        add a,16
+        ld c,a                  ; x of the right two
+        ld a,h
+        adc a,0                 ; past 255 now, or before already (never both: x + 47 is under 512)
+        ld l,a
+        ld a,d
+        out (ATTRP),a
+        ld a,e
         out (ATTRP),a
         ld a,h
         out (ATTRP),a
+        ld a,b
+        out (ATTRP),a
+        ld a,0x80
+        out (ATTRP),a
+        ld a,c
+        out (ATTRP),a
+        ld a,e
+        out (ATTRP),a
+        ld a,l
+        out (ATTRP),a
+        ld a,b
+        out (ATTRP),a
+        ld a,0xC0
+        out (ATTRP),a
+        ld a,e
+        add a,16
+        ld e,a
         inc b
-        bit 2,b
-        jr z,.t
+        ld a,d
+        out (ATTRP),a
+        ld a,e
+        out (ATTRP),a
+        ld a,h
+        out (ATTRP),a
+        ld a,b
+        out (ATTRP),a
+        ld a,0x80
+        out (ATTRP),a
+        ld a,c
+        out (ATTRP),a
+        ld a,e
+        out (ATTRP),a
+        ld a,l
+        out (ATTRP),a
+        ld a,b
+        out (ATTRP),a
+        ld a,0xC0
+        out (ATTRP),a
+        ld a,e
+        sub 47
+        ld e,a
         ret
 four_off:
         ld b,4
-.o:     call off
+.o:     xor a
+        out (ATTRP),a
+        out (ATTRP),a
+        out (ATTRP),a
+        out (ATTRP),a
         djnz .o
-        ret
-off:    xor a
-        out (ATTRP),a
-        out (ATTRP),a
-        out (ATTRP),a
-        out (ATTRP),a
         ret
 ; slot: A = the next sprite and pattern slot
 slot:   ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
         ret
-; types: the room's three creature types; a changed one's 16 patterns go up
+; types: the room's three creature types; a changed one's sprites go off and its 16 patterns go up
 types:  ld de,0
 ty_k:   ld hl,SITE_LOCAL_TYPE_POINTERS
         add hl,de
@@ -376,44 +736,24 @@ ty_k:   ld hl,SITE_LOCAL_TYPE_POINTERS
         jr nc,ty_n
         ld (hl),a
         ld c,a
+        push bc
+        ld hl,v_y+2
+        add hl,de
+        ld (hl),0xFF
         ld a,e
         add a,a
         add a,a
-        add a,a
-        add a,CREPAT/2
-        push bc
+        add a,8
         call slot
+        call four_off
         pop bc
-        ld a,c
-        rrca
-        rrca
-        and 3
-        add a,PAGES+1
-        nextreg HW_NR_MMU0+5,a
-        ld a,c
-        and 3
-        add a,a
-        add a,a
-        add a,a
-        add a,WINDOW>>8
-        ld h,a
-        ld l,0
-        ld bc,PATP
-        ld a,8
-neg_upload:
-.u:     otir
-        dec a
-        jr nz,.u
-        nextreg HW_NR_MMU0+5,SLOT5
+        call upload
 ty_n:   inc e
         ld a,e
         cp 3
         jr nz,ty_k
         ret
-v_types: db 0xFF,0xFF,0xFF      ; the creature types whose patterns are up, bit 7 set
-v_room: db NOROOM
-v_pat:  db 0x80                 ; the first pattern of the figure being placed, bit 7 set
-area_end:
+page_end:
 
 ; ---- start-up, called once by the stub ----
         ORG SETUP_ORG
@@ -456,4 +796,5 @@ colours: ds 14*16               ; RRRGGGBB: the engine's palette() (COLOURS)
 setup_end:
 
         SAVEBIN "corona_area.bin",SITE_LOCAL_HOOK_AREA,area_end-SITE_LOCAL_HOOK_AREA
+        SAVEBIN "corona_page.bin",WINDOW,page_end-WINDOW
         SAVEBIN "corona_setup.bin",SETUP_ORG,setup_end-SETUP_ORG

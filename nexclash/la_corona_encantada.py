@@ -3,11 +3,13 @@ the creatures and the coin as hardware sprites. Facts and design: games/la_coron
 asm/la_corona_encantada_hooks.asm; the game's places: docs/sites/la_corona_encantada.json (no address stands here).
 
 The game draws up to four masked figures (a plain list) into a back buffer, copies their boxes to the screen and takes
-them out again. The build turns the draw's three stores into loads (the draw keeps its time and R, the buffer keeps the
-scenery) and shows the figures as sprites just before each copy (which moves scenery only now). Patterns are made by the build from the game's own graphics:
-the player's ten pictures and the coin's six are up from the start, a room's three creatures go up when their type
-changes (all twelve types are unpacked here with the game's own unpacker). Each figure is its ink in one fixed colour,
-black inside its body, and a black outline of one pixel in place of the surround of the game's mask (figoutline.trim).
+them out again. The build takes the draw's three stores out (the buffer keeps the scenery; R stays, the time saved pays for
+the hooks) and shows the figures as sprites just before each copy, or after it where the beam is on one. Patterns are made
+by the build from the game's own graphics: the player's ten pictures and the coin's six are up from the start, a room's
+three creatures go up when their type changes (all twelve types are unpacked here with the game's own unpacker). Each
+figure is its ink in one fixed colour, black inside its body, and a black outline of one pixel in place of the surround of
+the game's mask (figoutline.trim). Two pairs of types are the upper and the lower half of one creature (HALVES): one
+colour, one outline round both.
 
 The verifier replays the recording on the ORIGINAL game; at every hook site it runs the original and the patched code
 from the same state and compares registers, memory and the composed picture (screen and sprites) with a model built from
@@ -38,13 +40,19 @@ TYPEPTR, TYPETAB, UNPACK = S('local.type.pointers'), S('local.type.table'), S('l
 DRAW, PICTURE, BOXES = S('plotter.entry'), S('local.copier.picture'), S('local.copier.boxes')
 PASS = S('local.main.pass') + 1
 TAKEOUT = S('local.pass.show') + 3
+COPY = S('local.copy.return')
+ROOMS, NROOMS = S('local.room.table'), 48
+SCENE = S('local.scene.player')
 FIGS, ROOM, BUILD = S('local.room.figures'), S('local.room.plain'), S('local.room.build')
-COIN1, COIN2 = S('local.coin.half1'), S('local.coin.half2')
+COIN1 = S('local.coin.draw')
 SHOWS = (S('local.pass.show'), S('local.message.show1'), S('local.message.show2'), S('local.message.show3'))
 STORE_NAMES = ('local.plotter.store1', 'local.plotter.store2', 'local.plotter.store3')
 STORES = tuple(S(n) for n in STORE_NAMES)
+READS = tuple(S('local.plotter.read%d' % n) for n in (1, 2, 3))
+PAYS = READS[:1]                # the plotter's loads made cheaper as well: the hooks' time in the scenes, won back (scene_pace)
 SETUP_ORG = 0xD000              # not-address: the loader stub's setup origin
 PAGES, SLOT5, WINDOW = 24, 5, 0xA000    # not-address: first pattern page, the game's page at slot 5, slot 5's address
+CODE = PAGES + 4                # not-address: the page with the larger part of the hooks
 PAGE8K = 8192                   # not-address
 NPLAYER, NTYPES, NPICS, NCOINS = 10, 12, 4, 6
 PLINES, CLINES = 24, 16
@@ -52,10 +60,12 @@ CLIP = (16, 127)                # not-address: the sprite window's lines
 SPRITES = 20
 INK, INSIDE, RING = 1, 2, 3     # the pattern values
 SITES = dict([(a, ('e_show', 'show')) for a in SHOWS] + [(FIGS, ('e_figs', 'scene')), (ROOM, ('e_room', 'room')),
-             (BUILD, ('e_build', 'build')), (COIN1, ('e_coin1', 'coin')), (COIN2, ('e_coin2', 'coin half'))])
-INTERIORS = tuple(a + k for a in tuple(SITES) + (PICTURE,) + STORES for k in (1, 2))
+             (BUILD, ('e_build', 'build')), (COIN1, ('e_coin', 'coin'))])
+INTERIORS = tuple(a + k for a in tuple(SITES) + (PICTURE,) + STORES + PAYS for k in (1, 2))
 CMP = hooklib.CMP_R             # R too: the game never reads it, but every hook gives it back
-INROOM = 0x81                   # not-address: the hooks' v_room while a room of the game is on the screen (0x80: none)
+INROOM = 0x81                   # not-address: the hooks' v_room: a room (bit 0 clear: none; bits 1, 2: a talking scene's)
+COINBIT = 0x10                  # not-address: v_late: the coin waits for the next pass
+SCENE_PACE = (0.96, 1.15)       # the owner's minimum; faster than 1.02 only in the simulator, which has no contended memory
 RECORD_NAME = ENGINE
 
 # The sprite colours (RRRGGGBB), one fixed colour a figure type: change them here.
@@ -64,8 +74,12 @@ RECORD_NAME = ENGINE
 WHITE, BLACK = 0xB6, 0x00
 RED, MAGENTA, GREEN, CYAN, YELLOW = 0xE0, 0xE7, 0x1C, 0x1F, 0xFC
 FIGURES = ['PLAYER'] + ['CREATURE%d' % n for n in range(NTYPES)] + ['COIN']
-NAMES = ['beast', 'snake', 'skull', 'scorpion', 'fish', 'bird', 'spiked ball', 'ghost', 'lion', 'mask', 'jester', 'king']
-INKS = dict(zip(FIGURES, [WHITE, RED, GREEN, CYAN, MAGENTA, CYAN, YELLOW, MAGENTA, GREEN, YELLOW, RED, GREEN, YELLOW, YELLOW]))
+NAMES = ['beast', 'snake', 'skull', 'scorpion', 'fish', 'bird', 'spiked ball', 'ghost', 'guardian, upper half', 'guardian, lower half',
+         'king, upper half', 'king, lower half']
+INKS = dict(zip(FIGURES, [WHITE, RED, GREEN, CYAN, MAGENTA, CYAN, YELLOW, MAGENTA, GREEN, RED, RED, GREEN, GREEN, YELLOW]))
+# One tall creature of two types: {upper half: lower half}. halves_of_rooms() reads them from the game's own room table.
+HALVES = {'CREATURE8': 'CREATURE9', 'CREATURE10': 'CREATURE11'}
+MATE = dict(HALVES, **{b: a for a, b in HALVES.items()})
 OUTLINE = BLACK                 # one colour for every figure's outline
 PAINTS = [0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0xE0, 0x1C, 0x1F, 0xFC, 0xFF]   # entries 4-15 of every figure, for paint
 VISIBLE_METHOD = ('per box copy, the colour cells of the play area under every figure\'s ink: a cell holds a figure colour when '
@@ -141,6 +155,27 @@ def unpack(mem, n):
     return bytes(sim.memory[CREATURES:CREATURES + 256])
 
 
+def halves_of_rooms(mem):
+    """[(upper type, lower type, room)] of the creatures a room's table joins: the same way, ends, speed and start, 16
+    pixels apart across it - read from the game, so a pair the colours above forget is found."""
+    out = []
+    for n in range(NROOMS):
+        r = [bytes(mem[ROOMS + 33 * n + 11 * k:ROOMS + 33 * n + 11 * k + 11]) for k in range(3)]
+        for a in r:
+            for b in r:
+                if b[3] - a[3] == 16 and all(a[i] == b[i] for i in (0, 1, 2, 4, 9)):
+                    out.append((a[5], b[5], n))
+    return out
+
+
+def half(name, raw, mate, outline=True):
+    """Pattern values of one half of a tall creature: the outline goes round both halves, none across the join."""
+    up = name in HALVES
+    ink, clear = masked(raw + mate if up else mate + raw)
+    v = values(ink, clear, outline)
+    return {(x, y - (0 if up else CLINES)): n for (x, y), n in v.items() if (y < CLINES) == up}
+
+
 class Art:
     """Every picture of the game from its own memory: raw bytes and pattern values, keyed (figure name, picture)."""
 
@@ -156,11 +191,19 @@ class Art:
         for n in range(NCOINS):
             a = COINS + 48 * n
             self.raw['COIN', n] = bytes(mem[a:a + 32])
+        for a, b, room in halves_of_rooms(mem):
+            if HALVES.get('CREATURE%d' % a) != 'CREATURE%d' % b:
+                raise ValueError('room %d joins creature types %d and %d: not in HALVES' % (room, a, b))
         for k, b in self.raw.items():
-            self.val[k] = picture(k[0], b, outline)
+            self.val[k] = picture(k[0], b, outline, self.mate(*k))
+
+    def mate(self, name, n):
+        return self.raw[MATE[name], n] if name in MATE else None
 
 
-def picture(name, raw, outline=True):
+def picture(name, raw, outline=True, mate=None):
+    if mate is not None:
+        return half(name, raw, mate, outline)
     if name == 'COIN':
         ink = coin_ink(raw)
         body = filled(ink)
@@ -232,7 +275,7 @@ def palette(inks=None, outline=OUTLINE):
 # ---- the build ------------------------------------------------------------------------------------------------------
 
 class Patch:
-    name = 'La Corona Encantada: player, creatures and coin -> hardware sprites (hooks in RAM, patterns in banks 12-13)'
+    name = 'La Corona Encantada: player, creatures and coin -> hardware sprites (hooks in RAM and bank 14, patterns in banks 12-13)'
 
     def __init__(self, prof=None, outline=True, cmap=None, inks=None):
         self.prof = prof or load_profile()
@@ -246,13 +289,14 @@ class Patch:
         self.palette = palette(inks)
         setup[o:o + len(self.palette)] = self.palette
         self.stub_extra, self.setup_call = bytes(setup), SETUP_ORG
+        self.page = bytes.fromhex(h['page'])
         self.hook_page_data = b''
         self.uses_printer_buffer = False
         self.keep_printer_buffer = True         # the game keeps its copy of port 0x7FFD there
         self.outline, self.cmap = outline, cmap
         self.sites = [(AREA, None, self.area), (PICTURE, None, self._op(0xC3, 'e_hide'))]
-        self.sites += [(a, None, self._op(0xCD, sym)) for a, (sym, kind) in SITES.items()]
-        self.sites += [(a, None, b'\xFD\x7E' + T.expected(n)[2:3]) for n, a in zip(STORE_NAMES, STORES)]   # LD (IY+n),A -> LD A,(IY+n)
+        self.sites += [(a, None, self._op(0xC3 if a == COIN1 else 0xCD, sym)) for a, (sym, kind) in SITES.items()]
+        self.sites += [(a, None, b'\x3E\xFF\x00') for a in STORES + PAYS]  # LD (IY+n),A or LD A,(IY+n) -> LD A,255 / NOP: the same R, 8 T less
         self.pages, self.extra_banks = None, {}
 
     def _op(self, op, sym):
@@ -261,7 +305,9 @@ class Patch:
     def set_art(self, mem):
         self.art = Art(mem, self.outline)
         self.pages = make_pages(self.art, self.cmap)
+        self.pages[CODE] = self.page + bytes(PAGE8K - len(self.page))
         self.extra_banks = {PAGES // 2 + i: self.pages[PAGES + 2 * i] + self.pages[PAGES + 2 * i + 1] for i in range(2)}
+        self.extra_banks[CODE // 2] = self.pages[CODE] + bytes(PAGE8K)
 
     def apply(self, snap):
         if snap.is128:
@@ -430,13 +476,18 @@ def _bind(nm, sim):
     sim.set_tracer(nm)
 
 
-def _run(sim, stop, at=None):
-    """Run to stop (a set); at = (nth instruction, callback) for the interrupt tests. -> returned"""
+def _run(sim, stop, at=None, watch=None):
+    """Run to stop (a set); at = (nth instruction, callback) for the interrupt tests; watch = (address, callback): called
+    each time it is reached. -> returned"""
     R, ops, mem = sim.registers, sim.opcodes, sim.memory
     n = 0
     while R[24] not in stop or (at and n == 0):
         if at and n == at[0]:
             at[1](sim)
+        if watch and R[24] == watch[0] and mem[R[24]] == 0xED:
+            if R[2] | R[3] and not getattr(sim, 'in_ldir', False):
+                watch[1](sim)
+            sim.in_ldir = (R[2] << 8 | R[3]) > 1
         ops[mem[R[24]]]()
         n += 1
         if n > LIMIT:
@@ -457,7 +508,7 @@ class Rig:
         self.psite = {a + k: b for a, old, new in patch.sites if not AREA <= a < AREA_END for k, b in enumerate(new)}
         self.nm = _Next(Simulator(bytearray(65536), {}), speed=0)
         self.nm.nr[hwaddr.NR_MMU0 + 5] = SLOT5
-        self.v_room = patch.syms['v_room'] - AREA
+        self.v_room, self.v_late, self.v_y = (patch.syms[n] - AREA for n in ('v_room', 'v_late', 'v_y'))
         m = bytearray(65536)
         m[SETUP_ORG:SETUP_ORG + len(patch.stub_extra)] = patch.stub_extra
         ok, p, sim = self.run(m.__getitem__, [0] * 12 + [0xFFF0] + [0] * 17, SETUP_ORG, {0})     # not-address: the set-up run's own stack
@@ -513,7 +564,7 @@ def coin_at(get):
     return (a & 31) * 8, (a >> 5 & 0xC0) | (a >> 2 & 0x38), a, b
 
 
-def model(get, figures, outline=True):
+def model(get, figures, outline=True, art=None):
     """-> ({(x, y): (figure name, value)} of the sprite layer inside the window, [faults])."""
     out, bad = {}, []
 
@@ -531,7 +582,7 @@ def model(get, figures, outline=True):
             if f[0] is None or f[5] * 4 != len(f[4]):
                 bad.append('list record %d holds a graphic the build does not know' % k)
             else:
-                put(f[0], picture(f[0], f[4], outline), f[2], f[3])
+                put(f[0], picture(f[0], f[4], outline, art.mate(f[0], f[1]) if art else None), f[2], f[3])
     return out, bad
 
 
@@ -589,6 +640,8 @@ def kind_of(pc, get, R):
     if pc == PICTURE:
         back = _w(get, R[12])
         return None if back in (FIGS + 3, ROOM + 3) else ('picture', back)
+    if pc == COIN1:
+        return 'coin', _w(get, R[12])
     return SITES[pc][1], pc + 3
 
 
@@ -603,7 +656,8 @@ def event(rig, pc, get, R, c, speed=None, at=None):
     if k is None:
         return []
     kind, stop = k
-    room = rig.area[rig.v_room] == INROOM
+    room = bool(rig.area[rig.v_room] & 1)
+    waits = rig.area[rig.v_late] & COINBIT
     ok1, o, so = _orig(get, R, pc, {stop}, at and (0, at[1]))
     # the build's own view: its buffer never holds a figure, nor in a room the coin
     view = {}
@@ -618,9 +672,8 @@ def event(rig, pc, get, R, c, speed=None, at=None):
     if not ok1 or not ok2:
         return ['%s: no return (%s %s)' % (kind, ok1, ok2)]
     fl += ['%s: register %d %02X/%02X' % (kind, i, so.registers[i], sp.registers[i]) for i in CMP if so.registers[i] != sp.registers[i] and
-           not (i in (hooklib.F, hooklib.D, hooklib.E) and kind in ('coin', 'coin half')) and not (at and i == hooklib.R)]
-    # (after a coin half the flags and DE are dead: the first half's caller loads HL, BC and DE again, the second returns to
-    # code that loads its own registers before it reads them. With an interrupt inside a hook R loses the handler's count.)
+           not (i in (hooklib.F, hooklib.D, hooklib.E) and kind == 'coin') and not (at and i == hooklib.R)]
+    # (after the coin the flags and DE are dead: the code it returns to loads its own registers before it reads them. With an interrupt inside a hook R loses the handler's count.)
     if rig.fault:
         fl.append('%s: %s' % (kind, rig.fault))
         rig.fault = None
@@ -639,7 +692,7 @@ def event(rig, pc, get, R, c, speed=None, at=None):
             want = 0
         elif kind in ('show', 'scene', 'room', 'picture') and SCREEN <= a < SCREEN + BUF_LEN and a in o.ov:
             want = pget(a + TOBUF)
-        elif kind in ('coin', 'coin half') and room and a in cells:
+        elif kind == 'coin' and room and a in cells:
             want = get(a)
         if p[a] != want and not 0 < (top - a) & 0xFFFF <= SLACK:
             fl.append('%s: memory %04X %02X/%02X' % (kind, a, want, p[a]))
@@ -647,13 +700,13 @@ def event(rig, pc, get, R, c, speed=None, at=None):
                 break
     if rig.nm.c.get('upload into a shown pattern!'):
         c['pattern bytes sent while a sprite showed the pattern'] += rig.nm.c.pop('upload into a shown pattern!')
-    c['coin halves' if kind == 'coin half' else '%ss' % kind] += 1
+    c['%ss' % kind] += 1
     c['T %s' % kind] += int(rig.last_t - (so.registers[25] - R[25]))
     c['worst T %s' % kind] = max(c['worst T %s' % kind], int(rig.last_t - (so.registers[25] - R[25])))
     if kind == 'draw':
         drawn(get, o, c, fl)
     if kind in ('show', 'scene', 'room', 'picture', 'coin'):
-        fl += look(rig, kind, get, o, p, c, room)
+        fl += look(rig, kind, get, o, p, c, room, waits)
     return fl
 
 
@@ -674,7 +727,7 @@ def drawn(get, o, c, fl):
             break
 
 
-def look(rig, kind, get, o, p, c, room):
+def look(rig, kind, get, o, p, c, room, waits=0):
     """The composed picture after an event: the sprite layer against the model, and screen + sprites against the original's."""
     fl = []
     have = layer(rig.nm)
@@ -685,11 +738,16 @@ def look(rig, kind, get, o, p, c, room):
     if kind == 'coin':
         if not room:
             return ['coin: a sprite outside a room'] if have else []
+        if rig.area[rig.v_late] & COINBIT:
+            c['coin pictures left for the next pass (the beam was on the coin)'] += 1
+            return fl
         have = {q: v for q, v in have.items() if v >> 4 == 13}
-    want, bad = model(get, kind in ('show', 'scene'), rig.patch.outline)
+    if kind in ('show', 'scene') and rig.area[rig.v_late] & 0x7F:
+        fl.append('%s: figures still waiting for the beam after the copy (%02X)' % (kind, rig.area[rig.v_late]))
+    want, bad = model(get, kind in ('show', 'scene'), rig.patch.outline, rig.patch.art)
     fl += ['%s: %s' % (kind, b) for b in bad]
     want = {q: v for q, v in want.items() if kind != 'coin' or v[0] == 'COIN'}
-    if kind == 'show':                          # the coin shows the picture of its last change, checked at the coin event
+    if kind == 'show' and not waits:            # the coin shows the picture of its last change, checked at the coin event
         old = {q for q, v in want.items() if v[0] == 'COIN'} | {q for q, v in have.items() if v >> 4 == 13}
         want, have = ({q: v for q, v in d.items() if q not in old} for d in (want, have))
     wanted = {q: 16 * FIGURES.index(n) + v for q, (n, v) in want.items()}
@@ -777,7 +835,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, only=None, abor
     return c, ex, states
 
 
-KINDS = ('draw', 'show', 'scene', 'room', 'room with a coin', 'build', 'build with a coin', 'coin', 'coin half', 'picture')
+KINDS = ('draw', 'show', 'scene', 'room', 'room with a coin', 'build', 'build with a coin', 'coin', 'picture')
 
 
 def seek_states(patch, rzx_path, kinds, n=3):
@@ -796,7 +854,7 @@ def seek_states(patch, rzx_path, kinds, n=3):
         if k is None:
             return
         lab = label(k[0], m.__getitem__)
-        if lab in kinds and len(states[lab]) < n and (k[0] not in ('coin', 'coin half') or st['room']):
+        if lab in kinds and len(states[lab]) < n and (k[0] != 'coin' or st['room']):
             area = bytearray(patch.area) + bytearray(AREA_END - AREA - len(patch.area))
             area[v_room] = INROOM if st['room'] else INROOM - 1
             states[lab].append((pc, R, bytes(m[0:65536]), bytes(area)))
@@ -845,7 +903,8 @@ def _varied(kind, get):
 def _shown_junk(rig):
     """Every one of the hooks' sprites shown somewhere, as an earlier room left them."""
     for n in range(SPRITES):
-        rig.nm.attrs[n] = [40 + 4 * n, 60, 0xD0 if n < 4 else 0x10, 0xC0, 0x80]
+        rig.nm.attrs[n] = [40 + 4 * n, 60 + 20 * (n // 4), 0xD0 if n < 4 else 0x10, 0xC0, 0x80]
+    rig.area[rig.v_y:rig.v_y + 5] = bytes(29 + 20 * k | 1 for k in range(5))
     rig.nm._shown = None
 
 
@@ -865,8 +924,9 @@ def unit_tests(patch, states, neg=None):
         _shown_junk(rig)
         if prepare:
             prepare(rig)
-        if kind_of(pc, get, R)[0] in ('coin', 'coin half') and rig.area[rig.v_room] != INROOM:
+        if kind_of(pc, get, R)[0] == 'coin' and not rig.area[rig.v_room] & 1:
             rig.nm.attrs[:] = [[0] * 5 for _ in range(128)]
+            rig.area[rig.v_y:rig.v_y + 5] = b'\xFF' * 5
         fl = event(rig, pc, get, R, collections.Counter(), speed, at)
         u['%s %s' % (name, 'ok' if not fl else 'FAIL!')] += 1
         for f in fl[:1]:
@@ -892,10 +952,178 @@ def unit_tests(patch, states, neg=None):
                 for nth in (3, 40, 400, 3000, 9000):
                     go('interrupt in show, %s' % made, show, list(so.registers), m2.__getitem__, area, at=(nth, _interrupt))
     try:
+        for name, fl in (('one creature of two halves', halves_check(patch)),) + tuple(
+                (n, f(patch, states)[1]) for n, f in (('leaving with the copy', leaving_check),
+                                                      ('the beam', lambda p, s: beam_check(p, s, 12 if neg else 4)))):
+            u['%s %s' % (name, 'ok' if not fl else 'FAIL!')] += 1
+            for f in fl[:1]:
+                u['detail: %s: %s' % (name, f)] += 1
+                if neg:
+                    raise Caught
         cases()
     except Caught:
         pass
     return u
+
+
+def halves_check(patch):
+    """The two halves of every tall creature as the Next shows them, put together 16 lines apart, against the creature drawn
+    in one piece: one colour, one outline round it, nothing across the join. From the patterns and the palette of the build
+    (patch.pages, patch.palette), not from the code that makes them. -> [faults]"""
+    fl = []
+
+    def shown(name, n):
+        t = int(name[8:])
+        o = 512 * (NPICS * (t % 4) + n)
+        b = patch.pages[PAGES + 1 + t // 4][o:o + 512]
+        i = FIGURES.index(name)
+        out = {}
+        for q in range(1024):
+            v = b[q // 2] >> 4 if q % 2 == 0 else b[q // 2] & 15
+            k, r = divmod(q, 256)
+            if v:
+                out[k % 2 * 16 + r % 16 - 1, k // 2 * 16 + r // 16 - 1] = patch.palette[16 * i + v]
+        return out
+    for up, low in HALVES.items():
+        for n in range(NPICS):
+            want = {q: {INK: INKS[up], INSIDE: BLACK, RING: OUTLINE}[v] for q, v in
+                    values(*masked(patch.art.raw[up, n] + patch.art.raw[low, n]), outline=patch.outline).items()}
+            a, b = shown(up, n), {(x, y + CLINES): v for (x, y), v in shown(low, n).items()}
+            for name, d in (('upper half in front', {**b, **a}), ('lower half in front', {**a, **b})):
+                bad = [q for q in set(d) | set(want) if d.get(q) != want.get(q)]
+                if bad:
+                    fl.append('%s + %s, picture %d, %s: %d pixels are not the one creature\'s (first %s)' % (up, low, n, name, len(bad), bad[0]))
+    return fl
+
+
+def _types_up(get):
+    """v_types with the room's own creatures up already."""
+    return bytes(((_w(get, TYPEPTR + 2 * k) - TYPETAB) // 2) & 0x7F | 0x80 for k in range(3))
+
+
+def leaving_check(patch, states):
+    """What stands on the screen leaves with the copy that wipes it: at every quarter of the picture copier the sprite groups
+    still on. A group in the upper third is there while its first quarter is copied and gone at its second, one in the lower
+    third the same with the third and the fourth; the figures of a talking scene that goes on never go off, one with new
+    creatures is as a room. -> (cases, [faults])"""
+    fl, n = [], 0
+    for kind, other in (('picture', False), ('room', False), ('scene', False), ('scene', True)):
+        for pc, R, mem, area in states.get(kind, [])[:3]:
+            rig = Rig(patch)
+            _shown_junk(rig)
+            v = patch.syms['v_types'] - AREA
+            rig.area[v:v + 3] = b'\xFF' * 3 if other else _types_up(mem.__getitem__)
+            seen, stop = [], kind_of(pc, mem.__getitem__, R)[1]
+            groups = lambda: tuple(any(a[3] & 0x80 for a in rig.nm.attrs[4 * g:4 * g + 4]) for g in range(5))
+
+            def on(sim):
+                seen.append(groups())
+            real = _run
+
+            def stepped(sim, stop_, at=None):
+                return real(sim, stop_, at, watch=(COPY, on))
+            globals()['_run'] = stepped
+            try:
+                rig.run(mem.__getitem__, R, pc, {stop})
+            finally:
+                globals()['_run'] = real
+            n += 1
+            upper = [29 + 20 * g + 8 < 64 for g in range(5)]            # _shown_junk's lines
+            if len(seen) < 5:
+                fl.append('%s: %d copies seen, not 5' % (kind, len(seen)))
+            elif kind == 'scene' and not other:
+                y = [255] + [mem[LIST + 16 * k] for k in range(4)]
+                if not all(all(g[k] for k in range(1, 5) if y[k] != 255) for g in seen):
+                    fl.append('scene: a figure goes off during the copy: %s' % (seen,))
+            else:
+                want = [(1,) * 5, tuple(int(not u) for u in upper), tuple(int(not u) for u in upper), (0,) * 5]
+                got = [tuple(int(x) for x in g) for g in seen[:4]]
+                got = [g if kind == 'picture' else (w[0],) + g[1:] for g, w in zip(got, want)]     # (a new room's coin may be there)
+                if got != want:
+                    fl.append('%s: groups on at the four quarters %s, not %s' % (kind, got, want))
+    return n, fl
+
+
+def beam_check(patch, states, step=4):
+    """No sprite is written while the beam is on it: the show hook entered at every 4th video line (step); at each attribute
+    write the line must be off the group's old and new place. The result after the copy is event()'s. -> (cases, [faults])"""
+    fl, n = [], 0
+    for pc, R, mem, area in states.get('show', [])[:2]:
+        get = mem.__getitem__
+        ys = [get(LIST + 16 * k) for k in range(4)]
+        for line in range(0, 312, step):
+            rig = Rig(patch)
+            v = patch.syms['v_types'] - AREA
+            rig.area[v:v + 3] = _types_up(get)
+            rig.area[rig.v_room] = INROOM
+            rig.area[rig.v_y:rig.v_y + 5] = bytes([255] + [y | 1 for y in ys])
+            rig.nm.real, rig.nm.t_last = float(line * rig.nm.t_line), rig.nm.R[25]
+            hit, attr = [], rig.nm._attr
+
+            def write(k, b, val):
+                if 4 <= k < 20 and b == 0 and ys[k // 4 - 1] != 255:
+                    y, at = ys[k // 4 - 1], rig.nm.line()
+                    if y - 1 <= at <= y + (PLINES if k < 8 else CLINES):
+                        hit.append((k, at, y))
+                attr(k, b, val)
+            rig.nm._attr = write
+            rig.run(get, R, pc, {kind_of(pc, get, R)[1]})
+            n += 1
+            if hit:
+                fl.append('show at line %d: sprite %d written at line %d, it stands from %d' % ((line,) + hit[0]))
+    return n, fl
+
+
+def scene_starts(rzx_path, most):
+    """The machine at the start of the recording's scenes that play by themselves (SCENE is entered). -> [(room, regs, memory)]"""
+    from . import rzx
+    out = []
+
+    class Stop(Exception):
+        pass
+
+    def on_pc(pc, sim):
+        out.append((sim.memory[S('local.room.number')], list(sim.registers), bytes(sim.memory[0:65536])))
+        if len(out) >= most:
+            raise Stop
+    try:
+        rzx.trace(rzx_path, {SCENE}, on_pc)
+    except Stop:
+        pass
+    return out
+
+
+def scene_pace(patch, starts, frames=3000):
+    """Each scene to its end in the simulator, the original and the build from the same state. -> [(room, frames, frames)]"""
+    import tempfile
+    from skoolkit.snapshot import write_snapshot
+    from . import pacerun
+    from .z80tonex import convert
+    rows = []
+    for room, R, mem in starts:
+        back = _w(mem.__getitem__, R[12])
+        pair = lambda i: R[i] << 8 | R[i + 1]
+        regs = ['a=%d' % R[0], 'f=%d' % R[1], 'bc=%d' % pair(2), 'de=%d' % pair(4), 'hl=%d' % pair(6), 'ix=%d' % pair(8), 'iy=%d' % pair(10),
+                'sp=%d' % R[12], 'i=%d' % R[14], 'r=%d' % R[15], '^a=%d' % R[16], '^f=%d' % R[17], '^bc=%d' % pair(18), '^de=%d' % pair(20),
+                '^hl=%d' % pair(22), 'pc=%d' % SCENE]
+        with tempfile.TemporaryDirectory() as tmp:
+            z80, nex = os.path.join(tmp, 'scene.z80'), os.path.join(tmp, 'scene.nex')
+            write_snapshot(z80, list(mem[RAM:]), regs, ['im=2', 'iff=1', 'border=0'])
+            q = copy.copy(patch)
+            q.sites = [(a, None, new) for a, old, new in patch.sites]
+            convert(z80, nex, None, True, quiet=True, patch=q, keep_printer_buffer=True)
+            row = [room]
+            for sim, st in ((pacerun.original_sim(z80)[0], None), pacerun.converted_sim(nex, SCENE)):
+                end = []
+
+                def on_frame(f, counts):
+                    if counts.get(back):
+                        end.append(f)
+                        return True
+                pacerun.run(sim, frames, (back,), [], st=st, phase=0, on_frame=on_frame)
+                row.append(end[0] if end else frames)
+        rows.append(tuple(row))
+    return rows
 
 
 def _interrupt(sim):
@@ -917,33 +1145,43 @@ def _interrupt(sim):
 NEGATIVES = ('no figures after the copy', 'no coin in a room', 'sprites left over a picture', 'coin not emptied in the buffer',
              'coin drawn on the screen', 'creature patterns not sent', 'stores left on', 'wrong figure colour', 'no clip window',
              'outline missing', 'depth reversed', 'picture entry not hooked', 'coin does not turn',
-             'R not given back')
+             'R not given back', 'a creature in two colours', 'an outline across a creature', 'figures leave before the copy',
+             'the beam not looked at', 'the draw at its full time')
 
 
 def _broken(patch, what):
     q = copy.copy(patch)
     q.prof = patch.prof
-    area, setup = bytearray(patch.area), bytearray(patch.stub_extra)
+    area, setup, page = bytearray(patch.area), bytearray(patch.stub_extra), bytearray(patch.page)
     y = patch.syms
-    nop = lambda sym, n: area.__setitem__(slice(y[sym] - AREA, y[sym] - AREA + n), bytes(n))
+
+    def put(sym, code):
+        a = y[sym]
+        t, o = (page, a - WINDOW) if a >= WINDOW else (area, a - AREA)
+        t[o:o + len(code)] = code
+    nop = lambda sym, n: put(sym, bytes(n))
     if what == 'no figures after the copy':
         nop('neg_show', 3)
     elif what == 'no coin in a room':
-        nop('neg_room', 3)
+        put('neg_room', b'\xC9')               # RET NZ -> RET: never a coin with a new room
     elif what == 'sprites left over a picture':
         nop('neg_hide', 3)
     elif what == 'coin not emptied in the buffer':
-        i = y['neg_blank'] - AREA               # LD (DE),A / INC E / LD (DE),A
-        assert area[i:i + 3] == b'\x12\x1C\x12'
-        area[i], area[i + 2] = 0, 0
+        i = y['neg_blank'] - WINDOW             # LD (DE),A / INC E / LD (DE),A
+        assert page[i:i + 3] == b'\x12\x1C\x12'
+        put('neg_blank', b'\0\x1C\0')
     elif what == 'coin drawn on the screen':
         nop('neg_away', 2)                      # JR C -> NOP: always the original's drawing
     elif what == 'creature patterns not sent':
         nop('neg_upload', 2)
     elif what == 'R not given back':
-        area[y['neg_show'] - AREA - 1] ^= 1     # the byte enter adds to R
+        area[y['e_show'] - AREA + 3] ^= 1       # the byte enter adds to R
     elif what == 'coin does not turn':
-        nop('neg_coin', 3)
+        put('neg_coin', b'\xC9')               # RET NC -> RET
+    elif what == 'figures leave before the copy':
+        put('p_up', b'\x0E\x01\xC3' + (y['p_low'] + 10).to_bytes(2, 'little'))      # LD C,1 / JP hide's call in p_low: all of them at once
+    elif what == 'the beam not looked at':
+        put('beam', b'\xB7\xC9')               # OR A / RET: never on a figure
     elif what == 'no clip window':
         i = y['neg_clip'] - SETUP_ORG
         setup[i + 3], setup[i + 7] = 0, 191
@@ -953,20 +1191,35 @@ def _broken(patch, what):
     elif what == 'wrong figure colour':
         i = y['colours'] - SETUP_ORG + 1
         setup[i] ^= 0x02
-    q.area, q.stub_extra = bytes(area), bytes(setup)
+    q.area, q.stub_extra, q.page = bytes(area), bytes(setup), bytes(page)
+    q.palette = bytes(setup[y['colours'] - SETUP_ORG:y['colours'] - SETUP_ORG + len(patch.palette)])
+    q.pages = dict(patch.pages)
+    q.pages[CODE] = q.page + bytes(PAGE8K - len(q.page))
+    q.extra_banks = dict(patch.extra_banks)
+    q.extra_banks[CODE // 2] = q.pages[CODE] + bytes(PAGE8K)
     q.sites = [(a, old, q.area if a == AREA else new) for a, old, new in patch.sites]
     if what == 'stores left on':
         q.sites = [s for s in q.sites if s[0] not in STORES]
     elif what == 'picture entry not hooked':
         q.sites = [s for s in q.sites if s[0] != PICTURE]
+    elif what == 'the draw at its full time':
+        q.sites = [(a, old, b'\xFD\x7E' + bytes([STORES.index(a)])) if a in STORES else (a, old, new) for a, old, new in q.sites
+                   if a not in READS]          # LD A,(IY+n), as the first build had it
     elif what == 'outline missing':
-        q.pages = make_pages(_bare(patch.art))
+        q.pages.update(make_pages(_bare(patch.art)))
+    elif what == 'a creature in two colours':
+        i = 16 * FIGURES.index(HALVES['CREATURE8']) + INK
+        q.palette = patch.palette[:i] + bytes([YELLOW]) + patch.palette[i + 1:]
+    elif what == 'an outline across a creature':
+        a = copy.copy(patch.art)
+        a.val = {k: picture(k[0], b, patch.outline) for k, b in patch.art.raw.items()}
+        q.pages.update(make_pages(a))
     return q
 
 
 def _bare(art):
     a = copy.copy(art)
-    a.val = {k: picture(k[0], b, False) for k, b in art.raw.items()}
+    a.val = {k: picture(k[0], b, False, art.mate(*k)) for k, b in art.raw.items()}
     return a
 
 
@@ -1060,7 +1313,14 @@ def _verify_rec(patch, r, quick, say, first):
             fails['no %s event anywhere' % k] = 1
     u = unit_tests(patch, states)
     fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
-    if first:
+    if first:                   # the scenes that play by themselves: a short run takes the first two, any longer one all eight
+        starts = scene_starts(r, 2 if quick and quick <= 2000 else 8)
+        rows = scene_pace(patch, starts)
+        slow = [t for t in rows if not SCENE_PACE[0] <= t[1] / t[2] <= SCENE_PACE[1]]
+        say('Scenes    : %s -> %s' % ('; '.join('room %d: %d frames, the original %d (%.3f)' % (n, y, x, x / y) for n, x, y in rows),
+                                      'PASSED' if rows and not slow else 'FAILED'))
+        if slow or not rows:
+            fails['pace of a scene that plays by itself'] = len(slow) or 1
         from . import visiblecheck
         visiblecheck.report(runchecks.RUN, VISIBLE_METHOD, c['visible cells checked'], c['visible cells figure'], c['visible cells original'])
         if c['visible cells figure'] or not c['visible cells original']:
@@ -1069,7 +1329,9 @@ def _verify_rec(patch, r, quick, say, first):
         for name, q in negative_patches(patch):
             uq = unit_tests(q, states, neg=True)
             caught = any(k.endswith('FAIL!') for k in uq)
-            if not caught:
+            if not caught and name == 'the draw at its full time':
+                caught = any(not SCENE_PACE[0] <= x / y for n, x, y in scene_pace(q, starts[:1]))
+            elif not caught:
                 cq = verify(q, r, stop=quick, abort=True)[0]
                 caught = any(k.endswith('!') for k in cq)
             outcome[name] = caught
@@ -1082,7 +1344,7 @@ def _verify_rec(patch, r, quick, say, first):
     say('Unit      : %s' % ', '.join('%s %d' % (k, v) for k, v in sorted(u.items()) if not k.startswith('interrupt') or 'FAIL' in k))
     say('Interrupt : %d cases inside the hooks ok' % sum(v for k, v in u.items() if k.startswith('interrupt') and k.endswith('ok')))
     say('Verify    : %s  %d frames: %s -> %s' % (os.path.basename(r), c['frames'], ', '.join(
-        '%d %s' % (c[k], k) for k in ('draws', 'shows', 'scenes', 'rooms', 'builds', 'coins', 'coin halves', 'pictures')),
+        '%d %s' % (c[k], k) for k in ('draws', 'shows', 'scenes', 'rooms', 'builds', 'coins', 'pictures')),
         'IDENTICAL' if not fails else 'FAILED %s' % fails))
     say('Visible   : %d cells checked, %d hold a figure colour in the build, %d in the original' % (
         c['visible cells checked'], c['visible cells figure'], c['visible cells original']))
