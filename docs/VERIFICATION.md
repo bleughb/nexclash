@@ -28,7 +28,7 @@ builders printer-only; `--strategy` lines rebuild the pre-altrom outputs.
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
 Every game's verified outputs (`selftest.py` rebuilds them; the record says how):
 
-- Chuckie Egg (chuckie_egg): `chuckie_egg.nex` daa588edf9cd3a913689da0439f32081, `chuckie_egg_sprites.nex` dcd7f744a73eb59e7ce3236b57c8cef9; verified 2026-12-14
+- Chuckie Egg (chuckie_egg): `chuckie_egg.nex` daa588edf9cd3a913689da0439f32081, `chuckie_egg_sprites.nex` dcd7f744a73eb59e7ce3236b57c8cef9; verified 2026-12-23
 - Rainbow Islands (128K) (rainbow): `rainbow.nex` 66d3262c22b7a3a7e38acb01b1146186, `rainbow_sprites.nex` 7a751370fc7422aa4f6d79ae73cec21b, `rainbow_sprites_diag.nex` 3bf9d2a3f51c18a39e2bc2c9e645d02e; verified 2026-10-13
 - Rainbow Islands (128K, Z80N) (rainbow_z80n): `rainbow_z80n.nex` 66d3262c22b7a3a7e38acb01b1146186, `rainbow_z80n_sprites.nex` 391128c5f5b6215c254661fd8e6951b1, `rainbow_z80n_sprites_diag.nex` fac541b2e36dc9f7df3e003a382def36; verified 2026-11-08
 - Everyone's a Wally (wally): `wally.nex` d4e66ebf9ea8c1ff3d6d758eb4786e04, `wally_sprites.nex` dac2ee8116d5e7fbcfa29dcd0853b2ba; verified 2026-10-13
@@ -130,7 +130,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Alien 8 (alien_8_ed1668bd): `alien_8_ed1668bd.nex` 3c5ae98ca4b68f4a2a337ac21bdc90f8, `alien_8_ed1668bd_enhanced.nex` e543a06b5f6eb5a7fd71ba18b2bdcac2; verified never [edition of alien_8]
 - Alien 8 (alien_8_ed4c9ce4): `alien_8_ed4c9ce4.nex` 15fa5fa323a5c25fb08e8636f99f035a, `alien_8_ed4c9ce4_enhanced.nex` 53a48fbb98f9490ded1759167bea3435; verified never [edition of alien_8]
 - Alien 8 (alien_8_ed105c16): `alien_8_ed105c16.nex` 6b403586d74d01bd517d33b4af19bd98, `alien_8_ed105c16_enhanced.nex` 35c186c445ac04955d4621a75edbc668; verified never [edition of alien_8]
-- Gunfright (gunfright): `gunfright.nex` a0893534af6db797084760dbe867e407, `gunfright_enhanced.nex` 90a75069a4dbec52349c574f101300f6; verified 2026-12-14
+- Gunfright (gunfright): `gunfright.nex` a0893534af6db797084760dbe867e407, `gunfright_enhanced.nex` 90a75069a4dbec52349c574f101300f6; verified 2026-12-23
 - Army Moves (army_moves): `army_moves_sprites.nex` 339146b333d69d2cb4f67c531dd2f4df, `army_moves_sprites_loading.nex` 2c74cfb04153a1228fac583507f8d3e2, `army_moves_painted.nex` e5e277a8b0521da527272427ef2d396d, `army_moves_painted_loading.nex` 7344b10503d29f42fc116bbc5905296e; verified 2026-12-03 (machine-played)
 - Army Moves (army_moves_edcf1548): `army_moves_edcf1548_sprites.nex` 7126c65c77882a21a717f5af72e4566a, `army_moves_edcf1548_sprites_loading.nex` 5cd987dac52e279811205acda75e3bff, `army_moves_edcf1548_painted.nex` 748d1937e0494f52f4193c92c9d6a1eb, `army_moves_edcf1548_painted_loading.nex` 3c7c7262896ac3f3f8230e65f4e0ef3f; verified never [edition of army_moves]
 - Game Over (game_over): `game_over_sprites.nex` 15eb0de4ef223ad0d0b53ceef5b63f13, `game_over_sprites_loading.nex` 8eef81ec5549d5de1733d47e8f352de5, `game_over_painted.nex` df59fcfb2ee904bf54a30cb9b9d1247e, `game_over_painted_loading.nex` 57dac832a7834f87c4303eefa779e7e7; verified 2026-12-03 (machine-played)
@@ -222,7 +222,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Batman (batman): `Batman.nex` 0d606cdd8fddf6d61e7bc5add1c6d0cf, `Batman_loading.nex` b09d9c7fa45c4a25df8102c73dbbc780, `Batman_enhanced.nex` 3608b680e7dd95453e2734b2b3337377, `Batman_enhanced_loading.nex` 3382e888d7047f2d31927cdf80e69256; verified 2026-11-29
 - Comando Tracer (comando_tracer): `Comando Tracer (1989)(Dinamic Software)(es).nex` ef30f4332766ee0f515b8cf6ad171587, `Comando Tracer (1989)(Dinamic Software)(es)_sprites.nex` a70ebf33d22b2f2d7708c130a0cea65b, `Comando Tracer (1989)(Dinamic Software)(es)_sprites_loading.nex` 6b8d30a7c56e602c18098876e97b9a6a; verified 2026-11-29
 - Cyberun (cyberun): `cyberun_trainer_baseline.nex` a96f34ce8f491dee4f27e9e12cf721f5; verified never (no automated rebuild yet)
-- Darkman (darkman): `darkman_memory_loader.nex` d17768d88cd5f9cd42d7c1cce8f0746a, `darkman_sprites.nex` 0d4551ac45a87e34fcda0a17f8c02ebd; verified 2026-12-21
+- Darkman (darkman): `darkman_memory_loader.nex` d17768d88cd5f9cd42d7c1cce8f0746a, `darkman_sprites.nex` 0d4551ac45a87e34fcda0a17f8c02ebd; verified 2026-12-23
 - Double Dragon (double_dragon): `double_dragon_start.nex` 34cba67385395864db8818e020f18d97, `double_dragon_start_sprites.nex` db4bc831a4bf171efbf59ba1801775f7; verified 2026-11-28
 - Fairlight (fairlight): `fairlight.nex` 53c1d2e831f9901cc057941cce989909, `fairlight_colour.nex` 07b0a4ad792807e4cbec606e7de2d41b; verified 2026-12-02
 - Firelord (firelord): `Firelord trainer diagnostic.nxc` e285cd0ca4a1e96fee069fc33af507ca, `Firelord actor diagnostic.nxc` f52a84f82b4e2a8b5620484050a9ce7f, `firelord-actors.nex` f5ee0065c8a4d7f0337977a57f64e45b; verified never (no automated rebuild yet)
