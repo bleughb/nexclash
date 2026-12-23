@@ -137,7 +137,7 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 
 - [local: a survey cut at 15,000 frames] failed: "the one XOR plotter" was true only up to there; room 61 has a second one (arrows), and three more colour writers run later; found by comparing the drawing places of all 64 rooms and of the whole recording with the plan; cost none before the build
 
-- [kb lesson.displaced-loop-entries] failed: two hooks lay over the target of a jump (0xFCC6 to 0xFCA6, 0xCE46 / 0xCE8A to 0xCEA1). The comparison site by site could not see it; in an emulator a player fell through a floor. `loopcheck hookspan` finds it before any run: do it right after the first build.
+- [kb lesson.displaced-loop-entries] failed: two hooks lay over the target of a jump (0xFCC6 to 0xFCA6, 0xCE46 / 0xCE8A to 0xCEA1). The comparison site by site (41,000 frames equal) could not see it; in an emulator a player fell through a floor. `loopcheck hookspan` finds it before any run: do it right after the first build.
 - [local: a forced room and a play with random keys, both versions from the same state at every site] worked: 64 rooms in minutes, no recording needed
 - [local: sizes taken from the design] failed: height and width of the plotter's box were the wrong way round; the first sheet of pictures showed it
 
