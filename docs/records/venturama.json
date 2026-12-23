@@ -50,7 +50,7 @@
   ],
   "auto_record": false,
   "minutes": 6,
-  "note": "auto: the original and the build whole and in step: registers, all memory, all colours at every hook, the screen once a pass, the finished picture against the original after every interrupt, 12 scenes (every creature room, lost lives, all ends), every sprite after every interrupt (its way, its pixels, its colour, at rest the original's own pixels); unit cases for all pictures, rides, tamed creatures, cleared rooms, pages and three fades in a row with and without the glide, 17 negative controls"
+  "note": "auto: the original and the build whole and in step: registers, all memory, all colours at every hook, the screen once a pass, the finished picture against the original after every interrupt, each change between scenery and sprite as the beam sees it, 12 scenes (every creature room, lost lives, all ends), every sprite after every interrupt (its way, its pixels, its colour, at rest the original's own pixels); unit cases for all pictures, rides, tamed creatures, cleared rooms, pages and three fades in a row with and without the glide, 19 negative controls"
  },
  "outputs": {
   "plain": {
@@ -59,15 +59,15 @@
   },
   "sprites": {
    "file": "venturama_sprites.nex",
-   "md5": "81a4cc7092ac6fe28bd1f0dc0df4be05"
+   "md5": "d5771f63064d4ac67b0c123fde88a01c"
   },
   "nooutline": {
    "file": "venturama_nooutline.nex",
-   "md5": "b9674cc757aee08b9045cee5153f591a"
+   "md5": "b5b320776e58b85d536320fef4c5be56"
   },
   "steps": {
    "file": "venturama_steps.nex",
-   "md5": "e3418ce4beea4b5ae4222333418fd0ed"
+   "md5": "5ce16fb76aeb536c1ddd1ead305138a3"
   }
  },
  "repro": [],
@@ -124,11 +124,11 @@
   "next_experiment": "hardware: no jerk or torn figure while walking, exit 0"
  },
  "built_from": {
-  "sources": "98b55fafc24e5cc1",
+  "sources": "42412953ab65fe49",
   "outputs": {
-   "sprites": "81a4cc7092ac6fe28bd1f0dc0df4be05",
-   "nooutline": "b9674cc757aee08b9045cee5153f591a",
-   "steps": "e3418ce4beea4b5ae4222333418fd0ed"
+   "sprites": "d5771f63064d4ac67b0c123fde88a01c",
+   "nooutline": "b5b320776e58b85d536320fef4c5be56",
+   "steps": "5ce16fb76aeb536c1ddd1ead305138a3"
   }
  },
  "results": [
@@ -138,7 +138,7 @@
    "scope": "the recording",
    "evidence": "games/venturama.md#results",
    "status": "pass",
-   "build": "81a4cc70"
+   "build": "d5771f63"
   }
  ],
  "rom_paths_known": [
