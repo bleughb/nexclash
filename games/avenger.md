@@ -26,17 +26,6 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - observed: main loop 0xA0D4-0xA15D, interrupts off (DI, none accepted in 15000 frames). 0xA140 CALL 0xA4BB draws a pass:
   0xA4C1 CALL 0xCA51; 0xA4C4 walks a pointer table at (0xCACD), 7 records; each with (IX+16) non-zero goes to 0xA4F2;
   0xA4E3 CALL 0xA7AE (screen render, then restore); 0xA4E9 CALL 0xB8CD (message bar at y128-135, x32-231).
-- observed: 0xA4F2 (object compositor): cell address = 0xDE00 + (x>>3) + 96*y from IX+0..3, kept in IX+4/5; IX+12/13 give
-  height and width in cells, IX+15 the first private tile code. For each covered cell it saves the map byte to the buffer
-  at 0xA8C7 (IX+20/21), writes the private code into the map, copies the tile's attribute (table 0xDC00) and its 8 bytes
-  (bank 0xF000+code*8) into the private tile (0xA54F-0xA57C). Then the figure is composed into those private tiles by the
-  SP-fed code from 0xA5A7 (0xA935 keeps SP; CALL 0xADF8 finds the graphic; OR/XOR with a mask table).
-- observed: 0xB27A/0xB2A8 renders 14 rows by 23 columns: map byte (BC') -> attribute from 0xDC00+code to IY (0x5825..),
-  8 pixel bytes popped from 0xF000+code*8 (LD SP,HL; POP DE) to the screen from 0x4025; map row step 96 (0xB2FA). View
-  origin word at 0xB275. Writes 92% of pixel bytes (5268 calls in 15000 frames: about 2.85 frames a pass, inferred 17 a
-  second). 0xA7AE-0xA7F0 restores the 7 records' map bytes from the save buffer.
-- observed: 0xD24C is a second renderer of the same window (called from 0xB29E when (0xD2A6) is not 0): own map walk,
-  writes 0x4000 rows; not analysed.
 - observed: LD A,R used as a random number (0xD2FA, 0xD3A7, 0xDA25); 7 self-modified operand bytes (0xA3BF, 0xC8AA,
   0xC973, 0xC981). Stack SP 0xDBEE, low water 0xCABD (SP also used as a data pointer). Code and stack are in the top 16K.
 - settled at A1 (Patch plan): the player is record 0xAE6A; fields, kinds and pictures are listed; nothing reads the private
@@ -65,7 +54,6 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - Hook memory: stubs in free ROM bytes of the ROM copy at 0x386E, code, tables and all variables in a Next page at slot 0 while a hook runs, pictures in banks 13 and 14 at slot 1 while they are sent. Nothing in the game's RAM but its map, for the length of the copy. The start-up tail at 0x8600. No variables in 0x2000-0x3FFF of the ROM copy.
 - Reads its own picture: no. The whole recording was run twice, the second time with every picture and mask zeroed (0x5B00-0x80FF): at every 200th frame all memory from 0x8100 up was equal but the private tiles' pixels (0xF4E0-0xF7D7), the stack's dead bytes and, on the end pages, the kept copy of the panel.
 - Own bytes of the build: none: at every pass all memory and every register, R included, are the original's.
-- Nearest finished game: Gyroscope and Preliminary Monty (plotters run in full on an empty picture, sprites shown at the flip). Different here: no interrupt, no frame wait, a view copy longer than a frame, pictures sent on change.
 - Default 1: met: ninja, beasts, bursts, smoke, things and the star are sprites, solid; the composer has one caller (0xA4DC) and three places that take a picture.
 - Default 2: met: floors, walls, doors, gratings, torches, water, frame, panel, texts stay on the ULA.
 - Default 3: met: the order of the list at 0xCACD (feet lower on the screen: in front). No scenery is drawn over a figure anywhere: walls and door frames lie under them in the original too.
@@ -170,3 +158,9 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - 2026-12-23 stage A1 (design: the composer runs on an empty picture, sprites from the seven records, view copied at 28 MHz below the window).
 - 2026-12-23 stage B1 (figures noted at the composer, sprites at the view copy; clip window, texts and wipe).
 - 2026-12-23 stage B2 (hooks: the composer untouched, the map without figures for the length of the copy).
+
+## Look
+- Look moment 1: build cadd6f97: same place, the grass above the brook at the start; the ninja walks in the same spot, dark white with a thin black edge and black dots of his own picture, where the original has a green net on green; the hunched beast at the right edge is bright pink, one colour over wall and floor.
+- Look moment 2: build cadd6f97: as moment 1; the message bar is empty in both, panel and faces the same.
+- Look moment 3: build cadd6f97: as moment 1; no square and no piece left behind round the two figures.
+- Look moment 4: build cadd6f97: as moment 1; the beast is cut at the frame of the window as in the original.
