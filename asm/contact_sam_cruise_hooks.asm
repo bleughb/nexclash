@@ -594,10 +594,14 @@ h_sl:   push bc
 h_sr:   push bc
         ld a,D_RIGHT
         jr step
-h_su:   push bc
+h_su:   ld a,(SITE_LOCAL_SCROLL_UP_VIEW)        ; the rows' count is set; knocked out, the game has a RET there: the hop
+        cp 0xC9                 ; not-address: a RET instruction
+        jp z,h_hopu
         ld a,D_UP
         jr step
-h_sd:   push bc
+h_sd:   ld a,(SITE_LOCAL_SCROLL_DOWN_VIEW)
+        cp 0xC9                 ; not-address: a RET instruction
+        jp z,h_hopd
         ld a,D_DOWN
 step:   ld (v_dir),a
         ld (v_sp),sp
@@ -622,9 +626,12 @@ step:   ld (v_dir),a
         ld hl,SITE_LOCAL_SCROLL_DOWN_VIEW
 .go:    jp (hl)
 
-; JP P to the next cell of the new column or row -> JP h_slc ..: after the last one the rest of the step's time
-        MACRO STEPEND site
-        jp p,site - 6           ; not-address: the game's own loop
+; POP HL / DEC H (L) / JP P to the next cell of the new column or row -> JP h_slc ..: after the last one the rest of the
+; step's time
+        MACRO STEPEND site,count
+        pop hl
+        dec count
+        jp p,site - 4           ; not-address: the game's own loop
         ld (v_sp),sp
         ld sp,stk
         push af
@@ -637,12 +644,12 @@ step:   ld (v_dir),a
         pop bc
         pop af
         ld sp,(v_sp)
-        jp site + 3             ; not-address: past the JP P
+        jp site + 5             ; not-address: past the JP P
         ENDM
-h_slc:  STEPEND SITE_LOCAL_SCROLL_LEFT_END
-h_src:  STEPEND SITE_LOCAL_SCROLL_RIGHT_END
-h_suc:  STEPEND SITE_LOCAL_SCROLL_UP_END
-h_sdc:  STEPEND SITE_LOCAL_SCROLL_DOWN_END
+h_slc:  STEPEND SITE_LOCAL_SCROLL_LEFT_END,h
+h_src:  STEPEND SITE_LOCAL_SCROLL_RIGHT_END,h
+h_suc:  STEPEND SITE_LOCAL_SCROLL_UP_END,l
+h_sdc:  STEPEND SITE_LOCAL_SCROLL_DOWN_END,l
 
 ; wait for the rest of a step (v_dir), then the caller's speed
 stepwait:
@@ -921,8 +928,17 @@ probe:  ld de,0
 .s:     ld (v_cont),a
         ret
 
-; ---- knocked out: CALL into the middle of the scroll (it returns after the rows) -> the same rows, Layer 2 with them; the
+; ---- knocked out: the game calls the rows' loop of the scroll with a RET behind it -> the same rows, Layer 2 with them; the
 ; last row shows no figure while the picture is up (the ring's next row is not on show)
+        MACRO HOPOUT next       ; HL and BC as before the loop's last addition: its registers and flags, B = 0
+        ld a,1
+        dec a
+        add hl,bc
+        pop bc
+        ld b,0
+        ld sp,(v_sp)
+        jp next
+        ENDM
 h_hopu: ld (v_sp),sp
         ld sp,stk
         push bc
@@ -947,7 +963,7 @@ h_hopu: ld (v_sp),sp
         ld hl,HW_ATTR + 0x260   ; out: what the game's loop leaves, by its last instructions
         ld de,HW_ATTR + 0x260
         ld bc,32                ; not-address: a row
-        jr hopx
+        HOPOUT SITE_LOCAL_SCROLL_UP_VIEW
 h_hopd: ld (v_sp),sp
         ld sp,stk
         push bc
@@ -965,13 +981,7 @@ h_hopd: ld (v_sp),sp
         ld hl,HW_ATTR
         ld de,HW_ATTR
         ld bc,-32               ; not-address: a row
-hopx:   ld a,1
-        dec a
-        add hl,bc
-        pop bc
-        ld b,0
-        ld sp,(v_sp)
-        ret
+        HOPOUT SITE_LOCAL_SCROLL_DOWN_VIEW
 clip:   nextreg 0x1C,1          ; the window's Layer 2 clip: lines 0 to A
         nextreg 0x18,0
         nextreg 0x18,255

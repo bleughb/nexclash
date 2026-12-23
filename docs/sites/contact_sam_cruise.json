@@ -90,10 +90,10 @@
   },
   {
    "name": "local.scroll.left.end",
-   "addr": "0xE83B",
-   "bytes": "f235e8c110d8c9",
-   "mask": "ffffffffffffff",
-   "note": "JP P to the next cell of the new column; patched: JP to the hook"
+   "addr": "0xE839",
+   "bytes": "e125f235e8c110d8c9",
+   "mask": "ffffffffffffffffff",
+   "note": "after a cell of the new column: POP HL / DEC H / JP P to the next; patched: JP to the hook"
   },
   {
    "name": "local.scroll.right.top",
@@ -111,17 +111,17 @@
   },
   {
    "name": "local.scroll.right.end",
-   "addr": "0xE872",
-   "bytes": "f26ce8c110d8c9",
-   "mask": "ffffffffffffff",
-   "note": "JP P to the next cell; patched: JP to the hook"
+   "addr": "0xE870",
+   "bytes": "e125f26ce8c110d8c9",
+   "mask": "ffffffffffffffffff",
+   "note": "after a cell of the new column or row: POP HL / DEC / JP P; patched: JP to the hook"
   },
   {
    "name": "local.scroll.up.top",
-   "addr": "0xE887",
-   "bytes": "c50613110058212058c5e5d5cde8",
+   "addr": "0xE88A",
+   "bytes": "110058212058c5e5d5cde8e7e10e",
    "mask": "ffffffffffffffffffffffffffff",
-   "note": "a step of the view down: PUSH BC / LD B,19 / LD DE; patched: JP to the hook"
+   "note": "a step of the view down, its row count set: LD DE / LD HL; the hop calls the loop two bytes before; patched: JP to the hook"
   },
   {
    "name": "local.scroll.up.view",
@@ -132,17 +132,17 @@
   },
   {
    "name": "local.scroll.up.end",
-   "addr": "0xE8AD",
-   "bytes": "f2a7e8c110d4c9",
-   "mask": "ffffffffffffff",
-   "note": "JP P to the next cell; patched: JP to the hook"
+   "addr": "0xE8AB",
+   "bytes": "e12df2a7e8c110d4c9",
+   "mask": "ffffffffffffffffff",
+   "note": "after a cell of the new column or row: POP HL / DEC / JP P; patched: JP to the hook"
   },
   {
    "name": "local.scroll.down.top",
-   "addr": "0xE8C2",
-   "bytes": "c5061311605a21405ac5e5d5cde8",
+   "addr": "0xE8C5",
+   "bytes": "11605a21405ac5e5d5cde8e7e101",
    "mask": "ffffffffffffffffffffffffffff",
-   "note": "a step of the view up; patched: JP to the hook"
+   "note": "a step of the view up, its row count set; patched: JP to the hook"
   },
   {
    "name": "local.scroll.down.view",
@@ -153,10 +153,10 @@
   },
   {
    "name": "local.scroll.down.end",
-   "addr": "0xE8E9",
-   "bytes": "f2e3e8c110d3c9",
-   "mask": "ffffffffffffff",
-   "note": "JP P to the next cell; patched: JP to the hook"
+   "addr": "0xE8E7",
+   "bytes": "e12df2e3e8c110d3c9",
+   "mask": "ffffffffffffffffff",
+   "note": "after a cell of the new column or row: POP HL / DEC / JP P; patched: JP to the hook"
   },
   {
    "name": "local.blue",
@@ -164,20 +164,6 @@
    "bytes": "217f5a36092bcb5c20f9",
    "mask": "ffffffffffffffffffff",
    "note": "the whole window to blue ink on blue paper; patched: JP to the hook"
-  },
-  {
-   "name": "local.hop.up",
-   "addr": "0xFC97",
-   "bytes": "cd88e8216050",
-   "mask": "ffffffffffff",
-   "note": "knocked out: the picture one row up: CALL the middle of the scroll; patched: CALL to the hook"
-  },
-  {
-   "name": "local.hop.down",
-   "addr": "0xFCAF",
-   "bytes": "cdc3e821007e",
-   "mask": "ffffffffffff",
-   "note": "and down again; patched: CALL to the hook"
   },
   {
    "name": "local.shot.store",

@@ -26,9 +26,11 @@ T = sitetable.load(GAME)
 S = T.site
 CELL, OBJCELL, FRONT, CELLEND = S('local.cell.entry'), S('local.object.cell'), S('local.front'), S('local.cell.end')
 BGF, BGP, BLUE, SHOT, RND = S('local.bg.front'), S('local.bg.plain'), S('local.blue'), S('local.shot.store'), S('local.random')
-HOPU, HOPD = S('local.hop.up'), S('local.hop.down')
 STEPS = {S('local.scroll.%s.top' % n): n for n in ('left', 'right', 'up', 'down')}
 VIEWS = {S('local.scroll.%s.view' % n): n for n in ('left', 'right', 'up', 'down')}
+UP, DOWN = S('local.scroll.up.top'), S('local.scroll.down.top')
+HOPS = {UP: S('local.scroll.up.view'), DOWN: S('local.scroll.down.view')}      # a RET there: the hop calls the rows' loop alone
+RET = 0xC9                                      # not-address: an instruction
 ENDS = {S('local.scroll.%s.end' % n): n for n in ('left', 'right', 'up', 'down')}
 VIEW, CLOTHES, SCRATCH, OBJECTS, TILES, KEPT = (S(n) for n in ('local.view', 'local.clothes.worn', 'local.scratch', 'figure.table',
                                                               'local.tiles', 'local.kept.row'))
@@ -64,7 +66,6 @@ DEAD = 48                                       # not-address: stack bytes below
 SITES = {BGF: ('local.bg.front', 0, 'CALL', 'h_bg'), BGP: ('local.bg.plain', 0, 'CALL', 'h_bg'),
          FRONT: ('local.front', 0, 'JP', 'h_front'), OBJCELL: ('local.object.cell', 0, 'JP', 'h_obj'),
          CELLEND: ('local.cell.end', 0, 'JP', 'h_end'), BLUE: ('local.blue', 0, 'JP', 'h_blue'),
-         HOPU: ('local.hop.up', 0, 'CALL', 'h_hopu'), HOPD: ('local.hop.down', 0, 'CALL', 'h_hopd'),
          SHOT: ('local.shot.store', 0, 'JP', 'h_shot'), RND + 3: ('local.random', 3, 'JP', 'h_rnd')}
 for _a, _n in STEPS.items():
     SITES[_a] = ('local.scroll.%s.top' % _n, 0, 'JP', 'h_s%s' % _n[0])
@@ -627,10 +628,10 @@ def span_end(pc, m, R):
     word = lambda a: m[a] | m[a + 1] << 8
     if pc == CELL:
         return 'cell', word(sp), sp + 2
-    if pc in STEPS:
-        return 'scroll', S('local.scroll.%s.end' % STEPS[pc]) + 6, sp
-    if pc in (HOPU, HOPD):
-        return ('hop up' if pc == HOPU else 'hop down'), pc + 3, sp
+    if pc in HOPS and m[HOPS[pc]] == RET:
+        return ('hop up' if pc == UP else 'hop down'), word(sp), sp + 2
+    if pc in STEPS:                                             # to the RET after its loops; up and down the count is pushed by now
+        return 'scroll', S('local.scroll.%s.end' % STEPS[pc]) + 8, sp + (2 if pc in HOPS else 0)
     if pc == BLUE:
         return 'blue screen', BLUE + 10, sp
     if pc == SHOT - 5:
@@ -638,7 +639,7 @@ def span_end(pc, m, R):
     return 'random number', word(sp + 2), sp + 4
 
 
-STARTS = {CELL, HOPU, HOPD, BLUE, SHOT - 5, RND + 3} | set(STEPS)
+STARTS = {CELL, BLUE, SHOT - 5, RND + 3} | set(STEPS)
 EVENTS = {BGF + 3, BGP + 3, OBJCELL, FRONT, CELLEND, SHOT} | set(VIEWS)
 
 
@@ -656,7 +657,7 @@ def follow(truth, pc, m, R):
         truth.end()
     elif pc == SHOT:
         truth.shot(R[RD] << 8 | R[RE])
-    elif pc in VIEWS and m[pc] != 0xC9:                         # not-address: the hop runs the loops cut short by a RET here
+    elif pc in VIEWS and m[pc] != RET:
         truth.move(VIEWS[pc])
     elif pc == BLUE:
         truth.blank()
@@ -700,7 +701,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
     before2 = {}
     for a in FIRST:
         before2[a + 1] = before2[a + 2] = a
-    WATCH = STARTS | EVENTS | inter | {HOPD + 3, HOPU - 24, S('local.hop.down') + 27}
+    WATCH = STARTS | EVENTS | inter
     states, seen = [], collections.Counter()
 
     class H:
@@ -737,8 +738,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
             m, R = h.mem, h.R
             if pc in inter:
                 a = before2[pc]
-                if not a <= prev < pc and prev not in (FRONT + 0x15, HOPU, HOPD) and prev > ORG:  # not-address: the front loop's
-                    # second round, the hop's calls (hooked), an interrupt
+                if not a <= prev < pc and prev != FRONT + 0x15 and prev > ORG:  # not-address: the front loop's second round; an interrupt
                     h.fail('jump into a patched instruction', (hex(prev), hex(pc)))
                 if pc not in EVENTS:
                     return
@@ -752,7 +752,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
             if pc in STARTS and sp is None:
                 h.open(pc)
             follow(h.truth, pc, m, R)
-            if pc in STEPS:
+            if pc in STEPS and h.span and h.span[0] == 'scroll':
                 c['scroll steps'] += 1
 
         def open(h, pc):
@@ -761,7 +761,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
             kind, at, spv = span_end(pc, m, R)
             h.irq = 0
             tw.load(m, R)
-            if pc == HOPU:                                      # the game's own bytes, moved with the screen
+            if kind == 'hop up':                                      # the game's own bytes, moved with the screen
                 h.kept = (h.truth.clean.copy(), h.truth.l2.copy(), h.truth.any.copy())
             if pc == SHOT - 5:                                  # its line is read from the build's own screen
                 tw.nx.nr[7] = 0
@@ -1011,7 +1011,13 @@ def beam(patch, m, st, result, c):
             t.nx.nr[0x17] = 8                                   # not-address: the scroll register, a row
         way = STEPS.get(pc)
         if way:                                                 # one step only: the loop's count
-            t.R[RB] = o.R[RB] = 1
+            if kind != 'scroll':
+                way = None
+            elif pc in HOPS:
+                for tw in (o, t):
+                    tw.mem[tw.R[RSP] + 1] = 1
+            else:
+                t.R[RB] = o.R[RB] = 1
         _k, at, sp = span_end(pc, m, regs)
         t0 = o.R[RT]
         o.run(at, sp)
