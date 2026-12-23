@@ -1412,7 +1412,7 @@ def clean_negatives(patch):
         return bytes(q)
     walk = b'\xCD' + patch.syms['cs_walk'].to_bytes(2, 'little')
 
-    def leave():                                # all_off's NEXTREG 0x69,A goes to a register nothing uses
+    def leave():                                # hide_sprites's NEXTREG 0x69,A goes to a register nothing uses
         return Patch(clean=True, rom_code=_rom_with(patch, b'\xED\x92\x69', b'\xED\x92\x7F', patch.syms['e_clear'] - ROM_ORG))
 
     def off_r():

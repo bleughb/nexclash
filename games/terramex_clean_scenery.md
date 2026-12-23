@@ -29,7 +29,7 @@ An entry shows only while the map 0xF800 holds, in its cell, the tile it was mad
 colour in the original too; it is shown as the game has it. The new room comes complete, with its clean colours,
 in one frame (the original draws it over about 5); the last room stands whole until then, its figures and clean colours too.
 The game's build starts when the beam has shown row 0 and takes about 14 lines a row, the beam 8: it stays behind the beam.
-The time until play goes on is the original's (BUILD_WAIT): 11 T less a room, mean.
+The time until play goes on is the original's (BUILD_WAIT): 94 T more a room, mean.
 
 ## Results (2026-12-23; clean 98adebfb, with No figure outlines b0a9d0a2)
 - Whole recording, 51,148 frames, in the simulator: 17,787 passes, 86 room set-ups in 57 rooms, 43,551 tile changes, one leave
@@ -39,12 +39,12 @@ The time until play goes on is the original's (BUILD_WAIT): 11 T less a room, me
 - Unit: all 72 rooms, 380 tile changes on changed cells (both routines, away and back), 66 inversions, leaving play: pass.
   The inversion (0x916A) is in no recording; seen in OverSpec with the room's state set by hand.
 - Room changes: at every row of every build the check asks for the beam's line: the last picture whole while it is shown, no row
-  drawn before the beam has passed it, the figures and buffers changed between line 128 and the frame's end (seen: line 171
-  to 194), each new row ready before the next frame's beam. The hooks before this one fail it.
+  drawn before the beam has passed it, the figures and buffers changed between line 128 and the frame's end (line 171
+  to 192 over the recording), each new row ready before the next frame's beam. The hooks before this one fail it.
 - Negative controls, 11 of 11 caught: the beam not waited for; tile changes, room set-ups, inversion not followed; last room left on; left on after
   leaving play; one cell to the right; a colour not in the sheet; a black pixel coloured; no tile test; R not handed back.
 - Pace: JNext, 600 updates from the start, seeds 1 / 2: +0.30 / +0.74 % (0.997 / 0.993; default +0.81 / +1.05 %). Simulator,
-  whole recording: 1,082 T a frame over the original (default 561), 1.5 %: about 0.985. Worst frame 52,621 T, at a room change.
+  whole recording: 1,103 T a frame over the original (default 628), 1.6 %: about 0.98. Worst frame 52,621 T, at a room change.
 - With the other options: No figure outlines (built, verified 3,000 frames, both on from the .nxc give the same bytes);
   painted figures (recolour on the option's build changes only the paint and its table).
 - OverSpec, default beside option: start, walking, room changes frame by frame (the last room whole with its figures, then the new one complete and clean), lost life, game over, the inverted colours, CAPS SHIFT + Q to the menu and the choice

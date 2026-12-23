@@ -656,7 +656,7 @@ e_cell: ld a,l
 .last:  nextreg 0x55,STATE
         HLIB_R_IN
         push bc
-        call all_off
+        call hide_sprites
         ld a,DELTA_H
         call hlib_r_set
         pop bc
@@ -683,7 +683,7 @@ e_clear:
         HLIB_R_IN
         push af
         push hl
-        call all_off
+        call hide_sprites
         ld hl,KEYS + 1                          ; the images forgotten: the next game may have another character, whose
         ld b,NENT                               ; graphics take the numbers of this one's
 .k:     ld (hl),0xFF
@@ -701,7 +701,7 @@ e_clear:
         jp SITE_LOCAL_MENU_CLEARED
 
 ; Every figure sprite (0 .. MAXSPR - 1) off, V_OLD = 0, Layer 2 off, the whole play area open again. AF, BC lost.
-all_off:
+hide_sprites:
         HLIB_SPEED_IN_SP
         ld b,MAXSPR
         xor a
@@ -820,7 +820,7 @@ e_cell: bit 1,h
         bit 0,h
         jp z,SITE_LOCAL_ROOM_CELL_LOOP
         nextreg 0x55,STATE
-        call all_off
+        call hide_sprites
         nextreg 0x55,CS_PAGE
         ld a,(CS_PG)
         srl a
