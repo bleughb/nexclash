@@ -77,10 +77,10 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - Pace start: 200-215:3
 - Pace keys: 7
 - Pace pass: 0xB57F
-- Look moment 1: the same cave panel; Batman walks right at the mouth of the dark opening, one step on from the original's picture, solid dark white with a black edge, cape black; against the light grey rock he stands out little, as in the original; nothing left behind
-- Look moment 2: the same panel; Batman stands at the right edge, solid dark white where the original turns part of him bright white; the door frame is steady in the build, the original's picture is caught between its panel copy and the frame's drawing
-- Look moment 3: as moment 2: Batman whole, one colour, the chair stands in the doorway as in the original, panels behind unchanged
-- Look moment 4: as moment 2: the same place, nothing moved or left over, the door frame shown, scenery and old panels as the original's
+- Look moment 1: (build 8364ad31) the same cave panel as the original; Batman walks right at the dark opening, a step on from the original's picture, solid dark white with a black edge, the cape black; he stands out little against the light grey rock, as in the original; nothing left behind
+- Look moment 2: (build 8364ad31) the same panel; Batman stands at the right edge, whole and in one colour where the original turns part of him bright white; the door frame is shown, the original's picture is caught before its frame is drawn; nothing left behind
+- Look moment 3: (build 8364ad31) as moment 2: Batman solid at the edge, the chair in the doorway as in the original, the old panels behind unchanged
+- Look moment 4: (build 8364ad31) as moment 2: Batman solid in the same place, colours clear, the door frame steady, scenery and old panels as the original's
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
