@@ -110,3 +110,9 @@ Moving figures: yes. GATE: OK - every CALL site to the top plot routines in code
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage 1 (design: blanked graphics, sprites shown after the HALT).
 - 2026-12-23 stage B1 (hook page at slot 5, eleven hooks at thirteen places; design corrected: free memory, hides, beam).
+
+## Look
+- Look moment 1: build b39b6a6a: same slope, clock and lives. The original is caught between rubbing out and drawing the gyroscope, so only its sparks show; in the frames before and after he stands where the build has him, dark white with black lines; the sparks are red in their own shape.
+- Look moment 2: build b39b6a6a: a fall. The look took the build 41 frames earlier (first frame of the fall, sparks still on). At the same frame both show the tumbling gyroscope alone at the same place, the build's dark white over red sky and white slope.
+- Look moment 3: build b39b6a6a: the next fall, the build taken 60 frames earlier: whole figure, sparks beside him. At the same frame both show the tumbling gyroscope alone at the same place.
+- Look moment 4: build b39b6a6a: not the same scene: the look presses the start key 0 after 150 frames without a pass, and this fall takes 154; 0 is the game's quit key, so the original's picture is the demo. Without that press both have 284 passes at that frame, same clock and lives, gyroscope and sparks within a step of each other.
