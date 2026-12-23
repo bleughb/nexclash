@@ -822,9 +822,9 @@
    "doc": "avenger.md",
    "nex": {
     "plain": "b49c6f39b4f7645382e238ae70f56905",
-    "sprites": "e5a22610e9a0f7bef602612469457011",
-    "nooutline": "1d725ecb61a5aa09969006446b414c55",
-    "red": "a16d2d9cc18a40781540c2cee37efe37"
+    "sprites": "cadd6f97b1faf421c30ab95f9529a636",
+    "nooutline": "875e2f298c21b821e6f9194c121aee08",
+    "red": "98c94d9dc38aea8adda6876ad614ee11"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -837,9 +837,9 @@
      "proof": "differential",
      "nex": {
       "plain": "b49c6f39b4f7645382e238ae70f56905",
-      "sprites": "e5a22610e9a0f7bef602612469457011",
-      "nooutline": "1d725ecb61a5aa09969006446b414c55",
-      "red": "a16d2d9cc18a40781540c2cee37efe37"
+      "sprites": "cadd6f97b1faf421c30ab95f9529a636",
+      "nooutline": "875e2f298c21b821e6f9194c121aee08",
+      "red": "98c94d9dc38aea8adda6876ad614ee11"
      },
      "grade": "human-played"
     }

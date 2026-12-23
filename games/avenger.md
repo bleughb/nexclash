@@ -54,17 +54,17 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - Routine 0xB2A8: screen copier. Evidence: 0xB2BF LD (IY+0),A
 - Routine 0xD24C: attribute writer. Evidence: 0xD274 LD (HL),A
 - Routine 0xD214: attribute writer. Evidence: 0xD221 LD (HL),0; runs first at frame 15,801 of the recording, 24 times in all (whole recording replayed)
-- Chosen: patch.scratch-redirect (render.target.back_buffer true: 0xA551 LD (HL),C puts private tiles into the map, 0xB2BF copies them; plot.call_target_redirectable true: 0xA5C5, 0xA818, 0xAB6D CALL 0xADF8 are the only places where a picture address is made; screen.gameplay_reads_figure_pixels false: the trial below; the plotter is given an empty picture and an empty mask, so it writes the clean tile back in its own time); patch.display-atomic-switch (hook.updates_visible_image true: 0xB2BF; view and sprites change in one gap below the window); patch.pace-limiter (the original's copy time waited out); patch.preserve-r (0xAD4F, 0xC812, 0xC8E6, 0xC9A7, 0xD2FA, 0xD3A7, 0xDA25 LD A,R: choices). Rejected: patch.xor-shadow and patch.xor-overlay-keep-ula (mask and picture, 0xA82B OR (HL), no XOR figure on the screen); patch.attribute-shadow (0xA55C copies the tile's own colour, no figure colour); optimise.pattern-cache (at most 7 figures: each owns its patterns and loads them when its picture changes); patch.pixel-ownership (the ink would stay on the ULA in the scenery's colour).
-- Design, hook 1 (e_pic; three sites, 3 bytes each: 0xA5C5, 0xA818, 0xAB6D, all CD F8 AD): calls 0xADF8 itself (it may beep and steps the walk), notes IX and DE in the hook's table, and returns with BC = DE = 0x8140, 128 bytes of zeros. The composer runs in full and leaves the clean tile.
-- Design, hook 2 (e_copy at 0xB297, CD A8 B2; e_post at 0xB29A, 3A A6 D2): the patterns of new pictures are sent to the slots not on show; then, while the beam is between lines 120 and 240, below the window (lines 8-119), the sprites, their colours, the clip window and the game's own copier 0xB2A8 at 28 MHz (about 57 lines); e_post waits until the original's copy would have ended: 100,300 T with memory waits (99,426 to 100,929 at 24 copies in 12 places, CMIOSimulator; JNext 100,263). The game's own copier leaves every register and R as they were.
+- Chosen: patch.scratch-redirect (render.target.back_buffer true: 0xA551 LD (HL),C puts private tiles into the map, 0xB2BF copies them; plot.call_target_redirectable true: 0xA5C5, 0xA818, 0xAB6D CALL 0xADF8 are the only places where a picture address is made; screen.gameplay_reads_figure_pixels false: the trial below; the target is taken out of the map for the length of the copy); patch.display-atomic-switch (hook.updates_visible_image true: 0xB2BF; view and sprites change in one gap below the window); patch.pace-limiter (the original's copy time waited out); patch.preserve-r (0xAD4F, 0xC812, 0xC8E6, 0xC9A7, 0xD2FA, 0xD3A7, 0xDA25 LD A,R: choices). Rejected: patch.xor-shadow and patch.xor-overlay-keep-ula (mask and picture, 0xA82B OR (HL), no XOR figure on the screen); patch.attribute-shadow (0xA55C copies the tile's own colour, no figure colour); optimise.pattern-cache (at most 7 figures: each owns its patterns and loads them when its picture changes); patch.pixel-ownership (the ink would stay on the ULA in the scenery's colour).
+- Design, hook 1 (e_pic; three sites, 3 bytes each: 0xA5C5, 0xA818, 0xAB6D, all CD F8 AD): calls 0xADF8 itself (it may beep and steps the walk) and notes IX and DE, the picture, in the hook's table. The composer runs in full, with the real picture, so every register, R and all memory stay the original's (the A1 plan gave it an empty picture: 800 bytes of tiles and the other set of registers then differed at every pass).
+- Design, hook 2 (e_copy at 0xB297, CD A8 B2; e_post at 0xB29A, 3A A6 D2): the patterns of new pictures are sent to the slots not on show; the map gets back the bytes the composer kept (record +4/5 cell, +20/21 buffer, the last figure first, as 0xA7B1 does after the copy), so the copier meets no figure; then, while the beam is between lines 120 and 240, below the window (lines 8-119), the sprites, their colours, the clip window and the game's own copier 0xB2A8 at 28 MHz (about 57 lines). e_post puts the figures' tiles into the map again (numbers from +15 up, the first figure first), gives DE and HL' the last cell's tile as the original's copy leaves them, and waits until that copy would have ended: 100,300 T with memory waits (99,426 to 100,929 at 24 copies in 12 places, CMIOSimulator; JNext 100,263).
 - Colours of the copy: the original writes them only when 0xD2A6 is 0; if not, IY is 0 and it writes 322 bytes from address 0 into the ROM: the hook's page is not at slot 0 while the copier runs, so they go nowhere, as in the original.
 - Which figures: the records in the order the composer takes them (list at 0xCACD), as hook 1 noted them in this pass. Place on the screen: (x and 0xFFFE) - 8 * column + 40, y - 8 * row + 8, with column and row from (0xB275) - 0xDD9F = row * 96 + column.
 - Sprite memory: 4-bit patterns, 128 at most. The pictures would need 84 + 96 + 15 = 195, so they stay in a bank and are sent when a record's picture changes: two sets of 4 patterns for each of records 0 to 3, two sets of 1 for records 4 to 6: 38 patterns, 22 hardware sprites at most. The set not on show is written, then shown. Mirrored by the sprite's own bit (a 24-wide picture moves 8 pixels then: its spare column changes sides).
 - Which display lines: the original's copy starts anywhere in the frame and runs 1.4 frames, so a step is torn through the window and through the figure in most passes; in the build view and sprites change below the window, whole. A hook that starts the copy inside lines 8-119 would show a torn step, and sprites set before the copy would stand 8 pixels off the scenery for a frame.
-- Pace: hook 1 adds 631 T a figure; hook 2 takes that off its own wait (figures counted). All other code runs at 3.5 MHz as before, its beeps too. The passes last 2.3 to 5 frames.
-- Hook memory: stubs in free ROM bytes of the ROM copy at slot 0, the hook page at slot 0 while a hook runs, pictures in banks of their own at slot 1 while they are sent. Nothing in the game's RAM; its zeros at 0x8140-0x86FF are only read (no byte there read or written in 83,166 recorded frames and 40,000 of random keys). Variables in the hook page, none in 0x2000-0x3FFF of the ROM copy.
+- Pace: hook 1 adds 613 T a figure; hook 2 takes that off its own wait (figures counted). All other code runs at 3.5 MHz as before, its beeps too. The passes last 2.3 to 5 frames.
+- Hook memory: stubs in free ROM bytes of the ROM copy at 0x386E, code, tables and all variables in a Next page at slot 0 while a hook runs, pictures in banks 13 and 14 at slot 1 while they are sent. Nothing in the game's RAM but its map, for the length of the copy. The start-up tail at 0x8600. No variables in 0x2000-0x3FFF of the ROM copy.
 - Reads its own picture: no. The whole recording was run twice, the second time with every picture and mask zeroed (0x5B00-0x80FF): at every 200th frame all memory from 0x8100 up was equal but the private tiles' pixels (0xF4E0-0xF7D7), the stack's dead bytes and, on the end pages, the kept copy of the panel.
-- Build's own bytes: none of code or logic; the private tiles 0xF4E0-0xF7FF hold clean scenery in place of figures (written by 0xA4F2-0xAC62, read by 0xB2A8 only); DE, AF', BC', DE', HL' hold the last tile's or mask's pixels at the end of the composer: AF' differs from the original's until its next use, and nothing reads it first (93 passes run on with another AF': all memory and registers equal but AF' itself).
+- Own bytes of the build: none: at every pass all memory and every register, R included, are the original's.
 - Nearest finished game: Gyroscope and Preliminary Monty (plotters run in full on an empty picture, sprites shown at the flip). Different here: no interrupt, no frame wait, a view copy longer than a frame, pictures sent on change.
 - Default 1: met: ninja, beasts, bursts, smoke, things and the star are sprites, solid; the composer has one caller (0xA4DC) and three places that take a picture.
 - Default 2: met: floors, walls, doors, gratings, torches, water, frame, panel, texts stay on the ULA.
@@ -77,7 +77,7 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - Beam 0xB297: sprites change right before the copy, between lines 120 and 240, never inside the window.
 - Cells that hide a figure: ink equals paper only in the closed parts of the picture (colour 0, the clip window covers them) and for single steps while the whole picture's inks run round on the last screen (0xDB6E); 11,759 views of the recording looked at.
 - Texts over the window: 0xBC1C prints into rows 7 and 9 while the figures stand: "KWON HAS REPLENISHED- YOUR ENERGY!" (0xA2C0, 0xA2C8), "YOUR CONSTANT CALLS HAVE ANGERED KWON" (0xA29D, 0xA2A5), "KWON IS WAITING" for the pause (0xA255). In the original the letters cover the ninja. Hook 3 (e_text at 0xBC1C, 08 E5 D9): if HL lies in rows 1-14 and sprites are on show, the cells of the text are cut out of the figures' patterns (in slots of their own, shown below the window); the next view copy sends them whole again.
-- Item colours: 0xDB02 (called at 0xB27A) steps the ink of the things' private tiles (0xDCA5, 0xDCAE) through black, blue, red, magenta, one a pass, and keeps the paper of the floor: on black floors the thing is a coloured square. The sprite takes the same four inks at the same step (0xDB35), on a white body with a black ring; before the copy the eight colours are those of the tiles under the thing (from the save buffer, record +20/21), after it (or after the opening of a closed picture, which takes them from the same table) the game's again.
+- Item colours: 0xDB02 (called at 0xB27A) steps the ink of the things' private tiles (0xDCA5, 0xDCAE) through black, blue, red, magenta, one a pass, and keeps the paper of the floor: on black floors the thing is a coloured square. The sprite takes the same four inks at the same step (0xDB35), on a white body with a black ring; the view copy meets no private tile, so the floor keeps its colour.
 - Figure colours: game: chest, key, scroll, bottle, the other things of records 4 and 5: 0xDB14 OR C and 0xDB15 LD (HL),A write their four inks
 - Attribute squares: none left: the things' cells keep the floor's colour in the hook's copy
 - See-through effect: no: mask and picture (0xA82B OR (HL), then 0xA82D XOR (HL)); the default (solid) stands
@@ -105,11 +105,11 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - Draws 0xBD4B-0xBD5B, 0xBDBD-0xBDC1, 0xBDE5, 0xBE00, 0xBE1B, 0xBE63: faces on the right, their colours, and the object in the panel, stays.
 - Draws 0xCCB6-0xCCCD, 0xCD07-0xCD23: menu page and wipe, stays.
 - Draws 0xA173-0xA17E: panel kept in the map's memory at the end of a game, stays.
-- Draws 0xA551, 0xA56B-0xA579: private tiles into the map, clean tile copied, stays as it is.
-- Draws 0xA5EE, 0xA612, 0xA636, 0xA65A, 0xA67E, 0xA6A2, 0xA6C6, 0xA6EA, 0xA70C-0xA791: figure shifted, first line and last bytes: sprite, writes the clean tile.
-- Draws 0xA82F-0xA8A6: figure on a cell edge: sprite, writes the clean tile.
-- Draws 0xA96F, 0xA997, 0xA9BF, 0xA9E7, 0xAA0F, 0xAA37, 0xAA5F, 0xAA87, 0xAAAF-0xAB34: figure shifted and mirrored: sprite, writes the clean tile.
-- Draws 0xAB99, 0xABB1, 0xABC9, 0xABE1, 0xABF9, 0xAC11, 0xAC29, 0xAC41: figure mirrored on a cell edge: sprite, writes the clean tile.
+- Draws 0xA551, 0xA56B-0xA579: private tiles into the map, clean tile copied, stays as it is; out of the map while the view is copied.
+- Draws 0xA5EE, 0xA612, 0xA636, 0xA65A, 0xA67E, 0xA6A2, 0xA6C6, 0xA6EA, 0xA70C-0xA791: figure shifted, first line and last bytes: sprite; its tile is not shown.
+- Draws 0xA82F-0xA8A6: figure on a cell edge: sprite; its tile is not shown.
+- Draws 0xA96F, 0xA997, 0xA9BF, 0xA9E7, 0xAA0F, 0xAA37, 0xAA5F, 0xAA87, 0xAAAF-0xAB34: figure shifted and mirrored: sprite; its tile is not shown.
+- Draws 0xAB99, 0xABB1, 0xABC9, 0xABE1, 0xABF9, 0xAC11, 0xAC29, 0xAC41: figure mirrored on a cell edge: sprite; its tile is not shown.
 - Draws 0xA7DF: map put back, erases.
 - Draws 0xB201-0xB207, 0xB225-0xB22B: level unpacked, stays.
 - Rewritten in the drawing code: 0xA4B9 (tile address), 0xB2A4 and 0xA935 (kept SP), 0xB275 (view's origin), 0xD2A6 (picture closed): data, none an operand of a hooked instruction.
@@ -129,13 +129,13 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - Design asks: effects, outlines, colour differs, colour none, items
 - Pace start: 20-30:3; 60-70:0
 - Pace keys: 5, 6, 7, 8, 0
-- Pace pass: 0xB2A8
+- Pace pass: 0xA0D4
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Results
-- Whole recording (by hand and as B1's window; not B3's stamp): 83,169 frames, all 21 levels. 2,633 of its 29,066 passes (every one of the first 2,000 frames, then every 14th), all 24 closings and 25 openings of the picture, all 6 texts over the window and 3 wipes were run on the original and the build from the same state: registers with R (AF' apart, see Build's own bytes), all memory but the private tiles, 1,577,352 sprite pixels against the pictures the composer asked for, and 2,307,760 pixels of the original against the build's scenery with the game's masks and pictures over it: nothing differs. 696 single pixels of bursts and smoke that turn the scenery over are left out on purpose.
+- Whole recording (by hand and as B1's window; not B3's stamp): 83,169 frames, all 21 levels. 2,633 of its 29,066 passes (every one of the first 2,000 frames, then every 14th), all 24 closings and 25 openings of the picture, all 6 texts over the window and 3 wipes were run on the original and the build from the same state: every register with R, all memory, 1,577,352 sprite pixels against the pictures the composer asked for, and 2,307,760 pixels of the original against the build's scenery with the game's masks and pictures over it: nothing differs. 696 single pixels of bursts and smoke that turn the scenery over are left out on purpose.
 - Visible colour: method: the attribute of every cell under a sprite pixel and of every cell of a thing after each copy, against the colour of the tile under it; 45,721 cells checked, 0 hold a figure colour; the original had 545 (the things' squares).
-- Pace: the emulator gives 195,812 T a pass against 195,903 (505 passes, menu and first level).
+- Pace: the emulator gives the build the original's time a pass within 0.1 % (504 passes, menu and first level); the divergence check: 556 passes, none differs.
 
 ## Lessons
 - [local: the earlier survey's model is specific to this game's renderer] worked: reading the two CALLs of the draw pass
@@ -144,7 +144,8 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - [local: replay with every figure picture and mask zeroed] worked: 25 seconds showed over the whole recording that no logic reads the figures and that the composer needs no change but an empty picture.
 - [local: the figures drawn by a model over the blanked game] worked: comparing clean view plus model with the original's window found a wrong origin formula in the plan before any hook was written (80 of 440 views differed, all at an edge of a level).
 - [local: item colours looked like the map's] failed: the coloured squares under the chests were first taken for tile colours; the blanked replay kept them, and the write was found in the call right before the copy (0xDB02). Cost: ten minutes. Sign: the squares are exactly the figure's cells.
-- [local: colours lent to a shared table for the length of a copy] failed: they were given back right after the copy, but the opening of a closed picture reads the same table later, row by row: a coloured square stood under a thing for one pass. Found by the unit case that opens a picture on random scenes. Look for every reader of a table before lending it.
+- [local: the composer given an empty picture] failed: it drew the right screen, but 800 bytes of the game's tiles and seven registers then differed from the original at every pass, and the divergence check rightly will not wave that through. Cost: one rebuild of two routines. Sign in the plan: "Build's own bytes" longer than 64 bytes. Cure: leave the composer alone and take its tiles out of the map for the length of the copy, from the bytes the game itself keeps for that.
+- [local: a table changed for the length of a copy] failed: it was given back right after the copy, but the opening of a closed picture reads the same table later, row by row: a coloured square stood under a thing for one pass. Found by the unit case that opens a picture on random scenes. Look for every reader before lending.
 - [local: the option in the figures' patterns] failed: `Ninja bright red` and `No figure outlines` changed the same bytes and could not be offered together; the ninja now has his own set of sprite colours and the option changes two bytes of a list.
 
 ## Friction
@@ -155,7 +156,7 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - scratch: [none: nothing kept]
 
 ## Technique use
-- patch.scratch-redirect: used: the plotter's source is redirected (an empty picture), not its target
+- patch.scratch-redirect: used: the plotter's target is taken out of the map while the view is copied
 - patch.display-atomic-switch: used: sprites and view change in one gap below the window
 - patch.pace-limiter: used: the copy's own time waited out, less the notes of the figures
 - patch.restore-speed: used at every hook
@@ -167,4 +168,5 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-23 stage A1 (design: the composer runs on an empty picture, sprites from the seven records, view copied at 28 MHz below the window).
-- 2026-12-23 stage B1 (composer on an empty picture, figures noted there, sprites at the view copy; clip window, texts and wipe).
+- 2026-12-23 stage B1 (figures noted at the composer, sprites at the view copy; clip window, texts and wipe).
+- 2026-12-23 stage B2 (hooks: the composer untouched, the map without figures for the length of the copy).

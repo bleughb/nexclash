@@ -222,34 +222,22 @@
    "note": "the things' ink, 0 to 3"
   },
   {
+   "name": "local.tile.first",
+   "kind": "value",
+   "value": "0xF000",
+   "note": "the tiles, 8 bytes each"
+  },
+  {
    "name": "local.tile.colours",
    "kind": "value",
    "value": "0xDC00",
    "note": "the colour byte of each tile"
   },
   {
-   "name": "local.tile.private",
-   "kind": "value",
-   "value": "0xF4E0",
-   "note": "first private tile a figure is composed into"
-  },
-  {
-   "name": "local.tile.last",
-   "kind": "value",
-   "value": "0xF800",
-   "note": "behind the last one"
-  },
-  {
-   "name": "local.zeros",
-   "kind": "value",
-   "value": "0x8140",
-   "note": "128 bytes of 0: the picture and mask the composer gets; 0x8140-0x86FF is blank and untouched in the whole recording"
-  },
-  {
    "name": "start.tail",
    "kind": "value",
    "value": "0x8600",
-   "note": "the start-up tail, in the same blank part"
+   "note": "the start-up tail: 0x8140-0x86FF is blank and was not read, written or run in the whole recording"
   }
  ]
 }

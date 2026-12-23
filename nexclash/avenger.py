@@ -3,9 +3,9 @@ about as hardware sprites. Facts and design: games/avenger.md; hooks: asm/avenge
 docs/sites/avenger.json ("register": true; no game address stands in this module).
 
 The game composes each figure into tiles of its own (mask and picture over the scenery's tile, in the scenery's colour), puts
-them into the map and copies the map's window to the screen. The composer still runs in its own time, on an empty picture:
-the screen gets clean scenery. The figures come as sprites from the game's records, changed together with the view while the
-beam is below the window: the ink in one fixed colour a kind, details of paper black, the game's own ring of paper trimmed to
+them into the map and copies the map's window to the screen. The composer still runs in its own time; for the length of the
+copy the map gets back the bytes the composer kept, so the screen gets clean scenery. The figures come as sprites from the
+game's records, changed together with the view while the beam is below the window: the ink in one fixed colour a kind, details of paper black, the game's own ring of paper trimmed to
 a 1-pixel black outline (up, down, left, right). The things keep the changing ink the game gives them, on a white body.
 
 verify() replays the recording on the original; at the views it runs the original's code and the build's from the same state:
@@ -59,13 +59,11 @@ PICS = (S('local.picture.shifted'), S('local.picture.even'), S('local.picture.mi
 CLOSE, CSTEP, SHUT = S('local.close.entry'), S('local.close.step'), S('local.close.end')
 OSTEP, TEXT, WIPE = S('local.open.step'), S('local.text.entry'), S('local.wipe')
 RECS, CLOSED, INKSTEP = S('local.record.first'), S('local.view.closed'), S('local.items.step')
-TCOL, PRIV0, PRIV1 = S('local.tile.colours'), S('local.tile.private'), S('local.tile.last')
+TCOL = S('local.tile.colours')
 SITES = {PICS[0]: ('e_pic', 0xCD), PICS[1]: ('e_pic', 0xCD), PICS[2]: ('e_pic', 0xCD), VCALL: ('e_copy', 0xCD), VBACK: ('e_post', 0xCD),
          CSTEP: ('e_close', 0xCD), SHUT: ('e_shut', 0xCD), OSTEP: ('e_open', 0xCD), TEXT: ('e_text', 0xC3), WIPE: ('e_wipe', 0xCD)}
 INTERIORS = tuple(a + k for a in SITES for k in (1, 2))
 CMP = list(range(24)) + [26, 27]        # every register, R included; not T and MEMPTR
-NOBCDE = [i for i in CMP if i not in (2, 3, 4, 5)]
-DEAD = (4, 5, 16, 17, 18, 19, 20, 21, 22, 23)       # DE and the other set hold a tile's pixels here; the game loads them first
 
 
 def load_profile():
@@ -208,7 +206,7 @@ def colour_identity(peek):
 # ---------------------------------------------------------------------------------------------
 
 class Patch:
-    name = 'Avenger figures -> hardware sprites (the composer runs on an empty picture; sprites change with the view copy)'
+    name = 'Avenger figures -> hardware sprites (the map without figures for the length of the view copy, sprites changed with it)'
 
     def __init__(self, prof=None, colours=None, outline=True, red=False):
         self.prof = prof or load_profile()
@@ -523,7 +521,7 @@ def compare(so, sp_, o, p, m, mem, regs=CMP, screen=True):
     end = hwaddr.ATTR + hwaddr.ATTR_SIZE
     if o[end:] != q[end:]:
         for ad in range(end, 65536):
-            if o[ad] != q[ad] and not _dead(ad, top) and not PRIV0 <= ad < PRIV1:
+            if o[ad] != q[ad] and not _dead(ad, top):
                 fl.append('memory: %04X original %02X, patched %02X' % (ad, o[ad], q[ad]))
                 break
     if screen:
@@ -645,13 +643,11 @@ def pass_event(m, model, mem, R, c, pace=None):
             if a is None or a != b:
                 return ['original and build part in the composer: %s %s' % (a, b)]
             fl += ['register %d at %04X: original %02X, patched %02X' % (i, a, so.registers[i], sp_.registers[i])
-                   for i in (CMP if a == VCALL else NOBCDE) if so.registers[i] != sp_.registers[i] and i not in DEAD][:2]
+                   for i in CMP if so.registers[i] != sp_.registers[i]][:2]
             if a == VCALL:
                 break
             r = so.registers
             m.model.append(noted(o.__getitem__, r[8] << 8 | r[9], r[4] << 8 | r[5]))
-            if sp_.registers[2:6] != [S('local.zeros') >> 8, S('local.zeros') & 255] * 2:
-                fl.append('the composer gets a picture')
         m.ink = o[INKSTEP] & 3
         for rec, ix, de, mirror, x, y in m.model:
             if rec in (4, 5):
@@ -679,7 +675,7 @@ def pass_event(m, model, mem, R, c, pace=None):
             return ['the hook after the copy did not return']
         t3 = nm.now() + extra           # what the notes of the figures took is given back here
         fl += ['register %d after the copy: original %02X, patched %02X' % (i, so.registers[i], sp_.registers[i])
-               for i in CMP if so.registers[i] != sp_.registers[i] and i not in DEAD][:3]
+               for i in CMP if so.registers[i] != sp_.registers[i]][:3]
         if closed:
             c['views opened'] += 1
             if m.sprites():
@@ -694,7 +690,7 @@ def pass_event(m, model, mem, R, c, pace=None):
             return ['the pass did not end']
     except Exception as x:      # noqa: BLE001 - a crash is a finding
         return fl + ['hook crashed: %s' % str(x)[:80]]
-    fl += compare(so, sp_, o, p, m, mem, [i for i in CMP if i not in (16, 17)])      # AF': a byte of the last mask, never read
+    fl += compare(so, sp_, o, p, m, mem)
     c['T of the notes, a figure'] = int(extra / max(1, len(m.model)))
     m.window = _window(p)
     c['passes'] += 1
@@ -990,15 +986,14 @@ NEGATIVES = {   # name: (block, symbol, offset, bytes)
     'a mirrored figure not mirrored': ('page', 'h_fig.neg2', 0, b'\xAF\x00'),
     'the picture of the pass before': ('page', 'h_fig.neg', 0, b'\x00\x00\x00'),
     'the things\' ink not followed': ('page', 'neg_ink', 0, b'\x00\x00\x00'),
-    'the things\' squares left on the floor': ('page', 'neg_floor', 0, b'\x00\x00\x00'),
-    'the things\' colours not put back': ('page', 'h_post.neg', 0, b'\x00\x00\x00'),
+    'the figures\' tiles left in the map': ('page', 'neg_floor', 0, b'\x00\x00\x00'),
+    'the map not given back': ('page', 'h_post.neg', 0, b'\x00\x00\x00'),
     'figures over a closing picture': ('rom', 'neg_close', 0, b'\x00\x00\x00'),
     'figures over a closed picture': ('rom', 'neg_shut', 0, b'\x00\x00\x00'),
     'figures hidden while the picture opens': ('rom', 'neg_open', 0, b'\x00\x00\x00'),
     'figures over a text': ('rom', 'neg_text', 0, b'\x00\x00\x00'),
     'sprites left after the wipe': ('page', 'neg_wipe', 0, b'\x00\x00\x00'),
     'R one off': ('rom', 'neg_r', 1, None),
-    'the composer given the picture': None,
     'outline drawn thick': None,
 }
 
@@ -1006,9 +1001,6 @@ NEGATIVES = {   # name: (block, symbol, offset, bytes)
 def _broken(patch, what):
     import copy
     q = Patch(prof=copy.deepcopy(patch.prof), colours=patch.cmap, outline=patch.outline)
-    if what == 'the composer given the picture':
-        q.sites = [s for s in q.sites if s[0] != PICS[1]]
-        return q
     if what == 'outline drawn thick':
         base = q.prepare
 
@@ -1089,7 +1081,7 @@ def visiblecheck_report(c):
 
 def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
-    say('Engine    : avenger (the composer runs on an empty picture; figures from the game\'s records as sprites at the view copy)')
+    say('Engine    : avenger (the map without figures for the length of the view copy; figures from the game\'s records as sprites)')
     ok, patch = build(z80, out, name, say)
     toggles = dict(figoutline.toggle(name + '_nooutline.nex'))
     toggles['Ninja bright red'] = {'logic': False, 'what': 'the ninja in bright red, easier to see on white floors; the axe man in '

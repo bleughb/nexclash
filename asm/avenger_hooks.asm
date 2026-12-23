@@ -2,11 +2,11 @@
 ; (games/avenger.md).
 ; Every game address is a SITE_* name (docs/sites/avenger.json); hardware values are HW_* names.
 ; The game composes each figure into tiles of its own, puts them into the map and copies the map's window to the screen. The
-; composer still runs, on an empty picture: its tiles hold clean scenery, in its own time. The figures come as sprites:
-; - e_pic (the composer's three CALLs of 0xADF8): notes the record and the picture, gives back an empty picture and mask;
-; - e_copy (the CALL of the view copy): the patterns of new pictures, then, while the beam is below the window, sprites and the
-;   game's own copy at 28 MHz, with the things' tiles in the colours of the floor;
-; - e_post (after it): the colours back, and the original's time waited out;
+; composer still runs, in its own time. The figures come as sprites:
+; - e_pic (the composer's three CALLs of 0xADF8): notes the record and its picture;
+; - e_copy (the CALL of the view copy): the patterns of new pictures; the map without the figures' tiles, from the bytes the
+;   composer keeps for that; then, while the beam is below the window, sprites and the game's own copy at 28 MHz;
+; - e_post (after it): the figures' tiles into the map again, and the original's time waited out;
 ; - e_close, e_shut, e_open: the sprites' clip window follows the picture as it closes and opens at a change of level;
 ; - e_text: a text over the window is cut out of the figures it covers;
 ; - e_wipe: the screen is cleared: sprites off.
@@ -51,17 +51,16 @@ V_FLAG  EQU 0x1E0E      ; its attribute 2: mirror, colour set
 V_BASE  EQU 0x1E0F      ; its first slot
 V_MSK   EQU 0x1E10
 V_W     EQU 0x1E11      ; its width
-V_NCOL  EQU 0x1E12      ; colours of things exchanged
+V_MAP   EQU 0x1E12      ; figures whose cells of the map are given back for the copy
 V_REC   EQU 0x1E13      ; its record 0-6
 CURF    EQU 0x1E18      ; not-address: 7: the picture + 1 in each record's slots
 CURS    EQU 0x1E20      ; not-address: 7: which of its two sets
 HLIB_V_R EQU 0x1E28     ; not-address: 3
-COLK    EQU 0x1E30      ; not-address: 8 x 3: address low, colour kept
 HLIB_V_PACE EQU 0x1E50  ; not-address: 26 bytes
 HLIB_PACE_NL EQU 312    ; not-address: 48K timing
 HSTK    EQU 0x2000      ; not-address: the hooks' stack, down from here
 ; R as the original leaves it (the game takes random numbers from it), mod 128, measured by the verifier
-D_PIC   EQU 98           ; not-address
+D_PIC   EQU 101          ; not-address
 D_COPY  EQU 75           ; not-address
 D_POST  EQU 0           ; not-address
 D_CLIP  EQU 102           ; not-address
@@ -70,7 +69,7 @@ D_TEXT  EQU 101           ; not-address
 D_WIPE  EQU 101           ; not-address
 ; the copy with its CALL, 1/16 lines (14 T): on a 48K with its memory waits 100,300 T (CMIOSimulator), less what the hooks take
 ; outside the measured window; and what e_pic adds to a figure
-TGT16   EQU 7145        ; not-address
+TGT16   EQU 7124        ; not-address
 PIC16   EQU 45          ; not-address
 
         INCLUDE "lib/hlib_speed.asm"
@@ -117,6 +116,8 @@ h_pre:  ld hl,0                 ; each copy is timed by itself, less the figures
 .nd:    call hlib_pace_open
 neg_list:
         call h_list
+neg_floor:
+        call h_clean
         call h_beam
         call hlib_pace_tick
 neg_show:
@@ -139,9 +140,6 @@ neg_ink:
         ld (V_DYN),a
         xor a
         ld (V_NCUT),a
-        ld (V_NCOL),a
-neg_floor:
-        call h_floor
         ret
 
 ; until the beam is below the window: from line 120 to 239 the copy ends before it is back
@@ -165,12 +163,31 @@ h_beam: ld de,0
         ret
 
 h_post: call hlib_pace_tick
+.neg:   call h_codes
+; HL' and DE as the original's copy leaves them: the last cell's tile and its last two lines, a figure's when it is there
+        ld hl,(HSTK - 10)       ; IX: the row behind the last one
+        ld de,22 - 96           ; not-address: its last cell in the row before
+        add hl,de
+        ld l,(hl)
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,SITE_LOCAL_TILE_FIRST
+        add hl,de
+        push hl
+        exx
+        pop hl
+        exx
+        ld de,6
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (HSTK - 6),de
         ld a,(SITE_LOCAL_VIEW_CLOSED)
         or a
-        jr nz,.o                ; a closed picture: its opening still takes the colours from the table
-.neg:
-        call h_unfloor
-.o:
+        call nz,h_clean         ; a closed picture: its opening still takes the colours by the map
         xor a
         ld (V_N),a
         ld hl,TGT16
@@ -178,83 +195,86 @@ h_post: call hlib_pace_tick
 neg_time:
         jp hlib_pace_wait
 
-; the things' tiles in the colours of the tiles they stand on, while the copy runs: cells 0, 1, 3, 4 of records 4 and 5
-h_floor: ld a,(V_N)
+; the figures' cells of the map given back the bytes the composer kept, the last figure first, as the game does after its copy:
+; the copier then shows the scenery alone, in its own colours
+h_clean: ld a,(V_N)
+        or a
+        ret z
+        ld (V_MAP),a
+        ld b,a
+        add a,a
+        add a,a
+        add a,(NOTES & 0xFF) - 4
+        ld l,a
+        ld h,NOTES >> 8
+.n:     push bc
+        push hl
+        call cells
+        ld e,(ix+20)
+        ld d,(ix+21)
+.r:     push bc
+        push hl
+        ld b,c
+.c:     ld a,(de)
+        ld (hl),a
+        inc de
+        inc hl
+        djnz .c
+        pop hl
+        ld bc,96                ; not-address: cells in a row of the map
+        add hl,bc
+        pop bc
+        djnz .r
+        pop hl
+        ld bc,-4
+        add hl,bc
+        pop bc
+        djnz .n
+        ret
+; and the tiles' numbers put into them again, the first figure first
+h_codes: ld a,(V_MAP)
         or a
         ret z
         ld b,a
+        xor a
+        ld (V_MAP),a
         ld hl,NOTES
 .n:     push bc
         push hl
-        ld e,(hl)
+        call cells
+        ld d,(ix+15)
+.r:     push bc
+        push hl
+        ld b,c
+.c:     ld (hl),d
+        inc d
         inc hl
-        ld d,(hl)
-        ld hl,-(SITE_LOCAL_RECORD_FIRST + 4 * RECSIZE)
-        add hl,de
-        ld a,h
-        or a
-        jr nz,.x                ; records 0-3
-        ld a,l
-        cp RECSIZE + 1
-        jr nc,.x                ; the star
-        push de
-        pop ix
-        ld l,(ix+20)            ; the map's bytes under it
-        ld h,(ix+21)
-        ld c,(ix+15)            ; its first tile
-        ld b,SITE_LOCAL_TILE_COLOURS >> 8
-        call .c
-        call .c
-        inc hl
-        inc c
-        call .c
-        call .c
-.x:     pop hl
+        djnz .c
+        pop hl
+        ld bc,96                ; not-address: cells in a row of the map
+        add hl,bc
         pop bc
-        ld de,4
-        add hl,de
+        djnz .r
+        pop hl
+        ld bc,4
+        add hl,bc
+        pop bc
         djnz .n
         ret
-.c:     ld e,(hl)
+; the note at HL: IX its record, HL its first cell in the map, B rows, C cells in a row
+cells:  ld e,(hl)
         inc hl
-        ld d,SITE_LOCAL_TILE_COLOURS >> 8
-        ld a,(de)               ; the floor's colour
-        ld d,a
-        ld a,(bc)
-        ld e,a
-        ld a,d
-        ld (bc),a
-        push hl
-        ld a,(V_NCOL)
-        ld l,a
+        ld d,(hl)
+        push de
+        pop ix
+        ld l,(ix+4)
+        ld h,(ix+5)
+        ld b,(ix+12)
+        inc b
+        ld a,(ix+13)
+        and 7
         inc a
-        ld (V_NCOL),a
-        ld a,l
-        add a,a
-        add a,COLK & 0xFF
-        ld l,a
-        ld h,COLK >> 8
-        ld (hl),c
-        inc hl
-        ld (hl),e
-        pop hl
-        inc c
-        ret
-h_unfloor: ld a,(V_NCOL)
-        or a
-        ret z
-        ld b,a
-        add a,a
-        add a,(COLK & 0xFF) - 1
-        ld l,a
-        ld h,COLK >> 8
-        ld d,SITE_LOCAL_TILE_COLOURS >> 8
-.l:     ld a,(hl)               ; the last one first
-        dec hl
-        ld e,(hl)
-        dec hl
-        ld (de),a
-        djnz .l
+        ld c,a
         ret
 
 ; ---- the list: SPR from the notes, first drawn at the back ----
@@ -641,7 +661,7 @@ clip:   nextreg 0x1C,2
 h_open: ld a,d
         dec a
         push de
-        call z,h_unfloor        ; the last rows are drawn
+        call z,h_codes          ; the last rows are drawn
         pop de
         ld a,d
         add a,a
@@ -657,7 +677,7 @@ h_shut: ld bc,0xFF00            ; not-address: nothing: left of the right edge
         ld de,0xFF00            ; not-address: the clip window in lines
         jr clip
 
-h_wipe: xor a
+hide_sprites: xor a
         ld (V_CNT),a
         ld (V_N),a
         ld (V_NCUT),a
@@ -905,9 +925,6 @@ e_pic:  call SITE_LOCAL_PICTURE_FIND
         call h_pic
         HLIB_SPEED_OUT_A V_SPD
 neg_r:  H_OUT D_PIC
-        ld bc,SITE_LOCAL_ZEROS
-        ld d,b
-        ld e,c
         ret
 
 e_copy: H_IN
@@ -955,7 +972,7 @@ neg_text:
 
 e_wipe: H_IN
         HLIB_SPEED_IN V_SPD
-        call h_wipe
+        call hide_sprites
         HLIB_SPEED_OUT_A V_SPD
         H_OUT D_WIPE
         xor a
