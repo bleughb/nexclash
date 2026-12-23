@@ -82,6 +82,7 @@ Stage: B2, prepared: the counted check waits for toolkit fixes. Inputs: carlos_s
 - Made-up cases: 1,500 views (map edges, jumps, 14 figures partly outside), 68 copies begun at every part of the frame (none torn), 12 stops at a box or a stage's end.
 - A second emulator, single frames at low speed: 231 changes of picture, none half old and half new; in the original 32 of 77 changes are caught half copied.
 - Pause and leaving a stage, beside the original on a second emulator, every frame: the picture stands still in the pause, the drive goes on, and the last view stays until the game closes its blind over it.
+- Divergence check, 1,502 frames: 760 passes, 140 differences, 137 proved timing. The 3 others have one cause: the original draws an object with interrupts off and loses a frame's interrupt that falls there, the build takes it (0x9464 DI, 0x9468 EI kept; one sound step and R).
 - Not covered: a message box during a stage (0x8B69, 0x8DF6, 0x9495) is not in the recording, only in the made-up stops.
 
 ## Lessons

@@ -192,6 +192,10 @@ isr:    ld (vi_r),a
         ld a,(vi_r2)
         sub b
         ld b,a
+        ld a,(v_rsum)           ; what a waiting hook owes R for this interrupt
+        add a,b
+        sub 3
+        ld (v_rsum),a
         ld a,(vi_r)
         ld c,a
         add a,b
@@ -1087,6 +1091,7 @@ road_out:
 .out:   ld a,D_ROAD2
 road_end:
         call hlib_r_set
+.back:
         pop hl
         pop de
         pop bc
@@ -1200,6 +1205,8 @@ commit: HLIB_R_IN
         call mclk
         call cost
         ld (v_cost),hl
+        xor a
+        ld (v_rsum),a
         ld a,1
         ld (v_in),a
         ei
@@ -1253,6 +1260,8 @@ commit: HLIB_R_IN
         ld (v_mstart),hl
 .neg_r: ld a,D_COMMIT
         call hlib_r_set
+        ld a,(v_rsum)
+        call hlib_r_add
         pop iy
         pop ix
         pop hl
@@ -1519,7 +1528,9 @@ stop:   HLIB_R_IN
         ld (ix + S_END),a       ; due now
         nextreg 0x50,255
         pop ix
-.go:    ld a,1
+.go:    xor a
+        ld (v_rsum),a
+        ld a,1
         ld (v_in),a
         ld a,(v_frame)
         ld b,a
@@ -1539,6 +1550,11 @@ stop:   HLIB_R_IN
         ld (v_active),a
         ld a,(v_spd)
         nextreg 0x07,a
+        ld a,D_BOX
+        call hlib_r_set
+        ld a,(v_rsum)
+        call hlib_r_add
+        jp road_end.back
 .out:   ld a,D_BOX
         jp road_end
 
@@ -1751,6 +1767,7 @@ f_skip: dw 0
 f_hl:   dw 0
 g_page: db 0
 vi_r:   db 0
+v_rsum: db 0                    ; R steps of the interrupts since a hook began to wait
 vi_r1:  db 0
 vi_r2:  db 0
 vi_l0:  dw 0
