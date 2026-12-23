@@ -1,0 +1,26 @@
+{
+ "id": "lesson.picture-worked-on-after-play",
+ "kind": "pitfall",
+ "claim": "When the game works on the finished picture's own pixels after play (a melt, a scroll, a fade), sprites have no part in it: paint the figures into the screen as the original has them and switch the sprites off in the same blank.",
+ "limit": "The last view must still be whole in the buffer, or the figures redrawn; keep out of what was written over the picture since, a banner for one.",
+ "evidence": [
+  {
+   "game": "games/pippo.md",
+   "text": "GAME OVER: colour cells to white, then every byte ANDed with noise. The figures were missing for 11 frames or more; painted back, the screen equals the original byte for byte before the melt.",
+   "quote": "after GAME OVER the game melts the picture's own pixels",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "game over",
+  "melt",
+  "dissolve",
+  "screen effect",
+  "hide sprites",
+  "last view"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

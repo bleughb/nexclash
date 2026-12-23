@@ -16,6 +16,12 @@
    "shown_on": "simulator"
   },
   {
+   "game": "games/terramex.md",
+   "text": "Terramex 2026-12-22: owner: outlines on by default when sprites are single colour; 1 pixel, up/down/left/right only, one colour. Verify compares the layer with the model; diagonal and 2-pixel builds caught.",
+   "quote": "single-colour sprites get an outline by default",
+   "shown_on": "simulator"
+  },
+  {
    "game": "docs/BULK.md",
    "text": "Owner, 2026-12-22: \"and NO to outline rule....(outlines are tricky and aesthetic, generally YES, when sprites are single colour)\"; \"RE 4 - borders. In this case, monty merged into objects and other sprites, so a border was needed.\"",
    "shown_on": "hardware",

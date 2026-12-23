@@ -5059,6 +5059,32 @@
     }
    ]
   },
+  "02c7dc2326bc66ff3400516b5fa35971": {
+   "game": "Laser Squad (128K)",
+   "doc": "laser_squad.md",
+   "nex": {
+    "plain": "2f89a74dcfd982c2e191e4f07614e7e7",
+    "sprites": "6a2b5231dbd7dff73184569e698c65d9"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "laser_squad",
+     "game": "Laser Squad (128K)",
+     "doc": "laser_squad.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2f89a74dcfd982c2e191e4f07614e7e7",
+      "sprites": "6a2b5231dbd7dff73184569e698c65d9"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "9319573580e2aa892ac17e9878ecc63d": {
    "game": "Light Force",
    "doc": "lightforce.md",
@@ -6608,6 +6634,38 @@
     }
    ],
    "edition_of": "phantis"
+  },
+  "ee60fc5434ac6c07efa815152f69ae0a": {
+   "game": "Pippo (48K)",
+   "doc": "pippo.md",
+   "nex": {
+    "plain": "6ee5e513d7dc48fd33cfdc353f3ad8d9",
+    "sprites": "448979fb68a61c6aafbee9be79f1d751",
+    "sprites_nooutline": "7f7a0f7b79f4b549b670605d6e0dd572",
+    "sprites_original": "8e53d840478329e695c0410fad6d0982",
+    "sprites_steps": "c8705f83fe10d0a29bdf6c1922b2c7b8"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "pippo",
+     "game": "Pippo (48K)",
+     "doc": "pippo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "6ee5e513d7dc48fd33cfdc353f3ad8d9",
+      "sprites": "448979fb68a61c6aafbee9be79f1d751",
+      "sprites_nooutline": "7f7a0f7b79f4b549b670605d6e0dd572",
+      "sprites_original": "8e53d840478329e695c0410fad6d0982",
+      "sprites_steps": "c8705f83fe10d0a29bdf6c1922b2c7b8"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
   },
   "12b2b90720c396c1aa5dbe768a880ed5": {
    "game": "Platoon",
@@ -8191,6 +8249,38 @@
     }
    ]
   },
+  "24df469c9de54d9e0d8c9a7f0a4be062": {
+   "game": "Terramex (128K)",
+   "doc": "terramex.md",
+   "nex": {
+    "plain": "5fba98100e65329a9a26a2a9abf3b231",
+    "sprites": "cf48d84d1dd6056c5bacd79ca8f9df54",
+    "nooutline": "828a8604268ea2c69c320d36283b72aa",
+    "clean": "98adebfbd2410f09d635eeb593fe1392",
+    "clean_nooutline": "b0a9d0a2076686db8c2edfdda8aa1e21"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "terramex",
+     "game": "Terramex (128K)",
+     "doc": "terramex.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5fba98100e65329a9a26a2a9abf3b231",
+      "sprites": "cf48d84d1dd6056c5bacd79ca8f9df54",
+      "nooutline": "828a8604268ea2c69c320d36283b72aa",
+      "clean": "98adebfbd2410f09d635eeb593fe1392",
+      "clean_nooutline": "b0a9d0a2076686db8c2edfdda8aa1e21"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "ff400566fee18b14e2b52647ae64eaae": {
    "game": "That Sinking Feeling",
    "doc": "that_sinking_feeling.md",
@@ -9072,6 +9162,36 @@
     }
    ],
    "edition_of": "yie_ar_kung_fu"
+  },
+  "57e45ce79cfe07152c98c9a62a91cb72": {
+   "game": "Zombie Calavera Prologue (48K)",
+   "doc": "zombie_calavera_prologue.md",
+   "nex": {
+    "plain": "b3f690869c25c92c6f46be62771a0326",
+    "sprites": "30852201c33958cb7fda0be6f09c55ea",
+    "coloured": "a371bfebfe4dcffa3e2e4c08426f9f91",
+    "coloured_noedges": "adfb0cde568de918dcf9053c57cef5cc"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "zombie_calavera_prologue",
+     "game": "Zombie Calavera Prologue (48K)",
+     "doc": "zombie_calavera_prologue.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b3f690869c25c92c6f46be62771a0326",
+      "sprites": "30852201c33958cb7fda0be6f09c55ea",
+      "coloured": "a371bfebfe4dcffa3e2e4c08426f9f91",
+      "coloured_noedges": "adfb0cde568de918dcf9053c57cef5cc"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
   },
   "de929eb17798c9bbcd5987e24b39dc3b": {
    "game": "Zynaps (48K)",

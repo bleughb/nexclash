@@ -7,6 +7,11 @@
    "game": "games/that_sinking_feeling.md",
    "text": "34 patterns are 8,704 bytes: the upload ran off an 8K page and the last two objects were noise in both modes, yet every test passed; a side-by-side with the set found it.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/laser_squad.md",
+   "text": "70 patterns sent from one mapped 8K page: number 64 and up came from the next slot (the standing and the falling soldiers). The replay took the patterns from the build list, not from the upload, and passed.",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

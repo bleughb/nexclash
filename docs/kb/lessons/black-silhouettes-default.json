@@ -1,0 +1,30 @@
+{
+ "id": "lesson.black-silhouettes-default",
+ "kind": "pitfall",
+ "claim": "Where the original draws every figure black, colour or an outline gives away the ones it hides on black ground: keep black, no outline, as the default and offer the colours as an option.",
+ "limit": "One game, by its owner's decision; ask before the build. The black default still has to earn its place: count the frames in which the original shows a figure half drawn.",
+ "evidence": [
+  {
+   "game": "games/zombie_calavera_prologue.md",
+   "text": "The first build had coloured, outlined figures and passed B2; bats hidden on black ground showed. The owner chose the original's black as the default, so the build, its checks and its texts were done twice.",
+   "shown_on": "simulator",
+   "quote": "the default look changed from coloured figures with an outline to the original's black"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "silhouette",
+  "black figures",
+  "hidden enemy",
+  "default look",
+  "outline",
+  "player colour"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}

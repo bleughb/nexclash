@@ -1,0 +1,33 @@
+{
+ "id": "lesson.room-drawer-takes-figures-row-by-row",
+ "kind": "method",
+ "claim": "A room drawn tile by tile takes frames; until the drawer reaches it the last picture stands, figures too. Do not hide the sprites at the room set-up: lower the sprite clip window's top line as each row starts, hide after the last tile.",
+ "limit": "For a drawer going top to bottom with no figure commit in between. Exact to the row: a figure's 8 lines go when the row starts, up to a third of a frame before its own cells.",
+ "evidence": [
+  {
+   "game": "games/terramex.md",
+   "text": "Beta 2 hid every sprite at the room set-up: explorer and birds were gone one frame before the drawing and for all of it, about 7 frames. Clip window by row: 86 room changes and leaving play as the original at 1,465 moments; one hook a tile, 0.1 frame a room.",
+   "quote": "the figures stand until the drawer reaches their row",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "room change",
+  "hide sprites",
+  "clip window",
+  "NR 0x19",
+  "room set-up",
+  "leaving play",
+  "menu",
+  "missing figures"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8",
+ "stage": [
+  "A1",
+  "B1",
+  "B2"
+ ]
+}

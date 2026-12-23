@@ -1,0 +1,27 @@
+{
+ "id": "lesson.cut-sprites-under-a-message",
+ "kind": "method",
+ "claim": "When the original draws a message or a growing picture change over a still view, keep the sprites and send their patterns again without the pixels under it: nothing vanishes, no figure changes colour, the message is in front.",
+ "limit": "About 3,000 T (3.5 MHz) a figure at 28 MHz; for views that stand still, not for a message over moving figures.",
+ "evidence": [
+  {
+   "game": "games/pippo.md",
+   "text": "BONUS and GAME OVER banners, the speech bubble and a picture change in 16 rings share one cut routine; checked pixel by pixel at every step.",
+   "quote": "one routine served the banners, the speech bubble and the picture change",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "message",
+  "banner",
+  "pause",
+  "sprites over text",
+  "cut",
+  "pattern upload",
+  "transition"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

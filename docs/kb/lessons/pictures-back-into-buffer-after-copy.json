@@ -1,0 +1,28 @@
+{
+ "id": "lesson.pictures-back-into-buffer-after-copy",
+ "kind": "method",
+ "claim": "A back-buffer game given blank pictures keeps a bare buffer: draw the real pictures into it with the game's own routines right after the visible copy, so only the screen differs and every check of game memory stays strict.",
+ "limit": "The copy must end before the next pass draws, and the second draw needs time (about 1,300 T a 24 x 24 picture, drawn at 28 MHz, in 3.5 MHz T).",
+ "evidence": [
+  {
+   "game": "games/pippo.md",
+   "text": "With the bare board left in the buffer the divergence check found a side effect in 134 of 150 passes though nothing reads the buffer; with the pictures put back all 150 passes were timing only.",
+   "quote": "fails the divergence check at every pass (134 of 150)",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "draw": "back-buffer"
+ },
+ "words": [
+  "back buffer",
+  "blank picture",
+  "divergence",
+  "game memory",
+  "redraw"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

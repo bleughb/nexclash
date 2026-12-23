@@ -15,6 +15,12 @@
    "text": "One colour per figure type (bat bright cyan, ball bright white, effects bright yellow, others bright green); a guess by image groups, not named by the game.",
    "quote": "bat bright cyan, ball bright white, effects bright yellow",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/terramex.md",
+   "text": "Terramex: sprites took the cell colour under them at each commit and changed colour as they moved; the owner rejected it on a real Next (2026-12-22). One colour a type (explorer dark white), checked at every pass.",
+   "quote": "the explorer changed colour as he moved",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

@@ -27,6 +27,12 @@
    "game": "games/page_pharaoh.md",
    "text": "A start key still held when play begins reads as input; keep it short.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/zombie_calavera_prologue.md",
+   "text": "The title tune is played by the processor and polls the keys between notes: 5-frame presses reached play in the simulator, never in JNext; 40-60 frames work on both.",
+   "quote": "a 5-frame press of 1 is missed on the emulator",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

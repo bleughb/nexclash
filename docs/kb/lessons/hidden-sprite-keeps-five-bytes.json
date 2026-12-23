@@ -1,0 +1,25 @@
+{
+ "id": "lesson.hidden-sprite-keeps-five-bytes",
+ "kind": "pitfall",
+ "claim": "A sprite whose attribute 3 has bit 6 clear takes 4 bytes from port 0x57, so hiding sprites with attribute 3 = 0 inside a burst over all sprites shifts every sprite after it; hide with 0x40.",
+ "evidence": [
+  {
+   "game": "games/pippo.md",
+   "text": "Records without a figure had attribute 3 = 0 in the table sent by one OTIR; the sprites after them came out under other numbers and places.",
+   "quote": "a hidden sprite with attribute 3 = 0 takes 4 bytes from port 0x57",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "words": [
+  "sprite",
+  "attribute",
+  "0x57",
+  "OTIR",
+  "hidden",
+  "bit 6"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}

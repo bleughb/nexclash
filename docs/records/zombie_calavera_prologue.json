@@ -1,0 +1,217 @@
+{
+ "name": "zombie_calavera_prologue",
+ "game": "Zombie Calavera Prologue (48K)",
+ "doc": "zombie_calavera_prologue.md",
+ "engine": "zombie_calavera_prologue",
+ "reference": "zombie_calavera_prologue",
+ "inputs": {
+  "snapshot": {
+   "name": "zombie_calavera_prologue.z80",
+   "md5": "57e45ce79cfe07152c98c9a62a91cb72",
+   "path": "zombie_calavera_prologue/zombie_calavera_prologue.z80",
+   "note": "the recording's own start state (its SZX saved as .z80, RAM and registers compared equal)"
+  },
+  "recordings": [
+   {
+    "name": "zombie_calavera_prologue.rzx",
+    "md5": "79951731e71f56153c695f54f05ec270",
+    "path": "zombie_calavera_prologue/zombie_calavera_prologue.rzx",
+    "role": "verify: a play from the menu to the ending picture (53148 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "zombie_calavera_prologue"
+ ],
+ "own_modules": [
+  "zombie_calavera_prologue"
+ ],
+ "data": [
+  "asm/zombie_calavera_prologue_hooks.asm",
+  "docs/profiles/zombie_calavera_prologue.json",
+  "docs/sites/zombie_calavera_prologue.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "zombie_calavera_prologue.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: the build run in step with the original on its port reads; after every redraw registers with R, all game memory and every screen pixel (the figures only as sprites), the beam never on a changing figure; while a picture is rebuilt or wiped, who is on show against how far the original is; unit cases, the patterns and palette of all three looks, 12 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "zombie_calavera_prologue.nex",
+   "md5": "b3f690869c25c92c6f46be62771a0326"
+  },
+  "sprites": {
+   "file": "zombie_calavera_prologue_sprites.nex",
+   "md5": "30852201c33958cb7fda0be6f09c55ea"
+  },
+  "coloured": {
+   "file": "zombie_calavera_prologue_coloured.nex",
+   "md5": "a371bfebfe4dcffa3e2e4c08426f9f91"
+  },
+  "coloured_noedges": {
+   "file": "zombie_calavera_prologue_nooutline.nex",
+   "md5": "adfb0cde568de918dcf9053c57cef5cc"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Zombie Calavera Prologue (48K)",
+  "engine_col": "zombie_calavera_prologue (zombie_calavera_prologue.md)",
+  "build": "zombie_calavera_prologue_sprites.nex (the figures as black sprites, their graphics blanked in the game's sprite library; colours an option)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:zombie_calavera_prologue"
+ ],
+ "techniques": [
+  {
+   "application": "zombie_calavera_prologue.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/zombie_calavera_prologue.md#build-b1"
+   ],
+   "coverage": "the recording, every redraw",
+   "result": "the library keeps its own time to the T-state; the hooks add 1 to 3 percent a pass"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/zombie_calavera_prologue.md#build-b1"
+   ],
+   "coverage": "every reader of the blanked graphics and of the cell work bytes",
+   "result": "only the library's cell drawer reads them"
+  },
+  "decision": "sprites at the places the sprite library keeps, its graphics blanked",
+  "next_experiment": "hardware: figures whole while moving, none left on the ending picture"
+ },
+ "built_from": {
+  "sources": "ad654b56e1fa3cf3",
+  "outputs": {
+   "sprites": "30852201c33958cb7fda0be6f09c55ea",
+   "coloured": "a371bfebfe4dcffa3e2e4c08426f9f91",
+   "coloured_noedges": "adfb0cde568de918dcf9053c57cef5cc"
+  }
+ },
+ "results": [
+  {
+   "application": "zombie_calavera_prologue.speed",
+   "check": "registers, memory and every screen pixel of the build against the original after every redraw",
+   "scope": "the recording",
+   "evidence": "games/zombie_calavera_prologue.md#build-b1",
+   "status": "pass",
+   "build": "30852201"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "30852201c33958cb7fda0be6f09c55ea",
+   "date": "2026-12-23",
+   "not_met": {
+    "outline-default-on": "declared: no outline by default (`- Figure outline: none`)"
+   },
+   "na": {
+    "outline-1px-4way": "no outline in the default build",
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 114, (113, 79): look there)",
+    "player-colour": "20 of 20 figures shown have it (ink 0, bright 0, chosen for this game), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 2 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 365 (build frame 373) at (72, 81))"
+   },
+   "look_open": {
+    "c": "the outline of 2 of 7 figure(s), never read at any moment (first frame 365 (build frame 373) at (221, 33))",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 114, (113, 79): look there)",
+    "h": "the gaps of 2 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 365 (build frame 373) at (72, 81))"
+   },
+   "pace": 0.978,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "c384c0845cc444106a96c7cb9c5fe07f",
+    "note": "not recorded",
+    "builds": {
+     "sprites_nooutline": "0e8d43e084a947c8dbc3e5f517c8597a"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "78cec061414817a770f1126f0e4c7db7",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "coloured": "69cfcdd60a2d833bb3e3f361200af1f2",
+     "coloured_noedges": "0ef0579b9c27467b2b075bdb31e7d0fb"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "30852201c33958cb7fda0be6f09c55ea",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "coloured": "a371bfebfe4dcffa3e2e4c08426f9f91",
+     "coloured_noedges": "adfb0cde568de918dcf9053c57cef5cc"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

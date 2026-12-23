@@ -1,0 +1,254 @@
+{
+ "name": "pippo",
+ "game": "Pippo (48K)",
+ "doc": "pippo.md",
+ "engine": "pippo",
+ "reference": "pippo",
+ "inputs": {
+  "snapshot": {
+   "name": "pippo.z80",
+   "md5": "ee60fc5434ac6c07efa815152f69ae0a",
+   "path": "pippo/pippo.z80",
+   "note": "the recording's state at frame 300, when the game has decoded itself; `nexclash.py load` makes an equal start from the file to process (the tape)"
+  },
+  "recordings": [
+   {
+    "name": "pippo.rzx",
+    "md5": "aad591276d8bd81a5a49b60e47551710",
+    "path": "pippo/pippo.rzx",
+    "role": "verify: a play by a person from the title through 33 boards (196,685 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "pippo"
+ ],
+ "own_modules": [
+  "pippo"
+ ],
+ "data": [
+  "asm/pippo_hooks.asm",
+  "docs/profiles/pippo.json",
+  "docs/sites/pippo.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "pippo.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: every pass and every interrupt of the replay also on the patched game: registers with R, all game memory, the original's buffer explained pixel by pixel by the board and the sprites, the glide; unit cases (every picture, the speech bubble, interrupts in the picture hook, both hides, start-up) and 17 broken builds"
+ },
+ "outputs": {
+  "plain": {
+   "file": "pippo.nex",
+   "md5": "6ee5e513d7dc48fd33cfdc353f3ad8d9"
+  },
+  "sprites": {
+   "file": "pippo_sprites.nex",
+   "md5": "448979fb68a61c6aafbee9be79f1d751"
+  },
+  "sprites_nooutline": {
+   "file": "pippo_nooutline.nex",
+   "md5": "7f7a0f7b79f4b549b670605d6e0dd572"
+  },
+  "sprites_original": {
+   "file": "pippo_original.nex",
+   "md5": "8e53d840478329e695c0410fad6d0982"
+  },
+  "sprites_steps": {
+   "file": "pippo_steps.nex",
+   "md5": "c8705f83fe10d0a29bdf6c1922b2c7b8"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Pippo (48K)",
+  "engine_col": "pippo (pippo.md)",
+  "build": "pippo_sprites.nex (the player and the things on the board as gliding sprites, the board on the ULA)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:pippo"
+ ],
+ "techniques": [
+  {
+   "application": "pippo.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "sprites set in one burst when the view's copy is complete",
+   "phases": []
+  },
+  {
+   "application": "pippo.glide",
+   "id": "patch.figure-glide",
+   "revision": 1,
+   "target": "one pixel a frame between two views",
+   "phases": []
+  },
+  {
+   "application": "pippo.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the interrupt hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/pippo.md#build-b1"
+   ],
+   "coverage": "648 passes of the recording; 1,500 frames side by side",
+   "result": "1.00: the view copy runs at 7 MHz and the hook waits out what the hooks did not use"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/pippo.md#build-b1"
+   ],
+   "coverage": "every caller of the plotter over the whole recording",
+   "result": "the game's memory is the original's again before every pass; the logic reads records and the board map, not pixels"
+  },
+  "decision": "the plotter draws the game's blank picture, sprites show the view after its copy",
+  "next_experiment": "hardware: figures glide evenly, nothing left at a new board"
+ },
+ "built_from": {
+  "sources": "cec2aea62c8fe55d",
+  "outputs": {
+   "sprites": "448979fb68a61c6aafbee9be79f1d751",
+   "sprites_nooutline": "7f7a0f7b79f4b549b670605d6e0dd572",
+   "sprites_original": "8e53d840478329e695c0410fad6d0982",
+   "sprites_steps": "c8705f83fe10d0a29bdf6c1922b2c7b8"
+  }
+ },
+ "results": [
+  {
+   "application": "pippo.figures",
+   "check": "registers, game memory and every pixel of the original's view against the build's board and sprites at every view",
+   "scope": "the recording and unit cases",
+   "evidence": "games/pippo.md#build-b1",
+   "status": "pass",
+   "build": "448979fb"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "448979fb68a61c6aafbee9be79f1d751",
+   "date": "2026-12-23",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "3 of 10 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 4 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 2607 (build frame 2619) at (131, 154))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "h": "the gaps of 4 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 2607 (build frame 2619) at (131, 154))"
+   },
+   "pace": 0.9954,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "b565b61d6ac717e445ea3378d7c20460",
+    "note": "not recorded",
+    "builds": {
+     "sprites_nooutline": "c7f58a7a08a264421185021ddfea2272",
+     "sprites_original": "9eba3d91e8a653b921fa2429828b8e8a",
+     "sprites_steps": "52914b0449cfba92ac7310fdc1c5b0ca"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "0bd16b62054efeb934a9da6c6115060d",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "sprites_nooutline": "a80908caf651b0ff7adcdda2442d450c",
+     "sprites_original": "3b9b449a9c409cc0c3ed37ae9694cbe2",
+     "sprites_steps": "b044e9b597073534469c630236c71204"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "18faab42441f848e846a80a5601758c8",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "sprites_nooutline": "b595a03f33352c663c66c46731d6c69d",
+     "sprites_original": "c30e6e6cbe7bcdeee82448761f41afd5",
+     "sprites_steps": "a19ad376711b478a67a378a3c141e5f3"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "448979fb68a61c6aafbee9be79f1d751",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "sprites_nooutline": "7f7a0f7b79f4b549b670605d6e0dd572",
+     "sprites_original": "8e53d840478329e695c0410fad6d0982",
+     "sprites_steps": "c8705f83fe10d0a29bdf6c1922b2c7b8"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

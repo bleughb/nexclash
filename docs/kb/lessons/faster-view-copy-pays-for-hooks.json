@@ -1,0 +1,29 @@
+{
+ "id": "lesson.faster-view-copy-pays-for-hooks",
+ "kind": "method",
+ "claim": "A view copy inside the interrupt handler can pay for the hooks: run it at 7 MHz, set the sprites when it ends, then wait at the game's speed for the time saved less what the hooks took, a fixed part and a part per figure.",
+ "limit": "Set the wait on the moment the next view is ready, pass by pass against the original, not on a count of passes: a few thousand T late lost frames wherever the game's sound held interrupts off.",
+ "evidence": [
+  {
+   "game": "games/pippo.md",
+   "text": "Over 1,591 passes the next view is ready 56 T earlier than the original's on average (spread 519 T), with a fixed part, a part per picture and a part per gliding figure in the wait.",
+   "quote": "the view is ready 56 T earlier than in the original on average",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "facts": {
+  "draw": "back-buffer"
+ },
+ "words": [
+  "pace",
+  "7 MHz",
+  "view copy",
+  "interrupt handler",
+  "wait",
+  "lost interrupt"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
