@@ -99,9 +99,9 @@ Moving figures: yes (preview.png: the player fighter, enemy fighters and a panth
 
 ## Lessons
 - [local: a menu quirk of this game only] failed: the first down-key presses did not move the menu cursor; 12-frame holds well after the menu appeared did. Sign: the hand pointer icon still animating.
-- [card patch.scratch-redirect] worked: the picture routine draws into ROM instead of a scratch page: writes are lost, time and R stay exact. Evidence: 20,000 frames replayed, no desync. Applies when the plotter takes its address in a register, writes only through it, and what it reads back changes no path.
+- [card patch.scratch-redirect §Recognise] worked: the picture routine draws into ROM instead of a scratch page: writes are lost, time and R stay exact. Evidence: 20,000 frames replayed, no desync. Applies when the plotter takes its address in a register, writes only through it, and what it reads back changes no path.
 - [local: the count is this game's own art] failed: the body as everything enclosed by ink: the neck is open (the head is another object) and the legs are closed by the shadow. Evidence: rendered table of 95 pictures. Earlier sign: heads and bodies are separate objects.
-- [card detect.behind-scenery] worked: cells with ink and paper of one colour hide a figure drawn in ink and paper: count them under the figures before a sprite goes in front. Evidence: over 10,000 cells in the recording.
+- [card detect.behind-scenery §Recognise] worked: cells with ink and paper of one colour hide a figure drawn in ink and paper: count them under the figures before a sprite goes in front. Evidence: over 10,000 cells in the recording.
 
 ## Friction
 - reuse: [none: nothing at survey]
