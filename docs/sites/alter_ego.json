@@ -1,0 +1,276 @@
+{
+ "game": "alter_ego",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.pass.copy",
+   "addr": "0xA2E7",
+   "bytes": "cd0da3cd089a",
+   "note": "the frame routine after its first HALT: CALL the screen copier, then the erase of the player. Patched: CALL e_show, the sprites half way to their new places and then the copy"
+  },
+  {
+   "name": "local.pass.stars",
+   "addr": "0xA2F7",
+   "bytes": "cd7b9acdeb9a",
+   "note": "the frame routine after its second HALT: CALL the stars' erase, then the items. Patched: CALL e_full, the sprites at their new places"
+  },
+  {
+   "name": "local.pass.last",
+   "addr": "0xA309",
+   "bytes": "cdad9ac9",
+   "note": "the end of the draw list: CALL the stars' draw / RET. Patched: CALL e_take, the figures' places from the game's own tables for the next copy"
+  },
+  {
+   "name": "local.clear.copy",
+   "addr": "0xBBD6",
+   "bytes": "cd0da3cd1ebc",
+   "note": "the room clear (after a room, before the title): CALL the screen copier with the empty buffer. Patched: CALL hide_sprites, every sprite off and then the copy"
+  },
+  {
+   "name": "local.room.build",
+   "addr": "0x9226",
+   "bytes": "cd419d0600",
+   "note": "a new room, or the same one after a lost life: CALL the buffer clear and room builder. Patched: CALL e_clear, the waiting places emptied first"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xA30D",
+   "bytes": "f3ed7396bb3160eae1",
+   "note": "DI / LD (nn),SP / LD SP,buffer / POP HL: the buffer to the screen, 28 bytes a line, lines 64-175. Not patched"
+  },
+  {
+   "name": "local.stars.erase",
+   "addr": "0x9A7B",
+   "bytes": "dd2178cc",
+   "note": "takes the stars out of the buffer. Not patched"
+  },
+  {
+   "name": "local.stars.draw",
+   "addr": "0x9AAD",
+   "bytes": "dd2178cc",
+   "note": "draws the 30 stars into the buffer. Not patched"
+  },
+  {
+   "name": "local.plot.items",
+   "addr": "0x9AEB",
+   "bytes": "dd2194ce0610c5dd",
+   "note": "figure plotter: the 16 items. Not patched: its graphics are emptied, so it keeps its time and draws nothing; the sprite comes from e_take"
+  },
+  {
+   "name": "local.plot.ego",
+   "addr": "0x9C36",
+   "bytes": "ed4b5cea78fe01c8",
+   "note": "figure plotter: the alter ego. Not patched: its graphics are emptied, so it keeps its time and draws nothing; the sprite comes from e_take"
+  },
+  {
+   "name": "local.plot.player",
+   "addr": "0xA160",
+   "bytes": "79e607f5c5dd2114",
+   "note": "figure plotter: the player, at any pixel. Not patched: its graphics are emptied, so it keeps its time and draws nothing; the sprite comes from e_take"
+  },
+  {
+   "name": "local.plot.big",
+   "addr": "0xA0DD",
+   "bytes": "dde579e607f5c5dd",
+   "note": "figure plotter: a big skull. Not patched: its graphics are emptied, so it keeps its time and draws nothing; the sprite comes from e_take"
+  },
+  {
+   "name": "local.plot.small",
+   "addr": "0x9B44",
+   "bytes": "dde5c5dd2114cf78",
+   "note": "figure plotter: a small skull. Not patched: its graphics are emptied, so it keeps its time and draws nothing; the sprite comes from e_take"
+  },
+  {
+   "name": "local.buffer.clear",
+   "addr": "0x9D41",
+   "bytes": "2160ea1161ea01400c3600",
+   "note": "empties the buffer, then builds the room. Not patched"
+  },
+  {
+   "name": "local.panel.walker",
+   "addr": "0x931E",
+   "bytes": "11fcc1cd8b93",
+   "note": "the panel's first icon: LD DE,the walker's picture / CALL the 8 x 16 plotter. Patched: the operand points at a copy of the picture"
+  },
+  {
+   "name": "local.panel.ego",
+   "addr": "0x9352",
+   "bytes": "11acc3cd8b93",
+   "note": "the panel's second icon: LD DE,the alter ego's picture / CALL the 8 x 16 plotter. Patched as the first"
+  },
+  {
+   "name": "local.gfx.left",
+   "addr": "0xC1FC",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "00000000007e7e6a7e7e3c3cbe3c6202",
+   "note": "the walker, state 2: 4 pictures of 16 rows. Emptied in the build (the plotters keep their time and draw nothing)"
+  },
+  {
+   "name": "local.gfx.ladder",
+   "addr": "0xC27C",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "00000000007e7e7e7e7e3c7c3e3c2404",
+   "note": "the walker on a ladder, states 3 and 4: 4 pictures of 16 rows. Emptied in the build (the plotters keep their time and draw nothing)"
+  },
+  {
+   "name": "local.gfx.right",
+   "addr": "0xC2BC",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "00000000007e7e567e7e3c3c7d3c4640",
+   "note": "the walker, state 1: 4 pictures of 16 rows. Emptied in the build (the plotters keep their time and draw nothing)"
+  },
+  {
+   "name": "local.gfx.item0",
+   "addr": "0xC2FC",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "00000000003c7e000000003c243c0000",
+   "note": "items of kind 0: 4 pictures of 8 rows. Emptied in the build (the plotters keep their time and draw nothing)"
+  },
+  {
+   "name": "local.gfx.item1",
+   "addr": "0xC31C",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "00003c243c0000000000003c243c0000",
+   "note": "items of kind 1: 4 pictures of 8 rows. Emptied in the build (the plotters keep their time and draw nothing)"
+  },
+  {
+   "name": "local.gfx.small",
+   "addr": "0xC33C",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "007c7c547c383800007c745c7c383800",
+   "note": "small skulls: 4 pictures of 8 rows. Emptied in the build (the plotters keep their time and draw nothing)"
+  },
+  {
+   "name": "local.gfx.ego",
+   "addr": "0xC3AC",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "00000000007e424242422466243c2424",
+   "note": "the alter ego: one picture of 16 rows. Emptied in the build (the plotters keep their time and draw nothing)"
+  },
+  {
+   "name": "local.gfx.big1",
+   "addr": "0xC3DC",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "00000000003c7effbb936e1c041c0000",
+   "note": "big skulls of kind 1: 8 pixel shifts of 4 pictures of 32 bytes (left column, right column). Emptied in the build"
+  },
+  {
+   "name": "local.gfx.big2",
+   "addr": "0xC7DC",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "00000000003c7effddc9763820380000",
+   "note": "big skulls of kind 2, as kind 1; ends at 0xCBDC. Emptied in the build"
+  },
+  {
+   "name": "local.gfx.shifts",
+   "addr": "0xC3BC",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "dcc35cc4dcc45cc5dcc55cc6dcc65cc7dcc75cc8dcc85cc9dcc95ccadcca5ccb",
+   "note": "the addresses of the 8 shifts of both kinds of big skull"
+  },
+  {
+   "name": "local.hook.area",
+   "addr": "0x5CD0",
+   "kind": "data",
+   "bytes": "0000000000afcd9b22218d5c3647cdaf",
+   "note": "left over from the tape's BASIC loader, never read or written in play: the hooks"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0x5F38",
+   "kind": "data",
+   "bytes": "00000000000000000000000000000000",
+   "note": "the end of the same free area: the start-up tail, then the hooks' tables"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xEA60",
+   "note": "the back buffer: 112 lines of 28 bytes, and what its clear also empties (0xC41 bytes)"
+  },
+  {
+   "name": "local.big.table",
+   "kind": "value",
+   "value": "0xCBDC",
+   "note": "5 records of 6 bytes: y, x, buffer address (2), kind 1 or 2, 255 = none; the big skulls, 1 pixel sideways a pass"
+  },
+  {
+   "name": "local.small.table",
+   "kind": "value",
+   "value": "0xCBFA",
+   "note": "5 records of 6 bytes: y, x, buffer address (2), direction 3 or 4, 255 = none; the small skulls, 2 pixels up or down a pass"
+  },
+  {
+   "name": "local.item.table",
+   "kind": "value",
+   "value": "0xCE94",
+   "note": "16 records of 8 bytes: y, x, buffer address (2), attribute address (2), 255 = taken, kind 0 or 1"
+  },
+  {
+   "name": "local.player.x",
+   "kind": "value",
+   "value": "0xEA5A",
+   "note": "the player: x, then y"
+  },
+  {
+   "name": "local.player.state",
+   "kind": "value",
+   "value": "0xEA5F",
+   "note": "1 right, 2 left, 3 and 4 ladder, else the last direction"
+  },
+  {
+   "name": "local.player.moving",
+   "kind": "value",
+   "value": "0xEA5E",
+   "note": "0: the first picture"
+  },
+  {
+   "name": "local.player.last",
+   "kind": "value",
+   "value": "0xEA41",
+   "note": "the last direction: 1 right, else left"
+  },
+  {
+   "name": "local.ego.mirror",
+   "kind": "value",
+   "value": "0xEA51",
+   "note": "0: x = 224 - x; 1: y = 96 - y"
+  },
+  {
+   "name": "local.ego.blink",
+   "kind": "value",
+   "value": "0xEA5D",
+   "note": "1: the alter ego is not drawn in this pass"
+  },
+  {
+   "name": "local.room.picture",
+   "kind": "value",
+   "value": "0xDDEE",
+   "note": "the clean picture of the room, laid out as the buffer: the erase takes it from there"
+  },
+  {
+   "name": "local.star.table",
+   "kind": "value",
+   "value": "0xCC78",
+   "note": "30 records of 5 bytes: y, x byte, speed, buffer address (high, low); a star is one pixel"
+  },
+  {
+   "name": "local.picture",
+   "kind": "value",
+   "value": "0xEA5C",
+   "note": "the picture number of every figure, 0-3"
+  }
+ ]
+}
