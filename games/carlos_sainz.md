@@ -3,7 +3,7 @@
 Techniques: `patch.inbetween-views`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: B2 again: two builds that passed it are withdrawn (a76846e1 could hang after a very long pause, af64e416 could not leave the pause with the pause key). The rebuilt version waits for the independent test, then its counted check.
+Stage: B2 passed, beta (default build a7eda7b2; two builds that passed before it, a76846e1 and af64e416, are withdrawn: Lessons). Independent test passed on two emulators. Next: a board test of the default build and of its option; the owner's look; B3 is optional.
 
 ## Snapshot and start (0b)
 48K; PC 65021 (0xFDFD); IM 2, DI, I = 0xFE; up to 26 bytes below the interrupted SP; border 0. Plain: carlos_sainz.nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -67,10 +67,10 @@ Stage: B2 again: two builds that passed it are withdrawn (a76846e1 could hang af
 - Pace pass: 0x935D
 - Pace note: the keys begin at frame 40 because the build makes its figure pictures first (0.45 s).
 - Blitter evaluation: CPU: the copy is 3,072 bytes a frame in rows of 24, each byte shifted on the way, which no DMA does; the tiles are 117 blocks of 32 bytes, below the crossover.
-- Speed revisit: 2026-12-23, pace 0.9898 (simulator; emulator 1.0123) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
-- Divergence advisory: 2026-12-23 4 unknown of 144 divergence(s); first: divergence at pass 233, frame 759 not proven timing or fault: registers R differ at the return of hook 0xAB4A (at 0x9468): build R=01, original R=22 (after an interrupt was taken inside a hook call (hook 0xAB4A): the original gets it as many T after the site, at most at the return); evidence {'byte'
-- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator; emulator 1.0123); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
-- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, f, g, h); c, d, e not applicable (a route with no sprites); 4 moments, pace 0.99 (simulator; emulator 1.0123); defer-to-owner (the owner may overturn it)
+- Speed revisit: 2026-12-23, pace 0.9944 (simulator; emulator 1.0261) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Divergence advisory: 2026-12-23 6 unknown of 152 divergence(s); first: divergence at pass 133, frame 558 not proven timing or fault: registers R differ at the return of hook 0xAB4A (at 0x9468): build R=0F, original R=2E (after an interrupt was taken inside a hook call (hook 0xAB4A): the original gets it as many T after the site, at most at the return); evidence {'byte'
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator; emulator 1.0261); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, f, g, h); c, d, e not applicable (a route with no sprites); 4 moments, pace 0.99 (simulator; emulator 1.0261); defer-to-owner (the owner may overturn it)
 
 ## Pacing measurement
 - Original, lines of 224 T, half of the 48K's contention counted: road 819 (camera x even) or 1,475 (odd), copy 295; the rest of a pass is timed at 28 MHz and multiplied by the factor the road gives. A new map window adds about 1,050.
@@ -135,3 +135,4 @@ Stage: B2 again: two builds that passed it are withdrawn (a76846e1 could hang af
 - 2026-12-23 back to B2: the build that passed could hang after a pause longer than four seconds (Lessons); rebuilt as af64e416, one test added where a pass is priced, 4,500 made-up lengths hold it.
 - 2026-12-23 stage B2: PASS again on af64e416 (its first counted check): look a, b, f, g, h pass, c-e do not apply; pace 0.99 (simulator), 1.01 (emulator); whole recording verified on this build.
 - 2026-12-24 back to B2: the independent test failed af64e416 (the pause key pauses again); the class repaired: every key reading as long after the last as in the original, held by key_cases (it fails on af64e416).
+- 2026-12-24 stage B2: PASS on a7eda7b2 (its first counted check, after the independent test): look a, b, f, g, h pass, c-e do not apply; pace 0.99 (simulator), 1.03 (emulator).
