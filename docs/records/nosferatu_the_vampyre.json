@@ -64,7 +64,7 @@
   },
   "sprites": {
    "file": "nosferatu_the_vampyre_sprites.nex",
-   "md5": "68a78172ab4dd7d27e2a75bf041764b9"
+   "md5": "780101c8d65298f2a9acc59a7bef8dba"
   }
  },
  "repro": [],
@@ -115,7 +115,7 @@
     "games/nosferatu_the_vampyre.md#patch-plan-standard-4-5"
    ],
    "coverage": "every box of both recordings",
-   "result": "a box is 170 T (part 1) and 141 T (part 2) longer on average, of 47,000 and 43,000 T"
+   "result": "a box is 172 T (part 1) and 144 T (part 2) longer on average, of 47,000 and 43,000 T"
   },
   "dependencies": {
    "evidence": [
@@ -128,9 +128,9 @@
   "next_experiment": "hardware: the figures keep their colours, stand behind the furniture, nothing is left in a new room or over a text page"
  },
  "built_from": {
-  "sources": "02be6b4a61735b72",
+  "sources": "0ab24ff0ceaa31b8",
   "outputs": {
-   "sprites": "68a78172ab4dd7d27e2a75bf041764b9"
+   "sprites": "780101c8d65298f2a9acc59a7bef8dba"
   }
  },
  "results": [
@@ -140,7 +140,7 @@
    "scope": "both recordings",
    "evidence": "games/nosferatu_the_vampyre.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "68a78172"
+   "build": "780101c8"
   }
  ],
  "mark": {

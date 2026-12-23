@@ -27,10 +27,17 @@
   },
   {
    "name": "screen.clear",
-   "addr": "0x7F7E",
-   "bytes": "21004011014001ff1a3e0077edb0",
-   "mask": "ffffffffffffffffffffffffffff",
-   "note": "LD HL,0x4000 / LD DE,0x4001 / LD BC,0x1AFF / LD A,0 ...: a text page clears the screen. Patched: CALL e_page (3 bytes)"
+   "addr": "0x7F8A",
+   "bytes": "edb0d3fe32235b",
+   "mask": "ffffffffffffff",
+   "note": "LDIR / OUT (0xFE),A / LD (0x5B23),A: a text page clears picture and colours (HL = 0x4000, DE = 0x4001, BC = 0x1AFF, a zero at 0x4000). Patched: CALL e_wipe / NOP (4 bytes)"
+  },
+  {
+   "name": "local.colour.row",
+   "addr": "0x8176",
+   "bytes": "dd7e00772c10",
+   "mask": "ffffffffffff",
+   "note": "LD A,(IX+0) / LD (HL),A / INC L / DJNZ: the rows of the floor below the first 15 get the colour, one a turn. Patched: CALL e_row (3 bytes)"
   },
   {
    "name": "local.room.black",

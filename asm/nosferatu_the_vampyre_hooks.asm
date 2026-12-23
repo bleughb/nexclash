@@ -11,10 +11,12 @@
 ;            rest of the copier's own time is waited for on the video line; time over is kept as a debt.
 ;   e_irq    the frame interrupt: the new sprites are switched all together, above the picture. If it comes inside a hook the
 ;            game's handler (a tune on the beeper) runs at the game's speed and its time does not count for the hook.
-;   e_black  the room's colours turn black: sprites off, all figures forgotten. While the next room is built each strip's
+;   e_black  the room's colours are about to turn black: all figures forgotten. While the next room is built each strip's
 ;            time makes one figure.
-;   e_colour the room's colours: figures on when ink and paper differ (a dark room without a lamp shows none), else off.
-;   e_page   a text page clears the screen: sprites off.
+;   e_colour the room's colours, row by row from the top: figures on when ink and paper differ (a dark room without a lamp shows
+;            none), else off, at the moment the writing gets past the beam, so that a figure is seen with its cells and never
+;            without; e_row the rows below the first 15 the same. Not past it in this picture: when the beam is out of it.
+;   e_wipe   a text page clears the screen: the sprites go row by row with it (the clip window).
 ;   e_icon   the thing in a hand on the panel: its picture is put back for the drawing.
 ; One fixed colour a figure kind (figpal), never read from the screen.
 ; Code: alternative ROM image 1 (the game reads only the font of the ROM and runs none of it); no variable there. The state page
@@ -75,6 +77,9 @@ V_A       EQU 0x004E                            ; not-address: e_icon: the pictu
 V_RET     EQU 0x0052                            ; not-address: 2 bytes: e_icon's return address
 V_PASS    EQU 0x0054                            ; not-address: 0 = which nodes cover the figure, 1 = their masks
 V_SIG     EQU 0x0056                            ; not-address: 2 bytes: the sum over them
+V_FRONT   EQU 0x0058                            ; not-address: 1 = the sprites' switch waits for the colours to pass the beam
+V_AHEAD   EQU 0x005A                            ; not-address: see passed
+V_ROWN    EQU 0x0059                            ; not-address: rows of cells that have their colour
 V_IRQS    EQU 0x0050                            ; not-address: interrupts taken inside hooks
 V_SEEN    EQU 0x0055                            ; not-address: V_IRQS as a reading of the line began
 V_SEL     EQU 0x0051                            ; not-address: the Next register an interrupted hook had selected
@@ -111,6 +116,12 @@ R_X       EQU 4                                 ; not-address: its place when it
 R_Y       EQU 5                                 ; not-address: ... and its bottom line
 R_PIC     EQU 6                                 ; not-address: the picture it shows
 R_SIG     EQU 46                                ; not-address: 2 bytes: a sum over the scenery in front of it
+ROW_DARK  EQU 22                                ; not-address: cells of a row at 28 MHz, going dark ...
+ROW_LIT   EQU 15                                ; not-address: ... and coming on
+AHEAD_1   EQU 3                                 ; not-address: rows the sprites go before the dark
+AHEAD_2   EQU 2                                 ; not-address: ... in the triangle
+WIPE_1    EQU 420                               ; not-address: bytes of a wipe at 28 MHz, the first third ...
+WIPE_2    EQU 180                               ; not-address: ... and the others
 R_ATT     EQU 8                                 ; not-address: their attributes, 5 bytes each
 R_PAT     EQU 40                                ; not-address: their patterns
 NOTVIEW   EQU 0xA1                              ; not-address: x of a node that is not in view
@@ -124,10 +135,11 @@ D_IRQ     EQU 122                                 ; not-address
 D_IRQC    EQU 122                                 ; not-address
 D_IRQS    EQU 115                               ; not-address: ... less what this stub itself fetched
 D_IRQI    EQU 1                                 ; not-address
-D_BLACK   EQU 116                                 ; not-address
-D_COL     EQU 109                                 ; not-address
-D_PAGE    EQU 110                                 ; not-address
+D_BLACK   EQU 118                                 ; not-address
+D_COL     EQU 47                                  ; not-address
+D_PAGE    EQU 112                                 ; not-address
 D_ICON    EQU 92                                  ; not-address
+D_ROW     EQU 114                                 ; not-address
 D_ICON2   EQU 0                                 ; not-address
 
 ; ENTER: the state page in, R, the caller's speed noted, 28 MHz. AF, BC lost (BC in V_BC).
@@ -365,10 +377,11 @@ try_show:
         ret c
         cp 240
         ret nc
-; show: the sprite table to the sprites, the rest of the last ones off. AF, BC, DE, HL lost.
+; show: the sprite table to the sprites, the rest of the last ones off, all on or off as the room is lit. AF, BC, DE, HL lost.
 show:   ld bc,HW_PORT_SPRITE_SLOT
         xor a
         ld (V_PEND),a
+        ld (V_FRONT),a
         out (c),a
         inc a
         ld (V_DONE),a
@@ -396,7 +409,9 @@ show:   ld bc,HW_PORT_SPRITE_SLOT
         nextreg 0x38,0
         inc a
         jr .h
-.end:   ret
+.end:   ld a,(V_ON)
+        nextreg 0x15,a
+        ret
 
 ; ---- the frame interrupt --------------------------------------------------------------------------------------------
 e_irq:  push af
@@ -499,9 +514,8 @@ e_irq:  push af
         pop af
         ret
 
-; ---- a room's colours turn black: every figure forgotten --------------------------------------------------------------
+; ---- a room's colours will turn black: every figure forgotten --------------------------------------------------------------
 e_black:
-        nextreg 0x15,0x00
         ENTER
         push hl
         push de
@@ -520,7 +534,7 @@ e_black:
         ld a,0                                  ; as the original has it before the CALL
         jp SITE_LOCAL_COLOURS
 
-; forget: no record, no pattern in use, nothing on show. AF, BC, DE, HL lost.
+; forget: no record, no pattern in use, an empty table. AF, BC, DE, HL lost.
 forget: ld hl,REC
         ld de,64
         ld b,NREC
@@ -546,37 +560,84 @@ forget: ld hl,REC
         ld (V_NN),a
         ld (V_NO),a
         ld (V_N),a
-        ld (V_ON),a
-        ld (V_DONE),a
         ld (V_DEBT),a
         ld (V_DEBT + 1),a
-        call show
-        xor a
         ld (V_DONE),a
+        ld (V_PEND),a                           ; the last ones stay on show till the colours are gone (e_colour)
         ret
 
-; ---- a text page clears the screen --------------------------------------------------------------------------------------
-e_page: nextreg 0x15,0x00
-        push af
-        push bc
-        push de
+; ---- a text page clears the screen: LDIR over the picture and the colours, OUT (0xFE),A ---------------------------------
+; HL = 0x4000 (a zero is there), DE = HL + 1, BC = 0x1AFF. The same LDIR in pieces: three times the first seven lines of eight
+; cell rows at once, then the last line row by row: that empties a row of cells, and the sprites are clipped below it.
+e_wipe: push af
         ENTER
+        ld a,1
+        ld (V_BUSY),a
+        ld bc,WIPE_1                            ; a few bytes at 28 MHz pay for the clip window's 24 changes
+        ldir
+        call slow
+        ld bc,0x06FF - WIPE_1                   ; not-address: 7 x 256 bytes, the first one is there
+        xor a
+.third: ld (V_TMP),a
+        ldir
+        ld a,(V_TMP)
+.row:   add a,8                                 ; this row of cells goes next: the sprites are cut below it
+        nextreg 0x1C,0x02
+        nextreg 0x19,0
+        nextreg 0x19,255
+        nextreg 0x19,a
+        ld bc,32
+        ldir
+        ld (V_TMP),a
+        and 0x3F
+        ld a,(V_TMP)
+        jr nz,.row
+        cp 192
+        jr nc,.all
+        ld a,3
+        ld (V_CUR),a
+        nextreg 0x07,3                          ; speed: inside the hook: slow gives the caller's back
+        ld bc,WIPE_2
+        ldir
+        call slow
+        ld a,(V_TMP)
+        ld bc,0x0700 - WIPE_2                   ; not-address: 7 x 256 bytes
+        jr .third
+.all:   nextreg 0x15,0x00
+        nextreg 0x1C,0x02
+        nextreg 0x19,0
+        nextreg 0x19,255
+        nextreg 0x19,0
+        nextreg 0x19,191
+        ld bc,HW_ATTR_SIZE
+        ldir
+        push hl
+        push de
+        ld a,3
+        ld (V_CUR),a
+        nextreg 0x07,3                          ; speed: inside the hook: LEAVE writes V_SP7 back
         call forget
         xor a
         ld (V_BLD),a
+        ld (V_ON),a
+        call show
+        xor a
+        ld (V_DONE),a
+        ld (V_BUSY),a
         RBACK D_PAGE
-        ld h,a
+        ld (V_TMP),a
+        pop de
+        pop hl
         LEAVE
-        ld a,h
+        ld a,(V_TMP)
         ld r,a
         nextreg 0x50,0xFF
-        pop de
-        pop bc
         pop af
-        ld hl,HW_SCREEN
+        ld bc,0
+        out (0xFE),a
         ret
 
-; ---- a room's colour A written: LD (HL),A / LDIR -----------------------------------------------------------------------
+; ---- a room's colour A written: LD (HL),A / LDIR over 15 rows -------------------------------------------------------------
 e_colour:
         push af
         push bc
@@ -589,9 +650,9 @@ e_colour:
         jr nz,.nblk
         dec a                                   ; the black of e_black: the strips come next
         ld (V_BLD),a
-        jr .out
+        jr .set
 .nblk:  or a
-        jr z,.play
+        jr z,.set
         push hl
         push ix
         push iy
@@ -603,38 +664,160 @@ e_colour:
         xor a
         ld (V_BLD),a
         call emit
-        call show                               ; the sprites are off: no beam to wait for
         xor a
         ld (V_BUSY),a
         pop iy
         pop ix
         pop hl
-.play:  ld a,l
+.set:   ld a,l
         rrca
         rrca
         rrca
         xor l
         and 7
-        jr z,.dark                              ; ink = paper: nothing in sight
+        jr z,.is
         ld a,1
-        ld (V_ON),a
-        nextreg 0x15,0x01
-        jr .out
-.dark:  xor a
-        ld (V_ON),a
-        nextreg 0x15,0x00
-.out:   RBACK D_COL
-        ld h,a
-        LEAVE
-        ld a,h
-        ld r,a
-        nextreg 0x50,0xFF
+.is:    ld l,a                                  ; 1 = ink and paper differ: light
+        ld a,(V_ON)
+        cp l
+        jr z,.go                                ; as it was
+        or a
+        jr nz,.wait
+        push hl
+        call show                               ; the sprites are off: their table goes in unseen, no beam to wait for
         pop hl
+.wait:  ld a,l
+        ld (V_ON),a
+        ld a,AHEAD_1
+        ld (V_AHEAD),a
+        ld a,1
+        ld (V_FRONT),a                          ; the switch waits for the writing to pass the beam ...
+        ld (V_PEND),a                           ; ... or for the picture's end
+.go:    pop hl
         pop de
         pop bc
         pop af
         ld (hl),a
+        push af
+        call slow
+        xor a
+        ld bc,31                                ; the first cell is there
+.row:   ld (V_ROWN),a
+        ld a,(V_FRONT)
+        or a
+        jr z,.plain
+        ld a,3
+        ld (V_CUR),a
+        nextreg 0x07,3                          ; speed: inside the hook: slow gives the caller's back
+        call passed
+        ld a,(V_ON)                             ; a part of the row at 28 MHz pays for the look at the beam: a little too much
+        or a                                    ; going dark, a little too little coming on
+        ld a,c
+        ld c,ROW_DARK
+        jr z,.fast
+        ld c,ROW_LIT
+.fast:  sub c
         ldir
+        ld c,a
+        call slow
+.plain: ldir
+        ld bc,32
+        ld a,(V_ROWN)
+        inc a
+        cp 15                                   ; not-address: rows
+        jr nz,.row
+        ld bc,0
+        push hl
+        RBACK D_COL
+        ld (V_TMP),a
+        LEAVE
+        ld a,(V_TMP)
+        pop hl
+        ld r,a
+        nextreg 0x50,0xFF
+        pop af
+        ret
+
+; slow: the caller's speed for a while inside a hook. AF lost.
+slow:   ld a,(V_SP7)
+        ld (V_CUR),a
+        nextreg 0x07,a
+        ret
+
+; passed: V_ROWN rows have their colour: is the beam above their end, or out of the picture? Then the sprites are switched as the
+; room is lit. Going dark they go V_AHEAD rows before: the row under the beam is the next one written. At 28 MHz. AF lost.
+passed: push bc
+        push hl
+        ld a,(V_ON)
+        or a
+        ld a,(V_ROWN)
+        ld l,a
+        jr nz,.on
+        ld a,(V_AHEAD)
+        add a,l
+        ld l,a
+.on:    ld a,l
+        or a
+        jr z,.no                                ; coming on: not before the first row is there
+        push hl
+        call rline
+        ld a,h
+        or a
+        ld a,l
+        pop hl
+        jr nz,.yes
+        cp 192
+        jr nc,.yes
+        rrca
+        rrca
+        rrca
+        and 0x1F
+        cp l
+        jr nc,.no
+.yes:   ld a,(V_ON)
+        nextreg 0x15,a
+        xor a
+        ld (V_FRONT),a
+.no:    pop hl
+        pop bc
+        ret
+
+; ---- a row of the floor's triangle gets the same colour next (rows 15 to 21): LD A,(IX+0) ---------------------------------
+e_row:  push af
+        push bc
+        push hl
+        ENTER
+        ld a,(V_FRONT)
+        or a
+        jr z,.no
+        ld a,h                                  ; the row's number from its cell address: (HL - 0x5800) / 32
+        sub HW_ATTR >> 8
+        ld h,a
+        ld a,l
+        rlca
+        rlca
+        rlca
+        and 7
+        ld l,a
+        ld a,h
+        add a,a
+        add a,a
+        add a,a
+        or l
+        ld (V_ROWN),a
+        ld a,AHEAD_2
+        ld (V_AHEAD),a
+        call passed
+.no:    RBACK D_ROW
+        ld h,a
+        LEAVE
+        ld a,h
+        pop hl
+        pop bc
+        ld r,a
+        nextreg 0x50,0xFF
+        pop af
+        ld a,(ix + 0)
         ret
 
 ; ---- the thing in a hand on the panel: A = its picture ------------------------------------------------------------------
@@ -766,7 +949,13 @@ unicon: call iconat
 
 ; ---- the figures ----------------------------------------------------------------------------------------------------------
 ; update: after a box was drawn. While a room is built: one more figure.
-update: ld a,(V_DONE)
+update: ld a,(V_BLD)
+        or a
+        jr z,.go
+        ld a,(V_SHOWN)                          ; the first strip: the old room's figures are gone from sight, now for good
+        or a
+        call nz,show
+.go:    ld a,(V_DONE)
         or a
         call nz,recycle
         ld a,1

@@ -22,6 +22,7 @@ ENGINE = 'nosferatu_the_vampyre'
 T = sitetable.load(ENGINE)
 S = T.site
 COPY, IRQ, PAGE, BLACK, COLOUR = S('local.box.copy'), S('irq.handler'), S('screen.clear'), S('local.room.black'), S('attr.writer')
+ROW = S('local.colour.row')
 ICONS = (S('local.icon.left'), S('local.icon.right'))
 COPIER, PLOTTER, COLOURS_AT, NODES = S('copier.entry'), S('plotter.entry'), S('local.colours'), S('local.box.nodes')
 TURN_WAIT, DRAW = S('local.turn.wait'), S('local.box.draw')
@@ -35,6 +36,7 @@ STATE = 21                              # not-address: z80tonex.STUB_PAGE_HI, th
 DATA_PAGE = 40                          # not-address: first Next page of pictures and masks (asm ICONPG: the things' own bytes)
 WIN = 0xC000                            # not-address: MMU slot 6
 MARK = 0x5A                             # not-address: byte 0 of the state page (asm MARK)
+V_FRONT = 0x58                          # not-address: as in the asm
 V_BAD, V_ORD, V_NL, V_SHOWN, V_BLD, V_ON, V_PEND, V_N = 0x26, 0x27, 0x3C, 0x22, 0x1B, 0x1A, 0x18, 0x21   # not-address: state page offsets (as in the asm)
 COST, LISTT, CLASS, MBW, PWU, PHH = 0x60, 0x70, 0x100, 0x180, 0x200, 0x280      # not-address: state page offsets (as in the asm)
 MPG, MLO, MHI, SIZL, SIZH, MASKT, TAB, ORD0, REC, FT = 0x300, 0x400, 0x500, 0x600, 0x680, 0x780, 0x800, 0xB80, 0xE00, 0x1600    # not-address: as in the asm
@@ -320,10 +322,10 @@ def recolour(nex, cmap):
     return out, {'banks changed': changed}
 
 
-HOOKS = [(COPY, 'e_box', 0xCD), (IRQ, 'e_irq', 0xC3), (PAGE, 'e_page', 0xCD), (BLACK, 'e_black', 0xCD), (COLOUR, 'e_colour', 0xCD),
+HOOKS = [(COPY, 'e_box', 0xCD), (IRQ, 'e_irq', 0xC3), (PAGE, 'e_wipe', 0xCD), (ROW, 'e_row', 0xCD), (BLACK, 'e_black', 0xCD), (COLOUR, 'e_colour', 0xCD),
          (ICONS[0], 'e_icon', 0xCD), (ICONS[1], 'e_icon', 0xCD)]
 PATCHED = {h[0] for h in HOOKS}
-INTERIORS = {a + k: a for a in PATCHED - {COLOUR} for k in (1, 2)}          # COLOUR: its LDIR comes round to itself
+INTERIORS = {a + k: a for a in PATCHED - {COLOUR, PAGE} for k in (1, 2)}    # these two: an LDIR that comes round to itself
 TIMING = {False: (224, 312), True: (228, 311)}          # not-address: 128K? -> T a line, lines a frame
 
 
@@ -378,7 +380,8 @@ class Patch:
                 data = self.break_page(bytearray(data))
             self.hook_page_data = bytes(data)
             self.extra_banks.update(banks)
-            self.sites = [(a, m[a:a + 3], bytes([op]) + self.syms[n].to_bytes(2, 'little')) for a, n, op in HOOKS if n not in self.leave]
+            self.sites = [(a, m[a:a + 3 + (a == PAGE)], bytes([op]) + self.syms[n].to_bytes(2, 'little') + bytes(a == PAGE)) for a, n, op in HOOKS
+                          if n not in self.leave]
             if not self.keep_pictures:
                 self.sites += [(a, d, bytes(len(d))) for a, d in emptied(m)]
             for a, old, new in self.sites:
@@ -435,6 +438,7 @@ class _Nm(hooklib.NextModel):
         self.ns, self.alt, self.patch, self.at, self.over, self.bad, self.palw, self.own = ns, alt, patch, 0xFF, 0, 0, 0, None
         hooklib.NextModel.__init__(self, sim, **kw)
         self.attrs, self.pattern, self.nr = ns.attrs, ns.pattern, ns.nr
+        self.clip = [0, 255, 0, 191]
 
     def nextreg(self, reg, v):
         m = self.sim.memory
@@ -457,7 +461,13 @@ class _Nm(hooklib.NextModel):
                 elif bytes(m[WIN:WIN + PAGE_N]) != self.data(self.over):
                     self.bad += 1               # a data page was written
                 m[WIN:WIN + PAGE_N], self.over = self.own if v == 0 else self.data(v), v
+        if reg == 0x1C and v & 2:
+            self.ci = 0
+        elif reg == 0x19:
+            self.clip[self.ci & 3] = v
+            self.ci += 1
         hooklib.NextModel.nextreg(self, reg, v)
+    ci = 0
 
     def _attr(self, n, k, v):
         if self.nr.get(0x15, 0) & 1 and self.attrs[n][k] != v and self.line() < 192:
@@ -832,11 +842,13 @@ def small_event(patch, mem, R, ns, alt, pc, pics, speed=0):
     f, info = [], collections.Counter()
     follow(ns, mem)
     sp0 = R[12]
-    end = COLOURS_AT if pc == BLACK else pc + 3
+    end = COLOURS_AT if pc == BLACK else pc + 3 + (pc == PAGE)
+    if pc == PAGE:
+        end = PAGE + 4                          # not-address: past the OUT
     so, sp, nm, why, _a, _b = twin(patch, mem, R, ns, alt, lambda r: r[24] == end, speed)
     if why:
         return [why]
-    common(patch, f, so, sp, nm, ns, speed, sp0, (0, 1) if pc == IRQ else (1,) if pc == BLACK else ())
+    common(patch, f, so, sp, nm, ns, speed, sp0, (0, 1) if pc == IRQ else (1,) if pc in (BLACK, PAGE, COLOUR) else ())
     keep(ns, so, sp)
     m = bytes(so.memory)
     on = ns.nr[0x15] & 1
@@ -844,14 +856,14 @@ def small_event(patch, mem, R, ns, alt, pc, pics, speed=0):
     if pc == COLOUR:
         a = R[0]
         want = a & 7 != a >> 3 & 7
-        if bool(on) != want:
+        if bool(ns.state[V_ON]) != want or bool(on) != want and not ns.state[V_FRONT]:
             f.append('sprites on in the dark or off in a lit room')
         if want and len(vis) != ns.state[V_N] and not ns.state[V_PEND]:
             f.append('the room is lit and its figures are not there')
         if want:
             seen_equal(patch, m, ns, pics, table_of(ns), f, info)
             colours_right(m, ns, f)
-    elif pc in (BLACK, PAGE) and (on or vis):
+    elif pc == PAGE and (on or vis):
         f.append('sprites left on')
     elif pc in ICONS:
         if ns.screen[:hwaddr.ATTR - hwaddr.SCREEN] and bytes(so.memory[BUFFER:BUFFER + BUFFER_N]) != bytes(sp.memory[BUFFER:BUFFER + BUFFER_N]):
@@ -859,8 +871,86 @@ def small_event(patch, mem, R, ns, alt, pc, pics, speed=0):
     return f
 
 
-PCS = {NODES, IRQ, PAGE, BLACK, COLOUR} | set(ICONS) | set(INTERIORS)
-NAMES = {NODES: 'box', IRQ: 'interrupt', PAGE: 'page', BLACK: 'black', COLOUR: 'colour', ICONS[0]: 'icon', ICONS[1]: 'icon'}
+# ---- figures and light, line by line of the beam ----------------------------------------------------------------------------
+WIPE = PAGE                             # the text page's clear
+LIGHT_FRAMES = 3                        # not-address: frames watched after a room's colours or a page clear begin to change
+
+
+def _beam(sim, now, tl, nl, line0, look, frames=LIGHT_FRAMES):
+    """Run sim on with the frame interrupts, look(k, line) as the beam comes to each picture line (the k-th since the start)."""
+    R, ops, mem = sim.registers, sim.opcodes, sim.memory
+    t0, k = now(), 1
+    while k < frames * nl:
+        ops[mem[R[24]]]()
+        while now() - t0 >= k * tl:
+            y = (line0 + k) % nl
+            if y < 192:
+                look(k, y)
+            elif y == INT_LINE and R[26]:
+                sim.accept_interrupt(R, mem, 0)
+            k += 1
+
+
+def _cells(attrs, pattern, pics, y, base=None):
+    """The cells (bit 31 the left one) in which the sprites have a pixel on line y."""
+    out = 0
+    for a in attrs:
+        if a[3] & 0x80:
+            x, b = a[0] | (a[2] & 1) << 8, a[1] | (a[4] & 1) << 8
+            x, b = (x - 512 if x > 400 else x) - 32, (b - 512 if b > 400 else b) - 32
+            if b <= y < b + 16:
+                n = (a[3] & 63) << 1 | a[4] >> 6 & 1
+                s = pics.get(bytes(pattern[n * 128:n * 128 + 128]))[y - b]
+                for i in range(16):
+                    if s and s[0] >> 15 - i & 1 and 0 <= x + i < 256:
+                        out |= 1 << 31 - (x + i >> 3)
+    return out
+
+
+def light_event(patch, mem, R, ns, alt, pics, line0=None):
+    """From the place where the colours of a room or a text page's clear begin (BLACK, COLOUR, PAGE) the original and the converted
+    game run on by their own clocks. As the beam comes to each line: a figure's cell the original shows dark (ink = paper, or wiped)
+    must show no sprite; one it shows lit should. -> (cells of figures over the dark, cells of figures missing in the light,
+    figures at all?)"""
+    from .simpool import machine
+    tl, nl = TIMING[patch.is128]
+    line0 = (INT_LINE + R[25] // tl) % nl if line0 is None else line0
+    follow(ns, mem)
+    lit = {}
+
+    def light(m, y):
+        c, a, out = y >> 3, hwaddr.ATTR + (y >> 3) * 32, 0
+        for x in range(32):
+            v = m[a + x]
+            if v & 7 != v >> 3 & 7:
+                if so.registers[24] != WIPE or (so.registers[4] << 8 | so.registers[5]) <= hwaddr.SCREEN + 0x700 + ((c & 24) << 8) + ((c & 7) << 5) + x:
+                    out |= 1 << 31 - x          # a wiped cell: the clear (LDIR, DE) is past the last of its eight lines
+        return out
+    so = machine(_rw(), bytearray(mem), list(R), 'o', copy=True)
+    so.set_tracer(_Ports())
+    _beam(so, lambda: so.registers[25], tl, nl, line0, lambda k, y: lit.__setitem__(k, light(so.memory, y)))
+    ns.nr[7] = 0
+    sp = machine(_rw(), patched_mem(patch, mem, alt, ns), list(R), 'p', copy=True)
+    nm = _Nm(sp, ns, alt, patch, speed=0, t_line=tl, lines=nl, line=line0)
+    goes = R[24] in (BLACK, PAGE)
+    first = [list(a) for a in ns.attrs], bytes(ns.pattern)
+    seen, old = {}, {}
+
+    def look(k, y):
+        clip = getattr(nm, 'clip', (0, 255, 0, 191))
+        seen[k] = y, _cells(ns.attrs, ns.pattern, pics, y) if ns.nr.get(0x15, 0) & 1 and clip[2] <= y <= clip[3] else 0
+        if goes:
+            old[y] = old.get(y) or _cells(*first, pics, y)
+    on = ns.nr.get(0x15, 0) & 1
+    _beam(sp, nm.now, tl, nl, line0, look)
+    last = {y: (old.get(y, 0) if on else 0) if goes else _cells(ns.attrs, ns.pattern, pics, y) if ns.nr.get(0x15, 0) & 1 else 0 for y in range(192)}
+    dark = sum(bin(v & ~lit[k]).count('1') for k, (y, v) in seen.items() if k in lit)
+    miss = sum(bin(last[y] & lit[k] & ~v).count('1') for k, (y, v) in seen.items() if k in lit)
+    return dark, miss, any(last.values())
+
+
+PCS = {NODES, IRQ, PAGE, BLACK, COLOUR, ROW} | set(ICONS) | set(INTERIORS)
+NAMES = {NODES: 'box', IRQ: 'interrupt', PAGE: 'page', BLACK: 'black', COLOUR: 'colour', ROW: 'colour row', ICONS[0]: 'icon', ICONS[1]: 'icon'}
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):
@@ -885,6 +975,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             return
         name = NAMES[pc]
         R = list(sim.registers)
+        if pc == PAGE and (R[2] << 8 | R[3]) != 0x1AFF:       # not-address: the clear's length: LDIR comes round to itself
+            return
         mem = flat64(sim.memory)
         c[name] += 1
         before = None
@@ -909,7 +1001,15 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 c['kept %s' % (rich,)] += 1
                 states.append((name, R, bytes(mem), before, pc))
         else:
+            dark = 0
+            if pc in (BLACK, COLOUR, PAGE):
+                dark, late, any_ = light_event(patch, bytearray(mem), list(R), ns.copy(), alt, pics)
+                c['room colours and wipes with figures, watched line by line'] += any_
+                c['... figure cells over the dark'] += dark
+                c['... with figures one picture late'] += bool(late)
             fl = small_event(patch, mem, R, ns, alt, pc, pics)
+            if dark:
+                fl = fl + [('figures over cells the original shows dark', dark)]
             if before and c['kept ' + name] < collect * (3 if pc == COLOUR else 1):
                 c['kept ' + name] += 1
                 states.append((name, R, bytes(mem), before, pc))
@@ -1065,12 +1165,27 @@ def dark_cases(patch, state):
     for pc in (PAGE, BLACK):
         for speed in hooklib.CLOCKS:
             q, r = ns.copy(), list(R)
-            r[24] = pc
-            if pc == BLACK:
-                r[0] = 0
+            r[24], r[0] = pc, 0
+            m = bytearray(mem)
+            if pc == PAGE:                      # not-address: the registers the page clear sets before it
+                r[2:8] = [0x1A, 0xFF, 0x40, 0x01, 0x40, 0x00]
+                m[hwaddr.SCREEN] = 0
             c['hide cases'] += 1
-            for k in small_event(patch, bytearray(mem), r, q, alt, pc, pics, speed):
+            for k in small_event(patch, m, r, q, alt, pc, pics, speed):
                 c['%s: %s!' % (NAMES[pc], _name(k))] += 1
+    # a room going dark and a page (somebody is killed) out of this room, the beam all over the picture
+    for pc in (PAGE, BLACK):
+        for line in range(0, 311, 45):          # not-address: video lines
+            m, r = bytearray(mem), list(R)
+            r[24], r[0], r[26] = pc, 0, int(pc == BLACK)
+            r[12] -= 2
+            m[r[12]:r[12] + 2] = TURN_WAIT.to_bytes(2, 'little')
+            if pc == PAGE:                      # not-address: the registers the page clear sets before it
+                r[2:8] = [0x1A, 0xFF, 0x40, 0x01, 0x40, 0x00]
+                m[hwaddr.SCREEN] = 0
+            c['light cases'] += 1
+            if light_event(patch, m, r, ns.copy(), alt, pics, line)[0]:
+                c['%s: figures over cells the original shows dark!' % NAMES[pc]] += 1
     for p in KINDS[THINGS][2]:
         for way in (0, 128):
             q, r = ns.copy(), list(R)
@@ -1187,7 +1302,8 @@ def _holes_filled(rows, k=None, outline=True):
 NEGATIVES = ('figure in another kind\'s colour', 'mirrored picture not mirrored', 'scenery in front does not cut the figure', 'figures left in the game\'s pictures',
              'the copier\'s time not given back', 'speed left at 28 MHz', 'R not handed back', 'figures left on when the room turns black',
              'figures left on over a text page', 'figures shown in a dark room', 'the thing in a hand missing on the panel',
-             'new picture sent into one on show', 'diagonal outline pixel', 'gap in a figure filled')
+             'new picture sent into one on show', 'diagonal outline pixel', 'gap in a figure filled',
+             'figures switched before their cells have the light')
 
 
 def negative_patches(patch):
@@ -1202,11 +1318,12 @@ def negative_patches(patch):
             NEGATIVES[4]: lambda: Patch(rom_code=rom(s['pad'], rom_[s['pad'] - ROM_ORG:][:1], b'\xC9')),
             NEGATIVES[5]: lambda: Patch(rom_code=rom(s['e_box'], b'\x32\x11\x00\xED\x92\x07', b'\x32\x11\x00\x00\x00\x00')),
             NEGATIVES[6]: lambda: Patch(rom_code=rom(s['e_box'], b'\xED\x4F', b'\x00\x00')),
-            NEGATIVES[7]: lambda: Patch(leave=('e_black',)), NEGATIVES[8]: lambda: Patch(leave=('e_page',)),
+            NEGATIVES[7]: lambda: Patch(leave=('e_black',)), NEGATIVES[8]: lambda: Patch(leave=('e_wipe',)),
             NEGATIVES[9]: lambda: Patch(rom_code=rom(s['e_colour'], b'\xAD\xE6\x07\x28', b'\xAD\xF6\x07\x28')),
             NEGATIVES[10]: lambda: Patch(leave=('e_icon',)),
             NEGATIVES[11]: lambda: Patch(rom_code=rom(s['make'], b'\x32\x23\x00', b'\x3A\x23\x00', rom(s['update'], b'\x3E\x03\x12', b'\x3E\x00\x12'))),
-            NEGATIVES[12]: lambda: Patch(shape=_diagonal), NEGATIVES[13]: lambda: Patch(shape=_holes_filled)}
+            NEGATIVES[12]: lambda: Patch(shape=_diagonal), NEGATIVES[13]: lambda: Patch(shape=_holes_filled),
+            NEGATIVES[14]: lambda: Patch(rom_code=rom(s['passed'], b'\xBD\x30', b'\xBD\x38'))}
     return [(n, make[n]()) for n in NEGATIVES]
 
 
@@ -1317,6 +1434,8 @@ def auto(a, z80, name, out, say):
                 cc['patterns sent'], cc['most sprites'], cc['most patterns in use'], 'IDENTICAL' if not fails and cc['box'] else 'FAILED %s' % (fails or 'no box reached')))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:300]))
+        say('            figures and light: %d room colours and wipes watched line by line of the beam, %d figure cells over the dark, %d with figures one picture '
+            'late' % (cc['room colours and wipes with figures, watched line by line'], cc['... figure cells over the dark'], cc['... with figures one picture late']))
         say('            box time over the original: mean %d T of %d, least %d, most %d; boxes that cut a figure on the move %d' % (
                 cc['box T over the original: mean'], cc['box T of the original: mean'], cc['box T over the original: least'], cc['box T over the original: most'],
                 cc['figures a box cuts']))
