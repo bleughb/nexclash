@@ -347,6 +347,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Ranarama (48K) (ranarama): `ranarama.nex` ac70ac074091f76c6468fb868f2ee569, `ranarama_sprites.nex` ddeef6e2d21f006f800d857df2a2b23b; verified 2026-12-20
 - Rebelstar - 1 Player (48K) (rebelstar): `rebelstar.nex` 23c8f5ef4425f46b85d28d5a8aca132e, `rebelstar_sprites.nex` f1e2854010e0cfa0d0a35548e06a5b1c, `rebelstar_faster_turns.nex` c1b18dbcf908a6c99a97183569a44281; verified never (machine-played)
 - Rex (128K) (rex): `rex.nex` 41095aa97441cd2a6210c22b09deb9b8, `rex_sprites.nex` 36830e0af73034efad7444c3eb497a8d; verified never (player unconfirmed)
+- Sir Fred (48K) (sir_fred): `sir_fred.nex` 0ad2a267c3caa861cd42d7bc92f55bc0, `sir_fred_sprites.nex` 04974062fbf318276b8599a9aff006f9; verified never
 - Soldier of Fortune (1988, 48K) (soldier_of_fortune_1988_firebird): `soldier_of_fortune_1988_firebird.nex` 8c46594f7479d9051a00cd229b9306f2, `soldier_of_fortune_1988_firebird_sprites.nex` 92db4480d48754f9019802a27fbfdeed; verified 2026-12-20 (machine-played)
 - Spellbound (48K) (spellbound_48k): `spellbound_48k.nex` 500b8f1e997fb38ba4715ca37e195d43, `spellbound_48k_sprites.nex` c0c4022446809afcf0f7b4713adc487d; verified 2026-12-20
 - Strike Force Cobra (48K) (strike_force_cobra): `strike_force_cobra.nex` ca62d91c9b9a85dea78bd716a1260acd, `strike_force_cobra_sprites.nex` f264a7256f4f0966711718c6c0a67760, `strike_force_cobra_sprites_nooutline.nex` f70eb566796951bb1238bea128b7c8d1; verified never
