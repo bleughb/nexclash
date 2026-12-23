@@ -126,13 +126,39 @@ e_step: HOOK step_body
         ld bc,4                 ; not-address: the displaced instruction
         jp SITE_LOCAL_REDRAW_BYTE + 3
 
-; ---- local.wipe.part (JP, 3 bytes): the wipe blackens the colours in three parts of 255 cells; before each: the figures
-; go whose cells are black already. R: as at e_start with one more instruction displaced and one more in the original -----
+; ---- local.wipe.part (JP, 3 bytes): the wipe blackens 765 colour cells in three parts of 255; here in 24 of 32 (the last of
+; 29), and before each the figures go whose cells are black already. A, F and HL are free here (the loop and 0x8EB5 load
+; them). R: read 4 M1s after the site, 1 follows LD R,A (JP). Three parts count as the original's (2 on), the other 21 also
+; give back their own PUSH, LD and the POP, DJNZ before them: 2 - 4 - 1 and -2 - 4 - 1 -----------------------------------
+PARTS   EQU 24          ; not-address: parts of the wipe
 e_part: HOOK part_body
-        R_BACK 0x7A             ; not-address: -6 mod 128
+        pop hl                  ; H = the R read at the hook's start
         pop af
-        push bc                 ; the displaced instructions
-        ld b,255                ; not-address: its operand
+        ld a,d
+        cp high 0x5800          ; not-address: the first colour cell: a wipe begins
+        jr nz,.on
+        ld a,e
+        or a
+        jr nz,.on
+        ld b,PARTS
+.on:    ld a,b
+        cp PARTS - 2
+        ld l,0x7D               ; not-address: -3 mod 128
+        jr nc,.own
+        ld l,0x79               ; not-address: -7 mod 128
+.own:   push bc
+        ld b,32                 ; not-address: cells of a part
+        dec a
+        jr nz,.len
+        ld b,29                 ; not-address: of the last one
+.len:   ld a,h
+        add a,l
+        and 0x7F
+        ld l,a
+        ld a,h
+        and 0x80
+        or l
+        ld r,a
         jp SITE_LOCAL_WIPE_PART + 3
 
 ; ---- local.wipe.done (JP, 3 bytes): all colours black: the figures left go, none is on show any more. Eight times a wipe,
@@ -335,51 +361,62 @@ neg_arm: ld hl,(v_sp)
         ld (SITE_LOCAL_REDRAW_BYTE + 1),hl
         ret
 
-; IX = library sprite, B = its hardware sprites -> A = the group of 8 cells its middle is in, E = its sprite y; A = 255: none.
-; Keeps HL not
+; IX = library sprite, B = its hardware sprites -> A = the group of 8 cells its middle is in, E = its sprite y; A = 255: none,
+; or nothing of it inside the window (pixels 8-247, 0-159). Loses B, C, D, HL
 where:  ld a,(ix+S_COL)
-        inc a                   ; column 254 is -2: nothing of it is inside the window
-        cp COLS_ON+1
-        jr nc,nowhere
         ld c,a
+        inc a
+        cp COLS_ON              ; column 31 is past the window, 255 is -1
+        jr nc,nowhere
         ld a,(ix+S_ROW)
-        add a,2
+        ld d,a
+        add a,2                 ; rows 254 and 255 are -2 and -1
         cp ROWS_ON+2
         jr nc,nowhere
-        ld d,a
-        call graphic
+        dec b
+        jr z,.shot              ; a shot is one cell: its middle is its own; else one down, one right
+        inc c
+        inc d
+.shot:  inc d
+        ld a,c                  ; 0: only its last pixels can be inside, not with a pixel offset of 0
+        or a
+        jp m,nowhere
+        jr nz,.cin
+        ld a,(ix+S_X)
+        or a
+        jr z,nowhere
+.cin:   ld a,d
+        or a
+        jp m,nowhere
+        jr nz,.rin
+        ld a,(ix+S_Y)
+        or a
+        jr z,nowhere
+.rin:   call graphic
         cp NONE
         jr z,nowhere
-        ld a,d
-        sub 2
+        ld a,(ix+S_ROW)
         add a,a
         add a,a
         add a,a
         add a,(ix+S_Y)
         add a,OFFS
         ld e,a
-        dec b
-        jr z,.shot              ; one cell: its own; else one down, one right
-        inc c
-        inc d
-.shot:  ld a,d
-        sub 2
-        jr nc,.r
+        ld a,d                  ; the middle's row + 1
+        dec a
+        jp p,.r
         xor a
 .r:     add a,a
         add a,a
         ld d,a
-        ld a,c                  ; column + 1
-        dec a
-        jp p,.c
-        xor a
-.c:     rrca
+        ld a,c
+        rrca
         rrca
         rrca
         and 7
 neg_due: add a,d
         ret
-nowhere:  ld a,255                ; not-address: none
+nowhere: ld a,255               ; not-address: none
         ret
 
 step_body:
@@ -572,32 +609,22 @@ off:    ld a,c
         ret
 
 ; IX = library sprite, C = first hardware sprite, B = how many (4, or 1 for a shot). Carry: not set, the beam is on it
-figure: ld a,(ix+S_ROW)
-        add a,2                 ; rows and columns 254 and 255 are -2 and -1: a figure coming in over the edge
-        cp ROWS_ON+2
-        jr nc,off
-        ld a,(ix+S_COL)
-        inc a                   ; column 254: nothing of it is inside the window
-        cp COLS_ON+1
-        jr nc,off
-        call graphic
-        cp NONE
+figure: push bc
+        call where
+        pop bc
+        inc a
         jr z,off
-        ld d,a
+        ld d,e                  ; D = its sprite y
+        call graphic
         bit 0,e
         jr nz,.f1
-        inc d                   ; D = frame 0-16
-.f1:    ld a,16                 ; not-address: the second half of the table
+        inc a                   ; A = frame 0-16
+.f1:    ld e,d
+        ld d,a
+        ld a,16                 ; not-address: the second half of the table
         add hl,a
         push bc
         ld b,(hl)               ; B = palette offset << 4 (the figure type)
-        ld a,(ix+S_ROW)
-        add a,a
-        add a,a
-        add a,a
-        add a,(ix+S_Y)
-        add a,OFFS
-        ld e,a                  ; E = y
         push bc
         call beam
         pop bc

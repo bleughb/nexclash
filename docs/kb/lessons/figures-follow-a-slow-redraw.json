@@ -6,7 +6,7 @@
  "evidence": [
   {
    "game": "games/zombie_calavera_prologue.md",
-   "text": "A new room takes four or five frames; the build had passed B2 twice with the old figures on it. With a step before each group of 8 cells no figure goes or comes early in 187 rooms, two rows late at most.",
+   "text": "A new room takes four or five frames; the build had passed B2 twice with the old figures on it. With a step before each group of 8 cells no figure goes or comes early in 187 rooms, 0.2 frames late at most.",
    "shown_on": "simulator",
    "quote": "sprites set after the finished redraw passed every check and B2 twice"
   }

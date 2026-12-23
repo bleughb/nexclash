@@ -32,7 +32,7 @@ T = sitetable.load(NAME)
 S = T.site
 SHOWN = {S('local.loop.shown'): ('local.loop.shown', 'e_loop'), S('local.room.shown'): ('local.room.shown', 'e_room'),
          S('local.text.shown'): ('local.text.shown', 'e_text')}
-WIPE_PART, WIPE_DONE, PICTURE = S('local.wipe.part'), S('local.wipe.done'), S('local.picture')
+WIPE, WIPE_PART, WIPE_DONE, PICTURE = S('local.wipe'), S('local.wipe.part'), S('local.wipe.done'), S('local.picture')
 REDRAW, GROUP = S('local.redraw'), S('local.redraw.byte')     # the redraw's start; before each marked group of 8 cells
 CHANGED = S('local.changed')                         # its map of changed cells
 HIDES = (WIPE_PART + 3, WIPE_DONE + 3, PICTURE + 3)
@@ -44,7 +44,7 @@ PLAYER, ENEMIES, SHOTS = S('local.player.sprite'), S('local.enemy.sprites'), S('
 ROM_ORG = 0x386E                                     # not-address: the alt ROM image's free area
 ALT_PAGE, PAT_BANK = 24, 13                          # not-address: Next page of the hooks, bank of the patterns
 PAGE_ORG, STATE = 0x1000, 0x1F00                     # not-address: page 27 in memory slot 0: the hooks' work, their state
-COME_LATE = 8                                        # not-address: groups of 8 cells a figure may be late: two rows, the beam wait
+LATE = 34944                                         # not-address: T a figure may be late: half a frame (a step every 8 cells, the beam wait)
 BLOCK, SHOT_LEN, ROWS = 144, 64, 16                  # not-address: a block of two frames; the shot; a figure's rows
 COL_STEP = 48                                        # not-address: 24 rows of two frames
 EXPLOSION = GFX + 8 * BLOCK                          # not-address: the ninth block, kept
@@ -67,7 +67,8 @@ CLIP = (8, 0, 247, 159)                              # not-address: the library'
 CMP = hooklib.CMP_R                                  # every register, R included
 NCODE = 7                                            # not-address: code sites, before the blanked ranges in Patch.sites
 DEAD = 44                                            # not-address: dead stack below SP at the compare point (the game's own lowest SP)
-INTERIORS = tuple(a + k for a in (*SHOWN, GROUP, *(j[0] for j in JUMPS)) for k in (1, 2))
+INTERIORS = tuple(a + k for a in (*SHOWN, GROUP, *(j[0] for j in JUMPS)) for k in (1, 2)
+                  if (a, k) != (WIPE_PART, 1))           # an instruction of its own there, the redraw never jumps to it
 VIS_METHOD = ('every attribute byte of the build against the original after every redraw; the cells the sprites\' figure pixels '
               'show in')
 VIS_ZERO = 'the library ORs the figures into the cells and leaves each cell its background tile\'s colour, in the original too'
@@ -368,7 +369,7 @@ class Model(hooklib.NextModel):
             if a[3] & 0x80 and n % NSPR in FIRSTS:
                 f, x, y = (a[3] & 63) >> 1, a[0] + (a[2] & 1) * 256 - 31, a[1] - 31
                 w = frame_size(f)
-                if x + w > CLIP[0] and y + w > CLIP[1]:
+                if x + w > CLIP[0] and y + w > CLIP[1] and x <= CLIP[2]:
                     out.append((x, y, f, a[2] >> 4))
         return out
 
@@ -595,11 +596,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 h.room = sum(bin(v).count('1') for v in h.mem[CHANGED:CHANGED + 96]) > 400      # not-address: most of 600 cells
                 c['rooms rebuilt'] += h.room and h.marks is not None
             elif h.marks is not None:
-                h.marks.append(((h.R[2] << 8 | h.R[3]) - CHANGED, tw.nx.shown_figures()))
+                h.marks.append(((h.R[2] << 8 | h.R[3]) - CHANGED, tw.nx.shown_figures(), tw.nx.now()))
 
         def rebuild(h, after):
             """A redraw that changes who is on show, group by group: a figure of the old picture goes when the original has drawn
-            over it, one of the new picture comes with the original's, two rows of cells late at most, never early."""
+            over it, one of the new picture comes with the original's, half a frame late at most, never early."""
             old, new = set(h.before_), set(after)
             gone, come = old - new, new - old
             if not h.room:                                       # a figure that only moved is set after the redraw
@@ -609,15 +610,19 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 for f in figs:
                     c['figures that %s while the picture is drawn' % ('go' if there else 'come')] += 1
                     lo, hi = groups(f)
-                    for k, on in h.marks:
+                    passed = None
+                    for k, on, t in h.marks:
                         if k <= lo and (f in on) != there:
                             h.fail('a figure %s before the redraw reaches it' % kind, (f, k, lo))
                             break
-                        if k > hi + COME_LATE and (f in on) == there:
-                            h.fail('a figure %s after the redraw has passed it' % kind, (f, k, hi))
-                            break
-                    late = [k - hi for k, on in h.marks if k > hi and (f in on) == there]
-                    c['most groups late (report)'] = max([c['most groups late (report)']] + late)
+                        if k > hi and (f in on) == there:
+                            passed = t if passed is None else passed
+                            h.late(t - passed, 'a figure %s after the redraw has passed it' % kind, (f, k, hi))
+
+        def late(h, t, what, info):
+            c['latest T (report)'] = max(c['latest T (report)'], int(t))
+            if t > LATE:
+                h.fail(what, info)
 
         def step(h, pc):
             tw, nx = h.tw, h.tw.nx
@@ -642,7 +647,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 h.fail('the build is at another point', (hex(pc), hex(got or 0)))
                 h.dead = True                             # no step after this can be compared
                 return
-            for k in _state_diff(h.mem, h.R, tw.mem, tw.R, blank)[:3]:
+            for k in _state_diff(h.mem, h.R, tw.mem, tw.R, blank)[:3] if pc != WIPE_PART + 3 else ():     # its parts are the build's own
                 h.fail(k.split(':')[0].split(' ')[0] + ' differs', (k,))
             if nx.feed or nx.short:
                 h.fail('port reads differ', (len(nx.feed), nx.short))
@@ -678,12 +683,15 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                     return
                 done = ((h.R[4] << 8 | h.R[5]) - hwaddr.ATTR) >> 3
                 if not done:
-                    h.wiped = nx.shown_figures()
+                    h.wiped, h.passed = nx.shown_figures(), {}
+                on = nx.shown_figures()
                 for f in h.wiped:
                     lo, hi = groups(f)
                     c['figures held to the wipe'] += 1
-                    if (done <= lo) != (f in nx.shown_figures()) and not lo < done <= hi:
-                        h.fail('a figure goes before or after the wipe blackens it', (f, done, lo, hi))
+                    if done <= lo and f not in on:
+                        h.fail('a figure goes before the wipe blackens it', (f, done, lo))
+                    elif done > hi and f in on:
+                        h.late(nx.now() - h.passed.setdefault(f, nx.now()), 'a figure goes after the wipe has blackened it', (f, done, hi))
 
     c['frames'] = play_rzx(rzx_path, H(), stop=stop)
     return (c, dict(ex), states) if collect else (c, dict(ex))
@@ -716,7 +724,7 @@ def _hook(patch, mem, regs, entry, speed, line, slots=(), frozen=None):
     R[12], R[24] = sp, entry
     before = list(R)
     n, t0 = 0, nx.now()
-    ends = (0, REDRAW + 3, *HIDES)
+    ends = (0, REDRAW + 3, *HIDES) if entry != WIPE else (0, WIPE_DONE + 3)
     while R[24] not in ends and n < 400000:              # not-address: instruction bound
         tw.sim.opcodes[m[R[24]]]()
         n += 1
@@ -846,6 +854,28 @@ def look_tests(start, looks=None):
     return c
 
 
+def wipe_tests(patch, states):
+    """The whole blackening of the wipe with every sprite shown, beam lines all over the picture: at its end registers with R
+    and the colours as the original's own run, no sprite left."""
+    c = collections.Counter()
+    old = copy.copy(patch)
+    old.sites, old.blank = [(a, o, o) for a, o, _n in patch.sites[:NCODE]] + patch.sites[NCODE:], False
+    for regs, mem in states[:2]:
+        rec = [mem[p] | mem[p + 1] << 8 for p, _s, _k in SLOTS]
+        slots = [(r, frame_addr(SHOT if k == 1 else 0), 2 + 2 * i, 3 + 3 * i, 1, 1) for i, (r, (_p, _s, k)) in enumerate(zip(rec, SLOTS))]
+        for line in range(0, 312, 39):
+            nx, _b, a, done, t, m = _enter(patch, list(mem), list(regs), WIPE, 0, line, slots, None, shown=True)
+            got = list(a), m[hwaddr.ATTR:hwaddr.ATTR + 768], nx.visible(), nx.torn      # not-address: the colour cells
+            _nx, _b, a, done2, t2, m = _enter(old, list(mem), list(regs), WIPE, 0, line, (), None)
+            why = 'did not get there' if not done or not done2 else 'registers' if [got[0][i] for i in CMP] != [a[i] for i in CMP] else \
+                'colours' if got[1] != m[hwaddr.ATTR:hwaddr.ATTR + 768] else 'sprites left' if got[2] else \
+                'beam on a figure' if got[3] else ''             # not-address: the colour cells
+            c['wipe' + (' FAIL!' if why else ' ok')] += 1
+            if why:
+                c['  wipe: %s' % why] += 1
+    return c
+
+
 def _enter(patch, mem, regs, entry, speed, line, slots, frozen, shown=False):
     if shown:
         for e in ('e_start', 'e_loop'):
@@ -940,6 +970,7 @@ def auto(a, z80, name, out, say):
             fails['no figure compared: nothing verified'] = 1
         u = unit_tests(patch, states, start=start)
         u.update(look_tests(start))
+        u.update(wipe_tests(patch, states))
         if not states or not u:
             fails['no unit case ran'] = 1
         if u['looks ok'] != len(LOOKS):
@@ -949,6 +980,7 @@ def auto(a, z80, name, out, say):
         for nm, q in negative_patches(patch):
             hit = any(k.endswith('FAIL!') for k in unit_tests(q, states, neg=False)) or \
                 any(k.endswith('FAIL!') for k in look_tests(start, [('black', q)]))
+            hit = hit or any(k.endswith('FAIL!') for k in wipe_tests(q, states))
             if not hit:
                 hit = any(k.endswith('!') for k in verify(q, r, stop=min(quick or NEG_FRAMES, NEG_FRAMES))[0])
             caught[nm] = hit
@@ -971,8 +1003,8 @@ def auto(a, z80, name, out, say):
             os.path.basename(str(r)), c['frames'], c['redraws'], c['figure pixels compared'], c['wipes'] // 8, c['pictures'], c['rooms rebuilt'],
             ', '.join('%s %d' % (t[0], c['redraws showing %s' % t[0]]) for t in TYPES), 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         n = max(c['redraws'], 1)
-        say('Rebuild   : %d figures go and %d come while the picture is drawn, none early, at most %d groups of 8 cells late' % (
-            c['figures that go while the picture is drawn'], c['figures that come while the picture is drawn'], c['most groups late (report)']))
+        say('Rebuild   : %d figures go and %d come while the picture is drawn, none early, at most %d T late' % (
+            c['figures that go while the picture is drawn'], c['figures that come while the picture is drawn'], c['latest T (report)']))
         if c['black figure pixels']:
             say('Look      : %d figure pixels shown black; %d of them (%.3f %%) lie in cells whose ink is not black, where the original '
                 'shows the figure in the scenery\'s colour' % (c['black figure pixels'], c['of them in another ink in the original (report)'],

@@ -59,15 +59,15 @@
   },
   "sprites": {
    "file": "zombie_calavera_prologue_sprites.nex",
-   "md5": "9e8d6620a02f1a814910c6c8948f7167"
+   "md5": "30852201c33958cb7fda0be6f09c55ea"
   },
   "coloured": {
    "file": "zombie_calavera_prologue_coloured.nex",
-   "md5": "d273ddb178081a264a111c822e18291c"
+   "md5": "a371bfebfe4dcffa3e2e4c08426f9f91"
   },
   "coloured_noedges": {
    "file": "zombie_calavera_prologue_nooutline.nex",
-   "md5": "1dcfbc4108cf2093dfd48d82fd561013"
+   "md5": "adfb0cde568de918dcf9053c57cef5cc"
   }
  },
  "repro": [],
@@ -110,11 +110,11 @@
   "next_experiment": "hardware: figures whole while moving, none left on the ending picture"
  },
  "built_from": {
-  "sources": "32d3d25c4c3f8361",
+  "sources": "344dd8df5d0f347a",
   "outputs": {
-   "sprites": "9e8d6620a02f1a814910c6c8948f7167",
-   "coloured": "d273ddb178081a264a111c822e18291c",
-   "coloured_noedges": "1dcfbc4108cf2093dfd48d82fd561013"
+   "sprites": "30852201c33958cb7fda0be6f09c55ea",
+   "coloured": "a371bfebfe4dcffa3e2e4c08426f9f91",
+   "coloured_noedges": "adfb0cde568de918dcf9053c57cef5cc"
   }
  },
  "results": [
@@ -124,7 +124,7 @@
    "scope": "the recording",
    "evidence": "games/zombie_calavera_prologue.md#build-b1",
    "status": "pass",
-   "build": "9e8d6620"
+   "build": "30852201"
   }
  ],
  "mark": {
