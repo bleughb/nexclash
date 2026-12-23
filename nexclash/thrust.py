@@ -50,7 +50,7 @@ DOTS = [S('local.shot.pictures') + 96 * r + (96 if r > 2 else 0) + (96 if r > 5 
         for k in (0, 1, 2, 4, 5, 6, 8, 9)]           # the 64 pictures of the ship's shot, end marks between them
 KINDS = ('ship', 'pod', 'shield', 'own shot', 'enemy shot')      # palette offset = place
 BODY = dict(zip(KINDS, (0xB6, 0xFC, 0x1F, 0xFF, 0xE0)))          # RRRGGGBB: dark white, bright yellow, cyan, white, red
-FIGURES = tuple(['SHIP%d' % a for a in range(ANGLES)] + ['POD', 'SHIELD', 'SHOT', 'ENEMY'])
+FIGURES = tuple(['SHIP%d' % a for a in range(ANGLES)] + ['POD', 'SHIELD', 'SHOT', 'ENEMY', 'ABOVE', 'BELOW'])
 LINE, INSIDE, EDGE = 1, 2, 3                         # not-address: palette entries
 CMP = hooklib.CMP_R                                  # every register, R included
 DEAD = 48                                            # not-address: dead stack under SP that the hooks use
@@ -119,6 +119,8 @@ def shape(peek, name):
         return {(x, y - 9) for x, y in strokes(peek, RING)}
     if name in ('SHOT', 'ENEMY'):
         return {(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)}
+    if name in ('ABOVE', 'BELOW'):                   # an enemy shot over the edge of the play area: the arm still on it
+        return {(0, -1 if name == 'ABOVE' else 1)}
     p = _word(peek, SHIPS + 2 * int(name[4:]))
     dy = -peek(p + 1) if peek(p) == 1 else peek(p + 1)
     dx = peek(p + 3) if peek(p + 2) == 1 else -peek(p + 3)
@@ -152,11 +154,11 @@ def picture(peek, name, outline=True):
 
 def grid(name):
     """-> (size, the middle's place in the picture, patterns)."""
-    return {'SHOT': (16, 2, 1), 'ENEMY': (16, 2, 1)}.get(name, (32, 16, 4))
+    return dict.fromkeys(('SHOT', 'ENEMY', 'ABOVE', 'BELOW'), (16, 2, 1)).get(name, (32, 16, 4))
 
 
 def patterns(peek, outline=True, cmap=None):
-    """106 4-bit patterns of 128 bytes: four a figure (top left, top right, bottom left, bottom right), one a shot."""
+    """108 4-bit patterns of 128 bytes: four a figure (top left, top right, bottom left, bottom right), one a shot."""
     ent = rc.entries(cmap or {})
     data = bytearray()
     for name in FIGURES:
@@ -676,9 +678,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                     regs[0] = tw.R[0]
             for b in same(tw, mem, {}, regs)[:3]:
                 h.fail('after %s: %s' % (n, b.split(' is ')[0]), (b,))
-            if at in (OWN, FOE):                     # that shot's sprite is where the game has it
+            if at in (OWN, FOE) and h.seen:          # that shot's sprite is where the game has it
                 r = h.R[8] << 8 | h.R[9] if at == FOE else _word(h.mem.__getitem__, OWNREC)
-                want = [(x, y) for k, _n, x, y, q in shot_places(h.mem) if h.seen and q == r and lit(h.mem, x, y)]
+                want = [(x, y) for k, _n, x, y, q in shot_places(h.mem) if q == r and lit(h.mem, x, y)]
                 n = 12 + (r - ENEMY) // 18 if at == FOE else 45 + (r - SHOTS) // 14              # not-address: sprite numbers
                 a = tw.nx.attrs[n]
                 got = [(a[0] + 256 * (a[2] & 1) - 30, a[1] - 30)] if a[3] & 0x80 else []        # not-address: 9 bits

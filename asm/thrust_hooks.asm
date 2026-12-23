@@ -32,6 +32,8 @@ P_POD   EQU 96          ; not-address: pattern numbers (4-bit, 128 bytes each); 
 P_RING  EQU 100         ; not-address
 P_OWN   EQU 104         ; not-address
 P_CROSS EQU 105         ; not-address
+P_ABOVE EQU 106         ; not-address: only the arm above the middle: an enemy shot just under the play area
+P_BELOW EQU 107         ; not-address: only the arm below: one just over it
 C_SHIP  EQU 0x00        ; not-address: palette offsets << 4
 C_POD   EQU 0x10        ; not-address
 C_RING  EQU 0x20        ; not-address
@@ -198,11 +200,13 @@ h_enemied: ENTER
         call number
         ld a,(V_SEEN)
         or a
-        push af
-        call nz,enemy
-        pop af
+        jr z,.away
+        call enemy
+        jr .set
+.away:  ld a,(ix+4)             ; outside the play area the game erases nothing: an arm left on the edge stays, and its sprite
+        or a
         call z,none
-        call speed_out
+.set:   call speed_out
         LEAVE 0x75              ; not-address: - 6 - 5
 h_pod:  ENTER                   ; two routines, erase and draw; h_podded is behind both
         ld a,(SITE_LOCAL_POD_HELD)
@@ -816,6 +820,12 @@ ended_one: ld c,a
         jr next
 shots_one: call is_shown
         jr z,next
+        dec a
+        jr z,.whole
+        call slot               ; an arm on the edge: it goes, or stays behind as the land's
+        call none
+        jr next
+.whole:
         push hl
         call slot
         pop hl
@@ -930,7 +940,9 @@ middle: ld l,(ix+6)             ; the picture: a cross of 3 x 3 somewhere in one
         ret
 
 ; one small sprite: B, C = its middle, D, E as quad. AF, BC, HL lost
-single: ld hl,(V_DX)            ; not 0 only while the land has moved and the records have not
+single: ld a,1
+        ld (V_EDGE),a
+        ld hl,(V_DX)            ; not 0 only while the land has moved and the records have not
         ld a,h
         or l
         jr z,.there
@@ -940,33 +952,88 @@ single: ld hl,(V_DX)            ; not 0 only while the land has moved and the re
         sbc a,a
         xor l
         rla
-        jp c,none               ; past the left or right edge
+        jr c,.side
         ld a,h
         add a,c
         ld c,a
         cp GO_LO
+        jr z,.under
         jp nc,none
-        cp 24                   ; not-address: the play area's first line
+        cp 23                   ; not-address: the line over the play area
+        jr z,.over
         jp c,none
 .there: ld h,c
         ld l,b
-        call lit
+.ask:   call lit
         jp z,none
-        push de
-        call is_shown
-        ld a,1
-        ld (de),a
-        pop de
-        ld h,30                 ; border 32, less the picture's 2 pixels left of its middle
+        ld a,(V_EDGE)
+        call .mark
         ld a,b
-        add a,h
+        add a,30                ; border 32, less the picture's 2 pixels left of its middle
         SPR
         ld l,0
         rl l
-        ld a,c
-        add a,h
+.down:  ld a,c
+        add a,30
         SPR
         jp rest
+; the land took an enemy shot's middle over an edge and left one arm on the last line (the ship's shots end at their cell)
+.under: ld h,c
+        dec h
+        ld a,P_ABOVE
+        jr .arm
+.over:  ld h,c
+        inc h
+        ld a,P_BELOW
+.arm:   ld l,a
+        ld a,2
+        ld (V_EDGE),a
+        ld a,d
+        cp P_CROSS
+        jp nz,none
+        ld d,l
+        ld l,b
+        jr .ask
+; past the left edge (the middle at -1) or the right (at 256)
+.side:  ld a,d
+        cp P_CROSS
+        jp nz,none
+        ld a,h
+        add a,c
+        ld c,a
+        ld a,b
+        inc a
+        jr z,.left
+        dec a
+        jp nz,none
+        ld l,255
+        ld h,c
+        call lit
+        jp z,none
+        ld a,2
+        call .mark
+        ld a,30                 ; 256 + 30
+        SPR
+        ld l,1
+        jr .down
+.left:  ld l,a
+        ld h,c
+        call lit
+        jp z,none
+        ld a,2
+        call .mark
+        ld a,29                 ; - 1 + 30
+        SPR
+        ld l,0
+        jr .down
+; V_SHOWN of this sprite = A: 1 the whole shot, 2 an arm on the edge
+.mark:  push de
+        push af
+        call is_shown
+        pop af
+        ld (de),a
+        pop de
+        ret
 
 ; the four parts: added to the middle for the sprite's place (border 32, less 16), and the point whose cell is asked
 original: db 0                  ; the option `Original see-through` has 1 here: no sprite is shown, the game's own lines stand
@@ -985,6 +1052,7 @@ V_PODY  EQU 0x3F10              ; not-address: the pod's middle line at its last
 V_ON    EQU 0x3F11              ; not-address: h_pod has begun
 V_SEEN  EQU 0x3F14              ; not-address: the enemy shot in work was in the play area before its move
 V_SLOT  EQU 0x3F15              ; not-address: the sprite being written
+V_EDGE  EQU 0x3F19              ; not-address: what V_SHOWN gets: 1, or 2 for an arm on the edge
 V_DO    EQU 0x3F16              ; not-address: JP to what `walk` does with each record
 V_SHOWN EQU 0x3E00              ; not-address: a byte a sprite number: the shot is shown
 V_RET   EQU 0x3F12              ; not-address: the wipe's caller
@@ -1006,7 +1074,7 @@ setup:  nextreg 0x15,0          ; sprites off while they are set up
         ld a,32
         call up
         nextreg 0x53,PATPAGE+1
-        ld a,21
+        ld a,22
         call up
         nextreg 0x53,11         ; the game's own page back
         nextreg 0x43,0x20       ; sprite palette 1 for writes, auto-increment off
