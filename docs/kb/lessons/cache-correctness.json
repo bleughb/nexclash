@@ -26,6 +26,12 @@
    "text": "A pattern cache keyed by the record's image address passed quick 2000 and failed quick 20000 at frame 5,944: the game rewrites figure images in place, so the address held new bytes; a 128-byte copy per record compared on every hit fixed it.",
    "quote": "the game rewrites images in place (frame 5,944: same address, new bytes)",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/terramex.md",
+   "text": "The cache was keyed by graphic number, but the character choice copies another set over graphics 0-63: a second game with another character could show the first one's images. The leave-play hook now empties the keys; the build without that is caught.",
+   "quote": "The leave-play hook empties the cache",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
