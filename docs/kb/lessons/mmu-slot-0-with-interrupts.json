@@ -21,7 +21,7 @@
   },
   {
    "game": "games/navy_moves.md",
-   "text": "IM 2 game whose handler (in RAM) reads the ROM at 0x0400-0x04FF only, for a noise: the hook page at slot 0 carries those 256 ROM bytes, so interrupts stay on in every hook (own stack in the page, map and unmap from stubs in free game RAM). An interrupt at some 300 places of the copy hook, four copies, four speeds: nothing differs. First log every read below 0x4000 with its program counter.",
+   "text": "IM 2 handler in RAM that reads the ROM at 0x0400-0x04FF only, for a noise: the hook page at slot 0 carries those bytes, so interrupts stay on in every hook (own stack in the page, mapped and unmapped by stubs in free game RAM). First log every read below 0x4000 with its program counter.",
    "shown_on": "simulator"
   }
  ],

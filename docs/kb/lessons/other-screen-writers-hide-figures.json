@@ -22,8 +22,8 @@
   },
   {
    "game": "games/navy_moves.md",
-   "text": "Sprites change with the game's window copy; the page between two zones wipes the window on the screen without one, and the sprites stood on it. A replay that compares at copies passes over it: look too whenever no copy comes for longer than a pass (are the sprites' lines still ink on the original's screen?).",
-   "shown_on": "emulator"
+   "text": "Sprites change with the window copy; the page between two zones wipes the window on the screen without one, and the sprites stood on it. A replay that compares at copies passes over it: look too whenever no copy comes for longer than a pass.",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",
