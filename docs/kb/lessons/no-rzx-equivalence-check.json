@@ -8,6 +8,12 @@
    "text": "Patched menu versus original menu loading each event from tape, same keys: after 900 frames 0x4000-0xFFFF agree outside the hook, its variables, the system variables 0x5C00-0x5C7F and the stack 0x5F80-0x5FFF; I, IM, IFF agree; a negative control (pages shifted by one) fails all 6 data cases.",
    "quote": "original menu (loads answered at ROM 0x0562 from the tape) run from the snapshot with the same keys; after 900 frames 0x4000-0xFFFF agree",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/la_corona_encantada.md",
+   "text": "The recording carried two pokes, so the release state's own code could not be replayed: both whole games ran side by side with the same keys, all memory compared at every main-loop pass outside the hooks, the figures' boxes and the coin. It proved the pace too.",
+   "quote": "running both whole games side by side in the simulator with the same keys",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",
