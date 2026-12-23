@@ -1,0 +1,198 @@
+{
+ "name": "laser_squad",
+ "game": "Laser Squad (128K)",
+ "doc": "laser_squad.md",
+ "engine": "laser_squad",
+ "reference": "laser_squad",
+ "inputs": {
+  "snapshot": {
+   "name": "laser_squad.z80",
+   "md5": "02c7dc2326bc66ff3400516b5fa35971",
+   "path": "laser_squad/laser_squad.z80",
+   "note": "the start state: the publisher's tape loaded on a 128K, scenario 2 (Moonbase Assault) chosen, at the controls menu"
+  },
+  "recordings": [
+   {
+    "name": "laser_squad.rzx",
+    "md5": "f3d581da7862b6bce84ab0cd39fe5552",
+    "path": "laser_squad/laser_squad.rzx",
+    "role": "verify: a person's play of scenario 2, 49,400 frames (its start state is the original's memory, see the notes): armour and equipment menus, deployment, turns with moves, fire and the computer side"
+   }
+  ]
+ },
+ "modules": [
+  "laser_squad"
+ ],
+ "own_modules": [
+  "laser_squad"
+ ],
+ "data": [
+  "asm/laser_squad_hooks.asm",
+  "docs/profiles/laser_squad.json",
+  "docs/sites/laser_squad.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "laser_squad.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: the person's recording replayed on the 128K original with registers (R included), RAM and ports at every hook run; the sprite layer against the tile-drawer model; what a person sees in every shown sprite's place against the original's picture with the first side in its one colour, after each view redraw; the option Dark white squad; unit cases for paths the recording misses; negative builds"
+ },
+ "outputs": {
+  "plain": {
+   "file": "laser_squad.nex",
+   "md5": "2f89a74dcfd982c2e191e4f07614e7e7"
+  },
+  "sprites": {
+   "file": "laser_squad_sprites.nex",
+   "md5": "6a2b5231dbd7dff73184569e698c65d9"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Laser Squad (128K)",
+  "engine_col": "laser_squad (laser_squad.md)",
+  "build": "laser_squad_sprites.nex (soldiers, droids and aliens as sprites over their own tiles, the first side yellow in every state; view redraws at 28 MHz padded to the original's time)",
+  "software": "Verified against the person's recording and unit cases",
+  "hardware": "Not tested.",
+  "next": "A hardware round; all seven scenarios in one build; the NXC option Faster computer turns."
+ },
+ "checks": [
+  "asm2profile:laser_squad"
+ ],
+ "techniques": [
+  {
+   "application": "laser_squad.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original would (the random numbers read R)",
+   "phases": []
+  },
+  {
+   "application": "laser_squad.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the four view redraws run at 28 MHz and wait on the video line for the original's time",
+   "phases": []
+  },
+  {
+   "application": "laser_squad.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the redraws, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/laser_squad.md"
+   ],
+   "coverage": "the recording's verify window",
+   "result": "hooks add about 510 T a frame (0.72%) outside the padded redraws; the redraws and the sparks take the original's contended time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/laser_squad.md"
+   ],
+   "coverage": "every caller of the tile drawer, the printers and the clear",
+   "result": "the screen bytes stay the original's"
+  },
+  "decision": "sprites over the unchanged tiles",
+  "next_experiment": "hardware: the figures show, view prints and the clear hide them"
+ },
+ "built_from": {
+  "sources": "d8710d5bb3dfda7c",
+  "outputs": {
+   "sprites": "6a2b5231dbd7dff73184569e698c65d9"
+  }
+ },
+ "results": [
+  {
+   "application": "laser_squad.r",
+   "check": "the sprite layer against the tile-drawer model at every tile, print, spark, clear and redraw; the seen picture after every redraw; registers, R and memory at every hook",
+   "scope": "the person's recording and the unit cases",
+   "evidence": "games/laser_squad.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "6a2b5231"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "6a2b5231dbd7dff73184569e698c65d9",
+   "date": "2026-12-23",
+   "not_met": {
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`",
+    "outline-default-on": "no `No figure outlines` option"
+   },
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "sprite-colours-fixed": "look item f: 2 figure(s) only crossed cells whose ink is their colour (first at frame 6168 (120, 88)): one read from the cell would look the same",
+    "player-colour": "8 of 20 figures shown have it (ink 6, bright 1, chosen for this game), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (20 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "2 figure(s) only crossed cells whose ink is their colour (first at frame 6168 (120, 88)): one read from the cell would look the same",
+    "h": "no figure of the original could be told from its scenery at any moment (20 figure(s), the build keeps them on its own screen too, or the moments are out of step"
+   },
+   "pace": 0.981,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "f0e2fa60162d496ea873d4168b4f8f6e",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "6a2b5231dbd7dff73184569e698c65d9",
+    "note": "rebuilt under the same version number",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
