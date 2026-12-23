@@ -267,7 +267,8 @@ def decode(m, a, rows=None, w=None, data=None):
 def solid(ink, clear, through, width, outline=True):
     """{(x, y): 1 the drawing / 2 the light inside the body / 3 outline}. The game's own mask clears a surround of paper round every
     part; what of it touches the drawing only corner to corner, or not at all, is left out: 1 pixel, up, down, left and right. The
-    pictures end at a joint with the next part, so light at a picture's own top or bottom line is outline only where the drawing is right behind it."""
+    pictures end at a joint with the next part, so light at a picture's own top or bottom line is outline only where the drawing is right behind it
+    and the line of light runs out of the figure."""
     near = figoutline.NEAR4
     clear, out = set(clear), set(through)
     while ink:
@@ -277,8 +278,18 @@ def solid(ink, clear, through, width, outline=True):
         clear -= off
         out |= off
     d, foot = dict.fromkeys(ink, 1), max(y for _x, y in ink | clear | out)
+
+    def open_row(x, y):                         # the light run of this line ends outside the figure, not between two pieces of drawing
+        for step in (-1, 1):
+            i = x
+            while (i, y) in clear:
+                i += step
+            if (i, y) not in ink:
+                return True
+        return False
     for x, y in clear:
-        edge = bool(ink) and (any((x + a, y + b) in out for a, b in near) or x in (0, 8 * width - 1) or y == 0 and (x, 1) in ink or y == foot and (x, foot - 1) in ink)
+        edge = bool(ink) and (any((x + a, y + b) in out for a, b in near) or x in (0, 8 * width - 1) or
+                             y == 0 and (x, 1) in ink and open_row(x, 0) or y == foot and (x, foot - 1) in ink and open_row(x, foot))
         if outline or not edge:
             d[x, y] = 3 if edge else 2
     return d
