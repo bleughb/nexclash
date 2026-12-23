@@ -23,7 +23,7 @@
    "image": 1,
    "from": "0x2021",
    "to": "0x2021",
-   "why": "The dot plotter (0xACA9: XOR (HL) / LD (HL),A / RET) meets dots above the screen: ROM 1 addresses. The store is dropped on both machines; both callers (0xAD42, 0xADB2) load A anew at once; the flags reach only F', overwritten before any test. Proof, 2026-12-23: the original replayed with these 99 bytes complemented stays in sync over all 31 recordings, RAM and registers the same at every frame end but seven, where F' (or, in t21, the plot the interrupt cut) differs for one or two frames and then agrees again."
+   "why": "The dot plotter (0xACA9: XOR (HL) / LD (HL),A / RET) meets dots above the screen: ROM 1 addresses. The store is dropped on both machines; both callers (0xAD42, 0xADB2) load A anew at once; the flags reach only F', overwritten before any test. Proof, 2026-12-23: the original replayed with these 99 bytes complemented stays in sync over all 33 recordings, RAM and registers the same at every frame end but seven, where F' (or, in t21, the plot the interrupt cut) differs for one or two frames and then agrees again."
   },
   {
    "image": 1,
