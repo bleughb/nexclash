@@ -132,5 +132,52 @@
    "status": "pass",
    "build": "17dc4869"
   }
- ]
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "17dc48698e4b0fe7ccf5bf88300eb7ee",
+   "date": "2026-12-24",
+   "not_judged": {
+    "sprite-colours-fixed": "look item f: the notes say the game sets the colours of objects of the list 0x5B7D: 1 figure(s) change colour (one figure changes colour with its pose or place, 4 times, 2 colours: #FFFF00 at frame 166 (99, 119), #B6B6B6 at frame 171 (87, 120)); 1 figure(s) only crossed cells whose ink is their colour (first at frame 65 (41, 116)): one read from the cell would look the same",
+    "player-colour": "3 of 15 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 361 (build frame 360) at (170, 76))"
+   },
+   "look_open": {
+    "f": "the notes say the game sets the colours of objects of the list 0x5B7D: 1 figure(s) change colour (one figure changes colour with its pose or place, 4 times, 2 c",
+    "h": "the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 361 (build frame 360) at (170, 76))"
+   },
+   "pace": 0.9964,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "17dc48698e4b0fe7ccf5bf88300eb7ee",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
 }
