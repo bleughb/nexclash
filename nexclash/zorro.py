@@ -1,4 +1,4 @@
-"""Zorro (Datasoft / US Gold, 1985, 48K) - engine 'zorro': hero, guard, swords and every thing of a room as hardware sprites. Facts and
+"""Zorro (Datasoft / U.S. Gold, 1986, 48K) - engine 'zorro': hero, guard, swords and every thing of a room as hardware sprites. Facts and
 decisions: games/zorro.md; hooks: asm/zorro_hooks.asm; places: docs/sites/zorro.json (no address stands here); card
 patch.display-atomic-switch.
 

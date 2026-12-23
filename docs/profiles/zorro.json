@@ -1,5 +1,5 @@
 {
- "game": "Zorro (US Gold 1985, 48K)",
+ "game": "Zorro (U.S. Gold 1986, 48K)",
  "engine": "zorro",
  "hooks": {
   "source": "asm/zorro_hooks.asm",

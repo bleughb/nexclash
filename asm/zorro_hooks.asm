@@ -1,4 +1,4 @@
-; Zorro (Datasoft / US Gold, 1985, 48K) - all figures and things as hardware sprites (games/zorro.md).
+; Zorro (Datasoft / U.S. Gold, 1986, 48K) - all figures and things as hardware sprites (games/zorro.md).
 ; Every game address is a SITE_* name (docs/sites/zorro.json); hardware values are HW_* names.
 ; BASIC calls the machine code once a pass, interrupts off; 13 records go to the screen in boxes: a box is taken from the screen,
 ; what lies under the figures is put back in it, the figures are drawn into it, it is copied to the screen. The patch:
