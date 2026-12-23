@@ -27,8 +27,8 @@ selftest input magicland_dizzy.z80) and dizzy4rzx.
 (MD5s of 2026-10; docs/VERIFICATION.md has today's.) Plain build 2026-12-24: 36832579c31a8dc7bb77a0524e288c3a, start-up
 tail in the dead stack 0xA2BD-0xA2F1 (written before it is read in all 10,074 frames of dizzy4rzx), 0x5B00-0x5BFF put
 back after NEXLOAD. Two plain builds of 2026-12-20/21 were wrong, neither published: 06b7cfec, tail at 0x5B01 on the table
-for mirrored objects (scenery drawn wrong from the first room); 621307dd, in the record until 2026-12-24, tail at 0x7A73
-on the routine that puts a picked-up item in the inventory: the key of the first room stays where it is, "YOU ARE
+for mirrored objects (scenery drawn wrong); 621307dd, in the record until 2026-12-24, tail at 0x7A73
+on the routine that puts a picked-up item in the inventory: the key by the Mysterious Monolith stays where it is, "YOU ARE
 CARRYING NOTHING", so no item can be used and the game cannot be played through.
 
 Verified: dizzy4rzx 10,074 frames - 1,690 plots, 1,670 erases, 3,486 ISR, 51 wipes, 44 boxes;
@@ -49,7 +49,7 @@ ghost pixels; nothing else reads that buffer) (docs/VERIFICATION.md).
 - Hardware test of the altrom build.
 - The 48K sprites builds (f0e32785, `--strategy slot1` 8ff3d10c, and the published bf137d41) do not put 0x5B00-0x5BFF
   back: started by NextZXOS the mirrored-object table there holds the loader's bytes (boot model, 2026-12-24: the whole
-  page differs), as in the published plain build 09eb1849. The 128K reworks and the 48K plain build restore it.
+  page differs; not seen on a board, and JNext's own loader leaves the page alone and shows no fault), as in the published plain build 09eb1849. The 128K reworks and the 48K plain build restore it.
 
 ## Hardware checklist
 1. Game starts; music and timing unchanged.
