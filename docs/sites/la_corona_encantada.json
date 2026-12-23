@@ -107,40 +107,10 @@
    "note": "the figure plotter: LD IX,figure list / LD A,(count) / AND A / RET Z / LD B,A. Not patched but for its three stores"
   },
   {
-   "name": "local.plotter.read1",
+   "name": "local.plotter.line",
    "addr": "0x9AE0",
-   "bytes": "fd7e00a2b4",
-   "note": "plotter: LD A,(IY+0) / AND / OR: works out a byte the build does not store. Patched where the engine asks for it: LD A,255 / NOP, as the stores"
-  },
-  {
-   "name": "local.plotter.store1",
-   "addr": "0x9AE5",
-   "bytes": "fd7700fd7e01",
-   "note": "plotter: LD (IY+0),A. Patched: LD A,255 / NOP, the same length and R, 8 T less (A is loaded again before it is used, the flags are not touched)"
-  },
-  {
-   "name": "local.plotter.read2",
-   "addr": "0x9AE8",
-   "bytes": "fd7e01a3b5",
-   "note": "plotter: LD A,(IY+1) / AND / OR: works out a byte the build does not store. Patched where the engine asks for it: LD A,255 / NOP, as the stores"
-  },
-  {
-   "name": "local.plotter.store2",
-   "addr": "0x9AED",
-   "bytes": "fd7701fd7e02",
-   "note": "plotter: LD (IY+1),A. Patched: LD A,255 / NOP, the same length and R, 8 T less (A is loaded again before it is used, the flags are not touched)"
-  },
-  {
-   "name": "local.plotter.read3",
-   "addr": "0x9AF0",
-   "bytes": "fd7e02a0b1",
-   "note": "plotter: LD A,(IY+2) / AND / OR: works out a byte the build does not store. Patched where the engine asks for it: LD A,255 / NOP, as the stores"
-  },
-  {
-   "name": "local.plotter.store3",
-   "addr": "0x9AF5",
-   "bytes": "fd7702d9",
-   "note": "plotter: LD (IY+2),A. Patched: LD A,255 / NOP, the same length and R, 8 T less (A is loaded again before it is used, the flags are not touched)"
+   "bytes": "fd7e00a2b4fd7700fd7e01a3b5fd7701fd7e02a0b1fd7702d9",
+   "note": "plotter, a line's three bytes: LD A,(IY+n) / AND / OR / LD (IY+n),A, three times. Patched: the third byte's LD, AND, OR alone, then JR, two JP to the next instruction and NOPs: the same length, registers, flags and R, nothing stored, 35 T less"
   },
   {
    "name": "local.unpacker",

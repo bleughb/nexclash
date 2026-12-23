@@ -49,8 +49,8 @@
    "la_corona_encantada.rzx"
   ],
   "auto_record": false,
-  "minutes": 12,
-  "note": "auto: both whole games side by side from the tape state, every pass; the replay with registers, memory and the composed picture at every hook run; made-up figure lists with all twelve creature types; an interrupt inside the hooks"
+  "minutes": 25,
+  "note": "auto: both whole games side by side from the tape state, every pass; the replay with registers, memory and the composed picture at every hook run; made-up figure lists with all twelve creature types; the tall creatures' two halves as one figure; figures leaving with the copy that wipes them; no sprite written under the beam; the pace of the recording's scenes that play by themselves; an interrupt inside the hooks"
  },
  "outputs": {
   "plain": {
@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "la_corona_encantada_sprites.nex",
-   "md5": "848faf2bdbc1325eca7a3db434cfb471"
+   "md5": "d2d80102fe5fb8bee8742a48c911fc0c"
   }
  },
  "repro": [],
@@ -103,7 +103,7 @@
     "games/la_corona_encantada.md"
    ],
    "coverage": "1,500 frames of play from the tape state, both games",
-   "result": "574 passes in both; the show hook adds about 1,100 T a pass of 139,776"
+   "result": "574 passes in both; play 1.00, the eight scenes that play by themselves 1.00 or more in the simulator"
   },
   "dependencies": {
    "evidence": [
@@ -112,13 +112,13 @@
    "coverage": "every reader of the back buffer and the screen attributes",
    "result": "only the copies, the saves and the draw read the buffer; nothing reads the attributes"
   },
-  "decision": "sprites over the unchanged rooms, the draw kept running with its stores turned into loads",
+  "decision": "sprites over the unchanged rooms, the draw kept running with its stores taken out",
   "next_experiment": "hardware: figures, coin and room changes"
  },
  "built_from": {
-  "sources": "8faa5a3d9b646eef",
+  "sources": "aac139bff9ffeafa",
   "outputs": {
-   "sprites": "848faf2bdbc1325eca7a3db434cfb471"
+   "sprites": "d2d80102fe5fb8bee8742a48c911fc0c"
   }
  },
  "results": [
@@ -128,7 +128,7 @@
    "scope": "the recording and all twelve creature types",
    "evidence": "games/la_corona_encantada.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "848faf2b"
+   "build": "d2d80102"
   }
  ],
  "mark": {

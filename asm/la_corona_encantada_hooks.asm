@@ -2,10 +2,10 @@
 ; Every game address is a SITE_* name (docs/sites/la_corona_encantada.json); hardware values are HW_* names.
 ; The game draws up to four masked figures into a back buffer, copies their boxes to the screen and takes them out again.
 ; The patch:
-; - the draw's three stores LD (IY+n),A and some of its loads LD A,(IY+n) become LD A,n / NOP: the same length and R, 8 T
-;   less each (what it works out is not kept any more). The draw runs on (it is a third of the pass: without it the pass would fall towards one frame and the game
-;   would run at twice its speed), but the buffer keeps the scenery only. The time saved pays for the hooks: in
-;   the scenes that play by themselves a pass stands on the edge of one frame;
+; - a line of the draw (24 bytes) works out its last byte only and stores nothing: the same length, registers, flags and R, 35 T
+;   less. The draw runs on (it is a third of the pass: without it the pass would fall towards one frame and the game would run
+;   at twice its speed), but the buffer keeps the scenery only. The time saved pays for the hooks: in the scenes that play by
+;   themselves a pass stands on the edge of one frame;
 ; - e_show (the four CALLs of the box copier): the sprites from the figure list, then the copy (it moves scenery only now).
 ;   A figure the beam is on is left for after the copy (p_late): no figure is torn;
 ; - the picture copier is done here in four parts (e_figs, e_room, e_hide): each figure and the coin leave halfway through the
@@ -38,7 +38,6 @@ WINDOW  EQU 0xA000      ; not-address: slot 5's address
 NOROOM  EQU 0x80        ; not-address: v_room: no room of the game on the screen
 INROOM  EQU 0x81        ; not-address: a room, its figures come with the next pass
 INSCENE EQU 0x83        ; not-address: a room of a talking scene, shown with its figures
-NEWSCENE EQU 0x85       ; not-address: the same with other creatures than before: they come after the copy
 COINBIT EQU 4           ; not-address: v_late: bits 0-3 the figures, 4 the coin; bit 7 always set
 QUARTER EQU 0x400       ; not-address: half a third of the screen
 THIRD   EQU 0x800       ; not-address
@@ -64,8 +63,6 @@ e_show: call enter
         ld hl,p_show
 neg_show:
         call page
-        ld a,(v_late)
-        add a,a
         jr z,leave
         ld hl,12                ; the beam was on a figure: by way of late, not straight to the copier
         add hl,sp
@@ -158,7 +155,6 @@ pc_low: call quart
         db K_LOW
         dw pc_last
         ld hl,p_low
-neg_low:
         jp far
 pc_last:
         call quart
@@ -167,7 +163,7 @@ pc_last:
         ld bc,CELLS
         push af
         ld a,(v_room)
-        and 6
+        and 2
         jr nz,pc_scene
         pop af
         jp SITE_LOCAL_COPY_RETURN
@@ -255,15 +251,16 @@ neg_upload:
         pop hl
         pop de
         ret
-v_types: db 0xFF,0xFF,0xFF      ; the creature types whose patterns are up, bit 7 set
-v_room: db NOROOM
-v_late: db 0x80                 ; what the beam was on: to be placed after the copy
-v_y:    db 0xFF,0xFF,0xFF,0xFF,0xFF     ; the coin and the four figures: the line each sprite group stands on (bit 0 set), 0xFF: off
+v_room: db NOROOM               ; written by the code here only, the page's variables by the page's only
 area_end:
 
 ; ---- the page at slot 5 ----
         ORG WINDOW
-; p_show: the sprites of the figure list, the room's creature pictures first when they changed
+v_types: db 0xFF,0xFF,0xFF      ; the creature types whose patterns are up, bit 7 set
+v_late: db 0x80                 ; what the beam was on: to be placed after the copy
+v_y:    db 0xFF,0xFF,0xFF,0xFF,0xFF     ; the coin and the four figures: the line each sprite group stands on (bit 0 set), 0xFF: off
+v_new:  db 0                    ; 1: a talking scene with other creatures than before
+; p_show: the sprites of the figure list, the room's creature pictures first when they changed. Z: none waits for the beam
 p_show: call types
         ld hl,v_late
         ld a,(hl)
@@ -290,6 +287,8 @@ sh_on:  call place
 sh_n:   add hl,16
         inc de
         djnz sh_f
+        ld a,(v_late)
+        add a,a
         ret
 sh_wait:
         push hl
@@ -398,13 +397,15 @@ place:  push bc
         ret
 ; p_up: the first half of the upper third is copied: what stands there goes, a new room's coin comes. A scene that goes on
 ; with the same creatures: its figures and coin take their new places and none goes off
-p_up:   ld a,(v_room)
+p_up:   xor a
+        ld (v_new),a
+        ld a,(v_room)
         bit 1,a
         jr z,.room
         call sametypes
         jr z,.scene
-        ld a,NEWSCENE
-        ld (v_room),a
+        ld a,1
+        ld (v_new),a
 .room:  ld c,0
         call hide
         jr newcoin
@@ -414,13 +415,17 @@ p_up:   ld a,(v_room)
 ; p_low: the same for the lower third; what is left goes
 p_low:  ld a,(v_room)
         bit 1,a
-        jp nz,p_late
-        ld c,1
+        jr z,.room
+        ld a,(v_new)
+        or a
+        jp z,p_late
+.room:  ld c,1
+neg_low:
         call hide
         jr newcoin
 ; p_end: after the copy: a scene's new creatures
-p_end:  ld a,(v_room)
-        bit 2,a
+p_end:  ld a,(v_new)
+        or a
         ret z
         call types
         ld c,255

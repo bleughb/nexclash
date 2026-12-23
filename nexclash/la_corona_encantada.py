@@ -3,8 +3,8 @@ the creatures and the coin as hardware sprites. Facts and design: games/la_coron
 asm/la_corona_encantada_hooks.asm; the game's places: docs/sites/la_corona_encantada.json (no address stands here).
 
 The game draws up to four masked figures (a plain list) into a back buffer, copies their boxes to the screen and takes
-them out again. The build takes the draw's three stores out (the buffer keeps the scenery; R stays, the time saved pays for
-the hooks) and shows the figures as sprites just before each copy, or after it where the beam is on one. Patterns are made
+them out again. The build takes the draw's three stores out (the buffer keeps the scenery; R and the registers stay, the time saved
+pays for the hooks) and shows the figures as sprites just before each copy, or after it where the beam is on one. Patterns are made
 by the build from the game's own graphics: the player's ten pictures and the coin's six are up from the start, a room's
 three creatures go up when their type changes (all twelve types are unpacked here with the game's own unpacker). Each
 figure is its ink in one fixed colour, black inside its body, and a black outline of one pixel in place of the surround of
@@ -46,10 +46,11 @@ SCENE = S('local.scene.player')
 FIGS, ROOM, BUILD = S('local.room.figures'), S('local.room.plain'), S('local.room.build')
 COIN1 = S('local.coin.draw')
 SHOWS = (S('local.pass.show'), S('local.message.show1'), S('local.message.show2'), S('local.message.show3'))
-STORE_NAMES = ('local.plotter.store1', 'local.plotter.store2', 'local.plotter.store3')
-STORES = tuple(S(n) for n in STORE_NAMES)
-READS = tuple(S('local.plotter.read%d' % n) for n in (1, 2, 3))
-PAYS = READS[:1]                # the plotter's loads made cheaper as well: the hooks' time in the scenes, won back (scene_pace)
+LINE = S('local.plotter.line')  # a line of the draw: its three bytes worked out and stored
+# the last byte's LD A,(IY+2) / AND B / OR C, then JR $+2, JP C to the next instruction twice, NOPs: 24 bytes, 18 fetches,
+# A and the flags as after the original's, 103 T for 138
+QUICK = (b'\xFD\x7E\x02\xA0\xB1\x18\x00\xDA' + (LINE + 10).to_bytes(2, 'little') + b'\xDA' + (LINE + 13).to_bytes(2, 'little') + bytes(11))
+SLOW = b''.join(b'\xFD\x7E' + bytes([n, a, o]) + b'\xFD\x7E' + bytes([n]) for n, a, o in ((0, 0xA2, 0xB4), (1, 0xA3, 0xB5), (2, 0xA0, 0xB1)))
 SETUP_ORG = 0xD000              # not-address: the loader stub's setup origin
 PAGES, SLOT5, WINDOW = 24, 5, 0xA000    # not-address: first pattern page, the game's page at slot 5, slot 5's address
 CODE = PAGES + 4                # not-address: the page with the larger part of the hooks
@@ -61,7 +62,7 @@ SPRITES = 20
 INK, INSIDE, RING = 1, 2, 3     # the pattern values
 SITES = dict([(a, ('e_show', 'show')) for a in SHOWS] + [(FIGS, ('e_figs', 'scene')), (ROOM, ('e_room', 'room')),
              (BUILD, ('e_build', 'build')), (COIN1, ('e_coin', 'coin'))])
-INTERIORS = tuple(a + k for a in tuple(SITES) + (PICTURE,) + STORES + PAYS for k in (1, 2))
+INTERIORS = tuple(a + k for a in tuple(SITES) + (PICTURE,) for k in (1, 2)) + tuple(LINE + k for k in range(1, 24))
 CMP = hooklib.CMP_R             # R too: the game never reads it, but every hook gives it back
 INROOM = 0x81                   # not-address: the hooks' v_room: a room (bit 0 clear: none; bits 1, 2: a talking scene's)
 COINBIT = 0x10                  # not-address: v_late: the coin waits for the next pass
@@ -296,7 +297,7 @@ class Patch:
         self.outline, self.cmap = outline, cmap
         self.sites = [(AREA, None, self.area), (PICTURE, None, self._op(0xC3, 'e_hide'))]
         self.sites += [(a, None, self._op(0xC3 if a == COIN1 else 0xCD, sym)) for a, (sym, kind) in SITES.items()]
-        self.sites += [(a, None, b'\x3E\xFF\x00') for a in STORES + PAYS]  # LD (IY+n),A or LD A,(IY+n) -> LD A,255 / NOP: the same R, 8 T less
+        self.sites += [(LINE, None, QUICK)]
         self.pages, self.extra_banks = None, {}
 
     def _op(self, op, sym):
@@ -421,6 +422,8 @@ class _P(_O):
     def __getitem__(s, a):
         if WINDOW <= a < WINDOW + PAGE8K:
             pg = s.rig.nm.nr.get(hwaddr.NR_MMU0 + 5, SLOT5)
+            if pg == CODE:
+                return s.rig.page[a - WINDOW]
             if pg != SLOT5:
                 return s.rig.patch.pages[pg][a - WINDOW]
         if AREA <= a < AREA_END:
@@ -432,7 +435,10 @@ class _P(_O):
         return s.get(a) if v is None else v
 
     def __setitem__(s, a, v):
-        if WINDOW <= a < WINDOW + PAGE8K and s.rig.nm.nr.get(hwaddr.NR_MMU0 + 5, SLOT5) != SLOT5:
+        pg = s.rig.nm.nr.get(hwaddr.NR_MMU0 + 5, SLOT5) if WINDOW <= a < WINDOW + PAGE8K else SLOT5
+        if pg == CODE and a < s.rig.vars:
+            s.rig.page[a - WINDOW] = v
+        elif pg != SLOT5:
             s.rig.fault = 'a write at %04X while a pattern page is at slot 5' % a
         elif AREA <= a < AREA_END:
             s.rig.area[a - AREA] = v
@@ -508,7 +514,9 @@ class Rig:
         self.psite = {a + k: b for a, old, new in patch.sites if not AREA <= a < AREA_END for k, b in enumerate(new)}
         self.nm = _Next(Simulator(bytearray(65536), {}), speed=0)
         self.nm.nr[hwaddr.NR_MMU0 + 5] = SLOT5
-        self.v_room, self.v_late, self.v_y = (patch.syms[n] - AREA for n in ('v_room', 'v_late', 'v_y'))
+        self.v_room = patch.syms['v_room'] - AREA
+        self.page, self.vars = bytearray(patch.pages[CODE]), patch.syms['p_show']           # its variables stand before its code
+        self.v_types, self.v_late, self.v_y = (patch.syms[n] - WINDOW for n in ('v_types', 'v_late', 'v_y'))
         m = bytearray(65536)
         m[SETUP_ORG:SETUP_ORG + len(patch.stub_extra)] = patch.stub_extra
         ok, p, sim = self.run(m.__getitem__, [0] * 12 + [0xFFF0] + [0] * 17, SETUP_ORG, {0})     # not-address: the set-up run's own stack
@@ -657,7 +665,7 @@ def event(rig, pc, get, R, c, speed=None, at=None):
         return []
     kind, stop = k
     room = bool(rig.area[rig.v_room] & 1)
-    waits = rig.area[rig.v_late] & COINBIT
+    waits = rig.page[rig.v_late] & COINBIT
     ok1, o, so = _orig(get, R, pc, {stop}, at and (0, at[1]))
     # the build's own view: its buffer never holds a figure, nor in a room the coin
     view = {}
@@ -738,12 +746,12 @@ def look(rig, kind, get, o, p, c, room, waits=0):
     if kind == 'coin':
         if not room:
             return ['coin: a sprite outside a room'] if have else []
-        if rig.area[rig.v_late] & COINBIT:
+        if rig.page[rig.v_late] & COINBIT:
             c['coin pictures left for the next pass (the beam was on the coin)'] += 1
             return fl
         have = {q: v for q, v in have.items() if v >> 4 == 13}
-    if kind in ('show', 'scene') and rig.area[rig.v_late] & 0x7F:
-        fl.append('%s: figures still waiting for the beam after the copy (%02X)' % (kind, rig.area[rig.v_late]))
+    if kind in ('show', 'scene') and rig.page[rig.v_late] & 0x7F:
+        fl.append('%s: figures still waiting for the beam after the copy (%02X)' % (kind, rig.page[rig.v_late]))
     want, bad = model(get, kind in ('show', 'scene'), rig.patch.outline, rig.patch.art)
     fl += ['%s: %s' % (kind, b) for b in bad]
     want = {q: v for q, v in want.items() if kind != 'coin' or v[0] == 'COIN'}
@@ -904,7 +912,7 @@ def _shown_junk(rig):
     """Every one of the hooks' sprites shown somewhere, as an earlier room left them."""
     for n in range(SPRITES):
         rig.nm.attrs[n] = [40 + 4 * n, 60 + 20 * (n // 4), 0xD0 if n < 4 else 0x10, 0xC0, 0x80]
-    rig.area[rig.v_y:rig.v_y + 5] = bytes(29 + 20 * k | 1 for k in range(5))
+    rig.page[rig.v_y:rig.v_y + 5] = bytes(29 + 20 * k | 1 for k in range(5))
     rig.nm._shown = None
 
 
@@ -918,15 +926,13 @@ def unit_tests(patch, states, neg=None):
 
     def go(name, pc, R, get, area, speed=None, at=None, prepare=None):
         rig = Rig(patch)
-        n = len(patch.area)
-        v = patch.syms['v_types'] - AREA        # the state a real run would have there, but no creature is up yet
-        rig.area[v:n] = bytes([255, 255, 255]) + area[v + 3:n]
+        rig.area[rig.v_room] = area[rig.v_room]         # the state a real run would have there, but no creature is up yet
         _shown_junk(rig)
         if prepare:
             prepare(rig)
         if kind_of(pc, get, R)[0] == 'coin' and not rig.area[rig.v_room] & 1:
             rig.nm.attrs[:] = [[0] * 5 for _ in range(128)]
-            rig.area[rig.v_y:rig.v_y + 5] = b'\xFF' * 5
+            rig.page[rig.v_y:rig.v_y + 5] = b'\xFF' * 5
         fl = event(rig, pc, get, R, collections.Counter(), speed, at)
         u['%s %s' % (name, 'ok' if not fl else 'FAIL!')] += 1
         for f in fl[:1]:
@@ -1011,8 +1017,7 @@ def leaving_check(patch, states):
         for pc, R, mem, area in states.get(kind, [])[:3]:
             rig = Rig(patch)
             _shown_junk(rig)
-            v = patch.syms['v_types'] - AREA
-            rig.area[v:v + 3] = b'\xFF' * 3 if other else _types_up(mem.__getitem__)
+            rig.page[rig.v_types:rig.v_types + 3] = b'\xFF' * 3 if other else _types_up(mem.__getitem__)
             seen, stop = [], kind_of(pc, mem.__getitem__, R)[1]
             groups = lambda: tuple(any(a[3] & 0x80 for a in rig.nm.attrs[4 * g:4 * g + 4]) for g in range(5))
 
@@ -1053,10 +1058,9 @@ def beam_check(patch, states, step=4):
         ys = [get(LIST + 16 * k) for k in range(4)]
         for line in range(0, 312, step):
             rig = Rig(patch)
-            v = patch.syms['v_types'] - AREA
-            rig.area[v:v + 3] = _types_up(get)
+            rig.page[rig.v_types:rig.v_types + 3] = _types_up(get)
             rig.area[rig.v_room] = INROOM
-            rig.area[rig.v_y:rig.v_y + 5] = bytes([255] + [y | 1 for y in ys])
+            rig.page[rig.v_y:rig.v_y + 5] = bytes([255] + [y | 1 for y in ys])
             rig.nm.real, rig.nm.t_last = float(line * rig.nm.t_line), rig.nm.R[25]
             hit, attr = [], rig.nm._attr
 
@@ -1179,7 +1183,7 @@ def _broken(patch, what):
     elif what == 'coin does not turn':
         put('neg_coin', b'\xC9')               # RET NC -> RET
     elif what == 'figures leave before the copy':
-        put('p_up', b'\x0E\x01\xC3' + (y['p_low'] + 10).to_bytes(2, 'little'))      # LD C,1 / JP hide's call in p_low: all of them at once
+        put('p_up', b'\x0E\x01\xC3' + y['neg_low'].to_bytes(2, 'little'))   # LD C,1 / JP to p_low's CALL hide: all of them at once
     elif what == 'the beam not looked at':
         put('beam', b'\xB7\xC9')               # OR A / RET: never on a figure
     elif what == 'no clip window':
@@ -1199,12 +1203,11 @@ def _broken(patch, what):
     q.extra_banks[CODE // 2] = q.pages[CODE] + bytes(PAGE8K)
     q.sites = [(a, old, q.area if a == AREA else new) for a, old, new in patch.sites]
     if what == 'stores left on':
-        q.sites = [s for s in q.sites if s[0] not in STORES]
+        q.sites = [s for s in q.sites if s[0] != LINE]
     elif what == 'picture entry not hooked':
         q.sites = [s for s in q.sites if s[0] != PICTURE]
     elif what == 'the draw at its full time':
-        q.sites = [(a, old, b'\xFD\x7E' + bytes([STORES.index(a)])) if a in STORES else (a, old, new) for a, old, new in q.sites
-                   if a not in READS]          # LD A,(IY+n), as the first build had it
+        q.sites = [(a, old, SLOW if a == LINE else new) for a, old, new in q.sites]     # the stores as loads, no time won: the first build
     elif what == 'outline missing':
         q.pages.update(make_pages(_bare(patch.art)))
     elif what == 'a creature in two colours':
