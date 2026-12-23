@@ -51,7 +51,7 @@
   ],
   "auto_record": false,
   "minutes": 6,
-  "note": "auto: the replay with registers (R left out, see the notes) and RAM at every hook run; the sprite layer against the plotted figures at every commit (shape inside the game's mask, 1-pixel outline up, down, left and right, one fixed colour set a figure kind, no palette or attribute write while playing); the no-outline build; unit tests (a life lost, the game's end, an evicted image) and 10 negative controls"
+  "note": "auto: the replay with registers (R left out, see the notes) and RAM at every hook run; the sprite layer against the plotted figures at every commit (shape inside the game's mask, 1-pixel outline up, down, left and right, one fixed colour set a figure kind, no palette or attribute write while playing); the hooks' time after the view copy and the commit's place before the beam; the no-outline build; unit tests (a life lost, the game's end, a hit ship, an evicted image) and 12 negative controls"
  },
  "outputs": {
   "plain": {
@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "terra_cresta_sprites.nex",
-   "md5": "3cb2d20af554432eaf134aa43793c44a"
+   "md5": "5a695153239172e9250c4f2041cb1b96"
   }
  },
  "repro": [],
@@ -80,14 +80,14 @@
    "application": "terra_cresta.figures",
    "id": "patch.display-atomic-switch",
    "revision": 3,
-   "target": "the four figure plotters recorded; every figure shown as sprites in one burst at the frame's end (0x935A)",
+   "target": "the four figure plotters recorded; every figure shown as sprites in one burst after the frame's last figure (0x9342), before the beam comes to the view",
    "phases": []
   },
   {
    "application": "terra_cresta.images",
    "id": "optimise.pattern-cache",
    "revision": 4,
-   "target": "figure images built once in Next RAM, 32 groups of four 4-bit patterns in the sprite memory",
+   "target": "figure images built once in Next RAM before the first life, 32 groups of four 4-bit patterns in the sprite memory",
    "phases": []
   }
  ],
@@ -116,13 +116,13 @@
    "scope": "the recording",
    "evidence": "games/terra_cresta.md#results",
    "status": "pass",
-   "build": "3cb2d20a"
+   "build": "5a695153"
   }
  ],
  "built_from": {
-  "sources": "fed45e42d256b16f",
+  "sources": "13d180a21ef4cac6",
   "outputs": {
-   "sprites": "3cb2d20af554432eaf134aa43793c44a"
+   "sprites": "5a695153239172e9250c4f2041cb1b96"
   }
  },
  "mark": {
@@ -182,6 +182,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.2",
+    "date": null,
+    "build": "5a695153239172e9250c4f2041cb1b96",
+    "note": "the WINGER READY text and the figures at the view's top never late for the beam (figures shown at 0x9342, all images built before the first life); the exploding ship and the flying ship have images of their own"
    }
   ]
  }

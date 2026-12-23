@@ -94,7 +94,7 @@
    "name": "local.bplot.late_end",
    "kind": "value",
    "value": "0x9228",
-   "note": "records below this (0x9200, 0x9214) are drawn by 0xA06C after the frame's view copy, so they show from the next frame's copy; records 0x9228-0x9264 are drawn by 0xADAD just before the copy"
+   "note": "records below this (0x9200, 0x9214) are drawn by 0xA06C after the frame's view copy, and after the commit, so the next commit shows them with the next frame's copy; records 0x9228-0x9264 are drawn by 0xADAD just before the copy"
   },
   {
    "name": "local.shot.call",
@@ -114,6 +114,32 @@
    "kind": "value",
    "value": "0x8CBE",
    "note": "the shot's (left, right) byte pairs by x AND 7 (0xA4D5 ADD A,190)"
+  },
+  {
+   "name": "local.ship.gfx",
+   "kind": "value",
+   "value": "0xC350",
+   "note": "graphic offset of ship type 0, the flying ship (written to 0x8C23 by a new life's setup, 0x9469)"
+  },
+  {
+   "name": "local.ship.hit_gfx",
+   "kind": "value",
+   "value": "0xEB78",
+   "note": "graphic offset of ship type 0 once the ship is hit (written to 0x8C23 at 0x9553)"
+  },
+  {
+   "name": "local.ship.alive",
+   "addr": "0x9469",
+   "bytes": "2150c322238c",
+   "mask": "ffffffffffff",
+   "note": "LD HL,0xC350 / LD (0x8C23),HL: a new life's setup puts the flying ship's graphic back"
+  },
+  {
+   "name": "local.ship.wreck",
+   "addr": "0x9553",
+   "bytes": "2178eb22238cc9",
+   "mask": "ffffffffffffff",
+   "note": "LD HL,0xEB78 / LD (0x8C23),HL / RET: the ship is hit, type 0 becomes the wreck: the hook gives it image numbers of its own"
   },
   {
    "name": "local.life.call",
@@ -149,18 +175,25 @@
    "note": "LD HL,14 / LD BC,0x161D: just after the setup's view copy (0x94BD), its ship (0x94C0) and one HALT, before the WINGER READY text. Patched: JP e_ready (shows the ship as a sprite, then LD HL,14)"
   },
   {
-   "name": "local.frame.commit",
-   "addr": "0x935A",
-   "bytes": "cdada9fbafed4f",
-   "mask": "ffffffffffffff",
-   "note": "the frame's last drawing call: CALL 0xA9AD (side bar) / EI / XOR A / LD R,A. Patched: JP e_commit (CALLs 0xA9AD from the same SP, then shows the frame's figures as sprites in one burst)"
+   "name": "local.view.copy",
+   "addr": "0x9330",
+   "bytes": "cdba9acdb49f",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x9ABA / CALL 0x9FB4: the frame's view copy, called as the display starts (0xADCD waits for the floating bus). Not patched: the verify counts the time from here to the commit"
   },
   {
-   "name": "local.sidebar.entry",
-   "addr": "0xA9AD",
-   "bytes": "21a44806ce",
-   "mask": "ffffffffff",
-   "note": "the side bar HUD drawer (ULA), called by e_commit in place of the original CALL"
+   "name": "local.frame.commit",
+   "addr": "0x9342",
+   "bytes": "cd9e9acda3a2cd",
+   "mask": "ffffffffffffff",
+   "note": "the frame's first call after its last figure on the shown screen (0x933F, the shots): CALL 0x9A9E (the scroll phase) / CALL 0xA2A3. Patched: CALL e_commit (shows the frame's figures as sprites in one burst, then 0x9A9E)"
+  },
+  {
+   "name": "local.scroll.entry",
+   "addr": "0x9A9E",
+   "bytes": "3a3f8e3ce607323f8e",
+   "mask": "ffffffffffffffffff",
+   "note": "the scroll phase step (LD A,(0x8E3F) / INC A / AND 7 / LD (0x8E3F),A), called by e_commit in place of the original CALL"
   },
   {
    "name": "start.tail",

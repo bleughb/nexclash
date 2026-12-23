@@ -8,11 +8,11 @@
 ;   e_plot   (masked plotter 0xA2FE entry): the player's ship and its docked parts (kind 0).
 ;   e_orp    (OR plotter after its CALL 0xA020): the enemy bullets (kind 1).
 ;   e_bplot  (ring-buffer plotter 0xA07C entry): the enemies (kind 2); records 0x9200 / 0x9214 are drawn after the
-;            view copy, so they wait one commit (CAR -> PEND) to be shown with the copy that shows them.
+;            view copy and after the commit, so the next commit shows them (CAR), with the copy that shows them.
 ;   e_shot   (the shot plotter's CALL 0xA788): the player's shots (kind 3).
 ;   e_life, e_ready, e_over (a new life's setup, its `WINGER READY` screen, the game's end): the play loop does not run
 ;            there: the old figures are hidden, the waiting ship is shown.
-;   e_commit (JP in place of the frame's last drawing CALL): runs that call, then every record becomes 4-bit sprites
+;   e_commit (the CALL after the frame's last figure, 0x9342): every record becomes 4-bit sprites
 ;            in one burst: one fixed colour set a figure kind (palette offset = kind, never read from the screen),
 ;            pixel 1 = the graphic's lines, 2 = the body (inside the game's own mask: its holes stay see-through),
 ;            3 = the outline (1 pixel, up / down / left / right only, one colour). Tiles cover the bounding box.
@@ -47,9 +47,8 @@ V_N0      EQU 0x0011                            ; not-address: first plane nibbl
 V_NL      EQU 0x0012                            ; not-address: last plane nibble with a pixel
 V_NTX     EQU 0x0013                            ; not-address: tiles across
 V_NTY     EQU 0x0014                            ; not-address: tiles down
-V_NC      EQU 0x0015                            ; not-address: records in CAR (drawn after the view copy)
-V_NP      EQU 0x0016                            ; not-address: records in PEND (shown by this commit first)
-V_PN      EQU 0x0017                            ; not-address: the tile's 4-bit pattern number
+V_NC      EQU 0x0015                            ; not-address: records in CAR (drawn after the last commit: shown first)
+V_ALL     EQU 0x0016                            ; not-address: 1: every image is built (prebuild ran)
 V_R       EQU 0x0018                            ; not-address: a plane row counter
 V_RR      EQU 0x0019                            ; not-address: the group to look at first on a miss
 V_GRP     EQU 0x001A                            ; not-address: the figure's pattern group (0-31)
@@ -58,8 +57,8 @@ V_IMG     EQU 0x001B                            ; not-address: the image number 
 REC       EQU 0x0020                            ; not-address: records, REC_SIZE bytes each
 REC_SIZE  EQU 6                                 ; not-address: kind, x, y, stream (2), image number
 NREC      EQU 20                                ; not-address: records a frame (13 seen at most)
-CAR       EQU 0x00A0                            ; not-address: late enemy records of this frame
-PEND      EQU 0x00C0                            ; not-address: late enemy records of the last frame
+CAR       EQU 0x00A0                            ; not-address: late enemy records, for the next commit
+PBR       EQU 0x00C0                            ; not-address: the record prebuild makes an image from
 NCAR      EQU 4                                 ; not-address: late records a frame (2 in the game)
 COLQ      EQU 0x00E0                            ; not-address: 12 bytes: the plane nibbles' OR over all rows
 FIG       EQU 0x0100                            ; not-address: 16 rows x 8 bytes: (mask, graphic) x 4 of the figure
@@ -81,6 +80,10 @@ SLOT2     EQU 10                                ; not-address: the game's page a
 IMG_ENEMY EQU 32                                ; not-address: image numbers: ship type * 4 + shift, enemies from here
 IMG_BUL   EQU 160                               ; not-address: bullets (4), then the shots (8)
 IMG_SHOT  EQU 164                               ; not-address: the shots' first image number
+IMG_HIT   EQU 28                                ; not-address: ship type 0 once the ship is hit: its own images (as type 7)
+NIMG      EQU 172                               ; not-address: images
+N_STYPE   EQU 6                                 ; not-address: ship graphic types in the game's table (0x8C23)
+N_ETYPE   EQU 28                                ; not-address: enemy graphic types in the game's table (0x8DC5)
 MAXSPR    EQU 128                               ; not-address: sprites
 OR_YMAX   EQU 184                               ; not-address: the OR plotter's clip (CP 184 at 0x9FCE)
 OR_XMIN   EQU 104                               ; not-address: the OR plotter's clip (CP 104 at 0x9FD3)
@@ -115,7 +118,10 @@ IDX = IDX + 1
 T4A_HI    EQU t4a >> 8
 
 ; ---- masked plotter entry (the player's ship and its parts): record the figure -------------------------------------------------------------------------
-e_plot: push af
+e_plot: ld a,(hl)                                ; the displaced instructions
+        or a
+        ret m                                   ; bit 7: not drawn (four of the five records in most frames)
+        push af
         HLIB_IFF_DI
         push af                                 ; the caller's IFF in P/V
         push bc
@@ -124,8 +130,6 @@ e_plot: push af
         HLIB_SPEED_IN_SP                        ; AF, BC lost
         nextreg 0x50,STATE
         ld a,(hl)
-        or a
-        jp m,.out                               ; bit 7: not drawn
         and 63
         ld b,a                                  ; type
         inc l
@@ -140,7 +144,7 @@ e_plot: push af
         ld e,a
         ld c,NARROW_LO
 .w:     ld a,b
-        cp 8                                    ; not-address: ship image numbers (types 0-4 in the game)
+        cp N_STYPE
         jr nc,.bad
         add a,a
         add a,a
@@ -159,7 +163,16 @@ e_plot: push af
         inc l
         ld h,(hl)
         ld l,a                                  ; the type's graphic offset
-        push hl
+        ld a,b
+        or a
+        jr nz,.k
+        ld a,h                                  ; type 0: the game changes its graphic when the ship is hit (0x9553)
+        cp SITE_LOCAL_SHIP_GFX >> 8
+        jr z,.k
+        ld a,(V_IMG)
+        add a,IMG_HIT
+        ld (V_IMG),a
+.k:     push hl
         ld a,e
         and 6
         add a,c
@@ -184,9 +197,6 @@ e_plot: push af
         pop af
         HLIB_IFF_EI
         pop af
-        ld a,(hl)                               ; the displaced instructions
-        or a
-        ret m
         jp SITE_LOCAL_PLOT_BODY
 
 ; ---- OR plotter after CALL 0xA020 (D = y, E = x): record the figure when it is drawn ---------------------------------
@@ -237,6 +247,9 @@ e_orp:  push af
 
 ; ---- ring-buffer plotter entry (enemies): record the figure if the game draws it --------------------------------------
 e_bplot:
+        ld a,(hl)                               ; the displaced instructions
+        or a
+        ret m                                   ; bit 7: not drawn
         push af
         HLIB_IFF_DI
         push af
@@ -246,8 +259,6 @@ e_bplot:
         HLIB_SPEED_IN_SP
         nextreg 0x50,STATE
         ld a,(hl)
-        or a
-        jp m,.out                               ; bit 7: not drawn
         and 63
         ld b,a                                  ; type
         ld c,l                                  ; the record's low byte (records 0x9200 + 20 n)
@@ -296,10 +307,11 @@ e_bplot:
         add hl,bc                               ; the stream
         pop bc
         ld a,c
-        cp SITE_LOCAL_BPLOT_LATE_END & 0xFF     ; drawn after the view copy: shown by the next commit
+        cp SITE_LOCAL_BPLOT_LATE_END & 0xFF     ; drawn after the commit: shown by the next one
         ld b,2
         jr c,.late
         call add_rec
+        call nc,prefetch
         jr .out
 .bad:   ld hl,V_BAD
         inc (hl)
@@ -313,9 +325,6 @@ e_bplot:
         pop af
         HLIB_IFF_EI
         pop af
-        ld a,(hl)                               ; the displaced instructions
-        or a
-        ret m
         jp SITE_LOCAL_BPLOT_ENTRY + 3
 
 ; ---- the shot plotter's CALL 0xA788 (E = x, D = y): record the shot, then the displaced CALL ----------------------------
@@ -350,13 +359,14 @@ shot_rec:
         call SITE_LOCAL_SHOT_SCREEN_ADDR        ; the displaced CALL, from the same SP
         jp SITE_LOCAL_SHOT_CALL + 3
 
-; B = kind, E = x, D = y, HL = stream -> one record (V_BAD on overflow). AF, BC, HL lost.
+; B = kind, E = x, D = y, HL = stream -> one record, HL = its last byte (V_BAD and carry on overflow). AF, BC lost.
 add_rec:
         ld a,(V_N)
         cp NREC
         jr c,.r
 .bad:   ld hl,V_BAD
         inc (hl)
+        scf
         ret
 .r:     push hl
         ld l,a
@@ -395,9 +405,35 @@ put_rec:
         inc l
         ld a,(V_IMG)
         ld (hl),a
+        or a
         ret
 
-; ---- the frame's last drawing call: run it, then show the frame's figures --------------------------------------------
+; HL = the last byte of the enemy record just made, before the view copy: its image goes into the sprite memory now, while
+; the game still waits for the display, not in the commit just before the beam comes to the view. AF, BC, DE, HL lost.
+prefetch:
+        ld e,(hl)
+        ld d,GRPOF >> 8
+        ld a,(de)
+        or a
+        jr nz,.on
+        push ix
+        push iy
+        ld a,l
+        sub 5
+        ld l,a
+        push hl
+        pop ix
+        call miss
+        pop iy
+        pop ix
+.on:    add a,(USED - 1) & 0xFF                 ; its group is in use: no other image takes it before the commit
+        ld l,a
+        ld h,USED >> 8
+        ld a,(V_SEQ)
+        ld (hl),a
+        ret
+
+; ---- the game drew the frame's last figure: show them all, before the beam comes to the view ----------------------------
         MACRO SHOW_IN                           ; registers kept, 28 MHz, the state page in
         push af
         HLIB_IFF_DI
@@ -423,17 +459,17 @@ put_rec:
         pop af
         ENDM
 
-e_commit:
-        call SITE_LOCAL_SIDEBAR_ENTRY           ; the displaced CALL, from the same SP (the site is a JP here)
+e_commit:                                        ; the site CALLs here
         SHOW_IN
         call frame_show
         SHOW_OUT
-        jp SITE_LOCAL_FRAME_COMMIT + 3          ; back to the game's EI (the side bar ran at the original's SP)
+        jp SITE_LOCAL_SCROLL_ENTRY              ; the displaced CALL's routine, returning to the game
 
 ; ---- outside the play loop: no frame commit runs there, so these show or hide the figures ------------------------------
 ; a new life or game (the site CALLs here; 0x93AF clears and redraws the view): no figure stays on show
 e_life: SHOW_IN
         call sprites_off
+pre_c:  call prebuild                           ; (negative control "images built while playing": left out)
         SHOW_OUT
         jp SITE_LOCAL_LIFE_SETUP
 ; the game is over (the site JPs here): as above
@@ -458,7 +494,104 @@ sprites_off:                                      ; every record dropped, every 
 drop_late:
         xor a
         ld (V_NC),a
-        ld (V_NP),a
+        ret
+
+; Every image the game can ask for, built once, before the first life: a build takes 8,000 T of the game's frame, and
+; what the game draws after the commit (the WINGER READY text) must be there before the beam.
+prebuild:
+        ld hl,V_ALL
+        ld a,(hl)
+        or a
+        ret nz
+        inc (hl)
+        ld ix,PBR
+        ld (ix+5),0
+.i:     call source
+        jr c,.n
+        call meta
+        ld a,(hl)
+        or a
+        call z,make
+.n:     inc (ix+5)
+        ld a,(ix+5)
+        cp NIMG
+        jr nz,.i
+        ret
+
+; record IX, its image number set -> its kind and stream, from the game's tables; carry: the game has no such image.
+source: ld a,(ix+5)
+        ld (ix+0),1
+        ld hl,SITE_LOCAL_ORPLOT_STREAM
+        sub IMG_BUL
+        jr c,.fig
+        cp IMG_SHOT - IMG_BUL
+        jr nc,.shot
+        add a,a                                 ; a bullet: 16 bytes a pre-shift
+        add a,a
+        add a,a
+        add a,a
+        jr .add
+.shot:  ld (ix+0),3
+        ld hl,SITE_LOCAL_SHOT_PATTERNS
+        sub IMG_SHOT - IMG_BUL
+.add:   ld e,a
+        ld d,0
+        add hl,de
+        jr .st
+.fig:   ld a,(ix+5)
+        and 3
+        add a,a
+        ld c,a                                  ; x AND 6
+        ld a,(ix+5)
+        srl a
+        srl a                                   ; the type
+        cp IMG_ENEMY / 4
+        jr nc,.en
+        ld (ix+0),0
+        ld de,SITE_LOCAL_SHIP_HIT_GFX
+        cp IMG_HIT / 4
+        jr z,.sh
+        ld de,SITE_LOCAL_SHIP_GFX
+        or a
+        jr z,.sh
+        cp N_STYPE
+        ccf
+        ret c
+        ld hl,SITE_LOCAL_PLOT_TYPES
+        call .word
+        ld a,(ix+5)
+        srl a
+        srl a
+        cp 2
+        ld hl,SITE_LOCAL_PLOT_TYPE2_SHIFTS
+        jr z,.sh2
+        jr .sh
+.en:    sub IMG_ENEMY / 4
+        cp N_ETYPE
+        ccf
+        ret c
+        ld (ix+0),2
+        ld hl,SITE_LOCAL_BPLOT_TYPES
+        call .word
+.sh:    ld hl,SITE_LOCAL_PLOT_SHIFTS
+.sh2:   ld b,0
+        add hl,bc
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        add hl,de                               ; pre-shift base + the type's offset
+.st:    ld (ix+3),l
+        ld (ix+4),h
+        or a
+        ret
+.word:  add a,a                                 ; DE = word A of the table at HL
+        ld e,a
+        ld d,0
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
         ret
 
 ; every record becomes sprites; the sprites the last commit used beyond them are hidden.
@@ -467,18 +600,12 @@ frame_show:
         ld (V_NEW),a
         ld hl,V_SEQ
         inc (hl)
-        ld a,(V_NP)
-        ld ix,PEND
-        call figs                               ; the enemies drawn after the last view copy (under everything)
+        ld a,(V_NC)
+        ld ix,CAR
+        call figs                               ; the enemies drawn after the last commit (under everything)
         ld a,(V_N)
         ld ix,REC
         call figs                               ; this frame's figures in the plot order (later in front)
-        ld hl,CAR
-        ld de,PEND
-        ld bc,NCAR * REC_SIZE
-        ldir
-        ld a,(V_NC)
-        ld (V_NP),a
         xor a
         ld (V_NC),a
         ld (V_N),a
@@ -608,6 +735,12 @@ miss:   ld a,(V_SEQ)
 .s:     ld a,e
         and NGRP - 1
         ld e,a
+        ld l,a
+        ld h,OWNER >> 8
+        ld a,(hl)
+        inc a
+        jr z,.got                               ; never held an image (its commit count says nothing)
+        ld a,e
         add a,USED & 0xFF
         ld l,a
         ld h,USED >> 8
@@ -737,12 +870,85 @@ make:   call build
         nextreg 0x52,SLOT2
         ret
 
-; the figure's sprites: V_NTX x V_NTY tiles from pattern V_GRP * 4 on.
+; the figure's sprites: V_NTX x V_NTY tiles from pattern V_GRP * 4 on, left to right, row by row. HL = X, DE = Y,
+; C = the 4-bit pattern, IYL = the sprite, IYH = the palette offset.
 show:   ld a,(V_GRP)
         add a,a
         add a,a
-        ld (V_PN),a
-        ld hl,spr1
+        ld c,a
+        ld a,(V_OFF)
+        ld iyh,a
+        ld a,(V_NEW)
+        ld iyl,a
+        ld a,(V_MINR)
+        add a,31                                ; not-address: sprite border 32 less the planes' 1-row margin
+        ld e,a
+        ld d,0
+        ld hl,(V_Y)
+        add hl,de
+        ex de,hl
+        ld a,(V_NTY)
+.ty:    ld (V_TY),a                             ; rows left
+        ld a,(V_N0)
+        add a,a
+        add a,a
+        add a,24                                ; not-address: sprite border 32 less the planes' 8-pixel margin
+        ld l,a
+        ld h,0
+        ld a,(V_X)
+        add a,l
+        ld l,a
+        jr nc,.x
+        inc h
+.x:     ld a,(V_NTX)
+        ld b,a
+.tx:    ld a,iyl
+        cp MAXSPR
+        jr nc,.full
+        nextreg 0x34,a
+        inc iyl
+        ld a,l
+        nextreg 0x35,a                          ; X
+        ld a,iyh
+        or h
+        nextreg 0x37,a                          ; palette offset, X8
+        ld a,e
+        nextreg 0x36,a                          ; Y
+        ld a,c
+        srl a
+        or 0xC0
+        nextreg 0x38,a                          ; visible, attribute 4 on, pattern slot
+        ld a,c
+        and 1
+        rrca
+        rrca
+        or 0x80
+        bit 0,d
+        jr z,.y
+        inc a
+.y:     nextreg 0x39,a                          ; 4-bit, the half, Y8
+        inc c
+        ld a,l
+        add a,16                                ; not-address: a sprite's width
+        ld l,a
+        jr nc,.nx
+        inc h
+.nx:    djnz .tx
+        ld a,e
+        add a,16                                ; not-address: a sprite's height
+        ld e,a
+        jr nc,.ny
+        inc d
+.ny:    ld a,(V_TY)
+        dec a
+        jr nz,.ty
+.end:   ld a,iyl
+        ld (V_NEW),a
+        ret
+.full:  ld hl,V_BAD
+        inc (hl)
+        jr .end
+
 ; each: HL called for every tile (V_TX, V_TY), row by row.
 each:   ld (V_FN),hl
         xor a
@@ -1284,76 +1490,6 @@ tile1:
         ld (V_R),a
         pop bc
         djnz .row
-        ret
-
-; one sprite: tile (V_TX, V_TY) with pattern V_PN, palette offset V_OFF, at its place.
-spr1:   ld a,(V_NEW)
-        cp MAXSPR
-        jr c,.ok
-        ld hl,V_BAD
-        inc (hl)
-        ret
-.ok:    nextreg 0x34,a
-        ld a,(V_N0)
-        add a,a
-        add a,a
-        ld c,a
-        ld a,(V_TX)
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        add a,c
-        ld l,a
-        ld h,0
-        ld a,(V_X)
-        ld e,a
-        ld d,0
-        add hl,de
-        ld de,24                                ; not-address: sprite border 32 less the planes' 8-pixel margin
-        add hl,de
-        ld a,l
-        nextreg 0x35,a                          ; X
-        ld a,h
-        and 1
-        ld c,a
-        ld a,(V_OFF)
-        or c
-        nextreg 0x37,a                          ; palette offset, X8
-        ld a,(V_TY)
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        ld c,a
-        ld a,(V_MINR)
-        add a,c
-        add a,31                                ; not-address: sprite border 32 less the planes' 1-row margin
-        ld e,a
-        ld d,0
-        ld hl,(V_Y)
-        add hl,de
-        ld a,l
-        nextreg 0x36,a                          ; Y
-        ld a,h
-        and 1
-        ld e,a
-        ld a,(V_PN)
-        ld c,a
-        srl a
-        or 0xC0
-        nextreg 0x38,a                          ; visible, attribute 4 on, pattern slot
-        ld a,c
-        and 1
-        rrca
-        rrca
-        or 0x80
-        or e
-        nextreg 0x39,a                          ; 4-bit, the half, Y8
-        ld hl,V_PN
-        inc (hl)
-        ld hl,V_NEW
-        inc (hl)
         ret
 rom_end:
 
