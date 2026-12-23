@@ -3543,6 +3543,38 @@
    ],
    "edition_of": "finders_keepers"
   },
+  "598b8f949575615ab46a2ec7fbd78f2d": {
+   "game": "Fist II - The Legend Continues (128K)",
+   "doc": "fist_ii_the_legend_continues.md",
+   "nex": {
+    "plain": "20e4dafbee96b35a94f79c373f566185",
+    "sprites": "df127b520404d48f92c9eb1c81b14f3c",
+    "sprites_nooutline": "20842d928fded0c5efb2b4769be0aafa",
+    "sprites_clean": "671aec9929b5fe81ff117140cfb1f285",
+    "sprites_clean_nooutline": "0459ad2b8ccdd797e5975ac2c8c3a7c7"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "fist_ii_the_legend_continues",
+     "game": "Fist II - The Legend Continues (128K)",
+     "doc": "fist_ii_the_legend_continues.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "20e4dafbee96b35a94f79c373f566185",
+      "sprites": "df127b520404d48f92c9eb1c81b14f3c",
+      "sprites_nooutline": "20842d928fded0c5efb2b4769be0aafa",
+      "sprites_clean": "671aec9929b5fe81ff117140cfb1f285",
+      "sprites_clean_nooutline": "0459ad2b8ccdd797e5975ac2c8c3a7c7"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "c545645a8688f24428492937125fbfcd": {
    "game": "Flying Shark",
    "doc": "flying_shark.md",
