@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`
 
 ## Next session
-Stage: B2 again since 2026-12-23: the default build shows the figures black as the original (the owner's decision), the coloured looks are the NXC option `Coloured figures`. Next: a board test, then the speed revisit (about 0.98) and B3 (the full replay stamp, the owner's look). Inputs: zombie_calavera_prologue.z80 md5 57e45ce7 (the recording's SZX start state saved as .z80, RAM and registers equal), zombie_calavera_prologue.rzx sha256 6e5475d2def6, 53,148 frames. Start with: `python tools/marks.py flags zombie_calavera_prologue`.
+Stage: B2 passed again 2026-12-23 (one counted check, beta): the default build shows the figures black as the original (the owner's decision), the coloured looks are the NXC option `Coloured figures`. Next: a board test, then the speed revisit (about 0.98) and B3 (the full replay stamp, the owner's look). Inputs: zombie_calavera_prologue.z80 md5 57e45ce7 (the recording's SZX start state saved as .z80, RAM and registers equal), zombie_calavera_prologue.rzx sha256 6e5475d2def6, 53,148 frames. Start with: `python tools/marks.py flags zombie_calavera_prologue`.
 
 ## Snapshot and start (0b)
 48K; PC 59658 (0xE90A); IM 1, DI, I = 0x3F; up to 0 bytes below the interrupted SP; border 0. Plain: zombie_calavera_prologue.nex: FAILED: 48K block is too short (19223 bytes); simulated boot: not run. The user tests it on the Next with the stage-1 question.
@@ -60,7 +60,9 @@ Clash: none measured (0.2% of frames): black silhouettes on blue paper; the gain
 - Effects in this game: explosions stay as the original (ULA, black); bullets are small moving figures and become sprites.
 - Risk: the game never waits for the frame: the beam wait above answers it in the emulator's and the model's line counter; not yet seen on a real Next.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
-- Speed revisit: 2026-12-22, pace 0.9861 (simulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Speed revisit: 2026-12-23, pace 0.9844 (simulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 2 of 7 figure(s), never read at any moment (first frame 365 (build frame 370) at (221, 33)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 113, (113, 79): look there); h not judged: the gaps of 2 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 365 (build frame 370) at (72, 81)); 4 moments, pace 0.98 (simulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 0.98 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (B1)
 - Blanked graphics alone (first test, 354 passes from frame 1810): registers and memory equal to the original, the time equal to the T-state (63,934,444 T each).
@@ -71,7 +73,7 @@ Clash: none measured (0.2% of frames): black silhouettes on blue paper; the gain
   - Everything else is the original's picture, pixel for pixel: figures on black ground stay hidden, 27 percent of their pixels lie on black scenery.
   - Price: about 1.5 percent slower.
 - Callers over the whole recording (53,148 frames): redraw 0xDFAF from 0xC257 19,853 times, 0xB89F 33, 0x91D8 1, 0xBE1B 1, 0x9360 never (the game over text: its hook runs in the unit cases, and in an emulator with the energy counter 0xC7FE set to 1 by hand: no figure on the text, the wipe or the title, in the default and in the coloured build); wipe 0x8EA0 2, picture 0x6C6A 2; the game runs no LD A,R and no LD R,A.
-- Pace: about 0.98 on all three meters, slower than the original and above the 0.96 minimum (Speed revisit): simulator 0.9855, divergence check's strict windows 0.986, emulator 0.983 over 100 updates with the game state equal (quietest third 0.980, busiest 0.986; past update 112 the two runs play different games and the meter says nothing). Whole recording: the hooks take 50.1 of 3,568.6 million T, 1.4 percent, the worst one 7,189 T.
+- Pace: about 0.98 on all three meters, slower than the original and above the 0.96 minimum (Speed revisit). The black default: simulator 0.9851, divergence check's strict windows 0.9844, emulator 0.984 over 140 updates. The same hooks in the coloured build before it: 0.9855, 0.986 and 0.983 (100 updates with the game state equal; past update 112 the two runs play different games and the meter says nothing). Whole recording: the hooks take 50.1 of 3,568.6 million T, 1.4 percent, the worst one 7,189 T.
 - Divergence (621 passes): every difference that is not timing is in 0xDFB3-0xDFBA, the eight bytes the redraw composes one cell in; it writes all eight (0xE098-0xE0A7) before it reads them (0xE1D0-0xE1EC), and nothing else reads them. They hold figure pixels in the original and none in the build, by design.
 - Start keys: the title tune is played by the processor and polls the keys between notes, so a 5-frame press of 1 is missed on the emulator; 60 frames reach play. The key 1 alone starts play: later SPACE presses fall in play at frames that meet the two builds in other passes (look item e, a falling player a few lines apart), so none are sent.
 - Untouched areas, whole recording (53,148 frames): 0x5B00-0x61F7 (start-up tail at 0x5B00, 53 bytes) and ROM 0x3800-0x3D00 (hooks 0x386E-0x3A5D).
@@ -123,4 +125,4 @@ Clash: none measured (0.2% of frames): black silhouettes on blue paper; the gain
 - 2026-12-22 stage B1 (hooks, engine, whole recording in step).
 - 2026-12-23 stage B2 (hooks after the redraw call, R given back, record).
 - 2026-12-23 stage B2 (counted check passed at attempt 1; divergence with the build's own bytes named).
-- 2026-12-23 stage B2 again (black default, coloured looks as the option; every look's patterns and palette tested).
+- 2026-12-23 stage B2 again (black default, coloured looks as the option; every look's patterns and palette tested; counted check passed at the first attempt; the whole recording in step once more).

@@ -138,26 +138,30 @@
   "rules": {
    "ids": [
     "sprite-colours-fixed",
-    "outline-1px-4way",
     "items-no-attr-squares",
     "pace-min-096",
-    "figure-holes-see-through",
-    "paint-required",
-    "outline-default-on"
+    "paint-required"
    ],
-   "build": "c384c0845cc444106a96c7cb9c5fe07f",
+   "build": "78cec061414817a770f1126f0e4c7db7",
    "date": "2026-12-23",
+   "not_met": {
+    "outline-default-on": "declared: no outline by default (`- Figure outline: none`)"
+   },
    "na": {
+    "outline-1px-4way": "no outline in the default build",
     "taste-calls-as-options": "the original has no see-through effect (notes)"
    },
    "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 65, (-17, -17): look there)",
-    "player-colour": "4 of 16 figures shown have it (dark white, the default), not confirmed as the player: look"
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 113, (113, 79): look there)",
+    "player-colour": "20 of 20 figures shown have it (ink 0, bright 0, chosen for this game), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 2 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 365 (build frame 370) at (72, 81))"
    },
    "look_open": {
-    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 65, (-17, -17): look there)"
+    "c": "the outline of 2 of 7 figure(s), never read at any moment (first frame 365 (build frame 370) at (221, 33))",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 113, (113, 79): look there)",
+    "h": "the gaps of 2 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 365 (build frame 370) at (72, 81))"
    },
-   "pace": 0.9861,
+   "pace": 0.9844,
    "b2": "2026-12-23"
   },
   "history": [
@@ -168,6 +172,22 @@
     "note": "not recorded",
     "builds": {
      "sprites_nooutline": "0e8d43e084a947c8dbc3e5f517c8597a"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "78cec061414817a770f1126f0e4c7db7",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "coloured": "69cfcdd60a2d833bb3e3f361200af1f2",
+     "coloured_noedges": "0ef0579b9c27467b2b075bdb31e7d0fb"
     },
     "mark": "beta",
     "earned": "2026-12-23",
