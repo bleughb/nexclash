@@ -1,7 +1,7 @@
-# rec_snapshot (128K, isometric gyroscope rolling down scrolling slopes)
+# Gyroscope (128K, isometric gyroscope rolling down scrolling slopes)
 
 ## Next session
-Stage: A1 (design) closes with this check; B1 (the build) is open. Inputs: rec_snapshot.z80 sha256 536fc3af0527, rec.rzx sha256 704e5a4b1803, 15322 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1). Figures have no own colour: the standing colour rules apply (player dark white by default), do not ask. The ROM scroll (0x0E00) moves the whole screen: any sprite must be re-placed or hidden across it.
+Stage: B1 (the build). Inputs: rec_snapshot.z80 sha256 536fc3af0527, rec.rzx sha256 704e5a4b1803, 15322 frames. Files: asm/gyroscope_hooks.asm, nexclash/gyroscope.py, docs/sites/gyroscope.json. The published 48K dump of the game is the same code on a 48K machine; the engine takes the 128K state only.
 
 ## Snapshot and start (0b)
 128K; PC 50453 (0xC515); IM 1, DI, I = 0x00; up to 26 bytes below the interrupted SP; border 0. Plain: rec_snapshot.nex: tail at 0x5CC0 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (3 bytes the game reads there, first 0x5B66); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
@@ -32,25 +32,33 @@ Moving figures: yes. GATE: OK - every CALL site to the top plot routines in code
 - Routine 0xE7C5: character printer. Evidence: 0xE7CC LD (DE),A
 - Routine 0xE7FA: attribute writer. Evidence: 0xE803 LDIR
 - Figures: one plotter, four CALL sites: 0xD0BF player (frames 0-5), 0xE8B4 others (IX = record), 0xD741 player falling (frames 20-22), 0xD75C crash burst (frame 23). In: A = frame, D = x 0-255, C = y; tables 0xFE00 / 0xFF00 are plain screen line addresses (all 192 lines checked). Graphics 0xEA8A + 64 * frame: 32 bytes ink, 32 bytes mask, 16 x 16. Frames 6-9 spinning top, 10-15 ball, 16-19 sparks (level records at 0xE989, two per screen).
-- Design: the graphics of frames 0-22 are blanked in the file (ink 0, mask 255: 0xEA8A-0xF049), so save, plot and restore run in full, take the original's time and put back exactly the scenery they read; the engine takes the 23 pictures from the user's file into fixed sprite patterns. Frame 23 (the burst, a full block) keeps its bytes and shows on the ULA as in the original.
-- Hook e_player at 0xD0BF, e_other at 0xE8B4: keep D, C, A for figure 0 / the record's slot, then the original 0xE36E. Hook e_show at 0xD059 (its first 3 bytes, HALT and LD B,10, become CALL e_show; e_show runs the HALT itself, at the game's own speed, and returns B = 10; 0xD05C is a loop target, 0xD062 DJNZ, and stays): writes the three sprites' attributes in one burst in the border, so no figure is shown half moved. The original erases and redraws in view; that flicker goes.
-- Hook e_fall at 0xD741: shows the falling frame at once. Hook e_burst at 0xD75C: player sprite off, then the original draw. Hook e_clear at 0xD71F (CALL Z,0xD6F7): others off.
-- Hook e_scroll at 0xE77C (CALL 0x0E00, B = 21, one character row up a call): player sprite off (0xD0A4 has erased it before every scroll), the others move up 8 lines a call, as their pixels did in the original; at 0xD3FE (new screen) the others go off until 0xE8B4 draws them again. Clip window y 16-191 keeps them out of the HUD.
+- Design: the graphics of frames 0-22 are blanked in the file (ink 0, mask 255: 0xEA8A-0xF049), so save, plot and restore run in full, take the original's time and put back exactly the scenery they read; the engine takes the 23 pictures from the user's file into fixed sprite patterns. Frame 23 (the burst, a full block) keeps its bytes and shows on the ULA as in the original. The hooks live in a page of their own at slot 5 (0xA000), their entries (83 bytes) in the loader's old BASIC lines at 0x5CC0, which 15,322 recorded frames and 15,000 frames of machine play never touch.
+- Hook e_player at 0xD0BF, e_other at 0xE8B4: keep D, C, A for figure 0 / the record's figure, then the original 0xE36E. Hook e_show at 0xD059 (its first 3 bytes, HALT and LD B,10, become CALL e_show; 0xD05C is a loop target and stays): the HALT, then the sprites' attributes, each while the video line is off its old and its new lines. The sound routine runs inside the interrupt for up to 60,000 T, so the HALT can end in the middle of the picture: what the hook waits for the beam, and what the hooks cost, comes off the game's own wait loop (B = the rounds left).
+- Hook e_fall at 0xD741: the falling frame, shown when its plot is through. Hook e_burst at 0xD75C: the burst's plot, then the player's sprite off. Hook e_clear at 0xD71F (CALL Z,0xD6F7): others off. Hook e_level at 0xD18B (CALL 0xE768 at the bottom edge, where 0xD0A4 has erased the player): player off. Hook e_wipe at 0xD3D9 (CALL 0x0E44, rows 3-23 cleared after a bonus): all off.
+- Hook e_scroll at 0xE77C (CALL 0x0E00, B = 21, one character row up a call): the others move up 8 lines a call, as their pixels do in the original, and go off above row 2. Clip window y 16-191 keeps them out of the HUD.
+- Hook e_text at 0xD383, 0xD5E7, 0xD620 (the bonus, GAME OVER and CONGRATULATIONS boxes: CALL 0xD4C5 with the text behind it): the figures stay, as in the original, and lose the cells each printed row covers (a cut copy of the pattern, two a figure, never written while shown). Hook e_title at 0xE624 (the title unpacked over the picture): the unpacker's own loops for the picture's three thirds; a figure goes when its third is written.
 - Chosen: none: no card is needed: 23 fixed patterns, 3 sprites, one burst after HALT; the original's plot time stays, so no limiter. Rejected: optimise.pattern-cache (23 patterns, under 64); patch.xor-overlay-keep-ula (masked plot: 0xE3D0 AND (HL), 0xE3D1 OR E); patch.scratch-redirect (not needed: the blank graphic leaves the screen as it was); patch.pixel-ownership (nothing keeps figure pixels).
-- Later option, off by default: `Smooth movement`: a pass is two frames and positions are 8.8 fixed point (0xD7CF, 0xD7D1), so an in-between place can be shown on the second frame (patch.figure-glide). Only after the default build passes.
+- Later option, not built: `Smooth movement`: a pass is two frames and positions are 8.8 fixed point (0xD7CF, 0xD7D1), so an in-between place can be shown on the second frame (patch.figure-glide).
 - Blitter evaluation: not used because nothing is copied by the hooks in play: patterns are uploaded once at start, 3 sprites x 5 bytes a pass (docs/DDMA.md). The ROM scroll between screens stays as it is.
 - See-through effect: no: the plotter clears the body first (0xE3D0 AND (HL), mask 0 inside the figure); the survey's candidate is only that the figures wear the colours of the cells they cross, which is the clash to remove.
 - Default 1: every figure a sprite, all four CALL sites of 0xE36E handled: player, others, falling frames; the burst frame stays on the ULA (effects).
 - Default 2: scenery, HUD, timer, text and title stay on the ULA.
 - Default 3: depth: all figures in front of the scenery, as drawn; the others over the player (0xE862 draws after 0xD0A8).
 - Default 4: colour: one fixed colour per figure type, chosen once: the figure's body (mask 0, ink 0) carries it, its own ink lines stay black: player dark white, spinning top bright magenta, ball bright cyan, sparks bright red. The original shows each of these colours in its scenery.
-- Default 5: sprites off in the menu, title, level scroll (player), game over (0xD5E7) and congratulations (0xD620) texts; while the bonus box is up (0xD7E4 = 1, text cells x 80-167, y 80-119) a figure that touches the box is off, because the original prints the box over it.
-- Player colour: dark white (the default), other choices shown in the picture sheet.
+- Default 5: figures stay exactly as long as the original shows them: on under the three boxes (what a box covers is cut out), on until the title is written over them, on (the others) while the level scrolls; off only where the original erases them (the `- Hide` lines).
+- Hide 0xD71F (e_clear): the original keeps the others +0 frames: 0xD6F7 puts the scenery back there.
+- Hide 0xD18B (e_level): the player +0 frames: 0xD0A4 erased him in the same pass. The others stay and scroll.
+- Hide 0xD75C (e_burst): the player +0 frames: the burst's block is drawn over his place.
+- Hide 0xD3D9 (e_wipe): all +1 to 2 frames: the ROM clears rows 3-23 row by row; the sprites go as it starts.
+- Hide 0xE624 (e_title): all until their third of the screen is unpacked (0 to 4 frames).
+- Draws 0x0BBC, 0x0C08: text, HUD and boxes, stays. 0x0E17, 0x0E29, 0x0E40: the ROM's scroll, stays. 0x0E59, 0x0E5C, 0x0E80, 0x0E82: the ROM's clear, stays. 0xCF73-0xCF7C, 0xCFE2: HUD colours, stays. 0xE3D3, 0xE3DC, 0xE3E4: the plotter, sprites (frame 23 stays). 0xE462: scenery put back, erases. 0xE628, 0xE636: the title picture, stays. 0xE73D: the timer, stays. 0xE7CC: new rows, stays. 0xE7EB, 0xE7F7, 0xE803: the view's colours, stays. That is every place that wrote the screen in the whole recording and in 15,000 frames of machine play over game over, the title and the attract scroll.
+- Reads its own picture: no: the whole recording runs the same with the graphics emptied, every byte of memory outside the screen and the plotter's own buffers equal at every pass.
+- Player colour: dark white
 - Player figure: frame 4612, 171,22-182,35: the figure drawn by 0xD0BF, whose place 0xD7CF / 0xD7D1 the direction keys change
-- Figure outline: shape: black, 1 pixel, up/down/left/right only: the graphics carry their own closed black edge almost everywhere (looked at all 24 frames); B1 adds black only where a body pixel touches the outside directly, and never a second ring.
+- Figure outline: shape: black, 1 pixel, up/down/left/right only: the graphics carry their own closed black edge almost everywhere; the build adds black only where a body pixel touches the outside directly (frames 3, 10, 13 and the sparks 16-19), never a second ring. A ball's picture stands one row higher in its pattern where the ring needs the row below its box.
 - Figure holes: none in the player, top and ball frames; the gaps between the sparks (frames 16-19) are mask 255 and stay open.
 - Paint names: gyroscope, top, ball, sparks (falling frames belong to gyroscope).
-- Scenery hook: an empty stub at the end of e_scroll and at 0xD3FE (a new screen is complete), for painted scenery later.
+- Clean scenery: not built; possible: every screen is made of 8 x 8 tiles with one colour byte each from a table (0xE7C5, 0xE7D2), changed only by the scroll to the next screen (0xE768).
 - Controls: the menu's own choices stay: keys 0 and others, and a Kempston choice (0xE6B4 sets the flag 0xD015, 0xD324 IN A,(31)); nothing to add.
 - Pace start: 30-40:0
 - Pace keys: Q
@@ -58,12 +66,15 @@ Moving figures: yes. GATE: OK - every CALL site to the top plot routines in code
 - Pace: same plot work and the same HALT; hooks add a few hundred T a pass at 28 MHz; dry run on the original 722 passes in 1500 frames (two frames a pass); target 1.00, floor 0.96.
 - Design asks: effects, see-through, outlines, colour none
 - Effects in this game: the crash burst (frame 23) stays as the original.
-- Risk: the interrupt handler writes 7FFD and uses the ROM (slots 0-2, 6, 7), so the hook page goes in slot 3, 4 or 5 only; the figures' screen edges: x runs to 255 and the plotter writes a third byte beyond column 31 (wraps to the next line), a sprite is clipped there instead.
+- Risk: the interrupt handler writes 7FFD and uses the ROM (slots 0-2, 6, 7), so the hook page is in slot 5; only e_show, behind the interrupt, runs at 28 MHz: the others run at the game's speed, because the game's sound is made inside the interrupt and would be pitched up. R is given back as the original has it (0xD2C8 takes two bits of it for a bump's direction).
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
-- [none: no approach failed this stage] failed: none
-- [local: a design idea not yet proved by a build, so no shared card is changed here] worked: with save, plot and restore on the screen, a blank graphic (ink 0, mask 255) keeps the plotter's time and needs no store patches
+- [local: this game's title picture at 0xDBB2, found by one machine-played game over] failed: A1 took 0xDBA4-0xE36D as free because the recording never touched it; it holds the packed title picture, read again after every game over. Cost: a new place for the hooks before the first build. Earlier sign: the bytes were not zero.
+- [local: the three boxes and the bonus path of this game] failed: A1 switched the figures off under the boxes, in the bonus scroll and at game over; the original keeps them there. Found by reading each place that hides a sprite against what the original draws after it. Cost: one more hook (e_text) and none after the build.
+- [local: a HALT behind this game's sound interrupt] failed: A1 wrote the sprites right behind the HALT and called that the border; the sound routine runs inside the interrupt and can end the HALT at any line of the picture. The video line is looked at instead, and the wait comes off the game's own wait loop.
+- [kb lesson.empty-the-graphics-replay-the-recording] worked: the whole recording played on the emptied game with every hook beside the original's code: no difference in 5,474 pictures, compared pixel by pixel, on the third try of the verifier (the first two faults were the verifier's own).
+- [local: a replay steps a HALT as thousands of instructions] process: a tracked address on a HALT is met once every 4 T of the wait; the verifier takes the instruction behind it.
 
 ## Friction
 - reuse: [none: nothing at intake]
@@ -73,11 +84,13 @@ Moving figures: yes. GATE: OK - every CALL site to the top plot routines in code
 - scratch: [none: nothing at intake]
 
 ## Technique use
-- [none: no card or probe used this stage]
+- patch.restore-speed: used (e_show only, checked at all four clocks)
+- patch.preserve-r: used (every hook gives R back; exact for the plotter's and the wait's hooks)
 
 ## Lesson use
-- [none: no shared lesson read]
+- lesson.empty-the-graphics-replay-the-recording: used, it is the verifier's plan
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage 1 (design: blanked graphics, sprites shown after the HALT).
+- 2026-12-23 stage B1 (hook page at slot 5, eleven hooks at thirteen places; design corrected: free memory, hides, beam).

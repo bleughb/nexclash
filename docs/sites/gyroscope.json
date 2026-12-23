@@ -1,0 +1,257 @@
+{
+ "game": "gyroscope",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.pass.player",
+   "addr": "0xD0BF",
+   "bank": 0,
+   "bytes": "cd6ee3c9",
+   "note": "the player's draw: CALL the plotter, A = frame 0-5, D = x, C = y. Patched: CALL e_player, his place kept for the next pass"
+  },
+  {
+   "name": "local.pass.others",
+   "addr": "0xE8B4",
+   "bank": 0,
+   "bytes": "cd6ee3dde1",
+   "note": "the draw of one of the two others, IX = its record: CALL the plotter / POP IX. Patched: CALL e_other"
+  },
+  {
+   "name": "local.fall.draw",
+   "addr": "0xD741",
+   "bank": 0,
+   "bytes": "cd6ee30604",
+   "note": "the falling player: CALL the plotter (frames 20-22), four frames each. Patched: CALL e_fall, the sprite shown when the plotter is through"
+  },
+  {
+   "name": "local.burst.draw",
+   "addr": "0xD75C",
+   "bank": 0,
+   "bytes": "cd6ee3c1",
+   "note": "the crash burst: CALL the plotter (frame 23), 30 times. Patched: CALL e_burst: the player's sprite off under the burst, which stays on the ULA"
+  },
+  {
+   "name": "local.pass.top",
+   "addr": "0xD05A",
+   "bank": 0,
+   "bytes": "060a0e00000d20fc10f8c9",
+   "note": "behind the HALT of a pass: LD B,10, the wait loop"
+  },
+  {
+   "name": "frame.wait",
+   "addr": "0xD059",
+   "bank": 0,
+   "bytes": "76060a0e00000d20fc10f8c9",
+   "note": "HALT / LD B,10 / the wait loop / RET, once a pass. Patched: its first 3 bytes, CALL e_show: the HALT, the sprites at their places, then the rest of the wait (0xD05C, a loop target, stays)"
+  },
+  {
+   "name": "local.scroll.step",
+   "addr": "0xE77C",
+   "bank": 0,
+   "bytes": "cd000e76",
+   "note": "a new screen, 20 times: CALL the ROM's scroll of rows 2-23 by one row / HALT. Patched: CALL e_scroll: the others go up with the picture"
+  },
+  {
+   "name": "local.level.scroll",
+   "addr": "0xD18B",
+   "bank": 0,
+   "bytes": "cd68e7010002",
+   "note": "the player left at the bottom edge: CALL the scroll to the next screen; his pixels were erased before. Patched: CALL e_level: his sprite off"
+  },
+  {
+   "name": "local.others.clear",
+   "addr": "0xD71F",
+   "bank": 0,
+   "bytes": "ccf7d6",
+   "note": "a lost life: CALL Z,the erase of the others. Patched: CALL Z,e_clear: their sprites off"
+  },
+  {
+   "name": "local.bonus.wipe",
+   "addr": "0xD3D9",
+   "bank": 0,
+   "bytes": "cd440e",
+   "note": "after the bonus: CALL the ROM's clear of rows 3-23. Patched: CALL e_wipe: every sprite off"
+  },
+  {
+   "name": "local.title.copy",
+   "addr": "0xE624",
+   "bank": 0,
+   "bytes": "01001b7eeda0",
+   "note": "the title picture is unpacked over the screen: LD BC,6912 / LD A,(HL) / LDI. Patched: CALL e_title: the picture's thirds unpacked there, the figures of a third off as it is written"
+  },
+  {
+   "name": "local.text.bonus",
+   "addr": "0xD383",
+   "bank": 0,
+   "bytes": "cdc5d4160a",
+   "note": "the bonus box: CALL the inline text printer. Patched: CALL e_text: the figures lose what a printed cell covers"
+  },
+  {
+   "name": "local.text.over",
+   "addr": "0xD5E7",
+   "bank": 0,
+   "bytes": "cdc5d4160c",
+   "note": "the GAME OVER box: CALL the inline text printer. Patched: CALL e_text"
+  },
+  {
+   "name": "local.text.won",
+   "addr": "0xD620",
+   "bank": 0,
+   "bytes": "cdc5d41608",
+   "note": "the CONGRATULATIONS box: CALL the inline text printer. Patched: CALL e_text"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xE36E",
+   "bank": 0,
+   "bytes": "d5c526006f292929292929c5018aea09",
+   "note": "the figure plotter: A = frame, D = x, C = y; 16 rows of 3 bytes, mask and ink. Its time is kept: the graphics it draws are emptied"
+  },
+  {
+   "name": "local.scroll.entry",
+   "addr": "0xE768",
+   "bank": 0,
+   "bytes": "cde9e73e0332485c",
+   "note": "the scroll to a new screen"
+  },
+  {
+   "name": "local.others.erase",
+   "addr": "0xD6F7",
+   "bank": 0,
+   "bytes": "dd2173e9dd5602dd",
+   "note": "the erase of the two others"
+  },
+  {
+   "name": "local.text.printer",
+   "addr": "0xD4C5",
+   "bank": 0,
+   "bytes": "e1e5e57ed7e1237efe8020f623c1e5c9",
+   "note": "prints the text behind the CALL up to 0x80, through RST 16; returns behind it"
+  },
+  {
+   "name": "local.title.literal",
+   "addr": "0xE62B",
+   "bank": 0,
+   "bytes": "b720f9",
+   "note": "the title unpacker behind a copied byte: OR A / JR NZ"
+  },
+  {
+   "name": "local.title.run",
+   "addr": "0xE63D",
+   "bank": 0,
+   "bytes": "f13d20f2",
+   "note": "the title unpacker behind a zero of a run: POP AF / DEC A / JR NZ"
+  },
+  {
+   "name": "local.scroll.look",
+   "addr": "0xE780",
+   "bank": 0,
+   "bytes": "11e050ed53e5e7",
+   "note": "behind the ROM's scroll and its HALT; the picture and the others have moved"
+  },
+  {
+   "name": "local.over.wait",
+   "addr": "0xD618",
+   "bank": 0,
+   "bytes": "10fd3e00",
+   "note": "behind the GAME OVER box and a first HALT: DJNZ, the rest of the wait"
+  },
+  {
+   "name": "local.won.wait",
+   "addr": "0xD6B7",
+   "bank": 0,
+   "bytes": "06147610fd",
+   "note": "behind the CONGRATULATIONS box: LD B,20 / HALT / DJNZ"
+  },
+  {
+   "name": "local.bonus.wait",
+   "addr": "0xD3CD",
+   "bank": 0,
+   "bytes": "cd88db",
+   "note": "behind the bonus box: CALL the tune"
+  },
+  {
+   "name": "local.scroll.first",
+   "addr": "0xE84C",
+   "bank": 0,
+   "bytes": "c111e05010d9c970",
+   "note": "the end of the two rows scrolled before a new screen"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0xEA8A",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "00000000018007e0199821844db2b99db5adb7edb81d4ff22004199807e00180fffffffffe7ff81fe007c003800100000000000000008001c003e007f81ffe7f",
+   "note": "the graphics: 24 frames of 32 bytes ink and 32 bytes mask. Frames 0-22 are emptied in the build"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0xE973",
+   "note": "the two others, 9 bytes each: slot (0 none), y, x, old y, old x, first frame, end frame, frame, direction"
+  },
+  {
+   "name": "local.player.x",
+   "kind": "value",
+   "value": "0xD7D0",
+   "note": "the player's x (the whole part)"
+  },
+  {
+   "name": "local.player.y",
+   "kind": "value",
+   "value": "0xD7D2",
+   "note": "the player's y (the whole part)"
+  },
+  {
+   "name": "local.player.frame",
+   "kind": "value",
+   "value": "0xD7D7",
+   "note": "the player's frame, 0-5"
+  },
+  {
+   "name": "local.others.on",
+   "kind": "value",
+   "value": "0xD7E3",
+   "note": "1: this screen has others"
+  },
+  {
+   "name": "local.plot.vars",
+   "kind": "value",
+   "value": "0xE4F3",
+   "note": "the plotter's own variables, 11 bytes"
+  },
+  {
+   "name": "local.save.buffers",
+   "kind": "value",
+   "value": "0xF46A",
+   "note": "the scenery saved under each figure: 3 x 48 bytes"
+  },
+  {
+   "name": "local.rom.scroll",
+   "kind": "value",
+   "value": "0x0E00",
+   "note": "the ROM's CL-SCROLL behind its first instruction: B = rows"
+  },
+  {
+   "name": "local.rom.clear",
+   "kind": "value",
+   "value": "0x0E44",
+   "note": "the ROM's CL-LINE: B = rows from the bottom"
+  },
+  {
+   "name": "local.hook.area",
+   "kind": "value",
+   "value": "0x5CC0",
+   "note": "the hooks' entries: the loader's old BASIC lines, which no instruction of the recording or the machine's play touches"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x5D20",
+   "note": "the start-up tail behind them"
+  }
+ ]
+}
