@@ -65,12 +65,13 @@ V_T     EQU ST+23               ; not-address: a byte in the window move
 ORDER   EQU ST+0x20             ; not-address: NLIVE layer numbers, first = back
 REC     EQU ST+0x30             ; not-address: NLIVE x 16 (fields R_*)
 GBUF    EQU ST+0xB0             ; not-address: the draw's graphic, MAXB x 3
-WIN     EQU ST+0x200            ; not-address: NLIVE x WSIZE windows
-TMPW    EQU ST+0x840            ; not-address: a window being moved
-IMG     EQU ST+0x928            ; not-address: the square, a row every 8 bytes (pixels p0..p3 at +0,2,4,6, the ring
+WIN     EQU ST+0x32C            ; not-address: NLIVE x WSIZE windows (0x200-0x32B stay clear: the game's patched JP at
+                                ; 0xC326 lies at that place of slot 6, and a check that reads it sees one value there)
+TMPW    EQU ST+0x96C            ; not-address: a window being moved
+IMG     EQU ST+0xA48            ; not-address: the square, a row every 8 bytes (pixels p0..p3 at +0,2,4,6, the ring
                                 ; pixels outside them at +1,3,5,7); rows -1 .. 32
 V_RD    EQU ST+24               ; not-address: not 0: this draw's rows ran before its sprites
-V_X     EQU ST+0x908            ; not-address: 8 bytes: the plotter's exit DE, BC, HL, AF
+V_X     EQU ST+0xA34            ; not-address: 8 bytes: the plotter's exit DE, BC, HL, AF
 V_NZ    EQU ST+26               ; not-address: square rows that can hold a pixel (content rows + 2)
 V_LO    EQU ST+27               ; not-address: scan: the first and last window rows to read
 V_HIR   EQU ST+28               ; not-address
@@ -115,16 +116,22 @@ OUTLINE EQU 0x00                ; not-address: the outline's colour (RRRGGGBB, b
         ld a,r
         push af
         ENDM
+        MACRO CLEARED           ; the registers and flags the game's clearing loop ends with
+        ld hl,HW_SCREEN+0x1800
+        ld c,0
+        ld a,h
+        cp h
+        ENDM
         MACRO R_EXIT
         pop af
         ld r,a
         pop af
         ENDM
 R_PL    EQU 92                  ; not-address: R deltas (mod 128)
-R_CLR   EQU 118                  ; not-address
+R_CLR   EQU 88                  ; not-address
 R_OFF   EQU 122                  ; not-address
 R_OFFDE EQU 122                  ; not-address
-R_LIFE  EQU 118                  ; not-address
+R_LIFE  EQU 89                  ; not-address
 R_END   EQU 123                  ; not-address
 
         ORG 0x386E
@@ -263,27 +270,26 @@ pl_r:   ld a,(de)
 
 ; ---- the game's own screen clears ---------------------------------------------------------------------------------
 ; Both are LD HL,start / LD C,0 / LD A,88 / LD (HL),C / INC HL / CP H / JR NZ: the picture stays until the loop gets to
-; it. So the hook runs the loop itself, at the caller's speed, up to the last byte, and a figure's sprites go when
+; it. So the hook runs the loop itself, at the caller's speed, and a figure's sprites go when
 ; the screen third that holds its lowest line is clear: not at the loop's start (owner's rule: no figure goes before the
-; original takes it off). The loop's last pass is left to the game, so its registers end as its own.
+; original takes it off). The game goes on after its loop, with the loop's registers.
 ; screen.clear (the level start): LD HL,screen -> JP e_clr
 e_clr:  R_ENTRY
         call save
-        ld a,R_CLR
-        call r_fix0
         call thirds
+        ld a,(V_RB)             ; the loop's own M1s, with those of the interrupts taken in it
+        add a,R_CLR
+        call r_fix0
         call rest
         R_EXIT
-        ld hl,HW_SCREEN+0x17FF
-        jp SITE_LOCAL_SCREEN_CLEAR_BODY
+        CLEARED
+        jp SITE_LOCAL_SCREEN_CLEAR_DONE
 
-; a life lost: LD HL,0 -> CALL sprites_off_hl. The loop starts in the ROM (no store lands there): seven frames in which
+; a life lost: LD HL,0 -> JP sprites_off_hl. The loop starts in the ROM (no store lands there): seven frames in which
 ; the old picture stands, read here in place of written (the same time), then the screen.
 sprites_off_hl:
         R_ENTRY
         call save
-        ld a,R_LIFE
-        call r_fix0
         call slow
         ld hl,0
         ld a,HW_SCREEN >> 8
@@ -293,10 +299,13 @@ lf_l:   ld c,(hl)
         jr nz,lf_l
         nextreg 0x07,3
         call thirds
+        ld a,(V_RB)
+        add a,R_LIFE
+        call r_fix0
         call rest
         R_EXIT
-        ld hl,HW_SCREEN+0x17FF
-        ret
+        CLEARED
+        jp SITE_LOCAL_LIFE_CLEAR_DONE
 
 ; slow: the caller's speed back (save's frame at SP + 2). A, IX lost.
 slow:   ld ix,2
@@ -305,14 +314,21 @@ slow:   ld ix,2
         nextreg 0x07,a
         ret
 
-; thirds: the screen's pixels cleared as the game's loop does it, all but the last byte; the figures go third by third.
+; thirds: the screen's pixels cleared as the game's loop does it; the figures go third by third.
 thirds: ld ix,2
         add ix,sp
         ld d,(ix+3)             ; the caller's speed
         ld hl,HW_SCREEN
         ld c,0
         ld e,64
-td_l:   ld a,d
+        xor a
+        ld (V_RB),a
+td_l:   ld a,(V_RB)
+        ld b,a
+        ld a,r
+        sub b
+        ld b,a                  ; R here less the count so far
+        ld a,d
         nextreg 0x07,a
         ld a,h
         add a,8
@@ -321,6 +337,9 @@ td_c:   ld (hl),c
         cp h
         jr nz,td_c
         nextreg 0x07,3
+        ld a,r
+        sub b
+        ld (V_RB),a
         push de
         push hl
         push bc
@@ -333,32 +352,13 @@ neg_clr:
         ld a,e
         add a,64
         ld e,a
-        cp 192
-        jr nz,td_l
-        ld a,d                  ; the last third, its last byte left
-        nextreg 0x07,a
-        ld b,8
-        ld a,0xFF
-td_d:   ld (hl),c
-        inc hl
-        cp l
-        jr nz,td_d
-        dec b
-        jr z,td_e
-        ld (hl),c
-        inc hl
-        jr td_d
-td_e:   nextreg 0x07,3
+        jr nz,td_l              ; lines 64, 128, 192; then every layer
 neg_life:
         jp clr
 
-; hide: the figures whose lowest line is above line A go: their layers out of the order list, the others painted. The
-; game's interrupt handler runs in this span at a level start and uses IY, so interrupts are held off for it.
+; hide: the figures whose lowest line is above line A go: their layers out of the order list, the others painted.
 hide:   ld (V_T),a
-        ld a,i
-        push af
-        di
-        push iy
+        push iy                 ; the game's, for the interrupts taken in the loops
         ld iy,REC
         ld bc,NLIVE*256
 hd_l:   ld a,(iy+R_USED)
@@ -380,9 +380,6 @@ hd_n:   ld de,16
         djnz hd_l
         call paint
         pop iy
-        pop af
-        ret po
-        ei
         ret
 
 ; ---- a list entry's end: JP local.list.next -> JP e_end -----------------------------------------------------------

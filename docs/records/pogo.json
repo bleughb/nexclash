@@ -60,19 +60,19 @@
   },
   "sprites": {
    "file": "pogo_sprites.nex",
-   "md5": "802d4d49b71f41faa64fa5e4677af5ed"
+   "md5": "afff33de23803e5adb72e80172330d20"
   },
   "nooutline": {
    "file": "pogo_nooutline.nex",
-   "md5": "4d2fca2770b70c8d02473da569d567d2"
+   "md5": "a5cdacf26508c67dbd6b89359129c825"
   },
   "solid": {
    "file": "pogo_solid.nex",
-   "md5": "7eb9853149c89b75f5d9f7117c4c909f"
+   "md5": "f3fbc866810a0a938210faf58997b325"
   },
   "solidmagenta": {
    "file": "pogo_solidmagenta.nex",
-   "md5": "b2fd4b2837e5974a6f63a0b3d2f39902"
+   "md5": "31474dde69df55e91d8164116e5fa075"
   }
  },
  "repro": [],
@@ -142,16 +142,16 @@
    "scope": "the recording",
    "evidence": "games/pogo.md#verify-b2",
    "status": "pass",
-   "build": "802d4d49"
+   "build": "afff33de"
   }
  ],
  "built_from": {
-  "sources": "aebaff81121f24d3",
+  "sources": "da61919aba7204a8",
   "outputs": {
-   "sprites": "802d4d49b71f41faa64fa5e4677af5ed",
-   "nooutline": "4d2fca2770b70c8d02473da569d567d2",
-   "solid": "7eb9853149c89b75f5d9f7117c4c909f",
-   "solidmagenta": "b2fd4b2837e5974a6f63a0b3d2f39902"
+   "sprites": "afff33de23803e5adb72e80172330d20",
+   "nooutline": "a5cdacf26508c67dbd6b89359129c825",
+   "solid": "f3fbc866810a0a938210faf58997b325",
+   "solidmagenta": "31474dde69df55e91d8164116e5fa075"
   }
  },
  "mark": {

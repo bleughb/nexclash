@@ -39,6 +39,7 @@ NR_SLOT6 = hwaddr.NR_MMU0 + 6   # not-address: the MMU slot a hook maps the stat
 SLOT6 = 6 * 0x2000              # not-address: the first address of MMU slot 6 (8K slots)
 PCODE = 0x0C00                  # not-address: offset of the page's code in the state page (the asm's PCODE - ST)
 NLIVE, WC, WR, MAXB, CROWS = 8, 5, 40, 40, 30   # not-address: layers, window bytes a row, window rows, draw rows, square rows
+WINDOWS = 0x32C                 # not-address: the layers' windows in the state page (the asm's WIN - ST)
 PACE = 0x1C0                    # not-address: the pace library's state in the state page (the asm's HLIB_V_PACE - ST)
 PATBYTES = 128 * 128            # not-address: sprite pattern memory (128 4-bit patterns of 128 bytes)
 RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
@@ -53,14 +54,14 @@ COPY = S('local.menu_copy_f')                 # LD DE,screen before a screen thi
 # patched site: (hook symbol, length, kind); the menu sites are CALLs, the others JPs
 HK = {PLOT: ('e_pl', 4, 'plot'), CLEAR: ('e_clr', 3, 'clear'), COPY: ('sprites_off_de', 3, 'off_de')}
 LIFE = S('local.life_clear')            # the game's own clear when a life is lost
-LIFE_DONE, CLEAR_DONE = LIFE + 13, CLEAR_BODY + 9        # after each clearing loop's JR NZ
+LIFE_DONE, CLEAR_DONE = S('local.life_clear_done'), S('local.screen.clear_done')      # after each clearing loop
 HK[LIFE] = ('sprites_off_hl', 3, 'off_hl')
 HK.update({S(n): ('sprites_off', 3, 'off') for n in OFF_SITES})
 ENDS = ('local.list.end_a', 'local.list.end_b')
 HK.update({S(n): ('e_end', 3, 'end') for n in ENDS})
 SITE_NAMES = {PLOT: 'plotter.entry', CLEAR: 'screen.clear', COPY: 'local.menu_copy_f', LIFE: 'local.life_clear'}
 SITE_NAMES.update({S(n): n for n in OFF_SITES + ENDS})
-CALL_KINDS = ('off', 'off_de', 'off_hl')
+CALL_KINDS = ('off', 'off_de')
 INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
 # One fixed colour a class (ink + 8 x BRIGHT), never read from the screen; the asm's ccol is the same table. Class 0: a caller
 # not in the table.
@@ -699,6 +700,8 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
         model.paint()
     else:
         model.clear()
+        if any(ns.page[WINDOWS:WINDOWS + NLIVE * WC * WR]):
+            fl.append('a cleared layer still holds pixels: the next figure in it would show them')
     n = ns.page[0]
     if list(ns.page[0x20:0x20 + n]) != model.order:
         fl.append('order list %s, the model %s' % (list(ns.page[0x20:0x20 + n]), model.order))
@@ -896,7 +899,7 @@ def unit_tests(patch, states):
         base = next(s for s in states if s[0] == 'plot' and s[5].order)
         ran = {s[1] for s in states}
         for a, (_sym, _n, kind) in HK.items():
-            if kind not in CALL_KINDS + ('end',) or a in ran and kind != 'end':
+            if kind not in CALL_KINDS + ('off_hl', 'end') or a in ran and kind != 'end':
                 continue
             for speed in hooklib.CLOCKS:
                 R = list(base[2])

@@ -44,7 +44,7 @@
    "addr": "0xA65C",
    "bytes": "2100403e580e0071",
    "mask": "ffffffffffffffff",
-   "note": "the level start: LD HL,screen / LD A,88 / LD C,0 then the loop clears 6144 pixel bytes, then the colours are copied in from 0x5E00; every figure is wiped without the plotter. Patched: LD HL,screen -> JP e_clr (the loop in the same time, each figure's sprites hidden when its screen third is clear; the last byte left to the game)"
+   "note": "the level start: LD HL,screen / LD A,88 / LD C,0 then the loop clears 6144 pixel bytes, then the colours are copied in from 0x5E00; every figure is wiped without the plotter. Patched: LD HL,screen -> JP e_clr (the loop in the same time, each figure's sprites hidden when its screen third is clear), on after the loop"
   },
   {
    "name": "local.screen.clear_body",
@@ -225,7 +225,7 @@
    "addr": "0xADA7",
    "bytes": "210000400e003e5871",
    "mask": "ffffffffffffffffff",
-   "note": "a life lost: LD HL,0 / LD B,B / LD C,0 / LD A,88 then the loop clears 0x0000-0x57FF (seven frames in the ROM's addresses, then every pixel), and the pyramid is drawn again with no figure taken off by the plotter. Patched: CALL sprites_off_hl (the loop in the same time, each figure's sprites hidden when its screen third is clear), which leaves the loop's last byte to the game"
+   "note": "a life lost: LD HL,0 / LD B,B / LD C,0 / LD A,88 then the loop clears 0x0000-0x57FF (seven frames in the ROM's addresses, then every pixel), and the pyramid is drawn again with no figure taken off by the plotter. Patched: JP sprites_off_hl (the loop in the same time, each figure's sprites hidden when its screen third is clear), which goes on after the loop"
   },
   {
    "name": "local.ride.first",
@@ -260,6 +260,20 @@
    "kind": "value",
    "value": "0x0E44",
    "note": "the ROM's CL-LINE (clear the bottom B lines) the menu.cls_* sites call: sprites_off calls it first"
+  },
+  {
+   "name": "local.screen.clear_done",
+   "addr": "0xA668",
+   "bytes": "2100",
+   "mask": "ffff",
+   "note": "after the level start's clearing loop: e_clr goes on here. Not patched"
+  },
+  {
+   "name": "local.life_clear_done",
+   "addr": "0xADB4",
+   "bytes": "cd6361",
+   "mask": "ffffff",
+   "note": "after the clearing loop of a lost life: sprites_off_hl goes on here. Not patched"
   }
  ]
 }
