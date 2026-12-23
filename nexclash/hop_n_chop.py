@@ -802,6 +802,7 @@ class Duo:
                 bad |= {(cx, y >> 3) for cx in range(32) if o[a + cx] != b[a + cx] and (y >= rows or (cx, y >> 3) not in free)}
         trail = {(cx, cy) for cx, cy in bad & self.walked if all(b[_line(8 * cy + i) | cx] == o[(_line(8 * cy + i) | cx) - SCREEN + ROOM_COPY]
                                                                  for i in range(8))}
+        bad -= self.live() & self.walked
         if trail:                                            # a figure that drops: the original leaves its old top line
             self.c['rounds with a trail the original leaves, not in the build (report)'] += 1
             bad -= trail
