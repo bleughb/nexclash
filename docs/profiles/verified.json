@@ -929,8 +929,8 @@
    "game": "Batman: The Caped Crusader, A Fete Worse than Death (128K)",
    "doc": "batman_the_caped_crusader.md",
    "nex": {
-    "plain": "0262d7b7e9869414b6752ed479a7b784",
-    "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
+    "plain": "a402a72e1df3828714a1e33c48c2ed65",
+    "sprites": "ee4106a7bb194d9372526f2ee1a9cd2b"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -943,8 +943,34 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "0262d7b7e9869414b6752ed479a7b784",
-      "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
+      "plain": "a402a72e1df3828714a1e33c48c2ed65",
+      "sprites": "ee4106a7bb194d9372526f2ee1a9cd2b"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "0226a0dddaa5193ec670dea18ef6d1a1": {
+   "game": "Batman: The Movie (128K)",
+   "doc": "batman_the_movie.md",
+   "nex": {
+    "plain": "553ebfd19d575ba5b79e63dbe0640c14",
+    "sprites": "00f5f9ddd222aa094d4e2409199ae04f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "batman_the_movie",
+     "game": "Batman: The Movie (128K)",
+     "doc": "batman_the_movie.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "553ebfd19d575ba5b79e63dbe0640c14",
+      "sprites": "00f5f9ddd222aa094d4e2409199ae04f"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -1956,6 +1982,34 @@
      },
      "grade": "human-played",
      "mark": "bronze"
+    }
+   ]
+  },
+  "0d1740a833bfc87c7b992c9ca4142f5c": {
+   "game": "City Connection (48K)",
+   "doc": "city_connection.md",
+   "nex": {
+    "plain": "bed32316e3c17624abdf068c5eb8d19b",
+    "sprites": "44f0ada6481331455ee90c24bdeaec0e",
+    "nooutline": "c4b56390e7cb5c5bf4dcc4a9d9d6e604"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "city_connection",
+     "game": "City Connection (48K)",
+     "doc": "city_connection.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "bed32316e3c17624abdf068c5eb8d19b",
+      "sprites": "44f0ada6481331455ee90c24bdeaec0e",
+      "nooutline": "c4b56390e7cb5c5bf4dcc4a9d9d6e604"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
@@ -4033,6 +4087,32 @@
    ],
    "edition_of": "gunrunner"
   },
+  "24eb18f42181174dc36d4d04b51df5d4": {
+   "game": "Gyroscope (128K)",
+   "doc": "gyroscope.md",
+   "nex": {
+    "plain": "8eeff0523bbdc3bd356358b300f92571",
+    "sprites": "b39b6a6ae55233e1437a0c3728fef934"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "gyroscope",
+     "game": "Gyroscope (128K)",
+     "doc": "gyroscope.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "8eeff0523bbdc3bd356358b300f92571",
+      "sprites": "b39b6a6ae55233e1437a0c3728fef934"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "2a562432b458a7fd413a1341c2d4f5ef": {
    "game": "H.E.R.O.",
    "doc": "h_e_r_o.md",
@@ -5269,7 +5349,7 @@
    "game": "Magicland Dizzy",
    "doc": "magicland_dizzy.md",
    "nex": {
-    "plain": "621307dd014f2f0d8b81f12d000f5998",
+    "plain": "36832579c31a8dc7bb77a0524e288c3a",
     "sprites": "f0e32785990472fb01a8370e3a187e78"
    },
    "proof": "differential",
@@ -5283,7 +5363,7 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "621307dd014f2f0d8b81f12d000f5998",
+      "plain": "36832579c31a8dc7bb77a0524e288c3a",
       "sprites": "f0e32785990472fb01a8370e3a187e78"
      },
      "grade": "machine-played",
@@ -6461,6 +6541,38 @@
     }
    ]
   },
+  "8f54703ce4a8adaad197f8f20f2548e2": {
+   "game": "Pang (128K)",
+   "doc": "pang.md",
+   "nex": {
+    "plain": "b49112ee89b32d52f396da3188d5d5ab",
+    "sprites": "0ac348b7db5c78e38bcac57700bfddf6",
+    "sprites_nooutline": "b77a44c3121d154a2b12629df911b223",
+    "sprites_yellow": "cb659461af55466a77122427b6b0b289",
+    "sprites_magenta": "c04f4a0dcb290f7aa8b124e9ee2a46ac"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "pang",
+     "game": "Pang (128K)",
+     "doc": "pang.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b49112ee89b32d52f396da3188d5d5ab",
+      "sprites": "0ac348b7db5c78e38bcac57700bfddf6",
+      "sprites_nooutline": "b77a44c3121d154a2b12629df911b223",
+      "sprites_yellow": "cb659461af55466a77122427b6b0b289",
+      "sprites_magenta": "c04f4a0dcb290f7aa8b124e9ee2a46ac"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "75b969b9da612b72c7780e11a862dbdd": {
    "game": "Pentagram",
    "doc": "pentagram.md",
@@ -6762,6 +6874,38 @@
     }
    ],
    "edition_of": "platoon"
+  },
+  "4591ddcb067f5e7c23693dc1c502ecfb": {
+   "game": "Pogo (48K)",
+   "doc": "pogo.md",
+   "nex": {
+    "plain": "b4e07dae7fae259bf8a6a1675a164492",
+    "sprites": "afff33de23803e5adb72e80172330d20",
+    "nooutline": "a5cdacf26508c67dbd6b89359129c825",
+    "solid": "f3fbc866810a0a938210faf58997b325",
+    "solidmagenta": "31474dde69df55e91d8164116e5fa075"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "pogo",
+     "game": "Pogo (48K)",
+     "doc": "pogo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b4e07dae7fae259bf8a6a1675a164492",
+      "sprites": "afff33de23803e5adb72e80172330d20",
+      "nooutline": "a5cdacf26508c67dbd6b89359129c825",
+      "solid": "f3fbc866810a0a938210faf58997b325",
+      "solidmagenta": "31474dde69df55e91d8164116e5fa075"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
   },
   "ecf020548a34856a5a627885a73e8cbd": {
    "game": "Preliminary Monty (128K)",
