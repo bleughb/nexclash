@@ -130,6 +130,14 @@
    "note": "(0xC796 in play) its third row; patched: CALL d4rom"
   },
   {
+   "name": "local.head.write",
+   "addr": "0xC1FC",
+   "bank": 0,
+   "bytes": "0ab677032c0a",
+   "mask": "ffffffffffff",
+   "note": "(0xC8C3 in play) writes the head's rows at the place HL. Never patched: all its places come from the five CALLs above, which give places in the ROM"
+  },
+  {
    "name": "local.made.copied",
    "addr": "0xC0DF",
    "bank": 0,
