@@ -8,6 +8,12 @@
    "text": "v1.1 round 3: a deferred hide must have an end the game always reaches. Pending sprites waited for the next draw; a screen scroll erases every figure and draws none until the new screen is in, so the witch and the bats stood still through it (Jon, KS3). The scroll now hides them all.",
    "quote": "v1.1 round 3: a deferred hide must have an end the game always reaches. Pending sprites waited for the next",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/underground.md",
+   "text": "A figure taken off waited for the next drawing list so as not to blink; before the ending the next list is 100 frames away and the object just taken stood there. Now every taking-off shows at once, but for the puffs and the drop, whose redraw follows in the same routine.",
+   "quote": "a taken object waited for the next list to disappear; before the ending the next list is 100 frames away",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

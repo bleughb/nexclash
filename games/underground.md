@@ -116,14 +116,14 @@ Stage: B1 passed; B2 (the full verifier) is open. Inputs: Under Ground (1988)(Sy
 
 ## Lessons
 - [local: a call read from its place in the code, not from what it draws] failed: 0xD2FC was planned as a sprite "laid down at the end"; it draws every collected object in the panel, where the next room's hide would have wiped it and the clip window cut it; found by forcing one pick-up on the original and looking, cost ten minutes
-- [local: figures that go with the next change] failed: a taken object waited for the next list to disappear; before the ending the next list is 100 frames away; found by comparing both machines frame by frame, fixed by showing every taking-off at once except where the redraw follows
+- [kb lesson.deferred-hide-needs-guaranteed-end] failed: a taken object waited for the next list to disappear; before the ending the next list is 100 frames away; found by comparing both machines frame by frame, fixed by showing every taking-off at once except where the redraw follows
 - [local: waits for the beam in a scene that plays by itself] failed: waiting for the beam at each puff made the death scene a tenth slower; the silent plotter at 28 MHz and a wait to the original's end gave it back
-- [local: both machines frame by frame from one list of keys] worked: the original's visible pixels, the build's and the sprites' ink XORed must be nothing; every hide, caller and timing fault of this build showed there in two minutes a scene
+- [kb lesson.xor-of-both-screens-is-the-sprites] worked: the original's visible pixels, the build's and the sprites' ink XORed must be nothing; every hide, caller and timing fault of this build showed there in two minutes a scene
 - [local: a survey of machine play that stayed in one room] failed: the untouched memory of such a survey is not free: three of its ranges hold rooms never entered; found by reading the room table, cost none
 - [local: rooms drawn by the game's own drawer] worked: running the room drawer in the simulator for every entry of the room table showed all rooms, creatures, pictures and inks in 8 seconds, where play had shown one room
 - [local: a hide place taken from the code alone] failed: sprites were planned off at the first line of the wipe after a death (0xD1BE); on the original the figures stay 6 to 20 frames more, cut by the closing bars; and the ending screen (0xD42E) had no hide at all; found by running the original from each place, cost a minute
 - [local: a room table read only as far as the loop's own limit] failed: 66 entries were read, there are 68, and room 54 was called no room; entering each one in the game's own loop showed it
-- [kb lesson.nop-stores-keep-timing] worked: with the stores made CP (HL) the plotters keep their time and their count of instructions, which also keeps the game's random numbers
+- [local: the shared lesson nop-stores-keep-timing says it already and is full (6 evidence items)] worked: with the stores made CP (HL) the plotters keep their time and their count of instructions, which also keeps the game's random numbers
 
 ## Friction
 - reuse: [none: intake only]
