@@ -48,6 +48,9 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 - Hook memory: entries in the ROM copy's blank stretch (0x386E-0x3942), code, tables and variables in Next page 21, at slot 0 while a hook runs (interrupts are off in every pass), patterns in pages 40 and 41, at slot 2 while a text cuts a figure.
 - Memory the build uses: in the game's own RAM only the start-up tail 0x5B00-0x5BFF: scanned over the whole recording (47,759 frames): never run, never read, never written, all zero. BASIC and its ROM run all the time: the ROM copy must stay the 48K ROM but for its blank stretch. Nothing in the game's RAM. No variables in 0x2000-0x3FFF of the ROM copy.
 - Reads its own picture: only to show it again: the box is copied from the screen (0xF452), so in the original a figure that is not being redrawn comes along in it, and in the build it does not. Both games side by side over the whole recording (47,759 frames, 25,212 stops): the same path; every game byte that differs is in the box and its stores, 0xF848-0xFFFF, at most 204 at a time, at 43 percent of the box stops: the difference never leaves them.
+- Figure buffer: 0xF848-0xFB1F: drawn by 0xF43C-0xF46D, 0xF5A2-0xF5F0, 0xF618-0xF6A7; copied by 0xF4A6-0xF4EA, 0xF618-0xF6A7: the box is filled from the screen (0xF453), where the build has no figures; its figures are sprites
+- Figure buffer: 0xFB22-0xFB69, 13 times 0x60 apart: drawn by 0xF618-0xF6A7; copied by 0xF5A2-0xF5F0: what lay under each record in the box, so without the other figures too
+- Figure buffer: 0xFB6E-0xFB7F, 13 times 0x60 apart: drawn by 0xF5A2-0xF70F; copied by 0xF5A2-0xF70F: the cells' colours under each record; in the original the ink of another figure there, in the build the scenery's
 - Bytes the build changes in the game: 0xF485-0xF487, 0xF4A3-0xF4A5, 0xF4EA, 0xF6F0, 0xEFA3-0xEFA5, 0xD189-0xD18B; in the ROM copy 0x0D6B-0x0D6D and its blank stretch.
 - Start: the start file stands in BASIC at the joystick question (line 100): begin the build after USR 52624 (recording frame 700 is in play), or let BASIC ask as now.
 - Nearest finished game: Bounder (sprites from the game's own records, right after its copy). Different here: no wait for the beam at all, and BASIC between the passes.
@@ -102,7 +105,7 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 - Event first start: first room, figures from the first pass on.
 - Event menu: BASIC page, figures none.
 - Event room change: 0xEF49: records emptied without erasing, the room drawn over them; figures go at 0xEFA3 row by row.
-- Event lost life: a star (picture 23) in the hero's place for some 15 passes, then he drops in from above: all records, no other drawer (forced: 0xCD11 = 0xEE).
+- Event lost life: a star (picture 23) in the hero's place for some 15 passes, then he drops in from above: all records, no other drawer (forced: 0xCD11 = 0xEE). Forced by random play from 16 places of the recording: hit by the rolling barrel in room 10 (three times), twice in room 13, by the guard's sword in rooms 0, 1, 2 and 5: every picture and every frame's end equal.
 - Event game over: as lost life, then the end page over the still room and a tune (0xF712); the room's things stay (forced; the page is in the recording too).
 - Event second game: 0xD183 and the first room, as the first start.
 - Event pause: 0xF804: a text at the top (0xD152), figures stay; not reached (its key was never pressed).
