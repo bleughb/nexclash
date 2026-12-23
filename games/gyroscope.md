@@ -48,11 +48,12 @@ Moving figures: yes. GATE: OK - every CALL site to the top plot routines in code
 - Default 3: depth: all figures in front of the scenery, as drawn; the others over the player (0xE862 draws after 0xD0A8).
 - Default 4: colour: one fixed colour per figure type, chosen once: the figure's body (mask 0, ink 0) carries it, its own ink lines stay black: player dark white, spinning top bright magenta, ball bright cyan, sparks bright red. The original shows each of these colours in its scenery.
 - Default 5: figures stay exactly as long as the original shows them: on under the three boxes (what a box covers is cut out), on until the title is written over them, on (the others) while the level scrolls; off only where the original erases them (the `- Hide` lines).
-- Hide 0xD71F (e_clear): the original keeps the others +0 frames: 0xD6F7 puts the scenery back there.
-- Hide 0xD18B (e_level): the player +0 frames: 0xD0A4 erased him in the same pass. The others stay and scroll.
-- Hide 0xD75C (e_burst): the player +0 frames: the burst's block is drawn over his place.
-- Hide 0xD3D9 (e_wipe): all +1 to 2 frames: the ROM clears rows 3-23 row by row; the sprites go as it starts.
-- Hide 0xE624 (e_title): all until their third of the screen is unpacked (0 to 4 frames).
+- Hide 0xD71F: the original keeps its figures +0 frames (recording): 0xD6F7 puts the scenery back under the others there.
+- Hide 0xD18B: the original keeps its figures +0 frames (recording): 0xD0A4 erased the player in the same pass; the others stay and scroll.
+- Hide 0xD75C: the original keeps its figures +0 frames (recording): the burst's full block is drawn over the player's place; 2 of 8 lives lost with random keys counted +5 and +7, where the burst's own ink falls on the figure's: its mask is 0 in all 256 pixels, so nothing of the figure can be left.
+- Hide 0xD3D9: the original keeps its figures +2 frames (recording): why this address is right: the ROM's clear of rows 3-23 starts there and takes 133,310 T; it wipes the figures line by line, half of each is gone within the first frame, and nothing can be hooked inside it.
+- Hide 0xE624: the original keeps its figures +1 frames (random keys): each figure goes as its own third of the screen is written over, not at the address itself.
+- Hide 0xE77C: the original keeps its figures +0 frames (recording): a figure goes when its last row has left the view; every one of the 420 scrolled rows compared pixel by pixel.
 - Draws 0x0BBC, 0x0C08: text, HUD and boxes, stays. 0x0E17, 0x0E29, 0x0E40: the ROM's scroll, stays. 0x0E59, 0x0E5C, 0x0E80, 0x0E82: the ROM's clear, stays. 0xCF73-0xCF7C, 0xCFE2: HUD colours, stays. 0xE3D3, 0xE3DC, 0xE3E4: the plotter, sprites (frame 23 stays). 0xE462: scenery put back, erases. 0xE628, 0xE636: the title picture, stays. 0xE73D: the timer, stays. 0xE7CC: new rows, stays. 0xE7EB, 0xE7F7, 0xE803: the view's colours, stays. That is every place that wrote the screen in the whole recording and in 15,000 frames of machine play over game over, the title and the attract scroll.
 - Reads its own picture: no: the whole recording runs the same with the graphics emptied, every byte of memory outside the screen and the plotter's own buffers equal at every pass.
 - Player colour: dark white
