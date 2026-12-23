@@ -56,7 +56,7 @@ PCS = {DRAW} | set(SITES_HOOK) | set(INTERIORS)
 
 # The option "Clean scenery" (nexclash/cleanscenery.py, asm/lib/clean_scenery.asm): a build of its own, assembled from the
 # same source (asm/terramex_clean_hooks.asm). The default build has none of it.
-BUILT, TILE1, TILE2, INVERT = S('local.room.built'), S('local.tile.buffer'), S('local.tile.both'), S('local.invert')
+BUILT, TILE1, TILE2, INVERT = S('local.room.build.call'), S('local.tile.buffer'), S('local.tile.both'), S('local.invert')
 CLEAN_SITES = {BUILT: 3, TILE1: 3, TILE2: 3, INVERT: 3}     # not-address: bytes of game code each hook's JP covers
 ROOM_NO, ROOM_MAP = S('local.room.number'), S('local.room.map')
 CLEAN_BANK, CLEAN_PAGE = 17, 34         # not-address: the option's own bank, its page (asm CS_PAGE)
@@ -434,7 +434,8 @@ class Patch:
         if self.hide:
             want += [(ROOM, j(s['e_hider'])), (LEAVE, j(s['e_hidel']))]
         if self.clean:
-            want += [(a, j(s[e])) for a, e in ((BUILT, 'e_room'), (TILE1, 'e_tile1'), (TILE2, 'e_tile2'), (INVERT, 'e_inv'))
+            want += [(a, (b'\xCD' if a == BUILT else b'\xC3') + s[e].to_bytes(2, 'little'))
+                     for a, e in ((BUILT, 'e_build'), (TILE1, 'e_tile1'), (TILE2, 'e_tile2'), (INVERT, 'e_inv'))
                      if a not in self.clean_skip]
         if not self.keep_stores:
             want += [(a, b'\x0A' if a < STORE_I else b'\x1A') for a in STORES
@@ -1298,7 +1299,7 @@ def clean_negatives(patch):
         return Patch(clean=True, rom_code=patch.rom_code[:i] + bytes(4) + patch.rom_code[i + 4:])
 
     def off_r():
-        i = patch.rom_code.find(b'\xCD' + patch.syms['hlib_r_set'].to_bytes(2, 'little'), patch.syms['e_room'] - ROM_ORG)
+        i = patch.rom_code.find(b'\xCD' + patch.syms['hlib_r_set'].to_bytes(2, 'little'), patch.syms['e_build'] - ROM_ORG)
         code = bytearray(patch.rom_code)
         code[i - 1] = (code[i - 1] + 1) & 0x7F
         return Patch(clean=True, rom_code=bytes(code))

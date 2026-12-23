@@ -75,11 +75,11 @@
    "note": "leaving play (game over or quit; then 0x5000 -> 0xE000 copies): CALL 0xBD50 / LD HL,0x5000. Patched: JP to e_hidel (every figure sprite off), which pushes 0x9070 and jumps to 0xBD50 as the CALL does"
   },
   {
-   "name": "local.room.built",
-   "addr": "0x9911",
-   "bytes": "c33fb9",
+   "name": "local.room.build.call",
+   "addr": "0x990E",
+   "bytes": "cda499",
    "mask": "ffffff",
-   "note": "after the room build (0x990E CALL 0x99A4) has drawn the room's 512 tiles into buffer and screen and their colours into the attribute cells: JP 0xB93F (the room's items). Patched only by the option Clean scenery: JP to e_room"
+   "note": "CALL 0x99A4, the room build (512 tiles into buffer and screen, their colours into the attribute cells; its map 0xF800 is ready, it takes no register). Patched only by the option Clean scenery: CALL e_build"
   },
   {
    "name": "local.tile.buffer",
@@ -183,10 +183,10 @@
    "note": "the room on show (0-71)"
   },
   {
-   "name": "local.room.items",
+   "name": "local.room.build",
    "kind": "value",
-   "value": "0xB93F",
-   "note": "the room's items, set up after the room build; e_room jumps here as the displaced JP does"
+   "value": "0x99A4",
+   "note": "the room build; e_build calls it at 28 MHz"
   },
   {
    "name": "local.room.map",

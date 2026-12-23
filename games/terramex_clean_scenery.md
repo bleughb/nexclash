@@ -21,15 +21,15 @@ room; the ULA keeps every byte the game draws, so no shape, text or panel can di
 ## Hooks (all only in the option's build)
 | Site | Hook | What |
 |---|---|---|
-| 0x9911 JP 0xB93F, after the room build 0x99A4 | e_room | the last room's pixels off, this room's on, Layer 2 on |
+| 0x990E CALL 0x99A4, the room build | e_build | the last room's pixels off, this room's drawn while Layer 2 is off; the game's own build at 28 MHz; Layer 2 on; the build's time waited out |
 | 0x9A4D, 0x9A52: a tile changes in play (7 calls) | e_tile1, e_tile2 | that cell's entry off, or on again if its own tile is back |
 | 0x916A: the 512 colour cells XOR 0x3F (0xB1E8, 0xB1EE) | e_inv | Layer 2's second palette (colours inverted), and back |
 | 0x9880 room set-up, 0x906D leaving play (as the default) | e_hider, e_hidel | Layer 2 off as well |
 An entry shows only while the map 0xF800 holds, in its cell, the tile it was made for. A changed tile keeps the old cell's
-colour in the original too; it is shown as the game has it. While a room is being drawn (about 5 frames, as the original) it
-is seen in the game's own squares; the clean colours come with the finished room.
+colour in the original too; it is shown as the game has it. A new room stands complete, with its clean colours, in one frame
+(the original draws it over about 5); the time until play goes on is the original's (BUILD_WAIT).
 
-## Results (2026-12-23; clean ffc6dec8, with No figure outlines 65d3adfc)
+## Results (2026-12-23; clean f30e6842, with No figure outlines 188a1f5d)
 - Whole recording, 51,148 frames, in the simulator: 17,787 passes, 86 room set-ups in 57 rooms, 43,551 tile changes, one leave
   of play: registers (R included), memory and screen as the original's; every Layer 2 pixel the sheet's, on a coloured pixel,
   over a cell that holds exactly its tile; nothing left behind: no mismatch. The check keeps the build's own screen and back
@@ -38,11 +38,11 @@ is seen in the game's own squares; the clean colours come with the finished room
   The inversion (0x916A) is in no recording and was not seen in an emulator.
 - Negative controls, 10 of 10 caught: tile changes, room set-ups, inversion not followed; last room left on; left on after
   leaving play; one cell to the right; a colour not in the sheet; a black pixel coloured; no tile test; R not handed back.
-- Pace: JNext, 600 updates from the start, seeds 1 / 2: +0.36 / +0.77 % (0.996 / 0.992; default +0.81 / +1.05 %). Simulator,
-  whole recording: 1,116 T a frame over the original (default 561), 1.6 %: about 0.98. Worst frame 52,621 T, at a room change.
+- Pace: JNext, 600 updates from the start, seeds 1 / 2: +0.30 / +0.74 % (0.997 / 0.993; default +0.81 / +1.05 %). Simulator,
+  whole recording: 1,082 T a frame over the original (default 561), 1.5 %: about 0.985. Worst frame 52,621 T, at a room change.
 - With the other options: No figure outlines (built, verified 3,000 frames, both on from the .nxc give the same bytes);
   painted figures (recolour on the option's build changes only the paint and its table).
-- OverSpec, default beside option: start, walking, room changes frame by frame, CAPS SHIFT + Q to the menu and the choice
+- OverSpec, default beside option: start, walking, room changes frame by frame (old room, then the new one complete and clean), CAPS SHIFT + Q to the menu and the choice
   screen: nothing left on Layer 2.
 
 ## Hardware checklist

@@ -695,12 +695,34 @@ hide_sprites:
         nextreg 0x55,GAME_PG
         ENDM
 
-; the room's tiles are on the screen (0x99A4 has returned)
-e_room: CS_IN
+; the room build (0x990E CALL 0x99A4; the map 0xF800 is ready, the build takes no register): Layer 2 filled first, still
+; off; the game's own build at 28 MHz (under a frame, not five); both on show together; then the build's own time waited out
+; at the caller's speed. The build's registers go back to the game.
+e_build:
+        nextreg 0x55,CS_PAGE
+        HLIB_R_IN
+        HLIB_SPEED_IN CS_ORG + 10
         ld a,(SITE_LOCAL_ROOM_NUMBER)
         call cs_room
-        CS_OUT DELTA_R
-        jp SITE_LOCAL_ROOM_ITEMS                ; the displaced JP
+        nextreg 0x55,GAME_PG
+        call SITE_LOCAL_ROOM_BUILD
+        nextreg 0x69,0x80
+        nextreg 0x55,CS_PAGE
+        push af
+        push bc
+        HLIB_SPEED_OUT CS_ORG + 10
+        ld bc,BUILD_WAIT                        ; 26 T a turn
+.w:     dec bc
+        ld a,b
+        or c
+        jr nz,.w
+        ld a,DELTA_R
+        call hlib_r_set
+        pop bc
+        pop af
+        HLIB_R_OUT
+        nextreg 0x55,GAME_PG
+        ret
 
 ; a tile changes in play (A = the tile, HL = its place in the map): both of the game's routines
 e_tile1:
@@ -739,11 +761,13 @@ CS_BACK EQU 11                                  ; not-address: the game's own pa
 CS_L2   EQU 36                                  ; not-address: Layer 2's first page (banks 18-20, run-time only)
 CS_MAP  EQU SITE_LOCAL_ROOM_MAP
 CS_ROOMS EQU ST + 0x200                         ; not-address: the page's tables (nexclash/cleanscenery.py pack)
-DELTA_R EQU 119                                 ; not-address: R correction of e_room
+BUILD_WAIT EQU 13200                                ; not-address: turns of 26 T: the build's time at 3.5 MHz less what the hook took
+DELTA_R EQU 122                                 ; not-address: R correction of e_build
 DELTA_T EQU 118                                 ; not-address: R correction of e_tile1 / e_tile2
 DELTA_I EQU 118                                 ; not-address: R correction of e_inv
         ORG CS_ORG + 0x10
         INCLUDE "lib/clean_scenery.asm"
+        INCLUDE "lib/clean_scenery_setup.asm"
 cs_end:
         ASSERT cs_end <= CS_ROOMS
         ENDIF

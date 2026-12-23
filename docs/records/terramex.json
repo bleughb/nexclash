@@ -37,7 +37,8 @@
  "shared_data": [
   "asm/lib/hlib_speed.asm",
   "asm/lib/hlib_r.asm",
-  "asm/lib/clean_scenery.asm"
+  "asm/lib/clean_scenery.asm",
+  "asm/lib/clean_scenery_setup.asm"
  ],
  "rebuild": {
   "args": [
@@ -72,11 +73,11 @@
   },
   "clean": {
    "file": "terramex_clean.nex",
-   "md5": "ffc6dec86f6c8fd0f47cf8bdae493a6a"
+   "md5": "f30e6842c70959704989d918fe8faf5c"
   },
   "clean_nooutline": {
    "file": "terramex_clean_nooutline.nex",
-   "md5": "65d3adfc68b92cbdd52a66afaaac0ab2"
+   "md5": "188a1f5d3b790b9be93b44e08c0ced39"
   }
  },
  "repro": [],
