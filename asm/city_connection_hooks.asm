@@ -66,10 +66,11 @@ HLIB_V_PACE EQU 0x1E40  ; not-address: 26 bytes
 HLIB_PACE_NL EQU 312    ; not-address: 48K timing
 HSTK    EQU 0x2000      ; not-address: the hooks' stack, down from here
 ; R as the original leaves it (the game takes random numbers from it): mod 128, measured by the verifier
-D_COPY  EQU 74          ; not-address
+D_WAIT  EQU 35          ; not-address: e_copy, as after the wait
+D_END   EQU 105         ; not-address: e_end, as after the instruction it stands for
 ; from the head of the wait to the end of the copy, 1/16 lines (14 T): on a 48K with its memory waits (CMIOSimulator)
 ; 523.9 lines; less what the two hooks take outside the measured window
-TGT16   EQU 8314        ; not-address
+TGT16   EQU 8330        ; not-address
 
         INCLUDE "lib/hlib_speed.asm"
         DEFINE HLIB_PACE_LEAN
@@ -843,6 +844,9 @@ e_copy: nextreg HW_NR_MMU0,STATE
         call h_pre
         pop iy
         pop ix
+neg_r:  ld a,D_WAIT
+        call hlib_r_set
+        HLIB_R_OUT
         pop hl
         pop de
         pop bc
@@ -860,13 +864,14 @@ e_end:  nextreg HW_NR_MMU0,STATE
         push bc
         push de
         push hl
+        HLIB_R_IN
         push ix
         push iy
         call h_post
         pop iy
         pop ix
         HLIB_SPEED_OUT_A V_SPD
-neg_r:  ld a,D_COPY
+        ld a,D_END
         call hlib_r_set
         HLIB_R_OUT
         pop hl

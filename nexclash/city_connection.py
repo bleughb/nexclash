@@ -587,8 +587,6 @@ def copy_event(m, canvas, mem, R, c, pace=None):
     R[25] = 312 * LINE + (head + 64) * LINE         # the original's time on a 48K: memory waits, from this beam line
     so = machine(CMIOSimulator if pace else _rw(), o, list(R), 'o')
     so.set_tracer(_NoPorts())
-    if not _run(so, stop, sp):
-        return ['original did not reach the return']
     p = bytearray(mem)
     p[:RAM] = m.alt
     for a, v in m.psite.items():
@@ -603,11 +601,15 @@ def copy_event(m, canvas, mem, R, c, pace=None):
         if not _run(sp_, LOOP):
             return ['hook did not reach the copy']
         first = nm.now()
+        if not _run(so, LOOP):
+            return ['original did not reach the copy']
+        fl += ['register %d at the copy: original %02X, patched %02X' % (i, so.registers[i], sp_.registers[i])
+               for i in CMP if so.registers[i] != sp_.registers[i]]
         if not _run(sp_, END):
             return ['hook did not reach the copy\'s end']
         last = nm.now()
-        if not _run(sp_, stop, sp):
-            return ['hook did not reach the return']
+        if not _run(sp_, stop, sp) or not _run(so, stop, sp):
+            return ['hook or original did not reach the return']
     except Exception as x:      # noqa: BLE001 - a crash is a finding
         return ['hook crashed: %s' % str(x)[:80]]
     to, tp = so.registers[25] - R[25], nm.now() - t0
