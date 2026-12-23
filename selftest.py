@@ -2842,6 +2842,26 @@ def rom0_check():
             kind, lines, faults, cover = nb.rom_paths(['k.nex'], ['k.rzx'], sysrom=bytes(zt.rom48()))['k.nex']
         named = any("runs the 128K's ROM 0 (1 addresses, first 0x0018)" in x and 'MISMATCH' in x for x in lines)
         out.append(('rom paths: %s: %s' % (what, 'the ROM 0 fault' if want else 'no ROM 0 fault'), named == want and (not want or bool(faults.get('k.rzx'))), lines[:3]))
+    # the keypad code of the 128K's ROM 1: its call site 0x004A run with ROM 1 selected
+    s48, torn = list(zt.rom48()), list(rom1)
+    torn[0x3900] ^= 1                                       # not-address: one byte of the keypad code
+    calls = s48[:0x4A] + rom1[0x4A:0x4D] + s48[0x4D:]       # not-address: the CALL alone
+    for what, image, want in (('the 128K\'s ROM 1 whole', rom1, False), ('the 48K ROM', s48, False), ('the 128K\'s ROM 1, a keypad byte wrong', torn, True),
+                              ('the 48K ROM with the call into nothing', calls, True)):
+        st = dict(nr={0x8C: 0x80}, mmu=[255] * 8, p1ffd=4, alt=[bytearray(rom0), bytearray(image)], mem=list(image) + [0] * 49152)
+
+        def replay1(path, hooks, stop=None, keep_snapshots=False):
+            mem = Mem(rom1 + [0] * 49152)
+            mem.o7ffd = 0x10
+            hooks.on_sim(SimpleNamespace(memory=mem))
+            hooks.on_frame(1)
+            for a in (0x4A, 0x4B, 0x4C):                    # not-address: CALL 0x386E there, CALL 0x02BF in the 48K ROM
+                hooks.on_read(a, 0x4A, mem)
+            return 1
+        with mock.patch.object(nb, 'tail_of', return_value=(0x8000, 0x5B00, 20)), mock.patch.object(nb, 'boot', return_value=st), \
+                mock.patch.object(simrun, 'rzx_frames', return_value=(1, 1)), mock.patch.object(simrun, 'play_rzx', replay1):
+            kind, lines, faults, cover = nb.rom_paths(['k.nex'], ['k.rzx'], sysrom=bytes(zt.rom48()))['k.nex']
+        out.append(('rom paths, the 128K\'s keypad code: %s: %s' % (what, 'a fault' if want else 'no fault'), bool(faults.get('k.rzx')) == want, lines[:3]))
     return out
 
 
