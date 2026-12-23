@@ -3,7 +3,7 @@
 Techniques: `patch.figure-glide`, `patch.whole-altrom-image`, `patch.restore-speed`
 
 ## Next session
-Stage: B1 built; B2 (full verify, look) is open. Inputs: rec_snapshot.z80 sha256 61ddd881bbfb, rec.rzx sha256 53f2f328f8f8, 27490 frames replayed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: B2 (verify, look) in work; the whole-recording stamp (B3) and a board are open. Inputs: rec_snapshot.z80 sha256 61ddd881bbfb, rec.rzx sha256 53f2f328f8f8, 27490 frames replayed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
 ## Snapshot and start (0b)
 48K; PC 60375 (0xEBD7); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: rec_snapshot.nex: tail at 0x5B42 (128 bytes no instruction read or wrote over the recording); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -107,6 +107,11 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - Every sprite register is written in the interrupt, before the picture starts; only what takes figures away (a cleared room, a tamed creature, the fade) writes at once, as the original's own wipe does.
 
 ## Results
+- Look moment 1: same room (palms, crate, the red rock on the right), the player dark white on the ledge at the rock, whole, against the wall the key pushes him to; score digits and hearts in the same colours; nothing left behind.
+- Look moment 2: same room and place, the figure pixel for pixel the original's; scenery and panel the same; nothing left behind.
+- Look moment 3: the same again, he stands still in both; the skull beside him is scenery and stays as it is.
+- Look moment 4: the same again; nothing left behind. The four moments show him standing only: steps, falls, creatures, raft and lift were looked at frame by frame on an emulator (next line).
+- Seen on an emulator, single frames beside the plain build from recorded states (rooms of frames 930, 2,660, 2,757, 4,079, 10,699, 10,733, 12,412, 15,670, 19,989, 20,003, 21,057, 23,028, 24,987, 25,748; 100 to 150 frames each): he walks and falls a pixel or two a frame where the original jumps and blinks out for a frame at each step; spider and beast whole while they glide; the dragon's five pieces in their wave, the head in the game's own changing ink; the tamed beast flat with nothing over it; raft and lift ride with him on them; he goes behind palms and rocks cell by cell; rooms go black with him. In a new room he appears up to one frame after the room.
 - Whole recording (27,490 frames, one game to its end, 53 rooms, 4,357 passes), the build with its real hooks in step with the original on its port reads: registers, all memory and all colours equal at 75,900 places; the screen equal once a pass but for the cells the original prints a figure in, and those are empty in the build.
 - Sprites after each of 24,960 interrupts: never off the straight way, at the place within 8 frames, the pixels of the picture less the cells that hide him; at rest (3,175 pictures) exactly the original's pixels.
 - Not compared: 4 bytes at 0x5BE0 where the scroller keeps the line that leaves the shaft and never puts it back. R, A' and F' are handed back and compared too, though neither the game nor the ROM reads R.
