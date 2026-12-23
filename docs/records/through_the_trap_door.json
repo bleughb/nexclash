@@ -59,15 +59,15 @@
   },
   "sprites": {
    "file": "through_the_trap_door_sprites.nex",
-   "md5": "a50c47218f3793655e20ed7ebea2de99"
+   "md5": "6097f0647ed60e075640f6127da52626"
   },
   "sprites_nooutline": {
    "file": "through_the_trap_door_nooutline.nex",
-   "md5": "3ac60bb08c4485be4c608349aa2d109e"
+   "md5": "78165bbf8d7988a90f0e21cf6c588105"
   },
   "sprites_blueplayer": {
    "file": "through_the_trap_door_blueplayer.nex",
-   "md5": "2446be8c365cae9f8a199c67d29ffa0a"
+   "md5": "78cd3739bb963543b0fa7c125cd23ca4"
   }
  },
  "repro": [],
@@ -124,11 +124,11 @@
   "next_experiment": "hardware: no flicker when a room changes, no black squares round the figures"
  },
  "built_from": {
-  "sources": "5f6515fc6711ce7b",
+  "sources": "d8930dc53217d17c",
   "outputs": {
-   "sprites": "a50c47218f3793655e20ed7ebea2de99",
-   "sprites_nooutline": "3ac60bb08c4485be4c608349aa2d109e",
-   "sprites_blueplayer": "2446be8c365cae9f8a199c67d29ffa0a"
+   "sprites": "6097f0647ed60e075640f6127da52626",
+   "sprites_nooutline": "78165bbf8d7988a90f0e21cf6c588105",
+   "sprites_blueplayer": "78cd3739bb963543b0fa7c125cd23ca4"
   }
  },
  "results": [
@@ -138,7 +138,7 @@
    "scope": "the recording",
    "evidence": "games/through_the_trap_door.md#results",
    "status": "pass",
-   "build": "a50c4721"
+   "build": "6097f064"
   }
  ]
 }

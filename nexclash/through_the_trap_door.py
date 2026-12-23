@@ -1151,6 +1151,23 @@ class _Caught(Exception):
     """A broken build has shown its fault: no more cases are run on it."""
 
 
+def in_play(patch, mem, gauge):
+    """-> prepare(nx): as the hooks are after some ten seconds of play: every figure cell in its page already (ahead), the
+    machine's speed measured (gauge)."""
+    found, cells = masks(mem, patch.outline), figure_cells(mem)
+    cmap = {'%04X.%02X' % k: '0' * 64 for k in cells if (1,) + k in found}
+
+    def prepare(nx):
+        images = paint_images(mem, cmap, found, [nx.pages[IDX_PAGE + i] for i in range(8)], patch.player, cells)
+        for i, page in enumerate(images):
+            nx.pages[IMG_PAGES[0] + i][:] = page
+        code, at = nx.pages[CODE_PAGE], patch.syms['v_iat'] - PAGE
+        code[patch.syms['v_ipage'] - PAGE] = images.next[0]
+        code[at:at + 2] = images.next[1].to_bytes(2, 'little')
+        code[patch.syms['v_k'] - PAGE] = gauge
+    return prepare
+
+
 def unit_tests(patch, states, quick=False, first=False):
     """Free runs from captured passes: as they are; interrupts on, often; every speed; every part of the frame; the
     colours run on, the menu's fill, a room change and the panel's text forced, each followed by passes. -> Counter."""
@@ -1173,7 +1190,7 @@ def unit_tests(patch, states, quick=False, first=False):
         return k
     states = [s for s in states if s[0] == PASS_FROM]
     for i, (_, regs, mem) in enumerate(states[:1 if quick else 2]):
-        run('as captured', mem, regs, 4)
+        gauge = run('as captured', mem, regs, 4).nx.v('v_k')
         on = list(regs)
         on[26] = 1
         for t in (3001, 7919, 14011) if not quick else (3001,):
@@ -1187,12 +1204,13 @@ def unit_tests(patch, states, quick=False, first=False):
                               ('score line', 'local.text.score', 0)):
             run(name, mem, regs, 1, force=(S(addr), a, {}))
         run('text over the picture', mem, regs, 0, force=(S('local.text.home'), 0, {}))
+        full = in_play(patch, mem, gauge)
         for room in rooms(mem) if not quick else [r for r in rooms(mem) if outside(mem, r)][:1]:
-            run('room change', mem, regs, 1, force=(S('local.room.start'), 0, player_room(mem, room)))
+            run('room change', mem, regs, 1, prepare=full, force=(S('local.room.start'), 0, player_room(mem, room)))
         blank = bytearray(mem)
         blank[S('local.var.map'):S('local.var.map') + 2] = bytes(2)
         run('no map yet', bytes(blank), regs)
-    c.update(late(c, 10))               # each case starts with an empty store of drawn cells and owes a second for it: later rows
+    c.update(late(c, 50))               # most cases start with an empty store of drawn cells and the speed not measured, and owe for it: later rows
     return c
 
 
