@@ -1,5 +1,7 @@
 # Contact Sam Cruise (48K, side-view detective game in a street, cell engine)
 
+Techniques: `patch.display-atomic-switch`, `patch.virtual-read`, `patch.pace-limiter`, `patch.restore-speed`
+
 ## Next session
 Stage: B2 (full checks). Inputs: Contact Sam Cruise (1986)(Microsphere).z80 sha256 2106e714d12a, rec.rzx sha256 c039f2f31f6c (a person's, 67,735 frames, read whole). Start with: `python tools/runner.py -d FOLDER next`.
 
@@ -47,9 +49,9 @@ Stage: B2 (full checks). Inputs: Contact Sam Cruise (1986)(Microsphere).z80 sha2
 - Pictures made in play (12): Sam has eight sets of clothes (0x7FC9 = 0-7; 0xF969 copies tiles 0x02-0x13, 0x7A, 0x7B, 0xAA, 0xAF, 0xB0, 0xB7 from pages 0xDF + n); everyone's lying picture (tiles 0xF8-0xFF, empty in the file) is made when he falls: 0xF928 turns his standing picture by a quarter, empty cells too: those come out as white squares beside him; the roll is his sitting picture turned by quarter turns into tiles 0xEE-0xF7 (0x6412-0x6477) before each of its four pictures; 0x36 grows by new tile numbers (0x6685, 0x668E) and has a second pose (0xEA, 0xEB, written at 0x669B, 0x66A2). So the colour cells are kept per picture and place, not per tile: other people use Sam's tiles too (97 differences between tiles at the same number), and in the original a lying man then shows a stray paper square (frame 52972).
 - Colour cells: made at build time from the snapshot by the game's own routines run on it (clothes 0xF969, roll 0x6412 / 0x6448, lying 0xF928), 64 bytes a cell, all 128 picture numbers x 8 clothes, equal cells once: 8 pages of 8K and a directory of 4 (clothes, picture, cell). 0x36: the cell is found by its tile number AND 15. The squares beside a lying man are left out.
 - Default 1: every figure of 0xE8F8 (its three calls 0xE79A, 0xE7CB, 0xE7D0; no other caller) is shown solid in its own colour, on Layer 2 in place of hardware sprites, for the reason above. The small Sam in the panel (0xF9B1-0xF9BB) and the panel's items are drawn by others and stay.
-- Default 2: scenery, windows and their lights, panel, texts stay on the ULA.
-- Default 3: the original's order: layer 1, scenery in front, layer 2, layer 4; inside a layer the higher object is in front.
-- Default 4: one fixed colour per picture type: Sam in all his clothes dark white; lines black. Light clothes: body colour, black lines (0x20 / 0x28 green, 0x30 magenta, 0x38 cyan, 0x40 yellow, 0x48 red, 0x50 bright cyan, 0x58 bright magenta, 0x36 bright yellow). Dark clothes, where the black area is the figure: the area in colour, skin dark white (0x10 / 0x18 blue, 0x60 red, 0x68 magenta, 0x70 green). Cat, bird and rolling thing black and dark white. Provisional.
+- Default 2: met: scenery, windows and their lights, panel and texts stay on the ULA: the screen holds every cell as the game makes it without its figures (each cell of the recording compared)
+- Default 3: met: the original's order, because the picture is made in the game's own order: figures behind, scenery in front, the middle and front figures; inside a layer the higher object is in front (each figure cell compared)
+- Default 4: met: one fixed colour per picture type, from a table made at build time: Sam in all his clothes and in his roll dark white; lines black. Light clothes: body colour, black lines (0x20 / 0x28 green, 0x30 magenta, 0x38 cyan, 0x40 yellow, 0x48 red, 0x50 bright cyan, 0x58 bright magenta, 0x36 bright yellow). Dark clothes, where the black area is the figure: the area in colour, skin dark white (0x10 / 0x18 blue, 0x60 red, 0x68 magenta, 0x70 green). Cat, bird and rolling thing black and dark white
 - Default 5: figures stay as long as the original shows them: they are changed only where the game itself makes or hides the cell.
 - Hide 0xFC57: the original keeps its figures +0 frames (recording): ink = paper in the whole window, 0.4 frames from the bottom up, at any line of the picture; the hook does it at once, below the window
 - Hide 0xE819: the original keeps its figures +2 frames (recording): the view moves and the figures with it, nothing is taken off: a cell that leaves the window goes with it, in the same picture as the screen's
