@@ -66,7 +66,7 @@ Moving figures: yes (Batman, gunmen, level 2 cars and Batmobile in preview.png).
 - See-through effect: no: the survey's candidate 0x5FE1 is the random reveal of a finished picture (0x5F6F), not a figure; every figure is masked (0xDFAB AND L, 0xDFAC OR H)
 - Player colour: dark white
 - Player figure: not told: Batman stays near the middle while the view scrolls under him, so the frames never show him against known scenery (eight frames tried); he is the figure of the three layers drawn by 0xD838, the Batmobile and Batwing in the driving block
-- Figure outline: mask: the game's own mask clears a surround of paper round every part; trimmed to 1 pixel, up, down, left and right only, one fixed colour, dark white
+- Figure outline: mask: the game's own mask clears a surround of paper round every part; trimmed to 1 pixel, up, down, left and right only, one fixed colour, dark white; at a joint of two parts the light stays the figure's own
 - Colours: the drawing is black in the game and stays black; the light inside a figure gets its kind's one fixed colour: Batman dark white; gunmen bright yellow; shots, bombs, gas bright white; stones and the rope ladder yellow; the Joker bright magenta; acid bright green; rats bright red. The outline is dark white for all. The kind goes by the picture's record number (KIND1, KIND5, KINDS in the engine), never by the screen. All but Batman's are agent-chosen, provisional.
 - Items: drops, splashes, stones, the ladder and shots are sprites with their own fixed colour; no figure routine writes a colour cell, so there are no attribute squares to remove
 - Paint: `RECOLOUR`, `COLOURS`, `colour_identity`, `scenery_map` from the first build; `scenery_map` reads the tile map the composer 0xDBA8 uses.
@@ -95,6 +95,7 @@ Moving figures: yes (Batman, gunmen, level 2 cars and Batmobile in preview.png).
 - [kb lesson.buffer-reveal-shows-figures-outside-commits] failed: the design switched the sprites off at the reveal 0x5F6F, where the original's figures go piece by piece over 64 frames; the build takes sprites off only when the last piece has gone. Found before the first hook by standing still until a life was lost.
 - [local: the shared lesson on NOP stores is at its evidence limit] worked: 32 stores of three drawers are NOPs in both level blocks; no R model, no scratch page and no time model for the drawers was needed.
 - [kb lesson.fast-draw-must-pad-to-original-time] failed: with the hooks' time simply added the copy began about 5,000 T late, and in single emulator frames the lower scenery was torn in 11 of 701; now the drawers run at 28 MHz and the time won is spent before the copy.
+- [local: parts of this game end at a joint, its outlines too] failed: the look (precheck, twice) found two outline colours round a gun and outline pixels in a belt: light at a part's own top line belongs to the outline when its run ends outside the figure, to the body when it lies between two pieces of the drawing; the pictures of single parts had looked right.
 - [local: one byte of this game's mirror table] worked: checking the decoded pictures against the game's own drawer showed one wrong byte in its mirror table (0x3A gives 0x4C, not 0x5C): one pixel missing in some mirrored figures of the original; the sprites have it.
 
 ## Friction
