@@ -105,11 +105,9 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
-- [local: one recording's own menu start, no toolkit matter] failed: the first keyed free run sat on the menu because ENTER and SYM do not start the game; cost one run; earlier sign: the menu is numbered.
 - [local: this game's key tables only] worked: reading the key tables at 0x955D-0x9581 as (row, ignore mask) pairs gave the keys, and a keyed free run proved them.
 
-- [local: figures told apart by the kind byte of their node] failed: people standing in the next room are kind 1, like furniture; the model over the blanked room showed them as whole figures missing in 102 of 337 moments of part 2; now by picture number. Cost: 30 minutes, before any hook. Sign: the kind changes with what a thing does, not with what it is.
-- [local: the game's own plotter as the mask maker] worked: over an empty buffer the nodes after a figure leave a mark wherever they are solid, black parts too, because a byte holds two halves; one pass gives the cover.
+- [local: figures told apart by the kind byte of their node] failed: people standing in the next room are kind 1, like furniture; whole figures missing in 102 of 337 moments of part 2; now by picture number. Cost: 30 minutes, before any hook. Warning: the kind changes with what a thing does, not with what it is.
 
 - [kb lesson.empty-the-graphics-replay-the-recording] worked: the figures' pictures are emptied once in the game's memory instead of a flag and an empty source at every node, though this plotter masks: a picture byte holds two halves and a zero byte is open, so zeros leave the buffer as it is. The panel's two hand icons use the same pictures and get theirs back for the call. 24,723 boxes of both parts give the original's memory.
 - [card patch.scenery-edge-masks §Probe and stop] worked: in a back to front composer the scenery nodes AFTER a figure are its mask: their solid pixels, one bit each, ready in four shifts, cut the figure's patterns at the end of each box. After every one of 24,723 boxes the converted screen under its sprites was compared with the original's screen: no pixel differs, but where the original's own picture is torn.
@@ -117,7 +115,7 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - [card patch.scratch-redirect §Use / do not use] failed: planned a hook at every node of the plotter to give it an empty source; not needed when zeros in the picture data draw nothing: no hook, no time. Warning: the plotter turns and rewrites its own data, so each hook there would have to hand back more state. Cost: none, seen before the first hook.
 - [local: the game's own copier was timed too low at the design stage] failed: the design took 6,300-10,900 T for a box's copy; a figure's usual box takes 14,000-24,000 T (173 to 588 T a line by width). Warning: the mean of a few boxes, small beasts among them. Cost: none, the room was larger than thought.
 
-- [kb lesson.nextreg-select-shared-state] failed: a wait that polls the video line kept two numbers (last line, lines gone); an interrupt between the two writes made the wait count 57 lines twice, once in 64 cases, seen only by the 20,000-frame verify's interrupt cases. Fixed: interrupts off for the two writes alone (70 T at 28 MHz, shorter than the interrupt signal); 1,803 places tried. Warning: a counter that says "an interrupt came" is read before the writes it guards. Cost: 50 minutes.
+- [kb lesson.nextreg-select-shared-state] failed: a wait that polls the video line kept two numbers (last line, lines gone); an interrupt between the two writes made the wait count 57 lines twice, once in 64 cases, seen only by the 20,000-frame verify's interrupt cases. Fixed: interrupts off for the two writes alone (70 T at 28 MHz, shorter than the interrupt signal); Warning: a counter that says "an interrupt came" is read before the writes it guards. Cost: 50 minutes.
 
 ## Friction
 - reuse: [none: no missing piece noticed]
