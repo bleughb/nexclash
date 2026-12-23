@@ -402,6 +402,64 @@ top:    nextreg 0x1C,0x02
         nextreg 0x19,a
         nextreg 0x19,191
         ret
+; the end page over the lady's window: the pair stands over the heart, and there the original's figures have turned its cells black
+HEART   EQU 0x5886      ; not-address: the colours of row 4, columns 6 to 9
+HROOM   EQU 7           ; not-address: the room
+heart:  ld a,(SITE_ROOM_STATE)
+        cp HROOM
+        ret nz
+        ld ix,SITE_FIGURE_TABLE
+        ld b,13
+.r:     push bc
+        ld a,(ix+3)
+        cp 40                   ; not-address: the line under row 4
+        call c,.one
+        ld bc,RECN
+        add ix,bc
+        pop bc
+        djnz .r
+        ret
+.one:   ld e,a                  ; its first line; the picture's width and height
+        ld l,(ix+5)
+        ld h,0
+        add hl,hl
+        bit 0,(ix+2)
+        jr z,.even
+        inc l
+.even:  add hl,hl
+        add hl,hl
+        ld bc,SITE_GFX_TABLE
+        add hl,bc
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld b,(hl)               ; bytes across
+        inc hl
+        ld a,(hl)
+        add a,e
+        cp 33                   ; not-address: row 4 begins at line 32
+        ret c
+        ld a,(ix+2)
+        srl a
+        sub 32+6                ; not-address: half cells to the left of the screen, the heart's first column
+        ld e,a
+.c:     ld a,e
+        cp 4
+        jr nc,.n
+        ld hl,HEART
+        add a,l
+        ld l,a
+        ld a,(hl)
+        and 0xF8
+        ld d,a
+        ld a,(ix+9)
+        and 7
+        or d
+        ld (hl),a
+.n:     inc e
+        djnz .c
+        ret
 ; text: HL = length, then 0x16, row, column and characters, twice
 text:   HLIB_SPEED_IN_ABC V_SPD
         ld b,(hl)
@@ -414,6 +472,7 @@ text:   HLIB_SPEED_IN_ABC V_SPD
 .next:  ld a,b
         or a
         jr nz,.l
+        call heart
         ld a,(V_SPD)
         nextreg 0x07,a
         ret
@@ -689,17 +748,17 @@ setup:  nextreg 0x15,0          ; sprites off while they are set up
         ret
 ; one fixed colour a figure kind, RRRGGGBB: 0 clear, 1 the lines, 2 the body between them, 3 the outline, 4-15 the Spectrum's
 ; for painting
-        MACRO KIND lines,body
-        db 0,lines,body,0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0xE0,0x1C,0x1F,0xFC,0xFF
+        MACRO KIND lines,body,edge
+        db 0,lines,body,edge,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0xE0,0x1C,0x1F,0xFC,0xFF
         ENDM
 palette:
-        KIND 0xB6,0x00          ; the hero and his sword: dark white
-        KIND 0xA0,0x00          ; the guard and his sword: dark red
-        KIND 0x00,0x00          ; things with the game's ink 0: black
-        KIND 0xA2,0x00          ; ink 3: dark magenta
-        KIND 0xB4,0x00          ; ink 6: dark yellow
-        KIND 0x03,0x00          ; ink 1: bright blue
-        KIND 0x00,0xB6          ; the poster: black on dark white
+        KIND 0xB6,0x00,0x00          ; the hero and his sword: dark white
+        KIND 0xA0,0x00,0x00          ; the guard and his sword: dark red
+        KIND 0x00,0x00,0xB6          ; things with the game's ink 0: black
+        KIND 0xA2,0x00,0x00          ; ink 3: dark magenta
+        KIND 0xB4,0x00,0x00          ; ink 6: dark yellow
+        KIND 0x03,0x00,0x00          ; ink 1: bright blue
+        KIND 0x00,0xB6,0xB6          ; the poster: black on dark white
 palette_end:
 setup_end:
 

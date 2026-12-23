@@ -9287,11 +9287,11 @@
    "game": "Zorro (48K)",
    "doc": "zorro.md",
    "nex": {
-    "plain": "ce31d7cb22278bda8992c0bd45612bbf",
-    "sprites": "e482cacab15bd76b7e9ead19fb1a026b",
-    "sprites_nooutline": "e2deaba88469a18a4569645773ddaa44",
-    "sprites_black": "a00d03c589ac2709d7eb58fa44e131e2",
-    "sprites_red": "542f226ee67d9d3335717190835fb4b4"
+    "plain": "e8bc019a7e0658f7b5416bd29cee1bc8",
+    "sprites": "aaf05804800f5ddfa235535f62df06d0",
+    "sprites_nooutline": "ac2680e3eb7e69537dbca94f31c9364c",
+    "sprites_black": "eea104b687e3e3bdb3c8b76f4c2dcc11",
+    "sprites_red": "f0612aab5384572833523659c84d289f"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -9303,11 +9303,11 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "ce31d7cb22278bda8992c0bd45612bbf",
-      "sprites": "e482cacab15bd76b7e9ead19fb1a026b",
-      "sprites_nooutline": "e2deaba88469a18a4569645773ddaa44",
-      "sprites_black": "a00d03c589ac2709d7eb58fa44e131e2",
-      "sprites_red": "542f226ee67d9d3335717190835fb4b4"
+      "plain": "e8bc019a7e0658f7b5416bd29cee1bc8",
+      "sprites": "aaf05804800f5ddfa235535f62df06d0",
+      "sprites_nooutline": "ac2680e3eb7e69537dbca94f31c9364c",
+      "sprites_black": "eea104b687e3e3bdb3c8b76f4c2dcc11",
+      "sprites_red": "f0612aab5384572833523659c84d289f"
      },
      "grade": "human-played"
     }

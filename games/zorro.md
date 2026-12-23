@@ -39,12 +39,12 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 - Design, changed at B1 (the plan's version kept the figures out of the box store 0xF848, which made 1.8 KB of game memory differ in every pass): the box is shown BEFORE the figures are drawn into it. Hook 0 (0xF485, DD 21 F6, by JP, back to 0xF489): the box holds the bare scenery now: call the game's own copy (0xF4A6; its last JP at 0xF4EA becomes RET), keep the registers it leaves, go on with the drawing. The figures are then drawn into the box as ever and shown by nobody. 0xF6F0 12 (LD (DE),A) becomes 1A (LD A,(DE)): the cells keep their colours. From one and the same state a box leaves all game memory as the original's, but for the colour of cells two figures share. Over a game the box and its stores (0xF848-0xFFFF) differ, see Reads its own picture.
 - Design, hook 1 (0xF4A3, 3A 40 CD, by JP, goes on to 0xF322 with the copy's registers): at 28 MHz set the sprites of all 13 records from +2, +3, +5 (not from +0, +1, +4: those are the next step). No pattern is sent while playing: all 110 pictures are 117 patterns.
 - Design, hook 2 (0xEFA3, 1C 16 00, once a row of a new room, 22 times): does INC E, LD D,0, then the sprites' clip window starts at line E * 8 (NR 0x19); after the last row (E = 24) all sprites off, clip window back to line 16. The new room covers the old figures row by row in the original too.
-- Design, hook 3 (0xD189, CD 00 F2): the three lines of the end page (rows 1 to 3) cover what stands there: cut the text's cells out of the sprites. The last pictures of the recording show it beside the lady's window.
+- Design, hook 3 (0xD189, CD 00 F2): the three lines of the end page (rows 1 to 3) cover what stands there: cut the text's cells out of the sprites. In room 7 the four cells of the heart that a shown record covers get that record's ink (row 4, columns 6 to 9), as the original's figures leave them: the heart under the pair turns black at the ending. The last pictures of the recording show it beside the lady's window.
 - Design, hook 4 (new at B1: 0x0D6B in the ROM copy, CD AF 0D, BASIC's CLS): ENTER and SYMBOL SHIFT held together go back to BASIC line 40, whose CLS clears the page for the joystick question: all sprites off.
 - Proved by drawing them: with the patch the screen holds the bare scenery; scenery plus these records is the original's screen, every pixel, in all 10,158 pictures of the recording, and every colour in 9,835; in the other 323 four empty cells of the cave (rows 4 and 6, columns 26 and 27) hold a left-over ink that shows only where a figure passes. Live with random keys: 9,177 of 9,177 in 13 rooms. A hit hero, his next life and the last life: 217 of 217.
 - Which display lines: the passes run free of the beam: a box is shown at any line, in the original torn when the beam is inside it. The sprites are set in under 5 lines of time right after the box; at worst one figure is cut at one line for one frame.
 - Pace: hook 1 takes 1,570 T a box (at most 2,517), once to four times in a pass of 240,000 to 330,000 T: 0.99. To get 1.00 let the copy at 0xF4CA run at 28 MHz and wait the rest out, less the hook's time.
-- Sprite memory: 4-bit patterns: 117 of 128, all pictures from the start (19 of the 110 pictures are made by the game when it starts, by turning others round: the build makes them the same way); 11 are left for figures the end page's text cuts. At most 22 sprites on show.
+- Sprite memory: 4-bit patterns: 122 of 128, all pictures from the start (19 of the 110 pictures are made by the game when it starts, by turning others round: the build makes them the same way); each picture's 16 x 16 grid begins where it takes the fewest new patterns. 6 are left for figures the end page's text cuts: the recording never has more than 5 there; a seventh piece would go off. At most 25 sprites on show.
 - Hook memory: entries in the ROM copy's blank stretch (0x386E-0x3942), code, tables and variables in Next page 21, at slot 0 while a hook runs (interrupts are off in every pass), patterns in pages 40 and 41, at slot 2 while a text cuts a figure.
 - Memory the build uses: in the game's own RAM only the start-up tail 0x5B00-0x5BFF: scanned over the whole recording (47,759 frames): never run, never read, never written, all zero. BASIC and its ROM run all the time: the ROM copy must stay the 48K ROM but for its blank stretch. Nothing in the game's RAM. No variables in 0x2000-0x3FFF of the ROM copy.
 - Reads its own picture: only to show it again: the box is copied from the screen (0xF452), so in the original a figure that is not being redrawn comes along in it, and in the build it does not. Both games side by side over the whole recording (47,759 frames, 25,212 stops): the same path; every game byte that differs is in the box and its stores, 0xF848-0xFFFF, at most 204 at a time, at 43 percent of the box stops: the difference never leaves them.
@@ -67,11 +67,23 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 - Player colour: dark white
 - Player colour, look at it: dark white is the rule's default, but the air of nearly all rooms is dark white too: only his ring is seen there. Best on the sheet (run/design/choice.png): black with a bright white ring, which is Zorro as drawn and stands out on wall, window and cave; bright blue and bright white also work. NXC options built: `Zorro black, white ring`, `Guards bright red`; a person chooses the default from the picture.
 - Player figure: frame 2498, 53,144-71,164: record 0 at 0x637E (0xE8E2 writes it from his place); the box is the ink of his picture 2 at the record's place
-- Figure outline: mask: people and plant bring a ring of paper: its pixels above, below, left and right of the ink stay, 1 pixel, black (bright white if the hero is black); swords get a ring from their ink, the things of the room none, for they are black themselves. NXC option `No figure outlines`, off
+- Figure outline: mask: people and plant bring a ring of paper: its pixels above, below, left and right of the ink stay, 1 pixel, black (bright white if the hero is black); swords get a ring from their ink, the black things of the rooms a dark white one: not seen on the light walls, it carries them over black walls and floors, where the original's XOR turns them light (keys, tools, the plant were gone there). Without it: things in the cave's colours and the black pictures whose ink never lies over black in the whole recording (`BARE`). NXC option `No figure outlines`, off
 - Holes: the masks' own: between legs and arms open
-- Figure mask: bull_head frame 0 5,6-6,6 hole: an eye; the game gives this picture (29) no mask (all its mask bytes are 0), so the original shows the wall through it
-- Figure mask: bull_head frame 0 9,6-10,6 hole: the other eye, the same evidence
-- Figure mask: bull_head frame 0 7,11-8,11 hole: the nose, the same evidence
+- Game mask: hero_1: picture 0xBB68, mask 0xBB98, 16x24, rows, set: 0xF68A-0xF696 clears the box by the mask, then ORs the picture in
+- Game mask: hero_1b: picture 0xBBCA, mask 0xBC12, 24x24, rows, set: 0xF68A-0xF696 clears the box by the mask, then ORs the picture in
+- Game mask: hero_3: picture 0xB938, mask 0xB97D, 24x23, rows, set: 0xF68A-0xF696 clears the box by the mask, then ORs the picture in
+- Game mask: hero_4: picture 0xBD50, mask 0xBD80, 16x24, rows, set: 0xF68A-0xF696 clears the box by the mask, then ORs the picture in
+- Game mask: hero_4b: picture 0xBDB2, mask 0xBDE2, 16x24, rows, set: 0xF68A-0xF696 clears the box by the mask, then ORs the picture in
+- Game mask: hero_5: picture 0xBE14, mask 0xBE44, 16x24, rows, set: 0xF68A-0xF696 clears the box by the mask, then ORs the picture in
+- Game mask: hero_5b: picture 0xBE76, mask 0xBEA6, 16x24, rows, set: 0xF68A-0xF696 clears the box by the mask, then ORs the picture in
+- Game mask: hero_7: picture 0xBED8, mask 0xBF20, 24x24, rows, set: 0xF68A-0xF696 clears the box by the mask, then ORs the picture in
+- Game mask: guard_9: picture 0xC182, mask 0xC1B2, 16x24, rows, set: 0xF68A-0xF696 clears the box by the mask, then ORs the picture in
+- Game mask: guard_9b: picture 0xC120, mask 0xC150, 16x24, rows, set: 0xF68A-0xF696 clears the box by the mask, then ORs the picture in
+- Game mask: guard_11: picture 0xC2A8, mask 0xC2F0, 24x24, rows, set: 0xF68A-0xF696 clears the box by the mask, then ORs the picture in
+- Figure colours: by type: hero and guard fence with the same sword picture (12 to 18), each in his own colour: record 1 is the hero's sword, record 3 the guard's
+- Figure mask: bull_head frame 0 5,6-6,6 body: an eye; the game gives this picture (29) no mask; the build paints eyes and nose in the wall's dark white, which is what the original shows there
+- Figure mask: bull_head frame 0 9,6-10,6 body: the other eye, the same evidence
+- Figure mask: bull_head frame 0 7,11-8,11 body: the nose, the same evidence
 - Items: things to fetch are sprites
 - Paint names from the start: RECOLOUR (hero, guard, sword, barrel, star, plant, thing), COLOURS, colour_identity, scenery_map (room lists at (0x7400 + 2 * room), tiles by 0xED18)
 - Controls: BASIC asks: 1 keys, 2 Interface 2, 3 Kempston, 4 cursor; the game's own Kempston stays. ENTER and SYMBOL SHIFT held together at a pass's end (line 150) go back to the question.
@@ -107,17 +119,19 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 - Pace keys: K:LEFT, K:RIGHT, K:UP, K:DOWN, K:FIRE
 - Pace pass: 0xF2D2
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
-- Look moment 1: build e482caca: same room, the hero falls from the upper floor in both (two frames apart); he is dark white with his black ring and sword, solid; nothing behind him.
-- Look moment 2: build e482caca: same place; hero before the black pillar: his white body covers it, his black ring parts him from the light wall; bull, barrels, lying man and horseshoe black as in the original.
-- Look moment 3: build e482caca: same place; the guard steps out of the left doorway, dark red, sword and all, plain before the black arch where the original loses him; hero as before.
-- Look moment 4: build e482caca: same place; hero as before, the guard gone in both, nothing left in the doorway; no coloured cell anywhere.
+- Look moment 1: build d2b5022f: same room, the hero falls beside the ladder; dark white with his black ring; bull, barrels, lying man, horseshoe as in the original, their dark white edge not seen on the light wall.
+- Look moment 2: build d2b5022f: same place; hero with his sword before the black pillar: his body covers it, the ring parts him from the light wall; the bull's eyes light as in the original.
+- Look moment 3: build d2b5022f: same place; the guard steps out of the left doorway, dark red, plain before the black arch where the original loses him; the horseshoe is away in both.
+- Look moment 4: build d2b5022f: same place; guard gone in both, nothing left in the doorway; horseshoe back in both; no coloured cell anywhere.
 
 ## Build (B1)
 - Engine `zorro`: the box is shown one step earlier, sprites from the records' shown half in place of the copy.
 - NXC options: `No figure outlines`, `Zorro black, white ring`, `Guards bright red`.
-- Not as the original: the ring of paper round the plant is gone (black on light walls it cannot be seen); figures do not colour the cells they stand in.
+- Not as the original: the bull's eyes and nose are solid: the pole behind him no longer shows through one eye (one pixel, five pictures of the recording); the ring of paper round the plant is gone (black on light walls it cannot be seen); figures do not colour the cells they stand in, the heart at the ending apart; black things have a dark white edge.
 
 ## Lessons
+- [local: this game starts out of a running BASIC program] failed: the plain build had no ROM of its own and fell into NextZXOS's welcome page on the emulator that boots NextZXOS; the boot check on Sinclair's ROM passed. First blamed on the start keys. A plain build of a start file with its PC in ROM or BASIC needs Sinclair's ROM (tailplace.PlainAltrom)
+- [local: black things as sprites over black walls] failed: the original draws the box by mask and OR and its things by XOR, light over black; the same ink as a black sprite was gone over black. Count, for the whole recording, how much of each figure's ink lies over its own colour
 - [local: figures kept out of the box this game copies back from the screen] failed: the plan's four bytes left 1.8 KB of the box store different in every pass; showing the box one step earlier brings that down to at most 204 bytes, not to none. A verifier that starts both codes from one state at each box cannot see it; the divergence check and a side by side run of the whole recording do
 - [local: pictures the game makes when it starts] worked: compare the picture bytes of the start file with those at the end of the recording before cutting patterns; 19 of 110 were empty in the file.
 - [local: a plotter that stores what lies under it is made to write the same back] worked: four bytes, no time, no hook; the records' own "shown now" fields then place every sprite exactly.

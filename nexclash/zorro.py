@@ -20,7 +20,7 @@ import os
 import random
 import zlib
 
-from . import figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck, z80n
+from . import figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck, z80n, figmask
 from . import recolour as rc
 
 NAME = 'zorro'
@@ -45,8 +45,8 @@ V_SPD, V_LAST, V_FULL = VARS + 11, VARS + 13, VARS + 26                         
 KINDS = ('hero', 'guard', 'thing', 'thing_magenta', 'thing_yellow', 'thing_blue', 'poster')      # the palette offsets
 HERO, GUARD, SWORD, THING, POSTER = range(5)         # what a picture is (asm: figure)
 INK, INSIDE, RING = 1, 2, 3                          # the pattern values; 4-15 paint
-LOOK = {'hero': (0xB6, 0, 0), 'guard': (0xA0, 0, 0), 'thing': (0, 0, 0), 'thing_magenta': (0xA2, 0, 0), 'thing_yellow': (0xB4, 0, 0),
-        'thing_blue': (0x03, 0, 0), 'poster': (0, 0xB6, 0)}                          # RRRGGGBB: lines, body, outline
+LOOK = {'hero': (0xB6, 0, 0), 'guard': (0xA0, 0, 0), 'thing': (0, 0, 0xB6), 'thing_magenta': (0xA2, 0, 0), 'thing_yellow': (0xB4, 0, 0),
+        'thing_blue': (0x03, 0, 0), 'poster': (0, 0xB6, 0xB6)}                          # RRRGGGBB: lines, body, outline
 BLACK = {'hero': (0, 0, 0xFF)}                       # the options: the hero as the original has him, a white line round him
 RED = {'guard': (0xE0, 0, 0)}
 OPTIONS = (('Zorro black, white ring', '_black.nex', 'the hero black with a white line round him; the default build has him dark white', BLACK),
@@ -69,6 +69,11 @@ MADE = {(0, 0): (1, 0, 1, 15), (0, 1): (1, 1, 1, 23), (2, 0): (3, 0, 1, 19), (2,
         (6, 1): (7, 0, 1, 23), (7, 1): (7, 0, 0, 4), (8, 0): (9, 1, 1, 15), (8, 1): (9, 0, 1, 15), (10, 0): (11, 0, 1, 19), (10, 1): (11, 0, 1, 23),
         (11, 1): (11, 0, 0, 4), (13, 0): (12, 1, 1, 15), (13, 1): (12, 0, 1, 15), (15, 0): (14, 1, 1, 15), (15, 1): (14, 0, 1, 15),
         (17, 0): (16, 1, 1, 15), (17, 1): (16, 0, 1, 15), (32, 1): (32, 0, 0, 4)}
+
+
+# Things without the dark white edge: over the whole recording none of their ink ever lies over black (or they are coloured ones)
+BARE = {(20, 0), (21, 0), (23, 0), (23, 1), (29, 0), (29, 1), (30, 0), (30, 1), (33, 1), (39, 0), (41, 0), (41, 1), (43, 0), (43, 1), (44, 0), (44, 1), (45, 0),
+        (45, 1), (46, 0), (46, 1), (47, 0), (47, 1), (50, 0), (50, 1), (51, 0), (51, 1), (52, 0), (52, 1), (53, 0), (53, 1), (54, 0), (54, 1)}
 
 
 def is_zorro(snap):
@@ -99,8 +104,18 @@ def raw(m, t, half):
     return m[p], bytes(m[p + 2 + i] for i in range(n)), bytes(m[k + i] for i in range(n))
 
 
+BULL = 29                                            # not-address: picture number: the bull's head: the game gives it no mask
+
+
 def kind_of(t):
-    return HERO if t < 8 else GUARD if t < 12 else SWORD if t < 19 else POSTER if t == 47 else THING       # not-address: picture numbers
+    return HERO if t < 8 else GUARD if t < 12 else SWORD if t < 19 else POSTER if t in (BULL, 47) else THING       # not-address: picture numbers
+
+
+def details(ink):
+    """The small gaps a picture without a mask closes round (eyes, a nose): part of the body."""
+    x0, y0, x1, y1 = min(x for x, _ in ink), min(y for _, y in ink), max(x for x, _ in ink), max(y for _, y in ink)
+    q = figmask.body_masks([(x1 - x0 + 1, y1 - y0 + 1, {(x - x0, y - y0) for x, y in ink})])[0]
+    return {(x + x0, y + y0) for x, y in q.body - q.ink}
 
 
 class Picture:
@@ -115,9 +130,9 @@ class Picture:
         elif kind == SWORD:
             edge = figoutline.outline(ink)
         else:
-            edge = ()                                # black things on light walls: a black line round them would only make them fat
+            edge = figoutline.outline(self.ink | self.msk if kind == POSTER else self.ink)    # dark white round black things: not seen on the light walls, it carries them over black ones
         if kind == POSTER:
-            self.v = {p: INSIDE for p in msk}
+            self.v = {p: INSIDE for p in msk or details(self.ink)}
         self.v.update({p: INK for p in ink})
         if outline:
             self.v.update({p: RING for p in edge})
@@ -138,7 +153,7 @@ def pictures(m, outline=True):
             if src:
                 turn = (lambda x: src[3] - x) if src[2] else (lambda x: src[3] + x)
                 ink, msk = ({(turn(x), y) for x, y in s} for s in (ink, msk))
-            out[t, half] = Picture(ink, msk, kind_of(t), outline)
+            out[t, half] = Picture(ink, msk, kind_of(t), outline and (t, half) not in BARE)
     return out
 
 
@@ -164,22 +179,23 @@ class Layout:
             q = self.pics[key]
             v = self.painted(key, q, ent)
             x0, y0, x1, y1 = q.box()
-            cols, rows = (x1 - x0) // 16 + 1, (y1 - y0) // 16 + 1
             shape = frozenset((x - x0, y - y0, c) for (x, y), c in v.items())
             mirror = frozenset((x1 - x, y - y0, c) for (x, y), c in v.items())
-            flip = 0
-            if shape in self.shapes:
-                at = self.shapes[shape]
-            elif mirror in self.shapes:
-                at, flip = self.shapes[mirror], 8
-                x0 -= 16 * cols - 1 - (x1 - x0)
-            else:
-                at = self.shapes[shape] = len(tiles)
-                for t in cut(v, x0, y0, cols, rows):
+            if shape not in self.shapes and mirror not in self.shapes:
+                def cost(d):                         # new patterns, then sprites, if the 16 x 16 grid begins d to the left of and above the box
+                    size = (x1 - x0 + d[0]) // 16 + 1, (y1 - y0 + d[1]) // 16 + 1
+                    t = [t for t in cut(v, x0 - d[0], y0 - d[1], *size) if t != bytes(128)]
+                    return len(set(t) - set(seen)), len(t), size[0] * size[1], d, size
+                *_, (dx, dy), (cols, rows) = min(cost((a, b)) for a in range(16) for b in range(16))
+                self.shapes[shape] = len(tiles), cols, rows, dx, dy
+                for t in cut(v, x0 - dx, y0 - dy, cols, rows):
                     if t not in seen:
                         seen[t] = len(data) // 128
                         data.extend(t)
                     tiles.append(seen[t])
+            flip = 0 if shape in self.shapes else 8
+            at, cols, rows, dx, dy = self.shapes[mirror if flip else shape]
+            x0, y0 = x0 - (16 * cols - dx - (x1 - x0 + 1) if flip else dx), y0 - dy
             pics[8 * n:8 * n + 8] = bytes((at, cols, rows, flip, 32 + x0, 32 + y0, kind, 0))
         for key, q in sorted(self.pics.items()):
             if q.v:
@@ -463,7 +479,8 @@ class Show:
                     continue
                 o = _bits(m)
                 lay[r] = lay[r] & ~m | v
-                odd[r] = (odd[r] | (ink[r] | body[r]) & g) & ~o
+                through = b if q.kind == POSTER and not q.msk else 0      # painted eyes: the original has no mask there and shows what stands behind, a pole or a figure
+                odd[r] = (odd[r] | (ink[r] | body[r]) & g) & ~o | through
                 ink[r], body[r], op[r], msk[r] = ink[r] & ~o | i, body[r] & ~o | b, op[r] | o, msk[r] | g
         for row, col, n in self.cuts:
             m = sum(255 << 8 * (W - 1 - 32 - x) for x in range(8 * col, 8 * (col + n)))
@@ -479,7 +496,8 @@ class Show:
 # ---------------------------------------------------------------------------------------------
 
 PASS = S('local.box.pass')                           # once a pass: the 13 records go to the screen
-BOXES = STORES, 0x10000                              # not-address: the end of memory: the box and the records' stores behind it, the last from 0xFFA0
+BOXES = ([(STORES, 0x2D8)] +                         # not-address: length: the box; then for each record's store its pixels and its colours
+         [(STORES + 0x2D8 + 0x60 * k + o, n) for k in range(NREC) for o, n in ((2, 0x48), (0x4E, 0x12))])   # not-address: offsets: width, height, address stay compared
 KIND = {BOX: 'box', ROW: 'row of a new room', TEXT: 'end page'}
 WATCH = set(KIND) | {COPIED, TEXT + 3}
 INK_PAL = {0: 2, 3: 3, 6: 4, 1: 5}                   # a thing's palette offset by its record's ink
@@ -495,9 +513,9 @@ class Original:
         a = GTAB + 8 * t + 4 * half
         p, k = _w(m, a), _w(m, a + 2)
         n = m[p] * m[p + 1]
-        key = t, m[p], bytes(m[p + 2:p + 2 + n]), bytes(m[k:k + n])
+        key = t, m[p], bytes(m[p + 2:p + 2 + n]), bytes(m[k:k + n]), (t, half) in BARE
         if key not in self.known:
-            self.known[key] = Picture(bits(key[2], key[1]), bits(key[3], key[1]), kind_of(t), self.outline)
+            self.known[key] = Picture(bits(key[2], key[1]), bits(key[3], key[1]), kind_of(t), self.outline and not key[4])
         return self.known[key]
 
     def records(self, m):
@@ -700,6 +718,8 @@ class Twin:
                 self.t[0] += b.t[0]
                 self.t[1] += b.t[1]
                 m[SCREEN:GAME] = b.b.memory[SCREEN:GAME]       # the build's e_box has shown the bare box
+            elif pc == TEXT:
+                m[ATTR:GAME] = b.b.memory[ATTR:GAME]           # the heart's cells, black under the pair at the ending
             c['cell colours kept under a figure that another figure had coloured (report)'] = b.kept
             c['most sprites (report)'] = max(c['most sprites (report)'], b.nx.state[V_LAST])
         if pc in (COPIED, ROW, TEXT + 3):
@@ -723,11 +743,12 @@ def interiors(patch):
 
 
 def game_state(patch, m):
-    """The game's memory as one number: the patched bytes, the start-up tail and the box with its stores apart."""
+    """The game's memory as one number: the patched bytes, the start-up tail and the figure pixels and colours of the box and the stores apart."""
     q = bytearray(m[GAME:])
     for a, old, _new in patch.sites:
         q[a - GAME:a - GAME + len(old)] = old
-    q[BOXES[0] - GAME:BOXES[1] - GAME] = bytes(BOXES[1] - BOXES[0])
+    for a, n in BOXES:
+        q[a - GAME:a - GAME + n] = bytes(n)
     q[TAIL - GAME:TAIL - GAME + TAIL_N] = bytes(TAIL_N)
     q[COPYSTORE - GAME] = q[INKS - GAME] = 0         # the replay's own two patches
     return hash(bytes(q))
@@ -774,7 +795,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             k = there[0]
             there[0] += 1
             if k >= len(passes) or game_state(patch, sim.memory) != passes[k]:
-                tw.fail('side by side: game memory outside the box differs', k)
+                tw.fail('side by side: a game byte outside the box and the stores\' pixels and colours differs', k)
             c['passes compared side by side'] += 1
         elif pc in WATCH:
             tw.event(pc, sim)
@@ -1031,7 +1052,7 @@ def direct_cases(patch, state, full=True):
                 look('picture', show({rec: (t, x & 0xFE | half, y, (0, 3, 6, 0x41)[n % 4])}))
     many = {i: (t, 70 + 4 * i, 30 + 9 * i, 0) for i, t in enumerate((2, 14, 9, 15, 26, 19, 21, 28, 32, 24, 43, 50, 48))}
     look('all records at once', show(many))
-    page = {0: (2, 66, 14, 0), 1: (14, 92, 10, 0), 5: (32, 100, 18, 0), 7: (28, 110, 12, 0)}                                 # not-address: places under the end page's lines
+    page = {0: (2, 66, 14, 0), 1: (14, 92, 10, 0), 5: (32, 100, 18, 0)}              # not-address: places under the end page's lines: hero, sword and a large thing, the most the recording ever has there (5 cut pieces; 6 patterns are free)
     look('figures under the end page', show(page))
     q = _At(mem, R)
     R[24], R[6], R[7] = TEXT, WORDS >> 8, WORDS & 255
@@ -1166,16 +1187,20 @@ def boot_check(nex, z80, patch):
 
 
 def build(z80, out, name, say=print):
-    from . import z80tonex as zt
+    from . import tailplace, z80tonex as zt
     ok, first, toggles = True, None, dict(figoutline.toggle(name + '_nooutline.nex'))
     builds = [('Plain', '.nex', dict(sprites=False)), ('Sprites', '_sprites.nex', {}), ('No outline', '_nooutline.nex', dict(outline=False))]
     for menu, end, what, look in OPTIONS:
         builds.append((menu.split()[-1].capitalize() if end == '_red.nex' else 'Black', end, dict(look=look)))
         toggles[menu] = {'logic': False, 'what': what, 'default': name + end, 'loading': None, 'colours': {}}
     for label, end, how in builds:
-        p = Patch(**how)
         path = os.path.join(str(out), name + end)
-        zt.convert(str(z80), path, TAIL, True, quiet=True, patch=p)
+        if label == 'Plain':                         # with Sinclair's ROM: the game starts from a running BASIC program, which NextZXOS's own 48K ROM does not carry on
+            p = tailplace.PlainAltrom()
+            zt.convert(str(z80), path, None, True, quiet=True, patch=p)
+        else:
+            p = Patch(**how)
+            zt.convert(str(z80), path, TAIL, True, quiet=True, patch=p)
         bad = boot_check(path, str(z80), p)
         say('%-10s: %s  %s  boot %s' % (label, os.path.basename(path), hashlib.md5(open(path, 'rb').read()).hexdigest(),
                                         'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))

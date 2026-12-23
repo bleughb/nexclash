@@ -55,23 +55,23 @@
  "outputs": {
   "plain": {
    "file": "zorro.nex",
-   "md5": "ce31d7cb22278bda8992c0bd45612bbf"
+   "md5": "e8bc019a7e0658f7b5416bd29cee1bc8"
   },
   "sprites": {
    "file": "zorro_sprites.nex",
-   "md5": "e482cacab15bd76b7e9ead19fb1a026b"
+   "md5": "aaf05804800f5ddfa235535f62df06d0"
   },
   "sprites_nooutline": {
    "file": "zorro_nooutline.nex",
-   "md5": "e2deaba88469a18a4569645773ddaa44"
+   "md5": "ac2680e3eb7e69537dbca94f31c9364c"
   },
   "sprites_black": {
    "file": "zorro_black.nex",
-   "md5": "a00d03c589ac2709d7eb58fa44e131e2"
+   "md5": "eea104b687e3e3bdb3c8b76f4c2dcc11"
   },
   "sprites_red": {
    "file": "zorro_red.nex",
-   "md5": "542f226ee67d9d3335717190835fb4b4"
+   "md5": "f0612aab5384572833523659c84d289f"
   }
  },
  "repro": [],
@@ -128,12 +128,12 @@
   "next_experiment": "hardware: no torn figure at a fast walk, a clean change of room"
  },
  "built_from": {
-  "sources": "ea873eb314a6aa5a",
+  "sources": "c45c8c458f393b51",
   "outputs": {
-   "sprites": "e482cacab15bd76b7e9ead19fb1a026b",
-   "sprites_nooutline": "e2deaba88469a18a4569645773ddaa44",
-   "sprites_black": "a00d03c589ac2709d7eb58fa44e131e2",
-   "sprites_red": "542f226ee67d9d3335717190835fb4b4"
+   "sprites": "aaf05804800f5ddfa235535f62df06d0",
+   "sprites_nooutline": "ac2680e3eb7e69537dbca94f31c9364c",
+   "sprites_black": "eea104b687e3e3bdb3c8b76f4c2dcc11",
+   "sprites_red": "f0612aab5384572833523659c84d289f"
   }
  },
  "results": [
@@ -143,7 +143,7 @@
    "scope": "the recording and four forced scenes",
    "evidence": "games/zorro.md#build-b1",
    "status": "pass",
-   "build": "e482caca"
+   "build": "aaf05804"
   }
  ]
 }
