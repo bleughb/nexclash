@@ -326,6 +326,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Mad Mix Game (128K) (mad_mix_game): `mad_mix_game.nex` 84d156666f2dc98d6de3fc9e7f73f23c, `mad_mix_game_sprites.nex` 383243b1f20f9d5c69705180c6b83125, `mad_mix_game_nooutline.nex` 67a8f4d79a3bfd32c40677a290d4bb8d; verified never
 - Battlecar Marauder (128K) (marauder): `marauder.nex` e70743399fd007ef02c47d44e66541ca, `marauder_sprites.nex` 500db8c7461a33aeafa184af0cf7e686; verified never
 - Marsport (48K) (marsport): `marsport.nex` a710a170739ab6d81e75b6d40909547e, `marsport_sprites.nex` a4a0bca07281dbb194a950ff6e40ac49; verified never
+- Mercenary: Escape from Targ (48K) (mercenary): `mercenary.nex` 9b4c691f5c84a6394d4900795509d395, `mercenary_sprites.nex` 3b9567f43a03c2337dc6c68e5a4d8734, `mercenary_fast.nex` 197c90a5deffc6315fec1d42e739ffa0; verified never
 - Mikie (48K) (mikie): `mikie.nex` 6b3e4b8f38e00039800e50fbce5723e3, `mikie_sprites.nex` 77b677a53dec4d8eaf7ba652ba1b5140; verified 2026-12-21
 - Ms. Pac-Man (128K) (ms_pac_man): `ms_pac_man.nex` 03611b1ca82657d004baaf57fa471bf4, `ms_pac_man_sprites.nex` 4f4abe8269f1d2cc36f57cbc801e4afb; verified never
 - Nebulus (48K) (nebulus): `nebulus.nex` 7b4464d1e42aa0106d044e4333da7952, `nebulus_sprites.nex` 39cd9d980d7e1542e790f38b4753a2f3; verified never
