@@ -120,6 +120,8 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 
 - Whole recording on the final build: 102,678 frames, 381,425 plotter calls, 548,739 comparisons of the sprites: no difference.
 - Divergence check, each edition against its own original: no hook side effect; everything timing but one difference of R, met only when ENTER is still held as play begins (an interrupt taken inside a hook reads the keyboard at another point): not proved harmless by the tool. With the key released before play the check passes.
+- Pace of the English build against the English original: 0.997 in the simulator, 1.000 in the emulator (busy third 1.006, quiet third 0.998).
+- The look check's item g (squares left behind) is the original's doing: in the cells it names the build holds the room's own colour, 0x07; the original still holds what its figures painted (0x43, 0x44, 0x46).
 - The recording is of the Spanish edition, the file to process is the English one: a check that sets the English build against the recording's start snapshot reports faults that are the editions' differences.
 
 ## Lessons
