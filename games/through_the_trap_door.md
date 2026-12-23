@@ -1,10 +1,10 @@
 # Through the Trap Door (48K, flip-screen arcade adventure with large characters)
 
 ## Next session
-Stage: B1 built (hooks, engine, verify); B2 is open. Inputs: Through the Trap Door (1987)(Piranha).z80 (MD5 da98f4e6f9b1c48aff52187f1a10d966), a person's recording (MD5 33240064eb8bdfb332b9f3554dfd347c, 99,729 frames, all four levels and the ending, read whole at A1). Start with: `python tools/runner.py -d FOLDER next` (stage B1).
+Stage: B1 built (hooks, engine, verify); B2 is open. Inputs: the recording's own start state (through_the_trap_door.z80, MD5 631e6546eb65366b2f2e514d1982732e, cut from the recording), a person's recording (MD5 33240064eb8bdfb332b9f3554dfd347c, 99,729 frames, all four levels and the ending, read whole at A1), the file to process: Through the Trap Door (1987)(Piranha).z80 (MD5 da98f4e6f9b1c48aff52187f1a10d966: the same moment, saved as the ROM's interrupt routine began). Start with: `python tools/runner.py -d FOLDER next` (stage B1).
 
 ## Snapshot and start (0b)
-48K; PC 56 (0x0038, ROM) with a return to 0xBAB3; IM 1, DI, I = 0x3F; border 0. BASIC loader lines present (USR 63000, USR 34200). Plain: tail at 0x5B00 (converter default, checked safe); simulated boot: OK.
+48K; PC 0xBAB3 (the menu's key read); IM 1, DI, I = 0x3F; border 1 (the file to process: PC 0x0038 with a return to 0xBAB3). BASIC loader lines present (USR 63000, USR 34200). Plain: tail at 0x5B00 (converter default, checked safe); simulated boot: OK.
 - Start keys (tested in a free run of the listed snapshot): S at the menu starts play. The menu lists Z left, X right, A forward, Q back, C Berk/Drutt, P pause, R restart, K new keys, J Kempston. The recording's player redefined them (N left, M right seen on its menu). Only S was tested.
 - Recording proof: 130/136 chunks of Through the Trap Door (1987)(Piranha).z80 in the recording's start RAM (96%; needs 64): proved, the recording holds the file to process
 
@@ -83,7 +83,7 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Beam: the original draws 150,000 to 190,000 T (2 to 3 frames) while the picture is shown, so figures come in from top to bottom; in the build Layer 2 changes between two frames.
 - Hook memory: page 24 at slot 1 for good (code, variables, the list of 544 cells, the ROM's 0x3D00-0x3FFF for 0xBA6C); the same bytes stand in the ROM image behind it, because the 0x7FFD write puts the ROM back for one instruction. Page 43 (code) at slot 2 and data pages at slots 3, 5, 6, 7 inside h_pass only, with interrupts off. Slot 0 stays the ROM, slot 4 the stack.
 - Next pages: 24 and 43 code, 15 a new room's scenery before it is shown, 25-28 maps and cells, 29-31 colour tables, 32-39 index, 40-41 masks, 42 pointers, 44-55 Layer 2 twice, 56-71 drawn cells, 14 bank 7
-- Interrupts: the listed file starts inside the ROM's interrupt routine, whose EI leaves interrupts on for the whole game (the recording has them off). That routine writes SET 5,(IY+1) at a new key, through the game's own IY: in the file as listed a key press can change a byte of the game's data (Berk drawn behind bricks), in the original as in the build.
+- Interrupts: off, as the game sets them at its start (DI at 0x8685) and as in the recording. The file to process starts inside the ROM's interrupt routine, whose EI leaves interrupts on for the whole game. That routine writes SET 5,(IY+1) at a new key, through the game's own IY: with that file as it is a key press can change the game's data (seen: 2 layers of room 1 became 34, 0xAB27, and every pass took half as long again; Berk drawn behind bricks), in the original as in a build. The build from that file therefore goes on from the routine's return address with interrupts off (`apply`); the hooks still work with interrupts on (unit_tests).
 - Design asks: effects, colour differs
 - Controls: keys can be chosen in the menu, Kempston by J: kept.
 - Pace start: 100-110:S

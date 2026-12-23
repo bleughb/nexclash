@@ -466,6 +466,11 @@ class Patch:
             raise ValueError('Not the supported Through the Trap Door snapshot')
         from .build import rom48
         ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
+        if snap.pc == ROM_INTERRUPT and not snap.iff1:
+            # a file saved as the ROM's interrupt routine began: its EI would leave interrupts on for the whole game, which
+            # starts with DI (0x8685) and never wants them (the routine writes through the game's IY). On from the return address.
+            at = snap.sp - hwaddr.SCREEN
+            snap.pc, snap.sp = ram[at] | ram[at + 1] << 8, snap.sp + 2
         pages = self.pages(rom48() + bytes(ram))
         self.extra_banks = {b: pages[2 * b] + pages[2 * b + 1] for b in [*range(CODE_PAGE // 2, PTR_PAGE // 2 + 1), *(IMG_PAGES[::2] and [p // 2 for p in IMG_PAGES[::2]])] if 2 * b in pages}
         base, n = hwaddr.SCREEN, hwaddr.BANK_SIZE
@@ -489,9 +494,11 @@ FAST = 6.5                         # 28 MHz's real factor with the read wait sta
 FRAME_T, LINE_T, NLINES, INT_LINE = 69888, 224, 312, 248       # not-address: 48K timing
 BEAM_OK = (192, 300)               # video lines a change of picture may start on
 SYSVARS = range(hwaddr.SYSVARS, hwaddr.SYSVARS + 182)    # what the ROM's interrupt routine keeps for itself
+ROM_INTERRUPT = 0x38               # not-address: IM 1's place in the ROM
 DEAD = 64                          # stack bytes below SP a hook may leave different (its own calls and pushes)
 PASS_FROM, PASS_TO = S('local.clear.call'), S('local.map.copy')
 GAME_PAGES = (10, 11, 4, 5, 0, 1)
+MAP = [255, CODE_PAGE, *GAME_PAGES]
 MAPS = (S('local.map.a'), S('local.map.b'))
 CELL_SITES = (S('local.cell.take'), S('local.cell.put'))
 MAP_BYTES = 3 * CELLS
@@ -514,7 +521,7 @@ class Next:
             self.pages[p] = bytearray(PAGE)
         self.pages[14][:6912] = mem[hwaddr.SCREEN:hwaddr.SCREEN + 6912]
         self.nr = {7: 0, 8: 0, 0x12: L2_BANKS[1]}
-        self.mmu = [255, CODE_PAGE, 10, 11, 4, 5, 0, 1]
+        self.mmu = MAP[:]
         self.p7ffd, self.l2, self.sel = 0x30, 0, 0
         self.roms = (memoryview(self.alt)[:PAGE], memoryview(self.alt)[PAGE:])
         self.remap()
@@ -637,6 +644,8 @@ def _run_next(nx, regs, stop, sp=None, limit=3000000, irq=0):
         if irq and nx.clock >= due and R[26] and sim.accept_interrupt(R, mem, pc):
             due = nx.clock + irq
             nx.irqs += 1
+            if nx.mmu != MAP:
+                nx.bad.append('interrupt taken while the memory map is the hook\'s')
         nx.clock += (R[25] - t) / FAST if fast else R[25] - t
     return None
 
@@ -840,7 +849,7 @@ class Check:
             self.fail('%s: ports' % kind, (outs[:3], nx.outs[:3]))
         if nx.nr[7] != speed:
             self.fail('speed not given back', (kind, nx.nr[7]))
-        if nx.mmu != [255, CODE_PAGE, 10, 11, 4, 5, 0, 1]:
+        if nx.mmu != MAP:
             self.fail('memory map not given back', (kind, nx.mmu[:]))
         for b in nx.bad:
             self.fail('hook: ' + b)
