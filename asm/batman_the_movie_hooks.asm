@@ -9,7 +9,8 @@
 ;                        pieces go to pattern slots that neither this pass nor the one on show uses.
 ;   e_t1 e_t5            a shot: the same.
 ;   e_c1 e_c5            the copy begins: the list is finished. It is shown in one burst while the beam is outside the play area:
-;   e_b1 e_b5            now, or at one of the copy's eight bands (the copy is longer than the beam's way through the play area).
+;   e_b1 e_b5            now, or at one of the copy's eight bands (the copy is longer than the beam's way through the play area); the
+;                        jump stands at the band's site only while a list waits.
 ;   e_rv e_pc e_pu e_re  a view comes or goes in random 4 x 4 pieces (reveal): the sprites come and go with the same pieces, by a
 ;                        Layer 2 picture in front of them that covers what the original does not show yet or no more.
 ;   e_cl                 all cells go black (a new card): what is left of the sprites goes with them.
@@ -80,13 +81,13 @@ PLAY_END  EQU 136                               ; not-address: the first line un
 SAFE_TOP  EQU 3                                 ; not-address: a burst begun on a line before this one ends above the play area
 
 ; R at the hook's end, for the original's (measured by the engine's verify)
-K_PART    EQU 116                               ; not-address: refresh count
-K_SHOT    EQU 116                               ; not-address: refresh count
-K_COPY    EQU 116                               ; not-address: refresh count
-K_BAND    EQU 116                               ; not-address: refresh count
-K_REV     EQU 116                               ; not-address: refresh count
-K_END     EQU 116                               ; not-address: refresh count
-K_CLR     EQU 116                               ; not-address: refresh count
+K_PART    EQU 86                               ; not-address: refresh count
+K_SHOT    EQU 84                               ; not-address: refresh count
+K_COPY    EQU 84                               ; not-address: refresh count
+K_BAND    EQU 86                               ; not-address: refresh count
+K_REV     EQU 86                               ; not-address: refresh count
+K_END     EQU 87                               ; not-address: refresh count
+K_CLR     EQU 84                               ; not-address: refresh count
 
 ; interrupts off, the state page in, the hook's own stack, 28 MHz. A and F lost; the caller's interrupt state on the stack.
         MACRO ENTER
@@ -95,12 +96,12 @@ K_CLR     EQU 116                               ; not-address: refresh count
         ld (V_SP),sp
         ld sp,HSTK
         push af
+        push bc
+        HLIB_SPEED_IN_ABC V_SPD
         ld a,r
         ld (V_R0),a
-        push bc
         push de
         push hl
-        HLIB_SPEED_IN_ABC V_SPD
         ENDM
 
 ; the way back: R as the original would have it (k), everything but A and F as found.
@@ -113,17 +114,15 @@ K_CLR     EQU 116                               ; not-address: refresh count
         ld a,l
         and 0x80
         or h
-        ld l,a
-        ld a,(V_SPD)
-        nextreg 0x07,a
-        ld a,l
         ld r,a
         pop hl
         pop de
         pop bc
+        nextreg 0x50,0xFF
+        ld a,(V_SPD)
+        nextreg 0x07,a
         pop af
         ld sp,(V_SP)
-        nextreg 0x50,0xFF
         nextreg 0x52,SCREEN_PG
         HLIB_IFF_EI
         ENDM
@@ -169,29 +168,47 @@ e_t1:   SHOT 0, SITE_LOCAL_OPERAND_SHOT, SITE_LOCAL_SHOTS, SITE_LOCAL_SHOT + 3
 e_t5:   SHOT 2, SITE_LOCAL_OPERAND_SHOT + LEVEL5, SITE_LOCAL_LEVEL5_SHOTS, SITE_LOCAL_SHOT + LEVEL5 + 3
 
 ; ---- the copy to the screen begins: the pass's list is finished ------------------------------------------------------------
-        MACRO COPY oper, back
+        MACRO COPY oper, band, entry, back
         push af
         ENTER
         call finish
         call show
-        LEAVE K_COPY
+        ld a,(V_PEND)
+        or a
+        jr z,.x
+        ld a,0xC3                               ; the beam is in the play area: the copy's bands look again
+        ld (band),a
+        ld hl,entry
+        ld (band + 1),hl
+.x:     LEAVE K_COPY
         pop af
         ld a,(oper)
         jp back
         ENDM
-e_c1:   COPY SITE_LOCAL_OPERAND_NOISE, SITE_COPIER_ENTRY + 3
-e_c5:   COPY SITE_LOCAL_OPERAND_NOISE + LEVEL5, SITE_COPIER_ENTRY + LEVEL5 + 3
+e_c1:   COPY SITE_LOCAL_OPERAND_NOISE, SITE_LOCAL_COPY_BAND, e_b1, SITE_COPIER_ENTRY + 3
+e_c5:   COPY SITE_LOCAL_OPERAND_NOISE + LEVEL5, SITE_LOCAL_COPY_BAND + LEVEL5, e_b5, SITE_COPIER_ENTRY + LEVEL5 + 3
 
 ; ---- a band of the copy (SP is the copier's, A and F are free) --------------------------------------------------------------
-        MACRO BAND back
+        MACRO BAND band, back
         ENTER
-        call show
-        LEAVE K_BAND
+.s:     call show
+        ld a,(V_PEND)
+        or a
+        jr z,.d
+        ld a,ixl                                ; still waiting: only the last band may not go on (a copy at a faster clock)
+        add a,0x12                              ; not-address: the copier's own step
+        jr nc,.x
+        jr .s
+.d:     ld hl,SITE_LOCAL_BAND_CODE              ; shown: the game's own bytes back
+        ld (band),hl
+        ld a,SITE_LOCAL_BAND_CODE_3
+        ld (band + 2),a
+.x:     LEAVE K_BAND
         ld ixh,SITE_BUFFER_BASE >> 8
         jp back
         ENDM
-e_b1:   BAND SITE_LOCAL_COPY_BAND + 3
-e_b5:   BAND SITE_LOCAL_COPY_BAND + LEVEL5 + 3
+e_b1:   BAND SITE_LOCAL_COPY_BAND, SITE_LOCAL_COPY_BAND + 3
+e_b5:   BAND SITE_LOCAL_COPY_BAND + LEVEL5, SITE_LOCAL_COPY_BAND + LEVEL5 + 3
 
 finish: ld hl,V_DONE
         ld a,(hl)
@@ -600,22 +617,23 @@ send:   push af
 
 ; ---- the reveal begins (A and F are free): sprites on show go with the old view; a list never shown comes with the new one -------
 e_rv:   ENTER
-        ld a,(V_DONE)
+        ld a,(V_ON)
         or a
-        jr nz,.go
+        jr z,.in
+        ld a,1                                  ; (what a pass drew after the last copy was never on show)
+        ld (V_DONE),a
+        ld hl,e_pc
+        jr .on
+.in:    ld a,(V_DONE)
+        or a
+        jr nz,.x
         ld a,(V_NS)
         or a
-        jr z,.go
+        jr z,.x
         call cover
         call finish                             ; the level's first picture: its sprites wait behind the cover
         ld a,2
         ld hl,e_pu
-        jr .on
-.go:    ld a,(V_ON)
-        or a
-        jr z,.x
-        ld a,1
-        ld hl,e_pc
 .on:    ld (V_MELT),a
         nextreg 0x52,SCREEN_PG
         ld a,0xC3
@@ -638,7 +656,11 @@ e_rv:   ENTER
         MACRO PIECE colour
         HLIB_IFF_DI
         push af
+        push bc
         HLIB_SPEED_IN_SP
+        pop af
+        pop bc                                  ; C = which half; the speed back on the stack
+        push af
         ld a,d
         rrca
         rrca

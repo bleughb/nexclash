@@ -13,6 +13,14 @@
    "bank": 0
   },
   {
+   "name": "local.first.draw",
+   "addr": "0xCE08",
+   "bytes": "cd38d8cd6f5f",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xD838 / CALL 0x5F6F: Batman into the first view, then its reveal. Not patched",
+   "bank": 0
+  },
+  {
    "name": "local.pass",
    "addr": "0xCE37",
    "bytes": "cda8dbcdde60cd38d8",
@@ -77,6 +85,14 @@
    "bank": 0
   },
   {
+   "name": "local.shot.end",
+   "addr": "0xDAC2",
+   "bytes": "31e8efe1c12d2c",
+   "mask": "ff0000ffffffff",
+   "note": "LD SP,nn (rewritten) / POP HL / POP BC / DEC L / INC L: after a shot. Not patched",
+   "bank": 0
+  },
+  {
    "name": "local.write.shot",
    "addr": "0xDA9B",
    "bytes": "1aa5b4121ce11aa5b4121002",
@@ -97,7 +113,7 @@
    "addr": "0xDE9B",
    "bytes": "dd26f0dd7dc612dac2",
    "mask": "ffffffffffffffffff",
-   "note": "LD IXh,0xF0 / LD A,IXl / ADD A,18: every 16 lines of the copy. Patched: JP e_b1 (3 bytes)",
+   "note": "LD IXh,0xF0 / LD A,IXl / ADD A,18: every 16 lines of the copy. Patched by e_c1 while a list waits for the beam, put back by e_b1",
    "bank": 0
   },
   {
@@ -156,6 +172,30 @@
    "note": "level 5 (cathedral) holds the same drawers this much higher in memory"
   },
   {
+   "name": "local.level5.draw",
+   "kind": "value",
+   "value": "0xD332",
+   "note": "local.draw in level 5 (its main loop is laid out otherwise)"
+  },
+  {
+   "name": "local.level5.after",
+   "kind": "value",
+   "value": "0xD34A",
+   "note": "local.after.copy in level 5"
+  },
+  {
+   "name": "local.level5.first",
+   "kind": "value",
+   "value": "0xD2FD",
+   "note": "local.first.draw in level 5"
+  },
+  {
+   "name": "local.level5.pass",
+   "kind": "value",
+   "value": "0xD32F",
+   "note": "local.pass in level 5"
+  },
+  {
    "name": "local.operand.shot",
    "kind": "value",
    "value": "0xDA96",
@@ -165,7 +205,7 @@
    "name": "local.shots",
    "kind": "value",
    "value": "0xCB9D",
-   "note": "level 1: 32 pointers to shot pictures ([pairs of lines][2] then (mask, data))"
+   "note": "level 1: 32 pointers to shot pictures ([lines][2] then (mask, data))"
   },
   {
    "name": "local.level5.shots",
@@ -190,6 +230,18 @@
    "kind": "value",
    "value": "0x60D9",
    "note": "the music call a reveal ends in"
+  },
+  {
+   "name": "local.band.code",
+   "kind": "value",
+   "value": "0x26DD",
+   "note": "the first two bytes at local.copy.band, low byte first"
+  },
+  {
+   "name": "local.band.code.3",
+   "kind": "value",
+   "value": "0x00F0",
+   "note": "the third"
   },
   {
    "name": "local.piece.code",
@@ -222,6 +274,18 @@
    "note": "both levels: part records of everything else; the next page holds the pictures drawn half a cell on"
   },
   {
+   "name": "mask.table",
+   "kind": "value",
+   "value": "0xC900",
+   "note": "level 1: each byte turned round, for the mirrored drawer; entry 0x3A is 0x4C, not 0x5C: one pixel short"
+  },
+  {
+   "name": "local.level5.mirror.table",
+   "kind": "value",
+   "value": "0xCE00",
+   "note": "the same in level 5"
+  },
+  {
    "name": "buffer.base",
    "kind": "value",
    "value": "0xF000",
@@ -232,6 +296,12 @@
    "kind": "value",
    "value": "0x6389",
    "note": "the stack the game calls the level routine with (the block takes 0x638D-0xEFFF)"
+  },
+  {
+   "name": "local.level5.spare.stack",
+   "kind": "value",
+   "value": "0xEFD0",
+   "note": "a stack place inside the game's own, for made-up cases"
   },
   {
    "name": "local.level.now",
