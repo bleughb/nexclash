@@ -76,6 +76,10 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Pace pass: 0x9155
 - Not covered: the trick-shot and two-player screens in 0xA702-0xC5FF ran in part only; they draw balls through the same 0x9548 (0xC281, 0xC2F1), so the hooks take them, but no replay proves them.
 - Design asks: see-through, outlines, colour differs, colour none
+- Look moment 1: (build 913714c0) the same table as the original, all balls in the same places: 1, 3, 5 dark blue, 2, 4 dark red, the cue ball dark white, each with a black line round it; the digits read green, as the table shows through; no ball left where one was
+- Look moment 2: (build 913714c0) the same places; the panel is the original's: ball 6 and the three spare balls blue; the cross on the left cushion green as there, a step from the original's
+- Look moment 3: (build 913714c0) as moment 2; the cross green on the upper cushion, clear on the black, as in the original
+- Look moment 4: (build 913714c0) as moment 2; the cross on the lower middle pocket green with a black edge, where the original's is black; cushions, gauge, scores and text the original's
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Design changes
