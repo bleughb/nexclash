@@ -11,6 +11,12 @@
    "shown_on": "simulator"
   },
   {
+   "game": "games/gyroscope.md",
+   "text": "A masked plotter too, when the mask is emptied with the ink (ink 0, mask 255): save, plot and restore keep their time and put back plain scenery; 5,049 passes with the same memory outside the screen and the plotter's own buffers.",
+   "quote": "the whole recording played on the emptied game with every hook beside the original's code",
+   "shown_on": "simulator"
+  },
+  {
    "game": "games/nosferatu_the_vampyre.md",
    "text": "A masked plotter whose mask comes from the picture's own byte (zero = open) runs on zeros too; the panel's icons get their pictures back for the call; 24,723 boxes with the original's memory.",
    "quote": "this plotter masks: a picture byte holds two halves and a zero byte is open",

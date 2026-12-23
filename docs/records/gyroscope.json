@@ -1,0 +1,178 @@
+{
+ "name": "gyroscope",
+ "game": "Gyroscope (128K)",
+ "doc": "gyroscope.md",
+ "engine": "gyroscope",
+ "reference": "gyroscope",
+ "inputs": {
+  "snapshot": {
+   "name": "gyroscope.z80",
+   "md5": "24eb18f42181174dc36d4d04b51df5d4",
+   "path": "gyroscope/gyroscope.z80",
+   "note": "the state at the recording's start (the game's menu), as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "gyroscope.rzx",
+    "md5": "d6b30cb0ce76e7b96d8b7a3db1eebf39",
+    "path": "gyroscope/gyroscope.rzx",
+    "role": "verify: one game played by a person past the CONGRATULATIONS box, five bonuses, 21 screens (15,322 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "gyroscope"
+ ],
+ "own_modules": [
+  "gyroscope"
+ ],
+ "data": [
+  "asm/gyroscope_hooks.asm",
+  "docs/profiles/gyroscope.json",
+  "docs/sites/gyroscope.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "gyroscope.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: the recording played on the original and on the game with its figure graphics emptied, memory and picture compared at every pass, every scrolled row and behind every box; every hook beside the original's code on a model of the beam; the title, the game over and the boxes over figures at made-up places; an interrupt inside the hooks"
+ },
+ "outputs": {
+  "plain": {
+   "file": "gyroscope.nex",
+   "md5": "8eeff0523bbdc3bd356358b300f92571"
+  },
+  "sprites": {
+   "file": "gyroscope_sprites.nex",
+   "md5": "b39b6a6ae55233e1437a0c3728fef934"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Gyroscope (128K)",
+  "engine_col": "gyroscope (gyroscope.md)",
+  "build": "gyroscope_sprites.nex (the gyroscope, tops, balls and sparks as sprites over the unchanged slopes)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:gyroscope"
+ ],
+ "techniques": [
+  {
+   "application": "gyroscope.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz in the pass's sprite hook and in a cut's few lines, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "gyroscope.r",
+   "id": "patch.preserve-r",
+   "revision": 1,
+   "target": "R given back by every hook: the game takes two bits of it for a bump's direction",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/gyroscope.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the recording, every pass of the verify",
+   "result": "what the hooks of a pass cost comes off the game's own wait loop: 0 T more a pass with two others on the screen, 500 T less with none"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/gyroscope.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the whole recording with the figures' graphics emptied",
+   "result": "every byte of memory outside the screen, the plotter's variables and its save buffers stays the original's at every pass: nothing reads figure pixels"
+  },
+  "decision": "sprites from the plotter's own arguments, save, plot and restore kept running on emptied graphics",
+  "next_experiment": "hardware: figures steady, the boxes over figures, the scroll to the next screen"
+ },
+ "built_from": {
+  "sources": "bddad51d4a09651d",
+  "outputs": {
+   "sprites": "b39b6a6ae55233e1437a0c3728fef934"
+  }
+ },
+ "results": [
+  {
+   "application": "gyroscope.speed",
+   "check": "the composed picture (screen and sprites) against the original's screen at every pass, scrolled row and box; no sprite changed under the beam",
+   "scope": "the recording",
+   "evidence": "games/gyroscope.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "b39b6a6a"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "b39b6a6ae55233e1437a0c3728fef934",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 341 (build frame 340): 5 open pixel(s) at (139, 113))",
+    "player-colour": "4 of 8 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "c": "holes in 1 figure(s) the original never shows in the same place and pose (frame 341 (build frame 340): 5 open pixel(s) at (139, 113))",
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "h": "no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "b39b6a6ae55233e1437a0c3728fef934",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

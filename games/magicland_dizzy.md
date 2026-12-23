@@ -24,6 +24,13 @@ selftest input magicland_dizzy.z80) and dizzy4rzx.
 | magicland_dizzy.nex (plain) | 09eb18496cff334ea17bfc0b0c94585d | |
 | `--strategy slot1` (old build) | d3b37c05d4c47ada07294fa2d7c1ae76 | reproduced by selftest |
 
+(MD5s of 2026-10; docs/VERIFICATION.md has today's.) Plain build 2026-12-24: 36832579c31a8dc7bb77a0524e288c3a, start-up
+tail in the dead stack 0xA2BD-0xA2F1 (written before it is read in all 10,074 frames of dizzy4rzx), 0x5B00-0x5BFF put
+back after NEXLOAD. Two plain builds of 2026-12-20/21 were wrong, neither published: 06b7cfec, tail at 0x5B01 on the table
+for mirrored objects (scenery drawn wrong); 621307dd, in the record until 2026-12-24, tail at 0x7A73
+on the routine that puts a picked-up item in the inventory: the key by the Mysterious Monolith stays where it is, "YOU ARE
+CARRYING NOTHING", so no item can be used and the game cannot be played through.
+
 Verified: dizzy4rzx 10,074 frames - 1,690 plots, 1,670 erases, 3,486 ISR, 51 wipes, 44 boxes;
 33,294 pixel tests unaffected: identical except 4 undo-buffer-only differences (the original's
 ghost pixels; nothing else reads that buffer) (docs/VERIFICATION.md).
@@ -40,8 +47,9 @@ ghost pixels; nothing else reads that buffer) (docs/VERIFICATION.md).
 
 ## Open
 - Hardware test of the altrom build.
-- The 48K record's plain build `magicland_dizzy.nex` rebuilds as 06b7cfec29559a1279d0b76f786d61bd, not the record's
-  MD5 (2026-12-21, on main before v1.5 too; the sprites builds and every rework rebuild as recorded): not looked into.
+- The 48K sprites builds (f0e32785, `--strategy slot1` 8ff3d10c, and the published bf137d41) do not put 0x5B00-0x5BFF
+  back: started by NextZXOS the mirrored-object table there holds the loader's bytes (boot model, 2026-12-24: the whole
+  page differs; not seen on a board, and JNext's own loader leaves the page alone and shows no fault), as in the published plain build 09eb1849. The 128K reworks and the 48K plain build restore it.
 
 ## Hardware checklist
 1. Game starts; music and timing unchanged.
@@ -172,6 +180,11 @@ inventory box vanished where the original keeps it (Prince of the Yolkfolk's v1.
   nothing over the rope or the box; a box clear of him leaves him whole; no clipped Dizzy after the box closes.
 
 ## Lessons
+- [kb lesson.tail-place-needs-no-reader-either] failed: the record's plain build had its start-up tail on code (0x7A73). The
+  builder had begun to prefer "128 bytes no instruction touched" to the dead stack; the bytes came from the toolkit's own
+  recording, which picks nothing up; the person's recording runs them at frame 509. Nothing said so: stamps replay
+  only the toolkit's recording (`--human` the person's), the record's pin waives the tail check, the plain build has
+  no verifier, and rebuild = record held, since the bad MD5 was the record's. Now the dead stack comes first.
 - [kb lesson.clip-window-keeps-figure-part] A box that covers part of the figure: the sprite clip window shows the kept
   part, tested against the frame as well as the clear (demonstrated: the tester's box fault gone, 6 clipped boxes in
   the recordings; the clear-only and frame-rectangle tests each failed one of the two checks).

@@ -5,6 +5,11 @@
  "limit": "Failure: placing the tail from a writer scan alone. Warning: rom_paths says the game reads the tail's bytes before writing them. Probe: the 20,000-frame stage check. Fix: card patch.tail-restore (snapshot bytes back before the game starts).",
  "evidence": [
   {
+   "game": "games/magicland_dizzy.md",
+   "text": "Plain build's tail at 0x7A73, untouched in the toolkit's own recording: the pick-up routine, run at frame 509 of a person's recording; no item could be picked up. The dead stack, written before it is read, was free all along: build.plain now takes it before untouched bytes.",
+   "shown_on": "simulator"
+  },
+  {
    "game": "sessions",
    "text": "A bulk run: a walking read reached the tail's place at frame 16,278, so a tail left there changed the random numbers in both builds; the 2,000-frame quick verify had passed.",
    "shown_on": "simulator"

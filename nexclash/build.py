@@ -230,16 +230,16 @@ def _plain_keep(z80, out, s, an, rd, wr, rbw, live, keep):
             and not live(default, default + 96):
         zt.convert(z80, out, default, True, quiet=True, keep_printer_buffer=True)
         return 'tail at 0x%04X (below the stack, checked safe)' % default + why
-    at = _plain_fact(an, 'untouched_tail', lambda: untouched_span(rd, wr, rbw, lo=0x5C00))
-    if at is not None:
-        zt.convert(z80, out, at, True, quiet=True, keep_printer_buffer=True)
-        return 'tail at 0x%04X (%d bytes no instruction read or wrote over the recording)' % (at, TAIL_SPAN) + why
-    low = an['stack_low_water']
+    low = an['stack_low_water']          # the dead stack first, as in plain()
     if not an['rom_used'] and sp is not None and sp - low >= 54 and not live(low, sp) and low >= 0x5C00:
         patch = _PlainCompact(low, sp - low)
         patch.keep_printer_buffer = True
         zt.convert(z80, out, None, True, quiet=True, patch=patch)
         return 'compact tail at 0x%04X (dead stack) + register block in RAM page at slot 1' % low + why
+    at = _plain_fact(an, 'untouched_tail', lambda: untouched_span(rd, wr, rbw, lo=0x5C00))
+    if at is not None:
+        zt.convert(z80, out, at, True, quiet=True, keep_printer_buffer=True)
+        return 'tail at 0x%04X (%d bytes no instruction read or wrote over the recording)' % (at, TAIL_SPAN) + why
     zt.convert(z80, out, None, True, quiet=True, keep_printer_buffer=True)
     return 'WARNING: no proven-safe tail location; converter default used' + why
 
@@ -274,13 +274,15 @@ def plain(z80, out, an=None, log=print):
     if pb_free:
         zt.convert(z80, out, 0x5B00, True, quiet=True)
         return 'tail at 0x5B00 (printer buffer never used by the game)'
-    at = _plain_fact(an, 'untouched_tail', lambda: untouched_span(rd, wr, rbw))
-    if at is not None:
-        zt.convert(z80, out, at, True, quiet=True)
-        return 'tail at 0x%04X (%d bytes no instruction read or wrote over the recording)' % (at, TAIL_SPAN)
+    # The dead stack before bytes the recording never touched: the game writes a stack byte before it reads it, while
+    # "untouched" only says this play did not come there (Magicland Dizzy: 0x7A73 is code a longer play runs).
     low = an['stack_low_water']
     if not an['rom_used'] and sp - low >= 54 and not live(low, sp):
         zt.convert(z80, out, None, True, quiet=True, patch=_PlainCompact(low, sp - low))
         return 'compact tail at 0x%04X (dead stack) + register block in RAM page at slot 1' % low
+    at = _plain_fact(an, 'untouched_tail', lambda: untouched_span(rd, wr, rbw))
+    if at is not None:
+        zt.convert(z80, out, at, True, quiet=True)
+        return 'tail at 0x%04X (%d bytes no instruction read or wrote over the recording)' % (at, TAIL_SPAN)
     zt.convert(z80, out, None, True, quiet=True)
     return 'WARNING: no proven-safe tail location; converter default used'
