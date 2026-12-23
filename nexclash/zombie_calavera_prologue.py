@@ -860,16 +860,17 @@ def wipe_tests(patch, states):
     c = collections.Counter()
     old = copy.copy(patch)
     old.sites, old.blank = [(a, o, o) for a, o, _n in patch.sites[:NCODE]] + patch.sites[NCODE:], False
+    cells = slice(hwaddr.ATTR, hwaddr.ATTR + 768)            # not-address: the colour cells
     for regs, mem in states[:2]:
         rec = [mem[p] | mem[p + 1] << 8 for p, _s, _k in SLOTS]
         slots = [(r, frame_addr(SHOT if k == 1 else 0), 2 + 2 * i, 3 + 3 * i, 1, 1) for i, (r, (_p, _s, k)) in enumerate(zip(rec, SLOTS))]
         for line in range(0, 312, 39):
             nx, _b, a, done, t, m = _enter(patch, list(mem), list(regs), WIPE, 0, line, slots, None, shown=True)
-            got = list(a), m[hwaddr.ATTR:hwaddr.ATTR + 768], nx.visible(), nx.torn      # not-address: the colour cells
+            got = list(a), m[cells], nx.visible(), nx.torn
             _nx, _b, a, done2, t2, m = _enter(old, list(mem), list(regs), WIPE, 0, line, (), None)
             why = 'did not get there' if not done or not done2 else 'registers' if [got[0][i] for i in CMP] != [a[i] for i in CMP] else \
-                'colours' if got[1] != m[hwaddr.ATTR:hwaddr.ATTR + 768] else 'sprites left' if got[2] else \
-                'beam on a figure' if got[3] else ''             # not-address: the colour cells
+                'colours' if got[1] != m[cells] else 'sprites left' if got[2] else \
+                'beam on a figure' if got[3] else ''
             c['wipe' + (' FAIL!' if why else ' ok')] += 1
             if why:
                 c['  wipe: %s' % why] += 1
