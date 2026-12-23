@@ -368,7 +368,13 @@ class Model(hooklib.NextModel):
     def __init__(self, sim, patch, **kw):
         self.pats, self.held, self.pal, self.clip, self.bad, self.over = bytearray(patch.pats), None, {}, [], [], None
         hooklib.NextModel.__init__(self, sim, t_line=LINE_T, lines=311, **kw)
-        self.dma = _Dma(lambda a: sim.memory[a], self._dma_write, lambda p, v: self.write_port(self.R, p, v))
+        self.blocks = _Dma(lambda a: sim.memory[a], self._dma_write, lambda p, v: self.write_port(self.R, p, v))
+
+    def write_port(self, regs, port, value, *x):     # the DMA's port goes to the model that knows port timing, all else to the toolkit's
+        if port & 255 == hwaddr.PORT_DMA:
+            self.blocks.feed(value)
+        else:
+            hooklib.NextModel.write_port(self, regs, port, value, *x)
 
     def _dma_write(self, a, v):
         self.real += 5 / 8                           # clocks at 28 MHz in 3.5 MHz T: 5 a byte, as measured on a board (docs/DDMA.md)
