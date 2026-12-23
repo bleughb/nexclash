@@ -462,7 +462,7 @@ def pack(sheet, nrooms, org, room_for, number=lambda t: t):
         words[int(r)] = at + len(lists)
         lists.append(len(row))
         for cell, k in row:
-            if cell > 511 or k >= 0x8000:
+            if cell > 511 or k >= 0x8000:       # not-address: the top bit of an entry's number
                 raise ValueError('room %s: cell %d or entry %d does not fit' % (r, cell, k))
             lists += bytes([cell & 0xFF, cell >> 1 & 0x80 | k >> 8, k & 0xFF])
     shapes = at + len(lists)
@@ -615,7 +615,7 @@ def selfcheck():
         bad.append('a cell with another tile still shows the entry')
     if make_sheet(u, cells, 'made-up', keep=[(2, None, 'no')])['rooms']:
         bad.append('a kept tile is in the sheet')
-    blob, at = pack(sheet, 1, 0xA000, 256)
+    blob, at = pack(sheet, 1, 0xA000, 256)  # not-address: a made-up page of the self-check
     if blob[:3] != bytes([2, 0xA0, 8]):
         bad.append('pack: %s' % blob[:3].hex())
     broken = json.loads(json.dumps(sheet))
