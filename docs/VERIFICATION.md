@@ -317,12 +317,15 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Action Force II (48K) (action_force_2): `action_force_2.nex` 14ad7a986c6f8eb93ad47b8c307848b6, `action_force_2_sprites.nex` 91d1721e78da0aa616483894422277f9; verified 2026-12-21
 - Alter Ego (128K) (alter_ego): `alter_ego.nex` d8b512825a48cfce9b91a61a0a8aa545, `alter_ego_sprites.nex` 37649cedbd05268f8626873ac6b8d5a7; verified never
 - B.C. Bill (48K) (b_c_bill): `b_c_bill.nex` caa254b7d7bdfc0606536efb6b51ff2f, `b_c_bill_sprites.nex` 6f8f96282a6e9a566127f344ccc9e1e1; verified 2026-12-21
+- Batman: The Caped Crusader, A Fete Worse than Death (128K) (batman_the_caped_crusader): `batman_the_caped_crusader.nex` 0262d7b7e9869414b6752ed479a7b784, `batman_the_caped_crusader_sprites.nex` 8364ad31c11d0c17cbaecd3f15f578cd; verified never
 - Bounder (48K) (bounder): `bounder.nex` e7af58f50e5f9aeb0f39c6219cd7e5ee, `bounder_sprites.nex` f87b664033e63d4ac7b1585c6e9395c0, `bounder_nooutline.nex` 527a027a882a7b194dcb1dc1c0f6d3e5; verified never
 - Brian Bloodaxe (The Edge, 1985, 48K) (brian_bloodaxe): `brian_bloodaxe.nex` bcc164ffc00ed6421872988f3bcc9ab7, `brian_bloodaxe_sprites.nex` 11332fcd0fe530de8357ff3fc7eb17e8; verified never
 - Deathchase (48K) (deathchase_1983_micromega_16k): `deathchase_1983_micromega_16k.nex` 542a22e3b1dad2cb448729876a97b87d, `deathchase_1983_micromega_16k_sprites.nex` 8a8d25d8a3d40fca196a7e58b55d13d8; verified 2026-12-20 (machine-played)
 - Dun Darach (48K) (dun_darach): `dun_darach.nex` b7f81b63c2c4597283186811c4b113ef, `dun_darach_sprites.nex` d4a5917b599dee26ae5d9115a4ca1c48; verified never
 - Dustin (48K) (dustin): `dustin.nex` 1f89031b5edd36d337a4c2e5befef001, `dustin_sprites.nex` 73f3359fff55d5ffc06e02f931099d77, `dustin_nooutline.nex` a352ae2c0016b821c0ac24eccccd7f7e; verified never
+- Fantastic Voyage (128K) (fantastic_voyage): `fantastic_voyage.nex` 7b0558f488627a2b4dd8a2bffc1d0d36, `fantastic_voyage_sprites.nex` 457f60981d1721bb2828e4b0caa97e27, `fantastic_voyage_nooutline.nex` 6d332e4edc7b0af57e934bbcb20d7540, `fantastic_voyage_player.nex` 7719a819ecefc7c4ed853e6c9b0a4f85; verified never
 - Kokotoni Wilf 1984 Elite Systems (48K) (kokotoni_wilf_1984_elite_systems): `kokotoni_wilf_1984_elite_systems.nex` b448131f56208aa0f61fe880bde95c02, `kokotoni_wilf_1984_elite_systems_sprites.nex` 2936cabc1f9a4a9e652dd45ab8a83553; verified 2026-12-19
+- La Corona Encantada (48K) (la_corona_encantada): `la_corona_encantada.nex` 540032a301962bec2c2e06479cde357e, `la_corona_encantada_sprites.nex` d2d80102fe5fb8bee8742a48c911fc0c; verified never
 - Mad Mix Game (128K) (mad_mix_game): `mad_mix_game.nex` 84d156666f2dc98d6de3fc9e7f73f23c, `mad_mix_game_sprites.nex` 383243b1f20f9d5c69705180c6b83125, `mad_mix_game_nooutline.nex` 67a8f4d79a3bfd32c40677a290d4bb8d; verified never
 - Battlecar Marauder (128K) (marauder): `marauder.nex` e70743399fd007ef02c47d44e66541ca, `marauder_sprites.nex` 500db8c7461a33aeafa184af0cf7e686; verified never
 - Marsport (48K) (marsport): `marsport.nex` a710a170739ab6d81e75b6d40909547e, `marsport_sprites.nex` a4a0bca07281dbb194a950ff6e40ac49; verified never
@@ -338,6 +341,8 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Rex (128K) (rex): `rex.nex` 41095aa97441cd2a6210c22b09deb9b8, `rex_sprites.nex` 36830e0af73034efad7444c3eb497a8d; verified never (player unconfirmed)
 - Soldier of Fortune (1988, 48K) (soldier_of_fortune_1988_firebird): `soldier_of_fortune_1988_firebird.nex` 8c46594f7479d9051a00cd229b9306f2, `soldier_of_fortune_1988_firebird_sprites.nex` 92db4480d48754f9019802a27fbfdeed; verified 2026-12-20 (machine-played)
 - Spellbound (48K) (spellbound_48k): `spellbound_48k.nex` 500b8f1e997fb38ba4715ca37e195d43, `spellbound_48k_sprites.nex` c0c4022446809afcf0f7b4713adc487d; verified 2026-12-20
+- Terra Cresta (128K) (terra_cresta): `terra_cresta.nex` b8bc2dbae98346941f673fbc4c1002ef, `terra_cresta_sprites.nex` 32f9e3debf3266110ce4562c0d83555c; verified never
+- Thrust (48K) (thrust): `thrust.nex` 23eaf62a1e211ffed84dd0ed1d811ca3, `thrust_sprites.nex` 3c1007b713bdfdfc50eb84d448ea5404, `thrust_nooutline.nex` 521fafb51fdc36e0ec043404ead61685, `thrust_original.nex` 8ff68e0bb2cdd63a4dd8e8343f1db25c, `thrust_joystick.nex` 6923d855b54e96d1e38c0c0e446d9a7e; verified never
 - Trashman (48K) (trashman): `trashman.nex` ef55896801aa9421615d58d410b4e9b4, `trashman_sprites.nex` d0e8756e3bbdb8993a482dc2e68218e5, `trashman_nooutline.nex` f67746e512f810585bbbb0fd1711a501; verified never
 - Turmoil (48K) (turmoil): `turmoil.nex` caf85ddb25a5d16d8ffbf78f5c265ad4, `turmoil_sprites.nex` efc2acfbd43ae886abf4101ae2cf194c; verified never
 - Video Pool (48K) (video_pool): `video_pool.nex` 9610ac66f52d2058040c2b42887f2300, `video_pool_sprites.nex` fd7a628d63a37ee18614315c5078ac28; verified never
