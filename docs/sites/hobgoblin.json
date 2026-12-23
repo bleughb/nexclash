@@ -136,6 +136,20 @@
    "note": "LD B,16 / CALL 0xA049 / JP: all colours are 0 now; patched: JP e_hide"
   },
   {
+   "name": "local.end.clear",
+   "addr": "0x8F8F",
+   "bytes": "cd43a1dd2151",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xA143 at the end of the level: the picture fades with its figures; not patched itself"
+  },
+  {
+   "name": "local.hiscore.clear",
+   "addr": "0x919C",
+   "bytes": "cd43a1dd211a",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xA143 before the high score page: the picture fades with its figures; not patched itself"
+  },
+  {
    "name": "local.fade.rest",
    "addr": "0xA1C7",
    "bytes": "c357a2cd1ba2",
