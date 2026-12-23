@@ -92,7 +92,7 @@ def placed_blocks(asm_text, blocks, syms):
     return out
 
 
-HELD = re.compile(r'held differently on the Next[^:]*:\s*(.*)$', re.M)
+HELD = re.compile(r'held differently on the Next[^:]*:\s*(.*?)(?:; read by .*)?$', re.M)
 
 
 def report_vector_reads(text, addrs):

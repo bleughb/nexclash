@@ -2,7 +2,7 @@
  "id": "lesson.divergence-classes-timing-or-hook-fault",
  "kind": "method",
  "claim": "Leaving the original's path is no fault alone: at the first state difference replay the original with the build's interrupts and inputs; the same end state is timing (re-sync), else a hook side effect fails. Pace over strict windows only.",
- "limit": "Simulator, 48K, no DMA, free run with fixed keys. An interrupt inside a hook call reaches the original at the call's return: a difference after it parks as unknown, never passes.",
+ "limit": "Simulator, 48K, no DMA, free run with fixed keys. The replay takes an interrupt inside a hook call at the nearest place it finds; only a replay that ends in the build's state passes, else unknown or fault.",
  "evidence": [
   {
    "game": "notes",

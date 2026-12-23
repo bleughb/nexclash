@@ -10,6 +10,10 @@ import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# The owner's pace minimum, 2026-12-22: "Change that pace, 0.96 should be the minimum, flat." Converted / original, compared
+# unrounded (0.9599 fails). The one place: every module takes it from here (tools/bulkmode.py selfcheck).
+PACE_MIN = 0.96
+
 # name -> (md5, size, where to get it)
 FILES = {
     'enNextZX.rom': ('8c34d957fb2cbbd0be423cea3b370fd5', 65536,
