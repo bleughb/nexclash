@@ -48,7 +48,7 @@ RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': 'docs/profiles/city_
 scenery_map = scenerypaint.ula_map
 
 COPY, LOOP, END = S('local.copy.wait'), S('local.copy.loop'), S('local.copy.end')
-MASK, CANDRAW = S('plotter.mask'), S('local.can.draw')
+MASK, CANDRAW = S('local.plot.mask'), S('local.can.draw')
 BUF = S('buffer.base')
 SITES = {COPY: ('e_copy', 0xC3), END: ('e_end', 0xC3)}         # addr: (hook symbol, opcode)
 WATCH = {COPY, MASK, CANDRAW}   # where the replay stops: the hook, and the game's plotters
@@ -79,7 +79,7 @@ def figures(peek):
     """[(name, kind, mask address, picture address, bytes wide, lines, how)] in the order of the hook's figure numbers. how:
     'mask' = a mask, and its picture without the first and the last line (0x8A4E); 'whole' = every line of both; 'cell' = one
     cell, no mask."""
-    car, van, cat, tab = S('gfx.car'), S('gfx.van'), S('gfx.cat'), S('local.car.table')
+    car, van, cat, tab = S('local.gfx.car'), S('local.gfx.van'), S('local.gfx.cat'), S('local.car.table')
     out = []
     for k in range(CARS):
         o = _w(peek, tab + 4 * k + 2)
@@ -88,11 +88,11 @@ def figures(peek):
         out.append(('van %d' % k, 'van', van + 45 * k, van - 0x168 + 45 * k, 3, 15, 'mask'))
     for k in range(2):
         out.append(('cat %d' % k, 'cat', cat + 72 * k, cat + 72 * k + 36, 2, 18, 'mask'))
-    b, o, s, d = S('gfx.balloon'), S('gfx.oil'), S('gfx.spike'), S('gfx.debris')
+    b, o, s, d = S('local.gfx.balloon'), S('local.gfx.oil'), S('local.gfx.spike'), S('local.gfx.debris')
     out.append(('balloon', 'balloon', b, b - 32, 2, 16, 'mask'))
     out.append(('oil', 'oil', o, o + 20, 2, 10, 'mask'))
     out.append(('spike', 'spike', s, s + 12, 1, 11, 'whole'))
-    out.append(('can', 'can', None, S('gfx.can'), 1, 8, 'cell'))
+    out.append(('can', 'can', None, S('local.gfx.can'), 1, 8, 'cell'))
     out.append(('debris', 'car', d + 8, d, 1, 8, 'whole'))
     return out
 
@@ -820,7 +820,7 @@ def scene(rnd, mem):
     for i in range(4):
         put('local.vans', 4 * i, rnd.randrange(2), x(), y() + 14, rnd.randrange(4) + 4 * van)
     put('local.cat', 0, rnd.randrange(2), x(), y())
-    cat = S('gfx.cat') + 72 * rnd.randrange(2)
+    cat = S('local.gfx.cat') + 72 * rnd.randrange(2)
     put('local.cat', 3, cat, cat >> 8)
     put('local.balloon', 0, rnd.randrange(2), x(), y())
     for i in range(2):

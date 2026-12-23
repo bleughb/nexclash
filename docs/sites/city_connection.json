@@ -96,14 +96,14 @@
    "note": "return of the copy after each balloon of that page: the can and the balloons so far"
   },
   {
-   "name": "plotter.mask",
+   "name": "local.plot.mask",
    "addr": "0x8A39",
    "bytes": "0eff3ea6c3648a",
    "mask": "ffffffffffffff",
    "note": "stamps a figure's mask into the buffer; its callers show which figures are drawn; not patched, read by the verifier"
   },
   {
-   "name": "plotter.shape",
+   "name": "local.plot.shape",
    "addr": "0x8A60",
    "bytes": "0e003eb632a08b",
    "mask": "ffffffffffffff",
@@ -125,7 +125,7 @@
    "kind": "data"
   },
   {
-   "name": "gfx.car",
+   "name": "local.gfx.car",
    "addr": "0x6D0C",
    "bytes": "00000000000000e0000003800001ffc0",
    "mask": "ffffffffffffffffffffffffffffffff",
@@ -133,7 +133,7 @@
    "kind": "data"
   },
   {
-   "name": "gfx.van",
+   "name": "local.gfx.van",
    "addr": "0x5C68",
    "bytes": "fff8ffc0077fbfff9f40006f7ffff77f",
    "mask": "ffffffffffffffffffffffffffffffff",
@@ -141,7 +141,7 @@
    "kind": "data"
   },
   {
-   "name": "gfx.cat",
+   "name": "local.gfx.cat",
    "addr": "0xA066",
    "bytes": "ffc7ffd3e0d8ca569f1ab5963f9a6ed6",
    "mask": "ffffffffffffffffffffffffffffffff",
@@ -149,7 +149,7 @@
    "kind": "data"
   },
   {
-   "name": "gfx.balloon",
+   "name": "local.gfx.balloon",
    "addr": "0x9BB5",
    "bytes": "f81ff3cfe767eeb7ef57eeb7ef57e7a7",
    "mask": "ffffffffffffffffffffffffffffffff",
@@ -157,7 +157,7 @@
    "kind": "data"
   },
   {
-   "name": "gfx.oil",
+   "name": "local.gfx.oil",
    "addr": "0x9B6D",
    "bytes": "fe3ffc9ff9cff367f6b3f75bf3b3f9e7",
    "mask": "ffffffffffffffffffffffffffffffff",
@@ -165,7 +165,7 @@
    "kind": "data"
   },
   {
-   "name": "gfx.spike",
+   "name": "local.gfx.spike",
    "addr": "0x9BD5",
    "bytes": "c7d7d399b5b9347a747a740100101018",
    "mask": "ffffffffffffffffffffffffffffffff",
@@ -173,7 +173,7 @@
    "kind": "data"
   },
   {
-   "name": "gfx.can",
+   "name": "local.gfx.can",
    "addr": "0x99CC",
    "bytes": "007e7a667a667a66",
    "mask": "ffffffffffffffff",
@@ -181,7 +181,7 @@
    "kind": "data"
   },
   {
-   "name": "gfx.debris",
+   "name": "local.gfx.debris",
    "addr": "0xBAA3",
    "bytes": "0028747c38100000d7ab757dbbd7efff",
    "mask": "ffffffffffffffffffffffffffffffff",

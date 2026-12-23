@@ -15,7 +15,7 @@ Stage: B1. One hook at the copy; build, engine and verifier are there. Start wit
 ## Suitability and coverage (stage 0)
 - Moving figures: yes. The car, police cars, cats and pickups over scrolling city scenery (preview frames).
 - GATE: CHECK (1 CALL site not reached). Clash: clear (18.4% of frames).
-- Open call 31549 -> 33024 (0x7B3D -> 0x8100): none. the survey reads screen copier from a code signature (read the code), 13728000 pixel / 0 attribute bytes; machine search: 722083 frames explored from 5 start(s); nearest code run: 126 bytes away at 31423 (0x7ABF); prompts answered: 168. Disposition: own-site: 0x7B3D is CALL 0x8100, whose one body is hooked at 0x8152 and 0x81D0 for every caller; its return address (0x7B40, the GAME OVER page) names a page with no figure, so the hook takes the sprites off; reached by random keys in both trails, 8 times
+- Open call 31549 -> 33024 (0x7B3D -> 0x8100): none. the survey reads screen copier from a code signature (read the code), 13728000 pixel / 0 attribute bytes; machine search: 722083 frames explored from 5 start(s); nearest code run: 126 bytes away at 31423 (0x7ABF); prompts answered: 168. Disposition: entry: 0x7B3D is CALL 0x8100, whose one body is hooked at 0x8152 and 0x81D0 for every caller; its return address (0x7B40, the GAME OVER page) names a page with no figure, so the hook takes the sprites off; reached by random keys in both trails, 8 times
 - Machine-played calls: 0 (a person's recording).
 - Decision: suitable
 

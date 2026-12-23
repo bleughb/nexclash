@@ -226,7 +226,7 @@ canseen: bit 0,(ix+0)
         push bc
         ld l,(ix+5)
         ld h,(ix+6)
-        ld de,SITE_GFX_CAN
+        ld de,SITE_LOCAL_GFX_CAN
         ld b,8
 .l:     ld a,(de)
         cp (hl)
@@ -350,7 +350,7 @@ l_figs: ld ix,SITE_LOCAL_VANS
         ld hl,SITE_LOCAL_SPIKE_FIRST + 6
         call l_spk
         ld hl,(SITE_LOCAL_CAT + 3)
-        ld de,SITE_GFX_CAT
+        ld de,SITE_LOCAL_GFX_CAT
         or a
         sbc hl,de
         ld c,F_CAT
