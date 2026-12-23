@@ -6691,6 +6691,38 @@
    ],
    "edition_of": "phantis"
   },
+  "3e761ca21baea679bd36287d88139713": {
+   "game": "Pinball Wizard (16K)",
+   "doc": "pinball.md",
+   "nex": {
+    "plain": "618106007690c021a4718a48e2be1ed8",
+    "sprites": "00f788cc0d29a8dd7af1d1e269e2f914",
+    "nooutline": "d5e7d83534041e36b020dc8ffef9005d",
+    "seethrough": "bd58bf7aaea3f9db806ea5c01df3fad9",
+    "blackball": "f2b7606d045151a77578334950f596c3"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "pinball",
+     "game": "Pinball Wizard (16K)",
+     "doc": "pinball.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "618106007690c021a4718a48e2be1ed8",
+      "sprites": "00f788cc0d29a8dd7af1d1e269e2f914",
+      "nooutline": "d5e7d83534041e36b020dc8ffef9005d",
+      "seethrough": "bd58bf7aaea3f9db806ea5c01df3fad9",
+      "blackball": "f2b7606d045151a77578334950f596c3"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "ee60fc5434ac6c07efa815152f69ae0a": {
    "game": "Pippo (48K)",
    "doc": "pippo.md",
