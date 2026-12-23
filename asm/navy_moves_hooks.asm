@@ -126,10 +126,10 @@ V_PACE  ds 26,0
         db x1,y1
         ENDM
         align 16
-k_six:  KIND SITE_LOCAL_COPY_SIX_LIST,54,SITE_LOCAL_COPY_LOOP,102,227,T_SIX,8,56
-k_ten:  KIND SITE_LOCAL_COPY_TEN_LIST,90,SITE_LOCAL_COPY_LOOP,88,181,T_TEN,8,24
-k_all:  KIND SITE_LOCAL_COPY_ALL_LIST,108,SITE_LOCAL_COPY_LOOP,80,157,T_ALL,8,8
-k_fight: KIND SITE_LOCAL_COPY_TEN_LIST,90,SITE_LOCAL_COPY_FIGHT_LOOP,98,191,T_FIGHT,72,24
+k_six:  KIND SITE_LOCAL_ROWS_SIX,54,SITE_LOCAL_LINES_MAIN,102,227,T_SIX,8,56
+k_ten:  KIND SITE_LOCAL_ROWS_TEN,90,SITE_LOCAL_LINES_MAIN,88,181,T_TEN,8,24
+k_all:  KIND SITE_LOCAL_ROWS_ALL,108,SITE_LOCAL_LINES_MAIN,80,157,T_ALL,8,8
+k_fight: KIND SITE_LOCAL_ROWS_TEN,90,SITE_LOCAL_LINES_FIGHT,98,191,T_FIGHT,72,24
 ; the original's copies: 54 / 90 / 108 x 601 T and 90 x 491 T; 40,770, 64,480 and 53,890 T measured where buffer and screen are
 ; contended memory, as on a Next at 3.5 MHz. Half of that difference is given: the rest is what the interrupt's and the plotters'
 ; hooks cost and nothing here measures (whole passes then last as long as the original's: games/navy_moves.md, Pace)

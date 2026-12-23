@@ -532,7 +532,7 @@ def expected(notes, art, see=False):
 
 
 COPIES = {S('local.copy.six'): (56, 8), S('local.copy.ten'): (24, 8), S('copier.entry'): (8, 8), S('local.copy.fight'): (24, 72)}
-ENDS = (S('local.copy.loop') + 17, S('local.copy.fight.loop') + 22)      # the RET of the copies
+ENDS = (S('local.lines.main') + 17, S('local.lines.fight') + 22)      # the RET of the copies
 
 
 def _windows(m, nx, y0, x0):
