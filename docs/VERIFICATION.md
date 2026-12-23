@@ -316,6 +316,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - The Sacred Armour of Antiriad (48K) (the_sacred_armour_of_antiriad): `the_sacred_armour_of_antiriad.nex` da6ff8f0b4bf648cb3ad9406e435c8b1, `the_sacred_armour_of_antiriad_sprites.nex` 0b30b6193bdea99adfdae837adf1bfa1; verified 2026-12-14
 - Action Force II (48K) (action_force_2): `action_force_2.nex` 14ad7a986c6f8eb93ad47b8c307848b6, `action_force_2_sprites.nex` 91d1721e78da0aa616483894422277f9; verified 2026-12-21
 - Alter Ego (128K) (alter_ego): `alter_ego.nex` d8b512825a48cfce9b91a61a0a8aa545, `alter_ego_sprites.nex` 37649cedbd05268f8626873ac6b8d5a7; verified never
+- Avenger (48K) (avenger): `avenger.nex` b49c6f39b4f7645382e238ae70f56905, `avenger_sprites.nex` e5a22610e9a0f7bef602612469457011, `avenger_nooutline.nex` 1d725ecb61a5aa09969006446b414c55, `avenger_red.nex` a16d2d9cc18a40781540c2cee37efe37; verified never
 - B.C. Bill (48K) (b_c_bill): `b_c_bill.nex` caa254b7d7bdfc0606536efb6b51ff2f, `b_c_bill_sprites.nex` 6f8f96282a6e9a566127f344ccc9e1e1; verified 2026-12-21
 - Batman: The Caped Crusader, A Fete Worse than Death (128K) (batman_the_caped_crusader): `batman_the_caped_crusader.nex` 0262d7b7e9869414b6752ed479a7b784, `batman_the_caped_crusader_sprites.nex` 8364ad31c11d0c17cbaecd3f15f578cd; verified never
 - Bounder (48K) (bounder): `bounder.nex` e7af58f50e5f9aeb0f39c6219cd7e5ee, `bounder_sprites.nex` f87b664033e63d4ac7b1585c6e9395c0, `bounder_nooutline.nex` 527a027a882a7b194dcb1dc1c0f6d3e5; verified never

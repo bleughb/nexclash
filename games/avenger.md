@@ -1,5 +1,7 @@
 # Avenger (48K, top-down ninja maze with a scrolling tile view)
 
+Techniques: `patch.scratch-redirect`, `patch.pace-limiter`, `patch.display-atomic-switch`, `patch.restore-speed`, `patch.preserve-r`
+
 ## Next session
 Stage: B2. B1 is built (see the Patch plan). Start with: `python tools/runner.py -d FOLDER next`.
 
