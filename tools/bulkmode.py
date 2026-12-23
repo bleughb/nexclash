@@ -1316,6 +1316,11 @@ class CellLog:
         return rows[k:]
 
 
+def sprite_boxes(tap):
+    """[(x, y, width, height)] of the sprites a moment shows, for CellLog.add(): those a Copper list placed too (SpriteTap.shown() runs it)."""
+    return [(x, y) + tuple(16 << s for s in tap.scale(tap.attr[n])) for n, x, y, _, _ in tap.shown()]
+
+
 def left_cells(s, cells):
     """Of `cells` (no sprite there, build and original differ): (those whose colour the BUILD changed since a sprite came, those of them
     where the original still shows what the build had before: one is enough, those that cannot be told). The original's colour alone
@@ -1722,6 +1727,11 @@ def _part_gaps(shot, part, others, lines):
                         out.open.append((said[0], min(bare)))
                     doubt = [r for r in doubt if not r & set(region)]
                     gaps, body = (gaps | set(region), body - set(region)) if said[1] == 'hole' else (gaps - set(region), body | set(region))
+            for region in _parts(dict.fromkeys(gaps)):       # a gap that is only a part of its blank area (a chest open at the neck)
+                said = _settled(region, m.ink, [q for q in lines if q[2] == 'body'])
+                if said:
+                    out.notes[said[0]] = said[1]
+                    gaps, body = gaps - set(region), body | {p for p in region if (p[0] + x0, p[1] + y0) in layer}
         if its:                                                    # the build may still cut the mask's surround: open there is no hole
             out.see |= {(x + x0, y + y0) for x, y in figmask.body_masks([frame])[0].see_through()}
         near = {(x + dx, y + dy) for x, y in body for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
@@ -2262,6 +2272,8 @@ class SpriteTap:
     0x34-0x39 / 0x75-0x79), the first sprite palette (NEXTREG 0x43, 0x40, 0x41, 0x44), the transparent index (0x4B) and the
     clip window (NEXTREG 0x19, its index reset by 0x1C bit 1; hookdiff.clip_box: no pixel outside it is drawn).
     NEXTREG writes come from the Next model's log (st['nrlog']), read in order before each port write and at each moment.
+    A Copper list (NEXTREG 0x61-0x63) that is started runs whole at once, its WAITs passed over: a list waits less than a frame, and
+    a moment is a frame's picture. One that runs every frame (mode 11) runs again at each moment. NEXTREG 0x7F reads what it wrote.
     Anchor sprites only (no relative sprites), mirrored, rotated and scaled (attribute 4 bits 4-3 and 2-1: x 1, 2, 4 or 8); the ULA is drawn in the standard colours."""
 
     def __init__(self, inner, st):
@@ -2273,8 +2285,11 @@ class SpriteTap:
         self.trans, self.pal_n, self._images = 0xE3, 0, {}      # pal_n: counts the palette's changes (image())
         self.clip, self.clipi = [0, 255, 0, 191], 0
         self.sent, self.dma, self.unsent = set(), False, []    # pattern halves (128 bytes) written; a DMA port written; shown()
+        self.cop, self.cop_at, self.cop_mode = bytearray(2048), 0, 0
 
     def read_port(self, regs, port):
+        if port == 0x253B and any(self.cop):                    # a hook asks what the list wrote (NEXTREG 0x7F)
+            self.sync()
         return self.inner.read_port(regs, port) if self.inner is not None else 0xFF
 
     def _attr_byte(self, n, k, val):
@@ -2286,37 +2301,62 @@ class SpriteTap:
     def sync(self):
         log = (self.st or {}).get('nrlog') or []
         for reg, val in log[self.seen:]:
-            if reg == 0x34:
-                self.sel34 = val & 0x7F
-            elif 0x35 <= reg <= 0x39:
-                self._attr_byte(self.sel34, reg - 0x35, val)
-            elif 0x75 <= reg <= 0x79:
-                self._attr_byte(self.sel34, reg - 0x75, val)
-                self.sel34 = (self.sel34 + 1) & 0x7F
-            elif reg == 0x43:
-                self.pal_sel, self.half = val, None
-            elif reg == 0x40:
-                self.pal_i, self.half = val, None
-            elif reg == 0x4B:
-                self.trans = val
-            elif reg == 0x19:
-                self.clip[self.clipi] = val
-                self.clipi = (self.clipi + 1) & 3
-            elif reg == 0x1C and val & 2:
-                self.clipi = 0
-            elif reg in (0x41, 0x44) and (self.pal_sel >> 4) & 7 == 2:      # the first sprite palette
-                was = self.pal9[self.pal_i]
-                if reg == 0x41:
-                    self.pal9[self.pal_i] = (val << 1) | (1 if val & 3 else 0)
-                elif self.half is None:
-                    self.half = val
-                    continue
-                else:
-                    self.pal9[self.pal_i], self.half = (self.half << 1) | (val & 1), None
-                self.pal_n += self.pal9[self.pal_i] != was
-                if not self.pal_sel & 0x80:
-                    self.pal_i = (self.pal_i + 1) & 0xFF
+            if reg == 0x61:
+                self.cop_at = self.cop_at & 0x700 | val
+            elif reg == 0x63:
+                self.cop[self.cop_at] = val
+                self.cop_at = (self.cop_at + 1) & 0x7FF
+            elif reg == 0x62:
+                self.cop_at, was, self.cop_mode = self.cop_at & 0xFF | (val & 7) << 8, self.cop_mode, val >> 6
+                if self.cop_mode and self.cop_mode != was:
+                    self._copper()
+            else:
+                self._write(reg, val)
         self.seen = len(log)
+
+    def _copper(self):
+        """The list from its start to its HALT (a WAIT for a line past the frame's end): the MOVEs, in order."""
+        for k in range(0, 2048, 2):
+            a, v = self.cop[k], self.cop[k + 1]
+            if a & 0x80:
+                if ((a & 1) << 8 | v) > 320:                    # not-address: lines
+                    return
+            elif a:
+                self._write(a, v)
+                if a == 0x7F:
+                    self.st['nr'][0x7F] = v
+
+    def _write(self, reg, val):
+        if reg == 0x34:
+            self.sel34 = val & 0x7F
+        elif 0x35 <= reg <= 0x39:
+            self._attr_byte(self.sel34, reg - 0x35, val)
+        elif 0x75 <= reg <= 0x79:
+            self._attr_byte(self.sel34, reg - 0x75, val)
+            self.sel34 = (self.sel34 + 1) & 0x7F
+        elif reg == 0x43:
+            self.pal_sel, self.half = val, None
+        elif reg == 0x40:
+            self.pal_i, self.half = val, None
+        elif reg == 0x4B:
+            self.trans = val
+        elif reg == 0x19:
+            self.clip[self.clipi] = val
+            self.clipi = (self.clipi + 1) & 3
+        elif reg == 0x1C and val & 2:
+            self.clipi = 0
+        elif reg in (0x41, 0x44) and (self.pal_sel >> 4) & 7 == 2:      # the first sprite palette
+            was = self.pal9[self.pal_i]
+            if reg == 0x41:
+                self.pal9[self.pal_i] = (val << 1) | (1 if val & 3 else 0)
+            elif self.half is None:
+                self.half = val
+                return
+            else:
+                self.pal9[self.pal_i], self.half = (self.half << 1) | (val & 1), None
+            self.pal_n += self.pal9[self.pal_i] != was
+            if not self.pal_sel & 0x80:
+                self.pal_i = (self.pal_i + 1) & 0xFF
 
     def write_port(self, regs, port, value, *x):
         self.sync()
@@ -2351,6 +2391,8 @@ class SpriteTap:
         if self.st is None:
             return []
         self.sync()
+        if self.cop_mode == 3:
+            self._copper()
         if not self.st['nr'].get(0x15, 0) & 1:
             return []
         out = []
@@ -2423,7 +2465,8 @@ class Layer2Layer(Layer):
 
 
 class Layer2Tap:
-    """The Layer 2 a build shows (A223), from the Next model's state at a moment: port 0x123B bit 1 (shown), NR 0x12 (the shown
+    """The Layer 2 a build shows (A223), from the Next model's state at a moment: port 0x123B bit 1 or NR 0x69 bit 7
+    (shown), NR 0x12 (the shown
     16K bank; NR 0x13 is the shadow bank, drawn into, not shown), NR 0x70 bits 5-4 (256 x 192 only; another resolution is not
     read: .why says so), the scroll NR 0x16 / 0x17, the palette offset NR 0x70 bits 3-0, the global transparent colour NR 0x14
     against each pixel's palette colour, the first Layer 2 palette (NR 0x43 bits 6-4 = 1, then 0x40, 0x41, 0x44) and the clip
@@ -2435,6 +2478,7 @@ class Layer2Tap:
         self.pal_i = self.pal_sel = 0
         self.pal9, self.half = [((i << 1) | (1 if i & 3 else 0)) for i in range(256)], None
         self.clip, self.clipi = [0, 255, 0, 191], 0
+        self.first, self.over = set(), {}       # palette entries with the priority bit (NR 0x44, second byte bit 7); layer()'s pixels of them
 
     def sync(self):
         log = (self.st or {}).get('nrlog') or []
@@ -2451,23 +2495,26 @@ class Layer2Tap:
             elif reg in (0x41, 0x44) and (self.pal_sel >> 4) & 7 == 1:      # the first Layer 2 palette
                 if reg == 0x41:
                     self.pal9[self.pal_i] = (val << 1) | (1 if val & 3 else 0)
+                    self.first.discard(self.pal_i)
                 elif self.half is None:
                     self.half = val
                     continue
                 else:
                     self.pal9[self.pal_i], self.half = (self.half << 1) | (val & 1), None
+                    (self.first.add if val & 0x80 else self.first.discard)(self.pal_i)
                 if not self.pal_sel & 0x80:
                     self.pal_i = (self.pal_i + 1) & 0xFF
         self.seen = len(log)
 
     def layer(self):
-        """-> Layer2Layer over the 256 x 192 paper; empty while Layer 2 is hidden (port 0x123B bit 1 clear) or not read."""
+        """-> Layer2Layer over the 256 x 192 paper; empty while Layer 2 is hidden (neither port 0x123B bit 1 nor NR 0x69 bit 7) or not read."""
         out = Layer2Layer()
         if self.st is None:
             return out
         self.sync()
         nr, pages = self.st['nr'], self.st.get('pages') or {}
-        if not (self.st.get('ports') or {}).get(0x123B, 0) & 2:
+        self.over = {}
+        if not ((self.st.get('ports') or {}).get(0x123B, 0) & 2 or nr.get(0x69, 0) & 0x80):
             return out
         if nr.get(0x70, 0) & 0x30:
             self.why = 'Layer 2 at another resolution than 256 x 192 (NR 0x70 = 0x%02X) is not read' % nr[0x70]
@@ -2484,9 +2531,12 @@ class Layer2Tap:
             if rgb[row[0]] is None and row.count(row[0]) == 256:
                 continue
             for x in range(x1, x2 + 1):
-                c = rgb[row[(x + sx) & 255]]
+                v = row[(x + sx) & 255]
+                c = rgb[v]
                 if c is not None:
                     out[(x, y)] = c
+                    if (v + off) & 0xFF in self.first:
+                        self.over[(x, y)] = c
         return out
 
 
@@ -2514,17 +2564,28 @@ def unsent_patterns(shots):
 
 
 def shown_layer(tap):
-    """The layer a moment judges: the sprite layer; a build that shows no sprite then, its Layer 2 overlay (A223), if shown."""
+    """The layer a moment judges: the sprite layer without what Layer 2 priority pixels cover; a build that shows no sprite then, its
+    Layer 2 overlay (A223), if shown."""
     got = tap.layer()
     lay = SpriteLayer(got)
     for k in ('under', 'who', 'box', 'clip'):        # a plain copy lost them: depth, holes and the clip window were judged blind
         setattr(lay, k, getattr(got, k, getattr(lay, k)))
     lay.unsent, lay.dma = tuple(getattr(tap, 'unsent', ())), getattr(tap, 'dma', False)
-    if lay or getattr(tap, 'st', None) is None:
+    if getattr(tap, 'st', None) is None:
         return lay
     if getattr(tap, 'l2', None) is None:
         tap.l2 = Layer2Tap(tap.st)
-    return tap.l2.layer() or lay
+    if not lay:
+        return tap.l2.layer() or lay
+    tap.l2.sync()
+    if tap.l2.first:                             # Layer 2 pixels with the priority bit lie over every sprite: what they cover is not shown
+        tap.l2.layer()
+        for p in [p for p in lay if p in tap.l2.over]:
+            del lay[p]
+            for k in ('under', 'who'):
+                if isinstance(getattr(lay, k), dict):
+                    getattr(lay, k).pop(p, None)
+    return lay
 
 
 def mark_overlay(shots, notes):
@@ -2631,8 +2692,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
             if own and any(abs(f - m) <= BLINK for m in marks):
                 att[f] = bytes(bank128.shown_screen(sim, st)[6144:6912])
             if horizon is None and f >= play_from:
-                log.add(f, bank128.shown_screen(sim, st)[6144:6912],
-                        [(x, y, 16 << tap.scale(tap.attr[n])[0], 16 << tap.scale(tap.attr[n])[1]) for n, x, y, _, _ in tap.shown()])
+                log.add(f, bank128.shown_screen(sim, st)[6144:6912], sprite_boxes(tap))
             if want is None and not shift and f >= play_from:  # the before side's own run: its colours at every frame in play
                 scr = bank128.shown_screen(sim, st)
                 if scr != last[0]:
@@ -3802,6 +3862,19 @@ def selfcheck():
            say(None, line_((7, 8, 16, 15), 'body')), say(fills['fixed'], line_((7, 8, 12, 15), 'body')), say(fills['fixed'], line_((7, 2, 16, 9), 'body')),
            say(fills['fixed'], line_((7, 8, 16, 15), 'hole')), say(None, '- Figure mask: hero body\n')]
     want(got == [[0, 1], [0, 0], [0, 0], [1, 0], [0, 1], [0, 1], [0, 1], [0, 1]], 'gaps settled in the notes, item c not judged and h faults: %r' % got)
+    # ... also a gap that is a part of its blank area: open to the outside by a slit (a chest at the neck). A line of another size settles nothing
+    from nexclash import figmask as fm_
+    slit_ = {(x, y) for x in (87, 88) for y in range(80, 88)}
+    neck_ = bytearray(dots)
+    for x, y in body_ - slit_:
+        setbit(neck_, x, y, 1)
+    lay_ = {**dict.fromkeys(body_ - slit_, (205, 205, 205)), **dict.fromkeys(gap_ | slit_, (0, 0, 0))}
+    nshot = {'frame': 9, 'before_scr': bytes(neck_), 'after_scr': bytes(dots), 'layer': lay_, 'comparable': True, 'before_pic': looksbs.ula_picture(bytes(neck_)),
+             'after_pic': looksbs.draw_layer(looksbs.ula_picture(bytes(dots)), lay_)}
+    piece = max(_parts(dict.fromkeys(fm_.body_masks([(24, 24, {(x - 76, y - 80) for x, y in body_ - slit_})])[0].see_through(sure=True))) or [[]], key=len)
+    pbox = tuple(f(p[k] for p in piece) for f, k in ((min, 0), (min, 1), (max, 0), (max, 1))) if piece else (0, 0, 0, 0)
+    got = [len(judge_items([nshot], 1.0, a, notes_text=t)[0]['h']) for t in ('', line_(pbox, 'body'), line_((pbox[0], pbox[1], pbox[2] - 5, pbox[3]), 'body'))]
+    want(got == [1, 0, 1], 'a gap open by a slit, settled by a line for the gap: %r, the gap %r' % (got, pbox))
     # the build keeps the figure on its own screen under the sprite: a filled leg gap over plain paper is still seen; over
     # scenery with no other moment it cannot be, and the item says so
     legs_ = {(x, y) for x in range(80, 96) for y in range(80, 104) if y < 92 or not 84 <= x < 92}
@@ -4629,6 +4702,32 @@ def selfcheck():
     ishot = {'frame': 300, 'before_scr': blank, 'before_pic': looksbs.ula_picture(blank), 'after_scr': blank,
              'after_pic': looksbs.draw_layer(looksbs.ula_picture(blank), inside), 'layer': inside}
     want(inside and judge_items([ishot], 1.0, a)[0]['f'], 'a wrong colour inside the clip window passed item f: %r' % sorted(set(inside.values())))
+    # Layer 2 pixels with the priority bit cover a sprite, those without it do not
+    for bit_, left_ in ((0x80, 8), (0, 16)):
+        lst = {'nr': {0x15: 1, 0x69: 0x80, 0x12: 8, 0x14: 0xE3}, 'nrlog': [(0x43, 0x20), (0x40, 5), (0x41, 0xE0), (0x43, 0x10), (0x40, 7), (0x44, 0x1C), (0x44, bit_)],
+               'pages': {n: bytearray([0xE3]) * 8192 for n in range(16, 22)}, 'ports': {}}
+        lst['pages'][16][8 * 256 + 8:8 * 256 + 16] = bytes([7]) * 8
+        ltap = SpriteTap(None, lst)
+        ltap.write_port(None, 0x303B, 0)
+        for k in range(256):
+            ltap.write_port(None, 0x5B, 5 if k < 16 else 0xE3)
+        for v in (40, 40, 0, 0x80):
+            ltap.write_port(None, 0x57, v)
+        want(len(shown_layer(ltap)) == left_, 'a sprite under Layer 2 with priority bit %d: %d pixels shown' % (bit_ >> 7, len(shown_layer(ltap))))
+    # a Copper list (NEXTREG 0x61-0x63): nothing before it is started, then its sprite moves; NEXTREG 0x7F read back; the HALT ends it
+    cst = {'nr': {0x15: 1}, 'nrlog': [(0x43, 0x20), (0x40, 0x05), (0x41, 0xE0)]}
+    ctap = SpriteTap(None, cst)
+    ctap.write_port(None, 0x303B, 0)
+    for k in range(256):
+        ctap.write_port(None, 0x5B, 5 if k < 16 else 0xE3)
+    moves = [0x80, 184, 0x34, 0, 0x35, 40, 0x36, 40, 0x37, 0, 0x78, 0x80, 0x7F, 9, 0xFF, 0xFF, 0x34, 0, 0x38, 0]
+    cst['nrlog'] += [(0x62, 0), (0x61, 0)] + [(0x63, v) for v in moves]
+    idle_ = ctap.layer() or {i: 1 for i in sprite_boxes(ctap)}
+    cst['nrlog'] += [(0x62, 0x40)]
+    ctap.read_port(None, 0x253B)
+    want(sprite_boxes(ctap) == [(8, 8, 16, 16)], 'item g\'s cell log does not see a sprite the Copper placed: %r' % sprite_boxes(ctap))
+    want(idle_ == {} and len(ctap.layer()) == 16 and (8, 8) in ctap.layer() and cst['nr'].get(0x7F) == 9,
+         'a Copper sprite list: %d pixels before its start, %d after, NEXTREG 0x7F %r' % (len(idle_), len(ctap.layer()), cst['nr'].get(0x7F)))
     # the Layer 2 tap (A223): a line on a transparent 256 x 192 Layer 2 at bank 8 (pages 16-21), shown by port 0x123B bit 1
     pg = {n: bytearray([0xE3]) * 8192 for n in range(16, 22)}
     pg[16][10 * 256 + 20:10 * 256 + 61] = bytes([0xFF]) * 41            # row 10, x 20-60, index 0xFF (white)

@@ -61,7 +61,8 @@ SLUG = re.compile(r'^[a-z0-9][a-z0-9_]*$')
 PAGES = 'docs/stages'
 
 # --- own files of a game (B1 scan): the one table. {s} = slug. Anything else changed on the branch fails B1. ---
-OWN_FILES = ('nexclash/{s}.py', 'asm/{s}_hooks.asm', 'docs/profiles/{s}.json', 'docs/sites/{s}.json',
+OWN_FILES = ('nexclash/{s}.py', 'asm/{s}_hooks.asm', 'docs/profiles/{s}.json', 'docs/profiles/{s}_clean_scenery.json',
+             'docs/profiles/{s}_colours.json', 'docs/sites/{s}.json',
              'docs/sites/{s}.json.planned', 'games/{s}.md', 'docs/records/{s}.json', 'docs/kb/*/{s}.json',
              'tools/probes/*', 'nexclash/{s}_*.py', 'tools/{s}_checks.py')
 # the two shared files that may only GROW at the end: path -> (max added lines, a pattern every addition set must hit)
