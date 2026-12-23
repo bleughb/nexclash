@@ -57,6 +57,7 @@ V_RET   EQU ST+14               ; not-address: 2 bytes: the mover's caller (the 
 ; instruction: 30; the mover's RET the original runs too); the exit from its LD R,A to the jump: 18 (e_mv), 20 (the others).
 D_MV1   EQU (4-41-18)&0x7F      ; not-address: to the mover body: the original's LD A,L / DEC A / RLC A (4)
 D_MV2   EQU (0-30-20)&0x7F      ; not-address: to the caller (the original's own RET is the mover's)
+D_END   EQU (2-45-20)&0x7F      ; not-address: past local.blast.done / local.curtain.line: 2 displaced, 4 more before ENTER
 D_CLR   EQU (1-44-20)&0x7F      ; not-address: to the clear's body: the original's LD HL,nn (1); 3 more before ENTER
 ; pace window (card patch.pace-limiter): the mover body runs at 28 MHz inside a window opened at e_mv and waited out
 ; at mv_back's end to the original's time for the call (target: the model of its T in games/sir_fred.md, exact on the
@@ -84,6 +85,11 @@ V_S     EQU ST+0xF3             ; not-address: the sprite paint writes
 V_POLL  EQU ST+0xF1             ; not-address: 2 bytes: polls left of a beam wait
 HELD    EQU ST+0x1D00           ; not-address: NHELD x 64: x, y, rows, 0, 48 image bytes
 NHELD   EQU 4                   ; not-address: sides kept at most (one move: 3)
+V_CLP   EQU ST+0xF7             ; not-address: 1 = the patterns being built are cut to CLIP
+PCODE2  EQU ST+0x1E00           ; not-address: more of the page's code
+V_COV   EQU ST+0x1FF4           ; not-address: NLIVE bytes: colour cells of each figure's square the curtain has
+MBUF    EQU ST+0x1FFC           ; not-address: 4 bytes: one row of cells as a pixel mask
+CLIP    EQU ST+0x60             ; not-address: 32 rows x 3 (the place of IMG_N, IMG_O, idle then): 0 bits where the curtain has the cell
 COLT    EQU ST+0x9A0            ; not-address: fcol's table (graphic address, palette offset), built by the engine
 TMP     EQU ST+0x50             ; not-address: one list entry in work (front), after LIVE's NLIVE x 8
 T1      EQU ST+0x1400           ; not-address: 4 x 256: figure byte -> pattern byte j, nibbles 1 (Patch fills them)
@@ -163,8 +169,8 @@ e_mv:   ENTER
         add ix,sp
         call switch             ; else the beam wait and the kept sides
         ld a,(V_HOLD)           ; the move goes on in the next call
-        or a
-        jp nz,held
+        dec a
+        jp z,held
         ld a,(ix+16)            ; the displaced LD A,L / DEC A / RLC A, into the frame's AF
         dec a
         rlc a
@@ -338,7 +344,12 @@ hu_e:   pop hl
         ret
 
 ; post (after the game's pixels changed): the figures that went out are dropped, the rest kept in order, the sprites set.
-post:   ld a,(V_N)
+post:   ld hl,0                 ; new places: no cell of theirs is known to be the curtain's
+        ld (V_COV),hl
+        ld (V_COV+2),hl
+        ld (V_COV+4),hl
+        ld (V_COV+6),hl
+        ld a,(V_N)
         or a
         jp z,paint
         ld b,a
@@ -371,6 +382,16 @@ po_n:   djnz po_l
 
 ; ---- local.room.clear: LD HL,attributes -> JP e_clr; local.screen.wipe (the whole screen, before the menu):
 ; LD HL,screen -> JP e_wip. HL is dead at both (the displaced instruction loads it): the resume address goes on the stack.
+; local.blast.done (XOR A / LD (nn),A, after the blast's cells were wiped) -> JP e_bla; local.curtain.line (LD IX,nn, before
+; each line of the closing curtain) -> JP e_cur: every register lives, so the resume address goes under HL.
+e_bla:  push hl
+        ld hl,SITE_LOCAL_BLAST_NEXT
+        ex (sp),hl
+        jr cl_go
+e_cur:  push hl
+        ld hl,SITE_LOCAL_CURTAIN_NEXT
+        ex (sp),hl
+        jr cl_go
 e_wip:  ld hl,SITE_LOCAL_SCREEN_WIPED
         push hl
         jr cl_go
@@ -378,21 +399,9 @@ e_clr:  ld hl,SITE_LOCAL_ROOM_WIPE
         push hl
         jr cl_go
 cl_go:  ENTER
-        call flush              ; a kept move's pixels first; the beam off every figure
-neg_clr:
-        ld (V_N),a              ; A = 0 (flush)
-hide_sprites:                   ; every sprite hidden (paint of an empty list) before the game's next screen
-        call paint
         ld ix,0
         add ix,sp
-        ld (ix+16),0            ; the displaced LD HL,attributes or screen (both page starts), into the frame's HL
-        ld a,(ix+23)
-        cp SITE_LOCAL_ROOM_WIPE >> 8
-        ld a,HW_ATTR >> 8
-        jr z,cl_h
-        ld a,HW_SCREEN >> 8
-cl_h:   ld (ix+17),a
-        ld a,D_CLR
+        call ended              ; -> A = the delta of R
         call rset
         HOOK_EXIT
         pop af
@@ -644,7 +653,8 @@ rom_end:
 ; ---- the state page's own code (Next page SPAGE, seen at slot 6 while a hook runs; built into the page) ---------
         ORG PCODE
 ; HOLDC: the calls of the mover (their return addresses) after which a move goes on. 0: always, 1: when the call puts
-; nothing in (the figure is only taken off; another call puts it on again), 2: only from local.person.fight.
+; nothing in (the figure is only taken off; another call puts it on again), 2: only from local.person.fight, 3: as 1, but
+; the pixels go at once and only the sprites stay (the game redraws scenery under him before it puts him on again).
 HOLDC:  dw SITE_LOCAL_HERO_SWIMRET1
         db 0
         dw SITE_LOCAL_HERO_FIGHTRET
@@ -663,6 +673,8 @@ HOLDC:  dw SITE_LOCAL_HERO_SWIMRET1
         db 1
         dw SITE_LOCAL_BLADE_RET
         db 1
+        dw SITE_LOCAL_HERO_REDRAWRET
+        db 3
         dw 0
 ; switch: IX = the mover's frame (after pre). A held call: its sides kept, an empty image for the game's body. Else the
 ; beam off the figures that change, and the kept sides' pixels; the body (this call's own sides) and the sprites follow.
@@ -670,6 +682,8 @@ switch: call holdq
         ld a,(V_HOLD)
         or a
         jr z,sw_go
+        dec a
+        ret nz                  ; only the sprites stay: the sprites cover what goes
         ld l,(ix+16)
         ld h,(ix+17)
         ld b,(ix+14)
@@ -744,8 +758,16 @@ hq_l:   ld a,(hl)
         or a
         jr z,hq_y
         dec a
-        jr nz,hq_f
+        jr z,hq_1
+        dec a
+        jr z,hq_f
         ld a,(V_ADD)
+        or a
+        ret nz
+        ld a,2
+        ld (V_HOLD),a
+        ret
+hq_1:   ld a,(V_ADD)
         or a
         ret nz
         jr hq_y
@@ -916,6 +938,8 @@ kp_l:   push bc
 after:  ld a,(V_HOLD)
         or a
         jr z,af_g
+        dec a
+        ret nz
         ld l,(ix+12)
         ld h,(ix+13)
         ld de,(V_ODE)
@@ -1263,7 +1287,7 @@ cg_n:   push de
         inc a
         cp NCACHE
         jr nz,cg_l
-        ld a,(V_RR)             ; a miss: the next entry no shown figure uses
+cnew:   ld a,(V_RR)             ; a miss: the next entry no shown figure uses
 cg_v:   and NCACHE-1
         call inuse
         jr nc,cg_f
@@ -1300,6 +1324,44 @@ cg_f:   ld (V_K),a
         pop bc
         call build
         ld a,(V_K)
+        ret
+
+; cells: C = the curtain's cells in the 5 rows x 4 columns under figure IX. IX, IY kept.
+cells:  ld c,0
+        ld e,(ix+1)
+        dec e
+        ld b,5
+ce_r:   ld a,e
+        cp 192                  ; not-address: off the picture
+        ret nc
+        and 0xF8
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld a,(ix+0)
+        dec a
+        rrca
+        rrca
+        rrca
+        and 0x1F
+        or l
+        ld l,a
+        ld a,h
+        add a,HW_ATTR >> 8
+        ld h,a
+        ld a,(HW_ATTR_T)
+        ld d,4
+ce_c:   cp (hl)
+        jr nz,ce_n
+        inc c
+ce_n:   inc hl
+        dec d
+        jr nz,ce_c
+        ld a,e
+        add a,8
+        ld e,a
+        djnz ce_r
         ret
 
 ; inuse: carry if cache entry A is shown by a figure in the list. A kept.
@@ -1412,6 +1474,9 @@ bd_t:   inc hl
         inc hl
         inc hl
         djnz bd_s
+        ld a,(V_CLP)
+        or a
+        call nz,cut
         ld a,(V_K)
         add a,a
         ld bc,HW_PORT_SPRITE_SLOT
@@ -1682,6 +1747,277 @@ ts_n:   djnz ts_l
 
 page_end:
         SAVEBIN "sf_page.bin",PCODE,page_end-PCODE   ; here: the setup below shares its addresses
+
+; ---- how a figure ends without the mover (games/sir_fred.md, Ends) ---------------------------------------------
+        ORG PCODE2
+; ended: IX = the frame of a clear, the blast's end or a curtain line -> A = the delta of R; the displaced instructions.
+ended:  ld a,(ix+23)
+        cp SITE_LOCAL_BLAST_NEXT >> 8
+        jr z,blast
+        cp SITE_LOCAL_CURTAIN_NEXT >> 8
+        jp z,curt
+        push ix
+        call flush              ; a kept move's pixels first; the beam off every figure
+neg_clr:
+        ld (V_N),a              ; A = 0 (flush)
+hide_sprites:                   ; every sprite hidden (paint of an empty list) before the game's next screen
+        call paint
+        pop ix
+        ld (ix+16),0            ; the displaced LD HL,attributes or screen (both page starts), into the frame's HL
+        ld a,(ix+23)
+        cp SITE_LOCAL_ROOM_WIPE >> 8
+        ld a,HW_ATTR >> 8
+        jr z,cl_h
+        ld a,HW_SCREEN >> 8
+cl_h:   ld (ix+17),a
+        ld a,D_CLR
+        ret
+; blast: the game has wiped the blast's cells (AND, no XOR): a figure with no pixel left on the screen is gone. Its sprites
+; go with the next mover call, the hero's redraw a few instructions on.
+blast:  xor a
+        ld (SITE_LOCAL_BLAST_FLAG),a
+        ld (ix+21),a            ; A = 0, F = Z P of the displaced XOR A
+        ld (ix+20),0x44
+        push ix
+        ld a,(V_N)
+        or a
+        jr z,bl_e
+        ld b,a
+        ld ix,LIVE
+bl_l:   push bc
+        ld a,(ix+5)
+        or a
+        call z,lit
+neg_blast:
+        jr nz,bl_n              ; going already, or pixels left
+        ld (ix+5),1
+        ld l,(ix+0)
+        ld h,(ix+1)
+        ld b,(ix+2)
+        call hull
+bl_n:   ld bc,8
+        add ix,bc
+        pop bc
+        djnz bl_l
+bl_e:   pop ix
+        ld a,D_END
+        ret
+; lit: NZ if a pixel of the figure IX is set on the screen. IX kept.
+lit:    ld a,(ix+3)
+        call cptr
+        ld b,(ix+2)
+        ld c,(ix+1)
+lt_r:   ld d,(hl)
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld a,c
+        cp 192                  ; not-address: the rows of the picture
+        jr nc,lt_n
+        push hl
+        push bc
+        and 7
+        ld h,a
+        ld a,c
+        rra
+        rra
+        rra
+        and 0x18
+        or h
+        or HW_SCREEN >> 8
+        ld h,a
+        ld a,c
+        rla
+        rla
+        and 0xE0
+        ld l,a
+        ld a,(ix+0)
+        rrca
+        rrca
+        rrca
+        and 0x1F
+        or l
+        ld l,a
+        ld c,0
+        ld a,(ix+0)
+        and 7
+        jr z,lt_0
+        ld b,a
+lt_s:   srl d
+        rr e
+        rr c
+        djnz lt_s
+lt_0:   ld a,(hl)
+        and d
+        ld d,a
+        inc l
+        ld a,(hl)
+        and e
+        or d
+        ld d,a
+        inc l
+        ld a,(hl)
+        and c
+        or d
+        pop bc
+        pop hl
+        ret nz
+lt_n:   inc c
+        djnz lt_r
+        xor a
+        ret
+; curt: each figure cut where a colour cell has become the curtain's (the ROM's plots set it, ATTR_T).
+curt:   push ix
+        ld (ix+4),SITE_LOCAL_CURTAIN_COORDS & 0xFF      ; the displaced LD IX
+        ld (ix+5),SITE_LOCAL_CURTAIN_COORDS >> 8
+        ld a,(V_N)
+        or a
+        jr z,cu_e
+        ld b,a
+        ld ix,LIVE
+        ld iy,V_COV
+cu_l:   push bc
+        call cells              ; -> C
+        ld a,c
+        cp (iy+0)
+neg_curt:
+        jr z,cu_n               ; no more than before
+        ld (iy+0),c
+        call cover
+        push iy
+        ld a,(ix+3)             ; the same image, cut, under a cache entry of its own that no other figure matches
+        call cptr
+        ex de,hl
+        ld hl,48
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld (V_SEAM),hl
+        ld b,(ix+2)
+        ld a,1
+        ld (V_CLP),a
+        call cnew
+        ld (ix+3),a
+        call cptr
+        dec hl
+        dec hl
+        xor a
+        ld (hl),a
+        ld (V_CLP),a
+        ld (V_FROM),a
+        pop iy
+cu_n:   ld l,(ix+0)
+        ld h,(ix+1)
+        ld b,(ix+2)
+        call hull
+        inc iy
+        ld bc,8
+        add ix,bc
+        pop bc
+        djnz cu_l
+        ld a,(V_FROM)
+        or a
+        call z,bwait            ; something changed: the sprites, with the beam off every figure
+        call paint
+        call none
+cu_e:   pop ix
+        ld a,D_END
+        ret
+; cover: figure IX -> CLIP (pixel (x - 1, y - 1) first): 0 bits in the curtain's cells.
+cover:  ld hl,CLIP
+        ld e,(ix+1)
+        dec e
+        ld d,32
+        call cv_row
+cv_r:   ld a,(MBUF)
+        ld (hl),a
+        inc hl
+        ld a,(MBUF+1)
+        ld (hl),a
+        inc hl
+        ld a,(MBUF+2)
+        ld (hl),a
+        inc hl
+        inc e
+        dec d
+        ret z
+        ld a,e
+        and 7
+        call z,cv_row
+        jr cv_r
+cv_row: push hl
+        push de
+        ld a,e
+        and 0xF8
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld a,(ix+0)
+        dec a
+        rrca
+        rrca
+        rrca
+        and 0x1F
+        or l
+        ld l,a
+        ld a,h
+        add a,HW_ATTR >> 8
+        ld h,a
+        ld a,e
+        ex de,hl
+        ld hl,MBUF
+        ld b,4
+        cp 192                  ; not-address: off the picture: no cell (zeros of the ROM's character set)
+        jr c,cv_c
+        ld de,0x3D00            ; not-address: a place in the ROM
+cv_c:   ld a,(HW_ATTR_T)
+        ex de,hl
+        cp (hl)
+        inc hl
+        ex de,hl
+        ld (hl),0
+        jr z,cv_f
+        ld (hl),0xFF
+cv_f:   inc hl
+        djnz cv_c
+        ld a,(ix+0)
+        dec a
+        and 7
+        jr z,cv_e
+        ld b,a
+cv_s:   ld hl,MBUF+3
+        sla (hl)
+        dec hl
+        rl (hl)
+        dec hl
+        rl (hl)
+        dec hl
+        rl (hl)
+        djnz cv_s
+cv_e:   pop de
+        pop hl
+        ret
+; cut: the figure, its solid shape and its ring (BUF_I, BUF_S, BUF_M) less what CLIP takes.
+cut:    ld hl,BUF_I+3
+        call ct_a
+        ld hl,BUF_S+3
+        call ct_a
+        ld hl,BUF_M
+ct_a:   ld de,CLIP
+        ld b,96
+ct_l:   ld a,(de)
+        and (hl)
+        ld (hl),a
+        inc hl
+        inc de
+        djnz ct_l
+        ret
+page2_end:
+        ASSERT page2_end <= V_COV
+        SAVEBIN "sf_page2.bin",PCODE2,page2_end-PCODE2
 
 ; ---- start-up, called once by the stub (its own bank, at the stub's setup origin) ------------------------------
         ORG 0xD000              ; not-address: the loader stub's setup origin, outside game memory

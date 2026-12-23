@@ -100,6 +100,34 @@
    "note": "LD DE,0x4001 onward: e_wip resumes here with HL set as the displaced instruction sets it. Not patched"
   },
   {
+   "name": "local.blast.done",
+   "addr": "0x6799",
+   "bytes": "af327565",
+   "mask": "ffffffff",
+   "note": "XOR A / LD (local.blast.flag),A: the end of a blast, right after 0x6736 wiped its 6 x 6 cells (AND, no XOR): the bomb and its sparks are gone without a mover call. The hero's redraw (0x67A0) follows. Patched: JP e_bla / NOP"
+  },
+  {
+   "name": "local.blast.next",
+   "addr": "0x679D",
+   "bytes": "324165cd3294",
+   "mask": "ffffffffffff",
+   "note": "LD (0x6541),A onward: e_bla resumes here. Not patched"
+  },
+  {
+   "name": "local.curtain.line",
+   "addr": "0x93FC",
+   "bytes": "dd217d5c",
+   "mask": "ffffffff",
+   "note": "LD IX,COORDS: before each line of the curtains (0x93D4, 0x93E1: the ROM's DRAW from the two top corners). Patched: JP e_cur / NOP"
+  },
+  {
+   "name": "local.curtain.next",
+   "addr": "0x9400",
+   "bytes": "dd360080dd36",
+   "mask": "ffffffffffff",
+   "note": "LD (IX+0),128 onward: e_cur resumes here. Not patched"
+  },
+  {
    "name": "local.room.setup",
    "addr": "0x7236",
    "bytes": "dd21d0f9af32",
@@ -137,6 +165,18 @@
   {"name": "local.fish.ret", "kind": "value", "value": "0x6C31", "note": "the return address of the fish's mover call: one call takes it off, the next puts it on"},
   {"name": "local.arrow.aimret", "kind": "value", "value": "0xA042", "note": "the return address of the bow's arrow while aiming: one call takes it off, the next puts it on"},
   {"name": "local.blade.ret", "kind": "value", "value": "0x7B57", "note": "the return address of the sword blade's mover call (both fighters): one call takes it off, the next puts it on, right after the fighter's own draw"},
+  {"name": "local.curtain.coords", "kind": "value", "value": "0x5C7D", "note": "COORDS, the ROM's plot position: the value the displaced LD IX loads"},
+  {"name": "local.blast.flag", "kind": "value", "value": "0x6575", "note": "the blast's state, 0 at its end"},
+  {"name": "local.hero.redrawret", "kind": "value", "value": "0x9441", "note": "the return address of the mover call at 0x943E: the hero drawn alone; twice around scenery the game redraws under him (the lift 0x638D, the end of a blast 0xC9D0 / 0x67A0): the first takes him off"},
+  {"name": "local.spark.store", "kind": "value", "value": "0x65E9", "note": "XOR store of the blast's sparks"},
+  {"name": "local.rope.on", "kind": "value", "value": "0x896A", "note": "XOR store of the rope's points"},
+  {"name": "local.rope.off", "kind": "value", "value": "0x8972", "note": "XOR store of the rope's points"},
+  {"name": "local.item.store", "kind": "value", "value": "0x9C52", "note": "XOR store of a 16 x 8 item"},
+  {"name": "local.item.store2", "kind": "value", "value": "0x9C57", "note": "XOR store of a 16 x 8 item, its second byte"},
+  {"name": "local.arrow.store", "kind": "value", "value": "0xA056", "note": "XOR store of an 8 x 8 picture"},
+  {"name": "local.power.store", "kind": "value", "value": "0xB66F", "note": "XOR store of the power bar"},
+  {"name": "local.mask.write", "kind": "value", "value": "0x6759", "note": "the store after local.mask.store's AND"},
+  {"name": "local.mover.last", "kind": "value", "value": "0x80F7", "note": "the first byte after the mover"},
   {"name": "local.blade.one", "kind": "value", "value": "0xAA98", "note": "one of the sword blade's parts (32 bytes each from 0xA7F8), for the unit cases"},
   {"name": "local.blade.two", "kind": "value", "value": "0xAAB8", "note": "another"},
   {"name": "local.hero.walkret", "kind": "value", "value": "0x81FB", "note": "the return address of the hero's draw as he walks: a move of one call"},

@@ -9,7 +9,7 @@ XORs the graphic DE on at HL (C rows of 2 bytes) and the graphic DE' off at HL' 
 (place, rows, image bytes): a side whose key is shown takes that figure out, any other side puts one in (the XOR
 toggles the same way). A figure's pixels and sprites change in one go, all calls of one move together, with the beam off
 its rows (the asm's bwait, HOLDC). The room clear (local.room.clear) hides every sprite: the room draw after it overwrites every
-figure without the mover. The ULA keeps the game's own pixels and colours.
+figure without the mover. Two more ends without it: a blast's wipe and the closing curtain (HK, Model). The ULA keeps the game's own pixels and colours.
 """
 import collections
 import functools
@@ -22,12 +22,16 @@ T = sitetable.load(GAME)
 S = T.site
 MOVER, BODY, CLEAR = S('local.mover.entry'), S('local.mover.body'), S('local.room.clear')
 CLEAR_BODY = S('local.room.wipe')
+BLAST, BLAST_BODY = S('local.blast.done'), S('local.blast.next')     # a blast has wiped its cells
+CURTAIN, CURTAIN_BODY = S('local.curtain.line'), S('local.curtain.next')     # before each line of the closing curtain
 WIPE, WIPE_BODY = S('local.screen.wipe'), S('local.screen.wiped')       # the whole screen, before the menu
 ROM_ORG = 0x386E                # not-address: the alt ROM image's free span starts here
 ALT_PAGE = 24                   # not-address: Next page of alt ROM image 1 (0x2000-0x3FFF)
 SPAGE = 25                      # not-address: Next page of the hooks' state (the asm's SPAGE)
 NR_SLOT6 = hwaddr.NR_MMU0 + 6   # not-address: the MMU slot a hook maps the state into
 SLOT6 = 6 * 0x2000              # not-address: the first address of MMU slot 6 (8K slots)
+PCODE2 = 0x1E00                 # not-address: ... and of the rest of it (the asm's PCODE2 - ST)
+PCODE2_END = 0x1FF4             # not-address: ... its end (the asm's V_COV - ST)
 PCODE = 0x0AD0                  # not-address: offset of the page's code in the state page (the asm's PCODE - ST)
 NLIVE, MAXROWS = 8, 24          # not-address: figures with sprites, tallest side (the asm's)
 PATBYTES = 128 * 128            # not-address: sprite pattern memory (128 4-bit patterns of 128 bytes)
@@ -44,16 +48,24 @@ PLACE = S('local.hero.place')
 # call puts nothing in, 2 from the sword fight only). Until the move's last call neither pixels nor sprites change.
 HOLD = {S('local.hero.swimret1'): 0, S('local.hero.fightret'): 0, S('local.person.ret'): 2, S('local.creature.offret'): 1,
         S('local.fish.ret'): 1, S('local.hero.diveret'): 1, S('local.hero.swimret2'): 1, S('local.arrow.aimret'): 1,
-        S('local.blade.ret'): 1}
+        S('local.blade.ret'): 1, S('local.hero.redrawret'): 3}
+SPRITES_ONLY = 3                # not-address: the pixels go at once, only the sprites stay
 LINES, INT_LINE = 312, 248      # not-address: video lines a frame; the line of the interrupt (0 = the first of the picture)
+XOR_STORES = {S(k) for k in ('local.spark.store', 'local.rope.on', 'local.rope.off', 'local.item.store', 'local.item.store2',
+                             'local.arrow.store', 'local.power.store')}     # they keep every figure's layer
+KEEPING_STORES = {S('local.mask.write')}      # AND: what they leave set stays the figure's
+MOVER_END = S('local.mover.last')
+STAYS = 8                       # not-address: frames; two curtain lines take up to 6
 # Game code that writes screen pixels without XOR, or reads them (pc -> the register pair with the address): none of it may
 # meet a figure whose move is not finished yet.
 OVERWRITERS = {S(k): 6 for k in ('local.tile.store', 'local.cell.wipe', 'local.mask.store', 'local.idle.read')}
 GRAVE = S('local.grave')         # the one graphic drawn at the hero's place that is not the hero
 DEAD = 96                       # not-address: stack bytes below SP the hooks use (calls and pushes)
 # patched site: (hook symbol, length, kind)
-HK = {MOVER: ('e_mv', 4, 'mover'), CLEAR: ('e_clr', 3, 'clear'), WIPE: ('e_wip', 3, 'wipe')}
-SITE_NAMES = {MOVER: 'local.mover.entry', CLEAR: 'local.room.clear', WIPE: 'local.screen.wipe'}
+HK = {MOVER: ('e_mv', 4, 'mover'), CLEAR: ('e_clr', 3, 'clear'), WIPE: ('e_wip', 3, 'wipe'),
+      BLAST: ('e_bla', 4, 'blast'), CURTAIN: ('e_cur', 4, 'curtain')}
+SITE_NAMES = {MOVER: 'local.mover.entry', CLEAR: 'local.room.clear', WIPE: 'local.screen.wipe', BLAST: 'local.blast.done',
+              CURTAIN: 'local.curtain.line'}
 INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
 # Colours (owner 2026-12-22: one colour a figure, the player dark white; games/sir_fred.md, Colours). Palette offsets:
 # ink + 8 x BRIGHT. Every graphic of the hero dark white (7): on land (the frame and the last frame) and swimming (two
@@ -179,6 +191,12 @@ def recolour(nex, cmap):
     return out, {'banks changed': changed}
 
 
+def body(e):
+    """The figure pixels of a model entry [x, y, rows, image, ...]."""
+    return [(e[0] + c, e[1] + r) for r in range(e[2]) for c in range(16)
+            if (e[3][2 * r] << 8 | e[3][2 * r + 1]) & (TOPBIT >> c)]
+
+
 def solid(fig):
     """{(x, y)} figure pixels -> the solid shape: the figure and its lines, the pixels with a figure pixel on both
     sides (left and right, or above and below). Wider gaps (between the legs) stay see-through (owner, 2026-12-22)."""
@@ -215,7 +233,7 @@ class Patch:
     hook_page_data = b''
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside game memory
 
-    def __init__(self, prof=None, rom_code=None, page_code=None, outline=True, cmap=None):
+    def __init__(self, prof=None, rom_code=None, page_code=None, outline=True, cmap=None, page2_code=None):
         from .build import rom48
         self.prof = prof or load_profile()
         h = self.prof['hooks']
@@ -225,12 +243,13 @@ class Patch:
             code[self.syms['v_outl'] - ROM_ORG] = 0
         self.rom_code = bytes(code)
         self.page_code = page_code or bytes.fromhex(h['page'])
+        self.page2_code = page2_code or bytes.fromhex(h.get('page2', ''))
         self.stub_extra = bytes.fromhex(h['setup'])
         self.tail_addr = None
         self.regblock = ROM_ORG + len(self.rom_code)
         if self.regblock + 20 > 0x3D00:
             raise ValueError('ROM hooks too long')
-        if PCODE + len(self.page_code) > T1:
+        if PCODE + len(self.page_code) > T1 or PCODE2 + len(self.page2_code) > PCODE2_END:
             raise ValueError('state page code too long')
         self.slot1 = (ALT_PAGE, self.regblock)
         self.altrom = (ROM_ORG, self.regblock + 20)
@@ -242,6 +261,7 @@ class Patch:
         self.page = bytes(page)
         st = bytearray(0x2000)
         st[PCODE:PCODE + len(self.page_code)] = self.page_code
+        st[PCODE2:PCODE2 + len(self.page2_code)] = self.page2_code
         for j in range(4):              # the pattern build's tables: byte j of 8 pixels, nibbles 1 / 2 / 3
             for b in range(256):
                 hi, lo = b >> (7 - 2 * j) & 1, b >> (6 - 2 * j) & 1
@@ -439,8 +459,9 @@ class Model:
         self.shown = []                 # the entries of live at the last switch: what the sprites show
         self.kept = 0                   # sides of a move that goes on (shown at its last call)
         self.pend = {}                  # screen address -> the XOR the build's screen still lacks for them
-        self.switches = 0               # switches of figures that changed (V_HOLD off)
-        self.live = []                  # [x, y, rows, image, palette offset, graphic address, leaving, seam rows]
+        self.sprites_only = False       # the last call that goes on changed the pixels already
+        self.live = []                  # [x, y, rows, image, palette offset, graphic address, leaving, seam rows,
+                                        # the colour cells the curtain has taken]
         self.overflow = self.big = 0
 
     def copy(self):
@@ -454,7 +475,20 @@ class Model:
         when = HOLD.get(ret)
         if when is None or self.kept >= NHELD - 1:
             return False
-        return when == 0 or when == 1 and not add or when == 2 and ret2 == S('local.person.fight')
+        self.sprites_only = when == SPRITES_ONLY
+        return when == 0 or when in (1, SPRITES_ONLY) and not add or when == 2 and ret2 == S('local.person.fight')
+
+    def blast(self, get):
+        """The blast's cells are wiped: a figure with no pixel left on the screen is gone (its sprites with the next call)."""
+        self.live = [e for e in self.live if any(_lit(get, x, y) for x, y in body(e))]
+
+    def curtain(self, get):
+        """Before a line of the curtain: a figure shows only in the colour cells the curtain has not taken."""
+        have = get(hwaddr.ATTR_T)
+        for e in self.live + self.shown:
+            x, y = e[0] - 1, e[1] - 1
+            e[8] = frozenset((cx, cy) for cy in range(y >> 3, (y + 31 >> 3) + 1) if 0 <= cy < 24
+                             for cx in range(x >> 3, (x >> 3) + 4) if get(hwaddr.ATTR + 32 * cy + (cx & 31)) == have)
 
     def side(self, get, x, y, rows, de):
         if not rows:
@@ -474,7 +508,7 @@ class Model:
         if len(self.live) >= NLIVE:
             self.overflow += 1
             return
-        self.live.append([s[0], s[1], s[2], s[3], colour(de, s[2]), de, False, seam(get, de, s[2])])
+        self.live.append([s[0], s[1], s[2], s[3], colour(de, s[2]), de, False, seam(get, de, s[2]), frozenset()])
 
     def fronts(self, get, R):
         """At the mover's entry: True when the call draws a shown figure again where it is and it is not the last."""
@@ -493,7 +527,7 @@ class Model:
         word = lambda a: get(a & 0xFFFF) | get((a + 1) & 0xFFFF) << 8
         sides = (R[3] > 0) + (R[19] > 0)
         if not same and max(R[3], R[19]) <= MAXROWS and self.goes_on(word(sp), word(sp + 2), add, sides):
-            self.kept += sides
+            self.kept += 0 if self.sprites_only else sides
             return True
         self.kept = 0
         self.shown = [list(e) for e in self.live]
@@ -516,7 +550,8 @@ class Model:
 
     def expected(self, outline=True):
         out = {}
-        for x, y, rows, img, pal, _de, _l, cut in self.shown:
+        for x, y, rows, img, pal, _de, _l, cut, gone in self.shown:
+            under, out = out, {}
             fig = set()
             for r in range(rows):
                 w = img[2 * r] << 8 | img[2 * r + 1]
@@ -532,6 +567,10 @@ class Model:
                 out[p] = (pal, 2)
             for p in fig:                       # the figure's own pixels: index 1, its fixed colour
                 out[p] = (pal, 1)
+            for p, v in out.items():
+                if (p[0] >> 3, p[1] >> 3) not in gone:
+                    under[p] = v
+            out = under
         return out
 
 
@@ -575,7 +614,7 @@ class _OvP(_Ov):
     def __init__(self, get, alt, psite, ns, pend=None):
         _Ov.__init__(self, get if not pend else lambda a: get(a) ^ pend.get(a, 0))
         self.alt, self.psite, self.ns = alt, psite, ns
-        self.watch = False              # figure pixels under the beam are faults (not where a figure is drawn on itself)
+        self.watch = False              # figure pixels that change under the beam, no sprite over them, are faults
         self.romw = 0
 
     def _mapped(self, a):
@@ -602,7 +641,10 @@ class _OvP(_Ov):
         else:
             if self.watch and hwaddr.SCREEN <= a < hwaddr.ATTR and self[a] != v:
                 y = (a >> 5 & 0xC0) | (a >> 2 & 0x38) | (a >> 8 & 7)
+                x, seen = (a & 31) * 8, None
                 if y in (self.ns.line(), self.ns.line() + 1):
+                    seen = self.ns.row(y)           # a pixel under a sprite's own is not seen
+                if seen is not None and any((self[a] ^ v) & 0x80 >> k and x + k not in seen for k in range(8)):
                     self.ns.faults['figure pixels change on the beam\'s line'] += 1
             self.ov[a] = v
 
@@ -668,7 +710,7 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True, written=None):
     if kind == 'mover':
         stop = (get(R[RSP]) | get((R[RSP] + 1) & 0xFFFF) << 8, (R[RSP] + 2) & 0xFFFF)
     else:
-        stop = (CLEAR_BODY if kind == 'clear' else WIPE_BODY, None)
+        stop = ({'clear': CLEAR_BODY, 'wipe': WIPE_BODY, 'blast': BLAST_BODY, 'curtain': CURTAIN_BODY}[kind], None)
     fl = []
     ports = []
     o = _Ov(get)
@@ -678,8 +720,7 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True, written=None):
         fl.append('original did not reach the resume point')
     ns.faults.clear()
     p = _OvP(get, alt, psite, ns, model.pend)
-    front = kind == 'mover' and model.fronts(get, R)
-    p.watch = kind == 'mover' and not front
+    p.watch = kind == 'mover'
     sp = machine(Sim, p, list(R), 'p')
     install(sp, ns.nextreg)
     sp.set_tracer(_Ports(ns=ns))
@@ -708,12 +749,16 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True, written=None):
     del ns.ports[:]
     if kind == 'mover':
         held = model.mover(get, R)
-        if held:                                # the original's screen has this call's change, the build's not yet
+        if held and not model.sprites_only:     # the original's screen has this call's change, the build's not yet
             for a, v in o.ov.items():
                 if hwaddr.SCREEN <= a < hwaddr.ATTR:
                     model.pend[a] = model.pend.get(a, 0) ^ v ^ get(a)
-        else:
+        elif not held:
             model.pend = {}
+    elif kind == 'blast':
+        model.blast(get)
+    elif kind == 'curtain':
+        model.curtain(get)
     else:
         model.live, model.shown, model.kept, model.pend = [], [], 0, {}
     fl += ['%s (%d)' % (k, v) for k, v in ns.faults.items()]
@@ -747,7 +792,7 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True, written=None):
         fl.append('sprite layer differs from the figures (%d extra, %d missing, %d other colour)' % (
             extra, miss, sum(1 for k in exp if k in lay and lay[k] != exp[k])))
     cells, uncov, lit = set(), set(), set()
-    for x, y, rows, img, *_ in model.shown:
+    for x, y, rows, img, _pal, _de, _l, _cut, gone in model.shown:
         for r in range(rows):
             w = img[2 * r] << 8 | img[2 * r + 1]
             for c in range(16):
@@ -756,6 +801,8 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True, written=None):
                     if not (0 <= q[0] < 256 and 0 <= q[1] < 192):
                         continue
                     cl = (q[0] >> 3, q[1] >> 3)
+                    if cl in gone:              # the curtain's: the original shows it, not the figure
+                        continue
                     cells.add(cl)
                     if _lit(after, *q):
                         lit.add(cl)
@@ -785,6 +832,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
             h.worst = (0, 0, 0)
             h.fpat = h.wpat = 0
             h.t0 = 0
+            h.lost = {}                 # a shown figure -> [its pixels the original's screen has lost without the mover, since]
             h.cols = {}                 # graphic address -> the palette offsets the hooks gave its figures
 
         def get(h, a):
@@ -806,8 +854,46 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
             if len(ex[k]) < 5:
                 ex[k].append((h.frame,) + tuple(info))
 
+        # The original's own screen says when a figure is over: its pixels are overwritten (no XOR), or the ROM's plots and
+        # prints set their colour cell. No sprite may show such a pixel for longer than a line of the curtain takes to draw.
+        write_filter = range(hwaddr.SCREEN, hwaddr.ATTR_END + 1)
+
+        def on_write(h, a, v, pc, mem):
+            if pc in XOR_STORES or MOVER <= pc < MOVER_END or not h.model.shown:
+                return
+            if a < hwaddr.ATTR:
+                bits, y = (h.get(a) & ~v if pc in KEEPING_STORES else 0xFF) & 0xFF, (a >> 5 & 0xC0) | (a >> 2 & 0x38) | (a >> 8 & 7)
+                px = {((a & 31) * 8 + k, y) for k in range(8) if bits & 0x80 >> k}
+            elif pc < hwaddr.SCREEN:
+                cx, cy = a & 31, (a - hwaddr.ATTR) >> 5
+                px = {(cx * 8 + k, cy * 8 + j) for k in range(8) for j in range(8)}
+            else:
+                return
+            if not px:
+                return
+            for e in h.model.shown:
+                if e[0] - 8 < min(px)[0] < e[0] + 16:
+                    hit = px & set(body(e))
+                    if hit:
+                        h.lost.setdefault(tuple(e[:4]), [set(), h.frame])[0].update(hit)
+
+        def stays(h):
+            keys = {tuple(e[:4]) for e in h.model.shown}
+            for k in [k for k in h.lost if k not in keys]:
+                del h.lost[k]
+            if h.lost:
+                lay = h.ns.layer()[0]
+                for k, q in h.lost.items():
+                    on = {p for p in q[0] if lay.get(p, (0, 0))[1] == 1}
+                    if not on:
+                        q[1] = h.frame
+                    elif h.frame - q[1] == STAYS:
+                        h.fail('a figure stays after the original lost it', ('%d,%d' % k[:2], '%d pixels' % len(on)))
+
         def on_frame(h, n):
             h.frame = n
+            if h.sim is not None:
+                h.stays()
             h.t0 = h.sim.registers[RT] if h.sim is not None else 0
             c['frames'] += 1
             if h.ft > h.worst[0]:
@@ -931,12 +1017,107 @@ MOVES = (       # a move of several mover calls: (graphic taken off, its x, y), 
                   (0, 0, 0, S('local.gfx.f19'), 42, 144, 8, 'local.creature.onret', None))),
     ('fish', ((S('local.gfx.f09'), 40, 80, 0, 0, 0, 16, 'local.fish.ret', None),
               (0, 0, 0, S('local.gfx.f10'), 42, 82, 16, 'local.fish.ret', None))),
+    ('hero off and on again (lift, blast)', ((HERO[1], 100, 64, 0, 0, 0, 24, 'local.hero.redrawret', None),
+                                             (0, 0, 0, HERO[0], 100, 66, 24, 'local.hero.redrawret', None))),
     ('hero in the fight', ((HERO[1], 100, 90, HERO[0], 104, 90, 24, 'local.hero.fightret', None),
                            (S('local.blade.one'), 116, 96, 0, 0, 0, 16, 'local.blade.ret', None),
                            (0, 0, 0, S('local.blade.two'), 120, 96, 16, 'local.blade.ret', None))),
     ('second person in the fight', ((SWIM[2], 160, 90, SWIM[0], 156, 90, 24, 'local.person.ret', 'local.person.fight'),
                                     (S('local.blade.one'), 146, 96, 0, 0, 0, 16, 'local.blade.ret', None),
                                     (0, 0, 0, S('local.blade.two'), 142, 96, 16, 'local.blade.ret', None))))
+
+
+def caller(patch, st, outline):
+    """call(mem, ns, model, off, on, rows, ret, ret2) and call.at(mem, ns, model, pc): made-up events one after the other from
+    the captured mover state st, each checked as the replay's (event); the memory and the beam go on. -> failures"""
+    _k, pc, R0, mem0, _ns, _m = st
+    alt, psite = _alt(patch), {a + k: v for a, _o, new in patch.sites for k, v in enumerate(new)}
+
+    def at(mem, ns, model, where, R=None):
+        R = R or list(R0)
+        R[RPC] = where
+        sp, out = R[RSP], {}
+        fl = event(patch, where, mem.__getitem__, R, ns, model, alt, psite, outline, out)[0]
+        for a, v in out.items():
+            if a >= hwaddr.SCREEN and not sp - 256 <= a < sp:
+                mem[a] = v
+        ns.beam0 = (ns.beam0 + ns.now + 300) % (LINES * 224)
+        return fl
+
+    def call(mem, ns, model, off, on, rows, ret, ret2):
+        """One mover call: the graphic `on` put on, `off` taken off ((address, x, y), address 0: none)."""
+        R = list(R0)
+        R[RSP] = sp = R0[RSP] - 2
+        for k, a in enumerate((ret, ret2 or 0)):
+            mem[sp + 2 * k & 0xFFFF], mem[sp + 2 * k + 1 & 0xFFFF] = a & 0xFF, a >> 8
+        for i, (de, x, y) in ((3, on), (19, off)):
+            R[i], R[i + 1], R[i + 2], R[i + 3], R[i + 4] = rows if de else 0, de >> 8, de & 0xFF, y, x or 1
+        return at(mem, ns, model, pc, R)
+    call.at = at
+    return call
+
+
+def end_tests(patch, states, outline=True, phases=7):
+    """The ends without a mover call, made up (no window has to reach them). A blast: bomb, sparks, hero and a creature
+    shown, the hero taken off, the blast's 6 x 6 cells wiped, the hero put on: only he and the creature are left. The curtain:
+    it takes the colour cells one by one, each figure shows in the cells it has not taken, and at the end nothing shows."""
+    c = collections.Counter()
+    st = next((s for s in states if s[0] == 'mover'), None)
+    if st is None:
+        return c
+    call, mem0 = caller(patch, st, outline), st[3]
+    bomb, spark, beast, walk = S('local.gfx.f13'), S('local.gfx.f01'), S('local.gfx.f15'), S('local.hero.walkret')
+    redraw, nil = S('local.hero.redrawret'), (0, 0, 0)
+
+    def put(figures):
+        mem, ns, model, fl = bytearray(mem0), NextState(patch), Model(), []
+        mem[hwaddr.SCREEN:hwaddr.ATTR] = bytes(hwaddr.SCREEN_SIZE)
+        for de, x, y, rows in figures:
+            for r in range(rows):
+                mem[de + 2 * r], mem[de + 2 * r + 1] = 0x3F ^ (r & 1), 0xFC
+            fl += call(mem, ns, model, nil, (de, x, y), rows, walk, 0)
+        return mem, ns, model, fl
+
+    for ph in range(phases):
+        mem, ns, model, fl = put(((bomb, 113, 48, 16), (spark, 113, 40, 8), (beast, 150, 80, 8), (HERO[0], 60, 64, 24)))
+        ns.beam0 = ph * LINES * 224 // phases
+        fl += call(mem, ns, model, (HERO[0], 60, 64), nil, 24, redraw, 0)
+        if not any(x < 80 and 60 < y < 90 for x, y in ns.layer()[0]):
+            fl.append('the hero is not shown while the game redraws under him')
+        for y in range(32, 80):
+            for cx in range(12, 18):
+                mem[hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | cx] = 0
+        fl += call.at(mem, ns, model, BLAST)
+        fl += call(mem, ns, model, nil, (HERO[0], 60, 64), 24, redraw, 0)
+        lay = ns.layer()[0]
+        if any(100 < x < 140 and y < 76 for x, y in lay):
+            fl.append('the bomb or its sparks stay after the blast')
+        if not (any(x < 80 for x, y in lay) and any(x > 140 for x, y in lay)):
+            fl.append('the blast took the hero or the creature too')
+        c['blast cases'] += 1
+        for f in fl[:1]:
+            c['blast: %s FAIL!' % f] += 1
+        mem, ns, model, fl = put(((SWIM[0], 160, 32, 24), (HERO[0], 145, 32, 24)))
+        have = mem[hwaddr.ATTR_T]
+        for a in range(hwaddr.ATTR, hwaddr.ATTR + hwaddr.ATTR_SIZE):
+            mem[a] = have ^ 0x44
+        ns.beam0 = ph * LINES * 224 // phases
+        cells = [(cx, cy) for cy in range(3, 8) for cx in range(16, 24)]
+        for k in range(ph % 5, len(cells) + 5, 5):              # five more cells a line, in another order each time
+            for cx, cy in (cells[i * 11 % len(cells)] for i in range(k, k + 5)):
+                mem[hwaddr.ATTR + 32 * cy + cx] = have
+            fl += call.at(mem, ns, model, CURTAIN)
+            if any(mem[hwaddr.ATTR + 32 * (y >> 3) + (x >> 3)] == have for x, y in ns.layer()[0]):
+                fl.append('a figure shows in front of the curtain')
+        for cx, cy in cells:
+            mem[hwaddr.ATTR + 32 * cy + cx] = have
+        fl += call.at(mem, ns, model, CURTAIN)
+        if ns.layer()[0]:
+            fl.append('a figure shows on the closed curtain')
+        c['curtain cases'] += 1
+        for f in fl[:1]:
+            c['curtain: %s FAIL!' % f] += 1
+    return c
 
 
 def move_tests(patch, states, outline=True, phases=13):
@@ -949,21 +1130,7 @@ def move_tests(patch, states, outline=True, phases=13):
     _k, pc, R0, mem0, _ns, _m = st
     alt, psite = _alt(patch), {a + k: v for a, _o, new in patch.sites for k, v in enumerate(new)}
 
-    def call(mem, ns, model, off, on, rows, ret, ret2):
-        """One mover call: the graphic `on` put on, `off` taken off ((address, x, y), address 0: none)."""
-        R = list(R0)
-        R[12] = sp = R0[12] - 2
-        for k, a in enumerate((ret, ret2 or 0)):
-            mem[sp + 2 * k & 0xFFFF], mem[sp + 2 * k + 1 & 0xFFFF] = a & 0xFF, a >> 8
-        for i, (de, x, y) in ((3, on), (19, off)):
-            R[i], R[i + 1], R[i + 2], R[i + 3], R[i + 4] = rows if de else 0, de >> 8, de & 0xFF, y, x or 1
-        out = {}
-        fl = event(patch, pc, mem.__getitem__, R, ns, model, alt, psite, outline, out)[0]
-        for a, v in out.items():
-            if a >= hwaddr.SCREEN and not sp - 256 <= a < sp:
-                mem[a] = v
-        ns.beam0 = (ns.beam0 + ns.now + 300) % (LINES * 224)
-        return fl
+    call = caller(patch, st, outline)
 
     for name, calls in MOVES:
         for ph in range(phases):
@@ -1026,6 +1193,7 @@ def unit_tests(patch, states, outline=True):
         R[23], R[22], R[19], R[21], R[20] = x, y, rows, R[5], R[4]
         states = list(states) + [('front (made up)', pc, R, mem, ns0, m0)]
     c.update(move_tests(patch, states, outline))
+    c.update(end_tests(patch, states, outline))
     cl = next((s for s in states if s[0] == 'clear'), None)
     if cl is not None:                          # the menu's clear, which a recording of one game never reaches
         R = list(cl[2])
@@ -1041,6 +1209,7 @@ def unit_tests(patch, states, outline=True):
                 ns = NextState(patch, speed) if fresh else ns0.copy(patch)
                 ns.page[PCODE:T3] = patch.state0[PCODE:T3]  # the replay's state, this build's code and tables
                 ns.page[COLT:COLT_END] = patch.state0[COLT:COLT_END]
+                ns.page[PCODE2:PCODE2_END] = patch.state0[PCODE2:PCODE2_END]
                 ns.nr[hwaddr.NR_TURBO] = speed
                 if kind not in ('clear', 'wipe'):       # the beam just above, at the top of, inside and just under the figure
                     line = R[6] + (-4, 0, 5, R[3])[speed]
@@ -1068,6 +1237,8 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('an outline pixel over the swimmer\'s other half', 'neg_seam', b'\0\0'),
     ('the calls of one move shown one by one (the swimmer\'s halves apart)', 'neg_hold', b'\x3e\0'),
     ('no wait for the beam', 'neg_beam', b'\xc9'),
+    ('a bomb stays after its blast', 'neg_blast', b'\x18'),
+    ('the figures stay in front of the curtain', 'neg_curt', b'\x18'),
     ('the cache ignores the image bytes', 'neg_cache', b'\0\0'),
     ('diagonal outline pixel (the row above spread sideways)', 'neg_diag', b'\xdd\xb6\xfe'),
     ('outline 2 px (the row two below)', 'neg_thick', b'\xdd\xb6\x07'),
@@ -1079,14 +1250,17 @@ def negative_patches(patch):
     out = []
     for name, sym, new in NEGATIVES:
         a = patch.syms[sym]
-        rom, page = bytearray(patch.rom_code), bytearray(patch.page_code)
-        if a >= SLOT6:
+        rom, page, page2 = bytearray(patch.rom_code), bytearray(patch.page_code), bytearray(patch.page2_code)
+        if a >= SLOT6 + PCODE2:
+            off = a - SLOT6 - PCODE2
+            page2[off:off + len(new)] = new
+        elif a >= SLOT6:
             off = a - SLOT6 - PCODE
             page[off:off + len(new)] = new
         else:
             off = a - ROM_ORG
             rom[off:off + len(new)] = new
-        out.append((name, Patch(patch.prof, bytes(rom), bytes(page))))
+        out.append((name, Patch(patch.prof, bytes(rom), bytes(page), page2_code=bytes(page2))))
     q = Patch(patch.prof)                       # the 1.1 build's table: the hero in another colour while he swims
     st, tab = bytearray(q.state0), colour_table()
     for i in range(0, len(tab), 3):
