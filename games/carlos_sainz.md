@@ -93,9 +93,9 @@ Stage: B2 again: two builds that passed it are withdrawn (a76846e1 could hang af
 - Look moment 2: build a7eda7b2: the car turned across the road at 23, the REPSOL board behind it: no pixel differs.
 - Look moment 3: build a7eda7b2: the car on the grass beside a tree and its black shadow, whole and in front as in the original: no pixel differs.
 - Look moment 4: build a7eda7b2: the car up on the grass, its shadow beside it, the bird to the right: no pixel differs.
-- Independent test of a7eda7b2 on two emulators, 2026-12-24: passed (pause, a key in the frame another is let go, leaving a stage, the first passes, a message; the road moves in 600 of 820 frames against 76 in the plain build; steering seen after 5.1 and 9.4 frames against 12.6 and 12.4).
-- Known: the longest tap of the pause key that still drives on was 7 frames in every scene of that test, in the original 4 to 11 depending on the scene. The game's clock runs 3 percent fast on an emulator (1.030). Stages after the second were not reached in that test.
-- Not covered: a message box during a stage (0x8B69, 0x8DF6, 0x9495) is not in the recording, only in the made-up stops.
+- Independent test of a7eda7b2 on two emulators, 2026-12-24: passed (pause, a key in the frame another is let go, leaving a stage; the road moves in 600 and 551 of 820 frames against 76 in the plain build; on one of them also the first passes, the finish of a stage, its tables and repair page, the second stage and the damage message; steering seen after 5.1 and 9.4 frames against 12.6 and 12.4).
+- Known: the longest tap of the pause key that still drives on is 4 to 7 frames, in the original 4 to 11, both depending on the scene. The game's clock runs 3 percent fast on an emulator (1.030). Stages after the second were not reached in that test, and the sound was not judged.
+- Not covered: a message box during a stage (0x8B69, 0x8DF6, 0x9495) is not in the recording: made-up stops, and the damage message seen once on one emulator, as in the plain build.
 
 ## Lessons
 - [local: the A1 design took the sprite route by habit though its own survey said no clash] failed: the design made sprites the default and the smooth road an option; a picture of both beside the original showed at once that sprites change nothing the player misses.
