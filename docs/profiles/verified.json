@@ -1447,6 +1447,32 @@
     }
    ]
   },
+  "eac8dcac7212fae0e453afd53c9579b6": {
+   "game": "Brian Bloodaxe (The Edge, 1985, 48K)",
+   "doc": "brian_bloodaxe.md",
+   "nex": {
+    "plain": "bcc164ffc00ed6421872988f3bcc9ab7",
+    "sprites": "11332fcd0fe530de8357ff3fc7eb17e8"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "brian_bloodaxe",
+     "game": "Brian Bloodaxe (The Edge, 1985, 48K)",
+     "doc": "brian_bloodaxe.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "bcc164ffc00ed6421872988f3bcc9ab7",
+      "sprites": "11332fcd0fe530de8357ff3fc7eb17e8"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "6e088cc665d1cdbcd32effa061ad6e8e": {
    "game": "Bruce Lee",
    "doc": "bruce_lee.md",
@@ -2797,6 +2823,34 @@
      "nex": {
       "plain": "b7f81b63c2c4597283186811c4b113ef",
       "sprites": "d4a5917b599dee26ae5d9115a4ca1c48"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "99d8cf044b5daa91704de16917d0773b": {
+   "game": "Dustin (48K)",
+   "doc": "dustin.md",
+   "nex": {
+    "plain": "1f89031b5edd36d337a4c2e5befef001",
+    "sprites": "73f3359fff55d5ffc06e02f931099d77",
+    "nooutline": "a352ae2c0016b821c0ac24eccccd7f7e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "dustin",
+     "game": "Dustin (48K)",
+     "doc": "dustin.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1f89031b5edd36d337a4c2e5befef001",
+      "sprites": "73f3359fff55d5ffc06e02f931099d77",
+      "nooutline": "a352ae2c0016b821c0ac24eccccd7f7e"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -5093,6 +5147,32 @@
     }
    ]
   },
+  "758b6aee4ac65d214fa44939c506e8b1": {
+   "game": "Battlecar Marauder (128K)",
+   "doc": "marauder.md",
+   "nex": {
+    "plain": "e70743399fd007ef02c47d44e66541ca",
+    "sprites": "500db8c7461a33aeafa184af0cf7e686"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "marauder",
+     "game": "Battlecar Marauder (128K)",
+     "doc": "marauder.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e70743399fd007ef02c47d44e66541ca",
+      "sprites": "500db8c7461a33aeafa184af0cf7e686"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "deb0b6d9c8ef21965976821fbbdf2467": {
    "game": "Marsport (48K)",
    "doc": "marsport.md",
@@ -6432,10 +6512,10 @@
    "doc": "pogo.md",
    "nex": {
     "plain": "b4e07dae7fae259bf8a6a1675a164492",
-    "sprites": "a70d5a71b6db7909c428e3d29d3289e4",
-    "nooutline": "474862fe9a9a089e6e2a3c1f6ef9b896",
-    "seethrough": "79e5b7236f2b4e599859886541691ef7",
-    "gamecolour": "29dfad7a755f053afb160468d08e9f19"
+    "sprites": "802d4d49b71f41faa64fa5e4677af5ed",
+    "nooutline": "4d2fca2770b70c8d02473da569d567d2",
+    "solid": "7eb9853149c89b75f5d9f7117c4c909f",
+    "solidmagenta": "b2fd4b2837e5974a6f63a0b3d2f39902"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -6449,10 +6529,10 @@
      "proof": "differential",
      "nex": {
       "plain": "b4e07dae7fae259bf8a6a1675a164492",
-      "sprites": "a70d5a71b6db7909c428e3d29d3289e4",
-      "nooutline": "474862fe9a9a089e6e2a3c1f6ef9b896",
-      "seethrough": "79e5b7236f2b4e599859886541691ef7",
-      "gamecolour": "29dfad7a755f053afb160468d08e9f19"
+      "sprites": "802d4d49b71f41faa64fa5e4677af5ed",
+      "nooutline": "4d2fca2770b70c8d02473da569d567d2",
+      "solid": "7eb9853149c89b75f5d9f7117c4c909f",
+      "solidmagenta": "b2fd4b2837e5974a6f63a0b3d2f39902"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -6569,6 +6649,36 @@
       "enhanced": "04dcb98c887222a4aa3e6a334267f22f"
      },
      "grade": "machine-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "8cbc78f0b8c92f7916f0c6287f295e52": {
+   "game": "Quadrax (48K)",
+   "doc": "quadrax.md",
+   "nex": {
+    "plain": "9739e9cfd3718c323f545d0991039696",
+    "sprites": "51bfc910559de0c97b274a0af494bbdc",
+    "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+    "joystick": "4fbc1684112a5e76d140e10a8786f214"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "quadrax",
+     "game": "Quadrax (48K)",
+     "doc": "quadrax.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9739e9cfd3718c323f545d0991039696",
+      "sprites": "51bfc910559de0c97b274a0af494bbdc",
+      "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+      "joystick": "4fbc1684112a5e76d140e10a8786f214"
+     },
+     "grade": "human-played",
      "mark": "beta"
     }
    ]
