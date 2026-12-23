@@ -57,6 +57,33 @@ Stage: B2. One hook at the copy; build, engine and verifier are there. Start wit
 - Player colour: dark white
 - Player figure: frame 2349, 115,88-139,103: the car that faces the way O and P steer and drives along the roads
 - Figure outline: mask: the game's mask blanks a ring round the body; its pixels above, below, left and right of the body are the outline, 1 pixel, black, one colour for all. NXC option `No figure outlines`, off
+- Figure mask: car frame 0 10,4-17,9 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: car frame 3 14,4-21,9 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: car frame 6 9,9-12,15 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: car frame 7 10,9-12,14 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: car frame 8 19,9-21,14 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: car frame 9 19,9-22,15 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: car frame 10 15,2-21,4 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: car frame 11 18,3-22,5 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: car frame 12 9,3-13,5 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: car frame 13 10,2-16,4 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: car frame 19 10,11-12,13 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: car frame 19 16,4-20,8 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: car frame 19 19,11-21,14 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: van frame 0 7,9-15,11 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: van frame 0 19,8-21,11 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: van frame 1 7,9-15,11 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: van frame 1 19,8-21,11 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: van frame 2 2,8-4,11 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: van frame 2 8,9-16,11 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: van frame 3 2,8-4,11 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: van frame 3 8,9-16,11 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: van frame 4 2,9-8,11 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: van frame 4 13,9-17,11 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: van frame 5 6,9-10,11 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: van frame 5 15,9-21,11 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: van frame 6 6,9-10,11 body: a window or a light; the game's mask blanks every pixel of it
+- Figure mask: van frame 7 13,9-17,11 body: a window or a light; the game's mask blanks every pixel of it
 - Figure colours: by type: each kind has its own pictures
 - Items: the cans are sprites; for the copy their cells (0x95F2 paints them red, on dark paper cyan) get the colour of the cell under them back, so no can leaves a square on the ULA
 - Attribute squares: none left
