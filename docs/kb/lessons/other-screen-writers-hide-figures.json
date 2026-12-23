@@ -8,6 +8,11 @@
    "text": "A message screen printed over the play area wipes figures without the clear routine: find every routine that overwrites the play area (screen writers per frame) and hide sprites there.",
    "quote": "A message screen printed over the play area wipes figures without the clear routine: find every",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/quadrax.md",
+   "text": "The counter-case: the break menu and the message after a loss write screen row 23 only and the original leaves both figures on show. The design hid them there. Read what a menu writes before hiding for it.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
