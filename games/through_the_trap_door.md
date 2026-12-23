@@ -64,14 +64,14 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Smooth redesign: not a scrolling game; steps between two passes are possible later (figures are known by record and place), but the game runs without interrupts, so they would have to be drawn inside a pass.
 - Draws 0xB3EB-0xB3F0, 0xB41F: cells of the new map: figures sprite (shown on Layer 2), scenery stays.
 - Draws 0xD225-0xD229: the new map emptied, erases.
-- Draws 0xD18E: both maps emptied, erases.
+- Draws 0xD18E: maps emptied, erases.
 - Draws 0xD2D0, 0xD2D7-0xD2D8: cells outside the room, stays (bank 7 gets the same colour).
 - Draws 0xD376-0xD382, 0xD3AC-0xD3C4: changed cells to bank 5, stays (0xD366 hooked for the change of picture only); the panel's own calls (0xB8E9) are copied to bank 7.
 - Draws 0xD173: colours run on at 0x8F09, stays (bank 5 shown).
 - Draws 0xD19A-0xD19B: all colours filled, erases.
 - Draws 0xBA62-0xBA75: characters: menu, score line, HOME SWEET HOME, stays (copied to bank 7).
 - Event first start: menu (bank 5), S, 0xD27F, first pass; its figures come in on the game's own screen; Layer 2 from the end of that pass on.
-- Event menu: figures none, 0xD191 at 0xB6F7.
+- Event menu: none, 0xD191 at 0xB6F7.
 - Event room change: figures stay until the next pass is drawn (0xD27F at 0x8893 and 0xD4CB).
 - Event lost life: the game has no lives; the skull row in the panel is the time (0x85A2).
 - Event game over: "YOUR TIME IS UP" (0xB851, row 22): figures stay under it, the game waits for a key (0xBB46); not reached in the recording, forced beside the original (unit_tests).
