@@ -43,7 +43,7 @@ The time until play goes on is the original's (BUILD_WAIT): 94 T more a room, me
   to 192 over the recording), each new row ready before the next frame's beam. The hooks before this one fail it.
 - Negative controls, 11 of 11 caught: the beam not waited for; tile changes, room set-ups, inversion not followed; last room left on; left on after
   leaving play; one cell to the right; a colour not in the sheet; a black pixel coloured; no tile test; R not handed back.
-- Pace: JNext, 600 updates from the start, seeds 1 / 2: +0.30 / +0.74 % (0.997 / 0.993; default +0.81 / +1.05 %). Simulator,
+- Pace: JNext, 600 updates from the start: +0.38 %, worst third 0.993 (the default's worst third 0.993 too). Simulator,
   whole recording: 1,103 T a frame over the original (default 628), 1.6 %: about 0.98. Worst frame 52,621 T, at a room change.
 - With the other options: No figure outlines (built, verified 3,000 frames, both on from the .nxc give the same bytes);
   painted figures (recolour on the option's build changes only the paint and its table).

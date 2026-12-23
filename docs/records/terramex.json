@@ -147,7 +147,7 @@
  "mark": {
   "mark": "beta",
   "version": "1.0",
-  "date": "2026-12-22",
+  "date": "2026-12-23",
   "by": "stage B2",
   "evidence": {
    "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
@@ -161,23 +161,23 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "2c05de3d52f46579f4508cd1940c98f0",
-   "date": "2026-12-22",
+   "build": "cf48d84d1dd6056c5bacd79ca8f9df54",
+   "date": "2026-12-23",
    "na": {
     "taste-calls-as-options": "the original has no see-through effect (notes)"
    },
    "not_judged": {
-    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 507 (build frame 509): 1 open pixel(s) at (151, 94))",
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 507 (build frame 510): 1 open pixel(s) at (151, 94))",
     "player-colour": "4 of 4 figures shown have it (dark white, the default), not confirmed as the player: look",
     "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
    },
    "look_open": {
-    "c": "holes in 1 figure(s) the original never shows in the same place and pose (frame 507 (build frame 509): 1 open pixel(s) at (151, 94))",
+    "c": "holes in 1 figure(s) the original never shows in the same place and pose (frame 507 (build frame 510): 1 open pixel(s) at (151, 94))",
     "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 227, (103, 95): look there)",
     "h": "no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
    },
-   "pace": 0.9884,
-   "b2": "2026-12-22"
+   "pace": 0.9933,
+   "b2": "2026-12-23"
   },
   "history": [
    {
@@ -205,6 +205,23 @@
     },
     "builds": {
      "nooutline": "1b100b210a64cbbd464e69e7dda81eee"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "cf48d84d1dd6056c5bacd79ca8f9df54",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "nooutline": "828a8604268ea2c69c320d36283b72aa",
+     "clean": "98adebfbd2410f09d635eeb593fe1392",
+     "clean_nooutline": "b0a9d0a2076686db8c2edfdda8aa1e21"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
    }
   ]
