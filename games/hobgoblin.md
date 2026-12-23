@@ -20,8 +20,6 @@ Moving figures: yes (preview.png and the player frames: a cyan player, green and
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
-- observed: one frame is 0x8FD9 (CALL 0xA04F wait, 0x93C3, 0x9C51, 0x9411, 0x94EA); the play loop is 0x8F27-0x8F54. About 2.5 frames a frame drawn (6444 calls of 0x9411 in 16229 frames).
-- observed: 0x93C3 writes a list of tile pointers (page 195 map tile, 205 for a zero map cell) from the scrolled map at 0xDBDD + (0x8237) and the buffer at 0xD7FD into 0xDC00-0xDFFB by PUSH; 0x9411 -> 0x942E pops the list and copies each tile (8 pixel pages by INC D, then one attribute page) to the screen with DI and SP moved. No back buffer and no masking: it writes the screen directly.
 - observed: controls are read in the IM 2 handler (0x8080 -> 0x9FFA): rows to 0x8205-0x820C, the method routine at (0x8201), result at 0x8203 (bit 4 fire, 3 right, 2 left, 1 down, 0 up). CAPS SHIFT + SPACE restarts. Menu 0xA0D5: 1 Kempston, 2 cursor, 3 Sinclair, 4 keyboard (Q up, A down, O left, P right, M fire). The snapshot is past that menu, keyboard chosen.
 - observed: start keys tested in the simulator from hobgoblin.z80: M then M then M reaches play (0x9411 runs 80 times from frame 109); a single M does not.
 - settled at A1 (Patch plan): all figures, shots and pick-ups are the nine records; 0x87B3 lists pairs of records that can touch; page 0xCD holds the backdrop's tiles (sky, moon, mountains, cave wall).
@@ -50,7 +48,6 @@ Moving figures: yes (preview.png and the player frames: a cyan player, green and
 - Reads its own picture: no: the whole recording run twice, the second time with patch 1: at every 100th frame all memory from 0x5B00 up was equal but the tile list, the patch's four bytes and one cell in the fade's two colour buffers (0x5CAF, 0x5FAF: a figure's cell copied for fading).
 - Build's own bytes: 0x9CE1-0x9CE6 (patch 1), the tile list 0xDC00-0xDFFB (the figures' entries hold scenery), 0x5B00-0x5DFF and 0x5E00-0x60FF (the fade's copies of the shown colours); R after a fade-out with figures on show: the fade takes a jump more or less for each colour it finds, and it finds scenery where the original has figures. No code of the game reads R.
 - Interrupts: IM 2 at 0x9FFA reads the keys, no sound. CAPS SHIFT with SPACE jumps out of it to 0x8E48 (0xA030): play is left at any place; the fade there takes the sprites off as after a lost life.
-- Nearest finished game: Bounder and City Connection (one hook at the copy, figures from the game's own records). Different here: figures are kept off the screen by a six-byte patch, and nothing has to be put back.
 - Default 1: met: hero, creatures, shots, puffs and pick-ups are sprites, solid; the one plotter has one caller.
 - Default 2: met: backdrop, ground, trees, barrels, windows, torches, pots, orb, texts and panel stay on the ULA.
 - Default 3: met: the records' order as the original stacks its cells; no scenery ever covers a figure.
@@ -136,3 +133,9 @@ Moving figures: yes (preview.png and the player frames: a cyan player, green and
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-23 stage A1 (design: figures kept out of the tile list by a patch, sprites from the nine records at the copy).
 - 2026-12-23 stage B1 (hooks at the copy, the fade-out and GAME OVER; figures read from the nine records).
+
+## Look
+- Look moment 1: build cfe1a630: same place, the bridge right of the big tree; the hero stands on it 4 pixels further left, dark white with a thin black edge; fence, mountains and water show right up to him, where the original has a black box round him.
+- Look moment 2: build cfe1a630: as moment 1; nothing left where he stood before, score line and TIME the same.
+- Look moment 3: build cfe1a630: as moment 1; the fence runs on behind him without a gap.
+- Look moment 4: build cfe1a630: as moment 1; panel, tree and ground the same as the original's.
