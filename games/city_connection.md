@@ -122,6 +122,7 @@ Stage: B2. One hook at the copy; build, engine and verifier are there. Start wit
 - Pace start: 20-60:SPACE; 150-160:SPACE; 200-210:SPACE; 250-260:SPACE; 350-360:ENTER; 450-460:ENTER; 550-560:1
 - Pace keys: P, SPACE, O
 - Pace pass: 0x814D
+- Pace third: quiet 0.8373: drift: updates 0 to 260 take the same frames in both runs (within 4 in 1,020); from update 261 on two different games: the original loses its car at update 340 and counts READY (3 frames an update) while the build still drives (6 to 8), the build loses its own at update 401; READY takes 64 frames in 20 updates in both
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 - Look moment 1: London, the car in a jump: the same picture in both, dark white with its windows and wheels in black and a thin black edge; two red cans without the square round them. One can stands on another road than in the original: the game drops them by R, which a line of time changes
 - Look moment 2: the car is lost: red van and white cat stand where the original has them black, the van in the next of its two pictures; the small white stones of the car are at other places (chosen by R), each whole, none left behind
