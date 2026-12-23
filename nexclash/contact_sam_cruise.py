@@ -25,12 +25,12 @@ GAME = 'contact_sam_cruise'
 T = sitetable.load(GAME)
 S = T.site
 CELL, OBJCELL, FRONT, CELLEND = S('local.cell.entry'), S('local.object.cell'), S('local.front'), S('local.cell.end')
-BGF, BGP, BLUE, SHOT, RND = S('local.bg.front'), S('local.bg.plain'), S('local.blue'), S('local.shot'), S('local.random')
+BGF, BGP, BLUE, SHOT, RND = S('local.bg.front'), S('local.bg.plain'), S('local.blue'), S('local.shot.store'), S('local.random')
 HOPU, HOPD = S('local.hop.up'), S('local.hop.down')
-STEPS = {S('local.scroll.%s' % n): n for n in ('left', 'right', 'up', 'down')}
+STEPS = {S('local.scroll.%s.top' % n): n for n in ('left', 'right', 'up', 'down')}
 VIEWS = {S('local.scroll.%s.view' % n): n for n in ('left', 'right', 'up', 'down')}
 ENDS = {S('local.scroll.%s.end' % n): n for n in ('left', 'right', 'up', 'down')}
-VIEW, CLOTHES, SCRATCH, OBJECTS, TILES, KEPT = (S(n) for n in ('local.view', 'local.clothes', 'local.scratch', 'figure.table',
+VIEW, CLOTHES, SCRATCH, OBJECTS, TILES, KEPT = (S(n) for n in ('local.view', 'local.clothes.worn', 'local.scratch', 'figure.table',
                                                               'local.tiles', 'local.kept.row'))
 TAIL, MAX_TAIL = S('start.tail'), 128           # not-address: the tail's length
 PG, ROMPG, SHPG, DIRPG, L2PG, ARTPG = 24, 25, 26, 27, 32, 38      # not-address: Next pages
@@ -65,9 +65,9 @@ SITES = {BGF: ('local.bg.front', 0, 'CALL', 'h_bg'), BGP: ('local.bg.plain', 0, 
          FRONT: ('local.front', 0, 'JP', 'h_front'), OBJCELL: ('local.object.cell', 0, 'JP', 'h_obj'),
          CELLEND: ('local.cell.end', 0, 'JP', 'h_end'), BLUE: ('local.blue', 0, 'JP', 'h_blue'),
          HOPU: ('local.hop.up', 0, 'CALL', 'h_hopu'), HOPD: ('local.hop.down', 0, 'CALL', 'h_hopd'),
-         SHOT: ('local.shot', 0, 'JP', 'h_shot'), RND + 3: ('local.random', 3, 'JP', 'h_rnd')}
+         SHOT: ('local.shot.store', 0, 'JP', 'h_shot'), RND + 3: ('local.random', 3, 'JP', 'h_rnd')}
 for _a, _n in STEPS.items():
-    SITES[_a] = ('local.scroll.%s' % _n, 0, 'JP', 'h_s%s' % _n[0])
+    SITES[_a] = ('local.scroll.%s.top' % _n, 0, 'JP', 'h_s%s' % _n[0])
 for _a, _n in ENDS.items():
     SITES[_a] = ('local.scroll.%s.end' % _n, 0, 'JP', 'h_s%sc' % _n[0])
 OPCODE = {'JP': 0xC3, 'CALL': 0xCD}

@@ -230,7 +230,7 @@ neg_obj:
         and 15
 .k:     add a,a
         ld l,a
-        ld a,(SITE_LOCAL_CLOTHES)
+        ld a,(SITE_LOCAL_CLOTHES_WORN)
         and 7
         srl a
         ld h,high W

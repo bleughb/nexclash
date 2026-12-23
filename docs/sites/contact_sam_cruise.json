@@ -75,7 +75,7 @@
    "note": "on to the next object"
   },
   {
-   "name": "local.scroll.left",
+   "name": "local.scroll.left.top",
    "addr": "0xE819",
    "bytes": "c50614210158545d1dc5e5cde8e7",
    "mask": "ffffffffffffffffffffffffffff",
@@ -96,7 +96,7 @@
    "note": "JP P to the next cell of the new column; patched: JP to the hook"
   },
   {
-   "name": "local.scroll.right",
+   "name": "local.scroll.right.top",
    "addr": "0xE850",
    "bytes": "c50614211e58545d1cc5e5cde8e7",
    "mask": "ffffffffffffffffffffffffffff",
@@ -117,7 +117,7 @@
    "note": "JP P to the next cell; patched: JP to the hook"
   },
   {
-   "name": "local.scroll.up",
+   "name": "local.scroll.up.top",
    "addr": "0xE887",
    "bytes": "c50613110058212058c5e5d5cde8",
    "mask": "ffffffffffffffffffffffffffff",
@@ -138,7 +138,7 @@
    "note": "JP P to the next cell; patched: JP to the hook"
   },
   {
-   "name": "local.scroll.down",
+   "name": "local.scroll.down.top",
    "addr": "0xE8C2",
    "bytes": "c5061311605a21405ac5e5d5cde8",
    "mask": "ffffffffffffffffffffffffffff",
@@ -180,7 +180,7 @@
    "note": "and down again; patched: CALL to the hook"
   },
   {
-   "name": "local.shot",
+   "name": "local.shot.store",
    "addr": "0x666B",
    "bytes": "1218940000",
    "mask": "ffffffffff",
@@ -235,7 +235,7 @@
    "note": "the view: map column, then map row of the window's first cell"
   },
   {
-   "name": "local.clothes",
+   "name": "local.clothes.worn",
    "kind": "value",
    "value": "0x7FC9",
    "note": "the set of clothes Sam wears, 0-7"
