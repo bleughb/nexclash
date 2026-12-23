@@ -34,7 +34,7 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Routine 0xA7CB: rectangle filler. Evidence: 0xA7FA PUSH HL
 - Routine 0x8117: attribute writer. Evidence: 0x8167 LD (HL),A
 - Routine 0x7F12: character printer. Evidence: 0x7F4A LD (HL),A
-- Chosen: patch.scratch-redirect (render.target.back_buffer true: 0xA561 LD (HL),A; plot.call_target_redirectable true: 0xA0CD CALL 0xA4A9 is the only place that draws a room's node; screen.gameplay_reads_figure_pixels false: the trial below; the plotter gets an empty picture, so its time and the turning of pictures stay the game's); patch.scenery-edge-masks (what stands in front of a figure is cut out of it; here at run time with the game's own plotter); patch.pace-limiter (heavy rooms run slower than three frames a turn in the original: that time is kept). Rejected: patch.preserve-r is a rule kept, not a card (0x7E39, 0x7E46, 0x8B32, 0x8B52, 0x9423, 0x94AC, 0x94B8, 0x9612, 0x9656, 0x9698, 0x96B1, 0x9759, 0x9777, 0x97CE, 0x97F7, 0x880D LD A,R: choices); patch.xor-shadow (0xA55F AND (HL), 0xA560 OR E: mask and picture); optimise.pattern-cache (each figure owns its patterns, at most 40 of 16 x 16 on show).
+- Chosen at A1: patch.scratch-redirect (render.target.back_buffer true: 0xA561 LD (HL),A; plot.call_target_redirectable true: 0xA0CD CALL 0xA4A9 is the only place that draws a room's node; screen.gameplay_reads_figure_pixels false: the trial below; the plotter gets an empty picture, so its time and the turning of pictures stay the game's); patch.scenery-edge-masks (what stands in front of a figure is cut out of it; here at run time with the game's own plotter); patch.pace-limiter (heavy rooms run slower than three frames a turn in the original: that time is kept). Rejected: patch.preserve-r is a rule kept, not a card (0x7E39, 0x7E46, 0x8B32, 0x8B52, 0x9423, 0x94AC, 0x94B8, 0x9612, 0x9656, 0x9698, 0x96B1, 0x9759, 0x9777, 0x97CE, 0x97F7, 0x880D LD A,R: choices); patch.xor-shadow (0xA55F AND (HL), 0xA560 OR E: mask and picture); optimise.pattern-cache (each figure owns its patterns, at most 40 of 16 x 16 on show).
 - As built (B1; the design's hooks 1 and 2 are gone): the pictures of all figures are emptied in the game's memory (0xCF78-0xD02F, 0xD090-0xE65D, 0xE74E-0xE8FB). A zero byte leaves the buffer as it is, so the plotter runs the same instructions and the room comes out without figures, at no time a node; the turning of stored pictures (0xAD34) turns zeros.
 - As built, hook e_box (0xA090, CD 76 A9): the copier runs at 28 MHz; then all four lists are walked. A figure whose node touches the box (the game's own test, 0xA0A0) is made anew: ready 16 x 16 patterns, both ways round, less what the scenery nodes after it cover (1-bit masks in four shifts, made at build time). Lists behind the walls: cut at x 128, or at the box's edge when the box reaches past it, as the original draws. The order of the sprites is the order of the nodes. A figure no longer in a list or in view loses its sprites. The rest of the copier's time is waited out on the video line; time over is a debt.
 - As built, e_irq (0x7ED8): the new sprites are switched together above the picture (or in e_box's wait, lines 193-239). An interrupt inside a hook runs the game's handler at the game's speed; its lines do not count for the hook.
@@ -121,7 +121,11 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - scratch: [none: scratch scripts dropped]
 
 ## Technique use
-- patch.scratch-redirect: source redirected to an empty picture after the game's own turning step
+- patch.scenery-edge-masks: used: masks of the scenery the game draws after a figure, in four shifts, cut its patterns
+- patch.preserve-r: used: R handed back exactly by every hook, with an interrupt inside too
+- patch.display-atomic-switch: used: all new sprites switched in one burst above the picture
+- patch.pace-limiter: used: the copier's own time waited out on the video line, time over kept as a debt
+- patch.scratch-redirect: no help: the pictures emptied in memory do the same with no hook in the plotter
 
 ## Lesson use
 - [none: no shared lesson read beyond the list the survey prints]
