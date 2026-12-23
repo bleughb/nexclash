@@ -63,7 +63,6 @@ Stage: B1 (the build). Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sain
 - Pace keys: Q
 - Pace pass: 0x935D
 - Pace note: the keys begin at frame 40 because the build makes its figure pictures first (0.45 s).
-- Open call 0xD042 -> 0xA840: attributes only, no figure; runs unchanged.
 - Blitter evaluation: CPU: the copy is 3,072 bytes a frame in rows of 24, each byte shifted on the way, which no DMA does; the tiles are 117 blocks of 32 bytes, below the crossover.
 
 ## Pacing measurement
@@ -74,6 +73,7 @@ Stage: B1 (the build). Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sain
 ## Results
 - Verify, 20,000 frames: every hook equal in registers (R included), interrupts, memory and ports; 12,050 views equal pixel by pixel to the original's drawing rules, every pass's last view equal to the original's own back buffer.
 - Made-up cases: 1,500 views (map edges, jumps, 14 figures partly outside), 68 copies begun at every part of the frame (none torn), 12 stops at a box or a stage's end.
+- A second emulator, single frames at low speed: 231 changes of picture, none half old and half new; in the original 32 of 77 changes are caught half copied.
 - Not covered: a message box during a stage (0x8B69, 0x8DF6, 0x9495) is not in the recording, only in the made-up stops.
 
 ## Lessons
