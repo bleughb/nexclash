@@ -1,0 +1,200 @@
+{
+ "name": "strike_force_cobra",
+ "game": "Strike Force Cobra (48K)",
+ "doc": "strike_force_cobra.md",
+ "engine": "strike_force_cobra",
+ "reference": "strike_force_cobra",
+ "inputs": {
+  "snapshot": {
+   "name": "strike_force_cobra.z80",
+   "md5": "ae2cf2759996facce78239347b044951",
+   "path": "strike_force_cobra/strike_force_cobra.z80",
+   "note": "the recording's start: the team-select screen"
+  },
+  "recordings": [
+   {
+    "name": "strike_force_cobra.rzx",
+    "md5": "6e8479594e5aca110ffaf9a9f34cdd87",
+    "path": "strike_force_cobra/strike_force_cobra.rzx",
+    "role": "verify: one whole game played by a person to its end (123199 frames, 285 rooms drawn)"
+   }
+  ]
+ },
+ "modules": [
+  "strike_force_cobra"
+ ],
+ "own_modules": [
+  "strike_force_cobra"
+ ],
+ "data": [
+  "asm/strike_force_cobra_hooks.asm",
+  "docs/profiles/strike_force_cobra.json",
+  "docs/sites/strike_force_cobra.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "strike_force_cobra.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 9,
+  "note": "auto: the build run in step with the original on its port reads; after every pass all registers (R too), all memory, the whole screen and every figure pixel of Layer 2; every graphic both ways round at five places, the copy against the beam, the melt, 7 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "strike_force_cobra.nex",
+   "md5": "ca62d91c9b9a85dea78bd716a1260acd"
+  },
+  "sprites": {
+   "file": "strike_force_cobra_sprites.nex",
+   "md5": "f264a7256f4f0966711718c6c0a67760"
+  },
+  "nooutline": {
+   "file": "strike_force_cobra_sprites_nooutline.nex",
+   "md5": "f70eb566796951bb1238bea128b7c8d1"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Strike Force Cobra (48K)",
+  "engine_col": "strike_force_cobra (strike_force_cobra.md)",
+  "build": "strike_force_cobra_sprites.nex (soldiers, robots, guns and shots in colour on Layer 2)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:strike_force_cobra"
+ ],
+ "techniques": [
+  {
+   "application": "strike_force_cobra.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "clear, plot and copy run at 28 MHz and are padded to the original's time; the game has no frame wait",
+   "phases": []
+  },
+  {
+   "application": "strike_force_cobra.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "each picture row of the game's copy is followed by the same row of Layer 2: at most one line shows half a change",
+   "phases": []
+  },
+  {
+   "application": "strike_force_cobra.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "strike_force_cobra.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook gives R back as the original leaves it; the row hook of the copy too",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/strike_force_cobra.md#results"
+   ],
+   "coverage": "4,700 calls of the original's clear, plot and copy, with and without memory contention",
+   "result": "no frame wait: each hook pads to the original's time, a pass keeps 0.999 of it in the simulator"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/strike_force_cobra.md#results"
+   ],
+   "coverage": "the recording, every pass",
+   "result": "nothing of the game's memory, registers or screen differs"
+  },
+  "decision": "a second, 8-bit composed buffer that follows the game's own",
+  "next_experiment": "hardware: figures whole in every room, exit 0"
+ },
+ "built_from": {
+  "sources": "4a006f031ceb622f",
+  "outputs": {
+   "sprites": "f264a7256f4f0966711718c6c0a67760",
+   "nooutline": "f70eb566796951bb1238bea128b7c8d1"
+  }
+ },
+ "results": [
+  {
+   "application": "strike_force_cobra.commit",
+   "check": "registers, memory, screen and every figure pixel of Layer 2 against the original after every pass",
+   "scope": "the recording",
+   "evidence": "games/strike_force_cobra.md#results",
+   "status": "pass",
+   "build": "f264a725"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "f264a7256f4f0966711718c6c0a67760",
+   "date": "2026-12-23",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "sprite-colours-fixed": "look item f: figure colours between the moments (no sprite figure was followed)",
+    "player-colour": "4 of 4 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "figure colours between the moments (no sprite figure was followed)",
+    "h": "no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 1.0028,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "f264a7256f4f0966711718c6c0a67760",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "f70eb566796951bb1238bea128b7c8d1"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

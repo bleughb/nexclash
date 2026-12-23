@@ -2,6 +2,7 @@
  "id": "lesson.caller-return-address-identifies-figure",
  "kind": "method",
  "claim": "When one plotter draws several kinds of figure, identify the figure from the caller's return address on the stack or a register the caller set up, with no hook state.",
+ "limit": "The class only. Which figure of the class it is needs the game's own record of it (often a pointer the caller has pushed), never which figure's box the draw touches: two that touch get mixed and a sprite stays behind.",
  "evidence": [
   {
    "game": "games/chuckie_egg.md",
@@ -14,6 +15,12 @@
    "text": "three plotter families turned out to be one wrapper (0x9494) plus one queue flush (0xAF1F); hooking the shared sink covers every caller, and the return address at the wrapper told player, object and BA7D figures apart (180,056 plots). Read callers by return address, not by the plotter alone.",
    "quote": "three plotter families turned out to be one wrapper (0x9494) plus one queue flush (0xAF1F); hooking the",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/pogo.md",
+   "text": "One XOR plotter, 17 return sites, 4 classes. Inside a class beta 1 took the figure whose box the draw touched: when two enemies met, sprites stayed on screen (owner, real Next; 39097 of 157306 draws left too many figures). The record pointer the caller pushed fixed it.",
+   "quote": "gave a draw to the first layer of its class whose box it touched",
+   "shown_on": "hardware"
   }
  ],
  "level": "observed",

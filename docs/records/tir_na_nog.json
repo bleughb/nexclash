@@ -1,0 +1,209 @@
+{
+ "name": "tir_na_nog",
+ "game": "Tir Na Nog (48K)",
+ "doc": "tir_na_nog.md",
+ "engine": "tir_na_nog",
+ "reference": "tir_na_nog",
+ "inputs": {
+  "snapshot": {
+   "name": "tir_na_nog.z80",
+   "md5": "a8252a8fda222fbde023ec3ea07b2396",
+   "path": "tir_na_nog/tir_na_nog.z80",
+   "note": "the file to process: at the options menu"
+  },
+  "recordings": [
+   {
+    "name": "rec.rzx",
+    "md5": "c8e1116f8b79e0ac7b0b8ea54fb0cf27",
+    "path": "tir_na_nog/rec.rzx",
+    "role": "verify: a person's play, 313442 frames"
+   }
+  ]
+ },
+ "modules": [
+  "tir_na_nog"
+ ],
+ "own_modules": [
+  "tir_na_nog"
+ ],
+ "data": [
+  "asm/tir_na_nog_hooks.asm",
+  "docs/profiles/tir_na_nog.json",
+  "docs/sites/tir_na_nog.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "rec.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 80,
+  "note": "auto: every plot, copy, new list and menu of the recording: registers with R, RAM, the listed and shown sprites against the original's own drawing and the build's own rule, the line each copy starts on; every picture of the table, both facings, cut at the edges, as unit cases; save and restore; 21 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "tir_na_nog.nex",
+   "md5": "b447e7e23026d668a800d3d1decb6857"
+  },
+  "sprites": {
+   "file": "tir_na_nog_sprites.nex",
+   "md5": "269c8c7b5bffc76149bb1bd37ac978bb"
+  },
+  "nooutline": {
+   "file": "tir_na_nog_nooutline.nex",
+   "md5": "d402b2fa5800c185c3c37b2c1b751f8e"
+  },
+  "seethrough": {
+   "file": "tir_na_nog_seethrough.nex",
+   "md5": "a4ea28a43cb643c911dddb92726b3f77"
+  },
+  "joystick": {
+   "file": "tir_na_nog_joystick.nex",
+   "md5": "3565b7bfdf46a3cd10eaeffc36056b5b"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Tir Na Nog (48K)",
+  "engine_col": "tir_na_nog (tir_na_nog.md)",
+  "build": "tir_na_nog_sprites.nex (the player, the Sidhe and the objects as sprites over the game's own land)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:tir_na_nog"
+ ],
+ "techniques": [
+  {
+   "application": "tir_na_nog.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "the sprites change just before the window copy, which runs at 28 MHz while the beam is outside the window; patterns go to the half that is not on show",
+   "phases": []
+  },
+  {
+   "application": "tir_na_nog.isr",
+   "id": "patch.isr-deferral",
+   "revision": 3,
+   "target": "an interrupt inside a hook is noted by the page's own handler and run at the hook's end",
+   "phases": []
+  },
+  {
+   "application": "tir_na_nog.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks and the copy, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "tir_na_nog.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook gives R back as the original's instructions would leave it",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/tir_na_nog.md"
+   ],
+   "coverage": "73852 passes of the recording: the wait is 4 frames, a pass is never late but after a new view",
+   "result": "the hooks fit the free time; the copy's time is kept to the raster line"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/tir_na_nog.md"
+   ],
+   "coverage": "every reader of the back buffer over 60,000 frames; the plotters without a trace over 100,000",
+   "result": "no game logic reads figure pixels"
+  },
+  "decision": "sprites over the game's own land, the figure stores off",
+  "next_experiment": "hardware: walk, turn, a door, the Sidhe; no cut picture"
+ },
+ "built_from": {
+  "sources": "91f05a7a4ec56ba1",
+  "outputs": {
+   "sprites": "269c8c7b5bffc76149bb1bd37ac978bb",
+   "nooutline": "d402b2fa5800c185c3c37b2c1b751f8e",
+   "seethrough": "a4ea28a43cb643c911dddb92726b3f77",
+   "joystick": "3565b7bfdf46a3cd10eaeffc36056b5b"
+  }
+ },
+ "results": [
+  {
+   "application": "tir_na_nog.commit",
+   "check": "the sprites on show against the figures listed at every window copy, and the line the copy starts on",
+   "scope": "the recording",
+   "evidence": "games/tir_na_nog.md#results",
+   "status": "pass",
+   "build": "269c8c7b"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "269c8c7b5bffc76149bb1bd37ac978bb",
+   "date": "2026-12-23",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 60, (115, 83): look there)",
+    "player-colour": "14 of 14 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"the scrolling land, the hills, sky, birds, compass, names and carried items stay on the ULA, drawn by the game\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 60, (115, 83): look there)",
+    "g": "items the notes keep on the ULA (\"the scrolling land, the hills, sky, birds, compass, names and carried items stay on the ULA, drawn by the game\"), where they h"
+   },
+   "pace": 0.9993,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "269c8c7b5bffc76149bb1bd37ac978bb",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "d402b2fa5800c185c3c37b2c1b751f8e",
+     "seethrough": "a4ea28a43cb643c911dddb92726b3f77",
+     "joystick": "3565b7bfdf46a3cd10eaeffc36056b5b"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

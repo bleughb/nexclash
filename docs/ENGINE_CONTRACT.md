@@ -65,14 +65,15 @@ hlib_commit. unit_tests: `hooklib.every_site`, `hide_cases`. Record: `hooklib.FI
 See ENGINE_TEMPLATES.
 
 ## Verify loop (the part every engine repeats; adapt chuckie.verify with tools/templates/verify_contract.py)
-At each RZX hook site, copy state, run original and patched code to return (`simpool.machine`),
+At each RZX hook site run original and patched code from a copy to return (`simpool.machine`),
 compare CMP, memory and sprite pixels; keep 5 failures per key. Count site writes and jumps into
 INTERIORS (1-byte first instruction: count the next bytes against the site's own count, SEQUELS). Z80N in hooks: verifiers use `z80n.install(sim, nextreg)`.
+Fail if a hook changes the alternate ROM: that write is lost
 A hook wrapping a routine meets the original at its CALLER return; skip nested sites until then (`span`).
 New games (order >= 440): `visiblecheck.report(checks, method, checked, figure, original)` - screen colour cells; no report, no verified stamp.
-Return shortcut (Nemesis): push a trampoline, run the original; verify the full patched path
-for the first N calls, then the trampoline from the original RET state.
-`simpool.machine`: one simulator per slot; name concurrent ones apart.
+Shortcut (Nemesis): push a trampoline, run the original; the full patched path
+for the first N calls, then only the trampoline.
+`simpool.machine`: one simulator a slot, named.
 
 ## Record (docs/records/<record>.json)
 Fields: nexclash/records.py; new-engine feasibility: docs/LEARNING.md 6. `records deps <record>` lists its dependencies.

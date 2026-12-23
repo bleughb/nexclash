@@ -8,6 +8,11 @@
    "game": "notes",
    "text": "Trials 2026-12: three runs passed B2 with approved defaults unmet (hide hooks owed, only one figure a sprite, callers not disposed) and said so only in RESUME notes.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/strike_force_cobra.md",
+   "text": "The design switched Layer 2 off at the end of a game; the original keeps its figures there and shifts them to pieces for eight rounds of some 24 frames each. The hide place went, Layer 2 melts row by row with the screen.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

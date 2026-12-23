@@ -8,6 +8,12 @@
    "game": "notes",
    "text": "Trial 2026-12: a 128K survey left game_reads_r unknown while the recording executed LD A,R 224 times.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/pogo.md",
+   "text": "B2 2026-12-22: the survey said game_reads_r false and the whole recording ran no LD A,R, yet the divergence check failed on R at the hook returns; every hook now keeps R (entry R + the replayed rows' M1s read either side + a constant from the verifier's add N).",
+   "quote": "R is kept only because the divergence check compares it",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

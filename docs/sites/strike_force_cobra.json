@@ -1,0 +1,155 @@
+{
+ "game": "strike_force_cobra",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "start.entry",
+   "addr": "0x61A8",
+   "bytes": "31fe5bf321055b",
+   "mask": "ffffffffffffff",
+   "note": "the entry code: LD SP / DI / LD HL (the operand byte before it differs between dumps)"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0x65A7",
+   "bytes": "3a00decda766c0",
+   "mask": "ffffffffffffff",
+   "note": "the one plotter: LD A,(graphic) / CALL clip / RET NZ"
+  },
+  {
+   "name": "local.plotter",
+   "addr": "0x65AE",
+   "bytes": "083ae0de",
+   "mask": "ffffffff",
+   "note": "just after the clip: EX AF,AF' / LD A,(top row); patched: JP to the hook"
+  },
+  {
+   "name": "local.clear",
+   "addr": "0xF7DB",
+   "bytes": "cd8ef93ad2de",
+   "mask": "ffffffffffff",
+   "note": "rectangle A of the list set to 0 in the buffer: CALL local.rect.get; patched: JP to the hook"
+  },
+  {
+   "name": "local.copy",
+   "addr": "0xF844",
+   "bytes": "cd8ef93ad2de",
+   "mask": "ffffffffffff",
+   "note": "rectangle A copied from the buffer to the screen; patched: JP to the hook"
+  },
+  {
+   "name": "local.rowend",
+   "addr": "0xF8F3",
+   "bytes": "ddf9243e07a4280969",
+   "mask": "ffffffffffffffffff",
+   "note": "the end of a row of the copy: LD SP,IX / INC H / LD A,7 / AND H; patched: JP to the row hook"
+  },
+  {
+   "name": "local.rect.get",
+   "addr": "0xF98E",
+   "bytes": "87878706004f2ad0",
+   "mask": "ffffffffffffffff",
+   "note": "A * 8 into the rectangle list, the record to the working variables"
+  },
+  {
+   "name": "local.wall.address",
+   "addr": "0x8D25",
+   "bytes": "cd24f7e5dde1",
+   "mask": "ffffffffffff",
+   "note": "the wall painter, clip done: CALL local.attr.address; patched: JP to the hook"
+  },
+  {
+   "name": "local.attr.address",
+   "addr": "0xF724",
+   "bytes": "c36ef7c36ef7",
+   "mask": "ffffffffffff",
+   "note": "attribute address of the working variables"
+  },
+  {
+   "name": "local.melt",
+   "addr": "0xB480",
+   "bytes": "21004001000ccb3e2ccb26230b78b120f5",
+   "mask": "ffffffffffffffffffffffffffffffffff",
+   "note": "the end of a game: one of eight rounds that shift the screen's bytes; patched: JP to the hook"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0xB448",
+   "bytes": "cdb2b4cd",
+   "mask": "ffffffff",
+   "note": "the pass: CALL compose and copy"
+  },
+  {
+   "name": "local.soldiers",
+   "addr": "0x925B",
+   "bytes": "64009e00d8001001",
+   "mask": "ffffffffffffffff",
+   "note": "graphics table of the soldiers: word offsets",
+   "kind": "data"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0x9D89",
+   "bytes": "9e009e00cb003801",
+   "mask": "ffffffffffffffff",
+   "note": "graphics table of everything else: word offsets",
+   "kind": "data"
+  },
+  {
+   "name": "local.graphic",
+   "kind": "value",
+   "value": "0xDE00",
+   "note": "graphic number to plot"
+  },
+  {
+   "name": "local.mirror",
+   "kind": "value",
+   "value": "0xDE02",
+   "note": "bit 7: mirrored"
+  },
+  {
+   "name": "local.table",
+   "kind": "value",
+   "value": "0xDECE",
+   "note": "word: the graphics table in use"
+  },
+  {
+   "name": "local.rects",
+   "kind": "value",
+   "value": "0xDED0",
+   "note": "word: the list of rectangles, 8 bytes each: x0, y0, x1, y1"
+  },
+  {
+   "name": "local.x",
+   "kind": "value",
+   "value": "0xDED2",
+   "note": "word: left column of the plot"
+  },
+  {
+   "name": "local.y",
+   "kind": "value",
+   "value": "0xDED4",
+   "note": "word: its top row, counted from the bottom of the screen"
+  },
+  {
+   "name": "local.top",
+   "kind": "value",
+   "value": "0xDEE0",
+   "note": "the top row of the screen (191)"
+  },
+  {
+   "name": "local.tiles",
+   "kind": "value",
+   "value": "0x8D39",
+   "note": "the operand of LD A,n: the wall's tiles from top to bottom"
+  },
+  {
+   "name": "local.redraw",
+   "kind": "value",
+   "value": "0xDEBF",
+   "note": "not 0: the whole room is drawn anew"
+  }
+ ]
+}

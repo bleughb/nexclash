@@ -1,0 +1,230 @@
+{
+ "game": "tir_na_nog",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.copy.pass",
+   "addr": "0xF507",
+   "bytes": "cd29f4cd2d7b",
+   "note": "main loop, once a pass: CALL the window copier, then CALL the erase. Patched: CALL the show hook (sprites of the figures this copy shows, then the copier)"
+  },
+  {
+   "name": "local.copy.newview",
+   "addr": "0x652F",
+   "bytes": "cd85dffbc9",
+   "note": "end of a redraw (new view after a turn, a door, a capture): CALL the copier through 0xDF85, EI, RET; the player and the others are already drawn (0x63DA / 0x63E2). Patched: CALL the show hook"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xF429",
+   "bytes": "f31100482109f606003e08",
+   "note": "the window copier: DI, LD DE,0x4800, LD HL,0xF609, LD B,0, LD A,8 ... EI, RET"
+  },
+  {
+   "name": "local.sky.call",
+   "addr": "0xF50D",
+   "bytes": "cd127bcd335e",
+   "note": "main loop, after the erase: CALL the sky and birds, then CALL the game step. Patched: CALL the new-list hook"
+  },
+  {
+   "name": "local.sky.entry",
+   "addr": "0x7B12",
+   "bytes": "c3df7bc3447c",
+   "note": "jump table: JP the sky and birds"
+  },
+  {
+   "name": "local.fill.call",
+   "addr": "0x6399",
+   "bytes": "cdae62ed5bbddf",
+   "note": "start of a redraw: CALL the routine that empties the buffer. Patched: CALL the new-list hook for a redraw"
+  },
+  {
+   "name": "local.fill.entry",
+   "addr": "0x62AE",
+   "bytes": "2108f61109f6017f083600",
+   "note": "empties the buffer 0xF608-0xFE87"
+  },
+  {
+   "name": "local.menu.clear",
+   "addr": "0x8ECF",
+   "bytes": "edb0fd360e07",
+   "note": "options menu (start, key 6, game over): the LDIR that clears the whole screen from 0x4000 (BC 0x1AFF), then LD (IY+14),7. Patched: JP the menu hook, which clears past the window, takes the sprites off, clears the rest and does the load"
+  },
+  {
+   "name": "local.menu.next",
+   "addr": "0x8ED5",
+   "bytes": "afd3fecdff6c",
+   "note": "where the menu hook goes on: XOR A, OUT (0xFE),A"
+  },
+  {
+   "name": "local.save.header",
+   "addr": "0x8F75",
+   "bytes": "cdc68fd4e68f",
+   "note": "save game, the header: CALL 0x8FC6 (CALL the ROM SA-BYTES past its entry, then on at 0x8FD7). Patched: CALL the save hook, which puts the game's own bytes back at every site for the tape"
+  },
+  {
+   "name": "local.save.body",
+   "addr": "0x8F8A",
+   "bytes": "cdc68fd4e68f",
+   "note": "save game, 0x5E24-0xF535 (the code and the pictures too): CALL 0x8FC6 (CALL the ROM SA-BYTES past its entry, then on at 0x8FD7). Patched: CALL the save hook, which puts the game's own bytes back at every site for the tape"
+  },
+  {
+   "name": "local.save.after",
+   "addr": "0x8FD7",
+   "bytes": "f5afd3fefb",
+   "note": "after the ROM routine: PUSH AF, border black, EI, BREAK test; the save hook goes on here"
+  },
+  {
+   "name": "local.load.rom",
+   "addr": "0x8FD4",
+   "bytes": "cd6205f5af",
+   "note": "restore game: CALL the ROM LD-BYTES past its entry, over 0x5E24-0xF535. Patched: CALL the load hook, which patches the sites again"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0x7FAA",
+   "bytes": "32bfdfcd365e",
+   "note": "the player plotter: LD (0xDFBF),A, the objects (0x5E36), the Sidhe (0x859A), then the player. Hooked at local.player.draw, which both its entries reach"
+  },
+  {
+   "name": "local.object.entry",
+   "addr": "0x85E4",
+   "bytes": "dde5dd6e0b260029",
+   "note": "the shared plotter: PUSH IX, LD L,(IX+11), LD H,0, ADD HL,HL. Hooked at local.object.draw, which every caller reaches"
+  },
+  {
+   "name": "local.player.draw",
+   "addr": "0x80AF",
+   "bytes": "dd2a3090ed4b3290",
+   "note": "player plotter: LD IX,(0x9030), LD BC,(0x9032) before the mask-then-graphic loop. Patched: JP the player hook, which does the LD IX"
+  },
+  {
+   "name": "local.player.loop",
+   "addr": "0x80B3",
+   "bytes": "ed4b3290c5e51a2fa6",
+   "note": "where the player hook goes on: LD BC,(0x9032) and the loop up to its store"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0x80BF",
+   "bytes": "772313dd23",
+   "note": "player loop store LD (HL),A. Patched: NOP"
+  },
+  {
+   "name": "local.object.draw",
+   "addr": "0x8716",
+   "bytes": "cb43c245873a3290",
+   "note": "shared plotter: BIT 0,E, JP NZ the shifted loop, LD A,(0x9032). Patched: JP the figure hook, which repeats the test"
+  },
+  {
+   "name": "local.object.aligned",
+   "addr": "0x871B",
+   "bytes": "3a3290171717e6f8",
+   "note": "shared plotter, the loop for even half cells"
+  },
+  {
+   "name": "local.object.shifted",
+   "addr": "0x8745",
+   "bytes": "3a3290171717e6f8",
+   "note": "shared plotter, the loop for odd half cells"
+  },
+  {
+   "name": "local.object.store0",
+   "addr": "0x872E",
+   "bytes": "77231310f9",
+   "note": "shared plotter store LD (HL),A. Patched: NOP"
+  },
+  {
+   "name": "local.object.store1",
+   "addr": "0x876B",
+   "bytes": "1279ed6f",
+   "note": "shared plotter store LD (DE),A, shifted. Patched: NOP"
+  },
+  {
+   "name": "local.object.store2",
+   "addr": "0x8785",
+   "bytes": "12d1212200",
+   "note": "shared plotter store LD (DE),A, the last half cell. Patched: NOP"
+  },
+  {
+   "name": "gfx.table",
+   "kind": "value",
+   "value": "0x9034",
+   "note": "frame table, 4 bytes a frame: offset from gfx.data, height in cells, width in bytes; bit 7 of the last: which way the picture faces now"
+  },
+  {
+   "name": "local.gfx.data",
+   "kind": "value",
+   "value": "0x9436",
+   "note": "the pictures, row by row"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xF609",
+   "note": "back buffer line 0, column 0 (screen y 64, x 0); 34 bytes a line, 64 lines"
+  },
+  {
+   "name": "local.player.frame",
+   "kind": "value",
+   "value": "0xDFBF",
+   "note": "player frame drawn (0: none), 1-20"
+  },
+  {
+   "name": "local.player.graphic",
+   "kind": "value",
+   "value": "0x9030",
+   "note": "the player picture address, a word, at local.player.draw"
+  },
+  {
+   "name": "local.player.masktable",
+   "kind": "value",
+   "value": "0x7F87",
+   "note": "player frame -> mask frame"
+  },
+  {
+   "name": "local.player.cloakop",
+   "kind": "value",
+   "value": "0x80BC",
+   "note": "the word the plotter plants in its own loop: 0 = the graphic is not drawn, only the cleared shape"
+  },
+  {
+   "name": "local.player.save",
+   "kind": "value",
+   "value": "0x5B00",
+   "note": "save-under of the player (the printer buffer), 240 bytes"
+  },
+  {
+   "name": "local.object.save",
+   "kind": "value",
+   "value": "0xF536",
+   "note": "save-under of the Sidhe: pointer, size, bytes up to buffer.base"
+  },
+  {
+   "name": "local.plot.size",
+   "kind": "value",
+   "value": "0x85E1",
+   "note": "shared plotter: bytes a line of the picture, a word"
+  },
+  {
+   "name": "local.plot.clip",
+   "kind": "value",
+   "value": "0x85E3",
+   "note": "shared plotter: 1 cut at the left edge, 2 at the right"
+  },
+  {
+   "name": "local.rom.save",
+   "kind": "value",
+   "value": "0x04C6",
+   "note": "48K ROM: SA-BYTES past its two entry instructions"
+  },
+  {
+   "name": "local.rom.load",
+   "kind": "value",
+   "value": "0x0562",
+   "note": "48K ROM: LD-BYTES past its entry"
+  }
+ ]
+}
