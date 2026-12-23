@@ -26,6 +26,11 @@
    "text": "The other way round when the buffer holds no figures any more: the copy moves scenery only, so commit BEFORE it. It starts in the bottom border and ends about screen line 50: sprites committed after it would tear there, and the look read them one pass late (a false depth fault).",
    "quote": "so the sprites now change before the copy, in the bottom border",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/contact_sam_cruise.md",
+   "text": "2026-12-23: a scroll by copying the screen over itself: rows moved at 28 MHz and the Layer 2 scroll written in the lower border, then the game's own loop draws the new column before the beam is back: one whole change a step; the original is torn 2-3 frames.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

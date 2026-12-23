@@ -22,13 +22,13 @@
 ; kept: the game never reads it (the survey's exec.game_reads_r, over the whole recording).
 
         DEVICE ZXSPECTRUMNEXT
-ORGP    EQU 0x2000              ; not-address: slot 1
+ORGP    EQU 0x2000              ; not-address: the MMU slot 1 window
 PG3     EQU 11                  ; not-address: the game's own page at slot 3
 ROMPG   EQU 25                  ; not-address: Next pages: the ROM's 0x2000-0x3FFF
 SHPG    EQU 26                  ; not-address: the copy of the screen
 DIRPG   EQU 27                  ; not-address: 27-30: where the coloured cell of a picture's cell is, per set of clothes
 L2PG    EQU 32                  ; not-address: 32-37: the Layer 2 screen
-W       EQU 0x6000              ; not-address: slot 3
+W       EQU 0x6000              ; not-address: the MMU slot 3 window
 TRANS   EQU 0xE3                ; not-address: Layer 2's transparent colour
 NOCOL   EQU 0x55                ; not-address: a colour no figure has
 BLACK   EQU 0x00
@@ -77,6 +77,8 @@ stk:
 CR_BASE EQU 20                  ; a cell without figures
 CR_OBJ  EQU 14                  ; an object's cell
 CR_TURN EQU 39                  ; ... turned round
+CR_FRONT0 EQU 28                ; the scenery in front, no figure behind it
+CR_FRONT1 EQU 6                 ; ... with one
 CR_L2   EQU 17                  ; a write to Layer 2 costs
         ENDIF
 
@@ -356,6 +358,7 @@ n = n + 1
         EDUP
         ld a,(v_any)
         or a
+        ld bc,CR_FRONT0
 neg_front:
         jp z,fr_x
         ld de,v_stage
@@ -371,7 +374,11 @@ neg_front:
         DUP 4
         STAGELINE
         EDUP
-fr_x:   CALLER v_spd
+        ld bc,CR_FRONT1
+fr_x:   ld hl,(v_cr)
+        add hl,bc
+        ld (v_cr),hl
+        CALLER v_spd
         jp SITE_LOCAL_FRONT + 0x2B      ; not-address: past the game's own loop
 
 ; ---- the cell is done (DE = its screen address): out come the game's own registers, A = the scratch's last byte, B = 0,
@@ -530,7 +537,7 @@ h_rnd:  ld (v_a),a
         push de
         HLIB_SPEED_IN_ABC v_spd2
         ld a,h
-        cp 0x20                 ; not-address: slot 1
+        cp 0x20                 ; not-address: the MMU slot 1 window
         jr c,rn_l
         cp high HW_SCREEN
         jr nc,rn_s
@@ -659,15 +666,15 @@ stepwait:
 ; (measured on the original at four places of the recording)
         IFNDEF T_LEFT
 T_LEFT  EQU 227000
-T_RIGHT EQU 231000
-T_UP    EQU 297600
+T_RIGHT EQU 229500
+T_UP    EQU 295500
 T_DOWN  EQU 289600
-T_HOP   EQU 150000
+T_HOP   EQU 132600
 C_LEFT  EQU 261400
-C_RIGHT EQU 265600
-C_UP    EQU 332500
+C_RIGHT EQU 264000
+C_UP    EQU 330500
 C_DOWN  EQU 325800
-C_HOP   EQU 180000
+C_HOP   EQU 167000
         ENDIF
 tsteps: dw T_LEFT / 14,T_RIGHT / 14,T_UP / 14,T_DOWN / 14,T_HOP / 14,T_HOP / 14
         dw C_LEFT / 14,C_RIGHT / 14,C_UP / 14,C_DOWN / 14,C_HOP / 14,C_HOP / 14
@@ -918,6 +925,7 @@ probe:  ld de,0
 ; last row shows no figure while the picture is up (the ring's next row is not on show)
 h_hopu: ld (v_sp),sp
         ld sp,stk
+        push bc
         HLIB_SPEED_IN_ABC v_spd2
         ld a,4
         ld (v_dir),a
@@ -936,11 +944,13 @@ h_hopu: ld (v_sp),sp
         call clip
         call rowsup
         call stepwait
-        ld hl,HW_ATTR + 0x280
+        ld hl,HW_ATTR + 0x260   ; out: what the game's loop leaves, by its last instructions
         ld de,HW_ATTR + 0x260
+        ld bc,32                ; not-address: a row
         jr hopx
 h_hopd: ld (v_sp),sp
         ld sp,stk
+        push bc
         HLIB_SPEED_IN_ABC v_spd2
         ld a,5
         ld (v_dir),a
@@ -952,10 +962,14 @@ h_hopd: ld (v_sp),sp
         call clip
         call rowsdown
         call stepwait
-        ld hl,HW_ATTR - 1
-        ld de,HW_ATTR + 31
-hopx:   ld bc,32                ; not-address: what the game's loop leaves
-        xor a
+        ld hl,HW_ATTR
+        ld de,HW_ATTR
+        ld bc,-32               ; not-address: a row
+hopx:   ld a,1
+        dec a
+        add hl,bc
+        pop bc
+        ld b,0
         ld sp,(v_sp)
         ret
 clip:   nextreg 0x1C,1          ; the window's Layer 2 clip: lines 0 to A
@@ -974,7 +988,21 @@ h_blue: ld (v_sp),sp
         push de
         HLIB_SPEED_IN_ABC v_spd2
         call hlib_pace_open
-        ld bc,HW_PORT_LAYER2
+        ld de,0
+.w:     push de                 ; not while the beam draws the window: half of it blue for a frame
+        call hlib_line
+        pop de
+        ld a,h
+        or a
+        jr nz,.b
+        ld a,l
+        cp WINEND
+        jr nc,.b
+        inc de
+        ld a,d
+        or e
+        jr nz,.w                ; no line counter: go on
+.b:     ld bc,HW_PORT_LAYER2
         xor a
         out (c),a
         ld hl,HW_ATTR
@@ -1012,7 +1040,7 @@ bl_n:   inc c
         ld bc,HW_PORT_LAYER2
         ld a,2
         out (c),a
-        ld hl,23400 / 14        ; 640 rounds of 36 T, 1/16 lines
+        ld hl,23200 / 14        ; not-address: 640 rounds of 36 T, 1/16 lines
         ld a,(v_spd2)
         call hlib_pace_wait
         CALLER v_spd2

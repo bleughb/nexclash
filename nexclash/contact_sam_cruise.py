@@ -39,8 +39,8 @@ SLOT3 = 0x6000                                  # not-address: where a borrowed 
 ROWS, COLS, RING = 20, 32, 24
 PAGE = hwaddr.BANK_SIZE // 2
 TRANS, BLACK, DARK_WHITE = 0xE3, 0x00, 0xB6     # not-address: Layer 2 colours
-BLUE_, RED, MAGENTA, GREEN, CYAN, YELLOW = 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4          # not-address: colours, not bright
-B_MAGENTA, B_CYAN, B_YELLOW = 0xE7, 0x1F, 0xFC                                         # not-address: bright ones
+BLUE_, RED, MAGENTA, GREEN, CYAN, YELLOW = 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4          # not-address: Layer 2 colours, not bright
+B_MAGENTA, B_CYAN, B_YELLOW = 0xE7, 0x1F, 0xFC                                         # not-address: Layer 2 colours, bright
 # a picture's colours: (its black, its white). The people in light clothes keep their black lines, the ones in dark clothes
 # have the dark area in their colour. By picture // 8, then the single pictures.
 KINDS = {0: ('Sam', BLACK, DARK_WHITE), 1: ('Sam', BLACK, DARK_WHITE), 2: ('policeman', BLUE_, DARK_WHITE),
@@ -49,6 +49,8 @@ KINDS = {0: ('Sam', BLACK, DARK_WHITE), 1: ('Sam', BLACK, DARK_WHITE), 2: ('poli
          9: ('woman with long hair', BLACK, RED), 10: ('woman with a hat', BLACK, B_CYAN),
          11: ('woman with a tall hat', BLACK, B_MAGENTA), 12: ('woman in a skirt', RED, DARK_WHITE),
          13: ('man in a suit', MAGENTA, DARK_WHITE), 14: ('man in overalls', GREEN, DARK_WHITE), 15: ('bird', BLACK, DARK_WHITE)}
+COLOUR_NAMES = {DARK_WHITE: 'dark white', BLUE_: 'blue', RED: 'red', MAGENTA: 'magenta', GREEN: 'green', CYAN: 'cyan',
+                YELLOW: 'yellow', B_MAGENTA: 'bright magenta', B_CYAN: 'bright cyan', B_YELLOW: 'bright yellow'}
 GROWER = 0x36                                   # not-address: the man who climbs out of the ground
 SINGLE = {GROWER: ('man from the ground', BLACK, B_YELLOW), 0x3E: ('rolling thing', BLACK, DARK_WHITE),
           0x46: ('rolling thing', BLACK, DARK_WHITE), 0x75: ('cat', BLACK, DARK_WHITE), 0x76: ('cat', BLACK, DARK_WHITE),
@@ -69,8 +71,8 @@ for _a, _n in STEPS.items():
 for _a, _n in ENDS.items():
     SITES[_a] = ('local.scroll.%s.end' % _n, 0, 'JP', 'h_s%sc' % _n[0])
 OPCODE = {'JP': 0xC3, 'CALL': 0xCD}
-COLOURS_FILE = 'docs/profiles/%s_colours.json' % GAME
-RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS_FILE, 'clear': False,
+COLOURS = 'docs/profiles/%s_colours.json' % GAME
+RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
             'note': 'Key picture:clothes:cell:line (picture 0-127 as the game numbers it; clothes 0-7, Sam\'s; cell = column x '
                     'height + row): [the line\'s ink and mask bytes, its 8 colours RRRGGGBB; null = the figure\'s own colour]'}
 scenery_map = scenerypaint.ula_map
@@ -234,7 +236,7 @@ def art(peek, outline=True, cmap=None):
 
 def load_colours():
     from . import recolour as rc
-    p = rc.build_colours_path(os.path.join(rc.HERE, COLOURS_FILE))
+    p = rc.build_colours_path(os.path.join(rc.HERE, COLOURS))
     if not p or not os.path.exists(p):
         return {}
     d = json.load(open(p))
@@ -654,7 +656,7 @@ def follow(truth, pc, m, R):
         truth.end()
     elif pc == SHOT:
         truth.shot(R[RD] << 8 | R[RE])
-    elif pc in VIEWS:
+    elif pc in VIEWS and m[pc] != 0xC9:                         # not-address: the hop runs the loops cut short by a RET here
         truth.move(VIEWS[pc])
     elif pc == BLUE:
         truth.blank()
@@ -735,7 +737,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
             m, R = h.mem, h.R
             if pc in inter:
                 a = before2[pc]
-                if not a <= prev < pc and prev != FRONT + 0x15 and prev > ORG:  # not-address: the front loop's second round; an interrupt
+                if not a <= prev < pc and prev not in (FRONT + 0x15, HOPU, HOPD) and prev > ORG:  # not-address: the front loop's
+                    # second round, the hop's calls (hooked), an interrupt
                     h.fail('jump into a patched instruction', (hex(prev), hex(pc)))
                 if pc not in EVENTS:
                     return
@@ -941,8 +944,8 @@ def pictures(patch, m, regs, result, c, few):
                 a = OBJECTS + 256 * o
                 q[a:a + 5] = [0, 0, 0, 0, 0]
             layer = (1, 2, 4)[g % 3]
-            q[OBJECTS + 0xF00:OBJECTS + 0xF05] = [g | turned << 7, (vx + 8) & 255, vy + 9, 0, layer]        # not-address: object 15
-            q[OBJECTS + 0x300:OBJECTS + 0x305] = [0x10, (vx + 9) & 255, vy + 9, 0, 2]                       # not-address: object 3
+            q[OBJECTS + 0xF00:OBJECTS + 0xF05] = [g | turned << 7, (vx + 8) & 255, vy + 9, 0, layer]        # not-address: the last object's record
+            q[OBJECTS + 0x300:OBJECTS + 0x305] = [0x10, (vx + 9) & 255, vy + 9, 0, 2]                       # not-address: another object's record
             truth = Truth(q, patch.outline)
             o, t = pair(patch, q, regs, 0, truth)
             why = []
@@ -987,7 +990,7 @@ def reader(patch, m, regs, result, few, rnd):
                 sp = 0x5D50                                     # not-address: the game's stack
                 tw.mem[sp:sp + 4] = [0x34, 0x12, STOPAT & 255, STOPAT >> 8]        # not-address: HL, then the return address
                 tw.R[RA], tw.R[RH], tw.R[RL], tw.R[RSP], tw.R[RPC] = 0x5A, k >> 8, k & 255, sp, RND + 3      # not-address: FRAMES
-                if not tw.run(STOPAT, sp + 4, 60000):
+                if not tw.run(STOPAT, sp + 4, 60000):               # not-address: instructions at most
                     bad.append('%04X: did not come back' % k)
             if [o.R[i] for i in CMP] != [t.R[i] for i in CMP]:
                 bad.append('%04X: original %02X, build %02X' % (k, o.R[RA], t.R[RA]))
@@ -1004,6 +1007,8 @@ def beam(patch, m, st, result, c):
         o, t = pair(patch, m, regs, 0, truth)
         t.nx.real, t.nx.t_last = float(first * t.nx.t_line), t.R[RT]
         t.mem[t.syms['v_cont']] = 1                             # no waits in this model
+        if kind == 'hop down':                                  # the picture is up: Layer 2 too
+            t.nx.nr[0x17] = 8                                   # not-address: the scroll register, a row
         way = STEPS.get(pc)
         if way:                                                 # one step only: the loop's count
             t.R[RB] = o.R[RB] = 1
@@ -1011,7 +1016,9 @@ def beam(patch, m, st, result, c):
         t0 = o.R[RT]
         o.run(at, sp)
         want = (o.R[RT] - t0) / 224.0                           # not-address: T a line
-        ref = [bytes(m[scraddr(0, y):scraddr(0, y) + 32]) for y in range(WINDOW)]
+        ref = [bytes(m[scraddr(1, y):scraddr(31, y)]) for y in range(WINDOW)]          # what each line shows before and after
+        dx, dy = {'left': (1, 0), 'right': (-1, 0), 'up': (0, 8), 'down': (0, -8)}[way or ('up' if kind == 'hop up' else 'down')]
+        new = [bytes(m[scraddr(1 + dx, y + dy):scraddr(31 + dx, y + dy)]) if 0 <= y + dy < WINDOW else ref[y] for y in range(WINDOW)]
         base = (t.nx.nr[0x16], t.nx.nr[0x17])                   # not-address: the scroll registers
         torn, last, begin = set(), t.nx.line(), t.nx.now()
         R, ops, mem = t.R, t.sim.opcodes, t.mem
@@ -1024,17 +1031,16 @@ def beam(patch, m, st, result, c):
                 last = now
                 if now < WINDOW and now % 8 == 3 and kind != 'blue screen':
                     k = scraddr(0, now)
-                    row = bytes(mem[k:k + 32])
+                    row = bytes(mem[k:k + 32])[1:31]
                     moved = (t.nx.nr[0x16], t.nx.nr[0x17]) != base
-                    mid = slice(1, 31)
-                    if row[mid] != ref[now][mid] and not moved or moved and way in ('left', 'right') and row[mid] == ref[now][mid] \
-                            and len(set(row)) > 1:
+                    if new[now] != ref[now] and row in (ref[now], new[now]) and (row == new[now]) != moved:
                         torn.add(now)
         took = (t.nx.now() - begin) / 224.0                     # not-address: T a line
         why = []
         if torn:
             why.append('%d lines torn, first %d' % (len(torn), min(torn)))
-        if abs(took - want) > 0.12 * want:
+        late = WINDOW if kind == 'blue screen' else 0           # it waits for the beam to leave the window (paid back later)
+        if not -0.12 * want <= took - want <= 0.12 * want + late:
             why.append('%s: %.0f lines, the original %.0f' % (way or kind, took, want))
         key = 'time of a %s, %% of the original (report)' % (way or kind)
         c[key] = max(c[key], int(round(100 * took / want)))
@@ -1112,7 +1118,7 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (figures on Layer 2, cell by cell with the game\'s own composer)' % GAME)
     ok, patch = build(z80, out, name, say)
-    say('Colours   : %s' % '; '.join(sorted({'%s: %s' % (k[0], ' on '.join('%02X' % v for v in k[1:]))
+    say('Colours   : %s' % '; '.join(sorted({'%s %s' % (k[0], COLOUR_NAMES[k[2] if k[1] == BLACK else k[1]])
                                              for k in list(KINDS.values()) + list(SINGLE.values())})))
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
