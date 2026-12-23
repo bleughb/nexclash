@@ -62,6 +62,8 @@ RECOLOUR = dict(game=NAME, output='sprites', colours=COLOURS, clear=True, note='
 scenery_map = scenerypaint.ula_map
 VIS_METHOD = ('the colour cells of rows 2 to 23 after every box: the original\'s cells whose ink is not the build\'s are those a figure has '
               'coloured; the build\'s keep the scenery\'s')
+VIS_ZERO = ('in the house every cell\'s ink is black and so is the ink the records set (byte +9 is 0): a figure changes no cell; the two cave '
+            'rooms, where they do, come late in the recording')
 # The pictures the game makes when it starts, from others: (picture, half): (picture, half, 1 turned round, pixels: x = pixels + or - x)
 MADE = {(0, 0): (1, 0, 1, 15), (0, 1): (1, 1, 1, 23), (2, 0): (3, 0, 1, 19), (2, 1): (3, 0, 1, 23), (3, 1): (3, 0, 0, 4), (6, 0): (7, 0, 1, 19),
         (6, 1): (7, 0, 1, 23), (7, 1): (7, 0, 0, 4), (8, 0): (9, 1, 1, 15), (8, 1): (9, 0, 1, 15), (10, 0): (11, 0, 1, 19), (10, 1): (11, 0, 1, 23),
@@ -1166,7 +1168,7 @@ def auto(a, z80, name, out, say):
             fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
         if i == 0:
             v = visiblecheck.report(runchecks.RUN, VIS_METHOD, c['visible colour cells checked'], c['visible colour cells with a figure\'s colour'],
-                                    c['visible colour cells the original gives a figure'])
+                                    c['visible colour cells the original gives a figure'], '' if c['visible colour cells the original gives a figure'] else VIS_ZERO)
             if v.get('status') == 'fail':
                 fails['visible colour cells: %s' % v.get('why')] = 1
         ok = ok and not fails
