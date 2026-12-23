@@ -60,6 +60,7 @@ FIGPAL = b''.join(_row(k[2]) for k in KINDS) + _row(0xB6) * (16 - len(KINDS))
 KIND1 = dict([(k, 5) for k in (38, 39, 40, 41, 58, 59, 60, 61, 62, 63)] + [(k, 2) for k in (36, 37, 42, 43, 44, 45, 46)])
 KIND5 = dict([(k, 2) for k in (42, 43)] + [(k, 3) for k in (44, 45, 46, 47, 55, 56)] + [(k, 6) for k in (48, 49)] + [(k, 4) for k in (50, 51, 52, 53, 54)])
 SHOT_KIND = 2
+LYING = (13, 53)                        # not-address: records: the body every fallen man shares, the fallen Joker's upper part
 JOKER, FALLEN = 4, 13                   # not-address: the Joker's kind; the record every fallen man shares: after his own two parts it is his
 # time won by a line of a drawing w bytes wide at 28 MHz, in units of 8 T: as stored, mirrored (fitted to the simulator's own times)
 ROW_TIME = [0] + [round((30.9 * w + 30.1) / 8) for w in range(1, 8)] + [0] + [round((43 * w + 37) / 8) for w in range(1, 8)]
@@ -265,11 +266,16 @@ def decode(m, a, rows=None, w=None, data=None):
     return rows, w, ink, clear, through
 
 
-def solid(ink, clear, through, width, outline=True):
+def joined(kind, number):
+    """Whether a part's picture has another part above or below it: not the rats, stones and drops, nor the bodies of fallen men."""
+    return kind not in (3, 5, 6) and (kind == 0 or number not in LYING)
+
+
+def solid(ink, clear, through, width, outline=True, joint=True):
     """{(x, y): 1 the drawing / 2 the light inside the body / 3 outline}. The game's own mask clears a surround of paper round every
     part; what of it touches the drawing only corner to corner, or not at all, is left out: 1 pixel, up, down, left and right. The
     pictures end at a joint with the next part, so light at a picture's own top or bottom line is outline only where the drawing is right behind it
-    and the line of light runs out of the figure."""
+    and the line of light runs out of the figure; joint=False: a picture that stands alone."""
     near = figoutline.NEAR4
     clear, out = set(clear), set(through)
     while ink:
@@ -289,11 +295,13 @@ def solid(ink, clear, through, width, outline=True):
                 return True
         return False
     for x, y in clear:
-        edge = bool(ink) and (any((x + a, y + b) in out for a, b in near) or x in (0, 8 * width - 1) or
-                             y == 0 and (x, 1) in ink and open_row(x, 0) or y == foot and (x, foot - 1) in ink and open_row(x, foot))
-        if outline or not edge:
-            d[x, y] = 3 if edge else 2
-    return d
+        edge = bool(ink) and (any((x + a, y + b) in out for a, b in near) or x in (0, 8 * width - 1)
+                             or not joint and y in (0, foot) or y == 0 and (x, 1) in ink and open_row(x, 0) or y == foot and (x, foot - 1) in ink and open_row(x, foot))
+        d[x, y] = 3 if edge else 2
+    at = lambda p, k: any(d.get((p[0] + a, p[1] + b)) == k for a, b in near)
+    for p in [p for p, v in d.items() if v == 2 and at(p, 3) and not at(p, 2)]:
+        d[p] = 3                                # one pixel of the surround in a corner of the drawing, no light of the body beside it
+    return d if outline else {p: v for p, v in d.items() if v != 3}
 
 
 def _pattern(d, tx, ty):
@@ -328,12 +336,12 @@ def build_level(m, level, outline=True, solidf=solid):
     """-> (the level's picture list, its patterns)"""
     page, pats, known = bytearray(DIR_FREE), bytearray(), {}
 
-    def entry(place, pic, kind, y, x):
+    def entry(place, pic, kind, y, x, joint=True):
         rows, w, ink, clear, through = pic
         if not 1 <= rows <= 48 or not 1 <= w <= 5:
             raise ValueError('level %d: a picture of %d x %d' % (level, rows, w))
-        whole = solidf(ink, clear, through, w)
-        t = tiles(whole if outline else solidf(ink, clear, through, w, False), whole, w)
+        whole = solidf(ink, clear, through, w, True, joint)
+        t = tiles(whole if outline else solidf(ink, clear, through, w, False, joint), whole, w)
         page[place:place + 2] = len(page).to_bytes(2, 'little')
         page.extend([len(t), kind << 4, y, x & 255, w, rows])
         for dx, mx, dy, pat in t:
@@ -342,7 +350,7 @@ def build_level(m, level, outline=True, solidf=solid):
                 pats.extend(pat)
             page.extend([dx, mx & 255, dy, known[pat] & 255, known[pat] >> 8])
     for t, i, y, x, g, kind in records(m, level):
-        entry(128 * t + 2 * i, decode(m, g), kind, y, x)
+        entry(128 * t + 2 * i, decode(m, g), kind, y, x, joined(kind, i))
     for i in range(32):
         a = _word(m, (SHOTS5 if level else SHOTS) + 2 * i)
         if m[a + 1] != 2 or not 1 <= m[a] <= 12:
@@ -686,7 +694,7 @@ def drawn(pc, R, mem):
     if back is None:
         a = _word(mem, OPER_SHOT + (L5 if level else 0))
         a = _word(mem, a)
-        return level, a, mem[a], 2, a + 2, E - 1, R[0], False, SHOT_KIND
+        return level, a, mem[a], 2, a + 2, E - 1, R[0], False, SHOT_KIND, True
     top = 2 * D - mem[HL] & 255
     if top & 128:
         top = (top & 0xFE) - 256
@@ -697,14 +705,14 @@ def drawn(pc, R, mem):
     c = _signed(c + odd + xoff & 255) - mem[g + 1] + 1 if back else _signed(c - xoff & 255)
     number = (HL & 255) >> 2
     kind = 0 if HL >> 8 == (FIGURES5 if level else FIGURES) >> 8 else (KIND5 if level else KIND1).get(number, 1)
-    return level, g, mem[g], mem[g + 1], g + 2, c, top, back, kind
+    return level, g, mem[g], mem[g + 1], g + 2, c, top, back, kind, joined(kind, number)
 
 
 def add_drawn(figs, pc, R, mem):
     """drawn() added to the list of a pass; the body all fallen men share is the Joker's when it follows his own parts."""
     g = drawn(pc, R, mem)
     if g[0] and g[7] is not None and DRAWERS[pc][1] is not None and (R[7] >> 2, R[6]) == (FALLEN, OBJECTS >> 8) and figs and figs[-1][8] == JOKER:
-        g = g[:8] + (JOKER,)
+        g = g[:8] + (JOKER, g[9])
     figs.append(g)
     return g
 
@@ -715,11 +723,11 @@ class Shapes:
     def __init__(self, outline=True):
         self.outline, self.d = outline, {}
 
-    def get(self, mem, rows, w, data, back):
-        k = bytes(mem[data:data + 2 * rows * w]), rows, w, back
+    def get(self, mem, rows, w, data, back, joint):
+        k = bytes(mem[data:data + 2 * rows * w]), rows, w, back, joint
         if k not in self.d:
             _r, _w, ink, clear, through = decode(mem, 0, rows, w, data)
-            d = solid(ink, clear, through, w, self.outline)
+            d = solid(ink, clear, through, w, self.outline, joint)
             self.d[k] = {(8 * w - 1 - x if back else x, y): v for (x, y), v in d.items()}
         return self.d[k]
 
@@ -727,8 +735,8 @@ class Shapes:
 def expected(patch, mem, figs, shapes):
     """{(x, line): RRRGGGBB} the sprites of a list must show inside the play area."""
     out = {}
-    for _lv, _g, rows, w, data, c, top, back, kind in figs:
-        for (a, b), v in shapes.get(mem, rows, w, data, back).items():
+    for _lv, _g, rows, w, data, c, top, back, kind, joint in figs:
+        for (a, b), v in shapes.get(mem, rows, w, data, back, joint).items():
             x, y = 16 + 8 * c + a, 8 + top + b
             if PLAY[0] <= x < PLAY[1] and PLAY[2] <= y < PLAY[3]:
                 out[x, y] = patch.pal[16 * kind + v]
@@ -882,7 +890,7 @@ def pass_event(patch, mem, R, ns, shapes, level, banks, speed=0, plot=False):
         if tr is None:
             f.append('the game\'s drawer did not end')
             continue
-        d = {(16 + 8 * g[5] + a, 8 + g[6] + b): v for (a, b), v in shapes.get(oa, g[2], g[3], g[4], g[7]).items()}
+        d = {(16 + 8 * g[5] + a, 8 + g[6] + b): v for (a, b), v in shapes.get(oa, g[2], g[3], g[4], g[7], g[9]).items()}
         ink = {k for k, v in d.items() if v == 1 and PLAY[0] <= k[0] < PLAY[1] and PLAY[2] <= k[1] < PLAY[3]}
         light = {k for k, v in d.items() if v > 1 and PLAY[0] <= k[0] < PLAY[1] and PLAY[2] <= k[1] < PLAY[3]}
         if ink != tr[0] or light - tr[1]:
@@ -1398,8 +1406,8 @@ def unit_tests(patch, states, neg=None, every=1):
 
 # ---- negative controls ---------------------------------------------------------------------------------------------------
 
-def _diagonal(ink, clear, through, width, outline=True):
-    d = solid(ink, clear, through, width, outline)
+def _diagonal(ink, clear, through, width, outline=True, joint=True):
+    d = solid(ink, clear, through, width, outline, joint)
     for x, y in [q for q, v in d.items() if v != 3]:
         for a, b in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
             if (x + a, y + b) in through:
@@ -1407,8 +1415,8 @@ def _diagonal(ink, clear, through, width, outline=True):
     return d
 
 
-def _filled(ink, clear, through, width, outline=True):
-    d = solid(ink, clear, through, width, outline)
+def _filled(ink, clear, through, width, outline=True, joint=True):
+    d = solid(ink, clear, through, width, outline, joint)
     for y in {b for _a, b in d}:
         row = [a for a, b in d if b == y]
         for x in range(min(row), max(row)):
