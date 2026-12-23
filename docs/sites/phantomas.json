@@ -259,8 +259,8 @@
   {
    "name": "local.over.on",
    "addr": "0xB04A",
-   "bytes": "3273b0",
-   "mask": "ffffff",
+   "bytes": "3273b0c5",
+   "mask": "ffffffff",
    "note": "where the hook goes on; the loop head is behind it"
   },
   {

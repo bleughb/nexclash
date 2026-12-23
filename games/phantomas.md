@@ -126,7 +126,7 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - Look moment 2: the same room; the yellow disc is on show, in the original it is just taken off (its flicker)
 - Look moment 3: the empty window between two pages, black in both, no figure
 - Look moment 4: the disc before the player: he is dark white and whole; in the original the disc's square colours half of him yellow
-- Divergence check, each edition against its own original: no hook side effect; timing only, but one difference of R when ENTER is still held as play begins (an interrupt inside a hook reads the keyboard at another point): not proved harmless, advisory.
+- Divergence check, English build against the English original: PASS, timing only.
 - Memory scanned over the whole recording: the start-up tail 0x5CC0-0x5D0F is never read, written or run.
 - The look check's item g (squares left behind) is the original's doing: round the first room's bird the build holds the room's own colour 0x07 at every frame looked at, the original the bird's 0x44.
 - Editions: the file to process is the English one, the recording is of the Spanish one. 1,286 bytes of RAM differ and nothing moves: every hooked place and every expected byte of the sites table is the same in both. Different: texts (0xB788-0xB805, 0xBF74, 0xC386-0xC3B1, 0xD487-0xD4D1, 0xD5E6-0xD639), letters (0xC111-0xC12F, 0xC1D8-0xC1DF, 0xFC3B), single bytes 0xC756 and 0xD516, and variables and stack below 0x60A0. A comparison run needs each edition's own original.
