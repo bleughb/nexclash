@@ -8429,6 +8429,34 @@
     }
    ]
   },
+  "631e6546eb65366b2f2e514d1982732e": {
+   "game": "Through the Trap Door (48K)",
+   "doc": "through_the_trap_door.md",
+   "nex": {
+    "plain": "de5feb1fc59a5885d73357b97863cbfc",
+    "sprites": "47ea1e4e075ba1971023aaa8b6385984",
+    "sprites_nooutline": "d1c29c0db6c1b667991d5082d385ed24",
+    "sprites_whiteplayer": "209a57fe066af2f18c1f2e9f96debb98"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "variants": [
+    {
+     "record": "through_the_trap_door",
+     "game": "Through the Trap Door (48K)",
+     "doc": "through_the_trap_door.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "de5feb1fc59a5885d73357b97863cbfc",
+      "sprites": "47ea1e4e075ba1971023aaa8b6385984",
+      "sprites_nooutline": "d1c29c0db6c1b667991d5082d385ed24",
+      "sprites_whiteplayer": "209a57fe066af2f18c1f2e9f96debb98"
+     },
+     "grade": "human-played"
+    }
+   ]
+  },
   "54335a1e131a4b2d4e7b391b8b9420a3": {
    "game": "Thrust (48K)",
    "doc": "thrust.md",

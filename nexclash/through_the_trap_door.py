@@ -300,7 +300,7 @@ def load_colours(path=None):
         return {}
     with open(p) as f:
         d = json.load(f)
-    return d.get('map', d) if isinstance(d, dict) else {}
+    return d.get('entries', d.get('map', d))
 
 
 def colour_identity(peek):

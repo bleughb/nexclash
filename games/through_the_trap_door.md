@@ -1,7 +1,9 @@
 # Through the Trap Door (48K, flip-screen arcade adventure with large characters)
 
+Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.restore-speed`
+
 ## Next session
-Stage: B1 built (hooks, engine, verify); B2 is open. Inputs: the recording's own start state (through_the_trap_door.z80, MD5 631e6546eb65366b2f2e514d1982732e, cut from the recording), a person's recording (MD5 33240064eb8bdfb332b9f3554dfd347c, 99,729 frames, all four levels and the ending, read whole at A1), the file to process: Through the Trap Door (1987)(Piranha).z80 (MD5 da98f4e6f9b1c48aff52187f1a10d966: the same moment, saved as the ROM's interrupt routine began). Start with: `python tools/runner.py -d FOLDER next` (stage B1).
+Stage: B1 passed; B2 is open. Inputs: the recording's own start state (through_the_trap_door.z80, MD5 631e6546eb65366b2f2e514d1982732e, cut from the recording), a person's recording (MD5 33240064eb8bdfb332b9f3554dfd347c, 99,729 frames, all four levels and the ending, read whole at A1), the file to process: Through the Trap Door (1987)(Piranha).z80 (MD5 da98f4e6f9b1c48aff52187f1a10d966: the same moment, saved as the ROM's interrupt routine began). Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
 ## Snapshot and start (0b)
 48K; PC 0xBAB3 (the menu's key read); IM 1, DI, I = 0x3F; border 1 (the file to process: PC 0x0038 with a return to 0xBAB3). BASIC loader lines present (USR 63000, USR 34200). Plain: tail at 0x5B00 (converter default, checked safe); simulated boot: OK.
@@ -92,8 +94,17 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Not reached: time running out; rooms the player did not visit; four pictures only the game's tables name (their masks are made too).
 - Not understood: none in the drawing code.
 - Rooms: the recording plays all four levels to the end; every room of the level in memory is also forced beside the original (unit_tests).
-- Blitter evaluation: CPU: single cells of 64 bytes, below the crossover; the first full clear of both pictures may use DMA
+- Blitter evaluation: CPU: a pass clears 2 x 2,112 bytes and copies about 40 cells of 64 bytes (2,600 bytes, one row of 8 at a time, clear pixels skipped); a new room copies 6,336 bytes once, in 72 lines; rows of 8 are below the crossover, and the simulators do not run the DMA
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+
+## Results
+- Whole passes: at every pass of the recording's first 22,880 frames (3,231 passes, levels 1 and 2, 66 room changes, the colours running on) the build's registers (all but R) and all game memory at the map copy are the original's; bank 7 is the scenery alone and Layer 2 the figures of a model made from the original's own cells (5,191,024 figure pixels), no difference. 73 more places over the whole recording, 7 passes each: no difference.
+- Masks: every cell that stands in the whole recording (3.6 million, 2,404 kinds of place and tile) has its mask.
+- Not in the recording, forced beside the original (unit_tests) in all four levels: every room, both colour runs, the fill for the menu, YOUR TIME IS UP, the score line, HOME SWEET HOME, the first pass without a map, interrupts on, speeds 1 to 3, every part of the frame.
+- Beam: Layer 2 and bank 7 change between two pictures (line 192 to 300); the scenery is drawn at least 30 lines ahead of the beam (a new room is drawn aside first and copied).
+- Bytes used: the start-up tail 0x5B00-0x5B38 is never read, written or run in the whole recording (99,729 frames); of the patched bytes (0x8706, 0x870C, 0xB359, 0xB424, 0xBA59, 0xB8E9, 0xD150, 0xD191, 0xD2CD) none is read as data. No other byte of the game's memory is used.
+- Visible colour: method: the 704 colour cells of bank 7 after every pass against the scenery alone; 2,274,624 cells checked; 0 hold a figure colour; the original had 101,196.
+- Pace: emulator meter 0.987 before the last constant (24 lines a pass), simulator from equal states 0.994; measured again at B2
 
 ## Lessons
 - [local: a model of the cells before any card] failed: the first model drew holes in Berk: cells with a paper of their own are body, not background; the picture showed it at once, the data has the colour byte that tells them apart

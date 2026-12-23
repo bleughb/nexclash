@@ -1,0 +1,144 @@
+{
+ "name": "through_the_trap_door",
+ "game": "Through the Trap Door (48K)",
+ "doc": "through_the_trap_door.md",
+ "engine": "through_the_trap_door",
+ "reference": "through_the_trap_door",
+ "inputs": {
+  "snapshot": {
+   "name": "through_the_trap_door.z80",
+   "md5": "631e6546eb65366b2f2e514d1982732e",
+   "path": "through_the_trap_door/through_the_trap_door.z80",
+   "note": "the recording's own start state: the menu, interrupts off"
+  },
+  "recordings": [
+   {
+    "name": "through_the_trap_door.rzx",
+    "md5": "33240064eb8bdfb332b9f3554dfd347c",
+    "path": "through_the_trap_door/through_the_trap_door.rzx",
+    "role": "verify: a person's play through all four levels to the ending (99,729 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "through_the_trap_door"
+ ],
+ "own_modules": [
+  "through_the_trap_door"
+ ],
+ "data": [
+  "asm/through_the_trap_door_hooks.asm",
+  "docs/profiles/through_the_trap_door.json",
+  "docs/sites/through_the_trap_door.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "through_the_trap_door.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto: every pass of the recording from the map clear to the map copy, the build beside the original (registers but R, all memory, ports, speed, memory map); bank 7 and Layer 2 against a model made from the original's own cells; unit cases (interrupts, speeds, parts of the frame, every room, the texts, the colour runs) and 10 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "through_the_trap_door.nex",
+   "md5": "de5feb1fc59a5885d73357b97863cbfc"
+  },
+  "sprites": {
+   "file": "through_the_trap_door_sprites.nex",
+   "md5": "47ea1e4e075ba1971023aaa8b6385984"
+  },
+  "sprites_nooutline": {
+   "file": "through_the_trap_door_nooutline.nex",
+   "md5": "d1c29c0db6c1b667991d5082d385ed24"
+  },
+  "sprites_whiteplayer": {
+   "file": "through_the_trap_door_whiteplayer.nex",
+   "md5": "209a57fe066af2f18c1f2e9f96debb98"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Through the Trap Door (48K)",
+  "engine_col": "through_the_trap_door (through_the_trap_door.md)",
+  "build": "through_the_trap_door_sprites.nex (the figures on a double Layer 2 picture over the clean scenery)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:through_the_trap_door"
+ ],
+ "techniques": [
+  {
+   "application": "through_the_trap_door.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "Layer 2 and bank 7 change together between two pictures of the beam",
+   "phases": []
+  },
+  {
+   "application": "through_the_trap_door.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "map clear and composer at 28 MHz, the time they saved waited out",
+   "phases": []
+  },
+  {
+   "application": "through_the_trap_door.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the caller's NR 7 read and given back by every hook",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/through_the_trap_door.md#results"
+   ],
+   "coverage": "the recording, every pass",
+   "result": "a pass takes the original's time within 0.3 percent; the first pass of a room owes up to 2 frames, given back in the next passes"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/through_the_trap_door.md#results"
+   ],
+   "coverage": "all game memory after every hook",
+   "result": "the hooks write nothing in the game's memory; no patched byte is read by the game"
+  },
+  "decision": "the figures on Layer 2 over clean scenery in bank 7, the game's own drawing untouched",
+  "next_experiment": "hardware: no flicker when a room changes, no black squares round the figures"
+ },
+ "built_from": {
+  "sources": "f91c8b7024bf4532",
+  "outputs": {
+   "sprites": "47ea1e4e075ba1971023aaa8b6385984",
+   "sprites_nooutline": "d1c29c0db6c1b667991d5082d385ed24",
+   "sprites_whiteplayer": "209a57fe066af2f18c1f2e9f96debb98"
+  }
+ },
+ "results": [
+  {
+   "application": "through_the_trap_door.figures",
+   "check": "game memory and registers as the original at every pass; scenery and figures pixel by pixel against a model of the original's own cells",
+   "scope": "the recording",
+   "evidence": "games/through_the_trap_door.md#results",
+   "status": "pass",
+   "build": "47ea1e4e"
+  }
+ ]
+}
