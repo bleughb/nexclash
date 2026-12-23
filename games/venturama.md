@@ -3,7 +3,7 @@
 Techniques: `patch.figure-glide`, `patch.whole-altrom-image`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 open again: the build that had passed (3dab6a9a) lost its figures in the last life's flashes, found by an independent tester; the repaired build waits for the same test before its counted check. Inputs: rec_snapshot.z80 sha256 61ddd881bbfb, rec.rzx sha256 53f2f328f8f8, 27490 frames replayed. Start with: `python tools/runner.py -d FOLDER next` (stage B3).
+Stage: B2 (verify, look) done after an independent emulator test of the same build; the whole-recording stamp (B3) and a board are open. Inputs: rec_snapshot.z80 sha256 61ddd881bbfb, rec.rzx sha256 53f2f328f8f8, 27490 frames replayed. Start with: `python tools/runner.py -d FOLDER next` (stage B3).
 
 ## Snapshot and start (0b)
 48K; PC 60375 (0xEBD7); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: rec_snapshot.nex: tail at 0x5B42 (128 bytes no instruction read or wrote over the recording); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
