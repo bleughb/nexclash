@@ -2,7 +2,7 @@
  "id": "lesson.buffer-reveal-shows-figures-outside-commits",
  "kind": "pitfall",
  "claim": "A routine that copies the back buffer to the screen outside the blit (a level-start reveal) shows the figures the game plotted; a hook that only hides sprites there leaves them missing, and a verifier that compares at commits never sees it.",
- "limit": "Found on two back-buffer games; both fixes (the clip window following the copied lines; a Layer 2 cover following random pieces) are checked in the simulator and an emulator only.",
+ "limit": "Found on one back-buffer game; the fix (figures shown, the clip window following the copied lines) is checked in the simulator only.",
  "evidence": [
   {
    "game": "games/robocop.md",
