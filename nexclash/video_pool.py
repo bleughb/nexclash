@@ -586,14 +586,15 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             fail('%s: %s' % (kind, k[0] if isinstance(k, tuple) else k), k[1:] if isinstance(k, tuple) else ())
 
     def frame_end(sim):
-        """At every frame's end, with a draw in it or not: what the sprites show against the figures the original's screen holds. One frame's
-        grace, for a draw put off to the next interrupt or a move whose two halves stand in two frames."""
+        """At every frame's end, with a draw in it or not: what the sprites show against the figures the original's screen holds. The one
+        grace: a draw put off because the beam stood on it, to the next interrupt."""
         st['frame'] += 1
         same = on_show(ns) == sorted(ns.true)
         st['wrong'] = 0 if same else st['wrong'] + 1
         c['frames looked at'] += 1
-        c['frames that show a figure one frame late'] += st['wrong'] == 1
-        if st['wrong'] > 1:
+        off = ns.code[patch.syms['V_LATE'] - HOOKS] == 2
+        c['frames with a draw put off'] += off and not same
+        if st['wrong'] > 1 or not same and not off:
             fail('on show at a frame\'s end is not what the original shows', (on_show(ns), sorted(ns.true)))
     fc, err = RZ.trace(rzx_path, PCS, on_pc, stop=stop, on_frame_end=frame_end)
     if err:
@@ -896,9 +897,9 @@ def auto(a, z80, name, out, say):
         fails = {k: v for k, v in cc.items() if k.endswith('!')}
         ok = ok and not fails and cc['draws'] > 0
         say('Verify    : %s  %d frames; interrupts %d (and %d that wait for others), draws %d, most in one interrupt %d; events outside: %d draws, %d first '
-            'halves, %d table, %d screen clears; frames looked at %d, %d of them with a figure one frame late; most figures on show %d; put off to the next interrupt %d; left at the end %d -> %s' % (
+            'halves, %d table, %d screen clears; frames looked at %d, %d of them with a draw put off; most figures on show %d; put off to the next interrupt %d; left at the end %d -> %s' % (
                 os.path.basename(r), cc['frames'], cc['interrupt'], cc['interrupt that waits'], cc['draws'], cc['most draws in an interrupt'], cc['draw'] + cc['cross'],
-                cc['lift'], cc['table cleared'], cc['screen cleared'], cc['frames looked at'], cc['frames that show a figure one frame late'], cc['most figures on show'], cc['put off to the next interrupt'],
+                cc['lift'], cc['table cleared'], cc['screen cleared'], cc['frames looked at'], cc['frames with a draw put off'], cc['most figures on show'], cc['put off to the next interrupt'],
                 cc['figures left at the end'], 'IDENTICAL' if not fails and cc['draws'] else 'FAILED %s' % (fails or 'no draw reached')))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:300]))
