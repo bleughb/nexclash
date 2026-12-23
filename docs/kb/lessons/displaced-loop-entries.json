@@ -27,6 +27,12 @@
    "game": "games/impossaball.md",
    "text": "A 3-byte JP over CP n / JP C (0x8742) and over PUSH HL / LD A,B / CALL (0x9CDB) takes the first byte of the next instruction: the way back to the original went on inside the patch. Replay every instruction the jump cuts, whole, and go on behind it.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/pinball.md",
+   "text": "The flippers' drawing routine starts LD C,2 / LD B,4 and its own outer loop jumps back to the LD B (0x7A38 -> 0x7A1B), inside a four-byte hook: no crash, a pass took three times as long. The twelve CALLs were hooked instead.",
+   "quote": "a hook of four bytes at the flippers' drawing routine lay under the loop's own jump",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

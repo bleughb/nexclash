@@ -849,6 +849,15 @@ def selfcheck_whole(t):
             self.n += 1
             bs[0].state, bs[0].frame = 'used', 7
             return {'frames': 14, 'of': 14, 'desync': None}
+    # a start in BASIC's PAUSE that returns into code NextZXOS's ROM does not have: the survey says so before a builder decides
+    for name, sp in (('basic', 0x9100), ('game', 0x9200)):
+        m = [0] * 0x10000
+        m[0x9100:0x9104], m[0x9200:0x9202] = [0x76, 0x1B, 0x03, 0x13], [0x00, 0x80]
+        z80 = os.path.join(t, 'rom_%s.z80' % name)
+        write_snapshot(z80, m[0x4000:], ['PC=7997', 'SP=%d' % sp], ['iff=1'])
+        text, js = survey(z80, [], os.path.join(t, 'rom_' + name), frames=3, log=lambda m: None, full=True, preview=False)
+        if ('must bring Sinclair' in text and 'must bring' in js['plain'].get('rom', '')) != (name == 'basic') or not js['plain']['boot'].startswith('OK'):
+            bad.append('the ROM under the start, %s: %s' % (name, js['plain']))
     no, an = No(), {'rd': bytearray(0x10000), 'rbw': None}
     words, where, rows = tail_over_recording(['r'], False, [0] * 0x10000, an, lambda: (None, 0x6000, bytes(54)), lambda: 'tail at 0x6000', scan=no)
     if no.n != TAIL_TRIES or 'WARNING' not in words or not all(an['rd'][0x6000:0x7FFF]) or an['rd'][0x5FFF] or not an['rbw'][0x6000]:
@@ -1410,6 +1419,9 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     say('## Plain conversion')
     say('- %s: %s%s; simulated boot: %s. The user tests it on the Next with the stage-1 question.'
         % (os.path.basename(plain_nex), where, note, boot))
+    if zt.rom_note(zt.load_snapshot(z80)):
+        js['plain']['rom'] = zt.rom_note(zt.load_snapshot(z80))
+        say('- The Next\'s own ROM: %s. Decide it now: a ROM added later changes a build that has been proven.' % js['plain']['rom'])
     say('')
 
     # what the stage runner reads later (tools/trialchecks.py): the (IM, I) of each accepted interrupt (an IM 2 vector must

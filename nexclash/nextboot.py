@@ -20,6 +20,7 @@ take the alt ROM image from alt_image(patch): what the stub leaves there, over t
 
     python -m nexclash.nextboot GAME_sprites.nex GAME.z80 [PATCHED_REFERENCE_UNUSED]
 """
+import hashlib
 import os
 import re
 import sys
@@ -281,6 +282,15 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
     # read_image is asked only on behalf of builds with alt ROM images (the others read the normal paging selection)
     read_image = read_image if any(alt_on for _n, _k, alt_on, *_x in builds) else None
     out.update({nex: (kind, [], {}, {}) for nex, kind, *_ in builds})
+    if z80 is not None and unpacked_pc is None:                  # a build with no ROM of its own runs on whatever 48K ROM the machine has
+        start = zt.load_snapshot(z80)
+        for nex, kind, alt_on, *_ in builds:
+            lacks = rom_missing(nex, start, tails[nex][0] if start_pc is None else start_pc, z80)
+            if lacks:
+                note, must = lacks
+                out[nex][1].append('%s: %s%s' % (os.path.basename(nex), 'MISMATCH: ' * must, note))
+                if must:
+                    out[nex][2]['the start'] = [('start', (zt.rom_start(start)[0] or [start.pc])[0])]
     if not builds:
         return out
     o48, o128 = _roms()
@@ -1060,6 +1070,110 @@ def automap_check(nex):
     return bad
 
 
+START_STEPS = 300000         # instructions a set-up hook may take to hand over to the game
+
+
+def booted_sim(nex, pc, tail=True, sysrom=None):
+    """The .nex booted by the Next model to the game's PC (the start-up tail first), every Z80N instruction installed. sysrom: the machine's 48K ROM.
+    -> (simulator, state)"""
+    from . import z80n
+    global _rw_simulator
+    made, base = [], _rw_simulator
+
+    def capture():                                  # boot() keeps its simulator to itself: keep the one it makes
+        cls = base()
+
+        class Kept(cls):
+            def __init__(self, *a, **k):
+                cls.__init__(self, *a, **k)
+                made.append(self)
+        return Kept
+    _rw_simulator = capture
+    try:
+        st = boot(nex, pc, sysrom=sysrom or system_rom3()[0], nexload=True, after=_tail_addr(nex) if tail else None)
+    finally:
+        _rw_simulator = base
+    sim = made[-1]
+    keep = (sim.after_ED[0x91], sim.after_ED[0x92])            # boot()'s NEXTREG: MMU and paging
+    z80n.install(sim, None, strict=False)
+    sim.after_ED[0x91], sim.after_ED[0x92] = keep
+    return sim, st
+
+
+_START_PATHS = {}
+
+
+def start_path(z80):
+    """The ROM code the original runs from its snapshot, a key pressed, until its own code at 0x5D00 or above runs: {(ROM 0 / 1, address): opcode}.
+    A 128K's keypad code is left out (Sinclair's 48K ROM has none), unless the start itself stands in it."""
+    from .simrun import free_run
+    with open(z80, 'rb') as f:
+        key = hashlib.md5(f.read()).hexdigest()
+    if key not in _START_PATHS:
+        class Path:
+            """The opcode fetches below 0x4000 until the first at 0x5D00 or above."""
+            def __init__(self):
+                self.got, self.pad = {}, None
+
+            def on_read(self, a, pc, mem):
+                if a != pc:
+                    return
+                if self.pad is None:
+                    self.pad = KEYPAD_CODE <= pc < 0x3D00                                 # not-address: the ROM's
+                if pc >= 0x5D00:
+                    raise InGame
+                elif pc < 0x4000 and (self.pad or not KEYPAD_CODE <= pc < 0x3D00):          # not-address: the ROM's
+                    low = 1 if len(getattr(mem, 'roms', ())) < 2 or mem.o7ffd & 0x10 else 0
+                    self.got.setdefault((low, pc), (mem.roms[low] if hasattr(mem, 'roms') and len(mem.roms) > 1 else zt.rom48())[pc])
+
+            def on_write(self, *_):
+                pass
+
+        class InGame(Exception):
+            """The game's own code runs."""
+        path = Path()
+        try:
+            free_run(z80, START_FRAMES, path, '3-9:SPACE')
+        except InGame:
+            pass
+        _START_PATHS[key] = path.got
+    return _START_PATHS[key]
+
+
+START_FRAMES = 60            # frames the original's start is followed
+
+
+def rom_missing(nex, snap, pc=None, z80=None):
+    """What a build lacks of Sinclair's ROM where the snapshot's start may go -> (its report line, True: the start itself goes there), or None. Asked of the
+    bytes, not of $8C: an alternate ROM filled from the machine's own ROM is no better than none (the first form of Dizzy 5's repair). The boot stands on
+    a ROM with filler in every place NextZXOS's may differ, so the answer is the same whichever ROM is at hand. A build that starts in its own code
+    (a set-up hook in its ROM) is run on until it has left that: only then it stands where the game goes on. z80: the snapshot's file: a build that
+    starts where it does is also held against every ROM instruction the original runs on its way into the game (start_path): hooks may stand on
+    BASIC's own code (Cybernoid 3381e00a: the expression routines, a 0x2800 image)."""
+    rom = bytearray(system_rom3()[0])
+    for a, b in zt.ROM3_OTHER[1:]:                                                        # the restarts (the first range) do the same in NextZXOS's
+        rom[a:b + 1] = b'\x3B' * (b + 1 - a)
+    (sim, st), own = booted_sim(nex, snap.pc if pc is None else pc, sysrom=bytes(rom)), zt.rom48()
+    R, mem = sim.registers, sim.memory
+    mine = lambda p: p < 0x3FFC and any(mem[a] not in (own[a], rom[a]) for a in range(p, p + 4))          # noqa: E731 - the build's own code
+    top, left = R[12], START_STEPS
+    if mine(R[24]):
+        while left and (mine(R[24]) or R[12] < top):
+            sim.opcodes[mem[R[24]]]()
+            left -= 1
+    now, later = found = zt.rom_start(snap, R[24], R[12], lambda a: mem[a]) if left else ([], zt.rom_start(snap)[1])
+    if not all(mem[a] == own[a] for w in now + later for a in range(w, w + 4)):
+        return zt.rom_note(snap, found), bool(now)
+    if z80 is not None and left and snap.pc < 0x4000 and R[24] == snap.pc:
+        alt, low = st['nr'].get(0x8C, 0) & 0x80, (1 if not snap.is128 or snap.port7ffd & 0x10 else 0)
+        view = lambda k, a: mem[a] if k == low else st['alt'][k][a] if alt else rom[a] if k else -1        # noqa: E731
+        other = sorted((k, a) for (k, a), op in start_path(z80).items() if view(k, a) not in ((op, own[a]) if k and not 0x386E <= a < 0x3D00 else (op,)))          # not-address: the 128K's keypad code
+        if other:
+            return ('the start runs %d places in the ROM where the build has other code (first 0x%04X%s): the way from BASIC into the game breaks there (hooks '
+                    'out of BASIC\'s code, or a start further on)' % (len(other), other[0][1], ' of the 128K\'s ROM 0' if not other[0][0] else '')), True
+    return None
+
+
 def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
     """Boot the NEX and compare with the snapshot: registers (except R), RAM 0x4000-0xFFFF (patched
     RAM from the NEX's own banks 5/2/0, except the tail bytes), what slots 0/1 show (ROM3 or
@@ -1067,12 +1181,17 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
     nexload=True: the printer buffer starts as NEXLOAD leaves it (a build must put it back)."""
     import copy
     s = zt.Z80Snapshot(z80)
+    needs = rom_missing(nex, s, z80=z80)
+    if patch is None:
+        patch = zt.plain_patch(s, tail[0] if tail else None)
     if patch is not None:
         patch = copy.deepcopy(patch)          # apply() again on a fresh snapshot, caller's object untouched
         patch.apply(s)
     sysrom = sysrom if sysrom is not None else system_rom3()[0]
     st = boot(nex, s.pc, nexload=nexload, sysrom=sysrom, after=_tail_addr(nex))
     R, mem, bad = st['R'], st['mem'], list(st['bad'])
+    if needs and needs[1]:                               # Marsport 1.0: a reset at the first key on a Next, and every check passed on Sinclair's ROM
+        bad.append(('no ROM of its own', needs[0]))
     w = lambda h, l: R[h] * 256 + R[l]
     got = {'BC': w(2, 3), 'DE': w(4, 5), 'HL': w(6, 7), 'AF': w(0, 1), 'IX': w(8, 9), 'IY': w(10, 11),
            "BC'": w(18, 19), "DE'": w(20, 21), "HL'": w(22, 23), "AF'": w(16, 17), 'SP': R[12], 'I': R[14],
