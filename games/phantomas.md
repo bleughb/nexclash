@@ -99,7 +99,7 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - Event ending: rocket and helicopter scenes (0x7070, 0xBE50) run through 0xD0C1; the end text after the last one not reached.
 - Reads its own picture: yes at 0xCC2B, 0xCC4B (floor and walls), 0xCDB0 (switches), 0xB470 (arrows); no-trace trial: 30 of 80 forced rooms differ. The picture stays as it is.
 - Not understood: none.
-- Pace start: 40-46:ENTER; 100-104:ENTER
+- Pace start: 40-52:ENTER; 120-132:ENTER
 - Pace keys: Q,P
 - Pace pass: 0xAE88
 - Blitter evaluation: not used because the only block moved is sprite patterns of 128 bytes; CPU output at 28 MHz, a DMA send may be tried at B1 (docs/DDMA.md).
@@ -132,6 +132,8 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 
 - [local: this game calls the ROM's calculator for every object] failed: the pace looked 3 to 6 % too slow against the plain .nex, and the waits were blamed; a list of times at each step of one pass showed the extra time in the game's own ROM calls. The plain .nex has another ROM than the original. Measure against the .z80
 - [local: a scale measured by the build itself] worked: 12 draws at the start timed at the game's speed give one factor for the machine's contention; one build has a pace of 1.00 with and without it
+
+- [local: this game's title plays its tune in stretches and reads the keys between them] failed: start keys held for 6 frames were taken by one build and missed by another, which looked like a broken build; the original's code misses them too, only at other frames. Held for 12 frames they are always taken
 
 ## Friction
 - reuse: [none: only the toolkit commands were used]
