@@ -151,5 +151,58 @@
    "status": "pass",
    "build": "a1c1fc2e"
   }
- ]
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "a1c1fc2eab32aba8450091b3ab517f83",
+   "date": "2026-12-23",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: frame 1161 (build frame 1162): the notes call a gap of car body, the build leaves one of that size and place open (at (205, 96))",
+    "player-colour": "12 of 20 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 8 figure(s), never read at any moment (first frame 861 (build frame 857) at (119, 49))",
+    "figure-holes-see-through": "look item h: the gaps of 5 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 1161 (build frame 1162) at (125, 53))"
+   },
+   "look_open": {
+    "c": "frame 1161 (build frame 1162): the notes call a gap of car body, the build leaves one of that size and place open (at (205, 96)); the outline of 1 of 8 figure(s",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 891, (116, 46): look there)",
+    "h": "the gaps of 5 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 1161 (build frame 1162) at (125, 53))"
+   },
+   "pace": 0.9947,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "a1c1fc2eab32aba8450091b3ab517f83",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "8dd636506aeaed7e4a1c8d18fcee56b4"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
 }
