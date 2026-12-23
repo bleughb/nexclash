@@ -1,5 +1,7 @@
 # Fist II (128K, scrolling martial-arts fighting and exploration game)
 
+Techniques: `patch.scratch-redirect`, `patch.copper-sprite-list`, `optimise.pattern-cache`
+
 ## Next session
 Stage: B1 (hooks) is built and checked; B2 (the counted check) is open. Inputs: fist_ii_the_legend_continues.z80 sha256 626d19803f5e, fist_ii_the_legend_continues.rzx sha256 e60ac5b0524d. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
@@ -126,7 +128,7 @@ Measured on the whole recording, from the address to the last frame that shows a
 - [card patch.copper-sprite-list §Verification] worked: the picture check composes the figures from the game's own object table and pictures, not from what the hooks noted; every sprite pixel must equal it, so no pixel tolerance is needed.
 - [card patch.tail-restore §Use / do not use] failed: the survey's "unused" 128 bytes after 15,001 frames were code of the later fights. No check of the hooks could see it: each starts from the original's memory; a scan of the whole recording did. Restore the tail always; the 128K boot check then compares all RAM.
 - [local: the restart is drawn unseen] failed: figures back at the first copy after the blackout: a fighter on the black end screen for a few frames. Evidence: one flag in the whole recording, frame 96300, first taken for a gap in the check. Now a unit case and a broken build.
-- [local: this drawer's masks] failed: comparing a figure's rim with the original pixel by pixel: the rim depends on the bit position inside the byte.
+- [local: this game's drawer masks whole screen bytes, so the rim moves with x] failed: comparing a figure's rim with the original pixel by pixel: the rim depends on the bit position inside the byte.
 
 ## Friction
 - reuse: [none: nothing at survey]
