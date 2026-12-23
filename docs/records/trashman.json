@@ -1,0 +1,194 @@
+{
+ "name": "trashman",
+ "game": "Trashman (48K)",
+ "doc": "trashman.md",
+ "engine": "trashman",
+ "reference": "trashman",
+ "inputs": {
+  "snapshot": {
+   "name": "trashman.z80",
+   "md5": "26132646c91db7ac60a3c9d7003498da",
+   "path": "trashman/trashman.z80",
+   "note": "the recording's own start snapshot, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "trashman.rzx",
+    "md5": "992d758b49513edbde2094c06c150f5f",
+    "path": "trashman/trashman.rzx",
+    "role": "verify: menu, name entry and play through seven streets"
+   }
+  ]
+ },
+ "modules": [
+  "trashman"
+ ],
+ "own_modules": [
+  "trashman"
+ ],
+ "data": [
+  "asm/trashman_hooks.asm",
+  "docs/profiles/trashman.json",
+  "docs/sites/trashman.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "trashman.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 6,
+  "note": "auto: the build plays every street beside the original, pass by pass, with the same key reads: registers, RAM and map flags at every pass; the screen with its sprites against the original's, pixel by pixel; colour cells; the pictures the game leaves standing (texts after play, street flips) against the original's; unit cases for every picture and vehicle position"
+ },
+ "outputs": {
+  "plain": {
+   "file": "trashman.nex",
+   "md5": "ef55896801aa9421615d58d410b4e9b4"
+  },
+  "sprites": {
+   "file": "trashman_sprites.nex",
+   "md5": "d0e8756e3bbdb8993a482dc2e68218e5"
+  },
+  "nooutline": {
+   "file": "trashman_nooutline.nex",
+   "md5": "f67746e512f810585bbbb0fd1711a501"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Trashman (48K)",
+  "engine_col": "trashman (trashman.md)",
+  "build": "trashman_sprites.nex (the dustman, the dog, cars, lorry and cyclists as solid sprites in one fixed colour each, 1-pixel outline)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:trashman"
+ ],
+ "techniques": [
+  {
+   "application": "trashman.figures",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "every hook runs at 28 MHz and gives the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/trashman.md#results-b1-b2"
+   ],
+   "coverage": "the recording, every pass",
+   "result": "one pass a frame; the hooks add about 4,000 T of 40,000 free"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/trashman.md#results-b1-b2"
+   ],
+   "coverage": "the whole recording, every pass",
+   "result": "the logic reads the map's flag bits and the colour copy, both untouched"
+  },
+  "decision": "sprites over the bare street; the vehicles' tiles hold the ground",
+  "next_experiment": "hardware: the figures show, the street behind a text keeps its cars, a new street starts clean"
+ },
+ "built_from": {
+  "sources": "641cdb8943b10272",
+  "outputs": {
+   "sprites": "d0e8756e3bbdb8993a482dc2e68218e5",
+   "nooutline": "f67746e512f810585bbbb0fd1711a501"
+  }
+ },
+ "results": [
+  {
+   "application": "trashman.figures",
+   "check": "the screen with its sprites against the original's at every drawn moment; registers, RAM and map flags at every pass",
+   "scope": "the recording",
+   "evidence": "games/trashman.md#results-b1-b2",
+   "status": "pass",
+   "build": "d0e8756e"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "d0e8756e3bbdb8993a482dc2e68218e5",
+   "date": "2026-12-23",
+   "not_met": {
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
+   },
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 523, (143, 151): look there)",
+    "player-colour": "4 of 18 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: 5 figure(s) with a closed plain region, body or hole? Look (frame 823: the figure at (149, 130), 2,14-9,17 in it: `- Figure mask: NAME frame all 2,14-9,17 hole|body: <evidence>` settles it)"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 523, (143, 151): look there)",
+    "h": "5 figure(s) with a closed plain region, body or hole? Look (frame 823: the figure at (149, 130), 2,14-9,17 in it: `- Figure mask: NAME frame all 2,14-9,17 hole|"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "9abf7b4d977be54b789f8837ca0b6bdc",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "0b920847e8186c7246b6ccf76c5f0297"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "d0e8756e3bbdb8993a482dc2e68218e5",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "nooutline": "f67746e512f810585bbbb0fd1711a501"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
