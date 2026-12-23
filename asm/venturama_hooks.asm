@@ -22,12 +22,12 @@ PATCUT  EQU 56          ; the player's with cells cut out, an even number
 GMAX    EQU 8           ; a step of a cell takes this many frames at most
 SPR     EQU 32          ; the sprite border
 FONT0   EQU 0x3AE0      ; not-address: 544 zeros in the ROM image: 68 empty characters
-; what a hook costs the game, 256 = 1,170 T: the interrupt, a sprite written, his cells cut, a figure's new place, a slow print
-D_ISR   EQU 97
+; what a hook costs the game, 256 = 1,070 T: the interrupt, a sprite written, his cells cut, a figure's new place, a slow print
+D_ISR   EQU 125
 D_SHOW  EQU 40
-D_CUT   EQU 370
-D_PLACE EQU 90
-D_PRINT EQU 45
+D_CUT   EQU 400
+D_PLACE EQU 128
+D_PRINT EQU 78
 NENT    EQU 7           ; 5 pieces of creatures, the raft, the player
 ; a record
 E_ON    EQU 0           ; on show
@@ -44,22 +44,56 @@ E_SPR   EQU 10          ; its first hardware sprite
 E_CNT   EQU 11          ; how many
 
         ORG 0x386E
-        MACRO HOOK_IN
-        push af
-        push bc
-        push de
-        push hl
-        HLIB_SPEED_IN_SP
-        nextreg 0x53,HPAGE
-        ENDM
-        MACRO HOOK_OUT
-        nextreg 0x53,GAMEP3
-        HLIB_SPEED_OUT_SP
-        pop hl
-        pop de
-        pop bc
+; R goes back as the original leaves it: read at the start (A, off the stack at the end), then plus a hook's own constant: what the
+; displaced code adds less what the stub fetches outside the two (K_*, modulo 128; the verify compares R at every hook)
+        MACRO R_OUT delta
         pop af
+        ld b,a
+        and 0x80
+        ld c,a
+        ld a,b
+        add a,delta
+        and 0x7F
+        or c
+        ld r,a
         ENDM
+; the same for a hook whose way is always the same: less what it fetches itself. HL and AF lost
+        MACRO R_LESS delta
+        ld a,r
+        ld l,a
+        and 0x80
+        ld h,a
+        ld a,l
+        add a,delta
+        and 0x7F
+        or h
+        ld r,a
+        ENDM
+; the ROM leaves the last line of the character it printed in A' (F' = its flags): HL = the game's CHARS, A = the character
+        MACRO LAST_LINE
+        push de
+        ld e,a
+        ld d,8
+        mul d,e
+        add hl,de
+        pop de
+        ld a,l
+        or 7
+        ld l,a
+        ld a,(hl)
+        or a
+        ex af,af'
+        ENDM
+K_ISR   EQU 112                 ; not-address: modulo 128
+K_FAST  EQU 73                 ; not-address: the same
+K_SLOW  EQU 90                 ; not-address: the same
+K_MON   EQU 112                 ; not-address: the same
+K_PLY   EQU 112                 ; not-address: the same
+K_RAFT  EQU 112                 ; not-address: the same
+K_STR   EQU 115                 ; not-address: the same
+K_GONE  EQU 112                 ; not-address: the same
+K_FADE  EQU 112                 ; not-address: the same
+K_LD    EQU 111                 ; not-address: the same
 
 ; ---- once a frame: JP from ROM 0x0038 over PUSH AF / PUSH HL / the first byte of LD HL,(FRAMES) ----------------------------
 ; It may come inside another hook: the page in slot 3 and the selected register go back as they were.
@@ -69,6 +103,8 @@ e_isr:  push af
         push de
         ld bc,HW_PORT_NEXT_REG_SELECT
         in a,(c)
+        push af
+        ld a,r
         push af
         ld a,0x53               ; not-address: a register's number
         out (c),a
@@ -81,6 +117,7 @@ e_isr:  push af
         HLIB_SPEED_OUT_SP
         pop af
         nextreg 0x53,a
+        R_OUT K_ISR
         pop af
         ld bc,HW_PORT_NEXT_REG_SELECT
         out (c),a
@@ -112,15 +149,16 @@ e_print:
         call SITE_LOCAL_CHAR_PRINT
         pop hl
         ld (HW_CHARS),hl
+        LAST_LINE
         HLIB_SPEED_OUT_SP
         pop bc
+        R_LESS K_FAST
         pop af
         pop hl
         ret
 .slow:  add hl,D_PRINT
         ld (v_debt),hl
         nextreg 0x53,GAMEP3
-        pop af
         ld hl,(HW_CHARS)
         push hl
         ld hl,FONT0 - 0x20*8    ; not-address: as above
@@ -128,22 +166,19 @@ e_print:
         call SITE_LOCAL_CHAR_PRINT
         pop hl
         ld (HW_CHARS),hl
+        LAST_LINE
+        R_LESS K_SLOW
+        pop af
         pop hl
         ret
 ; the last cell of a creature's piece
-e_mon:  HOOK_IN
-        call p_mon
-        HOOK_OUT
+e_mon:  call h_mon
         jp e_print
 ; the player is printed (CALL over CALL ROM 0x0D4D)
-e_ply:  HOOK_IN
-        call p_ply
-        HOOK_OUT
+e_ply:  call h_ply
         jp 0x0D4D
 ; the raft's string (CALL over CALL string): DE = the string, BC its length
-e_raft: HOOK_IN
-        call p_raft
-        HOOK_OUT
+e_raft: call h_raft
         push hl
         ld hl,(HW_CHARS)
         push hl
@@ -152,29 +187,63 @@ e_raft: HOOK_IN
         call SITE_LOCAL_STRING_PRINT
         pop hl
         ld (HW_CHARS),hl
+        push af                 ; (the raft's last line is empty: A' is right as it is)
+        R_LESS K_STR
+        pop af
         pop hl
         ret
 ; a creature is tamed (CALL over CALL string, which wipes it; a picture of the scenery comes in its place)
-e_gone: HOOK_IN
-        call p_gone
-        HOOK_OUT
+e_gone: call h_gone
         jp SITE_LOCAL_STRING_PRINT
 ; ---- CALLs over LD HL,routine ------------------------------------------------------------------------------------------------
-e_lift: HOOK_IN
-        call p_lift
-        HOOK_OUT
+e_lift: call h_lift
         ld hl,SITE_LOCAL_SCROLL_ENTRY
         ret
 e_clear:
-        HOOK_IN
-        call p_clear
-        HOOK_OUT
+        call h_clear
         ld hl,SITE_LOCAL_WINDOW_ENTRY
         ret
-e_fade: HOOK_IN
-        call p_fade
-        HOOK_OUT
+e_fade: call h_fade
         ld hl,SITE_LOCAL_WINDOW_ENTRY
+        ret
+; the work of all these, in the hooks' page (table work there); every register kept
+h_mon:  push af
+        xor a
+        jr hook
+h_ply:  push af
+        ld a,4
+        jr hook
+h_raft: push af
+        ld a,8
+        jr hook
+h_gone: push af
+        ld a,12
+        jr hook
+h_lift: push af
+        ld a,16
+        jr hook
+h_clear:
+        push af
+        ld a,20
+        jr hook
+h_fade: push af
+        ld a,24
+hook:   push bc
+        push de
+        push hl
+        ld l,a
+        ld a,r
+        push af
+        HLIB_SPEED_IN_SP
+        nextreg 0x53,HPAGE
+        call p_hook             ; E = the constant for R
+        nextreg 0x53,GAMEP3
+        HLIB_SPEED_OUT_SP
+        R_OUT e
+        pop hl
+        pop de
+        pop bc
+        pop af
         ret
 rom_end:
         ASSERT rom_end <= FONT0 - 20    ; the stub's register block comes between
@@ -376,6 +445,20 @@ place:  ld a,1
         xor a
         ld (v_busy),a
         ret
+
+; L = 4 * the hook's number, DE as the game has it -> E = its constant for R
+p_hook: ld h,high work
+        ld a,(hl)
+        inc l
+        push hl
+        ld h,(hl)
+        ld l,a
+        call .go
+        pop hl
+        inc l
+        ld e,(hl)
+        ret
+.go:    jp (hl)
 
 p_ply:  push ix
         ld ix,PLY
@@ -772,6 +855,8 @@ LEFT=LEFT+1
         EDUP
 WAY=WAY+1
         EDUP
+        ALIGN 256
+work:   dw p_mon,K_MON,p_ply,K_PLY,p_raft,K_RAFT,p_gone,K_GONE,p_lift,K_LD,p_clear,K_LD,p_fade,K_FADE
 page_end:
 sheet   EQU 0x6F00              ; not-address: 128 bytes of the hooks' page behind the code
 plpat   EQU 0x7000              ; not-address: the player's 17 patterns again, filled in by the build

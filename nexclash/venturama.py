@@ -50,7 +50,7 @@ PIECES, RAFT, PLAYER, NENT = 5, 5, 6, 7              # the hooks' records
 SPRITE = {**{i: (3 + i, 1) for i in range(5)}, RAFT: (0, 3), PLAYER: (8, 1)}      # record -> first sprite, how many
 GMAX = 8                                             # frames a step takes at most
 ISR_T = 60 * 224                                     # not-address: T from the interrupt to the picture's first line, less a reserve
-CMP = [i for i in hooklib.CMP if i not in (16, 17)]  # not R (neither the game nor the ROM reads it), not A', F' (the ROM's print counts there)
+CMP = hooklib.CMP_R                                  # every register, R, A' and F' too
 STORE = (0x5BE0, 0x5BE4)                             # not-address: the scroller keeps the line that leaves the shaft there and never puts it back
 DEAD = 96                                            # not-address: dead stack below SP at the compare points
 KINDS = ('player', 'raft', 'creature')
@@ -981,6 +981,7 @@ def negative_patches(patch):
             ('the font not given back', _rom(patch, 'e_print', b'\xE1\x22\x36\x5C', b'\xE1\x22\x34\x5C')),
             ('the interrupt gives back another page', _rom(patch, 'e_isr', b'\xED\x92\x53', b'\xED\x92\x52')),
             ('28 MHz left on', _rom(patch, 'e_ply', b'\xED\x92\x07', b'\xED\x92\x02')),
+            ('R not handed back', _rom(patch, 'e_isr', b'\xC6\x70', b'\xC6\x71')),
             ('the selected register lost', _rom(patch, 'e_isr', b'\x01\x3B\x24\xED\x79\xD1', b'\x01\x3B\x24\x00\x00\xD1'))]
 
 

@@ -32,6 +32,10 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - First questions: clash: none in play. The survey's 42.7 % is the drawing of rooms: figures are printed into cells of their own, and over the whole recording the player's four cells came down on something already drawn in 0, 10, 5 and 6 % of his steps. BASIC: compiled BASIC (the same compiler as Hop 'n' Chop, its library at 0xEB30-0xFE00 is 99 to 100 % the same bytes); 57 % of the time is spent in the ROM, whose printer draws nearly everything. Edition: 48K, one. In play: yes; the recording plays the game to its end.
 - What helps the player: everything moves in jumps of a whole cell (8 pixels), about every 6 frames. Smoothness route: the player, the creatures and the raft become sprites that glide from cell to cell in the time the game leaves between two prints. Display only; the game's own steps, tests and speed stay.
 - Structure (read at A1): a pass prints the player (2 x 2 cells) one or two times, then lamps, the text line, the raft, sparks in the panel. He is taken away by four prints of an empty cell (0xAEDB, 0xAF25, 0xAF6F, 0xAFC5) and printed again (0xC360, 0xC3C7, 0xC434, 0xC4B3). Row and column are in 0xE355 and 0xE359, the picture's first code in 0xE341 (0x20-0x60 in steps of 4), the font for it at the address in CHARS (0x5C36).
+- Routine 0xC304: figure plotter. Evidence: 0xC360 LD HL,(0xE341)
+- Routine 0xB6B3: figure plotter. Evidence: 0xB6E1 LD HL,(0xE341)
+- Routine 0xBF90: figure plotter. Evidence: 0xBF97 LD HL,(0xE3B9)
+- Those three print the player, a creature's piece and the raft; the store itself is the ROM's (0x0BBC), for every character alike.
 - Routine 0xE678: scroller. Evidence: 0xE6CB LDIR
 - Routine 0xE400: scroller. Evidence: 0xE435 RR (HL)
 - Routine 0xE6EB: attribute writer. Evidence: 0xE6F4 LDIR
@@ -50,7 +54,7 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - Sprites: player 1, creatures 5, raft 3; clip window x 0-255, y 0-127.
 - Memory: nothing of the game's own is used. ROM code runs all the time: only 0x386E-0x3CFF of the image changes (stubs, then 544 zeros as the empty font) and the first three bytes of the interrupt handler at 0x0038. One 8K page of hooks in slot 3 inside a hook.
 - Interrupts: IM 1, ROM handler, on. The glide hangs on it: JP at 0x0038, at most 3,700 T of the 13,400 T before the picture starts; most frames under 200 T. It can come inside another hook, so it gives back the page in slot 3 and the selected register as it found them.
-- Pace: the hooks count what they cost, the interrupt most of it (about 700 T a frame), and pay it back by letting one of the game's own figure prints run at 28 MHz whenever that much has come together. Over 12,000 frames of play the build is 11 T a frame off the original's time. The BEEPER (0x03F8, called from 0xAA03, 0xB039, 0xB057, 0xB153, 0xB16B) runs at 3.5 MHz.
+- Pace: the hooks count what they cost, the interrupt most of it (about 800 T a frame), and pay it back by letting one of the game's own figure prints run at 28 MHz whenever that much has come together. Over the first 8,000 frames the build is 3 T a frame slower than the original, over the whole recording 137 (0.2 %: the rides and long waits print no figure). The BEEPER (0x03F8, called from 0xAA03, 0xB039, 0xB057, 0xB153, 0xB16B) runs at 3.5 MHz.
 - Default 1: met: player, all creatures and the raft are sprites, solid, from every call that prints them (the verify finds nothing under a figure once a pass)
 - Default 2: met: rooms, thread, things to take, lamps, text and panel stay on the ULA (whole screen compared once a pass)
 - Default 3: met: corrected at B1: creatures, bright scenery and things are in front of the player, cell by cell, as in the original; the player in front of the raft and of dark scenery
@@ -104,8 +108,8 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 ## Results
 - Whole recording (27,490 frames, one game to its end, 53 rooms, 4,357 passes), the build with its real hooks in step with the original on its port reads: registers, all memory and all colours equal at 75,900 places; the screen equal once a pass but for the cells the original prints a figure in, and those are empty in the build.
 - Sprites after each of 24,960 interrupts: never off the straight way, at the place within 8 frames, the pixels of the picture less the cells that hide him; at rest (3,175 pictures) exactly the original's pixels.
-- Not compared: R (neither the game nor the ROM reads it), A' and F' (the ROM's print counts in them), and 4 bytes at 0x5BE0 where the scroller keeps the line that leaves the shaft and never puts it back.
-- Unit cases, at all four speeds, in rooms of random colours: every picture of every figure over the whole room and its edges, the raft in all 26 columns, rides, plants and beast tamed, rooms cleared, fades: 163, the same again for the build with whole steps. 14 of 14 broken builds caught.
+- Not compared: 4 bytes at 0x5BE0 where the scroller keeps the line that leaves the shaft and never puts it back. R, A' and F' are handed back and compared too, though neither the game nor the ROM reads R.
+- Unit cases, at all four speeds, in rooms of random colours: every picture of every figure over the whole room and its edges, the raft in all 26 columns, rides, plants and beast tamed, rooms cleared, fades: 163, the same again for the build with whole steps. 15 of 15 broken builds caught.
 
 ## Lessons
 - [local: a clash number that counts the drawing of rooms] failed: the survey called the clash clear (42.7 %) and the game was taken for a colour job; a look at what lies under each printed cell showed that figures almost never touch scenery; the gain is smooth steps, not colours. Cost: the first hour's assumption, no build
@@ -115,6 +119,8 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - [local: here a figure's end is another picture printed by other code] failed: the first build that passed 6,000 frames left the sprite of a tamed plant standing over the picture that replaces it; a check that nothing is drawn under a figure at rest found it at frame 10,893. Cost: one round. Warning sign: a plan with no line for what ends a creature
 - [local: this game asks a cell's colour before it prints him there] worked: the same rule applied to every cell a gliding sprite passes gives the original's depth without a mask of the scenery
 - [kb lesson.figure-glide-whole-cell-games] worked: with every sprite written in the frame interrupt and only goals set by the print hooks, no upload and no position can meet the beam, and no busy count has to be made up
+
+- [local: the free divergence check asked for R where nothing reads it] failed: the hooks of this build left R as it came; the divergence check counts R, so every hook now adds its own constant, measured by the verify at each hook. Cost: one round. Warning sign: a register left out of the compare with a reason
 
 ## Friction
 - reuse: [doc docs/ENGINE_CONTRACT.md §Hook library (new engines; old ones keep theirs)]: hlib_speed as it is; the twin run of Hop 'n' Chop's verify was the pattern
