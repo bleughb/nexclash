@@ -80,6 +80,31 @@ Report: "keys that coded by colors, change the colors when you change rooms" (de
   the empty slots 0x00, panel rows 2-6 equal to the original's, default and Enhanced. Random events still differ
   from the original after the pick-up (R; see v1.3). Hardware: none.
 
+## Kempston Fire2 pickup (opt-in toggle on v14)
+
+Contributed by hgage2003 (pull request 718). NXC menu line **Kempston Fire2 pickup**, off by default: with Kempston chosen on
+the game's menu, joystick Fire2 (port 0x1F bit 5; the C button of a Mega Drive pad) acts as Z / Symbol Shift (pick up /
+drop). Fire 1, the keyboard and the cursor keys as before; combines with **QAOP + Space**.
+
+- Joystick: none: the game reads Kempston itself (0x93C9 IN A,(0x1F) with (0x5E00) & 6 = 2), so neither route of
+  docs/JOYSTICK.md applies (they give a joystick to a game with fixed keys and no Kempston read). This toggle adds a
+  button to the game's own Kempston mode; NR 0x05 is not written, the user's joystick mode stays.
+- Site: 0x938B (the pickup key routine, called once a main-loop pass from 0x7E6A) -> JP 0xD510. Stub of 38 bytes in game
+  RAM (asm/atic_atac_v14_kemp2_stub.asm; the bytes are `KEMP2_STUB` in atic_atac_v14.py): zeros in the start state, and
+  no byte of 0xD4C0-0xD560 is read or written in walk1, walk2 and t (scan --range, 21,003 frames). In game RAM on purpose: the
+  QAOP toggle owns the alt ROM image, and two .nxc toggles may not change the same byte. Limit: the three recordings walk few
+  rooms; the 243 zeros 0xD50C-0xD5FE follow the last graphic, and no word in the code points into the stub's bytes.
+- The stub leaves every register and flag as the original routine (its first form changed E and F, which the next
+  calls do not read). The added time is under 100 T a main-loop pass.
+- Builds: `sprites_kemp2` 4349b66d, `enhanced_kemp2` 7b86b9de; the default, Enhanced and the two QAOP builds are byte for
+  byte those of v1.8 (e018bbc1, 6b6c9a07, d7234976, 9027ffeb). The toggle changes 39 bytes of the default build.
+- Units (`kemp2_units`, the built bytes): four menu selections x six key sets x 64 Kempston bytes against the original
+  with Z held where Fire2 counts: registers, flags, memory, OUTs. On the default build (the toggle off), the toggle
+  build, and both toggles together; negative: the default build taken as the toggle build fails.
+- Results (2026-12-23, `selftest.py --game atic_atac --verify`): all six builds IDENTICAL on walk1, walk2 and t (whole recordings), every
+  negative detected; the recordings use the keyboard, so Fire2 itself is proved by the units only.
+- Not tested on a board by us: the stub's bytes changed after the contributor's own check of the first form.
+
 ## Rework (opt-in): Atic Atac .nxc v1.3 (engine atic_atac_v13, `NEXCLASH_REWORK=atic_atac_v13`)
 Ported from Jon Attree's .nxc work, 2026-11-04 (pilot runs/atic_atac/nexclash: d7abd1c + d12f9d9, 0dff248, 9d44fb7).
 Published .nxc: **Atic Atac v1.3** (github.com/jattree/nxc, patch ed872411). Dean's files and build (59493b75, pin

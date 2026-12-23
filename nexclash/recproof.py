@@ -1,16 +1,21 @@
 """Recording proof: does a person's recording hold the file to process? By content only, never by file name.
 
-    prove(file_path, rzx_path) -> {'hit', 'total', 'need', 'ratio', 'ok', 'line'}
+    prove(file_path, rzx_path) -> {'hit', 'total', 'need', 'ratio', 'ok', 'line', 'segment', 'frame', 'written', 'parts'}
     python -m nexclash.recproof FILE RECORDING      one line; exit 0 proved, 1 not proved, 2 unreadable
 
 The file to process is cut into 256-byte chunks (a snapshot: its RAM from 0x5B00 up, every bank of a 128K one; a tape: every data
 block of 256 bytes or more, flag and checksum bytes left out). A chunk with 8 distinct byte values or fewer (fill, blank
-screen, zero runs) is left out: it would be found anywhere. The recording's own start snapshot (its first snapshot block)
-gives the RAM searched: 0x4000-0xFFFF plus every 128K RAM bank. The proof holds when at least `need` chunks are found:
+screen, zero runs) is left out: it would be found anywhere. The recording's own start snapshot (its first snapshot block,
+else the later block that holds most) gives the RAM searched: 0x4000-0xFFFF plus every 128K RAM bank. The proof holds when at least `need` chunks are found:
 MIN_CHUNKS, half the chunks for a small file (at least MIN_SMALL), or for a 128K file's many the same share (SHARE). A
 snapshot file taken before the game unpacked itself (a loader's state, a title before it) is run for a while (played())
-and counted again: the game it becomes is what the recording holds or does not. A recording made on another release (another
-publisher's dump, a per-part load of a 128K file) shares only loader and font chunks: seen 9 to 10 of about 150.
+and counted again: the game it becomes is what the recording holds or does not. A tape whose blocks are not stored as they lie in RAM
+is loaded (tape2snap) and counted again. A recording that starts before the game unpacked itself holds long spans of the file but
+too few chunks: it is replayed on (REPLAY) and counted there. A recording made on another release (another
+publisher's dump, a per-part load of a 128K file) shares only loader and font chunks: seen 9 to 10 of about 150. Another build of
+the same game shares its graphics too, seen 71 of 164: under WEAK the code the recording runs must be the file's as well (probe()); a tape can hold it packed, so there the unknown code
+must also stand in the file with other addresses (akin()).
+Proved past its start (`segment`, `frame`), or one of several `parts` that do not follow on: part() writes the recording from there, and that is the one to use.
 
 Stage A0 (tools/runner.py) runs it before the survey. A failed proof drops the recording and the machine plays the file to
 process instead (never an owner question). It reads only the two files given; it looks for nothing else.
@@ -34,6 +39,12 @@ MIN_SMALL = 8               # a small file (under 2 * MIN_CHUNKS chunks) needs h
 TAPE_UNLIKE = 16            # bytes of a tape's chunk that may differ from the RAM where it lies (pokes, variables)
 SNAPSHOTS = ('.z80', '.sna', '.szx')
 TAPES = ('.tap', '.tzx')
+WEAK = 0.75                 # a proof on a smaller share of the chunks holds only when the code the recording runs is the file's too
+SPAN = 8                    # chunks in a row found: the recording may start before the rest was unpacked, so it is replayed on
+REPLAY = (25, 50, 100, 200, 500, 1000, 2000)       # the frames it is then looked at
+SHORT = 3000                # frames: a part shorter than a minute is said to be, perhaps, an intro
+AKIN = 0.3                  # a tape's other build: this share of the unknown code stands in the file in short pieces (its operands differ)
+CONTINUES = 0.9             # a later snapshot block with this share of the RAM the block before ended with goes on from it
 
 
 def chunks(data):
@@ -155,31 +166,239 @@ def need(total):
     return MIN_CHUNKS if total >= 2 * MIN_CHUNKS else max(MIN_SMALL, (total + 1) // 2)
 
 
-def recording_ram(rzx_path):
+def need_of_tape(total, ram):
+    """need() of a tape that holds more than fits in the RAM (levels loaded later): of what the recording's RAM can hold."""
+    held = len(chunks(ram[:0xC000]) if len(ram) <= 0x18000 else {*chunks(ram)})
+    return min(need(total), max(MIN_CHUNKS, need(held))) if total > held else need(total)
+
+
+def start_file(rzx_path, folder, index=0):
+    """The recording's snapshot block `index` written into folder, with its extension -> path."""
     from . import rzx as rzxmod
+    out, ext = rzxmod.extract(rzx_path, os.path.join(folder, 'start%d' % index), index)
+    os.replace(out, out + '.' + ext)
+    return out + '.' + ext
+
+
+def recording_ram(rzx_path, index=0):
     with tempfile.TemporaryDirectory() as td:
-        out, ext = rzxmod.extract(rzx_path, os.path.join(td, 'start'), 0)
-        os.rename(out, out + '.' + ext)
-        return snapshot_ram(out + '.' + ext)
+        return snapshot_ram(start_file(rzx_path, td, index))
+
+
+def _segments(rzx_path):
+    """-> (the bytes before the first snapshot block, [the bytes of each snapshot block and what follows it])."""
+    from . import rzx as rzxmod
+    with open(rzx_path, 'rb') as f:
+        d = f.read()
+    head, segs, i = bytearray(d[:10]), [], 10
+    while i < len(d):
+        n = rzxmod._block_length(d, i, rzx_path)
+        if d[i] == 0x30:
+            segs.append(bytearray())
+        (segs[-1] if segs else head).extend(d[i:i + n])
+        i += n
+    return bytes(head), [bytes(x) for x in segs]
+
+
+def _sim_ram(m):
+    """A simulator's RAM in snapshot_ram()'s order."""
+    banks = getattr(m, 'banks', None)
+    return bytes(m[a] for a in range(0x4000, 0x10000)) + (b''.join(map(bytes, banks)) if banks and banks[0] is not None else b'')
+
+
+def _replayed(rzx_path, frames):
+    """{frames played: RAM} of a recording; where it loses sync, those before it."""
+    from . import rzx as rzxmod
+    out, last = {}, max(frames)
+
+    def look(n, m):                               # rzx.scan counts from 0
+        if n + 1 in frames:
+            out[n + 1] = _sim_ram(m)
+        return n + 1 >= last
+    try:
+        rzxmod.scan(rzx_path, look)
+    except Exception:          # noqa: BLE001 - SkoolKitError: the frames before it still count
+        pass
+    return out
+
+
+def parts(rzx_path):
+    """[(first block, the block after its last, frames)]: the stretches of a recording that replay without a break. A later snapshot
+    block is an emulator's autosave when its RAM is what the replay holds there; else (a tape loaded in between) it is a new start,
+    and a replay that strips it loses sync there. The toolkit's own recorder starts every episode anew: one part."""
+    from . import rzx as rzxmod
+    head, segs = _segments(rzx_path)
+    out = []
+    with tempfile.TemporaryDirectory() as td:
+        one, counts = os.path.join(td, 'one.rzx'), []
+        for k, s in enumerate(segs):
+            with open(one, 'wb') as f:
+                f.write(head + s)
+            counts.append(rzxmod.frame_count(one))
+        if rzxmod.creator(rzx_path) == 'nexclash' or len(segs) < 2:
+            return [(0, len(segs), sum(counts))]
+        for k in range(len(segs)):
+            goes_on = False
+            if k:
+                with open(one, 'wb') as f:
+                    f.write(head + segs[k - 1])
+                end = _replayed(one, (counts[k - 1],)).get(counts[k - 1])
+                try:
+                    ram = recording_ram(rzx_path, k)
+                except Exception:      # noqa: BLE001 - an unreadable block starts nothing
+                    ram = b''
+                goes_on = bool(end and ram) and sum(x == y for x, y in zip(end, ram)) >= CONTINUES * min(len(end), len(ram))
+            if goes_on or k and not counts[k]:
+                out[-1] = (out[-1][0], k + 1, out[-1][2] + counts[k])
+            else:
+                out.append((k, k + 1, counts[k]))
+    return out
+
+
+def part(rzx_path, out, segment=0, frame=0):
+    """Write the recording from snapshot block `segment` (0 = the first), `frame` frames on, to `out` -> out: the blocks of its
+    part (parts()), never one that starts anew."""
+    import skoolkit.rzxplay as rp
+    from . import rzx as rzxmod
+    head, segs = _segments(rzx_path)
+    keep = segs[segment:next(b for a, b, _ in parts(rzx_path) if a <= segment < b)]
+    with tempfile.TemporaryDirectory() as td:
+        one = os.path.join(td, 'one.rzx')
+        if not frame:
+            with open(out, 'wb') as f:
+                f.write(head + b''.join(keep))
+            return out
+        with open(one, 'wb') as f:
+            f.write(head + b''.join(keep))
+        ctx, rest = rzxmod._replay(one, stop=frame)
+        rp.write_rzx(out, ctx, rest)
+    return out
+
+
+def written_before(rzx_path, segment, frame):
+    """[[lo, hi]] (flat) of the RAM the game wrote in the frames part() leaves out: its own state, never a patch."""
+    from . import memscan, simrun
+    head, segs = _segments(rzx_path)
+    sc = memscan.Scanner(None, [])
+    with tempfile.TemporaryDirectory() as td:
+        one = os.path.join(td, 'one.rzx')
+        with open(one, 'wb') as f:
+            f.write(head + segs[segment])
+        simrun.play_rzx(one, sc, stop=frame)
+    return written_ranges(sc.flags, [[0x4000, len(sc.flags) - 1]], memscan.WRITE)
+
+
+def loaded(path, cache={}):
+    """[(machine, the bytes of a .z80)] a tape gives when it is loaded as each machine loads it; [] when it does not load."""
+    key = os.path.abspath(path), os.path.getsize(path), os.path.getmtime(path)
+    if key not in cache:
+        from . import tape2snap
+        cache[key] = []
+        for machine in ('48', '128'):
+            with tempfile.TemporaryDirectory() as td:
+                out = os.path.join(td, 'loaded.z80')
+                try:
+                    if tape2snap.convert(path, out, machine)['z80']:
+                        with open(out, 'rb') as f:
+                            cache[key].append((machine, f.read()))
+                except Exception:      # noqa: BLE001 - a second look: without it the tape's own blocks decide
+                    pass
+    return cache[key]
+
+
+def _found(cs, ram):
+    """-> (chunks found in ram, the longest row of them)."""
+    hit = row = best = 0
+    for c in cs:
+        row = row + 1 if c in ram else 0
+        hit, best = hit + (row > 0), max(best, row)
+    return hit, best
 
 
 def prove(file_path, rzx_path):
-    """-> {'hit', 'total', 'need', 'ratio', 'ok', 'line'}. Raises ValueError / OSError when either file cannot be read."""
-    cs = file_chunks(file_path)
-    ram = recording_ram(rzx_path)
-    hit = sum(1 for c in cs if c in ram)
-    n, ran = need(len(cs)), ''
-    if hit < n:                                   # a file saved before its game unpacked itself: the game it becomes
-        cs2 = flat_chunks(played(file_path))
-        hit2 = sum(1 for c in cs2 if c in ram)
-        if cs2 and hit2 >= need(len(cs2)):
-            cs, hit, n, ran = cs2, hit2, need(len(cs2)), ', run for %d frames,' % RUN_FRAMES
-    ratio = hit / len(cs) if cs else 0.0
-    ok = bool(cs) and hit >= n
-    line = ('%d/%d chunks of %s%s in the recording\'s start RAM (%.0f%%; needs %d): %s' % (
-        hit, len(cs), os.path.basename(file_path), ran, 100 * ratio, n,
-        'proved, the recording holds the file to process' if ok else 'NOT proved, the recording is of another release'))
-    return {'hit': hit, 'total': len(cs), 'need': n, 'ratio': round(ratio, 3), 'ok': ok, 'line': line}
+    """-> {'hit', 'total', 'need', 'ratio', 'ok', 'line', 'segment', 'frame'}; segment (0 = the first) and frame say from where
+    the recording holds the file (part()). Raises ValueError / OSError when either file cannot be read."""
+    with tempfile.TemporaryDirectory() as td:
+        return _prove(file_path, rzx_path, td)
+
+
+def _prove(file_path, rzx_path, folder):
+    cs, starts, tape = file_chunks(file_path), [recording_ram(rzx_path)], is_tape(file_path)
+    forms = [('', file_path, cs)]                                # (what was counted, the file its code is compared with, chunks)
+
+    def look(form, segment, ram, frame=0):
+        what, code, c = form
+        hit, row = _found(c, ram)
+        n = need_of_tape(len(c), ram) if tape and code == file_path else need(len(c))
+        return {'what': what, 'code': code, 'hit': hit, 'total': len(c), 'need': n, 'row': row, 'segment': segment,
+                'frame': frame, 'ok': bool(c) and hit >= n}
+
+    def best(rows):
+        """The most of the file; the same: the earliest."""
+        return max(rows, key=lambda r: (r['ok'], r['hit'] / max(1, r['total']), -r['segment'], -r['frame']))
+
+    def load():
+        for machine, z80 in loaded(file_path) if tape and len(forms) == 1 else ():
+            p = os.path.join(folder, 'loaded%s.z80' % machine)
+            with open(p, 'wb') as f:
+                f.write(z80)
+            forms.append((', loaded as a %sK machine loads it,' % machine, p, file_chunks(p)))
+    first = got = look(forms[0], 0, starts[0])
+    if not got['ok']:                             # a file saved before its game unpacked itself: the game it becomes
+        run = flat_chunks(played(file_path))
+        if run:
+            forms.append((', run for %d frames,' % RUN_FRAMES, file_path, run))
+        load()
+        got = best([look(f, 0, starts[0]) for f in forms])
+    if not got['ok']:                             # a recording of several parts: the one that holds most of the file
+        for k in range(1, len(_segments(rzx_path)[1])):
+            try:
+                starts.append(recording_ram(rzx_path, k))
+            except Exception:  # noqa: BLE001 - an unreadable later block holds nothing
+                starts.append(b'')
+        got = best([look(f, k, r) for f in forms for k, r in enumerate(starts)])
+    if not got['ok'] and got['row'] >= SPAN and not start_file(rzx_path, folder, got['segment']).endswith('.sna'):      # (no .sna: SkoolKit cannot cut it) it starts before its game unpacked itself: replayed on
+        one, (head, segs) = os.path.join(folder, 'one.rzx'), _segments(rzx_path)
+        with open(one, 'wb') as f:
+            f.write(head + segs[got['segment']])
+        got = best([got] + [look(f, got['segment'], r, n) for n, r in _replayed(one, REPLAY).items() for f in forms])
+    if not got['ok']:
+        got = first
+    pieces = parts(rzx_path) if got['ok'] else []
+    if len(pieces) > 1 and not got['frame']:      # several starts of the same program: the longest (a first one is often an intro)
+        same = [(n, -k) for k, _, n in pieces for r in [look((got['what'], got['code'], next(f[2] for f in forms if f[0] == got['what'])), k,
+                                                             recording_ram(rzx_path, k))] if r['ok'] and r['hit'] >= 0.9 * got['hit']]
+        if same:
+            k = -max(same)[1]
+            starts += [b''] * (k + 1 - len(starts))
+            starts[k] = recording_ram(rzx_path, k)
+            got = look((got['what'], got['code'], next(f[2] for f in forms if f[0] == got['what'])), k, starts[k])
+    other, before = None, written_before(rzx_path, got['segment'], got['frame']) if got['ok'] and got['frame'] else []
+    if got['ok'] and got['hit'] < WEAK * got['total']:           # graphics alone can be that many: the code it runs decides
+        load()                                    # a tape's blocks are laid only where they are alike: its loaded state is compared
+        if tape and got['code'] == file_path and not got['frame']:        # (a load as the wrong machine holds next to nothing: the fuller one)
+            full = max([look(f, got['segment'], starts[got['segment']]) for f in forms if f[1] != file_path], key=lambda r: r['hit'], default=got)
+            got = full if full['ok'] else dict(got, code=full['code'])
+        at = part(rzx_path, os.path.join(folder, 'part.rzx'), got['segment'], got['frame']) if got['segment'] or got['frame'] or len(pieces) > 1 else rzx_path
+        code = probe(start_file(at, folder), at, got['code'], also=b'\0'.join(tape_blocks(file_path)) if tape else None, written=before)
+        # a tape's code can be packed until play: unknown code is another build's only when the file holds it in pieces
+        other = code if code and code['other'] and (not tape or code['akin'] >= AKIN) else None
+    hit, total, ratio = got['hit'], got['total'], got['hit'] / got['total'] if got['total'] else 0.0
+    where = 'start RAM' if not (got['segment'] or got['frame'] or len(pieces) > 1) else 'RAM at frame %d of segment %d of %d' % (
+        got['frame'], got['segment'] + 1, len(_segments(rzx_path)[1]))
+    ok = got['ok'] and not other
+    line = ('%d/%d chunks of %s%s in the recording\'s %s (%.0f%%; needs %d): %s' % (
+        hit, total, os.path.basename(file_path), got['what'], where, 100 * ratio, got['need'],
+        'proved, the recording holds the file to process' if ok else
+        'NOT proved, the recording is of another build: in its first %d frames %d code bytes that nothing in the game writes differ from '
+        'the file' % (other['frames'], other['differ']) if other else 'NOT proved, the recording is of another release'))
+    if ok and len(pieces) > 1:
+        frames, whole = next(n for a, b, n in pieces if a <= got['segment'] < b), sum(n for _, _, n in pieces)
+        if frames < SHORT and 2 * frames < whole:
+            line += ('. WARNING: that part is only %d of the recording\'s %d frames, perhaps a menu or an intro; the other parts hold too '
+                     'little of this file (levels loaded in between?): its play is not covered' % (frames, whole))
+    return {'hit': hit, 'total': total, 'need': got['need'], 'ratio': round(ratio, 3), 'ok': ok, 'line': line,
+            'segment': got['segment'], 'frame': got['frame'], 'written': before, 'parts': len(pieces)}
 
 
 CODE_MAX = 256              # more differing code bytes than this: another edition or packed code, not a patch
@@ -250,12 +469,32 @@ def _among(mem, later, a):
     return sum(x == y for x, y in zip(m, n)) >= 24 or len(set(later[max(0, a - 4):a + 5])) >= 4
 
 
-def code_diff(snapshot, rzx, clean, executed, written=(), run=True):
+def akin(mem, addresses, ram, size=6, sample=300):
+    """The share of these code bytes that stand in `ram` as another build's: `size` bytes in a row found, and 20 of the 32 round
+    them the same there too (the addresses in the instructions differ, their order does not). Packed code holds such short
+    pieces as well, but not in place among its neighbours."""
+    addresses = addresses[::max(1, len(addresses) // sample)]
+    good = 0
+    for a in addresses:
+        near = mem[a - 16:a + 16]
+        for lo in range(a - size + 1, a + 1):
+            w, at = mem[lo:lo + size], -1
+            for _ in range(8 if len(set(w)) >= 4 else 0):        # (the first places are enough: a common piece says nothing)
+                at = ram.find(w, at + 1)
+                if at < 0 or sum(x == y for x, y in zip(near, ram[max(0, at + a - lo - 16):at + a - lo + 16])) >= 20:
+                    break
+            if at >= 0 and sum(x == y for x, y in zip(near, ram[max(0, at + a - lo - 16):at + a - lo + 16])) >= 20:
+                good += 1
+                break
+    return good / max(1, len(addresses))
+
+
+def code_diff(snapshot, rzx, clean, executed, written=(), run=True, also=None):
     """-> None when there is nothing to compare (no clean dump, or the snapshot is not the recording's embedded start state),
     else ([(addr, snapshot byte, clean byte)] nothing in the game writes, [the same] the game writes or moves itself). executed, written:
     ranges of memscan's flat indexes (a replay's); the game's absolute stores count as writes too, as a replay does not reach
     every one of them. clean may be a tape: its blocks are compared where they lie in RAM (tape_image()). run: what is left is looked for
-    in the file's game once it runs (played()) too. Addresses from 0x10000 up are 128K banks: 0xC000 + bank * 0x4000 + offset."""
+    in the file's game once it runs (played()) too. also: more bytes the file holds (a loaded tape's blocks). Addresses from 0x10000 up are 128K banks: 0xC000 + bank * 0x4000 + offset."""
     from . import rzx as rzxmod
     from skoolkit.snapshot import Snapshot
     if not (clean and rzx and os.path.isfile(clean) and os.path.isfile(rzx)):
@@ -278,7 +517,7 @@ def code_diff(snapshot, rzx, clean, executed, written=(), run=True):
         return [], []
     own = {a for lo, hi in written for a in range(lo, hi + 1)}
     own |= stored(mem, ref, [a for a in diff if a not in own])
-    own |= moved(mem, [a for a in diff if a not in own], b'\0'.join(tape_blocks(clean)) if is_tape(clean) else snapshot_ram(clean))
+    own |= moved(mem, [a for a in diff if a not in own], (b'\0'.join(tape_blocks(clean)) if is_tape(clean) else snapshot_ram(clean)) + b'\0' + (also or b''))
     left = [a for a in diff if a not in own]
     if run and left:
         later = played(clean)
@@ -294,10 +533,11 @@ def other_edition(rest, executed):
     return len(rest) > CODE_MAX and 4 * len(rest) >= sum(hi - lo + 1 for lo, hi in executed if lo >= 0x4000)
 
 
-def probe(snapshot, rzx, clean, frames=PROBE_FRAMES):
+def probe(snapshot, rzx, clean, frames=PROBE_FRAMES, also=None, written=()):
     """The code comparison over the recording's first frames, before any survey -> None (nothing to compare) or
     {'frames', 'differ', 'other'}. It ends as soon as it shows another edition; a smaller difference is left to the survey's
-    longer replay, which sees more of the game's own writes."""
+    longer replay, which sees more of the game's own writes. also: more bytes the file holds (code_diff()); 'akin' then says
+    how much of the unknown code the file holds in pieces. written: ranges the game wrote before this recording starts."""
     from . import memscan, simrun, survey
     if code_diff(snapshot, rzx, clean, []) is None:
         return None
@@ -309,10 +549,13 @@ def probe(snapshot, rzx, clean, frames=PROBE_FRAMES):
     class Probe(memscan.Scanner):
         def look(self, n, run=False):
             executed = survey.exec_ranges(self.flags, memscan.EXEC)
-            rest = code_diff(snapshot, rzx, clean, executed, written_ranges(self.flags, executed, memscan.WRITE), run)[0]
+            rest = code_diff(snapshot, rzx, clean, executed, written_ranges(self.flags, executed, memscan.WRITE) + list(written), run, also)[0]
             if other_edition(rest, executed) and not run:        # said only after the file itself was run
                 return self.look(n, run=True)
             out.update(frames=n, differ=len(rest), other=other_edition(rest, executed))
+            if also is not None and out['other']:
+                out['akin'] = akin(_flat(_snapshot(snapshot)), [r[0] for r in rest], snapshot_ram(clean) + b'\0' + also
+                                   if not is_tape(clean) else also)
 
         def on_frame(self, n):
             if n % 250 == 0:
@@ -389,8 +632,8 @@ def selfcheck():
     rnd, frames = random.Random(7), globals()['RUN_FRAMES']
     globals()['RUN_FRAMES'] = 120                    # the planted games unpack at once
     with tempfile.TemporaryDirectory() as t:
-        def z80(name, ram):
-            write_snapshot(os.path.join(t, name), list(ram), ['PC=32768', 'SP=65000'], [])
+        def z80(name, ram, state=()):
+            write_snapshot(os.path.join(t, name), list(ram), ['PC=32768', 'SP=65000'], list(state))
             return os.path.join(t, name)
 
         def rec(name, snap):
@@ -495,6 +738,92 @@ def selfcheck():
             p = prove(os.path.join(t, 'o128.z80'), r128)
             if p['ok'] is not want or not p['hit']:
                 bad.append('recproof: a 128K file with %d of its banks in the recording: %s' % (keep, p['line']))
+        # another build shares the graphics (64 chunks) but runs other code: refused; the files the recording is of still prove
+        for name, want in (('fresh', True), ('edition', False)):
+            ram = bytearray(_flat(_snapshot(g[name]))[0x4000:0x10000])
+            ram[0x1B00:0x4000] = rnd2.randbytes(0x2500)              # what the recording does not hold (another level): under WEAK
+            p = prove(z80(name + '_level.z80', ram), g['rzx'])
+            if p['ok'] is not want or p['hit'] < p['need'] or p['ratio'] >= WEAK or not want and 'another build' not in p['line']:
+                bad.append('recproof: a recording against %s: %s' % (name, p['line']))
+        # several parts, each its own start: the one that holds the file is named, and part() writes the recording from there
+        rival, z_o = snapshot_ram(os.path.join(t, 'other.z80')), open(os.path.join(t, 'other.z80'), 'rb').read()
+        still = bytearray(game)                                     # a copy that runs on the spot: its next block goes on from it
+        still[0x4000:0x4002] = b'\x18\xFE'
+        z_s = open(z80('still.z80', still, ['iff=0']), 'rb').read()
+        several = os.path.join(t, 'several.rzx')
+        rzxmod.write_rzx(several, [(z_o, [(100, [])]), (z_s, [(100, [])] * 4), (z_s, [(100, [])] * 3), (z_o, [(100, [])])], creator='Fuse')
+        p = prove(z80('still2.z80', still), several)
+        cutted = part(several, os.path.join(t, 'cut.rzx'), p['segment'], p['frame'])
+        if not p['ok'] or p['segment'] != 1 or p['frame'] or 'segment 2 of 4' not in p['line'] or not prove(z80('still3.z80', still), cutted)['ok'] \
+                or rzxmod.frame_count(cutted) != 7:
+            bad.append('recproof: a recording of several parts: %s, %d frames kept' % (p['line'], rzxmod.frame_count(cutted)))
+        rzxmod.write_rzx(several, [(z_s, [(100, [])] * 3), (z_o, [(100, [])] * 50)], creator='Fuse')       # only the intro holds it: said
+        p = prove(z80('still6.z80', still), several)
+        if not p['ok'] or p['segment'] or 'only 3 of the recording\'s 53 frames' not in p['line']:
+            bad.append('recproof: only a short part holds the file: %s' % p['line'])
+        # the first part holds the file too but is short (an intro): the longest is taken; true autosaves stay one part
+        z_n = bytearray(still)
+        z_n[0x1B00:0x3500] = rnd2.randbytes(0x1A00)                  # the same program with another level loaded
+        z_n = open(z80('next.z80', z_n, ['iff=0']), 'rb').read()
+        rzxmod.write_rzx(several, [(z_n, [(100, [])] * 2), (z_s, [(100, [])] * 9)], creator='Fuse')
+        p = prove(z80('still4.z80', still), several)
+        q = prove(z80('next4.z80', _flat(_snapshot(os.path.join(t, 'next.z80')))[0x4000:0x10000]), several)
+        if (p['segment'], p['parts'], q['segment'], q['parts']) != (1, 2, 0, 2) or parts(several) != [(0, 1, 2), (1, 2, 9)]:
+            bad.append('recproof: the longest of several parts: %s; %s; %r' % (p['line'], q['line'], parts(several)))
+        rzxmod.write_rzx(several, [(z_s, [(100, [])] * 4), (z_s, [(100, [])] * 3)], creator='Fuse')
+        p = prove(z80('still5.z80', still), several)
+        if parts(several) != [(0, 2, 7)] or p['parts'] != 1 or 'start RAM' not in p['line']:
+            bad.append('recproof: autosaves taken for new starts: %r, %s' % (parts(several), p['line']))
+        rzxmod.write_rzx(several, [(z_o, [(100, [])])] * 3, creator='Fuse')
+        if prove(f, several)['ok']:
+            bad.append('recproof: a recording of several parts of another release was proved')
+        # a tape with levels the RAM never holds together: what the recording can hold counts, and another release still fails
+        levels = os.path.join(t, 'levels.tap')
+        with open(levels, 'wb') as fh:
+            for body in (bytes(game[0x1B00:]), random.Random(21).randbytes(0xA000), random.Random(22).randbytes(0xA000)):
+                fh.write((len(body) + 2).to_bytes(2, 'little') + b'\xFF' + body + b'\0')
+        a, b = prove(levels, r_same), prove(levels, r_other)
+        if not a['ok'] or a['total'] != 485 or b['ok']:
+            bad.append('recproof: a tape with levels loaded later: %s; another release: %s' % (a['line'], b['line']))
+        # a tape's other build is told from its packed code: 200 instructions with other addresses, against pieces in another order
+        ins = [bytes(rnd2.randrange(1, 200) for _ in range(5)) for _ in range(200)]
+        one, two = (b''.join(x + bytes([0xCD, k & 0xFF, hi]) for k, x in enumerate(ins)) for hi in (0x81, 0x92))
+        packed = b''.join(x + rnd2.randbytes(9) for x in ins)
+        addr = range(16, len(one) - 16)
+        if akin(one, addr, two) < 0.8 or akin(one, addr, packed) > 0.1:
+            bad.append('recproof: another build told by its code: %.2f, packed code %.2f' % (akin(one, addr, two), akin(one, addr, packed)))
+        # a recording that starts before the game unpacked its code (0x8800 up, XOR 55): proved where it has, with the frame named
+        turn = bytes.fromhex('f3 210088 110068 7e ee55 77 23 1b 7a b3 20f6 18fe')
+        plain = bytearray(game)
+        plain[0x4000:0x4002] = b'\x18\xFE'                              # the file is the game after it: it runs on the spot
+        for name, base, want in (('packed', plain, True), ('packed_other', rival, False)):
+            ram = bytearray(base)
+            ram[0x4000:0x4000 + len(turn)] = turn
+            ram[0x4800:0xB000] = bytes(b ^ 0x55 for b in ram[0x4800:0xB000])
+            rz = os.path.join(t, name + '.rzx')
+            rzxmod.write_rzx(rz, [(open(z80(name + '_s.z80', ram), 'rb').read(), [(6000, [])] * 200)])
+            p = prove(z80('plain.z80', plain), rz)
+            if p['ok'] is not want or want and not p['frame']:
+                bad.append('recproof: a recording from before the game unpacked itself, %s: %s' % (name, p['line']))
+            if want:
+                cutted = part(rz, os.path.join(t, 'cut2.rzx'), p['segment'], p['frame'])
+                q = prove(z80('plain.z80', plain), cutted)
+                own = p['written']
+                if not any(lo <= 0x8800 and hi >= 0xEFFF for lo, hi in own) or any(lo <= 0x7000 <= hi for lo, hi in own):
+                    bad.append('recproof: what the game wrote before the cut: %r' % own[:6])
+                if not q['ok'] or q['frame'] or q['written'] or rzxmod.frame_count(cutted) != 200 - p['frame']:
+                    bad.append('recproof: the recording cut at frame %d: %s' % (p['frame'], q['line']))
+        # a tape whose own loader works for 14 s, then loads and unpacks the game: its blocks prove nothing, its loaded state does
+        from .tape2snap import CODE, _tape, _block
+        ram = bytearray(game)
+        ram[0x5000:0x5000 + len(CODE)] = CODE
+        loader = bytes.fromhex('f3 21003a 0600 10fe 2b 7c b5 20f7 37 3eff dd210090 110050 cd5605 f3 210090 010050 7e ee55 77 23 0b 78 b1 20f6 c30090')
+        tape = os.path.join(t, 'own_loader.tap')
+        open(tape, 'wb').write(_tape(loader, _block(b'\xFF' + bytes(b ^ 0x55 for b in ram[0x5000:0xA000]))))
+        for name, base, want in (('unpacked', ram, True), ('unpacked_other', rival, False)):
+            p = prove(tape, rec(name + '.rzx', z80(name + '_s.z80', base)))
+            if p['ok'] is not want or want and 'loaded as a' not in p['line']:
+                bad.append('recproof: a tape with its own loader, %s: %s' % (name, p['line']))
         for name, want in (('fresh', False), ('loader', False), ('crunched', False), ('edition', True)):
             p = probe(g['start'], g['rzx'], g[name])
             if not p or p['other'] is not want or want and p['differ'] < 1000 or not want and p['differ']:
