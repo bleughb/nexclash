@@ -6266,6 +6266,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "nosferatu_the_vampyre",
@@ -6277,7 +6278,8 @@
       "plain": "f66b9f2823d6cf475f313057bbcb700f",
       "sprites": "68a78172ab4dd7d27e2a75bf041764b9"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
