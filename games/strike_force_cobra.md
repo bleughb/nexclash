@@ -3,7 +3,7 @@
 Techniques: `patch.pace-limiter`, `patch.display-atomic-switch`, `patch.restore-speed`, `patch.preserve-r`
 
 ## Next session
-Stage: B1 built; B2 (full verify, look) is open. Inputs: strike_force_cobra.z80 sha256 e5db5819c10d, strike_force_cobra.rzx sha256 d69cfde63d9c, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: B2 (verify, look) done; the whole-recording verify and stamp (B3) and a board are open. Inputs: strike_force_cobra.z80 sha256 e5db5819c10d, strike_force_cobra.rzx sha256 d69cfde63d9c, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B3).
 
 ## Snapshot and start (0b)
 48K; PC 58 (0x003A); IM 1, DI, I = 0x3F; up to 14 bytes below the interrupted SP; border 2. Plain: strike_force_cobra.nex: tail at 0x8F89 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (127 bytes the game reads there, first 0x5B01); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -72,6 +72,8 @@ Moving figures yes: the player's soldier and others walk the isometric rooms (pr
 - Clean scenery: possible: rooms are drawn from wall tiles, one plotter and an attribute map, and figures are on a layer of their own.
 - Design asks: effects
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; f not judged: figure colours between the moments (no sprite figure was followed); h not judged: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (B1)
 - Files: asm/strike_force_cobra_hooks.asm (stubs in the alt ROM, one page of code, the start-up), nexclash/strike_force_cobra.py, docs/sites/strike_force_cobra.json. Next pages: 24 ROM image, 26 code and directory, 32-37 Layer 2, 38-43 canvas, 44 up the pictures (80 KB, 88 figure graphics and the erasers, both ways round).
@@ -86,6 +88,10 @@ Moving figures yes: the player's soldier and others walk the isometric rooms (pr
 - Pace: no frame wait in the game; every hook pads to the original's time. Simulator 1.01; emulator 1.007; a second emulator, the recording from frame 4,672 to its end on both builds: 0.996 with the constants of an earlier build (then a line more a plot), 14,000 passes with every port read as recorded.
 - Blitter evaluation: CPU: 128 to 49,152 bytes a copy in rows of 34 to 256, a row with its ULA row; the whole-room copy (285 in 123,199 frames) is the only block above the crossover, and it has to follow the ULA row by row: candidate: none.
 - Screen compared: the hooks write nothing on the ULA screen; every pixel and colour cell stays the game's own.
+- Look moment 1: same room (the green wall in the yellow yard, clock 991), the soldier solid dark white with his black lines and outline, legs and body one figure, in front of the wall; he is one leg pose on, and one or two pixels along, from the original's; nothing left behind.
+- Look moment 2: same room and clock (979), the soldier in the same stride, solid, no line across the waist; wall, border and panel as in the original; nothing left behind.
+- Look moment 3: same room and clock (967), the soldier solid, one step further in his stride than the original's; clear on the yellow ground and on the wall's black foot; nothing left behind.
+- Look moment 4: same room, clock (955) and pose, the soldier solid, the gap between his legs open to the ground; nothing left behind. All four moments show one soldier in one room: robots, guns and overlaps are judged by the build's own checks and the emulator pictures, not here.
 - Seen by eye beside the original: two room changes frame by frame (the old soldier stays until the new room's rows pass over him, both show in the one frame that is half drawn, as in the original); rooms with droid, saucer, drones, walker, ball, scientist, grenade, explosion; the end of the game with its melt.
 
 ## Lessons
@@ -121,3 +127,4 @@ Moving figures yes: the player's soldier and others walk the isometric rooms (pr
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage A1 (design: Layer 2 companion of the composed buffer).
 - 2026-12-23 stage B1 (hooks, engine; design corrected: Layer 2 never goes off, wall tiles and the melt hooked).
+- 2026-12-23 stage B2 (full verify, look, pace; beta).
