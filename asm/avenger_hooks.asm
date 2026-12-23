@@ -189,7 +189,7 @@ h_floor: ld a,(V_N)
         ld e,(hl)
         inc hl
         ld d,(hl)
-        ld hl,-(SITE_LOCAL_RECORDS + 4 * RECSIZE)
+        ld hl,-(SITE_LOCAL_RECORD_FIRST + 4 * RECSIZE)
         add hl,de
         ld a,h
         or a
@@ -262,7 +262,7 @@ h_list: xor a
         ld (V_CNT),a
         ld iy,SPR
         ld hl,(SITE_LOCAL_VIEW_ORIGIN)
-        ld de,-SITE_LOCAL_VIEW_ORIGIN_ZERO
+        ld de,-SITE_LOCAL_VIEW_ZERO
         add hl,de
         ld de,96                ; not-address: cells in a row of the map
         ld bc,-1
@@ -305,7 +305,7 @@ h_list: xor a
         ret
 
 ; record IX with picture DE
-h_fig:  ld hl,-SITE_LOCAL_PICTURES
+h_fig:  ld hl,-SITE_LOCAL_GFX_FIRST
         add hl,de
         ld a,h
         cp 0x27                 ; not-address: 1,232 x 8 bytes of pictures and masks
@@ -325,7 +325,7 @@ h_fig:  ld hl,-SITE_LOCAL_PICTURES
 ; its number
         push ix
         pop hl
-        ld de,-SITE_LOCAL_RECORDS
+        ld de,-SITE_LOCAL_RECORD_FIRST
         add hl,de
         ld a,l
         ld c,-1

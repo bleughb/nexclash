@@ -168,19 +168,19 @@
    "kind": "data"
   },
   {
-   "name": "local.pictures",
+   "name": "local.gfx.first",
    "kind": "value",
    "value": "0x5B00",
    "note": "first picture: fifteen things, 16 x 16, 32 bytes each with a mask behind; the ninja's from +0x3C0, the beasts' from +0x18C0"
   },
   {
-   "name": "local.records",
+   "name": "local.record.first",
    "kind": "value",
    "value": "0xAE6A",
    "note": "seven records of 28 bytes"
   },
   {
-   "name": "local.records.order",
+   "name": "local.order.list",
    "kind": "value",
    "value": "0xCACD",
    "note": "address of the list of the records, first drawn first"
@@ -192,7 +192,7 @@
    "note": "map address of the view's corner less 97"
   },
   {
-   "name": "local.view.origin_zero",
+   "name": "local.view.zero",
    "kind": "value",
    "value": "0xDD9F",
    "note": "its value for the level's corner"
@@ -234,7 +234,7 @@
    "note": "first private tile a figure is composed into"
   },
   {
-   "name": "local.tile.private_end",
+   "name": "local.tile.last",
    "kind": "value",
    "value": "0xF800",
    "note": "behind the last one"

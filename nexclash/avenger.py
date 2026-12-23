@@ -58,8 +58,8 @@ DRAW, VCALL, VBACK, THINK = S('local.pass.draw'), S('local.view.call'), S('local
 PICS = (S('local.picture.shifted'), S('local.picture.even'), S('local.picture.mirrored'))
 CLOSE, CSTEP, SHUT = S('local.close.entry'), S('local.close.step'), S('local.close.end')
 OSTEP, TEXT, WIPE = S('local.open.step'), S('local.text.entry'), S('local.wipe')
-RECS, CLOSED, INKSTEP = S('local.records'), S('local.view.closed'), S('local.items.step')
-TCOL, PRIV0, PRIV1 = S('local.tile.colours'), S('local.tile.private'), S('local.tile.private_end')
+RECS, CLOSED, INKSTEP = S('local.record.first'), S('local.view.closed'), S('local.items.step')
+TCOL, PRIV0, PRIV1 = S('local.tile.colours'), S('local.tile.private'), S('local.tile.last')
 SITES = {PICS[0]: ('e_pic', 0xCD), PICS[1]: ('e_pic', 0xCD), PICS[2]: ('e_pic', 0xCD), VCALL: ('e_copy', 0xCD), VBACK: ('e_post', 0xCD),
          CSTEP: ('e_close', 0xCD), SHUT: ('e_shut', 0xCD), OSTEP: ('e_open', 0xCD), TEXT: ('e_text', 0xC3), WIPE: ('e_wipe', 0xCD)}
 INTERIORS = tuple(a + k for a in SITES for k in (1, 2))
@@ -86,7 +86,7 @@ def _w(peek, a):
 
 def pictures():
     """[(name, kind, picture, mask, cells wide and high)]: every picture of the game, in the order of their numbers."""
-    out, base = [], S('local.pictures')
+    out, base = [], S('local.gfx.first')
     for k in range(15):
         out.append(('thing %d' % k, 'star' if k in (11, 12) else 'thing', base + 64 * k, base + 64 * k + 32, 2))
     n = base + 0x3C0            # not-address: offset of the ninja's pictures
@@ -187,7 +187,7 @@ def pattern(pix, x0, y0):
 
 def make_tables(peek, cmap=None, outline=True):
     """-> (picture address / 8 -> number, {bank: its patterns}): four 16 x 16 patterns a picture."""
-    figs, base = pictures(), S('local.pictures')
+    figs, base = pictures(), S('local.gfx.first')
     pmap, pats = bytearray(b'\xFF' * PMAP_LEN), []
     for n, f in enumerate(figs):
         pmap[(f[2] - base) // 8] = n
@@ -198,7 +198,7 @@ def make_tables(peek, cmap=None, outline=True):
 
 
 def colour_identity(peek):
-    a = S('local.pictures')
+    a = S('local.gfx.first')
     return {'schema': 1, 'game': ENGINE, 'engine': ENGINE, 'keys': 'avenger-gfx-1: %04X picture byte, bit = pixel',
             'inputs': hashlib.md5(bytes(peek(a + i) for i in range(0x2640))).hexdigest(), 'geometry': None}     # not-address: length
 
@@ -480,7 +480,7 @@ def in_view(p):
 
 def noted(peek, ix, de):
     """(record number, record, picture, mirrored, x, y on the screen) of a figure the composer has just asked for."""
-    o = _w(peek, S('local.view.origin')) - S('local.view.origin_zero')
+    o = _w(peek, S('local.view.origin')) - S('local.view.zero')
     x = (_w(peek, ix) & 0xFFFE) - 8 * (o % 96) + VIEW[0]        # not-address: 96 cells in a row of the map
     y = _w(peek, ix + 2) - 8 * (o // 96) + VIEW[1]
     return (ix - RECS) // RECSIZE, ix, de, peek(ix + 11) >> 1 & 1, x, y
@@ -877,7 +877,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, step=None):
 def scene(rnd, mem, k):
     """Random records round the view: every picture the game has, both ways round, over each other and over its edges."""
     w = lambda a, v: mem.__setitem__(slice(a, a + 2), bytes((v & 255, v >> 8 & 255)))          # noqa: E731
-    o = _w(mem.__getitem__, S('local.view.origin')) - S('local.view.origin_zero')
+    o = _w(mem.__getitem__, S('local.view.origin')) - S('local.view.zero')
     vx, vy, figs = 8 * (o % 96), 8 * (o // 96), pictures()          # not-address: 96 cells in a row of the map
     things, ninjas, beasts = figs[:15], figs[15:36], figs[36:]
     for r in range(NREC):
