@@ -1964,11 +1964,12 @@
    "doc": "city_connection.md",
    "nex": {
     "plain": "bed32316e3c17624abdf068c5eb8d19b",
-    "sprites": "a1c1fc2eab32aba8450091b3ab517f83",
-    "nooutline": "8dd636506aeaed7e4a1c8d18fcee56b4"
+    "sprites": "44f0ada6481331455ee90c24bdeaec0e",
+    "nooutline": "c4b56390e7cb5c5bf4dcc4a9d9d6e604"
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "city_connection",
@@ -1978,10 +1979,11 @@
      "proof": "differential",
      "nex": {
       "plain": "bed32316e3c17624abdf068c5eb8d19b",
-      "sprites": "a1c1fc2eab32aba8450091b3ab517f83",
-      "nooutline": "8dd636506aeaed7e4a1c8d18fcee56b4"
+      "sprites": "44f0ada6481331455ee90c24bdeaec0e",
+      "nooutline": "c4b56390e7cb5c5bf4dcc4a9d9d6e604"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },

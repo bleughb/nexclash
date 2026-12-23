@@ -36,6 +36,7 @@ M_BAL   EQU 2
 M_FIGS  EQU 4           ; vans, oil, spikes, cat
 M_CANS  EQU 8
 M_PCS   EQU 16
+M_FADE  EQU 64          ; the warp ride: its colours fade until the window is black
 M_ROW   EQU 32          ; the bonus page: a balloon every 12 pixels
 ; figure numbers in FTAB: 0-19 the car's pictures, then
 F_VAN   EQU 20
@@ -88,7 +89,7 @@ backs:  dw SITE_LOCAL_BACK_PASS
         dw SITE_LOCAL_BACK_PIECES
         db M_FIGS | M_PCS
         dw SITE_LOCAL_BACK_WARP
-        db M_CAR
+        db M_CAR | M_FADE
         dw SITE_LOCAL_BACK_STREET
         db M_CANS
         dw SITE_LOCAL_BACK_BONUS
@@ -253,6 +254,13 @@ h_list: xor a
         ld (V_LIM),a
         ld iy,SPR
         ld a,(V_MODE)
+        and M_FADE
+        jr z,h_lit
+        ld a,(SITE_LOCAL_FADE_MASK)
+neg_fade:
+        or a
+        ret z                   ; black on black: the original shows no car either
+h_lit:  ld a,(V_MODE)
         bit 0,a
         call nz,l_car
         ld a,(V_MODE)

@@ -658,6 +658,9 @@ def picture_check(m, canvas, get, o, p, c):
     fl = []
     items = canvas.standing(get)
     road = canvas.roads(get)
+    if all((get(BUF + hwaddr.ATTR - hwaddr.SCREEN + 32 * r + x) & 63) == 0 for r in range(3, 23) for x in range(3, 29)):
+        c['copies of a black window: nothing may show'] += 1
+        items = []
     want, got = layer(items, road), m.sprites()
     c['figures shown'] += len(items)
     c['sprite pixels compared'] += len(want)
@@ -881,6 +884,16 @@ def unit_tests(patch, states, cases=24):
                 fl += game(m, canvas, mem, 'local.pieces.pass', sp, c)
             ok('a lost car, its pieces and what they turn into', fl)
         canvas.before = []
+        if k % 3 == 1:              # the warp ride's last step before its bonus page: every colour of the window black
+            dark = bytearray(mem)
+            for r in range(3, 24):
+                a = BUF + hwaddr.ATTR - hwaddr.SCREEN + 32 * r + 3
+                dark[a:a + 26] = bytes(26)
+            dark[S('local.fade.mask')] = 0
+            fl = game(m, canvas, dark, 'local.draw.car', sp, c)
+            fl += game(m, canvas, dark, 'local.copy.call', sp, c, S('local.back.warp'))
+            ok('the car goes with the light of the warp ride', fl or (['%d left' % m.shown()] if m.shown() else []))
+            canvas.before = []
         fl = game(m, canvas, mem, 'local.copy.call', sp, c, S('local.back.page'))
         ok('an empty page takes every figure away', fl or (['%d left' % m.shown()] if m.shown() else []))
     u['unit: most sprites shown'] = c['max sprites shown']
@@ -900,6 +913,7 @@ NEGATIVES = {   # name: (block, symbol, offset, bytes)
     'copied while the beam is on the picture': ('page', 'neg_beam', 1, b'\x01'),
     'the original\'s time not waited out': ('page', 'neg_time', 0, b'\xC9\x00\x00'),
     'pieces of another picture of the car': ('page', 'neg_pieces', 0, b'\x00\x00\x00'),
+    'the car stays in the dark of the warp ride': ('page', 'neg_fade', 0, b'\x3C'),
     'R one off': ('rom', 'neg_r', 1, None),
     'outline drawn thick': None,
 }

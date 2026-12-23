@@ -262,6 +262,24 @@
    "note": "the first can: flag bit 0, column, row, where the 8 bytes under it are, its cell in the buffer, its colour cell, that colour; the second 10 bytes on"
   },
   {
+   "name": "local.fade.mask",
+   "kind": "value",
+   "value": "0xB780",
+   "note": "the warp ride: ANDed with every colour of the buffer; 0: the window is black, nothing in it can be seen"
+  },
+  {
+   "name": "local.warp.start",
+   "kind": "value",
+   "value": "0xB400",
+   "note": "the warp: the ride, WARP BONUS, the ride into another city"
+  },
+  {
+   "name": "local.warp.finish",
+   "kind": "value",
+   "value": "0xB403",
+   "note": "its second part"
+  },
+  {
    "name": "local.flying.list",
    "kind": "value",
    "value": "0x6C00",
