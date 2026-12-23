@@ -5,7 +5,7 @@
  "evidence": [
   {
    "game": "games/carlos_sainz.md",
-   "text": "A new view in 743 of 799 frames against 208 of 785; 12,050 views equal to the original's drawing rules, the last of each pass equal to its own buffer.",
+   "text": "A new view in 743 of 799 frames against 208 of 785; 500,976 views equal to the original's drawing rules, the last of each pass equal to its own buffer.",
    "quote": "views drawn in the interrupt from a copy of the pass's state",
    "shown_on": "simulator"
   }
