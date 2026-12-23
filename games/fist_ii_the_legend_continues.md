@@ -67,7 +67,8 @@ Moving figures: yes (preview.png: the player fighter, enemy fighters and a panth
   black in every figure; ground shadows stay black, no outline. Checked on every ground: yellow, green, cyan, black, the
   house's wood and white, and the five places whose cave green the game repaints (0xA6EB): bright red in 35, 37, 38, 43, bright magenta in the last one, 62. The only fighter of a red place is kind 1:
   that is why kind 1 is yellow and kind 3 red, not the other way round as first planned.
-- Blitter evaluation: used: pattern uploads by sprite DMA, 128 bytes a move, only when a pose is not in the cache: 9,295 in the whole recording's 18,867 lists, 0.6 a copy, worst 20 (2,560 bytes); the attributes go through the Copper.
+- Blitter evaluation: used: pattern uploads by sprite DMA, 128 bytes a move, only when a pose is not in the cache: 9,295 in the whole recording, 0.6 a copy, worst 20 (2,560 bytes); the attributes go through the Copper.
+- Checked over the whole recording (96,570 frames), the default build, and Clean scenery just before the black-screen fix: 42,497 figures, 14,472 copies, 4,320 scroll steps, 74 places, 1 blackout; 3206 pictures equal to the pixel, 4,394 views of the option as the sheet; 18,866 sprite lists, at most 27 sprites; no difference in registers, R, memory or speed.
 - Pace: 0xB779 a figure 529 T; 0xB6AE a copy 3,798 T with its list, worst 12,379; the composer pays them back (7,950 T a rectangle); a scroll step 8,100 T early, worst 64,826 late (its HALT); in all 1.1 % ahead on the simulator (no wait states), 0.6 % ahead on JNext, game state equal at 400 of 400 updates.
 - Pace start: 300-311:CAPS+6; 400-411:ENTER
 - Pace keys: A
