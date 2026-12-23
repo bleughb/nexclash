@@ -639,7 +639,6 @@ neg_beam:
         jr nz,bw_l
         ret
 v_outl: db 0xFF                 ; the outline option: 0xFF on (default), 0 = `No figure outlines`
-ZIMG:   ds 48                   ; an empty image: the game's body XORs nothing
 rom_end:
 
 ; ---- the state page's own code (Next page SPAGE, seen at slot 6 while a hook runs; built into the page) ---------
@@ -815,6 +814,7 @@ mk_l:   ld e,(hl)
         ld (V_CPY),a
         ret
 FIXC:   db 0x25,0x28,0x38,0x3B,0x43,0x4C,0x82,0xC6,0xF0  ; not-address: where the high bytes of its 9 absolute operands lie
+ZIMG:   ds 48                   ; an empty image: the copy XORs nothing
 ; held: a call whose move goes on (IX = the frame, the images empty): the copy of the body gives the registers, the R and
 ; the two operands the original leaves; then as after the game's body.
 held:   call mkcopy
