@@ -1,0 +1,375 @@
+{
+ "game": "venturama",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "start.entry",
+   "addr": "0xEBD7",
+   "bytes": "d3fe000010d4",
+   "mask": "ffffffffffff",
+   "note": "the snapshot's PC (waits for a key at the start)"
+  },
+  {
+   "name": "local.print",
+   "addr": "0xFA59",
+   "bytes": "e5d5c5f5d7f1c1d1e1c9",
+   "mask": "ffffffffffffffffffff",
+   "note": "prints the character in A through the ROM (RST 16), all registers kept"
+  },
+  {
+   "name": "local.print.string",
+   "addr": "0xF073",
+   "bytes": "78b1c81acd59fa130b18f5",
+   "mask": "ffffffffffffffffffffff",
+   "note": "prints BC characters from DE through local.print"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0xCF53",
+   "bytes": "c35acf10053c3d11",
+   "mask": "ffffffffffffffff",
+   "note": "once a pass of the game: the text line under the panel"
+  },
+  {
+   "name": "local.player.start",
+   "addr": "0xC35D",
+   "bytes": "cdf8f62a41e3",
+   "mask": "ffffffffffff",
+   "note": "the player's first cell: AT row, column"
+  },
+  {
+   "name": "local.player.cell.one",
+   "addr": "0xC364",
+   "bytes": "cd59facd43f7",
+   "mask": "ffffffffffff",
+   "note": "CALL print: his top left cell. Patched: CALL e_print"
+  },
+  {
+   "name": "local.player.cell.two",
+   "addr": "0xC3D1",
+   "bytes": "cd59facd43f7",
+   "mask": "ffffffffffff",
+   "note": "CALL print: top right. Patched: CALL e_print"
+  },
+  {
+   "name": "local.player.cell.three",
+   "addr": "0xC43E",
+   "bytes": "cd59facd43f7",
+   "mask": "ffffffffffff",
+   "note": "CALL print: bottom left. Patched: CALL e_print"
+  },
+  {
+   "name": "local.player.cell.four",
+   "addr": "0xC4BD",
+   "bytes": "cd59facd43f7",
+   "mask": "ffffffffffff",
+   "note": "CALL print: bottom right. Patched: CALL e_print"
+  },
+  {
+   "name": "local.player.done",
+   "addr": "0xC4C3",
+   "bytes": "cd4d0d3e13d7",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x0D4D (the colours back): every way through the four cells comes here. Patched: CALL e_ply"
+  },
+  {
+   "name": "local.piece.cell.one",
+   "addr": "0xB6E5",
+   "bytes": "cd59fa2a41e3",
+   "mask": "ffffffffffff",
+   "note": "CALL print: a creature's piece, top left. Patched: CALL e_print"
+  },
+  {
+   "name": "local.piece.cell.two",
+   "addr": "0xB6F2",
+   "bytes": "cd59fa2a6de3",
+   "mask": "ffffffffffff",
+   "note": "CALL print: top right. Patched: CALL e_print"
+  },
+  {
+   "name": "local.piece.cell.three",
+   "addr": "0xB728",
+   "bytes": "cd59fa2a41e3",
+   "mask": "ffffffffffff",
+   "note": "CALL print: bottom left. Patched: CALL e_print"
+  },
+  {
+   "name": "local.piece.cell.four",
+   "addr": "0xB735",
+   "bytes": "cd59facd43f7",
+   "mask": "ffffffffffff",
+   "note": "CALL print: bottom right. Patched: CALL e_mon"
+  },
+  {
+   "name": "local.raft.one",
+   "addr": "0xBFDE",
+   "bytes": "cd73f0cd43f7",
+   "mask": "ffffffffffff",
+   "note": "CALL string: the raft, first picture. Patched: CALL e_raft"
+  },
+  {
+   "name": "local.raft.two",
+   "addr": "0xC000",
+   "bytes": "cd73f0cd43f7",
+   "mask": "ffffffffffff",
+   "note": "CALL string: the raft, second picture. Patched: CALL e_raft"
+  },
+  {
+   "name": "local.raft.string.one",
+   "addr": "0xBFCB",
+   "bytes": "100313007879797a7b10071301",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "ink 3, bright 0, 78 79 79 7A 7B, ink 7, bright 1"
+  },
+  {
+   "name": "local.raft.string.two",
+   "addr": "0xBFED",
+   "bytes": "100313007c7d7d7e7f10071301",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "the same with 7C 7D 7D 7E 7F"
+  },
+  {
+   "name": "local.plant.tamed",
+   "addr": "0xC752",
+   "bytes": "cd73f02a6de3",
+   "mask": "ffffffffffff",
+   "note": "CALL string: a tamed plant's upper half is wiped, its lower half drawn anew. Patched: CALL e_gone"
+  },
+  {
+   "name": "local.beast.tamed",
+   "addr": "0xC946",
+   "bytes": "cd73f0210100",
+   "mask": "ffffffffffff",
+   "note": "CALL string: the tamed beast's upper half is wiped, its lower half drawn anew. Patched: CALL e_gone"
+  },
+  {
+   "name": "local.plant.string",
+   "addr": "0xC74A",
+   "bytes": "8080",
+   "mask": "ffff",
+   "note": "two empty characters"
+  },
+  {
+   "name": "local.beast.string",
+   "addr": "0xC93C",
+   "bytes": "80808080",
+   "mask": "ffffffff",
+   "note": "four empty characters"
+  },
+  {
+   "name": "local.player.draw",
+   "addr": "0xC304",
+   "bytes": "cd4d0d3e13d7",
+   "mask": "ffffffffffff",
+   "note": "the routine that prints the player; the unit cases start here"
+  },
+  {
+   "name": "local.piece.draw",
+   "addr": "0xB6B3",
+   "bytes": "cd6ffa3e10d7",
+   "mask": "ffffffffffff",
+   "note": "a creature's piece is printed; the unit cases start here"
+  },
+  {
+   "name": "local.raft.draw",
+   "addr": "0xBF90",
+   "bytes": "cd6ffa210d00",
+   "mask": "ffffffffffff",
+   "note": "the raft is printed; the unit cases start here"
+  },
+  {
+   "name": "local.plant.tame",
+   "addr": "0xC721",
+   "bytes": "cd6ffa2a6de3",
+   "mask": "ffffffffffff",
+   "note": "a plant is tamed; the unit cases start here"
+  },
+  {
+   "name": "local.beast.tame",
+   "addr": "0xC913",
+   "bytes": "cd6ffa210100",
+   "mask": "ffffffffffff",
+   "note": "the beast is tamed; the unit cases start here"
+  },
+  {
+   "name": "local.room.black",
+   "addr": "0xCEA3",
+   "bytes": "214fe7e52100",
+   "mask": "ffffffffffff",
+   "note": "the room's colours go black, all of it"
+  },
+  {
+   "name": "local.fade",
+   "addr": "0xE265",
+   "bytes": "214fe7e52147",
+   "mask": "ffffffffffff",
+   "note": "a step of the fade: colour 71 less the step"
+  },
+  {
+   "name": "local.lift.ride",
+   "addr": "0xB135",
+   "bytes": "2178e6cdddf8",
+   "mask": "ffffffffffff",
+   "note": "LD HL,scroll: one line of a lift ride. Patched: CALL e_lift"
+  },
+  {
+   "name": "local.balloon.ride",
+   "addr": "0xC16E",
+   "bytes": "2178e6cdddf8",
+   "mask": "ffffffffffff",
+   "note": "LD HL,scroll: one line of the balloon's rise. Patched: CALL e_lift"
+  },
+  {
+   "name": "local.room.dark",
+   "addr": "0xCEAD",
+   "bytes": "214ee7cdddf8",
+   "mask": "ffffffffffff",
+   "note": "LD HL,window: the room's colours go black before a new room is drawn. Patched: CALL e_clear"
+  },
+  {
+   "name": "local.fade.step",
+   "addr": "0xE278",
+   "bytes": "214ee7cdddf8",
+   "mask": "ffffffffffff",
+   "note": "LD HL,window: one of eight steps of the fade. Patched: CALL e_fade"
+  },
+  {
+   "name": "local.scroll",
+   "addr": "0xE679",
+   "bytes": "004fe6c00f0f0fc6406779e6078467798787e6e0",
+   "mask": "ffffffffffffffffffffffffffffffffffffffff",
+   "note": "the scroller's code behind its first operand, which the game sets"
+  },
+  {
+   "name": "local.window.code",
+   "addr": "0xE756",
+   "bytes": "21df57d511200004",
+   "mask": "ffffffffffffffff",
+   "note": "sets a window of colours; its operands are set by the game"
+  },
+  {
+   "name": "local.gfx.player",
+   "kind": "data",
+   "addr": "0x9B00",
+   "bytes": "042f000905001327",
+   "mask": "ffffffffffffffff",
+   "note": "17 pictures of 2 x 2 characters: the player"
+  },
+  {
+   "name": "local.gfx.one",
+   "kind": "data",
+   "addr": "0xA100",
+   "bytes": "0038644428c040e3",
+   "mask": "ffffffffffffffff",
+   "note": "16 pictures: snake pieces, plants, crab claws, butterfly"
+  },
+  {
+   "name": "local.gfx.two",
+   "kind": "data",
+   "addr": "0xA400",
+   "bytes": "00031b3833046c6d",
+   "mask": "ffffffffffffffff",
+   "note": "16 pictures: spider and the other two-piece creature"
+  },
+  {
+   "name": "local.gfx.raft",
+   "kind": "data",
+   "addr": "0x9AC0",
+   "bytes": "0029440044281100",
+   "mask": "ffffffffffffffff",
+   "note": "the raft's ten characters (eight kept)"
+  },
+  {
+   "name": "local.window",
+   "kind": "value",
+   "value": "0xE74E",
+   "note": "the routine that sets a window of colours; the byte after its first is the colour"
+  },
+  {
+   "name": "local.picture",
+   "kind": "value",
+   "value": "0xE341",
+   "note": "first character of the picture printed next"
+  },
+  {
+   "name": "local.player.row",
+   "kind": "value",
+   "value": "0xE355",
+   "note": "the player's row"
+  },
+  {
+   "name": "local.player.column",
+   "kind": "value",
+   "value": "0xE359",
+   "note": "the player's column"
+  },
+  {
+   "name": "local.piece",
+   "kind": "value",
+   "value": "0xE36D",
+   "note": "the loop's variable: number of the creature's piece, 1-5"
+  },
+  {
+   "name": "local.raft.turn",
+   "kind": "value",
+   "value": "0xE34D",
+   "note": "which of the raft's two pictures"
+  },
+  {
+   "name": "local.piece.rows",
+   "kind": "value",
+   "value": "0xE329",
+   "note": "pointer to the rows of the pieces, a word each, from 1"
+  },
+  {
+   "name": "local.piece.columns",
+   "kind": "value",
+   "value": "0xE32D",
+   "note": "pointer to their columns"
+  },
+  {
+   "name": "local.piece.ink",
+   "kind": "value",
+   "value": "0xE395",
+   "note": "the ink a piece is printed in"
+  },
+  {
+   "name": "local.raft.column",
+   "kind": "value",
+   "value": "0xE3B9",
+   "note": "the raft's column"
+  },
+  {
+   "name": "local.font.player",
+   "kind": "value",
+   "value": "0x9A00",
+   "note": "CHARS for the player's pictures"
+  },
+  {
+   "name": "local.font.one",
+   "kind": "value",
+   "value": "0xA000",
+   "note": "CHARS for the creatures of the first set"
+  },
+  {
+   "name": "local.font.two",
+   "kind": "value",
+   "value": "0xA300",
+   "note": "CHARS for the second set"
+  },
+  {
+   "name": "local.font.raft",
+   "kind": "value",
+   "value": "0x9700",
+   "note": "CHARS for the raft"
+  },
+  {
+   "name": "local.scroll.entry",
+   "kind": "value",
+   "value": "0xE678",
+   "note": "the scroller: a shaft of four columns one line up"
+  }
+ ]
+}
