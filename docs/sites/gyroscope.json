@@ -64,14 +64,14 @@
    "name": "local.others.clear",
    "addr": "0xD71F",
    "bank": 0,
-   "bytes": "ccf7d6",
+   "bytes": "ccf7d63e13",
    "note": "a lost life: CALL Z,the erase of the others. Patched: CALL Z,e_clear: their sprites off"
   },
   {
    "name": "local.bonus.wipe",
    "addr": "0xD3D9",
    "bank": 0,
-   "bytes": "cd440e",
+   "bytes": "cd440e2ae3",
    "note": "after the bonus: CALL the ROM's clear of rows 3-23. Patched: CALL e_wipe: every sprite off"
   },
   {
@@ -134,7 +134,7 @@
    "name": "local.title.literal",
    "addr": "0xE62B",
    "bank": 0,
-   "bytes": "b720f9",
+   "bytes": "b720f97e",
    "note": "the title unpacker behind a copied byte: OR A / JR NZ"
   },
   {
@@ -169,7 +169,7 @@
    "name": "local.bonus.wait",
    "addr": "0xD3CD",
    "bank": 0,
-   "bytes": "cd88db",
+   "bytes": "cd88db010006",
    "note": "behind the bonus box: CALL the tune"
   },
   {

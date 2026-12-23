@@ -587,7 +587,7 @@ def ends(pc, get, R):
     return (pc + 3,), sp
 
 
-LIVE = [i for i in hooklib.CMP]
+CMP = list(hooklib.CMP)            # every register, but what the plotter loads first (DEAD); R is compared apart
 DEAD = {'player': (hooklib.F, hooklib.H, hooklib.L), 'other': (hooklib.F, hooklib.H, hooklib.L)}      # the plotter loads them first
 FREE_R = ('title', 'text', 'fall', 'burst', 'scroll', 'level', 'clear', 'wipe', 'show')
 
@@ -610,7 +610,7 @@ def event(rig, pc, get, R, c, speed=None, at=None, line=None):
     ok1, o, so, low1 = _orig(get, R, pc, stops, spe, at and (0, at[1]))
     if not ok1 or not ok2:
         return ['%s: no return (%s %s)' % (kind, ok1, ok2)]
-    fl = ['%s: register %d %02X/%02X' % (kind, i, so.registers[i], spm.registers[i]) for i in LIVE
+    fl = ['%s: register %d %02X/%02X' % (kind, i, so.registers[i], spm.registers[i]) for i in CMP
           if so.registers[i] != spm.registers[i] and i not in DEAD.get(kind, ())]
     if not at and speed is None:
         d = (spm.registers[15] - so.registers[15]) & 127
@@ -682,7 +682,7 @@ def _title(rig, pc, get, R, c, line=None):
     ok2, p, spm, _ = go(patched)
     if not ok1 or not ok2:
         return ['title: no return (%s %s)' % (ok1, ok2)]
-    fl = ['title: register %d %02X/%02X' % (i, so.registers[i], spm.registers[i]) for i in LIVE if so.registers[i] != spm.registers[i]]
+    fl = ['title: register %d %02X/%02X' % (i, so.registers[i], spm.registers[i]) for i in CMP if so.registers[i] != spm.registers[i]]
     more = int(rig.last_t - so.last_t)
     c['titles'] += 1
     c['T title'] += more
