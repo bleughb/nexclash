@@ -7,7 +7,7 @@
 ; - e_copy (after the HALT and the interrupt's sound, at the head of the game's own wait of 463 turns): which copy this is, is
 ;   read from its return address (BACKS), which figures stand in the buffer from the game's own records. Then, below the picture
 ;   (line 192 on): the sprites are made and shown, a road strip that lies over a figure is cut out of its pattern, the cans,
-;   which are whole coloured cells, are exchanged with the cells they cover, and the game's copy runs at 28 MHz;
+;   which colour their whole cell, give the cell its own colour back, and the game's copy runs at 28 MHz;
 ; - e_end (the copy's end): the cans go back into the buffer, and the hook waits until the original's copy would have ended
 ;   (lib/hlib_pace.asm). The original's copy is slower than the beam: its new picture is seen from the next frame on; so is this.
 ; No other instruction of the game is touched. Stubs in the alt ROM image at ROM_ORG; the work in the state page at slot 0.
@@ -186,25 +186,13 @@ neg_back:
 neg_time:
         jp hlib_pace_wait
 
-; the can at IX: if it is in the window and no road lies on it, its cell and the one it covers change places. C = its bit
+; the can at IX: if it is in the window and no road lies on it, its cell takes the colour it covers, and back. C = its bit
 swap:   call canseen
         ret nz
         ld a,(V_SW)
         or c
         ld (V_SW),a
-swapit: ld l,(ix+5)
-        ld h,(ix+6)
-        ld e,(ix+3)
-        ld d,(ix+4)
-        ld b,8
-.l:     ld a,(de)
-        ld c,(hl)
-        ld (hl),a
-        ld a,c
-        ld (de),a
-        inc de
-        inc h
-        djnz .l
+swapit:
         ld l,(ix+7)
         ld h,(ix+8)
         ld a,(ix+9)

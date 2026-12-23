@@ -37,10 +37,10 @@ SCREEN_TOP = hwaddr.ATTR + 767
 LINE = 224                      # not-address: T a line
 
 SPECTRUM = [0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]   # indices 1-15
-BLACK, WHITE, YELLOW, MAGENTA = 8, 7, 6, 3
-BRED, BMAGENTA, BYELLOW = 10, 11, 14
+BLACK, WHITE, RED = 8, 7, 2
+BRED, BYELLOW, BWHITE = 10, 14, 15
 OUTLINE = BLACK                 # the 1-pixel outline of every figure: change it here
-KINDS = {'car': WHITE, 'van': YELLOW, 'cat': BMAGENTA, 'balloon': MAGENTA, 'oil': BYELLOW, 'spike': BRED, 'can': 2}
+KINDS = {'car': WHITE, 'van': BYELLOW, 'cat': BRED, 'balloon': BWHITE, 'oil': BYELLOW, 'spike': BRED, 'can': RED}   # all on show in the first city
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'city_connection_colours.json')    # a painting read back; none yet
 RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': 'docs/profiles/city_connection_colours.json', 'clear': False,
             'note': 'City Connection colour map (docs/COLOURS.md): key = picture byte (hex address, check = its value), bit = '
@@ -687,7 +687,7 @@ def picture_check(m, canvas, get, o, p, c):
                 c['cells of a can, freed of its colour'] += o[at] != p[at]
             for j in range(8):
                 a = buf_addr(cx * 8, ry * 8 + j) + scr
-                if not cell and o[a] != p[a]:
+                if o[a] != p[a]:
                     fl.append('screen %04X: original %02X, build %02X' % (a, o[a], p[a]))
                     return fl
     c['visible colour cells checked'] += len({(x >> 3, y >> 3) for x, y in got} | cans)
