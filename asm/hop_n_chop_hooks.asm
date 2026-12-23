@@ -1,16 +1,17 @@
 ; Hop 'n' Chop (Redwood Designs, 1995, 48K) - player, enemies and flying objects as hardware sprites (games/hop_n_chop.md).
 ; Every game address is a SITE_* name (docs/sites/hop_n_chop.json), hardware values are HW_*.
 ; The game is compiled BASIC: one drawer puts a figure into the clean copy of the room and writes the box to the screen.
-; - e_fig (the drawer's start): the figure's four sprites, then the drawer goes on with an empty picture: it writes the
-;   clean room, with its own time and its own registers. The drawer first clears its buffer, 256 bytes; the hook does that at
-;   28 MHz and spends the rest of that time on its work, the wait for the beam and what the other hooks owe.
+; - e_fig (the drawer's start): the figure's four sprites. The drawer goes on as it is, but for its store: LD (BC),A in place of
+;   LD (HL),A, the same time, and BC points into the ROM there, so nothing is written: the screen keeps the clean room. It first
+;   clears its buffer, 256 bytes; the hook does that at 28 MHz and spends the rest of that time on its work, the wait for the
+;   beam and what the other hooks owe.
 ; - e_obj (a flying object printed by the ROM): its sprite; then the ROM prints a space that changes nothing.
 ; - e_off / e_hit / e_caught: one object's sprite goes. e_clear: all go. e_restore: the clean room is copied back, and the
 ;   sprites of each third of the screen go when it has been copied, as the original's figures do.
 ; - e_bub: the speech bubble covers what lies under it: those pixels are cut out of the figures' sprites. The same cut hides a
 ;   figure where the original's cannot be seen: in cells whose ink is their paper (the water he sinks into).
 ; The stubs live in alt ROM image 1, the work in the hooks' own page, mapped into slot 3 inside a hook only: the game's
-; stack and the ROM interrupt handler never use it. Interrupts stay on. Nothing in the game or the ROM reads R.
+; stack and the ROM interrupt handler never use it. Interrupts stay on. R goes back too.
 
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
@@ -30,45 +31,66 @@ DXM     EQU 25          ; the same for a mirrored picture: 26 of the 32 columns 
 DOBJ    EQU 28          ; sprite border 32, less the 4 clear pixels round a character
 
         ORG 0x386E
-; the frame of every hook that keeps all registers
+; the frame of every hook that keeps all registers. R goes back as the original leaves it: read at the start (A, off the
+; stack at the end), then plus a hook's own constant: what the displaced code adds less what the stub itself fetches
+; outside the two (K_*, modulo 128; the verify compares R at every hook)
+        MACRO R_OUT delta
+        pop af
+        ld b,a
+        and 0x80
+        ld c,a
+        ld a,b
+        add a,delta & 0x7F
+        and 0x7F
+        or c
+        ld r,a
+        ENDM
         MACRO HOOK_IN
         push af
         push bc
         push de
         push hl
         ld d,a
+        ld a,r
+        push af
         HLIB_SPEED_IN_SP
         nextreg 0x53,HPAGE
         ENDM
-        MACRO HOOK_OUT
+        MACRO HOOK_OUT delta
         nextreg 0x53,GAMEP3
         HLIB_SPEED_OUT_SP
+        R_OUT delta
         pop hl
         pop de
         pop bc
         pop af
         ENDM
+K_FIG   EQU 126                   ; not-address: the drawer's first instructions add 774
+K_OBJ   EQU 77                   ; not-address: a character printed by the ROM adds 90
+K_OFF   EQU 113                   ; not-address: one instruction
+K_ALL   EQU 113                   ; not-address: the same
+K_TOP   EQU 116                   ; not-address: with K_ALL: LD BC / LDIR over 4,096 bytes
+K_BUB   EQU 116                   ; not-address: one instruction
+K_TEXT  EQU 115                   ; not-address: the same
 
 ; ---- plotter.entry (JP). Stack: the call-through's return, then the caller's. Leaves the registers the drawer has after
-; its buffer is cleared (B = A = 0, DE = the buffer), HL = the picture it is to draw ---------------------------------------
-e_fig:  HLIB_SPEED_IN_SP
+; its buffer is cleared and HL loaded (B = A = 0, DE = the buffer, HL = the picture) ---------------------------------------
+e_fig:  ld a,r
+        push af
+        HLIB_SPEED_IN_SP
         nextreg 0x53,HPAGE
         call p_fig
         nextreg 0x53,GAMEP3
         HLIB_SPEED_OUT_SP
+        R_OUT K_FIG
+        ld hl,(SITE_LOCAL_SYS_PICTURE)
         ld de,SITE_LOCAL_BUFFER
         ld bc,low SITE_LOCAL_CALL_BACK  ; B = 0, C as the call-through left it
         xor a
         jp SITE_LOCAL_PLOTTER_BODY
 
 ; ---- local.object.print, local.object.new (CALL, A = the character) -------------------------------------------------------
-e_obj:  push af
-        push bc
-        push de
-        push hl
-        ld d,a
-        HLIB_SPEED_IN_SP
-        nextreg 0x53,HPAGE
+e_obj:  HOOK_IN
         call p_obj              ; D = the character to print: a space when its sprite is on show
         nextreg 0x53,GAMEP3
         HLIB_SPEED_OUT_SP
@@ -88,10 +110,26 @@ e_obj:  push af
         ld d,a
         exx
         ld hl,SITE_LOCAL_SYS_FLAGS
-        res 0,(hl)              ; and "the last character was no space"
+        res 0,(hl)              ; "the last character was no space",
+        ld hl,9
+        add hl,sp               ; and in A', F' the last row it printed
+        ld l,(hl)               ; the character
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,(HW_CHARS)
+        add hl,de
+        ld a,l
+        or 7
+        ld l,a
+        ld a,(hl)
+        or a
+        ex af,af'
         jr .out
 .raw:   call SITE_LOCAL_PRINT_CHAR
-.out:   pop hl
+.out:   R_OUT K_OBJ
+        pop hl
         pop de
         pop bc
         pop af
@@ -106,10 +144,11 @@ e_caught:
         ld hl,K_CAUGHT
         ret
 e_hit:  call off1
+        nop                     ; as many fetches as e_off
         jp SITE_LOCAL_LIFE_LOST
 off1:   HOOK_IN
         call p_off
-        HOOK_OUT
+        HOOK_OUT K_OFF
         ret
 
 ; ---- all sprites go: the play area is cleared, the clean room is put back -------------------------------------------------
@@ -122,24 +161,24 @@ e_restore:                      ; JP over LD BC,4096: HL and DE are set
         ldir
         HOOK_IN
         call p_top
-        HOOK_OUT
+        HOOK_OUT K_TOP
         ld bc,2048              ; not-address: the middle third
         ldir
         call offall
         jp SITE_LOCAL_ROOM_COPY + 5     ; not-address: the routine's RET
 offall: HOOK_IN
         call p_all
-        HOOK_OUT
+        HOOK_OUT K_ALL
         ret
 
 ; ---- local.bubble (CALL over CALL print.open), local.text.line (CALL over LD HL,nn) ----------------------------------------
 e_bub:  HOOK_IN
         call p_bub
-        HOOK_OUT
+        HOOK_OUT K_BUB
         jp SITE_LOCAL_PRINT_OPEN
 e_text: HOOK_IN
         call p_text
-        HOOK_OUT
+        HOOK_OUT K_TEXT
         ld hl,SITE_LOCAL_SYS_PICTURE
         ret
 rom_end:
@@ -169,7 +208,7 @@ HLIB_PACE_NL EQU 312            ; not-address: lines a frame
 
 ; the drawer's 256 clears and what is round them: 6,711 T, less the stub's own at 3.5 MHz, in 1/16 lines of 224 T
 T_FIG   EQU 459                 ; not-address: a time
-T_STUB  EQU 34                  ; not-address: a time: e_obj outside its window
+T_STUB  EQU 43                  ; not-address: a time: e_obj outside its window
 T_OFF   EQU 26                  ; not-address: a time: the other hooks outside theirs
 
 ; ---- a figure -------------------------------------------------------------------------------------------------------------
@@ -179,7 +218,7 @@ p_fig:  call hlib_pace_open
         ld (hl),0
         ld bc,255
         ldir
-        ld hl,6                 ; p_fig's return, the speed, the call-through's return, the caller's
+        ld hl,8                 ; p_fig's return, the speed, R, the call-through's return, the caller's
         add hl,sp
         ld a,(hl)
         cp low SITE_LOCAL_ENEMY_BACK
@@ -205,18 +244,8 @@ p_fig:  call hlib_pace_open
         inc hl
         inc hl
         djnz .s
-        call gone               ; no picture, or one the build does not know: the drawer draws it
-        ld hl,(SITE_LOCAL_SYS_PICTURE)
-        ld de,SITE_LOCAL_NONE_PICTURE
-        or a
-        sbc hl,de
-        add hl,de
-        jr nz,.x
-        ld hl,SITE_LOCAL_BUFFER
-.x:     push hl
-        call pay
-        pop hl
-        ret
+        call gone               ; no picture: the game blanks the figure
+        jr pay
 .f:     inc hl
         ld a,(hl)
         ld (v_new + 3),a
@@ -253,11 +282,7 @@ p_fig:  call hlib_pace_open
         ldir
         pop af
         call show
-        ld hl,SITE_LOCAL_BUFFER
-        push hl
-        call pay
-        pop hl
-        ret
+        jr pay
 
 pay:    ld hl,T_FIG
         xor a
@@ -517,7 +542,14 @@ p_off:  call hlib_debt_open
         jp hlib_debt_close
 
 ; ---- everything off --------------------------------------------------------------------------------------------------------
-p_all:  call hlib_debt_open
+p_all:  ld hl,v_fig
+        ld b,16 + NOBJ*2
+        xor a
+.a:     or (hl)
+        inc hl
+        djnz .a
+        ret z                   ; nothing on show: no wait
+        call hlib_debt_open
         ld de,32*256 + 32       ; every sprite is in lines 0-149
         ld a,150
         call beam

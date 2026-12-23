@@ -2,8 +2,9 @@
 objects as hardware sprites. Facts and design: games/hop_n_chop.md; hooks: asm/hop_n_chop_hooks.asm; the game's places:
 docs/sites/hop_n_chop.json (no address stands here).
 
-One drawer puts every figure (24 x 24, ink and mask) into a clean copy of the room and writes the box to the screen. The build
-lets it go on with an empty picture, so it writes the clean room, and shows the figure as four 4-bit sprites. The objects are
+One drawer puts every figure (24 x 24, ink and mask) into a clean copy of the room and writes the box to the screen. In the
+build its store goes into the ROM (one byte changed, the same time): the screen keeps the clean room, and four 4-bit sprites
+show the figure. The objects are
 characters printed by the ROM on black cells: the ROM prints a space that changes nothing, a sprite shows the character.
 Patterns are made here from the game's pictures: 32 of the 34 are 16 pairs that mirror each other, so 18 x 4 patterns do; ink in
 one fixed colour a figure type, black inside the body, a black outline of one pixel in place of the mask's wider surround.
@@ -28,9 +29,10 @@ S = T.site
 PLOT, BODY, PLOT_END = S('plotter.entry'), S('local.plotter.body'), S('plotter.exit') + 3      # not-address: its RET
 PRINT, NEW, OFF, HIT, CAUGHT = (S('local.object.' + n) for n in ('print', 'new', 'end', 'hit', 'caught'))
 CLEAR, RESTORE, BUBBLE, TEXT = S('local.room.clear'), S('local.room.copy'), S('local.bubble.start'), S('local.text.line')
+STORE = S('plotter.write')
 BUBBLE_END, LOST, ROUND = S('local.bubble.end'), S('local.life.lost'), S('main.loop')
 ENEMY_BACK = S('local.enemy.back')
-PICTURE, NONE, BUFFER = S('local.sys.picture'), S('local.none.picture'), S('local.buffer')
+PICTURE, NONE = S('local.sys.picture'), S('local.none.picture')
 PLACE_X, PLACE_Y = S('local.place.x'), S('local.place.y')
 ENEMY, OBJECT, INK = S('local.enemy.number'), S('local.object.number'), S('local.object.ink')
 OBJECTS, PLACE = S('local.object.table'), S('local.sys.place')
@@ -58,9 +60,7 @@ OBJ_SPRITE, NOBJ = 16, 12
 ROOM_LINES = 128                                     # not-address: the clean copy's lines; the sprites are clipped to them
 COLOUR = {'player': 0xB6, 'snake': 0x1C, 'penguin': 0xFF, 'monkey': 0xE7, 'bee': 0xFC, 'bird': 0x1F}      # RRRGGGBB, the asm's palette
 INKS = (0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)      # not-address: the objects': the bright Spectrum colours
-# every register but R (no LD A,R stands in the game or in the ROM it calls) and A', F' (the ROM's printer leaves them, and
-# whoever uses them loads them first)
-CMP = [i for i in hooklib.CMP_R if i not in (15, 16, 17)]    # not-address: register indices
+CMP = hooklib.CMP_R                                  # every register, R too
 DEAD = 96                                            # not-address: dead stack below SP at the compare points
 JOY = 'keys:right=P,left=O,up=A,down=Q,fire=SPACE'
 VIS_METHOD = ('after every figure and object drawn: the attribute bytes of its cells on the build\'s screen against the clean '
@@ -205,6 +205,7 @@ class Patch:
             (HIT, 'local.object.hit', 0xC3, 'e_hit'), (CAUGHT, 'local.object.caught', 0xCD, 'e_caught'),
             (CLEAR, 'local.room.clear', 0xCD, 'e_clear'), (RESTORE, 'local.room.copy', 0xC3, 'e_restore'),
             (BUBBLE, 'local.bubble.start', 0xCD, 'e_bub'), (TEXT, 'local.text.line', 0xCD, 'e_text'))]
+        self.sites.append((STORE, T.expected('plotter.write')[:1], b'\x02'))                # LD (BC),A: into the ROM, no write
         self.extra_banks = {}
 
     def patterns(self, pics):
@@ -431,6 +432,7 @@ class Duo:
             self.bm[a:a + len(new)] = new
         for i, v in enumerate(regs):
             self.oR[i] = self.bR[i] = v
+        self.oR[TS] = self.bR[TS] = 0                        # a recording's count runs on; a frame here starts at 0
         self.reads = []
         self.ot, self.bt = Tape(self.reads), Tape()
         self.o.set_tracer(self.ot)
@@ -438,7 +440,7 @@ class Duo:
         self.py = rw_simulator()(self.bm, {}, config={'int_active': 0})
         pats = patch.patterns(pics)
         self.nx = Model(self.py, {HOOK_PAGE: patch.hook_page, PAT_PAGE: pats[:PAGE], PAT_PAGE + 1: pats[PAGE:]})
-        self.skip = sorted([(SCREEN, SCREEN_END), (BUFFER, BUFFER + 256)] + [(a, a + 3) for a, _o, _n in patch.sites])
+        self.skip = sorted([(SCREEN, SCREEN_END)] + [(a, a + len(n)) for a, _o, n in patch.sites])
         self.frame, self.site, self.late, self.lost, self.clock = 0, None, 0, False, 0
         self.keep = None                                     # verify(collect=...): states at the drawer's start
         self.walked = set()                                  # cells a figure has stood in since the room was drawn
@@ -630,14 +632,13 @@ class Duo:
         nx, o = self.nx, self.om
         self.c[SECTION[pc] + ' (hook)'] += 1
         if pc == PLOT:
-            pic, hl = self.now[1], self.bR[HL[0]] << 8 | self.bR[HL[1]]
-            if hl != (BUFFER if pic in self.table or pic == NONE else pic):
-                self.fail('the drawer is given another picture', hex(pic), hex(hl))
-            self.same('figures', HL)
+            self.same('figures')
+            return
+        if pc == FLASH:                                      # its loop counts cells: R follows the original's black ones
+            self.bR[15] = self.oR[15]                        # not-address: R
+            self.same(SECTION[pc])
             return
         self.same(SECTION[pc])
-        if pc == FLASH:
-            return
         if pc in (CLEAR, RESTORE):
             if nx.visible():
                 self.fail('sprites left on show', SECTION[pc])
@@ -689,11 +690,11 @@ class Duo:
         nx, o, b = self.nx, self.om, self.bm
         spr = nx.figure(k)
         box = {(cx, cy) for cx in range(x >> 3, (x >> 3) + 4) for cy in range(y >> 3, (y + SIDE + 7) >> 3)}
-        for i in range(SIDE):                                # the build: the clean room under the figure
-            a = _line(y + i) | x >> 3
-            c = a - SCREEN + ROOM_COPY
-            if b[a:a + 4] != o[c:c + 4]:
-                self.fail('the figure\'s box is not the clean room', k, hex(pic), x, y)
+        live = self.live()                                   # the build: the clean room under the figure
+        for cx, cy in box - live:
+            if cx < 32 and any(b[(_line(8 * cy + i) | cx)] != o[(_line(8 * cy + i) | cx) - SCREEN + ROOM_COPY] for i in range(8)
+                               if 8 * cy + i < ROOM_LINES):
+                self.fail('the figure\'s box is not the clean room', k, hex(pic), cx, cy)
                 break
         self.boxes[k] = box
         self.walked |= box
@@ -734,6 +735,16 @@ class Duo:
             if b[a] != o[a]:
                 self.fail('a colour under a figure', cx, cy)
         self.c['visible colour cells checked'] += len(cells)
+
+    def live(self):
+        """The cells the game itself prints anew on the screen alone: the item that twinkles, the thing that shines, the tree
+        that flashes. The original's figures freeze them under their box until the next print, the build's do not."""
+        v = lambda n: self.om[S('local.' + n)]
+        out = {(v('twinkle.column') + i, v('twinkle.row')) for i in range(2)}
+        out |= {(v('shining.column') + i, v('shining.row') + r) for i in range(4) for r in range(2)}
+        if v('tree.number'):
+            out |= {(cx, cy) for cx in range(32) for cy in range(16)}
+        return out
 
     def bubble(self):
         o = self.om
@@ -845,7 +856,7 @@ class Bench:
             m[SCREEN:SCREEN + 0x1000] = o[ROOM_COPY:ROOM_COPY + 0x1000]        # not-address: the copy's length
             m[ATTR:ATTR + 640] = o[COLOUR_COPY:COLOUR_COPY + 640]        # not-address: the same place
         for a, _o, new in self.patch.sites:
-            d.bm[a:a + 3] = new
+            d.bm[a:a + len(new)] = new
         d.nx.pages[HOOK_PAGE] = self.patch.hook_page
         d.nx.pattern[:] = self.blank[0]
         d.nx.attrs[:] = [list(a) for a in self.blank[1]]
@@ -930,7 +941,7 @@ def unit_tests(patch, states, neg=False, pics=None):
                 return c
     for i in range(len(CHARS) * 8):
         q.reset()
-        n, col, row = 1 + i % 11, (i * 5) % 31, (i * 7) % 15
+        n, col, row = 1 + i % 11, 1 + (i * 5) % 30, (i * 7) % 15        # not-address: the game keeps objects off column 0
         if note('objects', flying(n, CHARS[i % 9], i // 9, col, row) or flying(n, CHARS[i % 9], i // 9, min(col + 1, 31), row)):
             return c
         lst = q.d.om[OBJECTS] | q.d.om[OBJECTS + 1] << 8
@@ -954,7 +965,7 @@ def unit_tests(patch, states, neg=False, pics=None):
         for k in range(4):
             why = why or figure(k, every[(5 * i + k) % 34], min(232, max(0, x + (k * 29) % 41 - 20)), min(103, max(0, y + k * 9 - 13)))
         for k in range(3):
-            why = why or flying(2 + k, CHARS[(i + k) % 9], 2 + k, min(30, col + 4 * k), min(14, row + k + i % 2))
+            why = why or flying(2 + k, CHARS[(i + k) % 9], 2 + k, max(1, min(30, col + 4 * k)), min(14, row + k + i % 2))
         q.poke(BUB_COL, *w(col))
         q.poke(BUB_ROW, *w(row))
         q.poke(INK, *w(i % 14))
@@ -1053,7 +1064,7 @@ def negative_patches(patch):
     coloured.hook_page = patch.hook_page[:at + 3] + bytes((tab[3] ^ 0x10,)) + patch.hook_page[at + 4:]
     shifted = copy.copy(patch)
     shifted.patterns = lambda pics: b'\0' * 128 + patch.patterns(pics)[:-128]
-    return [('the game still draws the figures', _without(patch, PLOT)),
+    return [('the game still draws the figures', _without(patch, STORE)),
             ('the ROM still prints the objects', _without(patch, PRINT)),
             ('the space is printed in its own colours', _rom(patch, 'e_obj.neg_ov', b'\x2E\xFF', b'\x2E\x00')),
             ('the enemies the wrong way round', _hooks(patch, 'p_fig.neg_no', b'\x90', b'\x00')),
@@ -1069,6 +1080,7 @@ def negative_patches(patch):
             ('a figure in front of the water', _hooks(patch, 'cut', b'\xAE\xE6\x07\x28', b'\xAE\xE6\x07\x06')),
             ('objects left over the big text', _without(patch, TEXT)),
             ('no wait for the beam', _hooks(patch, 'beam', b'\x4F', b'\xC9')),
+            ('R not handed back', _rom(patch, 'e_fig', b'\xC6\x7E', b'\xC6\x7D')),
             ('28 MHz left on', _rom(patch, 'e_fig', b'\xED\x92\x07', b'\xED\x92\x02')),
             ('the hooks\' page left in slot 3', _rom(patch, 'e_obj', b'\xED\x91\x53\x0B', b'\xED\x91\x02\x00'))]
 
@@ -1119,7 +1131,7 @@ NEG_FRAMES = 1500                                    # not-address: frames of a 
 def auto(a, z80, name, out, say):
     from skoolkit.snapshot import Snapshot
     say('Game      : %s' % name)
-    say('Engine    : %s (the drawer fed an empty picture; figures and flying objects as sprites)' % NAME)
+    say('Engine    : %s (the store of the drawer goes nowhere; figures and flying objects as sprites)' % NAME)
     ok, patch, _toggles = build(z80, out, name, say)
     say('Colours   : %s; objects the ink the game gives them; outline black' % ', '.join('%s 0x%02X' % (k, COLOUR[k]) for k in KINDS))
     start = [0] * SCREEN + list(Snapshot.get(str(z80)).ram(-1))
@@ -1139,6 +1151,8 @@ def auto(a, z80, name, out, say):
         if kept:
             rm, rex = rooms(patch, kept, pics=pics)
             fails.update({'rooms: ' + k: v for k, v in rm.items() if k.endswith('!')})
+            if rm['passes'] < 5 * rm['rooms and scenes'] or not rm['figures partly in the water']:
+                fails['the forced rooms show no play: nothing compared'] = 1
             say('Rooms     : %d rooms and scenes forced, %d frames of made-up keys, %d rounds, %d pictures of 34, %d figures partly in the '
                 'water, %d bubbles' % (rm['rooms and scenes'], rm['frames'], rm['passes'], sum(k.startswith('picture ') for k in rm),
                                        rm['figures partly in the water'], rm['bubbles (hook)']))

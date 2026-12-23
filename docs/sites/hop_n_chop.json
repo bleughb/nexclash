@@ -26,6 +26,13 @@
    "note": "the drawer from LD B,6 on: HL = the picture, DE = the buffer; the build enters here with HL = the cleared buffer (an empty picture)"
   },
   {
+   "name": "plotter.write",
+   "addr": "0xE76A",
+   "bytes": "7723dd23",
+   "mask": "ffffffff",
+   "note": "LD (HL),A / INC HL / INC IX: the drawer's store on the screen. Its first byte patched: LD (BC),A, the same time; B counts 4 to 1, so BC is in the ROM and nothing is written"
+  },
+  {
    "name": "local.plotter.pointer",
    "addr": "0xE70B",
    "bytes": "2a7b5c0606",
@@ -371,6 +378,36 @@
    "kind": "value",
    "value": "0xE1FC",
    "note": "its rounds of colours left"
+  },
+  {
+   "name": "local.twinkle.row",
+   "kind": "value",
+   "value": "0xE228",
+   "note": "the row of the item whose top twinkles (2 cells), 0 = none"
+  },
+  {
+   "name": "local.twinkle.column",
+   "kind": "value",
+   "value": "0xE230",
+   "note": "its column"
+  },
+  {
+   "name": "local.shining.row",
+   "kind": "value",
+   "value": "0xE21C",
+   "note": "the row of the thing that shines (4 x 2 cells) while its switch is 1"
+  },
+  {
+   "name": "local.shining.column",
+   "kind": "value",
+   "value": "0xE220",
+   "note": "its column"
+  },
+  {
+   "name": "local.shining.switch",
+   "kind": "value",
+   "value": "0xE1F0",
+   "note": "1: it is on the screen"
   },
   {
    "name": "local.table.low",
