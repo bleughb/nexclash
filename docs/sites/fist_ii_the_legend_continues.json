@@ -251,7 +251,7 @@
    "note": "once an update: CALL 0x75F9 / CALL 0x761C (the pace address). Not patched"
   },
   {
-   "name": "local.kind.table",
+   "name": "local.repaint.table",
    "addr": "0xA693",
    "bytes": "2320502520502620502b20503e2058ff",
    "mask": "ffffffffffffffffffffffffffffffff",
