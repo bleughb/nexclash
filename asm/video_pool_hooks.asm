@@ -174,7 +174,7 @@ e_xlift: CROSSED 1, K_XLIFT
         MACRO CLEARS from, to, value, back
         ENTER
         ld de,from * 256 + to
-        call drop
+        call hide_sprites
         LEAVE K_CLR, 0
         ld hl,value
         jp back
@@ -506,7 +506,7 @@ near:   bit 7,(hl)
         ret
 
 ; ---- entries with D <= y < E go ----------------------------------------------------------------------------------------------------------------------------------
-drop:   ld a,1
+hide_sprites:   ld a,1
         ld (V_WAIT),a
         ld hl,ENT
         ld b,N_ENT

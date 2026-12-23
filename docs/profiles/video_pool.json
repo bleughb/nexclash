@@ -23,6 +23,7 @@
    "e_xdraw": "0x60F1",
    "e_xlift": "0x619F",
    "figpal": "0xD052",
+   "hide_sprites": "0x66B7",
    "hooks_end": "0x67C4",
    "late": "0x64DA",
    "pats": "0xD152",
