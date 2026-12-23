@@ -974,6 +974,50 @@ def unit_tests(patch, states, neg=False, pics=None):
     return c
 
 
+def rooms(patch, states, every=range(1, 53), frames=120, pics=None):
+    """The later worlds, which no recording shows: rooms entered by their number with their branch's own variables, the
+    first branch of each world begun as the game does it, the bonus room and the flash of a tree, all with made-up keys, both
+    games in step as in verify(). -> (Counter, examples)."""
+    import random
+    c, ex = collections.Counter(), collections.defaultdict(list)
+    mem, _b, regs, _n = states[0]
+    pics = pics or _checked(mem.__getitem__)
+    word = lambda n: S('local.' + n)
+    jobs = []
+    for r in every:
+        for w3 in range(4, 16):                              # world * 3 + branch, world 1-4, branch 1-3
+            w, b = (w3 - 1) // 3, (w3 - 1) % 3 + 1
+            low, high = mem[word('table.low') + w3], mem[word('table.high') + w3]
+            if low < r <= high:
+                jobs.append((S('local.room.enter'), {'room.number': r, 'world.number': w, 'world.branch': b, 'world.low': low,
+                                                     'world.high': high, 'throw.ink': mem[word('table.ink') + w]}, frames))
+                break
+    jobs += [(S('local.branch.next'), {'world.number': w, 'world.branch': 3}, 3 * frames + 300) for w in (1, 2, 3)]
+    jobs += [(S('local.branch.next'), {'world.number': 4, 'world.branch': 3}, 60),         # the ending's text
+             (S('local.room.enter'), {'room.number': 52, 'bonus.star': 1}, 4 * frames),
+             (S('local.tree.gone'), {'tree.number': 1, 'tree.count': 3}, 2 * frames)]
+    for i, (at, values, n) in enumerate(jobs):
+        m = bytearray(mem)
+        for k, v in values.items():
+            m[word(k)], m[word(k) + 1] = v & 255, v >> 8
+        for k in range(4 * 1024):                            # not-address: the clean room without a figure on the screen
+            m[SCREEN + k] = m[ROOM_COPY + k]
+        R = list(regs)
+        R[PC] = at
+        duo = Duo(patch, m, R, pics, c, ex)
+        rnd, held = random.Random(i), ()
+        for f in range(n):
+            if f % 12 == 0:
+                held = {k for k in ('P', 'O', 'A', 'SPACE') if rnd.random() < 0.35}
+                held -= {'O'} if 'P' in held else set()
+            duo.run_frame(held=held)
+            if duo.lost:
+                break
+        c['rooms and scenes'] += 1
+        c['frames'] += n
+    return c, dict(ex)
+
+
 def _rom(patch, sym, old, new, off=0):
     """A copy of the build with other bytes in the alt ROM stubs: old, first found from sym + off on, becomes new."""
     q = copy.copy(patch)
@@ -1092,6 +1136,14 @@ def auto(a, z80, name, out, say):
         if not u:
             fails['no unit case ran'] = 1
         fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
+        if kept:
+            rm, rex = rooms(patch, kept, pics=pics)
+            fails.update({'rooms: ' + k: v for k, v in rm.items() if k.endswith('!')})
+            say('Rooms     : %d rooms and scenes forced, %d frames of made-up keys, %d rounds, %d pictures of 34, %d figures partly in the '
+                'water, %d bubbles' % (rm['rooms and scenes'], rm['frames'], rm['passes'], sum(k.startswith('picture ') for k in rm),
+                                       rm['figures partly in the water'], rm['bubbles (hook)']))
+            for k, v in rex.items():
+                say('            %s: %s' % (k, str(v)[:300]))
         caught = {}
         for nm, q in negative_patches(patch):
             hit = any(k.endswith('FAIL!') for k in unit_tests(q, kept, neg=True, pics=pics))

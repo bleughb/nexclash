@@ -148,7 +148,7 @@ K_CAUGHT  EQU 0xA5DC            ; not-address: operand, compared with local.obje
 K_CLEAR   EQU 0xE6CF            ; not-address: operand, compared with local.room.clear's bytes
 
 ; ==== the hooks' page, slot 3 =============================================================================================
-        ORG 0x6000
+        ORG 0x6000          ; not-address: the hooks' own page, slot 3
 page:
 v_fig:  ds 16                   ; 4 figures: sprite Y (0 = hidden), X, attribute 2, first pattern
 v_obj:  ds NOBJ*2               ; objects: row + 1 (0 = hidden), column
