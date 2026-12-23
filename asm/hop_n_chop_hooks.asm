@@ -7,7 +7,8 @@
 ; - e_obj (a flying object printed by the ROM): its sprite; then the ROM prints a space that changes nothing.
 ; - e_off / e_hit / e_caught: one object's sprite goes. e_clear: all go. e_restore: the clean room is copied back, and the
 ;   sprites of each third of the screen go when it has been copied, as the original's figures do.
-; - e_bub: the speech bubble covers what lies under it: those pixels are cut out of the figures' sprites.
+; - e_bub: the speech bubble covers what lies under it: those pixels are cut out of the figures' sprites. The same cut hides a
+;   figure where the original's cannot be seen: in cells whose ink is their paper (the water he sinks into).
 ; The stubs live in alt ROM image 1, the work in the hooks' own page, mapped into slot 3 inside a hook only: the game's
 ; stack and the ROM interrupt handler never use it. Interrupts stay on. Nothing in the game or the ROM reads R.
 
@@ -21,7 +22,7 @@ GAMEP4  EQU 4           ; not-address: the game's own page in slot 4
 NPIC    EQU 34          ; pictures of the game
 PATOBJ  EQU 72          ; not-address: first pattern of the characters; 0-71: 18 pictures of 4 patterns
 NPAT    EQU 81          ; not-address: patterns sent at the start
-PATCUT  EQU 84          ; not-address: 16 patterns for figures cut by a bubble
+PATCUT  EQU 84          ; not-address: 2 x 16 patterns for figures cut by the water or a bubble: one set on show, one to fill
 SPROBJ  EQU 16          ; first hardware sprite of the objects; 0-15 the figures, enemy 3 first, the player last
 NOBJ    EQU 12
 DX      EQU 31          ; sprite border 32, less the outline's column
@@ -154,12 +155,12 @@ v_obj:  ds NOBJ*2               ; objects: row + 1 (0 = hidden), column
 v_idx:  db 0
 v_pat:  db 0
 v_new:  ds 4                    ; the figure being shown, as in v_fig
-v_rect: ds 6                    ; the bubble in sprite coordinates: X (2 bytes), Y, the same of its tail
-v_x:    dw 0
-v_y:    db 0
-v_mir:  db 0
+v_bub:  db 0                    ; 1 while p_bub cuts
+v_cells: db 0                   ; cells cut from this figure
+v_px:   db 0                    ; the cell's left pixel in the 32 x 32 sheet
+v_py:   db 0                    ; its top one
+v_set:  ds 4                    ; the figure's set of spare patterns on show last (0, 16)
 v_pace: ds 26
-v_buf:  ds 128
 HLIB_V_PACE  EQU v_pace
 HLIB_PACE_NL EQU 312            ; not-address: lines a frame
         DEFINE HLIB_PACE_CAP 0x1800     ; not-address: at most about a frame carried over
@@ -237,6 +238,9 @@ p_fig:  call hlib_pace_open
         ld a,175 + 31           ; not-address: lines
         sub b
         ld (v_new),a
+        call cut                ; A = the pattern to show
+        push af
+        ld a,(v_new)
         ld e,a
         call figrec
         ld d,(hl)
@@ -247,7 +251,7 @@ p_fig:  call hlib_pace_open
         ld hl,v_new
         ld bc,4
         ldir
-        ld a,(v_new + 3)
+        pop af
         call show
         ld hl,SITE_LOCAL_BUFFER
         push hl
@@ -373,10 +377,14 @@ beam:   ld c,a
         or a
         ld a,l
         pop bc
-        jr nz,.go
-        add a,32
+        jr z,.v
+        cp 308 - 256            ; the last lines before the picture, for a figure at its top
         jr c,.go
-        cp d
+        sub 308 - 256 + 4 - 32
+        jr .in
+.v:     add a,32
+        jr c,.go
+.in:    cp d
         jr c,.go
         cp e
         jr nc,.go
@@ -634,107 +642,151 @@ p_bub:  call hlib_debt_open
         inc b
         ld e,1
         call under
-        ld a,(SITE_LOCAL_BUBBLE_COLUMN)
-        ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ld de,32
-        add hl,de
-        ld (v_rect),hl
-        ld de,24
-        add hl,de
-        ld (v_rect + 3),hl
-        ld a,(SITE_LOCAL_BUBBLE_ROW)
-        add a,a
-        add a,a
-        add a,a
-        add a,32
-        ld (v_rect + 2),a
-        add a,24
-        ld (v_rect + 5),a
+        ld a,1
+        ld (v_bub),a
         xor a
 .f:     ld (v_idx),a
         call figrec
         ld a,(hl)
         or a
-        call nz,cutfig
+        call nz,.one
         ld a,(v_idx)
         inc a
         cp 4
         jr nz,.f
-        nextreg 0x54,GAMEP4
+        xor a
+        ld (v_bub),a
         ld a,T_OFF
         jp hlib_debt_close
-
-; the four parts of the figure whose record is at HL
-cutfig: ld de,v_new
+.one:   ld de,v_new
         ld bc,4
         ldir
-        ld b,0
-.p:     push bc
-        ld a,(v_new + 2)
-        and 8
-        ld (v_mir),a
-        ld a,(v_new + 2)
-        and 1
-        ld h,a
-        ld a,(v_new + 1)
-        ld l,a
-        bit 0,b
-        jr z,.l
-        ld de,16
-        add hl,de
-.l:     ld (v_x),hl             ; the part's left column, sprite coordinates
+        call cut
+        push af
         ld a,(v_new)
-        bit 1,b
-        jr z,.u
-        add a,16
-.u:     ld (v_y),a
+        ld d,a
+        ld e,a
+        ld a,27
+        call beam
+        pop af
+        jp show
+
+; ---- the figure in v_new less the cells that hide it ------------------------------------------------------------------------
+; A = its first pattern: its own when no cell hides any of it, else that of a set of spare patterns that is not on show
+cut:    xor a
+        ld (v_cells),a
+        ld a,(v_new)
+        sub 32                  ; the sheet's top line on the screen, -1 at least
         ld c,a
-        ; any of the bubble's lines (24 and the tail's 8) in the part's 16?
-        ld a,(v_rect + 2)
-        sub 15
-        ld e,a
+        and 0xF8
+        ld b,a                  ; B = the line of a row of cells (0xF8: above the screen)
+        sub c
+        ld (v_py),a             ; that row's place in the sheet, -7 to 0
+.row:   ld a,b
+        cp 160                  ; not-address: lines of the room
+        jr nc,.nr
+        push bc
+        ld l,b
+        ld h,0
+        add hl,hl
+        add hl,hl               ; row * 32
+        ld a,(v_new + 2)
+        rrca                    ; carry: X bit 8
+        ld a,(v_new + 1)
+        jr nc,.x8
+        sub 32                  ; column 224 and more
+        jr .x9
+.x8:    sub 32
+        jr c,.left              ; the sheet starts left of the screen
+.x9:    ld c,a
+        and 7
+        neg
+        ld (v_px),a             ; the first cell's place in the sheet, -7 to 0
         ld a,c
-        sub e
-        cp 32 + 15
-        jr nc,.next
-        ; any of its 64 columns?
-        ld de,(v_rect)
-        ld a,e
-        sub 15
-        ld e,a
-        jr nc,.nb
-        dec d
-.nb:    or a
-        sbc hl,de
-        ld a,h
+        rrca
+        rrca
+        rrca
+        and 31
+        jr .col
+.left:  neg                     ; column 0's place in the sheet, 1 to 7
+        ld (v_px),a
+        xor a
+.col:   ld e,a
+        ld d,high HW_ATTR
+        add hl,de               ; HL = its colour
+        ld c,a                  ; C = column
+.cell:  ld a,(hl)
+        rrca
+        rrca
+        rrca
+        xor (hl)
+        and 7
+        jr z,.hid               ; ink = paper: nothing of the figure can be seen here
+        ld a,(v_bub)
         or a
-        jr nz,.next
-        ld a,l
-        cp 64 + 15
-        jr nc,.next
-        call cutpart
-.next:  pop bc
-        inc b
+        jr z,.nc
+        call bubcell
+        jr nz,.nc
+.hid:   push hl
+        push bc
+        call wipe
+        pop bc
+        pop hl
+.nc:    inc hl
+        inc c
+        ld a,c
+        cp 32
+        jr nc,.re
+        ld a,(v_px)
+        add a,8
+        ld (v_px),a
+        cp 32
+        jr c,.cell              ; -7..0 is over: 1..31
+.re:    pop bc
+.nr:    ld a,b
+        add a,8
+        ld b,a
+        ld a,(v_py)
+        add a,8
+        ld (v_py),a
+        cp 32
+        jp c,.row
+        ld a,(v_cells)
+        or a
+        ld a,(v_new + 3)
+        ret z
+        jp send
+
+; Z when the cell in column C, line B is under the bubble: 8 x 3 cells, or the tail under the fourth column
+bubcell:
+        ld a,(SITE_LOCAL_BUBBLE_ROW)
+        add a,a
+        add a,a
+        add a,a
+        ld e,a
         ld a,b
-        cp 4
-        jr nz,.p
+        sub e
+        ld e,a                  ; lines below the bubble's top
+        ld a,(SITE_LOCAL_BUBBLE_COLUMN)
+        ld d,a
+        ld a,c
+        sub d
+        ld d,a                  ; columns from its left
+        ld a,e
+        cp 24
+        jr z,.tail
+        jr nc,.no
+        ld a,d
+        and 0xF8
+        ret
+.tail:  ld a,d
+        cp 3
+        ret
+.no:    or 1
         ret
 
-; part B of the figure in v_new: its pattern with the bubble's pixels out, in the figure's own spare pattern
-cutpart:
-        push bc
-        ld a,(v_mir)
-        or a
-        ld a,b
-        jr z,.n
-        xor 1
-.n:     ld c,a
-        ld a,(v_new + 3)
-        add a,c                 ; A = pattern: page, address
+; the figure's four patterns into the page's sheet, 32 rows of 16 bytes, as the game's picture lies (not mirrored)
+unpack: ld a,(v_new + 3)
         ld e,PATPAGE
         cp 64
         jr c,.p
@@ -747,106 +799,181 @@ cutpart:
         mul d,e
         ld hl,0x8000            ; not-address: memory slot 4
         add hl,de
-        ld de,v_buf
-        ld bc,128
-        ldir
-        ld hl,v_buf
-        ld a,(v_y)
-        ld c,a                  ; C = line
+        ld de,sheet
+        ld a,4
+.q:     push af
         ld b,16
-.row:   push bc
-        push hl
-        ld a,(v_rect + 2)
-        ld b,a
-        ld a,c
-        sub b
-        ld de,(v_rect)
-        ld b,64
-        cp 24
-        jr c,.cut
-        ld a,(v_rect + 5)
-        ld b,a
-        ld a,c
-        sub b
-        ld de,(v_rect + 3)
-        ld b,8
-        cp 8
-        call c,cutrow
-        jr .rn
-.cut:   call cutrow
-.rn:    pop hl
-        ld bc,8
-        add hl,bc
-        pop bc
-        inc c
-        djnz .row
-        pop bc
-        push bc
-        ld a,(v_idx)
-        add a,a
-        add a,a
-        add a,b
-        ld e,a                  ; E = hardware sprite
-        add a,PATCUT
-        ld d,a                  ; D = pattern
-        srl a
-        jr nc,.ev
-        or 0x80                 ; not-address: the second half of the slot
-.ev:    ld bc,HW_PORT_SPRITE_SLOT
-        out (c),a
-        ld hl,v_buf
-        ld bc,128*256 + 0x5B    ; not-address: the sprite pattern port, 128 bytes
-        otir
+.r:     ld c,255
+        DUP 8
+        ldi
+        EDUP
         ld a,e
-        nextreg 0x34,a
-        call half
-        pop bc
+        add a,8
+        ld e,a
+        jr nc,.s
+        inc d
+.s:     djnz .r
+        pop af
+        dec a
+        jr z,.done
+        push hl
+        bit 0,a
+        ld hl,8 - 256           ; the pattern on the right
+        jr nz,.t
+        ld hl,-8                ; the next one down on the left
+.t:     add hl,de
+        ex de,hl
+        pop hl
+        jr .q
+.done:  nextreg 0x54,GAMEP4
         ret
 
-; one row of 16 pixels at HL: those in columns DE .. DE + B - 1 go
-cutrow: push hl
-        ld hl,(v_x)
+; the cell at v_px, v_py out of the sheet
+wipe:   ld a,(v_cells)
         or a
-        sbc hl,de
-        ex de,hl                ; DE = the first pixel's column in the rectangle
-        pop hl
-        ld c,0                  ; C = pixel from the left
-.p:     ld a,d
-        or a
-        jr nz,.keep
-        ld a,e
+        call z,unpack
+        ld a,1
+        ld (v_cells),a
+        ld a,(v_px)             ; -7 .. 31, clipped to C .. C + E - 1
+        ld c,a
+        ld e,8
+        bit 7,a
+        jr z,.a
+        add a,8
+        ld e,a
+        ld c,0
+.a:     ld a,32
+        sub c
+        cp e
+        jr nc,.b
+        ld e,a
+.b:     ld a,(v_new + 2)
+        and 8
+        jr z,.m
+        ld a,32                 ; mirrored: the same pixels counted from the other side
+        sub c
+        sub e
+        ld c,a
+.m:     ld a,(v_py)
+        ld d,a
+        ld b,8                  ; lines
+        bit 7,a
+        jr z,.l
+        add a,8
+        ld b,a
+        ld d,0
+.l:     ld a,32
+        sub d
         cp b
-        jr nc,.keep
-        ld a,(v_mir)
+        jr nc,.c
+        ld b,a
+.c:     ld a,b
         or a
+        ret z
+        push de
+        ld e,16
+        mul d,e
+        ld hl,sheet
+        add hl,de
+        pop de
         ld a,c
-        jr z,.n
-        xor 15                  ; its place in the pattern
-.n:     push hl
         srl a
-        push af
         add a,l
         ld l,a
-        jr nc,.h
+        jr nc,.d
         inc h
-.h:     pop af
-        ld a,0xF0
-        jr nc,.lft
-        cpl
-.lft:   cpl
-        and (hl)
+.d:     ; HL = the byte of pixel C in the first line, E pixels, B lines
+.y:     push hl
+        push bc
+        ld b,e
+        bit 0,c
+        jr z,.e
+        ld a,(hl)
+        and 0xF0
         ld (hl),a
+        inc hl
+        dec b
+        jr z,.o
+.e:     dec b
+        jr z,.h
+        ld (hl),0
+        inc hl
+        djnz .e
+        jr .o
+.h:     ld a,(hl)
+        and 0x0F
+        ld (hl),a
+.o:     pop bc
         pop hl
-.keep:  inc de
-        inc c
-        ld a,c
-        cp 16
-        jr nz,.p
+        ld a,16
+        add a,l
+        ld l,a
+        jr nc,.f
+        inc h
+.f:     djnz .y
+        ret
+
+; the sheet to the figure's set of spare patterns that is not on show -> A = its first pattern
+send:   ld a,(v_idx)
+        ld e,a
+        ld d,0
+        ld hl,v_set
+        add hl,de
+        ld a,(hl)
+        xor 16
+        ld (hl),a
+        ld d,a
+        ld a,e
+        add a,a
+        add a,a
+        add a,d
+        add a,PATCUT
+        push af
+        srl a                   ; a multiple of 4: the first half of a slot
+        ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld hl,sheet
+        ld a,4
+.q:     push af
+        push hl
+        ld de,8
+        ld a,16
+        ld bc,0x005B            ; not-address: the sprite pattern port
+.r:     DUP 8
+        outi
+        EDUP
+        add hl,de
+        dec a
+        jr nz,.r
+        pop de
+        pop af
+        dec a
+        jr z,.done
+        push af
+        rrca
+        jr nc,.dn
+        ld hl,8
+        add hl,de               ; the pattern on the right
+        pop af
+        jr .q
+.dn:    dec hl                  ; on past the right one's last row: the left one of the lower two
+        dec hl
+        dec hl
+        dec hl
+        dec hl
+        dec hl
+        dec hl
+        dec hl
+        pop af
+        jr .q
+.done:  pop af
         ret
 
 ; address of each picture, its first pattern, palette offset << 4 | 8 when mirrored: filled in by the build
 ftab:   ds NPIC*4
 page_end:
+sheet   EQU 0x7800              ; not-address: 512 bytes of the hooks' page behind the code
+        ASSERT page_end <= sheet
 
 ; ---- start-up, called once by the stub ----------------------------------------------------------------------------
         ORG 0xD000              ; not-address: the loader stub's setup origin, outside game memory

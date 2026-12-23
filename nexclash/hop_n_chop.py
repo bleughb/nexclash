@@ -438,6 +438,7 @@ class Duo:
         self.skip = sorted([(SCREEN, SCREEN_END), (BUFFER, BUFFER + 256)] + [(a, a + 3) for a, _o, _n in patch.sites])
         self.frame, self.site, self.late, self.lost, self.clock = 0, None, 0, False, 0
         self.keep = None                                     # verify(collect=...): states at the drawer's start
+        self.walked = set()                                  # cells a figure has stood in since the room was drawn
         self.figs, self.objs, self.boxes = {}, {}, {}        # what the original shows: figure -> pixels, object -> cell
         self.setup()
 
@@ -637,7 +638,7 @@ class Duo:
         if pc in (CLEAR, RESTORE):
             if nx.visible():
                 self.fail('sprites left on show', SECTION[pc])
-            self.figs, self.objs, self.boxes = {}, {}, {}
+            self.figs, self.objs, self.boxes, self.walked = {}, {}, {}, set()
         elif pc in (PRINT, NEW):
             n, ch, col, row = self.now
             if self.before != bytes(self.bm[SCREEN:SCREEN_END]):
@@ -692,6 +693,7 @@ class Duo:
                 self.fail('the figure\'s box is not the clean room', k, hex(pic), x, y)
                 break
         self.boxes[k] = box
+        self.walked |= box
         for q in self.boxes:                                 # a box wipes what other figures had there
             if q != k:
                 self.boxes[q] = self.boxes[q] | box
@@ -708,12 +710,16 @@ class Duo:
         shown = {(x + u, y + v) for u, v in mask if _on(o, x + u, y + v)}
         got = {p for p, v in spr.items() if v[1] == 1}
         want = {(x + (SIDE - 1 - u if mir else u), y + v): c for s, c in zip(self.art[i], (1, 2)) for u, v in s}
-        want = {p: c for p, c in want.items() if 0 <= p[0] < 256 and p[1] >= 0}
+        hidden = {(cx, cy) for cx, cy in _cells(max(x - 1, 0), max(y - 1, 0), SIDE + 2, SIDE + 2)
+                  if (b[ATTR + 32 * cy + cx] >> 3 ^ b[ATTR + 32 * cy + cx]) & 7 == 0}          # ink = paper: the water
+        shown = {p for p in shown if (p[0] >> 3, p[1] >> 3) not in hidden}
+        want = {p: c for p, c in want.items() if 0 <= p[0] < 256 and p[1] >= 0 and (p[0] >> 3, p[1] >> 3) not in hidden}
+        self.c['figures partly in the water'] += bool(hidden)
         if got != shown:
             self.fail('a figure\'s pixels', k, hex(pic), x, y, len(got ^ shown))
         if {p: v[1] for p, v in spr.items()} != want:
             self.fail('a figure\'s outline or body', k, hex(pic), x, y)
-        if {v[0] for v in spr.values()} != {kind}:
+        if {v[0] for v in spr.values()} - {kind}:
             self.fail('a figure\'s colour', k, hex(pic))
         self.figs[k] = spr
         self.c['picture %04X' % pic] += 1
@@ -760,6 +766,11 @@ class Duo:
             a = _line(y)
             if o[a:a + 32] != b[a:a + 32]:
                 bad |= {(cx, y >> 3) for cx in range(32) if o[a + cx] != b[a + cx] and (y >= rows or (cx, y >> 3) not in free)}
+        trail = {(cx, cy) for cx, cy in bad & self.walked if all(b[_line(8 * cy + i) | cx] == o[(_line(8 * cy + i) | cx) - SCREEN + ROOM_COPY]
+                                                                 for i in range(8))}
+        if trail:                                            # a figure that drops: the original leaves its old top line
+            self.c['rounds with a trail the original leaves, not in the build (report)'] += 1
+            bad -= trail
         if o[ATTR:SCREEN_END] != b[ATTR:SCREEN_END]:
             cells = set(self.objs.values())
             bad |= {(i & 31, i >> 5) for i in range(SCREEN_END - ATTR) if o[ATTR + i] != b[ATTR + i] and (i & 31, i >> 5) not in cells}
@@ -836,7 +847,7 @@ class Bench:
         d.nx.pattern[:] = self.blank[0]
         d.nx.attrs[:] = [list(a) for a in self.blank[1]]
         d.nx._shown = None
-        d.figs, d.objs, d.boxes, d.site, d.lost, d.late = {}, {}, {}, None, False, 0
+        d.figs, d.objs, d.boxes, d.walked, d.site, d.lost, d.late = {}, {}, {}, set(), None, False, 0
         d.c.clear()
         d.ex.clear()
         for q in (d.bt.queue, d.ot.queue, d.reads):
@@ -924,6 +935,14 @@ def unit_tests(patch, states, neg=False, pics=None):
         name, at = (('objects ended', OFF), ('objects that hit', HIT), ('stars caught', CAUGHT))[i % 3]
         if note(name, q.call(at, name + ' (hook)', (LOOP,) * 3) or q.call(at, name + ' (hook)', (LOOP,) * 3)):
             return c
+    for i in range(68):                                      # half in the water: cells whose ink is their paper
+        q.reset()
+        x, y = (i * 41) % 233, 88 + i % 16
+        for m in (q.d.om, q.d.bm):
+            for r in (12 + i % 3, 15):
+                m[ATTR + 32 * r:ATTR + 32 * r + 32] = bytes((0x2D if (c0 * 5 + i) % 7 else 0x45) for c0 in range(32))      # not-address: colours
+        if note('in the water', figure(i % 4, every[i % 34], x, y) or figure(i % 4, every[(i + 1) % 34], min(x + 4, 232), y)):
+            return c
     for i in range(72):                                      # figures and objects near a bubble, and the big text
         q.reset()
         col, row = (i * 7) % 25, (i * 5) % 12
@@ -1000,6 +1019,7 @@ def negative_patches(patch):
             ('sprites left when the room is cleared', _without(patch, CLEAR)),
             ('sprites left when the room is put back', _without(patch, RESTORE)),
             ('the bubble does not cut the figures', _without(patch, BUBBLE)),
+            ('a figure in front of the water', _hooks(patch, 'cut', b'\xAE\xE6\x07\x28', b'\xAE\xE6\x07\x06')),
             ('objects left over the big text', _without(patch, TEXT)),
             ('no wait for the beam', _hooks(patch, 'beam', b'\x4F', b'\xC9')),
             ('28 MHz left on', _rom(patch, 'e_fig', b'\xED\x92\x07', b'\xED\x92\x02')),
