@@ -49,8 +49,8 @@
   {
    "name": "local.main.jump",
    "addr": "0x83AE",
-   "bytes": "c30983",
-   "mask": "ffffff",
+   "bytes": "c309833a",
+   "mask": "ffffffff",
    "note": "back to the main loop's start after an object is made, absorbed or refused: JP 0x8309. Patched: its address -> e_main"
   },
   {
@@ -180,8 +180,8 @@
   {
    "name": "local.object.made",
    "addr": "0x7D30",
-   "bytes": "cdf3b9",
-   "mask": "ffffff",
+   "bytes": "cdf3b93a",
+   "mask": "ffffffff",
    "note": "an object is made. Read by the verify only"
   },
   {
