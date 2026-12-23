@@ -13,6 +13,11 @@
    "game": "games/thrust.md",
    "shown_on": "simulator",
    "text": "The same double picture without a scroll: shots the game moves later in the frame than the one place that sets all sprites stood 3 pixels beside them; each figure's sprite must follow its own drawing. The check after the redraw passed 36,932 redraws, the look found it."
+  },
+  {
+   "game": "games/thrust.md",
+   "shown_on": "jnext",
+   "text": "A hook right behind each drawing still left one frame in 40 with the game's own picture bare: the beam came between the two. Wait until the beam is clear of the figure's lines before the game's routine, run it at 28 MHz, set the sprite behind it. End-of-frame checks never saw it."
   }
  ],
  "level": "observed",
