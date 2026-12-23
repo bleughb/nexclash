@@ -451,7 +451,7 @@ class Twin:
         m = [mem[a] for a in range(0x10000)]
         art = patch.art(pics)
         self.art = art
-        self.sim = _rw_simulator()(m, dict())
+        self.sim = _rw_simulator()(m, None, None, {'int_active': 0})     # interrupts come from here only, none upsets LD A,I
         self.mem, self.R = self.sim.memory, self.sim.registers
         self.nx = Model(self.sim, m[:2 * SLOT], patch.hook_page(art), art.patterns)
         if patched:
@@ -508,6 +508,7 @@ class Twin:
                     here = R[24]
                     self.interrupt()
                     self.run({here})
+                self.count = n
                 return R[24]
             if n > limit or bar and R[24] in COPIES:
                 return None
@@ -918,7 +919,7 @@ class Pair:
             bad.append('a pattern on show was changed')
             nx.c['upload into a shown pattern!'] = 0
         if nx.low != 0xFF or nx.high != 0xFF or self.t.mem[self.patch.syms['f_hook']] or not self.t.R[26]:
-            bad.append('pages, flag or interrupts')
+            bad.append('pages %02X %02X, flag %d, interrupts %d' % (nx.low, nx.high, self.t.mem[self.patch.syms['f_hook']], self.t.R[26]))
         own = self.patch.see or not clean
         if not own and self.t.mem[BUFFER + (y0 - 8) * WIDTH:BUFFER + 76 * WIDTH] != self.mem[BUFFER + (y0 - 8) * WIDTH:BUFFER + 76 * WIDTH]:
             bad.append('a figure in the buffer')

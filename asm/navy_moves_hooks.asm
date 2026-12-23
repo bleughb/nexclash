@@ -130,10 +130,13 @@ k_six:  KIND SITE_LOCAL_COPY_SIX_LIST,54,SITE_LOCAL_COPY_LOOP,102,227,T_SIX,8,56
 k_ten:  KIND SITE_LOCAL_COPY_TEN_LIST,90,SITE_LOCAL_COPY_LOOP,88,181,T_TEN,8,24
 k_all:  KIND SITE_LOCAL_COPY_ALL_LIST,108,SITE_LOCAL_COPY_LOOP,80,157,T_ALL,8,8
 k_fight: KIND SITE_LOCAL_COPY_TEN_LIST,90,SITE_LOCAL_COPY_FIGHT_LOOP,98,191,T_FIGHT,72,24
-T_SIX   EQU 2320                ; not-address: 54 x 601 T
-T_TEN   EQU 3865                ; not-address: 90 x 601 T
-T_ALL   EQU 4640                ; not-address: 108 x 601 T
-T_FIGHT EQU 3157                ; not-address: 90 x 491 T
+; the original's copies: 54 / 90 / 108 x 601 T and 90 x 491 T; 40,770, 64,480 and 53,890 T measured where buffer and screen are
+; contended memory, as on a Next at 3.5 MHz. Half of that difference is given: the rest is what the interrupt's and the plotters'
+; hooks cost and nothing here measures (whole passes then last as long as the original's: games/navy_moves.md, Pace)
+T_SIX   EQU 2616                ; not-address: 36,620 T
+T_TEN   EQU 4235                ; not-address: 59,290 T
+T_ALL   EQU 5083                ; not-address: 71,160 T
+T_FIGHT EQU 3503                ; not-address: 49,040 T
 
 HLIB_V_PACE EQU V_PACE
 HLIB_PACE_NL EQU NL
