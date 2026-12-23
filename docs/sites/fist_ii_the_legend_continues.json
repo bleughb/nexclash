@@ -19,6 +19,13 @@
    "note": "the picture drawer: LD A,B / LD (nn),A ...; reads part count, parts, rows. Not patched"
   },
   {
+   "name": "local.picture.part",
+   "addr": "0xB235",
+   "bytes": "f5c5d5e5c57e",
+   "mask": "ffffffffffff",
+   "note": "one part of a picture, row by row: PUSH AF / PUSH BC ... Not patched: its only CALL is at 0xBD39 inside the picture drawer 0xBC18, whose only CALL, 0xB779, is patched"
+  },
+  {
    "name": "plotter.write",
    "addr": "0xB4AA",
    "bytes": "b6123a18",
