@@ -3709,7 +3709,7 @@ def selfcheck():
     ring_ = {(x, y) for x in range(2, 12) for y in range(2, 12) if x in (2, 11) or y in (2, 11)}
     face_ = {(x, y) for x in range(3, 11) for y in range(3, 11)}
     def top_look(added, pics=None):
-        lay_ = {(80 + x, 80 + y): (205, 205, 205) if (x, y) in face_ else (0, 0, 0) for x, y in ring_ | face_ | set(added)}
+        lay_ = {(80 + x, 80 + y): (205, 205, 205) if (x, y) in face_ - set(added) else (0, 0, 0) for x, y in ring_ | face_ | set(added)}
         s_ = {'frame': 9, 'before_scr': blank, 'after_scr': blank, 'layer': lay_, 'comparable': True, 'before_pic': looksbs.ula_picture(blank),
               'after_pic': looksbs.draw_layer(looksbs.ula_picture(blank), lay_)}
         if pics is not None:
@@ -3719,8 +3719,9 @@ def selfcheck():
     top_ = [('top', 16, 16, ring_, None, True)]
     right_ = figsplit._near(ring_, figsplit.N4) - ring_ - face_
     got = [top_look(()), top_look((), top_), top_look(right_, top_), top_look(right_ | {(1, 1), (12, 1), (1, 12), (12, 12)}, top_),
-           top_look((), [('top', 16, 16, {(x, y) for x, y in ring_ if x < 9}, None, True)]), top_look((), [top_[0][:5] + (False,)])]
-    want(got == [(1, False), (0, True), (0, False), (1, False), (1, True), (1, False)], 'item c with the game\'s own ink: %r' % got)
+           top_look((), [('top', 16, 16, {(x, y) for x, y in ring_ if x < 9}, None, True)]), top_look((), [top_[0][:5] + (False,)]),
+           top_look({(6, 6), (7, 6), (6, 7), (7, 7)}, top_)]                      # black inside that the picture has not: another picture
+    want(got == [(1, False), (0, True), (0, False), (1, False), (1, True), (1, False), (1, False)], 'item c with the game\'s own ink: %r' % got)
     # ... whose bytes must be a mask of that picture, and read by the game's own code: as data, not as code, in its bank
     from skoolkit.simulator import Simulator as Sim_
     from skoolkit.pagingtracer import Memory as Mem_

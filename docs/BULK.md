@@ -79,6 +79,8 @@ Hooks keep R (patch.preserve-r), and the check compares it. Only when the survey
 is a difference in R alone advisory: DIVERGENCE.txt counts it, and one LD A,R by the game brings the comparison back. A survey cut short
 proves nothing. A pass inside a hook call is compared at the next pass outside it. A window too long to trace whole keeps its first 20 million
 reads: a difference with no cause among them is unknown ("NOT MEASURED beyond"), never a pass.
+An address of hook code that the game's own set-up writes into a jump is lost at the first re-sync: the report says A HOOK SWITCHED OFF and gives the `- Build's own bytes:` line that keeps
+it, with the jump as the reader.
 
 ## The bulk look (B2)
 
