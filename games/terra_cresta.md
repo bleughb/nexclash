@@ -71,7 +71,7 @@ Stage: beta 1.2 (2026-12-23): the figures and the ready text are never late for 
 - Look owed: 2026-12-22, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Pace
-- B2 quick window (1,500 frames), beta 1.2: hook T a call over the original's: ship plot 101, bullet 362, enemy 191, shot 356, the enemies' sprites 922, the frame's end 176 (beta 1.1: 262, 301, 304, 292, its commit 2,728); in a game frame after its view copy at most 4,821 T (20,000 frames, every winger docked: 14,521 T; beta 1.1 up to 29,638 T in the first 1,500 frames); once, before the first life, 2,014,000 T for all images.
+- B2 quick window (1,500 frames), beta 1.2: hook T a call over the original's: ship plot 101, bullet 362, enemy 191, shot 356, the enemies' sprites 922, the frame's end 176 (beta 1.1: 262, 301, 304, 292, its commit 2,728); in a game frame after its view copy at most 4,821 T (whole recording, every winger docked: 14,521 T; beta 1.1 up to 29,638 T in the first 1,500 frames); once, before the first life, 2,014,000 T for all images.
 - Emulator pace: beta 1.2 1.0000 (600 updates, fire held, worst of the run and its thirds), 1.1 0.9999, 1.0 0.9923.
 - Start keys: the menu key 1 (keyboard: Q A O P move, M fires: held M calls the shot routine 0xA4B5, N does not) at frames 50-56 starts the game from the title tune; `Pace keys: M` (fire) keeps the ship clear of the view's edge, where the clip window cuts its outline; 0x9330 (the frame's view copy call) first runs at frame 251, only in play.
 - Frame sync: 0xADCD waits on the floating bus (IN A,(255) until a value below 63: the display's first attribute fetch) every game frame. The toolkit's simulator answers 0xFF and spins there; the dry run, look and divergence ran with a local floating-bus model. Risk (no substitute wait in the build): the Next must give the floating bus on port 0xFF in this timing, or the game stops at its first frame.
@@ -87,7 +87,7 @@ Stage: beta 1.2 (2026-12-23): the figures and the ready text are never late for 
 - The wrong ship: an image was known by its type and pre-shift only, so pre-shifts first shown while the ship was exploding kept the explosion for the next life's flying ship, and the other way round.
 - Counted on an emulator, paused single frames, both TV frames of a game frame compared over the view, held fire and moves: 488 game frames with lives lost: beta 1.1 62 differ, the original 0; beta 1.2 0 of 478. A second emulator, 200 frames in a row in the first life with the text: beta 1.1 the text cut 3 times, beta 1.2 never.
 - Fix: all images built before the first life; the enemies' sprites written right after the view copy, when the beam is below the view, the others at their own plots; shorter hooks; own images for the hit ship. One commit at 0x9342 was tried first: late in 7,563 of 9,794 game frames once every winger was docked (the game itself draws up to 82,800 T after the copy then, the beam is back at 70,908 T).
-- Left: with every winger docked the game draws its last shots as the beam arrives, so 3,538 of 86,982 figures (the shots in the upper rows, the ship 6 times) come one TV frame later than the original's in the first 20,000 frames: the shot stays whole at its last place for that 1/50 s. No enemy and no text is ever late.
+- Left: with every winger docked the game draws its last shots as the beam arrives, so 19,063 of 421,892 figures of the whole recording (shots in the upper rows, the ship 117 times) come one TV frame later than the original's: the shot stays whole at its last place for that 1/50 s. No enemy and no text is ever late.
 - Checks: verify compares the time of each figure and of the text with the beam (an enemy or the text late fails, more than 8 % of the figures, more than 18,000 T added to one frame); a unit case shows the ship flying, hit, flying again; negatives `images built while playing` and `the hit ship's image shown for the flying ship` rebuild both faults.
 - Still the original's own pixels, not sprites (found now): three more plotters with wingers docked, 0xA421 (the flame below the ship with all five parts), 0xA407 (two big shots, list 0x8CC6) and 0xA3D7 (ship type 5 while 0xFFA7 runs).
 
@@ -105,6 +105,7 @@ Stage: beta 1.2 (2026-12-23): the figures and the ready text are never late for 
 - Attribute squares: neither the figure routines nor the hooks write an attribute (verify).
 
 ## Results
+- Verify over the whole recording (86,092 frames, 548,014 plots, no stamp): IDENTICAL.
 - Verify (B2, 1,500 frames): IDENTICAL: 3,748 plots, 606 commits, 512,533 sprite pixels compared, at most 33 sprites; visible colour cells 22,675 checked, 0 hold a figure colour; the hooks add 4,821 T at most to a game frame after its view copy, no enemy or text late for the beam; the no-outline build IDENTICAL; unit 88 cases PASS (a life lost and the game over with figures on show, a hit ship, 20 ship types and pre-shifts, an evicted image); 607 ship plots equal to the game's own drawing; negative controls 13 of 13 caught.
 
 ## Lessons
