@@ -1144,14 +1144,19 @@ def outline_problems(layer, shot=None, own=None):
             else:                                                # inside, scenery ink the original shows says nothing: not outline
                 ink |= {p for p in part if d[p] > 1 and _on(p) and _bit(shot['before_scr'], *p)}
         s = figsplit.split(part, ink)
-        its = _game_ink(part, (shot.get('game_masks') or {}).get('pics', ())) if shot and ink is None else None
+        its = _game_ink(part, (shot.get('game_masks') or {}).get('pics', ()), getattr(layer, 'clip', None)) if shot else None
         if its:                                                    # the game's own line, by its own bytes: only what the build added is judged
-            n, two = len(s.diagonal) + len(s.thick), figsplit.split(part, its[1])
+            clip = getattr(layer, 'clip', None)                    # where the window cuts the figure its edge is not on show: no line to judge there
+            cut = {p for p in part if p[0] in (clip[0], clip[2]) or p[1] in (clip[1], clip[3])} if clip else set()
+            n, two = len(s.diagonal) + len(s.thick), figsplit.split(part, its[1] | cut)
             if two.kind == 'outline':
                 s = two
             else:                                                  # little of the edge is the build's: judge just what the picture does not hold
-                s.diagonal, s.thick = ({p for p in ps if p not in its[1]} for ps in (s.diagonal, s.thick))
+                beside = its[1] | figsplit._near(its[1], figsplit.N4)   # a pixel right beside the game's drawing is where an outline belongs
+                s.diagonal, s.thick = ({p for p in ps if p not in beside} for ps in (s.diagonal, s.thick))
                 s.diagonal, s.thick = (ps if len(ps) > 1 else set() for ps in (s.diagonal, s.thick))
+                rest = [part[p] for p in s.line or () if p not in its[1] and p not in cut]
+                s.colours = frozenset(c for c in s.colours or () if rest.count(c) >= figsplit.PART * sum(k == 1 for k in figsplit.depth(part).values()))
             found.game[its[0]] = max(found.game.get(its[0], 0), n - len(s.diagonal) - len(s.thick))
         is_ = own.get(figlog.art(part)) if own and s.kind in ('outline', 'unsure') else None
         if is_ == 'mask' and s.kind == 'outline' and s.depth == 1 and (s.diagonal or s.thick):
@@ -1631,29 +1636,46 @@ def _game_mask(fig, x0, y0, pics):
     return best and best[1:]
 
 
-def _game_ink(part, pics):
-    """The pixels of a sprite figure that are the game's own ink: a named picture (game_masks()) that the game read, every ink pixel of which the
-    figure has in one colour, with no other pixel of that colour but on the figure's edge (an outline the build added). Tells the
-    game's line from the build's where the original's screen shows no such figure at that moment. -> (NAME, pixels) or None"""
+def _game_ink(part, pics, clip=None):
+    """The pixels of a sprite figure that are the game's own ink: a named picture (game_masks()) that the game read, or its mirror image, every ink pixel of
+    which the figure has in one colour, with no other pixel of that colour but on the figure's edge (an outline the build added). Tells the
+    game's line from the build's where the original's screen shows no such figure at that moment. clip: the window (x1, y1, x2, y2) the build shows its
+    sprites through; of a figure that stands at its edge only what lies inside is compared, CUT_LEAST of the picture's ink at least. -> (NAME, pixels) or None"""
     from nexclash import figsplit
     by, best, d = {}, None, None
     for p, c in part.items():
         by.setdefault(c, set()).add(p)
-    for name, _, _, ink, _, read in pics:
+    xs, ys = [x for x, _ in part], [y for _, y in part]
+    at = (min(xs) <= clip[0], min(ys) <= clip[1], max(xs) >= clip[2], max(ys) >= clip[3]) if clip else (False,) * 4
+    inside = lambda p: clip[0] <= p[0] <= clip[2] and clip[1] <= p[1] <= clip[3]        # noqa: E731
+    for name, _, _, straight, _, read in pics:
         if not read:
             continue
-        kx, ky = min(x for x, _ in ink), min(y for _, y in ink)
-        for has in by.values():
-            if len(has) < len(ink):
-                continue
-            fx, fy = min(x for x, _ in has), min(y for _, y in has)
-            for dx, dy in ((fx - kx + i, fy - ky + j) for i in (0, 1) for j in (0, 1)):          # an added outline: a pixel further out
-                own = {(x + dx, y + dy) for x, y in ink}
-                if own <= has and (best is None or len(own) > len(best[1])):
-                    d = d or figsplit.depth(part)
-                    if all(d[p] == 1 for p in has - own):
-                        best = name, own
+        for ink in (straight, {(-x, y) for x, y in straight}):
+            kx, ky, lx, ly = min(x for x, _ in ink), min(y for _, y in ink), max(x for x, _ in ink), max(y for _, y in ink)
+            for has in by.values():
+                if len(has) < (CUT_LEAST * len(ink) if any(at) else len(ink)):
+                    continue
+                fx, fy, gx, gy = min(x for x, _ in has), min(y for _, y in has), max(x for x, _ in has), max(y for _, y in has)
+                # by the left and the top side, an added outline a pixel further out. A side that is cut says nothing, and it may have cut the
+                # picture's outermost pixel above or below as well: every place that holds all the figure shows is tried
+                dxs = (fx - kx, fx - kx + 1) if not (at[0] or at[1] or at[3]) else (gx - lx - 1, gx - lx) if not (at[2] or at[1] or at[3]) else \
+                    range(min(gx - lx - 1, fx - kx), max(gx - lx, fx - kx + 1) + 1)
+                dys = (fy - ky, fy - ky + 1) if not any(at) else range(min(gy - ly - 1, fy - ky), max(gy - ly, fy - ky + 1) + 1)
+                for dx, dy in ((i, j) for i in dxs for j in dys):
+                    own = {(x + dx, y + dy) for x, y in ink}
+                    if any(at):
+                        whole, own = own, {p for p in own if inside(p)}
+                        if len(own) < max(INK_LEAST, CUT_LEAST * len(whole)):
+                            continue
+                    if own <= has and (best is None or len(own) > len(best[1])):
+                        d = d or figsplit.depth(part)
+                        if all(d[p] == 1 for p in has - own):
+                            best = name, own
     return best
+
+
+CUT_LEAST = 1 / 3            # of a picture's ink that must lie inside the clip window for a cut figure to be known by it
 
 
 def filled_holes(shot, others=(), lines=()):
@@ -3781,6 +3803,39 @@ def selfcheck():
            top_look((), [('top', 16, 16, {(x, y) for x, y in ring_ if x < 9}, None, True)]), top_look((), [top_[0][:5] + (False,)]),
            top_look({(6, 6), (7, 6), (6, 7), (7, 7)}, top_)]                      # black inside that the picture has not: another picture
     want(got == [(1, False), (0, True), (0, False), (1, False), (1, True), (1, False), (1, False)], 'item c with the game\'s own ink: %r' % got)
+    # one part of a figure (batman_the_movie's chest): its drawing ends at the joints with the head and the legs, black to the picture's last row.
+    # The original shows another pose there, a few of its pixels inside the part: the game's own ink is asked all the same. A false colour in
+    # the added line is still found from a tenth of the edge up (PART: 6 pixels here); 4 are missed, as with any figure
+    chest_ = {(x, y) for x in range(1, 11) for y in (0, 17)} | {(x, y) for x in (3, 5, 8) for y in range(3, 16, 3)}
+    def chest_look(wrong=0, pics=(('chest', 16, 18, chest_, None, True),), colour=(255, 0, 0)):
+        lay_ = {(80 + x, 80 + y): (0, 0, 0) if (x, y) in chest_ else (182, 182, 182) if x in (0, 11) else (255, 255, 0) for x in range(12) for y in range(18)}
+        lay_.update({(80, 80 + y): colour for y in range(2, 2 + wrong)})
+        orig_ = bytearray(blank)
+        for x, y in chest_:
+            if y not in (0, 17):
+                setbit(orig_, 80 + x, 80 + y, 1)
+        s_ = {'frame': 9, 'before_scr': bytes(orig_), 'after_scr': blank, 'layer': lay_, 'comparable': True, 'game_masks': {'pics': list(pics), 'bad': [], 'unmet': []}}
+        return [(k_, n_) for k_, _, n_ in outline_problems(lay_, s_)]
+    got = [chest_look(0, ()), chest_look(), chest_look(4), chest_look(6), chest_look(4, colour=(0, 0, 0)), chest_look(6, colour=(0, 0, 0))]
+    want(got == [[('diagonal', 4), ('colours', 2)], [], [], [('colours', 2)], [], [('colours', 2)]], 'item c, a part of a figure with another pose behind it: %r' % got)
+    # the same picture drawn mirror-wise, and cut by the clip window at a side of the play area: what lies inside is compared. A false colour there
+    # still fails; so does a picture whose ink inside the window is another, or one of which less than a third shows
+    step_ = chest_ | {(1, y) for y in range(12, 17)}
+    def step_look(flip=False, clip=(0, 0, 255, 191), wrong=0, pic=step_):
+        at_ = lambda x: 80 + (11 - x if flip else x)                                      # noqa: E731
+        lay_ = Layer({(at_(x), 80 + y): (0, 0, 0) if (x, y) in step_ else (182, 182, 182) if x in (0, 11) else (255, 255, 0) for x in range(12) for y in range(18)})
+        lay_.clip = clip
+        for p in [p for p in lay_ if not (clip[0] <= p[0] <= clip[2] and clip[1] <= p[1] <= clip[3])]:
+            del lay_[p]
+        lay_.update({p: (255, 0, 0) for p in sorted(p for p in lay_ if lay_[p] == (182, 182, 182))[2:2 + wrong]})
+        found_ = outline_problems(lay_, {'frame': 9, 'before_scr': blank, 'after_scr': blank, 'layer': lay_, 'comparable': True, 'game_masks': {
+            'pics': [('step', 16, 18, set(pic), None, True)], 'bad': [], 'unmet': []}})
+        return ' '.join(k_ for k_, _, _ in found_), bool(found_.game)
+    for name_, clip_ in (('whole', (0, 0, 255, 191)), ('cut right', (0, 0, 87, 191)), ('cut left', (84, 0, 255, 191)), ('cut below', (0, 0, 255, 91)), ('cut above', (0, 86, 255, 191))):
+        for flip_ in (False, True):
+            got = [step_look(flip_, clip_), step_look(flip_, clip_, wrong=8), step_look(flip_, clip_, pic=chest_ | {(6, 8)})]
+            want(got[0] == ('', True) and 'colours' in got[1][0] and 'colours' in got[2][0] and not got[2][1], 'item c, a picture %s%s: %r' % (name_, ', mirrored' if flip_ else '', got))
+    want(not step_look(clip=(0, 0, 87, 87))[1], 'item c: a corner of a picture was taken for it')
     # ... whose bytes must be a mask of that picture, and read by the game's own code: as data, not as code, in its bank
     from skoolkit.simulator import Simulator as Sim_
     from skoolkit.pagingtracer import Memory as Mem_
