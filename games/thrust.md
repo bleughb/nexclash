@@ -80,7 +80,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 
 ## Build (B1)
 - Whole recording on the record's build (43,817 frames, 36,932 redraws, 2,568 scrolls): no failure; the scrolls take 411.8 million T, the original's 411.4.
-- Emulator, every video frame of 400 with shots, turns and scrolls: no shot in the land's colour (581 crosses on the first beta build, same keys).
+- Emulators, every video frame: JNext, 2 x 400 with shots, turns and scrolls: every shot white (581 land-coloured crosses on the first beta build). OverSpec beside the original from the same states and keys, 860 frames: shots, pod in tow, a shot carried onto the edge, a lost ship and the wipe: every figure whole and in its colour. A dot the original forgets on the last line stays, in the land's colour, as there.
 - Verify: the recording plays on the original; at every site the build's hook, or the whole routine between two hooks, runs from the same state and must end the same: registers with R, all memory 0x4000-0xFFFF (48 bytes of dead stack apart), the ROM back at slot 1. After every redraw the sprites' lines must be the pixels the game's own plotters drew, figure by figure.
 - Allowed there, and counted: a shot's arms that the original cuts at the edges of its cell (the sprite is whole); the shield in the passes the original leaves it out (it blinks there, the sprite stands).
 - Raster check: the build plays by itself from states of play, fire, thrust and turn held, with and without the pod; every line of the play area is looked at when the beam comes to it. A sprite beside its picture, or a picture bare in the land's colour, is a fault. From 29 states over all six levels, five key sets, 29,000 frames: none. It fails on the first beta build (shots and pod) and on builds without the waits.
@@ -92,10 +92,10 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Default 3: met: sprite numbers give the order, the higher in front: shield 0-3, pod 4-7, ship 8-11, enemy shots 12-44 (one a gun), own shots 45-48 (asm/thrust_hooks.asm `figures`, `shots`); the game's line art has no order of its own
 - Default 4: met: one palette row a kind in the hooks' start-up (`palette`), pixel 1 the line, 2 the inside, 3 the outline; the colour cells are read only to leave a sprite out where they show no ink
 - Default 5: met: 0x9BE8 hides all 49 sprites as the picture is wiped, 21 times in the recording, none left on any wiped screen
-- Look moment 1: same place; the ship dark white, solid black inside, in front of the cyan shield ring that is open round it; the enemy shot red at the same place, no second cross beside it; land, fuel tank and panel unchanged.
-- Look moment 2: same place; the ship turned to the right, its nose over the ring, one ring pixel left outside its black edge; the sky shows inside the ring; nothing left behind.
-- Look moment 3: same place; the ship pointing up inside the whole ring, both in their own colours as before; the land's edge unchanged.
-- Look moment 4: same place; the ship turned on, white in the cyan ring; the enemy shot red just above the land, where the original has it; no square round any figure.
+- Look moment 1: build 3c1007b7: same place; white ship, black inside, in front of the cyan ring, which is open; one enemy shot, red, whole, where the original has it; land, tank and panel the same.
+- Look moment 2: build 3c1007b7: same place; the ship's nose lies over the ring's right side, one ring pixel stays outside its black edge; sky inside the ring; nothing left behind.
+- Look moment 3: build 3c1007b7: same place; the ship points up inside a whole ring; both in the colours of the other moments; the land's edge the same.
+- Look moment 4: build 3c1007b7: same place; ship white, ring cyan; the enemy shot red and whole just above the land, where the original has it; no square round any figure.
 
 ## Design changes
 - 2026-12-23 B2, second round: the raster check from more states found three more, all real: one arm of an enemy shot bare on the last line when the land takes the shot over the edge; the pod's sprite a frame before its picture when a life begins with it in tow; a sprite's arm over the panel.
