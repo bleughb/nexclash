@@ -1,0 +1,218 @@
+{
+ "game": "nosferatu_the_vampyre",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "main.loop",
+   "addr": "0x7E21",
+   "bytes": "cd8695cd8b7e",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x9586 (every creature moves) / CALL 0x7E8B: one turn. Not patched"
+  },
+  {
+   "name": "local.turn.wait",
+   "addr": "0x7ECB",
+   "bytes": "3a195bfe0338f93e0032195bc9",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "LD A,(0x5B19) / CP 3 / JR C: a turn lasts at least three interrupts. Not patched"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0x7ED8",
+   "bytes": "f3f5c5e5d5cdf07e",
+   "mask": "ffffffffffffffff",
+   "note": "DI / PUSH AF / PUSH BC / PUSH HL / PUSH DE / CALL 0x7EF0: the interrupt handler (IM 2, from 0xFDFD): clock and tune. Patched: JP e_irq (3 bytes)"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0x7F7E",
+   "bytes": "21004011014001ff1a3e0077edb0",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "LD HL,0x4000 / LD DE,0x4001 / LD BC,0x1AFF / LD A,0 ...: a text page clears the screen. Patched: CALL e_page (3 bytes)"
+  },
+  {
+   "name": "local.room.black",
+   "addr": "0x8213",
+   "bytes": "cd1781cd7a82",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x8117 with A = 0 / CALL 0x827A: the room's colours turn black before the next room is built. Patched: CALL e_black (3 bytes)"
+  },
+  {
+   "name": "local.colours",
+   "addr": "0x8117",
+   "bytes": "fde5dde5fe0f4f20",
+   "mask": "ffffffffffffffff",
+   "note": "PUSH IY / PUSH IX / CP 0x0F / LD C,A / JR NZ: A = the colour number of a room; writes its colours. Not patched, e_black goes on there"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0x8167",
+   "bytes": "77edb0ebe501",
+   "mask": "ffffffffffff",
+   "note": "LD (HL),A / LDIR / EX DE,HL / PUSH HL: the room's colour, A, into the first 15 rows (0x8117). Patched: CALL e_colour (3 bytes)"
+  },
+  {
+   "name": "local.icon.left",
+   "addr": "0x9ED2",
+   "bytes": "cda9a4dd7e23",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xA4A9 / LD A,(IX+0x23): the thing in the left hand, drawn on the panel. Patched: CALL e_icon (3 bytes)"
+  },
+  {
+   "name": "local.icon.right",
+   "addr": "0x9F2E",
+   "bytes": "cda9a4dd7e25",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xA4A9 / LD A,(IX+0x25): the thing in the right hand. Patched: CALL e_icon (3 bytes)"
+  },
+  {
+   "name": "local.box.draw",
+   "addr": "0x9FEB",
+   "bytes": "7b823df6033c4f7ae6fc5779",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "LD A,E / ADD A,D / DEC A / OR 3 ...: draws the box x D, width E, bottom line H, lines L anew. Not patched"
+  },
+  {
+   "name": "local.box.nodes",
+   "addr": "0xA05B",
+   "bytes": "3a3c5cfe40ed5b1e",
+   "mask": "ffffffffffffffff",
+   "note": "LD A,(0x5C3C) / CP 0x40 / LD DE,(0x5C1E): floor and walls are in the buffer, the nodes follow. Not patched"
+  },
+  {
+   "name": "local.box.copy",
+   "addr": "0xA090",
+   "bytes": "cd76a9c9",
+   "mask": "ffffffff",
+   "note": "CALL 0xA976 / RET: the finished box goes to the screen. The pace pass. Patched: CALL e_box (3 bytes)"
+  },
+  {
+   "name": "local.node.draw",
+   "addr": "0xA0CD",
+   "bytes": "cda9a4d1c394a0",
+   "mask": "ffffffffffffff",
+   "note": "CALL 0xA4A9 / POP DE / JP 0xA094: the only place that draws a room's node. Not patched"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xA4A9",
+   "bytes": "6fcbbdc526b35ecbfd56cbbd2446",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "LD L,A / RES 7,L / PUSH BC / LD H,0xB3 ...: draws picture A into the buffer. Not patched: the figures' pictures are empty"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xA976",
+   "bytes": "791f1fe61f6f78070767e6e0",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "LD A,C / RRA / RRA / AND 0x1F / LD L,A ...: the buffer to the screen at C, line B. Not patched, called by e_box"
+  },
+  {
+   "name": "local.picture.turn",
+   "addr": "0xAD34",
+   "bytes": "7bfe04ca4fadfe06",
+   "mask": "ffffffffffffffff",
+   "note": "LD A,E / CP 4 / JP Z / CP 6: turns a stored picture round. Not patched"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0xB200",
+   "kind": "data",
+   "bytes": "0000000000000000000000000000000000000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "zeros that nothing reads, writes or runs in the recordings of both parts (0xB200-0xB2FF)"
+  },
+  {
+   "name": "local.driven",
+   "kind": "value",
+   "value": "0x5B42",
+   "note": "the node of the person the player drives (2 bytes)"
+  },
+  {
+   "name": "local.hour",
+   "kind": "value",
+   "value": "0x5B1B",
+   "note": "the clock: bit 7 = night"
+  },
+  {
+   "name": "local.list.behind.left",
+   "kind": "value",
+   "value": "0x5C1E",
+   "note": "first node behind the left wall (2 bytes)"
+  },
+  {
+   "name": "local.list.behind.right",
+   "kind": "value",
+   "value": "0x5C22",
+   "note": "first node behind the right wall"
+  },
+  {
+   "name": "local.list.room",
+   "kind": "value",
+   "value": "0x5C1A",
+   "note": "first node of the room, back to front"
+  },
+  {
+   "name": "local.list.front",
+   "kind": "value",
+   "value": "0x5C26",
+   "note": "first node in front of all"
+  },
+  {
+   "name": "local.box",
+   "kind": "value",
+   "value": "0x5C3C",
+   "note": "the box being drawn: x and bottom line, width, lines (x and width in steps of 2 pixels)"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xFA00",
+   "note": "the box is composed here, 10 bytes a line, 4 pixels a byte"
+  },
+  {
+   "name": "local.picture.low",
+   "kind": "value",
+   "value": "0xB300",
+   "note": "picture number -> address, low byte"
+  },
+  {
+   "name": "gfx.table",
+   "kind": "value",
+   "value": "0xB580",
+   "note": "the pictures"
+  },
+  {
+   "name": "local.picture.high",
+   "kind": "value",
+   "value": "0xB380",
+   "note": "... high byte"
+  },
+  {
+   "name": "local.picture.lines",
+   "kind": "value",
+   "value": "0xB400",
+   "note": "... lines"
+  },
+  {
+   "name": "local.picture.width",
+   "kind": "value",
+   "value": "0xB480",
+   "note": "... bytes a line, bit 7 = the way it lies now"
+  },
+  {
+   "name": "local.room.colour",
+   "kind": "value",
+   "value": "0x5B2D",
+   "note": "the room's colour number"
+  },
+  {
+   "name": "local.end",
+   "kind": "value",
+   "value": "0x7AEB",
+   "note": "a game ends: A tells how"
+  }
+ ]
+}
