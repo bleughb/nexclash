@@ -8954,6 +8954,7 @@
    },
    "proof": "differential",
    "grade": "machine-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "underground",
@@ -8967,7 +8968,8 @@
       "nooutline": "613e058712a0411fbb06f37a51dba7d9",
       "seethrough": "3583134e9686a0d45acfb0f504ff6ce4"
      },
-     "grade": "machine-played"
+     "grade": "machine-played",
+     "mark": "beta"
     }
    ]
   },
