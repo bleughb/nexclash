@@ -148,7 +148,7 @@ Then, per engine, track "player drawn" from the plotter's/eraser's own screen wr
   Ask in ONE message, numbered, each line the default and what this game shows, so the user can
   answer "defaults" or "change 3":
   1. Every figure a sprite, from every caller of each plotter.
-  2. Scenery, HUD, score and text stay on the ULA.
+  2. Scenery, HUD, score, text: ULA (option: card patch.clean-scenery).
   3. Depth: the game's own rule (behind what the original draws in front).
   4. Colours: one fixed colour per figure type, never read from the screen; player dark white; items
      in their own shape, no attribute squares; outline 1 px, 4-neighbour, one colour (BULK.md).
