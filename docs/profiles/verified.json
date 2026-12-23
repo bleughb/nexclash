@@ -4369,6 +4369,34 @@
     }
    ]
   },
+  "fadf1b11d2d042cef3e6516db0311efa": {
+   "game": "Hop 'n' Chop (48K)",
+   "doc": "hop_n_chop.md",
+   "nex": {
+    "plain": "79acd65cb0841d6c42e149d917b4a67f",
+    "sprites": "e9c6404ab2378701bab4f1e5d137af38",
+    "sprites_nooutline": "de8adc492c87dcd7ac46499039e76156",
+    "sprites_joystick": "25a7077404d5ecc0a04780b8b1ff328c"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "variants": [
+    {
+     "record": "hop_n_chop",
+     "game": "Hop 'n' Chop (48K)",
+     "doc": "hop_n_chop.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "79acd65cb0841d6c42e149d917b4a67f",
+      "sprites": "e9c6404ab2378701bab4f1e5d137af38",
+      "sprites_nooutline": "de8adc492c87dcd7ac46499039e76156",
+      "sprites_joystick": "25a7077404d5ecc0a04780b8b1ff328c"
+     },
+     "grade": "machine-played"
+    }
+   ]
+  },
   "744a9304515fb959cc2cc2abdef7eb80": {
    "game": "Hysteria",
    "doc": "hysteria.md",

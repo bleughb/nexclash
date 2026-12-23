@@ -1,5 +1,7 @@
 # rec_snapshot_48k (48K, single-screen platform collector by Redwood Software)
 
+Techniques: `patch.display-atomic-switch`, `patch.whole-altrom-image`, `patch.pace-limiter`, `patch.restore-speed`
+
 ## Next session
 Stage: B1 (hooks) built; B2 next. Inputs: rec_snapshot_48k.z80 sha256 f40a6ed459e9, rec.rzx sha256 40ebf3e606e9, 6000 frames replayed. Run snapshot is run/rec_snapshot_48k.z80 (48K, at the menu). The only human recording in the game folder starts from a +3 snapshot, which the toolkit cannot replay; the recording used is machine-played (kept local). Read F8DD calls by their HL load.
 
