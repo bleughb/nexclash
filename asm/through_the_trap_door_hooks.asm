@@ -32,6 +32,7 @@ L2_BANK1 EQU 25                 ; pages 50-55
 IMG_PAGE EQU 56                 ; 16 pages of figure cells drawn once, each 8 x 8 in a 256 x 32 picture, 124 a page
 IMG_PAGES EQU 16
 SHADOW_PAGE EQU 14              ; bank 7's screen
+ASIDE_PAGE EQU 15               ; bank 7's other half: a new scenery before it is shown
 TRANS   EQU 0xE3
 MARK    EQU 0xFE                ; no picture holds this colour: LDIX copies everything but it
 CELLS   EQU 704
@@ -50,7 +51,8 @@ CLEAR_LINES EQU 308             ; the map clear's 69,038 T
 CLEAR_T4 EQU 39450              ; not-address: 32 x the lines of four of them
 COUNT_LINES EQU 25              ; counting the cells outside a new room
 FIXED_LINES EQU 25              ; the hooks' other time, a pass; and 2 lines an object (measured, the panel's cells included)
-ROOM_LINES EQU 300              ; last video line a change of picture may start on
+LAST_LINE EQU 300               ; last video line a change of picture may start on
+LAST_ALL EQU 236                ; ... with all scenery to copy (72 lines)
 BERK    EQU 0x1F                ; the player's type
 
         INCLUDE "lib/hlib_iff.asm"
@@ -66,7 +68,7 @@ page:
 ; ------------------------------------------------------------- the end of a cell
 ; The game has just composed a cell: A = the step to the next, DE = the cell's colour address, IX = the place in the picture
 ; (its colour byte, or its tile while one colour holds for all). The cell's event, 8 bytes, downwards: place, colour address,
-; tile, colour byte, set + kind, -. (Not at 0xB41F, where the colour is written: the game reads the bytes 0xB41E-0xB422 as the
+; tile, colour byte, set + kind, object. (Not at 0xB41F, where the colour is written: the game reads the bytes 0xB41E-0xB422 as the
 ; window of "room 0".)
 h_cell: ld (.bc + 1),bc
         ld (.sp + 1),sp
@@ -93,7 +95,9 @@ h_cell: ld (.bc + 1),bc
         jr .put
 .own:   ld a,(de)
 .kind:  or 0
-.put:   push af
+.put:   ld b,a
+.obj:   ld c,0                  ; the object's number in this pass
+        push bc
         inc de
         inc de
         ld (v_lp),sp
@@ -160,6 +164,10 @@ h_scan: nextreg 7,3
 .set:   ld (h_cell.kind + 1),a
         or 0x80
         ld (h_cell.take + 1),a
+        ld a,(v_objs)
+        inc a
+        ld (v_objs),a
+        ld (h_cell.obj + 1),a
         exx
         push ix
         call SITE_LOCAL_OBJECT_DRAW
@@ -168,8 +176,6 @@ h_scan: nextreg 7,3
         push bc
         push de
         call tick
-        ld hl,v_objs
-        inc (hl)
         pop de
         pop bc
 .next:  add ix,de
@@ -355,18 +361,37 @@ h_pass: ld (v_sp),sp
         inc hl
         or (hl)                 ; v_full
         jr z,.same
-.beam:  call tick
-        ld de,(v_line)
-        ld a,d
+        ld hl,(v_sd)            ; the last line the change may start on, so that the beam comes to no cell before it is drawn:
+        ld de,SDIRTY            ; 300 less half a line a cell; many cells, or a new room: all of it drawn aside first, then copied
         or a
-        jr nz,.hi
-        ld a,e
-        cp 192
-        jr c,.beam
-        jr .now
-.hi:    ld a,e
-        cp ROOM_LINES - 256
-        jr nc,.beam
+        sbc hl,de
+        srl h
+        rr l
+        ld a,h
+        or a
+        jr nz,.many
+        ld a,l
+        cp 129
+        jr nc,.many
+        ld a,(v_full)
+        or a
+        jr nz,.many
+        srl l
+        ld a,LAST_LINE - 192
+        sub l
+        jr .limit
+.many:  call prepare
+        call tick
+        ld a,LAST_ALL - 192
+.limit: ld (.last + 1),a
+.beam:  call tick
+        ld hl,(v_line)
+        ld de,-192
+        add hl,de
+        jr nc,.beam             ; the picture is being shown
+        ld a,l
+.last:  cp 0
+        jr nc,.beam             ; too late: the next frame
 .now:   ld a,(v_back)           ; the picture just made is shown, the other is next
         or a
         jr nz,.b1
@@ -1086,10 +1111,17 @@ append: ld a,e
         ld l,a
         push bc
         ld c,(hl)
+        inc l
+        ld b,(hl)               ; BC = the last event before
+        ld a,(bc)
+        ex de,hl
+        cp (hl)
+        ex de,hl
+        jr z,.again
+        ld (hl),d
+        dec l
         ld (hl),e
         inc l
-        ld b,(hl)
-        ld (hl),d               ; BC = the last event before
         push hl
         ld h,b
         ld l,c
@@ -1106,7 +1138,7 @@ append: ld a,e
         inc l
         ld (hl),b
         pop hl
-        pop bc
+.mix:   pop bc
         inc l
         ld a,(hl)
         rlca
@@ -1146,6 +1178,33 @@ append: ld a,e
         inc l
         inc (hl)
         ret
+.again: push hl                 ; the same object draws the cell again: its new cell stands for the old one, as in the game
+        push de
+        ld h,b
+        ld l,c
+        ex de,hl
+        ld b,4
+        jr .c1
+.c:     inc l                   ; (the link of the old event stays: bytes 4 and 5)
+        inc e
+.c1:    ld a,(hl)
+        ld (de),a
+        djnz .c
+        ld a,l
+        add a,3
+        ld l,a
+        ld a,e
+        add a,3
+        ld e,a
+        ld a,(hl)
+        ld (de),a
+        inc l
+        inc e
+        ld a,(hl)
+        ld (de),a
+        pop de
+        pop hl
+        jr .mix
 
 ; ------------------------------------------------------------- the back Layer 2 picture: its cells that changed
 cells:  ld a,(v_back)           ; the list of the cells this picture held
@@ -1688,6 +1747,47 @@ rows:   push bc
         ret
 
 ; ------------------------------------------------------------- bank 7: the scenery that changed
+; all of it drawn aside, before the beam is waited for
+prepare: ld a,1
+        ld (v_full),a
+        nextreg 0x56,ASIDE_PAGE
+        ld hl,SNEW
+        ld b,CELLS / 32
+.row:   push bc
+        ld b,32
+.c:     push bc
+        push hl
+        call sccell
+        pop hl
+        add hl,3
+        pop bc
+        djnz .c
+        push hl
+        call tick
+        pop hl
+        pop bc
+        djnz .row
+        ld hl,(v_ff)
+        ld a,h
+        or l
+        ret z
+        nextreg 0x57,1
+        ld hl,SITE_LOCAL_MAP_A          ; outside the room: red
+        ld de,WIN6 + HW_SCREEN_SIZE
+        ld bc,CELLS
+.ff:    ld a,(hl)
+        inc a
+        jr nz,.no
+        ld a,18
+        ld (de),a
+.no:    add hl,3
+        inc de
+        dec bc
+        ld a,b
+        or c
+        jr nz,.ff
+        ret
+; the picture has just changed: bank 7 follows, ahead of the beam
 scenery: nextreg 0x56,SHADOW_PAGE
         ld a,(v_full)
         or a
@@ -1711,45 +1811,29 @@ scenery: nextreg 0x56,SHADOW_PAGE
         call sccell
         pop hl
         jr .l
-.all:   ld hl,SNEW
-        ld b,CELLS / 32
-.row:   push bc
-        ld b,32
-.c:     push bc
-        push hl
-        call sccell
-        pop hl
-        add hl,3
-        pop bc
-        djnz .c
-        push hl
-        call tick
-        pop hl
-        pop bc
-        djnz .row
+.all:   nextreg 0x57,ASIDE_PAGE
+        ld hl,WIN6 + 0x2000     ; rows 0-15, then 16-21 (the panel below stays), then the colours
+        ld de,WIN6
+        ld a,0x1000 / 64
+.p:     .64 ldi
+        dec a
+        jp nz,.p
+        ld a,8
+.q:     .192 ldi
+        ld l,0
+        ld e,l
+        inc h
+        inc d
+        dec a
+        jp nz,.q
+        ld hl,WIN6 + 0x2000 + HW_SCREEN_SIZE
+        ld de,WIN6 + HW_SCREEN_SIZE
+        ld a,CELLS / 64
+.a:     .64 ldi
+        dec a
+        jp nz,.a
         xor a
         ld (v_full),a
-        ld hl,(v_ff)
-        ld a,h
-        or l
-        ret z
-        nextreg 0x57,1
-        ld hl,SITE_LOCAL_MAP_A          ; outside the room: red
-        ld de,WIN6 + HW_SCREEN_SIZE
-        ld bc,CELLS
-.ff:    ld a,(hl)
-        inc a
-        jr nz,.no
-        ld a,18
-        ld (de),a
-.no:    inc hl
-        inc hl
-        inc hl
-        inc de
-        dec bc
-        ld a,b
-        or c
-        jr nz,.ff
         ret
 
 ; HL = a cell of the scenery map: drawn in bank 7 if it is not what is shown (or all is new)

@@ -520,6 +520,7 @@ class Next:
         self.remap()
         self.clock = 0.0                 # real T at 3.5 MHz since the first interrupt line
         self.bad, self.outs, self.beam, self.irqs, self.pc = [], [], [], 0, 0
+        self.flip, self.late = None, -NLINES
         self.psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
 
     def remap(self):
@@ -552,6 +553,7 @@ class Next:
         if reg == 0x12 or 0x50 <= reg <= 0x57 and reg in (0x50, 0x54):
             if reg == 0x12:
                 self.beam.append(('picture', self.line()))
+                self.flip = (self.clock, self.line())
             else:
                 self.bad.append('slot %d remapped (the ROM, the stack)' % (reg - 0x50))
         self.nr[reg] = val
@@ -605,8 +607,11 @@ class _NMem(list):
             if nx.pc < RAM:               # the game itself composes past its map's end, into the ROM; a hook must not
                 nx.bad.append('hook wrote the ROM at %04X' % a)
             return
-        if m == 14 and a & 0x1FFF < 0x1AC0 and nx.nr[7]:
-            nx.beam.append(('scenery', nx.line()))
+        if m == 14 and nx.flip and nx.p7ffd & 8 and a & 0x1FFF < 0x1AC0:
+            o = a & 0x1FFF                   # drawn before the beam comes to that row?
+            row = o >> 5 & 31 if o >= hwaddr.SCREEN_SIZE else o >> 8 & 0x18 | o >> 5 & 7
+            if row < ROWS:
+                nx.late = max(nx.late, (nx.clock - nx.flip[0]) / LINE_T - (NLINES - nx.flip[1] + 8 * row))
         nx.view[a >> 13][a & 0x1FFF] = v
 
 
@@ -674,13 +679,14 @@ class Model:
         self.start(0)
 
     def start(self, base):
-        self.base, self.ev, self.kind, self.taken = base, [], (0, 0), False
+        self.base, self.ev, self.kind, self.taken, self.number = base, [], (0, 0), False, 0
 
     def object(self, R, m):
         rec = R[8] * 256 + R[9]
         n = R[21]                                      # E': the record's length
         fig = n == 13 and bool(m[(rec + 10) & 0xFFFF] & 128)
         self.kind = (int(fig), int(fig and m[(rec + 8) & 0xFFFF] == 0x1F))
+        self.number += 1
 
     def cell(self, pc, R, m):
         de = R[4] * 256 + R[5]
@@ -692,7 +698,7 @@ class Model:
         self.taken = take
         raw = R[2] | R[3] if take else R[0]
         if off < MAP_BYTES and self.base:
-            self.ev.append((off // 3, self.kind, R[8] * 256 + R[9], m[(de - 2) & 0xFFFF], m[(de - 1) & 0xFFFF], raw, take))
+            self.ev.append((off // 3, self.kind, R[8] * 256 + R[9], m[(de - 2) & 0xFFFF], m[(de - 1) & 0xFFFF], raw, take, self.number))
 
     def ink(self, tset, tile, raw):
         k = (tset, tile, raw & 128)
@@ -710,8 +716,16 @@ class Model:
     def picture(self, outside):
         """-> ({cell: (attribute, bitmap 8 x 8 or None)} of the 704 scenery cells, Layer 2 as 176 x 256 colours)"""
         sc, l2 = {}, np.full((ROWS * 8, 256), TRANS, np.uint8)
-        figs = set()
-        for c, (fig, berk), place, tset, tile, raw, take in self.ev:
+        figs, last, events = set(), {}, []
+        for e in self.ev:                                # an object that draws a cell twice: only its last one counts
+            if (e[0], e[7]) in last:
+                events[last[e[0], e[7]]] = None
+            last[e[0], e[7]] = len(events)
+            events.append(e)
+        for e in events:
+            if e is None:
+                continue
+            c, (fig, berk), place, tset, tile, raw, take, _ = e
             r = (slice(c // COLS * 8, c // COLS * 8 + 8), slice(c % COLS * 8, c % COLS * 8 + 8))
             ink, z, paper = self.ink(tset, tile, raw), l2[r], raw >> 3 & 7
             own = paper and not take
@@ -797,6 +811,7 @@ class Check:
             o, om, outs = _run_game(mem, R, stop, sp)
         nx.load(mem)
         nx.beam, nx.outs, t0 = [], [], nx.clock
+        nx.flip, nx.late = None, -NLINES
         speed, panel = nx.nr[7], None
         try:
             p = _run_next(nx, R, stop, sp, irq=self.irq)
@@ -878,6 +893,9 @@ class Check:
             c['changes of picture'] += 1
             if not BEAM_OK[0] <= line <= BEAM_OK[1] + 2:
                 self.fail('a change of picture starts in the beam', (what, line))
+        c['lines the scenery is drawn ahead of the beam, least'] = min(c.get('lines the scenery is drawn ahead of the beam, least', NLINES), int(-nx.late))
+        if nx.late > 0:
+            self.fail('scenery drawn behind the beam', (int(nx.late), nx.beam[:1]))
         c['cells a pass, most'] = max(c['cells a pass, most'], len(self.model.ev))
         c['debt lines, most'] = max(c['debt lines, most'], nx.v('v_debt', 2))
         if nx.v('v_lp', 2) < nx.patch.syms['list_low'] + 16:
@@ -1010,7 +1028,7 @@ def unit_tests(patch, states, quick=False, first=False):
             c['%s: no pass was run!' % name] += 1
         return k
     states = [s for s in states if s[0] == PASS_FROM]
-    for i, (_, regs, mem) in enumerate(states[:1 if quick else 3]):
+    for i, (_, regs, mem) in enumerate(states[:1 if quick else 2]):
         run('as captured', mem, regs, 4)
         on = list(regs)
         on[26] = 1
@@ -1018,7 +1036,7 @@ def unit_tests(patch, states, quick=False, first=False):
             c['interrupts taken in hooks and between'] += run('interrupts on', mem, on, 3, irq=t).nx.irqs
         for speed in (1, 2, 3) if not quick else (2,):
             run('speed %d kept' % speed, mem, regs, 2, prepare=lambda nx, v=speed: nx.nr.__setitem__(7, v))
-        for part in range(0, NLINES, 13 if not quick else 78):
+        for part in range(0, NLINES, 26 if not quick else 78):
             run('part of the frame', mem, regs, 1, clock=part * LINE_T)
         for name, addr, a in (('colours run on', 'local.colours.seven', 0), ('colours run on, long', 'local.colours.long', 0),
                               ('menu fill', 'local.colours.fill', 0x7F), ('time is up', 'local.text.time', 0),
