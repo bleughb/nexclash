@@ -215,7 +215,7 @@ e_x5:   DRAWN SITE_LOCAL_SPARE + LEVEL5
         and 0xF0
         jp back
         ENDM
-e_t1:   SHOT 0, SITE_LOCAL_OPERAND_SHOT, SITE_LOCAL_SHOTS, SITE_LOCAL_SHOT + 3
+e_t1:   SHOT 0, SITE_LOCAL_OPERAND_SHOT, SITE_LOCAL_MISSILES, SITE_LOCAL_SHOT + 3
 e_t5:   SHOT 2, SITE_LOCAL_OPERAND_SHOT + LEVEL5, SITE_LOCAL_LEVEL5_SHOTS, SITE_LOCAL_SHOT + LEVEL5 + 3
 
 ; ---- the copy to the screen begins: the pass's list is finished ------------------------------------------------------------
@@ -253,7 +253,7 @@ e_c5:   COPY SITE_LOCAL_OPERAND_NOISE + LEVEL5, SITE_LOCAL_COPY_BAND + LEVEL5, e
         jr .s
 .d:     ld hl,SITE_LOCAL_BAND_CODE              ; shown: the game's own bytes back
         ld (band),hl
-        ld a,SITE_LOCAL_BAND_CODE_LAST
+        ld a,SITE_LOCAL_LAST_BAND_BYTE
         ld (band + 2),a
 .x:     LEAVE K_BAND
         ld ixh,SITE_BUFFER_BASE >> 8
@@ -812,8 +812,8 @@ e_rv:   ENTER
 .on:    ld (V_MELT),a
         nextreg 0x52,SCREEN_PG
         ld a,0xC3
-        ld (SITE_LOCAL_REVEAL_PIECE),a
-        ld (SITE_LOCAL_REVEAL_PIECE + 1),hl
+        ld (SITE_LOCAL_PIECE_DRAW),a
+        ld (SITE_LOCAL_PIECE_DRAW + 1),hl
         nextreg 0x52,STATE
         ld bc,HW_PORT_LAYER2
         ld a,2
@@ -907,7 +907,7 @@ e_rv:   ENTER
         HLIB_SPEED_OUT_SP
         pop af
         HLIB_IFF_EI
-        jp SITE_LOCAL_REVEAL_PIECE_END
+        jp SITE_LOCAL_PIECE_DONE
         ENDM
 PIECE_W   EQU 14                                ; not-address: rounds of the waiting loop a line, to the original's time
 e_pc:   PIECE 0
@@ -924,9 +924,9 @@ e_re:   ENTER
         push bc
         nextreg 0x52,SCREEN_PG
         ld hl,SITE_LOCAL_PIECE_CODE & 0xFFFF
-        ld (SITE_LOCAL_REVEAL_PIECE),hl
-        ld a,SITE_LOCAL_PIECE_CODE_LAST
-        ld (SITE_LOCAL_REVEAL_PIECE + 2),a
+        ld (SITE_LOCAL_PIECE_DRAW),hl
+        ld a,SITE_LOCAL_LAST_PIECE_BYTE
+        ld (SITE_LOCAL_PIECE_DRAW + 2),a
         nextreg 0x52,STATE
         pop bc
         dec b
@@ -937,7 +937,7 @@ e_re:   ENTER
         call z,wipe                             ; (the coming view has taken its cover away itself)
 .x:     LEAVE K_END
         pop af
-        jp z,SITE_LOCAL_REVEAL_MUSIC
+        jp z,SITE_LOCAL_MUSIC_AFTER
         ret
 
 ; ---- XOR A / CALL nn: every cell black -----------------------------------------------------------------------------------------------

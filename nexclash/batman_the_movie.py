@@ -25,10 +25,10 @@ L5 = S('local.level5.offset')
 DRAW, AFTER, DRAW5, AFTER5 = S('local.draw'), S('local.after.copy'), S('local.level5.draw'), S('local.level5.after')
 STORED, MIRROR, SHOT = S('plotter.entry'), S('local.plot.mirror'), S('local.shot')
 COPY, BAND = S('copier.entry'), S('local.copy.band')
-REVEAL, PIECE, PIECE_END, REVEAL_END = S('local.reveal'), S('local.reveal.piece'), S('local.reveal.piece.end'), S('local.reveal.end')
+REVEAL, PIECE, PIECE_END, REVEAL_END = S('local.reveal'), S('local.piece.draw'), S('local.piece.done'), S('local.view.done')
 EXIT, SPARE, SAVES = S('plotter.exit') + 2, S('local.spare'), (S('local.sp.stored'), S('local.sp.mirror'))
 CLEAR, SWAP, LEVEL_NOW = S('screen.clear'), S('local.level.swap'), S('local.level.now')
-OPER_SHOT, SHOTS, SHOTS5 = S('local.operand.shot'), S('local.shots'), S('local.level5.shots')
+OPER_SHOT, SHOTS, SHOTS5 = S('local.operand.shot'), S('local.missiles'), S('local.level5.shots')
 FIGURES, FIGURES5, OBJECTS = S('figure.table'), S('local.level5.figures'), S('local.objects')
 BUFFER, TAIL = S('buffer.base'), S('start.tail')
 MIRROR1, MIRROR5 = S('mask.table'), S('local.level5.mirror.table')
@@ -98,7 +98,7 @@ def colour_identity(peek):
     """What a paint file's keys mean: the figure kinds of the pictures whose unpatched code these bytes are."""
     d = hashlib.md5()
     for k in sorted(T.sites):
-        if T.expected(k) and k in ('main.loop', 'local.draw', 'local.after.copy', 'attr.writer', 'local.reveal.piece.end'):
+        if T.expected(k) and k in ('main.loop', 'local.draw', 'local.after.copy', 'attr.writer', 'local.piece.done'):
             d.update(bytes(peek(S(k) + i) for i in range(len(T.expected(k)))))
     return {'schema': 1, 'game': ENGINE, 'engine': ENGINE, 'keys': 'figure kind, one RRRGGGBB colour (1)',
             'inputs': d.hexdigest(), 'geometry': None}
@@ -758,7 +758,7 @@ def plotted(mem, R, pc, slot='x'):
         m = sim.memory
         m[(MIRROR5 if level else MIRROR1) + 0x3A] = 0x5C             # not-address: the game's own table has 0x4C here, one pixel short
         sp = r[12]
-        end = S('local.shot.end') + (L5 if level else 0)
+        end = S('local.missile.end') + (L5 if level else 0)
         stop = (lambda q: q[24] == end) if back is None else (lambda q: q[12] == sp + 2 and q[24] not in (pc,))
         if not _run(sim, stop, 60000):          # not-address: instruction budget
             return None
@@ -1241,7 +1241,7 @@ def list_event(patch, level, items, ns, t=0, speed=0):
                 q[4], q[5], q[6], q[7] = d, e, hl >> 8, hl & 255
         if site != COPY + off:
             figs.append(drawn(site, so.registers, so.memory))
-        end = S('local.shot.end') + off
+        end = S('local.missile.end') + off
         stop = (lambda q: q[24] == end) if site == SHOT + off else (lambda q: q[24] == back)
         if not _run(so, stop) or not _run(sp, stop):
             return ['a made-up drawing does not end']

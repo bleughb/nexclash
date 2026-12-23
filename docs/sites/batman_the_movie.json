@@ -85,7 +85,7 @@
    "bank": 0
   },
   {
-   "name": "local.shot.end",
+   "name": "local.missile.end",
    "addr": "0xDAC2",
    "bytes": "31e8efe1c12d2c",
    "mask": "ff0000ffffffff",
@@ -148,21 +148,21 @@
    "note": "LD A,(0x611A) / OR A / PUSH AF ...: the buffer comes to the screen in random 4 x 4 pieces. Patched: JP e_rv (3 bytes)"
   },
   {
-   "name": "local.reveal.piece",
+   "name": "local.piece.draw",
    "addr": "0x5FD7",
    "bytes": "eb0604792fa6771aa1b67724",
    "mask": "ffffffffffffffffffffffff",
    "note": "EX DE,HL / LD B,4 / LD A,C / CPL ...: one piece. Patched by e_rv while sprites are on show, put back by e_re"
   },
   {
-   "name": "local.reveal.piece.end",
+   "name": "local.piece.done",
    "addr": "0x5FED",
    "bytes": "2a8e5f7de61f2002",
    "mask": "ffffffffffffffff",
    "note": "LD HL,(0x5F8E) / LD A,L / AND 31 ...: after a piece. Not patched"
   },
   {
-   "name": "local.reveal.end",
+   "name": "local.view.done",
    "addr": "0x5FFB",
    "bytes": "f1cad960c9",
    "mask": "ffffffffff",
@@ -226,7 +226,7 @@
    "note": "the operand of LD SP,(nn) at 0xDA94: which shot picture"
   },
   {
-   "name": "local.shots",
+   "name": "local.missiles",
    "kind": "value",
    "value": "0xCB9D",
    "note": "level 1: 32 pointers to shot pictures ([lines][2] then (mask, data))"
@@ -250,7 +250,7 @@
    "note": "0: music plays during a reveal"
   },
   {
-   "name": "local.reveal.music",
+   "name": "local.music.after",
    "kind": "value",
    "value": "0x60D9",
    "note": "the music call a reveal ends in"
@@ -268,7 +268,7 @@
    "note": "the first two bytes at local.copy.band, low byte first"
   },
   {
-   "name": "local.band.code.last",
+   "name": "local.last.band.byte",
    "kind": "value",
    "value": "0x00F0",
    "note": "the third"
@@ -277,10 +277,10 @@
    "name": "local.piece.code",
    "kind": "value",
    "value": "0x06EB",
-   "note": "the first two bytes at local.reveal.piece, low byte first"
+   "note": "the first two bytes at local.piece.draw, low byte first"
   },
   {
-   "name": "local.piece.code.last",
+   "name": "local.last.piece.byte",
    "kind": "value",
    "value": "0x0004",
    "note": "the third"
