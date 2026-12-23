@@ -1,0 +1,27 @@
+{
+ "id": "lesson.inbetween-views-in-the-interrupt",
+ "kind": "method",
+ "claim": "When a game redraws its whole view from a map, the frame interrupt can draw the views in between from a noted state while the game's own pass runs at 28 MHz beside it: a new view every frame, each pass shown a fixed few frames late.",
+ "evidence": [
+  {
+   "game": "games/carlos_sainz.md",
+   "text": "A new view in 743 of 799 frames against 208 of 785; 12,050 views equal to the original's drawing rules, the last of each pass equal to its own buffer.",
+   "quote": "views drawn in the interrupt from a copy of the pass's state",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "words": [
+  "in-between views",
+  "interrupt",
+  "smooth",
+  "back buffer",
+  "map",
+  "28 MHz",
+  "scroll"
+ ],
+ "card": "patch.inbetween-views",
+ "review": "source-checked",
+ "as_of": "1.4.0"
+}

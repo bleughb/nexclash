@@ -3,7 +3,7 @@
 Techniques: `patch.inbetween-views`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: B1 (the build). Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256 1b87368c42b9, 16006 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
+Stage: B2, prepared: the counted check waits for toolkit fixes. Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256 1b87368c42b9, 16006 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
 
 ## Snapshot and start (0b)
 48K; PC 65021 (0xFDFD); IM 2, DI, I = 0xFE; up to 26 bytes below the interrupted SP; border 0. Plain: carlos_sainz.nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -46,7 +46,7 @@ Stage: B1 (the build). Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sain
 - Writers of the road window in play, whole recording (749,610 frames, 84 stages, 90,864 passes): the copy 0xADF3-0xAE21, and 0xA832 / 0xA836 once a stage (the window's colours). Before play and after it: 0xC068 (text), 0xA888 (clear), 0xA806 (panel picture), 0xCB63 (box).
 - Chosen: patch.inbetween-views (hook.faster_than_original true: 0xADF3 LDI), patch.pace-limiter (the same), patch.preserve-r (exec.game_reads_r true: 0x8C67 LD A,R). Rejected: optimise.pattern-cache, patch.xor-overlay-keep-ula (no sprites: the masked plot 0xADC8 AND (IY+0) stays), patch.substep-updates (it changes how the game steps).
 - Default 1: not covered: no clash, so no figure becomes a sprite; all are drawn again into the view by the engine.
-- Default 2: the road, HUD, text and panels stay on the ULA, in the game's colours.
+- Default 2: met: the HUD, text and panels are the game's own writes, byte for byte (the memory compare at every hook covers screen and attributes outside the road window); the road stays on the ULA in the stage's own colours, drawn by the engine as the game draws it (Results: 12,050 views).
 - Default 3: not covered: no sprites; the figures keep the game's order: shadow, car, objects.
 - Default 4: not covered: no sprites; every figure keeps the stage's one ink and its own black lines.
 - Default 5: not covered: no sprite is shown, so none is taken off. The road window stays as the original leaves it at a pause, a box and the end of a stage.
@@ -85,23 +85,31 @@ Stage: B1 (the build). Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sain
 
 ## Lessons
 - [local: the A1 design took the sprite route by habit though its own survey said no clash] failed: the design made sprites the default and the smooth road an option; a picture of both beside the original showed at once that sprites change nothing the player misses.
-- [local: found by the JNext meter, the simulator starts at the game itself] failed: 0.5 to 2.6 s of set-up before the game made the emulator's start keys fall into nothing: 0 updates measured; run set-up at 28 MHz and start the keys later.
-- [local: the approach fits any game that redraws its whole view from a map] worked: views drawn in the interrupt from a copy of the pass's state, the game's own pass at 28 MHz beside it: a new view every frame without a second copy of the game.
-- [local: a design idea not yet proved by a build, so no shared card is changed here] worked: reading the drive loop's CALL list once gave every draw step, its order and its share of the pass
+- [local: the emulator's start keys, a fault of this game's notes only] failed: 0.5 to 2.6 s of set-up before the game made the emulator's start keys fall into nothing: 0 updates measured; run set-up at 28 MHz and start the keys later.
+- [local: one signed range tested in two directions, in this game's own model] failed: a made-up pass with a step of exactly -64 pixels: the model and the hook took the partner of a figure from opposite sides.
+- [local: this engine's own rule for a camera jump, found by made-up passes] failed: a jump of the camera left the old view up for good: the last step has to show view B itself, not A plus nothing. The recording never jumps.
+- [kb lesson.inbetween-views-in-the-interrupt] worked: views drawn in the interrupt from a copy of the pass's state, the game's own pass at 28 MHz beside it: a new view every frame.
+- [kb lesson.known-routine-calibrates-28mhz] worked: the road drawer's time is known, so timing it gives this machine's 28 MHz factor at every pass.
+- [local: reading order at design, nothing for a shared card] worked: reading the drive loop's CALL list once gave every draw step, its order and its share of the pass
 
 ## Friction
-- reuse: [none: intake only]
-- retries: [none: no attempt lost]
+- reuse: [none: no model engine drew in the interrupt; the hook library's R and speed macros were used as they are]
+- retries: [local: the R deltas of the hooks were set from the verify's own numbers, one run each]
 - environment: [none: no workaround needed]
-- hand-rolled: [none: intake only]
-- scratch: [none: no scratch scripts kept]
+- hand-rolled: [none: the drawing model of the verify is this game's own]
+- scratch: [none: scratch scripts stay outside the repository]
 
 ## Technique use
-- [none: no card or probe used this stage]
+- patch.inbetween-views: used: views between two passes; here drawn in the interrupt, not in the pass.
+- patch.pace-limiter: used: ORIGINAL per pass, the factor measured at every pass.
+- patch.preserve-r: used: every hook and the interrupt leave R as the original.
 
 ## Lesson use
-- [none: no shared lesson read at intake]
+- lesson.jnext-28mhz-ratio-varies: used: the factor is measured, never fixed.
+- lesson.pace-clock-race: used: line readings only with interrupts off.
+- lesson.line-clock-frame-multiple: used: lines modulo a frame, each part under one frame.
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage 1 (design: car, people, bird as sprites; clean copy; smooth road as an option).
+- 2026-12-23 stage B1 (route changed to no sprites and a new view every frame; B1 check passed, 5 of 5 negative controls).
