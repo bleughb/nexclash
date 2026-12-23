@@ -50,16 +50,16 @@
   ],
   "auto_record": false,
   "minutes": 25,
-  "note": "auto: at every pass of the replay the original without its figures and the converted game from one state: registers (R's low bits and the dead ones left out, see the notes), memory, screen and colour cells equal, every sprite pixel against the picture decoded from the bytes the game would draw, the pass's time against the original's; every 8th pass the game's own drawer run for each figure, every 16th pass run on to the next one with its interrupts; both option builds; every picture of the table both ways round; 12 negative controls"
+  "note": "auto: at every pass of the replay the original without its figures and the converted game from one state: registers (R's low bits and the dead ones left out, see the notes), memory, screen and colour cells equal, every sprite pixel against the picture decoded from the bytes the game would draw, the pass's time against the original's; every 8th pass the game's own drawer run for each figure, every 16th pass run on to the next one with its interrupts; both option builds; every picture of the table both ways round; 14 negative controls, one of them the start-up tail left in the scenery colours (caught by the boot check, no recording needed)"
  },
  "outputs": {
   "plain": {
    "file": "batman_the_caped_crusader.nex",
-   "md5": "0262d7b7e9869414b6752ed479a7b784"
+   "md5": "a402a72e1df3828714a1e33c48c2ed65"
   },
   "sprites": {
    "file": "batman_the_caped_crusader_sprites.nex",
-   "md5": "8364ad31c11d0c17cbaecd3f15f578cd"
+   "md5": "ee4106a7bb194d9372526f2ee1a9cd2b"
   }
  },
  "repro": [],
@@ -108,10 +108,11 @@
   "decision": "sprites in place of the drawings, each drawing's own time kept",
   "next_experiment": "hardware: the figures show in their colours behind door frames and items, nothing is left over a message box or the status screen"
  },
+ "version": "1.1",
  "built_from": {
-  "sources": "fc277d73412d5927",
+  "sources": "3e645d2f60ce7b2e",
   "outputs": {
-   "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
+   "sprites": "ee4106a7bb194d9372526f2ee1a9cd2b"
   }
  },
  "results": [
@@ -121,7 +122,7 @@
    "scope": "the recording",
    "evidence": "games/batman_the_caped_crusader.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "8364ad31"
+   "build": "ee4106a7"
   }
  ],
  "mark": {
