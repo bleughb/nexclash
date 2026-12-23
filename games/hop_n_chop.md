@@ -19,17 +19,13 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
-- observed: 0xF8DD is not a plotter: it is a call-through trampoline (LD BC,0xF8E3; PUSH BC; PUSH HL; RET), used as LD HL,routine / CALL 0xF8DD / LD (0x5C76),HL (compiled-language style, e.g. 0xA968-0xA986, 0xD3A4). Read the HL load, not the CALL, to see what is drawn; the survey's 0xF8DD row is that blur.
-- observed: 0xE700: masked figure plotter, 24x24: copies a UDG graphic from (0x5C7B) to scratch 0xE34E, shifts it (RRA loop, count from ROM 0x22AA pixel address), then 0xE750 blits 24 rows x 4 bytes to the SCREEN with data IX+0 and mask IX+96. HL=0xE700 is loaded at 0x885E 0xA96A 0xAEC8 0xD3A4; 0xA970 is the busiest caller (bottom band y 104-127).
+- observed: 0xF8DD is no plotter: a call-through (LD BC,0xF8E3; PUSH BC; PUSH HL; RET), used as LD HL,routine / CALL 0xF8DD. Read the HL load to see what is drawn.
+- observed: 0xE700: masked figure plotter, 24x24: copies the picture at (0x5C7B) to 0xE34E, shifts it, then blits 24 rows x 4 bytes to the screen (data IX+0, mask IX+96). HL=0xE700 is loaded at 0x885E 0xA96A 0xAEC8 0xD3A4.
 - observed: 0xE931: second masked figure plotter, 16x16 (2 char rows, mask IX+16, blit loop to 0xE9A7, store at 0xE99B); HL=0xE931 loaded at 0xCB09.
 - observed: 0xE783 copies 4096 bytes to 0x9500 and 0xE78D copies 0x9500 back to 0x4000 (top two thirds restore); HL=0xE78D loaded at 0xB240. 0xE7EE copies 0x280 bytes 0xE44E to attributes 0x5800 (0xB249); 0xE7E0 area saves them.
-- observed: 0xE79A: keyboard reader: half rows P/O, A, Q, then 0x7E (CAPS-V and SPACE-B) as fire; result bits 0-4; HL=0xE79A loaded at 0xB4EB.
 - observed: Start keys (simulator, from the run's snapshot, which is at the instructions menu): SPACE at 'PRESS SPACE TO PLAY GAME', then after the title 'PUSH FIRE TO START' SPACE (also ENTER Q A Z M 0; Kempston fire did not start). In play: O left, P right, A moved the player up, Z/X/SPACE use one of the x99 counter.
 - observed: Pacing: IM 1, 8221 interrupts accepted in 8293 frames, 2 handlers not returned before the next; snapshot taken with DI. 7FFD is written by OUT (C),L at 0x9549 and 0x9555 (seen in the handler trace) although the run is 48K.
-- inferred: The player is the figure drawn through HL=0xE700 from 0xA96A (it moves with O/P and sits on the floor where that caller draws).
 - observed: 0xE700 and 0xE931 do not only draw: they take the clean picture from the copy at 0x9500 (0xE749 LD DE,0x5500 added to the screen address), put the figure in through its mask and write the whole box, 32 x 24 or 16 x 8, to the screen. The border of the box rubs out the last position.
-- settled at A1: who draws what, the 0x9500 copy, the code at 0x952F (start-up code, later covered by the copy).
-- unknown: The 4 open calls (machine search did not reach them).
 
 ## Patch plan (STANDARD 4-5)
 - Structure (read at A1): compiled BASIC. A machine-code part is called with LD HL,part / CALL 0xF8DD, and the BC it returns goes into the random seed (0x5C76): a hook must leave BC as the original does. The room is drawn once and copied to 0x9500 (0xE783) and 0xE44E (colours). One round: read the keys (0xB4EB), player (0xA8C3), one of the up to 3 enemies (0xAE9C, number in (0xE144)), player again, then the flying objects 1 to 12 (0xCA7B-0xCFEF, number in (0xE13C)).
@@ -113,19 +109,19 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 - The original leaves a figure's top line on the screen when it drops by 2 pixels at a cell's edge (seen once in room 4); the build does not.
 
 ## Lessons
-- [local: compiled BASIC reads well once turned back into statements] worked: a 100-line decompiler (stack machine to PRINT, POKE, IF) gave the whole program in ten minutes, and with it the ending, the unknown effect, the missing characters and two ways out of a loop that the design's hide hook did not cover
-- [local: sprites over a game that draws in colour cells] failed: the first build passed 6,000 frames of comparison and showed the player in front of the water he sinks into: cells with ink = paper hide the original's figure, and a comparison of pixel bytes cannot see that. Found only on pictures beside the original; cost one round. Warning sign: an attribute with equal ink and paper in the room's colours
-- [local: patterns counted against the wrong size] failed: the design planned 155 patterns of 4 bits; the sprite memory holds 128. Mirrored pairs brought 136 to 72. Warning sign: a number of patterns with no memory size beside it
-- [local: a game that lives in the 48K ROM] failed: the plain build hung in JNext after the first key: the Next runs its own 48K ROM there, and compiled BASIC calls Sinclair's at fixed places. Simulator and one emulator (with Sinclair's ROM) showed nothing. The plain build now carries Sinclair's ROM as the sprite build does (tailplace.PlainAltrom). Warning sign: 23 % of the time in the ROM
-- [tool] failed: the look's item h calls the bird's black body a filled gap: its line has breaks of one pixel, so the body and the outside are one region for the tool, and no `- Figure mask:` line can name it; the game's mask covers it. Logged for the toolkit
-- [local: a comparison that compared nothing] failed: the forced rooms passed with 0 rounds, because the state they start from carried the recording's running T count and every frame ended at once; seen only because the line prints its counts. Now 0 rounds fail. Warning sign: a pass whose counts nobody reads
-- [local: an empty picture for the drawer] failed: the divergence check found the drawer's buffer, HL and R changed at every draw (797 of 872 passes); one changed byte at the store (LD (BC),A, BC in the ROM) keeps the figure off the screen with nothing else touched, and R, A', F' go back by constants measured per hook: 0 of 872
-- [local: a forced room] failed: a room entered by its number alone made the original write over its own code; the branch's variables belong to it. Cost: small
-- [local: compiled BASIC, each drawer is reached through one call-through] worked: logging the drawer, the caller two return addresses up and the picture pointer at 0xE700 gave the whole figure census
+- [local: compiled BASIC reads well once turned back into statements] worked: a 100-line decompiler gave the whole program: the ending, the unknown effect, the missing characters and two ways out of an object's turn
+- [local: sprites over a game that draws in colour cells] failed: the first build passed 6,000 compared frames and showed the player in front of the water he sinks into: cells with ink = paper hide the original's figure, and pixel bytes do not tell. Cost: one round. Warning sign: a colour with equal ink and paper in a room
+- [local: patterns counted against the wrong size] failed: the design planned 155 patterns of 4 bits, the sprite memory holds 128; mirrored pairs brought 136 to 72. Warning sign: a number of patterns with no memory size beside it
+- [local: this game calls the 48K ROM at fixed places all the time] failed: the plain build hung in JNext after the first key: the Next runs its own 48K ROM there. It now carries Sinclair's ROM (tailplace.PlainAltrom). Warning sign: 23 % of the time in the ROM
+- [deferred to the toolkit: a game branch may not change the look] failed: the look's item h calls the bird's black body a filled gap: its line has breaks of one pixel, so body and outside are one region, and no `- Figure mask:` line can name it. Logged
+- [local: a comparison of forced rooms that compared nothing] failed: 0 rounds and a pass, because the state carried the recording's running T count and every frame ended at once. Now 0 rounds fail. Warning sign: counts nobody reads
+- [local: this drawer fed an empty picture leaves other registers] failed: the divergence check found buffer, HL and R changed at every draw (797 of 872 passes). LD (BC),A at the store, BC in the ROM, keeps the figure off the screen with nothing else touched; R, A', F' go back by constants measured per hook: 0 of 872
+- [local: a room of this game forced by its number alone] failed: the original wrote over its own code; the branch's variables belong to it. Cost: small
+- [local: compiled BASIC, each drawer is reached through one call-through] worked: logging the drawer, the caller two return addresses up and the picture pointer at 0xE700 gave the figure census
 - [local: this game's drawer writes clean room plus figure] worked: feeding the original drawer an empty picture removes the figure, keeps the time and does the erase, with one changed operand
-- [local: machine recording with an idle player] failed: the kept recording never moves the player, so his 18 pictures and his box could not be read from it; a simulator run with P, O, A and SPACE showed them. Cost: small. Warning sign: one position in all 2,573 player draws
+- [local: machine recording with an idle player] failed: it never moves the player, so his pictures could not be read from it; key runs in the simulator showed them. Cost: small. Warning sign: one position in all 2,573 player draws
 
-- [local: a census of pictures from one level] failed: two enemies were found, there are five (34 pictures, not 24, so 136 patterns, not 96); the enemies of the later worlds never came up in play from the start; found by entering all 52 rooms and logging the drawer; cost none before the build, warning sign: untouched memory just below the picture table
+- [local: a census of pictures from one level] failed: two enemies were found, there are five; found by entering all 52 rooms and logging the drawer. Cost: none before the build. Warning sign: untouched memory just below the picture table
 
 ## Friction
 - reuse: [none: nothing at intake]
