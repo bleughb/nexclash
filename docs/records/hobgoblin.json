@@ -1,0 +1,200 @@
+{
+ "name": "hobgoblin",
+ "game": "Hobgoblin (128K)",
+ "doc": "hobgoblin.md",
+ "engine": "hobgoblin",
+ "reference": "hobgoblin",
+ "inputs": {
+  "snapshot": {
+   "name": "hobgoblin.z80",
+   "md5": "6c25ff513c42049e9c492131562d6a3e",
+   "path": "hobgoblin/hobgoblin.z80",
+   "note": "the file to process, at the title page"
+  },
+  "recordings": [
+   {
+    "name": "hobgoblin.rzx",
+    "md5": "d7c3e102b0ba8130fa11da214b73217b",
+    "path": "hobgoblin/hobgoblin.rzx",
+    "role": "verify: the whole game played by a person, to the golden orb and the high score page (25978 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "hobgoblin"
+ ],
+ "own_modules": [
+  "hobgoblin"
+ ],
+ "data": [
+  "asm/hobgoblin_hooks.asm",
+  "docs/profiles/hobgoblin.json",
+  "docs/sites/hobgoblin.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "hobgoblin.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 12,
+  "note": "auto: the replay with registers, R and RAM at every picture and fade; the sprites against the cells the game puts into its tile list, the picture against the original's, pixel by pixel; random scenes, GAME OVER over them and fades as unit cases"
+ },
+ "outputs": {
+  "plain": {
+   "file": "hobgoblin.nex",
+   "md5": "ae843df8d1be41afca60d57bd0f8a313"
+  },
+  "sprites": {
+   "file": "hobgoblin_sprites.nex",
+   "md5": "cfe1a6306acf8df225c0a41edd64536a"
+  },
+  "nooutline": {
+   "file": "hobgoblin_nooutline.nex",
+   "md5": "f2d53ac8db8dcde6f0e9870cd909d193"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Hobgoblin (128K)",
+  "engine_col": "hobgoblin (hobgoblin.md)",
+  "build": "hobgoblin_sprites.nex (hero, creatures, shots, puffs and pick-ups as sprites)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:hobgoblin"
+ ],
+ "techniques": [
+  {
+   "application": "hobgoblin.pace",
+   "id": "patch.pace-limiter",
+   "revision": 1,
+   "target": "the copy at 28 MHz, the original's 387.9 lines (memory waits included) waited out to a fraction of a line; the fade's copy the same way",
+   "phases": []
+  },
+  {
+   "application": "hobgoblin.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "sprites, colours and the view change below the window, between line 176 and line 64 of the next frame",
+   "phases": []
+  },
+  {
+   "application": "hobgoblin.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks and the copy, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "hobgoblin.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R given back as the original's code leaves it",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/hobgoblin.md"
+   ],
+   "coverage": "1,356 copies timed with memory waits in the simulator, 294 pictures on the emulator",
+   "result": "2.348 frames a picture against 2.357"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/hobgoblin.md"
+   ],
+   "coverage": "the whole recording, all memory at every picture",
+   "result": "nothing reads the figures' cells in the tile list or on the screen but the fade's copy of the colours"
+  },
+  "decision": "sprites from the game's nine records, figures kept out of the tile list by a six-byte patch",
+  "next_experiment": "hardware: the figures show and fade, GAME OVER covers them, exit 0"
+ },
+ "built_from": {
+  "sources": "f3139856bc975e36",
+  "outputs": {
+   "sprites": "cfe1a6306acf8df225c0a41edd64536a",
+   "nooutline": "f2d53ac8db8dcde6f0e9870cd909d193"
+  }
+ },
+ "results": [
+  {
+   "application": "hobgoblin.commit",
+   "check": "the sprites and the picture against the original's own cells at every picture",
+   "scope": "the recording",
+   "evidence": "games/hobgoblin.md#results",
+   "status": "pass",
+   "build": "cfe1a630"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "cfe1a6306acf8df225c0a41edd64536a",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 435, (131, 151): look there)",
+    "player-colour": "8 of 8 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 435, (131, 151): look there)",
+    "h": "no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "cfe1a6306acf8df225c0a41edd64536a",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "f2d53ac8db8dcde6f0e9870cd909d193"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
