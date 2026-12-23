@@ -1,41 +1,49 @@
-; Laser Squad (Target Games, 1988, 128K): the figures as hardware sprites over the game's own unchanged tiles
+; Laser Squad (Target Games, 1988, 128K): the figures as hardware sprites over the game's own tiles
 ; (games/laser_squad.md). Every game address is a SITE_* name (docs/sites/laser_squad.json); hardware values are HW_*.
 ;
 ; The game draws its 11 x 11 view as 16 x 16 tiles (the element lookup -> the tile drawer -> four cell copies and one
-; attribute). Nothing it draws changes: each figure tile (tile index 100-164 or 180, paper black, no flash) drawn on a
-; view cell (odd char row and column 1-21) also gets an opaque 4-bit sprite there (sprite k = 11 x view row + view
-; column), its 16 x 16 graphic with ink pixels in the tile's ink and the rest black (the tile's paper). Any other tile
-; hides the sprites of the view cells it covers; so does a character print into the view, and the screen clear hides
-; every sprite. Hooks are stateless and live in the alt ROM image (the 48K ROM's free 0xFF block; the game keeps
-; ROM 1 selected in every 7FFD write); R is left as the original's (the game takes random numbers from R): each hook
-; reads R at a fixed point and sets it from that by a constant. The four view redraws run at 28 MHz and then wait on
-; the video line until the original's time has passed (pace window), so the new view appears at once.
+; attribute). Each of the seven scenarios has its own tiles, so the figure table, the sprite patterns and the first side's
+; colour are filled in for the start state's scenario by nexclash/laser_squad.py (Scenario), from the game's own unit
+; tables. A figure tile (figtab: the soldiers and droids in every pose, falling and lying) drawn on a view cell (odd char row and
+; column 1-21, paper black, no flash) also gets a 4-bit sprite there (sprite k = 11 x view row + view column): its ink in
+; one fixed colour, its closed-in paper and a 1-pixel outline black, the rest clear. The first side is dark white
+; (PLAYER_ATTR), the other side keeps the colour the game gives it. The same tile on the screen under the sprite, and a
+; figure tile drawn anywhere else (the armour screen, the dots of the aiming view), gets the first side's colour too, so
+; a figure has one colour in every state; no pixel byte the game draws changes. Any other tile hides the sprites of the
+; view cells it covers; so do a character print into the view and a spark of an explosion (the game XORs it over the
+; tiles: with the sprite gone it shows over the figure's own tile, which looks the same); the screen clear hides every
+; sprite. Hooks are
+; stateless and live in the alt ROM image (the 48K ROM's free 0xFF block; the game keeps ROM 1 selected in every 7FFD
+; write); R is left as the original's (the game takes random numbers from R): each hook reads R at a fixed point and sets
+; it from that by a constant (bit 7 of R stays 0: the game has no LD R,A). The four view redraws run at 28 MHz and then
+; wait on the video line until the original's time has passed (pace window), so the new view appears at once.
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
 
 ROM_ORG  EQU 0x386E             ; not-address: free (0xFF) bytes of the 48K ROM in the alt ROM image
-FIG_LO   EQU 100                ; not-address: the first figure tile index
-FIG_HI   EQU 164                ; not-address: the last figure tile of the run
-FIG_X    EQU 180                ; not-address: one more figure tile (pattern 65)
+GAME_ATTR EQU 0x46              ; not-address: the attribute the game gives the first side's figures (filled in per scenario)
+PLAYER_ATTR EQU 0x07            ; not-address: the one they get here: dark white (filled in: scenario 1 keeps the game's)
 NCELL    EQU 121                ; not-address: view cells, one sprite each
 NLINES   EQU 311                ; not-address: video lines a 128K frame
 POLLS    EQU 0xFFFF             ; not-address: line polls before a wait gives up
 RED_LINES EQU 1106              ; not-address: a view redraw's pad in video lines: the original takes 251794-253609 T (B1 replay), 1106 lines sit inside it
 
 ; R deltas (mod 128): the original's M1s minus the hook's, from the fixed R reading; measured by the verifier
-D_TILE   EQU 116                 ; not-address
-D_PRT    EQU 122                 ; not-address
-D_BIG    EQU 122                 ; not-address
-D_CLR    EQU 120                 ; not-address
-D_RED    EQU 11                 ; not-address
+D_TILE   EQU 115                  ; not-address: tile hook, the drawer goes on by itself
+D_TILEP  EQU 112                  ; not-address: tile hook, the drawer called with the first side's colour
+D_PRT    EQU 120                  ; not-address: 8 x 8 print outside the view
+D_PRTV   EQU 120                  ; not-address: 8 x 8 print into the view's columns
+D_BIG    EQU 118                  ; not-address
+D_BIGV   EQU 118                  ; not-address
+D_CLR    EQU 120                  ; not-address
+D_SPARK  EQU 118                  ; not-address: a spark inside one view cell
+D_SPARKE EQU 117                  ; not-address: a spark over an edge
+D_RED    EQU 10                  ; not-address
 
-; RFIX dlt: R = bit 7 of A, (A + d) in bits 6:0; A = the R reading. B lost, flags lost.
+; RFIX dlt: R = A + d in bits 6:0, bit 7 = 0; A = the R reading. A, F lost.
         MACRO RFIX dlt
-        ld b,a
         add a,dlt
-        xor b
         and 0x7F
-        xor b
         ld r,a
         ENDM
 
@@ -45,22 +53,20 @@ v_tile: push af
         push bc
         push de
         push hl
+        ld c,a
         ld a,r
         push af                 ; the R reading
-        ld hl,9
-        add hl,sp
-        ld c,(hl)               ; C = tile index
+        ld b,0
+        ld hl,figtab
+        add hl,bc
         ld de,(SITE_LOCAL_VIEW_CELL)   ; E = char row, D = char column
-        ld a,c
-        cp FIG_X
-        jr z,.fx
-        sub FIG_LO
-        jr c,.hide
-        cp FIG_HI-FIG_LO+1
-        jr nc,.hide
-        jr .fig
-.fx:    ld a,FIG_HI-FIG_LO+1    ; pattern 65
-.fig:   ld c,a                  ; C = pattern
+        ld a,(SITE_LOCAL_TILE_ATTR)
+        ld b,a
+        ld c,(hl)               ; C = pattern, 0x80 a figure's dot (no sprite), 0xFF no figure
+        bit 7,c
+        jr nz,.hide
+        and 0xB8
+        jr nz,.hide             ; paper not black or flashing: the screen keeps it
         ld a,e
         and d
         rrca
@@ -71,10 +77,6 @@ v_tile: push af
         ld a,d
         cp 22
         jr nc,.hide
-        ld a,(SITE_LOCAL_TILE_ATTR)
-        ld b,a
-        and 0xB8
-        jr nz,.hide             ; paper not black or flashing: the ULA keeps it
         call cellk              ; A = sprite k
         nextreg 0x34,a
         ld a,d
@@ -90,14 +92,14 @@ v_tile: push af
         add a,32                ; y = 8 row + 32
         nextreg 0x36,a
         ld a,b
-        and 0x47                ; ink and bright
+.game1: cp GAME_ATTR
+        jr nz,.own
+.colour: ld a,PLAYER_ATTR
+.own:   and 0x47                ; ink and bright
         bit 6,a
         jr z,.nb
         xor 0x48                ; bright -> bit 3
-.nb:    rlca
-        rlca
-        rlca
-        rlca                    ; palette offset in bits 7:4
+.nb:    swapnib                 ; palette offset in bits 7:4
         nextreg 0x37,a
         ld a,c
         srl a
@@ -111,7 +113,12 @@ v_tile: push af
         nextreg 0x39,a
         jr .out
 .hide:  call hide4              ; the cells the tile covers
-.out:   pop af
+        inc c
+        jr z,.game              ; no figure
+.out:   ld a,b
+.game2: cp GAME_ATTR
+        jr z,.first
+.game:  pop af
 .neg_r: RFIX D_TILE
         pop hl
         pop de
@@ -120,6 +127,21 @@ v_tile: push af
         ld l,a
         ld h,0                  ; the displaced loads
         jp SITE_PLOTTER_ENTRY + 3
+.first:
+.screen: ld a,PLAYER_ATTR       ; the first side: the drawer puts its colour on the cells, the variable gets its value back
+        ld (SITE_LOCAL_TILE_ATTR),a
+        pop af
+        RFIX D_TILEP
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ld l,a
+        ld h,0
+        call SITE_PLOTTER_ENTRY + 3
+.game3: ld a,GAME_ATTR          ; the drawer ends with A = this variable
+        ld (SITE_LOCAL_TILE_ATTR),a
+        ret
 
 ; cellk: E = char row, D = char column (1-22) -> A = sprite k = 11 view row + view column. F lost.
 cellk:  push hl
@@ -168,35 +190,48 @@ hide4:  call hidecell
         dec e
         ret
 
-; ---- print hook: the 8 x 8 printer's PUSH HL / PUSH DE / PUSH AF ---------------------------------------------------
+; ---- print hook: the 8 x 8 printer's PUSH HL / PUSH DE / PUSH AF (most prints are in the side panel, columns 23-31) -----
 v_prt:  push hl
         push de
         push af                 ; the displaced pushes, as the original (the printer pops them)
-        push bc
+        ld a,(SITE_LOCAL_VIEW_CELL + 1)
+        dec a
+        cp 22
+        jr c,.view
         ld a,r
+        RFIX D_PRT
+        jp SITE_LOCAL_CHAR_PRINT + 3    ; A, F, DE, HL are reloaded or popped by the printer before any use
+.view:  ld a,r
         push af
         ld de,(SITE_LOCAL_VIEW_CELL)
         call hidecell
         pop af
-        RFIX D_PRT
-        pop bc
-        jp SITE_LOCAL_CHAR_PRINT + 3    ; A, F, DE, HL are reloaded or popped by the printer before any use
+        RFIX D_PRTV
+        jp SITE_LOCAL_CHAR_PRINT + 3
 
 ; ---- big print hook: the 8 x 16 printer's PUSH HL / PUSH DE / PUSH BC ---------------------------------------------
 v_big:  push hl
         push de
         push bc                 ; the displaced pushes
         push af
+        ld a,(SITE_LOCAL_VIEW_CELL + 1)
+        dec a
+        cp 22
+        jr c,.view
         ld a,r
-        ld c,a                  ; C = the R reading (B and C are reloaded by the printer)
+        RFIX D_BIG
+        pop af
+        jp SITE_LOCAL_BIG_PRINT + 3     ; PUSH AF / LD (..),A next; DE and HL are reloaded before any use
+.view:  ld a,r
+        push af
         ld de,(SITE_LOCAL_VIEW_CELL)
         call hidecell
         inc e
         call hidecell
-        ld a,c
-        RFIX D_BIG
         pop af
-        jp SITE_LOCAL_BIG_PRINT + 3     ; PUSH AF / LD (..),A next; DE and HL are reloaded before any use
+        RFIX D_BIGV
+        pop af
+        jp SITE_LOCAL_BIG_PRINT + 3
 
 ; ---- clear hook: the screen clear's XOR A / LD HL,0x5AFF ------------------------------------------------------------
 v_clr:  push af
@@ -216,6 +251,62 @@ hide_sprites:                   ; every view sprite off
         pop af                  ; A = the fill attribute (0 from 0x602C's XOR A, else the caller's)
         ld hl,HW_ATTR_END
         jp SITE_SCREEN_CLEAR + 3
+
+; ---- spark hook: the explosion's 5-pixel cross drawer's LD HL,(x); it draws and clears by XOR in the box of 3 x 3 pixels
+; from (local.spark.y, x) + 8: the view cells under it lose their sprites
+v_spark: push af
+        push bc
+        push de
+        ld a,r
+        ld b,a                  ; the R reading
+        ld de,(SITE_LOCAL_SPARK_Y)     ; E = y, D = x in the view
+        ld a,e
+        or d
+        and 0x0E
+        cp 0x0E
+        jr z,.edge              ; one of them may be over a cell's edge
+        ld c,d
+        ld a,e
+        swapnib
+        and 15
+        ld d,a
+        ld e,11
+        mul d,e                 ; 11 x view row
+        ld a,c
+        swapnib
+        and 15
+        add a,e
+        nextreg 0x34,a
+.neg_s: nextreg 0x38,0
+        ld a,b
+        RFIX D_SPARK
+.out:   pop de
+        pop bc
+        pop af
+        ld hl,SITE_LOCAL_SPARK_Y + 1
+        jp SITE_LOCAL_SPARK + 3
+.edge:  ld a,b
+        push af
+        ld a,e
+        call .char
+        ld e,a
+        ld a,d
+        call .char
+        ld d,a
+        call hide4
+        pop af
+        RFIX D_SPARKE
+        jr .out
+.char:  rrca                    ; pixel in the view -> char row or column
+        rrca
+        rrca
+        and 31
+        inc a
+        ret
+
+; tile index (0-184: tile 184 ends at 0xFFFF) -> sprite pattern number, 0x80 a figure's mark in the aiming view (its
+; colour only), 0xFF any other tile; filled in per scenario
+figtab: BLOCK 185,0xFF
 
 ; ---- redraw wrappers: the hooked routine run as a CALL at 28 MHz, then the pad ----------------------------------------
 ; WIN_IN: entry registers pushed, the caller's speed word, the start line; then the entry registers back (copies) for
@@ -360,69 +451,69 @@ wait:   push hl                 ; target
 v_red:  WIN_IN
         ld de,(SITE_LOCAL_VIEW_ORIGIN)
         call SITE_LOCAL_VIEW_REDRAW + 4
-.ret:
-neg_pad: WIN_OUT
+        jp win_out
 
 v_row:  WIN_IN
         xor a
         ld (SITE_LOCAL_VIEW_FLAG),a     ; the displaced XOR A / LD (nn),A
         call SITE_LOCAL_ROW_REDRAW + 4
-.ret:
-        WIN_OUT
+        jp win_out
 
 v_sc1:  WIN_IN
         ld de,(SITE_LOCAL_VIEW_ORIGIN)
         call SITE_LOCAL_SCROLL_REDRAW1 + 4
-.ret:
-        WIN_OUT
+        jp win_out
 
 v_sc2:  WIN_IN
         ld de,(SITE_LOCAL_VIEW_ORIGIN)
         call SITE_LOCAL_SCROLL_REDRAW2 + 4
-.ret:
-        WIN_OUT
+        jp win_out              ; the same count of instructions as the other three (R)
+
+win_out:
+neg_pad: WIN_OUT
 rom_end:
 regblock:
         ASSERT rom_end + 20 <= 0x3D00
 
 ; ---- setup (the loader stub's bank at 0xD000): patterns, sprite palette, every sprite hidden, sprites on -------------
-NPAT      EQU 66                ; not-address: figure patterns (tiles 100-164 and 180)
-PAT_PAGE  EQU 26                ; not-address: the 8K page holding the patterns (nexclash/laser_squad.py PAT_PAGE)
+PAT_PAGE  EQU 26                ; not-address: the first of two 8K pages with the 128 patterns (nexclash/laser_squad.py PAT_PAGE)
 SETUP_WIN EQU 0xA000            ; not-address: MMU slot 5, where the pattern page is mapped for the upload
         ORG 0xD000              ; not-address: the loader stub's own setup origin, outside game memory
 setup:  ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
-        nextreg 0x55,PAT_PAGE
+        ld a,PAT_PAGE
+.pg:    nextreg 0x55,a
         ld hl,SETUP_WIN
-        ld de,NPAT*128
-        ld bc,0x5B
-.p:     outi
-        inc b
-        dec de
-        ld a,d
-        or e
+        ld bc,0x5B              ; not-address: B = 0 (256 bytes a turn), the pattern port
+        ld e,32
+.p:     otir
+        dec e
         jr nz,.p
+        inc a
+        cp PAT_PAGE + 2
+        jr nz,.pg
         nextreg 0x55,5          ; the game's own page back at slot 5
-        nextreg 0x4B,0          ; pattern value 0 transparent (the patterns use 1 = ink, 2 = paper only)
+        nextreg 0x4B,0          ; pattern value 0 transparent (1 = ink, 2 = black inside, 3 = outline, 4-15 for paint)
         nextreg 0x43,0x20       ; the first sprite palette, auto-increment
         ld hl,pal
-        ld c,0
-.c:     ld a,c
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        inc a
-        nextreg 0x40,a          ; index 16 offset + 1
+        ld c,16
+        nextreg 0x40,0
+.c:     xor a
+        nextreg 0x41,a          ; value 0: clear
         ld a,(hl)
         inc hl
         nextreg 0x41,a          ; the ink
         xor a
-        nextreg 0x41,a          ; index + 2: black, the paper
-        inc c
-        ld a,c
-        cp 16
+        nextreg 0x41,a          ; black inside
+        nextreg 0x41,a          ; the outline
+        ld de,paints
+        ld b,12
+.t:     ld a,(de)
+        inc de
+        nextreg 0x41,a
+        djnz .t
+        dec c
         jr nz,.c
         xor a
 .hd:    nextreg 0x34,a
@@ -433,6 +524,7 @@ setup:  ld bc,HW_PORT_SPRITE_SLOT
         nextreg 0x15,0x01       ; sprites on, over the screen
         ret
 pal:    db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE3,0x1C,0x1F,0xFC,0xFF   ; ULA colours (offset = ink + 8 bright)
+paints: db 0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0xE0,0x1C,0x1F,0xFC,0xFF   ; values 4-15 of every colour, for a painted map
 setup_end:
 
         SAVEBIN "laser_squad_rom.bin",ROM_ORG,rom_end-ROM_ORG

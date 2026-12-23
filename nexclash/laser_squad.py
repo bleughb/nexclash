@@ -3,18 +3,25 @@ unchanged tiles. Facts and design: games/laser_squad.md; hooks: asm/laser_squad_
 docs/sites/laser_squad.json ("register": true; no game address stands in this module).
 
 The game draws its 11 x 11 view as 16 x 16 tiles: the element lookup (map byte -> attribute and tile index) calls the
-tile drawer, which copies four 8 x 8 cells and sets one attribute on all four. The build changes no screen byte. The
-tile hook shows sprite k = 11 x view row + view column over a figure tile (tile index 100-164 or 180, drawn on a view
-cell, paper black, no flash: an opaque 4-bit pattern, ink pixels in the tile's ink, the rest black) and hides the
-sprites of the view cells any other tile covers. The two print hooks hide the sprite of a view cell printed into; the
-clear hook hides all. The four view redraws run at 28 MHz and wait on the video line until the original's time has
-passed. R is kept everywhere (the game takes random numbers from R).
+tile drawer, which copies four 8 x 8 cells and sets one attribute on all four. The tile hook shows sprite k = 11 x view
+row + view column over a figure tile (Scenario: the units in every pose, falling and lying; drawn on a view cell, paper
+black, no flash): the ink in one fixed colour, the closed-in paper and a 1-pixel outline black, the rest clear. It hides
+the sprites of the view cells any other tile covers. One fixed colour a side: the first side dark white (the game's own
+colour is the option `Player in game colour`; scenario 1 keeps it, its target is dark white already), every other unit
+the colour the game gives it. The seven scenarios have their own tiles: the hooks' table, the patterns and the colour are
+made for the scenario in the start state, from the game's unit tables. The game's tile
+under a sprite, the figures the game draws outside the view (the armour screen) and the dots that stand for them in the
+aiming view get the same colour, so a soldier looks the same in every state; no pixel byte of the screen changes. The
+two print hooks hide the sprite of a view cell printed into, the spark hook the ones under an explosion's spark (XORed
+over the tiles; it then shows over the figure's own tile, which looks the same); the clear hook hides all. The four view redraws run at
+28 MHz and wait on the video line until the original's time has passed. R is kept everywhere (the game takes random
+numbers from R).
 
 The verifier replays the recording on the ORIGINAL game (128K, the replay's own paging). At every hook site it runs the
 original and the patched code from the same state to the routine's return and compares registers (R included),
 memory and the sprite attributes with a model the original's own run builds (the rules above applied at each tile
-draw, print and clear it runs); after each redraw every shown sprite's pixels and colour are compared with the
-original's screen cells.
+draw, print and clear it runs); the attributes the build changes are the ones of the first side's figures, no other; after
+each redraw what a person sees in every sprite's place (sprite over screen) is compared with the original's picture.
 """
 import collections
 import copy
@@ -22,16 +29,22 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, sitetable
+from . import enginekit, figoutline, hooklib, hwaddr, playercolour, runchecks, scenerypaint, sitetable
 
 ENGINE = 'laser_squad'
 T = sitetable.load(ENGINE)
 S = T.site
+POSES, FALLS, FALLEND = S('local.unit.tiles'), S('local.fall.table'), S('local.fall.end')
+PLAYTAB, AIMTAB = S('local.table.play'), S('local.table.aim')
 TILE, PRT, BIG, CLEAR = S('plotter.entry'), S('local.char.print'), S('local.big.print'), S('screen.clear')
+SPARK, SPARKY = S('local.spark'), S('local.spark.y')
 REDRAWS = (S('local.view.redraw'), S('local.row.redraw'), S('local.scroll.redraw1'), S('local.scroll.redraw2'))
 VCELL, TATTR, G0 = S('local.view.cell'), S('local.tile.attr'), S('gfx.table')
-FIG_LO, FIG_HI, FIG_X = 100, 164, 180       # not-address: figure tile indexes (asm FIG_*)
-NPAT, NCELL = 66, 121                      # not-address: patterns, view cells
+UNITS, FALLEN = range(140, 160), range(127, 140)           # not-address: elements: the units; the lying figures are among these
+DOT, NOFIG = 0x80, 0xFF                    # not-address: figtab's marks: a unit's mark in the aiming view, no figure
+NPAT, NCELL, NTILE = 128, 121, 185         # not-address: pattern places, view cells, tiles (tile 184 ends at 0xFFFF)
+DARK_WHITE = 0x07                          # not-address: the first side's attribute here
+INK, INSIDE, RING = 1, 2, 3                # not-address: pattern values
 RAM = hwaddr.BANK_SIZE
 ROM_ORG = 0x386E                # not-address: the 48K ROM's free 0xFF block, alt ROM image (asm ROM_ORG)
 ALT_PAGE = 24                   # not-address: the alt ROM image's source page (bank 12)
@@ -48,11 +61,12 @@ TAIL = 0x5DA3                   # not-address: the start-up tail: the deep stack
 FRAME_T = 70908                 # not-address: T a 128K frame
 T_LINE, LINES = 228, 311        # not-address: T a 128K video line, lines a frame
 PAL = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF]
-KINDS = {TILE: 'tile', PRT: 'print', BIG: 'print', CLEAR: 'clear'}
+PAINTS = [0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0xE0, 0x1C, 0x1F, 0xFC, 0xFF]   # values 4-15 of every colour, for paint
+KINDS = {TILE: 'tile', PRT: 'print', BIG: 'print', CLEAR: 'clear', SPARK: 'spark'}
 KINDS.update({a: 'redraw' for a in REDRAWS})
-HOOKS = {TILE: 'v_tile', PRT: 'v_prt', BIG: 'v_big', CLEAR: 'v_clr', REDRAWS[0]: 'v_red', REDRAWS[1]: 'v_row',
+HOOKS = {TILE: 'v_tile', PRT: 'v_prt', BIG: 'v_big', CLEAR: 'v_clr', SPARK: 'v_spark', REDRAWS[0]: 'v_red', REDRAWS[1]: 'v_row',
          REDRAWS[2]: 'v_sc1', REDRAWS[3]: 'v_sc2'}
-SITES = (TILE, PRT, BIG, CLEAR) + REDRAWS
+SITES = (TILE, PRT, BIG, CLEAR, SPARK) + REDRAWS
 INTERIORS = {a + k: a for a in SITES for k in (1, 2)}   # a patched site's 2nd/3rd byte -> the site
 
 
@@ -71,38 +85,100 @@ def _view(ram):
     return View
 
 
-def pattern_of(tile):
-    """Tile index -> sprite pattern number, or None for a tile that is no figure."""
-    if FIG_LO <= tile <= FIG_HI:
-        return tile - FIG_LO
-    if tile == FIG_X:
-        return FIG_HI - FIG_LO + 1
-    return None
+class Scenario:
+    """What the hooks need of the scenario in memory (get: address -> byte), from the game's own tables: figs, the figure
+    tiles in pattern order (every pose of every unit type, the falling pictures, the lying ones); dots, the units' marks in
+    the aiming view; game, the first side's attribute; clash, another unit type is dark white in the game."""
+    def __init__(s, get):
+        w = lambda a: get(a) | get(a + 1) << 8
+        poses, falls, end = w(POSES), w(FALLS), w(FALLEND)
+        s.falls = [[get(a + k) for k in range(4)] for a in range(falls, end, 4)]
+        figs = {get(a) for a in range(poses, falls)} | {t for f in s.falls for t in f[1:]}
+        s.lying, left = [], list(FALLEN)
+        for f in s.falls:                       # a type's lying figure: the first of those elements left in the type's colour
+            e = next((e for e in left if get(PLAYTAB + 2 * e) == f[0] and get(PLAYTAB + 2 * e + 1)), None)
+            if e is None:
+                raise ValueError('no lying figure in colour %02X' % f[0])
+            left.remove(e)
+            s.lying.append(get(PLAYTAB + 2 * e + 1))
+        s.figs = sorted(figs | set(s.lying))
+        s.dots = sorted({get(AIMTAB + 2 * e + 1) for e in UNITS} - {0})
+        s.game = get(PLAYTAB + 2 * UNITS[1])    # the second unit: the first is a vehicle in the last scenario
+        s.clash = DARK_WHITE in (f[0] for f in s.falls)
+        if len(s.figs) >= NPAT or s.game & 0xB8 or set(s.figs) & set(s.dots) or max(s.figs + s.dots) >= NTILE:
+            raise ValueError('not a Laser Squad scenario: %d figure tiles' % len(s.figs))
+
+    def pattern_of(s, tile):
+        return s.figs.index(tile) if tile in s.figs else None
+
+    def figtab(s):
+        """The hooks' table: tile index -> pattern number, DOT or NOFIG."""
+        return bytes(s.figs.index(t) if t in s.figs else DOT if t in s.dots else NOFIG for t in range(NTILE))
 
 
-def patterns(get):
-    """The NPAT figure graphics as 4-bit 16 x 16 patterns: 1 = ink, 2 = paper (both opaque). A graphic is four 8 x 8
-    cells of 8 bytes: top left, top right, bottom left, bottom right."""
+def tile_ink(get, tile):
+    """The ink pixels {(x, y)} of a 16 x 16 tile: four 8 x 8 cells, top left, top right, bottom left, bottom right."""
+    g = G0 + 32 * tile
+    return {(x, y) for y in range(16) for x in range(16) if get(g + 8 * (2 * (y >> 3) + (x >> 3)) + (y & 7)) >> (7 - (x & 7)) & 1}
+
+
+def shape(ink):
+    """Ink pixels -> {(x, y): pattern value}: the ink, the paper closed in by it (black, solid), a 1-pixel outline up,
+    down, left and right (black), cut at the tile's edge; the rest is clear."""
+    out, todo = set(), [(x, y) for x in range(-1, 17) for y in (-1, 16)] + [(x, y) for y in range(16) for x in (-1, 16)]
+    while todo:                                                 # the paper open to the outside
+        p = todo.pop()
+        if p in out or p in ink or not (-1 <= p[0] <= 16 and -1 <= p[1] <= 16):
+            continue
+        out.add(p)
+        todo += [(p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)]
+    body = {(x, y) for x in range(16) for y in range(16)} - out
+    v = {p: INK if p in ink else INSIDE for p in body}
+    v.update({p: RING for p in figoutline.outline(body) if 0 <= p[0] < 16 and 0 <= p[1] < 16})
+    return v
+
+
+def key(tile, y, b):
+    return 'tile:%d:%d,%d' % (tile, y, b)
+
+
+def check(vals):
+    n = 0
+    for v in vals:
+        n = (n * 5 + v) & 255
+    return n
+
+
+def patterns(get, figs, cmap=None):
+    """The figure tiles (figs) as 4-bit 16 x 16 patterns. cmap: a colour map (docs/COLOURS.md): key tile:N:line,byte, 8 values (0: as
+    made), 4th item: a mask of pixels painted see-through."""
     out = bytearray()
-    for n in range(NPAT):
-        t = FIG_LO + n if n <= FIG_HI - FIG_LO else FIG_X
-        g = G0 + 32 * t
-        for y in range(16):
-            for x in range(0, 16, 2):
-                px = []
-                for xx in (x, x + 1):
-                    b = get(g + 8 * (2 * (y >> 3) + (xx >> 3)) + (y & 7))
-                    px.append(1 if b >> (7 - (xx & 7)) & 1 else 2)
-                out.append(px[0] << 4 | px[1])
-    return bytes(out)
+    for t in figs:
+        v = shape(tile_ink(get, t))
+        f = [[v.get((x, y), 0) for x in range(16)] for y in range(16)]
+        for y in range(16) if cmap else ():
+            for b in (0, 1):
+                e = cmap.get(key(t, y, b))
+                if not e or e[0] != check(f[y][8 * b:8 * b + 8]):
+                    continue
+                for k in range(8):
+                    n = int(e[2][k], 16) if isinstance(e[2], str) else e[2][k]
+                    if len(e) > 3 and e[3] >> (7 - k) & 1:
+                        f[y][8 * b + k] = 0
+                    elif n:
+                        f[y][8 * b + k] = n
+        out += bytes(r[i] << 4 | r[i + 1] for r in f for i in range(0, 16, 2))
+    return bytes(out).ljust(128 * NPAT, b'\0')
 
 
 class Patch:
     """The build: tile, print, clear and redraw hooks in the alt ROM image."""
-    name = 'Laser Squad: the figures -> hardware sprites over the unchanged tiles (alt ROM hooks)'
+    name = 'Laser Squad: the figures -> hardware sprites over the game\'s own tiles (alt ROM hooks)'
 
-    def __init__(self, prof=None):
+    def __init__(self, prof=None, game_colour=False, cmap=None):
+        """game_colour: the option Player in game colour; cmap: a painted colour map. fit() fills the scenario in."""
         from .z80tonex import rom48
+        self.game_colour, self.cmap = game_colour, load_cmap() if cmap is None else cmap
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
@@ -111,6 +187,9 @@ class Patch:
         p = self.syms['pal'] - self.syms['setup']
         if list(self.stub_extra[p:p + 16]) != PAL:
             raise ValueError('the hooks\' palette is not PAL')
+        p = self.syms['paints'] - self.syms['setup']
+        if list(self.stub_extra[p:p + 12]) != PAINTS:
+            raise ValueError('the hooks\' paint colours are not PAINTS')
         self.setup_call = self.syms['setup']
         self.hook_page_data = b''
         self.uses_printer_buffer = True
@@ -127,6 +206,24 @@ class Patch:
         self.sites = [(a, _orig3(a), jp(self.syms[HOOKS[a]])) for a in SITES]
         self.pat = bytes(NPAT * 128)
         self.extra_banks = {}
+        self.scene = None
+
+    def fit(self, get):
+        """Fill the scenario in memory in: the figure table, the first side's two attributes, the patterns."""
+        self.scene = sc = Scenario(get)
+        self.game = sc.game
+        self.player = sc.game if self.game_colour or sc.clash else DARK_WHITE
+        code = bytearray(self.rom_code)
+        p = self.syms['figtab'] - ROM_ORG
+        code[p:p + NTILE] = sc.figtab()
+        for sym, op, v in (('v_tile.colour', 0x3E, self.player), ('v_tile.screen', 0x3E, self.player), ('v_tile.game1', 0xFE, sc.game),
+                           ('v_tile.game2', 0xFE, sc.game), ('v_tile.game3', 0x3E, sc.game)):     # not-address: LD A,n; CP n
+            p = self.syms[sym] - ROM_ORG
+            if code[p] != op:
+                raise ValueError('the hooks\' colour is not at %s' % sym)
+            code[p + 1] = v
+        self.set_rom(bytes(code))
+        self.pat = patterns(get, sc.figs, self.cmap)
 
     def set_rom(self, code):
         from .z80tonex import rom48
@@ -143,7 +240,7 @@ class Patch:
         bad = T.check(_view(ram))
         if bad:
             raise ValueError('not the Laser Squad 128K dump: site %s holds %s, expected %s' % (bad[0][0], bad[0][2], bad[0][1]))
-        self.pat = patterns(lambda a: ram[a - RAM])
+        self.fit(lambda a: ram[a - RAM])
         for a, old, new in self.sites:
             if bytes(ram[a - RAM:a - RAM + len(old)]) != old:
                 raise ValueError('unexpected code at %04X' % a)
@@ -152,7 +249,51 @@ class Patch:
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:RAM]), bytes(ram[RAM:2 * RAM]), bytes(ram[2 * RAM:])
         self.info = tailplace.place(self, snap)
         self.extra_banks = {ALT_PAGE // 2: self.page + bytes(8192),
-                            PAT_PAGE // 2: self.pat + bytes(RAM - len(self.pat))}
+                            PAT_PAGE // 2: self.pat}
+
+
+# ---- paint (docs/COLOURS.md, docs/ENGINE_CONTRACT.md) -----------------------------------------------------------------
+COLOURS = 'docs/profiles/laser_squad_colours.json'    # a painted colour map; none yet: the colours above
+RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': COLOURS, 'clear': True, 'figures': ['SOLDIER'],
+            'note': 'key = tile:number:line,byte of the 16 x 16 figure tile; value 1 ink (the side\'s colour), 2 black inside, '
+                    '3 outline, 4-15 the paint colours; check = the made values of the 8 pixels'}
+scenery_map = scenerypaint.ula_map
+
+
+def load_cmap():
+    from . import recolour as rc
+    p = rc.build_colours_path(COLOURS)
+    if not p or not os.path.exists(p):
+        return {}
+    d = json.load(open(p))
+    return d.get('map', d)
+
+
+def nex_peek(nex):
+    """The game's memory in a .nex of this game (banks 5, 2 and 0)."""
+    from .recolour import banks
+    have = banks(nex)
+    ram = have[5] + have[2] + have[0]
+    return lambda a: ram[a - RAM] if RAM <= a < 0x10000 else 0
+
+
+def colour_identity(peek):
+    """The colour map's keys and the game bytes they follow: the figure tiles' graphics."""
+    data = b''.join(bytes(peek(G0 + 32 * t + i) for i in range(32)) for t in Scenario(peek).figs)
+    return {'schema': 1, 'game': ENGINE, 'engine': ENGINE, 'keys': 'squad-1: tile:number:line,byte',
+            'inputs': hashlib.md5(data).hexdigest(), 'geometry': None}
+
+
+def recolour(nex, cmap):
+    """This engine's sprite .nex + a colour map -> (new .nex, info): the patterns made again; anything else is refused."""
+    from .recolour import banks, splice
+    have, peek = banks(nex), nex_peek(nex)
+    p = Patch(cmap=cmap)
+    if PAT_PAGE // 2 not in have or any(bytes(peek(a + i) for i in range(3)) != new for a, old, new in p.sites):
+        raise ValueError('not a Laser Squad sprite build of this version')
+    p.fit(peek)
+    out, changed = splice(nex, {PAT_PAGE // 2: p.pat})
+    return out, {'banks changed': changed, 'map entries': len(cmap)}
 
 
 def _orig3(a):
@@ -272,18 +413,21 @@ def _cellk(row, col):
     return None
 
 
-def tile_sprite(tile, row, col, attr):
+def tile_sprite(patch, tile, row, col, attr):
     """-> (x, y, palette offset, pattern) for a figure tile on a view cell, else None."""
-    n = pattern_of(tile)
+    n = patch.scene.pattern_of(tile)
     if n is None or not (row & col & 1) or row > 21 or col > 21 or attr & 0xB8:
         return None
+    attr = patch.player if attr == patch.game else attr
     return (8 * col + 32, 8 * row + 32, (attr & 7) | (8 if attr & 0x40 else 0), n)
 
 
 class Model:
-    def __init__(s):
+    def __init__(s, patch):
         s.want = [None] * NCELL
         s.c = collections.Counter()
+        s.patch = patch
+        s.first = {}                            # attribute cells drawn as a first side's figure: address -> its attribute
 
     def hide(s, row, col):
         k = _cellk(row, col)
@@ -295,7 +439,14 @@ class Model:
         get = m.__getitem__
         row, col = get(VCELL), get(VCELL + 1)
         if pc == TILE:
-            v = tile_sprite(R[0], row, col, get(TATTR))      # A is register 0
+            v = tile_sprite(s.patch, R[0], row, col, get(TATTR))      # A is register 0
+            side = get(TATTR) == s.patch.game and (R[0] in s.patch.scene.figs or R[0] in s.patch.scene.dots)
+            for r in (row, row + 1):
+                for q in (col, col + 1):
+                    s.first.pop(hwaddr.ATTR + 32 * r + q, None)
+                    if side:
+                        s.first[hwaddr.ATTR + 32 * r + q] = s.patch.player
+            s.c['first side tiles'] += side
             s.c['tile draws'] += 1
             if v is not None:
                 s.want[_cellk(row, col)] = v
@@ -306,13 +457,27 @@ class Model:
                         s.hide(row + dr, col + dc)
         elif pc == PRT:
             s.hide(row, col)
+            s.first.pop(hwaddr.ATTR + 32 * row + col, None)
             s.c['prints into the view'] += _cellk(row, col) is not None
         elif pc == BIG:
             s.hide(row, col)
             s.hide(row + 1, col)
+            s.first.pop(hwaddr.ATTR + 32 * row + col, None)
+            s.first.pop(hwaddr.ATTR + 32 * row + 32 + col, None)
             s.c['prints into the view'] += _cellk(row, col) is not None
+        elif pc == SPARK:                           # the 3 x 3 box of the cross, 8 pixels in from the screen's corner
+            y, x = get(SPARKY), get(SPARKY + 1)
+            if (y | x) & 14 == 14:
+                r, q = (y >> 3) + 1, (x >> 3) + 1
+                cells = [(r, q), (r, q + 1), (r + 1, q), (r + 1, q + 1)]
+            else:
+                cells = [((y >> 4) * 2 + 1, (x >> 4) * 2 + 1)]
+            s.c['sparks over a figure'] += any(s.want[_cellk(*p)] is not None for p in cells if _cellk(*p) is not None)
+            for p in cells:
+                s.hide(*p)
         elif pc == CLEAR:
             s.want = [None] * NCELL
+            s.first = {}
 
 
 def shown(ns):
@@ -344,31 +509,40 @@ def _scr(row, col, y):
     return hwaddr.SCREEN | (row & 0x18) << 8 | y << 8 | (row & 7) << 5 | col
 
 
-def pixel_check(ns, get, c):
-    """Every shown sprite against the original's screen cells: ink pixel where the screen has ink, the colour the
-    cell's attribute shows. -> failures."""
+def _colour(at, bit):
+    """The colour 0-15 an attribute gives a pixel; both blacks are 0."""
+    k = (at & 7 if bit else at >> 3 & 7)
+    return k | (8 if at & 0x40 else 0) if k else 0
+
+
+def pixel_check(ns, get, seen, first, c):
+    """What a person sees in every shown sprite's place: the sprite over the build's screen (seen) against the original's
+    picture (get) with the first side's figures in their one colour (first: Model.first). -> failures."""
     bad = []
     got, _b = shown(ns)
     for k, (x, y, off, n) in got.items():
         r0, c0 = (y - 32) // 8, (x - 32) // 8
         for cy in range(2):
             for cx in range(2):
-                at = get(hwaddr.ATTR + 32 * (r0 + cy) + c0 + cx)
-                if (at & 7) | (8 if at & 0x40 else 0) != off or at & 0xB8:
-                    bad.append('sprite %d colour %d, the screen cell attribute %02X' % (k, off, at))
+                a = hwaddr.ATTR + 32 * (r0 + cy) + c0 + cx
+                at, mine = get(a), seen(a)
+                if mine != first.get(a, at):
+                    bad.append('sprite %d: the screen under it has attribute %02X, the original %02X' % (k, mine, at))
                 miss = 0
                 for py in range(8):
-                    b = get(_scr(r0 + cy, c0 + cx, py))
+                    p = _scr(r0 + cy, c0 + cx, py)
+                    b, q = get(p), seen(p)
                     for px in range(8):
                         v = ns.pattern[n * 128 + (8 * cy + py) * 8 + (8 * cx + px) // 2]
                         v = v >> 4 if px % 2 == 0 else v & 15
-                        if (v == 1) != bool(b >> (7 - px) & 1) or v not in (1, 2):
+                        now = off if v == INK else 0 if v in (INSIDE, RING) else _colour(mine, q >> (7 - px) & 1) if v == 0 else -1
+                        if now != _colour(first.get(a, at), b >> (7 - px) & 1):
                             miss += 1
                             if miss == 1:
-                                bad.append('sprite %d pixel (%d, %d) differs from the screen' % (k, 8 * cx + px, 8 * cy + py))
+                                bad.append('sprite %d pixel (%d, %d) differs from the original\'s picture' % (k, 8 * cx + px, 8 * cy + py))
                 c['visible cells checked'] += 1
                 c['visible cells figure-coloured in the original'] += 1     # the figure's ink cell under the sprite
-                c['visible cells still figure-coloured'] += miss > 0       # a ULA pixel shows through or differs
+                c['visible cells still figure-coloured'] += miss > 0       # a pixel shows another colour than the figure's own
         if len(bad) > 4:
             break
     return bad[:5]
@@ -417,10 +591,16 @@ def event(patch, pc, get, R, ns, model, c, Sim=None):
         fl.append('port writes differ %s %s' % (po.ports[:3], nm.ports[:3]))
     top = sp_.registers[SP]
     dead = DEAD.get(kind, 64)
+    first = model.first if model is not None else {}
     for a in set(o.ov) | set(p.ov):
         if top - dead <= a < top:
             continue
-        if o[a] != p[a]:
+        if a in first and model is not None and a in o.ov:
+            if o[a] != patch.game or p[a] != first[a]:
+                fl.append('first side attribute %04X: original %02X, patched %02X' % (a, o[a], p[a]))
+                break
+            c['first side cells in their one colour'] += 1
+        elif o[a] != p[a]:
             fl.append('memory %04X: original %02X, patched %02X' % (a, o[a], p[a]))
             break
     c['memory bytes compared'] += len(set(o.ov) | set(p.ov))
@@ -440,8 +620,13 @@ def event(patch, pc, get, R, ns, model, c, Sim=None):
         fl += compare_layer(ns, model.want)
         c['layer checks'] += 1
         if kind == 'redraw':
-            fl += pixel_check(ns, o.__getitem__, c)
+            fl += pixel_check(ns, o.__getitem__, _over(p, first), first, c)
     return fl
+
+
+def _over(p, first):
+    """The build's screen: the event's own writes, the first side's cells drawn before it in their colour."""
+    return lambda a: p[a] if a in p.ov or a not in first else first[a]
 
 
 # ---- the replay ---------------------------------------------------------------------------------------------------------
@@ -463,12 +648,16 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             h.frame = h.last = 0
             h.until = None
             h.ns = Ns(patch)
-            h.model = Model()
+            h.model = Model(patch)
 
         def on_sim(h, sim):
             h.R, h.mem = sim.registers, sim.memory
-            patch.pat = patterns(lambda a: sim.memory[a])       # the tile graphics (no code writes them)
-            h.ns, h.model, h.until = Ns(patch), Model(), None
+            get = lambda a: sim.memory[a]
+            if patch.scene is None:
+                patch.fit(get)
+            elif patterns(get, Scenario(get).figs, patch.cmap) != patch.pat:
+                h.fail('the recording plays another scenario than the build')
+            h.ns, h.model, h.until = Ns(patch), Model(patch), None
             c['segments'] += 1
 
         def on_desync(h, *a):
@@ -543,7 +732,7 @@ def _case(patch, st, pc=None, poke=None, regs=None, speed=0, all_shown=False, mo
     R[PC] = pc
     ns = ns0.copy()
     ns.speed = speed
-    m = Model()
+    m = Model(patch)
     m.want = list(want)
     if all_shown:
         for k in range(NCELL):
@@ -596,16 +785,22 @@ def unit_tests(patch, states):
         c.update(hooklib.hide_cases(clr, {CLEAR: 'clear'}, hide_run))
     tl = _state_of(states, TILE)
     if tl:
-        tiles = [0, 1, 34, 99, 100, 101, 130, 164, 165, 171, 179, 180, 181, 184]
+        tiles = [0, 1, 34, 99, 171, 181, 184] + patch.scene.dots + patch.scene.figs[::5] + patch.scene.figs[-2:]
         # rows 0-22 only: a tile at row 23 runs its bottom half off the screen, and the original then reads its row
         # table past the end (into the patched print site's bytes) - the game never draws one there
         for row, col in ((1, 1), (11, 13), (21, 21), (4, 12), (2, 3), (22, 5), (0, 0), (5, 24)):
-            for attr in (0x45, 0x07, 0x56, 0xC5):
+            for attr in (patch.game, 0x44, 0x07, 0x56, 0xC5):
                 for t in tiles:
                     fl, ns, cc, m = _case(patch, tl[0], poke={VCELL: row, VCELL + 1: col, TATTR: attr}, regs={0: t},
                                           all_shown=True)
                     fails('tile hook, tile %d' % t, fl)
-                    c['tile hook shows a sprite'] += tile_sprite(t, row, col, attr) is not None
+                    c['tile hook shows a sprite'] += tile_sprite(patch, t, row, col, attr) is not None
+    st = (_state_of(states, SPARK) or tl or [None])[0]
+    if st is not None:                          # the spark hook: inside a cell, over an edge each way, the view's corners
+        for y, x in ((0, 0), (5, 20), (13, 13), (14, 40), (40, 14), (15, 15), (30, 95), (12, 2), (171, 171), (171, 3), (6, 158)):
+            for want in (True, False):
+                fl, ns, cc, m = _case(patch, st, pc=SPARK, poke={SPARKY: y, SPARKY + 1: x}, all_shown=want)
+                fails('spark hook', fl)
     for pc in (PRT, BIG):
         st = (_state_of(states, pc) or [None])[0]
         if st is None:
@@ -626,7 +821,7 @@ def _broken(patch, sym, off, new):
     return q
 
 
-NEEDS = {'clear leaves the sprites': 'clears with sprites shown'}    # a real-recording negative is reached only then
+NEEDS = {'clear leaves the sprites': 'clears with sprites shown', 'spark hidden by the figure': 'sparks over a figure'}    # a real-recording negative is reached only then
 
 
 def negative_patches(patch):
@@ -634,8 +829,10 @@ def negative_patches(patch):
     no_site.sites = [s for s in patch.sites if s[0] != TILE]
     return [('figure sprite never shown', _broken(patch, 'v_tile.neg_v', 1, b'\x40')),
             ('sprite one pixel right', _broken(patch, 'v_tile.neg_x', 1, b'\x21')),
-            ('tile hook loses R', _broken(patch, 'v_tile.neg_r', 2, bytes((patch.rom_code[patch.syms['v_tile.neg_r'] - ROM_ORG + 2] + 1 & 255,)))),
+            ('tile hook loses R', _broken(patch, 'v_tile.neg_r', 1, bytes((patch.rom_code[patch.syms['v_tile.neg_r'] - ROM_ORG + 1] + 1 & 255,)))),
             ('view print leaves the sprite', _broken(patch, 'hidecell.neg_c', 0, b'\x00\x00\x00')),
+            ('first side in two colours', _broken(patch, 'v_tile.screen', 1, bytes((patch.game,)))),
+            ('spark hidden by the figure', _broken(patch, 'v_spark.neg_s', 0, b'\x00\x00\x00\x00')),
             ('clear leaves the sprites', _broken(patch, 'hide_sprites', 3, b'\x00\x00\x00\x00')),
             ('redraw not padded', _broken(patch, 'neg_pad', 13, b'\x18')),
             ('tile site not applied', no_site)]
@@ -679,8 +876,13 @@ def auto(a, z80, name, out, say):
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
     from . import tailplace
     say(tailplace.line(patch.info))
-    ok = not bad and not bad2
-    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex'}
+    own, game = Patch(game_colour=True), os.path.join(out, name + '_playercolour.nex')
+    zt.convert(z80, game, None, True, quiet=True, patch=own)
+    bad3 = boot_checks(game, z80, own) + other_banks_check(game, z80, own)
+    say('Option    : %s  %s  boot %s (%s: the first side bright yellow)' % (os.path.basename(game), md5(game), 'OK' if not bad3 else 'MISMATCH %s' % str(bad3[:3])[:200],
+                                                                      playercolour.MENU))
+    ok = not bad and not bad2 and not bad3
+    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': playercolour.toggle(name + '_playercolour.nex')}
     json.dump(outs, open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
     windows = [{}]
     rzx = list(a.rzx or [])
@@ -688,8 +890,13 @@ def auto(a, z80, name, out, say):
     states = []
     for r in rzx:
         cc, ex, states = verify(patch, r, stop=quick, collect=3)
+        co = verify(own, r, stop=min(quick or 4000, 4000))[0]
+        of = {k: v for k, v in co.items() if k.endswith('!')}
+        ok = ok and not of and bool(co['first side tiles'])
+        say('Verify    : %s, the option %s: %d frames, %d first side tiles -> %s' % (
+            os.path.basename(r), playercolour.MENU, co['frames'], co['first side tiles'], 'IDENTICAL' if not of else 'FAILED %s' % of))
         fails = {k: v for k, v in cc.items() if k.endswith('!')}
-        cover = cc['tile'] and cc['redraw'] and cc['figure tiles']
+        cover = cc['tile'] and cc['redraw'] and cc['figure tiles'] and cc['first side cells in their one colour']
         ok = ok and not fails and bool(cover)
         say('Verify    : %s  %d frames; tile draws %d (figure tiles %d), prints %d (into the view %d), clears %d, '
             'redraws %d (%d in the pace window), layer checks %d, memory bytes %d, most sprites %d -> %s' % (
@@ -702,20 +909,20 @@ def auto(a, z80, name, out, say):
         for k, v in sorted(cc.items()):
             if k.startswith(('R: add', 'redraw T')):
                 say('            %s (%d)' % (k, v))
-        tc = {k: cc['original T, ' + k] for k in ('tile', 'print', 'clear', 'redraw')}
+        tc = {k: cc['original T, ' + k] for k in ('tile', 'print', 'spark', 'clear', 'redraw')}
         rc = {k: cc['real T, ' + k] for k in tc}
         extra = sum(rc.values()) - sum(tc.values())
         say('Pace      : hook T over the original %d (%s) = %.0f T a frame, %.2f%% of a %d T frame (the redraws '
             'padded: real / original %.4f)' % (extra, ', '.join('%s %d' % (k, rc[k] - tc[k]) for k in tc),
                                                 extra / max(cc['frames'], 1), 100.0 * extra / max(cc['frames'], 1) / FRAME_T,
                                                 FRAME_T, rc['redraw'] / max(tc['redraw'], 1)))
-        visiblecheck.report(runchecks.RUN, 'after each view redraw every shown figure sprite against the original\'s '
-                            'screen cells under it: every one of the 64 pixels opaque (ink where the screen has ink, '
-                            'the rest black paper), the colour the cell\'s attribute shows; a cell with any pixel that '
-                            'differs or lets the ULA through counts as still figure-coloured', cc['visible cells checked'],
+        visiblecheck.report(runchecks.RUN, 'after each view redraw what a person sees in every shown sprite\'s place (the '
+                            'sprite over the build\'s screen) against the original\'s picture with the first side in its one '
+                            'colour, all 64 pixels of each cell; a cell with any pixel in another colour counts as '
+                            'still figure-coloured', cc['visible cells checked'],
                             cc['visible cells still figure-coloured'], cc['visible cells figure-coloured in the original'])
         for n, b in negative_patches(patch):
-            nc, nex_ = verify(b, r, stop=min(quick or 2500, 2500))
+            nc, nex_ = verify(b, r, stop=min(quick or 1600, 1600))
             k = sum(v for kk, v in nc.items() if kk.endswith('!'))
             reached = nc[NEEDS[n]] if n in NEEDS else nc['tile'] + nc['redraw']
             windows[0][n] = (k > 0) if reached else None
