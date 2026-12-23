@@ -151,3 +151,9 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 - 2026-12-23 A1 corrected from the game's own file: all enemies, bubbles, figures stay as the original shows them.
 - 2026-12-23 stage B1 (hooks, engine, verify in step).
 - 2026-12-22 stage A1 (design: original drawers fed an empty picture, sprites set at each draw).
+
+## Look
+- Look moment 1: build f7a8c90b: same room; Jack stands in front of wall and fence, all dark white with a black edge, where the original is green above and white below; the bird is light blue, the bee before the chest yellow and whole; the yellow spark flies without its black square.
+- Look moment 2: build f7a8c90b: "OUCH!!" as in the original, Jack beside the bubble; bee and bird keep one colour over the green blocks, where the original's turn half green.
+- Look moment 3: build f7a8c90b: the bee over the chimney, the red apple beside Jack in its own shape, the bird over the star with its black body; nothing left behind.
+- Look moment 4: build f7a8c90b: the bee under the green blocks all yellow, the bird covers half the star as in the original; score, time and hearts the same.
