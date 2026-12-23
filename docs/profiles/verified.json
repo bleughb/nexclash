@@ -8664,9 +8664,9 @@
    "doc": "through_the_trap_door.md",
    "nex": {
     "plain": "de5feb1fc59a5885d73357b97863cbfc",
-    "sprites": "47ea1e4e075ba1971023aaa8b6385984",
-    "sprites_nooutline": "d1c29c0db6c1b667991d5082d385ed24",
-    "sprites_whiteplayer": "209a57fe066af2f18c1f2e9f96debb98"
+    "sprites": "a50c47218f3793655e20ed7ebea2de99",
+    "sprites_nooutline": "3ac60bb08c4485be4c608349aa2d109e",
+    "sprites_blueplayer": "2446be8c365cae9f8a199c67d29ffa0a"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -8679,9 +8679,9 @@
      "proof": "differential",
      "nex": {
       "plain": "de5feb1fc59a5885d73357b97863cbfc",
-      "sprites": "47ea1e4e075ba1971023aaa8b6385984",
-      "sprites_nooutline": "d1c29c0db6c1b667991d5082d385ed24",
-      "sprites_whiteplayer": "209a57fe066af2f18c1f2e9f96debb98"
+      "sprites": "a50c47218f3793655e20ed7ebea2de99",
+      "sprites_nooutline": "3ac60bb08c4485be4c608349aa2d109e",
+      "sprites_blueplayer": "2446be8c365cae9f8a199c67d29ffa0a"
      },
      "grade": "human-played"
     }

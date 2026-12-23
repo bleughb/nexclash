@@ -792,6 +792,7 @@ def shown_cells(scr):
 
 # ---- the comparison, at every site of a running original --------------------------------------------------------------
 ROW = S('local.copy.row')
+TIMED, TWO = 'figure rows timed', 'figure rows two pictures before or after the original'
 DRAWS = (S('local.copy.empty'), S('local.cell.colour'))      # LD (IX+0),A: a cell's colour
 KINDS = {ROW: 'row', S('local.colours.run'): 'colours', S('local.colours.fill'): 'colours', S('local.room.end'): 'room',
          S('local.panel.cell'): 'panel', S('local.char.end'): 'character'}
@@ -832,20 +833,26 @@ class Check:
 
     def timing(self):
         """The end of a pass's copy: for each row with a figure cell, now or in the pass before, that changed: the
-        television picture that shows it first there and in the build. More than one picture apart is a fault."""
+        television picture that shows it first there and in the build. One picture apart is as near as one change comes
+        (the original spreads them over two or three); two apart is a fault unless it is a single row (late)."""
         if self.own:                                    # the game's own screen was on show while it drew: its own pictures
             self.c['passes drawn on show, as in the original'] += 1
             if not self.at_end:
                 self.fail('the game\'s own screen left before it had drawn')
-        elif self.flip is not None:
+        elif self.flip is not None and not self.nx.nr[7] & 3:   # (at another speed nothing keeps the original's time)
             shows = lambda t, row: -(-(t / LINE_T + INT_LINE - 8 * row) // NLINES)
             for row in self.drawn:
                 d = int(shows(self.flip, row) - shows(self.drawn[row], row))
                 self.c['figure rows shown %+d pictures from the original' % d] += 1
                 if self.after:
                     self.c['... in the first picture after a %s: %+d' % (self.after, d)] += 1
-                if abs(d) > 1:
-                    self.fail('a figure shown more than one picture before or after the original', (row, d))
+                self.c[TIMED] += 1
+                if abs(d) == 2:                         # the time is an estimate: single rows (late())
+                    self.c[TWO] += 1
+                    if len(self.ex[TWO]) < 4:
+                        self.ex[TWO].append((self.frame, row, d))
+                elif abs(d) > 2:
+                    self.fail('a figure shown more than two pictures before or after the original', (row, d))
         self.drawn, self.flip = {}, None
 
     def step(self, pc):
@@ -980,6 +987,11 @@ class Check:
             self.fail('the cell list is full', (len(self.model.ev),))
 
 
+def late(c, share):
+    """More figure rows two pictures off than single ones (one in share)? -> {what: number}"""
+    return {TWO + ', more than one in %d!' % share: c[TWO]} if c[TWO] * share > c[TIMED] else {}
+
+
 def free_run(patch, mem, regs, passes, collect=0, keys=None, irq=0, clock=0, prepare=None, force=None):
     """The original run on from a state for so many passes with no key (or keys(port) -> byte), everything compared.
     force: (address, A, {address: byte}) called after the first pass, as if the game's main loop did."""
@@ -1048,9 +1060,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             if pc == PASS_FROM or pc in KINDS or pc in DRAWS and h.k:
                 if h.k is None:
                     h.k = Check(patch, h.get, h.R, collect)
-                    h.k.c, h.k.ex, h.k.states, h.t0 = total, ex, states, h.R[25]
+                    h.k.c, h.k.ex, h.k.states = total, ex, states
                 h.k.frame = getattr(h, 'n', 0)
-                h.k.nx.clock = (h.R[25] - h.t0 + h.k.real) % (1 << 40)
+                h.k.nx.clock = (h.k.frame + 100) * FRAME_T + h.R[25] + h.k.real      # the replay counts each frame from 0
                 h.k.before(pc)
     h = H()
     n = play_rzx(rzx_path, h, stop=stop)
@@ -1097,6 +1109,10 @@ def unit_tests(patch, states, quick=False, first=False):
     def run(name, mem, regs, n=2, **kw):
         k = free_run(patch, mem, regs, n, **kw)
         c['cases: ' + name] += 1
+        for q in (TIMED, TWO):
+            c[q] += k.c[q]
+        if first and late(k.c, 3):
+            raise _Caught('%s: %s' % (name, TWO))
         for q, v in k.c.items():
             if q.endswith('!'):
                 c['%s: %s' % (name, q)] += v
@@ -1126,6 +1142,7 @@ def unit_tests(patch, states, quick=False, first=False):
         blank = bytearray(mem)
         blank[S('local.var.map'):S('local.var.map') + 2] = bytes(2)
         run('no map yet', bytes(blank), regs)
+    c.update(late(c, 10))               # each case starts with an empty store of drawn cells and owes a second for it: later rows
     return c
 
 
@@ -1151,6 +1168,7 @@ def negative_patches(patch):
     return [('the black inside and the outline left out', no_masks), ('the player in another colour', berk),
             ('a figure in front of another lost', _broken(patch, 'append', b'\xc9')),
             ('no change of picture off the beam', _broken(patch, 'change.beam', b'\xc3' + patch.syms['change.now'].to_bytes(2, 'little'))),
+            ('the picture changed before the game draws', _broken(patch, 'plan', b'\xc9')),
             ('28 MHz left on', _broken(patch, 'h_pass.neg_speed', bytes(4))),
             ('the game\'s screen not shown for its fills', _broken(patch, 'show5', b'\xc9')),
             ('panel cells not copied', _broken(patch, 'copycell', b'\xc9')),
@@ -1190,6 +1208,7 @@ def auto(a, z80, name, out, say):
         quick = getattr(a, 'quick', None)
         c, ex, states = verify(patch, r, stop=max(quick, MIN_FRAMES) if quick else None, collect=5)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
+        fails.update(late(c, 200))
         if not c['passes compared']:
             fails['no pass was run: nothing verified'] = 1
         visiblecheck.report(runchecks.RUN, 'the 704 colour cells bank 7 shows after every pass against the scenery alone '
