@@ -454,7 +454,19 @@ p_obj:  push de
         or l
         inc a
         ld c,a                  ; C = row + 1
-        push bc
+        ld a,b
+        or a
+        jr nz,.c1               ; in column 0 the ROM first looks whether to scroll: 54 fetches more for R, on the stack
+        ld hl,5                 ; p_obj's return, the speed, R
+        add hl,sp
+        ld a,(hl)
+        ld e,a
+        add a,54
+        xor e
+        and 0x7F
+        xor e
+        ld (hl),a
+.c1:    push bc
         call objrec
         ld a,(hl)
         ld (hl),c

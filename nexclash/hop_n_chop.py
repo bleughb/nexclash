@@ -115,14 +115,34 @@ def _set(rows, w):
     return {(x, y) for y, v in enumerate(rows) for x in range(w) if v >> (w - 1 - x) & 1}
 
 
+PENGUIN_STEP = 2                     # its black back has a 2-pixel opening at the foot: the mask less its surround instead
+
+
+def body_of(ink, mask, size=SIDE):
+    """The body: what the game's mask covers, less all that a 2 x 2 square can reach from outside without crossing ink (its
+    surround, the gaps between feet, under an arm). The figures' own dark areas have breaks of one pixel in their lines at
+    most, so the square never gets in there."""
+    free = lambda x, y: not {(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)} & ink
+    seen, todo = set(), [(-2, -2)]
+    while todo:
+        x, y = todo.pop()
+        if (x, y) in seen or not (-2 <= x <= size and -2 <= y <= size) or not free(x, y):
+            continue
+        seen.add((x, y))
+        todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    open_ = {(x + i, y + j) for x, y in seen for i in (0, 1) for j in (0, 1)}
+    return ink | (set(mask) - open_)
+
+
 def art(pics, outline=True):
-    """[(ink pixels, black pixels)]: the body is what the game's mask covers less its surround (figoutline.trim); the outline is
-    1 pixel, up / down / left / right."""
+    """[(ink pixels, black pixels)]: the body (body_of), black where it is not ink; the outline is 1 pixel, up / down / left /
+    right."""
     out = []
-    for p in pics:
+    for i, p in enumerate(pics):
         if isinstance(p, tuple):
-            ink = _set(p[0], SIDE)
-            body, ring = figoutline.trim(ink, _set(p[1], SIDE))
+            ink, mask = _set(p[0], SIDE), _set(p[1], SIDE)
+            body = figoutline.trim(ink, mask)[0] if i == PENGUIN_STEP else body_of(ink, mask)
+            ring = figoutline.outline(body)
         else:
             ink = body = _set(p, 8)
             ring = figoutline.outline(body)
@@ -941,7 +961,7 @@ def unit_tests(patch, states, neg=False, pics=None):
                 return c
     for i in range(len(CHARS) * 8):
         q.reset()
-        n, col, row = 1 + i % 11, 1 + (i * 5) % 30, (i * 7) % 15        # not-address: the game keeps objects off column 0
+        n, col, row = 1 + i % 11, (i * 5) % 31, (i * 7) % 15
         if note('objects', flying(n, CHARS[i % 9], i // 9, col, row) or flying(n, CHARS[i % 9], i // 9, min(col + 1, 31), row)):
             return c
         lst = q.d.om[OBJECTS] | q.d.om[OBJECTS + 1] << 8
@@ -965,7 +985,7 @@ def unit_tests(patch, states, neg=False, pics=None):
         for k in range(4):
             why = why or figure(k, every[(5 * i + k) % 34], min(232, max(0, x + (k * 29) % 41 - 20)), min(103, max(0, y + k * 9 - 13)))
         for k in range(3):
-            why = why or flying(2 + k, CHARS[(i + k) % 9], 2 + k, max(1, min(30, col + 4 * k)), min(14, row + k + i % 2))
+            why = why or flying(2 + k, CHARS[(i + k) % 9], 2 + k, min(30, col + 4 * k), min(14, row + k + i % 2))
         q.poke(BUB_COL, *w(col))
         q.poke(BUB_ROW, *w(row))
         q.poke(INK, *w(i % 14))
