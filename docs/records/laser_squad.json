@@ -130,5 +130,57 @@
    "status": "pass",
    "build": "f0e2fa60"
   }
- ]
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "f0e2fa60162d496ea873d4168b4f8f6e",
+   "date": "2026-12-23",
+   "not_met": {
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`",
+    "outline-default-on": "no `No figure outlines` option"
+   },
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "sprite-colours-fixed": "look item f: 1 figure(s) only crossed cells whose ink is their colour (first at frame 3059 (8, 152)): one read from the cell would look the same",
+    "player-colour": "20 of 20 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (20 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "1 figure(s) only crossed cells whose ink is their colour (first at frame 3059 (8, 152)): one read from the cell would look the same",
+    "h": "no figure of the original could be told from its scenery at any moment (20 figure(s), the build keeps them on its own screen too, or the moments are out of step"
+   },
+   "pace": 0.9628,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "f0e2fa60162d496ea873d4168b4f8f6e",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
 }

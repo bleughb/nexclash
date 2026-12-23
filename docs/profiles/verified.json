@@ -4902,6 +4902,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "laser_squad",
@@ -4913,7 +4914,8 @@
       "plain": "2f89a74dcfd982c2e191e4f07614e7e7",
       "sprites": "f0e2fa60162d496ea873d4168b4f8f6e"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },

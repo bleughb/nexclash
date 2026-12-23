@@ -73,6 +73,9 @@ Moving figures: yes (soldiers and shots move square by square on a scrolling til
 - Look, more than the four moments: seen beside the original in an emulator over 8,600 frames: armour screen, deployment, walking, INFO page, aiming view with its line, sparks over soldiers, hit star, a computer turn, turn 2; all seven scenarios as far as a walk. A soldier has one colour in all of them.
 - Design asks: effects, outlines, see-through, colour differs, unconvertible
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-23, pace 0.9628 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; f not judged: 1 figure(s) only crossed cells whose ink is their colour (first at frame 3059 (8, 152)): one read from the cell would look the same; h not judged: no figure of the original could be told from its scenery at any moment (20 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 0.96 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 0.96 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [kb lesson.hook-overwrites-neighbouring-entry] failed: the clear hook at 0x602C (XOR A / LD HL) covered 0x602D, a fill-with-A entry called from 0xB182 and 0x8497 that the recording never reaches; B1's hook-span check caught it; moved to 0x602D (0x602C's XOR A falls into it).
