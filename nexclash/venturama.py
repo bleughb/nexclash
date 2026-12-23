@@ -403,6 +403,7 @@ class Duo:
         self.nx = Model(self.py, {HOOK_PAGE: patch.hooks_with(pats), PAT_PAGE: pats.ljust(PAGE, b'\0')})
         self.skip = sorted([(SCREEN, SCREEN_END), STORE] + [(a, a + len(n)) for a, _o, n in patch.sites])
         self.frame, self.site, self.late, self.lost, self.n = 0, None, 0, False, 0
+        self.half = None
         self.keep, self.speeds = None, False                 # verify(collect=...): states at the player's last cell
         self.figs, self.cells, self.hold, self.ride, self.was = {}, 0, None, False, {}
         self.setup()
@@ -528,7 +529,13 @@ class Duo:
             if pc == PIECE_FOUR:
                 f = FONTS.index(self.now[3])
                 p = sum(COUNTS[:f]) + (w(PICTURE) - FIRST) // 4
-                self.show(o[PIECE] - 1, 8 * self.now[0] - 8, 8 * self.now[1] - 8, p, 15, 8 + (o[ATTR_T] & 7))
+                new = (o[PIECE] - 1, 8 * self.now[0] - 8, 8 * self.now[1] - 8, p, 15, 8 + (o[ATTR_T] & 7))
+                if f == 2 and new[0] == 0:                   # two halves: the first waits for the second
+                    self.half = new
+                else:
+                    if f == 2:
+                        self.show(*self.half)
+                    self.show(*new)
         elif pc == DONE:
             self.show(PLAYER, 8 * o[COLUMN], 8 * o[ROW], (w(PICTURE) - FIRST) // 4, self.cells, 0)
             self.cells, self.ride, self.hold = 0, False, None
@@ -612,6 +619,11 @@ class Duo:
             self.c['  longest interrupt work, T'] = max(self.c['  longest interrupt work, T'], int(nx.now()))
         elif pc not in (DARK, FADE) + TAMED + RIDES and any(e[0] in 'ap' for e in nx.events):
             self.fail('a sprite is written under the beam', SECTION[pc])
+        if pc == ISR and all(k in self.figs and self.figs[k]['pat'] >= COUNTS[0] + COUNTS[1] for k in (0, 1)):
+            a, b = nx.record(0), nx.record(1)
+            self.c['frames of a creature in two halves'] += 1
+            if a[2] != b[2] or a[1] + 16 != b[1]:
+                self.fail('the two halves apart', a[1:3], b[1:3])
         if pc != ISR:
             self.c['  T of the other hooks beside the print'] += int(nx.now()) if pc in (DONE, DARK, FADE) + RIDES else 0
         for i in range(len(R)):
@@ -890,7 +902,12 @@ def unit_tests(patch, states, neg=False, pics=None):
     n = COUNTS[1] + COUNTS[2]
     for i in range(n * 2):
         q.reset()
-        if note('creatures', walk(lambda k, r, w: piece(1 + i % PIECES, (i + (k & 1)) % n, 1 + i % 7, r, w), (i * 5) % 15, (i * 11) % 31, 15, 31, 2, i % 9)):
+        first, both = i % n < COUNTS[1], i % n >= COUNTS[1]
+
+        def draw(k, r, w):
+            p = (i + (k & 1)) % COUNTS[1] + (COUNTS[1] if both else 0)
+            return piece(1 + i % PIECES, p, 1 + i % 7, r, w) if first else piece(1, p, 1 + i % 7, r, w) or piece(2, p, 1 + i % 7, r, w + 2)
+        if note('creatures', walk(draw, (i * 5) % 15, (i * 11) % 29, 15, 31 if first else 29, 2, i % 9)):
             return c
     for i in range(1, 27):
         q.reset()
@@ -912,7 +929,7 @@ def unit_tests(patch, states, neg=False, pics=None):
             return c
     for i in range(16):
         q.reset()
-        why = player(i, 5, 3 * (i % 8)) or piece(1, i % n, 3, 3, 8) or piece(2, (i + 7) % n, 3, 3, 10) or raft(i % 6, 2 + i)
+        why = player(i, 5, 3 * (i % 8)) or piece(1, i % 16, 3, 3, 8) or piece(2, (i + 7) % 16, 3, 3, 10) or raft(i % 6, 2 + i)
         q.wait(i % 4)
         if i % 4 == 0:
             q.word(L('piece.rows'), d.om[L('piece.rows')] | d.om[L('piece.rows') + 1] << 8)

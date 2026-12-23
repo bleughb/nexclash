@@ -270,6 +270,7 @@ v_glide: db 1                   ; 0: whole steps, as in the original (an option 
 v_cov:  ds 3                    ; for three rows of cells: bits 0-2 = the cells that hide him
 v_msk:  ds 8
 v_debt: dw 0
+v_half: ds 4                    ; the first half of a creature: its place, pattern and palette
 PLY     EQU v_ent + 96          ; not-address: the player's record
 RAFT    EQU v_ent + 80          ; not-address: the raft's
         ASSERT low v_ent == 0
@@ -397,7 +398,7 @@ show:   ld (ix+E_DIRTY),0
         jr nz,.l
         ret
 
-; ---- a new place: IX = the record, D = line, E = column, C = pattern, B = palette offset << 4 ----------------------------------
+; ---- a new place (the caller frees v_busy when all is written): IX = the record, D = line, E = column, C = pattern, B = palette offset << 4 ----------------------------------
 place:  ld a,1
         ld (v_busy),a
         ld (ix+E_PAT),c
@@ -442,8 +443,6 @@ place:  ld a,1
         ld hl,(v_debt)
         add hl,D_PLACE
         ld (v_debt),hl
-        xor a
-        ld (v_busy),a
         ret
 
 ; L = 4 * the hook's number, DE as the game has it -> E = its constant for R
@@ -477,8 +476,10 @@ p_ply:  push ix
         ld a,(SITE_LOCAL_PLAYER_ROW)
         call eight
         ld d,a
-        call place
-        pop ix
+placed: call place
+placed2: pop ix
+        xor a
+        ld (v_busy),a
         ret
 eight:  add a,a
         add a,a
@@ -529,9 +530,26 @@ p_mon:  ld a,(SITE_LOCAL_PIECE_NUMBER)
         or l
         sub 8
         ld d,a
-        call place
+        ld a,(HW_CHARS + 1)     ; the creatures of the second font are two halves: they set off together, when the second is here
+        cp high SITE_LOCAL_FONT_TWO
+        jp nz,placed
+        ld a,ixl
+        or a                    ; 0: the first record
+        jr nz,.two
+        ld (v_half),de
+        ld (v_half + 2),bc
         pop ix
         ret
+.two:   push de
+        push bc
+        ld ix,v_ent
+        ld de,(v_half)
+        ld bc,(v_half + 2)
+        call place
+        pop bc
+        pop de
+        ld ix,v_ent + 16        ; not-address: the second record
+        jp placed
 
 ; the raft: DE = its string, one of two pictures
 p_raft: push ix
@@ -546,9 +564,7 @@ p_raft: push ix
         call eight
         ld e,a
         ld d,13*8               ; its row, fixed in the game's code
-        call place
-        pop ix
-        ret
+        jp placed
 
 ; the shaft (columns 14-17) goes one line up, the player with it
 p_lift: ld a,(PLY + E_ON)
