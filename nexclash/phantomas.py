@@ -25,7 +25,7 @@ SETUP_ORG = 0xD000                      # not-address: the loader stub's setup o
 TAIL = 0x5CC0                           # not-address: the tail's place
 HOOK_BANK = 12                          # pages 24 (the alt ROM image's source) and 25 (the hooks' page, at slot 0)
 ALT_PAGE, HPAGE = 24, 25                # not-address
-PIC_BANK = 13                           # the pictures' patterns, from page 26 on
+PIC_BANK, PIC_PAGES = 13, 8              # the pictures' patterns, pages 26 to 33
 ROM_KEPT = 0x400                        # not-address: ROM bytes kept in the hooks' page: the interrupt and the keyboard
 HEADS, RECS, SHADOW, TIMES = 0xE00, 0xF00, 0x1800, 0x1B00       # not-address: in that page
 VARS = 0x1C00                           # not-address
@@ -42,13 +42,13 @@ RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': 'docs/profiles/phant
 scenery_map = scenerypaint.ula_map
 
 # the original's times in T (contention included, mean of 24 beam places): (height, width) in cells: by x AND 7
-PLOT_T = {(1, 1): (3782, 5505, 5299, 5198, 4988, 4777, 4573, 4379), (1, 2): (4844, 8131, 7730, 7293, 7000, 6591, 6198, 5822),
-          (1, 3): (5929, 10763, 10160, 9532, 9034, 8453, 7864, 7358), (1, 4): (7012, 13349, 12598, 11779, 11106, 10300, 9474, 8756),
-          (1, 5): (8098, 15966, 15006, 14074, 13134, 12121, 11185, 10236), (2, 1): (6393, 9821, 9435, 9148, 8721, 8308, 7918, 7574),
-          (2, 2): (8514, 15081, 14279, 13452, 12789, 11982, 11198, 10429), (2, 3): (10682, 20312, 19123, 17888, 16890, 15679, 14514, 13454),
-          (2, 5): (14977, 30758, 28787, 26912, 25077, 23043, 21162, 19258), (3, 2): (12172, 22007, 20818, 19593, 18563, 17390, 16201, 15050),
-          (3, 3): (15438, 29878, 28057, 26261, 24743, 22940, 21184, 19559), (3, 5): (21886, 45545, 42579, 39769, 37011, 33957, 31138, 28261),
-          (5, 2): (19501, 35856, 33880, 31882, 30132, 28162, 26215, 24290), (6, 2): (23138, 42788, 40416, 38030, 35914, 33550, 31223, 28886)}
+PLOT_T = {(1, 1): (3782, 5505, 5299, 5198, 4988, 4777, 4573, 4379), (1, 2): (4844, 8131, 7730, 7293, 7000, 6591, 6198, 5822),  # not-address: clock ticks
+          (1, 3): (5929, 10763, 10160, 9532, 9034, 8453, 7864, 7358), (1, 4): (7012, 13349, 12598, 11779, 11106, 10300, 9474, 8756),  # not-address: clock ticks
+          (1, 5): (8098, 15966, 15006, 14074, 13134, 12121, 11185, 10236), (2, 1): (6393, 9821, 9435, 9148, 8721, 8308, 7918, 7574),  # not-address: clock ticks
+          (2, 2): (8514, 15081, 14279, 13452, 12789, 11982, 11198, 10429), (2, 3): (10682, 20312, 19123, 17888, 16890, 15679, 14514, 13454),  # not-address: clock ticks
+          (2, 5): (14977, 30758, 28787, 26912, 25077, 23043, 21162, 19258), (3, 2): (12172, 22007, 20818, 19593, 18563, 17390, 16201, 15050),  # not-address: clock ticks
+          (3, 3): (15438, 29878, 28057, 26261, 24743, 22940, 21184, 19559), (3, 5): (21886, 45545, 42579, 39769, 37011, 33957, 31138, 28261),  # not-address: clock ticks
+          (5, 2): (19501, 35856, 33880, 31882, 30132, 28162, 26215, 24290), (6, 2): (23138, 42788, 40416, 38030, 35914, 33550, 31223, 28886)}  # not-address: clock ticks
 ARROW_T = (1500,) * 8
 PLOT_OWN = 190                          # T a draw's hook spends outside its window
 
@@ -65,6 +65,7 @@ NOPS = tuple(S('local.plot.end_' + n) for n in ('draw', 'erase', 'fixed'))
 JOY = S('local.joystick.port')
 MAP = S('local.colour.map')
 INTERIORS = tuple(a + k for a in list(JP) + list(WIPES) + list(READS) for k in (1, 2))
+NOT_JUMPS = (S('local.not_a_jump.operand'), S('local.not_a_jump.text'))     # bytes that only look like jumps into a patched site
 CMP = list(range(24)) + [26, 27]        # every register, R included; not T and MEMPTR
 
 
@@ -109,7 +110,7 @@ def pictures(peek):
             for d in other:
                 for f in frames:
                     out[g + w * h * 8 * (f + 4 * d), h, w] = (0, True)
-    for name, n, h, w, colour in (('gfx.player', 18, 2, 2, PLAYER | WHITE), ('local.gfx.astronaut', 18, 2, 2, PLAYER | WHITE),
+    for name, n, h, w, colour in (('local.gfx.player', 18, 2, 2, PLAYER | WHITE), ('local.gfx.astronaut', 18, 2, 2, PLAYER | WHITE),
                                   ('local.gfx.helicopter', 1, 3, 5, CYAN), ('local.gfx.rotor', 5, 1, 4, CYAN), ('local.gfx.tail', 5, 2, 1, CYAN),
                                   ('local.gfx.rocket', 1, 6, 2, WHITE), ('local.gfx.rocket.air', 1, 5, 2, WHITE), ('local.gfx.flame', 4, 1, 2, WHITE),
                                   ('local.gfx.hand', 3, 2, 2, WHITE), ('local.gfx.ball', 3, 2, 2, WHITE), ('local.gfx.arrow', 1, 1, 2, WHITE)):
@@ -260,8 +261,9 @@ class Patch:
         hp[V_FRESH] = 1
         self.hpage = bytes(hp)
         self.extra_banks = {HOOK_BANK: self.page + self.hpage}
-        if len(pages) & 1:
-            pages.append(bytes(PAGE))
+        if len(pages) > PIC_PAGES:
+            raise ValueError('the pictures need %d pages' % len(pages))
+        pages += [bytes(PAGE)] * (PIC_PAGES - len(pages))       # as many in every variant: they are options of one build
         for k in range(0, len(pages), 2):
             self.extra_banks[PIC_BANK + k // 2] = pages[k] + pages[k + 1]
         return self
@@ -326,7 +328,7 @@ def build(z80, out, name, say=print):
 # the patched machine beside the original
 # ---------------------------------------------------------------------------------------------
 
-ATTR, ATTR_END = hwaddr.ATTR, hwaddr.ATTR_END + 1
+ATTR, ATTR_END, CELLS = hwaddr.ATTR, hwaddr.ATTR_END + 1, hwaddr.ATTR_SIZE
 WINDOW = [32 * r + c for r in range(1, 19) for c in range(1, 31)]
 STUB_SP = 0xFFF0                # not-address: the stack of the verifier's own machine for the setup run
 REGNAMES = 'A F B C D E H L IXh IXl IYh IYl SP SP2 I R xA xF xB xC xD xE xH xL PC T IFF IM'.split()
@@ -458,8 +460,8 @@ class Figures:
         self.cache = {}
         n = lambda *names: {S('local.' + q) for q in names}       # noqa: E731
         self.later = n('object.erase_back', 'rocket.back', 'flame.back', 'heli.back', 'rotor.back', 'tail.back', 'ball.back',
-                       'rider.back.1', 'rider.back.2')
-        self.still = n('still.1', 'still.2', 'still.3', 'still.4')
+                       'rider.back_right', 'rider.back_left')
+        self.still = n('still.earth', 'still.moon', 'still.heli', 'still.ground')
 
     def player(self, k):
         return bool(self.pics[k[2:]][0] & PLAYER)
@@ -509,7 +511,6 @@ class Figures:
 T_NAMES = {S(n): n for n in T.sites}
 STOPS = {S('local.pass.controls'): S('local.pass.on'), S('local.switch.colour'): S('local.switch.on'), S('local.item.colour'): S('local.item.on'),
          S('local.walls.flash'): S('local.walls.on')}
-TARGET = {S('local.map.copy'): 16500, S('local.cycle.entry'): 52000}
 
 
 class Pair:
@@ -533,7 +534,7 @@ class Pair:
 
     def shadow(self):
         """The shadow against the colours the original has in the window."""
-        s = self.m.own[SHADOW:SHADOW + 768]
+        s = self.m.own[SHADOW:SHADOW + CELLS]
         if self.m.own[V_FRESH] or s == self.last:
             return []
         bad = [i for i in WINDOW if s[i] != self.last[i]]
@@ -594,6 +595,7 @@ class Pair:
         fl = m.run(ram, R, stop, end)
         a, b, mo, mb = so.registers, m.sim.registers, bytearray(so.memory), m.mem
         ma = mo[:]
+        self.after = bytes(mo[RAM:])
         fl += ['register %s: original %02X, build %02X' % (REGNAMES[i], a[i], b[i]) for i in CMP if a[i] != b[i] and not (pc in READS and i == 13)]
         # memory: all but the colours (below), the patched bytes and what is left under the stack
         now = bytes(ma[ATTR:ATTR_END])
@@ -643,7 +645,7 @@ class Pair:
         c['T most ' + kind] = max(c['T most ' + kind], int(late))
         return fl
 
-    before = None
+    before = after = None
 
     def pixels(self, k, ram, mo):
         ch = set()
@@ -666,7 +668,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     from . import rzx
     ex, states = collections.defaultdict(list), collections.defaultdict(list)
     st = {'frame': 0, 'p': None, 'skip': {}}
-    c = collections.Counter()
+    c, came, inside = collections.Counter(), collections.Counter(), collections.Counter()
 
     def on_frame_end(sim):
         st['frame'] += 1
@@ -674,6 +676,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             progress(st['frame'], c)
 
     def on_pc(pc, sim):
+        if pc in INTERIORS:                             # the original's own instructions behind a site's first one
+            inside[pc] += 1
+            return
+        came[pc] += 1
         if st['skip'].get(pc):                          # inside a site that has been run to its end already
             st['skip'][pc] -= 1
             return
@@ -697,9 +703,254 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             if len(ex[k]) < 5:
                 ex[k].append((st['frame'], T_NAMES[pc], q[:200]))
 
-    n, err = rzx.trace(rzx_path, SITES, on_pc, stop=stop, on_frame_end=on_frame_end)
+    n, err = rzx.trace(rzx_path, SITES | set(INTERIORS), on_pc, stop=stop, on_frame_end=on_frame_end)
     c['frames'] = n
+    for a, k in sorted(inside.items()):
+        site = a - 1 if a - 1 in came else a - 2
+        if k > came[site]:
+            c['jumps into a patched site!'] += k - came[site]
+            ex['jumps'].append(('%04X' % a, k, T_NAMES.get(site), came[site]))
     if err:
         c['replay desynchronised!'] += 1
         ex['replay'].append((err[:80],))
     return c, ex, states
+
+
+# ---------------------------------------------------------------------------------------------
+# unit cases and negative controls
+# ---------------------------------------------------------------------------------------------
+
+STACK = 0x5F84                  # not-address: a place in the game's stack for a made-up call
+
+
+def _case(pair, base, pc, regs=None, mem=None, stack=(), fresh=0):
+    """A site entered from a state of the recording (fresh None: from where the last case ended) with these registers and bytes.
+    -> problems"""
+    ram, R = bytearray(base[1] if fresh is not None or pair.after is None else pair.after), list(base[0])
+    for a, v in (mem or {}).items():
+        ram[a - RAM] = v
+    for k, w in enumerate(stack or (S('local.main.loop'),)):
+        ram[STACK + 2 * k - RAM:STACK + 2 * k + 2 - RAM] = w.to_bytes(2, 'little')
+    R[12], R[24] = STACK, pc
+    for i, v in (regs or {}).items():
+        R[i] = v
+    m = pair.m
+    if pair.last is None or fresh is not None:
+        at = bytes(ram[ATTR - RAM:ATTR_END - RAM])
+        m.own[V_FRESH] = fresh or 0
+        m.own[SHADOW:SHADOW + CELLS] = at
+        m.colours = pair.last = at
+        pair.before = None
+    return pair.event(pc, bytes(ram), R)
+
+
+def _draw_at(peek, k, ret, colour=0x45, mode=0):
+    """(memory, stack) of a call of the figure plotter: k = x, y, graphic, height, width."""
+    a = S('local.plot.graphic')
+    mem = dict(zip(range(a, a + 6), (k[2] & 255, k[2] >> 8, k[0], k[1], k[3], k[4])))
+    mem.update({S('local.plot.colour'): colour, S('local.scene.wait'): 0x81})
+    return mem, (ret, S('local.main.loop'))
+
+
+def unit_tests(patch, states):
+    """What the recording does not reach: every picture at every shift, on and off; crowds of eight and one too many; the four speeds;
+    the small colour hooks, the shadow new and not; the emptied window over a crowd."""
+    import random
+    u = collections.Counter()
+
+    def ok(name, fl):
+        u['%s %s' % (name, 'ok' if not fl else 'FAIL!')] += 1
+        if fl:
+            u.setdefault('why ' + name + ': ' + '; '.join(fl)[:200], 1)
+    base = next((s for s in states.get(PLOT, [])), None)
+    if base is None:
+        return u
+    peek = lambda a: base[1][a - RAM]           # noqa: E731
+    if not patch.extra_banks:
+        patch.prepare(peek)
+    rnd = random.Random(1986)
+    pics = sorted((k, v) for k, v in pictures(peek).items() if v[1])
+    erase, draw, player = S('local.object.erase_back'), S('local.pass.on'), S('local.player.back')
+    arrow = S('local.gfx.arrow')
+    for key, (colour, _) in pics:
+        pair, fl = Pair(patch, peek), []
+        fl += _case(pair, base, S('local.pass.controls'))
+        for shift in range(8):
+            x, y = 8 * rnd.randrange(1, 31 - key[2]) + shift, rnd.randrange(8 * key[1] + 31, 168)
+            if key[0] == arrow:                 # its plotter knows whole cells only
+                x, y = x & 0xF8, 175 - (175 - y & 0xF8)
+            for ret in (draw, draw if shift & 1 else player if colour & PLAYER else erase):
+                if key[0] == arrow:
+                    fl += _case(pair, base, ARROW, {0: x, 2: y}, fresh=None)
+                else:
+                    mem, st = _draw_at(peek, (x, y) + key, ret)
+                    fl += _case(pair, base, PLOT, {0: 0}, mem, st, fresh=None)
+            if shift & 1 and key[0] != arrow and pair.m.sprites():
+                fl.append('sprites left after the picture was taken off')
+        fl += _case(pair, base, S('local.pass.controls'), fresh=None)
+        if pair.m.sprites():
+            fl.append('sprites left after a pass')
+        ok('every picture, on and off', fl)
+    objs = [k for k, v in pics if not v[0] and k[0] != arrow]
+    for n in range(24):
+        pair, fl, here = Pair(patch, peek), [], []
+        pair.m.nm.set_speed(n % 4)
+        speed = lambda q: [w for w in q if 'speed' not in w]        # noqa: E731
+        fl += speed(_case(pair, base, S('local.pass.controls')))
+        for _ in range(7):
+            key = rnd.choice(objs)
+            k = (rnd.randrange(8, 240 - 8 * key[2]), rnd.randrange(8 * key[1] + 31, 168)) + key
+            if k not in here:
+                here.append(k)
+                pair.m.nm.set_speed(n % 4)
+                fl += speed(_case(pair, base, PLOT, {0: 0}, *_draw_at(peek, k, draw), fresh=None))
+                if pair.m.nm.nr[7] & 3 != 0:
+                    fl.append('speed %d left' % (pair.m.nm.nr[7] & 3)) if n % 4 == 0 else None
+        k = (120, 100, S('local.gfx.player'), 2, 2)
+        fl += speed(_case(pair, base, PLOT, {0: 2}, *_draw_at(peek, k, player), fresh=None))
+        for k in rnd.sample(here, 3):                                   # three move
+            fl += speed(_case(pair, base, PLOT, {0: 1}, *_draw_at(peek, k, erase), fresh=None))
+            q = (min(k[0] + 2, 231),) + k[1:]
+            if q not in pair.f.on:
+                fl += speed(_case(pair, base, PLOT, {0: 0}, *_draw_at(peek, q, draw), fresh=None))
+        ok('a crowd of eight', fl)
+        for w in WIPES:
+            fl = _case(pair, base, w, {4: 0, 5: 8, 6: (0x40, 0x48, 0x50)[WIPES.index(w)], 7: 0x21}, fresh=None)
+            if w == WIPES[2] and pair.m.sprites():
+                fl.append('sprites left on the empty window')
+            ok('a third emptied under a crowd', speed(fl))
+    cell = {6: 0x59, 7: 0x45}                                           # not-address: a cell of the window
+    corner = {S('local.plot.x'): 2, S('local.plot.x') + 1: 3, S('local.plot.height'): 6, S('local.plot.graphic'): 0x43, S('local.plot.graphic') + 1: 0x48}
+    small = (('local.switch.colour', cell, {}, (0x1234, 0)), ('local.item.colour', {**cell, 0: 0x43}, {}, (0x1234, 0)),
+             ('local.fill.entry', {**cell, 0: 0x47, 2: 4, 3: 8}, {}, ()), ('local.sign.entry', {0: 0x43}, {}, ()),
+             ('local.cycle.entry', {}, {}, ()), ('local.map.copy', {}, {}, ()), ('local.walls.flash', {4: 0, 5: 32, 6: 0x5A, 7: 0x43}, {}, ()),
+             ('local.print.entry', {4: 0x7E, 5: 0xF4}, corner, ())) + tuple((n, {6: 0x59, 7: 0x45, 8: 0x59, 9: 0x45}, {}, ()) for n in (
+                 'local.read.left', 'local.read.right', 'local.read.middle', 'local.read.middle_only', 'local.read.left_even',
+                 'local.read.right_even', 'local.read.side'))
+    for name, regs, mem, st in small:
+        for fresh in (0, 1):
+            pair = Pair(patch, peek)
+            fl = _case(pair, base, S(name), regs, mem, st, fresh)
+            if name.startswith('local.read'):                           # the shadow, not the screen, is what counts
+                pair.m.own[SHADOW:SHADOW + CELLS] = bytes(CELLS)
+                ram = bytearray(base[1])
+                ram[ATTR - RAM:ATTR_END - RAM] = bytes(CELLS)
+                pair.m.colours = bytes([0x40]) * CELLS
+                pair.last = bytes(CELLS)
+                pair.after = bytes(ram)
+                fl += _case(pair, base, S(name), regs, mem, st, None)
+            ok(name[6:], fl)
+    inner = set(INTERIORS)                                              # no relative jump of the game into a patched site
+    end = 0xFF00                                                        # not-address: above the game's code
+    ok('no jump into a patched site', [
+        '%04X' % a for a in range(S('local.still.earth'), end)
+        if peek(a) in (0x10, 0x18, 0x20, 0x28, 0x30, 0x38) and (a + 2 + (peek(a + 1) ^ 128) - 128) & 0xFFFF in inner and a not in NOT_JUMPS])
+    if patch.sites[-1] != (JOY + 2, None, b'\x1F'):
+        ok('the joystick port', ['not patched'])
+    return u
+
+
+def _byte(sym, new, off=0, block='page'):
+    def f(patch):
+        prof = copy.deepcopy(patch.prof)
+        h = prof['hooks']
+        b = bytearray(bytes.fromhex(h[block]))
+        o = int(h['syms'][sym], 16) - (ROM_KEPT if block == 'page' else ROM_ORG) + off
+        b[o:o + len(new)] = new
+        h[block] = b.hex().upper()
+        return Patch(prof=prof, colours=patch.cmap, outline=patch.outline, solid=patch.solid)
+    return f
+
+
+def _thick(patch):
+    """A second ring round the outline."""
+    q = Patch(prof=patch.prof, colours=patch.cmap)
+    base = q.prepare
+
+    def prepare(peek):
+        global picture
+        real = picture
+        try:
+            def picture(*a, **k):
+                out = real(*a, **k)
+                out.update({p: BLACK for p in figoutline.outline(out)})
+                return out
+            base(peek)
+        finally:
+            picture = real
+        return q
+    q.prepare = prepare
+    return q
+
+
+NEGATIVES = {
+    'a figure taken off keeps its sprites': _byte('neg_hide', b'\xC9'),
+    'sprites changed with the beam on them': _byte('h_beam', b'\xC9'),
+    'an erased figure never waits for its draw': _byte('h_later', b'\xAF\x32\x29\x1C\xC9'),
+    'an emptied window keeps its sprites': _byte('neg_off', b'\xC9'),
+    'the colour boxes on the screen, not in the shadow': _byte('p_box.shad', b'\0\0'),
+    'the logic reads the screen\'s colours': _byte('e_rdhl', b'\0\0', 4, 'rom'),
+    'an outline two pixels thick': _thick,
+}
+
+
+def negative_patches(patch):
+    return [(n, f(patch)) for n, f in NEGATIVES.items()]
+
+
+# ---------------------------------------------------------------------------------------------
+# auto
+# ---------------------------------------------------------------------------------------------
+
+def _verify_rec(patch, r, quick, say, first):
+    c, ex, states = verify(patch, r, stop=quick, collect=2)
+    fails = {k: v for k, v in c.items() if k.endswith('!')}
+    fails.pop('upload into a shown pattern!', None) if not c['upload into a shown pattern!'] else None
+    if not c['draws on'] or not c['sprite sets compared']:
+        fails['no figure reached: nothing verified'] = 1
+    u = unit_tests(patch, states)
+    why = [k[4:] for k in u if k.startswith('why ')]
+    u = {k: v for k, v in u.items() if not k.startswith('why ')}
+    fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
+    if first:
+        from . import visiblecheck
+        visiblecheck.report(runchecks.RUN, 'the screen\'s colour cells changed by each draw of a figure, in the original and in the build',
+                            c['colour cells painted, original'], c['colour cells painted, build'], c['colour cells painted, original'])
+        outcome = {}
+        for nname, q in negative_patches(patch):
+            caught = [k for k in verify(q, r, stop=min(quick or 420, 420))[0] if k.endswith('!')]
+            outcome[nname] = bool(caught or [k for k in unit_tests(q, states) if k.endswith('FAIL!')])
+        clean = not fails
+        runchecks.negatives(runchecks.RUN, outcome if clean else {k: None for k in outcome},
+                            why='' if clean else 'the build itself fails its verify: the controls do not count')
+        missed = [k for k, v in outcome.items() if not v]
+        if missed:
+            fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
+        say('Negative  : %d of %d caught' % (len(outcome) - len(missed), len(outcome)))
+    say('Unit      : %s' % ', '.join('%s %d' % (k, v) for k, v in sorted(u.items())))
+    for w in why[:5]:
+        say('            %s' % w)
+    say('Verify    : %s  %d frames, %d draws and %d erases, %d passes, %d sprite sets compared, at most %d figures and %d sprites; '
+        'colour cells painted by draws: original %d, build %d; %d pictures proved on the original\'s screen -> %s' % (
+            os.path.basename(r), c['frames'], c['draws on'], c['draws off'], c['at local.main.loop'], c['sprite sets compared'], c['most figures'],
+            c['most sprites'], c['colour cells painted, original'], c['colour cells painted, build'], c['pictures proved on the original\'s screen'],
+            'IDENTICAL' if not fails else 'FAILED %s' % fails))
+    n = c['draws on'] + c['draws off']
+    if n:
+        say('            T a draw takes more than the original\'s without contention: mean %d, least %d, most %d' % (c['T draw'] // n, c['T least draw'], c['T most draw']))
+    for k, v in ex.items():
+        say('            %s: %s' % (k, str(v)[:220]))
+    return not fails
+
+
+def auto(a, z80, name, out, say):
+    say('Game      : %s' % name)
+    say('Engine    : phantomas (the XOR plotters run on; one switched list of figures shown as sprites over them, colours in a shadow)')
+    ok, patch = build(z80, out, name, say)
+    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex',
+            'toggles': dict(figoutline.toggle(name + '_nooutline.nex'), **seethrough.toggle(name + '_seethrough.nex'))}
+    json.dump(outs, open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
+    for i, r in enumerate(list(a.rzx or [])):
+        ok = _verify_rec(patch, r, getattr(a, 'quick', None), say, i == 0) and ok
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

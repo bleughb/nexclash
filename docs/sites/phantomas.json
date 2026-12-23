@@ -181,17 +181,17 @@
   },
   {
    "name": "local.item.colour",
-   "addr": "0xCE9F",
-   "bytes": "77e1c13abbce",
+   "addr": "0xCE9B",
+   "bytes": "e607c64077e1",
    "mask": "ffffffffffff",
-   "note": "a thing's next colour: LD (HL),A / POP HL / POP BC; patched: JP e_item"
+   "note": "a thing's next colour: AND 7 / ADD A,0x40 / LD (HL),A / POP HL; patched: JP e_item"
   },
   {
    "name": "local.item.on",
-   "addr": "0xCEA2",
-   "bytes": "3abbce3c32bbce",
-   "mask": "ffffffffffffff",
-   "note": "where the hook goes on"
+   "addr": "0xCEA1",
+   "bytes": "c13abbce3c32bbce",
+   "mask": "ffffffffffffffff",
+   "note": "where the hook goes on; the two jumps past the colour end here as well"
   },
   {
    "name": "local.fill.entry",
@@ -230,17 +230,17 @@
   },
   {
    "name": "local.walls.flash",
-   "addr": "0xFCA4",
-   "bytes": "064078e5c5060677",
+   "addr": "0xFCA2",
+   "bytes": "ed52064078e5c506",
    "mask": "ffffffffffffffff",
-   "note": "the piece of wall that flashes: LD B,0x40 / LD A,B; patched: JP e_walls"
+   "note": "the piece of wall that flashes: SBC HL,DE / LD B,0x40, before its loop; patched: JP e_walls"
   },
   {
    "name": "local.walls.on",
-   "addr": "0xFCA7",
-   "bytes": "e5c506067723",
+   "addr": "0xFCA6",
+   "bytes": "78e5c5060677",
    "mask": "ffffffffffff",
-   "note": "where the hook goes on"
+   "note": "where the hook goes on: the head of the loop, LD A,B"
   },
   {
    "name": "local.print.entry",
@@ -320,42 +320,42 @@
    "note": "behind the ball's and the hand's"
   },
   {
-   "name": "local.rider.back.1",
+   "name": "local.rider.back_right",
    "addr": "0xBCFA",
    "bytes": "3adbbd3c3c",
    "mask": "ffffffffff",
    "note": "behind the CALL that takes the player off in the scene of the rolling ground, one way"
   },
   {
-   "name": "local.rider.back.2",
+   "name": "local.rider.back_left",
    "addr": "0xBD07",
    "bytes": "3adbbd3d3d",
    "mask": "ffffffffff",
    "note": "the other way"
   },
   {
-   "name": "local.still.1",
+   "name": "local.still.earth",
    "addr": "0x6E6D",
    "bytes": "3e0132236f",
    "mask": "ffffffffff",
    "note": "the player taken off for a scene without him: the rocket's start; he goes at once"
   },
   {
-   "name": "local.still.2",
+   "name": "local.still.moon",
    "addr": "0x6EEF",
    "bytes": "cd3e713e01",
    "mask": "ffffffffff",
    "note": "the same, the start from the moon"
   },
   {
-   "name": "local.still.3",
+   "name": "local.still.heli",
    "addr": "0xBC0F",
    "bytes": "3e01dd21f7",
    "mask": "ffffffffff",
    "note": "the same, into the helicopter"
   },
   {
-   "name": "local.still.4",
+   "name": "local.still.ground",
    "addr": "0xBCBC",
    "bytes": "af32debd21",
    "mask": "ffffffffff",
@@ -376,7 +376,7 @@
    "note": "builds the room 0x5B04"
   },
   {
-   "name": "gfx.player",
+   "name": "local.gfx.player",
    "addr": "0xABB8",
    "kind": "data",
    "bytes": "0000033f7f3f1e2000f0f0fce0f00cdc",
@@ -572,6 +572,18 @@
    "kind": "value",
    "value": "0xCD8B",
    "note": "the player's x, y"
+  },
+  {
+   "name": "local.not_a_jump.operand",
+   "kind": "value",
+   "value": "0xAE5C",
+   "note": "the operand of LD (0x6F28),A"
+  },
+  {
+   "name": "local.not_a_jump.text",
+   "kind": "value",
+   "value": "0xB7F5",
+   "note": "a letter of a text"
   },
   {
    "name": "local.scene.wait",

@@ -186,13 +186,13 @@ x_fill: PAGE_OUT
         jp SITE_LOCAL_FILL_ON
 
 e_walls:
+        sbc hl,de
         PAGE_IN
         jp p_walls
 x_walls:
         PAGE_OUT
         ld b,0x40
-        ld a,b
-        jp SITE_LOCAL_WALLS_ON
+        jp SITE_LOCAL_WALLS_ON          ; the head of its loop
 
 ; the door sign's four cells: A
 e_sign: ld hl,SITE_LOCAL_SIGN_CELLS
@@ -222,7 +222,9 @@ e_switch:
         jp SITE_LOCAL_SWITCH_ON
 
 ; a thing on the wall: its next colour
-e_item: ld (hl),a
+e_item: and 7
+        add a,0x40
+        ld (hl),a
         PAGE_IN
         res 6,h
         ld (hl),a
@@ -231,7 +233,6 @@ e_item: ld (hl),a
         RSTEP D_ITEM
         pop af
         pop hl
-        pop bc
         jp SITE_LOCAL_ITEM_ON
 
 ; the logic's reads of the colours
@@ -456,8 +457,8 @@ h_later:
         ret
 later:  dw SITE_LOCAL_PLAYER_BACK, SITE_LOCAL_OBJECT_ERASE_BACK, SITE_LOCAL_ROCKET_BACK, SITE_LOCAL_FLAME_BACK
         dw SITE_LOCAL_HELI_BACK, SITE_LOCAL_ROTOR_BACK, SITE_LOCAL_TAIL_BACK, SITE_LOCAL_BALL_BACK
-        dw SITE_LOCAL_RIDER_BACK_1, SITE_LOCAL_RIDER_BACK_2, 0
-never:  dw SITE_LOCAL_STILL_1, SITE_LOCAL_STILL_2, SITE_LOCAL_STILL_3, SITE_LOCAL_STILL_4, 0
+        dw SITE_LOCAL_RIDER_BACK_RIGHT, SITE_LOCAL_RIDER_BACK_LEFT, 0
+never:  dw SITE_LOCAL_STILL_EARTH, SITE_LOCAL_STILL_MOON, SITE_LOCAL_STILL_HELI, SITE_LOCAL_STILL_GROUND, 0
 
 ; ---- the picture's record: V_REC, V_NUM, V_TGT
 h_find: ld a,(V_KEY + 2)
@@ -1011,7 +1012,7 @@ p_attr: ld (V_SP),sp
         or a
         ld hl,HW_ATTR
         ld de,SHADOW
-        ld bc,0x300
+        ld bc,HW_ATTR_SIZE
         jr nz,.all
         ld hl,HW_ATTR + 19 * 32
         ld de,SHADOW + 19 * 32
@@ -1027,7 +1028,7 @@ h_copy: ld (V_TGT),hl
         push af
         ld hl,SHADOW
         ld de,SITE_LOCAL_COLOUR_MAP
-        ld bc,0x300
+        ld bc,HW_ATTR_SIZE
         ldir
         ld h,(HW_ATTR_END >> 8) + 1     ; as behind the original's LDIR
         push af

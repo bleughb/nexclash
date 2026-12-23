@@ -22,6 +22,11 @@
    "game": "games/lode_runner.md",
    "text": "A game may call inside a routine: the gold's XOR enters 0x984A, not 0x983E; the tile model in verify found it at the first gold.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/phantomas.md",
+   "text": "Two JP patches lay over the target of a jump (0xFCC6 to 0xFCA6, 0xCE46 and 0xCE8A to 0xCEA1). A comparison site by site stayed equal for 41,000 frames; the emulator showed a player falling through a floor. Run `loopcheck hookspan` right after the first build.",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",
