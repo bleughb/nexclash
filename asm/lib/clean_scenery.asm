@@ -14,6 +14,8 @@
 ;   CS_MAP    the game's tile map: one byte a cell, 32 cells a row, row 0 = screen lines 0-7
 ;   CS_ROOMS  the page's tables (cleanscenery.pack), as many words as there are rooms
 ; and stores the address of the shape words at CS_SHP (cleanscenery.pack gives it).
+; NextRegs 0x43 and 0x69 are written whole: the engine must use the first ULA and sprite palettes, no ULANext and the normal
+; screen (not the shadow screen of port 0x7FFD, not a Timex mode) while the option runs; else keep those bits here first.
 ; Start-up: lib/clean_scenery_setup.asm. The caller has saved the registers and set 28 MHz. AF, BC, DE, HL lost; no IX, IY, alternate registers, DI or EI.
 CS_CUR  EQU CS_ORG + 4                          ; the list of the room on show, 0 = none
 CS_SHP  EQU CS_ORG + 6                          ; the shape words

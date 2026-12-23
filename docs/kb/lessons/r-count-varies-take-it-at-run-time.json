@@ -1,0 +1,28 @@
+{
+ "id": "lesson.r-count-varies-take-it-at-run-time",
+ "kind": "method",
+ "claim": "When a hook runs the game's own routine and its fetch count varies with the state, read R just before and just after that CALL and add the difference to the constant for R, instead of a table by position.",
+ "limit": "Interrupts off inside the hook; the routine must take the same path as in the original.",
+ "evidence": [
+  {
+   "game": "games/bounder.md",
+   "text": "The view copy's fetch count has two values (by the scroll). R read before and after the CALL, the difference passed to hlib_r_set: R equal at all 13,640 copies of the recording.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "card": "patch.preserve-r",
+ "words": [
+  "R register",
+  "fetch count",
+  "random",
+  "copy",
+  "run time"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1"
+ ]
+}
