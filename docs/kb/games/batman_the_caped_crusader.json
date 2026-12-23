@@ -64,7 +64,7 @@
  "coverage_gaps": 0,
  "plain": {
   "file": "batman_the_caped_crusader.nex",
-  "tail": "tail at 0x5C00 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (99 bytes the game reads there, first 0x5B00)",
+  "tail": "the survey's own build put its tail at 0x5C00 (untouched in the 15,000 frames it ran; WRONG over the whole recording: scenery colours, read from frame 35,598 on); the engine's plain build has it in the alternate ROM; 0x5B00-0x5BFF kept (99 bytes the game reads there, first 0x5B00)",
   "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
  },
  "outcome": "analysed",
