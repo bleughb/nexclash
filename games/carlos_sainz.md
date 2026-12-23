@@ -1,7 +1,7 @@
 # Carlos Sainz - Campeonato del Mundo de Rallies (48K, top-down rally driving over a scrolling isometric map)
 
 ## Next session
-Stage: A1 (design) closes with this check; B1 (the build) is open. Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256 1b87368c42b9, 16006 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
+Stage: B1 (the build). Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256 1b87368c42b9, 16006 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
 
 ## Snapshot and start (0b)
 48K; PC 65021 (0xFDFD); IM 2, DI, I = 0xFE; up to 26 bytes below the interrupted SP; border 0. Plain: carlos_sainz.nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -11,7 +11,7 @@ Stage: A1 (design) closes with this check; B1 (the build) is open. Inputs: carlo
 - Moving figures: yes (preview.png: the car over a scrolling road map in the left window). GATE: CHECK - 1 CALL site to a screen writer never reached (open call below; attribute-only). Clash NONE (0.1% of frames): no-clash route, any gain is smoothness.
 - Snapshot code: one executed byte differs from the tape's own snapshot, 0xAB42 (the BIT n operand that 0xAB3E writes each time): a variable, not a patch.
 - Gameplay reached: yes (stage driving in the recording and from the start keys).
-- Open call 53314 -> 43072 (0xD042 -> 0xA840): none. attribute-only: draws no pixels; no machine search reached it. Disposition: not yet (stage B1)
+- Open call 53314 -> 43072 (0xD042 -> 0xA840): none. attribute-only: draws no pixels; no machine search reached it. Disposition: fallback: runs unchanged; it only writes attributes (0xA87E LD (HL),7) and the build moves no screen write but the road window's copy
 - Machine-played calls: 1 (recording: aim.rzx, played_by machine; listed in survey/open_calls.json; a person's recording upgrades them)
 - Decision: suitable
 
@@ -23,46 +23,63 @@ Stage: A1 (design) closes with this check; B1 (the build) is open. Inputs: carlo
 - observed (A1): the car is drawn by 0x90ED through 0x9134 -> 0xAB4A; keys are read by 0xAB2A from the table 0xAB0A fills (keyboard and port 31); no frame wait in the loop.
 
 ## Patch plan (STANDARD 4-5)
-- Roles (read at A1): the drive loop is 0x84B6-0x855A, one pass a view, no frame wait. It reads 7 keys (0xAB0A, 0xAB2A), then logic, then draws into the back buffer 0xAF40 (27 bytes x 144 lines): 0x9010 moves the camera (0x8252 x, 0x8254 y) and draws the 16 x 16 road tiles (0xAB47, JP 0xAB6E: 177,000 T, or 324,000 T when x is odd and the whole buffer is moved half a byte); 0x8FAC the car's shadow; 0x90ED the car; 0x940E up to 12 objects (22-byte records at 0x96E7); 0x8544 CALL 0xAB4D copies the window, 24 bytes x 128 lines, to the screen (63,000 T, seen being drawn). A pass is 7 to 9 frames.
-- Every figure goes through one masked cell plotter, 0xAB4A (JP 0xAC5E): (0x6148) = graphic, (0x6146) = x from the camera in units of 4 pixels, (0x6144) = y from the camera in lines. Two sites: 0x9134 (shadow, then car; sprite number at 0x8251) and 0x9465 (objects, IX = record, IX+8 = sprite number).
-- Sprite table 0xECE2, 2 bytes a sprite (bit 0 of the pointer = turned left/right in place by 0xC0B5); graphic: height, bytes a row, then rows of picture bytes and mask bytes. 0-6 car (7 views, turned for 12 directions, largest 64 x 30), 7-13 car shadow, 14 15 bird, 16 bird shadow, 17-19 smoke, 20-24 people on the road, 25 a banner 80 x 60. Picture bit 1 = the stage's ink (light), 0 with mask 0 = black. Trees and signs are road tiles, always under the car.
+- Route (changed at B1, 2026-12-23; the A1 design had the car, people and bird as sprites, and the smooth road as an option): no sprites. The road window has one ink on black in every cell, figures included (clash in 0.1% of frames, none in the window), so a sprite would only recolour the car, which would jump as before. What the original lacks is movement: one view every 5 to 14 frames, up to 36 pixels sideways and 21 lines up or down at once. The default build shows a new view every frame between the game's own views, display only.
+- The drive loop is 0x84B6-0x855A, one pass a view, no frame wait: keys (0xAB0A, 0xAB2A), logic, 0x9010 camera and 16 x 16 road tiles into the back buffer 0xAF40 (27 bytes x 144 lines), 0x8FAC the shadow, 0x90ED the car, 0x940E up to 12 objects (22-byte records at 0x96E7), 0x8544 CALL 0xAB4D copies 24 bytes x 128 lines to the screen. The clock on the panel counts passes, so a pass must keep its time.
 - Routine 0xAC5E: figure plotter. Evidence: 0xADCE LD (HL),A
 - Routine 0xAB6E: back buffer writer. Evidence: 0xAC0E LDI
 - Routine 0xADDF: screen copier. Evidence: 0xADF3 LDI
 - Routine 0xC02F: character printer. Evidence: 0xC068 LD (HL),A
 - Routine 0xA840: attribute writer. Evidence: 0xA87E LD (HL),7
 - Routine 0xA886: rectangle filler. Evidence: 0xA888 LD (HL),0
-- Design, step 1 (the default build): the car, the people and the bird become sprites. Their graphics (sprites 0-6, 14, 15, 20-24) are blanked in the file, picture bytes 0 and mask bytes 255, so 0xAC5E and the turning routine 0xC0B5 do the same work in the same time and leave the road clean; the pictures from the user's file become at most 54 fixed 16 x 16 patterns (car 46, people 5, bird 3), turned with the sprite's own mirror bit.
-- Hook e_car at 0x9134 (JP 0xAB4A): with sprite number 0-6 keeps number, turn and place; 7-13 (shadow) passes through. Hook e_obj at 0x9465 (CALL 0xAB4A, interrupts off there): the same for numbers 14, 15, 20-24, others pass. Place on screen: x = 8 + 4 * ((0x6146) - camera part taken in 0xAC7B), y = 8 + (0x6144) - (0xAE4F); clip window x 8-199, y 8-135.
-- Hook e_show at 0x8544 and 0x9230 (CALL 0xAB4D): waits until the beam has left the window, runs the copy at 28 MHz (about 35 lines) and writes the sprites' attributes in the same border, then waits until the original's 63,000 T have passed. Road and car change together and the visible top-to-bottom redraw goes.
-- Design, step 2 (smooth road, an NXC option, off until its pace is proved): 0x851A-0x8543 runs at 28 MHz in a pace window; the freed 4 to 6 frames show in-between views, drawn with the game's own 0xAB47 from the old camera to the new one, sprites placed in between; the last view is the game's own at the original's time. Game logic still runs once a pass. Off over a restart, a crash turn or a camera step above 16 units.
-- Chosen: patch.pace-limiter (hook.faster_than_original true: 0xADF3 LDI, the copy's 128 x 24 bytes run at 28 MHz in e_show). patch.preserve-r (exec.game_reads_r true: 0x8C67 LD A,R). For step 2 only: patch.inbetween-views (same predicate). Rejected: optimise.pattern-cache (54 fixed patterns, under 64); patch.xor-overlay-keep-ula (masked plot: 0xADC8 AND (IY+0)); patch.substep-updates (it changes how the game steps: the option above keeps the game's own steps).
-- Blitter evaluation: not used in step 1 because the one large copy (24 bytes x 128 lines with 3 skipped and a screen address table, 0xADE8 LD E,(IX+0)) fits the border on the CPU at 28 MHz; step 2 measures a DDMA line copy again (docs/DDMA.md), with the CPU copy as fallback.
 - See-through effect: no: the plotter clears under the figure first (0xADC8 AND (IY+0)), bodies are solid.
-- Default 1: every figure a sprite from both plotter sites: car, people, bird. Kept on the ULA: both shadows, smoke (effects), the banner.
-- Default 2: the road, HUD, text and panels stay on the ULA.
-- Default 3: depth: as drawn: car over road and shadow, then objects over the car in record order (bird first, people last). Smoke, which stays on the ULA, shows behind the car; it starts behind the car's tail.
-- Default 4: colour: one fixed colour per figure type, chosen once: car (the player) dark white, people bright yellow, bird bright white; the figures' own black lines stay black. The original draws all of them in the stage's one ink.
-- Default 5: sprites off outside the drive loop: e_off at 0xAAE5 (the wait for a key after a stage ends, also the pause at 0x857E and the messages at 0x948F and 0x8DF0) and at 0x84AA before a stage's panel is drawn.
-- Player colour: dark white (the default), other choices shown in the picture sheet.
 - Player figure: frame 9224, 116,42-176,63: the car, sprite 0-6 from 0x9134, the only figure the driving keys turn
-- Figure outline: shape: black, 1 pixel, up/down/left/right only: the car's, people's and bird's graphics have their own black edge (picture 0, mask 0); B1 adds black only where a light pixel touches the outside, never a second ring.
-- Figure holes: the gaps between arms and legs of the people have mask 255 and stay open; the car has none.
-- Paint names: car, people, bird.
-- Scenery hook: an empty stub in e_show before the copy (back buffer complete, camera known), for painted road tiles later.
-- Controls: kept: the controls menu redefines every key and reads the Kempston port with the keys (0xAB1A IN A,(31) into the key table's ninth row).
-- Pace start: 1 then 1 then SPACE then SPACE then SPACE
-- Pace keys: Q
-- Pace pass: 0xAB2A
-- Pace: 0xAB2A runs exactly 7 times a pass (742 calls for 105 passes in 900 frames), so it is even enough for the meter where 0xAB4D is too rare; target 1.00, floor 0.96. Step 1 adds only the wait for the border: up to one frame in 7 to 9, so e_show must take it back from its own window (63,000 T original, about 8,000 T at 28 MHz); what is still short goes into patch.pace-limiter's debt.
 - Design asks: effects, outlines, colour none, unconvertible
 - Effects in this game: smoke and both shadows stay as the original, on the ULA.
-- Open call 0xD042 -> 0xA840: attributes only, no figure; B1 states it runs unchanged.
-- Risk: slots 2-7 are all used by the game and its handler, slots 0 and 1 are not touched by the handler: the hook page goes there, with a check that no ROM routine runs in the drive loop; the sound handler (0xC0F2) has delay loops and must stay at 3.5 MHz; step 2 is the large part of the work.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Hook 0xFDFD (the IM 2 entry): the game's handler first, at the game's speed (sound, delay loops); then, at 28 MHz, the view drawn a frame ago to the screen, off the beam, and the next view drawn: 13 x 9 tiles by POP / LD (nn),HL, the figures through pictures shifted 0-7 pixels beforehand, the copy with BSLA for the last 0-7 pixels.
+- Hook 0x851A (the road call): the road drawer's time is known (2 lengths), so timing it gives this machine's 28 MHz factor at every pass. Hook 0xAB4A (every figure): picture, turn and place noted. Hook 0x8544 (the copy): map window, camera and figures handed to the interrupt; then the wait for the original's time. The game still draws its own back buffer.
+- Between view A and view B (M frames, normally the length of the pass) the camera and every figure move in M equal steps to the nearest pixel; the shadow and the car relative to the view, objects in the world, matched by record. Poses are A's in the first half, B's in the second. Step M is the game's own view exactly. No way between: a step of 64 pixels or more.
+- The last view of a pass comes 4 frames after the original's: the next pass is worked out in that time.
+- Hooks 0xCBE1 (message boxes), 0xCD77 and 0xCD85 (after a stage): the last view shown whole, the engine off, the game's speed back.
+- Writers of the road window in play, whole recording (749,610 frames, 84 stages, 90,864 passes): the copy 0xADF3-0xAE21, and 0xA832 / 0xA836 once a stage (the window's colours). Before play and after it: 0xC068 (text), 0xA888 (clear), 0xA806 (panel picture), 0xCB63 (box).
+- Chosen: patch.inbetween-views (hook.faster_than_original true: 0xADF3 LDI), patch.pace-limiter (the same), patch.preserve-r (exec.game_reads_r true: 0x8C67 LD A,R). Rejected: optimise.pattern-cache, patch.xor-overlay-keep-ula (no sprites: the masked plot 0xADC8 AND (IY+0) stays), patch.substep-updates (it changes how the game steps).
+- Default 1: not covered: no clash, so no figure becomes a sprite; all are drawn again into the view by the engine.
+- Default 2: the road, HUD, text and panels stay on the ULA, in the game's colours.
+- Default 3: not covered: no sprites; the figures keep the game's order: shadow, car, objects.
+- Default 4: not covered: no sprites; every figure keeps the stage's one ink and its own black lines.
+- Default 5: not covered: no sprite is shown, so none is taken off. The road window stays as the original leaves it at a pause, a box and the end of a stage.
+- Hide: none, the build shows no sprite: the figures are part of the picture in the road window, which stays until the game itself draws over it.
+- Player colour: not changed: the car is drawn in the stage's ink as in the original.
+- Figure outline: none: no sprites; the pictures have their own black edge.
+- Paint: `NO_SPRITES` with `scenery_map` = the ULA colour cells.
+- Clean scenery: not: the road window has one ink on black in every cell, there are no colour squares to remove.
+- Smooth redesign: possible: the view is already drawn from the map at any pixel by code of its own; a coloured road would need Layer 2 and a tile sheet.
+- How it scrolls: the whole window is redrawn at a new camera each pass, steps of 4 pixels sideways and 1 line up or down, 4 to 10 views a second (0xAB6E). The build moves it 1 pixel at a time, 50 a second.
+- Map: 0x9A29 fetches 2 x 2 blocks of 12 x 8 tiles into 0xA229 (24 x 16 tile numbers) when the camera crosses a block; block numbers at 0x7B73, block list 0x9B3B; tile pictures 0x61A8 (32 bytes each, made at the start of a stage by 0xA762 / 0xA764). Nothing reads the picture back: 0x935D reads the ground under the wheels from the tile numbers.
+- Pages: 24 code and state (slot 1), 26-27 tile columns, 28 buffer and view states, 40-55 figure pictures (made at start-up from the game's own memory); slots 4-7 change only inside the interrupt.
+- Sound hangs on the interrupt (0xA8C6), timing on the drive loop's own work: no game wait.
+- Controls: kept: the controls menu redefines every key and reads the Kempston port with the keys (0xAB1A IN A,(31)).
+- Pace start: 40-44:1; 75-79:1; 110-114:SPACE; 145-149:SPACE; 180-184:SPACE
+- Pace keys: Q
+- Pace pass: 0x935D
+- Pace note: the keys begin at frame 40 because the build makes its figure pictures first (0.45 s).
+- Open call 0xD042 -> 0xA840: attributes only, no figure; runs unchanged.
+- Blitter evaluation: CPU: the copy is 3,072 bytes a frame in rows of 24, each byte shifted on the way, which no DMA does; the tiles are 117 blocks of 32 bytes, below the crossover.
+
+## Pacing measurement
+- Original, lines of 224 T, half of the 48K's contention counted: road 819 (camera x even) or 1,475 (odd), copy 295; the rest of a pass is timed at 28 MHz and multiplied by the factor the road gives. A new map window adds about 1,050.
+- JNext, 1,500 updates with random driving: 1.9% faster than the original over the run, quiet third 0.2% faster, busy third 3.8% faster. Simulator (no contention in its original): 0.98.
+- New pictures: 743 in 799 frames against 208 in 785 for the original (which shows many of its copies half done).
+
+## Results
+- Verify, 20,000 frames: every hook equal in registers (R included), interrupts, memory and ports; 12,050 views equal pixel by pixel to the original's drawing rules, every pass's last view equal to the original's own back buffer.
+- Made-up cases: 1,500 views (map edges, jumps, 14 figures partly outside), 68 copies begun at every part of the frame (none torn), 12 stops at a box or a stage's end.
+- Not covered: a message box during a stage (0x8B69, 0x8DF6, 0x9495) is not in the recording, only in the made-up stops.
 
 ## Lessons
-- [none: intake only, the printed steps ran as written] failed: none
+- [local: the A1 design took the sprite route by habit though its own survey said no clash] failed: the design made sprites the default and the smooth road an option; a picture of both beside the original showed at once that sprites change nothing the player misses.
+- [local: found by the JNext meter, the simulator starts at the game itself] failed: 0.5 to 2.6 s of set-up before the game made the emulator's start keys fall into nothing: 0 updates measured; run set-up at 28 MHz and start the keys later.
+- [local: the approach fits any game that redraws its whole view from a map] worked: views drawn in the interrupt from a copy of the pass's state, the game's own pass at 28 MHz beside it: a new view every frame without a second copy of the game.
 - [local: a design idea not yet proved by a build, so no shared card is changed here] worked: reading the drive loop's CALL list once gave every draw step, its order and its share of the pass
 
 ## Friction

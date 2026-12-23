@@ -19,9 +19,9 @@ ROM_PAGE EQU 25
 COL_PAGE EQU 26                 ; 26, 27: the tile columns' code, slots 6 and 7
 BUF_PAGE EQU 28                 ; the view buffer and the three view states, slot 5 (slot 0 while h_commit fills one)
 GFX_PAGE EQU 40                 ; 40-55: the figure pictures, page = GFX_PAGE + 8 * turned + pixel shift, slot 4 (made by setup)
-GFX_WIN EQU 0x8000              ; not-address: slot 4
-BUF     EQU 0xA000              ; not-address: slot 5
-COLS    EQU 0xC000              ; not-address: slots 6 and 7
+GFX_WIN EQU 0x8000              ; not-address: the slot 4 window
+BUF     EQU 0xA000              ; not-address: the slot 5 window
+COLS    EQU 0xC000              ; not-address: the window of slots 6 and 7
 SHOWN   EQU HW_SCREEN + 0x39    ; the end (+ 1) of the window's first row: pixel row 8, column 25
 ROWB    EQU 32                  ; bytes a buffer row
 BROWS   EQU 144                 ; not-address: buffer rows (9 tiles)

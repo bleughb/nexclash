@@ -123,7 +123,7 @@ def pictures(get):
     out = []
     for k in range(NPIC):
         p = _w(get, TABLE + 2 * k)
-        held, p = p & 1, p & 0xFFFE                 # not-address: a mask
+        held, p = p & 1, p & 0xFFFE                 # not-address: a bit mask
         h, n = get(p), get(p + 1) // 2
         rows = [[get(p + 2 + r * 2 * n + i) for i in range(2 * n)] for r in range(h)]
         turned = [[mirror(b) for b in reversed(r[:n])] + [mirror(b) for b in reversed(r[n:])] for r in rows]
@@ -526,7 +526,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                                _s16(_w(h.get, PLOT_Y)) + _w(h.get, WIN_Y)))
             was = st.v('v_active')
             if name == 'local.loop.copy' and was:
-                st.put('v_budget', 28672, 2)        # the replay keeps the time: no wait here
+                st.put('v_budget', 28672, 2)        # not-address: lines of time given; the replay keeps the time: no wait here
             st.at = 0 if name == 'local.isr.jump' else h.R[25] // T_LINE % NLINES
             ready = st.v('v_ready')
             fl, p = event(patch, pc, h.get, R, st)
@@ -674,7 +674,7 @@ def view_cases(patch, states, n=160, seed=1, trace=None):
                     fx, fy, key = prev[2] + rnd.randint(-48, 48), prev[3] + rnd.randint(-30, 30), prev[0]
                 else:
                     fx, fy, key = x + rnd.randint(-90, 210), y + rnd.randint(-50, 150), k if k < 2 else 20 + rnd.randint(0, 99)
-                v.figs.append((key, rnd.randint(0, 2 * NPIC - 1), fx & 0xFFFC, fy))     # not-address: a mask
+                v.figs.append((key, rnd.randint(0, 2 * NPIC - 1), fx & 0xFFFC, fy))     # not-address: a bit mask
             seen, figs = set(), []
             for f in v.figs:
                 if f[0] not in seen:
@@ -881,6 +881,12 @@ def play_case(patch, z80, frames=1100, start='1 then 1 then SPACE then SPACE the
     return c
 
 
+def unit_tests(patch, states, z80=None):
+    """The cases the recording does not reach; with the snapshot, the whole build played too."""
+    c = view_cases(patch, states) + beam_cases(patch, states) + stop_cases(patch, states)
+    return c + play_case(patch, z80) if z80 else c
+
+
 def _screen(m, R):
     return bytes(m[row_addr(y) + i] for y in range(VIEW_H) for i in range(24))
 
@@ -942,7 +948,7 @@ def auto(a, z80, name, out, say):
     for r in list(a.rzx or []):
         quick = max(a.quick, MIN_FRAMES) if getattr(a, 'quick', None) else None
         c, ex, states = verify(patch, r, stop=quick, collect=3)
-        u = view_cases(patch, states) + beam_cases(patch, states) + stop_cases(patch, states) + play_case(patch, z80)
+        u = unit_tests(patch, states, z80)
         off = verify(made['_original.nex'], r, stop=MIN_FRAMES)[0]
         fails = {k: v for k, v in list(c.items()) + list(u.items()) if k.endswith('!')}
         fails.update({ON_TOGGLE + ' off: ' + k: v for k, v in off.items() if k.endswith('!')})
