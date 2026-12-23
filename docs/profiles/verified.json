@@ -8724,6 +8724,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "through_the_trap_door",
@@ -8737,7 +8738,8 @@
       "sprites_nooutline": "78165bbf8d7988a90f0e21cf6c588105",
       "sprites_blueplayer": "78cd3739bb963543b0fa7c125cd23ca4"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },

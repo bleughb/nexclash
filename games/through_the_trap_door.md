@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.restore-speed`
 
 ## Next session
-Stage: B1 passed; B2 is open. Inputs: the recording's own start state (through_the_trap_door.z80, MD5 631e6546eb65366b2f2e514d1982732e, cut from the recording), a person's recording (MD5 33240064eb8bdfb332b9f3554dfd347c, 99,729 frames, all four levels and the ending, read whole at A1), the file to process: Through the Trap Door (1987)(Piranha).z80 (MD5 da98f4e6f9b1c48aff52187f1a10d966: the same moment, saved as the ROM's interrupt routine began). Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: B2 passed (beta). B3 waits for the owner's look. Inputs: the recording's own start state (through_the_trap_door.z80, MD5 631e6546eb65366b2f2e514d1982732e, cut from the recording), a person's recording (MD5 33240064eb8bdfb332b9f3554dfd347c, 99,729 frames, all four levels and the ending, read whole at A1), the file to process: Through the Trap Door (1987)(Piranha).z80 (MD5 da98f4e6f9b1c48aff52187f1a10d966: the same moment, saved as the ROM's interrupt routine began). Start with: `python tools/runner.py -d FOLDER next` (stage B3).
 
 ## Snapshot and start (0b)
 48K; PC 0xBAB3 (the menu's key read); IM 1, DI, I = 0x3F; border 1 (the file to process: PC 0x0038 with a return to 0xBAB3). BASIC loader lines present (USR 63000, USR 34200). Plain: tail at 0x5B00 (converter default, checked safe); simulated boot: OK.
@@ -18,24 +18,23 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 
 ## Observations (basis; scope: this recording)
 - observed: 0xD312 (called only from 0x870C) walks a run-length list from 0xEF80 / 0xF7C0 (chosen by 0x85DF) and writes attributes and, through 0xD380, the cells; 0xD380 copies one 8-byte cell (99% of pixel bytes), sources 0x6940-0x72BF. 0xD2D0 is a second attribute writer. No interrupt accepted in 15001 frames. Self-modified operands: 0xB3DD, 0xB4A1.
-- inferred: the two buffers at 0xEF80 and 0xF7C0 are the new and last cell maps (0xD335 compares them, so only changed cells are drawn). Berk (big, blue) is the main player; Drutt (small) is the other character the C key selects.
 - settled at A1: composed by 0xB3B3 from the object lists (Patch plan); the whole recording was replayed there.
 
 ## Patch plan (STANDARD 4-5)
 - First questions: clash: yes, of the cell kind: a figure's cells replace the scenery's whole cells, so pillars, walls, floor and other figures get black squares round it (26,362 of 120,240 figure cells in every fifth pass, 22 %, stand on drawn scenery). No figure takes a scenery ink: every cell carries the figure's own colours; only the paper is taken over, on solid red walls. BASIC: no. Edition: 48K, Piranha 1987. In play: yes.
-- Nearest finished game: none. trap_door (same maker) is the older form of the same drawing (two cell maps, diff, cells of set, tile and colour): analysed and set aside 2026-11-14, nothing built; its sketch (scenery on the ULA, figures as an overlay) is carried out here with Layer 2. popeye and flunky are of the same family.
+- Nearest finished game: none. trap_door (same maker) is the older form of the same drawing: analysed and set aside, nothing built.
 - Structure (read in code): main loop 0x8686-0x8747, no interrupt, no wait: the processor sets the pace, 13,730 passes in 99,729 frames, 5 to 9 frames each. A pass: logic, 0xD216 empties the new map, 0xB34B composes it, 0xD312 draws what differs from the old map, 0x8731-0x873F swaps the maps (0x85DF, 0x85E7).
-- Maps 0xEF80 and 0xF7C0: 32 x 22 cells of 3 bytes: tile set, tile, colour. Set 0 = black cell; set 0xFF = outside the room, never touched (0xD2D0). Colour bit 7 = tile turned round (0x6996 table), bit 6 = solid cell. Tile pixels: address table 0x6978 + 2 x set, + 8 x tile. BRIGHT is always set (0xD380). Row 22 and 23 of a drawing go past the map's end (into the other map, or to 0x0000 in the ROM): left as it is; so no RAM page may lie at slot 0.
+- Maps 0xEF80 and 0xF7C0: 32 x 22 cells of 3 bytes: tile set, tile, colour. Set 0 = black cell; set 0xFF = outside the room, never touched (0xD2D0). Colour bit 7 = tile turned round (0x6996 table), bit 6 = solid cell. Tile pixels: address table 0x6978 + 2 x set, + 8 x tile. BRIGHT is always set (0xD380). Row 22 and 23 of a drawing go past the map's end (into the other map, or to 0x0000 in the ROM): left as it is.
 - Objects: list at (0x85BC), one a level (0xA88A, 0xAB78, 0xADC7, 0xB073): scenery records of 6 bytes, then 0xFE, then records of 13 bytes, 0xFF ends. +0 room (0x85AA is shown), +1 layer (drawn from 0x85B6 down to 1), +2 picture address, +4 row + 100, +5 column + 100, +8 type, +10 bit 7 = a figure (moves, can be carried, or lives). 13-byte records without bit 7 are scenery too.
 - The composer 0xB3B3 walks a picture: tile, colour, step; codes from 0xEC up are commands (table 0xB4A4: set, colour, sub-picture, repeat, random choice, animation). Colour rule 0xB3FD-0xB41F: a paper of its own stays; none = the paper of a solid cell below, else black.
-- Proof of this reading: a model made from the logged cells gives the game's screen (rows 0-21) to the pixel in 12 scenes of all four levels (3007 to 97987): 0 pixels wrong.
+- Proof: a model made from the logged cells gives the game's screen (rows 0-21) to the pixel in 12 scenes of all four levels.
 - Routine 0xB3B3: figure plotter. Evidence: 0xB3F0 LD (DE),A
 - Routine 0xD380: screen copier. Evidence: 0xD3AC LD (DE),A
 - Routine 0xD312: attribute writer. Evidence: 0xD376 LD (IX+$00),A
 - Routine 0xD216: erase. Evidence: 0xD225 LD (HL),A
 - Routine 0xBA5D: character printer. Evidence: 0xBA62 LD (HL),A
 - Chosen: patch.display-atomic-switch (hook.updates_visible_image true: Layer 2 back picture shown by one register, written by the copper below the picture); patch.pace-limiter (hook.faster_than_original true: the map clear and the composer at 28 MHz, waited out); patch.restore-speed. Rejected: optimise.pattern-cache (no sprites); patch.scratch-redirect (the game keeps its own screen); patch.layer2-scenery-ring (no scroll); patch.preserve-r (no LD A,R; R is put back anyway).
-- Decision Layer 2, not sprites: figures lie on the cell grid, in several colours each, up to 185 cells at once (median 46) and up to three deep; with cells on an 8 pixel grid 185 cells need 50 to 70 patterns of 16 x 16, and a set prepared while another is shown needs twice that: more than the 128 of 4 bits. Scenery drawn after a figure also cuts it. One Layer 2 picture has no such limit and no order to keep.
+- Decision Layer 2, not sprites: figures lie on the cell grid, several colours each, up to 185 cells at once, three deep, cut by scenery: 50 to 70 patterns of 16 x 16, twice that for a prepared set, more than the 128 of 4 bits. Layer 2 has no such limit and no order to keep.
 - Design, screens: the game goes on drawing its whole picture into its own screen (bank 5), unhooked, in its own time with its own memory waits. The machine SHOWS bank 7 instead (port 0x7FFD bit 3, the lock lifted for the write), which holds the scenery alone, with Layer 2 (figures) over it. Every byte of game memory and screen stays the original's, so nothing the game reads can change (0xD156-0xD163 reads colours, 0xD3A2 the colour just written).
 - As built, a pass: 0x8706 (`h_clear`) empties the map at 28 MHz and opens the pass's list. 0xB359 (`h_scan`) searches the object list and lets the game's own code compose each object, at 28 MHz, and tells figure (bit 7 of byte 10 of a 13-byte record), player (type 0x1F) or scenery. 0xB424 (`h_cell`), after each cell, notes place (IX), cell, set, tile and colour byte. 0x870C (`h_pass`), before the game draws: scenery into a map of its own (bank 7 gets the cells that differ), figure cells into chains (with the scenery drawn over them); Layer 2 cells that differ from the back picture (two passes old) are made; then the time saved is waited out. 0xD366 (`h_row`), in the game's own drawing when 6, 14 and 22 rows are drawn: Layer 2 and bank 7 change together, below the television's picture (a new room's scenery is drawn aside first and copied ahead of the beam).
 - As built, when the picture changes (`plan`): the original brings a pass in from the top down over two or three television pictures. The hook works out from the two maps and the T-states of the game's copy when each row with a figure is drawn, and changes its picture with the last but one of them (never before the first): each figure appears, moves and goes in the original's picture or the one next to it. If that is before the game's drawing, it falls into the wait. Where the rows spread over four pictures or more (a big new room), the change comes in two parts: the copper changes NR 0x12 at a row border, new picture above, old below, until the second part. While time is owed, the game's hidden drawing runs at 28 MHz to the next place with something to do; what is gained too much is waited out there (`fastq`).
@@ -58,10 +57,10 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Figure outline: shape: 1 pixel, up / down / left / right, black, one colour, inside the figure's own cells (20 % of it would fall outside them and is left out, as scenery starts there in the original too). NXC option `No figure outlines`, off
 - Figure colours: game: Berk, Drutt, bat, spider, worm, ghost, skeleton, skull, monster, truck, key, weight, seahorse: each cell of a picture has its own colour byte in the picture data (0xB3FA LD A,(IX+$00))
 - Attribute squares: none left: figure colours go to Layer 2 only, bank 7 holds scenery colours
-- Types (all looked at, one sheet; L = level): 0x01, 0x04 small bugs L1; 0x02, 0x09 balls L2; 0x03, 0x07, 0x08 bowls L4; 0x05, 0x06, 0x0A, 0x0B small things L3; 0x0C weight L3; 0x0D-0x0F seahorses L3; 0x10 one-eyed yellow L2; 0x11 key; 0x12 Drutt; 0x13, 0x15 skulls; 0x14 truck L4; 0x18 worm; 0x19 caterpillar L2; 0x1A big face L3; 0x1B-0x1D spiders on threads L1; 0x1E several (bat L1, claw on a chain L3, long neck L4); 0x1F Berk (with wings, arms and all poses); 0x24 skeleton L4; 0x28-0x2E eyes or rings L4.
+- Types (byte +8; all looked at): 0x11 key; 0x12 Drutt; 0x13, 0x15 skulls; 0x14 truck; 0x18 worm; 0x1B-0x1D spiders; 0x1E several (bat, claw, long neck); 0x1F Berk (all poses); 0x24 skeleton; the others are bugs, balls, bowls, seahorses, a face, eyes.
 - Paint names from the start: RECOLOUR (type names above, body colours), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map on bank 7).
 - Clean scenery: not: on Layer 2
-- Smooth redesign: not a scrolling game; steps between two passes are possible later (figures are known by record and place), but the game runs without interrupts, so they would have to be drawn inside a pass.
+- Smooth redesign: not a scrolling game; no interrupts, so steps between two passes would have to be drawn inside a pass.
 - Draws 0xB3EB-0xB3F0, 0xB41F: cells of the new map: figures sprite (shown on Layer 2), scenery stays.
 - Draws 0xD225-0xD229: the new map emptied, erases.
 - Draws 0xD18E: maps emptied, erases.
@@ -119,12 +118,9 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 
 ## Lessons
 - [local: a model of the cells before any card] failed: the first model drew holes in Berk: cells with a paper of their own are body, not background; the picture showed it at once, the data has the colour byte that tells them apart
-- [local: figure or scenery told by one bit] worked: bit 7 of byte 10 of the 13-byte records divides figures from scenery in all four levels; checked against the pictures of every type
-- [local: bank 7 shown by a 48K game] worked: showing bank 7 with the clean picture while the game draws into bank 5 untouched keeps all its memory and time; proved at B1: the game's memory and registers equal the original's at every pass
 - [kb lesson.do-nothing-build-answers-first] worked: a build that only copied the screen to bank 7 and showed it answered the design's first question in ten minutes and showed at once that interrupts are on in the listed file
 - [kb lesson.hook-site-read-as-data] failed: the hook place 0xB41F of the design is read by the game as data; only the scan of the patched bytes over the whole recording showed it; warning sign: a table pointer (0x85C8) near code
 - [kb lesson.snapshot-in-rom-isr-turns-interrupts-on] failed: the design said that no interrupt runs (true of the recording): the listed file starts inside the ROM's routine and leaves them on; warning sign: PC 0x0038 in the notes
-- [local: time of a long game routine] worked: the game's composer run at 28 MHz and its original time waited out, scaled by a gauge of the machine's own speed (the map clear, whose time is known), holds every pass within 0.3 %
 - [local: a time estimate for the picture change] failed, then worked: fitted by eye it was up to 300 lines off in full rooms; counted from the T-states of the game's own loop it is within 25 lines of 1,500
 - [local: this game's own picture language walked branch by branch] worked: a small interpreter of the game's picture language found every cell the recording draws (0 of 2,370 missing) and 260 more, so no picture falls back to a black box
 
@@ -133,7 +129,7 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - retries: [none: no attempt lost to a toolkit mistake]
 - environment: [none: a shared, busy PC]
 - hand-rolled: [none: runner dis and refs covered the reading]
-- scratch: [none: a note-filling script, dropped]
+- scratch: [none: timing counts by the engine's own check]
 
 ## Technique use
 - patch.display-atomic-switch: used: h_pass changes Layer 2 and bank 7 together between two pictures of the beam
@@ -148,3 +144,4 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-23 stage A1 (design: scenery alone in bank 7, figures on Layer 2, the game draws into bank 5 as ever).
 - 2026-12-24 stage B1 (hooks, engine, verify against a model made from the original's cells).
+- 2026-12-24 stage B2 (hooks, engine, figure timing; beta).
