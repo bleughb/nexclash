@@ -172,3 +172,4 @@ Stage: B2 passed (beta). B3 waits for the owner's look: `python tools/runner.py 
 - 2026-12-23 stage A1 (design: figures exchanged for clean cells during the copy, shown as sprites; copy at 28 MHz above the window).
 - 2026-12-23 stage B1 (one hook at the copy; design changed: figures stay on the ULA under their sprites).
 - 2026-12-23 after B2: the warp forced; the car stood white on its black window for 6 frames: fixed.
+- 2026-12-24 stage B2 (one hook at the copy; a forced page showed a fade the recording never reaches).
