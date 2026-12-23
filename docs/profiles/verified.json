@@ -6461,6 +6461,38 @@
     }
    ]
   },
+  "8f54703ce4a8adaad197f8f20f2548e2": {
+   "game": "Pang (128K)",
+   "doc": "pang.md",
+   "nex": {
+    "plain": "b49112ee89b32d52f396da3188d5d5ab",
+    "sprites": "0ac348b7db5c78e38bcac57700bfddf6",
+    "sprites_nooutline": "b77a44c3121d154a2b12629df911b223",
+    "sprites_yellow": "cb659461af55466a77122427b6b0b289",
+    "sprites_magenta": "c04f4a0dcb290f7aa8b124e9ee2a46ac"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "pang",
+     "game": "Pang (128K)",
+     "doc": "pang.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b49112ee89b32d52f396da3188d5d5ab",
+      "sprites": "0ac348b7db5c78e38bcac57700bfddf6",
+      "sprites_nooutline": "b77a44c3121d154a2b12629df911b223",
+      "sprites_yellow": "cb659461af55466a77122427b6b0b289",
+      "sprites_magenta": "c04f4a0dcb290f7aa8b124e9ee2a46ac"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "75b969b9da612b72c7780e11a862dbdd": {
    "game": "Pentagram",
    "doc": "pentagram.md",
