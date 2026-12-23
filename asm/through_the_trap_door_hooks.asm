@@ -54,6 +54,7 @@ WIN6    EQU 0xC000              ; not-address: slot 6 as a window on Layer 2 or 
 LINES   EQU 312
 CLEAR_LINES EQU 308             ; the map clear's 69,038 T
 CLEAR_T4 EQU 39450              ; not-address: 32 x the lines of four of them
+OWE_MIN EQU 64
 ROW_LINES EQU 11                ; what h_row takes beyond its own count
 COUNT_LINES EQU 25              ; counting the cells outside a new room
 FIXED_LINES EQU 32              ; the hooks' other time, a pass; and 2 lines an object (measured, the panel's cells included)
@@ -309,13 +310,13 @@ gauge:  call tick
         pop bc
         djnz .c
         call tick
-        ld hl,(v_ff)            ; less for the cells outside the room: 32 T each, 18 on this scale
+        ld hl,(v_ff)            ; less for the cells outside the room: 42 T each, 24 on this scale
         ld d,h
         ld e,l
         add hl,hl
-        add hl,hl
-        add hl,hl
         add hl,de
+        add hl,hl
+        add hl,hl
         add hl,hl
         ex de,hl
         ld hl,CLEAR_T4
@@ -352,6 +353,8 @@ h_pass: ld (v_sp),sp
         nextreg 7,3
         call rdline
         ld (v_line),de
+        xor a
+        ld (v_page),a
         nextreg 0x52,CODE2_PAGE
         nextreg 0x55,DATA_PAGE
         nextreg 0x56,CUR_PAGE
@@ -417,7 +420,7 @@ h_pass: ld (v_sp),sp
         nextreg 0x55,5
         nextreg 0x56,0
         nextreg 0x57,1
-        ld a,(v_spd)
+        call fastq
 .neg_speed: nextreg 7,a
         exx
         pop hl
@@ -440,6 +443,7 @@ h_row:  ld a,d
         ld hl,v_flip
         cp (hl)
         jp nz,.no
+        ld (v_page),a
         ld (v_sp),sp
         ld sp,hstack
         push bc
@@ -449,7 +453,10 @@ h_row:  ld a,d
 .neg_iff:
         IFF_OFF
         ld (.ei),a
-        nextreg 7,3
+        ld a,(v_fast)
+        or a
+        jp nz,.repaid
+.place: nextreg 7,3
         call rdline
         ld (v_line),de
         ld hl,0
@@ -463,7 +470,19 @@ h_row:  ld a,d
         sbc hl,de
         jr c,.hold
         call change
-        call tick
+        ld a,(v_flip)           ; a second part, due by now too?
+        or a
+        jr z,.done
+        ld hl,v_page
+        cp (hl)
+        jr c,.again
+        jr nz,.done
+.again: ld hl,(v_hold)          ; counted without the first part's delay, which is in v_el here
+        ld de,(v_dly)
+        add hl,de
+        ld (v_hold),hl
+        jr .hold
+.done:  call tick
         ld hl,(v_el)            ; paid back at the next pass
         ld de,(v_debt)
         add hl,de
@@ -473,8 +492,8 @@ h_row:  ld a,d
         nextreg 0x55,5
         nextreg 0x56,0
         nextreg 0x57,1
-        ld a,(v_spd)
-.neg_speed: nextreg 7,a
+        call fastq
+.sp:    nextreg 7,a
         pop iy
         pop ix
         pop de
@@ -486,6 +505,93 @@ h_row:  ld a,d
         cp 90
         jp nz,SITE_LOCAL_COPY_GOON
         ret                     ; the end of the copy, as in the game
+.repaid: dec a                  ; the game drew at 28 MHz, to pay back: what that saved
+        ld (v_real),a
+        ld b,a
+        xor a
+        ld (v_fast),a
+        cp b
+        jr nz,.r0
+        ld (v_flip),a
+.r0:    call tick
+        ld a,(v_el)             ; lines x v_k / 32 at 3.5 MHz
+        ld e,a
+        ld a,(v_k)
+        ld d,a
+        mul d,e
+        ex de,hl
+        ld b,5
+        call halve
+        ld a,(v_el + 1)
+        or a
+        jr z,.r1
+        ld a,(v_k)
+        ld e,a
+        ld d,8
+        mul d,e
+        add hl,de
+.r1:    ld de,(v_el)
+        or a
+        sbc hl,de
+        ld de,(v_debt)
+        ex de,hl
+        or a
+        sbc hl,de
+        bit 7,h
+        jr z,.r3
+        ex de,hl                ; more than was owed: waited out
+        ld hl,0
+        or a
+        sbc hl,de
+        ld de,(v_el)
+        add hl,de
+        ld (v_goal),hl
+.r2:    call tick
+        ld hl,(v_el)
+        ld de,(v_goal)
+        or a
+        sbc hl,de
+        jr c,.r2
+.r3:    ld (v_debt),hl
+        ld a,(v_real)
+        or a
+        jp nz,.place            ; and here the picture changes
+        ld a,(v_spd)
+        jp .sp
+
+; the speed for the game's drawing: its own; or, with time owed, 28 MHz as far as the next place with something to do:
+; nobody sees it draw (-> A; h_row puts the speed back there, and waits out what was gained too much)
+fastq:  ld a,(v_spd)
+        or a
+        ret nz
+        ld a,(v_page)
+        cp 0x5A
+        jr nc,.no               ; it is the end
+        ld a,(v_shown)
+        or a
+        jr z,.no                ; it is seen
+        ld hl,(v_debt)
+        ld de,OWE_MIN
+        or a
+        sbc hl,de
+        jr c,.no
+        ld b,2                  ; the picture changes there
+        ld hl,v_flip
+        ld a,(hl)
+        or a
+        jr nz,.to
+        ld (hl),0x5A
+        dec b                   ; or it has: up to the end
+.to:    ld a,b
+        ld (v_fast),a
+        ld hl,0
+        ld (v_el),hl
+        call rdline
+        ld (v_line),de
+        ld a,3
+        ret
+.no:    xor a
+        ret
 
 ; the change of picture: Layer 2 and bank 7, below the television's picture
 change: xor a
@@ -499,7 +605,11 @@ change: xor a
         ld a,l
 .last:  cp 0
         jr nc,.beam             ; too late: the next frame
-.now:   ld a,(v_back)           ; the picture just made is shown, the other is next
+.now:   ld a,(v_split)
+        or a
+        jp nz,part              ; the upper rows first
+        nextreg 0x62,0          ; the copper stops: one picture again
+        ld a,(v_back)           ; the picture just made is shown, the other is next
         or a
         jr nz,.b1
         nextreg 0x12,L2_BANK0
@@ -594,7 +704,11 @@ pay:    ld a,(v_spd)            ; the player runs the machine faster: no wait
         ld de,(v_el0)
         or a
         sbc hl,de
-        ex de,hl
+        ld a,l
+        cp 16
+        jr c,.short
+        ld (v_ptime),hl         ; (plan did run)
+.short: ex de,hl
         pop hl
         or a
         sbc hl,de
@@ -640,12 +754,7 @@ pay:    ld a,(v_spd)            ; the player runs the machine faster: no wait
         ld de,(v_debt)
         add hl,de
         ld (v_debt),hl
-        ld hl,v_wipe
-        ld a,(hl)
-        or a
-        ret z
-        ld (hl),0
-        jp own5
+        ret
 
 halve:  srl h
         rr l
@@ -917,9 +1026,15 @@ v_seenp: dw 0
 v_new:  dw 0
 v_gone: dw 0
 v_flip: db 0                    ; 0 no change of picture due, 1 due in the wait, 0x58-0x5A when the game has drawn 6, 14, 22 rows
-v_wipe: db 0                    ; the game's own screen is to be shown while it draws this pass
 v_hold: dw 0                    ; lines to wait at that place first
 v_when: dw 0                    ; v_flip = 1: the line count from which the change is due
+v_split: db 0                   ; the change comes in two parts: the first row of the second part (0: in one)
+v_page: db 0
+v_fast: db 0                    ; the game draws at 28 MHz: 1 to the end of the copy, 2 to the place of the change
+v_real: db 0
+v_dly:  dw 0                    ; lines the first part holds the drawing up at its place
+v_ptime: dw 70                  ; lines plan took the last time
+second: ds 5,0                  ; v_flip, v_hold, v_when of the second part
 v_drawn: db 0                   ; this pass changed the back picture (keep the order: h_pass)
 v_drawn2: db 0
 v_full: db 1
@@ -2186,22 +2301,27 @@ sccell: ld d,h
 ; down in two to three television pictures. HL = lines left until it starts (below 0: the original has started).
 ; Its time, in 1/8 lines: 190 a row, 5 a cell that holds something, 21 more if it changed, 13 more if it is drawn turned round.
 ; For each row with a figure in which a cell changes: the first picture that shows it in the original. Ours changes before picture
-; max(first, last - 1), so no row is more than one picture off where the original spreads them over three. Over more (a new
-; room comes in from the top in four or five) the game's own screen is shown while it draws, and ours when it has done.
-plan:   ld a,(v_shown)          ; the game's own screen is on show (after its colours ran): as long as it draws
+; max(first, last - 1), so no row is more than one picture off where the original spreads them over three. Where it takes more
+; (a new room comes in from the top in four or five) ours changes in two parts, the upper rows first: v_split.
+plan:   push hl
+        ld hl,0
+        ld (v_dly),hl
+        pop hl
+        ld a,(v_shown)          ; the game's own screen is on show (after its colours ran): as long as it draws
         or a
         jp z,.own5
-        ld de,0                 ; how much later than the original this machine starts to draw
-        bit 7,h
-        jr z,.owed
-        push hl
+        push hl                 ; how much later than the original this machine starts to draw: this takes its time too
         ex de,hl
-        ld hl,0
+        ld hl,(v_ptime)
         or a
         sbc hl,de
-        ex de,hl
+        bit 7,h
+        jr z,.owed
+        ld hl,0
+.owed:  ld (p_from),hl
+        ld hl,0
+        ld (p_r),hl
         pop hl
-.owed:  ld (v_owed),de
         ld de,(v_line)          ; the original's start, on a scale of lines whose pictures start at multiples of 312
         add hl,de
         ld de,LINES * 12
@@ -2227,13 +2347,18 @@ plan:   ld a,(v_shown)          ; the game's own screen is on show (after its co
         ld bc,0x2000            ; C = cells that hold something
         ld (ix + ROWS),c        ; changed cells of the row
         exx
-        ld hl,190
+        ld hl,402               ; sixteenths of a line: 32 cells that hold nothing (176 T each), then what each other one adds
         exx
 .cell:  ld a,(hl)
         or a
         jr z,.empty
         inc a
         jr z,.empty
+        inc hl
+        ld a,(hl)
+        dec hl
+        or a
+        jr z,.nought            ; tile 0: nothing drawn
         inc c
         ld a,(de)
         cp (hl)
@@ -2261,18 +2386,27 @@ plan:   ld a,(v_shown)          ; the game's own screen is on show (after its co
         inc hl
         inc de
         exx
-        ld de,21
+        ld de,40
         rlca
         jr nc,.n1
-        ld e,34
+        ld e,88                 ; turned round
 .n1:    add hl,de
         exx
         djnz .cell
         jr .end
-.empty: ld a,(de)               ; emptied: the game draws there too
+.nought: exx
+        ld de,6
+        add hl,de
+        exx
+.empty: ld a,(de)               ; emptied: the game draws there too; at a new room the old map is empty as well
+        or a
+        jr nz,.e2
+        ld a,(v_full)
         or a
         jr z,.e1
-        inc a
+        inc (ix + ROWS)
+        jr .e1
+.e2:    inc a
         jr z,.e1
         inc (ix + ROWS)
 .e1:    add hl,3
@@ -2281,7 +2415,7 @@ plan:   ld a,(v_shown)          ; the game's own screen is on show (after its co
 .end:   ld a,c
         exx
         ld e,a
-        ld d,5
+        ld d,9
         mul d,e
         add hl,de
         ex de,hl
@@ -2292,7 +2426,7 @@ plan:   ld a,(v_shown)          ; the game's own screen is on show (after its co
         push hl
         ld h,b
         ld l,c
-        ld b,3
+        ld b,4
         call halve
         ld b,h
         ld c,l
@@ -2329,14 +2463,25 @@ plan:   ld a,(v_shown)          ; the game's own screen is on show (after its co
 .pic:   push af
         ld a,(ix + 0)
         or a
-        jr z,.p2
+        jp z,.p2
         push hl
+        push de
         ld a,(hl)
         inc hl
-        ld h,(hl)
-        ld l,a
+        ld d,(hl)
+        ld e,a                  ; DE = the row's end
+        dec hl
+        dec hl
+        ld a,(hl)
+        dec hl
+        ld l,(hl)
+        ld h,a                  ; the end of the one before
+        or a
+        sbc hl,de
+        ld (p_long),hl          ; - its length
+        pop hl
+        push hl
         add hl,de
-        push de
         ld de,(v_start)
         add hl,de
         ld de,LINES
@@ -2345,37 +2490,56 @@ plan:   ld a,(v_shown)          ; the game's own screen is on show (after its co
         or a
         sbc hl,de
         jr nc,.div
-        push af
         push hl
-        ld d,a
-        ld a,(v_full)
-        or a
-        ld a,d
+        ld (p_last),a
+        ld a,(p_last)
+        ld de,(p_long)          ; the figure may stand at the row's start
+        add hl,de
+        ld de,LINES - 8
+        add hl,de
+        bit 7,h
         jr z,.p0
-        ld de,LINES - 75        ; a new room: its rows are long, their first cells drawn up to 75 lines before the last
-        add hl,de
-        jr c,.p0
         dec a
-.p0:    cp b
-        jr nc,.p1
-        ld b,a
-.p1:    pop hl
-        pop af
-        ld de,45                ; nearly a picture later: counted so for the last one (the time is an estimate)
-        add hl,de
-        adc a,0
-        pop de
+.p0:    ld (p_first),a
         pop hl
+        ld de,12                ; nearly a picture later: counted so for the last one (the start is an estimate)
+        add hl,de
+        ld hl,p_last
+        jr nc,.p1
+        inc (hl)
+.p1:    ld a,(v_split)
+        or a
+        jr nz,.in               ; the second part already
+        ld a,(hl)
+        sub b
+        jr c,.in
+        cp 3
+        jr c,.in
+        ld (p_part),bc          ; spread over four pictures or more: a second part from this row on
+        ld a,(p_row)
+        ld (v_split),a
+        ld bc,0xFF00
+.in:    ld a,(p_first)
+        cp b
+        jr nc,.i1
+        ld b,a
+.i1:    ld a,(hl)
         cp c
-        jr c,.p2
+        jr c,.i2
         ld c,a
+.i2:    pop de
+        pop hl
 .p2:    inc hl
         inc hl
         inc ix
         add de,-8
+        ld a,(p_row)
+        inc a
+        ld (p_row),a
         pop af
         dec a
-        jr nz,.pic
+        jp nz,.pic
+        ld (p_row),a
         ld a,b
         inc a
         jr nz,.some
@@ -2384,18 +2548,114 @@ plan:   ld a,(v_shown)          ; the game's own screen is on show (after its co
         ld hl,0
         ld (v_hold),hl
         ret
-.some:  ld a,c                  ; spread over four pictures or more (a new room): the game's own screen meanwhile
-        sub b
-        cp 3
-        jr c,.one
-        ld a,1
-        ld (v_wipe),a
 .own5:  ld a,0x5A               ; ours follows when the game has drawn all
         ld (v_flip),a
         ld hl,0
         ld (v_hold),hl
         ret
+.some:  ld a,(v_split)
+        or a
+        jp z,.one
+        push bc
+        ld bc,(p_part)
+        call .one               ; the first part's time
+        ld hl,v_flip
+        ld de,p_one
+        ld bc,5
+        ldir
+        call .delay
+        pop bc
+        call .one               ; the second's
+        ld hl,v_flip
+        ld de,second
+        ld bc,5
+        ldir
+        ld hl,p_one
+        ld de,v_flip
+        ld bc,5
+        ldir
+        ret
+; from where the drawing goes on after the first part: its time, and the rows that part copies
+.delay: ld hl,(p_t)
+        ld de,(p_from)
+        ld a,(v_flip)
+        cp 1
+        jr z,.d1                ; in the wait
+        sub 0x58
+        add a,a
+        add a,a
+        add a,a
+        add a,5
+        add a,a
+        ld de,rowend
+        add de,a
+        ex de,hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld (p_r),hl
+        ex de,hl
+        ld de,(p_arr)
+.d1:    or a
+        sbc hl,de
+        bit 7,h
+        jr z,.d2
+        ld hl,0                 ; at once
+.d2:    ld a,(v_split)
+        ld c,a
+        add a,a
+        add a,c
+        add a,10
+        add hl,a
+        ld (v_dly),hl
+        add hl,de
+        ld (p_from),hl
+        ret
+; when the drawing is at row end DE, in lines like it -> DE: p_from at row end p_r, from there as in the original, or at
+; 28 MHz when more than OWE_MIN lines late, but not earlier than the original
+.arr:   push hl
+        ld (p_x),de
+        ld hl,(p_from)
+        ld bc,(p_r)
+        or a
+        sbc hl,bc
+        push hl
+        ld bc,OWE_MIN
+        or a
+        sbc hl,bc
+        pop hl
+        jr c,.slow
+        ex de,hl
+        ld bc,(p_r)
+        or a
+        sbc hl,bc
+        jr nc,.a1
+        ld hl,0
+.a1:    ld d,h                  ; x 5/32
+        ld e,l
+        add hl,hl
+        add hl,hl
+        add hl,de
+        ld b,5
+        call halve
+        ld de,(p_from)
+        add hl,de
+        ld de,(p_x)
+        or a
+        sbc hl,de
+        jr c,.a2
+.slow:  add hl,de
+        ex de,hl
+.a2:    pop hl
+        ld (p_arr),de
+        ret
 .one:   dec c
+        ld a,b
+        sub c
+        ccf
+        sbc a,a
+        ld (p_flex),a           ; not 0: the picture after that one is as good (no row is two off)
         ld a,c
         cp b
         jr nc,.n
@@ -2410,11 +2670,19 @@ plan:   ld a,(v_shown)          ; the game's own screen is on show (after its co
         ld de,(v_start)
         or a
         sbc hl,de
-        ld de,(v_owed)
+        ld (p_t),hl             ; HL = lines from the start of the original's drawing
+        ld de,(p_r)
+        ld a,d
+        or e
+        jr nz,.pl               ; (a second part after a first one in the drawing)
+        ld de,(p_from)
+        push hl
         or a
-        sbc hl,de               ; HL = lines from the start of the drawing here
+        sbc hl,de
         bit 7,h
-        jr nz,.wait             ; before it
+        pop hl
+        jr nz,.wait             ; before the drawing starts here
+.pl:
         ld a,(change.last + 1)  ; the last of the three places from which the change can still start in time
         sub 16
         cp 60
@@ -2436,11 +2704,29 @@ plan:   ld a,(v_shown)          ; the game's own screen is on show (after its co
         ld de,(rowend + 2 * 5)
         call .before
         ret nc
-        ld de,(v_margin)
+        ld a,(p_flex)
+        or a
+        jr z,.wait
+        ld de,LINES
+        add hl,de
+        ld de,(rowend + 2 * 5)
+        call .arr
         or a
         sbc hl,de
-.wait:  ld de,(v_owed)          ; in the wait: at this line count
-        add hl,de
+        bit 7,h
+        jr nz,.wait             ; but 6 long rows would miss that one too
+        ld a,0x58               ; the drawing need not wait for it: when 6 rows are drawn
+        ld (v_flip),a
+        ld hl,0
+        ld (v_hold),hl
+        ret
+.wait:  ld hl,(p_r)
+        ld a,h
+        or l
+        ld hl,0
+        ld (v_hold),hl
+        ret nz                  ; a second part that is late already: where the first one was
+        ld hl,(p_t)             ; in the wait: at this line count
         ld de,(v_start)
         add hl,de
         ld de,LINES * 12
@@ -2453,10 +2739,13 @@ plan:   ld a,(v_shown)          ; the game's own screen is on show (after its co
         add hl,de
         ld (v_when),hl
         ret
-.before: or a
+.before: call .arr
+        or a
         sbc hl,de
-        jr nc,.here
-        add hl,de               ; (the carry again)
+        bit 7,h
+        jr z,.here
+        add hl,de
+        scf
         ret
 .here:  ld (v_flip),a
         ld de,(v_margin)        ; how long to hold there, up to 40 lines before the time: not the space below an earlier picture
@@ -2468,12 +2757,107 @@ plan:   ld a,(v_shown)          ; the game's own screen is on show (after its co
 .hold:  ld (v_hold),hl
         or a
         ret
+p_row:  db 0
+p_first: db 0                   ; the pictures of the row's first and last cell
+p_last: db 0
+p_long: dw 0
+p_part: dw 0                    ; the first part's
+p_one:  ds 5,0
+p_flex: db 0
+p_t:    dw 0                    ; the change's time, in lines from the start of the original's drawing
+p_from: dw 0                    ; the drawing here goes on at this time ...
+p_r:    dw 0                    ; ... from this row end
+p_arr:  dw 0
+p_x:    dw 0
 v_start: dw 0
-v_owed: dw 0
 v_margin: dw 0
 rowfig: ds ROWS,0               ; a figure in the row, in this pass or the last? then: cells the game changes in such a row
         ds ROWS,0
+        dw 0
 rowend: ds 2 * ROWS,0           ; lines from the start of the game's drawing to the end of the row
+; The first part of a change in two: Layer 2 shows the new picture down to row v_split and the old one below it (the copper
+; changes NR 0x12 there, every frame, until the second part), bank 7 gets a new room's scenery down to that row.
+part:   ld e,a
+        ld a,(v_back)
+        or a
+        ld bc,L2_BANK0 * 256 + L2_BANK1
+        jr z,.b
+        ld bc,L2_BANK1 * 256 + L2_BANK0
+.b:     ld a,b
+        nextreg 0x12,a          ; B = the new picture, C = the old
+        nextreg 0x62,0
+        nextreg 0x61,0
+        nextreg 0x60,0x80 + (40 << 1)   ; wait for the right border of the last line above the row
+        ld a,e
+        add a,a
+        add a,a
+        add a,a
+        dec a
+        nextreg 0x60,a
+        nextreg 0x60,0x12
+        ld a,c
+        nextreg 0x60,a
+        nextreg 0x60,0x80       ; below the picture: the new one again
+        nextreg 0x60,200
+        nextreg 0x60,0x12
+        ld a,b
+        nextreg 0x60,a
+        nextreg 0x60,0xFF
+        nextreg 0x60,0xFF
+        nextreg 0x62,0xC0       ; from the top of every frame
+        ld a,(v_full)
+        or a
+        jr z,.done              ; no new room: the scenery that changed comes with the second part
+        nextreg 0x56,SHADOW_PAGE
+        nextreg 0x57,ASIDE_PAGE
+        ld a,e
+        ld b,0                  ; the row
+        push de
+.row:   push af
+        push bc
+        ld a,b
+        and 0x18
+        or WIN6 / 256
+        ld d,a
+        add a,0x20
+        ld h,a
+        ld a,b
+        rrca
+        rrca
+        rrca
+        and 0xE0
+        ld e,a
+        ld l,a
+        ld a,8
+.line:  push hl
+        push de
+        .32 ldi
+        pop de
+        pop hl
+        inc h
+        inc d
+        dec a
+        jr nz,.line
+        pop bc
+        inc b
+        pop af
+        dec a
+        jr nz,.row
+        pop de
+        ld d,32                 ; their colours
+        mul d,e
+        ld b,d
+        ld c,e
+        ld hl,WIN6 + 0x2000 + HW_SCREEN_SIZE
+        ld de,WIN6 + HW_SCREEN_SIZE
+        ldir
+.done:  ld hl,second
+        ld de,v_flip
+        ld bc,5
+        ldir
+        xor a
+        ld (v_split),a
+        ret
 page2_end:
         ASSERT page2_end <= 0x6000      ; not-address: the page's end
 

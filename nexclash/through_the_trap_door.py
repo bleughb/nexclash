@@ -546,7 +546,7 @@ class Next:
         self.remap()
         self.clock = 0.0                 # real T at 3.5 MHz since the first interrupt line
         self.bad, self.outs, self.beam, self.irqs, self.pc = [], [], [], 0, 0
-        self.flip, self.late = None, -NLINES
+        self.flip, self.late, self.flips, self.copper = None, -NLINES, [], []
         self.psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
 
     def remap(self):
@@ -572,16 +572,30 @@ class Next:
         return bytes(self.pages[14][:6912])
 
     def layer(self):
-        b = self.nr[0x12]
-        return np.frombuffer(b''.join(bytes(self.pages[2 * b + k]) for k in range(6)), np.uint8).reshape(192, 256)
+        """The picture Layer 2 shows, line by line: the copper may change NR 0x12 on the way."""
+        pic = lambda b: np.frombuffer(b''.join(bytes(self.pages[2 * b + k]) for k in range(6)), np.uint8).reshape(192, 256)
+        out, y = pic(self.nr[0x12]).copy(), 0
+        for a, b in zip(self.copper[::2], self.copper[1::2]) if self.nr.get(0x62, 0) & 0xC0 else ():
+            if a & 0x80:                                # WAIT: h in 8 pixels, line; from the right border on, the next line
+                y = ((a & 1) << 8 | b) + ((a >> 1 & 63) >= COLS)
+            elif a == 0x12:
+                out[y:] = pic(b)[y:]
+            else:
+                self.bad.append('the copper writes NR %02X' % a)
+        return out
 
     def nextreg(self, reg, val):
         if reg == 0x12 or 0x50 <= reg <= 0x57 and reg in (0x50, 0x54):
             if reg == 0x12:
                 self.beam.append(('picture', self.line()))
                 self.flip = (self.clock, self.line())
+                self.flips.append(self.clock)
             else:
                 self.bad.append('slot %d remapped (the ROM, the stack)' % (reg - 0x50))
+        if reg == 0x61:
+            self.copper = []
+        elif reg == 0x60:
+            self.copper.append(val)
         self.nr[reg] = val
         if 0x50 <= reg <= 0x57:
             self.mmu[reg - 0x50] = val
@@ -842,7 +856,8 @@ class Check:
         elif self.flip is not None and not self.nx.nr[7] & 3:   # (at another speed nothing keeps the original's time)
             shows = lambda t, row: -(-(t / LINE_T + INT_LINE - 8 * row) // NLINES)
             for row in self.drawn:
-                d = int(shows(self.flip, row) - shows(self.drawn[row], row))
+                mine = self.part[0] if self.part and row < self.part[1] else self.flip
+                d = int(shows(mine, row) - shows(self.drawn[row], row))
                 self.c['figure rows shown %+d pictures from the original' % d] += 1
                 if self.after:
                     self.c['... in the first picture after a %s: %+d' % (self.after, d)] += 1
@@ -880,8 +895,14 @@ class Check:
                 stop = mem[sp - 2] | mem[sp - 1] << 8
             o, om, outs = _run_game(mem, R, stop, sp)
         nx.load(mem)
+        fast = kind == 'row' and nx.v('v_fast')
+        if fast:                                        # the game drew at 28 MHz since the last hook
+            cut = (nx.clock - self.since) * (1 - 1 / FAST)
+            nx.clock -= cut
+            self.real -= cut
         nx.beam, nx.outs, t0 = [], [], nx.clock
-        nx.flip, nx.late = None, -NLINES
+        nx.flip, nx.late, nx.flips = None, -NLINES, []
+        before = nx.layer(), nx.shadow()
         speed, panel = nx.nr[7], None
         try:
             p = _run_next(nx, R, stop, sp, irq=self.irq)
@@ -892,6 +913,7 @@ class Check:
             self.fail('%s: the end not reached' % kind, (o is None, p is None))
             return False
         used = nx.clock - t0
+        self.since = nx.clock
         self.real += used - (o[25] - R[25])
         c['original T, ' + kind] += o[25] - R[25]
         c['build T, ' + kind] += int(used)
@@ -908,7 +930,7 @@ class Check:
                 self.fail('%s: game memory' % kind, (len(d), ['%04X' % a for a in d[:4]]))
         if nx.outs != outs:
             self.fail('%s: ports' % kind, (outs[:3], nx.outs[:3]))
-        if nx.nr[7] != speed:
+        if nx.nr[7] != (3 if nx.v('v_fast') else 0 if fast else speed):
             self.fail('speed not given back', (kind, nx.nr[7]))
         if nx.mmu != MAP:
             self.fail('memory map not given back', (kind, nx.mmu[:]))
@@ -917,15 +939,17 @@ class Check:
         nx.bad = []
         if kind == 'pass':
             self.due = om
-            if not nx.v('v_flip'):                      # nothing changes: what is shown must be this pass's picture already
-                self.look(om)
             self.figs_old, self.figs = self.figs, {e[0] for e in self.model.ev if e[1][0]}
             self.at_end = False
-            self.drawn, self.flip, self.own = {}, nx.flip[0] if nx.flip else None, not nx.p7ffd & 8
+            self.drawn, self.flip, self.part, self.own = {}, None, None, not nx.p7ffd & 8
+            if nx.flips:
+                self.shown(before)
+            elif not nx.v('v_flip') or nx.v('v_fast') == 1:                    # nothing changes: what is shown must be this pass's picture already
+                self.look(om)
         elif kind == 'row':
             if nx.beam:
-                self.flip, self.at_end = nx.flip[0], R[4] == 90
-                self.look(self.due)
+                self.at_end = R[4] == 90
+                self.shown(before)
             if R[4] == 90:
                 self.timing()
                 self.after = ''
@@ -946,16 +970,42 @@ class Check:
             self.fail('panel differs', (kind,))
         return True
 
-    def look(self, om):
+    def shown(self, before):
+        """The hook changed the picture: all of it (look), or the upper rows first (they are the new picture's, the lower ones
+        still the old one's)."""
+        nx = self.nx
+        if not nx.flips:
+            return
+        split = (nx.copper[1] + 1) // 8 if nx.nr.get(0x62, 0) & 0xC0 else 0
+        if split or len(nx.flips) > 1:
+            self.part = nx.flips[0], split or (nx.copper[1] + 1) // 8
+            self.c['changes of picture in two parts'] += 1
+        if split:
+            self.look(self.due, split, before)
+        else:
+            self.flip = nx.flips[-1]
+            self.look(self.due)
+
+    def look(self, om, split=0, before=None):
         c, nx = self.c, self.nx
-        self.due = None
+        if not split:
+            self.due = None
         out = {i for i in range(CELLS) if om[MAPS[0] + 3 * i] == 255}
         want, l2 = self.model.picture(out)
         for q in self.model.missing:
             self.fail('a picture place with no mask', (q[0], '%04X' % q[1], q[2]))
         self.model.missing.clear()
         attr, px = shown_cells(nx.shadow())
-        c['passes compared'] += 1
+        if split:
+            (a0, p0), n = shown_cells(before[1]), split * 8
+            if (attr[split:ROWS] != a0[split:ROWS]).any() or (px[n:ROWS * 8] != p0[n:ROWS * 8]).any():
+                self.fail('the lower rows\' scenery changed too early')
+            if (nx.layer()[n:] != before[0][n:]).any():
+                self.fail('the lower rows\' figures changed too early')
+            same = (attr[:split] == a0[:split]).all() and (px[:n] == p0[:n]).all()      # no new room: scenery with the second part
+            want = {i: w for i, w in want.items() if i < split * COLS and not same}
+            l2 = np.concatenate([l2[:n], before[0][n:ROWS * 8]])
+        c['passes compared'] += not split
         c['figure pixels compared'] += int((l2 != TRANS).sum())
         if not nx.p7ffd & 8 or not nx.l2 & 2:
             self.fail('bank 7 and Layer 2 not shown after a pass')
@@ -964,9 +1014,9 @@ class Check:
             y, x = divmod(i, COLS)
             if attr[y, x] != a or b is not None and (px[y * 8:y * 8 + 8, x * 8:x * 8 + 8] != b).any():
                 bad.append((y, x, int(attr[y, x]), a))
-        c['visible: cells checked'] += CELLS
+        c['visible: cells checked'] += CELLS if not split else 0
         c['visible: cells with a figure colour (build)'] += len(bad)
-        figs = {e[0] for e in self.model.ev if e[1][0]}
+        figs = {e[0] for e in self.model.ev if e[1][0]} if not split else ()
         c['visible: cells with a figure colour (original)'] += sum(1 for i in figs if (om[self.model.base + 3 * i + 2] & 0x3F) != (want[i][0] & 0x3F))
         if bad:
             self.fail('scenery differs from the model', (len(bad), bad[:4]))
