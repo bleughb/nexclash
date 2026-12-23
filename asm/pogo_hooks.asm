@@ -117,7 +117,7 @@ OUTLINE EQU 0x00                ; not-address: the outline's colour (RRRGGGBB, b
         push af
         ENDM
         MACRO CLEARED           ; the registers and flags the game's clearing loop ends with
-        ld hl,HW_SCREEN+0x1800
+        ld hl,HW_SCREEN+HW_SCREEN_SIZE
         ld c,0
         ld a,h
         cp h

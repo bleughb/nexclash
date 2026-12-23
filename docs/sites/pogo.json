@@ -237,15 +237,15 @@
   {
    "name": "local.list.end_a",
    "addr": "0xB15D",
-   "bytes": "c329b1",
-   "mask": "ffffff",
+   "bytes": "c329b17e",
+   "mask": "ffffffff",
    "note": "JP 0xB129: a list entry taken off at 0xB14E with bit 7 of 0x5DF3 set: it ends, no draw follows. Patched: JP e_end (its sprites go), then on to 0xB129"
   },
   {
    "name": "local.list.end_b",
    "addr": "0xC326",
-   "bytes": "c329b1",
-   "mask": "ffffff",
+   "bytes": "c329b100",
+   "mask": "ffffffff",
    "note": "JP 0xB129: the clipping entry's way out for a list entry above the screen: no draw. Patched: JP e_end, then on to 0xB129"
   },
   {
@@ -264,15 +264,15 @@
   {
    "name": "local.screen.clear_done",
    "addr": "0xA668",
-   "bytes": "2100",
-   "mask": "ffff",
+   "bytes": "21005e11",
+   "mask": "ffffffff",
    "note": "after the level start's clearing loop: e_clr goes on here. Not patched"
   },
   {
    "name": "local.life_clear_done",
    "addr": "0xADB4",
-   "bytes": "cd6361",
-   "mask": "ffffff",
+   "bytes": "cd6361cd",
+   "mask": "ffffffff",
    "note": "after the clearing loop of a lost life: sprites_off_hl goes on here. Not patched"
   }
  ]
