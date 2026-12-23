@@ -733,6 +733,144 @@ def negative_patches(patch):
     return out
 
 
+# What a key does when it is begun soon after a turn, a look or a new view: the build's file and the original, each from its own
+# start, played by the frame with the same keys (the original with the ULA's share of its time). The wait before the main loop must
+# take keys as the original's main loop does by then: a build that waits with the keys shut loses the press for as long as it is held.
+KEY_EVENTS = {S('local.pan.step.call'): 'a turn', S('local.view.shown'): 'a new view', S('local.object.made'): 'made',
+              S('local.command.refused'): 'refused', S('local.hyperspace'): 'hyperspace', S('local.pan.end'): 'end'}
+KEY_CASES = (('look', 'U'), ('look', 'H'), ('turn', 'U'), ('view', 'U'), ('view', 'H'), ('sights', 'R'))
+HELD_TOL = 0.03                 # frames a turn with the key held on, against the original's
+KEY_GAPS, KEY_HOLDS, KEY_LATE = (0, 3, 8, 14, 20, 28, 45), (3, 200), 8      # not-address: frames
+
+
+class _Player:
+    def __init__(self, snap, z80, nex=None):
+        from skoolkit.cmiosimulator import CMIOSimulator
+        from . import divergence, pacerun
+        self.keys, start = {}, [(0, None, [])]
+        if nex is None:
+            o = pacerun.original_sim(z80)[0]
+            sim = CMIOSimulator(divergence.tap_memory(o.memory), {})
+            sim.registers[:] = list(o.registers)
+            sim.registers[RT] = snap.tstates
+            self.m = divergence.Machine(sim, None, snap.tstates, start)
+        else:
+            sim, st = pacerun.converted_sim(nex, snap.pc)
+            self.m = divergence.Machine(sim, st, snap.tstates, start, pacerun.default_hook_code())
+        self.m.held, self.mult = lambda f: self.keys.get(f, []), pacerun.MULT
+        self.int_t, self.frame_c = pacerun.INT_T, divergence.FRAME_C
+
+    def frame(self):
+        """One frame -> the events in it"""
+        m, got = self.m, []
+        R, mem, ops, f = m.R, m.mem, m.ops, m.frame
+        while m.frame == f:
+            pc, t = R[RPC], R[RT]
+            if pc in KEY_EVENTS:
+                got.append(KEY_EVENTS[pc])
+            ops[mem[pc]]()
+            m.cyc += (R[RT] - t) * self.mult[m.nr.get(7, 0) & 3]
+            if m.cyc >= m.next_int:
+                m.frame, st = m.frame + 1, m.next_int
+                m.next_int += self.frame_c
+                m.ports.hold(m.held(m.frame))
+                if R[26] and m.sim.accept_interrupt(R, mem, pc) and m.cyc < st + self.int_t * 8:
+                    m.cyc += (13 if R[27] != 2 else 19) * 8
+        return got
+
+    def play(self, n, key=None, hold=0):
+        for f in range(self.m.frame + 1, self.m.frame + hold + 1):
+            self.keys[f] = [key]
+        for _ in range(n):
+            self.frame()
+
+    def until(self, what, key=None):
+        for _ in range(900):                         # not-address: frames
+            if key:
+                self.keys[self.m.frame + 1] = [key]
+            if what in self.frame():
+                return
+        raise RuntimeError('%s never came' % what)
+
+    def states(self):
+        """The moments a turn, a look down, a U-turn's view and a look with the sights on are over"""
+        for a, b, k in ((384, 391, '2'), (816, 822, 'ENTER'), (883, 889, 'ENTER'), (1493, 1499, '0')):      # not-address: the menus
+            self.keys.update({f: [k] for f in range(a, b + 1)})
+        self.play(1850)
+        out = {}
+        for name, key in (('look', '8'), ('turn', '7')):
+            self.until('a turn', key)
+            self.until('end')
+            out[name] = self.m.save()
+            self.play(80)
+        self.play(46, '0', 6)
+        self.play(266, 'B', 6)                       # the first command: the enemies' clock runs
+        self.until('a turn', '8')
+        self.until('end')
+        out['sights'] = self.m.save()
+        self.play(80)
+        self.play(46, '0', 6)
+        self.play(0, 'U', 6)
+        self.until('a new view')
+        while self.m.view()[S('local.colour.scheme') - 0x4000] != 0x83:     # not-address: until its colours are in
+            self.frame()
+        out['view'] = self.m.save()
+        return out
+
+    def does(self, state, key, gap, hold):
+        """(the first thing the game does, frames after the press)"""
+        self.m.restore(state)
+        self.m.ports.hold([])                        # the case before may have ended with its key down
+        f = self.m.frame + 1 + gap
+        self.keys = {k: [key] for k in range(f, f + hold)}
+        for n in range(gap + 200):                   # not-address: frames
+            for e in self.frame():
+                if e != 'end' and n >= gap:
+                    return e, n - gap
+        return 'nothing', 0
+
+
+    def turning(self, state, frames=900):
+        """[the frame each turn of a held turn key starts to slide at]"""
+        self.m.restore(state)
+        self.m.ports.hold([])
+        f, out, last = self.m.frame, [], -99
+        self.keys = {k: ['7'] for k in range(f + 1, f + frames + 1)}
+        for n in range(frames):
+            if 'a turn' in self.frame():
+                if n - last > 5:                     # not-address: a slide's steps come one or two frames apart
+                    out.append(n)
+                last = n
+        return out
+
+
+def key_cases(z80, nex, cases=KEY_CASES, gaps=KEY_GAPS):
+    """-> Counter: the cases the same (within KEY_LATE frames), and 'FAIL!' for a press lost, late or doing something else"""
+    from skoolkit.snapshot import Snapshot
+    snap = Snapshot.get(z80)
+    both = [_Player(snap, z80), _Player(snap, z80, nex)]
+    st, c = [p.states() for p in both], collections.Counter()
+    for sit, key in cases:
+        for gap in gaps:
+            for hold in KEY_HOLDS:
+                o, b = (p.does(s[sit], key, gap, hold) for p, s in zip(both, st))
+                same = o[0] == b[0] and abs(o[1] - b[1]) <= KEY_LATE
+                c['keys after a turn' + ('' if same else ' FAIL!')] += 1
+                c['keys that act'] += o[0] != 'nothing'
+                if not same and c['  example'] < 4:
+                    c['  example'] += 1
+                    c['  %s after a %s, %d frames on, held %d: original %s, build %s' % (key, sit, gap, hold, o, b)] += 1
+    for sit in ('sights', 'view'):                   # a turn key held on: with the sights on they go to the view's edge first
+        o, b = (p.turning(s[sit]) for p, s in zip(both, st))
+        n = min(len(o), len(b)) - 1
+        x = (b[n] - b[0]) / (o[n] - o[0]) if n > 3 else 0
+        c['held turns' + ('' if abs(x - 1) <= HELD_TOL else ' FAIL!')] += 1
+        c['  a turn key held on after a %s: %d turns take %.3f of the original\'s time' % (sit, n, x)] += 1
+    if not c['keys that act']:
+        c['no key acted FAIL!'] = 1
+    return c
+
+
 def pace_lines(patch):
     """Per hook kind: calls a frame, the original's T and the build's real T (3.5 MHz T on the Next model) a call."""
     P = getattr(patch, 'pace', None)
@@ -774,6 +912,14 @@ def auto(a, z80, name, out, say):
                 fails['%s: steps held %d, not held %d' % (label, cf['steps held'], cf['steps not held'])] = 1
             if quick and (cf['waits'] or looks(op) <= 1 + LOOKS_TOL):
                 fails['%s: %d waits, %.2f looks for each enemy turn' % (label, cf['waits'], looks(op))] = 1
+        kc = key_cases(z80, os.path.join(out, name + '_sprites.nex'))
+        fails.update({k: v for k, v in kc.items() if k.endswith('FAIL!') or k.startswith('  ') and ': original' in k})
+        for k in kc:
+            if 'held on' in k:
+                say('Keys      :' + k[1:])
+        say('Keys      : %d presses begun 0 to %d frames after a turn, a look or a new view, held %s frames: %d do what the original does '
+            'then (within %d frames), %d of them an action' % (sum(v for k, v in kc.items() if k.startswith('keys after')), max(KEY_GAPS),
+                                                               ' or '.join(map(str, KEY_HOLDS)), kc['keys after a turn'], KEY_LATE, kc['keys that act']))
         outcomes = {}
         for nm, q in negative_patches(patch):
             q.cal = patch.cal

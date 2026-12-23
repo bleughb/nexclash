@@ -35,9 +35,9 @@
   {
    "name": "local.main.entry",
    "addr": "0x8309",
-   "bytes": "3e0032e460",
-   "mask": "ffffffffff",
-   "note": "the main loop's start: LD A,0 / LD (0x60E4),A (keys are taken from here on). Reached only by local.main.call and local.main.jump. Not patched"
+   "bytes": "3e0032e460325160",
+   "mask": "ffffffffffffffff",
+   "note": "the main loop's start: LD A,0 / LD (0x60E4),A (keys are taken from here on) / LD (0x6051),A (no key seen up yet). Reached only by local.main.call and local.main.jump. Not patched"
   },
   {
    "name": "local.main.call",
@@ -157,6 +157,53 @@
    "kind": "value",
    "value": "0xB956",
    "note": "the scheme of the last fill; the interrupt routine reads it"
+  },
+  {
+   "name": "local.main.state",
+   "kind": "value",
+   "value": "0x60E4",
+   "note": "0: the interrupt routine takes commands (0x81DA); 0x80: one was taken, only the held key is watched (0x827B)"
+  },
+  {
+   "name": "local.key.seen",
+   "kind": "value",
+   "value": "0x6051",
+   "note": "0x40 once the interrupt routine has seen no key since the main loop's start: U acts only then (0x7623), so a key held over from before does not"
+  },
+  {
+   "name": "local.view.shown",
+   "addr": "0xB1F9",
+   "bytes": "3e02cd57b9",
+   "mask": "ffffffffff",
+   "note": "a new view (after U, H or a new landscape) is made; its colours are filled in next. Read by the verify only"
+  },
+  {
+   "name": "local.object.made",
+   "addr": "0x7D30",
+   "bytes": "cdf3b9",
+   "mask": "ffffff",
+   "note": "an object is made. Read by the verify only"
+  },
+  {
+   "name": "local.command.refused",
+   "addr": "0x76B9",
+   "bytes": "3e2d329300",
+   "mask": "ffffffffff",
+   "note": "an action the game refuses: its sound. Read by the verify only"
+  },
+  {
+   "name": "local.hyperspace",
+   "addr": "0x7ED9",
+   "bytes": "3e00cd907e",
+   "mask": "ffffffffff",
+   "note": "the H command at work. Read by the verify only"
+  },
+  {
+   "name": "local.pan.end",
+   "addr": "0xB324",
+   "bytes": "3e00325ac1",
+   "mask": "ffffffffff",
+   "note": "the slide's last step is done. Read by the verify only"
   }
  ]
 }

@@ -8152,7 +8152,7 @@
    "doc": "the_sentinel.md",
    "nex": {
     "plain": "f8aad438c88a943ad87bdcc47c4b0e32",
-    "sprites": "6591c93a780a39d3f5433e5e87d3f1b3"
+    "sprites": "002e74f078eb038f3e02029aa3a907fa"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -8166,7 +8166,7 @@
      "proof": "differential",
      "nex": {
       "plain": "f8aad438c88a943ad87bdcc47c4b0e32",
-      "sprites": "6591c93a780a39d3f5433e5e87d3f1b3"
+      "sprites": "002e74f078eb038f3e02029aa3a907fa"
      },
      "grade": "human-played",
      "mark": "beta"

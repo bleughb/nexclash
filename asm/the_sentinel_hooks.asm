@@ -11,7 +11,9 @@
 ;   difference in V_DEBT. Title landscapes (called from 0x84C5) owe nothing.
 ; - e_main (local.main.call: CALL 0x8309 -> CALL e_main; local.main.jump: JP 0x8309 -> JP e_main; no other way leads
 ;   there): just before the main loop's start, the first point after a turn or a new view where the game takes keys: waits
-;   V_DEBT out, the game in the state it draws in, its clock running as it did in the drawing, then goes to 0x8309. So a
+;   V_DEBT out, the game in the state it draws in, its clock running as it did in the drawing, then goes to 0x8309. A
+;   letter key pressed anew in the wait (U, H, B, R ...) ends it: the rest stays owed, and isr_w tells the loop that
+;   the keys were seen up (the original's has by then: a key it finds down at its start does nothing for U while held). So a
 ;   view appears sooner, and a turn, a look up or down, an object made or a robot changed takes the original's time.
 ;   The option byte v_quick (NXC option "Quick turning", off) owes nothing: no wait.
 ; - e_step (local.pan.step.call: CALL 0xB3C6 -> CALL e_step): the click 0x8D03 at the caller's speed, then the step
@@ -46,6 +48,7 @@ V_PL    EQU 0x3CD0              ; not-address: polls left (an emulator with no l
 V_LIM   EQU 0x3CD2              ; not-address: the last line a step may start at (255 = any below the view)
 CAL_L   EQU 2048                ; not-address: calib's time in the original, lines
 OVH     EQU 6                   ; not-address: lines of a view hook's own time outside the measured span
+V_UP    EQU 0x3CD3              ; not-address: 1 = the letter keys were up in this wait, 2 = and one was pressed then
 V_R     EQU 0x3CE0              ; not-address: R read by the main-line hooks
 V_HS    EQU 0x3CE1              ; not-address: the caller's speed a 28 MHz hook latched; 0xFF when none runs
 V_IR0   EQU 0x3CE2              ; not-address: R at the interrupt wrapper's entry
@@ -256,9 +259,25 @@ e_main: push af
         ld l,a
         ld (V_DEBT),hl
         ld (V_DEBT + 2),a
+        ld (V_UP),a
         call open
 neg_main:
-        call wait
+        call em_w
+        ld a,(V_UP)
+        cp 2                    ; not-address: as said
+        jr z,em_go
+        xor a                   ; all eight half rows: no key down now is what the interrupt routine finds at its next go;
+        in a,(HW_PORT_ULA)      ; a key pressed before that go must not be an old one
+        or 0xE0                 ; not-address: bits 0-4 are the keys
+        inc a
+        jr nz,em_x
+        ld a,2                  ; not-address: as said
+        ld (V_UP),a
+        jr em_x
+em_go:  ld hl,(V_CNT)           ; a key pressed anew: the rest is owed on
+        ld (V_DEBT),hl
+        ld a,(V_CNT + 2)
+        ld (V_DEBT + 2),a
 em_x:   pop hl
         pop de
         ld b,8                  ; not-address: R fix-up, 5 read + 4 to the main loop - 1
@@ -266,6 +285,33 @@ em_x:   pop hl
         pop bc
         pop af
         jp SITE_LOCAL_MAIN_ENTRY
+; the wait, the letter keys watched
+em_w:   ld hl,0
+        ld (V_PL),hl
+em_l:   call tick
+        ld a,0x19               ; not-address: the five half rows of letters, ENTER, SPACE and the shifts
+        in a,(HW_PORT_ULA)
+        or 0xE0                 ; not-address: bits 0-4 are the keys
+        inc a
+        jr nz,em_d
+        inc a
+        ld (V_UP),a
+        jr em_n
+em_d:   ld hl,V_UP
+        bit 0,(hl)              ; not-address: a flag
+        jr z,em_n               ; down since before the wait: as the original has it, not a new press
+        inc (hl)
+        ret
+em_n:   ld a,(V_CNT + 2)
+        rlca
+        ret c
+        ld hl,(V_CNT)
+        or h
+        or l
+        ret z
+        call poll
+        jr nz,em_l
+        ret
 
 ; ---- local.colour.fill: JP e_fill (the covered LD (0xB956),A runs here). First of all: the
 ; interrupt routine reads it, in the wait too. R: read at Q + 5; the game goes on at SITE_LOCAL_COLOUR_FILL + 3 with
@@ -318,6 +364,16 @@ isr_w:  push af
         pop de
         ld hl,V_FR
         inc (hl)
+        ld a,(V_UP)
+        cp 2                    ; not-address: the wait before this main loop saw the keys up
+        jr nz,iw_u
+        ld a,(SITE_LOCAL_MAIN_STATE)
+        rlca
+        jr c,iw_u               ; not in the loop yet
+        ld a,0x40               ; not-address: the game's own mark for it (0x8231), which the loop's start took away
+        ld (SITE_LOCAL_KEY_SEEN),a
+        ld (V_UP),a             ; once
+iw_u:
         ld a,(V_HS)
         cp 4
         jr c,iw_s               ; a 28 MHz hook runs: the game's speed is the one it latched
