@@ -4441,6 +4441,34 @@
     }
    ]
   },
+  "6c25ff513c42049e9c492131562d6a3e": {
+   "game": "Hobgoblin (128K)",
+   "doc": "hobgoblin.md",
+   "nex": {
+    "plain": "ae843df8d1be41afca60d57bd0f8a313",
+    "sprites": "cfe1a6306acf8df225c0a41edd64536a",
+    "nooutline": "f2d53ac8db8dcde6f0e9870cd909d193"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "hobgoblin",
+     "game": "Hobgoblin (128K)",
+     "doc": "hobgoblin.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ae843df8d1be41afca60d57bd0f8a313",
+      "sprites": "cfe1a6306acf8df225c0a41edd64536a",
+      "nooutline": "f2d53ac8db8dcde6f0e9870cd909d193"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "89aa30f2824f9f5c54e75ac87c2d8d0d": {
    "game": "Hudson Hawk (128K)",
    "doc": "hudson_hawk.md",
