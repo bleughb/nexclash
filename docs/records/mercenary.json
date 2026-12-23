@@ -1,0 +1,203 @@
+{
+ "name": "mercenary",
+ "game": "Mercenary: Escape from Targ (48K)",
+ "doc": "mercenary.md",
+ "engine": "mercenary",
+ "reference": "mercenary",
+ "inputs": {
+  "snapshot": {
+   "name": "mercenary.z80",
+   "md5": "f9edeeac6bbe7f3f3120aafe1c4287ed",
+   "path": "mercenary/mercenary.z80",
+   "note": "the run's snapshot (init --snapshot): the start code's control-choice wait, before play"
+  },
+  "recordings": [
+   {
+    "name": "mercenary.rzx",
+    "md5": "fa084077eaee7671796ce2802e43ff31",
+    "path": "mercenary/mercenary.rzx",
+    "role": "verify: a person's play (154,587 frames, from its own start snapshot; the first view pass at frame 2651)"
+   }
+  ]
+ },
+ "modules": [
+  "mercenary"
+ ],
+ "own_modules": [
+  "mercenary"
+ ],
+ "data": [
+  "asm/mercenary_hooks.asm",
+  "docs/profiles/mercenary.json",
+  "docs/sites/mercenary.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "mercenary.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto: at every hook site the original against the patched code (registers incl. R, RAM outside the dead stack, clock, MMU, ports); at every line the Layer 2 pixels against the pixels the original's quadrant routine stepped through, in the line colour; after every clear the back buffer empty; after every copy the shown buffer exactly the pass's lines; visible colour cells; pace window cases at 6.5 x and 8 x; unit tests at each CPU speed and the view's edges; the copy and the hidings of Layer 2 entered at 35 places of the video beam (every frame shows one whole view); 9 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "mercenary.nex",
+   "md5": "9b4c691f5c84a6394d4900795509d395"
+  },
+  "sprites": {
+   "file": "mercenary_sprites.nex",
+   "md5": "3b9567f43a03c2337dc6c68e5a4d8734"
+  },
+  "speed": {
+   "file": "mercenary_fast.nex",
+   "md5": "197c90a5deffc6315fec1d42e739ffa0"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Mercenary: Escape from Targ (48K)",
+  "engine_col": "mercenary (mercenary.md)",
+  "build": "mercenary_sprites.nex (the wireframe lines in colour on a Layer 2 overlay over the unchanged view)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:mercenary"
+ ],
+ "techniques": [
+  {
+   "application": "mercenary.lines",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "the line routines: each line plotted into the hidden Layer 2 buffer, the buffers swapped with the view copy, both off the video beam",
+   "phases": []
+  },
+  {
+   "application": "mercenary.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the view copy at 28 MHz padded to the original's time, the hooks' debt repaid there",
+   "phases": []
+  },
+  {
+   "application": "mercenary.random",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original (the game reads R for random numbers)",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/mercenary.md#pacing-measurement"
+   ],
+   "coverage": "the recording, every pass",
+   "result": "a view pass every 4.8 frames; the hooks' time is repaid at the copy's pace window (0.0 percent added in the model)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/mercenary.md#dependency-investigation"
+   ],
+   "coverage": "every line routine entry, the copy, the clear, the main loop",
+   "result": "the game's code, buffer and screen bytes all stay the original's; Layer 2 is an overlay"
+  },
+  "decision": "the lines on a Layer 2 overlay over the unchanged view",
+  "next_experiment": "hardware: the lines show in colour, exit 0"
+ },
+ "results": [
+  {
+   "application": "mercenary.lines",
+   "check": "the Layer 2 pixels against the original's own line stepping at every line, and the shown buffer at every copy",
+   "scope": "the recording",
+   "evidence": "games/mercenary.md#results",
+   "status": "pass",
+   "build": "3b9567f4"
+  }
+ ],
+ "built_from": {
+  "sources": "6e90fabfcb151790",
+  "outputs": {
+   "sprites": "3b9567f43a03c2337dc6c68e5a4d8734",
+   "speed": "197c90a5deffc6315fec1d42e739ffa0"
+  }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "3b9567f43a03c2337dc6c68e5a4d8734",
+   "date": "2026-12-23",
+   "na": {
+    "sprites-solid-depth": "a route with no sprites",
+    "sprite-colours-fixed": "a route with no sprites",
+    "player-colour": "a route with no sprites",
+    "outline-1px-4way": "a route with no sprites",
+    "items-no-attr-squares": "a route with no sprites",
+    "figure-holes-see-through": "a route with no sprites",
+    "outline-default-on": "a route with no sprites",
+    "taste-calls-as-options": "a route with no sprites"
+   },
+   "look_open": {},
+   "pace": 0.9875,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "6042c1bd09d091d7778aaa2f0f7d42d1",
+    "note": "not recorded",
+    "builds": {
+     "speed": "9dacb26bb385615820c201ac73dc315f"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "3b9567f43a03c2337dc6c68e5a4d8734",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "speed": "197c90a5deffc6315fec1d42e739ffa0"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

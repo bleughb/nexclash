@@ -71,7 +71,7 @@
   "title": "Mad Mix Game (128K)",
   "engine_col": "mad_mix_game (mad_mix_game.md)",
   "build": "mad_mix_game_sprites.nex (every figure of the view as sprites in fixed colours with a 1-pixel outline over the unchanged maze)",
-  "software": "Passed the checks of stage B2; the replay of the whole recording is still to do",
+  "software": "Passed the checks of stage B2; the whole recording was not replayed",
   "hardware": "Not tested.",
   "next": "A hardware round, then B3."
  },
