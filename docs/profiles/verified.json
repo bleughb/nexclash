@@ -925,6 +925,32 @@
     }
    ]
   },
+  "8cc5339d70a3f1ff6daec4810a46ac98": {
+   "game": "Batman: The Caped Crusader, A Fete Worse than Death (128K)",
+   "doc": "batman_the_caped_crusader.md",
+   "nex": {
+    "plain": "0262d7b7e9869414b6752ed479a7b784",
+    "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "batman_the_caped_crusader",
+     "game": "Batman: The Caped Crusader, A Fete Worse than Death (128K)",
+     "doc": "batman_the_caped_crusader.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0262d7b7e9869414b6752ed479a7b784",
+      "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "1c1af4775bc0114f7b94edb7de2d4070": {
    "game": "Beyond the Ice Palace (128K)",
    "doc": "beyond_the_ice_palace.md",
@@ -4311,8 +4337,8 @@
    "doc": "heartland.md",
    "nex": {
     "plain": "5e30ab7e60113fa550baaf3e07f20ff3",
-    "sprites": "ff4f04ca4a80a2c969f0321b3ccb7772",
-    "enhanced": "f1a746b241abd15b2355ccdf6cc12da4"
+    "sprites": "4f722d3d0f7d89190234c8b8601cc0b4",
+    "enhanced": "d7ebdf20843026b735a08fe14838531c"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -4326,8 +4352,8 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "5e30ab7e60113fa550baaf3e07f20ff3",
-      "sprites": "ff4f04ca4a80a2c969f0321b3ccb7772",
-      "enhanced": "f1a746b241abd15b2355ccdf6cc12da4"
+      "sprites": "4f722d3d0f7d89190234c8b8601cc0b4",
+      "enhanced": "d7ebdf20843026b735a08fe14838531c"
      },
      "grade": "none",
      "mark": "beta"

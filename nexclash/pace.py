@@ -30,6 +30,7 @@ from . import jnext as J
 
 MHZ28 = 28e6                      # JNext's CYCLE: the 28 MHz master clock (8 per T at 3.5 MHz)
 DI_LINES = tuple(range(0, 311, 16))
+NO_PASS = 3000                    # frames after the start keys with no pass at all: the run ends, "not measured" (the runner's profile)
 DUP_T = 20000                     # T: a second probe hit closer than this around an interrupt is suspect (Booty's guard)
 
 
@@ -63,6 +64,12 @@ def script(prog, prof, probe, updates, seed, orig, max_frames, state=(), candida
                (J.num(prof['probe_rearm']), probe, opcode))
     guard = ' when ' + ' and '.join(conds) if conds else ''
     s.rule('on execute %d%s do\n  set u = u + 1\n  log "U u=${u} F=${FRAME} C=${CYCLE} %s%s"\nend\n' % (probe, guard, J.CNT, st))
+    if prof.get('first'):             # a pass that runs only while a key is held (sir_fred's draw): input keyed to the update count
+        p0 = prof.get('play_from_orig', prof.get('play_from', 0)) if orig else prof.get('play_from', 0)     # alone never starts it
+        s.var('pre')
+        s.at(p0, J.down(prof['first']) + '  set pre = 1\n', when='u == 0')
+        s.at(p0 + NO_PASS, '  exit 0\n', when='u == 0')          # play never started: 20 minutes of the shared emulator for nothing (marsport)
+        s.rule('on execute %d%s u == 1 and pre == 1 do\n%s  set pre = 0\nend\n' % (probe, guard + ' and' if guard else ' when', J.up(prof['first'])))
     s.update_input(J.schedule(prof, updates, seed, orig, unit='update'), probe, guard=guard)
     if rearm:
         s.rule('on execute %d%s do\n  set armed = 0\nend\n' % (probe, guard))
@@ -377,6 +384,13 @@ def selfcheck():
         if 'on frame 20 do\n  press "r"\nend' not in keyed or 'on frame 25 do\n  release "r"\nend' not in keyed \
                 or 'when u == 0' in keyed:
             bad.append(('start keys gated on the update count', keyed[:400]))
+        # held from play_from by frame until the first pass, released there before the update-keyed input; no `first`: as before
+        pre = script(prog, dict(prof, play_from=80, first=['K:LEFT', 'o'], start=[]), 0x9000, 3, 1, True, 100)
+        i_ = [pre.find(x) for x in ('on frame 80 when u == 0 do\n  press "o"\n  joystick 1 2\n  set pre = 1\nend', 'set u = u + 1',
+                                    'on execute 36864 when u == 1 and pre == 1 do\n  release "o"\n  joystick 1 0\n  set pre = 0\nend',
+                                    'on execute 36864 when u == 1 do')]
+        if 'on frame %d when u == 0 do\n  exit 0\nend' % (80 + NO_PASS) not in pre or -1 in i_ or not i_[1] < i_[2] < i_[3] or 'var pre' in keyed or 'pre ==' in keyed:
+            bad.append(('held keys before the first pass', i_, pre[-900:]))
         if ('on io_write mask 0xC002 value 0x4000 do\n  set gp = mmu[6]' not in hi or count % (0xD476, 6) not in hi
                 or 'on execute 23296 once do\n  set gp = mmu[4]' not in mid or count % (0x9000, 4) not in mid
                 or 'when (gp == 256 or mmu[4] == gp) and u == 1 do' not in mid or 'armed' in mid
