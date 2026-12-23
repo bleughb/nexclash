@@ -1,0 +1,272 @@
+{
+ "game": "contact_sam_cruise",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "main.loop",
+   "addr": "0xF02B",
+   "bytes": "cd00f0cd80f0cdfc",
+   "mask": "ffffffffffffffff",
+   "note": "top of the main loop in play"
+  },
+  {
+   "name": "frame.wait",
+   "addr": "0xF073",
+   "bytes": "3a785c96fe0138",
+   "mask": "ffffffffffffff",
+   "note": "waits for the next interrupt: LD A,(FRAMES) / SUB (HL)"
+  },
+  {
+   "name": "local.cell.entry",
+   "addr": "0xE70C",
+   "bytes": "e57ce6070f0f0f856f7ce618c64067e3",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the cell composer: H = row, L = column of a window cell; tile, figures and scenery in front into the scratch, then to the screen"
+  },
+  {
+   "name": "local.cell.copy",
+   "addr": "0xE700",
+   "bytes": "111ea006087e12241410fac9",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "8 bytes of a tile into the scratch"
+  },
+  {
+   "name": "local.bg.front",
+   "addr": "0xE795",
+   "bytes": "cd00e73e01",
+   "mask": "ffffffffff",
+   "note": "the clean tile of a cell with scenery in front: CALL local.cell.copy; patched: CALL to the hook"
+  },
+  {
+   "name": "local.front",
+   "addr": "0xE7A3",
+   "bytes": "0a6f268006041ab624a624121410f706c10a0c0eff20ea18",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "lays the scenery in front over the scratch: two halves of (OR, AND) pairs; patched: JP to the hook"
+  },
+  {
+   "name": "local.bg.plain",
+   "addr": "0xE7C5",
+   "bytes": "cd00e7f13e01",
+   "mask": "ffffffffffff",
+   "note": "the clean tile of a cell without: CALL local.cell.copy; patched: CALL to the hook"
+  },
+  {
+   "name": "local.cell.end",
+   "addr": "0xE7E3",
+   "bytes": "c303e70000",
+   "mask": "ffffffffff",
+   "note": "the composed cell to the screen: JP local.cell.copy + 3; patched: JP to the hook"
+  },
+  {
+   "name": "local.object.cell",
+   "addr": "0xE990",
+   "bytes": "7ed916c7211ea007380feb1ab624",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "one cell of an object: LD A,(HL) / EXX / LD D,(page of the tiles); patched: JP to the hook"
+  },
+  {
+   "name": "local.object.next",
+   "addr": "0xE95E",
+   "bytes": "247cfee72098d9c9",
+   "mask": "ffffffffffffffff",
+   "note": "on to the next object"
+  },
+  {
+   "name": "local.scroll.left.top",
+   "addr": "0xE819",
+   "bytes": "c50614210158545d1dc5e5cde8e7",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "a step of the view to the right: PUSH BC / LD B,20 rows / LD HL; patched: JP to the hook"
+  },
+  {
+   "name": "local.scroll.left.view",
+   "addr": "0xE82E",
+   "bytes": "21fe7f34211f13e5cd0ce7e125",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "the step's second half: the view's column + 1, then the new column"
+  },
+  {
+   "name": "local.scroll.left.end",
+   "addr": "0xE836",
+   "bytes": "cd0ce7e125f235e8",
+   "mask": "ffffffffffffffff",
+   "note": "a cell of the new column: CALL the composer; patched: CALL to the hook"
+  },
+  {
+   "name": "local.scroll.right.top",
+   "addr": "0xE850",
+   "bytes": "c50614211e58545d1cc5e5cde8e7",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "a step of the view to the left; patched: JP to the hook"
+  },
+  {
+   "name": "local.scroll.right.view",
+   "addr": "0xE865",
+   "bytes": "21fe7f35210013e5cd0ce7e125",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "its second half: the view's column - 1"
+  },
+  {
+   "name": "local.scroll.right.end",
+   "addr": "0xE86D",
+   "bytes": "cd0ce7e125f26ce8",
+   "mask": "ffffffffffffffff",
+   "note": "a cell of the new column or row: CALL the composer; patched: CALL to the hook"
+  },
+  {
+   "name": "local.scroll.up.top",
+   "addr": "0xE88A",
+   "bytes": "110058212058c5e5d5cde8e7e10e",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "a step of the view down, its row count set: LD DE / LD HL; the hop calls the loop two bytes before; patched: JP to the hook"
+  },
+  {
+   "name": "local.scroll.up.view",
+   "addr": "0xE8A0",
+   "bytes": "21ff7f34211f13e5cd0ce7e12d",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "its second half: the view's row + 1 (the hop writes a RET over it)"
+  },
+  {
+   "name": "local.scroll.up.end",
+   "addr": "0xE8A8",
+   "bytes": "cd0ce7e12df2a7e8",
+   "mask": "ffffffffffffffff",
+   "note": "a cell of the new column or row: CALL the composer; patched: CALL to the hook"
+  },
+  {
+   "name": "local.scroll.down.top",
+   "addr": "0xE8C5",
+   "bytes": "11605a21405ac5e5d5cde8e7e101",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "a step of the view up, its row count set; patched: JP to the hook"
+  },
+  {
+   "name": "local.scroll.down.view",
+   "addr": "0xE8DC",
+   "bytes": "21ff7f35211f00e5cd0ce7e12d",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "its second half: the view's row - 1"
+  },
+  {
+   "name": "local.scroll.down.end",
+   "addr": "0xE8E4",
+   "bytes": "cd0ce7e12df2e3e8",
+   "mask": "ffffffffffffffff",
+   "note": "a cell of the new column or row: CALL the composer; patched: CALL to the hook"
+  },
+  {
+   "name": "local.blue",
+   "addr": "0xFC57",
+   "bytes": "217f5a36092bcb5c20f9",
+   "mask": "ffffffffffffffffffff",
+   "note": "the whole window to blue ink on blue paper; patched: JP to the hook"
+  },
+  {
+   "name": "local.shot.store",
+   "addr": "0x666B",
+   "bytes": "1218940000",
+   "mask": "ffffffffff",
+   "note": "a shot: LD (DE),A one line of a cell; patched: JP to the hook"
+  },
+  {
+   "name": "local.shot.next",
+   "addr": "0x6602",
+   "bytes": "2ccb5d28e4c9",
+   "mask": "ffffffffffff",
+   "note": "on to the next shot"
+  },
+  {
+   "name": "local.random",
+   "addr": "0xF188",
+   "bytes": "3a785caee1c9",
+   "mask": "ffffffffffff",
+   "note": "the random numbers' read: LD A,(FRAMES) / XOR (HL) / POP HL / RET; patched from the XOR on: JP to the hook"
+  },
+  {
+   "name": "local.clothes.set",
+   "addr": "0xF969",
+   "bytes": "cd0a7d3ac97fc6df470e3ed9",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "copies the tiles of a set of clothes over Sam's (called, not patched)"
+  },
+  {
+   "name": "local.roll.first",
+   "addr": "0x6412",
+   "bytes": "2e021eef0e06cd00641ef22e",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the tiles of the roll's first picture (called, not patched)"
+  },
+  {
+   "name": "local.roll.turn",
+   "addr": "0x6448",
+   "bytes": "2eef5d1d16c7060826c60e01",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "a quarter turn of the roll's tiles (called, not patched)"
+  },
+  {
+   "name": "local.lying.turn",
+   "addr": "0xF928",
+   "bytes": "f6826f26d71ef7241cc87bfe",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "someone falls: the tiles of a lying figure, turned from his standing picture (called, not patched)"
+  },
+  {
+   "name": "local.view",
+   "kind": "value",
+   "value": "0x7FFE",
+   "note": "the view: map column, then map row of the window's first cell"
+  },
+  {
+   "name": "local.clothes.worn",
+   "kind": "value",
+   "value": "0x7FC9",
+   "note": "the set of clothes Sam wears, 0-7"
+  },
+  {
+   "name": "local.scratch",
+   "kind": "value",
+   "value": "0xA01E",
+   "note": "the composer's cell, one byte a page"
+  },
+  {
+   "name": "local.attr.scratch",
+   "kind": "value",
+   "value": "0xA81E",
+   "note": "its colour"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0xD700",
+   "note": "object n: page 0xD7 + n: picture (bit 7 turned round), map column, map row, 0, layer (1, 2, 4)"
+  },
+  {
+   "name": "local.tiles",
+   "kind": "value",
+   "value": "0xC700",
+   "note": "pixels of the object tiles, page 0xC7 + 2 x line; the masks one page on"
+  },
+  {
+   "name": "local.kept.row",
+   "kind": "value",
+   "value": "0x7E00",
+   "note": "the bit-reverse table; during the hop the screen's first row"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x5C7B",
+   "note": "from here to local.stack.floor no instruction of the game reads or writes: the start-up tail, then the long hooks' stack; the random reader is answered"
+  },
+  {
+   "name": "local.stack.floor",
+   "kind": "value",
+   "value": "0x5D34",
+   "note": "the lowest byte the game's own stack reaches, interrupts included"
+  }
+ ]
+}

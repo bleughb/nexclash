@@ -163,28 +163,10 @@ def original_sim(z80, allow128=False):
     return from_snapshot(Simulator, snap), snap
 
 
-def converted_sim(nex, pc, tail=True):
-    """The .nex booted by the Next model to the game's PC (the start-up tail first), every Z80N instruction installed."""
-    from . import nextboot, z80n
-    made, base = [], nextboot._rw_simulator
-
-    def capture():                                  # boot() keeps its simulator to itself: keep the one it makes
-        cls = base()
-
-        class Kept(cls):
-            def __init__(self, *a, **k):
-                cls.__init__(self, *a, **k)
-                made.append(self)
-        return Kept
-    nextboot._rw_simulator = capture
-    try:
-        st = nextboot.boot(nex, pc, sysrom=nextboot.system_rom3()[0], nexload=True, after=nextboot._tail_addr(nex) if tail else None)
-    finally:
-        nextboot._rw_simulator = base
-    sim = made[-1]
-    keep = (sim.after_ED[0x91], sim.after_ED[0x92])            # boot()'s NEXTREG: MMU and paging
-    z80n.install(sim, None, strict=False)
-    sim.after_ED[0x91], sim.after_ED[0x92] = keep
+def converted_sim(nex, pc, tail=True, sysrom=None):
+    """nextboot.booted_sim(), with the writes and interrupts a ROM swallows noted (watch_rom)."""
+    from . import nextboot
+    sim, st = nextboot.booted_sim(nex, pc, tail, sysrom)
     watch_rom(sim, st)
     return sim, st
 
@@ -197,7 +179,10 @@ def watch_rom(sim, st):
     A hook in the alternate ROM that keeps a variable beside itself never changes it on the machine; a verifier whose area is RAM
     passes it (Fist II: R, a speed and the time account wrong). A write of the byte that is there already changes nothing, what the
     game's own code writes there is the original's, and below 0x2000 only the build's own bytes count: a hook that does the game's drawing also
-    does its writes through a null pointer (Bubble Bobble, 0x0002-0x0015). With Layer 2 write-over on (port 0x123B) the write goes to Layer 2 (Elite)."""
+    does its writes through a null pointer (Bubble Bobble, 0x0002-0x0015). And every interrupt whose routine in NextZXOS's ROM
+    calls 0x386E while something else stands there, {('interrupt', page in slot 1): (times, where it came)}: a page of the build (Marsport 1.0), or 0xFF, an
+    alternate ROM filled from the Next's own with other bytes there (Match Day 1.0: a hang from the start). Sinclair's routine does not leave slot 0. The
+    first is seen on either ROM, the second only with NextZXOS's ($NEXCLASH_NEXT_ROM). With Layer 2 write-over on (port 0x123B) the write goes to Layer 2 (Elite)."""
     own, hook, R, mem, got = game_page(st), default_hook_code(), sim.registers, sim.memory, {}
     mine = lambda a: a >= 0x2000 or hook(a, st)                # noqa: E731
 
@@ -205,7 +190,22 @@ def watch_rom(sim, st):
         pc = R[24]
         if len(got) < ROM_WRITES and not st.get('l2_over') and (pc, a) not in got and (hook(pc, st) if pc < 0x4000 else not own(pc)) and mine(a) and mem[a] != v:
             got[(pc, a)] = (v, mem[a])
+    from . import z80tonex
     st['rom_writes'], st['on_lost'] = got, lost
+    call, (keys, jump) = sim.opcodes[0xCD], z80tonex.ROM3_KEYS
+
+    def called():
+        # the interrupt routine's CALL at 0x004A: NextZXOS's goes to 0x386E (JP 0x02BF there). With the Next's own ROM in slot 0 a page of the build
+        # in slot 1 stands in its way; an alternate ROM filled from the Next's own has the same CALL, and hooks or nothing there (Match Day 1.0)
+        # A page that holds the same JP is as good as the ROM .
+        if R[24] == 0x004A and st['mmu'][0] == 0xFF and (st['mmu'][1] != 0xFF and not st['nr'].get(0x8C, 0) & 0x80 or mem[0x4B] | mem[0x4C] << 8 == keys) and (
+                bytes(mem[keys + i] for i in range(3)) != jump):
+            key = ('interrupt', st['mmu'][1])
+            sp = R[12] + 8                                     # AF, HL, BC and DE lie above the return address
+            n, at = got.get(key, (0, mem[sp & 0xFFFF] | mem[(sp + 1) & 0xFFFF] << 8))
+            got[key] = n + 1, at
+        call()
+    sim.opcodes[0xCD] = called
     return got
 
 
@@ -213,9 +213,17 @@ def rom_writes_text(got):
     """One line for watch_rom()'s notes, None for none."""
     if not got:
         return None
+    ints = sorted((page, n, at) for (what, page), (n, at) in got.items() if what == 'interrupt')
+    got = {k: v for k, v in got.items() if k[0] != 'interrupt'}
+    text = ints and ('an interrupt runs the ROM\'s routine while %s (%d times, first at 0x%04X): NextZXOS\'s ROM calls 0x386E there, a crash on '
+                     'the machine (bring Sinclair\'s ROM: patch.altrom, or keep interrupts off while a page is there)' % (
+                         'the build\'s page %d stands in slot 1' % ints[0][0] if ints[0][0] != 0xFF else 'the build\'s own ROM has no such routine at 0x386E',
+                         sum(n for _, n, _ in ints), ints[0][2]))
+    if not got:
+        return text or None
     at = sorted({a for _, a in got})
     (pc, a), (v, was) = sorted(got.items())[0]
-    return ('a hook writes into ROM, the write is lost on the machine: %d address(es) from 0x%04X to 0x%04X, first by the hook code at 0x%04X: 0x%02X to '
+    return (text + '; ' if text else '') + ('a hook writes into ROM, the write is lost on the machine: %d address(es) from 0x%04X to 0x%04X, first by the hook code at 0x%04X: 0x%02X to '
             '0x%04X, which stays 0x%02X (keep a hook\'s variables in RAM: a page of its own or the game\'s free bytes)' % (len(at), at[0], at[-1], pc, v, a, was))
 
 
@@ -651,7 +659,17 @@ def lines(res):
 def _rom_writes_check():
     """watch_rom() on the boot's own model: a hook in the alternate ROM at 0x0800 that writes 0x2810 while it is ROM is noted;
     not the byte already there, not with a RAM page mapped there, not the game's own code writing there. -> failures"""
+    from . import z80tonex
     import tempfile
+    from . import nextboot
+    if nextboot.next_rom():                              # the cases count on Sinclair's bytes, also in a run that is given the Next's ROM
+        keep, nextboot.NEXT_ROM, env = nextboot.NEXT_ROM, None, os.environ.pop('NEXCLASH_NEXT_ROM', None)
+        try:
+            return _rom_writes_check()
+        finally:
+            nextboot.NEXT_ROM = keep
+            if env is not None:
+                os.environ['NEXCLASH_NEXT_ROM'] = env
     bad, hdr = [], bytearray(512)
     hdr[0:8] = b'NextV1.2'
     hdr[12:16] = bytes((0xF0, 0xBF, 0x00, 0xC0))             # SP 0xBFF0, PC 0xC000
@@ -680,6 +698,32 @@ def _rom_writes_check():
                 bad.append('rom writes, %s: %r, want %r' % (name, st['rom_writes'], want))
         except RuntimeError as e:
             bad.append('rom writes, %s: %s' % (name, e))
+        finally:
+            os.remove(nex)
+    # an interrupt (RST 0x38 does the same) in the ROM's routine: a page of the build in slot 1 and no ROM of its own is noted, with its place;
+    # with the ROM in slot 1, with a page in slot 2 alone, or with a ROM of the build's own it is not
+    for name, before, want in (('a page in slot 1', 'ED915118', {('interrupt', 24): (1, 0xC010)}), ('the ROM there', 'ED9151FF', {}), ('a page in slot 2', 'ED915218', {}), ('a page with the ROM\'s JP', 'ED915118', {}),
+                               ('a page, and a ROM of its own', 'ED915118' 'ED918C80', {}), ('that ROM like NextZXOS\'s, nothing at 0x386E', 'ED918C80', {('interrupt', 255): (1, 0xC010)})):
+        code = bytes.fromhex('ED918E03' + before + '00' * (11 - len(before) // 2) + 'FF' + '00' * 8)          # ROM 3 first
+        fd, nex = tempfile.mkstemp(suffix='.nex')
+        os.write(fd, bytes(hdr) + code.ljust(16384, b'\0'))
+        os.close(fd)
+        try:
+            sim, st = converted_sim(nex, 0xC00F, tail=False)
+            R = sim.registers
+            if 'JP' in name:
+                for i, v in enumerate(z80tonex.ROM3_KEYS[1]):
+                    sim.memory[z80tonex.ROM3_KEYS[0] + i] = v
+            if 'own' in name or 'nothing' in name:              # the routine as Sinclair's has it, and as NextZXOS's
+                st['alt'][1][0x38:0x4D] = bytes.fromhex('F5E5C5D5' + '00' * 14 + ('CD6E38' if 'nothing' in name else 'CDBF02'))
+            for _ in range(40):                                # as far as the CALL: what comes then hangs on the ROM
+                if R[24] == 0x004D or R[24] >= 0xC010:
+                    break
+                sim.opcodes[sim.memory[R[24]]]()
+            if st['rom_writes'] != want or bool(want) != ('calls 0x386E' in str(rom_writes_text(st['rom_writes']))):
+                bad.append('an interrupt with %s: %r, want %r' % (name, st['rom_writes'], want))
+        except RuntimeError as e:
+            bad.append('an interrupt with %s: %s' % (name, e))
         finally:
             os.remove(nex)
     return bad

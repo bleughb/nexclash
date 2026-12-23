@@ -90,6 +90,14 @@ and also when the game reads its picture back from the screen (`nexclash/valuefl
 - The registers a plotter that did not run would have left are no fault when the original, run on with the build's values in them, overwrites them before it reads them; the report counts them.
 - Try a line by hand: `python -m nexclash.divergence ORIGINAL BUILD --at 0xPASS --figure "0xA-0xB: drawn by ...; copied by ...: <what>" --rzx REC`.
 
+The ROM under the build. A build without an alternate ROM runs on the machine's own 48K ROM, NextZXOS's, which differs from Sinclair's in 6,423 bytes.
+- The survey's plain conversion says when the start goes on through ROM code that is not there (BASIC's PAUSE, back into the statement loop). The plain build then brings Sinclair's ROM by itself;
+  the sprite build must too (card patch.whole-altrom-image). The boot check and `rom_paths` refuse a build without it.
+- "Only if the game itself returns to BASIC" is said, never a fault. Decide it when the game is new. Where a run shows the need, the record's `"plain_rom": "sinclair"` brings it.
+- A build that starts in BASIC is also held against every ROM instruction the original runs on its way into the game: hooks that stand on BASIC's own code break it. Move them, or start the build further on. Any change of a plain build or its ROM: start the FINAL files from cold on an emulator with the Next's ROM, with a key; a first repair passed every check here and showed garbage there.
+- A dump that cannot be built goes into docs/unsupported_dumps.json (reason, message, hint); the build and the gate refuse it by its MD5.
+- NextZXOS's interrupt routine calls 0x386E, in slot 1. A hook page there with interrupts on, or an own ROM filled from the Next's with other bytes there, crashes on the machine: a FAULT of the look, the divergence check and hookdiff. Bring Sinclair's ROM; a page that stays in slot 1 goes with it (`ram_slot1_after_alt`).
+
 Free memory. The survey looks at the first 15,000 frames of a long recording, then for its start-up tail and every free span it lists in all of the rest
 (`nexclash/wholescan.py`, about 10,000 frames a second): a tail that is used gets another place, a span says free or NOT FREE. Before a hook keeps something in the
 game's memory: `python -m nexclash.wholescan REC.rzx 0xA-0xB [bankN:0xA-0xB]`. `rom_paths` looks for the tail to the recording's end on a `--quick` run too.
