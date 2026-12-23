@@ -3497,6 +3497,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "fist_ii_the_legend_continues",
@@ -3511,7 +3512,8 @@
       "sprites_clean": "671aec9929b5fe81ff117140cfb1f285",
       "sprites_clean_nooutline": "0459ad2b8ccdd797e5975ac2c8c3a7c7"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
