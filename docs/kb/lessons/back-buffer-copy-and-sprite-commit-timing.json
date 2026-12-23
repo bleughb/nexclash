@@ -22,6 +22,12 @@
    "shown_on": "simulator"
   },
   {
+   "game": "games/la_corona_encantada.md",
+   "text": "The other way round when the buffer holds no figures any more: the copy moves scenery only, so commit BEFORE it. It starts in the bottom border and ends about screen line 50: sprites committed after it would tear there, and the look read them one pass late (a false depth fault).",
+   "quote": "so the sprites now change before the copy, in the bottom border",
+   "shown_on": "simulator"
+  },
+  {
    "game": "games/strike_force_cobra.md",
    "text": "An 8-bit second buffer goes to Layer 2 row by row behind the game's own copy: no picture line shows half a change. Outlines lie one pixel outside the dirty rectangles: in the ring round each only outline pixels may come and go.",
    "shown_on": "simulator"

@@ -925,6 +925,32 @@
     }
    ]
   },
+  "8cc5339d70a3f1ff6daec4810a46ac98": {
+   "game": "Batman: The Caped Crusader, A Fete Worse than Death (128K)",
+   "doc": "batman_the_caped_crusader.md",
+   "nex": {
+    "plain": "0262d7b7e9869414b6752ed479a7b784",
+    "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "batman_the_caped_crusader",
+     "game": "Batman: The Caped Crusader, A Fete Worse than Death (128K)",
+     "doc": "batman_the_caped_crusader.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0262d7b7e9869414b6752ed479a7b784",
+      "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "1c1af4775bc0114f7b94edb7de2d4070": {
    "game": "Beyond the Ice Palace (128K)",
    "doc": "beyond_the_ice_palace.md",
@@ -3269,6 +3295,36 @@
     }
    ]
   },
+  "f8cb45c3c3eb74f38ab322272007e304": {
+   "game": "Fantastic Voyage (128K)",
+   "doc": "fantastic_voyage.md",
+   "nex": {
+    "plain": "7b0558f488627a2b4dd8a2bffc1d0d36",
+    "sprites": "457f60981d1721bb2828e4b0caa97e27",
+    "sprites_nooutline": "6d332e4edc7b0af57e934bbcb20d7540",
+    "sprites_player": "7719a819ecefc7c4ed853e6c9b0a4f85"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "fantastic_voyage",
+     "game": "Fantastic Voyage (128K)",
+     "doc": "fantastic_voyage.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "7b0558f488627a2b4dd8a2bffc1d0d36",
+      "sprites": "457f60981d1721bb2828e4b0caa97e27",
+      "sprites_nooutline": "6d332e4edc7b0af57e934bbcb20d7540",
+      "sprites_player": "7719a819ecefc7c4ed853e6c9b0a4f85"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "876f474b3441c08ed8ff25bd43d616a3": {
    "game": "Fantasy World Dizzy",
    "doc": "fantasy_world_dizzy.md",
@@ -4945,6 +5001,32 @@
      "nex": {
       "plain": "9353fd3c33c734a307feeea69811310a",
       "sprites": "81e70438353d96fb6b3ab34ad9de6096"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "85e97d9f6f675c0304311098866cede4": {
+   "game": "La Corona Encantada (48K)",
+   "doc": "la_corona_encantada.md",
+   "nex": {
+    "plain": "540032a301962bec2c2e06479cde357e",
+    "sprites": "d2d80102fe5fb8bee8742a48c911fc0c"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "la_corona_encantada",
+     "game": "La Corona Encantada (48K)",
+     "doc": "la_corona_encantada.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "540032a301962bec2c2e06479cde357e",
+      "sprites": "d2d80102fe5fb8bee8742a48c911fc0c"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -8109,6 +8191,32 @@
     }
    ]
   },
+  "4f8a2f026db9aed1c192bc5eff1a9531": {
+   "game": "Terra Cresta (128K)",
+   "doc": "terra_cresta.md",
+   "nex": {
+    "plain": "b8bc2dbae98346941f673fbc4c1002ef",
+    "sprites": "32f9e3debf3266110ce4562c0d83555c"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "terra_cresta",
+     "game": "Terra Cresta (128K)",
+     "doc": "terra_cresta.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b8bc2dbae98346941f673fbc4c1002ef",
+      "sprites": "32f9e3debf3266110ce4562c0d83555c"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "ff400566fee18b14e2b52647ae64eaae": {
    "game": "That Sinking Feeling",
    "doc": "that_sinking_feeling.md",
@@ -8221,6 +8329,38 @@
      "nex": {
       "plain": "2f9a03d42dca91bfb51f5e25a60b9eba",
       "sprites": "c02b34683dfc3fb06e88ccd51bac793f"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "54335a1e131a4b2d4e7b391b8b9420a3": {
+   "game": "Thrust (48K)",
+   "doc": "thrust.md",
+   "nex": {
+    "plain": "23eaf62a1e211ffed84dd0ed1d811ca3",
+    "sprites": "3c1007b713bdfdfc50eb84d448ea5404",
+    "sprites_nooutline": "521fafb51fdc36e0ec043404ead61685",
+    "sprites_original": "8ff68e0bb2cdd63a4dd8e8343f1db25c",
+    "sprites_joystick": "6923d855b54e96d1e38c0c0e446d9a7e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "thrust",
+     "game": "Thrust (48K)",
+     "doc": "thrust.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "23eaf62a1e211ffed84dd0ed1d811ca3",
+      "sprites": "3c1007b713bdfdfc50eb84d448ea5404",
+      "sprites_nooutline": "521fafb51fdc36e0ec043404ead61685",
+      "sprites_original": "8ff68e0bb2cdd63a4dd8e8343f1db25c",
+      "sprites_joystick": "6923d855b54e96d1e38c0c0e446d9a7e"
      },
      "grade": "human-played",
      "mark": "beta"
