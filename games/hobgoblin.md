@@ -21,8 +21,6 @@ Moving figures: yes (preview.png and the player frames: a cyan player, green and
 
 ## Observations (basis; scope: this recording)
 - observed: controls are read in the IM 2 handler (0x8080 -> 0x9FFA): rows to 0x8205-0x820C, the method routine at (0x8201), result at 0x8203 (bit 4 fire, 3 right, 2 left, 1 down, 0 up). CAPS SHIFT + SPACE restarts. Menu 0xA0D5: 1 Kempston, 2 cursor, 3 Sinclair, 4 keyboard (Q up, A down, O left, P right, M fire). The snapshot is past that menu, keyboard chosen.
-- observed: start keys tested in the simulator from hobgoblin.z80: M then M then M reaches play (0x9411 runs 80 times from frame 109); a single M does not.
-- settled at A1 (Patch plan): all figures, shots and pick-ups are the nine records; 0x87B3 lists pairs of records that can touch; page 0xCD holds the backdrop's tiles (sky, moon, mountains, cave wall).
 
 ## Patch plan (STANDARD 4-5)
 - First questions: clash: yes, as black blocks: a figure's cells replace the scenery's (own colour on black), so each hero, beast, arrow and pick-up walks about in a black box over sky, mountains, trees, pillars and wall. BASIC: no. Edition: 48K game in a 128K state, no paging. In play: yes. Relative: none known.
@@ -109,7 +107,6 @@ Moving figures: yes (preview.png and the player frames: a cyan player, green and
 ## Lessons
 - [local: moved and mirrored pictures compared by content] failed: the first plan drew every picture from the right-facing table; comparing all of them bit for bit found one step of the hero that differs in the moved set. Cost: none, found before the build. Sign: two tables for one figure.
 - [local: a store turned into a load of the same time] worked: six bytes keep all figures out of the tile list with no hook, no time and no register changed; proved by the whole recording run twice.
-- [local: figures here are tiles patched into the PUSH-built tile list at 0xDC00 of this game] worked: reading the pointer-list builder 0x93C3 and the overwriter 0x9C51 showed the figures, which the role table had filed under the tile copier 0x942E; applies to compositors that patch a blit list.
 - [kb lesson.frame-locked-pace-hides-cost] failed: the wait after the copy was timed in whole lines and ended up to 1.5 lines late; the game's pass ends one line before the interrupt, so a drawn picture took 2.56 frames instead of 2.36. Cost: one round, found on the emulator, not in the simulator (which allowed 4 lines). Sign: measure how far from the next interrupt the original's pass ends before choosing the limiter's precision. Cure: count the part of the line at the entry in a tight loop and give it back at the end.
 - [kb lesson.frame-locked-pace-hides-cost] failed: a fade whose every step takes the original 0.99 of a frame took two frames a step with 3 lines of hook in it. Cure: run the game's own colour copy inside the hook at 28 MHz and wait for its time. Sign: a loop with one wait an interrupt and more than 0.9 frame of work.
 - [local: outline masks from the shape alone] failed: the design's rule filled everything the outline cuts off from the outside, the space between the skeleton's legs with it. Cost: none, seen on the first sheet of masks.
