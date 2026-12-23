@@ -61,7 +61,7 @@ e_isr:  push af
         push hl
         push bc
         push de
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         in a,(c)
         push af
         ld a,0x53               ; not-address: a register's number
@@ -76,7 +76,7 @@ e_isr:  push af
         pop af
         nextreg 0x53,a
         pop af
-        ld bc,0x243B
+        ld bc,HW_PORT_NEXT_REG_SELECT
         out (c),a
         pop de
         pop bc
@@ -381,7 +381,7 @@ p_mon:  ld a,(SITE_LOCAL_PIECE_NUMBER)
         or 8
         swapnib
         ld b,a
-        ld hl,(0x5C84)
+        ld hl,(SITE_LOCAL_SYS_PLACE)
         ld a,l
         and 31
         dec a

@@ -147,9 +147,9 @@
   {
    "name": "local.plant.string",
    "addr": "0xC74A",
-   "bytes": "8080",
-   "mask": "ffff",
-   "note": "two empty characters"
+   "bytes": "8080114ac7010200",
+   "mask": "ffffffffffffffff",
+   "note": "two empty characters, then the code that prints them"
   },
   {
    "name": "local.beast.string",
@@ -334,6 +334,12 @@
    "kind": "value",
    "value": "0xE395",
    "note": "the ink a piece is printed in"
+  },
+  {
+   "name": "local.sys.place",
+   "kind": "value",
+   "value": "0x5C84",
+   "note": "system variable DF_CC: the screen address the next character goes to"
   },
   {
    "name": "local.raft.column",
