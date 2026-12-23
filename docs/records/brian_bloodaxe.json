@@ -1,0 +1,177 @@
+{
+ "name": "brian_bloodaxe",
+ "game": "Brian Bloodaxe (The Edge, 1985, 48K)",
+ "doc": "brian_bloodaxe.md",
+ "engine": "brian_bloodaxe",
+ "reference": "brian_bloodaxe",
+ "inputs": {
+  "snapshot": {
+   "name": "brian_bloodaxe.z80",
+   "md5": "eac8dcac7212fae0e453afd53c9579b6",
+   "path": "brian_bloodaxe/brian_bloodaxe.z80",
+   "note": "the recording's own starting snapshot; 161 of 164 chunks equal the file to process (md5 c222374b)"
+  },
+  "recordings": [
+   {
+    "name": "brian_bloodaxe.rzx",
+    "md5": "f3a2c0f560e1911272eba470028758e1",
+    "path": "brian_bloodaxe/brian_bloodaxe.rzx",
+    "role": "verify: a play through 31 rooms (146092 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "brian_bloodaxe"
+ ],
+ "own_modules": [
+  "brian_bloodaxe"
+ ],
+ "data": [
+  "asm/brian_bloodaxe_hooks.asm",
+  "docs/profiles/brian_bloodaxe.json",
+  "docs/sites/brian_bloodaxe.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "brian_bloodaxe.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: the replay with registers, RAM, ports, speed and MMU slots at every hook against the original; every sprite on the screen after every hook against a model that knows only the game's plots; visible colour cells; unit cases at four speeds (tiles, clears, rooms and the sea over lit figures, the interrupt hooks inside a window) and negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "brian_bloodaxe.nex",
+   "md5": "bcc164ffc00ed6421872988f3bcc9ab7"
+  },
+  "sprites": {
+   "file": "brian_bloodaxe_sprites.nex",
+   "md5": "11332fcd0fe530de8357ff3fc7eb17e8"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Brian Bloodaxe (48K)",
+  "engine_col": "brian_bloodaxe (brian_bloodaxe.md)",
+  "build": "brian_bloodaxe_sprites.nex (Brian, the creatures and the items as solid sprites over the game's own pixels)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then stage B3."
+ },
+ "checks": [
+  "asm2profile:brian_bloodaxe"
+ ],
+ "techniques": [
+  {
+   "application": "brian_bloodaxe.figures",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "the one XOR plotter: each lit figure and item a sprite group",
+   "phases": []
+  },
+  {
+   "application": "brian_bloodaxe.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "new pictures into free hardware patterns, then the attributes",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/brian_bloodaxe.md#verify-b2"
+   ],
+   "coverage": "the pace report and the emulator's meter: same keys, original against converted",
+   "result": "see games/brian_bloodaxe.md Verify (B2)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/brian_bloodaxe.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every way into the plotter, the clears, the interrupt handler",
+   "result": "the game's pixels and colour cells stay byte for byte; it never sees the sprites"
+  },
+  "decision": "figures as sprites over the kept pixels",
+  "next_experiment": "hardware: the figures show, the music keeps its pitch"
+ },
+ "built_from": {
+  "sources": "779cdd8c61784f88",
+  "outputs": {
+   "sprites": "11332fcd0fe530de8357ff3fc7eb17e8"
+  }
+ },
+ "results": [
+  {
+   "application": "brian_bloodaxe.figures",
+   "check": "every sprite shown after every hook against the figures the XOR plots leave lit",
+   "scope": "the recording",
+   "evidence": "games/brian_bloodaxe.md#verify-b2",
+   "status": "pass",
+   "build": "11332fcd"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "11332fcd0fe530de8357ff3fc7eb17e8",
+   "date": "2026-12-23",
+   "not_met": {
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 2570, (119, 119): look there)",
+    "sprite-colours-fixed": "look item f: the notes say the game sets the colours of knight, swordsman, car, serpent, fins, sword, dagger, bomb, keys, money bag, plunger, gates, tank, scissors: 1 figure(s) change colour (one figure in two colours at different times: #00FF00/#B6B6B6 at frame 3179 (103, 65), #00FFFF/#FF00FF at frame 3211 (167, 71))",
+    "player-colour": "8 of 52 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 4 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 2831 (build frame 2829) at (24, 131))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 2570, (119, 119): look there)",
+    "f": "the notes say the game sets the colours of knight, swordsman, car, serpent, fins, sword, dagger, bomb, keys, money bag, plunger, gates, tank, scissors: 1 figure",
+    "h": "the gaps of 4 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 2831 (build frame 2829) at (24, 131))"
+   },
+   "pace": 1.0015,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "11332fcd0fe530de8357ff3fc7eb17e8",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
