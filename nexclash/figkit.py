@@ -26,10 +26,10 @@ from dataclasses import dataclass
 
 from . import figoutline, hooklib
 from . import hookdiff as hd
+from .common import PACE_MIN
 
 FORMATS = ('1bpp',)                          # pattern source formats the kit reads (one byte a row; more with K2)
 INK, PAPER, CLEAR = 0x00, 0xFF, 0xE3         # 8-bit pattern indexes: ink, paper (solid), transparent (NR 0x4B reset)
-PACE_MIN = 0.96                               # the owner's minimum, 2026-12-22, flat, compared unrounded
 
 
 @dataclass

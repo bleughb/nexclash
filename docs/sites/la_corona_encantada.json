@@ -1,0 +1,214 @@
+{
+ "game": "la_corona_encantada",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.main.pass",
+   "addr": "0x6BA6",
+   "bytes": "76cd148bcd6f",
+   "note": "main loop: HALT / CALL the player's input / CALL (the pass; B2's pace address is the CALL)"
+  },
+  {
+   "name": "local.pass.show",
+   "addr": "0x6BD6",
+   "bytes": "cd3b9acdcf9b",
+   "note": "main loop: CALL the box copier, then CALL the take-out. Patched: CALL e_show, the sprites from the figure list and then the copy"
+  },
+  {
+   "name": "local.message.show1",
+   "addr": "0x901F",
+   "bytes": "cd3b9acdcf9b",
+   "note": "a message over the room: CALL the box copier, then the take-out. Patched as the main loop"
+  },
+  {
+   "name": "local.scene.player",
+   "addr": "0x91F9",
+   "bytes": "af32a0cd3e19328ecd76",
+   "note": "the player of the scenes that run by themselves (eight in the recording): XOR A / LD (figures flag),A ...; it loops over the plotter with a HALT of its own. Not patched: the scene pace check starts here"
+  },
+  {
+   "name": "local.message.show2",
+   "addr": "0x9255",
+   "bytes": "cd3b9acdcf9b",
+   "note": "a talking scene, 25 passes a page: CALL the box copier, then the take-out. Patched as the main loop"
+  },
+  {
+   "name": "local.message.show3",
+   "addr": "0x92A0",
+   "bytes": "cd3b9acdcf9b",
+   "note": "a talking scene's last 50 passes: CALL the box copier, then the take-out. Patched as the main loop"
+  },
+  {
+   "name": "local.room.build",
+   "addr": "0x989C",
+   "bytes": "cdc5983aa0cd",
+   "note": "a room's picture: CALL the room builder, then LD A,(figures flag). Patched: CALL e_build, the builder and then the coin's cells emptied in the buffer (the coin is a sprite)"
+  },
+  {
+   "name": "local.room.figures",
+   "addr": "0x98AD",
+   "bytes": "cda799cdcf9b",
+   "note": "a room shown with its figures (talking scenes): CALL the picture copier, then the take-out. Patched: CALL e_figs, the copy in quarters, the figures and the coin take their places in the middle of it"
+  },
+  {
+   "name": "local.room.plain",
+   "addr": "0x98B6",
+   "bytes": "cda799217c96",
+   "note": "a room shown before its figures (each new room, and after a coin is taken): CALL the picture copier. Patched: CALL e_room, the copy in quarters, the coin with its third; the figures come with the next pass"
+  },
+  {
+   "name": "local.coin.draw",
+   "addr": "0x8508",
+   "bytes": "cdfc852a21cc01100009dd5e03dd5604cdfc85c9",
+   "note": "the coin's two halves: CALL the tile plotter / LD HL,(picture) / LD BC,16 / ADD HL,BC / DE from the room's record / CALL the plotter / RET. Patched: JP e_coin, the same in the hook: in a room the sprite takes the picture and the plotter writes to the ROM"
+  },
+  {
+   "name": "local.copier.picture",
+   "addr": "0x99A7",
+   "bytes": "3ab1cdfe01cac899",
+   "note": "the picture copier (whole play area and its attributes): LD A,(part flag) / CP 1 / JP Z. Patched: JP e_hide, the whole copier in the hook, in quarters (its LDIR / RET is used), what stood on the screen leaves as the copy passes it"
+  },
+  {
+   "name": "local.copy.return",
+   "addr": "0x99D1",
+   "bytes": "edb0c92163db",
+   "note": "LDIR / RET, the end of the picture copier's part path: the hooks call it for every quarter, so the copy runs from the same memory as the original's (the bytes after the RET, the next part of the copier, identify it)"
+  },
+  {
+   "name": "local.copier.cells",
+   "addr": "0x99D4",
+   "bytes": "2163db110058010002edb0c9",
+   "note": "the picture copier's last part: LD HL,cell buffer / LD DE,attributes / LD BC,512 / LDIR / RET (its values are used)"
+  },
+  {
+   "name": "local.copier.boxes",
+   "addr": "0x9A3B",
+   "bytes": "dd21b3cd3ab2cda7c847",
+   "note": "the box copier: LD IX,figure list / LD A,(count) / AND A / RET Z / LD B,A; copies the old and the new box of each figure from the buffer to the screen"
+  },
+  {
+   "name": "local.builder",
+   "addr": "0x98C5",
+   "bytes": "1163db210bd801ff00",
+   "note": "the room builder: LD DE,attribute buffer / LD HL,tile map / LD BC,255; tiles and colours into the back buffer"
+  },
+  {
+   "name": "local.tile.plotter",
+   "addr": "0x85FC",
+   "bytes": "0608c57e23eb7723eb7e23eb7701ff0009ebc110edc9",
+   "note": "the tile plotter: HL = 16 bytes, DE = screen or buffer address: two cells side by side"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0x9A89",
+   "bytes": "dd21b3cd3ab2cda7c847",
+   "note": "the figure plotter: LD IX,figure list / LD A,(count) / AND A / RET Z / LD B,A. Not patched but for its three stores"
+  },
+  {
+   "name": "local.plotter.line",
+   "addr": "0x9AE0",
+   "bytes": "fd7e00a2b4fd7700fd7e01a3b5fd7701fd7e02a0b1fd7702d9",
+   "note": "plotter, a line's three bytes: LD A,(IY+n) / AND / OR / LD (IY+n),A, three times. Patched: the third byte's LD, AND, OR alone, then JR, two JP to the next instruction and NOPs: the same length, registers, flags and R, nothing stored, 35 T less"
+  },
+  {
+   "name": "local.unpacker",
+   "addr": "0x9C99",
+   "bytes": "3e80d9110100d9cd",
+   "note": "the creature unpacker: HL = packed pictures, DE = target; the build runs it for all twelve types"
+  },
+  {
+   "name": "local.hook.area",
+   "addr": "0x5CD0",
+   "kind": "data",
+   "bytes": "32343537350e0000ff5f000d00141700",
+   "note": "the hooks go here (to 0x5F17): the loader's BASIC text, done with once the game runs (no ROM routine is used), then zeros. No write in the whole recording"
+  },
+  {
+   "name": "local.hook.zeros",
+   "addr": "0x5DB8",
+   "kind": "data",
+   "bytes": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "note": "the zeros of the hook area, 112 bytes below the lowest stack the recording reaches (0x5F88)"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0xCDB3",
+   "note": "the figure list, 4 records of 16 bytes: +0 y (255 none), +1 x, +2/+3 graphic, +4 lines"
+  },
+  {
+   "name": "local.picture.part",
+   "kind": "value",
+   "value": "0xCDB1",
+   "note": "1: the picture copier copies the middle third only"
+  },
+  {
+   "name": "local.room.number",
+   "kind": "value",
+   "value": "0xCD4C",
+   "note": "the room on the screen"
+  },
+  {
+   "name": "local.room.record",
+   "kind": "value",
+   "value": "0xCC1F",
+   "note": "pointer to the room's record of 13 bytes: +0 = 1 while its coin is there, +1/+2 and +3/+4 the screen addresses of the coin's halves (0: none)"
+  },
+  {
+   "name": "local.coin.pointer",
+   "kind": "value",
+   "value": "0xCC21",
+   "note": "pointer to the coin's picture of the moment"
+  },
+  {
+   "name": "local.coin.pictures",
+   "kind": "value",
+   "value": "0xC882",
+   "note": "six coin pictures, 48 bytes apart: 32 bytes of coin, 16 of a scenery tile"
+  },
+  {
+   "name": "local.player.pictures",
+   "kind": "value",
+   "value": "0xBB9B",
+   "note": "ten player pictures of 96 bytes: 24 lines of mask, graphic, mask, graphic"
+  },
+  {
+   "name": "local.creature.pictures",
+   "kind": "value",
+   "value": "0xD4FB",
+   "note": "the room's three unpacked creatures, 256 bytes each: 4 pictures of 16 lines"
+  },
+  {
+   "name": "local.type.pointers",
+   "kind": "value",
+   "value": "0xCD7E",
+   "note": "three pointers into the type table: the room's creatures"
+  },
+  {
+   "name": "local.type.table",
+   "kind": "value",
+   "value": "0xC81E",
+   "note": "the packed pictures of the twelve creature types (words)"
+  },
+  {
+   "name": "local.room.table",
+   "kind": "value",
+   "value": "0xCECB",
+   "note": "48 rooms of 33 bytes, three creatures of 11: +0 along (0 x, 1 y), +1 / +2 its ends, +3 the other coordinate, +4 speed, +5 type, +9 the start"
+  },
+  {
+   "name": "local.back.buffer",
+   "kind": "value",
+   "value": "0xE000",
+   "note": "the back buffer, laid out as the screen, lines 0-127"
+  },
+  {
+   "name": "local.cell.buffer",
+   "kind": "value",
+   "value": "0xDB63",
+   "note": "the back buffer's colour cells"
+  }
+ ]
+}

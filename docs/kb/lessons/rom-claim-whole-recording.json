@@ -9,6 +9,12 @@
    "text": "A ROM scan over the first 13,200 frames saw no reads near the hooks, but complementing ROM 0x1000-0x3FFF changed the replay from frame 18,400 (a map lookup reading ROM through a bad offset); complementing only 0x386E-0x3922 stayed identical over all 741,314 frames.",
    "quote": "complement only the range the build changes (0x386E-0x3922)",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/dustin.md",
+   "text": "B1's ROM path check named 31 ROM bytes the hooks covered: the game's print loop reads 0x3900-0x391F as a graphic. A scan of reads over the whole recording showed the rest of 0x386E-0x3CFF free, so the hooks start at 0x3920.",
+   "quote": "covered 0x3900-0x391F, which the game's print loop reads as a graphic",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

@@ -1,0 +1,25 @@
+{
+ "id": "lesson.hidden-sprite-keeps-five-attribute-bytes",
+ "kind": "pitfall",
+ "claim": "In a block sent to the sprite attribute port, hide a sprite with fourth byte 0x40, not 0x00: with bit 6 clear it takes 4 bytes, and every sprite after it is read a byte early.",
+ "evidence": [
+  {
+   "game": "games/batman_the_caped_crusader.md",
+   "text": "The first build cleared unused entries of a 5-byte table to 0 and sent it with OTIR: one stray tile, found by the sprite pixel check in the first 700 frames; 0x40 in the hidden entries fixed it.",
+   "quote": "a hidden sprite sent with bit 6 of its fourth byte clear took 4 bytes",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "inferred",
+ "area": "platform",
+ "words": [
+  "sprite attributes",
+  "OTIR",
+  "port 0x57",
+  "hidden sprite",
+  "bit 6",
+  "fifth byte"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.7"
+}

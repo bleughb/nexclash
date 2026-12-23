@@ -21,6 +21,12 @@
    "text": "capture y and column of every plot over the whole recording: 372 draws at y 113-120 wrap inside the row table (rows 128-135 land on screen rows 0-7) and 174 at column 31 wrap into the next cell row; both need the clip window set to the play area, the wrapped rows stay on the ULA (keep-ula).",
    "quote": "capture y and column of every plot over the whole recording: 372 draws at y 113-120 wrap inside the row table",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/batman_the_caped_crusader.md",
+   "text": "The plotter switches 16 of its stores on and off to cut a figure at the panel's sides. Hooks at 0xA6BA and 0xA78C, after the cutting and before the drawing, leave those bytes, the skip tests and their time as the original has them.",
+   "quote": "a hook placed after the game's own cutting leaves its switched stores exactly as the original has them",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

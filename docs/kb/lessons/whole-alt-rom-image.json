@@ -32,6 +32,11 @@
    "text": "That is the reason FOR the whole alt ROM image, not against it (first read backwards): without it Fred reads NextZXOS's bytes (6,423 differ). No hook byte in the image; the register block in a RAM page until a start hook puts the ROM back (demonstrated).",
    "quote": "That is the reason FOR the whole alt ROM image, not against it (first read backwards): without it Fred reads",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/thrust.md",
+   "text": "The game takes random numbers from ROM bytes by R and by a walking pointer: Sinclair's ROM whole as the alternative ROM, the hooks in a RAM page at slot 1 inside a hook only.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

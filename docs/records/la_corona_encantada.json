@@ -1,0 +1,196 @@
+{
+ "name": "la_corona_encantada",
+ "game": "La Corona Encantada (48K)",
+ "doc": "la_corona_encantada.md",
+ "engine": "la_corona_encantada",
+ "reference": "la_corona_encantada",
+ "inputs": {
+  "snapshot": {
+   "name": "la_corona_encantada.z80",
+   "md5": "85e97d9f6f675c0304311098866cede4",
+   "path": "la_corona_encantada/la_corona_encantada.z80",
+   "note": "the tape (the file to process) loaded in the simulator: the state the tape leaves, at its start; not the recording's start state, which carries its author's two pokes"
+  },
+  "recordings": [
+   {
+    "name": "la_corona_encantada.rzx",
+    "md5": "bb207235b64445e898226f9e8911b789",
+    "path": "la_corona_encantada/la_corona_encantada.rzx",
+    "role": "verify: the whole game played by a person, clock and energy loss stopped by two pokes (80,273 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "la_corona_encantada"
+ ],
+ "own_modules": [
+  "la_corona_encantada"
+ ],
+ "data": [
+  "asm/la_corona_encantada_hooks.asm",
+  "docs/profiles/la_corona_encantada.json",
+  "docs/sites/la_corona_encantada.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "la_corona_encantada.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto: both whole games side by side from the tape state, every pass; the replay with registers, memory and the composed picture at every hook run; made-up figure lists with all twelve creature types; the tall creatures' two halves as one figure; figures leaving with the copy that wipes them; no sprite written under the beam; the pace of the recording's scenes that play by themselves; an interrupt inside the hooks"
+ },
+ "outputs": {
+  "plain": {
+   "file": "la_corona_encantada.nex",
+   "md5": "540032a301962bec2c2e06479cde357e"
+  },
+  "sprites": {
+   "file": "la_corona_encantada_sprites.nex",
+   "md5": "d2d80102fe5fb8bee8742a48c911fc0c"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "La Corona Encantada (48K)",
+  "engine_col": "la_corona_encantada (la_corona_encantada.md)",
+  "build": "la_corona_encantada_sprites.nex (the player, the creatures and the coin as sprites over the unchanged rooms)",
+  "software": "Verified against the recording and against the original side by side",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:la_corona_encantada"
+ ],
+ "techniques": [
+  {
+   "application": "corona.art",
+   "id": "patch.art-from-own-unpacker",
+   "revision": 1,
+   "target": "the twelve creature types unpacked at build time by the game's own unpacker",
+   "phases": []
+  },
+  {
+   "application": "corona.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside every hook, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "corona.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook gives R back; the game never reads it",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/la_corona_encantada.md"
+   ],
+   "coverage": "1,500 frames of play from the tape state, both games",
+   "result": "574 passes in both; play 1.00, the eight scenes that play by themselves 1.00 or more in the simulator"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/la_corona_encantada.md"
+   ],
+   "coverage": "every reader of the back buffer and the screen attributes",
+   "result": "only the copies, the saves and the draw read the buffer; nothing reads the attributes"
+  },
+  "decision": "sprites over the unchanged rooms, the draw kept running with its stores taken out",
+  "next_experiment": "hardware: figures, coin and room changes"
+ },
+ "built_from": {
+  "sources": "0a13a425545d2f3f",
+  "outputs": {
+   "sprites": "d2d80102fe5fb8bee8742a48c911fc0c"
+  }
+ },
+ "results": [
+  {
+   "application": "corona.art",
+   "check": "the sprite layer against the live graphics at every box copy",
+   "scope": "the recording and all twelve creature types",
+   "evidence": "games/la_corona_encantada.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "d2d80102"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "d2d80102fe5fb8bee8742a48c911fc0c",
+   "date": "2026-12-23",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 806: 1 open pixel(s) at (125, 115))",
+    "player-colour": "4 of 15 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 2 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 506 at (177, 37))"
+   },
+   "look_open": {
+    "c": "holes in 1 figure(s) the original never shows in the same place and pose (frame 806: 1 open pixel(s) at (125, 115))",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 450, (135, 95): look there)",
+    "h": "the gaps of 2 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 506 at (177, 37))"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "848faf2bdbc1325eca7a3db434cfb471",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "d2d80102fe5fb8bee8742a48c911fc0c",
+    "note": "rebuilt under the same version number",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

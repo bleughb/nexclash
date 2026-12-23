@@ -20,6 +20,9 @@ Build: converted writes go to a 1-bit SHADOW screen (page 26 at slot 3, shadow a
   v1.8: the pocket icons (0xA13B, x >= 192) stay on the ULA with no sprite, so their paint 0xA174 is hooked
   (h_ppnt): the game's painter, then the cells its no-move fill writes; without it a carried key took the
   panel's room-dependent colour (player report on the published 1.7).
+  Kempston Fire2 toggle: check_pickup_key (0x938B) JP to a 38-byte stub at free RAM 0xD510 so Kempston
+  Fire2 (port 0x1F bit 5) sets pickup_pressed like Z; stub is in game RAM so it combines with the
+  QAOP alt-ROM toggle (nxc forbids two toggles changing the same bytes).
 
 This module: game facts, the pattern store, the patch object, the build (`auto`), the differential
 verification (a Model of the patched machine: shadow page, hook RAM, sprite hardware; the expected
@@ -102,6 +105,18 @@ QAOP_NAME = 'QAOP + Space'          # the toggle's menu name in the .nxc (nxcout
 QAOP_WHAT = ('QAOP + Space, changes the game logic: with the keyboard chosen, the game reads Q up, A down, O left, '
              'P right, Space fire in place of Q left, W right, E down, R up, T fire (hook at the key read 0x93CD), '
              'and pauses on Caps Shift alone (hook at 0x948A); Kempston, cursor and the menu keys are untouched')
+# Kempston Fire2 -> pickup (opt-in toggle). Stub in free game RAM (asm/atic_atac_v14_kemp2_stub.asm); site
+# 0x938B was LD A,0x7E / OUT (0xFD),A / ... / LD (0x5E20),A / RET. 0xD510.. are zeros in the start state and no
+# recording reads or writes them (scan --range over walk1, walk2, t). The stub leaves every register and flag as the
+# original does; the game reads Kempston itself, so this is no joystick.py route (docs/JOYSTICK.md: `none`).
+KEMP2_ORG = 0xD510
+KEMP2_STUB = bytes.fromhex(
+    '3e7ed3fddbfe2fe60232205ec03a005ee606fe02200ddb1fe62028073e02a732205ec9e600c9')
+KEMP2_SITE = 0x938B
+KFACTS = ((KEMP2_ORG, '00' * len(KEMP2_STUB)), (0x938E, 'fddbfe2fe60232205ec9'))
+KEMP2_NAME = 'Kempston Fire2 pickup'
+KEMP2_WHAT = ('Kempston Fire2 (port 0x1F bit 5) acts as Z / Symbol Shift for pick up and drop when Kempston is '
+              'selected; Fire 1, keyboard, cursor and the QAOP toggle are unchanged (stub at 0xD510, JP at 0x938B)')
 # where each forked segment ends (None: the routine's own return, with the return address at sp + off)
 SEG_END = {0x9159: 0xA403, 0xA1D6: 0xA1D9, 0x9EA0: 0x9EA3, 0x9EA9: 0x9EAC, 0x9F97: 0x9F9B, 0x9FC1: 0x9FC5, 0x99D7: 0x99DA, 0x9A36: 0x9A39,
            0x9A78: 0x9A7B, 0x9ADD: 0x9AE0, 0x9B88: 0x9B8B, 0xA1E6: 0xA1E9, 0x93CD: 0x93E2, 0x948A: 0x9490, POCKET: 0xA177}
@@ -296,11 +311,13 @@ def static_check(code, org=ROM_ORG):
 class AticAtacPatch:
     name = 'Atic Atac figures -> hardware sprites (altrom 0x2000- + shadow page 26 at slot 3; XOR shadow)'
 
-    def __init__(self, prof=None, edit=None, peek=None, colours=None):
+    def __init__(self, prof=None, edit=None, peek=None, colours=None, kemp2=False):
         """edit: {ROM address: bytes} over the hook code (negative controls, the Enhanced builder edit); peek:
-        the game's memory (the pattern store, the drawer ops); colours: the Enhanced colour map or None."""
+        the game's memory (the pattern store, the drawer ops); colours: the Enhanced colour map or None;
+        kemp2: opt-in Kempston Fire2 -> pickup (game-RAM stub at KEMP2_ORG)."""
         from .build import rom48
         self.colours = colours
+        self.kemp2 = bool(kemp2)
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
@@ -357,6 +374,10 @@ class AticAtacPatch:
         if 'h_qaop' in self.syms:           # the toggle build
             for a, old, sym, kind in QSITES:
                 s.append((a, bytes.fromhex(old), bytes([0xC3]) + self.syms[sym].to_bytes(2, 'little')))
+        if self.kemp2:                      # Kempston Fire2 -> pickup (game RAM stub; combines with QAOP)
+            s.append((KEMP2_ORG, bytes(len(KEMP2_STUB)), KEMP2_STUB))
+            s.append((KEMP2_SITE, bytes.fromhex('3e7ed3'),
+                      bytes([0xC3]) + KEMP2_ORG.to_bytes(2, 'little')))
         self.sites = s
         self.interiors = {a + k for a, old, new in s for k in range(1, len(old))} | {0x9F9A, 0x9FC4}
 
@@ -370,7 +391,7 @@ class AticAtacPatch:
             elif cur != old:
                 raise ValueError('unexpected code at %d (%s, expected %s) - not the expected version of the '
                                  'game, or already patched' % (a, cur.hex(), old.hex()))
-        for a, hx in FACTS + (QFACTS if 'h_qaop' in self.syms else ()):
+        for a, hx in FACTS + (QFACTS if 'h_qaop' in self.syms else ()) + (KFACTS if self.kemp2 else ()):
             want = bytes.fromhex(hx)
             cur = bytes(peek(a + k) for k in range(len(want)))
             if cur != want:
@@ -1759,7 +1780,7 @@ def loading_nex(nex, scr):
 
 def _broken(p, edit=None, drop=()):
     """A broken engine: p's own edits (Enhanced: the builder edit) plus `edit`, p's store; sites in `drop` gone."""
-    q = AticAtacPatch(p.prof, edit={**p.edit, **(edit or {})}, peek=p.peek, colours=p.colours)
+    q = AticAtacPatch(p.prof, edit={**p.edit, **(edit or {})}, peek=p.peek, colours=p.colours, kemp2=p.kemp2)
     q.store = p.store
     if drop:
         q.sites = [x for x in q.sites if x[0] not in drop]
@@ -2107,6 +2128,56 @@ class _Ports:
         self.log.append(('OUT', port, value))
 
 
+def kemp2_units(nex, mem0, mode, qaop_nex=None):
+    """The Kempston Fire2 toggle on the BUILT bytes (banks 5, 2, 0) against the original (mem0): CALL 0x938B, menu
+    selection 0 (keyboard), 2 (Kempston), 4 (cursor), 6, every Z / Symbol Shift / other-key set x every Kempston byte.
+    mode 'on': with Kempston chosen, Fire2 (bit 5) gives what the original gives with Z held; every other case is the
+    original's own. mode 'off': all of them. Compared: every register and flag of CMP, memory, the OUTs, the return.
+    qaop_nex: the QAOP + Space build, both toggles' bytes put over the default (nex, qaop_nex: each against mem0 at the
+    pickup routine and its stub), as the .nxc menu combines them. -> (cases, failures)."""
+    from skoolkit.simulator import Simulator
+    from .nextboot import load_nex
+    banks = load_nex(nex)[0]
+    build = list(mem0[:0x4000]) + list(banks[5] + banks[2] + banks[0])
+    if qaop_nex is not None:
+        qb = load_nex(qaop_nex)[0]
+        both = list(mem0[:0x4000]) + list(qb[5] + qb[2] + qb[0])
+        for a, n in ((KEMP2_SITE, 3), (KEMP2_ORG, len(KEMP2_STUB))):
+            both[a:a + n] = build[a:a + n]
+        build = both
+    orig = list(mem0)
+    fails, n = [], 0
+
+    def run(m, sel, keys, kemp):
+        m = list(m)
+        m[0x5E00] = (m[0x5E00] & ~6) | sel
+        m[0x5E20] = 0xAA
+        m[0xFEFE], m[0xFEFF] = 0, 0
+        start = list(m)
+        ports = _Ports(keys, kemp=kemp)
+        sim = Simulator(m, {'SP': 0xFEFE, 'PC': KEMP2_SITE, 'A': 0x55, 'F': 0x01, 'BC': 0x1234, 'DE': 0x5678,
+                            'HL': 0x9ABC, 'IX': 0xEA90, 'IY': 0x5C3A})
+        sim.set_tracer(ports)
+        R = sim.registers
+        steps = 0
+        while R[24] != 0:
+            sim.opcodes[m[R[24]]]()
+            steps += 1
+            if steps > 10000:
+                return None
+        return ([R[i] for i in CMP], {i: m[i] for i in range(0x4000, 65536) if m[i] != start[i]},
+                [x for x in ports.log if x[0] == 'OUT'])
+    for sel in (0, 2, 4, 6):
+        for keys in ((), ('Z',), ('SYM',), ('Z', 'SYM'), ('SHIFT', 'X', 'M', 'SPACE'), ('Q', 'W', 'T', '0')):
+            for kemp in range(64):
+                n += 1
+                fire2 = mode == 'on' and sel == 2 and kemp & 0x20
+                got = run(build, sel, keys, kemp)
+                if got is None or got != run(orig, sel, ('Z',) if fire2 else keys, kemp):
+                    fails.append(('selection %d' % sel, keys, 'Kempston %02X' % kemp))
+    return n, fails
+
+
 def qaop_units(nex, mem0, mode, negswap=False):
     """The toggle on the BUILT bytes (alt ROM page 24 over ROM 0x2000-, banks 5, 2, 0 of the .nex) against the
     original (mem0). mode 'on' (the toggle build): A. keyboard chosen, CALL 0x93BE, all 32 Q A O P Space
@@ -2223,7 +2294,10 @@ def _negswap_edit():
     return {ROM_ORG + i + 1: b'\x00\xe6\x01', ROM_ORG + j + 1: b'\x00\xe6\x02'}
 
 
-SETS = (('sprites', False, False), ('enhanced', False, True), ('sprites_qaop', True, False), ('enhanced_qaop', True, True))
+# (set name, qaop, enhanced, kemp2)
+SETS = (('sprites', False, False, False), ('enhanced', False, True, False),
+        ('sprites_qaop', True, False, False), ('enhanced_qaop', True, True, False),
+        ('sprites_kemp2', False, False, True), ('enhanced_kemp2', False, True, True))
 _JOB = {}
 
 
@@ -2231,10 +2305,11 @@ def _job_init(mem0, colours):
     _JOB.update(mem0=mem0, colours=colours)
 
 
-def _patch(mem0, qaop, enh, colours, extra=None, keep_vacate=False, drop=()):
+def _patch(mem0, qaop, enh, colours, kemp2=False, extra=None, keep_vacate=False, drop=()):
     prof = load_qprofile() if qaop else load_profile()
     edit = enhanced_edit(AticAtacPatch(prof=prof).rom_code) if enh else {}
-    p = AticAtacPatch(prof=prof, edit={**edit, **(extra or {})}, peek=mem0.__getitem__, colours=colours if enh else None)
+    p = AticAtacPatch(prof=prof, edit={**edit, **(extra or {})}, peek=mem0.__getitem__,
+                      colours=colours if enh else None, kemp2=kemp2)
     if keep_vacate or drop:
         p = _broken(p, drop=(VACATE if keep_vacate else ()) + tuple(drop))
     return p
@@ -2246,16 +2321,18 @@ def _verify_job(job):
     import time
     global qaop_ports
     sname, r, negn, stop = job
-    qaop, enh = next((q, e) for n, q, e in SETS if n == sname)
+    qaop, enh, kemp2 = next((q, e, k) for n, q, e, k in SETS if n == sname)
     mem0, colours = _JOB['mem0'], _JOB['colours']
-    p = _patch(mem0, qaop, enh, colours, extra=_negswap_edit() if negn == 'negswap' else None,
+    p = _patch(mem0, qaop, enh, colours, kemp2=kemp2, extra=_negswap_edit() if negn == 'negswap' else None,
                keep_vacate=negn == 'vacated kept', drop=(POCKET,) if negn == 'pocket unhooked' else ())
     keep = qaop_ports
     if negn == 'offhook':
         qaop_ports = _offhook
     t = time.time()
     try:
-        c, ex, st = verify(p, r, stop=stop, collect=3 if negn is None and not qaop else 0) + ((),) * (qaop or negn is not None)
+        # kemp2 does not change RZX keys; still collect states from the default / qaop sets only
+        c, ex, st = verify(p, r, stop=stop, collect=3 if negn is None and not qaop and not kemp2 else 0) + (
+            (),) * (qaop or kemp2 or negn is not None)
     finally:
         qaop_ports = keep
     return sname, r, negn, dict(c), ex, st, time.time() - t
@@ -2270,7 +2347,8 @@ def auto(a, z80, name, out, say):
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     say('Game      : %s' % name)
     say('Engine    : atic_atac_v14 (opt-in rework of atic_atac, Atic Atac .nxc v1.4: v1.3 (hook speed, door / furniture '
-        'flicker fix, menu clear hooked, "QAOP + Space" toggle; Enhanced; loading screen) + the pace limiter)')
+        'flicker fix, menu clear hooked, "QAOP + Space" toggle; Enhanced; loading screen) + the pace limiter; '
+        '"Kempston Fire2 pickup" toggle)')
     plain = os.path.join(out, name + '.nex')
     conv = zt.convert(z80, plain, TAIL_ADDR, True, quiet=True)
     bad = check(plain, z80, None, (conv[1], conv[1] + len(conv[2])))
@@ -2292,8 +2370,8 @@ def auto(a, z80, name, out, say):
     ok = not bad
     sets = [x for x in SETS if colours or not x[2]]
     built = {}
-    for sname, qaop, enh in sets:
-        p = _patch(mem0, qaop, enh, colours)
+    for sname, qaop, enh, kemp2 in sets:
+        p = _patch(mem0, qaop, enh, colours, kemp2=kemp2)
         stc = static_check(p.rom_code)
         f = os.path.join(out, '%s_%s.nex' % (name, sname))
         conv = zt.convert(start, f, None, True, quiet=True, patch=p)
@@ -2311,11 +2389,15 @@ def auto(a, z80, name, out, say):
     json.dump({'engine': 'atic_atac_v14', 'start': 'as atic_atac', 'sets': [x[0] for x in sets]},
               open(os.path.join(out, name + '_decisions.json'), 'w'))
     b = {k: os.path.basename(f) for k, f in built.items()}   # the outputs by role, for the .nxc (nxcout.manifest)
+    toggles = {
+        QAOP_NAME: {'logic': True, 'what': QAOP_WHAT, 'default': b['sprites_qaop'],
+                    'colours': {'Enhanced': {'default': b['enhanced_qaop']}} if 'enhanced_qaop' in b else {}},
+        KEMP2_NAME: {'logic': True, 'what': KEMP2_WHAT, 'default': b['sprites_kemp2'],
+                     'colours': {'Enhanced': {'default': b['enhanced_kemp2']}} if 'enhanced_kemp2' in b else {}},
+    }
     json.dump({'default': b['sprites'], 'loading': None, 'plain': os.path.basename(plain),
                'colours': {'Enhanced': {'default': b['enhanced']}} if 'enhanced' in b else {},
-               'toggles': {QAOP_NAME: {'logic': True, 'what': QAOP_WHAT, 'default': b['sprites_qaop'],
-                                       'colours': {'Enhanced': {'default': b['enhanced_qaop']}} if 'enhanced_qaop' in b
-                                       else {}}}},
+               'toggles': toggles},
               open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
     if getattr(a, 'decisions', None):
         say('Result    : %s (rebuild from stored decisions, no verification)' % ('PASSED' if ok else 'FAILED'))
@@ -2335,7 +2417,7 @@ def auto(a, z80, name, out, say):
         return False
     stop = getattr(a, 'quick', None)
     shortest = min(rzxs, key=os.path.getsize)
-    jobs = [(sn, r, None, stop) for sn, q, e in sets for r in rzxs]
+    jobs = [(sn, r, None, stop) for sn, q, e, k in sets for r in rzxs]
     jobs += [('sprites', shortest, 'vacated kept', stop), ('sprites_qaop', shortest, 'negswap', stop),
              ('sprites_qaop', shortest, 'offhook', stop), ('sprites', shortest, 'pocket unhooked', stop)]
     t = time.time()
@@ -2363,7 +2445,7 @@ def auto(a, z80, name, out, say):
             say('Negative  : %s %s on %s: %s' % (sname, negn, os.path.basename(r),
                                                  'detected (%s)' % ', '.join(sorted(fails))[:160] if fails else 'NOT DETECTED!'))
     say('            replays %.0fs wall' % (time.time() - t))
-    for sname in [x[0] for x in sets if not x[1]]:
+    for sname in [x[0] for x in sets if not x[1] and not x[3]]:  # base colour sets only (not QAOP / Kemp2 toggles)
         if not states.get(sname):
             ok = False
             say('Unit      : %s: no captured states' % sname)
@@ -2411,5 +2493,24 @@ def auto(a, z80, name, out, say):
         say('Keys      : %s, toggle %s%s: %d cases, %d failing -> %s' % (
             sname, mode, ' (negative: O and P swapped)' if neg else ' (negative)' if want_fail else '', n, len(fl),
             ('detected' if fl else 'NOT DETECTED!') if want_fail else ('PASS' if not fl else 'FAIL %s' % fl[:3])))
+    k2 = [('sprites_kemp2', 'on', False, None), ('sprites', 'off', False, None), ('sprites', 'on', True, None),
+          ('sprites_kemp2', 'on', False, 'sprites_qaop')]
+    if 'enhanced' in built:
+        k2 += [('enhanced_kemp2', 'on', False, None), ('enhanced_kemp2', 'on', False, 'enhanced_qaop')]
+    for sname, mode, want_fail, both in k2:
+        n, fl = kemp2_units(built[sname], mem0, mode, built[both] if both else None)
+        good = bool(fl) == want_fail
+        ok = ok and good
+        say('Kempston  : %s%s, toggle %s%s: %d cases, %d failing -> %s' % (
+            sname, ' with %s' % QAOP_NAME if both else '', mode, ' (negative)' if want_fail else '', n, len(fl),
+            ('detected' if fl else 'NOT DETECTED!') if want_fail else ('PASS' if not fl else 'FAIL %s' % fl[:3])))
+    for base, one, two in [x for x in (('sprites', 'sprites_qaop', 'sprites_kemp2'),
+                                       ('enhanced', 'enhanced_qaop', 'enhanced_kemp2')) if x[0] in built]:
+        b0, b1, b2 = (open(built[x], 'rb').read() for x in (base, one, two))
+        hit = [i for i in range(len(b0)) if b1[i] != b0[i] and b2[i] != b0[i]] if len(b0) == len(b1) == len(b2) else [-1]
+        moved = sum(1 for x, y in zip(b0, b2) if x != y)
+        ok = ok and not hit and 0 < moved <= 3 + len(KEMP2_STUB)
+        say('Toggles   : %s: %s changes %d bytes of the default build, none of them %s\'s -> %s' % (
+            base, KEMP2_NAME, moved, QAOP_NAME, 'PASS' if not hit else 'FAIL (%d shared)' % len(hit)))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok

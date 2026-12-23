@@ -221,6 +221,8 @@ class Side:
     def __init__(self, sim, st=None, build=False, hook_code=None, flat=False):
         self.sim, self.R, self.mem, self.st = sim, sim.registers, sim.memory, st
         self.build, self.flat, self.hook_code = build, flat, hook_code
+        from .pacerun import game_page
+        self.own_page = game_page(st) if build and st.get('mmu') else None
         self.cyc, self.next_int = 0, FRAME_T
         if build:
             st.setdefault('sprites', Sprites())
@@ -759,6 +761,8 @@ class Run:
         b = self.b
         if pc < GAME:
             return not (b.hook_code and b.hook_code(pc, b.st))
+        if b.own_page and not b.own_page(pc):            # a page of the build's own over game memory (pacerun.run: the same test)
+            return False
         return not self.own(b, pc) or (b.bank() if pc >= 0xC000 and self.own_hi else None, pc) in self.sites
 
     # --- the original

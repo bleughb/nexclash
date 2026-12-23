@@ -1,0 +1,188 @@
+{
+ "name": "batman_the_caped_crusader",
+ "game": "Batman: The Caped Crusader, A Fete Worse than Death (128K)",
+ "doc": "batman_the_caped_crusader.md",
+ "engine": "batman_the_caped_crusader",
+ "reference": "batman_the_caped_crusader",
+ "inputs": {
+  "snapshot": {
+   "name": "batman_the_caped_crusader.z80",
+   "md5": "8cc5339d70a3f1ff6daec4810a46ac98",
+   "path": "batman_the_caped_crusader/batman_the_caped_crusader.z80",
+   "note": "the recording's own start state, on a card before the menu"
+  },
+  "recordings": [
+   {
+    "name": "batman_the_caped_crusader.rzx",
+    "md5": "e9a46a8239fef38bf0f8fbbad02ff20c",
+    "path": "batman_the_caped_crusader/batman_the_caped_crusader.rzx",
+    "role": "verify: a person's game, 21 minutes of play (64,808 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "batman_the_caped_crusader"
+ ],
+ "own_modules": [
+  "batman_the_caped_crusader"
+ ],
+ "data": [
+  "asm/batman_the_caped_crusader_hooks.asm",
+  "docs/profiles/batman_the_caped_crusader.json",
+  "docs/sites/batman_the_caped_crusader.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "batman_the_caped_crusader.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto: at every pass of the replay the original without its figures and the converted game from one state: registers (R's low bits and the dead ones left out, see the notes), memory, screen and colour cells equal, every sprite pixel against the picture decoded from the bytes the game would draw, the pass's time against the original's; every 8th pass the game's own drawer run for each figure, every 16th pass run on to the next one with its interrupts; both option builds; every picture of the table both ways round; 12 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "batman_the_caped_crusader.nex",
+   "md5": "0262d7b7e9869414b6752ed479a7b784"
+  },
+  "sprites": {
+   "file": "batman_the_caped_crusader_sprites.nex",
+   "md5": "8364ad31c11d0c17cbaecd3f15f578cd"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Batman: The Caped Crusader, A Fete Worse than Death (128K)",
+  "engine_col": "batman_the_caped_crusader (batman_the_caped_crusader.md)",
+  "build": "batman_the_caped_crusader_sprites.nex (Batman, villains, batarang and ground figures as sprites in fixed colours over the unchanged comic panels)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then B3."
+ },
+ "checks": [
+  "asm2profile:batman_the_caped_crusader"
+ ],
+ "techniques": [
+  {
+   "application": "batman_the_caped_crusader.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "every sprite of a pass shown in one burst after its last drawing (0xB58E)",
+   "phases": []
+  },
+  {
+   "application": "batman_the_caped_crusader.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "bit 7 of R (frame flag, direction) never written by a hook; the low bits loaded afresh at 0x9D57 every pass",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/batman_the_caped_crusader.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every pass of the replay",
+   "result": "a pass is 164 T longer on average (least -804, most 3,418 of three frames of 70,908 T) over all 16,156 passes of the recording"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/batman_the_caped_crusader.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every screen store and read of the drawers",
+   "result": "the panel is copied whole every pass and nothing reads the figures back from the screen"
+  },
+  "decision": "sprites in place of the drawings, each drawing's own time kept",
+  "next_experiment": "hardware: the figures show in their colours behind door frames and items, nothing is left over a message box or the status screen"
+ },
+ "built_from": {
+  "sources": "fc277d73412d5927",
+  "outputs": {
+   "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
+  }
+ },
+ "results": [
+  {
+   "application": "batman_the_caped_crusader.figures",
+   "check": "every sprite pixel against the figures' own graphics at every pass; screen, memory and registers",
+   "scope": "the recording",
+   "evidence": "games/batman_the_caped_crusader.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "8364ad31"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "8364ad31c11d0c17cbaecd3f15f578cd",
+   "date": "2026-12-23",
+   "not_met": {
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 586, (96, 80): look there)",
+    "player-colour": "4 of 7 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (7 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 586, (96, 80): look there)",
+    "h": "no figure of the original could be told from its scenery at any moment (7 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "5f6f8cb838bb85e970ccd25de3f16915",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "8364ad31c11d0c17cbaecd3f15f578cd",
+    "note": "rebuilt under the same version number",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

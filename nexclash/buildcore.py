@@ -124,7 +124,7 @@ def _cmd_auto(a):
     say = lambda s='': (rep.append(s), print(s))
     pin = _record_pin(z80, a)
     frozen = pin is not None and not getattr(a, 'altrom_fill', None)
-    _AUTO.update(rzx=[] if getattr(a, 'decisions', None) or frozen else list(a.rzx or []),
+    _AUTO.update(rzx=[] if getattr(a, 'decisions', None) else list(a.rzx or []),
                  quick=getattr(a, 'quick', None), z80=z80, frozen=frozen, unpacked_pc=None, sd_known=[],
                  started=time.time() - 2)
     _CHECKS.clear()
@@ -391,12 +391,14 @@ def rom_identity():
 def _rom_paths(out, rep):
     """docs/REFACTOR.md 7: every ROM byte the original game uses in the recordings against what each
     built .nex gives it on the Next (nextboot.rom_paths; ROM model: nextboot.rom_model()). New builds
-    only: a pinned game verifies as it was verified (record pin), a --decisions rebuild replays nothing."""
+    only: a pinned game verifies as it was verified (record pin), but what its pin waives is looked for and said (PIN HIDES: a real
+    difference is the game's to fix, never the pin's to hide); a --decisions rebuild replays nothing."""
     import glob
     from nexclash import nextboot
     rzxs, quick = _AUTO.get('rzx'), _AUTO.get('quick')
     nexes = sorted(glob.glob(os.path.join(out, '*.nex')))
-    if any(c['check'] == 'rom_paths' for c in _CHECKS):      # waived: the record pin
+    waived = next((c for c in _CHECKS if c['check'] == 'rom_paths'), None)      # the record pin
+    if waived and not (rzxs and nexes):
         return
     if not rzxs or not nexes:
         runchecks.add(_CHECKS, 'rom_paths', 'not run', 'no recordings' if not rzxs else 'no .nex built', required=False)
@@ -410,11 +412,23 @@ def _rom_paths(out, rep):
         import traceback
         tb = traceback.extract_tb(e.__traceback__)[-1]
         why = 'the check itself failed (%s: %s, %s line %d)' % (type(e).__name__, e, os.path.basename(tb.filename), tb.lineno)
+        if waived:
+            rep.append('ROM paths : waived (record pin); what it waives is not known: %s' % why)
+            print(rep[-1])
+            return
         rep.append('ROM paths : NOT CHECKED: %s; the builds above stand, their ROM paths are unproven' % why)
         print(rep[-1])
         runchecks.add(_CHECKS, 'rom_paths', 'incomplete', why)
         return
     st, why, cov = runchecks.rom_paths(res, rzxs, nexes)
+    if waived:                                               # status and stamp as before; the difference is in the report and the status text
+        hid = [x.replace('MISMATCH: ', '') for nex in nexes for x in res[nex][1] if 'MISMATCH' in x] if st == 'fail' else []
+        waived['why'] += '; PIN HIDES: %s' % why if hid else ''
+        rep.append('ROM paths : waived (record pin)%s' % (': PIN HIDES %d difference(s) of the ROM the game reads or runs:' % len(hid) if hid else
+                                                          ', and no difference found' if st == 'pass' else '; %s' % why))
+        rep.extend('            ' + x.strip() for x in hid)
+        print('\n'.join(rep[-1 - len(hid):]))
+        return
     runchecks.add(_CHECKS, 'rom_paths', st, why, coverage=cov)
     rep.append('ROM paths : ROM model %s (%.0fs)' % (nextboot.rom_model(), time.time() - t))
     for nex in nexes:
@@ -556,8 +570,11 @@ def run(a):
             for f in a.files:
                 print(rzxmod.info(f))
         elif a.action == 'extract':
-            o, ext = rzxmod.extract(a.files[0], a.output)
-            print('snapshot 0 (%s) -> %s' % (ext, o))
+            if (a.output or '').lower().endswith('.z80'):     # a real .z80, whatever the recording holds (Fuse writes SZX)
+                print('snapshot 0 -> %s' % rzxmod.extract_z80(a.files[0], a.output))
+            else:
+                o, ext = rzxmod.extract(a.files[0], a.output)
+                print('snapshot 0 (%s) -> %s' % (ext, o))
         elif a.action == 'strip':
             out = a.output or os.path.splitext(a.files[0])[0] + '_stripped.rzx'
             print('dropped %d autosave snapshot(s)' % rzxmod.strip(a.files[0], out))

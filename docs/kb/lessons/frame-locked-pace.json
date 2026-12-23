@@ -17,6 +17,12 @@
    "game": "games/ghosts_n_goblins.md",
    "text": "Cut only until the late tail fits: hook time fell 12% and lost frames went 38 to 8.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/la_corona_encantada.md",
+   "text": "Pace 1.00 in play, but the scenes with a loop of their own, a pass on the edge of one frame, ran at 0.88 to 0.99: about 1,100 T of hook tipped passes over. Won back from the draw's dead loads and stores; time every loop that calls the hooked plotter.",
+   "quote": "does a pass in one or two frames",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

@@ -1,0 +1,36 @@
+{
+ "id": "lesson.rom-byte-exception-answers-every-reader",
+ "kind": "pitfall",
+ "claim": "Several instructions can read the same ROM byte a build replaced. One that writes it back to ROM is harmless; the next may test it. Judge every reader, and prove it by replaying the original with those bytes changed.",
+ "limit": "The replay covers what the recording ran. Only the ROM's bytes are changed, never the game's.",
+ "evidence": [
+  {
+   "game": "games/arkanoid.md",
+   "text": "0x877F to 0x87C3 only write the bytes above the screen back; the alien's draw at 0x8A48 tests them for an overlap. With those bytes changed the original leaves its input in four of six recordings.",
+   "shown_on": "analysis"
+  },
+  {
+   "game": "games/tranz_am.md",
+   "text": "All four bytes complemented: both recordings replay with the same RAM and registers at every frame end, so the reads change nothing.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "platform",
+ "words": [
+  "rom",
+  "rom paths",
+  "rom_paths_known",
+  "alt rom",
+  "collision",
+  "above the screen"
+ ],
+ "enforced_by": [
+  "nexclash/nextboot.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

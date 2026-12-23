@@ -20,6 +20,12 @@
    "text": "The copier's second CALL (rows 8-9, the end of a full copy) becomes a CALL to a stub that CALLs the copier, then the commit: 386 commits in 2000 frames, the sprite layer equal to the live figures' visible pixels at each.",
    "quote": "the copier's second CALL 0x7D23 becomes a CALL to a stub that runs the copier, then the commit",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/la_corona_encantada.md",
+   "text": "The other way round when the buffer holds no figures any more: the copy moves scenery only, so commit BEFORE it. It starts in the bottom border and ends about screen line 50: sprites committed after it would tear there, and the look read them one pass late (a false depth fault).",
+   "quote": "so the sprites now change before the copy, in the bottom border",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

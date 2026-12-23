@@ -1,0 +1,433 @@
+{
+ "game": "thrust",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "main.loop",
+   "addr": "0xC351",
+   "bytes": "3a186da7200a",
+   "mask": "ffffffffffff",
+   "note": "LD A,(0x6D18) right after the wait and the erase: ship, tether and shield are drawn next. Patched: CALL t_pass, all sprites set, the displaced load"
+  },
+  {
+   "name": "local.land.copy",
+   "addr": "0xC3B0",
+   "bytes": "cd6c9dcd4ac9",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x9D6C, the land's copy by one cell. Patched: CALL t_copy, waits until the beam has left the play area, then the copy at 28 MHz"
+  },
+  {
+   "name": "local.land.moved",
+   "addr": "0xC3B3",
+   "bytes": "cd4ac9cd78cd",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xC94A right after the copy. Patched: CALL t_copied, ship, pod and shield at their new places"
+  },
+  {
+   "name": "local.redrawn",
+   "addr": "0xC3DF",
+   "bytes": "cdf8a73e02cd",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xA7F8 after the figures are drawn again. Patched: CALL t_drawn, the copy's own time given back, the caller's speed"
+  },
+  {
+   "name": "local.own.drawn",
+   "addr": "0xA81C",
+   "bytes": "cd56a8cd2fa8",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xA856, one of the ship's shots: erased, moved, drawn; every way out comes back to + 3. Patched: CALL t_own, waits for the beam and runs it at 28 MHz, t_owned behind it sets the sprite"
+  },
+  {
+   "name": "local.enemy.drawn",
+   "addr": "0xAF28",
+   "bytes": "cd7daf1845",
+   "mask": "ffffffffff",
+   "note": "CALL 0xAF7D, one enemy shot (IX) erased, moved and drawn. Patched: CALL t_enemy, as local.own.drawn"
+  },
+  {
+   "name": "local.own.hit",
+   "addr": "0xAB16",
+   "bytes": "dd360000c9",
+   "mask": "ffffffffff",
+   "note": "LD (IX+0),0 / RET: a shot that hits has been taken off. Patched: CALL t_hit, its sprite too, the displaced store, a NOP left"
+  },
+  {
+   "name": "local.pod.drawn",
+   "addr": "0xC452",
+   "bytes": "cd70943e03cd7094",
+   "mask": "ffffffffffffffff",
+   "note": "CALL 0x9470 twice: the pod is erased and drawn, before the wait. Patched: CALL t_pod, waits for the beam and runs both at 28 MHz"
+  },
+  {
+   "name": "local.pod.done",
+   "addr": "0xC45A",
+   "bytes": "3a785ca7",
+   "mask": "ffffffff",
+   "note": "LD A,(0x5C78) behind them, also reached without them. Patched: CALL t_podded, the pod's sprite, the displaced load"
+  },
+  {
+   "name": "local.own.one",
+   "addr": "0xA856",
+   "bytes": "2a53a87efe00",
+   "mask": "ffffffffffff",
+   "note": "one of the ship's shots; unpatched"
+  },
+  {
+   "name": "local.low.free",
+   "addr": "0x5B60",
+   "bytes": "00000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "printer buffer behind the start-up tail, untouched over the whole recording: more trampolines"
+  },
+  {
+   "name": "local.wipe",
+   "addr": "0x9BE8",
+   "bytes": "dde5dd219e610628",
+   "mask": "ffffffffffffffff",
+   "note": "PUSH IX / LD IX,0x619E: the play area is cleared, five callers. Patched: JP t_clear, every sprite off, the displaced code, back at + 6"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xE04D",
+   "bytes": "a7ca38e1cdaa93ed43fa6c",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the ship's stroke plotter (A = 0: erase); unpatched: every screen write and pixel test stays"
+  },
+  {
+   "name": "local.place",
+   "addr": "0x93AA",
+   "bytes": "3af96cfe012809ed4be96c",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the ship's place from the middle and the swing table; unpatched, the hook does the same sum and writes nothing"
+  },
+  {
+   "name": "local.shield.plotter",
+   "addr": "0x88B8",
+   "bytes": "a7caea89fe02283c3a186d",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the shield's ring; unpatched"
+  },
+  {
+   "name": "local.pod.plotter",
+   "addr": "0x9470",
+   "bytes": "473af96ca7c878a7cade95",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the pod's ring; unpatched"
+  },
+  {
+   "name": "local.shot.plotter",
+   "addr": "0xAA9B",
+   "bytes": "3a217d3c32217d2a53a8",
+   "mask": "ffffffffffffffffffff",
+   "note": "one of the ship's shots; unpatched"
+  },
+  {
+   "name": "local.enemy.plotter",
+   "addr": "0xAF7D",
+   "bytes": "dd7e09ddbe0dca45b0",
+   "mask": "ffffffffffffffffff",
+   "note": "one enemy shot; unpatched"
+  },
+  {
+   "name": "local.copy",
+   "addr": "0x9D6C",
+   "bytes": "fe00c2559f3adb6c",
+   "mask": "ffffffffffffffff",
+   "note": "the land's copy: colours, then eight copiers with interrupts off, then the new edge"
+  },
+  {
+   "name": "local.guns",
+   "addr": "0xC94A",
+   "bytes": "3acf6ca72007",
+   "mask": "ffffffffffff",
+   "note": "called by local.land.moved's displaced CALL"
+  },
+  {
+   "name": "local.own.move",
+   "addr": "0xA7F8",
+   "bytes": "3a176da7c29fac",
+   "mask": "ffffffffffffff",
+   "note": "called by local.redrawn's displaced CALL"
+  },
+  {
+   "name": "local.countdown",
+   "addr": "0x8BCE",
+   "bytes": "3a6463fe02ca2f8c",
+   "mask": "ffffffffffffffff",
+   "note": "called by local.both.moved's displaced CALL"
+  },
+  {
+   "name": "local.free",
+   "addr": "0xC89C",
+   "bytes": "00000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "0xC89C-0xC949: 174 zeros between the delay table (0xC88E, 14 bytes) and 0xC94A, untouched over the whole recording; the trampolines"
+  },
+  {
+   "name": "local.ship.pictures",
+   "kind": "value",
+   "value": "0xD7A0",
+   "note": "24 words: the ship's stroke shapes by angle (two sign and offset pairs, then strokes to 0xFF)"
+  },
+  {
+   "name": "local.pod.shape",
+   "kind": "value",
+   "value": "0x9605",
+   "note": "the pod's ring, strokes from 5 lines above its middle"
+  },
+  {
+   "name": "local.shield.shape",
+   "kind": "value",
+   "value": "0x8A10",
+   "note": "the shield's ring, strokes from its top"
+  },
+  {
+   "name": "local.shield.table",
+   "kind": "value",
+   "value": "0x8A64",
+   "note": "24 entries of 4 bytes: the ring's place by angle (sign, up, sign, right; sign 0xFF is minus)"
+  },
+  {
+   "name": "local.shot.pictures",
+   "kind": "value",
+   "value": "0xD25E",
+   "note": "64 pictures of 8 bytes, a 3 x 3 cross at each place of a cell, cut at the cell's edges, end marks between the rows: the ship's shots"
+  },
+  {
+   "name": "local.lost",
+   "kind": "value",
+   "value": "0x6D18",
+   "note": "not 0: the ship is lost"
+  },
+  {
+   "name": "local.pod.lost",
+   "kind": "value",
+   "value": "0x6D19",
+   "note": "not 0: the pod is lost"
+  },
+  {
+   "name": "local.pod.held",
+   "kind": "value",
+   "value": "0x6CF9",
+   "note": "1: the pod hangs from the ship"
+  },
+  {
+   "name": "local.mid",
+   "kind": "value",
+   "value": "0x6CE9",
+   "note": "word: y up (screen y = 175 - it), x: the ship, or with the pod the middle both swing round"
+  },
+  {
+   "name": "local.ship.swing",
+   "kind": "value",
+   "value": "0x6CFC",
+   "note": "pointer to the ship's place from the middle: x, y up, bit 7 the sign"
+  },
+  {
+   "name": "local.pod.swing",
+   "kind": "value",
+   "value": "0x6CF4",
+   "note": "pointer to the pod's place, the same form"
+  },
+  {
+   "name": "local.angle",
+   "kind": "value",
+   "value": "0x6D27",
+   "note": "0-23"
+  },
+  {
+   "name": "local.shield.key",
+   "kind": "value",
+   "value": "0x941B",
+   "note": "0: the shield key is held"
+  },
+  {
+   "name": "local.shot.records",
+   "kind": "value",
+   "value": "0xACAD",
+   "note": "4 records of 14 bytes: +0 on, +1 age, +6 picture, +8 screen address, +12 column, +13 row"
+  },
+  {
+   "name": "local.enemy.count",
+   "kind": "value",
+   "value": "0x9150",
+   "note": "guns of the level, 3 to 33; at most 8 shots alive (0x9151)"
+  },
+  {
+   "name": "local.enemy.records",
+   "kind": "value",
+   "value": "0x9156",
+   "note": "records of 18 bytes: +0 x, +1 its high byte, +2 y up, +3 its high byte, +4 on, +14 to +17 where its gun is: a shot still there is new"
+  },
+  {
+   "name": "local.land.way",
+   "kind": "value",
+   "value": "0x6CDA",
+   "note": "bits 1-4: the way the land moves"
+  },
+  {
+   "name": "local.lines",
+   "kind": "value",
+   "value": "0x619E",
+   "note": "screen addresses of the play area's lines from line 24"
+  },
+  {
+   "name": "local.shape.now",
+   "kind": "value",
+   "value": "0x6CD5",
+   "note": "word: the ship's stroke shape now, set with the angle"
+  },
+  {
+   "name": "local.ship.place",
+   "kind": "value",
+   "value": "0x6CFA",
+   "note": "word: the ship's place as its plotter leaves it: y up, x"
+  },
+  {
+   "name": "local.shield.turn",
+   "kind": "value",
+   "value": "0x88FB",
+   "note": "0 in the pass that draws the shield, 1 in the other"
+  },
+  {
+   "name": "local.swings",
+   "kind": "value",
+   "value": "0x9768",
+   "note": "the swing table: pairs x, y up, bit 7 the sign, to 0x9886"
+  },
+  {
+   "name": "local.draw.ship",
+   "kind": "value",
+   "value": "0xE0F6",
+   "note": "read only, by verify: the ship's pixel is stored"
+  },
+  {
+   "name": "local.draw.shield",
+   "kind": "value",
+   "value": "0x89AC",
+   "note": "read only, by verify: a pixel of the ring is looked at (HL, mask C), stored unless it is set already"
+  },
+  {
+   "name": "local.draw.pod",
+   "kind": "value",
+   "value": "0x958B",
+   "note": "read only, by verify: the pod's pixel is stored"
+  },
+  {
+   "name": "local.draw.shot",
+   "kind": "value",
+   "value": "0xAABA",
+   "note": "read only, by verify: a byte of the ship's shot is stored"
+  },
+  {
+   "name": "local.draw.enemy.top",
+   "kind": "value",
+   "value": "0xB018",
+   "note": "read only, by verify: an enemy shot's top pixel is stored"
+  },
+  {
+   "name": "local.draw.enemy.row",
+   "kind": "value",
+   "value": "0xB032",
+   "note": "read only, by verify: its middle row, mask in B"
+  },
+  {
+   "name": "local.draw.enemy.low",
+   "kind": "value",
+   "value": "0xB043",
+   "note": "read only, by verify: its low pixel"
+  },
+  {
+   "name": "local.start.ship",
+   "kind": "value",
+   "value": "0xE051",
+   "note": "read only, by verify: the ship is drawn from here"
+  },
+  {
+   "name": "local.start.shield",
+   "kind": "value",
+   "value": "0x88C0",
+   "note": "read only, by verify: the shield's drawing starts"
+  },
+  {
+   "name": "local.start.pod",
+   "kind": "value",
+   "value": "0x94C0",
+   "note": "read only, by verify: the pod's drawing starts"
+  },
+  {
+   "name": "local.start.walk",
+   "kind": "value",
+   "value": "0xA80F",
+   "note": "read only, by verify: the walk over the ship's shots starts"
+  },
+  {
+   "name": "local.start.none",
+   "kind": "value",
+   "value": "0xAC9F",
+   "note": "read only, by verify: the ship's shots are all cleared"
+  },
+  {
+   "name": "local.start.enemy",
+   "kind": "value",
+   "value": "0xAF18",
+   "note": "read only, by verify: the walk over the enemy shots starts"
+  },
+  {
+   "name": "local.start.one.shot",
+   "kind": "value",
+   "value": "0xAA9B",
+   "note": "read only, by verify: one of the ship's shots"
+  },
+  {
+   "name": "local.start.one.enemy",
+   "kind": "value",
+   "value": "0xAFFF",
+   "note": "read only, by verify: one enemy shot"
+  },
+  {
+   "name": "local.hit.shot",
+   "kind": "value",
+   "value": "0xAAC0",
+   "note": "read only, by verify: the ship's shot meets a pixel and is taken off"
+  },
+  {
+   "name": "local.hit.enemy",
+   "kind": "value",
+   "value": "0xB0AA",
+   "note": "read only, by verify: an enemy shot meets a pixel and is taken off"
+  },
+  {
+   "name": "local.drawn",
+   "kind": "value",
+   "value": "0xC366",
+   "note": "read only, by verify: ship, tether and shield are drawn"
+  },
+  {
+   "name": "local.unseen.enemy",
+   "kind": "value",
+   "value": "0xB0A6",
+   "note": "read only, by verify: an enemy shot (IX) outside the play area moves without being drawn"
+  },
+  {
+   "name": "local.own.record",
+   "kind": "value",
+   "value": "0xA853",
+   "note": "word: the record of the ship's shot in work"
+  },
+  {
+   "name": "local.frames.low",
+   "kind": "value",
+   "value": "0x5C78",
+   "note": "the ROM's frame counter, low byte"
+  },
+  {
+   "name": "local.key.table",
+   "kind": "value",
+   "value": "0x9448",
+   "note": "five pairs, the port's high byte and how far its bit is turned (from 1): thrust, two turns, shield, fire"
+  }
+ ]
+}

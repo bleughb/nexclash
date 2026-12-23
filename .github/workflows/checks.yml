@@ -10,6 +10,7 @@ on:
     branches: [main]
 permissions:
   contents: read
+  pull-requests: read
 jobs:
   merge-guard:
     # Ten past PRs left main red after crossed merges: CI had passed on a merge with an older main. The branch must hold
@@ -25,6 +26,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: The branch holds current main (merge main into it, then CI runs again)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}      # behind main is a notice while GitHub's up-to-date setting blocks the merge
         run: git fetch -q origin main && python -m nexclash.loopcheck merge-guard --base origin/main --head HEAD
   windows:
     # Six past fixes were Windows-only (fork spawn, cp1252, paths): the doc checks and one hook rebuild on Windows too.

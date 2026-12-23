@@ -1,0 +1,248 @@
+{
+ "name": "quadrax",
+ "game": "Quadrax (48K)",
+ "doc": "quadrax.md",
+ "engine": "quadrax",
+ "reference": "quadrax",
+ "inputs": {
+  "snapshot": {
+   "name": "quadrax.z80",
+   "md5": "8cbc78f0b8c92f7916f0c6287f295e52",
+   "path": "quadrax/quadrax.z80",
+   "note": "the user's snapshot, as given to the runner (title menu)"
+  },
+  "recordings": [
+   {
+    "name": "quadrax.rzx",
+    "md5": "a562f92927e619f1bde30517efd420f0",
+    "path": "quadrax/quadrax.rzx",
+    "role": "verify: one level played from its start to its end (12273 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "quadrax"
+ ],
+ "own_modules": [
+  "quadrax"
+ ],
+ "data": [
+  "asm/quadrax_hooks.asm",
+  "docs/profiles/quadrax.json",
+  "docs/sites/quadrax.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "quadrax.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 6,
+  "note": "auto: the build run in step with the original on its port reads; after every pass registers, all game memory, every attribute and every figure pixel; unit cases for all 121 pictures both ways and 10 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "quadrax.nex",
+   "md5": "9739e9cfd3718c323f545d0991039696"
+  },
+  "sprites": {
+   "file": "quadrax_sprites.nex",
+   "md5": "51bfc910559de0c97b274a0af494bbdc"
+  },
+  "nooutline": {
+   "file": "quadrax_nooutline.nex",
+   "md5": "3a6a8c3700c54db5c2e90082d97e79a2"
+  },
+  "joystick": {
+   "file": "quadrax_joystick.nex",
+   "md5": "4fbc1684112a5e76d140e10a8786f214"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Quadrax (48K)",
+  "engine_col": "quadrax (quadrax.md)",
+  "build": "quadrax_sprites.nex (both explorers as sprites in front of the level)",
+  "software": "Passed the checks of stage B2; the whole recording was not replayed",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:quadrax"
+ ],
+ "techniques": [
+  {
+   "application": "quadrax.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "both explorers change in one burst at the top of the frame, a fixed time after the game's own wait",
+   "phases": []
+  },
+  {
+   "application": "quadrax.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/quadrax.md#pacing-measurement"
+   ],
+   "coverage": "the recording, every pass",
+   "result": "the game waits for the frame once a pass; the hook adds about 1,150 T to a pass of 3 frames"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/quadrax.md#build-b1"
+   ],
+   "coverage": "the recording and 48 others, every level",
+   "result": "nothing reads the explorers' pixels: memory is equal after every pass"
+  },
+  "decision": "sprites from the game's records right after its own frame wait, its explorer stores turned into compares",
+  "next_experiment": "hardware: both explorers show, the chosen one blinks, none left on the menu"
+ },
+ "built_from": {
+  "sources": "8308188ff097c420",
+  "outputs": {
+   "sprites": "51bfc910559de0c97b274a0af494bbdc",
+   "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+   "joystick": "4fbc1684112a5e76d140e10a8786f214"
+  }
+ },
+ "results": [
+  {
+   "application": "quadrax.figures",
+   "check": "registers, memory, attributes and every figure pixel of the build against the original after every pass",
+   "scope": "the recording",
+   "evidence": "games/quadrax.md#results",
+   "status": "pass",
+   "build": "51bfc910"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "51bfc910559de0c97b274a0af494bbdc",
+   "date": "2026-12-23",
+   "not_met": {
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 8 figures shown have it (dark white, the default), not confirmed as the player: look"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "51bfc910559de0c97b274a0af494bbdc",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+     "joystick": "4fbc1684112a5e76d140e10a8786f214"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/quadrax_hooks.asm": "a9277f4bd29983c3",
+   "docs/profiles/quadrax.json": "8bfbb438b6bd1f9b",
+   "docs/sites/quadrax.json": "d73d3ad4ddbbccaa",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "3d23cec2709443d8",
+   "nexclash/buildcore.py": "a965a5bf0a571011",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figmask.py": "5a71f9e597017322",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "be78bb05e5c4a738",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/quadrax.py": "a291e7f10dcec8ce",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "adcd783028da2f12",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/seethrough.py": "dab1f6dd9c4f1d16",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "43209b78ad3c6253",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "dacd5b105c86d844",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "7d2439ec0d2d1e43",
+   "proof": "f62ab6070361ee6b",
+   "rom": "8c34d957fb2cbbd0",
+   "dispatch": "9f7da8552ca94544"
+  },
+  "date": "2026-12-23",
+  "accepted": "quadrax",
+  "via": "registered"
+ }
+}

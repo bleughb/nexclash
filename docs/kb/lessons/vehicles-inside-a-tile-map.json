@@ -1,0 +1,30 @@
+{
+ "id": "lesson.vehicles-inside-a-tile-map",
+ "kind": "method",
+ "claim": "Figures kept as tiles of a street or room map: put the bare ground into those tiles' own pixel bytes and show the figures as sprites. Every redraw then shows the ground, with no hook in the map and equal game state.",
+ "limit": "Everything using those tiles loses its picture (here the parked cars, now sprites too). Take the ground from under each figure, not one blank tile: a block with a regular pattern at its edges holds its ground.",
+ "evidence": [
+  {
+   "game": "games/trashman.md",
+   "text": "A first build swapped tile addresses in the map: its own replay passed, but the divergence check named the changed bytes on every pass. Bare tiles gave none in 1,489 passes. The cyclists' tiles also hold the pavement's pattern, so theirs keep it.",
+   "quote": "Bare ground in the tiles' own pixel bytes needs no hook and leaves the map alone",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "tile map",
+  "vehicle",
+  "plain tile",
+  "flag bits",
+  "background in the tile",
+  "cyclist"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}

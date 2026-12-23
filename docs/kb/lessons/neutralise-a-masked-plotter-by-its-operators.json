@@ -1,0 +1,26 @@
+{
+ "id": "lesson.neutralise-a-masked-plotter-by-its-operators",
+ "kind": "method",
+ "claim": "A masked plotter (AND r, OR r, store) shows nothing when the pair becomes AND A / OR A: each store writes back the byte it read, same time, same M1 count. For plotters whose store the game rewrites itself (clipping).",
+ "limit": "Check that nothing reads the flags after the pair. A figure left on the ULA must then be drawn by the hook.",
+ "evidence": [
+  {
+   "game": "games/mad_mix_game.md",
+   "text": "A masked plotter whose stores the game rewrites itself (clipping): its AND E / OR D made AND A / OR A instead; the game's records, its self-modified code and the timing stay the original's.",
+   "quote": "AND E / OR D made AND A / OR A in the plotter leaves the game's records and its self-modified store bytes as the original's",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "masked plotter",
+  "AND OR",
+  "store",
+  "self-modified",
+  "timing",
+  "paint removal"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0"
+}

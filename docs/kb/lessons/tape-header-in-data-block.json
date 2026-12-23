@@ -1,0 +1,30 @@
+{
+ "id": "lesson.tape-header-in-data-block",
+ "kind": "fact",
+ "claim": "A game's own tape save can hold its leader in the data (64 x 0xFF and a 0 first) while its load reads fewer bytes past it; an SD replacement keeps the game's own byte counts and addresses.",
+ "limit": "Read from one game's own bytes; the save and load were not in its recording.",
+ "evidence": [
+  {
+   "game": "games/mercenary.md",
+   "text": "0xDCB5: LD HL,0xA95F / LD DE,0x0670, 64 x LD (HL),255, then a 0; 0xDCF0: LD DE,0x062C, LD HL,0xA99F (64 bytes later).",
+   "quote": "0xDCB0 (save 0xDCB5, load 0xDCF0)",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "tape save",
+  "leader",
+  "header in data",
+  "byte count",
+  "SD save",
+  "own tape routine"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}

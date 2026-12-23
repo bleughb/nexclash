@@ -1,0 +1,40 @@
+{
+ "id": "lesson.save-under-restored-before-copy",
+ "kind": "method",
+ "claim": "When a back-buffer game saves the scenery under each figure, write that saved scenery back just before the copy to the screen: the screen gets the clean room, the game later writes the same bytes again, and its memory stays the original's.",
+ "limit": "Needs the save list whole at the copy, and nothing that reads the figures in the buffer between the copy and the game's own restore.",
+ "evidence": [
+  {
+   "game": "games/dustin.md",
+   "text": "The copy hook walks the game's save list without changing it, newest first; registers, memory and the clean room were equal at all 6,648 copies of the recording. The figures are sprites, so nothing is cut out of the buffer.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/three_weeks.md",
+   "text": "The first game built this way: the blit hook restores the save-under list first and the game's own restore then writes the same bytes again; only the screen differs from the original.",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "facts": {
+  "draw": "back-buffer"
+ },
+ "when": [
+  "render.target.back_buffer"
+ ],
+ "words": [
+  "back buffer",
+  "save-under",
+  "restore",
+  "clean copy",
+  "blit",
+  "scenery"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}

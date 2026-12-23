@@ -1,13 +1,18 @@
 {
  "id": "lesson.simulator-pace-hides-hook-cost",
  "kind": "method",
- "claim": "CLAIM (to test): the simulator pace can read 1.00 while the JNext meter reads below the minimum; measure sprite hooks in the meter (penalty about 0.55 x the hook share of the quiet third). Runner speed flags read the simulator only.",
+ "claim": "CLAIM (to test): the simulator pace can read 1.00 while the JNext meter reads below the minimum; measure sprite hooks in the meter (penalty about 0.55 x the hook share of the quiet third). The runner takes the worse one.",
  "limit": "One game so far (Zynaps: hook inside the IM2 ISR of a beam-timed renderer); dismiss the claim if later games show the simulator and the meter within 0.02 of each other.",
  "evidence": [
   {
    "game": "games/zynaps.md",
    "text": "First B2 build: simulator 0.91, JNext meter 0.8352; after the speed-up the simulator reads 1.00 and the meter 0.9549 (two runs), and the runner raised no Speed revisit flag.",
    "quote": "the first B2 build showed 0.91 in the simulator but 0.8352 in the JNext meter",
+   "shown_on": "jnext"
+  },
+  {
+   "game": "games/brian_bloodaxe.md",
+   "text": "The simulator has no contention: a wait that took it as 25/16 played at 0.94 in the emulator, plot lengths by video line gave 11/8 (1.00). A copy timed once at the first room tells whether the machine has it, so both meters agree.",
    "shown_on": "jnext"
   }
  ],
@@ -25,5 +30,8 @@
  "as_of": "1.3.0",
  "stage": [
   "B2"
+ ],
+ "enforced_by": [
+  "tools/bulkmode.py"
  ]
 }
