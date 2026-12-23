@@ -6114,6 +6114,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "navy_moves",
@@ -6127,7 +6128,8 @@
       "nooutline": "de12857bc0f08c6b3aae9f64bf6d2f55",
       "seethrough": "ed808b1fdc2015f3b8c2d9cf1cd5dd08"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },

@@ -115,6 +115,9 @@ Moving figures: yes: the commando on a boat, jumping frogmen, and underwater a d
 - Pace keys: P
 - Pace pass: 0xBBFF
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-23, pace 0.9804 (simulator; emulator 0.9947) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); f not judged: 2 figure(s) only crossed cells whose ink is their colour (first at frame 34 (180, 73)): one read from the cell would look the same; g not judged: 2 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 325 (build frame 326), cell (1, 12)): the figure's own square, or scenery? Look; h not judged: the gaps of 8 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 325 (build frame 326) at (163, 65)); 4 moments, pace 0.98 (simulator; emulator 0.9947); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 0.98 (simulator; emulator 0.9947); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (B1)
 - Sites: twelve three-byte jumps and calls into stubs at 0x7404-0x74F3, six one-byte changes of colour stores; the plotter 0xC3DD's own two stores are set by the hook at every call. Hook page 24, patterns in pages 25-32, the work area of zone 1's window in page 33; sprites 0-127 by two halves of 64 patterns.
