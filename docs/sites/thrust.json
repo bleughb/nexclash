@@ -33,25 +33,53 @@
    "note": "CALL 0xA7F8 after the figures are drawn again. Patched: CALL t_drawn, the copy's own time given back, the caller's speed"
   },
   {
-   "name": "local.both.moved",
-   "addr": "0xC3F0",
-   "bytes": "cdce8b3a227d",
-   "mask": "ffffffffffff",
-   "note": "CALL 0x8BCE after both shot routines of a scroll pass. Patched: CALL t_shots, all sprites set"
-  },
-  {
    "name": "local.own.drawn",
-   "addr": "0xA875",
-   "bytes": "cd9baac9dd2a",
+   "addr": "0xA81C",
+   "bytes": "cd56a8cd2fa8",
    "mask": "ffffffffffff",
-   "note": "CALL 0xAA9B, one of the ship's shots is drawn at its new place. Patched: CALL t_own, the drawing as before, then that shot's sprite; back at + 3 (a shot that hits returns past it, as in the original)"
+   "note": "CALL 0xA856, one of the ship's shots: erased, moved, drawn; every way out comes back to + 3. Patched: CALL t_own, waits for the beam and runs it at 28 MHz, t_owned behind it sets the sprite"
   },
   {
    "name": "local.enemy.drawn",
    "addr": "0xAF28",
    "bytes": "cd7daf1845",
    "mask": "ffffffffff",
-   "note": "CALL 0xAF7D, one enemy shot (IX) is moved and drawn. Patched: CALL t_enemy, the same, then its sprite; back at + 3"
+   "note": "CALL 0xAF7D, one enemy shot (IX) erased, moved and drawn. Patched: CALL t_enemy, as local.own.drawn"
+  },
+  {
+   "name": "local.own.hit",
+   "addr": "0xAB16",
+   "bytes": "dd360000c9",
+   "mask": "ffffffffff",
+   "note": "LD (IX+0),0 / RET: a shot that hits has been taken off. Patched: CALL t_hit, its sprite too, the displaced store, a NOP left"
+  },
+  {
+   "name": "local.pod.drawn",
+   "addr": "0xC452",
+   "bytes": "cd70943e03cd7094",
+   "mask": "ffffffffffffffff",
+   "note": "CALL 0x9470 twice: the pod is erased and drawn, before the wait. Patched: CALL t_pod, waits for the beam and runs both at 28 MHz"
+  },
+  {
+   "name": "local.pod.done",
+   "addr": "0xC45A",
+   "bytes": "3a785ca7",
+   "mask": "ffffffff",
+   "note": "LD A,(0x5C78) behind them, also reached without them. Patched: CALL t_podded, the pod's sprite, the displaced load"
+  },
+  {
+   "name": "local.own.one",
+   "addr": "0xA856",
+   "bytes": "2a53a87efe00",
+   "mask": "ffffffffffff",
+   "note": "one of the ship's shots; unpatched"
+  },
+  {
+   "name": "local.low.free",
+   "addr": "0x5B60",
+   "bytes": "00000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "printer buffer behind the start-up tail, untouched over the whole recording: more trampolines"
   },
   {
    "name": "local.wipe",
@@ -390,10 +418,16 @@
    "note": "word: the record of the ship's shot in work"
   },
   {
-   "name": "local.own.hit.back",
+   "name": "local.frames.low",
    "kind": "value",
-   "value": "0xA81F",
-   "note": "read only, by verify: where the walk goes on after a shot, also one that hit"
+   "value": "0x5C78",
+   "note": "the ROM's frame counter, low byte"
+  },
+  {
+   "name": "local.key.table",
+   "kind": "value",
+   "value": "0x9448",
+   "note": "five pairs, the port's high byte and how far its bit is turned (from 1): thrust, two turns, shield, fire"
   }
  ]
 }

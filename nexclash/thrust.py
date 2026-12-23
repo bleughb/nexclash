@@ -23,24 +23,29 @@ NAME = 'thrust'
 T = sitetable.load(NAME)
 S = T.site
 PASS, SCROLL, SCROLLED, REDRAWN = S('main.loop'), S('local.land.copy'), S('local.land.moved'), S('local.redrawn')
-OWN, FOE, OWN_BACK = S('local.own.drawn'), S('local.enemy.drawn'), S('local.own.hit.back')
-MOVED, WIPE, FREE = S('local.both.moved'), S('local.wipe'), S('local.free')
+OWN, FOE, HIT = S('local.own.drawn'), S('local.enemy.drawn'), S('local.own.hit')
+PODS, PODDED, WIPE, FREE, LOW = S('local.pod.drawn'), S('local.pod.done'), S('local.wipe'), S('local.free'), S('local.low.free')
 SHIPS, POD, RING, RINGS = S('local.ship.pictures'), S('local.pod.shape'), S('local.shield.shape'), S('local.shield.table')
 LOST, PODLOST, HELD, MID = S('local.lost'), S('local.pod.lost'), S('local.pod.held'), S('local.mid')
 SHIPSWING, PODSWING, ANGLE, KEY = S('local.ship.swing'), S('local.pod.swing'), S('local.angle'), S('local.shield.key')
 SHOTS, GUNS, ENEMY, WAY = S('local.shot.records'), S('local.enemy.count'), S('local.enemy.records'), S('local.land.way')
 OWNREC = S('local.own.record')
+KEYTABLE = S('local.key.table')
 SHAPE, PLACE, TURN, SWINGS = S('local.shape.now'), S('local.ship.place'), S('local.shield.turn'), S('local.swings')
 PAGE_BANK, PAT_BANK = 16, 17                         # not-address: Next banks: pages 32 (hooks), 33 (start-up), 34-35 (patterns)
 REGS = 0x3880                                        # not-address: the start-up's register block, on 0xFF bytes of the ROM's copy
 SLOT1 = 0x2000                                       # not-address: where the hook page is seen
+LOW_END = 0x5C00                                     # not-address: the system variables
 FREE_END = 0xC94A                                    # not-address: first byte of code after the hole of zeros
 TAIL = 0x5B0F                                        # not-address: the start-up tail: the byte before it is the game's (level)
 ANGLES, BASE = 24, 175                               # not-address: ship pictures; screen y = 175 - the game's
 SITES = ((PASS, 'main.loop', 't_pass', 0xCD, PASS + 3), (SCROLL, 'local.land.copy', 't_copy', 0xCD, S('local.copy')),
          (SCROLLED, 'local.land.moved', 't_copied', 0xCD, S('local.guns')), (REDRAWN, 'local.redrawn', 't_drawn', 0xCD, S('local.own.move')),
          (OWN, 'local.own.drawn', 't_own', 0xCD, OWN + 3), (FOE, 'local.enemy.drawn', 't_enemy', 0xCD, FOE + 3),
-         (MOVED, 'local.both.moved', 't_shots', 0xCD, S('local.countdown')), (WIPE, 'local.wipe', 't_clear', 0xC3, WIPE + 6))
+         (HIT, 'local.own.hit', 't_hit', 0xCD, None), (PODS, 'local.pod.drawn', 't_pod', 0xCD, PODDED + 3),
+         (PODDED, 'local.pod.done', 't_podded', 0xCD, PODDED + 3), (WIPE, 'local.wipe', 't_clear', 0xC3, None))
+SPANS = {OWN: OWN + 3, FOE: FOE + 3, PODS: PODDED + 3, WIPE: None}       # a routine with hooks before and behind: where it is
+#                                                                          over (None: back at its caller)
 DOTS = [S('local.shot.pictures') + 96 * r + (96 if r > 2 else 0) + (96 if r > 5 else 0) + 8 * k for r in range(8)
         for k in (0, 1, 2, 4, 5, 6, 8, 9)]           # the 64 pictures of the ship's shot, end marks between them
 KINDS = ('ship', 'pod', 'shield', 'own shot', 'enemy shot')      # palette offset = place
@@ -49,7 +54,7 @@ FIGURES = tuple(['SHIP%d' % a for a in range(ANGLES)] + ['POD', 'SHIELD', 'SHOT'
 LINE, INSIDE, EDGE = 1, 2, 3                         # not-address: palette entries
 CMP = hooklib.CMP_R                                  # every register, R included
 DEAD = 48                                            # not-address: dead stack under SP that the hooks use
-INTERIORS = tuple(a + k for a, *_r in SITES for k in (1, 2) if a + k != WIPE + 2)    # WIPE + 2 is its second instruction
+INTERIORS = tuple(a + k for a, *_r in SITES for k in (1, 2) if a + k != WIPE + 2 and a != HIT)    # WIPE + 2 is its second instruction
 PLAY_T = (64 + 24) * 224                             # not-address: T from the interrupt to the play area's first line
 JOY = 'keys:left=A,right=S,up=I,down=M,fire=P'       # the keys the file starts with
 VIS_METHOD = ('the colour cells under every sprite line pixel, against the cells of the original after each redraw: the hooks '
@@ -205,7 +210,7 @@ class Patch:
     def __init__(self, prof=None, outline=True, cmap=None, original=False):
         h = (prof or load_profile())['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
-        self.tramp, self.code = bytes.fromhex(h['tramp']), bytes.fromhex(h['page'])
+        self.tramp, self.low, self.code = bytes.fromhex(h['tramp']), bytes.fromhex(h['low']), bytes.fromhex(h['page'])
         from .build import rom48
         self.page = bytes(rom48()[SLOT1:2 * SLOT1])  # what the start-up's page holds beside the register block
         if any(b != 0xFF for b in self.page[REGS - SLOT1:REGS - SLOT1 + 20]):
@@ -216,10 +221,10 @@ class Patch:
             k = self.syms['original'] - SLOT1
             self.code = self.code[:k] + b'\x01' + self.code[k + 1:]
         self.cmap = cmap if cmap is not None else _load_map(rc.build_colours_path(COLOURS))
-        if FREE + len(self.tramp) > FREE_END:
+        if FREE + len(self.tramp) > FREE_END or LOW + len(self.low) > LOW_END:
             raise ValueError('trampolines too long')
         self.sites = [(a, T.expected(n)[:3], bytes((op,)) + self.syms[e].to_bytes(2, 'little')) for a, n, e, op, _b in SITES]
-        self.sites.append((FREE, bytes(len(self.tramp)), self.tramp))
+        self.sites += [(FREE, bytes(len(self.tramp)), self.tramp), (LOW, bytes(len(self.low)), self.low)]
         self.extra_banks = {}
 
     def lines(self, m, waits=True):
@@ -311,7 +316,7 @@ def shot_places(m):
     out = []
     for i in range(m[GUNS]):
         r = ENEMY + 18 * i
-        if m[r + 4] and (m[r] != m[r + 14] or m[r + 2] != m[r + 16]) and not m[r + 1] and not m[r + 3] and 1 <= m[r] < 254 and 3 <= m[r + 2] < 149:
+        if m[r + 4] and not m[r + 1] and not m[r + 3] and 1 <= m[r] < 254 and 3 <= m[r + 2] < 149:
             out.append(('enemy shot', 'ENEMY', m[r], 177 - m[r + 2], r))
     for i in range(4):
         r = SHOTS + 14 * i
@@ -481,13 +486,8 @@ def displaced(a, back, mem, regs):
     r = list(regs)
     sp, w = r[12], {}
     m1 = 1
-    if a == PASS:
-        r[0] = mem[LOST]
-    elif a == WIPE:
-        w = {sp - 2: r[9], sp - 1: r[8]}
-        r[12], m1 = sp - 2, 4
-        ix = S('local.lines')
-        r[8], r[9] = ix >> 8, ix & 255
+    if a in (PASS, PODDED):
+        r[0] = mem[LOST if a == PASS else S('local.frames.low')]
     else:
         w = {sp - 2: (a + 3) & 255, sp - 1: (a + 3) >> 8}
         r[12] = sp - 2
@@ -499,6 +499,24 @@ def displaced(a, back, mem, regs):
 def compare(tw, a, back, mem, regs):
     """The build's state after a hook against displaced(): [problems]."""
     return same(tw, mem, *displaced(a, back, mem, regs))
+
+
+def beside(tw, a, mem, regs):
+    """One of SPANS from the same state: the original's code, run here, against the build's. -> [problems]"""
+    from .simpool import machine
+    from .sk import _rw_simulator
+    sim = machine(_rw_simulator(), list(mem), regs, slot='thrust beside')
+    m, R = sim.memory, sim.registers
+    end = SPANS[a] or mem[regs[12]] | mem[regs[12] + 1] << 8
+    n = 0
+    while R[24] != end or n == 0:
+        sim.opcodes[m[R[24]]]()
+        n += 1
+        if n > 400000:
+            return ['the original does not come back']
+    if not tw.run((end,)):
+        return ['no way back']
+    return same(tw, list(m), {}, list(R))
 
 
 def same(tw, mem, w, r):
@@ -558,7 +576,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             h.R = h.mem = h.tw = None
             h.frame, h.t0, h.t_scroll, h.fresh = 0, 0, None, None
             h.drawn = {k: set() for k in KINDS}
-            h.shot, h.unseen, h.wait = set(), [], None
+            h.shot, h.unseen, h.wait, h.end = set(), [], None, None
 
         def on_sim(h, sim):
             c['segments'] += 1
@@ -582,13 +600,13 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 ex[k].append((h.frame,) + tuple(info))
 
         def before(h, pc):
-            if h.wait and (pc == 0x38 or pc in (OWN + 3, OWN_BACK, FOE + 3)):    # not-address: the interrupt handler
-                h.shot_done(pc)
+            if h.wait and (pc == 0x38 or pc == h.end):                           # not-address: the interrupt handler
+                h.span_done(pc)
             if pc not in watch:
                 return
             if pc == WIPE + 2:                       # met only right after the first instruction: no jump to it
                 c['second instruction of the wipe'] += 1
-                if c['second instruction of the wipe'] != c['local.wipe']:
+                if c['second instruction of the wipe'] != c['local.wipe'] + 1:
                     h.fail('jump into a patched instruction', (hex(pc),))
             elif pc in inter:
                 h.fail('jump into a patched instruction', (hex(pc),))
@@ -613,32 +631,54 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             else:
                 h.site(pc)
 
-        def shot_site(h, pc):
-            """One shot's own routine with the hook behind it, run on the twin to its end; the original gets there by itself."""
-            tw = h.tw
-            tw.load(h.mem, h.R)
+        def span(h, pc):
+            """A routine with its two hooks, run on the twin to its end; the original gets there by itself."""
+            tw, t = h.tw, h.R[25] - h.t0
+            tw.load(h.mem, h.R, (248 + t // 224) % 312)                  # not-address: the beam's line, as in site()
             tw.nx.nr[7] = 0
+            tw.waits(1)
+            end = SPANS[pc] or h.mem[h.R[12]] | h.mem[h.R[12] + 1] << 8
             r0 = tw.nx.now()
-            if not tw.run((OWN + 3, OWN_BACK) if pc == OWN else (FOE + 3,)):
+            if not tw.run((end,)):
                 h.fail('the hook does not come back', (names[pc],))
                 return
-            c['T of the shot hooks with the shot (report)'] += int(tw.nx.now() - r0)
-            h.wait = pc
-            h.fresh = pc
-
-        def shot_done(h, pc):
-            tw, at, h.wait = h.tw, h.wait, None
-            if pc == 0x38:                           # not-address: the interrupt handler
-                c['shots with an interrupt in them, not compared (report)'] += 1
-                return
-            c[names[at]] += 1
-            for b in same(tw, h.mem, {}, h.R)[:3]:
-                h.fail('after %s: %s' % (names[at], b.split(' is ')[0]), (b,))
+            cost = tw.nx.now() - r0
+            r = h.R[8] << 8 | h.R[9]                 # an enemy shot outside the play area is moved and not drawn
+            h.seen = pc != FOE or not h.mem[r + 1] and not h.mem[r + 3] and 3 <= h.mem[r + 2] < 0x98                # not-address
+            h.wait, h.end, h.cost, h.t_span, h.irq = pc, end, cost, h.frame * 69888 + h.R[25], False
+            if pc != WIPE:
+                h.fresh = pc
             if tw.nx.nr[7] & 3:
-                h.fail('speed after %s' % names[at])
-            if pc != OWN_BACK:                       # that shot's sprite is where the game has it
+                h.fail('speed after %s' % names[pc])
+            if pc == WIPE:
+                if tw.nx.visible():
+                    h.fail('sprites left shown on a wiped screen')
+                h.drawn = {k: set() for k in KINDS}
+                h.fresh = None
+
+        def span_done(h, pc):
+            if pc == 0x38 and h.end != pc:           # not-address: the interrupt handler
+                h.irq = True
+                return
+            tw, at, h.wait = h.tw, h.wait, None
+            c[names[at]] += 1
+            n = names[at]
+            c['T of %s, original (report)' % n] += h.frame * 69888 + h.R[25] - h.t_span          # not-address: T a frame
+            c['T of %s, build (report)' % n] += int(h.cost)
+            c['worst T of %s, build (report)' % n] = max(int(h.cost), c['worst T of %s, build (report)' % n])
+            mem, regs = h.mem, list(h.R)
+            if h.irq:                                # the ROM's handler ran in the original: its variables and R are its own
+                c['routines with an interrupt in them: system variables and R not compared (report)'] += 1
+                mem = mem[:]
+                mem[hwaddr.SYSVARS:hwaddr.SYSVARS + 0xB6] = tw.mem[hwaddr.SYSVARS:hwaddr.SYSVARS + 0xB6]       # not-address
+                regs[15] = tw.R[15]
+                if at == PODS:                       # A is the frame counter itself
+                    regs[0] = tw.R[0]
+            for b in same(tw, mem, {}, regs)[:3]:
+                h.fail('after %s: %s' % (n, b.split(' is ')[0]), (b,))
+            if at in (OWN, FOE):                     # that shot's sprite is where the game has it
                 r = h.R[8] << 8 | h.R[9] if at == FOE else _word(h.mem.__getitem__, OWNREC)
-                want = [(x, y) for k, _n, x, y, q in shot_places(h.mem) if q == r and lit(h.mem, x, y)]
+                want = [(x, y) for k, _n, x, y, q in shot_places(h.mem) if h.seen and q == r and lit(h.mem, x, y)]
                 n = 12 + (r - ENEMY) // 18 if at == FOE else 45 + (r - SHOTS) // 14              # not-address: sprite numbers
                 a = tw.nx.attrs[n]
                 got = [(a[0] + 256 * (a[2] & 1) - 30, a[1] - 30)] if a[3] & 0x80 else []        # not-address: 9 bits
@@ -646,8 +686,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                     h.fail('a shot\'s sprite after %s' % names[at], (hex(r), want, got))
 
         def site(h, pc):
-            if pc in (OWN, FOE):
-                return h.shot_site(pc)
+            if pc in SPANS:
+                return h.span(pc)
+            if h.wait or pc == HIT:                  # inside such a routine: its own twin ran it
+                return
             e, back = sites[pc]
             tw, nx = h.tw, h.tw.nx
             t = h.R[25] - h.t0
@@ -678,7 +720,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             if nx.c['slot 1 set wrongly!']:
                 h.fail('slot 1 set wrongly')
             end = nx.line()
-            if pc in (PASS, MOVED):
+            if pc == PASS:
                 c['T of %s (report)' % names[pc]] += int(cost)
                 c['worst T of %s (report)' % names[pc]] = max(int(cost), c['worst T of %s (report)' % names[pc]])
             if pc == PASS and t + cost > PLAY_T:
@@ -701,13 +743,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 h.t_scroll = None
                 if not 0.85 < mine / its < 1.35:
                     c['scrolls more than a sixth off the original\'s time (report)'] += 1
-            if pc == WIPE:
-                if nx.visible():
-                    h.fail('sprites left shown on a wiped screen')
-                h.drawn = {k: set() for k in KINDS}
-                h.fresh = None
-            else:
-                h.fresh = pc
+            h.fresh = pc
 
         def check(h):
             if h.fresh is None:
@@ -755,6 +791,157 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     h = H()
     c['frames'] = play_rzx(rzx_path, h, stop=stop)
     return (c, dict(ex), states) if collect else (c, dict(ex))
+
+
+# ---------------------------------------------------------------------------------------------
+# The raster: what the beam meets, line by line, in the build playing by itself
+# ---------------------------------------------------------------------------------------------
+
+def raster(patch, state, keys='', frames=100, phase=270, ways=None):
+    """The build plays on from a state of the recording (memory, registers at the main loop) with keys held. Each line of the
+    play area is looked at when the beam comes to it: a sprite's line pixel with none of the game's under it, or a pixel of
+    ship, pod or shot the game has drawn with no sprite over it, is a figure seen in two places or in the land's colour.
+    phase: the video line the run starts at. -> Counter ({(what, kind): frames}, 'frames', and the first ones in .first)"""
+    from .machine import KEYPOS
+    mem, regs = state
+    tw = Twin(patch, mem, regs)
+    tw.load(mem, regs, phase)
+    tw.waits(2)                                      # this model's memory makes no waits
+    m, R, nx, ops = tw.mem, tw.R, tw.nx, tw.sim.opcodes
+    raster.mem = m                                   # for a look after a run
+    held = {}
+    for k in keys:
+        row, col = KEYPOS[k][:2]                     # the port's high byte, the bit
+        held[row] = held.get(row, 0) | 1 << col
+    plain = nx.read_port
+
+    def read(regs_, port):
+        if port & 1:
+            return plain(regs_, port)
+        v = 0xFF                                     # not-address: no key
+        for row, bits in held.items():
+            if not port >> 8 & ~row & 0xFF:          # not-address: the half rows asked for
+                v &= ~bits
+        return v
+    nx.read_port = read
+    tw.sim.set_tracer(nx)
+    out = collections.Counter()
+    out.first = []
+    figs, rows, version = {}, {}, [None]
+    watch = set(DRAWS) | set(STARTS) | SHOT_NEW | {SCROLLED, WIPE}
+    wiped = None
+
+    def who(pc, k):
+        return (k, R[8] << 8 | R[9]) if k == 'enemy shot' else (k, _word(m.__getitem__, OWNREC)) if k == 'own shot' else (k, 0)
+
+    def sprites():
+        v = bytes(b for a in nx.attrs[:49] for b in a)                   # not-address: the build's sprites
+        if v != version[0]:
+            version[0] = v
+            rows.clear()
+            for a in nx.attrs[:49]:                  # not-address: as above
+                if a[3] & 0x80:
+                    x, y = a[0] + (a[2] & 1) * 256 - 32, a[1] - 32
+                    for px, py, c in nx._cells((a[3] & 63) * 256 + (128 if a[4] & 0x40 else 0)):
+                        rows.setdefault(y + py, []).append((KINDS[a[2] >> 4], x + px, c, y))
+
+    def look(y):
+        sprites()
+        base = hwaddr.SCREEN + ((y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2)
+        ink = lambda x: 0 <= x < 256 and m[base + (x >> 3)] >> (7 - (x & 7)) & 1
+        here = rows.get(y, ())
+        cover = {x for _k, x, _c, _y in here}
+        for k, x, c, top in here:
+            if c != LINE or k == 'shield' or not 0 <= x < 256 or ink(x):
+                continue
+            if k in KINDS[3:] and (x & 7 in (0, 7) or y & 7 in (0, 7) or ink(x - 1) or ink(x + 1)):
+                continue                             # an arm the game cuts at its cell's edge
+            note('a sprite beside its picture', k, y, x)
+        for (k, r), px in figs.items():
+            if k in KINDS[3:] and not (m[r + 4] and not m[r + 1] and not m[r + 3] if k == 'enemy shot' else m[r]):
+                continue                             # over: what the game leaves of it on the screen is the land's
+            for x, yy in px:
+                if yy == y and x not in cover and ink(x) and lit(m, x, y):
+                    note('the game\'s own picture bare', k, y, x)
+
+    few = collections.defaultdict(list)
+
+    def note(what, k, y, x):
+        few[what, k].append((y, x))
+
+    def settle():
+        """A frame is over. The tether takes a pixel or two out of the pod's and the ship's lines where they meet, in the
+        original too: from 5 pixels on it is the figure."""
+        for (what, k), at in few.items():
+            if out['frames'] > 1 and len(at) >= (1 if k in KINDS[3:] else 5):          # the first two: a made-up pod is not drawn yet
+                out[what, k] += 1
+                if out[what, k] < 5:
+                    out.first.append((out['frames'], what, k, len(at), at[0]))
+        few.clear()
+    line = int(nx.now() // 224)
+    irq = (line - 248) // 312                        # not-address: the interrupt at line 248 of 312
+    while out['frames'] < frames:
+        pc = R[24]
+        if pc in watch:
+            if pc in DRAWS:
+                figs.setdefault(who(pc, DRAWS[pc]), set()).update(_pixels(R, R[2 if pc == MASK_B else 3]))
+            elif pc == WIPE:                         # looked at for two frames more; then other things stand there
+                wiped = out['frames'] + 2
+            elif pc == SCROLLED:                     # the land has moved, and with it all that is drawn on it
+                way = m[WAY]
+                dx, dy = 8 * ((way >> 1 & 1) - (way >> 4 & 1)), 8 * ((way >> 2 & 1) - (way >> 3 & 1))
+                for k in figs:
+                    figs[k] = {(x + dx, y + dy) for x, y in figs[k]}
+                if ways is not None:
+                    ways[way] += 1
+            elif pc in SHOT_NEW:
+                figs[who(pc, 'own shot' if pc == S('local.start.one.shot') else 'enemy shot')] = set()
+            elif STARTS[pc] in KINDS[:3]:
+                figs[STARTS[pc], 0] = set()
+        if m[pc] == 0x76:                            # not-address: HALT: on to the interrupt, the lines between looked at
+            now = int(nx.now() // 224)
+            nx.real += ((irq + 1) * 312 + 248 - now) * 224               # not-address: as above
+            R[24] = pc + 1
+        else:
+            ops[m[pc]]()
+        t = int(nx.now() // 224)
+        while line < t:
+            line += 1
+            y = line % 312
+            if 24 <= y < 176:                        # not-address: the play area
+                look(y)
+            if (line - 248) // 312 > irq:            # not-address: as above
+                irq += 1
+                settle()
+                out['frames'] += 1
+                if wiped == out['frames']:
+                    figs.clear()
+                if R[26]:                            # lost with interrupts off, as on the machine
+                    sp = R[12] - 2
+                    m[sp], m[sp + 1] = R[24] & 255, R[24] >> 8
+                    R[12], R[24], R[26] = sp, 0x38, 0                    # not-address: the IM 1 vector
+    return out
+
+
+def rasters(patch, states, frames=90):
+    """raster() from every state of play collected, with the keys held that the state's own key table names: fire alone, thrust
+    and fire, a turn with both; the same with the pod on its line."""
+    from .machine import KEYPOS
+    all_ = collections.Counter()
+    all_.first = []
+    for n, (_pc, mem, regs) in enumerate([s for s in states if s[0] == PASS][:3]):
+        for held in (0, 1):
+            m = list(mem)
+            m[HELD] = m[HELD] or held
+            names = {}
+            for i, key in enumerate(('thrust', 'left', 'right', 'shield', 'fire')):
+                row, turns = m[KEYTABLE + 2 * i], m[KEYTABLE + 2 * i + 1]
+                names[key] = next((k for k, v in KEYPOS.items() if v[:2] == (row, turns - 1)), None)
+            for keys in (('fire',), ('thrust', 'fire'), ('left', 'thrust', 'fire')):
+                got = raster(patch, (m, regs), [names[k] for k in keys if names[k]], frames, 270 + n)             # not-address
+                all_.update(got)
+                all_.first += got.first
+    return all_
 
 
 # ---------------------------------------------------------------------------------------------
@@ -837,9 +1024,13 @@ def unit_tests(patch, states, neg=True, cases=120):
         r = list(regs)
         r[24], r[15] = site, rnd.randrange(256)      # not-address: any R
         r[1], r[2], r[3] = rnd.randrange(256), rnd.randrange(256), rnd.randrange(256)          # not-address: any value
+        if site == WIPE:                             # its caller
+            m[r[12]], m[r[12] + 1] = PASS & 255, PASS >> 8
         tw.load(m, r, line)
         nx.nr[7], nx.frozen = speed, frozen
-        nx.torn = 0
+        if site in SPANS and interrupt is None:
+            return beside(tw, site, m, r)
+        back = back or PASS
         if not tw.run((back,), limit=30000000 if frozen is not None else 400000, interrupt=interrupt):
             return ['no way back']
         return compare(tw, site, back, m, r) if interrupt is None else []
@@ -854,7 +1045,7 @@ def unit_tests(patch, states, neg=True, cases=120):
     for n in range(cases):
         m = _made_up(mem, n, rnd)
         sp = n % 4
-        why = '; '.join(go((PASS, MOVED)[n & 1], m, sp)) or pictures_ok(m) or ('speed' if nx.nr[7] & 3 != sp else '')
+        why = '; '.join(go(PASS, m, sp)) or pictures_ok(m, False) or ('speed' if nx.nr[7] & 3 != sp else '')
         said('all sprites', why)
         m = _made_up(mem, n + 7, rnd)
         nx.nr[7] = 3
@@ -889,13 +1080,13 @@ def unit_tests(patch, states, neg=True, cases=120):
             said('the game\'s own plotters', why)
     m = _made_up(mem, 4, rnd)
     m[hwaddr.ATTR:hwaddr.ATTR + hwaddr.ATTR_SIZE] = [6] * hwaddr.ATTR_SIZE
-    for site in (PASS, SCROLLED, MOVED, WIPE):       # an interrupt anywhere in a hook: the same sprites, the page away again
+    for site in (PASS, SCROLLED, WIPE):       # an interrupt anywhere in a hook: the same sprites, the page away again
         for k in range(1, 900, 97 if neg else 300):
             why = '; '.join(go(site, m, 3 if site == SCROLLED else 0, interrupt=k))
             if not why and nx.paged:
                 why = 'the hook page is still there'
-            if not why and site in (PASS, MOVED):
-                why = pictures_ok(m)
+            if not why and site == PASS:
+                why = pictures_ok(m, False)
             said('interrupt inside a hook', why)
     for t_line, want in ((224, 2), (190, 1)):        # no waits; a line that is over sooner, as with waits: the hooks' own test
         tw.waits(0)
@@ -935,15 +1126,26 @@ def unit_tests(patch, states, neg=True, cases=120):
                     if not why and nx.nr[7] & 3:
                         why = 'speed'
             said('scroll\'s time', why)
-    for site, first in ((OWN, S('local.start.one.shot')), (FOE, S('local.enemy.plotter'))):
+    for site, first in ((OWN, S('local.own.one')), (FOE, S('local.enemy.plotter')), (PODS, S('local.pod.plotter'))):
         for r0 in (0, 3, 0x7F, 0x80, 0x85, 0xFF):    # not-address: R before the CALL; the routine starts as the original's
             r = list(regs)
             r[24], r[15], r[6], r[7] = site, r0, 0x12, 0x34              # not-address: any HL
-            tw.load(mem, r)
+            r[8], r[9] = ENEMY >> 8, ENEMY & 255
+            tw.load(mem, r, 200)                     # not-address: a line under the play area
             ok = tw.run((first,)) and tw.R[15] == (r0 & 0x80 | r0 + 1 & 0x7F) and tw.R[:8] == r[:8] and tw.R[12] == r[12] - 2
-            said('a shot\'s routine entered as before', '' if ok else 'R %02X from %02X' % (tw.R[15], r0))
+            said('a routine entered as before', '' if ok else '%04X: R %02X from %02X' % (site, tw.R[15], r0))
+            tw.nx.nr[7] = 0
+    for n in range(0, cases, 2):                     # every shot and the pod, at every place of the beam, beside the original
+        m = _made_up(mem, n, rnd)
+        m[WAY + 1] = 0
+        for site in (OWN, FOE, PODS):
+            rec = SHOTS + 14 * (n // 2 % 4) if site == OWN else ENEMY + 18 * rnd.randrange(m[GUNS])
+            m[OWNREC], m[OWNREC + 1] = SHOTS + 14 * (n // 2 % 4) & 255, SHOTS >> 8
+            regs[8], regs[9] = rec >> 8, rec & 255
+            said('shots and pod beside the original', '; '.join(go(site, list(m), 0, rnd.randrange(312))) or ('speed' if nx.nr[7] & 3 else ''))
     code = tw.nx.page[patch.syms['original'] - SLOT1]
     tw.nx.page[patch.syms['original'] - SLOT1] = 1
+    go(WIPE, _made_up(mem, 1, rnd))
     said('option: the original\'s look', '; '.join(go(PASS, _made_up(mem, 1, rnd))) or ('sprites shown' if nx.visible() else ''))
     tw.nx.page[patch.syms['original'] - SLOT1] = code
     if neg:
@@ -971,11 +1173,12 @@ def negative_patches(patch):
     unlit = _broken(patch, 'lit.neglit', b'\xF6\x07')                    # OR 7: every cell counts as lit
     return [('R not handed back', _broken(patch, 'neg_r', b'\x00', delta)),
             ('sprites left on the wiped screen', _broken(patch, 'neg_cl', b'\0\0\0')),
-            ('no waiting after the scroll', _broken(patch, 'h_drawn.negpad', b'\0\0')),
+            ('no waiting after the scroll', _broken(patch, 'wait_out.negpad', b'\0\0')),
             ('sprites shown over unlit land', unlit),
             ('figures\' quarters in the wrong place', _broken(patch, 'parts', b'\x11')),
-            ('a shot\'s sprite a pass behind its picture', late),
-            ('shots left out', _broken(patch, 'shots', b'\xC9')),
+            ('shots without their hooks', late),
+            ('no waiting for the beam before a shot or the pod', _broken(patch, 'clear.between', b'\xC9')),
+            ('shots not moved with the land', _broken(patch, 'shots', b'\xC9')),
             ('ship drawn as another angle', _broken(patch, 'quad', b'\x14\xC9'))]
 
 
@@ -1045,9 +1248,15 @@ def auto(a, z80, name, out, say):
         if not u:
             fails['no unit case ran'] = 1
         fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
+        seen = rasters(patch, states)
+        fails.update({'%s: %s!' % k: v for k, v in seen.items() if isinstance(k, tuple)})
+        if not seen['frames']:
+            fails['no raster frame ran'] = 1
+        say('Raster    : %d frames played by the build itself, every line as the beam meets it: %s' % (
+            seen['frames'], 'each figure and its sprite in one place' if not seen.first else str(seen.first)[:300]))
         caught = {}
         for nm, q in negative_patches(patch):
-            hit = any(k.endswith('FAIL!') for k in unit_tests(q, states, neg=False, cases=30))
+            hit = any(k.endswith('FAIL!') for k in unit_tests(q, states, neg=False, cases=30)) or bool(rasters(q, states).first)
             if not hit:
                 hit = any(k.endswith('!') for k in verify(q, r, stop=min(quick or NEG_FRAMES, NEG_FRAMES))[0])
             caught[nm] = hit

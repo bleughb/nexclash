@@ -10,9 +10,10 @@
 ;             until the beam has left the play area, then the game copies, erases and draws at 28 MHz
 ;   t_copied  the land has moved: ship, pod and shield at their new places (the shots' own records move later)
 ;   t_drawn   everything is drawn again: the caller's speed back, and the time the original took is waited out
-;   t_own, t_enemy  one shot has been moved and drawn, at any beam place: its sprite follows at once
-;   t_shots   both kinds of shot have moved: all sprites
-;   t_clear   the play area is wiped: every sprite off
+;   t_own, t_enemy, t_pod  the game is about to erase, move and draw a shot or the pod, at any beam place: waits until the beam is
+;             clear of its lines, then that runs at 28 MHz; the hook behind it (t_owned, t_enemied, t_podded) sets the sprite
+;             before the beam can be there. t_hit: a shot that hits has been taken off the screen: its sprite too
+;   t_clear   the play area is to be wiped: waits as t_copy, every sprite off, the wipe at 28 MHz; t_wiped gives its time back
 ; Trampolines in a hole of the game's code (zeros nothing uses); the hooks in one Next page, seen at slot 1 only inside a hook
 ; (the ROM's interrupt handler needs slot 0 and the system variables only). The ROM the game sees is Sinclair's, whole, as the
 ; alternative ROM with no byte of the build in it: the game takes random numbers from all of it, and the Next's own ROM has
@@ -36,6 +37,7 @@ C_POD   EQU 0x10        ; not-address
 C_RING  EQU 0x20        ; not-address
 C_OWN   EQU 0x30        ; not-address
 C_CROSS EQU 0x40        ; not-address
+S_POD   EQU 4           ; not-address
 S_SHOTS EQU 12          ; not-address: 0-3 shield, 4-7 pod, 8-11 ship, then one sprite a gun's shot
 NGUNS   EQU 33          ; not-address: guns of the largest level
 S_OWN   EQU S_SHOTS + NGUNS
@@ -50,50 +52,45 @@ NSPR    EQU S_OWN + 4   ; not-address
         nextreg 0x51,0xFF
         pop af
         ENDM
-; a CALL whose routine still runs, with the hook behind it: the return address is changed, so the routine meets its own stack
-; (a shot that hits drops that address and goes back one level up: its sprite waits for the next pass). Every register and R
-; are as after the plain CALL
-        MACRO BEHIND after, routine
-        ex (sp),hl
-        call r_before
-        ld hl,after
-        ex (sp),hl
-        jp routine
-        ENDM
+; A hook in front of a routine (t_own, t_enemy, t_clear) writes the address of the hook behind it over the return address on the
+; stack: the routine meets its own stack depth
 t_pass: TRAMP h_pass
         ld a,(SITE_LOCAL_LOST)
         ret
 t_copy: TRAMP h_copy
         jp SITE_LOCAL_COPY
-t_enemy: BEHIND e_back, SITE_LOCAL_ENEMY_PLOTTER
         ds SITE_LOCAL_FREE + 0x2E - $,0         ; 0xC8C8 and 0xC8C9 stay zero: 0xB77E reads a random byte at an address n * 257
 t_copied: TRAMP h_copied
         jp SITE_LOCAL_GUNS
 t_drawn: TRAMP h_drawn
         jp SITE_LOCAL_OWN_MOVE
-t_shots: TRAMP h_shots
-        jp SITE_LOCAL_COUNTDOWN
+t_own:  TRAMP h_own
+        jp SITE_LOCAL_OWN_ONE
+t_owned: TRAMP h_owned
+        jp SITE_LOCAL_OWN_DRAWN + 3
+t_enemy: TRAMP h_enemy
+        jp SITE_LOCAL_ENEMY_PLOTTER
+t_enemied: TRAMP h_enemied
+        jp SITE_LOCAL_ENEMY_DRAWN + 3
+t_pod:  TRAMP h_pod
+        jp SITE_LOCAL_POD_PLOTTER
+tramp_end:
+; the rest in the printer buffer, behind the start-up tail and 0x5B5B (n * 257 again)
+        ORG SITE_LOCAL_LOW_FREE
+t_podded: TRAMP h_podded
+        ld a,(SITE_LOCAL_FRAMES_LOW)
+        ret
 t_clear: TRAMP h_clear
         push ix
         ld ix,SITE_LOCAL_LINES
         jp SITE_LOCAL_WIPE + 6
-t_own:  BEHIND .back, SITE_LOCAL_START_ONE_SHOT
-.back:  TRAMP h_own
-        jp SITE_LOCAL_OWN_DRAWN + 3
-e_back: TRAMP h_enemy
-        jp SITE_LOCAL_ENEMY_DRAWN + 3
-; R less the ten instructions BEHIND adds up to its LD R,A and after it. H lost
-r_before: push af
-        ld a,r
-        ld h,a
-        sub 10
-        xor h
-        and 0x7F
-        xor h
-        ld r,a
-        pop af
+t_wiped: push hl                ; the wipe's caller goes here
+        TRAMP h_wiped
         ret
-tramp_end:
+t_hit:  ld (ix+0),0
+        TRAMP h_hit
+        ret
+low_end:
 
 ; ==== the hook page, slot 1 =========================================================================================
         ORG 0x2000              ; not-address: slot 1
@@ -128,54 +125,207 @@ h_pass: ENTER
         call speed_in
         push ix
         call figures
-        call shots
+        call ended
         pop ix
         call speed_out
 neg_r:  LEAVE 0x74              ; not-address: 1 - 7 - 6
-h_shots: ENTER
-        call speed_in
-        push ix
-        call figures
-        call shots
-        pop ix
-        call speed_out
-        LEAVE 0x75              ; not-address: 1 - 7 - 5
-h_clear: ENTER
-        call speed_in
-        ld a,(V_WAITS)
-        or a
-        call z,measure
-        ld bc,HW_PORT_SPRITE_SLOT
-        xor a
-        out (c),a
-        ld b,NSPR
-neg_cl: call hide
-        call speed_out
-        LEAVE 0x74              ; not-address: 4 - 7 - 9
+
+; the return address the caller of the hooked routine pushed lies 12 bytes up (AF, the hook's own return, four pushes)
+        MACRO COMEBACK address
+        ld hl,12                ; not-address
+        add hl,sp
+        ld (hl),low address
+        inc hl
+        ld (hl),high address
+        ENDM
+
+; ---- the small figures: in front of the game's erase, move and draw ----
 h_own:  ENTER
-        call speed_in
         push ix
         ld ix,(SITE_LOCAL_OWN_RECORD)
-        ld hl,(SITE_LOCAL_OWN_RECORD)
-        ld bc,SITE_LOCAL_SHOT_RECORDS
-        ld de,14                ; not-address: a record's length
-        ld a,S_OWN
-        call number
-        call own
+        ld a,(ix+0)
+        or a
+        jr z,.idle              ; no shot: nothing is drawn, no hook behind
+        call speed_in
+        ld a,(ix+13)
+        cp 19
+        jr nc,.go               ; outside the play area
+        call middle
+        ld a,c
+        ld e,a
+        call clear
+.go:    pop ix
+        COMEBACK t_owned
+        jr .out
+.idle:  pop ix
+.out:   LEAVE 0x75              ; not-address: 1 - 7 - 5
+h_owned: ENTER
+        push ix
+        call own_now
         pop ix
         call speed_out
         LEAVE 0x75              ; not-address: - 6 - 5: no CALL to here
+h_hit:  ENTER                   ; IX = the record, just ended; inside the shot's 28 MHz
+        push ix
+        call own_now
+        pop ix
+        LEAVE 0x73              ; not-address: 2 - 9 - 6: the NOP left at the site counts too
 h_enemy: ENTER
         call speed_in
+        xor a
+        ld (V_SEEN),a
+        ld a,(ix+1)
+        or (ix+3)
+        jr nz,.go               ; outside the play area: moved and not drawn in this pass
+        ld a,(ix+2)
+        sub 3
+        cp 0x95
+        jr nc,.go
+        ld a,1
+        ld (V_SEEN),a
+        ld a,BASE + 2
+        sub (ix+2)
+        ld e,a
+        call clear
+.go:    COMEBACK t_enemied
+        LEAVE 0x75              ; not-address: 1 - 7 - 5
+h_enemied: ENTER
         push ix
         pop hl
         ld bc,SITE_LOCAL_ENEMY_RECORDS
         ld de,18                ; not-address: a record's length
         ld a,S_SHOTS
         call number
-        call enemy
+        ld a,(V_SEEN)
+        or a
+        push af
+        call nz,enemy
+        pop af
+        call z,none
         call speed_out
-        LEAVE 0x75              ; not-address: as h_own
+        LEAVE 0x75              ; not-address: - 6 - 5
+h_pod:  ENTER                   ; two routines, erase and draw; h_podded is behind both
+        ld a,(SITE_LOCAL_POD_HELD)
+        or a
+        jr z,.out
+        call speed_in
+        call pod_place
+        ld a,(V_PODY)           ; the lines of the old place and the new
+        ld e,c
+        cp c
+        jr c,.new
+        ld e,a
+        ld a,c
+.new:   sub 6 + 9               ; the ring's half and what the work may take
+        ld d,a
+        ld a,e
+        add a,7
+        ld e,a
+        call clear.between
+        ld a,1
+        ld (V_ON),a
+.out:   LEAVE 0x75              ; not-address: 1 - 7 - 5
+h_podded: ENTER
+        ld a,(V_ON)
+        or a
+        jr z,.out
+        xor a
+        ld (V_ON),a
+        push ix
+        ld bc,HW_PORT_SPRITE_SLOT
+        ld a,S_POD
+        out (c),a
+        call pod_place          ; also a pod lost in this very draw: the game takes it off in its next pass
+        call pod_show
+        pop ix
+        call speed_out
+.out:   LEAVE 0x74              ; not-address: 1 - 7 - 6
+
+; the sprite of the ship's shot in work
+own_now: ld ix,(SITE_LOCAL_OWN_RECORD)
+        ld hl,(SITE_LOCAL_OWN_RECORD)
+        ld bc,SITE_LOCAL_SHOT_RECORDS
+        ld de,14                ; not-address: a record's length
+        ld a,S_OWN
+        call number
+        jp own
+
+; waits while the beam is on the lines round E, a shot's middle: 7 above and below for its arms and its next step, 5 before
+; for the work; clear.between: lines D to E. AF, BC, DE, HL lost
+clear:  ld a,e
+        sub 7 + 5
+        ld d,a
+        ld a,e
+        add a,8
+        ld e,a
+.between: ld hl,0
+        ld (V_TRY),hl
+.w:     push de
+        call line
+        pop de
+        ld a,h
+        or a
+        ret nz                  ; under the picture
+        ld a,l
+        cp d
+        ret c
+        cp e
+        ret nc
+        ld hl,(V_TRY)
+        dec hl
+        ld (V_TRY),hl
+        ld a,h
+        or l
+        jr nz,.w                ; Z: no line counter
+        ret
+
+; ---- the wipe ----
+h_clear: ENTER
+        di
+        call speed_in
+        ld a,(V_WAITS)
+        or a
+        call z,measure
+        di
+        call off_view
+        ld bc,HW_PORT_SPRITE_SLOT
+        xor a
+        out (c),a
+        ld b,NSPR
+neg_cl: call hide
+        ld hl,V_SHOWN + S_SHOTS
+        ld b,NGUNS + 4
+.off:   ld (hl),0
+        inc hl
+        djnz .off
+        ld hl,12                ; not-address: as COMEBACK, the caller kept
+        add hl,sp
+        ld e,(hl)
+        ld (hl),low t_wiped
+        inc hl
+        ld d,(hl)
+        ld (hl),high t_wiped
+        ld (V_RET),de
+        ei
+        LEAVE 0x74              ; not-address: 4 - 7 - 9
+h_wiped: ENTER
+        di
+        ld hl,12                ; not-address: the place t_wiped left for it
+        add hl,sp
+        ld de,(V_RET)
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        ld hl,T_WIPE
+        ld a,(V_WAITS)
+        dec a
+        jr z,.w
+        ld hl,T_WIPE_FREE
+.w:     call wait_out
+        call speed_out
+        ei
+        LEAVE 0x74              ; not-address: - 7 - 5
+
 ; HL = a record, BC = the first, DE = their length, A = the first one's sprite: that record's sprite is written next
 number: or a
         sbc hl,bc
@@ -185,12 +335,34 @@ number: or a
         jr c,.out
         inc a
         jr .n
-.out:   out (c),a
+.out:   ld (V_SLOT),a
+        out (c),a
         ret
 
 h_copied: ENTER                 ; at 28 MHz since h_copy
         push ix
         call figures
+        ld a,(SITE_LOCAL_LAND_WAY + 1)
+        or a
+        jr z,.still
+        ld a,(SITE_LOCAL_LAND_WAY)      ; the shots on the screen have moved with the land, their records follow later
+        ld hl,0
+        bit 1,a
+        jr z,.a
+        ld l,8
+.a:     bit 4,a
+        jr z,.b
+        ld l,-8
+.b:     bit 2,a
+        jr z,.c
+        ld h,8
+.c:     bit 3,a
+        jr z,.d
+        ld h,-8
+.d:     ld (V_DX),hl
+.still: call shots
+        ld hl,0
+        ld (V_DX),hl
         pop ix
         LEAVE 0x75              ; not-address: 1 - 7 - 5
 
@@ -198,14 +370,18 @@ h_copied: ENTER                 ; at 28 MHz since h_copy
 h_copy: ENTER
         di                      ; interrupts are always on here; the original's copy runs with them off too
         call speed_in
-        call line
+        ld a,(SITE_LOCAL_LAND_WAY + 1)
+        or a
+        call nz,off_view        ; else nothing will be copied
+        ei
+        LEAVE 0x75              ; not-address: 1 - 7 - 5
+
+; starts the count of lines, and waits until the beam is under the play area and will not be back for a while
+off_view: call line
         ld (V_LAST),hl
         ld hl,0
         ld (V_EL),hl
         ld (V_TRY),hl
-        ld a,(SITE_LOCAL_LAND_WAY + 1)
-        or a
-        jr z,.go                ; nothing will be copied
 .w:     ld hl,(V_LAST)
         ld a,h
         or a
@@ -214,11 +390,10 @@ h_copy: ENTER
         cp GO_LO
         jr c,.poll
         cp GO_HI
-        jr c,.go
+        ret c
 .poll:  call tick
         jr nz,.w                ; Z: no line counter
-.go:    ei
-        LEAVE 0x75              ; not-address: 1 - 7 - 5
+        ret
 
 h_drawn: ENTER
         di                      ; interrupts are always on here; the original's copy runs with them off too
@@ -251,7 +426,13 @@ h_drawn: ENTER
         or a
         jr nz,.open
         add hl,de               ; and the shield
-.open:  ld a,(V_SPD)            ; the original at a faster clock is faster
+.open:  call wait_out
+.done:  call speed_out
+        ei
+        LEAVE 0x75              ; not-address: 1 - 7 - 5
+
+; waits until HL lines have passed since off_view
+wait_out: ld a,(V_SPD)          ; the original at a faster clock is faster
         or a
         jr z,.clock
         ld b,a
@@ -262,15 +443,13 @@ h_drawn: ENTER
         ld hl,0
         ld (V_TRY),hl
 .w:     call tick
-        jr z,.done
+        ret z
         ld hl,(V_EL)
         ld de,(V_WANT)
         or a
         sbc hl,de
 .negpad: jr c,.w
-.done:  call speed_out
-        ei
-        LEAVE 0x75              ; not-address: 1 - 7 - 5
+        ret
 
 ; the lines since the last call added to V_EL. Z: 65536 calls in this wait, no line counter. AF, BC, DE, HL lost
 tick:   call line
@@ -380,6 +559,8 @@ times:  dw 0,654,665,677,659,689,677,677,653,653,677,677,683,683,683,683        
 times_free: dw 0,560,561,579,560,581,580,580,558,558,580,580,587,587,587,587    ; not-address: ten lines less: the hooks of a scroll take them
 T_POD   EQU 130                 ; not-address
 T_RING  EQU 60                  ; not-address
+T_WIPE  EQU 658                 ; not-address: the wipe, with and without waits
+T_WIPE_FREE EQU 524             ; not-address
 
 ; ---- the sprites: written in the order of their numbers through port 0x57, five bytes each ----
         MACRO SPR
@@ -429,15 +610,8 @@ figures: ld bc,HW_PORT_SPRITE_SLOT
         ld a,(SITE_LOCAL_POD_LOST)
         or a
         jr nz,.nopod
-        ld de,(SITE_LOCAL_MID)
-        ld hl,(SITE_LOCAL_POD_SWING)
-        call swing
-        ld b,d
-        ld a,BASE
-        sub e
-        ld c,a
-        ld de,P_POD*256 + C_POD
-        call quad
+        call pod_place
+        call pod_show
         jr .ship
 .nopod: ld b,4
         call hide
@@ -456,6 +630,20 @@ figures: ld bc,HW_PORT_SPRITE_SLOT
         ld d,a
         ld e,C_SHIP
 
+        jr quad
+
+; B, C = the pod's middle. AF, DE, HL lost
+pod_place: ld de,(SITE_LOCAL_MID)
+        ld hl,(SITE_LOCAL_POD_SWING)
+        call swing
+        ld b,d
+        ld a,BASE
+        sub e
+        ld c,a
+        ret
+pod_show: ld a,c
+        ld (V_PODY),a
+        ld de,P_POD*256 + C_POD
 ; B, C = a figure's middle on the screen, D = its first pattern, E = palette << 4: four sprites round the middle. A part whose
 ; cell shows no ink in the original either (ink and paper the same colour: the unlit land of the later levels) is not shown
 quad:   ld ix,parts
@@ -585,51 +773,82 @@ lit:    ld a,(original)
         ret
 
 ; ---- shots: sprites 12-48, one a record ----
-shots:  ld bc,HW_PORT_SPRITE_SLOT
+; A shot is shown by its own hook only, when the game has drawn it: V_SHOWN has a byte a sprite. The others go through all of
+; them: `ended` takes off the ones whose record has ended elsewhere, `shots` moves the shown ones with the land
+ended:  ld hl,ended_one
+        jr walk
+shots:  ld hl,shots_one
+walk:   ld (V_DO + 1),hl
+        ld a,0xC3               ; JP
+        ld (V_DO),a
         ld a,S_SHOTS
-        out (c),a
+        ld (V_SLOT),a
         ld ix,SITE_LOCAL_ENEMY_RECORDS
-        ld a,(SITE_LOCAL_ENEMY_COUNT)
-        ld b,a
-        ld a,NGUNS
-        sub b
-        ld c,a                  ; sprites without a gun
-        inc b
-        jr .in
+        ld b,NGUNS
 .n:     push bc
-        call enemy
+        ld a,(ix+4)
+        ld hl,enemy
+        call V_DO
         ld de,18                ; not-address: a record's length
         add ix,de
         pop bc
-.in:    djnz .n
-        ld b,c
-        ld a,b
-        or a
-        call nz,hide
+        djnz .n
         ld ix,SITE_LOCAL_SHOT_RECORDS
         ld b,4
 .own:   push bc
-        call own
+        ld a,(ix+0)
+        ld hl,own
+        call V_DO
         ld de,14                ; not-address: a record's length
         add ix,de
         pop bc
         djnz .own
         ret
+; A = the record's mark (0: ended), HL = its routine, V_SLOT = its sprite; V_SLOT + 1
+ended_one: ld c,a
+        call is_shown
+        jr z,next
+        ld a,c
+        or a
+        jr nz,next
+        call slot
+        call none
+        jr next
+shots_one: call is_shown
+        jr z,next
+        push hl
+        call slot
+        pop hl
+        ld de,next
+        push de
+        jp (hl)
+next:   ld hl,V_SLOT
+        inc (hl)
+        ret
+; A = the byte of sprite V_SLOT, DE = its place, Z: not shown. HL, BC kept
+is_shown: ld a,(V_SLOT)
+        ld e,a
+        ld d,V_SHOWN >> 8
+        ld a,(de)
+        or a
+        ret
+slot:   ld bc,HW_PORT_SPRITE_SLOT
+        ld a,(V_SLOT)
+        out (c),a
+        ret
 
-none:   ld b,1
+; the sprite of V_SLOT not shown. AF, B, DE lost
+none:   call is_shown
+        xor a
+        ld (de),a
+        ld b,1
         jp hide
 
 ; IX = an enemy shot's record: its sprite. AF, BC, DE, HL lost
 enemy:  ld a,(ix+4)
         or a
         jr z,none
-        ld a,(ix+0)
-        cp (ix+14)
-        jr nz,.on
-        ld a,(ix+2)
-        cp (ix+16)
-        jr z,none               ; still at the gun: made in this pass, not drawn yet
-.on:    ld a,(ix+1)
+        ld a,(ix+1)
         or (ix+3)
         jr nz,none
         ld a,(ix+0)
@@ -660,7 +879,13 @@ own:    ld a,(ix+0)
         ld a,(ix+13)
         cp 19
         jp nc,none
-        ld l,(ix+6)             ; the picture: a cross of 3 x 3 somewhere in one cell, cut at the cell's edges
+        call middle
+        ld de,P_OWN*256 + C_OWN
+
+        jr single
+
+; IX = the record of one of the ship's shots: B, C = its middle. AF, DE, HL lost
+middle: ld l,(ix+6)             ; the picture: a cross of 3 x 3 somewhere in one cell, cut at the cell's edges
         ld h,(ix+7)
         ld bc,8*256
 .f:     ld a,(hl)
@@ -702,13 +927,36 @@ own:    ld a,(ix+0)
         add a,a
         add a,c
         ld c,a
-        ld de,P_OWN*256 + C_OWN
+        ret
 
 ; one small sprite: B, C = its middle, D, E as quad. AF, BC, HL lost
-single: ld h,c
+single: ld hl,(V_DX)            ; not 0 only while the land has moved and the records have not
+        ld a,h
+        or l
+        jr z,.there
+        ld a,l
+        add a,b
+        ld b,a
+        sbc a,a
+        xor l
+        rla
+        jp c,none               ; past the left or right edge
+        ld a,h
+        add a,c
+        ld c,a
+        cp GO_LO
+        jp nc,none
+        cp 24                   ; not-address: the play area's first line
+        jp c,none
+.there: ld h,c
         ld l,b
         call lit
         jp z,none
+        push de
+        call is_shown
+        ld a,1
+        ld (de),a
+        pop de
         ld h,30                 ; border 32, less the picture's 2 pixels left of its middle
         ld a,b
         add a,h
@@ -732,6 +980,14 @@ V_LAST  EQU 0x3F04              ; not-address: the video line at the last look
 V_EL    EQU 0x3F06              ; not-address: lines since the scroll began
 V_TRY   EQU 0x3F08              ; not-address: looks left
 V_WANT  EQU 0x3F0A              ; not-address: lines the original takes
+V_DX    EQU 0x3F0E              ; not-address: how far the land has moved ahead of the shots' records: across, down
+V_PODY  EQU 0x3F10              ; not-address: the pod's middle line at its last sprite
+V_ON    EQU 0x3F11              ; not-address: h_pod has begun
+V_SEEN  EQU 0x3F14              ; not-address: the enemy shot in work was in the play area before its move
+V_SLOT  EQU 0x3F15              ; not-address: the sprite being written
+V_DO    EQU 0x3F16              ; not-address: JP to what `walk` does with each record
+V_SHOWN EQU 0x3E00              ; not-address: a byte a sprite number: the shot is shown
+V_RET   EQU 0x3F12              ; not-address: the wipe's caller
 V_WAITS EQU 0x3F0C              ; not-address: 1: the screen's memory makes the CPU wait, 2: not, 0: not measured yet
 
 ; ==== start-up, called once by the stub =============================================================================
@@ -793,5 +1049,6 @@ palette:
 setup_end:
 
         SAVEBIN "thrust_tramp.bin",SITE_LOCAL_FREE,tramp_end-SITE_LOCAL_FREE
+        SAVEBIN "thrust_low.bin",SITE_LOCAL_LOW_FREE,low_end-SITE_LOCAL_LOW_FREE
         SAVEBIN "thrust_page.bin",0x2000,page_end-0x2000      ; not-address: slot 1
         SAVEBIN "thrust_setup.bin",0xD000,setup_end-0xD000    ; not-address: the stub's setup origin
