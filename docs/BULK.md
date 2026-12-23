@@ -295,6 +295,7 @@ yes or no). The default build stays solid; a `yes` keeps the original's look as 
 (`seethrough.toggle(<build as the original>)`). A1 needs the answered line, `- Player colour:` and `- Figure outline:`; B2 fails
 (no attempt) a `yes` without its option. A figure's holes can be settled in the notes:
 `- Figure mask: NAME frame N|all X0,Y0-X1,Y1 hole|body: <evidence>`. A game that draws through a mask: name it, a line a picture or table,
-`- Game mask: NAME: picture 0xADDR, mask 0xADDR, WxH, rows|columns|cells, set|clear[, N pictures 0xSTEP apart][, bytes N apart][, bank N]: <evidence>`
+`- Game mask: NAME: picture 0xADDR, mask 0xADDR|none, WxH, rows|columns|cells, set|clear[, N pictures 0xSTEP apart][, bytes N apart][, bank N]: <evidence>`
 (set / clear: which mask bit is the figure). The look reads the bytes from the start state and takes that mask as the body of a figure that is that picture. The line proves nothing by itself: item h fails when the mask does not hold the picture's ink, is a whole
-box, is read by no code of the game in the run, or the original shows scenery inside it.
+box, is read by no code of the game in the run, or the original shows scenery inside it. The picture's own ink is never counted as the build's outline (item c), also
+at a moment the original shows another pose.

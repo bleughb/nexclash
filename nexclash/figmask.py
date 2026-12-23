@@ -275,14 +275,14 @@ def overrides(notes):
 
 
 GAME_KEY = '- Game mask:'
-GAME_FORM = GAME_KEY + ' NAME: picture 0xADDR, mask 0xADDR, WxH, rows|columns|cells, set|clear[, N pictures 0xSTEP apart][, bytes N apart][, bank N]: <evidence>'
+GAME_FORM = GAME_KEY + ' NAME: picture 0xADDR, mask 0xADDR|none, WxH, rows|columns|cells, set|clear[, N pictures 0xSTEP apart][, bytes N apart][, bank N]: <evidence>'
 FULL_SHARE = 0.95    # a mask that covers this share of its box, or all of its own bounding box, tells no figure from a gap
 
 
 def game_mask_lines(notes):
     """The notes' lines that say where the game keeps a figure's own mask: GAME_FORM. W x H in pixels (W a multiple of 8). rows: byte by
     byte along each pixel row; columns: down each byte column; cells: 8 bytes a character cell, cell by cell. set / clear: which mask
-    bit is the figure. bytes N apart: picture and mask bytes in turn. bank: the 128K bank of addresses from 0xC000. A line is
+    bit is the figure (left out with mask none: a picture drawn without one, for its own lines only). bytes N apart: picture and mask bytes in turn. bank: the 128K bank of addresses from 0xC000. A line is
     where to look, never a proof: game_pictures() reads the bytes. -> ([dict], [lines not read])"""
     out, bad = [], []
     for line in (notes or '').splitlines():
@@ -291,12 +291,12 @@ def game_mask_lines(notes):
         v = line[len(GAME_KEY):].strip()
         if re.match(r'none\b', v, re.I):
             continue
-        m = re.match(r'([^:]+?)\s*:\s*picture\s+(0x[0-9A-Fa-f]{4})\s*,\s*mask\s+(0x[0-9A-Fa-f]{4})\s*,\s*(\d+)\s*x\s*(\d+)\s*,\s*(rows|columns|cells)\s*,\s*(set|clear)'
+        m = re.match(r'([^:]+?)\s*:\s*picture\s+(0x[0-9A-Fa-f]{4})\s*,\s*mask\s+(0x[0-9A-Fa-f]{4}|none)\s*,\s*(\d+)\s*x\s*(\d+)\s*,\s*(rows|columns|cells)(?:\s*,\s*(set|clear))?'
                      r'(?:\s*,\s*(\d+)\s+pictures\s+(0x[0-9A-Fa-f]+)\s+apart)?(?:\s*,\s*bytes\s+(\d+)\s+apart)?(?:\s*,\s*bank\s+([0-7]))?\s*:\s*(\S.*)$', v)
-        d = m and dict(name=m.group(1), picture=int(m.group(2), 16), mask=int(m.group(3), 16), w=int(m.group(4)), h=int(m.group(5)), order=m.group(6),
+        d = m and dict(name=m.group(1), picture=int(m.group(2), 16), mask=None if m.group(3) == 'none' else int(m.group(3), 16), w=int(m.group(4)), h=int(m.group(5)), order=m.group(6),
                        set=m.group(7) == 'set', n=int(m.group(8) or 1), step=int(m.group(9) or '0', 16), apart=int(m.group(10) or 1),
                        bank=int(m.group(11)) if m.group(11) else None)
-        if not d or not 8 <= d['w'] <= 128 or d['w'] % 8 or not 1 <= d['h'] <= 192 or d['order'] == 'cells' and d['h'] % 8 or not 1 <= d['n'] <= 256 or not 1 <= d['apart'] <= 8:
+        if not d or bool(m.group(7)) != (d['mask'] is not None) or not 8 <= d['w'] <= 128 or d['w'] % 8 or not 1 <= d['h'] <= 192 or d['order'] == 'cells' and d['h'] % 8 or not 1 <= d['n'] <= 256 or not 1 <= d['apart'] <= 8:
             bad.append('`%s` line not read (%s): %s' % (GAME_KEY, GAME_FORM, v))
         else:
             out.append(d)
@@ -311,17 +311,23 @@ def _plane(d, base):
 
 
 def game_pictures(d, peek):
-    """One game_mask_lines() line against the game's memory (peek(address)). -> ([(w, h, ink, mask, the mask's addresses)], None), or
+    """One game_mask_lines() line against the game's memory (peek(address)). -> ([(w, h, ink, mask or None, the mask's addresses, the picture's)], None), or
     ([], why it is refused): bytes outside the game's memory, a picture with no ink, a mask that does not hold the picture's own ink, or one that is only a box."""
     out = []
     for k in range(d['n']):
-        at, planes = 'picture 0x%04X, mask 0x%04X' % (d['picture'] + k * d['step'], d['mask'] + k * d['step']), []
-        for base in (d['picture'], d['mask']):
+        at, planes = 'picture 0x%04X' % (d['picture'] + k * d['step']) + (', mask 0x%04X' % (d['mask'] + k * d['step']) if d['mask'] is not None else ''), []
+        for base in (d['picture'], d['mask']) if d['mask'] is not None else (d['picture'],):
             pl = _plane(d, base + k * d['step'])
             if min(a for a, _, _ in pl) < 0x4000 or max(a for a, _, _ in pl) > 0xFFFF:
                 return [], '%s: not in the game\'s memory' % at
             planes.append(({(x + i, y) for a, x, y in pl for i in range(8) if peek(a) >> (7 - i) & 1}, [a for a, _, _ in pl]))
-        (ink, _), (mask, addrs) = planes
+        ink, inked = planes[0]
+        if d['mask'] is None:
+            if not ink:
+                return [], '%s: no ink there' % at
+            out.append((d['w'], d['h'], ink, None, [], inked))
+            continue
+        mask, addrs = planes[1]
         box = {(x, y) for x in range(d['w']) for y in range(d['h'])}
         if not d['set']:
             mask = box - mask
@@ -332,7 +338,7 @@ def game_pictures(d, peek):
         x0, y0, x1, y1 = _box(mask)
         if len(mask) >= FULL_SHARE * len(box) or len(mask) == (x1 - x0 + 1) * (y1 - y0 + 1):
             return [], '%s: the mask is a whole box, it tells no body from a gap' % at
-        out.append((d['w'], d['h'], ink, mask, addrs))
+        out.append((d['w'], d['h'], ink, mask, addrs, inked))
     return out, None
 
 

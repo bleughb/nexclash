@@ -1127,14 +1127,14 @@ def outline_problems(layer, shot=None, own=None):
     """The owner's outline rule (2026-12-22): 1 pixel, only the up / down / left / right neighbours of the figure, one fixed
     colour. -> [(kind, first pixel, count)] kind 'diagonal' (outline pixels that touch the figure only corner to corner), 'thick'
     (a second pixel out), 'colours' (more than one outline colour in one figure); .splits: [(first pixel, figsplit.Split, the
-    figure's pixels)] of every figure. shot: with it the original's own lines are known where its figure stands in the same
+    figure's pixels)] of every figure; .game: {NAME: pixels} that would have been faults and are the game's own ink (_game_ink()). shot: with it the original's own lines are known where its figure stands in the same
     place, so one of them in the outline's colour is no second outline pixel. own: own_lines() of the run (None: of this moment);
     such a figure's kind is 'own', and its line is not judged as an outline ('unsure' where it may be
     the mask's surround: a second pixel out is a fault then)."""
     from nexclash import figlog, figsplit
     own = own_lines([shot] if shot else ()) if own is None else own
     out, found, who = {}, _Found(), getattr(layer, 'who', {})
-    found.splits = []
+    found.splits, found.game = [], {}
     for part in _whole_parts(layer):
         ink = original_ink(shot, [p for p in part if layer.get(p) == part[p]]) if shot and comparable(shot) else None
         if ink is not None:
@@ -1144,6 +1144,15 @@ def outline_problems(layer, shot=None, own=None):
             else:                                                # inside, scenery ink the original shows says nothing: not outline
                 ink |= {p for p in part if d[p] > 1 and _on(p) and _bit(shot['before_scr'], *p)}
         s = figsplit.split(part, ink)
+        its = _game_ink(part, (shot.get('game_masks') or {}).get('pics', ())) if shot and ink is None else None
+        if its:                                                    # the game's own line, by its own bytes: only what the build added is judged
+            n, two = len(s.diagonal) + len(s.thick), figsplit.split(part, its[1])
+            if two.kind == 'outline':
+                s = two
+            else:                                                  # little of the edge is the build's: judge just what the picture does not hold
+                s.diagonal, s.thick = ({p for p in ps if p not in its[1]} for ps in (s.diagonal, s.thick))
+                s.diagonal, s.thick = (ps if len(ps) > 1 else set() for ps in (s.diagonal, s.thick))
+            found.game[its[0]] = max(found.game.get(its[0], 0), n - len(s.diagonal) - len(s.thick))
         is_ = own.get(figlog.art(part)) if own and s.kind in ('outline', 'unsure') else None
         if is_ == 'mask' and s.kind == 'outline' and s.depth == 1 and (s.diagonal or s.thick):
             s = figsplit.Split('unsure', part, 'a line with corners that the original has too: drawn by the game, or its mask\'s surround (then up, down, left, right only)')
@@ -1579,22 +1588,23 @@ class ReadTap:
 def game_masks(lines, peek, read):
     """The notes' `- Game mask:` lines (figmask.game_mask_lines()) against the game: peek(address, bank) its start state, read {address: PC} what
     its own code read as data over the before side's run. A line is never believed: its bytes must be a mask of its picture (game_pictures())
-    and the game must read them. -> {'pics': [(NAME, w, h, ink, mask)] of the pictures the game read, 'bad': [refused, with the reason], 'unmet': [NAME of a good
+    and the game must read them. -> {'pics': [(NAME, w, h, ink, mask or None, its ink bytes were read too)] of the pictures the game read, 'bad': [refused, with the reason], 'unmet': [NAME of a good
     mask the game read no byte of in this run while it read another line's: not used, no fault: most pictures of a game are not in one run]}"""
     from nexclash import figmask
     out, unread = {'pics': [], 'bad': [], 'unmet': []}, []
     for d in lines:
         pics, why = figmask.game_pictures(d, lambda a: peek(a, d['bank']))
-        used = [p for p in pics if sum(a in read for a in p[4]) >= MASK_READ * len(p[4])]
+        by = lambda at: sum(a in read for a in at) >= MASK_READ * len(at)      # noqa: E731
+        used = [p for p in pics if by(p[4] or p[5])]
         if why is None and not used:
             unread.append(d['name'])
         if why:
             out['bad'].append('`- Game mask: %s` refused: %s' % (d['name'], why))
-        out['pics'] += [(d['name'],) + p[:4] for p in used]
+        out['pics'] += [(d['name'],) + p[:4] + (by(p[5]),) for p in used]
     if out['pics']:
         out['unmet'] = unread
     else:
-        out['bad'] += ['`- Game mask: %s` refused: no code of the game read its mask bytes in this run' % name for name in unread]
+        out['bad'] += ['`- Game mask: %s` refused: no code of the game read its bytes in this run' % name for name in unread]
     return out
 
 
@@ -1606,7 +1616,7 @@ def _game_mask(fig, x0, y0, pics):
     the screen. -> (NAME, mask pixels from (x0, y0)) or None"""
     box = lambda pts: (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
     f, best = box(fig), None
-    for name, _, _, ink, mask in pics:
+    for name, _, _, ink, mask in (p[:5] for p in pics if p[4] is not None):
         k = box(ink)
         for dx in {f[0] - k[0], f[2] - k[2]}:
             for dy in {f[1] - k[1], f[3] - k[3]}:
@@ -1614,6 +1624,31 @@ def _game_mask(fig, x0, y0, pics):
                 if n >= IN_PLACE * max(len(fig), len(ink)) and (best is None or n > best[0]):
                     best = n, name, {(x + dx - x0, y + dy - y0) for x, y in mask}
     return best and best[1:]
+
+
+def _game_ink(part, pics):
+    """The pixels of a sprite figure that are the game's own ink: a named picture (game_masks()) that the game read, every ink pixel of which the
+    figure has in one colour, with no other pixel of that colour but on the figure's edge (an outline the build added). Tells the
+    game's line from the build's where the original's screen shows no such figure at that moment. -> (NAME, pixels) or None"""
+    from nexclash import figsplit
+    by, best, d = {}, None, None
+    for p, c in part.items():
+        by.setdefault(c, set()).add(p)
+    for name, _, _, ink, _, read in pics:
+        if not read:
+            continue
+        kx, ky = min(x for x, _ in ink), min(y for _, y in ink)
+        for has in by.values():
+            if len(has) < len(ink):
+                continue
+            fx, fy = min(x for x, _ in has), min(y for _, y in has)
+            for dx, dy in ((fx - kx + i, fy - ky + j) for i in (0, 1) for j in (0, 1)):          # an added outline: a pixel further out
+                own = {(x + dx, y + dy) for x, y in ink}
+                if own <= has and (best is None or len(own) > len(best[1])):
+                    d = d or figsplit.depth(part)
+                    if all(d[p] == 1 for p in has - own):
+                        best = name, own
+    return best
 
 
 def filled_holes(shot, others=(), lines=()):
@@ -1886,11 +1921,11 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     mask_lines, unread = figure_mask_setting(notes_text)
     items['h'] += unread
     from nexclash import figmask
-    game_lines, unread = figmask.game_mask_lines(notes_text)
+    game_lines, unread = figmask.game_mask_lines(notes_text)               # (also for item c: _game_ink())
     items['h'] += unread + next((s['game_masks']['bad'] for s in shots if s.get('game_masks')), [])
     if game_lines and not see_through and not any(s.get('game_masks') for s in shots):
         items.add('h', 'the notes\' `%s` line(s): this look did not read the game\'s memory for them' % figmask.GAME_KEY)
-    masked, belied = set(), {}
+    masked, belied, inked = set(), {}, {}
     settled, bare, used = {}, [], set()
     kept, words, kwhy = colours_kept_setting(notes_text)
     from nexclash import figlog, figoutline, looksbs, playercolour
@@ -1916,6 +1951,8 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
                 bare.append((scenery_share(s['before_scr'], s['after_scr'], s['layer']), '%d%s' % (s['frame'], at)))
             continue
         found = outline_problems(s['layer'], s, own)
+        for name, n in found.game.items():
+            inked[name] = max(inked.get(name, 0), n)
         for kind, first, n in found:
             items['c'].append('frame %d%s: %d %s (first at %s; owner, 2026-12-22)' % (s['frame'], at, n, OUTLINE_WHY[kind], first))
         for _, sp, part in found.splits:
@@ -2063,6 +2100,9 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
                 for k, t in open_.items():
                     items.add(k, t)
         items.na = ('h',) if see_through else ()
+    if any(inked.values()):
+        notes.append('outline pixels that are the game\'s own ink, read from its memory at the notes\' `%s` line: %s' % (
+            figmask.GAME_KEY, ', '.join('%s %d' % kv for kv in sorted(inked.items()) if kv[1])))
     if not squares_kept and not no_sprites:
         squares = attribute_squares(cmp_)
         items['g'] += squares[:3]
@@ -2563,7 +2603,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     from nexclash import figlog
     from nexclash import figmask
     mask_lines = figmask.game_mask_lines(notes)[0]
-    tap_ = ReadTap({a: d['bank'] for d in mask_lines for k in range(d['n']) for a, _, _ in figmask._plane(d, d['mask'] + k * d['step'])}) if mask_lines else None
+    tap_ = ReadTap({a: d['bank'] for d in mask_lines for k in range(d['n']) for base in (d['picture'], d['mask']) if base is not None
+                    for a, _, _ in figmask._plane(d, base + k * d['step'])}) if mask_lines else None
     rom_writes = [{}]                            # the sprite build's hook writes that a ROM swallowed, over the whole run
     figs = figlog.FigureLog(split_outline)       # item f: the colours the build shows each figure in, over the whole run
     run_colours = set()                          # item f: every colour the original's screen shows in play, over the whole run
@@ -3658,11 +3699,28 @@ def selfcheck():
             s_['game_masks'] = {'pics': pics, 'bad': list(bad_), 'unmet': []}
         it_, li_ = judge_items([s_], 1.0, a, notes_text='- Game mask: hero: picture 0x9000, mask 0x9020, 16x16, rows, set: the drawer\n')
         return len(it_['h']), 'the game\'s own mask, read' in ' '.join(li_), 'did not read' in it_.unsure.get('h', '')
-    its_, other_ = [('hero', 16, 16, hero_, hmask_)], [('hero', 16, 16, {(y, x) for x, y in hero_}, {(y, x) for x, y in hmask_})]
+    its_, other_ = [('hero', 16, 16, hero_, hmask_, True)], [('hero', 16, 16, {(y, x) for x, y in hero_}, {(y, x) for x, y in hmask_}, True)]
     got = [hero_look(hair_), hero_look(hair_, its_), hero_look(hair_ | legs_gap_, its_), hero_look(legs_gap_, its_), hero_look(hair_, other_),
            hero_look(hair_, its_, {(4, 2), (6, 2), (4, 4), (6, 4)}), hero_look((), its_), hero_look((), [], bad_=['refused'])]
     want(got == [(1, False, True), (0, True, False), (1, True, False), (1, True, False), (1, False, False), (2, False, False), (0, True, False), (1, False, False)],
          'item h with the game\'s own mask: %r' % got)
+    # item c: a graphic whose own black line has corners (gyroscope), at a moment the original shows no such figure: a fault, until its bytes say
+    # it is the game's; corners the build adds round it still fail, and so does another picture's line, or one the game did not read
+    ring_ = {(x, y) for x in range(2, 12) for y in range(2, 12) if x in (2, 11) or y in (2, 11)}
+    face_ = {(x, y) for x in range(3, 11) for y in range(3, 11)}
+    def top_look(added, pics=None):
+        lay_ = {(80 + x, 80 + y): (205, 205, 205) if (x, y) in face_ else (0, 0, 0) for x, y in ring_ | face_ | set(added)}
+        s_ = {'frame': 9, 'before_scr': blank, 'after_scr': blank, 'layer': lay_, 'comparable': True, 'before_pic': looksbs.ula_picture(blank),
+              'after_pic': looksbs.draw_layer(looksbs.ula_picture(blank), lay_)}
+        if pics is not None:
+            s_['game_masks'] = {'pics': pics, 'bad': [], 'unmet': []}
+        it_, li_ = judge_items([s_], 1.0, a)
+        return sum('diagonally' in t or 'second pixel' in t for t in it_['c']), 'the game\'s own ink' in ' '.join(li_)
+    top_ = [('top', 16, 16, ring_, None, True)]
+    right_ = figsplit._near(ring_, figsplit.N4) - ring_ - face_
+    got = [top_look(()), top_look((), top_), top_look(right_, top_), top_look(right_ | {(1, 1), (12, 1), (1, 12), (12, 12)}, top_),
+           top_look((), [('top', 16, 16, {(x, y) for x, y in ring_ if x < 9}, None, True)]), top_look((), [top_[0][:5] + (False,)])]
+    want(got == [(1, False), (0, True), (0, False), (1, False), (1, True), (1, False)], 'item c with the game\'s own ink: %r' % got)
     # ... whose bytes must be a mask of that picture, and read by the game's own code: as data, not as code, in its bank
     from skoolkit.simulator import Simulator as Sim_
     from skoolkit.pagingtracer import Memory as Mem_
