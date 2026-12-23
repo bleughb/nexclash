@@ -1176,42 +1176,7 @@ def selfcheck():
         bad.append('nextboot selfcheck raised %r' % e)
     finally:
         os.remove(nex)
-    return bad + regblock_selfcheck() + _rom_writes_check(hdr)
-
-
-def _rom_writes_check(hdr):
-    """pacerun.watch_rom on this boot's own model: a hook in the alternate ROM at 0x0800 that writes 0x2810 while it is ROM is noted;
-    not the byte already there, not with a RAM page mapped there, not the game's own code writing there. -> failures"""
-    import tempfile
-    from . import pacerun
-    bad, hdr = [], bytearray(hdr)
-    hdr[140:142] = (0, 0)
-    write = '321028'                                          # LD (0x2810),A
-    for name, hook, game, want in (('a hook\'s variable in ROM', '3E5A' + write, '', {(0x0802, 0x2810): (0x5A, 0x30)}),
-                                   ('the same byte', '3E30' + write, '', {}),
-                                   ('a RAM page there', '3E5A' 'ED915118' + write + 'ED9151FF', '', {}),
-                                   ('Layer 2 there', '013B12' '3E13' 'ED79' '3E03' 'ED79' '3E11' 'ED79' '3E5A' + write, '', {}),
-                                   ('Layer 2 no more', '013B12' '3E01' 'ED79' 'AF' 'ED79' '3E5A' + write, '', {(0x080C, 0x2810): (0x5A, 0x30)}),
-                                   ('a null pointer\'s write', '3E5A' '320500', '', {}),
-                                   ('the hook\'s own byte below 0x2000', '3E5A3C' '320108', '', {(0x0803, 0x0801): (0x5B, 0x5A)}),
-                                   ('the game\'s own write', '3E5A', write, {})):
-        hook, game = bytes.fromhex(hook + 'C9'), bytes.fromhex(game or '000000')
-        code = bytes.fromhex('ED918E03' 'ED918CC0' '210000' '110000' '010040' 'EDB0' '2140C0' '110008' '012000' 'EDB0' 'ED918C80' '00' 'CD0008') + game + b'\x00'   # the ROM's copy, the hook; stop at 0xC022, then the call
-        fd, nex = tempfile.mkstemp(suffix='.nex')
-        os.write(fd, bytes(hdr) + (code.ljust(64, b'\0') + hook).ljust(16384, b'\0'))
-        os.close(fd)
-        try:
-            sim, st = pacerun.converted_sim(nex, 0xC022, tail=False)
-            R = sim.registers
-            while R[24] != 0xC029:
-                sim.opcodes[sim.memory[R[24]]]()
-            if st['rom_writes'] != want or bool(want) != bool(pacerun.rom_writes_text(st['rom_writes'])):
-                bad.append('rom writes, %s: %r, want %r' % (name, st['rom_writes'], want))
-        except RuntimeError as e:
-            bad.append('rom writes, %s: %s' % (name, e))
-        finally:
-            os.remove(nex)
-    return bad
+    return bad + regblock_selfcheck()
 
 
 def regblock_selfcheck():
