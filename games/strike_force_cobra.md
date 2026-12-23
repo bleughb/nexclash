@@ -1,5 +1,7 @@
 # strike_force_cobra (48K, isometric commando rescue through rooms, four soldiers)
 
+Techniques: `patch.pace-limiter`, `patch.display-atomic-switch`, `patch.restore-speed`, `patch.preserve-r`
+
 ## Next session
 Stage: B1 built; B2 (full verify, look) is open. Inputs: strike_force_cobra.z80 sha256 e5db5819c10d, strike_force_cobra.rzx sha256 d69cfde63d9c, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
@@ -63,11 +65,10 @@ Moving figures yes: the player's soldier and others walk the isometric rooms (pr
 - Paint: `RECOLOUR` (map key set:graphic:row, set 0 the soldiers, 1 the rest; 8-bit colours a pixel), `COLOURS`, `colour_identity`, `recolour`, `scenery_map` (scenerypaint.ula_map); no painting yet.
 - Pace plan: plotter, fills and copies run at 28 MHz with their hook, then wait until the original's time for that call has passed (a line a pixel row and a byte, fitted to 4,700 of the original's own calls; what is over goes to the next wait). The plotter's code lies in contended memory: its time is 1.23 times the plain sum of T states on a machine with contention, so the first hook measures whether this machine has it.
 - Controls: the game reads Kempston itself (0xF932): kept.
-- Pace start: 239:K:FIRE; 277-282:K:RIGHT; 297:K:FIRE; 325-328:K:RIGHT; 345:K:FIRE; 379-382:K:RIGHT; 405:K:FIRE; 433-434:K:RIGHT; 449:K:FIRE; 481-484:K:RIGHT; 501:K:FIRE; 529-532:K:RIGHT; 555:K:FIRE; 593-596:K:RIGHT; 614:K:FIRE; 641-644:K:RIGHT; 651-656:K:RIGHT; 663-668:K:RIGHT; 675-682:K:RIGHT; 695-698:K:RIGHT; 729:K:FIRE
-- Pace keys: K:DOWN,K:RIGHT
+- Pace start: 239:K:FIRE; 277-282:K:RIGHT; 297:K:FIRE; 325-328:K:RIGHT; 345:K:FIRE; 379-382:K:RIGHT; 405:K:FIRE; 433-434:K:RIGHT; 449:K:FIRE; 481-484:K:RIGHT; 501:K:FIRE; 529-532:K:RIGHT; 555:K:FIRE; 593-596:K:RIGHT; 614:K:FIRE; 641-644:K:RIGHT; 651-656:K:RIGHT; 663-668:K:RIGHT; 675-682:K:RIGHT; 695-698:K:RIGHT; 729:K:FIRE; 805-812:4; 820-905:K:UP; 906-947:K:RIGHT
+- Pace keys: K:RIGHT
 - Pace pass: 0xB448
-- Blitter evaluation: used for the canvas rectangle fills and the canvas to Layer 2 copies (whole rows, 8-256 bytes); not used for the plot, whose rows carry transparent pixels and mirrored order (docs/DDMA.md).
-- Not covered: doors (0xA7), the lift part (0xAD) and pushed furniture move as scenery on the ULA; graphics 41, 48, 62 and the soldier poses 8 and 9 mirrored where no run showed them; explosions (25-28, 43, 44) and laser beams (20) stay the original's black drawing, which hides the figures behind it.
+- Not covered: doors (0xA7), the lift part (0xAD) and pushed furniture move as scenery on the ULA; graphics 41, 48 and 62, which no run drew (41 has its colour); explosions (25-28, 43, 44) and laser beams (20) stay the original's black drawing, which hides the figures behind it.
 - Clean scenery: possible: rooms are drawn from wall tiles, one plotter and an attribute map, and figures are on a layer of their own.
 - Design asks: effects
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
@@ -78,7 +79,14 @@ Moving figures yes: the player's soldier and others walk the isometric rooms (pr
 - The game's clear takes whole pairs of bytes ending at the last one, its copy pairs beginning at the first: with an odd number of bytes they differ by a column. The canvas follows both.
 
 ## Results
-RESULTS_HERE
+- Whole recording (123,199 frames, one game to its end "Mission accomplished", 285 rooms drawn, 14,131 passes), the build in step with the original on its port reads: registers (R too), all memory outside the patched bytes and the dead stack, and the whole screen with its colours equal after every pass and every one of the eight melt rounds. Run in three parts (frames 0-45,000, 45,000-86,000, 86,000-123,199).
+- Figures: 7,900,000 pixels that the original's own plotter left visible have the figure's colour on Layer 2, no other pixel has one. Exception, reported and capped: one or two pixels beside a rectangle in 54 of the 14,131 passes, each gone with the next copy there.
+- Unit cases: every graphic both ways round at six places over the edges, at all four speeds (1,500 plots); 6 clears, wall columns and copies from play; the copy with the beam started at six lines: no line of the picture shows half of a change; the melt from a made-up picture. 7 of 7 broken builds caught.
+- Divergence check (own keys, 622 passes, the screen compared too): no divergence.
+- Pace: no frame wait in the game; every hook pads to the original's time. Simulator 1.01; emulator PACE_HERE; a second emulator, the recording from frame 4,672 to its end on both builds: 0.996 with the constants of an earlier build (then a line more a plot), 14,000 passes with every port read as recorded.
+- Blitter evaluation: CPU: 128 to 49,152 bytes a copy in rows of 34 to 256, a row with its ULA row; the whole-room copy (285 in 123,199 frames) is the only block above the crossover, and it has to follow the ULA row by row: candidate: none.
+- Screen compared: the hooks write nothing on the ULA screen; every pixel and colour cell stays the game's own.
+- Seen by eye beside the original: two room changes frame by frame (the old soldier stays until the new room's rows pass over him, both show in the one frame that is half drawn, as in the original); rooms with droid, saucer, drones, walker, ball, scientist, grenade, explosion; the end of the game with its melt.
 
 ## Lessons
 - [local: the see-through candidate named a text printer, game specific] failed: survey line `See-through effect: yes` points at 0x64B6, which is the menu text printer (calls stop when play starts)

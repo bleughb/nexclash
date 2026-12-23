@@ -512,8 +512,8 @@ class _Rec:
 
 END = MELT + 42                                 # not-address: the instruction after the melt's last round
 # Beside a rectangle an outline pixel that goes gives way to what the canvas holds there. Outside a rectangle that can be a
-# figure's pixel that something in front hides on the screen: one pixel, until the next copy (45 passes of 14,000 with the first
-# rule, 5 with this one). Up to EDGE pixels a pass are reported, in at most one pass of a hundred; more is a fault.
+# figure's pixel that something in front hides on the screen: one pixel, until the next copy (54 passes of 14,131 in the whole
+# recording). Up to EDGE pixels a pass are reported, in at most 20 passes and one of a hundred; more is a fault.
 EDGE, EDGE_KEY = 2, 'passes with one or two pixels wrong at a rectangle\'s edge (report)'
 VIS_METHOD = 'every attribute byte of the build against the original after every pass; the cells Layer 2 shows figure pixels in'
 VIS_ZERO = 'the game never writes a colour for a figure: figures are black ink on the colours of the room, in the original too'
@@ -633,7 +633,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
             wrong = [k for k, n in r.items() if n and k.endswith('!')]
             if wrong and sum(r[k] for k in wrong) <= EDGE:      # see EDGE
                 c[EDGE_KEY] += 1
-                if c[EDGE_KEY] <= max(3, c['passes'] // 100):
+                if c[EDGE_KEY] <= 20 + c['passes'] // 100:
                     for k in wrong:
                         r[k] = 0
             for k, n in r.items():

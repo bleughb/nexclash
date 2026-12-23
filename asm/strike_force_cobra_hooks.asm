@@ -48,7 +48,7 @@ RK_WALL EQU 120
 RK_MELT EQU 121
 C_CLEAR EQU 24
 C_COPY  EQU 46
-C_PLOT  EQU -16
+C_PLOT  EQU -26
 C_WALL  EQU 37
 C_MELT  EQU 605                 ; eight rows of the screen, 16 * 66 T each
 V_CONT  EQU VARS+42             ; the machine slows video memory down: 0 not known, 1 no, 2 yes
