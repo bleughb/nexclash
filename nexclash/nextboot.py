@@ -232,7 +232,8 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
     see it). Listed only: a build's byte read as the IM 2 vector by an interrupt, copied onto itself (a delay: LDIR with
     HL = DE), or read only by instructions the build replaced in RAM (_replaced: a hook stands there). A routine a hook skips over still counts: the record's
     rom_paths_known says why it is harmless. Also the start-up tail (z80tonex): its bytes stay in
-    game RAM, so the game must never read one before writing it (Match Day: the trophy's attributes).
+    game RAM, so the game must never read one before writing it (Match Day: the trophy's attributes). With `stop` (a quick run) the tail alone is looked for in the
+    rest of the recording too (_tail_rest): Batman the Caped Crusader's was read at frame 35,598, after every quick run's end.
     z80 (the build's snapshot): also the printer buffer bytes the .nex starts with differently, booted
     as NEXLOAD leaves it (NEXLOAD_PRINTER) - a warning: the stub puts it back only with
     keep_printer_buffer (BRIEFING C2 #36). A build whose tail jumps to its own boot code (boot_restores) is
@@ -371,7 +372,7 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
                         len(v), why, ', '.join('%s0x%04X' % (img(k[0]), k[1]) for k in v[:8])))
             if unk:
                 lines.append('            ROM select %s not modelled (a Next system ROM other than ROM3)' % ', '.join(map(str, unk)))
-            ta, tn = tails[nex][1], tails[nex][2]
+            ta, tn, st_ = tails[nex][1], tails[nex][2], state_of[nex]['mem']
             rd = sorted(a for a in tread if ta <= a < ta + tn and a not in restored.get(nex, ()))
             back = all(a in restored.get(nex, ()) for a in range(ta, ta + tn))
             if PROOF_STATE.search(name):        # a finish-proof state starts mid-game: the build's start is not in it
@@ -385,6 +386,18 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
             elif back:
                 lines.append('            tail 0x%04X-0x%04X: put back to the snapshot\'s bytes by the build\'s boot code '
                              'before the game starts' % (ta, ta + tn - 1))
+            elif stop and want < total and ta >= 0x4000 and not rp['desync']:       # the start's bytes must hold to the recording's end, however short this run
+                if start_pc is not None or unpacked_pc is not None:
+                    lines.append('            tail 0x%04X-0x%04X: never read before written in %d of %d frames; the rest is not looked at (the build starts inside the '
+                                 'recording)' % (ta, ta + tn - 1, done, total))
+                else:
+                    state, frame, pc, at, over, of = _tail_rest(r, ta, bytes(st_[a] for a in range(ta, ta + tn)))
+                    if state == 'used':
+                        faults.setdefault(name, []).append(('tail', at if at is not None else ta))
+                        lines.append('            MISMATCH: the game uses the start-up tail\'s bytes later in the recording: 0x%04X-0x%04X, frame %d of %d%s; they hold the '
+                                     'tail, not the snapshot\'s' % (ta, ta + tn - 1, frame, of, ' (0x%04X at PC %d)' % (at, pc) if pc is not None else ''))
+                    else:
+                        lines.append('            tail 0x%04X-0x%04X: never used before written, looked at over %d of %d frames' % (ta, ta + tn - 1, over, of))
             else:
                 lines.append('            tail 0x%04X-0x%04X: never read before written' % (ta, ta + tn - 1))
             pb = sorted(a for a in tread if a in pbuf.get(nex, ()) and not ta <= a < ta + tn)
@@ -392,6 +405,31 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
                 lines.append('            WARNING: the game reads %d printer buffer bytes before writing them, which the .nex '
                              'leaves as NEXLOAD wrote them (first 0x%04X, PC %d, frame %d): keep_printer_buffer '
                              '(BRIEFING C2 #36)' % (len(pb), pb[0], tread[pb[0]][0], tread[pb[0]][1]))
+    return out
+
+
+def _tail_rest(r, ta, tail):
+    """Does the game use the start-up tail's bytes before it writes them anywhere in the whole of recording r, played with the tail in
+    them (wholescan)? Kept with the replays (_cache_dir). -> (state, frame, pc, address, frames looked at, frames of the recording)"""
+    import hashlib
+    import json
+    from . import wholescan
+    with open(wholescan.__file__, 'rb') as f:
+        code = hashlib.md5(f.read()).hexdigest()
+    key, d = _cache_key(r, None, None, [code, ta, tail.hex()]), _cache_dir()
+    path = os.path.join(d, 'tail_%s.json' % key) if d and key else None
+    try:
+        with open(path, encoding='utf-8') as f:
+            return tuple(json.load(f))
+    except (OSError, TypeError, ValueError):
+        pass
+    b = wholescan.block(ta, ta + len(tail) - 1, False, values=tail)
+    res = wholescan.scan(r, [b], first=True)
+    out = b.state, b.frame, b.pc, b.at, res['frames'], res['of']
+    if path:
+        os.makedirs(d, exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(out, f)
     return out
 
 

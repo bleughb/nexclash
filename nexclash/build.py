@@ -239,7 +239,7 @@ def _plain_keep(z80, out, s, an, rd, wr, rbw, live, keep):
     at = _plain_fact(an, 'untouched_tail', lambda: untouched_span(rd, wr, rbw, lo=0x5C00))
     if at is not None:
         zt.convert(z80, out, at, True, quiet=True, keep_printer_buffer=True)
-        return 'tail at 0x%04X (%d bytes no instruction read or wrote over the recording)' % (at, TAIL_SPAN) + why
+        return 'tail at 0x%04X (%d bytes no instruction read or wrote in the frames analysed)' % (at, TAIL_SPAN) + why
     zt.convert(z80, out, None, True, quiet=True, keep_printer_buffer=True)
     return 'WARNING: no proven-safe tail location; converter default used' + why
 
@@ -283,6 +283,6 @@ def plain(z80, out, an=None, log=print):
     at = _plain_fact(an, 'untouched_tail', lambda: untouched_span(rd, wr, rbw))
     if at is not None:
         zt.convert(z80, out, at, True, quiet=True)
-        return 'tail at 0x%04X (%d bytes no instruction read or wrote over the recording)' % (at, TAIL_SPAN)
+        return 'tail at 0x%04X (%d bytes no instruction read or wrote in the frames analysed)' % (at, TAIL_SPAN)
     zt.convert(z80, out, None, True, quiet=True)
     return 'WARNING: no proven-safe tail location; converter default used'
