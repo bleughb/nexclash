@@ -17,6 +17,7 @@ A key that is absent has no standing answer: a game that needs it parks. A pace 
 Pure functions on text and pictures; the runner reads the files. capture() runs both builds in the toolkit's simulator.
 `selfcheck()` runs in `python tools/runner.py --selfcheck`.
 """
+import glob
 import hashlib
 import html
 import json
@@ -40,8 +41,7 @@ A0_KEYS = {'controls': 'Controls', 'conversion adds': 'Conversion adds'}
 # words in the Observations or the Patch plan that mean an ask the plan did not declare (read wide: a park is seen)
 # (see-through is no hint since 2026-12-21: solid inside the mask is the default, see-through only an explicit option)
 HINTS = {'effects': r'\b(?:bullets?|explosions?|particles?|beams?|missiles?|lasers?)\b'}
-PACE_MIN = 0.96              # the owner's pace minimum, 2026-12-22: "Change that pace, 0.96 should be the minimum, flat."
-#                              compared unrounded (0.9599 fails); a lower standing answer is raised to it
+from nexclash.common import PACE_MIN    # the owner's pace minimum; a lower standing answer is raised to it
 PACE_DEFAULT = PACE_MIN
 SPEED_FULL = 1.00
 PACE_FAST = 1.02            # above this the game runs faster than the original (pacerun.FAST): flagged, not a fail
@@ -855,8 +855,18 @@ def hidden_figures(after_scr, layer, std=None):
     return out
 
 
+def _cell_seen(scr, cx, cy):
+    """_cell() as far as it shows: a cell with no set pixel and no flash shows its paper only, so its ink is left out (and bright
+    too on black paper). (Trashman: the original's cars leave their ink behind on 80 cells of blank black road.)"""
+    bits, a = _cell(scr, cx, cy)
+    if any(bits) or a & 0x80:
+        return bits, a
+    return bits, a & 0x78 if a & 0x38 else 0
+
+
 def scenery_share(before_scr, after_scr, layer):
-    """Share of the cells away from the figures (figure cells and their 8 neighbours left out) equal, bitmap and attribute."""
+    """Share of the cells away from the figures (figure cells and their 8 neighbours left out) equal, bitmap and attribute as
+    shown (_cell_seen)."""
     near = set()
     for c in figure_cells(layer):
         cx, cy = c % 32, c // 32
@@ -864,7 +874,7 @@ def scenery_share(before_scr, after_scr, layer):
     keep = [(cx, cy) for cy in range(24) for cx in range(32) if (cx, cy) not in near]
     if not keep:
         return 1.0
-    return sum(1 for cx, cy in keep if _cell(before_scr, cx, cy) == _cell(after_scr, cx, cy)) / len(keep)
+    return sum(1 for cx, cy in keep if _cell_seen(before_scr, cx, cy) == _cell_seen(after_scr, cx, cy)) / len(keep)
 
 
 SEE_THROUGH = 'See-through'
@@ -1629,6 +1639,12 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
                           'sprite pixels' % (k['frame'], _at(k), ', '.join(map(str, NO_SPRITE_DEFAULTS)), len(k['layer'])))
     elif shots and not no_sprites and not any(s['layer'] for s in shots):
         items['c'].append('the sprite build showed no sprite at any moment')
+    never, open_ = unsent_patterns(shots)
+    items['c'] += never
+    if never or open_:
+        items.unsure['e'] = open_ or 'figures whose patterns never came are not in the pictures (item c)'
+    if open_:
+        items.unsure['c'] = open_
     rims, gaps_judged, gaps_left, holes_seen, holes_left, doubts = _Rims(), 0, 0, set(), {}, {}
     own = own_lines(shots)
     log = next((s['figures'] for s in shots if s.get('figures') is not None), None)
@@ -1814,7 +1830,9 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     if r:
         items['b'].append(r)
     want = max((answers or {}).get('pace', PACE_DEFAULT), PACE_MIN)     # an older recorded answer below the minimum
-    if pace is None:
+    if pace is None and (pace_why or '').startswith(DRIFTED):         # a maintainer has decided it before the look (drift_open)
+        lines.append('LOOK NOTE: pace %s' % pace_why)
+    elif pace is None:
         items['a'].append('pace not measured: neither the simulator (48K, no DMA) nor the emulator meter gave a ratio (%s), so it '
                           'cannot be held to %.2f' % (pace_why or 'FOLDER/pace', want))
     bad = [t for k, _ in LOOK_ITEMS for t in items[k]]
@@ -1900,22 +1918,22 @@ def put_look(notes, line):
 
 
 # --- the pace fix (bulk B2): below the minimum the run makes the hooks faster itself, never a question -----------------
-PACE_FIX_ROUNDS = 2          # builds measured below the minimum that fail the step (the stage's attempts); the next carries on
+PACE_FIX_ROUNDS = 2          # builds measured below the minimum that fail the step (not counted); the next parks the game
 
 
 def pace_fix(state, build_md5, pace, rounds=PACE_FIX_ROUNDS, earlier=0):
     """-> (state, verdict, round). state: {'builds': [md5 of each build measured below the minimum], 'earlier': N}
     (RUN.json `pace_fix`). earlier: speed builds made since the pace question was first raised, before this count began
     (A193: pace parks the run had; they count as rounds). verdict 'ok' (at the minimum or more, or not measured: the look
-    says so), 'fix' (make the hooks faster: round of rounds; the same build measured again stays in its round), or 'carry'
-    (still short after the rounds: the speed revisit is written and the run goes on to the look)."""
+    says so), 'fix' (make the hooks faster: round of rounds; the same build measured again stays in its round), or 'park'
+    (still short after the rounds: the minimum is flat, the game stops there)."""
     state = dict(state or {}, builds=list((state or {}).get('builds', [])))
     state['earlier'] = max(int(state.get('earlier') or 0), int(earlier or 0))
     if pace is None or pace >= PACE_MIN:         # unrounded: 0.9599 is below 0.96 (owner, 2026-12-22)
         return state, 'ok', 0
     if build_md5 not in state['builds']:
         if state['earlier'] + len(state['builds']) >= rounds:
-            return state, 'carry', rounds
+            return state, 'park', rounds
         state['builds'].append(build_md5)
     return state, 'fix', state['earlier'] + state['builds'].index(build_md5) + 1
 
@@ -1963,6 +1981,7 @@ class SpriteTap:
         self.pal9, self.half = [((i << 1) | (1 if i & 3 else 0)) for i in range(256)], None
         self.trans, self.pal_n, self._images = 0xE3, 0, {}      # pal_n: counts the palette's changes (image())
         self.clip, self.clipi = [0, 255, 0, 191], 0
+        self.sent, self.dma, self.unsent = set(), False, []    # pattern halves (128 bytes) written; a DMA port written; shown()
 
     def read_port(self, regs, port):
         return self.inner.read_port(regs, port) if self.inner is not None else 0xFF
@@ -2021,13 +2040,18 @@ class SpriteTap:
                 self.idx, self.pos = (self.idx + 1) & 0x7F, 0
         elif port & 0xFF == 0x5B:
             self.pat[self.ptr & 0x3FFF] = value
+            self.sent.add((self.ptr & 0x3FFF) >> 7)
             self.ptr += 1
+        elif port & 0xFF in (0x6B, 0x0B):
+            self.dma = True                                 # a transfer the simulator does not run: patterns may come that way
         if self.inner is not None:
             return self.inner.write_port(regs, port, value, *x)
 
     def shown(self):
         """The anchor sprites NR 0x15 and their own visible bit show: [(number, x, y on the paper, image key, image)]; image
-        {(0-15, 0-15): rgb} of the pixels that are not transparent, one for equal keys. A few frames' work: images are kept."""
+        {(0-15, 0-15): rgb} of the pixels that are not transparent, one for equal keys. A few frames' work: images are kept.
+        self.unsent: those inside the clip window whose pattern no write ever filled: [(number, x, y)]."""
+        self.unsent = []
         if self.st is None:
             return []
         self.sync()
@@ -2040,6 +2064,9 @@ class SpriteTap:
             four = bool(a[3] & 0x40 and a[4] & 0x80)
             x, y = a[0] | (a[2] & 1) << 8, a[1] | ((a[4] & 1) << 8 if a[3] & 0x40 else 0)
             pat = ((a[3] & 63) << 8) | (128 if four and a[4] & 0x40 else 0)
+            if not {pat >> 7, pat >> 7 if four else (pat >> 7) + 1} <= self.sent and (
+                    self.clip[0] - 16 < x - 32 <= self.clip[1] and self.clip[2] - 16 < y - 32 <= self.clip[3]):
+                self.unsent.append((n, x - 32, y - 32))
             key = (bytes(self.pat[pat:pat + (128 if four else 256)]), a[2] & 0xFE, self.trans, self.pal_n)
             if key not in self._images:
                 self._images[key] = self._image(key[0], a[2], four)
@@ -2164,9 +2191,33 @@ class Layer2Tap:
         return out
 
 
+class SpriteLayer(dict):
+    """A moment's sprite pixels, with the sprites on show whose pattern was never sent (SpriteTap.unsent), and whether the build
+    starts a DMA the simulator does not run (it may send them)."""
+    unsent, dma = (), False
+
+
+def unsent_patterns(shots):
+    """-> (item c faults, what items c and e cannot judge): a sprite on show with a pattern nothing ever sent is a figure the
+    player does not see, and one the other items cannot miss (a picture without it still passes them)."""
+    c, unsure = [], ''
+    for s in shots:
+        lay = s.get('layer')
+        got = getattr(lay, 'unsent', ())
+        if got:
+            what = 'frame %d%s: %d sprite(s) on show whose pattern was never sent (first: sprite %d at (%d, %d))' % (
+                (s['frame'], _at(s), len(got)) + got[0])
+            if lay.dma:
+                unsure = unsure or what + '; the build starts a DMA, which the simulator does not run'
+            else:
+                c.append(what)
+    return c, unsure
+
+
 def shown_layer(tap):
     """The layer a moment judges: the sprite layer; a build that shows no sprite then, its Layer 2 overlay (A223), if shown."""
-    lay = tap.layer()
+    lay = SpriteLayer(tap.layer())
+    lay.unsent, lay.dma = tuple(getattr(tap, 'unsent', ())), getattr(tap, 'dma', False)
     if lay or getattr(tap, 'st', None) is None:
         return lay
     if getattr(tap, 'l2', None) is None:
@@ -2240,7 +2291,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     frames = frames or pacerun.FRAMES
     start = pacerun.start_keys(start)
     after = max([(b if b is not None else a) + 1 for a, b, _ in parse_keys(start)] or [0])
-    sched = pacerun.schedule(start, pacerun.KEYS.split(',') if keys is None else keys, after)
+    sched = pacerun.schedule(start, pacerun.default_held(None) if keys is None else keys, after)
     again = [(a, b if b is not None else a, sorted(k)) for a, b, k in parse_keys(start)]
     marks = [after + frames * (k + 1) // (moments + 1) for k in range(moments)]     # moments in play: after the start keys
     window = max(1, frames // WINDOW)
@@ -2359,13 +2410,15 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     return out
 
 
-# --- pace in the emulator, when the simulator cannot measure (128K snapshots, a build that starts the DMA) ---------------
+# --- pace in the emulator: whenever it is configured; the only figure for 128K snapshots and a build that starts the DMA --
 EMU_JSON = os.path.join('pace', 'emulator.json')
 
 
 def emu_profile(start='', keys=None, at=''):
     """The JNext input profile (nexclash/jnext.py) from the pace report's inputs: `Pace start` keys at their frames, `Pace keys`
-    as the directions of random play, `Pace pass` as the probe (none: the meter's main-loop detector)."""
+    as the directions of random play, `Pace pass` as the probe (none: the meter's main-loop detector). Held keys as the
+    simulator's runs: read by pacerun.held_keys, its default when none are given; `first` = all of them held until the pass first
+    runs, as the dry run holds them."""
     from nexclash import pacerun
     from nexclash.simrun import parse_keys
     from nexclash.jnext import jnext_key as jn          # the one key table (A224): SYM / CAPS alone are JNext matrix keys
@@ -2376,25 +2429,116 @@ def emu_profile(start='', keys=None, at=''):
         last = max(last, b if b is not None else a)
     if prof['start']:
         prof['play_from'] = last + 50
-    if keys:
-        prof['dirs'] = [jn(k.strip().upper()) for k in keys if k.strip()]
+    prof['dirs'] = [jn(k) for k in pacerun.default_held(keys)]
+    prof['first'] = list(prof['dirs'])
+    prof.setdefault('play_from', last + 50)
     if at:
         prof['probe'] = '0x%04X' % pacerun.addr(at)          # A432 or 0xA432 in the notes
     return prof
 
 
+EMU_VERSION = 4             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run; 4: emu_drift)
+THIRD_KEY = 'Pace third'
+
+
 def emu_ratio(result):
-    """nexclash.pace's result -> the worst of the whole run and its quiet and busy thirds as original time / build time over the
-    same game updates (the simulator's ratio: below 1 the build is slower), or None."""
-    ph = dict((n.split()[0], s) for n, s in ((result or {}).get('phases') or [])[:3])
-    got = [s['orig_s'] / s['build_s'] for s in ph.values() if s.get('build_s')]
-    return round(min(got), 4) if got else None
+    """nexclash.pace's result -> the WHOLE run's original time / build time over the same game updates (the simulator's ratio: below
+    1 the build is slower), or None. Its quiet and busy thirds: emu_thirds()."""
+    return emu_phases(result).get('all')         # unrounded: 0.95996 is below the 0.96 minimum
+
+
+def emu_phases(result):
+    return {n.split()[0]: s['orig_s'] / s['build_s'] for n, s in ((result or {}).get('phases') or [])[:3] if s.get('build_s')}
+
+
+def emu_thirds(result):
+    """{'quiet': ratio, 'busy': ratio}. A third below the minimum is no fault by itself: the runs are keyed to the game's updates and
+    can drift into two different games, and then a third compares other work (a build 0.974 over the run read 0.87 in one)."""
+    return {k: v for k, v in emu_phases(result).items() if k != 'all'}
+
+
+DRIFTED = 'NOT MEASURED on the emulator: the two runs drifted into different games'
+
+
+def emu_drift(result):
+    """What shows that the original's run and the build's are not in the same game -> {'time': words, 'ports': words}, {} when nothing does.
+    time: over the run or a third of it the build spends more time an update than its hooks can cost, over their measured time (NR 7 not at 3.5 MHz) and one frame
+    lost by them (action_force_2: 54 ms more, hooks 7.6 ms: a death tune in one run); it counts only while the simulator does not say
+    slow as well (emu_drifted). ports: one run writes the beeper or the AY steadily, the other never."""
+    out, r = {}, result or {}
+    ph = [dict(s, where=n.split()[0]) for n, s in (r.get('phases') or [])[:3] if s.get('updates') and 'hook_ms' in s]
+    if len(ph) == 3 and ph[0]['updates'] > ph[1]['updates'] + ph[2]['updates']:            # and the updates between the two thirds
+        n = ph[0]['updates'] - ph[1]['updates'] - ph[2]['updates']
+        ph.append(dict({k: ph[0][k] - ph[1][k] - ph[2][k] for k in ('orig_s', 'build_s')}, updates=n, where='middle', hook_ms=max(
+            0, ph[0]['hook_ms'] * ph[0]['updates'] - ph[1]['hook_ms'] * ph[1]['updates'] - ph[2]['hook_ms'] * ph[2]['updates']) / n))
+    for s in ph:
+        more = (s['build_s'] - s['orig_s']) * 1000 / s['updates']
+        if more > s['hook_ms'] + 20:
+            out['time'] = 'over the %s the build spends %.1f ms more an update, its hooks take %.1f ms' % (
+                'run' if s['where'] == 'all' else s['where'] + ' third', more, s['hook_ms'])
+            break
+    for k, name in (('BP', 'port 0xFE'), ('AY', 'the AY')):
+        a, b = [(r.get(t) or {}).get(k) for t in ('original', 'build')]
+        if a is not None and b is not None and min(a, b) < 1 and max(a, b) > 200:
+            out['ports'] = 'writes to %s a second: the original %d, the build %d' % (name, a, b)
+    return out
+
+
+def emu_drifted(rundir, *sim):
+    """The words when the emulator's two runs were in different games: that is no measurement, neither a pass nor a fail; else None."""
+    if emu_read(rundir)[0] is None:
+        return None
+    d = json.load(open(os.path.join(rundir, EMU_JSON), encoding='utf-8')).get('drift') or {}
+    s = sim[0] if sim else _pace(rundir)
+    why = [v for k, v in sorted(d.items()) if k == 'ports' or s is None or s >= PACE_MIN]
+    return DRIFTED + ' (%s)' % '; '.join(why) if why else None
+
+
+DRIFT_KEY = 'Pace drift decided'
+
+
+def drift_open(rundir, build_md5, notes='', *sim):
+    """The line that sends a drifted run to the person who decides, or None: no drift, or the notes hold the decision for this very
+    build: `- Pace drift decided: YYYY-MM-DD, build 1a2b3c4d: <who>: <their words>`."""
+    why = emu_drifted(rundir, *sim)
+    m = re.match(r'\d{4}-\d\d-\d\d, build ([0-9a-f]{8}): *\S+.*: *\S+', field(notes, DRIFT_KEY) or '')
+    if not why or m and build_md5 and build_md5.startswith(m.group(1)):
+        return None
+    return ('pace: %s. Neither a pass nor a fail: a maintainer decides, `- %s: YYYY-MM-DD, build %s: <who>: <their words>`, never the run itself'
+            % (why, DRIFT_KEY, (build_md5 or '?')[:8]))
+
+
+def slow_thirds(rundir, notes=''):
+    """The emulator figure's thirds below PACE_MIN -> [(name, ratio, 'drift' | 'slow' | None, words)]: what the notes say of each,
+    `- Pace third: quiet 0.8707: drift: <update or frame, and what differs between the two runs there>`, or `slow: <where>`: that third
+    then counts as the pace (worst_pace). A line with another figure is of another build and says nothing."""
+    try:
+        d = json.load(open(os.path.join(rundir, EMU_JSON), encoding='utf-8'))
+    except (OSError, ValueError):
+        return []
+    said = {(m.group(1).lower(), m.group(2)): (m.group(3).lower(), m.group(4).strip()) for m in re.finditer(
+        r'(?mi)^\s*[-*]\s*%s:\s*(quiet|busy)\s+(\d\.\d{4})\s*:\s*(drift|slow)\s*:\s*(.+)$' % THIRD_KEY, notes or '')}
+    return [(k, v) + said.get((k, '%.4f' % v), (None, '')) for k, v in sorted((d.get('thirds') or {}).items())
+            if v < PACE_MIN and emu_read(rundir)[0] is not None]
+
+
+def thirds_open(rundir, notes=''):
+    """The line that asks for what is missing, or None: a third below the minimum is never passed unsaid, and never a fail while nobody
+    has shown whether the two runs drifted apart."""
+    for k, v, word, why in slow_thirds(rundir, notes):
+        if word is None or word == 'drift' and (len(why.split()) < 6 or not re.search(r'\d', why)):
+            return ('pace: the emulator meter\'s %s third is %.4f, below the %.2f minimum, the whole run is not. Look at that stretch in '
+                    'FOLDER/pace/emulator/RESULT.txt and compare the two runs there, then write `- %s: %s %.4f: drift: <the update or frame '
+                    'and what differs: the runs are in two different games>`, or `slow: <where>` when the same game is slower: the third '
+                    'then counts as the pace' % (k, v, PACE_MIN, THIRD_KEY, k, v))
+    return None
 
 
 def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
-    """Bulk B2, before the look: when the simulator gave no pace ratio (FOLDER/pace/pace.json `worst` null), measure the sprite
-    build against the original in the emulator meter (`python -m nexclash.pace`, headless JNext: $NEXCLASH_JNEXT or jnext on
-    PATH, $NEXCLASH_JNEXT_CARD; docs/CHECKS.md). Writes FOLDER/pace/emulator.json {ratio, why}; never fails (a report). A figure is
+    """B2, before the look: measure the sprite build against the original in the emulator meter (`python -m nexclash.pace`,
+    headless JNext: $NEXCLASH_JNEXT or jnext on PATH, $NEXCLASH_JNEXT_CARD; docs/CHECKS.md), also when the simulator measured:
+    its fixed 8 x model of a 28 MHz hook passes builds the emulator shows about 19 % slow (worst_pace gates on the worse of the
+    two). Writes FOLDER/pace/emulator.json {ratio, why}; never fails (a report). A figure is
     kept for the same build, original, start keys, held keys and pass address (seen: new start keys kept the old figure).
     meter: the pace meter's main (tests pass a fake)."""
     path = os.path.join(rundir, EMU_JSON)
@@ -2403,13 +2547,9 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(dict(extra, ratio=ratio, why=why), f, indent=1)
-        print('Pace (emulator): %s' % ('ratio %.2f (original / build time, worst of the run and its thirds)' % ratio if ratio is not None
+        print('Pace (emulator): %s' % ('ratio %.4f (original / build time, the whole run)%s' % (ratio, ''.join(
+            '; %s third %.4f' % t for t in sorted((extra.get('thirds') or {}).items()))) if ratio is not None
                                        else 'not measured: ' + why))
-        return 0
-    if _pace(rundir) is not None:
-        if os.path.exists(path):
-            os.remove(path)
-        print('Pace (emulator): not needed: the simulator measured %.2f' % _pace(rundir))
         return 0
     sprites = sorted(f for f in os.listdir(os.path.join(rundir, 'out')) if f.endswith('_sprites.nex')) \
         if os.path.isdir(os.path.join(rundir, 'out')) else []
@@ -2419,12 +2559,12 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
         prof = emu_profile(start, keys, at)
     except ValueError as e:
         return put(None, 'Pace start / Pace keys / Pace pass: %s' % e)
-    key = {'build_md5': _md5(os.path.join(rundir, 'out', sprites[0])), 'original_md5': _md5(str(snapshot)),
+    key = {'version': EMU_VERSION, 'build_md5': _md5(os.path.join(rundir, 'out', sprites[0])), 'original_md5': _md5(str(snapshot)),
            'inputs': json.loads(json.dumps(prof))}
     try:                                         # measured before with the same key: kept (a run that gave no ratio never is)
         old = json.load(open(path, encoding='utf-8'))
         if old.get('ratio') is not None and all(old.get(k) == v for k, v in key.items()):
-            print('Pace (emulator): ratio %.2f, measured before on this build with these keys and pass (FOLDER/pace/emulator.json)' % old['ratio'])
+            print('Pace (emulator): ratio %.4f, measured before on this build with these keys and pass (FOLDER/pace/emulator.json)' % old['ratio'])
             return 0
     except (OSError, ValueError, AttributeError):
         pass
@@ -2459,7 +2599,7 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
         except (OSError, IndexError):
             why = 'no result'
         return put(None, 'the emulator meter: %s (FOLDER/pace/emulator)' % why[:200])
-    return put(ratio, None, build=sprites[0], original=os.path.basename(str(snapshot)), **key)
+    return put(ratio, None, thirds=emu_thirds(res), drift=emu_drift(res), build=sprites[0], original=os.path.basename(str(snapshot)), **key)
 
 
 EMU_UNSET = 'no emulator: set'
@@ -2548,12 +2688,29 @@ def _md5(path):
 
 
 def emu_read(rundir):
-    """-> (ratio or None, why) from FOLDER/pace/emulator.json."""
+    """-> (ratio or None, why) from FOLDER/pace/emulator.json; a figure of another build than FOLDER/out's is none."""
     try:
         d = json.load(open(os.path.join(rundir, EMU_JSON), encoding='utf-8'))
+        now = [_md5(f) for f in sorted(glob.glob(os.path.join(rundir, 'out', '*_sprites.nex')))[:1]]
+        if d.get('ratio') is not None and now and d.get('build_md5') not in (None, now[0]):
+            return None, 'the emulator meter measured another build'
         return (None if d.get('ratio') is None else float(d['ratio'])), d.get('why')
     except (OSError, ValueError, TypeError):
         return None, 'the emulator pace step has not run'
+
+
+def worst_pace(rundir, *sim, notes=''):
+    """The pace the minimum is held to: the worse of the simulator's figure (sim; not given: FOLDER/pace/pace.json) and the
+    emulator meter's, each over its WHOLE run (unrounded; one alone where the other gave none); a third the notes call slow
+    (slow_thirds) counts too. -> (pace or None, its source, why none)."""
+    s, (e, why) = sim[0] if sim else _pace(rundir), emu_read(rundir)
+    e = min([e] + [v for _, v, word, _ in slow_thirds(rundir, notes) if word == 'slow']) if e is not None else e
+    drift = emu_drifted(rundir, s)
+    if drift:                                    # no measurement: the simulator's figure stands alone (none for 128K); drift_open() asks
+        return s, 'simulator; emulator not measured: drifted', drift
+    if s is None or e is not None and e <= s:
+        return e, 'emulator', why
+    return s, 'simulator' if e is None else 'simulator; emulator %.4f' % e, None
 
 
 def write_pictures(shots, out):
@@ -2647,7 +2804,7 @@ def game_row(folder, root, answer_ok=None):
         pairs.append((os.path.join(folder, 'look', b), os.path.join(folder, 'look', a) if os.path.exists(os.path.join(folder, 'look', a)) else None))
     qs = os.path.join(folder, 'QUESTIONS.md')
     return {'game': slug, 'folder': folder, 'mode': run.get('mode') or 'single', 'stage': run.get('stage'), 'state': state,
-            'reason': (why or '').replace('\n', ' ')[:300], 'pace': _pace(folder) if _pace(folder) is not None else emu_read(folder)[0], 'cost': cost,
+            'reason': (why or '').replace('\n', ' ')[:300], 'pace': worst_pace(folder, notes=notes)[0], 'cost': cost,
             'look_owed': look_owed(notes, answer_ok), 'look': look, 'pairs': pairs,
             'questions': open(qs, encoding='utf-8').read() if os.path.exists(qs) else ''}
 
@@ -3127,6 +3284,15 @@ def selfcheck():
     shot = {'frame': 300, 'before_scr': redscr, 'before_pic': before, 'after_scr': redscr,
             'after_pic': looksbs.draw_layer(looksbs.ula_picture(redscr), red), 'layer': red}
     want(judge([shot], 0.95, a)[0] == [], 'a good moment parked: %r' % (judge([shot], 0.95, a)[0],))
+    # one constant (nexclash/common.py), and the pages say the same (a game's module kept 0.95 for a day, unseen)
+    own_, stale_ = [], []
+    for f in sorted(glob.glob(os.path.join(ROOT, 'nexclash', '*.py')) + glob.glob(os.path.join(ROOT, 'tools', '*.py'))):
+        if re.search(r'(?m)^[A-Z_]*PACE[A-Z_]*MIN[A-Z_]*\s*=\s*[\d.]', open(f, encoding='utf-8').read()):
+            own_.append(os.path.basename(f))
+    for f in ('docs/BULK.md', 'docs/stages/B2.md', 'tools/build_rules.json'):
+        if '%.2f' % PACE_MIN not in open(os.path.join(ROOT, *f.split('/')), encoding='utf-8').read():
+            stale_.append(f)
+    want(own_ == ['common.py'] and not stale_, 'the pace minimum: set in %s (nexclash/common.py alone), another figure in %s' % (own_, stale_))
     # the owner's minimum, 2026-12-22: "Change that pace, 0.96 should be the minimum, flat." Compared unrounded: 0.9599, 0.9595
     # and 0.959 are told to make the hooks faster (no round to 0.96 passes them); 0.96 and above pass
     flat = {p_: pace_fix(None, 'm', p_)[1] for p_ in (0.959, 0.9595, 0.9599, 0.96, 0.9601)}
@@ -3574,6 +3740,36 @@ def selfcheck():
          and hidden_figures(redscr, red) == [] and scenery_share(redscr, redscr, red) == 1.0
          and scenery_share(_inked(redscr, 0, 8, 31, 23), redscr, red) < SCENERY_MATCH,
          'items e / f / g judged wrong: %r %r' % (left_behind(redscr, far), hidden_figures(redscr, white)))
+    # a figure whose pattern is never sent (trashman's cars, sent with OUTINB, which the boot model skipped): attributes alone
+    # put two sprites on the road. Pattern sent: nothing said; not sent: item c fails; a DMA may have sent it: c and e not judged
+    for g_sent, g_dma in ((True, False), (False, False), (False, True)):
+        g_tap = SpriteTap(None, {'nr': {0x15: 1}, 'nrlog': []})
+        g_tap.write_port(None, 0x303B, 0)
+        for v in [0x11] * 128 + ([0x22] * 128 if g_sent else []):       # 4-bit patterns 0 and (or not) 1
+            g_tap.write_port(None, 0x5B, v)
+        if g_dma:
+            g_tap.write_port(None, 0x6B, 0xCF)
+        g_tap.write_port(None, 0x303B, 0)
+        for v in (100, 60, 0, 0xC0, 0x80, 140, 60, 0, 0xC0, 0xC0, 140, 250, 0, 0xC1, 0x80):    # the third below the window
+            g_tap.write_port(None, 0x57, v)
+        g_lay = shown_layer(g_tap)
+        g_road = bytes(6144) + bytes([7]) * 768
+        g_shot = {'frame': 5, 'before_scr': g_road, 'after_scr': g_road, 'layer': g_lay, 'before_pic': looksbs.ula_picture(g_road),
+                  'after_pic': looksbs.draw_layer(looksbs.ula_picture(g_road), g_lay)}
+        g_c, g_open = unsent_patterns([g_shot])
+        g_items = judge_items([g_shot], 1.0, a)[0]
+        g_seen = (any('never sent' in t for t in g_items['c']), 'never sent' in g_items.unsure.get('c', ''), 'e' in g_items.unsure)
+        want(bool(g_lay) and (len(g_c), bool(g_open)) == (int(not g_sent and not g_dma), g_dma)
+             and g_seen == (not g_sent and not g_dma, g_dma, not g_sent), 'items c / e, a pattern %s: %r %r %r' % (
+                 'sent' if g_sent else 'never sent (DMA)' if g_dma else 'never sent', g_c, g_open, g_seen))
+    # item g compares what shows: 80 blank black cells with another ink are the same scenery (trashman); another paper, bright
+    # on coloured paper, a flash, or the ink under a set pixel is not
+    g_road = bytes(6144) + bytes([0x07]) * 768
+    g_recol = lambda scr, v: scr[:6144] + bytes([v]) * 80 + scr[6224:]     # the first 80 cells
+    g_lines, g_paper = _inked(g_road, 0, 0, 31, 2), bytes(6144) + bytes([0x17]) * 768
+    g_same, g_other = scenery_share(g_road, g_recol(g_road, 0x43), {}), 1 - 80 / 768
+    g_diff = [scenery_share(x, g_recol(x, v), {}) for x, v in ((g_road, 0x17), (g_paper, 0x57), (g_road, 0x87), (g_lines, 0x43))]
+    want(g_same == 1.0 and all(abs(d - g_other) < 1e-9 for d in g_diff), 'item g, blank cells: %r %r' % (g_same, g_diff))
     # the owner's rules of 2026-12-22: one fixed colour per figure type; outlines 1 pixel, 4-neighbour, one colour; items carry
     # their colour inside their own shape and outline, never in attribute squares
     n4 = lambda sh: {q for x, y in sh for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))} - set(sh)
@@ -3739,14 +3935,14 @@ def selfcheck():
     s1, v1, n1 = pace_fix(s0, 'b1', 0.90)
     s2, v2, n2 = pace_fix(s1, 'b2', 0.92)
     s3, v3, _ = pace_fix(s2, 'b3', 0.93)
-    want((v, n, v1, n1, v2, n2, v3) == ('fix', 1, 'fix', 1, 'fix', 2, 'carry') and pace_fix(s3, 'b4', 0.96)[1] == 'ok'
+    want((v, n, v1, n1, v2, n2, v3) == ('fix', 1, 'fix', 1, 'fix', 2, 'park') and pace_fix(s3, 'b4', 0.96)[1] == 'ok'
          and pace_fix(None, 'b1', None)[1] == 'ok' and pace_fix(None, 'b1', 0.9599)[1] == 'fix', 'pace fix rounds wrong')
     jl = [json.dumps({'stage': 'B2', 'result': 'PARKED', 'line': 'look: x; look: pace ratio 0.90 below the threshold 0.95'}),
           json.dumps({'stage': 'B2', 'result': 'UNPARKED', 'line': 'reason: speed it up'}),
           json.dumps({'stage': 'B2', 'result': 'PARKED', 'line': 'look: pace ratio 0.90 below the threshold 0.95'})]
     e = earlier_speed_builds(jl)
     sa, va, na = pace_fix(None, 'c1', 0.90, earlier=e)
-    want(e == 1 and (va, na) == ('fix', 2) and pace_fix(sa, 'c2', 0.90)[1] == 'carry' and earlier_speed_builds(jl[:1]) == 0,
+    want(e == 1 and (va, na) == ('fix', 2) and pace_fix(sa, 'c2', 0.90)[1] == 'park' and earlier_speed_builds(jl[:1]) == 0,
          'A193: earlier speed builds since the pace question were not counted as rounds (%r, %r, %r)' % (e, va, na))
     # the agent-judged look: one line per moment from the agent; the Look line is below an owner's and leaves the look owed
     ml = '- Look moment 1: same room, the hero solid\n- Look moment 2: ok\n'
@@ -3945,9 +4141,16 @@ def selfcheck():
          and pr['play_from'] == 94, 'emulator profile wrong: %r' % pr)
     pr = emu_profile('5-9:SYM+M; 20-21:CAPS', ['SYM'])          # A224: SYM / CAPS alone are JNext matrix keys, not `sym`
     want(pr['start'] == [[5, 'm', 5], [5, '7,1', 5], [20, '0,0', 2]] and pr['dirs'] == ['7,1'], 'SYM / CAPS profile wrong: %r' % pr)
+    # no `Pace keys`: the simulator's default held keys, not none (terramex: the dry run passed on them, the meter had no input);
+    # a space after a comma is no part of a key
+    from nexclash import pacerun as _pr
+    pr = [emu_profile('5-9:0', k_, '0x8950') for k_ in (None, 'K:LEFT, K:UP')]
+    want(pr[0].get('dirs') == _pr.KEYS.split(',') and pr[1].get('dirs') == ['K:LEFT', 'K:UP'] == pr[1].get('first') and pr[0].get('play_from') == 59,
+         'the emulator meter\'s held keys differ from the simulator\'s: %r' % pr)
     ph = lambda o, b: {'orig_s': o, 'build_s': b}
-    want(emu_ratio({'phases': [('all', ph(30, 27)), ('quiet (fastest third)', ph(9, 8)), ('busy (slowest third)', ph(10, 11)),
-                               ('worst window u1-20', ph(1, 5))]}) == round(10 / 11.0, 4) and emu_ratio(None) is None, 'emulator ratio wrong')
+    r_ = {'phases': [('all', ph(30, 27)), ('quiet (fastest third)', ph(9, 8)), ('busy (slowest third)', ph(10, 11)), ('worst window u1-20', ph(1, 5))]}
+    want(emu_ratio(r_) == 30 / 27.0 and emu_thirds(r_) == {'quiet': 9 / 8.0, 'busy': 10 / 11.0} and emu_ratio(None) is None, 'emulator ratio wrong')
+    want(emu_ratio({'phases': [('all', ph(95996, 100000))]}) < PACE_MIN, 'an emulator ratio of 0.95996 was rounded up to the 0.96 minimum')
     rd = os.path.join(t, 'run')
     os.makedirs(os.path.join(rd, 'out'))
     os.makedirs(os.path.join(rd, 'pace'))
@@ -3963,7 +4166,7 @@ def selfcheck():
     import io
     with contextlib.redirect_stdout(io.StringIO()):
         emu_pace(rd, 'zed.z80', 'ENTER', None, '', meter=fake)
-    want(calls and calls[0][0].endswith('zed_sprites.nex') and emu_read(rd) == (round(10 / 10.5, 4), None), 'emulator pace: %r %r' % (calls, emu_read(rd)))
+    want(calls and calls[0][0].endswith('zed_sprites.nex') and emu_read(rd) == (30 / 31, None), 'emulator pace: %r %r' % (calls, emu_read(rd)))
     saved = {k: os.environ.pop(k, None) for k in ('NEXCLASH_JNEXT', 'NEXCLASH_JNEXT_CARD')}
     os.remove(os.path.join(rd, EMU_JSON))         # the build measured above would be kept
     try:
@@ -3976,7 +4179,39 @@ def selfcheck():
     json.dump({'worst': 0.97}, open(os.path.join(rd, 'pace', 'pace.json'), 'w'))
     with contextlib.redirect_stdout(io.StringIO()):
         emu_pace(rd, 'zed.z80', 'ENTER', meter=fake)
-    want(len(calls) == 1 and not os.path.exists(os.path.join(rd, EMU_JSON)), 'the emulator ran although the simulator measured')
+    # the meter runs although the simulator measured, and the worse figure is the pace, either way round (a 48K build the
+    # simulator gave 1.17 ran slow in the emulator); a figure of an earlier build is none
+    want(len(calls) == 2 and worst_pace(rd)[:2] == (30 / 31, 'emulator'),
+         'the simulator measured 0.97 and the emulator meter was not run or not used: %d run(s), %r' % (len(calls), worst_pace(rd)))
+    want(worst_pace(rd, 0.9)[:2] == (0.9, 'simulator; emulator %.4f' % (30 / 31)) and worst_pace(rd, None)[:2] == (30 / 31, 'emulator'),
+         'the worse pace figure: %r %r' % (worst_pace(rd, 0.9), worst_pace(rd, None)))
+    # a third below the minimum: asked for, never a fail by itself nor passed unsaid; `slow` counts as the pace, `drift` needs evidence
+    # (way_of_the_exploding_fist: 0.974 over the run, 0.8707 in its quiet third)
+    say = lambda word: '- Pace third: busy %.4f: %s\n' % (10 / 10.5, word)
+    got = [thirds_open(rd, n_) is None for n_ in ('', say('drift: noise'), say('drift: from update 212 the build is in room 4, the original in room 3'),
+                                                  say('slow: the boss draw'), say('slow: the boss draw').replace('0.95', '0.94'))]
+    want(got == [False, False, True, True, False] and worst_pace(rd, notes=say('slow: the boss draw'))[:2] == (10 / 10.5, 'emulator')
+         and worst_pace(rd, notes=say('drift: from update 212 the build is in room 4'))[0] == 30 / 31, 'a slow third: %r, %r' % (got, slow_thirds(rd, say('slow: x'))))
+    d_ = json.load(open(os.path.join(rd, EMU_JSON), encoding='utf-8')) if os.path.exists(os.path.join(rd, EMU_JSON)) else {}
+    # two runs in different games are no measurement: more time than the hooks can cost, or a beeper only one run plays; not so when
+    # the hooks can cost it or the simulator is slow too. A maintainer decides, for that build only; 128K the same
+    ms = lambda more, hook, a=0, b=0: {'phases': [('all', {'orig_s': 45.5, 'build_s': 45.5 + .38 * more, 'updates': 380, 'hook_ms': hook})],
+                                       'original': {'BP': a, 'AY': 0}, 'build': {'BP': b, 'AY': 0}}
+    mid = {'phases': [('all', dict(orig_s=30, build_s=41, updates=600, hook_ms=1)), ('quiet', dict(orig_s=9, build_s=9, updates=200, hook_ms=1)),
+                      ('busy', dict(orig_s=11, build_s=11, updates=200, hook_ms=1))]}          # both thirds 1.00, the run 0.73 (ms_pac_man)
+    want(sorted(emu_drift(mid)) == ['time'] and 'middle third' in emu_drift(mid)['time'], 'a drift between the thirds: %r' % emu_drift(mid))
+    got = [sorted(emu_drift(x)) for x in (ms(54, 7.6), ms(16.7, 8.1), ms(30, 33, 0, 4300), ms(1, 8, 95, 11), None)]
+    want(got == [['time'], [], ['ports'], [], []], 'signs of drift: %r' % got)
+    json.dump(dict(d_, ratio=0.69, thirds={'busy': 0.78}, drift={'time': '54 ms'}), open(os.path.join(rd, EMU_JSON), 'w'))
+    mine = d_.get('build_md5') or ''
+    ok_ = '- Pace drift decided: 2026-12-23, build %s: a maintainer: take the simulator\'s figure\n'
+    got = [worst_pace(rd, x)[0] for x in (0.98, 0.9, None)] + [bool(drift_open(rd, mine, n_, x)) for n_, x in (
+        ('', 0.98), (ok_ % mine[:8], 0.98), (ok_ % '00000000', 0.98), ('', 0.9), ('', None))]
+    want(got == [0.98, 0.69, None, True, False, True, False, True], 'a drifted emulator run: %r' % got)
+    json.dump(dict(d_, build_md5='0' * 32), open(os.path.join(rd, EMU_JSON), 'w'))
+    want(worst_pace(rd)[:2] == (0.97, 'simulator') and worst_pace(rd, None)[0] is None, 'an earlier build\'s emulator figure was used: %r' % (worst_pace(rd),))
+    os.remove(os.path.join(rd, EMU_JSON))
+    calls.pop()
     # the step is not `once`: a run without the emulator is measured again when it is set; a measured build is kept
     # (seen: "no emulator" stayed cached after the environment was set, until `check --rerun`)
     json.dump({'worst': None}, open(os.path.join(rd, 'pace', 'pace.json'), 'w'))
@@ -4041,14 +4276,14 @@ def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description='bulk mode helpers run as runner steps (docs/BULK.md)')
     sub = ap.add_subparsers(dest='cmd', required=True)
-    p = sub.add_parser('emupace', help='pace in the emulator meter when the simulator could not measure (FOLDER/pace/emulator.json)')
+    p = sub.add_parser('emupace', help='pace in the emulator meter (FOLDER/pace/emulator.json)')
     p.add_argument('rundir')
     p.add_argument('snapshot')
     p.add_argument('--start', default='', help='the notes\' `Pace start` keys')
     p.add_argument('--keys', default='', help='the notes\' `Pace keys` (comma separated)')
     p.add_argument('--pass', dest='at', default='', help='the notes\' `Pace pass` address (the meter\'s probe)')
     a = ap.parse_args(argv)
-    return emu_pace(a.rundir, a.snapshot, a.start, [k for k in a.keys.split(',') if k.strip()] or None, a.at)
+    return emu_pace(a.rundir, a.snapshot, a.start, a.keys, a.at)
 
 
 if __name__ == '__main__':

@@ -1,0 +1,275 @@
+{
+ "name": "rebelstar",
+ "game": "Rebelstar - 1 Player (48K)",
+ "doc": "rebelstar.md",
+ "engine": "rebelstar",
+ "reference": "rebelstar",
+ "inputs": {
+  "snapshot": {
+   "name": "rebelstar.z80",
+   "md5": "e50757c74ed3ee5d2aa5e10c28d0822b",
+   "path": "rebelstar/rebelstar.z80",
+   "note": "the snapshot given to the runner (the 1-player game)"
+  },
+  "recordings": [
+   {
+    "name": "rebelstar_machine.rzx",
+    "md5": "1648d2f76f57c236009fa673745026f2",
+    "path": "rebelstar/rebelstar_machine.rzx",
+    "role": "verify: played by the machine (no person's recording: the owner said there would be none), 6001 frames, map view, unit screens and one computer turn",
+    "played_by": "machine"
+   }
+  ]
+ },
+ "modules": [
+  "rebelstar"
+ ],
+ "own_modules": [
+  "rebelstar"
+ ],
+ "data": [
+  "asm/rebelstar_hooks.asm",
+  "docs/profiles/rebelstar.json",
+  "docs/sites/rebelstar.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "rebelstar_machine.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 6,
+  "note": "auto: the machine recording replayed with registers (R included), RAM and ports at every hook run; the sprite layer against the tile-lookup model; every shown sprite's pixels against the screen after each redraw; unit cases for paths the recording misses; negative builds"
+ },
+ "outputs": {
+  "plain": {
+   "file": "rebelstar.nex",
+   "md5": "23c8f5ef4425f46b85d28d5a8aca132e"
+  },
+  "sprites": {
+   "file": "rebelstar_sprites.nex",
+   "md5": "f1e2854010e0cfa0d0a35548e06a5b1c"
+  },
+  "option": {
+   "file": "rebelstar_faster_turns.nex",
+   "md5": "c1b18dbcf908a6c99a97183569a44281"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Rebelstar - 1 Player (48K)",
+  "engine_col": "rebelstar (rebelstar.md)",
+  "build": "rebelstar_sprites.nex (the units as sprites over the unchanged tiles; NXC option Faster computer turns, off)",
+  "software": "Passed the checks of stage B2; the whole recording was not replayed",
+  "hardware": "KS3: 1.0, the default build and the Faster computer turns build, played by the owner 2026-12-22: \"rebelstar plays well (all versions)\"",
+  "next": "A later rebuild: the paint parts, faster hooks (pace 0.988)."
+ },
+ "checks": [
+  "asm2profile:rebelstar"
+ ],
+ "techniques": [
+  {
+   "application": "rebelstar.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original would (the random numbers read R)",
+   "phases": []
+  },
+  {
+   "application": "rebelstar.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the two view redraws run at 28 MHz and wait on the video line for the original's time",
+   "phases": []
+  },
+  {
+   "application": "rebelstar.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the redraws and the option's computer turn, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/rebelstar.md"
+   ],
+   "coverage": "the machine recording, every frame",
+   "result": "hooks add about 491 T a frame (0.70%), redraws padded to the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/rebelstar.md"
+   ],
+   "coverage": "every caller of the tile drawer and the char printer",
+   "result": "nothing reads the screen back; the screen bytes stay the original's"
+  },
+  "decision": "sprites over the unchanged tiles",
+  "next_experiment": "hardware: the units show, view prints and the clear hide them"
+ },
+ "results": [
+  {
+   "application": "rebelstar.r",
+   "check": "the sprite layer against the tile-lookup model at every tile, print, clear and redraw; registers, R and memory at every hook",
+   "scope": "the machine recording and the unit cases",
+   "evidence": "games/rebelstar.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "f1e28540"
+  }
+ ],
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-22",
+  "by": "set",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-12-22",
+   "machine": "KS3",
+   "build": "f1e2854010e0cfa0d0a35548e06a5b1c",
+   "output": "sprites"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096"
+   ],
+   "build": "f1e2854010e0cfa0d0a35548e06a5b1c",
+   "date": "2026-12-22",
+   "not_met": {
+    "paint-required": "the engine lacks RECOLOUR, recolour, COLOURS, colour_identity, scenery_map",
+    "outline-default-on": "declared: no outline by default (`- Figure outline: none`)"
+   },
+   "na": {
+    "outline-1px-4way": "no outline in the default build"
+   },
+   "not_judged": {
+    "player-colour": "the look has no result for the player's colour",
+    "figure-holes-see-through": "look item h: not in the look's report",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {},
+   "pace": 0.9882,
+   "b2": "2026-12-21"
+  },
+  "board": [
+   {
+    "build": "f1e2854010e0cfa0d0a35548e06a5b1c",
+    "board": "KS3",
+    "date": "2026-12-22",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "f1e2854010e0cfa0d0a35548e06a5b1c",
+     "option": "c1b18dbcf908a6c99a97183569a44281"
+    },
+    "sources": "4c0ac0bc527c5703",
+    "sources_from": "source at the build not recorded"
+   },
+   {
+    "build": "c1b18dbcf908a6c99a97183569a44281",
+    "board": "KS3",
+    "date": "2026-12-22",
+    "result": "pass",
+    "who": "owner",
+    "output": "option",
+    "builds": {
+     "sprites": "f1e2854010e0cfa0d0a35548e06a5b1c",
+     "option": "c1b18dbcf908a6c99a97183569a44281"
+    },
+    "sources": "4c0ac0bc527c5703",
+    "sources_from": "source at the build not recorded"
+   }
+  ],
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "f1e2854010e0cfa0d0a35548e06a5b1c",
+    "note": "not recorded",
+    "mark": "bronze",
+    "earned": "2026-12-22",
+    "by": "set",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-22",
+     "machine": "KS3",
+     "build": "f1e2854010e0cfa0d0a35548e06a5b1c",
+     "output": "sprites"
+    },
+    "builds": {
+     "option": "c1b18dbcf908a6c99a97183569a44281"
+    },
+    "passed": "B2 2026-12-22"
+   }
+  ]
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/rebelstar_hooks.asm": "dfef20c1580f5a44",
+   "docs/profiles/rebelstar.json": "412dd99e7b94fd1a",
+   "docs/sites/rebelstar.json": "f575c40c65abf2b8",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "3d23cec2709443d8",
+   "nexclash/buildcore.py": "a965a5bf0a571011",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "be78bb05e5c4a738",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/rebelstar.py": "596a48b4b32e1855",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "adcd783028da2f12",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "43209b78ad3c6253",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "dacd5b105c86d844",
+   "skoolkit": "10.2",
+   "recipe": "605984d7f2b5a269",
+   "proof": "563df6ce20b4fb8b",
+   "rom": "8c34d957fb2cbbd0",
+   "dispatch": "4e1ed02dd9800380"
+  },
+  "date": "2026-12-23",
+  "accepted": "rebelstar",
+  "via": "registered"
+ }
+}
