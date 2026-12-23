@@ -1,0 +1,470 @@
+{
+ "game": "fantastic_voyage",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "main.loop",
+   "addr": "0xD0E0",
+   "bytes": "cd26d73a785c4f3ad46db9c4",
+   "note": "top of the pass over the records: CALL the input routine / LD A,(FRAMES) / LD C,A / LD A,(last frame) / CP C / CALL NZ (the explorer once a frame)",
+   "bank": 0
+  },
+  {
+   "name": "local.pass",
+   "addr": "0xD39A",
+   "bytes": "3ef7dbfecb472005",
+   "note": "the end of a pass over the record table: LD A,247 / IN A,(254) / BIT 0,A (the pass address of the pace checks)",
+   "bank": 0
+  },
+  {
+   "name": "local.mover",
+   "addr": "0xDD48",
+   "bytes": "cd94d8d9cd7cd83ac16d",
+   "note": "the figure mover: CALL the set-up of the new place / EXX / CALL the set-up of the old place. IX = record; it erases the old picture and draws the new one row by row. Every register is set by the set-ups. Patched: JP e_move, which sets the sprites, runs both set-ups and comes back at local.move.body",
+   "bank": 0
+  },
+  {
+   "name": "local.move.body",
+   "addr": "0xDD4F",
+   "bytes": "3ac16ddd96022822fa67",
+   "note": "the mover behind its set-ups: LD A,(old y) / SUB (IX+2). Entered here by the fixtures and barriers too",
+   "bank": 0
+  },
+  {
+   "name": "local.setup.new",
+   "addr": "0xD894",
+   "bytes": "cde9d8dd6e01dd6602",
+   "note": "set-up of the new picture from the record: DE = first graphic byte, HL = screen address, B = bytes, C = 0",
+   "bank": 0
+  },
+  {
+   "name": "local.setup.at",
+   "addr": "0xD897",
+   "bytes": "dd6e01dd66021a",
+   "note": "the same with the graphic given in DE: LD L,(IX+1) / LD H,(IX+2)",
+   "bank": 0
+  },
+  {
+   "name": "local.setup.old",
+   "addr": "0xD87C",
+   "bytes": "cdb9d82ac06d",
+   "note": "set-up of the old picture from the place kept in local.old.place",
+   "bank": 0
+  },
+  {
+   "name": "local.setup.given",
+   "addr": "0xD882",
+   "bytes": "1a13856fcd98",
+   "note": "set-up of an old picture with the graphic in DE and the place in HL",
+   "bank": 0
+  },
+  {
+   "name": "local.erase.figure",
+   "addr": "0xDE06",
+   "bytes": "cd7cd8d9af4f32c6",
+   "note": "erase only (6 CALLs: a figure dies, is picked up or leaves): CALL local.setup.old / EXX / XOR A. Patched: CALL e_erase, the sprites of the record off and then the set-up",
+   "bank": 0
+  },
+  {
+   "name": "local.carry.item",
+   "addr": "0xF19E",
+   "bytes": "cd94d8d9cd79dd",
+   "note": "the carried item enters a new room (drawn, nothing erased): CALL local.setup.new / EXX / CALL the row loop. Patched: CALL e_carry",
+   "bank": 0
+  },
+  {
+   "name": "local.carry.part",
+   "addr": "0xF621",
+   "bytes": "cd94d8d9cd79dd",
+   "note": "the same for the carried craft part. Patched: CALL e_carry",
+   "bank": 0
+  },
+  {
+   "name": "local.puff.draw",
+   "addr": "0xEBDF",
+   "bytes": "cd97d8d9af32c56d4f",
+   "note": "the puff of a figure that dies, first half (three pictures ORed over each other): CALL local.setup.at / EXX / XOR A / LD (nn),A. DE = picture, BC = 2 * step. Patched: CALL e_puff",
+   "bank": 0
+  },
+  {
+   "name": "local.puff.erase",
+   "addr": "0xEBCD",
+   "bytes": "cd82d8c309de",
+   "note": "second half (the three pictures erased one by one): CALL local.setup.given / JP the erase. Patched: CALL e_unpuff",
+   "bank": 0
+  },
+  {
+   "name": "local.copy.start",
+   "addr": "0xDBEA",
+   "bytes": "e5ebd9e1",
+   "note": "makes one shifted copy of a graphic in RAM: PUSH HL / EX DE,HL / EXX / POP HL. HL = the graphic in the file, DE = the copy. Patched: JP e_make",
+   "bank": 0
+  },
+  {
+   "name": "local.copy.next",
+   "addr": "0xDBED",
+   "bytes": "e1c1c57e",
+   "note": "the instruction after it; e_make comes back here",
+   "bank": 0
+  },
+  {
+   "name": "local.room.row",
+   "addr": "0xE335",
+   "bytes": "cd98d5d9e1",
+   "note": "a room is printed over the play area, 20 rows of cells from y 32 down: CALL local.pixel.address for the row at HL (H = y, L = x). Patched: CALL e_row, the sprites whose place the row reaches go off",
+   "bank": 0
+  },
+  {
+   "name": "local.room.done",
+   "addr": "0xE38C",
+   "bytes": "cd76e5cd80f2",
+   "note": "the room is printed: CALL local.room.things / CALL. Patched: CALL e_done, every sprite left goes off",
+   "bank": 0
+  },
+  {
+   "name": "local.room.things",
+   "addr": "0xE576",
+   "bytes": "3ac96d6f",
+   "note": "what follows a room print",
+   "bank": 0
+  },
+  {
+   "name": "local.pixel.address",
+   "addr": "0xD598",
+   "bytes": "7d0f0f0fe61f6f7c",
+   "note": "x, y in L, H -> address of the pixel byte in HL",
+   "bank": 0
+  },
+  {
+   "name": "local.fill.loop",
+   "addr": "0xD5D4",
+   "bytes": "71237cb838fac9",
+   "note": "LD (HL),C / INC HL / LD A,H / CP B / JR C / RET: fills up to the page in B",
+   "bank": 0
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0xD5CD",
+   "bytes": "21004006580e00",
+   "note": "clears the pixel memory (menu, texts, a new game): LD HL,the screen / LD B,0x58 / LD C,0. Patched: JP e_clear, the same fill in thirds of the screen, the sprites of each going off behind it",
+   "bank": 0
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xDDBB",
+   "bytes": "c5e50e00cb792003",
+   "note": "draws one row of a graphic (OR), straight on the shown screen: PUSH BC / PUSH HL / LD C,0 / BIT 7,C",
+   "bank": 0
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0xDDC4",
+   "bytes": "b67713cdd3",
+   "note": "its store: OR (HL) / LD (HL),A / INC DE / CALL the step. Patched: the store is LD A,(HL), the same time and A is loaded again before use; e_still, e_plot and e_rub put the store back for what stays on the ULA",
+   "bank": 0
+  },
+  {
+   "name": "local.rub.write",
+   "addr": "0xDDAC",
+   "bytes": "a67713cdd3",
+   "note": "the store of the erasing twin: AND (HL) / LD (HL),A / INC DE / CALL the step. Patched as plotter.write",
+   "bank": 0
+  },
+  {
+   "name": "local.still.draw",
+   "addr": "0xDE02",
+   "bytes": "cd79ddc9",
+   "note": "draws a picture that never moves (craft being built, the body map): CALL the row loop / RET. Patched: CALL e_still, the stores on meanwhile",
+   "bank": 0
+  },
+  {
+   "name": "local.rows",
+   "addr": "0xDD79",
+   "bytes": "3ac56d4f3ac66db1c8",
+   "note": "the row loop of the mover",
+   "bank": 0
+  },
+  {
+   "name": "local.fixture.draw",
+   "addr": "0xEFA0",
+   "bytes": "cd4fddcd16de",
+   "note": "a room fixture moves a step: CALL local.move.body / CALL the paint. Patched: CALL e_plot, the stores on meanwhile",
+   "bank": 0
+  },
+  {
+   "name": "local.fixture.erase",
+   "addr": "0xEFC1",
+   "bytes": "cd09dedd360347",
+   "note": "a fixture goes: CALL the erase / LD (IX+3),0x47. Patched: CALL e_rub, the stores on meanwhile",
+   "bank": 0
+  },
+  {
+   "name": "local.erase.rows",
+   "addr": "0xDE09",
+   "bytes": "d9af4f32c66d",
+   "note": "the erase behind its set-up: EXX / XOR A / LD C,A / LD (nn),A",
+   "bank": 0
+  },
+  {
+   "name": "local.barrier.draw",
+   "addr": "0xFB02",
+   "bytes": "cd4fdddd7e04e607",
+   "note": "a barrier (the doors) moves a step: CALL local.move.body / LD A,(IX+4) / AND 7. Patched: CALL e_plot",
+   "bank": 0
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0xDE16",
+   "bytes": "002acf6dcdb7d53ac46d473ac36d3d0f0f3c0fe61f3c4fdd560358e57cfe5b3017fe583813722c7de61f200a3ada6da720067dd6206f10e4e1c5a7012000ed42c1430d20d6c9060adde5c521",
+   "note": "paints the cells of a figure with the record's colour byte; not patched: fixtures, barriers and the craft being built keep it. p_paint is a copy that writes only the class of the cell (bits 3-7) and keeps its ink",
+   "bank": 0
+  },
+  {
+   "name": "local.cell.address",
+   "addr": "0xD5B7",
+   "bytes": "7d0f0f0fe61f6f7c",
+   "note": "x, y in L, H -> address of the colour cell in HL",
+   "bank": 0
+  },
+  {
+   "name": "local.paint.explorer",
+   "addr": "0xD311",
+   "bytes": "cd16de3a",
+   "note": "the explorer painted: CALL attr.writer. Patched: the same to p_paint",
+   "bank": 0
+  },
+  {
+   "name": "local.paint.puff",
+   "addr": "0xEB9D",
+   "bytes": "c316dedd",
+   "note": "the puff painted: JP attr.writer. Patched: the same to p_paint",
+   "bank": 0
+  },
+  {
+   "name": "local.paint.infection",
+   "addr": "0xED85",
+   "bytes": "cd16de0e",
+   "note": "an infection creature painted: CALL attr.writer. Patched: the same to p_paint",
+   "bank": 0
+  },
+  {
+   "name": "local.paint.item",
+   "addr": "0xF14F",
+   "bytes": "c316dedd",
+   "note": "an item painted: JP attr.writer. Patched: the same to p_paint",
+   "bank": 0
+  },
+  {
+   "name": "local.paint.green.still",
+   "addr": "0xF33A",
+   "bytes": "cd16dec9",
+   "note": "the green cell while it waits painted: CALL attr.writer. Patched: the same to p_paint",
+   "bank": 0
+  },
+  {
+   "name": "local.paint.green.moving",
+   "addr": "0xF347",
+   "bytes": "cd16de0e",
+   "note": "the green cell painted: CALL attr.writer. Patched: the same to p_paint",
+   "bank": 0
+  },
+  {
+   "name": "local.paint.red",
+   "addr": "0xF481",
+   "bytes": "c316dedd",
+   "note": "the red cell painted: JP attr.writer. Patched: the same to p_paint",
+   "bank": 0
+  },
+  {
+   "name": "local.paint.worm",
+   "addr": "0xF507",
+   "bytes": "cd16de0e",
+   "note": "the worm painted: CALL attr.writer. Patched: the same to p_paint",
+   "bank": 0
+  },
+  {
+   "name": "local.paint.part",
+   "addr": "0xF5A3",
+   "bytes": "c316dedd",
+   "note": "a craft part painted: JP attr.writer. Patched: the same to p_paint",
+   "bank": 0
+  },
+  {
+   "name": "local.make.infection",
+   "addr": "0xDB06",
+   "bytes": "06013ae06de6074f",
+   "note": "makes the 8 shifted copies of an infection creature, its number in local.infection.number; the unit tests call it",
+   "bank": 0
+  },
+  {
+   "name": "local.make.green",
+   "addr": "0xF20C",
+   "bytes": "3ace6de6074f217c",
+   "note": "the 8 copies of a green cell, by the low 3 bits of local.random; the unit tests call it",
+   "bank": 0
+  },
+  {
+   "name": "local.make.red",
+   "addr": "0xDB83",
+   "bytes": "21b0db3ace6de603",
+   "note": "the 4 copies of a red cell, by the low 2 bits of local.random; the unit tests call it",
+   "bank": 0
+  },
+  {
+   "name": "local.make.part",
+   "addr": "0xF629",
+   "bytes": "2152f63ae86d075f",
+   "note": "the 4 copies of the craft part local.part.number; the unit tests call it",
+   "bank": 0
+  },
+  {
+   "name": "local.make.ship",
+   "addr": "0xF7C6",
+   "bytes": "21e6f7c5e521eaf7",
+   "note": "the 8 copies of the small ship; the unit tests call it",
+   "bank": 0
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0xD8F4",
+   "kind": "data",
+   "bytes": "00a833a87ea8c9a8dda992a947a914a924ab57ab8aabd5abd9aa8eaa5baa28aa006e336e666e996e656f326fff6ecc6e35b74cb773b794b794b773b74cb735b764709770ca70fd70c971967163713071986fcb6ffe6f31703170fe6fcb6f986f70c3f5c27ac117c102ba65bae0ba5bbbfc712f7262729572957262722f72fc71c872fb722e7361732d74fa73c7739473c872fb722e7361732d74fa73c7739473",
+   "note": "graphic addresses: 10 rows (type - 1, the small ship in rows 8 and 9) x facing x (x and 6) / 2; rows 2, 4, 5, 7, 8 and 9 point at the shifted copies in RAM",
+   "bank": 0
+  },
+  {
+   "name": "local.gfx.infection",
+   "addr": "0xDB3B",
+   "kind": "data",
+   "bytes": "01af01af22af22af43af43af64af64af85af85afa6afa6afc7afc7afe8afe8af09b009b02ab02ab04bb04bb06cb06cb08db08db0aeb0aeb0cfb0cfb0f0b0f0b0",
+   "note": "8 infection creatures x 4 graphics (two pictures, each twice)",
+   "bank": 0
+  },
+  {
+   "name": "local.gfx.green",
+   "addr": "0xF23C",
+   "kind": "data",
+   "bytes": "afb7d0b7edb706b81bb83ab859b878b897b8b6b8d7b8b6b8f8b819b93ab95bb9a6bfbfbfdcbfbfbffbbf0cc01dc03ec05fc080c0a1c0c2c0d9c0f6c0d9c0f6c0",
+   "note": "8 green cells x 4 graphics",
+   "bank": 0
+  },
+  {
+   "name": "local.gfx.red",
+   "addr": "0xDBB0",
+   "kind": "data",
+   "bytes": "d7b1fab11db240b2",
+   "note": "4 red cells",
+   "bank": 0
+  },
+  {
+   "name": "local.gfx.part",
+   "addr": "0xF652",
+   "kind": "data",
+   "bytes": "c8bda5bdebbd0ebe31be54be9abe77be",
+   "note": "8 craft parts, in the order they are needed",
+   "bank": 0
+  },
+  {
+   "name": "local.gfx.ship",
+   "addr": "0xF7EA",
+   "kind": "data",
+   "bytes": "bdbebdbebdbebdbe",
+   "note": "the small ship, four times",
+   "bank": 0
+  },
+  {
+   "name": "local.gfx.puff",
+   "addr": "0xEBD3",
+   "kind": "data",
+   "bytes": "ceae9bae68aeceae9bae68ae",
+   "note": "the puff: three pictures drawn, the same three erased",
+   "bank": 0
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0x6D00",
+   "note": "22 records of 8 bytes: type and facing, x, bottom line, colour byte, state, ..."
+  },
+  {
+   "name": "local.copies",
+   "kind": "value",
+   "value": "0x6E00",
+   "note": "the shifted copies: 32 x 51 bytes: infection 8, red cell 4, green cell 8, craft part 4, small ship 8"
+  },
+  {
+   "name": "local.old.place",
+   "kind": "value",
+   "value": "0x6DC0",
+   "note": "x, bottom line and type byte of a record at the start of its turn"
+  },
+  {
+   "name": "local.paint.place",
+   "kind": "value",
+   "value": "0x6DCF",
+   "note": "x and bottom line of the picture just set up"
+  },
+  {
+   "name": "local.paint.width",
+   "kind": "value",
+   "value": "0x6DC4",
+   "note": "its bytes a row"
+  },
+  {
+   "name": "local.paint.lines",
+   "kind": "value",
+   "value": "0x6DC3",
+   "note": "its lines"
+  },
+  {
+   "name": "local.clip.flag",
+   "kind": "value",
+   "value": "0x6DDA",
+   "note": "not 0: a row ends at the right edge; 0: it goes on at the left"
+  },
+  {
+   "name": "room.state",
+   "kind": "value",
+   "value": "0x6DC9",
+   "note": "the room number"
+  },
+  {
+   "name": "local.warmth",
+   "kind": "value",
+   "value": "0x6DE7",
+   "note": "the explorer's temperature, high byte: below 0x78 the game paints him red, below 0x76 black"
+  },
+  {
+   "name": "local.infection.number",
+   "kind": "value",
+   "value": "0x6DE0",
+   "note": "the low 3 bits pick the infection creature"
+  },
+  {
+   "name": "local.random",
+   "kind": "value",
+   "value": "0x6DCE",
+   "note": "the game's random byte"
+  },
+  {
+   "name": "local.part.number",
+   "kind": "value",
+   "value": "0x6DE8",
+   "note": "craft parts already in place, 0 to 7: the one to find next"
+  },
+  {
+   "name": "local.stack.top",
+   "kind": "value",
+   "value": "0x6CEE",
+   "note": "the stack at the start; 0x6CBE is the lowest place seen"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x6000",
+   "note": "zero in the file and never read or written over the whole recording: the Next start-up tail"
+  }
+ ]
+}

@@ -18,6 +18,600 @@
    "from": "0x004F",
    "to": "0x0051",
    "why": "Intentional three-byte jump to the IM 1 exit hook (irq_out) in the alt ROM image 1."
+  },
+  {
+   "image": 1,
+   "from": "0x2021",
+   "to": "0x2021",
+   "why": "The dot plotter (0xACA9: XOR (HL) / LD (HL),A / RET) meets dots above the screen: ROM 1 addresses. The store is dropped on both machines; both callers (0xAD42, 0xADB2) load A anew at once; the flags reach only F', overwritten before any test. Proof, 2026-12-23: the original replayed with these 99 bytes complemented stays in sync over all 33 recordings, RAM and registers the same at every frame end but seven, where F' (or, in t21, the plot the interrupt cut) differs for one or two frames and then agrees again."
+  },
+  {
+   "image": 1,
+   "from": "0x2042",
+   "to": "0x2042",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2063",
+   "to": "0x2063",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2084",
+   "to": "0x2084",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x20A5",
+   "to": "0x20A5",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x20C6",
+   "to": "0x20C6",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x20E7",
+   "to": "0x20E7",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2100",
+   "to": "0x2100",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2121",
+   "to": "0x2121",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2142",
+   "to": "0x2142",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2163",
+   "to": "0x2163",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2184",
+   "to": "0x2184",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x21A5",
+   "to": "0x21A5",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x21C6",
+   "to": "0x21C6",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x21E7",
+   "to": "0x21E7",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2200",
+   "to": "0x2200",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2221",
+   "to": "0x2221",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2242",
+   "to": "0x2242",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2263",
+   "to": "0x2263",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2284",
+   "to": "0x2284",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x22A5",
+   "to": "0x22A5",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x22C6",
+   "to": "0x22C6",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x22E7",
+   "to": "0x22E7",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2300",
+   "to": "0x2300",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2321",
+   "to": "0x2321",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2342",
+   "to": "0x2342",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2363",
+   "to": "0x2363",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2384",
+   "to": "0x2384",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x23A5",
+   "to": "0x23A5",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x23C6",
+   "to": "0x23C6",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x23E7",
+   "to": "0x23E7",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2400",
+   "to": "0x2400",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2421",
+   "to": "0x2421",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2442",
+   "to": "0x2442",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2463",
+   "to": "0x2463",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2484",
+   "to": "0x2484",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x24A5",
+   "to": "0x24A5",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x24C6",
+   "to": "0x24C6",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x24E7",
+   "to": "0x24E7",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2500",
+   "to": "0x2500",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2521",
+   "to": "0x2521",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2542",
+   "to": "0x2542",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2563",
+   "to": "0x2563",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2584",
+   "to": "0x2584",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x25A5",
+   "to": "0x25A5",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x25C6",
+   "to": "0x25C6",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x25E7",
+   "to": "0x25E7",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2600",
+   "to": "0x2600",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2621",
+   "to": "0x2621",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2642",
+   "to": "0x2642",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2663",
+   "to": "0x2663",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2684",
+   "to": "0x2684",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x26A5",
+   "to": "0x26A5",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x26C6",
+   "to": "0x26C6",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x26E7",
+   "to": "0x26E7",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2700",
+   "to": "0x2700",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2721",
+   "to": "0x2721",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2742",
+   "to": "0x2742",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2763",
+   "to": "0x2763",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2784",
+   "to": "0x2784",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x27A5",
+   "to": "0x27A5",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x27C6",
+   "to": "0x27C6",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x27E7",
+   "to": "0x27E7",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2808",
+   "to": "0x2808",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2829",
+   "to": "0x2829",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x284A",
+   "to": "0x284A",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x286B",
+   "to": "0x286B",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x288C",
+   "to": "0x288C",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x28AD",
+   "to": "0x28AD",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x28CE",
+   "to": "0x28CE",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x28EF",
+   "to": "0x28EF",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2908",
+   "to": "0x2908",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2929",
+   "to": "0x2929",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x294A",
+   "to": "0x294A",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x296B",
+   "to": "0x296B",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x298C",
+   "to": "0x298C",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x29AD",
+   "to": "0x29AD",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x29CE",
+   "to": "0x29CE",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x29EF",
+   "to": "0x29EF",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2A08",
+   "to": "0x2A08",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2A29",
+   "to": "0x2A29",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2A4A",
+   "to": "0x2A4A",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2A6B",
+   "to": "0x2A6B",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2A8C",
+   "to": "0x2A8C",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2AAD",
+   "to": "0x2AAD",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2ACE",
+   "to": "0x2ACE",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2AEF",
+   "to": "0x2AEF",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2B08",
+   "to": "0x2B08",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2B29",
+   "to": "0x2B29",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2B4A",
+   "to": "0x2B4A",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2B6B",
+   "to": "0x2B6B",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2B8C",
+   "to": "0x2B8C",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2BAD",
+   "to": "0x2BAD",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2BCE",
+   "to": "0x2BCE",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2BEF",
+   "to": "0x2BEF",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2C08",
+   "to": "0x2C08",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2C29",
+   "to": "0x2C29",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2C4A",
+   "to": "0x2C4A",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2C6B",
+   "to": "0x2C6B",
+   "why": "The dot plotter's read, as at 0x2021."
   }
  ],
  "inputs": {
@@ -298,40 +892,42 @@
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "asm/underwurlde_hooks.asm": "66e0ba3e7d91c977",
    "docs/profiles/underwurlde.json": "839bae9962e1772b",
-   "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "3d23cec2709443d8",
+   "nexclash/buildcore.py": "3fedcedfff78acff",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
    "nexclash/coloursheet.py": "86e523d262f680d2",
-   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "131ac1afb4a69d6b",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
-   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "6b770bafdbee3e54",
-   "nexclash/footprint.py": "2ccdf193f21fc940",
-   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "798702101030f445",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "79a3e403ec20c952",
+   "nexclash/nextboot.py": "f09a9efeb3b18f99",
    "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
-   "nexclash/runchecks.py": "2f09f0e926d842ab",
-   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "f7fb56605a7818e2",
-   "nexclash/sitetable.py": "74dd83f297536a21",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tid128.py": "79ab2984db563644",
@@ -340,17 +936,18 @@
    "nexclash/tid_layer2.py": "bc9beda611be4d53",
    "nexclash/underwurlde.py": "5b1768fe11214ace",
    "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "dacd5b105c86d844",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "4f1d84e5918224e9",
-   "proof": "a293af858f5e152c",
-   "rom": "sinclair",
-   "dispatch": "d74e119c76262664"
+   "recipe": "cfac2107d08949a6",
+   "proof": "457dd1cee7347847",
+   "rom": "8c34d957fb2cbbd0",
+   "dispatch": "a4cbc3b763555d09"
   },
-  "date": "2026-12-13",
-  "accepted": "underwurlde"
+  "date": "2026-12-23",
+  "accepted": "underwurlde",
+  "via": "row"
  },
  "verified": {
   "deps": {
@@ -360,37 +957,42 @@
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
    "asm/underwurlde_hooks.asm": "66e0ba3e7d91c977",
    "docs/profiles/underwurlde.json": "839bae9962e1772b",
-   "nexclash/analyse.py": "6f5b53f1eef456ac",
-   "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/buildcore.py": "ee5d7cf52d52fa9e",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "3d23cec2709443d8",
+   "nexclash/buildcore.py": "3fedcedfff78acff",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
    "nexclash/coloursheet.py": "86e523d262f680d2",
-   "nexclash/common.py": "cadc6d97da34b4de",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
-   "nexclash/detectors.py": "9bb92ee9eb21096b",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
-   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "b72d0e8c3d25e74f",
-   "nexclash/hooklib.py": "2c99cebaa18a206a",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "a89a4b99333347c4",
+   "nexclash/nextboot.py": "f09a9efeb3b18f99",
    "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/nxc.py": "43be8b1d79bd8b09",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
-   "nexclash/runchecks.py": "2f09f0e926d842ab",
-   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tid128.py": "79ab2984db563644",
@@ -399,15 +1001,18 @@
    "nexclash/tid_layer2.py": "bc9beda611be4d53",
    "nexclash/underwurlde.py": "5b1768fe11214ace",
    "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "b1466a71781976fa",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "dacd5b105c86d844",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "4f1d84e5918224e9",
-   "proof": "a293af858f5e152c",
-   "rom": "sinclair"
+   "recipe": "cfac2107d08949a6",
+   "proof": "457dd1cee7347847",
+   "rom": "8c34d957fb2cbbd0",
+   "dispatch": "a4cbc3b763555d09"
   },
-  "date": "2026-12-09"
+  "date": "2026-12-23",
+  "accepted": "underwurlde",
+  "via": "row"
  },
  "mark": {
   "mark": "beta",
