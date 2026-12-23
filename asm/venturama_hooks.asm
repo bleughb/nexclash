@@ -46,6 +46,7 @@ E_CNT   EQU 11          ; how many
         ORG 0x386E
 ; R goes back as the original leaves it: read at the start (A, off the stack at the end), then plus a hook's own constant: what the
 ; displaced code adds less what the stub fetches outside the two (K_*, modulo 128; the verify compares R at every hook)
+; An interrupt that comes inside a hook, between the reading and the writing, is not counted in R: neither the game nor the ROM reads R.
         MACRO R_OUT delta
         pop af
         ld b,a
@@ -91,7 +92,7 @@ K_MON   EQU 112                 ; not-address: the same
 K_PLY   EQU 112                 ; not-address: the same
 K_RAFT  EQU 112                 ; not-address: the same
 K_STR   EQU 115                 ; not-address: the same
-K_GONE  EQU 112                 ; not-address: the same
+K_GONE  EQU 111                 ; not-address: the same
 K_FADE  EQU 112                 ; not-address: the same
 K_LD    EQU 111                 ; not-address: the same
 
@@ -171,7 +172,7 @@ e_print:
         pop af
         pop hl
         ret
-; the last cell of a creature's piece
+; the first cell of a creature's piece: its sprite is there before the cells under it go empty
 e_mon:  call h_mon
         jp e_print
 ; the player is printed (CALL over CALL ROM 0x0D4D)
@@ -192,9 +193,10 @@ e_raft: call h_raft
         pop af
         pop hl
         ret
-; a creature is tamed (CALL over CALL string, which wipes it; a picture of the scenery comes in its place)
-e_gone: call h_gone
-        jp SITE_LOCAL_STRING_PRINT
+; a creature is tamed (CALL over CALL string, which draws the picture of the scenery in its place): that first, then the sprite off
+e_gone: call SITE_LOCAL_STRING_PRINT
+        call h_gone
+        ret
 ; ---- CALLs over LD HL,routine ------------------------------------------------------------------------------------------------
 e_lift: call h_lift
         ld hl,SITE_LOCAL_SCROLL_ENTRY
@@ -480,9 +482,11 @@ place:  ld a,1
         ld (ix+E_N),0
 .go:    ld (ix+E_GX),e
         ld (ix+E_GY),d
-.same:  ld a,1
-        ld (ix+E_ON),a
-        ld (ix+E_DIRTY),a
+.same:  ld a,(ix+E_ON)
+        ld (ix+E_ON),1
+        ld (ix+E_DIRTY),1
+        or a
+        call z,show             ; new: on show at once, whatever line the beam is on, before the game's own picture of it goes
         ld hl,(v_debt)
         add hl,D_PLACE
         ld (v_debt),hl
@@ -529,7 +533,7 @@ eight:  add a,a
         add a,a
         ret
 
-; a creature's piece, its last cell about to be printed: the ROM's print position is that cell
+; a creature's piece, its first cell about to be printed: the ROM's print position is that cell
 p_mon:  ld a,(SITE_LOCAL_PIECE_NUMBER)
         dec a
         cp 5
@@ -562,7 +566,6 @@ p_mon:  ld a,(SITE_LOCAL_PIECE_NUMBER)
         ld hl,(SITE_LOCAL_SYS_PLACE)
         ld a,l
         and 31
-        dec a
         call eight
         ld e,a
         ld a,l
@@ -574,7 +577,6 @@ p_mon:  ld a,(SITE_LOCAL_PIECE_NUMBER)
         and 0x18
         call eight
         or l
-        sub 8
         ld d,a
         ld a,(HW_CHARS + 1)     ; the creatures of the second font are two halves: they set off together, when the second is here
         cp high SITE_LOCAL_FONT_TWO
@@ -582,6 +584,9 @@ p_mon:  ld a,(SITE_LOCAL_PIECE_NUMBER)
         ld a,ixl
         or a                    ; 0: the first record
         jr nz,.two
+        ld a,(ix+E_ON)
+        or a
+        jp z,placed             ; not on show yet: at once
         ld (v_half),de
         ld (v_half + 2),bc
         pop ix
@@ -651,11 +656,11 @@ p_lift: ld a,(PLY + E_ON)
         ld (v_busy),a
         ret
 
-; the creature's sprites go: DE = the string that wipes it: the beast's (the first two pieces) or this piece's
+; the creature's sprites go: DE = the end of the string just printed: the beast's (the first two pieces) or this piece's
 p_gone: xor a
         ld (v_wait),a
         ld a,e
-        cp low SITE_LOCAL_BEAST_STRING
+        cp low (SITE_LOCAL_BEAST_STRING + 8)
         jr nz,.one
         xor a
         call .off

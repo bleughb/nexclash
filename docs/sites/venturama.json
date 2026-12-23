@@ -79,7 +79,7 @@
    "addr": "0xB6E5",
    "bytes": "cd59fa2a41e3",
    "mask": "ffffffffffff",
-   "note": "CALL print: a creature's piece, top left. Patched: CALL e_print"
+   "note": "CALL print: a creature's piece, top left. Patched: CALL e_mon"
   },
   {
    "name": "local.piece.cell.two",
@@ -100,7 +100,7 @@
    "addr": "0xB735",
    "bytes": "cd59facd43f7",
    "mask": "ffffffffffff",
-   "note": "CALL print: bottom right. Patched: CALL e_mon"
+   "note": "CALL print: bottom right. Patched: CALL e_print"
   },
   {
    "name": "local.raft.one",
@@ -132,31 +132,31 @@
   },
   {
    "name": "local.plant.tamed",
-   "addr": "0xC752",
-   "bytes": "cd73f02a6de3",
+   "addr": "0xC78D",
+   "bytes": "cd73f0cd43f7",
    "mask": "ffffffffffff",
-   "note": "CALL string: a tamed plant's upper half is wiped, its lower half drawn anew. Patched: CALL e_gone"
+   "note": "CALL string: a tamed plant's upper half has been wiped, its lower half is drawn anew. Patched: CALL e_gone"
   },
   {
    "name": "local.beast.tamed",
-   "addr": "0xC946",
-   "bytes": "cd73f0210100",
+   "addr": "0xC983",
+   "bytes": "cd73f0cd43f7",
    "mask": "ffffffffffff",
-   "note": "CALL string: the tamed beast's upper half is wiped, its lower half drawn anew. Patched: CALL e_gone"
+   "note": "CALL string: the tamed beast's upper half has been wiped, its lower half is drawn anew. Patched: CALL e_gone"
   },
   {
    "name": "local.plant.string",
-   "addr": "0xC74A",
-   "bytes": "8080114ac7010200",
-   "mask": "ffffffffffffffff",
-   "note": "two empty characters, then the code that prints them"
+   "addr": "0xC781",
+   "bytes": "10043e3f1007",
+   "mask": "ffffffffffff",
+   "note": "ink 4, 3E 3F, ink 7: the plant's lower half"
   },
   {
    "name": "local.beast.string",
-   "addr": "0xC93C",
-   "bytes": "80808080",
-   "mask": "ffffffff",
-   "note": "four empty characters"
+   "addr": "0xC975",
+   "bytes": "1002626366671007",
+   "mask": "ffffffffffffffff",
+   "note": "ink 2, 62 63 66 67, ink 7: the beast's lower half"
   },
   {
    "name": "local.player.draw",
