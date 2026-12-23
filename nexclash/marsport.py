@@ -22,7 +22,6 @@ import hashlib
 import os
 
 from . import enginekit, hooklib, hwaddr, runchecks, sitetable, visiblecheck
-from .build import rom48
 
 ENGINE = 'marsport'
 T = sitetable.load(ENGINE)
@@ -48,8 +47,6 @@ OUTLINE_WHAT = ('the paper-colour outline round each figure removed: the figures
                 'the original draws them')
 HPAGE = 24                                       # not-address: the hook page (asm HPAGE)
 CPAGE = 25                                       # not-address: the second hook page (asm CPAGE)
-RPAGE = 26                                       # not-address: the upper half of Sinclair's ROM, for the alternate ROM
-ROM_REGS = 0x386E                                # not-address: the ROM's unused bytes: the start-up's register block
 CMP = list(hooklib.CMP)                          # every register but R: the game does not read R (A1, survey)
 FAST = 6.5                                       # 28 MHz's real factor with the read wait states (hooklib.NextModel)
 FRAME_T = 69888                                  # not-address: T a 48K frame
@@ -127,10 +124,6 @@ class Patch:
         code = bytes.fromhex(h['page2'])
         self.page2[:len(code)] = code
         self.tail_addr = None
-        # Sinclair's ROM as the build's own (alternate ROM image 1). The snapshot stands in BASIC's PAUSE and goes on through the
-        # ROM's statement loop, which NextZXOS's 48K ROM does not have there (a reset at the first key); and that ROM's interrupt
-        # routine calls 0x386E, in the slot the commit keeps its page in with interrupts on
-        self.slot1, self.altrom = (RPAGE, ROM_REGS), (ROM_REGS, ROM_REGS + 20)          # not-address: the register block's bytes
         jp = lambda t: b'\xC3' + t.to_bytes(2, 'little')
         self.sites = [(S(n), T.expected(n)[:3], jp(self.syms[e])) for n, e in SITE_ENTRY.items()]
         self.sites.append((COM, T.expected('local.copy.commit')[:3], b'\xCD' + self.syms['e_cp'].to_bytes(2, 'little')))
@@ -159,7 +152,7 @@ class Patch:
             ram[a - RAM:a - RAM + len(new)] = new
         ram[STUB - RAM:STUB - RAM + len(self.stubs)] = self.stubs
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:RAM]), bytes(ram[RAM:2 * RAM]), bytes(ram[2 * RAM:])
-        self.extra_banks = {HPAGE // 2: bytes(self.page) + bytes(self.page2), RPAGE // 2: rom48()[8192:16384] + bytes(8192)}      # not-address: the ROM's upper half
+        self.extra_banks = {HPAGE // 2: bytes(self.page) + bytes(self.page2)}
 
 
 # ---- the machine a hook runs on ------------------------------------------------------------------------------------
@@ -768,7 +761,7 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : marsport (the figures as sprites over the unchanged screen, RAM stubs, hook page at slot 0)')
     plain = os.path.join(str(out), name + '.nex')
-    zt.convert(str(z80), plain, None, True, quiet=True, keep_printer_buffer=True)          # it brings Sinclair's ROM too (z80tonex.plain_patch)
+    zt.convert(str(z80), plain, None, True, quiet=True, keep_printer_buffer=True)
     _pc, t0, tn = nextboot.tail_of(plain)
     bad = nextboot.check(plain, str(z80), tail=(t0, t0 + tn))
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
