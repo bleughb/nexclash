@@ -24,7 +24,6 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - observed: IM 1, I=0x3F; 14793 interrupts in 15881 frames; lowest SP 0x5F4B; printer buffer 0x5BF4 is read before it is written (needs keep_printer_buffer and another tail place).
 - observed: start keys, tested in the simulator: 0 leaves the intro, the control menu offers Keyboard QAOPM / Kempston / Sinclair II / Fire for start; 5 (Sinclair II fire) starts play.
 - observed: the recording (27490 frames, proved 160/162 chunks) holds 0 5 2 1 4 3 SPACE: it plays with Sinclair II keys 1-5.
-- inferred: 1 left, 2 right, 3 down, 4 up, 5 fire (the Sinclair II layout, not tested one by one).
 - inferred: 1 player figure plus a few monsters and the raft a room; the player is the white figure.
 - settled at A1: who prints what (Patch plan).
 
@@ -45,7 +44,7 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - corrected (B1): the player is not always printed whole: a cell whose colour is 64 or more and not 71 (bright scenery, a creature, a thing just drawn) is left as it is (0xC32F, 0xC34C and the same three times more): it is in front of him. 27 % of his prints leave a cell out.
 - corrected (B1): a tamed creature becomes scenery: its cells are wiped at 0xC752 (each plant) or 0xC946 (the beast) and another picture is printed there, by calls of their own. These are the only two places where a creature ends (0xCF67 and 0xC8F2 set its kind to 0).
 - Chosen: patch.figure-glide (figures step 8 pixels every 5 to 6 frames and have nothing in front of them); patch.whole-altrom-image (0xFA5D RST 16 runs the ROM all the time); patch.restore-speed (hooks at 28 MHz, the caller's speed given back). Rejected: patch.display-atomic-switch (nothing is composed before it is shown); patch.xor-overlay-keep-ula and patch.xor-shadow (prints replace the cell, no XOR); patch.attribute-shadow (colours of a figure's cell stay on the screen: 0xA854, 0xC33C CALL 0x2583 read them as the map); patch.scratch-redirect (no buffer).
-- Nearest finished game: Hop 'n' Chop (in build): the same printer, compiler and hook places; here cell steps and a glide.
+- Nearest finished game: Hop 'n' Chop (in build): the same printer and compiler; here cell steps and a glide.
 - Design: at the eight print calls (CD 59 FA) of player and creatures the hook prints the same character with CHARS pointing at zeros, so the ROM does the same work in the same time, sets the same colours and leaves the cell empty. Before a creature's first cell, before the raft's string and after the player's last cell the figure's record gets picture, place and palette. Once a frame, in the interrupt, every sprite goes on towards its place: in 7 frames, evenly. Two steps of a walk lie 3 to 8 frames apart, 5 on average: with two frames in hand a late step finds him still moving. (The first builds took the time of the step before: 9.2 % of the frames of a walk stood still and 13.6 % went 3 to 5 pixels; now 0.5 % and 0.7 %, measured on the player's sprite over the whole recording.) More than 1 cell away (a new room, set back by the game): set at once.
 - Hand-overs: raft, plants and beast stand in the room as scenery until they first move, and a tamed creature is scenery again. A new sprite is put on show at once, before the first cell under it is printed empty; a tamed creature's sprite goes only when the scenery's picture stands (0xC78D, 0xC983). So neither line of the picture is ever without one of the two, wherever the beam is.
 - Two halves, one creature: the spider and the beast (font 0xA300) are printed as two pieces, up to a frame apart. The first half waits for the second, then both set off together: never a line out of step (1,420 frames of the recording). If the second does not come within 3 interrupts (he is lost at the first half) the first is shown alone, as in the original.
@@ -81,7 +80,7 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - NXC options: `Original steps` (no glide), `No figure outlines`.
 - Paint names from the start: RECOLOUR (player, creatures, raft), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map; rooms are printed tile by tile at 0xDE14).
 - Controls: the menu has keyboard, Kempston and Sinclair II: kept.
-- Rooms: not forced: the recording walks from the first room to "Well done, you escaped", 53 rooms drawn.
+- Rooms: the recording walks 53; the verify's scenes enter nine by number ((0xE37D), 0xD876).
 - Blitter evaluation: not used: a 32-byte picture becomes one pattern at a print.
 - Draws 0xE435-0xE44A, 0xE468-0xE470: the water under the raft turned by a pixel (0xE400), stays.
 - Draws 0xE6CB-0xE6F4: lift and balloon scrolled; the room's colours put on the screen, stays.
@@ -92,7 +91,7 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - Event menu: title page, figures none.
 - Event room change: figures go at 0xCEAD.
 - Event lost life: a heart goes (panel), the player is set back in the room: a jump of more than a cell, set at once. Not told apart from a room change in the recording.
-- Event game over: the fade (0xE278), then the page; not reached by a loss, the recording wins. Every step of the fade is a unit case.
+- Event game over: three fades (0xD1D4), then the page; in the closing-walls room the page at once.
 - Event second game: from the title page.
 - Event pause: not found.
 - Event box: none; texts stand in the panel.
@@ -110,15 +109,14 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 
 ## Build (B1)
 - Files: asm/venturama_hooks.asm, nexclash/venturama.py, docs/sites/venturama.json. Next pages: 24 the ROM image's upper half, 25 the hooks, 26 the patterns, 27 the ROM image's lower half (the handler's JP).
-- The plain build carries Sinclair's ROM too: the game calls it at fixed places all the time.
 - Every sprite register is written in the interrupt, before the picture starts; only what takes figures away (a cleared room, a tamed creature, the fade) writes at once, as the original's own wipe does.
 
 ## Results
 - Look moment 1: same room (palms, crate, the red rock on the right), the player dark white on the ledge at the rock, whole, against the wall the key pushes him to; score digits and hearts in the same colours; nothing left behind.
-- Look moment 2: same room and place, the figure pixel for pixel the original's; scenery and panel the same; nothing left behind.
-- Look moment 3: the same again, he stands still in both; the skull beside him is scenery and stays as it is.
+- Look moment 2: same place, the figure the original's pixel for pixel; nothing left behind.
+- Look moment 3: the same, he stands still in both; the skull beside him is scenery.
 - Look moment 4: the same again; nothing left behind. The four moments show him standing only: steps, falls, creatures, raft and lift were looked at frame by frame on an emulator (next line).
-- Seen on an emulator, single frames beside the plain build from recorded states (rooms of frames 930, 2,660, 2,757, 4,079, 10,699, 10,733, 12,412, 15,670, 19,989, 20,003, 21,057, 23,028, 24,987, 25,748; 100 to 150 frames each): he walks and falls a pixel or two a frame where the original jumps and blinks out for a frame at each step; spider and beast whole while they glide; the dragon's five pieces in their wave, the head in the game's own changing ink; the tamed beast flat with nothing over it; raft and lift ride with him on them; he goes behind palms and rocks cell by cell; rooms go black with him. In a new room he appears up to one frame after the room.
+- Seen on an emulator, single frames beside the plain build from recorded states (14 of them, frame 930 to 25,748; 100 to 150 frames each): he walks and falls a pixel or two a frame where the original jumps and blinks out for a frame at each step; spider and beast whole while they glide; the dragon's five pieces in their wave, the head in the game's own changing ink; the tamed beast flat with nothing over it; raft and lift ride with him on them; he goes behind palms and rocks cell by cell; rooms go black with him.
 - Whole recording (27,490 frames, one game to its end, 53 rooms, 4,357 passes), the build with its real hooks in step with the original on its port reads: registers, all memory and all colours equal at 75,900 places; the screen equal once a pass but for the cells the original prints a figure in, and those are empty in the build.
 - Sprites after each of 24,960 interrupts: never off the straight way, at the place within 7 frames, the pixels of the picture less the cells that hide him; at rest (3,175 pictures) exactly the original's pixels.
 - Hand-overs: 82 to a sprite and 8 to the scenery in the recording, 99 more in the scenes: each cell followed for 4 frames at the times the beam passes it; none is empty where the frame before and the original show something. The withdrawn build 81a4cc70 fails this at every raft that sets off and every creature tamed.
@@ -130,11 +128,11 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - Unit cases, at all four speeds, in rooms of random colours: every picture of every figure over the whole room and its edges, the raft in all 26 columns, rides, plants and beast tamed, rooms cleared, fades: 187, the same again for the build with whole steps. 19 of 19 broken builds caught.
 
 ## Lessons
-- [local: a clash number that counts the drawing of rooms] failed: the survey called the clash clear (42.7 %) and the game was taken for a colour job; a look at what lies under each printed cell showed that figures almost never touch scenery; the gain is smooth steps, not colours. Cost: the first hour's assumption, no build
+- [local: a clash number that counts the drawing of rooms] failed: the survey called the clash clear (42.7 %); what lies under each printed cell showed that figures almost never touch scenery: the gain is smooth steps. Cost: an hour
 - [local: two compiled BASIC games, one library] worked: comparing the last 5 KB with Hop 'n' Chop showed the same compiler, so its printer and call-through were known at once
 
 - [local: this design took one creature of the recording for all of them] failed: it named a spider of two halves; logging font, picture and piece number at the print calls over the whole recording showed six creatures of one to five pieces and a second font. Cost: none, found before the first hook. Warning sign: two values of the font pointer at one call
-- [local: here a figure's end is another picture printed by other code] failed: the first build that passed 6,000 frames left the sprite of a tamed plant standing over the picture that replaces it; a check that nothing is drawn under a figure at rest found it at frame 10,893. Cost: one round. Warning sign: a plan with no line for what ends a creature
+- [local: here a figure's end is another picture printed by other code] failed: a tamed plant's sprite stood over the picture that replaces it; a check that nothing is drawn under a figure at rest found it. Cost: one round. Warning sign: a plan with no line for what ends a creature
 - [local: two sprites that set off by their own print here] failed: every number of the verify was right and the spider's halves still slid against each other for a frame in four (368 of 1,420), because the second half is printed a frame later; seen on the emulator's single frames. Cost: one round. Warning sign: two records for one creature
 - [local: this game asks a cell's colour before it prints him there] worked: the same rule applied to every cell a gliding sprite passes gives the original's depth without a mask of the scenery
 - [kb lesson.figure-glide-whole-cell-games] worked: with every sprite written in the frame interrupt and only goals set by the print hooks, no upload and no position can meet the beam, and no busy count has to be made up
