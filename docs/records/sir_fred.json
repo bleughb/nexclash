@@ -137,6 +137,50 @@
   "decision": "figures as sprites over the kept XOR pixels",
   "next_experiment": "hardware: the figures show solid over the rooms at the game's speed"
  },
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x3888",
+   "to": "0x3888",
+   "why": "0x93D0 (LD C,(HL) / LD B,H / RET, called with HL anywhere) reads ROM bytes where the build keeps its hooks. BC is never used after it. Proof, 2026-12-23: the original replayed with C complemented after each of its 6,739 reads stays in sync over all 21,576 frames of sir_fred.rzx; at the frame ends the RAM differs only in a pushed copy of BC on the stack (103 frames), the registers only in C (17 frames), and nothing follows from it."
+  },
+  {
+   "image": 1,
+   "from": "0x38D0",
+   "to": "0x38D0",
+   "why": "The idle read at 0x93D0, as at 0x3888."
+  },
+  {
+   "image": 1,
+   "from": "0x38DC",
+   "to": "0x38DC",
+   "why": "The idle read at 0x93D0, as at 0x3888."
+  },
+  {
+   "image": 1,
+   "from": "0x3C60",
+   "to": "0x3C60",
+   "why": "The idle read at 0x93D0, as at 0x3888."
+  },
+  {
+   "image": 1,
+   "from": "0x3C8C",
+   "to": "0x3C8C",
+   "why": "The idle read at 0x93D0, as at 0x3888."
+  },
+  {
+   "image": 1,
+   "from": "0x3CD4",
+   "to": "0x3CD4",
+   "why": "The idle read at 0x93D0, as at 0x3888."
+  },
+  {
+   "image": 1,
+   "from": "0x3CD8",
+   "to": "0x3CD8",
+   "why": "The idle read at 0x93D0, as at 0x3888."
+  }
+ ],
  "results": [
   {
    "check": "the sprite layer against the figures the XOR shows at every mover call and room clear",
@@ -148,7 +192,7 @@
   }
  ],
  "built_from": {
-  "sources": "51c77d52c7dca197",
+  "sources": "90917855ea7682cd",
   "outputs": {
    "sprites": "ef9f4de0adac8360b2d918bb778800cd"
   }

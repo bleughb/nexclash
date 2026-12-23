@@ -48,7 +48,7 @@ HOLD = {S('local.hero.swimret1'): 0, S('local.hero.fightret'): 0, S('local.perso
 LINES, INT_LINE = 312, 248      # not-address: video lines a frame; the line of the interrupt (0 = the first of the picture)
 # Game code that writes screen pixels without XOR, or reads them (pc -> the register pair with the address): none of it may
 # meet a figure whose move is not finished yet.
-OVERWRITERS = {S(k): 6 for k in ('local.tile.store', 'local.cell.wipe', 'local.mask.store', 'local.noise.read')}
+OVERWRITERS = {S(k): 6 for k in ('local.tile.store', 'local.cell.wipe', 'local.mask.store', 'local.idle.read')}
 GRAVE = S('local.grave')         # the one graphic drawn at the hero's place that is not the hero
 DEAD = 96                       # not-address: stack bytes below SP the hooks use (calls and pushes)
 # patched site: (hook symbol, length, kind)

@@ -172,11 +172,11 @@
    "note": "AND (HL): an 8 x 8 tile's mask over the screen. Not patched: the verify watches it (games/sir_fred.md, One switch a figure)"
   },
   {
-   "name": "local.noise.read",
+   "name": "local.idle.read",
    "addr": "0x93D0",
    "bytes": "4e44c9c5",
    "mask": "ffffffff",
-   "note": "LD C,(HL): the sound effect takes bytes from memory, the screen too. Not patched: the verify watches it (games/sir_fred.md, One switch a figure)"
+   "note": "LD C,(HL) / LD B,H / RET wherever HL points, ROM and screen too: BC is never used (the recording replayed with C complemented after every read: the same RAM but for a pushed copy of BC). Not patched: the verify watches it (games/sir_fred.md, One switch a figure)"
   },
   {
    "name": "local.hero.swimdraw",
