@@ -1,0 +1,162 @@
+# Pang (128K, single-screen balloon shooter: a player with a harpoon, bouncing balls)
+
+Techniques: `patch.scratch-redirect`, `patch.display-atomic-switch`, `patch.preserve-r`, `patch.restore-speed`
+
+## Next session
+Stage: B2 done or running: see the Stage log. Next: a board test (B3).
+
+## Snapshot and start (0b)
+128K; PC 25212 (0x627C); IM 2, DI, I = 0x80; up to 1022 bytes below the interrupted SP; border 0. Plain: pang.nex: tail at 0x5C20 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (38 bytes the game reads there, first 0x5B66); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
+- Recording proof: 196/377 chunks of Pang (1990)(Ocean)(128K)[a].tap in the recording's start RAM (52%; needs 162): proved, the recording holds the file to process
+- File to process: Pang (1990)(Ocean)(128K)[a].tap: the listed .tzx has a coded loader, only 40/388 of its raw blocks are in the recording (loaded on a 128 in the toolkit it holds 55/81, the same game), while this tape of the same release proves 196/377; no trainer tag
+- Snapshot code: 12 differing code bytes are run-time writes (0x1018A ...; the check found the game writes or moves them itself), not a patch; keep
+
+## Suitability and coverage (stage 0)
+Moving figures: yes (the player, the balls, monsters over a painted backdrop). GATE: CHECK - 1 CALL site unreached (rectangle filler). Clash: none (one attribute per level): the gain is figure colour and a solid figure over the backdrop.
+- Open call 24121 -> 29367 (0x5E39 -> 0x72B7): none. the survey reads rectangle filler from a code signature (read the code), machine search: 976705 frames explored from 5 start(s) (the snapshot; pang.rzx frame 13499; pang.rzx frame 14699; pang.rzx frame 14974; pang.rzx frame 14999); nearest code run: 25 bytes away at 24146 (0x5E52); prompts answered: 189. Disposition: entry: the hook stands on the entry of the rectangle filler itself (0x72B7 `LD HL,0x4000` becomes `CALL e_off`), so this caller, the page after the last stage, is covered like the other two (0x5D9E, 0x5DAD)
+- Decision: suitable
+
+## Observations (basis; scope: this recording)
+- observed: banks 1, 3, 4 and others share addresses at 0xC000+ (495 addresses ran different code by bank); the draw data and level code are banked.
+- observed: keys: Kempston left, right, up, down, fire (recording); the snapshot waits at STOP TAPE AND PRESS FIRE and Kempston fire starts level 5-13 (tested in the simulator, fire held at frames 45-60).
+
+## Patch plan (STANDARD 4-5)
+- First questions: clash: by two colours, not by cells: a stage's whole picture has one ink and one paper, and the figures are drawn in them. Telling the figures from the picture is the gain. BASIC: no. Edition: 128K, the [a] tape. In play: yes. Relative: none known.
+- Seen: the whole recording, 36,352 frames: stages 13 to 24 of 51, five places, one player; two players and random keys from nine of its states: 1,234 passes. Hit, game over and time over forced.
+- Structure (read at A1): in play the whole game is one interrupt handler, 0x5E95 to 0x5ECC, behind JP 0x5E6A. A pass: 0x6826 shows the finished screen (page 5 or 7) right after the interrupt, 0x73D1 draws the stage's picture into the other one (compiled code at 0x8CCE, 144 lines of 30 bytes), then the figures: items 0x6512, balls 0x83F8, ropes 0x6B2A, shots 0x665A, players 0x6843.
+- Pace of the original: every pass of the recording takes 2 frames; it is 1.24 to 1.77 frames long with memory waits.
+- Routine 0x8463: figure plotter. Evidence: 0x8543 LD (BC),A
+- Routine 0x8B52: figure plotter. Evidence: 0x8B5E LD (BC),A
+- Routine 0x73D1: screen copier. Evidence: 0x8CCF LD (HL),$00
+- Routine 0x6A0D: attribute writer. Evidence: 0x6A10 LD (HL),C
+- Who is who: balls: 24 records of 8 bytes at 0x8338 (bit 7 in use, low 2 bits size), 12 at once at most; players 0x5DE8, 0x5DFE; items: four of 4 bytes at 0x6502; shots: eight of 6 bytes at 0x662A; ropes: four of 10 bytes at 0x6B02; the aeroplane (0x6FE0), (0x6FE1).
+- Pictures: a byte of mask (AND) and a byte of ink (OR) in turn: balls 0x7EF3, 0x7C23, 0x7663, 0xED40, each eight times for the eight places in a cell; players 32 of 144 bytes from 0xDB40 (the last 16 are the first 16 moved by 4 pixels); items 0xFC00 to 0xFD80 (list 0xFBE0); tags 0x68EB, 0x691B, 0x694B, 0x697B; plane 0xFBFC in page 1, moved by two pixels three times. Moved and mirrored ones share their patterns.
+- The rope is no figure plotter: 0x6B7F writes its pixels into the operands of the compiled picture (0x6CEF to 0x6D2E) and keeps the old ones; 0x6D38 puts them back. It is seen one pass later than the other figures.
+- Chosen: patch.scratch-redirect (render.target.back_buffer true: 0x683F LD ($73D6),HL; plot.call_target_redirectable true: 0x8507, 0x6618, 0x66FA, 0x68DF LD HL,($73D6) are the only four places where a figure gets its line table; screen.gameplay_reads_figure_pixels false: the trial below; mem.hook_page_slot_free settled: only the line table of constants is needed, in the ROM copy); patch.display-atomic-switch (hook.updates_visible_image true: 0x683D OUT (C),A shows the finished picture and the sprites change in the same border). Rejected: patch.pace-limiter (the game waits for the interrupt itself: 0x5ECB EI, 0x5E6A JP $5E6A); patch.xor-shadow and patch.xor-overlay-keep-ula (mask and ink, 0x853B AND E, no XOR); patch.attribute-shadow (no figure writes a colour: 0x6A10 LD (HL),C colours blocks only); optimise.pattern-cache (all figures need under 80 patterns); patch.pixel-ownership (the ink would stay in the scenery's colour).
+- Design, patch 1 (no hook): the operand of the four LD HL,(0x73D6) becomes the address of a word that points to a table of 256 equal addresses in the ROM copy: every figure is drawn in full, in its own time, into the ROM, where nothing is written. No register, flag or R differs.
+- Design, patch 2 (no hook): 0x6CEF, 0x6CF8, 0x6D01, 0x6D0A, 0x6D13, 0x6D1C, 0x6D25, 0x6D2E LD (HL),A become CP (HL) (both 7 T, the flags are not used): the rope stays out of the picture; what is put back later is what is there. Patch 3: 0xC742, 0xC74A, 0xC752 in page 1 the same way: the plane.
+- Design, hook 1 (0x683F, 22 D6 73, just after the OUT that shows the finished screen): do the store, then show the sprites noted in the pass that drew this screen, then note the four ropes (0x6B02, 0x6B0C, 0x6B16, 0x6B20) and use that note at the next show. Shots are read here from 0x662A (nothing changes them between their drawing and here). SP is the game's own stack. All callers: 0x5E99, 0x6340, 0x7248.
+- Design, hook 2 (the four words at 0x8449, 0x8451, 0x8459, 0x8461, where 0x8523 JP (HL) goes): note size, line (0x850B) and pixel column (0x8513) of a ball, go on to 0x8528, 0x85A2, 0x8627 or 0x86D0. Here SP points into the picture: no CALL, no PUSH; free are A, BC, DE, HL and IY; IX, HL' stay. A ball that blinks (0x84D5) does not come here, so it has no sprite in that pass: right by itself.
+- Design, hook 3 (0x68E8 and 0x6627, both JP 0x8B52, become JP to one stub): note picture (SP), column (0x8B55) and line (E'); picture below 0x8000: a tag, 0xFC00 up: an item, else a player. B, HL', SP stay. A player that blinks after a hit is not drawn (0x6890) and has no sprite then.
+- Rope from its record: byte 0 low 6 bits less 1 = cells drawn, address at +4 less 0x5F00 = line cell * 32 + column of the top cell, 8 pixels right and down of the window's corner less one cell; one picture of 8 x 8 again and again.
+- Proved by drawing them (A1): clean view plus figures is the original's window in 15,292 of 15,297 pictures of the recording; the other five are the first change of a stage, where the notes are forgotten (0x5E52).
+- Which display lines: 0x683D runs 260 T after the interrupt, 63 lines above the picture, in every pass; sprites set there at 28 MHz are ready before the first line, as in the original no step is torn. The one other place is 0x6340 (start of a stage), wherever the beam stands, once, where the original changes its screen too.
+- Pace: figures drawn into the ROM have no memory waits: a pass is up to 2,100 T shorter; the hooks take 2,000 to 3,300 T at the flip and 333 T a player, tag or item, and win 354 T back a ball. A pass stays between 1.2 and 1.8 frames, so it still ends in the second frame: 1.00. Two players with twelve balls and more may reach a third frame in the original; the build must keep its pass within 1,000 T of it.
+- Sprite memory: 4-bit patterns: 65 of 128 as built; 63 are left for own copies (below). Most sprites: 12 balls, 2 players with tags, 4 ropes of 9, 4 items, 8 shots: under 90 of 128.
+- Hook memory: stubs and the table of equal addresses in the ROM copy (constants only; its character set at 0x3D00 is used by the game's texts, 0x7185 ADD A,0x3C, and must be there), the hook page at slot 0 while a hook runs. Nothing in the game's RAM. Page 6 was never touched and is blank in 36,352 frames, page 0 likewise, but the build does not need them. No variables in 0x2000-0x3FFF of the ROM copy.
+- Reads its own picture: no: the recording run twice, with and without figures: all 128 KB equal at the end but the patched bytes.
+- Bytes the build changes in the game: the operands, words and calls named in patches 1 to 3 and hooks 1 to 11; the scenery screens hold no figures (read by nobody).
+- Memory the build uses: in the game's own RAM only the start-up tail 0x5C20-0x5C9F: scanned over the whole recording (36,352 frames): never run, never read, never written. Hooks, line table: ROM copy 0x2800-0x3AFF (the game runs no ROM code and reads only the character set, 0x3D00-0x3ECF); variables, notes, stack: Next page 21; patterns: Next pages 40 and 41.
+- LD A,R: 0x5EC6 (kept at 0x5E14, used at 0xC098 for a bonus), 0x89FD (which item falls), 0xC957: R must be as in the original at the end of every hook.
+- Default 1: met: balls, players, tags, items, shots, ropes and the plane are sprites, solid; 0x8463 has one caller (0x8434), 0x8B52 is reached from 0x68E8 and 0x6627 only.
+- Default 2: met: picture, blocks, ladders, frame, panel, texts, map stay on the ULA.
+- Default 3: met: ropes, items, balls, shots, players, tags, from back to front, in the order of the records. Blocks and ladders are never in front of a figure.
+- Default 4: met: one fixed colour a kind from a table: player 1 dark white, player 2 bright cyan (the tags the same as their players), balls bright white with a black body (the game's own white; bright yellow and bright magenta are never on its screen, so they are options), ropes and shots bright white, items bright green, plane bright white. No screen cell is read. Provisional.
+- Default 5: met: figures stay as long as the original shows them, see Hide and Event.
+- Hide 0x7293: the original keeps its figures +0 frames (recording): this is the jump after the wipe's eighth step (0x7296 follows it): the picture has been wiped by then. The wipe before it (0x7257-0x7295) takes eight steps, about 32 frames, 4 a step: step n clears the pixel columns 0 to n-1 of every cell, figures with it.
+- Hide 0x72B7: the original keeps its figures +1 frames (forced game over): the whole screen is cleared from the top.
+- Hook 4 (0x724B, CD 9A 72, does 0x729A too): the wipe begins: every figure on show gets patterns of its own (63 of the 128 are free; equal ones are sent once; all are loaded again by hook 10). Hook 5 (corrected at B1: 0x7293, C2 59 72, by JP: SP stands in the line table 0x67FA here): after step n it clears in them the columns that lie on screen columns 0 to n-1 of a cell; after the last step it takes the sprites off. The design's places 0x728B and 0x7296 do not work: 0x7253 writes the operand of 0x7296. Hook 7 (0x72B7, 21 00 40): sprites off.
+- Beam 0x683F: sprites change 63 lines above the picture and are ready 15 to 18 lines after the interrupt; at 0x7293 and 0x72B7 wherever the beam stands, as the original's own wipe.
+- Texts over the window: "GET READY" (0x636D, row 8 from column 12, blinks with blanks), "TIME OVER" and "GAME OVER" (0x63D4, 0x63DD and after 0x63F7, row 8): the letters' cells cover the figures in the original. Hook 8 (corrected at B1: the five CALLs 0x636D, 0x63D4, 0x63DD, 0x6406, 0x640F, not 0x7179, which runs once a character for every text): when sprites are on show and the text goes to the screen on show, cut the text's cells out of the figures there (own patterns); play that goes on shows them whole again; the flip just before the wipe (0x7248) keeps the cut, for the text stands on both screens.
+- Cells that hide a figure: none: ink and paper differ in every cell of the window in the recording.
+- Hook 10 (0x5E52, CD 6D 5E): a new stage: load all patterns, forget all notes. The first stage's set-up lies before the start file: the start-up loads the patterns too.
+- Hook 9 (corrected at B1: 0xC727 in page 1, FD 22 B6 C6, by JP; the operand of 0xC758 is written at 0xC6EF): the plane at (0x6FE0) and 0xFE, (0x6FE1), 8 pixels right and down. It flies over the frame's right side: the sprites' window is the whole screen for it, and the game's window again from the next stage's start.
+- Hook 11 (new at B1: 0x8434, CD 63 84): the ball plotter's own sums run at 28 MHz, its drawing at the game's speed: 354 T a ball back, which pays for the hooks. With two players and ten balls the original's pass reaches 142,172 T with memory waits (two frames are 141,816), so the hooks must not lengthen it.
+- Figure colours: game: none: no figure has a colour of its own; a block that breaks is scenery (0x6C26)
+- Attribute squares: none left
+- See-through effect: no: mask and ink (0x853B AND E, 0x853C OR D): the balls are solid discs in the scenery's paper with a rim in its ink; the default (solid) stands
+- Player colour: dark white
+- Player colour, look at it: with its black ring dark white is seen on all three kinds of stage, also on the white ground; bright yellow is stronger (run/design/choice.png).
+- Ball colour, look at it: bright white lines on a black body with a black ring, a colour the original shows; NXC options `Balls yellow` (bright yellow lines, black body) and `Balls magenta` (magenta body, white rim and shine). Pictures of all three on three kinds of stage: run/design/final_choice.png.
+- Player figure: frame 3701, 104,129-118,151: record 0x5DE8, moved by the Kempston stick of the recording; the box is the ink of its picture 0xEB00 at the place the plotter gets
+- Figure outline: mask: the pictures bring their own ring of paper; of it stay the pixels above, below, left and right of the ink, 1 pixel, black, one colour for all; ring pixels that touch the ink only at a corner are left out. NXC option `No figure outlines`, off
+- Holes: the game's own mask: gaps between the legs stay open
+- Figure mask: ball_2 frame 0 0,0-14,12 body: a ball partly behind two others: they cut its rim open at the top, so its inside reaches the outside; the game's own mask (first byte of each pair at 0x7C23) clears every pixel of it
+- Items: gun, double rope, clock, bombs and food are sprites
+- Paint names from the start: RECOLOUR (player_1, player_2, ball_1, ball_2, ball_3, ball_4, rope, shot, item, plane), COLOURS, colour_identity, scenery_map (compiled lines at 0x8CCE, block map 0x5F00)
+- Controls: a player joins with his own fire: 0 or 5 (the two Sinclair sticks), SPACE (keys), Kempston fire (0x6304 to 0x6328); the game's own Kempston is kept. H pauses.
+- Rooms: stages 13 to 24 of 51 seen (byte 0x6FDB); the others use the same picture code and the same plotters; not forced, because a stage's picture is loaded from tape in parts ("REWIND TO START OF SIDE TWO").
+- Clean scenery: possible: the compiled picture is drawn whole in every pass: the ULA holds the scenery alone
+- Smooth redesign: none: one still picture a stage
+- Blitter evaluation: CPU: a flip writes 5 bytes a sprite (at most 40 sprites in the recording: 200 bytes) in 2,000 to 4,000 T; patterns go to the sprite memory only at a stage's start (16 KB, 44,456 T, no figure on show) and while a text or the wipe cuts figures (128 bytes a pattern, masked byte by byte, at most 5,128 T a step of the wipe, which takes about 280,000 T): below the crossover, nothing to hand to the blitter
+- Draws 0x853D-0x8543: balls of size 0: sprite.
+- Draws 0x85B8-0x85C4: balls of size 1: sprite.
+- Draws 0x863D-0x864F: balls of size 2: sprite.
+- Draws 0x86E6-0x8704: balls of size 3: sprite.
+- Draws 0x8B5E-0x8B6A: players, tags, items: sprite.
+- Draws 0x670A-0x6722: shots: sprite.
+- Draws 0xC742-0xC752: plane: sprite.
+- Draws 0xC6C7-0xC6CF: map behind the plane put back, erases; writes what is there already.
+- Draws 0xC675: map copied to the screen, stays.
+- Draws 0x8CCF-0xBFFB: the stage's picture with its blocks and ladders, stays.
+- Draws 0x6A10: colours of the blocks, stays.
+- Draws 0x6C26, 0x6C69: colours of a block that breaks, stays.
+- Draws 0x67AE-0x67F4, 0x6EB7-0x6EC8, 0x716C: frame, digits, lives, stay.
+- Draws 0x7189-0x71A5: texts, stays; in row 8 they cut the figures.
+- Draws 0x7279: wipe of the window, stays; the sprites follow.
+- Draws 0x72AB-0x72C7: colours of the window, whole screen cleared, stays.
+- Draws 0xC0AD-0xC0AF, 0xC8EB-0xC91C: panel's name of the place, portrait of the bonus page, stays; no figures then.
+- Draws 0xC96E-0xC98B, 0xCBE9, 0xCC0C-0xCC1C, 0xCD9B: title page with the talking girl, stays; no figures then.
+- Rewritten in the drawing code: 0x850B, 0x8513, 0x8525, 0x8534, 0x8598, 0x8B55, 0x8B6F, 0x73D6, 0x6725, 0x6CA8, 0x6CBD, 0x7278, 0x7291, 0x7297, 0xC759; 0x8CCE on: the compiled picture.
+- Event first start: "GET READY" over the first picture with all its figures; figures stay, cut by the text.
+- Event menu: figures none.
+- Event room change: as level end.
+- Event lost life: the hit player flies off (pictures 0xE320, 0xE3B0) in normal passes, then the wipe; figures go at 0x7296 (forced).
+- Event game over: text over the picture for 100 waits, figures stay, cut by the text; then 0x72B7 (forced).
+- Event second game: as the first start.
+- Event pause: 0x6FE2 waits in 0x7037 with the music on, figures stay (forced).
+- Event box: none.
+- Event pick-up: the record at 0x6502 loses bit 7; the sprite is gone with the next pass.
+- Event level end: the last ball is gone, the wipe takes player and rope, figures go at 0x7296; bonus page or map.
+- Event ending: not reached (0x5DE2 CALL 0x5E39 after stage 51: whole screen cleared at 0x72B7, a page of its own).
+- Not understood: none. Not reached: stages 1 to 12 and 25 to 51, the ending, a second player's harpoon hits in a recording.
+- Design asks: effects, outlines, colour differs, colour none, items
+- Pace start: 45-60:K:FIRE
+- Pace keys: K:LEFT, K:RIGHT, K:UP, K:DOWN, K:FIRE
+- Pace pass: 0x6826
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look moment 1: build 0ac348b7: same place and clock (1:38); the crowd of balls top left, each white-rimmed and black inside, the later ones in front as in the original, clearly told from the white cloud behind them; player dark white with black lines on the white ground; nothing left behind.
+- Look moment 2: build 0ac348b7: same place (1:28); seven balls top right and in the clouds, whole, in front of the green ladder beam; three overlap: the front ones cut the one behind, its black inside is his body; player the same.
+- Look moment 3: build 0ac348b7: same place (1:18); three small balls on the hatched rock, plain to see; the overlapping pair at the right edge whole, the frame not touched.
+- Look moment 4: build 0ac348b7: same place (1:08); the hit player lies across the green beam in his one dark white where the original turns green and white; two balls on the ground, two in the white cloud: rims and black insides show; no square round any figure.
+- Speed revisit: 2026-12-23, pace 0.9986 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: frame 661 (build frame 660): the notes call a gap of ball_2 body, the build leaves one of that size and place open (at (231, 39)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 75, (66, 14): look there); f not judged: 3 figure(s) only crossed cells whose ink is their colour (first at frame 134 (88, 136)): one read from the cell would look the same; h not judged: the gaps of 6 of 19 figure(s), never told from the scenery in the sprite's place and pose (first frame 361 (build frame 360) at (84, 137)); 3 figure(s) with a closed plain region, body or hole? Look (frame 661 (build frame 660): the figure at (236, 36), 2,2-8,9 in it: `- Figure mask: NAME frame all 2,2-8,9 hole|body: <evidence>` settles it); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
+
+## Build (B1)
+- Engine `pang`: hooks in the ROM copy, one page for variables at slot 0 while a hook runs (the game's OUTs to 0x7FFD put slots 0 and 1 back each pass, so nothing can live there).
+- Whole recording, 36,352 frames: 16,240 pictures (flips, texts, steps of the wipe, the aeroplane), 101,758 figures, 18,922,117 figure pixels: no difference; registers with R and all memory equal at every hook, inside the ball plotter too (58,894 calls: a ball that is hit takes its item from R at 0x89FD). Only the aeroplane's last column at the right edge, which the original shows at the left edge a row lower for two passes, is gone.
+- Forced from three states of the recording: lost life, game over, time over, pause, two players, random keys: every picture equal; the aeroplane at 142 places, a clear with 128 sprites on, a stage's start with the pattern memory spoilt; 14 broken builds caught.
+- Time: a flip +2,000 to +4,000 T, a player, tag or item +333, a ball -354 (its sums at 28 MHz), a step of the wipe +3,000 of about 280,000. A pass is one of two frames before and after. Two players and ten balls, with memory waits: original 142,172 T, build about the same (two frames: 141,816).
+- Sprites are ready 37 lines after the interrupt at the latest (figures' first line: 71).
+- Black boxes round shots and items are gone: 657,329 pixels over the recording show the scenery now.
+- NXC options: `No figure outlines`, `Balls yellow`, `Balls magenta` (white rim and shine).
+
+## Lessons
+- [kb lesson.check-patch-sites-for-self-modification] failed: two planned hooks stood on LD SP,nn whose operand the game writes itself (0x7296, 0xC758): the JP's address would have been overwritten; moved to the JP NZ before each
+- [local: a ball that is hit takes its item from R inside the plotter] failed: R was right after the hooked call and wrong inside it; seen only when every call was checked, not one in fifty
+- [local: this game's pass nearly fills its two frames] worked: the game's own sums, not its drawing, at 28 MHz pay for the hooks; measured with memory waits, two players and ten balls
+- [local: verifying a 128K game with paging] worked: replay with the data patches only in the fast simulator, and at each hook both codes from one state in the slow one
+- [local: applies to this release folder only] worked: the listed tape has a coded loader that the raw block proof cannot read; another tape of the same release in the folder proves the recording.
+- [local: the rope was looked for among the plotters] failed: it is written into the operands of the compiled picture; found by drawing all other figures over the clean view and looking at what was left. Cost: ten minutes. Sign: a figure that no plotter call explains.
+
+## Friction
+- reuse: [none: nothing to reuse from this stage yet]
+- retries: [none: no counted attempt was lost]
+- environment: [none: no environment trouble in this stage]
+- hand-rolled: [none: nothing was done by hand beyond reading code]
+- scratch: [none: no scratch script was kept]
+
+## Technique use
+- patch.scratch-redirect: helped
+- patch.display-atomic-switch: helped
+
+## Lesson use
+- [none: no shared lesson read beyond the survey's list]
+
+## Stage log
+- 2026-12-23 stage 0 (intake: survey, gate, notes).
+- 2026-12-23 stage A1 (design: plotters write into the ROM, sprites shown at the screen flip, ropes kept out of the compiled picture).
+- 2026-12-23 stage B1 (hooks, engine, whole recording without a difference).
+- 2026-12-24 stage B2 (verifier, forced scenes, record, balls bright white).
+- 2026-12-24 stage B2 (verifier, forced scenes, look, B2 passed): survey skipped: survey done at stage 0, kept in the run folder.
