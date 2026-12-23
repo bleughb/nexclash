@@ -2219,6 +2219,34 @@
     }
    ]
   },
+  "1acff194a20e83c8fae4432dacf57743": {
+   "game": "Contact Sam Cruise (48K)",
+   "doc": "contact_sam_cruise.md",
+   "nex": {
+    "plain": "1a4ef64156c50fd4ac18691f8884288f",
+    "sprites": "519b076b3a55c30aaaa2c94ced15edc6",
+    "nooutline": "25a65cdb427901622e663e8ae94bf937"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "contact_sam_cruise",
+     "game": "Contact Sam Cruise (48K)",
+     "doc": "contact_sam_cruise.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1a4ef64156c50fd4ac18691f8884288f",
+      "sprites": "519b076b3a55c30aaaa2c94ced15edc6",
+      "nooutline": "25a65cdb427901622e663e8ae94bf937"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "be8173da315689ba0aa6e9e1643a0f23": {
    "game": "Cookie",
    "doc": "cookie.md",
