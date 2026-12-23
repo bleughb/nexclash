@@ -34,7 +34,8 @@ RET = 0xC9                                      # not-address: an instruction
 ENDS = {S('local.scroll.%s.end' % n): n for n in ('left', 'right', 'up', 'down')}
 VIEW, CLOTHES, SCRATCH, OBJECTS, TILES, KEPT = (S(n) for n in ('local.view', 'local.clothes.worn', 'local.scratch', 'figure.table',
                                                               'local.tiles', 'local.kept.row'))
-TAIL, MAX_TAIL = S('start.tail'), 128           # not-address: the tail's length
+TAIL, FLOOR = S('start.tail'), S('local.stack.floor')   # between them the start-up tail, later the long hooks' stack
+MAX_TAIL = 96                                   # not-address: the tail's length
 PG, ROMPG, SHPG, DIRPG, L2PG, ARTPG = 24, 25, 26, 27, 32, 38      # not-address: Next pages
 ORG = 0x2000                                    # not-address: slot 1, where page PG stands
 SLOT3 = 0x6000                                  # not-address: where a borrowed page is mapped
@@ -70,7 +71,7 @@ SITES = {BGF: ('local.bg.front', 0, 'CALL', 'h_bg'), BGP: ('local.bg.plain', 0, 
 for _a, _n in STEPS.items():
     SITES[_a] = ('local.scroll.%s.top' % _n, 0, 'JP', 'h_s%s' % _n[0])
 for _a, _n in ENDS.items():
-    SITES[_a] = ('local.scroll.%s.end' % _n, 0, 'JP', 'h_s%sc' % _n[0])
+    SITES[_a] = ('local.scroll.%s.end' % _n, 0, 'CALL', 'h_s%sc' % _n[0])
 OPCODE = {'JP': 0xC3, 'CALL': 0xCD}
 COLOURS = 'docs/profiles/%s_colours.json' % GAME
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
@@ -311,7 +312,7 @@ class Patch:
         page = bytearray(self.rom)
         page[:len(self.code)] = self.code
         at = self.syms['vtab']
-        changes = hooklib.vread_changes(self.sites, extra={TAIL + k: peek(TAIL + k) for k in range(MAX_TAIL)})
+        changes = hooklib.vread_changes(self.sites, extra={a: peek(a) for a in range(TAIL, FLOOR)})
         table, blob, _r = hooklib.vread_build(changes, at)
         if at + len(table) + len(blob) > self.syms['code_end']:
             raise ValueError('the list of patched places needs %d bytes' % (len(table) + len(blob)))
@@ -605,7 +606,8 @@ def state_diff(o, oR, t, tR, sites, irq=False, skip=()):
     in between, its system variables): the original (o) against the build (t)."""
     bad = ['register %d: original %02X, build %02X' % (i, oR[i], tR[i]) for i in CMP if oR[i] != tR[i]]
     sp, pos = oR[RSP], hwaddr.ATTR
-    out = [(a, a + 3) for a, _o, _n in sites] + [(sp - DEAD, sp)] + list(skip)
+    out = [(a, a + 3) for a, _o, _n in sites] + [(TAIL, FLOOR), (sp - DEAD, sp)] + list(skip)      # the hooks' own stack: the
+    # game never reads it, and the random reader gets the original's bytes there (reader())
     if irq:
         out.append((hwaddr.SYSVARS, hwaddr.SYSVARS + 0xB6))     # not-address: the size of the system variables
     for a, b in sorted(out) + [(0x10000, 0x10000)]:             # not-address: the end of memory
@@ -631,7 +633,7 @@ def span_end(pc, m, R):
     if pc in HOPS and m[HOPS[pc]] == RET:
         return ('hop up' if pc == UP else 'hop down'), word(sp), sp + 2
     if pc in STEPS:                                             # to the RET after its loops; up and down the count is pushed by now
-        return 'scroll', S('local.scroll.%s.end' % STEPS[pc]) + 8, sp + (2 if pc in HOPS else 0)
+        return 'scroll', S('local.scroll.%s.end' % STEPS[pc]) + 11, sp + (2 if pc in HOPS else 0)
     if pc == BLUE:
         return 'blue screen', BLUE + 10, sp
     if pc == SHOT - 5:
@@ -833,7 +835,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
 
 
 # ---- unit tests --------------------------------------------------------------------------------------------------------
-STOPAT = 0x5CF0                                 # not-address: a return address of a unit case (never run)
+STOPAT = 0x5B80                                 # not-address: a return address of a unit case (never run)
 
 
 def pair(patch, m, regs, speed, truth, tilesof=None):
@@ -968,10 +970,10 @@ def reader(patch, m, regs, result, few, rnd):
     ring turned."""
     import numpy as np
     spots = {a + k for a, _o, _n in patch.sites for k in range(-1, 4)}
-    spots |= {TAIL - 1, TAIL, TAIL + 50, TAIL + MAX_TAIL - 1, TAIL + MAX_TAIL, ORG - 1, ORG, 0x3CFF, 0x3D00, 0x3FFF}      # not-address: edges
+    spots |= {TAIL - 1, TAIL, TAIL + 50, FLOOR - 90, FLOOR - 20, FLOOR - 1, ORG - 1, ORG, 0x3CFF, 0x3D00, 0x3FFF}      # not-address: edges
     spots |= {patch.syms[k] for k in ('h_bg', 'v_flags', 'v_ox', 'vtab')} | {scraddr(x, y) for x in (0, 31) for y in (0, 159, 160, 191)}
     spots |= {rnd.randrange(0x10000) for _i in range(60 if few else 600)} | {rnd.randrange(hwaddr.SCREEN, hwaddr.ATTR) for _i in range(200)}
-    spots = [a for a in spots if not 0x5CE0 <= a < 0x5D60]      # not-address: the stack at work
+    spots = [a for a in spots if not FLOOR <= a < 0x5D60]       # not-address: the stack at work
     truth = Truth(m, patch.outline)
     o, t = pair(patch, m, regs, 0, truth)
     s = t.syms

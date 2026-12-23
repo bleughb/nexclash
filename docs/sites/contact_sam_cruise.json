@@ -90,10 +90,10 @@
   },
   {
    "name": "local.scroll.left.end",
-   "addr": "0xE839",
-   "bytes": "e125f235e8c110d8c9",
-   "mask": "ffffffffffffffffff",
-   "note": "after a cell of the new column: POP HL / DEC H / JP P to the next; patched: JP to the hook"
+   "addr": "0xE836",
+   "bytes": "cd0ce7e125f235e8",
+   "mask": "ffffffffffffffff",
+   "note": "a cell of the new column: CALL the composer; patched: CALL to the hook"
   },
   {
    "name": "local.scroll.right.top",
@@ -111,10 +111,10 @@
   },
   {
    "name": "local.scroll.right.end",
-   "addr": "0xE870",
-   "bytes": "e125f26ce8c110d8c9",
-   "mask": "ffffffffffffffffff",
-   "note": "after a cell of the new column or row: POP HL / DEC / JP P; patched: JP to the hook"
+   "addr": "0xE86D",
+   "bytes": "cd0ce7e125f26ce8",
+   "mask": "ffffffffffffffff",
+   "note": "a cell of the new column or row: CALL the composer; patched: CALL to the hook"
   },
   {
    "name": "local.scroll.up.top",
@@ -132,10 +132,10 @@
   },
   {
    "name": "local.scroll.up.end",
-   "addr": "0xE8AB",
-   "bytes": "e12df2a7e8c110d4c9",
-   "mask": "ffffffffffffffffff",
-   "note": "after a cell of the new column or row: POP HL / DEC / JP P; patched: JP to the hook"
+   "addr": "0xE8A8",
+   "bytes": "cd0ce7e12df2a7e8",
+   "mask": "ffffffffffffffff",
+   "note": "a cell of the new column or row: CALL the composer; patched: CALL to the hook"
   },
   {
    "name": "local.scroll.down.top",
@@ -153,10 +153,10 @@
   },
   {
    "name": "local.scroll.down.end",
-   "addr": "0xE8E7",
-   "bytes": "e12df2e3e8c110d3c9",
-   "mask": "ffffffffffffffffff",
-   "note": "after a cell of the new column or row: POP HL / DEC / JP P; patched: JP to the hook"
+   "addr": "0xE8E4",
+   "bytes": "cd0ce7e12df2e3e8",
+   "mask": "ffffffffffffffff",
+   "note": "a cell of the new column or row: CALL the composer; patched: CALL to the hook"
   },
   {
    "name": "local.blue",
@@ -260,7 +260,13 @@
    "name": "start.tail",
    "kind": "value",
    "value": "0x5C7B",
-   "note": "128 bytes no instruction of the game reads or writes; the random reader is answered"
+   "note": "from here to local.stack.floor no instruction of the game reads or writes: the start-up tail, then the long hooks' stack; the random reader is answered"
+  },
+  {
+   "name": "local.stack.floor",
+   "kind": "value",
+   "value": "0x5D34",
+   "note": "the lowest byte the game's own stack reaches, interrupts included"
   }
  ]
 }

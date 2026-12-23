@@ -17,7 +17,8 @@
 ;            behind this page, the patched places)
 ; Layer 2 and the copy of the screen are rings of 32 x 24 cells: v_ox / v_oy is the ring cell at the window's top left.
 ; The page stays at slot 1 (RAM: its variables may be written); 0x3D00-0x3FFF of it is the ROM's (the game's letters).
-; Interrupts stay on: the ROM's handler uses slots 0 and 2 only; slot 3 is borrowed inside a hook and put back.
+; Interrupts stay on: the ROM's handler uses slots 0 and 2 (and slot 1, where DivMMC serves it: no stack here); slot 3 is
+; borrowed inside a hook and put back.
 ; The hooks run at 28 MHz and wait out the rest of the original's time; the caller's speed is put back. R is not
 ; kept: the game never reads it (the survey's exec.game_reads_r, over the whole recording).
 
@@ -65,8 +66,8 @@ v_b:    db 0
 v_dir:  db 0
 v_cont: db 0                    ; the machine slows video memory down: 0 not known, 1 no, 2 yes
 regs:   ds 20,0                 ; the start-up tail's register block
-        ds 126,0
-stk:
+stk     EQU SITE_LOCAL_STACK_FLOOR      ; the long hooks' stack, below the game's own (never in this page: slot 1 is not there
+                                        ; while the interrupt runs through DivMMC's ROM)
         ASSERT low v_clean < 0xF9
         ASSERT high v_stage == high (v_stage + 63)
 
@@ -626,25 +627,29 @@ step:   ld (v_dir),a
         ld hl,SITE_LOCAL_SCROLL_DOWN_VIEW
 .go:    jp (hl)
 
-; POP HL / DEC H (L) / JP P to the next cell of the new column or row -> JP h_slc ..: after the last one the rest of the
-; step's time
+; a cell of the new column or row: CALL local.cell.entry -> CALL h_slc ..: the last one (row or column 0) comes back through
+; the hook, for the rest of the step's time; the game's own return address is put back in its place on the stack
         MACRO STEPEND site,count
-        pop hl
-        dec count
-        jp p,site - 4           ; not-address: the game's own loop
-        ld (v_sp),sp
+        ld a,count
+        or a
+        jp nz,SITE_LOCAL_CELL_ENTRY
+        pop de
+        ld de,.last
+        push de
+        jp SITE_LOCAL_CELL_ENTRY
+.last:  ld (v_sp),sp
         ld sp,stk
         push af
         push bc
         push de
-        push hl
         call stepwait
-        pop hl
         pop de
         pop bc
         pop af
         ld sp,(v_sp)
-        jp site + 5             ; not-address: past the JP P
+        ld hl,site + 3          ; not-address: after the CALL, where HL is popped
+        push hl
+        ret
         ENDM
 h_slc:  STEPEND SITE_LOCAL_SCROLL_LEFT_END,h
 h_src:  STEPEND SITE_LOCAL_SCROLL_RIGHT_END,h
@@ -1065,7 +1070,7 @@ bl_n:   inc c
         INCLUDE "lib/hlib_pace.asm"
 HLIB_VREAD_TAB EQU vtab
         INCLUDE "lib/hlib_vread.asm"
-vtab:   ds 340,0                ; the patched places and their original bytes (the build writes them)
+vtab:   ds 460,0                ; the patched places and their original bytes (the build writes them)
 code_end:
         ASSERT code_end <= 0x3D00       ; not-address: the ROM's letters
 
