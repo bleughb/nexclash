@@ -38,6 +38,7 @@ GFX, POINTER, OBJTAB = S('gfx.table'), S('local.pointer.gfx'), S('local.object.t
 NGFX, NPIC = 104, 105           # pictures of the table; and the menu's pointer
 OBJECTS = range(23, 33)
 KINDS = (('player', range(0, 14)), ('shot', range(14, 17)), ('object', OBJECTS), ('creature', range(17, 104)), ('pointer', (104,)))
+WAITS = (None, 14, 15, 16, 17, 18)       # pictures whose taking off shows with the draw that follows it (puffs, the drop)
 DEPTH = {'object': 0, 'creature': 1, 'shot': 2, 'pointer': 2, 'player': 3}
 
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'underground_colours.json')     # a painting read back; none yet
@@ -493,7 +494,7 @@ def _same(so, sp, floor, skip=(), regs=CMP):
     free = lambda q: floor - 40 <= q < floor or q in skip or OWN[0] <= q < OWN[1]        # noqa: E731
     bad = [q for q in set(ma.ov) | set(mb.ov) if ma[q] != mb[q] and not free(q)]
     if bad:
-        fl.append('memory at %s: original %02X, build %02X' % (', '.join('%04X' % q for q in sorted(bad)[:4]), ma[bad[0]], mb[bad[0]]))
+        fl.append('memory: at %s, original %02X, build %02X' % (', '.join('%04X' % q for q in sorted(bad)[:4]), ma[bad[0]], mb[bad[0]]))
     if mb.romw:
         fl.append('writes to the ROM: %d' % mb.romw)
     return fl
@@ -516,20 +517,21 @@ def event(m, figs, pc, get, R, c):
                 figs.on, figs.closed = {}, 0
         figs_on = True
     else:
-        stop, sp = CALLS[pc][1], None
+        stop, sp = pc + 3, None
         g = R[6] << 8 | R[7]
         # the plotter's colour is in the other AF
-        figs_on = figs.switch(g, R[3], R[2], R[16]) or g == POINTER
+        figs_on = figs.switch(g, R[3], R[2], R[16]) or number_of(g) not in WAITS
     nm = m.nm
     # the beam: a list is read behind its HALT, the interrupt at line 248; a draw anywhere
     m.start = float(line_for(pc, c) * 224)
     nm.wrote, was = [], [list(a) for a in nm.attrs]
     so, sp_, fl = _both(m, get, R, stop, 'e', sp)
-    fl += _same(so, sp_, R[12])
+    fl += _same(so, sp_, R[12], range(hwaddr.SCREEN, hwaddr.ATTR_END + 1) if pc in CALLS else ())
     if nm.nr[7] & 3:
         fl.append('speed not given back')
     late, kind = int(nm.now() - m.start - so.registers[25] + R[25]), 'list' if pc in (LISTP, LISTC) else 'other'
     c['T added, %s' % kind] += late
+    c['late, %s, less than -500' % kind] += late < -500
     c['T added, %s, most' % kind] = max(c['T added, %s, most' % kind], late)
     c['hooks, %s' % kind] += 1
     if m.own[0x84]:                                 # not-address: V_DROP in the hooks' RAM
@@ -571,6 +573,7 @@ def plot_event(m, pc, get, R, c, st):
     c['draws'] += 1
     if any(q in scr for q in sp_.memory.ov):
         fl.append('the build\'s plotter wrote the screen')
+        c['visible cells painted by the build'] += sum(q >= hwaddr.ATTR for q in sp_.memory.ov if q in scr)
     g, x, y = R[6] << 8 | R[7], R[3], R[2]
     n = number_of(g)
     changed = set()
@@ -660,3 +663,214 @@ def cells_event(m, pc, get, R, c):
     if any(hwaddr.ATTR <= q <= hwaddr.ATTR_END for q in sp_.memory.ov):
         fl.append('the build wrote an object\'s cells')
     return fl
+
+
+# ---------------------------------------------------------------------------------------------
+# unit cases and negative controls
+# ---------------------------------------------------------------------------------------------
+
+def _at(R, pc, **kw):
+    """Registers R at pc: BC (y, x), HL (graphic), the other A (colour), IX."""
+    R = list(R)
+    R[24] = pc
+    if 'g' in kw:
+        R[2], R[3], R[6], R[7], R[16] = kw['y'], kw['x'], kw['g'] >> 8, kw['g'] & 255, kw['c']
+    if 'ix' in kw:
+        R[8], R[9] = kw['ix'] >> 8, kw['ix'] & 255
+    return R
+
+
+def _with_list(mem, base, entries):
+    mem = bytearray(mem)
+    for k, (g, x, y, c) in enumerate(entries):
+        mem[base + 5 * k:base + 5 * k + 5] = bytes([x, y, g & 255, g >> 8, c])
+    mem[base + 5 * len(entries)] = 0xFF
+    return bytes(mem)
+
+
+def unit_tests(patch, states):
+    """What the recordings do not reach: every picture at every shift, crowds, all four speeds, every step of the wipe, every hide with
+    all places full, the ten objects, each of the eight pieces laid in the panel."""
+    import random
+    u = collections.Counter()
+
+    def ok(name, fl):
+        u['%s %s' % (name, 'ok' if not fl else 'FAIL!')] += 1
+        if fl:
+            u.setdefault('why ' + '; '.join(fl)[:200], 1)
+    got = [s for pc in list(CALLS) + [LISTP] for s in states.get(pc, [])]
+    if not got:
+        return u
+    R0, mem0 = got[0]
+    if not patch.extra_banks:
+        patch.prepare(mem0.__getitem__)
+    rnd, c = random.Random(1988), collections.Counter()
+    call = {PLOT: S('local.call.puff'), PLOTC: S('local.call.drop_on')}
+    base = {pc: _w(mem0.__getitem__, pc - 2) for pc in (LISTP, LISTC)}       # the operand of the LD IX before the head
+    for n in range(NPIC):
+        m, f = Machine(patch), Figures(patch)
+        m.nm.set_speed(0)
+        for shift in range(8):
+            pc = call[PLOT if n < 17 or n in OBJECTS or n == NGFX else PLOTC]
+            x, y, col = 8 * rnd.randrange(0, 29) + shift, rnd.randrange(0, 113), rnd.choice((2, 3, 5, 0x44, 0x47))
+            fl = []
+            for _ in range(2):              # on, off
+                fl += event(m, f, pc, mem0.__getitem__, _at(R0, pc, g=gfx_of(n), x=x, y=y, c=col), c)
+            fl += event(m, f, LISTP, _with_list(mem0, base[LISTP], []).__getitem__, _at(R0, LISTP, ix=base[LISTP]), c)
+            if m.shown():
+                fl.append('%d sprites left after the picture was taken off' % m.shown())
+            ok('every picture, on and off', fl)
+    names = [n for n in range(17, 104) if n not in OBJECTS]
+    for k in range(60):
+        m, f = Machine(patch), Figures(patch)
+        m.nm.set_speed(k % 4)
+        here, fl = {}, []
+        for turn in range(6):
+            for pc, pool, most in ((LISTC, names, 8), (LISTP, range(0, 14), 2)):
+                L = []
+                for key in list(here):
+                    if key[0] == pc and rnd.random() < 0.7:
+                        L.append(here.pop(key)[:3] + (2,))
+                while sum(1 for q in here if q[0] == pc) < rnd.randrange(most + 1):
+                    e = (gfx_of(rnd.choice(pool)), rnd.randrange(241), rnd.randrange(113), rnd.choice((2, 3, 4, 5, 6, 7, 0x47)))
+                    if (pc,) + e[:3] not in here:
+                        here[(pc,) + e[:3]] = e
+                        L.append(e)
+                fl += event(m, f, pc, _with_list(mem0, base[pc], L).__getitem__, _at(R0, pc, ix=base[pc]), c)
+        fl = [q for q in fl if 'speed' not in q or k % 4 == 0]
+        ok('random crowd', fl)
+        if m.nm.nr[7] & 3 != k % 4:
+            ok('the caller\'s speed back', ['speed %d, was %d' % (m.nm.nr[7] & 3, k % 4)])
+        if k < 12:                          # the wipe over the crowd, then nothing is left
+            mem = bytearray(mem0)
+            for step in range(10, 0, -1):
+                mem[R0[12] + 1] = step
+                ok('a step of the wipe', [q for q in event(m, f, WIPE, bytes(mem).__getitem__, _at(R0, WIPE), c) if 'speed' not in q or k % 4 == 0])
+            ok('nothing left by the wipe', ['%d sprites left' % m.shown()] if m.shown() or m.nm.clip != [0, 255, 0, FIELD - 1] else [])
+        elif k < 36:                        # a hide over the crowd
+            pc = HIDES[k % 3]
+            fl = [q for q in event(m, f, pc, mem0.__getitem__, _at(R0, pc), c) if 'speed' not in q or k % 4 == 0]
+            ok('%s with figures on show' % T_NAMES[pc], fl or (['%d sprites left' % m.shown()] if m.shown() else []))
+    m, f = Machine(patch), Figures(patch)
+    for piece in range(8):
+        R = _at(R0, PIECE, g=gfx_of(OBJECTS[0] + piece), x=48 + 16 * (piece % 5), y=152 + 16 * (piece // 5), c=0)
+        ok('a piece laid in the panel', piece_event(m, mem0.__getitem__, R, c))
+        q = _at(R0, PLOT, g=GFX, x=40, y=40, c=7)
+        ret = bytearray(mem0)
+        ret[R0[12]:R0[12] + 2] = b'\x00\x90'            # not-address: a return the plotter never reaches by itself
+        ok('the plotter silent after it', plot_event(m, PLOT, bytes(ret).__getitem__, q, c, None))
+    if m.code[JOY + 1] != 0x1F:
+        ok('the joystick port', ['port %02X' % m.code[JOY + 1]])
+    return u
+
+
+def _byte(sym, new, off=0):
+    def f(patch):
+        prof = copy.deepcopy(patch.prof)
+        h = prof['hooks']
+        b = bytearray(bytes.fromhex(h['rom']))
+        o = int(h['syms'][sym], 16) - ROM_ORG + off
+        b[o:o + len(new)] = new
+        h['rom'] = b.hex().upper()
+        return Patch(prof=prof, colours=patch.cmap, outline=patch.outline, solid=patch.solid)
+    return f
+
+
+def _loud(patch):
+    q = Patch(prof=patch.prof, colours=patch.cmap)
+    q.sites = [s for s in q.sites if s[0] != STORES[3]]
+    return q
+
+
+def _thick(patch):
+    q = Patch(prof=patch.prof, colours=patch.cmap)
+    base = q.prepare
+
+    def prepare(peek):
+        base(peek)
+        b = bytearray(q.extra_banks[PAT_BANK])
+        for n in range(NPIC):
+            pix = picture(peek, n, q.cmap)
+            for p in figoutline.outline(pix):
+                if 0 <= p[0] < 16 and 0 <= p[1] < 16:
+                    pix[p] = BLACK
+            b[128 * n:128 * n + 128] = pattern(pix)
+        q.extra_banks[PAT_BANK] = bytes(b)
+        return q
+    q.prepare = prepare
+    return q
+
+
+NEGATIVES = {
+    'one store of the plotter left in': _loud,
+    'a list never shown': _byte('neg_list', b'\xC9\x00'),
+    'a new room leaves the sprites': _byte('neg_clear', b'\x00\x00\x00'),
+    'the window does not close with the wipe': _byte('neg_wipe', b'\xC9'),
+    'sprites changed with the beam on them': _byte('h_beam', b'\xC9'),
+    'the player in the draw\'s own colour': _byte('h_switch.white', b'\x00\x00'),
+    'an outline two pixels thick': _thick,
+}
+
+
+def negative_patches(patch):
+    return [(n, f(patch)) for n, f in NEGATIVES.items()]
+
+
+# ---------------------------------------------------------------------------------------------
+# auto
+# ---------------------------------------------------------------------------------------------
+
+def _verify_rec(patch, r, quick, say, first):
+    c, ex, states = verify(patch, r, stop=quick, collect=2)
+    fails = {k: v for k, v in c.items() if k.endswith('!')}
+    if not c['draws'] or not c['layers compared']:
+        fails['no figure reached: nothing verified'] = 1
+    u = unit_tests(patch, states)
+    why = [k[4:] for k in u if k.startswith('why ')]
+    u = {k: v for k, v in u.items() if not k.startswith('why ')}
+    fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
+    if first:
+        from . import visiblecheck
+        visiblecheck.report(runchecks.RUN, 'the colour cells each draw of a figure touches: the bytes the original\'s plotter paints '
+                            'against those the build\'s writes', c['visible cells painted by the original'],
+                            c['visible cells painted by the build'], c['visible cells painted by the original'])
+        outcome = {}
+        for nname, q in negative_patches(patch):
+            cq = verify(q, r, stop=min(quick or 800, 800))[0]
+            uq = unit_tests(q, states)
+            outcome[nname] = bool([k for k in cq if k.endswith('!')] or [k for k in uq if k.endswith('FAIL!')])
+        clean = not fails
+        runchecks.negatives(runchecks.RUN, outcome if clean else {k: None for k in outcome},
+                            why='' if clean else 'the build itself fails its verify: the controls do not count')
+        missed = [k for k, v in outcome.items() if not v]
+        if missed:
+            fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
+        say('Negative  : %d of %d caught' % (len(outcome) - len(missed), len(outcome)))
+    say('Unit      : %s' % ', '.join('%s %d' % (k, v) for k, v in sorted(u.items())))
+    for w in why[:5]:
+        say('            %s' % w)
+    say('Verify    : %s  %d frames, %d draws of the plotters, %d lists, %d draws outside them, %d object cells, %d layers compared '
+        '(%d sprite pixels), max %d figures; cells painted: original %d, build %d -> %s' % (
+            os.path.basename(r), c['frames'], c['draws'], c['hooks, list'], c['hooks, other'], c['object cells'], c['layers compared'],
+            c['sprite pixels compared'], c['most figures'], c['visible cells painted by the original'],
+            c['visible cells painted by the build'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+    for kind in ('list', 'other'):
+        n = c['hooks, ' + kind]
+        if n:
+            say('            T a hook adds, %s: mean %d, most %d' % (kind, c['T added, ' + kind] // n, c['T added, %s, most' % kind]))
+    for k, v in ex.items():
+        say('            %s: %s' % (k, str(v)[:220]))
+    return not fails
+
+
+def auto(a, z80, name, out, say):
+    say('Game      : %s' % name)
+    say('Engine    : underground (the XOR plotters store nothing; one switched list of figures shown as sprites)')
+    ok, patch = build(z80, out, name, say)
+    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex',
+            'toggles': dict(figoutline.toggle(name + '_nooutline.nex'), **seethrough.toggle(name + '_seethrough.nex'))}
+    json.dump(outs, open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
+    for i, r in enumerate(list(a.rzx or [])):
+        ok = _verify_rec(patch, r, getattr(a, 'quick', None), say, i == 0) and ok
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok

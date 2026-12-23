@@ -5,8 +5,8 @@
 ; stores turned into CP (HL): the same time and the same number of instructions, nothing on the screen. The patch:
 ; - e_listp / e_listc (the head of a list, HALT included): the whole list is read right after the interrupt, each entry
 ;   switches a figure (picture, x, y) on or off, and the sprites change above the picture;
-; - e_draw / e_drawc (the calls of the plotters outside the lists): the same for one figure; a figure switched on is shown
-;   at once (the beam not on it), one switched off goes with the next change, so nothing blinks;
+; - e_draw / e_drawc (the calls of the plotters outside the lists): the same for one figure, at once, the beam not on it;
+;   only a puff or the drop taken off waits for its next draw, which follows, so it does not blink;
 ; - e_piece: an object laid in the panel is drawn by the game's own plotter: the stores are put back for that one draw;
 ; - e_wipe: the sprites' clip window closes with the wipe after a death; e_room, e_ending, e_title: every sprite off.
 ; Each figure has five sprites: its shape in black one pixel up, down, left and right (the outline), then the figure.
@@ -27,6 +27,10 @@ NPLACE  EQU 16
 V_SP    EQU STATE + 0x80        ; not-address: 2: the game's stack
 V_SPD   EQU STATE + 0x82        ; not-address: the caller's CPU speed
 V_COL   EQU STATE + 0x83        ; not-address: the colour of a figure drawn outside the lists
+V_OWE   EQU STATE + 0x85        ; not-address: lines a draw took too long
+V_PLOT  EQU STATE + 0x8C        ; not-address: 2: the plotter to run
+V_LINE  EQU STATE + 0x8E        ; not-address: 2: the beam's line at a draw's start
+T_DRAW  EQU 16                  ; not-address: lines the plotter takes unshifted, less the hook's own way in and out
 V_DROP  EQU STATE + 0x84        ; not-address: figures that found no place
 HLIB_V_R EQU STATE + 0x88       ; not-address: 3
 HSTK    EQU STATE + 0x170       ; not-address: the hooks' stack, down from here
@@ -39,6 +43,7 @@ P_PLAY  EQU 14                  ; 2: the player
 ; pictures (numbers in the graphics table)
 G_SHOT  EQU 14
 G_CRE   EQU 17
+G_DROP_END EQU 19               ; 17 and 18: the drop
 G_OBJ   EQU 23
 G_OBJ_END EQU 33
 G_NUM   EQU 104
@@ -50,8 +55,8 @@ OP_QUIET EQU 0xBE               ; CP (HL)
 
 ; R as the original leaves it (the game takes random numbers from it): deltas mod 128, measured by hooklib.r_check
 D_LIST  EQU 107         ; not-address
-D_DRAW  EQU 105         ; not-address
-D_PIECE EQU 0           ; not-address
+D_DRAW  EQU 84          ; not-address
+D_PIECE EQU 113         ; not-address
 D_ROOM  EQU 107         ; not-address
 D_CLEAR EQU 107         ; not-address
 D_WIPE  EQU 107         ; not-address
@@ -104,22 +109,46 @@ e_listc:
         LEAVE D_LIST
         jp SITE_LOCAL_CREATURE_LIST_LOOP
 
-e_draw: ex af,af'
-        ld (V_COL),a
-        ex af,af'
-        ENTER
-        call h_draw
-        LEAVE D_DRAW
-        jp SITE_PLOTTER_ENTRY
-
+; a draw outside the lists. The plotter, which stores nothing, runs at 28 MHz too, and the time that wins pays for the hook:
+; the caller gets its turn back when the original's plotter would have ended (h_wait)
+e_draw: ld de,SITE_PLOTTER_ENTRY
+        jr h_direct
 e_drawc:
+        ld de,SITE_LOCAL_PLOTTER_CREATURE
+        nop                     ; as many instructions as e_draw (R)
+h_direct:                       ; DE, F and A are the plotter's own from its first instructions on
+        ld (V_PLOT),de
         ex af,af'
         ld (V_COL),a
         ex af,af'
         ENTER
+        call h_line
+        ld (V_LINE),hl
         call h_draw
-        LEAVE D_DRAW
-        jp SITE_LOCAL_PLOTTER_CREATURE
+        xor a                   ; R so that the plotter's own count, which varies, comes on top of it
+        call hlib_r_set
+        HLIB_R_OUT
+        ld bc,(HSTK - 4)        ; ENTER's BC and HL
+        ld hl,(HSTK - 8)
+        ld de,.back
+        push de
+        ld de,(V_PLOT)
+        push de
+        ret                     ; into the plotter, then on here
+.back:  push af
+        push bc
+        push de
+        push hl
+        HLIB_R_IN
+        call h_wait
+        ld a,D_DRAW
+        call h_leave
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ld sp,(V_SP)
+        ret
 
 ; the plotter's stores back for one draw (it lands on whole cells of the panel, outside every figure's way)
 e_piece:
@@ -194,9 +223,8 @@ neg_list:
         jr h_show
 
 ; ---- one figure drawn outside the lists
-h_draw: ld bc,(HSTK - 4)        ; ENTER's BC: y, x
-        ld a,h
-        push af
+h_draw: ld bc,(HSTK - 4)        ; ENTER's BC and HL: y, x; the graphic
+        ld hl,(HSTK - 8)
         ld a,(V_COL)
         push hl
         push bc
@@ -218,11 +246,11 @@ h_draw: ld bc,(HSTK - 4)        ; ENTER's BC: y, x
         ld l,a
         set 2,(hl)
 .whole: pop af
-        pop hl                  ; H = the high byte of its picture's address
         jr nz,.on
-        ld a,h
-        cp SITE_LOCAL_POINTER_GFX >> 8
-        ret nz                  ; switched off: it goes with the next change (the pointer has none behind it: now)
+        ld a,d
+        sub G_SHOT
+        cp G_DROP_END - G_SHOT
+        ret c                   ; a puff or the drop taken off: drawn again at once in its next place, both change together
 .on:    ld hl,LIST
         ld b,NPLACE
 .w:     bit 1,(hl)
@@ -365,6 +393,7 @@ h_switch:
         ld h,LIST >> 8
         cp G_SHOT
         jr nc,.n1
+.white:
         ld e,ROW_WHITE          ; the player: one colour in every state
         ld l,P_PLAY * 8
         ld a,2
@@ -449,6 +478,21 @@ h_switch:
         or a
         ret
 
+; ---- the beam: HL = its line, 0-311. A, B, C lost
+h_line: ld bc,0x243B
+        ld a,0x1F
+        out (c),a
+        inc b
+        in l,(c)
+        dec b
+        ld a,0x1E
+        out (c),a
+        inc b
+        in a,(c)
+        and 1
+        ld h,a
+        ret                     ; (line 255 to 256 between the two reads: one look too many, no harm)
+
 ; ---- wait until the beam is off the place at HL (its lines and a few more). BC, HL kept
 h_beam: push bc
         push hl
@@ -458,30 +502,56 @@ h_beam: push bc
         sub 4
         ld e,a
         ld d,0                  ; 256 looks at the most: no line counter, no wait
-        ld bc,0x243B
-.l:     ld a,0x1E
-        out (c),a
-        inc b
-        in a,(c)
-        dec b
-        rra
-        jr c,.done              ; line 256 on
-        ld a,0x1F
-        out (c),a
-        inc b
-        in a,(c)
-        dec b
+.l:     call h_line
+        dec h
+        jr z,.done              ; line 256 on
+        ld a,l
         sub e
         cp 24
         jr nc,.done
-        push bc
         ld b,30
 .d:     djnz .d
-        pop bc
         dec d
         jr nz,.l
 .done:  pop hl
         pop bc
+        ret
+
+; ---- wait until the original's plotter would have ended: T_DRAW lines and 19/8 for each pixel of shift after the hook's
+; start; lines too many are taken off the next time
+h_wait: ld a,(HSTK - 4)         ; x
+        and 7
+        ld e,a
+        ld d,19
+        mul d,e
+        ld a,e
+        rrca
+        rrca
+        rrca
+        and 31
+        add a,T_DRAW
+        ld hl,V_OWE
+        sub (hl)
+        jr nc,.some
+        xor a
+.some:  ld e,a                  ; E = lines to use up
+        ld d,0                  ; 256 looks at the most
+.l:     call h_line
+        ld bc,(V_LINE)
+        or a
+        sbc hl,bc
+        jr nc,.same
+        ld bc,312               ; not-address: lines a frame
+        add hl,bc
+.same:  ld a,l
+        sub e
+        jr nc,.done
+        ld b,30
+.d:     djnz .d
+        dec d
+        jr nz,.l
+        xor a
+.done:  ld (V_OWE),a
         ret
 
 ; ---- the wipe: A = steps done. The window closes with it; the bars meet at step 8 and nothing is left
