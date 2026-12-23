@@ -817,6 +817,36 @@
     }
    ]
   },
+  "f145436ad407285e41ee9708ef4ac510": {
+   "game": "Avenger (48K)",
+   "doc": "avenger.md",
+   "nex": {
+    "plain": "b49c6f39b4f7645382e238ae70f56905",
+    "sprites": "04666caa8f3e8aa0c7532725c5409625",
+    "nooutline": "b42b01c92bee0574433bd3cfaf77a676",
+    "red": "7b92b5b109e89ff4d21f27c869f79bd2"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "avenger",
+     "game": "Avenger (48K)",
+     "doc": "avenger.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b49c6f39b4f7645382e238ae70f56905",
+      "sprites": "04666caa8f3e8aa0c7532725c5409625",
+      "nooutline": "b42b01c92bee0574433bd3cfaf77a676",
+      "red": "7b92b5b109e89ff4d21f27c869f79bd2"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "68d24f06b5700d3d87ae785529aacb8c": {
    "game": "B.C. Bill (48K)",
    "doc": "b_c_bill.md",
