@@ -29,7 +29,7 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Objects: list at (0x85BC), one a level (0xA88A, 0xAB78, 0xADC7, 0xB073): scenery records of 6 bytes, then 0xFE, then records of 13 bytes, 0xFF ends. +0 room (0x85AA is shown), +1 layer (drawn from 0x85B6 down to 1), +2 picture address, +4 row + 100, +5 column + 100, +8 type, +10 bit 7 = a figure (moves, can be carried, or lives). 13-byte records without bit 7 are scenery too.
 - The composer 0xB3B3 walks a picture: tile, colour, step; codes from 0xEC up are commands (table 0xB4A4: set, colour, sub-picture, repeat, random choice, animation). Colour rule 0xB3FD-0xB41F: a paper of its own stays; none = the paper of a solid cell below, else black.
 - Proof of this reading: a model made from the logged cells gives the game's screen (rows 0-21) to the pixel in 12 scenes of all four levels (3007 to 97987): 0 pixels wrong.
-- Routine 0xB3B3: back buffer writer. Evidence: 0xB3F0 LD (DE),A
+- Routine 0xB3B3: figure plotter. Evidence: 0xB3F0 LD (DE),A
 - Routine 0xD380: screen copier. Evidence: 0xD3AC LD (DE),A
 - Routine 0xD312: attribute writer. Evidence: 0xD376 LD (IX+$00),A
 - Routine 0xD216: erase. Evidence: 0xD225 LD (HL),A
@@ -104,7 +104,9 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Beam: Layer 2 and bank 7 change between two pictures (line 192 to 300); the scenery is drawn at least 30 lines ahead of the beam (a new room is drawn aside first and copied).
 - Bytes used: the start-up tail 0x5B00-0x5B38 is never read, written or run in the whole recording (99,729 frames); of the patched bytes (0x8706, 0x870C, 0xB359, 0xB424, 0xBA59, 0xB8E9, 0xD150, 0xD191, 0xD2CD) none is read as data. No other byte of the game's memory is used.
 - Visible colour: method: the 704 colour cells of bank 7 after every pass against the scenery alone; 2,274,624 cells checked; 0 hold a figure colour; the original had 101,196.
-- Pace: emulator meter 0.987 before the last constant (24 lines a pass), simulator from equal states 0.994; measured again at B2
+- Pace: emulator meter (it has the 48K's waits on screen memory) 0.9984 over 600 updates, busy third 0.9973, quiet third 0.9985; simulator 1.00, from equal states 1.006. A new room owes up to 2 frames at once and gives them back in the next passes.
+- Divergence check: no divergence in 220 passes; the build and the original play the same game to the byte.
+- Look (free check, four moments): the build's pictures are the original's with the black squares gone: bricks and the web show beside the bat, Drutt and Berk's arms. Item g is refused for bytes in black cells that nobody can see (a toolkit fault, reported); with those left out a to h pass.
 
 ## Lessons
 - [local: a model of the cells before any card] failed: the first model drew holes in Berk: cells with a paper of their own are body, not background; the picture showed it at once, the data has the colour byte that tells them apart
@@ -113,11 +115,11 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - [local: bank 7 shown by a 48K game] worked: showing bank 7 with the clean picture while the game draws into bank 5 untouched keeps all its memory and time; proved at B1: the game's memory and registers equal the original's at every pass
 - [local: the free-run menu sheet gave this game's key list and start key] worked: S from the listed loader snapshot reached play.
 
-- [local: a do-nothing build first] worked: a build that only copied the screen to bank 7 and showed it answered the design's first question in ten minutes (the look, the boot check and the divergence check take port 0x7FFD bit 3 in a 48K build) and showed at once that interrupts are on in the listed file
+- [kb lesson.do-nothing-build-answers-first] worked: a build that only copied the screen to bank 7 and showed it answered the design's first question in ten minutes (the look, the boot check and the divergence check take port 0x7FFD bit 3 in a 48K build) and showed at once that interrupts are on in the listed file
 - [kb lesson.hook-site-read-as-data] failed: the hook place 0xB41F of the design is read by the game as data; only the scan of the patched bytes over the whole recording showed it; warning sign: a table pointer (0x85C8) near code
 - [kb lesson.snapshot-in-rom-isr-turns-interrupts-on] failed: the design said that no interrupt runs (true of the recording): the listed file starts inside the ROM's routine and leaves them on; cost one hour of a wrong picture; warning sign: PC 0x0038 in the notes
 - [local: time of a long game routine] worked: the game's composer run at 28 MHz and its original time waited out, scaled by a gauge of the machine's own speed (the map clear, whose time is known), holds every pass within 0.3 %
-- [local: masks for all poses] worked: a small interpreter of the game's picture language found every cell the recording draws (0 of 2,370 missing) and 260 more, so no picture falls back to a black box
+- [local: this game's own picture language walked branch by branch] worked: a small interpreter of the game's picture language found every cell the recording draws (0 of 2,370 missing) and 260 more, so no picture falls back to a black box
 
 ## Friction
 - reuse: [none: a free-run preview with a key schedule to find start keys]
