@@ -469,11 +469,8 @@ class Model:
             s.c['prints into the view'] += _cellk(row, col) is not None
         elif pc == SPARK:                           # the 3 x 3 box of the cross, 8 pixels in from the screen's corner
             y, x = get(SPARKY), get(SPARKY + 1)
-            if (y | x) & 14 == 14:
-                r, q = (y >> 3) + 1, (x >> 3) + 1
-                cells = [(r, q), (r, q + 1), (r + 1, q), (r + 1, q + 1)]
-            else:
-                cells = [((y >> 4) * 2 + 1, (x >> 4) * 2 + 1)]
+            r, q = (y >> 3) + 1, (x >> 3) + 1
+            cells = [(r, q), (r, q + 1), (r + 1, q), (r + 1, q + 1)]
             s.c['sparks over a figure'] += any(s.want[_cellk(*p)] is not None for p in cells if _cellk(*p) is not None)
             for p in cells:
                 s.hide(*p)
@@ -834,7 +831,7 @@ def negative_patches(patch):
             ('tile hook loses R', _broken(patch, 'v_tile.neg_r', 1, bytes((patch.rom_code[patch.syms['v_tile.neg_r'] - ROM_ORG + 1] + 1 & 255,)))),
             ('view print leaves the sprite', _broken(patch, 'hidecell.neg_c', 0, b'\x00\x00\x00')),
             ('first side in two colours', _broken(patch, 'v_tile.screen', 1, bytes((patch.game,)))),
-            ('spark hidden by the figure', _broken(patch, 'v_spark.neg_s', 0, b'\x00\x00\x00\x00')),
+            ('spark hidden by the figure', _broken(patch, 'v_spark.neg_s', 0, b'\x00\x00\x00')),
             ('clear leaves the sprites', _broken(patch, 'hide_sprites', 3, b'\x00\x00\x00\x00')),
             ('redraw not padded', _broken(patch, 'neg_pad', 13, b'\x18')),
             ('tile site not applied', no_site)]

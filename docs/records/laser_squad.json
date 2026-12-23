@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "laser_squad_sprites.nex",
-   "md5": "46cf203ba0e112b579f0ddafd5f18605"
+   "md5": "f0e2fa60162d496ea873d4168b4f8f6e"
   }
  },
  "repro": [],
@@ -103,7 +103,7 @@
     "games/laser_squad.md"
    ],
    "coverage": "the recording's verify window",
-   "result": "hooks add about 742 T a frame (1.05%) outside the padded redraws"
+   "result": "hooks add about 510 T a frame (0.72%) outside the padded redraws; the redraws and the sparks take the original's contended time"
   },
   "dependencies": {
    "evidence": [
@@ -116,9 +116,9 @@
   "next_experiment": "hardware: the figures show, view prints and the clear hide them"
  },
  "built_from": {
-  "sources": "c53d830b43580d54",
+  "sources": "a9dccc14c0b5de5a",
   "outputs": {
-   "sprites": "46cf203ba0e112b579f0ddafd5f18605"
+   "sprites": "f0e2fa60162d496ea873d4168b4f8f6e"
   }
  },
  "results": [
@@ -128,7 +128,7 @@
    "scope": "the person's recording and the unit cases",
    "evidence": "games/laser_squad.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "46cf203b"
+   "build": "f0e2fa60"
   }
  ]
 }

@@ -27,9 +27,11 @@ PLAYER_ATTR EQU 0x07            ; not-address: the one they get here: dark white
 NCELL    EQU 121                ; not-address: view cells, one sprite each
 NLINES   EQU 311                ; not-address: video lines a 128K frame
 POLLS    EQU 0xFFFF             ; not-address: line polls before a wait gives up
-PRE_LINES EQU 1065             ; not-address: lines of the pad waited before the fast redraw (it takes about 220 lines)
+PRE_LINES EQU 1115             ; not-address: lines of the pad waited before the fast redraw (it takes about 175 lines)
 RED_LINES EQU 1335             ; not-address: a view redraw's pad in video lines: the original's 251794-253609 T are 300400-310300 T
                                 ; with the 128K's contended memory (code and screen both in bank 5), 1333 to 1347 lines on average
+
+SPARK_WAIT EQU 78               ; not-address: 16 T each: the drawer's own time with contention, less what the hook takes
 
 ; R deltas (mod 128): the original's M1s minus the hook's, from the fixed R reading; measured by the verifier
 D_TILE   EQU 115                  ; not-address: tile hook, the drawer goes on by itself
@@ -39,8 +41,7 @@ D_PRTV   EQU 120                  ; not-address: 8 x 8 print into the view's col
 D_BIG    EQU 118                  ; not-address
 D_BIGV   EQU 118                  ; not-address
 D_CLR    EQU 120                  ; not-address
-D_SPARK  EQU 118                  ; not-address: a spark inside one view cell
-D_SPARKE EQU 117                  ; not-address: a spark over an edge
+D_SPARK  EQU 74                  ; not-address
 D_RED    EQU 36                  ; not-address
 
 ; RFIX dlt: R = A + d in bits 6:0, bit 7 = 0; A = the R reading. A, F lost.
@@ -115,7 +116,15 @@ v_tile: push af
         or 0x80                 ; 4-bit, pattern bit 6
         nextreg 0x39,a
         jr .out
-.hide:  call hide4              ; the cells the tile covers
+.hide:  ld a,e
+        and d
+        rrca
+        jr nc,.four
+        call hidecell           ; on a view cell: it covers that one
+        inc c
+        jr z,.game              ; no figure
+        jr .out
+.four:  call hide4              ; the cells the tile covers
         inc c
         jr z,.game              ; no figure
 .out:   ld a,b
@@ -147,23 +156,16 @@ v_tile: push af
         ret
 
 ; cellk: E = char row, D = char column (1-22) -> A = sprite k = 11 view row + view column. F lost.
-cellk:  push hl
-        ld a,e
-        dec a
-        srl a
-        ld l,a                  ; view row
-        add a,a
-        add a,a
-        add a,a
-        add a,l
-        add a,l
-        add a,l
-        ld l,a
+cellk:  push de
         ld a,d
         dec a
-        srl a
-        add a,l
-        pop hl
+        srl a                   ; view column
+        dec e
+        srl e                   ; view row
+        ld d,11
+        mul d,e
+        add a,e
+        pop de
         ret
 
 ; hidecell: E = char row, D = char column: the view cell's sprite off when the cell is in the view (1-22). AF lost.
@@ -256,50 +258,42 @@ hide_sprites:                   ; every view sprite off
         jp SITE_SCREEN_CLEAR + 3
 
 ; ---- spark hook: the explosion's 5-pixel cross drawer's LD HL,(x); it draws and clears by XOR in the box of 3 x 3 pixels
-; from (local.plot.point, x) + 8: the view cells under it lose their sprites
-v_spark: push af
-        push bc
-        push de
-        ld a,r
-        ld b,a                  ; the R reading
-        ld de,(SITE_LOCAL_PLOT_POINT)     ; E = y, D = x in the view
-        ld a,e
-        or d
-        and 0x0E
-        cp 0x0E
-        jr z,.edge              ; one of them may be over a cell's edge
-        ld c,d
-        ld a,e
-        swapnib
-        and 15
-        ld d,a
-        ld e,11
-        mul d,e                 ; 11 x view row
-        ld a,c
-        swapnib
-        and 15
-        add a,e
-        nextreg 0x34,a
-.neg_s: nextreg 0x38,0
-        ld a,b
-        RFIX D_SPARK
-.out:   pop de
+; from (local.plot.point: y, x) + 8. The view cells round it lose their sprites and the drawer runs, both at 28 MHz; then
+; a fixed wait at the caller's speed: an explosion takes the original's time. A, F, B, DE, HL are loaded by the drawer.
+v_spark: push bc
+        ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
         pop bc
-        pop af
-        ld hl,SITE_LOCAL_PLOT_POINT + 1
-        jp SITE_LOCAL_SPARK + 3
-.edge:  ld a,b
-        push af
+        push af                 ; the caller's speed
+        nextreg 0x07,3
+        ld a,r
+        push af                 ; the R reading
+        ld de,(SITE_LOCAL_PLOT_POINT)     ; E = y, D = x in the view
         ld a,e
         call .char
         ld e,a
         ld a,d
         call .char
         ld d,a
-        call hide4
+.neg_s: call hide4
         pop af
-        RFIX D_SPARKE
-        jr .out
+        RFIX D_SPARK
+        ld hl,SITE_LOCAL_PLOT_POINT + 1
+        call SITE_LOCAL_SPARK + 3
+        ex (sp),hl              ; H = the speed; the drawer's HL kept
+        push af
+        ld a,h
+        nextreg 0x07,a
+        ld a,SPARK_WAIT
+.w:     dec a
+        jr nz,.w
+        pop af
+        pop hl
+        ret
 .char:  rrca                    ; pixel in the view -> char row or column
         rrca
         rrca
