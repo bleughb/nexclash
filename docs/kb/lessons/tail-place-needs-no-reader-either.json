@@ -24,6 +24,11 @@
    "text": "Tail at 0x5C00, untouched in the survey's 15,000 of 64,808 frames: scenery colours first read at 35,598; 17 panels wrong in a released beta. The boot check excused the tail's bytes; one that excuses none, with a planted tail, finds it without a recording. 128K fix: tail_in_rom.",
    "quote": "the engine's own boot check left out the very bytes the tail lay on",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/fist_ii_the_legend_continues.md",
+   "text": "0x5F16, 'unused' in a 15,001-frame survey, is code of the later fights, first run at frame 23,980: past a 20,000-frame check, and no hook check sees it (each starts from the original's memory). A scan of the whole recording did; the tail is now restored.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

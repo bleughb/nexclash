@@ -1,0 +1,295 @@
+{
+ "name": "sir_fred",
+ "game": "Sir Fred (48K)",
+ "doc": "sir_fred.md",
+ "engine": "sir_fred",
+ "reference": "sir_fred",
+ "inputs": {
+  "snapshot": {
+   "name": "sir_fred.z80",
+   "md5": "91ae51b66ca148a1312b72d75bbabdf0",
+   "path": "sir_fred/sir_fred.z80",
+   "note": "the recording's own starting snapshot (bulk batch_001; md5 91ae51b6)"
+  },
+  "recordings": [
+   {
+    "name": "sir_fred.rzx",
+    "md5": "09bb6d25f1915fdace70fa4a3358fe4f",
+    "path": "sir_fred/sir_fred.rzx",
+    "role": "verify: a play through the castle rooms (21576 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "sir_fred"
+ ],
+ "own_modules": [
+  "sir_fred"
+ ],
+ "data": [
+  "asm/sir_fred_hooks.asm",
+  "docs/profiles/sir_fred.json",
+  "docs/sites/sir_fred.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "sir_fred.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every mover and room-clear hook; the sprite layer against the figures the XOR shows (a content-keyed toggle model) after every hook; one fixed colour per figure (the hero dark white in every state: on land, swimming, whatever stands at his place, and a made-up case a state; the hooks' colour per graphic constant over the run), its 1-pixel gaps black, wider gaps (between the legs) see-through, a 1-pixel black outline up, down, left and right only, later draws in front; a figure's move shown in one switch: the sprites and figure pixels never change on the beam's line, all calls of one move together; a figure ends when the original's own screen loses it (cells wiped, or a colour cell set by the ROM's curtain), with made-up cases of both; visible colour cells; the no-outline build; unit tests at four speeds and negative controls; the mover's time (its pace window) against the original's per call"
+ },
+ "outputs": {
+  "plain": {
+   "file": "sir_fred.nex",
+   "md5": "0ad2a267c3caa861cd42d7bc92f55bc0"
+  },
+  "sprites": {
+   "file": "sir_fred_sprites.nex",
+   "md5": "04974062fbf318276b8599a9aff006f9"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Sir Fred (48K)",
+  "engine_col": "sir_fred (sir_fred.md)",
+  "build": "sir_fred_sprites.nex (every figure the shared XOR mover draws as a sprite over the game's own pixels, gaps between limbs see-through)",
+  "software": "1.4 passed the checks of stage B2; the whole recording was replayed with the game's own verify, no stamp",
+  "hardware": "Owner, real Next, 2026-12-22: \"Sir Fred , main character changes colours, fix the rule that allowed this please AND the border is too thick.\" Fixed in the next builds (one colour a figure, the hero dark white, since 1.2 in the water too; 1-pixel outline, no diagonals; gaps between the legs see-through); not yet tested on hardware.",
+  "next": "The owner's hardware test of the fixed build; then B3 (whole-recording verify)."
+ },
+ "checks": [
+  "asm2profile:sir_fred"
+ ],
+ "techniques": [
+  {
+   "application": "sir_fred.figures",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "the shared XOR mover: each figure a sprite over the unchanged ULA, the XOR kept",
+   "phases": []
+  },
+  {
+   "application": "sir_fred.patterns",
+   "id": "optimise.pattern-cache",
+   "revision": 4,
+   "target": "the mover builds a figure's patterns only when its image, alignment or the papers under it changed",
+   "phases": []
+  },
+  {
+   "application": "sir_fred.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the mover body at 28 MHz in one window, waited to the original's T for each call",
+   "phases": []
+  },
+  {
+   "application": "sir_fred.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail at 0x5B00 put back from the alt ROM before the game starts",
+   "phases": []
+  },
+  {
+   "application": "sir_fred.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original's instructions leave it",
+   "phases": []
+  },
+  {
+   "application": "sir_fred.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks run at 28 MHz and give the caller's speed back last",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/sir_fred.md#verify-b2"
+   ],
+   "coverage": "the pace report: same keys, original against converted",
+   "result": "see games/sir_fred.md Verify (B2)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/sir_fred.md#b1-findings-build-2026-12-21"
+   ],
+   "coverage": "every mover caller and the room clear",
+   "result": "the game's XOR pixels stay on the ULA byte for byte; the game never sees the sprites"
+  },
+  "decision": "figures as sprites over the kept XOR pixels",
+  "next_experiment": "hardware: the figures show solid over the rooms at the game's speed"
+ },
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x3888",
+   "to": "0x3888",
+   "why": "0x93D0 (LD C,(HL) / LD B,H / RET, called with HL anywhere) reads ROM bytes where the build keeps its hooks. BC is never used after it. Proof, 2026-12-23: the original replayed with C complemented after each of its 6,739 reads stays in sync over all 21,576 frames of sir_fred.rzx; at the frame ends the RAM differs only in a pushed copy of BC on the stack (103 frames), the registers only in C (17 frames), and nothing follows from it."
+  },
+  {
+   "image": 1,
+   "from": "0x38D0",
+   "to": "0x38D0",
+   "why": "The idle read at 0x93D0, as at 0x3888."
+  },
+  {
+   "image": 1,
+   "from": "0x38DC",
+   "to": "0x38DC",
+   "why": "The idle read at 0x93D0, as at 0x3888."
+  },
+  {
+   "image": 1,
+   "from": "0x3C60",
+   "to": "0x3C60",
+   "why": "The idle read at 0x93D0, as at 0x3888."
+  },
+  {
+   "image": 1,
+   "from": "0x3C8C",
+   "to": "0x3C8C",
+   "why": "The idle read at 0x93D0, as at 0x3888."
+  },
+  {
+   "image": 1,
+   "from": "0x3CD4",
+   "to": "0x3CD4",
+   "why": "The idle read at 0x93D0, as at 0x3888."
+  },
+  {
+   "image": 1,
+   "from": "0x3CD8",
+   "to": "0x3CD8",
+   "why": "The idle read at 0x93D0, as at 0x3888."
+  }
+ ],
+ "results": [
+  {
+   "check": "the sprite layer against the figures the XOR shows at every mover call and room clear",
+   "scope": "the recording",
+   "evidence": "games/sir_fred.md#verify-b2",
+   "application": "sir_fred.figures",
+   "status": "pass",
+   "build": "04974062"
+  }
+ ],
+ "built_from": {
+  "sources": "b486bf052cabfdec",
+  "outputs": {
+   "sprites": "04974062fbf318276b8599a9aff006f9"
+  }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.4",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "04974062fbf318276b8599a9aff006f9",
+   "date": "2026-12-24",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 254, (137, 143): look there)",
+    "player-colour": "4 of 8 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 254, (137, 143): look there)",
+    "h": "no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 0.9968,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "77ccc6edebfb3c7f2eef2b894bac5b4e",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "8c39110cc13414aa737eed3e02b06aaa",
+    "note": "one fixed colour a figure (the hero dark white), 1-pixel outline up/down/left/right, gaps see-through; figure types paintable",
+    "mark": "beta",
+    "earned": "2026-12-22",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.2",
+    "date": null,
+    "build": "09f9f5f3c92a2075fc6b80d7e0b552eb",
+    "note": "the hero dark white in the water too, no outline between the swimmer's halves, the second person bright yellow",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.3",
+    "date": null,
+    "build": "ef9f4de0adac8360b2d918bb778800cd",
+    "note": "a figure's move is one switch, pixels and sprites together with the beam off it: the swimmer's halves never apart; no sprite left on the menu after a lost game",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.4",
+    "date": null,
+    "build": "04974062fbf318276b8599a9aff006f9",
+    "note": "figures end when the original's do: the bomb and its sparks with the blast, the hero and the princess behind the final curtain; he no longer blinks out as a blast ends",
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

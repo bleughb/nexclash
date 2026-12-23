@@ -1,0 +1,34 @@
+{
+ "id": "lesson.colour-by-character-not-graphic",
+ "kind": "pitfall",
+ "claim": "A fixed colour keyed by graphic address or picture number gives one character several colours when another state (swimming, riding, climbing, dying) is drawn from other graphics: key it by character, and list every state's graphics.",
+ "limit": "A replay check whose model reads the same colour table passes it, and a look that never reaches the state cannot see it. A different thing drawn at the player's place (a gravestone, a blade) keeps its own colour.",
+ "evidence": [
+  {
+   "game": "games/sir_fred.md",
+   "text": "The hero dark white on land turned blue in the water: his swimming frames are composed in another buffer in two halves, whose addresses had their own table entries, filled from the water room's cells. Replay, one-colour-a-graphic check and look all passed.",
+   "quote": "the hero turned bright blue the moment he swam",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "next_check": "Find every mover call at the player's place (and beside it) over the whole recording; all its graphics share one table entry, and a made-up case per state shows the player's colour on the sprites.",
+ "words": [
+  "colour",
+  "player",
+  "state",
+  "swim",
+  "graphic",
+  "table",
+  "fixed colour",
+  "character",
+  "pose"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B2"
+ ]
+}

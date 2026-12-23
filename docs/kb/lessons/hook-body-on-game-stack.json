@@ -1,0 +1,33 @@
+{
+ "id": "lesson.hook-body-on-game-stack",
+ "kind": "method",
+ "claim": "A hook that runs the game's routine body between its own work must not CALL the body (SP 2 lower inside it): put the post-work address in the caller's return slot, jump to the body, then write the caller back.",
+ "limit": "The body must not read its own return slot as data (a POP of it, EX (SP),HL); the slot holds the post-work address while it runs.",
+ "evidence": [
+  {
+   "game": "games/sir_fred.md",
+   "text": "The mover hook CALLed the mover body; the divergence check found SP 2 lower at 0x801B on every call; the return-slot swap (mv_back) makes it equal.",
+   "quote": "SP inside the body was 2 lower than the original's",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "machine": "48K"
+ },
+ "words": [
+  "hook",
+  "stack",
+  "return address",
+  "call",
+  "sp",
+  "divergence",
+  "resume"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

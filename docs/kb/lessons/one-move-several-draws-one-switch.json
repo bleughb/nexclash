@@ -1,0 +1,38 @@
+{
+ "id": "lesson.one-move-several-draws-one-switch",
+ "kind": "method",
+ "claim": "A figure moved by several draw calls tears when its sprites are set at each call. Keep the sides until the move's last call, then change pixels and sprites in one go with the beam off the figure's rows.",
+ "limit": "The wait must fit the game's own drawing time (a pace window). Waiting for the border instead needs an interrupt or a loop that meets it every frame.",
+ "evidence": [
+  {
+   "game": "games/sir_fred.md",
+   "text": "The swimmer is two 16 x 16 halves in two calls: 5 of 200 paused frames showed them apart, none after the change; 0.05 % more time over the recording. The game's body runs on an empty image in kept calls, so registers, R and time stay the original's.",
+   "quote": "a call whose move goes on in the next one is kept",
+   "shown_on": "unknown"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "machine": "48K",
+  "xor": "yes"
+ },
+ "next_check": "Verify with the beam's line at every hook: no visible sprite change on the beam's line or the next; for each move of several calls the sprites change once, in its last call, from many places of the beam.",
+ "words": [
+  "beam",
+  "tear",
+  "halves",
+  "sprite",
+  "commit",
+  "several draws",
+  "move",
+  "switch",
+  "flicker"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

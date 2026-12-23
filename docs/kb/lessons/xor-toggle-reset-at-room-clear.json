@@ -1,0 +1,31 @@
+{
+ "id": "lesson.xor-toggle-reset-at-room-clear",
+ "kind": "method",
+ "claim": "A toggle list of XOR figures needs a reset where the game clears or redraws the room: the room draw overwrites figures without the XOR mover, so their keys stay shown. Find the clear that precedes every room draw and empty the list there.",
+ "evidence": [
+  {
+   "game": "games/sir_fred.md",
+   "text": "Without a reset at the room clear 0x73F7 up to 46 keys stayed shown; with it the most at once is 5.",
+   "quote": "Without a reset there, up to 46 shown keys built up",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "facts": {
+  "machine": "48K"
+ },
+ "words": [
+  "xor",
+  "toggle",
+  "room clear",
+  "sprite",
+  "overlay",
+  "stale"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1"
+ ]
+}

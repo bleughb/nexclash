@@ -1,0 +1,24 @@
+{
+ "id": "lesson.compare-with-figures-from-the-games-objects",
+ "kind": "method",
+ "claim": "Compose the wanted picture from the game's own objects and pictures, not from what the hooks noted: then every sprite pixel must match and no pixel tolerance is needed.",
+ "limit": "Lines seen through an open gap or lost under a nearer outline then need no exception. Keep one check against the original's screen as well: a figure it shows must not be missing.",
+ "evidence": [
+  {
+   "game": "games/fist_ii_the_legend_continues.md",
+   "text": "A limit of 4 differing pixels hid nothing but explained nothing; the model gave 3206 pictures of the recording equal to the pixel, and its last flag was a real fault (a fighter on the black end screen).",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "picture check",
+  "tolerance",
+  "model",
+  "object table",
+  "verify"
+ ],
+ "review": "source-checked",
+ "as_of": "1.4.0"
+}

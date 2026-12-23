@@ -12,6 +12,12 @@
    "game": "games/highway_encounter.md",
    "text": "Plain conversion and both modes preserve exact B0E0 registers, R and RAM on normal and NEXLOAD boot.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/sir_fred.md",
+   "text": "B1's builds passed the boot check without NEXLOAD's printer buffer; with it the game reached its own code at 0x5B1F with other bytes and crashed within 2 frames of the first mover call.",
+   "quote": "B1's tail-only boot check (nexload=False) could not see it",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",
