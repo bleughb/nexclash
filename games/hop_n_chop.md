@@ -97,7 +97,7 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 - Event ending: (0xD88D) after the third branch of the fourth world: "CONGRATULATIONS JACK / JUMPIN JACK FLASH! / LOOKOUT FOR JACK II!!", then the high score and the title. The play area has been cleared (0xAAD5) on every way there but one, a fall into the water of the bonus room: then it is printed over the room and the figures stay. Seen by a forced state, not played to.
 - Reads its own picture: no (no-trace trial: 18,057 frames of random keys and 400 frames in each of 52 rooms). 0xAD71, 0xB3AC, 0xB632, 0xB9F3 read the clean copy, where no figure is.
 - Not understood: none. 0xC293-0xC2FE is the tree whose logs are all taken: while (0xE1F8) names it, its 4 x 2 cells are printed solid in the seven inks in turn, three times ((0xE1FC) counts), then blank, and the room is copied back. Stays on the ULA; the figures stand in front of it.
-- Pace start: 20-30:SPACE; 300-310:SPACE
+- Pace start: 20-30:SPACE; 300-350:SPACE
 - Pace keys: O
 - Pace pass: 0xE700
 - Not covered: later branches (the only person's recording starts from a +3 state and cannot be replayed); the 4 open calls draw no figure and keep the original code: read at their HL load, 0xA977 runs 0xE7E1 (saves the room's colours), 0xBBA1 0xE8DD (a sound), 0xC3F7 0xE26C (scrolls a window of the screen up, buffer 0x5BE0), 0xD592 0xA57E (a bare return).
