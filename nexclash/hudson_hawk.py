@@ -6,8 +6,11 @@ Each pass the game flips the shown screen (7FFD bit 3), copies the clean play-ar
 and masks every figure into it with one plot core (pre-shifted (AND mask, graphic) pairs, a mirror path through a
 byte-reverse table). The build hooks the core where the pair buffer is complete (e_plot: the figure's ready 16 x 16 4-bit
 patterns, hudson_hawk_art, into the sprite half no one sees, placed but not shown), turns the core's two screen stores
-into reads, and hooks the flip (e_commit: this pass's sprites shown, the last pass's hidden). Interrupts stay on: the
-hooks keep 24 bytes in game RAM nothing else touches, and the pattern page they map in slot 0 is checked after each
+into reads, and hooks the flip (e_commit: this pass's sprites shown, the last pass's hidden). A room is left and entered by a
+wipe: the play area turns grey, then the hidden screen is stretched into the shown one from the middle, a step a time; e_wipe,
+e_step1 and e_step2 keep the figures on show until those rows are written over and stretch the hidden screen's with it
+(sprites twice as high, their pattern rows chosen by the step). Interrupts stay on: the
+hooks keep 32 bytes in game RAM nothing else touches and a page of their own, shown in slot 5 only inside a hook, and the pattern page they map in slot 0 is checked after each
 copy, so an IM 2 handler's 7FFD write in between only costs that pattern again. The engine brings its own verify and
 boot check (the generic ones are 48K only).
 """
@@ -26,21 +29,28 @@ CMP = list(hooklib.CMP_R)               # R included: the game reads R (LD A,R a
 
 READY, FLIP = S('local.plot.ready'), S('local.flip.entry')
 WIPE, BANKSEL = S('local.wipe.entry'), S('local.bank.select')
+STEP, COLOURS_STEP = S('local.stretch.step'), S('local.stretch.colours')
+CLEAR, ROOM, COPIER = S('local.clear.entry'), S('local.room.copy'), S('copier.entry')
 STORE, STORE_M = S('plotter.write'), S('local.plotter.write_mirror')
 LOOP, LOOP_M = S('local.plot.loop'), S('local.plot.loop_mirror')
 PAIRS, SHOWN = S('local.plot.pairs'), S('local.screen.shown')
 STV = S('local.hook.state')
 TAIL = S('start.tail')
 PBUF = hwaddr.PRINTER_BUFFER            # 0x5B00 only written (0x81D9), 0x5B01 up never touched (whole-recording scan)
-NSTATE = 24                             # not-address: hook RAM bytes at STV (asm V_* offsets)
+NSTATE = 32                             # not-address: hook RAM bytes at STV (asm V_* offsets)
 V_N, V_HALF, V_OLD, V_BAD = 3, 4, 5, 6  # not-address: offsets in the hook RAM (asm V_N, V_HALF, V_OLD, V_BAD)
 V_A2 = 7                                # not-address: offset in the hook RAM (asm V_A2)
 ROM_ORG = 0x2800                        # not-address: the alt ROM image's hook origin (asm ROM_ORG)
 ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K pages, their 16K bank
+WORK_BANK, WORK = 26, 52                # not-address: the hooks' own page (asm WORK), its 16K bank
+WIN5, W_C = 0xA000, 0x4C0               # not-address: slot 5, where a hook shows its page; the step's stretch in it (asm W_C)
+STRETCH = 23                            # not-address: the stretch a leaving wipe ends with (asm CMAX)
 BANK_N = hwaddr.BANK_SIZE
 MAX_CLEARANCE = 64                      # not-address: stack bytes below SP a hook may leave different
-SITES_HOOK = {READY: 4, FLIP: 3, WIPE: 3}   # not-address: bytes of game code each hook displaces
+SITES_HOOK = {READY: 4, FLIP: 3, WIPE: 3, STEP: 3, COLOURS_STEP: 3, CLEAR: 3, ROOM: 3}   # not-address: bytes of game code each hook displaces
 INTERIORS = {a + k: a for a, n in SITES_HOOK.items() for k in range(1, n)}
+KIND = {READY: 'p', FLIP: 'c', WIPE: 'h', STEP: 's', COLOURS_STEP: 't', CLEAR: 'd', ROOM: 'r'}
+EXITS = {'h': (BANKSEL, 2), 's': (STEP + 3, 0), 't': (COLOURS_STEP + 4, 2), 'd': (CLEAR + 3, 0), 'r': (COPIER, 2)}   # where a hook goes on, bytes pushed
 PCS = set(SITES_HOOK) | set(INTERIORS)
 WIN_X, WIN_Y = (32, 224), (0, 128)      # not-address: the play area the core clips to (columns 4-27, rows 0-127)
 SCREENS = ((hwaddr.SCREEN, hwaddr.SCREEN + hwaddr.SCREEN_SIZE), (0xC000, 0xD800))   # not-address: banks 5 and 7 pixels
@@ -118,8 +128,9 @@ class Patch:
         s = self.syms
         j = lambda t: b'\xC3' + t.to_bytes(2, 'little')
         want = [(READY, j(s['e_plot'])), (FLIP, j(s['e_commit']))]
+        want += [(CLEAR, j(s['e_drop'])), (ROOM, j(s['e_room']))]
         if not self.keep_shown:
-            want.append((WIPE, j(s['e_hide'])))
+            want += [(WIPE, j(s['e_wipe'])), (STEP, j(s['e_step1'])), (COLOURS_STEP, j(s['e_step2']))]
         if not self.keep_stores:
             want += [(STORE, b'\x1A'), (STORE_M, b'\x1A')]          # LD (DE),A -> LD A,(DE)
             want += [(LOOP, j(s['e_skip'])), (LOOP_M, j(s['e_skipm']))]    # the loops of reads skipped (their end state set)
@@ -132,6 +143,7 @@ class Patch:
             raise ValueError('not the Hudson Hawk dump: site %s holds %s, expected %s' % (bad[0][0], bad[0][2], bad[0][1]))
         if self.hooks:
             self.art(bytes(ram), {b: bytes(snap.banks[b]) for b in art.GRAPHICS})
+            self.extra_banks[WORK_BANK] = bytes(BANK_N)
             self.sites = self.hook_sites(ram)
             for a, old, new in self.sites:
                 ram[a - BANK_N:a - BANK_N + len(new)] = new
@@ -170,6 +182,7 @@ class Ns:
         self.pattern = bytearray(16384)         # not-address: size, mask or offset
         self.nr = {7: 0}
         self.state = bytearray(NSTATE)
+        self.work = bytearray(0x2000)           # not-address: the hooks' page
         self.pace = collections.Counter()
         self.c = collections.Counter()
 
@@ -177,6 +190,7 @@ class Ns:
         q = Ns.__new__(Ns)
         q.attrs = [list(a) for a in self.attrs]
         q.pattern, q.nr, q.state = bytearray(self.pattern), dict(self.nr), bytearray(self.state)
+        q.work = bytearray(self.work)
         q.pace, q.c = collections.Counter(), collections.Counter()
         return q
 
@@ -187,15 +201,25 @@ def flat64(M):
 
 
 class HookModel(hooklib.NextModel):
-    """hooklib's Next with slot 0's page: NextReg 0x50 shows a pattern page there, 0xFF the alt ROM. steal: after that many
-    pattern bytes the game's interrupt comes (its 7FFD write maps the ROM back), as it may at any instruction."""
-    pages = rom0 = None
-    steal = 0
+    """hooklib's Next with slot 0's page: NextReg 0x50 shows a pattern page there, 0xFF the alt ROM; and slot 5's: NextReg 0x55
+    shows the hooks' page (work) or the game's own (5). steal: after that many pattern bytes the game's interrupt comes (its
+    7FFD write maps the ROM back), as it may at any instruction."""
+    pages = rom0 = work = own = None
+    steal, slot5 = 0, 5
 
     def nextreg(self, reg, v):
         hooklib.NextModel.nextreg(self, reg, v)
         if reg == 0x50:                         # not-address: NextReg number
             self.sim.memory[:0x2000] = self.rom0 if v == 0xFF else self.pages[v]    # not-address: slot 0
+        elif reg == 0x55 and v != self.slot5:   # not-address: NextReg number
+            m, end = self.sim.memory, WIN5 + 0x2000                                 # not-address: slot 5
+            if v == WORK:
+                self.own, m[WIN5:end] = bytes(m[WIN5:end]), self.work
+            elif v == 5 and self.slot5 == WORK:
+                self.work[:], m[WIN5:end] = m[WIN5:end], self.own
+            else:
+                raise ValueError('page %d in slot 5' % v)
+            self.slot5 = v
 
     def write_port(self, regs, port, value, *x):
         hooklib.NextModel.write_port(self, regs, port, value, *x)
@@ -245,8 +269,8 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0, steal=0):
     ret = mem[(sp0 + up) & 0xFFFF] | mem[(sp0 + up + 1) & 0xFFFF] << 8
 
     def stop(r):
-        if kind == 'h':                         # the wipe: on at bank.select, its CALL's return pushed
-            return r[24] == BANKSEL and r[12] == (sp0 - 2) & 0xFFFF
+        if kind in EXITS:                       # the game goes on in line, its own CALL's return or PUSH on the stack
+            return r[24] == EXITS[kind][0] and r[12] == (sp0 - EXITS[kind][1]) & 0xFFFF
         return r[24] == ret and r[12] == (sp0 + up + 2) & 0xFFFF
     o = bytearray(mem)
     o[0:hwaddr.SCREEN] = alt                    # the same ROM bytes both sides (the original never reads them)
@@ -259,7 +283,7 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0, steal=0):
     sp = machine(Sim, pb, list(R), 'p', copy=True)
     ns.nr[7] = speed
     nm = HookModel(sp, speed=speed, t_line=228, lines=311)
-    nm.pages, nm.rom0, nm.steal = pages_of(patch), patch.altrom_low[1], steal
+    nm.pages, nm.rom0, nm.steal, nm.work = pages_of(patch), patch.altrom_low[1], steal, ns.work
     nm.attrs, nm.pattern, nm.nr = ns.attrs, ns.pattern, ns.nr
     low = [sp0]
     t0 = nm.now()
@@ -289,6 +313,8 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0, steal=0):
         f.append(('speed not restored', ns.nr[7], speed))
     if nm.nr.get(0x50, 0xFF) != 0xFF:           # not-address: NextReg number
         f.append(('slot 0 not the ROM after the hook', nm.nr[0x50]))    # not-address: NextReg number
+    if nm.slot5 != 5:
+        f.append(('slot 5 not the game\'s after the hook', nm.slot5))
     if nm.c['upload into a shown pattern!']:
         f.append(('upload into a shown pattern', nm.c['upload into a shown pattern!']))
     md, kept = [], []
@@ -379,6 +405,29 @@ def figure_pixels(recs, ring=True):
     return out
 
 
+def stretched(px, c):
+    """The figures' pixels as a wipe's step c puts them on show: each row of the hidden screen, from the middle outwards, on
+    c rows of the shown one (0x8A9E). Two rows at a time, as the sprites are twice as high: the row nearer the middle says
+    which (the other of a pair may be one row of the picture on, at an odd c)."""
+    if c == 1:
+        return dict(px)
+    rows, out = collections.defaultdict(list), {}
+    for (x, y), v in px.items():
+        rows[y].append((x, v))
+    for line in range(*WIN_Y):
+        near = line & ~1 if line >= 64 else line | 1            # not-address: the middle of the play area
+        for x, v in rows[64 + (near - 64) // c if line >= 64 else 63 - (63 - near) // c]:     # not-address: the same
+            out[(x, line)] = v
+    return out
+
+
+MIDDLE = range(40, 88)                          # not-address: the rows a step's first half settles, whatever stands there
+
+
+def middle(px):
+    return {k: v for k, v in px.items() if k[1] in MIDDLE}
+
+
 def sprite_pixels(ns):
     """{(x, line): (palette offset, pixel value)} of the shown sprites in the play area, higher numbers in front."""
     out = {}
@@ -388,9 +437,10 @@ def sprite_pixels(ns):
         X, Y = a[0] | (a[2] & 1) << 8, a[1] | (a[4] & 1) << 8
         base = (a[3] & 63) * 256 + (128 if a[4] & 0x40 else 0)
         xm = a[2] & 8
-        for j in range(16):
+        high = 1 << (a[4] >> 1 & 3)
+        for j in range(16 * high):
             for i in range(16):
-                b = ns.pattern[(base + j * 8 + i // 2) & 0x3FFF]
+                b = ns.pattern[(base + j // high * 8 + i // 2) & 0x3FFF]
                 v = (b >> 4 if not i & 1 else b) & 15
                 px, py = ((X + (15 - i if xm else i)) & 511) - 32, ((Y + j) & 511) - 32
                 if v and WIN_X[0] <= px < WIN_X[1] and WIN_Y[0] <= py < WIN_Y[1]:
@@ -426,7 +476,8 @@ def cell_colour_misses(mem, recs):
 def verify(patch, rzx_path, stop=None, collect=0, progress=None, ims=None):
     """Replay the original (C simulator); at every hook site run original and patched from the same state and compare
     registers (R included), memory and, at each flip, the shown sprites' pixels and colours against the figures plotted
-    since the last flip (their body and outline worked out from the original's own pair buffer). ims: images_of() the game
+    since the last flip (their body and outline worked out from the original's own pair buffer); at a wipe's start, at both
+    halves of each of its steps and when the hidden screen is cleared, against the figures the original has on show then. ims: images_of() the game
     (default: the patch's). -> (Counter, examples[, states]); failures end in '!'."""
     from . import rzx as RZ
     c = collections.Counter()
@@ -443,6 +494,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, ims=None):
     hits = collections.Counter()
     st = {'frame': 0}
     type_colour = {}                            # figure type -> the hook's palette offset at its first plot
+    show = {'px': {}, 'leave': None}            # the figures on show in the original (as sprites draw them); the wipe's direction
 
     def fail(k, info=()):
         c[k + '!'] += 1
@@ -455,8 +507,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, ims=None):
             return
         R = list(sim.registers)
         mem = flat64(sim.memory)
-        kind = 'p' if pc == READY else 'h' if pc == WIPE else 'c'
-        if collect and c['collected ' + kind] < collect:
+        kind = KIND[pc]
+        if collect and c['collected ' + kind] < collect and (recs or kind not in 'st'):
             c['collected ' + kind] += 1
             states.append((kind, R, bytes(mem), ns.copy(), list(recs)))
         if kind == 'p':
@@ -483,9 +535,26 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, ims=None):
                 fl.append(('figure colour is not its type\'s fixed colour', im.type, im.colour, got))
         if kind == 'h':
             c['wipes'] += 1
-            if not fl and shown_sprites(ns):
-                fl.append(('sprites left shown at a wipe', shown_sprites(ns)))
-            del recs[:]                          # figures plotted before the wipe are wiped from both screens
+            c['wipes with figures on show'] += bool(show['px'])
+            show['leave'] = None
+        if kind in 'st':                         # a step of the stretch: C, from the caller's register, then the hooks' own copy
+            step = R[3] if kind == 's' else st['step']
+            st['step'] = step
+            if show['leave'] is None:
+                show['leave'] = step == 1
+            new = stretched(figure_pixels(recs, patch.ring), step)
+            if kind == 't':
+                show['px'] = new
+                c['wipe steps with figures'] += bool(new)
+                c['wipe steps'] += 1
+                if show['leave'] and step == STRETCH:
+                    del recs[:]                  # the room is left: its hidden screen is never shown
+            if not fl and (sprite_pixels(ns) != new if kind == 't' else middle(sprite_pixels(ns)) != middle(new)):
+                fl.append(('figures differ from the picture the wipe has put on show', step, len(new), len(sprite_pixels(ns))))
+        if kind in 'hdr' and not fl and sprite_pixels(ns) != show['px']:
+            fl.append(('figures go before, or stay after, the original\'s', len(show['px']), len(sprite_pixels(ns))))
+        if kind in 'dr':
+            del recs[:]                          # the hidden screen is cleared or built anew
         if kind == 'c':
             c['commits'] += 1
             if not fl:
@@ -496,6 +565,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, ims=None):
                 if set(want) != set(got):
                     fl.append(('sprite pixels differ from the figures', len(set(want) - set(got)), len(set(got) - set(want))))
                 else:
+                    show['px'] = want
                     bad = sum(1 for k in want if want[k] != got[k])
                     c['figure pixel colours checked'] += len(want)
                     if bad:
@@ -512,7 +582,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, ims=None):
 
     def frame_end(sim):
         st['frame'] += 1
-        for k in ('T', 'p', 'c', 'h'):
+        for k in 'T' + ''.join(KIND.values()):
             pace[k].append(fr[k])
         fr.clear()
     fc, err = RZ.trace(rzx_path, PCS, on_pc, stop=stop, on_frame_end=frame_end)
@@ -524,7 +594,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, ims=None):
     c['frames'] = fc
     c['visible colour cells checked'] = sum(vis_cells.values())
     c['hooks never run'] = sum(1 for a in SITES_HOOK if not hits[a])
-    for k in 'pch':
+    for k in KIND.values():
         if ns.pace[k + '#']:
             c['hook T/call %s' % k] = int(ns.pace[k] / ns.pace[k + '#'])
             c['extra T/call %s' % k] = int((ns.pace[k] - ns.pace[k + 'o']) / ns.pace[k + '#'])
@@ -558,10 +628,14 @@ def unit_tests(patch, states, neg=None):
             if kind == 'c' and not fl:
                 if figure_pixels(recs, patch.ring) != sprite_pixels(ns):
                     fl.append('sprite pixels differ from the figures')
+            if kind in 'st' and not fl:
+                want, got = stretched(figure_pixels(recs, patch.ring), ns.work[W_C]), sprite_pixels(ns)
+                if want != got if kind == 't' else middle(want) != middle(got):
+                    fl.append('figures differ from the picture the wipe has put on show')
             for k in fl:
                 c['%s at speed %d: %s!' % (kind, speed, k[0] if isinstance(k, tuple) else k)] += 1
         # the game's interrupt takes the pattern page away while it is copied (its handler writes 7FFD): the same sprites
-        for steal in STEALS if kind == 'p' else ():
+        for steal in STEALS if kind in 'pst' else ():
             ns, one = ns0.copy(), ns0.copy()
             fl = hook_event(patch, kind, bytearray(mem), R, ns, alt, Sim, steal=steal)[0]
             hook_event(patch, kind, bytearray(mem), R, one, alt, Sim)
@@ -586,24 +660,46 @@ def _rom_with(patch, old, new, every=False):
 
 
 WIPE_NEG_FRAMES = 6400                  # not-address: frames: the recording's first wipe with sprites shown is at 6251
+WIPE_NEGS = ('sprites kept at a wipe', 'sprites hidden before the wipe')
 UNIT_NEG = 'page not checked after the copy'
 NEGATIVES = ('sprites never shown', 'figures left on the screen', 'R not handed back', 'body colour off by one',
-             'mirror ignored', 'sprites kept at a wipe', 'colour changes between moments')
+             'mirror ignored') + WIPE_NEGS + ('colour changes between moments',)
+
+
+def _hidden_early():
+    """The fault of the second beta build: every sprite off at the wipe's first step, before the original has written over a
+    figure. The loop runs before e_wipe and gives R back."""
+    p = Patch()
+    at = p.regblock
+    code = bytes.fromhex('F5ED5F320000C50680' '78ED9234ED913800' '10F6C13A0000' 'C600E67FED4FF1C3') + p.syms['e_wipe'].to_bytes(2, 'little')
+    code = bytearray(code)
+    keep = STV + NSTATE - 1                     # a byte of hook RAM the hooks do not use
+    for i in (4, 21):
+        code[i:i + 2] = keep.to_bytes(2, 'little')
+    code[24] = R_EARLY
+    q = Patch(rom_code=p.rom_code + bytes(code))
+    q.syms['e_wipe'] = at
+    return q
+
+
+R_EARLY = 0x7B                                  # not-address: R as it was at the loop's start, less what still runs
 
 
 def negative_patches(patch):
     out = []
     for n in NEGATIVES + (UNIT_NEG,):
         if n == 'sprites never shown':
-            p = Patch(rom_code=_rom_with(patch, b'\xF6\xC0', b'\xF6\x40'))         # e_commit: OR 0xC0 -> OR 0x40
+            p = Patch(rom_code=_rom_with(patch, b'\xF6\xC0', b'\xF6\x40', every=True))    # e_commit, show: OR 0xC0 -> OR 0x40
         elif n == 'figures left on the screen':
             p = Patch(keep_stores=True)
         elif n == 'body colour off by one':                                     # Hawk's images one palette offset on
             p = Patch(recs=lambda r: bytes(v + 16 if i % art.RECLEN == art.RECLEN - 1 and v == art.WHITE << 4 else v for i, v in enumerate(r)))
         elif n == UNIT_NEG:
-            p = Patch(rom_code=_rom_with(patch, b'\xFE\x5A\x20', b'\xFE\x5A\x06'))  # tile: JR NZ,again -> LD B,n
+            p = Patch(rom_code=_rom_with(patch, b'\xFE\x5A\x20', b'\xFE\x5A\x06', every=True))  # tile, band: JR NZ,again -> LD B,n
         elif n == 'sprites kept at a wipe':
             p = Patch(keep_shown=True)
+        elif n == 'sprites hidden before the wipe':
+            p = _hidden_early()
         elif n == 'colour changes between moments':
             p = Patch(rom_code=_rom_with(patch, b'\x3A\x07\x5C\xB0', b'\xED\x5F\x00\xB0'))  # tile: LD A,(V_A2) -> LD A,R
         elif n == 'mirror ignored':
@@ -768,6 +864,8 @@ def auto(a, z80, name, out, say):
             {k[-1]: v for k, v in cc.items() if k.startswith('calls a frame worst')}))
         say('            extra T a frame: mean %d, worst %d (of %d T a 128K frame)' % (
             cc['extra T a frame mean'], cc['extra T a frame worst'], 70908))
+        say('            wipes: %d, %d with figures on show; %d steps, %d with figures: the same on show as the original\'s' % (
+            cc['wipes'], cc['wipes with figures on show'], cc['wipe steps'], cc['wipe steps with figures']))
         say('            colours: %d figure pixel colours checked; %d plots each its type\'s one fixed colour; %d body pixels '
             'over a cell of another colour (one colour a figure); %d wrapped columns' % (
                 cc['figure pixel colours checked'], cc['figure colours checked (one colour a figure type)'],
@@ -795,7 +893,7 @@ def auto(a, z80, name, out, say):
                 outcomes[n] = outcomes.get(n) or bool(k)
                 say('Negative  : %s: %d failures -> %s' % (n, k, 'caught' if k else 'MISSED'))
                 continue
-            nc, _ = verify(p, r, stop=WIPE_NEG_FRAMES if n == 'sprites kept at a wipe' else min(quick or 3000, 3000))
+            nc, _ = verify(p, r, stop=WIPE_NEG_FRAMES if n in WIPE_NEGS else min(quick or 3000, 3000))
             k = sum(v for kk, v in nc.items() if kk.endswith('!'))
             got = bool(k) if nc['commits'] or nc['plots'] else None
             outcomes[n] = True if outcomes.get(n) or got else got if outcomes.get(n) is None else outcomes[n]   # caught by any recording

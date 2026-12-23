@@ -100,14 +100,42 @@
    "addr": "0x89BE",
    "bytes": "3e07cda69e210040",
    "mask": "ffffffffffffffff",
-   "note": "the room-change and death wipes' first step (CALLs from 0x8A0F, 0x8A1E, 0x8A83, 0x8A92): LD A,7 / CALL bank.select, then the shown screen copied to the hidden one and wiped row by row with no flip for up to 55 frames. Patched: the LD A,7 and the CALL's first byte become JP e_hide (the shown sprites hidden and the unshown ones dropped, then A = 7 and on to bank.select with 0x89C3 as its return)"
+   "note": "the wipes' first step (CALLs from 0x8A0F, 0x8A1E, 0x8A83, 0x8A92): LD A,7 / CALL bank.select, then the frame round the play area copied to the shown screen and the play area's colours turned grey; its picture and its figures stay until the steps write over them. Patched: the LD A,7 and the CALL's first byte become JP e_wipe (notes which rows the sprites on show stand in, then A = 7 and on to bank.select with 0x89C3 as its return)"
+  },
+  {
+   "name": "local.stretch.step",
+   "addr": "0x8AA1",
+   "bytes": "3ad370e6010f4721",
+   "mask": "ffffffffffffffff",
+   "note": "a step of the wipe that stretches the hidden screen out (0x8A9E, C = the stretch: 1 to 23 leaving a room, 23 to 1 entering one), after its HALT: LD A,(shown) / AND 1. Each of the hidden screen's rows from the middle outwards goes to C rows of the shown one. Patched: the LD A,(shown) becomes JP e_step1 (the figures of the middle 64 rows stretched with it, then the LD and back at +3)"
+  },
+  {
+   "name": "local.stretch.colours",
+   "addr": "0x8AF6",
+   "bytes": "c53ad370e6010f47",
+   "mask": "ffffffffffffffff",
+   "note": "the same step when its pixel rows are done, before its colours: PUSH BC / LD A,(shown). Patched: the first 3 bytes become JP e_step2 (the outer rows' figures, then the two and back at +4)"
+  },
+  {
+   "name": "local.clear.entry",
+   "addr": "0x8466",
+   "bytes": "3ad3702fe6010ff6",
+   "mask": "ffffffffffffffff",
+   "note": "clears the hidden screen (messages, menu, game over): LD A,(shown) / CPL. Patched: the LD A,(shown) becomes JP e_drop (the sprites made for the hidden screen are dropped)"
+  },
+  {
+   "name": "local.room.copy",
+   "addr": "0x8C04",
+   "bytes": "cdd79e3a5371cd38",
+   "mask": "ffffffffffffffff",
+   "note": "a room is entered: CALL copier.entry, the new scenery to the hidden screen, before its figures are plotted. Patched: JP e_room (the sprites made for the hidden screen before are dropped, then the CALL)"
   },
   {
    "name": "local.bank.select",
    "addr": "0x9EA6",
    "bytes": "c5e6074f3ad470e6",
    "mask": "ffffffffffffffff",
-   "note": "pages bank A (0-7) at 0xC000 through 7FFD, ROM 1 kept (OR 16). Not patched: e_hide goes on here as the wipe's CALL did"
+   "note": "pages bank A (0-7) at 0xC000 through 7FFD, ROM 1 kept (OR 16). Not patched: e_wipe goes on here as the wipe's CALL did"
   },
   {
    "name": "mask.table",
@@ -141,7 +169,7 @@
    "name": "local.hook.state",
    "kind": "value",
    "value": "0x5C00",
-   "note": "24 bytes of hook RAM: 0x5B01-0x5CC7 is never read, written or run over the whole recording (scan) and NEXLOAD keeps 0x5C00 up (it loses the printer buffer); the lowest SP is 0x5CC8 and hook plus interrupt pushes reach about 0x5C98, well above it. The build writes them zero"
+   "note": "32 bytes of hook RAM: 0x5B01-0x5CC7 is never read, written or run over the whole recording (scan) and NEXLOAD keeps 0x5C00 up (it loses the printer buffer); the lowest SP is 0x5CC8 and hook plus interrupt pushes reach about 0x5C98, well above it. The build writes them zero"
   },
   {
    "name": "local.art.hero",
