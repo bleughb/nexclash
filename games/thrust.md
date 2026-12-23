@@ -93,6 +93,10 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Default 3: met: sprite numbers give the order, the higher in front: shield 0-3, pod 4-7, ship 8-11, enemy shots 12-44 (one a gun), own shots 45-48 (asm/thrust_hooks.asm `figures`, `shots`); the game's line art has no order of its own
 - Default 4: met: one palette row a kind in the hooks' start-up (`palette`), pixel 1 the line, 2 the inside, 3 the outline; the colour cells are read only to leave a sprite out where they show no ink
 - Default 5: met: 0x9BE8 hides all 49 sprites as the picture is wiped, 21 times in the recording, none left on any wiped screen
+- Look moment 1: same place; the ship dark white, solid black inside, in front of the cyan shield ring that is open round it; the enemy shot red at the same place, no second cross beside it; land, fuel tank and panel unchanged.
+- Look moment 2: same place; the ship turned to the right, its nose over the ring, one ring pixel left outside its black edge; the sky shows inside the ring; nothing left behind.
+- Look moment 3: same place; the ship pointing up inside the whole ring, both in their own colours as before; the land's edge unchanged.
+- Look moment 4: same place; the ship turned on, white in the cyan ring; the enemy shot red just above the land, where the original has it; no square round any figure.
 
 ## Design changes
 - 2026-12-23 B2, after the first pass: a frame-by-frame emulator test found the game's own yellow cross for one frame in 40 (build 4397c263): the beam came between the game's drawing and the hook behind it. The same for the pod, for shots while the land scrolls and for the wipe. Now each waits for the beam first.
