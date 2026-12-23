@@ -1,0 +1,155 @@
+{
+ "name": "city_connection",
+ "game": "City Connection (48K)",
+ "doc": "city_connection.md",
+ "engine": "city_connection",
+ "reference": "city_connection",
+ "inputs": {
+  "snapshot": {
+   "name": "city_connection.z80",
+   "md5": "0d1740a833bfc87c7b992c9ca4142f5c",
+   "path": "city_connection/city_connection.z80",
+   "note": "the file to process, at the start of the menu"
+  },
+  "recordings": [
+   {
+    "name": "city_connection.rzx",
+    "md5": "3fe70519b4ab9d890115e0df951ee0e6",
+    "path": "city_connection/city_connection.rzx",
+    "role": "verify: the first course played by a person, London to China (18798 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "city_connection"
+ ],
+ "own_modules": [
+  "city_connection"
+ ],
+ "data": [
+  "asm/city_connection_hooks.asm",
+  "docs/profiles/city_connection.json",
+  "docs/sites/city_connection.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "city_connection.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 8,
+  "note": "auto: the replay with registers, R and RAM at every copy; the sprites against the game's own plotter calls, screen and sprites against the original's picture; random scenes, a lost car's pieces and empty pages as unit cases"
+ },
+ "outputs": {
+  "plain": {
+   "file": "city_connection.nex",
+   "md5": "bed32316e3c17624abdf068c5eb8d19b"
+  },
+  "sprites": {
+   "file": "city_connection_sprites.nex",
+   "md5": "95a4b5fa888278d12a83760fd841c027"
+  },
+  "nooutline": {
+   "file": "city_connection_nooutline.nex",
+   "md5": "8dcf91125e78a2646b5debe4920cd5c9"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "City Connection (48K)",
+  "engine_col": "city_connection (city_connection.md)",
+  "build": "city_connection_sprites.nex (every moving figure and the cans as sprites)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:city_connection"
+ ],
+ "techniques": [
+  {
+   "application": "city_connection.figures",
+   "id": "patch.pixel-ownership",
+   "revision": 1,
+   "target": "each figure a sprite over its own drawing on the ULA, every pixel of its body covered",
+   "phases": []
+  },
+  {
+   "application": "city_connection.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the picture's copy at 28 MHz, the original's 523.9 lines (memory waits included) waited out",
+   "phases": []
+  },
+  {
+   "application": "city_connection.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "sprites and copy change below the picture, between line 192 and line 24 of the next frame",
+   "phases": []
+  },
+  {
+   "application": "city_connection.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the copy, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "city_connection.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R given back as the original's wait and copy leave it",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/city_connection.md"
+   ],
+   "coverage": "688 copies timed with memory waits in the simulator",
+   "result": "the pass waits in its copy anyway: the hook lies inside that time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/city_connection.md"
+   ],
+   "coverage": "the whole recording, all memory at every copy",
+   "result": "the game reads its figures in its buffer; they stay there"
+  },
+  "decision": "sprites over the game's own figures, one hook at the copy",
+  "next_experiment": "hardware: the figures show, roads cover them, exit 0"
+ },
+ "built_from": {
+  "sources": "1da8de20535c0701",
+  "outputs": {
+   "sprites": "95a4b5fa888278d12a83760fd841c027",
+   "nooutline": "8dcf91125e78a2646b5debe4920cd5c9"
+  }
+ },
+ "results": [
+  {
+   "application": "city_connection.figures",
+   "check": "the sprites and the picture against the original's own drawing at every copy",
+   "scope": "the recording",
+   "evidence": "games/city_connection.md#results",
+   "status": "pass",
+   "build": "95a4b5fa"
+  }
+ ]
+}

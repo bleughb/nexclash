@@ -285,6 +285,90 @@
    "note": "the mask of a letter in the window: text, no figure"
   },
   {
+   "name": "local.copy.halt",
+   "kind": "value",
+   "value": "0x814A",
+   "note": "EI / HALT before the wait"
+  },
+  {
+   "name": "local.copy.di",
+   "kind": "value",
+   "value": "0x814C",
+   "note": "the DI after it"
+  },
+  {
+   "name": "local.draw.car",
+   "kind": "value",
+   "value": "0x8CC9",
+   "note": "the car drawn where its record says, its background kept first"
+  },
+  {
+   "name": "local.draw.balloon",
+   "kind": "value",
+   "value": "0x9DF9",
+   "note": "the balloon drawn"
+  },
+  {
+   "name": "local.draw.vans",
+   "kind": "value",
+   "value": "0xA009",
+   "note": "the vans drawn"
+  },
+  {
+   "name": "local.draw.oil",
+   "kind": "value",
+   "value": "0x9A00",
+   "note": "the thrown oil drawn"
+  },
+  {
+   "name": "local.draw.spikes",
+   "kind": "value",
+   "value": "0x9A0C",
+   "note": "the spikes drawn, one line higher"
+  },
+  {
+   "name": "local.draw.cat",
+   "kind": "value",
+   "value": "0xA000",
+   "note": "the cat drawn"
+  },
+  {
+   "name": "local.draw.cans",
+   "kind": "value",
+   "value": "0x930C",
+   "note": "the cans drawn"
+  },
+  {
+   "name": "local.draw.roads",
+   "kind": "value",
+   "value": "0x8121",
+   "note": "the roads laid over the figures"
+  },
+  {
+   "name": "local.copy.call",
+   "kind": "value",
+   "value": "0x8100",
+   "note": "the copier's entry in its jump table"
+  },
+  {
+   "name": "local.pieces.start",
+   "kind": "value",
+   "value": "0xB800",
+   "note": "the car broken into its 16 pieces"
+  },
+  {
+   "name": "local.pieces.pass",
+   "kind": "value",
+   "value": "0xB803",
+   "note": "one pass of the flying pieces, with its copy"
+  },
+  {
+   "name": "local.back.page",
+   "kind": "value",
+   "value": "0x7C6C",
+   "note": "return of the copy of an empty page (GAME OVER, the menu's first): no figure"
+  },
+  {
    "name": "local.copy.hl",
    "kind": "value",
    "value": "0x812E",

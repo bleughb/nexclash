@@ -96,7 +96,9 @@ backs:  dw SITE_LOCAL_BACK_PASS
         dw 0                    ; every other page: no figure in it
         db 0
 
-h_pre:  call hlib_pace_open
+h_pre:  ld hl,0                 ; each copy is timed by itself: at a player's faster clock nothing is owed to the next
+        ld (HLIB_V_PACE + 4),hl
+        call hlib_pace_open
         ld hl,(V_SP)            ; the game's stack: AF, the return address
         inc hl
         inc hl
@@ -124,6 +126,7 @@ h_pre:  call hlib_pace_open
         ld a,(hl)
         ld (V_MODE),a
 ; below the picture: from here to line 24 of the next frame nothing that changes is on show
+neg_beam:
         ld de,0
 .w:     dec de
         ld a,d
@@ -164,6 +167,7 @@ CANREC  EQU 10          ; not-address
 
 ; after the copy: the buffer as the game left it, the pieces of the car made ready, the original's time waited out
 h_post: call hlib_pace_tick
+neg_back:
         ld a,(V_SW)
         rrca
         ld ix,SITE_LOCAL_CAN_FIRST
@@ -178,6 +182,7 @@ h_post: call hlib_pace_tick
         call z,h_pieces
         ld hl,TGT16
         ld a,(V_SPD)
+neg_time:
         jp hlib_pace_wait
 
 ; the can at IX: if it is in the window and no road lies on it, its cell and the one it covers change places. C = its bit
@@ -261,6 +266,7 @@ h_list: xor a
 ; the lost car's pieces
         ld a,(V_LAST)
         and M_PCS
+neg_pieces:
         call z,h_pieces         ; the first copy: the pieces of the picture it was lost in
         ld ix,SITE_LOCAL_PIECES
         ld b,0
@@ -860,7 +866,7 @@ e_end:  nextreg HW_NR_MMU0,STATE
         pop iy
         pop ix
         HLIB_SPEED_OUT_A V_SPD
-        ld a,D_COPY
+neg_r:  ld a,D_COPY
         call hlib_r_set
         HLIB_R_OUT
         pop hl
