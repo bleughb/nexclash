@@ -20,6 +20,12 @@
    "text": "The copier's second CALL (rows 8-9, the end of a full copy) becomes a CALL to a stub that CALLs the copier, then the commit: 386 commits in 2000 frames, the sprite layer equal to the live figures' visible pixels at each.",
    "quote": "the copier's second CALL 0x7D23 becomes a CALL to a stub that runs the copier, then the commit",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/pippo.md",
+   "text": "The copy can end while the beam is in the picture: a figure changing its pose there was torn for a frame. Commit after the copy AND after line 191; verify counts sprite writes inside lines 0-191.",
+   "quote": "the sprites were set when the view's copy ended, near line 127 of the picture",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
