@@ -394,7 +394,7 @@ def _diffs(x, y, step=256):
     return out
 
 
-def event(patch, mem, R, ns, speed=0, stop=None, dead=()):
+def event(patch, mem, R, ns, speed=0, stop=None):
     """From R to stop (default: the return of the routine R stands in): the original with its ball drawer silent, and the build, from the same
     state. mem: the original's memory, its screen without the figures. -> ([failures], info)"""
     from .simpool import machine
@@ -426,7 +426,7 @@ def event(patch, mem, R, ns, speed=0, stop=None, dead=()):
         return ['the build did not come to its end'], None
     ro, rp, pa = so.registers, sp.registers, sp.memory
     ns.code[:] = pa[HOOKS:HOOKS + len(ns.code)]
-    bad = [(i, ro[i], rp[i]) for i in CMP if ro[i] != rp[i] and i not in dead]
+    bad = [(i, ro[i], rp[i]) for i in CMP if ro[i] != rp[i]]
     if bad:
         f.append(('registers', bad[:5]))
     oa = bytearray(so.memory)
@@ -528,7 +528,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         fl, info = event(patch, mem, R, ns, stop=stop_at)
         if kind == 'interrupt' and info is None and fl == ['the original did not come to its end']:
             ns.__dict__.update(before.__dict__)             # it waits for other interrupts: its draws one by one
-            fl, info = event(patch, mem, R, ns, stop=lambda q: q[24] == IRQ + 3, dead=(0, 1, 2))       # not-address: A, F and B are on the stack already
+            fl, info = event(patch, mem, R, ns, stop=lambda q: q[24] == IRQ + 3)
             kind = 'interrupt that waits'
         elif kind == 'interrupt':
             st['inside'] = True
@@ -575,13 +575,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
 # ---- cases the recording may not reach -----------------------------------------------------------------------------------
 
-DEAD_WAIT = (0, 1, 2)                   # not-address: A, F and B at the interrupt's fourth instruction: on the stack already
-
 
 def _event(patch, st, ns, speed):
     kind, R, mem, _ns, pc = st
     if kind == 'interrupt that waits':
-        return event(patch, bytearray(mem), list(R), ns, speed, stop=lambda q: q[24] == IRQ + 3, dead=DEAD_WAIT)[0]
+        return event(patch, bytearray(mem), list(R), ns, speed, stop=lambda q: q[24] == IRQ + 3)[0]
     stop = (lambda q: q[24] == pc + 3) if kind == 'lift' or pc in WHOLE else None
     return event(patch, bytearray(mem), list(R), ns, speed, stop)[0]
 
@@ -619,7 +617,7 @@ def draw_cases(patch, mem, every=1):
                     if info and info['late']:
                         c['draws put off'] += 1
                         R[12], R[24], R[25], R[26] = S('local.spare.stack'), IRQ, 0, 0
-                        f2, info = event(patch, m, R, ns, k >> 1 & 3, stop=lambda q: q[24] == IRQ + 3, dead=DEAD_WAIT)
+                        f2, info = event(patch, m, R, ns, k >> 1 & 3, stop=lambda q: q[24] == IRQ + 3)
                         fl += f2 + (['still not shown after an interrupt'] if info and (info['late'] or sorted(entries(patch, ns, 'ENT')) != sorted(entries(patch, ns, 'HWT'))) else [])
                     if turn and shown(ns):
                         fl.append('sprites left after the second draw')

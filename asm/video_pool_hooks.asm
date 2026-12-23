@@ -34,7 +34,7 @@ K_XLIFT   EQU 101                                 ; not-address: refresh count
 K_XEND    EQU 114                                 ; not-address: refresh count
 K_CLR     EQU 97                                 ; not-address: refresh count
 K_LATE    EQU 125                                 ; not-address: refresh count
-K_INT     EQU 119                                 ; not-address: refresh count
+K_INT     EQU 117                                 ; not-address: refresh count
 
 ; interrupts off (the state found on the stack), 28 MHz. The stack: HL, DE, BC, A = I and the state in F, AF.
         MACRO ENTER
@@ -187,6 +187,8 @@ e_int:  di
         xor b
         ld r,a
         pop bc
+        pop af
+        push af
         push bc
         jp SITE_IRQ_HANDLER + 3
 
