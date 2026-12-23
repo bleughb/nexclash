@@ -10,7 +10,7 @@
 ;   interrupts off, never while line 248 (the frame interrupt) can come; then the time that is left of the original's slow
 ;   copy is waited out (asm/lib/hlib_pace.asm), less what the notes took;
 ; - the notes are dropped where the game drops its figures: the end of its undo, and the buffer emptied;
-; - the one place that clears the screen itself, window and all, takes every sprite off;
+; - the one place that clears the screen itself clears the window first, then takes every sprite off, then goes on;
 ; - the front waves of zone 1 hide the boat: they stay scenery and are shown a second time as sprites, in the game's order.
 ; The hook page is at slot 0 only while a hook runs. The game reads ROM bytes for its random numbers (0xF4D3), so the ROM is
 ; back for the game; its interrupt handler reads 0x0400-0x04FF only (sound noise): those bytes are in the hook page too, and
@@ -67,12 +67,15 @@ s_copy: nextreg HW_NR_MMU0,PAGE
         jp copy
 x_copy: nextreg HW_NR_MMU0,0xFF
         ret
-s_cls:  nextreg HW_NR_MMU0,PAGE
+s_cls:  ld hl,HW_SCREEN         ; the upper two thirds, with the window; when its last line is gone the sprites go too
+        ld bc,0x1000            ; not-address: a size
+        call SITE_LOCAL_CLEAR_FILL
+        nextreg HW_NR_MMU0,PAGE
         call hide
         nextreg HW_NR_MMU0,0xFF
-        ld a,1
-        ld (SITE_LOCAL_CLEAR_VALUE),a
-        jp SITE_SCREEN_CLEAR + 5
+        ld hl,HW_SCREEN + 0x1000        ; not-address: a size
+        ld bc,0x0800            ; not-address: a size
+        jp SITE_LOCAL_CLEAR_FILL
 s_isr_in: push af               ; the handler's first instructions; a hook's own time stops here
         push bc
         push de

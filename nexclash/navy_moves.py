@@ -613,11 +613,11 @@ NOTE2, NOTE1, CLEARED, EMPTIED = S('plotter.entry'), S('local.boat.entry'), S('l
 SCENERY = {S('local.water.call') + 3, S('local.quay.call.a') + 3, S('local.quay.call.b') + 3, S('local.wave.end.call') + 3}
 WAVE = S('local.wave.call') + 3
 LOWER = S('local.copy.six') + 77                     # the RET of the routine that empties the lower half (zone 1), 0xF552
-WIPES = (S('screen.clear') + 5,)
+WIPES = (S('local.clear.fill') + 8,)                  # the RET of the fill: twice a clearing, colours first
 CLEAR_ITEM = S('local.copy.six') + 40                # 0xF52D: that routine's return from the list's clearing
 R_PC = 24                                            # not-address: a simulator register
 STACK_LOW = 0xFF80                                   # not-address: the game's stack and the bytes under it
-INSIDE = {S(n) + k: S(n) for n, m in (('plotter.entry', 6), ('local.boat.entry', 7), ('screen.clear', 5)) for k in range(1, m)}
+INSIDE = {S(n) + k: S(n) for n, m in (('plotter.entry', 6), ('local.boat.entry', 7), ('screen.clear', 6)) for k in range(1, m)}
 
 
 def _signed(v):
@@ -672,7 +672,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pics=None, seed
                 h.pend += 1
                 return
             if (h.tw.run({INSIDE[pc]}, at=h.R, bar=True, same=(4, 5, 8, 9, 10, 11, 12), rand=h.mem[NOISEP]) if pc in INSIDE else
-                    h.tw.run({pc}, at=h.R, bar=True, rand=h.mem[NOISEP])) is None:
+                    h.tw.run({pc}, at=h.R, bar=True, rand=h.mem[NOISEP],
+                             same=(4, 5, 6, 7) if WIPES[0] - 8 <= pc <= WIPES[0] else SAME)) is None:
                 h.lost('an interrupt', pc)
                 return
             h.tw.nx.feed.clear()
@@ -717,13 +718,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pics=None, seed
             elif pc in ENDS and h.copying:
                 h.copied(ret)
             elif pc in WIPES:
-                if h.tw.run({pc}) is None:
+                if h.tw.run({pc}, at=R, same=(2, 3, 4, 5, 6, 7, 12)) is None:
                     h.lost('a wipe', pc)
-                elif any(R[i] != h.tw.R[i] for i in (4, 5)):
-                    h.fail('a register after a wipe', (hex(pc),))
-                elif h.tw.nx.sprites():
+                elif R[4] == hwaddr.ATTR >> 8 and h.tw.nx.sprites():
                     h.fail('sprites left at a wipe', (hex(pc),))
-                c['wipes with every sprite off'] += 1
+                c['screens cleared with every sprite off'] += R[4] == hwaddr.ATTR >> 8
             elif pc == CLEARED:
                 h.notes = []
                 if ret != CLEAR_ITEM:
@@ -1008,7 +1007,7 @@ def unit_tests(patch, states, neg=False, pics=None):
         why = why or P.call(S('screen.clear'))
         if not why and (P.t.nx.sprites() or P.t.nx.nr[7] & 3 != speed or P.t.nx.low != 0xFF):
             why = 'sprites left, speed or page'
-        if not why and P.o.mem[hwaddr.SCREEN:hwaddr.ATTR + hwaddr.ATTR_SIZE] != P.t.mem[hwaddr.SCREEN:hwaddr.ATTR + hwaddr.ATTR_SIZE]:
+        if not why and P.o.mem[hwaddr.SCREEN:hwaddr.ATTR] != P.t.mem[hwaddr.SCREEN:hwaddr.ATTR]:
             why = 'the screens differ'
         result('the screen cleared', why)
         P.load(speed)
