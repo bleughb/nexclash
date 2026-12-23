@@ -6,7 +6,7 @@
  "evidence": [
   {
    "game": "games/marsport.md",
-   "text": "Start at 0x1F3D, return to 0x1B76, filler there: both 1.0 builds reset at the first key. The commit also kept a page in slot 1 while interrupts ran, and NextZXOS's routine calls 0x386E (read, not traced). 1.1 with Sinclair's ROM plays; no hook changed.",
+   "text": "Start at 0x1F3D, return to 0x1B76, filler there: both 1.0 builds reset at the first key. The commit also kept a page in slot 1 while interrupts ran, and NextZXOS's routine calls 0x386E (read, not traced). The plain build with Sinclair's ROM plays; the sprite build is still open.",
    "shown_on": "jnext"
   },
   {
@@ -16,7 +16,7 @@
   },
   {
    "game": "games/karnov.md",
-   "text": "The default build hung in its first frames: it waits with interrupts on while its page is in slot 1, where NextZXOS's routine calls 0x386E. Sinclair's ROM in slot 0 under the page ends it (ram_slot1_after_alt). The ROM paths check names it only when given the Next's ROM.",
+   "text": "The default build hung in its first frames: it waits with interrupts on while its page is in slot 1, where NextZXOS's routine calls 0x386E. Sinclair's ROM in slot 0 under the page ends the hang (ram_slot1_after_alt); other faults keep it open. Only a check with the Next's ROM names it.",
    "shown_on": "jnext"
   }
  ],

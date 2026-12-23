@@ -284,9 +284,6 @@ class Patch:
         self.tail_addr = TAIL_ADDR
         self.max_tail = 428
         self.slot1 = (ALT_PAGE, REGBLOCK)
-        # The page stays in slot 1 and the game waits for the ROM's interrupt: NextZXOS's routine calls into this slot (1.0 hung there on a
-        # Next), and the game reads ROM bytes that differ there. So slot 0 is Sinclair's ROM, whatever the machine's own is
-        self.altrom, self.ram_slot1_after_alt = (REGBLOCK, REGBLOCK), True
         self.extra_banks = {}
         self.figs, self.pats, self.mem, self.page, self.data = {}, [], b'', b'', b''
         self.sites = []

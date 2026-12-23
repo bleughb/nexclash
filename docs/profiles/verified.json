@@ -4872,11 +4872,10 @@
    "doc": "karnov.md",
    "nex": {
     "plain": "179986522d1dad0fec84155fcbf84c71",
-    "sprites": "eb00463c8c7d46344a1b89c61b0ec6cb"
+    "sprites": "925333b45cb8210eeedf50becb411334"
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
    "variants": [
     {
      "record": "karnov",
@@ -4886,10 +4885,9 @@
      "proof": "differential",
      "nex": {
       "plain": "179986522d1dad0fec84155fcbf84c71",
-      "sprites": "eb00463c8c7d46344a1b89c61b0ec6cb"
+      "sprites": "925333b45cb8210eeedf50becb411334"
      },
-     "grade": "human-played",
-     "mark": "beta"
+     "grade": "human-played"
     }
    ]
   },
@@ -5358,11 +5356,10 @@
    "doc": "marsport.md",
    "nex": {
     "plain": "600b9062f210262b5570c3902fb6d9ff",
-    "sprites": "0bac1f7113f84c08aadc4649618bae33"
+    "sprites": "a4a0bca07281dbb194a950ff6e40ac49"
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
    "variants": [
     {
      "record": "marsport",
@@ -5372,10 +5369,9 @@
      "proof": "differential",
      "nex": {
       "plain": "600b9062f210262b5570c3902fb6d9ff",
-      "sprites": "0bac1f7113f84c08aadc4649618bae33"
+      "sprites": "a4a0bca07281dbb194a950ff6e40ac49"
      },
-     "grade": "human-played",
-     "mark": "beta"
+     "grade": "human-played"
     }
    ]
   },
