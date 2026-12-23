@@ -6635,6 +6635,38 @@
    ],
    "edition_of": "phantis"
   },
+  "ee60fc5434ac6c07efa815152f69ae0a": {
+   "game": "Pippo (48K)",
+   "doc": "pippo.md",
+   "nex": {
+    "plain": "6ee5e513d7dc48fd33cfdc353f3ad8d9",
+    "sprites": "448979fb68a61c6aafbee9be79f1d751",
+    "sprites_nooutline": "7f7a0f7b79f4b549b670605d6e0dd572",
+    "sprites_original": "8e53d840478329e695c0410fad6d0982",
+    "sprites_steps": "c8705f83fe10d0a29bdf6c1922b2c7b8"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "pippo",
+     "game": "Pippo (48K)",
+     "doc": "pippo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "6ee5e513d7dc48fd33cfdc353f3ad8d9",
+      "sprites": "448979fb68a61c6aafbee9be79f1d751",
+      "sprites_nooutline": "7f7a0f7b79f4b549b670605d6e0dd572",
+      "sprites_original": "8e53d840478329e695c0410fad6d0982",
+      "sprites_steps": "c8705f83fe10d0a29bdf6c1922b2c7b8"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "12b2b90720c396c1aa5dbe768a880ed5": {
    "game": "Platoon",
    "doc": "platoon.md",
