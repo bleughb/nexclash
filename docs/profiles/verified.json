@@ -929,8 +929,8 @@
    "game": "Batman: The Caped Crusader, A Fete Worse than Death (128K)",
    "doc": "batman_the_caped_crusader.md",
    "nex": {
-    "plain": "0262d7b7e9869414b6752ed479a7b784",
-    "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
+    "plain": "a402a72e1df3828714a1e33c48c2ed65",
+    "sprites": "ee4106a7bb194d9372526f2ee1a9cd2b"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -943,8 +943,8 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "0262d7b7e9869414b6752ed479a7b784",
-      "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
+      "plain": "a402a72e1df3828714a1e33c48c2ed65",
+      "sprites": "ee4106a7bb194d9372526f2ee1a9cd2b"
      },
      "grade": "human-played",
      "mark": "beta"
