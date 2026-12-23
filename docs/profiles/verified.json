@@ -8910,6 +8910,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "venturama",
@@ -8923,7 +8924,8 @@
       "nooutline": "c4f206378f99bd8a5ef6b22f64422151",
       "steps": "6a97e47408408b2a6d0e0545b758e4f3"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },

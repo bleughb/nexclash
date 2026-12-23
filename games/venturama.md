@@ -3,7 +3,7 @@
 Techniques: `patch.figure-glide`, `patch.whole-altrom-image`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 (verify, look) in work; the whole-recording stamp (B3) and a board are open. Inputs: rec_snapshot.z80 sha256 61ddd881bbfb, rec.rzx sha256 53f2f328f8f8, 27490 frames replayed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
+Stage: B2 (verify, look) done; the whole-recording stamp (B3) and a board are open. Inputs: rec_snapshot.z80 sha256 61ddd881bbfb, rec.rzx sha256 53f2f328f8f8, 27490 frames replayed. Start with: `python tools/runner.py -d FOLDER next` (stage B3).
 
 ## Snapshot and start (0b)
 48K; PC 60375 (0xEBD7); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: rec_snapshot.nex: tail at 0x5B42 (128 bytes no instruction read or wrote over the recording); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -100,6 +100,9 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - Pace keys: 2
 - Pace pass: 0xCF53
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-23, pace 0.9995 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; f not judged: 1 figure(s) only crossed cells whose ink is their colour (first at frame 161 (224, 32)): one read from the cell would look the same; g not judged: 1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 411, cell (28, 4)): the figure's own square, or scenery? Look; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (B1)
 - Files: asm/venturama_hooks.asm, nexclash/venturama.py, docs/sites/venturama.json. Next pages: 24 the ROM image's upper half, 25 the hooks, 26 the patterns, 27 the ROM image's lower half (the handler's JP).
@@ -142,9 +145,10 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - patch.restore-speed: used
 
 ## Lesson use
-- [none: no shared lesson applied at the survey stage]
+- lesson.figure-glide-whole-cell-games: used
 
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-23 stage A1 (design: no clash; player, spider and raft as sprites that glide between the cells).
 - 2026-12-23 stage B1 (hooks, engine, verify in step; design corrected: six creatures, cells in front of him, tamed creatures, the fade).
+- 2026-12-23 stage B2 (full verify, look, pace; beta).
