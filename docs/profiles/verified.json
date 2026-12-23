@@ -828,6 +828,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "avenger",
@@ -841,7 +842,8 @@
       "nooutline": "875e2f298c21b821e6f9194c121aee08",
       "red": "98c94d9dc38aea8adda6876ad614ee11"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
