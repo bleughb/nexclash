@@ -60,12 +60,11 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - Hide 0xD279: the original keeps its figures +1 frames (recording): so does the build: its hook gives the screen their colours and takes the sprites off, and the original's own picture is wiped line by line
 - Hide 0xAECB: the original keeps its figures +0 frames (recording)
 - Player colour: dark white
-- Figure colours: game: objects of the list 0x5B7D: 0x5B13 is painted by 0xD15B, constant for the object's life; fixed: player, rocket, flame, hand, flash and arrows dark white, helicopter bright cyan (its colour in room 3, also in the flight where the original takes the cells')
+- Figure colours: game: objects of the list 0x5B7D: 0x5B13 is painted by 0xD15B, constant for the object's life (two discs of one shape in the first room: yellow and magenta; the yellow one and the dark white player pass each other there: two figures); fixed: player, rocket, flame, hand, flash and arrows dark white, helicopter bright cyan (its colour in room 3, also in the flight where the original takes the cells')
 - Player figure: frame 8071, 45,118-58,133: the masked man drawn by 0xCC7B from 0xCD8B, the routine the control keys reach
 - Attribute squares: none on the display: the objects' boxes go to the shadow, so a cloud or a tower keeps its colours when a bird crosses it.
 - Items: the wall switches (pixels by 0xCE12, one cell of colour by 0xCE73 / 0xCE9F) stay on the ULA: black paper, one ink cell that holds only the switch, so no square shows.
 - See-through effect: yes: the figures are XORed over the scenery (0xD0FD XOR (HL)), scenery shows inverted inside them; the default build is solid, the original's look is the NXC option `Original see-through`, off
-- Figure colours: by type: the game gives each object of a room its colour (the two discs of the first room are one shape, yellow and magenta); one figure keeps its colour as long as it is on show.
 - NXC options: `No figure outlines`, `Original see-through`; one byte each in the hooks' page (which of the four sets of pictures is sent), so they go together. All four sets lie in every build, with the default's sprite places: an option never changes a place or a time.
 - Figure outline: shape: no mask exists (XOR); 1 pixel, up / down / left / right only, black; the menu line `No figure outlines` gives the build without it
 - Holes: a non-ink pixel enclosed by ink is black body; one joined to the outside is transparent (between the legs, rotor and frame of the helicopter, the rocket's struts).
