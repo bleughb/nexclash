@@ -57,7 +57,7 @@
   },
   "sprites": {
    "file": "the_sentinel_sprites.nex",
-   "md5": "002e74f078eb038f3e02029aa3a907fa"
+   "md5": "cf71ddea86c7e47e57f5a482cf88a697"
   }
  },
  "repro": [],
@@ -92,9 +92,9 @@
   "next_experiment": "hardware: views appear sooner and whole, turning and enemy timing unchanged, pace at least 0.96"
  },
  "built_from": {
-  "sources": "4efd294338781c75",
+  "sources": "1fb5878924be4764",
   "outputs": {
-   "sprites": "002e74f078eb038f3e02029aa3a907fa"
+   "sprites": "cf71ddea86c7e47e57f5a482cf88a697"
   }
  },
  "mark": {

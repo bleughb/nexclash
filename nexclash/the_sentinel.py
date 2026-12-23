@@ -739,6 +739,9 @@ def negative_patches(patch):
 KEY_EVENTS = {S('local.pan.step.call'): 'a turn', S('local.view.shown'): 'a new view', S('local.object.made'): 'made',
               S('local.command.refused'): 'refused', S('local.hyperspace'): 'hyperspace', S('local.pan.end'): 'end'}
 KEY_CASES = (('look', 'U'), ('look', 'H'), ('turn', 'U'), ('view', 'U'), ('view', 'H'), ('sights', 'R'))
+# The same begun while the picture still slides: the original's main loop starts at the stop and takes a key that is down then
+KEY_EARLY = (('turn', 'H'), ('turn', 'U'), ('sights', 'B'), ('sights', 'R'), ('sights', 'H'))
+EARLY_GAPS, EARLY_HOLDS = (-20, -10, -4, -1), (3, 21, 40)       # not-address: frames before the stop, frames held
 HELD_TOL = 0.03                 # frames a turn with the key held on, against the original's
 KEY_GAPS, KEY_HOLDS, KEY_LATE = (0, 3, 8, 14, 20, 28, 45), (3, 200), 8      # not-address: frames
 
@@ -797,17 +800,13 @@ class _Player:
         for a, b, k in ((384, 391, '2'), (816, 822, 'ENTER'), (883, 889, 'ENTER'), (1493, 1499, '0')):      # not-address: the menus
             self.keys.update({f: [k] for f in range(a, b + 1)})
         self.play(1850)
-        out = {}
+        out, self.early = {}, {}
         for name, key in (('look', '8'), ('turn', '7')):
-            self.until('a turn', key)
-            self.until('end')
-            out[name] = self.m.save()
+            out[name] = self.slide(name, key)
             self.play(80)
         self.play(46, '0', 6)
         self.play(266, 'B', 6)                       # the first command: the enemies' clock runs
-        self.until('a turn', '8')
-        self.until('end')
-        out['sights'] = self.m.save()
+        out['sights'] = self.slide('sights', '8')
         self.play(80)
         self.play(46, '0', 6)
         self.play(0, 'U', 6)
@@ -816,6 +815,29 @@ class _Player:
             self.frame()
         out['view'] = self.m.save()
         return out
+
+    def slide(self, name, key):
+        """A turn key held until its slide starts, to the slide's end -> the state there; .early: the way to it again"""
+        before = self.m.save()
+        self.until('a turn', key)
+        starts = self.m.frame
+        self.until('end')
+        self.early[name] = before, key, starts, self.m.frame
+        return self.m.save()
+
+    def does_early(self, name, key, gap, hold):
+        """As does(), the key begun -gap frames before the slide's end"""
+        before, turn, starts, stop = self.early[name]
+        self.m.restore(before)
+        self.m.ports.hold([])
+        self.keys = {f: [turn] for f in range(self.m.frame + 1, starts + 1)}
+        for f in range(stop + gap, stop + gap + hold):
+            self.keys[f] = self.keys.get(f, []) + [key]
+        while self.m.frame < stop + max(0, gap + hold) + 150:       # not-address: frames
+            for e in self.frame():
+                if e not in ('end', 'a turn') and self.m.frame >= stop:
+                    return e, self.m.frame - stop
+        return 'nothing', 0
 
     def does(self, state, key, gap, hold):
         """(the first thing the game does, frames after the press)"""
@@ -850,10 +872,10 @@ def key_cases(z80, nex, cases=KEY_CASES, gaps=KEY_GAPS):
     snap = Snapshot.get(z80)
     both = [_Player(snap, z80), _Player(snap, z80, nex)]
     st, c = [p.states() for p in both], collections.Counter()
-    for sit, key in cases:
-        for gap in gaps:
-            for hold in KEY_HOLDS:
-                o, b = (p.does(s[sit], key, gap, hold) for p, s in zip(both, st))
+    for early, sit, key in [(False,) + x for x in cases] + [(True,) + x for x in KEY_EARLY]:
+        for gap in EARLY_GAPS if early else gaps:
+            for hold in EARLY_HOLDS if early else KEY_HOLDS:
+                o, b = (p.does_early(sit, key, gap, hold) if early else p.does(s[sit], key, gap, hold) for p, s in zip(both, st))
                 same = o[0] == b[0] and abs(o[1] - b[1]) <= KEY_LATE
                 c['keys after a turn' + ('' if same else ' FAIL!')] += 1
                 c['keys that act'] += o[0] != 'nothing'
@@ -917,9 +939,9 @@ def auto(a, z80, name, out, say):
         for k in kc:
             if 'held on' in k:
                 say('Keys      :' + k[1:])
-        say('Keys      : %d presses begun 0 to %d frames after a turn, a look or a new view, held %s frames: %d do what the original does '
-            'then (within %d frames), %d of them an action' % (sum(v for k, v in kc.items() if k.startswith('keys after')), max(KEY_GAPS),
-                                                               ' or '.join(map(str, KEY_HOLDS)), kc['keys after a turn'], KEY_LATE, kc['keys that act']))
+        say('Keys      : %d presses begun %d frames before to %d after the end of a turn, a look or a new view, held %s frames: %d do what the original does '
+            'then (within %d frames), %d of them an action' % (sum(v for k, v in kc.items() if k.startswith('keys after')), -min(EARLY_GAPS), max(KEY_GAPS),
+                                                               ' or '.join(map(str, sorted({*KEY_HOLDS, *EARLY_HOLDS}))), kc['keys after a turn'], KEY_LATE, kc['keys that act']))
         outcomes = {}
         for nm, q in negative_patches(patch):
             q.cal = patch.cal
