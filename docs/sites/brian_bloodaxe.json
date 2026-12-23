@@ -1,0 +1,282 @@
+{
+ "game": "brian_bloodaxe",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0x5CF0",
+   "bytes": "3e001100000600c5f532d15cd5cdd25cd1",
+   "mask": "ff00ff0000ff00ffffffffffffffffffff",
+   "note": "the one plotter, in the printer buffer's place: B rows from line A, W bytes a row, column of x at 0x5CD0; the operands are its variables. Not patched: the hooks call it"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0x5D05",
+   "bytes": "77132310",
+   "mask": "ffffffff",
+   "note": "LD (HL),A / INC DE / INC HL / DJNZ: the pixel store. Not patched"
+  },
+  {
+   "name": "local.plotter.mode",
+   "kind": "value",
+   "value": "0x5D04",
+   "note": "the opcode before the store: 0xAE XOR (HL) draws and erases figures, 0 stores a tile, with 0x3E one byte earlier LD A,0 clears a box"
+  },
+  {
+   "name": "local.plot.x",
+   "kind": "value",
+   "value": "0x5CD0",
+   "note": "x of the plot (its column is x / 8)"
+  },
+  {
+   "name": "local.plot.line",
+   "kind": "value",
+   "value": "0x5CF1",
+   "note": "top line of the plot"
+  },
+  {
+   "name": "local.plot.graphic",
+   "kind": "value",
+   "value": "0x5CF3",
+   "note": "address of the graphic"
+  },
+  {
+   "name": "local.plot.rows",
+   "kind": "value",
+   "value": "0x5CF6",
+   "note": "rows"
+  },
+  {
+   "name": "local.plot.width",
+   "kind": "value",
+   "value": "0x5D02",
+   "note": "bytes a row"
+  },
+  {
+   "name": "local.plot.id",
+   "kind": "value",
+   "value": "0x5D11",
+   "note": "the graphic's number (the operand of LD DE,nn at 0x5D10); the mirrored way in leaves it there too"
+  },
+  {
+   "name": "local.plot.number",
+   "addr": "0x613F",
+   "bytes": "cd105dc3f05c",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x5D10: sets the plotter's variables from the graphic number, then local.plot.jump. Not patched"
+  },
+  {
+   "name": "local.plot.jump",
+   "addr": "0x6142",
+   "bytes": "c3f05ccd",
+   "mask": "ffffffff",
+   "note": "JP 0x5CF0: every plot by number (figures, tiles). Patched: JP e_plot. The byte after it is the next routine's"
+  },
+  {
+   "name": "local.mirror.jump",
+   "addr": "0x72D3",
+   "bytes": "c3f05c08",
+   "mask": "ffffffff",
+   "note": "JP 0x5CF0: a mirrored graphic, from the list at 0x7534. Patched: JP e_plotm"
+  },
+  {
+   "name": "local.player.plot",
+   "addr": "0x66DD",
+   "bytes": "c33f613a",
+   "mask": "ffffffff",
+   "note": "JP 0x613F at the end of the player's plot (graphics 1-8). Not patched; the verify marks who plots there"
+  },
+  {
+   "name": "local.object.plot",
+   "addr": "0x72A1",
+   "bytes": "3a6b7132",
+   "mask": "ffffffff",
+   "note": "LD A,(0x716B): the plot of the object whose record is at 0x716A; called from five places (local.object.ret_*). Not patched; the verify marks who plots there"
+  },
+  {
+   "name": "local.rec.x",
+   "kind": "value",
+   "value": "0x716B",
+   "note": "x of the object record at hand"
+  },
+  {
+   "name": "local.rec.colour",
+   "kind": "value",
+   "value": "0x716D",
+   "note": "colour byte of the object record at hand"
+  },
+  {
+   "name": "local.clear.call",
+   "addr": "0x6C1B",
+   "bytes": "cdf05c21",
+   "mask": "ffffffff",
+   "note": "CALL 0x5CF0 with the clearing store (LD A,0 / LD (HL),A): a box of the room goes. Patched: CALL e_clear"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x61FB",
+   "bytes": "cdfb63cdb26c",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x63FB, the first call of a pass. Patched: CALL e_pass"
+  },
+  {
+   "name": "local.pass.first",
+   "addr": "0x63FB",
+   "bytes": "3e0132ee",
+   "mask": "ffffffff",
+   "note": "the first routine of a pass. Not patched; e_pass goes on to it"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0x625A",
+   "bytes": "af474fc5cdd8",
+   "mask": "ffffffffffff",
+   "note": "XOR A / LD B,A / LD C,A: clears the room's 160 lines and cells. Patched: JP e_room"
+  },
+  {
+   "name": "local.text.clear",
+   "addr": "0x8CE6",
+   "bytes": "3e07d3fe210040",
+   "mask": "ffffffffffffff",
+   "note": "LD A,7 / OUT (254),A: the text screens' clear. Patched: JP e_text / NOP"
+  },
+  {
+   "name": "local.irq.body",
+   "addr": "0x8389",
+   "bytes": "c3ba83f1",
+   "mask": "ffffffff",
+   "note": "JP 0x83BA in the IM 2 handler, its registers saved. Patched: JP e_isr, which runs the rest of the handler"
+  },
+  {
+   "name": "local.irq.music",
+   "addr": "0x83BA",
+   "bytes": "3a0584fe00",
+   "mask": "ffffffffff",
+   "note": "the handler's music step (ROM BEEPER now and then). Not patched"
+  },
+  {
+   "name": "local.irq.end",
+   "addr": "0x838C",
+   "bytes": "f1d1c1e1dde1c33800",
+   "mask": "ffffffffffffffffff",
+   "note": "POP AF .. POP IX / JP 0x0038: the handler's end, reached by JP from the music step only. Patched: RET (back into e_isr, which does the rest)"
+  },
+  {
+   "name": "local.gfx.first",
+   "addr": "0x9858",
+   "bytes": "000000800800800800820800c518006a",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the first graphic (the player); 202 graphics follow it to 0xCF7D"
+  },
+  {
+   "name": "gfx.table",
+   "kind": "value",
+   "value": "0x5D3B",
+   "note": "graphic number n: 4 bytes at + 4 n: address, bytes a row, rows"
+  },
+  {
+   "name": "local.gfx.count",
+   "kind": "value",
+   "value": "0x00CA",
+   "note": "graphics in the table"
+  },
+  {
+   "name": "local.spike.a",
+   "kind": "value",
+   "value": "0x006E",
+   "note": "graphic of the spikes that change under the player's weight (0x6E14 / 0x6E20 swap the two numbers; no record is at hand there)"
+  },
+  {
+   "name": "local.spike.b",
+   "kind": "value",
+   "value": "0x00AC",
+   "note": "their other graphic"
+  },
+  {
+   "name": "local.rom.im1",
+   "kind": "value",
+   "value": "0x0038",
+   "note": "the ROM's interrupt routine, where the handler goes on"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0xE290",
+   "note": "the object records as loaded (0x7A49 copies them to 0xEA60 for a game): room, x, line, colour, graphic, flags, step, more"
+  },
+  {
+   "name": "figure.count",
+   "kind": "value",
+   "value": "0x00FA",
+   "note": "records there"
+  },
+  {
+   "name": "figure.size",
+   "kind": "value",
+   "value": "0x0008",
+   "note": "bytes a record"
+  },
+  {
+   "name": "local.table.more",
+   "kind": "value",
+   "value": "0x9088",
+   "note": "the other table of object records (copied to 0x9470)"
+  },
+  {
+   "name": "local.table.more_count",
+   "kind": "value",
+   "value": "0x007D",
+   "note": "records there"
+  },
+  {
+   "name": "local.mirror.store",
+   "kind": "value",
+   "value": "0x75AC",
+   "note": "where the game builds a room's mirrored graphics (0x7467)"
+  },
+  {
+   "name": "local.object.ret_a",
+   "kind": "value",
+   "value": "0x7288",
+   "note": "return address of a CALL 0x72A1, the plot of an object record (erase of a moving object)"
+  },
+  {
+   "name": "local.object.ret_b",
+   "kind": "value",
+   "value": "0x72A0",
+   "note": "return address of a CALL 0x72A1, the plot of an object record (its draw)"
+  },
+  {
+   "name": "local.object.ret_c",
+   "kind": "value",
+   "value": "0x7A24",
+   "note": "return address of a CALL 0x72A1, the plot of an object record (a room set up)"
+  },
+  {
+   "name": "local.object.ret_d",
+   "kind": "value",
+   "value": "0x7BAA",
+   "note": "return address of a CALL 0x72A1, the plot of an object record (a carried thing exchanged)"
+  },
+  {
+   "name": "local.object.ret_e",
+   "kind": "value",
+   "value": "0x7C55",
+   "note": "return address of a CALL 0x72A1, the plot of an object record (a thing put down)"
+  },
+  {
+   "name": "local.irq.entry",
+   "kind": "value",
+   "value": "0x8383",
+   "note": "the IM 2 handler's first instruction (the vector table 0x8200 holds 0x83)"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x5B16",
+   "note": "where the start-up tail goes: 0x5B16-0x5BED is not read or written over the whole recording; the game reads 0x5B0A-0x5B11 (0x7B94: the colour cells it moves in the panel, one row below the screen)"
+  }
+ ]
+}

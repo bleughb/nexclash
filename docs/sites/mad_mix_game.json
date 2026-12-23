@@ -1,0 +1,161 @@
+{
+ "game": "mad_mix_game",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0x945A",
+   "bytes": "3ac991a7c8dd219a9fed",
+   "mask": "ffffffffffffffffffff",
+   "note": "the masked figure plotter (whole queue, straight to the shown screen, inside the interrupt handler): LD A,(count) / AND A / RET Z / LD IX,records. Reached only by the CALL at local.show.call"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0x9493",
+   "bytes": "d17ea3b2002cd17ea3b2002cd17ea3b20024d17ea3b2002dd17ea3b2002dd17ea3b200",
+   "mask": "ffffffff00ffffffffff00ffffffffff00ffffffffff00ffffffffff00ffffffffff00",
+   "note": "one turn of the plotter, two rows of three bytes: six times POP DE / LD A,(HL) / AND E / OR D / LD (HL),A with the steps between; the six stores are rewritten per figure (clipping: NOP). Patched: each AND E / OR D is AND A / OR A, the same time, so each store writes back the byte it read"
+  },
+  {
+   "name": "local.queue.entry",
+   "addr": "0x91D0",
+   "bytes": "cb7bc0f53ac9",
+   "mask": "ffffffffffff",
+   "note": "the queue routine: BIT 7,E / RET NZ / PUSH AF / LD A,(count). In: A bit 7 mirrored, bit 5 panel, B picture, D y, E x / 2. Never patched; the unit tests call it"
+  },
+  {
+   "name": "local.queue.place",
+   "addr": "0x92DD",
+   "bytes": "3ac391cb7efd21",
+   "mask": "ffffffffffffff",
+   "note": "inside the queue routine 0x91D0, interrupts off, every refusal behind it: LD A,(x) / BIT 7,(HL) / LD IY,nn. IX = the new record, HL = the picture's flags (bit 7: mirrored now). DE, BC free: loaded at 0x930E-0x9316 before use. Patched: CALL e_note"
+  },
+  {
+   "name": "local.queue.end",
+   "addr": "0x9455",
+   "bytes": "c1d1e1f1c9",
+   "mask": "ffffffffff",
+   "note": "the queue routine's exit: POP BC / DE / HL / AF / RET"
+  },
+  {
+   "name": "local.update",
+   "addr": "0x9540",
+   "bytes": "cdb0953e01d3ffcd5a94afd3ffc9",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "the handler's part for one update: CALL the view copier / LD A,1 / OUT (0xFF),A / CALL the plotter / XOR A / OUT (0xFF),A / RET. Patched: both OUTs are IN A,(0xFF), same time (on the Next port 0xFF is the Timex screen mode; 0x945A and 0x8F56 load A first); CALL e_show in place of the plotter, about 3,000 T into the frame after the copy"
+  },
+  {
+   "name": "local.copy.port",
+   "addr": "0x95EF",
+   "bytes": "3e02d3ffed73cc91",
+   "mask": "ffffffffffffffff",
+   "note": "LD A,2 / OUT (0xFF),A / LD (nn),SP in the copier. Patched: IN A,(0xFF); A is loaded again at 0x9600"
+  },
+  {
+   "name": "local.square.colour",
+   "addr": "0x95D6",
+   "bytes": "3a3760214f59",
+   "mask": "ffffffffffff",
+   "note": "LD A,(player colour) for the 2 x 2 cells under the player. Patched: LD A,(view colour), so no square"
+  },
+  {
+   "name": "local.wipe.frame",
+   "addr": "0x9174",
+   "bytes": "110058214a90",
+   "mask": "ffffffffffff",
+   "note": "LD DE,0x5800 / LD HL,nn of the frame's attribute filler (level start). Patched: CALL e_hide"
+  },
+  {
+   "name": "local.wipe.menu",
+   "addr": "0x918D",
+   "bytes": "110058214a90",
+   "mask": "ffffffffffff",
+   "note": "LD DE,0x5800 / LD HL,nn of the menu's attribute filler. Patched: CALL e_hide"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x95B0",
+   "bytes": "213b607e77d3fe36",
+   "mask": "ffffffffffffffff",
+   "note": "the view copier: border, 18 x 24 cells of one colour, the player's square, 144 lines from 0xE400 by PUSH; almost a whole frame"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0x950F",
+   "bytes": "f5e5d5c5d908f5e5d5c5dde5",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the IM 2 handler (I = 0xF6, vector 0xF6FF -> 0x6060 -> here)"
+  },
+  {
+   "name": "local.irq.exit",
+   "addr": "0x9531",
+   "bytes": "fbed4d3ac291",
+   "mask": "ffffffffffff",
+   "note": "EI / RETI of the handler, then the next routine's first load"
+  },
+  {
+   "name": "local.queue.count",
+   "kind": "value",
+   "value": "0x91C9",
+   "note": "figures queued, 0 to 10"
+  },
+  {
+   "name": "local.queue.x",
+   "kind": "value",
+   "value": "0x91C3",
+   "note": "the figure's x (2 * E) as the queue routine keeps it"
+  },
+  {
+   "name": "local.queue.y",
+   "kind": "value",
+   "value": "0x91C4",
+   "note": "the figure's y (D, bit 0 clear)"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xE404",
+   "note": "the view as the game composes it: 144 rows of 24 bytes, 32 bytes apart (the 8 bytes between hold stack addresses for the copier)"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0x9F9A",
+   "note": "the queue: 10 records of 10 bytes: graphic row address, screen address, row pairs, shifted stream address, three plotter store bytes"
+  },
+  {
+   "name": "gfx.table",
+   "kind": "value",
+   "value": "0x9E8E",
+   "note": "64 pictures: data address, flags (bit 7 mirrored now, bit 6 upside down now, bits 0-2 the pixels a mirrored picture moves left), rows; data 24 rows of 3 mask bytes (1 = open) and 3 graphic bytes"
+  },
+  {
+   "name": "local.view.colour",
+   "kind": "value",
+   "value": "0x6018",
+   "note": "the view's attribute (the level's one colour)"
+  },
+  {
+   "name": "local.fright",
+   "kind": "value",
+   "value": "0x6021",
+   "note": "not 0: the ghosts are frightened"
+  },
+  {
+   "name": "local.player.colour",
+   "kind": "value",
+   "value": "0x6037",
+   "note": "the player's square's attribute"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0x5B01",
+   "kind": "data",
+   "bytes": "c501fd7f3a5c5bee10f3325c5bed79fb",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the printer buffer from its second byte: the 128K ROM's paging routine, copied there at reset, never used by the game: the start-up tail's place"
+  }
+ ]
+}
