@@ -1,7 +1,7 @@
 # Video Pool (48K, top-down pool game with numbered balls)
 
 ## Next session
-Stage: A1 (design) closes with this check; B1 (the hooks) is open. Inputs: Video Pool (1985)(Oxford Computer Publishing)[aka Billardo].z80 sha256 9f0b74882d51, rec.rzx sha256 51520ed4555e, 16400 frames surveyed (rec plus aim.rzx). Start with: `python tools/runner.py -d FOLDER next` (stage B1).
+Stage: B1 done, B2 open. Inputs: Video Pool (1985)(Oxford Computer Publishing)[aka Billardo].z80 sha256 9f0b74882d51, rec.rzx sha256 51520ed4555e (48,042 frames, all replayed). Start with: `python tools/runner.py -d FOLDER next`.
 
 ## Snapshot and start (0b)
 48K; PC 0x0038 (interrupt handler, returns to 0xB91C); IM 1, DI in the handler, I = 0x3F; SP 0xCFF8; border 0.
@@ -37,26 +37,37 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Routine 0x947D: rectangle filler. Evidence: 0x94D9 LD (HL),0
 - Routine 0x9E7C: character printer. Evidence: 0x9ED5 LD (HL),A
 - Settled at A1: render.composition.xor true (0x95A1 XOR (HL)); render.target.back_buffer false (0x95A2 LD (HL),A on the screen); render.paints_figure_attributes false (0x9548 and 0x9371 store pixels only); screen.gameplay_reads_figure_pixels false (no reader of 0x4000-0x57FF but 0x95A1, 0x95A6, 0x95AB, 0x93DF, 0x93EC, 0x93FA and block clears over 16,400 frames); exec.game_reads_r true (0x85D4 LD A,R places the aim cross, 0xA026 LD A,R the cue ball's part pixel); mem.hook_page_slot_free true (the handler never touches slot 3; free RAM is there anyway).
-- Design: 0x9548 stores nothing any more. The hook there switches the entry (ball, x, y) on or off in a list, as the XOR did, and shows each entry as one 16 x 16 sprite. The cross does the same with one entry at 0x9371. The table, cushions, gauge, panel and text stay on the ULA and are drawn as before; with no ball in the pixels, nothing under a ball can be left damaged.
-- Hooks: 0x9548 (LD D,0 / LD B,D, three bytes; at its start D, B, C, H, L are all loaded new) draw switch, sprites set before the return; 0x82AD, 0x9FF7 and 0xC281 (CALL 0x9548, the first half of a move) go to a second entry that switches off without showing it, so a moved ball never blinks; 0x9371 (LD DE,(0x86BA), four bytes) cross switch, 0x85F0 its first half. Clears: 0x94EB (panel rows 2-4: drop entries with y under 40), 0x94C5 (table rows 8-20: drop the rest), 0x95DA, 0xACEF, 0xB22E (whole screen: drop all).
-- Pictures: 7 balls and 1 cross, one pattern each, 8 patterns in all, made at the build from the unshifted graphics 0xD000-0xD14F; the hardware places them to the pixel. At most 10 ball entries and the cross at a time in the whole recording; the list has room for 16.
-- Hook memory: 0x6000-0x7FFF. The machine code loads above 32767 (CLEAR 32767) and 0x5D98-0x8039 was never touched in the whole recording (48,042 frames); the interrupt's stack (0xD000 down, 60 bytes deep) takes the hooks' few pushes. Start-up tail 0x5B00.
+- Design (as built): the ball drawer 0x9548 stores nothing any more (its XOR (HL) and LD (HL),A are NOPs) but runs on with its own R and registers. The hook at its entry switches the entry (ball, x, y) of a list on or off, as the XOR did, and the entry's sprites with it. The cross does the same at 0x9371; its lines go through a routine the gauge and the panel use too, so that routine's three stores are NOPs only while the cross is drawn. The table, cushions, gauge, panel and text stay on the ULA and are drawn as before; with no ball in the pixels, nothing under a ball can be left damaged.
+- Hooks (as built): 0x9548 a draw; the CALLs at 0x82AD, 0x9FF7, 0xC281 the first half of a move: the entry is lifted, its sprites stay until the second half sets them down, so a moved ball never blinks; 0x9371 the cross, the CALL at 0x85F0 its first half. Clears: 0x94EB (panel: entries above line 40 go), 0x94C5 (table: the rest), 0x95DA, 0xACEF, 0xB22E (whole screen: all). 0x80F0, the interrupt's start: what could not be shown before is shown now.
+- Beam: a ball's sprites are written while the beam is on none of the lines they leave or come to: at once (111,770 of 111,780 draws of the recording), else at the next interrupt (10); a routine outside the interrupt waits those lines. The verify counts any other write as a fault.
+- Drawing places (every writer of the screen over 48,042 frames): 0x95A2-0x95AC balls: sprite. 0x93E1, 0x93EF, 0x93FC lines (gauge, panel, table): stay; the cross's: sprite. 0x94D9 and 0x950E clears: stay, they take their balls. 0x95E3, 0xACF8, 0xA906 whole-screen clears: stay. 0x9DBD, 0x9ED5, 0x9F0A characters and gauge: stay. 0xAA15, 0xAAB4, 0xABD1, 0xABEE, 0xB157 the score table and name entry after a game: stay, no ball there. 0x94FF, 0x95F5, 0x9E8B, 0xA90F, 0xAB9F, 0xABDA, 0xAD01 colours: stay.
+- Event start of a game: the balls stand in the panel, roll to their places, all by 0x9548. Event potted ball: taken off, drawn again in the panel. Event foul, new cue ball: the same drawer. Event end of a game: 0x9520 takes every ball off by a draw, then the screen changes. Event pause: not reached.
+- Hide 0x94EB: the original keeps its figures +0 frames (measured from three states of the recording: 0.3 frame)
+- Hide 0x94C5: the original keeps its figures +1 frames (measured from three states of the recording: its clear runs down the table in 1.0 frame)
+- Hide 0x95DA: not reached: with a ball on show; the code clears the whole screen at a game's start, when none is drawn yet
+- Hide 0xACEF: not reached: with a ball on show; 0x9520 has taken every ball off before the name entry comes
+- Hide 0xB22E: not reached: with a ball on show; the code belongs to the intro, which draws no ball
+- Pictures: 7 balls and 1 cross, made at the build from the unshifted graphics 0xD000-0xD14F; a ball is 15 x 15, with its outline 17 x 17, so it takes three sprites: the ball with its outline's left and upper side, and one each for the outline's right and lower side (the same two patterns for all). Ten patterns in all, loaded once. At most 11 entries in the whole recording; the list has room for 16 balls and the cross.
+- Hook memory: 0x6000-0x67C3 (free, see below 0x8000: 0x5D98-0x8039 was never touched in the whole recording). Start-up tail 0x5B00.
 - Interrupts: the hooks run mostly inside the handler with interrupts off, sometimes after the ROM beeper has turned them on (0x9786 with the handler cut to EI / RET, which touches no hook state). The list is updated with interrupts held off and the state found is given back (patch.iff-safe-read).
-- Timing: the game counts interrupts. One ball draw takes about 2,450 T, a busy frame has 14 of them (34,000 T) and the handler then takes 60,000-69,000 T, close to losing an interrupt. The hook takes about 200-300 T of 3.5 MHz time at 28 MHz, so every frame gets shorter and none can be lost that the original kept. A shot may keep an interrupt the original loses in its busiest frames; if the pace check shows more than 1.02 there, the saved time is burned on frames with 10 or more draws. Expected pace 1.00.
+- Timing: one draw takes 2,450-2,550 T in the original and as long in the build: hook, silent drawer at 28 MHz, then a wait (W_DRAW 230 rounds, set in an emulator with the 48K's memory waits: 225 and less put the build 1 to 2 frames ahead in a break shot, 250 put it 9 behind). The original loses interrupts in its busiest frames and so does the build, in nearly the same ones. Without memory waits (simulator) an interrupt takes 600 T more on average.
 - Smoothness: the balls already move 50 times a second to the pixel; what goes is the blink of the XOR erase and redraw in view of the beam.
 - Chosen: patch.preserve-r (exec.game_reads_r true: 0x85D4 LD A,R; the drawer's instruction count depends only on y AND 7: 16 rows when 0, else 15); patch.restore-speed (hooks at 28 MHz, the caller's speed given back); patch.iff-safe-read (hooks run with interrupts on or off). Rejected: patch.xor-overlay-keep-ula (its pixels are read by nobody, and an overlay would leave the black balls round a gap in the digits); patch.xor-shadow (each figure is a sprite already, no shadow screen is needed); patch.figure-glide and patch.inbetween-views (already 50 steps a second); patch.pace-limiter (paced by the interrupt, 0x80F0 DI).
 - Nearest finished game: Cauldron (a list of figures that a second XOR draw switches off), with That Sinking Feeling for the plotter that draws nothing any more. Differences: one plotter, 8 pictures, no screen reader, no colour cells; the game lives in the interrupt.
-- Blitter evaluation: not used: 8 patterns loaded once at the start, a few sprite attributes a frame.
-- Default 1: every ball (table, rack, panel) and the aim cross are sprites, solid, from every caller of 0x9548 and 0x9371.
-- Default 2: table, cushions, pockets, power gauge, scores and text stay on the ULA.
-- Default 3: later drawn in front: the game sorts the balls by height on the table (0x8304) before it draws them; the cross is in front of the cushions and never meets a ball.
-- Default 4: one fixed colour per figure type, from a table in the build: cue ball dark white, balls 1, 3, 5 blue, balls 2, 4, 6 red, aim cross red; black edge round all. All are colours the game shows (panel balls blue, scores red); provisional. A ball keeps its colour when it is potted and shown in the panel.
-- Default 5: no sprites on the title, the menu and the intro: their screens start with a whole-screen clear (0xB22E, 0xACEF), which empties the list.
+- Blitter evaluation: CPU: 10 patterns of 128 bytes once at the start, in play 15 attribute bytes a draw in one block (2.3 draws a frame on average, 14 at most: 35 and 210 bytes a frame): far below the crossover.
+- Default 1: met: every ball (table, rack, panel) and the aim cross are sprites, solid, from every caller of 0x9548 and 0x9371 (111,780 draws).
+- Default 2: met: table, cushions, pockets, power gauge, scores and text stay on the ULA; the screen equals the original's without its balls after every interrupt.
+- Default 3: met: balls never overlap by more than their outlines (the game's own collisions keep them 16 apart); the cross meets no ball; the verify compares every sprite pixel where no two outlines cross.
+- Default 4: met: one fixed colour per figure type, from a table in the build (KINDS): cue ball dark white, balls 1, 3, 5 blue, balls 2, 4, 6 red, aim cross red; black edge round all; never read from the screen; provisional. A ball keeps its colour when it is potted and shown in the panel.
+- Default 5: met: figures stay as long as the original shows them: every ball is taken off by the game's own second draw or with the clear that takes it (Hide lines).
 - See-through effect: no: the balls are full discs; the XOR shows only where two balls' boxes touch or at a cushion's edge, for a frame, and is no intended effect (the survey's candidate 0x93E1-0x93FC is the line filler of the gauge and cushions)
 - Player colour: dark white
 - Player figure: frame 1153, 209,135-223,149: the cue ball, the one ball with no number (graphic 0xD000), moved by the player's shot
 - Figure outline: shape: 1 pixel, up / down / left / right, black, on every ball and the cross; the digit is a gap in the ball's ink and stays open, so the table shows through it as in the original, with no line inside it. NXC option `No figure outlines`, off
 - Attribute squares: none: neither plotter writes colours
+- Clean scenery: possible: the table is flat green with black cushions; the panel's cells have one paper
+- Visible-colour proof: method: at every interrupt and draw the colour cells of the build after it against the original's; cells checked 1,443,692; cells still holding a figure colour 0; cells the original shows a ball in 1,443,692 (its balls take the table's or the panel's ink).
+- NXC options: `No figure outlines`; `Player in game colour` (the cue ball black, as on the original's table).
 - Paint names from the start: RECOLOUR (cue ball, ball 1 to ball 6, cross), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map; the table is drawn by 0x9243 and coloured by 0x9607 LD (HL),96, the hook for a later table paint).
 - Controls: the game's own menu stays: keyboard, Interface 2, Kempston and cursor.
 - Pace start: 5-9:0; 40-44:B; 700-760:M; 800-860:SPACE
@@ -67,10 +78,12 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
-- [local: stage A0 only, no design approach was tried yet] failed: none this stage.
 - [local: simulator key probe, specific to this snapshot] worked: key 0 skips the intro to the menu, B begins.
-- [local: every ball draw is a switch] worked: replaying the whole recording with a list that each draw switches, cleared where the game clears, ended empty; that proves the list design before any hook exists
+- [local: every ball draw is a switch] worked: replaying the whole recording with a list that each draw switches, cleared where the game clears, ended empty; that proved the list design before any hook existed
 - [local: a design by the numbers of a shorter run] failed: the survey stopped at 16,400 of 48,042 frames, so its free memory was proven for those only; cost: one more scan (12 minutes), which confirmed it
+- [local: the design's picture size] failed: A1 planned one 16 x 16 sprite a ball; the ball's ink is 15 x 15, with a 1-pixel outline 17 x 17. Three sprites a ball. Sign: ink size + 2 above 16.
+- [local: this game's pace hangs on interrupts it loses] worked: the wait after a draw was set in an emulator with memory waits, by comparing the balls' records frame by frame over a break shot; the simulator's time alone would have been 9 frames late in 45.
+- [local: two builds of a game that takes its aim from R] failed: a frame-by-frame comparison showed different shots, though the build was right: the original picks the cross's place and the cue ball's part pixel from R after a HALT. With both reads fixed in both builds the shots are the same.
 
 ## Friction
 - reuse: [none: no code written]
@@ -80,7 +93,9 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - scratch: [none: scratch scripts dropped]
 
 ## Technique use
-- [none: no card or probe used this stage]
+- patch.preserve-r: used (every hook sets R to the original's; equal after every interrupt)
+- patch.restore-speed: used (the drawer runs at 28 MHz, the caller's speed given back after it)
+- patch.iff-safe-read: used (draws come with interrupts on and off)
 
 ## Lesson use
 - [none: no shared lesson read]
@@ -88,3 +103,4 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage A1 (design: balls and aim cross as sprites from a switched list; nothing drawn on the ULA for them).
+- 2026-12-23 stage B1 (hooks, engine, sites): see Patch plan.

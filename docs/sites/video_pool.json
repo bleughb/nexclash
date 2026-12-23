@@ -1,0 +1,176 @@
+{
+ "game": "video_pool",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "irq.handler",
+   "addr": "0x80F0",
+   "bytes": "f3f5c5d5e5dde5fde5cd5591fd",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "DI / PUSH AF / PUSH BC ... CALL 0x9155: the whole game runs in here. Patched: JP e_int (3 bytes)"
+  },
+  {
+   "name": "local.irq.end",
+   "addr": "0x8103",
+   "bytes": "f1fbc92116",
+   "mask": "ffffffffff",
+   "note": "POP AF / EI / RET: the end of the interrupt. Not patched"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x9155",
+   "bytes": "dd21df910619dd7e",
+   "mask": "ffffffffffffffff",
+   "note": "the list of tasks of an interrupt: the pace pass. Not patched"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0x9548",
+   "bytes": "160042878787874f8781",
+   "mask": "ffffffffffffffffffff",
+   "note": "LD D,0 / LD B,D / ADD A,A ...: a ball drawn with XOR; A = ball, 0x95D8 x, 0x95D9 y. Patched: JP e_draw (3 bytes)"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0x959F",
+   "bytes": "1a13ae772c1a13ae772c1a13",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "LD A,(DE) / INC DE / XOR (HL) / LD (HL),A / INC L ...: three bytes a line. Patched: XOR (HL) and LD (HL),A become NOPs, the drawer runs on"
+  },
+  {
+   "name": "local.move.first",
+   "addr": "0x82AA",
+   "bytes": "f5dde5cd4895dde1",
+   "mask": "ffffffffffffffff",
+   "note": "PUSH AF / PUSH IX / CALL 0x9548 / POP IX: a moving ball is taken off, 0x82C9 sets it down. Patched: CALL e_lift"
+  },
+  {
+   "name": "local.rack.first",
+   "addr": "0x9FF6",
+   "bytes": "f5cd4895cd369f22",
+   "mask": "ffffffffffff0000",
+   "note": "PUSH AF / CALL 0x9548 / CALL ...: the same for the balls rolling to their places. Patched: CALL e_lift"
+  },
+  {
+   "name": "local.place.first",
+   "addr": "0xC27E",
+   "bytes": "3a8fc5cd48952e802673",
+   "mask": "ff0000ffffffffffffff",
+   "note": "LD A,(nn) / CALL 0x9548 / LD L,128: the same where a ball is put back on the table. Patched: CALL e_lift"
+  },
+  {
+   "name": "local.aim.cross",
+   "addr": "0x9371",
+   "bytes": "ed5bba861c0602cdb3931d1d",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "LD DE,(0x86BA) / INC E / LD B,2 / CALL 0x93B3 ...: the aim cross, five short XOR lines. Patched: JP e_xdraw (3 bytes), NOP"
+  },
+  {
+   "name": "local.aim.first",
+   "addr": "0x85F0",
+   "bytes": "cd7193217193e5dd21ba",
+   "mask": "ffffffffffffffffffff",
+   "note": "CALL 0x9371 / LD HL,0x9371 / PUSH HL ...: the cross taken off before it moves. Patched: CALL e_xlift"
+  },
+  {
+   "name": "local.line.first",
+   "addr": "0x93DF",
+   "bytes": "7ea9772378b728",
+   "mask": "ffffffffffffff",
+   "note": "LD A,(HL) / XOR C / LD (HL),A / INC HL ...: the line drawer (gauge, panel, cross). Its stores are NOPs only while the cross is drawn"
+  },
+  {
+   "name": "local.line.next",
+   "addr": "0x93EC",
+   "bytes": "7eeeff772318f0",
+   "mask": "ffffffffffffff",
+   "note": "the same, whole bytes"
+  },
+  {
+   "name": "local.line.last",
+   "addr": "0x93FA",
+   "bytes": "7ea977c1c9",
+   "mask": "ffffffffff",
+   "note": "the same, the last byte"
+  },
+  {
+   "name": "local.panel.clear",
+   "addr": "0x94EB",
+   "bytes": "2100100603c5e5cd",
+   "mask": "ffffffffffffffff",
+   "note": "LD HL,0x1000 / LD B,3 ...: rows 2-4 cleared, the balls in the panel with them. Patched: JP e_cp (3 bytes)"
+  },
+  {
+   "name": "local.table.clear",
+   "addr": "0x94C5",
+   "bytes": "211040060dc5e5cd",
+   "mask": "ffffffffffffffff",
+   "note": "LD HL,0x4010 / LD B,13 ...: the table cleared, its balls with it. Patched: JP e_ct (3 bytes)"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0x95DA",
+   "bytes": "21004011014001ff173600",
+   "mask": "ffffffffffffffffffffff",
+   "note": "LD HL,0x4000 / LD DE,0x4001 ...: the whole screen. Patched: JP e_ca (3 bytes)"
+  },
+  {
+   "name": "local.clear.end",
+   "addr": "0xACEF",
+   "bytes": "21004011014001ff173600",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the same after a game. Patched: JP e_cb (3 bytes)"
+  },
+  {
+   "name": "local.clear.intro",
+   "addr": "0xB22E",
+   "bytes": "21004011014001ff173600",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the same in the intro. Patched: JP e_cc (3 bytes)"
+  },
+  {
+   "name": "local.ball.x",
+   "kind": "value",
+   "value": "0x95D8",
+   "note": "x of the ball to draw; the next byte is y"
+  },
+  {
+   "name": "local.cross.x",
+   "kind": "value",
+   "value": "0x86BA",
+   "note": "x of the cross; the next byte is y"
+  },
+  {
+   "name": "gfx.table",
+   "kind": "value",
+   "value": "0xD000",
+   "note": "seven balls, 16 lines of 3 bytes each; seven more sets, each a pixel further right"
+  },
+  {
+   "name": "local.hooks",
+   "kind": "value",
+   "value": "0x6000",
+   "note": "the hooks: memory no instruction touches in the whole recording (0x5D98-0x8039)"
+  },
+  {
+   "name": "local.spare.stack",
+   "kind": "value",
+   "value": "0xCF00",
+   "note": "a stack place of the made-up cases, for made-up cases"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x5B00",
+   "note": "the start-up tail: the printer buffer, not used by the game"
+  },
+  {
+   "name": "local.cut.jump",
+   "kind": "value",
+   "value": "0xFCFD",
+   "note": "0xC9 while a routine runs outside the interrupt (the handler is EI / RET), else 0xC3"
+  }
+ ]
+}
