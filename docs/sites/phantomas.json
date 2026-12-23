@@ -362,6 +362,20 @@
    "note": "the same, onto the rolling ground"
   },
   {
+   "name": "local.call.wipe_new_game",
+   "addr": "0xD245",
+   "bytes": "cd74d2af2182",
+   "mask": "ffffffffffff",
+   "note": "CALL of the window emptier before the menu; not patched: the three CALLs inside it are"
+  },
+  {
+   "name": "local.call.wipe_wait_key",
+   "addr": "0xFBC1",
+   "bytes": "cd74d218f1",
+   "mask": "ffffffffff",
+   "note": "CALL of the window emptier before a wait for a key; not patched: the three CALLs inside it are"
+  },
+  {
    "name": "local.main.loop",
    "addr": "0xAE88",
    "bytes": "3a7c5bb72820472a",
