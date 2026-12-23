@@ -157,7 +157,7 @@
  "mark": {
   "mark": "beta",
   "version": "1.0",
-  "date": "2026-12-22",
+  "date": "2026-12-23",
   "by": "stage B2",
   "evidence": {
    "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
@@ -165,29 +165,30 @@
   "rules": {
    "ids": [
     "sprite-colours-fixed",
-    "outline-1px-4way",
     "pace-min-096",
     "paint-required",
-    "outline-default-on",
-    "taste-calls-as-options"
+    "outline-default-on"
    ],
-   "build": "a70d5a71b6db7909c428e3d29d3289e4",
-   "date": "2026-12-22",
+   "build": "afff33de23803e5adb72e80172330d20",
+   "date": "2026-12-23",
    "not_met": {
+    "sprites-solid-depth": "declared: the default build is see-through as the original (`- See-through: yes`)",
     "items-no-attr-squares": "declared: `- Attribute squares: kept`"
    },
+   "na": {
+    "figure-holes-see-through": "the default build is see-through"
+   },
    "not_judged": {
-    "sprites-solid-depth": "look item c: holes in 2 figure(s) the original never shows in the same place and pose (frame 818 (build frame 958): 5 open pixel(s) at (123, 20))",
-    "player-colour": "8 of 9 figures shown have it (dark white, the default), not confirmed as the player: look",
-    "figure-holes-see-through": "look item h: the gaps of 5 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 818 (build frame 958) at (147, 154))"
+    "player-colour": "no figure shown has it (ink 3, bright 0, chosen for this game), and which one is the player is not known: look",
+    "outline-1px-4way": "look item c: the outline's shape: no figure shows it clearly (every figure is too thin)",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
    },
    "look_open": {
-    "c": "holes in 2 figure(s) the original never shows in the same place and pose (frame 818 (build frame 958): 5 open pixel(s) at (123, 20))",
-    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 570, (124, 25): look there)",
-    "h": "the gaps of 5 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 818 (build frame 958) at (147, 154))"
+    "c": "the outline's shape: no figure shows it clearly (every figure is too thin)",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 570, (124, 25): look there)"
    },
-   "pace": 0.9931,
-   "b2": "2026-12-22"
+   "pace": 0.9942,
+   "b2": "2026-12-23"
   },
   "history": [
    {
@@ -214,6 +215,23 @@
     },
     "mark": "beta",
     "earned": "2026-12-22",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "afff33de23803e5adb72e80172330d20",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "nooutline": "a5cdacf26508c67dbd6b89359129c825",
+     "solid": "f3fbc866810a0a938210faf58997b325",
+     "solidmagenta": "31474dde69df55e91d8164116e5fa075"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
     "by": "stage B2",
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"

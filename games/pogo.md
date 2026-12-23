@@ -37,9 +37,10 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 - Unconvertible: anything the hooks cannot convert stays as the original and is listed (standing answer item d).
 - Risk (A1): interrupts are mostly off (2215 of 15001 frames): pace is the game's own code time, so the hooks give back theirs (pace window); the printer buffer holds 2 bytes the game reads (0x5B1D), so the build needs keep_printer_buffer and a tail elsewhere.
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
-- Speed revisit: 2026-12-22, pace 0.9931 (simulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
-- Look of beta 2: agent-judged 2026-12-22, checklist a to h passed (the outline's holes in 2 figures, which figure is in front and the gaps of 5 of 6 figures not judged); beta 3 has none yet (Next session)
-- Look owed: 2026-12-22, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it (beta 2; beta 3 is owed one too)
+- Speed revisit: 2026-12-23, pace 0.9942 (simulator; emulator 1.1329) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look of beta 2: agent-judged 2026-12-22, checklist a to h passed (the outline's holes in 2 figures, which figure is in front and the gaps of 5 of 6 figures not judged)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator; emulator 1.1329); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g); h not applicable (the game is set see-through); c not judged: the outline's shape: no figure shows it clearly (every figure is too thin); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 570, (124, 25): look there); 4 moments, pace 0.99 (simulator; emulator 1.1329); defer-to-owner (the owner may overturn it)
 
 ## B1 findings (build, 2026-12-21)
 - Hooks: plotter.entry (JP e_pl): the hook does its layer work and runs the plotter's rows from a copy in the alt ROM (pl_go: the original's DJNZ loop would come back to the patched entry); the screen clears and menu screens (Default 5); the two ends of a list entry (0xB15D, 0xC326). The ULA is the original's byte for byte.
@@ -127,4 +128,4 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 - 2026-12-21 B1 (bulk): engine pogo, plotter and level-start hooks; 5765 frames verified, 6 of 6 negative controls caught; pace 0.820.
 - 2026-12-21 B2 (bulk): menu-screen hooks, table-driven pattern build, row-only scan, pace window: pace 0.992; R kept (2026-12-22); outline and fill per cell: pace 0.955, passed.
 - 2026-12-22 stage B2 (beta 2 after the owner's hardware test: sprites off when a life is lost, layers keyed by the game's records, fixed colours, 1-pixel outline, two new options; strict-window pace 0.993; look a-h pass): survey skipped: redo, no new survey.
-- 2026-12-23 B2 (bulk), beta 3: the see-through look the default, solid figures and Pogo in magenta options; figures go with the picture; no gap between a move's two draws.
+- 2026-12-23 B2 (bulk), beta 3, passed at the first counted check: the see-through look the default, solid figures and Pogo in magenta options; figures go with the picture; no gap between a move's two draws.
