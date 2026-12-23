@@ -50,7 +50,7 @@ LINES   EQU 312
 CLEAR_LINES EQU 308             ; the map clear's 69,038 T
 CLEAR_T4 EQU 39450              ; not-address: 32 x the lines of four of them
 COUNT_LINES EQU 25              ; counting the cells outside a new room
-FIXED_LINES EQU 25              ; the hooks' other time, a pass; and 2 lines an object (measured, the panel's cells included)
+FIXED_LINES EQU 50              ; the hooks' other time, a pass; and 2 lines an object (measured, the panel's cells included)
 LAST_LINE EQU 300               ; last video line a change of picture may start on
 LAST_ALL EQU 236                ; ... with all scenery to copy (72 lines)
 BERK    EQU 0x1F                ; the player's type
