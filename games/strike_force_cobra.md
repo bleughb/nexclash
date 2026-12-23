@@ -97,7 +97,7 @@ Moving figures yes: the player's soldier and others walk the isometric rooms (pr
 - [kb lesson.back-buffer-copy-and-sprite-commit-timing] failed: the outline first went with the rectangle and left single pixels behind; the ring round every rectangle needs its own rule: outline pixels come and go there, nothing else. Three builds. Early sign: 515 of 3,800 figures touch the top of their rectangle.
 - [kb lesson.approved-defaults-are-requirements] worked: the design's place where Layer 2 went off (0xB479) was replaced before the first hook: the original shifts its figures to pieces for 24 frames there, so Layer 2 does the same shift, row by row.
 - [kb lesson.back-buffer-copy-and-sprite-commit-timing] worked: one row of the screen, then the same row of Layer 2: at most one picture line shows half a change, at any place of the beam.
-- [kb lesson.original-time-by-running-it] worked: the plotter's time was fitted on SkoolKit's contended simulator: 1.23 times the plain T states; the build measures at the start whether the machine slows video memory down.
+- [local: the lesson card on original times is full, and says this already] worked: the plotter's time was fitted on SkoolKit's contended simulator: 1.23 times the plain T states; the build measures at the start whether the machine slows video memory down.
 - [local: this game's self-linking CALL 0xF70F hides callees from a static caller search] worked: dumping RAM from a frame in play and disassembling that, not the start snapshot, shows the linked CALL targets.
 
 ## Friction

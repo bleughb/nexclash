@@ -23,7 +23,7 @@
   },
   {
    "game": "games/strike_force_cobra.md",
-   "text": "A second, 8-bit composed buffer goes to Layer 2 one row behind the game's own copy of the same row: with the beam started at six lines no picture line showed half of a change. An outline lies one pixel outside the game's dirty rectangles: the ring round each needs its own rule (outline pixels come and go there, a figure's own pixels are never touched).",
+   "text": "An 8-bit second buffer goes to Layer 2 row by row behind the game's own copy: no picture line shows half a change. Outlines lie one pixel outside the dirty rectangles: in the ring round each only outline pixels may come and go.",
    "shown_on": "simulator"
   }
  ],
