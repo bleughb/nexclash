@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`, `patch.whole-altrom-image`, `patch.pace-limiter`, `patch.restore-speed`
 
 ## Next session
-Stage: B1 built, B2 prepared. Inputs: rec_snapshot_48k.z80 sha256 f40a6ed459e9, rec.rzx sha256 40ebf3e606e9, 6000 frames replayed. Run snapshot is run/rec_snapshot_48k.z80 (48K, at the menu). The only human recording in the game folder starts from a +3 snapshot, which the toolkit cannot replay; the recording used is machine-played (kept local).
+Stage: B2 passed 2026-12-24, beta 1. Next: a board test; B3 is optional. Inputs: rec_snapshot_48k.z80 sha256 f40a6ed459e9, rec.rzx sha256 40ebf3e606e9, 6000 frames replayed. Run snapshot is run/rec_snapshot_48k.z80 (48K, at the menu). The only human recording in the game folder starts from a +3 snapshot, which the toolkit cannot replay; the recording used is machine-played (kept local).
 
 ## Snapshot and start (0b)
 48K; PC 58389 (0xE415); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: rec_snapshot_48k.nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -107,6 +107,8 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 - Not covered: a played ending and later branches (the only person's recording starts from a +3 state and cannot be replayed).
 - Design asks: effects, outlines, colour none, items
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 622, (139, -1): look there); g not judged: 2 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 651, cell (4, 13)): the figure's own square, or scenery? Look; h not judged: the gaps of 2 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 651 at (33, 120)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (B1)
 - Eleven patched places: ten jumps or calls into the hooks and one byte in the drawer. The verify runs both games whole and in step: the original on the recording, the build with its real hooks, port reads and interrupts beside it; every register (R, A' and F' too), all memory, each figure's pixels after it is drawn, the whole screen each round, and no sprite changing under the beam. 560 unit cases, 19 negative controls.
@@ -150,6 +152,7 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 - 2026-12-23 A1 corrected from the game's own file: all enemies, bubbles, figures stay as the original shows them.
 - 2026-12-23 stage B1 (hooks, engine, verify in step).
 - 2026-12-22 stage A1 (design: original drawers fed an empty picture, sprites set at each draw).
+- 2026-12-24 stage B2 passed (first counted check), beta.
 
 ## Look
 - Look moment 1: build f7a8c90b: same room; Jack stands in front of wall and fence, all dark white with a black edge, where the original is green above and white below; the bird is light blue, the bee before the chest yellow and whole; the yellow spark flies without its black square.
