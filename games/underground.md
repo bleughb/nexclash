@@ -6,7 +6,7 @@ Techniques: `patch.preserve-r`, `patch.whole-altrom-image`, `patch.restore-speed
 Stage: B2 passed 2026-12-24, beta 1. Next: a board test; B3 is optional. Inputs: Under Ground (1988)(System 4)(ES).z80 sha256 d4d7fca6da2e, no recording (the machine played), 8082 frames surveyed.
 
 ## Snapshot and start (0b)
-48K; PC 982 (0x03D6); IM 2, DI, I = 0xFE; up to 26 bytes below the interrupted SP; border 0. Plain: Under Ground (1988)(System 4)(ES).nex: tail at 0x5CC0 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (11 bytes the game reads there, first 0x5B04); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
+48K; PC 982 (0x03D6); IM 2, DI, I = 0xFE; up to 26 bytes below the interrupted SP; border 0. Plain: Under Ground (1988)(System 4)(ES).nex: tail at 0x5CC0 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (11 bytes the game reads there, first 0x5B04); simulated boot: OK (registers, RAM, ROM view, paging).
 
 ## Suitability and coverage (stage 0)
 - Moving figures: yes (preview and player frames: white player figure and several creatures over coloured scenery in a 256x128 play area). GATE: CHECK - 3 CALL site(s) to screen writers never reached (the open calls below; a report, not a stop).
