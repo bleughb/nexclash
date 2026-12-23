@@ -96,8 +96,8 @@ Moving figures: yes (preview.png and the player frames: a cyan player, green and
 - Not understood: none. Not reached in the recording: GAME OVER, PAUSED, a lost life, CAPS SHIFT with SPACE; each was forced from a state of the recording and looked at in an emulator beside the original.
 - Biggest risk: the derived masks: a figure's inside is judged from its ink; the eye has to pass them.
 - Design asks: effects, outlines, colour differs, colour none, items
-- Pace start: 20-30:M; 60-70:M; 100-110:M
-- Pace keys: Q, O, P, M
+- Pace start: 20-30:M; 200-210:M; 380-430:P
+- Pace keys: M
 - Pace pass: 0x9411
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 

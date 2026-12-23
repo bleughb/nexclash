@@ -354,7 +354,7 @@ h_fend: ld a,(SITE_LOCAL_WINDOW_ROWS)
 neg_ftime:
         jp hlib_pace_wait
 
-h_hide: xor a
+hide_sprites: xor a
         ld (V_CNT),a
 neg_hide:
         call h_commit
@@ -549,7 +549,7 @@ e_fade: call SITE_LOCAL_WAIT_ENTRY
 
 e_hide: H_IN
         HLIB_SPEED_IN V_SPD
-        call h_hide
+        call hide_sprites
         HLIB_SPEED_OUT_A V_SPD
         H_OUT D_HIDE
         ei
