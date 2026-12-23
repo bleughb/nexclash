@@ -47,7 +47,7 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
   - 0xD1AC (E5 D5 ED): the box painter, written again: cells of 0x5800-0x5AFF go to the shadow only, the second map 0x5FD0 as before.
   - The readers themselves, not the address helper: 0xCBDF, 0xCBEC, 0xCBF7, 0xCC04, 0xCC11, 0xCC1C (LD A,(IX+n)) and 0xCC65 (LD A,(HL) / AND 0x40) are CALLs that read the shadow.
   - 0xD1F2 (21 00 58): the colours to the second map. Only after the window was emptied are they taken from the screen; else from the shadow, which holds what the original has on its screen, figures' boxes included (0x6E72, 0xBB3D and 0xFBED call it with figures on show).
-  - 0xD279, 0xD281, 0xD289 (CD 8E D2): the window emptied third by third: the figures of a third go when it is empty.
+  - 0xD279 (CD 8E D2): the window is about to be emptied: the figures' colours to the screen, the sprites off.
   - 0xAECB (DD 21 3D): once a pass, behind the room's scene: an erased figure that no draw followed goes.
   - Colours the game changes, to the shadow too: 0xCE73, 0xCE9B, 0xBF4C, 0xB6FD, 0xB84A, 0xFCA2, and 0xD852, the character printer (doors and texts printed in a room). 0xB07C needs none: nothing reads the colours between it and the next room.
   - 0xAFA5: the Kempston port 0xDF becomes 0x1F, the same joystick (0xDF is the SpecDrum on a Next).
@@ -55,11 +55,9 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - Default 2: met: rooms, frame, life bar, text and the wall switches stay on the ULA.
 - Default 3: met: the game's draw order: objects in list order, the player in front.
 - Default 4: met: one fixed colour a figure: the player dark white, each object the ink of its own record. No screen cell is read.
-- Default 5: met: hide_sprites takes the figures off with the third of the window the original empties; in the pause and the flashes they stay, as in the original.
-- Default 5: figures stay as long as the original shows them: the window goes empty third by third (0xD28E) before every room, menu and text screen, and each figure goes with the third its feet are in; while the window flashes at game over (0xB046), in the flashing rooms and in the pause they stay.
-- Hide 0xD279: the original keeps its figures +1 frames (recording)
-- Hide 0xD281: the original keeps its figures +1 frames (recording)
-- Hide 0xD289: the original keeps its figures +1 frames (recording)
+- Default 5: met: hide_sprites runs as the original begins to empty the window (its own picture of the figures, coloured, is what it then wipes); in the pause and the flashes the figures stay, as in the original.
+- Default 5: figures stay as long as the original shows them, to the line and the beam at every emptying; at game over (0xB046), in the flashing rooms and in the pause they stay.
+- Hide 0xD279: the original keeps its figures +1 frames (recording): so does the build: its hook gives the screen their colours and takes the sprites off, and the original's own picture is wiped line by line
 - Hide 0xAECB: the original keeps its figures +0 frames (recording)
 - Player colour: dark white
 - Figure colours: game: objects of the list 0x5B7D: 0x5B13 is painted by 0xD15B, constant for the object's life; fixed: player, rocket, flame, hand, flash and arrows dark white, helicopter bright cyan (its colour in room 3, also in the flight where the original takes the cells')
@@ -91,17 +89,17 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - The ROM draws for 0xC36D, 0xD2CF, 0xD322, 0xD389, 0xFC31: texts, stays.
 - Event first start: title, menu, then the first room; all after 0xD274.
 - Event menu: figures none.
-- Event room change: figures go at 0xD274.
+- Event room change: figures are wiped with the room (0xD274).
 - Event lost life: no lives; the life bar shrinks, figures stay.
-- Ways a figure ends: (1) drawn over by its next picture, every pass; (2) the window emptied by thirds (0xD279, 0xD281, 0xD289): room change, game over, abort, scene change; (3) the game's sweep of the objects (0xCD6C) before a room, the helicopter and the rocket: at once; (4) the player alone taken off for a scene: into the helicopter (0xBB40, 0xBC0C), the rolling ground (0xBCB9), the rocket (0x6E6A), from the moon (0x6EEC): he goes at his erase or, where the scene is not in the hooks' list, at the next erase of another figure (h_alone); (5) no draw follows in the pass: at 0xAECB.
-- Drawn over a figure: no text and no curtain, over the whole recording (the screen without its figures, looked at after every draw: under a figure only the thing he takes and the switch he presses change). The end text after the last scene is not reached.
-- Event game over: figures stay while the window flashes (0xB046-0xB06D), then go at 0xD274 (0xD245).
+- Ways a figure ends: (1) drawn over by its next picture, every pass; (2) the window emptied (0xD274, all 19 callers by 0xD279): room change, game over, abort, scene change; (3) the game's sweep of the objects (0xCD6C) before a room, the helicopter and the rocket: at once; (4) the player alone taken off for a scene: into the helicopter (0xBB40, 0xBC0C), the rolling ground (0xBCB9), the rocket (0x6E6A), from the moon (0x6EEC): he goes at his erase or, where the scene is not in the hooks' list, at the next erase of another figure (h_alone); (5) no draw follows in the pass: at 0xAECB.
+- Drawn over a figure: no text, no curtain, over the whole recording (under a figure only the thing he takes and the switch he presses change). The end text after the last scene is not reached.
+- Event game over: figures stay while the window flashes (0xB046-0xB06D), then are wiped with it.
 - Event second game: from the menu.
 - Event pause: ENTER during play (0xB02D): the game stands until another key; figures stay, nothing is drawn.
 - Event box: none.
 - Event pick-up: figures stay (0xCE12).
 - Event level end: none; one map.
-- Event ending: rocket and helicopter scenes (0x7070, 0xBE50) run through 0xD0C1; the end text after the last one not reached.
+- Event ending: rocket and helicopter scenes (0x7070, 0xBE50) run through 0xD0C1.
 - Reads its own picture: yes at 0xCC2B, 0xCC4B (floor and walls), 0xCDB0 (switches), 0xB470 (arrows); no-trace trial: 30 of 80 forced rooms differ. The picture stays as it is.
 - Not understood: none.
 - Pace start: 40-60:ENTER
@@ -118,16 +116,16 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - The same comparison over a free play with random keys through all 64 rooms: no difference.
 - Erased figures, at every frame of the recording, drawn in or not: none stays longer than 2 frames.
 - Keys beside the original in an emulator: pause taken and left with taps of 1, 2 and 3 frames at 24 moments (paused again at once 0, 2, 24 times; original 0, 1, 24); walk and jumps with taps of 2 to 25 frames right after a room change: 5 frames and more always taken in both, 2 frames missed now and then by either.
-- Seen in an emulator beside the original: all rooms, a room change frame by frame (old figures go with their third of the window, at most one frame later), the helicopter's and the rocket's journeys, arrows, hand, colour room, pause, game over, second game. The original's figures are missing or cut in many frames; the build's never are.
+- Seen in an emulator beside the original: all rooms, a room change frame by frame (the figures dissolve with it, line by line), the helicopter's and the rocket's journeys, arrows, hand, colour room, pause, game over, second game. The original's figures are missing or cut in many frames; the build's never are.
 - Time: the first 12 draws run at the game's own speed and are timed by the video line; the table's times, taken without contention, are scaled by that measure (128 without contention, 132 in one emulator).
 
 ## Verify (B2)
 - Pace of the build against its own original: 0.997 in the simulator, 1.002 in the emulator (busy third 1.009, quiet third 1.002). Against the plain .nex it reads 3 % slower: that one runs on the Next's 48K ROM, whose calculator is quicker than Sinclair's (6,400 to 7,200 T against 8,200 T for the calls between taking a figure off and drawing it); the build brings Sinclair's ROM along.
 
 - Whole recording on the final build: 102,678 frames, 381,425 plotter calls, 548,739 comparisons of the sprites: no difference.
-- Divergence check, each edition against its own original: no hook side effect; everything timing but one difference of R, met only when ENTER is still held as play begins (an interrupt taken inside a hook reads the keyboard at another point). Not proved harmless by the tool, advisory there; with the key released before play the check passes.
+- Divergence check, each edition against its own original: no hook side effect; timing only, but one difference of R when ENTER is still held as play begins (an interrupt inside a hook reads the keyboard at another point): not proved harmless, advisory.
 - Memory scanned over the whole recording: the start-up tail 0x5CC0-0x5D0F is never read, written or run.
-- The look check's item g (squares left behind) is the original's doing: in the cells round the first room's bird the build holds the room's own colour, 0x07, at every frame looked at; the original holds the 0x44 its bird painted from the room's first draw on.
+- The look check's item g (squares left behind) is the original's doing: round the first room's bird the build holds the room's own colour 0x07 at every frame looked at, the original the bird's 0x44.
 - Editions: the file to process is the English one, the recording is of the Spanish one. 1,286 bytes of RAM differ and nothing moves: every hooked place and every expected byte of the sites table is the same in both. Different: texts (0xB788-0xB805, 0xBF74, 0xC386-0xC3B1, 0xD487-0xD4D1, 0xD5E6-0xD639), letters (0xC111-0xC12F, 0xC1D8-0xC1DF, 0xFC3B), single bytes 0xC756 and 0xD516, and variables and stack below 0x60A0. A comparison run needs each edition's own original.
 
 ## Lessons
@@ -146,6 +144,8 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - [local: this game's title plays its tune in stretches and reads the keys between them] failed: start keys held for 6 frames were missed by one build and taken by another; the original misses them too, at other frames. One press of 20 frames passes title and menu; a second one is the pause
 
 - [local: the model shared the hooks' idea of an erased figure that waits for its draw] failed: the comparison at every hook was clean while the player's sprite stood 101 frames in the air. Count at every frame how long a figure stays that the original has taken off; prefer a rule (another figure is taken off: his draw is not coming) to a list of scenes
+
+- [local: this game's own picture of every figure stands under its sprite] failed: figures taken off when their third of the window was empty stood up to a frame over a half or wholly black room (9 of 62 changes, found frame by frame by an independent tester). Worked: at the wipe's first instruction their colours to the screen, then the sprites off: the game wipes its own picture; the verifier follows the beam over every sprite line
 
 ## Friction
 - reuse: [none: only the toolkit commands were used]

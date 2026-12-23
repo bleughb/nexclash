@@ -10,7 +10,8 @@
 ; - e_box (the painter of a figure's colour box): the box goes to a shadow of the colours, not to the screen, so the scenery
 ;   keeps its colours. The game's logic reads the colours (bright: deadly or free) in e_rd0-2 and e_rdhl: they read the shadow;
 ; - e_attr, e_cycle, e_print, e_fill, e_walls, e_sign, e_switch, e_item: the game's own colour changes go to the shadow too;
-; - e_wipe: the three calls that empty the window third by third: the figures of a third go when it is empty;
+; - e_wipe (the emptier of the window begins: room change, scene, game over, menu): the figures' colours go to the screen and the
+;   sprites go off, before the first line is cleared. What stands there then is the original's own picture, which the game wipes;
 ; - e_pass (once a pass): an erased figure that no draw followed goes.
 ; Entries in the alt ROM image; the work, the lists, the shadow and a stack in a page of its own at slot 0. That page holds
 ; the ROM's interrupt code as well (0x0000-0x03B7), so interrupts may stay on while it is there.
@@ -68,7 +69,7 @@ V_KNOWN EQU VARS + 0x2A         ; 1: the picture is in the table
 V_TGT   EQU VARS + 0x2C         ; 2: the plotter's time
 V_NUM   EQU VARS + 0x2E         ; the picture's number
 V_WAIT  EQU VARS + 0x2F         ; not 0: an erased figure waits
-V_FRESH EQU VARS + 0x30         ; 1: the window was emptied, the shadow is taken new from the screen
+V_FRESH EQU VARS + 0x30         ; 1: the window was or is being emptied, the shadow is taken new from the screen
 V_LOST  EQU VARS + 0x31         ; figures that found no place, pictures not in the table
 V_RB    EQU VARS + 0x32         ; e_box: R, A, rows and columns
 V_AB    EQU VARS + 0x33
@@ -93,7 +94,7 @@ REC     EQU VARS + 0x40         ; 11: the record of the picture drawn
 D_PLOT  EQU 0           ; not-address
 D_BACK  EQU 92           ; not-address
 D_PASS  EQU 111           ; not-address
-D_WIPE  EQU 105           ; not-address
+D_WIPE  EQU 108           ; not-address
 D_ATTR  EQU 116           ; not-address
 D_CYCLE EQU 39           ; not-address
 D_PRINT EQU 109           ; not-address
@@ -111,6 +112,7 @@ D_ITEM  EQU 115         ; not-address
 T_TIMED EQU 64          ; not-address: a timed draw against the table: the hook's own way in and out and the box painter
 T_SMALL EQU 75          ; not-address: a pass's small hooks (the colour reads, this one), made up for by the next draw
 T_ATTR  EQU 1475        ; not-address
+T_WIPE  EQU 160         ; not-address: what e_wipe takes, made up for by the next draw
 T_CYCLE EQU 3570        ; not-address
 
         INCLUDE "lib/hlib_speed.asm"
@@ -163,10 +165,11 @@ e_pass: ld ix,SITE_LOCAL_CONTROLS
 x_pass: PAGE_OUT
         jp SITE_LOCAL_PASS_ON
 
-hide_sprites:                            ; the figures of the third just emptied
-e_wipe: call SITE_LOCAL_WIPE_THIRD
-        PAGE_IN
+hide_sprites:
+e_wipe: PAGE_IN
         jp p_wipe
+x_wipe: PAGE_OUT
+        jp SITE_LOCAL_WIPE_THIRD
 
 e_attr: PAGE_IN
         jp p_attr
@@ -1046,54 +1049,51 @@ p_pass: ld (V_SP),sp
         ld sp,(V_SP)
         jp x_pass
 
-; ---- a third of the window is empty: its figures go. H: 0x48, 0x50, 0x58
+; ---- the window is about to be emptied. The XOR picture of every figure still stands under its sprites, and the shadow holds the
+; colours the original has on its screen: they go there first, then the sprites off, so at no place of the beam a figure is missing
 p_wipe: ld (V_SP),sp
         ld sp,STACK
         push af
         push bc
         push de
         push hl
-        push ix
         HLIB_R_IN
-        ld a,h
-        sub 0x40
-        add a,a
-        add a,a
-        add a,a                         ; 64, 128, 192: the first line behind the third
-        cp 192
-        jr nz,.part
-        ld a,1
-        ld (V_FRESH),a
-        ld a,255
-.part:  ld c,a
-        HLIB_SPEED_IN V_SPD
-        ld ix,PLACES
-        ld b,NPLACE
-.l:     ld a,(ix + P_STATE)
+        HLIB_SPEED_IN_ABC V_SPD
+        ld a,(V_FRESH)
         or a
-        jr z,.next
-        ld a,c
-        cp (ix + P_END)
-        push bc
-        call nc,neg_off
-        pop bc
-.next:  ld de,16
-        add ix,de
-        djnz .l
-        HLIB_SPEED_OUT V_SPD
+        jr nz,.off                      ; no room since the last time: the shadow is old, no figure is on
+        ld hl,SHADOW + 32
+        ld de,HW_ATTR + 32
+        ld bc,18 * 32
+        ldir
+.off:   call neg_off
+.on:    ld hl,PLACES
+        ld b,NPLACE
+        xor a
+.p:     ld (hl),a
+        add hl,16
+        djnz .p
+        ld (V_WAIT),a
+        inc a
+        ld (V_FRESH),a
+        ld hl,T_WIPE
+        call hlib_debt_add
         ld a,D_WIPE
         call hlib_r_set
-        pop ix
+        HLIB_SPEED_OUT_A V_SPD
         pop hl
         pop de
         pop bc
         pop af
         HLIB_R_OUT
         ld sp,(V_SP)
-        jp x_ret
+        jp x_wipe
 neg_off:
-        ld (ix + P_STATE),0             ; no wait for the beam: the figures' lines are empty already
-        jp neg_hide
+        nextreg 0x34,0
+        ld b,NPLACE * 8
+.h:     nextreg 0x78,0
+        djnz .h
+        ret
 
 ; ---- the colours of the screen to the game's second map (and, the window new, to the shadow). Else the shadow's go there: they
 ; are what the original has on the screen, figures' boxes included; the panel's rows are taken from the screen

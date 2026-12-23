@@ -66,7 +66,7 @@ JP = {S('local.plot.store'): 'e_plot', ARROW: 'e_arrow', BOX: 'e_box', S('local.
       S('local.switch.colour'): 'e_switch', S('local.item.colour'): 'e_item', S('local.fill.entry'): 'e_fill',
       S('local.sign.entry'): 'e_sign', S('local.cycle.entry'): 'e_cycle', S('local.walls.flash'): 'e_walls',
       S('local.print.entry'): 'e_print'}
-WIPES = tuple(S('local.wipe.' + n) for n in ('top', 'middle', 'bottom'))
+WIPES = (S('local.wipe.top'),)            # the window's emptier: all its callers come by here
 READS = {S('local.read.left'): 'e_rd0', S('local.read.even_left'): 'e_rd0', S('local.read.middle'): 'e_rd1',
          S('local.read.only_middle'): 'e_rd1', S('local.read.even_right'): 'e_rd1', S('local.read.right'): 'e_rd2',
          S('local.read.side'): 'e_rdhl'}
@@ -376,7 +376,7 @@ def _model():
             NextModel.__init__(self, *a, **k)
 
         def _attr(self, n, k, v):
-            self.wrote.append((n, self.line()))
+            self.wrote.append((n, self.line(), self.now()))
             NextModel._attr(self, n, k, v)
 
         def nextreg(self, reg, v):
@@ -600,7 +600,7 @@ class Pair:
             k = (R[0], R[2], S('local.gfx.arrow'), 1, 2)
             move = f.switch(k, 0, 'arrow', 0)
         elif pc in WIPES:
-            f.wiped((64, 128, 255)[WIPES.index(pc)])
+            f.wiped(255)
         elif pc == S('local.pass.controls'):
             f.wait = {}
         c['most figures'] = max(c['most figures'], len(f.on) + len(f.wait))
@@ -615,6 +615,7 @@ class Pair:
         c['lines tried'] += 1
         m.start = float((c['lines tried'] * 37 % 312 if line is None else line) * 224)
         nm.wrote, nm.events, was, ups = [], [], [list(a) for a in nm.attrs], nm.c['upload into a shown pattern!']
+        fresh = m.own[V_FRESH]
         fl = m.run(ram, R, stop, end)
         a, b, mo, mb = so.registers, m.sim.registers, bytearray(so.memory), m.mem
         ma = mo[:]
@@ -638,6 +639,10 @@ class Pair:
         self.before = m.colours
         if name not in ('local.walls.flash',):
             fl += self.shadow()
+        if pc in WIPES:
+            if not fresh and any(m.colours[i] != now[i] for i in WINDOW):
+                fl.append('the sprites go, but the colours under them are not the original\'s')
+            fl += self.beam(so, ram, R, was)
         # sprites
         if nm.nr[7] & 3:
             fl.append('speed not given back')
@@ -653,7 +658,7 @@ class Pair:
         if got != want:
             fl.append('sprites: %d not wanted, %d missing: %s' % (len(got - want), len(want - got), [q[:3] for q in list(want - got)[:2] + list(got - want)[:2]]))
         if pc not in WIPES:
-            for n, ln in nm.wrote:
+            for n, ln, _ in nm.wrote:
                 if was[n] != nm.attrs[n] and any(q[3] & 0x80 and q[1] - 33 <= ln < q[1] - 16 for q in (was[n], nm.attrs[n])):
                     fl.append('a sprite changed with the beam on it: sprite %d, line %d' % (n, ln))
                     break
@@ -669,6 +674,42 @@ class Pair:
         return fl
 
     before = after = None
+
+    def beam(self, so, ram, R, was):
+        """The window's emptying with the beam where the recording has it: no line of a sprite may be shown once the game has cleared it.
+        (Before, the original's own picture stands there, with its colours.)"""
+        from skoolkit import CSimulator
+        nm, c, frame = self.m.nm, self.c, 69888                             # not-address: T a frame, 48K
+        shown = [(n, a[1] - 32) for n, a in enumerate(was) if a[3] & 0x80]
+        if not shown:
+            return []
+        c['wipes with figures on show'] += 1
+        sim = CSimulator(bytearray(self.m.low[0] + self.m.patch.rom[PAGE:RAM] + ram), None)
+        for i, v in enumerate(R):
+            sim.registers[i] = v
+        cleared, row, third, ends = {}, S('local.wipe.row'), S('local.wipe.middle'), []
+        while len(cleared) < 144:                                           # 18 rows of 8 lines
+            sim.run(sim.registers[24], row)
+            hl = sim.registers[6] << 8 | sim.registers[7]
+            cleared[(hl >> 5 & 0xC0) | (hl >> 2 & 0x38) | (hl >> 8 & 7)] = sim.registers[25] - R[25]
+            sim.run(row)
+        off = {n: t - self.m.start for n, _, t in nm.wrote if not nm.attrs[n][3] & 0x80}
+        t0, late, old = R[25] % frame, 0, 0
+        shift = nm.now() - self.m.start - (so.registers[25] - R[25])        # the build's wipe begins behind the hook
+        c['T most, a wipe later than the original\'s'] = max(c['T most, a wipe later than the original\'s'], int(shift))
+        ends = [max(t for y, t in cleared.items() if y < q) for q in (64, 128, 192)]
+        for n, y in shown:
+            gone = off.get(n, 1e9)
+            bottom = max(q for k, q in shown if k // 8 == n // 8) + 16
+            by_third = ends[0] if bottom <= 64 else ends[1] if bottom <= 128 else ends[2]
+            for q in range(max(y, 8), min(y + 16, 152)):
+                for k in range(4):
+                    beam = k * frame + (64 + q) * 224 - t0
+                    late += cleared[q] + shift < beam < gone
+                    old += cleared[q] < beam < by_third
+        c['wipes that showed cleared lines when a third\'s figures went with its end'] += bool(old)
+        c['sprite lines shown after the game cleared them'] += late
+        return ['a figure on show where the game has cleared its picture: %d lines' % late] if late else []
 
     def pixels(self, k, ram, mo):
         ch = set()
@@ -900,6 +941,17 @@ def _byte(sym, new, off=0, block='page'):
     return f
 
 
+def _late(patch):
+    """As the first form was: the figures go most of a frame after the wipe has begun."""
+    prof = copy.deepcopy(patch.prof)
+    h, at = prof['hooks'], int(patch.prof['hooks']['syms']['p_wipe.on'], 16) - 2 - ROM_KEPT
+    b = bytearray(bytes.fromhex(h['page']))
+    b[at:at + 2] = (ROM_KEPT + len(b)).to_bytes(2, 'little')
+    b += b'\x01\0\x50\x0B\x78\xB1\x20\xFB\xC3' + int(h['syms']['neg_off'], 16).to_bytes(2, 'little')     # wait 66,000 T, then on
+    h['page'] = b.hex().upper()
+    return Patch(prof=prof, colours=patch.cmap, outline=patch.outline, solid=patch.solid)
+
+
 def _thick(patch):
     """A second ring round the outline."""
     q = Patch(prof=patch.prof, colours=patch.cmap)
@@ -926,6 +978,7 @@ NEGATIVES = {
     'sprites changed with the beam on them': _byte('h_beam', b'\xC9'),
     'an erased figure never waits for its draw': _byte('h_later', b'\xAF\x32\x29\x1C\xC9'),
     'an emptied window keeps its sprites': _byte('neg_off', b'\xC9'),
+    'the sprites go when the window is empty, not before': _late,
     'the colour boxes on the screen, not in the shadow': _byte('p_box.shad', b'\0\0'),
     'the logic reads the screen\'s colours': _byte('e_rdhl', b'\0\0', 4, 'rom'),
     'an outline two pixels thick': _thick,

@@ -79,21 +79,28 @@
    "addr": "0xD279",
    "bytes": "cd8ed2210148",
    "mask": "ffffffffffff",
-   "note": "CALL of the emptier, top third of the window; patched: CALL e_wipe"
+   "note": "CALL of the emptier, top third of the window: every emptying begins here; patched: CALL e_wipe"
   },
   {
    "name": "local.wipe.middle",
    "addr": "0xD281",
    "bytes": "cd8ed2210150",
    "mask": "ffffffffffff",
-   "note": "the same, middle third"
+   "note": "the same, middle third; not patched"
   },
   {
    "name": "local.wipe.bottom",
    "addr": "0xD289",
    "bytes": "cd8ed21818",
    "mask": "ffffffffff",
-   "note": "the same, bottom third"
+   "note": "the same, bottom third; not patched"
+  },
+  {
+   "name": "local.wipe.row",
+   "addr": "0xD294",
+   "bytes": "061e36002310",
+   "mask": "ffffffffffff",
+   "note": "the emptier: a line of a row is about to be cleared, HL its first cell; not patched"
   },
   {
    "name": "local.wipe.third",
