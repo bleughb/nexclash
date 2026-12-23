@@ -3,7 +3,7 @@
 Techniques: `patch.inbetween-views`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: B2 passed, beta (default build af64e416; a76846e1, which had passed before it, is withdrawn). Next: a board test of the default build and of its option; the owner's look; B3 is optional. Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256 1b87368c42b9, 16006 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
+Stage: B2 again: two builds that passed it are withdrawn (a76846e1 could hang after a very long pause, af64e416 could not leave the pause with the pause key). The rebuilt version waits for the independent test, then its counted check.
 
 ## Snapshot and start (0b)
 48K; PC 65021 (0xFDFD); IM 2, DI, I = 0xFE; up to 26 bytes below the interrupted SP; border 0. Plain: carlos_sainz.nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -41,8 +41,9 @@ Stage: B2 passed, beta (default build af64e416; a76846e1, which had passed befor
 - Hook 0xFDFD (the IM 2 entry): the game's handler first, at the game's speed (sound, delay loops); then, at 28 MHz, the view drawn a frame ago to the screen, off the beam, and the next view drawn: 13 x 9 tiles by POP / LD (nn),HL, the figures through pictures shifted 0-7 pixels beforehand, the copy with BSLA for the last 0-7 pixels.
 - Hook 0x851A (the road call): the road drawer's time is known (2 lengths), so timing it gives this machine's 28 MHz factor at every pass. Hook 0xAB4A (every figure): picture, turn and place noted. Hook 0x8544 (the copy): map window, camera and figures handed to the interrupt; then the wait for the original's time. The game still draws its own back buffer.
 - Between view A and view B (M frames, normally the length of the pass) the camera and every figure move in M equal steps to the nearest pixel; the shadow and the car relative to the view, objects in the world, matched by record. Poses are A's in the first half, B's in the second. Step M is the game's own view exactly. No way between: a step of 64 pixels or more.
-- The last view of a pass comes 4 frames (0.08 s) after the original's time: the next pass is worked out in that time. Steering is seen that much later; the movement towards it starts before the original's jump.
-- Hooks 0xCBE1 (message boxes), 0xCD77 and 0xCD85 (after a stage): the last view shown whole, the engine off, the game's speed back.
+- The last view of a pass comes 4 frames (0.08 s) after the original's time: the next pass is worked out in that time. Steering is still SEEN earlier than in the original, because the view starts to move towards the new place before the original's jump (measured on an emulator: right after 6.8 frames against 12.6, left 9.8 against 12.4).
+- Hook 0x857E (the pause) and 0x8567 (after the last pass): the loop's own waits for a key, by their address only. After them the pass costs its time again from that moment, so that the keys are read as long after a wait as in the original. A pass begins inside a frame, where the original's would, not at the next frame's start.
+- Hooks 0xCBE1 (message boxes), 0xCD77 and 0xCD85 (after a stage): the last view shown whole, the time the original took to come here waited for, the engine off, the game's speed back.
 - Writers of the road window in play, whole recording (749,610 frames, 84 stages, 90,864 passes): the copy 0xADF3-0xAE21, and 0xA832 / 0xA836 once a stage (the window's colours). Before play and after it: 0xC068 (text), 0xA888 (clear), 0xA806 (panel picture), 0xCB63 (box).
 - Chosen: patch.inbetween-views (hook.faster_than_original true: 0xADF3 LDI), patch.pace-limiter (the same), patch.preserve-r (exec.game_reads_r true: 0x8C67 LD A,R). Rejected: optimise.pattern-cache, patch.xor-overlay-keep-ula (no sprites: the masked plot 0xADC8 AND (IY+0) stays), patch.substep-updates (it changes how the game steps).
 - Default 1: not covered: no clash, so no figure becomes a sprite; all are drawn again into the view by the engine.
@@ -83,6 +84,7 @@ Stage: B2 passed, beta (default build af64e416; a76846e1, which had passed befor
 
 ## Results
 - Verify, the whole recording (749,610 frames, 84 stages, 90,864 passes; build af64e416): every hook equal in registers (R included), interrupts, memory and ports; 500,976 views equal pixel by pixel to the original's drawing rules, the last view of a pass equal to the original's own back buffer in 90,779 of 90,780 passes begun (the last view of the other was not drawn in the replay; why was not looked into); 175 views put off a frame by a long sound.
+- Keys, against the original with its contention: each reading comes within 0.5 of a frame of the original's (a stage's first passes, driving, after a pause, leaving a stage, the menu after it); the pause key tapped for 2 to 25 frames, and seven other keys at three lengths, end as in the original (drives on up to 7 frames, pauses again from 8).
 - Made-up cases: 1,500 views (map edges, jumps, 14 figures partly outside), 68 copies begun at every part of the frame (none torn), 12 stops at a box or a stage's end.
 - A second emulator, single frames at low speed: 236 changes of picture, none half old and half new; in the original 24 of 72 changes are caught half copied.
 - Pause and leaving a stage, beside the original on a second emulator, every frame: the picture stands still in the pause, the drive goes on, and the last view stays until the game closes its blind over it.
@@ -99,6 +101,7 @@ Stage: B2 passed, beta (default build af64e416; a76846e1, which had passed befor
 - [local: one signed range tested in two directions, in this game's own model] failed: a made-up pass with a step of exactly -64 pixels: the model and the hook took the partner of a figure from opposite sides.
 - [local: this engine's own rule for a camera jump, found by made-up passes] failed: a jump of the camera left the old view up for good: the last step has to show view B itself, not A plus nothing. The recording never jumps.
 - [local: the made-up cases of this engine now hold it (pause_case)] failed: the first build hung after a pause: the time spent waiting for a key was priced as the game's work and the wait for it never ended. The recording never pauses and no toolkit check does; found by pressing the pause key on an emulator beside the original.
+- [kb lesson.keys-read-too-soon-after-shortened-work] failed: the build that passed B2 second (af64e416) could not leave the pause with the pause key: what followed the pause was made shorter, the keys were read again while the key was still down, and the game paused again. An independent tester found it; every check had passed, because none tapped a key.
 - [kb lesson.pause-wraps-a-pace-clock] failed: the build that first passed B2 (a76846e1) could still hang, about once in 1,000 pauses longer than four seconds: the 16-bit line clock goes round, and a length below the road's own time became negative. Found by asking what the clock shows after a very long wait; every check had passed.
 - [kb lesson.inbetween-views-in-the-interrupt] worked: views drawn in the interrupt from a copy of the pass's state, the game's own pass at 28 MHz beside it: a new view every frame.
 - [kb lesson.known-routine-calibrates-28mhz] worked: the road drawer's time is known, so timing it gives this machine's 28 MHz factor at every pass.
@@ -129,3 +132,4 @@ Stage: B2 passed, beta (default build af64e416; a76846e1, which had passed befor
 - 2026-12-23 stage B2 (B1 and B2 in one session; the route changed from sprites to a new view every frame).
 - 2026-12-23 back to B2: the build that passed could hang after a pause longer than four seconds (Lessons); rebuilt as af64e416, one test added where a pass is priced, 4,500 made-up lengths hold it.
 - 2026-12-23 stage B2: PASS again on af64e416 (its first counted check): look a, b, f, g, h pass, c-e do not apply; pace 0.99 (simulator), 1.01 (emulator); whole recording verified on this build.
+- 2026-12-24 back to B2: the independent test failed af64e416 (the pause key pauses again); the class repaired: every key reading as long after the last as in the original, held by key_cases (it fails on af64e416).
