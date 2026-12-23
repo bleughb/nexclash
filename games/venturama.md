@@ -114,7 +114,7 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - [local: this design took one creature of the recording for all of them] failed: it named a spider of two halves; logging font, picture and piece number at the print calls over the whole recording showed six creatures of one to five pieces and a second font. Cost: none, found before the first hook. Warning sign: two values of the font pointer at one call
 - [local: here a figure's end is another picture printed by other code] failed: the first build that passed 6,000 frames left the sprite of a tamed plant standing over the picture that replaces it; a check that nothing is drawn under a figure at rest found it at frame 10,893. Cost: one round. Warning sign: a plan with no line for what ends a creature
 - [local: this game asks a cell's colour before it prints him there] worked: the same rule applied to every cell a gliding sprite passes gives the original's depth without a mask of the scenery
-- [card patch.figure-glide] worked: with every sprite written in the frame interrupt and only goals set by the print hooks, no upload and no position can meet the beam, and no busy count has to be made up
+- [kb lesson.figure-glide-whole-cell-games] worked: with every sprite written in the frame interrupt and only goals set by the print hooks, no upload and no position can meet the beam, and no busy count has to be made up
 
 ## Friction
 - reuse: [doc docs/ENGINE_CONTRACT.md §Hook library (new engines; old ones keep theirs)]: hlib_speed as it is; the twin run of Hop 'n' Chop's verify was the pattern

@@ -29,8 +29,8 @@ PIECE_ONE, PIECE_FOUR = PRINTS[4], PRINTS[7]
 DONE, RAFTS = L('player.done'), (L('raft.one'), L('raft.two'))
 RIDES, DARK, FADE = (L('lift.ride'), L('balloon.ride')), L('room.dark'), L('fade.step')
 TAMED = (L('plant.tamed'), L('beast.tamed'))
-PASS, WINDOW, SCROLL = S('main.loop'), L('window'), L('scroll.entry')
-PICTURE, ROW, COLUMN, PIECE, RAFT_COLUMN = L('picture'), L('player.row'), L('player.column'), L('piece'), L('raft.column')
+PASS, WINDOW, SCROLL = S('main.loop'), L('window.entry'), L('scroll.entry')
+PICTURE, ROW, COLUMN, PIECE, RAFT_COLUMN = L('picture'), L('player.row'), L('player.column'), L('piece.number'), L('raft.column')
 FONTS = (L('font.player'), L('font.one'), L('font.two'))
 SCREEN, ATTR = hwaddr.SCREEN, hwaddr.ATTR
 SCREEN_END = ATTR + hwaddr.ATTR_SIZE
@@ -928,7 +928,7 @@ def unit_tests(patch, states, neg=False, pics=None):
             name = 'fades'
             for k in range(8):
                 q.word(PIECE, k)
-                why = why or ([] if q.call(L('fade'), 'steps of a fade (hook)') else ['no fade'])
+                why = why or ([] if q.call(L('darken'), 'steps of a fade (hook)') else ['no fade'])
         q.wait(3)
         if name in ('rooms cleared', 'fades') and not why and any(a[3] & 0x80 for a in d.nx.attrs):
             why = ['sprites left on show']

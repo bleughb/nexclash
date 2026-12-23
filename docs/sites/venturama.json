@@ -12,18 +12,18 @@
    "note": "the snapshot's PC (waits for a key at the start)"
   },
   {
-   "name": "local.print",
+   "name": "local.char.print",
    "addr": "0xFA59",
    "bytes": "e5d5c5f5d7f1c1d1e1c9",
    "mask": "ffffffffffffffffffff",
    "note": "prints the character in A through the ROM (RST 16), all registers kept"
   },
   {
-   "name": "local.print.string",
+   "name": "local.string.print",
    "addr": "0xF073",
    "bytes": "78b1c81acd59fa130b18f5",
    "mask": "ffffffffffffffffffffff",
-   "note": "prints BC characters from DE through local.print"
+   "note": "prints BC characters from DE through local.char.print"
   },
   {
    "name": "main.loop",
@@ -201,7 +201,7 @@
    "note": "the room's colours go black, all of it"
   },
   {
-   "name": "local.fade",
+   "name": "local.darken",
    "addr": "0xE265",
    "bytes": "214fe7e52147",
    "mask": "ffffffffffff",
@@ -236,7 +236,7 @@
    "note": "LD HL,window: one of eight steps of the fade. Patched: CALL e_fade"
   },
   {
-   "name": "local.scroll",
+   "name": "local.scroller.code",
    "addr": "0xE679",
    "bytes": "004fe6c00f0f0fc6406779e6078467798787e6e0",
    "mask": "ffffffffffffffffffffffffffffffffffffffff",
@@ -282,7 +282,7 @@
    "note": "the raft's ten characters (eight kept)"
   },
   {
-   "name": "local.window",
+   "name": "local.window.entry",
    "kind": "value",
    "value": "0xE74E",
    "note": "the routine that sets a window of colours; the byte after its first is the colour"
@@ -306,7 +306,7 @@
    "note": "the player's column"
   },
   {
-   "name": "local.piece",
+   "name": "local.piece.number",
    "kind": "value",
    "value": "0xE36D",
    "note": "the loop's variable: number of the creature's piece, 1-5"

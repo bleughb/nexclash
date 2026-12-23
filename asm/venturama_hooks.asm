@@ -90,7 +90,7 @@ e_print:
         push hl
         ld hl,FONT0 - 0x20*8    ; not-address: a figure's first character is 0x20
         ld (HW_CHARS),hl
-        call SITE_LOCAL_PRINT
+        call SITE_LOCAL_CHAR_PRINT
         pop hl
         ld (HW_CHARS),hl
         pop hl
@@ -114,7 +114,7 @@ e_raft: HOOK_IN
         push hl
         ld hl,FONT0 - 0x78*8    ; not-address: the raft's first character
         ld (HW_CHARS),hl
-        call SITE_LOCAL_PRINT_STRING
+        call SITE_LOCAL_STRING_PRINT
         pop hl
         ld (HW_CHARS),hl
         pop hl
@@ -123,7 +123,7 @@ e_raft: HOOK_IN
 e_gone: HOOK_IN
         call p_gone
         HOOK_OUT
-        jp SITE_LOCAL_PRINT_STRING
+        jp SITE_LOCAL_STRING_PRINT
 ; ---- CALLs over LD HL,routine ------------------------------------------------------------------------------------------------
 e_lift: HOOK_IN
         call p_lift
@@ -134,12 +134,12 @@ e_clear:
         HOOK_IN
         call p_clear
         HOOK_OUT
-        ld hl,SITE_LOCAL_WINDOW
+        ld hl,SITE_LOCAL_WINDOW_ENTRY
         ret
 e_fade: HOOK_IN
         call p_fade
         HOOK_OUT
-        ld hl,SITE_LOCAL_WINDOW
+        ld hl,SITE_LOCAL_WINDOW_ENTRY
         ret
 rom_end:
         ASSERT rom_end <= FONT0 - 20    ; the stub's register block comes between
@@ -355,7 +355,7 @@ eight:  add a,a
         ret
 
 ; a creature's piece, its last cell about to be printed: the ROM's print position is that cell
-p_mon:  ld a,(SITE_LOCAL_PIECE)
+p_mon:  ld a,(SITE_LOCAL_PIECE_NUMBER)
         dec a
         cp 5
         ret nc
@@ -458,7 +458,7 @@ p_gone: ld a,e
         call .off
         ld a,1
         jr .off
-.one:   ld a,(SITE_LOCAL_PIECE)
+.one:   ld a,(SITE_LOCAL_PIECE_NUMBER)
         dec a
         cp 5
         ret nc
@@ -496,7 +496,7 @@ p_clear:
         ret
 
 ; the whole window takes ink 7 .. 0 in turn: the figures too, gone with ink 0 (black on black)
-p_fade: ld a,(SITE_LOCAL_WINDOW + 1)
+p_fade: ld a,(SITE_LOCAL_WINDOW_ENTRY + 1)
         and 7
         jr z,p_clear
         or 8

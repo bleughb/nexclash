@@ -9,6 +9,12 @@
    "text": "Build uses filled whole-figure sprites that glide; the recording averages 4.35 frames per update (28% 3, 34% 4, 22% 5).",
    "quote": "The recording averages 4.35 frames per update (28% 3, 34% 4, 22% 5);",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/venturama.md",
+   "text": "The print hooks only set goals; the frame interrupt moves and writes every sprite before the picture starts, so no upload meets the beam. Cells that hide the player at rest are cut from him while he glides too.",
+   "quote": "with every sprite written in the frame interrupt and only goals set by the print hooks",
+   "shown_on": "simulator"
   }
  ],
  "level": "inferred",

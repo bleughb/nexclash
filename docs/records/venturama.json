@@ -124,7 +124,7 @@
   "next_experiment": "hardware: no jerk or torn figure while walking, exit 0"
  },
  "built_from": {
-  "sources": "0c42cd393a20e1bc",
+  "sources": "674cb18ce92506fa",
   "outputs": {
    "sprites": "885c49f4ab4cfd066f9d3a1d25bc71d8",
    "nooutline": "8819853538a9deee6981f902ddde6aff",
