@@ -1769,6 +1769,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "carlos_sainz",
@@ -1781,7 +1782,8 @@
       "sprites": "a76846e15e771e7aa15e1a9e8c6833ee",
       "original": "79bce6c6d083031375919817b51dbcff"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
