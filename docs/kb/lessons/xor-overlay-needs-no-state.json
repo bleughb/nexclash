@@ -26,6 +26,11 @@
    "text": "a unit scenario that fed distinct keys only passed while the table-search routine had a bug (a mismatch at byte 2 skipped one byte instead of three, so a key sharing a graphic or x with another live key was missed); it was found by the replay, not by the unit cases.",
    "quote": "a unit scenario that fed distinct keys only passed while the table-search routine had a bug (a mismatch at",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/brian_bloodaxe.md",
+   "text": "A list of lit keys (column, line, graphic, mirrored) held over 146,092 frames. A census of every plot first showed no graphic ever changes, so the build makes all patterns: no cache. Records with ink 0 on coloured paper are drawn inside out: the figure is the clear bits.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
