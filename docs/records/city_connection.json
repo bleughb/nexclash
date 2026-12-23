@@ -1,0 +1,223 @@
+{
+ "name": "city_connection",
+ "game": "City Connection (48K)",
+ "doc": "city_connection.md",
+ "engine": "city_connection",
+ "reference": "city_connection",
+ "inputs": {
+  "snapshot": {
+   "name": "city_connection.z80",
+   "md5": "0d1740a833bfc87c7b992c9ca4142f5c",
+   "path": "city_connection/city_connection.z80",
+   "note": "the file to process, at the start of the menu"
+  },
+  "recordings": [
+   {
+    "name": "city_connection.rzx",
+    "md5": "3fe70519b4ab9d890115e0df951ee0e6",
+    "path": "city_connection/city_connection.rzx",
+    "role": "verify: the first course played by a person, London to China (18798 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "city_connection"
+ ],
+ "own_modules": [
+  "city_connection"
+ ],
+ "data": [
+  "asm/city_connection_hooks.asm",
+  "docs/profiles/city_connection.json",
+  "docs/sites/city_connection.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "city_connection.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 8,
+  "note": "auto: the replay with registers, R and RAM at every copy; the sprites against the game's own plotter calls, screen and sprites against the original's picture; random scenes, a lost car's pieces and empty pages as unit cases"
+ },
+ "outputs": {
+  "plain": {
+   "file": "city_connection.nex",
+   "md5": "bed32316e3c17624abdf068c5eb8d19b"
+  },
+  "sprites": {
+   "file": "city_connection_sprites.nex",
+   "md5": "44f0ada6481331455ee90c24bdeaec0e"
+  },
+  "nooutline": {
+   "file": "city_connection_nooutline.nex",
+   "md5": "c4b56390e7cb5c5bf4dcc4a9d9d6e604"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "City Connection (48K)",
+  "engine_col": "city_connection (city_connection.md)",
+  "build": "city_connection_sprites.nex (every moving figure and the cans as sprites)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:city_connection"
+ ],
+ "techniques": [
+  {
+   "application": "city_connection.figures",
+   "id": "patch.pixel-ownership",
+   "revision": 1,
+   "target": "each figure a sprite over its own drawing on the ULA, every pixel of its body covered",
+   "phases": []
+  },
+  {
+   "application": "city_connection.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the picture's copy at 28 MHz, the original's 523.9 lines (memory waits included) waited out",
+   "phases": []
+  },
+  {
+   "application": "city_connection.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "sprites and copy change below the picture, between line 192 and line 24 of the next frame",
+   "phases": []
+  },
+  {
+   "application": "city_connection.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the copy, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "city_connection.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R given back as the original's wait and copy leave it",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/city_connection.md"
+   ],
+   "coverage": "688 copies timed with memory waits in the simulator",
+   "result": "the pass waits in its copy anyway: the hook lies inside that time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/city_connection.md"
+   ],
+   "coverage": "the whole recording, all memory at every copy",
+   "result": "the game reads its figures in its buffer; they stay there"
+  },
+  "decision": "sprites over the game's own figures, one hook at the copy",
+  "next_experiment": "hardware: the figures show, roads cover them, exit 0"
+ },
+ "built_from": {
+  "sources": "95c04c234819dec5",
+  "outputs": {
+   "sprites": "44f0ada6481331455ee90c24bdeaec0e",
+   "nooutline": "c4b56390e7cb5c5bf4dcc4a9d9d6e604"
+  }
+ },
+ "results": [
+  {
+   "application": "city_connection.figures",
+   "check": "the sprites and the picture against the original's own drawing at every copy",
+   "scope": "the recording",
+   "evidence": "games/city_connection.md#results",
+   "status": "pass",
+   "build": "44f0ada6"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "44f0ada6481331455ee90c24bdeaec0e",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: frame 1161 (build frame 1163): the notes call a gap of car body, the build leaves one of that size and place open (at (99, 120))",
+    "player-colour": "11 of 19 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 9 figure(s), never read at any moment (first frame 861 (build frame 857) at (119, 49))",
+    "figure-holes-see-through": "look item h: the gaps of 7 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 1161 (build frame 1163) at (124, 57))"
+   },
+   "look_open": {
+    "c": "frame 1161 (build frame 1163): the notes call a gap of car body, the build leaves one of that size and place open (at (99, 120)); the outline of 1 of 9 figure(s",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 891, (116, 46): look there)",
+    "h": "the gaps of 7 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 1161 (build frame 1163) at (124, 57))"
+   },
+   "pace": 0.9954,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "a1c1fc2eab32aba8450091b3ab517f83",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "8dd636506aeaed7e4a1c8d18fcee56b4"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "44f0ada6481331455ee90c24bdeaec0e",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "nooutline": "c4b56390e7cb5c5bf4dcc4a9d9d6e604"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
