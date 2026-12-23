@@ -14,6 +14,12 @@
    "text": "Turrican II step 1: a NEX with trampolines at 14-15 sites per level and its own tape service ran beside the original from the boot (5,000 frames) and from 12 recording ends (12 x 1,500 frames); registers including R and all 128K RAM equal in all but one frame (dead registers in a junk-code path).",
    "quote": "every present against `RefModel`; hook code counts no time",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/fantastic_voyage.md",
+   "text": "A 48K game on a 128K machine, its clock its own drawing: the whole build driven by the recording's port reads and interrupt points, 140 frames a second in SkoolKit's Python simulator; compared at the end of every pass over the object table.",
+   "quote": "a build whose stores are loads runs the game's own instructions one for one, so the recording drives it as it is",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

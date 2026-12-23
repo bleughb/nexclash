@@ -547,10 +547,9 @@ def b2_facts(rundir, notes, run=None, root=ROOT, engine=None):
                 pass
     import bulkmode
     built = [f for f in sorted(os.listdir(out)) if f.endswith('_sprites.nex')] if os.path.isdir(out) else []
-    pace, src = bulkmode._pace(rundir), 'simulator'                  # single mode has no bulk look to hold it
-    if pace is None:
-        pace, src = bulkmode.emu_read(rundir)[0], 'emulator'
-    measured = {'md5': bulkmode._md5(os.path.join(out, built[0])) if built else None, 'pace': pace, 'pace_source': src}
+    pace, src, _ = bulkmode.worst_pace(rundir, notes=notes)          # single mode has no bulk look to hold it
+    measured = {'md5': bulkmode._md5(os.path.join(out, built[0])) if built else None, 'pace': pace, 'pace_source': src,
+                'drifted': bulkmode.emu_drifted(rundir)}
     return {'look': look, 'pace': measured, 'notes': notes or '', 'pace_builds': len(((run or {}).get('pace_fix') or {}).get('builds') or []),
             'toggles': toggles, 'names': engine_names(engine, root)}
 
@@ -645,6 +644,9 @@ def _judge(rule, f, build):
         return 'not_judged', 'no check reports this rule'
     if how != 'pace' and bulkmode.no_sprite_route(notes):
         return 'na', 'a route with no sprites'
+    meters = f.get('pace') or {}
+    if how == 'pace' and meters.get('drifted') and meters.get('md5') == build:
+        return 'not_judged', meters['drifted']
     if how == 'pace' and _paced(f, build):
         look = _paced(f, build)
     if how in ('look', 'pace', 'player') and not (how == 'player' and playercolour.setting(notes)[0] == 'none'):
@@ -1111,7 +1113,7 @@ def own_said(notes):
     sys.path.insert(0, ROOT)
     from nexclash import divergence
     ranges, wrong = divergence.declared(notes)
-    return ['NOT COMPARED by the divergence check, the build\'s own bytes: %s' % r for r in ranges] + ['BUILD\'S OWN BYTES line is wrong: %s' % w for w in wrong]
+    return ['NOT COMPARED by the divergence check, %s: %s' % ('a buffer the figures are left out of' if r.figure else 'the build\'s own bytes', r) for r in ranges] + ['BUILD\'S OWN BYTES line is wrong: %s' % w for w in wrong]
 
 
 def cmd_release(a, root=ROOT, views=_views):
@@ -1324,6 +1326,9 @@ def selfcheck():
         plain_ = open(rn, encoding='utf-8').read()          # the build's own bytes: the PR must name them; no line, nothing said
         open(rn, 'w', encoding='utf-8').write(plain_ + '- Build\'s own bytes: 0x9320-0x9327: %s\n' % own_)
         named = said(dry, mark=stamped)[1]
+        buf_ = '0xA000-0xAFFF: drawn by 0x8300-0x8327; copied by 0x8300-0x8327: the figures are sprites'
+        open(rn, 'w', encoding='utf-8').write(plain_ + '- Figure buffer: %s\n' % buf_)
+        want('NOT COMPARED by the divergence check, a buffer the figures are left out of: ' + buf_ in said(dry, mark=stamped)[1], 'release: the figure buffer is not named')
         open(rn, 'w', encoding='utf-8').write(plain_)
         want('NOT COMPARED' not in text and 'NOT COMPARED by the divergence check, the build\'s own bytes: 0x9320-0x9327: ' + own_ in named,
              'release: the build\'s own bytes are not named: %s' % named)
@@ -1538,6 +1543,8 @@ def stamp_selfcheck():
          and 'PACE BELOW MINIMUM 0.9599; RULES BEHIND: pace-min-096' in flag_line('g', f, 9), 'a build carried below the pace minimum: %s %s'
          % (st, flag_line('g', f, 9)))
     want(not flags(dict(rec, mark={'rules': run()}))['pace_low'], 'a build at the minimum is flagged slow')
+    drifted = _judge({'id': PACE_RULE, 'shown_by': 'pace'}, {'pace': {'md5': 'm', 'pace': 0.99, 'drifted': 'NOT MEASURED on the emulator: x'}, 'notes': ''}, 'm')
+    want(drifted == ('not_judged', 'NOT MEASURED on the emulator: x'), 'a drifted emulator run was stamped: %r' % (drifted,))
     for md5, pace, group in (('m', 0.80, 'not_met'), ('m', 0.96, 'met'), ('older', 0.80, 'not_judged'), ('m', None, 'not_judged')):   # single mode: no bulk look
         st = judge_rules(dict(copy.deepcopy(good), look=None, pace={'md5': md5, 'pace': pace, 'pace_source': 'simulator'}), 'm', '2026-12-22')
         low = flags({'name': 'g', 'outputs': {'sprites': {'md5': 'm'}}, 'mark': {'rules': st}})['pace_low']

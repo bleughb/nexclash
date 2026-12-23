@@ -25,15 +25,17 @@ import os
 import re
 import sys
 
+from .common import PACE_MIN     # below it the correction plan says to hand it on with the plan
+
 FRAME_T = 69888              # T a frame at 3.5 MHz (48K timing: 312 lines of 224 T)
 LINE_T = 224
 INT_T = 32                   # T the /INT line is held
+INT_LINE = 248               # the frame interrupt's video line as NR 0x1E / 0x1F count it (0 = the first ULA pixel row; 48K)
 MULT = (8, 4, 2, 1)          # master (28 MHz) cycles a T at NR 7 speed 0, 1, 2, 3
 SPEEDS = ('3.5', '7', '14', '28')
 DEFICIT = 0.98               # converted / original passes below this: a deficit (2 %, the toolkit's pace tolerance)
 FAST = 1.02                  # above this: the build runs the game faster than the original (the same tolerance)
 SWITCH_T = 60               # 3.5 MHz T a hook spends to save NR 7, set 28 MHz and restore it (A165)
-HAND_ON = 0.96               # below this the plan says to hand it on with the plan (the owner's pace minimum, 2026-12-22, unrounded)
 FRAMES = 1500
 LEAD_CAP = 9000              # frames the pace window may wait for the original's first hooked pass (an intro, a demo: A225)
 KEYS = 'K:LEFT,K:FIRE'       # the keys-held run's default: a direction and fire on the Kempston port
@@ -56,6 +58,19 @@ def addr(text):
     if re.match(r'^\d{5}$', t) and int(t) <= 0xFFFF:
         return int(t)
     raise ValueError('not an address: %r (write it as 0xA432 or A432)' % (text,))
+
+
+def held_keys(keys):
+    """The one reader of held keys (the notes' `Pace keys`, --keys), for the dry run, the pace, the divergence check, the look and
+    the emulator meter: 'K:LEFT, K:UP' or a list -> ['K:LEFT', 'K:UP'], spaces and case aside. None or no key at all -> None:
+    the caller then holds KEYS (default_held)."""
+    ks = [k.strip().upper() for k in (keys.split(',') if isinstance(keys, str) else keys or ()) if k.strip()]
+    return ks or None
+
+
+def default_held(keys):
+    """held_keys(keys), or the default held keys when none are given."""
+    return held_keys(keys) or KEYS.split(',')
 
 
 def key_ports(keys):
@@ -96,7 +111,7 @@ class Ports:
                     v &= ~bits & 0xFF
             return v
         if self.st is not None and port == 0x253B and self.st.get('sel') in (0x1E, 0x1F):
-            line = (self.clock() // LINE_T) % 312
+            line = (self.clock() // LINE_T + INT_LINE) % 312      # the clock counts from the interrupt
             return (line >> 8) & 1 if self.st['sel'] == 0x1E else line & 0xFF
         if port & 0xFF == 0x1F:
             return self.kemp
@@ -148,7 +163,7 @@ def original_sim(z80, allow128=False):
     return from_snapshot(Simulator, snap), snap
 
 
-def converted_sim(nex, pc):
+def converted_sim(nex, pc, tail=True):
     """The .nex booted by the Next model to the game's PC (the start-up tail first), every Z80N instruction installed."""
     from . import nextboot, z80n
     made, base = [], nextboot._rw_simulator
@@ -163,21 +178,52 @@ def converted_sim(nex, pc):
         return Kept
     nextboot._rw_simulator = capture
     try:
-        st = nextboot.boot(nex, pc, sysrom=nextboot.system_rom3()[0], nexload=True, after=nextboot._tail_addr(nex))
+        st = nextboot.boot(nex, pc, sysrom=nextboot.system_rom3()[0], nexload=True, after=nextboot._tail_addr(nex) if tail else None)
     finally:
         nextboot._rw_simulator = base
     sim = made[-1]
     keep = (sim.after_ED[0x91], sim.after_ED[0x92])            # boot()'s NEXTREG: MMU and paging
     z80n.install(sim, None, strict=False)
     sim.after_ED[0x91], sim.after_ED[0x92] = keep
+    watch_rom(sim, st)
     return sim, st
+
+
+ROM_WRITES = 200             # lost writes kept a run
+
+
+def watch_rom(sim, st):
+    """Note every write of a hook that a ROM swallows: st['rom_writes'] {(PC, address): (value, the byte that stays)}, the first at each.
+    A hook in the alternate ROM that keeps a variable beside itself never changes it on the machine; a verifier whose area is RAM
+    passes it (Fist II: R, a speed and the time account wrong). A write of the byte that is there already changes nothing, what the
+    game's own code writes there is the original's, and below 0x2000 only the build's own bytes count: a hook that does the game's drawing also
+    does its writes through a null pointer (Bubble Bobble, 0x0002-0x0015). With Layer 2 write-over on (port 0x123B) the write goes to Layer 2 (Elite)."""
+    own, hook, R, mem, got = game_page(st), default_hook_code(), sim.registers, sim.memory, {}
+    mine = lambda a: a >= 0x2000 or hook(a, st)                # noqa: E731
+
+    def lost(a, v):
+        pc = R[24]
+        if len(got) < ROM_WRITES and not st.get('l2_over') and (pc, a) not in got and (hook(pc, st) if pc < 0x4000 else not own(pc)) and mine(a) and mem[a] != v:
+            got[(pc, a)] = (v, mem[a])
+    st['rom_writes'], st['on_lost'] = got, lost
+    return got
+
+
+def rom_writes_text(got):
+    """One line for watch_rom()'s notes, None for none."""
+    if not got:
+        return None
+    at = sorted({a for _, a in got})
+    (pc, a), (v, was) = sorted(got.items())[0]
+    return ('a hook writes into ROM, the write is lost on the machine: %d address(es) from 0x%04X to 0x%04X, first by the hook code at 0x%04X: 0x%02X to '
+            '0x%04X, which stays 0x%02X (keep a hook\'s variables in RAM: a page of its own or the game\'s free bytes)' % (len(at), at[0], at[-1], pc, v, a, was))
 
 
 def schedule(start, keys, warm):
     """start: '5-9:SPACE; 40-44:ENTER' (simrun.parse_keys: 0-based frames, inclusive); keys: held from frame `warm` on.
     -> [(first, last or None, keys)]"""
     from .simrun import parse_keys
-    return [(a, b, sorted(k)) for a, b, k in parse_keys(start)] + ([(warm, None, list(keys))] if keys else [])
+    return [(a, b, sorted(k)) for a, b, k in parse_keys(start)] + ([(warm, None, held_keys(keys))] if held_keys(keys) else [])
 
 
 def alt_code(img, rom=None, gap=16):
@@ -236,8 +282,9 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     """Free-run sim for warm + `frames` interrupts; passes and time are counted after the first `warm` frames. keys: a
     schedule (schedule()) or a list held throughout. watch: addresses whose executions are counted while their slot maps
     the game's own page (game_page: never a hook page's code at the same address). st: the Next model's state
-    (NR 7 speed, MMU) or None (the original at 3.5 MHz). hook_code(pc, st) -> True for hook code (default: slot 0/1
-    mapped to RAM, or the build's bytes in the alt ROM). on_frame(frame, counts) at each frame's end (before its interrupt);
+    (NR 7 speed, MMU) or None (the original at 3.5 MHz). hook_code(pc, st) -> True for hook code below 0x4000 (default: slot 0/1
+    mapped to RAM, or the build's bytes in the alt ROM); above it, code in any page that is not the game's own there (game_page) is hook
+    code (Sir Fred's page at slot 6 ran as game code, its hook time counted nowhere). on_frame(frame, counts) at each frame's end (before its interrupt);
     True stops the run; it may append rows to a schedule list, read from the next frame on (the bulk look presses the start
     keys again). -> dict(counts, busy, idle, hooks {entry: [calls, cycles, cycles by speed]}, dma, frames).
     LD A,I / LD A,R read P/V = 0 (the IFF2 quirk) exactly when this loop takes an interrupt right after them, on this
@@ -280,7 +327,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 warm = 0
             if pc in watch and own(pc):
                 counts[pc] += 1
-            in_hook = mmu is not None and pc < 0x4000 and hook_code(pc, st)
+            in_hook = mmu is not None and (hook_code(pc, st) if pc < 0x4000 else not own(pc))    # above it: a page of the build's own
             if in_hook and not was_hook and not (inside is not None and was_ret):
                 inside = [pc, R[12]]                                # a new entry (not a return from code it called)
                 hooks.setdefault(pc, [0, 0, [0, 0, 0, 0]])[0] += 1
@@ -382,7 +429,7 @@ def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms
     res = {'frames': frames, 'runs': [], 'sites': ['%s 0x%04X' % (n, a) for a, n in found], 'syms': syms or {},
            'start': start}
     for keys in keysets:
-        keys = KEYS.split(',') if keys is None else list(keys)
+        keys = default_held(keys) if keys is None else held_keys(keys) or []
         sched = schedule(start, keys, after)
         lead = first_pass(z80, cands, sched, phase)
         res.setdefault('lead', []).append(lead)
@@ -426,7 +473,7 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
     try:
         text = start_keys(start)
         parsed = parse_keys(text)
-        held = KEYS.split(',') if keys is None else [k.strip().upper() for k in keys if k.strip()]
+        held = default_held(keys) if keys is None else held_keys(keys) or []
         key_ports(held)
         from .jnext import jnext_key                     # A224: what the emulator meter cannot press is refused here too
         for k in sorted({k for _, _, ks in parsed for k in ks} | set(held)):
@@ -596,9 +643,46 @@ def lines(res):
         out.append('     - ' + t)
     out.append('  3. hand on: %s' % (
         'yes (a deficit over %d %% is a hook rewrite): give this plan to a model docs/stage_models.json lists as passing B1. '
-        'The stage still passes; write the deficit in the notes as owed' % round((1 - HAND_ON) * 100) if worst < HAND_ON else
+        'Below the minimum B2 asks for faster hooks, then parks the game' % round((1 - PACE_MIN) * 100) if worst < PACE_MIN else
         'not needed: a small deficit; note it as an owed item and fix it while the hooks are open'))
     return out, worst
+
+
+def _rom_writes_check():
+    """watch_rom() on the boot's own model: a hook in the alternate ROM at 0x0800 that writes 0x2810 while it is ROM is noted;
+    not the byte already there, not with a RAM page mapped there, not the game's own code writing there. -> failures"""
+    import tempfile
+    bad, hdr = [], bytearray(512)
+    hdr[0:8] = b'NextV1.2'
+    hdr[12:16] = bytes((0xF0, 0xBF, 0x00, 0xC0))             # SP 0xBFF0, PC 0xC000
+    hdr[18 + 10] = 1
+    hdr[139] = 10
+    write = '321028'                                          # LD (0x2810),A
+    for name, hook, game, want in (('a hook\'s variable in ROM', '3E5A' + write, '', {(0x0802, 0x2810): (0x5A, 0x30)}),
+                                   ('the same byte', '3E30' + write, '', {}),
+                                   ('a RAM page there', '3E5A' 'ED915118' + write + 'ED9151FF', '', {}),
+                                   ('Layer 2 there', '013B12' '3E13' 'ED79' '3E03' 'ED79' '3E11' 'ED79' '3E5A' + write, '', {}),
+                                   ('Layer 2 no more', '013B12' '3E01' 'ED79' 'AF' 'ED79' '3E5A' + write, '', {(0x080C, 0x2810): (0x5A, 0x30)}),
+                                   ('a null pointer\'s write', '3E5A' '320500', '', {}),
+                                   ('the hook\'s own byte below 0x2000', '3E5A3C' '320108', '', {(0x0803, 0x0801): (0x5B, 0x5A)}),
+                                   ('the game\'s own write', '3E5A', write, {})):
+        hook, game = bytes.fromhex(hook + 'C9'), bytes.fromhex(game or '000000')
+        code = bytes.fromhex('ED918E03' 'ED918CC0' '210000' '110000' '010040' 'EDB0' '2140C0' '110008' '012000' 'EDB0' 'ED918C80' '00' 'CD0008') + game + b'\x00'   # the ROM's copy, the hook; stop at 0xC022, then the call
+        fd, nex = tempfile.mkstemp(suffix='.nex')
+        os.write(fd, bytes(hdr) + (code.ljust(64, b'\0') + hook).ljust(16384, b'\0'))
+        os.close(fd)
+        try:
+            sim, st = converted_sim(nex, 0xC022, tail=False)
+            R = sim.registers
+            while R[24] != 0xC029:
+                sim.opcodes[sim.memory[R[24]]]()
+            if st['rom_writes'] != want or bool(want) != bool(rom_writes_text(st['rom_writes'])):
+                bad.append('rom writes, %s: %r, want %r' % (name, st['rom_writes'], want))
+        except RuntimeError as e:
+            bad.append('rom writes, %s: %s' % (name, e))
+        finally:
+            os.remove(nex)
+    return bad
 
 
 def selfcheck():
@@ -834,7 +918,23 @@ def selfcheck():
             or p.read_port(None, 0x001F) != 0x10:
         bad.append('pacerun: key ports wrong: %02X %02X %02X %02X' % (p.read_port(None, 0x7FFE), p.read_port(None, 0xFEFE),
                                                                      p.read_port(None, 0x00FE), p.read_port(None, 0x001F)))
+    # one reader of held keys: a space after a comma, lower case, an empty line, a list (brian_bloodaxe: `K:LEFT, K:UP` passed the
+    # dry run and failed the look as an unknown key)
+    want_ = ['K:LEFT', 'K:UP']
+    if [held_keys(x) for x in ('K:LEFT, K:UP', 'k:left,K:UP ,', [' K:LEFT', 'K:UP'], '', ' , ', None, [])] != [want_] * 3 + [None] * 4 \
+            or default_held('') != KEYS.split(',') or schedule('5-9:0', ['K:LEFT', ' K:UP'], 20)[-1] != (20, None, want_):
+        bad.append('pacerun: held keys: %r, %r' % (held_keys('K:LEFT, K:UP'), schedule('5-9:0', ['K:LEFT', ' K:UP'], 20)))
+    beam = Ports(None, [], lambda: bt[0], {'sel': 0x1F})
+    got = []
+    for bt in ([0], [63 * LINE_T], [64 * LINE_T], [(64 + 247) * LINE_T]):
+        beam.st['sel'] = 0x1E
+        hi = beam.read_port(None, 0x253B)
+        beam.st['sel'] = 0x1F
+        got.append(hi << 8 | beam.read_port(None, 0x253B))
+    if got != [INT_LINE, 311, 0, 247]:                    # hooks compare the line with 248 (cyclone, scooby_doo, rainbow)
+        bad.append('pacerun: video line base: %r (the interrupt at line %d, the first pixel row 0)' % (got, INT_LINE))
     bad += _hook_page_check()
+    bad += _rom_writes_check()
     return bad
 
 
@@ -879,6 +979,12 @@ def _hook_page_check():
     if not 90 <= orig <= 101 or built != orig or raw < 3 * orig:
         bad.append('pacerun: hook page code at the pass address: build %d passes, original %d (want equal), %d by PC alone '
                    '(want 4x: the case runs the hook page there)' % (built, orig, raw))
+    sim, st = hook_page_sim(True)                                 # the hook's code in its page at slot 5 is hook time, one call a frame
+    got = run(sim, 100, [0xA000], st=st)['hooks']
+    sim, st = hook_page_sim(True, page=5)
+    less = run(sim, 100, [0xA000], st=st)['hooks']                # the same hook calling the game's own code there: not the hook's time
+    if set(got) != {0x2000} or not 90 <= got[0x2000][0] <= 101 or 0x2000 not in less or got[0x2000][1] < 3 * less[0x2000][1]:
+        bad.append('pacerun: hook code in a page over game memory: %r, the game\'s own page there: %r' % (got, less))
     sim, st = hook_page_sim(True, page=5)                         # negative: the game's own page there still counts
     mine = run(sim, 100, [0xA000], st=st)['counts'][0xA000]
     if mine != raw:
@@ -899,7 +1005,7 @@ def report(z80, nex, sites_json=None, at=None, frames=FRAMES, keys=None, profile
     if profile and os.path.exists(profile):
         h = json.load(open(profile)).get('hooks') or {}
         syms = h.get('syms', {}) if isinstance(h, dict) else {}
-    held = keys.split(',') if keys else None
+    held = held_keys(keys)
     res = measure(z80, nex, sites, at, frames, ((), held), syms, start)
     ln, worst = lines(res)
     return ln, worst, res
@@ -931,7 +1037,7 @@ def main(argv=None):
             ap.error('ORIGINAL.z80 is needed')
         sites = json.load(open(a.sites)).get('sites', []) if a.sites and os.path.exists(a.sites) else []
         try:
-            probs, ln = dry_run(a.z80, a.nex, a.start, a.keys.split(',') if a.keys else None, a.at, site_addrs(sites),
+            probs, ln = dry_run(a.z80, a.nex, a.start, held_keys(a.keys), a.at, site_addrs(sites),
                                 a.frames or DRY_FRAMES)
         except Refused as e:
             print('Dry run: not run: %s' % e)

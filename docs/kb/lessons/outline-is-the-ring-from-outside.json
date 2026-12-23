@@ -8,6 +8,11 @@
    "game": "notes",
    "text": "Made-up figures: a right outline round a 3 x 3 black detail failed as thick; a 6 x 6 one hid every fault. On 25 builds the shape alone found corner pixels in 9; in 3 it was the game's own line, in the original's picture too (left out). The colour test found 2.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "notes",
+   "text": "2026-12-24: another pose of the original under a part of a figure, and the part's own black edge was called a second outline colour. The game's own picture is asked every time now, also mirrored and cut by the play area's edge.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

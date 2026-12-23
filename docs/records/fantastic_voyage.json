@@ -1,0 +1,205 @@
+{
+ "name": "fantastic_voyage",
+ "game": "Fantastic Voyage (128K)",
+ "doc": "fantastic_voyage.md",
+ "engine": "fantastic_voyage",
+ "reference": "fantastic_voyage",
+ "inputs": {
+  "snapshot": {
+   "name": "fantastic_voyage.z80",
+   "md5": "f8cb45c3c3eb74f38ab322272007e304",
+   "path": "fantastic_voyage/fantastic_voyage.z80",
+   "note": "the recording's own start state, at the menu, byte for byte the game file's memory (a 48K game on a 128K machine: it never pages)"
+  },
+  "recordings": [
+   {
+    "name": "fantastic_voyage.rzx",
+    "md5": "5046a14d03471c6d255f8061355fc90a",
+    "path": "fantastic_voyage/fantastic_voyage.rzx",
+    "role": "verify: a person's game to the end of the mission (108,048 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "fantastic_voyage"
+ ],
+ "own_modules": [
+  "fantastic_voyage"
+ ],
+ "data": [
+  "asm/fantastic_voyage_hooks.asm",
+  "docs/profiles/fantastic_voyage.json",
+  "docs/sites/fantastic_voyage.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "fantastic_voyage.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto: the whole build run in step with the original on its port reads and interrupts; at the end of every pass over the records the registers with R, all game memory, the class of every colour cell, the sprite layer against a model made from the live records and picture bytes, every pixel of the original's screen; unit cases for every picture of every figure both ways, at four speeds; 15 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "fantastic_voyage.nex",
+   "md5": "7b0558f488627a2b4dd8a2bffc1d0d36"
+  },
+  "sprites": {
+   "file": "fantastic_voyage_sprites.nex",
+   "md5": "457f60981d1721bb2828e4b0caa97e27"
+  },
+  "sprites_nooutline": {
+   "file": "fantastic_voyage_nooutline.nex",
+   "md5": "6d332e4edc7b0af57e934bbcb20d7540"
+  },
+  "sprites_player": {
+   "file": "fantastic_voyage_player.nex",
+   "md5": "7719a819ecefc7c4ed853e6c9b0a4f85"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Fantastic Voyage (128K)",
+  "engine_col": "fantastic_voyage (fantastic_voyage.md)",
+  "build": "fantastic_voyage_sprites.nex (explorer, ship, creatures, items, cells, worm, craft parts and puffs as sprites in fixed colours with a 1-pixel outline)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then B3."
+ },
+ "checks": [
+  "asm2profile:fantastic_voyage"
+ ],
+ "techniques": [
+  {
+   "application": "fantastic_voyage.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "each hook and the set-ups it stands in for at 28 MHz, the caller's speed back, then a wait to the original's time",
+   "phases": []
+  },
+  {
+   "application": "fantastic_voyage.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R as the original's after every hook (0xD3BF, 0xEC21, 0xF2E4 and 0xF42A take random numbers from it)",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/fantastic_voyage.md#build-b1"
+   ],
+   "coverage": "every kind of hook, and whole passes of the recording",
+   "result": "a figure's turn takes the original's time to about 250 T; the replay 0.9999 of the original's pace"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/fantastic_voyage.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every screen store and read over the recording",
+   "result": "the game reads only the class of colour cells, which the build keeps, and the body map in the panel"
+  },
+  "decision": "the plotter's stores as loads, each record's sprites set at its turn",
+  "next_experiment": "hardware: figures move without a tear, the doors and the laser still open the way, nothing left in a new room"
+ },
+ "built_from": {
+  "sources": "61618d601f5416b4",
+  "outputs": {
+   "sprites": "457f60981d1721bb2828e4b0caa97e27",
+   "sprites_nooutline": "6d332e4edc7b0af57e934bbcb20d7540",
+   "sprites_player": "7719a819ecefc7c4ed853e6c9b0a4f85"
+  }
+ },
+ "results": [
+  {
+   "application": "fantastic_voyage.r",
+   "check": "registers with R, all game memory, cell classes, the sprite layer and every pixel of the original's screen at the end of every pass",
+   "scope": "the recording",
+   "evidence": "games/fantastic_voyage.md#build-b1",
+   "status": "pass",
+   "build": "457f6098"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "457f60981d1721bb2828e4b0caa97e27",
+   "date": "2026-12-23",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 4 figures shown have it (dark white, the default), not confirmed as the player: look"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it"
+   },
+   "pace": 1.0063,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "ae3564ed070ee4d28529a82ef78e8db7",
+    "note": "not recorded",
+    "builds": {
+     "sprites_nooutline": "e99a9b97cc1d979fb25f69f959f44a04",
+     "sprites_player": "62ee880e34a411ef807629a3944734c0"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "457f60981d1721bb2828e4b0caa97e27",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "sprites_nooutline": "6d332e4edc7b0af57e934bbcb20d7540",
+     "sprites_player": "7719a819ecefc7c4ed853e6c9b0a4f85"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

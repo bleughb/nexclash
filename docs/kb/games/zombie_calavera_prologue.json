@@ -1,0 +1,272 @@
+{
+ "game": "zombie_calavera_prologue",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "unknown",
+ "inputs": {
+  "z80": "5f763c50bc42652162c1504eea028c91",
+  "rzx": [
+   "79951731e71f56153c695f54f05ec270"
+  ],
+  "coverage_revision": 8,
+  "args": [
+   15000,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 15001,
+ "model": "cell copier (8 pixel bytes per call): figures are composed off screen, as cells or in a buffer",
+ "pacing": "no interrupts",
+ "interrupts_accepted": 0,
+ "source_buffers": {
+  "57435": [
+   [
+    57216,
+    57279,
+    2863198
+   ],
+   [
+    32000,
+    32127,
+    949670
+   ],
+   [
+    60608,
+    60799,
+    515243
+   ]
+  ]
+ },
+ "coverage_gaps": 0,
+ "plain": {
+  "file": "zombie_calavera_prologue.nex",
+  "tail": "FAILED: 48K block is too short (19223 bytes)",
+  "boot": "not run"
+ },
+ "outcome": "analysed",
+ "routines": [
+  {
+   "routine": 57435,
+   "role": "figure plotter",
+   "pixel_bytes": 1657456,
+   "attr_bytes": 207182,
+   "block_copy_bytes": 0,
+   "calls": 207183,
+   "T_median": 1203,
+   "fingerprint": {
+    "n": 96,
+    "full": "ce77a2497d",
+    "win": [
+     "04b1b68bda",
+     "0c87c25c23",
+     "1338265a81",
+     "1550b1d888",
+     "178af32858",
+     "1e6e44c0a8",
+     "238c107a7b",
+     "25027b2874",
+     "2768ba4ffb",
+     "27a98587fd",
+     "27d67064ea",
+     "30c5415dc4",
+     "3920088232",
+     "3a6404ad3e",
+     "4256adeef2",
+     "438c807c7f",
+     "4afcdd6882",
+     "4cd5a5fb9a",
+     "4e6f8b860b",
+     "4e7bd56109",
+     "540be22cdc",
+     "5aedfd6cc7",
+     "5bcf4e5554",
+     "5c37333a39",
+     "5dba8d1f39",
+     "5ef1a7c9d4",
+     "607eef32d0",
+     "6d619fc2b8",
+     "6dfcf2fe64",
+     "6fa542f811",
+     "78b4640511",
+     "797a4b30ae",
+     "81548f2c64",
+     "817853beba",
+     "81e254ee7e",
+     "87b12d4941",
+     "8e60c4d12e",
+     "90022a422b",
+     "93eca6810e",
+     "944f7adcfd",
+     "96e7668670",
+     "979b56624b",
+     "9b71536330",
+     "9f90f53ada",
+     "a3da7ca893",
+     "a4db9ee82e",
+     "a6eb831265",
+     "a72f95e363",
+     "a801c66dda",
+     "a8467404fd",
+     "aa940b75fa",
+     "ac7c2bb133",
+     "b039604628",
+     "b1cb0aa15f",
+     "b1e70ae5ec",
+     "b3b48b3d21",
+     "b3fd7f70a5",
+     "b48f21c309",
+     "b5ee22ce2e",
+     "b720cfadee",
+     "b9657b7291",
+     "bb97bb8028",
+     "c5af3b3abb",
+     "c7cbe06617",
+     "ca28252609",
+     "ca971884f9",
+     "caacabcb8f",
+     "cc2a579cf0",
+     "cc7b4d9c58",
+     "d62b3f5f71",
+     "dda41cee74",
+     "e23d6dd643",
+     "e41aa35778",
+     "e6102f4c27",
+     "e8cf8a4958",
+     "ecde159c1c",
+     "ed45671d21",
+     "efad43d834",
+     "f2aa431ad9",
+     "f55e41ae52",
+     "ffe8366b92"
+    ]
+   },
+   "callers": 8
+  }
+ ],
+ "measured": {
+  "frames": 15001,
+  "recordings": 1,
+  "whole": false,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "r_uses": {},
+  "ld_r_a_run": {},
+  "interrupts_accepted": 0,
+  "isr_slots": {},
+  "attr_writes": 207182,
+  "pace": {},
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {},
+  "wait_gaps": {},
+  "tape": {
+   "ula_reads": 51210,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 1657456
+  },
+  "xor_pcs": {},
+  "see": {},
+  "copies": {
+   "fresh": 777111,
+   "static": 108419,
+   "zero": 771926
+  },
+  "fresh_pcs": {
+   "57837": 102332,
+   "57833": 101445,
+   "57825": 98416,
+   "57829": 98416,
+   "57821": 95622,
+   "57817": 95280,
+   "57813": 94533,
+   "57809": 91067
+  },
+  "same_source": {
+   "unwritten": 30744,
+   "written": 727752
+  },
+  "screen_reads": {},
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": [],
+    "r_flag_pcs": [],
+    "r_random_pcs": [],
+    "r_other_pcs": [],
+    "r_dead_pcs": [],
+    "ld_r_a_pcs": [],
+    "r_pace_critical": false
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "interrupts_accepted": 0,
+    "isr_slots_touched": [],
+    "free_of_2_to_5": [
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "attribute_writes": 207182
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 1657456,
+    "fresh": 0.8776,
+    "same": 0.8218
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "copies": 885530,
+    "same": 0.8218,
+    "fresh": 0.8776
+   }
+  }
+ ]
+}

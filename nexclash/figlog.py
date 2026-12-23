@@ -37,7 +37,7 @@ KEEP = 4             # faults or notes of one kind listed
 
 
 def tiles(box):
-    """box: {sprite number: (x, y)}. Sprites whose 16 x 16 boxes tile (side by side or corner to corner, 16 pixels apart) build
+    """box: {sprite number: (x, y) or (x, y, width, height)} (16 x 16 when not given). Sprites whose boxes tile (side by side or corner to corner) build
     one figure; others are figures of their own. -> [set of sprite numbers]"""
     up = {n: n for n in box}
 
@@ -48,8 +48,8 @@ def tiles(box):
     ns = sorted(box)
     for i, a in enumerate(ns):
         for b in ns[i + 1:]:
-            dx, dy = abs(box[a][0] - box[b][0]), abs(box[a][1] - box[b][1])
-            if dx in (0, 16) and dy in (0, 16) and (dx, dy) != (0, 0):
+            p, q = (tuple(box[a]) + (16, 16))[:4], (tuple(box[b]) + (16, 16))[:4]
+            if p[:2] != q[:2] and all(p[k] == q[k] or q[k] - p[k] == p[k + 2] or p[k] - q[k] == q[k + 2] for k in (0, 1)):
                 up[top(a)] = top(b)
     out = {}
     for n in ns:

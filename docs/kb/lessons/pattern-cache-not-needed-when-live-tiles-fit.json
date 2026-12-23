@@ -8,6 +8,12 @@
    "text": "the pattern cache was not needed: the limit that counts is live tiles (one sprite pattern each), and a draw rewrites its tiles; the figure hook verified 1,493 plots at 2,000 frames with pixels equal to g.",
    "quote": "the pattern cache was not needed: the limit that counts is live tiles (one sprite pattern each), and a draw",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/fantastic_voyage.md",
+   "text": "The design planned a cache for 160 graphics. Equal and empty 16x16 parts sent once, mirror images by the sprite's flag, and the graphics the game copies to RAM placed when it copies them: 113 patterns, nothing to evict.",
+   "quote": "sent once each, with equal and empty 16x16 parts shared and the copied graphics placed when the game copies them, 113 patterns are enough",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

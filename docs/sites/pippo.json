@@ -1,0 +1,257 @@
+{
+ "game": "pippo",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.bubble.column",
+   "kind": "value",
+   "value": "0x602E",
+   "note": "the player's board column at a lost life"
+  },
+  {
+   "name": "local.bubble.row",
+   "kind": "value",
+   "value": "0x6030",
+   "note": "the player's board row at a lost life"
+  },
+  {
+   "name": "local.board.done",
+   "kind": "value",
+   "value": "0x6A96",
+   "note": "where play returns to when a board is done (BONUS banner); the other way out returns to 0x6C75 (GAME OVER)"
+  },
+  {
+   "name": "local.game.over",
+   "kind": "value",
+   "value": "0x6C75",
+   "note": "where play returns to when the last life is lost (GAME OVER banner)"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0x8000",
+   "note": "the back buffer: the screen's layout at 0x8000-0x97FF"
+  },
+  {
+   "name": "local.frame.count",
+   "kind": "value",
+   "value": "0x9999",
+   "note": "interrupts since the last copy"
+  },
+  {
+   "name": "local.records",
+   "kind": "value",
+   "value": "0x9B00",
+   "note": "9 records of 5 bytes: type, flags, x, y (4 pixels a unit), timer; record 0 is the player"
+  },
+  {
+   "name": "local.view.ready",
+   "kind": "value",
+   "value": "0x9B9A",
+   "note": "1: a view waits to be shown; 2: a new level's first view"
+  },
+  {
+   "name": "local.figure.plotter",
+   "addr": "0x9BA5",
+   "bytes": "afcb3b30013c060632a19bc5",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "copies a 24 x 24 picture into the buffer, no mask, half cells by RRD. Not patched; e_bub calls it"
+  },
+  {
+   "name": "local.level.build",
+   "addr": "0x9C75",
+   "bytes": "ed56216aac",
+   "mask": "ffffffffff",
+   "note": "IM 1 / LD HL,0xAC6A in the routine that builds a level. Patched: JP e_level (3 of 5 bytes)"
+  },
+  {
+   "name": "local.grid.lines",
+   "addr": "0x9E34",
+   "bytes": "2100800680cda89e2100900608c5e50604cda89ee124c110",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the grid lines into the buffer, over the figures. Not patched; the hooks call it again after the copy"
+  },
+  {
+   "name": "local.figures.draw",
+   "addr": "0x9EB7",
+   "bytes": "21000022979b220e60222460222060dd21009b11050006",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "blanks the 9 records at their old places, then animates, moves and draws them, then the grid lines (JP 0x9E34). Not patched; e_bub calls it"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x9EEE",
+   "bytes": "3a9a9bfe0128f9fe02cc51a4cd",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "one pass: waits until the last view was shown (LD A,(0x9B9A) / CP 1 / JR Z), then draws. Not patched"
+  },
+  {
+   "name": "local.pass.start",
+   "addr": "0x9EFA",
+   "bytes": "cd7aa4cdb79e",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xA47A: once a pass, the pace pass. Not patched"
+  },
+  {
+   "name": "local.pass.draw",
+   "addr": "0x9EFD",
+   "bytes": "cdb79ecd8da33e01329a9b",
+   "mask": "ffffffffffffffffffffff",
+   "note": "CALL 0x9EB7 (all records) / CALL 0xA38D (the player over the grid) / LD A,1 / LD (0x9B9A),A: the view is ready. Not patched; the verifier runs a pass from here"
+  },
+  {
+   "name": "local.figure.picture",
+   "addr": "0xA05A",
+   "bytes": "dd5e02dd5603c578fe09",
+   "mask": "ffffffffffffffffffff",
+   "note": "LD E,(IX+2) / LD D,(IX+3) / PUSH BC / LD A,B / CP 9: A = picture number, HL = its address, IX = record, B = 9 - record. Patched: JP e_fig (3 bytes)"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0xA081",
+   "bytes": "f53a99993c329999fe03da39003a9a9b",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "PUSH AF / LD A,(0x9999) / INC A ...: counts to three, then copies the buffer. Patched: JP e_tick (3 bytes of the first 4)"
+  },
+  {
+   "name": "local.copy.done",
+   "addr": "0xA0B5",
+   "bytes": "c1d1e1f1fbed4d",
+   "mask": "ffffffffffffff",
+   "note": "POP BC / POP DE / POP HL / POP AF / EI / RETI: the view is on the screen. Patched: JP e_show (3 bytes)"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xA0BC",
+   "bytes": "eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0eda0",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the block copy, 32 LDIs a round. Not patched"
+  },
+  {
+   "name": "local.bubble.adjust",
+   "addr": "0xA2C5",
+   "bytes": "3e70dda601c0dd7e01cb47cad4a21ccb4fcadaa21dcb57cae0a214cb5fcae6a215c9",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the bubble's place moved by the player's direction flags (E, D = x, y). Not patched; e_bub calls it"
+  },
+  {
+   "name": "local.player.shift",
+   "addr": "0xA33B",
+   "bytes": "3e11328da3d5cb3acb3bed538ea3e521ff9911009a01800070cdbca0e1c111",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the player's picture (HL, place E, D) shifted into 0x9A00 for 0xA38D. Not patched; the hooks call it again after the copy"
+  },
+  {
+   "name": "local.player.over",
+   "kind": "value",
+   "value": "0xA38D",
+   "note": "lays the player over the grid lines; its first byte is a switch the game writes (LD DE / RET)"
+  },
+  {
+   "name": "local.bubble.figures",
+   "addr": "0xA3D9",
+   "bytes": "cdb79e010018cd55a4",
+   "mask": "ffffffffffffffffff",
+   "note": "CALL 0x9EB7 / LD BC,0x1800 / CALL 0xA455, in the view with the speech bubble at a lost life. Patched: CALL e_bub"
+  },
+  {
+   "name": "local.copy.lower",
+   "addr": "0xA420",
+   "bytes": "018008d5e5c50600cdbca0c1e1d1241410f1",
+   "mask": "ffffffffffffffffffffffffffffffffffff",
+   "note": "copies the shown rows of the screen's last third. Not patched"
+  },
+  {
+   "name": "local.random",
+   "addr": "0xA433",
+   "bytes": "ed5fe607322260c9",
+   "mask": "ffffffffffffffff",
+   "note": "LD A,R / AND 7: the game's random number. Not patched"
+  },
+  {
+   "name": "local.play.end",
+   "addr": "0xA44E",
+   "bytes": "ed56c9f30100",
+   "mask": "ffffffffffff",
+   "note": "IM 1 / RET: play is over, the handler no longer runs. Patched: JP e_end"
+  },
+  {
+   "name": "local.wipe.call",
+   "addr": "0xA51A",
+   "bytes": "cd95a5cd05a6",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xA595 / CALL 0xA605: one of 24 steps of a picture change over the whole screen: rings of colour cells from the middle. Not patched; the verifier runs a step from here"
+  },
+  {
+   "name": "local.wipe.pause",
+   "addr": "0xA51D",
+   "bytes": "cd05a6c110e9",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xA605 / POP BC / DJNZ: the delay that ends a step. Patched: CALL e_delay"
+  },
+  {
+   "name": "local.wipe.second",
+   "addr": "0xA547",
+   "bytes": "cd95a5cd05a6c1",
+   "mask": "ffffffffffffff",
+   "note": "CALL 0xA595 / CALL 0xA605 / POP BC: a step of the change's second part, the new picture opening. Not patched; the verifier runs a step from here"
+  },
+  {
+   "name": "local.wipe.whole",
+   "addr": "0xA59E",
+   "bytes": "21020f22dba5",
+   "mask": "ffffffffffff",
+   "note": "LD HL,0x0F02 / LD (0xA5DB),HL: the whole screen's change: the loop count for the lower half, written into 0xA5DA. Patched: LD HL,e_half"
+  },
+  {
+   "name": "local.wipe.menu",
+   "addr": "0xA5C2",
+   "bytes": "21020922dba5",
+   "mask": "ffffffffffff",
+   "note": "LD HL,0x0902 / LD (0xA5DB),HL: the same for the menu's smaller change. Patched: LD HL,e_menu"
+  },
+  {
+   "name": "local.wipe.half",
+   "addr": "0xA5DA",
+   "bytes": "010000cd8da6",
+   "mask": "ff0000ffffff",
+   "note": "LD BC,nn / CALL 0xA68D: a picture change step half drawn; the game writes nn itself (0xA5A1, 0xA5C5). Patched: JP, the target written by the game"
+  },
+  {
+   "name": "local.wipe.delay",
+   "addr": "0xA605",
+   "bytes": "01d0070b78b1c818fa",
+   "mask": "ffffffffffffffffff",
+   "note": "LD BC,2000 / DEC BC / LD A,B / OR C / RET Z / JR: 31 T a loop. Not patched; e_delay enters it with fewer loops"
+  },
+  {
+   "name": "local.picture.table",
+   "kind": "value",
+   "value": "0xAC4F",
+   "note": "72 bytes a picture (24 rows of 3), number = 3 * type + pose"
+  },
+  {
+   "name": "local.record.blank",
+   "kind": "value",
+   "value": "0xAC6A",
+   "note": "45 zero bytes the level builder clears the records with"
+  },
+  {
+   "name": "local.blank.picture",
+   "kind": "data",
+   "addr": "0xAC97",
+   "bytes": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the game's own blank picture (its erase step uses it, 0x9BA2). Not patched"
+  },
+  {
+   "name": "local.noise",
+   "addr": "0xFDCA",
+   "bytes": "2100581101583647",
+   "mask": "ffffffffffffffff",
+   "note": "LD HL,0x5800 / LD DE,0x5801 / LD (HL),71: noise over the whole screen before the menu. Patched: JP e_noise (3 bytes)"
+  }
+ ]
+}

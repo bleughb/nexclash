@@ -1,0 +1,33 @@
+{
+ "game": "batman_the_caped_crusader",
+ "stages": [
+  {
+   "calls": null,
+   "causes": [],
+   "date": "2026-12-22",
+   "hours": null,
+   "retries": 0,
+   "rounds": null,
+   "stage": "0",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  },
+  {
+   "calls": null,
+   "causes": [
+    "verifier-mistake"
+   ],
+   "date": "2026-12-23",
+   "hours": null,
+   "retries": 1,
+   "rounds": null,
+   "stage": "B2",
+   "tokens": null,
+   "units": null,
+   "units_total": null,
+   "until": null
+  }
+ ]
+}

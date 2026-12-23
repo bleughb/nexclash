@@ -24,6 +24,7 @@ or J:<hex bits>):
   start / start_orig      [[frame, key, frames held], ...] to reach play (the original's own if it differs)
   play_from / play_from_orig  frame random play begins
   dirs, fire, jump        key choices (a list in dirs = keys held together); p_fire, p_jump (0.35, 0.2)
+  first                   keys held from play_from until the probe first runs (pace; a pass that runs only while a key is held)
   update_holds            optional [[zero-based update, [keys], duration], ...] for a scripted pace route
   hold_min, hold_max      frames (or updates) a random input is held (6, 40)
   restart, restart_every  [[key, frames], ...] pressed every N frames (game over -> new game; 600)

@@ -9,6 +9,12 @@
    "text": "Streaming with a colour cache, per-row stamps and code-held constants: 193.5k -> 79k T a render, JNext pace 0.8352 -> 0.9549, picture and colour checks identical over 20000 frames.",
    "quote": "193.5k -> 79k T a render, JNext 0.8352 -> 0.9549",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/hudson_hawk.md",
+   "text": "Hudson Hawk (128K): mask and graphic pairs expanded through four 256-byte nibble tables (index = mask nibble * 16 + graphic nibble; ink bytes ORed with the solid bytes ANDed by the paper value), streamed to port 0x5B with no buffer: plot hook extra time 8,495 -> 3,861 T a plot, verify identical.",
+   "quote": "each byte OUT straight to 0x5B",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

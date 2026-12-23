@@ -9,6 +9,12 @@
    "text": "The ink under every figure was black over the whole recording, but the paper is the street's colour (cyan, green, magenta, yellow in 20000 frames, black at the end); the first check with one cyan paper failed, and each window copy now sets the paper entries from a window cell.",
    "quote": "the paper is the street's colour and changes by area",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/pogo.md",
+   "text": "Beta 1 took the outline and fill per 4 pixels from the paper of the cell under them; it passed the look, then failed on a real Next: the old cell colours stayed on screen when a cube changed. Beta 2 has one fixed outline colour, black, which stands out on every cube.",
+   "quote": "a figure crossing cells of different paper needs the surround per cell",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

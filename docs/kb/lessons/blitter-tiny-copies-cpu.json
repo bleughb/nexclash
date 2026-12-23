@@ -13,6 +13,12 @@
    "text": "the 32-byte PUSH clear rows and <= 32-byte sky LDIRs gave no DMA gain in the model (18.5k vs 19k T); not done.",
    "quote": "the 32-byte PUSH clear rows and <= 32-byte sky LDIRs gave no DMA gain in the model (18.5k vs 19k T); not done.",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/pogo.md",
+   "text": "B2 2026-12-21: 128 pattern bytes a draw (about 1.7 draws a frame) built from page-aligned nibble tables and sent by an unrolled OUT emitter: about 1050 T a draw on the CPU, no blitter candidate.",
+   "quote": "128 bytes a draw stay on the CPU",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

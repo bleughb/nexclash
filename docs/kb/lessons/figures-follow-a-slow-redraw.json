@@ -1,0 +1,32 @@
+{
+ "id": "lesson.figures-follow-a-slow-redraw",
+ "kind": "pitfall",
+ "claim": "Sprites set after a finished redraw stand on the next room while it is drawn: let the redraw's own loop take old figures off and put new ones on as it passes them, the new in a second set of sprites.",
+ "limit": "Only for redraws longer than a frame, and where a figure goes or comes. Put the call into the loop for those redraws alone, take it back after. The verify must compare who is on show while it draws.",
+ "evidence": [
+  {
+   "game": "games/zombie_calavera_prologue.md",
+   "text": "A new room takes four or five frames; the build had passed B2 twice with the old figures on it. With a step before each group of 8 cells no figure goes or comes early in 187 rooms, 0.2 frames late at most.",
+   "shown_on": "simulator",
+   "quote": "sprites set after the finished redraw passed every check and B2 twice"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "design",
+ "words": [
+  "room change",
+  "redraw",
+  "sprites left behind",
+  "old figures",
+  "game over box",
+  "wipe",
+  "frame by frame"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1",
+  "B2"
+ ]
+}

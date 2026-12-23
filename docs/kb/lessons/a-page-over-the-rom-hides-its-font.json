@@ -26,7 +26,9 @@
   "page",
   "hook code"
  ],
- "enforced_by": [],
+ "enforced_by": [
+  "nexclash/nextboot.py"
+ ],
  "review": "extracted",
  "as_of": "1.0.11",
  "stage": [

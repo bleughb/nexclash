@@ -1,0 +1,216 @@
+{
+ "name": "thrust",
+ "game": "Thrust (48K)",
+ "doc": "thrust.md",
+ "engine": "thrust",
+ "reference": "thrust",
+ "inputs": {
+  "snapshot": {
+   "name": "thrust.z80",
+   "md5": "54335a1e131a4b2d4e7b391b8b9420a3",
+   "path": "thrust/thrust.z80",
+   "note": "the recording's own start state"
+  },
+  "recordings": [
+   {
+    "name": "thrust.rzx",
+    "md5": "aea4ed81dabb265ed2f5f209d3c822bc",
+    "path": "thrust/thrust.rzx",
+    "role": "verify: levels 1 to 6 played by a person (43,817 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "thrust"
+ ],
+ "own_modules": [
+  "thrust"
+ ],
+ "data": [
+  "asm/thrust_hooks.asm",
+  "docs/profiles/thrust.json",
+  "docs/sites/thrust.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "thrust.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: at every hook site of the recording the hook beside the displaced code (registers with R, all memory); after every redraw the sprites' lines against the pixels the game's own plotters drew; the scroll's time; unit cases (all 24 angles beside the original's plotters, made-up states, interrupts inside hooks) and 7 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "thrust.nex",
+   "md5": "23eaf62a1e211ffed84dd0ed1d811ca3"
+  },
+  "sprites": {
+   "file": "thrust_sprites.nex",
+   "md5": "3c1007b713bdfdfc50eb84d448ea5404"
+  },
+  "sprites_nooutline": {
+   "file": "thrust_nooutline.nex",
+   "md5": "521fafb51fdc36e0ec043404ead61685"
+  },
+  "sprites_original": {
+   "file": "thrust_original.nex",
+   "md5": "8ff68e0bb2cdd63a4dd8e8343f1db25c"
+  },
+  "sprites_joystick": {
+   "file": "thrust_joystick.nex",
+   "md5": "6923d855b54e96d1e38c0c0e446d9a7e"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Thrust (48K)",
+  "engine_col": "thrust (thrust.md)",
+  "build": "thrust_sprites.nex (ship, pod, shield and shots as sprites over the unchanged screen; the land scrolls between two pictures)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:thrust"
+ ],
+ "techniques": [
+  {
+   "application": "thrust.overlay",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "every screen write and pixel test of the game stays; sprites on the line art",
+   "phases": []
+  },
+  {
+   "application": "thrust.show",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "all sprites in one burst after the erase, before the beam reaches the play area",
+   "phases": []
+  },
+  {
+   "application": "thrust.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz in the hooks and through the scroll, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/thrust.md#build-b1"
+   ],
+   "coverage": "the recording, every pass and every scroll",
+   "result": "a pass's hook takes 1,400 T of a frame that waits at its HALT; the scrolls take the original's time within 0.1 percent over the recording"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/thrust.md#build-b1"
+   ],
+   "coverage": "all game memory after every hook",
+   "result": "the hooks write nothing in the game's memory"
+  },
+  "decision": "sprites from the game's own variables over an unchanged screen",
+  "next_experiment": "hardware: no second ship while the land scrolls, ship steady at full thrust"
+ },
+ "built_from": {
+  "sources": "3f7de4c3f70a411d",
+  "outputs": {
+   "sprites": "3c1007b713bdfdfc50eb84d448ea5404",
+   "sprites_nooutline": "521fafb51fdc36e0ec043404ead61685",
+   "sprites_original": "8ff68e0bb2cdd63a4dd8e8343f1db25c",
+   "sprites_joystick": "6923d855b54e96d1e38c0c0e446d9a7e"
+  }
+ },
+ "results": [
+  {
+   "application": "thrust.overlay",
+   "check": "registers, memory and every figure's line pixels against the original after every redraw",
+   "scope": "the recording",
+   "evidence": "games/thrust.md#build-b1",
+   "status": "pass",
+   "build": "3c1007b7"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "3c1007b713bdfdfc50eb84d448ea5404",
+   "date": "2026-12-23",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 508, (48, 62): look there)",
+    "player-colour": "4 of 4 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (6 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 508, (48, 62): look there)",
+    "h": "no figure of the original could be told from its scenery at any moment (6 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "4397c2633b2326ecf120d7b037ae9a53",
+    "note": "not recorded",
+    "builds": {
+     "sprites_nooutline": "b627f7fa3c3d0df293fe04e4c9015d5c",
+     "sprites_original": "dee5dfcc652e5062b96ba1f0c32f0398",
+     "sprites_joystick": "5b88557a707a12c69d8c5a02f001698b"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "3c1007b713bdfdfc50eb84d448ea5404",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "sprites_nooutline": "521fafb51fdc36e0ec043404ead61685",
+     "sprites_original": "8ff68e0bb2cdd63a4dd8e8343f1db25c",
+     "sprites_joystick": "6923d855b54e96d1e38c0c0e446d9a7e"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

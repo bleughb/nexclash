@@ -26,14 +26,13 @@
 ```
 
 ## Use / do not use
-Default for every NEW engine (owner decision 2026-11-04): with it the same inputs give the original's
-game, enemies and deaths included, so recordings stay in step and the pace meter compares like with like.
+Default for every NEW engine (owner decision 2026-11-04): the same inputs give the original's game, so
+recordings stay in step and the pace meter compares like with like.
 Needed whenever the game reads R (Atic Atac: 9 sites; Nightshade). Existing games: an opt-in rework with a
 version bump. No R reader: still cheap; the divergence check compares R (Dustin). Equivalence is close, not 1:1 (owner,
 2026-11-10): keep this card where it is cheap (the library); where exact R needs costly machinery (timed
-windows, lost-IRQ accounting), a replay feeds the recorded `LD A,R` values instead (detect.routine-removal;
-Inferno: R is only a random source). Record consumer evidence and validation limits for that exception;
-supplied-R replay proves only those values: also validate natural gameplay.
+windows, lost-IRQ accounting), a replay feeds the recorded `LD A,R` values instead (detect.routine-removal).
+Record consumer evidence and limits for that exception; also validate natural gameplay.
 An interrupt routine that loads R (`ED 4F`; Cabal $9A15) makes R a count of M1s since the interrupt: no
 hook constant restores that once hooks change time. Take the exception.
 
@@ -42,15 +41,14 @@ the original's M1 count from the site to the return point is a constant or a sim
 inputs (Nightshade's colour box: 11 + 7B).
 
 **Validation gap.** Library unit tests on the simulator (SkoolKit counts R as the Z80); Nightshade's engine in
-its pilot verifier. An interrupt inside the hook: the absolute set drops its M1s; keep its count and unit-test R
+its pilot. An interrupt inside the hook: the absolute set drops its M1s; keep its count and unit-test R
 with it injected inside (lesson.r-fixup-keeps-interrupt-counts).
 
 ## Did not work when
 Hooks skip long plots and the RNG reads R (Majikazo): take the exception.
 
 ## Recognise
-`ED 5F` in game code; a build whose encounters differ from the original's with the same keys (Atic
-Atac v1.1: the replay checker excluded R).
+`ED 5F` in game code; encounters that differ from the original's with the same keys.
 
 ## Probe and stop
 1. `hooklib.r_span(r0, r1)` over the original from the site to the return point (simulator) = O.
@@ -73,6 +71,7 @@ HLIB_V_R, 3 bytes of hook RAM (one hook level).
 |---|---|---|---|---|
 | 'R differs!' by a constant | E or N miscounted | r_check | add it to the delta | excluding R from CMP |
 | differs by a multiple of the loop count | O depends on an input | disassemble the loop | hlib_r_add at run time | - |
+| differs once per removed store | NOPs fetch more opcodes | M1s old / new | A dead: a load (FD 77 to FD 7E) | NOPs |
 
 ## Verification
 Exact mode: differential replay with CMP_R at every site; unit cases with random R (bit 7 both ways). Negative control:

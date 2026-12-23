@@ -226,10 +226,14 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
     not compared, while it runs (the Next's ROM 3 has none: its fetches and its own reads, PC inside it); its call sites
     (0x004B ...) against the 48K ROM's bytes; game code reading those bytes as data is compared like any other read. faults = ROM addresses the game RUNS
     whose byte differs on the Next ('alt' / 'slot1': the build owns that ROM, each is a fault; 'plain':
-    the Next's own ROM3 runs, reported only), and data reads of differing bytes that come from the Next's
-    own ROM (the byte equals NextZXOS's there: Target Renegade e0b246e3's sound data); data reads of bytes
-    the build wrote (an IM 2 vector) are listed only. Also the start-up tail (z80tonex): its bytes stay in
-    game RAM, so the game must never read one before writing it (Match Day: the trophy's attributes).
+    the Next's own ROM3 runs, reported only), and data reads of differing bytes: the Next's own ROM's (the byte
+    equals NextZXOS's there: Target Renegade e0b246e3's sound data) or the build's (Way of the Exploding Fist: hook
+    code over the ROM bytes the game reads as tables; the event verifiers run the game over the original ROM and never
+    see it). Listed only: a build's byte read as the IM 2 vector by an interrupt, copied onto itself (a delay: LDIR with
+    HL = DE), or read only by instructions the build replaced in RAM (_replaced: a hook stands there). A routine a hook skips over still counts: the record's
+    rom_paths_known says why it is harmless. Also the start-up tail (z80tonex): its bytes stay in
+    game RAM, so the game must never read one before writing it (Match Day: the trophy's attributes). With `stop` (a quick run) the tail alone is looked for in the
+    rest of the recording too (_tail_rest): Batman the Caped Crusader's was read at frame 35,598, after every quick run's end.
     z80 (the build's snapshot): also the printer buffer bytes the .nex starts with differently, booted
     as NEXLOAD leaves it (NEXLOAD_PRINTER) - a warning: the stub puts it back only with
     keep_printer_buffer (BRIEFING C2 #36). A build whose tail jumps to its own boot code (boot_restores) is
@@ -280,7 +284,8 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
     if not builds:
         return out
     o48, o128 = _roms()
-    pbuf = {}
+    pbuf, state_of = {}, {b[0]: b[3] for b in builds}
+    snap = None
     if z80 is not None:
         snap = zt.load_snapshot(z80)
         for nex, kind, alt_on, st, *_x in builds:
@@ -289,7 +294,7 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
 
     for r, (total, snaps, want, rp) in zip(rzxs, _observe_all(rzxs, stop, start_pc, watch, unpacked_pc, read_image)):
         name = os.path.basename(r)
-        tabs, tread = _tables(builds, rp, o48, o128, sysr), rp['tread']
+        tabs, tread = _tables(builds, rp, o48, o128, sysr, snap), rp['tread']
         seen = {(k[1], k[2]) if type(k) is tuple else (k >> 14 & 1, k & 0x3FFF) for k in rp['first']} | \
             {(1, a) for a in rp['only']}
         done = rp['desync'][0] - 1 if rp['desync'] else want         # frames replayed in sync
@@ -305,6 +310,7 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
             kn = sorted(k for k in diff if k[0] != '?' and any(k[0] == i and lo <= k[1] <= hi for i, lo, hi, _ in known))
             run_d = sorted(k for k in diff if k[0] != '?' and k[2] in ('run', 'next') and k not in kn)
             data_d = sorted(k for k in diff if k[0] != '?' and k[2] == 'data' and k not in kn)
+            own_d = sorted(k for k in diff if k[0] != '?' and k[2] in ('vector', 'itself', 'hooked') and k not in kn)
             unk = sorted({k[1] for k in diff if k[0] == '?'})
             cover[name]['unmodelled'] = unk
             if start_pc is not None:
@@ -349,11 +355,24 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
                 lines.append('            partial coverage: the replay desyncs at frame %d of %d (%s): frames 1-%d checked'
                              % (rp['desync'][0], want, rp['desync'][1], done))
             if data_d:
-                lines.append('            reads %d ROM bytes held differently on the Next (data: the build\'s own, e.g. a '
-                             'vector, or a fault): %s' % (len(data_d), ', '.join('%s0x%04X' % (img(k[0]), k[1]) for k in data_d[:8])))
+                if kind != 'plain':
+                    faults[name] = faults.get(name, []) + data_d
+                at = {k[0] << 14 | k[1] for k in data_d if type(k[0]) is int}     # every reader: one harmless reader proves nothing for the next
+                by = sorted({pc for a, pc in rp['data'] if a in at and not _replaced(state_of[nex], snap, pc, rp['ops'][pc])})
+                lines.append('            %sreads %d ROM bytes held differently on the Next (data, the build\'s own bytes): %s; read by %s; keep the '
+                             'ROM\'s bytes there (move the hooks or their state), or the record\'s rom_paths_known says why '
+                             'the game never uses them' % ('MISMATCH: ' if kind != 'plain' else '', len(data_d), ', '.join(
+                                 '%s0x%04X (%02X here, %02X recorded; PC 0x%04X frame %d)' % (
+                                     (img(k[0]), k[1], diff[k][3], diff[k][2]) + diff[k][:2]) for k in data_d[:4]),
+                                 '%d instruction(s): %s' % (len(by), ', '.join('0x%04X' % pc for pc in by[:12])) + ' ...' * (len(by) > 12)))
+            for what, why in (('vector', 'as an IM 2 vector'), ('itself', 'only to copy them onto themselves (a delay)'), ('hooked', 'only by instructions the build replaced')):
+                v = [k for k in own_d if k[2] == what]
+                if v:
+                    lines.append('            reads %d ROM bytes held differently on the Next %s: %s' % (
+                        len(v), why, ', '.join('%s0x%04X' % (img(k[0]), k[1]) for k in v[:8])))
             if unk:
                 lines.append('            ROM select %s not modelled (a Next system ROM other than ROM3)' % ', '.join(map(str, unk)))
-            ta, tn = tails[nex][1], tails[nex][2]
+            ta, tn, st_ = tails[nex][1], tails[nex][2], state_of[nex]['mem']
             rd = sorted(a for a in tread if ta <= a < ta + tn and a not in restored.get(nex, ()))
             back = all(a in restored.get(nex, ()) for a in range(ta, ta + tn))
             if PROOF_STATE.search(name):        # a finish-proof state starts mid-game: the build's start is not in it
@@ -367,6 +386,18 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
             elif back:
                 lines.append('            tail 0x%04X-0x%04X: put back to the snapshot\'s bytes by the build\'s boot code '
                              'before the game starts' % (ta, ta + tn - 1))
+            elif stop and want < total and ta >= 0x4000 and not rp['desync']:       # the start's bytes must hold to the recording's end, however short this run
+                if start_pc is not None or unpacked_pc is not None:
+                    lines.append('            tail 0x%04X-0x%04X: never read before written in %d of %d frames; the rest is not looked at (the build starts inside the '
+                                 'recording)' % (ta, ta + tn - 1, done, total))
+                else:
+                    state, frame, pc, at, over, of = _tail_rest(r, ta, bytes(st_[a] for a in range(ta, ta + tn)))
+                    if state == 'used':
+                        faults.setdefault(name, []).append(('tail', at if at is not None else ta))
+                        lines.append('            MISMATCH: the game uses the start-up tail\'s bytes later in the recording: 0x%04X-0x%04X, frame %d of %d%s; they hold the '
+                                     'tail, not the snapshot\'s' % (ta, ta + tn - 1, frame, of, ' (0x%04X at PC %d)' % (at, pc) if pc is not None else ''))
+                    else:
+                        lines.append('            tail 0x%04X-0x%04X: never used before written, looked at over %d of %d frames' % (ta, ta + tn - 1, over, of))
             else:
                 lines.append('            tail 0x%04X-0x%04X: never read before written' % (ta, ta + tn - 1))
             pb = sorted(a for a in tread if a in pbuf.get(nex, ()) and not ta <= a < ta + tn)
@@ -377,18 +408,71 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
     return out
 
 
+def _tail_rest(r, ta, tail):
+    """Does the game use the start-up tail's bytes before it writes them anywhere in the whole of recording r, played with the tail in
+    them (wholescan)? Kept with the replays (_cache_dir). -> (state, frame, pc, address, frames looked at, frames of the recording)"""
+    import hashlib
+    import json
+    from . import wholescan
+    with open(wholescan.__file__, 'rb') as f:
+        code = hashlib.md5(f.read()).hexdigest()
+    key, d = _cache_key(r, None, None, [code, ta, tail.hex()]), _cache_dir()
+    path = os.path.join(d, 'tail_%s.json' % key) if d and key else None
+    try:
+        with open(path, encoding='utf-8') as f:
+            return tuple(json.load(f))
+    except (OSError, TypeError, ValueError):
+        pass
+    b = wholescan.block(ta, ta + len(tail) - 1, False, values=tail)
+    res = wholescan.scan(r, [b], first=True)
+    out = b.state, b.frame, b.pc, b.at, res['frames'], res['of']
+    if path:
+        os.makedirs(d, exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(out, f)
+    return out
+
+
 def _roms():
     """SkoolKit's 48K ROM and 128K ROMs 0 and 1 as lists: the ROMs the recordings ran on."""
     from skoolkit import ROM48, ROM128, read_bin_file
     return list(read_bin_file(ROM48, 16384)), [list(read_bin_file(ROM128[0], 16384)), list(read_bin_file(ROM128[1], 16384))]
 
 
+def _raw(mem, pc):
+    """The 4 bytes at pc under simrun's read hooks, without calling them."""
+    if hasattr(mem, 'm'):
+        mem = mem.m
+    at = [(pc + i) & 0xFFFF for i in range(4)]
+    return tuple(mem.memory[a >> 14][a & 0x3FFF] if hasattr(mem, 'memory') else mem[a] for a in at)
+
+
+def _itself(mem, a, pc, regs):
+    """Is the read of a by the instruction at pc a block copy (ED A0 / A8 / B0 / B8) of the byte onto itself (DE = a)?"""
+    if not regs or regs[4] << 8 | regs[5] != a:
+        return False
+    op = _raw(mem, pc)
+    return op[0] == 0xED and op[1] in (0xA0, 0xA8, 0xB0, 0xB8)
+
+
+def _replaced(st, snap, pc, op):
+    """Did the build (its booted state st) replace the game's instruction at RAM address pc? Only when the snapshot holds
+    the instruction as the recording ran it (op: _raw) and the build does not: code loaded or made later proves nothing."""
+    if snap is None or pc < 0x4000:
+        return False
+    from .codescan import length
+    at = [(pc + i) & 0xFFFF for i in range(max(1, min(4, length(op, 0))))]
+    return all(snap.read(a) == b for a, b in zip(at, op)) and any(st['mem'][a] != snap.read(a) for a in at)
+
+
 def _observe(r, rom1, segs, stop, start_pc, watch, read_image=None):
     """One rom_paths replay of r, the same for every build: what the original game reads at 0x0000-0x3FFF and in the
     watched RAM (the start-up tails, printer buffer bytes). rom1: True = the recording ran on Sinclair's 48K ROM as
     ROM 1 (False: SkoolKit's 128K ROM 1); segs: each segment from its own snapshot (simrun.play_rzx keep_snapshots).
-    -> dict: first {a | sel << 14 | fetch << 15: (pc, frame)} = the first read of each ROM byte per ROM select, fetch =
-    pc <= a <= pc + 3 (rom_paths' 'run'); only {a: (pc, frame)} = the 128K keypad code's reads of its own bytes; tread
+    -> dict: first {a | sel << 14 | fetch << 15 | vector << 16 | itself << 17: (pc, frame)} = the first read of each ROM
+    byte per ROM select, fetch = pc <= a <= pc + 3 (rom_paths' 'run'), vector = an interrupt's IM 2 vector read, itself = an
+    LDI / LDD / LDIR / LDDR from a to a: the byte goes nowhere; data {(a | sel << 14,
+    pc): frame} = the first data read of it by each instruction, ops {pc: the 4 bytes there at its first data read}; only {a: (pc, frame)} = the 128K keypad code's reads of its own bytes; tread
     {a: (pc, frame)} = watched bytes read before written; is128 = the last segment's machine, first128 = the first
     segment's (the build tables'; None: no segment ran); n, desync, rom1, segs, entry_frame.
     read_image (rom_paths'; given only when a build has alt ROM images): asked at each ROM data read, with the replay's
@@ -399,6 +483,7 @@ def _observe(r, rom1, segs, stop, start_pc, watch, read_image=None):
     o48, o128 = _roms()
     rom1 = o48 if rom1 else None
     frame, first, written, tread, desync, is128, only = [0], {}, set(), {}, [], [False], {}
+    data, ops, vec = {}, {}, [None, ()]     # vec: the interrupted (PC, T), the vector addresses its accept reads
     first128 = [None]
     k128 = set()            # ROM 1 bytes only SkoolKit's 128K ROM 1 has (its keypad code; set in on_sim)
     entry_frame = [None if start_pc is not None else 0]
@@ -410,8 +495,7 @@ def _observe(r, rom1, segs, stop, start_pc, watch, read_image=None):
         write_filter = watch            # on_write acts on the watched RAM bytes only
 
         def on_sim(h, sim):
-            if read_image:                              # its registers argument (a test's stand-in sim may have none)
-                h.registers = sim.registers
+            h.registers = getattr(sim, 'registers', None)       # (a test's stand-in sim may have none)
             h.is128 = is128[0] = hasattr(sim.memory, 'o7ffd')
             if h.is128 and rom1 is not None:            # the recording's ROM 1 (Knight Tyme: Sinclair's 48K ROM)
                 m = sim.memory
@@ -423,6 +507,12 @@ def _observe(r, rom1, segs, stop, start_pc, watch, read_image=None):
             first128[0] = h.is128
             if h.is128 and rom1 is None:                # SkoolKit's 128K ROM 1: its keypad code (_tables)
                 k128.update(a for a in range(KEYPAD_CODE, 0x4000) if o128[1][a] != o48[a])
+
+        def on_interrupt(h, sim, prev_pc):
+            g = sim.registers
+            v = g[14] << 8 | 0xFF
+            vec[:] = [(g[24], g[25]), (v, (v + 1) & 0xFFFF)] if g[27] == 2 else [None, ()]
+            h.registers = g
 
         def on_read(h, a, pc, mem):
             if entry_frame[0] is None:
@@ -440,10 +530,16 @@ def _observe(r, rom1, segs, stop, start_pc, watch, read_image=None):
                     only[a] = (pc, frame[0])
                 return
             ex = pc <= a <= pc + 3
-            override = read_image(pc, a, mem, h.registers) if read_image and not ex else None
-            k = a | sel << 14 | ex << 15 if override is None else (override, sel, a)
+            iv = a in vec[1] and vec[0] == (pc, h.registers[25])
+            override = read_image(pc, a, mem, h.registers) if read_image and not ex and not iv else None
+            me = override is None and not ex and not iv and _itself(mem, a, pc, h.registers)
+            k = a | sel << 14 | (1 << 17 if me else 1 << 16 if iv else ex << 15) if override is None else (override, sel, a)
             if k not in first:
                 first[k] = (pc, frame[0])
+            if override is None and not ex and not iv and not me and (k, pc) not in data:
+                data[k, pc] = frame[0]
+                if pc not in ops:
+                    ops[pc] = _raw(mem, pc)
 
         def on_write(h, a, v, pc, mem):
             if entry_frame[0] is not None and a in watch:
@@ -455,7 +551,7 @@ def _observe(r, rom1, segs, stop, start_pc, watch, read_image=None):
         def on_desync(h, n, msg):
             desync[:] = [n, msg]
     n = play_rzx(r, H(), stop=stop, keep_snapshots=segs)
-    return dict(n=n, first=first, tread=tread, desync=desync, is128=is128[0], first128=first128[0], rom1=rom1 is not None,
+    return dict(n=n, first=first, data=data, ops=ops, tread=tread, desync=desync, is128=is128[0], first128=first128[0], rom1=rom1 is not None,
                 only=only, segs=segs, entry_frame=entry_frame[0])
 
 
@@ -561,6 +657,8 @@ def _cache_get(key):
         rp = dict(b['rp'])
         for k in ('first', 'only', 'tread'):
             rp[k] = {int(x[0]): (int(x[1]), int(x[2])) for x in rp[k]}
+        rp['data'] = {(int(x[0]), int(x[1])): int(x[2]) for x in rp['data']}
+        rp['ops'] = {int(x[0]): tuple(int(b) for b in x[1]) for x in rp['ops']}
         return int(b['total']), int(b['snaps']), int(b['want']), rp
     except Exception:                               # noqa: BLE001 - replayed instead
         return None
@@ -577,6 +675,8 @@ def _cache_put(key, res):
     rp = dict(rp)
     for k in ('first', 'only', 'tread'):
         rp[k] = [[a, v[0], v[1]] for a, v in rp[k].items()]
+    rp['data'] = [[a, pc, f] for (a, pc), f in rp['data'].items()]
+    rp['ops'] = [[pc, list(b)] for pc, b in rp['ops'].items()]
     body = dict(total=total, snaps=snaps, want=want, rp=rp)
     try:
         os.makedirs(d, exist_ok=True)
@@ -588,10 +688,12 @@ def _cache_put(key, res):
         pass
 
 
-def _tables(builds, rp, o48, o128, sysr):
+def _tables(builds, rp, o48, o128, sysr, snap=None):
     """Per build, one replay's (rp: _observe) ROM differences: [(nex, image per ROM select, the addresses where it
-    differs from the recording's ROM, the recording's ROMs, diff)], diff {(sel, a, 'run' / 'next' / 'data'): (pc, frame,
-    recorded byte, the Next's byte)} = the first read of each differing byte, ('?', sel, '') = a ROM select not modelled.
+    differs from the recording's ROM, the recording's ROMs, diff)], diff {(sel, a, 'run' / 'next' / 'data' / 'vector' /
+    'itself' / 'hooked'): (pc, frame, recorded byte, the Next's byte)} = the first read of each differing byte, ('?', sel, '') = a ROM
+    select not modelled. 'next' = data, the Next's own ROM's byte; 'data' = the build's byte, read by an instruction still
+    the game's; 'hooked' = by an instruction the build replaced (_replaced; snap = the game's snapshot), where no 'data' is.
     A read read_image gave an image for ((image, sel, a) in first): a build with alt images compares the byte it installed
     in that image, (image, a, 'next'); any other build reads it like any other data read. rp['first'] is in the order of
     the first reads and the first one of each diff key is kept (rom_paths before the split did the same per read)."""
@@ -623,7 +725,9 @@ def _tables(builds, rp, o48, o128, sysr):
                                    for slot in (0, 1))
             nx[sel] = img
             d[sel] = {a for a in range(0x4000) if img[a] != orig[sel][a]} if img is not None else None
-        for k, (pc, f) in rp['first'].items():
+        reads = [(k, pc, f, False) for k, (pc, f) in rp['first'].items() if type(k) is tuple or k >> 15] + \
+            [(k, pc, f, True) for (k, pc), f in rp['data'].items()]
+        for k, pc, f, game in reads:
             if type(k) is tuple:                     # read_image gave an image for this read
                 override, sel, a = k
                 if alt_on:
@@ -631,15 +735,20 @@ def _tables(builds, rp, o48, o128, sysr):
                     if byte != orig[sel][a]:
                         diff.setdefault((override, a, 'next'), (pc, f, orig[sel][a], byte))
                     continue
-                run = False
+                kind_ = 'data'
             else:
-                sel, a, run = k >> 14 & 1, k & 0x3FFF, k >> 15
+                sel, a, kind_ = k >> 14 & 1, k & 0x3FFF, 'itself' if k >> 17 else 'vector' if k >> 16 else 'run' if k >> 15 else 'data'
             if d[sel] is None:
                 diff.setdefault(('?', sel, ''), (pc, f))
             elif a in d[sel]:
                 own = sysr[3 if sel else 0]          # where an old fill's byte came from (ROM3 / ROM 0)
-                diff.setdefault((sel, a, 'run' if run else ('next' if own is not None and own[a] == nx[sel][a] else 'data')),
-                                (pc, f, orig[sel][a], nx[sel][a]))
+                if kind_ in ('data', 'vector') and own is not None and own[a] == nx[sel][a]:
+                    kind_ = 'next'
+                elif game and _replaced(st, snap, pc, rp['ops'][pc]):
+                    kind_ = 'hooked'
+                diff.setdefault((sel, a, kind_), (pc, f, orig[sel][a], nx[sel][a]))
+        for k in [k for k in diff if k[2] in ('hooked', 'itself') and (k[0], k[1], 'data') in diff]:
+            del diff[k]
         tabs.append((nex, nx, d, orig, diff))
     return tabs
 
@@ -696,7 +805,7 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     rom = sysrom if sysrom is not None else rom48()
     others = system_roms()                     # NextZXOS's ROMs 0-2 when the 64K file is given
     st = {'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 2 * entry_bank, 2 * entry_bank + 1], 'nr': {0x8C: 0, 0x08: 0, **(nr or {})}, 'p7ffd': 0x00, 'p1ffd': 0,
-          'alt': [bytearray(16384), bytearray(16384)], 'bad': [], 'sel': 0, 'ports': {}, 'nrlog': []}
+          'alt': [bytearray(16384), bytearray(16384)], 'bad': [], 'sel': 0, 'ports': {}, 'nrlog': [], 'on_lost': None, 'l2_over': 0}
 
     def page(n):
         pg = pages.get(n)                  # not setdefault: it built an 8K default on every access (Codex P2)
@@ -725,6 +834,8 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
             if m == 0xFF:
                 if st['nr'][0x8C] & 0xC0 == 0xC0:
                     st['alt'][romn() & 1][a] = v
+                elif st['on_lost']:                       # ROM: the write is lost (pacerun.watch_rom notes a hook's)
+                    st['on_lost'](a, v)
                 return
             page(m)[a & 0x1FFF] = v
 
@@ -846,6 +957,8 @@ class NextPorts:
     def write_port(self, regs, port, value, *x):
         st = self.st
         st['ports'][port] = value              # last value written to each port (e.g. 0x123B)
+        if port == 0x123B and not value & 0x10:                 # bit 4: the bank offset, the switches keep their state
+            st['l2_over'] = value & 1          # Layer 2 write-over: a write to 0x0000-0x3FFF goes to Layer 2, not to the ROM
         if port == 0x243B:
             st['sel'] = value
         elif port == 0x253B:

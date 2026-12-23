@@ -189,10 +189,20 @@ def scan(z80, rzx=None, frames=None, keys=None, ranges=None, stop=None, after=No
     return report(sc, n, rzx, keys, ranges, after, is128, watch)
 
 
-def report(sc, n, rzx, keys, ranges, after, is128, watch):
-    """scan()'s report from a Scanner that has run (survey runs it in its combined pass)."""
+def listed_spans(sc, r, is128, most=6):
+    """The untouched spans of range r that report() lists as free: the longest -> [(first index, last index)]."""
+    return sorted(_spans(parse_range(r, is128), lambda i: not sc.flags[i]), key=lambda x: x[0] - x[1])[:most]
+
+
+def default_ranges(is128):
+    return ['0x4000-0xBFFF'] + (['bank%d:0xC000-0xFFFF' % b for b in range(8)] if is128 else ['0xC000-0xFFFF'])
+
+
+def report(sc, n, rzx, keys, ranges, after, is128, watch, more=None):
+    """scan()'s report from a Scanner that has run (survey runs it in its combined pass). more: {(first index, last index): words} for
+    an untouched span's line (what the rest of the recording says of it)."""
     if not ranges:
-        ranges = ['0x4000-0xBFFF'] + (['bank%d:0xC000-0xFFFF' % b for b in range(8)] if is128 else ['0xC000-0xFFFF'])
+        ranges = default_ranges(is128)
     lines = ['Source    : %s, %d frames' % (', '.join(rzx) if rzx else 'free run (keys: %s)' % (keys or 'none'), n),
              'Counting  : %s' % ('from the start' if after is None else
                                   'from PC %d (0x%04X)%s' % (after, after, '' if sc.active else ' - NEVER REACHED')),
@@ -206,8 +216,8 @@ def report(sc, n, rzx, keys, ranges, after, is128, watch):
         wfirst = _spans(idx, lambda i: sc.flags[i] and sc.first.get(i, (0,))[0] == WRITE)
         nfree = sum(b - a + 1 for a, b in free)
         lines.append('Range %s: %d of %d bytes untouched' % (r, nfree, len(idx)))
-        for a, b in sorted(free, key=lambda x: x[0] - x[1])[:6]:
-            lines.append('  untouched   %s-%s (%d bytes)' % (_label(a, is128), _label(b, is128), b - a + 1))
+        for a, b in listed_spans(sc, r, is128):
+            lines.append('  untouched   %s-%s (%d bytes)%s' % (_label(a, is128), _label(b, is128), b - a + 1, (more or {}).get((a, b), '')))
         for a, b in used[:12]:
             k, pc = sc.first.get(a, (0, -1))
             kinds = ''.join(c for f, c in ((READ, 'r'), (WRITE, 'w'), (EXEC, 'x'))

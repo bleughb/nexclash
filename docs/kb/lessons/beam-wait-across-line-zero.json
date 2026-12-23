@@ -1,0 +1,37 @@
+{
+ "id": "lesson.beam-wait-across-line-zero",
+ "kind": "pitfall",
+ "claim": "A hook that waits for the beam to pass a figure must count lines 256-311 as -56 to -1: the lines just before the picture are not safe for a figure at the top.",
+ "limit": "The two halves of the line number are read apart: a high bit with a low half under 4 may be line 0, read again. Bound the wait. 312 lines assumed; a few lines' margin covers 311 and 320.",
+ "evidence": [
+  {
+   "game": "games/zombie_calavera_prologue.md",
+   "text": "10 of 19,886 redraws changed a figure on its own lines: the wait took line 311 as safe and the beam came round before the write. With signed lines and the second read: 0 of 19,886.",
+   "shown_on": "simulator",
+   "quote": "10 of 19,886 redraws"
+  },
+  {
+   "game": "games/zombie_calavera_prologue.md",
+   "text": "Several figures: set those the beam is off first and come back for the rest. Waiting figure by figure carried the beam onto the next one; the worst wait fell from 37,000 T to 7,000 T.",
+   "shown_on": "simulator",
+   "quote": "figures off the beam first, the others in a second round"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "platform",
+ "words": [
+  "beam",
+  "raster",
+  "line counter",
+  "NR 0x1E",
+  "NR 0x1F",
+  "tearing",
+  "no frame sync",
+  "sprite"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1"
+ ]
+}

@@ -1,0 +1,35 @@
+{
+ "id": "lesson.fixed-colour-belongs-to-the-image",
+ "kind": "pitfall",
+ "claim": "Give a figure's fixed colour to its image (graphic address), not to the animation set, caller or record that draws it: left- and right-facing sets and mixed scene sets draw the same images, and a colour per set changes as the figure turns.",
+ "limit": "One game so far. Two figure types that truly share one image need `- Figure colours: by type:`; tiny shared images (a ball, a spark) take one colour for all their uses.",
+ "evidence": [
+  {
+   "game": "games/hudson_hawk.md",
+   "text": "Hudson Hawk: a colour table by object set passed the verify, but sets 2n and 2n + 1 hold the same images facing right and left: five figure pairs would have changed colour as they turned, 32 images had two colours. Found by listing each set's images. The colour now sits in the image's record.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "sprite colour",
+  "figure colour",
+  "one colour",
+  "fixed colour",
+  "facing",
+  "mirror",
+  "animation set",
+  "colour table"
+ ],
+ "enforced_by": [
+  "nexclash/hudson_hawk_art.py"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1",
+  "B2"
+ ]
+}

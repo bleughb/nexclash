@@ -57,3 +57,4 @@ The ported module rebuilds the prototype's .nex byte for byte (R-Type: a52841b4 
 
 ## Evidence
 R-Type c3a40bc: catalogue level / address / ink + geometry only; corpus equal; ten SHA-256 checks; the specnext prototype's hook asm moved unchanged (asm2profile output byte-identical) and the module's build byte-exact with RC1.
+La Corona Encantada: twelve packed creature types unpacked per room by the game (0x9C99); the build runs the same routine for all twelve and the verifier compares them with the live graphics at every copy.

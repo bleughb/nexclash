@@ -221,6 +221,8 @@ class Side:
     def __init__(self, sim, st=None, build=False, hook_code=None, flat=False):
         self.sim, self.R, self.mem, self.st = sim, sim.registers, sim.memory, st
         self.build, self.flat, self.hook_code = build, flat, hook_code
+        from .pacerun import game_page
+        self.own_page = game_page(st) if build and st.get('mmu') else None
         self.cyc, self.next_int = 0, FRAME_T
         if build:
             st.setdefault('sprites', Sprites())
@@ -534,6 +536,7 @@ def build_side(nex, snap):
     side.ports = BuildPorts(side, sim.tracer)
     sim.set_tracer(side.ports)
     side.cyc = snap.tstates % FRAME_T
+    side.rom_writes = pacerun.watch_rom(sim, st)
     return side
 
 
@@ -759,6 +762,8 @@ class Run:
         b = self.b
         if pc < GAME:
             return not (b.hook_code and b.hook_code(pc, b.st))
+        if b.own_page and not b.own_page(pc):            # a page of the build's own over game memory (pacerun.run: the same test)
+            return False
         return not self.own(b, pc) or (b.bank() if pc >= 0xC000 and self.own_hi else None, pc) in self.sites
 
     # --- the original
@@ -1451,6 +1456,7 @@ def check(o, b, frames=300, sched=None, samples=3, warm=50, fork_frames=FORK_FRA
     base = {'frames': 0, 'found': [], 'not_compared': collections.Counter()}
     info = {}
     run.run_build(log, bsaves, plan, frame_check(base, 'none'), info)
+    res['rom_writes'] = dict(getattr(b, 'rom_writes', None) or {})         # the run itself: the variations' inputs are made up
     res['lost'] = info['lost']
     res['cut'] = info['cut']
     res['state'] = info['state']
@@ -1638,7 +1644,7 @@ def verdict(res):
     bad = [x for x in res['found'] + res['variant_faults'] if x.get('major') and x.get('real', True)]
     if res['frames'] == 0:
         return 'NOT RUN'
-    if bad:
+    if bad or res.get('rom_writes'):
         return 'FAULT'
     # own bytes but none of them ran: nothing was tested (the start keys never reached play), never a pass
     return 'NOT REACHED' if res.get('own') and not res['sites'] else 'PASS'
@@ -1650,6 +1656,9 @@ def summary(res, limit=12):
         res['verdict'], res['frames'], len(res['sites']), res['variants'], res.get('seconds', 0))]
     if res.get('start_note'):
         lines.append('Start     : ' + res['start_note'])
+    if res.get('rom_writes'):
+        from .pacerun import rom_writes_text
+        lines.append('ROM write : ' + rom_writes_text(res['rom_writes']))
     if res['not_compared']:
         lines.append('Not compared: ' + ', '.join('%s %d' % kv for kv in res['not_compared'].items()))
     if res['lost']:
@@ -1927,6 +1936,11 @@ def selfcheck(frames=240):
     game = made_up_game()
     bad = []
     runs = {}
+    b = flat_build(list(game))                                # agrees with the original in everything, but a ROM swallowed a hook's write
+    b.R[24], b.rom_writes = 0x8000, {(0x2802, 0x2810): (0x5A, 0)}
+    res = check(flat_original(game), b, 60, samples=1, warm=20)
+    if res['verdict'] != 'FAULT' or 'writes into ROM' not in '\n'.join(summary(res)):
+        bad.append('a hook\'s write into ROM: %s, wanted FAULT' % res['verdict'])
     for name, mem in (('do-nothing', list(game)), ('fixed', made_up_build(game)),
                       ('box fault', made_up_build(game, box=False)), ('flip fault', made_up_build(game, flip=False))):
         b = flat_build(mem)

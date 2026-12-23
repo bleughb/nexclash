@@ -9,6 +9,11 @@
    "text": "Enhanced hook at A277 (LD E,0; 2 bytes) put its high byte 0x2F (CPL) at A279, the fill-with-E entry; the key-redefine call at 762B (E=FF) wrote nothing. No recording reaches 762B. Found by byte proof of the call graph; moved to A279, units with E=FF plus the old site as control.",
    "quote": "hooked A277 and its JP's high byte became the first opcode at A279",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/laser_squad.md",
+   "text": "The clear hook at 0x602C (XOR A / LD HL,0x5AFF) covered 0x602D, the fill-with-A entry that 0xB182 and 0x8497 call; the recording reached neither. B1's hook-span check caught it from the static call graph; the hook moved to 0x602D and 0x602C's XOR A falls into it.",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

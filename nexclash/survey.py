@@ -43,6 +43,8 @@ JPS = {0xC3} | {0xC2, 0xCA, 0xD2, 0xDA, 0xE2, 0xEA, 0xF2, 0xFA}
 BLOCK = {(0xED, 0xB0): 'LDIR', (0xED, 0xB8): 'LDDR', (0xED, 0xA0): 'LDI', (0xED, 0xA8): 'LDD'}
 PUSHES = {0xC5, 0xD5, 0xE5, 0xF5}
 LDSP_FIRST = frozenset((0x31, 0xF9, 0xDD, 0xFD, 0xED))
+MAX_FRAMES = 1024       # shadow stack: more CALLs open than this are return addresses the game dropped, the oldest go
+CHAIN = 64              # the innermost routines kept with each RAM write (a longer chain is such a pile of dropped returns)
 SP_SLACK = 64           # bytes: an LD SP that lands this near the stack in use (or above its oldest frame) is a stack move
 
 
@@ -96,8 +98,19 @@ class PlotTracker:
 
     def on_interrupt(self, sim, prev_pc):
         R = sim.registers                     # R[24] = where it returns (as isrinfo / drawcost)
-        self.stack.append(['ISR', R[24], R[12], R[24], self.T])
-        self.chain = tuple(f[0] for f in self.stack)
+        self._push(['ISR', R[24], R[12], R[24], self.T])
+        self.chain = tuple(f[0] for f in self.stack[-CHAIN:])
+
+    def _push(self, frame):
+        """A game that POPs its return address and jumps on (a table after the CALL) leaves one frame for ever at each such CALL.
+        The pile grew without limit, and every RAM write kept a copy of it."""
+        st = self.stack
+        st.append(frame)
+        if len(st) > MAX_FRAMES:
+            n = MAX_FRAMES // 2
+            del st[:n]
+            if self.borrow is not None:
+                self.borrow = (max(0, self.borrow[0] - n),) + self.borrow[1:]
 
     def _sp_loaded(self, pc, old, sp):
         """An LD SP ran (old -> sp). Away from the stack in use, SP is a data pointer (a plotter that POPs its graphic or
@@ -150,7 +163,7 @@ class PlotTracker:
                 parent = self.stack[-1][0] if self.stack else 'top'
                 self.calls[p[1]][p[0]] += 1
                 self.parents[p[1]][parent] += 1
-                self.stack.append([p[1], (p[0] + 3) & 0xFFFF, p[2], p[0], self.T])
+                self._push([p[1], (p[0] + 3) & 0xFFFF, p[2], p[0], self.T])
                 self.moved = True
                 # The entry instruction can itself CALL (R-Type: 8979 -> 8842).
                 # Track it too, or its writes get charged to the outer routine.
@@ -163,7 +176,7 @@ class PlotTracker:
         elif op in LDSP_FIRST and _loads_sp(m, pc):
             self.ldsp = (pc, sp)
         if len(self.stack) != depth or self.moved:      # a frame came or went (one pop and one push leave the depth)
-            self.chain, self.moved = tuple(f[0] for f in self.stack) or ('top',), False
+            self.chain, self.moved = tuple(f[0] for f in self.stack[-CHAIN:]) or ('top',), False
 
     def after(self, pc, dt):
         self.T += dt
@@ -506,6 +519,98 @@ def tail_hint(err, is128):
             'nexclash.tailplace.place) puts the tail\'s bytes back before the game starts')
 
 
+TAIL_TRIES = 8               # places for the start-up tail tried against the whole recording
+
+
+def tail_over_recording(rz, is128, mem, an, built, again, log=lambda s: None, scan=None):
+    """The analysis saw the first frames of a longer recording, and the plain build's start-up tail lies where they left memory alone. Over every
+    recording whole (wholescan): does the game use the bytes the tail overwrites (with the tail's own bytes there), or what it keeps in the
+    printer buffer page, which NEXLOAD empties, before it writes them? A place that is used is marked as read in the access scan `an`
+    and the build is made again. built: () -> convert()'s result; again: () -> plain()'s words. -> (words for the
+    `Plain` line, plain()'s new words or None, [dict for survey.json])"""
+    from . import wholescan as W
+    scan, where, rows = scan or W.scan, None, []
+    for k in range(TAIL_TRIES):
+        at, tail = built()[1:3]
+        page = bytearray(0x100)
+        for i, v in enumerate(tail):
+            if 0x5B00 <= at + i < 0x5C00:
+                page[at + i - 0x5B00] = v
+        places = [('the start-up tail', at, bytes(tail))]
+        if not (an.get('plain_facts') or {}).get('pb_page_kept') and any(mem[0x5B00:0x5C00]):
+            places.append(('the printer buffer page, which NEXLOAD empties:', 0x5B00, bytes(page)))
+        used = []
+        for r in rz:
+            bs = [W.block(a, a + len(v) - 1, is128, values=v, name='%s 0x%04X-0x%04X' % (what, a, a + len(v) - 1)) for what, a, v in places]
+            res = scan(r, bs, first=True, log=log)
+            rows += [W.row(b, r, res) for b in bs]
+            used += [(b, a) for b, (_, a, _) in zip(bs, places) if b.state == W.USED]
+        if not used:
+            seen = [x for x in rows if x['what'] == bs[0].name]
+            return '; over the whole recording%s (%s frames): never read before it is written' % (
+                's' * (len(rz) > 1), ', '.join('%d of %d' % (x['frames'], x['of']) for x in seen)), where, rows
+        if k == TAIL_TRIES - 1:
+            break
+        log('survey: %s: another place for the start-up tail' % used[0][0])
+        if an.get('rbw') is None:
+            an['rbw'] = bytearray(0x10000)
+        for b, a in used:
+            for x in range(a, min(0xC000, a + max(len(b.cells), 128 << k if a == at else 0))):       # a wider step each time: tables and fonts are long
+                an['rd'][x] = an['rbw'][x] = 1
+        where = again()
+    return '; WARNING: the game uses this place later in the recording (%s): give another with `--tail ADDR`' % used[0][0], where, rows
+
+
+PARTS, PARTS_FRAMES = 16, 200_000      # a listed span the recording uses is looked at again in this many parts, on recordings up to so many frames
+
+
+def spans_over_recording(rz, sc, is128, log=lambda s: None, scan=None):
+    """The untouched spans the memory report lists as free, over every recording whole. One that is used or written later is not free; which of its
+    parts still are is looked for once more. -> ({span: words for its line}, [dict for survey.json])"""
+    from . import memscan, wholescan as W
+    scan, words, rows = scan or W.scan, {}, []
+    listed = [ab for r in memscan.default_ranges(is128) for ab in memscan.listed_spans(sc, r, is128)]
+
+    def as_block(a, b):
+        bank, lo = (None, a) if a < 0xC000 or not is128 else ((a - 0xC000) // 0x4000, 0xC000 + (a - 0xC000) % 0x4000)
+        return W.block(lo, lo + b - a, is128, bank)
+
+    def look(spans):
+        """-> ({span: the first Block that is not free, or None}, how much was looked at)"""
+        got, seen = dict.fromkeys(spans), []
+        for r in rz if spans else ():
+            bs = [as_block(*ab) for ab in spans]
+            res = scan(r, bs, log=log)
+            rows.extend(W.row(b, r, res) for b in bs)
+            seen.append(W.said(res))
+            for ab, b in zip(spans, bs):
+                if b.state != W.FREE and (got[ab] is None or b.state == W.USED != got[ab].state):
+                    got[ab] = b
+        return got, ', '.join(seen)
+    got, seen = look(listed)
+    parts = {}
+    for (a, b), x in got.items():
+        if x is not None and b - a >= 31 and max(r['of'] for r in rows) <= PARTS_FRAMES:
+            step = max(16, -(-(b - a + 1) // PARTS))
+            parts[a, b] = [(k, min(b, k + step - 1)) for k in range(a, b + 1, step)]
+    left = look([p for ps in parts.values() for p in ps])[0]
+    for ab, x in got.items():
+        if x is None:
+            words[ab] = ' free in %s' % seen
+            continue
+        words[ab] = ' NOT FREE after the frames analysed: ' + str(x).split(': ', 1)[1]
+        if ab in parts:
+            free = []
+            for p in parts[ab]:
+                if left[p] is None:
+                    if free and free[-1][1] == p[0] - 1:
+                        free[-1] = free[-1][0], p[1]
+                    else:
+                        free.append(p)
+            words[ab] += '; free in %s: %s' % (seen, ', '.join('%s-%s' % (memscan._label(a, is128), memscan._label(b, is128)) for a, b in free) or 'no part of it')
+    return words, rows
+
+
 def memory_notes(sc, n, stop, recorded, js):
     """What the scan's "untouched" list does and does not prove, and the printer buffer's own line. The scan counts
     reads, writes and execution alike, but only in the frames replayed; and 0x5B00-0x5BFF is special: NEXLOAD
@@ -679,6 +784,7 @@ def selfcheck():
     if not got or got[0].count('copied by') != 2 or '(0xB000) 192 bytes into 0xC000-0xC23F' not in got[0] or 'outside any CALL' not in got[0]:
         bad.append('back buffer writers: per copier %r' % got)
     bad += selfcheck_batch(t)
+    bad += selfcheck_whole(t)
     bad += selfcheck_a1()
     for args, want in (((LONG + 1, None, False), True), ((LONG + 1, 5000, False), False), ((LONG + 1, None, True), False),
                        ((LONG, None, False), False)):
@@ -689,6 +795,64 @@ def selfcheck():
         fl[a] = 4
     if exec_ranges(fl, 4) != [[2, 5], [12, 12]] or exec_ranges(bytearray(4), 4) != []:
         bad.append('exec_ranges: %r' % exec_ranges(fl, 4))
+    return bad
+
+
+def selfcheck_whole(t):
+    """A recording of 14 frames of which the survey looks at 3: the start-up tail and the free memory it proposes hold for all 14. In the
+    game a routine that comes at frame 9 reads the printer buffer (the converter's place for the tail) and a byte of the longest free span. -> failures"""
+    from skoolkit.snapshot import write_snapshot
+    from .rzx import write_rzx
+    from . import nextboot
+    bad = []
+    for late, name in ((True, 'late'), (False, 'never')):
+        m = [0] * 0x10000              # DI : LD HL,2500 : loop: LD A,(0x9000) : LD (0x4000),A : DEC HL : LD A,H : OR L : JR NZ,loop : CALL 0x8100 : JR $
+        m[0x8000:0x8014] = [0xF3, 0x21, 0xC4, 0x09, 0x3A, 0x00, 0x90, 0x32, 0x00, 0x40, 0x2B, 0x7C, 0xB5, 0x20, 0xF5, 0xCD, 0x00, 0x81, 0x18, 0xFE]
+        m[0x8100:0x810D] = [0x3A, 0x05, 0x5B, 0x32, 0x01, 0x40, 0x3A, 0x40, 0xA0, 0x32, 0x02, 0x40, 0xC9] if late else [0xC9] * 13     # LD A,(0x5B05) ... LD A,(0xA040)
+        z80, rec = os.path.join(t, 'whole_%s.z80' % name), os.path.join(t, 'whole_%s.rzx' % name)
+        write_snapshot(z80, m[0x4000:], ['PC=32768', 'SP=65000'], ['iff=0'])
+        with open(z80, 'rb') as f:
+            write_rzx(rec, [(f.read(), [(2000, [])] * 14)])
+        text, js = survey(z80, [rec], os.path.join(t, 'whole_' + name), stop=3, log=lambda m: None, full=True, preview=False)
+        at = int(js['plain']['tail'].split('0x')[1][:4], 16)
+        span = next((x for x in text.splitlines() if 'untouched   0x9001' in x), '')
+        want = (at != 0x5B00 and 'over the whole recording (14 of 14 frames): never read before it is written' in js['plain']['tail'] and js['plain']['boot'].startswith('OK')
+                and 'NOT FREE after the frames analysed: USED at frame' in span and 'the code at 0x8106 reads 0xA040' in span and '0xA201-0xBFFF' in span
+                ) if late else at == 0x5B00 and 'free in all 14 frames of the recording' in span and 'the code at 0x800F reads 0x800F' in text
+        if not want or [x['state'] for x in js['tail_scan'][:1]] != ['used' if late else 'untouched']:
+            bad.append('the whole recording, %s: %s | %s' % (name, js['plain'], [x for x in text.splitlines() if 'untouched   ' in x]))
+        text, js = survey(z80, [rec], os.path.join(t, 'whole_%s_all' % name), log=lambda m: None, full=True, preview=False)       # all of it analysed: nothing to look for again
+        if 'tail_scan' in js or 'free_scan' in js:
+            bad.append('the whole recording analysed, and scanned again: %s' % js['plain'])
+        nex, kept = os.path.join(t, 'whole_%s.nex' % name), os.environ.get('NEXCLASH_ROM_PATHS_CACHE')
+        from . import z80tonex as zt
+        zt.convert(z80, nex, 0x5B00, quiet=True)                        # rom_paths on a quick run: the tail is looked for to the recording's end
+        os.environ['NEXCLASH_ROM_PATHS_CACHE'] = os.path.join(t, 'cache')
+        try:
+            for again in (0, 1):
+                _, lines, faults, _ = nextboot.rom_paths([nex], [rec], stop=3, z80=z80)[nex]
+                said = ' '.join(lines)
+                if late != bool(faults) or ('uses the start-up tail\'s bytes later in the recording' if late else 'never used before written, looked at over 14 of 14 frames') not in said:
+                    bad.append('rom_paths, a quick run, %s: %s %s' % (name, faults, said))
+        finally:
+            if kept is None:
+                del os.environ['NEXCLASH_ROM_PATHS_CACHE']
+            else:
+                os.environ['NEXCLASH_ROM_PATHS_CACHE'] = kept
+    # a place that never holds: said, no endless search
+    class No:
+        """scan() that finds every tail used."""
+        def __init__(self):
+            self.n = 0
+
+        def __call__(self, r, bs, **k):
+            self.n += 1
+            bs[0].state, bs[0].frame = 'used', 7
+            return {'frames': 14, 'of': 14, 'desync': None}
+    no, an = No(), {'rd': bytearray(0x10000), 'rbw': None}
+    words, where, rows = tail_over_recording(['r'], False, [0] * 0x10000, an, lambda: (None, 0x6000, bytes(54)), lambda: 'tail at 0x6000', scan=no)
+    if no.n != TAIL_TRIES or 'WARNING' not in words or not all(an['rd'][0x6000:0x7FFF]) or an['rd'][0x5FFF] or not an['rbw'][0x6000]:
+        bad.append('a tail with no place: %d tries, %s' % (no.n, words))
     return bad
 
 
@@ -747,6 +911,23 @@ def selfcheck_batch(t):
         if word not in unknown_lead({'pixel_bytes': per * 3, 'calls': 3}):
             bad.append('unknown_lead %d: %s' % (per, unknown_lead({'pixel_bytes': per * 3, 'calls': 3})))
 
+    # a recording whose second snapshot is a new start (a tape loaded in between) is said, not surveyed as its short intro;
+    # one whose second snapshot is an autosave gives no warning
+    from . import rzx as RZ
+    starts = []
+    for k, seed in enumerate((3, 200)):
+        ram = [(a * seed + (a >> 7)) & 0xFF for a in range(0xC000)]
+        ram[0x4000:0x4002] = [0x18, 0xFE]
+        write_snapshot(os.path.join(t, 'start%d.z80' % k), ram, ['pc=32768', 'sp=65000'], ['iff=0'])
+        starts.append(open(os.path.join(t, 'start%d.z80' % k), 'rb').read())
+    for second, want in ((1, True), (0, False)):
+        rec = os.path.join(t, 'parts%d.rzx' % second)
+        RZ.write_rzx(rec, [(starts[0], [(100, [])] * 30), (starts[second], [(100, [])] * 400)], creator='Fuse')
+        text, js = survey(os.path.join(t, 'start0.z80'), [rec], os.path.join(t, 'parts%d' % second), log=lambda m: None, full=True, plain=False, preview=False)
+        said = 'new starts, not autosaves: parts of 30, 400 frames' in text, 'recording_parts' in js
+        if said != (want, want):
+            bad.append('a recording of several parts: warned %r, wanted %r' % (said, want))
+
     def snap(fn, pc, sp, state, poke=()):
         ram = [0] * 0xC000
         for a, v in poke:
@@ -802,6 +983,26 @@ def selfcheck_a1():
     if (t.pix[0x9000], t.pix['top'], t.stack, t.borrow) != (2, 1, [], None) or ((0x9000,), 0x9004) not in t.ram[0x7000 >> 6]:
         bad.append('SP as a data pointer: stores %r, stack %r, borrow %r, RAM writers %r' % (dict(t.pix), t.stack, t.borrow,
                                                                                             dict(t.ram[0x7000 >> 6])))
+    # a CALL whose routine POPs its return address and jumps back, 5,000 times: the pile and the chain kept with a write stay
+    # short; 40 real nested CALLs (under both limits) are kept whole and unwind one by one
+    t, step = machine({0x8000: [0xCD, 0x00, 0x90], 0x9000: [0xE1], 0x9001: [0xC3, 0x00, 0x80]})
+    for k in range(5000):
+        for pc, sp, w in ((0x8000, 0x6000, ()), (0x9000, 0x5FFE, ()), (0x9001, 0x6000, (0x7000,))):
+            step(pc, sp, w)
+    chains = [k[0] for c in t.ram.values() for k in c]
+    if len(t.stack) > 2000 or max(map(len, chains)) > 200 or len(chains) > 200 or t.calls[0x9000][0x8000] != 5000:
+        bad.append('dropped return addresses: %d frames, %d chains, the longest %d' % (len(t.stack), len(chains), max(map(len, chains))))
+    t, step = machine({**{0x8000 + 16 * k: [0xCD, (16 * k + 16) & 0xFF, 0x80 + (16 * k + 16 >> 8)] for k in range(40)}, 0x8280: [0x00, 0xC9]})
+    for k in range(40):
+        step(0x8000 + 16 * k, 0x6000 - 2 * k)
+    step(0x8280, 0x6000 - 80, (0x7000,))
+    whole = tuple(0x8010 + 16 * k for k in range(40))
+    if t.chain != whole or list(t.ram[0x7000 >> 6]) != [(whole, 0x8280)]:
+        bad.append('40 nested CALLs: a chain of %d' % len(t.chain))
+    for k in reversed(range(40)):
+        step(0x8003 + 16 * k, 0x6000 - 2 * k)
+    if t.stack or t.chain != ('top',):
+        bad.append('40 nested CALLs did not unwind: %r' % t.stack)
     # the same at top level: the LD SP site stands for the routine; SP back near the stack ends it
     t, step = machine({0x8100: [0x31, 0x00, 0xC0], 0x8103: [0xE5], 0x8104: [0xF9], 0x8105: [0x00]})
     for pc, sp, w in ((0x8100, 0x6000, ()), (0x8103, 0xC000, (0x4000,)), (0x8104, 0xBFFE, (0x4001,)), (0x8105, 0x6000, (0x4002,))):
@@ -1095,7 +1296,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     js['mode'] = 'full'
 
     # recordings
-    rz, rec_frames = [], []
+    rz, rec_frames, idled = [], [], 0
     if rzx:
         from skoolkit.rzxplay import parse_rzx
         from . import rzx as RZ
@@ -1121,7 +1322,18 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             say('- %s: %s' % (os.path.basename(r), 'autosave snapshots: %d, stripped -> %s' % (auto, os.path.basename(r2))
                               if auto else 'no autosave snapshots' + (
                                   ' (%d recorder episodes, each from its own snapshot)' % nsnap if nsnap > 1 else '')))
+            pieces = recproof.parts(r) if auto else []
+            if len(pieces) > 1:                            # a tape loaded in between: the stripped replay loses sync there
+                msg = ('%s: WARNING: %d of its snapshots are new starts, not autosaves: parts of %s frames. Only the first, %d frames, can be '
+                       'analysed here (it may be an intro). The runner uses the longest part that holds the game; by hand: '
+                       'python -c "from nexclash import recproof; recproof.part(IN, OUT, SEGMENT)", SEGMENT one of %s (0 = the first)' % (
+                           os.path.basename(r), len(pieces) - 1, ', '.join(str(n) for _, _, n in pieces), pieces[0][2],
+                           ', '.join(str(k) for k, _, _ in pieces)))
+                log('survey: ' + msg)
+                say('  - ' + msg)
+                js.setdefault('recording_parts', []).append([os.path.basename(r)] + [n for _, _, n in pieces])
             idle = _idle_frames(blocks, stop)
+            idled += idle
             if idle:
                 say('  - %d of the first %s recording frames hold no emulated time (the emulator was paused or lagging): '
                     'the replay skips them, so "frames analysed" reads %d lower than --stop and is not a cut-short replay.'
@@ -1143,6 +1355,11 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
             keys=keys, stop=stop)
     mt.finish()
     js['frames'] = n
+    lost = total - n - idled
+    if rz and lost > max(100, total // 10):                # said, or an intro passes for the game
+        msg = 'WARNING: only %d of the %d recording frames asked for were analysed: the replay ended early (see the desync line)' % (n, total)
+        log('survey: ' + msg)
+        say('- ' + msg)
     if rz:                         # the window the survey saw against the whole recording (claims that "every routine ran" say it)
         js['recording_frames'] = sum(rec_frames)
         js['window_frames'] = min(stop or sum(rec_frames), sum(rec_frames))      # frames analysed: less by idle frames
@@ -1161,12 +1378,22 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
         cap['c'] = orig(*a, **k)
         return cap['c']
     zt.convert = conv
+    cut = bool(rz) and plain and sum(rec_frames) - idled > n + 1       # the rest of the recording may use what these frames left alone
     try:
         where = B.plain(z80, plain_nex, an, log=lambda *x: None) if plain else 'skipped (--no-plain)'
+        if cut and an is not None and 'c' in cap:
+            log('survey: the start-up tail over the whole recording ...')
+            more, again, js['tail_scan'] = tail_over_recording(rz, is128, s.memory, an, lambda: cap['c'],
+                                                               lambda: B.plain(z80, plain_nex, an, log=lambda *x: None), log)
+            where = (again or where) + more
     except ValueError as e:
         where = 'FAILED: %s%s' % (e, tail_hint(e, is128))
     finally:
         zt.convert = orig
+    free_words = {}
+    if cut:
+        log('survey: the free memory it lists over the whole recording ...')
+        free_words, js['free_scan'] = spans_over_recording(rz, sc, is128, log)
     boot = 'not run'
     if not plain:
         boot = 'not run (--no-plain)'
@@ -1193,7 +1420,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     js['clash'] =dict(ct.numbers(), word=surveyclash.word(ct.numbers()))
     js['measured'] = surveypred.counts(mt, it, n, len(rz), rz and all(f <= (stop or frames or f) for f in rec_frames))
     js['predicates'] = surveypred.measure(js['measured'])
-    mem_txt = memscan.report(sc, n, rz or None, keys, None, None, is128, None)[0]
+    mem_txt = memscan.report(sc, n, rz or None, keys, None, None, is128, None, more=free_words)[0]
     mem_notes = memory_notes(sc, n, stop, bool(rz), js)     # now: the static searches below read all memory through sc
     scr_txt = memscan.report(sc, n, rz or None, keys, [screen], None, is128, watch)[0]
     isr_txt = isrinfo.report(it, n, z80, rz or None, keys)[0]

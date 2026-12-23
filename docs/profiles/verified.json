@@ -925,6 +925,58 @@
     }
    ]
   },
+  "8cc5339d70a3f1ff6daec4810a46ac98": {
+   "game": "Batman: The Caped Crusader, A Fete Worse than Death (128K)",
+   "doc": "batman_the_caped_crusader.md",
+   "nex": {
+    "plain": "a402a72e1df3828714a1e33c48c2ed65",
+    "sprites": "ee4106a7bb194d9372526f2ee1a9cd2b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "batman_the_caped_crusader",
+     "game": "Batman: The Caped Crusader, A Fete Worse than Death (128K)",
+     "doc": "batman_the_caped_crusader.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a402a72e1df3828714a1e33c48c2ed65",
+      "sprites": "ee4106a7bb194d9372526f2ee1a9cd2b"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "0226a0dddaa5193ec670dea18ef6d1a1": {
+   "game": "Batman: The Movie (128K)",
+   "doc": "batman_the_movie.md",
+   "nex": {
+    "plain": "553ebfd19d575ba5b79e63dbe0640c14",
+    "sprites": "00f5f9ddd222aa094d4e2409199ae04f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "batman_the_movie",
+     "game": "Batman: The Movie (128K)",
+     "doc": "batman_the_movie.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "553ebfd19d575ba5b79e63dbe0640c14",
+      "sprites": "00f5f9ddd222aa094d4e2409199ae04f"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "1c1af4775bc0114f7b94edb7de2d4070": {
    "game": "Beyond the Ice Palace (128K)",
    "doc": "beyond_the_ice_palace.md",
@@ -1930,6 +1982,34 @@
      },
      "grade": "human-played",
      "mark": "bronze"
+    }
+   ]
+  },
+  "0d1740a833bfc87c7b992c9ca4142f5c": {
+   "game": "City Connection (48K)",
+   "doc": "city_connection.md",
+   "nex": {
+    "plain": "bed32316e3c17624abdf068c5eb8d19b",
+    "sprites": "44f0ada6481331455ee90c24bdeaec0e",
+    "nooutline": "c4b56390e7cb5c5bf4dcc4a9d9d6e604"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "city_connection",
+     "game": "City Connection (48K)",
+     "doc": "city_connection.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "bed32316e3c17624abdf068c5eb8d19b",
+      "sprites": "44f0ada6481331455ee90c24bdeaec0e",
+      "nooutline": "c4b56390e7cb5c5bf4dcc4a9d9d6e604"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
@@ -3269,6 +3349,36 @@
     }
    ]
   },
+  "f8cb45c3c3eb74f38ab322272007e304": {
+   "game": "Fantastic Voyage (128K)",
+   "doc": "fantastic_voyage.md",
+   "nex": {
+    "plain": "7b0558f488627a2b4dd8a2bffc1d0d36",
+    "sprites": "457f60981d1721bb2828e4b0caa97e27",
+    "sprites_nooutline": "6d332e4edc7b0af57e934bbcb20d7540",
+    "sprites_player": "7719a819ecefc7c4ed853e6c9b0a4f85"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "fantastic_voyage",
+     "game": "Fantastic Voyage (128K)",
+     "doc": "fantastic_voyage.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "7b0558f488627a2b4dd8a2bffc1d0d36",
+      "sprites": "457f60981d1721bb2828e4b0caa97e27",
+      "sprites_nooutline": "6d332e4edc7b0af57e934bbcb20d7540",
+      "sprites_player": "7719a819ecefc7c4ed853e6c9b0a4f85"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "876f474b3441c08ed8ff25bd43d616a3": {
    "game": "Fantasy World Dizzy",
    "doc": "fantasy_world_dizzy.md",
@@ -3977,6 +4087,32 @@
    ],
    "edition_of": "gunrunner"
   },
+  "24eb18f42181174dc36d4d04b51df5d4": {
+   "game": "Gyroscope (128K)",
+   "doc": "gyroscope.md",
+   "nex": {
+    "plain": "8eeff0523bbdc3bd356358b300f92571",
+    "sprites": "b39b6a6ae55233e1437a0c3728fef934"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "gyroscope",
+     "game": "Gyroscope (128K)",
+     "doc": "gyroscope.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "8eeff0523bbdc3bd356358b300f92571",
+      "sprites": "b39b6a6ae55233e1437a0c3728fef934"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "2a562432b458a7fd413a1341c2d4f5ef": {
    "game": "H.E.R.O.",
    "doc": "h_e_r_o.md",
@@ -4281,8 +4417,8 @@
    "doc": "heartland.md",
    "nex": {
     "plain": "5e30ab7e60113fa550baaf3e07f20ff3",
-    "sprites": "ff4f04ca4a80a2c969f0321b3ccb7772",
-    "enhanced": "f1a746b241abd15b2355ccdf6cc12da4"
+    "sprites": "4f722d3d0f7d89190234c8b8601cc0b4",
+    "enhanced": "d7ebdf20843026b735a08fe14838531c"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -4296,8 +4432,8 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "5e30ab7e60113fa550baaf3e07f20ff3",
-      "sprites": "ff4f04ca4a80a2c969f0321b3ccb7772",
-      "enhanced": "f1a746b241abd15b2355ccdf6cc12da4"
+      "sprites": "4f722d3d0f7d89190234c8b8601cc0b4",
+      "enhanced": "d7ebdf20843026b735a08fe14838531c"
      },
      "grade": "none",
      "mark": "beta"
@@ -4366,6 +4502,36 @@
      },
      "grade": "human-played",
      "mark": "bronze"
+    }
+   ]
+  },
+  "89aa30f2824f9f5c54e75ac87c2d8d0d": {
+   "game": "Hudson Hawk (128K)",
+   "doc": "hudson_hawk.md",
+   "nex": {
+    "plain": "9107db88da2c86f69805e1fa4ecd95aa",
+    "sprites": "f1e025d4255a8f3281aaec25cebb9a40",
+    "sprites_nooutline": "8a21b09c4f14f8cff1ce081bc83cd6af",
+    "sprites_joystick": "b1093d448d3875ec70e1f83776144913"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "hudson_hawk",
+     "game": "Hudson Hawk (128K)",
+     "doc": "hudson_hawk.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9107db88da2c86f69805e1fa4ecd95aa",
+      "sprites": "f1e025d4255a8f3281aaec25cebb9a40",
+      "sprites_nooutline": "8a21b09c4f14f8cff1ce081bc83cd6af",
+      "sprites_joystick": "b1093d448d3875ec70e1f83776144913"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
@@ -4951,6 +5117,32 @@
     }
    ]
   },
+  "85e97d9f6f675c0304311098866cede4": {
+   "game": "La Corona Encantada (48K)",
+   "doc": "la_corona_encantada.md",
+   "nex": {
+    "plain": "540032a301962bec2c2e06479cde357e",
+    "sprites": "d2d80102fe5fb8bee8742a48c911fc0c"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "la_corona_encantada",
+     "game": "La Corona Encantada (48K)",
+     "doc": "la_corona_encantada.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "540032a301962bec2c2e06479cde357e",
+      "sprites": "d2d80102fe5fb8bee8742a48c911fc0c"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "58d729d27af5f8600bec88525e901930": {
    "game": "La Espada Sagrada",
    "doc": "la_espada_sagrada.md",
@@ -4971,6 +5163,32 @@
      "nex": {
       "plain": "26f7e8393307efc0784118bd081489f3",
       "sprites": "dd52fbef535cae2a15158132ddda2cc3"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "02c7dc2326bc66ff3400516b5fa35971": {
+   "game": "Laser Squad (128K)",
+   "doc": "laser_squad.md",
+   "nex": {
+    "plain": "2f89a74dcfd982c2e191e4f07614e7e7",
+    "sprites": "6a2b5231dbd7dff73184569e698c65d9"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "laser_squad",
+     "game": "Laser Squad (128K)",
+     "doc": "laser_squad.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2f89a74dcfd982c2e191e4f07614e7e7",
+      "sprites": "6a2b5231dbd7dff73184569e698c65d9"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -5131,7 +5349,7 @@
    "game": "Magicland Dizzy",
    "doc": "magicland_dizzy.md",
    "nex": {
-    "plain": "621307dd014f2f0d8b81f12d000f5998",
+    "plain": "36832579c31a8dc7bb77a0524e288c3a",
     "sprites": "f0e32785990472fb01a8370e3a187e78"
    },
    "proof": "differential",
@@ -5145,7 +5363,7 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "621307dd014f2f0d8b81f12d000f5998",
+      "plain": "36832579c31a8dc7bb77a0524e288c3a",
       "sprites": "f0e32785990472fb01a8370e3a187e78"
      },
      "grade": "machine-played",
@@ -6323,6 +6541,38 @@
     }
    ]
   },
+  "8f54703ce4a8adaad197f8f20f2548e2": {
+   "game": "Pang (128K)",
+   "doc": "pang.md",
+   "nex": {
+    "plain": "b49112ee89b32d52f396da3188d5d5ab",
+    "sprites": "0ac348b7db5c78e38bcac57700bfddf6",
+    "sprites_nooutline": "b77a44c3121d154a2b12629df911b223",
+    "sprites_yellow": "cb659461af55466a77122427b6b0b289",
+    "sprites_magenta": "c04f4a0dcb290f7aa8b124e9ee2a46ac"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "pang",
+     "game": "Pang (128K)",
+     "doc": "pang.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b49112ee89b32d52f396da3188d5d5ab",
+      "sprites": "0ac348b7db5c78e38bcac57700bfddf6",
+      "sprites_nooutline": "b77a44c3121d154a2b12629df911b223",
+      "sprites_yellow": "cb659461af55466a77122427b6b0b289",
+      "sprites_magenta": "c04f4a0dcb290f7aa8b124e9ee2a46ac"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "75b969b9da612b72c7780e11a862dbdd": {
    "game": "Pentagram",
    "doc": "pentagram.md",
@@ -6527,6 +6777,38 @@
    ],
    "edition_of": "phantis"
   },
+  "ee60fc5434ac6c07efa815152f69ae0a": {
+   "game": "Pippo (48K)",
+   "doc": "pippo.md",
+   "nex": {
+    "plain": "6ee5e513d7dc48fd33cfdc353f3ad8d9",
+    "sprites": "448979fb68a61c6aafbee9be79f1d751",
+    "sprites_nooutline": "7f7a0f7b79f4b549b670605d6e0dd572",
+    "sprites_original": "8e53d840478329e695c0410fad6d0982",
+    "sprites_steps": "c8705f83fe10d0a29bdf6c1922b2c7b8"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "pippo",
+     "game": "Pippo (48K)",
+     "doc": "pippo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "6ee5e513d7dc48fd33cfdc353f3ad8d9",
+      "sprites": "448979fb68a61c6aafbee9be79f1d751",
+      "sprites_nooutline": "7f7a0f7b79f4b549b670605d6e0dd572",
+      "sprites_original": "8e53d840478329e695c0410fad6d0982",
+      "sprites_steps": "c8705f83fe10d0a29bdf6c1922b2c7b8"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "12b2b90720c396c1aa5dbe768a880ed5": {
    "game": "Platoon",
    "doc": "platoon.md",
@@ -6592,6 +6874,38 @@
     }
    ],
    "edition_of": "platoon"
+  },
+  "4591ddcb067f5e7c23693dc1c502ecfb": {
+   "game": "Pogo (48K)",
+   "doc": "pogo.md",
+   "nex": {
+    "plain": "b4e07dae7fae259bf8a6a1675a164492",
+    "sprites": "afff33de23803e5adb72e80172330d20",
+    "nooutline": "a5cdacf26508c67dbd6b89359129c825",
+    "solid": "f3fbc866810a0a938210faf58997b325",
+    "solidmagenta": "31474dde69df55e91d8164116e5fa075"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "pogo",
+     "game": "Pogo (48K)",
+     "doc": "pogo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b4e07dae7fae259bf8a6a1675a164492",
+      "sprites": "afff33de23803e5adb72e80172330d20",
+      "nooutline": "a5cdacf26508c67dbd6b89359129c825",
+      "solid": "f3fbc866810a0a938210faf58997b325",
+      "solidmagenta": "31474dde69df55e91d8164116e5fa075"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
   },
   "ecf020548a34856a5a627885a73e8cbd": {
    "game": "Preliminary Monty (128K)",
@@ -7975,6 +8289,34 @@
     }
    ]
   },
+  "ae2cf2759996facce78239347b044951": {
+   "game": "Strike Force Cobra (48K)",
+   "doc": "strike_force_cobra.md",
+   "nex": {
+    "plain": "ca62d91c9b9a85dea78bd716a1260acd",
+    "sprites": "f264a7256f4f0966711718c6c0a67760",
+    "nooutline": "f70eb566796951bb1238bea128b7c8d1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "strike_force_cobra",
+     "game": "Strike Force Cobra (48K)",
+     "doc": "strike_force_cobra.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ca62d91c9b9a85dea78bd716a1260acd",
+      "sprites": "f264a7256f4f0966711718c6c0a67760",
+      "nooutline": "f70eb566796951bb1238bea128b7c8d1"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "4043b03c0cd83a6efc95f597393f4873": {
    "game": "Super Tank Simulator",
    "doc": "super_tank_simulator.md",
@@ -8080,6 +8422,64 @@
      "env": {
       "NEXCLASH_REWORK": "target_renegade_v12"
      }
+    }
+   ]
+  },
+  "4f8a2f026db9aed1c192bc5eff1a9531": {
+   "game": "Terra Cresta (128K)",
+   "doc": "terra_cresta.md",
+   "nex": {
+    "plain": "b8bc2dbae98346941f673fbc4c1002ef",
+    "sprites": "32f9e3debf3266110ce4562c0d83555c"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "terra_cresta",
+     "game": "Terra Cresta (128K)",
+     "doc": "terra_cresta.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b8bc2dbae98346941f673fbc4c1002ef",
+      "sprites": "32f9e3debf3266110ce4562c0d83555c"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "24df469c9de54d9e0d8c9a7f0a4be062": {
+   "game": "Terramex (128K)",
+   "doc": "terramex.md",
+   "nex": {
+    "plain": "5fba98100e65329a9a26a2a9abf3b231",
+    "sprites": "cf48d84d1dd6056c5bacd79ca8f9df54",
+    "nooutline": "828a8604268ea2c69c320d36283b72aa",
+    "clean": "98adebfbd2410f09d635eeb593fe1392",
+    "clean_nooutline": "b0a9d0a2076686db8c2edfdda8aa1e21"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "terramex",
+     "game": "Terramex (128K)",
+     "doc": "terramex.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5fba98100e65329a9a26a2a9abf3b231",
+      "sprites": "cf48d84d1dd6056c5bacd79ca8f9df54",
+      "nooutline": "828a8604268ea2c69c320d36283b72aa",
+      "clean": "98adebfbd2410f09d635eeb593fe1392",
+      "clean_nooutline": "b0a9d0a2076686db8c2edfdda8aa1e21"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
@@ -8227,6 +8627,38 @@
     }
    ]
   },
+  "54335a1e131a4b2d4e7b391b8b9420a3": {
+   "game": "Thrust (48K)",
+   "doc": "thrust.md",
+   "nex": {
+    "plain": "23eaf62a1e211ffed84dd0ed1d811ca3",
+    "sprites": "3c1007b713bdfdfc50eb84d448ea5404",
+    "sprites_nooutline": "521fafb51fdc36e0ec043404ead61685",
+    "sprites_original": "8ff68e0bb2cdd63a4dd8e8343f1db25c",
+    "sprites_joystick": "6923d855b54e96d1e38c0c0e446d9a7e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "thrust",
+     "game": "Thrust (48K)",
+     "doc": "thrust.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "23eaf62a1e211ffed84dd0ed1d811ca3",
+      "sprites": "3c1007b713bdfdfc50eb84d448ea5404",
+      "sprites_nooutline": "521fafb51fdc36e0ec043404ead61685",
+      "sprites_original": "8ff68e0bb2cdd63a4dd8e8343f1db25c",
+      "sprites_joystick": "6923d855b54e96d1e38c0c0e446d9a7e"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "0252b9ae70c3612075065c446722fcc5": {
    "game": "Thunderbirds",
    "doc": "thunderbirds.md",
@@ -8247,6 +8679,38 @@
      "nex": {
       "plain": "f934a10ef89865f0764e13a4eaba07ec",
       "sprites": "e20dcd9755589548125bbce665a16e00"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "a8252a8fda222fbde023ec3ea07b2396": {
+   "game": "Tir Na Nog (48K)",
+   "doc": "tir_na_nog.md",
+   "nex": {
+    "plain": "b447e7e23026d668a800d3d1decb6857",
+    "sprites": "269c8c7b5bffc76149bb1bd37ac978bb",
+    "nooutline": "d402b2fa5800c185c3c37b2c1b751f8e",
+    "seethrough": "a4ea28a43cb643c911dddb92726b3f77",
+    "joystick": "3565b7bfdf46a3cd10eaeffc36056b5b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "tir_na_nog",
+     "game": "Tir Na Nog (48K)",
+     "doc": "tir_na_nog.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b447e7e23026d668a800d3d1decb6857",
+      "sprites": "269c8c7b5bffc76149bb1bd37ac978bb",
+      "nooutline": "d402b2fa5800c185c3c37b2c1b751f8e",
+      "seethrough": "a4ea28a43cb643c911dddb92726b3f77",
+      "joystick": "3565b7bfdf46a3cd10eaeffc36056b5b"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -8958,6 +9422,36 @@
     }
    ],
    "edition_of": "yie_ar_kung_fu"
+  },
+  "57e45ce79cfe07152c98c9a62a91cb72": {
+   "game": "Zombie Calavera Prologue (48K)",
+   "doc": "zombie_calavera_prologue.md",
+   "nex": {
+    "plain": "b3f690869c25c92c6f46be62771a0326",
+    "sprites": "30852201c33958cb7fda0be6f09c55ea",
+    "coloured": "a371bfebfe4dcffa3e2e4c08426f9f91",
+    "coloured_noedges": "adfb0cde568de918dcf9053c57cef5cc"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "zombie_calavera_prologue",
+     "game": "Zombie Calavera Prologue (48K)",
+     "doc": "zombie_calavera_prologue.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b3f690869c25c92c6f46be62771a0326",
+      "sprites": "30852201c33958cb7fda0be6f09c55ea",
+      "coloured": "a371bfebfe4dcffa3e2e4c08426f9f91",
+      "coloured_noedges": "adfb0cde568de918dcf9053c57cef5cc"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
   },
   "de929eb17798c9bbcd5987e24b39dc3b": {
    "game": "Zynaps (48K)",

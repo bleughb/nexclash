@@ -509,7 +509,7 @@
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/machine.py": "cf24ab6bc28431b9",
    "nexclash/nether_earth.py": "e1e386a23760be98",
-   "nexclash/nextboot.py": "4c17bd10771e461f",
+   "nexclash/nextboot.py": "be78bb05e5c4a738",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "588ee4eaf2420ac8",
@@ -527,10 +527,10 @@
    "skoolkit": "10.2",
    "recipe": "2e6be3a0f9ef2028",
    "proof": "61b0d9f3ec82a890",
-   "rom": "sinclair",
+   "rom": "8c34d957fb2cbbd0",
    "dispatch": "5aaec20487bcbc11"
   },
-  "date": "2026-12-22",
+  "date": "2026-12-23",
   "accepted": "nether_earth",
   "via": "registered"
  },

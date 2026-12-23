@@ -1,0 +1,229 @@
+{
+ "name": "terramex",
+ "game": "Terramex (128K)",
+ "doc": "terramex.md",
+ "engine": "terramex",
+ "reference": "terramex",
+ "inputs": {
+  "snapshot": {
+   "name": "terramex.z80",
+   "md5": "24df469c9de54d9e0d8c9a7f0a4be062",
+   "path": "terramex/terramex.z80",
+   "note": "the recording's own start snapshot, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "terramex.rzx",
+    "md5": "bd55b8260e1b1aad8c1cc796cde9b421",
+    "path": "terramex/terramex.rzx",
+    "role": "verify: menu and play through the desert, cave and town rooms to the end of the game"
+   }
+  ]
+ },
+ "modules": [
+  "terramex"
+ ],
+ "own_modules": [
+  "terramex"
+ ],
+ "data": [
+  "asm/terramex_hooks.asm",
+  "docs/profiles/terramex.json",
+  "docs/sites/terramex.json",
+  "asm/terramex_clean_hooks.asm",
+  "docs/profiles/terramex_clean_scenery.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/clean_scenery.asm",
+  "asm/lib/clean_scenery_setup.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "terramex.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 4,
+  "note": "auto: the replay with registers (R included) and RAM at every figure pass and hide; the ULA screen plus the sprite layer against the original's screen in the play area, pixel by pixel; figure colours against the colour table"
+ },
+ "outputs": {
+  "plain": {
+   "file": "terramex.nex",
+   "md5": "5fba98100e65329a9a26a2a9abf3b231"
+  },
+  "sprites": {
+   "file": "terramex_sprites.nex",
+   "md5": "cf48d84d1dd6056c5bacd79ca8f9df54"
+  },
+  "nooutline": {
+   "file": "terramex_nooutline.nex",
+   "md5": "828a8604268ea2c69c320d36283b72aa"
+  },
+  "clean": {
+   "file": "terramex_clean.nex",
+   "md5": "98adebfbd2410f09d635eeb593fe1392"
+  },
+  "clean_nooutline": {
+   "file": "terramex_clean_nooutline.nex",
+   "md5": "b0a9d0a2076686db8c2edfdda8aa1e21"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Terramex (128K)",
+  "engine_col": "terramex (terramex.md)",
+  "build": "terramex_sprites.nex (the figures and items as sprites in one fixed colour each, 1-pixel outline)",
+  "software": "Verified against the recording",
+  "hardware": "Beta 1 failed the owner's look (2026-12-22: changing colours); beta 2 and 3 not tested on a board.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:terramex"
+ ],
+ "techniques": [
+  {
+   "application": "terramex.figures",
+   "id": "patch.scratch-redirect",
+   "revision": 2,
+   "target": "the plotter stores become loads; a commit hook after the dirty-box copy shows the figures as sprites",
+   "phases": []
+  },
+  {
+   "application": "terramex.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook leaves R as the original would (the game reads R at 0x91FB)",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/terramex.md"
+   ],
+   "coverage": "the recording, every frame",
+   "result": "hooks at 28 MHz, about 1611 T a pass over the original; the game is CPU-paced (no HALT)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/terramex.md"
+   ],
+   "coverage": "the whole recording, back-buffer readers",
+   "result": "no game-logic reader of figure pixels; collisions use the tile map"
+  },
+  "decision": "sprites over the copied screen",
+  "next_experiment": "hardware: the figures show, room changes hide them"
+ },
+ "results": [
+  {
+   "application": "terramex.figures",
+   "check": "the composite screen (ULA plus sprites) against the original's at every figure pass; registers and memory at every hook",
+   "scope": "the recording",
+   "evidence": "games/terramex.md#b1-build-hooks-and-a-booting-build",
+   "status": "pass",
+   "build": "cf48d84d"
+  }
+ ],
+ "built_from": {
+  "sources": "96b25e009bec1269",
+  "outputs": {
+   "sprites": "cf48d84d1dd6056c5bacd79ca8f9df54",
+   "nooutline": "828a8604268ea2c69c320d36283b72aa",
+   "clean": "98adebfbd2410f09d635eeb593fe1392",
+   "clean_nooutline": "b0a9d0a2076686db8c2edfdda8aa1e21"
+  }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "cf48d84d1dd6056c5bacd79ca8f9df54",
+   "date": "2026-12-23",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 507 (build frame 510): 1 open pixel(s) at (151, 94))",
+    "player-colour": "4 of 4 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "c": "holes in 1 figure(s) the original never shows in the same place and pose (frame 507 (build frame 510): 1 open pixel(s) at (151, 94))",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 227, (103, 95): look there)",
+    "h": "no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 0.9933,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "4c009095d6b5705ce210e7823a7d0da6",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-22",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "2c05de3d52f46579f4508cd1940c98f0",
+    "note": "rebuilt under the same version number",
+    "mark": "beta",
+    "earned": "2026-12-22",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    },
+    "builds": {
+     "nooutline": "1b100b210a64cbbd464e69e7dda81eee"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "cf48d84d1dd6056c5bacd79ca8f9df54",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "nooutline": "828a8604268ea2c69c320d36283b72aa",
+     "clean": "98adebfbd2410f09d635eeb593fe1392",
+     "clean_nooutline": "b0a9d0a2076686db8c2edfdda8aa1e21"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
