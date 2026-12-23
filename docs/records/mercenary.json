@@ -151,7 +151,7 @@
     "pace-min-096",
     "paint-required"
    ],
-   "build": "6042c1bd09d091d7778aaa2f0f7d42d1",
+   "build": "3b9567f43a03c2337dc6c68e5a4d8734",
    "date": "2026-12-23",
    "na": {
     "sprites-solid-depth": "a route with no sprites",
@@ -164,7 +164,7 @@
     "taste-calls-as-options": "a route with no sprites"
    },
    "look_open": {},
-   "pace": 0.9873,
+   "pace": 0.9875,
    "b2": "2026-12-23"
   },
   "history": [
@@ -175,6 +175,21 @@
     "note": "not recorded",
     "builds": {
      "speed": "9dacb26bb385615820c201ac73dc315f"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "3b9567f43a03c2337dc6c68e5a4d8734",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "speed": "197c90a5deffc6315fec1d42e739ffa0"
     },
     "mark": "beta",
     "earned": "2026-12-23",
