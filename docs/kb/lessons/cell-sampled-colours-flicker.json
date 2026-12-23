@@ -32,6 +32,12 @@
    "text": "The other face of it: an outline and fill in the paper of the cells at the last draw stayed when the cube under the figure changed colour, so on a real Next the cells seemed not to change; the build with no outline or fill played well.",
    "quote": "filled each figure's box and drew its outline in the paper colours of the cells at the last draw",
    "shown_on": "hardware"
+  },
+  {
+   "game": "games/hudson_hawk.md",
+   "text": "Hudson Hawk beta 1 read ink and paper from the hidden screen's cell at each figure's middle at every plot; the owner turned it down on a board. Now one fixed colour per image from a table, Hawk dark white; the verify fails a type whose colour changes.",
+   "quote": "sprite should stay 1 colour only",
+   "shown_on": "hardware"
   }
  ],
  "level": "observed",

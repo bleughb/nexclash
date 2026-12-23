@@ -38,7 +38,6 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 - Risk (A1): interrupts are mostly off (2215 of 15001 frames): pace is the game's own code time, so the hooks give back theirs (pace window); the printer buffer holds 2 bytes the game reads (0x5B1D), so the build needs keep_printer_buffer and a tail elsewhere.
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 - Speed revisit: 2026-12-23, pace 0.9942 (simulator; emulator 1.1329) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
-- Look of beta 2: agent-judged 2026-12-22, checklist a to h passed (the outline's holes in 2 figures, which figure is in front and the gaps of 5 of 6 figures not judged)
 - Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator; emulator 1.1329); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 - Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g); h not applicable (the game is set see-through); c not judged: the outline's shape: no figure shows it clearly (every figure is too thin); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 570, (124, 25): look there); 4 moments, pace 0.99 (simulator; emulator 1.1329); defer-to-owner (the owner may overturn it)
 
