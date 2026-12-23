@@ -11,6 +11,12 @@ assets and both tapes into specnext/reference/abadia_del_crimen; then `selftest.
 --stamp` (the verified stamp is 1.0's) and stage_close. evidence/2026-12-16-nxb-abadia: the round trip, the coverage
 check, the OverSpec cases, the release script.
 
+Record and rebuild differ (2026-12-23): on a Windows PC the 10 sprite builds get other MD5s than the record and the published 1.1.
+Only the front end's text pictures differ (pages 58-60, 68-73, 76; the title, story and controls pages): the same letters, words a
+pixel apart, because Pillow lays the text out with another engine there (no Raqm). Hooks, tables, sound and the .nxb are the
+same bytes. A release zip has no Noto Serif and no art, so `patch` stops with "the front end's font ... not installed" there: use
+the published patch. Fix with the next version: name Pillow's basic layout in `_ttf`, fall back when no font is found.
+
 ## Owner decisions
 - 2026-12-08: "both games are monochrome, we we need to turn the game into hardware sprites, build out the nxc/nxcr for
   both with the poke ... build out the translation for english from spanish. both should be in the menu"; "theres no
