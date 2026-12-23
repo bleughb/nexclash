@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`, `patch.preserve-r`
 
 ## Next session
-Stage: B1 built, B2 prepared. Inputs: rec_snapshot.z80 sha256 536fc3af0527, rec.rzx sha256 704e5a4b1803, 15322 frames. Files: asm/gyroscope_hooks.asm, nexclash/gyroscope.py, docs/sites/gyroscope.json. The published 48K dump of the game is the same code on a 48K machine; the engine takes the 128K state only.
+Stage: B2 passed 2026-12-24, beta 1. Next: a board test; B3 is optional. Inputs: rec_snapshot.z80 sha256 536fc3af0527, rec.rzx sha256 704e5a4b1803, 15322 frames. Files: asm/gyroscope_hooks.asm, nexclash/gyroscope.py, docs/sites/gyroscope.json. The published 48K dump of the game is the same code on a 48K machine; the engine takes the 128K state only.
 
 ## Snapshot and start (0b)
 128K; PC 50453 (0xC515); IM 1, DI, I = 0x00; up to 26 bytes below the interrupted SP; border 0. Plain: rec_snapshot.nex: tail at 0x5CC0 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (3 bytes the game reads there, first 0x5B66); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
@@ -82,6 +82,8 @@ Moving figures: yes. GATE: OK - every CALL site to the top plot routines in code
 - Effects in this game: the crash burst (frame 23) stays as the original.
 - Risk: the interrupt handler writes 7FFD and uses the ROM (slots 0-2, 6, 7), so the hook page is in slot 5; only e_show, behind the interrupt, runs at 28 MHz: the others run at the game's speed, because the game's sound is made inside the interrupt and would be pitched up. R is given back as the original has it (0xD2C8 takes two bits of it for a bump's direction).
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: holes in 1 figure(s) the original never shows in the same place and pose (frame 341 (build frame 340): 5 open pixel(s) at (139, 113)); d not judged: which figure is in front: no overlap at any moment tells it; h not judged: no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [local: this game's title picture at 0xDBB2, found by one machine-played game over] failed: A1 took 0xDBA4-0xE36D as free because the recording never touched it; it holds the packed title picture, read again after every game over. Cost: a new place for the hooks before the first build. Earlier sign: the bytes were not zero.
@@ -110,6 +112,7 @@ Moving figures: yes. GATE: OK - every CALL site to the top plot routines in code
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage 1 (design: blanked graphics, sprites shown after the HALT).
 - 2026-12-23 stage B1 (hook page at slot 5, eleven hooks at thirteen places; design corrected: free memory, hides, beam).
+- 2026-12-24 stage B2 passed (first counted check), beta.
 
 ## Look
 - Look moment 1: build b39b6a6a: same slope, clock and lives. The original is caught between rubbing out and drawing the gyroscope, so only its sparks show; in the frames before and after he stands where the build has him, dark white with black lines; the sparks are red in their own shape.
