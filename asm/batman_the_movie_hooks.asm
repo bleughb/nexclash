@@ -931,7 +931,7 @@ e_re:   ENTER
         pop bc
         dec b
         push af
-        call z,off
+        call z,sprites_off
         call plain
         pop af
         call z,wipe                             ; (the coming view has taken its cover away itself)
@@ -945,14 +945,14 @@ e_cl:   push af
         ENTER
         ld a,(V_ON)
         or a
-        call nz,off
+        call nz,sprites_off
         LEAVE K_CLR
         pop af
         xor a
         call SITE_ATTR_WRITER
         jp SITE_SCREEN_CLEAR + 4
 
-off:    xor a                                   ; no sprite on show, the list empty
+sprites_off:    xor a                                   ; no sprite on show, the list empty
         ld (V_NS),a
         inc a
         ld (V_DONE),a
