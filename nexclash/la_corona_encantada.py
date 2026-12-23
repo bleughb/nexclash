@@ -66,7 +66,8 @@ INTERIORS = tuple(a + k for a in tuple(SITES) + (PICTURE,) for k in (1, 2)) + tu
 CMP = hooklib.CMP_R             # R too: the game never reads it, but every hook gives it back
 INROOM = 0x81                   # not-address: the hooks' v_room: a room (bit 0 clear: none; bits 1, 2: a talking scene's)
 COINBIT = 0x10                  # not-address: v_late: the coin waits for the next pass
-SCENE_PACE = (0.96, 1.15)       # the owner's minimum; faster than 1.02 only in the simulator, which has no contended memory
+SCENE_PACE = (0.96, 1.25)       # the owner's minimum; the other end only catches a scene that runs away: without contended memory, as here,
+                                # one is 1.16, in the emulators, which have it, all are 0.99 to 1.05 (games/la_corona_encantada.md)
 RECORD_NAME = ENGINE
 
 # The sprite colours (RRRGGGBB), one fixed colour a figure type: change them here.
