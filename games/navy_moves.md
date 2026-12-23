@@ -108,7 +108,7 @@ Moving figures: yes: the commando on a boat, jumping frogmen, and underwater a d
 - Design asks: effects, see-through, outlines, colour differs, colour none
 - Clean scenery: possible: the buffer holds scenery only at every copy (0x6482, 96 lines, colours at 0x7082)
 - Look moment 1: build 66dd8e8a: same place; man thrown, dark white; explosion red over a cyan boat, no red square as in the original; waves and panel the same.
-- Look moment 2: build 66dd8e8a: same place; man dark white on a cyan boat, two of its waves in front as in the original; nothing left behind.
+- Look moment 2: build 66dd8e8a: same place; man dark white on a cyan boat, two waves in front; counter 2003, a moment before 2028 (both do that at a new life).
 - Look moment 3: build 66dd8e8a: same place; the man alone in the air in the same white; sea and waves the same.
 - Look moment 4: build 66dd8e8a: same place; boat and man as at moment 2 beside a high wave; no square round any figure.
 - Pace start: 20-24:4
