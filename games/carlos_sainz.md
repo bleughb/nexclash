@@ -89,10 +89,6 @@ Stage: B2 again: two builds that passed it are withdrawn (a76846e1 could hang af
 - A second emulator, single frames at low speed: 236 changes of picture, none half old and half new; in the original 24 of 72 changes are caught half copied.
 - Pause and leaving a stage, beside the original on a second emulator, every frame: the picture stands still in the pause, the drive goes on, and the last view stays until the game closes its blind over it.
 - Divergence check, 1,502 frames, 760 passes: every difference proved timing but 4 of 144. Each of these has the same cause, named by the check itself (an interrupt point where the original has interrupts off: 0xADBB, 0xAD04, 0xAD16, 0xAD7D, all inside the plotter 0xAC5E): the original draws an object between DI (0x9464) and EI (0x9468) and loses a frame's interrupt that falls there; the build takes it. What differs: R, and one more run of the sound handler (0xA8C0-0xA8C5, 0xA9A0-0xA9A3). The sound bytes are read only by the sound code (0xA8C6-0xAA41), so they cannot reach the game's state. R can: the game's next LD A,R (0x8C67, 0x8C76: which way a crash turns the car; 0x8E79, 0x8F56; the rivals' times in the menus) may draw another number, as it does in the original whenever an interrupt falls differently. Not proved: that such a number never matters.
-- Look moment 1: build af64e416: a straight road at 134: car, shadow, board, bushes and panel in the same places, no pixel differs from the original.
-- Look moment 2: build af64e416: the car turned across the road at 23, the REPSOL board behind it: no pixel differs.
-- Look moment 3: build af64e416: the car on the grass beside a tree and its black shadow, whole and in front as in the original: no pixel differs.
-- Look moment 4: build af64e416: the car up on the grass, its shadow beside it, the bird to the right: no pixel differs.
 - Not covered: a message box during a stage (0x8B69, 0x8DF6, 0x9495) is not in the recording, only in the made-up stops.
 
 ## Lessons
