@@ -1204,6 +1204,10 @@ def lines(res, horizon=None):
     if res.get('dead'):
         out.append('  registers a plotter that did not run would have left, passes at which they differ: %s. No divergence: the original, run on from there with the build\'s '
                    'values and with other ones, overwrites them before it reads them' % ', '.join('%s %d' % kv for kv in sorted(res['dead'].items())))
+    if any(r.figure for r in res.get('declared') or ()):
+        out.append('  COVERED: the build was compared in these %d passes only (frames %d-%d, these keys). The recording says who reads the buffers, not what else the build '
+                   'leaves different in rooms this run never reached: a byte outside the declared ranges is a fault in the first run that gets there' % (
+                       res['passes'], first, res['frames_o']))
     for a, (was, now, n, f) in sorted((res.get('switched') or {}).items()):
         out.append('  A HOOK SWITCHED OFF BY THIS CHECK: the re-sync at pass %d, frame %d put the original\'s address 0x%04X over the build\'s 0x%04X (hook code) at 0x%04X: '
                    'from there on the build ran without that hook. Name the bytes: `%s 0x%04X-0x%04X: written by <the code that fills them in>; read by '
@@ -1450,7 +1454,10 @@ def _hook(delay, rfix, clobber=False, stray=False, paint=False, long=0, borrow=F
     if left:
         h += [0x16, 0x55]                                         # LD D,0x55: the composer loads DE before it reads it
     if stray:
-        h += [0xF5, 0x3E, 0xAA, 0x32, 0x10, 0x93, 0xF1]           # a write over a game byte (0x9310)
+        if stray == 'late':                                       # from the game's 6th loop on: LD A,(0x9300) : CP 6 : JR C,$+7
+            h += [0xF5, 0x3A, 0x00, 0x93, 0xFE, 0x06, 0x38, 0x05, 0x3E, 0xAA, 0x32, 0x10, 0x93, 0xF1]
+        else:
+            h += [0xF5, 0x3E, 0xAA, 0x32, 0x10, 0x93, 0xF1]       # a write over a game byte (0x9310)
     if paint:
         h += [0xF5, 0x3E, 0x47, 0x32, 0x00, 0x58, 0xF1]           # an attribute the build paints (the game reads it)
     if pre:                                                       # over the PUSH AF before LD A,R; borrow 'call' only (no address in it)
@@ -1906,6 +1913,14 @@ def _selfcheck_figure():
             say(name + ': not said in the report', said)
         if ('registers a plotter that did not run would have left' in said) != ('left' in kw and want == 'PASS'):
             say(name + ': the registers left', said)
+    # a byte outside the declared ranges that differs only later on (zorro: the colour cells of its stores, in rooms far into the recording): a run that ends
+    # before says how far it looked, one that gets there is a fault
+    for frames, want in ((3, 'PASS'), (12, 'FAULT')):
+        om, cm, rm = _pair(compose='cell', stray='late')
+        res = check(om, cm, 0x8000, frames, declared('%s %s' % (FIGURE_KEY, good))[0], spare=rm)
+        said = '\n'.join(lines(res))
+        if res['verdict'] != want or 'COVERED: the build was compared in these %d passes only' % res['passes'] not in said or want == 'FAULT' and '0x9310' not in str(res['divergences']):
+            say('another byte, only later, %d frames' % frames, '%s, want %s: %s' % (res['verdict'], want, said[-600:]))
     # the registers alone: read, overwritten, never touched; the stack pointer and R never are dead
     om, cm, rm = _pair(compose='cell')
     rm.go(0x8003, 5)

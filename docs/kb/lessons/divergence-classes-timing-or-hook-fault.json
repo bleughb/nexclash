@@ -34,7 +34,7 @@
   },
   {
    "game": "notes",
-   "text": "2026-12-24: two builds that leave figures out of a composed buffer (4 KB; a box copied back from the screen with 13 stores) were side effects at nearly every pass. With `- Figure buffer:` lines, proven on the original over the whole recording, both pass. The proof found two lines too wide: a row count and a width lay among the pixels.",
+   "text": "2026-12-24: two builds that leave figures out of a composed buffer were side effects at nearly every pass; with `- Figure buffer:` lines proven on the original both pass. The proof refused two lines too wide: a row count and a width lay among the pixels.",
    "shown_on": "simulator"
   }
  ],

@@ -11,7 +11,7 @@
   },
   {
    "game": "notes",
-   "text": "2026-12-24: a gunman drawn in parts, black to the joints: the original showed another pose, 9 of its pixels lay inside the part, and the part's own black edge was called a second outline colour. The game's own picture is asked every time now, also mirrored and cut by the play area's edge; a false colour on a tenth of the edge is still found.",
+   "text": "2026-12-24: another pose of the original under a part of a figure, and the part's own black edge was called a second outline colour. The game's own picture is asked every time now, also mirrored and cut by the play area's edge.",
    "shown_on": "simulator"
   }
  ],

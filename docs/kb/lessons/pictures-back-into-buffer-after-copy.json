@@ -2,7 +2,7 @@
  "id": "lesson.pictures-back-into-buffer-after-copy",
  "kind": "method",
  "claim": "A back-buffer game given blank pictures keeps a bare buffer: draw the real pictures into it with the game's own routines right after the visible copy, so only the screen differs and every check of game memory stays strict.",
- "limit": "The copy must end before the next pass draws, and the second draw needs time (about 1,300 T a 24 x 24 picture, drawn at 28 MHz, in 3.5 MHz T). No time for it: leave the buffer bare and declare it with a `- Figure buffer:` line (docs/BULK.md); the divergence check then proves that nothing but the drawers and the copier uses it.",
+ "limit": "The copy must end before the next pass draws; the second draw takes about 1,300 T a 24 x 24 picture at 28 MHz. No time: leave the buffer bare and declare it with a `- Figure buffer:` line (docs/BULK.md).",
  "evidence": [
   {
    "game": "games/pippo.md",

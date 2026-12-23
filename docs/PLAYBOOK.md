@@ -53,8 +53,6 @@ preserve the handoff. - A session may cover one or more stages or hardware round
 `python -m nexclash.survey GAME.z80 --rzx R [--rzx R2]` (~1 min per 3,000 frames; over 20,000 frames: the first 15,000, all with `--whole-recording`; mass: `--no-plain --no-preview`) runs
 the snapshot check (0b), the plain conversion with its boot check (1; 48K only), engine identification (2) and one analysis pass (3: screen writers, callers, T per call,
 ISR, free memory), a preview pass; also under PyPy; writes `<game>_survey/`: survey.md (one page + lessons, ~3K tokens), survey.json, preview.png, the plain .nex.
-After a part of a recording the start-up tail and every free span it lists are looked for in all of the rest (`nexclash/wholescan.py`, about 10,000 frames a second): a tail that is used gets another place, a span
-says free or NOT FREE. By hand: `python -m nexclash.wholescan REC.rzx 0xA-0xB [bankN:0xA-0xB]`; run it for every place a hook keeps something. rom_paths does it for the tail on a `--quick` run.
 A KNOWN engine: recognition-only report; use `auto`, no stage 1-2.
 `survey --full` analyses a known game; recognition is not verification. Read survey.md first; single commands below
 only for what it leaves open. Its routine attribution is a shadow call stack (BRIEFING C4): a game
