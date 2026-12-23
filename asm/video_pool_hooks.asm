@@ -36,15 +36,15 @@ K_PAN     EQU 94                                 ; not-address: refresh count: a
 K_PANL    EQU 95                                 ; not-address: refresh count
 K_PANM    EQU 92                                 ; not-address: refresh count
 K_PANG    EQU 92                                 ; not-address: refresh count
-K_PEND    EQU 96                                 ; not-address: refresh count
+K_PEND    EQU 95                                 ; not-address: refresh count
 W_DRAW    EQU 224                               ; not-address: rounds of a waiting loop: a draw takes the original's time
 W_CROSS   EQU 230                               ; not-address: ... the cross
-K_DONE    EQU 109                                 ; not-address: refresh count
+K_DONE    EQU 108                                 ; not-address: refresh count
 K_XDRAW   EQU 100                                 ; not-address: refresh count
 K_XLIFT   EQU 101                                 ; not-address: refresh count
-K_XEND    EQU 106                                 ; not-address: refresh count
-K_ROW     EQU 89                                 ; not-address: refresh count
-K_WIPE    EQU 88                                 ; not-address: refresh count
+K_XEND    EQU 105                                 ; not-address: refresh count
+K_ROW     EQU 88                                 ; not-address: refresh count
+K_WIPE    EQU 85                                 ; not-address: refresh count
 K_CLR     EQU 89                                 ; not-address: refresh count
 K_LATE    EQU 125                                 ; not-address: refresh count
 K_INT     EQU 114                                 ; not-address: refresh count
@@ -80,6 +80,7 @@ K_INT     EQU 114                                 ; not-address: refresh count
         ld (V_R0),a
         ld (V_WAIT),a
         ld (V_IFF),a
+        ld (V_NUM),a
         ld (V_BALL),a
         ld a,reg
         ENDM

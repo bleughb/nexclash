@@ -8904,7 +8904,7 @@
    "doc": "video_pool.md",
    "nex": {
     "plain": "9610ac66f52d2058040c2b42887f2300",
-    "sprites": "8d39e1f337cced1958f67c852f1583d7"
+    "sprites": "913714c0eb85a552af9a8ecb1649bbb1"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -8918,7 +8918,7 @@
      "proof": "differential",
      "nex": {
       "plain": "9610ac66f52d2058040c2b42887f2300",
-      "sprites": "8d39e1f337cced1958f67c852f1583d7"
+      "sprites": "913714c0eb85a552af9a8ecb1649bbb1"
      },
      "grade": "human-played",
      "mark": "beta"
