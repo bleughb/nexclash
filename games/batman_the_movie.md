@@ -8,7 +8,7 @@ Stage: B2 (the counted check waits for the look fixes in the toolkit). Inputs: b
 ## Snapshot and start (0b)
 128K; recording start PC 0x5F9F, IM 2, DI, I = 0xEE, SP 0xEFEA, border 0, 7FFD = 0x00 (ROM 0, bank 0). The file to process is a menu-time snapshot. Plain: batman_the_movie.nex, tail 0x6271 (128 bytes untouched over the replay); 0x5B00-0x5BFF kept (112 bytes read there); boot not simulated (128K).
 - Keys (tested in the simulator and OverSpec): ENTER (title), 1 (keyboard), then ENTER once the level card stands whole (frame 250; at 140 an emulator with 128K timing misses it).
-- In play (tested): K and L change the player's X word 0xD899, A changes the player's part frames, SPACE adds sprite draws (fire). Up/jump key not identified.
+- In play (tested; the recording's start state has O, P, Q, A, SPACE defined, the file to process K, L, A, SPACE): K and L change the player's X word 0xD899, A changes the player's part frames, SPACE adds sprite draws (fire). Up/jump key not identified.
 - Start-state warnings (survey): ROM 0 (128K editor) selected: the Next has no ROM 0 image for the patched build (alt ROM image 0 is not filled) - run to a point where the game selects ROM 1. Handled by: the build fills alt ROM image 0; the game reads no ROM byte over the whole recording.
 - Recording proof: 139/163 chunks of Batman - The Movie (1989)(Ocean)(128K).z80 in the recording's start RAM (85%; needs 64): proved, the recording holds the file to process
 - Snapshot code: keep. The 131 bytes that differ from the file to process are the game's own run-time state in a recording that starts in mid play (self-modified operands: saved SP, LD HL/A operands, JP and CALL targets; object records at 0xCB1B up, blank in the menu-time dump), no trainer or POKE: nothing to restore.
@@ -84,7 +84,7 @@ Moving figures: yes (Batman, gunmen, level 2 cars and Batmobile in preview.png).
 - Smooth redesign: hard: the view is built whole every pass from a tile map, 4 pixels a step sideways, 3 frames a pass; the builder doubles as the noise generator
 - Scroll: 0xDBA8 (level 5 0xE0A5) builds 27 x 16 cells from 16 x 16 pre-shifted tiles, position words 0xD899 / 0xD89B (0xDD96 / 0xDD98), map rows 48 wide from 0x96E0 (level 5: 22 wide from 0x9580), one update in 3 frames; sound and timing hang on it (OUT 254 by the count table at 0x6118) and on HALT. Writers into the play area and readers: the drawing places above; nothing reads the picture back. Free: Next pages from 50 up; hooks use 21, 24-49.
 - Pace start: 20-26:ENTER; 60-66:1; 250-258:ENTER
-- Pace keys: K
+- Pace keys: P
 - Pace pass: 0xCE37
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
