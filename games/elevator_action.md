@@ -37,28 +37,31 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Second plotter 0xC77A (and 0xC788, three rows): the agent's head on the stairs, behind the banister: 16 x 16 (0xD947, 0xD967, 0xD987, 0xD9A7, 0xD9C7, 0xD9E7) or 16 x 24 (0xDFE7, 0xDA07, 0xDA47), ink only. Seen in only 152 passes; the page's list does not name it.
 - Chosen: patch.scratch-redirect (render.target.back_buffer true: 0xC7ED LD (HL),A writes the buffer, 0xB07E LDI copies it; plot.call_target_redirectable true: the places of all figures come from CALL 0xC9D4 at 0xC7E4, 0xC77A, 0xC781, 0xC788, 0xC78F, 0xC796; screen.gameplay_reads_figure_pixels false: the trial below); patch.display-atomic-switch (hook.updates_visible_image true: 0xB07E LDI; picture and sprites change in the border); patch.pace-limiter (the time of the skipped drawing pays for the hook, the rest is waited out). Rejected: patch.xor-shadow and patch.xor-overlay-keep-ula (mask and ink: 0xC7EC AND (HL)); patch.attribute-shadow (0xACA8 LD (HL),A writes the map's own colour); optimise.pattern-cache (under 100 patterns); patch.preserve-r (no LD A,R in the game).
 - Design, patch 1 (no hook): the six CALL 0xC9D4 above go to a copy of that routine in the ROM copy with AND 0 in place of OR 0x60 (0xC9E3, same time): every figure is drawn into the ROM, where nothing is written. Patch 2: 0xC379, 0xC3A5, 0xC3B6 (shots), 0xC340, 0xC344, 0xC350, 0xC352 (numbers on doors): LD (HL),A becomes CP (HL), same time.
-- Design, hook 1 (0xC72A, CD 1B C7, then does 0xC71B): note row (D), column (E), ink picture (BC) and mask (0xA0D3); row 0xFE and the like are above the window. All callers: 0xACFF, 0xAD15, 0xAD2A, 0xD3FC, 0xD41A, 0xD44E. Hook 2 (0xC77A and 0xC788, CD D4 C9): the same for the head. Shots are read from their records, numbers from 0xA737, at hook 3.
-- Design, hook 3 (0xAD45, 21 28 B3, right after the wait): at 28 MHz copy the buffer to the screen (rows 2 to 23, blocks of the same layout, about 10 DMA runs, some 4,000 T), set the sprites from the notes of this pass, empty the notes, HL = 0xB328, go on. The game's own copy follows and writes the same bytes again: its music stays as it is. IX is set before (0xAD41) and must stay. The buffer is not touched during the copy.
+- Design, hook 1 (0xC72A, CD 1B C7, then does 0xC71B): note row (D), column (E) and ink picture (BC); the agent's drawing runs at 28 MHz from here to 0xC775 (hook 6, new at B1: CC E3 C7), which wins hook 3's time back: nothing is left out; row 0xFE and the like are above the window. All callers: 0xACFF, 0xAD15, 0xAD2A, 0xD3FC, 0xD41A, 0xD44E. Hook 2 (0xC77A and 0xC788, CD D4 C9): the same for the head. Shots are read from their records, numbers from 0xA737, at hook 3.
+- Design, hook 3 (0xAD45, 21 28 B3, right after the wait): at 28 MHz copy the buffer to the screen (rows 2 to 23, blocks of the same layout, 10 DMA runs of 6,336 bytes, about 4,000 T), set the sprites from the notes of this pass, empty the notes, HL = 0xB328, go on. The game's own copy follows and writes the same bytes again: its music stays as it is. IX is set before (0xAD41) and must stay. The buffer is not touched during the copy.
 - Design, hook 4 (0xAF69 and 0xAE59, 21 28 B3 each): the building moves a row up or down inside the buffer, with what is drawn in it: notes made in this pass move along. Needed on the rope only (0xC5B1 after 0xC5AE); in play the notes are still empty then.
 - Design, hook 5 (0xD81D, CD C2 C9: a rectangle of the screen is cleared, D row, E column, B rows, C columns): the sprites lose what lies in it. It covers all of these: the agent gets into the car (0xD78F), the "GAME OVER" box (0xAB97, 0xABC2), the whole screen (0x9D33).
+- Design, added at B1: hook 7 (0xC7A6, 21 6A EC): the picture on the rope and in the air is one of six pictures of 16 x 32 (0xDC17 to 0xDE17), moved right by (0xA0E4) pixels: the sprite moves, no pattern is sent while playing. Hook 8 (0xCDD7, CD D4 C9): on the rope a new cell of rope is drawn over his head in every step: that cell is cut out of the sprite. Shots, hits and numbers are noted at 0xC365, 0xC394, 0xC337. While the hit agent drops (0xAB10, twelve copies) shots and numbers are neither rubbed out nor drawn again: hook 3 shows those of the pass before again. 0xC54B 41 becomes 46: the agent's cells on the rope take the rope's yellow, not his blue.
 - Proved by drawing them: clean buffer plus figures, shots and numbers is the original's buffer in 15,600 of 15,654 copies of the recording, pixel for pixel outside the cells of shots and numbers (54,805 figures); the other 54 are single passes in which the original leaves bits of a shot spy round his "100" or a hole where a number went: gone in the build. Live with random keys: 1,655 of 1,656, forced hits among them.
 - Which display lines: 0xAD45 runs 250 to 9,000 T after the interrupt (its handler plays the tune); row 2 is shown from 18,000 T on. The original shows a new step in rows 2 to about 5 at once, to about 14 one frame later, the rest two frames later; the build shows the whole step in the first of these frames.
-- Pace: the waits before the copy are as short as 0.05 frame, so the hook's 4,000 to 5,000 T must be won back: the agent's own dead drawing (about 6,800 T) is left out at 0xC72A and the rest waited out, to within 500 T. Expected 1.00.
-- Sprite memory: 4-bit patterns: agent 10 pictures of 4, made ones 2 x 4 (two sets by turns), spies 10 of 4, half of them by mirroring: 5 + 5 pictures = 40, made 8, heads 6, "100" 2, number 1, shots 3: 60 of 128. Most sprites: 6 figures of 4, 6 shots, 8 numbers: 38.
-- Hook memory: stubs and the copy of 0xC9D4 in the ROM copy (constants only), the hook page at slot 0 while a hook runs, 0x5D1A-0x5F1B is blank and untouched in the whole recording but not needed. No variables in 0x2000-0x3FFF of the ROM copy.
+- Pace: the waits before the copy are as short as 0.05 frame, so the hook's 4,000 to 5,000 T must be won back: the agent's own drawing onto the ROM (about 6,800 T) runs at 28 MHz; no wait is added: the game's own HALT takes up what is left. Hook 3 takes 5,500 T (at most 7,300), a note 200 T.
+- Sprite memory: 4-bit patterns: as built 45 of 128: every picture that looks left is a mirrored one, none is sent while playing; the rest is for figures cut by a cleared rectangle. Most sprites: 6 figures of 4, 6 shots, 8 numbers: 38.
+- Hook memory (corrected at B1): the game never writes 0x7FFD, so code, tables and variables are one RAM page at slot 1 for the whole run (as Fantastic Voyage), with the ROM's own bytes where the 128's interrupt patch runs (0x386E-0x3C96): interrupts may stay on in every hook. Figures are drawn onto 0x0000-0x1FFF: ROM.
+- Memory the build uses: in the game's own RAM only the start-up tail 0x5B00-0x5BFF: scanned over the whole recording (92,832 frames): never run, never read, never written, all zero. The game runs ROM code at 0x0038, 0x0048, 0x028E-0x0369 and 0x386E-0x387E only and reads nothing above 0x0FFF there.
+- R: no LD A,R or LD R,A in the code that ran (whole recording) and none in the program: the hooks do not keep R.
 - Reads its own picture: no: the whole recording run twice, the second time with patches 1 and 2: at the end all memory was equal but the patched bytes and figures in the buffer and on the screen.
-- Build's own bytes: the operands of patch 1, the seven bytes of patch 2, hooks 1 to 5; the buffer 0x6040-0x77FF holds scenery only (read by 0xB07D and the scroll only).
+- Bytes the build changes in the game: the operands of patch 1, the seven bytes of patch 2, hooks 1 to 8, all 0x06C7 lower in the start file (the game moves them with its program); the buffer 0x6040-0x77FF holds scenery only (read by 0xB07D and the scroll only).
 - Nearest finished game: City Connection and Gyroscope (plotters run in full on nothing). Different here: a long copy that also plays the music and must stay.
 - Default 1: met: agent, spies, "100", heads, shots, numbers are sprites, solid.
 - Default 2: met: walls, doors, lifts, stairs, lamps, car, helicopter, rope, panel, texts stay on the ULA. The car (0xD7C4) and the helicopter are drawn once in cells of their own colours on black: no clash.
-- Default 3: met: spies in the order of their records, agent in front of them, then shots and numbers. No scenery is drawn over a figure; the banister is left out of the head's picture itself.
+- Default 3: met: spies in the order of their records, agent in front of them, then shots and numbers. The new cell of rope goes over the agent's head, as in the original; else no scenery is drawn over a figure; the banister is left out of the head's picture itself.
 - Default 4: met: one fixed colour a kind from a table: agent dark white (bright white advised, see below), spies bright red, "100" bright yellow, shots bright white. No screen cell is read. Provisional.
 - Default 5: met: figures stay as long as the original shows them, see Hide and Event.
 - Hide 0xD81D: the original keeps its figures +0 frames (recording): this routine wipes the car's place and the screen.
 - Beam 0xAD45: sprites change above row 2, never inside the window; at 0xD81D wherever the beam stands, as the original's own wipe.
 - Cells that hide a figure: none: ink and paper differ in every cell of the window.
 - Figure colours: game: the number 100 to 500 on a red door: 0xC34E LD A,0xF2: red on yellow, flashing: the sprite is a box of 16 x 8 with both colours, swapped at the flash's pace
-- Attribute squares: none left: the number's two cells (0xC350, 0xC352) are no longer coloured
+- Attribute squares: none left: the number's two cells (0xC350, 0xC352) are no longer coloured, the agent's cells on the rope are the rope's yellow (0xC54B)
 - See-through effect: no: mask and ink (0xC7EC AND (HL), 0xC7EF OR (HL)): solid figures with a ring of paper; the default stands
 - Player colour: dark white
 - Player colour, look at it: dark white is the rule's default, but the lifts he rides in have that same colour (0x38): only his ring is seen there (run/design/choice.png, first and second look). Bright white is right for this game: it is on the outer stairs' walls only. Build both from one table entry, NXC option `Agent bright white` (and bright yellow); a person chooses the default from the picture.
@@ -71,7 +74,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Rooms: rounds 1 to 8 are in the recording and repeat after that.
 - Clean scenery: possible: a buffer rebuilt from the map: it holds the scenery alone
 - Smooth redesign: possible: the building moves by whole rows when a lift moves (0xAF69, 0xAE59: 8 pixels a pass of 5 frames), figures by whole cells. Level map 32 bytes a row at (0xA0EB), one buffer scroller, one copier. The fast copy leaves the picture free early in the first frame of five: figures could glide 2 pixels a frame between two passes, as could the lifts on a layer of their own.
-- Blitter evaluation: DMA for the copy of the buffer (same layout as the screen, long runs) and for the made pictures (docs/DDMA.md)
+- Blitter evaluation: ordinary DMA for the copy of the buffer: 6,336 bytes a pass (every 5 to 8 frames) in runs of 192 (8), 4,096 and 704, about 4,000 T; the CPU for sprite attributes (5 bytes a sprite, at most 20 sprites); no pattern is sent while playing. The runs are plain copies in one piece: the 2D blitter would save the setup of 8 runs, some 200 T
 - Draws 0xC563-0xC58E: helicopter's rotor colours, stays.
 - Draws 0xC716-0xC718: panel's colours, stays.
 - Draws 0xD7D0-0xD7E4: car, straight to the screen, stays.
@@ -111,7 +114,16 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Pace pass: 0xAD45
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
+## Build (B1)
+- Engine `elevator_action`: figures drawn onto the ROM, notes, buffer to the screen by DMA and sprites right after the game's wait.
+- The picture is ready 64 lines after the interrupt at the latest (the window begins at line 79); the original shows a step in three pieces in three frames, the build whole in the first.
+- NXC options: `No figure outlines`, `Agent bright white`, `Agent bright yellow`.
+- Not as the original: bits a shot leaves behind when it is drawn over a figure's or a number's cell (XOR) are gone.
+
 ## Lessons
+- [local: a start file that holds the program lower than it runs] worked: patch it where it lies, the game's own move carries the patched bytes; the sites table holds the start file's addresses and one value for the distance.
+- [local: a picture made at run time] worked: look at what makes it before planning to send it: a shifted copy is a sprite at another pixel.
+- [local: forced scenes against the design's own events] failed: shots stay on show while the hit agent drops; the recording holds no hit. Cost: half an hour. Sign: a copy whose caller is not the main loop.
 - [local: nothing new was tried at this survey-only stage] worked: the A0 survey ran on the recording as the stage page says.
 - [local: drawing the figures over the blanked game] worked: what stayed on the clean picture showed a second plotter (the agent's head on the stairs, 152 of 15,655 passes) that neither the survey nor the fact page had named as one.
 - [local: pictures read from the end of the recording] failed: the agent in the air and on the rope is put together in memory (0xEC6A, 36 kinds); the model was wrong in 3,059 copies until his picture was read at the moment of drawing. Cost: three runs. Sign: a mask that does not fit its ink on the sheet.
@@ -135,3 +147,4 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-23 stage A1 (design: figures drawn into the ROM, sprites and a fast copy right after the interrupt, the slow copy stays for its music).
+- 2026-12-23 stage B1 (hooks, engine, forced scenes).
