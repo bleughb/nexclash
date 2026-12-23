@@ -125,4 +125,4 @@ Every place where the build takes figures off the screen or keeps them on it, be
 - 2026-12-21 stage B1 (sites, hooks, engine, both builds booting, first verify).
 - 2026-12-22 stage B2 (attempt 2: store-loop skip and pace pad, pace 0.9999, look a-g pass): about 1.1 h.
 - 2026-12-22 stage B2 (beta 2 after the owner's board test: one fixed colour an image, Hawk dark white, ready patterns with a 1-pixel outline, paint, the Sinclair 1 joystick option): about 2 h, 1 user round, survey skipped: same survey as beta 1.
-- 2026-12-23 stage B2 (beta 3: figures stay through the wipes and stretch with them, dropped at clears, cut under the quit prompt; survey skipped: same survey as beta 1).
+- 2026-12-23 stage B2 (beta 3: figures stay through the wipes and stretch with them, dropped at clears, cut under the quit prompt; survey skipped: same survey as beta 1); the free checks: verify over the whole recording identical, pace 0.9999 (emulator); the counted B2 check is owed for this build: its look reads the ball cut by the play area's bottom edge as a figure with no outline, a toolkit fault known since beta 2, so the Look lines above are beta 2's.
