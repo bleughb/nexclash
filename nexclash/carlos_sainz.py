@@ -891,18 +891,18 @@ def _screen(m, R):
     return bytes(m[row_addr(y) + i] for y in range(VIEW_H) for i in range(24))
 
 
-NEGATIVES = {   # name: (symbol, new bytes): what must be caught
-    'no wait for the original\'s time': ('commit.neg_wait', b'\0\0'),
-    'a copy never waits for the beam': ('off_beam', b'\xC9'),
-    'a figure\'s mask is not applied': ('plot_units', None),
-    'the last step is no step': ('view.neg_full', b'\xAF'),
-    'R is not given back': ('commit.neg_r', b'\x3E\0'),
+NEGATIVES = {   # name: (symbol, new bytes, the check that must catch it)
+    'no wait for the original\'s time': ('commit.neg_wait', b'\0\0', 'play'),
+    'a copy never waits for the beam': ('off_beam', b'\xC9', 'beam'),
+    'a figure\'s mask is not applied': ('plot_units', None, 'views'),
+    'the last step is no step': ('view.neg_full', b'\xAF', 'views'),
+    'R is not given back': ('commit.neg_r', b'\x3E\0', 'replay'),
 }
 
 
 def negative_patches(on=True):
     out = []
-    for nm, (sym, new) in NEGATIVES.items():
+    for nm, (sym, new, _check) in NEGATIVES.items():
         q = Patch()
         a = q.syms[sym] - 0x2000
         if new is None:                             # AND E of every unrolled plot unit -> AND A
@@ -958,12 +958,9 @@ def auto(a, z80, name, out, say):
                             'none, the memory compare at every hook covers all 768', 384 * c['passes'], 0, 0,
                             'the original has no clash: the window has one ink on black in every cell, figures included')
         for nm, q in negative_patches():
-            bad = {}
-            for run in (lambda: view_cases(_prep(q), states, 40), lambda: beam_cases(_prep(q), states),
-                        lambda: verify(q, r, stop=MIN_FRAMES)[0], lambda: play_case(q, z80, 700)):
-                bad = [k for k in run() if k.endswith('!')]
-                if bad:
-                    break
+            how = {'views': lambda: view_cases(_prep(q), states, 40), 'beam': lambda: beam_cases(_prep(q), states),
+                   'replay': lambda: verify(q, r, stop=1600)[0], 'play': lambda: play_case(q, z80, 700)}[NEGATIVES[nm][2]]
+            bad = [k for k in how() if k.endswith('!') and 'no state' not in k]
             neg[nm] = bool(bad)
         say('Units     : %s' % ', '.join('%s %d' % (k, v) for k, v in sorted(u.items())))
         ok = ok and not fails

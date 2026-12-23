@@ -70,6 +70,11 @@ Stage: B1 (the build). Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sain
 - JNext, 1,500 updates with random driving: 1.9% faster than the original over the run, quiet third 0.2% faster, busy third 3.8% faster. Simulator (no contention in its original): 0.98.
 - New pictures: 743 in 799 frames against 208 in 785 for the original (which shows many of its copies half done).
 
+## Dependency investigation
+- Whole recording: nothing reads the back buffer 0xAF40-0xBE6F during play but the game's own plotter and copy. Outside play 0xC058 reads above it (the character printer's row table, 0xBE6F) and 0xA852 on the panels.
+- The figure pictures (0xDCF4-0xF225) are only turned in place (0xC0B5); the tile pictures are written once a stage, before the first view.
+- The game never waits for the interrupt; its handler touches only its own sound variables.
+
 ## Results
 - Verify, 20,000 frames: every hook equal in registers (R included), interrupts, memory and ports; 12,050 views equal pixel by pixel to the original's drawing rules, every pass's last view equal to the original's own back buffer.
 - Made-up cases: 1,500 views (map edges, jumps, 14 figures partly outside), 68 copies begun at every part of the frame (none torn), 12 stops at a box or a stage's end.
