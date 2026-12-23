@@ -5059,6 +5059,32 @@
     }
    ]
   },
+  "02c7dc2326bc66ff3400516b5fa35971": {
+   "game": "Laser Squad (128K)",
+   "doc": "laser_squad.md",
+   "nex": {
+    "plain": "2f89a74dcfd982c2e191e4f07614e7e7",
+    "sprites": "6a2b5231dbd7dff73184569e698c65d9"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "laser_squad",
+     "game": "Laser Squad (128K)",
+     "doc": "laser_squad.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2f89a74dcfd982c2e191e4f07614e7e7",
+      "sprites": "6a2b5231dbd7dff73184569e698c65d9"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "9319573580e2aa892ac17e9878ecc63d": {
    "game": "Light Force",
    "doc": "lightforce.md",
