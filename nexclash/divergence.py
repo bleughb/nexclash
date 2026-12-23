@@ -514,7 +514,7 @@ class Machine:
                     trace.hook = inside[0] if in_hook and not site else None      # a site()'s own push is the game's
                     if not in_hook:
                         trace.hits[pc] = trace.hits.get(pc, 0) + 1
-                    elif pc >= GAME:
+                    elif pc >= GAME and self.own(pc):       # not a page of the build's at a game slot: no place the original reaches
                         trace.sites[pc] = trace.sites.get(pc, 0) + 1
                 prev = pc
                 if mem[pc] == 0x76 and R[26]:              # HALT, interrupts on: asleep until the next interrupt
@@ -1334,6 +1334,17 @@ def selfcheck():
         if tr.hits.get(0xA000) != runs or {k[0] for k in tr.exits} != {0x8008}:
             bad.append('divergence selfcheck: page %d at slot 5: the game ran 0xA000 %s times (want %d), hook returns at %s' % (
                 page, tr.hits.get(0xA000), runs, sorted('0x%04X' % k[0] for k in tr.exits)))
+        # an interrupt point is an address and its count: the page's own code there counted 3 more, a place the original's replay never
+        # reached (sir_fred, pass 1497); the build's own bytes in game memory are still counted
+        if tr.count(0xA000) != runs:
+            bad.append('divergence selfcheck: page %d at slot 5: 0xA000 counted %d times (want %d)' % (page, tr.count(0xA000), runs))
+    sim, st = pacerun.hook_page_sim(True, 5)
+    m, tr = Machine(sim, st, 0, [(0, None, [])], pacerun.default_hook_code()), Trace()
+    m.build_code = {0xA000, 0xA001}
+    m.go(0x8000, 20)
+    m.go(0x8000, 20, tr)
+    if tr.sites.get(0xA000) != 4 or tr.count(0xA000) != 4:
+        bad.append('divergence selfcheck: the build\'s own bytes at 0xA000 counted %s times (want 4)' % tr.sites.get(0xA000))
     # interrupts inside a hook call: R without their fetches is no fault, any other R is; the same when the hook runs the game's
     # own routine. A variable in the screen's memory: compared with `screen`, and a hook's write to it is found only then
     for name, kw, screen, want, held in (
