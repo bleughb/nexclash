@@ -4059,6 +4059,32 @@
    ],
    "edition_of": "gunrunner"
   },
+  "24eb18f42181174dc36d4d04b51df5d4": {
+   "game": "Gyroscope (128K)",
+   "doc": "gyroscope.md",
+   "nex": {
+    "plain": "8eeff0523bbdc3bd356358b300f92571",
+    "sprites": "b39b6a6ae55233e1437a0c3728fef934"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "gyroscope",
+     "game": "Gyroscope (128K)",
+     "doc": "gyroscope.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "8eeff0523bbdc3bd356358b300f92571",
+      "sprites": "b39b6a6ae55233e1437a0c3728fef934"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "2a562432b458a7fd413a1341c2d4f5ef": {
    "game": "H.E.R.O.",
    "doc": "h_e_r_o.md",
