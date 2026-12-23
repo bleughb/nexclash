@@ -117,7 +117,7 @@ Stage: B2. One hook at the copy; build, engine and verifier are there. Start wit
 - Event level end: as room change.
 - Event ending: none seen; the cities come round again.
 - Reads its own picture: yes: 0xA944 (car on van, in the buffer), 0x903B, 0xA116, 0x9C0C, 0xBA1D, 0x95DD (backgrounds saved with other figures in them); no-trace trial: 436 of 18,798 recorded frames differ outside the saves. The figures stay in the buffer, so every read is the original's.
-- Not understood: none. Not reached in real play: the warp (0xB400: a ride along the street, WARP BONUS, a ride into another city), 141 copies with the car alone. Forced once in each trail (0x8009 bit 5 set at 0x7DFE), in the simulator and in OverSpec beside the original: equal copy by copy. Its colours fade by an AND mask (0xB780) until the window is black for one copy, 6 frames: no car is shown then (`h_list`), as in the original.
+- Not understood: none. Not reached in real play: the warp (0xB400: a ride along the street, WARP BONUS, a ride into another city). Forced once in each trail (0x8009 bit 5 set at 0x7DFE), in the simulator and in OverSpec beside the original: equal copy by copy. Its colours fade by an AND mask (0xB780) until the window is black for one copy, 6 frames: no car is shown then (`h_list`), as in the original.
 - Design asks: effects, outlines, colour differs, colour none, items
 - Pace start: 20-60:SPACE; 150-160:SPACE; 200-210:SPACE; 250-260:SPACE; 350-360:ENTER; 450-460:ENTER; 550-560:1
 - Pace keys: P, SPACE, O
@@ -149,7 +149,7 @@ Stage: B2. One hook at the copy; build, engine and verifier are there. Start wit
 - [local: random keys without the jump key] failed: the design's random play held O, P, Z and M; the jump is SPACE, so no run ever jumped. Press every key alone from a state in play and look at the player's own place, not at any changed byte
 - [local: a hook at the head of a counting loop] failed: the site is reached at every turn of the wait in the original, 463 times a copy; the replay compared the copy 463 times until it asked for the loop's first count
 
-- [local: a page no recording reaches, forced from the code] worked: one bit set at the test for it played the whole warp beside the original, and showed a white car on a window faded to black. A figure that wears the cell's ink vanishes with it; a sprite does not: look for every fade
+- [local: a page no recording reaches, forced from the code] worked: one bit set at the test for it played the whole warp beside the original, and showed a white car on a window faded to black. Look for every fade
 
 ## Friction
 - reuse: [none: toolkit survey and machine player used as they are]
