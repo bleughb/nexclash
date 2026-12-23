@@ -3472,13 +3472,14 @@ def _b2_look_bulk(ctx, capture=None):
     start, keys, at = _pace_inputs(ctx)
     try:
         sys.path.insert(0, ROOT)
-        from nexclash import pacerun
+        from nexclash import figmask, pacerun
         at = pacerun.addr(at) if at else bulkmode.pace_pass(ctx['rundir'])
     except ValueError as e:
         return 'look: `Pace pass`: %s' % e
+    masks = figmask.game_mask_lines(notes)[0]
     try:
         shots = (capture or bulkmode.capture)(build_snapshot(ctx), plain[0] if plain else None, sprites[0], start,
-                                              _held(keys), at=at, notes=notes)
+                                              _held(keys), at=at, mask_lines=masks)
         bulkmode.write_pictures(shots, out)
     except Exception as e:      # noqa: BLE001 - a picture that cannot be made is a fault for the run, not a question
         return Fault('look fault (a: the picture checks could not run): %s' % str(e)[:200])

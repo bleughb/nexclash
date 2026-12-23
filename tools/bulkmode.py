@@ -2570,7 +2570,7 @@ CONTROLS = (997, 4999, 19997, 39989)   # T: the before side again with the inter
                                        # a quarter-frame shift is re-synced by the game's first HALT and changes nothing)
 
 
-def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, notes=None):
+def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, mask_lines=()):
     """-> shots (judge()). The plain build (or, without one, the original snapshot, 128K too) and the sprite build run with the same
     start keys and held keys (the pace report's inputs, not the recording) in the toolkit's simulator. The before side is
     taken at four frames; with a pass address (at: the `Pace pass`) the sprite build is taken when it has run that address
@@ -2583,8 +2583,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     carries the original's cells that blink around it ('blink', blink_cells(), item f); all carry the build's one figure log over
     the whole run ('figures', nexclash/figlog.py, item f). A moment the build never reaches has no
     after picture ('after_scr' None). With a pass address, a side that ran it and then not for `restart` frames has left
-    play (game over, the title): its start keys are pressed again, so both sides keep playing (0: never). notes: the game's notes; their
-    `- Game mask:` lines are read from the snapshot and held against what the before side's code reads ('game_masks', game_masks())."""
+    play (game over, the title): its start keys are pressed again, so both sides keep playing (0: never). mask_lines: the notes'
+    `- Game mask:` lines (figmask.game_mask_lines()), read from the snapshot and held against what the before side's code reads ('game_masks', game_masks())."""
     from nexclash import bank128, looksbs, pacerun
     from nexclash.simrun import parse_keys
     from skoolkit.snapshot import Snapshot
@@ -2602,7 +2602,6 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     controls = CONTROLS if controls is None else controls
     from nexclash import figlog
     from nexclash import figmask
-    mask_lines = figmask.game_mask_lines(notes)[0]
     tap_ = ReadTap({a: d['bank'] for d in mask_lines for k in range(d['n']) for base in (d['picture'], d['mask']) if base is not None
                     for a, _, _ in figmask._plane(d, base + k * d['step'])}) if mask_lines else None
     rom_writes = [{}]                            # the sprite build's hook writes that a ROM swallowed, over the whole run
