@@ -52,7 +52,7 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - Default 3: met: the order of the list at 0xCACD (feet lower on the screen: in front). No scenery is drawn over a figure anywhere: walls and door frames lie under them in the original too.
 - Default 4: met: one fixed colour a kind from a table in the build: ninja dark white; axe man 0x73C0 bright red, hunched beast 0x74E0 bright magenta, swordsman 0x7600 bright cyan, ogre 0x7720 yellow, serpent 0x7840 bright green, spider 0x7960 magenta, bone man 0x7A80 bright white, robed man 0x7BA0 bright blue, burst bright yellow, smoke and star bright white. The ink of the picture takes the colour, details and ring are black; burst, smoke and star the other way round, as the game shows them on every floor: light, with their own thin black lines. No screen cell is read. Provisional.
 - Default 5: met: figures stay as long as the original shows them, see Hide and Event.
-- Hide 0xCD16: the original keeps its figures +1 frames (random keys and recording): the screen is wiped from the top, sprites go at the start of the frame. All ways out of play lead here (0xA187, 0xA1A8, 0xDB3A, 0xDB68, 0xCC53, 0xCBED). Other ends of a figure: the record's +16 goes to 0 (a beast after burst and smoke, a star that hits, a thing taken): it is not composed and not shown at the next copy; a text or the closing picture over it.
+- Hide 0xCD16: the original keeps its figures +1 frames (random keys and recording): on the failure page the figures' lower half, and at the end of the last scene the ninja, go one frame before the picture is wiped (independent test). For the next version: hide the sprites when the wipe reaches them. All ways out of play lead here (0xA187, 0xA1A8, 0xDB3A, 0xDB68, 0xCC53, 0xCBED). Other ends of a figure: the record's +16 goes to 0 and it is not composed at the next copy; a text or the closing picture over it.
 - Hide 0xD248: the original keeps its figures +0 frames (recording): the picture is closed. Before that it closes column by column from both sides (0xD214), 11 steps with a beep each: the sprites' clip window follows each step (0xD236 CALL 0xBF32): after step n columns 5+n to 27-n are left.
 - Opening: the next view opens from the middle: 0xD29A CALL 0xBF32, seven steps: with D steps left rows D to 15-D show, the clip window follows.
 - Beam 0xB297: sprites change right before the copy, between lines 120 and 240, never inside the window.
@@ -92,7 +92,7 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - Draws 0xAB99, 0xABB1, 0xABC9, 0xABE1, 0xABF9, 0xAC11, 0xAC29, 0xAC41: figure mirrored on a cell edge: sprite; its tile is not shown.
 - Draws 0xA7DF: map put back, erases.
 - Draws 0xB201-0xB207, 0xB225-0xB22B: level unpacked, stays.
-- Rewritten in the drawing code: 0xA4B9 (tile address), 0xB2A4 and 0xA935 (kept SP), 0xB275 (view's origin), 0xD2A6 (picture closed): data, none an operand of a hooked instruction.
+- Rewritten in the drawing code: data only (0xA4B9, 0xB2A4, 0xA935, 0xB275, 0xD2A6), no operand of a hooked instruction.
 - Event first start: page cleared, panel drawn, window opens; figures from the first copy on, clipped.
 - Event menu: figures none.
 - Event room change: closes, new level, opens; figures stay and are clipped, by 0xD214 and 0xD24C.
