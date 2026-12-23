@@ -14,10 +14,13 @@ SITES = {   # name: (new opcode, hook symbol)
     'local.loop.road': (0xCD, 'h_road'),
     'local.loop.copy': (0xCD, 'h_commit'),
     'local.plot.vector': (0xC3, 'h_plot'),
+    'local.loop.pause': (0xCA, 'h_wait'),
+    'local.loop.over': (0xC3, 'h_wait'),
     'local.box.entry': (0xC3, 'h_box'),
     'local.stage.end.training': (0xCD, 'h_end1'),
     'local.stage.end.race': (0xCD, 'h_end2'),
 }
+AT = {'local.loop.over': 3}             # the patched instruction's place in its site
 NO_SPRITES = True                       # no colour clash (one ink on black): nothing becomes a sprite
 scenery_map = scenerypaint.ula_map
 RAM = hwaddr.BANK_SIZE
@@ -27,9 +30,9 @@ T_LINE, NLINES = 224, 312
 DEAD = 64                               # stack bytes below SP a hook may leave different
 VIEW_W, VIEW_H, VIEW_Y, VIEW_X = 192, 128, 8, 8     # not-address: the road window on the screen, pixels
 BEAM_TOP = 64 + VIEW_Y                  # lines from the interrupt to the window's first row
-SITE = {S(n): n for n in SITES}
+SITE = {S(n) + AT.get(n, 0): n for n in SITES}
 RETURNS = {'local.loop.road': 3, 'local.loop.copy': 3}      # the CALL sites: the event ends behind them
-INTERIORS = {S(n) + k: S(n) for n in SITES for k in (1, 2)}
+INTERIORS = {a + k: a for a in SITE for k in (1, 2)}
 HANDLER, COPY, MAP, TILES, TABLE = (S('local.handler'), S('local.copy'), S('local.var.tile.map'), S('local.var.tiles'),
                                     S('local.var.sprite.table'))
 CAM_X, CAM_Y, WIN_X, WIN_Y = (S('local.var.camera.x'), S('local.var.camera.y'), S('local.var.window.x'),
@@ -82,7 +85,8 @@ class Patch:
                             COL_PAGE // 2: cols + bytes(RAM - len(cols))}
         self.sites = []
         for n, (op, sym) in SITES.items():
-            self.sites.append((S(n), T.expected(n)[:3], bytes((op,)) + self.syms[sym].to_bytes(2, 'little')))
+            k = AT.get(n, 0)
+            self.sites.append((S(n) + k, T.expected(n)[k:k + 3], bytes((op,)) + self.syms[sym].to_bytes(2, 'little')))
 
     def apply(self, snap):
         if not is_carlos_sainz(snap):
@@ -507,6 +511,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 h.reset()
             name = SITE[pc]
             c['site ' + name[6:]] += 1
+            if name in ('local.loop.pause', 'local.loop.over'):
+                return                              # the game's own wait for a key inside: key_cases
             st = h.st
             R = list(h.R)
             objects = name == 'local.plot.vector' and st.v('v_ncap') >= 2
@@ -950,12 +956,197 @@ def pause_case(patch, z80):
     return c
 
 
+def wait_cases(patch, states):
+    """The loop's own wait for a key (the pause, after the last pass) with the same keys at the same readings: registers with
+    R, memory and speed as the original's, the engine on and off."""
+    from .simpool import machine
+    from .z80n import install
+
+    class Keys(_Ports):
+        def __init__(self, held, clock=None, st=None):
+            _Ports.__init__(self, clock, st)
+            self.held, self.n = held, 0
+
+        def read_port(self, regs, port):
+            if port & 0xFF == 0xFE:
+                self.n += 1
+                return 0xBE if any(a <= self.n < b for a, b in self.held) else 0xBF
+            return 0 if port & 0xFF == 0x1F else _Ports.read_port(self, regs, port)
+
+    c = collections.Counter()
+    pc = S('local.loop.pause')
+    for on in (0, 1):
+        base = [s for s in states if SITE[s[0]] == 'local.loop.copy' and s[3][CODE_PAGE][patch.syms['v_active'] - 0x2000] == on]
+        for held in ([(0, 9), (33, 99)], [(17, 99)]):
+            if not base:
+                c['key wait cases: no state!'] += 1
+                break
+            _, R, mem, pages, nr = base[0]
+            get, st = mem.__getitem__, _load(patch, pages, dict(nr))
+            R = list(R)
+            R[24], R[1], R[26] = pc, R[1] | 0x40, 1             # Z: the pause key is held
+            stop, sp = get(R[12]) | get(R[12] + 1) << 8, R[12] + 2
+            o, p = _Orig(get), _Patched(get, st, patch.psite)
+            so = machine(_sim(), o, list(R), 'cs-o')
+            so.set_tracer(Keys(held))
+            p.clock = [0.0]
+            q = machine(_sim(), p, list(R), 'cs-p')
+            install(q, st.nextreg)
+            q.set_tracer(Keys(held, p.clock, st))
+            ok = _run(so, (stop,), sp, [0.0]) and _run(q, (stop,), sp, p.clock, st)
+            c['key wait cases'] += 1
+            if not ok or any(so.registers[k] != q.registers[k] for k in CMP) or st.mmu != st.home or not q.registers[26]:
+                c['a key wait changed the game!'] += 1
+                c['  registers %s' % [(k, so.registers[k], q.registers[k]) for k in CMP if so.registers[k] != q.registers[k]]] += 1
+            if any(o.ov.get(a, get(a)) != p.ov.get(a, get(a)) for a in set(o.ov) | set(p.ov) if not R[12] - DEAD <= a < sp):
+                c['a key wait changed memory!'] += 1
+    return c
+
+
+class _Player:
+    """The original (48K, with its contention) or the build, played frame by frame with chosen keys; states can be kept."""
+    WATCH = ('local.loop.top', 'local.loop.copied', 'local.stage.left', 'local.loop.resumed', 'local.first.view', 'local.menu.keys')
+
+    def __init__(self, z80, nex=None):
+        from skoolkit.cmiosimulator import CMIOSimulator
+        from skoolkit.simutils import from_snapshot
+        from . import pacerun
+        self.watch = {S(n): n for n in self.WATCH}
+        self.frame_t = T_LINE * NLINES
+        self.cyc, self.f = 0, 0
+        snap = pacerun.snapshot_of(z80)
+        if nex is None:
+            self.sim = from_snapshot(CMIOSimulator, snap, config={'frame_duration': self.frame_t, 'int_active': 32})
+            self.st, self.own, self.mult = None, lambda pc: True, (8,) * 4
+            self.sim.registers[25] = 0
+        else:
+            self.sim, self.st = pacerun.converted_sim(nex, snap.pc)
+            self.own, self.mult = pacerun.game_page(self.st), pacerun.MULT
+        self.ports = pacerun.Ports(self.sim.tracer if self.st else None, [], lambda: self.cyc // 8 % self.frame_t, self.st)
+        self.sim.set_tracer(self.ports)
+
+    def keep(self):
+        st = self.st
+        mem = {k: bytes(v) for k, v in st['pages'].items()} if st else list(self.sim.memory)
+        return mem, st and (list(st['mmu']), dict(st['nr']), st.get('sel')), list(self.sim.registers), self.cyc
+
+    def back(self, kept):
+        mem, st, regs, self.cyc = kept
+        if self.st:
+            for k, v in mem.items():
+                self.st['pages'][k][:] = v
+            self.st['mmu'][:] = st[0]
+            self.st['nr'].clear()
+            self.st['nr'].update(st[1])
+            self.st['sel'] = st[2]
+        else:
+            self.sim.memory[:] = mem
+        self.sim.registers[:] = regs
+
+    def frame(self, keys):
+        """One frame with these keys held -> [(name, time in frames)] of the watched places the game passed."""
+        self.ports.hold(keys)
+        R, m, ops, watch, own, mult = self.sim.registers, self.sim.memory, self.sim.opcodes, self.watch, self.own, self.mult
+        nr = self.st['nr'] if self.st else {}
+        size, hits = self.frame_t * 8, []
+        end = (self.cyc // size + 1) * size
+        if self.st:
+            self.st['nrlog'].clear()
+        while self.cyc < end:
+            pc = R[24]
+            if pc in watch and own(pc):
+                hits.append((watch[pc], self.cyc / size))
+            t = R[25]
+            ops[m[pc]]()
+            self.cyc += (R[25] - t) * mult[nr.get(7, 0) & 3]
+        if R[26] and (self.st or self.cyc - end < 32 * 8):
+            t = R[25]
+            self.sim.accept_interrupt(R, m, R[24])
+            self.cyc += (R[25] - t if not self.st else 19) * 8
+        return hits
+
+    def drive(self, passes):
+        """From the menu into a stage, Q held, until the drive loop has made that many passes -> the watched places."""
+        from .simrun import held_at, parse_keys
+        sched, n, hits = parse_keys(PLAY_KEYS), 0, []
+        while n < passes:
+            got = self.frame(sorted(held_at(sched, self.f)))
+            hits += got
+            n += sum(w == 'local.loop.copied' for w, _ in got)
+            self.f += 1
+        return hits
+
+
+PLAY_KEYS = '40-44:1; 75-79:1; 110-114:SPACE; 145-149:SPACE; 180-184:SPACE; 185-:Q'
+
+
+def key_cases(patch, z80, taps=None, keys=None, npass=12):
+    """The keys are read as long after the last reading as in the original (48K, with contention), wherever the build made
+    something shorter: a stage's first passes, driving, after a pause, leaving a stage, the menu after it. And every key tapped
+    for 2 to 25 frames after a pause does what it does in the original: drives on, pauses again, leaves the stage."""
+    import tempfile
+    from . import z80tonex as zt
+    c, seen = collections.Counter(), {}
+    taps = taps or {'I': range(2, 26), **{k: (2, 8, 25) for k in ('Q', 'A', 'O', 'P', 'U', 'SPACE', 'ENTER')}}
+    with tempfile.TemporaryDirectory() as tmp:
+        nex = os.path.join(tmp, 'keys.nex')
+        zt.convert(str(z80), nex, None, True, quiet=True, patch=patch)
+        for who, m in (('original', _Player(z80)), ('build', _Player(z80, nex))):
+            ev = m.drive(npass)
+            first = [t for w, t in ev if w == 'local.first.view'][-1]
+            polls = [t for w, t in ev if w == 'local.loop.top' and t > first]
+            times = {'the stage\'s first pass %d' % (i + 1): polls[i + 1] - polls[i] for i in range(4)}
+            for _ in range(16):
+                m.frame(['I'])
+            for _ in range(30):
+                m.frame([])
+            kept = m.keep()
+            what = {}
+            for key, lens in taps.items():
+                for n in lens:
+                    m.back(kept)
+                    ev = []
+                    for i in range(n + 26):
+                        ev += m.frame([key] if i < n else [])
+                    passes = sum(w == 'local.loop.copied' for w, _ in ev)
+                    what[key, n] = 'left' if any(w == 'local.stage.left' for w, _ in ev) else 'drives' if passes >= 2 else 'paused'
+                    if (key, n) == ('SPACE', 8):
+                        t0 = next(t for w, t in ev if w == 'local.loop.resumed')
+                        p = [t for w, t in ev if w == 'local.loop.top' and t > t0]
+                        times['after a pause'], times['the pass after that'] = p[0] - t0, p[1] - p[0]
+            m.back(kept)
+            ev = []
+            for i in range(70):
+                ev += m.frame(['U'] if i < 8 else [])
+            t0 = next((t for w, t in ev if w == 'local.stage.left'), None)
+            if t0 is not None:
+                times['from leaving a stage to the menu\'s keys'] = next((t for w, t in ev if w == 'local.menu.keys' and t > t0), 99) - t0
+            seen[who] = times, what
+    (to, wo), (tb, wb) = seen['original'], seen['build']
+    for k, v in to.items():
+        c['keys: hundredths of a frame, original, ' + k] = round(100 * v)
+        c['keys: hundredths of a frame, build, ' + k] = round(100 * tb.get(k, 0))
+        if not -0.6 <= tb.get(k, 0) - v <= 0.6:
+            c['keys read at another time: %s!' % k] += 1
+    for key in taps:
+        d = [n for n in taps[key] if wo[key, n] != wb[key, n]]
+        c['keys: tap lengths tried'] += len(taps[key])
+        c['keys: tap lengths that end otherwise'] += len(d)
+        if len(d) > 1:                              # one length at the limit may fall on either side of a reading
+            c['a tapped key does something else: %s at %s!' % (key, d[:5])] += 1
+    c['keys: longest tap of the pause key that drives on, original'] = max([n for n in taps.get('I', ()) if wo['I', n] == 'drives'] or [0])
+    c['keys: longest tap of the pause key that drives on, build'] = max([n for n in taps.get('I', ()) if wb['I', n] == 'drives'] or [0])
+    return c
+
+
 def unit_tests(patch, states, z80=None):
     """The cases the recording does not reach; with the snapshot, the whole build played too."""
-    c = view_cases(patch, states) + beam_cases(patch, states) + stop_cases(patch, states) + cost_cases(patch, states)
+    c = view_cases(patch, states) + beam_cases(patch, states) + stop_cases(patch, states) + cost_cases(patch, states) \
+        + wait_cases(patch, states)
     if z80:
         c.update(play_case(patch, z80))
         c.update(pause_case(patch, z80))
+        c.update(key_cases(patch, z80))
     return c
 
 

@@ -4,12 +4,14 @@
 ; and copies it to the screen: one view every 5 to 14 frames, the road jumping up to 36 pixels. There is no colour clash
 ; (one ink on black), so no sprites: every pass keeps the original's time, its work runs at 28 MHz, and the time won
 ; shows views in between, one a frame, from the last view to the new one, a pixel at a time. Display only: the
-; game's steps, controls, clock and random numbers are the original's, and the last view of each pass is the original's.
+; game's steps, controls and clock are the original's, and the last view of each pass is the original's.
 ;   h_isr    the interrupt: the game's handler at the game's speed, then the engine: the view drawn a frame ago to the
 ;            screen, off the beam, and the next one drawn (13 x 9 tiles, the figures through pre-shifted pictures)
 ;   h_road   the drive loop's road call: timed (its T are known: the 28 MHz factor of this machine), figures forgotten
 ;   h_plot   the figure plotter's entry: number, turn and place noted
 ;   h_commit the drive loop's copy call: the new view's state handed to the interrupt, then a wait for the original's time
+;   h_wait   the loop's two waits for a key (the pause, after the last pass): their time taken out of the clock, so that
+;            the keys are read again as long after them as in the original
 ;   h_box, h_end1, h_end2   a message box, the end of a stage: the last view shown whole, the engine off
 ; Code page 24 at slot 1 while a hook runs (veneers in the ROM's free bytes, the same bytes in the page). Inside the
 ; interrupt, interrupts off, slots 4-7 hold the engine's pages and get the game's back.
@@ -53,6 +55,8 @@ D_OBJ   EQU 113
 D_COMMIT EQU 121
 D_FIRST EQU 116
 D_BOX   EQU 114
+D_WAIT  EQU 114
+D_ON    EQU 115
 D_ISR   EQU 117
 
 ; a view state (BUF_PAGE, 512 bytes): a map window, then its fields; the pointers point at the fields
@@ -132,6 +136,18 @@ isr:    ld (vi_r),a
         ld (vi_r2),a
         jp .out
 .on:    call line
+        push hl
+        ld de,(vi_l0)
+        call since              ; lines since the last interrupt, or since the engine came on inside this frame:
+        ld a,h                  ; the interrupt comes at the same line, so a few lines are a whole frame
+        or a
+        jr nz,.part
+        ld a,l
+        cp 16
+        jr nc,.part
+        ld hl,FLINES
+.part:  ld (v_gone),hl
+        pop hl
         ld (vi_l0),hl
         ld de,(v_mline)
         call since
@@ -155,7 +171,7 @@ isr:    ld (vi_r),a
         cp high ENOUGH          ; a pause: enough
         jr nc,.sat
 .add:   ex de,hl                ; this frame's lines less the handler's: 15 parts in 16 of them, because the original
-        ld hl,FLINES            ; misses the interrupts that come while it plots an object
+        ld hl,(v_gone)          ; misses the interrupts that come while it plots an object
         or a
         sbc hl,de
         ld a,e
@@ -294,7 +310,7 @@ at:     call line
         jp since
 ; carry: A lines of work begun at line HL end before the next interrupt
 fits:   add hl,a
-        ld de,FLINES - 14
+        ld de,FLINES - 8
         or a
         sbc hl,de
         ret
@@ -1106,6 +1122,11 @@ plot_in:
         ld (vh_sp),sp
         ld sp,vh_stack
         push af
+        xor a
+        ld (v_rsum),a
+        inc a
+        ld (v_in),a
+        ei
         push bc
         push de
         push hl
@@ -1168,12 +1189,17 @@ plot_in:
         ld (hl),d
         ld hl,v_ncap
         inc (hl)
-.out:   ld a,(v_isobj)
+.out:   di
+        xor a
+        ld (v_in),a
+        ld a,(v_isobj)
         or a
         ld a,D_PLOT
         jr z,.r
         ld a,D_OBJ
 .r:     call hlib_r_set
+        ld a,(v_rsum)
+        call hlib_r_add
         ld a,(v_isobj)
         or a
         pop hl
@@ -1203,13 +1229,13 @@ commit: HLIB_R_IN
         or a
         jp z,first
         call mclk
-        call cost
-        ld (v_cost),hl
         xor a
         ld (v_rsum),a
-        ld a,1
+        inc a
         ld (v_in),a
-        ei
+        ei                      ; (a frame's interrupt would be lost in a long stretch without)
+        call cost
+        ld (v_cost),hl
 .pend:  ld a,(v_pend)           ; the last view handed over is not begun yet
         or a
         jr nz,.pend
@@ -1237,16 +1263,20 @@ commit: HLIB_R_IN
         ld a,1
         ld (v_pend),a
         ei
-.wait:  ld hl,(v_budget)        ; until the original's time is up
+.wait:  call given              ; until the original's time is up
         ld de,(v_cost)
         or a
         sbc hl,de
         bit 7,h
 .neg_wait: jr nz,.wait
         di
-        ld hl,(v_budget)
+        ld hl,(v_budget)        ; (below zero: the pass ends inside a frame whose lines are not booked yet)
         or a
         sbc hl,de
+        ex de,hl
+        bit 7,d
+        jr nz,.cap
+        ex de,hl
         ld de,CAP
         or a
         sbc hl,de
@@ -1258,6 +1288,8 @@ commit: HLIB_R_IN
         ld (v_in),a
         call mclk
         ld (v_mstart),hl
+        ld a,1
+        ld (v_reload),a         ; until this pass draws its road, all of it is priced alike
 .neg_r: ld a,D_COMMIT
         call hlib_r_set
         ld a,(v_rsum)
@@ -1304,7 +1336,37 @@ commit: HLIB_R_IN
         HLIB_R_OUT
         jp ven_done
 
-; the first pass of a stage: the game's own copy, then the engine is on
+; the game's own copy is done: the engine on
+on:     HLIB_R_IN
+        ld (vh_sp),sp
+        ld sp,vh_stack
+        push af
+        push bc
+        push de
+        push hl
+        ld a,(v_on)
+        or a
+        jr z,.out
+        ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        ld (v_spd),a
+        ld hl,0
+        ld (v_mbase),hl
+        call line
+        ld (v_mline),hl
+        ld (vi_l0),hl           ; (the budget counts from here)
+        call afresh
+        ld a,1
+        ld (v_active),a
+        nextreg 0x07,3
+.out:   ld a,D_ON
+        jp road_end
+
+; the first pass of a stage: the game's own copy at the game's own speed (then `on`)
 first:  ld a,(v_on)
         or a
         jr z,.game              ; the option: the original look
@@ -1321,23 +1383,6 @@ first:  ld a,(v_on)
         ld (v_dirty),a
         ld (v_ready),a
         ld (v_jump),a
-        ld bc,HW_PORT_NEXT_REG_SELECT
-        ld a,7
-        out (c),a
-        inc b
-        in a,(c)
-        and 3
-        ld (v_spd),a
-        ld hl,COPYL
-        ld (v_budget),hl
-        ld hl,0
-        ld (v_mbase),hl
-        ld (v_mstart),hl
-        call line
-        ld (v_mline),hl
-        ld a,1
-        ld (v_active),a
-        nextreg 0x07,3
 .game:  ld a,D_FIRST
         call hlib_r_set
         pop iy
@@ -1349,6 +1394,46 @@ first:  ld a,(v_on)
         ld sp,(vh_sp)
         HLIB_R_OUT
         jp ven_copy
+
+; HL = the lines given so far, this frame's until now with them; interrupts on (read again when one came). AF, BC, DE lost
+given:  ld a,(v_frame)
+        push af
+        call at
+        ld de,(v_budget)
+        add hl,de
+        pop de
+        ld a,(v_frame)
+        cp d
+        jr nz,given
+        ret
+
+; from here on this pass costs its time again: the time before (a wait for a key) is out of the clock. Interrupts off.
+; The next key reading then comes as long after this one as in the original. AF, BC, DE, HL lost
+afresh: call mclk
+        ld (v_mstart),hl
+        call at                 ; the lines of this frame that are gone are not this pass's
+        ex de,hl
+        ld hl,0
+        or a
+        sbc hl,de
+        ld (v_budget),hl
+        ld a,1
+        ld (v_reload),a         ; (the road is not drawn yet in what is counted now)
+        ret
+
+; the game waited for a key inside the drive loop (the pause, after the last pass)
+resume: HLIB_R_IN
+        ld (vh_sp),sp
+        ld sp,vh_stack
+        push af
+        push bc
+        push de
+        push hl
+        ld a,(v_active)
+        or a
+        call nz,afresh
+        ld a,D_WAIT
+        jp road_end
 
 ; HL = the main clock now: HL = what this pass cost the original, in lines
 cost:   ld de,(v_mstart)
@@ -1512,7 +1597,12 @@ stop:   HLIB_R_IN
         push hl
         ld a,(v_active)
         or a
-        jr z,.out
+        jp z,.out
+        call mclk               ; what the original took to come here from its last key reading
+        call cost
+        ld de,-COPYL
+        add hl,de
+        ld (v_cost),hl
         ld a,(v_m)              ; no more steps: the next view itself, or this one's end
         ld (v_k),a
         xor a
@@ -1546,6 +1636,12 @@ stop:   HLIB_R_IN
         ld hl,v_ready
         or (hl)
         jr nz,.w
+.time:  call given
+        ld de,(v_cost)
+        or a
+        sbc hl,de
+        bit 7,h
+        jr nz,.time
         di
         xor a
         ld (v_in),a
@@ -1773,6 +1869,7 @@ v_rsum: db 0                    ; R steps of the interrupts since a hook began t
 vi_r1:  db 0
 vi_r2:  db 0
 vi_l0:  dw 0
+v_gone: dw 0
 vi_sp:  dw 0
 vi_sp2: dw 0
 vh_sp:  dw 0
@@ -1846,7 +1943,20 @@ ven_done:
 ven_copy:
         nextreg 0x51,255
         ei
-        jp SITE_LOCAL_COPY
+        call SITE_LOCAL_COPY
+        di
+        nextreg 0x51,CODE_PAGE
+        call on
+        nextreg 0x51,255
+        ei
+        ret
+h_wait: call SITE_LOCAL_KEY_WAIT        ; the drive loop waits for a key
+        di
+        nextreg 0x51,CODE_PAGE
+        call resume
+        nextreg 0x51,255
+        ei
+        ret
 h_box:  di
         nextreg 0x51,CODE_PAGE
         call stop
