@@ -9,7 +9,7 @@ Shared plumbing, no game in it. Three parts:
    them and the screen under them.
 
 The rule. A tile here has pixels of one colour on black (either role may be the black one); a tile with two colours, or a
-backdrop's own filling tile, keeps its colours. A use = a tile, the colours round it and whether it is backdrop there: the
+backdrop's own filling tile, or a cell of one plain colour with no black in it, keeps its colours. A use = a tile, the colours round it and whether it is backdrop there: the
 same tile can stand against the sky in one room and against the ground in another. Black pixels never change, no pixel is
 added or taken away, and a use takes only colours that touch it.
 - proved: a chain of cell parts that touches exactly one other colour, while in each of its cells another part, as large or
@@ -243,6 +243,7 @@ def solve(u, say=None):
     for v, c in u.count.items():                # a backdrop tile that mostly stands clear of objects is the backdrop's own
         all_[int(u.tile[v])] += c
         clear[int(u.tile[v])] += c * (u.near[v][1] and not u.near[v][0] - u.near[v][2])
+    solid = {t for t in all_ if u.mask[t].all()}    # one plain colour from edge to edge: the colour is the drawing (a pillar)
     ownback = {t for t in all_ if clear[t] >= .5 * all_[t]}
     ids, tv = np.arange(nv * 64).reshape(nv, 8, 8), u.mask[u.tile]
     drawn = (tv == 0) & ~np.array([pat.get(int(u.col[t]), np.zeros((8, 8), bool)) for t in u.tile])
@@ -270,7 +271,7 @@ def solve(u, say=None):
     U = np.full((len(nodes), 16), 10 ** 9)
     U[np.arange(len(nodes)), own] = 0
     isbg = np.array([u.near[x][1] for x in v])
-    isown, fixed = np.isin(u.tile[v], list(ownback)), np.isin(u.tile[v], list(u.fill | u.two))
+    isown, fixed = np.isin(u.tile[v], list(ownback)), np.isin(u.tile[v], list(u.fill | u.two | solid))
     for l in range(1, 16):
         ok = np.array([l in u.near[x][0] for x in v]) & ~fixed & (own != l)
         lb = np.array([l in u.near[x][2] for x in v])
@@ -382,7 +383,8 @@ def make_sheet(u, cells, game, keep=()):
             row.append([n, ent[key]])
         if row:
             at[str(r)] = row
-    return {'schema': SCHEMA, 'game': game, 'option': MENU, 'width': int(next(iter(u.rooms.values())).shape[1]),
+    return {'schema': SCHEMA, 'game': game, 'option': MENU, 'width': {str(r): int(t.shape[1]) for r, t in u.rooms.items()} if len({t.shape[1] for t in u.rooms.values()}) > 1
+            else int(next(iter(u.rooms.values())).shape[1]),
             'marks': {str(t): tile_mark(cells[t]) for t in sorted({e['tile'] for e in entries})},
             'entries': entries, 'rooms': at,
             'kept': [{'tile': t, 'room': r, 'cell': n, 'why': why} for t, r, n, why in sorted(kept)]}
@@ -434,6 +436,12 @@ def dumps(sheet):
             ',\n'.join(row(k) for k in sheet['kept']) + ']}\n')
 
 
+def width(sheet, room):
+    """The cells in a row of a room (one number for all, or one a room)."""
+    w = sheet['width']
+    return w if isinstance(w, int) else w[str(room)]
+
+
 def pixels(entry):
     """[(x, y, colour)] of a sheet entry, row by row."""
     return sorted(((x, y, int(c)) for c, m in entry['px'].items() for y, b in enumerate(bytes.fromhex(m))
@@ -454,7 +462,7 @@ def pack(sheet, nrooms, org, room_for, number=lambda t: t):
         words[int(r)] = at + len(lists)
         lists.append(len(row))
         for cell, k in row:
-            if cell > 511 or k >= 0x8000:
+            if cell > 511 or k >= 0x8000:       # not-address: the top bit of an entry's number
                 raise ValueError('room %s: cell %d or entry %d does not fit' % (r, cell, k))
             lists += bytes([cell & 0xFF, cell >> 1 & 0x80 | k >> 8, k & 0xFF])
     shapes = at + len(lists)
@@ -468,6 +476,44 @@ def pack(sheet, nrooms, org, room_for, number=lambda t: t):
     if len(out) > room_for:
         raise ValueError('the sheet takes %d bytes, the page has %d' % (len(out), room_for))
     return out, {'shapes': shapes}
+
+
+def pack_columns(sheet, room_of, cells, org, room_for, number=lambda t: t):
+    """The same for a map that scrolls by columns (asm/lib/clean_scenery_ring.asm): two pages, each mapped at its own time at
+    address org - 16 (16 bytes of variables first). room_of = the sheet's room (or None) of each of the game's areas; cells =
+    the tiles as (attribute, 8 bytes). Page 1: a word an area (its table, 0 = none); tables: the columns (a byte), then a word a column (0 = none);
+    lists: count, then row, shape. Equal lists are stored once. Page 2: a word a shape; shapes: tile number, its 8 bytes,
+    pixel count, 2 bytes a pixel (row * 8 + x, colour). -> (page 1, page 2)."""
+    le = lambda ws: b''.join(w.to_bytes(2, 'little') for w in ws)
+    if len(sheet['entries']) > 255:
+        raise ValueError('%d entries, a list holds 255 kinds' % len(sheet['entries']))
+    tabs, lists, at = {}, {}, org + 2 * len(room_of)
+    names = sorted({str(r) for r in room_of if r is not None and str(r) in sheet['rooms']}, key=int)
+    for r in names:
+        tabs[r] = at
+        at += 1 + 2 * width(sheet, r)
+    body, tables = bytearray(), bytearray()
+    for r in names:
+        cols = [[] for _ in range(width(sheet, r))]
+        tables.append(len(cols))
+        for cell, k in sheet['rooms'][r]:
+            cols[cell % len(cols)] += [cell // len(cols), k]
+        for c in cols:
+            c = bytes([len(c) // 2] + c)
+            if len(c) > 1 and c not in lists:
+                lists[c] = at + len(body)
+                body += c
+            tables += (lists[c] if len(c) > 1 else 0).to_bytes(2, 'little')
+    one = le(tabs.get(str(r), 0) for r in room_of) + bytes(tables) + bytes(body)
+    words, two = [], bytearray()
+    for e in sheet['entries']:
+        words.append(org + 2 * len(sheet['entries']) + len(two))
+        px = pixels(e)
+        two += bytes([number(e['tile'])]) + bytes(cells[e['tile']][1]) + bytes([len(px)]) + bytes(b for x, y, c in px for b in (y * 8 + x, c))
+    two = le(words) + bytes(two)
+    if max(len(one), len(two)) > room_for:
+        raise ValueError('the tables take %d and %d bytes, a page has %d' % (len(one), len(two), room_for))
+    return one, two
 
 
 NEXT8 = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)
@@ -490,7 +536,7 @@ def expected(sheet, room, tiles, number=lambda t: t):
     for cell, k in sheet['rooms'].get(str(room), ()):
         e = sheet['entries'][k]
         if tiles[cell] == number(e['tile']):
-            cy, cx = divmod(cell, sheet['width'])
+            cy, cx = divmod(cell, width(sheet, room))
             for x, y, c in pixels(e):
                 out[(8 * cx + x, 8 * cy + y)] = c
     return out
@@ -569,7 +615,7 @@ def selfcheck():
         bad.append('a cell with another tile still shows the entry')
     if make_sheet(u, cells, 'made-up', keep=[(2, None, 'no')])['rooms']:
         bad.append('a kept tile is in the sheet')
-    blob, at = pack(sheet, 1, 0xA000, 256)
+    blob, at = pack(sheet, 1, 0xA000, 256)  # not-address: a made-up page of the self-check
     if blob[:3] != bytes([2, 0xA0, 8]):
         bad.append('pack: %s' % blob[:3].hex())
     broken = json.loads(json.dumps(sheet))
