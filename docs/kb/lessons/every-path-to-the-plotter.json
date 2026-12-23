@@ -18,6 +18,12 @@
    "text": "The mover 0x8017 has 22 CALL sites and the hero routine falls into it; the hook sits at the mover entry, not in the hero routine.",
    "quote": "22 CALL sites (0x6287 ... 0xEDC0) and 0x7FFF falling into it",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/la_corona_encantada.md",
+   "text": "Two calls of the picture copy were told apart by reading the code, and wrongly: counted over the recording, 0x98B6 is every new room (182 calls) and 0x98AD the talking scenes (72). Count each caller over the whole recording before the hook table is written; it takes minutes.",
+   "quote": "182 calls of 0x98B6 (every new room) and 72 of 0x98AD (talking scenes)",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

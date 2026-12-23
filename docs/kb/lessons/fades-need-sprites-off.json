@@ -13,6 +13,12 @@
    "text": "Crystal Kingdom's game-over wipe cleared the screen under shown sprites (120 writes at frame 1990); a hide-all hook at 0xFB41 fixed it, 13 wipes replayed identical.",
    "quote": "the game-over wipe (0xFB41) cleared the screen under shown sprites",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/batman_the_caped_crusader.md",
+   "text": "Off, but not early: sprites hidden where the game begins to end a panel or a fade were gone 3 to 6 frames before the original's figures. Checks at hooks passed; original and build side by side, frame by frame from the last pass, show it.",
+   "quote": "Batman vanished 3 frames before the panel did",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

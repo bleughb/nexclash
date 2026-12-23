@@ -17,6 +17,12 @@
    "shown_on": "simulator"
   },
   {
+   "game": "games/terra_cresta.md",
+   "text": "Owner's hardware test: the same colour problem. Ink and paper came from the view cell under each figure, so they changed as the ground's sections scrolled past; a palette row per figure kind, written once at start, fixed it.",
+   "quote": "one palette row a figure kind, written once at the start, cannot change",
+   "shown_on": "simulator"
+  },
+  {
    "game": "games/deathchase_1983_micromega_16k.md",
    "text": "A Default 4 written under the old rule: the figure sprite's colour comes from the attribute byte at the hook, the cell's own ink where the drawer leaves it unpainted.",
    "quote": "from the attribute byte at the hook",

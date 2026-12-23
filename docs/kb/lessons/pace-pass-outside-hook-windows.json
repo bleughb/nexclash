@@ -1,7 +1,7 @@
 {
  "id": "lesson.pace-pass-outside-hook-windows",
  "kind": "pitfall",
- "claim": "Pick the pace pass outside every hooked window: a pass inside a padded wrapper is reached with the build's deeper SP and an R not yet fixed, so the divergence check reports a hook side effect at every such pass.",
+ "claim": "Pick the pace pass outside every hooked window: a pass inside a wrapper has the build's deeper SP and an unfixed R, so the divergence check compares at the next pass outside and leaves the window out of the pace.",
  "limit": "Only wrappers that run the game's routine as a CALL with their own stack frame or set R at their end; a pass at the wrapper's own entry is fine.",
  "evidence": [
   {
