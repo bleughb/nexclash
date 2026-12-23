@@ -22,6 +22,11 @@
    "game": "games/lode_runner.md",
    "text": "A game may call inside a routine: the gold's XOR enters 0x984A, not 0x983E; the tile model in verify found it at the first gold.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/impossaball.md",
+   "text": "A 3-byte JP over CP n / JP C (0x8742) and over PUSH HL / LD A,B / CALL (0x9CDB) takes the first byte of the next instruction: the way back to the original went on inside the patch. Replay every instruction the jump cuts, whole, and go on behind it.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
