@@ -62,15 +62,15 @@
   },
   "sprites": {
    "file": "hudson_hawk_sprites.nex",
-   "md5": "0e229520c057954d2216836386216431"
+   "md5": "f1e025d4255a8f3281aaec25cebb9a40"
   },
   "sprites_nooutline": {
    "file": "hudson_hawk_nooutline.nex",
-   "md5": "fde2b9690e11328973836d2670c7b56b"
+   "md5": "8a21b09c4f14f8cff1ce081bc83cd6af"
   },
   "sprites_joystick": {
    "file": "hudson_hawk_joystick.nex",
-   "md5": "7ec286aa1c98803456e1df610d4c6830"
+   "md5": "b1093d448d3875ec70e1f83776144913"
   }
  },
  "repro": [],
@@ -126,15 +126,15 @@
    "scope": "the recording",
    "evidence": "games/hudson_hawk.md#build-b1",
    "status": "pass",
-   "build": "0e229520"
+   "build": "f1e025d4"
   }
  ],
  "built_from": {
-  "sources": "ae81694d515da4bf",
+  "sources": "2908fcc2b6dc3ebf",
   "outputs": {
-   "sprites": "0e229520c057954d2216836386216431",
-   "sprites_nooutline": "fde2b9690e11328973836d2670c7b56b",
-   "sprites_joystick": "7ec286aa1c98803456e1df610d4c6830"
+   "sprites": "f1e025d4255a8f3281aaec25cebb9a40",
+   "sprites_nooutline": "8a21b09c4f14f8cff1ce081bc83cd6af",
+   "sprites_joystick": "b1093d448d3875ec70e1f83776144913"
   }
  },
  "mark": {

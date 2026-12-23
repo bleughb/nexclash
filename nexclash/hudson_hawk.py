@@ -433,7 +433,7 @@ def boxed(px):
     return {k: v for k, v in px.items() if k[0] not in BOX[0] or k[1] not in BOX[1]}
 
 
-MIDDLE = range(40, 88)                          # not-address: the rows a step's first half settles, whatever stands there
+MIDDLE = range(53, 83)                          # not-address: the rows a step's first half settles, whatever stands there
 
 
 def middle(px):

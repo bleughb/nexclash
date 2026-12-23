@@ -435,7 +435,8 @@ e_wipe: HLIB_R_IN
         ld a,7                                  ; the displaced LD A,7 / CALL bank.select
         jp SITE_LOCAL_BANK_SELECT
 
-; groups: A sprites from number E on: W_ST = D + 1 when the middle of the sprite is in the middle 64 rows, else D + 2.
+; groups: A sprites from number E on: W_ST = D + 1 when the middle of the sprite is in rows 45-90 (those a step has written
+; when the beam gets there, so the picture's rows change on the same frame), else D + 2.
 groups: or a
         ret z
         ld b,a
@@ -448,8 +449,8 @@ groups: or a
         ld a,(hl)                               ; y + 32
         inc l
         ld c,(hl)
-        sub 56                                  ; the middle (y + 8) in rows 32-95
-        cp 64
+        sub 69                                  ; the middle (y + 8) in rows 45-90
+        cp 46
         ld a,1
         jr nc,.o
         bit 0,c
