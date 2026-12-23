@@ -8,6 +8,12 @@
    "game": "notes",
    "text": "2026-12-20: a 128K reference game replayed 400 frames: 373 flips at two OUT sites, 211 / 190 frames shown from bank 5 / 7; another showed bank 7 throughout (shadow); a third and rex never wrote bit 3 (normal). Before, the look read bank 5 only and would have judged the hidden screen.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/hudson_hawk.md",
+   "text": "Hudson Hawk: sprites are made hidden in the half no one sees while the pass draws, and the flip routine's hook (before its 7FFD OUT) only sets the visible bit of the new half and clears the old; sprite number = 4-bit pattern number, so no attribute table is kept.",
+   "quote": "the sprites made since the last flip shown, the last flip's hidden, halves swapped",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

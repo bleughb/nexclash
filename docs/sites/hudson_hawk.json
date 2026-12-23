@@ -1,0 +1,232 @@
+{
+ "game": "hudson_hawk",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xA585",
+   "bytes": "f57e2330088787",
+   "mask": "ffffffffffffff",
+   "note": "the plot core every figure goes through (hero 0xA4A1, objects 0xA797 from 0xA6E7, item 0xA3C8): PUSH AF (carry = mirror) / LD A,(HL) ... builds the (mask, graphic) pair buffer. Not patched: the hook sits at local.plot.ready"
+  },
+  {
+   "name": "local.plotter.hero",
+   "addr": "0xA4A1",
+   "bytes": "af32ea703a1471b7",
+   "mask": "ffffffffffffffff",
+   "note": "the hero's plotter (record 0x7107-0x710E, graphics in bank 6): calls the core plotter.entry; its figure becomes sprites at local.plot.ready. Not patched"
+  },
+  {
+   "name": "local.plotter.objects",
+   "addr": "0xA797",
+   "bytes": "4f215b76097efe7f",
+   "mask": "ffffffffffffffff",
+   "note": "the object plotter (masked / OR, 6130 calls in the survey; from 0xA6E7's walk of 19 records at 0x6F00; graphic tables 0x765B / 0x783B in bank 4 or 6): calls the core plotter.entry; its figures become sprites at local.plot.ready. Not patched"
+  },
+  {
+   "name": "local.plotter.item",
+   "addr": "0xA3C8",
+   "bytes": "af32ff7032e7703e",
+   "mask": "ffffffffffffffff",
+   "note": "one more object (0x70F9-0x70FC, bank 4): calls the core plotter.entry; its figure becomes sprites at local.plot.ready. Not patched"
+  },
+  {
+   "name": "local.plot.ready",
+   "addr": "0xA62C",
+   "bytes": "f121005ed1da72a6",
+   "mask": "ffffffffffffffff",
+   "note": "the core after the pair buffer is built and bank 7 paged (CALL at 0xA629): POP AF / LD HL,pairs / POP DE / JP C,mirror path. Patched: the first 4 bytes (POP AF / LD HL,pairs) become JP e_plot (makes the figure's sprites, then runs the two and comes back at +4)"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0xA650",
+   "bytes": "12c355a6",
+   "mask": "ffffffff",
+   "note": "the normal store: LD (DE),A / JP 0xA655 ((screen AND mask) OR graphic, columns 4-27). Patched: the LD (DE),A becomes LD A,(DE) (7 T, a read of the same byte; A is reloaded at 0xA64C or 0xA65C before use)"
+  },
+  {
+   "name": "local.plotter.write_mirror",
+   "addr": "0xA6A0",
+   "bytes": "12c3a5a6",
+   "mask": "ffffffff",
+   "note": "the mirror path's store (bytes reversed through mask.table, columns E - k): LD (DE),A / JP 0xA6A5. Patched as plotter.write (A is reloaded at 0xA683 or 0xA6AC before use)"
+  },
+  {
+   "name": "local.plot.loop",
+   "addr": "0xA63F",
+   "bytes": "d5c57be61ffe04",
+   "mask": "ffffffffffffff",
+   "note": "the core's normal store loop (a row: PUSH DE / PUSH BC, a pair a column, row step, DEC C / JP NZ here). Patched: the first 3 bytes become JP e_skip (the stores are reads, so the hook sets the state the loop leaves - pointers, the last row step, its two stack words, R by the loop's M1 count - and goes to local.plot.done)"
+  },
+  {
+   "name": "local.plot.loop_mirror",
+   "addr": "0xA681",
+   "bytes": "d5c57be61ffe04",
+   "mask": "ffffffffffffff",
+   "note": "the mirror path's store loop (columns go down; E' / L' hold the last masked pair's values). Patched as local.plot.loop: JP e_skipm, on to local.plot.done_mirror"
+  },
+  {
+   "name": "local.plot.done",
+   "addr": "0xA66F",
+   "bytes": "c9f1c946",
+   "mask": "ffffffff",
+   "note": "the normal store loop's RET: e_skip ends here. Not patched"
+  },
+  {
+   "name": "local.plot.done_mirror",
+   "addr": "0xA6BF",
+   "bytes": "c97ab7fa",
+   "mask": "ffffffff",
+   "note": "the mirror store loop's RET: e_skipm ends here. Not patched"
+  },
+  {
+   "name": "local.flip.entry",
+   "addr": "0x9EBC",
+   "bytes": "3ad370ee0132d370",
+   "mask": "ffffffffffffffff",
+   "note": "the screen flip (11 CALLs, the main loop's at 0x8C31): LD A,(shown) / XOR 1 / LD (shown),A ... OUT (C),A to 7FFD at 0x9ED4. Patched: the LD A,(shown) becomes JP e_commit (shows the sprites made since the last flip, hides the last flip's, then runs the LD and comes back at +3)"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x9ED7",
+   "bytes": "3e07cda69e210060",
+   "mask": "ffffffffffffffff",
+   "note": "the clean play-area buffer 0x6000-0x6D7F to the screen not on show (LDI runs, columns 4-27, rows 0-127): the scenery the figures are masked into. Not patched"
+  },
+  {
+   "name": "local.wipe.entry",
+   "addr": "0x89BE",
+   "bytes": "3e07cda69e210040",
+   "mask": "ffffffffffffffff",
+   "note": "the wipes' first step (CALLs from 0x8A0F, 0x8A1E, 0x8A83, 0x8A92): LD A,7 / CALL bank.select, then the frame round the play area copied to the shown screen and the play area's colours turned grey; its picture and its figures stay until the steps write over them. Patched: the LD A,7 and the CALL's first byte become JP e_wipe (notes which rows the sprites on show stand in, then A = 7 and on to bank.select with 0x89C3 as its return)"
+  },
+  {
+   "name": "local.stretch.step",
+   "addr": "0x8AA1",
+   "bytes": "3ad370e6010f4721",
+   "mask": "ffffffffffffffff",
+   "note": "a step of the wipe that stretches the hidden screen out (0x8A9E, C = the stretch: 1 to 23 leaving a room, 23 to 1 entering one), after its HALT: LD A,(shown) / AND 1. Each of the hidden screen's rows from the middle outwards goes to C rows of the shown one. Patched: the LD A,(shown) becomes JP e_step1 (the figures of the middle 64 rows stretched with it, then the LD and back at +3)"
+  },
+  {
+   "name": "local.stretch.rows",
+   "addr": "0x8AC2",
+   "bytes": "0640e5d5c5011800",
+   "mask": "ffffffffffffffff",
+   "note": "the step's loop of 64 pairs of rows, pixels: LD B,64. Patched: the 64 becomes 40, so the loop falls out at local.stretch.colours when the beam is below the play area; e_step2 sends it back to +2 for the other 24"
+  },
+  {
+   "name": "local.stretch.colours",
+   "addr": "0x8AF5",
+   "bytes": "c1c53ad370e6010f",
+   "mask": "ffffffffffffffff",
+   "note": "after the loop, before the step's colours: POP BC / PUSH BC / LD A,(shown). Patched: the first 3 bytes become JP e_step2 (the first time in a step the outer rows' figures and back into the loop, the second time the three and on at +5)"
+  },
+  {
+   "name": "local.stretch.colours_end",
+   "addr": "0x8B49",
+   "bytes": "10cfc1c97dc6206f",
+   "mask": "ffffffffffffffff",
+   "note": "the end of the step's colour loop: DJNZ 0x8B1A / POP BC / RET. Patched: the first 3 bytes become JP e_colours (the loop's turns, then the caller's speed back, the POP and the RET)"
+  },
+  {
+   "name": "local.clear.entry",
+   "addr": "0x8466",
+   "bytes": "3ad3702fe6010ff6",
+   "mask": "ffffffffffffffff",
+   "note": "clears the hidden screen (messages, menu, game over): LD A,(shown) / CPL. Patched: the LD A,(shown) becomes JP e_drop (the sprites made for the hidden screen are dropped)"
+  },
+  {
+   "name": "local.room.copy",
+   "addr": "0x8C04",
+   "bytes": "cdd79e3a5371cd38",
+   "mask": "ffffffffffffffff",
+   "note": "a room is entered: CALL copier.entry, the new scenery to the hidden screen, before its figures are plotted. Patched: JP e_room (the sprites made for the hidden screen before are dropped, then the CALL)"
+  },
+  {
+   "name": "local.quit.prompt",
+   "addr": "0x8D62",
+   "bytes": "cd02fff53e07cda6",
+   "mask": "ffffffffffffffff",
+   "note": "the quit key: CALL 0xFF02 in bank 6, which prints the QUIT Y/N box on the shown screen (columns 11-20, rows 6-9) and waits. Patched: JP e_quit (the figures on show lose the part under the box, then the CALL)"
+  },
+  {
+   "name": "local.quit.text",
+   "kind": "value",
+   "value": "0xFF02",
+   "note": "bank 6: the quit prompt's own code (0x8D62 calls it); e_quit goes on there"
+  },
+  {
+   "name": "local.bank.select",
+   "addr": "0x9EA6",
+   "bytes": "c5e6074f3ad470e6",
+   "mask": "ffffffffffffffff",
+   "note": "pages bank A (0-7) at 0xC000 through 7FFD, ROM 1 kept (OR 16). Not patched: e_wipe goes on here as the wipe's CALL did"
+  },
+  {
+   "name": "mask.table",
+   "addr": "0x5D00",
+   "kind": "data",
+   "bytes": "008040c020a060e0",
+   "mask": "ffffffffffffffff",
+   "note": "byte-reverse table (256 bytes) the mirror path reads for mask and graphic"
+  },
+  {
+   "name": "local.plot.pairs",
+   "kind": "value",
+   "value": "0x5E00",
+   "note": "the core's pair buffer: width bytes, rows, then (width + 1) x rows pairs of (AND mask, graphic), the shift applied"
+  },
+  {
+   "name": "local.screen.shown",
+   "kind": "value",
+   "value": "0x70D3",
+   "note": "bit 0: the screen on show (1 = bank 7, so the hidden one is bank 5 at 0x4000; 0 = the hidden one is bank 7 at 0xC000, paged by the core at 0xA627)"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0x5B01",
+   "kind": "data",
+   "bytes": "000000000000000000000000",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the printer buffer: 0x5B01-0x5CC7 never read, written or run over the whole recording (scan; 0x5B00 is only written, at 0x81D9); the start-up tail goes here"
+  },
+  {
+   "name": "local.hook.state",
+   "kind": "value",
+   "value": "0x5C00",
+   "note": "32 bytes of hook RAM: 0x5B01-0x5CC7 is never read, written or run over the whole recording (scan) and NEXLOAD keeps 0x5C00 up (it loses the printer buffer); the lowest SP is 0x5CC8 and hook plus interrupt pushes reach about 0x5C98, well above it. The build writes them zero"
+  },
+  {
+   "name": "local.art.hero",
+   "kind": "value",
+   "value": "0xC078",
+   "note": "bank 6: 58 words, the addresses of Hawk's images (0xA578 reads them; the figure number is already doubled)"
+  },
+  {
+   "name": "local.art.frames",
+   "kind": "value",
+   "value": "0x765B",
+   "note": "512 bytes: the object plotter's image number of set * 8 + frame (0xA798; bit 7 mirror, 0xFF nothing drawn, 0x7F two images by the frame's bit 0)"
+  },
+  {
+   "name": "local.art.pointers",
+   "kind": "value",
+   "value": "0x783B",
+   "note": "words, the image addresses of the object images (0xA7AF); image numbers 80-97 are in bank 6, the others in bank 4 (0xA7BD)"
+  },
+  {
+   "name": "local.art.item",
+   "kind": "value",
+   "value": "0xD1A0",
+   "note": "bank 4: the item's image (0xA434, 0xA456)"
+  },
+  {
+   "name": "local.keys.joystick",
+   "kind": "value",
+   "value": "0xA21D",
+   "note": "the menu's JOYSTICK keys (0xA234, when 0x70E2 is 1): half-row and bit mask of right, left, up, down, fire, then pause and quit: 7 6 9 8 0, the Sinclair 1 keys"
+  }
+ ]
+}

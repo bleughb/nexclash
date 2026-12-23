@@ -15,9 +15,15 @@
    "source": "the same folder: README.md table of results (T-states per redraw in an emulator)",
    "text": "Clipping is one of several changes behind the redraw gains; the clipped-at-the-edge and eye-inside scenes, where the guard fails and the original runs, gain least (2.5x and 2.0x against 3.5x).",
    "shown_on": "documentation"
+  },
+  {
+   "game": "games/hudson_hawk.md",
+   "text": "Hudson Hawk (128K): the plot core's store loop ran only as reads; hooks at the loop heads set its end state (pointers, last row step run natively, pushed words, mirror E'/L', R by M1 count) and jump to its RET: plot 5,705 T over the original -> 983 T under, verify identical.",
+   "quote": "plot extra +5,705 -> -983 T, verify identical over 6400 frames",
+   "shown_on": "simulator"
   }
  ],
- "level": "inferred",
+ "level": "observed",
  "area": "design",
  "next_check": "For a 3D or vector game, count per update how often each clip or cull stage changes nothing, then time the guarded hook against the original.",
  "words": [
