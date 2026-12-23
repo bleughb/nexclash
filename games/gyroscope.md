@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`, `patch.preserve-r`
 
 ## Next session
-Stage: B1 (the build). Inputs: rec_snapshot.z80 sha256 536fc3af0527, rec.rzx sha256 704e5a4b1803, 15322 frames. Files: asm/gyroscope_hooks.asm, nexclash/gyroscope.py, docs/sites/gyroscope.json. The published 48K dump of the game is the same code on a 48K machine; the engine takes the 128K state only.
+Stage: B1 built, B2 prepared. Inputs: rec_snapshot.z80 sha256 536fc3af0527, rec.rzx sha256 704e5a4b1803, 15322 frames. Files: asm/gyroscope_hooks.asm, nexclash/gyroscope.py, docs/sites/gyroscope.json. The published 48K dump of the game is the same code on a 48K machine; the engine takes the 128K state only.
 
 ## Snapshot and start (0b)
 128K; PC 50453 (0xC515); IM 1, DI, I = 0x00; up to 26 bytes below the interrupted SP; border 0. Plain: rec_snapshot.nex: tail at 0x5CC0 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (3 bytes the game reads there, first 0x5B66); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
@@ -19,7 +19,7 @@ Moving figures: yes. GATE: OK - every CALL site to the top plot routines in code
 - observed: Player path: 0xD0A8: CALL 0xD1A7, 0xE474 (save), CALL 0xD1A7, frame counter 0xD7D7 mod 6, CALL 0xE36E at 0xD0BF. Others: loop at 0xE862 over 2 records at 0xE973 (IX+0 frame, +1 x, +2 y, +3/+4 old position, +5..+7 animation): restore 0xE882, save 0xE892, draw 0xE8B4. Further plot calls 0xD741 0xD75C.
 - observed: The landscape is scrolled by the ROM routine 0x0E00 (71 percent of pixel bytes, 432 calls, about 141000 T each) from 0xE81D and 0xE768; new rows are printed by 0xE7C5.
 - observed: Pacing: frame-wait (survey play fact). 13084 interrupts in 15322 frames; IM 2 (I=0x3A, vector at 0x3AFF, handler at 0xFFFF) and IM 1 both seen; OUT (C) writes to 7FFD at 0x3888-0x389C in the handler; no bank other than 0 paged at 0xC000, screen bank 5 only.
-- observed: Start key (simulator, from the run's snapshot, which is at the menu): 0 (keyboard). In play Q and A, O and P move the gyroscope.
+- observed: Start key (simulator, from the run's snapshot, which is at the menu): 0 (keyboard). Keys, from the menu's code (0xE64F-0xE6D6): 0 = Q up, Z down, I left, P right; 1 = Kempston; 2 = 7, 6, 5, 8; 3 = 4, 3, 1, 2. In play 0 quits (0xCF0E). Of the measured keys Q, A, O, P only Q and P steer.
 - inferred: Figures are drawn straight on the screen with save and restore, so the clean scenery is already on the screen once a figure is removed.
 - inferred: The survey's see-through candidate is the figures wearing the scenery's colours: they have no colour of their own.
 - observed (A1): no game logic reads screen pixels: boxes (0xD45D) and a RAM floor map (0xE4C3).
@@ -68,7 +68,7 @@ Moving figures: yes. GATE: OK - every CALL site to the top plot routines in code
   - key Q (the design's): fails it: equal for 328 updates and 874 frames, two lives lost; then one pass of 4 frames in the build against 5, and two games: the meter's ratio over the whole run is 0.7613, no measurement of one game.
   - key O: 1.0000 over 600 updates, but the player stands still: quiet play only.
 - Clean scenery: not built; possible: every screen is made of 8 x 8 tiles with one colour byte each from a table (0xE7C5, 0xE7D2), changed only by the scroll to the next screen (0xE768).
-- Controls: the menu's own choices stay: keys 0 and others, and a Kempston choice (0xE6B4 sets the flag 0xD015, 0xD324 IN A,(31)); nothing to add.
+- Controls: the menu's own choices stay: three sets of keys and a Kempston choice (0xE6B4 sets the flag 0xD015, 0xD324 IN A,(31)); nothing to add.
 - Pace start: 30-40:0
 - Pace keys: Q,A,O,P
 - Pace pass: 0xCEF0
