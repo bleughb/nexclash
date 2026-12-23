@@ -294,4 +294,7 @@ or ORed over scenery, figures wearing the colours of the cells they cross, a mas
 yes or no). The default build stays solid; a `yes` keeps the original's look as the NXC option `Original see-through`, off
 (`seethrough.toggle(<build as the original>)`). A1 needs the answered line, `- Player colour:` and `- Figure outline:`; B2 fails
 (no attempt) a `yes` without its option. A figure's holes can be settled in the notes:
-`- Figure mask: NAME frame N|all X0,Y0-X1,Y1 hole|body: <evidence>`.
+`- Figure mask: NAME frame N|all X0,Y0-X1,Y1 hole|body: <evidence>`. A game that draws through a mask: name it, a line a picture or table,
+`- Game mask: NAME: picture 0xADDR, mask 0xADDR, WxH, rows|columns|cells, set|clear[, N pictures 0xSTEP apart][, bytes N apart][, bank N]: <evidence>`
+(set / clear: which mask bit is the figure). The look reads the bytes from the start state and takes that mask as the body of a figure that is that picture. The line proves nothing by itself: item h fails when the mask does not hold the picture's ink, is a whole
+box, is read by no code of the game in the run, or the original shows scenery inside it.

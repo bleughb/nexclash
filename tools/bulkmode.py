@@ -1521,11 +1521,12 @@ class Gaps(_Found):
     .see: every pixel a judged figure's gaps hold; .blank: [(figure, first pixel)] the original's own mask blanks a gap there;
     .same / .away: [pixels] the figures judged, and those left; .doubt: [(figure's pixels, box in it)] a closed plain region, filled in or left
     open, which the shape alone does not call body or hole; .notes: {NAME: 'hole' | 'body'} the notes' lines that settled one; .open: [(NAME, first pixel)] one they
-    call body, left open; .paper: figures with such a gap filled in the paper's own colour (.sampled: in two papers' colours, each its cell's)."""
+    call body, left open; .masked: {NAME} the notes' `- Game mask:` lines whose picture a figure is; .belied: [(NAME, first pixel)] the
+    original shows scenery inside that mask: not taken; .paper: figures with such a gap filled in the paper's own colour (.sampled: in two papers' colours, each its cell's)."""
     def __init__(self):
         _Found.__init__(self)
         self.first, self.judged, self.left, self.see, self.blank, self.paper, self.sampled = {}, 0, 0, set(), [], [], []
-        self.notes, self.open, self.same, self.away, self.doubt = {}, [], [], [], []
+        self.notes, self.open, self.same, self.away, self.doubt, self.masked, self.belied = {}, [], [], [], [], set(), []
 
     def take(self, g):
         """Add what another Gaps found."""
@@ -1544,6 +1545,77 @@ def _figures_in(layer, part):
     return [q for m in mine for q in _parts(m) if len(q) >= 9] if len(mine) > 1 else []
 
 
+class ReadTap:
+    """Which of the watched addresses the game's own code reads as data: .got {address: PC of the first}. banks: {bank}, the addresses from 0xC000
+    count only with that bank there. Installed on a simulator before it runs (a list memory: a copy of its own class, attach())."""
+
+    def __init__(self, watch):
+        self.watch, self.got = watch, {}                          # watch: {address: bank or None}
+
+    def attach(self, sim, st=None):
+        """-> the simulator to run (a new one for a plain list memory)."""
+        mem = sim.memory
+        if type(mem) is list:
+            from nexclash.divergence import tap_memory
+            new = type(sim)(tap_memory(mem), {})
+            new.registers[:] = list(sim.registers)
+            if sim.tracer is not None:
+                new.set_tracer(sim.tracer)
+            sim, mem = new, new.memory
+        R, watch, got, base = sim.registers, self.watch, self.got, type(mem).__getitem__
+        page = (lambda: st['p7ffd'] & 7) if st else lambda: getattr(mem, 'o7ffd', 0) & 7
+
+        class Tapped(type(mem)):
+            def __getitem__(s, a):
+                if isinstance(a, int) and a in watch and a not in got:
+                    pc = R[24]
+                    if pc >= 0x4000 and not 0 <= a - pc < 4 and (watch[a] is None or a < 0xC000 or page() == watch[a]):
+                        got[a] = pc
+                return base(s, a)
+        mem.__class__ = Tapped
+        return sim
+
+
+def game_masks(lines, peek, read):
+    """The notes' `- Game mask:` lines (figmask.game_mask_lines()) against the game: peek(address, bank) its start state, read {address: PC} what
+    its own code read as data over the before side's run. A line is never believed: its bytes must be a mask of its picture (game_pictures())
+    and the game must read them. -> {'pics': [(NAME, w, h, ink, mask)] of the pictures the game read, 'bad': [refused, with the reason], 'unmet': [NAME of a good
+    mask the game read no byte of in this run while it read another line's: not used, no fault: most pictures of a game are not in one run]}"""
+    from nexclash import figmask
+    out, unread = {'pics': [], 'bad': [], 'unmet': []}, []
+    for d in lines:
+        pics, why = figmask.game_pictures(d, lambda a: peek(a, d['bank']))
+        used = [p for p in pics if sum(a in read for a in p[4]) >= MASK_READ * len(p[4])]
+        if why is None and not used:
+            unread.append(d['name'])
+        if why:
+            out['bad'].append('`- Game mask: %s` refused: %s' % (d['name'], why))
+        out['pics'] += [(d['name'],) + p[:4] for p in used]
+    if out['pics']:
+        out['unmet'] = unread
+    else:
+        out['bad'] += ['`- Game mask: %s` refused: no code of the game read its mask bytes in this run' % name for name in unread]
+    return out
+
+
+MASK_READ = 0.9              # share of a mask's bytes the game's code must read before the mask is one it uses
+
+
+def _game_mask(fig, x0, y0, pics):
+    """The game's own mask of the figure on the screen: that of the picture whose ink it is, pixel for pixel (IN_PLACE both ways). fig: ink pixels of
+    the screen. -> (NAME, mask pixels from (x0, y0)) or None"""
+    box = lambda pts: (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+    f, best = box(fig), None
+    for name, _, _, ink, mask in pics:
+        k = box(ink)
+        for dx in {f[0] - k[0], f[2] - k[2]}:
+            for dy in {f[1] - k[1], f[3] - k[3]}:
+                n = sum((x + dx, y + dy) in fig for x, y in ink)
+                if n >= IN_PLACE * max(len(fig), len(ink)) and (best is None or n > best[0]):
+                    best = n, name, {(x + dx - x0, y + dy - y0) for x, y in mask}
+    return best and best[1:]
+
+
 def filled_holes(shot, others=(), lines=()):
     """Figures whose sprite fills a gap of the figure (owner, 2026-12-22: "The area between the legs should be see through!
     it's a person."): solid means the figure's body, not its box and not every paper pixel inside its outline. Per sprite
@@ -1556,7 +1628,8 @@ def filled_holes(shot, others=(), lines=()):
     right, but a fill that takes the colour of the cell behind is not (.sampled: two such colours in one figure; one alone
     cannot be told from a fixed colour at one moment: item f follows it over the run). others: the other moments. lines:
     figure_mask_setting() of the notes: a gap they call body may be filled (.open when it is not), one they call a hole counts
-    whatever its shape says. A part that several sprite figures build (a man against a door frame that is sprites too) and that shows a fault
+    whatever its shape says. shot['game_masks'] (game_masks()): a figure that is one of those pictures has the game's own mask as its body,
+    unless the original shows scenery inside it. A part that several sprite figures build (a man against a door frame that is sprites too) and that shows a fault
     is judged again figure by figure: the ground between two figures is a gap of neither. -> Gaps"""
     out = Gaps()
     layer = shot.get('layer') or {}
@@ -1591,7 +1664,16 @@ def _part_gaps(shot, part, others, lines):
         out.same.append(on)
         fig, scenery = got
         x0, x1, y0, y1 = min(p[0] for p in on), max(p[0] for p in on), min(p[1] for p in on), max(p[1] for p in on)
-        m = figmask.body_masks([(x1 - x0 + 1, y1 - y0 + 1, {(x - x0, y - y0) for x, y in fig})])[0]
+        frame = x1 - x0 + 1, y1 - y0 + 1, {(x - x0, y - y0) for x, y in fig}
+        its = _game_mask(fig, x0, y0, (shot.get('game_masks') or {}).get('pics', ()))
+        if its and scenery is not None:                            # the game would hide the scenery there: does it?
+            under = [p for p in ((x + x0, y + y0) for x, y in its[1] - frame[2]) if _on(p) and _bit(scenery, *p)]
+            if len(under) >= MASKED_MIN and sum(_bit(before, *p) for p in under) > MASKED_SHOWN * len(under):
+                out.belied.append((its[0], min(on)))
+                its = None
+        if its:
+            out.masked.add(its[0])
+        m = figmask.body_masks([frame], masks=[its[1]] if its else None)[0]
         gaps, body = m.see_through(sure=True), set(m.body)
         doubt = [r - gaps for r in m.holes if not r <= gaps]
         if lines:
@@ -1605,6 +1687,8 @@ def _part_gaps(shot, part, others, lines):
                         out.open.append((said[0], min(bare)))
                     doubt = [r for r in doubt if not r & set(region)]
                     gaps, body = (gaps | set(region), body - set(region)) if said[1] == 'hole' else (gaps - set(region), body | set(region))
+        if its:                                                    # the build may still cut the mask's surround: open there is no hole
+            out.see |= {(x + x0, y + y0) for x, y in figmask.body_masks([frame])[0].see_through()}
         near = {(x + dx, y + dy) for x, y in body for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
         out.see |= {(x + x0, y + y0) for x, y in gaps.union(*doubt)}
         bad, papers = [], {}
@@ -1801,6 +1885,12 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     edges, gaps_of, votes = {}, {}, 0          # {figure: [kinds its outline read, the first moment, bare?]}; {figure: [gaps judged?, first]}
     mask_lines, unread = figure_mask_setting(notes_text)
     items['h'] += unread
+    from nexclash import figmask
+    game_lines, unread = figmask.game_mask_lines(notes_text)
+    items['h'] += unread + next((s['game_masks']['bad'] for s in shots if s.get('game_masks')), [])
+    if game_lines and not see_through and not any(s.get('game_masks') for s in shots):
+        items.add('h', 'the notes\' `%s` line(s): this look did not read the game\'s memory for them' % figmask.GAME_KEY)
+    masked, belied = set(), {}
     settled, bare, used = {}, [], set()
     kept, words, kwhy = colours_kept_setting(notes_text)
     from nexclash import figlog, figoutline, looksbs, playercolour
@@ -1847,6 +1937,9 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         h = mask_holes(s['layer'])
         fh = filled_holes(s, shots, mask_lines) if not see_through else Gaps()
         settled.update(fh.notes)
+        masked |= fh.masked
+        for name, p in fh.belied:
+            belied.setdefault(name, 'frame %d%s at %s' % (s['frame'], at, p))
         if fh.open:                 # not a fault: a picture matches a line by size and place only
             items.unsure['c'] = ('frame %d%s: the notes call a gap of %s body, the build leaves one of that size and place open (at %s)'
                                  % ((s['frame'], at) + fh.open[0]))
@@ -1889,7 +1982,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
             items['h'].append('frame %d%s: %d figure(s) with a gap filled in (first at %s: %d sprite pixels over background the '
                               'original shows inside the figure\'s outline, from %s): solid is the figure\'s body, the gaps between '
                               'legs, under arms and inside rings show the scenery (nexclash/figmask.py; part of the body after all: '
-                              '`- Figure mask: NAME frame N X0,Y0-X1,Y1 body: <evidence>`)'
+                              '`- Figure mask: NAME frame N X0,Y0-X1,Y1 body: <evidence>`, or the game\'s own mask, `- Game mask:`, docs/BULK.md)'
                               % (s['frame'], at, len(fh), fh[0], fh.why[fh[0]], fh.first[fh[0]]))
         votes += sum(depth_votes(s['before_scr'], s['layer'], after_scr=s.get('after_scr')))
         d = depth_problem(s['before_scr'], s['layer'], after_scr=s.get('after_scr'))
@@ -1937,6 +2030,12 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
         if holes_left:
             items.add('c', 'holes in %d figure(s) the original never shows in the same place and pose (%s)'
                            % (len(holes_left), holes_left[0]))
+        if masked:
+            unmet = next((s['game_masks']['unmet'] for s in shots if s.get('game_masks')), [])
+            notes.append('the body of %s is the game\'s own mask, read from its memory at the notes\' `%s` line%s' % (
+                ', '.join(sorted(masked)), figmask.GAME_KEY, '; not met in this run, so not used: %s' % ', '.join(unmet) if unmet else ''))
+        for name, where in sorted(belied.items()):
+            items['h'].append('%s: the original shows scenery inside the mask the notes\' `%s %s` line names: not its mask, or not used so' % (where, figmask.GAME_KEY, name))
         if settled:
             notes.append('gaps settled by the notes\' `- Figure mask:` lines (matched by size and place: check the pictures): %s'
                          % ', '.join('%s %s' % kv for kv in sorted(settled.items())))
@@ -2431,7 +2530,7 @@ CONTROLS = (997, 4999, 19997, 39989)   # T: the before side again with the inter
                                        # a quarter-frame shift is re-synced by the game's first HALT and changes nothing)
 
 
-def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART):
+def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, notes=None):
     """-> shots (judge()). The plain build (or, without one, the original snapshot, 128K too) and the sprite build run with the same
     start keys and held keys (the pace report's inputs, not the recording) in the toolkit's simulator. The before side is
     taken at four frames; with a pass address (at: the `Pace pass`) the sprite build is taken when it has run that address
@@ -2444,7 +2543,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     carries the original's cells that blink around it ('blink', blink_cells(), item f); all carry the build's one figure log over
     the whole run ('figures', nexclash/figlog.py, item f). A moment the build never reaches has no
     after picture ('after_scr' None). With a pass address, a side that ran it and then not for `restart` frames has left
-    play (game over, the title): its start keys are pressed again, so both sides keep playing (0: never)."""
+    play (game over, the title): its start keys are pressed again, so both sides keep playing (0: never). notes: the game's notes; their
+    `- Game mask:` lines are read from the snapshot and held against what the before side's code reads ('game_masks', game_masks())."""
     from nexclash import bank128, looksbs, pacerun
     from nexclash.simrun import parse_keys
     from skoolkit.snapshot import Snapshot
@@ -2461,6 +2561,9 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     frames += after                              # the run: the start schedule, then the play frames the moments share
     controls = CONTROLS if controls is None else controls
     from nexclash import figlog
+    from nexclash import figmask
+    mask_lines = figmask.game_mask_lines(notes)[0]
+    tap_ = ReadTap({a: d['bank'] for d in mask_lines for k in range(d['n']) for a, _, _ in figmask._plane(d, d['mask'] + k * d['step'])}) if mask_lines else None
     rom_writes = [{}]                            # the sprite build's hook writes that a ROM swallowed, over the whole run
     figs = figlog.FigureLog(split_outline)       # item f: the colours the build shows each figure in, over the whole run
     run_colours = set()                          # item f: every colour the original's screen shows in play, over the whole run
@@ -2473,6 +2576,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
                 rom_writes[0] = st.get('rom_writes') or {}
         else:
             sim, st, tap = pacerun.original_sim(snapshot, allow128=True)[0], None, SpriteTap(None, None)   # 128K: its paging
+        if tap_ and want is None and not shift and horizon is None:
+            sim = tap_.attach(sim, st)
         shots, near = [], []                         # near: the best frame so far in the window after the pass count is met
         keys_now, seen = list(sched), [0, 0, play_from]  # this side's schedule (pacerun.run reads it each frame); passes, when
         #                                              they last rose, the frame the last start keys end
@@ -2557,6 +2662,11 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     # interrupt at other phases (no build change: the game's own randomness); each moment is judged against the run
     # closest to the build's screen, and says so ('control_phase'). The same when only the bitmap away from the figures
     # differs (hooks that shift the game flow a few steps: enemy shots elsewhere, a scroll out of phase, one paper colour).
+    if mask_lines:
+        ram, banks = snap.ram(-1), len(snap.ram(-1)) > 49152
+        paged = [5, 2, snap.out7ffd & 7] if banks else None
+        look_at = lambda a, bank: ram[a - 0x4000] if not banks else ram[(bank if bank is not None and a >= 0xC000 else paged[(a >> 14) - 1]) * 0x4000 + (a & 0x3FFF)]
+        masks = game_masks(mask_lines, look_at, tap_.got)
     alts = [(0, before)]
     room = lambda b, a: cells_agree(b[1], a[1], figure_cells(a[2]))
     view = lambda b, a: scenery_share(b[1], a[1], a[2])
@@ -2574,6 +2684,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
                 'after_frame': a[0] if a else None, 'after_scr': a[1] if a else None, 'after_pic': a[3] if a else None,
                 'layer': a[2] if a else {}, 'control_phase': p, 'run_colours': sorted(run_colours),
                 'figures': figs, 'align': a[5] if a else None, 'blink': sorted(b[6]), 'cells_log': a[7] if a else None, 'before_log': b[7], 'rom_writes': rom_writes[0]}
+        if mask_lines:
+            shot['game_masks'] = masks
         shot['comparable'] = comparable(shot)
         out.append(shot)
     return out
@@ -3526,6 +3638,61 @@ def selfcheck():
     scen_ = lambda own_: judge_items([dict(gapshot(dots, None, own_), layer={})], 1.0, a, no_sprites=True)[0]     # noqa: E731
     got = [(x.not_judged(NO_SPRITE_NA).get('g', ''), len(x['g'])) for x in (scen_(dots), scen_(bytes([255]) * 6144 + dots[6144:]))]
     want(got[0] == ('', 0) and 'agree: frame 9 ' in got[1][0] and not got[1][1], 'item g at a moment with no sprite: %r' % got)
+    # the game's own mask (hop_n_chop): a dark head whose line has a 1-pixel break, legs apart. No mask: head and legs are one gap, filled fails.
+    # With it the head passes and a filled leg gap still fails; another picture's mask does nothing; one the original shows scenery in is refused
+    hero_ = figmask._art(['..########......'] + ['..#......#......'] * 2 + ['.........#......'] + ['..#......#......'] * 2 + ['..########......'] + ['...######.......'] * 2
+                         + ['..##....##......'] + ['..#......#......'] * 6)[2]
+    hmask_ = hero_ | {(x, y) for x in range(2, 10) for y in range(7)} | {(x, y) for x in (1, 2, 3, 8, 9, 10) for y in range(9, 16)}
+    hair_, legs_gap_ = {(x, y) for x in range(3, 9) for y in range(1, 6)}, {(x, y) for x in range(3, 9) for y in range(10, 16)}
+    def hero_look(fill, pics=None, scenery=(), bad_=()):
+        own_, orig_ = bytearray(6144) + bytes([0x30]) * 768, None
+        for x, y in scenery:
+            setbit(own_, 80 + x, 80 + y, 1)
+        orig_ = bytearray(own_)
+        for x, y in hero_:
+            setbit(orig_, 80 + x, 80 + y, 1)
+        lay_ = {(80 + x, 80 + y): (0, 0, 0) if (x, y) in hero_ else (205, 0, 0) for x, y in hero_ | set(fill)}
+        s_ = {'frame': 9, 'before_scr': bytes(orig_), 'after_scr': bytes(own_), 'layer': lay_, 'comparable': True, 'before_pic': looksbs.ula_picture(bytes(orig_)),
+              'after_pic': looksbs.draw_layer(looksbs.ula_picture(bytes(own_)), lay_)}
+        if pics is not None:
+            s_['game_masks'] = {'pics': pics, 'bad': list(bad_), 'unmet': []}
+        it_, li_ = judge_items([s_], 1.0, a, notes_text='- Game mask: hero: picture 0x9000, mask 0x9020, 16x16, rows, set: the drawer\n')
+        return len(it_['h']), 'the game\'s own mask, read' in ' '.join(li_), 'did not read' in it_.unsure.get('h', '')
+    its_, other_ = [('hero', 16, 16, hero_, hmask_)], [('hero', 16, 16, {(y, x) for x, y in hero_}, {(y, x) for x, y in hmask_})]
+    got = [hero_look(hair_), hero_look(hair_, its_), hero_look(hair_ | legs_gap_, its_), hero_look(legs_gap_, its_), hero_look(hair_, other_),
+           hero_look(hair_, its_, {(4, 2), (6, 2), (4, 4), (6, 4)}), hero_look((), its_), hero_look((), [], bad_=['refused'])]
+    want(got == [(1, False, True), (0, True, False), (1, True, False), (1, True, False), (1, False, False), (2, False, False), (0, True, False), (1, False, False)],
+         'item h with the game\'s own mask: %r' % got)
+    # ... whose bytes must be a mask of that picture, and read by the game's own code: as data, not as code, in its bank
+    from skoolkit.simulator import Simulator as Sim_
+    from skoolkit.pagingtracer import Memory as Mem_
+    rowb = lambda pts: [sum(((x + i, y) in pts) << (7 - i) for i in range(8)) for y in range(16) for x in (0, 8)]          # noqa: E731
+    ram_ = [0] * 65536
+    ram_[0x9000:0x9040] = rowb(hero_) + rowb(hmask_)
+    mline = '- Game mask: %s: picture 0x%04X, mask 0x%04X, 16x16, rows, set: 0x8000 reads it'                       # noqa: E731
+    lines_ = [figmask.game_mask_lines(mline % x)[0] for x in (('hero', 0x9000, 0x9020), ('wrong', 0x9000, 0x9100), ('hero', 0x9000, 0x9020))]
+    def taken(ls, lo, n, run=True):
+        ram_[0x8000:0x800B] = [0x21, lo & 255, lo >> 8, 0x06, n, 0x7E, 0x23, 0x10, 0xFC, 0x18, 0xFE]                 # LD HL,lo / LD B,n / LD A,(HL) / INC HL / DJNZ
+        t_ = ReadTap({q: None for d_ in ls for q, _, _ in figmask._plane(d_, d_['mask'])})
+        sim_ = t_.attach(Sim_(list(ram_), {'PC': 0x8000}))
+        while run and sim_.registers[24] != 0x8009:
+            sim_.opcodes[sim_.memory[sim_.registers[24]]]()
+        g_ = game_masks(ls, lambda q, b_: ram_[q], t_.got)
+        return len(g_['pics']), len(g_['bad']), len(g_['unmet'])
+    got = [taken(lines_[0], 0x9020, 32), taken(lines_[0], 0x9020, 9), taken(lines_[0], 0x9000, 32), taken(lines_[1], 0x9100, 32), taken(lines_[0], 0, 1, False)]
+    ram_[0x9040:0x9080] = ram_[0x9000:0x9040]
+    got.append(taken(lines_[0] + figmask.game_mask_lines(mline % ('hero 2', 0x9040, 0x9060))[0], 0x9020, 32))
+    want(got == [(1, 0, 0), (0, 1, 0), (0, 1, 0), (0, 1, 0), (0, 1, 0), (1, 0, 1)], 'a mask line held against the game\'s own reads: %r' % got)
+    seen_ = []
+    for bank_ in (1, 3):
+        mem_ = Mem_(out7ffd=3)
+        for i, v in enumerate([0x3A, 0x00, 0xC1]):                                                                       # LD A,(0xC100) with bank 3 there
+            mem_[0x8000 + i] = v
+        t_ = ReadTap({0xC100: bank_, 0x8001: None})
+        sim_ = t_.attach(Sim_(mem_, {'PC': 0x8000}))
+        sim_.opcodes[sim_.memory[0x8000]]()
+        seen_.append(sorted(t_.got))
+    want(seen_ == [[], [0xC100]], 'reads in the wrong bank, or of code: %r' % seen_)
     # colours the owner kept: only those on the line, and only with a date and the words
     odd = dict(gapshot(dots, None), run_colours=[(0, 0, 0)])
     odd['layer'] = {p_: (109, 109, 109) for p_ in odd['layer']}

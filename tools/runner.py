@@ -2825,7 +2825,7 @@ def _look_readers():
     out.update({'bulkmode.' + n: getattr(bulkmode, n) for n in ('no_sprite_route', 'figure_colours_kind', 'figure_colours_names', 'items_on_ula')})
     out['bulkmode.mark_overlay'] = lambda notes: noted_defaults(notes or '').get(1, ('',))[0] == 'not covered'
     out['figoutline.setting'], out['playercolour.setting'] = word(figoutline.setting), word(playercolour.setting)
-    out['figmask.overrides'] = figmask.overrides
+    out['figmask.overrides'], out['figmask.game_mask_lines'] = figmask.overrides, figmask.game_mask_lines
     return out
 
 
@@ -3478,7 +3478,7 @@ def _b2_look_bulk(ctx, capture=None):
         return 'look: `Pace pass`: %s' % e
     try:
         shots = (capture or bulkmode.capture)(build_snapshot(ctx), plain[0] if plain else None, sprites[0], start,
-                                              _held(keys), at=at)
+                                              _held(keys), at=at, notes=notes)
         bulkmode.write_pictures(shots, out)
     except Exception as e:      # noqa: BLE001 - a picture that cannot be made is a fault for the run, not a question
         return Fault('look fault (a: the picture checks could not run): %s' % str(e)[:200])
@@ -6900,7 +6900,8 @@ def selfcheck_precheck():
                              ('- Default 1: not covered: no figure plotter\n', 'mark overlay'),
                              ('- Figure outline: none: the figures never merge\n', 'figoutline'),
                              ('- Player colour: game ink 6, bright 1: the game paints him\n', 'playercolour'),
-                             ('- Figure mask: walk frame all 0,0-3,3 hole: between the legs\n', 'figmask.overrides')):
+                             ('- Figure mask: walk frame all 0,0-3,3 hole: between the legs\n', 'figmask.overrides'),
+                             ('- Game mask: walk: picture 0x9000, mask 0x9048, 24x24, cells, set: 0xE700 draws it\n', 'figmask.game mask lines')):
             open(notes, 'w', encoding='utf-8').write(text0 + extra)
             got = gate()
             want(got is None if stale is None else isinstance(got, NotCounted) and stale in got,
