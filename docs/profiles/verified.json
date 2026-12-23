@@ -4425,6 +4425,36 @@
     }
    ]
   },
+  "89aa30f2824f9f5c54e75ac87c2d8d0d": {
+   "game": "Hudson Hawk (128K)",
+   "doc": "hudson_hawk.md",
+   "nex": {
+    "plain": "9107db88da2c86f69805e1fa4ecd95aa",
+    "sprites": "f1e025d4255a8f3281aaec25cebb9a40",
+    "sprites_nooutline": "8a21b09c4f14f8cff1ce081bc83cd6af",
+    "sprites_joystick": "b1093d448d3875ec70e1f83776144913"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "hudson_hawk",
+     "game": "Hudson Hawk (128K)",
+     "doc": "hudson_hawk.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9107db88da2c86f69805e1fa4ecd95aa",
+      "sprites": "f1e025d4255a8f3281aaec25cebb9a40",
+      "sprites_nooutline": "8a21b09c4f14f8cff1ce081bc83cd6af",
+      "sprites_joystick": "b1093d448d3875ec70e1f83776144913"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "744a9304515fb959cc2cc2abdef7eb80": {
    "game": "Hysteria",
    "doc": "hysteria.md",
@@ -5053,6 +5083,32 @@
      "nex": {
       "plain": "26f7e8393307efc0784118bd081489f3",
       "sprites": "dd52fbef535cae2a15158132ddda2cc3"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "02c7dc2326bc66ff3400516b5fa35971": {
+   "game": "Laser Squad (128K)",
+   "doc": "laser_squad.md",
+   "nex": {
+    "plain": "2f89a74dcfd982c2e191e4f07614e7e7",
+    "sprites": "6a2b5231dbd7dff73184569e698c65d9"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "laser_squad",
+     "game": "Laser Squad (128K)",
+     "doc": "laser_squad.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2f89a74dcfd982c2e191e4f07614e7e7",
+      "sprites": "6a2b5231dbd7dff73184569e698c65d9"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -6633,6 +6689,38 @@
     }
    ]
   },
+  "ee60fc5434ac6c07efa815152f69ae0a": {
+   "game": "Pippo (48K)",
+   "doc": "pippo.md",
+   "nex": {
+    "plain": "6ee5e513d7dc48fd33cfdc353f3ad8d9",
+    "sprites": "448979fb68a61c6aafbee9be79f1d751",
+    "sprites_nooutline": "7f7a0f7b79f4b549b670605d6e0dd572",
+    "sprites_original": "8e53d840478329e695c0410fad6d0982",
+    "sprites_steps": "c8705f83fe10d0a29bdf6c1922b2c7b8"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "pippo",
+     "game": "Pippo (48K)",
+     "doc": "pippo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "6ee5e513d7dc48fd33cfdc353f3ad8d9",
+      "sprites": "448979fb68a61c6aafbee9be79f1d751",
+      "sprites_nooutline": "7f7a0f7b79f4b549b670605d6e0dd572",
+      "sprites_original": "8e53d840478329e695c0410fad6d0982",
+      "sprites_steps": "c8705f83fe10d0a29bdf6c1922b2c7b8"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "12b2b90720c396c1aa5dbe768a880ed5": {
    "game": "Platoon",
    "doc": "platoon.md",
@@ -8081,6 +8169,34 @@
     }
    ]
   },
+  "ae2cf2759996facce78239347b044951": {
+   "game": "Strike Force Cobra (48K)",
+   "doc": "strike_force_cobra.md",
+   "nex": {
+    "plain": "ca62d91c9b9a85dea78bd716a1260acd",
+    "sprites": "f264a7256f4f0966711718c6c0a67760",
+    "nooutline": "f70eb566796951bb1238bea128b7c8d1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "strike_force_cobra",
+     "game": "Strike Force Cobra (48K)",
+     "doc": "strike_force_cobra.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ca62d91c9b9a85dea78bd716a1260acd",
+      "sprites": "f264a7256f4f0966711718c6c0a67760",
+      "nooutline": "f70eb566796951bb1238bea128b7c8d1"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "4043b03c0cd83a6efc95f597393f4873": {
    "game": "Super Tank Simulator",
    "doc": "super_tank_simulator.md",
@@ -8209,6 +8325,38 @@
      "nex": {
       "plain": "b8bc2dbae98346941f673fbc4c1002ef",
       "sprites": "32f9e3debf3266110ce4562c0d83555c"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "24df469c9de54d9e0d8c9a7f0a4be062": {
+   "game": "Terramex (128K)",
+   "doc": "terramex.md",
+   "nex": {
+    "plain": "5fba98100e65329a9a26a2a9abf3b231",
+    "sprites": "cf48d84d1dd6056c5bacd79ca8f9df54",
+    "nooutline": "828a8604268ea2c69c320d36283b72aa",
+    "clean": "98adebfbd2410f09d635eeb593fe1392",
+    "clean_nooutline": "b0a9d0a2076686db8c2edfdda8aa1e21"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "terramex",
+     "game": "Terramex (128K)",
+     "doc": "terramex.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5fba98100e65329a9a26a2a9abf3b231",
+      "sprites": "cf48d84d1dd6056c5bacd79ca8f9df54",
+      "nooutline": "828a8604268ea2c69c320d36283b72aa",
+      "clean": "98adebfbd2410f09d635eeb593fe1392",
+      "clean_nooutline": "b0a9d0a2076686db8c2edfdda8aa1e21"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -8385,6 +8533,38 @@
      "nex": {
       "plain": "f934a10ef89865f0764e13a4eaba07ec",
       "sprites": "e20dcd9755589548125bbce665a16e00"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "a8252a8fda222fbde023ec3ea07b2396": {
+   "game": "Tir Na Nog (48K)",
+   "doc": "tir_na_nog.md",
+   "nex": {
+    "plain": "b447e7e23026d668a800d3d1decb6857",
+    "sprites": "269c8c7b5bffc76149bb1bd37ac978bb",
+    "nooutline": "d402b2fa5800c185c3c37b2c1b751f8e",
+    "seethrough": "a4ea28a43cb643c911dddb92726b3f77",
+    "joystick": "3565b7bfdf46a3cd10eaeffc36056b5b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "tir_na_nog",
+     "game": "Tir Na Nog (48K)",
+     "doc": "tir_na_nog.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b447e7e23026d668a800d3d1decb6857",
+      "sprites": "269c8c7b5bffc76149bb1bd37ac978bb",
+      "nooutline": "d402b2fa5800c185c3c37b2c1b751f8e",
+      "seethrough": "a4ea28a43cb643c911dddb92726b3f77",
+      "joystick": "3565b7bfdf46a3cd10eaeffc36056b5b"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -9096,6 +9276,36 @@
     }
    ],
    "edition_of": "yie_ar_kung_fu"
+  },
+  "57e45ce79cfe07152c98c9a62a91cb72": {
+   "game": "Zombie Calavera Prologue (48K)",
+   "doc": "zombie_calavera_prologue.md",
+   "nex": {
+    "plain": "b3f690869c25c92c6f46be62771a0326",
+    "sprites": "30852201c33958cb7fda0be6f09c55ea",
+    "coloured": "a371bfebfe4dcffa3e2e4c08426f9f91",
+    "coloured_noedges": "adfb0cde568de918dcf9053c57cef5cc"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "zombie_calavera_prologue",
+     "game": "Zombie Calavera Prologue (48K)",
+     "doc": "zombie_calavera_prologue.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b3f690869c25c92c6f46be62771a0326",
+      "sprites": "30852201c33958cb7fda0be6f09c55ea",
+      "coloured": "a371bfebfe4dcffa3e2e4c08426f9f91",
+      "coloured_noedges": "adfb0cde568de918dcf9053c57cef5cc"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
   },
   "de929eb17798c9bbcd5987e24b39dc3b": {
    "game": "Zynaps (48K)",
