@@ -325,6 +325,8 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Dustin (48K) (dustin): `dustin.nex` 1f89031b5edd36d337a4c2e5befef001, `dustin_sprites.nex` 73f3359fff55d5ffc06e02f931099d77, `dustin_nooutline.nex` a352ae2c0016b821c0ac24eccccd7f7e; verified never
 - Fantastic Voyage (128K) (fantastic_voyage): `fantastic_voyage.nex` 7b0558f488627a2b4dd8a2bffc1d0d36, `fantastic_voyage_sprites.nex` 457f60981d1721bb2828e4b0caa97e27, `fantastic_voyage_nooutline.nex` 6d332e4edc7b0af57e934bbcb20d7540, `fantastic_voyage_player.nex` 7719a819ecefc7c4ed853e6c9b0a4f85; verified never
 - Kokotoni Wilf 1984 Elite Systems (48K) (kokotoni_wilf_1984_elite_systems): `kokotoni_wilf_1984_elite_systems.nex` b448131f56208aa0f61fe880bde95c02, `kokotoni_wilf_1984_elite_systems_sprites.nex` 2936cabc1f9a4a9e652dd45ab8a83553; verified 2026-12-19
+- La Corona Encantada (48K) (la_corona_encantada): `la_corona_encantada.nex` 540032a301962bec2c2e06479cde357e, `la_corona_encantada_sprites.nex` d2d80102fe5fb8bee8742a48c911fc0c; verified never
+- Laser Squad (128K) (laser_squad): `laser_squad.nex` 2f89a74dcfd982c2e191e4f07614e7e7, `laser_squad_sprites.nex` 6a2b5231dbd7dff73184569e698c65d9; verified never
 - Mad Mix Game (128K) (mad_mix_game): `mad_mix_game.nex` 84d156666f2dc98d6de3fc9e7f73f23c, `mad_mix_game_sprites.nex` 383243b1f20f9d5c69705180c6b83125, `mad_mix_game_nooutline.nex` 67a8f4d79a3bfd32c40677a290d4bb8d; verified never
 - Battlecar Marauder (128K) (marauder): `marauder.nex` e70743399fd007ef02c47d44e66541ca, `marauder_sprites.nex` 500db8c7461a33aeafa184af0cf7e686; verified never
 - Marsport (48K) (marsport): `marsport.nex` a710a170739ab6d81e75b6d40909547e, `marsport_sprites.nex` a4a0bca07281dbb194a950ff6e40ac49; verified never
@@ -342,10 +344,12 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Soldier of Fortune (1988, 48K) (soldier_of_fortune_1988_firebird): `soldier_of_fortune_1988_firebird.nex` 8c46594f7479d9051a00cd229b9306f2, `soldier_of_fortune_1988_firebird_sprites.nex` 92db4480d48754f9019802a27fbfdeed; verified 2026-12-20 (machine-played)
 - Spellbound (48K) (spellbound_48k): `spellbound_48k.nex` 500b8f1e997fb38ba4715ca37e195d43, `spellbound_48k_sprites.nex` c0c4022446809afcf0f7b4713adc487d; verified 2026-12-20
 - Terra Cresta (128K) (terra_cresta): `terra_cresta.nex` b8bc2dbae98346941f673fbc4c1002ef, `terra_cresta_sprites.nex` 32f9e3debf3266110ce4562c0d83555c; verified never
+- Terramex (128K) (terramex): `terramex.nex` 5fba98100e65329a9a26a2a9abf3b231, `terramex_sprites.nex` cf48d84d1dd6056c5bacd79ca8f9df54, `terramex_nooutline.nex` 828a8604268ea2c69c320d36283b72aa, `terramex_clean.nex` 98adebfbd2410f09d635eeb593fe1392, `terramex_clean_nooutline.nex` b0a9d0a2076686db8c2edfdda8aa1e21; verified never
 - Thrust (48K) (thrust): `thrust.nex` 23eaf62a1e211ffed84dd0ed1d811ca3, `thrust_sprites.nex` 3c1007b713bdfdfc50eb84d448ea5404, `thrust_nooutline.nex` 521fafb51fdc36e0ec043404ead61685, `thrust_original.nex` 8ff68e0bb2cdd63a4dd8e8343f1db25c, `thrust_joystick.nex` 6923d855b54e96d1e38c0c0e446d9a7e; verified never
 - Trashman (48K) (trashman): `trashman.nex` ef55896801aa9421615d58d410b4e9b4, `trashman_sprites.nex` d0e8756e3bbdb8993a482dc2e68218e5, `trashman_nooutline.nex` f67746e512f810585bbbb0fd1711a501; verified never
 - Turmoil (48K) (turmoil): `turmoil.nex` caf85ddb25a5d16d8ffbf78f5c265ad4, `turmoil_sprites.nex` efc2acfbd43ae886abf4101ae2cf194c; verified never
 - Way of the Tiger (way_of_the_tiger_1986_kixx): `way_of_the_tiger_1986_kixx.nex` 4b00abdadcad716c489519c8447c3233, `way_of_the_tiger_1986_kixx_sprites.nex` 89e8f8cd6bf1b9d9d3f89cdedf1a9a1c; verified 2026-12-19 (machine-played; deferred to a person 2026-12-19: first round on a machine-played recording only; a person's playthrough is owed before this counts as fully verified)
+- Zombie Calavera Prologue (48K) (zombie_calavera_prologue): `zombie_calavera_prologue.nex` b3f690869c25c92c6f46be62771a0326, `zombie_calavera_prologue_sprites.nex` 30852201c33958cb7fda0be6f09c55ea, `zombie_calavera_prologue_coloured.nex` a371bfebfe4dcffa3e2e4c08426f9f91, `zombie_calavera_prologue_nooutline.nex` adfb0cde568de918dcf9053c57cef5cc; verified never
 - Zynaps (48K) (zynaps): `zynaps.nex` 3883e4d7a62715f5f123ab13dfd66b29, `zynaps_sprites.nex` 6efd028e608bfcf4abfc02f2adb2ee3e; verified 2026-12-20
 <!-- end generated -->
 

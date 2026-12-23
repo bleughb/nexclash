@@ -1,0 +1,30 @@
+{
+ "id": "lesson.nxc-looks-on-one-line",
+ "kind": "method",
+ "claim": "Variants of one look (coloured, with or without an outline) go on the NXC colours line as sets, with a colours label of the game's own: they change the same bytes, which two toggles may not.",
+ "limit": "The menu shows 12 letters of a set's name and steps through the sets in ABC order: choose short names so that the first one is the one to meet first. The label holds 16 letters.",
+ "evidence": [
+  {
+   "game": "games/zombie_calavera_prologue.md",
+   "text": "Coloured figures: off, Black edges, No edges. Three builds differ in patterns and six palette entries; the patch gives each of them exactly on read-back.",
+   "shown_on": "analysis",
+   "quote": "One menu line with two choices, not two toggles"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "words": [
+  "NXC menu",
+  "colour set",
+  "toggle",
+  "outline option",
+  "option name",
+  "colours_label"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}
