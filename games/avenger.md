@@ -128,7 +128,7 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - [local: the game's own masks and pictures laid over the build's scenery] worked: at every pass the result must be the original's window bit for bit; it proves place, picture and order without trusting the sprites' own model.
 - [local: figure colours chosen by the picture, not by who carries it] failed: a star is white in flight (record 6) but blinks on the floor (records 4, 5), where the game recolours its cells; it was built white in both. Found by the independent tester; every check passed. Cure: list the colour writers and compare what they write with the sprites, cell by cell; that check fails on the old build.
 - [local: ink taken for the body in every picture] failed: burst, smoke and star are light with thin dark lines; with ink as the body they came out as their own negatives. Draw every kind beside the original on a light and on a dark floor before choosing which half gets the colour.
-- [local: the option in the figures' patterns] failed: `Ninja bright red` and `No figure outlines` changed the same bytes and could not be offered together; the ninja now has his own set of sprite colours and the option changes two bytes of a list.
+- [local: the option in the figures' patterns] failed: `Ninja bright red` and `No figure outlines` changed the same bytes; the ninja now has his own sprite colours and the option changes two bytes.
 
 ## Friction
 - reuse: [none: nothing hand-made]
