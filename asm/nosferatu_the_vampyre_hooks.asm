@@ -214,12 +214,14 @@ e_box:  ENTER
         pop ix
         pop de
         pop bc
+box_back:                                       ; from here to box_out an interrupt's count is no longer added to R (a few in 1,800)
         RBACK D_BOX
         ld h,a
         LEAVE
         ld a,h
         ld r,a
         nextreg 0x50,0xFF
+box_out:
         pop af
         pop hl
         ret

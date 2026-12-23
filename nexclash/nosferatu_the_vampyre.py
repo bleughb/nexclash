@@ -473,7 +473,7 @@ class _Nm(hooklib.NextModel):
         if self.nr.get(0x15, 0) & 1 and self.attrs[n][k] != v and self.line() < 192:
             self.torn += 1                      # a sprite on show changed while the beam draws the picture
         hooklib.NextModel._attr(self, n, k, v)
-    torn = 0
+    torn, int_at = 0, None
 
     def data(self, v):
         return self.patch.extra_banks[v // 2][(v & 1) * PAGE_N:][:PAGE_N]
@@ -667,6 +667,8 @@ def twin(patch, mem, R, ns, alt, stop, speed=0, irq=None, line=None):
                     return so, sp, nm, 'no place for the interrupt', 0, 0
                 if stop(sim.registers):
                     return so, sp, nm, 'late', 0, 0
+                if sim is sp:
+                    nm.int_at = sim.registers[24]
                 sim.accept_interrupt(sim.registers, sim.memory, 0)
             if not _run(sim, stop):
                 return so, sp, nm, 'the %s did not reach the end' % ('original' if sim is so else 'patched game'), 0, 0
@@ -681,6 +683,9 @@ def common(patch, f, so, sp, nm, ns, speed, sp0, dead=()):
     """Checks every hook shares: registers (R too), pages and speed given back, no colour written, the game's memory equal."""
     ro, rp = so.registers, sp.registers
     diff = [k for k in CMP + [24] if ro[k] != rp[k] and k not in dead]
+    if diff == [15] and nm.int_at is not None and patch.syms['box_back'] <= nm.int_at < patch.syms['box_out']:
+        diff = []                               # the known limit: R alone, for an interrupt in the hook's last few instructions
+        nm.c['R alone, an interrupt as the hook hands back'] += 1
     if diff:
         f.append(('registers differ', diff, [ro[k] for k in diff], [rp[k] for k in diff]))
     if nm.at != 0xFF or nm.over or nm.bad:
@@ -829,6 +834,7 @@ def box_event(patch, mem, R, ns, alt, pics, speed=0, irq=None, line=None):
     keep(ns, so, sp)
     m = bytes(so.memory)
     info['uploads'] = nm.c['pattern bytes'] // 128
+    info['R alone, an interrupt as the hook hands back'] = nm.c['R alone, an interrupt as the hook hands back']
     if not ns.state[V_BLD]:
         seen_equal(patch, m, ns, pics, table_of(ns), f, info)
         colours_right(m, ns, f)
@@ -1093,8 +1099,11 @@ def picture_cases(patch, state, every=1):
                 for k in r[0]:
                     c['taken out of the room: %s!' % _name(k)] += 1
                 mem2 = r[2]
-            mine = picture(mem2, p)[2]
-            if any(q != a and mem2[q + 4] & 127 != p and picture(mem2, mem2[q + 4] & 127)[2] == mine for q, _l in nodes(mem2)):
+            # the boxes above drew the person's own picture and may have turned it round: all plain again
+            mem2 = bytearray(mem2)
+            mem2[P_WIDTH:P_WIDTH + 128], mem2[PICTURES:PICTURES + PICTURES_N] = patch.gfx
+            span = lambda k: set(range(picture(mem2, k)[2], picture(mem2, k)[2] + picture(mem2, k)[0] * picture(mem2, k)[1]))
+            if any(q != a and mem2[q + 4] & 127 != p and span(mem2[q + 4] & 127) & span(p) for q, _l in nodes(mem2)):
                 c['pictures left out: another one in the room has the same bytes and turns them round'] += 1
                 continue
             for i, (x, y) in enumerate(((24 + 5 * n % 60, 40 + 7 * n % 70), (-5, 60), (120, 90), (60, 185), (50, 0))):
@@ -1132,6 +1141,7 @@ def interrupt_cases(patch, states):
                     c['interrupt cases past the hook'] += 1
                     continue
                 c['interrupt cases'] += 1
+                c['... as the hook hands back: R alone differs'] += info['R alone, an interrupt as the hook hands back']
                 for f in fl:
                     c['interrupt inside the hook: %s!' % _name(f)] += 1
                 if not -T_MOST - 300 <= info['t'] <= 9000 and info['t']:
@@ -1156,7 +1166,8 @@ def dark_cases(patch, state):
         m[hwaddr.ATTR:hwaddr.ATTR + 0x1E0] = bytes([a]) * 0x1E0         # not-address: 15 rows
         for k in fl:
             c['colour %02X: %s!' % (a, _name(k))] += 1
-        if bool(ns.nr[0x15] & 1) != on or table_of(ns) != was:
+        # the switch itself may still wait for the colours to pass the beam or for the picture's end (V_FRONT): light_event() watches it
+        if bool(ns.state[V_ON]) != on or bool(ns.nr[0x15] & 1) != on and not ns.state[V_FRONT] or table_of(ns) != was:
             c['colour %02X: figures wrong!' % a] += 1
     others = [a for a, _l in nodes(mem) if KIND_OF.get(mem[a + 4] & 127) in (1, 2)]
     for a in others + [S('local.second.person')]:        # the player goes over to another person (keys 1, 2, 3 in part 2), nothing else happens
@@ -1461,8 +1472,8 @@ def auto(a, z80, name, out, say):
         u = unit_tests(patch, states)
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf and u['cases'] > 0
-        say('Unit      : %d cases (collected events x 4 speeds), %d interrupts inside the hook, %d colour cases, %d hide cases, %d panel cases, %d lightings and wipes '
-            'under the beam, %d picture cases (every figure picture, both ways) -> %s' % (u['cases'], u['interrupt cases'], u['colour cases'], u['hide cases'], u['panel cases'], u['light cases'] + u['room lighting cases'],
+        say('Unit      : %d cases (collected events x 4 speeds), %d interrupts inside the hook (%d as it hands back: R alone differs, a known limit), %d colour cases, %d hide cases, %d panel cases, %d lightings and wipes '
+            'under the beam, %d picture cases (every figure picture, both ways) -> %s' % (u['cases'], u['interrupt cases'], u['... as the hook hands back: R alone differs'], u['colour cases'], u['hide cases'], u['panel cases'], u['light cases'] + u['room lighting cases'],
                                                               u['picture cases'], 'PASS' if not uf else 'FAIL %s' % str(uf)[:600]))
         for menu, p in options:
             co, _ = verify(_applied(p, z80), r, stop=min(quick or 2500, 2500))

@@ -5,6 +5,8 @@
   "source": "asm/nosferatu_the_vampyre_hooks.asm",
   "sites": "nosferatu_the_vampyre",
   "syms": {
+   "box_back": "0x286A",
+   "box_out": "0x2888",
    "cover": "0x3623",
    "e_black": "0x2A99",
    "e_box": "0x2800",
