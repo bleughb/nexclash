@@ -948,6 +948,9 @@ def hook_event(patch, pc, mem, R, scr, now, Sim, speed=0, look=True, found=None)
     return bad, info
 
 
+NEG_FRAMES = 6000                       # not-address: frames; the first pillar and opponent come after 2,000, whatever the run's own window
+
+
 class _Caught(Exception):
     pass
 
@@ -1185,7 +1188,7 @@ def auto(a, z80, name, out, say):
                     _applied(p, z80)
                     _OPT.clear()
                     k = (sum(fails(unit_tests(p, states)).values()) or
-                         sum(fails(verify(p, r, stop=min(quick or 6000, 6000), first=True, pixels=4)[0]).values()))
+                         sum(fails(verify(p, r, stop=NEG_FRAMES, first=True, pixels=4)[0]).values()))
                     outcomes[n] = outcomes.get(n) or bool(k)
                     say('Negative  : %s: %d failures -> %s' % (n, k, 'caught' if k else 'MISSED'))
         pu = paint_unit(z80, made['sprites'])

@@ -1,160 +1,160 @@
 {
-  "name": "fist_ii_the_legend_continues",
-  "game": "Fist II - The Legend Continues (128K)",
-  "doc": "fist_ii_the_legend_continues.md",
-  "engine": "fist_ii_the_legend_continues",
-  "reference": "fist_ii_the_legend_continues",
-  "inputs": {
-    "snapshot": {
-      "name": "fist_ii_the_legend_continues.z80",
-      "md5": "598b8f949575615ab46a2ec7fbd78f2d",
-      "path": "fist_ii_the_legend_continues/fist_ii_the_legend_continues.z80",
-      "note": "the recording's own start state"
-    },
-    "recordings": [
-      {
-        "name": "fist_ii_the_legend_continues.rzx",
-        "md5": "2e11bace925250cf290a39bc45068608",
-        "path": "fist_ii_the_legend_continues/fist_ii_the_legend_continues.rzx",
-        "role": "verify: the whole quest played by a person (96,570 frames)"
-      }
-    ]
+ "name": "fist_ii_the_legend_continues",
+ "game": "Fist II - The Legend Continues (128K)",
+ "doc": "fist_ii_the_legend_continues.md",
+ "engine": "fist_ii_the_legend_continues",
+ "reference": "fist_ii_the_legend_continues",
+ "inputs": {
+  "snapshot": {
+   "name": "fist_ii_the_legend_continues.z80",
+   "md5": "598b8f949575615ab46a2ec7fbd78f2d",
+   "path": "fist_ii_the_legend_continues/fist_ii_the_legend_continues.z80",
+   "note": "the recording's own start state"
   },
-  "modules": [
-    "fist_ii_the_legend_continues"
-  ],
-  "own_modules": [
-    "fist_ii_the_legend_continues"
-  ],
-  "data": [
-    "asm/fist_ii_the_legend_continues_hooks.asm",
-    "docs/profiles/fist_ii_the_legend_continues.json",
-    "docs/sites/fist_ii_the_legend_continues.json"
-  ],
-  "shared_data": [
-    "asm/lib/hlib_speed.asm",
-    "asm/lib/hlib_r.asm",
-    "asm/lib/clean_scenery_setup.asm",
-    "asm/lib/clean_scenery_ring.asm"
-  ],
-  "rebuild": {
-    "args": [
-      "--no-record"
-    ],
-    "rzx": [],
-    "decisions": null
-  },
-  "verify": {
-    "args": [
-      "--no-record"
-    ],
-    "rzx": [
-      "fist_ii_the_legend_continues.rzx"
-    ],
-    "auto_record": false,
-    "minutes": 25,
-    "note": "auto: at every figure, composed rectangle, copy, scroll step, new place and blackout of the recording original and build from the same state: registers with R, all memory, speed, no write into the ROM area; every sprite pixel against the figures composed from the game's own objects; the hiding cells and the option's sheet; unit cases at four speeds and 9 broken builds"
-  },
-  "outputs": {
-    "plain": {
-      "file": "fist_ii_the_legend_continues.nex",
-      "md5": "20e4dafbee96b35a94f79c373f566185"
-    },
-    "sprites": {
-      "file": "fist_ii_the_legend_continues_sprites.nex",
-      "md5": "df127b520404d48f92c9eb1c81b14f3c"
-    },
-    "sprites_nooutline": {
-      "file": "fist_ii_the_legend_continues_nooutline.nex",
-      "md5": "20842d928fded0c5efb2b4769be0aafa"
-    },
-    "sprites_clean": {
-      "file": "fist_ii_the_legend_continues_clean.nex",
-      "md5": "671aec9929b5fe81ff117140cfb1f285"
-    },
-    "sprites_clean_nooutline": {
-      "file": "fist_ii_the_legend_continues_clean_nooutline.nex",
-      "md5": "0459ad2b8ccdd797e5975ac2c8c3a7c7"
-    }
-  },
-  "repro": [],
-  "status": {
-    "title": "Fist II - The Legend Continues (128K)",
-    "engine_col": "fist_ii_the_legend_continues (fist_ii_the_legend_continues.md)",
-    "build": "fist_ii_the_legend_continues_sprites.nex (every fighter, animal and star as sprites; pillars and black walls stay in front)",
-    "software": "Verified against the recording",
-    "hardware": "Not tested.",
-    "next": "A hardware round."
-  },
-  "checks": [
-    "asm2profile:fist_ii_the_legend_continues"
-  ],
-  "techniques": [
-    {
-      "application": "fist_ii.figures",
-      "id": "patch.scratch-redirect",
-      "revision": 2,
-      "target": "the one call of the picture drawer, sent into the ROM",
-      "phases": []
-    },
-    {
-      "application": "fist_ii.list",
-      "id": "patch.display-atomic-switch",
-      "revision": 3,
-      "target": "all sprites switched below the view by the Copper",
-      "phases": []
-    },
-    {
-      "application": "fist_ii.cache",
-      "id": "optimise.pattern-cache",
-      "revision": 4,
-      "target": "375 patterns, 128 slots with two marks",
-      "phases": []
-    }
-  ],
-  "feasibility": {
-    "pacing": {
-      "evidence": [
-        "games/fist_ii_the_legend_continues.md#for-b1"
-      ],
-      "coverage": "400 updates with two sets of keys, and the recording in the simulator",
-      "result": "level with the original, 0.6 percent ahead"
-    },
-    "dependencies": {
-      "evidence": [
-        "games/fist_ii_the_legend_continues.md#observations-basis-scope-this-recording"
-      ],
-      "coverage": "all game memory after every hook",
-      "result": "nothing reads the figures' pixels"
-    },
-    "decision": "sprites from the game's own drawing call, lists in the Copper",
-    "next_experiment": "hardware: walk into the cave, a fight, a change of place"
-  },
-  "built_from": {
-    "sources": "b30e7416fd3389c2",
-    "outputs": {
-      "sprites": "df127b520404d48f92c9eb1c81b14f3c",
-      "sprites_nooutline": "20842d928fded0c5efb2b4769be0aafa",
-      "sprites_clean": "671aec9929b5fe81ff117140cfb1f285",
-      "sprites_clean_nooutline": "0459ad2b8ccdd797e5975ac2c8c3a7c7"
-    }
-  },
-  "results": [
-    {
-      "application": "fist_ii.figures",
-      "check": "registers, memory, speed and every sprite pixel against the original",
-      "scope": "the recording",
-      "evidence": "games/fist_ii_the_legend_continues.md#patch-plan-standard-4-5",
-      "status": "pass",
-      "build": "df127b52"
-    }
-  ],
-  "rom_paths_known": [
-    {
-      "image": 1,
-      "from": "0x004B",
-      "to": "0x004C",
-      "why": "the noise routine 0x7AEB / 0x7B01 takes ROM bytes (AND H) as lengths of a DJNZ delay between two OUTs to port 0xFE; the build holds the 128K's own ROM 1 bytes there (6E 38), the recording was made with the 48K ROM's (BF 02)"
-    }
+  "recordings": [
+   {
+    "name": "fist_ii_the_legend_continues.rzx",
+    "md5": "2e11bace925250cf290a39bc45068608",
+    "path": "fist_ii_the_legend_continues/fist_ii_the_legend_continues.rzx",
+    "role": "verify: the whole quest played by a person (96,570 frames)"
+   }
   ]
+ },
+ "modules": [
+  "fist_ii_the_legend_continues"
+ ],
+ "own_modules": [
+  "fist_ii_the_legend_continues"
+ ],
+ "data": [
+  "asm/fist_ii_the_legend_continues_hooks.asm",
+  "docs/profiles/fist_ii_the_legend_continues.json",
+  "docs/sites/fist_ii_the_legend_continues.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/clean_scenery_setup.asm",
+  "asm/lib/clean_scenery_ring.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "fist_ii_the_legend_continues.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto: at every figure, composed rectangle, copy, scroll step, new place and blackout of the recording original and build from the same state: registers with R, all memory, speed, no write into the ROM area; every sprite pixel against the figures composed from the game's own objects; the hiding cells and the option's sheet; unit cases at four speeds and 9 broken builds"
+ },
+ "outputs": {
+  "plain": {
+   "file": "fist_ii_the_legend_continues.nex",
+   "md5": "20e4dafbee96b35a94f79c373f566185"
+  },
+  "sprites": {
+   "file": "fist_ii_the_legend_continues_sprites.nex",
+   "md5": "df127b520404d48f92c9eb1c81b14f3c"
+  },
+  "sprites_nooutline": {
+   "file": "fist_ii_the_legend_continues_nooutline.nex",
+   "md5": "20842d928fded0c5efb2b4769be0aafa"
+  },
+  "sprites_clean": {
+   "file": "fist_ii_the_legend_continues_clean.nex",
+   "md5": "671aec9929b5fe81ff117140cfb1f285"
+  },
+  "sprites_clean_nooutline": {
+   "file": "fist_ii_the_legend_continues_clean_nooutline.nex",
+   "md5": "0459ad2b8ccdd797e5975ac2c8c3a7c7"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Fist II - The Legend Continues (128K)",
+  "engine_col": "fist_ii_the_legend_continues (fist_ii_the_legend_continues.md)",
+  "build": "fist_ii_the_legend_continues_sprites.nex (every fighter, animal and star as sprites; pillars and black walls stay in front)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:fist_ii_the_legend_continues"
+ ],
+ "techniques": [
+  {
+   "application": "fist_ii.figures",
+   "id": "patch.scratch-redirect",
+   "revision": 2,
+   "target": "the one call of the picture drawer, sent into the ROM",
+   "phases": []
+  },
+  {
+   "application": "fist_ii.list",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "all sprites switched below the view by the Copper",
+   "phases": []
+  },
+  {
+   "application": "fist_ii.cache",
+   "id": "optimise.pattern-cache",
+   "revision": 4,
+   "target": "375 patterns, 128 slots with two marks",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/fist_ii_the_legend_continues.md#for-b1"
+   ],
+   "coverage": "400 updates with two sets of keys, and the recording in the simulator",
+   "result": "level with the original, 0.6 percent ahead"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/fist_ii_the_legend_continues.md#observations-basis-scope-this-recording"
+   ],
+   "coverage": "all game memory after every hook",
+   "result": "nothing reads the figures' pixels"
+  },
+  "decision": "sprites from the game's own drawing call, lists in the Copper",
+  "next_experiment": "hardware: walk into the cave, a fight, a change of place"
+ },
+ "built_from": {
+  "sources": "58c7c3009da9204b",
+  "outputs": {
+   "sprites": "df127b520404d48f92c9eb1c81b14f3c",
+   "sprites_nooutline": "20842d928fded0c5efb2b4769be0aafa",
+   "sprites_clean": "671aec9929b5fe81ff117140cfb1f285",
+   "sprites_clean_nooutline": "0459ad2b8ccdd797e5975ac2c8c3a7c7"
+  }
+ },
+ "results": [
+  {
+   "application": "fist_ii.figures",
+   "check": "registers, memory, speed and every sprite pixel against the original",
+   "scope": "the recording",
+   "evidence": "games/fist_ii_the_legend_continues.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "df127b52"
+  }
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x004B",
+   "to": "0x004C",
+   "why": "the noise routine 0x7AEB / 0x7B01 takes ROM bytes (AND H) as lengths of a DJNZ delay between two OUTs to port 0xFE; the build holds the 128K's own ROM 1 bytes there (6E 38), the recording was made with the 48K ROM's (BF 02)"
+  }
+ ]
 }
