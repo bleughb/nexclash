@@ -459,6 +459,12 @@ class _Nm(hooklib.NextModel):
                 m[WIN:WIN + PAGE_N], self.over = self.own if v == 0 else self.data(v), v
         hooklib.NextModel.nextreg(self, reg, v)
 
+    def _attr(self, n, k, v):
+        if self.nr.get(0x15, 0) & 1 and self.attrs[n][k] != v and self.line() < 192:
+            self.torn += 1                      # a sprite on show changed while the beam draws the picture
+        hooklib.NextModel._attr(self, n, k, v)
+    torn = 0
+
     def data(self, v):
         return self.patch.extra_banks[v // 2][(v & 1) * PAGE_N:][:PAGE_N]
 
@@ -580,6 +586,7 @@ def table_of(ns):
 
 # ---- the events --------------------------------------------------------------------------------------------------------------
 CMP = hooklib.CMP_R
+INT_LINE = 248                          # not-address: video line of the frame interrupt, both machines
 MAX_CLEARANCE = 80                      # not-address: stack bytes below SP a hook may leave different
 BUFFER_LOW = BUFFER - 0x104             # not-address: a picture cut at the box's foot is drawn from below the buffer
 BUFFER_N = 0x200                        # not-address: the buffer and what lies behind it
@@ -636,7 +643,7 @@ def twin(patch, mem, R, ns, alt, stop, speed=0, irq=None, line=None):
     so.set_tracer(_Ports())
     sp = machine(_rw(), patched_mem(patch, mem, alt, ns), list(R), 'p', copy=True)
     ns.nr[7] = speed
-    nm = _Nm(sp, ns, alt, patch, speed=speed, t_line=tl, lines=nl, line=(R[25] // tl if line is None else line) % nl)
+    nm = _Nm(sp, ns, alt, patch, speed=speed, t_line=tl, lines=nl, line=(INT_LINE + R[25] // tl if line is None else line) % nl)
     t0, t = nm.now(), R[25]
     try:
         for sim, at in ((so, irq and irq[0]), (sp, irq and irq[1])):
@@ -655,6 +662,8 @@ def twin(patch, mem, R, ns, alt, stop, speed=0, irq=None, line=None):
                 return so, sp, nm, 'the %s did not reach the end' % ('original' if sim is so else 'patched game'), 0, 0
     except Exception as e:                      # a model failure is a failure of the case
         return so, sp, nm, 'the code raised %s' % str(e)[:80], 0, 0
+    if irq:
+        nm.torn = 0                             # the case puts the interrupt anywhere, the beam is not where it comes in truth
     return so, sp, nm, None, so.registers[25] - t, nm.now() - t0
 
 
@@ -670,6 +679,8 @@ def common(patch, f, so, sp, nm, ns, speed, sp0, dead=()):
         f.append('a sprite colour changed in play')
     if ns.nr[7] != speed:
         f.append(('speed not restored', ns.nr[7], speed))
+    if nm.torn:
+        f.append(('a sprite on show changed while the beam was in the picture', nm.torn))
     if nm.c['upload into a shown pattern!']:
         f.append('a pattern sent into one on show')
     if ns.state[V_BAD]:
