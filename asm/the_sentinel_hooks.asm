@@ -28,7 +28,8 @@
 ; The time keeping is the hooks' own (after hlib_pace): a view lasts up to 340 frames, the library's window 13.
 ; R (patch.preserve-r: the dissolve 0xB9F3 and the random routines read it) is put back at every return to game code:
 ; each hook reads R at its entry and after each game routine it calls, and sets it before each call and before its
-; return so that the game code sees the original's count.
+; return so that the game code sees the original's count. An interrupt taken inside a hook (the waits) adds its own
+; fetches to the hook's copy (isr_w), as it added them to R in the original.
 
         DEVICE ZXSPECTRUMNEXT
 
@@ -46,6 +47,7 @@ CAL_L   EQU 2048                ; not-address: calib's time in the original, lin
 OVH     EQU 6                   ; not-address: lines of a view hook's own time outside the measured span
 V_R     EQU 0x3CE0              ; not-address: R read by the main-line hooks
 V_HS    EQU 0x3CE1              ; not-address: the caller's speed a 28 MHz hook latched; 0xFF when none runs
+V_IR0   EQU 0x3CE2              ; not-address: R at the interrupt wrapper's entry
 V_IR    EQU 0x3CE3              ; not-address: R read by the interrupt wrapper
 
         ORG 0x386E
@@ -54,8 +56,7 @@ V_IR    EQU 0x3CE3              ; not-address: R read by the interrupt wrapper
 ; original (4 M1s from the LD R,A: POP BC, POP AF, LD HL, CALL); back in the hook R = the original's at the caller's
 ; next instruction, read at + 3, and the caller sees it (3 M1s from the LD R,A: POP BC, POP AF, RET).
 e_view: push af
-        ld a,r
-        ld (V_R),a
+        call getr
         push bc
         push de
         call fast
@@ -65,20 +66,14 @@ e_view: push af
         call z,calib
         call open
         pop de
-        ld a,(V_R)
-        ld b,a
-neg_rv: sub 7                   ; not-address: R fix-up, 4 read + 4 to the renderer - 1
-        xor b
-        and 0x7F
-        xor b                   ; bit 7 kept
-        ld r,a
+neg_rv: ld b,9                 ; not-address: R fix-up, 4 read + 4 to the renderer - 1, + 2: getr's CALL, setr's RET
+        call setr
         pop bc
         pop af
         ld hl,SITE_LOCAL_VIEW_LIST      ; the covered LD HL,0x656E
         call SITE_LOCAL_VIEW_ENTRY + 3
         push af
-        ld a,r
-        ld (V_R),a
+        call getr
         push bc
         push de
         push hl
@@ -151,21 +146,15 @@ neg_vsp:
 ; POP BC, POP AF, CALL); the body at its R + 0 (3 M1s: POP BC, POP AF, CALL, after the read at + 3); the caller at its
 ; R + 0 (3 M1s: POP BC, POP AF, RET).
 e_step: push af
-        ld a,r
-        ld (V_R),a
+        call getr
         push bc
-        ld b,a
-        sub 5                   ; not-address: R fix-up, 4 read + 3 to the click - 2
-        xor b
-        and 0x7F
-        xor b
-        ld r,a
+        ld b,7                 ; not-address: R fix-up, 4 read + 3 to the click - 2, + 2: getr's CALL, setr's RET
+        call setr
         pop bc
         pop af
         call SITE_LOCAL_CLICK
         push af
-        ld a,r
-        ld (V_R),a
+        call getr
         push bc
         push de
         push hl
@@ -216,19 +205,13 @@ es_h:   ld (V_CNT),hl
         call tick               ; the beam wait counts
         pop hl
         pop de
-        ld a,(V_R)
-        ld b,a
-        sub 6                   ; not-address: R fix-up, 3 read + 3 to the body
-        xor b
-        and 0x7F
-        xor b
-        ld r,a
+        ld b,8                 ; not-address: R fix-up, 3 read + 3 to the body, + 2: getr's CALL, setr's RET
+        call setr
         pop bc
         pop af
         call SITE_LOCAL_PAN_STEP + 3
         push af
-        ld a,r
-        ld (V_R),a
+        call getr
         push bc
         push de
         push hl
@@ -241,28 +224,22 @@ neg_hold:
 ; the shared end of e_view and e_step: R for the caller, 3 read + 3 to it (POP BC, POP AF, RET)
 hk_x:   ld a,0xFF
         ld (V_HS),a
-        ld a,(V_R)
-        ld b,a
-        sub 6                   ; not-address: R fix-up
-        xor b
-        and 0x7F
-        xor b
-        ld r,a
+        ld b,8                 ; not-address: R fix-up, + 2: getr's CALL, setr's RET
+        call setr
         pop bc
         pop af
         ret
-; the step body's original time by mode in lines (T / 224; the recording's steps, ISR and click left out: 0 left
-; 106,836 T, 1 right 107,322, 2 up 95,527, 3 down 95,541; up / down when 7 steps are left (new rows): 186,777 and
-; 224,194; games/the_sentinel.md)
-es_t:   dw 477, 479, 426, 427, 834, 1001
+; the step body's time on a 48K by mode in lines (T / 224), with the ULA's share of its memory accesses (a step copies
+; the screen; a plain T count leaves that out): 0 left 125,800 T, 1 right 126,300, 2 up and 3 down 107,550; up / down when
+; 7 steps are left (new rows): 199,000 and 236,500; ISR and click left out; games/the_sentinel.md
+es_t:   dw 562, 564, 480, 480, 888, 1056
 v_fast: db 0                    ; NXC option "Fast slide": 1 = pan steps not held
 v_quick: db 0                   ; NXC option "Quick turning": 1 = no wait for the time a view saved
 
 ; ---- local.main.entry: JP e_main (the covered LD A,0 / LD (0x60E4),A run here). R: read at Q + 4; the game goes on at
 ; SITE_LOCAL_MAIN_ENTRY + 5 with Q + 2 (5 M1s from the LD R,A: POP BC, POP AF, LD A, LD (nn), JP).
 e_main: push af
-        ld a,r
-        ld (V_R),a
+        call getr
         push bc
         push de
         push hl
@@ -283,24 +260,20 @@ neg_main:
         call wait
 em_x:   pop hl
         pop de
-        ld a,(V_R)
-        ld b,a
-        sub 7                   ; not-address: R fix-up, 4 read + 5 to the game - 2
-        xor b
-        and 0x7F
-        xor b
-        ld r,a
+        ld b,9                 ; not-address: R fix-up, 4 read + 5 to the game - 2, + 2: getr's CALL, setr's RET
+        call setr
         pop bc
         pop af
         ld a,0
         ld (SITE_LOCAL_MAIN_STATE),a
         jp SITE_LOCAL_MAIN_ENTRY + 5
 
-; ---- local.colour.fill: JP e_fill (the covered LD (0xB956),A runs here). R: read at Q + 4; the game goes on at
-; SITE_LOCAL_COLOUR_FILL + 3 with Q + 1 (4 M1s from the LD R,A: POP BC, POP AF, LD (nn),A, JP).
-e_fill: push af
-        ld a,r
-        ld (V_R),a
+; ---- local.colour.fill: JP e_fill (the covered LD (0xB956),A runs here). First of all: the
+; interrupt routine reads it, in the wait too. R: read at Q + 5; the game goes on at SITE_LOCAL_COLOUR_FILL + 3 with
+; Q + 1 (3 M1s from the LD R,A: POP BC, POP AF, JP).
+e_fill: ld (SITE_LOCAL_COLOUR_SCHEME),a
+        push af
+        call getr
         push bc
         push de
         push hl
@@ -320,16 +293,10 @@ neg_fill:
         ld (V_DEBT + 2),a
         pop hl
         pop de
-        ld a,(V_R)
-        ld b,a
-        sub 7                   ; not-address: R fix-up, 4 read + 4 to the game - 1
-        xor b
-        and 0x7F
-        xor b
-        ld r,a
+        ld b,9                 ; not-address: R fix-up, 5 read + 3 to the game - 1, + 2: getr's CALL, setr's RET
+        call setr
         pop bc
         pop af
-        ld (SITE_LOCAL_COLOUR_SCHEME),a
         jp SITE_LOCAL_COLOUR_FILL + 3
 
 ; ---- isr_w: the IM 2 jump's target (operand of local.irq.install). Interrupts off. The game's routine at the game's
@@ -339,6 +306,7 @@ neg_fill:
 isr_w:  push af
         ld a,r
         ld (V_IR),a
+        ld (V_IR0),a
         push bc
         push hl
         call speed
@@ -376,6 +344,52 @@ neg_isp:
         pop af
         nextreg HW_NR_TURBO,a
         call speed              ; NextREG 7 selected again
+        ld hl,7                 ; not-address: the interrupted address on the stack
+        add hl,sp
+        ld b,(hl)
+        dec hl
+        ld c,(hl)
+        ld a,b
+        cp e_view >> 8
+        jr c,iw_g
+        cp (hooks_end >> 8) + 1
+        jr nc,iw_g
+        push hl                 ; a hook was interrupted: it will put R back from its copy, so what the interrupt adds to
+        ld hl,sr_l              ; R goes to the copy
+        or a
+        sbc hl,bc
+        jr c,iw_v
+        ld a,h
+        or a
+        jr nz,iw_v
+        ld a,l
+        cp sr_l - setr
+        jr nc,iw_v
+        pop hl                  ; inside setr, the copy already in A: setr starts again
+        push hl
+        ld (hl),setr & 255
+        inc hl
+        ld (hl),setr >> 8
+iw_v:   pop hl
+        dec hl                  ; the interrupted A
+        ld a,c
+        cp gr_s & 255
+        jr nz,iw_c
+        ld a,b
+        cp gr_s >> 8
+        jr z,iw_a               ; inside getr: the copy is still in A
+iw_c:   ld hl,V_R
+iw_a:   ld a,(V_IR0)
+        ld b,a
+        ld a,(V_IR)             ; exit - entry + 3 (accepting it, the vector's JR, the JP)
+        sub b
+        add a,3
+        add a,(hl)
+        xor (hl)
+        and 0x7F
+        xor (hl)                ; bit 7 kept
+neg_ir: ld (hl),a
+iw_g:
         ld a,(V_IR)
         ld b,a
         sub 8                   ; not-address: R fix-up, 3 read (DI too) + 5 to the interrupted code
@@ -390,6 +404,19 @@ neg_isp:
         ret
 
 ; ---- subroutines ----
+; getr: V_R = R. setr: R = V_R - B, bit 7 kept; AF, C lost. The interrupt wrapper knows both (gr_s, sr_l): an interrupt
+; in them loses no count.
+getr:   ld a,r
+gr_s:   ld (V_R),a
+        ret
+setr:   ld a,(V_R)
+        ld c,a
+        sub b
+        xor c
+        and 0x7F
+        xor c
+sr_l:   ld r,a
+        ret
 ; speed: A = the CPU speed 0-3, NextREG 7 selected. BC lost.
 speed:  ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,HW_NR_TURBO
@@ -536,8 +563,18 @@ calib:  ld hl,0
         ld de,(V_CNT)
         ld hl,0
         or a
-        sbc hl,de
-        ld (V_CAL),hl
+        sbc hl,de               ; HL = the lines, under 512
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,de
+        add hl,hl
+        ld l,h
+        ld h,0
+        ex de,hl
+        or a
+        sbc hl,de               ; less 3/128: a 48K's renderer takes 2.0 to 2.7 % more than its T count, the ULA's
+        ld (V_CAL),hl           ; share of its memory accesses again (its tables lie below 0x8000)
         ret
 ca_h:   ld bc,4096              ; not-address: x 56 T = 1,024 lines
         ld hl,e_view

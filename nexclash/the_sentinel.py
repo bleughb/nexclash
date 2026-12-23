@@ -32,19 +32,24 @@ SLOT1 = 0x2000                  # not-address: slot 1's first address
 STATE = (0x3CC0, 0x3D00)        # not-address: the hooks' state at the end of the 0xFF span (pace, R, latches)
 V_HS = 0x3CE1                   # not-address: the latched caller speed (0xFF none), the asm's
 V_ACC, V_SEG, V_FR = 0x3CC0, 0x3CC2, 0x3CC4     # not-address: the asm's: the main-line clock, its base line, interrupts
+V_R = 0x3CE0                    # not-address: the asm's: R as the main-line hooks will put it back
 V_DEBT, V_CAL = 0x3CCB, 0x3CCE  # not-address: the asm's: lines owed (3 bytes), this machine's 28 MHz ratio
 T_LINE, NLINES, INT_LINE = 224, 312, 248        # not-address: T a line, lines a frame, the interrupt's line (48K)
 VIEW_TOP = 8                    # not-address: the view's first pixel row, the status row above it
 VIEW_LINES = 192                # not-address: the beam is below the picture from this line on
 LOOKS_TOL = 0.03                # the player's goes for each enemy turn: within 3 % of the original's
 JPV = S('local.irq.jump')
-RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
+RSP, RR, RPC, RT = 12, 15, 24, 25       # not-address: simulator register indexes
 CMP = hooklib.CMP_R             # every register, R included (patch.preserve-r)
 ATTR, ATTR_SIZE = hwaddr.ATTR, hwaddr.ATTR_SIZE     # the ULA colour cells
 NO_SPRITES = True               # the smoothness route converts no figure: only the scenery map is asked (ENGINE_CONTRACT)
 scenery_map = scenerypaint.ula_map      # the view is polygon fills, no tile map: the 768 colour cells
 DEAD = 64                       # not-address: stack bytes below SP the hooks may use
-TARGET_T = {(0, 0): 106836, (1, 0): 107322, (2, 0): 95527, (3, 0): 95541, (2, 1): 186777, (3, 1): 224194}  # (mode, new rows): es_t x 14
+TARGET_T = {(0, 0): 125800, (1, 0): 126300, (2, 0): 107550, (3, 0): 107550, (2, 1): 199000, (3, 1): 236500}
+#          (mode, new rows): a step body's T on a 48K, the ULA's share of its memory accesses in it (SkoolKit's contended
+#          simulator over the recording's steps at four places of the frame each; the plain simulator the verify runs the
+#          original on leaves it out: 106,821 to 224,177). es_t x 224
+VIEW_ULA = 1.023                # the same share for a view (1.020 to 1.027 by caller)
 NEW_ROWS = 7                    # not-address: steps left after the DEC when an up / down step composes new rows
 HK = {VIEW: ('e_view', 3, 'view'), STEPC: ('e_step', 3, 'step'), MAIN: ('e_main', 3, 'main'), FILL: ('e_fill', 3, 'fill')}
 OPS = {VIEW: b'\xc3', STEPC: b'\xcd', MAIN: b'\xc3', FILL: b'\xc3'}
@@ -392,7 +397,7 @@ def event(patch, kind, get, R, page, speed, rom, psite, fast=8.0):
     debt0, cal0, fr0, acc0, seg0 = owed(page), word(page, V_CAL), page[V_FR - SLOT1], word(page, V_ACC), word(page, V_SEG)
     if kind != 'isr':                           # the clock's base: the interrupt this frame started with
         put(page, V_SEG, INT_LINE)
-    line0 = ns.line()
+    line0, r0 = ns.line(), page[V_R - SLOT1]
     rows = []
     if kind == 'step':
         def seen(a):
@@ -428,6 +433,10 @@ def event(patch, kind, get, R, page, speed, rom, psite, fast=8.0):
     if ns.out28:
         fl.append('%d OUT (254) at 28 MHz' % ns.out28)
     if kind == 'isr':
+        inside = ROM_ORG <= ret < STATE[0]          # a hook was interrupted (a wait): its copy of R gets the interrupt's fetches
+        add = so.registers[RR] - R[RR] + 2 if inside else 0     # + 2: accepting it and the vector's JR, before this state
+        if (page[V_R - SLOT1] - r0 - add) & 0x7F or (page[V_R - SLOT1] ^ r0) & 0x80:
+            fl.append('the hook\'s R after an interrupt: %02X, was %02X, the original adds %d' % (page[V_R - SLOT1], r0, add & 0x7F))
         want = hs if hs < 4 else speed
         if isr_speed != [want]:
             fl.append('interrupt routine at speed %s, the game\'s is %d' % (isr_speed, want))
@@ -450,12 +459,12 @@ def event(patch, kind, get, R, page, speed, rom, psite, fast=8.0):
             fl.append('the clock is wrong after an interrupt: %d lines off, base %d at line %d' % (ran, word(page, V_SEG), ns.line()))
     if kind == 'view':
         new, play = owed(page) - debt0, ret != TITLE_VIEW
-        info.update(play=play, owed=new * T_LINE, calibrated=not cal0)
+        info.update(play=play, owed=new * T_LINE, calibrated=not cal0, t_48=VIEW_ULA * t_o)
         if not play or patch.quick:
             if owed(page):
                 fl.append('%d lines owed after %s' % (owed(page), 'a title view' if not play else 'a view (Quick turning)'))
-        elif cal0 and abs(t_p + new * T_LINE - t_o / k) > 0.01 * t_o / k + 12 * T_LINE:
-            fl.append('view time not kept: %d T + %d owed against the original %d (speed %d)' % (t_p, new * T_LINE, t_o / k, speed))
+        elif cal0 and abs(t_p + new * T_LINE - VIEW_ULA * t_o / k) > 0.01 * t_o / k + 12 * T_LINE:
+            fl.append('view time not kept: %d T + %d owed against the original %d (speed %d)' % (t_p, new * T_LINE, VIEW_ULA * t_o / k, speed))
     if kind == 'main':
         info['waited'] = max(debt0, 0)
         if owed(page):
@@ -478,12 +487,12 @@ def event(patch, kind, get, R, page, speed, rom, psite, fast=8.0):
         held = tgt is not None and not last and not patch.fast
         info['held'] = held
         if held:
-            body_o, click, tgt = (t_o - info['click']) / k, info['click'] / k, tgt / k
-            lo = min(body_o, tgt) * 0.98 + click
-            hi = max(body_o, tgt) * 1.02 + click + 9 * T_LINE   # a few lines of hook time and polls
+            click, tgt = info['click'] / k, tgt / k
+            info['t_48'] = info['click'] + TARGET_T[(mode, int(mode in (2, 3) and o[STEPS] == NEW_ROWS))]
+            lo, hi = tgt * 0.98 + click, tgt * 1.02 + click + 9 * T_LINE    # a few lines of hook time and polls
             if not lo <= t_p <= hi:
                 fl.append('pan step not held: %d T against the original %d (mode %d, target %d, speed %d)' % (
-                    t_p, t_o / k, mode, tgt, speed))
+                    t_p, info['t_48'] / k, mode, tgt, speed))
         if rows and tgt is not None and not last and speed < 2:
             t0 = rows[0][1] // T_LINE           # the first row's line; the beam comes back to row y at NLINES + y
             base = t0 - t0 % NLINES
@@ -588,7 +597,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
                 pk[2] += info['t_p']
                 pk[3] = max(pk[3], info['t_p'])
                 if kind != 'isr' and not info.get('calibrated') and info.get('play', True):
-                    go[0] += info['t_o']
+                    go[0] += info.get('t_48', info['t_o'])
                     go[1] += info['t_p']
                 if info.get('waited'):
                     c['waits'] += 1
@@ -612,6 +621,32 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
     if not patch.quick and not patch.fast and abs(looks(patch) - 1) > LOOKS_TOL:
         hk.fail('the player gets %.2f x the original\'s looks for each enemy turn' % looks(patch))
     return c, ex, states
+
+
+def isr_at_r(patch, mem, R, rom, psite):
+    """The interrupt taken while a hook holds R in A: between LD A,R and its store (the count goes into A), and just before
+    LD R,A (setr starts again with the count in V_R). -> failures."""
+    from .simpool import machine
+    fl, sp0, Sim = [], R[RSP], _rw()
+    for at, back, name in ((patch.syms['gr_s'], patch.syms['gr_s'], 'getr'), (patch.syms['sr_l'], patch.syms['setr'], 'setr')):
+        put_ret = {sp0: at & 0xFF, sp0 + 1: at >> 8}
+        get = lambda a: put_ret.get(a, mem[a])
+        so = machine(Sim, _Ov(get), list(R), 'o')
+        so.set_tracer(_Ports())
+        _run(so, (at, sp0 + 2 & 0xFFFF))
+        add = so.registers[RR] - R[RR] + 2          # + 2: accepting it and the vector's JR, before this state
+        page = bytearray(patch.page)
+        r0 = page[V_R - SLOT1] = 0x35
+        sp = machine(Sim, _OvP(get, rom, page, psite), list(R), 'p')
+        ns = NextSide(sp)
+        if _run_next(sp, (back, sp0 + 2 & 0xFFFF), ns, page, isr=True, limit=2000000) is None:
+            fl.append('%s: not resumed at %04X' % (name, back))
+            continue
+        a, v = sp.registers[0], page[V_R - SLOT1]
+        got, was, other = (a, R[0], v == r0) if name == 'getr' else (v, r0, a == R[0])
+        if (got - was - add) & 0x7F or (got ^ was) & 0x80 or not other:
+            fl.append('%s: %02X, was %02X, the original adds %d' % (name, got, was, add & 0x7F))
+    return fl
 
 
 def looks(patch):
@@ -641,6 +676,22 @@ def unit_tests(patch, states):
                 c['%s cases' % kind] += 1
                 if fl:
                     c['%s: %s FAIL!' % (kind, fl[0])] += 1
+        if kind == 'isr':
+            fl = isr_at_r(patch, mem, R, rom, psite)
+            c['isr cases while a hook holds R'] += 2
+            for k in fl:
+                c['isr while a hook holds R: %s FAIL!' % k] += 1
+        if kind == 'isr':                       # the same interrupt, taken inside a hook's wait
+            sp0 = R[RSP]
+            back = {sp0: HOOK_PC & 0xFF, sp0 + 1: HOOK_PC >> 8}
+            for r_ in (0x00, 0x7E, 0xFF):
+                back.update({sp0: HOOK_PC & 0xFF, sp0 + 1: HOOK_PC >> 8})
+                page = bytearray(patch.page)
+                page[V_HS - SLOT1], page[V_R - SLOT1] = 0xFF, r_
+                fl, _i = event(patch, kind, lambda a: back.get(a, mem[a]), R, page, 0, rom, psite)
+                c['isr cases inside a wait'] += 1
+                if fl:
+                    c['isr inside a wait: %s FAIL!' % fl[0]] += 1
         if kind in ('view', 'step'):            # a machine whose 28 MHz is slower (memory wait states): measured at the first view
             page = bytearray(patch.page)
             for again in range(2):
@@ -652,10 +703,11 @@ def unit_tests(patch, states):
 
 
 SLOW_FAST = 6.5                 # 28 MHz with read wait states, against 3.5 MHz (hooklib.NextModel)
+HOOK_PC = 0x3A00                # not-address: an address inside the hook code
 UNIT_DEBT = (1000).to_bytes(3, 'little')        # not-address: lines owed at the main loop's start in a unit case
 
 NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by the verify or the unit cases
-    ('R put back one M1 off (view hook)', 'neg_rv', b'\xd6\x06'),
+    ('R put back one M1 off (view hook)', 'neg_rv', b'\x06\x08'),
     ('the speed left at 28 MHz after a view', 'neg_vsp', b'\0\0\0'),
     ('the pan step not held (no wait)', 'neg_hold', b'\0\0\0'),
     ('the time a view saved not given back (the first beta\'s default: more looks for each enemy turn)', 'v_quick', b'\1'),
@@ -663,6 +715,7 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('pan steps started wherever the beam is', 'neg_beam', b'\0\0\0'),
     ('the colours of a new view filled wherever the beam is', 'neg_fill', b'\0\0\0'),
     ('the interrupt routine run at 28 MHz inside a view', 'neg_isp', b'\0\0\0'),
+    ('R of an interrupt inside a wait lost', 'neg_ir', b'\0'),
 )
 
 

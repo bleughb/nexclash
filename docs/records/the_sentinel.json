@@ -48,7 +48,7 @@
   ],
   "auto_record": false,
   "minutes": 600,
-  "note": "auto: the original and the build from the same state at every view, wait, colour fill, pan step and interrupt; registers (R included), RAM, ports, the CPU speed, the speed latch and the hooks' clock; the time of each view with its wait and of each pan step against the original's; the player's goes for each enemy turn within 3 % of the original's; no pan step or colour fill under the beam; the interrupt routine at the game's speed; the colour cells after every view; unit tests at four speeds and a slower 28 MHz, 8 negative controls; both options and their pair too"
+  "note": "auto: the original and the build from the same state at every view, wait, colour fill, pan step and interrupt; registers (R included), RAM, ports, the CPU speed, the speed latch and the hooks' clock; the time of each view with its wait and of each pan step against the original's; the player's goes for each enemy turn within 3 % of the original's; no pan step or colour fill under the beam; the interrupt routine at the game's speed; the colour cells after every view; unit tests at four speeds and a slower 28 MHz, 9 negative controls; both options and their pair too"
  },
  "outputs": {
   "plain": {
@@ -57,7 +57,7 @@
   },
   "sprites": {
    "file": "the_sentinel_sprites.nex",
-   "md5": "2a768d2c384e36a06d9e5d20ee36cba0"
+   "md5": "22d836615cd26a2674238e3b541ce2d3"
   }
  },
  "repro": [],
@@ -92,9 +92,9 @@
   "next_experiment": "hardware: views appear sooner and whole, turning and enemy timing unchanged, pace at least 0.96"
  },
  "built_from": {
-  "sources": "032a6a2e43352ffc",
+  "sources": "ac4f4b7f9eb968ad",
   "outputs": {
-   "sprites": "2a768d2c384e36a06d9e5d20ee36cba0"
+   "sprites": "22d836615cd26a2674238e3b541ce2d3"
   }
  },
  "mark": {
