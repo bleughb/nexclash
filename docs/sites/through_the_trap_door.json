@@ -103,6 +103,20 @@
    "note": "empties the new cell map, the cells outside the room left"
   },
   {
+   "name": "local.copy.row",
+   "addr": "0xD366",
+   "bytes": "7afe5ac8110300",
+   "mask": "ffffffffffffff",
+   "note": "the map copy where the colour cell's low byte is 0xC0 (the ends of rows 5, 13, 21): LD A,D / CP 90 / RET Z. Patched: JP h_row (the change of picture), which does them"
+  },
+  {
+   "name": "local.copy.goon",
+   "addr": "0xD36A",
+   "bytes": "110300fd19c327d3",
+   "mask": "ffffffffffffffff",
+   "note": "the copy goes on: where h_row goes back to"
+  },
+  {
    "name": "local.map.copy",
    "addr": "0xD312",
    "bytes": "dd2100582180ef11c0f7",
@@ -230,6 +244,20 @@
    "kind": "value",
    "value": "0x85C2",
    "note": "address of Drutt's record"
+  },
+  {
+   "name": "local.copy.empty",
+   "addr": "0xD376",
+   "bytes": "dd7700c35bd3",
+   "mask": "ffffffffffff",
+   "note": "LD (IX+0),A: the colour of a cell with nothing in it. Read by the checks only"
+  },
+  {
+   "name": "local.cell.colour",
+   "addr": "0xD382",
+   "bytes": "dd7700af6867",
+   "mask": "ffffffffffff",
+   "note": "LD (IX+0),A: a cell's colour, before its 8 bytes. Read by the checks only"
   }
  ]
 }

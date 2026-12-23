@@ -39,16 +39,14 @@ TRANS, MARK = 0xE3, 0xFE
 PTRS_AT = 0x100                    # not-address: offset in PTR_PAGE (PTRS in the hook source)
 L2COL = (0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)      # the eight bright colours; magenta never the clear 0xE3
 PLAYER_INK, DARK_WHITE = 1, 0xB6
-WHITE_MENU = 'Player dark white'
-WHITE_WHAT = 'Berk\'s body dark white, as the other games have it; the default build keeps the blue the game gives him'
 MIN_FRAMES = 2000                  # the recording's first pass is at frame 832
 SITES = {   # address: (bytes replaced, opcode, hook)
-    S('local.clear.call'): (3, 0xCD, 'h_clear'), S('local.copy.call'): (3, 0xCD, 'h_pass'),
+    S('local.clear.call'): (3, 0xCD, 'h_clear'), S('local.copy.call'): (3, 0xCD, 'h_pass'), S('local.copy.row'): (3, 0xC3, 'h_row'),
     S('local.scan'): (3, 0xC3, 'h_scan'), S('local.cell.next'): (3, 0xC3, 'h_cell'), S('local.colours.run'): (3, 0xCD, 'h_bank5'),
     S('local.colours.fill'): (3, 0xCD, 'h_bank5'), S('local.panel.cell'): (3, 0xCD, 'h_panel'),
     S('local.char.end'): (3, 0xC3, 'h_char'), S('local.room.end'): (3, 0xC3, 'h_room'),
 }
-SITE_NAMES = {S(n): n for n in ('local.clear.call', 'local.copy.call', 'local.scan', 'local.cell.next',
+SITE_NAMES = {S(n): n for n in ('local.clear.call', 'local.copy.call', 'local.copy.row', 'local.scan', 'local.cell.next',
                                 'local.colours.run', 'local.colours.fill', 'local.panel.cell', 'local.char.end', 'local.room.end')}
 INTERIORS = {a + k: a for a in SITES for k in (1, 2)}
 scenery_map = scenerypaint.ula_map
@@ -57,7 +55,7 @@ RECOLOUR = {'game': NAME, 'output': 'sprites', 'colours': 'docs/profiles/%s_colo
             'note': 'Through the Trap Door colour map (docs/COLOURS.md): key = place in the picture data and tile ("%04X.%02X", check = '
                     'the tile\'s 8 bytes), 64 hex digits, one a pixel of the cell, row by row: 0 the build\'s own, else the Spectrum colour '
                     '1-15 (8 black).'}
-FIGURE_KINDS = {1: 'all the others: each cell its own colour byte in the picture data', 2: 'Berk: his body blue as in the game, dark white as the option'}
+FIGURE_KINDS = {1: 'all the others: each cell its own colour byte in the picture data', 2: 'Berk: his body dark white (the player rule), the game\'s blue as the option; his other cells the game\'s own colours'}
 
 
 def is_through_the_trap_door(snap):
@@ -252,7 +250,8 @@ def masks(mem, outline=True):
 def mask_pages(found):
     """masks() -> (8 index pages, 2 mask pages). Index page = bits 0-2 of the place, bucket = bits 3-12 (2-byte address, 0
     none); entry: next entry (2), place high byte (bit 7 clear = scenery), tile, mask address (2; bit 14: the second mask
-    page), then the hook's own: page, address, colour byte and kind of the cell once drawn (5, 0 = not yet)."""
+    page), then for the hook: page and address of the cell once drawn (3, 0 = not yet), its colour byte and
+    kind (figure_cells)."""
     base = SLOT5
     where, store = {}, bytearray()
     for m in sorted(set(found.values())):
@@ -331,14 +330,32 @@ def cell_image(mem, tset, tile, raw, take, black, colours):
     return z
 
 
-def paint_images(mem, cmap, found, idx, player):
-    """The painted cells into image pages, their index entries marked as drawn. -> Images"""
+def _entry(idx, place, tile):
+    """The index page and the offset of a figure cell's entry."""
+    pg, e = idx[place & 7], (place >> 3 & 0x3FF) * 2
+    e = int.from_bytes(pg[e:e + 2], 'little')
+    while (pg[e - SLOT5 + 2], pg[e - SLOT5 + 3]) != (place >> 8, tile):
+        e = int.from_bytes(pg[e - SLOT5:e - SLOT5 + 2], 'little')
+    return pg, e - SLOT5
+
+
+def _kind(ts, take, kind):
+    return ts | 0x40 | (0x20 if kind == 2 else 0) | (0x80 if take else 0)
+
+
+def figure_cells(mem):
+    """{(place, tile): (colour byte, tile set, paper from below, kind)} of every figure cell of the profile's pictures."""
     cells = {}
     for start, tset, kind in load_profile()['pictures']:
         if kind:
             for pic in variants(mem, start, tset):
                 for _, _, place, tile, raw, _, ts, take in pic:
                     cells.setdefault((place, tile), (raw, ts, take, kind))
+    return cells
+
+
+def paint_images(mem, cmap, found, idx, player, cells):
+    """The painted cells into image pages, their index entries marked as drawn. -> Images"""
     out = Images([bytearray(PAGE)])
     x, y = 8, 0
     for key in sorted(cmap):
@@ -360,12 +377,8 @@ def paint_images(mem, cmap, found, idx, player):
         for r in range(8):
             o = (y + r) * 256 + x
             out[-1][o:o + 8] = z[r].tobytes()
-        pg, e = idx[place & 7], (place >> 3 & 0x3FF) * 2
-        e = int.from_bytes(pg[e:e + 2], 'little')
-        while e and (pg[e - SLOT5 + 2], pg[e - SLOT5 + 3]) != (place >> 8, tile):
-            e = int.from_bytes(pg[e - SLOT5:e - SLOT5 + 2], 'little')
-        kinds = ts | 0x40 | (0x20 if kind == 2 else 0) | (0x80 if take else 0)
-        pg[e - SLOT5 + 6:e - SLOT5 + 11] = bytes((IMG_PAGES[0] + len(out) - 1, x, (SLOT7 >> 8) + y, raw, kinds))
+        pg, e = _entry(idx, place, tile)
+        pg[e + 6:e + 11] = bytes((IMG_PAGES[0] + len(out) - 1, x, (SLOT7 >> 8) + y, raw, _kind(ts, take, kind)))
         x += 8
         if x == 0xF8:
             x, y = 0, y + 8
@@ -394,10 +407,10 @@ def recolour(nex, cmap):
     """A build's bytes with another colour map: its own pages only. -> (nex, info)."""
     from .recolour import banks, nex_peek, splice
     have, peek = banks(nex), nex_peek(nex)
-    white = have[CODE2_PAGE // 2][Patch(colours={}).syms['v_player'] - RAM + PAGE] == DARK_WHITE
+    blue = have[CODE2_PAGE // 2][Patch(colours={}).syms['v_player'] - RAM + PAGE] != DARK_WHITE
     from .build import rom48
     mem = bytearray(rom48()) + bytes(peek(a) & 0xFF for a in range(RAM, 4 * RAM))
-    p = Patch(colours=cmap, white=white)
+    p = Patch(colours=cmap, game_player=blue)
     for a, old, new in p.sites:
         if bytes(mem[a:a + len(new)]) != new:
             raise ValueError('not a Through the Trap Door build of this version')
@@ -419,14 +432,14 @@ class Patch:
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside game memory
     ram_slot1_after_alt = True
 
-    def __init__(self, outline=True, white=False, colours=None):
+    def __init__(self, outline=True, game_player=False, colours=None):
         from .build import rom48
         self.name = 'Through the Trap Door: the figures on Layer 2 over the clean scenery'
         h = load_profile()['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
-        self.outline, self.white = outline, white
+        self.outline, self.game_player = outline, game_player
         self.cmap = load_colours() if colours is None else colours
-        self.player = DARK_WHITE if white else L2COL[PLAYER_INK]
+        self.player = L2COL[PLAYER_INK] if game_player else DARK_WHITE
         self.stub_extra = bytes.fromhex(h['setup'])
         self.page, self.page2 = bytearray.fromhex(h['page']), bytearray.fromhex(h['code2'])
         self.page2 += bytes(PAGE - len(self.page2))
@@ -448,7 +461,13 @@ class Patch:
         berk[PLAYER_INK] = self.player
         found = masks(mem, self.outline)
         idx, msk = mask_pages(found)
-        images = paint_images(mem, self.cmap, found, idx, self.player) if self.cmap else []
+        cells = figure_cells(mem)
+        for (place, tile), (raw, ts, take, kind) in cells.items():
+            if (1, place, tile) not in found:           # always covered by a later cell of its own picture
+                continue
+            pg, e = _entry(idx, place, tile)
+            pg[e + 9:e + 11] = bytes((raw, _kind(ts, take, kind)))       # what the hook needs to draw it ahead of its use
+        images = paint_images(mem, self.cmap, found, idx, self.player, cells) if self.cmap else []
         out = {CODE_PAGE: bytes(self.page), DATA_PAGE: bytes(PAGE), PTR_PAGE: bytes(data), CODE2_PAGE: bytes(self.page2), CUR_PAGE: bytes(PAGE), PREV_PAGE: bytes(PAGE),
                PREV_PAGE + 1: bytes(PAGE), COL_PAGE: colour_page(colours), BERK_PAGE: colour_page(berk), CUT_PAGE: cut_page()}
         out.update({IDX_PAGE + i: bytes(p) for i, p in enumerate(idx)})
@@ -772,7 +791,9 @@ def shown_cells(scr):
 
 
 # ---- the comparison, at every site of a running original --------------------------------------------------------------
-KINDS = {S('local.colours.run'): 'colours', S('local.colours.fill'): 'colours', S('local.room.end'): 'room',
+ROW = S('local.copy.row')
+DRAWS = (S('local.copy.empty'), S('local.cell.colour'))      # LD (IX+0),A: a cell's colour
+KINDS = {ROW: 'row', S('local.colours.run'): 'colours', S('local.colours.fill'): 'colours', S('local.room.end'): 'room',
          S('local.panel.cell'): 'panel', S('local.char.end'): 'character'}
 ENDS = {S('local.colours.run'): S('local.colours.run') + 3, S('local.colours.fill'): S('local.colours.fill') + 3,
         S('local.panel.cell'): S('local.panel.cell') + 3}     # room.end and char.end: at their RET
@@ -788,7 +809,9 @@ class Check:
         self.model = Model(mem, masks(mem, patch.outline), patch.player)
         self.c, self.ex, self.states = collections.Counter(), collections.defaultdict(list), []
         self.collect, self.irq, self.frame = collect, irq, 0
-        self.real = 0.0
+        self.real, self.level, self.due = 0.0, 0.0, None
+        self.drawn, self.flip, self.figs, self.figs_old, self.after, self.own = {}, None, set(), set(), '', False
+        self.at_end = False
 
     def fail(self, k, info=()):
         self.c[k + '!'] += 1
@@ -796,8 +819,34 @@ class Check:
             self.ex[k].append((self.frame,) + tuple(info))
 
     def before(self, pc):
-        if pc == PASS_FROM or pc in KINDS:
+        if pc in DRAWS:                                 # the original draws a cell: when, for its row
+            c = self.R[8] * 256 + self.R[9] - hwaddr.ATTR
+            if c in self.figs and pc == DRAWS[1] or c in self.figs_old and (pc == DRAWS[1] or c not in self.figs):
+                self.drawn[c >> 5] = self.now()         # a figure's cell that changed
+        elif pc == PASS_FROM or pc in KINDS:
             self.step(pc)
+
+    def now(self):
+        """The original's clock: where the last pass began the build was behind it by the lines it owes, by its own count."""
+        return self.nx.clock - self.real + self.level
+
+    def timing(self):
+        """The end of a pass's copy: for each row with a figure cell, now or in the pass before, that changed: the
+        television picture that shows it first there and in the build. More than one picture apart is a fault."""
+        if self.own:                                    # the game's own screen was on show while it drew: its own pictures
+            self.c['passes drawn on show, as in the original'] += 1
+            if not self.at_end:
+                self.fail('the game\'s own screen left before it had drawn')
+        elif self.flip is not None:
+            shows = lambda t, row: -(-(t / LINE_T + INT_LINE - 8 * row) // NLINES)
+            for row in self.drawn:
+                d = int(shows(self.flip, row) - shows(self.drawn[row], row))
+                self.c['figure rows shown %+d pictures from the original' % d] += 1
+                if self.after:
+                    self.c['... in the first picture after a %s: %+d' % (self.after, d)] += 1
+                if abs(d) > 1:
+                    self.fail('a figure shown more than one picture before or after the original', (row, d))
+        self.drawn, self.flip = {}, None
 
     def step(self, pc):
         c, nx = self.c, self.nx
@@ -809,12 +858,17 @@ class Check:
         if self.collect and sum(1 for s in self.states if s[0] == pc) < self.collect and c[kind] % 7 == 1:
             self.states.append((pc, R, mem))
         if kind == 'pass':
+            self.level = self.real - nx.v('v_debt', 2) * LINE_T
             stop, sp = PASS_TO, R[12] - 2
+            if self.due is not None:
+                self.fail('a pass whose picture was never shown')
             self.model.start(mem[S('local.var.map')] | mem[S('local.var.map') + 1] << 8)
             o, om, outs = _run_game(mem, R, stop, sp, watch=self.model)
         else:
             stop, sp = ENDS.get(pc), R[12]
-            if stop is None:                            # up to the routine's own RET
+            if kind == 'row' and R[4] != 90:
+                stop, sp = S('local.copy.goon'), R[12]
+            elif stop is None:                          # up to the routine's own RET
                 sp = R[12] + (4 if kind == 'room' else 2)
                 stop = mem[sp - 2] | mem[sp - 1] << 8
             o, om, outs = _run_game(mem, R, stop, sp)
@@ -855,7 +909,21 @@ class Check:
             self.fail('hook: ' + b)
         nx.bad = []
         if kind == 'pass':
-            self.look(om)
+            self.due = om
+            if not nx.v('v_flip'):                      # nothing changes: what is shown must be this pass's picture already
+                self.look(om)
+            self.figs_old, self.figs = self.figs, {e[0] for e in self.model.ev if e[1][0]}
+            self.at_end = False
+            self.drawn, self.flip, self.own = {}, nx.flip[0] if nx.flip else None, not nx.p7ffd & 8
+        elif kind == 'row':
+            if nx.beam:
+                self.flip, self.at_end = nx.flip[0], R[4] == 90
+                self.look(self.due)
+            if R[4] == 90:
+                self.timing()
+                self.after = ''
+        elif kind in ('room', 'colours') and self.after != 'run of colours':
+            self.after = {'room': 'room change', 'colours': 'run of colours'}[kind]
         elif kind == 'character' and nx.p7ffd & 8:      # the cell as the game's own screen has it, no figure over it
             at = R[6] * 256 + R[7] - hwaddr.ATTR
             for i in (at, at - COLS):
@@ -864,7 +932,7 @@ class Check:
                 r = (slice(y * 8, y * 8 + 8), slice(x * 8, x * 8 + 8))
                 if a0[y, x] != a1[y, x] or (p0[r] != p1[r]).any() or (nx.layer()[r] != TRANS).any():
                     self.fail('a character is not as in the game\'s own picture', (y, x))
-        elif kind == 'colours' and (nx.p7ffd & 8 or nx.l2 & 2):
+        if kind == 'colours' and (nx.p7ffd & 8 or nx.l2 & 2):
             self.fail('the game\'s own screen not shown while it colours all of it')
         own, sh = bytes(want[:6912]), nx.shadow()
         if nx.p7ffd & 8 and (own[0x1000 + 0xC0:0x1100] != sh[0x1000 + 0xC0:0x1100] or own[0x1AC0:] != sh[0x1AC0:]):
@@ -873,6 +941,7 @@ class Check:
 
     def look(self, om):
         c, nx = self.c, self.nx
+        self.due = None
         out = {i for i in range(CELLS) if om[MAPS[0] + 3 * i] == 255}
         want, l2 = self.model.picture(out)
         for q in self.model.missing:
@@ -976,13 +1045,13 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             return bytes(m.m) if hasattr(m, 'm') else bytes(m[a] for a in range(65536)) if not isinstance(m, (list, bytearray)) else bytes(m)
 
         def before(h, pc):
-            if pc == PASS_FROM or pc in KINDS:
+            if pc == PASS_FROM or pc in KINDS or pc in DRAWS and h.k:
                 if h.k is None:
                     h.k = Check(patch, h.get, h.R, collect)
                     h.k.c, h.k.ex, h.k.states, h.t0 = total, ex, states, h.R[25]
                 h.k.frame = getattr(h, 'n', 0)
                 h.k.nx.clock = (h.R[25] - h.t0 + h.k.real) % (1 << 40)
-                h.k.step(pc)
+                h.k.before(pc)
     h = H()
     n = play_rzx(rzx_path, h, stop=stop)
     total['frames'] = n
@@ -1081,7 +1150,7 @@ def negative_patches(patch):
     berk.pages = lambda mem: {**patch.pages(mem), BERK_PAGE: colour_page([0xFF] * 8)}
     return [('the black inside and the outline left out', no_masks), ('the player in another colour', berk),
             ('a figure in front of another lost', _broken(patch, 'append', b'\xc9')),
-            ('no change of picture off the beam', _broken(patch, 'h_pass.beam', b'\xc3' + patch.syms['h_pass.now'].to_bytes(2, 'little'))),
+            ('no change of picture off the beam', _broken(patch, 'change.beam', b'\xc3' + patch.syms['change.now'].to_bytes(2, 'little'))),
             ('28 MHz left on', _broken(patch, 'h_pass.neg_speed', bytes(4))),
             ('the game\'s screen not shown for its fills', _broken(patch, 'show5', b'\xc9')),
             ('panel cells not copied', _broken(patch, 'copycell', b'\xc9')),
@@ -1091,7 +1160,7 @@ def negative_patches(patch):
 
 
 def auto(a, z80, name, out, say):
-    from . import figoutline, nextboot, runchecks, visiblecheck
+    from . import figoutline, nextboot, playercolour, runchecks, visiblecheck
     from . import z80tonex as zt
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     at = lambda t: os.path.join(str(out), name + t + '.nex')
@@ -1108,11 +1177,11 @@ def auto(a, z80, name, out, say):
     ok = convert(at(''), None, 'Plain') and ok
     patch = Patch()
     ok = convert(at('_sprites'), patch, 'Sprites') and ok
-    plain, white = Patch(outline=False), Patch(white=True)
+    plain, blue = Patch(outline=False), Patch(game_player=True)
     ok = convert(at('_nooutline'), plain, 'No outline') and ok
-    ok = convert(at('_whiteplayer'), white, 'White Berk') and ok
+    ok = convert(at('_blueplayer'), blue, 'Blue Berk') and ok
     toggles = dict(figoutline.toggle(name + '_nooutline.nex'))
-    toggles[WHITE_MENU] = dict(logic=False, what=WHITE_WHAT, default=name + '_whiteplayer.nex', loading=None, colours={})
+    toggles.update(playercolour.toggle(name + '_blueplayer.nex'))
     with open(os.path.join(str(out), name + '_outputs.json'), 'w') as f:
         json.dump(dict(default=name + '_sprites.nex', plain=name + '.nex', colours={}, toggles=toggles, other=[]), f, indent=1)
     if not a.rzx:
@@ -1129,7 +1198,7 @@ def auto(a, z80, name, out, say):
                             c['visible: cells with a figure colour (original)'])
         u = unit_tests(patch, states)
         fails.update({k: v for k, v in u.items() if k.endswith('!')})
-        for label, q in ((figoutline.MENU, plain), (WHITE_MENU, white)):
+        for label, q in ((figoutline.MENU, plain), (playercolour.MENU, blue)):
             t = unit_tests(q, states, quick=True)
             fails.update({label + ': ' + k: v for k, v in t.items() if k.endswith('!')})
         caught = {}
