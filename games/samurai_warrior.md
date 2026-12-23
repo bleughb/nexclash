@@ -60,7 +60,7 @@ Recording of the file to process: proved by content (124 of 155 chunks). Its sta
 - Default 4: met: one fixed colour a kind: player dark white (options `Rabbit bright yellow`, `Rabbit bright cyan`), 3 4 5 6 15 bright red, 12 13 14 22 magenta (the original never shows the bright one), 20 18 bright cyan, 1 dark white (as the ceiling: another colour would show which icicle is going to fall), 21 and 0 bright white, 9 10 11 19 bright green, coin 7 bright yellow. The colour goes on the light part of the body; lines and trousers stay black. Provisional. One table (KINDS, RABBIT in the engine), no hook knows a colour.
 - Default 5: met: see Hide and Event.
 - Player colour: dark white
-- Player colour, look at it: in dark white he stays as hard to see as before (run/design/choice.png); bright yellow (proposed) and bright cyan are NXC options. A person has not chosen yet.
+- Player colour, look at it: in dark white he stays as hard to see as before; bright yellow (proposed) and bright cyan are options. A person has not chosen yet.
 - Player figure: frame 4885, 127,66-155,117: record 0x7B50, drawn last; the box is his picture
 - Figure outline: mask: the pictures carry their own ring, 1 pixel, white, round black lines; it is the pixels of the mask with a neighbour above, below, left or right outside it, and stays dark white for all, or the black trousers would vanish on black ground. Where a picture's black reaches its own edge (the top of a hat, a sword's far side) it has no ring; the build closes it there, 1 pixel, the four neighbours, the same colour; not below the last line, where raised ground cuts the legs. The coin, 8 pixels wide in its black square, is all bright yellow. NXC option `No figure outlines`, off
 - Holes: mask 1: open
@@ -97,7 +97,7 @@ Recording of the file to process: proved by content (124 of 155 chunks). Its sta
 - Event room change: picture stands about 37 frames, wipe, next scene in colour steps.
 - Event lost life: one life; energy at 0: the rabbit becomes a skull and is gone, the others stay (killed by enemies in the simulator).
 - Event game over: 0x8025: "GAME OVER" below the window for about 160 frames, figures stay, then 0x98B6 (seen beside the original after a death and after 1).
-- Event second game: as the first start (seen beside the original on the emulator).
+- Event second game: as the first start.
 - Event pause: P, 0xA9F3: the picture stands, figures stay (reached in the simulator).
 - Event box: texts are in the box below the window.
 - Event pick-up: coins thrown and food are kinds and numbers; nothing in the window goes.
@@ -123,17 +123,17 @@ Recording of the file to process: proved by content (124 of 155 chunks). Its sta
 - Writers of the play area: the copy 0x96C0-0x971B, the wipe 0xA72F, the colours 0x8558, 0x8566, 0x8585, 0x98C0, 0x8D5E. Nothing reads the screen or a figure's pixels back.
 - This build uses 8K pages 24 to 27 (alt ROM, state, canvas, keys), 32 to 87 (the library), sprites 0 to 63, patterns 0 to 127, no Layer 2, no Copper, no game RAM; free: Layer 2, the tilemap, pages 28 to 31, sprites 64 to 127.
 - Timing: the game runs on its own code's speed with one HALT a picture; interrupts are on only there; the beeper clicks (0x9690, 0x966C) are timing loops between HALT and copy.
-- The game saves nothing; file names and options stay.
+- The game saves nothing.
 
 ## Results
 - Whole recording (67,559 frames, a person's play from start to ending): 12,660 pictures with 19,851 figures: registers with R, all memory, every pixel and colour cell of the window as the original (the ring pixels the build adds left out); 96 colour steps, 107 times sprites off; no difference. The copy ends at most 4 lines before the original's, never after.
 - Visible colour proof: method: every cell of the window on the ULA screen after each copy against the scenery in the buffer; 4,253,760 cells checked; 0 still hold a figure; 431,404 in the original.
 - All twelve scenes forced, random keys: 5,287 pictures with this build, equal; two the original draws as rubbish (page 0x6B) were not compared.
 - Unit cases: random scenes of one to four figures, every pose, both ways, past both sides, at four clocks; 48 figures the hook had to make, byte for byte the build's own; every colour step; wipe and black. 13 of 13 negative controls caught.
-- Single frames beside the original (OverSpec): walking, fighting, sword clicks, a new scene with its wipe and colour steps, pause, death, GAME OVER after a death and after 1, the ending, scenes 2, 7 and 11: figures appear and go in the same frames. JNext: 6.18 frames a pass against 6.17 with three figures.
+- Single frames beside the original (OverSpec): walking, fighting, sword clicks, a new scene with its wipe and colour steps, pause, death, GAME OVER after a death and after 1, the ending, scenes 2, 7 and 11: figures appear and go in the same frames. JNext: 6.20 frames a pass against 6.17 with three figures.
 
 - Look moment 1: build 720f62aa: same place in front of the first door; the rabbit in the same pose and spot, solid, dark white with the picture's black lines and ring; his black trousers stand out from the ground by the ring; scenery and panel the same.
-- Look moment 2: build 720f62aa: same place; the rabbit and a peasant, both whole; the peasant bright green in his own black dots, clear against the fence and the post, where the original has him in the scenery's grey; nothing left behind.
+- Look moment 2: build 720f62aa: same place; the rabbit and a peasant, both whole; the peasant bright green in his own black dots, clear against the fence and the post, where the original has him in the scenery's grey.
 - Look moment 3: build 720f62aa: same place under the trees' edge; the rabbit steps, one fist forward, whole, in the same colour as before; scenery the same.
 - Look moment 4: build 720f62aa: same place beside the big tree; the rabbit as in the original, dark white, no easier to see against the tree than he was (the yellow and cyan options are for that); scenery the same.
 
