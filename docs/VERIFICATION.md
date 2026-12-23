@@ -323,7 +323,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Dun Darach (48K) (dun_darach): `dun_darach.nex` b7f81b63c2c4597283186811c4b113ef, `dun_darach_sprites.nex` d4a5917b599dee26ae5d9115a4ca1c48; verified never
 - Dustin (48K) (dustin): `dustin.nex` 1f89031b5edd36d337a4c2e5befef001, `dustin_sprites.nex` 73f3359fff55d5ffc06e02f931099d77, `dustin_nooutline.nex` a352ae2c0016b821c0ac24eccccd7f7e; verified never
 - Kokotoni Wilf 1984 Elite Systems (48K) (kokotoni_wilf_1984_elite_systems): `kokotoni_wilf_1984_elite_systems.nex` b448131f56208aa0f61fe880bde95c02, `kokotoni_wilf_1984_elite_systems_sprites.nex` 2936cabc1f9a4a9e652dd45ab8a83553; verified 2026-12-19
-- Laser Squad (128K) (laser_squad): `laser_squad.nex` 2f89a74dcfd982c2e191e4f07614e7e7, `laser_squad_sprites.nex` f0e2fa60162d496ea873d4168b4f8f6e; verified never
+- Laser Squad (128K) (laser_squad): `laser_squad.nex` 2f89a74dcfd982c2e191e4f07614e7e7, `laser_squad_sprites.nex` 6a2b5231dbd7dff73184569e698c65d9; verified never
 - Mad Mix Game (128K) (mad_mix_game): `mad_mix_game.nex` 84d156666f2dc98d6de3fc9e7f73f23c, `mad_mix_game_sprites.nex` 383243b1f20f9d5c69705180c6b83125, `mad_mix_game_nooutline.nex` 67a8f4d79a3bfd32c40677a290d4bb8d; verified never
 - Battlecar Marauder (128K) (marauder): `marauder.nex` e70743399fd007ef02c47d44e66541ca, `marauder_sprites.nex` 500db8c7461a33aeafa184af0cf7e686; verified never
 - Marsport (48K) (marsport): `marsport.nex` a710a170739ab6d81e75b6d40909547e, `marsport_sprites.nex` a4a0bca07281dbb194a950ff6e40ac49; verified never

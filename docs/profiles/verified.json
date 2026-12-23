@@ -4982,7 +4982,7 @@
    "doc": "laser_squad.md",
    "nex": {
     "plain": "2f89a74dcfd982c2e191e4f07614e7e7",
-    "sprites": "f0e2fa60162d496ea873d4168b4f8f6e"
+    "sprites": "6a2b5231dbd7dff73184569e698c65d9"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -4996,7 +4996,7 @@
      "proof": "differential",
      "nex": {
       "plain": "2f89a74dcfd982c2e191e4f07614e7e7",
-      "sprites": "f0e2fa60162d496ea873d4168b4f8f6e"
+      "sprites": "6a2b5231dbd7dff73184569e698c65d9"
      },
      "grade": "human-played",
      "mark": "beta"

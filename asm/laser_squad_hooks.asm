@@ -6,7 +6,7 @@
 ; colour are filled in for the start state's scenario by nexclash/laser_squad.py (Scenario), from the game's own unit
 ; tables. A figure tile (figtab: the soldiers and droids in every pose, falling and lying) drawn on a view cell (odd char row and
 ; column 1-21, paper black, no flash) also gets a 4-bit sprite there (sprite k = 11 x view row + view column): its ink in
-; one fixed colour, its closed-in paper and a 1-pixel outline black, the rest clear. The first side is dark white
+; one fixed colour, its closed-in paper and a 1-pixel outline black, the rest clear. The first side has one colour
 ; (PLAYER_ATTR), the other side keeps the colour the game gives it. The same tile on the screen under the sprite, and a
 ; figure tile drawn anywhere else (the armour screen, the dots of the aiming view), gets the first side's colour too, so
 ; a figure has one colour in every state; no pixel byte the game draws changes. Any other tile hides the sprites of the
@@ -23,7 +23,7 @@
 
 ROM_ORG  EQU 0x386E             ; not-address: free (0xFF) bytes of the 48K ROM in the alt ROM image
 GAME_ATTR EQU 0x46              ; not-address: the attribute the game gives the first side's figures (filled in per scenario)
-PLAYER_ATTR EQU 0x07            ; not-address: the one they get here: dark white (filled in: scenario 1 keeps the game's)
+PLAYER_ATTR EQU 0x46            ; not-address: the one they get here (filled in per scenario and option)
 NCELL    EQU 121                ; not-address: view cells, one sprite each
 NLINES   EQU 311                ; not-address: video lines a 128K frame
 POLLS    EQU 0xFFFF             ; not-address: line polls before a wait gives up

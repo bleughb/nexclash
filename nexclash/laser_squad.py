@@ -6,9 +6,9 @@ The game draws its 11 x 11 view as 16 x 16 tiles: the element lookup (map byte -
 tile drawer, which copies four 8 x 8 cells and sets one attribute on all four. The tile hook shows sprite k = 11 x view
 row + view column over a figure tile (Scenario: the units in every pose, falling and lying; drawn on a view cell, paper
 black, no flash): the ink in one fixed colour, the closed-in paper and a 1-pixel outline black, the rest clear. It hides
-the sprites of the view cells any other tile covers. One fixed colour a side: the first side dark white (the game's own
-colour is the option `Player in game colour`; scenario 1 keeps it, its target is dark white already), every other unit
-the colour the game gives it. The seven scenarios have their own tiles: the hooks' table, the patterns and the colour are
+the sprites of the view cells any other tile covers. One fixed colour a side: the first side bright yellow, the
+game's own in most scenarios (the owner's choice, 2026-12-23; dark white is the option `Dark white squad`), every other unit
+the colour the game gives it. No two sides get one colour: Scenario.colour(). The seven scenarios have their own tiles: the hooks' table, the patterns and the colour are
 made for the scenario in the start state, from the game's unit tables. The game's tile
 under a sprite, the figures the game draws outside the view (the armour screen) and the dots that stand for them in the
 aiming view get the same colour, so a soldier looks the same in every state; no pixel byte of the screen changes. The
@@ -29,7 +29,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, playercolour, runchecks, scenerypaint, sitetable
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable
 
 ENGINE = 'laser_squad'
 T = sitetable.load(ENGINE)
@@ -43,7 +43,8 @@ VCELL, TATTR, G0 = S('local.view.cell'), S('local.tile.attr'), S('gfx.table')
 UNITS, FALLEN = range(140, 160), range(127, 140)           # not-address: elements: the units; the lying figures are among these
 DOT, NOFIG = 0x80, 0xFF                    # not-address: figtab's marks: a unit's mark in the aiming view, no figure
 NPAT, NCELL, NTILE = 128, 121, 185         # not-address: pattern places, view cells, tiles (tile 184 ends at 0xFFFF)
-DARK_WHITE = 0x07                          # not-address: the first side's attribute here
+YELLOW, DARK_WHITE = 0x46, 0x07             # not-address: the first side's attribute: the default, the option
+OPTION = 'Dark white squad'                 # the NXC menu line, off on every menu
 INK, INSIDE, RING = 1, 2, 3                # not-address: pattern values
 RAM = hwaddr.BANK_SIZE
 ROM_ORG = 0x386E                # not-address: the 48K ROM's free 0xFF block, alt ROM image (asm ROM_ORG)
@@ -90,7 +91,7 @@ def _view(ram):
 class Scenario:
     """What the hooks need of the scenario in memory (get: address -> byte), from the game's own tables: figs, the figure
     tiles in pattern order (every pose of every unit type, the falling pictures, the lying ones); dots, the units' marks in
-    the aiming view; game, the first side's attribute; clash, another unit type is dark white in the game."""
+    the aiming view that may be the first side's; game, the first side's attribute; others, the other unit types' attributes."""
     def __init__(s, get):
         w = lambda a: get(a) | get(a + 1) << 8
         poses, falls, end = w(POSES), w(FALLS), w(FALLEND)
@@ -104,11 +105,17 @@ class Scenario:
             left.remove(e)
             s.lying.append(get(PLAYTAB + 2 * e + 1))
         s.figs = sorted(figs | set(s.lying))
-        s.dots = sorted({get(AIMTAB + 2 * e + 1) for e in UNITS} - {0})
+        s.dots = sorted({get(AIMTAB + 2 * UNITS[1] + 1)} - {0})
         s.game = get(PLAYTAB + 2 * UNITS[1])    # the second unit: the first is a vehicle in the last scenario
-        s.clash = DARK_WHITE in (f[0] for f in s.falls)
+        s.others = {f[0] for f in s.falls} - {s.game}
         if len(s.figs) >= NPAT or s.game & 0xB8 or set(s.figs) & set(s.dots) or max(s.figs + s.dots) >= NTILE:
             raise ValueError('not a Laser Squad scenario: %d figure tiles' % len(s.figs))
+
+    def colour(s, dark=False):
+        """The first side's attribute in the build, or None where the option would give two sides one colour (scenario 1:
+        the man to kill is dark white). Scenario 5 has a yellow creature: the first side keeps the game's bright white."""
+        want = DARK_WHITE if dark else YELLOW
+        return want if want not in s.others else None if dark else s.game
 
     def pattern_of(s, tile):
         return s.figs.index(tile) if tile in s.figs else None
@@ -177,10 +184,10 @@ class Patch:
     """The build: tile, print, clear and redraw hooks in the alt ROM image."""
     name = 'Laser Squad: the figures -> hardware sprites over the game\'s own tiles (alt ROM hooks)'
 
-    def __init__(self, prof=None, game_colour=False, cmap=None):
-        """game_colour: the option Player in game colour; cmap: a painted colour map. fit() fills the scenario in."""
+    def __init__(self, prof=None, dark=False, cmap=None):
+        """dark: the option Dark white squad; cmap: a painted colour map. fit() fills the scenario in."""
         from .z80tonex import rom48
-        self.game_colour, self.cmap = game_colour, load_cmap() if cmap is None else cmap
+        self.dark, self.cmap = dark, load_cmap() if cmap is None else cmap
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
@@ -214,7 +221,9 @@ class Patch:
         """Fill the scenario in memory in: the figure table, the first side's two attributes, the patterns."""
         self.scene = sc = Scenario(get)
         self.game = sc.game
-        self.player = sc.game if self.game_colour or sc.clash else DARK_WHITE
+        self.player = sc.colour(self.dark)
+        if self.player is None:
+            raise ValueError('no %s in this scenario: another unit is dark white' % OPTION)
         code = bytearray(self.rom_code)
         p = self.syms['figtab'] - ROM_ORG
         code[p:p + NTILE] = sc.figtab()
@@ -830,7 +839,7 @@ def negative_patches(patch):
             ('sprite one pixel right', _broken(patch, 'v_tile.neg_x', 1, b'\x21')),
             ('tile hook loses R', _broken(patch, 'v_tile.neg_r', 1, bytes((patch.rom_code[patch.syms['v_tile.neg_r'] - ROM_ORG + 1] + 1 & 255,)))),
             ('view print leaves the sprite', _broken(patch, 'hidecell.neg_c', 0, b'\x00\x00\x00')),
-            ('first side in two colours', _broken(patch, 'v_tile.screen', 1, bytes((patch.game,)))),
+            ('first side in two colours', _broken(patch, 'v_tile.screen', 1, b'\x43')),
             ('spark hidden by the figure', _broken(patch, 'v_spark.neg_s', 0, b'\x00\x00\x00')),
             ('clear leaves the sprites', _broken(patch, 'hide_sprites', 3, b'\x00\x00\x00\x00')),
             ('redraw not padded', _broken(patch, 'neg_pad', 13, b'\x18')),
@@ -875,13 +884,18 @@ def auto(a, z80, name, out, say):
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
     from . import tailplace
     say(tailplace.line(patch.info))
-    own, game = Patch(game_colour=True), os.path.join(out, name + '_playercolour.nex')
-    zt.convert(z80, game, None, True, quiet=True, patch=own)
-    bad3 = boot_checks(game, z80, own) + other_banks_check(game, z80, own)
-    say('Option    : %s  %s  boot %s (%s: the first side bright yellow)' % (os.path.basename(game), md5(game), 'OK' if not bad3 else 'MISMATCH %s' % str(bad3[:3])[:200],
-                                                                      playercolour.MENU))
+    own, game, bad3 = None, os.path.join(out, name + '_darkwhite.nex'), []
+    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex'}
+    if patch.scene.colour(dark=True) is None:
+        say('Option    : no %s in this scenario: another unit is dark white in the game' % OPTION)
+    else:
+        own = Patch(dark=True)
+        zt.convert(z80, game, None, True, quiet=True, patch=own)
+        bad3 = boot_checks(game, z80, own) + other_banks_check(game, z80, own)
+        say('Option    : %s  %s  boot %s (%s)' % (os.path.basename(game), md5(game), 'OK' if not bad3 else 'MISMATCH %s' % str(bad3[:3])[:200], OPTION))
+        outs['toggles'] = {OPTION: {'logic': False, 'what': "the first side's figures dark white; the default build has them yellow",
+                                    'default': name + '_darkwhite.nex', 'loading': None, 'colours': {}}}
     ok = not bad and not bad2 and not bad3
-    outs = {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': playercolour.toggle(name + '_playercolour.nex')}
     json.dump(outs, open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)
     windows = [{}]
     rzx = list(a.rzx or [])
@@ -889,11 +903,12 @@ def auto(a, z80, name, out, say):
     states = []
     for r in rzx:
         cc, ex, states = verify(patch, r, stop=quick, collect=3)
-        co = verify(own, r, stop=min(quick or 4000, 4000))[0]
-        of = {k: v for k, v in co.items() if k.endswith('!')}
-        ok = ok and not of and bool(co['first side tiles'])
-        say('Verify    : %s, the option %s: %d frames, %d first side tiles -> %s' % (
-            os.path.basename(r), playercolour.MENU, co['frames'], co['first side tiles'], 'IDENTICAL' if not of else 'FAILED %s' % of))
+        if own:
+            co = verify(own, r, stop=min(quick or 4000, 4000))[0]
+            of = {k: v for k, v in co.items() if k.endswith('!')}
+            ok = ok and not of and bool(co['first side tiles'])
+            say('Verify    : %s, the option %s: %d frames, %d first side tiles -> %s' % (
+                os.path.basename(r), OPTION, co['frames'], co['first side tiles'], 'IDENTICAL' if not of else 'FAILED %s' % of))
         fails = {k: v for k, v in cc.items() if k.endswith('!')}
         cover = cc['tile'] and cc['redraw'] and cc['figure tiles'] and cc['first side cells in their one colour']
         ok = ok and not fails and bool(cover)

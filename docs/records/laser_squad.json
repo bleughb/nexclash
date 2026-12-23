@@ -50,7 +50,7 @@
   ],
   "auto_record": false,
   "minutes": 12,
-  "note": "auto: the person's recording replayed on the 128K original with registers (R included), RAM and ports at every hook run; the sprite layer against the tile-drawer model; what a person sees in every shown sprite's place against the original's picture with the first side in its one colour, after each view redraw; the option Player in game colour; unit cases for paths the recording misses; negative builds"
+  "note": "auto: the person's recording replayed on the 128K original with registers (R included), RAM and ports at every hook run; the sprite layer against the tile-drawer model; what a person sees in every shown sprite's place against the original's picture with the first side in its one colour, after each view redraw; the option Dark white squad; unit cases for paths the recording misses; negative builds"
  },
  "outputs": {
   "plain": {
@@ -59,14 +59,14 @@
   },
   "sprites": {
    "file": "laser_squad_sprites.nex",
-   "md5": "f0e2fa60162d496ea873d4168b4f8f6e"
+   "md5": "6a2b5231dbd7dff73184569e698c65d9"
   }
  },
  "repro": [],
  "status": {
   "title": "Laser Squad (128K)",
   "engine_col": "laser_squad (laser_squad.md)",
-  "build": "laser_squad_sprites.nex (soldiers, droids and aliens as sprites over their own tiles, the first side dark white in every state; view redraws at 28 MHz padded to the original's time)",
+  "build": "laser_squad_sprites.nex (soldiers, droids and aliens as sprites over their own tiles, the first side yellow in every state; view redraws at 28 MHz padded to the original's time)",
   "software": "Verified against the person's recording and unit cases",
   "hardware": "Not tested.",
   "next": "A hardware round; all seven scenarios in one build; the NXC option Faster computer turns."
@@ -116,9 +116,9 @@
   "next_experiment": "hardware: the figures show, view prints and the clear hide them"
  },
  "built_from": {
-  "sources": "a9dccc14c0b5de5a",
+  "sources": "d8710d5bb3dfda7c",
   "outputs": {
-   "sprites": "f0e2fa60162d496ea873d4168b4f8f6e"
+   "sprites": "6a2b5231dbd7dff73184569e698c65d9"
   }
  },
  "results": [
@@ -128,7 +128,7 @@
    "scope": "the person's recording and the unit cases",
    "evidence": "games/laser_squad.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "f0e2fa60"
+   "build": "6a2b5231"
   }
  ],
  "mark": {
