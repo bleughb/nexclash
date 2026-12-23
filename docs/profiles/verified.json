@@ -925,6 +925,32 @@
     }
    ]
   },
+  "8cc5339d70a3f1ff6daec4810a46ac98": {
+   "game": "Batman: The Caped Crusader, A Fete Worse than Death (128K)",
+   "doc": "batman_the_caped_crusader.md",
+   "nex": {
+    "plain": "0262d7b7e9869414b6752ed479a7b784",
+    "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "batman_the_caped_crusader",
+     "game": "Batman: The Caped Crusader, A Fete Worse than Death (128K)",
+     "doc": "batman_the_caped_crusader.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0262d7b7e9869414b6752ed479a7b784",
+      "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "1c1af4775bc0114f7b94edb7de2d4070": {
    "game": "Beyond the Ice Palace (128K)",
    "doc": "beyond_the_ice_palace.md",
