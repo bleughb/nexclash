@@ -4,7 +4,7 @@
 Stage: B1 (hooks) is built and checked; B2 (the counted check) is open. Inputs: fist_ii_the_legend_continues.z80 sha256 626d19803f5e, fist_ii_the_legend_continues.rzx sha256 e60ac5b0524d. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
 ## Snapshot and start (0b)
-128K; PC 62305 (0xF361); IM 1, DI, I = 0x00; up to 0 bytes below the interrupted SP; border 0. Plain: fist_ii_the_legend_continues.nex: tail at 0x5F16 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (193 bytes the game reads there, first 0x5B00); simulated boot: the engine's own 128K boot check (boot_check).
+128K; PC 62305 (0xF361); IM 1, DI, I = 0x00; up to 0 bytes below the interrupted SP; border 0. Plain: fist_ii_the_legend_continues.nex: tail at 0x5F16, put back before the game starts (restore_tail): the survey called these 128 bytes unused, but it had seen 15,001 frames; they are the opponents' moves, first run at frame 23,980; 0x5B00-0x5BFF kept (193 bytes the game reads there, first 0x5B00); simulated boot: the engine's own 128K boot check (boot_check).
 - Recording proof: 153/161 chunks of Fist II - The Legend Continues (1986)(Melbourne House).z80 in the recording's start RAM (95%; needs 64): proved, the recording holds the file to process
 
 ## Suitability and coverage (stage 0)
@@ -80,7 +80,7 @@ Moving figures: yes (preview.png: the player fighter, enemy fighters and a panth
   hooks 0x69D5, 0xC201, 0xC23D, 0xC2C3, 0xC575, 0xC31D, 0xC5D3, 0xB6AE. All 11 maps have a colour sheet corrected by hand; the owner has seen it running: "ok, i had concerns - new one looks great"
   (2026-12-23). Off by default; the default loads none of its data.
 - Kept for a later, smoother build (released as it is now): 1. the next line; 2. the scroll: whole cells, one step about every 8 frames, 0xC25B and 0xC50E; 3. the map: 0x7B22 on, column composer 0xAEC0; 4. writers
-  of the play area: the copies 0xBE4F and 0xBDEF, the steps, 0xB130, 0xA534; no reader; 5. pages free: 0x5F16 (128 bytes, the start-up tail) and every bank not named here; used: 24, 25 (ROM image), 32, 33
+  of the play area: the copies 0xBE4F and 0xBDEF, the steps, 0xB130, 0xA534; no reader; 5. pages free: every bank not named here (no place in the game's own memory is proved free); used: 24, 25 (ROM image), 32, 33
   (state, hiding cells), 34, 35 (option), 36-41 (Layer 2), 42-49 (patterns); 6. interrupts are off 97 % of the time; the pace hangs on the drawing and on one HALT a scroll step.
 - Smooth redesign: possible, later. Scrolls by whole cells (8 pixels), one step every 8 frames while he runs, about 6 a second. Moved by 0xC25B-0xC31D (left) and 0xC50E-0xC5D3 (right). Map: 63 areas at 0x7B22
   (13 bytes each), 11 different maps of up to 224 columns; a column is composed by 0xAEC0 from blocks (codes to 0xC492, colours to 0xC42F). Writers of the play area: the routines above and
@@ -113,7 +113,7 @@ Measured on the whole recording, from the address to the last frame that shows a
   runs below it already; the list's last move, a number in NR 0x7F, says that it was shown (card patch.copper-sprite-list). A beam wait instead cost 2.7 % pace.
 - Time account: the hooks book their cost in turns of 26 T; the scenery composer 0xB8FD runs at 28 MHz, pays them and waits out the rest. Booked with 100 turns a list for the wait states of 28 MHz.
 - Code in the ROM area (0x2800 on; the alternate ROM: code only, a write there is lost, every variable is in page 32 or 34), data pages through slot 0, Layer 2 and patterns through slot 3 (0x6000: only the game's own page, given back).
-- Start-up tail 0x5F16 (128 bytes), printer buffer kept.
+- Start-up tail 0x5F16, restored from the ROM image before the first instruction of the game (card patch.tail-restore, here on a 128K game); printer buffer kept.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
@@ -124,6 +124,7 @@ Measured on the whole recording, from the address to the last frame that shows a
 - [card patch.copper-sprite-list §Contract] worked: with interrupts off 97 % of the time the Copper switches all sprites below the view; a beam wait at each copy cost 2.7 %. Evidence: JNext pace and film. Applies when the copy a figure goes with runs at any beam position.
 - [doc docs/ENGINE_CONTRACT.md §Verify loop (the part every engine repeats; adapt chuckie.verify with tools/templates/verify_contract.py)] failed: hook variables inside the alternate ROM: the simulator kept them, the machine loses the write; R, a speed and the time account were wrong and every check passed. Sign: the emulator's pace did not move when a time constant did. The verifier must fail on any byte a hook changes at 0x2000-0x3FFF.
 - [card patch.copper-sprite-list §Verification] worked: the picture check composes the figures from the game's own object table and pictures, not from what the hooks noted; every sprite pixel must equal it, so no pixel tolerance is needed.
+- [card patch.tail-restore §Use / do not use] failed: the survey's "unused" 128 bytes after 15,001 frames were code of the later fights. No check of the hooks could see it: each starts from the original's memory; a scan of the whole recording did. Restore the tail always; the 128K boot check then compares all RAM.
 - [local: the restart is drawn unseen] failed: figures back at the first copy after the blackout: a fighter on the black end screen for a few frames. Evidence: one flag in the whole recording, frame 96300, first taken for a gap in the check. Now a unit case and a broken build.
 - [local: this drawer's masks] failed: comparing a figure's rim with the original pixel by pixel: the rim depends on the bit position inside the byte.
 

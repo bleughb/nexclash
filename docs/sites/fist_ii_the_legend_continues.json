@@ -358,7 +358,7 @@
    "name": "start.tail",
    "kind": "value",
    "value": "0x5F16",
-   "note": "128 bytes nothing reads or writes in the whole recording; the start-up tail"
+   "note": "the start-up tail, for a moment: the game's code (the opponents' moves) is put back before it starts (restore_tail)"
   }
  ]
 }

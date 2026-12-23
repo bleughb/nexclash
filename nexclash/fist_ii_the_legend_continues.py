@@ -369,10 +369,8 @@ def load_colours():
     p = build_colours_path(COLOURS)
     if not os.path.isabs(p):
         p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), *p.split('/'))
-    if not os.path.exists(p):
-        return {}
-    d = json.load(open(p, encoding='utf-8'))
-    return d.get('map', d) if isinstance(d, dict) else {}
+    from . import coloursheet
+    return coloursheet.load(p) if os.path.exists(p) else {}
 
 
 def colour_identity(peek):
@@ -434,14 +432,34 @@ def sheets(peek, stem, colours=None):
                              colours=colours, unique=True, paint_clear=True, identity=colour_identity(peek))
 
 
+def restore_tail(p, s):
+    """The start-up tail lies in the game's own code (0x5F16: the opponents' moves, first run at frame 23,980 of the recording).
+    It jumps to a routine behind the register block of the ROM image, which copies the game's bytes back, sets the registers
+    again and starts the game: no game memory is taken (card patch.tail-restore; its own range check is for 48K games)."""
+    from . import z80tonex as zt
+    tail, _, regs, _ = zt.build_tail(s, p.tail_addr, p.slot1, True)
+    backup = p.slot1[1] + 20                    # behind the register block
+    entry = backup + len(tail)
+    code = (b'\xF3\x21' + zt.w16(backup) + b'\x11' + zt.w16(p.tail_addr) + b'\x01' + zt.w16(len(tail)) + b'\xED\xB0' + tail[regs:])
+    end = entry + len(code)
+    if end > 0x3D00:
+        raise ValueError('no room for the tail\'s bytes in the ROM image')
+    page = bytearray(p.page)
+    page[backup - P8:entry - P8] = bytes(s.read(p.tail_addr + i) for i in range(len(tail)))
+    page[entry - P8:end - P8] = code
+    p.page = bytes(page)
+    p.original_pc, s.pc = s.pc, entry
+
+
 # ---- the patch --------------------------------------------------------------------------------------------------------------
 
 class Patch:
     name = 'Fist II: every figure -> hardware sprites (alt ROM hooks, lists by the Copper, hiding cells on Layer 2)'
 
-    def __init__(self, hooks=True, clean=False, outline=True, cmap=None, sheet=None, skip=(), rom_code=None, hide_page=None):
+    def __init__(self, hooks=True, clean=False, outline=True, cmap=None, sheet=None, skip=(), rom_code=None, hide_page=None, restore=True):
         """clean: the option Clean scenery (sheet: another sheet); outline False: `No figure outlines`; skip (sites left as they
-        are), rom_code, hide_page: the negatives' broken builds."""
+        are), rom_code, hide_page, restore: the negatives' broken builds."""
+        self.restore = restore
         self.hooks, self.clean, self.outline, self.skip, self.hide_page = hooks, clean, outline, set(skip), hide_page
         part = load_profile()['hooks']
         self.rom_code = (rom_code or bytes.fromhex(part['rom'])) if hooks else b''
@@ -464,7 +482,7 @@ class Patch:
         rom = open(ROM128[1], 'rb').read()
         page = bytearray(rom[P8:2 * P8])
         page[ROM_ORG - P8:ROM_ORG - P8 + len(self.rom_code)] = self.rom_code
-        self.page = bytes(page)
+        self.rom_page = self.page = bytes(page)
         self.altrom_low = (ALT_PAGE + 1, rom[:P8])
         self.sites, self.extra_banks = [], {}
 
@@ -481,9 +499,14 @@ class Patch:
         bad = T.check(_View(ram))
         if bad:
             raise ValueError('not the Fist II dump: site %s holds %s, expected %s' % (bad[0][0], bad[0][2], bad[0][1]))
-        self.extra_banks = {ALT_BANK: self.page + self.altrom_low[1]}
-        if not self.hooks:
-            return
+        self.page = self.rom_page
+        if self.hooks:
+            self._hooks(snap, ram)
+        if self.restore:
+            restore_tail(self, snap)
+        self.extra_banks[ALT_BANK] = self.page + self.altrom_low[1]
+
+    def _hooks(self, snap, ram):
         flat = bytes(hwaddr.SCREEN) + bytes(ram)
         peek = lambda a: flat[a]
         found = maps(peek)
@@ -1094,33 +1117,10 @@ def _applied(p, z80):
     return p
 
 
-def boot_check(nex, z80, patch=None):
-    """Boot the .nex through the stub and tail, with and without NEXLOAD: every register and every RAM byte 0x4000-0xFFFF is the
-    snapshot's own (patched sites included) except the start-up tail's bytes at start.tail."""
-    import copy
-    from . import z80tonex as zt, nextboot
-    bad = []
-    for nexload in (False, True):
-        s = zt.Z80Snapshot(z80)
-        p = copy.deepcopy(patch)
-        p.apply(s)
-        try:
-            st = nextboot.boot(nex, s.pc, nexload=nexload, sysrom=nextboot.system_rom3()[0])
-        except (ValueError, RuntimeError) as e:
-            bad.append((nexload, 'boot never reached the game start', str(e)[:120]))
-            continue
-        R, mem = st['R'], st['mem']
-        w = lambda h, l: R[h] * 256 + R[l]
-        got = {'BC': w(2, 3), 'DE': w(4, 5), 'HL': w(6, 7), 'AF': w(0, 1), 'IX': w(8, 9), 'IY': w(10, 11), "BC'": w(18, 19),
-               "DE'": w(20, 21), "HL'": w(22, 23), "AF'": w(16, 17), 'SP': R[12], 'I': R[14], 'IM': R[27], 'IFF': R[26]}
-        exp = {'BC': s.bc, 'DE': s.de, 'HL': s.hl, 'AF': s.a * 256 + s.f, 'IX': s.ix, 'IY': s.iy, "BC'": s.bc_, "DE'": s.de_,
-               "HL'": s.hl_, "AF'": s.a_ * 256 + s.f_, 'SP': s.sp, 'I': s.i, 'IM': s.im, 'IFF': s.iff1}
-        bad += [(nexload, 'register at the game start', k, got[k], exp[k]) for k in exp if got[k] != exp[k]]
-        ram = s.banks[5] + s.banks[2] + s.banks[0]
-        diffs = [a for a in range(hwaddr.SCREEN, 0x10000) if mem[a] != ram[a - hwaddr.SCREEN] and not TAIL <= a < TAIL + patch.max_tail]
-        if diffs:
-            bad.append((nexload, 'RAM at the game start differs', len(diffs), ['%04X' % a for a in diffs[:6]]))
-    return bad
+def boot_check(nex, z80, patch):
+    """Boot the .nex with and without NEXLOAD to the snapshot's own PC: every register and every RAM byte 0x4000-0xFFFF is the
+    snapshot's own (its sites patched), the start-up tail's place too."""
+    return [(k,) + tuple(b) for k in (False, True) for b in enginekit.restored_boot_check(nex, z80, patch, nexload=k)]
 
 
 VIS_METHOD = ('colour cells of the view after every event of the replay, original against hook build; cells checked = the cells '
@@ -1141,11 +1141,16 @@ def auto(a, z80, name, out, say):
         ok = ok and not bad
         say('%-10s: %s  %s  boot %s' % ({'plain': 'Plain', 'sprites': 'Sprites'}.get(key, 'Option'), os.path.basename(made[key]),
                                         hashlib.md5(open(made[key], 'rb').read()).hexdigest(), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
+    lost = os.path.join(out, name + '_negative.nex')    # a broken build: the tail left in the game's code
+    zt.convert(z80, lost, TAIL, True, quiet=True, patch=Patch(restore=False))
+    tail_seen = bool(boot_check(lost, z80, Patch(restore=False)))
+    os.remove(lost)
+    say('Negative  : the start-up tail left in the game: %s' % ('caught' if tail_seen else 'MISSED'))
     f = {k: os.path.basename(v) for k, v in made.items()}
     with open(os.path.join(out, name + '_outputs.json'), 'w') as h:
         json.dump(dict(default=f['sprites'], plain=f['plain'], colours=cleanscenery.outputs(f['clean']),
                        toggles=figoutline.toggle(f['noout'], colours=cleanscenery.outputs(f['cleannoout'])), other=[]), h, indent=1)
-    quick, outcomes, hides = getattr(a, 'quick', None), {}, 0
+    quick, outcomes, hides = getattr(a, 'quick', None), {'the start-up tail left in the game': tail_seen}, 0
     fails = lambda c: {k: v for k, v in c.items() if k.endswith('!') and v}
     for r in list(a.rzx or []):
         for title, kw, stop in (('Verify', {}, quick), (cleanscenery.MENU, dict(clean=True), quick), (figoutline.MENU, dict(outline=False), min(quick or 3000, 3000)),
