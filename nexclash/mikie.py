@@ -26,6 +26,7 @@ import json
 import os
 
 from . import enginekit, figoutline, hooklib, hwaddr, runchecks, sitetable
+from .common import PACE_MIN
 
 ENGINE = 'mikie'
 T = sitetable.load(ENGINE)
@@ -60,7 +61,6 @@ STACK_SLACK = 64                # not-address: stack bytes below the final SP a 
 LIMIT = 2000000                 # not-address: instructions of one hooked call
 PAGE8K = 8192                   # not-address
 WORK = 0x1600                   # not-address: the hook page's work areas start here (asm KEYS)
-PACE_MIN = 0.95                 # not-address: the owner's pace minimum
 OUTX = 2                        # not-address: pattern pixels left of the graphic (room for the 1-pixel outline; one
                                 # 4-bit pattern byte, so the hooks' per-column upload stays byte-wise; asm OUTX)
 

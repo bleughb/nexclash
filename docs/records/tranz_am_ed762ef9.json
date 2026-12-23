@@ -78,6 +78,20 @@
   "next": "Record a play of this dump (a machine recording is allowed for a first round) and add it to the verify recipe."
  },
  "_gone": [],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x38F0",
+   "to": "0x38F1",
+   "why": "The erase (0x7191 and 0x7196: AND (HL) / LD (HL),A) meets a figure's rows above the screen: ROM 1 addresses. The store is dropped on both machines and A and the flags are set anew before any use (LD A,E at 0x7194; DEC H / LD A,H at 0x6ECB). Proof, 2026-12-23: the original replayed with all four bytes (0x38F0, 0x38F1, 0x39D0, 0x39D1) complemented has the same RAM and registers at every frame end of tranz_am_m2.rzx (20,132 frames) and tranz_am_m3.rzx (20,030)."
+  },
+  {
+   "image": 1,
+   "from": "0x39D0",
+   "to": "0x39D1",
+   "why": "The erase (0x7191 and 0x7196: AND (HL) / LD (HL),A) meets a figure's rows above the screen: ROM 1 addresses. The store is dropped on both machines and A and the flags are set anew before any use (LD A,E at 0x7194; DEC H / LD A,H at 0x6ECB). Proof, 2026-12-23: the original replayed with all four bytes (0x38F0, 0x38F1, 0x39D0, 0x39D1) complemented has the same RAM and registers at every frame end of tranz_am_m2.rzx (20,132 frames) and tranz_am_m3.rzx (20,030)."
+  }
+ ],
  "checked": {
   "deps": {
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
