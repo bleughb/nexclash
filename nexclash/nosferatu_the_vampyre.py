@@ -38,12 +38,13 @@ MARK = 0x5A                             # not-address: byte 0 of the state page 
 V_BAD, V_ORD, V_NL, V_SHOWN, V_BLD, V_ON, V_PEND, V_N = 0x26, 0x27, 0x3C, 0x22, 0x1B, 0x1A, 0x18, 0x21   # not-address: state page offsets (as in the asm)
 COST, LISTT, CLASS, MBW, PWU, PHH = 0x60, 0x70, 0x100, 0x180, 0x200, 0x280      # not-address: state page offsets (as in the asm)
 MPG, MLO, MHI, SIZL, SIZH, MASKT, TAB, ORD0, REC, FT = 0x300, 0x400, 0x500, 0x600, 0x680, 0x780, 0x800, 0xB80, 0xE00, 0x1600    # not-address: as in the asm
+PICTURES, PICTURES_N = S('gfx.table'), 0x437C          # not-address: all pictures, up to the buffer's own margin (0xF8FC)
 FIG0, FIG1 = 0x1A, 0x63                 # not-address: the first and the last figure picture
 NOTVIEW = 0xA1                          # not-address: x of a node that is not in view
 BANK_N = hwaddr.BANK_SIZE
 PAGE_N = 0x2000                         # not-address: 8K page size
 COPY_T = (173.5, 282.5, 391.5, 500.5, 588.5)    # not-address: T a line of the copier, by width / 8 pixels
-COPY_BASE = 266                         # not-address: ... and once a box
+COPY_BASE = 40                          # not-address: ... and once a box: 266 less what the hook does at the game's speed (measured on an emulator)
 CONTENTION = 0.9                        # not-address: T more a screen byte written, on average, on a machine with contended memory
 
 # The figure kinds: (name, paint key, picture numbers, RRRGGGBB). One fixed colour a kind, the palette row is its place here; the
@@ -74,10 +75,15 @@ def lines_of(m, k):
     """Picture k lying plain, from its top line down: rows of bytes (4 pixels each: high half XOR low half = lit, both = black)."""
     w, h, a, mir = picture(m, k)
     rows = [bytes(m[a + w * j:a + w * j + w]) for j in range(h)][::-1]
-    return [bytes(_MIR[b] for b in r[::-1]) for r in rows] if mir else rows
+    return mirrored(rows) if mir else rows
+
+
+TURNED = (4, 6, 8, 10, 12)              # not-address: bytes a line the game's turning routine (0xAD34) knows; any other picture never turns
 
 
 def mirrored(rows):
+    if rows and len(rows[0]) not in TURNED:
+        return rows
     return [bytes(_MIR[b] for b in r[::-1]) for r in rows]
 
 
@@ -325,7 +331,7 @@ class Patch:
     name = 'Nosferatu the Vampyre: people, beasts and things -> hardware sprites behind the game\'s own scenery (alt ROM hooks)'
 
     def __init__(self, hooks=True, rom_code=None, outline=True, cmap=None, leave=(), break_page=None, keep_pictures=False, shape=None):
-        self.shape = shape or figure
+        self.shape, self.twisted = shape or figure, None
         self.hooks, self.outline, self.leave, self.break_page, self.keep_pictures = hooks, outline, leave, break_page, keep_pictures   # with shape and rom_code: negative controls only
         self.prof = load_profile() if hooks else None
         self.rom_code = (rom_code or bytes.fromhex(self.prof['hooks']['rom'])) if hooks else b''
@@ -365,6 +371,8 @@ class Patch:
         self.is128 = bool(snap.is128)
         if self.hooks:
             m = bytes(BANK_N) + bytes(ram)
+            self.lines = {k: lines_of(m, k) for k in range(128)}
+            self.gfx = m[P_WIDTH:P_WIDTH + 128], m[PICTURES:PICTURES + PICTURES_N]
             data, banks = build_tables(m, *TIMING[self.is128], True, self.outline, self.shape)
             if self.break_page:
                 data = self.break_page(bytearray(data))
@@ -680,10 +688,11 @@ def keep(ns, so, sp):
     ns.seen = bytes(so.memory[hwaddr.SCREEN:hwaddr.ATTR_END + 1])
 
 
-def unsure(m, ns, info):
+def unsure(patch, m, ns, info):
     """The places where the original's own picture is a mixture for the moment: the top lines of a picture that is taller than its
     node (its boxes never draw them again), and a figure that has moved in memory while the box of another one cuts through it
-    (its own box follows in the same turn; the converted game shows it whole). -> 192 lines of bits not compared"""
+    (its own box follows in the same turn; the converted game shows it whole); a picture that shares its bytes with another number and
+    was turned round under that one's mark (the chairs 2 and 4: the game then draws it the wrong way round). -> 192 lines of bits not compared"""
     skip = [0] * 192
     bx, by, bw, bh = m[BOX:BOX + 4]
 
@@ -694,8 +703,23 @@ def unsure(m, ns, info):
             for i in range(max(0, 192 - y - h), min(192, 192 - y)):
                 skip[i] |= v
     alive = set()
+    if patch.twisted is None:
+        same = collections.defaultdict(list)
+        for k in range(128):
+            if picture(m, k)[0] in TURNED:
+                same[picture(m, k)[2]].append(k)
+        patch.twisted = [k for v in same.values() if len(v) > 1 for k in v]
+    lies = {}
+    for k in patch.twisted:                     # the bytes themselves tell which way the picture lies, its own mark may be wrong
+        w, h, at, mark = picture(m, k)
+        first = patch.lines[k]
+        now = [bytes(m[at + w * j:at + w * j + w]) for j in range(h)][::-1]
+        lies[k] = now != first and mark == (now != mirrored(first)) or now == first and mark
     for a, _l in nodes(m):
         k = m[a + 4] & 127
+        if lies.get(k) and m[a + 5] != NOTVIEW:
+            info['pictures the original shows the wrong way round'] += 1
+            lay(signed(m[a + 5], 0xA0), signed(m[a + 7], 224), m[a + 6], m[a + 8])
         if k not in KIND_OF or m[a + 5] == NOTVIEW:
             continue
         alive.add(a)
@@ -726,7 +750,7 @@ def seen_equal(patch, m, ns, pics, attrs, f, info):
         return
     solid, lit, add, key = r
     o, b = screen_lines(m, 0), screen_lines(ns.screen, hwaddr.SCREEN)
-    skip = unsure(m, ns, info)
+    skip = unsure(patch, m, ns, info)
     bad, first = 0, None
     for y in range(192):
         no = add[y] | key[y] | skip[y]
@@ -864,6 +888,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 c['most sprites'] = max(c['most sprites'], info['sprites'])
                 c['most patterns in use'] = max(c['most patterns in use'], sum(1 for v in ns.state[0x700:0x780] if v))      # not-address: asm PST
                 c['figures a box cuts'] += info['figures a box cuts']
+                c['nodes the original shows the wrong way round'] += info['pictures the original shows the wrong way round']
                 c['visible colour cells checked'] += hwaddr.ATTR_SIZE if info['pixels'] else 0
                 c['visible colour cells holding a figure colour'] += info['cells']
             rich = (info['uploads'], info['sprites'] // 4)
@@ -942,6 +967,8 @@ def picture_cases(patch, state, every=1):
             if n % every:
                 continue
             mem2, ns = bytearray(mem), ns0.copy()
+            # pictures that share their bytes (0x30 / 0x31 ...) each keep their own mark of the way they lie: all plain again
+            mem2[P_WIDTH:P_WIDTH + 128], mem2[PICTURES:PICTURES + PICTURES_N] = patch.gfx
             w, h, _a, _m = picture(mem, p)
             x0, y0, w0, h0 = signed(mem2[a + 5], 0xA0), signed(mem2[a + 7], 224), mem2[a + 6], mem2[a + 8]
             mem2[a + 5] = NOTVIEW
@@ -1011,6 +1038,13 @@ def dark_cases(patch, state):
             c['colour %02X: %s!' % (a, _name(k))] += 1
         if bool(ns.nr[0x15] & 1) != on or table_of(ns) != was:
             c['colour %02X: figures wrong!' % a] += 1
+    others = [a for a, _l in nodes(mem) if KIND_OF.get(mem[a + 4] & 127) in (1, 2)]
+    for a in others + [S('local.person.2')]:        # the player goes over to another person (keys 1, 2, 3 in part 2), nothing else happens
+        q, m = ns.copy(), bytearray(mem)
+        m[DRIVEN:DRIVEN + 2] = a.to_bytes(2, 'little')
+        c['driven cases'] += 1
+        for k in box_event(patch, m, list(R), q, alt, pics)[0]:
+            c['another person driven: %s!' % _name(k)] += 1
     for pc in (PAGE, BLACK):
         for speed in hooklib.CLOCKS:
             q, r = ns.copy(), list(R)
@@ -1116,13 +1150,6 @@ def _not_mirrored(data):
     return data
 
 
-def _no_masks_front(data):
-    for k in range(128):
-        data[PWU + k] = 0 if not data[CLASS + k] else data[PWU + k]
-        data[MBW + k] = min(1, data[MBW + k])
-    return data
-
-
 def _diagonal(rows, k=None, outline=True):
     d = figure(rows, k, outline)
     for x, y in [q for q, v in d.items() if v in (1, 4)]:
@@ -1150,19 +1177,18 @@ def negative_patches(patch):
     rom_ = bytes.fromhex(patch.prof['hooks']['rom'])
     s = patch.syms
 
-    def rom(at, old, new):
-        o = at - ROM_ORG
-        k = rom_.index(old, o)
-        return rom_[:k] + new + rom_[k + len(old):]
+    def rom(at, old, new, code=rom_):
+        k = code.index(old, at - ROM_ORG)
+        return code[:k] + new + code[k + len(old):]
     make = {NEGATIVES[0]: lambda: Patch(break_page=_other_colour), NEGATIVES[1]: lambda: Patch(break_page=_not_mirrored),
-            NEGATIVES[2]: lambda: Patch(break_page=_no_masks_front), NEGATIVES[3]: lambda: Patch(keep_pictures=True),
+            NEGATIVES[2]: lambda: Patch(rom_code=rom(s['make'], b'\xCD' + s['cover'].to_bytes(2, 'little'), b'\x00\x00\x00')), NEGATIVES[3]: lambda: Patch(keep_pictures=True),
             NEGATIVES[4]: lambda: Patch(rom_code=rom(s['pad'], rom_[s['pad'] - ROM_ORG:][:1], b'\xC9')),
             NEGATIVES[5]: lambda: Patch(rom_code=rom(s['e_box'], b'\x32\x11\x00\xED\x92\x07', b'\x32\x11\x00\x00\x00\x00')),
             NEGATIVES[6]: lambda: Patch(rom_code=rom(s['e_box'], b'\xED\x4F', b'\x00\x00')),
             NEGATIVES[7]: lambda: Patch(leave=('e_black',)), NEGATIVES[8]: lambda: Patch(leave=('e_page',)),
             NEGATIVES[9]: lambda: Patch(rom_code=rom(s['e_colour'], b'\xAD\xE6\x07\x28', b'\xAD\xF6\x07\x28')),
             NEGATIVES[10]: lambda: Patch(leave=('e_icon',)),
-            NEGATIVES[11]: lambda: Patch(rom_code=rom(s['update'], b'\x3E\x03\x12', b'\x3E\x00\x12')),
+            NEGATIVES[11]: lambda: Patch(rom_code=rom(s['make'], b'\x32\x23\x00', b'\x3A\x23\x00', rom(s['update'], b'\x3E\x03\x12', b'\x3E\x00\x12'))),
             NEGATIVES[12]: lambda: Patch(shape=_diagonal), NEGATIVES[13]: lambda: Patch(shape=_holes_filled)}
     return [(n, make[n]()) for n in NEGATIVES]
 

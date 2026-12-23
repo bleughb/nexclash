@@ -104,6 +104,8 @@ WIN       EQU 0xC000                            ; not-address: slot 6
 R_NODE    EQU 0                                 ; not-address: 2 bytes: node, 0 = free
 R_GEN     EQU 2                                 ; not-address: walk that met it last
 R_N       EQU 3                                 ; not-address: sprites
+R_X       EQU 4                                 ; not-address: its place when it was made
+R_Y       EQU 5                                 ; not-address
 R_ATT     EQU 8                                 ; not-address: their attributes, 5 bytes each
 R_PAT     EQU 40                                ; not-address: their patterns
 NOTVIEW   EQU 0xA1                              ; not-address: x of a node that is not in view
@@ -115,7 +117,8 @@ N_X       EQU 5                                 ; not-address: x, width, bottom 
 D_BOX     EQU 111                                 ; not-address
 D_IRQ     EQU 122                                 ; not-address
 D_IRQC    EQU 122                                 ; not-address
-D_IRQI    EQU 0                                 ; not-address
+D_IRQS    EQU 115                               ; not-address: ... less what this stub itself fetched
+D_IRQI    EQU 1                                 ; not-address
 D_BLACK   EQU 116                                 ; not-address
 D_COL     EQU 109                                 ; not-address
 D_PAGE    EQU 110                                 ; not-address
@@ -146,6 +149,16 @@ D_ICON2   EQU 0                                 ; not-address
         nextreg 0x07,a
         ENDM
 
+; RBACK dlt: A = the R to hand back: R at the entry, what interrupts and the copier added, dlt. AF, HL lost.
+        MACRO RBACK dlt
+        ld hl,V_RADD
+        ld a,(V_R)
+        add a,(hl)
+        add a,dlt
+        and 0x7F
+        ld (hl),0
+        ENDM
+
         ORG ROM_ORG
 ; ---- the box's copy: C = x, B = line, as the copier wants them ------------------------------------------------------
 e_box:  ENTER
@@ -153,8 +166,6 @@ e_box:  ENTER
         ld (V_LAST),hl
         ld hl,0
         ld (V_EL),hl
-        xor a
-        ld (V_RADD),a
         ld bc,(V_BC)
         ld a,r
         push af
@@ -186,12 +197,7 @@ e_box:  ENTER
         pop ix
         pop de
         pop bc
-        ld a,(V_RADD)
-        ld h,a
-        ld a,(V_R)
-        add a,h
-        add a,D_BOX
-        and 0x7F
+        RBACK D_BOX
         ld h,a
         LEAVE
         ld a,h
@@ -448,12 +454,18 @@ e_irq:  push af
         ld a,(V_CUR)
         nextreg 0x07,a
         call rline
-        ld (V_LAST),hl                          ; the handler's lines are not the hook's
+        ld (V_LAST),hl                          ; the handler's lines are not the hook's, but this stub's two are
+        ld hl,(V_EL)
+        inc hl
+        inc hl
+        ld (V_EL),hl
         ld a,(V_SEL)
         out (c),a                               ; BC = the select port (rline)
         pop de
         pop hl
         ld a,(V_RI)
+        add a,D_IRQS
+        and 0x7F
         ld r,a
         pop bc
         pop af
@@ -468,12 +480,10 @@ e_black:
         call forget
         ld a,2
         ld (V_BLD),a
+        RBACK D_BLACK
         pop de
         pop hl
         ld bc,(V_BC)
-        ld a,(V_R)
-        add a,D_BLACK
-        and 0x7F
         push af
         LEAVE
         pop af
@@ -526,9 +536,7 @@ e_page: nextreg 0x15,0x00
         call forget
         xor a
         ld (V_BLD),a
-        ld a,(V_R)
-        add a,D_PAGE
-        and 0x7F
+        RBACK D_PAGE
         ld h,a
         LEAVE
         ld a,h
@@ -587,9 +595,7 @@ e_colour:
 .dark:  xor a
         ld (V_ON),a
         nextreg 0x15,0x00
-.out:   ld a,(V_R)
-        add a,D_COL
-        and 0x7F
+.out:   RBACK D_COL
         ld h,a
         LEAVE
         ld a,h
@@ -619,12 +625,10 @@ e_icon: push af
         push de
         push hl
         call icon
+        RBACK D_ICON
+        ld (V_TMP),a
         pop hl
         pop de
-        ld a,(V_R)
-        add a,D_ICON
-        and 0x7F
-        ld (V_TMP),a
         LEAVE
         ld a,(V_TMP)
         ld r,a
@@ -648,9 +652,7 @@ e_icon: push af
         ld (hl),e
         inc hl
         ld (hl),d
-        ld a,(V_R)
-        add a,D_ICON2
-        and 0x7F
+        RBACK D_ICON2
         ld h,a
         LEAVE
         ld a,h
@@ -1030,12 +1032,59 @@ figure: ld (V_ROW),a
         or a
         jr nz,.seen
         call touch
+        jr c,.make
+        ld hl,(V_NX)                            ; not in the box. Has it gone out of a place that is? (a bat over the top edge)
+        ld a,(ix + R_X)
+        cp l
+        jr nz,.gone
+        ld a,(V_NX + 2)
+        cp (ix + R_Y)
+        jr z,.seen
+.gone:  ld a,(ix + R_X)
+        ld (V_NX),a
+        ld a,(ix + R_Y)
+        ld (V_NX + 2),a
+        call touch
         jr nc,.seen
-.make:  call drop
+        call drop
+        ld a,1
+        ld (V_CHG),a
+        jr .seen
+.make:  ld a,(V_NX)
+        ld (ix + R_X),a
+        ld a,(V_NX + 2)
+        ld (ix + R_Y),a
+        call drop
         call make
         ld a,1
         ld (V_CHG),a
-.seen:  ld a,(V_GEN)
+.seen:  ld a,(V_ROW)                            ; the player has gone over to another person: the colours follow
+        xor (ix + R_ATT + 2)
+        and 0xF0
+        jr z,.hue
+        ld a,(ix + R_N)
+        or a
+        jr z,.hue
+        ld b,a
+        push ix
+        pop hl
+        ld a,l
+        add a,R_ATT + 2
+        ld l,a
+        ld a,(V_ROW)
+        and 0xF0
+        ld c,a
+.dye:   ld a,(hl)
+        and 0x0F
+        or c
+        ld (hl),a
+        ld a,l
+        add a,5
+        ld l,a
+        djnz .dye
+        ld a,1
+        ld (V_CHG),a
+.hue:   ld a,(V_GEN)
         ld (ix + R_GEN),a
         ld a,(V_K)
         cp 32
