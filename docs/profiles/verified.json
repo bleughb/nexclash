@@ -9439,6 +9439,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "zorro",
@@ -9453,7 +9454,8 @@
       "sprites_black": "eea104b687e3e3bdb3c8b76f4c2dcc11",
       "sprites_red": "f0612aab5384572833523659c84d289f"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },

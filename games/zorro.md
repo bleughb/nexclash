@@ -124,6 +124,9 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 - Look moment 2: build aaf05804: same place; hero with his sword before the black pillar: his body covers it, the ring parts him from the light wall; the bull's eyes light as in the original.
 - Look moment 3: build aaf05804: same place; the guard steps out of the left doorway, dark red, plain before the black arch where the original loses him; the horseshoe is away in both.
 - Look moment 4: build aaf05804: same place; guard gone in both, nothing left in the doorway; horseshoe back in both; no coloured cell anywhere.
+- Speed revisit: 2026-12-23, pace 0.9938 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: frame 1479 (build frame 1484): the notes call a gap of bull_head body, the build leaves one of that size and place open (at (243, 160)); the outline of 1 of 8 figure(s), never read at any moment (first frame 579 (build frame 581) at (234, 162)); the outline of 3 black figure(s) beside outlined ones (first frame 579 (build frame 581) at (195, 172)): a black outline would look the same: look; d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 294, (55, 34): look there); h not judged: the gaps of 2 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 579 (build frame 581) at (19, 94)); 4 moments, pace 0.99 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 0.99 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (B1)
 - Engine `zorro`: the box is shown one step earlier, sprites from the records' shown half in place of the copy.
@@ -155,3 +158,4 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-23 stage A1 (design: four changed bytes keep the figures off the screen, sprites from the thirteen records right after each box is shown).
 - 2026-12-24 stage B1 (hooks, engine, forced scenes).
+- 2026-12-24 stage B2 (side by side verifier, edges of the black things, real deaths, look, B2 passed): survey skipped: survey done at stage 0, kept in the run folder.
