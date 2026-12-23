@@ -22,6 +22,7 @@ T = sitetable.load(GAME)
 S = T.site
 MOVER, BODY, CLEAR = S('local.mover.entry'), S('local.mover.body'), S('local.room.clear')
 CLEAR_BODY = S('local.room.wipe')
+WIPE, WIPE_BODY = S('local.screen.wipe'), S('local.screen.wiped')       # the whole screen, before the menu
 ROM_ORG = 0x386E                # not-address: the alt ROM image's free span starts here
 ALT_PAGE = 24                   # not-address: Next page of alt ROM image 1 (0x2000-0x3FFF)
 SPAGE = 25                      # not-address: Next page of the hooks' state (the asm's SPAGE)
@@ -52,8 +53,8 @@ OVERWRITERS = {S(k): 6 for k in ('local.tile.store', 'local.cell.wipe', 'local.m
 GRAVE = S('local.grave')         # the one graphic drawn at the hero's place that is not the hero
 DEAD = 96                       # not-address: stack bytes below SP the hooks use (calls and pushes)
 # patched site: (hook symbol, length, kind)
-HK = {MOVER: ('e_mv', 4, 'mover'), CLEAR: ('e_clr', 3, 'clear')}
-SITE_NAMES = {MOVER: 'local.mover.entry', CLEAR: 'local.room.clear'}
+HK = {MOVER: ('e_mv', 4, 'mover'), CLEAR: ('e_clr', 3, 'clear'), WIPE: ('e_wip', 3, 'wipe')}
+SITE_NAMES = {MOVER: 'local.mover.entry', CLEAR: 'local.room.clear', WIPE: 'local.screen.wipe'}
 INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
 # Colours (owner 2026-12-22: one colour a figure, the player dark white; games/sir_fred.md, Colours). Palette offsets:
 # ink + 8 x BRIGHT. Every graphic of the hero dark white (7): on land (the frame and the last frame) and swimming (two
@@ -668,7 +669,7 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True, written=None):
     if kind == 'mover':
         stop = (get(R[RSP]) | get((R[RSP] + 1) & 0xFFFF) << 8, (R[RSP] + 2) & 0xFFFF)
     else:
-        stop = (CLEAR_BODY, None)
+        stop = (CLEAR_BODY if kind == 'clear' else WIPE_BODY, None)
     fl = []
     ports = []
     o = _Ov(get)
@@ -832,7 +833,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
             kind = HK[pc][2]
             c[kind] += 1
             front = kind == 'mover' and h.model.fronts(h.get, R)
-            if collect and (sum(1 for s in states if s[0] == kind) < collect and (kind == 'clear' or h.model.live)
+            if collect and (sum(1 for s in states if s[0] == kind) < collect and (kind != 'mover' or h.model.live)
                             or front and sum(1 for s in states if s[0] == 'front') < 2):
                 states.append(('front' if front else kind, pc, list(R), bytearray(h.get(a) for a in range(65536)),
                                h.ns.copy(patch), h.model.copy()))
@@ -1026,9 +1027,14 @@ def unit_tests(patch, states, outline=True):
         R[23], R[22], R[19], R[21], R[20] = x, y, rows, R[5], R[4]
         states = list(states) + [('front (made up)', pc, R, mem, ns0, m0)]
     c.update(move_tests(patch, states, outline))
+    cl = next((s for s in states if s[0] == 'clear'), None)
+    if cl is not None:                          # the menu's clear, which a recording of one game never reaches
+        R = list(cl[2])
+        R[RPC] = WIPE
+        states = list(states) + [('wipe', WIPE, R) + tuple(cl[3:])]
     states = list(states) + swim_states(patch, states)
     for kind, pc, R, mem, ns0, m0 in states:      # 'front': a mover call that brings a shown figure to the front
-        if kind == 'clear' and shown:           # a clear with figures shown (the state of a mover case; the clear
+        if kind in ('clear', 'wipe') and shown:           # a clear with figures shown (the state of a mover case; the clear
             ns0, m0 = shown                     # reads no game memory)
         for speed in hooklib.CLOCKS:
             for fresh in (False, True):
@@ -1038,7 +1044,7 @@ def unit_tests(patch, states, outline=True):
                 ns.page[T1:TEND] = patch.state0[T1:TEND]
                 ns.page[COLT:COLT_END] = patch.state0[COLT:COLT_END]
                 ns.nr[hwaddr.NR_TURBO] = speed
-                if kind != 'clear':             # the beam just above, at the top of, inside and just under the figure
+                if kind not in ('clear', 'wipe'):       # the beam just above, at the top of, inside and just under the figure
                     line = R[6] + (-4, 0, 5, R[3])[speed]
                     ns.beam0 = (line - INT_LINE) % LINES * 224 + 100
                 model = Model() if fresh else m0.copy()

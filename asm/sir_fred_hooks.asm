@@ -17,7 +17,7 @@
 ; draw order: a later figure takes higher sprites (sprite 127 on top), and a figure drawn again where it is (both
 ; sides the same) comes to the front. Patterns: a cache of 32 images (4 patterns
 ; each) keyed by (rows, image, the swimmer's seam); a miss builds the image at 28 MHz.
-; The room clear (local.room.clear) hides every sprite and empties the list: the room draw that follows overwrites
+; The room clear (local.room.clear) and the whole screen's (local.screen.wipe) hide every sprite and empty the list: the room draw that follows overwrites
 ; every figure without the mover. State: Next page SPAGE at slot 6 while a hook runs (the ROM's IM 1 handler never
 ; touches slot 6; an image the game keeps in slot 6 is read with the game's page put back for each byte).
 ; All hooks: alt ROM image 1, the stack only, 28 MHz inside, the caller's speed back on the way out.
@@ -57,7 +57,7 @@ V_RET   EQU ST+14               ; not-address: 2 bytes: the mover's caller (the 
 ; instruction: 30; the mover's RET the original runs too); the exit from its LD R,A to the jump: 18 (e_mv), 20 (the others).
 D_MV1   EQU (4-41-18)&0x7F      ; not-address: to the mover body: the original's LD A,L / DEC A / RLC A (4)
 D_MV2   EQU (0-30-20)&0x7F      ; not-address: to the caller (the original's own RET is the mover's)
-D_CLR   EQU (1-41-20)&0x7F      ; not-address: to the room clear's body: the original's LD HL,nn (1)
+D_CLR   EQU (1-44-20)&0x7F      ; not-address: to the clear's body: the original's LD HL,nn (1); 3 more before ENTER
 ; pace window (card patch.pace-limiter): the mover body runs at 28 MHz inside a window opened at e_mv and waited out
 ; at mv_back's end to the original's time for the call (target: the model of its T in games/sir_fred.md, exact on the
 ; replays), less the build's own time outside the window
@@ -362,8 +362,15 @@ po_n:   djnz po_l
         ld (V_N),a
         jp paint
 
-; ---- local.room.clear: LD HL,attributes -> JP e_clr -------------------------------------------------------------
-e_clr:  ENTER
+; ---- local.room.clear: LD HL,attributes -> JP e_clr; local.screen.wipe (the whole screen, before the menu):
+; LD HL,screen -> JP e_wip. HL is dead at both (the displaced instruction loads it): the resume address goes on the stack.
+e_wip:  ld hl,SITE_LOCAL_SCREEN_WIPED
+        push hl
+        jr cl_go
+e_clr:  ld hl,SITE_LOCAL_ROOM_WIPE
+        push hl
+        jr cl_go
+cl_go:  ENTER
         call flush              ; a kept move's pixels first; the beam off every figure
 neg_clr:
         ld (V_N),a              ; A = 0 (flush)
@@ -371,15 +378,20 @@ hide_sprites:                   ; every sprite hidden (paint of an empty list) b
         call paint
         ld ix,0
         add ix,sp
-        ld (ix+16),HW_ATTR & 0xFF       ; the displaced LD HL,attributes, into the frame's HL
-        ld (ix+17),HW_ATTR >> 8
+        ld (ix+16),0            ; the displaced LD HL,attributes or screen (both page starts), into the frame's HL
+        ld a,(ix+23)
+        cp SITE_LOCAL_ROOM_WIPE >> 8
+        ld a,HW_ATTR >> 8
+        jr z,cl_h
+        ld a,HW_SCREEN >> 8
+cl_h:   ld (ix+17),a
         ld a,D_CLR
         call rset
         HOOK_EXIT
         pop af
         nextreg 7,a
         pop af
-        jp SITE_LOCAL_ROOM_WIPE
+        ret                     ; to the site's next instruction
 
 ; rdimg: B rows (0 .. MAXROWS, else nothing) of 2 bytes from DE (game memory) to HL (state page): one LDIR when
 ; no byte lies in slot 6 (and the image does not wrap), else byte by byte.

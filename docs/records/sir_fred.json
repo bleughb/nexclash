@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "sir_fred_sprites.nex",
-   "md5": "e5141d9dbe4b7e9d8a16781fb38bfc27"
+   "md5": "f63957cdbd93b930e2e47d860010b85c"
   }
  },
  "repro": [],
@@ -144,13 +144,13 @@
    "evidence": "games/sir_fred.md#verify-b2",
    "application": "sir_fred.figures",
    "status": "pass",
-   "build": "e5141d9d"
+   "build": "f63957cd"
   }
  ],
  "built_from": {
-  "sources": "21bda5daa43bbfc3",
+  "sources": "10221078c32f245c",
   "outputs": {
-   "sprites": "e5141d9dbe4b7e9d8a16781fb38bfc27"
+   "sprites": "f63957cdbd93b930e2e47d860010b85c"
   }
  },
  "mark": {
@@ -225,8 +225,8 @@
    {
     "version": "1.3",
     "date": null,
-    "build": "e5141d9dbe4b7e9d8a16781fb38bfc27",
-    "note": "a figure's move is one switch, pixels and sprites together with the beam off it: the swimmer's halves never apart"
+    "build": "f63957cdbd93b930e2e47d860010b85c",
+    "note": "a figure's move is one switch, pixels and sprites together with the beam off it: the swimmer's halves never apart; no sprite left on the menu after a lost game"
    }
   ]
  }

@@ -86,6 +86,20 @@
    "note": "LD (HL),0 onward: e_clr resumes here with HL set as the displaced instruction sets it. Not patched"
   },
   {
+   "name": "local.screen.wipe",
+   "addr": "0xE6FD",
+   "bytes": "210040110140",
+   "mask": "ffffffffffff",
+   "note": "LD HL,screen / LD DE / LD BC,0x1B00 / LD (HL),0 / LDIR: clears the whole screen before the menu (called at 0x5CF8, after a lost game). Patched: LD HL,screen -> JP e_wip (every sprite hidden, the figure list emptied)"
+  },
+  {
+   "name": "local.screen.wiped",
+   "addr": "0xE700",
+   "bytes": "11014001001b",
+   "mask": "ffffffffffff",
+   "note": "LD DE,0x4001 onward: e_wip resumes here with HL set as the displaced instruction sets it. Not patched"
+  },
+  {
    "name": "local.room.setup",
    "addr": "0x7236",
    "bytes": "dd21d0f9af32",
