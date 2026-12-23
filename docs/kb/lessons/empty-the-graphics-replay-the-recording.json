@@ -9,6 +9,12 @@
    "text": "Five plotters ran on zeros and a build that only empties graphics adds no instruction, so the recording's input still fits: 18,516 passes with the same memory outside the buffer and the view, so nothing reads figure pixels.",
    "quote": "a build that only empties graphics adds no instruction, so the recording's input still fits",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/gyroscope.md",
+   "text": "A masked plotter too, when the mask is emptied with the ink (ink 0, mask 255): save, plot and restore keep their time and put back plain scenery; 5,049 passes with the same memory outside the screen and the plotter's own buffers.",
+   "quote": "the whole recording played on the emptied game with every hook beside the original's code",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

@@ -72,6 +72,28 @@ reader whose value then changes anything else fails too. At most 64 bytes a buil
 the screen or the system variables. The line stands in DIVERGENCE.txt, in the stage report and in what `marks.py release` says
 the PR must name. `python -m nexclash.divergence ... --own 0xA-0xB` lists who reads and writes a range: read that code, then write the line.
 
+A build that leaves its figures out of the buffer the game composes its picture in differs all over that buffer. It has a line of its own, of any size,
+one a buffer:
+
+    - Figure buffer: 0xEA00-0xFA83: drawn by 0x828A-0x8473, 0x84E9-0x88C0; copied by 0x8160-0x8281: the figures are sprites, not drawn into it
+    - Figure buffer: 0xFB22-0xFB69, 13 times 0x60 apart: drawn by 0xF5A2-0xF70F; copied by 0xF5A2-0xF70F: what lay under each figure
+
+The line proves nothing. The check does, on the original, over its own run and over the recording (100,000 frames at most; replayed once, kept in
+`FOLDER/pace/figure_buffer_reads.json`): every read of the bytes comes from the routines named, and what they read goes only onto the screen or
+back into the buffers. A jump, a loop count, an address, a port or a store made from it is a counted fault with its address, in a named routine too,
+and also when the game reads its picture back from the screen (`nexclash/valueflow.py`). All other memory is compared as before.
+- A save area (what lay under a figure) and a work area (a graphic shifted into place) need a line too when they differ. A width, a count or an address between
+  the pixels is no picture: leave it out (`N times 0xSTEP apart`).
+- One range a line: a store's pixels and its colours are two lines. The build is compared only in the passes the run reaches with the pace keys (the report's COVERED line): a build that
+  leaves other bytes different in a later room passes until a run gets there, and is a fault then. Compare all memory over the whole recording in the engine's own verify, and declare every range it finds.
+- In the build the named routines and its hooks may touch the buffer, nothing else. A routine at most 2,048 bytes, all together at most 4,096.
+- The registers a plotter that did not run would have left are no fault when the original, run on with the build's values in them, overwrites them before it reads them; the report counts them.
+- Try a line by hand: `python -m nexclash.divergence ORIGINAL BUILD --at 0xPASS --figure "0xA-0xB: drawn by ...; copied by ...: <what>" --rzx REC`.
+
+Free memory. The survey looks at the first 15,000 frames of a long recording, then for its start-up tail and every free span it lists in all of the rest
+(`nexclash/wholescan.py`, about 10,000 frames a second): a tail that is used gets another place, a span says free or NOT FREE. Before a hook keeps something in the
+game's memory: `python -m nexclash.wholescan REC.rzx 0xA-0xB [bankN:0xA-0xB]`. `rom_paths` looks for the tail to the recording's end on a `--quick` run too.
+
 The screen's memory (0x4000-0x5AFF) is not compared, because most builds draw there differently. A game that keeps variables in it, with a build
 that leaves the ULA screen as the original's, says so: `- Screen compared: <why>`. The check then compares it like all other memory.
 
@@ -297,7 +319,8 @@ yes or no). The default build stays solid; a `yes` keeps the original's look as 
 (`seethrough.toggle(<build as the original>)`). A1 needs the answered line, `- Player colour:` and `- Figure outline:`; B2 fails
 (no attempt) a `yes` without its option. A figure's holes can be settled in the notes:
 `- Figure mask: NAME frame N|all X0,Y0-X1,Y1 hole|body: <evidence>`. A game that draws through a mask: name it, a line a picture or table,
-`- Game mask: NAME: picture 0xADDR, mask 0xADDR|none, WxH, rows|columns|cells, set|clear[, N pictures 0xSTEP apart][, bytes N apart][, bank N]: <evidence>`
+`- Game mask: NAME: picture 0xADDR, mask 0xADDR|none, WxH, rows|rows to and fro|columns|cells, set|clear[, N pictures 0xSTEP apart][, bytes N apart][, bank N]: <evidence>`
 (set / clear: which mask bit is the figure). The look reads the bytes from the start state and takes that mask as the body of a figure that is that picture. The line proves nothing by itself: item h fails when the mask does not hold the picture's ink, is a whole
 box, is read by no code of the game in the run, or the original shows scenery inside it. The picture's own ink is never counted as the build's outline (item c), also
-at a moment the original shows another pose.
+at a moment the original shows another pose, when the game draws the picture mirror-wise, and when the play area's edge cuts it (a third of its ink must show).
+`rows to and fro`: every second row runs from right to left. A mask that has the ink's bits set too (AND it, then OR the picture) is refused as a body: give such a picture `mask none`; item c knows it by its ink.
