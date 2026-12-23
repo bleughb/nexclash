@@ -65,7 +65,11 @@ Moving figures: yes (preview.png: the player fighter, enemy fighters and a panth
   black in every figure; ground shadows stay black, no outline. Checked on every ground: yellow, green, cyan, black, the
   house's wood and white, and the five places whose cave green the game repaints (0xA6EB): bright red in 35, 37, 38, 43, bright magenta in the last one, 62. The only fighter of a red place is kind 1:
   that is why kind 1 is yellow and kind 3 red, not the other way round as first planned.
-- Blitter evaluation: used (pattern uploads, up to 12 x 128 bytes for a new pose, sprite DMA; docs/DDMA.md): only when a pose is not in the cache; no-blitter route kept as the fallback.
+- Blitter evaluation: used: pattern uploads by sprite DMA, 128 bytes a move, only when a pose is not in the cache: 9,295 in the whole recording's 18,867 lists, 0.6 a copy, worst 20 (2,560 bytes); the attributes go through the Copper.
+- Pace: 0xB779 a figure 529 T; 0xB6AE a copy 3,798 T with its list, worst 12,379; the composer pays them back (7,950 T a rectangle); a scroll step 8,100 T early, worst 64,826 late (its HALT); in all 1.1 % ahead on the simulator (no wait states), 0.6 % ahead on JNext, game state equal at 400 of 400 updates.
+- Pace start: 300-311:CAPS+6; 400-411:ENTER
+- Pace keys: A
+- Pace pass: 0x69F4
 - Default 1: met by design: all 95 pictures, every object, through the one call.
 - Default 2: scenery, score, text on the ULA. The hiding cells (ink = paper) are laid again over the sprites: Layer 2 priority colours, black, bright blue, white, bright yellow, in a ring of
   columns that scrolls with the game's own copy; places without such cells need nothing.

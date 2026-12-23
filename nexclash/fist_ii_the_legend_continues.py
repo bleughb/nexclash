@@ -885,7 +885,7 @@ def hook_event(patch, pc, mem, R, scr, now, Sim, speed=0, look=True, found=None)
     if look:
         spr = sprite_layer(attrs, scr.pattern, clip)
         ink, back, v = screen_ink(oa), scenery_ink(oa), spr & 15
-        miss, extra = ink & ~back & (v != 1), (v == 1) & ~ink
+        miss, extra = ink & ~back & (v != 1) & (hiding_layer(oa) == 0), (v == 1) & ~ink       # ink on its own colour shows nothing
         info['pictures compared'], info['line pixels'] = 1, int((v == 1).sum())
         info['cells under figures'] = int(spr[24:184, 8:248].reshape(20, 8, 30, 8).any(axis=(1, 3)).sum())
         info['line pixels under a nearer outline'], info['line pixels in a gap of a nearer one'] = int(miss.sum()), int(extra.sum())
