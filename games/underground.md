@@ -147,3 +147,9 @@ Stage: B1 passed; B2 (the full verifier) is open. Inputs: Under Ground (1988)(Sy
 - 2026-12-22 stage A1 (design: both XOR plotters draw nothing; one switched list shown as sprites).
 - 2026-12-23 A1 corrected from the game's own file: figures stay as the original shows them; every drawing place answered.
 - 2026-12-23 stage B1 (hooks, engine, record; both machines compared frame by frame).
+
+## Look
+- Look moment 1: build bcb3b96d: same place, the tree and clouds; the player stands on the ground dark white where the original has bright white, the horned head is one bright magenta, the claw creature red; cloud, tree and grass keep their colours, nothing left behind.
+- Look moment 2: build bcb3b96d: the blue head flies over the red creature: it is whole and all blue, where the original's lower half has turned red; no red square round the two.
+- Look moment 3: build bcb3b96d: head and red creature side by side: the head stays all blue, the original's right half is red; tree, bush, blocks and panel as in the original.
+- Look moment 4: build bcb3b96d: the head is now yellow (the game gives it that colour), the red creature right of it, the player dark white; each whole, nothing left where they were.
