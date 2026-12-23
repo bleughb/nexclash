@@ -10,7 +10,7 @@
   },
   {
    "game": "games/laser_squad.md",
-   "text": "70 patterns of 128 bytes sent from one mapped 8K page: number 64 and up came from the next slot (the standing and the falling soldiers). The replay took the patterns from the build list, not from the upload, and passed; two pages are now sent one after the other.",
+   "text": "70 patterns sent from one mapped 8K page: number 64 and up came from the next slot (the standing and the falling soldiers). The replay took the patterns from the build list, not from the upload, and passed.",
    "shown_on": "simulator"
   }
  ],
