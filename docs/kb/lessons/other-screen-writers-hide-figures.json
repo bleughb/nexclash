@@ -19,6 +19,11 @@
    "text": "The next room is printed over the old one with no clear (0xE32E), in 4 frames. The first build hid all sprites at its start: figures vanished early, and B2 passed. Hide each sprite when the print or the fill reaches its lines, not in front of the loop.",
    "quote": "a hide hook in front of a loop that takes more than a frame",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/navy_moves.md",
+   "text": "Sprites change with the game's window copy; the page between two zones wipes the window on the screen without one, and the sprites stood on it. A replay that compares at copies passes over it: look too whenever no copy comes for longer than a pass (are the sprites' lines still ink on the original's screen?).",
+   "shown_on": "emulator"
   }
  ],
  "level": "observed",

@@ -278,6 +278,7 @@ class Patch:
                  ('copier.entry', 's_all'), ('local.copy.fight', 's_fight'),
                  ('screen.clear', 's_cls'), ('irq.handler', 's_isr_in'), ('local.irq.end', 's_isr_out')]
         self.sites = [(S(n), T.expected(n)[:3], jp(s)) for n, s in heads] + STATIC
+        self.sites.append((S('local.page.clear'), T.expected('local.page.clear')[:3], b'\xcd' + jp('s_page')[1:]))
         self.sites.append((STUBS, bytes(len(self.stubs)), self.stubs))
         self.extra_banks = {}
 
@@ -668,7 +669,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pics=None, seed
     class H:
         def __init__(h):
             h.R = h.mem = h.tw = None
-            h.frame, h.notes, h.copying, h.pend, h.dead = 0, [], None, 0, False
+            h.frame, h.notes, h.copying, h.pend, h.dead, h.at_copy = 0, [], None, 0, False, 0
 
         def on_sim(h, sim):
             c['segments'] += 1
@@ -679,6 +680,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pics=None, seed
 
         def on_frame(h, n):
             h.frame = n
+            if h.tw is not None and not h.dead and not h.copying and n - h.at_copy >= 14 and n % 4 == 0:
+                h.standing()
             if progress and n % 1000 == 0:
                 progress(n, c)
 
@@ -707,6 +710,22 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pics=None, seed
                 return
             h.tw.nx.feed.clear()
             h.tw.interrupt()
+
+        def standing(h):
+            """No copy for a while: do the figures the sprites show still stand on the original's screen? (A page or a menu that
+            wipes the window without a copy.)"""
+            nx = h.tw.nx
+            if not nx.sprites():
+                return
+            f = o = 0
+            for k, (_u, i, _b) in enumerate(_windows(h.tw.mem, nx, nx.clip[2], nx.clip[0])):
+                y = nx.clip[2] + k
+                a = hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2
+                f += bin(i).count('1')
+                o += bin(i & int.from_bytes(bytes(h.mem[j] for j in range(a, a + 32)), 'big')).count('1')
+            c['pictures without a copy looked at'] += 1
+            if 2 * o < f:
+                h.fail('sprites stand where the original has wiped its figures', (f, o))
 
         def lost(h, what, pc):
             h.fail('the build is at another point', (what, hex(pc), hex(h.tw.R[R_PC]), h.R[:24]))
@@ -794,7 +813,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pics=None, seed
 
         def copied(h, ret):
             tw, nx, kind = h.tw, h.tw.nx, h.copying
-            h.copying, h.last = None, kind
+            h.copying, h.last, h.at_copy = None, kind, h.frame
             if tw.run({kind}, at=None) is None:
                 h.lost('a copy', kind)
                 return
@@ -1067,6 +1086,9 @@ def unit_tests(patch, states, neg=False, pics=None):
         P.load(speed)
         P.clear()
         P.load(speed)
+        why = P.draw(recs[42], 40, 40) or P.copy(S('copier.entry')) or P.call(S('local.page.clear'), ret=S('local.page.clear') + 3)
+        result('the page between two zones', why or ('sprites left' if P.t.nx.sprites() or P.t.nx.nr[7] & 3 != speed else ''))
+        P.load(speed)
         why = P.draw(recs[41], 40, 40) or P.call(EMPTIED) or P.copy(S('copier.entry'))
         result('the buffer emptied without its undo', '' if not P.t.nx.sprites() else 'sprites left')
         P.load(speed)
@@ -1110,6 +1132,7 @@ def negative_patches(patch):
             ('the front waves without their ring', _find(patch, b'\xdd\xa6\x00\x4f', b'\xdd\xb6\x00\x4f')),
             ('the notes are not dropped at the undo', _without(patch, 'local.list.empty')),
             ('sprites left when the screen is cleared', _without(patch, 'screen.clear')),
+            ('sprites left on the page between two zones', _without(patch, 'local.page.clear')),
             ('one half of the pattern memory only', _find(patch, b'\x3a' + le(s['V_HALF']) + b'\xee\x40', b'\x3a' + le(s['V_HALF']) + b'\xee\x00')),
             ('a turned picture shown unturned', _find(patch, b'\x07\x07\x07\x07\xb0', b'\xaf\xaf\xaf\xaf\xb0')),
             ('every picture the wrong way round', turned),

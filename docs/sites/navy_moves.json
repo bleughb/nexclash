@@ -17,6 +17,7 @@
   {"name": "local.list.empty", "addr": "0xC35A", "bytes": "21d05c36ff2258c3", "mask": "ffffffffffffffff", "note": "the list of covered places emptied (0xC363 ends here too): LD HL,0x5CD0. Patched: JP s_clear, back at + 3: the noted figures are gone from the buffer"},
   {"name": "local.list.undo", "addr": "0xC363", "bytes": "2a58c37e5f3c", "mask": "ffffffffffff", "note": "every covered place put back, last first; ends in 0xC35A; unpatched"},
   {"name": "local.buffer.empty", "addr": "0xF4D9", "bytes": "21826411836401000c", "mask": "ffffffffffffffffff", "note": "the whole buffer emptied without its list: LD HL,0x6482. Patched: JP s_empty, back at + 3"},
+  {"name": "local.page.clear", "addr": "0xD7A8", "bytes": "cdd9f43e013268b1", "mask": "ffffffffffffffff", "note": "the page between two zones: its window has been wiped on the screen (0xAE8D), now CALL 0xF4D9. Patched: CALL s_page: every sprite off, then 0xF4D9"},
   {"name": "copier.entry", "addr": "0xF513", "bytes": "2133b6066c", "mask": "ffffffffff", "note": "the whole window (12 rows) to the screen: LD HL,0xB633 / LD B,108. Patched: JP s_all"},
   {"name": "local.copy.ten", "addr": "0xF50C", "bytes": "217bb6065a", "mask": "ffffffffff", "note": "the same without the top two rows: LD HL,0xB67B / LD B,90. Patched: JP s_ten"},
   {"name": "local.copy.six", "addr": "0xF505", "bytes": "210bb70636", "mask": "ffffffffff", "note": "the lower six rows (zone 1): LD HL,0xB70B / LD B,54. Patched: JP s_six"},

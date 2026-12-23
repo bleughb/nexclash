@@ -12,7 +12,8 @@
 ;   interrupts off, never while line 248 (the frame interrupt) can come; then the time that is left of the original's slow
 ;   copy is waited out (asm/lib/hlib_pace.asm), less what the notes took;
 ; - the notes are dropped where the game drops its figures: the end of its undo, and the buffer emptied;
-; - the one place that clears the screen itself clears the window first, then takes every sprite off, then goes on;
+; - the one place that clears the screen itself clears the window first, then takes every sprite off, then goes on; the page between
+;   two zones wipes the window on the screen too: every sprite off after it;
 ; - the front waves of zone 1 hide the boat: they stay scenery and are shown a second time as sprites, in the game's order.
 ; The hook page is at slot 0 only while a hook runs. The game reads ROM bytes for its random numbers (0xF4D3), so the ROM is
 ; back for the game; its interrupt handler reads 0x0400-0x04FF only (sound noise): those bytes are in the hook page too, and
@@ -111,6 +112,11 @@ s_cls:  ld hl,HW_SCREEN         ; the upper two thirds, with the window; when it
         ld hl,HW_SCREEN + 0x1000        ; not-address: a size
         ld bc,0x0800            ; not-address: a size
         jp SITE_LOCAL_CLEAR_FILL
+s_page: nextreg HW_NR_MMU0,PAGE ; the page between two zones: the window has just been wiped on the screen itself
+        call hide
+        nextreg HW_NR_MMU0,0xFF
+        R_ADD K_PAGE
+        jp SITE_LOCAL_BUFFER_EMPTY
 s_isr_in: push af               ; the handler's first instructions; a hook's own time stops here
         push bc
         push de
@@ -136,6 +142,7 @@ K_FIG1  EQU -67                 ; not-address
 K_FRONT EQU -72                 ; not-address
 K_REAR  EQU -72                 ; not-address
 K_LAST  EQU -71                 ; not-address
+K_PAGE  EQU -3                  ; not-address
 K_CLS   EQU -12                 ; not-address: a count, found by the unit case (the hook has no branch)
 
 ; ---- the hook page -----------------------------------------------------------------------------------------------------------
