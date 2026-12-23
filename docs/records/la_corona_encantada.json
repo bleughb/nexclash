@@ -148,18 +148,19 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "848faf2bdbc1325eca7a3db434cfb471",
+   "build": "d2d80102fe5fb8bee8742a48c911fc0c",
    "date": "2026-12-23",
    "na": {
     "taste-calls-as-options": "the original has no see-through effect (notes)"
    },
    "not_judged": {
     "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 806: 1 open pixel(s) at (125, 115))",
-    "player-colour": "4 of 16 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "player-colour": "4 of 15 figures shown have it (dark white, the default), not confirmed as the player: look",
     "figure-holes-see-through": "look item h: the gaps of 2 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 506 at (177, 37))"
    },
    "look_open": {
     "c": "holes in 1 figure(s) the original never shows in the same place and pose (frame 806: 1 open pixel(s) at (125, 115))",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 450, (135, 95): look there)",
     "h": "the gaps of 2 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 506 at (177, 37))"
    },
    "pace": 1.0,
@@ -171,6 +172,18 @@
     "date": null,
     "build": "848faf2bdbc1325eca7a3db434cfb471",
     "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "d2d80102fe5fb8bee8742a48c911fc0c",
+    "note": "rebuilt under the same version number",
     "mark": "beta",
     "earned": "2026-12-23",
     "by": "stage B2",

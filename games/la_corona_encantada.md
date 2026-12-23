@@ -3,7 +3,7 @@
 Techniques: `patch.art-from-own-unpacker`, `patch.restore-speed`
 
 ## Next session
-Stage: B2, a new build (2026-12-23) for faults seen after the first pass: creatures of two halves in two colours, slow scenes, figures gone too early at a room change, torn frames in the scenes. One counted check is allowed. The build starts from `tape_state.z80`; the recording is for the replay checks.
+Stage: B2 passed 2026-12-23 (beta) with the second build. B3, the full-recording proof, is optional and not started. The build starts from `tape_state.z80`; the recording is for the replay checks.
 - Pace start: 80-85:0; 200-205:SPACE
 - Pace keys: P
 - Pace pass: 0x6BA7
@@ -91,8 +91,9 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 - Look moment 2: same room, energy bar and clock; the beast red and solid beside the dark white player; the yellow bird over the left tree, the magenta ball solid over the dotted skyline; nothing left behind
 - Look moment 3: same room, energy bar and clock; the red beast solid before the middle trunk, clear of the dark white player; the yellow bird and the magenta ball one picture ahead of the original; nothing left behind
 - Look moment 4: same room, energy bar and clock; the red beast solid over the foot of the trunk, the player dark white, the yellow bird by the middle cloud, the magenta ball by the right one, colours clear; nothing left behind
-- Look: agent-judged 2026-12-22, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: holes in 1 figure(s) the original never shows in the same place and pose (frame 806: 1 open pixel(s) at (125, 115)); h not judged: the gaps of 2 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 506 at (177, 37)); 4 moments, pace 1.00 (simulator); defer-to-owner (the owner may overturn it)
-- Look owed: 2026-12-22, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
+- Divergence advisory: 1 of 727 passes not proved: an interrupt inside a hook, only R differs.
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: holes in 1 figure(s) the original never shows in the same place and pose (frame 806: 1 open pixel(s) at (125, 115)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 450, (135, 95): look there); h not judged: the gaps of 2 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 506 at (177, 37)); 4 moments, pace 1.00 (simulator); defer-to-owner (the owner may overturn it)
 
 ## Lessons
 - [kb lesson.back-buffer-copy-and-sprite-commit-timing] failed: the sprites were first shown after the box copy, as the shared lesson says; it ends about screen line 50, so figures would have been torn and the look failed item d. The buffer holds no figures here, so the sprites now change before the copy, in the bottom border. Warning sign: a copy that moves scenery only has nothing for the sprites to wait for.
