@@ -115,6 +115,10 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Pace keys: O, P, Q, A, SYM
 - Pace pass: 0xAD45
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look moment 1: build e290ce6c: same place on the rope; the agent dark white, whole, the rope ends at his head as in the original; no blue cells round him; house and roofs the same.
+- Look moment 2: build e290ce6c: same place; the spy a solid red man in front of the yellow door, his shot white with a black ring between him and the agent, who stands whole in dark white before the grey lift: his black ring parts them.
+- Look moment 3: build e290ce6c: same place; two spies overlap at the lower left as in the original, the front one whole; three white shots where the original has its blue dots; doors, lamps and lift rope untouched.
+- Look moment 4: build e290ce6c: same place; two red spies before doors and wall, one colour over yellow, cyan and black alike; two shots; nothing left behind where they stood before.
 
 ## Build (B1)
 - Engine `elevator_action`: figures drawn onto the ROM, notes, buffer to the screen by DMA and sprites right after the game's wait.
