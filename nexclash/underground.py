@@ -28,7 +28,9 @@ PAGE = 0x2000                   # not-address: size of an 8K page
 RAM = hwaddr.BANK_SIZE
 SETUP_ORG = 0xD000              # not-address: the loader stub's setup origin
 TAIL = 0x5CC0                   # not-address: 128 bytes no instruction reads or writes
-OWN = (0x5E00, 0x5F80)          # not-address: the hooks' list and stack, zero and unused in the original
+SPAGE = 21                      # not-address: z80tonex.STUB_PAGE_HI: the hooks' list, variables and stack, at slot 3 inside a hook
+SLOT3 = (3 * PAGE, 4 * PAGE)
+V_DROP = 0x1E84                 # not-address: in that page: figures that found no place
 NPLACE = 16
 FIELD = 128                     # lines of the play area
 SPECTRUM = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
@@ -212,8 +214,6 @@ class Patch:
         bad = T.check(View)
         if bad:
             raise ValueError('not the Under Ground dump: site %s holds %s, expected %s' % (bad[0][0], bad[0][2], bad[0][1]))
-        if any(ram[OWN[0] - RAM:OWN[1] - RAM]):
-            raise ValueError('the hooks\' RAM is not zero in this snapshot')
         self.prepare(View.memory.__getitem__)
         for a, old, new in self.sites:
             ram[a - RAM:a - RAM + len(new)] = new
@@ -264,16 +264,17 @@ def build(z80, out, name, say=print):
 # ---------------------------------------------------------------------------------------------
 
 class _Ov:
-    """64K view of the live memory: writes stay in ov; code: the patched bytes; own: the hooks' own RAM; low: the ROM."""
+    """64K view of the live memory: writes stay in ov; code: the patched bytes; m: the patched machine (its page at slot 3 while a
+    hook has it there); low: the ROM."""
 
-    def __init__(self, get, low, code=None, own=None):
-        self.get, self.low, self.code, self.own, self.ov, self.romw = get, low, code or {}, own, {}, 0
+    def __init__(self, get, low, code=None, m=None):
+        self.get, self.low, self.code, self.m, self.ov, self.romw = get, low, code or {}, m, {}, 0
 
     def __getitem__(self, a):
         if a < RAM:
             return self.low[a]
-        if self.own is not None and OWN[0] <= a < OWN[1]:
-            return self.own[a - OWN[0]]
+        if SLOT3[0] <= a < SLOT3[1] and self.m is not None and self.m.paged():
+            return self.m.own[a - SLOT3[0]]
         v = self.ov.get(a)
         if v is None:
             v = self.code.get(a)
@@ -282,8 +283,8 @@ class _Ov:
     def __setitem__(self, a, v):
         if a < RAM:
             self.romw += 1
-        elif self.own is not None and OWN[0] <= a < OWN[1]:
-            self.own[a - OWN[0]] = v
+        elif SLOT3[0] <= a < SLOT3[1] and self.m is not None and self.m.paged():
+            self.m.own[a - SLOT3[0]] = v
         else:
             self.ov[a] = v
 
@@ -355,7 +356,7 @@ class Machine:
         self.rom = bytes(rom48())
         self.alt = self.rom[:PAGE] + patch.page
         self.code = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
-        self.own = bytearray(OWN[1] - OWN[0])
+        self.own = bytearray(PAGE)
         mem = bytearray(65536)
         mem[SETUP_ORG:SETUP_ORG + len(patch.stub_extra)] = patch.stub_extra
         nm = self.nm = _model()(Simulator(mem, {}), speed=0)
@@ -376,6 +377,9 @@ class Machine:
         del nm.nextreg
         nm.set_speed(0)
         nm.events = []
+
+    def paged(self):
+        return self.nm.nr.get(hwaddr.NR_MMU0 + 3) == SPAGE
 
     def bind(self, sim):
         from .z80n import install
@@ -474,12 +478,14 @@ def _both(m, get, R, stop, slot, sp=None, limit=70000):
     from . import simpool
     so = simpool.machine(_rw(), _Ov(get, m.rom), list(R), slot=ENGINE + slot + 'o')
     so.set_tracer(None)
-    mem = _Ov(get, m.alt, m.code, m.own)
+    mem = _Ov(get, m.alt, m.code, m)
     sp_ = simpool.machine(_rw(), mem, list(R), slot=ENGINE + slot + 'p')
     m.bind(sp_)
     fl = [] if _run(so, stop, sp, limit) else ['original did not come back']
     if not _run(sp_, stop, sp, limit):
         fl.append('hook did not come back')
+    if m.paged():
+        fl.append('the game\'s page not back at slot 3')
     return so, sp_, fl
 
 
@@ -491,7 +497,7 @@ def _same(so, sp, floor, skip=(), regs=CMP):
     a, b = so.registers, sp.registers
     fl = ['register %s: original %02X, build %02X' % (REGNAMES[i], a[i], b[i]) for i in regs if a[i] != b[i]]
     ma, mb = so.memory, sp.memory
-    free = lambda q: floor - 40 <= q < floor or q in skip or OWN[0] <= q < OWN[1]        # noqa: E731
+    free = lambda q: floor - 40 <= q < floor or q in skip        # noqa: E731
     bad = [q for q in set(ma.ov) | set(mb.ov) if ma[q] != mb[q] and not free(q)]
     if bad:
         fl.append('memory: at %s, original %02X, build %02X' % (', '.join('%04X' % q for q in sorted(bad)[:4]), ma[bad[0]], mb[bad[0]]))
@@ -534,7 +540,7 @@ def event(m, figs, pc, get, R, c):
     c['late, %s, less than -500' % kind] += late < -500
     c['T added, %s, most' % kind] = max(c['T added, %s, most' % kind], late)
     c['hooks, %s' % kind] += 1
-    if m.own[0x84]:                                 # not-address: V_DROP in the hooks' RAM
+    if m.own[V_DROP]:
         fl.append('a figure found no place')
     if figs_on:
         got, want = m.layer(), figs.wanted(get)

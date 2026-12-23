@@ -10,7 +10,8 @@
 ; - e_piece: an object laid in the panel is drawn by the game's own plotter: the stores are put back for that one draw;
 ; - e_wipe: the sprites' clip window closes with the wipe after a death; e_room, e_ending, e_title: every sprite off.
 ; Each figure has five sprites: its shape in black one pixel up, down, left and right (the outline), then the figure.
-; Code in the alt ROM image, list and stack in unused RAM. Interrupts stay on: the game's own handler never comes here.
+; Code in the alt ROM image; list, variables and stack in a page of the Next's own at slot 3 while a hook runs, so the game's
+; memory stays as the original's. Interrupts stay on: the game's handler (0xEEEE up, ROM routines) needs nothing in slot 3.
 
         DEVICE ZXSPECTRUMNEXT
 
@@ -21,7 +22,9 @@ SWIN    EQU 0xA000      ; not-address: slot 5, the pattern pages' window at the 
 PATPAGE EQU 26          ; not-address: bank 13: 128 patterns of 128 bytes, in two pages
 
 ; the list: 16 places of 8 bytes (see 'place' below), each with its own five sprites: a later place is in front
-STATE   EQU 0x5E00      ; not-address: 0x5E00-0x5F7F, zero and unused in the original
+SPAGE   EQU 21          ; the page, z80tonex.STUB_PAGE_HI, all zero at the start
+GAMEPG  EQU 11          ; the game's own page of slot 3 (bank 5)
+STATE   EQU 0x7E00      ; not-address: in that page
 LIST    EQU STATE       ; not-address: +0 flags (bit 0 on, bit 1 changed, bit 2: x - 256), +1 x, +2 y, +3 picture, +4 palette row * 16
 NPLACE  EQU 16
 V_SP    EQU STATE + 0x80        ; not-address: 2: the game's stack
@@ -54,18 +57,19 @@ OP_STORE EQU 0x77               ; LD (HL),A
 OP_QUIET EQU 0xBE               ; CP (HL)
 
 ; R as the original leaves it (the game takes random numbers from it): deltas mod 128, measured by hooklib.r_check
-D_LIST  EQU 107         ; not-address
-D_DRAW  EQU 84          ; not-address
-D_PIECE EQU 113         ; not-address
-D_ROOM  EQU 107         ; not-address
-D_CLEAR EQU 107         ; not-address
-D_WIPE  EQU 107         ; not-address
+D_LIST  EQU 103         ; not-address
+D_DRAW  EQU 78          ; not-address
+D_PIECE EQU 109         ; not-address
+D_ROOM  EQU 103         ; not-address
+D_CLEAR EQU 103         ; not-address
+D_WIPE  EQU 103         ; not-address
 
         INCLUDE "lib/hlib_speed.asm"
 
         ORG ORGROM
         INCLUDE "lib/hlib_r.asm"
         MACRO ENTER
+        nextreg HW_NR_MMU0 + 3,SPAGE
         ld (V_SP),sp
         ld sp,HSTK
         push af
@@ -82,6 +86,7 @@ D_WIPE  EQU 107         ; not-address
         pop bc
         pop af
         ld sp,(V_SP)
+        nextreg HW_NR_MMU0 + 3,GAMEPG
         ENDM
 h_enter:
         HLIB_R_IN
@@ -117,6 +122,7 @@ e_drawc:
         ld de,SITE_LOCAL_PLOTTER_CREATURE
         nop                     ; as many instructions as e_draw (R)
 h_direct:                       ; DE, F and A are the plotter's own from its first instructions on
+        nextreg HW_NR_MMU0 + 3,SPAGE
         ld (V_PLOT),de
         ex af,af'
         ld (V_COL),a
@@ -148,10 +154,12 @@ h_direct:                       ; DE, F and A are the plotter's own from its fir
         pop bc
         pop af
         ld sp,(V_SP)
+        nextreg HW_NR_MMU0 + 3,GAMEPG
         ret
 
 ; the plotter's stores back for one draw (it lands on whole cells of the panel, outside every figure's way)
 e_piece:
+        nextreg HW_NR_MMU0 + 3,SPAGE
         push af
         ld a,OP_STORE
         call h_store
@@ -165,6 +173,7 @@ e_piece:
         call hlib_r_set
         pop af
         HLIB_R_OUT
+        nextreg HW_NR_MMU0 + 3,GAMEPG
         ret
 h_store:
         ld (SITE_LOCAL_STORE_PLAYER_CELL),a
@@ -478,9 +487,9 @@ h_switch:
         or a
         ret
 
-; ---- the beam: HL = its line, 0-311. A, B, C lost
+; ---- the beam: HL = its line, 0-311. A, B, C lost. Read again when it moved on meanwhile (311 to 0 would read as 55)
 h_line: ld bc,HW_PORT_NEXT_REG_SELECT
-        ld a,0x1F
+.again: ld a,0x1F
         out (c),a
         inc b
         in l,(c)
@@ -491,7 +500,15 @@ h_line: ld bc,HW_PORT_NEXT_REG_SELECT
         in a,(c)
         and 1
         ld h,a
-        ret                     ; (line 255 to 256 between the two reads: one look too many, no harm)
+        dec b
+        ld a,0x1F
+        out (c),a
+        inc b
+        in a,(c)
+        dec b
+        cp l
+        jr nz,.again
+        ret
 
 ; ---- wait until the beam is off the place at HL (its lines and a few more). BC, HL kept
 h_beam: push bc

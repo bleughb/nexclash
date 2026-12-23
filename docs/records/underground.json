@@ -69,15 +69,15 @@
   },
   "sprites": {
    "file": "underground_sprites.nex",
-   "md5": "97ebb8723ecd62f937a645a6bf8d49ae"
+   "md5": "c827edc1573d427a1dc22e415d6bf334"
   },
   "nooutline": {
    "file": "underground_nooutline.nex",
-   "md5": "6039dacdecffa7331071da034285ddbc"
+   "md5": "77ccd5dddc7f66955a7885899af13455"
   },
   "seethrough": {
    "file": "underground_seethrough.nex",
-   "md5": "e3a9c8cc9bfeb45c89a2390248168814"
+   "md5": "98d982dbcfd0ce73413626b3d2e673c4"
   }
  },
  "repro": [],
@@ -134,11 +134,11 @@
   "next_experiment": "hardware: the figures show, exit 0"
  },
  "built_from": {
-  "sources": "4a73055a9f17fac8",
+  "sources": "5fddaffef815ba61",
   "outputs": {
-   "sprites": "97ebb8723ecd62f937a645a6bf8d49ae",
-   "nooutline": "6039dacdecffa7331071da034285ddbc",
-   "seethrough": "e3a9c8cc9bfeb45c89a2390248168814"
+   "sprites": "c827edc1573d427a1dc22e415d6bf334",
+   "nooutline": "77ccd5dddc7f66955a7885899af13455",
+   "seethrough": "98d982dbcfd0ce73413626b3d2e673c4"
   }
  },
  "results": [
@@ -148,7 +148,7 @@
    "scope": "both recordings",
    "evidence": "games/underground.md#build-b1",
    "status": "pass",
-   "build": "97ebb872"
+   "build": "c827edc1"
   }
  ]
 }
