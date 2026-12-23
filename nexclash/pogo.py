@@ -850,7 +850,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, z80=None, keys=
     pl = hk.pace.get('plot')
     if pl and pl['t'] < -112 * pl['calls']:     # the window waited out: over the run the build is never faster
         hk.fail('plot: the build runs faster than the original', (round(pl['t'] / pl['calls']),))
-    if not c['sprite pixels compared']:
+    if not c['figures shown (sum over hooks)'] or not c['sprite pixels compared'] and patch.option != NO_OUTLINE:     # (that build shows none)
         hk.fail('no figure shown: nothing verified')
     return c, ex, states
 
@@ -984,6 +984,7 @@ def auto(a, z80, name, out, say):
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
         c, ex, states = verify(patch, r, stop=quick, collect=6)
+        pace = pace_lines(patch)            # this run's: the free run below keeps its own
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         u = unit_tests(patch, states)
         fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
@@ -1022,7 +1023,7 @@ def auto(a, z80, name, out, say):
                 os.path.basename(str(r)), c['frames'], c['segments'], c['plot'], c['clear'], c['off'] + c['off_de'] + c['off_hl'],
                 c['figures shown (sum over hooks)'], c['sprite pixels compared'], ', '.join(str(x['frames']) for x in co.values()),
                 'IDENTICAL' if not fails else 'FAILED %s' % fails))
-        for ln in pace_lines(patch):
+        for ln in pace:
             say('Pace      : ' + ln)
         say('Figures   : draws the layers do not take %d, with no free layer %d, layers larger than a square %d, '
             'bytes lost by a window move %d' % (c['draws the layers do not take'], c['draws with no free layer'],
