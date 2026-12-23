@@ -61,7 +61,12 @@ Moving figures: yes (preview.png: the player fighter, enemy fighters and a panth
 - Player colour: dark white
 - Player figure: frame 8071, 107,118-132,169: object 0 with head 73-78, the one the recorded keys move; he runs in place while the view scrolls; plain yellow ground behind him.
 - Figure outline: shape: the pictures have a rim of their own, one paper pixel round the black lines, but not everywhere and with corners; the build makes it anew, 4 neighbours, dark white, one colour for all.
-- Figure mask: none
+- Figure mask: hero_head frame 73 1,5-11,12 body: face and neck, bare skin: the game's own mask (0xFD00, 0xFE00) draws every row of the picture solid; seen in the picture of the region
+- Figure mask: hero_head_running frame 73 0,5-9,12 body: face and neck, bare skin: the game's own mask (0xFD00, 0xFE00) draws every row of the picture solid; seen in the picture of the region
+- Figure mask: hero_standing_body frame 2 1,0-15,10 body: shoulders and chest, bare skin: the game's own mask (0xFD00, 0xFE00) draws every row of the picture solid; seen in the picture of the region
+- Figure mask: hero_standing_with_head frame 2 1,4-21,20 body: face, shoulders and chest; the wedge between head and arm stays open, bare skin: the game's own mask (0xFD00, 0xFE00) draws every row of the picture solid; seen in the picture of the region
+- Figure mask: hero_running_body frame 44 7,0-19,14 body: back, chest and arm, bare skin: the game's own mask (0xFD00, 0xFE00) draws every row of the picture solid; seen in the picture of the region
+- Figure mask: hero_running_with_head frame 44 7,5-19,25 body: face, back, chest and arm, bare skin: the game's own mask (0xFD00, 0xFE00) draws every row of the picture solid; seen in the picture of the region
 - Figure colours: by type: bodies 1-72 are shared, each fighter keeps his one colour for the whole game. Player dark white; opponents by kind (0xACE5): 1 bright yellow, 2 bright cyan, 3 bright red, 4 bright
   blue, the last one (the hero's heads) bright white; panthers, throwing star, hit star, picture 120 bright white. All are colours the original's screen shows. The black lines and trousers stay
   black in every figure; ground shadows stay black, no outline. Checked on every ground: yellow, green, cyan, black, the
@@ -71,8 +76,9 @@ Moving figures: yes (preview.png: the player fighter, enemy fighters and a panth
 - Checked over the whole recording (96,570 frames), the default build, and Clean scenery just before the black-screen fix: 42,497 figures, 14,472 copies, 4,320 scroll steps, 74 places, 1 blackout; 3206 pictures equal to the pixel, 4,394 views of the option as the sheet; 18,866 sprite lists, at most 27 sprites; no difference in registers, R, memory or speed.
 - Pace: 0xB779 a figure 529 T; 0xB6AE a copy 3,798 T with its list, worst 12,379; the composer pays them back (7,950 T a rectangle); a scroll step 8,100 T early, worst 64,826 late (its HALT); in all 1.1 % ahead on the simulator (no wait states), 0.6 % ahead on JNext, game state equal at 400 of 400 updates.
 - Pace start: 300-303:CAPS+6; 350-355:ENTER
-- Pace keys: A
+- Pace keys: D
 - Pace pass: 0x69F4
+- Held key: D, so that he is in the open at the look's four moments; with A he is behind the cave's black wall at two of them, as in the original (held by the verify's hiding-cell check and a film).
 - Default 1: met: all 95 pictures, every object, go through the one call 0xB779 that the build hooks.
 - Default 2: met: scenery, score and text stay on the ULA, no attribute is written (visible cells unlike the original: 0). The hiding cells (ink = paper) lie over the sprites as Layer 2 priority colours, black, bright blue, white, bright yellow, in a ring of 32 columns that scrolls with the game's own copy.
 - Default 3: met: the game's own order, layer 0, 1, 2, then the table's order; every sprite pixel equals the figures composed in that order (3206 pictures); the hiding cells in front.
