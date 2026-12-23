@@ -16,7 +16,7 @@
   },
   {
    "game": "games/batman_the_caped_crusader.md",
-   "text": "Tail at 0x5C00, untouched in the survey's 15,000 of 64,808 frames: the colours of scenery blocks first used at frame 35,598, so 17 panels were in wrong colours in a released beta. The engine's boot check excused the tail's bytes; a check that excuses nothing, with a planted tail, finds it with no recording. 128K fix: tail_in_rom.",
+   "text": "Tail at 0x5C00, untouched in the survey's 15,000 of 64,808 frames: scenery colours first read at 35,598; 17 panels wrong in a released beta. The boot check excused the tail's bytes; one that excuses none, with a planted tail, finds it without a recording. 128K fix: tail_in_rom.",
    "quote": "the engine's own boot check left out the very bytes the tail lay on",
    "shown_on": "simulator"
   }
