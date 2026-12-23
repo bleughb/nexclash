@@ -46,7 +46,7 @@ Stage: B2. Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256
 - Writers of the road window in play, whole recording (749,610 frames, 84 stages, 90,864 passes): the copy 0xADF3-0xAE21, and 0xA832 / 0xA836 once a stage (the window's colours). Before play and after it: 0xC068 (text), 0xA888 (clear), 0xA806 (panel picture), 0xCB63 (box).
 - Chosen: patch.inbetween-views (hook.faster_than_original true: 0xADF3 LDI), patch.pace-limiter (the same), patch.preserve-r (exec.game_reads_r true: 0x8C67 LD A,R). Rejected: optimise.pattern-cache, patch.xor-overlay-keep-ula (no sprites: the masked plot 0xADC8 AND (IY+0) stays), patch.substep-updates (it changes how the game steps).
 - Default 1: not covered: no clash, so no figure becomes a sprite; all are drawn again into the view by the engine.
-- Default 2: met: the HUD, text and panels are the game's own writes, byte for byte (the memory compare at every hook covers screen and attributes outside the road window); the road stays on the ULA in the stage's own colours, drawn by the engine as the game draws it (Results: 12,050 views).
+- Default 2: met: the HUD, text and panels are the game's own writes, byte for byte (the memory compare at every hook covers screen and attributes outside the road window); the road stays on the ULA in the stage's own colours, drawn by the engine as the game draws it (Results: 500,976 views).
 - Default 3: not covered: no sprites; the figures keep the game's order: shadow, car, objects.
 - Default 4: not covered: no sprites; every figure keeps the stage's one ink and its own black lines.
 - Default 5: not covered: no sprite is shown, so none is taken off. The road window stays as the original leaves it at a pause, a box and the end of a stage.
@@ -78,7 +78,7 @@ Stage: B2. Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256
 - The game never waits for the interrupt; its handler touches only its own sound variables.
 
 ## Results
-- Verify, 20,000 frames: every hook equal in registers (R included), interrupts, memory and ports; 12,050 views equal pixel by pixel to the original's drawing rules, every pass's last view equal to the original's own back buffer.
+- Verify, the whole recording (749,610 frames, 84 stages, 90,864 passes; build a76846e1): every hook equal in registers (R included), interrupts, memory and ports; 500,976 views equal pixel by pixel to the original's drawing rules, the last view of a pass equal to the original's own back buffer in 90,779 of 90,780 passes begun (in one the stage ended first); 175 views put off a frame by a long sound.
 - Made-up cases: 1,500 views (map edges, jumps, 14 figures partly outside), 68 copies begun at every part of the frame (none torn), 12 stops at a box or a stage's end.
 - A second emulator, single frames at low speed: 236 changes of picture, none half old and half new; in the original 24 of 72 changes are caught half copied.
 - Pause and leaving a stage, beside the original on a second emulator, every frame: the picture stands still in the pause, the drive goes on, and the last view stays until the game closes its blind over it.
