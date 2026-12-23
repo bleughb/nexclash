@@ -101,7 +101,7 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Design asks: effects, outlines, colour differs, colour none, items
 - Pace start: 20-30:1
 - Pace keys: N, M, Z, X
-- Pace pass: 0xA090
+- Pace pass: 0x7E21
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
