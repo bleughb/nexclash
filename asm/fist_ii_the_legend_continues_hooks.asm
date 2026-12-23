@@ -749,7 +749,7 @@ e_full: call SITE_SCREEN_CLEAR
         pop bc
         djnz .h
         nextreg 0x50,PG_ENG
-        call alloff
+        call sprites_off
         xor a
         ld (E_DARK),a
         nextreg 0x50,CR_PG1
@@ -792,7 +792,7 @@ h_col:  E_IN
 ; A534 LD HL,5860: all colours of the view to black: figures and layer go with them.
 h_dark: E_IN
         nextreg 0x69,0
-        call alloff
+        call sprites_off
         ld a,1
         ld (E_DARK),a
         E_OUT D_DARK
@@ -800,7 +800,8 @@ h_dark: E_IN
         ret
 
 ; page PG_ENG: no figure on show from the Copper's next line on; the sprite window whole again with it
-alloff: ld hl,STATE
+sprites_off:
+        ld hl,STATE
         ld de,8
         ld b,12
         xor a

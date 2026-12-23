@@ -6,7 +6,7 @@
  "evidence": [
   {
    "game": "games/fist_ii_the_legend_continues.md",
-   "text": "Interrupts off 97 % of the time. 18,866 lists in the recording, up to 27 sprites; a beam wait at each copy cost 2.7 % pace, the list none. hooks: build, slot, alloff.",
+   "text": "Interrupts off 97 % of the time. 18,866 lists in the recording, up to 27 sprites; a beam wait at each copy cost 2.7 % pace, the list none. hooks: build, slot, sprites_off.",
    "shown_on": "jnext"
   }
  ],
