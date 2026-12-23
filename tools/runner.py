@@ -8443,6 +8443,8 @@ def main(argv=None, stages=None):
         r += controls.selfcheck() + discover.selfcheck()   # controls as data (kb entry `controls`) and the machine player's key effects
         from nexclash import survey
         r += survey.selfcheck()             # the A0 survey: refusals and the back buffer writers' text
+        from nexclash import wholescan
+        r += wholescan.selfcheck()          # does the game use these bytes anywhere in a recording (the survey's tail and free memory, rom_paths)
         from nexclash import recproof
         r += recproof.selfcheck()           # the A0 recording proof: a recording of the file proves, another release's does not
         for x in r:
