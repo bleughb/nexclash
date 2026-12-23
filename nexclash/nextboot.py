@@ -767,7 +767,7 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     rom = sysrom if sysrom is not None else rom48()
     others = system_roms()                     # NextZXOS's ROMs 0-2 when the 64K file is given
     st = {'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 2 * entry_bank, 2 * entry_bank + 1], 'nr': {0x8C: 0, 0x08: 0, **(nr or {})}, 'p7ffd': 0x00, 'p1ffd': 0,
-          'alt': [bytearray(16384), bytearray(16384)], 'bad': [], 'sel': 0, 'ports': {}, 'nrlog': []}
+          'alt': [bytearray(16384), bytearray(16384)], 'bad': [], 'sel': 0, 'ports': {}, 'nrlog': [], 'on_lost': None, 'l2_over': 0}
 
     def page(n):
         pg = pages.get(n)                  # not setdefault: it built an 8K default on every access (Codex P2)
@@ -796,6 +796,8 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
             if m == 0xFF:
                 if st['nr'][0x8C] & 0xC0 == 0xC0:
                     st['alt'][romn() & 1][a] = v
+                elif st['on_lost']:                       # ROM: the write is lost (pacerun.watch_rom notes a hook's)
+                    st['on_lost'](a, v)
                 return
             page(m)[a & 0x1FFF] = v
 
@@ -917,6 +919,8 @@ class NextPorts:
     def write_port(self, regs, port, value, *x):
         st = self.st
         st['ports'][port] = value              # last value written to each port (e.g. 0x123B)
+        if port == 0x123B and not value & 0x10:                 # bit 4: the bank offset, the switches keep their state
+            st['l2_over'] = value & 1          # Layer 2 write-over: a write to 0x0000-0x3FFF goes to Layer 2, not to the ROM
         if port == 0x243B:
             st['sel'] = value
         elif port == 0x253B:
