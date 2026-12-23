@@ -145,11 +145,11 @@ Stage: B2. One hook at the copy; build, engine and verifier are there. Start wit
 - [local: the picture sheet read with ink and mask the right way round] failed: the design called the figures black lines filled with the cell's paper; they are solid ink with details of paper. The mask was drawn in light blue where it KEEPS the scenery. Cost: the whole exchange of cells was planned for nothing; warning sign: the lost car's pieces are plainly solid. Draw ink, blanked and kept pixels as three marks before a figure is described
 - [local: the time of a copy taken from a simulator that knows memory waits] failed: the plan had about 350 lines for the copy and the start at line -63; it is 450 (474 with memory waits) and the start swings by 64 lines with the interrupt's sound. CMIOSimulator, JNext and OverSpec agree within half a line; measure the start line over many passes, not one
 - [local: the figures read from the game's records instead of its plotter] worked: list and plotter calls were equal at 16,000 copies, so no hook touches the pass, R or the free RAM; the return address of the one copier tells which records count
-- [kb lesson.back-buffer-copy-and-sprite-commit-timing] worked: wait for line 192, then sprites and copy together
+- [local: a use of lesson.back-buffer-copy-and-sprite-commit-timing, whose evidence list is full] worked: wait for line 192, then sprites and copy together
 - [local: random keys without the jump key] failed: the design's random play held O, P, Z and M; the jump is SPACE, so no run ever jumped. Press every key alone from a state in play and look at the player's own place, not at any changed byte
 - [local: a hook at the head of a counting loop] failed: the site is reached at every turn of the wait in the original, 463 times a copy; the replay compared the copy 463 times until it asked for the loop's first count
 
-- [local: a page no recording reaches, forced from the code] worked: one bit set at the test for it played the whole warp beside the original, and showed a white car on a window faded to black. Look for every fade
+- [kb lesson.fades-need-sprites-off] worked: one bit set at the test for it played the whole warp beside the original, and showed a white car on a window faded to black. Look for every fade
 
 ## Friction
 - reuse: [none: toolkit survey and machine player used as they are]
@@ -166,7 +166,7 @@ Stage: B2. One hook at the copy; build, engine and verifier are there. Start wit
 - patch.preserve-r: used, at both hooks
 
 ## Lesson use
-- lesson.back-buffer-copy-and-sprite-commit-timing: used, with evidence added
+- lesson.back-buffer-copy-and-sprite-commit-timing: used
 
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).

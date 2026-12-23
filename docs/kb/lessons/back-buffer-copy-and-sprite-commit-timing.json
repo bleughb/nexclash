@@ -38,12 +38,6 @@
    "text": "The other way round works when the copy is made fast: sprites changed just before the window copy, the copy at 28 MHz while the beam is outside the window. The game's own copy ends at line 119 without contended memory, at line 143 with it, behind the beam: measure the end with contention.",
    "quote": "the contended simulator says 143, behind the beam from about line 110",
    "shown_on": "simulator"
-  },
-  {
-   "game": "games/city_connection.md",
-   "text": "A copier slower than the beam shows its picture whole a frame later; its start swings 64 lines with the interrupt's sound. The hook waits for line 192, changes the sprites, copies at 28 MHz before line 24 and waits out the original's 523.9 lines.",
-   "quote": "so the hook first waits for line 192",
-   "shown_on": "jnext"
   }
  ],
  "level": "observed",
