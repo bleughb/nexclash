@@ -94,7 +94,9 @@ class Patch:
         if self.regblock + 20 > PAGE_DATA:
             raise ValueError('hook code too long for its page')
         self.slot1 = (ALT_PAGE, self.regblock)
-        self.altrom = (ROM_ORG, self.regblock + 20)
+        # Sinclair's ROM in slot 0; the page itself, RAM, stays in slot 1: the hooks keep their state and scratch images in it. From the
+        # alternate ROM alone every write was lost, and 1.0 hung in fill_img's row count at the first figure on a Next
+        self.altrom, self.ram_slot1_after_alt = (ROM_ORG, self.regblock + 20), True
         from .build import rom48
         page = bytearray(rom48()[0x2000:0x4000])      # not-address: the upper 8K of ROM 0, the alt ROM page
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
