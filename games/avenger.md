@@ -105,7 +105,7 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - Event level end: as room change.
 - Event ending: 0xDB37 at frame 81,650: as above over the still picture with its figures, then 0xCD16 and the page.
 - Not understood: none. Not reached in the recording: the angry Kwon's text, the pause and the end by lost energy; the pause, that end, the last scene and a level change were forced from states of the recording and looked at in an emulator beside the original.
-- Biggest risk: the text cut-outs and the two clip windows: small paths that play seldom shows.
+- Biggest risk: the text cut-outs and the two clip windows: play seldom shows them.
 - Design asks: effects, outlines, colour differs, colour none, items
 - Pace start: 20-30:3; 60-70:0
 - Pace keys: 5, 6, 7, 8, 0
@@ -125,7 +125,7 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 
 ## Lessons
 - [local: the composer given an empty picture] failed: the right screen, but 800 bytes of tiles and seven registers unlike the original at every pass, which the divergence check rightly refuses. Cure: leave the composer alone, take its tiles out of the map for the length of the copy.
-- [local: the game's own masks and pictures laid over the build's scenery] worked: at every pass the result must be the original's window bit for bit; it proves place, picture and order without trusting the sprites' own model.
+- [local: the game's own masks and pictures laid over the build's scenery] worked: it must give the original's window bit for bit; that proves place, picture and order without the sprites' own model.
 - [local: figure colours chosen by the picture, not by who carries it] failed: a star is white in flight (record 6) but blinks on the floor (records 4, 5), where the game recolours its cells; it was built white in both. Found by the independent tester; every check passed. Cure: list the colour writers and compare what they write with the sprites, cell by cell; that check fails on the old build.
 - [local: ink taken for the body in every picture] failed: burst, smoke and star are light with thin dark lines; with ink as the body they came out as their own negatives. Draw every kind beside the original on a light and on a dark floor before choosing which half gets the colour.
 - [local: the option in the figures' patterns] failed: `Ninja bright red` and `No figure outlines` changed the same bytes; the ninja now has his own sprite colours and the option changes two bytes.
@@ -157,6 +157,6 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 
 ## Look
 - Look moment 1: build 04666caa: same place, the grass above the brook at the start; the ninja walks in the same spot, dark white with a thin black edge, where the original has a green net on green; the beast at the right edge is bright pink, one colour over wall and floor.
-- Look moment 2: build 04666caa: as moment 1; the message bar is empty in both, panel and faces the same.
+- Look moment 2: build 04666caa: as moment 1; message bar empty in both, panel and faces the same.
 - Look moment 3: build 04666caa: as moment 1; no square and no piece left behind round the two figures.
 - Look moment 4: build 04666caa: as moment 1; the beast is cut at the frame of the window as in the original.
