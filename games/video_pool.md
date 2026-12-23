@@ -3,7 +3,7 @@
 Techniques: `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 is open again: build e26bb262 had passed it and then failed an independent emulator test (Design changes); the repaired build 913714c0 has passed that test in two emulators. Inputs: Video Pool (1985)(Oxford Computer Publishing)[aka Billardo].z80 sha256 9f0b74882d51, rec.rzx sha256 51520ed4555e (48,042 frames, all replayed). Start with: `python tools/runner.py -d FOLDER next`.
+Stage: B2 (verify, look) done, beta, build 913714c0; an earlier build, e26bb262, had passed it too and then failed an independent emulator test (Design changes), which 913714c0 has passed in two emulators. The whole-recording verify with stamp (B3) and a board are open. Inputs: Video Pool (1985)(Oxford Computer Publishing)[aka Billardo].z80 sha256 9f0b74882d51, rec.rzx sha256 51520ed4555e (48,042 frames, all replayed). Start with: `python tools/runner.py -d FOLDER next`.
 
 ## Snapshot and start (0b)
 48K; PC 0x0038 (interrupt handler, returns to 0xB91C); IM 1, DI in the handler, I = 0x3F; SP 0xCFF8; border 0.
@@ -74,13 +74,15 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Pace start: 5-9:0; 40-44:B; 700-760:M; 800-860:SPACE
 - Pace keys: M
 - Pace pass: 0x9155
-- Not covered: not reached in play, by the recording or by the independent emulator test: typing a name and the table of the best, two players (with it the table clear 0x94C5), small pockets, the game variations, the table editor. The trick-shot screens in 0xA702-0xC5FF ran in part only; they draw balls through the same 0x9548 (0xC281, 0xC2F1), so the hooks take them, but no replay proves them.
+- Not covered: not reached by the independent emulator test: typing a name and the table of the best (the recording has them, with no figure on show), two players (with it the table clear 0x94C5, which the recording does not reach either), small pockets, the game variations, the table editor. The trick-shot screens in 0xA702-0xC5FF ran in part only; they draw balls through the same 0x9548 (0xC281, 0xC2F1), so the hooks take them, but no replay proves them.
 - Design asks: see-through, outlines, colour differs, colour none
 - Look moment 1: (build 913714c0) the same table as the original, all balls in the same places: 1, 3, 5 dark blue, 2, 4 dark red, the cue ball dark white, each with a black line round it; the digits read green, as the table shows through; no ball left where one was
 - Look moment 2: (build 913714c0) the same places; the panel is the original's: ball 6 and the three spare balls blue; the cross on the left cushion green as there, a step from the original's
 - Look moment 3: (build 913714c0) as moment 2; the cross green on the upper cushion, clear on the black, as in the original
 - Look moment 4: (build 913714c0) as moment 2; the cross on the lower middle pocket green with a black edge, where the original's is black; cushions, gauge, scores and text the original's
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 1 of 7 figure(s), never read at any moment (first frame 1461 (build frame 1459) at (0, 128)); holes in 1 figure(s) the original never shows in the same place and pose (frame 1461 (build frame 1459): 1 open pixel(s) at (3, 128)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 861, (197, 98): look there); h not judged: the gaps of 1 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 1461 (build frame 1459) at (0, 128)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Design changes
 - Independent emulator test of e26bb262 (2026-12-24), two faults. The potted cue ball stayed in the pocket for 72 frames when no other ball rolled: the first half of a move left the sprites up for a second half that a potted ball never gets, and the next draw came with the next cue ball. The spare cue balls in the panel, dark white on dark white paper, were black rings only. The dark red cross was hard to see on the black cushion.
@@ -117,3 +119,4 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - 2026-12-23 stage B1 (hooks, engine, sites): see Patch plan.
 - 2026-12-23 stage B2, passed at the first counted check (build e26bb262).
 - 2026-12-24 stage B2 open again: an independent emulator test found the potted cue ball left in the pocket; repaired, see Design changes.
+- 2026-12-24 stage B2, the repaired build 913714c0 passed at its first counted check, after the independent emulator test.

@@ -128,7 +128,7 @@
  "mark": {
   "mark": "beta",
   "version": "1.0",
-  "date": "2026-12-23",
+  "date": "2026-12-24",
   "by": "stage B2",
   "evidence": {
    "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
@@ -141,24 +141,24 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "e26bb2625f25cf4e0cea2722ec69dc49",
-   "date": "2026-12-23",
+   "build": "913714c0eb85a552af9a8ecb1649bbb1",
+   "date": "2026-12-24",
    "na": {
     "taste-calls-as-options": "the original has no see-through effect (notes)"
    },
    "not_judged": {
     "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 1461 (build frame 1459): 1 open pixel(s) at (3, 128))",
-    "player-colour": "13 of 42 figures shown have it (dark white, the default), not confirmed as the player: look",
-    "outline-1px-4way": "look item c: the outline of 2 of 9 figure(s), never read at any moment (first frame 1461 (build frame 1459) at (125, 27))",
-    "figure-holes-see-through": "look item h: the gaps of 1 of 9 figure(s), never told from the scenery in the sprite's place and pose (first frame 1461 (build frame 1459) at (0, 128))"
+    "player-colour": "4 of 27 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 7 figure(s), never read at any moment (first frame 1461 (build frame 1459) at (0, 128))",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 1461 (build frame 1459) at (0, 128))"
    },
    "look_open": {
-    "c": "the outline of 2 of 9 figure(s), never read at any moment (first frame 1461 (build frame 1459) at (125, 27)); holes in 1 figure(s) the original never shows in t",
-    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 861, (183, 19): look there)",
-    "h": "the gaps of 1 of 9 figure(s), never told from the scenery in the sprite's place and pose (first frame 1461 (build frame 1459) at (0, 128))"
+    "c": "the outline of 1 of 7 figure(s), never read at any moment (first frame 1461 (build frame 1459) at (0, 128)); holes in 1 figure(s) the original never shows in th",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 861, (197, 98): look there)",
+    "h": "the gaps of 1 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 1461 (build frame 1459) at (0, 128))"
    },
-   "pace": 1.0012,
-   "b2": "2026-12-23"
+   "pace": 1.0,
+   "b2": "2026-12-24"
   },
   "history": [
    {
@@ -168,6 +168,18 @@
     "note": "not recorded",
     "mark": "beta",
     "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "913714c0eb85a552af9a8ecb1649bbb1",
+    "note": "rebuilt under the same version number",
+    "mark": "beta",
+    "earned": "2026-12-24",
     "by": "stage B2",
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
