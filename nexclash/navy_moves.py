@@ -1138,7 +1138,7 @@ def negative_patches(patch):
             ('a turned picture shown unturned', _find(patch, b'\x07\x07\x07\x07\xb0', b'\xaf\xaf\xaf\xaf\xb0')),
             ('every picture the wrong way round', turned),
             ('the game\'s cuts forgotten', _find(patch, b'\x3e\x01\x32' + le(s['V_CUT']), b'\x3e\x00\x32' + le(s['V_CUT']))),
-            ('28 MHz not given back', _find(patch, b'\x3a' + le(s['V_SPD']) + b'\xed\x92\x07', b'\x3e\x03\x00\xed\x92\x07'))]
+            ('28 MHz not given back', _find(patch, b'\x3a' + le(s['V_SPD']) + b'\x28\x01\xfb', b'\x3e\x03\x00\x28\x01\xfb'))]
 
 
 # ---------------------------------------------------------------------------------------------
