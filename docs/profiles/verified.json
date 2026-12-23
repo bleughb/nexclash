@@ -5007,6 +5007,32 @@
     }
    ]
   },
+  "85e97d9f6f675c0304311098866cede4": {
+   "game": "La Corona Encantada (48K)",
+   "doc": "la_corona_encantada.md",
+   "nex": {
+    "plain": "540032a301962bec2c2e06479cde357e",
+    "sprites": "d2d80102fe5fb8bee8742a48c911fc0c"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "la_corona_encantada",
+     "game": "La Corona Encantada (48K)",
+     "doc": "la_corona_encantada.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "540032a301962bec2c2e06479cde357e",
+      "sprites": "d2d80102fe5fb8bee8742a48c911fc0c"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "58d729d27af5f8600bec88525e901930": {
    "game": "La Espada Sagrada",
    "doc": "la_espada_sagrada.md",
