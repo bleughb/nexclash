@@ -92,9 +92,9 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - Event game over: three fades (0xD1D4), then the page; in the closing-walls room the page at once.
 - Event second game: from the title page.
 - Event pause: not found.
-- Event box: none; texts stand in the panel.
-- Event pick-up: the thing's cell is printed empty (0xC623), figures stay.
-- Event level end: none, one world.
+- Event box: none.
+- Event pick-up: its cell is printed empty (0xC623), figures stay.
+- Event level end: none.
 - Event ending: the balloon rises with him in it (0xC16E), the fade, then the page "WELL DONE YOU ESCAPED": figures none.
 - Reads its own picture: no pixels (no-trace trial of the eight prints over the whole recording: 5 frames differ, all in the scroller's own line store at 0x5BE1). Colours yes: with the colours put back too, 1,796 frames differ (ATTR at 0xC33C, 0xA854). So pixels go, colours stay.
 - Not understood: none. LD A,R: none runs.
@@ -114,9 +114,9 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 ## Results
 - Look moment 1: same room (palms, crate, the red rock on the right), the player dark white on the ledge at the rock, whole, against the wall the key pushes him to; score digits and hearts in the same colours; nothing left behind.
 - Look moment 2: same place, the figure the original's pixel for pixel; nothing left behind.
-- Look moment 3: the same, he stands still in both; the skull beside him is scenery.
+- Look moment 3: the same, he stands still in both.
 - Look moment 4: the same again; nothing left behind. The four moments show him standing only: steps, falls, creatures, raft and lift were looked at frame by frame on an emulator (next line).
-- Seen on an emulator, single frames beside the plain build from 14 recorded states: he walks and falls a pixel or two a frame where the original jumps and blinks out at each step; spider and beast whole while they glide; the dragon's five pieces in their wave; the tamed beast flat with nothing over it; raft and lift ride with him on them; he goes behind palms and rocks cell by cell.
+- Seen on an emulator, single frames beside the plain build from 14 recorded states: he walks and falls a pixel or two a frame where the original jumps and blinks out at each step; spider and beast whole while they glide; the dragon's five pieces in their wave; he goes behind palms and rocks cell by cell.
 - Independent emulator test of this build, passed: every frame of the recording beside the plain build on one emulator, 3,386 frames round the hand-overs on a second.
 - Whole recording (27,490 frames, one game to its end, 53 rooms, 4,357 passes), the build with its real hooks in step with the original on its port reads: registers, all memory and all colours equal at 75,900 places; the screen equal once a pass but for the cells the original prints a figure in, and those are empty in the build.
 - Sprites after each of 24,960 interrupts: never off the straight way, at the place within 7 frames, the pixels of the picture less the cells that hide him; at rest (3,175 pictures) exactly the original's pixels.
@@ -128,9 +128,11 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - Memory the build uses for itself in the game's: the start-up tail 0x5F2A-0x5F5E, below the stack; never read before it is written over the whole recording.
 - Unit cases, at all four speeds, in rooms of random colours: every picture of every figure over the whole room and its edges, the raft in all 26 columns, rides, plants and beast tamed, rooms cleared, fades: 187, the same again for the build with whole steps. 19 of 19 broken builds caught.
 
+- Known, to be repaired in the next version: at a change of room the man comes one frame after the room in 33 of 49 changes, in the original in 18 of 49; at leaving he goes one frame early in at most 5 of 45.
+
 ## Lessons
 - [local: a clash number that counts the drawing of rooms] failed: the survey called the clash clear (42.7 %); what lies under each printed cell showed that figures almost never touch scenery: the gain is smooth steps. Cost: an hour
-- [local: two compiled BASIC games, one library] worked: its last 5 KB named the printer at once
+- [local: two compiled BASIC games, one library] worked: its library named the printer
 
 - [local: this design took one creature of the recording for all of them] failed: it named a spider of two halves; logging font, picture and piece number at the print calls showed six creatures and a second font. Warning sign: two values of the font pointer at one call
 - [local: here a figure's end is another picture printed by other code] failed: a tamed plant's sprite stood over the picture that replaces it; a check that nothing is drawn under a figure at rest found it. Cost: one round. Warning sign: a plan with no line for what ends a creature
