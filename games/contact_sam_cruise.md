@@ -100,7 +100,7 @@ Stage: B2 (full checks). Inputs: Contact Sam Cruise (1986)(Microsphere).z80 sha2
 - Not understood: none in the drawing code; the names of some people.
 - Design asks: effects, outlines, colour none
 - Controls: Q, A, O, P and letters; Kempston by K on the menu page (0xEABC): kept.
-- Pace start: 200-205:N; 1300-1305:N; 2600-2809:P; 2810-3133:A; 3170-3179:K; 3200-3299:A
+- Pace start: 200-205:N; 1300-1305:N; 2600-2809:P; 2810-3121:A; 3170-3179:K; 3200-3299:A
 - Pace keys: O
 - Pace pass: 0xEA80
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
