@@ -8283,6 +8283,38 @@
     }
    ]
   },
+  "54335a1e131a4b2d4e7b391b8b9420a3": {
+   "game": "Thrust (48K)",
+   "doc": "thrust.md",
+   "nex": {
+    "plain": "23eaf62a1e211ffed84dd0ed1d811ca3",
+    "sprites": "3c1007b713bdfdfc50eb84d448ea5404",
+    "sprites_nooutline": "521fafb51fdc36e0ec043404ead61685",
+    "sprites_original": "8ff68e0bb2cdd63a4dd8e8343f1db25c",
+    "sprites_joystick": "6923d855b54e96d1e38c0c0e446d9a7e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "thrust",
+     "game": "Thrust (48K)",
+     "doc": "thrust.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "23eaf62a1e211ffed84dd0ed1d811ca3",
+      "sprites": "3c1007b713bdfdfc50eb84d448ea5404",
+      "sprites_nooutline": "521fafb51fdc36e0ec043404ead61685",
+      "sprites_original": "8ff68e0bb2cdd63a4dd8e8343f1db25c",
+      "sprites_joystick": "6923d855b54e96d1e38c0c0e446d9a7e"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "0252b9ae70c3612075065c446722fcc5": {
    "game": "Thunderbirds",
    "doc": "thunderbirds.md",
