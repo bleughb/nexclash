@@ -1279,14 +1279,75 @@ def items_on_ula(notes):
     return ''
 
 
+class CellLog:
+    """What one side of the look showed at every frame in play: its 768 attributes and the cells its sprites are in or next to
+    (boxes with one cell round them: a figure's colour block can be a cell larger than the figure)."""
+
+    def __init__(self):
+        self.rows, self.sprites = [], False                       # [(frame, attributes, cells near a sprite)]
+
+    def add(self, frame, attrs, boxes=()):
+        near = set()
+        for x, y, w, h in boxes:
+            near.update(cy * 32 + cx for cy in range(max(0, (y >> 3) - 1), min(23, (y + h - 1 >> 3) + 1) + 1)
+                        for cx in range(max(0, (x >> 3) - 1), min(31, (x + w - 1 >> 3) + 1) + 1))
+        self.rows.append((frame, bytes(attrs), near))
+        self.sprites = self.sprites or bool(near)
+
+    def stay(self, frame):
+        """The rows up to `frame` with the room that is there then, without a break."""
+        rows = [r for r in self.rows if r[0] <= frame]
+        k = len(rows)
+        while k and rows:
+            _, at, near = rows[k - 1]
+            keep = [i for i in range(768) if i not in near and i not in rows[-1][2]]
+            if keep and sum(at[i] == rows[-1][1][i] for i in keep) < ROOM_MATCH * len(keep):
+                break
+            k -= 1
+        return rows[k:]
+
+
+def left_cells(s, cells):
+    """Of `cells` (no sprite there, build and original differ): (those whose colour the BUILD changed since a sprite came, those of them
+    where the original still shows what the build had before: one is enough, those that cannot be told). The original's colour alone
+    proves nothing: it may paint the cells its figures cross and leave them so (underground's red trail). From the build's own frames
+    (s['cells_log']): its colour just before the first sprite came near, in this stay in the room; none before one was there: the
+    build changed it when the original never did."""
+    log, base = s.get('cells_log'), s.get('before_log')
+    left, sure, open_ = [], [], []
+    rows = log.stay(s['after_frame'] if s.get('after_frame') is not None else s['frame']) if log else []
+    if not rows:
+        return left, sure, list(cells)
+    since = s['frame'] - (rows[-1][0] - rows[0][0])
+    theirs = [r[1] for r in base.rows if since <= r[0] <= s['frame']] if base else []
+    for c in cells:
+        now, orig = s['after_scr'][6144 + c], s['before_scr'][6144 + c]
+        i = next((i for i, r in enumerate(rows) if c in r[2]), None)
+        if i is None:                                              # no sprite came near in this stay
+            if rows[0][1][c] != now:
+                (open_ if log.sprites else left).append(c)
+        elif i == 0:
+            (left if theirs and all(t[c] == orig for t in theirs) else open_).append(c)
+        else:
+            was = {rows[i - 1][1][c], rows[max(0, i - 4)][1][c]}   # and a little earlier: a colour that ran ahead of its sprite
+            if now not in was:
+                left.append(c)
+                if was == {orig}:
+                    sure.append(c)
+            elif len(was) > 1:
+                open_.append(c)
+    return left, sure, open_
+
+
 def attribute_squares(shots):
     """The owner's item rule (2026-12-22): an item carries its colour inside its own shape and outline, never in attribute
     squares. A cell under a sprite at one moment whose build attribute differs from the cell's own, figure-free attribute (the
     same cell at another moment of the same room with no sprite over it, where the build and the original agree) shows the
-    figure's colour block; a cell with no sprite over it where the build differs from the original, and a sprite was there at
-    another moment of the room, holds a square left behind. The scenery round the figure must be the same at both moments
-    (_stayed): in a game that scrolls, the cell held another piece of it. -> [fault text]."""
-    out = []
+    figure's colour block; a cell with no sprite over it where the build differs from the original, a sprite was there at
+    another moment of the room, and the build's own colour changed since one came (left_cells), holds a square left behind. The scenery round the figure must be the same at both moments
+    (_stayed): in a game that scrolls, the cell held another piece of it. -> [fault text]; .open: [cells whose change could not be told]."""
+    out = _Found()
+    out.open = []
     cells = [figure_cells(s.get('layer') or {}) for s in shots]
     ok = [s.get('after_scr') is not None and s.get('before_scr') is not None for s in shots]
     for k, s in enumerate(shots):
@@ -1307,8 +1368,11 @@ def attribute_squares(shots):
             for c in stayed(cells[j] - cells[k]):
                 if s['after_scr'][6144 + c] != s['before_scr'][6144 + c] and c not in behind:
                     behind.append(c)
+        behind, sure, open_ = left_cells(s, behind)
+        if len(open_) >= SQUARE_MIN and not behind:
+            out.open.append('%d in frame %d%s (first cell %d, %d)' % (len(open_), s['frame'], _at(s), open_[0] % 32, open_[0] // 32))
         for what, cs in (('shows its colour as attribute squares', shown), ('left attribute squares behind', behind)):
-            if len(cs) >= SQUARE_MIN:
+            if len(cs) >= SQUARE_MIN or cs is behind and sure:
                 out.append('frame %d%s: a figure %s in %d cell(s) (first cell %d, %d): an item carries its colour inside its '
                            'own shape and outline (`- %s: kept: <reason and evidence>` for one that cannot be converted)'
                            % (s['frame'], _at(s), what, len(cs), cs[0] % 32, cs[0] // 32, ATTR_SQUARES))
@@ -1699,6 +1763,10 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
     if not shots:
         items['a'].append('no moment was captured')
         return items, ['BULK LOOK: no moment was captured']
+    from nexclash import pacerun
+    rom = pacerun.rom_writes_text(next((s['rom_writes'] for s in shots if s.get('rom_writes')), None))
+    if rom:                                                    # not a thing to look at: the build's model of the machine saw it on this run
+        items['a'].append(rom)
     lost = [s for s in shots if s.get('after_scr') is None and 'after_frame' in s]
     for s in lost:
         items['a'].append('frame %d: the sprite build never reached the original\'s game progress there (%s passes of the `Pace pass`) '
@@ -1897,7 +1965,10 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
                     items.add(k, t)
         items.na = ('h',) if see_through else ()
     if not squares_kept and not no_sprites:
-        items['g'] += attribute_squares(cmp_)[:3]
+        squares = attribute_squares(cmp_)
+        items['g'] += squares[:3]
+        if squares.open:
+            items.add('g', 'whether the build or the original changed the colour of cells a figure has left: %s' % '; '.join(squares.open[:2]))
         ula = items_on_ula(notes_text)
         if ula:
             items.add('g', 'items the notes keep on the ULA ("%s"), where they have the game\'s attribute squares: convert them, or '
@@ -2390,6 +2461,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     frames += after                              # the run: the start schedule, then the play frames the moments share
     controls = CONTROLS if controls is None else controls
     from nexclash import figlog
+    rom_writes = [{}]                            # the sprite build's hook writes that a ROM swallowed, over the whole run
     figs = figlog.FigureLog(split_outline)       # item f: the colours the build shows each figure in, over the whole run
     run_colours = set()                          # item f: every colour the original's screen shows in play, over the whole run
     play_from = after                            # (`after` is the sprite build's shots below)
@@ -2397,6 +2469,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     def side(nex, want, shift=0, ref=None, horizon=None):
         if nex:
             sim, st, tap = booted(nex, snap.pc)
+            if want is not None:
+                rom_writes[0] = st.get('rom_writes') or {}
         else:
             sim, st, tap = pacerun.original_sim(snapshot, allow128=True)[0], None, SpriteTap(None, None)   # 128K: its paging
         shots, near = [], []                         # near: the best frame so far in the window after the pass count is met
@@ -2405,11 +2479,15 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
 
         last = [None]
         att = {}                                     # the before side: its attributes around each moment (blink_cells)
+        log = CellLog()                              # item g: whose colour changed where a figure has been
         own = want is None and horizon is None
 
         def take(f, counts):
             if own and any(abs(f - m) <= BLINK for m in marks):
                 att[f] = bytes(bank128.shown_screen(sim, st)[6144:6912])
+            if horizon is None and f >= play_from:
+                log.add(f, bank128.shown_screen(sim, st)[6144:6912],
+                        [(x, y, 16 << tap.scale(tap.attr[n])[0], 16 << tap.scale(tap.attr[n])[1]) for n, x, y, _, _ in tap.shown()])
             if want is None and not shift and f >= play_from:  # the before side's own run: its colours at every frame in play
                 scr = bank128.shown_screen(sim, st)
                 if scr != last[0]:
@@ -2464,8 +2542,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         if near and len(shots) < len(marks):         # the run ended inside a window: its best frame
             _, f, scr, layer, n = near.pop()
             shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n, 'the run ended inside the window'))
-        if own:
-            shots = [x + (blink_cells(att, x[0]),) for x in shots]
+        shots = [x + (blink_cells(att, x[0]) if own else (), log) for x in shots]
         return shots
     before = side(plain, None)
     after = side(sprites, [s[4] for s in before], ref=before)
@@ -2496,7 +2573,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         shot = {'frame': b[0], 'before_scr': b[1], 'before_pic': b[3], 'passes': b[4] if at is not None else None,
                 'after_frame': a[0] if a else None, 'after_scr': a[1] if a else None, 'after_pic': a[3] if a else None,
                 'layer': a[2] if a else {}, 'control_phase': p, 'run_colours': sorted(run_colours),
-                'figures': figs, 'align': a[5] if a else None, 'blink': sorted(b[6]) if len(b) > 6 else []}
+                'figures': figs, 'align': a[5] if a else None, 'blink': sorted(b[6]), 'cells_log': a[7] if a else None, 'before_log': b[7], 'rom_writes': rom_writes[0]}
         shot['comparable'] = comparable(shot)
         out.append(shot)
     return out
@@ -4060,15 +4137,48 @@ def selfcheck():
     see_ = judge_items([shot], 1.0, a, see_through=True, notes_text='- See-through: yes: the original XORs it\n')[0]
     want('h n/a' in checklist_text(see_, True) and 'h' not in see_.not_judged() and see_.player and 'e, f, g)' in agent_look_line('2026-01-02', see_, 1, 'pace 1.00')
          and 'h not applicable' in agent_look_line('2026-01-02', see_, 1, 'pace 1.00'), 'a see-through game: %r' % checklist_text(see_, True))
+    # a hook's write that the ROM swallows, seen over the sprite build's run
+    rw_ = [judge_items([dict(shot, rom_writes=w_)], 1.0, a)[0]['a'] for w_ in ({(0x2802, 0x2810): (0x5A, 0)}, {})]
+    want(len(rw_[0]) == 1 and 'writes into ROM' in rw_[0][0] and rw_[1] == [], 'a hook\'s write into ROM: %r' % rw_)
     # attribute squares: the original paints the cells under its figure (yellow paper); the build keeps them or not
     paint = lambda scr, lay: bytes(scr[:6144]) + bytes(0x30 if i in figure_cells(lay) else scr[6144 + i] for i in range(768))
     far = move(good, 100)
     o1, o2 = paint(blank, good), paint(blank, far)
     clean = [dict(m1, before_scr=o1, after_scr=blank), {'frame': 200, 'layer': far, 'before_scr': o2, 'after_scr': blank}]
     kept = [dict(m1, before_scr=o1, after_scr=o1), {'frame': 200, 'layer': far, 'before_scr': o2, 'after_scr': paint(o2, good)}]
+    klog_ = CellLog()
+    for f_, scr_, lay_ in ((90, blank, None), (100, o1, good), (200, kept[1]['after_scr'], far)):
+        klog_.add(f_, scr_[6144:6912], [(min(lay_)[0], min(p_[1] for p_ in lay_), 16, 16)] if lay_ else ())
+    kept[1]['cells_log'] = klog_
     sq = attribute_squares(kept)
     want(attribute_squares(clean) == [] and any('as attribute squares' in x for x in sq) and any('behind' in x for x in sq),
          'attribute squares: clean %r, kept %r' % (attribute_squares(clean), sq))
+    # whose square it is: the build's own frames tell (underground). The original's trail alone passes; one cell the build leaves fails, beside
+    # a trail elsewhere too; with no frames, or a sprite there from the start in a cell both changed, it is not judged
+    under_ = sorted(figure_cells(good) - figure_cells(far))
+    def squares_(build, orig, first=blank, frames_=True, orig_first=blank):
+        """build / orig: {cell: colour} each side shows at frame 200, the figure gone from `good` to `far`; first: the build before it came."""
+        dye = lambda scr, d: bytes(scr[:6144]) + bytes(d.get(i, scr[6144 + i]) for i in range(768))
+        a_, b_, box_ = dye(blank, build), dye(blank, orig), lambda l_: (min(l_)[0], min(p_[1] for p_ in l_), 16, 16)
+        logs_ = CellLog(), CellLog()
+        for f_, scr_, lay_ in ((90, first, None), (100, blank, good), (200, a_, far)):
+            if scr_ is not None:
+                logs_[0].add(f_, scr_[6144:6912], [box_(lay_)] if lay_ else ())
+        for f_, scr_ in ((90, orig_first), (100, orig_first), (200, b_)):
+            logs_[1].add(f_, scr_[6144:6912])
+        more_ = dict(cells_log=logs_[0], before_log=logs_[1]) if frames_ else {}
+        got_ = attribute_squares([dict(m1, before_scr=blank, after_scr=blank, **more_), {'frame': 200, 'layer': far, 'before_scr': b_, 'after_scr': a_, **more_}])
+        return len(got_), len(got_.open), re.findall(r'in (\d+) cell', str(got_))
+    trail_, one_ = {c_: 0x42 for c_ in under_[1:]}, {under_[0]: 0x42}
+    want([squares_({}, trail_), squares_(one_, trail_), squares_(one_, {}), squares_({}, trail_, frames_=False), squares_({}, trail_, first=None),
+          squares_(one_ | trail_, {}, first=None, orig_first=blank)] == [(0, 0, []), (1, 0, ['1']), (1, 0, ['1']), (0, 1, []), (0, 1, []), (1, 0, [str(len(under_))])],
+         'item g, whose square it is: the original\'s trail %r, one of the build beside it %r, one alone %r, no frames %r, there from the start %r, only the build changed %r'
+         % (squares_({}, trail_), squares_(one_, trail_), squares_(one_, {}), squares_({}, trail_, frames_=False), squares_({}, trail_, first=None),
+            squares_(one_ | trail_, {}, first=None)))
+    bare_ = {'frame': 200, 'layer': far, 'before_scr': bytes(blank[:6144]) + bytes(trail_.get(i, blank[6144 + i]) for i in range(768)), 'after_scr': blank}
+    bare_ = judge_items([dict(m, before_pic=looksbs.ula_picture(m['before_scr']), after_pic=looksbs.draw_layer(looksbs.ula_picture(blank), m['layer']), comparable=True)
+                         for m in (dict(m1, before_scr=blank, after_scr=blank), bare_)], 1.0, a)[0]
+    want(not bare_['g'] and 'the build or the original changed' in bare_.not_judged().get('g', ''), 'item g with no frames to tell by, not said: %r' % bare_.unsure.get('g'))
     # the same screens with the scenery scrolled on between the two moments: a yellow wall stands in the cells the figure left, no square
     wall = lambda scr, xs: bytes(scr[:6144]) + bytes(0x30 if i % 32 in xs and i < 384 else scr[6144 + i] for i in range(768))
     cols = sorted({i % 32 for i in figure_cells(good)})
