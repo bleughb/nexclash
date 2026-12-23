@@ -25,7 +25,7 @@
    "game": "games/pogo.md",
    "text": "Hook a screen clear where its pixels go, not at its first instruction: this one ran seven frames through the ROM's addresses first, and the figures vanished early beside a picture that still stood. Check that no sprite goes while its figure's pixels are lit.",
    "quote": "seven frames before the loop reached the screen",
-   "shown_on": "emulator"
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

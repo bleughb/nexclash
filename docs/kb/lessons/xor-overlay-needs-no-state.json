@@ -29,7 +29,7 @@
   },
   {
    "game": "games/pogo.md",
-   "text": "Pogo draws its moves as XOR delta images (old pose XOR new pose in one graphic), so a list keyed by graphic never sees a figure erased; each figure's own XOR layer, the sprite built from what is left, follows it exactly (157306 draws).",
+   "text": "Moves are XOR delta images, so each figure keeps its own XOR layer (157306 draws exact). A move that is two calls (off, on): keep the old sprites up until the second, or figures blink and tear; with see-through bodies run the first call's rows last in its window, the second's at once.",
    "quote": "follow XOR delta moves exactly, where a toggle list keyed by graphic never sees a figure taken off",
    "shown_on": "simulator"
   },
@@ -37,12 +37,6 @@
    "game": "games/brian_bloodaxe.md",
    "text": "A list of lit keys (column, line, graphic, mirrored) held over 146,092 frames. A census of every plot first showed no graphic ever changes, so the build makes all patterns: no cache. Records with ink 0 on coloured paper are drawn inside out: the figure is the clear bits.",
    "shown_on": "simulator"
-  },
-  {
-   "game": "games/pogo.md",
-   "text": "A move is two plotter calls (old pose off, new pose on). Hiding the sprites at the first call made figures blink or show torn; keep the old sprites up until the second call. Where the body stays on the ULA, run the first call's rows at the end of its pace window and the second's at once.",
-   "quote": "the sprites of the old pose stay up until the second draw",
-   "shown_on": "emulator"
   }
  ],
  "level": "observed",

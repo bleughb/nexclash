@@ -16,7 +16,7 @@
   },
   {
    "game": "games/pogo.md",
-   "text": "The effect costs one byte: the XOR pixels and cell colours stay on the ULA in every build, so the sprites hold the outline only and the original's figure shows inside it, lighter on the pillars' BRIGHT face. The owner made it this game's default. Then hide the outline of a figure behind another while their boxes meet: it cuts through the front one's body, which is no sprite.",
+   "text": "The owner made the effect this game's default: XOR pixels and cell colours stay on the ULA, the sprites hold the outline only (one option byte away from solid figures). Hide the outline of a figure behind another while their boxes meet: it cuts through the front one's body, which is no sprite.",
    "quote": "with outlines alone, the outline of a figure behind cuts through the body of the one in front",
    "shown_on": "simulator"
   }
