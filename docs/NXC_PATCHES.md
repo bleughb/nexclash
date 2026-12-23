@@ -36,6 +36,9 @@ repo's spec/NXC-FORMAT.md; its README covers `nxc.py` commands.
   and buffers in banks used only at run time (a 1MB Next has 0-47); no byte Enhanced writes, so both combine. Alt
   ROM bytes past a build's own hook range go into Sinclair's ROM copy (bank 47 page 95): the stub copies the hook
   page only up to the build's register block (games/green_beret.md "Painted scenery").
+- `Clean scenery` (card patch.clean-scenery) is the colours line, not a toggle: a colour set may bring a bank of its own, a
+  toggle may not. The default build lists nothing for it. That line holds one choice: a game with Enhanced colours offers a
+  third set with both. Declare it with `cleanscenery.outputs(BUILD.nex)` in NAME_outputs.json, and each toggle's build with it on.
 - Only two looks, painted or original (no plain sprites): a colour line starts [OFF] on every menu and rules
   never touch the main line, so the base is the build with every hook site back to the game's bytes and the
   one colour set (`--colours "Painted=BUILD.nex"`) puts the jumps back (RoboCop 1.0: Enhanced colours off =
