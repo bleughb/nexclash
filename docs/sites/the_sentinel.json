@@ -9,14 +9,14 @@
    "addr": "0x9DA5",
    "bytes": "216e654e1e",
    "mask": "ffffffffff",
-   "note": "the view renderer (painter, projection and span fills; (0x6555) = 0 onto the screen, 25 into the pan buffer): LD HL,0x656E / LD C,(HL) / LD E,n (the operand at 0x9DAA is self-modified). Patched: LD HL,0x656E -> JP e_view (the renderer run at 28 MHz from 0x9DA8 after the hook's own LD HL,0x656E; no hold)"
+   "note": "the view renderer (painter, projection and span fills; (0x6555) = 0 onto the screen, 25 into the pan buffer): LD HL,0x656E / LD C,(HL) / LD E,n (the operand at 0x9DAA is self-modified). Patched: LD HL,0x656E -> JP e_view (the renderer run at 28 MHz from 0x9DA8 after the hook's own LD HL,0x656E; the time it saves is waited out at local.main.entry)"
   },
   {
    "name": "local.pan.step.call",
    "addr": "0xB30B",
    "bytes": "cdc6b30600",
    "mask": "ffffffffff",
-   "note": "the pan loop's one call of the pan step (CALL 0xB3C6 / LD B,0). Patched: CALL 0xB3C6 -> CALL e_step (the click 0x8D03 at the caller's speed, then the step body 0xB3C9 at 28 MHz, held to the original step time by its mode)"
+   "note": "the pan loop's one call of the pan step (CALL 0xB3C6 / LD B,0). Patched: CALL 0xB3C6 -> CALL e_step (the click 0x8D03 at the caller's speed, then the step body 0xB3C9 at 28 MHz, started below the view, held to the original step time by its mode)"
   },
   {
    "name": "local.pan.step",
@@ -31,6 +31,20 @@
    "bytes": "3a51c1a7f2f5b2",
    "mask": "ffffffffffffff",
    "note": "the pan loop: waits for the ISR flag (0xC151) each step, calls the step, ticks the game clock 0x83B1 once a step (0xB31B) while (0x60C1) is not zero. Not patched"
+  },
+  {
+   "name": "local.main.entry",
+   "addr": "0x8309",
+   "bytes": "3e0032e460",
+   "mask": "ffffffffff",
+   "note": "the main loop's start (called from 0xB2BC after a turn or a new view, jumped to from 0x83AE after an object is made, absorbed or refused): LD A,0 / LD (0x60E4),A (keys are taken from here on). Patched: LD A,0 / the LD's opcode -> JP e_main (the time the views saved is waited out, then both instructions)"
+  },
+  {
+   "name": "local.colour.fill",
+   "addr": "0xB957",
+   "bytes": "3256b9fe87",
+   "mask": "ffffffffff",
+   "note": "the colour cells of the whole view filled for the scheme in A (2 blue on blue: a new full view is hidden while it is drawn; 0x83 the landscape's colours: it is shown; 5, 0x46, 0x87 titles): LD (0xB956),A / CP 0x87. Patched: LD (0xB956),A -> JP e_fill (the fill starts below the picture)"
   },
   {
    "name": "local.irq.install",
@@ -117,6 +131,24 @@
    "kind": "value",
    "value": "0xFFF4",
    "note": "the JP the IM 2 vector reaches (I = 0xFE: the vector 0xFFFF holds a JR to here); local.irq.install writes its operand"
+  },
+  {
+   "name": "local.main.state",
+   "kind": "value",
+   "value": "0x60E4",
+   "note": "0: the interrupt routine takes keys for the main loop; 0x80: a command was taken, only the held key is watched"
+  },
+  {
+   "name": "local.title.view",
+   "kind": "value",
+   "value": "0x84C8",
+   "note": "the return address of the renderer's call for the title and code-entry landscapes (0x84C5), not play: nothing is waited out"
+  },
+  {
+   "name": "local.colour.scheme",
+   "kind": "value",
+   "value": "0xB956",
+   "note": "the scheme of the last fill; the interrupt routine reads it"
   }
  ]
 }

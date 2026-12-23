@@ -1,32 +1,51 @@
-; The Sentinel (Firebird, 1987, 48K) - the smoothness route: the view renderer at 28 MHz, the pan steps held to their
-; original time, the interrupt routine at the game's own speed. Nothing is drawn by the hooks: every pixel is the
-; game's own. Facts: games/the_sentinel.md; sites: docs/sites/the_sentinel.json.
+; The Sentinel (Firebird, 1987, 48K) - the smoothness route: the view renderer at 28 MHz, the time it saves waited out
+; before the player's next go, the pan steps held to their original time and drawn clear of the beam, the interrupt
+; routine at the game's own speed. Nothing is drawn by the hooks: every pixel is the game's own. Facts:
+; games/the_sentinel.md; sites: docs/sites/the_sentinel.json.
 ;
-; Three hooks, code and state in RAM page 24 at slot 1 (0x2000-0x3FFF: a copy of the 48K ROM's upper half, the hooks in
+; Five hooks, code and state in RAM page 24 at slot 1 (0x2000-0x3FFF: a copy of the 48K ROM's upper half, the hooks in
 ; its 0xFF span from 0x386E, the state at its end; the game never writes there):
 ; - e_view (local.view.entry: LD HL,0x656E -> JP e_view): the renderer (painter, projection, span fills; onto the
-;   screen or into the pan buffer) runs from its second instruction at 28 MHz and returns to the hook, which puts the
-;   caller's speed back. No hold: a view appears sooner, drawn the same way, back to front.
+;   screen or into the pan buffer) runs from its second instruction at 28 MHz and returns to the hook. The hook measures
+;   the time it took, works out the original's (V_CAL: this machine's own ratio, measured once) and keeps the
+;   difference in V_DEBT. Title landscapes (called from 0x84C5) owe nothing.
+; - e_main (local.main.entry: LD A,0 / LD (0x60E4),A -> JP e_main): the main loop's start, the first point after a turn
+;   or a new view where the game takes keys: waits V_DEBT out, the game clock running as it did in the drawing. So a
+;   view appears sooner, and a turn, a look up or down, an object made or a robot changed takes the original's time.
+;   The option byte v_quick (NXC option "Quick turning", off) owes nothing: no wait.
 ; - e_step (local.pan.step.call: CALL 0xB3C6 -> CALL e_step): the click 0x8D03 at the caller's speed, then the step
-;   body (0xB3C9) at 28 MHz inside a pace window (hlib_pace) held to the original body's time for the step's mode
-;   (the pan loop ticks the game clock once a step: lesson.game-clock-ticked-by-draw-loop). The option byte v_fast
-;   (NXC option "Fast turns", off) skips the hold. A step that ends with (local.pan.steps) negative returned at once in
-;   the original (RET M) and is not held.
+;   body (0xB3C9) at 28 MHz, started while the beam is below the view (no step is shown half moved), held to the
+;   original body's time for the step's mode (the pan loop ticks the game clock once a step:
+;   lesson.game-clock-ticked-by-draw-loop). The option byte v_fast (NXC option "Fast slide", off) skips the hold. A step
+;   that ends with (local.pan.steps) negative returned at once in the original (RET M) and is not held.
+; - e_fill (local.colour.fill: LD (0xB956),A -> JP e_fill): the game hides a new full view under one colour while it is
+;   drawn and shows it by filling the colour cells: the fill starts when the beam is below the picture, so no frame shows
+;   half of each. The wait is taken off V_DEBT.
 ; - isr_w (the operand of local.irq.install: the JP at 0xFFF4 that the IM 2 vector reaches): the game's interrupt
 ;   routine runs at the game's speed (the one a 28 MHz hook latched, else the speed in force): its keys, game clock and
-;   beeper sound keep their timing; its time is left out of the pace window (hold / resume). It ends selecting
-;   NextREG 7 (lesson.nextreg-select-shared-state: an interrupted HLIB speed read reads register 7 again).
+;   beeper sound keep their timing; its time is left out of the hooks' clock (V_ACC, V_SEG). It ends
+;   selecting NextREG 7 (lesson.nextreg-select-shared-state).
+; The time keeping is the hooks' own (after hlib_pace): a view lasts up to 340 frames, the library's window 13.
 ; R (patch.preserve-r: the dissolve 0xB9F3 and the random routines read it) is put back at every return to game code:
 ; each hook reads R at its entry and after each game routine it calls, and sets it before each call and before its
 ; return so that the game code sees the original's count.
 
         DEVICE ZXSPECTRUMNEXT
 
-HLIB_V_PACE  EQU 0x3CC0         ; not-address: 26 bytes of pace state at the end of the hook page's span (zero at start)
-HLIB_PACE_NL EQU 312            ; not-address: video lines a frame, 48K timing
+NLINES  EQU 312                 ; not-address: video lines a frame, 48K timing
+V_ACC   EQU 0x3CC0              ; not-address: the main-line clock: lines up to the last interrupt, its routine's left out
+V_SEG   EQU 0x3CC2              ; not-address: the line at the last interrupt's end
+V_FR    EQU 0x3CC4              ; not-address: interrupts counted (8 bits)
+V_LAST  EQU 0x3CC5              ; not-address: the clock at the last reading
+V_CNT   EQU 0x3CC8              ; not-address: lines still to wait (24 bits, negative = past)
+V_DEBT  EQU 0x3CCB              ; not-address: lines the views since the last main-loop start still owe (24 bits, signed)
+V_CAL   EQU 0x3CCE              ; not-address: lines CAL_L lines of the original take at 28 MHz here (0 = not measured)
+V_PL    EQU 0x3CD0              ; not-address: polls left (an emulator with no line counter never hangs)
+V_LIM   EQU 0x3CD2              ; not-address: the last line a step may start at (255 = any below the view)
+CAL_L   EQU 2048                ; not-address: calib's time in the original, lines
+OVH     EQU 6                   ; not-address: lines of a view hook's own time outside the measured span
 V_R     EQU 0x3CE0              ; not-address: R read by the main-line hooks
 V_HS    EQU 0x3CE1              ; not-address: the caller's speed a 28 MHz hook latched; 0xFF when none runs
-V_MODE  EQU 0x3CE2              ; not-address: the mode of the step in work
 V_IR    EQU 0x3CE3              ; not-address: R read by the interrupt wrapper
 
         ORG 0x386E
@@ -38,14 +57,14 @@ e_view: push af
         ld a,r
         ld (V_R),a
         push bc
-        ld bc,HW_PORT_NEXT_REG_SELECT
-        ld a,HW_NR_TURBO
-        out (c),a
-        inc b
-        in a,(c)
-        and 3
-        ld (V_HS),a
-        nextreg HW_NR_TURBO,3
+        push de
+        call fast
+        ld hl,(V_CAL)
+        ld a,h
+        or l
+        call z,calib
+        call open
+        pop de
         ld a,(V_R)
         ld b,a
 neg_rv: sub 7                   ; not-address: R fix-up, 4 read + 4 to the renderer - 1
@@ -60,24 +79,74 @@ neg_rv: sub 7                   ; not-address: R fix-up, 4 read + 4 to the rende
         push af
         ld a,r
         ld (V_R),a
+        push bc
+        push de
+        push hl
+        call now
+        ld de,(V_LAST)
+        or a
+        sbc hl,de
+        ex de,hl                ; DE = the lines the view took here
+        push de
+        ld bc,(V_CAL)
+        ld hl,0
+        ld a,27                 ; not-address: 16 bits of DE + log2 CAL_L
+ev_d:   sla e                   ; V_CNT = DE x CAL_L / V_CAL: the original's lines
+        rl d
+        adc hl,hl
+        sbc hl,bc
+        jr nc,ev_s
+        add hl,bc
+ev_s:   ccf
+        push hl
+        ld hl,V_CNT
+        rl (hl)
+        inc hl
+        rl (hl)
+        inc hl
+        rl (hl)
+        pop hl
+        dec a
+        jr nz,ev_d
+        call scale
+        pop de
+        ld hl,OVH
+        add hl,de
+        ex de,hl
+        ld hl,9                 ; not-address: the caller's return address, high byte
+        add hl,sp
+        ld a,(hl)
+        cp SITE_LOCAL_TITLE_VIEW >> 8
+        jr z,ev_0
+        ld a,(v_quick)
+        or a
+        jr nz,ev_0
+        ld hl,(V_CNT)
+        sbc hl,de               ; less what it took
+        ex de,hl
+        ld a,(V_CNT + 2)
+        sbc a,0
+        jr c,ev_x
+        ld hl,(V_DEBT)
+        add hl,de
+        ld (V_DEBT),hl
+        ld hl,V_DEBT + 2
+        adc a,(hl)
+        ld (hl),a
+        jr ev_x
+ev_0:   xor a
+        ld h,a
+        ld l,a
+        ld (V_DEBT),hl
+        ld (V_DEBT + 2),a
+ev_x:   pop hl
+        pop de
         ld a,(V_HS)
 neg_vsp:
         nextreg HW_NR_TURBO,a
-        ld a,0xFF
-        ld (V_HS),a
-        push bc
-        ld a,(V_R)
-        ld b,a
-        sub 6                   ; not-address: R fix-up, 3 read + 3 to the caller
-        xor b
-        and 0x7F
-        xor b
-        ld r,a
-        pop bc
-        pop af
-        ret
+        jp hk_x
 
-; ---- local.pan.step.call: CALL e_step. The click at the caller's speed, the body at 28 MHz in a pace window.
+; ---- local.pan.step.call: CALL e_step. The click at the caller's speed, the body at 28 MHz, the rest waited out.
 ; R: read at Q + 4 (Q before the CALL's fetch); the click starts at Q + 2 as in the original (3 M1s from the LD R,A:
 ; POP BC, POP AF, CALL); the body at its R + 0 (3 M1s: POP BC, POP AF, CALL, after the read at + 3); the caller at its
 ; R + 0 (3 M1s: POP BC, POP AF, RET).
@@ -85,7 +154,6 @@ e_step: push af
         ld a,r
         ld (V_R),a
         push bc
-        ld a,(V_R)
         ld b,a
         sub 5                   ; not-address: R fix-up, 4 read + 3 to the click - 2
         xor b
@@ -101,17 +169,51 @@ e_step: push af
         push bc
         push de
         push hl
+        call open
+        call fast
+        ld hl,0
+        ld a,(SITE_LOCAL_PAN_STEPS)
+        dec a
+        jp m,es_t0              ; the last step: the original returned at once
+        ld c,a
         ld a,(SITE_LOCAL_PAN_MODE)
-        ld (V_MODE),a
-        call hlib_pace_open
-        ld bc,HW_PORT_NEXT_REG_SELECT
-        ld a,HW_NR_TURBO
-        out (c),a
-        inc b
-        in a,(c)
-        and 3
-        ld (V_HS),a
-        nextreg HW_NR_TURBO,3
+        cp 4
+        jr nc,es_t0             ; no pan mode: the original's short path
+        ld b,255                ; not-address: any line below the view
+        cp 2
+        jr c,es_n
+        ld e,a
+        ld a,c
+        cp 7                    ; not-address: up / down at 7 steps left compose new rows (0xB599, longer)
+        ld a,e
+        jr nz,es_n
+        add a,2                 ; the long up / down targets
+        ld b,215                ; not-address: a long body must start early to be done when the beam comes
+es_n:   add a,a
+        ld e,a
+        ld d,0
+        ld hl,es_t
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        push de
+        ld a,b
+        ld (V_LIM),a
+        ld a,(V_HS)
+        cp 2                    ; a caller at 14 or 28 MHz has no time for the beam
+neg_beam:
+        call c,beam
+        pop hl
+es_t0:  ld a,(v_fast)
+        or a
+        jr z,es_h
+        ld hl,0                 ; "Fast slide": no hold
+es_h:   ld (V_CNT),hl
+        xor a
+        ld (V_CNT + 2),a
+        call scale
+        call tick               ; the beam wait counts
         pop hl
         pop de
         ld a,(V_R)
@@ -132,44 +234,16 @@ e_step: push af
         push hl
         ld a,(V_HS)
         nextreg HW_NR_TURBO,a   ; the wait runs at the caller's speed (the ISR at its own clock meanwhile)
-        ld a,(v_fast)
-        or a
-        jr nz,es_nw             ; "Fast turns": no hold
-        ld a,(SITE_LOCAL_PAN_STEPS)
-        or a
-        jp m,es_nw              ; the last step: the original returned at once
-        ld a,(V_MODE)
-        cp 4
-        jr nc,es_nw             ; no pan mode: the original's short path
-        cp 2
-        jr c,es_n
-        ld a,(SITE_LOCAL_PAN_STEPS)
-        cp 7                    ; not-address: up / down at 7 steps left compose new rows (0xB599, longer)
-        ld a,(V_MODE)
-        jr nz,es_n
-        add a,2                 ; the long up / down targets
-es_n:   add a,a
-        ld l,a
-        ld h,0
-        ld de,es_t
-        add hl,de
-        ld a,(hl)
-        inc hl
-        ld h,(hl)
-        ld l,a
-        ld a,(V_HS)
 neg_hold:
-        call hlib_pace_wait
-        jr es_x
-es_nw:  xor a
-        ld (HLIB_V_PACE + 10),a ; the window closed with no wait
-es_x:   ld a,0xFF
-        ld (V_HS),a
+        call wait
         pop hl
         pop de
+; the shared end of e_view and e_step: R for the caller, 3 read + 3 to it (POP BC, POP AF, RET)
+hk_x:   ld a,0xFF
+        ld (V_HS),a
         ld a,(V_R)
         ld b,a
-        sub 6                   ; not-address: R fix-up, 3 read + 3 to the caller
+        sub 6                   ; not-address: R fix-up
         xor b
         and 0x7F
         xor b
@@ -177,14 +251,89 @@ es_x:   ld a,0xFF
         pop bc
         pop af
         ret
-; the step body's original time by mode, 1/16 lines at 3.5 MHz (T / 14; the recording's steps, ISR and click left
-; out: 0 left 106,836 T, 1 right 107,322, 2 up 95,527, 3 down 95,541; up / down when 7 steps are left (new rows):
-; 186,777 and 224,194; games/the_sentinel.md)
-es_t:   dw 7631, 7666, 6823, 6824, 13341, 16014
-v_fast: db 0                    ; NXC option "Fast turns": 1 = pan steps not held
+; the step body's original time by mode in lines (T / 224; the recording's steps, ISR and click left out: 0 left
+; 106,836 T, 1 right 107,322, 2 up 95,527, 3 down 95,541; up / down when 7 steps are left (new rows): 186,777 and
+; 224,194; games/the_sentinel.md)
+es_t:   dw 477, 479, 426, 427, 834, 1001
+v_fast: db 0                    ; NXC option "Fast slide": 1 = pan steps not held
+v_quick: db 0                   ; NXC option "Quick turning": 1 = no wait for the time a view saved
+
+; ---- local.main.entry: JP e_main (the covered LD A,0 / LD (0x60E4),A run here). R: read at Q + 4; the game goes on at
+; SITE_LOCAL_MAIN_ENTRY + 5 with Q + 2 (5 M1s from the LD R,A: POP BC, POP AF, LD A, LD (nn), JP).
+e_main: push af
+        ld a,r
+        ld (V_R),a
+        push bc
+        push de
+        push hl
+        ld hl,(V_DEBT)
+        ld a,(V_DEBT + 2)
+        ld (V_CNT),hl
+        ld (V_CNT + 2),a
+        or h
+        or l
+        jr z,em_x
+        xor a
+        ld h,a
+        ld l,a
+        ld (V_DEBT),hl
+        ld (V_DEBT + 2),a
+        call open
+neg_main:
+        call wait
+em_x:   pop hl
+        pop de
+        ld a,(V_R)
+        ld b,a
+        sub 7                   ; not-address: R fix-up, 4 read + 5 to the game - 2
+        xor b
+        and 0x7F
+        xor b
+        ld r,a
+        pop bc
+        pop af
+        ld a,0
+        ld (SITE_LOCAL_MAIN_STATE),a
+        jp SITE_LOCAL_MAIN_ENTRY + 5
+
+; ---- local.colour.fill: JP e_fill (the covered LD (0xB956),A runs here). R: read at Q + 4; the game goes on at
+; SITE_LOCAL_COLOUR_FILL + 3 with Q + 1 (4 M1s from the LD R,A: POP BC, POP AF, LD (nn),A, JP).
+e_fill: push af
+        ld a,r
+        ld (V_R),a
+        push bc
+        push de
+        push hl
+        ld hl,(V_DEBT)
+        ld a,(V_DEBT + 2)
+        ld (V_CNT),hl
+        ld (V_CNT + 2),a
+        call open
+        ld a,215                ; not-address: the fill takes 85 lines, an interrupt up to 32
+        ld (V_LIM),a
+neg_fill:
+        call beam
+        call tick
+        ld hl,(V_CNT)
+        ld a,(V_CNT + 2)
+        ld (V_DEBT),hl
+        ld (V_DEBT + 2),a
+        pop hl
+        pop de
+        ld a,(V_R)
+        ld b,a
+        sub 7                   ; not-address: R fix-up, 4 read + 4 to the game - 1
+        xor b
+        and 0x7F
+        xor b
+        ld r,a
+        pop bc
+        pop af
+        ld (SITE_LOCAL_COLOUR_SCHEME),a
+        jp SITE_LOCAL_COLOUR_FILL + 3
 
 ; ---- isr_w: the IM 2 jump's target (operand of local.irq.install). Interrupts off. The game's routine at the game's
-; speed, its time held out of the pace window. R: read at J + 3 (J = R after the JP's fetch at 0xFFF4); the routine
+; speed, its time held out of every measured time. R: read at J + 3 (J = R after the JP's fetch at 0xFFF4); the routine
 ; starts at J (1 M1 from the LD R,A: CALL); back here at the original's R after its RET, read at + 3; the interrupted
 ; code sees it (5 M1s from the LD R,A: POP HL, POP BC, POP AF, EI, RET).
 isr_w:  push af
@@ -192,15 +341,16 @@ isr_w:  push af
         ld (V_IR),a
         push bc
         push hl
-        ld bc,HW_PORT_NEXT_REG_SELECT
-        ld a,HW_NR_TURBO
-        out (c),a
-        inc b
-        in a,(c)
-        and 3
+        call speed
         push af                 ; the speed in force (stack: a nested interrupt keeps its own)
         nextreg HW_NR_TURBO,3   ; the wrapper's own work at 28 MHz
-        call hlib_pace_hold
+        push de
+        call line
+        call clock
+        ld (V_ACC),hl
+        pop de
+        ld hl,V_FR
+        inc (hl)
         ld a,(V_HS)
         cp 4
         jr c,iw_s               ; a 28 MHz hook runs: the game's speed is the one it latched
@@ -221,12 +371,11 @@ neg_isp:
         ld a,r
         ld (V_IR),a
         nextreg HW_NR_TURBO,3
-        call hlib_pace_resume
+        call line
+        ld (V_SEG),hl
         pop af
         nextreg HW_NR_TURBO,a
-        ld bc,HW_PORT_NEXT_REG_SELECT
-        ld a,HW_NR_TURBO
-        out (c),a               ; NextREG 7 selected again
+        call speed              ; NextREG 7 selected again
         ld a,(V_IR)
         ld b,a
         sub 8                   ; not-address: R fix-up, 3 read (DI too) + 5 to the interrupted code
@@ -240,7 +389,168 @@ neg_isp:
         ei
         ret
 
-        INCLUDE "lib/hlib_pace.asm"
+; ---- subroutines ----
+; speed: A = the CPU speed 0-3, NextREG 7 selected. BC lost.
+speed:  ld bc,HW_PORT_NEXT_REG_SELECT
+        ld a,HW_NR_TURBO
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        ret
+; fast: the caller's speed latched, then 28 MHz. AF, BC lost.
+fast:   call speed
+        ld (V_HS),a
+        nextreg HW_NR_TURBO,3
+        ret
+; line: HL = the video line (0 = the first ULA pixel row), read until the MSB holds still. AF, BC lost.
+line:   ld bc,HW_PORT_NEXT_REG_SELECT
+ln_r:   call ln_h
+        ld h,a
+        ld a,0x1F               ; not-address: NextREG 0x1F, the line's low byte
+        out (c),a
+        inc b
+        in l,(c)
+        dec b
+        call ln_h
+        cp h
+        jr nz,ln_r
+        ret
+ln_h:   ld a,0x1E               ; not-address: NextREG 0x1E, its bit 8
+        out (c),a
+        inc b
+        in a,(c)
+        dec b
+        and 1
+        ret
+; clock: HL = the main-line clock at line HL (under a frame after the last interrupt's end). AF, DE lost.
+clock:  ld de,(V_SEG)
+        or a
+        sbc hl,de
+        jr nc,ck_p
+        ld de,NLINES
+        add hl,de
+ck_p:   ld de,(V_ACC)
+        add hl,de
+        ret
+; now: HL = the main-line clock: lines so far, the interrupt routine's left out (16 bits); read again when an interrupt
+; came between (it moves the clock's base and selects another NextREG). No interrupt line is assumed: 248, 256 on HDMI,
+; 224 at 60 Hz. AF, BC, DE lost.
+now:    ld a,(V_FR)
+        push af
+        call line
+        call clock
+        pop bc
+        ld a,(V_FR)
+        cp b
+        jr nz,now
+        ret
+; open: a measured time starts now. AF, BC, DE, HL lost.
+open:   call now
+        ld (V_LAST),hl
+        ret
+; tick: V_CNT less the lines since open / the last tick.
+tick:   call now
+        ld de,(V_LAST)
+        ld (V_LAST),hl
+        or a
+        sbc hl,de
+        ex de,hl
+        ld hl,(V_CNT)
+        or a
+        sbc hl,de
+        ld (V_CNT),hl
+        ret nc
+        ld hl,V_CNT + 2
+        dec (hl)
+        ret
+; wait: until V_CNT lines have passed since open / the last tick.
+wait:   ld hl,0
+        ld (V_PL),hl
+wa_l:   call tick
+        ld a,(V_CNT + 2)
+        rlca
+        ret c
+        ld hl,(V_CNT)
+        or h
+        or l
+        ret z
+        call poll
+        jr nz,wa_l
+        ret
+; poll: Z after 65,536 calls
+poll:   ld hl,(V_PL)
+        dec hl
+        ld (V_PL),hl
+        ld a,h
+        or l
+        ret
+; beam: until the beam is below the view, at line V_LIM at the latest (a step writes its rows top down, three times as
+; fast as the beam: it is never overtaken)
+beam:   ld hl,0
+        ld (V_PL),hl
+be_l:   ld a,(V_FR)
+        ld e,a
+        call line
+        ld a,(V_FR)
+        cp e
+        jr nz,be_l
+        ld a,(V_LIM)
+        cp 255
+        jr z,be_a
+        ld a,h
+        or a
+        jr nz,be_n
+        ld a,(V_LIM)
+        cp l
+        jr c,be_n
+be_a:   ld a,h
+        or a
+        ret nz
+        ld a,l
+        cp 192
+        ret nc
+be_n:   call poll
+        jr nz,be_l
+        ret
+; scale: V_CNT >> the latched speed (a caller at 7 MHz had the original at 7 MHz). AF, BC, HL lost.
+scale:  ld a,(V_HS)
+        or a
+        ret z
+        ld b,a
+sc_l:   ld hl,V_CNT + 2
+        srl (hl)
+        dec hl
+        rr (hl)
+        dec hl
+        rr (hl)
+        djnz sc_l
+        ret
+; calib: V_CAL = the lines that code with the renderer's own share of memory reads (13 in 56 T; the renderer 0.22 to
+; 0.24 a T in every view) takes at 28 MHz where the original's takes CAL_L: memory wait states differ by machine.
+calib:  ld hl,0
+        ld (V_CNT),hl
+        call open
+        call ca_h
+        call ca_h
+        ld de,(V_CNT)
+        ld hl,0
+        or a
+        sbc hl,de
+        ld (V_CAL),hl
+        ret
+ca_h:   ld bc,4096              ; not-address: x 56 T = 1,024 lines
+        ld hl,e_view
+        ld de,0
+ca_l:   ld a,(hl)
+        ld a,(hl)
+        ld a,(hl)
+        add hl,de
+        dec bc
+        ld a,b
+        or c
+        jp nz,ca_l
+        jp tick
 hooks_end:
 
         SAVEBIN "ts_rom.bin",e_view,hooks_end-e_view

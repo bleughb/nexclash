@@ -1,14 +1,18 @@
 """The Sentinel (Firebird, 1987, 48K) - engine 'the_sentinel': the smoothness route (owner addendum 2026-12-20). The view
-renderer runs at 28 MHz (a view appears sooner, drawn the same way), each pan step's body runs at 28 MHz held to its
-original time (the pan loop ticks the game clock once a step), and the interrupt routine runs at the game's own speed.
+renderer runs at 28 MHz (a view appears sooner, drawn the same way) and the time it saves is waited out before the main
+loop takes the player's next command, so the enemies get their original share; each pan step's body runs at 28 MHz, started
+below the beam's view and held to its original time (the pan loop ticks the game clock once a step); the interrupt routine
+runs at the game's own speed. NXC options: "Quick turning" (no wait) and "Fast slide" (steps not held).
 Nothing is drawn by the hooks; no figure is converted. Facts and decisions: games/the_sentinel.md; hooks:
 asm/the_sentinel_hooks.asm; sites: docs/sites/the_sentinel.json.
 
-The verify replays the recording on the original and, at every hook site (a view, a pan step, an interrupt), runs the
-original and the build from the same state to the same resume point, interrupts left out, and compares every register
-(R included), the memory, the ports, the CPU speed and the build's own page; it times both (the build on the Next
-model: 28 MHz = 8 x, the video line from the time) and checks that a pan step lasts its original time, that the
-interrupt routine runs at the game's speed and that no OUT (254) runs at 28 MHz.
+The verify replays the recording on the original and, at every hook site (a view, the main loop's start, a pan step, an
+interrupt), runs the original and the build from the same state to the same resume point, interrupts left out (the frames
+they would count are counted), and compares every register (R included), the memory, the ports, the CPU speed and the
+build's own page; it times both (the build on the Next model: 28 MHz = 8 x, the video line from the time) and checks that
+a view with the wait it owes and a pan step last their original time, that no step is drawn under the beam, that the
+interrupt routine runs at the game's speed and that no OUT (254) runs at 28 MHz. looks(): how many more goes the player
+gets for each enemy turn than in the original (1.00 = the same).
 """
 import collections
 import os
@@ -19,6 +23,7 @@ GAME = 'the_sentinel'
 T = sitetable.load(GAME)
 S = T.site
 VIEW, STEPC, STEP = S('local.view.entry'), S('local.pan.step.call'), S('local.pan.step')
+MAIN, FILL, TITLE_VIEW = S('local.main.entry'), S('local.colour.fill'), S('local.title.view')
 INSTALL, ISR, CLICK = S('local.irq.install'), S('irq.handler'), S('local.click')
 MODE, STEPS = S('local.pan.mode'), S('local.pan.steps')
 ROM_ORG = 0x386E                # not-address: the hook page's code starts in the 48K ROM's 0xFF span
@@ -26,6 +31,12 @@ PAGE = 24                       # not-address: the Next page at slot 1 (0x2000-0
 SLOT1 = 0x2000                  # not-address: slot 1's first address
 STATE = (0x3CC0, 0x3D00)        # not-address: the hooks' state at the end of the 0xFF span (pace, R, latches)
 V_HS = 0x3CE1                   # not-address: the latched caller speed (0xFF none), the asm's
+V_ACC, V_SEG, V_FR = 0x3CC0, 0x3CC2, 0x3CC4     # not-address: the asm's: the main-line clock, its base line, interrupts
+V_DEBT, V_CAL = 0x3CCB, 0x3CCE  # not-address: the asm's: lines owed (3 bytes), this machine's 28 MHz ratio
+T_LINE, NLINES, INT_LINE = 224, 312, 248        # not-address: T a line, lines a frame, the interrupt's line (48K)
+VIEW_TOP = 8                    # not-address: the view's first pixel row, the status row above it
+VIEW_LINES = 192                # not-address: the beam is below the picture from this line on
+LOOKS_TOL = 0.03                # the player's goes for each enemy turn: within 3 % of the original's
 JPV = S('local.irq.jump')
 RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
 CMP = hooklib.CMP_R             # every register, R included (patch.preserve-r)
@@ -35,12 +46,17 @@ scenery_map = scenerypaint.ula_map      # the view is polygon fills, no tile map
 DEAD = 64                       # not-address: stack bytes below SP the hooks may use
 TARGET_T = {(0, 0): 106836, (1, 0): 107322, (2, 0): 95527, (3, 0): 95541, (2, 1): 186777, (3, 1): 224194}  # (mode, new rows): es_t x 14
 NEW_ROWS = 7                    # not-address: steps left after the DEC when an up / down step composes new rows
-HK = {VIEW: ('e_view', 3, 'view'), STEPC: ('e_step', 3, 'step')}
-OPS = {VIEW: b'\xc3', STEPC: b'\xcd'}
+HK = {VIEW: ('e_view', 3, 'view'), STEPC: ('e_step', 3, 'step'), MAIN: ('e_main', 3, 'main'), FILL: ('e_fill', 3, 'fill')}
+OPS = {VIEW: b'\xc3', STEPC: b'\xcd', MAIN: b'\xc3', FILL: b'\xc3'}
 INTER = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
-MENU_FAST = 'Fast turns'
-WHAT_FAST = ('pan steps not held to the original time: the view turns as fast as the step code runs at 28 MHz, and the '
-             'game clock the pan loop ticks once a step runs faster with it (changes the game: off by default)')
+MENU_QUICK, MENU_FAST = 'Quick turning', 'Fast slide'
+WHAT_QUICK = ('no wait after a turn, a look up or down or a new view: the next one can start as soon as the picture is '
+              'there, so you get about 1.6 times as many looks for each enemy turn (easier than the original: off by default)')
+WHAT_FAST = ('the view slides faster in every turn and look up or down, and the enemies\' clock, which counts the slide\'s '
+             'steps, runs faster with it (changes the game: off by default)')
+#          suffix            quick  fast   report label
+BUILDS = (('_sprites', False, False, 'Speed     '), ('_quickturning', True, False, MENU_QUICK), ('_fastslide', False, True, MENU_FAST),
+          ('_quick_and_slide', True, True, 'both options'))
 
 
 def load_profile():
@@ -60,7 +76,7 @@ def is_the_sentinel(snap):
 
 
 class Patch:
-    name = 'The Sentinel: renderer at 28 MHz, pan steps held, interrupt routine at the game\'s speed (hook page at slot 1)'
+    name = 'The Sentinel: renderer at 28 MHz with its time given back, pan steps held, interrupt routine at the game\'s speed (hook page at slot 1)'
     uses_printer_buffer = False
     keep_printer_buffer = True          # NEXLOAD's printer buffer: the stub puts 0x5B00-0x5BFF back (the tail is there)
     hook_page_data = b''
@@ -69,16 +85,17 @@ class Patch:
     ram_slot1_after_alt = True          # slot 1 = page PAGE (RAM): the hooks' state is written there
     altrom = (SLOT1, SLOT1)             # alt ROM image 1 = Sinclair's ROM whole (slot 0 reads it)
 
-    def __init__(self, prof=None, code=None, fast=False):
+    def __init__(self, prof=None, code=None, fast=False, quick=False):
         from .build import rom48
         self.prof = prof or load_profile()
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         code = bytearray(code or bytes.fromhex(h['rom']))
-        if fast:
-            code[self.syms['v_fast'] - ROM_ORG] = 1
+        for on, k in ((fast, 'v_fast'), (quick, 'v_quick')):
+            if on:
+                code[self.syms[k] - ROM_ORG] = 1
         self.code = bytes(code)
-        self.fast = fast
+        self.fast, self.quick = fast, quick
         self.regblock = ROM_ORG + len(self.code)
         if self.regblock + 20 > STATE[0]:
             raise ValueError('hook code too long: it reaches the state')
@@ -95,7 +112,8 @@ class Patch:
         isr = self.syms['isr_w'].to_bytes(2, 'little')
         self.sites = [(a, T.expected(n)[:k], OPS[a] + self.syms[s].to_bytes(2, 'little'))
                       for a, (s, k, _w), n in ((a, HK[a], nm) for a, nm in ((VIEW, 'local.view.entry'),
-                                                                            (STEPC, 'local.pan.step.call')))]
+                                                                            (STEPC, 'local.pan.step.call'),
+                                                                            (MAIN, 'local.main.entry'), (FILL, 'local.colour.fill')))]
         self.sites.append((INSTALL + 1, T.expected('local.irq.install')[1:3], isr))
         self.isr = isr
         self.extra_banks = {PAGE // 2: self.page + bytes(8192)}
@@ -152,9 +170,9 @@ def build(z80, out, name, say=print):
     say('Plain     : %s  %s  boot %s (with and without NEXLOAD; tail 0x%04X, written first by the game)' % (
         os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200], conv[1]))
     outs = {}
-    for fast in (False, True):
-        patch = Patch(fast=fast)
-        f = os.path.join(out, name + ('_fastturns.nex' if fast else '_sprites.nex'))
+    for suffix, quick, fast, label in BUILDS:
+        patch = Patch(fast=fast, quick=quick)
+        f = os.path.join(out, name + suffix + '.nex')
         conv = zt.convert(z80, f, None, True, quiet=True, patch=patch, keep_printer_buffer=True)
         tail = (conv[1], conv[1] + len(conv[2]))
         b = [x for n in (False, True) for x in check(f, z80, patch, tail, nexload=n)]
@@ -162,21 +180,26 @@ def build(z80, out, name, say=print):
         b += [('over a system ROM that differs in every byte',) + tuple(x)
               for x in check(f, z80, patch, tail, nexload=True, sysrom=other)]
         ok &= not b
-        outs[fast] = (f, patch)
+        outs[suffix] = (f, patch)
         say('%s: %s  %s  boot %s (hooks %d bytes at 0x%04X in page %d at slot 1, state 0x%04X-0x%04X, tail 0x%04X; '
             'alt ROM image 1 = Sinclair\'s ROM whole, also over a system ROM that differs in every byte)' % (
-                'Fast turns' if fast else 'Speed     ', os.path.basename(f), md5(f), 'OK' if not b else 'MISMATCH %s'
+                label, os.path.basename(f), md5(f), 'OK' if not b else 'MISMATCH %s'
                 % str(b[:3])[:200], len(patch.code), ROM_ORG, PAGE, STATE[0], STATE[1] - 1, conv[1]))
-    b0, b1 = open(outs[False][0], 'rb').read(), open(outs[True][0], 'rb').read()
-    nd = sum(1 for x, y in zip(b0, b1) if x != y) if len(b0) == len(b1) else -1
-    say('Toggle    : "%s" %s: the base with %s' % (MENU_FAST, os.path.basename(outs[True][0]),
-                                                  '1 byte changed (the option byte)' if nd == 1 else '%d bytes changed' % nd))
-    ok &= nd == 1
+    data = {k: open(f, 'rb').read() for k, (f, _p) in outs.items()}
+    base = data['_sprites']
+    diff = lambda b: {i: y for i, (x, y) in enumerate(zip(base, b)) if x != y} if len(b) == len(base) else {}
+    dq, df, dd = diff(data['_quickturning']), diff(data['_fastslide']), diff(data['_quick_and_slide'])
+    pair = len(dq) == len(df) == 1 and {**dq, **df} == dd and len(dd) == 2
+    say('Toggle    : "%s", "%s": the base with 1 byte changed each, both together with both bytes: %s' % (
+        MENU_QUICK, MENU_FAST, 'OK' if pair else 'FAILED %s %s %s' % (dq, df, dd)))
+    ok &= pair
+    b = lambda k: os.path.basename(outs[k][0])
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
-        json.dump(dict(default=os.path.basename(outs[False][0]), plain=os.path.basename(plain), colours={},
-                       toggles={MENU_FAST: {'logic': True, 'what': WHAT_FAST, 'default': os.path.basename(outs[True][0]),
-                                            'loading': None, 'colours': {}}}, other=[]), f, indent=1)
-    return ok, outs[False][1]
+        json.dump(dict(default=b('_sprites'), plain=os.path.basename(plain), colours={},
+                       toggles={m: {'logic': True, 'what': w, 'default': b(k), 'loading': None, 'colours': {}}
+                                for m, w, k in ((MENU_QUICK, WHAT_QUICK, '_quickturning'), (MENU_FAST, WHAT_FAST, '_fastslide'))},
+                       other=[b('_quick_and_slide')]), f, indent=1)
+    return ok, outs['_sprites'][1]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -185,10 +208,11 @@ def build(z80, out, name, say=print):
 class NextSide(hooklib.NextModel):
     """hooklib's Next model (NR 7 time, the video line) with the other port writes kept and OUT (254) at 28 MHz counted."""
 
-    def __init__(self, sim, speed=0):
-        hooklib.NextModel.__init__(self, sim, speed=speed)
+    def __init__(self, sim, speed=0, line=0, fast=8.0):
+        hooklib.NextModel.__init__(self, sim, speed=speed, line=line, fast=fast)
         self.ports = []
         self.out28 = 0
+        self.start = self.now()
 
     def write_port(self, regs, port, value, *x):
         if port & 0xFF == hwaddr.PORT_ULA:
@@ -230,6 +254,7 @@ class _OvP(_Ov):
         _Ov.__init__(self, get)
         self.rom, self.page, self.psite = rom, page, psite
         self.pagew = 0
+        self.seen = None                        # a call for each byte written to the picture (a pan step's rows)
 
     def __getitem__(self, a):
         if a < SLOT1:
@@ -253,6 +278,8 @@ class _OvP(_Ov):
             self.page[a - SLOT1] = v
         else:
             self.ov[a] = v
+            if self.seen and a < ATTR:
+                self.seen(a)
 
 
 class _Ports:
@@ -294,14 +321,56 @@ def _run(sim, stop, limit=40000000, watch=None):
     return n
 
 
-def event(patch, kind, get, R, page, speed, rom, psite):
+def word(page, a):
+    return page[a - SLOT1] | page[a + 1 - SLOT1] << 8
+
+
+def put(page, a, v):
+    page[a - SLOT1:a + 2 - SLOT1] = (v & 0xFFFF).to_bytes(2, 'little')
+
+
+def _run_next(sim, stop, ns, page, watch=None, isr=False, limit=60000000):
+    """_run for the build: the interrupts are left out, but each moves the hooks' clock as isr_w does (in no time)."""
+    R, ops, mem = sim.registers, sim.opcodes, sim.memory
+    pc, sp = stop
+    frame = NLINES * T_LINE
+    due = INT_LINE * T_LINE
+    while due <= ns.now() + (frame / 2 if isr else 0):      # the interrupt routine itself: the next one is a frame away
+        due += frame
+    n, last, at = 0, None, 0
+    while R[RPC] != pc or R[RSP] != sp:
+        if ns.t_last != last:                   # the speed changed: the T count of the next interrupt
+            last = ns.t_last
+            at = last + (due - ns.real) * ns._mult()
+        if R[RT] >= at:
+            page[V_FR - SLOT1] = page[V_FR - SLOT1] + 1 & 255
+            line = ns.line()
+            put(page, V_ACC, word(page, V_ACC) + (line - word(page, V_SEG) - 1) % NLINES + 1)
+            put(page, V_SEG, line)
+            due += frame
+            last = None
+        if watch is not None:
+            watch(R[RPC])
+        ops[mem[R[RPC]]]()
+        n += 1
+        if n > limit:
+            return None
+    return n
+
+
+def owed(page):
+    """The lines the build's hook page still owes the game (negative: it is that far behind)."""
+    return int.from_bytes(page[V_DEBT - SLOT1:V_DEBT + 3 - SLOT1], 'little', signed=True)
+
+
+def event(patch, kind, get, R, page, speed, rom, psite, fast=8.0):
     """Both machines from the same state to the same resume point. page: the build's hook page (kept); speed: the
     build's NR 7 at the site. -> (failures, info dict)."""
     from .simpool import machine
     Sim = _rw()
     sp0 = R[RSP]
     ret = get(sp0) | get((sp0 + 1) & 0xFFFF) << 8
-    stop = (ret, (sp0 + 2) & 0xFFFF) if kind in ('view', 'isr') else (STEPC + 3, sp0)
+    stop = {'step': (STEPC + 3, sp0), 'main': (MAIN + 5, sp0), 'fill': (FILL + 3, sp0)}.get(kind, (ret, (sp0 + 2) & 0xFFFF))
     fl, info = [], {}
     o = _Ov(get)
     so = machine(Sim, o, list(R), 'o')
@@ -319,7 +388,18 @@ def event(patch, kind, get, R, page, speed, rom, psite):
         return ['original did not reach the resume point'], info
     p = _OvP(get, rom, page, psite)
     sp = machine(Sim, p, list(R), 'p')
-    ns = NextSide(sp, speed)
+    ns = NextSide(sp, speed, (INT_LINE + int(R[RT]) % (NLINES * T_LINE) // T_LINE) % NLINES, fast)
+    debt0, cal0, fr0, acc0, seg0 = owed(page), word(page, V_CAL), page[V_FR - SLOT1], word(page, V_ACC), word(page, V_SEG)
+    if kind != 'isr':                           # the clock's base: the interrupt this frame started with
+        put(page, V_SEG, INT_LINE)
+    line0 = ns.line()
+    rows = []
+    if kind == 'step':
+        def seen(a):
+            y = (a >> 8 & 7) | (a >> 2 & 0x38) | (a >> 5 & 0xC0)
+            if y >= VIEW_TOP:                   # not the status row (the scanner's static)
+                rows.append((y, ns.now()))
+        p.seen = seen
     hs = page[V_HS - SLOT1]
     isr_speed = []
 
@@ -327,7 +407,7 @@ def event(patch, kind, get, R, page, speed, rom, psite):
         if pc == ISR and not isr_speed:
             isr_speed.append(ns.nr[7] & 3)
     try:
-        npat = _run(sp, stop, watch=pw if kind == 'isr' else None)
+        npat = _run_next(sp, stop, ns, page, watch=pw if kind == 'isr' else None, isr=kind == 'isr')
     except Exception as x:                     # a broken hook running away (a negative control)
         return ['hook crashed: %s' % str(x)[:80]], info
     if npat is None:
@@ -361,11 +441,35 @@ def event(patch, kind, get, R, page, speed, rom, psite):
             fl.append('memory %04X: original %02X, patched %02X (SP %04X)' % (a, o.ov.get(a, get(a)), p.ov.get(a, get(a)), top))
             break
     t_o = so.registers[RT] - R[RT]
-    t_p = ns.now() - ns.real0 if hasattr(ns, 'real0') else ns.now()
+    t_p = ns.now() - ns.start
     info = dict(t_o=t_o, t_p=t_p, n_o=no)
+    k = (1.0, 2.0, 4.0, fast)[speed]             # the original at the caller's speed: real time = T / k
+    if kind == 'isr':
+        ran = ((word(page, V_ACC) - acc0 & 0xFFFF) - (line0 - seg0)) % NLINES
+        if page[V_FR - SLOT1] != fr0 + 1 & 255 or ran > 3 or (ns.line() - word(page, V_SEG)) % NLINES > 3:
+            fl.append('the clock is wrong after an interrupt: %d lines off, base %d at line %d' % (ran, word(page, V_SEG), ns.line()))
+    if kind == 'view':
+        new, play = owed(page) - debt0, ret != TITLE_VIEW
+        info.update(play=play, owed=new * T_LINE, calibrated=not cal0)
+        if not play or patch.quick:
+            if owed(page):
+                fl.append('%d lines owed after %s' % (owed(page), 'a title view' if not play else 'a view (Quick turning)'))
+        elif cal0 and abs(t_p + new * T_LINE - t_o / k) > 0.01 * t_o / k + 12 * T_LINE:
+            fl.append('view time not kept: %d T + %d owed against the original %d (speed %d)' % (t_p, new * T_LINE, t_o / k, speed))
+    if kind == 'main':
+        info['waited'] = max(debt0, 0)
+        if owed(page):
+            fl.append('%d lines still owed after the main loop\'s start' % owed(page))
+        if not -T_LINE <= t_p - max(debt0, 0) * T_LINE <= 12 * T_LINE:
+            fl.append('owed time not waited: %d T for %d lines' % (t_p, debt0))
     if not fl and kind == 'view':   # every colour cell equal after the view: the compare above covers each byte either
         info['cells'] = ATTR_SIZE    # side wrote, the rest keep the state both started from
         info['cells written'] = sum(1 for a in set(o.ov) | set(p.ov) if ATTR <= a < ATTR + ATTR_SIZE)
+    if kind == 'fill':
+        if speed < 2 and not VIEW_LINES <= ns.line() < NLINES - 85:     # not-address: the fill's own lines
+            fl.append('colours filled under the beam (line %d)' % ns.line())
+        if abs((debt0 - owed(page)) * T_LINE - t_p) > 12 * T_LINE:
+            fl.append('the fill\'s wait is not taken off: %d T, %d lines off' % (t_p, debt0 - owed(page)))
     if kind == 'step':
         mode = get(MODE)
         last = o[STEPS] >= 0x80
@@ -374,13 +478,19 @@ def event(patch, kind, get, R, page, speed, rom, psite):
         held = tgt is not None and not last and not patch.fast
         info['held'] = held
         if held:
-            k = float((1, 2, 4, 8)[speed])     # the original at the caller's speed: real time = T / k
             body_o, click, tgt = (t_o - info['click']) / k, info['click'] / k, tgt / k
             lo = min(body_o, tgt) * 0.98 + click
-            hi = max(body_o, tgt) * 1.02 + click + 4 * 224      # not-address: a few lines of hook time
+            hi = max(body_o, tgt) * 1.02 + click + 9 * T_LINE   # a few lines of hook time and polls
             if not lo <= t_p <= hi:
                 fl.append('pan step not held: %d T against the original %d (mode %d, target %d, speed %d)' % (
                     t_p, t_o / k, mode, tgt, speed))
+        if rows and tgt is not None and not last and speed < 2:
+            t0 = rows[0][1] // T_LINE           # the first row's line; the beam comes back to row y at NLINES + y
+            base = t0 - t0 % NLINES
+            bad = [y for y, t in rows if not VIEW_LINES <= t / T_LINE - base < NLINES + y]
+            info['rows'] = len(set(y for y, _t in rows))
+            if bad:
+                fl.append('pan step drawn under the beam (%d of %d bytes, row %d first)' % (len(bad), len(rows), bad[0]))
     return fl, info
 
 
@@ -396,6 +506,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
     psite = _psite(patch)
     page = bytearray(patch.page)
     pace = collections.defaultdict(lambda: [0, 0.0, 0.0, 0])     # kind: calls, original T, build T, worst build T
+    go = [0.0, 0.0]                     # the time of the player's goes (views, steps, waits) the enemies' clock runs in: both sides
 
     class H:
         def __init__(h):
@@ -475,6 +586,11 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
                 pk[1] += info['t_o']
                 pk[2] += info['t_p']
                 pk[3] = max(pk[3], info['t_p'])
+                if kind != 'isr' and not info.get('calibrated') and info.get('play', True):
+                    go[0] += info['t_o']
+                    go[1] += info['t_p']
+                if info.get('waited'):
+                    c['waits'] += 1
                 c['visible: cells checked'] += info.get('cells', 0)
                 c['visible: cells written'] += info.get('cells written', 0)
                 if kind == 'step':
@@ -489,8 +605,19 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
     play_rzx(rzx_path, hk, stop=stop)
     if not c['view'] or not c['step'] or not c['isr']:
         hk.fail('a hook never ran (views %d, steps %d, interrupts %d)' % (c['view'], c['step'], c['isr']))
-    patch.pace = dict(frames=c['frames'], per={k: list(v) for k, v in pace.items()})
+    go[1] += max(owed(page), 0) * T_LINE                # a view whose wait lies past the end of the run
+    patch.pace = dict(frames=c['frames'], per={k: list(v) for k, v in pace.items()}, go=list(go))
+    patch.cal = bytes(page[V_CAL - SLOT1:V_CAL + 2 - SLOT1])
+    if not patch.quick and not patch.fast and abs(looks(patch) - 1) > LOOKS_TOL:
+        hk.fail('the player gets %.2f x the original\'s looks for each enemy turn' % looks(patch))
     return c, ex, states
+
+
+def looks(patch):
+    """The player's goes (turns, looks up and down, new views) for each enemy turn, against the original (1.0 = the same):
+    the enemies' clock runs with the time a go takes, so it is the original's time over the build's. Over the last verify."""
+    o, b = patch.pace['go']
+    return o / b if b else 0.0
 
 
 def unit_tests(patch, states):
@@ -505,18 +632,35 @@ def unit_tests(patch, states):
             for hs in ((0xFF, speed) if kind == 'isr' else (0xFF,)):
                 page = bytearray(patch.page)
                 page[V_HS - SLOT1] = hs
+                page[V_CAL - SLOT1:V_CAL + 2 - SLOT1] = getattr(patch, 'cal', b'\0\0')
+                if kind == 'main':
+                    page[V_DEBT - SLOT1:V_DEBT + 3 - SLOT1] = UNIT_DEBT
                 sp_in = 3 if kind == 'isr' and hs != 0xFF else speed
                 fl, _i = event(patch, kind, mem.__getitem__, R, page, sp_in, rom, psite)
                 c['%s cases' % kind] += 1
                 if fl:
                     c['%s: %s FAIL!' % (kind, fl[0])] += 1
+        if kind in ('view', 'step'):            # a machine whose 28 MHz is slower (memory wait states): measured at the first view
+            page = bytearray(patch.page)
+            for again in range(2):
+                fl, _i = event(patch, kind, mem.__getitem__, R, page, 0, rom, psite, fast=SLOW_FAST)
+            c['%s cases at a slower 28 MHz' % kind] += 1
+            if fl:
+                c['%s at %.1f x: %s FAIL!' % (kind, SLOW_FAST, fl[0])] += 1
     return c
 
+
+SLOW_FAST = 6.5                 # 28 MHz with read wait states, against 3.5 MHz (hooklib.NextModel)
+UNIT_DEBT = (1000).to_bytes(3, 'little')        # not-address: lines owed at the main loop's start in a unit case
 
 NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by the verify or the unit cases
     ('R put back one M1 off (view hook)', 'neg_rv', b'\xd6\x06'),
     ('the speed left at 28 MHz after a view', 'neg_vsp', b'\0\0\0'),
     ('the pan step not held (no wait)', 'neg_hold', b'\0\0\0'),
+    ('the time a view saved not given back (the first beta\'s default: more looks for each enemy turn)', 'v_quick', b'\1'),
+    ('the time a view saved never waited out', 'neg_main', b'\0\0\0'),
+    ('pan steps started wherever the beam is', 'neg_beam', b'\0\0\0'),
+    ('the colours of a new view filled wherever the beam is', 'neg_fill', b'\0\0\0'),
     ('the interrupt routine run at 28 MHz inside a view', 'neg_isp', b'\0\0\0'),
 )
 
@@ -546,7 +690,7 @@ def pace_lines(patch):
 
 def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
-    say('Engine    : %s (view renderer at 28 MHz, pan steps held to their time, interrupt routine at the game\'s speed)'
+    say('Engine    : %s (view renderer at 28 MHz, its time given back, pan steps held to their time, interrupt routine at the game\'s speed)'
         % GAME)
     z80 = as_z80(z80, out)
     from nexclash import buildcore
@@ -562,16 +706,21 @@ def auto(a, z80, name, out, say):
         if not u:
             fails['no unit case captured'] = 1
         nq = min(quick or 3000, 3000)
-        fp = Patch(fast=True)
-        cf = verify(fp, r, stop=nq)[0]
-        fails.update({'fast turns: ' + k: v for k, v in cf.items() if k.endswith('!')})
-        if cf['steps held'] or not cf['steps not held'] and cf['step']:
-            fails['fast turns: steps held'] = 1
+        opts = {}
+        for quick, fast, label in ((q_, f_, l_) for _s, q_, f_, l_ in BUILDS[1:]):
+            op = Patch(fast=fast, quick=quick)
+            cf = verify(op, r, stop=nq)[0]
+            fails.update({'%s: %s' % (label, k): v for k, v in cf.items() if k.endswith('!')})
+            opts[label] = looks(op)
+            if fast and (cf['steps held'] or not cf['steps not held'] and cf['step']) or not fast and cf['steps not held'] > cf['steps held']:
+                fails['%s: steps held %d, not held %d' % (label, cf['steps held'], cf['steps not held'])] = 1
+            if quick and (cf['waits'] or looks(op) <= 1 + LOOKS_TOL):
+                fails['%s: %d waits, %.2f looks for each enemy turn' % (label, cf['waits'], looks(op))] = 1
         outcomes = {}
         for nm, q in negative_patches(patch):
-            nc = verify(q, r, stop=nq)[0]
-            nu = unit_tests(q, states)
-            outcomes[nm] = any(k.endswith('!') for k in nc) or any(k.endswith('FAIL!') for k in nu)
+            q.cal = patch.cal
+            nu = unit_tests(q, states)          # the captured states first (short); the replay only when they miss it
+            outcomes[nm] = any(k.endswith('FAIL!') for k in nu) or any(k.endswith('!') for k in verify(q, r, stop=nq)[0])
         runchecks.negatives(runchecks.RUN, outcomes)
         missed = [k for k, v in outcomes.items() if not v]
         if missed:
@@ -586,13 +735,15 @@ def auto(a, z80, name, out, say):
         if not c['visible: cells checked']:
             fails['no colour cell checked'] = 1
         ok = ok and not fails
-        say('Verify    : %s  %d frames, %d segments, %d views, %d pan steps (%d held), %d interrupts, %d installs; '
-            'fast turns %d frames -> %s' % (
-                os.path.basename(str(r)), c['frames'], c['segments'], c['view'], c['step'], c['steps held'], c['isr'],
+        say('Verify    : %s  %d frames, %d segments, %d views, %d waits, %d pan steps (%d held), %d interrupts, %d installs; '
+            'options and their pair %d frames each -> %s' % (
+                os.path.basename(str(r)), c['frames'], c['segments'], c['view'], c['waits'], c['step'], c['steps held'], c['isr'],
                 c['interrupt installs'], cf['frames'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         say('Visible   : %d colour cells checked after %d views (%d written by a view), 0 holding a figure colour '
             '(none in the original: no figure converted)' % (c['visible: cells checked'], c['view'],
                                                               c['visible: cells written']))
+        say('Looks     : %.3f x the original\'s looks for each enemy turn (1.00 +- %.2f asked); %s' % (
+            looks(patch), LOOKS_TOL, ', '.join('%s %.2f' % x for x in opts.items())))
         for ln in pace_lines(patch):
             say('Pace      : ' + ln)
         for k, v in ex.items():
