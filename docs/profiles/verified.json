@@ -4373,7 +4373,7 @@
    "game": "Hop 'n' Chop (48K)",
    "doc": "hop_n_chop.md",
    "nex": {
-    "plain": "79acd65cb0841d6c42e149d917b4a67f",
+    "plain": "fbae50b6b550af2d46828d16ea9ac2f1",
     "sprites": "d8b327bc5592f64ebf124b3600e9e88e",
     "sprites_nooutline": "eb1021fd7fb97245264b09b2b43cbc3b",
     "sprites_joystick": "f17192201d9bc977433bc8424d2f2847"
@@ -4388,7 +4388,7 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "79acd65cb0841d6c42e149d917b4a67f",
+      "plain": "fbae50b6b550af2d46828d16ea9ac2f1",
       "sprites": "d8b327bc5592f64ebf124b3600e9e88e",
       "sprites_nooutline": "eb1021fd7fb97245264b09b2b43cbc3b",
       "sprites_joystick": "f17192201d9bc977433bc8424d2f2847"
