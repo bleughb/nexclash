@@ -38,7 +38,7 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 - Design, hook 1 (0xF4A3, 3A 40 CD, by JP, goes on to 0xF322 with the copy's registers): at 28 MHz set the sprites of all 13 records from +2, +3, +5 (not from +0, +1, +4: those are the next step). No pattern is sent while playing: all 110 pictures are 117 patterns.
 - Design, hook 2 (0xEFA3, 1C 16 00, once a row of a new room, 22 times): does INC E, LD D,0, then the sprites' clip window starts at line E * 8 (NR 0x19); after the last row (E = 24) all sprites off, clip window back to line 16. The new room covers the old figures row by row in the original too.
 - Design, hook 3 (0xD189, CD 00 F2): the three lines of the end page (rows 1 to 3) cover what stands there: cut the text's cells out of the sprites. The last pictures of the recording show it beside the lady's window.
-- Design, hook 4 (new at B1: 0x0D6B in the ROM copy, CD AF 0D, BASIC's CLS): two keys together go back to BASIC line 40, whose CLS clears the page for the joystick question: all sprites off.
+- Design, hook 4 (new at B1: 0x0D6B in the ROM copy, CD AF 0D, BASIC's CLS): ENTER and SYMBOL SHIFT held together go back to BASIC line 40, whose CLS clears the page for the joystick question: all sprites off.
 - Proved by drawing them: with the patch the screen holds the bare scenery; scenery plus these records is the original's screen, every pixel, in all 10,158 pictures of the recording, and every colour in 9,835; in the other 323 four empty cells of the cave (rows 4 and 6, columns 26 and 27) hold a left-over ink that shows only where a figure passes. Live with random keys: 9,177 of 9,177 in 13 rooms. A hit hero, his next life and the last life: 217 of 217.
 - Which display lines: the passes run free of the beam: a box is shown at any line, in the original torn when the beam is inside it. The sprites are set in under 5 lines of time right after the box; at worst one figure is cut at one line for one frame.
 - Pace: hook 1 takes 1,570 T a box (at most 2,517), once to four times in a pass of 240,000 to 330,000 T: 0.99. To get 1.00 let the copy at 0xF4CA run at 28 MHz and wait the rest out, less the hook's time.
@@ -69,7 +69,7 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 - Holes: the masks' own: between legs and arms open
 - Items: things to fetch are sprites
 - Paint names from the start: RECOLOUR (hero, guard, sword, barrel, star, plant, thing), COLOURS, colour_identity, scenery_map (room lists at (0x7400 + 2 * room), tiles by 0xED18)
-- Controls: BASIC asks: 1 keys, 2 Interface 2, 3 Kempston, 4 cursor; the game's own Kempston stays. Two keys held together at a pass's end (line 150) go back to the question.
+- Controls: BASIC asks: 1 keys, 2 Interface 2, 3 Kempston, 4 cursor; the game's own Kempston stays. ENTER and SYMBOL SHIFT held together at a pass's end (line 150) go back to the question.
 - Rooms: 0 to 14 (0xCD04), all in the recording, 13 of them (not 0 and 7) with random keys too.
 - Clean scenery: possible: stored cells put back in every pass: the screen holds the scenery alone
 - Smooth redesign: none: one screen a room; figures move by half cells every 3 to 5 frames and could glide on the way (figures only)
