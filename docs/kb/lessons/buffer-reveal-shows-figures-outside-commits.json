@@ -9,6 +9,12 @@
    "text": "At every level start the reveal (0x62E7) took 186 frames before the first commit; RoboCop and the enemies were missing for 3.7 s. Found by an OverSpec pair, fix on and off at the same moment.",
    "quote": "186 frames (3.7 s) before the first commit",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/pippo.md",
+   "text": "At the end of a level the original leaves its last view, figures included, for about 190 frames round the BONUS banner; sprites switched off there left an empty board until the buffer with the pictures was copied to the screen first.",
+   "quote": "where the original keeps its figures for 190 frames",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
