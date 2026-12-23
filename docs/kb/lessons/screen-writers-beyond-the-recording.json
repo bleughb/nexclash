@@ -8,6 +8,24 @@
    "text": "The room fade 0xD040 clears the play area's attributes and pixels on the 78 room exits the room table marks; no recording took one, so the survey never listed it; found by the address search, hooked at 0xD051 and unit-tested.",
    "quote": "The room fade (0xD040) is in no recording: unit case only",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/pogo.md",
+   "text": "B2 2026-12-21: hookdiff ghosts after a title screen: the ROM's CL-LINE (0xDC1F) cleared a screen with figure sprites up; all five CL-LINE calls and the screen-third copy hooked to hide every sprite, with unit cases started at the four sites the recording never runs.",
+   "quote": "the title screen at frame 211 (0xDC1F) replaced a screen with figures shown",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/pogo.md",
+   "text": "Beta 1 hooked the menu screens but not the clear after a lost life (0xADA7), which the recording never reaches: every sprite of the lost life stayed. A free run with one key held loses lives; run one in every verify.",
+   "quote": "no hook was there, so every figure of the lost life kept its layer and its sprite",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/pogo.md",
+   "text": "Hook a screen clear where its pixels go, not at its first instruction: this one ran seven frames through the ROM's addresses first, and the figures vanished early beside a picture that still stood. Check that no sprite goes while its figure's pixels are lit.",
+   "quote": "seven frames before the loop reached the screen",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
