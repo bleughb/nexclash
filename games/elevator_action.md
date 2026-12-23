@@ -119,6 +119,8 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Look moment 2: build b661fa0f: same place; the spy a solid red man in front of the yellow door, his shot white with a black ring between him and the agent, who stands whole in dark white before the grey lift: his black ring parts them.
 - Look moment 3: build b661fa0f: same place; two spies overlap at the lower left as in the original, the front one whole; three white shots where the original has its blue dots; doors, lamps and lift rope untouched.
 - Look moment 4: build b661fa0f: same place; two red spies before doors and wall, one colour over yellow, cyan and black alike; two shots; nothing left behind where they stood before.
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 886, (79, 88): look there); g not judged: items the notes keep on the ULA ("walls, doors, lifts, stairs, lamps, car, helicopter, rope, panel, texts stay on the ULA"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`; h not judged: the gaps of 1 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 1191 (build frame 1186) at (58, 102)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (B1)
 - Engine `elevator_action`: figures drawn onto the ROM, notes, buffer to the screen by DMA and sprites right after the game's wait.
@@ -157,3 +159,4 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-23 stage A1 (design: figures drawn into the ROM, sprites and a fast copy right after the interrupt, the slow copy stays for its music).
 - 2026-12-23 stage B1 (hooks, engine, forced scenes).
+- 2026-12-24 stage B2 (verifier with real deaths and still frames, look, B2 passed): survey skipped: survey done at stage 0, kept in the run folder.

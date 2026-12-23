@@ -146,5 +146,60 @@
    "status": "pass",
    "build": "b661fa0f"
   }
- ]
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "b661fa0f1508cd9e7bc757c20a64a059",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 886, (79, 88): look there)",
+    "player-colour": "4 of 9 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"walls, doors, lifts, stairs, lamps, car, helicopter, rope, panel, texts stay on the ULA\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 1191 (build frame 1186) at (58, 102))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 886, (79, 88): look there)",
+    "g": "items the notes keep on the ULA (\"walls, doors, lifts, stairs, lamps, car, helicopter, rope, panel, texts stay on the ULA\"), where they have the game's attribut",
+    "h": "the gaps of 1 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 1191 (build frame 1186) at (58, 102))"
+   },
+   "pace": 1.0014,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "b661fa0f1508cd9e7bc757c20a64a059",
+    "note": "not recorded",
+    "builds": {
+     "sprites_nooutline": "738454be025bf134213d2237f2e17828",
+     "sprites_white": "4d323e368e1dceab6a6542262a9de51f",
+     "sprites_yellow": "6c00135fa70e982b7a6f9a8ebcc0dffb"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
 }
