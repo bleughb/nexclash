@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "video_pool_sprites.nex",
-   "md5": "f02d81cf828140694cec9d03784357f0"
+   "md5": "e26bb2625f25cf4e0cea2722ec69dc49"
   }
  },
  "repro": [],
@@ -110,9 +110,9 @@
   "next_experiment": "hardware: the balls roll as in the original, none is left behind, the break shot keeps its speed"
  },
  "built_from": {
-  "sources": "f9fc43fe96250924",
+  "sources": "ac1b122dffd76bd5",
   "outputs": {
-   "sprites": "f02d81cf828140694cec9d03784357f0"
+   "sprites": "e26bb2625f25cf4e0cea2722ec69dc49"
   }
  },
  "results": [
@@ -122,7 +122,7 @@
    "scope": "the recording",
    "evidence": "games/video_pool.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "f02d81cf"
+   "build": "e26bb262"
   }
  ]
 }

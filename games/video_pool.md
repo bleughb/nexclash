@@ -50,7 +50,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Hide 0xACEF: not reached: with a ball on show; 0x9520 has taken every ball off before the name entry comes
 - Hide 0xB22E: not reached: with a ball on show; the code belongs to the intro, which draws no ball
 - Pictures: 7 balls and 1 cross, made at the build from the unshifted graphics 0xD000-0xD14F; a ball is 15 x 15, with its outline 17 x 17, so it takes three sprites: the ball with its outline's left and upper side, and one each for the outline's right and lower side (the same two patterns for all). Ten patterns in all, loaded once. At most 11 entries in the whole recording; the list has room for 16 balls and the cross.
-- Hook memory: 0x6000-0x67C3 (free, see below 0x8000: 0x5D98-0x8039 was never touched in the whole recording). Start-up tail 0x5B00.
+- Hook memory: 0x6000-0x67C3 (free: 0x5D98-0x8039 was never touched in the whole recording). Start-up tail 0x5B00.
 - Interrupts: the hooks run mostly inside the handler with interrupts off, sometimes after the ROM beeper has turned them on (0x9786 with the handler cut to EI / RET, which touches no hook state). The list is updated with interrupts held off and the state found is given back (patch.iff-safe-read).
 - Timing: one draw takes 2,450-2,550 T in the original and as long in the build: hook, silent drawer at 28 MHz, then a wait (W_DRAW 230 rounds, set in an emulator with the 48K's memory waits: 225 and less put the build 1 to 2 frames ahead in a break shot, 250 put it 9 behind). The original loses interrupts in its busiest frames and so does the build, in nearly the same ones. Without memory waits (simulator) an interrupt takes 600 T more on average.
 - Smoothness: the balls already move 50 times a second to the pixel; what goes is the blink of the XOR erase and redraw in view of the beam.
@@ -60,7 +60,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Default 1: met: every ball (table, rack, panel) and the aim cross are sprites, solid, from every caller of 0x9548 and 0x9371 (111,780 draws).
 - Default 2: met: table, cushions, pockets, power gauge, scores and text stay on the ULA; the screen equals the original's without its balls after every interrupt.
 - Default 3: met: balls never overlap by more than their outlines (the game's own collisions keep them 16 apart); the cross meets no ball; the verify compares every sprite pixel where no two outlines cross.
-- Default 4: met: one fixed colour per figure type, from a table in the build (KINDS): cue ball dark white, balls 1, 3, 5 blue, balls 2, 4, 6 red, aim cross red; black edge round all; never read from the screen; provisional. A ball keeps its colour when it is potted and shown in the panel.
+- Default 4: met: one fixed colour per figure type, from a table in the build (KINDS): cue ball dark white, balls 1, 3, 5 dark blue, balls 2, 4, 6 dark red, aim cross dark red (the panel's own blue and red); black edge round all; never read from the screen; provisional. A ball keeps its colour when it is potted and shown in the panel.
 - Default 5: met: figures stay as long as the original shows them: every ball is taken off by the game's own second draw or with the clear that takes it (Hide lines).
 - See-through effect: no: the balls are full discs; the XOR shows only where two balls' boxes touch or at a cushion's edge, for a frame, and is no intended effect (the survey's candidate 0x93E1-0x93FC is the line filler of the gauge and cushions)
 - Player colour: dark white

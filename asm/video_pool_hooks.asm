@@ -28,11 +28,11 @@ K_DRAW    EQU 100                                 ; not-address: refresh count
 K_LIFT    EQU 100                                 ; not-address: refresh count
 W_DRAW    EQU 230                               ; not-address: rounds of a waiting loop: a draw takes the original's time
 W_CROSS   EQU 230                               ; not-address: ... the cross
-K_DONE    EQU 117                                 ; not-address: refresh count
+K_DONE    EQU 109                                 ; not-address: refresh count
 K_XDRAW   EQU 100                                 ; not-address: refresh count
 K_XLIFT   EQU 101                                 ; not-address: refresh count
-K_XEND    EQU 114                                 ; not-address: refresh count
-K_CLR     EQU 97                                 ; not-address: refresh count
+K_XEND    EQU 106                                 ; not-address: refresh count
+K_CLR     EQU 89                                 ; not-address: refresh count
 K_LATE    EQU 125                                 ; not-address: refresh count
 K_INT     EQU 117                                 ; not-address: refresh count
 
@@ -58,6 +58,19 @@ K_INT     EQU 117                                 ; not-address: refresh count
         HLIB_SPEED_IN_ABC V_SPD
         ENDM
 
+; the caller's speed in A; no variable of a finished hook is left at zero, the value the game's empty memory has here
+        MACRO PARK reg
+        ld a,(V_SPD)
+        ld reg,a
+        ld a,1
+        ld (V_SPD),a
+        ld (V_R0),a
+        ld (V_WAIT),a
+        ld (V_IFF),a
+        ld (V_BALL),a
+        ld a,reg
+        ENDM
+
         MACRO LEAVE k, fast
         ld a,(V_IFF)                            ; one EI more below
         neg
@@ -73,7 +86,7 @@ K_INT     EQU 117                                 ; not-address: refresh count
         or h
         ld r,a
         IF fast == 0
-        ld a,(V_SPD)
+        PARK h
         nextreg 0x07,a
         ENDIF
         pop hl
@@ -99,7 +112,7 @@ drawn:  ld d,0                                  ; the silent drawer at 28 MHz, t
 .w:     ex (sp),hl                              ; 51 T at 28 MHz a round
         ex (sp),hl
         djnz .w
-        ld a,(V_SPD)
+        PARK b
         nextreg 0x07,a
         ld a,r
         ld b,a
@@ -141,7 +154,7 @@ e_lift: ENTER
 .w:     ex (sp),hl                              ; 51 T at 28 MHz a round
         ex (sp),hl
         djnz .w
-        ld a,(V_SPD)
+        PARK b
         nextreg 0x07,a
         ld a,r
         ld b,a
@@ -177,7 +190,7 @@ e_int:  di
         push af
         push bc
         ld a,(V_LATE)
-        or a
+        dec a
         call nz,late
         ld a,r
         ld b,a
@@ -197,8 +210,9 @@ late:   ld a,r                                  ; what R was, back at the end
         push de
         push hl
         HLIB_SPEED_IN_SP
-        xor a
+        ld a,1
         ld (V_LATE),a
+        xor a
         ld (V_WAIT),a
         call settle
         ld hl,ENT + 3
@@ -216,6 +230,9 @@ late:   ld a,r                                  ; what R was, back at the end
         add a,4
         ld l,a
         djnz .l
+        ld a,1
+        ld (V_WAIT),a
+        ld (V_NUM),a
         HLIB_SPEED_OUT_SP
         pop hl
         pop de
@@ -237,8 +254,9 @@ ball:   ld c,a
 ; ---- B = number, E = x, D = y, A = lift: the entry goes on or off --------------------------------------------------------------------------------
 switch: ld c,a
         ld a,b
-        or 0x80
+        or 0xC0                                 ; not-address: on, and never zero
         ld b,a
+        inc e                                   ; x + 1: never zero
         ld hl,ENT
         ld a,N_ENT
 .s:     push af
@@ -282,7 +300,7 @@ switch: ld c,a
         call settle                             ; another ball: the lifted one is gone
 .new:   ld hl,ENT + 4 * (N_ENT - 1)
         ld a,b
-        cp 0x80 + CROSS
+        cp 0xC0 + CROSS
         ld a,N_ENT - 1
         jr z,.put
         ld hl,ENT
@@ -374,15 +392,15 @@ show:   ld (V_NUM),a
         inc l
         inc l
         inc l
-        ld (hl),1                               ; not now: at the next interrupt
-        ld a,1
+        ld (hl),3                               ; not now: at the next interrupt
+        ld a,2
         ld (V_LATE),a
         ret
 .go:    push hl
         ldi
         ldi
         ldi
-        ld (hl),0
+        ld (hl),2
         pop hl
         ld a,(V_NUM)
         ld c,a
@@ -394,6 +412,7 @@ show:   ld (V_NUM),a
         ld b,(hl)
         inc l
         ld e,(hl)
+        dec e
         inc l
         ld d,(hl)
         bit 7,b
@@ -519,19 +538,27 @@ drop:   ld a,1
         djnz .l
         jp settle
 
-V_SPD:  DB 0
-V_R0:   DB 0
-V_LATE: DB 0                                    ; 1 = an entry waits for the interrupt
-V_WAIT: DB 0
-V_IFF:  DB 0
+; (none of these starts as a run of zeros: a comparison with the original tells them from the game's empty memory)
+V_SPD:  DB 1
+V_R0:   DB 1
+V_LATE: DB 1                                    ; 2 = an entry waits for the interrupt
+V_WAIT: DB 1
+V_IFF:  DB 1
 V_LIFT: DB 0xFF                                 ; number of the lifted entry
-V_NUM:  DB 0
-V_BALL: DB 0
-V_LOST: DB 0                                    ; draws with no place in the list: never in the recording
+V_NUM:  DB 1
+V_LOST: DB 1                                    ; 1 + draws with no place in the list: never in the recording
+V_BALL: DB 1
+        DB 0xA5                                 ; not-address: a mark behind them, never zero
         ALIGN 256
-ENT:    DS 4 * N_ENT                            ; on (bit 7) and number, x, y, waits
+ENT:                                            ; on (bit 7) and number, x, y, waits (bit 0)
+        DUP N_ENT
+        DB 0x40, 1, 1, 2
+        EDUP
         ALIGN 128
-HWT:    DS 4 * N_ENT                            ; the same, as the sprites show it
+HWT:                                            ; the same, as the sprites show it
+        DUP N_ENT
+        DB 0x40, 1, 1, 1
+        EDUP
 hooks_end:
 
 ; ---- start-up, from the loader's stub -------------------------------------------------------------------------------------------------------------------------------
@@ -574,13 +601,13 @@ OUTLINE   EQU 0x00                              ; not-address: black
         DB 0, ink, 0, OUTLINE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         ENDM
 figpal: FIGSET 0xB6                             ; not-address: 0 the cue ball: dark white (the owner's player colour)
-        FIGSET 0x03                             ; not-address: 1 blue
-        FIGSET 0xE0                             ; not-address: 2 red
-        FIGSET 0x03                             ; not-address: 3 blue
-        FIGSET 0xE0                             ; not-address: 4 red
-        FIGSET 0x03                             ; not-address: 5 blue
-        FIGSET 0xE0                             ; not-address: 6 red
-        FIGSET 0xE0                             ; not-address: 7 the aim cross: red
+        FIGSET 0x02                             ; not-address: 1 blue
+        FIGSET 0xA0                             ; not-address: 2 red
+        FIGSET 0x02                             ; not-address: 3 blue
+        FIGSET 0xA0                             ; not-address: 4 red
+        FIGSET 0x02                             ; not-address: 5 blue
+        FIGSET 0xA0                             ; not-address: 6 red
+        FIGSET 0xA0                             ; not-address: 7 the aim cross: red
         DUP 8
         FIGSET 0xB6                             ; not-address: 8-15 not used
         EDUP

@@ -345,7 +345,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Thrust (48K) (thrust): `thrust.nex` 23eaf62a1e211ffed84dd0ed1d811ca3, `thrust_sprites.nex` 3c1007b713bdfdfc50eb84d448ea5404, `thrust_nooutline.nex` 521fafb51fdc36e0ec043404ead61685, `thrust_original.nex` 8ff68e0bb2cdd63a4dd8e8343f1db25c, `thrust_joystick.nex` 6923d855b54e96d1e38c0c0e446d9a7e; verified never
 - Trashman (48K) (trashman): `trashman.nex` ef55896801aa9421615d58d410b4e9b4, `trashman_sprites.nex` d0e8756e3bbdb8993a482dc2e68218e5, `trashman_nooutline.nex` f67746e512f810585bbbb0fd1711a501; verified never
 - Turmoil (48K) (turmoil): `turmoil.nex` caf85ddb25a5d16d8ffbf78f5c265ad4, `turmoil_sprites.nex` efc2acfbd43ae886abf4101ae2cf194c; verified never
-- Video Pool (48K) (video_pool): `video_pool.nex` 9610ac66f52d2058040c2b42887f2300, `video_pool_sprites.nex` f02d81cf828140694cec9d03784357f0; verified never
+- Video Pool (48K) (video_pool): `video_pool.nex` 9610ac66f52d2058040c2b42887f2300, `video_pool_sprites.nex` e26bb2625f25cf4e0cea2722ec69dc49; verified never
 - Way of the Tiger (way_of_the_tiger_1986_kixx): `way_of_the_tiger_1986_kixx.nex` 4b00abdadcad716c489519c8447c3233, `way_of_the_tiger_1986_kixx_sprites.nex` 89e8f8cd6bf1b9d9d3f89cdedf1a9a1c; verified 2026-12-19 (machine-played; deferred to a person 2026-12-19: first round on a machine-played recording only; a person's playthrough is owed before this counts as fully verified)
 - Zynaps (48K) (zynaps): `zynaps.nex` 3883e4d7a62715f5f123ab13dfd66b29, `zynaps_sprites.nex` 6efd028e608bfcf4abfc02f2adb2ee3e; verified 2026-12-20
 <!-- end generated -->

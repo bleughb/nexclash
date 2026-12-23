@@ -32,8 +32,8 @@ FRAME, LINE_T, LINES_N, TOP_T = 69888, 224, 312, 14336      # not-address: 48K: 
 
 # The figures: (name, paint key, RRRGGGBB). One fixed colour each, the palette row is its place here; the same bytes as asm figpal.
 # Agent-chosen but the cue ball's, provisional.
-KINDS = (('the cue ball', 'cue_ball', 0xB6), ('ball 1', 'ball_1', 0x03), ('ball 2', 'ball_2', 0xE0), ('ball 3', 'ball_3', 0x03),
-         ('ball 4', 'ball_4', 0xE0), ('ball 5', 'ball_5', 0x03), ('ball 6', 'ball_6', 0xE0), ('the aim cross', 'cross', 0xE0))
+KINDS = (('the cue ball', 'cue_ball', 0xB6), ('ball 1', 'ball_1', 0x02), ('ball 2', 'ball_2', 0xA0), ('ball 3', 'ball_3', 0x02),
+         ('ball 4', 'ball_4', 0xA0), ('ball 5', 'ball_5', 0x02), ('ball 6', 'ball_6', 0xA0), ('the aim cross', 'cross', 0xA0))
 OUTLINE = 0x00                          # not-address: black
 _row = lambda c: bytes([0, c, 0, OUTLINE]) + bytes(12)
 FIGPAL = b''.join(_row(k[2]) for k in KINDS) + _row(0xB6) * 8
@@ -371,7 +371,7 @@ def entries(patch, ns, table):
     """[(number, x, y)] switched on in one of the hooks' two tables, and those that wait."""
     o = patch.syms[table] - HOOKS
     rows = [ns.code[o + 4 * i:o + 4 * i + 4] for i in range(N_ENT)]
-    return [(r[0] & 7, r[1], r[2]) for r in rows if r[0] & 0x80]
+    return [(r[0] & 7, r[1] - 1, r[2]) for r in rows if r[0] & 0x80]
 
 
 def shadow(mem, inks, lst):
@@ -444,7 +444,7 @@ def event(patch, mem, R, ns, speed=0, stop=None):
     if nm.c['pattern bytes']:
         f.append('a pattern sent in play')
     o = patch.syms['V_LOST'] - HOOKS
-    if ns.code[o]:
+    if ns.code[o] != 1:
         f.append(('no place in the list', ns.code[o]))
     sites = {a + i for a, _o, new in patch.sites for i in range(len(new))}
     md = [a for a in _diffs(oa, pa) if a not in sites and not 0 < (sp0 - a) & 0xFFFF <= MAX_CLEARANCE]
@@ -453,7 +453,7 @@ def event(patch, mem, R, ns, speed=0, stop=None):
     have, hw = sorted(entries(patch, ns, 'ENT')), sorted(entries(patch, ns, 'HWT'))
     if have != sorted(ns.true):
         f.append(('the list is not the game\'s', have, sorted(ns.true)))
-    late = ns.code[patch.syms['V_LATE'] - HOOKS]
+    late = ns.code[patch.syms['V_LATE'] - HOOKS] == 2
     lifted = ns.code[patch.syms['V_LIFT'] - HOOKS] != 0xFF
     if R[24] in FIRSTS and [e for e in start if e not in ns.true and e not in hw]:
         f.append('a ball blinks: off between the two halves of its move')
@@ -463,7 +463,7 @@ def event(patch, mem, R, ns, speed=0, stop=None):
         want, got = picture(patch, mem, hw), sprite_pixels(ns, patch.pal)
         if not overlapping(hw) and want != got or {k for k in want} != {k for k in got}:
             f.append(('sprite pixels', len([k for k in set(want) | set(got) if want.get(k) != got.get(k)])))
-    return f, {'draws': n[0], 't': nm.now() - t0 - (ro[25] - R[25]), 't_old': ro[25] - R[25], 'late': bool(late), 'cells': {(y >> 3) * 32 + (x >> 3) for _n, X, Y in ns.true for x in (X, X + 14) for y in (Y, Y + 14) if x < 256 and y < 192},
+    return f, {'draws': n[0], 't': nm.now() - t0 - (ro[25] - R[25]), 't_old': ro[25] - R[25], 'late': late, 'cells': {(y >> 3) * 32 + (x >> 3) for _n, X, Y in ns.true for x in (X, X + 14) for y in (Y, Y + 14) if x < 256 and y < 192},
                'held': sum(1 for a in range(hwaddr.ATTR, hwaddr.PRINTER_BUFFER) if oa[a] != pa[a])}
 
 
@@ -740,12 +740,12 @@ def negative_patches(patch):
         if code.count(old) != times:
             raise ValueError('negative control: %s found %d times' % (old.hex(), code.count(old)))
         return Patch(code=code.replace(old, new))
-    speed = b'\x3A' + (patch.syms['V_SPD']).to_bytes(2, 'little') + b'\xED\x92\x07'
+    speed = b'\xED\x92\x07'
     call = b'\xC4' + patch.syms['late'].to_bytes(2, 'little')
     clr = b'\xED\x44\xC6' + bytes([code[code.index(b'\xED\x44\xC6') + 3]])
     make = {'the drawer still writes to the screen': lambda: Patch(stores=True),
             'a ball in another ball\'s colour': lambda: rom(b'\x78\x87\x87\x87\x87\xB4', b'\x78\x87\x87\x87\xB7\xB4'),
-            'speed left at 28 MHz': lambda: rom(speed, speed[:3] + bytes(3), code.count(speed)),
+            'speed left at 28 MHz': lambda: rom(speed, bytes(3), code.count(speed)),
             'R one short': lambda: rom(clr, clr[:3] + bytes([clr[3] - 1]), code.count(clr)),
             'written under the beam': lambda: rom(b'\xFE\x15\xC9', b'\xFE\x00\xC9'),
             'the first half of a move not known': lambda: Patch(leave=('e_lift',)),
