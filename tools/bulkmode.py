@@ -2245,7 +2245,8 @@ class Layer2Layer(Layer):
 
 
 class Layer2Tap:
-    """The Layer 2 a build shows (A223), from the Next model's state at a moment: port 0x123B bit 1 (shown), NR 0x12 (the shown
+    """The Layer 2 a build shows (A223), from the Next model's state at a moment: port 0x123B bit 1 or NR 0x69 bit 7
+    (shown), NR 0x12 (the shown
     16K bank; NR 0x13 is the shadow bank, drawn into, not shown), NR 0x70 bits 5-4 (256 x 192 only; another resolution is not
     read: .why says so), the scroll NR 0x16 / 0x17, the palette offset NR 0x70 bits 3-0, the global transparent colour NR 0x14
     against each pixel's palette colour, the first Layer 2 palette (NR 0x43 bits 6-4 = 1, then 0x40, 0x41, 0x44) and the clip
@@ -2257,6 +2258,7 @@ class Layer2Tap:
         self.pal_i = self.pal_sel = 0
         self.pal9, self.half = [((i << 1) | (1 if i & 3 else 0)) for i in range(256)], None
         self.clip, self.clipi = [0, 255, 0, 191], 0
+        self.first, self.over = set(), {}       # palette entries with the priority bit (NR 0x44, second byte bit 7); layer()'s pixels of them
 
     def sync(self):
         log = (self.st or {}).get('nrlog') or []
@@ -2273,23 +2275,26 @@ class Layer2Tap:
             elif reg in (0x41, 0x44) and (self.pal_sel >> 4) & 7 == 1:      # the first Layer 2 palette
                 if reg == 0x41:
                     self.pal9[self.pal_i] = (val << 1) | (1 if val & 3 else 0)
+                    self.first.discard(self.pal_i)
                 elif self.half is None:
                     self.half = val
                     continue
                 else:
                     self.pal9[self.pal_i], self.half = (self.half << 1) | (val & 1), None
+                    (self.first.add if val & 0x80 else self.first.discard)(self.pal_i)
                 if not self.pal_sel & 0x80:
                     self.pal_i = (self.pal_i + 1) & 0xFF
         self.seen = len(log)
 
     def layer(self):
-        """-> Layer2Layer over the 256 x 192 paper; empty while Layer 2 is hidden (port 0x123B bit 1 clear) or not read."""
+        """-> Layer2Layer over the 256 x 192 paper; empty while Layer 2 is hidden (neither port 0x123B bit 1 nor NR 0x69 bit 7) or not read."""
         out = Layer2Layer()
         if self.st is None:
             return out
         self.sync()
         nr, pages = self.st['nr'], self.st.get('pages') or {}
-        if not (self.st.get('ports') or {}).get(0x123B, 0) & 2:
+        self.over = {}
+        if not ((self.st.get('ports') or {}).get(0x123B, 0) & 2 or nr.get(0x69, 0) & 0x80):
             return out
         if nr.get(0x70, 0) & 0x30:
             self.why = 'Layer 2 at another resolution than 256 x 192 (NR 0x70 = 0x%02X) is not read' % nr[0x70]
@@ -2306,9 +2311,12 @@ class Layer2Tap:
             if rgb[row[0]] is None and row.count(row[0]) == 256:
                 continue
             for x in range(x1, x2 + 1):
-                c = rgb[row[(x + sx) & 255]]
+                v = row[(x + sx) & 255]
+                c = rgb[v]
                 if c is not None:
                     out[(x, y)] = c
+                    if (v + off) & 0xFF in self.first:
+                        self.over[(x, y)] = c
         return out
 
 
@@ -2336,17 +2344,28 @@ def unsent_patterns(shots):
 
 
 def shown_layer(tap):
-    """The layer a moment judges: the sprite layer; a build that shows no sprite then, its Layer 2 overlay (A223), if shown."""
+    """The layer a moment judges: the sprite layer without what Layer 2 priority pixels cover; a build that shows no sprite then, its
+    Layer 2 overlay (A223), if shown."""
     got = tap.layer()
     lay = SpriteLayer(got)
     for k in ('under', 'who', 'box', 'clip'):        # a plain copy lost them: depth, holes and the clip window were judged blind
         setattr(lay, k, getattr(got, k, getattr(lay, k)))
     lay.unsent, lay.dma = tuple(getattr(tap, 'unsent', ())), getattr(tap, 'dma', False)
-    if lay or getattr(tap, 'st', None) is None:
+    if getattr(tap, 'st', None) is None:
         return lay
     if getattr(tap, 'l2', None) is None:
         tap.l2 = Layer2Tap(tap.st)
-    return tap.l2.layer() or lay
+    if not lay:
+        return tap.l2.layer() or lay
+    tap.l2.sync()
+    if tap.l2.first:                             # Layer 2 pixels with the priority bit lie over every sprite: what they cover is not shown
+        tap.l2.layer()
+        for p in [p for p in lay if p in tap.l2.over]:
+            del lay[p]
+            for k in ('under', 'who'):
+                if isinstance(getattr(lay, k), dict):
+                    getattr(lay, k).pop(p, None)
+    return lay
 
 
 def mark_overlay(shots, notes):
@@ -4326,6 +4345,18 @@ def selfcheck():
     ishot = {'frame': 300, 'before_scr': blank, 'before_pic': looksbs.ula_picture(blank), 'after_scr': blank,
              'after_pic': looksbs.draw_layer(looksbs.ula_picture(blank), inside), 'layer': inside}
     want(inside and judge_items([ishot], 1.0, a)[0]['f'], 'a wrong colour inside the clip window passed item f: %r' % sorted(set(inside.values())))
+    # Layer 2 pixels with the priority bit cover a sprite, those without it do not
+    for bit_, left_ in ((0x80, 8), (0, 16)):
+        lst = {'nr': {0x15: 1, 0x69: 0x80, 0x12: 8, 0x14: 0xE3}, 'nrlog': [(0x43, 0x20), (0x40, 5), (0x41, 0xE0), (0x43, 0x10), (0x40, 7), (0x44, 0x1C), (0x44, bit_)],
+               'pages': {n: bytearray([0xE3]) * 8192 for n in range(16, 22)}, 'ports': {}}
+        lst['pages'][16][8 * 256 + 8:8 * 256 + 16] = bytes([7]) * 8
+        ltap = SpriteTap(None, lst)
+        ltap.write_port(None, 0x303B, 0)
+        for k in range(256):
+            ltap.write_port(None, 0x5B, 5 if k < 16 else 0xE3)
+        for v in (40, 40, 0, 0x80):
+            ltap.write_port(None, 0x57, v)
+        want(len(shown_layer(ltap)) == left_, 'a sprite under Layer 2 with priority bit %d: %d pixels shown' % (bit_ >> 7, len(shown_layer(ltap))))
     # a Copper list (NEXTREG 0x61-0x63): nothing before it is started, then its sprite moves; NEXTREG 0x7F read back; the HALT ends it
     cst = {'nr': {0x15: 1}, 'nrlog': [(0x43, 0x20), (0x40, 0x05), (0x41, 0xE0)]}
     ctap = SpriteTap(None, cst)
