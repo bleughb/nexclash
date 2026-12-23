@@ -23,6 +23,7 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
+- observed: what the survey saw is settled in the Patch plan below: routines, records and pictures were read there.
 
 ## Patch plan (STANDARD 4-5)
 - First questions: clash: yes, strong to the eye: a figure is composed into tiles that keep the scenery's colour, so on black floors the ninja and the beasts are a green, cyan or yellow net in a net of the same colour, and on grass and boards they are black on dark texture. BASIC: no. Edition: 48K game (the listed file is a 128K-mode snapshot of it), one load. In play: yes. Relative: none known.
@@ -42,7 +43,6 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - Colours of the copy: the original writes them only when 0xD2A6 is 0; if not, IY is 0 and it writes 322 bytes from address 0 into the ROM: the hook's page is not at slot 0 while the copier runs, so they go nowhere, as in the original.
 - Which figures: the records in the order the composer takes them (list at 0xCACD), as hook 1 noted them in this pass. Place on the screen: (x and 0xFFFE) - 8 * column + 40, y - 8 * row + 8, with column and row from (0xB275) - 0xDD9F = row * 96 + column.
 - Sprite memory: 4-bit patterns, 128 at most. The pictures would need 84 + 96 + 15 = 195, so they stay in a bank and are sent when a record's picture changes: two sets of 4 patterns for each of records 0 to 3, two sets of 1 for records 4 to 6: 38 patterns, 22 hardware sprites at most. The set not on show is written, then shown. Mirrored by the sprite's own bit (a 24-wide picture moves 8 pixels then: its spare column changes sides).
-- Which display lines: the original's copy starts anywhere in the frame and runs 1.4 frames, so a step is torn through the window and through the figure in most passes; in the build view and sprites change below the window, whole. A hook that starts the copy inside lines 8-119 would show a torn step, and sprites set before the copy would stand 8 pixels off the scenery for a frame.
 - Pace: hook 1 adds 613 T a figure; hook 2 takes that off its own wait (figures counted). All other code runs at 3.5 MHz as before, its beeps too. The passes last 2.3 to 5 frames.
 - Hook memory: stubs in free ROM bytes of the ROM copy at 0x386E, code, tables and all variables in a Next page at slot 0 while a hook runs, pictures in banks 13 and 14 at slot 1 while they are sent. Nothing in the game's RAM but its map, for the length of the copy. The start-up tail at 0x8600. No variables in 0x2000-0x3FFF of the ROM copy.
 - Reads its own picture: no. The whole recording was run twice, the second time with every picture and mask zeroed (0x5B00-0x80FF): at every 200th frame all memory from 0x8100 up was equal but the private tiles' pixels (0xF4E0-0xF7D7), the stack's dead bytes and, on the end pages, the kept copy of the panel.
@@ -76,7 +76,7 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - Draws 0xB2BF-0xB2E1: the view copy, stays, with clean tiles.
 - Draws 0xD274-0xD27D: opening picture, stays, clip window follows.
 - Draws 0xD221-0xD227, 0xD23F: closing picture, stays, clip window follows.
-- Draws 0xDB82: inks of the last scene run round, 400 turns: the figures' ink with them (e_turn 0xDB72, e_run 0xDB89: the turn is cut in two at the ninja's middle, there his colour changes); black details stay.
+- Draws 0xDB82: inks of the last scene run round, 400 turns: the figures' ink with them (e_turn 0xDB72, e_run 0xDB89: the turn is cut in two at the ninja's middle, there his colour changes); black details stay. On the emulators his colour is the step before for one single frame in 55 of 385 frames (OverSpec) and 68 of 389 (JNext): the beam can be past him when the sweep comes by.
 - Draws 0xA268: the pause text's ink, stays.
 - Draws 0xB8E6-0xB92E: message bar under the window, stays.
 - Draws 0xBC3D-0xBC91: texts and digits, stays; in the window they cut the figures.
@@ -105,7 +105,7 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - Event level end: as room change.
 - Event ending: 0xDB37 at frame 81,650: as above over the still picture with its figures, then 0xCD16 and the page.
 - Not understood: none. Not reached in the recording: the angry Kwon's text, the pause and the end by lost energy; the pause, that end, the last scene and a level change were forced from states of the recording and looked at in an emulator beside the original.
-- Biggest risk: the text cut-outs and the two clip windows are small paths that play seldom shows.
+- Biggest risk: the text cut-outs and the two clip windows: small paths that play seldom shows.
 - Design asks: effects, outlines, colour differs, colour none, items
 - Pace start: 20-30:3; 60-70:0
 - Pace keys: 5, 6, 7, 8, 0
@@ -115,12 +115,13 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 ## Results
 - Whole recording (by hand; not B3's stamp): 83,169 frames, all 21 levels. 2,788 of its 29,066 passes (every one of the first 2,000 frames, then every 13th), and in a run of their own all 3,742 with a thing or star in the view; all 24 closings, 25 openings, 6 texts over the window, 3 wipes and the first 9 of 400 turns of the last scene, on the original and the build from the same state: every register with R, all memory, 1,667,403 sprite pixels, and 2,430,539 pixels of the original against the build's scenery with the game's masks and pictures over it: nothing differs. 280,381 ink pixels of things against the ink the game had just written there: none differs (the build before the tester's report fails here).
 - Every frame: in 46,674 frames the original's window changed, each time within a pass, a text, a closing, the last scene or a wipe: nothing else draws there while the sprites stand still. Free memory: 0x8140-0x86FF not read, written or run in 83,169 frames.
+- Independent test of build 04666caa on two emulators: passed (star on the floor and in flight, burst, smoke, the whole last scene with its page); not repeated on it: energy lost with the failure page and a second game, passed on the build before. That build (cadd6f97) had failed: a lying star in one colour, the burst as its own negative; the last scene's ninja kept his colour.
 - Short key taps (2 to 25 frames, JNext, beside the original): 47 pauses and 46 ends of pause, 5 calls of Kwon, 30 steps: the same numbers in both.
 - Visible colour: method: the attribute of every cell under a sprite pixel and of every cell of a thing after each copy, against the colour of the tile under it; 48,255 cells checked, 0 hold a figure colour; the original had 764 (the things' squares).
 - Pace: the emulator gives the build the original's time a pass within 0.1 % (504 passes, menu and first level); the divergence check: 556 passes, none differs.
 
 ## Lessons
-- [local: the composer given an empty picture] failed: it drew the right screen, but 800 bytes of the game's tiles and seven registers then differed from the original at every pass, and the divergence check rightly will not wave that through. Cost: one rebuild of two routines. Sign in the plan: "Build's own bytes" longer than 64 bytes. Cure: leave the composer alone and take its tiles out of the map for the length of the copy, from the bytes the game itself keeps for that.
+- [local: the composer given an empty picture] failed: the right screen, but 800 bytes of tiles and seven registers unlike the original at every pass, which the divergence check rightly refuses. Cure: leave the composer alone, take its tiles out of the map for the length of the copy.
 - [local: the game's own masks and pictures laid over the build's scenery] worked: at every pass the result must be the original's window bit for bit; it proves place, picture and order without trusting the sprites' own model.
 - [local: figure colours chosen by the picture, not by who carries it] failed: a star is white in flight (record 6) but blinks on the floor (records 4, 5), where the game recolours its cells; it was built white in both. Found by the independent tester; every check passed. Cure: list the colour writers and compare what they write with the sprites, cell by cell; that check fails on the old build.
 - [local: ink taken for the body in every picture] failed: burst, smoke and star are light with thin dark lines; with ink as the body they came out as their own negatives. Draw every kind beside the original on a light and on a dark floor before choosing which half gets the colour.
@@ -138,7 +139,7 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - patch.display-atomic-switch: used: sprites and view change in one gap below the window
 - patch.pace-limiter: used: the copy's own time waited out, less the notes of the figures
 - patch.restore-speed: used at every hook
-- patch.preserve-r: used at every hook
+- patch.preserve-r: used at every hook; interrupts are never on, so none falls between reading and writing R; the game reads R in seven places
 
 ## Lesson use
 - [none: no shared lesson read]
