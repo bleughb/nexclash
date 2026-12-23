@@ -33,6 +33,7 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 
 ## Patch plan (STANDARD 4-5)
 - Routine 0xD0C1: figure plotter. Evidence: 0xD0FE LD (HL),A
+- Routine 0xB45C: figure plotter. Evidence: 0xB47A LD (HL),A
 - Routine 0xD1AC: attribute writer. Evidence: 0xD1CE LD (HL),A
 - Routine 0xD1F2: other. Evidence: 0xD1FB LDIR
 - Routine notes: 0xD0FE is preceded by 0xD0FD XOR (HL); 0xD1F2 copies the room's attributes to the second map 0x5FD0.
@@ -40,16 +41,18 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - Chosen: patch.xor-overlay-keep-ula (render.composition.xor true: 0xD0FD XOR (HL); logic reads pixels, so the picture must stay). Chosen: patch.attribute-shadow (render.paints_figure_attributes true: 0xD1CE LD (HL),A; screen.gameplay_reads_figure_attributes true: 0xCC65 LD A,(HL); mem.hook_page_slot_free true: slot 4 with interrupts on, any slot in a hook that holds them off). Chosen: patch.pace-limiter, patch.restore-speed, patch.preserve-r (hook library defaults). Rejected: patch.xor-shadow (logic reads figure pixels: 0xCC4B), patch.scratch-redirect (no back buffer), optimise.pattern-cache (at most 24 sprites, a picture is sent only when it changes).
 - Hooks:
   - 0xD0C1 (F3 32 F1 D1): JP h_plot, every caller. The word at SP tells the caller: 0xD0B4 (life bar) passes through. An entry already in the list = an erase: the sprite stays until the same owner's next draw, or goes at the next 0xAE88 if none comes. A new entry = the sprite moves there as the plot starts. Then the plotter body runs at 28 MHz and the hook waits to its original time (table by width, height and x AND 7). Returns with the routine's own EI.
+  - 0xB45C (F5 E5 4F): a second XOR plotter with no word in the first plan: the arrows of room 61 (called from 0xB3D0, 0xB3EF, 0xB40E, 0xB44A, 0xB458). A = x, B = y as in 0x5B07 (0x7F, 0x67, 0x47), picture 0xA978, 2 x 1 cells, no colours. Same list, same rule. It also tests the screen for a hit (0xB470 AND (HL)): the picture stays, so the hit stays.
   - 0xD1AC (E5 D5 ED 4B 08 5B): the box painter. Inside a figure's plot the values for 0x5800-0x5AFF go to the shadow only; the second map 0x5FD0 is written as now. Outside a figure's plot both get them.
   - 0xCBB8 and 0xCC62 (CD AC CE): the address helper of the two readers: fetches the cell and the two after it from the shadow into three bytes of the free printer-buffer span 0x5B20-0x5B22 and returns HL there.
   - 0xD1F2 (21 00 58): the room is set up: shadow = screen attributes, then the copy to 0x5FD0 from the shadow.
-  - 0xCE73, 0xCE9F, 0xBF53, 0xB852: small writers in play: the value goes to both.
+  - 0xCE73, 0xCE9F, 0xBF53, 0xB852, and three that were missing: 0xB700-0xB708 (the door sign that changes colour, room 17), 0xFCAB (flashing pieces of wall), 0xB07C (the window's colours 48 times at game over): small writers in play: the value goes to both.
   - 0xD274 (21 21 40): the window is cleared: list empty, sprites off. The menu and text screens all come through it.
-- Default 1: met: player, walkers, birds, clouds that move, rocket and helicopter pieces: every caller of 0xD0C1 but the life bar.
+- Default 1: met: player, walkers, birds, clouds that move, rocket and helicopter pieces: every caller of 0xD0C1 but the life bar; the arrows of 0xB45C.
 - Default 2: met: rooms, frame, life bar, text and the wall switches stay on the ULA.
 - Default 3: met: the game's draw order: objects in list order, the player in front.
 - Default 4: met: one fixed colour a figure: the player dark white, each object the ink of its own record. No screen cell is read.
-- Default 5: met: 0xD274 clears the sprites before every room, menu and text screen.
+- Default 5: figures stay as long as the original shows them: 0xD274 clears the sprites before every room, menu and text screen; while the window flashes at game over (0xB046) and in the flashing rooms they stay.
+- Hide 0xD274: the original keeps its figures +1 frames (recording)
 - Player colour: dark white
 - Figure colours: game: objects of the list 0x5B7D: byte 15 of each record (0x5B13) is painted by 0xD15B, constant for the object's life
 - Player figure: frame 8071, 45,118-58,133: the masked man drawn by 0xCC7B from 0xCD8B, the routine the control keys reach
@@ -60,14 +63,40 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - Holes: a non-ink pixel enclosed by ink is black body; one joined to the outside is transparent (between the legs, rotor and frame of the helicopter, the rocket's struts).
 - Colours of the 2 x 2 to 3 x 3 cell graphics are one ink each; body gaps black.
 - Paint names: player_0..17 (0xABB8, 32 bytes each), then object_ADDR by graphic address and size, for example object_9000, object_90C0, object_9160, object_93A0, object_94C0, object_95E0, object_9660, object_8210, helicopter_73BC, rocket_77D4, rocket_784C, flame_78EC; scenery hook: scenery_map after 0xD1F2.
+- Proved over the whole recording (102,678 frames): one list switched by every draw of both plotters and emptied at 0xD274 holds 1 to 7 entries at every pass of 0xAE88 (42,516 passes) and is never left with more; at most 18 sprites.
+- Pictures: 190 (address, size) in the whole recording, looked at on one sheet: 0x73BC-0x7BEC (helicopter, rocket, spaceman), 0x80A0, 0x8210, 0x9000-0xAB70 objects up to 3 x 3 and 2 x 5 cells, 0xABB8-0xAE17 the player, 0xA978 the arrow.
 - Sprites: each figure at its exact pixel, (width x 8 + 15) / 16 by (height x 8 + 15) / 16 sprites of 16 x 16, 4-bit: at most 24 for five 3 x 3 objects and the player; 48 pattern slots in two sets; 128 bytes a sprite sent only when the picture changes.
 - Pace plan: about 5 to 11 plots a pass at 10,241 T median. A plot's body at 28 MHz costs about 1,280 T of the original's time, the hook (list, at most 512 to 1,152 pattern bytes, attributes) an estimated 1,500 to 3,000 T, the wait gives back the rest. The busy wait 0xAEBD and the ROM calculator calls in 0xCEBC stay at the game's speed. The four attribute hooks are paid from the next plot's wait. Target 1.00, minimum 0.96.
 - Controls: Kempston is in the game's own menu (6 / 7 choose, ENTER starts): kept.
+- In play: yes. Clash: yes, in the cells a figure crosses. BASIC: no. Edition: 48K, English file; the recording is the Spanish text of the same program.
+- Rooms: 1 to 64 (0x5B86; set it at 0xAE88 and go on at 0xAE71; the old room stays under the new one then). 0 and 65 up are no rooms.
+- Draws 0xD0FE-0xD108: every figure, sprite over it; the life bar's mark, stays.
+- Draws 0xB47A: the arrows of room 61, sprite over them.
+- Draws 0xCE1E: a wall switch or a thing taken, stays.
+- Draws 0xD1CE: the figures' colour boxes, to the shadow only.
+- Draws 0xCE73, 0xCE9F, 0xB700-0xB708, 0xBF53, 0xFCAB-0xFCAD, 0xB858, 0xB07C: colours of switches, door sign, lightning, walls, the whole window, stays.
+- Draws 0xD296, 0xD2AE: the window emptied, erases.
+- Draws 0xD308, 0xD400, 0xD4FD-0xD50A, 0xC35F: colours of panel, menu and title, stays.
+- Draws 0xD862, 0xD877: characters and their colours, stays.
+- The ROM draws for 0xC36D, 0xD2CF, 0xD322, 0xD389, 0xFC31: texts, stays.
+- Event first start: title, menu, then the first room; all after 0xD274.
+- Event menu: figures none.
+- Event room change: figures go at 0xD274.
+- Event lost life: no lives; the life bar shrinks, figures stay.
+- Event game over: figures stay while the window flashes (0xB046-0xB06D), then go at 0xD274 (0xD245).
+- Event second game: from the menu.
+- Event pause: not found.
+- Event box: none.
+- Event pick-up: figures stay (0xCE12).
+- Event level end: none; one map.
+- Event ending: rocket and helicopter scenes (0x7070, 0xBE50) run through 0xD0C1; the end text after the last one not reached.
+- Reads its own picture: yes at 0xCC2B, 0xCC4B (floor and walls), 0xCDB0 (switches), 0xB470 (arrows); no-trace trial: 30 of 80 forced rooms differ. The picture stays as it is.
+- Not understood: none.
 - Pace start: 40-46:ENTER; 100-104:ENTER
 - Pace keys: Q,P
 - Pace pass: 0xAE88
 - Blitter evaluation: not used because the only block moved is sprite patterns of 128 bytes; CPU output at 28 MHz, a DMA send may be tried at B1 (docs/DDMA.md).
-- Not covered: the five open calls (three text, two attribute, no figure); rooms after frame 15,000 may hold graphics not listed.
+- Not covered: the five open calls (three text, two attribute, no figure).
 - Unconvertible: the life bar and the switches stay as the original.
 - Design asks: effects, see-through, unconvertible
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
@@ -78,6 +107,8 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 
 - [card patch.xor-overlay-keep-ula] worked: counting the toggled (graphic, x, y, size) list against the game's own object count at every pass proved the pairing of draws and erases before any hook: 3,638 passes, no entry left over.
 - [local: the first look at A0 read the attribute painting as display only] failed: the attribute readers 0xCBDF-0xCC65 test the bright bit that the object painter sets, so dropping the paint would change deaths; found with `scan --range 0x5800-0x5AFF --writers`. Early sign: a second attribute map 0x5FD0 kept beside the screen's.
+
+- [local: a survey cut at 15,000 frames] failed: "the one XOR plotter" was true only up to there; room 61 has a second one (arrows), and three more colour writers run later; found by comparing the drawing places of all 64 rooms and of the whole recording with the plan; cost none before the build
 
 ## Friction
 - reuse: [none: only the toolkit commands were used]
@@ -95,3 +126,4 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage A1 (design: XOR overlay with an attribute shadow).
+- 2026-12-23 A1 corrected from the game's own file and the whole recording: arrows, three colour writers, picture list.
