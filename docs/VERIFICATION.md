@@ -121,7 +121,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Cybernoid - The Fighting Machine (cybernoid_ed816369): `cybernoid_ed816369.nex` 4e7e2016f173e1ac682b851589f7f37a, `cybernoid_ed816369_sprites.nex` 42e8f515fa04fb84eb49b341ae2b24d2; verified never [edition of cybernoid]
 - Cybernoid - The Fighting Machine (cybernoid_edb19e9f): `cybernoid_edb19e9f.nex` 89486f70472b739935b6d1d5912ba660, `cybernoid_edb19e9f_sprites.nex` f11a50aa3e5fc3061acd5e1d2862975a; verified never [edition of cybernoid]
 - Cybernoid - The Fighting Machine (cybernoid_ed3381e0): `cybernoid_ed3381e0.nex` 2db53397dfc2210bfed6fdbbfe17a807, `cybernoid_ed3381e0_sprites.nex` 61379e343f3c7c4ace084baff337905e; verified never [edition of cybernoid]
-- Underwurlde (underwurlde): `underwurlde.nex` 8b57d05dd0dff7c43d5f461076957237, `underwurlde_sprites.nex` e45d07f5650fc6b718092e611cd5d9e7; verified 2026-12-09
+- Underwurlde (underwurlde): `underwurlde.nex` 8b57d05dd0dff7c43d5f461076957237, `underwurlde_sprites.nex` e45d07f5650fc6b718092e611cd5d9e7; verified 2026-12-23
 - Knight Lore (knight_lore): `knight_lore.nex` 3d886bf550b0de02cad356748288e315; verified never
 - Alien 8 (alien_8): `alien_8.nex` bf107e59d0a9d51820a067b119916a90, `alien_8_enhanced.nex` 185d218f6b0bd77d46ce5e10609ef6dc; verified never
 - Alien 8 (alien_8_ed2aae69): `alien_8_ed2aae69.nex` 1c3d8dbdaaa4ed3d5bd8fc982b824fbb, `alien_8_ed2aae69_enhanced.nex` b6bd6bbf8aa0d4cd8c32eba11fbe48f6; verified never [edition of alien_8]
