@@ -25,6 +25,12 @@
    "text": "The check refuses 128K games. In its place every 16th pass of the replay runs on to the next pass in both games, each with its own clock and the frame interrupts, and all memory is compared; the original against itself with the registers called dead scrambled gave no difference in 77 passes.",
    "quote": "the general divergence check refuses 128K games",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/la_corona_encantada.md",
+   "text": "Run it before the counted B2 check (the precheck does not): 727 of 727 passes were hook side effects though the own verifier passed, R left out of it and a hook variable at 0 taken for the game's. With R given back and no variable at 0: no side effect, 3 unknown (an interrupt inside a hook).",
+   "quote": "is free, takes three minutes and is not part of the precheck",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

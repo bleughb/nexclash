@@ -8,6 +8,11 @@
    "game": "notes",
    "text": "Batch run 2026-12-21: 4 games parked at A0 on owner questions. Two recordings held 9/138 and 10/153 chunks of the file (another release); one proved 118/161 but ran 29 differing code bytes; one named file was absent, a same-game tape beside it. A matching recording: 95/141.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/laser_squad.md",
+   "text": "Snapshot and recording that lay under the game's name were of another entry, a packed copy: RAM banks full where a tape load leaves them empty. Same code once unpacked: with 62 bytes put back the recording replayed on the original in step to its last menu.",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",
