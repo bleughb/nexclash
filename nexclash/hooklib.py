@@ -233,9 +233,12 @@ class NextModel(object):
     """The Next as a hook sees it, for a SkoolKit Simulator: z80n installed with this NextReg model, the
     port tracer set. Time runs at the current NR 7 clock (fast = 28 MHz's real factor: 8 on core 3.03, the target;
     about 6.5 with core 3.02's read wait states, LEARNINGS 2.1f); the video line follows it (t_line T a line at 3.5 MHz, lines a
-    frame). Not modelled: contention, interrupts, the bus-idle latch of a speed change."""
+    frame). Not modelled: contention, interrupts, the bus-idle latch of a speed change. rom: (lo, hi), hi left out, the hooks' area while
+    it is ROM (a patch with altrom: 0x2000, 0x4000): a simulator that keeps writes there passes a hook whose variable the machine never
+    changes; call() counts one that did ('...lost on the machine!')."""
 
-    def __init__(self, sim, speed=0, t_line=224, lines=312, fast=8.0, line=0):
+    def __init__(self, sim, speed=0, t_line=224, lines=312, fast=8.0, line=0, rom=None):
+        self.rom, self.rom_was = rom, bytes(sim.memory[a] for a in range(*rom)) if rom else b''
         self.sim, self.R = sim, sim.registers
         self.t_line, self.lines, self.fast = t_line, lines, fast
         self.nr = {7: speed & 3}
@@ -385,7 +388,29 @@ def call(sim, addr, regs=None, limit=5000000):
         n += 1
         if n > limit:
             raise RuntimeError('call %04X: no RET after %d instructions (PC %04X)' % (addr, limit, Rg[PC]))
+    nm = sim.tracer
+    if getattr(nm, 'rom', None):
+        for a, was in zip(range(*nm.rom), nm.rom_was):
+            if m[a] != was:
+                nm.c['write into ROM at 0x%04X, lost on the machine!' % a] += 1
+                m[a] = was                                       # as on the machine
     return n
+
+
+def _t_rom():
+    """A hook at 0x2800 that keeps a variable beside itself, in ROM and in RAM, and one that keeps it at 0x9000."""
+    from .sk import rw_simulator
+    bad = []
+    for at, rom, want in ((0x2810, (0x2000, 0x4000), 1), (0x2810, None, 0), (0x9000, (0x2000, 0x4000), 0)):
+        m = [0] * 65536
+        m[0x2800:0x2806] = [0x3E, 0x5A, 0x32, at & 255, at >> 8, 0xC9]
+        sim = rw_simulator()(m, {'SP': 0xFF00})
+        nm = NextModel(sim, rom=rom)
+        call(sim, 0x2800)
+        got = sum(n for k, n in nm.c.items() if k.startswith('write into ROM'))
+        if got != want or sim.memory[at] != (0 if want else 0x5A):
+            bad.append('a hook writes 0x%04X, ROM %s: %d noted, want %d; the byte is 0x%02X' % (at, rom, got, want, sim.memory[at]))
+    return bad
 
 
 def hide_cases(states, sites, run, speeds=4, per_site=4):
@@ -1390,6 +1415,7 @@ def selfcheck():
     out.append(('hooklib pace limiter, game-routine windows (x K): %d windows (2 factors, 4 clocks, 16 phases) '
                 'within K / 16 + 2 lines, means within 2%% (worst %.2f%%)' % (kc['windows'], kc['worst mean, % x100'] / 100.0),
                 [k for k in kc if k.endswith('!')]))
+    out.append(('hooklib NextModel(rom=): a hook that keeps a variable in its own ROM is counted, one in RAM is not', _t_rom()))
     nc2 = _t_nest(code, syms)
     out.append(('hooklib pace limiter, nested hooks left out of a K window, into the debt: %d windows (2 factors, 4 '
                 'clocks, nested 0 / 37 / 75 lines, 16 phases), time less debt unchanged by the nested length (worst %.2f '
