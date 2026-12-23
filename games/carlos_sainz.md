@@ -125,3 +125,4 @@ Stage: B2 passed, beta. Next: a board test of the default build and of its optio
 - 2026-12-22 stage 1 (design: car, people, bird as sprites; clean copy; smooth road as an option).
 - 2026-12-23 stage B1 (route changed to no sprites and a new view every frame; B1 check passed, 5 of 5 negative controls).
 - 2026-12-23 stage B2: PASS (the first counted check); look a, b, f, g, h pass, c-e do not apply (no sprites); pace 0.99 (simulator), 1.01 (emulator); whole recording verified.
+- 2026-12-23 stage B2 (B1 and B2 in one session; the route changed from sprites to a new view every frame).
