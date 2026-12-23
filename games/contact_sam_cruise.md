@@ -154,5 +154,5 @@ Stage: B2 (full checks). Inputs: Contact Sam Cruise (1986)(Microsphere).z80 sha2
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-23 stage A1 (design: figures on a Layer 2 ring, made where the game makes its cell).
-- 2026-12-23 stage B1 (hooks, engine, whole recording in step).
-- 2026-12-24 stage B2 (record, checks, look).
+- 2026-12-23 stage B1 (hooks, engine).
+- 2026-12-24 stage B2.
