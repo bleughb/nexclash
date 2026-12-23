@@ -455,6 +455,8 @@ def event(patch, mem, R, ns, speed=0, stop=None, dead=()):
         f.append(('the list is not the game\'s', have, sorted(ns.true)))
     late = ns.code[patch.syms['V_LATE'] - HOOKS]
     lifted = ns.code[patch.syms['V_LIFT'] - HOOKS] != 0xFF
+    if R[24] in FIRSTS and [e for e in start if e not in ns.true and e not in hw]:
+        f.append('a ball blinks: off between the two halves of its move')
     if have != hw and not late and not lifted:
         f.append(('what is on show is not the list', hw, have))
     if n[0] or start != ns.true or late:
