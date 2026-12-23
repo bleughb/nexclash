@@ -1,0 +1,364 @@
+{
+ "game": "fist_ii_the_legend_continues",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.figure.call",
+   "addr": "0xB779",
+   "bytes": "cd18bce1c3f9",
+   "mask": "ffffffffffff",
+   "note": "the ONE call that draws a picture: CALL 0xBC18 (HL picture, DE buffer, B x, C y). Patched: CALL h_pic, which notes the figure and lets the routine draw into ROM"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xBC18",
+   "bytes": "783253bd7932",
+   "mask": "ffffffffffff",
+   "note": "the picture drawer: LD A,B / LD (nn),A ...; reads part count, parts, rows. Not patched"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0xB4AA",
+   "bytes": "b6123a18",
+   "mask": "ffffffff",
+   "note": "the last byte of a masked row: OR (HL) / LD (DE),A. Not patched"
+  },
+  {
+   "name": "local.compose.row",
+   "addr": "0xB8E0",
+   "bytes": "cdfdb8d1ed",
+   "mask": "ffffffffff",
+   "note": "CALL 0xB8FD, one row of scenery cells into the buffer / POP DE. Patched: CALL h_row (28 MHz, the time account)"
+  },
+  {
+   "name": "local.compose.cells",
+   "addr": "0xB8FD",
+   "bytes": "3acbb932ccb9",
+   "mask": "ffffffffffff",
+   "note": "the row composer. Not patched"
+  },
+  {
+   "name": "local.compose.call",
+   "addr": "0xB6A4",
+   "bytes": "cd84b7cde6b6",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xB784, the scenery under a rectangle / CALL 0xB6E6, its figures. Not patched: the verifier's event"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xBE4F",
+   "bytes": "2ab8b6ed5b4dbd",
+   "mask": "ffffffffffffff",
+   "note": "the rectangle copier: LD HL,(nn) / LD DE,(nn). Not patched"
+  },
+  {
+   "name": "local.copy.rect",
+   "addr": "0xB6AE",
+   "bytes": "cd4fbec9",
+   "mask": "ffffffff",
+   "note": "CALL 0xBE4F / RET: a rectangle to the screen. Patched: CALL h_rect (the sprites change with it)"
+  },
+  {
+   "name": "local.copy.low",
+   "addr": "0xBDEF",
+   "bytes": "2117f1ed5b41bf",
+   "mask": "ffffffffffffff",
+   "note": "the copier of the lower view (80 lines): LD HL,0xF117 / LD DE,(nn). Not patched"
+  },
+  {
+   "name": "local.step.right.rect",
+   "addr": "0xC315",
+   "bytes": "cd4fbe1803",
+   "mask": "ffffffffff",
+   "note": "scroll step to the right, the whole width as a rectangle: CALL 0xBE4F / JR. Patched: CALL h_rects",
+   "bank": 0
+  },
+  {
+   "name": "local.step.right.low",
+   "addr": "0xC31A",
+   "bytes": "cdefbd3e",
+   "mask": "ffffffff",
+   "note": "the same with CALL 0xBDEF. Patched: CALL h_low",
+   "bank": 0
+  },
+  {
+   "name": "local.step.right.end",
+   "addr": "0xC31D",
+   "bytes": "3e000632",
+   "mask": "ffffffff",
+   "note": "LD A,0 / LD B,50: the step is on the screen. Patched: JP e_endr",
+   "bank": 0
+  },
+  {
+   "name": "local.step.right.go",
+   "addr": "0xC321",
+   "bytes": "dde5dde1",
+   "mask": "ffffffff",
+   "note": "PUSH IX / POP IX: e_endr goes on here",
+   "bank": 0
+  },
+  {
+   "name": "local.step.left.rect",
+   "addr": "0xC5CB",
+   "bytes": "cd4fbe1803",
+   "mask": "ffffffffff",
+   "note": "scroll step to the left: CALL 0xBE4F / JR. Patched: CALL h_rects",
+   "bank": 0
+  },
+  {
+   "name": "local.step.left.low",
+   "addr": "0xC5D0",
+   "bytes": "cdefbd3e",
+   "mask": "ffffffff",
+   "note": "the same with CALL 0xBDEF. Patched: CALL h_low",
+   "bank": 0
+  },
+  {
+   "name": "local.step.left.end",
+   "addr": "0xC5D3",
+   "bytes": "3e000632",
+   "mask": "ffffffff",
+   "note": "LD A,0 / LD B,50. Patched: JP e_endl",
+   "bank": 0
+  },
+  {
+   "name": "local.step.left.go",
+   "addr": "0xC5D7",
+   "bytes": "dde5dde1",
+   "mask": "ffffffff",
+   "note": "e_endl goes on here",
+   "bank": 0
+  },
+  {
+   "name": "local.step.right.column",
+   "addr": "0xC201",
+   "bytes": "cd5bc2cd0cb0",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xC25B, the step to the right / CALL 0xB00C. Patched: CALL e_prepr (the new column of the scrolling layer first)",
+   "bank": 0
+  },
+  {
+   "name": "local.step.right.body",
+   "addr": "0xC25B",
+   "bytes": "210ca9111f00",
+   "mask": "ffffffffffff",
+   "note": "the step to the right: LD HL,nn / LD DE,31",
+   "bank": 0
+  },
+  {
+   "name": "local.step.left.column",
+   "addr": "0xC23D",
+   "bytes": "cd0ec5cd0cb0",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xC50E, the step to the left / CALL 0xB00C. Patched: CALL e_prepl",
+   "bank": 0
+  },
+  {
+   "name": "local.step.left.body",
+   "addr": "0xC50E",
+   "bytes": "210ca906",
+   "mask": "ffffffff",
+   "note": "the step to the left",
+   "bank": 0
+  },
+  {
+   "name": "local.step.right.halt",
+   "kind": "value",
+   "value": "0xC2C1",
+   "note": "HALT, or NOP where the place has moving cells (written by 0xA5D7)"
+  },
+  {
+   "name": "local.step.right.delay",
+   "addr": "0xC2C3",
+   "bytes": "ed4b3ac30b78b120fb",
+   "mask": "ffffffffffffffffff",
+   "note": "LD BC,(nn) and its delay loop. Patched: JP e_stepr (the scroll register in the blank)",
+   "bank": 0
+  },
+  {
+   "name": "local.step.right.copy",
+   "addr": "0xC2CC",
+   "bytes": "3e010632",
+   "mask": "ffffffff",
+   "note": "LD A,1 / LD B,50: the copies begin; e_stepr goes on here",
+   "bank": 0
+  },
+  {
+   "name": "local.step.left.halt",
+   "kind": "value",
+   "value": "0xC573",
+   "note": "as local.step.right.halt"
+  },
+  {
+   "name": "local.step.left.delay",
+   "addr": "0xC575",
+   "bytes": "ed4b3ac30b78b120fb",
+   "mask": "ffffffffffffffffff",
+   "note": "as local.step.right.delay. Patched: JP e_stepl",
+   "bank": 0
+  },
+  {
+   "name": "local.step.left.copy",
+   "addr": "0xC57E",
+   "bytes": "3e010632",
+   "mask": "ffffffff",
+   "note": "e_stepl goes on here",
+   "bank": 0
+  },
+  {
+   "name": "local.place.draw",
+   "addr": "0x69D5",
+   "bytes": "cd30b121e377",
+   "mask": "ffffffffffff",
+   "note": "the main loop paints a new place: CALL 0xB130 / LD HL,nn. Patched: CALL e_full"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0xB130",
+   "bytes": "3ac9c14f061e",
+   "mask": "ffffffffffff",
+   "note": "the painter of a whole view, column by column from the left: LD A,(nn) / LD C,A / LD B,30"
+  },
+  {
+   "name": "local.place.column",
+   "addr": "0xB19B",
+   "bytes": "cd3cc3c10c10",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xC33C, a column of cells / POP BC / INC C / DJNZ. Patched: CALL h_col (the old figures go column by column)"
+  },
+  {
+   "name": "local.column.cells",
+   "addr": "0xC33C",
+   "bytes": "c5f55f1600",
+   "mask": "ffffffffff",
+   "note": "the painter of a column of cells: PUSH BC / PUSH AF / LD E,A / LD D,0",
+   "bank": 0
+  },
+  {
+   "name": "local.view.black",
+   "addr": "0xA534",
+   "bytes": "216058116158",
+   "mask": "ffffffffffff",
+   "note": "all colours of the view to black (a lost life, the end): LD HL,0x5860 / LD DE,0x5861. Patched: CALL h_dark"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x69F4",
+   "bytes": "cdf975cd1c76",
+   "mask": "ffffffffffff",
+   "note": "once an update: CALL 0x75F9 / CALL 0x761C (the pace address). Not patched"
+  },
+  {
+   "name": "local.kind.table",
+   "addr": "0xA693",
+   "bytes": "2320502520502620502b20503e2058ff",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the places whose cave green the game repaints (place, from, to), 0xFF ends",
+   "kind": "data"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0x7802",
+   "note": "the object table: words, 0xFFFF ends"
+  },
+  {
+   "name": "local.object.first",
+   "kind": "value",
+   "value": "0xFF00",
+   "note": "the first object; 23 bytes each"
+  },
+  {
+   "name": "local.object.extra",
+   "kind": "value",
+   "value": "0x7960",
+   "note": "the object that lies apart (picture 120)"
+  },
+  {
+   "name": "local.picture.at",
+   "kind": "value",
+   "value": "0xB520",
+   "note": "the drawer's own word: where in the buffer the picture goes; set at 0xB295 by every call, read at 0xB2FF and 0xB305"
+  },
+  {
+   "name": "local.kind",
+   "kind": "value",
+   "value": "0xACE5",
+   "note": "the opponent's kind, 0-4 (0: the last one, with the hero's heads)"
+  },
+  {
+   "name": "local.scroll.flag",
+   "kind": "value",
+   "value": "0xBF45",
+   "note": "1 while a scroll step redraws into the buffer only"
+  },
+  {
+   "name": "local.cells.wide",
+   "kind": "value",
+   "value": "0xB9CB",
+   "note": "cells a row of the rectangle"
+  },
+  {
+   "name": "local.column.x",
+   "kind": "value",
+   "value": "0xC376",
+   "note": "the screen column being painted"
+  },
+  {
+   "name": "map.cells",
+   "kind": "value",
+   "value": "0xA90C",
+   "note": "the codes of the cells on the screen, 32 a row"
+  },
+  {
+   "name": "local.view.left",
+   "kind": "value",
+   "value": "0xC1C9",
+   "note": "the map column at the left of the view"
+  },
+  {
+   "name": "room.state",
+   "kind": "value",
+   "value": "0xB00A",
+   "note": "the place, 0-62"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xF117",
+   "note": "the picture buffer"
+  },
+  {
+   "name": "local.place.table",
+   "kind": "value",
+   "value": "0x7B22",
+   "note": "the 63 places, 13 bytes each, and all map data after them"
+  },
+  {
+   "name": "local.picture.words",
+   "kind": "value",
+   "value": "0xC6AE",
+   "note": "the picture table: 120 words, offsets from local.picture.data"
+  },
+  {
+   "name": "local.picture.data",
+   "kind": "value",
+   "value": "0xC79E",
+   "note": "the pictures"
+  },
+  {
+   "name": "local.gfx.base",
+   "kind": "value",
+   "value": "0xB980",
+   "note": "the place's cell graphics"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x5F16",
+   "note": "128 bytes nothing reads or writes in the whole recording; the start-up tail"
+  }
+ ]
+}
