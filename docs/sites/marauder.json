@@ -1,0 +1,267 @@
+{
+ "game": "marauder",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "start.entry",
+   "addr": "0x8000",
+   "bytes": "c300fc4f",
+   "mask": "ffffffff",
+   "note": "JP 0xFC00 (and the first byte of the drawer table), the game start (the loader's RANDOMIZE USR 32768). Not patched"
+  },
+  {
+   "name": "local.copy.start",
+   "addr": "0xFC04",
+   "bank": 0,
+   "bytes": "2100f411005b01c205edb0",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the game's first act: LD HL,0xF400 / LD DE,0x5B00 / LD BC,0x05C2 / LDIR (after DI / LD SP,0xF9FF at 0xFC00). The front end enters here. Not patched"
+  },
+  {
+   "name": "local.copy.end",
+   "addr": "0xFC0F",
+   "bank": 0,
+   "bytes": "2100fa068036002c",
+   "mask": "ffffffffffffffff",
+   "note": "past that copy: the state the build is made from and checked against. Not patched"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x847C",
+   "bytes": "fb76fdcb04a6fdcb",
+   "mask": "ffffffffffffffff",
+   "note": "EI / HALT / RES 4,(IY+4) ...: one update a pass. Not patched"
+  },
+  {
+   "name": "local.view.call",
+   "addr": "0x84B5",
+   "bytes": "cddbaafd2100fa",
+   "mask": "ffffffffffffff",
+   "note": "CALL 0xAADB / LD IY,0xFA00. Patched: JP e_view (3 bytes): the view, then the sprites"
+  },
+  {
+   "name": "local.view.after",
+   "kind": "value",
+   "value": "0x84B8",
+   "note": "the instruction after it (LD IY,0xFA00): e_view returns here, the update's end for the pace pass"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xAADB",
+   "bytes": "ed737fabf31eff6b",
+   "mask": "ffffffffffffffff",
+   "note": "the view routine: LD (nn),SP / DI / LD E,255 ...: redraws the ground and calls the object dispatcher. Not patched; e_view calls it"
+  },
+  {
+   "name": "local.object.dispatch",
+   "addr": "0x9548",
+   "bytes": "462d7e3252ab2c2c5eeb26807e2c666f",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the object dispatcher: LD B,(HL) ... (B = y, DE = record, HL = the drawer from the table at 0x8000 + type). Not patched"
+  },
+  {
+   "name": "local.object.jump",
+   "addr": "0x9558",
+   "bytes": "1c1ae926fd55",
+   "mask": "ffffffffffff",
+   "note": "INC E / LD A,(DE) / JP (HL), the one jump to every drawer (then data of the next routine). Patched: JP e_obj (3 bytes); no jump goes to 0x9559 or 0x955A"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0x8003",
+   "kind": "data",
+   "bytes": "4fb58fb4689eccb4ccb48ab485b480b476b47bb402b471b46cb467b4b0b13cb4",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the drawers of types 0x03 to 0x21, 2 bytes a type step of 2. Not patched"
+  },
+  {
+   "name": "local.missile.prepare",
+   "addr": "0x9470",
+   "bytes": "2170fb111800060436001910fbf3ed",
+   "mask": "ffffffffffffffffffffffffffffff",
+   "note": "the missile shifter: clears and fills the buffers at 0xFB18 for the next update; interrupts back on at its end (0x9511). Not patched"
+  },
+  {
+   "name": "local.car.shift",
+   "addr": "0x8A64",
+   "bytes": "3a14fdfdbe30c4a18a",
+   "mask": "ffffffffffffffffff",
+   "note": "the car's shifter, after the view. Not patched"
+  },
+  {
+   "name": "local.car.pictures",
+   "addr": "0xFFC7",
+   "bank": 0,
+   "kind": "data",
+   "bytes": "d08f3c90a89014918091ec915892c492",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the car's 8 heading pictures (108 bytes each: 18 rows of 3 mask / graphic pairs). Not patched"
+  },
+  {
+   "name": "local.car.buffer",
+   "kind": "value",
+   "value": "0xFB00",
+   "note": "the shifted car picture the drawer 0xB54F reads"
+  },
+  {
+   "name": "local.car.drawn",
+   "kind": "value",
+   "value": "0xFA30",
+   "note": "the heading of the picture in the car buffer (the record holds the next one)"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0xFD10",
+   "note": "the object records, 16 bytes apart (record = 0xFD02 + 16 n: +0 y, +1 type, +2 picture, +3 buffer, +4 x drawn, +6 x)"
+  },
+  {
+   "name": "local.object.first",
+   "kind": "value",
+   "value": "0xFD01",
+   "note": "the list head: address low of the first record's link"
+  },
+  {
+   "name": "local.object.end",
+   "kind": "value",
+   "value": "0xFA0C",
+   "note": "the list end mark"
+  },
+  {
+   "name": "local.rows",
+   "kind": "value",
+   "value": "0xFC00",
+   "note": "the row table the game builds at start: the screen address of line 2 n"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0x93F0",
+   "bytes": "f3ed73109431005806c026",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the screen clear: DI / LD (nn),SP / LD SP,0x5800 / LD B,192 / LD H,0. Patched: JP e_clear (3 bytes of the first 5): every sprite off, then DI and the store of SP"
+  },
+  {
+   "name": "local.clear.sp",
+   "kind": "value",
+   "value": "0x9410",
+   "note": "the operand that store fills"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x5D00",
+   "note": "the start-up tail (128 bytes): the game copies 0x5B00-0x60C1 over it (0xFC04) before it reads it"
+  },
+  {
+   "name": "local.front",
+   "kind": "value",
+   "value": "0x5D80",
+   "note": "the front end: a wait for a key over the loading picture (the loader's PAUSE), then the game's copy; overwritten with the tail"
+  },
+  {
+   "name": "local.drawer.sp_a",
+   "kind": "value",
+   "value": "0xB5A6",
+   "note": "the operand the car drawer (0xB54F) saves SP in; a figure not drawn leaves it"
+  },
+  {
+   "name": "local.drawer.sp_b",
+   "kind": "value",
+   "value": "0xB54C",
+   "note": "the operand the shot drawer (0xB4CC) saves SP in; a figure not drawn leaves it"
+  },
+  {
+   "name": "local.drawer.sp_c",
+   "kind": "value",
+   "value": "0xB3FF",
+   "note": "the operand the 16-pixel drawers (0xB399, 0xB2BD) saves SP in; a figure not drawn leaves it"
+  },
+  {
+   "name": "local.drawer.sp_d",
+   "kind": "value",
+   "value": "0xB21F",
+   "note": "the operand the 24-pixel drawer (0xB1B3) saves SP in; a figure not drawn leaves it"
+  },
+  {
+   "name": "local.drawer.sp_e",
+   "kind": "value",
+   "value": "0xB2A9",
+   "note": "the operand the 32-pixel drawer (0xB23A) saves SP in; a figure not drawn leaves it"
+  },
+  {
+   "name": "local.drawer.sp_f",
+   "kind": "value",
+   "value": "0xB5C3",
+   "note": "the operand the block drawer (0xB5A9: emplacements, tanks) saves SP in; a figure not drawn leaves it"
+  },
+  {
+   "name": "local.drawer.cells",
+   "kind": "value",
+   "value": "0xAAD0",
+   "note": "the operand the aircraft's drawer writes: where 0xAACF puts the three colour cells back"
+  },
+  {
+   "name": "local.drawer.saved",
+   "kind": "value",
+   "value": "0xFA47",
+   "note": "3 bytes: the colour cells the aircraft's drawer saved; read by 0xAACF only"
+  },
+  {
+   "name": "local.object.current",
+   "kind": "value",
+   "value": "0xAB52",
+   "note": "the record the view draws next (2 bytes)"
+  },
+  {
+   "name": "local.plotter.sprite24",
+   "addr": "0xB1B3",
+   "bytes": "0e08856f3e",
+   "mask": "ffffffffff",
+   "note": "the 24-pixel masked drawer: LD C,8 / ADD A,L ... (types 0x1F, shifted mines and walkers, 0x23 / 0x2D). Not patched: every call of it comes through local.object.jump, where e_obj takes the figures out"
+  },
+  {
+   "name": "local.plotter.sprite16",
+   "addr": "0xB399",
+   "bytes": "21d0fb0e08",
+   "mask": "ffffffffff",
+   "note": "the 16-pixel masked drawer: LD HL,nn / LD C,8 ... (mines, drones, walkers). Not patched: every call of it comes through local.object.jump, where e_obj takes the figures out"
+  },
+  {
+   "name": "local.plotter.car",
+   "addr": "0xB54F",
+   "bytes": "78d60c6f1c",
+   "mask": "ffffffffff",
+   "note": "the car drawer: LD A,B / SUB 12 / LD L,A / INC E. Not patched: every call of it comes through local.object.jump, where e_obj takes the figures out"
+  },
+  {
+   "name": "local.plotter.shots",
+   "addr": "0xB4CC",
+   "bytes": "ed734cb5c6",
+   "mask": "ffffffffff",
+   "note": "the shot drawer: LD (nn),SP / ADD A,196. Not patched: every call of it comes through local.object.jump, where e_obj takes the figures out"
+  },
+  {
+   "name": "local.plotter.sprite32",
+   "addr": "0xB23A",
+   "bytes": "0e10eb7891",
+   "mask": "ffffffffff",
+   "note": "the 32-pixel masked drawer: LD C,16 / EX DE,HL (the aircraft; the explosions use it too). Not patched: every call of it comes through local.object.jump, where e_obj takes the figures out"
+  },
+  {
+   "name": "local.plotter.missile",
+   "addr": "0xB2BD",
+   "bytes": "0e04eb7891",
+   "mask": "ffffffffff",
+   "note": "the drawer of the missile (and, from 0xB2DB, the pod): LD C,4 / EX DE,HL. Not patched: every call of it comes through local.object.jump, where e_obj takes the figures out"
+  },
+  {
+   "name": "local.plotter.block",
+   "addr": "0xB499",
+   "bytes": "eb78d6084f",
+   "mask": "ffffffffff",
+   "note": "the 16 x 16 block drawer, no mask: EX DE,HL / LD A,B / SUB 8 (tanks; the emplacements stay on it). Not patched: every call of it comes through local.object.jump, where e_obj takes the figures out"
+  }
+ ]
+}

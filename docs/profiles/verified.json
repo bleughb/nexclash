@@ -5147,6 +5147,32 @@
     }
    ]
   },
+  "758b6aee4ac65d214fa44939c506e8b1": {
+   "game": "Battlecar Marauder (128K)",
+   "doc": "marauder.md",
+   "nex": {
+    "plain": "e70743399fd007ef02c47d44e66541ca",
+    "sprites": "500db8c7461a33aeafa184af0cf7e686"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "marauder",
+     "game": "Battlecar Marauder (128K)",
+     "doc": "marauder.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e70743399fd007ef02c47d44e66541ca",
+      "sprites": "500db8c7461a33aeafa184af0cf7e686"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "deb0b6d9c8ef21965976821fbbdf2467": {
    "game": "Marsport (48K)",
    "doc": "marsport.md",
