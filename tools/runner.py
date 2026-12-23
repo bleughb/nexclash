@@ -7869,7 +7869,7 @@ def selfcheck_path():
         was_, seen_ = open(notes, encoding='utf-8').read(), []
 
         def own_div(z80, nex, at, start, keys, ranges=(), screen=False, rzx=None, cache=None):
-            seen_.append([str(r) for r in ranges] + ['screen'] * screen + [rzx, os.path.basename(cache)] * bool(rzx))
+            seen_.append([str(r) for r in ranges] + ['screen'] * screen + ([rzx, os.path.basename(cache)] if rzx else []))
             return dict(fake_div('PASS', 'timing', 0.99)(z80, nex, at, start, keys))
         lk['report'], got = [], []
         for t_ in (was_ + own_, was_ + own_, was_ + own_.replace('9327', '9326'), was_ + own_.replace('9327', '93FF')):
