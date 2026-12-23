@@ -35,7 +35,7 @@ FULL    EQU 64                  ; not-address: notes, and patterns of one half o
 SPRP    EQU 0x57                ; not-address: the sprite attribute port
 PATP    EQU 0x5B                ; not-address: the sprite pattern port
 NL      EQU 312                 ; not-address: lines a frame, 48K, 50 Hz
-NOTECOST EQU 32                 ; not-address: what a noted picture costs at 3.5 MHz, 1/16 lines
+NOTECOST EQU 24                 ; not-address: what a noted picture costs at 3.5 MHz, 1/16 lines
 
 ; R as the original has it: read, k added, bit 7 kept. k = the original's opcode fetches - the hook's up to and with LD A,R - those
 ; after LD R,A. A, F and C are lost
@@ -43,8 +43,8 @@ NOTECOST EQU 32                 ; not-address: what a noted picture costs at 3.5
         ld a,r
         R_SET k
         ENDM
-        MACRO R_FIX k           ; interrupts as they come: one between the read of R and its write would lose its own fetches. B is lost too
-        ld b,(k) - 10           ; not-address: LD B, CALL, six for the interrupt state and PUSH AF before the read, RET after the write
+        MACRO R_FIX k           ; interrupts as they come (rfix). B is lost too
+        ld b,(k) - 3            ; not-address: LD B and CALL before the read, RET after the write
         call rfix
         ENDM
         MACRO R_SET k           ; the same for a value read before
@@ -136,30 +136,48 @@ s_isr_in: push af               ; the handler's first instructions; a hook's own
 s_isr_out: ld a,(f_hook)
         or a
         call nz,isr_out
-        R_ADD 4 - 6 - 5
+        ld a,r
+        ld e,a
+        ld hl,12                ; not-address: the interrupted address, over IY, IX, HL, DE, BC, AF
+        add hl,sp
+        ld a,(hl)
+        sub low rfix + 1
+        cp 8                    ; not-address: up to the LD R,A
+        jr nc,.r
+        inc hl
+        ld a,(hl)
+        cp high rfix
+        jr nz,.r
+        dec hl
+        ld a,(hl)
+        sub low rfix
+        ld (hl),low rfix
+        cp 6                    ; not-address: past the AND n, two bytes and one fetch
+        jr c,.p
+        dec a
+.p:     ld d,a
+        dec hl
+        dec hl
+        dec hl                  ; the interrupted B
+        ld a,(hl)
+        sub d
+        ld (hl),a
+.r:     ld a,e
+        R_SET 4 - 6 - 5
         pop iy
         pop ix
         jp SITE_LOCAL_IRQ_END + 4
-rfix:   ld a,i                  ; P/V = the caller's interrupt state; six fetches both ways, with DI (an interrupt at the end of LD A,I
-        jp po,.again            ; makes it read off: read again)
-        nop
-        jp .di
-.again: ld a,i
-.di:    di
-        push af
-        ld a,r
+; R = R + B, bit 7 kept. Interrupts stay on: holding them off so long at 3.5 MHz (over 32 T) can lose one. One that comes between the read and
+; the write would lose its own fetches: s_isr_out sends it back to the start, the fetches already made here taken off B
+rfix:   ld a,r
         ld c,a
         add a,b
         xor c
         and 0x7F
         xor c
-        ld c,a
-        pop af
-        ld a,c
-        jp po,.set
-        ei                      ; an interrupt waits until after the next instruction
-.set:   ld r,a
+        ld r,a
         ret
+        ASSERT high rfix == high ($ - 1)
 stubs_end:
 K_COPY  EQU -67                 ; not-address
 K_NOTE  EQU -69                 ; not-address: counts, as K_CLS, one for each way through a note
@@ -247,10 +265,10 @@ note:   ld (V_BC),bc
         ld c,a
         ld a,(SITE_LOCAL_MASK_MODE)
         cp c
-        ld b,K_SEE - 10         ; not-address: as in R_FIX
+        ld b,K_SEE - 3          ; not-address: as in R_FIX
         jr z,.scen
         call record
-        ld a,K_FULL - 10        ; not-address
+        ld a,K_FULL - 3         ; not-address
         jr z,.full              ; no room (never seen): the game draws it
         ld a,(SITE_LOCAL_CLIP_TOP)
         ld (bc),a
@@ -266,18 +284,18 @@ note:   ld (V_BC),bc
 .water: ld a,c
         cp low (SITE_LOCAL_WATER_CALL + 3)
         jr nz,.fig
-        ld b,K_WATER - 10       ; not-address
+        ld b,K_WATER - 3        ; not-address
         jr .scen
 .quay:  ld a,c
         cp low (SITE_LOCAL_QUAY_CALL_A + 3)
         jr z,.qa
         cp low (SITE_LOCAL_QUAY_CALL_B + 3)
         jr nz,.fig
-        ld b,K_QUAYB - 10       ; not-address
+        ld b,K_QUAYB - 3        ; not-address
         jr .scen
 .full:  ld b,a
         jr .scen
-.qa:    ld b,K_QUAYA - 10       ; not-address
+.qa:    ld b,K_QUAYA - 3        ; not-address
 .scen:  ld a,0x77               ; LD (HL),A
 .set:   ld (SITE_PLOTTER_WRITE),a
         ld (SITE_LOCAL_PLOTTER_COLOUR),a
@@ -409,12 +427,14 @@ copy:   ld b,a
         and 0x7F
         ld l,a
         ld h,0
+        ld e,l
+        ld d,h
         add hl,hl
-        add hl,hl
+        add hl,de
         add hl,hl
         add hl,hl
         add hl,hl               ; x NOTECOST
-        ASSERT NOTECOST == 32   ; not-address: as computed above
+        ASSERT NOTECOST == 24   ; not-address: as computed above
         call hlib_debt_add
         ; until the beam is where the change has time: sprites and window before it comes back to the window's first line, and
         ; no frame interrupt (line 248) in between

@@ -472,6 +472,7 @@ class Twin:
     """The build's machine from the original's memory and registers."""
 
     def __init__(self, patch, mem, regs, pics, patched=True):
+        self.wait, self.waiting = (patch.syms['copy.beam'], patch.syms['copy.go']), False
         from .sk import _rw_simulator
         self.patch, self.pics, self.patched = patch, pics, patched
         m = [mem[a] for a in range(0x10000)]
@@ -525,7 +526,11 @@ class Twin:
         last = 0
         while True:
             pc = R[24]
-            if hits and n >= hits[0] and R[26] and m[last] != 0xFB:      # not right after an EI
+            if self.nx is not None and self.nx.low != 0xFF and (pc == self.wait[0] or last == self.wait[1]):
+                self.waiting = pc == self.wait[0]    # to the end of the DI
+            # not right after an EI; while a copy waits for the beam, only where the frame interrupt truly comes (line 248): the wait
+            # goes by the line it read, and a hit at any other line would come between that and the DI, which the machine cannot do
+            if hits and n >= hits[0] and R[26] and m[last] != 0xFB and not (self.waiting and not 248 <= self.nx.line() < 252):
                 hits.pop(0)
                 self.interrupt()
                 pc = R[24]
@@ -1162,7 +1167,8 @@ def negative_patches(patch):
             ('a turned picture shown unturned', _find(patch, b'\x07\x07\x07\x07\xb0', b'\xaf\xaf\xaf\xaf\xb0')),
             ('every picture the wrong way round', turned),
             ('the game\'s cuts forgotten', _find(patch, b'\x3e\x01\x32' + le(s['V_CUT']), b'\x3e\x00\x32' + le(s['V_CUT']))),
-            ('R read and written back with interrupts on', _stub(patch, b'\xf3\xf5\xed\x5f', b'\x00\xf5\xed\x5f')),      # rfix: DI -> NOP
+            ('R\'s correction interrupted and not started again', _stub(patch, b'\x7e\x92\x77', b'\x7e\x00\x77')),        # s_isr_out: SUB D -> NOP
+            ('the change let go just before the frame interrupt', _find(patch, b'\xfe\x93\x38', b'\xfe\x78\x38')),          # CP 147 -> CP 120
             ('28 MHz not given back', _find(patch, b'\x3a' + le(s['V_SPD']) + b'\x28\x01\xfb', b'\x3e\x03\x00\x28\x01\xfb'))]
 
 
