@@ -26,6 +26,17 @@
    "text": "run it WITH 48K contention (skoolkit CMIOSimulator): the copier is 120,243 T without and 135,305 T with measured.",
    "quote": "run it WITH 48K contention (skoolkit CMIOSimulator): the copier is 120,243 T without and 135,305 T with",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/dustin.md",
+   "text": "The 128-line screen copy is 77,368 T counted without contention; a window padded to that ran 3.1% fast in JNext over 500 passes: the count leaves out the wait states of its screen writes.",
+   "quote": "padded to its counted 77,368 T ran 3.1% fast in the emulator",
+   "shown_on": "jnext"
+  },
+  {
+   "game": "games/bounder.md",
+   "text": "The view copy is 70,211 T counted without contention and about 75,800 T with it; a window near the first figure ran 2.8% fast in JNext. The window is set close to the contended time.",
+   "shown_on": "jnext"
   }
  ],
  "level": "demonstrated",

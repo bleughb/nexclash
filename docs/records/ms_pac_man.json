@@ -1,0 +1,246 @@
+{
+ "name": "ms_pac_man",
+ "game": "Ms. Pac-Man (128K)",
+ "doc": "ms_pac_man.md",
+ "engine": "ms_pac_man",
+ "reference": "ms_pac_man",
+ "inputs": {
+  "snapshot": {
+   "name": "ms_pac_man.z80",
+   "md5": "cd7f7badb838c259162f2fed21b91208",
+   "path": "ms_pac_man/ms_pac_man.z80",
+   "note": "the snapshot at the recording's start, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "ms_pac_man.rzx",
+    "md5": "87a0b66b1db98292118453dbef3cf000",
+    "path": "ms_pac_man/ms_pac_man.rzx",
+    "role": "verify: a person's play through the first mazes"
+   }
+  ]
+ },
+ "modules": [
+  "ms_pac_man"
+ ],
+ "own_modules": [
+  "ms_pac_man"
+ ],
+ "data": [
+  "asm/ms_pac_man_hooks.asm",
+  "docs/profiles/ms_pac_man.json",
+  "docs/sites/ms_pac_man.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "ms_pac_man.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 6,
+  "note": "auto: the replay with registers incl. R and RAM at every hook run; the sprites against the six figure records; the shown screen (bank 7) against the game's screen with figure cells cleaned"
+ },
+ "outputs": {
+  "plain": {
+   "file": "ms_pac_man.nex",
+   "md5": "03611b1ca82657d004baaf57fa471bf4"
+  },
+  "sprites": {
+   "file": "ms_pac_man_sprites.nex",
+   "md5": "4f4abe8269f1d2cc36f57cbc801e4afb"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Ms. Pac-Man (128K)",
+  "engine_col": "ms_pac_man (ms_pac_man.md)",
+  "build": "ms_pac_man_sprites.nex (the six figures as sprites over a shown copy of the unchanged screen)",
+  "software": "Passed the checks of stage B2; the whole recording was not replayed",
+  "hardware": "KS3: 1.0 played by the owner 2026-12-22: \"ms pacman plays well\"",
+  "next": "A later rebuild: the paint parts and the outline option; the full-replay stamp (B3)."
+ },
+ "checks": [
+  "asm2profile:ms_pac_man"
+ ],
+ "techniques": [
+  {
+   "application": "ms_pac_man.preserve-r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook: R as the original at the continue point (the move loop reads R at 0xBAC7 and four more)",
+   "phases": []
+  },
+  {
+   "application": "ms_pac_man.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "the commit at 0xB5E6: patterns into the bank not shown, then all attributes, after the frame's last figure",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/ms_pac_man.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the recording, every frame of the verify",
+   "result": "the commit adds 9,084 T a call; extra a frame mean 7,073 T, worst 11,566 of 70,908"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/ms_pac_man.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every plotter store and attribute read",
+   "result": "the game reads its screen and attributes back: the screen stays the original's, the shown copy is cleaned"
+  },
+  "decision": "sprites over a shown copy of the unchanged screen",
+  "next_experiment": "hardware: the figures show, no colour clash, pace kept"
+ },
+ "results": [
+  {
+   "application": "ms_pac_man.figures",
+   "check": "the sprites against the six figure records at every commit; registers incl. R and memory at every hook",
+   "scope": "the recording",
+   "evidence": "games/ms_pac_man.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "4f4abe82"
+  }
+ ],
+ "mark": {
+  "mark": "bronze",
+  "version": "1.0",
+  "date": "2026-12-22",
+  "by": "set",
+  "evidence": {
+   "who": "owner",
+   "date": "2026-12-22",
+   "machine": "KS3",
+   "build": "4f4abe8269f1d2cc36f57cbc801e4afb",
+   "output": "sprites"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096"
+   ],
+   "build": "4f4abe8269f1d2cc36f57cbc801e4afb",
+   "date": "2026-12-22",
+   "not_met": {
+    "paint-required": "the engine lacks RECOLOUR, recolour, COLOURS, colour_identity, scenery_map",
+    "outline-default-on": "declared: no outline by default (`- Figure outline: none`)"
+   },
+   "na": {
+    "outline-1px-4way": "no outline in the default build"
+   },
+   "not_judged": {
+    "player-colour": "the look has no result for the player's colour",
+    "figure-holes-see-through": "look item h: not in the look's report",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {},
+   "pace": 1.0,
+   "b2": "2026-12-21"
+  },
+  "board": [
+   {
+    "build": "4f4abe8269f1d2cc36f57cbc801e4afb",
+    "board": "KS3",
+    "date": "2026-12-22",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "4f4abe8269f1d2cc36f57cbc801e4afb"
+    },
+    "sources": "eb6a8cb601d428b4",
+    "sources_from": "source at the build not recorded"
+   }
+  ],
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "4f4abe8269f1d2cc36f57cbc801e4afb",
+    "note": "not recorded",
+    "mark": "bronze",
+    "earned": "2026-12-22",
+    "by": "set",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-22",
+     "machine": "KS3",
+     "build": "4f4abe8269f1d2cc36f57cbc801e4afb",
+     "output": "sprites"
+    },
+    "passed": "B2 2026-12-22"
+   }
+  ]
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/ms_pac_man_hooks.asm": "8ed623388eece476",
+   "docs/profiles/ms_pac_man.json": "7a585ecbf191f51b",
+   "docs/sites/ms_pac_man.json": "eb29963c1a8f6af1",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "3d23cec2709443d8",
+   "nexclash/buildcore.py": "a965a5bf0a571011",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/ms_pac_man.py": "54770993bfc180d1",
+   "nexclash/nextboot.py": "be78bb05e5c4a738",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "adcd783028da2f12",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "dacd5b105c86d844",
+   "skoolkit": "10.2",
+   "recipe": "d83347021068ef5b",
+   "proof": "bc144250147c2950",
+   "rom": "8c34d957fb2cbbd0",
+   "dispatch": "a920c80c648d39e2"
+  },
+  "date": "2026-12-23",
+  "accepted": "ms_pac_man",
+  "via": "registered"
+ }
+}

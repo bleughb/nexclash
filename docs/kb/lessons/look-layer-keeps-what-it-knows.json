@@ -1,0 +1,36 @@
+{
+ "id": "lesson.look-layer-keeps-what-it-knows",
+ "kind": "pitfall",
+ "claim": "A copy of the look's sprite layer must keep the clip window, the overlaps and the sprites' places: without them a figure at the clip edge fails, and depth and holes are judged blind.",
+ "limit": "Looks judged between 2026-12-23 04:23 (Sydney) and the fix; a verdict that needed one of the three may be wrong either way.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Hudson Hawk (128K): a right build failed item c at a ball on the last rows of its 128-row clip window, whose outline's bottom row NR 0x19 cuts; with the window known to the check it passes, and a figure with no outline at that edge still fails.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/ms_pac_man.md",
+   "text": "With the overlaps back, item d called two figures reversed though the original showed only one of them at that moment, 62 frames out of step: an overlap votes only when both are in the original's picture.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "bulk look",
+  "clip window",
+  "sprite layer",
+  "depth",
+  "holes",
+  "outline"
+ ],
+ "enforced_by": [
+  "tools/bulkmode.py"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}
