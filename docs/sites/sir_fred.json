@@ -113,12 +113,54 @@
    "mask": "ffffffffffff",
    "note": "attribute-only writer (no pixel store). Not patched"
   },
+  {"name": "local.hero.swimret1", "kind": "value", "value": "0x9F3A", "note": "the return address of the swimmer's first mover call (left halves): the right halves follow at once"},
+  {"name": "local.hero.swimret2", "kind": "value", "value": "0x9F57", "note": "the return address of the swimmer's second mover call; with an empty new image (leaving the water) the next call draws the hero on land"},
+  {"name": "local.hero.diveret", "kind": "value", "value": "0x9FBA", "note": "the return address of the mover call that takes the hero on land off when he enters the water; the swimmer's calls follow"},
+  {"name": "local.hero.fightret", "kind": "value", "value": "0x7ADE", "note": "the return address of the hero's draw in the sword fight; his blade (two calls from 0x7B54) follows"},
+  {"name": "local.person.ret", "kind": "value", "value": "0x7CC1", "note": "the return address of the second person's mover call"},
+  {"name": "local.person.fight", "kind": "value", "value": "0x7C4F", "note": "the return address of the fight's call of local.person.draw (0x7C4C): the opponent's blade (two calls from 0x7B54) follows; the end sequence calls it elsewhere"},
+  {"name": "local.creature.offret", "kind": "value", "value": "0x70DD", "note": "the return address of the mover call that takes a creature off; it is put on again from 0x7135"},
+  {"name": "local.fish.ret", "kind": "value", "value": "0x6C31", "note": "the return address of the fish's mover call: one call takes it off, the next puts it on"},
+  {"name": "local.arrow.aimret", "kind": "value", "value": "0xA042", "note": "the return address of the bow's arrow while aiming: one call takes it off, the next puts it on"},
+  {"name": "local.blade.ret", "kind": "value", "value": "0x7B57", "note": "the return address of the sword blade's mover call (both fighters): one call takes it off, the next puts it on, right after the fighter's own draw"},
+  {"name": "local.creature.onret", "kind": "value", "value": "0x7138", "note": "the return address of the mover call that puts a creature on again"},
+  {"name": "local.hero.landret", "kind": "value", "value": "0x7E44", "note": "the return address of the hero's first draw on land as he leaves the water"},
+  {"name": "local.mover.shiftm", "kind": "value", "value": "0x80D0", "note": "the body's operand it writes itself: the shift of the main side"},
+  {"name": "local.mover.shifts", "kind": "value", "value": "0x808C", "note": "the body's operand it writes itself: the shift of the other side"},
   {"name": "local.grave", "kind": "value", "value": "0xBA50", "note": "a gravestone (the picture reads R I P) drawn at local.hero.place, 16 rows, by the mover call at 0xE68F, not reached in the recording: not the hero, so not in his colour"},
   {"name": "local.gfx.f01", "kind": "value", "value": "0x6542", "note": "a figure graphic the mover draws (8 rows; callers 0x68e8; 150 appearances in the recording); its fixed sprite colour is palette offset 14 (ink 6 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"},
   {"name": "local.hero.swim", "kind": "value", "value": "0x9900", "note": "the swimming hero's new frame, 32 x 16: the left half (16 rows of 2 bytes), the right half 32 bytes on; composed at local.hero.swimdraw from the graphics at 0xA678 and drawn as two sides at local.hero.place and 16 pixels to its right. The same bytes hold the second person's 24-row frame (local.person.draw)"},
   {"name": "local.hero.swimright", "kind": "value", "value": "0x9920", "note": "the right half of local.hero.swim"},
   {"name": "local.hero.swimold", "kind": "value", "value": "0x9940", "note": "the swimming hero's last frame, the left half, the graphic the mover XORs off (24 rows: the second person's last frame)"},
   {"name": "local.hero.swimoldright", "kind": "value", "value": "0x9960", "note": "the right half of local.hero.swimold"},
+  {
+   "name": "local.tile.store",
+   "addr": "0x6D05",
+   "bytes": "77cdaa80",
+   "mask": "ffffffff",
+   "note": "local.tile.print's store: overwrites screen pixels. Not patched: the verify watches it (games/sir_fred.md, One switch a figure)"
+  },
+  {
+   "name": "local.cell.wipe",
+   "addr": "0x9C34",
+   "bytes": "36002410",
+   "mask": "ffffffff",
+   "note": "clears 8 pixel rows of a cell. Not patched: the verify watches it (games/sir_fred.md, One switch a figure)"
+  },
+  {
+   "name": "local.mask.store",
+   "addr": "0x6758",
+   "bytes": "a6772413",
+   "mask": "ffffffff",
+   "note": "AND (HL): an 8 x 8 tile's mask over the screen. Not patched: the verify watches it (games/sir_fred.md, One switch a figure)"
+  },
+  {
+   "name": "local.noise.read",
+   "addr": "0x93D0",
+   "bytes": "4e44c9c5",
+   "mask": "ffffffff",
+   "note": "LD C,(HL): the sound effect takes bytes from memory, the screen too. Not patched: the verify watches it (games/sir_fred.md, One switch a figure)"
+  },
   {
    "name": "local.hero.swimdraw",
    "addr": "0x9F25",

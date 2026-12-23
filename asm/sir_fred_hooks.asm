@@ -4,8 +4,11 @@
 ; One routine moves every figure: local.mover.entry XORs a graphic on (DE at HL, C rows of 2 bytes) and another off
 ; (DE' at HL', C'), the hero included (local.hero.draw falls into it). Each side toggles a figure exactly as the XOR
 ; toggles its pixels: a figure is keyed by (place, rows, image bytes); a side whose key is in the list takes it out,
-; any other side puts it in. Figures that come in are shown at the hook's entry, figures that go out are hidden at
-; its exit (after the mover's last row), so the sprites cover the XOR from entry to exit. Each figure: 4 sprites of
+; any other side puts it in. One switch a figure: the game's pixels and the sprites change together, inside one call, with
+; the beam off the rows of every figure that changes (bwait), so no displayed frame shows a part of a move. Calls that belong
+; to one move (HOLDC below: the swimmer's two halves, a creature taken off and put on, a fighter and his sword) wait for the
+; last of them: until then the game's body runs on an empty image (the screen keeps the old figure; registers, time and
+; variables as the original's), and the last call XORs the kept sides and shows the new sprites. Each figure: 4 sprites of
 ; 16 x 16 (4-bit) at (x - 1, y - 1). Colours are fixed per figure, never read from the screen (owner, 2026-12-22): the
 ; figure's own pixels (its body) in the palette offset of its graphic (fcol, table COLT: the hero dark white, on
 ; land and swimming; every other graphic one colour of its own), its 1-pixel gaps (its lines) in LINE_INK; wider gaps stay see-through; a 1-pixel outline in
@@ -67,6 +70,17 @@ V_SPD   EQU ST+0xE0             ; not-address: the caller's speed (e_mv's entry)
 V_TGT   EQU ST+0xE1             ; not-address: 2 bytes: the window's target, 1/16 lines
 V_DE    EQU ST+0xE3             ; not-address: 2 bytes: the side's graphic address (the game's DE or DE'), for fcol
 V_SEAM  EQU ST+0xE5             ; not-address: 2 bytes: the swimmer's seam (seam): bit 15 - r = the left half's last pixel of row r
+V_HOLD  EQU ST+0xE7             ; not-address: 1 = this call's move goes on in the next call: nothing is shown yet
+V_HN    EQU ST+0xE8             ; not-address: kept sides (HELD)
+V_TOP   EQU ST+0xE9             ; not-address: the first line of the figures that change (0xFF: none yet)
+V_BOT   EQU ST+0xEA             ; not-address: the line after their last
+V_ROWS  EQU ST+0xEB             ; not-address: rows to XOR in this switch
+V_ADD   EQU ST+0xEC             ; not-address: figures this call puts in
+V_ODE   EQU ST+0xED             ; not-address: 4 bytes: what a held call's DE and DE' lack at its return (own image - ZIMG)
+V_S     EQU ST+0xF3             ; not-address: the sprite paint writes
+V_POLL  EQU ST+0xF1             ; not-address: 2 bytes: polls left of a beam wait
+HELD    EQU ST+0x1300           ; not-address: NHELD x 64: x, y, rows, 0, 48 image bytes
+NHELD   EQU 4                   ; not-address: sides kept at most (one move: 3)
 COLT    EQU ST+0x9A0            ; not-address: fcol's table (graphic address, palette offset), built by the engine
 TMP     EQU ST+0x50             ; not-address: one list entry in work (front), after LIVE's NLIVE x 8
 T1      EQU ST+0x1400           ; not-address: 4 x 256: figure byte -> pattern byte j, nibbles 1 (Patch fills them)
@@ -143,6 +157,7 @@ e_mv:   ENTER
         call pre
         ld ix,0
         add ix,sp
+        call switch             ; the move goes on in the next call: an empty image; else the beam wait, the kept sides
         ld a,(ix+16)            ; the displaced LD A,L / DEC A / RLC A, into the frame's AF
         dec a
         rlc a
@@ -169,7 +184,7 @@ mv_back:                        ; the mover's RET comes here (28 MHz); the calle
         ld (ix+23),h
         ld a,(V_SPD)
         ld (ix+19),a
-        call post
+        call after              ; the sprites change here, right after the game's pixels
         ld hl,(V_TGT)           ; the window waited out to the original's time for the call
         ld a,(V_SPD)
         call hlib_pace_wait
@@ -238,6 +253,7 @@ rset:   ld c,a
 ; pre: both sides' images into the state page, then each side toggles its figure; new figures shown.
 pre:    xor a
         ld (V_SKIP),a
+        ld (V_ADD),a
         ld e,(ix+12)
         ld d,(ix+13)
         ld b,(ix+14)
@@ -271,15 +287,16 @@ pre:    xor a
         ld l,(ix+16)            ; drawn again where it is: still the latest draw, so it comes to the front
         ld h,(ix+17)
         ld b,(ix+14)
+        call hull
         ld de,IMG_N
-        call front
-        jp paint
+        jp front
 pre_t:  ld l,(ix+12)            ; each side's graphic address (the game's DE, DE'): its figure's colour
         ld h,(ix+13)
         ld (V_DE),hl
         ld l,(ix+16)
         ld h,(ix+17)
         ld b,(ix+14)
+        call hull
         ld de,IMG_N
         push ix
         call tog
@@ -290,17 +307,33 @@ pre_t:  ld l,(ix+12)            ; each side's graphic address (the game's DE, DE
         ld l,(ix+10)
         ld h,(ix+11)
         ld b,(ix+6)
+        call hull
         ld de,IMG_O
-        call tog
-        jp paint
-
-; post (after the mover): the figures that went out are dropped, the rest kept in order.
-post:   ld a,(V_SKIP)
-        or a
-        ret nz
-        ld a,(V_N)
+        jp tog
+; hull: the rows of a side at HL, B rows, counted among those that change (V_TOP, V_BOT). BC, DE, HL kept.
+hull:   ld a,b
         or a
         ret z
+        ld a,(V_TOP)
+        cp h
+        jr c,hu_b
+        ld a,h
+        ld (V_TOP),a
+hu_b:   ld a,h
+        add a,b
+        ret c
+        push hl
+        ld hl,V_BOT
+        cp (hl)
+        jr c,hu_e
+        ld (hl),a
+hu_e:   pop hl
+        ret
+
+; post (after the game's pixels changed): the figures that went out are dropped, the rest kept in order, the sprites set.
+post:   ld a,(V_N)
+        or a
+        jp z,paint
         ld b,a
         ld hl,LIVE
         ld de,LIVE
@@ -331,10 +364,9 @@ po_n:   djnz po_l
 
 ; ---- local.room.clear: LD HL,attributes -> JP e_clr -------------------------------------------------------------
 e_clr:  ENTER
-        xor a
-        ld (V_FROM),a
+        call flush              ; a kept move's pixels first; the beam off every figure
 neg_clr:
-        ld (V_N),a
+        ld (V_N),a              ; A = 0 (flush)
 hide_sprites:                   ; every sprite hidden (paint of an empty list) before the game's next screen
         call paint
         ld ix,0
@@ -411,15 +443,15 @@ ie_l:   ld a,(de)
         ret
 
 ; paint: list entries from V_FROM to the end on their sprites (entry p = sprites 4p .. 4p+3, so a later entry is
-; in front), streamed through the attribute port; the sprites shown before after them hidden. V_FROM >= NLIVE: none.
+; in front), lowest first: a figure that moves down the list is shown twice for a moment, never not at all. The sprites
+; shown before after them hidden. V_FROM >= NLIVE: none.
 paint:  ld a,(V_FROM)
         cp NLIVE
         ret nc
         ld e,a
         add a,a
         add a,a
-        ld bc,HW_PORT_SPRITE_SLOT
-        out (c),a               ; sprite 4 x V_FROM: the attribute stream starts here
+        ld (V_S),a              ; sprite 4 x V_FROM
         ld a,e
         add a,a
         add a,a
@@ -451,15 +483,9 @@ pt_h:   ld a,(V_N)
         jr c,pt_e
         ld b,a
         ld a,c
-        push bc
-        ld bc,HW_PORT_SPRITE_SLOT
-        out (c),a
-        pop bc
-        xor a
-pt_hl:  out (0x57),a            ; 4 bytes, attribute 3 = 0: hidden
-        out (0x57),a
-        out (0x57),a
-        out (0x57),a
+pt_hl:  nextreg 0x34,a
+        nextreg 0x38,0          ; hidden
+        inc a
         djnz pt_hl
 pt_e:   ld a,c
         ld (V_HI),a
@@ -467,7 +493,7 @@ pt_e:   ld a,c
         ld (V_FROM),a
         ret
 
-; pent: figure IX on the next 4 sprites of the stream: 2 x 2 blocks of 16 x 16 at (x - 1, y - 1).
+; pent: figure IX on the next 4 sprites (V_S): 2 x 2 blocks of 16 x 16 at (x - 1, y - 1).
 pent:   ld a,(ix+3)
         add a,a
         add a,a
@@ -498,22 +524,27 @@ pent:   ld a,(ix+3)
         ld b,a
         call spr
         call x16
-spr:    ld a,l                  ; one sprite: X, Y, attribute 2, visible + 5th byte + pattern, 4-bit + N6
-        out (0x57),a
-        ld a,b
-        out (0x57),a
-        ld a,h
-        out (0x57),a
-        ld a,d
-        srl a
-        or 0xC0
-        out (0x57),a
+spr:    ld a,(V_S)              ; one sprite: hidden while it changes (its figure is still shown by the old one), then
+        nextreg 0x34,a          ; 5th byte 4-bit + N6, X, Y, attribute 2, and visible + 5th byte + pattern last
+        inc a
+        ld (V_S),a
+        nextreg 0x38,0
         ld a,d
         and 1
         rrca
         rrca
         or 0x80
-        out (0x57),a
+        nextreg 0x39,a
+        ld a,l
+        nextreg 0x35,a
+        ld a,b
+        nextreg 0x36,a
+        ld a,h
+        nextreg 0x37,a
+        ld a,d
+        srl a
+        or 0xC0
+        nextreg 0x38,a
         inc d
         ret
 x16:    ld a,l
@@ -523,11 +554,328 @@ x16:    ld a,l
         inc h
         ret
 
+; bwait: until the beam is off the lines V_TOP - 2 .. V_BOT and will be for the switch: V_ROWS / 6 + 6 lines (the
+; sprites of a line are read a line before it). 65536 polls at most (an emulator with no line counter). IX kept.
+bwait:  ld a,(V_TOP)
+        inc a
+        ret z                   ; nothing changes
+        ld hl,0
+        ld (V_POLL),hl
+bw_l:   call hlib_line
+        ld a,(V_ROWS)           ; HL = line - (V_TOP - 2 - time)
+        srl a
+        srl a
+        srl a
+        ld c,a
+        srl a
+        add a,c
+        add a,8                 ; 2 lines before the first row, 6 for the sprites and the entry
+        ld e,a
+        ld d,0
+        add hl,de
+        ld a,(V_TOP)
+        ld e,a
+        or a
+        sbc hl,de
+        jr nc,bw_p
+        ld de,HLIB_PACE_NL
+        add hl,de
+bw_p:   ld de,HLIB_PACE_NL
+        or a
+        sbc hl,de
+        jr nc,bw_q
+        add hl,de
+bw_q:   ld a,(V_BOT)            ; the lines to keep off: V_BOT - V_TOP + 1 + the time before
+        ld b,a
+        ld a,(V_TOP)
+        ld e,a
+        ld a,b
+        sub e
+        inc a
+        ld e,a
+        ld d,0
+        push hl
+        ld a,(V_ROWS)
+        srl a
+        srl a
+        srl a
+        ld l,a
+        srl a
+        add a,l
+        add a,8
+        ld l,a
+        ld h,0
+        add hl,de
+        ex de,hl
+        pop hl
+        or a
+        sbc hl,de
+neg_beam:
+        ret nc
+        ld hl,(V_POLL)
+        dec hl
+        ld (V_POLL),hl
+        ld a,h
+        or l
+        jr nz,bw_l
+        ret
 v_outl: db 0xFF                 ; the outline option: 0xFF on (default), 0 = `No figure outlines`
+ZIMG:   ds 48                   ; an empty image: the game's body XORs nothing
 rom_end:
 
 ; ---- the state page's own code (Next page SPAGE, seen at slot 6 while a hook runs; built into the page) ---------
         ORG PCODE
+; HOLDC: the calls of the mover (their return addresses) after which a move goes on. 0: always, 1: when the call puts
+; nothing in (the figure is only taken off; another call puts it on again), 2: only from local.person.fight.
+HOLDC:  dw SITE_LOCAL_HERO_SWIMRET1
+        db 0
+        dw SITE_LOCAL_HERO_FIGHTRET
+        db 0
+        dw SITE_LOCAL_PERSON_RET
+        db 2
+        dw SITE_LOCAL_CREATURE_OFFRET
+        db 1
+        dw SITE_LOCAL_FISH_RET
+        db 1
+        dw SITE_LOCAL_HERO_DIVERET
+        db 1
+        dw SITE_LOCAL_HERO_SWIMRET2
+        db 1
+        dw SITE_LOCAL_ARROW_AIMRET
+        db 1
+        dw SITE_LOCAL_BLADE_RET
+        db 1
+        dw 0
+; switch: IX = the mover's frame (after pre). A held call: its sides kept, an empty image for the game's body. Else the
+; beam off the figures that change, and the kept sides' pixels; the body (this call's own sides) and the sprites follow.
+switch: call holdq
+        ld a,(V_HOLD)
+        or a
+        jr z,sw_go
+        ld l,(ix+16)
+        ld h,(ix+17)
+        ld b,(ix+14)
+        ld de,IMG_N
+        call keep
+        ld l,(ix+10)
+        ld h,(ix+11)
+        ld b,(ix+6)
+        ld de,IMG_O
+        call keep
+        ld l,(ix+12)
+        ld h,(ix+13)
+        ld de,ZIMG
+        or a
+        sbc hl,de
+        ld (V_ODE),hl
+        ld (ix+12),e
+        ld (ix+13),d
+        ld l,(ix+8)
+        ld h,(ix+9)
+        or a
+        sbc hl,de
+        ld (V_ODE+2),hl
+        ld (ix+8),e
+        ld (ix+9),d
+        ret
+sw_go:  ld a,(ix+14)
+        add a,(ix+6)
+        ld hl,V_ROWS
+        add a,(hl)
+        ld (hl),a
+        call bwait
+        jp kept
+; holdq: V_HOLD = 1 when the call's return address is in HOLDC and its condition holds. IX kept.
+holdq:  xor a
+        ld (V_HOLD),a
+        ld a,(V_SKIP)
+        or a
+        ret nz
+        ld a,(V_HN)
+        cp NHELD-1
+        ret nc                  ; no room for two more sides: shown now
+        ld a,(ix+14)
+        cp MAXROWS+1
+        ret nc
+        ld a,(ix+6)
+        cp MAXROWS+1
+        ret nc
+        ld de,(V_RET)
+        ld hl,HOLDC
+hq_l:   ld a,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld a,b
+        or a
+        ret z                   ; the end
+        cp d
+        jr nz,hq_l
+        dec hl
+        dec hl
+        dec hl
+        ld a,(hl)
+        inc hl
+        inc hl
+        inc hl
+        cp e
+        jr nz,hq_l
+        ld a,c
+        or a
+        jr z,hq_y
+        dec a
+        jr nz,hq_f
+        ld a,(V_ADD)
+        or a
+        ret nz
+        jr hq_y
+hq_f:   ld a,(ix+24)            ; the caller's own return address
+        cp SITE_LOCAL_PERSON_FIGHT & 0xFF
+        ret nz
+        ld a,(ix+25)
+        cp SITE_LOCAL_PERSON_FIGHT >> 8
+        ret nz
+hq_y:
+neg_hold:
+        ld a,1
+        ld (V_HOLD),a
+        ret
+; keep: a side (place HL, B rows, image DE) into HELD. IX kept.
+keep:   ld a,b
+        or a
+        ret z
+        ld a,(V_ROWS)
+        add a,b
+        ld (V_ROWS),a
+        push de
+        push hl
+        ld a,(V_HN)
+        inc a
+        ld (V_HN),a
+        dec a
+        call hptr
+        pop de
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (hl),b
+        inc hl
+        inc hl
+        ex de,hl
+        pop hl
+        ld bc,48
+        ldir
+        ret
+; hptr: HL = HELD entry A. AF, HL lost.
+hptr:   rrca
+        rrca
+        ld l,a
+        ld h,HELD>>8
+        ret
+; kept: the game's own body on each kept side (place, rows, image), nothing on its other side. IX kept.
+kept:   ld a,(V_HN)
+        or a
+        ret z
+        push ix
+        ld b,a
+        xor a
+kp_l:   push bc
+        push af
+        call hptr
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        inc hl
+        ex de,hl                ; HL = the place, DE = the image
+        exx
+        ld hl,0x0101            ; not-address: a place for the empty side
+        ld c,0
+        exx
+        ld a,l
+        dec a
+        rlc a
+        call SITE_LOCAL_MOVER_BODY
+        pop af
+        inc a
+        pop bc
+        djnz kp_l
+        pop ix
+        ret
+; after: the mover's body is done. A held call: DE and DE' as the original leaves them. Else the switch ends: figures
+; out dropped, sprites set, nothing kept. IX = the frame.
+after:  ld a,(V_HOLD)
+        or a
+        jr z,af_g
+        ld l,(ix+12)
+        ld h,(ix+13)
+        ld de,(V_ODE)
+        add hl,de
+        ld (ix+12),l
+        ld (ix+13),h
+        ld l,(ix+8)
+        ld h,(ix+9)
+        ld de,(V_ODE+2)
+        add hl,de
+        ld (ix+8),l
+        ld (ix+9),h
+        ret
+af_g:   call post
+; none: nothing kept, no rows waiting.
+none:   xor a
+        ld (V_HN),a
+        ld (V_ROWS),a
+        ld (V_BOT),a
+        dec a
+        ld (V_TOP),a
+        ret
+; flush: before the room clear: a kept move's pixels, with the beam off every shown figure. -> A = 0, V_FROM = 0.
+flush:  ld a,(V_N)
+        or a
+        jr z,fl_n
+        ld b,a
+        ld ix,LIVE
+fl_l:   push bc
+        ld l,(ix+0)
+        ld h,(ix+1)
+        ld b,(ix+2)
+        call hull
+        ld bc,8
+        add ix,bc
+        pop bc
+        djnz fl_l
+        call hlib_debt_open
+        ld a,0xFF               ; not-address: 53 lines more: the game's own loop has blacked the figures' cells by then
+        ld (V_ROWS),a
+        call bwait
+        ld a,(V_HN)
+        or a
+        jr z,fl_d
+        ld hl,(SITE_LOCAL_MOVER_SHIFTS)         ; the body writes its own two shift operands: put back
+        push hl
+        ld hl,(SITE_LOCAL_MOVER_SHIFTM)
+        push hl
+        ex af,af'
+        push af
+        call kept
+        pop af
+        ex af,af'
+        pop hl
+        ld (SITE_LOCAL_MOVER_SHIFTM),hl
+        pop hl
+        ld (SITE_LOCAL_MOVER_SHIFTS),hl
+fl_d:   ld a,7                  ; not-address: the hook's own entry and exit, 1/16 lines
+        call hlib_debt_close
+fl_n:   call none
+        xor a
+        ld (V_FROM),a
+        ret
+
 ; tog: the side at place HL (L = x, H = y), B rows, image DE (state page), graphic address V_DE toggles its figure.
 tog:    ld a,b
         or a
@@ -619,6 +967,8 @@ tg_c:   call fcol               ; the figure's fixed colour (its graphic's), nev
         call seam
         call cget
         ld (ix+3),a
+        ld hl,V_ADD
+        inc (hl)
         ld hl,V_N
         inc (hl)
         ret

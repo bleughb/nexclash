@@ -195,20 +195,14 @@ def alt_code(img, rom=None, gap=16):
     return out
 
 
-HOOK_PAGE0 = 16                 # not-address: the first Next page that is never a 48K / 128K game's memory (banks 0-7 = 0-15)
-
-
 def default_hook_code(rom=None):
     """hook_code for run(): slot 0/1 mapped to RAM, or the alt ROM (NR 0x8C reads it: MMU 0xFF) where its image holds the
-    build's bytes (alt_code); above 0x4000, code run from a page of the build's own (HOOK_PAGE0 or higher: a 48K or 128K
-    game's memory is pages 0-15) that a hook mapped over game memory. -> fn(pc, st)"""
+    build's bytes (alt_code). -> fn(pc, st)"""
     cache = {}
 
     def hook_code(pc, s):
-        if s is None:
+        if s is None or pc >= 0x4000:
             return False
-        if pc >= 0x4000:                                    # a hook's code in its own page (seen: Sir Fred's state page
-            return s['mmu'][pc >> 13] >= HOOK_PAGE0         # at slot 6 ran as game code: its interrupt points were lost)
         if s['mmu'][pc >> 13] != 0xFF:
             return True
         alt = s.get('alt')
@@ -286,7 +280,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 warm = 0
             if pc in watch and own(pc):
                 counts[pc] += 1
-            in_hook = mmu is not None and hook_code(pc, st)
+            in_hook = mmu is not None and pc < 0x4000 and hook_code(pc, st)
             if in_hook and not was_hook and not (inside is not None and was_ret):
                 inside = [pc, R[12]]                                # a new entry (not a return from code it called)
                 hooks.setdefault(pc, [0, 0, [0, 0, 0, 0]])[0] += 1
@@ -716,10 +710,6 @@ def selfcheck():
         bad.append('pacerun: a hook in the alt ROM was not timed (%r)' % (got['hooks'],))
     if go(25, 0, at=0x1000, st=ast(False), hook_code=default_hook_code(rom))['hooks']:
         bad.append('pacerun: the standard ROM (NR 0x8C off) was counted as hook code')
-    # a hook's code in its own page at slot 6 (page 25): hook code; the game's pages (0-15) there are not
-    hc, pg = default_hook_code(rom), lambda p: {'nr': {}, 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, p, 1], 'alt': None}
-    if not hc(0xCC00, pg(25)) or hc(0xCC00, pg(0)) or hc(0x8000, pg(25)) or hc(0xCC00, None):
-        bad.append('pacerun: code in a hook page over game memory was not told from game code')
     # LD A,I / LD A,R: P/V reads 0 only when this loop takes an interrupt right after it. Seen on a build at 1.00 that the
     # report put at 0.03: a hook read LD A,I twice, skoolkit's own clock said "interrupt" both times, the hook left DI.
     # Here skoolkit's own test is forced to say "interrupt" at every read; the report's clock must decide instead.
