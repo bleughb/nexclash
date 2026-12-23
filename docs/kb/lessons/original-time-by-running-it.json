@@ -34,6 +34,11 @@
    "shown_on": "jnext"
   },
   {
+   "game": "games/bounder.md",
+   "text": "The view copy is 70,211 T counted without contention and about 75,800 T with it; a window near the first figure ran 2.8% fast in JNext. The window is set close to the contended time.",
+   "shown_on": "jnext"
+  },
+  {
    "game": "games/thrust.md",
    "text": "A scroll timed from the recording's T-states holds the 48K's waits on screen memory (160,000 T), the same code run in the simulator has none (137,000 T): a pad from one is 7 percent off on the other machine; the hook times an LDIR on the screen once and picks its table.",
    "shown_on": "jnext"
