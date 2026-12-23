@@ -18,7 +18,7 @@
   "order": {"cross": ["a room or column is drawn on Layer 2 before the game's own copy shows it"]},
   "owns": {"next_pages": "param", "hook_state": ["CS_CUR", "CS_SHP", "CS_MODE", "CS_INV"]},
   "examples": [],
-  "sources": ["nexclash/cleanscenery.py (rule, sheet, pack, checks)", "asm/lib/clean_scenery.asm (rooms)",
+  "sources": ["nexclash/cleanscenery.py (rule, sheet, pack, checks)", "nexclash/cleanedges.py (contacts)", "asm/lib/clean_scenery.asm (rooms)",
               "asm/lib/clean_scenery_ring.asm (column scroll)", "asm/lib/clean_scenery_setup.asm"]
 }
 ```
@@ -39,14 +39,15 @@ A hand-painted picture is `Painted scenery`; never both.
 
 **Assumptions.** The game draws scenery from tile numbers it keeps in a map; every routine that changes one can be hooked.
 
-**Validation gap.** Two games, emulators only, no board; no two-colour tiles.
+**Validation gap.** Two games, emulators only, no board.
 
 ## Recognise
 A coloured box round a tree, a hill with stairs.
 
 ## Probe and stop
-1. Decode every room from the game's data, `uses` + `solve`, `make_sheet`, `picture`. Leave out tiles whose graphics change in play.
-2. The sheet is looked at ONCE, at design: that picture (every changed room, left the game, right the sheet) goes with the A1
+1. Decode every room from the game's data. Two proposers: `cleanedges.sheet` (try first; corrections by `hand`) and
+   `solve` + `make_sheet`. `picture` both, take the better. Leave out tiles whose graphics change in play.
+2. The sheet is looked at ONCE, at design: that picture goes with the A1
    message, or in bulk with the test build. Doubtful entries keep the game's colours (`keep`).
 3. Say what stays boxy or wrong. No clear gain in the picture: no option.
 4. The build reads the sheet only: a later correction changes data, not hooks.
