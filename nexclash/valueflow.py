@@ -456,6 +456,7 @@ def selfcheck(tries=2):
             ('a register saved on the stack and dropped', '3a00b0f5afc13e01b7280000', []),
             ('back from the screen into the buffer', '3a00b0320040' + '3a00403201b0', []),
             ('the marks end where the game writes its own', '3a00b03200403e00320040' + '3a0040fe01280000', []),
+            ('the same while a register still holds it', '3a00b0320040473e003200403a0040fe01280000', []),
             ('a flag that AND always clears', '3a00b0e60f380000', []),
             ('a compare that never met', '3a00b0fe01280000', ['jump 0x8005']),
             ('a bit tested', '3a00b0cb7f200000', ['jump 0x8005']),

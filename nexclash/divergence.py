@@ -1929,23 +1929,24 @@ def _selfcheck_figure():
         m.mem[pc] = was
         if [k[0] for k in w.faults] != ([want] if want else []):
             say('%s, opcode %02X at 0x%04X, %s' % (side, op, pc, kind), w.faults)
-    # the recording: the copier alone reads the buffer; the same with a routine that does it once, late
+    # the recording: the copier alone reads the buffer; the same with a routine that does it once, late; and with that routine named, which compares
     with tempfile.TemporaryDirectory() as d:
-        for late, want in ((False, 'PASS'), (True, 'FAULT')):
+        for late, want, says in ((0, 'PASS', ''), (1, 'FAULT', '0x8100 reads them in the recording'), (2, 'FAULT', 'in the recording, what the game reads there goes further than the picture: the code at 0x8105')):
             m = [0] * 0x10000                       # DI; loop: LD A,(0x9320) : LD (0x4000),A : DEC HL : LD A,H : OR L : CALL Z,0x8100 : JR loop
             m[0x8000:0x800F] = [0xF3, 0x3A, 0x20, 0x93, 0x32, 0x00, 0x40, 0x2B, 0x7C, 0xB5, 0xCC, 0x00, 0x81, 0x18, 0xF2]
-            m[0x8100:0x8104] = [0x3A, 0x55, 0x93, 0xC9]
+            m[0x8100:0x8107] = [0x3A, 0x55, 0x93, 0xFE, 0x01, 0xC8, 0xC9] if late == 2 else [0x3A, 0x55, 0x93, 0xC9, 0, 0, 0]       # LD A,(0x9355) [: CP 1 : RET Z] : RET
             z80, rzx = os.path.join(d, 'g.z80'), os.path.join(d, 'g%d.rzx' % late)
             write_snapshot(z80, m[0x4000:], ['PC=32768', 'SP=65000', 'HL=%d' % (2500 if late else 65535)], ['iff=0'])
             with open(z80, 'rb') as f:
                 write_rzx(rzx, [(f.read(), [(2000, [])] * 12)])
-            ranges = [own_range(good.replace('copied by', 'copied by 0x8000-0x800F,'), figure=True)]
+            ranges = [own_range(good.replace('copied by', 'copied by 0x8000-0x800F,' + ' 0x8100-0x8106,' * (late == 2)), figure=True)]
             kept = os.path.join(d, 'reads.json')
             rec = recording_reads(rzx, ranges, cache=kept)
-            again, short = recording_reads(rzx, ranges, cache=kept), recording_reads(rzx, ranges, stop=2)
+            again, short = recording_reads(rzx, ranges, cache=kept), recording_reads(rzx, ranges, stop=2, cache=kept)
             om, cm, rm = _pair(compose='cell')
             res = check(om, cm, 0x8000, 12, ranges, spare=rm, recorded=rec)
-            if res['verdict'] != want or late != ('0x8100 reads them in the recording' in str([x['why'] for x in res['divergences']])) \
+            why = str([x['why'] for x in res['divergences']])
+            if res['verdict'] != want or says not in why or not late and 'recording' in why \
                     or 'in the recording: the first %d of 12 frames' % min(rec['frames'], 12) not in '\n'.join(lines(res)):
                 say('the recording%s' % (', a late reader' if late else ''), '%s, want %s: %s' % (res['verdict'], want, rec))
             if again != rec or rec['frames'] < 11 or short['frames'] > 3 or recording_faults(ranges, short):

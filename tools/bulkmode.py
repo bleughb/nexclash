@@ -1146,16 +1146,14 @@ def outline_problems(layer, shot=None, own=None):
         s = figsplit.split(part, ink)
         its = _game_ink(part, (shot.get('game_masks') or {}).get('pics', ()), getattr(layer, 'clip', None)) if shot else None
         if its:                                                    # the game's own line, by its own bytes: only what the build added is judged
-            clip = getattr(layer, 'clip', None)                    # where the window cuts the figure its edge is not on show: no line to judge there
-            cut = {p for p in part if p[0] in (clip[0], clip[2]) or p[1] in (clip[1], clip[3])} if clip else set()
-            n, two = len(s.diagonal) + len(s.thick), figsplit.split(part, its[1] | cut)
+            n, two = len(s.diagonal) + len(s.thick), figsplit.split(part, its[1])
             if two.kind == 'outline':
                 s = two
             else:                                                  # little of the edge is the build's: judge just what the picture does not hold
                 beside = its[1] | figsplit._near(its[1], figsplit.N4)   # a pixel right beside the game's drawing is where an outline belongs
                 s.diagonal, s.thick = ({p for p in ps if p not in beside} for ps in (s.diagonal, s.thick))
                 s.diagonal, s.thick = (ps if len(ps) > 1 else set() for ps in (s.diagonal, s.thick))
-                rest = [part[p] for p in s.line or () if p not in its[1] and p not in cut]
+                rest = [part[p] for p in s.line or () if p not in its[1]]
                 s.colours = frozenset(c for c in s.colours or () if rest.count(c) >= figsplit.PART * sum(k == 1 for k in figsplit.depth(part).values()))
             found.game[its[0]] = max(found.game.get(its[0], 0), n - len(s.diagonal) - len(s.thick))
         is_ = own.get(figlog.art(part)) if own and s.kind in ('outline', 'unsure') else None
@@ -1654,7 +1652,7 @@ def _game_ink(part, pics, clip=None):
         for ink in (straight, {(-x, y) for x, y in straight}):
             kx, ky, lx, ly = min(x for x, _ in ink), min(y for _, y in ink), max(x for x, _ in ink), max(y for _, y in ink)
             for has in by.values():
-                if len(has) < (CUT_LEAST * len(ink) if any(at) else len(ink)):
+                if len(has) < len(ink) and not any(at):
                     continue
                 fx, fy, gx, gy = min(x for x, _ in has), min(y for _, y in has), max(x for x, _ in has), max(y for _, y in has)
                 # by the left and the top side, an added outline a pixel further out. A side that is cut says nothing, and it may have cut the
@@ -3835,7 +3833,7 @@ def selfcheck():
         for flip_ in (False, True):
             got = [step_look(flip_, clip_), step_look(flip_, clip_, wrong=8), step_look(flip_, clip_, pic=chest_ | {(6, 8)})]
             want(got[0] == ('', True) and 'colours' in got[1][0] and 'colours' in got[2][0] and not got[2][1], 'item c, a picture %s%s: %r' % (name_, ', mirrored' if flip_ else '', got))
-    want(not step_look(clip=(0, 0, 87, 87))[1], 'item c: a corner of a picture was taken for it')
+    want(not step_look(clip=(0, 0, 87, 87))[1] and not step_look(clip=(0, 0, 82, 191))[1], 'item c: a corner of a picture was taken for it')
     # ... whose bytes must be a mask of that picture, and read by the game's own code: as data, not as code, in its bank
     from skoolkit.simulator import Simulator as Sim_
     from skoolkit.pagingtracer import Memory as Mem_
