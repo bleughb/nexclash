@@ -81,12 +81,6 @@
    "note": "draws the panel's items (two cells each, black paper or red by turns). Not patched; e_show calls it"
   },
   {
-   "name": "local.operand.fade",
-   "kind": "value",
-   "value": "0xAFF9",
-   "note": "the operand that store fills"
-  },
-  {
    "name": "plotter.write",
    "addr": "0xA7B0",
    "bytes": "772dd17ea3",
@@ -356,6 +350,13 @@
    "bytes": "21038e4e2c7ecb39cb39",
    "mask": "ffffffffffffffffffff",
    "note": "LD HL,0x8E03 ...: turns the 3-byte random number once; also called in every round of the hiss loop 0x9D95, which runs until the interrupt. Not patched"
+  },
+  {
+   "name": "local.hit",
+   "addr": "0xAE43",
+   "bytes": "3a038ee603c6046f",
+   "mask": "ffffffffffffffff",
+   "note": "LD A,(0x8E03) / AND 3 / ADD A,4: which of the four energy bars a hit is taken from. Not patched"
   },
   {
    "name": "local.energy",

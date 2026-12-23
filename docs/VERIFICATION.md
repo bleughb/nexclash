@@ -317,7 +317,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Action Force II (48K) (action_force_2): `action_force_2.nex` 14ad7a986c6f8eb93ad47b8c307848b6, `action_force_2_sprites.nex` 91d1721e78da0aa616483894422277f9; verified 2026-12-21
 - Alter Ego (128K) (alter_ego): `alter_ego.nex` d8b512825a48cfce9b91a61a0a8aa545, `alter_ego_sprites.nex` 37649cedbd05268f8626873ac6b8d5a7; verified never
 - B.C. Bill (48K) (b_c_bill): `b_c_bill.nex` caa254b7d7bdfc0606536efb6b51ff2f, `b_c_bill_sprites.nex` 6f8f96282a6e9a566127f344ccc9e1e1; verified 2026-12-21
-- Batman: The Caped Crusader, A Fete Worse than Death (128K) (batman_the_caped_crusader): `batman_the_caped_crusader.nex` 0262d7b7e9869414b6752ed479a7b784, `batman_the_caped_crusader_sprites.nex` 5f6f8cb838bb85e970ccd25de3f16915; verified never
+- Batman: The Caped Crusader, A Fete Worse than Death (128K) (batman_the_caped_crusader): `batman_the_caped_crusader.nex` 0262d7b7e9869414b6752ed479a7b784, `batman_the_caped_crusader_sprites.nex` 8364ad31c11d0c17cbaecd3f15f578cd; verified never
 - Deathchase (48K) (deathchase_1983_micromega_16k): `deathchase_1983_micromega_16k.nex` 542a22e3b1dad2cb448729876a97b87d, `deathchase_1983_micromega_16k_sprites.nex` 8a8d25d8a3d40fca196a7e58b55d13d8; verified 2026-12-20 (machine-played)
 - Dun Darach (48K) (dun_darach): `dun_darach.nex` b7f81b63c2c4597283186811c4b113ef, `dun_darach_sprites.nex` d4a5917b599dee26ae5d9115a4ca1c48; verified never
 - Kokotoni Wilf 1984 Elite Systems (48K) (kokotoni_wilf_1984_elite_systems): `kokotoni_wilf_1984_elite_systems.nex` b448131f56208aa0f61fe880bde95c02, `kokotoni_wilf_1984_elite_systems_sprites.nex` 2936cabc1f9a4a9e652dd45ab8a83553; verified 2026-12-19

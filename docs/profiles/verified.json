@@ -928,7 +928,7 @@
    "doc": "batman_the_caped_crusader.md",
    "nex": {
     "plain": "0262d7b7e9869414b6752ed479a7b784",
-    "sprites": "5f6f8cb838bb85e970ccd25de3f16915"
+    "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -942,7 +942,7 @@
      "proof": "differential",
      "nex": {
       "plain": "0262d7b7e9869414b6752ed479a7b784",
-      "sprites": "5f6f8cb838bb85e970ccd25de3f16915"
+      "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
      },
      "grade": "human-played",
      "mark": "beta"

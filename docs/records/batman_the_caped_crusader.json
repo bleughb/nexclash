@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "batman_the_caped_crusader_sprites.nex",
-   "md5": "5f6f8cb838bb85e970ccd25de3f16915"
+   "md5": "8364ad31c11d0c17cbaecd3f15f578cd"
   }
  },
  "repro": [],
@@ -96,7 +96,7 @@
     "games/batman_the_caped_crusader.md#patch-plan-standard-4-5"
    ],
    "coverage": "every pass of the replay",
-   "result": "a pass is 136 T longer on average (least -825, most 3,392 of three frames of 70,908 T) over all 16,156 passes of the recording"
+   "result": "a pass is 164 T longer on average (least -804, most 3,418 of three frames of 70,908 T) over all 16,156 passes of the recording"
   },
   "dependencies": {
    "evidence": [
@@ -109,9 +109,9 @@
   "next_experiment": "hardware: the figures show in their colours behind door frames and items, nothing is left over a message box or the status screen"
  },
  "built_from": {
-  "sources": "e66a32fe28cd788c",
+  "sources": "57358e81a40245e8",
   "outputs": {
-   "sprites": "5f6f8cb838bb85e970ccd25de3f16915"
+   "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
   }
  },
  "results": [
@@ -121,7 +121,7 @@
    "scope": "the recording",
    "evidence": "games/batman_the_caped_crusader.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "5f6f8cb8"
+   "build": "8364ad31"
   }
  ],
  "mark": {

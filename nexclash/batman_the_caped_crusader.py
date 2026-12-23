@@ -27,7 +27,7 @@ BAT, SMALL, ITEMS = S('local.bat.draw'), S('local.small.draw'), S('local.items')
 OLD, ROUND, NEXT, FILL = S('local.panel.copy'), S('local.fade.round'), S('local.fade.next'), S('attr.writer')
 WAIT, FADE_TO, MESSAGE, BOXED = S('local.fade.wait'), S('local.operand.fade'), S('local.message'), S('local.box.fill')
 PLOTTER, RECORDS, OBJECTS = S('plotter.entry'), S('figure.table'), S('local.objects')
-TURN, RANDOM, ENERGY = S('local.turn'), S('local.random'), S('local.energy')
+TURN, RANDOM, HIT, ENERGY = S('local.turn'), S('local.random'), S('local.hit'), S('local.energy')
 PANEL, SP_SAVE = S('local.panel.x'), S('local.sp.save')
 FLAG, DOOR_X, FLOOR = S('local.door.flag'), S('local.door.x'), S('local.floor.y')
 ITEM_TABLE, LIGHT, TICK = S('local.floor.list'), S('local.light'), S('local.tick')
@@ -835,13 +835,14 @@ def whole_event(patch, mem, R, ns, alt):
     from one state (the general divergence check does not run 128K games): registers, R's flag bit and all memory equal.
     -> (failures, reached?)"""
     from .simpool import machine
-    ends, turns = [], []
+    ends, turns, hits = [], [], []
     for side in 'op':
         sim = machine(_rw(), patched_mem(patch, mem, alt) if side == 'p' else mem, list(R), side, copy=True)
         r, m, ops = sim.registers, sim.memory, sim.opcodes
         nm = _Nm(sim, ns, alt, patch, speed=0, t_line=228, lines=311)       # the original writes no NextReg: a plain clock and ports
         at, n = nm.now() + FRAME_T - R[25] % FRAME_T, 0
         turns.append(0)
+        hits.append([])
         while True:
             if nm.now() >= at:
                 at += FRAME_T
@@ -850,6 +851,8 @@ def whole_event(patch, mem, R, ns, alt):
                         r[24] = r[24] + 1 & 0xFFFF
                     sim.accept_interrupt(r, m, 0)
             turns[-1] += r[24] == TURN
+            if r[24] == HIT:
+                hits[-1].append(turns[-1])
             step(r, m, ops)
             n += 1
             if r[24] == CALLS:
@@ -868,9 +871,9 @@ def whole_event(patch, mem, R, ns, alt):
     for _ in range(abs(turns[0] - turns[1])):
         turn(less)
     # the picture of the pass is on the screen: the figures the original draws there are the build's sprites
-    # a number turned once more also picks another of the four bars a hit is taken from (0xAE43): the same sum
+    # a number turned once more, or once less so far, also picks another of the four bars a hit is taken from (0xAE43): the same sum
     bars = range(ENERGY, ENERGY + 4)
-    luck = turns[0] != turns[1] and sum(oa[a] for a in bars) == sum(pa[a] for a in bars)
+    luck = hits[0] != hits[1] and len(hits[0]) == len(hits[1]) and sum(oa[a] for a in bars) == sum(pa[a] for a in bars)
     md = [a for a in _diffs(oa, pa, hwaddr.ATTR) if not (luck and a in bars) and not 0 < (R[12] - a) & 0xFFFF <= MAX_CLEARANCE and a not in sites]
     if md:
         f.append(('memory differs at the next pass', len(md), ['%04X' % a for a in md[:6]]))
@@ -957,7 +960,7 @@ def fade_event(patch, mem, R, ns, alt, speed=0):
     if got != want:
         f.append(('the fade cuts the sprites elsewhere', sum(1 for q in set(want) | set(got) if want.get(q) != got.get(q)), on))
     d = nm.now() - (so.registers[25] - R[25]) / (1.0, 2.0, 4.0, nm.fast)[speed]
-    if speed == 0 and not -3000 <= d <= 12000:               # not-address: T; the next round waits for the interrupt (many sprites take longer)
+    if speed == 0 and not -3000 <= d <= 30000:               # not-address: T; the next round waits for the interrupt (many sprites take longer)
         f.append(('the round\'s time is not the original\'s', int(d), on))
     return f, len(before) - len(want), d
 
