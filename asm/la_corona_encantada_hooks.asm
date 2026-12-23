@@ -407,7 +407,7 @@ p_up:   xor a
         ld a,1
         ld (v_new),a
 .room:  ld c,0
-        call hide
+        call hide_sprites
         jr newcoin
 .scene: ld hl,v_late
         set COINBIT,(hl)
@@ -421,7 +421,7 @@ p_low:  ld a,(v_room)
         jp z,p_late
 .room:  ld c,1
 neg_low:
-        call hide
+        call hide_sprites
         jr newcoin
 ; p_end: after the copy: a scene's new creatures
 p_end:  ld a,(v_new)
@@ -470,8 +470,9 @@ neg_room:
         or a
         ret nz
         jp coinsp
-; hide: C = 0: the groups that stand in the upper third; 1: all
-hide:   ld hl,v_y
+; hide_sprites: C = 0: the groups that stand in the upper third; 1: all
+hide_sprites:
+        ld hl,v_y
         ld b,5
 hi_g:   ld a,(hl)
         inc a
