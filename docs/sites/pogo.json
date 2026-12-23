@@ -44,7 +44,7 @@
    "addr": "0xA65C",
    "bytes": "2100403e580e0071",
    "mask": "ffffffffffffffff",
-   "note": "the level start: LD HL,screen / LD A,88 / LD C,0 then the loop clears 6144 pixel bytes, then the colours are copied in from 0x5E00; every figure is wiped without the plotter. Patched: LD HL,screen -> JP e_clr"
+   "note": "the level start: LD HL,screen / LD A,88 / LD C,0 then the loop clears 6144 pixel bytes, then the colours are copied in from 0x5E00; every figure is wiped without the plotter. Patched: LD HL,screen -> JP e_clr (the loop in the same time, each figure's sprites hidden when its screen third is clear; the last byte left to the game)"
   },
   {
    "name": "local.screen.clear_body",
@@ -183,35 +183,35 @@
    "addr": "0xD211",
    "bytes": "cd440e11",
    "mask": "ffffffff",
-   "note": "CALL 0x0E44 (ROM CL-LINE) before the loader start's screen (B = 24 lines): the screen is cleared and a new one copied in (LDIR of 0xCA00, 2048 bytes) without the plotter, so every figure goes. Patched: CALL sprites_off (every layer emptied, every sprite hidden, then JP 0x0E44)"
+   "note": "CALL 0x0E44 (ROM CL-LINE) before the loader start's screen (B = 24 lines): the screen is cleared and a new one copied in (LDIR of 0xCA00, 2048 bytes) without the plotter, so every figure goes. Patched: CALL sprites_off (the ROM routine first, then every layer emptied and every sprite hidden)"
   },
   {
    "name": "local.menu_cls_b",
    "addr": "0xDAF0",
    "bytes": "cd440e11",
    "mask": "ffffffff",
-   "note": "CALL 0x0E44 (ROM CL-LINE) before a menu screen (B = 24 lines, never ran in the recording): the screen is cleared and a new one copied in (LDIR of 0xCA00, 2048 bytes) without the plotter, so every figure goes. Patched: CALL sprites_off (every layer emptied, every sprite hidden, then JP 0x0E44)"
+   "note": "CALL 0x0E44 (ROM CL-LINE) before a menu screen (B = 24 lines, never ran in the recording): the screen is cleared and a new one copied in (LDIR of 0xCA00, 2048 bytes) without the plotter, so every figure goes. Patched: CALL sprites_off (the ROM routine first, then every layer emptied and every sprite hidden)"
   },
   {
    "name": "local.menu_cls_c",
    "addr": "0xDB62",
    "bytes": "cd440e11",
    "mask": "ffffffff",
-   "note": "CALL 0x0E44 (ROM CL-LINE) before a menu screen (B = 16 lines, never ran in the recording): the screen is cleared and a new one copied in (LDIR of 0xCA00, 2048 bytes) without the plotter, so every figure goes. Patched: CALL sprites_off (every layer emptied, every sprite hidden, then JP 0x0E44)"
+   "note": "CALL 0x0E44 (ROM CL-LINE) before a menu screen (B = 16 lines, never ran in the recording): the screen is cleared and a new one copied in (LDIR of 0xCA00, 2048 bytes) without the plotter, so every figure goes. Patched: CALL sprites_off (the ROM routine first, then every layer emptied and every sprite hidden)"
   },
   {
    "name": "local.menu_cls_d",
    "addr": "0xDC1F",
    "bytes": "cd440eaf",
    "mask": "ffffffff",
-   "note": "CALL 0x0E44 (ROM CL-LINE) before the title / menu screen (B = 16 lines; the recording runs it at frame 211, before the first level): the screen is cleared and a new one copied in (LDIR of 0xCA00, 2048 bytes) without the plotter, so every figure goes. Patched: CALL sprites_off (every layer emptied, every sprite hidden, then JP 0x0E44)"
+   "note": "CALL 0x0E44 (ROM CL-LINE) before the title / menu screen (B = 16 lines; the recording runs it at frame 211, before the first level): the screen is cleared and a new one copied in (LDIR of 0xCA00, 2048 bytes) without the plotter, so every figure goes. Patched: CALL sprites_off (the ROM routine first, then every layer emptied and every sprite hidden)"
   },
   {
    "name": "local.menu_cls_e",
    "addr": "0xDFAC",
    "bytes": "cd440e3e",
    "mask": "ffffffff",
-   "note": "CALL 0x0E44 (ROM CL-LINE) before a menu screen (B = 24 lines, never ran in the recording): the screen is cleared and a new one copied in (LDIR of 0xCA00, 2048 bytes) without the plotter, so every figure goes. Patched: CALL sprites_off (every layer emptied, every sprite hidden, then JP 0x0E44)"
+   "note": "CALL 0x0E44 (ROM CL-LINE) before a menu screen (B = 24 lines, never ran in the recording): the screen is cleared and a new one copied in (LDIR of 0xCA00, 2048 bytes) without the plotter, so every figure goes. Patched: CALL sprites_off (the ROM routine first, then every layer emptied and every sprite hidden)"
   },
   {
    "name": "local.menu_copy_f",
@@ -225,13 +225,41 @@
    "addr": "0xADA7",
    "bytes": "210000400e003e5871",
    "mask": "ffffffffffffffffff",
-   "note": "a life lost: LD HL,0 / LD B,B / LD C,0 / LD A,88 then the loop clears 0x0000-0x57FF (every pixel), and the pyramid is drawn again with no figure taken off by the plotter. Patched: CALL sprites_off_hl (every layer emptied, every sprite hidden), which does the LD HL,0"
+   "note": "a life lost: LD HL,0 / LD B,B / LD C,0 / LD A,88 then the loop clears 0x0000-0x57FF (seven frames in the ROM's addresses, then every pixel), and the pyramid is drawn again with no figure taken off by the plotter. Patched: CALL sprites_off_hl (the loop in the same time, each figure's sprites hidden when its screen third is clear), which leaves the loop's last byte to the game"
+  },
+  {
+   "name": "local.ride.first",
+   "addr": "0xA929",
+   "bytes": "e17dfef4",
+   "mask": "ffffffff",
+   "note": "the return address of CALL 0xA92A at 0xA926: Pogo's pose on a disc at its new place, then POP HL and the same routine again for the old place. The hook reads it above 0xA946 on the stack to know the first draw. Not patched"
+  },
+  {
+   "name": "local.list.end_a",
+   "addr": "0xB15D",
+   "bytes": "c329b1",
+   "mask": "ffffff",
+   "note": "JP 0xB129: a list entry taken off at 0xB14E with bit 7 of 0x5DF3 set: it ends, no draw follows. Patched: JP e_end (its sprites go), then on to 0xB129"
+  },
+  {
+   "name": "local.list.end_b",
+   "addr": "0xC326",
+   "bytes": "c329b1",
+   "mask": "ffffff",
+   "note": "JP 0xB129: the clipping entry's way out for a list entry above the screen: no draw. Patched: JP e_end, then on to 0xB129"
+  },
+  {
+   "name": "local.list.next",
+   "addr": "0xB129",
+   "bytes": "7dc6076f18f4",
+   "mask": "ffffffffffff",
+   "note": "the list walk's next entry (LD A,L / ADD A,7 / LD L,A / JR 0xB123): e_end goes on to it. Not patched"
   },
   {
    "name": "local.rom.cl_line",
    "kind": "value",
    "value": "0x0E44",
-   "note": "the ROM's CL-LINE (clear the bottom B lines) the menu.cls_* sites call: sprites_off jumps on to it"
+   "note": "the ROM's CL-LINE (clear the bottom B lines) the menu.cls_* sites call: sprites_off calls it first"
   }
  ]
 }

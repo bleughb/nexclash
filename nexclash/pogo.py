@@ -43,17 +43,23 @@ PACE = 0x1C0                    # not-address: the pace library's state in the s
 PATBYTES = 128 * 128            # not-address: sprite pattern memory (128 4-bit patterns of 128 bytes)
 RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
 CMP = hooklib.CMP_R             # every register, R included (the game runs LD A,R: the hooks keep R), not T, MEMPTR
+MOVES = {S('local.ret.' + n) for n in ('player.pose_off', 'enemy.off', 'object.off', 'list.off')}     # the first of a
+#                                 move's two draws: the old sprites stay up until the second
+RIDE, RIDE_FIRST = S('local.ret.player.land_pose'), S('local.ride.first')     # and the first of a disc ride's two poses
+LIST_NEXT = S('local.list.next')        # where the list walk goes on after an entry's end
 DEAD = 96                       # not-address: stack bytes below SP the hooks use (calls and pushes)
 OFF_SITES = tuple('local.menu_cls_' + x for x in 'abcde')   # CALL CL-LINE before a menu screen
 COPY = S('local.menu_copy_f')                 # LD DE,screen before a screen third copied in
-CL_LINE = S('local.rom.cl_line')     # the ROM's CL-LINE the menu sites call (a value site)
 # patched site: (hook symbol, length, kind); the menu sites are CALLs, the others JPs
 HK = {PLOT: ('e_pl', 4, 'plot'), CLEAR: ('e_clr', 3, 'clear'), COPY: ('sprites_off_de', 3, 'off_de')}
 LIFE = S('local.life_clear')            # the game's own clear when a life is lost
+LIFE_DONE, CLEAR_DONE = LIFE + 13, CLEAR_BODY + 9        # after each clearing loop's JR NZ
 HK[LIFE] = ('sprites_off_hl', 3, 'off_hl')
 HK.update({S(n): ('sprites_off', 3, 'off') for n in OFF_SITES})
+ENDS = ('local.list.end_a', 'local.list.end_b')
+HK.update({S(n): ('e_end', 3, 'end') for n in ENDS})
 SITE_NAMES = {PLOT: 'plotter.entry', CLEAR: 'screen.clear', COPY: 'local.menu_copy_f', LIFE: 'local.life_clear'}
-SITE_NAMES.update({S(n): n for n in OFF_SITES})
+SITE_NAMES.update({S(n): n for n in OFF_SITES + ENDS})
 CALL_KINDS = ('off', 'off_de', 'off_hl')
 INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
 # One fixed colour a class (ink + 8 x BRIGHT), never read from the screen; the asm's ccol is the same table. Class 0: a caller
@@ -340,6 +346,7 @@ class Layer:
         self.ring = set()               # the outline's pixels
         self.fill = set()               # a ball's pixels inside its rim
         self.used = False
+        self.at = (0, 0)                # its first sprite
 
 
 def _meet(a, b):
@@ -354,6 +361,8 @@ class Model:
         self.cols = cols
         self.recs = [Layer() for _ in range(NLIVE)]
         self.order = []
+        self.shown = []                 # the figures on the sprites: as the last paint saw them, back to front
+        self.between = False            # between a move's two draws: the sprites still hold the old pose
         self.odd = self.ovf = self.big = self.lost = 0
 
     def copy(self):
@@ -363,19 +372,34 @@ class Model:
     def clear(self):
         self.recs = [Layer() for _ in range(NLIVE)]
         self.order = []
+        self.shown = []
+
+    def paint(self):
+        import copy
+        self.shown = [copy.copy(self.recs[k]) for player in (False, True) for k in self.order
+                      if (self.recs[k].cls == 1) == player]             # the player's layers last: in front (look item d)
 
     def plot(self, get, R, ret):
+        """One plotter call; the sprites follow it, but for the first draw of a move."""
+        sp = R[RSP]
+        first = ret in MOVES or ret == RIDE and get((sp + 2) & 0xFFFF) | get((sp + 3) & 0xFFFF) << 8 == RIDE_FIRST
+        self.between = not self._plot(get, R, ret) and first
+        if not self.between:
+            self.paint()
+
+    def _plot(self, get, R, ret):
+        """-> True when the draw leaves the layers as they are (the sprites are painted whatever draw it is)."""
         C, B, H, L = R[3], R[2], R[6], R[7]
         de = R[4] << 8 | R[5]
         col = H >> 3
         if C != 3 or not B or B > MAXB or L + B > 255 or col >= 30:
             self.odd += 1
-            return
+            return True
         cls = CLASSES.get(ret, 0)
         key = get((R[RSP] + KEYED[ret]) & 0xFFFF) if ret in KEYED else 0
         g = [get((de + i) & 0xFFFF) for i in range(3 * B)]
         if not any(g):
-            return
+            return True
         k = None
         for i in self.order:
             r = self.recs[i]
@@ -386,7 +410,7 @@ class Model:
             k = next((i for i, r in enumerate(self.recs) if not r.used), None)
             if k is None:
                 self.ovf += 1
-                return
+                return True
             r = self.recs[k]
             r.used, r.cls, r.key, r.c0, r.y0 = True, cls, key, (col - 1) & 255, (L - 9) & 255
             self.order.append(k)
@@ -413,7 +437,7 @@ class Model:
         self.order.remove(k)
         if not rows:
             r.used = False
-            return
+            return False
         self.order.append(k)                    # the latest draw in front
         cols = [j for j in range(WC) if any(r.win[i * WC + j] for i in range(WR))]
         rmin, rmax, cmin, cmax = rows[0], rows[-1], cols[0], cols[-1]
@@ -432,13 +456,13 @@ class Model:
                  for b in range(8) if r.win[(rmin + i) * WC + cs + j] & (0x80 >> b)}
         r.ring = set(figoutline.outline(r.pix))
         r.fill = fill(r.pix | r.ring) if cls == BALL else set()
+        r.at = (X - 4, Y - 1)
+        return False
 
     def expected(self, option=DEFAULT):
         out, solid = {}, option & (SOLID | MAGENTA)
-        seq = [k for k in self.order if self.recs[k].cls != 1] + [k for k in self.order if self.recs[k].cls == 1]
-        for n, k in enumerate(seq):
-            r = self.recs[k]                            # the player's layers painted last: in front (look item d)
-            if not solid and r.cls != 1 and any(_meet(r.box, self.recs[q].box) for q in seq[n + 1:]):
+        for n, r in enumerate(self.shown):
+            if not solid and r.cls != 1 and any(_meet(r.box, q.box) for q in self.shown[n + 1:]):
                 continue                                # behind another figure: no outline through that one's body
             if not option & NO_OUTLINE:
                 for p in r.ring | (r.fill if solid else set()):
@@ -548,7 +572,7 @@ def _run(sim, stop, limit=3000000):
     return True
 
 
-def _run_timed(sim, stop, ns, limit=3000000):
+def _run_timed(sim, stop, ns, limit=3000000, watch=None):
     """_run with ns.now = the time since the start at 3.5 MHz (an instruction at 28 MHz counts 1/8 of its T): the
     pace window's line readings and its wait are real time."""
     R, ops, mem = sim.registers, sim.opcodes, sim.memory
@@ -561,6 +585,8 @@ def _run_timed(sim, stop, ns, limit=3000000):
         d = div[ns.nr.get(hwaddr.NR_TURBO, 0) & 3]
         ops[mem[R[RPC]]]()
         ns.now += (R[RT] - t) / d
+        if watch:
+            watch(ns)
         n += 1
         if n > limit:
             return False
@@ -574,6 +600,32 @@ def _lit(get, x, y):
     return bool(get(a) & (0x80 >> (x & 7)))
 
 
+def _up(ns):
+    """The places of the sprites shown (layer coordinates)."""
+    return {(a[0] + (a[2] & 1) * 256 - 32, a[1] + (a[4] & 1) * 256 - 32) for a in ns.attr[:4 * NLIVE] if a[3] & 0x80}
+
+
+def gone_early(model, ns, mem, top, bad):
+    """A watch for a hook that clears the screen: a figure whose sprites go while its pixels are still lit from line `top` down
+    (the original still shows it) is put in bad."""
+    up = _up(ns)
+    figs = [r for r in model.shown if r.at in up]
+    vis = [tuple(a[3] & 0x80 for a in ns.attr[:4 * NLIVE])]
+
+    def watch(ns):
+        now = tuple(a[3] & 0x80 for a in ns.attr[:4 * NLIVE])
+        if now == vis[0] or ns.spb or ns.spi % 4:       # nothing went, or a paint is on its way
+            return
+        vis[0] = now
+        up = _up(ns)
+        for r in [r for r in figs if r.at not in up]:
+            figs.remove(r)
+            n = sum(1 for x, y in r.pix if y >= top and _lit(mem.__getitem__, x, y))
+            if n:
+                bad.append(n)
+    return watch
+
+
 def event(patch, pc, get, R, ns, model, alt, psite, option=None):
     """Both machines from the same state to the same resume point; the model updated; the sprite layer compared.
     -> (failures, kind, added T (3.5 MHz T of real time: the build's less the original's), (cells checked, cells with an uncovered figure pixel, original cells lit))."""
@@ -584,12 +636,12 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
     ret = get(R[RSP]) | get((R[RSP] + 1) & 0xFFFF) << 8
     if kind == 'plot':
         stop = (ret, (R[RSP] + 2) & 0xFFFF)
-    elif kind == 'off':
-        stop = (CL_LINE, (R[RSP] - 2) & 0xFFFF)
-    elif kind in ('off_de', 'off_hl'):
+    elif kind in ('off', 'off_de'):
         stop = ((pc + 3) & 0xFFFF, R[RSP])
+    elif kind == 'end':
+        stop = (LIST_NEXT, None)
     else:
-        stop = (CLEAR_BODY, None)
+        stop = (LIFE_DONE if kind == 'off_hl' else CLEAR_DONE, None)     # the clearing loop's end
     fl = []
     ports = []
     o = _Ov(get)
@@ -603,14 +655,18 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
     sp.set_tracer(_Ports(ns=ns))
     speed = ns.nr.get(hwaddr.NR_TURBO, 0)
     debt = ns.page[PACE + 4] | ns.page[PACE + 5] << 8    # the pace window's debt before the call (1/16 lines)
+    early = []
+    watch = gone_early(model, ns, p, (24 - R[2]) * 8 if kind == 'off' else 0, early) if kind in ('off', 'off_hl', 'clear') else None
     try:
-        reached = _run_timed(sp, stop, ns)
+        reached = _run_timed(sp, stop, ns, watch=watch)
     except Exception as x:                     # a broken hook running away (a negative control)
         return fl + ['hook crashed: %s' % str(x)[:80]], kind, 0, (0, 0, 0)
     if not reached:
         return fl + ['hook did not reach the resume point'], kind, 0, (0, 0, 0)
     t_orig = so.registers[RT] - R[RT]
-    if kind == 'plot' and not debt and ns.now < t_orig - 2 * 224:
+    if early:
+        fl.append('%d figure(s) hidden while the original still shows them (%s pixels lit)' % (len(early), early))
+    if kind == 'plot' and not debt and ns.now < t_orig / (1 << (speed & 3)) - 2 * 224:
         fl.append('the window ended %d T before the original with no debt' % (t_orig - ns.now))
     for i in CMP:
         if so.registers[i] != sp.registers[i]:
@@ -639,6 +695,8 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
             break
     if kind == 'plot':
         model.plot(get, R, ret)
+    elif kind == 'end':
+        model.paint()
     else:
         model.clear()
     n = ns.page[0]
@@ -657,7 +715,7 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
             extra, miss, sum(1 for k in exp if k in lay and lay[k] != exp[k])))
     cells, uncov, lit = set(), set(), set()
     after = ns.after = lambda a: o.ov.get(a, get(a))
-    for k in model.order:
+    for k in () if model.between else model.order:
         for q in model.recs[k].pix:
             if not (0 <= q[0] < 256 and 0 <= q[1] < 192):
                 continue
@@ -716,6 +774,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, z80=None, keys=
             h.worst = (0, 0, 0)
             h.prev = None
             h.seen = {}
+            h.low = False
 
         def get(h, a):
             m = h.sim.memory
@@ -756,7 +815,9 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, z80=None, keys=
             c[kind] += 1
             if wiped(h.model, h.get, h.seen):
                 h.fail('a figure the game wiped off the screen still has its sprite')
-            if collect and sum(1 for s in states if s[0] == kind) < collect and (kind != 'plot' or h.model.order):
+            low = kind == 'plot' and not h.low and any(f.box[3] >= 136 for f in h.model.shown)
+            h.low = h.low or low
+            if collect and (low or sum(1 for s in states if s[0] == kind) < collect) and (kind != 'plot' or h.model.order):
                 states.append((kind, pc, list(R), bytearray(h.get(a) for a in range(65536)), h.ns.copy(patch),
                                h.model.copy()))
             fl, kind, t, vc = event(patch, pc, h.get, R, h.ns, h.model, alt, psite)
@@ -813,10 +874,12 @@ def unit_tests(patch, states):
     c = collections.Counter()
     alt = _alt(patch)
     psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
-    shown = next(((ns0, m0) for k, _p, _R, _m, ns0, m0 in states if k == 'plot' and m0.order), None)
+    shown = max([(max(f.box[3] for f in m0.shown), n, ns0, m0, mm) for n, (k, _p, _R, mm, ns0, m0) in enumerate(states)
+                 if k == 'plot' and m0.shown], default=None)          # the state with the lowest figure: a clear reaches it last
+    shown = shown and shown[2:]
     for kind, pc, R, mem, ns0, m0 in states:
-        if kind != 'plot' and shown:            # a clear with figures shown (the state of a plot case; the clear
-            ns0, m0 = shown                     # reads no game memory)
+        if kind != 'plot' and shown:            # a clear with figures shown (the state and screen of a plot case;
+            ns0, m0, mem = shown                # the clear reads no game memory)
         for speed in hooklib.CLOCKS:
             for fresh in (False, True):
                 get = mem.__getitem__
@@ -833,34 +896,42 @@ def unit_tests(patch, states):
         base = next(s for s in states if s[0] == 'plot' and s[5].order)
         ran = {s[1] for s in states}
         for a, (_sym, _n, kind) in HK.items():
-            if kind not in CALL_KINDS or a in ran:
+            if kind not in CALL_KINDS + ('end',) or a in ran and kind != 'end':
                 continue
             for speed in hooklib.CLOCKS:
                 R = list(base[2])
                 R[RPC] = a
-                ns = base[4].copy(patch)
+                if kind == 'off':
+                    R[2] = 24                   # B: every line
+                ns, model = base[4].copy(patch), base[5].copy()
+                if kind == 'end':               # a figure just taken off, its sprites still up
+                    k = model.order.pop()
+                    model.recs[k].used, ns.page[0], ns.page[0x30 + 16 * k] = False, ns.page[0] - 1, 0
                 ns.page[PCODE:PCODE + len(patch.page_code)] = patch.page_code
                 ns.nr[hwaddr.NR_TURBO] = speed
-                fl, _k, _t, _v = event(patch, a, base[3].__getitem__, R, ns, base[5].copy(), alt, psite)
+                fl, _k, _t, _v = event(patch, a, base[3].__getitem__, R, ns, model, alt, psite)
                 c['%s cases (site %04X, not in the recording)' % (kind, a)] += 1
                 if fl:
                     c['%s %04X: %s FAIL!' % (kind, a, fl[0])] += 1
-                elif ns.layer()[0]:
+                elif kind != 'end' and ns.layer()[0]:
                     c['%s %04X: sprites left shown FAIL!' % (kind, a)] += 1
     return c
 
 
+MEET = 'an outline kept behind another figure'
 NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by the verify or the unit cases
     ('a draw never joins its layer', 'neg_find', b'\x18'),
     ('a draw joins another figure of its class', 'neg_key', b'\0\0'),
     ('the outline of the lower side missing', 'neg_ring', b'\0\0\0'),
     ('a ball not solid inside its rim', 'neg_fill', b'\0\0\0'),
-    ('an outline kept behind another figure', 'neg_vis', b'\x3e\xc0'),
-    ('the level start leaves the layers', 'neg_clr', b'\0\0\0'),
+    (MEET, 'neg_vis', b'\x3e\xc0'),
+    ('a cleared screen leaves the layers', 'neg_life', b'\xc9'),
+    ('no sprites between a move\'s two draws', 'neg_gap', b'\xaf'),
+    ('the second draw\'s own rows left out', 'neg_first', b'\0\0\0'),
+    ('a list entry\'s end leaves its sprites', 'neg_end', b'\0\0\0'),
     ('speed left at 28 MHz', 'neg_spd', b'\xf1\0\0\0'),
     ('depth by start order (no move to the front)', 'neg_front', b'\0\0\0'),
     ('the pace window not waited', 'neg_wait', b'\0\0\0'),
-    ('a life lost leaves the layers', 'neg_life', b'\0\0\0'),
     ('a menu screen leaves the layers', 'neg_off', b'\0\0\0'),
     ('a figure in another class\'s colour', 'neg_ink', b'\x7d'),
     ('clear pattern rows skipped that are not known clear', 'neg_skip', b'\x3e\x00'),
@@ -880,6 +951,9 @@ def negative_patches(patch):
             off = a - ROM_ORG
             rom[off:off + len(new)] = new
         out.append((name, Patch(patch.prof, bytes(rom), bytes(page), SOLID if sym == 'neg_fill' else DEFAULT)))
+    rom, a = bytearray(patch.rom_code), patch.syms['neg_clr'] - ROM_ORG
+    rom[a + 1:a + 3] = patch.syms['clr'].to_bytes(2, 'little')
+    out.append(('figures gone at the start of a clear', Patch(patch.prof, bytes(rom))))
     out.append(('the outline missing', Patch(option=NO_OUTLINE)))
     out[-1][1].option = DEFAULT                # judged as the default build
     return out
@@ -933,6 +1007,8 @@ def auto(a, z80, name, out, say):
         for nm, q in negative_patches(patch):
             nc = verify(q, r, stop=min(quick or 1500, 1500))[0]
             nu = unit_tests(q, states) if q.option == patch.option else {}      # the states hold this build's sprites
+            if nm == MEET:                      # figures meet when a ball takes a life
+                nc.update(verify(q, None, 1100, z80=z80, keys=LIVES_KEYS)[0])
             outcomes[nm] = any(k.endswith('!') for k in nc) or any(k.endswith('FAIL!') for k in nu)
         runchecks.negatives(runchecks.RUN, outcomes)
         missed = [k for k, v in outcomes.items() if not v]
@@ -953,7 +1029,7 @@ def auto(a, z80, name, out, say):
                                                  c['layers larger than a square'], c['layer bytes lost by a window move']))
         v = co[SOLID_MENU]          # the default shows the game's own figures and their cells' colours on purpose
         method = ('the Solid figures build (the default keeps the game\'s own figures and colours in sight by choice), at '
-                  'every hook exit, the colour cells under each shown figure\'s pixels: lit on the ULA in the original, and '
+                  'every hook exit but the one between a move\'s two draws (about 6 lines of the beam), the colour cells under each shown figure\'s pixels: lit on the ULA in the original, and '
                   'lit with no opaque sprite pixel over them in the build')
         nums = [v[k] for k in ('visible colour cells checked', 'cells with a figure pixel not covered',
                                'cells with the figure lit on the ULA (original)')]

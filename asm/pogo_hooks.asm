@@ -46,6 +46,7 @@ V_LOST  EQU ST+4                ; not-address: layer bytes lost by a window move
 V_HI    EQU ST+5                ; not-address: sprites shown by the last paint
 V_K     EQU ST+6                ; not-address: the layer in work
 V_CLS   EQU ST+7                ; not-address: the draw's class
+V_OFF   EQU ST+0x1F8            ; not-address: not 0: the first of a move's two draws, the second follows at once
 V_COL   EQU ST+8                ; not-address: the draw's byte column
 V_Y     EQU ST+9                ; not-address: the draw's first line
 V_B     EQU ST+10               ; not-address: the draw's rows
@@ -68,11 +69,12 @@ WIN     EQU ST+0x200            ; not-address: NLIVE x WSIZE windows
 TMPW    EQU ST+0x840            ; not-address: a window being moved
 IMG     EQU ST+0x928            ; not-address: the square, a row every 8 bytes (pixels p0..p3 at +0,2,4,6, the ring
                                 ; pixels outside them at +1,3,5,7); rows -1 .. 32
-V_TGT   EQU ST+24               ; not-address: 2 bytes: the pace window's target (1/16 lines)
+V_RD    EQU ST+24               ; not-address: not 0: this draw's rows ran before its sprites
+V_X     EQU ST+0x908            ; not-address: 8 bytes: the plotter's exit DE, BC, HL, AF
 V_NZ    EQU ST+26               ; not-address: square rows that can hold a pixel (content rows + 2)
 V_LO    EQU ST+27               ; not-address: scan: the first and last window rows to read
 V_HIR   EQU ST+28               ; not-address
-V_RB    EQU ST+29               ; not-address: R before the plotter's rows
+V_RB    EQU ST+29               ; not-address: the plotter's rows' M1s
 V_SL    EQU ST+0x1F5            ; not-address: the 256-byte pattern slot of the set's first pattern
 V_E0    EQU ST+0x1F6            ; not-address: content rows of patterns 0, 1 and of patterns 2, 3
 V_E1    EQU ST+0x1F7            ; not-address
@@ -118,10 +120,12 @@ OUTLINE EQU 0x00                ; not-address: the outline's colour (RRRGGGBB, b
         ld r,a
         pop af
         ENDM
-R_PL    EQU 83                  ; not-address: R deltas (mod 128)
-R_CLR   EQU 122                  ; not-address
-R_OFF   EQU 123                  ; not-address
+R_PL    EQU 92                  ; not-address: R deltas (mod 128)
+R_CLR   EQU 118                  ; not-address
+R_OFF   EQU 122                  ; not-address
 R_OFFDE EQU 122                  ; not-address
+R_LIFE  EQU 118                  ; not-address
+R_END   EQU 123                  ; not-address
 
         ORG 0x386E
 ; ---- plotter.entry: PUSH DE / CALL local.screen.addr -> JP e_pl / NOP -------------------------------------------
@@ -129,17 +133,93 @@ R_OFFDE EQU 122                  ; not-address
 ; +22 R at entry (+23; R_ENTRY), +24 the caller's AF (the plotter's exit AF on the way out), +26 the plotter's return
 ; R: the game reads it (LD A,R), so every hook leaves R as its original would: the R at entry, plus the plotter's own
 ; rows (pl_go runs the original's instructions, so its M1s are counted by reading R either side), plus a constant.
+;
+; When the plotter's rows run. A move is two draws, the old pose off and the new one on (V_OFF: this draw is the first).
+; Between them the original shows nothing for 20 to 36 lines of the beam: a figure blinks. Here the first draw's rows
+; run last, when the window's time is up, and in the default (the bodies are the game's own pixels) the second
+; draw's run first, before its sprites are made: about 6 lines. With solid figures the sprites cover the bodies, so
+; there the second draw's rows come after its sprites, as at every other draw.
 e_pl:   R_ENTRY
         call save
         call hlib_pace_open     ; the window: the hook's work and the plotter's rows, waited out to the original's time
+        ld ix,0
+        add ix,sp
+        ld hl,v_mag
+        ld a,(v_sol)
+        or (hl)
+        ld a,(V_OFF)            ; the draw before this one
+        jr z,pl_1
+        xor a
+pl_1:   ld (V_RD),a             ; not 0: the rows first
+        or a
+neg_first:
+        call nz,rows
         ld ix,0
         add ix,sp
         call work
         ld ix,0
         add ix,sp
         call target
-        ld (V_TGT),hl
-        ld a,r                  ; R before the rows
+        ld a,(V_RD)
+        or a
+        jr nz,pl_w              ; drawn already
+        ld a,(V_OFF)
+        or a
+        jr z,pl_2
+        ld d,h                  ; the first of two draws: the window less the rows' time (1/8 at 28 MHz), then the rows
+        ld e,l
+        ld b,3
+pl_3:   srl d
+        rr e
+        djnz pl_3
+        or a
+        sbc hl,de
+        ld a,(ix+3)
+        call hlib_pace_wait
+        call rows
+        jr pl_x
+pl_2:   push hl
+        call rows
+        pop hl
+pl_w:   ld a,(ix+3)             ; the caller's speed (save's speed word)
+neg_wait:
+        call hlib_pace_wait
+pl_x:   ld hl,V_X               ; the plotter's exit registers into save's frame: DE, BC, HL; AF for R_EXIT
+        ld a,(hl)
+        ld (ix+14),a
+        inc hl
+        ld a,(hl)
+        ld (ix+15),a
+        inc hl
+        ld a,(hl)
+        ld (ix+16),a
+        inc hl
+        ld a,(hl)
+        ld (ix+17),a
+        inc hl
+        ld a,(hl)
+        ld (ix+20),a
+        inc hl
+        ld a,(hl)
+        ld (ix+21),a
+        inc hl
+        ld a,(hl)
+        ld (ix+24),a
+        inc hl
+        ld a,(hl)
+        ld (ix+25),a
+        ld a,(V_RB)             ; the rows' M1s (mod 128), the original's own count
+        add a,R_PL
+        call r_fix
+        call rest
+        pop af                  ; R_EXIT
+neg_r:  ld r,a
+        pop af
+        ret
+
+; rows: the plotter's own rows at 28 MHz with the registers in save's frame (IX); its exit registers to V_X, its M1s to
+; V_RB. IX, IY kept.
+rows:   ld a,r                  ; R before the rows
         ld (V_RB),a
         ld a,(V_PG)             ; the game's slot 6 back for the rows (a graphic may lie there)
         nextreg SSLOT,a
@@ -149,31 +229,18 @@ e_pl:   R_ENTRY
         ld b,(ix+17)
         ld l,(ix+20)
         ld h,(ix+21)
-        call pl_go              ; the plotter's own rows at 28 MHz; its exit registers go back into save's frame
-        ld (ix+14),e
-        ld (ix+15),d
-        ld (ix+16),c
-        ld (ix+17),b
-        ld (ix+20),l
-        ld (ix+21),h
+        call pl_go
+        nextreg SSLOT,SPAGE
+        ld (V_X+4),hl
+        ld (V_X+0),de
+        ld (V_X+2),bc
         push af
         pop hl
-        ld (ix+24),l            ; the plotter's exit AF, put back by R_EXIT
-        ld (ix+25),h
-        nextreg SSLOT,SPAGE
-        ld a,r                  ; the rows' M1s (mod 128), the original's own count
+        ld (V_X+6),hl
         ld hl,V_RB
+        ld a,r
         sub (hl)
-        add a,R_PL
-        call r_fix
-        ld hl,(V_TGT)
-        ld a,(ix+3)             ; the caller's speed (save's speed word)
-neg_wait:
-        call hlib_pace_wait
-        call rest
-        pop af                  ; R_EXIT
-neg_r:  ld r,a
-        pop af
+        ld (hl),a
         ret
 pl_go:  push de                 ; the plotter's own rows (a copy: its row loop comes back here, not to the hook)
         call SITE_LOCAL_SCREEN_ADDR
@@ -194,22 +261,150 @@ pl_r:   ld a,(de)
         djnz pl_go
         ret
 
-; ---- screen.clear: LD HL,screen -> JP e_clr ----------------------------------------------------------------------
+; ---- the game's own screen clears ---------------------------------------------------------------------------------
+; Both are LD HL,start / LD C,0 / LD A,88 / LD (HL),C / INC HL / CP H / JR NZ: the picture stays until the loop gets to
+; it. So the hook runs the loop itself, at the caller's speed, up to the last byte, and a figure's sprites go when
+; the screen third that holds its lowest line is clear: not at the loop's start (owner's rule: no figure goes before the
+; original takes it off). The loop's last pass is left to the game, so its registers end as its own.
+; screen.clear (the level start): LD HL,screen -> JP e_clr
 e_clr:  R_ENTRY
         call save
         ld a,R_CLR
         call r_fix0
-neg_clr:
-        call clr
+        call thirds
         call rest
         R_EXIT
-        ld hl,HW_SCREEN         ; the displaced LD HL,screen
+        ld hl,HW_SCREEN+0x17FF
         jp SITE_LOCAL_SCREEN_CLEAR_BODY
 
+; a life lost: LD HL,0 -> CALL sprites_off_hl. The loop starts in the ROM (no store lands there): seven frames in which
+; the old picture stands, read here in place of written (the same time), then the screen.
+sprites_off_hl:
+        R_ENTRY
+        call save
+        ld a,R_LIFE
+        call r_fix0
+        call slow
+        ld hl,0
+        ld a,HW_SCREEN >> 8
+lf_l:   ld c,(hl)
+        inc hl
+        cp h
+        jr nz,lf_l
+        nextreg 0x07,3
+        call thirds
+        call rest
+        R_EXIT
+        ld hl,HW_SCREEN+0x17FF
+        ret
+
+; slow: the caller's speed back (save's frame at SP + 2). A, IX lost.
+slow:   ld ix,2
+        add ix,sp
+        ld a,(ix+3)
+        nextreg 0x07,a
+        ret
+
+; thirds: the screen's pixels cleared as the game's loop does it, all but the last byte; the figures go third by third.
+thirds: ld ix,2
+        add ix,sp
+        ld d,(ix+3)             ; the caller's speed
+        ld hl,HW_SCREEN
+        ld c,0
+        ld e,64
+td_l:   ld a,d
+        nextreg 0x07,a
+        ld a,h
+        add a,8
+td_c:   ld (hl),c
+        inc hl
+        cp h
+        jr nz,td_c
+        nextreg 0x07,3
+        push de
+        push hl
+        push bc
+        ld a,e
+neg_clr:
+        call hide
+        pop bc
+        pop hl
+        pop de
+        ld a,e
+        add a,64
+        ld e,a
+        cp 192
+        jr nz,td_l
+        ld a,d                  ; the last third, its last byte left
+        nextreg 0x07,a
+        ld b,8
+        ld a,0xFF
+td_d:   ld (hl),c
+        inc hl
+        cp l
+        jr nz,td_d
+        dec b
+        jr z,td_e
+        ld (hl),c
+        inc hl
+        jr td_d
+td_e:   nextreg 0x07,3
+neg_life:
+        jp clr
+
+; hide: the figures whose lowest line is above line A go: their layers out of the order list, the others painted. The
+; game's interrupt handler runs in this span at a level start and uses IY, so interrupts are held off for it.
+hide:   ld (V_T),a
+        ld a,i
+        push af
+        di
+        push iy
+        ld iy,REC
+        ld bc,NLIVE*256
+hd_l:   ld a,(iy+R_USED)
+        or a
+        jr z,hd_n
+        ld a,(V_T)
+        dec a
+        cp (iy+R_BY1)
+        jr c,hd_n
+        ld (iy+R_USED),0
+        push bc
+        ld a,c
+        ld (V_K),a
+        call remove
+        pop bc
+hd_n:   ld de,16
+        add iy,de
+        inc c
+        djnz hd_l
+        call paint
+        pop iy
+        pop af
+        ret po
+        ei
+        ret
+
+; ---- a list entry's end: JP local.list.next -> JP e_end -----------------------------------------------------------
+; a list figure was taken off and will not be drawn again in this step: its sprites (work leaves them up between the
+; two draws of a move) go now.
+e_end:  R_ENTRY
+        call save
+        ld a,R_END
+        call r_fix0
+neg_end:
+        call paint
+        xor a
+        ld (V_OFF),a
+        call rest
+        R_EXIT
+        jp SITE_LOCAL_LIST_NEXT
+
 ; ---- menu screens: CALL CL-LINE -> CALL sprites_off; LD DE,screen -> CALL sprites_off_de ---------------------------
-; the screen is cleared and a new one copied in without the plotter: every layer emptied, every sprite hidden (the
-; standing default: no sprite while a menu is up), then the displaced instruction.
+; the screen is cleared and a new one copied in without the plotter: the ROM's clear first, the old picture's figures with
+; it, then every layer emptied and every sprite hidden (the standing default: no sprite while a menu is up).
 sprites_off:
+        call SITE_LOCAL_ROM_CL_LINE
         R_ENTRY
         call save
         ld a,R_OFF
@@ -218,7 +413,7 @@ neg_off:
         call clr
         call rest
         R_EXIT
-        jp SITE_LOCAL_ROM_CL_LINE
+        ret
 sprites_off_de:
         R_ENTRY
         call save
@@ -229,19 +424,6 @@ sprites_off_de:
         R_EXIT
         ld de,HW_SCREEN
         ret
-; a life lost: the game clears every pixel itself and draws the pyramid again
-sprites_off_hl:
-        R_ENTRY
-        call save
-        ld a,R_OFFDE
-        call r_fix0
-neg_life:
-        call clr
-        call rest
-        R_EXIT
-        ld hl,0
-        ret
-
 ; save: every register, the caller's speed, then 28 MHz and the state page at slot 6. Flags kept until the push.
 save:   ex (sp),hl
         push af
@@ -338,17 +520,19 @@ rd_s:   ld a,(V_PG)             ; the graphic lies in slot 6: the game's page ba
         nextreg SSLOT,SPAGE
         jr rd_w
 
-; the plotter's callers by return address: 1 player, 2 enemies, 3 the object, 4 the list (anything else: 0)
+; the plotter's callers by return address: 1 player, 2 enemies, 3 the object, 4 the list (anything else: 0); + 0x80: this
+; draw is the first of a move's two, the next one a few instructions on; + 0x40: when its caller was called from
+; local.ride.first (Pogo on a disc: his pose at the new place, then off at the old one)
 ctab:   dw SITE_LOCAL_RET_PLAYER_DELTA
         db 1
         dw SITE_LOCAL_RET_PLAYER_LAST
         db 1
         dw SITE_LOCAL_RET_PLAYER_POSE_OFF
-        db 1
+        db 1+0x80
         dw SITE_LOCAL_RET_PLAYER_POSE_ON
         db 1
         dw SITE_LOCAL_RET_PLAYER_LAND_POSE
-        db 1
+        db 1+0x40
         dw SITE_LOCAL_RET_PLAYER_CLIP1
         db 1
         dw SITE_LOCAL_RET_PLAYER_CLIP2
@@ -358,11 +542,11 @@ ctab:   dw SITE_LOCAL_RET_PLAYER_DELTA
         dw SITE_LOCAL_RET_PLAYER_START
         db 1
         dw SITE_LOCAL_RET_ENEMY_OFF
-        db 2
+        db 2+0x80
         dw SITE_LOCAL_RET_ENEMY_ON
         db 2
         dw SITE_LOCAL_RET_OBJECT_OFF
-        db 3
+        db 3+0x80
         dw SITE_LOCAL_RET_OBJECT_ON
         db 3
         dw SITE_LOCAL_RET_OBJECT_END_A
@@ -370,7 +554,7 @@ ctab:   dw SITE_LOCAL_RET_PLAYER_DELTA
         dw SITE_LOCAL_RET_OBJECT_END_B
         db 3
         dw SITE_LOCAL_RET_LIST_OFF
-        db 4
+        db 4+0x80
         dw SITE_LOCAL_RET_LIST_ON
         db 4
         dw 0
@@ -446,7 +630,23 @@ work:   ld a,(ix+16)            ; C: bytes a row
         ld l,(ix+26)            ; the plotter's return address
         ld h,(ix+27)
         call cls
+        ld c,a
+        and 0x3F
         ld (V_CLS),a
+        ld a,c
+        and 0xC0
+        jp p,wk_v               ; 0x40 or 0x80 in the table
+        jr wk_u
+wk_v:   jr z,wk_u
+        ld a,(ix+28)            ; the ride's pose: the first draw when its caller is called from local.ride.first
+        sub SITE_LOCAL_RIDE_FIRST & 0xFF
+        jr nz,wk_w
+        ld a,(ix+29)
+        sub SITE_LOCAL_RIDE_FIRST >> 8
+wk_w:   sub 1                   ; carry: the first
+        sbc a,a
+wk_u:   ld (V_OFF),a
+        ld a,(V_CLS)
         ld b,0                  ; the figure: an enemy's or a list entry's record, whose address + 1 the caller has
         cp 2                    ; pushed (three words up the stack from the return address; four when a list entry is
         jr z,wk_k               ; put on)
@@ -465,12 +665,12 @@ wk_o:   ld a,b
         ld a,(V_B)
         ld b,a
         call rdimg
-        ret z                   ; an empty graphic changes no pixel
+        jp z,paint              ; an empty graphic changes no pixel (paint: the pose before it may be off)
         call find
         jr nc,wk_f
         ld hl,V_OVF
         inc (hl)
-        ret
+        jp paint
 wk_f:   call fit
         call wptr               ; HL = the window
         ld a,(V_DR)
@@ -524,18 +724,25 @@ wk_3:
         jr nz,wk_b
         ld (iy+R_USED),0        ; the layer is empty: the figure is gone
         call remove
+        ld a,(V_OFF)            ; between a move's two draws the old sprites stay up: no gap for the beam to catch
+neg_gap:
+        or a
+        ret nz
         jp paint
 wk_b:
 neg_front:
         call front              ; the latest draw in front: its layer to the end of the order list
         call box
+        ld a,(V_OFF)            ; the first of two draws with pixels left (old and new pose mixed): never shown
+        or a
+        ret nz
         call colour
         call image
         call build
         jp paint
 wk_odd: ld hl,V_ODD
         inc (hl)
-        ret
+        jp paint
 
 ; cls: HL = return address -> A = class (0: not in the table).
 cls:    ld de,ctab
@@ -635,7 +842,6 @@ fd_g:   ld a,c
         ld a,(V_Y)
         sub 9
         ld (iy+R_Y0),a
-        ld (iy+R_SET),0
         ld a,(V_Y)              ; no old box: scan reads the draw's rows only
         ld (iy+R_BY0),a
         ld (iy+R_BY1),a
