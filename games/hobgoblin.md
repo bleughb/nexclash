@@ -1,4 +1,6 @@
 # Hobgoblin (128K, cell-map side-scrolling run and shoot)
+Techniques: `patch.pace-limiter`, `patch.display-atomic-switch`, `patch.restore-speed`, `patch.preserve-r`
+
 ## Next session
 Stage: B2. B1 is built (one drawn picture at a time, see the Patch plan). Start with: `python tools/runner.py -d FOLDER next`.
 
@@ -20,12 +22,8 @@ Moving figures: yes (preview.png and the player frames: a cyan player, green and
 ## Observations (basis; scope: this recording)
 - observed: one frame is 0x8FD9 (CALL 0xA04F wait, 0x93C3, 0x9C51, 0x9411, 0x94EA); the play loop is 0x8F27-0x8F54. About 2.5 frames a frame drawn (6444 calls of 0x9411 in 16229 frames).
 - observed: 0x93C3 writes a list of tile pointers (page 195 map tile, 205 for a zero map cell) from the scrolled map at 0xDBDD + (0x8237) and the buffer at 0xD7FD into 0xDC00-0xDFFB by PUSH; 0x9411 -> 0x942E pops the list and copies each tile (8 pixel pages by INC D, then one attribute page) to the screen with DI and SP moved. No back buffer and no masking: it writes the screen directly.
-- observed: figures: 9 records of 23 bytes at 0x823C (bit 7 of byte 0 = live). 0x9C51 -> 0x9C6C overwrites entries of that pointer list with figure tiles (pages 177 and 186; page 186 and frame + 33 when bit 2 of x is set), rows from the table at 0x8793; only non-zero tile codes replace a cell. Frame tables 0x8CD5 and 0x8D59, frame number at record byte 6. x is record byte 1, y byte 2; drawn on the cell grid (x to 4 pixels by pre-shifted tiles).
-- observed: record 0 is made by 0x9789 and 0x8F47 tests its x (0x823D); 0x964E updates the 9 records, then 12 entries of 5 bytes at 0x87B3. The player on screen is the cyan figure (player frames).
-- observed: 0xA291 draws 16x8 tile strings from IX lists straight to the screen (text, status digits, title pieces; 0x9004 animates one). It is not the in-play figure drawer.
 - observed: controls are read in the IM 2 handler (0x8080 -> 0x9FFA): rows to 0x8205-0x820C, the method routine at (0x8201), result at 0x8203 (bit 4 fire, 3 right, 2 left, 1 down, 0 up). CAPS SHIFT + SPACE restarts. Menu 0xA0D5: 1 Kempston, 2 cursor, 3 Sinclair, 4 keyboard (Q up, A down, O left, P right, M fire). The snapshot is past that menu, keyboard chosen.
 - observed: start keys tested in the simulator from hobgoblin.z80: M then M then M reaches play (0x9411 runs 80 times from frame 109); a single M does not.
-- observed: 128K machine state but no 7FFD paging over the recording (bank 0 at 0xC000, screen bank 5): behaves as a 48K game.
 - settled at A1 (Patch plan): all figures, shots and pick-ups are the nine records; 0x87B3 lists pairs of records that can touch; page 0xCD holds the backdrop's tiles (sky, moon, mountains, cave wall).
 
 ## Patch plan (STANDARD 4-5)
@@ -102,6 +100,12 @@ Moving figures: yes (preview.png and the player frames: a cyan player, green and
 - Pace keys: Q, O, P, M
 - Pace pass: 0x9411
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+
+## Results
+- Whole recording (by hand and as B1's window; not B3's stamp): 25,978 frames, 10,846 pictures, 24,689 figures: registers with R, all memory but the build's own bytes, 4,094,351 sprite pixels against the pictures the records ask for, and every pixel of the window against the original's: nothing differs. One fade with figures is in it; 24 more in the unit cases.
+- Visible colour: method: the attribute and pixels of every cell the game put a figure into, build against original; 101,769 cells checked, 0 hold a figure colour; the original had 101,769.
+- Pace: a copy: original 88,520 T with memory waits, build within 409 T of it at 1,356 copies; on the emulator 2.348 frames a drawn picture against 2.357, every fade step in the same frame.
+- Seen on two emulators beside the original, single frames: play, the push, a lost life, GAME OVER with and without a high score, the end, pause, CAPS SHIFT with SPACE. The box of GAME OVER comes one frame later than in the original; the lowest rows, where the original's copy is overtaken by the beam, are whole in the build.
 
 ## Lessons
 - [local: moved and mirrored pictures compared by content] failed: the first plan drew every picture from the right-facing table; comparing all of them bit for bit found one step of the hero that differs in the moved set. Cost: none, found before the build. Sign: two tables for one figure.
