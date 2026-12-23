@@ -1,0 +1,839 @@
+{
+ "game": "batman_the_caped_crusader",
+ "schema": 1,
+ "machine": "128K",
+ "engine": null,
+ "inputs": {
+  "z80": "8cc5339d70a3f1ff6daec4810a46ac98",
+  "rzx": [
+   "e9a46a8239fef38bf0f8fbbad02ff20c"
+  ],
+  "coverage_revision": 8,
+  "args": [
+   15000,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 15001,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 10342,
+ "source_buffers": {
+  "41503": [
+   [
+    32768,
+    36351,
+    9382143
+   ]
+  ],
+  "39694": [
+   [
+    37376,
+    37439,
+    15280
+   ]
+  ],
+  "44626": [
+   [
+    32768,
+    36351,
+    179200
+   ]
+  ],
+  "40430": [
+   [
+    36352,
+    36607,
+    26527
+   ],
+   [
+    36864,
+    36927,
+    17376
+   ],
+   [
+    38208,
+    38271,
+    1317
+   ]
+  ]
+ },
+ "coverage_gaps": 0,
+ "plain": {
+  "file": "batman_the_caped_crusader.nex",
+  "tail": "tail at 0x5C00 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (99 bytes the game reads there, first 0x5B00)",
+  "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
+ },
+ "outcome": "analysed",
+ "routines": [
+  {
+   "routine": 41503,
+   "role": "screen copier",
+   "pixel_bytes": 9382144,
+   "attr_bytes": 0,
+   "block_copy_bytes": 9382144,
+   "calls": 3940,
+   "T_median": 38864,
+   "fingerprint": {
+    "n": 28,
+    "full": "ef373b0f37",
+    "win": [
+     "126ee809d3",
+     "4e6f8b860b",
+     "93b01ecaa8",
+     "a331affcc3",
+     "b45726ee95",
+     "c255bfe341",
+     "c954ba2c77",
+     "ec4ad0b3b1",
+     "eda8871b73"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 42587,
+   "role": "figure plotter",
+   "pixel_bytes": 1025440,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 6320,
+   "T_median": 9173,
+   "fingerprint": {
+    "n": 96,
+    "full": "2f17bedd00",
+    "win": [
+     "061b843931",
+     "06bef4f358",
+     "07c61f55df",
+     "0e59729af7",
+     "13b64e837b",
+     "15c1813be9",
+     "17790d585e",
+     "186086668d",
+     "224d8fd459",
+     "23dc04e0b4",
+     "2a383baa84",
+     "2b517186f1",
+     "2bf6a34af5",
+     "2cd4ef614c",
+     "2fc947cb00",
+     "320377994c",
+     "3280676891",
+     "39e6ce1214",
+     "3e2fbc8496",
+     "4282fd74ca",
+     "42a9ff3f97",
+     "4d52ec0d0e",
+     "505d104193",
+     "5123c59967",
+     "53646b5452",
+     "5696d35d4e",
+     "640b029036",
+     "66021aab75",
+     "6a5e1ddf69",
+     "6ce47d8da4",
+     "6cf0b8ae0a",
+     "70b8bb7038",
+     "7630a64a3b",
+     "765df5eac1",
+     "76d6e8078e",
+     "7969faab20",
+     "7bc2aaee62",
+     "7c777c0ed8",
+     "7dd44936c9",
+     "7f795aaa55",
+     "82f2bad3ee",
+     "8bd711112d",
+     "8ec4bb39e8",
+     "92c067467c",
+     "9434b88f4e",
+     "9454d9384c",
+     "94b8db3831",
+     "9ca744b416",
+     "a1354f2039",
+     "a30975b42a",
+     "a4f7399199",
+     "a51f0cb7ae",
+     "a61ecc9f23",
+     "a802c14e9f",
+     "a9a6a72dfd",
+     "ad2896abb2",
+     "ad808dc0b6",
+     "b042a517a4",
+     "b52c97bd7e",
+     "b7c23e04cd",
+     "b83d2c5a71",
+     "badd3f1f19",
+     "c056fb18bb",
+     "c0759b272f",
+     "c1d7952ed3",
+     "c2a1b77228",
+     "c96806543c",
+     "cb20bdcf6d",
+     "cd7a498b80",
+     "d0930cb1c7",
+     "d539449fc2",
+     "d58716503f",
+     "da99cb3e27",
+     "ddb4000ca6",
+     "e3cbf0a215",
+     "e4463ed4ef",
+     "f09f3eabab",
+     "f0a7a0c2fa",
+     "f27c2ef29f",
+     "f71e01a8d5",
+     "f83e452890",
+     "f94ab6b2a0",
+     "f9c668cf2a",
+     "fb703ec915",
+     "fb9a4e1675"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 39700,
+   "role": "unknown",
+   "pixel_bytes": 178352,
+   "attr_bytes": 36992,
+   "block_copy_bytes": 208820,
+   "calls": 239,
+   "T_median": 22685,
+   "fingerprint": {
+    "n": 18,
+    "full": "4308fe3db8",
+    "win": [
+     "2065eda95b",
+     "41712d9160",
+     "44d3ff4a69",
+     "61933425a7",
+     "6ca331fbe0",
+     "8d04800ad0",
+     "9a61e3a3d1",
+     "9c3e7520a3",
+     "a3c7c6d381",
+     "abdaad608f",
+     "e485be76d4",
+     "eb3e68e0eb",
+     "f3700e5d39"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 42553,
+   "role": "figure plotter",
+   "pixel_bytes": 211776,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 3820,
+   "T_median": 27553,
+   "fingerprint": {
+    "n": 96,
+    "full": "8acdfda02a",
+    "win": [
+     "061b843931",
+     "06bef4f358",
+     "07c61f55df",
+     "08d03eb337",
+     "0e59729af7",
+     "15c1813be9",
+     "164bea498a",
+     "17790d585e",
+     "186086668d",
+     "224d8fd459",
+     "23dc04e0b4",
+     "2a383baa84",
+     "2b517186f1",
+     "2bf6a34af5",
+     "2cd4ef614c",
+     "2e164427bc",
+     "2fc947cb00",
+     "320377994c",
+     "39e6ce1214",
+     "3e2fbc8496",
+     "42a9ff3f97",
+     "4d52ec0d0e",
+     "505d104193",
+     "5123c59967",
+     "51b48f0a94",
+     "53646b5452",
+     "5696d35d4e",
+     "640b029036",
+     "66021aab75",
+     "6a5e1ddf69",
+     "6ce47d8da4",
+     "6cf0b8ae0a",
+     "70b8bb7038",
+     "765df5eac1",
+     "76d6e8078e",
+     "7969faab20",
+     "7bc2aaee62",
+     "7c777c0ed8",
+     "7cf61e8135",
+     "7dd44936c9",
+     "7f795aaa55",
+     "822aa923ed",
+     "82f2bad3ee",
+     "8adbfe4865",
+     "8ec4bb39e8",
+     "92c067467c",
+     "9454d9384c",
+     "94b8db3831",
+     "94ebea0a0b",
+     "9ca744b416",
+     "9ecb52ae5c",
+     "a11b51c9df",
+     "a1354f2039",
+     "a30975b42a",
+     "a4f7399199",
+     "a51f0cb7ae",
+     "a61ecc9f23",
+     "a802c14e9f",
+     "a9a6a72dfd",
+     "ad2896abb2",
+     "ad808dc0b6",
+     "b042a517a4",
+     "b52c97bd7e",
+     "b5d437351c",
+     "b7c23e04cd",
+     "b83d2c5a71",
+     "badd3f1f19",
+     "c056fb18bb",
+     "c0759b272f",
+     "c2a1b77228",
+     "c4d266c93f",
+     "c96806543c",
+     "cb20bdcf6d",
+     "cd7a498b80",
+     "d0930cb1c7",
+     "d539449fc2",
+     "d58716503f",
+     "da99cb3e27",
+     "ddb4000ca6",
+     "e4463ed4ef",
+     "ef150fb42f",
+     "f09f3eabab",
+     "f0a7a0c2fa",
+     "f71e01a8d5",
+     "f83e452890",
+     "f94ab6b2a0",
+     "f9c668cf2a",
+     "fb703ec915",
+     "fb9a4e1675"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 43124,
+   "role": "figure plotter",
+   "pixel_bytes": 168896,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 3896,
+   "T_median": 31,
+   "fingerprint": {
+    "n": 62,
+    "full": "c21fc42781",
+    "win": [
+     "1efa2b88f4",
+     "1f27134108",
+     "208b83784c",
+     "2330356fa4",
+     "2835ae9a8c",
+     "327e605850",
+     "32b4f7246b",
+     "36752cb85d",
+     "39a6d88dc0",
+     "3ad3c1f3db",
+     "3d1df21565",
+     "429af1b13e",
+     "42babef15e",
+     "47522b3cca",
+     "4c88dcb298",
+     "4fa18efb76",
+     "512f2f91b2",
+     "5ab9e6fcaf",
+     "5b8c03475a",
+     "6008d7dbeb",
+     "6452f68341",
+     "6bf66146b1",
+     "6ee4f23f07",
+     "708898083e",
+     "71ef28e6c1",
+     "7335a35742",
+     "758339a2a8",
+     "785e753423",
+     "79ae848a83",
+     "877cd0e03f",
+     "8d0b7e079c",
+     "8ebcdcae3a",
+     "92898cb2cb",
+     "9885864706",
+     "9c3c5edc6c",
+     "9cbd48529c",
+     "9df73701dc",
+     "9ed8648edc",
+     "a1090b9ee1",
+     "a18e8d5c3c",
+     "a40baeb597",
+     "b1c2e82f22",
+     "b657307e86",
+     "b6c81df805",
+     "bbb781a3f8",
+     "bc4dfef314",
+     "bc5b1738b8",
+     "be4a7d9c5a",
+     "c9ea2a3eda",
+     "ca692e0462",
+     "cd9a8c7dd4",
+     "d1b84aa131",
+     "d361146eb3",
+     "daff047ecb",
+     "e4892af038",
+     "e9733b7af2",
+     "ea89ad5dcd"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 42187,
+   "role": "figure plotter",
+   "pixel_bytes": 68544,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 1428,
+   "T_median": 1360,
+   "fingerprint": {
+    "n": 33,
+    "full": "20b405f8c2",
+    "win": [
+     "07e7bb8184",
+     "24ff7539fd",
+     "2835ae9a8c",
+     "350687f070",
+     "3d1df21565",
+     "410ab0c905",
+     "473a026ec9",
+     "4b9002a2d6",
+     "4c88dcb298",
+     "5ab9e6fcaf",
+     "6008d7dbeb",
+     "6be4144341",
+     "758339a2a8",
+     "83d812ba4a",
+     "9de9b4a043",
+     "9df73701dc",
+     "a14f7ebe52",
+     "a18e8d5c3c",
+     "ab3f0c8249",
+     "b657307e86",
+     "b6c81df805",
+     "bc4dfef314",
+     "c4c4642679",
+     "ca692e0462",
+     "ccd459b4f3",
+     "d486ed1fc4",
+     "ddb3c702fd",
+     "f19448c339"
+    ]
+   },
+   "callers": 1
+  }
+ ],
+ "measured": {
+  "frames": 15001,
+  "recordings": 1,
+  "whole": false,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   10,
+   10
+  ],
+  "ld_a_r_run": {
+   "40312": 494268,
+   "40325": 457847,
+   "40336": 14894322,
+   "40352": 2269967,
+   "40366": 755319,
+   "42468": 11667,
+   "42703": 6348,
+   "42917": 415,
+   "43797": 779,
+   "47862": 495
+  },
+  "r_uses": {
+   "40312": "flag",
+   "40325": "flag",
+   "40336": "flag",
+   "40352": "flag",
+   "40366": "flag",
+   "42468": "flag",
+   "42703": "flag",
+   "42917": "flag",
+   "43797": "flag",
+   "47862": "flag"
+  },
+  "ld_r_a_run": {
+   "37880": 10211,
+   "40279": 9692,
+   "42438": 11667,
+   "42604": 6763,
+   "43726": 3750,
+   "43891": 9,
+   "44884": 8,
+   "47857": 495,
+   "48113": 74
+  },
+  "interrupts_accepted": 10342,
+  "isr_slots": {
+   "0": "r",
+   "3": "rx",
+   "4": "rwx",
+   "5": "rwx",
+   "7": "rwx"
+  },
+  "attr_writes": 156775,
+  "pace": {
+   "busy": 304,
+   "halt": 510,
+   "nested": 1,
+   "spin": 9526
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "spin 40339": 3291,
+   "spin 40336": 2772,
+   "spin 40338": 1374,
+   "spin 40355": 556,
+   "spin 40352": 385,
+   "halt 40223": 249
+  },
+  "wait_gaps": {
+   "1": 472,
+   "3": 1,
+   "7": 8,
+   "48": 1,
+   "50": 27
+  },
+  "tape": {
+   "ula_reads": 34722,
+   "edge_frames": 1,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 1397588,
+   "over": 9825411,
+   "xor": 1584
+  },
+  "xor_pcs": {
+   "39792": 1584
+  },
+  "see": {
+   "42821": {
+    "kind": "orand",
+    "draws": 60537,
+    "inverts": 0,
+    "keeps": 4811,
+    "clears": 42579,
+    "painted": 161,
+    "taken": 18934,
+    "inks": {
+     "0": 66,
+     "5": 650,
+     "6": 34,
+     "7": 3224,
+     "65": 945,
+     "66": 10721,
+     "68": 6,
+     "69": 587,
+     "70": 304,
+     "71": 2397
+    }
+   },
+   "42791": {
+    "kind": "orand",
+    "draws": 59983,
+    "inverts": 0,
+    "keeps": 6592,
+    "clears": 41744,
+    "painted": 167,
+    "taken": 18801,
+    "inks": {
+     "0": 66,
+     "5": 644,
+     "6": 32,
+     "7": 3264,
+     "65": 944,
+     "66": 10573,
+     "68": 6,
+     "69": 583,
+     "70": 313,
+     "71": 2376
+    }
+   },
+   "42815": {
+    "kind": "orand",
+    "draws": 59467,
+    "inverts": 0,
+    "keeps": 4364,
+    "clears": 40102,
+    "painted": 191,
+    "taken": 17804,
+    "inks": {
+     "0": 72,
+     "5": 506,
+     "6": 43,
+     "7": 2590,
+     "65": 910,
+     "66": 10784,
+     "68": 7,
+     "69": 531,
+     "70": 252,
+     "71": 2109
+    }
+   },
+   "42797": {
+    "kind": "orand",
+    "draws": 59235,
+    "inverts": 0,
+    "keeps": 4473,
+    "clears": 40132,
+    "painted": 191,
+    "taken": 17540,
+    "inks": {
+     "0": 72,
+     "5": 496,
+     "6": 43,
+     "7": 2501,
+     "65": 879,
+     "66": 10644,
+     "68": 7,
+     "69": 550,
+     "70": 275,
+     "71": 2073
+    }
+   },
+   "42751": {
+    "kind": "orand",
+    "draws": 55672,
+    "inverts": 0,
+    "keeps": 4418,
+    "clears": 38182,
+    "painted": 76,
+    "taken": 17162,
+    "inks": {
+     "0": 178,
+     "5": 544,
+     "6": 28,
+     "7": 1797,
+     "65": 844,
+     "66": 11213,
+     "68": 8,
+     "69": 349,
+     "70": 195,
+     "71": 2006
+    }
+   },
+   "42721": {
+    "kind": "orand",
+    "draws": 53720,
+    "inverts": 0,
+    "keeps": 6211,
+    "clears": 36978,
+    "painted": 72,
+    "taken": 16844,
+    "inks": {
+     "0": 174,
+     "5": 485,
+     "6": 26,
+     "7": 1813,
+     "65": 825,
+     "66": 10977,
+     "68": 8,
+     "69": 352,
+     "70": 221,
+     "71": 1963
+    }
+   },
+   "42727": {
+    "kind": "orand",
+    "draws": 53524,
+    "inverts": 0,
+    "keeps": 4667,
+    "clears": 38015,
+    "painted": 67,
+    "taken": 15784,
+    "inks": {
+     "0": 236,
+     "5": 1366,
+     "6": 39,
+     "7": 1477,
+     "65": 837,
+     "66": 9603,
+     "68": 6,
+     "69": 351,
+     "70": 210,
+     "71": 1659
+    }
+   },
+   "42745": {
+    "kind": "orand",
+    "draws": 52061,
+    "inverts": 0,
+    "keeps": 3962,
+    "clears": 38048,
+    "painted": 66,
+    "taken": 16310,
+    "inks": {
+     "0": 240,
+     "5": 1342,
+     "6": 39,
+     "7": 1590,
+     "65": 872,
+     "66": 9908,
+     "68": 6,
+     "69": 362,
+     "70": 212,
+     "71": 1739
+    }
+   }
+  },
+  "copies": {
+   "computed": 435250,
+   "fresh": 574111,
+   "scroll": 423483,
+   "static": 7006419,
+   "zero": 2785320
+  },
+  "fresh_pcs": {
+   "42745": 49472,
+   "42727": 49052,
+   "42751": 48387,
+   "42721": 47071,
+   "42733": 16314,
+   "42739": 16063,
+   "41531": 15575,
+   "41527": 14166
+  },
+  "same_source": {
+   "unwritten": 91280,
+   "written": 6579078
+  },
+  "screen_reads": {
+   "attr draw": 75998,
+   "pixel copy": 68544,
+   "pixel draw": 1603685,
+   "pixel other": 14
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     10,
+     10
+    ],
+    "ld_a_r_executed": 18891427,
+    "ld_a_r_pcs": [
+     40312,
+     40325,
+     40336,
+     40352,
+     40366,
+     42468,
+     42703,
+     42917
+    ],
+    "r_flag_pcs": [
+     40312,
+     40325,
+     40336,
+     40352,
+     40366,
+     42468,
+     42703,
+     42917
+    ],
+    "r_random_pcs": [],
+    "r_other_pcs": [],
+    "r_dead_pcs": [],
+    "ld_r_a_pcs": [
+     37880,
+     40279,
+     42438,
+     42604,
+     43726,
+     43891,
+     44884,
+     47857
+    ],
+    "r_pace_critical": true
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "interrupts_accepted": 10342,
+    "isr_slots_touched": [
+     0,
+     3,
+     4,
+     5,
+     7
+    ],
+    "free_of_2_to_5": [
+     2
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "attribute_writes": 156775
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "xor": 1584,
+    "pixel_writes": 11224583,
+    "fresh": 0.068,
+    "same": 0.7796
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "copies": 8439263,
+    "same": 0.7796,
+    "fresh": 0.068
+   }
+  }
+ ]
+}

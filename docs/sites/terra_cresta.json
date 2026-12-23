@@ -1,0 +1,233 @@
+{
+ "game": "terra_cresta",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xA2FE",
+   "bytes": "7eb7f8ed73808f",
+   "mask": "ffffffffffffff",
+   "note": "the masked AND/OR figure plotter (player 0xADFB, four records 0xAE1F): LD A,(HL) / OR A / RET M / LD (nn),SP. HL = the figure record (type, x, y). Patched: JP to e_plot (records the figure, then runs the displaced LD A,(HL) / OR A / RET M)"
+  },
+  {
+   "name": "local.plot.body",
+   "addr": "0xA301",
+   "bytes": "ed73808f2c5e4b2c56e63ffe02",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "the plotter after the displaced bytes: LD (nn),SP / INC L / LD E,(HL) / LD C,E / INC L / LD D,(HL) / AND 63 / CP 2 (type 2 takes the narrow branch 0xA36C)"
+  },
+  {
+   "name": "local.plot.tables",
+   "addr": "0xA316",
+   "bytes": "87c6236f268c794e2c46e606c62f6f",
+   "mask": "ffffffffffffffffffffffffffffff",
+   "note": "ADD A,A / ADD A,35 / LD L,A / LD H,0x8C / ... / AND 6 / ADD A,47: graphic offset table 0x8C23 + 2 * type, pre-shift table 0x8C2F + (x AND 6); stream = shift word + offset word, popped as (mask, graphic) pairs, 3 bytes x 16 lines"
+  },
+  {
+   "name": "local.plot.narrow",
+   "addr": "0xA36C",
+   "bytes": "087bd6045f4fcd88a7eb0887c6236f268c794e2c46e606c637",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "type 2 branch: x - 4, pre-shift table 0x8C37 + (x AND 6) (ADD A,55), its own loop at 0xA391: 4 bytes x 16 lines (128 bytes a pre-shift)"
+  },
+  {
+   "name": "local.plot.types",
+   "kind": "value",
+   "value": "0x8C23",
+   "note": "graphic offset words by figure type (read by the plotter at 0xA317)"
+  },
+  {
+   "name": "local.plot.shifts",
+   "kind": "value",
+   "value": "0x8C2F",
+   "note": "pre-shift base words by x AND 6 (0xA322 ADD A,47)"
+  },
+  {
+   "name": "local.plot.type2_shifts",
+   "kind": "value",
+   "value": "0x8C37",
+   "note": "pre-shift base words of type 2 (0xA383 ADD A,55)"
+  },
+  {
+   "name": "local.orplot.after_call",
+   "addr": "0x9FCA",
+   "bytes": "7ae6fe57feb83049",
+   "mask": "ffffffffffffffff",
+   "note": "the OR plotter 0x9FC5 (three records from 0x8E24 via 0x9FB4) after CALL 0xA020 left D = y, E = x: LD A,D / AND 254 / LD D,A / CP 184 / JR NC. Patched: JP to e_orp (records the figure when it is drawn), then the displaced LD A,D / AND 254"
+  },
+  {
+   "name": "local.orplot.gfx",
+   "addr": "0x9FE5",
+   "bytes": "2170d719",
+   "mask": "ffffffff",
+   "note": "LD HL,0xD770 / ADD HL,DE: the OR figure's stream, 16 bytes by x AND 6, popped 2 bytes x 6 lines"
+  },
+  {
+   "name": "local.orplot.stream",
+   "kind": "value",
+   "value": "0xD770",
+   "note": "the OR figure's graphic (four pre-shifted copies of 16 bytes)"
+  },
+  {
+   "name": "local.bplot.entry",
+   "addr": "0xA07C",
+   "bytes": "7eb7f8e63f7787",
+   "mask": "ffffffffffffff",
+   "note": "the back-buffer masked plotter (enemies, records 0x9200 + 20 n): LD A,(HL) / OR A / RET M / AND 63 / LD (HL),A / ADD A,A; HL = the record (type, x, y). It draws into the view's ring buffer 0x8000-0x8BFF (shown by the next view copy 0x9ABA), x 96-239 drawn, y 184-241 not drawn, y 242-255 enters at the top. Patched: JP to e_bplot (records the figure, then the displaced LD A,(HL) / OR A / RET M)"
+  },
+  {
+   "name": "local.bplot.tables",
+   "addr": "0xA0DD",
+   "bytes": "79e6062c732c722c4e2c46ebd9c62f6f268c4e2c4608c6c56f268d",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "LD A,C / AND 6 / ... / ADD A,47 / LD H,0x8C (pre-shift 0x8C2F + (x AND 6)) / ... / ADD A,197 / LD H,0x8D (graphic offset 0x8DC5 + 2 * type): the same (mask, graphic) stream as the plotter 0xA2FE, 3 bytes x 16 lines"
+  },
+  {
+   "name": "local.bplot.types",
+   "kind": "value",
+   "value": "0x8DC5",
+   "note": "graphic offset words by enemy type (read at 0xA0F3)"
+  },
+  {
+   "name": "local.bplot.late_end",
+   "kind": "value",
+   "value": "0x9228",
+   "note": "records below this (0x9200, 0x9214) are drawn by 0xA06C after the frame's view copy, so they show with the next frame's copy; records 0x9228-0x9264 are drawn by 0xADAD just before the copy"
+  },
+  {
+   "name": "local.shot.call",
+   "addr": "0xA4CF",
+   "bytes": "cd88a708e607",
+   "mask": "ffffffffffff",
+   "note": "the shot plotter 0xA4B5 (list 0x8D4E, three lines of a 2-byte pre-shifted pair OR'd onto the shown screen): CALL 0xA788 with E = x, D = y. Patched: JP to e_shot (records the shot, CALLs 0xA788 itself, back at 0xA4D2)"
+  },
+  {
+   "name": "local.shot.screen_addr",
+   "kind": "value",
+   "value": "0xA788",
+   "note": "the screen address routine the shot plotter calls (D = y, E = x -> HL)"
+  },
+  {
+   "name": "local.shot.patterns",
+   "kind": "value",
+   "value": "0x8CBE",
+   "note": "the shot's (left, right) byte pairs by x AND 7 (0xA4D5 ADD A,190)"
+  },
+  {
+   "name": "local.ship.gfx",
+   "kind": "value",
+   "value": "0xC350",
+   "note": "graphic offset of ship type 0, the flying ship (written to 0x8C23 by a new life's setup, 0x9469)"
+  },
+  {
+   "name": "local.ship.hit_gfx",
+   "kind": "value",
+   "value": "0xEB78",
+   "note": "graphic offset of ship type 0 once the ship is hit (written to 0x8C23 at 0x9553)"
+  },
+  {
+   "name": "local.ship.alive",
+   "addr": "0x9469",
+   "bytes": "2150c322238c",
+   "mask": "ffffffffffff",
+   "note": "LD HL,0xC350 / LD (0x8C23),HL: a new life's setup puts the flying ship's graphic back"
+  },
+  {
+   "name": "local.ship.wreck",
+   "addr": "0x9553",
+   "bytes": "2178eb22238cc9",
+   "mask": "ffffffffffffff",
+   "note": "LD HL,0xEB78 / LD (0x8C23),HL / RET: the ship is hit, type 0 becomes the wreck: the hook gives it image numbers of its own"
+  },
+  {
+   "name": "local.life.call",
+   "addr": "0x9317",
+   "bytes": "cdaf93cd36aa",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x93AF / CALL 0xAA36: a new game or life sets itself up (reached from 0x9312 and from the death exit's JP NZ at 0x93A9). Patched: CALL e_life (hides every sprite, then 0x93AF)"
+  },
+  {
+   "name": "local.life.setup",
+   "kind": "value",
+   "value": "0x93AF",
+   "note": "the new life's setup: clears its variables, redraws the view and the ship, shows WINGER READY"
+  },
+  {
+   "name": "local.over.jump",
+   "addr": "0x93AC",
+   "bytes": "c3eda72182ff",
+   "mask": "ffffffffffff",
+   "note": "JP 0xA7ED after the last life: the game is over. Patched: JP e_over (hides every sprite, then 0xA7ED)"
+  },
+  {
+   "name": "local.over.exit",
+   "kind": "value",
+   "value": "0xA7ED",
+   "note": "where the game goes when it is over (a RET in this dump)"
+  },
+  {
+   "name": "local.ready.shown",
+   "addr": "0x94C5",
+   "bytes": "210e00011d16",
+   "mask": "ffffffffffff",
+   "note": "LD HL,14 / LD BC,0x161D: just after the setup's view copy (0x94BD), its ship (0x94C0) and one HALT, before the WINGER READY text. Patched: JP e_ready (shows the ship as a sprite, then LD HL,14)"
+  },
+  {
+   "name": "local.view.copy",
+   "addr": "0x9330",
+   "bytes": "cdba9acdb49f",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x9ABA / CALL 0x9FB4: the frame's view copy, called as the display starts (0xADCD waits for the floating bus). Not patched: the verify counts the time from here to the commit"
+  },
+  {
+   "name": "local.view.shown",
+   "addr": "0x9333",
+   "bytes": "cdb49fcdd8ad",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x9FB4 (the enemy bullets) / CALL 0xADD8 (the ship): the frame's first call after its view copy. Patched: CALL e_view (the recorded enemies become sprites, then 0x9FB4)"
+  },
+  {
+   "name": "local.orplot.list",
+   "addr": "0x9FB4",
+   "bytes": "21248e06037eb7c4c59f",
+   "mask": "ffffffffffffffffffff",
+   "note": "the enemy bullets' loop (three records at 0x8E24, CALL NZ 0x9FC5), called by e_view in place of the original CALL"
+  },
+  {
+   "name": "local.ready.print",
+   "addr": "0xAA50",
+   "bytes": "cdc1a50202",
+   "mask": "ffffffffff",
+   "note": "CALL 0xA5C1 with the WINGER READY text behind it: printed again every game frame while 0xFFAB runs. Not patched: the verify counts its time against the beam"
+  },
+  {
+   "name": "local.ready.text_end",
+   "addr": "0xAA66",
+   "bytes": "c921208d18",
+   "mask": "ffffffffff",
+   "note": "RET after the text (see local.ready.print) / LD HL,0x8D20, the next routine"
+  },
+  {
+   "name": "local.frame.commit",
+   "addr": "0x9342",
+   "bytes": "cd9e9acda3a2cd",
+   "mask": "ffffffffffffff",
+   "note": "the frame's first call after its last figure on the shown screen (0x933F, the shots): CALL 0x9A9E (the scroll phase) / CALL 0xA2A3. Patched: CALL e_commit (hides the sprites the last frame used beyond this one's, then 0x9A9E)"
+  },
+  {
+   "name": "local.scroll.entry",
+   "addr": "0x9A9E",
+   "bytes": "3a3f8e3ce607323f8e",
+   "mask": "ffffffffffffffffff",
+   "note": "the scroll phase step (LD A,(0x8E3F) / INC A / AND 7 / LD (0x8E3F),A), called by e_commit in place of the original CALL"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x6208",
+   "note": "the start-up tail: 128 bytes no instruction read or wrote over the survey (survey)"
+  }
+ ]
+}
