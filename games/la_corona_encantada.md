@@ -3,7 +3,7 @@
 Techniques: `patch.art-from-own-unpacker`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 passed 2026-12-23 (beta), on the third counted check; the first two failed and their causes were fixed. B3, the full-recording proof, is optional and not started. The build and the pace keys use the tape's own state (`tape_state.z80`); the recording is for the replay checks.
+Stage: B2 passed 2026-12-23 (beta) on the third counted check, then two faults were seen beside the original in a second emulator, not fixed: one creature in two colours (Default 4), a slow talking scene (Speed). Next: a new build with both fixed and a new B2 check. The build starts from `tape_state.z80`; the recording is for the replay checks.
 - Pace start: 80-85:0; 200-205:SPACE
 - Pace keys: P
 - Pace pass: 0x6BA7
@@ -72,19 +72,19 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 - Default 3: the list order, as the original draws it: slot 0 the player at the back, slot 3 in front; the coin behind all of them (the original draws figures over it).
 - Default 3: met: sprites 0-3 the coin, 4-7 the player, 8-19 the creatures, a higher number in front; compared with the original's picture where figures overlap, made-up lists in both orders.
 - Default 4: one fixed colour per figure type, no attribute written: the player dark white (7, not bright). Creatures by their type number in the table at 0xC81E, in the bright colours the game's rooms use: 0 beast red, 1 snake green, 2 skull cyan, 3 scorpion magenta, 4 fish cyan, 5 bird yellow, 6 spiked ball magenta, 7 ghost green, 8 lion yellow, 9 mask red, 10 jester green, 11 king yellow; the coin bright yellow. All are colours of the original's own screens; the agent's choice, open to change; one table in the build.
-- Default 4: met: INKS in nexclash/la_corona_encantada.py, one entry a figure type, never read from the screen; the player 0xB6 (dark white).
-- Default 5: sprites off on every whole-screen copy that is not a room with figures (menu, map, story, end), and until a new room's first copy.
+- Default 4: not met in five rooms (22, 31, 38, 42, 44): types 8 + 9 and 10 + 11 are the upper and the lower half of ONE tall creature each, drawn in two colours with an outline line across the join. Elsewhere met: INKS in nexclash/la_corona_encantada.py, never read from the screen; the player 0xB6 (dark white).
+- Default 5: sprites off on every whole-screen copy that is not a room with figures, and until a new room's first copy.
 - Design asks: effects, outlines, colour none, unconvertible
-- Effects: no shots or explosions were seen in the recording's first 40,000 frames; anything of the kind drawn by other code stays as the original.
-- Unconvertible: none known. The story pictures and the end scene (0xFB0E-0xFCD6) stay as the original.
+- Effects: no shots or explosions were seen; anything drawn by other code stays as the original.
+- Unconvertible: none known; the story pictures and the end scene stay as the original.
 - See-through effect: no: the plotter masks every figure (0x9AE3 AND D)
 - Player colour: dark white
 - Player figure: frame 5765, 185,56-198,79: the caped figure of slot 0 (0xCDB3, written from the player's place at 0x887C), moved by O, P and Q
 - Figure outline: mask: the scenery is the same white as the figures (clouds, rocks, bushes, tree trunks), so an edge is needed; the game's masks already clear one to two pixels round every figure to black, and that surround is trimmed to the rule: 1 pixel, 4 neighbours, black for every figure (figoutline.trim; the coin has no mask: its filled shape); option `No figure outlines`
 - Figure mask: none: the game's own masks are used for the body (black lines and faces inside the figure stay black)
 - Paint names: RECOLOUR and COLOURS keyed by figure type (PLAYER, CREATURE0-11, COIN) and picture number, recolour(), colour_identity(), from the first build; scenery_map = scenerypaint.ula_map as the scenery hook (rooms are tile numbers at 0xD80B with one colour a tile at 0xDA63, so a painted tile set can replace them later).
-- Joystick: none: the game offers Kempston and Sinclair joysticks and its own key choice in its menu (2, 3, 4); kept.
-- Speed: the original pace, 25 passes a second in play. Open: the talking scenes run at about 0.91 (Lessons), under the 0.96 minimum; no input is read there.
+- Joystick: none: the game's own menu offers Kempston, Sinclair and a key choice; kept.
+- Speed: the original pace, 25 passes a second in play. Open: a talking scene at 0.88 to 0.91 (Lessons), under the 0.96 minimum.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 - Divergence advisory: 2026-12-22 3 unknown of 3 divergence(s); first: divergence at pass 2, frame 355 not proven timing or fault: the replay differs and no first cause was found; evidence {'byte': None, 'registers': ['R'], 'writer': None, 'replay_reached_pass': True, 'unused_interrupt_points': 2, 'notes': [], 'approximate': 'an interrupt was taken inside a hook call (
 - Look moment 1: same room, energy bar and clock; the red beast solid in front of the dark white player at the foot of the step, as the original draws them; the yellow bird and the magenta ball one animation step ahead of the original; nothing left behind
@@ -97,23 +97,24 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 ## Lessons
 - [kb lesson.back-buffer-copy-and-sprite-commit-timing] failed: the sprites were first shown after the box copy, as the shared lesson says; it ends about screen line 50, so figures would have been torn and the look failed item d. The buffer holds no figures here, so the sprites now change before the copy, in the bottom border. Warning sign: a copy that moves scenery only has nothing for the sprites to wait for.
 - [kb lesson.added-hook-time-costs-whole-frames] failed: pace 1.00 in play, but the talking scene of room 16 runs slow: 383 frames against 350 (OverSpec, plain build and a 48K alike), 291 against 255 (simulator), same passes. Its own loop (0x9247, HALT inside) does a pass in one or two frames, on the edge of one; the hooks' time tips more of them over. Found after B2, not fixed; time every loop that calls the plotter, not the main one only.
+- [local: this game's creature table] failed: the design named the twelve types from a sheet of single 16x16 pictures (lion, mask, jester, king). The room table (0xCECB) shows 8 with 9 and 10 with 11 always together, same x, 16 lines apart: halves of one creature. Found after B2 by looking at every recorded room beside the original: do that before the colours are fixed.
 - [kb lesson.no-rzx-equivalence-check] worked: running both whole games side by side in the simulator with the same keys and comparing all memory at every pass checked the code the recording cannot reach (its author's two pokes) and proved the pace at once; it was the first test after the boot check.
 - [card patch.art-from-own-unpacker §Evidence] worked: the twelve creature types come from the game's own unpacker, run at build time; the verifier holds each against the live graphics.
-- [doc docs/stages/LESSONS.md §Lessons] failed: the first counted B2 check failed on a coin the 2,000-frame window never reaches (the first is at frame 7,037). The engine now takes missing event kinds from their first calls in the recording. Warning sign: B1's window had been 7,204 frames, just past the first coin.
-- [kb lesson.divergence-classes-timing-or-hook-fault] failed: the second counted B2 check stopped at the divergence check, 727 of 727 passes: R differed after every hook (the engine's verifier left it out) and a hook variable at 0 was taken for the game's byte. `python -m nexclash.divergence` is free, takes three minutes and is not part of the precheck: run it before the counted check. Now: 3 of 727 unknown (an interrupt inside a hook, R only).
+- [doc docs/stages/LESSONS.md §Lessons] failed: the first counted B2 check failed on a coin the 2,000-frame window never reaches (the first is at frame 7,037). Missing event kinds now come from their first calls in the recording.
+- [kb lesson.divergence-classes-timing-or-hook-fault] failed: the second counted check stopped here, 727 of 727 passes: R differed after every hook and a hook variable at 0 was taken for the game's byte. The tool is free, takes three minutes and is not part of the precheck: run it before the counted check. Now 3 of 727 unknown (an interrupt inside a hook, R only).
 - [card patch.preserve-r §Failure lookup] failed: three NOPs in place of LD (IY+n),A fetch three opcodes where the store fetches two, so R moved on every line. LD A,(IY+n) (FD 77 to FD 7E) keeps time, R and flags where A is dead.
 - [kb lesson.every-path-to-the-plotter] failed: the design read 0x98AD as `a room with figures` and 0x98B6 as `a room without`; counting the callers over the recording gave 182 calls of 0x98B6 (every new room) and 72 of 0x98AD (talking scenes): as designed, no room would have had its coin. The count takes three minutes and belongs before the hook table.
 - [local: needs a second game with the same pattern before a card] failed: the recording proof passed (98/151) but its start state froze the clock with two RET pokes; the survey's code comparison does not run for a tape. Sign: a clock that never moves; found by comparing executed bytes with the loaded tape.
-- [local: a general habit, already asked by the batch brief] worked: the screen clock with recorded and with restored bytes proved the pokes in two short runs.
-- [local: this game's creature graphics] failed: the first design took the creature pictures from the snapshot, where the area is still empty: they are unpacked per room. Warning sign: fixed graphic addresses, other pictures in every room. A writer watch gave the unpacker and its 12 types.
-- [local: a two-frame pass that the draw alone keeps above one frame] worked: timing each call of the main loop showed that the draw must keep its time: check the pace from both sides before taking work out.
+- [local: this recording's own two pokes] worked: the screen clock with recorded and with restored bytes proved them in two runs.
+- [local: this game's creature graphics] failed: the first design took the creature pictures from the snapshot, where the area is still empty (unpacked per room). Warning sign: fixed graphic addresses, other pictures in every room.
+- [local: a two-frame pass that the draw alone keeps above one frame] worked: timing each call of the main loop: check the pace from both sides before taking work out.
 
 ## Friction
 - reuse: [card patch.art-from-own-unpacker §Evidence] the unpacker run, the speed macros, hooklib, simpool and figoutline.trim were used as they are; dun_darach.py was the model for the verifier.
 - retries: [doc docs/stages/LESSONS.md §Lessons] two counted B2 fails (a window with no coin; the divergence check on R), a design-change after them, one before them (the sprites moved to before the box copy).
-- environment: [none: no trouble with tools or machines; the emulator ran at the first try]
+- environment: [none: no trouble with tools or machines]
 - hand-rolled: [kb lesson.no-rzx-equivalence-check] free_check() (both whole games side by side) is written in this engine; another game would need the same.
-- scratch: [local: caller counts and room pictures] probes outside the repo; what they showed is in the plan and the lessons.
+- scratch: [local: caller counts, room pictures] probes outside the repo; the plan and the lessons hold what they showed.
 
 ## Design changes
 - B1: 0x98B6 is every new room, 0x98AD only the talking scenes, so both show the coin; no hook at the unpacker 0x982B: the show hook sends a creature's pictures when its type changes.
@@ -123,11 +124,11 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 ## Technique use
 - patch.preserve-r: used (every hook: a constant from the hook's entry to its exit, measured by the verifier, which now compares R).
 - patch.art-from-own-unpacker: helped: all twelve creature types made at build time, no game data stored.
-- patch.restore-speed: helped: the speed macros as they are, checked at all four clocks.
+- patch.restore-speed: helped: the speed macros as they are.
 
 ## Lesson use
 - lesson.back-buffer-copy-and-sprite-commit-timing: corrected: the commit goes before a copy that moves scenery only.
-- lesson.7ffd-write-maps-rom-over-slot-1: helped: the game's interrupt handler writes port 0x7FFD, so the pattern pages are mapped at slot 5, not slot 0.
+- lesson.7ffd-write-maps-rom-over-slot-1: helped: the interrupt handler writes port 0x7FFD, so the pattern pages are mapped at slot 5.
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
