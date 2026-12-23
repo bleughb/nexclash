@@ -55,19 +55,19 @@
  "outputs": {
   "plain": {
    "file": "venturama.nex",
-   "md5": "321721db1f1acc4b5e999f6cc30116fe"
+   "md5": "0ff126374524e9041a7ebe6197bf00cc"
   },
   "sprites": {
    "file": "venturama_sprites.nex",
-   "md5": "885c49f4ab4cfd066f9d3a1d25bc71d8"
+   "md5": "766a0e4f5bbf19807ede4c4afe2edcd6"
   },
   "nooutline": {
    "file": "venturama_nooutline.nex",
-   "md5": "8819853538a9deee6981f902ddde6aff"
+   "md5": "7fd3d13c44e9fd31164c7362cf1179b3"
   },
   "steps": {
    "file": "venturama_steps.nex",
-   "md5": "4cf9dca1bf648313611b388590a5c357"
+   "md5": "39936c1ef521f5af42ffd0efbed6c10a"
   }
  },
  "repro": [],
@@ -124,11 +124,11 @@
   "next_experiment": "hardware: no jerk or torn figure while walking, exit 0"
  },
  "built_from": {
-  "sources": "f41c15931c073ec9",
+  "sources": "758b07b444d5affe",
   "outputs": {
-   "sprites": "885c49f4ab4cfd066f9d3a1d25bc71d8",
-   "nooutline": "8819853538a9deee6981f902ddde6aff",
-   "steps": "4cf9dca1bf648313611b388590a5c357"
+   "sprites": "766a0e4f5bbf19807ede4c4afe2edcd6",
+   "nooutline": "7fd3d13c44e9fd31164c7362cf1179b3",
+   "steps": "39936c1ef521f5af42ffd0efbed6c10a"
   }
  },
  "results": [
@@ -138,7 +138,15 @@
    "scope": "the recording",
    "evidence": "games/venturama.md#results",
    "status": "pass",
-   "build": "885c49f4"
+   "build": "766a0e4f"
+  }
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x0038",
+   "to": "0x003A",
+   "why": "Intentional three-byte jump to the IM 1 hook (e_isr) in the alt ROM image 1; the verify follows it at every recorded interrupt, and the displaced instructions run at its end"
   }
  ]
 }

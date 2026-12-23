@@ -220,7 +220,7 @@ class Patch:
             ram[a - n:a - n + len(new)] = new
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:n]), bytes(ram[n:2 * n]), bytes(ram[2 * n:])
         self.tail_place, self.altrom = None, (ROM_ORG, self.regblock + 20)
-        tailplace.place(self, snap)
+        tailplace.place(self, snap, keep_printer_buffer=True)        # the scroller reads 0x5B41 and 0x5B42 before it writes them
         if self.altrom[1] > self.syms['FONT0']:
             raise ValueError('the start-up tail\'s copy reaches the empty characters')
         self.altrom = (ROM_ORG, 0x3D00)              # not-address: the empty characters too
@@ -996,12 +996,14 @@ def build(z80, out, name, say=print):
     state = {'ok': True}
 
     def one(label, end, patch):
-        zt.convert(str(z80), path(end), None, True, quiet=True, patch=patch)
+        zt.convert(str(z80), path(end), None, True, quiet=True, patch=patch, keep_printer_buffer=True)
         b = tailplace.boot_check(path(end), str(z80), patch)
         say('%-10s: %s  %s  boot %s' % (label, os.path.basename(path(end)), md5(path(end)), 'OK' if not b else 'MISMATCH %s' % str(b[:3])[:200]))
         state['ok'] = state['ok'] and not b
         return patch
-    one('Plain', '.nex', tailplace.PlainAltrom(keep_printer_buffer=True))     # with Sinclair's ROM: the game calls ROM places all the time
+    bare = tailplace.PlainAltrom(keep_printer_buffer=True)       # with Sinclair's ROM: the game calls ROM places all the time
+    bare.uses_printer_buffer = True                              # the scroller reads 0x5B41 and 0x5B42 before it writes them
+    one('Plain', '.nex', bare)
     first = one('Sprites', '_sprites.nex', Patch())
     say(tailplace.line(first.tail_place))
     one('No outline', '_nooutline.nex', Patch(outline=False))

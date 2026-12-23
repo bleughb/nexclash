@@ -8813,10 +8813,10 @@
    "game": "Venturama (48K)",
    "doc": "venturama.md",
    "nex": {
-    "plain": "321721db1f1acc4b5e999f6cc30116fe",
-    "sprites": "885c49f4ab4cfd066f9d3a1d25bc71d8",
-    "nooutline": "8819853538a9deee6981f902ddde6aff",
-    "steps": "4cf9dca1bf648313611b388590a5c357"
+    "plain": "0ff126374524e9041a7ebe6197bf00cc",
+    "sprites": "766a0e4f5bbf19807ede4c4afe2edcd6",
+    "nooutline": "7fd3d13c44e9fd31164c7362cf1179b3",
+    "steps": "39936c1ef521f5af42ffd0efbed6c10a"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -8828,10 +8828,10 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "321721db1f1acc4b5e999f6cc30116fe",
-      "sprites": "885c49f4ab4cfd066f9d3a1d25bc71d8",
-      "nooutline": "8819853538a9deee6981f902ddde6aff",
-      "steps": "4cf9dca1bf648313611b388590a5c357"
+      "plain": "0ff126374524e9041a7ebe6197bf00cc",
+      "sprites": "766a0e4f5bbf19807ede4c4afe2edcd6",
+      "nooutline": "7fd3d13c44e9fd31164c7362cf1179b3",
+      "steps": "39936c1ef521f5af42ffd0efbed6c10a"
      },
      "grade": "human-played"
     }
