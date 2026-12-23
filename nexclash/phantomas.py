@@ -894,8 +894,8 @@ def unit_tests(patch, states):
                 fl += speed(_case(pair, base, PLOT, {0: 0}, *_draw_at(peek, q, draw), fresh=None))
         ok('a crowd of eight', fl)
         for w in WIPES:
-            fl = _case(pair, base, w, {4: 0, 5: 8, 6: (0x40, 0x48, 0x50)[WIPES.index(w)], 7: 0x21}, fresh=None)
-            if w == WIPES[2] and pair.m.sprites():
+            fl = _case(pair, base, w, {4: 0, 5: 7, 6: 0x40, 7: 0x21}, fresh=None)
+            if pair.m.sprites():
                 fl.append('sprites left on the empty window')
             ok('a third emptied under a crowd', speed(fl))
     cell = {6: 0x59, 7: 0x45}                                           # not-address: a cell of the window
