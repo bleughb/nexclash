@@ -30,7 +30,7 @@
   },
   {
    "game": "games/renegade_3.md",
-   "text": "Renegade III 1.1's pen pages in slot 1: a converter that mapped once per page passed every recording (the lockstep verifier never interrupts a hook); now each read maps the page, copies and checks a byte the ROM does not hold, retrying; a unit case injects the 7FFD writes.",
+   "text": "Renegade III 1.1's pen pages in slot 1: mapped once per page it passed every recording (the lockstep verifier never interrupts a hook); now each read maps the page, copies and checks a byte the ROM does not hold, retrying; a unit case injects the 7FFD writes. Hudson Hawk: the same a tile, slot 0.",
    "quote": "The interrupt routine writes 7FFD every frame, putting the ROM back in slots 0-1",
    "shown_on": "simulator"
   },

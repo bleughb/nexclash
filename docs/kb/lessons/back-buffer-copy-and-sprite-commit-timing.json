@@ -28,6 +28,18 @@
    "shown_on": "simulator"
   },
   {
+   "game": "games/pippo.md",
+   "text": "The copy can end while the beam is in the picture: a figure changing its pose there was torn for a frame. Commit after the copy AND after line 191; verify counts sprite writes inside lines 0-191.",
+   "quote": "the sprites were set when the view's copy ended, near line 127 of the picture",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/tir_na_nog.md",
+   "text": "The other way round works when the copy is made fast: sprites changed just before the window copy, the copy at 28 MHz while the beam is outside the window. The game's own copy ends at line 119 without contended memory, at line 143 with it, behind the beam: measure the end with contention.",
+   "quote": "the contended simulator says 143, behind the beam from about line 110",
+   "shown_on": "simulator"
+  },
+  {
    "game": "games/contact_sam_cruise.md",
    "text": "2026-12-23: a scroll by copying the screen over itself: rows moved at 28 MHz and the Layer 2 scroll written in the lower border, then the game's own loop draws the new column before the beam is back: one whole change a step; the original is torn 2-3 frames.",
    "shown_on": "simulator"

@@ -36,8 +36,9 @@ G_TABLE, G_LISTS = S('gfx.table'), S('local.gfx.offsets')
 G_CLIMB, G_BAT, G_SMALL = S('local.climb.pictures'), S('local.bat.pictures'), S('local.small.pictures')
 G_ITEM, G_DOOR, G_POST = S('local.item.pictures'), S('local.door.pictures'), S('local.door.posts')
 RETS = (S('local.ret.slot1'), S('local.ret.slot2'), S('local.ret.slot3'))
-TAIL = S('start.tail')
+TILE_COLOURS = S('local.tile.colours')    # one colour byte a scenery block, read when a panel is built, never written
 ROM_ORG = 0x2800                        # not-address: the alt ROM image's hook origin (asm ROM_ORG)
+TAIL_ROM, REGS_ROM = 0x3C98, 0x3CCD     # not-address: the start-up tail (53 bytes) and its registers (20): zeros of the 128K's ROM 1, so no byte of the game's memory is lost
 ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K pages, their 16K bank
 PIC_BANK, PIC_PAGES = 20, 7             # not-address: the pictures' first bank (Next pages 40-46), 5 pictures a page
 STAT_PAGE = 47                          # not-address: the patterns sent at start-up (asm PAGE_ST)
@@ -348,6 +349,10 @@ class Patch:
         self.prof = load_profile() if hooks else None
         self.rom_code = (rom_code or bytes.fromhex(self.prof['hooks']['rom'])) if hooks else b''
         self.syms = {k: int(v, 16) for k, v in self.prof['hooks']['syms'].items()} if hooks else {}
+        if early:                               # the first build: off when the panel is finished, 2.5 frames before it is copied over
+            self.syms['e_early'] = ROM_ORG + len(self.rom_code)
+            self.rom_code += (b'\xF3\xCD' + self.syms['sprites_off'].to_bytes(2, 'little') + b'\x21' + S('buffer.base').to_bytes(2, 'little')
+                              + b'\xC3' + (S('local.panel.old') + 4).to_bytes(2, 'little'))
         self.stub_extra = bytes.fromhex(self.prof['hooks']['setup']) if hooks else b''
         self.setup_call = self.syms['setup'] if hooks else None
         self.pal = FIGPAL
@@ -357,18 +362,20 @@ class Patch:
             if self.stub_extra[o:o + len(FIGPAL)] != FIGPAL:
                 raise ValueError('asm figpal differs from FIGPAL (the fixed colours)')
             self.stub_extra = self.stub_extra[:o] + self.pal + self.stub_extra[o + len(FIGPAL):]
-            if ROM_ORG + len(self.rom_code) > 0x3D00:           # not-address: the ROM's font
+            if ROM_ORG + len(self.rom_code) > TAIL_ROM:
                 raise ValueError('ROM hooks too long')
         self.hook_page_data = b''               # apply() makes it from the snapshot's own graphics
-        self.uses_printer_buffer = False
-        self.keep_printer_buffer = True         # the game reads 0x5B00-0x5BFF
-        self.tail_addr = TAIL
+        self.uses_printer_buffer = True         # the game's scenery colours lie at 0x5B00-0x5C7E: no start-up tail in RAM ...
+        self.keep_printer_buffer = True         # ... and the loader's own bytes there are put back
+        self.tail_in_rom = TAIL_ROM
         self.altrom = (0x2000, 0x4000)          # not-address: size, mask or offset
         from skoolkit import ROM128
         self.rom = open(ROM128[1], 'rb').read()
         self.altrom_low = (ALT_PAGE + 1, self.rom[:8192])
-        self.slot1 = (ALT_PAGE, ROM_ORG + max(1, len(self.rom_code)))
+        self.slot1 = (ALT_PAGE, REGS_ROM)
         page = bytearray(self.rom[0x2000:0x4000])       # not-address: size, mask or offset
+        if any(page[TAIL_ROM - 0x2000:REGS_ROM - 0x2000 + 20]):     # not-address: size, mask or offset
+            raise ValueError('the start-up tail\'s place in the 128K ROM 1 is not free')
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
         self.page = bytes(page)
         self.sites, self.extra_banks = [], {}
@@ -377,12 +384,9 @@ class Patch:
         s = self.syms
         want = [(WIDE, 'e_fig'), (NARROW, 'e_nar'), (SOURCE, 'e_src'), (BAT, 'e_bat'), (SMALL, 'e_small'), (COMMIT, 'e_show'),
                 (OLD, 'e_old'), (ROUND, 'e_round'), (NEXT, 'e_next'), (FILL, 'e_fill'), (MESSAGE, 'e_msg'), (BOXED, 'e_box')]
+        if self.early:
+            want.append((S('local.panel.old'), 'e_early'))
         out = [(a, bytes(ram[a - BANK_N:a - BANK_N + 3]), b'\xC3' + s[n].to_bytes(2, 'little')) for a, n in want if n not in self.leave]
-        if self.early:                          # the first build: off when the panel is finished, 2.5 frames before it is copied over
-            a = S('local.panel.old')
-            stub = b'\xF3\xCD' + s['sprites_off'].to_bytes(2, 'little') + b'\x21' + S('buffer.base').to_bytes(2, 'little') + b'\xC3' + (a + 4).to_bytes(2, 'little')
-            out += [(a, bytes(ram[a - BANK_N:a - BANK_N + 3]), b'\xC3' + TAIL_FREE.to_bytes(2, 'little')),
-                    (TAIL_FREE, bytes(ram[TAIL_FREE - BANK_N:TAIL_FREE - BANK_N + len(stub)]), stub)]
         return out
 
     def apply(self, snap):
@@ -1509,7 +1513,7 @@ def _applied(p, z80):
 
 def boot_check(nex, z80, patch=None):
     """Boot the .nex through the stub and the tail, with and without NEXLOAD: at the snapshot's PC every register and every RAM byte
-    0x4000-0xFFFF is the snapshot's own (patched sites and the start-up tail's place aside, which the game never reads)."""
+    0x4000-0xFFFF is the snapshot's own (patched sites aside). No byte is left out: a start-up tail in RAM is a fault here."""
     import copy
     from . import z80tonex as zt, nextboot
     bad = []
@@ -1530,8 +1534,7 @@ def boot_check(nex, z80, patch=None):
                "HL'": s.hl_, "AF'": s.a_ * 256 + s.f_, 'SP': s.sp, 'I': s.i, 'IM': s.im, 'IFF': s.iff1}
         bad += [(nexload, 'register', k, got[k], exp[k]) for k in exp if got[k] != exp[k]]
         ram = flat_of(s)
-        diffs = [a for a in range(hwaddr.SCREEN, 0x10000) if mem[a] != ram[a - hwaddr.SCREEN] and not TAIL <= a < TAIL + TAIL_SIZE
-                 and not s.sp - 8 <= a < s.sp]                                  # not-address: below the stack
+        diffs = [a for a in range(hwaddr.SCREEN, 0x10000) if mem[a] != ram[a - hwaddr.SCREEN]]
         if diffs:
             bad.append((nexload, 'RAM differs', len(diffs), ['%04X' % a for a in diffs[:6]]))
         if p.hooks:
@@ -1542,8 +1545,20 @@ def boot_check(nex, z80, patch=None):
     return bad
 
 
-TAIL_FREE = TAIL + 0x80                 # not-address: past the start-up tail (a negative control's few bytes)
-TAIL_SIZE = 0x100                       # not-address: the start-up tail's place
+TAIL_CONTROL = 'start-up tail left in the scenery colours'
+
+
+def tail_control(z80, out, name):
+    """Builds 1.0's fault, planted: the start-up tail stays at 0x5C00, on 53 scenery colours the game reads only from the second third
+    of the recording on. The boot check must name them, with no recording and however short the run. -> True when it does"""
+    from . import z80tonex as zt
+    f, p = os.path.join(out, name + '_tail_control.tmp'), PlainPatch()
+    try:
+        zt.convert(z80, f, TILE_COLOURS + 0x100, True, quiet=True, patch=p)     # not-address: the block number where the tail lay
+        return any(b[1] == 'RAM differs' for b in boot_check(f, z80, p))
+    finally:
+        if os.path.exists(f):
+            os.remove(f)
 
 
 def rom_paths(a, out, name, runtime, say):
@@ -1575,12 +1590,12 @@ def auto(a, z80, name, out, say):
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')
     pp = PlainPatch()
-    zt.convert(z80, plain, TAIL, True, quiet=True, patch=pp)
+    zt.convert(z80, plain, None, True, quiet=True, patch=pp)
     bad = boot_check(plain, z80, pp)
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     patch = Patch()
     spr = os.path.join(out, name + '_sprites.nex')
-    zt.convert(z80, spr, TAIL, True, quiet=True, patch=patch)
+    zt.convert(z80, spr, None, True, quiet=True, patch=patch)
     bad2 = boot_check(spr, z80, patch)
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
     ok = not bad and not bad2
@@ -1588,7 +1603,7 @@ def auto(a, z80, name, out, say):
     for mod, suffix, kw in ((figoutline, 'nooutline', {'outline': False}), (seethrough, 'original', {'original': True})):
         f = os.path.join(out, '%s_%s.nex' % (name, suffix))
         p = Patch(**kw)
-        zt.convert(z80, f, TAIL, True, quiet=True, patch=p)
+        zt.convert(z80, f, None, True, quiet=True, patch=p)
         bad3 = boot_check(f, z80, p)
         same = os.path.getsize(f) == os.path.getsize(spr)
         ok = ok and not bad3 and same
@@ -1597,7 +1612,9 @@ def auto(a, z80, name, out, say):
         options.append((mod.MENU, p))
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump(dict(default=os.path.basename(spr), plain=os.path.basename(plain), colours={}, toggles=toggles, other=[]), f, indent=1)
-    outcomes = {}
+    outcomes = {TAIL_CONTROL: tail_control(z80, out, name)}
+    say('Tail      : in the alternate ROM (0x%04X), no byte of the game\'s memory; planted at 0x%04X -> %s' % (
+        TAIL_ROM, TILE_COLOURS + 0x100, 'caught' if outcomes[TAIL_CONTROL] else 'MISSED'))     # not-address: as in tail_control
     quick = getattr(a, 'quick', None)
     for r in list(a.rzx or []):
         cc, ex, states = verify(patch, r, stop=quick, collect=2)

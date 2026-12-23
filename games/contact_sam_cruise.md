@@ -97,7 +97,7 @@ Stage: B2 (full checks). Inputs: Contact Sam Cruise (1986)(Microsphere).z80 sha2
 - Event level end: none found; a change of clothes (0xF969) redraws Sam at his next cell.
 - Event ending: not reached.
 - Not reached: ending, pause, controls page.
-- Not understood: none in the drawing code; the names of some people.
+- Not understood: the names of some people.
 - Design asks: effects, outlines, colour none
 - Controls: Q, A, O, P and letters; Kempston by K on the menu page (0xEABC): kept.
 - Pace start: 200-205:N; 1300-1305:N; 2600-2809:P; 2810-3121:A; 3170-3179:K; 3200-3299:A

@@ -9,6 +9,12 @@
    "text": "Build uses filled whole-figure sprites that glide; the recording averages 4.35 frames per update (28% 3, 34% 4, 22% 5).",
    "quote": "The recording averages 4.35 frames per update (28% 3, 34% 4, 22% 5);",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/pippo.md",
+   "text": "Steps of 4 pixels every 4 or 5 frames: one pixel a frame towards the new place, held for a frame when the pass takes 5; no division and no update length to measure.",
+   "quote": "one pixel a frame towards the new place",
+   "shown_on": "simulator"
   }
  ],
  "level": "inferred",
