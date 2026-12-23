@@ -60,6 +60,7 @@ FIGPAL = b''.join(_row(k[2]) for k in KINDS) + _row(0xB6) * (16 - len(KINDS))
 KIND1 = dict([(k, 5) for k in (38, 39, 40, 41, 58, 59, 60, 61, 62, 63)] + [(k, 2) for k in (36, 37, 42, 43, 44, 45, 46)])
 KIND5 = dict([(k, 2) for k in (42, 43)] + [(k, 3) for k in (44, 45, 46, 47, 55, 56)] + [(k, 6) for k in (48, 49)] + [(k, 4) for k in (50, 51, 52, 53, 54)])
 SHOT_KIND = 2
+JOKER, FALLEN = 4, 13                   # not-address: the Joker's kind; the record every fallen man shares: after his own two parts it is his
 # time won by a line of a drawing w bytes wide at 28 MHz, in units of 8 T: as stored, mirrored (fitted to the simulator's own times)
 ROW_TIME = [0] + [round((30.9 * w + 30.1) / 8) for w in range(1, 8)] + [0] + [round((43 * w + 37) / 8) for w in range(1, 8)]
 K_PART = 86                             # not-address: the asm's refresh count of a part hook (a negative control changes it)
@@ -699,6 +700,15 @@ def drawn(pc, R, mem):
     return level, g, mem[g], mem[g + 1], g + 2, c, top, back, kind
 
 
+def add_drawn(figs, pc, R, mem):
+    """drawn() added to the list of a pass; the body all fallen men share is the Joker's when it follows his own parts."""
+    g = drawn(pc, R, mem)
+    if g[0] and g[7] is not None and DRAWERS[pc][1] is not None and (R[7] >> 2, R[6]) == (FALLEN, OBJECTS >> 8) and figs and figs[-1][8] == JOKER:
+        g = g[:8] + (JOKER,)
+    figs.append(g)
+    return g
+
+
 class Shapes:
     """The picture of each drawing, decoded from the bytes the game would draw, kept by those bytes."""
 
@@ -834,8 +844,7 @@ def pass_event(patch, mem, R, ns, shapes, level, banks, speed=0, plot=False):
 
     def seen(pc, r, m):
         if pc in DRAWERS and DRAWERS[pc][0] == level:
-            g = drawn(pc, r, m)
-            figs.append(g)
+            g = add_drawn(figs, pc, r, m)
             if plot:
                 src = bytearray(m)
                 src[hwaddr.SCREEN:] = src[hwaddr.SCREEN:]
@@ -1011,7 +1020,7 @@ def reveal_event(patch, mem, R, ns, shapes, level, banks, every=60, speed=0):
     def noted(q):
         pc = q[24]
         if pc in DRAWERS and DRAWERS[pc][0] == level:
-            figs.append(drawn(pc, q, so.memory))
+            add_drawn(figs, pc, q, so.memory)
         elif pc == PIECE:
             x, y = piece_at(q)
             if PLAY[0] <= x < PLAY[1] and PLAY[2] <= y < PLAY[3]:
@@ -1251,7 +1260,7 @@ def list_event(patch, level, items, ns, t=0, speed=0):
             else:
                 q[4], q[5], q[6], q[7] = d, e, hl >> 8, hl & 255
         if site != COPY + off:
-            figs.append(drawn(site, so.registers, so.memory))
+            add_drawn(figs, site, so.registers, so.memory)
         end = S('local.missile.end') + off
         stop = (lambda q: q[24] == end) if site == SHOT + off else (lambda q: q[24] == back)
         if not _run(so, stop) or not _run(sp, stop):

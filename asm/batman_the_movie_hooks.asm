@@ -76,6 +76,10 @@ V_RAW     EQU ST + 0x26                         ; the part's first line, signed
 V_A       EQU ST + 0x27
 V_UPS     EQU ST + 0x28                         ; pieces this part sent
 V_TILES   EQU ST + 0x29                         ; sprites in the list before this part
+V_REC     EQU ST + 0x2A                         ; low byte of the part's record address, 0xFF a shot
+V_LAST    EQU ST + 0x2B                         ; palette row of the drawing before this one
+FALLEN    EQU 0x34                              ; not-address: record 13: the lying body every fallen man shares
+JOKER     EQU 0x40                              ; not-address: the Joker's palette row
 ROWT      EQU ST + 0x60                         ; 16: time won a line by a picture's width, + 8 mirrored (engine)
 INKS      EQU ST + 0x40                         ; 16 colours: ink + 8 x bright (engine)
 LIST      EQU ST + 0x100                        ; 128 x 5 attribute bytes
@@ -355,6 +359,8 @@ part:   ld (V_ARG),a
         xor a
         ld (V_FAST),a
         ld (V_UPS),a
+        ld a,l
+        ld (V_REC),a
         call begin
         ld a,(V_NS)
         ld (V_TILES),a
@@ -520,6 +526,15 @@ place:  ld a,e
         ld b,(hl)
         inc hl
         ld c,(hl)
+        ld a,(V_REC)                            ; the fallen Joker's own two parts come first, then the body he shares: his colour too
+        cp FALLEN
+        jr nz,.k
+        ld a,(V_LAST)
+        cp JOKER
+        jr nz,.k
+        ld c,a
+.k:     ld a,c
+        ld (V_LAST),a
         ld a,(V_ARG)
         and 1
         rlca
@@ -589,6 +604,8 @@ lost:   ld hl,V_LOST
 
 ; ---- D = line, L = twice the picture's number, E = column + 1 -------------------------------------------------------------------
 shot:   ld (V_ARG),a
+        ld a,0xFF
+        ld (V_REC),a
         call begin
         push hl
         push de
@@ -645,6 +662,7 @@ begin:  ld a,(V_ARG)
         xor a
         ld (V_DONE),a
         ld (V_NS),a
+        ld (V_LAST),a
         push hl
         ld hl,LIST
         ld (V_PTR),hl
