@@ -110,11 +110,25 @@
    "note": "a step of the wipe that stretches the hidden screen out (0x8A9E, C = the stretch: 1 to 23 leaving a room, 23 to 1 entering one), after its HALT: LD A,(shown) / AND 1. Each of the hidden screen's rows from the middle outwards goes to C rows of the shown one. Patched: the LD A,(shown) becomes JP e_step1 (the figures of the middle 64 rows stretched with it, then the LD and back at +3)"
   },
   {
-   "name": "local.stretch.colours",
-   "addr": "0x8AF6",
-   "bytes": "c53ad370e6010f47",
+   "name": "local.stretch.rows",
+   "addr": "0x8AC2",
+   "bytes": "0640e5d5c5011800",
    "mask": "ffffffffffffffff",
-   "note": "the same step when its pixel rows are done, before its colours: PUSH BC / LD A,(shown). Patched: the first 3 bytes become JP e_step2 (the outer rows' figures, then the two and back at +4)"
+   "note": "the step's loop of 64 pairs of rows, pixels: LD B,64. Patched: the 64 becomes 40, so the loop falls out at local.stretch.colours when the beam is below the play area; e_step2 sends it back to +2 for the other 24"
+  },
+  {
+   "name": "local.stretch.colours",
+   "addr": "0x8AF5",
+   "bytes": "c1c53ad370e6010f",
+   "mask": "ffffffffffffffff",
+   "note": "after the loop, before the step's colours: POP BC / PUSH BC / LD A,(shown). Patched: the first 3 bytes become JP e_step2 (the first time in a step the outer rows' figures and back into the loop, the second time the three and on at +5)"
+  },
+  {
+   "name": "local.stretch.colours_end",
+   "addr": "0x8B49",
+   "bytes": "10cfc1c97dc6206f",
+   "mask": "ffffffffffffffff",
+   "note": "the end of the step's colour loop: DJNZ 0x8B1A / POP BC / RET. Patched: the first 3 bytes become JP e_colours (the loop's turns, then the caller's speed back, the POP and the RET)"
   },
   {
    "name": "local.clear.entry",
@@ -129,6 +143,19 @@
    "bytes": "cdd79e3a5371cd38",
    "mask": "ffffffffffffffff",
    "note": "a room is entered: CALL copier.entry, the new scenery to the hidden screen, before its figures are plotted. Patched: JP e_room (the sprites made for the hidden screen before are dropped, then the CALL)"
+  },
+  {
+   "name": "local.quit.prompt",
+   "addr": "0x8D62",
+   "bytes": "cd02fff53e07cda6",
+   "mask": "ffffffffffffffff",
+   "note": "the quit key: CALL 0xFF02 in bank 6, which prints the QUIT Y/N box on the shown screen (columns 11-20, rows 6-9) and waits. Patched: JP e_quit (the figures on show lose the part under the box, then the CALL)"
+  },
+  {
+   "name": "local.quit.text",
+   "kind": "value",
+   "value": "0xFF02",
+   "note": "bank 6: the quit prompt's own code (0x8D62 calls it); e_quit goes on there"
   },
   {
    "name": "local.bank.select",

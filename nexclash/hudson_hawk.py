@@ -9,7 +9,7 @@ patterns, hudson_hawk_art, into the sprite half no one sees, placed but not show
 into reads, and hooks the flip (e_commit: this pass's sprites shown, the last pass's hidden). A room is left and entered by a
 wipe: the play area turns grey, then the hidden screen is stretched into the shown one from the middle, a step a time; e_wipe,
 e_step1 and e_step2 keep the figures on show until those rows are written over and stretch the hidden screen's with it
-(sprites twice as high, their pattern rows chosen by the step). Interrupts stay on: the
+(sprites twice as high, their pattern rows chosen by the step); e_quit takes the figures from under the quit prompt's box. Interrupts stay on: the
 hooks keep 32 bytes in game RAM nothing else touches and a page of their own, shown in slot 5 only inside a hook, and the pattern page they map in slot 0 is checked after each
 copy, so an IM 2 handler's 7FFD write in between only costs that pattern again. The engine brings its own verify and
 boot check (the generic ones are 48K only).
@@ -29,8 +29,12 @@ CMP = list(hooklib.CMP_R)               # R included: the game reads R (LD A,R a
 
 READY, FLIP = S('local.plot.ready'), S('local.flip.entry')
 WIPE, BANKSEL = S('local.wipe.entry'), S('local.bank.select')
-STEP, COLOURS_STEP = S('local.stretch.step'), S('local.stretch.colours')
+STEP, ROWS, ROWS_END = S('local.stretch.step'), S('local.stretch.rows'), S('local.stretch.colours')
+COLOURS_END = S('local.stretch.colours_end')
+ROWS_1, LOOP_END = 40, ROWS_END - 2     # not-address: pairs of rows before the outer rows' sprites (asm ROWS_1); the loop's DJNZ
 CLEAR, ROOM, COPIER = S('local.clear.entry'), S('local.room.copy'), S('copier.entry')
+QUIT, QUIT_TEXT = S('local.quit.prompt'), S('local.quit.text')
+BOX = range(88, 168), range(48, 80)     # not-address: the quit prompt's box, x and lines (asm BOX_*)
 STORE, STORE_M = S('plotter.write'), S('local.plotter.write_mirror')
 LOOP, LOOP_M = S('local.plot.loop'), S('local.plot.loop_mirror')
 PAIRS, SHOWN = S('local.plot.pairs'), S('local.screen.shown')
@@ -47,11 +51,12 @@ WIN5, W_C = 0xA000, 0x4C0               # not-address: slot 5, where a hook show
 STRETCH = 23                            # not-address: the stretch a leaving wipe ends with (asm CMAX)
 BANK_N = hwaddr.BANK_SIZE
 MAX_CLEARANCE = 64                      # not-address: stack bytes below SP a hook may leave different
-SITES_HOOK = {READY: 4, FLIP: 3, WIPE: 3, STEP: 3, COLOURS_STEP: 3, CLEAR: 3, ROOM: 3}   # not-address: bytes of game code each hook displaces
+SITES_HOOK = {READY: 4, FLIP: 3, WIPE: 3, STEP: 3, ROWS_END: 3, COLOURS_END: 3, CLEAR: 3, ROOM: 3, QUIT: 3}   # not-address: bytes of game code each hook displaces
 INTERIORS = {a + k: a for a, n in SITES_HOOK.items() for k in range(1, n)}
-KIND = {READY: 'p', FLIP: 'c', WIPE: 'h', STEP: 's', COLOURS_STEP: 't', CLEAR: 'd', ROOM: 'r'}
-EXITS = {'h': (BANKSEL, 2), 's': (STEP + 3, 0), 't': (COLOURS_STEP + 4, 2), 'd': (CLEAR + 3, 0), 'r': (COPIER, 2)}   # where a hook goes on, bytes pushed
-PCS = set(SITES_HOOK) | set(INTERIORS)
+KIND = {READY: 'p', FLIP: 'c', WIPE: 'h', STEP: 's', ROWS_END: 'e', CLEAR: 'd', ROOM: 'r', QUIT: 'q'}
+EXITS = {'h': (BANKSEL, 2), 's': (STEP + 3, 0), 't': (ROWS + 2, 0), 'd': (CLEAR + 3, 0), 'r': (COPIER, 2), 'q': (QUIT_TEXT, 2)}   # where a hook goes on, bytes pushed
+KIND[LOOP_END] = 't'                    # the original's loop, after ROWS_1 pairs: the build's e_step2 runs there
+PCS = set(SITES_HOOK) | set(INTERIORS) | {LOOP_END}
 WIN_X, WIN_Y = (32, 224), (0, 128)      # not-address: the play area the core clips to (columns 4-27, rows 0-127)
 SCREENS = ((hwaddr.SCREEN, hwaddr.SCREEN + hwaddr.SCREEN_SIZE), (0xC000, 0xD800))   # not-address: banks 5 and 7 pixels
 
@@ -128,9 +133,9 @@ class Patch:
         s = self.syms
         j = lambda t: b'\xC3' + t.to_bytes(2, 'little')
         want = [(READY, j(s['e_plot'])), (FLIP, j(s['e_commit']))]
-        want += [(CLEAR, j(s['e_drop'])), (ROOM, j(s['e_room']))]
+        want += [(CLEAR, j(s['e_drop'])), (ROOM, j(s['e_room'])), (QUIT, j(s['e_quit']))]
         if not self.keep_shown:
-            want += [(WIPE, j(s['e_wipe'])), (STEP, j(s['e_step1'])), (COLOURS_STEP, j(s['e_step2']))]
+            want += [(WIPE, j(s['e_wipe'])), (STEP, j(s['e_step1'])), (ROWS + 1, bytes([ROWS_1])), (ROWS_END, j(s['e_step2'])), (COLOURS_END, j(s['e_colours']))]
         if not self.keep_stores:
             want += [(STORE, b'\x1A'), (STORE_M, b'\x1A')]          # LD (DE),A -> LD A,(DE)
             want += [(LOOP, j(s['e_skip'])), (LOOP_M, j(s['e_skipm']))]    # the loops of reads skipped (their end state set)
@@ -265,7 +270,7 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0, steal=0):
     from .simpool import machine
     f = []
     sp0 = R[12]
-    up = 4 if kind == 'p' else 0                # the core's AF and DE lie above its return address
+    up = {'p': 4, 'e': 2}.get(kind, 0)          # above its return address lie the core's AF and DE; the step's BC (to the step's end)
     ret = mem[(sp0 + up) & 0xFFFF] | mem[(sp0 + up + 1) & 0xFFFF] << 8
 
     def stop(r):
@@ -281,6 +286,8 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0, steal=0):
     t_orig = so.registers[25] - R[25]
     pb = patched_mem(patch, mem, alt, ns)
     sp = machine(Sim, pb, list(R), 'p', copy=True)
+    if kind == 't':
+        sp.registers[2] = 1                     # the build's loop count is ROWS_1: its last pair here
     ns.nr[7] = speed
     nm = HookModel(sp, speed=speed, t_line=228, lines=311)
     nm.pages, nm.rom0, nm.steal, nm.work = pages_of(patch), patch.altrom_low[1], steal, ns.work
@@ -421,6 +428,11 @@ def stretched(px, c):
     return out
 
 
+def boxed(px):
+    """The figures' pixels without those the quit prompt's box covers."""
+    return {k: v for k, v in px.items() if k[0] not in BOX[0] or k[1] not in BOX[1]}
+
+
 MIDDLE = range(40, 88)                          # not-address: the rows a step's first half settles, whatever stands there
 
 
@@ -503,9 +515,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, ims=None):
 
     def on_pc(pc, sim):
         hits[pc] += 1
-        if pc in INTERIORS:
+        if pc in INTERIORS or pc not in KIND:
             return
         R = list(sim.registers)
+        if pc == LOOP_END and R[2] != 64 - ROWS_1 + 1:      # not-address: B of the original's 64 pairs
+            return
         mem = flat64(sim.memory)
         kind = KIND[pc]
         if collect and c['collected ' + kind] < collect and (recs or kind not in 'st'):
@@ -551,7 +565,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, ims=None):
                     del recs[:]                  # the room is left: its hidden screen is never shown
             if not fl and (sprite_pixels(ns) != new if kind == 't' else middle(sprite_pixels(ns)) != middle(new)):
                 fl.append(('figures differ from the picture the wipe has put on show', step, len(new), len(sprite_pixels(ns))))
-        if kind in 'hdr' and not fl and sprite_pixels(ns) != show['px']:
+        if kind == 'q':
+            show['px'] = boxed(show['px'])
+        if kind in 'hedrq' and not fl and sprite_pixels(ns) != show['px']:
             fl.append(('figures go before, or stay after, the original\'s', len(show['px']), len(sprite_pixels(ns))))
         if kind in 'dr':
             del recs[:]                          # the hidden screen is cleared or built anew
@@ -566,6 +582,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, ims=None):
                     fl.append(('sprite pixels differ from the figures', len(set(want) - set(got)), len(set(got) - set(want))))
                 else:
                     show['px'] = want
+                    if c['collected q'] < collect and len(boxed(want)) < len(want) and not fl:
+                        c['collected q'] += 1    # the quit key now: figures on show under the prompt's box
+                        states.append(('q', R[:24] + [QUIT] + R[25:], bytes(mem), ns.copy(), list(recs)))
                     bad = sum(1 for k in want if want[k] != got[k])
                     c['figure pixel colours checked'] += len(want)
                     if bad:
@@ -628,6 +647,10 @@ def unit_tests(patch, states, neg=None):
             if kind == 'c' and not fl:
                 if figure_pixels(recs, patch.ring) != sprite_pixels(ns):
                     fl.append('sprite pixels differ from the figures')
+            if kind == 'q' and not fl:           # the state's sprites are the outline build's: another build only sends those it cuts
+                got = sprite_pixels(ns)
+                if got != boxed(figure_pixels(recs) if patch.ring else got):
+                    fl.append('figures differ from the original\'s round the quit prompt')
             if kind in 'st' and not fl:
                 want, got = stretched(figure_pixels(recs, patch.ring), ns.work[W_C]), sprite_pixels(ns)
                 if want != got if kind == 't' else middle(want) != middle(got):
@@ -635,7 +658,7 @@ def unit_tests(patch, states, neg=None):
             for k in fl:
                 c['%s at speed %d: %s!' % (kind, speed, k[0] if isinstance(k, tuple) else k)] += 1
         # the game's interrupt takes the pattern page away while it is copied (its handler writes 7FFD): the same sprites
-        for steal in STEALS if kind in 'pst' else ():
+        for steal in STEALS if kind in 'pstq' else ():
             ns, one = ns0.copy(), ns0.copy()
             fl = hook_event(patch, kind, bytearray(mem), R, ns, alt, Sim, steal=steal)[0]
             hook_event(patch, kind, bytearray(mem), R, one, alt, Sim)

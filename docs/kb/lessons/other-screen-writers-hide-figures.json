@@ -16,8 +16,8 @@
   },
   {
    "game": "games/hudson_hawk.md",
-   "text": "Hudson Hawk (128K, double-buffered): the wipes copy the shown screen to the hidden one and wipe row by row with no flip for up to 55 frames; hiding the shown sprites and dropping the unshown ones at the wipe's first step keeps the next flip from showing figures made before the wipe.",
-   "quote": "copy the shown screen and wipe row by row for up to 55 frames without a flip",
+   "text": "Hudson Hawk (128K, double-buffered): hiding at a wipe's first step was too soon. That step only turns the play area grey; the original keeps its figures until the wipe writes over their rows, and the hidden screen's figures come in stretched with it. The first build lost the player 2 frames before the flash. Hide a figure when its rows are written over, drop sprites made for a screen when it is cleared, and test for figures that go too soon as well as for figures left behind.",
+   "quote": "the original keeps its figures on show until the wipe has written over their rows",
    "shown_on": "simulator"
   }
  ],

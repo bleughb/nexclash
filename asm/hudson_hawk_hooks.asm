@@ -15,10 +15,12 @@
 ;            screen on show stretched from the middle (each row C times, C = 1 to 23 leaving a room, 23 to 1 entering one),
 ;            its figures in it. The figures on show stay until the rows under them are written over; the hidden screen's
 ;            come stretched with it, as sprites twice as high with the pattern rows the step's stretch puts there, the
-;            middle 64 rows with the step's first half, the outer rows with its second.
+;            middle 64 rows at the step's start, the outer rows when the beam is below the play area.
 ;   e_drop / e_room (the hidden screen cleared, or built anew for a room): the sprites made for it are dropped.
+;   e_quit   (the quit prompt, printed on the shown screen): the figures on show lose the part under its box, as the text
+;            writes over them in the original.
 ; The two screen stores become LD A,(DE) (same length, same 7 T, a read of the same byte; A is reloaded before use).
-; The hooks keep 25 bytes in game RAM no code touches (local.hook.state) and a page of their own (WORK), shown in slot 5
+; The hooks keep 26 bytes in game RAM no code touches (local.hook.state) and a page of their own (WORK), shown in slot 5
 ; only inside a hook: the game's interrupt handler and its music never touch 0xA000-0xBFFF. Interrupts stay on: the game's
 ; IM 2 handler pages 7FFD, which maps the ROM over slots 0 and 1, so the hooks live in alt ROM image 1 and the pattern
 ; page in slot 0 is checked after each copy (tile). Hooks run at 28 MHz and give the
@@ -26,7 +28,7 @@
         DEVICE ZXSPECTRUMNEXT
 
 ROM_ORG   EQU 0x2800                            ; not-address: the alt ROM image's hook origin (ROM code never runs)
-STV       EQU SITE_LOCAL_HOOK_STATE             ; 24 bytes of hook RAM (zero at start, written by the build)
+STV       EQU SITE_LOCAL_HOOK_STATE             ; 32 bytes of hook RAM (zero at start, written by the build)
 HLIB_V_R  EQU STV + 0                           ; 3 bytes: R at entry, R to set, A saved
 V_N       EQU STV + 3                           ; sprites made since the last flip
 V_HALF    EQU STV + 4                           ; first sprite / pattern number of the half no one sees (0 or 64)
@@ -44,6 +46,7 @@ V_TX      EQU STV + 20                          ; tiles left in the row
 V_TH      EQU STV + 21                          ; tile rows left
 V_MIR     EQU STV + 22                          ; 1 = mirror path
 V_STV     EQU STV + 24                          ; 1 = W_ST says what is on show (from a wipe's start to the next flip)
+V_SPD     EQU STV + 25                          ; the caller's speed while a step's colours are copied at 28 MHz
 WORK      EQU 52                                ; not-address: the hooks' own 8K page (bank 26, zeros in the build), in slot 5
 WIN5      EQU 0xA000                            ; not-address: slot 5
 W_LIST    EQU WIN5                              ; 8 bytes a sprite, number 0-127: pattern page, offset (2), x (2), y (2), attribute 2
@@ -61,6 +64,14 @@ W_U       EQU WIN5 + 0x4C9                      ; the tile's top row + 32
 W_RP      EQU WIN5 + 0x4CA                      ; 2 bytes: the band's W_ROWS
 W_SPR     EQU WIN5 + 0x4CC                      ; the sprite being made
 W_GRP     EQU WIN5 + 0x4CD                      ; 1 = the middle rows, 2 = the outer ones
+W_PART    EQU WIN5 + 0x4CE                      ; 1 = the step's rows are written up to ROWS_1
+ROWS_1    EQU 40                                ; not-address: pairs of rows a step writes before the outer rows' sprites (the build sets 0x8AC3)
+BOX_X     EQU 88 + 32                           ; not-address: the quit prompt's box, columns 11-20 and rows 6-9 (sprite places)
+BOX_Y     EQU 48 + 32                           ; not-address: its top
+BOX_W     EQU 80                                ; not-address: its width
+BOX_H     EQU 32                                ; not-address: its height
+W_STEP    EQU W_GRID                            ; e_quit: 1, or -1 for a mirrored sprite
+W_X       EQU W_NEXT                            ; e_quit: the x of a pattern row's first pixel
 CMAX      EQU 23                                ; not-address: the stretch a leaving wipe ends with (0x8A8D CP 24)
 NIMG      EQU 192                               ; not-address: image records (unused ones zero)
 RECLEN    EQU 9                                 ; not-address: bytes an image record
@@ -72,9 +83,12 @@ DELTA_P   EQU 122                               ; not-address: R correction e_pl
 DELTA_C   EQU 122                               ; not-address: R correction e_commit (O 1, E 4, N 3)
 DELTA_H   EQU 123                               ; not-address: R correction e_wipe (O 2, E 4, N 3)
 DELTA_S   EQU 122                               ; not-address: R correction e_step1
-DELTA_T   EQU 122                               ; not-address: R correction e_step2
+DELTA_T   EQU 122                               ; not-address: R correction e_step2 (the step's rows done)
+DELTA_F   EQU 128 - 22                          ; not-address: R correction e_colours
+DELTA_U   EQU 122                               ; not-address: R correction e_step2 (on with its other rows)
 DELTA_D   EQU 122                               ; not-address: R correction e_drop
 DELTA_M   EQU 123                               ; not-address: R correction e_room
+DELTA_Q   EQU 123                               ; not-address: R correction e_quit
 DELTA_K   EQU 122                               ; not-address: R correction e_skip (O the loop's, added at run time; E 4, N 2)
 K_MIR     EQU STV + 10                          ; e_skip scratch (the plot's own scratch is free by then): 1 = mirror loop
 K_B       EQU STV + 11                          ; pairs a row
@@ -447,7 +461,9 @@ groups: or a
         djnz .g
         ret
 
-; ---- a step of the wipe that stretches the hidden screen out: after its HALT, and when its pixel rows are done ---------
+; ---- a step of the wipe that stretches the hidden screen out: after its HALT, and in its loop of 64 pairs of rows -------
+; The build makes the loop's count ROWS_1. When those are written the beam is below the play area: the outer rows' sprites
+; change then, on show with the next frame as the picture's own outer rows are, and the loop goes on with the rest.
 e_step1:
         HLIB_R_IN
         push af
@@ -481,9 +497,26 @@ e_step2:
         push hl
         HLIB_SPEED_IN_SP
         nextreg 0x55,WORK
+        ld a,(W_PART)
+        or a
+        jr z,.end
+        xor a
+        ld (W_PART),a
         call step2
         nextreg 0x55,5
         HLIB_SPEED_OUT_SP
+        pop hl
+        pop de
+        pop bc
+        ld a,DELTA_U
+        call hlib_r_set
+        pop af
+        ld b,64 - ROWS_1                        ; the loop's other pairs
+        HLIB_R_OUT
+        jp SITE_LOCAL_STRETCH_ROWS + 2
+.end:   nextreg 0x55,5
+        pop af                                  ; the caller's speed: e_colours gives it back
+        ld (V_SPD),a
         pop hl
         pop de
         pop bc
@@ -491,12 +524,35 @@ e_step2:
         call hlib_r_set
         pop af
         HLIB_R_OUT
-        push bc                                 ; the displaced PUSH BC / LD A,(shown)
+        pop bc                                  ; the displaced POP BC / PUSH BC / LD A,(shown)
+        push bc
         ld a,(SITE_LOCAL_SCREEN_SHOWN)
-        jp SITE_LOCAL_STRETCH_COLOURS + 4
+        jp SITE_LOCAL_STRETCH_COLOURS + 5
 
-; the step's first half: the source rows of its stretch, then the middle rows' sprites
-step1:  ld hl,W_FIRST
+; the step's colours, 8 pairs of rows: copied at 28 MHz, which gives back the time of the step's two hooks, so the colours
+; are there before the beam as in the original. The displaced DJNZ / POP BC, and the RET after them.
+e_colours:
+        djnz .more
+        push af
+        ld a,(V_SPD)
+        nextreg 0x07,a
+        ld a,r
+        add a,DELTA_F                           ; the 2 M1s more of 7 turns, and the 8 of this way out
+        and 0x7F
+        ld b,a
+        ld a,r
+        and 0x80
+        or b
+        ld r,a
+        pop af
+        pop bc
+        ret
+.more:  jp SITE_LOCAL_STRETCH_COLOURS_END - 0x2F ; not-address: the loop's head, 0x8B1A
+
+; the step's start: the source rows of its stretch, then the middle rows' sprites
+step1:  ld hl,W_PART
+        ld (hl),1
+        ld hl,W_FIRST
         dec (hl)
         inc (hl)
         jr z,.dir
@@ -568,7 +624,7 @@ step1:  ld hl,W_FIRST
 .show:  ld c,1
         jp show
 
-; its second half: the outer rows' sprites; after the last step of a leaving wipe the halves change over
+; later in it: the outer rows' sprites; after the last step of a leaving wipe the halves change over
 step2:  ld a,(W_C)
         dec a
         jr z,.show
@@ -793,6 +849,147 @@ e_room: HLIB_R_IN
         ex (sp),hl
         HLIB_R_OUT
         jp SITE_COPIER_ENTRY
+
+; ---- the quit prompt: its box is printed over the shown screen, so the sprites on show are sent again without what is
+; under it (their patterns with those pixels clear); the next flip shows whole ones ---------------------------------------
+e_quit: HLIB_R_IN
+        push af
+        push bc
+        push de
+        push hl
+        HLIB_SPEED_IN_SP
+        nextreg 0x55,WORK
+        ld a,(V_HALF)
+        xor HALF
+        ld (W_SPR),a                            ; the half on show
+        ld a,(V_OLD)
+        or a
+        jr z,.done
+        ld (W_LEFT),a
+.t:     call cut
+        ld hl,W_SPR
+        inc (hl)
+        ld hl,W_LEFT
+        dec (hl)
+        jr nz,.t
+        nextreg 0x50,0xFF                       ; slot 0 is the ROM's again
+.done:  nextreg 0x55,5
+        HLIB_SPEED_OUT_SP
+        pop hl
+        pop de
+        pop bc
+        ld a,DELTA_Q
+        call hlib_r_set
+        pop af
+        push hl
+        ld hl,SITE_LOCAL_QUIT_PROMPT + 3        ; the displaced CALL
+        ex (sp),hl
+        HLIB_R_OUT
+        jp SITE_LOCAL_QUIT_TEXT
+
+; cut: sprite W_SPR, when it reaches into the box. AF, BC, DE, HL lost.
+cut:    ld a,(W_SPR)
+        ld e,a
+        ld d,8
+        mul d,e
+        ld hl,W_LIST + 3
+        add hl,de
+        ld b,(hl)                               ; x + 32
+        inc l
+        ld a,(hl)
+        inc l
+        ld c,(hl)                               ; y + 32
+        inc l
+        or (hl)
+        ret nz                                  ; past 255: not in the box
+        inc l
+        ld a,b
+        sub BOX_X - 15
+        cp BOX_W + 15
+        ret nc
+        ld a,c
+        sub BOX_Y - 15
+        cp BOX_H + 15
+        ret nc
+        ld a,c
+        ld (W_U),a
+        bit 3,(hl)                              ; X mirror: the row's first pixel stands on the right
+        ld a,b
+        ld b,1
+        jr z,.nm
+        add a,15
+        ld b,-1
+.nm:    ld (W_X),a
+        ld a,b
+        ld (W_STEP),a
+        ld a,l
+        and 0xF8
+        ld l,a
+        ld (W_REC),hl
+        ld a,(W_SPR)
+        nextreg 0x34,a
+        nextreg 0x38,0                          ; off while its pattern changes
+.again: ld a,(W_SPR)
+        srl a
+        jr nc,.p0
+        or 0x80
+.p0:    ld bc,HW_PORT_SPRITE_SLOT
+        out (c),a
+        ld hl,(W_REC)
+        ld a,(hl)
+        nextreg 0x50,a
+        inc l
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a
+        ld a,(W_U)
+        ld d,a                                  ; D = the row's y
+.r:     ld a,(W_X)
+        ld e,a                                  ; E = the pixel's x
+        ld b,8
+.b:     ld c,(hl)
+        inc hl
+        ld a,d
+        sub BOX_Y
+        cp BOX_H
+        jr nc,.put
+        ld a,e
+        sub BOX_X
+        cp BOX_W
+        jr nc,.k1
+        ld a,c
+        and 0x0F
+        ld c,a
+.k1:    ld a,(W_STEP)
+        add a,e
+        ld e,a
+        sub BOX_X
+        cp BOX_W
+        jr nc,.k2
+        ld a,c
+        and 0xF0
+        ld c,a
+.k2:    ld a,(W_STEP)
+        add a,e
+        ld e,a
+.put:   ld a,c
+        out (0x5B),a
+        djnz .b
+        inc d
+        ld a,(W_U)
+        add a,16
+        cp d
+        jr nz,.r
+        ld a,(0)                                ; not-address: slot 0's first byte
+        cp MAGIC
+        jr nz,.again                            ; an interrupt took the page away: this pattern again
+        ld a,(W_SPR)
+        nextreg 0x34,a
+        srl a
+        or 0xC0                                 ; on show again
+        nextreg 0x38,a
+        ret
 
 ; ---- the core's store loop, its stores now reads: skipped, the state it leaves set at once -------------------------
 ; e_skip at the normal loop (JP over PUSH DE / PUSH BC / LD A,E), e_skipm at the mirror loop (the same three bytes).

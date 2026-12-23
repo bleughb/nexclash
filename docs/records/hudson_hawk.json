@@ -53,7 +53,7 @@
   ],
   "auto_record": false,
   "minutes": 6,
-  "note": "auto: the replay with registers (R included) and RAM at every plot and flip hook; the shown sprites' pixels, outline and colours against the figures plotted since the last flip, worked out from the original's own pair buffer"
+  "note": "auto: the replay with registers (R included) and RAM at every hook; the shown sprites' pixels, outline and colours against the figures plotted since the last flip, worked out from the original's own pair buffer; at every wipe step, clear and room build the figures the original has on show then"
  },
  "outputs": {
   "plain": {
@@ -62,15 +62,15 @@
   },
   "sprites": {
    "file": "hudson_hawk_sprites.nex",
-   "md5": "4297af36e2f645f921c52b00c3162b1a"
+   "md5": "0e229520c057954d2216836386216431"
   },
   "sprites_nooutline": {
    "file": "hudson_hawk_nooutline.nex",
-   "md5": "8ec918fa6f5726c59cf0eb18d0291e0c"
+   "md5": "fde2b9690e11328973836d2670c7b56b"
   },
   "sprites_joystick": {
    "file": "hudson_hawk_joystick.nex",
-   "md5": "885e13c5afdfdd5cb1d17f1436573e5e"
+   "md5": "7ec286aa1c98803456e1df610d4c6830"
   }
  },
  "repro": [],
@@ -117,7 +117,7 @@
    "result": "no game-logic reader of figure pixels; transition copies only"
   },
   "decision": "sprites over the unchanged double-buffered screen",
-  "next_experiment": "hardware: the figures show, room changes hide them"
+  "next_experiment": "hardware: the figures show, and go and come with the picture at room changes"
  },
  "results": [
   {
@@ -126,15 +126,15 @@
    "scope": "the recording",
    "evidence": "games/hudson_hawk.md#build-b1",
    "status": "pass",
-   "build": "4297af36"
+   "build": "0e229520"
   }
  ],
  "built_from": {
-  "sources": "152a67c21625adf7",
+  "sources": "ae81694d515da4bf",
   "outputs": {
-   "sprites": "4297af36e2f645f921c52b00c3162b1a",
-   "sprites_nooutline": "8ec918fa6f5726c59cf0eb18d0291e0c",
-   "sprites_joystick": "885e13c5afdfdd5cb1d17f1436573e5e"
+   "sprites": "0e229520c057954d2216836386216431",
+   "sprites_nooutline": "fde2b9690e11328973836d2670c7b56b",
+   "sprites_joystick": "7ec286aa1c98803456e1df610d4c6830"
   }
  },
  "mark": {
