@@ -693,7 +693,9 @@
       "sprites": "e018bbc11c407416d1f1478c25cfd35e",
       "enhanced": "6b6c9a07e0dab80aa7c19703f38dff38",
       "sprites_qaop": "d7234976815de3148a61db7c414d72c5",
-      "enhanced_qaop": "9027ffeb9f88581a671a84125143f435"
+      "enhanced_qaop": "9027ffeb9f88581a671a84125143f435",
+      "sprites_kemp2": "4349b66defced8ced45166466e564779",
+      "enhanced_kemp2": "7b86b9de5ac91bf0de0066ce42986e93"
      },
      "rework": true,
      "grade": "human-played",
@@ -5539,6 +5541,34 @@
      "nex": {
       "plain": "7abaa4ed0ce7e9404cb6a8107e32141f",
       "sprites": "0c3209d80bf309ff264a535629c4fdc5"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "f9edeeac6bbe7f3f3120aafe1c4287ed": {
+   "game": "Mercenary: Escape from Targ (48K)",
+   "doc": "mercenary.md",
+   "nex": {
+    "plain": "9b4c691f5c84a6394d4900795509d395",
+    "sprites": "3b9567f43a03c2337dc6c68e5a4d8734",
+    "speed": "197c90a5deffc6315fec1d42e739ffa0"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "mercenary",
+     "game": "Mercenary: Escape from Targ (48K)",
+     "doc": "mercenary.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9b4c691f5c84a6394d4900795509d395",
+      "sprites": "3b9567f43a03c2337dc6c68e5a4d8734",
+      "speed": "197c90a5deffc6315fec1d42e739ffa0"
      },
      "grade": "human-played",
      "mark": "beta"
