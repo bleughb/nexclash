@@ -90,7 +90,7 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - Event menu: figures none.
 - Event room change: figures are wiped with the room (0xD274).
 - Event lost life: no lives; the life bar shrinks, figures stay.
-- Ways a figure ends: (1) drawn over by its next picture, every pass; (2) the window emptied (0xD274, all 19 callers by 0xD279): room change, game over, abort, scene change; (3) the game's sweep of the objects (0xCD6C) before a room, the helicopter and the rocket: at once; (4) the player alone taken off for a scene: into the helicopter (0xBB40, 0xBC0C), the rolling ground (0xBCB9), the rocket (0x6E6A), from the moon (0x6EEC): he goes at his erase or, where the scene is not in the hooks' list, at the next erase of another figure (h_alone); (5) no draw follows in the pass: at 0xAECB.
+- Ways a figure ends: (1) drawn over by its next picture; (2) the window emptied (0xD274, all 19 callers by 0xD279); (3) the game's sweep of the objects (0xCD6C): at once; (4) the player taken off for a scene (0xBB40, 0xBC0C, 0xBCB9, 0x6E6A, 0x6EEC): at his erase, or at the next erase of another figure (h_alone); (5) no draw follows in the pass: at 0xAECB.
 - Drawn over a figure: no text, no curtain, over the whole recording (under a figure only the thing he takes and the switch he presses change). The end text after the last scene is not reached.
 - Event game over: figures stay while the window flashes (0xB046, all four causes), then are wiped with it, in its last yellow: 0xB046 (06 30 3E) is hooked to say that the shadow is old.
 - Event second game: from the menu.
@@ -121,7 +121,11 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 ## Verify (B2)
 - Pace of the build against its own original: 0.997 in the simulator, 1.002 in the emulator (busy third 1.009, quiet third 1.002). Against the plain .nex it reads 3 % slower: that one runs on the Next's 48K ROM, whose calculator is quicker than Sinclair's (6,400 to 7,200 T against 8,200 T for the calls between taking a figure off and drawing it); the build brings Sinclair's ROM along.
 
-- Whole recording on the final build: 102,678 frames, 381,425 plotter calls, 548,739 comparisons of the sprites: no difference.
+- Whole recording on the final build: 102,678 frames, 381,425 plotter calls: no difference; 194 emptied windows with figures on show, 0 sprite lines shown after their clearing.
+- Look moment 1: the first room in both; bird, discs, dish and player at the same places, a step on; solid, black edge, no square of colour round any
+- Look moment 2: the same room; the yellow disc is on show, in the original it is just taken off (its flicker)
+- Look moment 3: the empty window between two pages, black in both, no figure
+- Look moment 4: the disc before the player: he is dark white and whole; in the original the disc's square colours half of him yellow
 - Divergence check, each edition against its own original: no hook side effect; timing only, but one difference of R when ENTER is still held as play begins (an interrupt inside a hook reads the keyboard at another point): not proved harmless, advisory.
 - Memory scanned over the whole recording: the start-up tail 0x5CC0-0x5D0F is never read, written or run.
 - The look check's item g (squares left behind) is the original's doing: round the first room's bird the build holds the room's own colour 0x07 at every frame looked at, the original the bird's 0x44.
@@ -133,12 +137,12 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 
 - [local: a survey cut at 15,000 frames] failed: "the one XOR plotter" was true only up to there; room 61 has a second one (arrows), and three more colour writers run later; found by comparing the drawing places of all 64 rooms and of the whole recording with the plan; cost none before the build
 
-- [kb lesson.displaced-loop-entries] failed: two hooks lay over the target of a jump (0xFCC6 JR NZ to 0xFCA6, 0xCE46 / 0xCE8A to 0xCEA1). The comparison site by site (41,000 frames equal) could not see it; the emulator showed a player falling through a floor in room 57. The toolkit's `loopcheck hookspan` finds it before any run: do it right after the first build. Now the verifier counts the original's instructions behind each site's first one, and a unit case looks for jumps into the patched bytes.
-- [local: a forced room and a play of the original with random keys, both versions run from the same state at every site] worked: the free play in the simulator covers 64 rooms in minutes and needs no recording
-- [local: sizes taken from the design] failed: height and width of the plotter's box were the wrong way round in the notes; the sheet of pictures made from them was scrambled at once. Cost: one look
+- [kb lesson.displaced-loop-entries] failed: two hooks lay over the target of a jump (0xFCC6 to 0xFCA6, 0xCE46 / 0xCE8A to 0xCEA1). The comparison site by site could not see it; in an emulator a player fell through a floor. `loopcheck hookspan` finds it before any run: do it right after the first build.
+- [local: a forced room and a play with random keys, both versions from the same state at every site] worked: 64 rooms in minutes, no recording needed
+- [local: sizes taken from the design] failed: height and width of the plotter's box were the wrong way round; the first sheet of pictures showed it
 
 - [local: this game calls the ROM's calculator for every object] failed: the pace looked 3 to 6 % too slow against the plain .nex, and the waits were blamed; times taken at each step of one pass showed the game's own ROM calls. Measure against the .z80
-- [local: a scale measured by the build itself] worked: 12 draws at the start timed at the game's speed give one factor for the machine's contention; one build has a pace of 1.00 with and without it
+- [local: a scale measured by the build itself] worked: 12 draws timed at the start give one factor for the machine's contention: pace 1.00 with and without it
 
 - [local: this game's title plays its tune in stretches and reads the keys between them] failed: start keys held for 6 frames were missed by one build and taken by another; the original misses them too, at other frames. One press of 20 frames passes title and menu; a second one is the pause
 
