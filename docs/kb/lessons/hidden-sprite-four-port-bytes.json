@@ -1,0 +1,28 @@
+{
+ "id": "lesson.hidden-sprite-four-port-bytes",
+ "kind": "pitfall",
+ "claim": "Through port 0x57 a sprite whose attribute byte 3 has bit 6 clear takes four bytes, not five: hiding a run of sprites with five zero bytes each shifts the attributes of every sprite after them.",
+ "limit": "Write four zero bytes a hidden sprite, or keep bit 6 set (0x40) and write five. NextReg 0x38 hides one sprite with no such count.",
+ "evidence": [
+  {
+   "game": "games/trashman.md",
+   "text": "Hiding two dead vehicles with 5 x 6 zero bytes gave the next vehicle another's colour and place; hooklib.NextModel models the rule and showed it at the first replay.",
+   "quote": "attribute byte 3 without bit 6 ends the record",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "words": [
+  "sprite attributes",
+  "port 0x57",
+  "extended sprite",
+  "hide",
+  "auto-increment"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8",
+ "stage": [
+  "B1"
+ ]
+}

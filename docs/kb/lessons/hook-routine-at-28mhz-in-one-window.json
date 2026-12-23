@@ -13,6 +13,11 @@
    "game": "games/marsport.md",
    "shown_on": "simulator",
    "text": "B2 2026-12-21: the show routine's full copy (46,991 T) left at 28 MHz by its hook pays for the sprite commit; the commit waits on the video line until 210 lines from the window's start: build over original 0.99 to 1.011 at 6.5 x and 8 x."
+  },
+  {
+   "game": "games/terra_cresta.md",
+   "shown_on": "simulator",
+   "text": "B1 2026-12-21: the side bar call (0xA9AD) hooked by a CALL to the hook, which CALLed the routine 2 bytes deeper: its own LD (0x8F80),SP stored another SP and verify failed at all 456 commits; a JP site, the hook CALLing the routine from the original SP: IDENTICAL."
   }
  ],
  "level": "observed",
