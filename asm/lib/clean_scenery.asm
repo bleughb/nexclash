@@ -14,13 +14,15 @@
 ;   CS_MAP    the game's tile map: one byte a cell, 32 cells a row, row 0 = screen lines 0-7
 ;   CS_ROOMS  the page's tables (cleanscenery.pack), as many words as there are rooms
 ; and stores the address of the shape words at CS_SHP (cleanscenery.pack gives it).
-; The caller has saved the registers and set 28 MHz. AF, BC, DE, HL lost; no IX, IY, alternate registers, DI or EI.
+; Start-up: lib/clean_scenery_setup.asm. The caller has saved the registers and set 28 MHz. AF, BC, DE, HL lost; no IX, IY, alternate registers, DI or EI.
 CS_CUR  EQU CS_ORG + 4                          ; the list of the room on show, 0 = none
 CS_SHP  EQU CS_ORG + 6                          ; the shape words
 CS_MODE EQU CS_ORG + 8                          ; 0xFF: draw, 0: take off
 CS_INV  EQU CS_ORG + 9                          ; NextReg 0x43: 4 = the palette for inverted colour cells
 
-; A = the room, its tile map and its screen complete: the last room's pixels off, this room's on, Layer 2 on.
+; A = the room, its tile map complete: the last room's pixels off, this room's drawn; Layer 2 stays as it is (off: the
+; engine turned it off at the room set-up). NEXTREG 0x69,0x80 shows it, once the game's own drawing of the room is on the
+; screen. An engine whose map is ready before the screen fills Layer 2 first: then both show together.
 cs_room:
         push af
         xor a
@@ -42,10 +44,9 @@ cs_room:
         xor a
         ld (CS_INV),a
         nextreg 0x43,a
-        nextreg 0x69,0x80
         ret
 
-; Layer 2 off (a room set-up, leaving play): NEXTREG 0x69,0 in the engine's hook. The next cs_room shows it again.
+; Layer 2 off (a room set-up, leaving play): NEXTREG 0x69,0 in the engine's hook. The engine shows it again after the next cs_room.
 
 ; The game has inverted the colour cells (every ink and paper bit), or put them back.
 cs_invert:
@@ -189,55 +190,3 @@ cs_one: ld e,(hl)
         djnz .p
 .no:    pop hl
         ret
-
-; ---- start-up, called once by the engine's setup: Layer 2 cleared, its two palettes, its registers; off ------------------
-; PALETTES? -> 32 bytes (cleanscenery.palette(), palette(True)); PAGES? = 8K pages used (4 = 128 lines); LINES? on show.
-        MACRO CS_SETUP PALETTES?, PAGES?, LINES?
-        ld bc,0x243B
-        ld a,CS_MMU
-        out (c),a
-        inc b
-        in a,(c)
-        push af                                 ; what the slot holds now
-        ld a,CS_L2
-.cs_c:  nextreg CS_MMU,a
-        push af
-        ld hl,CS_WIN
-        ld de,CS_WIN + 1
-        ld bc,0x1FFF
-        ld (hl),0
-        ldir
-        pop af
-        inc a
-        cp CS_L2 + PAGES?
-        jr nz,.cs_c
-        pop af
-        nextreg CS_MMU,a
-        nextreg 0x43,0x10                       ; Layer 2's first palette
-        ld hl,PALETTES?
-        ld b,16
-        nextreg 0x40,0
-.cs_p:  ld a,(hl)
-        inc hl
-        nextreg 0x41,a
-        djnz .cs_p
-        nextreg 0x43,0x50                       ; and its second
-        ld b,16
-        nextreg 0x40,0
-.cs_q:  ld a,(hl)
-        inc hl
-        nextreg 0x41,a
-        djnz .cs_q
-        nextreg 0x43,0
-        nextreg 0x12,CS_L2 / 2
-        nextreg 0x70,0                          ; 256 x 192, 8 bits
-        nextreg 0x71,0
-        nextreg 0x16,0
-        nextreg 0x17,0
-        nextreg 0x1C,1                          ; Layer 2 clip index reset
-        nextreg 0x18,0
-        nextreg 0x18,255
-        nextreg 0x18,0
-        nextreg 0x18,LINES? - 1
-        nextreg 0x69,0
-        ENDM
