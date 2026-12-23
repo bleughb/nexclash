@@ -3,7 +3,7 @@
 Techniques: `patch.xor-overlay-keep-ula`, `patch.display-atomic-switch`, `patch.restore-speed`
 
 ## Next session
-B2: the first build (4397c263) passed on 2026-12-23 and then failed a frame-by-frame emulator test; the build after it failed the second counted check on one pixel (Design changes). This build has every free check; its counted check is open. Then: a hardware test, the owner's look, B3.
+B2 passed (2026-12-23, build 3c1007b7), beta. An earlier build (4397c263) had passed too and then failed a frame-by-frame emulator test, the one between failed the check on one pixel (Design changes). Open: a hardware test, the owner's look, B3.
 
 ## Snapshot and start (0b)
 48K; PC 57 (0x0039); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: thrust.nex: tail at 0x5B0F (128 bytes no instruction read or wrote over the recording); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -21,7 +21,6 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - observed: collision is read from the screen: before plotting, a set pixel calls 0xE124, which tests BRIGHT (bit 6) of that cell's attribute and sets 0x6D18; the main loop tests 0x6D18 at 0xC351. Moving the ship off the screen bitmap removes nothing from the test only if the scenery pixels stay in place; measure it.
 - observed: the landscape scrolls by block copy: 0x9D6C dispatches to copiers 0xDA16, 0xDB59, 0xDBC4, 0xDC2F (SP-driven with DI after an LDIR of 74 bytes of edge data to 0xDFCA). 0xC4C0 clears attribute rows 22-23 (0x5AC0, 64 bytes) every pass. 0xB779 runs LD A,R.
 - observed: start keys, tested in the simulator from the file: the file opens on the key list with 'redefine Y/N'; N, then the high score table ('press any key to start'), then a key (I) starts the game. Default keys: A left, S right, I thrust, P fire, M pickup/shield; 1 abort, 2 freeze, 3 start. I (thrust) after N starts play and the ship appears.
-- settled at A1: the player is the ship; pod, beam, guns, fuel, reactor and shots are the other objects.
 
 ## Patch plan (STANDARD 4-5)
 - Structure (read at A1): a pass with no scroll waits at 0xC464 HALT, erases shield, ship and tether from their undo lists (0xC46C-0xC474) and draws them again from 0xC351; the pod is erased and drawn before the HALT (0xC452, 0xC457). A pass with a scroll (0xC37A-0xC405) moves the land by 8 pixels, erases the figures by a second plot and draws them new. All is line art plotted straight on the shown screen; each pixel is tested first (0xE124, 0x95C9), and a touch in a BRIGHT cell is the crash; the shots are tested the same way (0xAAB5, 0xAFB2).
@@ -77,6 +76,9 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Not covered: levels after the sixth, with them the unlit land (rounds 13 to 24 of the table at 0x6128: 0xCD78 lights it only while the shield is held; flag 0x6CF0 always 0 in the recording). There the original hides whatever crosses an unlit cell, and that default is kept: a quarter of a figure whose cell shows no ink (ink and paper the same colour) gets no sprite. The cell is read to hide only, never for a colour; shown with made-up states in the unit tests.
 - Design asks: effects, see-through, outlines, colour none
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Divergence advisory: 2026-12-23 2 unknown of 5 divergence(s); first: divergence at pass 1, frame 447 not proven timing or fault: the game at 0x9C17 read 0x6048: build 87, original 9A (last written by game code at 0xC350: the chain goes back further); evidence {'byte': '0x5C78', 'registers': ['R'], 'writer': '0x003E', 'replay_reached_pass': True, 'unused_interrupt_poi
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 508, (48, 62): look there); h not judged: no figure of the original could be told from its scenery at any moment (6 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 1.00 (simulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (B1)
 - Whole recording on the record's build (43,817 frames, 36,932 redraws, 2,568 scrolls): no failure; the scrolls take 411.8 million T, the original's 411.4.
@@ -101,7 +103,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - 2026-12-23 B2, second round: the raster check from more states found three more, all real: one arm of an enemy shot bare on the last line when the land takes the shot over the edge; the pod's sprite a frame before its picture when a life begins with it in tow; a sprite's arm over the panel.
 - 2026-12-23 B2, after the first pass: a frame-by-frame emulator test found the game's own yellow cross for one frame in 40 (build 4397c263): the beam came between the game's drawing and the hook behind it. The same for the pod, for shots while the land scrolls and for the wipe. Now each waits for the beam first.
 - 2026-12-23 B2: a second time table for a machine without waits on the screen's memory, chosen by a measurement at the first wipe. With the recording's times alone the emulator's meter gave +0.00 percent (140 updates) and the toolkit's simulator, which has no such waits, 0.926.
-- 2026-12-23 B1: the ship's shot is a cut 3 x 3 cross, not a dot; the shield is 19 pixels across, not 37. Trampolines at 0xC89C. The design's 0x9264-0x93A9 is the gun table of levels 5 and 6 (33 records of 18 bytes from 0x9156), and hooks in the alternative ROM would change the random numbers the game takes from ROM bytes; Sinclair's ROM is the alternative ROM, without a byte of the build.
+- 2026-12-23 B1: the ship's shot is a cut 3 x 3 cross, not a dot; the shield is 19 pixels across, not 37; 0x9264-0x93A9, free in the design, is the gun table of levels 5 and 6.
 
 ## Lessons
 - [kb lesson.overlay-scroll-carries-the-figure] failed: the design left the land's scroll alone; the block copy moves the figure's own lines with the land, so for a frame a second line figure stands a cell away from its sprite. Cost: two more hooks. Warning sign: a copier that takes more than a frame under figures that stay on the ULA
@@ -111,7 +113,6 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - [kb lesson.overlay-scroll-carries-the-figure] failed: one sprite update at the frame's top was a frame late for the shots; a hook right behind each drawing was still wrong for one frame in 40, when the beam came between the two. A check at the end of a pass or of a frame sees neither: only one that looks at each line when the beam is there. Cost: a B2 pass on a faulty build, then a failed check: run such a test from many states, one start hides the rare ones. Warning sign: a figure the game draws after the wait, at no fixed beam place
 - [local: lesson.original-time-by-running-it says it already and holds its six games, no room for a seventh] failed: a wait for the original's time taken from the recording's T-states holds the 48K's memory waits (160,000 T a scroll against 137,000 T without); right on a real machine and in the emulator, 7 percent slow in the simulator. Cost: one precheck. Warning sign: a copy to the screen as the timed code
 - [local: this game's main loop has all figure state in memory at one moment] failed: the survey's plot routines suggested a hook at each of five plotters with private stacks and rewritten code; reading the main loop showed that every figure's place, picture and on / off flag is in memory at one moment, so three plain sites are enough. Cost: none. Warning sign: a plotter that keeps its undo list on its own stack
-- [local: this game's wait and its use of the frame] worked: the time in the frame at the game's own HALT, taken over the whole replay, gives the free time of every pass and shows which tenth of a percent is at risk
 
 ## Friction
 - reuse: [none: Zombie Calavera Prologue's Patch, twin machine and auto taken as the model, hooklib.NextModel for the Next's side]
@@ -136,3 +137,4 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - 2026-12-22 stage A1 (design: overlay from the game's own state, three sites).
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-23 stage B2 (shots' own hooks, a second time table, record): survey skipped: surveyed at A0, nothing new.
+- 2026-12-23 stage B2 (each redraw waits for the beam, raster check, edge arms, pod from its first drawing; counted check passed on the fixed build): survey skipped: surveyed at A0, nothing new.

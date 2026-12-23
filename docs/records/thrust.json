@@ -162,7 +162,7 @@
     "outline-default-on",
     "taste-calls-as-options"
    ],
-   "build": "4397c2633b2326ecf120d7b037ae9a53",
+   "build": "3c1007b713bdfdfc50eb84d448ea5404",
    "date": "2026-12-23",
    "not_judged": {
     "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 508, (48, 62): look there)",
@@ -173,7 +173,7 @@
     "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 508, (48, 62): look there)",
     "h": "no figure of the original could be told from its scenery at any moment (6 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
    },
-   "pace": 0.9987,
+   "pace": 1.0,
    "b2": "2026-12-23"
   },
   "history": [
@@ -186,6 +186,23 @@
      "sprites_nooutline": "b627f7fa3c3d0df293fe04e4c9015d5c",
      "sprites_original": "dee5dfcc652e5062b96ba1f0c32f0398",
      "sprites_joystick": "5b88557a707a12c69d8c5a02f001698b"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "3c1007b713bdfdfc50eb84d448ea5404",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "sprites_nooutline": "521fafb51fdc36e0ec043404ead61685",
+     "sprites_original": "8ff68e0bb2cdd63a4dd8e8343f1db25c",
+     "sprites_joystick": "6923d855b54e96d1e38c0c0e446d9a7e"
     },
     "mark": "beta",
     "earned": "2026-12-23",
