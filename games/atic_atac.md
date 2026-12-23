@@ -1,8 +1,8 @@
 # Atic Atac (Ultimate Play The Game, 1983; 48K) - engine atic_atac (stage 2 done: built + verified in software)
 
 ## Next session
-Rework v14 (.nxc 1.7): v1.8 pocket colour fix (games/atic_atac_v14.md "v1.8"), verified in software, uncommitted.
-  Next: review, commit, play on the Next (carry keys across rooms), package .nxc 1.8 as 1.7 (cheats, picture, .nfo).
+Rework v14: v1.8 pocket colour fix on main; option "Kempston Fire2 pickup" added (atic_atac_v14.md).
+  Next: board test (keys across rooms; Fire2), package .nxc 1.8 as 1.7 (cheats, picture, .nfo).
 Stage: 3 (prove + deliver)    State: engine complete 2026-10-26; full RZX already IDENTICAL (Results)
 Inputs: specnext/reference/atic_atac/ (snapshot, AticAtac.rzx)    Branch: claude/atic_atac (both repos)
 Start with: `python selftest.py --game atic_atac --verify --stamp` (the one full verification, ~12 min
@@ -249,6 +249,7 @@ v1.3, v1.4, v1.6 and v1.8 (pocket icons' colour): games/atic_atac_v14.md.
   slices; 19 sprites over a blank screen). Group by graphic + base line with a row mask and check the group.
 - [local: a hook remapping slot 6 / 7 before reading the IX object] read game bytes first, then remap.
 - [kb lesson.hand-assembled-hooks-and-sjasmplus: an sjasmplus syntax trap met once] `ld a,(EXPR)` is a memory read even for a constant EXPR: use an EQU.
+- [kb lesson.second-fire-button-on-kempston-game] v14's Fire2 option (atic_atac_v14.md).
 - [local: this verifier's fork] map pages before overlaying the run's game writes.
 - [kb lesson.published-build-steps-in-engine: the published patch carried build steps outside the engine] (rework import, 2026-11-04) the v1.3 .nxc =
   engine output + the v1.0 package's Enhanced store and screen bank, carried by delta scripts; moved into

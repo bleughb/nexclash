@@ -1,8 +1,8 @@
 {
  "id": "lesson.game-clock-ticked-by-draw-loop",
  "kind": "pitfall",
- "claim": "A game clock that a drawing loop ticks once per step (a pan or scroll step) instead of the interrupt runs faster when that loop runs at 28 MHz: hold those steps to their original time. The other renders may be drawn sooner, but give the time they save back before the next command is taken, or the player gets more goes for each enemy turn.",
- "limit": "The step hold: only where the loop itself calls the clock; a clock ticked by the interrupt alone keeps real time whatever the render speed, the player's goes against it do not.",
+ "claim": "A game clock that a drawing loop ticks once per step (a pan) runs faster when that loop runs at 28 MHz: hold those steps to their original time. Other views may be drawn sooner, but give the time saved back before the next command is taken.",
+ "limit": "The step hold: only where the loop itself calls the clock. The time given back: also with a clock the interrupt ticks, or the player gets more goes for each enemy turn.",
  "evidence": [
   {
    "game": "games/the_sentinel.md",
@@ -22,7 +22,7 @@
   },
   {
    "game": "games/the_sentinel.md",
-   "text": "The time saved, worked out as the measured 28 MHz time x this machine's own ratio (code with the renderer's share of memory reads timed once), waited out where the main loop starts to take keys: 1.00 times the original's goes for each enemy turn, and the picture is still there about eight times sooner. The quick form became an NXC option.",
+   "text": "Time saved = the measured 28 MHz time x this machine's own ratio (timed once on code with the renderer's share of memory reads), waited out where the main loop starts to take keys: 1.00 times the original's goes for each enemy turn, the picture still there sooner. The quick form is an NXC option.",
    "shown_on": "simulator"
   }
  ],

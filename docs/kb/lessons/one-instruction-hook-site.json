@@ -1,0 +1,30 @@
+{
+ "id": "lesson.one-instruction-hook-site",
+ "kind": "failed-approach",
+ "claim": "FAILED: a 5-byte hook site over two instructions was entered at its second one when an interrupt returned between them. Hook one instruction a site; the instructions before it run as before.",
+ "limit": "Shown on one game's replay (two sites, one entry each in 3,000 frames); a site where nothing can come between its instructions (interrupts off) is not affected.",
+ "evidence": [
+  {
+   "game": "games/mercenary.md",
+   "text": "The copy (LD A,14 / LD HL,0xB3E6) and the clear (LD A,2 / LD (0xCC72),A) were first hooked as 5-byte sites; the first replay counted one entry each at 0xC457 and 0xCADA, an interrupt return between the two instructions. Moved to the second instruction: 20,000 frames identical.",
+   "quote": "each site is now one instruction and their first instruction runs as before",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "toolkit",
+ "next_check": "For each hook site longer than one instruction, fail when interrupts can be on at the site (the survey's IFF) unless the hook owns every instruction boundary inside it.",
+ "words": [
+  "hook site",
+  "instruction boundary",
+  "interrupt return",
+  "displaced bytes",
+  "two instructions",
+  "one instruction a site"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1"
+ ]
+}
