@@ -600,7 +600,7 @@ class _OvP(_Ov):
         elif self._mapped(a):
             self.ns.page[a - SLOT6] = v
         else:
-            if self.watch and 0x4000 <= a < 0x5800 and self[a] != v:
+            if self.watch and hwaddr.SCREEN <= a < hwaddr.ATTR and self[a] != v:
                 y = (a >> 5 & 0xC0) | (a >> 2 & 0x38) | (a >> 8 & 7)
                 if y in (self.ns.line(), self.ns.line() + 1):
                     self.ns.faults['figure pixels change on the beam\'s line'] += 1
@@ -710,7 +710,7 @@ def event(patch, pc, get, R, ns, model, alt, psite, outline=True, written=None):
         held = model.mover(get, R)
         if held:                                # the original's screen has this call's change, the build's not yet
             for a, v in o.ov.items():
-                if 0x4000 <= a < 0x5800:
+                if hwaddr.SCREEN <= a < hwaddr.ATTR:
                     model.pend[a] = model.pend.get(a, 0) ^ v ^ get(a)
         else:
             model.pend = {}
@@ -932,11 +932,11 @@ MOVES = (       # a move of several mover calls: (graphic taken off, its x, y), 
     ('fish', ((S('local.gfx.f09'), 40, 80, 0, 0, 0, 16, 'local.fish.ret', None),
               (0, 0, 0, S('local.gfx.f10'), 42, 82, 16, 'local.fish.ret', None))),
     ('hero in the fight', ((HERO[1], 100, 90, HERO[0], 104, 90, 24, 'local.hero.fightret', None),
-                           (0xAA98, 116, 96, 0, 0, 0, 16, 'local.blade.ret', None),
-                           (0, 0, 0, 0xAAB8, 120, 96, 16, 'local.blade.ret', None))),
+                           (S('local.blade.one'), 116, 96, 0, 0, 0, 16, 'local.blade.ret', None),
+                           (0, 0, 0, S('local.blade.two'), 120, 96, 16, 'local.blade.ret', None))),
     ('second person in the fight', ((SWIM[2], 160, 90, SWIM[0], 156, 90, 24, 'local.person.ret', 'local.person.fight'),
-                                    (0xAA98, 146, 96, 0, 0, 0, 16, 'local.blade.ret', None),
-                                    (0, 0, 0, 0xAAB8, 142, 96, 16, 'local.blade.ret', None))))
+                                    (S('local.blade.one'), 146, 96, 0, 0, 0, 16, 'local.blade.ret', None),
+                                    (0, 0, 0, S('local.blade.two'), 142, 96, 16, 'local.blade.ret', None))))
 
 
 def move_tests(patch, states, outline=True, phases=13):
@@ -960,7 +960,7 @@ def move_tests(patch, states, outline=True, phases=13):
         out = {}
         fl = event(patch, pc, mem.__getitem__, R, ns, model, alt, psite, outline, out)[0]
         for a, v in out.items():
-            if a >= 0x4000 and not sp - 256 <= a < sp:
+            if a >= hwaddr.SCREEN and not sp - 256 <= a < sp:
                 mem[a] = v
         ns.beam0 = (ns.beam0 + ns.now + 300) % (LINES * 224)
         return fl
@@ -975,7 +975,7 @@ def move_tests(patch, states, outline=True, phases=13):
             fl = []
             for off_de, x0, y0, _d, _x, _y, rows, _r, _r2 in calls:         # the figure's old parts, one plain call each
                 if off_de:
-                    fl += call(mem, ns, model, (0, 0, 0), (off_de, x0, y0), rows, 0x81FB, 0)
+                    fl += call(mem, ns, model, (0, 0, 0), (off_de, x0, y0), rows, S('local.hero.walkret'), 0)
             ns.beam0 = ph * LINES * 224 // phases
             changed = []
             for off_de, x0, y0, on_de, x1, y1, rows, ret, ret2 in calls:
