@@ -96,7 +96,7 @@ Stage: B2 (full checks). Inputs: Contact Sam Cruise (1986)(Microsphere).z80 sha2
 - Event level end: none found; a change of clothes (0xF969) redraws Sam at his next cell.
 - Event ending: not reached.
 - Not reached: ending, pause, controls page.
-- Not understood: the names of some people.
+- Not understood: none.
 - Design asks: effects, outlines, colour none
 - Controls: Q, A, O, P and letters; Kempston by K on the menu page (0xEABC): kept.
 - Pace start: 200-205:N; 1300-1305:N; 2600-2809:P; 2810-3121:A; 3170-3179:K; 3200-3299:A
@@ -124,9 +124,9 @@ Stage: B2 (full checks). Inputs: Contact Sam Cruise (1986)(Microsphere).z80 sha2
 - Look moment 4: further along the street (the game's random flow drifted): Sam, a policeman in blue under the lamp and the cat, all whole.
 
 ## Lessons
-- [local: this game's start path only] worked: the way out of the house (stairs, K for the door) was read from Sam's position in the recording, so the pace and look moments stand in the street with him, not at a window
+- [local: this game's start path only] worked: the way out of the house was read from Sam's position in the recording, so the pace and look moments stand in the street with him, not at a window
 
-- [local: the design was modelled before a card was chosen] worked: a model of the cell composer beside the game's own on eight frames gave the look sheet at once and showed the 43 % that decided Layer 2 against sprites
+- [local: the design was modelled before a card was chosen] worked: a model of the cell composer on eight frames gave the look sheet and the 43 % that decided Layer 2 against sprites
 - [local: tiles were taken as the unit of a figure's outline] failed: 97 tiles have another outline from picture to picture, so the colour cells are kept per picture and place; cost minutes
 - [kb lesson.composer-last-loop-registers] worked: the sister game's place for the clean cell (background fill) holds here too, but scenery in front must be laid over both columns
 - [local: this game makes lying figures at run time from the standing picture] failed: the design took their tiles from the file, where they are empty; comparing the colour cells with every picture of the recording found it in a minute, before the first build
