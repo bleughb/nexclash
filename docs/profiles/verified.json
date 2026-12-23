@@ -5321,7 +5321,7 @@
    "game": "Magicland Dizzy",
    "doc": "magicland_dizzy.md",
    "nex": {
-    "plain": "621307dd014f2f0d8b81f12d000f5998",
+    "plain": "36832579c31a8dc7bb77a0524e288c3a",
     "sprites": "f0e32785990472fb01a8370e3a187e78"
    },
    "proof": "differential",
@@ -5335,7 +5335,7 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "621307dd014f2f0d8b81f12d000f5998",
+      "plain": "36832579c31a8dc7bb77a0524e288c3a",
       "sprites": "f0e32785990472fb01a8370e3a187e78"
      },
      "grade": "machine-played",
