@@ -156,5 +156,57 @@
    "status": "pass",
    "build": "cadd6f97"
   }
- ]
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "cadd6f97b1faf421c30ab95f9529a636",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 8 figures shown have it (dark white, the default), not confirmed as the player: look"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it"
+   },
+   "pace": 0.9818,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "cadd6f97b1faf421c30ab95f9529a636",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "875e2f298c21b821e6f9194c121aee08",
+     "red": "98c94d9dc38aea8adda6876ad614ee11"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
 }

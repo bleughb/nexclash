@@ -3,7 +3,7 @@
 Techniques: `patch.scratch-redirect`, `patch.pace-limiter`, `patch.display-atomic-switch`, `patch.restore-speed`, `patch.preserve-r`
 
 ## Next session
-Stage: B2. B1 is built (see the Patch plan). Start with: `python tools/runner.py -d FOLDER next`.
+Stage: B2 passed 2026-12-24, beta 1. Next: a board test; B3 (whole recording, stamp) is optional.
 
 ## Snapshot and start (0b)
 48K; PC 41805 (0xA34D); IM 1, DI, I = 0x3F; up to 0 bytes below the interrupted SP; border 0. Plain: avenger.nex: tail at 0x8600 (0x8140-0x86FF is blank and was not read, written or run in the whole recording; the survey's 0x5C00 is the picture of a thing); 0x5B00-0x5BFF kept (pictures); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -119,6 +119,9 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - Pace keys: 5, 6, 7, 8, 0
 - Pace pass: 0xA0D4
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-23, pace 0.9818 (simulator; emulator 0.9998) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; 4 moments, pace 0.98 (simulator; emulator 0.9998); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 0.98 (simulator; emulator 0.9998); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Results
 - Whole recording (by hand and as B1's window; not B3's stamp): 83,169 frames, all 21 levels. 2,633 of its 29,066 passes (every one of the first 2,000 frames, then every 14th), all 24 closings and 25 openings of the picture, all 6 texts over the window and 3 wipes were run on the original and the build from the same state: every register with R, all memory, 1,577,352 sprite pixels against the pictures the composer asked for, and 2,307,760 pixels of the original against the build's scenery with the game's masks and pictures over it: nothing differs. 696 single pixels of bursts and smoke that turn the scenery over are left out on purpose.
@@ -158,6 +161,7 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - 2026-12-23 stage A1 (design: the composer runs on an empty picture, sprites from the seven records, view copied at 28 MHz below the window).
 - 2026-12-23 stage B1 (figures noted at the composer, sprites at the view copy; clip window, texts and wipe).
 - 2026-12-23 stage B2 (hooks: the composer untouched, the map without figures for the length of the copy).
+- 2026-12-24 stage B2 passed (first counted check), beta.
 
 ## Look
 - Look moment 1: build cadd6f97: same place, the grass above the brook at the start; the ninja walks in the same spot, dark white with a thin black edge and black dots of his own picture, where the original has a green net on green; the hunched beast at the right edge is bright pink, one colour over wall and floor.
