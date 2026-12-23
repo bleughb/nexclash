@@ -329,7 +329,7 @@ p_late: ld a,(v_late)
         ld (v_late),a
         jp coinsp
 ; line: C = the video line, 255: 255 or more, the border
-line:   ld bc,0x243B            ; NR 0x1E / 0x1F
+line:   ld bc,HW_PORT_NEXT_REG_SELECT   ; NR 0x1E / 0x1F
         ld a,0x1E
         out (c),a
         inc b

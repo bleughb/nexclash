@@ -73,8 +73,8 @@
   {
    "name": "local.copy.return",
    "addr": "0x99D1",
-   "bytes": "edb0c9",
-   "note": "LDIR / RET, the end of the picture copier's part path: the hooks call it for every quarter, so the copy runs from the same memory as the original's"
+   "bytes": "edb0c92163db",
+   "note": "LDIR / RET, the end of the picture copier's part path: the hooks call it for every quarter, so the copy runs from the same memory as the original's (the bytes after the RET, the next part of the copier, identify it)"
   },
   {
    "name": "local.copier.cells",

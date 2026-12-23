@@ -101,18 +101,18 @@ Moving figures: yes (the player, a white caped figure, and up to three creatures
 - [local: this game's picture copier takes over a frame] failed: every sprite went off before the copy, up to a frame before the original's figures were wiped; sprites were written while the beam was on them in the scenes. Found with single frames in OverSpec: each figure must be wholly one of its last states.
 - [kb lesson.no-rzx-equivalence-check] worked: running both whole games side by side in the simulator with the same keys and comparing all memory at every pass checked the code the recording cannot reach (its author's two pokes) and proved the pace at once; it was the first test after the boot check.
 - [card patch.art-from-own-unpacker §Evidence] worked: the twelve creature types come from the game's own unpacker, run at build time; the verifier holds each against the live graphics.
-- [doc docs/stages/LESSONS.md §Lessons] failed: the first counted B2 check failed on a coin the 2,000-frame window never reaches (the first is at frame 7,037). Missing event kinds now come from their first calls in the recording.
+- [local: this game's first coin comes at frame 7,037] failed: the first counted B2 check failed on a coin the 2,000-frame window never reaches. Missing event kinds now come from their first calls in the recording.
 - [kb lesson.divergence-classes-timing-or-hook-fault] failed: the second counted check stopped here, 727 of 727 passes: R differed after every hook and a hook variable at 0 was taken for the game's byte. The tool is free, takes three minutes and is not part of the precheck: run it before the counted check. Now 3 of 727 unknown (an interrupt inside a hook, R only).
 - [card patch.preserve-r §Failure lookup] failed: three NOPs in place of LD (IY+n),A fetch three opcodes where the store fetches two, so R moved on every line. Then LD A,n / NOP kept R but not A: dead in the game, still a hook side effect in the divergence check. Replace a whole stretch up to where every register is as in the original.
 - [kb lesson.every-path-to-the-plotter] failed: the design read 0x98AD as `a room with figures` and 0x98B6 as `a room without`; counting the callers over the recording gave 182 calls of 0x98B6 (every new room) and 72 of 0x98AD (talking scenes): as designed, no room would have had its coin. The count takes three minutes and belongs before the hook table.
 - [local: needs a second game with the same pattern before a card] failed: the recording proof passed (98/151) but its start state froze the clock with two RET pokes; the survey's code comparison does not run for a tape. Sign: a clock that never moves; found by comparing executed bytes with the loaded tape.
-- [local: this recording's own two pokes] worked: the screen clock with recorded and with restored bytes proved them in two runs.
-- [local: this game's creature graphics] failed: the first design took the creature pictures from the snapshot, where the area is still empty (unpacked per room). Warning sign: fixed graphic addresses, other pictures in every room.
-- [local: a two-frame pass that the draw alone keeps above one frame] worked: timing each call of the main loop: check the pace from both sides before taking work out.
+- [local: this recording's own two pokes] worked: the screen clock with recorded and with restored bytes proved them.
+- [local: this game's creature graphics] failed: the first design took them from the snapshot, where the area is still empty (unpacked per room).
+- [local: a two-frame pass that the draw alone keeps above one frame] worked: time each call of the main loop; check the pace from both sides.
 
 ## Friction
 - reuse: [card patch.art-from-own-unpacker §Evidence] the unpacker run, the speed macros, hooklib, simpool and figoutline.trim were used as they are; dun_darach.py was the model for the verifier.
-- retries: [doc docs/stages/LESSONS.md §Lessons] two counted B2 fails (a window with no coin; the divergence check on R), a design-change after them, one before them (the sprites moved to before the box copy).
+- retries: [kb lesson.divergence-classes-timing-or-hook-fault] two counted B2 fails (a window with no coin; the divergence check on R), a design-change after them, one before them (the sprites moved to before the box copy).
 - environment: [none: no trouble with tools or machines]
 - hand-rolled: [kb lesson.no-rzx-equivalence-check] free_check() (both whole games side by side) is written in this engine; another game would need the same.
 - scratch: [local: caller counts, room pictures] probes outside the repo; the plan and the lessons hold what they showed.
