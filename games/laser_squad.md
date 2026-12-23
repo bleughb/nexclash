@@ -75,7 +75,6 @@ Moving figures: yes (soldiers and shots move square by square on a scrolling til
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 
 ## Lessons
-- [none: Rebelstar's design (same author) gave the shape: units as sprites over unchanged tiles, padded 28 MHz redraws, R kept; techniques only, no shared code] worked: reading a sibling game's notes first cut the A1 reading to one routine family.
 - [kb lesson.hook-overwrites-neighbouring-entry] failed: the clear hook at 0x602C (XOR A / LD HL) covered 0x602D, a fill-with-A entry called from 0xB182 and 0x8497 that the recording never reaches; B1's hook-span check caught it; moved to 0x602D (0x602C's XOR A falls into it).
 - [local: the tail place of this one game, found by the usual scan] failed: the converter's 128K tail just below SP (0x5DEE) held 2 bytes read first; worked: a read-before-write scan over the whole recording gave the deep stack 0x5DA3 (patch.tail_addr).
 - [kb lesson.fast-draw-must-pad-to-original-time] worked: the view redraws' original time spreads 251,794-253,609 T with the view's contents; one fixed pad serves all four, and the verifier's pace window allows that spread (PAD_LOW). failed: that time came from a clock without contention; the pad is 1,335 lines since 2026-12-23.
