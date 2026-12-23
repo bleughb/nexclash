@@ -141,6 +141,27 @@ def extract(path, out=None, index=0):
     raise ValueError('%s: no snapshot %d (%d in the file)' % (path, index, k))
 
 
+def extract_z80(path, out, index=0):
+    """extract() into a real .z80, whatever the recording holds (an SZX or SNA block is converted): SkoolKit picks the reader by
+    the file's extension, so another format's bytes under a .z80 name do not load. -> out."""
+    import shutil, tempfile
+    from types import SimpleNamespace
+    from skoolkit.simulator import Simulator
+    from skoolkit.simutils import from_snapshot, get_state
+    from skoolkit.snapshot import Snapshot, write_snapshot
+    with tempfile.TemporaryDirectory() as td:
+        got, ext = extract(path, os.path.join(td, 'start'), index)
+        if ext == 'z80':
+            shutil.copyfile(got, out)
+            return out
+        os.rename(got, got + '.' + ext)
+        s = Snapshot.get(got + '.' + ext)
+        sim = from_snapshot(Simulator, s)
+        sim.set_tracer(SimpleNamespace(border=s.border, outfe=s.border, ay=s.ay or [0] * 16, outfffd=s.outfffd or 0))
+        write_snapshot(out, *get_state(sim))
+    return out
+
+
 def frame_count(path):
     """The recorded frames of every input recording in `path` (what a whole replay covers)."""
     return sum(len(r.frames) for _, r, _ in read_segments(path))
