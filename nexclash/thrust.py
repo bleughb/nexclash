@@ -347,7 +347,7 @@ def wanted(m, art, shots=True):
         size, mid, n = grid(name)
         for (dx, dy), v in art[name].items():
             t = (x, y) if n == 1 else (x + (3 if dx >= 0 else -4), y + (3 if dy >= 0 else -4))
-            if lit(m, *t) and 0 <= x + dx < 256 and 0 <= y + dy < 192:
+            if lit(m, *t) and 0 <= x + dx < 256 and 24 <= y + dy < 176:       # not-address: the play area
                 out[kind][x + dx, y + dy] = v
     return out
 
@@ -765,7 +765,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                     its = set()
                 if k == 'shield' and (m[LOST] or m[KEY]):
                     its = set()
-                its = {p for p in its if lit(m, *p)}
+                its = {p for p in its if lit(m, *p) and 24 <= p[1] < 176}        # not-address: the play area
                 if k in KINDS[3:]:                   # the game cuts a shot at the edges of its cell (an enemy's at the sides
                     cut = {(x, y) for x, y in mine - its         # only); the sprite is whole
                            if (x - 1, y) in its and x & 7 == 0 or (x + 1, y) in its and x & 7 == 7
@@ -776,12 +776,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                         a = m[hwaddr.SCREEN:hwaddr.ATTR]
                         its -= {(x, y) for x, y in its - mine
                                 if not a[(y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x >> 3] & (0x80 >> (x & 7))}
-                if k == 'enemy shot' and mine - its:     # one that comes back into view: the original draws it from the next
-                    for r in h.unseen:                                                                       # pass on
-                        x, y = m[r], 177 - m[r + 2]
-                        late = {(x, y), (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)} & mine
-                        c['enemy shots shown one pass before the original (report)'] += bool(late - its)
-                        its |= late
+                if k == 'enemy shot' and mine - its:     # one the land has taken over the edge: the game does not erase it, its
+                    a = m[hwaddr.SCREEN:hwaddr.ATTR]                                    # sprite stays on what is left
+                    left = {(x, y) for x, y in mine - its if a[(y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x >> 3] & (0x80 >> (x & 7))}
+                    c['enemy shot pixels left on the edge by the game (report)'] += len(left)
+                    its |= left
                 if mine != its:
                     d = sorted(mine ^ its)
                     h.fail('%s: the sprite\'s lines are not the game\'s' % k, (len(mine), len(its), d[:3], hex(h.fresh)))

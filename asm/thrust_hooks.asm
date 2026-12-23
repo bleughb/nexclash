@@ -1102,11 +1102,11 @@ setup:  nextreg 0x15,0          ; sprites off while they are set up
         cp 80
         jr nz,.c
         nextreg 0x4B,0
-        nextreg 0x1C,0x02       ; the clip window: the whole screen
+        nextreg 0x1C,0x02       ; the clip window: the play area, nothing over panel or border
         nextreg 0x19,0
         nextreg 0x19,255
-        nextreg 0x19,0
-        nextreg 0x19,191
+        nextreg 0x19,24
+        nextreg 0x19,GO_LO - 1
         nextreg 0x15,0x01       ; sprites on, the higher number in front
         ret
 ; A times 256 pattern bytes from memory slot 3
