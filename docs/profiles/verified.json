@@ -5059,6 +5059,32 @@
     }
    ]
   },
+  "02c7dc2326bc66ff3400516b5fa35971": {
+   "game": "Laser Squad (128K)",
+   "doc": "laser_squad.md",
+   "nex": {
+    "plain": "2f89a74dcfd982c2e191e4f07614e7e7",
+    "sprites": "6a2b5231dbd7dff73184569e698c65d9"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "laser_squad",
+     "game": "Laser Squad (128K)",
+     "doc": "laser_squad.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "2f89a74dcfd982c2e191e4f07614e7e7",
+      "sprites": "6a2b5231dbd7dff73184569e698c65d9"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "9319573580e2aa892ac17e9878ecc63d": {
    "game": "Light Force",
    "doc": "lightforce.md",
@@ -9072,6 +9098,36 @@
     }
    ],
    "edition_of": "yie_ar_kung_fu"
+  },
+  "57e45ce79cfe07152c98c9a62a91cb72": {
+   "game": "Zombie Calavera Prologue (48K)",
+   "doc": "zombie_calavera_prologue.md",
+   "nex": {
+    "plain": "b3f690869c25c92c6f46be62771a0326",
+    "sprites": "30852201c33958cb7fda0be6f09c55ea",
+    "coloured": "a371bfebfe4dcffa3e2e4c08426f9f91",
+    "coloured_noedges": "adfb0cde568de918dcf9053c57cef5cc"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "zombie_calavera_prologue",
+     "game": "Zombie Calavera Prologue (48K)",
+     "doc": "zombie_calavera_prologue.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b3f690869c25c92c6f46be62771a0326",
+      "sprites": "30852201c33958cb7fda0be6f09c55ea",
+      "coloured": "a371bfebfe4dcffa3e2e4c08426f9f91",
+      "coloured_noedges": "adfb0cde568de918dcf9053c57cef5cc"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
   },
   "de929eb17798c9bbcd5987e24b39dc3b": {
    "game": "Zynaps (48K)",
