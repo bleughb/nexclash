@@ -12,7 +12,7 @@ Start keys (read from the recording's port reads, not run by hand): 3 at frame 1
 
 ## Suitability and coverage (stage 0)
 Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 CALL site never reached in code that ran (the open call below). 2 screen writers/callers never ran.
-- Open call 59808 -> 62162 (0xE9A0 -> 0xF2D2): none. role unknown (read the code), 378655 pixel / 0 attribute bytes; machine search: 808115 frames explored from 8 start(s) (the snapshot; zorro.rzx frame 13495; zorro.rzx frame 13498; zorro.rzx frame 14695; zorro.rzx frame 14698; zorro.rzx frame 14970; zorro.rzx frame 14973; zorro.rzx frame 14999); nearest code run: 11 bytes away at 59819 (0xE9AB); prompts answered: 3. Disposition: not yet (stage B1)
+- Open call 59808 -> 62162 (0xE9A0 -> 0xF2D2): none. role unknown (read the code), 378655 pixel / 0 attribute bytes; machine search: 808115 frames explored from 8 start(s) (the snapshot; zorro.rzx frame 13495; zorro.rzx frame 13498; zorro.rzx frame 14695; zorro.rzx frame 14698; zorro.rzx frame 14970; zorro.rzx frame 14973; zorro.rzx frame 14999); nearest code run: 11 bytes away at 59819 (0xE9AB); prompts answered: 3. Disposition: own-site: the hooks stand inside the called routine itself (0xF485, 0xF4A3, 0xF4EA, 0xF6F0 in docs/sites/zorro.json), behind its only way to the screen, so this caller is covered like 0xD1AA; it passes no arguments (0xF2D2 starts LD B,13 / LD IX,records)
 - Machine-played calls: 1 (recording: aim.rzx, played_by machine; listed in survey/open_calls.json; a person's recording upgrades them)
 - Decision: suitable
 
