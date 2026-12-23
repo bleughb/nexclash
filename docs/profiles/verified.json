@@ -693,7 +693,9 @@
       "sprites": "e018bbc11c407416d1f1478c25cfd35e",
       "enhanced": "6b6c9a07e0dab80aa7c19703f38dff38",
       "sprites_qaop": "d7234976815de3148a61db7c414d72c5",
-      "enhanced_qaop": "9027ffeb9f88581a671a84125143f435"
+      "enhanced_qaop": "9027ffeb9f88581a671a84125143f435",
+      "sprites_kemp2": "4349b66defced8ced45166466e564779",
+      "enhanced_kemp2": "7b86b9de5ac91bf0de0066ce42986e93"
      },
      "rework": true,
      "grade": "human-played",
@@ -1421,6 +1423,34 @@
    ],
    "edition_of": "booty"
   },
+  "baa6d4355f29343d4943a2612e35b877": {
+   "game": "Bounder (48K)",
+   "doc": "bounder.md",
+   "nex": {
+    "plain": "e7af58f50e5f9aeb0f39c6219cd7e5ee",
+    "sprites": "f87b664033e63d4ac7b1585c6e9395c0",
+    "nooutline": "527a027a882a7b194dcb1dc1c0f6d3e5"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "bounder",
+     "game": "Bounder (48K)",
+     "doc": "bounder.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e7af58f50e5f9aeb0f39c6219cd7e5ee",
+      "sprites": "f87b664033e63d4ac7b1585c6e9395c0",
+      "nooutline": "527a027a882a7b194dcb1dc1c0f6d3e5"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "54806bd3eb71452ae2342a5d034ac015": {
    "game": "BraveStarr",
    "doc": "bravestarr.md",
@@ -1444,6 +1474,32 @@
      },
      "grade": "human-played",
      "mark": "bronze"
+    }
+   ]
+  },
+  "eac8dcac7212fae0e453afd53c9579b6": {
+   "game": "Brian Bloodaxe (The Edge, 1985, 48K)",
+   "doc": "brian_bloodaxe.md",
+   "nex": {
+    "plain": "bcc164ffc00ed6421872988f3bcc9ab7",
+    "sprites": "11332fcd0fe530de8357ff3fc7eb17e8"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "brian_bloodaxe",
+     "game": "Brian Bloodaxe (The Edge, 1985, 48K)",
+     "doc": "brian_bloodaxe.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "bcc164ffc00ed6421872988f3bcc9ab7",
+      "sprites": "11332fcd0fe530de8357ff3fc7eb17e8"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
@@ -2797,6 +2853,34 @@
      "nex": {
       "plain": "b7f81b63c2c4597283186811c4b113ef",
       "sprites": "d4a5917b599dee26ae5d9115a4ca1c48"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "99d8cf044b5daa91704de16917d0773b": {
+   "game": "Dustin (48K)",
+   "doc": "dustin.md",
+   "nex": {
+    "plain": "1f89031b5edd36d337a4c2e5befef001",
+    "sprites": "73f3359fff55d5ffc06e02f931099d77",
+    "nooutline": "a352ae2c0016b821c0ac24eccccd7f7e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "dustin",
+     "game": "Dustin (48K)",
+     "doc": "dustin.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1f89031b5edd36d337a4c2e5befef001",
+      "sprites": "73f3359fff55d5ffc06e02f931099d77",
+      "nooutline": "a352ae2c0016b821c0ac24eccccd7f7e"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -5041,6 +5125,34 @@
     }
    ]
   },
+  "d67e371de0b2d25aeb775fcc6ab54ed1": {
+   "game": "Mad Mix Game (128K)",
+   "doc": "mad_mix_game.md",
+   "nex": {
+    "plain": "84d156666f2dc98d6de3fc9e7f73f23c",
+    "sprites": "383243b1f20f9d5c69705180c6b83125",
+    "sprites_nooutline": "67a8f4d79a3bfd32c40677a290d4bb8d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "mad_mix_game",
+     "game": "Mad Mix Game (128K)",
+     "doc": "mad_mix_game.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "84d156666f2dc98d6de3fc9e7f73f23c",
+      "sprites": "383243b1f20f9d5c69705180c6b83125",
+      "sprites_nooutline": "67a8f4d79a3bfd32c40677a290d4bb8d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "53078ac60141cd808b609600b85f4094": {
    "game": "Magicland Dizzy",
    "doc": "magicland_dizzy.md",
@@ -5116,6 +5228,32 @@
      },
      "grade": "machine-played",
      "mark": "bronze"
+    }
+   ]
+  },
+  "758b6aee4ac65d214fa44939c506e8b1": {
+   "game": "Battlecar Marauder (128K)",
+   "doc": "marauder.md",
+   "nex": {
+    "plain": "e70743399fd007ef02c47d44e66541ca",
+    "sprites": "500db8c7461a33aeafa184af0cf7e686"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "marauder",
+     "game": "Battlecar Marauder (128K)",
+     "doc": "marauder.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e70743399fd007ef02c47d44e66541ca",
+      "sprites": "500db8c7461a33aeafa184af0cf7e686"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
@@ -5403,6 +5541,34 @@
      "nex": {
       "plain": "7abaa4ed0ce7e9404cb6a8107e32141f",
       "sprites": "0c3209d80bf309ff264a535629c4fdc5"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "f9edeeac6bbe7f3f3120aafe1c4287ed": {
+   "game": "Mercenary: Escape from Targ (48K)",
+   "doc": "mercenary.md",
+   "nex": {
+    "plain": "9b4c691f5c84a6394d4900795509d395",
+    "sprites": "3b9567f43a03c2337dc6c68e5a4d8734",
+    "speed": "197c90a5deffc6315fec1d42e739ffa0"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "mercenary",
+     "game": "Mercenary: Escape from Targ (48K)",
+     "doc": "mercenary.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9b4c691f5c84a6394d4900795509d395",
+      "sprites": "3b9567f43a03c2337dc6c68e5a4d8734",
+      "speed": "197c90a5deffc6315fec1d42e739ffa0"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -6563,6 +6729,36 @@
       "enhanced": "04dcb98c887222a4aa3e6a334267f22f"
      },
      "grade": "machine-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "8cbc78f0b8c92f7916f0c6287f295e52": {
+   "game": "Quadrax (48K)",
+   "doc": "quadrax.md",
+   "nex": {
+    "plain": "9739e9cfd3718c323f545d0991039696",
+    "sprites": "51bfc910559de0c97b274a0af494bbdc",
+    "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+    "joystick": "4fbc1684112a5e76d140e10a8786f214"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "quadrax",
+     "game": "Quadrax (48K)",
+     "doc": "quadrax.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9739e9cfd3718c323f545d0991039696",
+      "sprites": "51bfc910559de0c97b274a0af494bbdc",
+      "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+      "joystick": "4fbc1684112a5e76d140e10a8786f214"
+     },
+     "grade": "human-played",
      "mark": "beta"
     }
    ]
@@ -8145,6 +8341,34 @@
    ],
    "edition_of": "tranz_am"
   },
+  "26132646c91db7ac60a3c9d7003498da": {
+   "game": "Trashman (48K)",
+   "doc": "trashman.md",
+   "nex": {
+    "plain": "ef55896801aa9421615d58d410b4e9b4",
+    "sprites": "d0e8756e3bbdb8993a482dc2e68218e5",
+    "nooutline": "f67746e512f810585bbbb0fd1711a501"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "trashman",
+     "game": "Trashman (48K)",
+     "doc": "trashman.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ef55896801aa9421615d58d410b4e9b4",
+      "sprites": "d0e8756e3bbdb8993a482dc2e68218e5",
+      "nooutline": "f67746e512f810585bbbb0fd1711a501"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "7578947fcc8dbc4ba822e2c565499d54": {
    "game": "Treasure Island Dizzy (in game)",
    "doc": "treasure_island_dizzy.md",
@@ -8366,6 +8590,32 @@
     }
    ],
    "edition_of": "treasure_island_title"
+  },
+  "fbe33905aaea8b836f463dd456dac8dd": {
+   "game": "Turmoil (48K)",
+   "doc": "turmoil.md",
+   "nex": {
+    "plain": "caf85ddb25a5d16d8ffbf78f5c265ad4",
+    "sprites": "efc2acfbd43ae886abf4101ae2cf194c"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "turmoil",
+     "game": "Turmoil (48K)",
+     "doc": "turmoil.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "caf85ddb25a5d16d8ffbf78f5c265ad4",
+      "sprites": "efc2acfbd43ae886abf4101ae2cf194c"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
   },
   "9f2db0ec44da647aa1d7469f1f25ed67": {
    "game": "Underwurlde",

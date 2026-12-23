@@ -1,0 +1,192 @@
+{
+ "name": "mad_mix_game",
+ "game": "Mad Mix Game (128K)",
+ "doc": "mad_mix_game.md",
+ "engine": "mad_mix_game",
+ "reference": "mad_mix_game",
+ "inputs": {
+  "snapshot": {
+   "name": "mad_mix_game.z80",
+   "md5": "d67e371de0b2d25aeb775fcc6ab54ed1",
+   "path": "mad_mix_game/mad_mix_game.z80",
+   "note": "the recording's own start state, at the title menu (a 48K game on a 128K machine: it never pages)"
+  },
+  "recordings": [
+   {
+    "name": "mad_mix_game.rzx",
+    "md5": "e14f07b0d0575782796787484d7766fd",
+    "path": "mad_mix_game/mad_mix_game.rzx",
+    "role": "verify: a person's game over many levels (133,018 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "mad_mix_game"
+ ],
+ "own_modules": [
+  "mad_mix_game"
+ ],
+ "data": [
+  "asm/mad_mix_game_hooks.asm",
+  "docs/profiles/mad_mix_game.json",
+  "docs/sites/mad_mix_game.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "mad_mix_game.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: at every figure queued, every update and every wipe of the replay the original and the build from one state: registers with R, memory, the update's time, the view against the game's own buffer, every pixel of screen and sprites against what the original has just drawn, each figure in its type's colour; the screen at every frame between updates; every picture both ways through the game's own queue; 14 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "mad_mix_game.nex",
+   "md5": "84d156666f2dc98d6de3fc9e7f73f23c"
+  },
+  "sprites": {
+   "file": "mad_mix_game_sprites.nex",
+   "md5": "383243b1f20f9d5c69705180c6b83125"
+  },
+  "sprites_nooutline": {
+   "file": "mad_mix_game_nooutline.nex",
+   "md5": "67a8f4d79a3bfd32c40677a290d4bb8d"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Mad Mix Game (128K)",
+  "engine_col": "mad_mix_game (mad_mix_game.md)",
+  "build": "mad_mix_game_sprites.nex (every figure of the view as sprites in fixed colours with a 1-pixel outline over the unchanged maze)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then B3."
+ },
+ "checks": [
+  "asm2profile:mad_mix_game"
+ ],
+ "techniques": [
+  {
+   "application": "mad_mix_game.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "every queued figure noted at 0x92DD, all shown in one burst just after the view copy (0x9547), before the beam reaches the view",
+   "phases": []
+  },
+  {
+   "application": "mad_mix_game.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "e_show and the plotter at 28 MHz, the caller's speed back in e_after",
+   "phases": []
+  },
+  {
+   "application": "mad_mix_game.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R as the original's after every hook (0x83C0 reads it for the ghosts' choices)",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/mad_mix_game.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every update of the recording",
+   "result": "an update with its hooks lasts the original's time to about 50 T on average (emulator, 45 updates while both runs hold the same game)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/mad_mix_game.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every screen store and read over the recording",
+   "result": "the view is copied in full every update; nothing but the plotter reads its pixels back"
+  },
+  "decision": "sprites from the game's own figure queue, its plotter kept running without effect",
+  "next_experiment": "hardware: figures and maze move together with no tear, nothing left on the menu or between levels"
+ },
+ "built_from": {
+  "sources": "9325aafff88c04a1",
+  "outputs": {
+   "sprites": "383243b1f20f9d5c69705180c6b83125",
+   "sprites_nooutline": "67a8f4d79a3bfd32c40677a290d4bb8d"
+  }
+ },
+ "results": [
+  {
+   "application": "mad_mix_game.figures",
+   "check": "every pixel of the build's screen and sprites against the original's screen at every update; memory, registers with R, time",
+   "scope": "the recording",
+   "evidence": "games/mad_mix_game.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "383243b1"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "383243b1f20f9d5c69705180c6b83125",
+   "date": "2026-12-23",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 550, (11, 29): look there)",
+    "sprite-colours-fixed": "look item f: the notes say the game sets the colours of first ghost, second ghost, third ghost, fourth ghost: 1 figure(s) change colour (one figure in two colours at different times: #00FFFF at frame 1042 (88, 13), #FF0000 at frame 1248 (192, 13))",
+    "player-colour": "4 of 7 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (7 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 550, (11, 29): look there)",
+    "f": "the notes say the game sets the colours of first ghost, second ghost, third ghost, fourth ghost: 1 figure(s) change colour (one figure in two colours at differe",
+    "h": "no figure of the original could be told from its scenery at any moment (7 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 0.9858,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "383243b1f20f9d5c69705180c6b83125",
+    "note": "not recorded",
+    "builds": {
+     "sprites_nooutline": "67a8f4d79a3bfd32c40677a290d4bb8d"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
