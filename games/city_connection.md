@@ -123,6 +123,10 @@ Stage: B2. One hook at the copy; build, engine and verifier are there. Start wit
 - Pace keys: P, SPACE, O
 - Pace pass: 0x814D
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look moment 1: London, the car in a jump: the same picture in both, dark white with its windows and wheels in black and a thin black edge; two red cans without the square round them. One can stands on another road than in the original: the game drops them by R, which a line of time changes
+- Look moment 2: the car is lost: red van and white cat stand where the original has them black, the van in the next of its two pictures; the small white stones of the car are at other places (chosen by R), each whole, none left behind
+- Look moment 3: PLAYER NO.1 READY: the car waits on the road above the text, at the same place, text and street untouched
+- Look moment 4: the car jumps over a red van; the cat under the bridge a few pixels further on; streets, roads and panel the same in both
 
 ## Results
 - Whole recording (by hand, not B3's stamp): 18,798 frames, 2,750 copies, 9,667 figures: registers with R, all memory, screen, sprites (1,655,687 pixels against the plotter's own calls) and the original's picture (968,217 pixels of ink): nothing differs.
