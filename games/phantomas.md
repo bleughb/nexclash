@@ -67,6 +67,7 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - Attribute squares: none on the display: the objects' boxes go to the shadow, so a cloud or a tower keeps its colours when a bird crosses it.
 - Items: the wall switches (pixels by 0xCE12, one cell of colour by 0xCE73 / 0xCE9F) stay on the ULA: black paper, one ink cell that holds only the switch, so no square shows.
 - See-through effect: yes: the figures are XORed over the scenery (0xD0FD XOR (HL)), scenery shows inverted inside them; the default build is solid, the original's look is the NXC option `Original see-through`, off
+- NXC options: `No figure outlines`, `Original see-through`; one byte each in the hooks' page (which of the four sets of pictures is sent), so they go together. All four sets lie in every build, with the default's sprite places: an option never changes a place or a time.
 - Figure outline: shape: no mask exists (XOR); 1 pixel, up / down / left / right only, black; the menu line `No figure outlines` gives the build without it
 - Holes: a non-ink pixel enclosed by ink is black body; one joined to the outside is transparent (between the legs, rotor and frame of the helicopter, the rocket's struts).
 - Colours of the 2 x 2 to 3 x 3 cell graphics are one ink each; body gaps black.
@@ -91,6 +92,8 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - Event menu: figures none.
 - Event room change: figures go at 0xD274.
 - Event lost life: no lives; the life bar shrinks, figures stay.
+- Ways a figure ends: (1) drawn over by its next picture, every pass; (2) the window emptied by thirds (0xD279, 0xD281, 0xD289): room change, game over, abort, scene change; (3) the game's sweep of the objects (0xCD6C) before a room, the helicopter and the rocket: at once; (4) the player alone taken off for a scene: into the helicopter (0xBB40, 0xBC0C), the rolling ground (0xBCB9), the rocket (0x6E6A), from the moon (0x6EEC): he goes at his erase or, where the scene is not in the hooks' list, at the next erase of another figure (h_alone); (5) no draw follows in the pass: at 0xAECB.
+- Drawn over a figure: no text and no curtain, over the whole recording (the screen without its figures, looked at after every draw: under a figure only the thing he takes and the switch he presses change). The end text after the last scene is not reached.
 - Event game over: figures stay while the window flashes (0xB046-0xB06D), then go at 0xD274 (0xD245).
 - Event second game: from the menu.
 - Event pause: ENTER during play (0xB02D): the game stands until another key; figures stay, nothing is drawn.
@@ -112,6 +115,8 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 ## Build (B1)
 - Verify: the recording plays on the original; at every hook the original and the build run from the same state and must end the same: registers with R, all memory (dead stack apart), and in the shadow the colours the original has on its screen in the window. The sprites on show must be the original's switched figures: place, colour, pattern bytes, the player in front. Never a sprite changed while the beam is on it. Each picture is also proved on the original's screen: its draw changes exactly these pixels, once for every shift met.
 - The same comparison ran over a free play of the original with random keys through all 64 rooms, no recording needed: no difference.
+- Erased figures, at every frame of the recording, drawn in or not: none stays longer than 2 frames (the original's own gap to the next draw). The first form left the player standing for 101 frames in front of the rising helicopter: found by this count, not by the comparison at the hooks.
+- Keys beside the original in an emulator: the pause taken and left with taps of 1, 2 and 3 frames at 24 moments each (paused again at once: 0, 2 and 24 times; original 0, 1 and 24); walk and both jumps with taps of 2, 5, 12 and 25 frames right after a room change: 5 frames and more always taken in both, 2 frames missed now and then by either.
 - Seen in an emulator, paused, beside the original: all rooms, a room change frame by frame (the old figures go with their third of the window, in the same frame or one later), the helicopter's and the rocket's whole journeys (every picture at the same frame), the arrows, the hand and its line, the colour room, game over. The original's figures are missing or cut in many frames, because it takes each one off and draws it again; the build's never are.
 - Time: the first 12 draws run at the game's own speed and are timed by the video line; the table's times, taken without contention, are scaled by that measure (128 = the same: 128 in a simulator without contention, 132 in one emulator). So the pace follows the machine it runs on.
 
@@ -122,7 +127,7 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - Divergence check, each edition against its own original: no hook side effect; everything timing but one difference of R, met only when ENTER is still held as play begins (an interrupt taken inside a hook reads the keyboard at another point): not proved harmless by the tool. With the key released before play the check passes.
 - Pace of the English build against the English original: 0.997 in the simulator, 1.000 in the emulator (busy third 1.006, quiet third 0.998).
 - The look check's item g (squares left behind) is the original's doing: in the cells it names the build holds the room's own colour, 0x07; the original still holds what its figures painted (0x43, 0x44, 0x46).
-- The recording is of the Spanish edition, the file to process is the English one: a check that sets the English build against the recording's start snapshot reports faults that are the editions' differences.
+- Editions: the file to process is the English one (Digital Computers), the recording is of the Spanish one (Dinamic, 1986). 1,286 bytes of RAM differ and nothing moves: every hooked place and every expected byte of the sites table is the same in both. Different: the texts 0xB788-0xB805 (after the crash), 0xBF74 (one line), 0xC386-0xC3B1 (title), 0xD487-0xD4D1 (menu), 0xD5E6-0xD639 (key names), the letters 0xC111-0xC12F and 0xC1D8-0xC1DF, the word at the life bar 0xFC3B, one byte 0xC756 and one 0xD516, and system variables and stack below 0x60A0. So the Spanish play is evidence for the English file; a comparison run needs each edition's own original.
 
 ## Lessons
 - [none: nothing was tried and failed beyond the counted steps; A0 is survey and reading only] failed: none
@@ -141,6 +146,8 @@ Moving figures yes (player and up to 5 moving objects, XOR, 16x16). GATE: CHECK 
 - [local: a scale measured by the build itself] worked: 12 draws at the start timed at the game's speed give one factor for the machine's contention; one build has a pace of 1.00 with and without it
 
 - [local: this game's title plays its tune in stretches and reads the keys between them] failed: start keys held for 6 frames were taken by one build and missed by another, which looked like a broken build; the original's code misses them too, only at other frames. Held once for 20 frames they pass title and menu; a second press would be the pause
+
+- [local: the model shared the hooks' idea of an erased figure that waits for its draw] failed: hooks and model agreed that the player waits, so the comparison at every hook was clean while his sprite stood 101 frames in the air. Count at every frame how long a figure stays that the original has taken off; and prefer a rule (another figure is taken off: his draw is not coming) to a list of the scenes
 
 ## Friction
 - reuse: [none: only the toolkit commands were used]
