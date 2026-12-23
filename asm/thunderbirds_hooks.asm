@@ -12,8 +12,9 @@
 ; set, so a pattern is never written while it shows. Menu passes and the other copier callers hide every sprite.
 ;
 ; Memory: code, tables and state in page CODE_PAGE, mapped at 0x2000 only while a hook body runs (the game never reads
-; or runs the ROM; its interrupt handler touches neither the slot nor the ROM). The veneers are in the ROM the game
-; sees and in the code page, the same bytes.
+; or runs the ROM). Its interrupt handler writes port 0x7FFD (the music lies in bank 6), and on the Next that write puts
+; the ROM back into slots 0 and 1: v_int runs the handler and gives slot 1 back the page the interrupt found there.
+; The veneers are in the ROM the game sees and in the code page, the same bytes.
         DEVICE ZXSPECTRUMNEXT
 CODE_PAGE EQU 24                ; not-address: a Next page number
 PASS_K  EQU 104                 ; the pass's original time for each unit of its 28 MHz time, x 16 (6.5: the core's real factor)
@@ -565,7 +566,7 @@ a_tab:  ds 5 * 24              ; the set's attributes
 log:    ds LOG_N * 4
 LOG_END EQU log + LOG_N * 4
         ASSERT LOW LOG_END == 0
-        ORG 0x3900
+        ORG 0x3980
 planes: ds 6 * PLANE_LEN
 planes_end:
         ASSERT planes_end <= 0x3D00
@@ -618,6 +619,27 @@ v_copy: nextreg 0x51,CODE_PAGE
         nextreg 0x51,255
         ld hl,SITE_BUFFER_BASE
         jp SITE_COPIER_ENTRY + 3
+; the interrupt: the vector's JP comes here instead of to the game's handler (which keeps every register and ends in
+; EI / RET). Slot 1 and the selected register number are read before it and put back after it. Every register kept.
+v_int:  push af
+        push bc
+        ld bc,0x243B            ; not-address: the register select port
+        in a,(c)
+        push af                 ; the number a hook may have selected
+        ld a,0x51
+        out (c),a
+        inc b
+        in a,(c)
+        push af                 ; the page in slot 1
+        call SITE_LOCAL_ISR_HANDLER
+        pop af
+        nextreg 0x51,a
+        pop af
+        ld bc,0x243B            ; not-address: the register select port
+        out (c),a
+        pop bc
+        pop af
+        ret
 regblock:
         ds 20
 ven_end:

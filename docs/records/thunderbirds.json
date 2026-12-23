@@ -52,7 +52,7 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "auto: the replay with registers, all RAM, MMU, ports and the attribute-burst rule at every hook run and sampled store, the screen against the buffer after every copy, no colour cell written during a pass, and the sprite layer against the pixels the original's own stores drew (colour per figure type); the pace over timed passes against the 2% limit; unit cases (every store and copy hook at four clocks, menu hides, the window at four speeds, synthetic passes including the right edge, object colour, overlaps and 24 sprites, a full log) and 11 negative controls"
+  "note": "auto: the replay with registers, all RAM, MMU, ports and the attribute-burst rule at every hook run and sampled store, the screen against the buffer after every copy, no colour cell written during a pass, and the sprite layer against the pixels the original's own stores drew (colour per figure type); the pace over timed passes against the 2% limit; unit cases (every store and copy hook at four clocks, menu hides, the window at four speeds, synthetic passes including the right edge, object colour, overlaps and 24 sprites, a full log, an interrupt inside a hook and in the game's code) and 12 negative controls"
  },
  "outputs": {
   "plain": {
@@ -61,7 +61,7 @@
   },
   "sprites": {
    "file": "thunderbirds_sprites.nex",
-   "md5": "e20dcd9755589548125bbce665a16e00"
+   "md5": "704c232e9bcd09c801718f4f08c9501e"
   }
  },
  "repro": [],
@@ -124,8 +124,8 @@
   {
    "image": 1,
    "from": "0x386E",
-   "to": "0x38F2",
-   "why": "a sound routine (0xD880: XOR (HL), AND C, OUT (0xFE),A in an INC HL loop, read at 0xD895, frame 28361 of the recording) plays the ROM's bytes as a noise waveform, reading the 128K ROM 1 keypad code from 0x386E on. The build's alt ROM image holds the real ROM 1 bytes everywhere in that span except the 133 bytes of its hook veneers; those bytes only change the noise waveform, no value is stored or tested"
+   "to": "0x3912",
+   "why": "a sound routine (0xD880: XOR (HL), AND C, OUT (0xFE),A in an INC HL loop, read at 0xD895, frame 28361 of the recording) plays the ROM's bytes as a noise waveform, reading the 128K ROM 1 keypad code from 0x386E on. The build's alt ROM image holds the real ROM 1 bytes everywhere in that span except the 165 bytes of its hook veneers; those bytes only change the noise waveform, no value is stored or tested"
   }
  ],
  "verified": {

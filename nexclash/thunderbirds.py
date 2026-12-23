@@ -31,7 +31,9 @@ SITES = {
     'local.plot.store_right': ('v_s42', 3),
     'local.plot.store_noshift': ('v_s62', 3),
     'copier.entry': ('v_copy', 3),
+    'local.isr.vector': ('v_int', 3),
 }
+ISR_VECTOR, ISR_HANDLER = S('local.isr.vector'), S('local.isr.handler')
 PASS_ENTRY, PASS_EXIT = S('local.pass.entry'), S('local.pass.exit')
 STORE_L, STORE_R, STORE_N = S('plotter.write'), S('local.plot.store_right'), S('local.plot.store_noshift')
 COPIER = S('copier.entry')
@@ -792,7 +794,9 @@ def unit_tests(patch, states, neg=True):
     4. synthetic passes (no ink, the right edge, an object, a later figure clearing ink, two overlaps, all 24 sprites):
        the sprite layer is exactly the pixels the log implies, in the figure's colour, every figure pixel on the
        screen is under an opaque sprite pixel, no colour cell is written, and the old set is hidden;
-    5. a full log: the store is dropped and counted, registers and RAM the original's.
+    5. a full log: the store is dropped and counted, registers and RAM the original's;
+    6. an interrupt inside a hook and in the game's code: the game's handler keeps what it uses, and after it (it leaves the ROM in slot 1,
+       as the machine does at its writes to port 0x7FFD) the page and the selected register number are back.
     -> Counter, failures end in '!'"""
     c = Counter()
     _PATCH[0] = patch
@@ -885,7 +889,54 @@ def unit_tests(patch, states, neg=True):
         if st.code[_sym(patch, 'v_ovf')] != 1 or st.code[_sym(patch, 'v_logp') + 1] != patch.syms['LOG_END'] >> 8:
             c['full log: the store was not dropped and counted!'] += 1
         c['full log: cases'] += 1
+    # 6. the interrupt
+    if opens:
+        for page in (CODE_PAGE, 255):
+            for chosen in (0x43, 7):
+                c['an interrupt: cases'] += 1
+                for w in _interrupt_case(patch, opens[0], page, chosen):
+                    c['an interrupt with page %d in slot 1: %s!' % (page, w)] += 1
     return c
+
+
+def _interrupt_case(patch, x, page, chosen):
+    """The vector's JP run from the captured state x with `page` in slot 1 and register `chosen` selected; the game's handler replaced by what it does
+    to the paging. -> what is wrong."""
+    st = _state(patch, x, 0)
+    regs, mem = list(x[1]), _patched(x[2], patch)
+    back = 0x2100 if page == CODE_PAGE else regs[24]            # not-address: a place in the hook page
+    sp = regs[12] - 2
+    mem[sp], mem[sp + 1] = back & 255, back >> 8
+    regs[12], regs[24], regs[26] = sp, ISR_VECTOR, 0
+    v = View(mem, patch, st)
+    s = simpool.machine(_rw(), v, list(regs), 'tb-int')
+    m = v.model = Model(s, st, 0)
+    m.nr[0x51], m.sel = page, chosen
+    R, bad, met = s.registers, [], 0
+    for _ in range(200):
+        if R[24] == back and met:
+            break
+        if R[24] == ISR_HANDLER:
+            met += 1
+            if bytes(v[(ISR_HANDLER + i) & 65535] for i in range(4)) != b'\xE5\xC5\xF5\xD5':
+                bad.append('the handler does not keep HL, BC, AF and DE')
+            if [i for i in CMP if i not in (0, 1, 2, 3, 12, 24) and R[i] != regs[i]]:      # AF and BC: kept by it, never read
+                bad.append('the handler gets other registers')
+            m.nr[0x50] = m.nr[0x51] = 255
+            R[24], R[12], R[26] = v[R[12]] | v[R[12] + 1] << 8, R[12] + 2, 1
+            continue
+        s.opcodes[v[R[24]]]()
+    if met != 1 or R[24] != back:
+        return bad + ['the handler run %d times, not back' % met]
+    if [i for i in CMP if i not in (12, 24, 26) and R[i] != regs[i]] or R[12] != sp + 2 or not R[26]:
+        bad.append('registers differ after it')
+    if m.nr[0x51] != page or m.nr[0x50] != 255:
+        bad.append('the page is not back')
+    if m.sel != chosen:
+        bad.append('the selected register number is not back')
+    if v.romw or m.io:
+        bad.append('stray writes')
+    return bad
 
 
 # the broken builds: each a byte pattern in the code page (found, never guessed) and its replacement
@@ -908,7 +959,8 @@ SYMBOL_NEGATIVES = (               # (name, symbol, new first bytes): the librar
     ('the publish time scaled by K', 'hlib_nest_close', b'\xC9'),
     ('a menu pass leaves its sprites', 'hide_all', b'\xC9'),
 )
-NEGATIVE_NAMES = [n for n, _ in NEGATIVES] + [n for n, _, _ in SYMBOL_NEGATIVES] + ['a store site left unhooked']
+NO_PAGE_BACK = 'the interrupt leaves the ROM in slot 1'
+NEGATIVE_NAMES = [n for n, _ in NEGATIVES] + [n for n, _, _ in SYMBOL_NEGATIVES] + ['a store site left unhooked', NO_PAGE_BACK]
 
 
 def negative_patches(patch):
@@ -934,6 +986,11 @@ def negative_patches(patch):
     p = copy.deepcopy(patch)
     p.sites = [x for x in p.sites if x[0] != STORE_R]
     out['a store site left unhooked'] = p
+    p = copy.deepcopy(patch)
+    for image in (p.ram, p.page):                               # NEXTREG $51,A in the interrupt's veneer, in the code page and in the ROM
+        at = bytes(image).index(b'\xED\x92\x51', p.syms['v_int'] - 0x2000)
+        image[at:at + 3] = bytes(3)
+    out[NO_PAGE_BACK] = p
     for p in out.values():
         p.extra_banks = dict(p.extra_banks)
         p.extra_banks[CODE_PAGE // 2] = bytes(p.ram) + bytes(p.page)

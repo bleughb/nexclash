@@ -152,6 +152,21 @@
    "bytes": "060611915cdd210db1c5cdc9b07db42818",
    "mask": "ffffffffffffffffffffffffffffffffff",
    "note": "the figure pass's restore routine (the saved background back into the buffer): the hook replays the pass's CALL to it after publishing"
+  },
+  {
+   "name": "local.isr.vector",
+   "addr": "0xFDFD",
+   "bytes": "c30393",
+   "mask": "ffffff",
+   "note": "the IM 2 vector's JP to the handler. Patched: JP to the veneer that gives slot 1 back its page after the handler",
+   "bank": 0
+  },
+  {
+   "name": "local.isr.handler",
+   "addr": "0x9303",
+   "bytes": "e5c5f5d53adc92b7281201fd7f",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "the interrupt handler: bank 6 in (port 0x7FFD), the music, bank 0 back, EI / RET. Every register kept (read only, not patched)"
   }
  ]
 }
