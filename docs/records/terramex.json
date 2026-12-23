@@ -64,19 +64,19 @@
   },
   "sprites": {
    "file": "terramex_sprites.nex",
-   "md5": "2c05de3d52f46579f4508cd1940c98f0"
+   "md5": "cf48d84d1dd6056c5bacd79ca8f9df54"
   },
   "nooutline": {
    "file": "terramex_nooutline.nex",
-   "md5": "1b100b210a64cbbd464e69e7dda81eee"
+   "md5": "828a8604268ea2c69c320d36283b72aa"
   },
   "clean": {
    "file": "terramex_clean.nex",
-   "md5": "ffc6dec86f6c8fd0f47cf8bdae493a6a"
+   "md5": "78777205aee7f81e956311396844a61d"
   },
   "clean_nooutline": {
    "file": "terramex_clean_nooutline.nex",
-   "md5": "65d3adfc68b92cbdd52a66afaaac0ab2"
+   "md5": "38b69f902e5f54654a32f6d5e30c5050"
   }
  },
  "repro": [],
@@ -85,7 +85,7 @@
   "engine_col": "terramex (terramex.md)",
   "build": "terramex_sprites.nex (the figures and items as sprites in one fixed colour each, 1-pixel outline)",
   "software": "Verified against the recording",
-  "hardware": "Beta 1 failed the owner's look (2026-12-22: changing colours); beta 2 not tested.",
+  "hardware": "Beta 1 failed the owner's look (2026-12-22: changing colours); beta 2 and 3 not tested on a board.",
   "next": "A hardware round."
  },
  "checks": [
@@ -132,14 +132,16 @@
    "scope": "the recording",
    "evidence": "games/terramex.md#b1-build-hooks-and-a-booting-build",
    "status": "pass",
-   "build": "2c05de3d"
+   "build": "cf48d84d"
   }
  ],
  "built_from": {
-  "sources": "6dc1edb29de26c3e",
+  "sources": "cfc5ea34d1c81685",
   "outputs": {
-   "sprites": "2c05de3d52f46579f4508cd1940c98f0",
-   "nooutline": "1b100b210a64cbbd464e69e7dda81eee"
+   "sprites": "cf48d84d1dd6056c5bacd79ca8f9df54",
+   "nooutline": "828a8604268ea2c69c320d36283b72aa",
+   "clean": "78777205aee7f81e956311396844a61d",
+   "clean_nooutline": "38b69f902e5f54654a32f6d5e30c5050"
   }
  },
  "mark": {

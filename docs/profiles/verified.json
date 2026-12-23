@@ -8002,10 +8002,10 @@
    "doc": "terramex.md",
    "nex": {
     "plain": "5fba98100e65329a9a26a2a9abf3b231",
-    "sprites": "2c05de3d52f46579f4508cd1940c98f0",
-    "nooutline": "1b100b210a64cbbd464e69e7dda81eee",
-    "clean": "ffc6dec86f6c8fd0f47cf8bdae493a6a",
-    "clean_nooutline": "65d3adfc68b92cbdd52a66afaaac0ab2"
+    "sprites": "cf48d84d1dd6056c5bacd79ca8f9df54",
+    "nooutline": "828a8604268ea2c69c320d36283b72aa",
+    "clean": "78777205aee7f81e956311396844a61d",
+    "clean_nooutline": "38b69f902e5f54654a32f6d5e30c5050"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -8019,10 +8019,10 @@
      "proof": "differential",
      "nex": {
       "plain": "5fba98100e65329a9a26a2a9abf3b231",
-      "sprites": "2c05de3d52f46579f4508cd1940c98f0",
-      "nooutline": "1b100b210a64cbbd464e69e7dda81eee",
-      "clean": "ffc6dec86f6c8fd0f47cf8bdae493a6a",
-      "clean_nooutline": "65d3adfc68b92cbdd52a66afaaac0ab2"
+      "sprites": "cf48d84d1dd6056c5bacd79ca8f9df54",
+      "nooutline": "828a8604268ea2c69c320d36283b72aa",
+      "clean": "78777205aee7f81e956311396844a61d",
+      "clean_nooutline": "38b69f902e5f54654a32f6d5e30c5050"
      },
      "grade": "human-played",
      "mark": "beta"

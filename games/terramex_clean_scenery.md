@@ -1,7 +1,6 @@
 # Terramex: the option "Clean scenery" (split from terramex.md, size budget)
 
-State 2026-12-23: built and proved in the simulator, seen in OverSpec; not tested on a board. Off on every menu. The default
-build is unchanged (2c05de3d).
+State 2026-12-23: built and proved in the simulator, seen in OverSpec; not tested on a board. Off on every menu.
 
 ## Next session
 Start with: the owner's hardware test (checklist below). Then the same option for the next game: nexclash/cleanscenery.py.
@@ -24,10 +23,10 @@ room; the ULA keeps every byte the game draws, so no shape, text or panel can di
 | 0x9911 JP 0xB93F, after the room build 0x99A4 | e_room | the last room's pixels off, this room's on, Layer 2 on |
 | 0x9A4D, 0x9A52: a tile changes in play (7 calls) | e_tile1, e_tile2 | that cell's entry off, or on again if its own tile is back |
 | 0x916A: the 512 colour cells XOR 0x3F (0xB1E8, 0xB1EE) | e_inv | Layer 2's second palette (colours inverted), and back |
-| 0x9880 room set-up, 0x906D leaving play (as the default) | e_hider, e_hidel | Layer 2 off as well |
+| 0x99A4, 0x99EB room drawer, 0x93AF menu's clear (as the default) | e_draw, e_cell, e_clear | Layer 2's clip window goes with the sprites'; off at the end |
 An entry shows only while the map 0xF800 holds, in its cell, the tile it was made for. A changed tile keeps the old cell's
-colour in the original too; it is shown as the game has it. While a room is being drawn (about 5 frames, as the original) it
-is seen in the game's own squares; the clean colours come with the finished room.
+colour in the original too; it is shown as the game has it. The last room keeps its clean colours until it is drawn over, row
+by row; the new room is seen in the game's own squares while it is drawn (about 5 frames), clean when it is finished.
 
 ## Results (2026-12-23; clean ffc6dec8, with No figure outlines 65d3adfc)
 - Whole recording, 51,148 frames, in the simulator: 17,787 passes, 86 room set-ups in 57 rooms, 43,551 tile changes, one leave

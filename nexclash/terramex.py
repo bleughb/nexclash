@@ -7,7 +7,8 @@ with 0x9DF8, then copies the dirty boxes to the screen. The build turns the five
 and the screen keep the scenery; flags and registers as the original) and, after the copier, makes four 16 x 16 4-bit
 sprites of every figure slot and item slot: the figure's body in its type's one fixed colour (the explorer dark white),
 a 1-pixel outline (up / down / left / right neighbours only) in one fixed colour, the rest transparent, in the game's draw
-order; no colour is ever read from the screen and no attribute cell is written. Room set-up and leaving play turn the sprites off. The
+order; no colour is ever read from the screen and no attribute cell is written. At a room change and when play is left the
+sprites stand until the game draws over their rows (hooks in the room drawer and in the menu's clear). The
 interrupt routine writes 7FFD (music), which puts the ROM back in slots 0 and 1, so the hooks keep their state page at
 slot 5 (never touched by the interrupt routine) and leave interrupts as the game has them. The engine brings its own
 verify and boot check (the generic ones are 48K only).
@@ -29,8 +30,9 @@ STORE_B = S('local.plotter.write_aligned')
 STORE_I = S('local.item.write')
 STORES = (STORE_A + 3, STORE_A + 8, STORE_B + 3, STORE_I + 3, STORE_I + 8)
 COMMIT, ROOM, LEAVE = S('copier.exit'), S('local.room.setup'), S('local.play.leave')
-LEAVE_CALLEE = S('local.leave.callee')
-HIDES = {ROOM: 'room', LEAVE: 'leave'}
+RDRAW, CELL, CELL_LOOP = S('local.room.draw'), S('local.room.cell'), S('local.room.cell_loop')     # the room drawer
+CLEAR, CLEARED = S('local.menu.clear'), S('local.menu.cleared')     # the menu clears the screen after play
+HIDES = {ROOM: 'room', LEAVE: 'leave'}  # the verify events that end with every sprite off
 FIGS = S('figure.table')
 GFX, IGFX = S('gfx.table'), S('local.item.graphics')
 ITEMS = (S('local.item.slot0'), S('local.item.slot1'), S('local.item.slot2'))
@@ -50,9 +52,9 @@ V_OLD, V_BAD, V_FORCE = 5, 7, 0x0F      # not-address: state page offsets (asm)
 NENT = 32                               # not-address: cache entries (asm NENT)
 BANK_N = hwaddr.BANK_SIZE
 MAX_CLEARANCE = 64                      # not-address: stack bytes below SP a hook may leave different
-SITES_HOOK = {COMMIT: 3, ROOM: 3, LEAVE: 3}     # not-address: bytes of game code each hook's JP covers
+SITES_HOOK = {COMMIT: 3, RDRAW: 3, CELL: 3, CLEAR: 3}     # not-address: bytes of game code each hook's JP covers
 INTERIORS = {a + k: a for a, n in SITES_HOOK.items() for k in range(1, n)}
-PCS = {DRAW} | set(SITES_HOOK) | set(INTERIORS)
+PCS = {DRAW, ROOM, LEAVE} | set(SITES_HOOK) | set(INTERIORS)
 
 # The option "Clean scenery" (nexclash/cleanscenery.py, asm/lib/clean_scenery.asm): a build of its own, assembled from the
 # same source (asm/terramex_clean_hooks.asm). The default build has none of it.
@@ -432,7 +434,7 @@ class Patch:
         j = lambda t: b'\xC3' + t.to_bytes(2, 'little')
         want = [(COMMIT, j(s['e_commit']))]
         if self.hide:
-            want += [(ROOM, j(s['e_hider'])), (LEAVE, j(s['e_hidel']))]
+            want += [(RDRAW, j(s['e_draw'])), (CELL, j(s['e_cell'])), (CLEAR, j(s['e_clear']))]
         if self.clean:
             want += [(a, j(s[e])) for a, e in ((BUILT, 'e_room'), (TILE1, 'e_tile1'), (TILE2, 'e_tile2'), (INVERT, 'e_inv'))
                      if a not in self.clean_skip]
@@ -507,6 +509,10 @@ def alt_of(patch):
     return alt
 
 
+CLIPS = {0x18: 1, 0x19: 2}               # not-address: NextRegs of the Layer 2 and sprite clip windows, their reset bits (0x1C)
+OPEN = (0, 255, 0, CLIP_Y - 1)
+
+
 class Ns:
     """The Next side that lasts from event to event: sprite attributes, pattern RAM, NextReg 7, the state page."""
 
@@ -520,6 +526,7 @@ class Ns:
         self.pace = collections.Counter()
         self.clean = bytearray(patch.extra_banks[CLEAN_BANK][:0x2000]) if CLEAN_BANK in patch.extra_banks else None     # not-address: size
         self.l2 = [bytearray(0x2000) for _ in range(L2_PAGES)]      # not-address: Layer 2 as the set-up leaves it: clear, off
+        self.clip = {k: list(OPEN) for k in CLIPS}                  # the clip windows as the set-up leaves them
 
     def copy(self):
         q = Ns.__new__(Ns)
@@ -527,6 +534,7 @@ class Ns:
         q.pattern, q.nr, q.state = bytearray(self.pattern), dict(self.nr), bytearray(self.state)
         q.pace, q.paint = collections.Counter(), self.paint
         q.clean, q.l2 = self.clean and bytearray(self.clean), [bytearray(p) for p in self.l2]
+        q.clip = {k: list(v) for k, v in self.clip.items()}
         return q
 
 
@@ -536,10 +544,16 @@ class _Nm(hooklib.NextModel):
     def __init__(self, sim, ns, **kw):
         self.ns, self.mapped, self.badmap, self.saved, self.over = ns, False, 0, None, False
         self.slot3, self.saved3 = None, None    # Clean scenery: the Layer 2 page in slot 3, the game's bytes there
+        self.clip_at = dict.fromkeys(CLIPS, 0)
         hooklib.NextModel.__init__(self, sim, **kw)
 
     def nextreg(self, reg, v):
         m = self.sim.memory
+        if reg == 0x1C:                         # not-address: NextReg: the clip indexes
+            self.clip_at.update((k, 0) for k, bit in CLIPS.items() if v & bit)
+        elif reg in CLIPS:
+            self.ns.clip[reg][self.clip_at[reg]] = v
+            self.clip_at[reg] = (self.clip_at[reg] + 1) & 3
         if reg == 0x53 and self.ns.clean is not None:       # not-address: NextReg of slot 3
             if self.slot3 is None:
                 self.saved3 = bytes(m[SLOT3:SLOT3 + 0x2000])
@@ -632,6 +646,7 @@ def _pattern_pixels(pat):
 def sprite_layer(ns):
     """Screen (x, line) -> pixel value of the top visible sprite (higher number on top), inside the clip window."""
     out = {}
+    x1, x2, y1, y2 = ns.clip[0x19]              # not-address: NextReg
     for a in ns.attrs:
         if not a[3] & 0x80:
             continue
@@ -639,9 +654,55 @@ def sprite_layer(ns):
         n = (a[3] & 63) * 2 + (1 if a[4] & 0x40 else 0)
         for i, j, v in _pattern_pixels(bytes(ns.pattern[n * 128:n * 128 + 128])):
             px, py = X - 32 + i, Y - 32 + j
-            if 0 <= px < 256 and 0 <= py < CLIP_Y:
+            if x1 <= px <= x2 and y1 <= py <= y2:
                 out[(px, py)] = v
     return out
+
+
+def scenery_layer(ns):
+    """What Layer 2 shows of the option Clean scenery: {(x, line): colour} inside its clip window; off: nothing."""
+    if ns.clean is None or not ns.nr.get(0x69, 0) & 0x80:       # not-address: NextReg
+        return {}
+    x1, x2, y1, y2 = ns.clip[0x18]              # not-address: NextReg
+    return {(x, y): v for (x, y), v in cleanscenery.layer2(b''.join(bytes(p) for p in ns.l2), CLIP_Y).items()
+            if x1 <= x <= x2 and y1 <= y <= y2}
+
+
+def drawn_to(m, R):
+    """The picture goes: at a moment the machine is at when a new part of it starts to be drawn over (every build and the
+    original pass them) -> the first line that still stands, else None. A room: before its first tile (0), then each row's
+    first tile. Leaving play: before the menu's clear (0), then its first byte of each third (the play area ends at 128)."""
+    pc, hl, de = R[24], R[6] << 8 | R[7], R[4] << 8 | R[5]
+    if pc in (RDRAW, CLEAR):
+        return 0
+    if pc == CELL_LOOP and not hl & 31 and hl < MAP_CELLS:
+        return 8 * (hl >> 5) + 8
+    if m[pc] == 0xED and m[pc + 1] == 0xB0 and hl == de - 1 and hl in (hwaddr.SCREEN, hwaddr.SCREEN + 0x7FF):     # not-address: LDIR; a third
+        return 64 if hl == hwaddr.SCREEN else CLIP_Y
+    return None
+
+
+class Standing:
+    """The figures (and the clean colours) of the last picture while it goes: at every moment of drawn_to the sprite layer and
+    Layer 2 must be what stood before, from that line down, and nothing above it."""
+
+    def __init__(self, ns):
+        self.ns, self.was = ns, (sprite_layer(ns), scenery_layer(ns))
+        self.moments, self.bad, self.seen = 0, [], set()
+
+    def look(self, m, R):
+        first = drawn_to(m, R)
+        if first is None or first in self.seen:
+            return
+        self.seen.add(first)
+        self.moments += 1
+        for what, was, now in zip(('figures', 'clean colours'), self.was, (sprite_layer(self.ns), scenery_layer(self.ns))):
+            gone = sum(1 for k in was if k[1] >= first and k not in now)
+            left = sum(1 for k, v in now.items() if k[1] < first or was.get(k) != v)
+            if gone:
+                self.bad.append(('%s gone before the game draws over them' % what, 'line %d' % first, gone))
+            if left:
+                self.bad.append(('%s over what the game has drawn' % what, 'line %d' % first, left))
 
 
 def shown_sprites(ns):
@@ -797,8 +858,8 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0, play=None):
     ret = mem[sp0] | mem[(sp0 + 1) & 0xFFFF] << 8
 
     def stop(r):                                 # leaving play goes to the front end and does not come back: compared where
-        if R[24] == LEAVE:                      # the displaced CALL lands (its return address pushed)
-            return r[24] == LEAVE_CALLEE
+        if R[24] == LEAVE:                      # the menu has cleared the screen
+            return r[24] == CLEARED
         return r[24] == ret and r[12] == (sp0 + 2) & 0xFFFF
     o = bytearray(mem)
     so = machine(Sim, o, list(R), 'o', copy=True)
@@ -816,6 +877,7 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0, play=None):
     nm = _Nm(sp, ns, speed=speed, t_line=228, lines=311)
     nm.attrs, nm.pattern, nm.nr = ns.attrs, ns.pattern, ns.nr
     low = [sp0]
+    stand = Standing(ns) if kind == 'h' else None
     t0 = nm.now()
     stores = 0
     try:
@@ -824,6 +886,8 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0, play=None):
             pc = Rr[24]
             if pc in STORES and m[pc] in (0x02, 0x12):
                 stores += 1
+            if stand and (pc in (RDRAW, CELL_LOOP, CLEAR) or m[pc] == 0xED):
+                stand.look(m, Rr)
             ops[m[pc]]()
             if Rr[12] < low[0] and sp0 - Rr[12] < 0x8000:      # not-address: size, mask or offset
                 low[0] = Rr[12]
@@ -845,6 +909,12 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0, play=None):
         f.append(('hook stack too deep', sp0 - low[0]))
     if ns.nr[7] != speed:
         f.append(('speed not restored', ns.nr[7], speed))
+    if stand:
+        f += stand.bad[:2]
+        if stand.moments != (3 if R[24] == LEAVE else 17):      # not-address: the picture whole, then 2 thirds or 16 rows
+            f.append(('the picture was not seen going', stand.moments))
+    if any(tuple(v) != OPEN for v in ns.clip.values()):
+        f.append(('a clip window left closed', [list(v) for v in ns.clip.values()]))
     if stores:
         f.append(('the patched build stored figure bytes', stores))
     pa = bytes(sp.memory)
@@ -865,7 +935,7 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0, play=None):
         f.append(('memory differs', len(md), ['%04X' % a for a in md[:4]]))
     if ns.state[V_BAD]:
         f.append(('figures dropped', ns.state[V_BAD]))
-    return f, oa, pa, {'foreground': FOREGROUND in seen}
+    return f, oa, pa, {'foreground': FOREGROUND in seen, 'moments': stand.moments if stand else 0}
 
 
 def cell_shown(mem, cell):
@@ -963,7 +1033,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
     def on_pc(pc, sim):
         hits[pc] += 1
-        if pc in interiors or pc in (COMMIT, BUILT):
+        if pc in interiors or pc in (COMMIT, BUILT, RDRAW, CELL, CLEAR):
             return
         R = list(sim.registers)
         mem = flat64(sim.memory)
@@ -995,6 +1065,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         if kind == 'h':
             c['hides (%s)' % HIDES[pc]] += 1
             c['sprites on at a hide'] += shown_before
+            c['moments of a picture going compared'] += info.get('moments', 0)
             if not fl and shown_sprites(ns):
                 fl.append(('sprites left on at a room set-up or leaving play', shown_sprites(ns)))
         if kind == 'f' and oa is not None:
@@ -1151,20 +1222,22 @@ def paint_unit(patch, states, table=True):
 
 
 def cache_unit(patch, states):
-    """Leaving play must empty the pattern cache: the next game may have another character under the same graphic numbers.
-    Each collected state with the program counter at the leave hook, run to the displaced call's callee."""
-    from .simpool import machine
+    """Leaving play from each collected state (a recording leaves play once at most), to the menu's cleared screen: as the
+    original, the figures standing until their third is cleared (hook_event), and the pattern cache emptied: the next game may
+    have another character under the same graphic numbers."""
     c = collections.Counter()
     alt, Sim = alt_of(patch), _rw()
     for kind, R, mem, ns0 in states:
         ns, regs = ns0.copy(), list(R)
         regs[24] = LEAVE
-        sp = machine(Sim, patched_mem(patch, mem, alt), regs, 'p', copy=True)
-        nm = _Nm(sp, ns, speed=0, t_line=228, lines=311)
-        nm.attrs, nm.pattern, nm.nr = ns.attrs, ns.pattern, ns.nr
-        done, _ = _run(sp, lambda r: r[24] == LEAVE_CALLEE)
         c['leave cases'] += 1
-        if not done or nm.mapped or shown_sprites(ns) or any(ns.state[KEYS + 2 * e + 1] != 0xFF for e in range(NENT)):
+        c['leave cases with figures on show'] += bool(shown_sprites(ns))
+        fl = hook_event(patch, 'h', bytearray(mem), regs, ns, alt, Sim)[0]
+        for k in fl:
+            c['leaving play: %s!' % (k[0] if isinstance(k, tuple) else k)] += 1
+        if shown_sprites(ns):
+            c['sprites left on after leaving play!'] += 1
+        if any(ns.state[KEYS + 2 * e + 1] != 0xFF for e in range(NENT)):
             c['an image of the last character kept after leaving play!'] += 1
     return c
 
@@ -1242,7 +1315,7 @@ def clean_unit(patch, states):
     sp = machine(Sim, patched_mem(patch, mem, alt), R, 'p', copy=True)
     nm = _Nm(sp, ns, speed=0, t_line=228, lines=311)
     nm.attrs, nm.pattern, nm.nr = ns.attrs, ns.pattern, ns.nr
-    done, _ = _run(sp, lambda q: q[24] == LEAVE_CALLEE)
+    done, _ = _run(sp, lambda q: q[24] == CLEARED)
     c['clean cases: leaving play'] += 1
     if not done or nm.mapped or clean_check(patch, ns, mem, None):
         c['clean leaving play: Layer 2 left on!'] += 1
@@ -1291,11 +1364,9 @@ def clean_negatives(patch):
                 q[i + 1 + 3 * k] = (q[i + 1 + 3 * k] + 1) & 0xFF
         return bytes(q)
     walk = b'\xCD' + patch.syms['cs_walk'].to_bytes(2, 'little')
-    hide = b'\xED\x91\x69\x00'
 
-    def leave():
-        i = patch.rom_code.find(hide, patch.syms['e_hidel'] - ROM_ORG)
-        return Patch(clean=True, rom_code=patch.rom_code[:i] + bytes(4) + patch.rom_code[i + 4:])
+    def leave():                                # all_off's NEXTREG 0x69,A goes to a register nothing uses
+        return Patch(clean=True, rom_code=_rom_with(patch, b'\xED\x92\x69', b'\xED\x92\x7F', patch.syms['e_clear'] - ROM_ORG))
 
     def off_r():
         i = patch.rom_code.find(b'\xCD' + patch.syms['hlib_r_set'].to_bytes(2, 'little'), patch.syms['e_room'] - ROM_ORG)
@@ -1322,7 +1393,8 @@ def _rom_with(patch, old, new, start=0):
 NEGATIVES = ('sprites never shown', 'figures left in the buffer', 'R not handed back', 'sprites left on at room set-up',
              'stale pattern cache', 'colour changes between moments', 'item left as attribute squares',
              'attribute square left after an item moves', 'diagonal outline pixel', '2-px outline', 'paint left out',
-             'images kept after leaving play')
+             'images kept after leaving play', 'figures gone before the room is drawn', 'figures over the new room',
+             'figures gone before the menu clears')
 V_G, V_COL = 0xA009, 0xA00B             # not-address: the state page's V_G / V_COL as the hooks address them (asm)
 SQUARE = 0x5910                         # not-address: an attribute cell mid play area (the broken build's colour square)
 
@@ -1352,6 +1424,12 @@ def negative_patches(patch):
             p = Patch(outline='thick')
         elif n == 'images kept after leaving play':
             p = Patch(rom_code=_rom_with(patch, b'\x36\xFF\x2C\x2C\x10', b'\x7E\x00\x2C\x2C\x10'))
+        elif n == 'figures gone before the room is drawn':       # e_draw cuts all 128 lines at once, not row 0 (LD A,8)
+            p = Patch(rom_code=_rom_with(patch, b'\x3E\x08', b'\x3E\x80', patch.syms['e_draw'] - ROM_ORG))
+        elif n == 'figures over the new room':  # e_cell a row late (ADD A,8 -> ADD A,0)
+            p = Patch(rom_code=_rom_with(patch, b'\xC6\x08', b'\xC6\x00', patch.syms['e_cell'] - ROM_ORG))
+        elif n == 'figures gone before the menu clears':         # e_clear cuts both thirds at once (LD A,64)
+            p = Patch(rom_code=_rom_with(patch, b'\x3E\x40', b'\x3E\x80', patch.syms['e_clear'] - ROM_ORG))
         elif n == 'stale pattern cache':        # the key without the mirror bit: a mirrored figure reuses the plain image
             p = Patch(rom_code=_rom_with(patch, b'\xDD\x7E\x03\xE6\x80', b'\xDD\x7E\x03\xE6\x00'))
         else:                                   # e_commit's R correction off by one
@@ -1458,9 +1536,10 @@ def auto(a, z80, name, out, say):
             {k[-1]: v for k, v in cc.items() if k.startswith('calls a frame worst')}))
         say('            extra T a frame: mean %d, worst %d (of %d T a 128K frame); pattern cache misses on show %d' % (
             cc['extra T a frame mean'], cc['extra T a frame worst'], 70908, cc['pattern cache misses on show']))
-        say('            colours: %d figure colours checked; hides %d room, %d leave (sprites on at a hide %d); '
+        say('            colours: %d figure colours checked; hides %d room, %d leave (sprites on at a hide %d; %d moments of a picture going); '
             'passes with the foreground block over the explorer (not covered) %d; passes with an item erase box over a figure %d' % (
                 cc['figure colours checked'], cc['hides (room)'], cc['hides (leave)'], cc['sprites on at a hide'],
+                cc['moments of a picture going compared'],
                 cc['passes with the foreground block over the explorer (not covered)'],
                 cc['passes where an item erase box hides figure pixels for one frame (sprites show them)']))
         vis = (cc['visible colour cells checked'], cc['visible colour cells a converted hook wrote (figure colour)'],
@@ -1506,7 +1585,7 @@ def auto(a, z80, name, out, say):
             k = sum(v for kk, v in nc.items() if kk.endswith('!'))
             if n == 'sprites left on at room set-up':     # the hide states are also run with every sprite shown
                 k += sum(v for kk, v in hide_unit(p, states).items() if kk.endswith('!'))
-            if n == 'images kept after leaving play':
+            if n in ('images kept after leaving play', 'figures gone before the menu clears'):
                 k += sum(v for kk, v in cache_unit(p, states).items() if kk.endswith('!'))
             got = bool(k) if nc['passes'] else None
             outcomes[n] = True if outcomes.get(n) or got else got if outcomes.get(n) is None else outcomes[n]

@@ -9,7 +9,9 @@
 ;            four 16 x 16 4-bit sprites (26 x 26 used): pixel 1 = the figure's body in its type's one fixed colour,
 ;            2 = the outline (1 pixel, up / down / left / right neighbours of the body only, one fixed colour),
 ;            0 = transparent; draw order kept (later on top). No attribute cell is written: the scenery keeps its own.
-;   e_hider  (room set-up) and e_hidel (leaving play): every figure sprite off; the next commit shows them again.
+;   e_draw, e_cell (the room drawer 0x99A4, before the first tile and after each) and e_clear (the menu's clear 0x93AF): the
+;            last picture's figures stand until the game draws over them, row by row; then every figure sprite is off
+;            and the next commit shows them again.
 ; Colours (owner, hardware test 2026-12-22): never read from the screen. The explorer (figure slot 0) PLAYER_COL, dark
 ; white; every other figure and item graphic its own fixed palette offset from the tables FCOL / ICOL (state page,
 ; filled by the engine: nexclash/terramex.py FIG_COL / ITEM_COL); the outline OUTLINE (setup). Change them there.
@@ -63,8 +65,13 @@ NENT      EQU 32                                ; not-address: cache entries
 MAXSPR    EQU 64                                ; not-address: sprites 0-63 (8 images of 4)
 EMPTY     EQU 127                               ; not-address: the figure slots' empty graphic (all zero bytes)
 DELTA     EQU 118                                 ; not-address: R correction of e_commit (verifier: hooklib.r_check)
-DELTA_H   EQU 118                                 ; not-address: R correction of e_hider
-DELTA_L   EQU 116                                 ; not-address: R correction of e_hidel
+        IFDEF CLEAN_SCENERY
+DELTA_H   EQU 98                                  ; not-address: R correction of a room drawn (e_draw, 512 x e_cell)
+DELTA_L   EQU 100                                 ; not-address: R correction of e_clear
+        ELSE
+DELTA_H   EQU 66                                  ; not-address: the same, without the Layer 2 clip
+DELTA_L   EQU 106                                 ; not-address
+        ENDIF
 
         INCLUDE "lib/hlib_speed.asm"
 
@@ -607,60 +614,94 @@ nib:    ld l,a
         otir
         ret
 
-; ---- room set-up and leaving play: every figure sprite off (Default 5; the next commit shows them again) ----------------
-e_hider:
-        nextreg 0x55,STATE
-        HLIB_R_IN
-        push af
-        push bc
-        HLIB_SPEED_IN_SP
-        call hide_sprites
+; ---- the picture goes: the figures (and the option's Layer 2) go with it, as far as the game has drawn over it ----------
+; Sprites and Layer 2 from line A on (the lines above are cut off). F kept.
+        MACRO FROM_LINE_A
         IFDEF CLEAN_SCENERY
-        nextreg 0x69,0                          ; Layer 2 off
+        nextreg 0x1C,3                          ; both clip indexes reset
+        nextreg 0x18,0
+        nextreg 0x18,255
+        nextreg 0x18,a
+        ELSE
+        nextreg 0x1C,2
         ENDIF
-        HLIB_SPEED_OUT_SP
+        nextreg 0x19,0
+        nextreg 0x19,255
+        nextreg 0x19,a
+        ENDM
+
+; A room is about to be drawn, tile by tile, from the top left (0x99A4): until a row is reached the last room stands, its
+; figures too. AF is free here.
+e_draw: ld a,8
+        FROM_LINE_A                             ; row 0 is drawn now
+        ld hl,0                                 ; the displaced LD HL / LD DE
+        ld de,SITE_LOCAL_ROOM_MAP
+        jp SITE_LOCAL_ROOM_CELL_LOOP
+
+; A tile is drawn, HL = the next one (0-512). The displaced BIT 1,H / JR Z (RET after the last).
+e_cell: ld a,l
+        and 31
+        jp nz,SITE_LOCAL_ROOM_CELL_LOOP
+        bit 1,h
+        jr nz,.last
+        ld a,l                                  ; the next row, k = HL / 32: lines 0 .. 8 k + 7 off
+        rrca
+        rrca
+        bit 0,h
+        jr z,.t
+        add a,64
+.t:     add a,8
+        FROM_LINE_A
+        jp SITE_LOCAL_ROOM_CELL_LOOP
+.last:  nextreg 0x55,STATE
+        HLIB_R_IN
+        push bc
+        call all_off
         ld a,DELTA_H
         call hlib_r_set
         pop bc
-        pop af
         HLIB_R_OUT
         nextreg 0x55,GAME_PG
-        push af                                 ; the displaced PUSH AF / LD HL,room list
-        ld hl,SITE_LOCAL_ROOM_TABLE
-        jp SITE_LOCAL_ROOM_BODY
+        xor a                                   ; A and F as the original's loop ends
+        bit 1,h
+        ret
 
-e_hidel:
+; Play is left (game over, quit): the picture stands until the menu clears the screen (0x93AF), 2048 bytes a third. The
+; figures of a third go when its clearing starts.
+e_clear:
+        push af
+        ld a,64
+        FROM_LINE_A
+        pop af
+        ld hl,HW_SCREEN                         ; the displaced clear, in two parts
+        ld de,HW_SCREEN + 1
+        ld bc,0x07FF
+        ld (hl),l
+        ldir
         nextreg 0x55,STATE
         HLIB_R_IN
         push af
-        push bc
-        HLIB_SPEED_IN_SP
-        call hide_sprites
-        IFDEF CLEAN_SCENERY
-        nextreg 0x69,0                          ; Layer 2 off
-        ENDIF
-        push hl                                 ; the images forgotten: the next game may have another character, whose
-        ld hl,KEYS + 1                          ; graphics take the numbers of this one's
-        ld b,NENT
+        push hl
+        call all_off
+        ld hl,KEYS + 1                          ; the images forgotten: the next game may have another character, whose
+        ld b,NENT                               ; graphics take the numbers of this one's
 .k:     ld (hl),0xFF
         inc l
         inc l
         djnz .k
-        pop hl
-        HLIB_SPEED_OUT_SP
         ld a,DELTA_L
         call hlib_r_set
-        pop bc
+        pop hl
         pop af
         HLIB_R_OUT
         nextreg 0x55,GAME_PG
-        push hl                                 ; the displaced CALL: its return address, then the callee
-        ld hl,SITE_LOCAL_PLAY_LEAVE + 3
-        ex (sp),hl
-        jp SITE_LOCAL_LEAVE_CALLEE
+        ld bc,0x1300
+        ldir
+        jp SITE_LOCAL_MENU_CLEARED
 
-; every figure sprite (0 .. MAXSPR - 1) off, V_OLD = 0. AF, B lost.
-hide_sprites:
+; Every figure sprite (0 .. MAXSPR - 1) off, V_OLD = 0, Layer 2 off, the whole play area open again. AF, BC lost.
+all_off:
+        HLIB_SPEED_IN_SP
         ld b,MAXSPR
         xor a
 .h:     nextreg 0x34,a
@@ -669,6 +710,15 @@ hide_sprites:
         djnz .h
         xor a
         ld (V_OLD),a
+        IFDEF CLEAN_SCENERY
+        nextreg 0x69,a                          ; Layer 2 off
+        ENDIF
+        FROM_LINE_A
+        nextreg 0x19,127
+        IFDEF CLEAN_SCENERY
+        nextreg 0x18,127
+        ENDIF
+        HLIB_SPEED_OUT_SP
         ret
 
         IFDEF CLEAN_SCENERY

@@ -58,21 +58,49 @@
    "addr": "0x9880",
    "bytes": "f521c69a",
    "mask": "ffffffff",
-   "note": "the room set-up (0x99A4 rebuilds buffer, screen and attributes; 86 calls in the recording): PUSH AF / LD HL,0x9AC6. Patched: JP to e_hider (every figure sprite off), which does both and continues at local.room.body"
-  },
-  {
-   "name": "local.room.body",
-   "addr": "0x9884",
-   "bytes": "060fbe28",
-   "mask": "ffffffff",
-   "note": "the room set-up after its first two instructions: LD B,15 / CP (HL) / JR Z. e_hider continues here"
+   "note": "the room set-up (0x99A4 rebuilds buffer, screen and attributes; 86 calls in the recording): PUSH AF / LD HL,0x9AC6. Not patched: the verifier's event (original and patched from here to the caller's return); the last room's picture stands until the drawer reaches it"
   },
   {
    "name": "local.play.leave",
    "addr": "0x906D",
    "bytes": "cd50bd210050",
    "mask": "ffffffffffff",
-   "note": "leaving play (game over or quit; then 0x5000 -> 0xE000 copies): CALL 0xBD50 / LD HL,0x5000. Patched: JP to e_hidel (every figure sprite off), which pushes 0x9070 and jumps to 0xBD50 as the CALL does"
+   "note": "leaving play (game over or quit): CALL 0xBD50 (best score) / copies 0x5000 -> 0xE000, then the menu 0x8F47. Not patched: the verifier's event, from here to local.menu.cleared; the picture stands until the menu's clear"
+  },
+  {
+   "name": "local.room.draw",
+   "addr": "0x99A4",
+   "bytes": "2100001100f8",
+   "mask": "ffffffffffff",
+   "note": "the room drawer (one CALL, 0x990E): LD HL,0 / LD DE,0xF800; 512 tiles, left to right, top to bottom, attribute then 8 lines, into screen and buffer. Patched: JP to e_draw (row 0 of the figures off), which does both and goes on at local.room.cell_loop"
+  },
+  {
+   "name": "local.room.cell_loop",
+   "addr": "0x99AA",
+   "bytes": "e5d57cf65867",
+   "mask": "ffffffffffff",
+   "note": "the head of the tile loop: PUSH HL / PUSH DE / LD A,H / OR 0x58 / LD H,A. e_draw and e_cell go on here"
+  },
+  {
+   "name": "local.room.cell",
+   "addr": "0x99EB",
+   "bytes": "cb4c28bbc9",
+   "mask": "ffffffffff",
+   "note": "the end of the tile loop, HL = the next tile: BIT 1,H / JR Z,0x99AA / RET. Patched: JP to e_cell (at a new row the figures' lines of it off, after the last tile every sprite off), which does the test and the RET"
+  },
+  {
+   "name": "local.menu.clear",
+   "addr": "0x93AF",
+   "bytes": "21004011014001ff1a75edb0",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the menu clears the screen (one CALL, 0x8F47, after play is left): LD HL,0x4000 / LD DE,0x4001 / LD BC,0x1AFF / LD (HL),L / LDIR. Patched: JP to e_clear, which does the same clear in two parts and takes the figures of each third off as its clearing starts"
+  },
+  {
+   "name": "local.menu.cleared",
+   "addr": "0x93BB",
+   "bytes": "210058110158",
+   "mask": "ffffffffffff",
+   "note": "after the clear: LD HL,0x5800 / LD DE,0x5801 (the colour cells). e_clear goes on here"
   },
   {
    "name": "local.room.built",
@@ -169,12 +197,6 @@
    "kind": "value",
    "value": "0x9AC6",
    "note": "the room set-up's LD HL operand (a 15-byte room list it scans with CP (HL)); e_hider loads it as the displaced instruction does"
-  },
-  {
-   "name": "local.leave.callee",
-   "kind": "value",
-   "value": "0xBD50",
-   "note": "the routine play.leave CALLs; e_hidel pushes play.leave + 3 and jumps here"
   },
   {
    "name": "local.room.number",
