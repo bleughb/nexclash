@@ -61,15 +61,15 @@
   },
   "sprites": {
    "file": "navy_moves_sprites.nex",
-   "md5": "8c9ab348e67ddb2eb1a64c11b6061d59"
+   "md5": "6bdaf9c39421f2e3d4d7fd6a7be3f720"
   },
   "nooutline": {
    "file": "navy_moves_nooutline.nex",
-   "md5": "f54b88d9eb1d1d86842a5c88e956e153"
+   "md5": "8e7f0ef1523d310dd87ae307d9c9c590"
   },
   "seethrough": {
    "file": "navy_moves_seethrough.nex",
-   "md5": "e06637457c6fd583e95c0c1ca8d7aa35"
+   "md5": "0ce67d3033af88a11db69bd58a385fa0"
   }
  },
  "repro": [],
@@ -126,11 +126,11 @@
   "next_experiment": "hardware: figures whole, no tearing at the window's top and bottom, sound as in the original"
  },
  "built_from": {
-  "sources": "d815d5b2aeb2ca5f",
+  "sources": "7b2a8c1eebe6632f",
   "outputs": {
-   "sprites": "8c9ab348e67ddb2eb1a64c11b6061d59",
-   "nooutline": "f54b88d9eb1d1d86842a5c88e956e153",
-   "seethrough": "e06637457c6fd583e95c0c1ca8d7aa35"
+   "sprites": "6bdaf9c39421f2e3d4d7fd6a7be3f720",
+   "nooutline": "8e7f0ef1523d310dd87ae307d9c9c590",
+   "seethrough": "0ce67d3033af88a11db69bd58a385fa0"
   }
  },
  "results": [
@@ -140,7 +140,7 @@
    "scope": "the recording",
    "evidence": "games/navy_moves.md#results",
    "status": "pass",
-   "build": "8c9ab348"
+   "build": "6bdaf9c3"
   }
  ]
 }

@@ -115,7 +115,7 @@ Moving figures: yes: the commando on a boat, jumping frogmen, and underwater a d
 ## Build (B1)
 - Sites: twelve three-byte jumps and calls into stubs at 0x7404-0x74F3, six one-byte changes of colour stores; the plotter 0xC3DD's own two stores are set by the hook at every call. Hook page 24 (code to 0x0AF0, ROM bytes 0x0400-0x04FF, tables to 0x1DE6), patterns in pages 25-31, the work area of zone 1's window in the second half of page 31; sprites 0-127 by two halves of 64 patterns.
 - Proof: the build in step with the original over the whole recording (47,568 frames, 4,755 copies, 4,769 passes, 46,978 interrupts at the same places, 3,928 copies with one inside the hook): every window to the pixel (scenery + the noted pictures drawn the original's way = its screen), every sprite as the original's own calls ask for it, clip window, all game memory after the pass, R over every copy with no interrupt in it, and, where no copy comes for 14 frames, that the sprites' figures still stand on the original's screen. Left out: stubs, patched bytes, zones 2 and 3's list of covered places (clean bytes now), two rows of colours below the window (the crew's).
-- Unit cases: every picture both ways round in and beyond the window, the four copies, the four speeds, interrupts inside the hook, the game's cuts, scenery told from figures, a list that is too long (the rest is drawn by the game), the screen's clearing, the page between two zones. Negative controls 11 of 11.
+- Unit cases: every picture both ways round in and beyond the window, the four copies, the four speeds, interrupts inside the hook, the game's cuts, scenery told from figures, a list that is too long (the rest is drawn by the game), the screen's clearing, the page between two zones. An interrupt at every instruction of the notes' and small hooks: R keeps its fetches (the first build lost them in all ten). Negative controls 12 of 12.
 - Not in the recording: game over (0xC30A) and giving up (key G): both looked at in an emulator beside the original, no sprite left; pause; the pictures 0x7E72, 0x906E, 0x9730.
 
 ## Results
@@ -133,10 +133,9 @@ Moving figures: yes: the commando on a boat, jumping frogmen, and underwater a d
 
 ## Lessons
 - [local: this maker's records hold no mask, the game makes it] failed: the first sheet read each line as picture and mask and showed torn figures; seen at once on the sheet
-- [local: the whole recording asked before the design] worked: one log at both plotters gave all pictures, colours, places and callers; the first 15,000 frames the survey used hold only half of them
-
-- [local: this game has two copiers of one window] failed: the design first knew three heads of the copy; counting undo calls without a copy before them (1,153) showed the monster fight's own, 0xC712
-
+- [local: the whole recording asked before the design] worked: one log at both plotters gave all pictures, colours, places and callers; the first 15,000 frames hold only half of them
+- [local: this game has two copiers of one window] failed: the design first knew three heads of the copy; the monster fight has its own, 0xC712
+- [local: R read, corrected and written back in five instructions] failed (B2): "interrupts stay on" cost an interrupt's fetches when it fell between; one routine (rfix) does it with interrupts off, EI before the LD R,A
 - [kb lesson.save-under-undone-before-the-copy] worked: a plotter's stores set at each call, loads for a figure, stores for scenery: simpler than the design's undo before the copy, no time to give back
 - [local: a buffer the game never empties wholly] failed: the same way in zone 1 left the buffer without the rows of old figures the original keeps; nothing shows it on the screen, but every state check meets it (0x6A35, 0x6FAB, 0x7132). Leaving that buffer alone and making the window from the noted scenery was less code than putting figures back
 - [kb lesson.mmu-slot-0-with-interrupts] worked: the ROM bytes the interrupt handler reads are carried in the hook page, so interrupts stay on inside every hook

@@ -522,12 +522,14 @@ class Twin:
         hits = list(hits)
         if at is not None and R[24] in stop and all(R[k] == at[k] for k in same) and (rand is None or m[NOISEP] == rand):
             return R[24]                             # there already
+        last = 0
         while True:
             pc = R[24]
-            if hits and n >= hits[0] and R[26]:
+            if hits and n >= hits[0] and R[26] and m[last] != 0xFB:      # not right after an EI
                 hits.pop(0)
                 self.interrupt()
                 pc = R[24]
+            last = pc
             if m[pc] == 0x76:                        # HALT: the interrupt that ends it comes from the caller
                 R[24] = (pc + 1) & 0xFFFF
             else:
@@ -940,7 +942,7 @@ class Pair:
             return 'R after %04X: original %02X, build %02X' % (at, self.o.R[15], self.t.R[15])
         return ''
 
-    def draw(self, rec, x, line, zone1=False, turned=0, top=0, end=95, mode=0, spread=1, ret=BACK):
+    def draw(self, rec, x, line, zone1=False, turned=0, top=0, end=95, mode=0, spread=1, ret=BACK, hits=()):
         """One picture through a plotter, both machines; x in the plotter's own steps."""
         flip = {rec: self.mem[rec] & 0x7F | turned << 7}
         self.z1 = zone1
@@ -953,7 +955,7 @@ class Pair:
         if zone1:
             flip.update({S('local.boat.bottom') + k: end + 1 for k in (1, 45)})
         why = self.call(NOTE1 if zone1 else NOTE2, ret, {6: rec >> 8, 7: rec & 255, 4: (line if zone1 else x) & 255,
-                                                         5: (x if zone1 else line) & 255}, poke=flip)
+                                                         5: (x if zone1 else line) & 255}, poke=flip, hits=hits)
         if ret in SCENERY or zone1 and ret == WAVE and not spread:
             return why
         if not zone1 and self.patch.see and mode == 3:
@@ -1065,6 +1067,19 @@ def unit_tests(patch, states, neg=False, pics=None):
         why = P.draw(recs[30], 40, 40, ret=ret) or P.draw(recs[31], 60, 30)
         result('scenery drawn by the figure plotter stays', why or P.copy(S('copier.entry'), clean=False))
         P.clear()
+    # an interrupt at every instruction of a note's hook, each way through it, and of the small hooks: R keeps its fetches
+    ways = [('a figure', dict(ret=BACK)), ('a figure, zone 1', dict(zone1=True)), ('a wave in front', dict(zone1=True, ret=WAVE)),
+            ('a wave behind', dict(zone1=True, ret=WAVE, spread=0)), ('the last waves', dict(zone1=True, ret=S('local.wave.end.call') + 3))]
+    ways += [('scenery at %04X' % a, dict(ret=a)) for a in sorted(SCENERY - {S('local.wave.end.call') + 3})]
+    for k in range(0, 130, 7 if neg else 1):         # not-address: instructions; a note's hook has under 120
+        for name, kw in ways:
+            P.load(k % 4)
+            result('an interrupt inside the hook of %s' % name, P.draw(recs[30], 20, 60, hits=[k], **kw))
+        for name, at in (('undo', 'local.list.undo'), ('emptying', None), ('page', 'local.page.clear')):
+            if k < 45:                               # not-address
+                P.load(k % 4)
+                result('an interrupt inside the hook of the %s' % name, P.call(S(at) if at else EMPTIED, hits=[k], **(
+                    {'ret': S(at) + 3} if name == 'page' else {})))
     P.load()                                         # more pictures than the list holds: the rest is drawn by the game
     why = ''
     for i in range(FULL + 3):
@@ -1116,6 +1131,15 @@ def _find(patch, seq, new, nth=0):
     return q
 
 
+def _stub(patch, seq, new):
+    """The same for the stubs in the game's memory."""
+    q = copy.copy(patch)
+    at = patch.stubs.index(seq)
+    q.stubs = patch.stubs[:at] + new + patch.stubs[at + len(new):]
+    q.sites = [s if s[0] != STUBS else (s[0], s[1], q.stubs) for s in patch.sites]
+    return q
+
+
 def _without(patch, name):
     q = copy.copy(patch)
     q.sites = [s if s[0] != S(name) else (s[0], s[1], s[1]) for s in patch.sites]
@@ -1138,6 +1162,7 @@ def negative_patches(patch):
             ('a turned picture shown unturned', _find(patch, b'\x07\x07\x07\x07\xb0', b'\xaf\xaf\xaf\xaf\xb0')),
             ('every picture the wrong way round', turned),
             ('the game\'s cuts forgotten', _find(patch, b'\x3e\x01\x32' + le(s['V_CUT']), b'\x3e\x00\x32' + le(s['V_CUT']))),
+            ('R read and written back with interrupts on', _stub(patch, b'\xf3\xf5\xed\x5f', b'\x00\xf5\xed\x5f')),      # rfix: DI -> NOP
             ('28 MHz not given back', _find(patch, b'\x3a' + le(s['V_SPD']) + b'\x28\x01\xfb', b'\x3e\x03\x00\x28\x01\xfb'))]
 
 
