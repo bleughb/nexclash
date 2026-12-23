@@ -1616,6 +1616,35 @@ def _figures_in(layer, part):
     return [q for m in mine for q in _parts(m) if len(q) >= 9] if len(mine) > 1 else []
 
 
+def _stands_in(layer, part):
+    """The pixels of the sprites that show a part, against those of the build's other figures: told by the sprite numbers (figures()), never by a
+    colour. -> covers(p, region): does the part's own figure cover p of this gap? Another figure that stands in the gap, or behind it, fills
+    nothing; a sprite figure that lies wholly inside the gap (or a pixel round it) is there to fill it and counts as the part's own."""
+    who = getattr(layer, 'who', None)
+    if not who or not getattr(layer, 'box', None):
+        return lambda p, region: p in layer
+    front = {who[p][-1] for p in part if who.get(p)}
+    others = [f for f in figures(layer) if f and not f & front]
+    rest, its, known = set().union(*others), [set() for _ in others], {}
+    for p, ns in who.items():
+        for f, has in zip(others, its):
+            if f.intersection(ns):
+                has.add(p)
+
+    def covers(p, region):
+        if p not in layer:
+            return False
+        ns = set(who.get(p) or ())
+        if not ns or ns - rest:                                   # one of its own sprites covers it, in front or behind
+            return True
+        k = min(region)
+        if k not in known:
+            wide = {(x + i, y + j) for x, y in region for i in (-1, 0, 1) for j in (-1, 0, 1)}
+            known[k] = [f for f, has in zip(others, its) if has and has <= wide]
+        return any(ns & f for f in known[k])
+    return covers
+
+
 def _own_memory(sim):
     """The simulator, or for a plain list memory a new one over a copy of a class of its own, whose access can be watched."""
     mem = sim.memory
@@ -1753,7 +1782,8 @@ def filled_holes(shot, others=(), lines=()):
     figure_mask_setting() of the notes: a gap they call body may be filled (.open when it is not), one they call a hole counts
     whatever its shape says. shot['game_masks'] (game_masks()): a figure that is one of those pictures has the game's own mask as its body,
     unless the original shows scenery inside it. A part that several sprite figures build (a man against a door frame that is sprites too) and that shows a fault
-    is judged again figure by figure: the ground between two figures is a gap of neither. -> Gaps"""
+    is judged again figure by figure: the ground between two figures is a gap of neither, and another figure that stands in a gap fills
+    nothing (_stands_in()). -> Gaps"""
     out = Gaps()
     layer = shot.get('layer') or {}
     if shot.get('before_scr') is None or shot.get('after_scr') is None:
@@ -1785,6 +1815,7 @@ def _part_gaps(shot, part, others, lines):
             continue
         out.judged += 1
         out.same.append(on)
+        covers = _stands_in(layer, on)
         fig, scenery = got
         x0, x1, y0, y1 = min(p[0] for p in on), max(p[0] for p in on), min(p[1] for p in on), max(p[1] for p in on)
         frame = x1 - x0 + 1, y1 - y0 + 1, {(x - x0, y - y0) for x, y in fig}
@@ -1826,7 +1857,7 @@ def _part_gaps(shot, part, others, lines):
             here = [(x + x0, y + y0) for x, y in region]
             scen = [(x + x0, y + y0) for x, y in region if (x, y) not in near]
             scen = [p for p in scen if scenery is not None and _bit(scenery, *p)]
-            fill = [(x + x0, y + y0) for x, y in region if (x, y) not in near and (x + x0, y + y0) in layer]
+            fill = [(x + x0, y + y0) for x, y in region if (x, y) not in near and covers((x + x0, y + y0), here)]
             if len(scen) >= MASKED_MIN and sum(_bit(before, *p) for p in scen) <= MASKED_SHOWN * len(scen):
                 out.blank.append((min(on), min(here)))
                 for p in fill:
@@ -4030,6 +4061,35 @@ def selfcheck():
         dgot_ += [_part_gaps(ds_, _parts(dl_)[0], (), ()), filled_holes(ds_)]
     want(dgot_[0] and not dgot_[1] and list(dgot_[3]) == [(80, 80)], 'a gap between a man and a door frame: joined %r, apart %r, his own gap filled %r'
          % (list(dgot_[0]), list(dgot_[1]), list(dgot_[3])))
+    # nosferatu_the_vampyre: a spider in the gap between a man's arm and leg is no fill, whatever its colour and whether it touches him;
+    # a gap his own sprite fills, in his colour or another, beside a second figure or not, and one a sprite of its own fills, still fails
+    man_ = {(x, y) for x in range(80, 112) for y in range(80, 112) if y < 90 or x < 86 or x >= 106}      # a gap 20 wide, 22 high
+    in_ = lambda x0, x1, y0, y1: {(x, y) for x in range(x0, x1) for y in range(y0, y1)}        # noqa: E731
+    mscr_ = bytearray(blank)
+    for x, y in man_:
+        setbit(mscr_, x, y, 1)
+
+    def stood(second=(), colour=(205, 0, 205), fill=(), fcol=(0, 0, 205), at=(94, 102)):
+        """The man in sprites 0 to 3, a second figure in sprite 9 at another offset, his own sprites' fill. -> faults + 10 x figures judged"""
+        l_, his = Layer({p_: (0, 0, 205) for p_ in man_}), lambda p_: (p_[0] >= 96) + 2 * (p_[1] >= 96)
+        l_.who = {p_: [his(p_)] for p_ in man_}
+        for p_ in fill:
+            l_[p_], l_.who[p_] = fcol, [his(p_)]
+        for p_ in second:                                          # behind him
+            l_.who[p_] = [9] + l_.who.get(p_, [])
+            l_.setdefault(p_, colour)
+        l_.box = {0: (80, 80, 16, 16), 1: (96, 80, 16, 16), 2: (80, 96, 16, 16), 3: (96, 96, 16, 16)}
+        if second:
+            l_.box[9] = at + (16, 16)
+        g_ = filled_holes({'frame': 9, 'before_scr': bytes(mscr_), 'after_scr': bytes(blank), 'layer': l_, 'comparable': True,
+                           'before_pic': looksbs.ula_picture(bytes(mscr_)), 'after_pic': looksbs.draw_layer(looksbs.ula_picture(bytes(blank)), l_)})
+        return len(g_) + 10 * g_.judged
+    walks, free_in = in_(94, 110, 102, 116), in_(91, 101, 102, 118)       # touching him, partly behind him; standing free, out below
+    got = [stood(), stood(walks), stood(walks, (0, 0, 205)), stood(free_in, at=(91, 102)), stood(free_in, (0, 0, 205), at=(91, 102)),
+           stood(fill=in_(86, 96, 90, 100)), stood(fill=in_(86, 106, 90, 112), fcol=(205, 0, 205)), stood(walks, fill=in_(86, 93, 90, 104)),
+           stood(walks, fill=in_(86, 93, 90, 104), fcol=(0, 205, 0)), stood(in_(88, 103, 93, 108), at=(88, 93))]
+    want([g % 10 for g in got] == [0] * 5 + [1] * 5 and all(g // 10 for g in got), 'another figure in a gap (none, touching, the same colour, free, '
+         'free in the same colour), a real fill (own colour, another colour, beside a figure, beside one in another colour, a sprite of its own): %r' % got)
     lost_ = judge_items([gapshot(ored, fills['fixed'], own=ored)], 1.0, a)[0]
     free_ = dict(gapshot(dots, None), layer={})
     want('h' in lost_.not_judged() and not lost_['h'] and filled_holes(gapshot(ored, fills['fixed'], own=ored), [free_]),
