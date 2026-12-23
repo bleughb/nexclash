@@ -1,0 +1,214 @@
+{
+ "game": "turmoil",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "main.loop",
+   "addr": "0xD033",
+   "bytes": "31f65c011f",
+   "note": "top of the main loop: LD SP,nn / LD BC,31. Patched: JP e_top, the same LD SP and then every sprite whose figure was not drawn in the last pass hidden"
+  },
+  {
+   "name": "local.main.after",
+   "addr": "0xD036",
+   "bytes": "011f00ed78",
+   "note": "the instruction after it: LD BC,31 / IN A,(C); e_top comes back here"
+  },
+  {
+   "name": "local.pass",
+   "addr": "0xD048",
+   "bytes": "cd49d3cdf166",
+   "note": "main loop: CALL the car and oil logic / CALL the platforms (B2's pass address)"
+  },
+  {
+   "name": "local.player.mirrored",
+   "addr": "0xD10E",
+   "bytes": "c20264c36663",
+   "note": "player drawn, looking the other way: JP NZ,the mirroring plotter / JP the plotter. Patched: JP NZ,e_mirror"
+  },
+  {
+   "name": "local.player.plain",
+   "addr": "0xD111",
+   "bytes": "c36663216178",
+   "note": "player drawn: JP the plotter / LD HL,nn. Patched: JP e_plain"
+  },
+  {
+   "name": "local.arab.plain",
+   "addr": "0xD8AA",
+   "bytes": "ca6663c30264",
+   "note": "an Arab drawn: JP Z,the plotter / JP the mirroring plotter. Patched: JP Z,e_plain"
+  },
+  {
+   "name": "local.arab.mirrored",
+   "addr": "0xD8AD",
+   "bytes": "c302640603",
+   "note": "an Arab drawn: JP the mirroring plotter / LD B,3. Patched: JP e_mirror"
+  },
+  {
+   "name": "local.can.plain",
+   "addr": "0xD466",
+   "bytes": "ca3262c3f764",
+   "note": "the carried can drawn: JP Z,the 8-pixel plotter / JP its mirroring twin. Patched: JP Z,e_small"
+  },
+  {
+   "name": "local.can.mirrored",
+   "addr": "0xD469",
+   "bytes": "c3f764dd21",
+   "note": "the carried can drawn: JP the mirroring 8-pixel plotter. Patched: JP e_smallm"
+  },
+  {
+   "name": "local.drop.draw",
+   "addr": "0xD4B1",
+   "bytes": "c43262c9dd",
+   "note": "falling drop, its splash and spilled oil drawn: CALL NZ,the 8-pixel plotter / RET. Patched: CALL NZ,e_small"
+  },
+  {
+   "name": "local.oil.draw",
+   "addr": "0xD63B",
+   "bytes": "cd3262c1d1",
+   "note": "spilled oil drawn: CALL the 8-pixel plotter / POP BC / POP DE. Patched: CALL e_small"
+  },
+  {
+   "name": "local.picture.copy",
+   "addr": "0x6591",
+   "bytes": "1100402100e501001b",
+   "note": "a new picture built in the buffer goes to the screen: LD DE,the screen / LD HL,the buffer / LD BC,length / LDIR. Patched: JP e_copy, every sprite off and then the same"
+  },
+  {
+   "name": "local.picture.copy2",
+   "addr": "0x6594",
+   "bytes": "2100e501001bedb0",
+   "note": "the instruction after it; e_copy comes back here"
+  },
+  {
+   "name": "local.drive",
+   "addr": "0xD6FF",
+   "bytes": "210032222a5b",
+   "note": "the level is done: LD HL,nn / LD (nn),HL before the car drives off with interrupts off, about 9 seconds without a pass. Patched: JP e_end, erased drops and oil off and then the same LD HL"
+  },
+  {
+   "name": "local.drive.after",
+   "addr": "0xD702",
+   "bytes": "222a5b010250",
+   "note": "the instruction after it; e_end comes back here"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0x6366",
+   "bytes": "dd6e0126765e23666bdd5e04dd5605",
+   "note": "figure plotter, up to 16 pixels wide, stored on the screen as an opaque box; not patched: the car and the instruction page keep it, e_plain is a copy that reads where it stores"
+  },
+  {
+   "name": "local.plotter.mirror",
+   "addr": "0x6402",
+   "bytes": "dd6e0126765e23666bdd5e04dd5605",
+   "note": "its twin that mirrors the picture; not patched"
+  },
+  {
+   "name": "local.plotter.small",
+   "addr": "0x6232",
+   "bytes": "dd6e01dd6602dd5e04dd5605",
+   "note": "the 8-pixel plotter; not patched"
+  },
+  {
+   "name": "local.plotter.smallm",
+   "addr": "0x64F7",
+   "bytes": "dd6e01dd6602dd5e04dd5605",
+   "note": "the mirroring 8-pixel plotter; not patched"
+  },
+  {
+   "name": "local.screen.address",
+   "addr": "0x62A5",
+   "bytes": "7ce60747cb3ccb3ccb3c7de6",
+   "note": "screen address and bit of the point L, H; called by the plotter copies"
+  },
+  {
+   "name": "local.erase",
+   "addr": "0x62E1",
+   "bytes": "dd6e01dd66027cfe7620045e23666b",
+   "note": "the cells under a figure printed again from the character map; not patched"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0xCCCC",
+   "bytes": "f5c5d5e5dde52a765c2322765c3a1d79",
+   "note": "IM 2 handler: frame counter, sound; reads and writes nothing in slots 4 and 5"
+  },
+  {
+   "name": "irq.vector",
+   "kind": "data",
+   "addr": "0xCFFF",
+   "bytes": "cccc0004",
+   "note": "the two bytes the IM 2 interrupt jumps through (I = 0xCF)"
+  },
+  {
+   "name": "local.picture.table",
+   "kind": "data",
+   "addr": "0x765E",
+   "bytes": "69456c136ce16baf",
+   "note": "part of the picture pointer table (page 0x76, two bytes a picture)"
+  },
+  {
+   "name": "local.picture.page",
+   "kind": "value",
+   "value": "0x7600",
+   "note": "base of the picture pointer table"
+  },
+  {
+   "name": "local.record.player",
+   "kind": "value",
+   "value": "0x786A",
+   "note": "the player's record: +1 picture, +3 colour, +4 bottom line, +5 x"
+  },
+  {
+   "name": "local.record.arabs",
+   "kind": "value",
+   "value": "0x76C4",
+   "note": "three Arabs' records, 11 bytes each"
+  },
+  {
+   "name": "local.record.can",
+   "kind": "value",
+   "value": "0x783B",
+   "note": "the carried can's record: +1, +2 picture address, +3 colour (6 filled, 7 empty)"
+  },
+  {
+   "name": "local.record.drop",
+   "kind": "value",
+   "value": "0x7878",
+   "note": "the falling drop's record"
+  },
+  {
+   "name": "local.record.oil",
+   "kind": "value",
+   "value": "0x775B",
+   "note": "the eight spilled oil records, 9 bytes each; the splash record follows as the ninth"
+  },
+  {
+   "name": "local.pictures.small",
+   "kind": "value",
+   "value": "0x7748",
+   "note": "the 8-pixel pictures: spilled oil first, then the can and the drops"
+  },
+  {
+   "name": "local.drive.count",
+   "kind": "value",
+   "value": "0x3200",
+   "note": "the value that LD HL loads (a counter, no address)"
+  },
+  {
+   "name": "local.sysvars",
+   "kind": "value",
+   "value": "0x5C3A",
+   "note": "IY: the plotters keep their counters at IY+0x32, +0x41 and +0x42"
+  },
+  {
+   "name": "local.stack.top",
+   "kind": "value",
+   "value": "0x5CF6",
+   "note": "the stack the main loop sets"
+  }
+ ]
+}
