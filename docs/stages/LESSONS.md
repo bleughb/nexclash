@@ -6,4 +6,3 @@ game's own PR (learncheck sends a game here: docs/LEARNING.md 3). Maintainers fo
 
 ## Lessons
 - B1 §Steps, games/mikie.md: `asm2profile -D` names substitute inside longer names; give a -D name no other name starts with.
-- A1 §Steps, games/thrust.md: zeros right behind a table with a count byte are its last levels' records, not free memory.
