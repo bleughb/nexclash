@@ -1,0 +1,27 @@
+{
+ "id": "lesson.keep-drawing-behind-the-beam",
+ "kind": "pitfall",
+ "claim": "A game that draws a full-screen effect just behind the beam shows whole steps only while it keeps that place: work made faster inside it overtakes the beam and joins two steps in one frame. Pay for hooks in the delay after the drawing.",
+ "limit": "Later than the original is safe until the beam's next pass; earlier is not. Compare the line at which each part is finished, original against build.",
+ "evidence": [
+  {
+   "game": "games/pippo.md",
+   "text": "Rows of colour cells done at display lines 66-373 in the original; at 28 MHz with a wait at the end the lower half came before the beam: 19 of 59 frames torn on one emulator, 19 of 61 on another. verify now compares the lines.",
+   "quote": "overtook the beam: every other frame showed two steps",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "beam",
+  "tearing",
+  "28 MHz",
+  "screen effect",
+  "transition",
+  "attribute cells",
+  "wipe"
+ ],
+ "review": "extracted",
+ "as_of": "0.1.8"
+}
