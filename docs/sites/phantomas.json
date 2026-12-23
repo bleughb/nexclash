@@ -1,0 +1,583 @@
+{
+ "game": "phantomas",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xD0C1",
+   "bytes": "f332f1d12a045bed",
+   "mask": "ffffffffffffffff",
+   "note": "the figure plotter: DI / LD (0xD1F1),A / LD HL,(0x5B04); A = 1 erase, 2 or 0x80 fixed piece or player, else draw; patched: JP e_plot"
+  },
+  {
+   "name": "local.plot.body",
+   "addr": "0xD0C5",
+   "bytes": "2a045bed4b085b",
+   "mask": "ffffffffffffff",
+   "note": "its third instruction, where the hook goes on"
+  },
+  {
+   "name": "local.plot.end_draw",
+   "addr": "0xD16C",
+   "bytes": "fbc93a135b",
+   "mask": "ffffffffff",
+   "note": "EI / RET behind a draw; patched: the EI a NOP, the hook does it"
+  },
+  {
+   "name": "local.plot.end_erase",
+   "addr": "0xD179",
+   "bytes": "fbc93e0132",
+   "mask": "ffffffffff",
+   "note": "EI / RET behind an erase; patched the same"
+  },
+  {
+   "name": "local.plot.end_fixed",
+   "addr": "0xD187",
+   "bytes": "fbc9627ae6",
+   "mask": "ffffffffff",
+   "note": "EI / RET behind the player or a fixed piece; patched the same"
+  },
+  {
+   "name": "local.arrow.plotter",
+   "addr": "0xB45C",
+   "bytes": "f5e54fc5af328bb4",
+   "mask": "ffffffffffffffff",
+   "note": "the arrows' plotter (room 61): PUSH AF / PUSH HL / LD C,A; A = x, B = y; tests for a hit; patched: JP e_arrow"
+  },
+  {
+   "name": "local.arrow.body",
+   "addr": "0xB45F",
+   "bytes": "c5af328bb4cdaa22",
+   "mask": "ffffffffffffffff",
+   "note": "its fourth instruction, where the hook goes on"
+  },
+  {
+   "name": "local.box.painter",
+   "addr": "0xD1AC",
+   "bytes": "e5d5ed4b085bf578",
+   "mask": "ffffffffffffffff",
+   "note": "paints a figure's colour box, on the screen or in the second map; patched: JP e_box"
+  },
+  {
+   "name": "local.map.copy",
+   "addr": "0xD1F2",
+   "bytes": "21005811d05f010003edb03a",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the screen's colours copied to the second map (a room is ready); patched: JP e_attr"
+  },
+  {
+   "name": "local.wipe.top",
+   "addr": "0xD279",
+   "bytes": "cd8ed2210148",
+   "mask": "ffffffffffff",
+   "note": "CALL of the emptier, top third of the window; patched: CALL e_wipe"
+  },
+  {
+   "name": "local.wipe.middle",
+   "addr": "0xD281",
+   "bytes": "cd8ed2210150",
+   "mask": "ffffffffffff",
+   "note": "the same, middle third"
+  },
+  {
+   "name": "local.wipe.bottom",
+   "addr": "0xD289",
+   "bytes": "cd8ed21818",
+   "mask": "ffffffffff",
+   "note": "the same, bottom third"
+  },
+  {
+   "name": "local.wipe.third",
+   "addr": "0xD28E",
+   "bytes": "0608c5e543c5061e",
+   "mask": "ffffffffffffffff",
+   "note": "the emptier: HL first cell, E rows"
+  },
+  {
+   "name": "local.wipe.end",
+   "addr": "0xD2B8",
+   "bytes": "c93e02cd0116",
+   "mask": "ffffffffffff",
+   "note": "the end of the emptier: pixels and colours of the window are new"
+  },
+  {
+   "name": "local.pass.controls",
+   "addr": "0xAECB",
+   "bytes": "dd213dd6dd4e0cdd",
+   "mask": "ffffffffffffffff",
+   "note": "once a pass, behind the room's own scene: LD IX,controls; patched: JP e_pass"
+  },
+  {
+   "name": "local.pass.on",
+   "addr": "0xAECF",
+   "bytes": "dd4e0cdd460d",
+   "mask": "ffffffffffff",
+   "note": "where the hook goes on"
+  },
+  {
+   "name": "local.read.left",
+   "addr": "0xCBDF",
+   "bytes": "dd7e00e640",
+   "mask": "ffffffffff",
+   "note": "the logic reads the colour of a cell: LD A,(IX+0) / AND 0x40; patched: CALL e_rd0"
+  },
+  {
+   "name": "local.read.right",
+   "addr": "0xCBEC",
+   "bytes": "dd7e02e640",
+   "mask": "ffffffffff",
+   "note": "the same, (IX+2): CALL e_rd2"
+  },
+  {
+   "name": "local.read.middle",
+   "addr": "0xCBF7",
+   "bytes": "dd7e01e640",
+   "mask": "ffffffffff",
+   "note": "the same, (IX+1): CALL e_rd1"
+  },
+  {
+   "name": "local.read.middle_only",
+   "addr": "0xCC04",
+   "bytes": "dd7e01e640",
+   "mask": "ffffffffff",
+   "note": "the same, (IX+1)"
+  },
+  {
+   "name": "local.read.left_even",
+   "addr": "0xCC11",
+   "bytes": "dd7e00e640",
+   "mask": "ffffffffff",
+   "note": "the same, (IX+0)"
+  },
+  {
+   "name": "local.read.right_even",
+   "addr": "0xCC1C",
+   "bytes": "dd7e01e640",
+   "mask": "ffffffffff",
+   "note": "the same, (IX+1)"
+  },
+  {
+   "name": "local.read.side",
+   "addr": "0xCC65",
+   "bytes": "7ee64020ef",
+   "mask": "ffffffffff",
+   "note": "the same, LD A,(HL) / AND 0x40; patched: CALL e_rdhl"
+  },
+  {
+   "name": "local.switch.colour",
+   "addr": "0xCE73",
+   "bytes": "3606e1cd94d0",
+   "mask": "ffffffffffff",
+   "note": "a wall switch pressed: LD (HL),6 / POP HL; patched: JP e_switch"
+  },
+  {
+   "name": "local.switch.on",
+   "addr": "0xCE76",
+   "bytes": "cd94d03a91cd",
+   "mask": "ffffffffffff",
+   "note": "where the hook goes on"
+  },
+  {
+   "name": "local.item.colour",
+   "addr": "0xCE9F",
+   "bytes": "77e1c13abbce",
+   "mask": "ffffffffffff",
+   "note": "a thing's next colour: LD (HL),A / POP HL / POP BC; patched: JP e_item"
+  },
+  {
+   "name": "local.item.on",
+   "addr": "0xCEA2",
+   "bytes": "3abbce3c32bbce",
+   "mask": "ffffffffffffff",
+   "note": "where the hook goes on"
+  },
+  {
+   "name": "local.fill.entry",
+   "addr": "0xBF4C",
+   "bytes": "087908112000e577",
+   "mask": "ffffffffffffffff",
+   "note": "fills a box of cells with a colour: EX AF,AF' / LD A,C / EX AF,AF'; patched: JP e_fill"
+  },
+  {
+   "name": "local.fill.on",
+   "addr": "0xBF4F",
+   "bytes": "112000e577",
+   "mask": "ffffffffff",
+   "note": "where the hook goes on"
+  },
+  {
+   "name": "local.sign.entry",
+   "addr": "0xB6FD",
+   "bytes": "21a158772377",
+   "mask": "ffffffffffff",
+   "note": "the door sign's four cells: LD HL,0x58A1; patched: JP e_sign"
+  },
+  {
+   "name": "local.sign.on",
+   "addr": "0xB700",
+   "bytes": "77237721c158",
+   "mask": "ffffffffffff",
+   "note": "where the hook goes on"
+  },
+  {
+   "name": "local.cycle.entry",
+   "addr": "0xB84A",
+   "bytes": "2121580612c5061e",
+   "mask": "ffffffffffffffff",
+   "note": "every colour of the window one step on, then the copy to the second map; patched: JP e_cycle"
+  },
+  {
+   "name": "local.walls.flash",
+   "addr": "0xFCA4",
+   "bytes": "064078e5c5060677",
+   "mask": "ffffffffffffffff",
+   "note": "the piece of wall that flashes: LD B,0x40 / LD A,B; patched: JP e_walls"
+  },
+  {
+   "name": "local.walls.on",
+   "addr": "0xFCA7",
+   "bytes": "e5c506067723",
+   "mask": "ffffffffffff",
+   "note": "where the hook goes on"
+  },
+  {
+   "name": "local.print.entry",
+   "addr": "0xD852",
+   "bytes": "2a045b3a065b47c5",
+   "mask": "ffffffffffffffff",
+   "note": "prints a box of characters: LD HL,(0x5B04); patched: JP e_print"
+  },
+  {
+   "name": "local.print.on",
+   "addr": "0xD855",
+   "bytes": "3a065b47c53a",
+   "mask": "ffffffffffff",
+   "note": "where the hook goes on"
+  },
+  {
+   "name": "local.joystick.port",
+   "addr": "0xAFA3",
+   "bytes": "afdbdf1fdae7",
+   "mask": "ffffffffffff",
+   "note": "XOR A / IN A,(0xDF) / RRA / JP C: the Kempston port by another of its addresses (0xDF is the SpecDrum on a Next); patched to 0x1F"
+  },
+  {
+   "name": "local.player.back",
+   "addr": "0xCCC1",
+   "bytes": "c9cd74d23a",
+   "mask": "ffffffffff",
+   "note": "behind the CALL of the plotter for the player: RET, then a room change"
+  },
+  {
+   "name": "local.object.erase_back",
+   "addr": "0xCEC1",
+   "bytes": "3a125be620",
+   "mask": "ffffffffff",
+   "note": "behind the CALL that takes an object off"
+  },
+  {
+   "name": "local.rocket.back",
+   "addr": "0x70D9",
+   "bytes": "f13d878787",
+   "mask": "ffffffffff",
+   "note": "behind the rocket's"
+  },
+  {
+   "name": "local.flame.back",
+   "addr": "0x70FE",
+   "bytes": "c9210000",
+   "mask": "ffffffff",
+   "note": "behind its flame's"
+  },
+  {
+   "name": "local.heli.back",
+   "addr": "0xBE74",
+   "bytes": "f1f53d8787",
+   "mask": "ffffffffff",
+   "note": "behind the helicopter's"
+  },
+  {
+   "name": "local.rotor.back",
+   "addr": "0xBE9D",
+   "bytes": "e1f1e53d87",
+   "mask": "ffffffffff",
+   "note": "behind its rotor's"
+  },
+  {
+   "name": "local.tail.back",
+   "addr": "0xBEC3",
+   "bytes": "3e05211500",
+   "mask": "ffffffffff",
+   "note": "behind its tail rotor's"
+  },
+  {
+   "name": "local.ball.back",
+   "addr": "0xB62A",
+   "bytes": "2100023e04cd",
+   "mask": "ffffffffffff",
+   "note": "behind the ball's and the hand's"
+  },
+  {
+   "name": "local.rider.back.1",
+   "addr": "0xBCFA",
+   "bytes": "3adbbd3c3c",
+   "mask": "ffffffffff",
+   "note": "behind the CALL that takes the player off in the scene of the rolling ground, one way"
+  },
+  {
+   "name": "local.rider.back.2",
+   "addr": "0xBD07",
+   "bytes": "3adbbd3d3d",
+   "mask": "ffffffffff",
+   "note": "the other way"
+  },
+  {
+   "name": "local.still.1",
+   "addr": "0x6E6D",
+   "bytes": "3e0132236f",
+   "mask": "ffffffffff",
+   "note": "the player taken off for a scene without him: the rocket's start; he goes at once"
+  },
+  {
+   "name": "local.still.2",
+   "addr": "0x6EEF",
+   "bytes": "cd3e713e01",
+   "mask": "ffffffffff",
+   "note": "the same, the start from the moon"
+  },
+  {
+   "name": "local.still.3",
+   "addr": "0xBC0F",
+   "bytes": "3e01dd21f7",
+   "mask": "ffffffffff",
+   "note": "the same, into the helicopter"
+  },
+  {
+   "name": "local.still.4",
+   "addr": "0xBCBC",
+   "bytes": "af32debd21",
+   "mask": "ffffffffff",
+   "note": "the same, onto the rolling ground"
+  },
+  {
+   "name": "local.main.loop",
+   "addr": "0xAE88",
+   "bytes": "3a7c5bb72820472a",
+   "mask": "ffffffffffffffff",
+   "note": "the head of the game's loop"
+  },
+  {
+   "name": "local.room.setup",
+   "addr": "0xD6D8",
+   "bytes": "3a045b875f160021",
+   "mask": "ffffffffffffffff",
+   "note": "builds the room 0x5B04"
+  },
+  {
+   "name": "gfx.player",
+   "addr": "0xABB8",
+   "kind": "data",
+   "bytes": "0000033f7f3f1e2000f0f0fce0f00cdc",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the player, 18 pictures of 2 x 2 cells, 32 bytes each, cell by cell"
+  },
+  {
+   "name": "local.gfx.astronaut",
+   "addr": "0x73BC",
+   "kind": "data",
+   "bytes": "00030f1f1f3f323200c0f8fc84040404",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the player on the moon, 18 pictures of 2 x 2 cells"
+  },
+  {
+   "name": "local.gfx.helicopter",
+   "addr": "0x77D4",
+   "kind": "data",
+   "bytes": "00000000000106080000000101fd03c0",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "3 cells high, 5 wide"
+  },
+  {
+   "name": "local.gfx.rotor",
+   "addr": "0x784C",
+   "kind": "data",
+   "bytes": "00000000ffff000000000000ff800000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "5 pictures, 1 x 4 cells"
+  },
+  {
+   "name": "local.gfx.tail",
+   "addr": "0x78EC",
+   "kind": "data",
+   "bytes": "00000004040808f0d010202000000000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "5 pictures, 2 x 1 cells"
+  },
+  {
+   "name": "local.gfx.rocket",
+   "addr": "0x7B0C",
+   "kind": "data",
+   "bytes": "00000000000101010000000000808080",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the rocket on the ground, 6 x 2 cells"
+  },
+  {
+   "name": "local.gfx.rocket.air",
+   "addr": "0x7B6C",
+   "kind": "data",
+   "bytes": "00000000000101010000000000808080",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the rocket in flight, 5 x 2 cells"
+  },
+  {
+   "name": "local.gfx.flame",
+   "addr": "0x7BBC",
+   "kind": "data",
+   "bytes": "2f2f6f7777717200f4d4f6eeee4e8e80",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "4 pictures, 1 x 2 cells"
+  },
+  {
+   "name": "local.gfx.hand",
+   "addr": "0xAA50",
+   "kind": "data",
+   "bytes": "0000fcfefeff7f370000000000000080",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the hand in room 57, 3 pictures of 2 x 2 cells"
+  },
+  {
+   "name": "local.gfx.ball",
+   "addr": "0xAB30",
+   "kind": "data",
+   "bytes": "00180c06070c187300081870e0603010",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the flash in room 57, 3 pictures of 2 x 2 cells"
+  },
+  {
+   "name": "local.gfx.arrow",
+   "addr": "0xA978",
+   "kind": "data",
+   "bytes": "00c0201f20c0000000301cff1c300000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the arrow, 1 x 2 cells, column by column"
+  },
+  {
+   "name": "local.gfx.mark",
+   "addr": "0xD0B9",
+   "kind": "data",
+   "bytes": "f0f0f0f0f0f0f0f0",
+   "mask": "ffffffffffffffff",
+   "note": "the mark of the life bar"
+  },
+  {
+   "name": "local.gantry.table",
+   "addr": "0x719E",
+   "kind": "data",
+   "bytes": "7c7a706f0302ac7a70570103c47a704f0104e47a70470105",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the start tower's four pieces: graphic, x, y, height, width"
+  },
+  {
+   "name": "local.room.table",
+   "addr": "0xD930",
+   "kind": "data",
+   "bytes": "d0d956dae7da32dba1db27dca4dcefdc",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "where each room's data stand, 64 words"
+  },
+  {
+   "name": "local.controls",
+   "addr": "0xD63D",
+   "kind": "data",
+   "bytes": "fedf02fe",
+   "mask": "ffffffff",
+   "note": "the control keys: port and mask, 3 bytes each"
+  },
+  {
+   "name": "local.plot.graphic",
+   "kind": "value",
+   "value": "0x5B04",
+   "note": "the plotter's graphic; the printer's first cell"
+  },
+  {
+   "name": "local.plot.x",
+   "kind": "value",
+   "value": "0x5B06",
+   "note": "x, then y from the bottom; the printer's rows, then columns"
+  },
+  {
+   "name": "local.plot.height",
+   "kind": "value",
+   "value": "0x5B08",
+   "note": "height, then width, in cells; the printer's colour"
+  },
+  {
+   "name": "local.plot.width",
+   "kind": "value",
+   "value": "0x5B09",
+   "note": "width in cells"
+  },
+  {
+   "name": "local.plot.colour",
+   "kind": "value",
+   "value": "0x5B13",
+   "note": "the colour of an object's box"
+  },
+  {
+   "name": "local.object.count",
+   "kind": "value",
+   "value": "0x5B7C",
+   "note": "moving objects of the room, then where their records stand (16 bytes each)"
+  },
+  {
+   "name": "local.room.number",
+   "kind": "value",
+   "value": "0x5B86",
+   "note": "the room, 1-64"
+  },
+  {
+   "name": "local.plot.mode",
+   "kind": "value",
+   "value": "0xD1F1",
+   "note": "the plotter's A"
+  },
+  {
+   "name": "local.box.from_map",
+   "kind": "value",
+   "value": "0xD1E5",
+   "note": "1: the box takes the colours of the second map"
+  },
+  {
+   "name": "local.colour.map",
+   "kind": "value",
+   "value": "0x5FD0",
+   "note": "the second map: the scenery's colours, 768 bytes"
+  },
+  {
+   "name": "local.sign.cells",
+   "kind": "value",
+   "value": "0x58A1",
+   "note": "the door sign's first cell"
+  },
+  {
+   "name": "local.arrow.end",
+   "kind": "value",
+   "value": "0x00D8",
+   "note": "x where an arrow is not drawn again"
+  },
+  {
+   "name": "local.player.place",
+   "kind": "value",
+   "value": "0xCD8B",
+   "note": "the player's x, y"
+  },
+  {
+   "name": "local.scene.wait",
+   "kind": "value",
+   "value": "0x5B12",
+   "note": "an object's flags: frames, 0x20 no animation, 0x40 two directions, 0x80 a platform"
+  }
+ ]
+}
