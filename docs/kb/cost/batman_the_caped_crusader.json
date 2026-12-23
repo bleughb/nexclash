@@ -16,10 +16,12 @@
   },
   {
    "calls": null,
-   "causes": [],
+   "causes": [
+    "verifier-mistake"
+   ],
    "date": "2026-12-23",
    "hours": null,
-   "retries": 0,
+   "retries": 1,
    "rounds": null,
    "stage": "B2",
    "tokens": null,

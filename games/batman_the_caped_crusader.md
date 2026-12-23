@@ -100,7 +100,7 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 
 ## Friction
 - reuse: [none: survey, dis, refs and dryrun as shipped were enough]
-- retries: [none: no counted attempt lost at this stage]
+- retries: [kb lesson.fades-need-sprites-off]: one second B2 (verifier-mistake: every check looked at passes, none at the frames in which a panel ends); no counted attempt lost.
 - environment: [none: no workaround needed]
 - hand-rolled: [none: nothing missing from the toolkit for this stage]
 - scratch: [none: screen rendering scripts outside the checkout, dropped]
@@ -117,3 +117,4 @@ Recording of the file to process: proved by content (155 of 185 chunks).
 - 2026-12-22 stage 1 design (plotters, object records, pictures of the whole recording and screen readers read; nothing built).
 - 2026-12-23 stage B1 (hooks, engine, sites): see Patch plan "Hooks (as built)".
 - 2026-12-23 stage B2 (record, verify, look: beta 1.0).
+- 2026-12-23 stage B2 (second build: sprites leave with the original's figures): 1 retry (verifier-mistake).
