@@ -1,7 +1,7 @@
 # Avenger (48K, top-down ninja maze with a scrolling tile view)
 
 ## Next session
-Stage: A0 (survey and suitability) closes with this check; A1 (the design) is open. Inputs: avenger.z80 sha256 8a6149bc4f71, avenger.rzx sha256 00d68650ae98, 15000 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage A1).
+Stage: B1. The design is in the Patch plan. Start with: `python tools/runner.py -d FOLDER next`.
 
 ## Snapshot and start (0b)
 48K; PC 41805 (0xA34D); IM 1, DI, I = 0x3F; up to 0 bytes below the interrupted SP; border 0. Plain: avenger.nex: tail at 0x5C00 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (168 bytes the game reads there, first 0x5B01); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -42,25 +42,106 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
   earlier survey's lead). A hardware-sprite design would take each record's x, y, graphic at 0xA4F2 and skip the compose,
   leaving the map unchanged; the game pass would then be shorter, so a pace hold is needed.
 - inferred: the player is the figure in the middle of the window.
-- unknown: which of the 7 records is the player; the record fields beyond those above; figure kinds and their count;
-  shuriken and effects drawing; whether collision reads the private tiles; the second renderer's purpose.
+- settled at A1 (Patch plan): the player is record 0xAE6A; fields, kinds and pictures are listed; nothing reads the private
+  tiles but the composer and the view copy; 0xD24C opens the picture row by row after a change of level.
 
 ## Patch plan (STANDARD 4-5)
-- Routine 0xA4F2: figure compositor (into character slots). Evidence: 0xA551 LD (HL),C (private code into the map);
-  0xA56B LDI (tile bytes into the private tile)
-- Routine 0xB2A8: screen copier (tile renderer). Evidence: 0xB2BF LD (IY+0),A; 0xB2D0 LD (HL),E
-- Chosen: not yet (stage 1). Rejected: not yet (stage 1).
-- See-through effect: no: 8 figure plotter(s) measured, none draws the scenery through its figures; the default (solid) stands
+- First questions: clash: yes, strong to the eye: a figure is composed into tiles that keep the scenery's colour, so on black floors the ninja and the beasts are a green, cyan or yellow net in a net of the same colour, and on grass and boards they are black on dark texture. BASIC: no. Edition: 48K game (the listed file is a 128K-mode snapshot of it), one load. In play: yes. Relative: none known.
+- Seen: the whole recording, 83,166 frames: all 21 levels (0xB188 = 0 to 20), the last screen and the page after it. Interrupts are never on.
+- Structure (read at A1): one pass is 0xA0D4-0xA15D. 0xA4BB: 0xCA51 sorts the seven records by the line of their feet (list at 0xCACD), 0xA4F2 composes each into private tiles, 0xA7AE copies the view (0xB27A) and puts the map back, 0xC47C thinks for the beasts, 0xB8CD moves the message.
+- Record (28 bytes; seven from 0xAE6A): +0/1 x and +2/3 y in the level in pixels, +6/7 picture, +8/9 mask, +10 step of the walk, +11 way it looks (bit 1: mirrored, bit 7: stands still), +12 height in cells, +13 low 3 bits width in cells, +15 first private tile, +16 not 0: in use.
+- Who is who: record 0 (0xAE6A) the ninja, 32 x 32 (the keys write its +11 at 0xACAB); records 1 to 3 beasts, bursts and smoke, 24 x 24; records 4 and 5 things that lie about (chest, key, scroll, bottle and so on), 16 x 16; record 6 the thrown star, 16 x 16.
+- Pictures, cells row by row, 8 bytes a cell, picture then mask: ninja 21 at 0x5EC0-0x73BF; beasts 0x73C0, 0x74E0, 0x7600, 0x7720, 0x7840, 0x7960, 0x7A80, 0x7BA0 (table 0xD3B1, two steps each), 0x7CC0 and 0x7DE0 (in no table, never drawn), burst 0x7F00, smoke 0x8020 (two steps each); things 15 at 0x5B00-0x5EBF. The step is added by 0xADF8: BC mask, DE picture come back ready.
+- What a pixel means: mask 1 and picture 1: ink; mask 1 and picture 0: paper; mask 0: scenery (a few single pixels of the burst's neighbours have picture 1 there: they turn the scenery over; dropped). A figure is a body of ink with a ring of paper one pixel wide and details of paper inside.
+- Routine 0xA4F2: figure plotter. Evidence: 0xA551 LD (HL),C
+- Routine 0xB2A8: screen copier. Evidence: 0xB2BF LD (IY+0),A
+- Routine 0xD24C: attribute writer. Evidence: 0xD274 LD (HL),A
+- Routine 0xD214: attribute writer. Evidence: 0xD221 LD (HL),0; runs first at frame 15,801 of the recording, 24 times in all (whole recording replayed)
+- Chosen: patch.scratch-redirect (render.target.back_buffer true: 0xA551 LD (HL),C puts private tiles into the map, 0xB2BF copies them; plot.call_target_redirectable true: 0xA5C5, 0xA818, 0xAB6D CALL 0xADF8 are the only places where a picture address is made; screen.gameplay_reads_figure_pixels false: the trial below; the plotter is given an empty picture and an empty mask, so it writes the clean tile back in its own time); patch.display-atomic-switch (hook.updates_visible_image true: 0xB2BF; view and sprites change in one gap below the window); patch.pace-limiter (the original's copy time waited out); patch.preserve-r (0xAD4F, 0xC812, 0xC8E6, 0xC9A7, 0xD2FA, 0xD3A7, 0xDA25 LD A,R: choices). Rejected: patch.xor-shadow and patch.xor-overlay-keep-ula (mask and picture, 0xA82B OR (HL), no XOR figure on the screen); patch.attribute-shadow (0xA55C copies the tile's own colour, no figure colour); optimise.pattern-cache (at most 7 figures: each owns its patterns and loads them when its picture changes); patch.pixel-ownership (the ink would stay on the ULA in the scenery's colour).
+- Design, hook 1 (three sites, 3 bytes each: 0xA5C5, 0xA818, 0xAB6D, all CD F8 AD): the stub calls 0xADF8 itself (it may beep and steps the walk), notes BC, DE and IX in the hook's table, and returns with BC = DE = 0x8140, 128 bytes of zeros. The composer runs in full and leaves the clean tile. The SP is the game's own stack here.
+- Design, hook 2 (0xB297, CD A8 B2): the view copy. Read the beam; wait until the window (lines 8-119) has been shown, that is start between lines 120 and 240; copy the 14 x 23 cells at 28 MHz by the hook's own loop (about 55 lines); send the changed patterns; set the sprites; then wait until the original's copy would have ended: 100,300 T with memory waits (99,426 to 100,929 at 24 copies in 12 places, CMIOSimulator). The longest wait for the beam and the fast copy together are under 86,000 T, so the time always fits.
+- Colours of the copy: the original writes them only when 0xD2A6 is 0; if not, IY is 0 and it writes 322 bytes from address 0 into the ROM. The hook's copy skips them then: with a writable page at slot 0 they would hit the hook.
+- Which figures: the records in the order of the list at 0xCACD, those with +16 not 0 that hook 1 noted in this pass. Place on the screen: (x and 0xFFFE) - 8 * column + 40, y - 8 * row + 8, with column and row from (0xB275) - 0xDD9F = row * 96 + column (subtracting 0xDE00 is wrong at the left and top edge). Proved by drawing them: 440 views in 11 places with random keys, 888 figures, clean view plus these figures is the original's window pixel for pixel, all views.
+- Sprite memory: 4-bit patterns, 128 at most. The pictures would need 84 + 96 + 15 = 195, so they stay in a bank and are sent when a record's picture changes: two sets of 4 patterns for each of records 0 to 3, two sets of 1 for records 4 to 6: 38 patterns, 22 hardware sprites at most. The set not on show is written, then shown. Mirrored by the sprite's own bit (a 24-wide picture moves 8 pixels then: its spare column changes sides).
+- Which display lines: the original's copy starts anywhere in the frame and runs 1.4 frames, so a step is torn through the window and through the figure in most passes; in the build view and sprites change below the window, whole. A hook that starts the copy inside lines 8-119 would show a torn step, and sprites set before the copy would stand 8 pixels off the scenery for a frame.
+- Pace: hook 1 adds about 150 T a figure; hook 2 takes that off its own wait (figures counted). All other code runs at 3.5 MHz as before, its beeps too. Expected 1.00. The passes last 2.3 to 5 frames.
+- Hook memory: stubs in free ROM bytes of the ROM copy at slot 0, the hook page at slot 0 while a hook runs, pictures in banks of their own at slot 1 while they are sent. Nothing in the game's RAM; its zeros at 0x8140-0x86FF are only read (no byte there read or written in 83,166 recorded frames and 40,000 of random keys). Variables in the hook page, none in 0x2000-0x3FFF of the ROM copy.
+- Reads its own picture: no. The whole recording was run twice, the second time with every picture and mask zeroed (0x5B00-0x80FF): at every 200th frame all memory from 0x8100 up was equal but the private tiles' pixels (0xF4E0-0xF7D7), the stack's dead bytes and, on the end pages, the kept copy of the panel.
+- Build's own bytes: none of code or logic; the private tiles 0xF4E0-0xF7FF hold clean scenery in place of figures (written by 0xA4F2-0xAC62, read by 0xB2A8 only).
+- Nearest finished game: Gyroscope and Preliminary Monty (plotters run in full on an empty picture, sprites shown at the flip). Different here: no interrupt, no frame wait, a view copy longer than a frame, pictures sent on change.
+- Default 1: met: ninja, beasts, bursts, smoke, things and the star are sprites, solid; the composer has one caller (0xA4DC) and three places that take a picture.
+- Default 2: met: floors, walls, doors, gratings, torches, water, frame, panel, texts stay on the ULA.
+- Default 3: met: the order of the list at 0xCACD (feet lower on the screen: in front). No scenery is drawn over a figure anywhere: walls and door frames lie under them in the original too.
+- Default 4: met: one fixed colour a kind from a table in the build: ninja dark white; axe man 0x73C0 bright red, hunched beast 0x74E0 bright magenta, swordsman 0x7600 bright cyan, ogre 0x7720 yellow, serpent 0x7840 bright green, spider 0x7960 magenta, bone man 0x7A80 bright white, robed man 0x7BA0 bright blue, burst bright yellow, smoke and star bright white. The ink of the picture takes the colour, details and ring are black. No screen cell is read. Provisional.
+- Default 5: met: figures stay as long as the original shows them, see Hide and Event.
+- Hide 0xCD16: the original keeps its figures +1 frames (random keys and recording): the screen is wiped from the top, sprites go at the start of the frame. All ways out of play lead here (0xA187, 0xA1A8, 0xDB3A, 0xDB68, 0xCC53, 0xCBED).
+- Hide 0xD214: the original keeps its figures +10 frames (recording): the picture closes column by column from both sides, 11 steps with a beep each (0xD236 CALL 0xBF32); the sprite clip window follows each step: after step n columns 5+n to 27-n are left, after 0xD23F none.
+- Hide 0xD248: the original keeps its figures +0 frames (recording): the picture is closed; the next view opens from the middle: 0xD29A CALL 0xBF32, seven steps, the clip window is rows 7-n to 8+n.
+- Beam 0xB297: sprites change right after the copy, between lines 150 and 300, never inside the window.
+- Cells that hide a figure: ink equals paper only in the closed parts of the picture (colour 0, the clip window covers them) and for single steps while the whole picture's inks run round on the last screen (0xDB6E); 11,759 views of the recording looked at.
+- Texts over the window: 0xBC1C prints into rows 7 and 9 while the figures stand: "KWON HAS REPLENISHED- YOUR ENERGY!" (0xA2C0, 0xA2C8), "YOUR CONSTANT CALLS HAVE ANGERED KWON" (0xA29D, 0xA2A5), "KWON IS WAITING" for the pause (0xA255). In the original the letters cover the ninja. Hook 3 at 0xBC1C (08 E5 D9): if HL lies in rows 1-14 and sprites are on show, the cells of the text (as many as DE has characters up to 0) are cut out of the figures' patterns; the next view copy sends them whole again.
+- Item colours: 0xDB02 (called at 0xB27A) steps the ink of the things' private tiles (0xDCA5, 0xDCAE) through black, blue, red, magenta, one a pass, and keeps the paper of the floor: on black floors the thing is a coloured square. The sprite takes the same four inks at the same step (0xDB35), on a bright white body, black ring; before the hook's copy the eight colours are those of the tiles under the thing (from the save buffer, record +20/21), after it the game's again.
+- Figure colours: game: chest, key, scroll, bottle, the other things of records 4 and 5: 0xDB14 OR C and 0xDB15 LD (HL),A write their four inks
+- Attribute squares: none left: the things' cells keep the floor's colour in the hook's copy
+- See-through effect: no: mask and picture (0xA82B OR (HL), then 0xA82D XOR (HL)); the default (solid) stands
 - Player colour: dark white
-- Player figure: not told: the record that holds the player is not identified
-- Figure outline: not yet (stage 1)
-- Figure mask: not yet (stage 1)
-- Blitter evaluation: not used because no design yet (stage 1) (docs/DDMA.md).
+- Player colour, look at it: on the white floors (half of the levels) dark white is seen but weak, for the ninja's picture is a chequer; bright red is on no floor or wall and stands out in all five places of the sheet. Build it as the NXC option `Ninja bright red` (the axe man then takes red, not bright); dark white stays the default until a person chooses.
+- Player figure: frame 9654, 116,54-137,79: record 0xAE6A, the one the keys write to (0xACAB LD (0xAE75),A); the box is the ink of its picture at the record's place
+- Figure outline: mask: the ring of paper round the body; its pixels above, below, left and right of the ink become the outline, 1 pixel, black, one colour for all; ring pixels that touch the ink only diagonally are left out. NXC option `No figure outlines`, off
+- Holes: the game's own: ink and paper inside the ring are solid, gaps between legs and arms with mask 0 stay open
+- Items: chest, key, scroll, bottle and the rest are sprites; the coloured block where the level map holds a gate or lift is scenery (tile colours 0xDC09-0xDC11, 0xDACA) and stays
+- Paint names from the start: RECOLOUR (ninja, axe_man, beast, swordsman, ogre, serpent, spider, bone_man, robed_man, burst, smoke, star, thing), COLOURS, colour_identity, scenery_map (tiles 0xF000 with colours 0xDC00, level blocks 0xC02C).
+- Controls: menu 1 keyboard, 2 Kempston, 3 cursor joystick, 4 Interface II, 0 start; the Kempston choice is the game's own and is kept. In play 5 6 7 8 and 0 with choice 3; 1 pauses, 2 calls Kwon.
+- Rooms: not forced: the recording plays all 21 levels and every place on the fact page that writes the screen in play is in it (18 of 18).
+- Clean scenery: possible: scrolling tiles: the ULA holds the scenery alone after every view copy
+- Smooth redesign: possible: the view moves by whole cells (8 pixels) with the ninja, one step a pass, a pass 2.3 to 5 frames; the ninja stands still in the middle but near the level's edges. Level map 96 x 48 codes at 0xDE00, unpacked by 0xB1A5 from 24 x 12 blocks (0x8700 + 288 a level) of 4 x 4 codes at 0xC02C; tile pixels 0xF000, colours 0xDC00. Only 0xB2A8 draws the window. The fast copy leaves about 0.8 frame of each pass idle: room for a view half a step on, on Layer 2, sprites half a step with it.
+- Blitter evaluation: CPU for the view copy (tile lookups cannot be a block copy); DMA for the patterns, at most 7 x 512 bytes a pass and usually under 1,500 (docs/DDMA.md)
+- Draws 0xB2BF-0xB2E1: the view copy, stays, with clean tiles.
+- Draws 0xD274-0xD27D: opening picture, stays, clip window follows.
+- Draws 0xD221-0xD227, 0xD23F: closing picture, stays, clip window follows.
+- Draws 0xDB82: inks of the last screen run round, stays; figures stay.
+- Draws 0xA268: the pause text's ink, stays.
+- Draws 0xB8E6-0xB92E: message bar under the window, stays.
+- Draws 0xBC3D-0xBC91: texts and digits, stays; in the window they cut the figures.
+- Draws 0xBCD1-0xBCDA, 0x9FEB-0x9FF6: window blackened and panel put back at the start of a game, stays.
+- Draws 0xCBAB, 0xCC14-0xCC1B: energy signs on the left, stays.
+- Draws 0xBD4B-0xBD5B, 0xBDBD-0xBDC1, 0xBDE5, 0xBE00, 0xBE1B, 0xBE63: faces on the right, their colours, and the object in the panel, stays.
+- Draws 0xCCB6-0xCCCD, 0xCD07-0xCD23: menu page and wipe, stays.
+- Draws 0xA173-0xA17E: panel kept in the map's memory at the end of a game, stays.
+- Draws 0xA551, 0xA56B-0xA579: private tiles into the map, clean tile copied, stays as it is.
+- Draws 0xA5EE, 0xA612, 0xA636, 0xA65A, 0xA67E, 0xA6A2, 0xA6C6, 0xA6EA, 0xA70C-0xA791: figure shifted, first line and last bytes: sprite, writes the clean tile.
+- Draws 0xA82F-0xA8A6: figure on a cell edge: sprite, writes the clean tile.
+- Draws 0xA96F, 0xA997, 0xA9BF, 0xA9E7, 0xAA0F, 0xAA37, 0xAA5F, 0xAA87, 0xAAAF-0xAB34: figure shifted and mirrored: sprite, writes the clean tile.
+- Draws 0xAB99, 0xABB1, 0xABC9, 0xABE1, 0xABF9, 0xAC11, 0xAC29, 0xAC41: figure mirrored on a cell edge: sprite, writes the clean tile.
+- Draws 0xA7DF: map put back, erases.
+- Draws 0xB201-0xB207, 0xB225-0xB22B: level unpacked, stays.
+- Rewritten in the drawing code: 0xA4B9 (tile address), 0xB2A4 and 0xA935 (kept SP), 0xB275 (view's origin), 0xD2A6 (picture closed): data, none an operand of a hooked instruction.
+- Event first start: page cleared, panel drawn, window opens; figures from the first copy on, clipped.
+- Event menu: figures none.
+- Event room change: closes, new level, opens; figures stay and are clipped, by 0xD214 and 0xD24C.
+- Event lost life: there are none, one energy bar. At its end (0xCAFA) 0xA0F2 turns the ninja through 31 passes by the table 0xA221, drawn by the same composer; figures stay (reached by a turned decision).
+- Event game over: a text in the message bar, then 0xCD16; figures go at 0xCD16.
+- Event second game: as the first start.
+- Event pause: 0xA241, text in row 7; figures stay, cut by the text.
+- Event box: Kwon's messages, rows 7 and 9; figures stay, cut by the text (three times in the recording).
+- Event pick-up: the record's +16 goes to 0; the sprite is gone with the next copy.
+- Event level end: as room change.
+- Event ending: 0xDB37 at frame 81,650: inks run round over the still picture with its figures, then 0xCD16 and the page.
+- Not understood: none. Not reached: the angry Kwon's text and the end by lost energy in real play (turned decisions only).
+- Biggest risk: the text cut-outs and the two clip windows are small paths that play seldom shows.
+- Design asks: effects, outlines, colour differs, colour none, items
+- Pace start: 20-30:3; 60-70:0
+- Pace keys: 5, 6, 7, 8, 0
+- Pace pass: 0xB2A8
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
 - [local: the earlier survey's model is specific to this game's renderer] worked: reading the two CALLs of the draw pass
   (0xA4F2, 0xB2A8) showed figures composed into private tile codes, which the pixel tools show only as one screen copier.
 - [local: nothing failed at this stage, the first check run passed the survey] failed: nothing to record.
+- [local: replay with every figure picture and mask zeroed] worked: 25 seconds showed over the whole recording that no logic reads the figures and that the composer needs no change but an empty picture.
+- [local: the figures drawn by a model over the blanked game] worked: comparing clean view plus model with the original's window found a wrong origin formula in the plan before any hook was written (80 of 440 views differed, all at an edge of a level).
+- [local: item colours looked like the map's] failed: the coloured squares under the chests were first taken for tile colours; the blanked replay kept them, and the write was found in the call right before the copy (0xDB02). Cost: ten minutes. Sign: the squares are exactly the figure's cells.
 
 ## Friction
 - reuse: [none: nothing hand-made]
@@ -70,10 +151,11 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - scratch: [none: nothing kept]
 
 ## Technique use
-- [none: no card or probe used this stage]
+- patch.scratch-redirect: the plotter's source is redirected (an empty picture), not its target
 
 ## Lesson use
 - [none: no shared lesson read]
 
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
+- 2026-12-23 stage A1 (design: the composer runs on an empty picture, sprites from the seven records, view copied at 28 MHz below the window).
