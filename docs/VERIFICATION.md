@@ -318,6 +318,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Alter Ego (128K) (alter_ego): `alter_ego.nex` d8b512825a48cfce9b91a61a0a8aa545, `alter_ego_sprites.nex` 37649cedbd05268f8626873ac6b8d5a7; verified never
 - B.C. Bill (48K) (b_c_bill): `b_c_bill.nex` caa254b7d7bdfc0606536efb6b51ff2f, `b_c_bill_sprites.nex` 6f8f96282a6e9a566127f344ccc9e1e1; verified 2026-12-21
 - Batman: The Caped Crusader, A Fete Worse than Death (128K) (batman_the_caped_crusader): `batman_the_caped_crusader.nex` a402a72e1df3828714a1e33c48c2ed65, `batman_the_caped_crusader_sprites.nex` ee4106a7bb194d9372526f2ee1a9cd2b; verified never
+- Batman: The Movie (128K) (batman_the_movie): `batman_the_movie.nex` 553ebfd19d575ba5b79e63dbe0640c14, `batman_the_movie_sprites.nex` 00f5f9ddd222aa094d4e2409199ae04f; verified never
 - Bounder (48K) (bounder): `bounder.nex` e7af58f50e5f9aeb0f39c6219cd7e5ee, `bounder_sprites.nex` f87b664033e63d4ac7b1585c6e9395c0, `bounder_nooutline.nex` 527a027a882a7b194dcb1dc1c0f6d3e5; verified never
 - Brian Bloodaxe (The Edge, 1985, 48K) (brian_bloodaxe): `brian_bloodaxe.nex` bcc164ffc00ed6421872988f3bcc9ab7, `brian_bloodaxe_sprites.nex` 11332fcd0fe530de8357ff3fc7eb17e8; verified never
 - Deathchase (48K) (deathchase_1983_micromega_16k): `deathchase_1983_micromega_16k.nex` 542a22e3b1dad2cb448729876a97b87d, `deathchase_1983_micromega_16k_sprites.nex` 8a8d25d8a3d40fca196a7e58b55d13d8; verified 2026-12-20 (machine-played)
@@ -336,6 +337,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Ms. Pac-Man (128K) (ms_pac_man): `ms_pac_man.nex` 03611b1ca82657d004baaf57fa471bf4, `ms_pac_man_sprites.nex` 4f4abe8269f1d2cc36f57cbc801e4afb; verified never
 - Nebulus (48K) (nebulus): `nebulus.nex` 7b4464d1e42aa0106d044e4333da7952, `nebulus_sprites.nex` 39cd9d980d7e1542e790f38b4753a2f3; verified never
 - Nether Earth (48K) (nether_earth): `nether_earth.nex` bc601e5995fd3cea2c94bede237f6b22, `nether_earth_sprites.nex` 61a2425aacff5ea8f4cbe2511ad011f3; verified 2026-12-22
+- Pang (128K) (pang): `pang.nex` b49112ee89b32d52f396da3188d5d5ab, `pang_sprites.nex` 0ac348b7db5c78e38bcac57700bfddf6, `pang_nooutline.nex` b77a44c3121d154a2b12629df911b223, `pang_yellow.nex` cb659461af55466a77122427b6b0b289, `pang_magenta.nex` c04f4a0dcb290f7aa8b124e9ee2a46ac; verified never
 - Pippo (48K) (pippo): `pippo.nex` 6ee5e513d7dc48fd33cfdc353f3ad8d9, `pippo_sprites.nex` 448979fb68a61c6aafbee9be79f1d751, `pippo_nooutline.nex` 7f7a0f7b79f4b549b670605d6e0dd572, `pippo_original.nex` 8e53d840478329e695c0410fad6d0982, `pippo_steps.nex` c8705f83fe10d0a29bdf6c1922b2c7b8; verified never
 - Pogo (48K) (pogo): `pogo.nex` b4e07dae7fae259bf8a6a1675a164492, `pogo_sprites.nex` afff33de23803e5adb72e80172330d20, `pogo_nooutline.nex` a5cdacf26508c67dbd6b89359129c825, `pogo_solid.nex` f3fbc866810a0a938210faf58997b325, `pogo_solidmagenta.nex` 31474dde69df55e91d8164116e5fa075; verified never
 - Preliminary Monty (128K) (preliminary_monty): `preliminary_monty.nex` 4014b8c790fb053e3d38a13ebdb6e000, `preliminary_monty_sprites.nex` 1e12ae9db3d141e3a7d17943b1301884; verified never
