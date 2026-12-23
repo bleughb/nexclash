@@ -24,6 +24,7 @@ T = sitetable.load(GAME)
 S = T.site
 VIEW, STEPC, STEP = S('local.view.entry'), S('local.pan.step.call'), S('local.pan.step')
 MAIN, FILL, TITLE_VIEW = S('local.main.entry'), S('local.colour.fill'), S('local.title.view')
+MAINC, MAINJ = S('local.main.call'), S('local.main.jump')      # the only ways to MAIN: the wait lies on them
 INSTALL, ISR, CLICK = S('local.irq.install'), S('irq.handler'), S('local.click')
 MODE, STEPS = S('local.pan.mode'), S('local.pan.steps')
 ROM_ORG = 0x386E                # not-address: the hook page's code starts in the 48K ROM's 0xFF span
@@ -51,8 +52,8 @@ TARGET_T = {(0, 0): 125800, (1, 0): 126300, (2, 0): 107550, (3, 0): 107550, (2, 
 #          original on leaves it out: 106,821 to 224,177). es_t x 224
 VIEW_ULA = 1.023                # the same share for a view (1.020 to 1.027 by caller)
 NEW_ROWS = 7                    # not-address: steps left after the DEC when an up / down step composes new rows
-HK = {VIEW: ('e_view', 3, 'view'), STEPC: ('e_step', 3, 'step'), MAIN: ('e_main', 3, 'main'), FILL: ('e_fill', 3, 'fill')}
-OPS = {VIEW: b'\xc3', STEPC: b'\xcd', MAIN: b'\xc3', FILL: b'\xc3'}
+HK = {VIEW: ('e_view', 3, 'view'), STEPC: ('e_step', 3, 'step'), MAINC: ('e_main', 3, 'main'), MAINJ: ('e_main', 3, 'main'), FILL: ('e_fill', 3, 'fill')}
+OPS = {VIEW: b'\xc3', STEPC: b'\xcd', MAINC: b'\xcd', MAINJ: b'\xc3', FILL: b'\xc3'}
 INTER = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
 MENU_QUICK, MENU_FAST = 'Quick turning', 'Fast slide'
 WHAT_QUICK = ('no wait after a turn, a look up or down or a new view: the next one can start as soon as the picture is '
@@ -118,7 +119,8 @@ class Patch:
         self.sites = [(a, T.expected(n)[:k], OPS[a] + self.syms[s].to_bytes(2, 'little'))
                       for a, (s, k, _w), n in ((a, HK[a], nm) for a, nm in ((VIEW, 'local.view.entry'),
                                                                             (STEPC, 'local.pan.step.call'),
-                                                                            (MAIN, 'local.main.entry'), (FILL, 'local.colour.fill')))]
+                                                                            (MAINC, 'local.main.call'),
+                                                                            (MAINJ, 'local.main.jump'), (FILL, 'local.colour.fill')))]
         self.sites.append((INSTALL + 1, T.expected('local.irq.install')[1:3], isr))
         self.isr = isr
         self.extra_banks = {PAGE // 2: self.page + bytes(8192)}
@@ -375,7 +377,7 @@ def event(patch, kind, get, R, page, speed, rom, psite, fast=8.0):
     Sim = _rw()
     sp0 = R[RSP]
     ret = get(sp0) | get((sp0 + 1) & 0xFFFF) << 8
-    stop = {'step': (STEPC + 3, sp0), 'main': (MAIN + 5, sp0), 'fill': (FILL + 3, sp0)}.get(kind, (ret, (sp0 + 2) & 0xFFFF))
+    stop = {'step': (STEPC + 3, sp0), 'main': (MAIN, sp0 - 2 * (R[RPC] == MAINC) & 0xFFFF), 'fill': (FILL + 3, sp0)}.get(kind, (ret, (sp0 + 2) & 0xFFFF))
     fl, info = [], {}
     o = _Ov(get)
     so = machine(Sim, o, list(R), 'o')
@@ -563,6 +565,8 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
             R = h.sim.registers
             if pc in INTER and prev not in (pc - 1, pc - 2):
                 h.fail('jump into a patched instruction', (pc,))
+            if pc == MAIN and prev not in (MAINC, MAINJ):
+                h.fail('the main loop entered from elsewhere, past the wait', (prev,))
             if pc == INSTALL:
                 c['interrupt installs'] += 1
             if h.ctx:

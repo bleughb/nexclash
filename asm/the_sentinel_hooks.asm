@@ -9,8 +9,9 @@
 ;   screen or into the pan buffer) runs from its second instruction at 28 MHz and returns to the hook. The hook measures
 ;   the time it took, works out the original's (V_CAL: this machine's own ratio, measured once) and keeps the
 ;   difference in V_DEBT. Title landscapes (called from 0x84C5) owe nothing.
-; - e_main (local.main.entry: LD A,0 / LD (0x60E4),A -> JP e_main): the main loop's start, the first point after a turn
-;   or a new view where the game takes keys: waits V_DEBT out, the game clock running as it did in the drawing. So a
+; - e_main (local.main.call: CALL 0x8309 -> CALL e_main; local.main.jump: JP 0x8309 -> JP e_main; no other way leads
+;   there): just before the main loop's start, the first point after a turn or a new view where the game takes keys: waits
+;   V_DEBT out, the game in the state it draws in, its clock running as it did in the drawing, then goes to 0x8309. So a
 ;   view appears sooner, and a turn, a look up or down, an object made or a robot changed takes the original's time.
 ;   The option byte v_quick (NXC option "Quick turning", off) owes nothing: no wait.
 ; - e_step (local.pan.step.call: CALL 0xB3C6 -> CALL e_step): the click 0x8D03 at the caller's speed, then the step
@@ -236,8 +237,8 @@ es_t:   dw 562, 564, 480, 480, 888, 1056
 v_fast: db 0                    ; NXC option "Fast slide": 1 = pan steps not held
 v_quick: db 0                   ; NXC option "Quick turning": 1 = no wait for the time a view saved
 
-; ---- local.main.entry: JP e_main (the covered LD A,0 / LD (0x60E4),A run here). R: read at Q + 4; the game goes on at
-; SITE_LOCAL_MAIN_ENTRY + 5 with Q + 2 (5 M1s from the LD R,A: POP BC, POP AF, LD A, LD (nn), JP).
+; ---- local.main.call: CALL e_main, local.main.jump: JP e_main (their address patched only). R: read at Q + 5 (Q before the
+; site's fetch); the main loop starts at Q + 1 (4 M1s from the LD R,A: RET, POP BC, POP AF, JP).
 e_main: push af
         call getr
         push bc
@@ -260,13 +261,11 @@ neg_main:
         call wait
 em_x:   pop hl
         pop de
-        ld b,9                 ; not-address: R fix-up, 4 read + 5 to the game - 2, + 2: getr's CALL, setr's RET
+        ld b,8                  ; not-address: R fix-up, 5 read + 4 to the main loop - 1
         call setr
         pop bc
         pop af
-        ld a,0
-        ld (SITE_LOCAL_MAIN_STATE),a
-        jp SITE_LOCAL_MAIN_ENTRY + 5
+        jp SITE_LOCAL_MAIN_ENTRY
 
 ; ---- local.colour.fill: JP e_fill (the covered LD (0xB956),A runs here). First of all: the
 ; interrupt routine reads it, in the wait too. R: read at Q + 5; the game goes on at SITE_LOCAL_COLOUR_FILL + 3 with
