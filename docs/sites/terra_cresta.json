@@ -205,9 +205,9 @@
   {
    "name": "local.ready.text_end",
    "addr": "0xAA66",
-   "bytes": "c9",
-   "mask": "ff",
-   "note": "RET after the text (see local.ready.print)"
+   "bytes": "c921208d18",
+   "mask": "ffffffffff",
+   "note": "RET after the text (see local.ready.print) / LD HL,0x8D20, the next routine"
   },
   {
    "name": "local.frame.commit",
