@@ -1,5 +1,7 @@
 # Zorro (48K, U.S. Gold 1986 flip-screen platform adventure)
 
+Techniques: `patch.display-atomic-switch`, `patch.preserve-r`, `patch.restore-speed`
+
 ## Next session
 Stage: B2 done or running: see the Stage log. Next: a board test (B3).
 
@@ -67,6 +69,9 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 - Player figure: frame 2498, 53,144-71,164: record 0 at 0x637E (0xE8E2 writes it from his place); the box is the ink of his picture 2 at the record's place
 - Figure outline: mask: people and plant bring a ring of paper: its pixels above, below, left and right of the ink stay, 1 pixel, black (bright white if the hero is black); swords get a ring from their ink, the things of the room none, for they are black themselves. NXC option `No figure outlines`, off
 - Holes: the masks' own: between legs and arms open
+- Figure mask: bull_head frame 0 5,6-6,6 hole: an eye; the game gives this picture (29) no mask (all its mask bytes are 0), so the original shows the wall through it
+- Figure mask: bull_head frame 0 9,6-10,6 hole: the other eye, the same evidence
+- Figure mask: bull_head frame 0 7,11-8,11 hole: the nose, the same evidence
 - Items: things to fetch are sprites
 - Paint names from the start: RECOLOUR (hero, guard, sword, barrel, star, plant, thing), COLOURS, colour_identity, scenery_map (room lists at (0x7400 + 2 * room), tiles by 0xED18)
 - Controls: BASIC asks: 1 keys, 2 Interface 2, 3 Kempston, 4 cursor; the game's own Kempston stays. ENTER and SYMBOL SHIFT held together at a pass's end (line 150) go back to the question.
@@ -98,10 +103,14 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 - Not understood: none. Not reached: the pause; the high score line in play.
 - Biggest risk: small: hook 1 reads the shown half of the records, never the wanted half; the look of the hero's colour.
 - Design asks: effects, outlines, colour differs, colour none, items
-- Pace start: 103-106:3; 239-242:ENTER; 258-262:ENTER
+- Pace start: 100-106:3; 236-242:ENTER; 272-278:ENTER
 - Pace keys: K:LEFT, K:RIGHT, K:UP, K:DOWN, K:FIRE
 - Pace pass: 0xF2D2
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look moment 1: build 7a125f02: same room, the hero falls from the upper floor in both (two frames apart); he is dark white with his black ring and sword, solid; nothing behind him.
+- Look moment 2: build 7a125f02: same place; hero before the black pillar: his white body covers it, his black ring parts him from the light wall; bull, barrels, lying man and horseshoe black as in the original.
+- Look moment 3: build 7a125f02: same place; the guard steps out of the left doorway, dark red, sword and all, plain before the black arch where the original loses him; hero as before.
+- Look moment 4: build 7a125f02: same place; hero as before, the guard gone in both, nothing left in the doorway; no coloured cell anywhere.
 
 ## Build (B1)
 - Engine `zorro`: the box is shown one step earlier, sprites from the records' shown half in place of the copy.

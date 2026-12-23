@@ -1,0 +1,149 @@
+{
+ "name": "zorro",
+ "game": "Zorro (48K)",
+ "doc": "zorro.md",
+ "engine": "zorro",
+ "reference": "zorro",
+ "inputs": {
+  "snapshot": {
+   "name": "zorro.z80",
+   "md5": "55dee0215529af326a5b2958e472c702",
+   "path": "zorro/zorro.z80",
+   "note": "the recording's own start state, in BASIC at ENTER YOUR JOYSTICK"
+  },
+  "recordings": [
+   {
+    "name": "zorro.rzx",
+    "md5": "1143c31366df64e7568fe3c02fcf05bb",
+    "path": "zorro/zorro.rzx",
+    "role": "verify: the whole game played by a person, all 15 rooms to the end page (47,759 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "zorro"
+ ],
+ "own_modules": [
+  "zorro"
+ ],
+ "data": [
+  "asm/zorro_hooks.asm",
+  "docs/profiles/zorro.json",
+  "docs/sites/zorro.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "zorro.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 10,
+  "note": "auto: every box by the original's code and the build's from one state (registers with R, all memory); after each the sprite layer against a model made from the records and picture bytes in the original's memory, and every pixel and colour cell of the screen; every row of a new room; every picture at every kind of place, the end page, BASIC's CLS; forced scenes (hit, last life, random keys); 12 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "zorro.nex",
+   "md5": "ce31d7cb22278bda8992c0bd45612bbf"
+  },
+  "sprites": {
+   "file": "zorro_sprites.nex",
+   "md5": "e482cacab15bd76b7e9ead19fb1a026b"
+  },
+  "sprites_nooutline": {
+   "file": "zorro_nooutline.nex",
+   "md5": "e2deaba88469a18a4569645773ddaa44"
+  },
+  "sprites_black": {
+   "file": "zorro_black.nex",
+   "md5": "a00d03c589ac2709d7eb58fa44e131e2"
+  },
+  "sprites_red": {
+   "file": "zorro_red.nex",
+   "md5": "542f226ee67d9d3335717190835fb4b4"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Zorro (48K)",
+  "engine_col": "zorro (zorro.md)",
+  "build": "zorro_sprites.nex (hero, guard, swords and every thing of a room as sprites in fixed colours)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then B3."
+ },
+ "checks": [
+  "asm2profile:zorro"
+ ],
+ "techniques": [
+  {
+   "application": "zorro.show",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "all sprites in one burst in place of the game's copy of a box; the box itself is shown before the figures are drawn into it",
+   "phases": []
+  },
+  {
+   "application": "zorro.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R as the original's at the end of every hook",
+   "phases": []
+  },
+  {
+   "application": "zorro.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks at 28 MHz, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/zorro.md#build-b1"
+   ],
+   "coverage": "every box of the recording",
+   "result": "1,570 T a box in a pass of 240,000 to 330,000 T"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/zorro.md#build-b1"
+   ],
+   "coverage": "all game memory after every box",
+   "result": "the game's own memory stays the original's"
+  },
+  "decision": "the box is shown before the figures are drawn into it; sprites from the records",
+  "next_experiment": "hardware: no torn figure at a fast walk, a clean change of room"
+ },
+ "built_from": {
+  "sources": "ea873eb314a6aa5a",
+  "outputs": {
+   "sprites": "e482cacab15bd76b7e9ead19fb1a026b",
+   "sprites_nooutline": "e2deaba88469a18a4569645773ddaa44",
+   "sprites_black": "a00d03c589ac2709d7eb58fa44e131e2",
+   "sprites_red": "542f226ee67d9d3335717190835fb4b4"
+  }
+ },
+ "results": [
+  {
+   "application": "zorro.show",
+   "check": "registers with R, all game memory, the sprite layer and every pixel of the screen after every box",
+   "scope": "the recording and four forced scenes",
+   "evidence": "games/zorro.md#build-b1",
+   "status": "pass",
+   "build": "e482caca"
+  }
+ ]
+}
