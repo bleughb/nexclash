@@ -56,11 +56,11 @@
  "outputs": {
   "plain": {
    "file": "marsport.nex",
-   "md5": "a710a170739ab6d81e75b6d40909547e"
+   "md5": "600b9062f210262b5570c3902fb6d9ff"
   },
   "sprites": {
    "file": "marsport_sprites.nex",
-   "md5": "a4a0bca07281dbb194a950ff6e40ac49"
+   "md5": "0bac1f7113f84c08aadc4649618bae33"
   }
  },
  "repro": [],
@@ -112,29 +112,6 @@
    "build": "a4a0bca0"
   }
  ],
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-21",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "beta release after B2"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "a4a0bca07281dbb194a950ff6e40ac49",
-    "note": "the record's own build",
-    "mark": "beta",
-    "earned": "2026-12-21",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "beta release after B2"
-    }
-   }
-  ]
- },
  "checked": {
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
@@ -186,5 +163,34 @@
   "date": "2026-12-23",
   "accepted": "marsport",
   "via": "registered"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "beta release after B2"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "a4a0bca07281dbb194a950ff6e40ac49",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "beta release after B2"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "0bac1f7113f84c08aadc4649618bae33",
+    "note": "Sinclair's ROM comes with the default and the plain build: 1.0 reset at the first key on a Next"
+   }
+  ]
  }
 }

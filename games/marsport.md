@@ -5,6 +5,7 @@
 Techniques: `patch.pixel-ownership`
 
 ## Next session
+Version 1.1, 2026-12-24: both builds bring Sinclair's ROM; 1.0 did not play on a Next ("The ROM under it" below). Owed: the wrong picture at frame 184,396, the look, the board.
 Stage: B2 again 2026-12-21 after a failed owner look: the paper outline round each figure (NXC option, ON by default); owed: whole-recording verify (B3), the look.
 
 ## Snapshot and start (0b)
@@ -62,6 +63,14 @@ Moving figures: yes (preview shows a walking astronaut and a second creature). G
 - Approved by standing answers of 2026-12-19 (sha256 0fdb1ef8e4a3320b4e92fe04cd83fa6c8f5aada9cea8b7fa62a7cc40a7c2ce03): 2026-12-19, "your list is good"
 - Look owed: 2026-12-20, B2 passed on the bulk picture checks (4 moments, pace 1.00 (simulator); pictures in the run folder's look/); the owner's `- Look: YYYY-MM-DD, <their words>` line clears it
 
+## The ROM under it (1.1, 2026-12-24)
+- 1.0, seen on JNext with NextZXOS's ROM, default and plain build: the title shows, the first key resets the machine to NextZXOS's welcome page. The snapshot stands in BASIC's PAUSE (0x1F3D); it returns to the statement loop at 0x1B76, and there NextZXOS's 48K ROM holds filler.
+- 1.0, seen on OverSpec, default build only: garbage within 3 seconds of play, where the plain build plays on. Cause read, not traced there: the commit keeps page 25 in slot 1 with interrupts on, and NextZXOS's interrupt routine calls 0x386E, in slot 1. The simulator with Sinclair's ROM counts 34 such interrupts in 900 frames.
+- 1.1 brings Sinclair's ROM (alternate ROM image 1; page 26 its source, register block 0x386E). No hook changed. It takes away both causes at once, so it does not prove which one OverSpec showed.
+- 1.1 from cold into play: JNext (23 seconds) and OverSpec (36 seconds), default and plain. Pace on JNext, never measured for 1.0: 0.995 over 600 passes, busy third 0.986. The released files themselves were started, on JNext and OverSpec.
+- Open, for the next version: the whole recording (855,120 frames) was replayed for the first time. 6 of 195,685 commits, from frame 184,396 to about 184,412, show a figure's sprites in another picture than the game draws (164 to 230 pixels missing, 30 to 55 too many); all else is identical. Very probably in 1.0 too (no hook changed), not proven. So the build is beta, not verified.
+- Why no check said it: the simulator ran on Sinclair's ROM, the recording starts behind the PAUSE, and the ROM paths check only reported differences for a build with no ROM of its own.
+
 ## Lessons
 - [local: Marsport's sprite X8 bit came from HL after HL was reused for the y sum in its own spr routine] failed: objects at x 248 and up showed at the left edge; the 2000-frame quick run had no object draw at all (the first comes after frame 10,000), a 40,000-frame scratch verify caught it (figure pixels with no sprite pixel, frame 10,387); cost one rebuild
 - [kb lesson.back-buffer-copy-and-sprite-commit-timing: the copier's last CALL wrapped by a stub] worked: the commit runs after the full copy because the site CALL now calls a stub that CALLs the copier, then the commit; 386 commits in 2000 frames, sprite layer equal to the live figures' visible pixels at every one
@@ -75,6 +84,8 @@ Moving figures: yes (preview shows a walking astronaut and a second creature). G
 - [kb lesson.mask-not-ink-defines-solid: the outline Marsport's masks do not have] failed then worked: B2's solid figures passed every check but the owner's look failed: "the human inside the door can't be easily distinguished from the background"; the masks have no surround, so a 1-pixel paper outline from the owned pixels is built (NXC option, on); the "outline missing" control is caught in 2000 frames
 - [kb lesson.outline-option-defaults: Outline off as the toggle] worked: the outline ON in the base build, the toggle "Outline off" the same build with one byte changed
 - [local: Marsport saves the buffer under each figure in a list at 0x7E90 and puts it back at 0xB530] worked: a buffer-range writer scan over the first 6000 frames named the masked stores 0xB0D0 and 0xB406 that the screen-writer table cannot show for a back-buffer game; the routine heads came from refs on the entries
+
+- [kb lesson.start-and-interrupt-on-the-nexts-own-rom: released, and it did not start] failed: every check passed on Sinclair's ROM and from behind the PAUSE; the first start on JNext with the Next's ROM reset at a key. worked: Sinclair's ROM as the build's own, no hook changed
 
 ## Open
 - B1 stage page: the two B1 lessons above (whole-recording stub-range scan before the first build; list the hook kinds a 2000-frame quick window reaches) change its Steps text, which a game branch may not edit (lesson rows only, and that page has no Lessons section).
@@ -94,6 +105,7 @@ Moving figures: yes (preview shows a walking astronaut and a second creature). G
 - lesson.hook-routine-at-28mhz-in-one-window: used (B2: the show routine's copy at 28 MHz, one window to the commit's end)
 
 ## Stage log
+- 2026-12-24 version 1.1 (Sinclair's ROM comes with both builds; no hook changed).
 - 2026-12-21 back to B2 (owner look failed): paper outline round each figure as an NXC option, ON by default; controls outline missing; plane build with a register path for aligned and player figures.
 - 2026-12-21 stage 0 (intake: survey, gate, notes).
 - 2026-12-21 stage A1 (design: drawers 0xB288 and 0xAFFD read with dis, erase 0xB530, scroller 0x8138; own overlay design, no card).
