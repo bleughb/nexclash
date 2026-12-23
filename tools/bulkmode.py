@@ -877,12 +877,13 @@ def hidden_figures(after_scr, layer, std=None):
 
 
 def _cell_seen(scr, cx, cy):
-    """_cell() as far as it shows: a cell with no set pixel and no flash shows its paper only, so its ink is left out (and bright
-    too on black paper). (Trashman: the original's cars leave their ink behind on 80 cells of blank black road.)"""
+    """_cell() as far as it shows: a cell with no set pixel, or whose ink is its paper, and no flash shows its paper only, so its pixels and
+    its ink are left out (and bright too on black paper). (Trashman: the original's cars leave their ink behind on 80 cells of blank black road.
+    Through the Trap Door: about 300 cells of black on black with the menu's text still in them.)"""
     bits, a = _cell(scr, cx, cy)
-    if any(bits) or a & 0x80:
+    if a & 0x80 or any(bits) and a & 7 != a >> 3 & 7:
         return bits, a
-    return bits, a & 0x78 if a & 0x38 else 0
+    return bytes(8), a & 0x78 if a & 0x38 else 0
 
 
 def scenery_share(before_scr, after_scr, layer):
@@ -3446,6 +3447,7 @@ def timing_rooms(build_colour, controls=None, frames=200, bitmap=False):
         m[0x9000:0x9010] = [0x3A, 0x00, 0x91, 0x21, 0x00, 0x58, 0x11, 0x01, 0x58, 0x01, 0xFF, 0x02, 0x77, 0xED, 0xB0, 0xC9]
         if bitmap:
             m[0x9005], m[0x9008], m[0x900B] = 0x40, 0x40, 0x07
+            m[0x5800:0x5B00] = [0x07] * 768                    # an ink that shows: black on black is no picture (_cell_seen())
         m[0x9100] = colour
         return Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0})
     st = {'nr': {0x15: 1}, 'nrlog': [], 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'sel': 0}
@@ -3489,6 +3491,7 @@ def flow_behind(build_start, frames=200):
         m[0x9000:0x9014] = [0x3A, 0x00, 0x91, 0x3C, 0x32, 0x00, 0x91, 0x21, 0x00, 0x40, 0x11, 0x01, 0x40, 0x01, 0xFF, 0x07,
                             0x77, 0xED, 0xB0, 0xC9]
         m[0x9100] = start
+        m[0x5800:0x5B00] = [0x07] * 768                        # an ink that shows
         return Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0})
     st = {'nr': {0x15: 1}, 'nrlog': [], 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'sel': 0}
     keep = pacerun.original_sim, globals()['booted'], sk.Snapshot.__dict__['get']
@@ -4490,6 +4493,14 @@ def selfcheck():
     g_same, g_other = scenery_share(g_road, g_recol(g_road, 0x43), {}), 1 - 80 / 768
     g_diff = [scenery_share(x, g_recol(x, v), {}) for x, v in ((g_road, 0x17), (g_paper, 0x57), (g_road, 0x87), (g_lines, 0x43))]
     want(g_same == 1.0 and all(abs(d - g_other) < 1e-9 for d in g_diff), 'item g, blank cells: %r %r' % (g_same, g_diff))
+    # and pixels whose ink is their paper: other bytes under black on black, or red on red, are the same scenery, as an empty cell of that
+    # paper is; the same bytes with an ink that shows, another paper, or a flash are not
+    g_text = _inked(g_road, 0, 0, 31, 2)
+    g_put = lambda scr, v: scr[:6144] + bytes([v]) * 96 + scr[6240:]          # the three rows with the text
+    g_hid = [scenery_share(g_put(x, v), g_put(y, w), {}) for x, v, y, w in ((g_text, 0x40, g_road, 0x40), (g_text, 0x00, g_road, 0x47), (g_text, 0x12, g_road, 0x12), (g_text, 0x12, g_road, 0x17))]
+    g_shown = [scenery_share(g_put(x, v), g_put(y, w), {}) for x, v, y, w in ((g_text, 0x40, g_text, 0x47), (g_text, 0x47, g_road, 0x47), (g_text, 0x12, g_road, 0x1B), (g_text, 0x80, g_road, 0x80),
+                                                                      (g_text, 0x12, g_road, 0x52))]
+    want(set(g_hid) == {1.0} and all(d < 1.0 for d in g_shown), 'item g, ink that is the paper: %r %r' % (g_hid, g_shown))
     # the owner's rules of 2026-12-22: one fixed colour per figure type; outlines 1 pixel, 4-neighbour, one colour; items carry
     # their colour inside their own shape and outline, never in attribute squares
     n4 = lambda sh: {q for x, y in sh for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))} - set(sh)
