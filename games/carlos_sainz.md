@@ -82,7 +82,7 @@ Stage: B2 again: the build that passed (a76846e1) could hang after a very long p
 - The game never waits for the interrupt; its handler touches only its own sound variables.
 
 ## Results
-- Verify, the whole recording (749,610 frames, 84 stages, 90,864 passes; build a76846e1): every hook equal in registers (R included), interrupts, memory and ports; 500,976 views equal pixel by pixel to the original's drawing rules, the last view of a pass equal to the original's own back buffer in 90,779 of 90,780 passes begun (the last view of the other was not drawn in the replay; why was not looked into); 175 views put off a frame by a long sound.
+- Verify, the whole recording (749,610 frames, 84 stages, 90,864 passes; build af64e416): every hook equal in registers (R included), interrupts, memory and ports; 500,976 views equal pixel by pixel to the original's drawing rules, the last view of a pass equal to the original's own back buffer in 90,779 of 90,780 passes begun (the last view of the other was not drawn in the replay; why was not looked into); 175 views put off a frame by a long sound.
 - Made-up cases: 1,500 views (map edges, jumps, 14 figures partly outside), 68 copies begun at every part of the frame (none torn), 12 stops at a box or a stage's end.
 - A second emulator, single frames at low speed: 236 changes of picture, none half old and half new; in the original 24 of 72 changes are caught half copied.
 - Pause and leaving a stage, beside the original on a second emulator, every frame: the picture stands still in the pause, the drive goes on, and the last view stays until the game closes its blind over it.
