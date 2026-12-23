@@ -54,6 +54,7 @@ TILES   EQU 0x3600      ; not-address: patterns of the pictures, 255: empty
 FIRSTFREE EQU 0x3700    ; not-address: 1 byte: the first pattern no picture uses
 KEPT    EQU 0x3710      ; not-address: 16 x 4: the shots, hits and numbers of the last pass, as noted
 V_KEPT  EQU VARS+27     ; not-address: their number * 4
+V_AGENT EQU VARS+28     ; not-address: 2 bytes: column, row where the agent stood in the last picture
 K_SHOT  EQU 1           ; not-address: notes that are no figures: the byte in B
 K_HIT   EQU 2           ; not-address
 K_NUM   EQU 3           ; not-address
@@ -220,6 +221,8 @@ e_show: push af
         call nz,clear
         xor a
         ld (V_ROPE+1),a
+        ld hl,(SITE_LOCAL_AGENT_DRAWN)
+        ld (V_AGENT),hl
         ld a,(V_SPD)
         nextreg 0x07,a
         pop ix
@@ -255,17 +258,85 @@ keep:   ld hl,NOTES
         sub low KEPT
         ld (V_KEPT),a
         ret
-; again: they stand as they were
-again:  ld a,(V_KEPT)
-        or a
+; again: they stand as they were, behind spies and agent, who are drawn over them. But for those in the 4 rows by 3 columns where the
+; agent was drawn last: the scenery has gone back there. The cross of the shot that hit him goes so with his first step down
+again:  ld hl,KEPT
+        ld d,h
+        ld e,l
+        ld a,(V_KEPT)
+        srl a
+        srl a
         ret z
+        ld b,a
+.i:     push bc
+        push hl
+        ld c,(hl)               ; what it is, B its kind, its row, its column
+        inc l
+        ld b,(hl)
+        inc l
+        ld a,(V_AGENT+1)
+        ld ixl,a
+        ld a,(hl)
+        sub ixl
+        cp 4                    ; not-address: his rows
+        jr c,.row
+        cp -1                   ; a hit that starts three lines lower reaches into the next row
+        jr nz,.stay
+        ld a,b
+        cp K_HIT
+        jr nz,.stay
+        bit 7,c
+        jr z,.stay
+.row:   inc l
+        ld a,(V_AGENT)
+        ld ixl,a
+        ld a,(hl)
+        sub ixl
+        ld c,a
+        ld a,b
+        cp K_NUM
+        ld a,c
+        jr nz,.one
+        cp 2                    ; not-address: a number goes when both its columns are his
+        jr .c
+.one:   cp 3                    ; not-address: his columns
+.c:     jr nc,.stay
+        pop hl
+        ld bc,4
+        add hl,bc
+        jr .next
+.stay:  pop hl
+        ldi
+        ldi
+        ldi
+        ldi
+.next:  pop bc
+        djnz .i
+        ld a,e
+        sub low KEPT
+        ld (V_KEPT),a
+        ret z
+; the notes of this pass move up, those kept go in front of them
         ld c,a
         ld b,0
+        ld hl,(V_PTR)
+        ld a,l
+        push hl
+        add hl,bc
+        ld (V_PTR),hl
+        ex de,hl
+        pop hl
+        push bc
+        ld c,a
+        or a
+        jr z,.first
+        dec hl
+        dec de
+        lddr
+.first: pop bc
         ld hl,KEPT
-        ld de,(V_PTR)
+        ld de,NOTES
         ldir
-        ld d,high NOTES
-        ld (V_PTR),de
         ret
 
 ; blit: rows 2 to 23 of the buffer and their colours to the screen, by DMA: eight pieces of the first third, the rest in one, the
@@ -718,31 +789,7 @@ cut:    ld h,high SHP
         ld c,(hl)
         push hl
         ld a,c
-        rlca
-        rlca
-        and 1
-        add a,PATPAGE
-        ld b,a
-        ld a,c
-        and 0x3F
-        rrca
-        ld l,0
-        jr nc,.e
-        ld l,0x80
-.e:     and 0x1F
-        add a,high WINDOW
-        ld h,a
-        ld d,b
-        HLIB_IFF_DI             ; the interrupt's tune lies at slot 5
-        push af
-        ld a,d
-        nextreg HW_NR_MMU0+5,a
-        ld de,BUF
-        ld bc,128
-        ldir
-        nextreg HW_NR_MMU0+5,SLOT5
-        pop af
-        HLIB_IFF_EI
+        call get
         pop hl
         push hl
         ld h,high SHY
@@ -802,11 +849,20 @@ cut:    ld h,high SHP
         ld a,b
         cp 16
         jr nz,.y
-        ld hl,V_FREE
+; a pattern for it: its own from the other rectangle's cut, or a free one. Its bytes go to the pages too, for the next cut
+        pop hl
+        push hl
+        ld h,high SHP
+        set 7,l
+        ld a,(FIRSTFREE)
+        dec a
+        cp (hl)
         ld a,(hl)
+        jr c,.own
+        ld a,(V_FREE)
         cp 128
         jr c,.free
-        ld hl,V_FULL
+        ld hl,V_FULL            ; none left: the sprite goes off
         inc (hl)
         pop hl
         ld a,l
@@ -814,7 +870,13 @@ cut:    ld h,high SHP
         nextreg 0x34,a
         nextreg 0x38,0
         ret
-.free:  inc (hl)
+.free:  ld (hl),a
+        inc a
+        ld (V_FREE),a
+        dec a
+.own:   push af
+        call put_back
+        pop af
         ld e,a
         srl a
         jr nc,.h
@@ -838,6 +900,51 @@ cut:    ld h,high SHP
         rrca
         or 0x80
         nextreg 0x39,a
+        ret
+; pattern A -> BUF, and BUF -> pattern A, in the patterns' pages
+get:
+        call place
+        HLIB_IFF_DI             ; the interrupt's tune lies at slot 5
+        push af
+        ld a,d
+        nextreg HW_NR_MMU0+5,a
+        ld de,BUF
+        ld bc,128
+        ldir
+        nextreg HW_NR_MMU0+5,SLOT5
+        pop af
+        HLIB_IFF_EI
+        ret
+put_back:
+        call place
+        HLIB_IFF_DI             ; the interrupt's tune lies at slot 5
+        push af
+        ld a,d
+        nextreg HW_NR_MMU0+5,a
+        ld de,BUF
+        ex de,hl
+        ld bc,128
+        ldir
+        nextreg HW_NR_MMU0+5,SLOT5
+        pop af
+        HLIB_IFF_EI
+        ret
+; pattern A: its page in D, its address in HL
+place:  ld b,a
+        rlca
+        rlca
+        and 1
+        add a,PATPAGE
+        ld d,a
+        ld a,b
+        and 0x3F
+        rrca
+        ld l,0
+        jr nc,.e
+        ld l,0x80
+.e:     and 0x1F
+        add a,high WINDOW
+        ld h,a
         ret
 rom_end:
 

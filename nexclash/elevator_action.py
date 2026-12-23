@@ -40,6 +40,7 @@ ENTRY, FIGDONE = P('local.figure.entry'), P('local.figure.last') + 4            
 HEADS = P('local.head.two.start'), P('local.head.three.start')
 ROPE = P('local.rope.place')
 DROPPED = P('local.drop.copy') + 3
+RESTORE, DRAWN = P('local.agent.restore'), S('local.agent.drawn')               # his last place gets the scenery back: 4 rows, 3 columns
 ROPE_COLOUR, BLUE, YELLOW_ROPE = P('local.rope.colour') + 1, 0x41, 0x46             # not-address: colour bytes
 MADE, SHOT, HIT, NUM, CLEAR = (P(n) for n in ('local.made.copied', 'local.shot.place', 'local.hit.place', 'local.number.place', 'screen.clear'))
 ROLL = P('local.scroll.up'), P('local.scroll.down')
@@ -365,7 +366,7 @@ class Model(hooklib.NextModel):
     """The Next as the hooks see it: the patterns' pages at slot 5, clip window, palette; .dma_t the time DMA has held the processor."""
 
     def __init__(self, sim, patch, **kw):
-        self.pats, self.held, self.pal, self.clip, self.bad = patch.pats, None, {}, [], []
+        self.pats, self.held, self.pal, self.clip, self.bad, self.over = bytearray(patch.pats), None, {}, [], [], None
         hooklib.NextModel.__init__(self, sim, t_line=LINE_T, lines=311, **kw)
         self.dma = _Dma(lambda a: sim.memory[a], self._dma_write, lambda p, v: self.write_port(self.R, p, v))
 
@@ -376,6 +377,8 @@ class Model(hooklib.NextModel):
     def nextreg(self, reg, v):
         m, half = self.sim.memory, BANK // 2
         if reg == hwaddr.NR_MMU0 + 5:
+            if self.over is not None:                # a pattern page may have been written
+                self.pats[self.over:self.over + half], self.over = m[WINDOW5:WINDOW5 + half], None
             if self.held is None and v != SLOT5:
                 self.held = bytes(m[WINDOW5:WINDOW5 + half])
                 if self.R[26]:
@@ -384,7 +387,8 @@ class Model(hooklib.NextModel):
                 if self.held is not None:
                     m[WINDOW5:WINDOW5 + half], self.held = self.held, None
             elif v - 2 * PAT_BANK in (0, 1):
-                m[WINDOW5:WINDOW5 + half] = self.pats[(v - 2 * PAT_BANK) * half:][:half]
+                self.over = (v - 2 * PAT_BANK) * half
+                m[WINDOW5:WINDOW5 + half] = self.pats[self.over:][:half]
             else:
                 self.bad.append('page %d at slot 5' % v)
         elif hwaddr.NR_MMU0 <= reg < hwaddr.NR_MMU0 + 8:
@@ -506,7 +510,7 @@ class Show:
 
 NOTED = {FIG: 'figure', HEADS[0]: 'head on the stairs', HEADS[1]: 'tall head on the stairs', SHOT: 'shot', HIT: 'shot hits a wall', NUM: 'number on a door'}
 KIND = {**NOTED, SHOW: 'copy', LAST: 'figure drawn', MADE: 'picture made', CLEAR: 'rectangle cleared', ROPE: 'rope over the agent', ROLL[0]: 'building up', ROLL[1]: 'building down'}
-WATCH = set(KIND) | {ENTRY}
+WATCH = set(KIND) | {ENTRY, RESTORE}
 
 
 def flat64(M):
@@ -522,7 +526,7 @@ class Original:
 
     def __init__(self, outline=True):
         self.outline, self.looks, self.figs, self.known, self.on, self.shows = outline, [], [], {}, Show(), 0
-        self.rope, self.kept, self.count, self.free = [], [], collections.Counter(), []
+        self.rope, self.kept, self.count, self.free, self.wiped, self.halves = [], [], collections.Counter(), [], [], []
 
     def picture(self, *key):
         """A picture from the bytes the original draws, whatever the build's tables say."""
@@ -532,12 +536,31 @@ class Original:
                                Picture(DOT, None, self.outline) if kind == 'dot' else Picture(bits(a, 2 if kind == 'head' else 1), None, self.outline))
         return self.known[key]
 
+    def wipe(self):
+        """The kept shots, hits and numbers whose cells got the scenery back are gone. A hit goes when a part of it does and a number
+        when all of it does: the original leaves the rest standing, half a cross or half a number."""
+        left, spots = [], collections.Counter((f[2], f[3]) for f in self.kept if f[1] == 3)
+        for f in self.kept:
+            if f[1] == 3 and spots[f[2], f[3]] > 1:  # two shots in one spot: the original's XOR takes both away, the build shows one
+                self.free.append((f[2], f[3]))
+            ink = {((f[2] + x) // 8, (f[3] + y) // 8) for x, y in f[0].ink}
+            gone = {(x, y) for x, y in ink for row, col in self.wiped if row <= y < row + 4 and col <= x < col + 3}           # not-address: rows, columns
+            if not gone or f[1] in (4, 5) and gone != ink:
+                left.append(f)
+            if gone and gone != ink:                 # and stays so until he is up again
+                self.halves.append((f[2], f[3]))
+        self.free += self.halves
+        self.count['gone'] += len(self.kept) - len(left)
+        self.kept = left
+
     def event(self, pc, sim):
         M, R = sim.memory, sim.registers
         self.count[pc] += 1
         rd = lambda a, n: bytes(M[a + i] for i in range(n))
         row, col = R[4] - 256 * (R[4] > 127), R[5]
-        if pc == FIG:
+        if pc == RESTORE:
+            self.wiped.append((M[DRAWN + 1] - 256 * (M[DRAWN + 1] > 127), M[DRAWN]))
+        elif pc == FIG:
             bc = R[2] << 8 | R[3]
             pal = 0 if bc == word(M, AGENT) else 2 if bc == FIGURES + PIC_N * HUNDRED else 1
             mask, n = word(M, MASK), (bc - FIGURES) // PIC_N
@@ -567,18 +590,22 @@ class Original:
             else:
                 g = R[3] == 3                        # not-address: columns: the agent's own place: his outline goes with him
                 self.on.cuts.append((8 * R[4] - g, 8 * R[5] - g, 8 * R[2] + 2 * g, 8 * R[3] + 2 * g))
-            self.looks.append((pc, [tuple(f) for f in self.on.figs], list(self.on.cuts), None, []))
+            self.looks.append((pc, [tuple(f) for f in self.on.figs], list(self.on.cuts), None, [], False))
         elif pc == SHOW:
-            if word(M, R[12]) == DROPPED:   # the original leaves shots and numbers where they are
-                self.figs += [list(f) for f in self.kept]
+            if word(M, R[12]) == DROPPED:   # the original leaves shots and numbers where they are, and draws spies and agent over them
+                self.wipe()
+                for f in self.kept:
+                    if f[1] >= 4:                    # the number goes on flashing
+                        f[1] = 4 + (self.shows // 3 & 1)
+                self.figs = [list(f) for f in self.kept] + self.figs
             else:
-                self.kept = [list(f) for f in self.figs if f[1] >= 3]
+                self.halves, self.kept = [], [list(f) for f in self.figs if f[1] >= 3]
             self.on.clear()
             self.on.figs, self.figs = [tuple(f) for f in self.figs], []
             self.shows += 1
             k = BUFFER - SCREEN
-            self.on.cuts, self.rope = self.rope, []
-            self.looks.append((pc, list(self.on.figs), list(self.on.cuts), zlib.compress(bytes(M.memory[1][k:k + 6912]), 1), self.free))     # not-address: a screen's bytes
+            self.on.cuts, self.rope, self.wiped = self.rope, [], []
+            self.looks.append((pc, list(self.on.figs), list(self.on.cuts), zlib.compress(bytes(M.memory[1][k:k + 6912]), 1), self.free, word(M, R[12]) == DROPPED))     # not-address: a screen's bytes
             self.free = []
 
 
@@ -738,6 +765,7 @@ class Twin:
     def __init__(self, patch, orig, c, ex, speed=None):
         self.build, self.orig, self.c, self.ex, self.k = Build(patch), orig, c, ex, 0
         self.on, self.pass_t, self.speed, self.frame, self.skip, self.old, self.last = Show(), 0, speed, 0, 0, [[], [], []], []
+        self.nearby, self.scraps = [0] * 192, []
         if not self.build.setup_ok():
             self.fail('the start-up set another palette or window')
 
@@ -750,6 +778,8 @@ class Twin:
         """Bits of the cells round the shots, hits and numbers of this copy and the two before it."""
         self.old = self.old[1:] + [[(q[2] // 8, q[3] // 8) for q in figs if q[1] in (3, 4, 5)]]
         out = [0] * 192
+        self.scraps += [(p[2], p[3]) for p in self.last if p[1] == 1 and not any(q[1] == 1 and abs(q[2] - p[2]) < 17 and abs(q[3] - p[3]) < 9 for q in figs)
+                        and any(q[1] in (4, 5) and abs(q[2] - p[2]) < 17 and 0 <= q[3] - p[3] < 32 for q in figs)]       # kicked down: the original leaves scraps of him round the points
         spies = [p for p in self.last if p[1] == 1]  # a spy who turned into his 100: the original leaves him behind it for one pass
         for x, y in free + [(q[2], q[3]) for q in figs if q[1] == 2 and any(p[2] == q[2] and abs(p[3] - q[3]) < 9 for p in spies)]:
             for r in range(max(0, y - 8), min(192, y + 40)):
@@ -764,6 +794,8 @@ class Twin:
 
     def event(self, pc, sim):
         c, b = self.c, self.build
+        if pc == RESTORE:
+            return
         if pc == ENTRY:                              # a whole figure, one in twenty: the time of its drawing too
             c['figures begun'] += 1
             if c['figures begun'] % 20 == 1:
@@ -783,6 +815,10 @@ class Twin:
                                                                                  int((t % FRAME_T + more) / LINE_T))
             if t % FRAME_T + more > TOP * LINE_T:
                 self.fail('the beam is in the window before the picture is ready', int(t % FRAME_T + more))
+        if pc in ROLL:                               # they move with the building
+            self.scraps = [(x, y + (8 if pc == ROLL[1] else -8)) for x, y in self.scraps if -32 < y < 192]
+        elif pc == CLEAR and sim.registers[2] >= 24:                                 # not-address: the whole screen
+            self.scraps = []
         if pc not in (SHOW, CLEAR):
             return
         c['most sprites (report)'] = max(c['most sprites (report)'], b.b.memory[V_LAST])
@@ -792,7 +828,18 @@ class Twin:
         self.k += 1
         if want[0] != pc:
             return self.fail('the patched game took another way', '%04X' % pc, '%04X' % want[0])
-        near = self.near(want[1], want[4])
+        self.nearby = near = self.near([] if want[5] else want[1], want[4])          # shots that only stand there must be the original's to the pixel
+        if self.scraps and want[3]:                  # his ink, and the holes his body leaves in the door; the build has the clean scenery
+            O, B = screen_rows(zlib.decompress(want[3])), screen_rows(bytes(b.b.memory[SCREEN:SCREEN + 6144]))         # not-address: a screen's bytes
+            for x, y in self.scraps:
+                for r in range(max(0, y - 1), min(192, y + 33)):
+                    near[r] |= ((1 << 256) - 1 >> max(0, x - 1)) & ~((1 << 256) - 1 >> min(256, x + 25)) & (O[r] ^ B[r])
+            c['pictures with scraps of a kicked spy in the original (report)'] += 1
+        if want[5]:                                  # but for a shot on scenery ink: the original's XOR makes a hole of it, the build shows the shot
+            O, B = screen_rows(zlib.decompress(want[3])), screen_rows(bytes(b.b.memory[SCREEN:SCREEN + 6144]))         # not-address: a screen's bytes
+            for q in want[1]:
+                for r in range(max(0, q[3]), min(192, q[3] + 8)) if q[1] == 3 else ():
+                    near[r] |= ((1 << 256) - 1 >> max(0, q[2])) & ~((1 << 256) - 1 >> min(256, q[2] + 8)) & B[r] & ~O[r]
         if self.k <= self.skip:
             return
         self.on.figs, self.on.cuts = want[1:3]
@@ -819,6 +866,48 @@ def interiors(patch):
     return {a + UP + k for a, old, _new in patch.sites for k in range(1, len(old))}
 
 
+SETTLED = 4                                          # not-address: frames after which the original's own slow copy is through
+
+
+class Stills:
+    """The frames in which the game brings no new picture: what the original's screen shows there, and the build beside it."""
+
+    def __init__(self, o):
+        self.o, self.frames, self.n, self.since, self.last, self.seen = o, [], 0, 0, [None, None], None
+
+    @staticmethod
+    def screen(sim):
+        return bytes(sim.memory.memory[1][:6912])    # not-address: a screen's bytes
+
+    def original(self, sim):
+        self.since = 0 if len(self.o.looks) != self.n else self.since + 1
+        self.n, q = len(self.o.looks), None
+        if self.since >= SETTLED and self.n:
+            q = self.screen(sim)
+            if q != self.last[0]:
+                self.last = [q, zlib.compress(q, 1)]
+            q = self.last[1]
+        self.frames.append(q)
+
+    def build(self, tw, k, sim):
+        want = self.frames[k] if k < len(self.frames) else None
+        if want is None or tw.k <= tw.skip:
+            return
+        tw.c['frames without a new picture compared'] += 1
+        now = self.screen(sim)
+        if (want, now, tw.k) == self.seen:
+            return
+        self.seen = want, now, tw.k
+        _lay, ink, body, op, msk, odd = tw.on.draw()
+        if layer(tw.build.nx) != _lay:
+            tw.fail('still frame: the sprites are not the model\'s')
+        O, B = screen_rows(zlib.decompress(want)), screen_rows(now)
+        for y in range(Y0, 192):
+            bad = ((ink[y] & ~O[y] | body[y] & O[y]) & ~odd[y] | (O[y] ^ B[y]) & ~op[y] & ~msk[y] | msk[y] & ~op[y] & O[y]) & ~tw.nearby[y]
+            if bad:
+                return tw.fail('still frame: a pixel differs from the original\'s: line %d, column %d' % (y, 255 - bad.bit_length() + 1))
+
+
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     """-> (Counter, examples[, states]); failures end in '!'."""
     c, ex, states, inside = collections.Counter(), [], [], interiors(patch)
@@ -835,8 +924,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         if collect and pc == SHOW and len(o.on.figs) > 2 and fr[0] > 700 * (len(states) + 1) and len(states) < collect:     # not-address: frames
             states.append(capture(sim))
 
-    def frame(_sim):
+    def frame(sim):
         fr[0] += 1
+        stills.original(sim)
+    stills = Stills(o)
     n, err = replay(rzx_path, WATCH | inside, on_pc, stop, frame)
     if err:
         c['the recording does not replay!'] += 1
@@ -847,7 +938,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         if pc in WATCH:
             tw.event(pc, sim)
 
-    def frame2(_sim):
+    def frame2(sim):
+        stills.build(tw, tw.frame, sim)
         tw.frame += 1
         if progress and tw.frame % 1000 == 0:
             progress(tw.frame, c)
@@ -1007,27 +1099,39 @@ def randomly(seed, frames):
     return out
 
 
-SCENES = {
-    'agent hit': ([(S('local.agent.hit'), 1)], {0: (0, ())}, 400),
-    'last life': ([(S('local.agent.hit'), 1), (S('local.lives'), 0x31)], {0: (0, ())}, 500),       # not-address: the digit 1
-    'random keys': ([], randomly(5, 600), 600),
-    'more random keys': ([], randomly(11, 600), 600),
+SCENES = {                                            # what is forced, the keys, frames, the recording's state (None: any), 1: a hit must go with the scenery
+    'agent hit': ([(S('local.agent.hit'), 1)], {0: (0, ())}, 400, None, 0),
+    'last life': ([(S('local.agent.hit'), 1), (S('local.lives'), 0x31)], {0: (0, ())}, 500, None, 0),       # not-address: the digit 1
+    'random keys': ([], randomly(5, 600), 600, None, 0),
+    'more random keys': ([], randomly(11, 600), 600, None, 0),
+    'shot three times, standing still': ([], {0: (0, ())}, 2500, 1, 1),
+    'shot under other shots': ([], randomly(22, 2500), 400, 0, 1),
+    'shot before a red door': ([], randomly(24, 2500), 600, 2, 0),
+    'shot in a lift': ([], randomly(22, 2500), 1300, 1, 1),
+    'the last life by a shot': ([(S('local.lives'), 0x31)], {0: (0, ())}, 500, 1, 1),                       # not-address: the digit 1
 }
 
 
 def scene(patch, state, name, speed=None, frames=None):
     """Both games through one forced scene. -> (Counter, examples)"""
-    pokes, sched, n = SCENES[name]
+    pokes, sched, n = SCENES[name][:3]
     n = frames or n
     c, ex = collections.Counter(), []
     o = Original(patch.outline)
-    play(state, pokes, sched, n, o.event)
+    stills, run = Stills(o), [None]
+    play(state, pokes, sched, n, o.event, lambda sim: run.__setitem__(0, sim), lambda _k: stills.original(run[0]))
     tw = Twin(patch, o, c, ex, speed)
     tw.skip = QUIET
 
     def tick(k):
         tw.frame = k
-    play(state, pokes, sched, n, tw.event, lambda sim: data_patches(patch, sim.memory, UP), tick)
+        stills.build(tw, k, run[0])
+
+    def prepare(sim):
+        run[0] = sim
+        data_patches(patch, sim.memory, UP)
+    play(state, pokes, sched, n, tw.event, prepare, tick)
+    c['kept hits and shots gone with the scenery'] = o.count['gone']
     if tw.k != len(o.looks):
         tw.fail('another number of pictures', tw.k, len(o.looks))
     return c, ex
@@ -1147,6 +1251,14 @@ def direct_cases(patch, state, full=True):
         at(CLEAR, rect[0], rect[1])
         bad = layer(b.nx) != o.on.draw()[0]
         out['rectangle cleared' + ('!' if bad else '')] += 1
+    for k in range(4):                               # the GAME OVER box is cleared as two rectangles: a figure across the seam is cut twice
+        spy(k, 11, 17 + k)
+        copy_and_look('two rectangles')
+        for rect in ((12, 10, 3, 11), (15, 10, 4, 11)):                              # not-address: rows, columns
+            R[2], R[3] = rect[2], rect[3]
+            at(CLEAR, rect[0], rect[1])
+            bad = layer(b.nx) != o.on.draw()[0]
+            out['two rectangles' + ('!' if bad else '')] += 1
     return +out
 
 
@@ -1162,12 +1274,15 @@ def unit_tests(patch, states, full=True):
         def speed():
             count[0] += 1
             return count[0] % 4
-        c, ex = scene(patch, states[k % len(states)], name, speed)
+        which, must = SCENES[name][3:]
+        c, ex = scene(patch, states[(k if which is None else which) % len(states)], name, speed)
+        if must and not c['kept hits and shots gone with the scenery']:
+            out['%s: no hit went with the scenery, the scene proves nothing!' % name] += 1
         bad = {q: v for q, v in c.items() if q.endswith('!')}
         out['%s%s' % (name, '!' if bad or not c['pictures compared'] else '')] += c['pictures compared'] or 1
         for e in ex[:3]:
             out['  %s: %s' % (name, str(e)[:200])] += 1
-        if name == 'last life' and c['event: rectangle cleared'] < 2:
+        if name.startswith(('last life', 'the last life')) and c['event: rectangle cleared'] < 2:
             out['the GAME OVER box did not come!'] += 1
     return out
 
@@ -1218,6 +1333,7 @@ def negative_patches(patch, peek):
             ('numbers still colour the door', _without(patch, STORES[5], STORES[6]), DIRECT),
             ('the picture not copied at once', _code(patch, 'e_show', b'\xCD', b'\x21'), play_),
             ('sprites left in a cleared rectangle', _without(patch, CLEAR), 'last life'),
+            ('the cross of the hit stays when the agent drops', _code(patch, 'again', b'\xFE\x04\x38', b'\xFE\x00\x38'), 'the last life by a shot'),
             ('notes stay when the building moves', _without(patch, *ROLL), DIRECT),
             ('mirrored pictures not turned', _tables(patch, {PICS: bytes(pics)}, patch.pats), play_),
             ('outline missing', _tables(patch, plain.tables, plain.data), play_),

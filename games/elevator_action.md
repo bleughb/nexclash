@@ -100,7 +100,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Event first start: helicopter, the agent slides down the rope: 22 copies; figure with hook 4.
 - Event menu: figures none.
 - Event room change: none, one building a round.
-- Event lost life: 0xAAE7: twelve copies in which the agent drops, then he is gone while the spies stay, the building moves up to a safe floor (forced: 0xA10F = 1).
+- Event lost life: 0xAAE7: twelve copies in which the agent drops, then he is gone while the spies stay, the building moves up to a safe floor. In these copies shots, hits and numbers are neither rubbed out nor drawn: they stand, under the spies and the agent drawn anew. But the scenery goes back over the agent's last place first (0xAC7E: 4 rows by 3 columns at (0xA70B)): what lies there goes, the cross of the shot that hit him too. The recording never loses a life: real deaths forced from three of its states, by standing still and by random keys.
 - Event game over: a red box, rows 12 to 18, over the still picture with its figures (hook 5 cuts them), 150 frames, then 0x9D21 (forced).
 - Event second game: as the first start.
 - Event pause: not reached: no key found that stops the game.
@@ -115,18 +115,20 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Pace keys: O, P, Q, A, SYM
 - Pace pass: 0xAD45
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
-- Look moment 1: build 08177bbd: same place on the rope; the agent dark white, whole, the rope ends at his head as in the original; no blue cells round him; house and roofs the same.
-- Look moment 2: build 08177bbd: same place; the spy a solid red man in front of the yellow door, his shot white with a black ring between him and the agent, who stands whole in dark white before the grey lift: his black ring parts them.
-- Look moment 3: build 08177bbd: same place; two spies overlap at the lower left as in the original, the front one whole; three white shots where the original has its blue dots; doors, lamps and lift rope untouched.
-- Look moment 4: build 08177bbd: same place; two red spies before doors and wall, one colour over yellow, cyan and black alike; two shots; nothing left behind where they stood before.
+- Look moment 1: build b661fa0f: same place on the rope; the agent dark white, whole, the rope ends at his head as in the original; no blue cells round him; house and roofs the same.
+- Look moment 2: build b661fa0f: same place; the spy a solid red man in front of the yellow door, his shot white with a black ring between him and the agent, who stands whole in dark white before the grey lift: his black ring parts them.
+- Look moment 3: build b661fa0f: same place; two spies overlap at the lower left as in the original, the front one whole; three white shots where the original has its blue dots; doors, lamps and lift rope untouched.
+- Look moment 4: build b661fa0f: same place; two red spies before doors and wall, one colour over yellow, cyan and black alike; two shots; nothing left behind where they stood before.
 
 ## Build (B1)
 - Engine `elevator_action`: figures drawn onto the ROM, notes, buffer to the screen by DMA and sprites right after the game's wait.
 - The picture is ready 64 lines after the interrupt at the latest (the window begins at line 79); the original shows a step in three pieces in three frames, the build whole in the first.
 - NXC options: `No figure outlines`, `Agent bright white`, `Agent bright yellow`.
-- Not as the original: bits a shot leaves behind when it is drawn over a figure's or a number's cell (XOR) are gone.
+- Not as the original, where its XOR leaves holes or halves: bits a shot leaves behind when it is drawn over a figure's or a number's cell are gone; two shots in one spot cancel each other there, the build shows the shot; a shot before a lift's cable is a hole there, white in the build; while the agent drops, a number of which he wipes one column stays whole, a cross of which he wipes a part goes; a spy kicked down before a door leaves scraps of himself round the "150" in the original, for a hundred pictures and more: gone in the build.
 
 ## Lessons
+- [local: a hit forced by setting this game's flag] failed: no shot had hit, so there was no cross to stay behind; and the verifier excused every pixel near a shot, for the original's XOR. The independent tester lost real lives and saw it. Forced deaths must come by the game's own way: stand still, play at random from many states
+- [local: the GAME OVER box is cleared as two rectangles here] failed: a figure across the seam was cut twice from the uncut pattern, the second cut gave back what the first had taken; a cut pattern must be stored as the sprite's own
 - [local: a start file that holds the program lower than it runs] worked: patch it where it lies, the game's own move carries the patched bytes; the sites table holds the start file's addresses and one value for the distance.
 - [local: a picture made at run time] worked: look at what makes it before planning to send it: a shifted copy is a sprite at another pixel.
 - [local: forced scenes against the design's own events] failed: shots stay on show while the hit agent drops; the recording holds no hit. Cost: half an hour. Sign: a copy whose caller is not the main loop.

@@ -60,19 +60,19 @@
   },
   "sprites": {
    "file": "elevator_action_sprites.nex",
-   "md5": "08177bbd857f80d7602e34e3e59fad7d"
+   "md5": "b661fa0f1508cd9e7bc757c20a64a059"
   },
   "sprites_nooutline": {
    "file": "elevator_action_nooutline.nex",
-   "md5": "c5f3b48f18fed41f11c4b81ac844aef6"
+   "md5": "738454be025bf134213d2237f2e17828"
   },
   "sprites_white": {
    "file": "elevator_action_white.nex",
-   "md5": "bfbee8fbbfa444baeff72393f98cd073"
+   "md5": "4d323e368e1dceab6a6542262a9de51f"
   },
   "sprites_yellow": {
    "file": "elevator_action_yellow.nex",
-   "md5": "394aefd47bb38cc3795542915782670d"
+   "md5": "6c00135fa70e982b7a6f9a8ebcc0dffb"
   }
  },
  "repro": [],
@@ -129,12 +129,12 @@
   "next_experiment": "hardware: the DMA copy before the beam, the music in time, nothing left at the lifts"
  },
  "built_from": {
-  "sources": "e278682d5f974a4b",
+  "sources": "c092ff8f807c2922",
   "outputs": {
-   "sprites": "08177bbd857f80d7602e34e3e59fad7d",
-   "sprites_nooutline": "c5f3b48f18fed41f11c4b81ac844aef6",
-   "sprites_white": "bfbee8fbbfa444baeff72393f98cd073",
-   "sprites_yellow": "394aefd47bb38cc3795542915782670d"
+   "sprites": "b661fa0f1508cd9e7bc757c20a64a059",
+   "sprites_nooutline": "738454be025bf134213d2237f2e17828",
+   "sprites_white": "4d323e368e1dceab6a6542262a9de51f",
+   "sprites_yellow": "6c00135fa70e982b7a6f9a8ebcc0dffb"
   }
  },
  "results": [
@@ -144,7 +144,7 @@
    "scope": "the recording and four forced scenes",
    "evidence": "games/elevator_action.md#build-b1",
    "status": "pass",
-   "build": "08177bbd"
+   "build": "b661fa0f"
   }
  ]
 }

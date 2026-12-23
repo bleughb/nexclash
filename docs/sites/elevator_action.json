@@ -237,6 +237,13 @@
    "note": "(0xAB10 in play) the hit agent drops: CALL wait and copy, twelve times; shots and numbers are neither rubbed out nor drawn in these passes. Never patched: e_show knows it by its return address"
   },
   {
+   "name": "local.agent.restore",
+   "addr": "0xA5B7",
+   "bytes": "0604ed5b0ba7",
+   "mask": "ffffffffffff",
+   "note": "(0xAC7E in play) the scenery goes back over the agent's last place, 4 rows by 3 columns: in the passes in which he drops it takes the shots and hits that stand there. Never patched: the verifier watches it"
+  },
+  {
    "name": "local.rope.colour",
    "addr": "0xBE83",
    "bytes": "3e41cdfcd7",
@@ -319,6 +326,12 @@
    "kind": "value",
    "value": "0xA10F",
    "note": "1: the agent is hit; the unit tests write it"
+  },
+  {
+   "name": "local.agent.drawn",
+   "kind": "value",
+   "value": "0xA70B",
+   "note": "column, row where the agent was drawn last"
   },
   {
    "name": "local.lives",
