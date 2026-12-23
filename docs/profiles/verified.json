@@ -6262,7 +6262,7 @@
    "doc": "nosferatu_the_vampyre.md",
    "nex": {
     "plain": "f66b9f2823d6cf475f313057bbcb700f",
-    "sprites": "e26aaceb0ff5518525b131a8549743c7"
+    "sprites": "021189f91ae6741bea5ce7b12a990cd5"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -6275,7 +6275,7 @@
      "proof": "differential",
      "nex": {
       "plain": "f66b9f2823d6cf475f313057bbcb700f",
-      "sprites": "e26aaceb0ff5518525b131a8549743c7"
+      "sprites": "021189f91ae6741bea5ce7b12a990cd5"
      },
      "grade": "human-played"
     }

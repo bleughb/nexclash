@@ -73,6 +73,8 @@ V_PAT     EQU 0x004B                            ; not-address: pattern number
 V_ATP     EQU 0x004C                            ; not-address: 2 bytes: attribute pointer in the record
 V_A       EQU 0x004E                            ; not-address: e_icon: the picture number
 V_RET     EQU 0x0052                            ; not-address: 2 bytes: e_icon's return address
+V_PASS    EQU 0x0054                            ; not-address: 0 = which nodes cover the figure, 1 = their masks
+V_SIG     EQU 0x0056                            ; not-address: 2 bytes: the sum over them
 V_IRQS    EQU 0x0050                            ; not-address: interrupts taken inside hooks
 V_SEL     EQU 0x0051                            ; not-address: the Next register an interrupted hook had selected
 COST      EQU 0x0060                            ; not-address: 6 words by width / 4: 1/256 video lines a line of the copier; COST+12: its base
@@ -106,6 +108,8 @@ R_GEN     EQU 2                                 ; not-address: walk that met it 
 R_N       EQU 3                                 ; not-address: sprites
 R_X       EQU 4                                 ; not-address: its place when it was made
 R_Y       EQU 5                                 ; not-address: ... and its bottom line
+R_PIC     EQU 6                                 ; not-address: the picture it shows
+R_SIG     EQU 46                                ; not-address: 2 bytes: a sum over the scenery in front of it
 R_ATT     EQU 8                                 ; not-address: their attributes, 5 bytes each
 R_PAT     EQU 40                                ; not-address: their patterns
 NOTVIEW   EQU 0xA1                              ; not-address: x of a node that is not in view
@@ -1024,6 +1028,7 @@ figure: ld (V_ROW),a
         ld (ix + R_NODE),l
         ld (ix + R_NODE + 1),h
         ld (ix + R_N),0
+        ld (ix + R_PIC),0x7F                    ; not-address: no picture yet
         jr .make
 .found: pop af
         ld a,1                                  ; it was at another place in the order
@@ -1047,17 +1052,11 @@ figure: ld (V_ROW),a
         call touch
         jr nc,.seen
         call drop
+        ld (ix + R_PIC),0x7F                    ; not-address: it shows no picture
         ld a,1
         ld (V_CHG),a
         jr .seen
-.make:  ld a,(V_NX)
-        ld (ix + R_X),a
-        ld a,(V_NX + 2)
-        ld (ix + R_Y),a
-        call drop
-        call make
-        ld a,1
-        ld (V_CHG),a
+.make:  call make
 .seen:  ld a,(V_ROW)                            ; the player has gone over to another person: the colours follow
         xor (ix + R_ATT + 2)
         and 0xF0
@@ -1168,7 +1167,8 @@ touch:  ld hl,SITE_LOCAL_AREA
         add a,l
         ret
 
-; make: the figure's sprites into its record (IX). All other registers lost.
+; make: the figure's sprites into its record (IX). Same picture, place and scenery in front as when they were made: they stay.
+; All other registers lost.
 make:   ld hl,(V_NODE)
         ld de,N_PIC
         add hl,de
@@ -1232,7 +1232,7 @@ make:   ld hl,(V_NODE)
         pop hl
         ld a,d
         or a
-        ret nz                                  ; far above the picture
+        jp nz,.away                             ; far above the picture
         ld a,(hl)
         inc l
         add a,e
@@ -1252,11 +1252,12 @@ make:   ld hl,(V_NODE)
         ld (V_TB),hl
         xor a
         ld (V_COV),a
-        ld a,(V_LI)
-        cp 2
-        call c,clip
-        ; what is drawn after the figure
-        ld a,(V_LI)
+        ld (V_PASS),a
+        ld h,a
+        ld l,a
+        ld (V_SIG),hl
+        ; what is drawn after the figure: first only which nodes, then their masks
+.again: ld a,(V_LI)
         ld (V_LI2),a
         ld hl,(V_NODE)
         ld b,CLASS >> 8
@@ -1302,7 +1303,29 @@ make:   ld hl,(V_NODE)
         jr nc,.no
         ld a,b
 .xok:   push hl
+        ld hl,V_PASS
+        bit 0,(hl)
+        jr z,.sum
         call cover
+        pop hl
+        jr .no
+.sum:   ld hl,(V_SIG)                           ; picture, x, width and bottom line into 16 bits
+        dec de
+        ld b,4
+.sm:    add hl,hl
+        jr nc,.s1
+        inc l
+.s1:    add hl,hl
+        jr nc,.s2
+        inc l
+.s2:    add hl,hl
+        jr nc,.s3
+        inc l
+.s3:    ld a,(de)
+        inc de
+        add hl,a
+        djnz .sm
+        ld (V_SIG),hl
         pop hl
 .no:    ld b,CLASS >> 8
         jr .link
@@ -1324,9 +1347,59 @@ make:   ld hl,(V_NODE)
         ld d,(hl)
         ex de,hl
         ld b,CLASS >> 8
-        jr .link
+        jp .link
 
-.tiles: ld a,(V_TILES)
+.tiles: ld a,(V_PASS)
+        or a
+        jr nz,.draw
+        ld a,(V_LI)
+        cp 2
+        jr c,.new                               ; behind a wall: the cut follows the box
+        ld hl,(V_NODE)
+        ld de,N_PIC
+        add hl,de
+        ld a,(hl)
+        cp (ix + R_PIC)
+        jr nz,.new
+        ld a,(V_NX)
+        cp (ix + R_X)
+        jr nz,.new
+        ld a,(V_NX + 2)
+        cp (ix + R_Y)
+        jr nz,.new
+        ld hl,(V_SIG)
+        ld a,l
+        cp (ix + R_SIG)
+        jr nz,.new
+        ld a,h
+        cp (ix + R_SIG + 1)
+        ret z                                   ; nothing about it has changed
+.new:   call .noted
+        ld a,(V_LI)
+        cp 2
+        call c,clip
+        ld a,1
+        ld (V_PASS),a
+        jp .again
+.away:  ld hl,0
+        ld (V_SIG),hl
+.noted: call drop                               ; the old ones go, the record says what the new ones show
+        ld hl,(V_NODE)
+        ld de,N_PIC
+        add hl,de
+        ld a,(hl)
+        ld (ix + R_PIC),a
+        ld a,(V_NX)
+        ld (ix + R_X),a
+        ld a,(V_NX + 2)
+        ld (ix + R_Y),a
+        ld hl,(V_SIG)
+        ld (ix + R_SIG),l
+        ld (ix + R_SIG + 1),h
+        ld a,1
+        ld (V_CHG),a
+        ret
+.draw:  ld a,(V_TILES)
         or a
         ret z
         ld a,(V_TMP + 2)
