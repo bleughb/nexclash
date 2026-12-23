@@ -693,7 +693,9 @@
       "sprites": "e018bbc11c407416d1f1478c25cfd35e",
       "enhanced": "6b6c9a07e0dab80aa7c19703f38dff38",
       "sprites_qaop": "d7234976815de3148a61db7c414d72c5",
-      "enhanced_qaop": "9027ffeb9f88581a671a84125143f435"
+      "enhanced_qaop": "9027ffeb9f88581a671a84125143f435",
+      "sprites_kemp2": "4349b66defced8ced45166466e564779",
+      "enhanced_kemp2": "7b86b9de5ac91bf0de0066ce42986e93"
      },
      "rework": true,
      "grade": "human-played",
