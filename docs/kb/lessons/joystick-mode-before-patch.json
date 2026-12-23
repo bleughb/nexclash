@@ -8,6 +8,11 @@
    "game": "sessions",
    "text": "Hudson Hawk (128K) has no read of port 0x1F; its two control tables (0xA20F: 7 6 8 9 0, 0xA21D: 7 6 9 8 0; half-row, mask pairs, all on row 0xEF, the Sinclair 1 keys; the play read 0xA23C uses 0xA20F) match Sinclair 1, so joystick 1 in Sinclair 1 mode needs no patch.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/hudson_hawk.md",
+   "text": "Hudson Hawk's menu line 2 JOYSTICK selects the table 0xA21D (7 6 9 8 0): the option Joystick: Sinclair 1 is built with route 1, the table compared with the mode's keys at every build, the default build unchanged.",
+   "shown_on": "simulator"
   }
  ],
  "level": "inferred",
