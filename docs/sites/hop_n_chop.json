@@ -132,10 +132,17 @@
   },
   {
    "name": "local.room.restore",
-   "addr": "0xB240",
-   "bytes": "218de7cdddf822765c",
-   "mask": "ffffffffffffffffff",
-   "note": "LD HL,nn: the clean room is copied back over the screen. Patched: CALL e_restore, all sprites off"
+   "addr": "0xE78D",
+   "bytes": "210095110040010010edb0c9",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the clean room copied back over the screen: LD HL / LD DE / LD BC,4096 / LDIR / RET"
+  },
+  {
+   "name": "local.room.copy",
+   "addr": "0xE793",
+   "bytes": "010010edb0c9",
+   "mask": "ffffffffffff",
+   "note": "LD BC,4096 / LDIR / RET. Patched: JP e_restore, the same copy one third of the screen at a time; the sprites of each go when it is copied"
   },
   {
    "name": "local.print.char",

@@ -5,7 +5,8 @@
 ;   clean room, with its own time and its own registers. The drawer first clears its buffer, 256 bytes; the hook does that at
 ;   28 MHz and spends the rest of that time on its work, the wait for the beam and what the other hooks owe.
 ; - e_obj (a flying object printed by the ROM): its sprite; then the ROM prints a space that changes nothing.
-; - e_off / e_hit / e_caught: one object's sprite goes. e_clear / e_restore: all go, where the original wipes them.
+; - e_off / e_hit / e_caught: one object's sprite goes. e_clear: all go. e_restore: the clean room is copied back, and the
+;   sprites of each third of the screen go when it has been copied, as the original's figures do.
 ; - e_bub: the speech bubble covers what lies under it: those pixels are cut out of the figures' sprites.
 ; The stubs live in alt ROM image 1, the work in the hooks' own page, mapped into slot 3 inside a hook only: the game's
 ; stack and the ROM interrupt handler never use it. Interrupts stay on. Nothing in the game or the ROM reads R.
@@ -115,10 +116,16 @@ e_clear:
         call offall
         ld hl,K_CLEAR
         ret
-e_restore:
+e_restore:                      ; JP over LD BC,4096: HL and DE are set
+        ld bc,2048              ; not-address: the top third of the screen
+        ldir
+        HOOK_IN
+        call p_top
+        HOOK_OUT
+        ld bc,2048              ; not-address: the middle third
+        ldir
         call offall
-        ld hl,K_RESTORE
-        ret
+        jp SITE_LOCAL_ROOM_COPY + 5     ; not-address: the routine's RET
 offall: HOOK_IN
         call p_all
         HOOK_OUT
@@ -138,7 +145,6 @@ rom_end:
 ; the displaced instructions' operands, checked against the game's bytes by the build
 K_CAUGHT  EQU 0xA5DC            ; not-address: operand, compared with local.object.caught's bytes
 K_CLEAR   EQU 0xE6CF            ; not-address: operand, compared with local.room.clear's bytes
-K_RESTORE EQU 0xE78D            ; not-address: operand, compared with local.room.restore's bytes
 
 ; ==== the hooks' page, slot 3 =============================================================================================
         ORG 0x6000
@@ -503,7 +509,11 @@ p_off:  call hlib_debt_open
         jp hlib_debt_close
 
 ; ---- everything off --------------------------------------------------------------------------------------------------------
-p_all:  xor a
+p_all:  call hlib_debt_open
+        ld de,32*256 + 32       ; every sprite is in lines 0-149
+        ld a,150
+        call beam
+        xor a
         ld b,SPROBJ + NOBJ
 .h:     nextreg 0x34,a
         nextreg 0x38,0
@@ -514,8 +524,58 @@ p_all:  xor a
 .z:     ld (hl),0
         inc hl
         djnz .z
-        ret
+        ld a,T_OFF
+        jp hlib_debt_close
         ASSERT v_obj == v_fig + 16
+
+; ---- the top third of the screen is wiped: what lies in it alone goes ---------------------------------------------------------
+p_top:  call hlib_debt_open
+        ld de,32*256 + 32
+        ld a,66                 ; its lines and two
+        call beam
+        ld hl,v_fig
+        ld b,4
+        xor a
+.f:     ld c,a
+        ld a,(hl)
+        cp 32 + 64 - 25         ; the figure and its outline end above line 64
+        jr nc,.n
+        ld (hl),0
+        ld a,c
+        nextreg 0x34,a
+        nextreg 0x38,0
+        inc a
+        nextreg 0x34,a
+        nextreg 0x38,0
+        inc a
+        nextreg 0x34,a
+        nextreg 0x38,0
+        inc a
+        nextreg 0x34,a
+        nextreg 0x38,0
+.n:     inc hl
+        inc hl
+        inc hl
+        inc hl
+        ld a,c
+        add a,4
+        djnz .f
+        ld hl,v_obj
+        ld b,NOBJ
+        ld c,a                  ; SPROBJ
+.o:     ld a,(hl)
+        cp 9                    ; row + 1
+        jr nc,.m
+        ld (hl),0
+        ld a,c
+        nextreg 0x34,a
+        nextreg 0x38,0
+.m:     inc hl
+        inc hl
+        inc c
+        djnz .o
+        ld a,T_OFF
+        jp hlib_debt_close
 
 ; ---- a line of the big text: 20 columns from 6, 2 rows: the objects under it go -----------------------------------------------
 p_text: ld a,(SITE_LOCAL_TEXT_ROW)

@@ -27,7 +27,7 @@ T = sitetable.load(NAME)
 S = T.site
 PLOT, BODY, PLOT_END = S('plotter.entry'), S('local.plotter.body'), S('plotter.exit') + 3      # not-address: its RET
 PRINT, NEW, OFF, HIT, CAUGHT = (S('local.object.' + n) for n in ('print', 'new', 'end', 'hit', 'caught'))
-CLEAR, RESTORE, BUBBLE, TEXT = S('local.room.clear'), S('local.room.restore'), S('local.bubble'), S('local.text.line')
+CLEAR, RESTORE, BUBBLE, TEXT = S('local.room.clear'), S('local.room.copy'), S('local.bubble'), S('local.text.line')
 BUBBLE_END, LOST, ROUND = S('local.bubble.end'), S('local.life.lost'), S('main.loop')
 ENEMY_BACK = S('local.enemy.back')
 PICTURE, NONE, BUFFER = S('local.sys.picture'), S('local.picture.none'), S('local.buffer')
@@ -194,7 +194,7 @@ class Patch:
             raise ValueError('the figure table does not end the hook page\'s code')
         code[at:] = tab
         self.hook_page = bytes(code).ljust(PAGE, b'\0')
-        for name, sym in (('local.object.caught', 'K_CAUGHT'), ('local.room.clear', 'K_CLEAR'), ('local.room.restore', 'K_RESTORE')):
+        for name, sym in (('local.object.caught', 'K_CAUGHT'), ('local.room.clear', 'K_CLEAR')):
             if T.expected(name)[1:3] != self.syms[sym].to_bytes(2, 'little'):
                 raise ValueError('%s: the operand is not the hooks\'' % name)
         to = lambda op, e: bytes((op,)) + self.syms[e].to_bytes(2, 'little')
@@ -202,7 +202,7 @@ class Patch:
             (PLOT, 'plotter.entry', 0xC3, 'e_fig'), (PRINT, 'local.object.print', 0xCD, 'e_obj'),
             (NEW, 'local.object.new', 0xCD, 'e_obj'), (OFF, 'local.object.end', 0xCD, 'e_off'),
             (HIT, 'local.object.hit', 0xC3, 'e_hit'), (CAUGHT, 'local.object.caught', 0xCD, 'e_caught'),
-            (CLEAR, 'local.room.clear', 0xCD, 'e_clear'), (RESTORE, 'local.room.restore', 0xCD, 'e_restore'),
+            (CLEAR, 'local.room.clear', 0xCD, 'e_clear'), (RESTORE, 'local.room.copy', 0xC3, 'e_restore'),
             (BUBBLE, 'local.bubble', 0xCD, 'e_bub'), (TEXT, 'local.text.line', 0xCD, 'e_text'))]
         self.extra_banks = {}
 
@@ -273,7 +273,7 @@ class Model(hooklib.NextModel):
 
     def __init__(self, sim, pages, **kw):
         self.pages, self.at, self.pal = pages, {SLOT3: None, SLOT4: None}, {}
-        self.game = {}
+        self.game, self.torn = {}, 0
         hooklib.NextModel.__init__(self, sim, **kw)
 
     def nextreg(self, reg, v):
@@ -295,6 +295,22 @@ class Model(hooklib.NextModel):
         elif reg == 0x41:
             self.pal[self.nr.get(0x40, 0)] = v
         hooklib.NextModel.nextreg(self, reg, v)
+
+    def _attr(self, n, k, v):
+        """A sprite on show that changes while the beam is on its lines (or on those it gets) is torn for a frame."""
+        a, line = self.attrs[n], self.line()
+        old = list(a)
+        hooklib.NextModel._attr(self, n, k, v)
+        if a != old:
+            self.torn += self._under(old, line) or self._under(a, line)
+
+    def _under(self, s, line):
+        """True when sprite s shows a pixel on this line or the next one (the sprite unit works a line ahead)."""
+        r = line - (s[1] - 32)
+        if not s[3] & 0x80 or not -1 <= r < 16:
+            return False
+        base = (s[3] & 63) * 256 + (128 if s[4] & 0x40 else 0)
+        return any(self.pattern[base + 8 * max(r, 0):base + 8 * min(r + 2, 16)])
 
     def write_port(self, regs, port, value, *x):
         if port & 1:
@@ -361,7 +377,7 @@ class Tape:
 
 # a hook's section: from its site to where the original's displaced instructions are done
 EXITS = {PLOT: BODY, PRINT: PRINT + 3, NEW: NEW + 3, OFF: OFF + 3, HIT: LOST, CAUGHT: CAUGHT + 3, CLEAR: CLEAR + 3,
-         RESTORE: RESTORE + 3, BUBBLE: BUBBLE + 3, TEXT: TEXT + 3}
+         RESTORE: RESTORE + 5, BUBBLE: BUBBLE + 3, TEXT: TEXT + 3}
 SECTION = {PLOT: 'figures', PRINT: 'objects moved', NEW: 'objects started', OFF: 'objects ended', HIT: 'objects that hit',
            CAUGHT: 'stars caught', CLEAR: 'rooms cleared', RESTORE: 'rooms put back', BUBBLE: 'bubbles', TEXT: 'lines of big text'}
 FLASH, FLASH_END = S('attr.writer'), S('local.flash.end') + 3        # not-address: its RET
@@ -546,7 +562,6 @@ class Duo:
             a = w(PLACE)
             self.now = (o[OBJECT] - 1, self.oR[0], a & 31, a >> 8 & 0x18 | a >> 5 & 7)
             self.before = bytes(self.bm[SCREEN:SCREEN_END])
-        self.c[SECTION[pc] + ' (hook)'] += 1
 
     def leave(self):
         """The original has done the displaced piece: the build's hook, then the interrupts it missed."""
@@ -588,6 +603,7 @@ class Duo:
         self.clock = (self.clock + 40503) % (312 * 224)              # not-address: some place of the beam
         nx.real, nx.t_last, nx.events[:] = float(self.clock), p[TS], []
         nx.c.clear()
+        nx.torn = 0
         if not self.go(EXITS[pc]):
             self.fail('a hook does not return', SECTION[pc])
             return False
@@ -597,6 +613,8 @@ class Duo:
             self.fail('a page of the build is left in', SECTION[pc])
         if nx.c['upload into a shown pattern!']:
             self.fail('a pattern on show is written', SECTION[pc])
+        if nx.torn and pc not in (BUBBLE, TEXT):             # these print over the sprite's place line by line themselves
+            self.fail('a sprite changes under the beam', SECTION[pc])
         for i in range(len(R)):
             if i != TS:
                 R[i] = p[i]
@@ -606,6 +624,7 @@ class Duo:
 
     def done(self, pc):
         nx, o = self.nx, self.om
+        self.c[SECTION[pc] + ' (hook)'] += 1
         if pc == PLOT:
             pic, hl = self.now[1], self.bR[HL[0]] << 8 | self.bR[HL[1]]
             if hl != (BUFFER if pic in self.table or pic == NONE else pic):
@@ -920,7 +939,7 @@ def unit_tests(patch, states, neg=False, pics=None):
         why = why or q.call(BUBBLE, 'bubbles looked at', (LOOP,) * 2, most=400)
         if note('bubbles', why):
             return c
-        name, at = (('rooms cleared', CLEAR), ('rooms put back', RESTORE))[i % 2]
+        name, at = (('rooms cleared', CLEAR), ('rooms put back', S('local.room.restore')))[i % 2]
         if note(name, q.call(at, name + ' (hook)', (LOOP,) * 2) or q.call(at, name + ' (hook)', (LOOP,) * 2)):
             return c
         q.reset()
@@ -982,6 +1001,7 @@ def negative_patches(patch):
             ('sprites left when the room is put back', _without(patch, RESTORE)),
             ('the bubble does not cut the figures', _without(patch, BUBBLE)),
             ('objects left over the big text', _without(patch, TEXT)),
+            ('no wait for the beam', _hooks(patch, 'beam', b'\x4F', b'\xC9')),
             ('28 MHz left on', _rom(patch, 'e_fig', b'\xED\x92\x07', b'\xED\x92\x02')),
             ('the hooks\' page left in slot 3', _rom(patch, 'e_obj', b'\xED\x91\x53\x0B', b'\xED\x91\x02\x00'))]
 
