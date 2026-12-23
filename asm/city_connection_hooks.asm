@@ -55,11 +55,12 @@ V_SP    EQU 0x1E02      ; 2: the game's stack
 V_MODE  EQU 0x1E04      ; this copy's BACKS byte
 V_CNT   EQU 0x1E05      ; sprites made
 V_PREV  EQU 0x1E06      ; sprites shown
-V_DYN   EQU 0x1E07      ; next free cut slot
+V_DYN   EQU 0x1E07      ; the cut slot taken last
 V_HAVE  EQU 0x1E08      ; the pattern being cut is in CUTB
 V_PL    EQU 0x1E09      ; the car picture + 1 whose pieces are in the slots
 V_LAST  EQU 0x1E0A      ; the copy before's BACKS byte
 V_SW    EQU 0x1E0B      ; cans exchanged: bits 0 and 1
+V_FREE  EQU 0x1E0D      ; cut slots left in this pass
 V_LIM   EQU 0x1E0C      ; rows of the figure being added, 0: all
 HLIB_V_R EQU 0x1E24     ; not-address: 3
 HLIB_V_PACE EQU 0x1E40  ; not-address: 26 bytes
@@ -149,6 +150,23 @@ neg_list:
         call h_list
 neg_cut:
         call h_cuts
+; sprites and copy together, after the frame's interrupt line: a picture taken at any frame's end shows both old or both new
+        ld de,0
+.v:     dec de
+        ld a,d
+        or e
+        jr z,neg_show           ; no line counter
+        push de
+        call hlib_line
+        pop de
+        ld a,h
+        or a
+        jr nz,neg_show          ; 256-311
+        ld a,l
+        cp 192
+        jr c,neg_show
+        cp 248
+        jr c,.v
 neg_show:
         call h_commit
         xor a
@@ -534,8 +552,8 @@ STRIPS: db 64                   ; first line of the strip, its 32 cell bits
         db 144
         dw SITE_LOCAL_ROAD_CELLS + 48
 
-h_cuts: ld a,SDYN
-        ld (V_DYN),a
+h_cuts: ld a,18                 ; free slots, taken in a ring: those of the last pass, still on show, come last
+        ld (V_FREE),a
         ld a,(V_CNT)
         or a
         ret z
@@ -578,13 +596,18 @@ cut1:   xor a
         ld a,(V_HAVE)
         or a
         ret z
-        ld a,(V_DYN)            ; a slot of its own
-        cp 128
-        ret nc                  ; none left: uncut
-        ld (iy+3),a
-        inc a
-        ld (V_DYN),a
+        ld a,(V_FREE)           ; a slot of its own
         dec a
+        ret m                   ; none left: uncut
+        ld (V_FREE),a
+        ld a,(V_DYN)            ; 0-17
+        inc a
+        cp 128 - SDYN
+        jr c,.r
+        xor a
+.r:     ld (V_DYN),a
+        add a,SDYN
+        ld (iy+3),a
         call slot
         ld hl,CUTB
         ld bc,0x8000 + SPORT    ; not-address: 128 bytes to the pattern port

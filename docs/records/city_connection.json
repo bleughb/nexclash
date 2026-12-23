@@ -61,11 +61,11 @@
   },
   "sprites": {
    "file": "city_connection_sprites.nex",
-   "md5": "50921357d25c328a3c844ad4fa7cfb5b"
+   "md5": "a1c1fc2eab32aba8450091b3ab517f83"
   },
   "nooutline": {
    "file": "city_connection_nooutline.nex",
-   "md5": "522e5811eea95bc07cb9d80885aa530f"
+   "md5": "8dd636506aeaed7e4a1c8d18fcee56b4"
   }
  },
  "repro": [],
@@ -136,10 +136,10 @@
   "next_experiment": "hardware: the figures show, roads cover them, exit 0"
  },
  "built_from": {
-  "sources": "b84d7a5abc154f39",
+  "sources": "0525efb33ea0afd7",
   "outputs": {
-   "sprites": "50921357d25c328a3c844ad4fa7cfb5b",
-   "nooutline": "522e5811eea95bc07cb9d80885aa530f"
+   "sprites": "a1c1fc2eab32aba8450091b3ab517f83",
+   "nooutline": "8dd636506aeaed7e4a1c8d18fcee56b4"
   }
  },
  "results": [
@@ -149,7 +149,7 @@
    "scope": "the recording",
    "evidence": "games/city_connection.md#results",
    "status": "pass",
-   "build": "50921357"
+   "build": "a1c1fc2e"
   }
  ]
 }
