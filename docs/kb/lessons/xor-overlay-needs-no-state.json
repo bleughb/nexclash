@@ -28,12 +28,6 @@
    "shown_on": "simulator"
   },
   {
-   "game": "games/sir_fred.md",
-   "text": "A list keyed by (place, rows, image bytes) toggled by each side of a shared XOR mover stays exact over 20000 frames of sprite-layer compares; 3258 redraws cancel, 9 erases of unshown keys appear.",
-   "quote": "each side is keyed by (place, rows, image bytes)",
-   "shown_on": "analysis"
-  },
-  {
    "game": "games/pogo.md",
    "text": "Moves are XOR delta images, so each figure keeps its own XOR layer (157306 draws exact). A move that is two calls (off, on): keep the old sprites up until the second, or figures blink and tear; with see-through bodies run the first call's rows last in its window, the second's at once.",
    "quote": "follow XOR delta moves exactly, where a toggle list keyed by graphic never sees a figure taken off",

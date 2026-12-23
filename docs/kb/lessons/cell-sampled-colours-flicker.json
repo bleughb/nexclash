@@ -11,12 +11,6 @@
    "shown_on": "hardware"
   },
   {
-   "game": "games/sir_fred.md",
-   "text": "The cell under the hero gave his colour (3028 of his appearances bright yellow, the rest 8 others). A table keyed by the graphic address the game hands its plotter (hero 7), and a verify that fails when one graphic shows two palette offsets, fixed it.",
-   "quote": "the hooks read table COLT (fcol) by the graphic address the game hands the mover",
-   "shown_on": "simulator"
-  },
-  {
    "game": "games/terra_cresta.md",
    "text": "Owner's hardware test: the same colour problem. Ink and paper came from the view cell under each figure, so they changed as the ground's sections scrolled past; a palette row per figure kind, written once at start, fixed it.",
    "quote": "one palette row a figure kind, written once at the start, cannot change",
