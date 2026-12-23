@@ -2458,7 +2458,7 @@ plan:   push hl
         ld ix,rowfig + ROWS
         ld hl,rowend
         ld de,LINES - 1         ; - 8 x row
-        ld bc,0xFF00            ; B = first, C = last picture
+        ld bc,0xFF00            ; not-address: B = first, C = last picture
         ld a,ROWS
 .pic:   push af
         ld a,(ix + 0)
@@ -2518,7 +2518,7 @@ plan:   push hl
         ld (p_part),bc          ; spread over four pictures or more: a second part from this row on
         ld a,(p_row)
         ld (v_split),a
-        ld bc,0xFF00
+        ld bc,0xFF00            ; not-address: as above
 .in:    ld a,(p_first)
         cp b
         jr nc,.i1

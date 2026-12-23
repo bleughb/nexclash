@@ -124,7 +124,7 @@
   "next_experiment": "hardware: no flicker when a room changes, no black squares round the figures"
  },
  "built_from": {
-  "sources": "d8930dc53217d17c",
+  "sources": "db204bccb72a0b4b",
   "outputs": {
    "sprites": "6097f0647ed60e075640f6127da52626",
    "sprites_nooutline": "78165bbf8d7988a90f0e21cf6c588105",
