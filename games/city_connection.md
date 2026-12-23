@@ -94,7 +94,7 @@ Stage: B2. One hook at the copy; build, engine and verifier are there. Start wit
 - Design asks: effects, outlines, colour differs, colour none, items
 - Pace start: 20-60:SPACE; 150-160:SPACE; 200-210:SPACE; 250-260:SPACE; 350-360:ENTER; 450-460:ENTER; 550-560:1
 - Pace keys: P, SPACE, O
-- Pace pass: 0x8130
+- Pace pass: 0x814D
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Results
