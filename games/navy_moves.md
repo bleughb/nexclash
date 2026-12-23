@@ -39,7 +39,7 @@ Moving figures: yes: the commando on a boat, jumping frogmen, and underwater a d
 - Routine 0xF52A: erase. Evidence: 0xF549 LDIR
 - Record of a picture (HL at both plotters): height (bits 0-5; bit 7 = turned round now), width in bytes, then width x height bytes, no mask. 0xD45E turns a picture round in place and flips bit 7. Place: at 0xC3DD D = x in steps of 2 pixels, E = line, both signed: screen x = 8 + 2 x D, y = 8 + E. At 0xD327 E = x in steps of 4, D = line: x = 8 + 4 x E, y = 8 + D. Checked on the screen: the picture stands at that place to the pixel in 17 of 27 looks, the rest were covered or a pass further on.
 - Mask: the game makes it while drawing: every line pixel spread by one pixel each way (0xC604; off when 0xC605 is 0), so figures have a black ring but are open inside; the code slips at byte edges (a few ring pixels missing: nexclash/navy_moves.py ring() repeats them). The diver, the small submarine, the player's shots and the monster's head are drawn without it, plain OR (0xC511 = 3): see-through.
-- Chosen: patch.display-atomic-switch (hook.updates_visible_image true: 0xF553 LDI writes the shown screen; sprites and window change in one go with the beam outside); patch.pace-limiter (the copy at 28 MHz, the rest of its time waited out); patch.restore-speed (the caller's speed given back; the interrupt plays the sound at it). Rejected: optimise.pattern-cache (never more than 49 patterns a list: sent every time into the half not on show); patch.xor-overlay-keep-ula and patch.xor-shadow (0xC515 OR, no XOR); patch.scratch-redirect (the stores become loads, the buffer stays clean); patch.attribute-shadow (nobody reads a figure's colours: no-trace trial); patch.isr-deferral (the interrupt must run on time: it is the clock 0xAE8C and the sound); patch.preserve-r (0xEE1D, 0xEE2E, 0xEE34, 0xEE82 LD A,R make sound noise only).
+- Chosen: patch.display-atomic-switch (hook.updates_visible_image true: 0xF553 LDI writes the shown screen; sprites and window change in one go with the beam outside); patch.pace-limiter (the copy at 28 MHz, the rest of its time waited out); patch.restore-speed (the caller's speed given back; the interrupt plays the sound at it). Rejected: optimise.pattern-cache (never more than 49 patterns a list: sent every time into the half not on show); patch.xor-overlay-keep-ula and patch.xor-shadow (0xC515 OR, no XOR); patch.scratch-redirect (the stores become loads, the buffer stays clean); patch.attribute-shadow (nobody reads a figure's colours: no-trace trial); patch.isr-deferral (the interrupt must run on time: it is the clock 0xAE8C and the sound). Chosen at B1: patch.preserve-r (0xEE1D, 0xEE2E, 0xEE34, 0xEE82 LD A,R make sound noise only, but the state check compares R).
 - Design, both plotters (simplified at B1): before a figure is drawn the hook at the plotter's head turns the plotter's own stores into loads (0xC518 and 0xC566, 0xD3F2: LD (HL),A to LD A,(HL); 0xD43C: LD (HL),n to LD A,n), before scenery it turns them back. The plotter does all its work in its own time and writes nothing: the buffer always holds scenery only, nothing has to be undone early or put back, and zones 1 to 3 work the same way.
 - Design, front waves (changed at B1): the two waves drawn after the boat (0xC605 not 0) stay scenery and are shown a second time as sprites, in the game's order, with the game's own ring: they hide boat and man to the pixel as in the original, and no pattern has to be cut.
 - Hooks: 0xC3DD and 0xD327 (note the picture, set the stores), 0xC35A (the undo's end) and 0xF4D9 (the buffer emptied without an undo) drop the notes, the heads of the four copies 0xF505, 0xF50C, 0xF513, 0xC712 (each does the whole copy through the game's own line loop 0xF518 / 0xC717), 0xAF75 (the screen's pixels cleared), 0xAF3A and 0xAF53 (the interrupt's two ends: only a flag test unless a hook was interrupted). One-byte changes: 0xEAC2, 0xEACA, 0xEACD, 0xEAD0 (the mast's colours) and six of 0xC179-0xC186 (the crew's colours), painted by the game itself beside the plotters.
@@ -109,7 +109,7 @@ Moving figures: yes: the commando on a boat, jumping frogmen, and underwater a d
 - Clean scenery: possible: the buffer holds scenery only at every copy (0x6482, 96 lines, colours at 0x7082)
 - Pace start: 20-24:4
 - Pace keys: P
-- Pace pass: 0xF529
+- Pace pass: 0xBBFF
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Build (B1)
@@ -155,6 +155,7 @@ Moving figures: yes: the commando on a boat, jumping frogmen, and underwater a d
 ## Technique use
 - patch.display-atomic-switch: used (sprites and window in one go out of the beam)
 - patch.pace-limiter: used (asm/lib/hlib_pace.asm: windows, debt, hold / resume)
+- patch.preserve-r: used (every hook gives R back as the original leaves it; unit cases and every copy without an interrupt compare it)
 - patch.restore-speed: used (the caller's speed after the copy and inside the interrupt handler)
 
 ## Lesson use

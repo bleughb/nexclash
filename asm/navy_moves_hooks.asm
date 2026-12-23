@@ -14,7 +14,8 @@
 ; - the front waves of zone 1 hide the boat: they stay scenery and are shown a second time as sprites, in the game's order.
 ; The hook page is at slot 0 only while a hook runs. The game reads ROM bytes for its random numbers (0xF4D3), so the ROM is
 ; back for the game; its interrupt handler reads 0x0400-0x04FF only (sound noise): those bytes are in the hook page too, and
-; interrupts stay on in every hook but for the change itself. R: the game reads it in the handler's noises only; not kept.
+; interrupts stay on in every hook but for the change itself. R: the handler's noises read it, so every hook gives it back as the
+; original leaves it (R_ADD), the fetches of an interrupt inside the hook counted in.
         DEVICE ZXSPECTRUMNEXT
 
         INCLUDE "lib/hlib_iff.asm"
@@ -28,6 +29,21 @@ SPRP    EQU 0x57                ; not-address: the sprite attribute port
 PATP    EQU 0x5B                ; not-address: the sprite pattern port
 NL      EQU 312                 ; not-address: lines a frame, 48K, 50 Hz
 NOTECOST EQU 24                 ; not-address: what a noted picture costs at 3.5 MHz, 1/16 lines
+
+; R as the original has it: read, k added, bit 7 kept. k = the original's opcode fetches - the hook's up to and with LD A,R - those
+; after LD R,A. A, F and C are lost
+        MACRO R_ADD k
+        ld a,r
+        R_SET k
+        ENDM
+        MACRO R_SET k           ; the same for a value read before
+        ld c,a
+        add a,k
+        xor c
+        and 0x7F
+        xor c
+        ld r,a
+        ENDM
 
 ; ---- entry stubs in game RAM nobody uses -------------------------------------------------------------------------------------
         ORG SITE_SCRATCH_AREA
@@ -48,12 +64,22 @@ x_fig1: nextreg HW_NR_MMU0,0xFF
         and 0x7F
         ld b,a
         jp SITE_LOCAL_BOAT_ENTRY + 4
-s_clear: ld hl,f_notes
-        ld (hl),0
+s_clear: push af
+        push bc
+        xor a
+        ld (f_notes),a
+        R_ADD 1 - 7 - 4
+        pop bc
+        pop af
         ld hl,SITE_LOCAL_LIST_START
         jp SITE_LOCAL_LIST_EMPTY + 3
-s_empty: ld hl,f_notes
-        ld (hl),0
+s_empty: push af
+        push bc
+        xor a
+        ld (f_notes),a
+        R_ADD 1 - 7 - 4
+        pop bc
+        pop af
         ld hl,SITE_BUFFER_BASE
         jp SITE_LOCAL_BUFFER_EMPTY + 3
 s_six:  ld a,low k_six
@@ -63,6 +89,7 @@ s_ten:  ld a,low k_ten
 s_all:  ld a,low k_all
         jr s_copy
 s_fight: ld a,low k_fight
+        jr s_copy               ; every copy comes in after the same count of fetches
 s_copy: nextreg HW_NR_MMU0,PAGE
         jp copy
 x_copy: nextreg HW_NR_MMU0,0xFF
@@ -73,6 +100,8 @@ s_cls:  ld hl,HW_SCREEN         ; the upper two thirds, with the window; when it
         nextreg HW_NR_MMU0,PAGE
         call hide
         nextreg HW_NR_MMU0,0xFF
+        R_ADD K_CLS
+        xor a
         ld hl,HW_SCREEN + 0x1000        ; not-address: a size
         ld bc,0x0800            ; not-address: a size
         jp SITE_LOCAL_CLEAR_FILL
@@ -81,18 +110,26 @@ s_isr_in: push af               ; the handler's first instructions; a hook's own
         push de
         ld a,(f_hook)
         or a
-        jp z,SITE_IRQ_HANDLER + 3
-        push hl
+        jr nz,.in
+        R_ADD 3 - 9 - 1
+        jp SITE_IRQ_HANDLER + 3
+.in:    push hl                 ; the hook sets R itself
         call isr_in
         pop hl
         jp SITE_IRQ_HANDLER + 3
 s_isr_out: ld a,(f_hook)
         or a
         call nz,isr_out
+        R_ADD 4 - 6 - 5
         pop iy
         pop ix
         jp SITE_LOCAL_IRQ_END + 4
 stubs_end:
+K_NOTE  EQU -64                 ; not-address: counts, as K_CLS, one for each way through a note
+K_FIG1  EQU -71                 ; not-address
+K_FRONT EQU -77                 ; not-address
+K_REAR  EQU -31                 ; not-address
+K_CLS   EQU -12                 ; not-address: a count, found by the unit case (the hook has no branch)
 
 ; ---- the hook page -----------------------------------------------------------------------------------------------------------
         ORG 0x0000              ; not-address: slot 0
@@ -112,24 +149,28 @@ V_TOP   db 0                    ; the lines of the figure's tile that show
 V_END   db 0
 V_CUT   db 0
 V_MIRR  db 0
+V_R     db 0                    ; R at the hook's start
+V_RI    db 0                    ; fetches of the interrupts inside a copy's hook
+V_RS    db 0                    ; R when such an interrupt began
 V_ADJ   db 0                    ; lines a frame is shorter than NL
 V_PACE  ds 26,0
 
 ; the copies: list, lines, loop; first beam phase and last one the change may start at (phase 0 = line 105); the original's time
-; in 1/16 lines; the clip window
-        MACRO KIND lst,n,loop,a1,a2,time,x1,y1
+; in 1/16 lines; the clip window; the original's opcode fetches from the site to its caller
+        MACRO KIND lst,n,loop,a1,a2,time,x1,y1,rk
         dw lst
         db n
         dw loop
         db a1,a2
         dw time
         db x1,y1
+        db (rk - 9 - 17) & 0x7F
         ENDM
         align 16
-k_six:  KIND SITE_LOCAL_ROWS_SIX,54,SITE_LOCAL_LINES_MAIN,102,227,T_SIX,8,56
-k_ten:  KIND SITE_LOCAL_ROWS_TEN,90,SITE_LOCAL_LINES_MAIN,88,181,T_TEN,8,24
-k_all:  KIND SITE_LOCAL_ROWS_ALL,108,SITE_LOCAL_LINES_MAIN,80,157,T_ALL,8,8
-k_fight: KIND SITE_LOCAL_ROWS_TEN,90,SITE_LOCAL_LINES_FIGHT,98,191,T_FIGHT,72,24
+k_six:  KIND SITE_LOCAL_ROWS_SIX,54,SITE_LOCAL_LINES_MAIN,102,227,T_SIX,8,56,54*75+4
+k_ten:  KIND SITE_LOCAL_ROWS_TEN,90,SITE_LOCAL_LINES_MAIN,88,181,T_TEN,8,24,90*75+4
+k_all:  KIND SITE_LOCAL_ROWS_ALL,108,SITE_LOCAL_LINES_MAIN,80,157,T_ALL,8,8,108*75+3
+k_fight: KIND SITE_LOCAL_ROWS_TEN,90,SITE_LOCAL_LINES_FIGHT,98,191,T_FIGHT,72,24,90*62+3
 ; the original's copies: 54 / 90 / 108 x 601 T and 90 x 491 T; 40,770, 64,480 and 53,890 T measured where buffer and screen are
 ; contended memory, as on a Next at 3.5 MHz. Half of that difference is given: the rest is what the interrupt's and the plotters'
 ; hooks cost and nothing here measures (whole passes then last as long as the original's: games/navy_moves.md, Pace)
@@ -147,7 +188,9 @@ HLIB_PACE_NL EQU NL
         ds 0x100,0              ; not-address: as above
 
 ; ---- 0xC3DD, zones 2 and 3: HL = record, D = x / 2, E = line; A, F, B, C are free ---------------------------------------------
-note:   pop bc
+note:   ld a,r
+        ld (V_R),a
+        pop bc
         push bc
         ld a,b
         cp high (SITE_LOCAL_WATER_CALL + 3)
@@ -169,7 +212,10 @@ note:   pop bc
         ld a,(SITE_LOCAL_CLIP_BOTTOM)
         ld (bc),a
         ld a,0x7E               ; LD A,(HL)
-        jr .set
+        ld (SITE_PLOTTER_WRITE),a
+        ld (SITE_LOCAL_PLOTTER_COLOUR),a
+        R_ADD K_NOTE            ; the way nearly every picture goes: an interrupt on it keeps its count
+        jp x_note
 .water: ld a,c
         cp low (SITE_LOCAL_WATER_CALL + 3)
         jr nz,.fig
@@ -182,6 +228,8 @@ note:   pop bc
 .scen:  ld a,0x77               ; LD (HL),A
 .set:   ld (SITE_PLOTTER_WRITE),a
         ld (SITE_LOCAL_PLOTTER_COLOUR),a
+        ld a,(V_R)
+        R_SET 3 - 6 - 7
         jp x_note
 
 ; a picture into the list -> BC = its place for the lines it may show in; Z: the list is full
@@ -218,7 +266,9 @@ record: ld a,(f_notes)
         ret
 
 ; ---- 0xD327, zone 1: HL = record, E = x / 4, D = line --------------------------------------------------------------------------
-fig1:   pop bc
+fig1:   ld a,r
+        ld (V_R),a
+        pop bc
         push bc
         ld a,b
         cp high (SITE_LOCAL_WAVE_CALL + 3)
@@ -242,7 +292,18 @@ fig1:   pop bc
         ld a,(SITE_LOCAL_BOAT_BOTTOM + 1)
         dec a
         ld (bc),a
-.out:   jp x_fig1
+        ld a,(SITE_LOCAL_BOAT_WRITE)
+        cp 0x77
+        jr z,.front
+        R_ADD K_FIG1
+        jp x_fig1
+.front: R_ADD K_FRONT
+        jp x_fig1
+.out:   ld a,(V_R)
+        R_SET 3 - 6 - 7
+        jp x_fig1
+.stay:  R_ADD K_REAR
+        jp x_fig1
 .full:  call .stores            ; no room (never seen): the game draws it
         jr .out
 .wave:  ld a,c
@@ -252,7 +313,7 @@ fig1:   pop bc
         ld a,(SITE_LOCAL_MASK_SPREAD)
         or a
         jr nz,.rec              ; a front wave: scenery, and once more as sprites
-        jr .out
+        jr .stay
 .last:  ld a,c
         cp low (SITE_LOCAL_WAVE_END_CALL + 3)
         jr nz,.fig
@@ -265,7 +326,13 @@ fig1:   pop bc
         ret
 
 ; ---- a copy of the buffer: A = its line in the table (low byte); the original leaves AF, BC, DE, HL as the line loop does --------
-copy:   ld (V_SP),sp
+copy:   ld b,a
+        ld a,r
+        ld (V_R),a
+        xor a
+        ld (V_RI),a
+        ld a,b
+        ld (V_SP),sp
         ld sp,STACK
         push ix
         push iy
@@ -383,6 +450,11 @@ copy:   ld (V_SP),sp
         xor a
         ld (f_hook),a
         HLIB_SPEED_OUT_A V_SPD
+        ld a,(V_RI)
+        add a,(ix+11)
+        ld b,a
+        ld a,(V_R)
+        R_SET b
         pop hl
         pop de
         pop bc
@@ -727,8 +799,17 @@ hide:   ld bc,HW_PORT_SPRITE_SLOT
 ; ---- the frame interrupt inside a hook: its own time does not count, and it runs at the caller's speed (it plays the sound) ------------
 isr_in: call hlib_pace_hold
         HLIB_SPEED_OUT_A V_SPD
+        ld a,r
+        ld (V_RS),a
         ret
-isr_out: nextreg 0x07,3         ; not-address: 28 MHz again for the hook
+isr_out: ld a,r
+        ld hl,V_RS
+        sub (hl)
+        add a,5                 ; not-address: + 15 fetches before and after, - 10 of the stubs
+        ld hl,V_RI
+        add a,(hl)
+        ld (hl),a
+        nextreg 0x07,3          ; not-address: 28 MHz again for the hook
         jp hlib_pace_resume
 
 POLLS:  dw 0

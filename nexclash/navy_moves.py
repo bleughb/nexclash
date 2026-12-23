@@ -58,8 +58,7 @@ RECOLOUR = dict(game=NAME, output='sprites', colours='docs/profiles/%s_colours.j
                 note='Key picture:byte (the picture\'s address in the file, hex; its byte number, the way the file starts); '
                      'nibbles index the 16 colours of the figure type\'s palette group.')
 scenery_map = scenerypaint.ula_map
-CMP = hooklib.CMP_R                                  # every register at the unit cases, but R (see R_WHY)
-R_WHY = 'the game reads R in the interrupt handler\'s noises only (LD A,R at 0xEE1D, 0xEE2E, 0xEE34, 0xEE82): not kept'
+CMP = hooklib.CMP_R                                  # every register at the unit cases, R too
 
 
 def is_navy_moves(snap):
@@ -487,6 +486,7 @@ class Twin:
         v = R[14] << 8 | 0xFF                        # not-address: the bus byte
         R[12], R[24], R[26] = sp, m[v] | m[(v + 1) & 0xFFFF] << 8, 0
         R[25] += 19                                  # not-address: T
+        R[15] = R[15] & 0x80 | (R[15] + 1) & 0x7F    # not-address: the acknowledge counts as a fetch
 
     def run(self, stop, limit=6000000, at=None, hits=(), bar=False, same=SAME, rand=None):
         """On to PC in stop (and, with at, to those registers too) -> PC, or None. hits: instruction counts at which an
@@ -718,7 +718,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pics=None, seed
                 c['lists dropped with the buffer'] += bool(h.notes)
                 h.notes = []
             elif pc in COPIES:
-                h.copying, h.pend = pc, 0
+                h.copying, h.pend, h.r0 = pc, 0, R[15]
             elif pc in ENDS and h.copying:
                 h.copied(ret)
             elif pc in WIPES:
@@ -776,11 +776,14 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pics=None, seed
             if tw.run({kind}, at=None) is None:
                 h.lost('a copy', kind)
                 return
+            r0 = tw.R[15]
             hits = sorted(rnd.randrange(3000) for _ in range(h.pend))
             nx.events.clear()
             if tw.run({ret}, hits=hits) is None or tw.R[12] != (h.R[12] + 2) & 0xFFFF:
                 h.lost('the end of a copy', ret)
                 return
+            if not h.pend and (tw.R[15] - r0 - h.R[15] - 1 + h.r0) & 127:
+                h.fail('R after a copy', (hex(kind), r0, tw.R[15], h.r0, h.R[15]))
             c['copies'] += 1
             c['copies with an interrupt inside the hook'] += bool(hits)
             for i in (2, 3, 4, 5, 6, 7, 0):
@@ -883,8 +886,11 @@ class Pair:
             m[TEST_SP], m[TEST_SP + 1] = ret & 255, ret >> 8
             for k, v in (regs or {}).items():
                 R[k] = v
-            if tw.run({ret}, 3000000, hits=hits if tw is self.t else ()) is None:
+            R[15] = 0x9B                             # not-address: any R with bit 7 set
+            if tw.run({ret}, 3000000, hits=hits if tw is self.t else [0] * len(hits)) is None:
                 return 'no return from %04X' % at
+        if self.o.R[15] != self.t.R[15]:
+            return 'R after %04X: original %02X, build %02X' % (at, self.o.R[15], self.t.R[15])
         return ''
 
     def draw(self, rec, x, line, zone1=False, turned=0, top=0, end=95, mode=0, spread=1, ret=BACK):
