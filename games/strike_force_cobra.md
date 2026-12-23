@@ -100,15 +100,15 @@ Moving figures yes: the player's soldier and others walk the isometric rooms (pr
 
 - [local: A0 named the dirty-rectangle copier 0xF844 a figure plotter, game specific] failed: the design would have hooked a copier; reading its store loop (POP DE, LD (HL),E with no OR) and its source table 0xFB22 at A1 showed the back buffer and the real plotter 0x65A7. Cost: none beyond A1 reading. Early sign: callers pass only a rectangle number.
 - [local: this game's design read the loop counter, not the loop's entry] failed: the design gave the clear and the copy one row more than they work on (B = y1 - y0 + 2, but both loops are entered at their DJNZ). The build and its first check shared the mistake and agreed; a check of the copied rectangle alone found it. Sign missed: a whole-room copy of 193 rows would have written into the attributes.
-- [kb lesson.back-buffer-copy-and-sprite-commit-timing] failed: the outline first went with the rectangle and left single pixels behind; the ring round every rectangle needs its own rule: outline pixels come and go there, nothing else. Three builds. Early sign: 515 of 3,800 figures touch the top of their rectangle.
+- [kb lesson.second-picture-follows-the-copy-row-by-row] failed: the outline first went with the rectangle and left single pixels behind; the ring round every rectangle needs its own rule: outline pixels come and go there, nothing else. Three builds. Early sign: 515 of 3,800 figures touch the top of their rectangle.
 - [kb lesson.approved-defaults-are-requirements] worked: the design's place where Layer 2 went off (0xB479) was replaced before the first hook: the original shifts its figures to pieces for 24 frames there, so Layer 2 does the same shift, row by row.
-- [kb lesson.back-buffer-copy-and-sprite-commit-timing] worked: one row of the screen, then the same row of Layer 2: at most one picture line shows half a change, at any place of the beam.
+- [kb lesson.second-picture-follows-the-copy-row-by-row] worked: one row of the screen, then the same row of Layer 2: at most one picture line shows half a change, at any place of the beam.
 - [local: the lesson card on original times is full, and says this already] worked: the plotter's time was fitted on SkoolKit's contended simulator: 1.23 times the plain T states; the build measures at the start whether the machine slows video memory down.
 - [local: this game's self-linking CALL 0xF70F hides callees from a static caller search] worked: dumping RAM from a frame in play and disassembling that, not the start snapshot, shows the linked CALL targets.
 
 ## Friction
 - reuse: [doc docs/ENGINE_CONTRACT.md §Hook library (new engines; old ones keep theirs)]: hlib_pace and hlib_speed as they are; the step-by-step twin of Quadrax's verify was the pattern for this one
-- retries: [kb lesson.back-buffer-copy-and-sprite-commit-timing]: three builds, found by the whole recording, not by the first 2,000 frames
+- retries: [kb lesson.second-picture-follows-the-copy-row-by-row]: three builds, found by the whole recording, not by the first 2,000 frames
 - environment: [local: a source file changed while the stage check ran, so its child was stopped by hand] one counted B1 attempt lost, not to the build
 - hand-rolled: [local: timing of 4,700 captured calls with and without contention] a script outside the repository
 - scratch: [none: scripts stay outside the repository]

@@ -34,8 +34,9 @@
    "shown_on": "simulator"
   },
   {
-   "game": "games/strike_force_cobra.md",
-   "text": "An 8-bit second buffer goes to Layer 2 row by row behind the game's own copy: no picture line shows half a change. Outlines lie one pixel outside the dirty rectangles: in the ring round each only outline pixels may come and go.",
+   "game": "games/tir_na_nog.md",
+   "text": "The other way round works when the copy is made fast: sprites changed just before the window copy, the copy at 28 MHz while the beam is outside the window. The game's own copy ends at line 119 without contended memory, at line 143 with it, behind the beam: measure the end with contention.",
+   "quote": "the contended simulator says 143, behind the beam from about line 110",
    "shown_on": "simulator"
   }
  ],
