@@ -1,7 +1,7 @@
 # strike_force_cobra (48K, isometric commando rescue through rooms, four soldiers)
 
 ## Next session
-Stage: A1 (design) closes with this check; B1 (build) is open. Inputs: strike_force_cobra.z80 sha256 e5db5819c10d, strike_force_cobra.rzx sha256 d69cfde63d9c, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
+Stage: B1 built; B2 (full verify, look) is open. Inputs: strike_force_cobra.z80 sha256 e5db5819c10d, strike_force_cobra.rzx sha256 d69cfde63d9c, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
 ## Snapshot and start (0b)
 48K; PC 58 (0x003A); IM 1, DI, I = 0x3F; up to 14 bytes below the interrupted SP; border 2. Plain: strike_force_cobra.nex: tail at 0x8F89 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (127 bytes the game reads there, first 0x5B01); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -72,26 +72,44 @@ Moving figures yes: the player's soldier and others walk the isometric rooms (pr
 - Design asks: effects
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
+## Build (B1)
+- Files: asm/strike_force_cobra_hooks.asm (stubs in the alt ROM, one page of code, the start-up), nexclash/strike_force_cobra.py, docs/sites/strike_force_cobra.json. Next pages: 24 ROM image, 26 code and directory, 32-37 Layer 2, 38-43 canvas, 44 up the pictures (80 KB, 88 figure graphics and the erasers, both ways round).
+- The ring: the game's rectangles hug the ink, the outline lies one pixel further out. A clear also takes outline pixels out of the one-pixel ring round its rectangle, and a copy brings outline pixels there and takes them away; a figure's own pixels in the ring are never touched, because outside a rectangle the canvas (as the game's buffer) holds no whole picture.
+- The game's clear takes whole pairs of bytes ending at the last one, its copy pairs beginning at the first: with an odd number of bytes they differ by a column. The canvas follows both.
+
+## Results
+RESULTS_HERE
+
 ## Lessons
 - [local: the see-through candidate named a text printer, game specific] failed: survey line `See-through effect: yes` points at 0x64B6, which is the menu text printer (calls stop when play starts)
 - [doc docs/stages/A0.md §Steps] worked: nexclash.rzx.start_keys then a simulator run reaches play from a team-select start state
 
 - [local: A0 named the dirty-rectangle copier 0xF844 a figure plotter, game specific] failed: the design would have hooked a copier; reading its store loop (POP DE, LD (HL),E with no OR) and its source table 0xFB22 at A1 showed the back buffer and the real plotter 0x65A7. Cost: none beyond A1 reading. Early sign: callers pass only a rectangle number.
+- [local: this game's design read the loop counter, not the loop's entry] failed: the design gave the clear and the copy one row more than they work on (B = y1 - y0 + 2, but both loops are entered at their DJNZ). The build and its first check shared the mistake and agreed; a check of the copied rectangle alone found it. Sign missed: a whole-room copy of 193 rows would have written into the attributes.
+- [local: outline pixels outside this game's dirty rectangles] failed: the outline first went with the rectangle and left single pixels behind; the ring round every rectangle needs its own rule: outline pixels come and go there, nothing else. Three builds. Early sign: 515 of 3,800 figures touch the top of their rectangle.
+- [kb lesson.approved-defaults-are-requirements] worked: the design's place where Layer 2 went off (0xB479) was replaced before the first hook: the original shifts its figures to pieces for 24 frames there, so Layer 2 does the same shift, row by row.
+- [kb lesson.back-buffer-copy-and-sprite-commit-timing] worked: one row of the screen, then the same row of Layer 2: at most one picture line shows half a change, at any place of the beam.
+- [local: this game's code lies in contended memory] worked: the plotter's time was fitted on SkoolKit's contended simulator: 1.23 times the plain T states; the build measures at the start whether the machine slows video memory down.
 - [local: this game's self-linking CALL 0xF70F hides callees from a static caller search] worked: dumping RAM from a frame in play and disassembling that, not the start snapshot, shows the linked CALL targets.
 
 ## Friction
-- reuse: [none: nothing at survey]
-- retries: [none: nothing at survey]
-- environment: [none: nothing at survey]
-- hand-rolled: [none: nothing at survey]
-- scratch: [none: nothing at survey]
+- reuse: [doc docs/ENGINE_CONTRACT.md §Hook library (new engines; old ones keep theirs)]: hlib_pace and hlib_speed as they are; the step-by-step twin of Quadrax's verify was the pattern for this one
+- retries: [local: outline pixels outside this game's dirty rectangles]: three builds, found by the whole recording, not by the first 2,000 frames
+- environment: [local: a source file changed while the stage check ran, so its child was stopped by hand] one counted B1 attempt lost, not to the build
+- hand-rolled: [local: timing of 4,700 captured calls with and without contention] a script outside the repository
+- scratch: [none: scripts stay outside the repository]
 
 ## Technique use
-- [none: no card or probe used this stage]
+- patch.pace-limiter: used: clear, plot, copy and melt padded, debt carried on
+- patch.display-atomic-switch: used: Layer 2 changes with the ULA row
+- patch.restore-speed: used
+- patch.preserve-r: used
 
 ## Lesson use
-- [none: no shared lesson read]
+- lesson.back-buffer-copy-and-sprite-commit-timing: used
+- lesson.mmu-slot-0-with-interrupts: checked: interrupts are off at all 555,000 hook calls of the recording, menus included
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage A1 (design: Layer 2 companion of the composed buffer).
+- 2026-12-23 stage B1 (hooks, engine; design corrected: Layer 2 never goes off, wall tiles and the melt hooked).

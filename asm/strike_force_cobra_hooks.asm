@@ -24,8 +24,8 @@ PG3     EQU 11                  ; not-address: the 48K game's own page at slot 3
 ROMPG   EQU 0xFF                ; not-address: slots 0 and 1 show the ROM
 TRANS   EQU 0xE3                ; not-address: Layer 2's transparent colour
 DIR     EQU 0x1000              ; not-address: the directory in PG: 256 graphics, 8 bytes each
-VARS    EQU 0x1800              ; not-address: in PG
-STACK   EQU 0x1F80              ; not-address: in PG
+VARS    EQU 0x1800              ; not-address: in PG, the variables
+STACK   EQU 0x1F80              ; not-address: in PG, the stack
 
 HLIB_V_PACE EQU VARS            ; 26 bytes
 HLIB_PACE_NL EQU 312
@@ -61,6 +61,8 @@ V_W     EQU VARS+48             ; pairs of bytes the game works on
 V_ROW   EQU VARS+49             ; the screen row at hand
 V_LEFT  EQU VARS+50             ; the copy: first pixel column
 V_ALT   EQU VARS+52             ; 6 bytes: the game's other registers during the copy
+V_DE    EQU VARS+62
+V_C0    EQU VARS+61             ; the clear: first byte
 V_RS    EQU VARS+59             ; the copy's ring: first column, columns
 V_RN    EQU VARS+60
 V_RR    EQU VARS+58             ; R as a row hook began
@@ -291,6 +293,15 @@ target: ld a,(V_CONT)
         ld (V_TGT),hl
         ret
 
+; the same with the Layer 2 page of the row at slot 3
+bothrow: call canrow
+        ld a,(V_ROW)
+        swapnib
+        rrca
+        and 7
+        add a,L2PG
+        nextreg 0x53,a
+        ret
 ; canvas page of row A at slot 1, V_ROW = A; H = its high byte there. A lost
 canrow: ld (V_ROW),a
         ld h,a
@@ -304,6 +315,22 @@ canrow: ld (V_ROW),a
         or CVROW
         ld h,a
         ret
+
+; an outline pixel at HL (canvas, slot 1; Layer 2 at slot 3) goes: back comes what Layer 2 shows there, a pixel of another
+; figure under it perhaps, or nothing. DE kept, A lost, no stack
+        MACRO UNLINE
+        ld (V_DE),de
+        ld a,h
+        add a,L2ROW-CVROW
+        ld d,a
+        ld e,l
+        ld a,(de)
+        cp OUTL
+        jr nz,.u
+        ld a,TRANS
+.u:     ld (hl),a
+        ld de,(V_DE)
+        ENDM
 
 ; ---- the clear: the canvas rectangle transparent, and what is left of an outline in the ring of one pixel round it
 ; (the game's rectangles hug the ink; the outline lies one pixel further out)
@@ -324,7 +351,18 @@ clear:  ld a,(V_CONT)
         ex (sp),hl
         jp SITE_LOCAL_RECT_GET
 ; the ring's top row
-canvas: ld a,(V_S)
+canvas: ld a,(V_B0)             ; the game clears whole pairs of bytes ending at the last one: with an odd number of bytes one
+        ld c,a                  ; more to the left (at the screen's edge it would be the row below: left out)
+        ld a,(V_B1)
+        sub c
+        rra
+        ld a,c
+        jr c,cv_c
+        or a
+        jr z,cv_c
+        dec a
+cv_c:   ld (V_C0),a
+        ld a,(V_S)
         or a
         jr z,cv_t
         dec a
@@ -340,7 +378,7 @@ cv_cl:  ld a,192                ; not-address: never more than the screen
 cv_in:  push af                 ; the first row under the rectangle
         sub b
         ld c,a                  ; C = rows
-        ld a,(V_B0)
+        ld a,(V_C0)
         add a,a
         add a,a
         add a,a
@@ -351,7 +389,7 @@ cv_la:  dec a
         ld (cv_left+1),a
         ld a,d
         ld (cv_lj),a
-        ld a,(V_B0)
+        ld a,(V_C0)
         ld e,a
         ld a,(V_B1)
         sub e
@@ -382,7 +420,7 @@ cv_e:   ld (cv_inch),a
         ld (cv_rj),a
         ld (cv_sp+1),sp
         ld a,(V_S)
-        call canrow
+        call bothrow
         ld b,h
         ld de,TRANS*257
 cv_row: ld h,b
@@ -393,13 +431,13 @@ cv_inch:nop
 cdone:  ld a,(hl)
         cp OUTL
 cv_rj:  jr nz,cv_ra
-        ld (hl),e
+        UNLINE
 cv_ra:  ld h,b
 cv_left:ld l,0
         ld a,(hl)
         cp OUTL
 cv_lj:  jr nz,cv_lb
-        ld (hl),e
+        UNLINE
 cv_lb:  inc b
         bit 6,b
         jr nz,cv_page
@@ -419,6 +457,8 @@ cv_page:ld b,CVROW
         and 7
         add a,CVPG
         nextreg 0x51,a
+        add a,L2PG-CVPG
+        nextreg 0x53,a
         jr cv_n
 pushes: DUP 128
         push de
@@ -426,8 +466,8 @@ pushes: DUP 128
         jp cdone
 
 ; row A: outline pixels from one column left of the rectangle to one right of it
-ringrow: call canrow
-        ld a,(V_B0)
+ringrow: call bothrow
+        ld a,(V_C0)
         add a,a
         add a,a
         add a,a
@@ -447,12 +487,12 @@ ringrow: call canrow
 .l:     ld a,b
         sub l
         ld b,a
-        ld a,OUTL
-.p:     cp (hl)
-        jr nz,.n
-        ld (hl),TRANS
-.n:     inc l
-        djnz .p
+rr_p:   ld a,(hl)
+        cp OUTL
+        jr nz,rr_n
+        UNLINE
+rr_n:   inc l
+        djnz rr_p
         ret
 
 ; the pixel at HL (canvas), DE (Layer 2). A lost
@@ -463,7 +503,7 @@ ringrow: call canrow
         ld a,(de)
         cp OUTL
         jr nz,.x                ; mostly: no outline on either
-        ld a,TRANS
+        ld a,(hl)               ; an outline goes: a figure's own pixel under it, or nothing
         jr .v
 .w:     ld a,(de)
         cp TRANS
@@ -638,7 +678,7 @@ l2_pg:    push bc
         ret nc
         jp setrow
 
-; local.copy.row (JP, over LD SP,IX / INC H): reached with PG at slot 0 only. SP is in the game's buffer
+; local.rowend (JP, over LD SP,IX / INC H): reached with PG at slot 0 only. SP is in the game's buffer
 h_row:  ld a,r
         ld (V_RR),a
         ld sp,STACKB
@@ -652,7 +692,7 @@ hr_b7:  or 0                    ; bit 7 of R, put here by the copy hook
         ld r,a
         ld sp,ix
         inc h
-        jp SITE_LOCAL_COPY_ROW + 3
+        jp SITE_LOCAL_ROWEND + 3
 
 ; the ring's bottom row
 lastrow: ld a,(V_ROW)
@@ -664,8 +704,8 @@ lastrow: ld a,(V_ROW)
 plot:   ld a,(SITE_LOCAL_GRAPHIC)
         ld l,a
         ld h,0
-        ld a,(SITE_LOCAL_GRAPHICS)      ; which of the two tables
-        cp low SITE_GFX_SOLDIERS
+        ld a,(SITE_LOCAL_TABLE)      ; which of the two tables
+        cp low SITE_LOCAL_SOLDIERS
         jr z,.t
         set 7,l
 .t:     add hl,hl
@@ -814,16 +854,18 @@ plot:   ld a,(SITE_LOCAL_GRAPHIC)
         ex af,af'
         ld a,(SITE_LOCAL_TOP)
         jp SITE_LOCAL_PLOTTER + 4
-.over:                          ; up to the screen's right edge (Z), or the outline beyond it
-        push af
-        jr z,.o1
-        dec c
-.o1:    ld b,0
+.over:  ld b,a                  ; A = pixels beyond the screen's right edge: left out (the game's own bytes there go
+        ld a,c                  ; round to the left edge of the next row, in the original too)
+        sub b
+        ld c,a
+        push bc
+        ld b,0
         ldir
         dec d                   ; the address has gone into the next row
-        pop af
-        jr z,.next
-        inc hl
+        pop bc
+        ld c,b
+        ld b,0
+        add hl,bc
         jr .next
 .cond:  ld a,(de)
 .own:   cp 0
@@ -1081,7 +1123,7 @@ code_end:
 ; ---- start-up, called once by the stub ------------------------------------------------------------------------------
         ORG 0xD000              ; not-address: the loader stub's setup origin, outside game memory
 SETUP_WINDOW EQU 0xA000         ; not-address: the MMU slot 5 window
-setup:  nextreg 0x07,3          ; speed: the start-up, before the game
+setup:  nextreg 0x07,3          ; speed: start-up
         ld a,L2PG
         ld b,12                 ; the screen and the canvas
 .p:     nextreg 0x55,a
@@ -1097,7 +1139,7 @@ setup:  nextreg 0x07,3          ; speed: the start-up, before the game
         inc a
         djnz .p
         nextreg 0x55,5          ; the game's own page back at slot 5
-        nextreg 0x07,0
+        nextreg 0x07,0          ; speed: start-up
         nextreg 0x43,0x10       ; Layer 2 palette 1 for writes, auto-increment on
         nextreg 0x40,0
         xor a

@@ -40,7 +40,7 @@
    "note": "rectangle A copied from the buffer to the screen; patched: JP to the hook"
   },
   {
-   "name": "local.copy.row",
+   "name": "local.rowend",
    "addr": "0xF8F3",
    "bytes": "ddf9243e07a4280969",
    "mask": "ffffffffffffffffff",
@@ -63,8 +63,8 @@
   {
    "name": "local.attr.address",
    "addr": "0xF724",
-   "bytes": "c36ef7",
-   "mask": "ffffff",
+   "bytes": "c36ef7c36ef7",
+   "mask": "ffffffffffff",
    "note": "attribute address of the working variables"
   },
   {
@@ -77,12 +77,12 @@
   {
    "name": "main.loop",
    "addr": "0xB448",
-   "bytes": "cdb2b4",
-   "mask": "ffffff",
+   "bytes": "cdb2b4cd",
+   "mask": "ffffffff",
    "note": "the pass: CALL compose and copy"
   },
   {
-   "name": "gfx.soldiers",
+   "name": "local.soldiers",
    "addr": "0x925B",
    "bytes": "64009e00d8001001",
    "mask": "ffffffffffffffff",
@@ -110,7 +110,7 @@
    "note": "bit 7: mirrored"
   },
   {
-   "name": "local.graphics",
+   "name": "local.table",
    "kind": "value",
    "value": "0xDECE",
    "note": "word: the graphics table in use"
