@@ -31,7 +31,7 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Node: +0/1 next, +2/3 before, +4 picture (bit 7 mirrored), +5 x in 2-pixel steps (0xA1: not in view), +6 width, +7 bottom line counted from below, +8 height, +9 to +14 its box in the room, +17 kind. The driven person's node is at (0x5B42): 0x5B44 Jonathan, 0x5B78 Lucy; 0x5BE0 is Nosferatu.
 - Pictures: address 0xB300/0xB380, height 0xB400, width in bytes 0xB480; bit 7 of the last two tells which way a picture lies now: the plotter turns the stored picture round when the other way is asked for (0xA4CC CALL 0xAD34). Lines go from the feet up. A byte is 4 pixels: high half XOR low half = lit, both halves 0 = nothing there, both 1 = black.
 - Which nodes are figures: by the picture number, not by the kind: people and beasts who stand in the next room are nodes of kind 1 like furniture and never move. Figures: 0x28-0x2B rat, 0x2C-0x2F spider, 0x30-0x3E man, 0x40-0x46 woman, 0x48-0x52 Nosferatu, 0x54-0x5A dog, 0x5C-0x5F bat; things: 0x1A-0x1F, 0x21-0x27, 0x60-0x63 (loaf, bowl, bottle, key, lamp, lit lamp, stake, gun, sword, crucifix, axe, deeds, boots, box, garlic). Scenery that stays: 0x19 candlestick, 0x20, 0x5B ladder, chairs 0x01-0x04 (they can be moved, but are furniture and fill no square).
-- Routine 0xA4A9: back buffer writer. Evidence: 0xA561 LD (HL),A
+- Routine 0xA4A9: figure plotter. Evidence: 0xA561 LD (HL),A
 - Routine 0xA976: screen copier. Evidence: 0xAAA6 LD (DE),A
 - Routine 0xA7CB: rectangle filler. Evidence: 0xA7FA PUSH HL
 - Routine 0x8117: attribute writer. Evidence: 0x8167 LD (HL),A
@@ -99,7 +99,7 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Parts: two (the menu of the game knows PART#1 and PART#2), no third. Part 2 is one tape block, 0x5B00-0x75EF: it writes no picture, no hook site and no start-up tail, so the build of part 1 plays part 2 when it is loaded from tape by the game itself; the converter also takes a snapshot of part 2 (its whole recording is verified). A saved game is the same block.
 - Biggest risk: time in part 2's crowded rooms, where the original itself runs late.
 - Design asks: effects, outlines, colour differs, colour none, items
-- Pace start: 20-30:1
+- Pace start: 20-22:1; 110-206:X; 210-300:N
 - Pace keys: N, M, Z, X
 - Pace pass: 0x7E21
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
