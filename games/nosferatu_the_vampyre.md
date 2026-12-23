@@ -1,5 +1,7 @@
 # Nosferatu the Vampyre (128K, isometric adventure in three parts: rooms, objects, companions)
 
+Techniques: `patch.scenery-edge-masks`, `patch.display-atomic-switch`, `patch.preserve-r`, `patch.pace-limiter`
+
 ## Next session
 Stage: B1 done, B2 next. The design as built is in the Patch plan. Start with: `python tools/runner.py -d FOLDER next`.
 
@@ -74,7 +76,7 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Rooms: not forced: two whole recordings, 83 entries; every kind of node that ran is in the table. Pictures never seen as a node: 0x21, 0x25, 0x48, 0x4E, 0x5A, 0x61.
 - Clean scenery: possible: rooms from node lists: the ULA holds the room without figures all the time
 - Smooth redesign: no scrolling: rooms stand still. Figures step 2 pixels every 3 frames or more; they could glide 1 pixel a frame between two steps: the cut shape is that of the place reached, so only where nothing stands in front.
-- Blitter evaluation: DMA for whole patterns (768 bytes a person), CPU for cut ones; at most two figures a frame (docs/DDMA.md)
+- Blitter evaluation: CPU: 200 (part 1) to 390 (part 2) pattern bytes a frame on average in blocks of 128, below the crossover: 0.40 to 0.59 boxes a frame, 3.9 to 5.1 patterns a box, 22 at most; two thirds go out through a mask, byte by byte, which a transfer cannot do; the attributes are at most 220 bytes a switch, once a frame. The original's own copy to the screen (14,000 to 24,000 T a box) joins two half bytes into one, no plain copy either.
 - Draws 0xAA47, 0xAA5D, 0xAA73, 0xAAA6, 0xAABC, 0xAAD2, 0xAAE8, 0xA9FF, 0xAA15, 0xAB1C, 0xAB32, 0xAB48, 0xAB5E, 0xAB74, 0xA9CE: buffer to screen, by width, stays, with the clean room.
 - Draws 0xA561, 0xA585-0xA58B, 0xA5AF-0xA5BC, 0xA5E0-0xA5F3, 0xA617-0xA631, 0xA655-0xA675, 0xA699-0xA6C0, 0xA6E1-0xA70E, 0xA72E-0xA762, 0xA781-0xA7BB: nodes into the buffer, by width: figures: sprite; furniture and icons: stays.
 - Draws 0xA7FA-0xA803: buffer cleared, erases.

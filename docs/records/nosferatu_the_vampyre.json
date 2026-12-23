@@ -1,0 +1,146 @@
+{
+ "name": "nosferatu_the_vampyre",
+ "game": "Nosferatu the Vampyre (48K game in a 128K state)",
+ "doc": "nosferatu_the_vampyre.md",
+ "engine": "nosferatu_the_vampyre",
+ "reference": "nosferatu_the_vampyre",
+ "inputs": {
+  "snapshot": {
+   "name": "nosferatu_the_vampyre.z80",
+   "md5": "0e127896992d7f6954ccbecd1325392e",
+   "path": "nosferatu_the_vampyre/nosferatu_the_vampyre.z80",
+   "note": "the recording's own start state, the main menu of part 1"
+  },
+  "recordings": [
+   {
+    "name": "nosferatu_the_vampyre_part1.rzx",
+    "md5": "c8b003ca58ab7698643767b40588b717",
+    "path": "nosferatu_the_vampyre/nosferatu_the_vampyre_part1.rzx",
+    "role": "verify: a person's game, part 1 (26,951 frames, 42 rooms built)"
+   },
+   {
+    "name": "nosferatu_the_vampyre_part2.rzx",
+    "md5": "6565e24914d384c649ecdb8426ae9399",
+    "path": "nosferatu_the_vampyre/nosferatu_the_vampyre_part2.rzx",
+    "role": "verify: a person's game, part 2, from its own start state with the same build (23,582 frames, 41 rooms built, up to 44 sprites)"
+   }
+  ]
+ },
+ "modules": [
+  "nosferatu_the_vampyre"
+ ],
+ "own_modules": [
+  "nosferatu_the_vampyre"
+ ],
+ "data": [
+  "asm/nosferatu_the_vampyre_hooks.asm",
+  "docs/profiles/nosferatu_the_vampyre.json",
+  "docs/sites/nosferatu_the_vampyre.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "nosferatu_the_vampyre_part1.rzx",
+   "nosferatu_the_vampyre_part2.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto: at every box the game draws, the original and the converted game from one state: registers with R, memory, colour cells equal, and the converted screen under its sprites the original's picture pixel by pixel; the time of each box against the original's; every other hook the same; the collected events at four speeds, the frame interrupt inside the hook, dark rooms, every figure picture both ways drawn by the game itself; 14 negative controls; both parts"
+ },
+ "outputs": {
+  "plain": {
+   "file": "nosferatu_the_vampyre.nex",
+   "md5": "f66b9f2823d6cf475f313057bbcb700f"
+  },
+  "sprites": {
+   "file": "nosferatu_the_vampyre_sprites.nex",
+   "md5": "e26aaceb0ff5518525b131a8549743c7"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Nosferatu the Vampyre (48K game, 128K state)",
+  "engine_col": "nosferatu_the_vampyre (nosferatu_the_vampyre.md)",
+  "build": "nosferatu_the_vampyre_sprites.nex (people, beasts and things as sprites in one colour a kind, behind the furniture the game draws in front of them)",
+  "software": "Verified against the recordings of both parts",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then B3."
+ },
+ "checks": [
+  "asm2profile:nosferatu_the_vampyre"
+ ],
+ "techniques": [
+  {
+   "application": "nosferatu_the_vampyre.figures",
+   "id": "patch.scenery-edge-masks",
+   "revision": 1,
+   "target": "every figure cut by the pictures the game draws after it, at the end of each box (0xA090)",
+   "phases": []
+  },
+  {
+   "application": "nosferatu_the_vampyre.switch",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "all new sprites in one burst above the picture (0x7ED8, or below it in the wait)",
+   "phases": []
+  },
+  {
+   "application": "nosferatu_the_vampyre.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook hands R back as the original leaves it, an interrupt inside it counted",
+   "phases": []
+  },
+  {
+   "application": "nosferatu_the_vampyre.pace",
+   "id": "patch.pace-limiter",
+   "revision": 1,
+   "target": "the copier's own time waited out on the video line, time over kept as a debt",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/nosferatu_the_vampyre.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every box of both recordings",
+   "result": "a box is 249 T (part 1) and 158 T (part 2) longer on average, of 47,000 and 43,000 T"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/nosferatu_the_vampyre.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every read of the pictures, the buffer and the screen",
+   "result": "nothing but the plotter reads the figures' pictures, nothing reads the screen back"
+  },
+  "decision": "sprites in place of the pictures in the buffer, cut by the scenery drawn after them",
+  "next_experiment": "hardware: the figures keep their colours, stand behind the furniture, nothing is left in a new room or over a text page"
+ },
+ "built_from": {
+  "sources": "5882e1cad38e4562",
+  "outputs": {
+   "sprites": "e26aaceb0ff5518525b131a8549743c7"
+  }
+ },
+ "results": [
+  {
+   "application": "nosferatu_the_vampyre.figures",
+   "check": "the converted screen with its sprites against the original's screen after every box, registers and memory",
+   "scope": "both recordings",
+   "evidence": "games/nosferatu_the_vampyre.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "e26aaceb"
+  }
+ ]
+}
