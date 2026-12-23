@@ -13,8 +13,8 @@ made for the scenario in the start state, from the game's unit tables. The game'
 under a sprite, the figures the game draws outside the view (the armour screen) and the dots that stand for them in the
 aiming view get the same colour, so a soldier looks the same in every state; no pixel byte of the screen changes. The
 two print hooks hide the sprite of a view cell printed into, the spark hook the ones under an explosion's spark (XORed
-over the tiles; it then shows over the figure's own tile, which looks the same); the clear hook hides all. The four view redraws run at
-28 MHz and wait on the video line until the original's time has passed. R is kept everywhere (the game takes random
+over the tiles; it then shows over the figure's own tile, which looks the same); the clear hook hides all. The four view redraws wait on
+the video line, run at 28 MHz at the end of the original's time and wait out the rest. R is kept everywhere (the game takes random
 numbers from R).
 
 The verifier replays the recording on the ORIGINAL game (128K, the replay's own paging). At every hook site it runs the

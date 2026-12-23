@@ -15,8 +15,9 @@
 ; sprite. Hooks are
 ; stateless and live in the alt ROM image (the 48K ROM's free 0xFF block; the game keeps ROM 1 selected in every 7FFD
 ; write); R is left as the original's (the game takes random numbers from R): each hook reads R at a fixed point and sets
-; it from that by a constant (bit 7 of R stays 0: the game has no LD R,A). The four view redraws run at 28 MHz and then
-; wait on the video line until the original's time has passed (pace window), so the new view appears at once.
+; it from that by a constant (bit 7 of R stays 0: the game has no LD R,A). The four view redraws wait on the video line
+; with the old view still whole (the cursor stays in sight), run at 28 MHz at the end of the original's time and wait out
+; the rest (pace window): the new view appears at once and the game goes on when it did.
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
 
@@ -26,6 +27,7 @@ PLAYER_ATTR EQU 0x07            ; not-address: the one they get here: dark white
 NCELL    EQU 121                ; not-address: view cells, one sprite each
 NLINES   EQU 311                ; not-address: video lines a 128K frame
 POLLS    EQU 0xFFFF             ; not-address: line polls before a wait gives up
+PRE_LINES EQU 836              ; not-address: lines of the pad waited before the fast redraw (it takes about 200 lines)
 RED_LINES EQU 1106              ; not-address: a view redraw's pad in video lines: the original takes 251794-253609 T (B1 replay), 1106 lines sit inside it
 
 ; R deltas (mod 128): the original's M1s minus the hook's, from the fixed R reading; measured by the verifier
@@ -38,7 +40,7 @@ D_BIGV   EQU 118                  ; not-address
 D_CLR    EQU 120                  ; not-address
 D_SPARK  EQU 118                  ; not-address: a spark inside one view cell
 D_SPARKE EQU 117                  ; not-address: a spark over an edge
-D_RED    EQU 10                  ; not-address
+D_RED    EQU 36                  ; not-address
 
 ; RFIX dlt: R = A + d in bits 6:0, bit 7 = 0; A = the R reading. A, F lost.
         MACRO RFIX dlt
@@ -309,7 +311,7 @@ v_spark: push af
 figtab: BLOCK 185,0xFF
 
 ; ---- redraw wrappers: the hooked routine run as a CALL at 28 MHz, then the pad ----------------------------------------
-; WIN_IN: entry registers pushed, the caller's speed word, the start line; then the entry registers back (copies) for
+; WIN_IN: entry registers pushed, the caller's speed word, the wait before, the line it ended at; then the entry registers back (copies) for
 ; the routine. Stack after it: start line, speed, HL DE BC AF (entry), return.
         MACRO WIN_IN
         push af
@@ -317,8 +319,8 @@ figtab: BLOCK 185,0xFF
         push de
         push hl
         HLIB_SPEED_IN_SP
-        call rline
-        push hl                 ; the start line
+        call before
+        push hl                 ; the line the wait after counts from
         ld hl,11
         add hl,sp
         ld b,4
@@ -353,7 +355,7 @@ figtab: BLOCK 185,0xFF
         ld d,(hl)
         dec hl
         ld e,(hl)               ; DE = the start line
-        ld hl,RED_LINES
+        ld hl,RED_LINES-PRE_LINES
         call wait
 .fast:  ld hl,13
         add hl,sp
@@ -379,6 +381,24 @@ figtab: BLOCK 185,0xFF
         pop af
         ret
         ENDM
+
+; before: the wait before the redraw when the caller ran at 3.5 MHz (its speed word lies under the return address), then
+; HL = the video line. R as at the call: the polls differ in number. AF, BC, DE lost.
+before: ld a,r
+        push af
+        ld hl,5
+        add hl,sp
+        ld a,(hl)
+        or a
+        jr nz,.no
+        call rline
+        ex de,hl
+        ld hl,PRE_LINES
+        call wait
+.no:    call rline
+        pop af
+        ld r,a
+        ret
 
 ; rline: HL = the video line (NR 0x1E / 0x1F, read until the MSB holds still). AF, BC lost.
 rline:  ld bc,HW_PORT_NEXT_REG_SELECT
