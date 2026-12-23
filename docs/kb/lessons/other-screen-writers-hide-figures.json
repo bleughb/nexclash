@@ -15,6 +15,12 @@
    "shown_on": "simulator"
   },
   {
+   "game": "games/fantastic_voyage.md",
+   "text": "The next room is printed over the old one with no clear (0xE32E), in 4 frames. The first build hid all sprites at its start: figures vanished early, and B2 passed. Hide each sprite when the print or the fill reaches its lines, not in front of the loop.",
+   "quote": "a hide hook in front of a loop that takes more than a frame",
+   "shown_on": "simulator"
+  },
+  {
    "game": "games/hudson_hawk.md",
    "text": "Hudson Hawk hid every sprite at a room wipe's first step: too soon. That step only turns the colours grey; the original's figures stay until their rows are written over. Hide a figure when its rows go, drop sprites made for a screen when it is cleared, and test for figures gone too soon too.",
    "quote": "the original keeps its figures on show until the wipe has written over their rows",
