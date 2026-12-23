@@ -75,6 +75,20 @@
    "note": "LD HL,22528: all colours filled for the menu. Patched: CALL h_bank5"
   },
   {
+   "name": "local.colours.end",
+   "addr": "0xD183",
+   "bytes": "2180ef01801036",
+   "mask": "ffffffffffffff",
+   "note": "LD HL,0xEF80 after the last round of the colours: every colour is what it was, bright. Patched: CALL h_back"
+  },
+  {
+   "name": "local.colours.blank",
+   "addr": "0xD20A",
+   "bytes": "3e7fcd91d1cd7fd2",
+   "mask": "ffffffffffffffff",
+   "note": "LD A,0x7F; CALL 0xD191; CALL 0xD27F: the whole screen white, then a game's first room"
+  },
+  {
    "name": "local.panel.cell",
    "addr": "0xB8E9",
    "bytes": "cd80d3c179fe20",

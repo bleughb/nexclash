@@ -43,11 +43,12 @@ MIN_FRAMES = 2000                  # the recording's first pass is at frame 832
 SITES = {   # address: (bytes replaced, opcode, hook)
     S('local.clear.call'): (3, 0xCD, 'h_clear'), S('local.copy.call'): (3, 0xCD, 'h_pass'), S('local.copy.row'): (3, 0xC3, 'h_row'),
     S('local.scan'): (3, 0xC3, 'h_scan'), S('local.cell.next'): (3, 0xC3, 'h_cell'), S('local.colours.run'): (3, 0xCD, 'h_bank5'),
-    S('local.colours.fill'): (3, 0xCD, 'h_bank5'), S('local.panel.cell'): (3, 0xCD, 'h_panel'),
+    S('local.colours.fill'): (3, 0xCD, 'h_fill'), S('local.colours.end'): (3, 0xCD, 'h_back'), S('local.panel.cell'): (3, 0xCD, 'h_panel'),
     S('local.char.end'): (3, 0xC3, 'h_char'), S('local.room.end'): (3, 0xC3, 'h_room'),
 }
 SITE_NAMES = {S(n): n for n in ('local.clear.call', 'local.copy.call', 'local.copy.row', 'local.scan', 'local.cell.next',
-                                'local.colours.run', 'local.colours.fill', 'local.panel.cell', 'local.char.end', 'local.room.end')}
+                                'local.colours.run', 'local.colours.fill', 'local.colours.end', 'local.panel.cell', 'local.char.end',
+                                'local.room.end')}
 INTERIORS = {a + k: a for a in SITES for k in (1, 2)}
 scenery_map = scenerypaint.ula_map
 COLOURS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', 'profiles', NAME + '_colours.json')    # a painting read back; none yet
@@ -204,6 +205,20 @@ def _grow(m):
     return o
 
 
+def papered(cells):
+    """The last cell in each place of a picture, as the game leaves it: one that takes its paper from below gets it from the
+    picture's own cell it covers, where that has one. -> {(row, column): cell + (the paper still comes from below,)}"""
+    out = {}
+    for c in cells:
+        old, raw, take = out.get((c[0], c[1])), c[4], c[7]
+        if old and take:
+            paper = old[4] & 7 if old[4] & 64 else 0 if old[8] else old[4] >> 3 & 7
+            if paper:
+                raw, take = raw & 0xC7 | paper << 3, False
+        out[c[0], c[1]] = c[:4] + (raw,) + c[5:8] + (take,)
+    return out
+
+
 def picture_mask(mem, cells, outline):
     """The black that belongs to a picture: its pixels no way leads to from outside without crossing ink, and with
     `outline` the ring of 1 pixel round it. -> {(place, tile): 8 bytes}, inside its own cells only."""
@@ -211,10 +226,10 @@ def picture_mask(mem, cells, outline):
     y0, x0 = min(y for y, _ in top) - 1, min(x for _, x in top) - 1
     h, w = max(y for y, _ in top) - y0 + 2, max(x for _, x in top) - x0 + 2
     ink = np.zeros((h * 8, w * 8), bool)
-    at = {}
+    at, given = {}, {k for k, c in papered(cells).items() if c[7] and not c[8]}
     for (y, x), (_, _, _, tile, raw, own, tset, _) in top.items():
         at[y, x] = r = (slice((y - y0) * 8, (y - y0) * 8 + 8), slice((x - x0) * 8, (x - x0) * 8 + 8))
-        ink[r] = True if own else bits(tile_bytes(mem, tset, tile, raw))
+        ink[r] = True if own or (y, x) in given else bits(tile_bytes(mem, tset, tile, raw))
     free = ~ink
     out = np.zeros_like(ink)
     out[0] = out[-1] = True
@@ -228,13 +243,13 @@ def picture_mask(mem, cells, outline):
     black = body & ~ink
     if outline:
         black |= _grow(body) & ~body
-    return {(c[2], c[3]): np.packbits(black[at[k]], axis=1).tobytes() for k, c in top.items()}
+    return {(c[2], c[3]): None if k in given else np.packbits(black[at[k]], axis=1).tobytes() for k, c in top.items()}
 
 
 def masks(mem, outline=True):
     """{(figure, place, tile): 8 bytes} for every picture of the profile. A place that has another mask in another pose (an
     arm, a neighbour's line) keeps what all of them share: the rest is a gap in one of the poses."""
-    out, seen = {}, set()
+    out, seen, full = {}, set(), set()
     for start, tset, fig in load_profile()['pictures']:
         for cells in variants(mem, start, tset):
             key = (fig > 0, tuple(cells))
@@ -243,7 +258,12 @@ def masks(mem, outline=True):
             seen.add(key)
             for (place, tile), m in picture_mask(mem, cells, bool(fig) and outline).items():
                 k = (int(fig > 0), place, tile)
+                if m is None:                           # drawn with a paper there: no mask, but a place in the table
+                    full.add(k)
+                    continue
                 out[k] = bytes(a & b for a, b in zip(out[k], m)) if k in out else m
+    for k in full:
+        out.setdefault(k, bytes(8))
     return out
 
 
@@ -349,7 +369,7 @@ def figure_cells(mem):
     for start, tset, kind in load_profile()['pictures']:
         if kind:
             for pic in variants(mem, start, tset):
-                for _, _, place, tile, raw, _, ts, take in pic:
+                for _, _, place, tile, raw, _, ts, _, take in papered(pic).values():
                     cells.setdefault((place, tile), (raw, ts, take, kind))
     return cells
 
@@ -722,12 +742,14 @@ class Model:
 
     def start(self, base):
         self.base, self.ev, self.kind, self.taken, self.number = base, [], (0, 0), False, 0
+        self.berk = False
 
     def object(self, R, m):
         rec = R[8] * 256 + R[9]
         n = R[21]                                      # E': the record's length
         fig = n == 13 and bool(m[(rec + 10) & 0xFFFF] & 128)
-        self.kind = (int(fig), int(fig and m[(rec + 8) & 0xFFFF] == 0x1F))
+        self.kind = (int(fig), int(fig and m[(rec + 8) & 0xFFFF] & 0x7F == 0x1F))      # bit 7: on its way up
+        self.berk = rec == m[S('local.var.berk')] | m[S('local.var.berk') + 1] << 8     # the game's own pointer to him
         self.number += 1
 
     def cell(self, pc, R, m):
@@ -740,7 +762,7 @@ class Model:
         self.taken = take
         raw = R[2] | R[3] if take else R[0]
         if off < MAP_BYTES and self.base:
-            self.ev.append((off // 3, self.kind, R[8] * 256 + R[9], m[(de - 2) & 0xFFFF], m[(de - 1) & 0xFFFF], raw, take, self.number))
+            self.ev.append((off // 3, self.kind, R[8] * 256 + R[9], m[(de - 2) & 0xFFFF], m[(de - 1) & 0xFFFF], raw, take, self.number, self.berk))
 
     def ink(self, tset, tile, raw):
         k = (tset, tile, raw & 128)
@@ -761,13 +783,17 @@ class Model:
         figs, last, events = set(), {}, []
         for e in self.ev:                                # an object that draws a cell twice: only its last one counts
             if (e[0], e[7]) in last:
-                events[last[e[0], e[7]]] = None
+                old, i = events[last[e[0], e[7]]], last[e[0], e[7]]
+                paper = (old[5] & 7 if old[5] & 64 else 0 if old[6] else old[5] >> 3 & 7) if e[1][0] and e[6] else 0
+                if paper:                                # its paper is the object's own, from the cell it covers
+                    e = e[:5] + (e[5] & 0xC7 | paper << 3, False) + e[7:]
+                events[i] = None
             last[e[0], e[7]] = len(events)
             events.append(e)
         for e in events:
             if e is None:
                 continue
-            c, (fig, berk), place, tset, tile, raw, take, _ = e
+            c, (fig, berk), place, tset, tile, raw, take = e[:7]
             r = (slice(c // COLS * 8, c // COLS * 8 + 8), slice(c % COLS * 8, c % COLS * 8 + 8))
             ink, z, paper = self.ink(tset, tile, raw), l2[r], raw >> 3 & 7
             own = paper and not take
@@ -808,9 +834,10 @@ def shown_cells(scr):
 ROW = S('local.copy.row')
 TIMED, TWO = 'figure rows timed', 'figure rows two pictures before or after the original'
 DRAWS = (S('local.copy.empty'), S('local.cell.colour'))      # LD (IX+0),A: a cell's colour
-KINDS = {ROW: 'row', S('local.colours.run'): 'colours', S('local.colours.fill'): 'colours', S('local.room.end'): 'room',
+KINDS = {ROW: 'row', S('local.colours.run'): 'colours', S('local.colours.fill'): 'colours', S('local.colours.end'): 'back',
+         S('local.room.end'): 'room',
          S('local.panel.cell'): 'panel', S('local.char.end'): 'character'}
-ENDS = {S('local.colours.run'): S('local.colours.run') + 3, S('local.colours.fill'): S('local.colours.fill') + 3,
+ENDS = {S('local.colours.end'): S('local.colours.end') + 3, S('local.colours.run'): S('local.colours.run') + 3, S('local.colours.fill'): S('local.colours.fill') + 3,
         S('local.panel.cell'): S('local.panel.cell') + 3}     # room.end and char.end: at their RET
 
 
@@ -827,6 +854,7 @@ class Check:
         self.real, self.level, self.due = 0.0, 0.0, None
         self.drawn, self.flip, self.figs, self.figs_old, self.after, self.own = {}, None, set(), set(), '', False
         self.at_end = False
+        self.kept, self.may_own = None, True            # the picture before a run of colours; the game's own screen may stay a pass
 
     def fail(self, k, info=()):
         self.c[k + '!'] += 1
@@ -853,6 +881,9 @@ class Check:
             self.c['passes drawn on show, as in the original'] += 1
             if not self.at_end:
                 self.fail('the game\'s own screen left before it had drawn')
+            if not self.may_own:
+                self.fail('the game\'s own screen shown in a pass that is not a game\'s first')
+            self.may_own = False
         elif self.flip is not None and not self.nx.nr[7] & 3:   # (at another speed nothing keeps the original's time)
             shows = lambda t, row: -(-(t / LINE_T + INT_LINE - 8 * row) // NLINES)
             for row in self.drawn:
@@ -904,6 +935,11 @@ class Check:
         nx.flip, nx.late, nx.flips = None, -NLINES, []
         before = nx.layer(), nx.shadow()
         speed, panel = nx.nr[7], None
+        if kind == 'colours':
+            if nx.p7ffd & 8:
+                self.kept = before
+            if pc == S('local.colours.fill'):           # the menu follows, then a game's first pass
+                self.may_own, self.kept = True, None
         try:
             p = _run_next(nx, R, stop, sp, irq=self.irq)
         except Exception as x:                          # a broken build running away (a negative control)
@@ -963,6 +999,15 @@ class Check:
                 r = (slice(y * 8, y * 8 + 8), slice(x * 8, x * 8 + 8))
                 if a0[y, x] != a1[y, x] or (p0[r] != p1[r]).any() or (nx.layer()[r] != TRANS).any():
                     self.fail('a character is not as in the game\'s own picture', (y, x))
+        if kind == 'back' and self.may_own and nx.p7ffd & 8:
+            self.fail('the picture before a fill shown again after it')
+        if kind == 'back' and self.kept:
+            a, b = nx.shadow(), bytearray(self.kept[1])
+            n = hwaddr.SCREEN_SIZE
+            b[n:n + CELLS] = bytes(x | 64 for x in b[n:n + CELLS])
+            if not nx.p7ffd & 8 or not nx.l2 & 2 or bytes(a[:6912]) != bytes(b[:6912]) or (nx.layer() != self.kept[0]).any():
+                self.fail('the picture before the run of colours not shown after it')
+            self.kept = None
         if kind == 'colours' and (nx.p7ffd & 8 or nx.l2 & 2):
             self.fail('the game\'s own screen not shown while it colours all of it')
         own, sh = bytes(want[:6912]), nx.shadow()
@@ -986,10 +1031,49 @@ class Check:
             self.flip = nx.flips[-1]
             self.look(self.due)
 
+    def whole(self, l2):
+        """Two counts against the original's own cells, by no rule of the hooks or of Model.picture: where a figure's cell is the
+        last in its place, each pixel the original shows in the cell's ink or in a paper that comes from the figure itself must
+        stand in Layer 2, in the game's colour; the ink 1 of the object the game calls Berk (its own pointer) in the build's."""
+        m, c, stack = self.model, self.c, {}
+        for e in m.ev:
+            stack.setdefault(e[0], []).append(e)
+        lost = other = 0
+        for cell, es in stack.items():
+            _, (fig, _), _, tset, tile, raw, take, n, berk = es[-1]
+            if not fig:
+                continue
+            paper = 0                                    # what the object's own cells there leave as paper, by the game's rule
+            for e in (e for e in es if e[7] == n):
+                low, a = paper, e[5]
+                paper = low if e[6] else a >> 3 & 7
+                solid = a & 64
+                if e is not es[-1]:
+                    paper = a & 7 if solid else paper
+            z = l2[cell // COLS * 8:cell // COLS * 8 + 8, cell % COLS * 8:cell % COLS * 8 + 8]
+            ink = m.ink(tset, tile, raw)
+            shows = [(ink, raw & 7)]
+            if paper:
+                shows.append((~ink, paper))
+            for px, i in shows:
+                want = m.player if berk and i == PLAYER_INK else L2COL[i]
+                bad = int((z[px] != want).sum())
+                lost += bad
+                other += bad if berk and i == PLAYER_INK else 0
+                c['figure pixels of the original looked for'] += int(px.sum())
+                c['... of them Berk\'s body'] += int(px.sum()) if berk and i == PLAYER_INK else 0
+        if lost:
+            c['figure pixels of the original missing or in another colour'] += lost
+            self.fail('figure pixels the original shows and the build does not', (lost,))
+        if other:
+            c['pixels of Berk\'s body in another colour'] += other
+            self.fail('Berk in another colour than the build\'s', (other,))
+
     def look(self, om, split=0, before=None):
         c, nx = self.c, self.nx
         if not split:
             self.due = None
+            self.whole(nx.layer())
         out = {i for i in range(CELLS) if om[MAPS[0] + 3 * i] == 255}
         want, l2 = self.model.picture(out)
         for q in self.model.missing:
@@ -1197,10 +1281,15 @@ def unit_tests(patch, states, quick=False, first=False):
             c['interrupts taken in hooks and between'] += run('interrupts on', mem, on, 3, irq=t).nx.irqs
         for speed in (1, 2, 3) if not quick else (2,):
             run('speed %d kept' % speed, mem, regs, 2, prepare=lambda nx, v=speed: nx.nr.__setitem__(7, v))
+        for wings, kind in ((0xDEDF, 0x1F), (0xE720, 0x9F)):        # Berk flies: two of his pictures with wings; bit 7: on his way up
+            rec = mem[S('local.var.berk')] | mem[S('local.var.berk') + 1] << 8
+            ret = S('local.colours.fill') - 1                       # a RET: only the record changes
+            assert mem[ret] == 0xC9
+            run('Berk with wings', mem, regs, 1, force=(ret, 0, {rec + 2: wings & 255, rec + 3: wings >> 8, rec + 8: kind}))
         for part in range(0, NLINES, 26 if not quick else 78):
             run('part of the frame', mem, regs, 1, clock=part * LINE_T)
         for name, addr, a in (('colours run on', 'local.colours.seven', 0), ('colours run on, long', 'local.colours.long', 0),
-                              ('menu fill', 'local.colours.fill', 0x7F), ('time is up', 'local.text.time', 0),
+                              ('menu fill', 'local.colours.fill', 0x7F), ('time is up', 'local.text.time', 0), ('start of a game', 'local.colours.blank', 0),
                               ('score line', 'local.text.score', 0)):
             run(name, mem, regs, 1, force=(S(addr), a, {}))
         run('text over the picture', mem, regs, 0, force=(S('local.text.home'), 0, {}))
@@ -1235,6 +1324,9 @@ def negative_patches(patch):
     berk.pages = lambda mem: {**patch.pages(mem), BERK_PAGE: colour_page([0xFF] * 8)}
     return [('the black inside and the outline left out', no_masks), ('the player in another colour', berk),
             ('a figure in front of another lost', _broken(patch, 'append', b'\xc9')),
+            ('Berk on his way up taken for another figure', _broken(patch, 'h_scan.type', b'\xff', 1)),
+            ('the paper of a figure\'s own cell below lost', _broken(patch, 'append.paper', b'\x18', 3)),
+            ('the old picture back after a fill', _broken(patch, 'h_fill.gone', b'\xc9')),
             ('no change of picture off the beam', _broken(patch, 'change.beam', b'\xc3' + patch.syms['change.now'].to_bytes(2, 'little'))),
             ('the picture changed before the game draws', _broken(patch, 'plan', b'\xc9')),
             ('28 MHz left on', _broken(patch, 'h_pass.neg_speed', bytes(4))),

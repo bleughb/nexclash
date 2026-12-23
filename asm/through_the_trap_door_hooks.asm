@@ -10,7 +10,8 @@
 ;   h_pass   before the game draws the map: the list becomes Layer 2 cells (the back picture); then the time saved is waited out
 ;   h_row    while the game draws, when 6 or 14 rows are drawn: Layer 2 and bank 7 change together, off the video beam's
 ;            picture, when the game has come to the figures that changed
-;   h_bank5  where the game recolours or fills the whole screen: its own screen shown, Layer 2 off, until the next pass
+;   h_bank5  where the game recolours or fills the whole screen: its own screen shown, Layer 2 off
+;   h_back   the end of a run of colours (all are back at what they were): the clean picture again
 ;   h_room   the end of a room change: all scenery new at the next pass
 ;   h_panel, h_char   panel cells and characters: into bank 7 too
 ; The game may run with the ROM's interrupt routine on (the listed snapshot does), which also writes through the game's IY:
@@ -54,6 +55,7 @@ WIN6    EQU 0xC000              ; not-address: slot 6 as a window on Layer 2 or 
 LINES   EQU 312
 CLEAR_LINES EQU 308             ; the map clear's 69,038 T
 CLEAR_T4 EQU 39450              ; not-address: 32 x the lines of four of them
+BACK_LINES EQU 18
 OWE_MIN EQU 64
 ROW_LINES EQU 11                ; what h_row takes beyond its own count
 COUNT_LINES EQU 25              ; counting the cells outside a new room
@@ -162,6 +164,7 @@ h_scan: nextreg 7,3
         bit 7,(ix + 10)
         jr z,.scen
         ld a,(ix + 8)
+.type:  and 0x7F                ; (bit 7: on his way up)
         cp BERK
         ld a,0x40
         jr nz,.set
@@ -811,6 +814,8 @@ show7:  ld a,0x38
         out (c),a
         ld a,1
         ld (v_shown),a
+        dec a
+        ld (v_had),a
         ret
 page7:  push af
         ld bc,HW_PORT_NEXT_REG_SELECT
@@ -829,6 +834,7 @@ show5:  push bc
         call own5
         ld a,1
         ld (v_full),a
+        ld (v_had),a            ; bank 7 and Layer 2 keep the picture
         pop bc
         ret
 own5:   ld bc,HW_PORT_LAYER2
@@ -845,6 +851,40 @@ h_bank5: push af
         call nz,show5
         pop af
         ld hl,HW_ATTR
+        ret
+; all in one colour (the menu, a game's start): what was shown does not come back, the game's own screen stays
+h_fill: call h_bank5
+.gone:  push af
+        xor a
+        ld (v_had),a
+        pop af
+        ret
+; the run took every colour once or three times round, and made all bright: the picture kept is right again but for that
+h_back: push af
+        push bc
+        ld a,(v_had)
+        or a
+        jr z,.no
+        IFF_OFF
+        ld (.ei),a
+        call fast
+        nextreg 0x56,SHADOW_PAGE
+        ld hl,WIN6 + HW_SCREEN_SIZE
+        ld bc,CELLS
+.c:     set 6,(hl)
+        cpi
+        jp pe,.c
+        nextreg 0x56,0
+        call show7
+        ld hl,(v_debt)
+        add hl,BACK_LINES
+        ld (v_debt),hl
+        ld a,(v_spd2)
+        nextreg 7,a
+.ei:    nop
+.no:    pop bc
+        pop af
+        ld hl,SITE_LOCAL_MAP_A
         ret
 h_room: pop ix
         push af
@@ -1038,6 +1078,7 @@ second: ds 5,0                  ; v_flip, v_hold, v_when of the second part
 v_drawn: db 0                   ; this pass changed the back picture (keep the order: h_pass)
 v_drawn2: db 0
 v_full: db 1
+v_had:  db 0                    ; bank 7 and Layer 2 hold the last picture, not shown
 v_shown: db 0                   ; 0 the game's screen, 1 bank 7 and Layer 2
 v_ff:   dw 0                    ; cells outside the room
 v_miss: dw 0
@@ -1439,6 +1480,41 @@ append: ld a,e
         inc (hl)
         ret
 .again: push hl                 ; the same object draws the cell again: its new cell stands for the old one, as in the game
+        push de
+.paper: inc e                   ; and if it takes its paper from below, the old one gives it: Berk's shoulder on his wing
+        ld a,(de)               ; set and kind
+        rlca
+        jr nc,.kept
+        ld h,b
+        ld l,c
+        inc l
+        ld a,(hl)
+        ld (.low + 1),a
+        inc l
+        ld a,(hl)               ; the old one's colour byte: a solid cell gives its ink, another its own paper
+        bit 6,a
+        jr z,.pap
+        add a,a
+        add a,a
+        add a,a
+        jr .give
+.pap:   ld l,a
+.low:   ld a,0
+        rlca
+        ld a,l
+        jr c,.kept              ; it had none of its own
+.give:  and 56
+        jr z,.kept
+        ld l,a
+        ld a,(de)
+        and 0x7F                ; now a cell with a paper of its own
+        ld (de),a
+        inc e
+        ld a,(de)
+        and 0xC7
+        or l
+        ld (de),a
+.kept:  pop de
         push de
         ld h,b
         ld l,c
