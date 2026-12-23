@@ -70,7 +70,7 @@ PARTS = {k: tuple(int(a, 16) for a in v.split()) for k, v in {
     'crane': '82B8 82EA 832C 8336 8348', 'monster': '86EC 876E 87F0 8872 88F4 8976 89A8 89EA', 'small submarine': '8A4C 8A7E',
     'diver and air': '815E 81B0 8202 9758', 'the end': '956C 95FE'}.items()}
 PART_OF = {a: k for k, v in PARTS.items() for a in v}
-UNMASKED = (0x86EC, 0x876E, 0x87F0, 0x8872, 0x88F4, 0x8976)     # the monster's heads and the left halves of its neck
+UNMASKED = PARTS['monster'][:6]                      # its heads and the left halves of its neck: the first six
 
 
 def is_navy_moves(snap):
