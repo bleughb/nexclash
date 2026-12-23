@@ -1,0 +1,263 @@
+{
+ "game": "quadrax",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "start.entry",
+   "addr": "0x8F6D",
+   "bytes": "f311a75021a4",
+   "mask": "ffffffffffff",
+   "note": "the snapshot's PC (title menu, after EI / HALT)"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0xEA70",
+   "bytes": "0601cd5493d92100",
+   "mask": "ffffffffffffffff",
+   "note": "head of the level loop: keys, both explorers moved, then the figure routine once a pass"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xF7D8",
+   "bytes": "ed5b3afaaf083ace",
+   "mask": "ffffffffffffffff",
+   "note": "the figure routine, one caller (0xEAE9): builds both pictures, waits, rubs out, draws"
+  },
+  {
+   "name": "local.figures.wait",
+   "addr": "0xF81F",
+   "bytes": "fb76f3dd7e02",
+   "mask": "ffffffffffff",
+   "note": "EI / HALT / DI, the pass waits for the frame interrupt; unpatched"
+  },
+  {
+   "name": "local.figures.show",
+   "addr": "0xF8A6",
+   "bytes": "dd21b4facde4ee",
+   "mask": "ffffffffffffff",
+   "note": "LD IX,0xFAB4 / CALL 0xEEE4, once a pass between the rub-out and the draw. Patched: JP e_fig, the sprites, the displaced instruction, back at + 4"
+  },
+  {
+   "name": "local.rub.two.a",
+   "addr": "0xF827",
+   "bytes": "772cdd7e",
+   "mask": "ffffffff",
+   "note": "rub-out, explorer 2, first byte: LD (HL),A. Patched: CP (HL), same time and access, nothing written"
+  },
+  {
+   "name": "local.rub.two.b",
+   "addr": "0xF82E",
+   "bytes": "772d3e00",
+   "mask": "ffffffff",
+   "note": "rub-out, explorer 2, second byte: LD (HL),A. Patched: CP (HL), same time and access, nothing written"
+  },
+  {
+   "name": "local.rub.one.a",
+   "addr": "0xF865",
+   "bytes": "772cdd7e",
+   "mask": "ffffffff",
+   "note": "rub-out, explorer 1, first byte: LD (HL),A. Patched: CP (HL), same time and access, nothing written"
+  },
+  {
+   "name": "local.rub.one.b",
+   "addr": "0xF86C",
+   "bytes": "772d3e00",
+   "mask": "ffffffff",
+   "note": "rub-out, explorer 1, second byte: LD (HL),A. Patched: CP (HL), same time and access, nothing written"
+  },
+  {
+   "name": "local.draw.two.a",
+   "addr": "0xF8CF",
+   "bytes": "772c1a13",
+   "mask": "ffffffff",
+   "note": "draw, explorer 2, first byte: LD (HL),A. Patched: CP (HL), same time and access, nothing written"
+  },
+  {
+   "name": "local.draw.two.b",
+   "addr": "0xF8D4",
+   "bytes": "772d247c",
+   "mask": "ffffffff",
+   "note": "draw, explorer 2, second byte: LD (HL),A. Patched: CP (HL), same time and access, nothing written"
+  },
+  {
+   "name": "local.draw.one.a",
+   "addr": "0xF8E9",
+   "bytes": "772c1a13",
+   "mask": "ffffffff",
+   "note": "draw, explorer 1, first byte: LD (HL),A. Patched: CP (HL), same time and access, nothing written"
+  },
+  {
+   "name": "local.draw.one.b",
+   "addr": "0xF8EE",
+   "bytes": "772d247c",
+   "mask": "ffffffff",
+   "note": "draw, explorer 1, second byte: LD (HL),A. Patched: CP (HL), same time and access, nothing written"
+  },
+  {
+   "name": "local.level.clear",
+   "addr": "0x9529",
+   "bytes": "210040110140",
+   "mask": "ffffffffffff",
+   "note": "LD HL,0x4000 at the head of the level drawing (one caller, 0x8C15). Patched: JP e_new, sprites off"
+  },
+  {
+   "name": "local.level.done",
+   "addr": "0xEB59",
+   "bytes": "f1afc9ed5b",
+   "mask": "ffffffffff",
+   "note": "POP AF / XOR A / RET: both explorers are out. Patched: JP e_done, pictures to the screen, sprites off"
+  },
+  {
+   "name": "local.quit",
+   "addr": "0xE1DC",
+   "bytes": "f1f13e04c9",
+   "mask": "ffffffffff",
+   "note": "POP AF / POP AF / LD A,4 / RET: the break menu's way to the title. Patched: JP e_quit, as above"
+  },
+  {
+   "name": "local.break.menu",
+   "addr": "0xE1D1",
+   "bytes": "cd849afe02",
+   "mask": "ffffffffff",
+   "note": "CALL 0x9A84, the break menu: writes screen row 23 only and leaves the figures on show; unpatched"
+  },
+  {
+   "name": "local.figures.call",
+   "addr": "0xEAE9",
+   "bytes": "cdd8f7cd5ceb",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xF7D8, the only caller; unpatched"
+  },
+  {
+   "name": "local.level.back",
+   "addr": "0x8C1B",
+   "bytes": "fe0528f6fe04",
+   "mask": "ffffffffffff",
+   "note": "CP 5 after the level loop has returned: 0 done, 1 and 2 lost, 4 to the menu, 5 again; unpatched"
+  },
+  {
+   "name": "local.levers.draw",
+   "addr": "0xE5DD",
+   "bytes": "cb973d07070707e5",
+   "mask": "ffffffffffffffff",
+   "note": "draws one lever (AND mask, OR picture) from its table every pass: scenery, no figure; unpatched, on the ULA"
+  },
+  {
+   "name": "local.mirror",
+   "addr": "0xFA10",
+   "bytes": "d5c57eee8077165b",
+   "mask": "ffffffffffffffff",
+   "note": "mirrors a picture set in place when the direction changes (the bit table at 0x5B00); unpatched"
+  },
+  {
+   "name": "local.explorer.one",
+   "kind": "value",
+   "value": "0xFA3A",
+   "note": "record: +0 x, +1 y in pixels, +2 frame, bit 7 the direction"
+  },
+  {
+   "name": "local.explorer.two",
+   "kind": "value",
+   "value": "0xFA57",
+   "note": "the second explorer, the same"
+  },
+  {
+   "name": "local.set.one",
+   "kind": "value",
+   "value": "0xF7E8",
+   "note": "operand of LD HL,nn at 0xF7E7: the picture set explorer 1 uses this pass"
+  },
+  {
+   "name": "local.set.two",
+   "kind": "value",
+   "value": "0xF802",
+   "note": "operand of LD HL,nn at 0xF801: explorer 2"
+  },
+  {
+   "name": "local.blank.one",
+   "kind": "value",
+   "value": "0x5CCE",
+   "note": "the byte the game puts at 0xF9B2 for explorer 1: 0 (NOP) or 0xAF (XOR A: picture blanked, every second pass after he is chosen)"
+  },
+  {
+   "name": "local.blank.two",
+   "kind": "value",
+   "value": "0x5CCF",
+   "note": "the same for explorer 2"
+  },
+  {
+   "name": "local.drawn",
+   "kind": "value",
+   "value": "0xFAB4",
+   "note": "what is on the screen: explorer 2 address and 32 picture bytes, then explorer 1 the same"
+  },
+  {
+   "name": "local.stone.one",
+   "kind": "value",
+   "value": "0xF86F",
+   "note": "1 while explorer 1 pushes a stone (operand)"
+  },
+  {
+   "name": "local.stone.two",
+   "kind": "value",
+   "value": "0xF831",
+   "note": "the same for explorer 2"
+  },
+  {
+   "name": "local.set.walk",
+   "kind": "value",
+   "value": "0x7301",
+   "note": "picture set (walk, 8 pictures): direction byte, length, then 16 bytes a picture"
+  },
+  {
+   "name": "local.set.push",
+   "kind": "value",
+   "value": "0x7384",
+   "note": "picture set (push, 8): direction byte, length, then 16 bytes a picture"
+  },
+  {
+   "name": "local.set.lever",
+   "kind": "value",
+   "value": "0x7407",
+   "note": "picture set (17): direction byte, length, then 16 bytes a picture"
+  },
+  {
+   "name": "local.set.climb",
+   "kind": "value",
+   "value": "0x751A",
+   "note": "picture set (stand and climb, 16): direction byte, length, then 16 bytes a picture"
+  },
+  {
+   "name": "local.set.door",
+   "kind": "value",
+   "value": "0x761D",
+   "note": "picture set (14): direction byte, length, then 16 bytes a picture"
+  },
+  {
+   "name": "local.set.spike",
+   "kind": "value",
+   "value": "0x7700",
+   "note": "picture set (melt, 8): direction byte, length, then 16 bytes a picture"
+  },
+  {
+   "name": "local.set.lift",
+   "kind": "value",
+   "value": "0x7783",
+   "note": "picture set (14): direction byte, length, then 16 bytes a picture"
+  },
+  {
+   "name": "local.set.lower",
+   "kind": "value",
+   "value": "0x7866",
+   "note": "picture set (13): direction byte, length, then 16 bytes a picture"
+  },
+  {
+   "name": "local.set.teleport",
+   "kind": "value",
+   "value": "0x7939",
+   "note": "picture set (teleport, 23: sparks): direction byte, length, then 16 bytes a picture"
+  }
+ ]
+}
