@@ -319,6 +319,32 @@
     }
    ]
   },
+  "5de3d4570e80a2b9c551cddae93d84fa": {
+   "game": "Alter Ego (128K)",
+   "doc": "alter_ego.md",
+   "nex": {
+    "plain": "d8b512825a48cfce9b91a61a0a8aa545",
+    "sprites": "37649cedbd05268f8626873ac6b8d5a7"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "alter_ego",
+     "game": "Alter Ego (128K)",
+     "doc": "alter_ego.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "d8b512825a48cfce9b91a61a0a8aa545",
+      "sprites": "37649cedbd05268f8626873ac6b8d5a7"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "9df49e056fdf38a2f6da21fc4dfbf34f": {
    "game": "Altered Beast (128K)",
    "doc": "altered_beast.md",
@@ -667,7 +693,9 @@
       "sprites": "e018bbc11c407416d1f1478c25cfd35e",
       "enhanced": "6b6c9a07e0dab80aa7c19703f38dff38",
       "sprites_qaop": "d7234976815de3148a61db7c414d72c5",
-      "enhanced_qaop": "9027ffeb9f88581a671a84125143f435"
+      "enhanced_qaop": "9027ffeb9f88581a671a84125143f435",
+      "sprites_kemp2": "4349b66defced8ced45166466e564779",
+      "enhanced_kemp2": "7b86b9de5ac91bf0de0066ce42986e93"
      },
      "rework": true,
      "grade": "human-played",
@@ -894,6 +922,32 @@
      },
      "grade": "human-played",
      "mark": "bronze"
+    }
+   ]
+  },
+  "8cc5339d70a3f1ff6daec4810a46ac98": {
+   "game": "Batman: The Caped Crusader, A Fete Worse than Death (128K)",
+   "doc": "batman_the_caped_crusader.md",
+   "nex": {
+    "plain": "0262d7b7e9869414b6752ed479a7b784",
+    "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "batman_the_caped_crusader",
+     "game": "Batman: The Caped Crusader, A Fete Worse than Death (128K)",
+     "doc": "batman_the_caped_crusader.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0262d7b7e9869414b6752ed479a7b784",
+      "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
@@ -1395,6 +1449,34 @@
    ],
    "edition_of": "booty"
   },
+  "baa6d4355f29343d4943a2612e35b877": {
+   "game": "Bounder (48K)",
+   "doc": "bounder.md",
+   "nex": {
+    "plain": "e7af58f50e5f9aeb0f39c6219cd7e5ee",
+    "sprites": "f87b664033e63d4ac7b1585c6e9395c0",
+    "nooutline": "527a027a882a7b194dcb1dc1c0f6d3e5"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "bounder",
+     "game": "Bounder (48K)",
+     "doc": "bounder.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e7af58f50e5f9aeb0f39c6219cd7e5ee",
+      "sprites": "f87b664033e63d4ac7b1585c6e9395c0",
+      "nooutline": "527a027a882a7b194dcb1dc1c0f6d3e5"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "54806bd3eb71452ae2342a5d034ac015": {
    "game": "BraveStarr",
    "doc": "bravestarr.md",
@@ -1418,6 +1500,32 @@
      },
      "grade": "human-played",
      "mark": "bronze"
+    }
+   ]
+  },
+  "eac8dcac7212fae0e453afd53c9579b6": {
+   "game": "Brian Bloodaxe (The Edge, 1985, 48K)",
+   "doc": "brian_bloodaxe.md",
+   "nex": {
+    "plain": "bcc164ffc00ed6421872988f3bcc9ab7",
+    "sprites": "11332fcd0fe530de8357ff3fc7eb17e8"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "brian_bloodaxe",
+     "game": "Brian Bloodaxe (The Edge, 1985, 48K)",
+     "doc": "brian_bloodaxe.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "bcc164ffc00ed6421872988f3bcc9ab7",
+      "sprites": "11332fcd0fe530de8357ff3fc7eb17e8"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
@@ -2777,6 +2885,34 @@
     }
    ]
   },
+  "99d8cf044b5daa91704de16917d0773b": {
+   "game": "Dustin (48K)",
+   "doc": "dustin.md",
+   "nex": {
+    "plain": "1f89031b5edd36d337a4c2e5befef001",
+    "sprites": "73f3359fff55d5ffc06e02f931099d77",
+    "nooutline": "a352ae2c0016b821c0ac24eccccd7f7e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "dustin",
+     "game": "Dustin (48K)",
+     "doc": "dustin.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1f89031b5edd36d337a4c2e5befef001",
+      "sprites": "73f3359fff55d5ffc06e02f931099d77",
+      "nooutline": "a352ae2c0016b821c0ac24eccccd7f7e"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "3470d12b21edb24d6b665dfac5e8d84d": {
    "game": "Dynamite Dan",
    "doc": "dynamite_dan.md",
@@ -3156,6 +3292,36 @@
      },
      "grade": "human-played",
      "mark": "bronze"
+    }
+   ]
+  },
+  "f8cb45c3c3eb74f38ab322272007e304": {
+   "game": "Fantastic Voyage (128K)",
+   "doc": "fantastic_voyage.md",
+   "nex": {
+    "plain": "7b0558f488627a2b4dd8a2bffc1d0d36",
+    "sprites": "457f60981d1721bb2828e4b0caa97e27",
+    "sprites_nooutline": "6d332e4edc7b0af57e934bbcb20d7540",
+    "sprites_player": "7719a819ecefc7c4ed853e6c9b0a4f85"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "fantastic_voyage",
+     "game": "Fantastic Voyage (128K)",
+     "doc": "fantastic_voyage.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "7b0558f488627a2b4dd8a2bffc1d0d36",
+      "sprites": "457f60981d1721bb2828e4b0caa97e27",
+      "sprites_nooutline": "6d332e4edc7b0af57e934bbcb20d7540",
+      "sprites_player": "7719a819ecefc7c4ed853e6c9b0a4f85"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
@@ -4171,8 +4337,8 @@
    "doc": "heartland.md",
    "nex": {
     "plain": "5e30ab7e60113fa550baaf3e07f20ff3",
-    "sprites": "ff4f04ca4a80a2c969f0321b3ccb7772",
-    "enhanced": "f1a746b241abd15b2355ccdf6cc12da4"
+    "sprites": "4f722d3d0f7d89190234c8b8601cc0b4",
+    "enhanced": "d7ebdf20843026b735a08fe14838531c"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -4186,8 +4352,8 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "5e30ab7e60113fa550baaf3e07f20ff3",
-      "sprites": "ff4f04ca4a80a2c969f0321b3ccb7772",
-      "enhanced": "f1a746b241abd15b2355ccdf6cc12da4"
+      "sprites": "4f722d3d0f7d89190234c8b8601cc0b4",
+      "enhanced": "d7ebdf20843026b735a08fe14838531c"
      },
      "grade": "none",
      "mark": "beta"
@@ -4841,6 +5007,32 @@
     }
    ]
   },
+  "85e97d9f6f675c0304311098866cede4": {
+   "game": "La Corona Encantada (48K)",
+   "doc": "la_corona_encantada.md",
+   "nex": {
+    "plain": "540032a301962bec2c2e06479cde357e",
+    "sprites": "d2d80102fe5fb8bee8742a48c911fc0c"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "la_corona_encantada",
+     "game": "La Corona Encantada (48K)",
+     "doc": "la_corona_encantada.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "540032a301962bec2c2e06479cde357e",
+      "sprites": "d2d80102fe5fb8bee8742a48c911fc0c"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "58d729d27af5f8600bec88525e901930": {
    "game": "La Espada Sagrada",
    "doc": "la_espada_sagrada.md",
@@ -4989,6 +5181,34 @@
     }
    ]
   },
+  "d67e371de0b2d25aeb775fcc6ab54ed1": {
+   "game": "Mad Mix Game (128K)",
+   "doc": "mad_mix_game.md",
+   "nex": {
+    "plain": "84d156666f2dc98d6de3fc9e7f73f23c",
+    "sprites": "383243b1f20f9d5c69705180c6b83125",
+    "sprites_nooutline": "67a8f4d79a3bfd32c40677a290d4bb8d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "mad_mix_game",
+     "game": "Mad Mix Game (128K)",
+     "doc": "mad_mix_game.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "84d156666f2dc98d6de3fc9e7f73f23c",
+      "sprites": "383243b1f20f9d5c69705180c6b83125",
+      "sprites_nooutline": "67a8f4d79a3bfd32c40677a290d4bb8d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "53078ac60141cd808b609600b85f4094": {
    "game": "Magicland Dizzy",
    "doc": "magicland_dizzy.md",
@@ -5064,6 +5284,32 @@
      },
      "grade": "machine-played",
      "mark": "bronze"
+    }
+   ]
+  },
+  "758b6aee4ac65d214fa44939c506e8b1": {
+   "game": "Battlecar Marauder (128K)",
+   "doc": "marauder.md",
+   "nex": {
+    "plain": "e70743399fd007ef02c47d44e66541ca",
+    "sprites": "500db8c7461a33aeafa184af0cf7e686"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "marauder",
+     "game": "Battlecar Marauder (128K)",
+     "doc": "marauder.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e70743399fd007ef02c47d44e66541ca",
+      "sprites": "500db8c7461a33aeafa184af0cf7e686"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
@@ -5351,6 +5597,34 @@
      "nex": {
       "plain": "7abaa4ed0ce7e9404cb6a8107e32141f",
       "sprites": "0c3209d80bf309ff264a535629c4fdc5"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "f9edeeac6bbe7f3f3120aafe1c4287ed": {
+   "game": "Mercenary: Escape from Targ (48K)",
+   "doc": "mercenary.md",
+   "nex": {
+    "plain": "9b4c691f5c84a6394d4900795509d395",
+    "sprites": "3b9567f43a03c2337dc6c68e5a4d8734",
+    "speed": "197c90a5deffc6315fec1d42e739ffa0"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "mercenary",
+     "game": "Mercenary: Escape from Targ (48K)",
+     "doc": "mercenary.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9b4c691f5c84a6394d4900795509d395",
+      "sprites": "3b9567f43a03c2337dc6c68e5a4d8734",
+      "speed": "197c90a5deffc6315fec1d42e739ffa0"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -6511,6 +6785,36 @@
       "enhanced": "04dcb98c887222a4aa3e6a334267f22f"
      },
      "grade": "machine-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "8cbc78f0b8c92f7916f0c6287f295e52": {
+   "game": "Quadrax (48K)",
+   "doc": "quadrax.md",
+   "nex": {
+    "plain": "9739e9cfd3718c323f545d0991039696",
+    "sprites": "51bfc910559de0c97b274a0af494bbdc",
+    "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+    "joystick": "4fbc1684112a5e76d140e10a8786f214"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "quadrax",
+     "game": "Quadrax (48K)",
+     "doc": "quadrax.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9739e9cfd3718c323f545d0991039696",
+      "sprites": "51bfc910559de0c97b274a0af494bbdc",
+      "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+      "joystick": "4fbc1684112a5e76d140e10a8786f214"
+     },
+     "grade": "human-played",
      "mark": "beta"
     }
    ]
@@ -7861,6 +8165,32 @@
     }
    ]
   },
+  "4f8a2f026db9aed1c192bc5eff1a9531": {
+   "game": "Terra Cresta (128K)",
+   "doc": "terra_cresta.md",
+   "nex": {
+    "plain": "b8bc2dbae98346941f673fbc4c1002ef",
+    "sprites": "32f9e3debf3266110ce4562c0d83555c"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "terra_cresta",
+     "game": "Terra Cresta (128K)",
+     "doc": "terra_cresta.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b8bc2dbae98346941f673fbc4c1002ef",
+      "sprites": "32f9e3debf3266110ce4562c0d83555c"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "ff400566fee18b14e2b52647ae64eaae": {
    "game": "That Sinking Feeling",
    "doc": "that_sinking_feeling.md",
@@ -7973,6 +8303,38 @@
      "nex": {
       "plain": "2f9a03d42dca91bfb51f5e25a60b9eba",
       "sprites": "c02b34683dfc3fb06e88ccd51bac793f"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "54335a1e131a4b2d4e7b391b8b9420a3": {
+   "game": "Thrust (48K)",
+   "doc": "thrust.md",
+   "nex": {
+    "plain": "23eaf62a1e211ffed84dd0ed1d811ca3",
+    "sprites": "3c1007b713bdfdfc50eb84d448ea5404",
+    "sprites_nooutline": "521fafb51fdc36e0ec043404ead61685",
+    "sprites_original": "8ff68e0bb2cdd63a4dd8e8343f1db25c",
+    "sprites_joystick": "6923d855b54e96d1e38c0c0e446d9a7e"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "thrust",
+     "game": "Thrust (48K)",
+     "doc": "thrust.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "23eaf62a1e211ffed84dd0ed1d811ca3",
+      "sprites": "3c1007b713bdfdfc50eb84d448ea5404",
+      "sprites_nooutline": "521fafb51fdc36e0ec043404ead61685",
+      "sprites_original": "8ff68e0bb2cdd63a4dd8e8343f1db25c",
+      "sprites_joystick": "6923d855b54e96d1e38c0c0e446d9a7e"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -8092,6 +8454,34 @@
     }
    ],
    "edition_of": "tranz_am"
+  },
+  "26132646c91db7ac60a3c9d7003498da": {
+   "game": "Trashman (48K)",
+   "doc": "trashman.md",
+   "nex": {
+    "plain": "ef55896801aa9421615d58d410b4e9b4",
+    "sprites": "d0e8756e3bbdb8993a482dc2e68218e5",
+    "nooutline": "f67746e512f810585bbbb0fd1711a501"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "trashman",
+     "game": "Trashman (48K)",
+     "doc": "trashman.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ef55896801aa9421615d58d410b4e9b4",
+      "sprites": "d0e8756e3bbdb8993a482dc2e68218e5",
+      "nooutline": "f67746e512f810585bbbb0fd1711a501"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
   },
   "7578947fcc8dbc4ba822e2c565499d54": {
    "game": "Treasure Island Dizzy (in game)",
@@ -8314,6 +8704,32 @@
     }
    ],
    "edition_of": "treasure_island_title"
+  },
+  "fbe33905aaea8b836f463dd456dac8dd": {
+   "game": "Turmoil (48K)",
+   "doc": "turmoil.md",
+   "nex": {
+    "plain": "caf85ddb25a5d16d8ffbf78f5c265ad4",
+    "sprites": "efc2acfbd43ae886abf4101ae2cf194c"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "turmoil",
+     "game": "Turmoil (48K)",
+     "doc": "turmoil.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "caf85ddb25a5d16d8ffbf78f5c265ad4",
+      "sprites": "efc2acfbd43ae886abf4101ae2cf194c"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
   },
   "9f2db0ec44da647aa1d7469f1f25ed67": {
    "game": "Underwurlde",
