@@ -505,11 +505,7 @@ class Patch:
             raise ValueError('Not the supported Through the Trap Door snapshot')
         from .build import rom48
         ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
-        if snap.pc == ROM_INTERRUPT and not snap.iff1:
-            # a file saved as the ROM's interrupt routine began: its EI would leave interrupts on for the whole game, which
-            # starts with DI (0x8685) and never wants them (the routine writes through the game's IY). On from the return address.
-            at = snap.sp - hwaddr.SCREEN
-            snap.pc, snap.sp = ram[at] | ram[at + 1] << 8, snap.sp + 2
+        snap.pc, snap.sp = after_interrupt(snap)
         pages = self.pages(rom48() + bytes(ram))
         self.extra_banks = {b: pages[2 * b] + pages[2 * b + 1] for b in [*range(CODE_PAGE // 2, PTR_PAGE // 2 + 1), *(IMG_PAGES[::2] and [p // 2 for p in IMG_PAGES[::2]])] if 2 * b in pages}
         base, n = hwaddr.SCREEN, hwaddr.BANK_SIZE
@@ -518,6 +514,30 @@ class Patch:
                 raise ValueError('Original bytes differ at %04X' % a)
             ram[a - base:a - base + len(new)] = new
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:n]), bytes(ram[n:2 * n]), bytes(ram[2 * n:])
+
+
+def after_interrupt(snap):
+    """-> (PC, SP) to go on from. A file saved as the ROM's interrupt routine began: its EI would leave interrupts on for the
+    whole game, which starts with DI (0x8685) and never wants them (the routine writes through the game's IY): the return address."""
+    if snap.pc != ROM_INTERRUPT or snap.iff1:
+        return snap.pc, snap.sp
+    return snap.read(snap.sp) | snap.read(snap.sp + 1) << 8, snap.sp + 2
+
+
+def moved_file(z80, path):
+    """The snapshot for the boot check, which looks at the start before the patch moves it: z80 itself, or a copy at path."""
+    from . import z80tonex as zt
+    snap = zt.Z80Snapshot(str(z80))
+    pc, sp = after_interrupt(snap)
+    if pc == snap.pc:
+        return str(z80)
+    with open(z80, 'rb') as f:
+        d = bytearray(f.read())
+    at = 6 if d[6] or d[7] else 32                     # where the format's version keeps PC
+    d[at:at + 2], d[8:10] = pc.to_bytes(2, 'little'), sp.to_bytes(2, 'little')
+    with open(path, 'wb') as f:
+        f.write(d)
+    return path
 
 
 def build(source, destination, **kw):
@@ -1349,7 +1369,10 @@ def auto(a, z80, name, out, say):
     def convert(path, patch, label):
         zt.convert(str(z80), path, None, True, quiet=True, patch=patch)
         _, t0, tn = nextboot.tail_of(path)
-        bad = nextboot.check(path, str(z80), patch, tail=(t0, t0 + tn)) + nextboot.nexload_check(path, str(z80))[0]
+        start = moved_file(z80, at('_start') + '.z80') if patch else str(z80)
+        bad = nextboot.check(path, start, patch, tail=(t0, t0 + tn)) + nextboot.nexload_check(path, str(z80))[0]
+        if start != str(z80):
+            os.remove(start)
         say('%-10s: %s  %s  boot %s' % (label, os.path.basename(path), md5(path), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
         return not bad
     ok = convert(at(''), None, 'Plain') and ok
