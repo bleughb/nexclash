@@ -37,6 +37,7 @@ CAM_X, CAM_Y, WIN_X, WIN_Y = (S('local.var.camera.x'), S('local.var.camera.y'), 
 BUF_START, PLOT_X, PLOT_Y, CAR_PICTURE = (S('local.var.buffer.start'), S('local.var.plot.x'), S('local.var.plot.y'),
                                           S('local.var.car.picture'))
 NPIC, MAXF = 25, 14
+TIME_MOST = 0x3000                      # not-address: lines of time a wait is given at most (ENOUGH in the hooks)
 MIN_FRAMES = 1900                       # the recording's first drive loop pass is at frame 1455
 BUF_AT, S_END = 5 << 13, 8               # the buffer page's window (slot 5) and the field of a view state: its frame
 GAME_PAGES = {10: 2, 11: 3, 4: 4, 5: 5, 0: 6, 1: 7}         # page -> the slot the game has it in
@@ -881,6 +882,44 @@ def play_case(patch, z80, frames=1100, start='1 then 1 then SPACE then SPACE the
     return c
 
 
+def cost_cases(patch, states):
+    """What a pass is said to cost, for every length of a pass or a pause the 16-bit line clock can show, every time the
+    road can take and every factor: never more than the time a wait is given at most, or the game would stand still."""
+    from .simpool import machine
+    from .z80n import install
+    c = collections.Counter()
+    base = [s for s in states if SITE[s[0]] == 'local.loop.copy' and s[3][CODE_PAGE][patch.syms['v_active'] - 0x2000]]
+    if not base:
+        c['cost cases: no state!'] += 1
+        return c
+    pc, R, get, pages, nr = _state_from(base[0])
+    st = _load(patch, pages, nr)
+    lengths = list(range(0, 1300, 31)) + [5000, 0x7FFF, 0xFFFF]     # not-address: lines of time
+    for road in range(95, 330, 26):
+        for factor in range(160, 289, 32):
+            for total in lengths:
+                for reload in (0, 1):
+                    st.put('v_mstart', 0, 2)
+                    st.put('v_road', road, 2)
+                    st.put('v_factor', factor, 2)
+                    st.put('v_reload', reload)
+                    p = _Patched(get, st, patch.psite)
+                    p.clock = [0.0]
+                    st.mmu[1] = CODE_PAGE
+                    r = [0] * 29
+                    r[6], r[7], r[12], r[24] = total >> 8, total & 255, patch.syms['vi_stack'], patch.syms['cost']
+                    q = machine(_sim(), p, r, 'cs-p')
+                    install(q, st.nextreg)
+                    q.set_tracer(_Ports(p.clock, st))
+                    p[r[12]], p[r[12] + 1] = 0, 0
+                    ok = _run(q, (0,), r[12] + 2, p.clock, st, 100000)
+                    st.mmu[1] = 255
+                    c['cost cases'] += 1
+                    if not ok or not 0 < (q.registers[6] << 8 | q.registers[7]) < TIME_MOST:
+                        c['a wait that never ends!'] += 1
+    return c
+
+
 def pause_case(patch, z80):
     """The whole build with the keys the recording never uses: driving, the pause key, a key, driving again, the key that
     leaves the stage. The game must go on after the pause at its pace and come back from the stage."""
@@ -913,7 +952,7 @@ def pause_case(patch, z80):
 
 def unit_tests(patch, states, z80=None):
     """The cases the recording does not reach; with the snapshot, the whole build played too."""
-    c = view_cases(patch, states) + beam_cases(patch, states) + stop_cases(patch, states)
+    c = view_cases(patch, states) + beam_cases(patch, states) + stop_cases(patch, states) + cost_cases(patch, states)
     if z80:
         c.update(play_case(patch, z80))
         c.update(pause_case(patch, z80))

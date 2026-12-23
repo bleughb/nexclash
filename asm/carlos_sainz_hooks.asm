@@ -1356,7 +1356,8 @@ cost:   ld de,(v_mstart)
         sbc hl,de               ; the pass's lines at 28 MHz
         ld a,h
         cp high WAITED
-        jr c,.work              ; more: it waited for a key (a pause), its time is up already
+        jr c,.work
+.waited:                        ; more: it waited for a key (a pause), its time is up already
         ld hl,COPYL
         ret
 .work:
@@ -1367,6 +1368,7 @@ cost:   ld de,(v_mstart)
         ld de,(v_road)
         or a
         sbc hl,de
+        jr c,.waited            ; less than the road alone: a pause so long that the clock went round
         push hl
         ld hl,ROAD0 * 32        ; the factor = the road's known time / the time it took here, x 32
         ld a,(SITE_LOCAL_VAR_CAMERA_X)
