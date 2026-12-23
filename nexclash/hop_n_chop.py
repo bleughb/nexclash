@@ -1092,13 +1092,13 @@ def negative_patches(patch):
 def build(z80, out, name, say=print):
     """The plain, the sprite and the options' builds with their boot checks. -> (ok, patch, toggles)"""
     from . import z80tonex as zt
-    from .nextboot import check
     from skoolkit.snapshot import Snapshot
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     path = lambda end: os.path.join(str(out), name + end)
     plain = path('.nex')
-    conv = zt.convert(str(z80), plain, None, True, quiet=True)
-    bad = check(plain, str(z80), None, (conv[1], conv[1] + len(conv[2])))
+    bare = tailplace.PlainAltrom()                   # with Sinclair's ROM: the game calls ROM places NextZXOS's 48K ROM has not
+    zt.convert(str(z80), plain, None, True, quiet=True, patch=bare)
+    bad = tailplace.boot_check(plain, str(z80), bare)
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     state = {'ok': not bad}
 
