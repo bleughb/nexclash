@@ -31,9 +31,7 @@
   "docs/profiles/the_sentinel.json",
   "docs/sites/the_sentinel.json"
  ],
- "shared_data": [
-  "asm/lib/hlib_pace.asm"
- ],
+ "shared_data": [],
  "rebuild": {
   "args": [
    "--no-record"
@@ -50,7 +48,7 @@
   ],
   "auto_record": false,
   "minutes": 600,
-  "note": "auto: the original and the build from the same state at every view, pan step and interrupt; registers (R included), RAM, ports, the CPU speed and the speed latch; each held pan step against its original time; the interrupt routine at the game's speed; the colour cells after every view; unit tests at four speeds and 4 negative controls; the Fast turns build too"
+  "note": "auto: the original and the build from the same state at every view, wait, colour fill, pan step and interrupt; registers (R included), RAM, ports, the CPU speed, the speed latch and the hooks' clock; the time of each view with its wait and of each pan step against the original's; the player's goes for each enemy turn within 3 % of the original's; no pan step or colour fill under the beam; the interrupt routine at the game's speed; the colour cells after every view; unit tests at four speeds and a slower 28 MHz, 8 negative controls; both options and their pair too"
  },
  "outputs": {
   "plain": {
@@ -59,17 +57,17 @@
   },
   "sprites": {
    "file": "the_sentinel_sprites.nex",
-   "md5": "28d50c260053e08772b2cfbf71eebe92"
+   "md5": "2a768d2c384e36a06d9e5d20ee36cba0"
   }
  },
  "repro": [],
  "status": {
   "title": "The Sentinel (48K)",
   "engine_col": "the_sentinel (the_sentinel.md)",
-  "build": "the_sentinel_sprites.nex (views drawn at 28 MHz, about 8 times sooner; pan steps held to the original's time; Fast turns option)",
+  "build": "the_sentinel_sprites.nex (views drawn at 28 MHz, there about 8 times sooner; turns, looks and new views take the original's time; options Quick turning and Fast slide)",
   "software": "Verified against the recording",
   "hardware": "Not tested.",
-  "next": "A hardware round (views drawn faster, the game clock at the original pace)."
+  "next": "A hardware round (views there sooner and whole, turning and enemies at the original's pace)."
  },
  "checks": [
   "asm2profile:the_sentinel"
@@ -78,25 +76,25 @@
  "feasibility": {
   "pacing": {
    "evidence": [
-    "games/the_sentinel.md#build-b1"
+    "games/the_sentinel.md#verify-b2"
    ],
    "coverage": "the pace report: same keys, original against converted",
-   "result": "the game clock 0x83B1 at the original's rate (see games/the_sentinel.md)"
+   "result": "the player's goes for each enemy turn as in the original (1.00), the game clock 0x83B1 at the original's rate (see games/the_sentinel.md)"
   },
   "dependencies": {
    "evidence": [
     "games/the_sentinel.md#build-b1"
    ],
-   "coverage": "the view entry, the pan step call and the interrupt jump",
+   "coverage": "the view entry, the main loop's start, the colour fill, the pan step call and the interrupt jump",
    "result": "R, every register, the speed and the stack are put back at each hook return"
   },
-  "decision": "the renderer at 28 MHz, pan steps held to their time, the interrupt routine at the game's speed; the ULA keeps everything",
-  "next_experiment": "hardware: views appear sooner, pan and enemy timing unchanged, pace at least 0.96"
+  "decision": "the renderer at 28 MHz with its time given back before the next command, pan steps held to their time, the interrupt routine at the game's speed; the ULA keeps everything",
+  "next_experiment": "hardware: views appear sooner and whole, turning and enemy timing unchanged, pace at least 0.96"
  },
  "built_from": {
-  "sources": "97a3a78d341876ae",
+  "sources": "032a6a2e43352ffc",
   "outputs": {
-   "sprites": "28d50c260053e08772b2cfbf71eebe92"
+   "sprites": "2a768d2c384e36a06d9e5d20ee36cba0"
   }
  },
  "mark": {

@@ -72,7 +72,7 @@ Stage: B2 (bulk, smoothness route), engine the_sentinel, second build (2026-12-2
   - Free play, one script on both sides (73 goes, 25 frames of thought each): enemy turns after the player's goes 0, 13, 25, 37, 49, 61 in the original and in the default build alike; first energy loss in go 61 on both. "Quick turning": 0, 20, 40, 60. A go takes 81.0 frames (original 81.2), "Quick turning" 44, "Fast slide" 78 (enemy turns by the player's goes as in the original), both 39.
   - A tap of about 6 frames turns the view, the original needs the key held until the strip is drawn (about 28 frames); the next turn can start no sooner than in the original.
 @AUTO@
-- Whole pictures, frame by frame in an emulator with the beam (paused after each frame, the picture against the RAM before and after it): @WHOLE@
+- Whole pictures, frame by frame in an emulator with the beam (paused after each frame, the picture against the RAM before and after it): turning, looking up and down, an object made (the original's own dissolve), a robot changed, a U-turn, hyperspace, absorbed, the landscape and code entry. The default build and both options: every step of a turn and every change to or from a new view is a whole old or a whole new picture (0 torn). The original over the same script: 26 torn frames, 24 of them in two looks down. JNext pictures (4,900 frames, every frame of one look down): the same. Landscape won: not reached.
 - Divergence check: @DIV@
 - @PACE@
 @LOOK@

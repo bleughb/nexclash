@@ -573,7 +573,8 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
                 h.fail('%s inside another hook' % kind, (h.ctx[-1][0],))
             page[V_HS - SLOT1] = hs
             c[kind] += 1
-            want = collect and sum(1 for s in states if s[0] == kind) < collect
+            title = kind == 'view' and h.get(R[RSP]) | h.get(R[RSP] + 1) << 8 == TITLE_VIEW     # long, and nothing owed
+            want = collect and not title and sum(1 for s in states if s[0] == kind) < collect
             snap = (list(R), bytearray(h.get(a) for a in range(65536))) if want else None
             fl, info = event(patch, kind, h.get, R, page, speed, rom, psite)
             if snap:
@@ -742,7 +743,7 @@ def auto(a, z80, name, out, say):
         say('Visible   : %d colour cells checked after %d views (%d written by a view), 0 holding a figure colour '
             '(none in the original: no figure converted)' % (c['visible: cells checked'], c['view'],
                                                               c['visible: cells written']))
-        say('Looks     : %.3f x the original\'s looks for each enemy turn (1.00 +- %.2f asked); %s' % (
+        say('Looks     : %.3f x the original\'s looks for each enemy turn, thinking time left out (1.00 +- %.2f asked); %s' % (
             looks(patch), LOOKS_TOL, ', '.join('%s %.2f' % x for x in opts.items())))
         for ln in pace_lines(patch):
             say('Pace      : ' + ln)
