@@ -73,7 +73,7 @@
   "title": "Dustin (48K)",
   "engine_col": "dustin (dustin.md)",
   "build": "dustin_sprites.nex (every walking figure a sprite over the clean room)",
-  "software": "Verified against the recording",
+  "software": "Passed the checks of stage B2; the replay of the whole recording is still to do",
   "hardware": "Not tested.",
   "next": "A hardware round."
  },
