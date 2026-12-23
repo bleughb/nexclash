@@ -1032,6 +1032,8 @@ def unit_tests(patch, states, neg=True, cases=120):
         nx.nr[7], nx.frozen = speed, frozen
         if site in SPANS and interrupt is None:
             return beside(tw, site, m, r)
+        if site == PASS:                             # the pod has been drawn before
+            nx.page[patch.syms['V_PODON'] - SLOT1] = 1
         back = back or PASS
         if not tw.run((back,), limit=30000000 if frozen is not None else 400000, interrupt=interrupt):
             return ['no way back']

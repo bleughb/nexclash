@@ -239,6 +239,8 @@ h_podded: ENTER
         ld bc,HW_PORT_SPRITE_SLOT
         ld a,S_POD
         out (c),a
+        ld a,1
+        ld (V_PODON),a
         call pod_place          ; also a pod lost in this very draw: the game takes it off in its next pass
         call pod_show
         pop ix
@@ -297,6 +299,8 @@ h_clear: ENTER
         out (c),a
         ld b,NSPR
 neg_cl: call hide
+        xor a
+        ld (V_PODON),a
         ld hl,V_SHOWN + S_SHOTS
         ld b,NGUNS + 4
 .off:   ld (hl),0
@@ -345,6 +349,8 @@ number: or a
 
 h_copied: ENTER                 ; at 28 MHz since h_copy
         push ix
+        ld a,(SITE_LOCAL_POD_HELD)
+        ld (V_PODON),a          ; drawn before the beam is back
         call figures
         ld a,(SITE_LOCAL_LAND_WAY + 1)
         or a
@@ -608,15 +614,20 @@ figures: ld bc,HW_PORT_SPRITE_SLOT
         jr .pod
 .noring: ld b,4
         call hide
-.pod:   ld a,(SITE_LOCAL_POD_HELD)
+.pod:   ld a,(V_PODON)          ; shown only since the game drew it: a life can begin with it in tow, drawn after the ship
         or a
         jr z,.nopod
+        ld a,(SITE_LOCAL_POD_HELD)
+        or a
+        jr z,.lostpod
         ld a,(SITE_LOCAL_POD_LOST)
         or a
-        jr nz,.nopod
+        jr nz,.lostpod
         call pod_place
         call pod_show
         jr .ship
+.lostpod: xor a
+        ld (V_PODON),a
 .nopod: ld b,4
         call hide
 .ship:  ld b,4
@@ -1052,6 +1063,7 @@ V_PODY  EQU 0x3F10              ; not-address: the pod's middle line at its last
 V_ON    EQU 0x3F11              ; not-address: h_pod has begun
 V_SEEN  EQU 0x3F14              ; not-address: the enemy shot in work was in the play area before its move
 V_SLOT  EQU 0x3F15              ; not-address: the sprite being written
+V_PODON EQU 0x3F1A              ; not-address: the pod is on the screen
 V_EDGE  EQU 0x3F19              ; not-address: what V_SHOWN gets: 1, or 2 for an arm on the edge
 V_DO    EQU 0x3F16              ; not-address: JP to what `walk` does with each record
 V_SHOWN EQU 0x3E00              ; not-address: a byte a sprite number: the shot is shown
