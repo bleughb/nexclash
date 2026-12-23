@@ -49,9 +49,9 @@ CHAR_NAMES = ('blade', 'blade2', 'star', 'spark', 'fruit', 'apple', 'snowball', 
 KINDS = ('player', 'snake', 'penguin', 'monkey', 'bee', 'bird')       # = palette offsets 0-5
 #   (first pattern / 4) -> the picture's address less the table's; the second number: its mirror image, None for the bird
 PAIRS = tuple((k, GFX + a, None if b is None else GFX + b) for k, a, b in (
-    (1, 0x000, 0x120), (1, 0x090, 0x1B0), (2, 0x300, 0x420), (2, 0x390, 0x4B0), (3, 0x240, 0x840), (3, 0x540, 0xB40),      # not-address: offsets
-    (4, 0x600, 0x720), (4, 0x690, 0x7B0), (5, 0xE40, None), (5, 0x1140, None), (0, 0x900, 0xA20), (0, 0x990, 0xAB0),       # not-address: offsets
-    (0, 0xC00, 0xD20), (0, 0xC90, 0xDB0), (0, 0xF00, 0x1020), (0, 0xF90, 0x10B0), (0, 0x1200, 0x1290), (0, 0x1320, 0x13B0)))   # not-address: offsets
+    (1, 0x000, 0x120), (1, 0x090, 0x1B0), (2, 0x300, 0x420), (2, 0x390, 0x4B0), (3, 0x240, 0x840), (3, 0x540, 0xB40),      # not-address: offsets in the table
+    (4, 0x600, 0x720), (4, 0x690, 0x7B0), (5, 0xE40, None), (5, 0x1140, None), (0, 0x900, 0xA20), (0, 0x990, 0xAB0),       # not-address: offsets in the table
+    (0, 0xC00, 0xD20), (0, 0xC90, 0xDB0), (0, 0xF00, 0x1020), (0, 0xF90, 0x10B0), (0, 0x1200, 0x1290), (0, 0x1320, 0x13B0)))   # not-address: offsets in the table
 GFX_MD5 = '2a4321c7f1fef2d5a3c3f68d1b0ba104'         # graphics(): the 18 pictures and nine characters
 FIG_X, FIG_XM, FIG_Y = 31, 25, 31                    # sprite place less the figure's (plain, mirrored; line)
 OBJ_SPRITE, NOBJ = 16, 12
@@ -843,7 +843,7 @@ class Bench:
         d.bm[SCREEN:] = b[SCREEN:]
         for m in (d.om, d.bm):                               # the clean room on both screens
             m[SCREEN:SCREEN + 0x1000] = o[ROOM_COPY:ROOM_COPY + 0x1000]        # not-address: the copy's length
-            m[ATTR:ATTR + 640] = o[COLOUR_COPY:COLOUR_COPY + 640]        # not-address: the same
+            m[ATTR:ATTR + 640] = o[COLOUR_COPY:COLOUR_COPY + 640]        # not-address: the same place
         for a, _o, new in self.patch.sites:
             d.bm[a:a + 3] = new
         d.nx.pages[HOOK_PAGE] = self.patch.hook_page
