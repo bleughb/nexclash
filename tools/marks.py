@@ -1113,7 +1113,7 @@ def own_said(notes):
     sys.path.insert(0, ROOT)
     from nexclash import divergence
     ranges, wrong = divergence.declared(notes)
-    return ['NOT COMPARED by the divergence check, the build\'s own bytes: %s' % r for r in ranges] + ['BUILD\'S OWN BYTES line is wrong: %s' % w for w in wrong]
+    return ['NOT COMPARED by the divergence check, %s: %s' % ('a buffer the figures are left out of' if r.figure else 'the build\'s own bytes', r) for r in ranges] + ['BUILD\'S OWN BYTES line is wrong: %s' % w for w in wrong]
 
 
 def cmd_release(a, root=ROOT, views=_views):
@@ -1326,6 +1326,9 @@ def selfcheck():
         plain_ = open(rn, encoding='utf-8').read()          # the build's own bytes: the PR must name them; no line, nothing said
         open(rn, 'w', encoding='utf-8').write(plain_ + '- Build\'s own bytes: 0x9320-0x9327: %s\n' % own_)
         named = said(dry, mark=stamped)[1]
+        buf_ = '0xA000-0xAFFF: drawn by 0x8300-0x8327; copied by 0x8300-0x8327: the figures are sprites'
+        open(rn, 'w', encoding='utf-8').write(plain_ + '- Figure buffer: %s\n' % buf_)
+        want('NOT COMPARED by the divergence check, a buffer the figures are left out of: ' + buf_ in said(dry, mark=stamped)[1], 'release: the figure buffer is not named')
         open(rn, 'w', encoding='utf-8').write(plain_)
         want('NOT COMPARED' not in text and 'NOT COMPARED by the divergence check, the build\'s own bytes: 0x9320-0x9327: ' + own_ in named,
              'release: the build\'s own bytes are not named: %s' % named)

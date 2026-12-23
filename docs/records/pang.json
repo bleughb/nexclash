@@ -1,0 +1,212 @@
+{
+ "name": "pang",
+ "game": "Pang (128K)",
+ "doc": "pang.md",
+ "engine": "pang",
+ "reference": "pang",
+ "inputs": {
+  "snapshot": {
+   "name": "pang.z80",
+   "md5": "8f54703ce4a8adaad197f8f20f2548e2",
+   "path": "pang/pang.z80",
+   "note": "the recording's own start state, at STOP TAPE AND PRESS FIRE before stage 13"
+  },
+  "recordings": [
+   {
+    "name": "pang.rzx",
+    "md5": "d08addc89ec9813bb058d8d1642813a5",
+    "path": "pang/pang.rzx",
+    "role": "verify: stages 13 to 24 played by a person (36,352 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "pang"
+ ],
+ "own_modules": [
+  "pang"
+ ],
+ "data": [
+  "asm/pang_hooks.asm",
+  "docs/profiles/pang.json",
+  "docs/sites/pang.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "pang.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 8,
+  "note": "auto: at every hook the original's code and the build's from one state (registers with R, all memory); at every flip, text, step of the wipe and drawing of the aeroplane the sprite layer against a model made from the original's own calls, and every pixel and colour cell of the shown screen; forced scenes (lost life, game over, time over, pause, two players); 14 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "pang.nex",
+   "md5": "b49112ee89b32d52f396da3188d5d5ab"
+  },
+  "sprites": {
+   "file": "pang_sprites.nex",
+   "md5": "0ac348b7db5c78e38bcac57700bfddf6"
+  },
+  "sprites_nooutline": {
+   "file": "pang_nooutline.nex",
+   "md5": "b77a44c3121d154a2b12629df911b223"
+  },
+  "sprites_yellow": {
+   "file": "pang_yellow.nex",
+   "md5": "cb659461af55466a77122427b6b0b289"
+  },
+  "sprites_magenta": {
+   "file": "pang_magenta.nex",
+   "md5": "c04f4a0dcb290f7aa8b124e9ee2a46ac"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Pang (128K)",
+  "engine_col": "pang (pang.md)",
+  "build": "pang_sprites.nex (balls, players, ropes, shots, items and the aeroplane as sprites in fixed colours with a 1-pixel outline)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then B3."
+ },
+ "checks": [
+  "asm2profile:pang"
+ ],
+ "techniques": [
+  {
+   "application": "pang.scratch",
+   "id": "patch.scratch-redirect",
+   "revision": 2,
+   "target": "the four plotters read a line table whose every line is a place in the ROM: drawn in full, in their own time, onto nothing",
+   "phases": []
+  },
+  {
+   "application": "pang.show",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "all sprites in one burst right after the game's own screen flip, before the beam reaches the window",
+   "phases": []
+  },
+  {
+   "application": "pang.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R as the original's at the end of every hook and inside the ball plotter (0x5EC6, 0x89FD, 0xC957 read it)",
+   "phases": []
+  },
+  {
+   "application": "pang.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "each hook and the ball plotter's sums at 28 MHz, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/pang.md#build-b1"
+   ],
+   "coverage": "every pass of the recording; two players with memory waits",
+   "result": "a pass stays inside its two frames; the ball plotter's sums at 28 MHz pay for the hooks"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/pang.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the whole recording twice, the second time without figures",
+   "result": "the game reads no figure pixel: all 128 KB equal at the end"
+  },
+  "decision": "the plotters draw onto the ROM, sprites at the game's own flip",
+  "next_experiment": "hardware: balls steady at the flip, the wipe at a stage's end takes the figures with it, two players at full speed"
+ },
+ "built_from": {
+  "sources": "b8a85cee25e0df28",
+  "outputs": {
+   "sprites": "0ac348b7db5c78e38bcac57700bfddf6",
+   "sprites_nooutline": "b77a44c3121d154a2b12629df911b223",
+   "sprites_yellow": "cb659461af55466a77122427b6b0b289",
+   "sprites_magenta": "c04f4a0dcb290f7aa8b124e9ee2a46ac"
+  }
+ },
+ "results": [
+  {
+   "application": "pang.show",
+   "check": "registers with R, all game memory, the sprite layer and every pixel of the shown screen at every flip, text and step of the wipe",
+   "scope": "the recording and six forced scenes",
+   "evidence": "games/pang.md#build-b1",
+   "status": "pass",
+   "build": "0ac348b7"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "0ac348b7db5c78e38bcac57700bfddf6",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: frame 661 (build frame 660): the notes call a gap of ball_2 body, the build leaves one of that size and place open (at (231, 39))",
+    "sprite-colours-fixed": "look item f: 3 figure(s) only crossed cells whose ink is their colour (first at frame 134 (88, 136)): one read from the cell would look the same",
+    "player-colour": "4 of 44 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 6 of 19 figure(s), never told from the scenery in the sprite's place and pose (first frame 361 (build frame 360) at (84, 137)); 3 figure(s) with a closed plain region, body or hole? Look (frame 661 (build frame 660): the figure at (236, 36), 2,2-8,9 in it: `- Figure mask: NAME frame all 2,2-8,9 hole|body: <evidence>` settles it)"
+   },
+   "look_open": {
+    "c": "frame 661 (build frame 660): the notes call a gap of ball_2 body, the build leaves one of that size and place open (at (231, 39))",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 75, (66, 14): look there)",
+    "f": "3 figure(s) only crossed cells whose ink is their colour (first at frame 134 (88, 136)): one read from the cell would look the same",
+    "h": "the gaps of 6 of 19 figure(s), never told from the scenery in the sprite's place and pose (first frame 361 (build frame 360) at (84, 137)); 3 figure(s) with a c"
+   },
+   "pace": 0.9986,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "0ac348b7db5c78e38bcac57700bfddf6",
+    "note": "not recorded",
+    "builds": {
+     "sprites_nooutline": "b77a44c3121d154a2b12629df911b223",
+     "sprites_yellow": "cb659461af55466a77122427b6b0b289",
+     "sprites_magenta": "c04f4a0dcb290f7aa8b124e9ee2a46ac"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

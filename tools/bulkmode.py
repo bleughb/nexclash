@@ -1144,14 +1144,17 @@ def outline_problems(layer, shot=None, own=None):
             else:                                                # inside, scenery ink the original shows says nothing: not outline
                 ink |= {p for p in part if d[p] > 1 and _on(p) and _bit(shot['before_scr'], *p)}
         s = figsplit.split(part, ink)
-        its = _game_ink(part, (shot.get('game_masks') or {}).get('pics', ())) if shot and ink is None else None
+        its = _game_ink(part, (shot.get('game_masks') or {}).get('pics', ()), getattr(layer, 'clip', None)) if shot else None
         if its:                                                    # the game's own line, by its own bytes: only what the build added is judged
             n, two = len(s.diagonal) + len(s.thick), figsplit.split(part, its[1])
             if two.kind == 'outline':
                 s = two
             else:                                                  # little of the edge is the build's: judge just what the picture does not hold
-                s.diagonal, s.thick = ({p for p in ps if p not in its[1]} for ps in (s.diagonal, s.thick))
+                beside = its[1] | figsplit._near(its[1], figsplit.N4)   # a pixel right beside the game's drawing is where an outline belongs
+                s.diagonal, s.thick = ({p for p in ps if p not in beside} for ps in (s.diagonal, s.thick))
                 s.diagonal, s.thick = (ps if len(ps) > 1 else set() for ps in (s.diagonal, s.thick))
+                rest = [part[p] for p in s.line or () if p not in its[1]]
+                s.colours = frozenset(c for c in s.colours or () if rest.count(c) >= figsplit.PART * sum(k == 1 for k in figsplit.depth(part).values()))
             found.game[its[0]] = max(found.game.get(its[0], 0), n - len(s.diagonal) - len(s.thick))
         is_ = own.get(figlog.art(part)) if own and s.kind in ('outline', 'unsure') else None
         if is_ == 'mask' and s.kind == 'outline' and s.depth == 1 and (s.diagonal or s.thick):
@@ -1294,6 +1297,7 @@ class CellLog:
 
     def __init__(self):
         self.rows, self.sprites = [], False                       # [(frame, attributes, cells near a sprite)]
+        self.wrote = None                                         # the before side's: ColourTap.wrote
 
     def add(self, frame, attrs, boxes=()):
         near = set()
@@ -1321,12 +1325,60 @@ def sprite_boxes(tap):
     return [(x, y) + tuple(16 << s for s in tap.scale(tap.attr[n])) for n, x, y, _, _ in tap.shown()]
 
 
+class ColourTap:
+    """Who gives each cell its colour on the before side: .wrote {cell: [(frame, PC, colour)]}, one entry for the same PC and colour in a row. Writes at
+    0x5800-0x5AFF; a 128K game's writes to a screen paged in at 0xC000 are not seen (then room_colour() says nothing). now: the frame, set by the caller."""
+
+    def __init__(self):
+        self.wrote, self.now = {}, 0
+
+    def attach(self, sim):
+        """-> the simulator to run (a new one for a plain list memory)."""
+        sim = _own_memory(sim)
+        mem, R, wrote, tap = sim.memory, sim.registers, self.wrote, self
+        base = type(mem).__setitem__
+
+        class Tapped(type(mem)):
+            def __setitem__(s, a, v):
+                if a.__class__ is int and 0x5800 <= a < 0x5B00:
+                    h, pc = wrote.setdefault(a - 0x5800, []), R[24]
+                    if not h or h[-1][1:] != (pc, v):
+                        h.append((tap.now, pc, v))
+                base(s, a, v)
+        mem.__class__ = Tapped
+        return sim
+
+
+ROOM_CELLS, ROOM_CODE, ROOM_FRAMES = 192, 64, 60      # who draws a room: code (within so many bytes) that gave so many cells a colour in so many frames before it stood there
+
+
+def room_colour(wrote, cell, since, frame):
+    """The room's own colour of a cell on the before side, by who wrote it: (colour, does the cell show it at `frame`), (None, False) where that cannot
+    be told. The room's drawer colours a quarter of the screen while the room is drawn (up to frame `since`); what other code puts over it
+    later is a figure's, however long the figure stands there."""
+    h = [w for w in (wrote or {}).get(cell, ()) if w[0] <= frame]
+    if not h:
+        return None, False
+    drawn = {}                                                    # {PC: the cells it wrote while the room was drawn}
+    for c, ws in wrote.items():
+        for f, pc, _ in ws:
+            if since - ROOM_FRAMES <= f <= since + 3:
+                drawn.setdefault(pc, set()).add(c)
+    room = lambda pc: len(set().union(*(cs for q, cs in drawn.items() if abs(q - pc) <= ROOM_CODE))) >= ROOM_CELLS      # noqa: E731
+    known = {pc: room(pc) for pc in {pc for _, pc, _ in h}}
+    if known[h[-1][1]]:
+        return h[-1][2], True
+    return next((v for _, pc, v in reversed(h) if known[pc]), None), False
+
+
 def left_cells(s, cells):
     """Of `cells` (no sprite there, build and original differ): (those whose colour the BUILD changed since a sprite came, those of them
     where the original still shows what the build had before: one is enough, those that cannot be told). The original's colour alone
     proves nothing: it may paint the cells its figures cross and leave them so (underground's red trail). From the build's own frames
-    (s['cells_log']): its colour just before the first sprite came near, in this stay in the room; none before one was there: the
-    build changed it when the original never did."""
+    (s['cells_log']): its colour just before the first sprite came near, in this stay in the room; none before one was there, and the original
+    never changed the cell either: a square of the build's where the original shows the room there, by who wrote it (room_colour()). Where a
+    figure of the original's stands there from the start and colours it (phantomas' bird), the build is clean with the room's colour, and
+    with any other it is not told."""
     log, base = s.get('cells_log'), s.get('before_log')
     left, sure, open_ = [], [], []
     rows = log.stay(s['after_frame'] if s.get('after_frame') is not None else s['frame']) if log else []
@@ -1341,7 +1393,11 @@ def left_cells(s, cells):
             if rows[0][1][c] != now:
                 (open_ if log.sprites else left).append(c)
         elif i == 0:
-            (left if theirs and all(t[c] == orig for t in theirs) else open_).append(c)
+            own, shows = room_colour(getattr(base, 'wrote', None), c, since, s['frame'])
+            if theirs and all(t[c] == orig for t in theirs) and shows:
+                left.append(c)
+            elif own is None or own != now:
+                open_.append(c)
         else:
             was = {rows[i - 1][1][c], rows[max(0, i - 4)][1][c]}   # and a little earlier: a colour that ran ahead of its sprite
             if now not in was:
@@ -1559,6 +1615,21 @@ def _figures_in(layer, part):
     return [q for m in mine for q in _parts(m) if len(q) >= 9] if len(mine) > 1 else []
 
 
+def _own_memory(sim):
+    """The simulator, or for a plain list memory a new one over a copy of a class of its own, whose access can be watched."""
+    mem = sim.memory
+    if type(mem) is not list:
+        return sim
+    from nexclash.divergence import tap_memory
+    new = type(sim)(tap_memory(mem), {})
+    new.registers[:] = list(sim.registers)
+    if sim.tracer is not None:
+        new.set_tracer(sim.tracer)
+    for k in set(vars(sim)) - set(vars(new)):                     # what its maker noted on it
+        setattr(new, k, getattr(sim, k))
+    return new
+
+
 class ReadTap:
     """Which of the watched addresses the game's own code reads as data: .got {address: PC of the first}. banks: {bank}, the addresses from 0xC000
     count only with that bank there. Installed on a simulator before it runs (a list memory: a copy of its own class, attach())."""
@@ -1568,14 +1639,8 @@ class ReadTap:
 
     def attach(self, sim, st=None):
         """-> the simulator to run (a new one for a plain list memory)."""
+        sim = _own_memory(sim)
         mem = sim.memory
-        if type(mem) is list:
-            from nexclash.divergence import tap_memory
-            new = type(sim)(tap_memory(mem), {})
-            new.registers[:] = list(sim.registers)
-            if sim.tracer is not None:
-                new.set_tracer(sim.tracer)
-            sim, mem = new, new.memory
         R, watch, got, base = sim.registers, self.watch, self.got, type(mem).__getitem__
         page = (lambda: st['p7ffd'] & 7) if st else lambda: getattr(mem, 'o7ffd', 0) & 7
 
@@ -1631,29 +1696,46 @@ def _game_mask(fig, x0, y0, pics):
     return best and best[1:]
 
 
-def _game_ink(part, pics):
-    """The pixels of a sprite figure that are the game's own ink: a named picture (game_masks()) that the game read, every ink pixel of which the
-    figure has in one colour, with no other pixel of that colour but on the figure's edge (an outline the build added). Tells the
-    game's line from the build's where the original's screen shows no such figure at that moment. -> (NAME, pixels) or None"""
+def _game_ink(part, pics, clip=None):
+    """The pixels of a sprite figure that are the game's own ink: a named picture (game_masks()) that the game read, or its mirror image, every ink pixel of
+    which the figure has in one colour, with no other pixel of that colour but on the figure's edge (an outline the build added). Tells the
+    game's line from the build's where the original's screen shows no such figure at that moment. clip: the window (x1, y1, x2, y2) the build shows its
+    sprites through; of a figure that stands at its edge only what lies inside is compared, CUT_LEAST of the picture's ink at least. -> (NAME, pixels) or None"""
     from nexclash import figsplit
     by, best, d = {}, None, None
     for p, c in part.items():
         by.setdefault(c, set()).add(p)
-    for name, _, _, ink, _, read in pics:
+    xs, ys = [x for x, _ in part], [y for _, y in part]
+    at = (min(xs) <= clip[0], min(ys) <= clip[1], max(xs) >= clip[2], max(ys) >= clip[3]) if clip else (False,) * 4
+    inside = lambda p: clip[0] <= p[0] <= clip[2] and clip[1] <= p[1] <= clip[3]        # noqa: E731
+    for name, _, _, straight, _, read in pics:
         if not read:
             continue
-        kx, ky = min(x for x, _ in ink), min(y for _, y in ink)
-        for has in by.values():
-            if len(has) < len(ink):
-                continue
-            fx, fy = min(x for x, _ in has), min(y for _, y in has)
-            for dx, dy in ((fx - kx + i, fy - ky + j) for i in (0, 1) for j in (0, 1)):          # an added outline: a pixel further out
-                own = {(x + dx, y + dy) for x, y in ink}
-                if own <= has and (best is None or len(own) > len(best[1])):
-                    d = d or figsplit.depth(part)
-                    if all(d[p] == 1 for p in has - own):
-                        best = name, own
+        for ink in (straight, {(-x, y) for x, y in straight}):
+            kx, ky, lx, ly = min(x for x, _ in ink), min(y for _, y in ink), max(x for x, _ in ink), max(y for _, y in ink)
+            for has in by.values():
+                if len(has) < len(ink) and not any(at):
+                    continue
+                fx, fy, gx, gy = min(x for x, _ in has), min(y for _, y in has), max(x for x, _ in has), max(y for _, y in has)
+                # by the left and the top side, an added outline a pixel further out. A side that is cut says nothing, and it may have cut the
+                # picture's outermost pixel above or below as well: every place that holds all the figure shows is tried
+                dxs = (fx - kx, fx - kx + 1) if not (at[0] or at[1] or at[3]) else (gx - lx - 1, gx - lx) if not (at[2] or at[1] or at[3]) else \
+                    range(min(gx - lx - 1, fx - kx), max(gx - lx, fx - kx + 1) + 1)
+                dys = (fy - ky, fy - ky + 1) if not any(at) else range(min(gy - ly - 1, fy - ky), max(gy - ly, fy - ky + 1) + 1)
+                for dx, dy in ((i, j) for i in dxs for j in dys):
+                    own = {(x + dx, y + dy) for x, y in ink}
+                    if any(at):
+                        whole, own = own, {p for p in own if inside(p)}
+                        if len(own) < max(INK_LEAST, CUT_LEAST * len(whole)):
+                            continue
+                    if own <= has and (best is None or len(own) > len(best[1])):
+                        d = d or figsplit.depth(part)
+                        if all(d[p] == 1 for p in has - own):
+                            best = name, own
     return best
+
+
+CUT_LEAST = 1 / 3            # of a picture's ink that must lie inside the clip window for a cut figure to be known by it
 
 
 def filled_holes(shot, others=(), lines=()):
@@ -2679,6 +2761,9 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
             sim, st, tap = pacerun.original_sim(snapshot, allow128=True)[0], None, SpriteTap(None, None)   # 128K: its paging
         if tap_ and want is None and not shift and horizon is None:
             sim = tap_.attach(sim, st)
+        dyes = ColourTap() if want is None and horizon is None else None
+        if dyes:
+            sim = dyes.attach(sim)
         shots, near = [], []                         # near: the best frame so far in the window after the pass count is met
         keys_now, seen = list(sched), [0, 0, play_from]  # this side's schedule (pacerun.run reads it each frame); passes, when
         #                                              they last rose, the frame the last start keys end
@@ -2686,9 +2771,12 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         last = [None]
         att = {}                                     # the before side: its attributes around each moment (blink_cells)
         log = CellLog()                              # item g: whose colour changed where a figure has been
+        log.wrote = dyes.wrote if dyes else None
         own = want is None and horizon is None
 
         def take(f, counts):
+            if dyes:
+                dyes.now = f
             if own and any(abs(f - m) <= BLINK for m in marks):
                 att[f] = bytes(bank128.shown_screen(sim, st)[6144:6912])
             if horizon is None and f >= play_from:
@@ -3781,6 +3869,39 @@ def selfcheck():
            top_look((), [('top', 16, 16, {(x, y) for x, y in ring_ if x < 9}, None, True)]), top_look((), [top_[0][:5] + (False,)]),
            top_look({(6, 6), (7, 6), (6, 7), (7, 7)}, top_)]                      # black inside that the picture has not: another picture
     want(got == [(1, False), (0, True), (0, False), (1, False), (1, True), (1, False), (1, False)], 'item c with the game\'s own ink: %r' % got)
+    # one part of a figure (batman_the_movie's chest): its drawing ends at the joints with the head and the legs, black to the picture's last row.
+    # The original shows another pose there, a few of its pixels inside the part: the game's own ink is asked all the same. A false colour in
+    # the added line is still found from a tenth of the edge up (PART: 6 pixels here); 4 are missed, as with any figure
+    chest_ = {(x, y) for x in range(1, 11) for y in (0, 17)} | {(x, y) for x in (3, 5, 8) for y in range(3, 16, 3)}
+    def chest_look(wrong=0, pics=(('chest', 16, 18, chest_, None, True),), colour=(255, 0, 0)):
+        lay_ = {(80 + x, 80 + y): (0, 0, 0) if (x, y) in chest_ else (182, 182, 182) if x in (0, 11) else (255, 255, 0) for x in range(12) for y in range(18)}
+        lay_.update({(80, 80 + y): colour for y in range(2, 2 + wrong)})
+        orig_ = bytearray(blank)
+        for x, y in chest_:
+            if y not in (0, 17):
+                setbit(orig_, 80 + x, 80 + y, 1)
+        s_ = {'frame': 9, 'before_scr': bytes(orig_), 'after_scr': blank, 'layer': lay_, 'comparable': True, 'game_masks': {'pics': list(pics), 'bad': [], 'unmet': []}}
+        return [(k_, n_) for k_, _, n_ in outline_problems(lay_, s_)]
+    got = [chest_look(0, ()), chest_look(), chest_look(4), chest_look(6), chest_look(4, colour=(0, 0, 0)), chest_look(6, colour=(0, 0, 0))]
+    want(got == [[('diagonal', 4), ('colours', 2)], [], [], [('colours', 2)], [], [('colours', 2)]], 'item c, a part of a figure with another pose behind it: %r' % got)
+    # the same picture drawn mirror-wise, and cut by the clip window at a side of the play area: what lies inside is compared. A false colour there
+    # still fails; so does a picture whose ink inside the window is another, or one of which less than a third shows
+    step_ = chest_ | {(1, y) for y in range(12, 17)}
+    def step_look(flip=False, clip=(0, 0, 255, 191), wrong=0, pic=step_):
+        at_ = lambda x: 80 + (11 - x if flip else x)                                      # noqa: E731
+        lay_ = Layer({(at_(x), 80 + y): (0, 0, 0) if (x, y) in step_ else (182, 182, 182) if x in (0, 11) else (255, 255, 0) for x in range(12) for y in range(18)})
+        lay_.clip = clip
+        for p in [p for p in lay_ if not (clip[0] <= p[0] <= clip[2] and clip[1] <= p[1] <= clip[3])]:
+            del lay_[p]
+        lay_.update({p: (255, 0, 0) for p in sorted(p for p in lay_ if lay_[p] == (182, 182, 182))[2:2 + wrong]})
+        found_ = outline_problems(lay_, {'frame': 9, 'before_scr': blank, 'after_scr': blank, 'layer': lay_, 'comparable': True, 'game_masks': {
+            'pics': [('step', 16, 18, set(pic), None, True)], 'bad': [], 'unmet': []}})
+        return ' '.join(k_ for k_, _, _ in found_), bool(found_.game)
+    for name_, clip_ in (('whole', (0, 0, 255, 191)), ('cut right', (0, 0, 87, 191)), ('cut left', (84, 0, 255, 191)), ('cut below', (0, 0, 255, 91)), ('cut above', (0, 86, 255, 191))):
+        for flip_ in (False, True):
+            got = [step_look(flip_, clip_), step_look(flip_, clip_, wrong=8), step_look(flip_, clip_, pic=chest_ | {(6, 8)})]
+            want(got[0] == ('', True) and 'colours' in got[1][0] and 'colours' in got[2][0] and not got[2][1], 'item c, a picture %s%s: %r' % (name_, ', mirrored' if flip_ else '', got))
+    want(not step_look(clip=(0, 0, 87, 87))[1] and not step_look(clip=(0, 0, 82, 191))[1], 'item c: a corner of a picture was taken for it')
     # ... whose bytes must be a mask of that picture, and read by the game's own code: as data, not as code, in its bank
     from skoolkit.simulator import Simulator as Sim_
     from skoolkit.pagingtracer import Memory as Mem_
@@ -4454,8 +4575,9 @@ def selfcheck():
     # whose square it is: the build's own frames tell (underground). The original's trail alone passes; one cell the build leaves fails, beside
     # a trail elsewhere too; with no frames, or a sprite there from the start in a cell both changed, it is not judged
     under_ = sorted(figure_cells(good) - figure_cells(far))
-    def squares_(build, orig, first=blank, frames_=True, orig_first=blank):
-        """build / orig: {cell: colour} each side shows at frame 200, the figure gone from `good` to `far`; first: the build before it came."""
+    def squares_(build, orig, first=blank, frames_=True, orig_first=blank, wrote=None):
+        """build / orig: {cell: colour} each side shows at frame 200, the figure gone from `good` to `far`; first: the build before it came; wrote:
+        the original's writes to its colours."""
         dye = lambda scr, d: bytes(scr[:6144]) + bytes(d.get(i, scr[6144 + i]) for i in range(768))
         a_, b_, box_ = dye(blank, build), dye(blank, orig), lambda l_: (min(l_)[0], min(p_[1] for p_ in l_), 16, 16)
         logs_ = CellLog(), CellLog()
@@ -4464,15 +4586,28 @@ def selfcheck():
                 logs_[0].add(f_, scr_[6144:6912], [box_(lay_)] if lay_ else ())
         for f_, scr_ in ((90, orig_first), (100, orig_first), (200, b_)):
             logs_[1].add(f_, scr_[6144:6912])
+        logs_[1].wrote = wrote
         more_ = dict(cells_log=logs_[0], before_log=logs_[1]) if frames_ else {}
         got_ = attribute_squares([dict(m1, before_scr=blank, after_scr=blank, **more_), {'frame': 200, 'layer': far, 'before_scr': b_, 'after_scr': a_, **more_}])
         return len(got_), len(got_.open), re.findall(r'in (\d+) cell', str(got_))
     trail_, one_ = {c_: 0x42 for c_ in under_[1:]}, {under_[0]: 0x42}
+    # a figure there from the start (phantomas' bird): the original's cells were coloured by the room's drawer (0x9000), or after it by the figure's
+    # (0xA000), before the first frame of the stay. The build keeps the room's colour: clean; it leaves a square where the original shows the room:
+    # a fault; neither shows the room's, or nobody saw who wrote: not judged
+    room_ = {c_: [(98, 0x9000, blank[6144 + c_])] for c_ in range(768)}
+    bird_ = {c_: h_ + [(99, 0xA000, 0x42)] * (c_ in under_) for c_, h_ in room_.items()}
+    dyed_ = lambda v_: bytes(blank[:6144]) + bytes(v_ if i in under_ else blank[6144 + i] for i in range(768))                           # noqa: E731
+    all_, third_ = {c_: 0x42 for c_ in under_}, {c_: 0x46 for c_ in under_}
+    got = [squares_({}, all_, first=None, orig_first=dyed_(0x42), wrote=bird_), squares_(all_, {}, first=None, wrote=room_), squares_(third_, all_, first=None, orig_first=dyed_(0x42), wrote=bird_),
+           squares_({}, all_, first=None, orig_first=dyed_(0x42)), squares_({}, all_, first=None, orig_first=dyed_(0x42), wrote={c_: h_[1:] for c_, h_ in bird_.items() if h_[1:]}),
+           squares_(all_, {}, first=None, wrote={c_: [(98, 0x9000 + c_ % 8, blank[6144 + c_])] for c_ in range(768)})]
+    n_ = str(len(under_))
+    want(got == [(0, 0, []), (1, 0, [n_]), (0, 1, []), (0, 1, []), (0, 1, []), (1, 0, [n_])], 'item g, a figure that stands there from the start: %r' % got)
     want([squares_({}, trail_), squares_(one_, trail_), squares_(one_, {}), squares_({}, trail_, frames_=False), squares_({}, trail_, first=None),
-          squares_(one_ | trail_, {}, first=None, orig_first=blank)] == [(0, 0, []), (1, 0, ['1']), (1, 0, ['1']), (0, 1, []), (0, 1, []), (1, 0, [str(len(under_))])],
+          squares_(one_ | trail_, {}, first=None, orig_first=blank, wrote=room_)] == [(0, 0, []), (1, 0, ['1']), (1, 0, ['1']), (0, 1, []), (0, 1, []), (1, 0, [str(len(under_))])],
          'item g, whose square it is: the original\'s trail %r, one of the build beside it %r, one alone %r, no frames %r, there from the start %r, only the build changed %r'
          % (squares_({}, trail_), squares_(one_, trail_), squares_(one_, {}), squares_({}, trail_, frames_=False), squares_({}, trail_, first=None),
-            squares_(one_ | trail_, {}, first=None)))
+            squares_(one_ | trail_, {}, first=None, wrote=room_)))
     bare_ = {'frame': 200, 'layer': far, 'before_scr': bytes(blank[:6144]) + bytes(trail_.get(i, blank[6144 + i]) for i in range(768)), 'after_scr': blank}
     bare_ = judge_items([dict(m, before_pic=looksbs.ula_picture(m['before_scr']), after_pic=looksbs.draw_layer(looksbs.ula_picture(blank), m['layer']), comparable=True)
                          for m in (dict(m1, before_scr=blank, after_scr=blank), bare_)], 1.0, a)[0]
