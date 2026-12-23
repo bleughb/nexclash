@@ -2,7 +2,7 @@
 Techniques: `patch.pace-limiter`, `patch.display-atomic-switch`, `patch.restore-speed`, `patch.preserve-r`
 
 ## Next session
-Stage: B2. B1 is built (one drawn picture at a time, see the Patch plan). Start with: `python tools/runner.py -d FOLDER next`.
+Stage: B2 passed 2026-12-24, beta 1. Next: a board test; B3 (whole recording, stamp) is optional.
 
 ## Snapshot and start (0b)
 128K; PC 40955 (0x9FFB); IM 2, DI, I = 0x80; up to 24 bytes below the interrupted SP; border 0. Plain: hobgoblin.nex: tail at 0x5B00 (printer buffer never used by the game); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
@@ -97,6 +97,8 @@ Moving figures: yes (preview.png and the player frames: a cyan player, green and
 - Pace keys: M
 - Pace pass: 0x9411
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 435, (131, 151): look there); h not judged: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Results
 - Whole recording (by hand and as B1's window; not B3's stamp): 25,978 frames, 10,846 pictures, 24,689 figures: registers with R, all memory but the build's own bytes, 4,094,351 sprite pixels against the pictures the records ask for, and every pixel of the window against the original's: nothing differs. One fade with figures is in it; 24 more in the unit cases.
@@ -133,6 +135,7 @@ Moving figures: yes (preview.png and the player frames: a cyan player, green and
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-23 stage A1 (design: figures kept out of the tile list by a patch, sprites from the nine records at the copy).
 - 2026-12-23 stage B1 (hooks at the copy, the fade-out and GAME OVER; figures read from the nine records).
+- 2026-12-24 stage B2 passed (first counted check), beta.
 
 ## Look
 - Look moment 1: build cfe1a630: same place, the bridge right of the big tree; the hero stands on it 4 pixels further left, dark white with a thin black edge; fence, mountains and water show right up to him, where the original has a black box round him.
