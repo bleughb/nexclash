@@ -48,7 +48,7 @@ V_MIR     EQU STV + 22                          ; 1 = mirror path
 V_STV     EQU STV + 24                          ; 1 = W_ST says what is on show (from a wipe's start to the next flip)
 V_SPD     EQU STV + 25                          ; the caller's speed while a step's colours are copied at 28 MHz
 WORK      EQU 52                                ; not-address: the hooks' own 8K page (bank 26, zeros in the build), in slot 5
-WIN5      EQU 0xA000                            ; not-address: slot 5
+WIN5      EQU 0xA000                            ; not-address: where slot 5 stands, the hooks' page in it
 W_LIST    EQU WIN5                              ; 8 bytes a sprite, number 0-127: pattern page, offset (2), x (2), y (2), attribute 2
 W_ST      EQU WIN5 + 0x400                      ; a byte a sprite: 0 not on show, 1 in the middle rows, 2 in the outer rows; + 0x80 made, not shown yet
 W_ROWS    EQU WIN5 + 0x480                      ; the source row + 32 of each pair of the play area's 128 rows at this stretch
