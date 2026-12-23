@@ -30,7 +30,7 @@
    "addr": "0xA36C",
    "bytes": "087bd6045f4fcd88a7eb0887c6236f268c794e2c46e606c637",
    "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffff",
-   "note": "type 2 branch: x - 4, pre-shift table 0x8C37 + (x AND 6) (ADD A,55), the same 3 x 16 stream"
+   "note": "type 2 branch: x - 4, pre-shift table 0x8C37 + (x AND 6) (ADD A,55), its own loop at 0xA391: 4 bytes x 16 lines (128 bytes a pre-shift)"
   },
   {
    "name": "local.plot.types",
@@ -94,7 +94,7 @@
    "name": "local.bplot.late_end",
    "kind": "value",
    "value": "0x9228",
-   "note": "records below this (0x9200, 0x9214) are drawn by 0xA06C after the frame's view copy, and after the commit, so the next commit shows them with the next frame's copy; records 0x9228-0x9264 are drawn by 0xADAD just before the copy"
+   "note": "records below this (0x9200, 0x9214) are drawn by 0xA06C after the frame's view copy, so they show with the next frame's copy; records 0x9228-0x9264 are drawn by 0xADAD just before the copy"
   },
   {
    "name": "local.shot.call",
@@ -182,11 +182,39 @@
    "note": "CALL 0x9ABA / CALL 0x9FB4: the frame's view copy, called as the display starts (0xADCD waits for the floating bus). Not patched: the verify counts the time from here to the commit"
   },
   {
+   "name": "local.view.shown",
+   "addr": "0x9333",
+   "bytes": "cdb49fcdd8ad",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x9FB4 (the enemy bullets) / CALL 0xADD8 (the ship): the frame's first call after its view copy. Patched: CALL e_view (the recorded enemies become sprites, then 0x9FB4)"
+  },
+  {
+   "name": "local.orplot.list",
+   "addr": "0x9FB4",
+   "bytes": "21248e06037eb7c4c59f",
+   "mask": "ffffffffffffffffffff",
+   "note": "the enemy bullets' loop (three records at 0x8E24, CALL NZ 0x9FC5), called by e_view in place of the original CALL"
+  },
+  {
+   "name": "local.ready.print",
+   "addr": "0xAA50",
+   "bytes": "cdc1a50202",
+   "mask": "ffffffffff",
+   "note": "CALL 0xA5C1 with the WINGER READY text behind it: printed again every game frame while 0xFFAB runs. Not patched: the verify counts its time against the beam"
+  },
+  {
+   "name": "local.ready.text_end",
+   "addr": "0xAA66",
+   "bytes": "c9",
+   "mask": "ff",
+   "note": "RET after the text (see local.ready.print)"
+  },
+  {
    "name": "local.frame.commit",
    "addr": "0x9342",
    "bytes": "cd9e9acda3a2cd",
    "mask": "ffffffffffffff",
-   "note": "the frame's first call after its last figure on the shown screen (0x933F, the shots): CALL 0x9A9E (the scroll phase) / CALL 0xA2A3. Patched: CALL e_commit (shows the frame's figures as sprites in one burst, then 0x9A9E)"
+   "note": "the frame's first call after its last figure on the shown screen (0x933F, the shots): CALL 0x9A9E (the scroll phase) / CALL 0xA2A3. Patched: CALL e_commit (hides the sprites the last frame used beyond this one's, then 0x9A9E)"
   },
   {
    "name": "local.scroll.entry",

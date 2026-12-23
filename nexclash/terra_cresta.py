@@ -6,10 +6,11 @@ Each game frame the view (a ring buffer) is copied to the shown screen; the enem
 ones drawn after the copy show at the next copy), the player's ship, the enemy bullets and the player's shots straight
 onto the shown screen, interrupts off. The game's memory and screen stay the original's. The build records each figure
 where the game draws it (e_plot: the masked plotter 0xA2FE, the ship; e_orp: the OR plotter, the bullets; e_bplot: the
-ring-buffer plotter 0xA07C, the enemies; e_shot: the shot plotter's CALL 0xA788) and, right after the frame's last
-figure (0x9342), shows every recorded figure as 4-bit 16 x 16 sprites in one burst, before the beam comes to the view.
-Every image is built before the first life (prebuild): a build while playing made the frame's later drawing, the WINGER
-READY text, late for the beam.
+ring-buffer plotter 0xA07C, the enemies; e_shot: the shot plotter's CALL 0xA788) and shows it as 4-bit 16 x 16 sprites:
+the ship, bullets and shots at their own plots, the enemies right after the view copy (e_view), all before the beam can
+be back at them when the original's are; e_commit (after the last figure, 0x9342) hides the sprites left over from the
+last frame. Every image is built before the first life (prebuild): a build while playing made the frame's later drawing,
+the WINGER READY text, late for the beam.
 One fixed colour set a figure kind (FIGPAL, the sprite palette offset = the kind), never read from the screen: pixel 1
 the graphic's lines, 2 the body (inside the game's own mask; its holes stay see-through), 3 a 1-pixel outline (up, down,
 left, right only). No item colours a screen cell. Scenery, HUD and side bar stay on the ULA. The game never writes 0x7FFD
@@ -33,6 +34,7 @@ CMP = [i for i in hooklib.CMP_R if i != 15]
 PLOT, BODY = S('plotter.entry'), S('local.plot.body')
 ORP = S('local.orplot.after_call')
 COMMIT, SCROLL, COPY = S('local.frame.commit'), S('local.scroll.entry'), S('local.view.copy')
+SHOWN, ORLIST, TEXT_END = S('local.view.shown'), S('local.orplot.list'), S('local.ready.text_end')
 TYPES, SHIFTS, NARROW = S('local.plot.types'), S('local.plot.shifts'), S('local.plot.type2_shifts')
 OR_STREAM = S('local.orplot.stream')
 SHIP_GFX, SHIP_HIT_GFX = S('local.ship.gfx'), S('local.ship.hit_gfx')     # ship type 0's graphic: flying, hit
@@ -44,21 +46,21 @@ TAIL = S('start.tail')
 ROM_ORG = 0x2800                        # not-address: the alt ROM image's hook origin (asm ROM_ORG)
 ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K pages, their 16K bank
 STATE = 21                              # not-address: z80tonex.STUB_PAGE_HI, the hooks' state page (asm STATE)
-V_N, V_OLD, V_BAD = 4, 5, 7             # not-address: state page offsets (asm V_N, V_OLD, V_BAD)
-V_SEQ, V_NC, V_ALL, V_RR, REC, CAR = 8, 0x15, 0x16, 0x19, 0x20, 0xA0               # not-address: state page offsets (as in the asm)
+V_N, V_OLD, V_NEW, V_BAD = 4, 5, 6, 7   # not-address: state page offsets (as in the asm)
+V_SEQ, V_NC, V_HOLD, V_RR, REC, CAR = 8, 0x15, 0x17, 0x19, 0x20, 0xA0               # not-address: state page offsets (as in the asm)
 META, GRPOF, OWNER, USED, TABLES_END = 0x500, 0x900, 0xA00, 0xA20, 0xA40   # not-address: the image tables there (as in the asm)
 CPAGE, SLOT2 = 40, 10                   # not-address: the built images' first Next page, the game's page at 0x4000 (asm)
 OR_YMAX, OR_XMIN = 184, 104             # not-address: the OR plotter's clip (asm OR_YMAX, OR_XMIN)
 BANK_N = hwaddr.BANK_SIZE
 NIMG, IMG_HIT = 172, 28                 # not-address: images, the hit ship's first image number (asm NIMG, IMG_HIT)
-# The most T (3.5 MHz) the hooks may add to a game frame after its view copy (a full wave adds 5,480). What the game draws
-# last, the WINGER READY text, is drawn 9,700 T or more before the beam reaches it in all but its sound frames.
-LATE_T = 6500                           # not-address: T-states
-# The figures must be shown before the beam is back at the view: T from the frame's view copy (called as the display starts)
-# to the commit in the original's own time: 68,200 at most at 0x9342; the frame's last call, 0x935A, came 87,000 T after it.
-SHOW_T = 70908                          # not-address: a 128K TV frame
+# The beam (verify, "late for the beam"): T from the frame's view copy, called as the display starts. SHOW_T later the beam is
+# back at the view's top line, LINE_T a line. The enemies (in the view the copy shows) and the ready text may never be late.
+# With every winger docked the game draws its last shots as the beam comes: LATE_SHARE is the part of the figures that may
+# come one TV frame later than the original's, LATE_T the most T (3.5 MHz) the hooks may add to one frame after its copy.
+SHOW_T, LINE_T, TEXT_Y = 70908, 228, 112     # not-address: a 128K TV frame, a line, the ready text's first line
+LATE_SHARE, LATE_T = 0.05, 15000             # not-address: a share, T-states
 MAX_CLEARANCE = 64                      # not-address: stack bytes below SP a hook may leave different
-KINDS = {PLOT: 'p', ORP: 'o', BPLOT: 'b', SHOT: 's', COMMIT: 'c', LIFE: 'l', READY: 'y', OVER: 'g'}
+KINDS = {PLOT: 'p', ORP: 'o', BPLOT: 'b', SHOT: 's', SHOWN: 'v', COMMIT: 'c', LIFE: 'l', READY: 'y', OVER: 'g'}
 SITES_HOOK = dict.fromkeys(KINDS, 3)   # not-address: bytes of game code each hook's JP covers
 INTERIORS = {a + k: a for a, n in SITES_HOOK.items() for k in range(1, n)}
 PCS = set(SITES_HOOK) | set(INTERIORS)
@@ -210,7 +212,7 @@ class Patch:
         s = self.syms
         j = lambda op, t: bytes([op]) + t.to_bytes(2, 'little')
         want = [(PLOT, j(0xC3, s['e_plot'])), (ORP, j(0xC3, s['e_orp'])), (BPLOT, j(0xC3, s['e_bplot'])),
-                (SHOT, j(0xC3, s['e_shot'])), (COMMIT, j(0xCD, s['e_commit'])),
+                (SHOT, j(0xC3, s['e_shot'])), (SHOWN, j(0xCD, s['e_view'])), (COMMIT, j(0xCD, s['e_commit'])),
                 (LIFE, j(0xCD, s['e_life'])), (READY, j(0xC3, s['e_ready'])), (OVER, j(0xC3, s['e_over']))]
         return [(a, bytes(ram[a - BANK_N:a - BANK_N + len(n)]), n) for a, n in want]
 
@@ -337,10 +339,12 @@ def _run(sim, stop, limit=4000000):   # not-address: instruction budget
 
 
 def return_point(kind, mem, R):
-    """(PC, SP) where the original meets the patched build again: the plotter's caller, or the commit's CALLed routine."""
+    """(PC, SP) where the original meets the patched build again: the plotter's caller, or a CALL site's routine."""
     sp0 = R[12]
     if kind == 'c':
         return SCROLL, (sp0 - 2) & 0xFFFF
+    if kind == 'v':
+        return ORLIST, (sp0 - 2) & 0xFFFF
     if kind == 's':
         return SHOT + 3, sp0
     if kind == 'l':
@@ -356,7 +360,7 @@ def return_point(kind, mem, R):
 
 def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0):
     """Run the original and the patched game from one state to the return point. kind 'p' masked plot, 'o' OR plot,
-    'b' ring-buffer plot, 's' shot, 'c' commit, 'l' new life, 'y' its ready screen, 'g' game over. -> (failures, original memory after, patched memory after, NextModel)."""
+    'b' ring-buffer plot, 's' shot, 'v' the view copied, 'c' the last figure drawn, 'l' new life, 'y' its ready screen, 'g' game over. -> (failures, original memory after, patched memory after, NextModel)."""
     from .simpool import machine
     f = []
     sp0 = R[12]
@@ -450,7 +454,7 @@ def plot_record(kind, mem, R):
             x, sh = (x - 4) & 0xFF, NARROW
         off = w(_inpage(TYPES, 2 * t))
         base = w(_inpage(sh, x & 6))
-        return 0, x, y, (base + off) & 0xFFFF
+        return 0, x, y, (base + off) & 0xFFFF | (WIDE if t == 2 else 0)
     if kind == 'b':
         t = mem[hl]
         if t & 0x80:
@@ -469,11 +473,27 @@ def plot_record(kind, mem, R):
     return 1, x, y, OR_STREAM + 8 * (x & 6)
 
 
+def drawn_wrong(mem, oa, rec):
+    """Screen bytes the original's masked plotter left other than figure_rows says (None: a line off the screen): the
+    figure's shape is checked against the game's own drawing, not only against the hook's reading of the same tables."""
+    kind, x, y, s = rec
+    if y + 16 > 192:
+        return None
+    n = 0
+    for j, row in enumerate(figure_rows(mem, kind, s)):
+        ln = y + j
+        a = hwaddr.SCREEN | (ln & 0xC0) << 5 | (ln & 7) << 8 | (ln & 0x38) << 2 | x >> 3
+        want = {a + k: mem[a + k] & m | g for k, (m, g) in enumerate(row)}
+        n += sum(1 for k in range(-1, 5) if oa[a + k] != want.get(a + k, mem[a + k]))
+    return n
+
+
 def is_late(kind, hl):
-    """An enemy record the game draws after the view copy (records 0x9200, 0x9214): it shows at the next commit."""
+    """An enemy record the game draws after the view copy (records 0x9200, 0x9214): it shows with the next copy."""
     return kind == 'b' and (hl & 0xFF) < (LATE_END & 0xFF)
 
 
+WIDE = 0x10000             # not-address: in a record's stream: ship type 2, the docked wings, 4 bytes wide (0xA36C)
 VIEW = (14, 29, 22)        # not-address: the view's first and last character column, last row (the sprite clip window)
 
 
@@ -483,7 +503,11 @@ def _in_view(px, py):
 
 
 def figure_rows(mem, kind, s):
-    """The figure's 16 rows of 3 (mask, graphic) byte pairs, as hook build leaves them in FIG."""
+    """The figure's 16 rows of 3 (the wide ship type: 4) (mask, graphic) byte pairs, as hook build leaves them in FIG."""
+    if s & WIDE:
+        s &= 0xFFFF
+        return [[(mem[(s + 2 * p) & 0xFFFF], mem[(s + 2 * p + 1) & 0xFFFF])
+                 for p in ((j >> 1) * 8 + (7 - k if j & 1 else k) for k in range(4))] for j in range(16)]
     rows = [[(255, 0)] * 3 for _ in range(16)]
     if kind in (0, 2):
         for j in range(16):
@@ -524,7 +548,7 @@ def figure_planes(rows, hdil=HDIL, diag=False, outline=True):
         sv = gv = 0
         for mk, g in row:
             sv, gv = sv << 8 | ((g | ~mk) & 255), gv << 8 | g
-        S[j + 1], G[j + 1] = sv << 16, gv << 16
+        S[j + 1], G[j + 1] = sv << 40 - 8 * len(row), gv << 40 - 8 * len(row)
     H = list(S)
     for _ in range(hdil):
         H = [(h | h << 1 | h >> 1) & W48 for h in H]
@@ -615,7 +639,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     hits = collections.Counter()
     st = {'frame': 0}
     copied = []                             # (TV frame, T) of the last view copy
-    car = []
+    making = [False]                       # between a life's setup and its ready screen
+    car, shown_e = [], []                  # enemies drawn after the last copy; those shown with this one
     kind_cols = collections.defaultdict(set)
 
     def fail(k, info=()):
@@ -627,40 +652,63 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         hits[pc] += 1
         if pc in INTERIORS:
             return
+        rel = (st['frame'] - copied[0]) * SHOW_T + sim.registers[25] - copied[1] if copied else 0
         if pc == COPY:
             copied[:] = [st['frame'], sim.registers[25]]
+            late.append(late[0])
+            if late[0] > LATE_T:
+                fail('late for the beam: the hooks add too much to one frame after its view copy', (int(late[0]),))
+            late[0] = 0
+            return
+        if pc == TEXT_END:
+            c['ready texts'] += 1
+            if rel <= SHOW_T + LINE_T * TEXT_Y < rel + late[0]:
+                fail('late for the beam: the ready text', (rel, int(late[0])))
             return
         R = list(sim.registers)
         mem = flat64(sim.memory)
         kind = KINDS[pc]
-        if kind == 'c' and copied:
-            t = (st['frame'] - copied[0]) * SHOW_T + R[25] - copied[1]
-            c['T from the view copy to the commit, worst'] = max(c['T from the view copy to the commit, worst'], t)
-            if t > SHOW_T:
-                fail('c: the figures are shown after the beam came to the view', (t,))
         if collect and c['collected ' + kind] < collect:
             c['collected ' + kind] += 1
-            states.append((kind, R, bytes(mem), ns.copy(), list(car) + list(recs)))
-        elif collect and kind == 'c' and not c['collected other images'] and _images(ns) and any(
-                k == 'c' and _images(n) and _images(n) - _images(ns) and _images(ns) - _images(n) for k, _r, _m, n, _x in states):
+            states.append((kind, R, bytes(mem), ns.copy(), list(car if kind == 'v' else shown_e) + list(recs)))
+        elif collect and kind == 'v' and _images(ns) and c['collected other images'] < 2 and (
+                not c['collected other images'] or any(k == 'v' and _images(n) - _images(ns) and _images(ns) - _images(n)
+                                                       for k, _r, _m, n, _x in states)):
             c['collected other images'] += 1        # for the eviction case: another set of figures
-            states.append((kind, R, bytes(mem), ns.copy(), list(car) + list(recs)))
+            states.append((kind, R, bytes(mem), ns.copy(), list(car if kind == 'v' else shown_e) + list(recs)))
+        r = None
         if kind in 'pobs':
             r = plot_record(kind, mem, R)
             if r:
                 (car if is_late(kind, R[6] << 8 | R[7]) else recs).append(r)
                 c['plots'] += 1
                 c['plots %s' % FIGNAMES[r[0]]] += 1
-        t_b = ns.pace[kind] - ns.pace[kind + 'o']
+        t_b, t_o = ns.pace[kind] - ns.pace[kind + 'o'], ns.pace[kind + 'o']
         fl, oa, pa, nm = hook_event(patch, kind, mem, R, ns, alt, Sim)
+        if kind == 'p' and r and oa is not None:
+            wrong = drawn_wrong(mem, oa, r)
+            c['ship plots checked against the screen'] += wrong is not None
+            if wrong:
+                fl.append(("the figure read from the tables is not what the game drew", wrong))
         fr['T'] += ns.pace[kind] - ns.pace[kind + 'o'] - t_b
-        if kind in 'posc' or is_late(kind, R[6] << 8 | R[7]):       # after the view copy (the frame's beam wait is before it)
+        if kind in 'posvc' or is_late(kind, R[6] << 8 | R[7]):      # after the view copy
+            t_o = ns.pace[kind + 'o'] - t_o
             late[0] += ns.pace[kind] - ns.pace[kind + 'o'] - t_b
-        if kind == 'c':
-            late.append(late[0])
-            if late[0] > LATE_T:
-                fl.append(('the hooks make what the game draws later in the frame (its text) late for the beam', int(late[0])))
-            late[0] = 0
+            if copied and (r and kind in 'pos' or kind == 'v' and car + recs):
+                beam = SHOW_T + LINE_T * (max(0, r[2]) if r else 0)
+                c['shown before the beam'] += 1
+                if (rel + t_o if r else 0) <= beam < rel + t_o + late[0]:
+                    c['later than the beam: %s' % FIGNAMES[r[0] if r else 2]] += 1
+                    if kind == 'v':
+                        fl.append(('late for the beam: the enemies', rel, int(late[0])))
+        if kind == 'v':
+            shown_e[:] = car + recs
+            del car[:], recs[:]
+        if kind in 'lyg':
+            del copied[:]
+            making[:] = [kind != 'y']
+        if making[0] and any(a[3] & 0x80 for a in ns.attrs):
+            fl.append('a figure on show before its screen is made')
         fr[kind] += 1
         if oa is not None:
             A = hwaddr.ATTR
@@ -671,7 +719,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 fl.append(('an attribute square on or behind an item', sq))
         if kind in 'cylg':
             c['commits' if kind == 'c' else 'shows outside the play loop'] += 1
-            shown = car + recs if kind == 'c' else list(recs) if kind == 'y' else []
+            shown = shown_e + recs if kind == 'c' else list(recs) if kind == 'y' else []
             if not fl:
                 want, got = figure_pixels(oa, shown, patch.pal, patch.outline), sprite_pixels(ns, patch.pal)
                 bad, n = _pix_diff(want, got)
@@ -693,8 +741,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                     if k in got:
                         kind_cols[kd].add(got[k])     # the colours the shown sprites give each kind, every moment
             fr['bytes'] += 128 * sum(1 for a in ns.attrs if a[3] & 0x80)
-            del recs[:]
-            del car[:]
+            del recs[:], shown_e[:], car[:]
         for k in fl:
             fail('%s: %s' % (kind, k[0] if isinstance(k, tuple) else k), k[1:] if isinstance(k, tuple) else ())
 
@@ -704,23 +751,26 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
     def frame_end(sim):
         st['frame'] += 1
-        for k in ('T', 'p', 'o', 'b', 's', 'c', 'bytes'):
+        for k in ('T', 'p', 'o', 'b', 's', 'v', 'c', 'bytes'):
             pace[k].append(fr[k])
         fr.clear()
-    fc, err = RZ.trace(rzx_path, PCS | {COPY}, on_pc, stop=stop, on_frame_end=frame_end)
+    fc, err = RZ.trace(rzx_path, PCS | {COPY, TEXT_END}, on_pc, stop=stop, on_frame_end=frame_end)
     if err:
         c['replay stopped: %s!' % err] += 1
     for a, b in INTERIORS.items():
         if hits[a] > hits[b] + 1:
             c['jump into a patched instruction (%X)!' % a] += 1
     c['frames'] = fc
+    n = sum(v for k, v in c.items() if k.startswith('later than the beam: '))
+    if n > LATE_SHARE * c['shown before the beam']:
+        c['late for the beam: %d of %d figures!' % (n, c['shown before the beam'])] += 1
     c['visible colour cells checked'] = sum(vis_cells.values())
     c['hooks never run'] = sum(1 for a in SITES_HOOK if not hits[a] and a != OVER)   # the game's end: a unit case
     for k, cols in kind_cols.items():
         c['colours of %s' % FIGNAMES[k]] = ' '.join('%02X' % v for v in sorted(cols))
         if not cols <= set(patch.pal[16 * k + 1:16 * k + 4]):
             c["a figure kind's colour changes between moments (%s)!" % FIGNAMES[k]] += 1
-    for k in 'pobsc':
+    for k in 'pobsvc':
         if ns.pace[k + '#']:
             c['hook T/call %s' % k] = int(ns.pace[k] / ns.pace[k + '#'])
             c['extra T/call %s' % k] = int((ns.pace[k] - ns.pace[k + 'o']) / ns.pace[k + '#'])
@@ -741,7 +791,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 # ---- unit cases and broken builds ------------------------------------------------------------------------------------------
 
 def _images(ns):
-    """The image numbers of the records the next commit shows."""
+    """The image numbers of the enemy records the next view copy shows."""
     st = ns.state
     return {st[a + 6 * i + 5] for a, n in ((REC, st[V_N]), (CAR, st[V_NC])) for i in range(n)}
 
@@ -749,7 +799,7 @@ def _images(ns):
 def evict_case(patch, states, alt, Sim):
     """Made up: figures A shown, then figures B with A's groups the oldest (B's images take one of A's groups), then A
     again: the sprites are A's each time. -> failures, or None when the replay gave no two states with other images."""
-    cs = [s for s in states if s[0] == 'c' and _images(s[3])]
+    cs = [s for s in states if s[0] == 'v' and _images(s[3])]
     ab = next(((a, b) for a in cs for b in cs if _images(a[3]) - _images(b[3]) and _images(b[3]) - _images(a[3])), None)
     if ab is None:
         return None
@@ -770,12 +820,25 @@ def evict_case(patch, states, alt, Sim):
                 if g:
                     ns.state[GRPOF + i], ns.state[OWNER + g - 1] = 0, 0xFF
             ns.state[V_RR] = ns.state[GRPOF + gone] - 1
-        fl, oa, _pa, _nm = hook_event(patch, 'c', bytearray(mem), R, ns, alt, Sim)
+        ns.state[V_NEW] = 0
+        fl, oa, _pa, _nm = hook_event(patch, 'v', bytearray(mem), R, ns, alt, Sim)
+        Rc = list(R)
+        Rc[24] = COMMIT
+        fl = fl + hook_event(patch, 'c', bytearray(mem), Rc, ns, alt, Sim)[0]
         bad += ['eviction step %d: %s' % (step, k[0] if isinstance(k, tuple) else k) for k in fl]
         if not fl and _pix_diff(figure_pixels(oa, recs, patch.pal, patch.outline), sprite_pixels(ns, patch.pal))[0]:
             bad.append('eviction step %d: sprite pixels differ from the figures' % step)
         prev = ns
     return bad
+
+
+def _forget_ships(ns):
+    """The ship's images, all types, as if never built."""
+    for i in range(IMG_HIT + 4):
+        ns.state[META + 4 * i] = 0
+        g = ns.state[GRPOF + i]
+        if g:
+            ns.state[GRPOF + i], ns.state[OWNER + g - 1] = 0, 0xFF
 
 
 def hit_ship_case(patch, states, alt, Sim):
@@ -789,12 +852,9 @@ def hit_ship_case(patch, states, alt, Sim):
     bad = []
     for order in ((SHIP_GFX, SHIP_HIT_GFX, SHIP_GFX), (SHIP_HIT_GFX, SHIP_GFX)):
         ns = ns0.copy()
-        ns.state[V_N] = ns.state[V_NC] = 0
-        for i in range(IMG_HIT + 4):                # the ship's images of both graphics as if never built
-            ns.state[META + 4 * i] = 0
-            g = ns.state[GRPOF + i]
-            if g:
-                ns.state[GRPOF + i], ns.state[OWNER + g - 1] = 0, 0xFF
+        ns.state[V_N] = ns.state[V_NC] = ns.state[V_NEW] = ns.state[V_HOLD] = 0
+        ns.state[V_OLD] = 64                        # not-address: hide every sprite on show but the ship's
+        _forget_ships(ns)
         for gfx in order:
             m = bytearray(mem)
             m[TYPES], m[TYPES + 1] = gfx & 0xFF, gfx >> 8
@@ -806,6 +866,37 @@ def hit_ship_case(patch, states, alt, Sim):
             if not fl and _pix_diff(figure_pixels(m, [rec], patch.pal, patch.outline), sprite_pixels(ns, patch.pal))[0]:
                 bad.append("the ship's sprite is not the graphic of the moment (flying or hit)")
     return bad
+
+
+def ship_types_case(patch, states, alt, Sim):
+    """Made up: the ship's record as each of its graphic types (0-4: the ship and what docks to it) at the four pre-shifts:
+    the shape against the game's own drawing on the screen, the sprites against the shape. A quick run meets type 0 only.
+    -> (cases, failures)."""
+    st = next((s for s in states if s[0] == 'p' and s[2][s[1][6] << 8 | s[1][7]] == 0), None)
+    if st is None:
+        return 0, ['no ship for the ship type cases']
+    _k, R, mem, ns0, _r = st
+    bad, n, hl = [], 0, R[6] << 8 | R[7]
+    ns = ns0.copy()
+    ns.state[V_N] = ns.state[V_NC] = ns.state[V_NEW] = ns.state[V_HOLD] = 0
+    ns.state[V_OLD] = 64                            # not-address: hide every sprite on show but the case's
+    _forget_ships(ns)
+    for t in range(5):
+        for dx in (0, 2, 4, 6):
+            m = bytearray(mem)
+            m[hl], m[_inpage(hl, 1)] = t, (mem[_inpage(hl, 1)] & 0xF8) + dx
+            rec = plot_record('p', m, R)
+            Rc = list(R)
+            Rc[24] = COMMIT
+            fl, oa, _p, _n = hook_event(patch, 'p', m, R, ns, alt, Sim)
+            fl = fl + hook_event(patch, 'c', m, Rc, ns, alt, Sim)[0]
+            n += 1
+            bad += ['ship type %d: %s' % (t, k[0] if isinstance(k, tuple) else k) for k in fl]
+            if oa is not None and drawn_wrong(m, oa, rec) != 0:
+                bad.append('ship type %d: the figure read from the tables is not what the game drew' % t)
+            if not fl and _pix_diff(figure_pixels(m, [rec], patch.pal, patch.outline), sprite_pixels(ns, patch.pal))[0]:
+                bad.append('ship type %d: sprite pixels differ from the figure' % t)
+    return n, bad
 
 
 def unit_tests(patch, states, neg=None):
@@ -842,6 +933,9 @@ def unit_tests(patch, states, neg=None):
     c['hit ship cases'] = int(hs is not None)
     for k in ['no flying ship for the hit ship case'] if hs is None else hs:
         c[k + '!'] += 1
+    c['ship type cases'], ty = ship_types_case(patch, states, alt, Sim)
+    for k in ty:
+        c[k + '!'] += 1
     ev = evict_case(patch, states, alt, Sim)
     c['eviction cases'] = int(ev is not None)
     for k in ['no two states with other images for the eviction case'] if ev is None else ev:
@@ -853,7 +947,7 @@ NEGATIVES = ('sprites never shown', 'mask hole filled', 'speed left at 28 MHz', 
              'attribute square left on an item', 'shots left on the attribute squares', 'diagonal outline pixel',
              '2-px outline', 'evicted image still marked in its group',
              'sprites left on show when a life ends', 'images built while playing (the text late for the beam)',
-             "the hit ship's image shown for the flying ship")
+             "the hit ship's image shown for the flying ship", 'the docked wings read 3 bytes wide')
 
 
 def _rom_with(patch, old, new, count=1):
@@ -879,7 +973,7 @@ def negative_patches(patch):
         if n == 'sprites never shown':
             code = _rom_with(patch, b'\xF6\xC0', b'\xF6\x40')
         elif n == 'mask hole filled':                   # shape = graphic or mask: the game's own holes go solid
-            code = _rom_with(patch, b'\x7E\x2F\x2C\xB6\x12', b'\x7E\x00\x2C\xB6\x12', 3)
+            code = _rom_with(patch, b'\x7E\x2F\x2C\xB6\x12', b'\x7E\x00\x2C\xB6\x12', 4)
         elif n == 'speed left at 28 MHz':
             code = _rom_with(patch, b'\xED\x92\x07', b'\x00\x00\x00', patch.rom_code.count(b'\xED\x92\x07'))
         elif n == 'colour changes between moments':     # the palette offset flips every commit
@@ -898,6 +992,8 @@ def negative_patches(patch):
             code = _rom_at(patch, 'pre_c', b'\xCD', b'\x00\x00\x00')
         elif n.startswith('the hit ship'):              # one image number for both graphics of ship type 0, as beta 1.1
             code = _rom_with(patch, b'\xC6\x1C\x32\x1B\x00', b'\xC6\x00\x32\x1B\x00')
+        elif n.startswith('the docked wings'):          # ship type 2 as the other types, as beta 1.1
+            code = _rom_at(patch, 'iswide', b'\xDD\x7E\x00', b'\xAF\xC9\x00')
         else:                                           # 2 pixels left and right
             code = _rom_at(patch, 'hd_n', b'\x06\x01', b'\x06\x02')
         out.append((n, Patch(rom_code=code)))

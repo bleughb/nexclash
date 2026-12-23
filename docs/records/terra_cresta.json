@@ -51,7 +51,7 @@
   ],
   "auto_record": false,
   "minutes": 6,
-  "note": "auto: the replay with registers (R left out, see the notes) and RAM at every hook run; the sprite layer against the plotted figures at every commit (shape inside the game's mask, 1-pixel outline up, down, left and right, one fixed colour set a figure kind, no palette or attribute write while playing); the hooks' time after the view copy and the commit's place before the beam; the no-outline build; unit tests (a life lost, the game's end, a hit ship, an evicted image) and 12 negative controls"
+  "note": "auto: the replay with registers (R left out, see the notes) and RAM at every hook run; the sprite layer against the plotted figures at every commit (shape inside the game's mask, 1-pixel outline up, down, left and right, one fixed colour set a figure kind, no palette or attribute write while playing); each figure's and the ready text's time against the beam; the ship's shape against the game's own drawing; the no-outline build; unit tests (a life lost, the game's end, a hit ship, every ship type, an evicted image) and 13 negative controls"
  },
  "outputs": {
   "plain": {
@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "terra_cresta_sprites.nex",
-   "md5": "5a695153239172e9250c4f2041cb1b96"
+   "md5": "32f9e3debf3266110ce4562c0d83555c"
   }
  },
  "repro": [],
@@ -80,7 +80,7 @@
    "application": "terra_cresta.figures",
    "id": "patch.display-atomic-switch",
    "revision": 3,
-   "target": "the four figure plotters recorded; every figure shown as sprites in one burst after the frame's last figure (0x9342), before the beam comes to the view",
+   "target": "the four figure plotters recorded; the enemies' sprites written right after the view copy (0x9333), the others at their plots, all while the beam is outside the view",
    "phases": []
   },
   {
@@ -116,13 +116,13 @@
    "scope": "the recording",
    "evidence": "games/terra_cresta.md#results",
    "status": "pass",
-   "build": "5a695153"
+   "build": "32f9e3de"
   }
  ],
  "built_from": {
-  "sources": "13d180a21ef4cac6",
+  "sources": "e75add71bf35fec7",
   "outputs": {
-   "sprites": "5a695153239172e9250c4f2041cb1b96"
+   "sprites": "32f9e3debf3266110ce4562c0d83555c"
   }
  },
  "mark": {
@@ -186,8 +186,8 @@
    {
     "version": "1.2",
     "date": null,
-    "build": "5a695153239172e9250c4f2041cb1b96",
-    "note": "the WINGER READY text and the figures at the view's top never late for the beam (figures shown at 0x9342, all images built before the first life); the exploding ship and the flying ship have images of their own"
+    "build": "32f9e3debf3266110ce4562c0d83555c",
+    "note": "the WINGER READY text and the figures at the view's top no longer late for the beam (all images built before the first life, sprites written before the beam comes to them); the exploding ship and the flying ship have images of their own; the docked wings in their right shape"
    }
   ]
  }
