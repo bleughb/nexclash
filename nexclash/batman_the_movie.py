@@ -875,7 +875,7 @@ def pass_event(patch, mem, R, ns, shapes, level, banks, speed=0, plot=False):
         return ['patched did not reach the end'], None
     t_new, t_old = nm.now() - t0, so.registers[25] - R[25]
     ro, rp = so.registers, sp.registers
-    bad = [(hooklib.R_NAMES[i] if hasattr(hooklib, 'R_NAMES') else i, ro[i], rp[i]) for i in CMP if ro[i] != rp[i]]
+    bad = [(i, ro[i], rp[i]) for i in CMP if ro[i] != rp[i]]
     if bad:
         f.append(('registers', bad[:4]))
     oa, pa = so.memory, sp.memory
