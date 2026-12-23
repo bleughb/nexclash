@@ -90,6 +90,7 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - Hero: dark white, palette offset 7 (not BRIGHT), HERO_COLOUR. Lines (a gap with his pixels on both sides, left-right or up-down) black: the asm's LINE_INK. Wider gaps see-through (owner: "The area between the legs should be see through! it's a person.").
 - Other figures: one colour per graphic, its cells' most common colour over the whole recording: 10 (f04), 12 (f09, f10, f15, f19), 11 (f17, f21), 15 (f18, f22), 14 for the rest and any graphic not listed. No routine writes a figure's colour while it moves. Set in nexclash/sir_fred.py GFX_COLOURS (sites local.gfx.f01-f22; f02 and f03 are gone: they were the swimming hero); the hooks read table COLT (fcol) by the graphic address the game hands the mover.
 - Outline: black (OUTL_INK, asm/sir_fred_hooks.asm), contrast to the dark white hero over red rock and green grass; 1 pixel, only pixels directly above, below, left or right of the figure and its lines, so it also runs round the inside edge of a wide gap.
+- Body and gaps: all 132 images of the recording agree with the shared body mask (nexclash/figmask).
 - Painting: `python nexclash.py recolour` with a colours json gives a figure type another fixed colour (keys hero, person, other, f01-f22; one palette offset 1-15 a figure): it rewrites COLT only (Next bank 12), so the replay's proof holds. Several colours inside one figure: not built (the place for it is cget's cache miss). Scenery: the screen's colour cells (scenerypaint.ula_map).
 
 ## Lessons
