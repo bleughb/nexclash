@@ -3,7 +3,7 @@
 Techniques: `patch.inbetween-views`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: B2, prepared: the counted check waits for toolkit fixes. Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256 1b87368c42b9, 16006 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
+Stage: B2. Inputs: carlos_sainz.z80 sha256 ae2dcf2def39, carlos_sainz.rzx sha256 1b87368c42b9, 16006 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
 
 ## Snapshot and start (0b)
 48K; PC 65021 (0xFDFD); IM 2, DI, I = 0xFE; up to 26 bytes below the interrupted SP; border 0. Plain: carlos_sainz.nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -83,6 +83,10 @@ Stage: B2, prepared: the counted check waits for toolkit fixes. Inputs: carlos_s
 - A second emulator, single frames at low speed: 236 changes of picture, none half old and half new; in the original 24 of 72 changes are caught half copied.
 - Pause and leaving a stage, beside the original on a second emulator, every frame: the picture stands still in the pause, the drive goes on, and the last view stays until the game closes its blind over it.
 - Divergence check, 1,502 frames: 760 passes, 140 differences, 137 proved timing. The 3 others have one cause: the original draws an object with interrupts off and loses a frame's interrupt that falls there, the build takes it (0x9464 DI, 0x9468 EI kept; one sound step and R).
+- Look moment 1: build a76846e1: a straight road at 134: car, shadow, board, bushes and panel in the same places, no pixel differs from the original.
+- Look moment 2: build a76846e1: the car turned across the road at 23, the REPSOL board behind it: no pixel differs.
+- Look moment 3: build a76846e1: the car on the grass beside a tree and its black shadow, whole and in front as in the original: no pixel differs.
+- Look moment 4: build a76846e1: the car driving up over the edge of the road, the bird above the grass: no pixel differs.
 - Not covered: a message box during a stage (0x8B69, 0x8DF6, 0x9495) is not in the recording, only in the made-up stops.
 
 ## Lessons
