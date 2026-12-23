@@ -26,10 +26,11 @@ TAIL = 0x5CC0                           # not-address: the tail's place
 HOOK_BANK = 12                          # pages 24 (the alt ROM image's source) and 25 (the hooks' page, at slot 0)
 ALT_PAGE, HPAGE = 24, 25                # not-address
 PIC_BANK, PIC_PAGES = 13, 8              # the pictures' patterns, pages 26 to 33
-ROM_KEPT = 0x400                        # not-address: ROM bytes kept in the hooks' page: the interrupt and the keyboard
+ROM_KEPT = 0x3B8                        # not-address: ROM bytes kept in the hooks' page: the interrupt and the keyboard
 HEADS, RECS, SHADOW, TIMES = 0xE00, 0xF00, 0x1800, 0x1B00       # not-address: in that page
 VARS = 0x1C00                           # not-address
-PLACES, V_SPD, V_FRESH, V_LOST, V_KNOWN = VARS + 0x80, VARS + 0x22, VARS + 0x30, VARS + 0x31, VARS + 0x2A
+PLACES, V_SPD, V_FRESH, V_LOST, V_KNOWN, V_CAL, V_F = VARS + 0x80, VARS + 0x22, VARS + 0x30, VARS + 0x31, VARS + 0x2A, VARS + 0x4C, VARS + 0x52
+CALS = 12                               # draws timed at the start
 RECLEN, NPLACE = 11, 8
 SPECTRUM = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
 BLACK, WHITE, CYAN = 8, 7, 13           # palette values: 1-7 the Spectrum inks, 8 black, 9-15 bright
@@ -41,14 +42,21 @@ RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': 'docs/profiles/phant
                     'painted pixel takes the Spectrum colour given (dark blue shows as bright blue), the rest keep the figure\'s'}
 scenery_map = scenerypaint.ula_map
 
-# the original's times in T (contention included, mean of 24 beam places): (height, width) in cells: by x AND 7
-PLOT_T = {(1, 1): (3782, 5505, 5299, 5198, 4988, 4777, 4573, 4379), (1, 2): (4844, 8131, 7730, 7293, 7000, 6591, 6198, 5822),  # not-address: clock ticks
-          (1, 3): (5929, 10763, 10160, 9532, 9034, 8453, 7864, 7358), (1, 4): (7012, 13349, 12598, 11779, 11106, 10300, 9474, 8756),  # not-address: clock ticks
-          (1, 5): (8098, 15966, 15006, 14074, 13134, 12121, 11185, 10236), (2, 1): (6393, 9821, 9435, 9148, 8721, 8308, 7918, 7574),  # not-address: clock ticks
-          (2, 2): (8514, 15081, 14279, 13452, 12789, 11982, 11198, 10429), (2, 3): (10682, 20312, 19123, 17888, 16890, 15679, 14514, 13454),  # not-address: clock ticks
-          (2, 5): (14977, 30758, 28787, 26912, 25077, 23043, 21162, 19258), (3, 2): (12172, 22007, 20818, 19593, 18563, 17390, 16201, 15050),  # not-address: clock ticks
-          (3, 3): (15438, 29878, 28057, 26261, 24743, 22940, 21184, 19559), (3, 5): (21886, 45545, 42579, 39769, 37011, 33957, 31138, 28261),  # not-address: clock ticks
-          (5, 2): (19501, 35856, 33880, 31882, 30132, 28162, 26215, 24290), (6, 2): (23138, 42788, 40416, 38030, 35914, 33550, 31223, 28886)}  # not-address: clock ticks
+# the original's times in T without contention: (height, width) in cells: by x AND 7. The hooks time the first draws and scale them
+PLOT_T = {(1, 1): (3563, 5263, 5071, 4879, 4687, 4495, 4303, 4111),  # not-address: clock ticks
+          (1, 2): (4607, 7843, 7459, 7075, 6691, 6307, 5923, 5539),  # not-address: clock ticks
+          (1, 3): (5661, 10433, 9857, 9281, 8705, 8129, 7553, 6977),  # not-address: clock ticks
+          (1, 4): (6715, 13023, 12255, 11487, 10719, 9951, 9183, 8415),  # not-address: clock ticks
+          (1, 5): (7769, 15613, 14653, 13693, 12733, 11773, 10813, 9853),  # not-address: clock ticks
+          (2, 1): (6008, 9402, 9018, 8634, 8250, 7866, 7482, 7098),  # not-address: clock ticks
+          (2, 2): (8096, 14562, 13794, 13026, 12258, 11490, 10722, 9954),  # not-address: clock ticks
+          (2, 3): (10204, 19742, 18590, 17438, 16286, 15134, 13982, 12830),  # not-address: clock ticks
+          (2, 5): (14420, 30102, 28182, 26262, 24342, 22422, 20502, 18582),  # not-address: clock ticks
+          (3, 2): (11585, 21281, 20129, 18977, 17825, 16673, 15521, 14369),  # not-address: clock ticks
+          (3, 3): (14747, 29051, 27323, 25595, 23867, 22139, 20411, 18683),  # not-address: clock ticks
+          (3, 5): (21071, 44591, 41711, 38831, 35951, 33071, 30191, 27311),  # not-address: clock ticks
+          (5, 2): (18563, 34719, 32799, 30879, 28959, 27039, 25119, 23199),  # not-address: clock ticks
+          (6, 2): (22052, 41438, 39134, 36830, 34526, 32222, 29918, 27614)}  # not-address: clock ticks
 ARROW_T = (1500,) * 8
 PLOT_OWN = 190                          # T a draw's hook spends outside its window
 
@@ -258,7 +266,7 @@ class Patch:
         hp[:ROM_KEPT] = self.rom[:ROM_KEPT]
         for a, b in ((ROM_KEPT, self.page_code), (HEADS, heads), (RECS, recs), (TIMES, time_rows()[1])):
             hp[a:a + len(b)] = b
-        hp[V_FRESH] = 1
+        hp[V_FRESH], hp[V_CAL], hp[V_F] = 1, CALS, 128
         self.hpage = bytes(hp)
         self.extra_banks = {HOOK_BANK: self.page + self.hpage}
         pages += [bytes(PAGE)] * max(PIC_PAGES - len(pages), len(pages) & 1)       # as many in every variant: they are options of one build

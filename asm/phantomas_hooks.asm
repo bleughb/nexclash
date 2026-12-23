@@ -13,14 +13,14 @@
 ; - e_wipe: the three calls that empty the window third by third: the figures of a third go when it is empty;
 ; - e_pass (once a pass): an erased figure that no draw followed goes.
 ; Entries in the alt ROM image; the work, the lists, the shadow and a stack in a page of its own at slot 0. That page holds
-; the ROM's interrupt code as well (0x0000-0x03FF), so interrupts may stay on while it is there.
+; the ROM's interrupt code as well (0x0000-0x03B7), so interrupts may stay on while it is there.
 
         DEVICE ZXSPECTRUMNEXT
 
 ORGROM  EQU 0x386E      ; not-address: the free block of the 48K ROM
 PG      EQU 25          ; not-address: the hooks' page (slot 0)
 ROMPG   EQU 0xFF        ; not-address: MMU value for the ROM
-PGORG   EQU 0x0400      ; not-address: the code in that page
+PGORG   EQU 0x03B8      ; not-address: the code in that page
 SETUP_ORG EQU 0xD000    ; not-address: the loader stub's setup origin, outside the game's memory
 SPORT   EQU 0x5B        ; not-address: the sprite pattern port (low byte)
 WIN     EQU 0x2000      ; not-address: slot 1, where a page of pictures is mapped
@@ -80,6 +80,11 @@ V_HI    EQU VARS + 0x39
 V_N     EQU VARS + 0x3A
 V_X     EQU VARS + 0x3C         ; 2
 V_DR    EQU VARS + 0x3E         ; the delta of R p_attr leaves with
+V_CAL   EQU VARS + 0x4C         ; draws still to be timed at the game's own speed (the build starts with CALS)
+V_REAL  EQU VARS + 0x4E         ; 2: lines they took
+V_PLAIN EQU VARS + 0x50         ; 2: lines the table says, 1/16
+V_F     EQU VARS + 0x52         ; this machine's time for a draw against the table's, 128 = the same
+V_T0    EQU VARS + 0x54         ; 2: the line a timed draw began on
 REC     EQU VARS + 0x40         ; 11: the record of the picture drawn
 
 ; R as the original leaves it: deltas mod 128, measured by the verifier
@@ -101,6 +106,7 @@ D_SIGN  EQU 114         ; not-address
 D_SWITCH EQU 113        ; not-address
 D_ITEM  EQU 115         ; not-address
 ; the original's times in 1/16 lines, less what the hook spends outside its window
+T_TIMED EQU 64          ; not-address: a timed draw against the table: the hook's own way in and out and the box painter
 T_SMALL EQU 75          ; not-address: a pass's small hooks (the colour reads, this one), made up for by the next draw
 T_ATTR  EQU 1475        ; not-address
 T_CYCLE EQU 3570        ; not-address
@@ -311,10 +317,17 @@ p_plot: ld (V_SP),sp
         ld sp,(V_SP)
         ld hl,x_back
         push hl
+        ld a,(V_CAL)
+        or a
+        jr nz,.time
         ld a,(V_KNOWN)
         or a
         jr nz,.known
         HLIB_SPEED_OUT_A V_SPD          ; a picture of unknown time: the body at the game's own speed
+        jr .known
+.time:  call hlib_line                  ; the first draws: timed
+        ld (V_T0),hl
+        HLIB_SPEED_OUT_A V_SPD
 .known: ld a,D_PLOT
         call hlib_r_set
         HLIB_R_OUT
@@ -343,9 +356,69 @@ p_back: ld (V_SP),sp
 h_time: ld a,(V_KNOWN)
         or a
         ret z
-        ld hl,(V_TGT)
+        ld a,(V_CAL)
+        or a
+        jr nz,h_cal
+        ld de,(V_TGT)                   ; the table's time x V_F / 128
+        ld a,(V_F)
+        ld h,a
+        ld l,d
+        ld d,a
+        mul d,e
+        ex de,hl
+        mul d,e
+        ld a,h
+        add de,a
+        ld a,l
+        add a,a
+        ex de,hl
+        adc hl,hl
         ld a,(V_SPD)
         jp hlib_pace_wait
+
+; a memory's contention is the machine's own: the first draws run at the game's speed between two looks at the beam, and what they
+; took against the table is the measure of all later ones
+h_cal:  dec a
+        ld (V_CAL),a
+        call hlib_line
+        ld de,(V_T0)
+        or a
+        sbc hl,de
+        jr nc,.same
+        ld de,HLIB_PACE_NL
+        add hl,de
+.same:  ld de,(V_REAL)
+        add hl,de
+        ld (V_REAL),hl
+        ld hl,(V_TGT)
+        ld de,(V_PLAIN)
+        add hl,de
+        add hl,T_TIMED
+        ld (V_PLAIN),hl
+        ld a,(V_CAL)
+        or a
+        ret nz
+        ld b,3                          ; V_F = 128 x 16 x lines / sixteenths = 2048 x lines / sixteenths: 256 x lines / (sixteenths / 8)
+.d:     srl h
+        rr l
+        djnz .d
+        ex de,hl                        ; DE = what the table says, 1/2 lines
+        ld hl,(V_REAL)
+        xor a
+        ld b,8                          ; lines x 256 / DE, the lines being less than DE
+.b:     add hl,hl
+        rla                             ; 8 bits of quotient
+        push hl
+        sbc hl,de
+        jr c,.no
+        inc sp
+        inc sp
+        inc a
+        jr .n
+.no:    pop hl
+.n:     djnz .b
+        ld (V_F),a
+        ret
 
 ; ---- the arrows: A = x, B = y, both kept, HL too; no colours, a hit is read from the screen
 p_arrow:
