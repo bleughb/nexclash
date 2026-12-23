@@ -767,7 +767,7 @@ def boot(nex, pc_stop, limit=5_000_000, nexload=False, sysrom=None, nr=None, min
     rom = sysrom if sysrom is not None else rom48()
     others = system_roms()                     # NextZXOS's ROMs 0-2 when the 64K file is given
     st = {'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 2 * entry_bank, 2 * entry_bank + 1], 'nr': {0x8C: 0, 0x08: 0, **(nr or {})}, 'p7ffd': 0x00, 'p1ffd': 0,
-          'alt': [bytearray(16384), bytearray(16384)], 'bad': [], 'sel': 0, 'ports': {}, 'nrlog': [], 'on_lost': None}
+          'alt': [bytearray(16384), bytearray(16384)], 'bad': [], 'sel': 0, 'ports': {}, 'nrlog': [], 'on_lost': None, 'l2_over': 0}
 
     def page(n):
         pg = pages.get(n)                  # not setdefault: it built an 8K default on every access (Codex P2)
@@ -919,6 +919,8 @@ class NextPorts:
     def write_port(self, regs, port, value, *x):
         st = self.st
         st['ports'][port] = value              # last value written to each port (e.g. 0x123B)
+        if port == 0x123B and not value & 0x10:                 # bit 4: the bank offset, the switches keep their state
+            st['l2_over'] = value & 1          # Layer 2 write-over: a write to 0x0000-0x3FFF goes to Layer 2, not to the ROM
         if port == 0x243B:
             st['sel'] = value
         elif port == 0x253B:
@@ -1188,6 +1190,8 @@ def _rom_writes_check(hdr):
     for name, hook, game, want in (('a hook\'s variable in ROM', '3E5A' + write, '', {(0x0802, 0x2810): (0x5A, 0x30)}),
                                    ('the same byte', '3E30' + write, '', {}),
                                    ('a RAM page there', '3E5A' 'ED915118' + write + 'ED9151FF', '', {}),
+                                   ('Layer 2 there', '013B12' '3E13' 'ED79' '3E03' 'ED79' '3E11' 'ED79' '3E5A' + write, '', {}),
+                                   ('Layer 2 no more', '013B12' '3E01' 'ED79' 'AF' 'ED79' '3E5A' + write, '', {(0x080C, 0x2810): (0x5A, 0x30)}),
                                    ('a null pointer\'s write', '3E5A' '320500', '', {}),
                                    ('the hook\'s own byte below 0x2000', '3E5A3C' '320108', '', {(0x0803, 0x0801): (0x5B, 0x5A)}),
                                    ('the game\'s own write', '3E5A', write, {})):

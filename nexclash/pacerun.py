@@ -197,13 +197,13 @@ def watch_rom(sim, st):
     A hook in the alternate ROM that keeps a variable beside itself never changes it on the machine; a verifier whose area is RAM
     passes it (Fist II: R, a speed and the time account wrong). A write of the byte that is there already changes nothing, what the
     game's own code writes there is the original's, and below 0x2000 only the build's own bytes count: a hook that does the game's drawing also
-    does its writes through a null pointer (Bubble Bobble, 0x0002-0x0015)."""
+    does its writes through a null pointer (Bubble Bobble, 0x0002-0x0015). With Layer 2 write-over on (port 0x123B) the write goes to Layer 2 (Elite)."""
     own, hook, R, mem, got = game_page(st), default_hook_code(), sim.registers, sim.memory, {}
     mine = lambda a: a >= 0x2000 or hook(a, st)                # noqa: E731
 
     def lost(a, v):
         pc = R[24]
-        if len(got) < ROM_WRITES and (pc, a) not in got and (hook(pc, st) if pc < 0x4000 else not own(pc)) and mine(a) and mem[a] != v:
+        if len(got) < ROM_WRITES and not st.get('l2_over') and (pc, a) not in got and (hook(pc, st) if pc < 0x4000 else not own(pc)) and mine(a) and mem[a] != v:
             got[(pc, a)] = (v, mem[a])
     st['rom_writes'], st['on_lost'] = got, lost
     return got
