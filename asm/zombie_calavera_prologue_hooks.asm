@@ -5,18 +5,41 @@
 ; (row, column, pixel offsets, first cell's graphic pointer) and puts four hardware sprites (18 x 18: the 16 x 16 figure
 ; and its 1-pixel outline) exactly where the library drew it; a small shot takes one. The explosion keeps its graphics
 ; and stays the library's: its sprites go off. The game has no frame sync (DI throughout): before a figure's sprites
-; change the hook lets the beam pass their lines (bounded), so no figure is torn. Hooks live in alt ROM image 1 with no
-; RAM of their own, 28 MHz inside, and give back every register, the flags and R.
+; change the hook lets the beam pass their lines (bounded), so no figure is torn.
+; The library draws a new room in four or five frames, cell by cell from the top, old figures and all. While it does (and
+; when a figure goes or comes), the redraw itself calls a step before every 8 cells: a figure of the old picture goes once
+; the redraw has drawn its middle, one of the new picture comes at the same point, in a second set of sprites. For that the
+; redraw's own code gets a jump for the length of that one redraw. The wipe takes the figures the same way, as it blackens
+; their cells. The hooks' entries live in alt ROM image 1, their work and a few bytes of state in Next page 27 (memory slot 0
+; while a hook runs), 28 MHz inside; they give back every register, the flags and R.
 
         DEVICE ZXSPECTRUMNEXT
         INCLUDE "lib/hlib_speed.asm"
 
+CHANGED EQU SITE_LOCAL_CHANGED
 ROWS_ON EQU 20          ; not-address: rows of the library's play window; a figure is parked at rows 20-253
 COLS_ON EQU 32          ; not-address: columns of the screen
 OFFS    EQU 31          ; not-address: sprite border 32, less the outline's one pixel
 SHOT    EQU 16          ; not-address: the shot's frame number (one hardware sprite)
 NONE    EQU 0xFF        ; not-address: no sprite for that graphic (the explosion)
-NSPR    EQU 20          ; not-address: hardware sprites used
+NSPR    EQU 20          ; not-address: hardware sprites in a set
+SETS    EQU 2*NSPR      ; not-address: both sets
+; state, page 27 in memory slot 0 while a hook runs
+PAGE    EQU 27          ; not-address: the Next page
+OWNPAGE EQU 0xFF        ; not-address: the ROM back
+PAGE_ORG EQU 0x1000     ; not-address: in page 27: the hooks' code, behind the last pattern
+v_set   EQU 0x1F00      ; not-address: in page 27: the set on show, 0 or 20
+v_nset  EQU 0x1F01      ; not-address: in page 27: the set the new picture's figures go to
+v_armed EQU 0x1F02      ; not-address: in page 27: the redraw calls e_step
+v_diff  EQU 0x1F03      ; not-address: in page 27: a figure goes or comes
+v_idx   EQU 0x1F04      ; not-address: in page 27: how far the redraw or the wipe is, in groups of 8 cells
+v_sp    EQU 0x1F05      ; not-address: in page 27: the game's stack pointer, two bytes
+v_slot  EQU 0x1F08      ; not-address: in page 27: seven entries, the figure now and on show, and what waits
+E_NOW   EQU 0           ; group of the figure's middle (255: none), then its sprite y
+E_OLD   EQU 2           ; the same of the figure on show
+E_COME  EQU 4           ; group after which it is to come (255: not)
+E_GO    EQU 5           ; group after which the one on show is to go (255: not)
+E_SIZE  EQU 6
 ; a library sprite's record
 S_ROW   EQU 0
 S_COL   EQU 1
@@ -41,6 +64,36 @@ C_GFX   EQU 7           ; in the cell: its graphic pointer, low byte first
         ld r,a
         ENDM
 
+; a hook's frame: every register kept, 28 MHz, page 27 in slot 0 (the game runs with
+; interrupts off and nothing here needs the ROM), then body
+        MACRO HOOK work
+        push af
+        ld a,r
+        push af
+        push hl
+        ld hl,work
+        call run
+        pop hl
+        ENDM
+run:    push bc
+        push de
+        push ix
+        push iy
+        HLIB_SPEED_IN_SP
+        nextreg 0x50,PAGE
+        ld (v_sp),sp            ; the game's stack has no room for more: the hooks' own, at the end of page 27
+        ld sp,0x2000            ; not-address: the end of memory slot 0
+        call .go
+        ld sp,(v_sp)
+        nextreg 0x50,OWNPAGE
+        HLIB_SPEED_OUT_SP
+        pop iy
+        pop ix
+        pop de
+        pop bc
+        ret
+.go:    jp (hl)
+
 ; ---- local.loop.shown, local.room.shown, local.text.shown (CALL, 3 bytes): the LD HL,nn right after a redraw call.
 ; The displaced load, then every figure's sprites. Every register, the flags and R as the original: R is read 6 M1s
 ; after the site (CALL, LD HL, JR, PUSH AF, LD A,R), the original is 1 on, 2 follow LD R,A (POP AF, RET): 1 - 2 - 6 ----
@@ -50,17 +103,71 @@ e_room: ld hl,5                 ; not-address: the displaced operand
         jr e_go
 e_text: ld hl,1                 ; not-address: the displaced operand
         jr e_go
-e_go:   push af
-        ld a,r
-        push af
-        push bc
-        push de
-        push hl
-        push ix
-        push iy
-        HLIB_SPEED_IN_SP
-        call scenery
-        ld iy,0x007F            ; not-address: IYl a bit a slot still to set, IYh rounds left (0: 256)
+e_go:   HOOK show
+neg_r:  R_BACK 0x79             ; not-address: -7 mod 128
+        pop af
+        ret
+
+; ---- local.redraw (JP, 3 bytes): the redraw begins, every figure's record already holds its new place. A new room (rows
+; 5, 10 and 15 wholly marked): all figures of the old picture go and all new ones come as the redraw reaches them. Else
+; only a figure that goes or comes; the ones that only move are set after the redraw. R: read 4 M1s after the site
+; (JP, PUSH AF, LD A,R), the original is 1 on, 3 follow LD R,A (POP AF, LD DE, JP): 1 - 3 - 4 ------------------------
+e_start: HOOK start
+        R_BACK 0x7A             ; not-address: -6 mod 128
+        pop af
+        ld de,0x4000            ; not-address: the displaced instruction
+        jp SITE_LOCAL_REDRAW + 3
+
+; ---- local.redraw.byte (JP, 3 bytes, only while a redraw is armed): before each marked group of 8 cells is drawn. R as at
+; e_start ------------------------------------------------------------------------------------------------------------
+e_step: HOOK step_body
+        R_BACK 0x7A             ; not-address: -6 mod 128
+        pop af
+        ld bc,4                 ; not-address: the displaced instruction
+        jp SITE_LOCAL_REDRAW_BYTE + 3
+
+; ---- local.wipe.part (JP, 3 bytes): the wipe blackens the colours in three parts of 255 cells; before each: the figures
+; go whose cells are black already. R: as at e_start with one more instruction displaced and one more in the original -----
+e_part: HOOK part_body
+        R_BACK 0x7A             ; not-address: -6 mod 128
+        pop af
+        push bc                 ; the displaced instructions
+        ld b,255                ; not-address: its operand
+        jp SITE_LOCAL_WIPE_PART + 3
+
+; ---- local.wipe.done (JP, 3 bytes): all colours black: the figures left go, none is on show any more. Eight times a wipe,
+; the first does the work. R as at e_start ---------------------------------------------------------------------------
+e_black: HOOK black_body
+        R_BACK 0x7A             ; not-address: -6 mod 128
+        pop af
+        ld hl,0x4000            ; not-address: the displaced instruction
+        jp SITE_LOCAL_WIPE_DONE + 3
+
+; ---- local.picture (JP, 3 bytes): the screen is filled with a picture without the library: every sprite off. R as at
+; e_start ------------------------------------------------------------------------------------------------------------
+e_picture: HOOK picture_body
+        R_BACK 0x7A             ; not-address: -6 mod 128
+        pop af
+        ld de,SITE_LOCAL_PACKED_ADDRESS
+        jp SITE_LOCAL_PICTURE + 3
+rom_end:
+
+; ==== the hooks' work, page 27 in memory slot 0 while a hook runs ====================================================
+        ORG PAGE_ORG
+show:   call scenery
+        ld a,(v_armed)
+        or a
+        jr z,.plain
+        call finish             ; what the redraw's steps left
+        ld a,(v_nset)
+        ld (v_set),a
+        xor a
+        ld (v_armed),a
+        ld a,1                  ; the redraw's own LD BC,4 back
+        ld (SITE_LOCAL_REDRAW_BYTE),a
+        ld hl,4                 ; not-address: its operand
+        ld (SITE_LOCAL_REDRAW_BYTE + 1),hl
+.plain: ld iy,0x007F            ; not-address: IYl a bit a slot still to set, IYh rounds left (0: 256)
 .round: ld hl,slots
 .next:  ld e,(hl)
         inc hl
@@ -69,7 +176,9 @@ e_go:   push af
         ld a,d
         or a
         jr z,.end
-        ld c,(hl)               ; C = first hardware sprite, B = how many
+        ld a,(v_set)
+        add a,(hl)
+        ld c,a                  ; C = first hardware sprite, B = how many
         inc hl
         ld b,(hl)
         inc hl
@@ -78,13 +187,7 @@ e_go:   push af
         ld iyl,a
         jr nc,.next
         push hl
-        ex de,hl
-        ld a,(hl)
-        inc hl
-        ld h,(hl)
-        ld l,a
-        push hl
-        pop ix
+        call record
         call figure
         pop hl
         jr c,.next              ; the beam is on it: the next round
@@ -99,44 +202,367 @@ e_go:   push af
         jr z,.done
         dec iyh
         jr nz,.round
-.done:
-        HLIB_SPEED_OUT_SP
-        pop iy
+.done:  ld hl,v_slot            ; what is on show now
+        ld b,7
+.k:     ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        inc hl
+        inc hl
+        djnz .k
+        ret
+
+; DE = where a record address is kept -> IX = the record
+record: ex de,hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        push hl
         pop ix
+        ret
+
+start:
+neg_arm: ld hl,(v_sp)
+        ld de,20                ; not-address: stack depth: the redraw caller's return address
+        add hl,de
+        ld a,(hl)
+        cp low (SITE_LOCAL_ENDING_SHOW + 3)     ; before the ending picture and the title: no figure is set there
+        ret z
+        cp low (SITE_LOCAL_TITLE_SHOW + 3)
+        ret z
+        xor a
+        ld (v_diff),a
+        ld hl,slots
+        ld iy,v_slot
+.w:     ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,d
+        or a
+        jr z,.mode
+        inc hl
+        ld b,(hl)
+        inc hl
+        push hl
+        call record
+        call where
+        pop hl
+        ld (iy+E_NOW),a
+        ld (iy+E_NOW+1),e
+        inc a                   ; 0: none now
+        ld c,a
+        ld a,(iy+E_OLD)
+        inc a
+        jr z,.o
+        ld a,c                  ; one on show: a difference when none now
+        or a
+        jr nz,.n
+        jr .d
+.o:     ld a,c                  ; none on show: a difference when one now
+        or a
+        jr z,.n
+.d:     ld a,1
+        ld (v_diff),a
+.n:     ld de,E_SIZE
+        add iy,de
+        jr .w
+.mode:  ld hl,CHANGED + 5*4 + 1
+        ld a,(hl)
+        ld l,low (CHANGED + 10*4 + 1)
+        and (hl)
+        ld l,low (CHANGED + 15*4 + 1)
+        and (hl)
+        inc a
+        jr nz,.few
+        ld a,(v_set)            ; a new room: the other set for the new figures
+        xor NSPR
+        ld (v_nset),a
+        ld hl,v_slot
+        ld b,7
+.a:     ld a,(hl)               ; now
+        inc hl
+        inc hl
+        ld d,(hl)               ; on show
+        inc hl
+        inc hl
+        ld (hl),a
+        inc hl
+        ld (hl),d
+        inc hl
+        djnz .a
+        jr .arm
+.few:   ld a,(v_diff)
+        or a
+        ret z
+        ld a,(v_set)
+        ld (v_nset),a
+        ld hl,v_slot
+        ld b,7
+.b:     ld e,(hl)
+        inc hl
+        inc hl
+        ld d,(hl)
+        inc hl
+        inc hl
+        ld a,e                  ; one of the two is none: that change; else nothing to do
+        and d
+        inc a
+        jr z,.both
+        ld a,e
+        inc a
+        jr z,.go
+        ld a,d
+        inc a
+        jr z,.go
+.both:  ld de,0xFFFF            ; not-address: nothing waits
+.go:    ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        djnz .b
+.arm:   ld a,1
+        ld (v_armed),a
+        ld a,0xC3
+        ld (SITE_LOCAL_REDRAW_BYTE),a
+        ld hl,e_step
+        ld (SITE_LOCAL_REDRAW_BYTE + 1),hl
+        ret
+
+; IX = library sprite, B = its hardware sprites -> A = the group of 8 cells its middle is in, E = its sprite y; A = 255: none.
+; Keeps HL not
+where:  ld a,(ix+S_COL)
+        inc a                   ; column 254 is -2: nothing of it is inside the window
+        cp COLS_ON+1
+        jr nc,nowhere
+        ld c,a
+        ld a,(ix+S_ROW)
+        add a,2
+        cp ROWS_ON+2
+        jr nc,nowhere
+        ld d,a
+        call graphic
+        cp NONE
+        jr z,nowhere
+        ld a,d
+        sub 2
+        add a,a
+        add a,a
+        add a,a
+        add a,(ix+S_Y)
+        add a,OFFS
+        ld e,a
+        dec b
+        jr z,.shot              ; one cell: its own; else one down, one right
+        inc c
+        inc d
+.shot:  ld a,d
+        sub 2
+        jr nc,.r
+        xor a
+.r:     add a,a
+        add a,a
+        ld d,a
+        ld a,c                  ; column + 1
+        dec a
+        jp p,.c
+        xor a
+.c:     rrca
+        rrca
+        rrca
+        and 7
+neg_due: add a,d
+        ret
+nowhere:  ld a,255                ; not-address: none
+        ret
+
+step_body:
+        ld a,d                  ; DE = the screen address of the group's first cell
+        and 0x18
+        add a,a
+        add a,a
+        ld d,a
+; D = 32 times the third of the screen, E = the cell in it
+steps:  ld a,e
+        rrca
+        rrca
+        rrca
+        and 0x1F
+        or d
+        ld iy,0x0200            ; not-address: IYh: not the last round
+; A = how far it is: every figure whose time has come and that the beam is not on
+step:   ld (v_idx),a
+        ld de,slots
+        ld hl,v_slot + E_COME
+        ld b,7
+.n:     ld a,(v_idx)
+        ld c,a
+        ld a,(hl)
+        cp c
+        jr nc,.o
+        push bc
+        push de
+        push hl
+        call come
         pop hl
         pop de
         pop bc
-neg_r:  R_BACK 0x79             ; not-address: -7 mod 128
-        pop af
+        jr c,.o
+        ld (hl),255             ; not-address: done
+.o:     inc hl
+        ld a,(v_idx)
+        ld c,a
+        ld a,(hl)
+        cp c
+        jr nc,.x
+        push bc
+        push de
+        push hl
+        call go
+        pop hl
+        pop de
+        pop bc
+        jr c,.x
+        ld (hl),255             ; not-address: done
+.x:     push de
+        ld de,E_SIZE - 1
+        add hl,de
+        pop de
+        inc de
+        inc de
+        inc de
+        inc de
+        djnz .n
+        ret
+
+; DE = a slot's table entry: its figure in the new set. Carry: not yet, the beam
+come:   ld hl,2
+        add hl,de
+        ld a,(v_nset)
+        add a,(hl)
+        ld c,a
+        inc hl
+        ld b,(hl)
+        ld a,(de)
+        ld l,a
+        inc de
+        ld a,(de)
+        ld d,a
+        ld e,l
+        push bc
+        call record
+        pop bc
+        jp figure
+; the same slot's figure on show, its E_GO at HL: off. Carry: not yet, the beam
+go:     dec hl
+        dec hl
+        ld a,(hl)               ; its sprite y
+        push de
+        ld e,a
+        call beam
+        pop hl
+        ret c
+        inc hl
+        inc hl
+        ld a,(v_set)
+        add a,(hl)
+        ld c,a
+        inc hl
+        ld b,(hl)
+        jp off
+
+; everything that still waits, at most 256 rounds
+finish: ld iy,0                 ; not-address: IYh: 256 rounds
+.f:     ld hl,v_slot + E_COME
+        ld de,E_SIZE - 1
+        ld a,255                ; not-address: nothing waits
+        ld b,7
+.p:     and (hl)
+        inc hl
+        and (hl)
+        add hl,de
+        djnz .p
+        inc a
+        ret z
+        ld a,255                ; not-address: past every group
+        call step
+        dec iyh
+        jr nz,.f
         ret
 
 ; painted scenery can be added here later: called after every redraw
 scenery: ret
 
-; ---- local.wipe and local.picture (JP, 3 bytes): the screen is wiped or filled with a picture without the library:
-; every figure off, then the displaced instruction ------------------------------------------------------------------
-e_wipe: call all_off
-        ld de,HW_ATTR
-        jp SITE_LOCAL_WIPE + 3
-e_picture: call all_off
-        ld de,SITE_LOCAL_PACKED_ADDRESS
-        jp SITE_LOCAL_PICTURE + 3
+part_body:
+        push de
+        call leave
+        pop de
+        ld a,d                  ; DE = the next colour cell
+        and 3
+        rrca
+        rrca
+        rrca
+        ld d,a
+        jp steps
 
-; R: read 5 M1s after the site (JP, CALL, PUSH AF, LD A,R), the original is 1 on, 4 follow LD R,A (POP AF, RET, LD DE, JP)
-all_off: push af
-        ld a,r
-        push af
-        push bc
-        HLIB_SPEED_IN_SP
-        ld bc,NSPR*256
-neg_ao: call off
-        HLIB_SPEED_OUT_SP
-        pop bc
-        R_BACK 0x78             ; not-address: -8 mod 128
-        pop af
+; every figure on show is to go, none to come
+leave:  ld a,(v_set)
+        ld (v_nset),a
+        ld hl,v_slot + E_OLD
+        ld b,7
+.l:     ld a,(hl)
+        inc hl
+        inc hl
+        ld (hl),255             ; not-address: none
+        inc hl
+        ld (hl),a
+        inc hl
+        inc hl
+        inc hl
+        djnz .l
         ret
 
-; B sprites from C on: not shown
+black_body:
+        call leave
+neg_ao: call finish
+; no figure is on show
+none:   ld hl,v_slot + E_OLD
+        ld de,E_SIZE
+        ld b,7
+.z:     ld (hl),255             ; not-address: none
+        add hl,de
+        djnz .z
+        ret
+
+picture_body:
+        ld bc,SETS*256
+        call off
+        jr none
+
+; IX = library sprite -> HL = the entry of its graphic's block, A = the block's first frame or NONE, E = the graphic's low
+; address byte. Keeps BC, D
+graphic: ld h,(ix+S_CELL)
+        ld l,(ix+S_CELL+1)
+        ld a,C_GFX
+        add hl,a
+        ld a,(ix+S_Y)
+        add a,a                 ; the library moved the pointer up two bytes a pixel row
+        add a,(hl)
+        ld e,a                  ; E = the frame's low address byte: its high nibble names the block, bit 0 clear the second frame
+        swapnib
+        and 15
+        ld hl,blocks
+        add hl,a
+        ld a,(hl)
+        ret
+
+; B sprites from C on: not shown. Carry clear
 off:    ld a,c
         nextreg 0x34,a
         xor a
@@ -151,22 +577,10 @@ figure: ld a,(ix+S_ROW)
         cp ROWS_ON+2
         jr nc,off
         ld a,(ix+S_COL)
-        add a,2
-        cp COLS_ON+2
+        inc a                   ; column 254: nothing of it is inside the window
+        cp COLS_ON+1
         jr nc,off
-        ld h,(ix+S_CELL)
-        ld l,(ix+S_CELL+1)
-        ld de,C_GFX
-        add hl,de
-        ld a,(ix+S_Y)
-        add a,a                 ; the library moved the pointer up two bytes a pixel row
-        add a,(hl)
-        ld e,a                  ; E = the frame's low address byte: its high nibble names the block, bit 0 clear the second frame
-        swapnib
-        and 15
-        ld hl,blocks
-        add hl,a
-        ld a,(hl)
+        call graphic
         cp NONE
         jr z,off
         ld d,a
@@ -302,7 +716,7 @@ neg_pl: dw SITE_LOCAL_PLAYER_SPRITE
 ; by the high nibble of the graphic's low address byte: first frame number, then palette offset << 4
 blocks: db 10,NONE,14,0,SHOT,4,NONE,8,NONE,12,NONE,NONE,2,NONE,6,NONE
         db 0x20,0,0x40,0,0x50,0,0,0x10,0,0x30,0,0,0,0,0,0
-rom_end:
+page_end:
 
 ; ---- start-up, called once by the stub ----------------------------------------------------------------------------
         ORG 0xD000              ; not-address: the loader stub's setup origin, outside game memory
@@ -367,4 +781,5 @@ palette:
 setup_end:
 
         SAVEBIN "zcp_rom.bin",0x386E,rom_end-0x386E
+        SAVEBIN "zcp_page.bin",PAGE_ORG,page_end-PAGE_ORG
         SAVEBIN "zcp_setup.bin",0xD000,setup_end-0xD000   ; not-address: the stub's setup origin

@@ -37,14 +37,35 @@
    "addr": "0xDFBC",
    "bytes": "1100402179cd0119cd",
    "mask": "ffffffffffffffffff",
-   "note": "the library's redraw over its map of changed cells; unpatched"
+   "note": "the library's redraw over its map of changed cells. Patched: JP e_start, which looks whether a room is rebuilt or a figure goes or comes, the displaced instruction, back at + 3"
+  },
+  {
+   "name": "local.redraw.byte",
+   "addr": "0xDFEC",
+   "bytes": "0104000fdc5be0",
+   "mask": "ffffffffffffff",
+   "note": "LD BC,4 before each marked group of 8 cells is drawn. A hook puts JP e_step here for the length of one redraw and takes it back right after"
   },
   {
    "name": "local.wipe",
    "addr": "0x8EA0",
    "bytes": "1100580603c506",
    "mask": "ffffffffffffff",
-   "note": "the screen wipe (LD DE,0x5800 / LD B,3): colours off, then the picture shifted out; no library. Patched: JP e_wipe, every figure off, the displaced instruction, back at + 3"
+   "note": "the screen wipe (LD DE,0x5800 / LD B,3): colours black in three parts of 255 cells, then the picture shifted out; no library; unpatched"
+  },
+  {
+   "name": "local.wipe.part",
+   "addr": "0x8EA5",
+   "bytes": "c506ff1ae6c7",
+   "mask": "ffffffffffff",
+   "note": "PUSH BC / LD B,255 before each part. Patched: JP e_part, the figures go whose cells are black"
+  },
+  {
+   "name": "local.wipe.done",
+   "addr": "0x8EB5",
+   "bytes": "2100403e0c47",
+   "mask": "ffffffffffff",
+   "note": "LD HL,0x4000, eight times a wipe after the colours are black. Patched: JP e_black, the last figures go"
   },
   {
    "name": "local.picture",
@@ -58,7 +79,20 @@
    "addr": "0x91D8",
    "bytes": "cdafdf21ad6be5",
    "mask": "ffffffffffffff",
-   "note": "CALL 0xDFAF between the wipe and the ending picture, figures still in place: unpatched, so no sprite comes back there"
+   "note": "CALL 0xDFAF between the wipe and the ending picture, figures still in place: e_start leaves it alone, so no sprite comes back there"
+  },
+  {
+   "name": "local.title.show",
+   "addr": "0xBE1B",
+   "bytes": "cdafdf21df62e5",
+   "mask": "ffffffffffffff",
+   "note": "CALL 0xDFAF before the title picture: as the ending's"
+  },
+  {
+   "name": "local.changed",
+   "kind": "value",
+   "value": "0xCD19",
+   "note": "the library's map of changed cells, one bit a cell, four bytes a row"
   },
   {
    "name": "local.packed.address",
@@ -114,7 +148,7 @@
    "addr": "0xB8A2",
    "bytes": "210500e5cd86",
    "mask": "ffffffffffff",
-   "note": "LD HL,5 right after a new room's redraw call 0xB89F. Patched: CALL e_room, as above"
+   "note": "LD HL,5 right after the redraw call 0xB89F, an enemy that was hit turns into the explosion. Patched: CALL e_room, as above"
   },
   {
    "name": "local.text.shown",
