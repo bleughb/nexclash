@@ -1,7 +1,7 @@
 # Zorro (48K, U.S. Gold 1986 flip-screen platform adventure)
 
 ## Next session
-Stage: A0 done, A1 open. Inputs: Zorro (1986)(U.S. Gold).z80 (file to process; 116/146 proof), zorro.rzx (snapshot from it, starts at the loader prompt). Start with: dis 0xF2D2-0xF31F and 0xF596 (the object-list plotter), then the open call 0xE9A0 -> 0xF2D2.
+Stage: B1. The design is in the Patch plan. Start with: `python tools/runner.py -d FOLDER next`.
 
 ## Snapshot and start (0b)
 48K; PC 0x0039, IM 1, DI, I = 0x3F, border 7, SP 0x6366 (recording's snapshot: a loader snapshot, BASIC running). Plain .nex: tail at 0x5B00; simulated boot OK.
@@ -20,22 +20,89 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 - observed: 0xF2D2 walks an object list at 0x637E (IX, 13 entries, 10 bytes each: +0 x, +1 y, +4 type/frame below 55) and calls 0xF596: the figure plotter (71% of pixel bytes, 96 bytes a call); called from 0xD1CD, 0xD1F0, 0xDC8C, 0xDE1B, 0xDFEA and 0xE9A0 (never run).
 - observed: 0xED18 is a shifted plotter (E below 24 selects the graphic), 0xF618 sets attributes for the same list (IX+1/+4, copies previous position to +2/+3, +5: erase/redraw by previous position).
 - observed: pace frame-wait, IM 1, 8,691 interrupts in 16,619 frames; no R reads; self-modified operand at 0xEC02 only.
-- inferred: list entry of the player is one of the 13 records; figures carry an attribute pass (0xF618), so the scenery-ink look can be replaced by a fixed colour; clash NONE (0.2%).
-- unknown: which record is the player; what 0xE9A0 draws; how 0xF596 erases.
+- settled at A1: the ink each record sets is its byte +9; figures are the 13 records and nothing else.
+- settled at A1 (Patch plan): record 0 is the hero; 0xE9A0 is not needed (the same drawing pass); erasing is 0xF5A2 from each record's own store.
 
 ## Patch plan (STANDARD 4-5)
-- Routine: not yet (stage 1); leads are under Observations.
-- Chosen: not yet (stage 1). Rejected: not yet (stage 1).
-- See-through effect: no (survey: 3 figure plotters measured, none draws scenery through; default solid stands)
-- Player colour: not yet (stage 1)
-- Player figure: not told: not yet (stage 1)
-- Figure outline: not yet (stage 1)
-- Figure mask: not yet (stage 1)
-- Blitter evaluation: not yet (stage 1).
+- First questions: clash: some: in most rooms every ink is black, so the figures recolour nothing, but hero and guards are the same black as the lines, windows and doors behind them and as each other; in the two cave rooms (22 % of the recording) their blue recolours yellow ladders and pillars. Telling hero, guard and wall apart is the gain. BASIC: a line of BASIC calls every pass, all drawing is code. Edition: the listed file. In play: yes. Relative: none known (Bruce Lee is by the same house, not compared).
+- Seen: the whole recording, 47,759 frames: all 15 rooms, up to the lady's tower and the end page. Random keys from 18 places, the hit hero and the last life forced.
+- Structure (read at A1): BASIC line 140 to 160 calls 0xEBF8 for ever; a pass is 0xD1AA with interrupts off: moves, scenery, then 0xF2D2 brings the 13 records of 0x637E to the screen. It takes the records that changed, joins those that touch each other into one box, copies the box from the screen to 0xF848, puts back what lay under them (0xF5A2), draws them (0xF618) and copies the box to the screen (0xF4AA). No wait anywhere: 3 to 5 frames a pass, as long as the work takes.
+- Record (10 bytes, 13 from 0x637E): +0 x, +1 y, +4 picture as wanted; +2, +3, +5 the same as shown now; y 0xC0 and over: not there; +6 state in 0xF2D2; +7/8 its store of what lies under it; +9 the ink it sets. Place: column (x / 2) - 32, half a cell more when x is odd; y is the screen line.
+- Who is who: record 0 the hero, 1 his sword or what he carries, 2 the guard, 3 the guard's sword, 4 to 12 the room's things: barrels, ropes, crate, platforms, key, plant, bell, boot, cup, bull, lady, prisoners, money bag, ladder pieces.
+- Pictures: list at 0xB736: 55 pictures, each with two places in the cell, picture and mask: hero 0 to 7, guard 8 to 11, swords 12 to 18, barrel 19, hit star 23, plant 26. People and plant have a mask with a ring; the others' mask is their own ink.
+- Routine 0xF618: figure plotter. Evidence: 0xF696 LD (DE),A
+- Routine 0xF5A2: erase. Evidence: 0xF5DF LD (DE),A
+- Routine 0xF4AA: screen copier. Evidence: 0xF4CF LD (HL),A
+- Chosen: patch.scratch-redirect (render.target.back_buffer true: 0xF696 LD (DE),A draws into the box at 0xF848, 0xF4CF LD (HL),A shows it; plot.call_target_redirectable true: the plotter has one caller, 0xF498, and is left running with an empty picture; screen.gameplay_reads_figure_pixels false: the trial below); patch.display-atomic-switch (hook.updates_visible_image true: 0xF4CF LD (HL),A; the sprites change right after the box they stood in is shown). Rejected: patch.xor-shadow and patch.xor-overlay-keep-ula (mask and ink: 0xF692 AND C); patch.attribute-shadow (0xF6F0 LD (DE),A is simply left out, nobody reads the colours); optimise.pattern-cache (13 records own their patterns, 31 sprites at most); patch.pace-limiter (nothing gets faster); patch.preserve-r (no LD A,R in the game).
+- Design, patch (no hook, four bytes, no time): 0xF690 EE FF (XOR 0xFF) becomes 3E FF, 0xF695 B6 (OR (HL)) becomes BE (CP (HL)): the plotter writes back the scenery it has just stored; 0xF6F0 12 (LD (DE),A) becomes 1A (LD A,(DE)): the cells keep their colours. Everything else runs as before.
+- Design, hook 1 (0xF4EA, C3 22 F3, by JP, goes on to 0xF322): a box has just been shown: at 28 MHz set the sprites of all 13 records from +2, +3, +5 (not from +0, +1, +4: those are the next step); a record whose picture or half-cell changed gets its patterns first (two sets by turns). Free: all registers (0xF322 sets IX and B). SP is the game's stack.
+- Design, hook 2 (0xEFA3, 1C 16 00, once a row of a new room, 22 times): does INC E, LD D,0, then the sprites' clip window starts at line E * 8; after the last row (E = 24) all sprites off, clip window back to line 16. The new room covers the old figures row by row in the original too.
+- Design, hook 3 (0xD189, CD 00 F2): the three lines of the end page (rows 1 to 3) cover what stands there: cut the text's cells out of the sprites. The last pictures of the recording show it beside the lady's window.
+- Proved by drawing them: with the patch the screen holds the bare scenery; scenery plus these records is the original's screen, every pixel, in all 10,158 pictures of the recording, and every colour in 9,835; in the other 323 four empty cells of the cave (rows 4 and 6, columns 26 and 27) hold a left-over ink that shows only where a figure passes. Live with random keys: 9,177 of 9,177 in 13 rooms. A hit hero, his next life and the last life: 217 of 217.
+- Which display lines: the passes run free of the beam: a box is shown at any line, in the original torn when the beam is inside it. The sprites are set in under 5 lines of time right after the box; at worst one figure is cut at one line for one frame.
+- Pace: the patch costs nothing; hook 1 about 700 T, up to 2,500 T when four records change their picture, once to four times in a pass of 240,000 to 330,000 T: 0.99 expected. To get 1.00 let the copy at 0xF4CA run at 28 MHz and wait the rest out, less the hook's time.
+- Sprite memory: 4-bit patterns: at most 31 sprites on show, two sets: 62 of 128.
+- Hook memory: stubs in the ROM copy, hook page and pictures in banks of their own at slot 0 while a hook runs. BASIC and its ROM run all the time: the ROM copy must stay the 48K ROM but for its blank stretch. Nothing in the game's RAM. No variables in 0x2000-0x3FFF of the ROM copy.
+- Reads its own picture: no: the whole recording run twice, the second time with the patch: at the end all memory was equal but the four bytes, the figures on the screen and in the box store at 0xF848-0xFF92.
+- Build's own bytes: 0xF691, 0xF690, 0xF695, 0xF6F0; the stores of the records and 0xF848 on hold scenery without figures (read by 0xF5A2 and 0xF4AA only).
+- Start: the start file stands in BASIC at the joystick question (line 100): begin the build after USR 52624 (recording frame 700 is in play), or let BASIC ask as now.
+- Nearest finished game: Bounder (sprites from the game's own records, right after its copy). Different here: no wait for the beam at all, and BASIC between the passes.
+- Default 1: met: all 13 records are sprites, solid; one plotter, one caller.
+- Default 2: met: rooms, water, palm, ladders, fixed things, panel, texts stay on the ULA.
+- Default 3: met: record 0 in front, record 12 at the back, as the original draws them (from the last to the first).
+- Default 4: met: one fixed colour a kind from a table: hero dark white (see below), guard bright red, each sword as its owner; the room's things keep the ink the game gives their record (black in the house, yellow and magenta in the cave). No screen cell is read. Provisional.
+- Default 5: met: figures stay as long as the original shows them, see Hide and Event.
+- Hide 0xEFA3: the original keeps its figures +6 frames (recording): the new room is drawn from the top, one row of cells in a quarter of a frame, over the old figures; the clip window follows row by row.
+- Hide 0xF4EA: the original keeps its figures +0 frames (recording): a record whose +3 is 0xC0 or more was taken off by the box just shown.
+- Beam 0xF4EA: any line; see Which display lines.
+- Cells that hide a figure: none in the rooms seen: black ink on black paper never lies under a figure, the caves' paper is black and the ink set there is bright blue.
+- Figure colours: game: the room's things take the ink of record byte +9: 0xF6ED OR (IX+9): 0 in the house, 6 and 3 for platforms, bag and ladder pieces in the cave; the hero's and guard's 0x41 (bright blue) in the cave is replaced by their fixed colours
+- Attribute squares: none left
+- See-through effect: no: mask and ink (0xF690 XOR 0xFF, 0xF692 AND C, 0xF695 OR (HL)); the default (solid) stands
+- Player colour: dark white
+- Player colour, look at it: dark white is the rule's default, but the air of nearly all rooms is dark white too: only his ring is seen there. Best on the sheet (run/design/choice.png): black with a bright white ring, which is Zorro as drawn and stands out on wall, window and cave; bright blue and bright white also work. Build them from one table entry as NXC options (`Zorro black, white ring`); a person chooses the default from the picture.
+- Player figure: frame 2498, 53,144-71,164: record 0 at 0x637E (0xE8E2 writes it from his place); the box is the ink of his picture 2 at the record's place
+- Figure outline: mask: people and plant bring a ring of paper: its pixels above, below, left and right of the ink stay, 1 pixel, black (bright white if the hero is black); swords get a ring from their ink, the black things of the room none, for they are black. NXC option `No figure outlines`, off
+- Holes: the masks' own: between legs and arms open
+- Items: things to fetch are sprites
+- Paint names from the start: RECOLOUR (hero, guard, sword, barrel, star, plant, thing), COLOURS, colour_identity, scenery_map (room lists at (0x7400 + 2 * room), tiles by 0xED18)
+- Controls: BASIC asks: 1 keys, 2 Interface 2, 3 Kempston, 4 cursor; the game's own Kempston stays. Two keys held together at a pass's end (line 150) go back to the question.
+- Rooms: 0 to 14 (0xCD04), all in the recording, 13 of them (not 0 and 7) with random keys too.
+- Clean scenery: possible: stored cells put back in every pass: the screen holds the scenery alone
+- Smooth redesign: none: one screen a room; figures move by half cells every 3 to 5 frames and could glide on the way (figures only)
+- Blitter evaluation: DMA for the patterns of changed records (docs/DDMA.md), CPU for the rest
+- Draws 0xD195: colours of rows 2 and 3 for the end page, stays.
+- Draws 0xD2B5: row 1 cleared for the high score, stays.
+- Draws 0xD7C3-0xD7C7: a few cells of the room coloured once, stays.
+- Draws 0xED62: tiles of a new room and scenery that moves, stays.
+- Draws 0xEFBA: colours of a new room, stays.
+- Draws 0xF28C: letters and digits, stays; on the end page they cut the figures.
+- Draws 0xF4CF: box to the screen, stays, with scenery only.
+- Draws 0xF606: colours under a record put back, erases; writes what is there.
+- Draws 0xF6F0: ink of a figure's cells: sprite, writes nothing now.
+- Rewritten in the drawing code: 0xEC02 (kept HL of BASIC) only. The list on the fact page (by 0x11EC) is the ROM clearing memory after a forced fall into BASIC.
+- Event first start: first room, figures from the first pass on.
+- Event menu: BASIC page, figures none.
+- Event room change: 0xEF49: records emptied without erasing, the room drawn over them; figures go at 0xEFA3 row by row.
+- Event lost life: a star (picture 23) in the hero's place for some 15 passes, then he drops in from above: all records, no other drawer (forced: 0xCD11 = 0xEE).
+- Event game over: as lost life, then the end page over the still room and a tune (0xF712); the room's things stay (forced; the page is in the recording too).
+- Event second game: 0xD183 and the first room, as the first start.
+- Event pause: 0xF804: a text at the top (0xD152), figures stay; not reached (its key was never pressed).
+- Event box: none.
+- Event pick-up: the thing's record moves with him or its y goes to 0xC0.
+- Event level end: none, one map of 15 rooms.
+- Event ending: the hero climbs to the lady's window, then the end page; figures stay (recording, frame 47,700).
+- Not understood: none. Not reached: the pause; the high score line in play.
+- Biggest risk: small: hook 1 reads the shown half of the records, never the wanted half; the look of the hero's colour.
+- Design asks: effects, outlines, colour differs, colour none, items
+- Pace start: 103-106:3; 239-242:ENTER; 258-262:ENTER
+- Pace keys: K:L, K:R, K:U, K:D, K:F
+- Pace pass: 0xF2D2
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
-- [none: stage A0 only, nothing failed] failed: none
-- [none: stage A0 only] worked: none
+- [local: a plotter that stores what lies under it is made to write the same back] worked: four bytes, no time, no hook; the records' own "shown now" fields then place every sprite exactly.
+- [local: the hit hero forced with a small counter] failed: the counter runs downwards and small values end in one pass; its last value in the code (0xDD) gave the right start (0xEE). Cost: one run.
 
 ## Friction
 - reuse: [none: survey only]
@@ -45,10 +112,12 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 - scratch: [none: scratch kept outside the repository]
 
 ## Technique use
-- [none: no card or probe used this stage]
+- patch.scratch-redirect: the plotter runs on with an empty picture
+- patch.display-atomic-switch: sprites change right after the box is shown
 
 ## Lesson use
 - [none: no shared lesson read]
 
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
+- 2026-12-23 stage A1 (design: four changed bytes keep the figures off the screen, sprites from the thirteen records right after each box is shown).
