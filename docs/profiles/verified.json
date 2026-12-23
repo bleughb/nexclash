@@ -1964,8 +1964,8 @@
    "doc": "city_connection.md",
    "nex": {
     "plain": "bed32316e3c17624abdf068c5eb8d19b",
-    "sprites": "a012bb2b030b9a99beb32d1b186ca11f",
-    "nooutline": "1de3132cd53680398f06807eeeba4ece"
+    "sprites": "50921357d25c328a3c844ad4fa7cfb5b",
+    "nooutline": "522e5811eea95bc07cb9d80885aa530f"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -1978,8 +1978,8 @@
      "proof": "differential",
      "nex": {
       "plain": "bed32316e3c17624abdf068c5eb8d19b",
-      "sprites": "a012bb2b030b9a99beb32d1b186ca11f",
-      "nooutline": "1de3132cd53680398f06807eeeba4ece"
+      "sprites": "50921357d25c328a3c844ad4fa7cfb5b",
+      "nooutline": "522e5811eea95bc07cb9d80885aa530f"
      },
      "grade": "human-played"
     }

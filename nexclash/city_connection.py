@@ -40,7 +40,7 @@ SPECTRUM = [0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x
 BLACK, WHITE, RED = 8, 7, 2
 BRED, BYELLOW, BWHITE = 10, 14, 15
 OUTLINE = BLACK                 # the 1-pixel outline of every figure: change it here
-KINDS = {'car': WHITE, 'van': BYELLOW, 'cat': BRED, 'balloon': BWHITE, 'oil': BYELLOW, 'spike': BRED, 'can': RED}   # all on show in the first city
+KINDS = {'car': WHITE, 'van': BRED, 'cat': BWHITE, 'balloon': BYELLOW, 'oil': BYELLOW, 'spike': BRED, 'can': RED}   # all on show in the first city
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'city_connection_colours.json')    # a painting read back; none yet
 RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': 'docs/profiles/city_connection_colours.json', 'clear': False,
             'note': 'City Connection colour map (docs/COLOURS.md): key = picture byte (hex address, check = its value), bit = '
