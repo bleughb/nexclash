@@ -23,10 +23,6 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
-- observed: LD A,R used as a random number (0xD2FA, 0xD3A7, 0xDA25); 7 self-modified operand bytes (0xA3BF, 0xC8AA,
-  0xC973, 0xC981). Stack SP 0xDBEE, low water 0xCABD (SP also used as a data pointer). Code and stack are in the top 16K.
-- settled at A1 (Patch plan): the player is record 0xAE6A; fields, kinds and pictures are listed; nothing reads the private
-  tiles but the composer and the view copy; 0xD24C opens the picture row by row after a change of level.
 
 ## Patch plan (STANDARD 4-5)
 - First questions: clash: yes, strong to the eye: a figure is composed into tiles that keep the scenery's colour, so on black floors the ninja and the beasts are a green, cyan or yellow net in a net of the same colour, and on grass and boards they are black on dark texture. BASIC: no. Edition: 48K game (the listed file is a 128K-mode snapshot of it), one load. In play: yes. Relative: none known.
@@ -74,7 +70,6 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - Items: chest, key, scroll, bottle and the rest are sprites; the coloured block where the level map holds a gate or lift is scenery (tile colours 0xDC09-0xDC11, 0xDACA) and stays
 - Paint names from the start: RECOLOUR (ninja, axe_man, beast, swordsman, ogre, serpent, spider, bone_man, robed_man, burst, smoke, star, thing), COLOURS, colour_identity, scenery_map (tiles 0xF000 with colours 0xDC00, level blocks 0xC02C).
 - Controls: menu 1 keyboard, 2 Kempston, 3 cursor joystick, 4 Interface II, 0 start; the Kempston choice is the game's own and is kept. In play 5 6 7 8 and 0 with choice 3; 1 pauses, 2 calls Kwon.
-- Rooms: not forced: the recording plays all 21 levels and every place on the fact page that writes the screen in play is in it (18 of 18).
 - Clean scenery: possible: scrolling tiles: the ULA holds the scenery alone after every view copy
 - Smooth redesign: possible: the view moves by whole cells (8 pixels) with the ninja, one step a pass, a pass 2.3 to 5 frames; the ninja stands still in the middle but near the level's edges. Level map 96 x 48 codes at 0xDE00, unpacked by 0xB1A5 from 24 x 12 blocks (0x8700 + 288 a level) of 4 x 4 codes at 0xC02C; tile pixels 0xF000, colours 0xDC00. Only 0xB2A8 draws the window. The fast copy leaves about 0.8 frame of each pass idle: room for a view half a step on, on Layer 2, sprites half a step with it.
 - Blitter evaluation: CPU for the view copy (tile lookups cannot be a block copy); DMA for the patterns, at most 7 x 512 bytes a pass and usually under 1,500 (docs/DDMA.md)
@@ -126,7 +121,6 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 
 ## Lessons
 - [local: the composer given an empty picture] failed: it drew the right screen, but 800 bytes of the game's tiles and seven registers then differed from the original at every pass, and the divergence check rightly will not wave that through. Cost: one rebuild of two routines. Sign in the plan: "Build's own bytes" longer than 64 bytes. Cure: leave the composer alone and take its tiles out of the map for the length of the copy, from the bytes the game itself keeps for that.
-- [local: a table changed for the length of a copy] failed: it was given back right after the copy, but the opening of a closed picture reads the same table later, row by row: a coloured square stood under a thing for one pass. Found by the unit case that opens a picture on random scenes. Look for every reader before lending.
 - [local: the game's own masks and pictures laid over the build's scenery] worked: at every pass the result must be the original's window bit for bit; it proves place, picture and order without trusting the sprites' own model.
 - [local: figure colours chosen by the picture, not by who carries it] failed: a star is white in flight (record 6) but blinks on the floor (records 4, 5), where the game recolours its cells; it was built white in both. Found by the independent tester; every check passed. Cure: list the colour writers and compare what they write with the sprites, cell by cell; that check fails on the old build.
 - [local: ink taken for the body in every picture] failed: burst, smoke and star are light with thin dark lines; with ink as the body they came out as their own negatives. Draw every kind beside the original on a light and on a dark floor before choosing which half gets the colour.
@@ -155,3 +149,9 @@ open call site (open_calls.json sites empty). Screen writers that never ran (31,
 - 2026-12-23 stage B1 (figures noted at the composer, sprites at the view copy; clip window, texts and wipe).
 - 2026-12-23 stage B2 (hooks: the composer untouched, the map without figures for the length of the copy).
 - 2026-12-24 after the tester: a star on the floor blinks, bursts, smoke and stars light with dark lines, the ninja follows the last scene.
+
+## Look
+- Look moment 1: build 04666caa: same place, the grass above the brook at the start; the ninja walks in the same spot, dark white with a thin black edge, where the original has a green net on green; the beast at the right edge is bright pink, one colour over wall and floor.
+- Look moment 2: build 04666caa: as moment 1; the message bar is empty in both, panel and faces the same.
+- Look moment 3: build 04666caa: as moment 1; no square and no piece left behind round the two figures.
+- Look moment 4: build 04666caa: as moment 1; the beast is cut at the frame of the window as in the original.
