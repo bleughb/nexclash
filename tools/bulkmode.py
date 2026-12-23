@@ -2052,6 +2052,8 @@ class SpriteTap:
     0x34-0x39 / 0x75-0x79), the first sprite palette (NEXTREG 0x43, 0x40, 0x41, 0x44), the transparent index (0x4B) and the
     clip window (NEXTREG 0x19, its index reset by 0x1C bit 1; hookdiff.clip_box: no pixel outside it is drawn).
     NEXTREG writes come from the Next model's log (st['nrlog']), read in order before each port write and at each moment.
+    A Copper list (NEXTREG 0x61-0x63) that is started runs whole at once, its WAITs passed over: a list waits less than a frame, and
+    a moment is a frame's picture. One that runs every frame (mode 11) runs again at each moment. NEXTREG 0x7F reads what it wrote.
     Anchor sprites only (no relative sprites), mirrored, rotated and scaled (attribute 4 bits 4-3 and 2-1: x 1, 2, 4 or 8); the ULA is drawn in the standard colours."""
 
     def __init__(self, inner, st):
@@ -2063,8 +2065,11 @@ class SpriteTap:
         self.trans, self.pal_n, self._images = 0xE3, 0, {}      # pal_n: counts the palette's changes (image())
         self.clip, self.clipi = [0, 255, 0, 191], 0
         self.sent, self.dma, self.unsent = set(), False, []    # pattern halves (128 bytes) written; a DMA port written; shown()
+        self.cop, self.cop_at, self.cop_mode = bytearray(2048), 0, 0
 
     def read_port(self, regs, port):
+        if port == 0x253B and any(self.cop):                    # a hook asks what the list wrote (NEXTREG 0x7F)
+            self.sync()
         return self.inner.read_port(regs, port) if self.inner is not None else 0xFF
 
     def _attr_byte(self, n, k, val):
@@ -2076,37 +2081,62 @@ class SpriteTap:
     def sync(self):
         log = (self.st or {}).get('nrlog') or []
         for reg, val in log[self.seen:]:
-            if reg == 0x34:
-                self.sel34 = val & 0x7F
-            elif 0x35 <= reg <= 0x39:
-                self._attr_byte(self.sel34, reg - 0x35, val)
-            elif 0x75 <= reg <= 0x79:
-                self._attr_byte(self.sel34, reg - 0x75, val)
-                self.sel34 = (self.sel34 + 1) & 0x7F
-            elif reg == 0x43:
-                self.pal_sel, self.half = val, None
-            elif reg == 0x40:
-                self.pal_i, self.half = val, None
-            elif reg == 0x4B:
-                self.trans = val
-            elif reg == 0x19:
-                self.clip[self.clipi] = val
-                self.clipi = (self.clipi + 1) & 3
-            elif reg == 0x1C and val & 2:
-                self.clipi = 0
-            elif reg in (0x41, 0x44) and (self.pal_sel >> 4) & 7 == 2:      # the first sprite palette
-                was = self.pal9[self.pal_i]
-                if reg == 0x41:
-                    self.pal9[self.pal_i] = (val << 1) | (1 if val & 3 else 0)
-                elif self.half is None:
-                    self.half = val
-                    continue
-                else:
-                    self.pal9[self.pal_i], self.half = (self.half << 1) | (val & 1), None
-                self.pal_n += self.pal9[self.pal_i] != was
-                if not self.pal_sel & 0x80:
-                    self.pal_i = (self.pal_i + 1) & 0xFF
+            if reg == 0x61:
+                self.cop_at = self.cop_at & 0x700 | val
+            elif reg == 0x63:
+                self.cop[self.cop_at] = val
+                self.cop_at = (self.cop_at + 1) & 0x7FF
+            elif reg == 0x62:
+                self.cop_at, was, self.cop_mode = self.cop_at & 0xFF | (val & 7) << 8, self.cop_mode, val >> 6
+                if self.cop_mode and self.cop_mode != was:
+                    self._copper()
+            else:
+                self._write(reg, val)
         self.seen = len(log)
+
+    def _copper(self):
+        """The list from its start to its HALT (a WAIT for a line past the frame's end): the MOVEs, in order."""
+        for k in range(0, 2048, 2):
+            a, v = self.cop[k], self.cop[k + 1]
+            if a & 0x80:
+                if ((a & 1) << 8 | v) > 320:                    # not-address: lines
+                    return
+            elif a:
+                self._write(a, v)
+                if a == 0x7F:
+                    self.st['nr'][0x7F] = v
+
+    def _write(self, reg, val):
+        if reg == 0x34:
+            self.sel34 = val & 0x7F
+        elif 0x35 <= reg <= 0x39:
+            self._attr_byte(self.sel34, reg - 0x35, val)
+        elif 0x75 <= reg <= 0x79:
+            self._attr_byte(self.sel34, reg - 0x75, val)
+            self.sel34 = (self.sel34 + 1) & 0x7F
+        elif reg == 0x43:
+            self.pal_sel, self.half = val, None
+        elif reg == 0x40:
+            self.pal_i, self.half = val, None
+        elif reg == 0x4B:
+            self.trans = val
+        elif reg == 0x19:
+            self.clip[self.clipi] = val
+            self.clipi = (self.clipi + 1) & 3
+        elif reg == 0x1C and val & 2:
+            self.clipi = 0
+        elif reg in (0x41, 0x44) and (self.pal_sel >> 4) & 7 == 2:      # the first sprite palette
+            was = self.pal9[self.pal_i]
+            if reg == 0x41:
+                self.pal9[self.pal_i] = (val << 1) | (1 if val & 3 else 0)
+            elif self.half is None:
+                self.half = val
+                return
+            else:
+                self.pal9[self.pal_i], self.half = (self.half << 1) | (val & 1), None
+            self.pal_n += self.pal9[self.pal_i] != was
+            if not self.pal_sel & 0x80:
+                self.pal_i = (self.pal_i + 1) & 0xFF
 
     def write_port(self, regs, port, value, *x):
         self.sync()
@@ -2141,6 +2171,8 @@ class SpriteTap:
         if self.st is None:
             return []
         self.sync()
+        if self.cop_mode == 3:
+            self._copper()
         if not self.st['nr'].get(0x15, 0) & 1:
             return []
         out = []
@@ -4294,6 +4326,19 @@ def selfcheck():
     ishot = {'frame': 300, 'before_scr': blank, 'before_pic': looksbs.ula_picture(blank), 'after_scr': blank,
              'after_pic': looksbs.draw_layer(looksbs.ula_picture(blank), inside), 'layer': inside}
     want(inside and judge_items([ishot], 1.0, a)[0]['f'], 'a wrong colour inside the clip window passed item f: %r' % sorted(set(inside.values())))
+    # a Copper list (NEXTREG 0x61-0x63): nothing before it is started, then its sprite moves; NEXTREG 0x7F read back; the HALT ends it
+    cst = {'nr': {0x15: 1}, 'nrlog': [(0x43, 0x20), (0x40, 0x05), (0x41, 0xE0)]}
+    ctap = SpriteTap(None, cst)
+    ctap.write_port(None, 0x303B, 0)
+    for k in range(256):
+        ctap.write_port(None, 0x5B, 5 if k < 16 else 0xE3)
+    moves = [0x80, 184, 0x34, 0, 0x35, 40, 0x36, 40, 0x37, 0, 0x78, 0x80, 0x7F, 9, 0xFF, 0xFF, 0x34, 0, 0x38, 0]
+    cst['nrlog'] += [(0x62, 0), (0x61, 0)] + [(0x63, v) for v in moves]
+    idle_ = ctap.layer()
+    cst['nrlog'] += [(0x62, 0x40)]
+    ctap.read_port(None, 0x253B)
+    want(idle_ == {} and len(ctap.layer()) == 16 and (8, 8) in ctap.layer() and cst['nr'].get(0x7F) == 9,
+         'a Copper sprite list: %d pixels before its start, %d after, NEXTREG 0x7F %r' % (len(idle_), len(ctap.layer()), cst['nr'].get(0x7F)))
     # the Layer 2 tap (A223): a line on a transparent 256 x 192 Layer 2 at bank 8 (pages 16-21), shown by port 0x123B bit 1
     pg = {n: bytearray([0xE3]) * 8192 for n in range(16, 22)}
     pg[16][10 * 256 + 20:10 * 256 + 61] = bytes([0xFF]) * 41            # row 10, x 20-60, index 0xFF (white)

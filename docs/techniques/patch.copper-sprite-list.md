@@ -32,7 +32,7 @@ pace. Not when the frame's interrupt is free and the attributes fit into the bor
 
 **Assumptions.** Nothing else uses the Copper; sprites end above the list's line; two sets of patterns fit into 128 slots.
 
-**Validation gap.** Simulator, JNext and OverSpec only; no board.
+**Validation gap.** Simulator, JNext, OverSpec; no board. The bulk look runs a list whole when it is started.
 
 ## Recognise
 IFF1 is 0 on most lines (`cost`, the pace report's "interrupts off"), and no routine runs once a frame.
