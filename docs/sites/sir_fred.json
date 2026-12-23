@@ -1,0 +1,255 @@
+{
+ "game": "sir_fred",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.mover.entry",
+   "addr": "0x8017",
+   "bytes": "7d3dcb07e60e",
+   "mask": "ffffffffffff",
+   "note": "the shared XOR mover (22 callers, and the hero routine local.hero.draw falls into it): draws the graphic DE at the place HL (L = x pixel, H = y line) C rows of 2 bytes, and in the alternate set the graphic DE' at HL' C' rows, row by row interleaved through plotter.write and local.plotter.erase; either side may have 0 rows. Patched: LD A,L / DEC A / RLC A -> JP e_mv / NOP"
+  },
+  {
+   "name": "local.mover.body",
+   "addr": "0x801B",
+   "bytes": "e60efe0e2002",
+   "mask": "ffffffffffff",
+   "note": "the mover after its first three instructions (AND 14 / CP 14 / JR NZ): e_mv's own CALL continues here with the displaced instructions done, so the mover's RET comes back to the hook. Not patched"
+  },
+  {
+   "name": "local.mover.exit",
+   "addr": "0x8050",
+   "bytes": "d979a720f4c9",
+   "mask": "ffffffffffff",
+   "note": "EXX / LD A,C / AND A / JR NZ / RET: the mover's only RET, after the last row of both sides. Not patched"
+  },
+  {
+   "name": "local.hero.draw",
+   "addr": "0x7FFF",
+   "bytes": "cdaa84cdf780",
+   "mask": "ffffffffffff",
+   "note": "the hero (36 callers and one JP): CALL local.hero.keep (the last frame to local.hero.old, local.hero.frame cleared) / CALL local.hero.compose (three parts XORed into local.hero.frame, mirrored by flag), then sets local.hero.frame at (local.hero.place) and local.hero.old at (local.hero.prevplace), 24 rows each, and falls into local.mover.entry. Not patched"
+  },
+  {
+   "name": "local.hero.keep",
+   "addr": "0x84AA",
+   "bytes": "013000116684",
+   "mask": "ffffffffffff",
+   "note": "LD BC,48 / LD DE,local.hero.old / LDIR, then the 48-byte frame cleared. Not patched"
+  },
+  {
+   "name": "local.hero.compose",
+   "addr": "0x80F7",
+   "bytes": "3a9d846f2600",
+   "mask": "ffffffffffff",
+   "note": "XORs three 32-byte parts into local.hero.frame (tables at 0xABE0, 0xA7F8, 0xAFC8 by index), then mirrors it or waits (0x84D3, a delay of BC = 1000). Not patched"
+  },
+  {"name": "local.hero.frame", "kind": "value", "value": "0x8436", "note": "the hero's new 16 x 24 frame (2 bytes a row), the graphic local.hero.draw hands the mover"},
+  {"name": "local.hero.old", "kind": "value", "value": "0x8466", "note": "the hero's last frame, the graphic the mover XORs off"},
+  {"name": "local.hero.place", "kind": "value", "value": "0x8496", "note": "the hero's new place: L = x pixel, H = y line"},
+  {"name": "local.hero.prevplace", "kind": "value", "value": "0x8498", "note": "the hero's last place (every caller copies local.hero.place here before moving him)"},
+  {
+   "name": "local.screen.addr",
+   "addr": "0x8056",
+   "bytes": "7d0f0f0fe61f",
+   "mask": "ffffffffffff",
+   "note": "(L = x, H = y) -> the screen byte address in HL. Used by the mover and by 15 other routines (games/sir_fred.md, Sites). Not patched"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0x809D",
+   "bytes": "ae772c7aae77",
+   "mask": "ffffffffffff",
+   "note": "the mover's draw side, 3-byte rows: XOR (HL) / LD (HL),A / INC L / LD A,D / XOR (HL) / LD (HL),A (the 2-byte rows store at 0x8079 / 0x807D). Not patched: the ULA keeps every XOR"
+  },
+  {
+   "name": "local.plotter.erase",
+   "addr": "0x80E1",
+   "bytes": "ae772c7aae77",
+   "mask": "ffffffffffff",
+   "note": "the mover's alternate side, 3-byte rows, the same stores (2-byte rows at 0x80BD / 0x80C1). Not patched"
+  },
+  {
+   "name": "local.room.clear",
+   "addr": "0x73F7",
+   "bytes": "210058360011",
+   "mask": "ffffffffffff",
+   "note": "LD HL,attributes / LD (HL),0 / LD DE / LD BC,0x027F / LDIR: blacks out the play area's colours before a room is drawn (callers 0x7254 in local.room.setup, 0x6603). The room draw then overwrites every figure without the mover. Patched: LD HL,attributes -> JP e_clr (every sprite hidden, the figure list emptied)"
+  },
+  {
+   "name": "local.room.wipe",
+   "addr": "0x73FA",
+   "bytes": "360011015801",
+   "mask": "ffffffffffff",
+   "note": "LD (HL),0 onward: e_clr resumes here with HL set as the displaced instruction sets it. Not patched"
+  },
+  {
+   "name": "local.screen.wipe",
+   "addr": "0xE6FD",
+   "bytes": "210040110140",
+   "mask": "ffffffffffff",
+   "note": "LD HL,screen / LD DE / LD BC,0x1B00 / LD (HL),0 / LDIR: clears the whole screen before the menu (called at 0x5CF8, after a lost game). Patched: LD HL,screen -> JP e_wip (every sprite hidden, the figure list emptied)"
+  },
+  {
+   "name": "local.screen.wiped",
+   "addr": "0xE700",
+   "bytes": "11014001001b",
+   "mask": "ffffffffffff",
+   "note": "LD DE,0x4001 onward: e_wip resumes here with HL set as the displaced instruction sets it. Not patched"
+  },
+  {
+   "name": "local.blast.done",
+   "addr": "0x6799",
+   "bytes": "af327565",
+   "mask": "ffffffff",
+   "note": "XOR A / LD (local.blast.flag),A: the end of a blast, right after 0x6736 wiped its 6 x 6 cells (AND, no XOR): the bomb and its sparks are gone without a mover call. The hero's redraw (0x67A0) follows. Patched: JP e_bla / NOP"
+  },
+  {
+   "name": "local.blast.next",
+   "addr": "0x679D",
+   "bytes": "324165cd3294",
+   "mask": "ffffffffffff",
+   "note": "LD (0x6541),A onward: e_bla resumes here. Not patched"
+  },
+  {
+   "name": "local.curtain.line",
+   "addr": "0x93FC",
+   "bytes": "dd217d5c",
+   "mask": "ffffffff",
+   "note": "LD IX,COORDS: before each line of the curtains (0x93D4, 0x93E1: the ROM's DRAW from the two top corners). Patched: JP e_cur / NOP"
+  },
+  {
+   "name": "local.curtain.next",
+   "addr": "0x9400",
+   "bytes": "dd360080dd36",
+   "mask": "ffffffffffff",
+   "note": "LD (IX+0),128 onward: e_cur resumes here. Not patched"
+  },
+  {
+   "name": "local.room.setup",
+   "addr": "0x7236",
+   "bytes": "dd21d0f9af32",
+   "mask": "ffffffffffff",
+   "note": "room set-up (callers 0x5D36, 0xE6B8): CALL local.room.clear, then the room draw 0x699D (tiles by local.tile.print). Not patched"
+  },
+  {
+   "name": "local.tile.print",
+   "addr": "0x6CF0",
+   "bytes": "ed5b7f69eb29",
+   "mask": "ffffffffffff",
+   "note": "8 x 8 room tiles by overwrite (store 0x6D05). Not patched: scenery stays on the ULA"
+  },
+  {
+   "name": "local.rope.plot",
+   "addr": "0x8967",
+   "bytes": "cbefae77cdaa",
+   "mask": "ffffffffffff",
+   "note": "the point line (rope) XORs single pixels (0x896A, 0x8972). Not patched: an effect, as the original"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0x6C8A",
+   "bytes": "dde5dd4604dd",
+   "mask": "ffffffffffff",
+   "note": "attribute-only writer (no pixel store). Not patched"
+  },
+  {"name": "local.hero.swimret1", "kind": "value", "value": "0x9F3A", "note": "the return address of the swimmer's first mover call (left halves): the right halves follow at once"},
+  {"name": "local.hero.swimret2", "kind": "value", "value": "0x9F57", "note": "the return address of the swimmer's second mover call; with an empty new image (leaving the water) the next call draws the hero on land"},
+  {"name": "local.hero.diveret", "kind": "value", "value": "0x9FBA", "note": "the return address of the mover call that takes the hero on land off when he enters the water; the swimmer's calls follow"},
+  {"name": "local.hero.fightret", "kind": "value", "value": "0x7ADE", "note": "the return address of the hero's draw in the sword fight; his blade (two calls from 0x7B54) follows"},
+  {"name": "local.person.ret", "kind": "value", "value": "0x7CC1", "note": "the return address of the second person's mover call"},
+  {"name": "local.person.fight", "kind": "value", "value": "0x7C4F", "note": "the return address of the fight's call of local.person.draw (0x7C4C): the opponent's blade (two calls from 0x7B54) follows; the end sequence calls it elsewhere"},
+  {"name": "local.creature.offret", "kind": "value", "value": "0x70DD", "note": "the return address of the mover call that takes a creature off; it is put on again from 0x7135"},
+  {"name": "local.fish.ret", "kind": "value", "value": "0x6C31", "note": "the return address of the fish's mover call: one call takes it off, the next puts it on"},
+  {"name": "local.arrow.aimret", "kind": "value", "value": "0xA042", "note": "the return address of the bow's arrow while aiming: one call takes it off, the next puts it on"},
+  {"name": "local.blade.ret", "kind": "value", "value": "0x7B57", "note": "the return address of the sword blade's mover call (both fighters): one call takes it off, the next puts it on, right after the fighter's own draw"},
+  {"name": "local.curtain.coords", "kind": "value", "value": "0x5C7D", "note": "COORDS, the ROM's plot position: the value the displaced LD IX loads"},
+  {"name": "local.blast.flag", "kind": "value", "value": "0x6575", "note": "the blast's state, 0 at its end"},
+  {"name": "local.hero.redrawret", "kind": "value", "value": "0x9441", "note": "the return address of the mover call at 0x943E: the hero drawn alone; twice around scenery the game redraws under him (the lift 0x638D, the end of a blast 0xC9D0 / 0x67A0): the first takes him off"},
+  {"name": "local.spark.store", "kind": "value", "value": "0x65E9", "note": "XOR store of the blast's sparks"},
+  {"name": "local.rope.on", "kind": "value", "value": "0x896A", "note": "XOR store of the rope's points"},
+  {"name": "local.rope.off", "kind": "value", "value": "0x8972", "note": "XOR store of the rope's points"},
+  {"name": "local.item.store", "kind": "value", "value": "0x9C52", "note": "XOR store of a 16 x 8 item"},
+  {"name": "local.item.store2", "kind": "value", "value": "0x9C57", "note": "XOR store of a 16 x 8 item, its second byte"},
+  {"name": "local.arrow.store", "kind": "value", "value": "0xA056", "note": "XOR store of an 8 x 8 picture"},
+  {"name": "local.power.store", "kind": "value", "value": "0xB66F", "note": "XOR store of the power bar"},
+  {"name": "local.mask.write", "kind": "value", "value": "0x6759", "note": "the store after local.mask.store's AND"},
+  {"name": "local.mover.last", "kind": "value", "value": "0x80F7", "note": "the first byte after the mover"},
+  {"name": "local.blade.one", "kind": "value", "value": "0xAA98", "note": "one of the sword blade's parts (32 bytes each from 0xA7F8), for the unit cases"},
+  {"name": "local.blade.two", "kind": "value", "value": "0xAAB8", "note": "another"},
+  {"name": "local.hero.walkret", "kind": "value", "value": "0x81FB", "note": "the return address of the hero's draw as he walks: a move of one call"},
+  {"name": "local.creature.onret", "kind": "value", "value": "0x7138", "note": "the return address of the mover call that puts a creature on again"},
+  {"name": "local.hero.landret", "kind": "value", "value": "0x7E44", "note": "the return address of the hero's first draw on land as he leaves the water"},
+  {"name": "local.mover.shiftm", "kind": "value", "value": "0x80D0", "note": "the body's operand it writes itself: the shift of the main side"},
+  {"name": "local.mover.shifts", "kind": "value", "value": "0x808C", "note": "the body's operand it writes itself: the shift of the other side"},
+  {"name": "local.grave", "kind": "value", "value": "0xBA50", "note": "a gravestone (the picture reads R I P) drawn at local.hero.place, 16 rows, by the mover call at 0xE68F, not reached in the recording: not the hero, so not in his colour"},
+  {"name": "local.gfx.f01", "kind": "value", "value": "0x6542", "note": "a figure graphic the mover draws (8 rows; callers 0x68e8; 150 appearances in the recording); its fixed sprite colour is palette offset 14 (ink 6 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.hero.swim", "kind": "value", "value": "0x9900", "note": "the swimming hero's new frame, 32 x 16: the left half (16 rows of 2 bytes), the right half 32 bytes on; composed at local.hero.swimdraw from the graphics at 0xA678 and drawn as two sides at local.hero.place and 16 pixels to its right. The same bytes hold the second person's 24-row frame (local.person.draw)"},
+  {"name": "local.hero.swimright", "kind": "value", "value": "0x9920", "note": "the right half of local.hero.swim"},
+  {"name": "local.hero.swimold", "kind": "value", "value": "0x9940", "note": "the swimming hero's last frame, the left half, the graphic the mover XORs off (24 rows: the second person's last frame)"},
+  {"name": "local.hero.swimoldright", "kind": "value", "value": "0x9960", "note": "the right half of local.hero.swimold"},
+  {
+   "name": "local.tile.store",
+   "addr": "0x6D05",
+   "bytes": "77cdaa80",
+   "mask": "ffffffff",
+   "note": "local.tile.print's store: overwrites screen pixels. Not patched: the verify watches it (games/sir_fred.md, One switch a figure)"
+  },
+  {
+   "name": "local.cell.wipe",
+   "addr": "0x9C34",
+   "bytes": "36002410",
+   "mask": "ffffffff",
+   "note": "clears 8 pixel rows of a cell. Not patched: the verify watches it (games/sir_fred.md, One switch a figure)"
+  },
+  {
+   "name": "local.mask.store",
+   "addr": "0x6758",
+   "bytes": "a6772413",
+   "mask": "ffffffff",
+   "note": "AND (HL): an 8 x 8 tile's mask over the screen. Not patched: the verify watches it (games/sir_fred.md, One switch a figure)"
+  },
+  {
+   "name": "local.idle.read",
+   "addr": "0x93D0",
+   "bytes": "4e44c9c5",
+   "mask": "ffffffff",
+   "note": "LD C,(HL) / LD B,H / RET wherever HL points, ROM and screen too: BC is never used (the recording replayed with C complemented after every read: the same RAM but for a pushed copy of BC). Not patched: the verify watches it (games/sir_fred.md, One switch a figure)"
+  },
+  {
+   "name": "local.hero.swimdraw",
+   "addr": "0x9F25",
+   "bytes": "2a9684110099",
+   "mask": "ffffffffffff",
+   "note": "the swimming hero drawn: LD HL,(local.hero.place) / LD DE,local.hero.swim, C and C' = 16, then the mover twice (0x9F37 the left halves, 0x9F54 the right ones, x + 16). Not patched"
+  },
+  {
+   "name": "local.person.draw",
+   "addr": "0x7C90",
+   "bytes": "cdc27c210099",
+   "mask": "ffffffffffff",
+   "note": "the second person (the opponent of the sword fight, the figure of the end sequence): composes the hero's body parts into local.hero.swim (its operands pointed there and back by 0x7CDB), then the mover at 0x7CBE, 24 rows. The place is the operand at 0x7CA4 (0x7BA1, at the end 0xBBB1). Not patched"
+  },
+  {"name": "local.gfx.f04", "kind": "value", "value": "0xA5F8", "note": "a figure graphic the mover draws (16 rows; callers 0xedc3; 3 appearances in the recording); its fixed sprite colour is palette offset 10 (ink 2 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f05", "kind": "value", "value": "0xA618", "note": "a figure graphic the mover draws (8 rows; callers 0x7787; 172 appearances in the recording); its fixed sprite colour is palette offset 14 (ink 6 BRIGHT), the colour its cells showed at 67% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f06", "kind": "value", "value": "0xA958", "note": "a figure graphic the mover draws (16 rows; callers 0x8d82; 1 appearances in the recording); its fixed sprite colour is palette offset 14 (ink 6 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f07", "kind": "value", "value": "0xADC0", "note": "a figure graphic the mover draws (16 rows; callers 0x9da6, 0xa042; 657 appearances in the recording); its fixed sprite colour is palette offset 14 (ink 6 BRIGHT), the colour its cells showed at 74% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f08", "kind": "value", "value": "0xAE20", "note": "a figure graphic the mover draws (16 rows; callers 0x9da6, 0xa042; 48 appearances in the recording); its fixed sprite colour is palette offset 14 (ink 6 BRIGHT), the colour its cells showed at 98% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f09", "kind": "value", "value": "0xAE40", "note": "a figure graphic the mover draws (16 rows; callers 0x6c31; 217 appearances in the recording); its fixed sprite colour is palette offset 12 (ink 4 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f10", "kind": "value", "value": "0xAE60", "note": "a figure graphic the mover draws (16 rows; callers 0x6c31; 222 appearances in the recording); its fixed sprite colour is palette offset 12 (ink 4 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f11", "kind": "value", "value": "0xAE80", "note": "a figure graphic the mover draws (24 rows; callers 0x7233; 3 appearances in the recording); its fixed sprite colour is palette offset 14 (ink 6 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f12", "kind": "value", "value": "0xAF40", "note": "a figure graphic the mover draws (16 rows; callers 0x7787; 77 appearances in the recording); its fixed sprite colour is palette offset 14 (ink 6 BRIGHT), the colour its cells showed at 48% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f13", "kind": "value", "value": "0xB248", "note": "a figure graphic the mover draws (16 rows; callers 0x628a; 5 appearances in the recording); its fixed sprite colour is palette offset 14 (ink 6 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f14", "kind": "value", "value": "0xB388", "note": "a figure graphic the mover draws (16 rows; callers 0x628a; 3 appearances in the recording); its fixed sprite colour is palette offset 14 (ink 6 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f15", "kind": "value", "value": "0xB9B2", "note": "a figure graphic the mover draws (8 rows; callers 0x7138, 0x705d; 465 appearances in the recording); its fixed sprite colour is palette offset 12 (ink 4 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f16", "kind": "value", "value": "0xB9C3", "note": "a figure graphic the mover draws (8 rows; callers 0x7138, 0x705d; 358 appearances in the recording); its fixed sprite colour is palette offset 14 (ink 6 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f17", "kind": "value", "value": "0xB9D4", "note": "a figure graphic the mover draws (16 rows; callers 0x7138, 0x705d; 265 appearances in the recording); its fixed sprite colour is palette offset 11 (ink 3 BRIGHT), the colour its cells showed at 99% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f18", "kind": "value", "value": "0xB9F5", "note": "a figure graphic the mover draws (8 rows; callers 0x7138, 0x705d; 256 appearances in the recording); its fixed sprite colour is palette offset 15 (ink 7 BRIGHT), the colour its cells showed at 99% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f19", "kind": "value", "value": "0xF13B", "note": "a figure graphic the mover draws (8 rows; callers 0x7138; 456 appearances in the recording); its fixed sprite colour is palette offset 12 (ink 4 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f20", "kind": "value", "value": "0xF14C", "note": "a figure graphic the mover draws (8 rows; callers 0x7138; 346 appearances in the recording); its fixed sprite colour is palette offset 14 (ink 6 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f21", "kind": "value", "value": "0xF15D", "note": "a figure graphic the mover draws (16 rows; callers 0x7138; 259 appearances in the recording); its fixed sprite colour is palette offset 11 (ink 3 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"},
+  {"name": "local.gfx.f22", "kind": "value", "value": "0xF17E", "note": "a figure graphic the mover draws (8 rows; callers 0x7138; 248 appearances in the recording); its fixed sprite colour is palette offset 15 (ink 7 BRIGHT), the colour its cells showed at 100% of its appearances (games/sir_fred.md, Colours)"}
+ ]
+}

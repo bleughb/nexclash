@@ -1,0 +1,41 @@
+{
+ "id": "lesson.start-and-interrupt-on-the-nexts-own-rom",
+ "kind": "pitfall",
+ "claim": "FAILURE: Released builds without a ROM of their own reset at the first key on a Next: the snapshot stood in BASIC's PAUSE and returned into ROM code that NextZXOS's 48K ROM does not have.",
+ "limit": "Failure: checks on Sinclair's ROM or from behind the title. Warning: the survey names such a start. Probe: start cold on the Next's ROM, press a key, play. Fix: Sinclair's ROM as alternate ROM.",
+ "evidence": [
+  {
+   "game": "games/marsport.md",
+   "text": "Start at 0x1F3D, return to 0x1B76, filler there: both 1.0 builds reset at the first key. The commit also kept a page in slot 1 while interrupts ran, and NextZXOS's routine calls 0x386E (read, not traced). The plain build with Sinclair's ROM plays; the sprite build is still open.",
+   "shown_on": "jnext"
+  },
+  {
+   "game": "games/bubble_bobble.md",
+   "text": "Two 128K dumps start in BASIC: hooks on ROM code BASIC still runs reset one at the first key; the other stands in the 128K ROM's keypad code, which no 48K ROM has. Both are off the list; the start is now held against every ROM instruction the original runs.",
+   "shown_on": "jnext"
+  },
+  {
+   "game": "games/karnov.md",
+   "text": "The default build hung in its first frames: it waits with interrupts on while its page is in slot 1, where NextZXOS's routine calls 0x386E. Sinclair's ROM in slot 0 under the page ends the hang (ram_slot1_after_alt); other faults keep it open. Only a check with the Next's ROM names it.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "platform",
+ "card": "patch.whole-altrom-image",
+ "words": [
+  "PAUSE",
+  "statement loop",
+  "0x1B76",
+  "0x386E",
+  "NextZXOS ROM",
+  "own ROM",
+  "interrupt slot 1"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}

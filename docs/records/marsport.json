@@ -56,7 +56,7 @@
  "outputs": {
   "plain": {
    "file": "marsport.nex",
-   "md5": "a710a170739ab6d81e75b6d40909547e"
+   "md5": "600b9062f210262b5570c3902fb6d9ff"
   },
   "sprites": {
    "file": "marsport_sprites.nex",
@@ -67,10 +67,10 @@
  "status": {
   "title": "Marsport (48K)",
   "engine_col": "marsport (marsport.md)",
-  "build": "Marsport (1985)(Gargoyle Games)_sprites.nex (the figures as solid sprites with a paper outline (NXC option, on) over the unchanged screen)",
-  "software": "Quick verify (B2) passed on this build; the whole recording is not verified yet",
+  "build": "Marsport (1985)(Gargoyle Games)_sprites.nex 1.0: DOES NOT PLAY ON NEXTZXOS, it resets at the first key; a repair follows (the figures as solid sprites with a paper outline (NXC option, on) over the unchanged screen)",
+  "software": "The boot check refuses the sprite build (2026-12-24: the start needs ROM code NextZXOS's ROM does not have). Its earlier quick check ran on Sinclair's ROM and says nothing of a Next",
   "hardware": "Not tested.",
-  "next": "A hardware round."
+  "next": "The repair of the sprite build (games/marsport.md)."
  },
  "checks": [
   "asm2profile:marsport"
@@ -106,35 +106,12 @@
   {
    "application": "marsport.figures",
    "check": "the sprite layer against the plotter model at every plot",
-   "scope": "the recording",
+   "scope": "on Sinclair's ROM only: the build does not play on NextZXOS; the recording",
    "evidence": "games/marsport.md#results",
    "status": "pass",
    "build": "a4a0bca0"
   }
  ],
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-21",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "beta release after B2"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "a4a0bca07281dbb194a950ff6e40ac49",
-    "note": "the record's own build",
-    "mark": "beta",
-    "earned": "2026-12-21",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "beta release after B2"
-    }
-   }
-  ]
- },
  "checked": {
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
@@ -186,5 +163,45 @@
   "date": "2026-12-23",
   "accepted": "marsport",
   "via": "registered"
- }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "beta release after B2"
+  },
+  "board": [
+   {
+    "build": "a4a0bca07281dbb194a950ff6e40ac49",
+    "board": "JNext emulator with NextZXOS's ROM",
+    "date": "2026-12-24",
+    "result": "fail",
+    "who": "emulator run",
+    "output": "sprites",
+    "builds": {
+     "sprites": "a4a0bca07281dbb194a950ff6e40ac49"
+    },
+    "sources": "4bb7e3a15f3ea825",
+    "sources_from": "source at the build not recorded",
+    "note": "resets at the first key: it goes on through ROM code NextZXOS's ROM does not have; a repair follows"
+   }
+  ],
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "a4a0bca07281dbb194a950ff6e40ac49",
+    "note": "the record's own build",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "beta release after B2"
+    }
+   }
+  ]
+ },
+ "excluded": "The sprite build 1.0 does not play on NextZXOS: it resets at the first key (2026-12-24, seen on JNext). Its boot check refuses it, so the rebuild ends in an error. A repair follows and takes this line away (games/marsport.md). The plain build brings Sinclair's ROM and plays; `selftest.py --game marsport` still runs both."
 }
