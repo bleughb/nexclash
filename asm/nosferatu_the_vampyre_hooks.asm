@@ -76,6 +76,7 @@ V_RET     EQU 0x0052                            ; not-address: 2 bytes: e_icon's
 V_PASS    EQU 0x0054                            ; not-address: 0 = which nodes cover the figure, 1 = their masks
 V_SIG     EQU 0x0056                            ; not-address: 2 bytes: the sum over them
 V_IRQS    EQU 0x0050                            ; not-address: interrupts taken inside hooks
+V_SEEN    EQU 0x0055                            ; not-address: V_IRQS as a reading of the line began
 V_SEL     EQU 0x0051                            ; not-address: the Next register an interrupted hook had selected
 COST      EQU 0x0060                            ; not-address: 6 words by width / 4: 1/256 video lines a line of the copier; COST+12: its base
 LISTS     EQU 0x0070                            ; not-address: 4 words: the list heads
@@ -195,7 +196,7 @@ e_box:  ENTER
         call update
         xor a
         ld (V_BUSY),a
-        call tick
+        call tickm
         call pad
         pop iy
         pop ix
@@ -236,10 +237,8 @@ rline:  ld bc,HW_PORT_NEXT_REG_SELECT
         ld h,a
         ret
 
-; tick: V_EL += video lines since V_LAST; HL = the line. AF, BC, DE lost.
-tick:   ld a,(V_IRQS)
-        push af
-        call rline
+; tick: V_EL += video lines since V_LAST; HL = the line. AF, BC, DE lost. For the interrupt.
+tick:   call rline
         push hl
         ld de,(V_LAST)
         or a
@@ -250,14 +249,39 @@ tick:   ld a,(V_IRQS)
 .p:     ld de,(V_EL)
         add hl,de
         pop de                                  ; DE = the line
-        pop bc
-        ld a,(V_IRQS)
-        cp b
-        jr nz,tick                              ; an interrupt came in between and counted for itself
         ld (V_EL),hl
         ex de,hl
         ld (V_LAST),hl
         ret
+
+; tickm: tick for the main line, where interrupts are on (every box is drawn with an EI at its end): an interrupt either comes
+; before the reading and counts for itself, or after both numbers are written. Off for about 70 T at 28 MHz, shorter than the
+; interrupt's own signal: none is lost.
+tickm:  ld a,(V_IRQS)
+        ld (V_SEEN),a
+        call rline
+        push hl
+        ld de,(V_LAST)
+        or a
+        sbc hl,de
+        jr nc,.p
+        ld de,(V_NL)
+        add hl,de
+.p:     ld de,(V_EL)
+        add hl,de
+        pop de
+        ld a,(V_SEEN)
+        ld b,a
+        di
+        ld a,(V_IRQS)
+        cp b
+        jr nz,.again
+        ld (V_EL),hl
+        ld (V_LAST),de
+        ei
+        ret
+.again: ei
+        jr tickm
 
 ; pad: wait until the copier's own time at the game's speed has passed (V_EL lines are gone); the sprites are shown when the
 ; beam is below the picture meanwhile. Not when the caller ran faster than 3.5 MHz.
@@ -317,7 +341,7 @@ pad:    ld a,(V_SP7)
         ld a,(V_PEND)
         or a
         call nz,try_show
-        call tick
+        call tickm
         jr .lp
 .over:  ld d,e                                  ; lines gone << 8
         ld e,0

@@ -117,6 +117,8 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - [card patch.scratch-redirect §Use / do not use] failed: planned a hook at every node of the plotter to give it an empty source; not needed when zeros in the picture data draw nothing: no hook, no time. Warning: the plotter turns and rewrites its own data, so each hook there would have to hand back more state. Cost: none, seen before the first hook.
 - [local: the game's own copier was timed too low at the design stage] failed: the design took 6,300-10,900 T for a box's copy; a figure's usual box takes 14,000-24,000 T (173 to 588 T a line by width). Warning: the mean of a few boxes, small beasts among them. Cost: none, the room was larger than thought.
 
+- [kb lesson.nextreg-select-shared-state] failed: a wait that polls the video line kept two numbers (last line, lines gone); an interrupt between the two writes made the wait count 57 lines twice, once in 64 cases, seen only by the 20,000-frame verify's interrupt cases. Fixed: interrupts off for the two writes alone (70 T at 28 MHz, shorter than the interrupt signal); 1,803 places tried. Warning: a counter that says "an interrupt came" is read before the writes it guards. Cost: 50 minutes.
+
 ## Friction
 - reuse: [none: no missing piece noticed]
 - retries: [none: no counted attempt was lost]

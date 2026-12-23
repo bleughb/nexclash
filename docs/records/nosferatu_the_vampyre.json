@@ -64,7 +64,7 @@
   },
   "sprites": {
    "file": "nosferatu_the_vampyre_sprites.nex",
-   "md5": "021189f91ae6741bea5ce7b12a990cd5"
+   "md5": "68a78172ab4dd7d27e2a75bf041764b9"
   }
  },
  "repro": [],
@@ -128,9 +128,9 @@
   "next_experiment": "hardware: the figures keep their colours, stand behind the furniture, nothing is left in a new room or over a text page"
  },
  "built_from": {
-  "sources": "3998d4aaeca58cbf",
+  "sources": "ace55d7040deb306",
   "outputs": {
-   "sprites": "021189f91ae6741bea5ce7b12a990cd5"
+   "sprites": "68a78172ab4dd7d27e2a75bf041764b9"
   }
  },
  "results": [
@@ -140,7 +140,7 @@
    "scope": "both recordings",
    "evidence": "games/nosferatu_the_vampyre.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "021189f9"
+   "build": "68a78172"
   }
  ]
 }
