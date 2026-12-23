@@ -21,7 +21,6 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 
 ## Observations (basis; scope: this recording)
 - observed: 0xA976 writes 93% of the pixel bytes (5525 calls, 7 callers); 0x7F12 is a rectangle or character routine also used by the text entry; 0x8117 and 0x81D4 write attributes; 0x9FEB reads 0x5C00-0x5C3F. 11213 interrupts in 15001 frames (IM 2, I = 0xFC in play); the survey reads pace as frame wait. Bank 5 on show throughout; no bank paged at 0xC000 by 7FFD writes. 40 operand bytes rewritten at run time (0xA0A0-0xA5CD). R is read for random numbers. 34 code bytes differ from the listed file and are all written by the game itself.
-- inferred: figures and scenery are composed together before 0xA976 puts them on the screen; 0x5B00-0x5B3F is a line buffer written from the interrupt handler and 0x7ECB.
 - settled at A1 (Patch plan): who draws a person, and parts 1 and 2 (whole recordings of both). unknown: part 3, if there is one.
 
 ## Patch plan (STANDARD 4-5)
@@ -50,7 +49,6 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Hook memory: alt ROM image 1 at 0x2800, state page 21, data pages 40-55. 0xFA00-0xFBFF is the game's buffer.
 - Reads its own picture: no: both recordings run whole, a second time with every figure picture zeroed: at every moment looked at all memory from 0x5B00 up was equal but the pictures themselves, the buffer (0xF8FC-0xFB9D) and dead stack bytes.
 - Build's own bytes: none of code; the buffer 0xFA00-0xFBFF holds rooms without figures (written by 0xA4F5-0xA7CA, 0xA7FA, 0xB0CB; read by 0xA976).
-- Nearest finished game: The Great Escape and Head over Heels (figures cut by what stands in front); no code is shared.
 - Default 1: met: people, beasts and things are sprites, solid, cut by what stands in front of them.
 - Default 2: met: rooms, furniture, candlesticks, frame, texts, panel with its icons stay on the ULA.
 - Default 3: met: the game's own drawing order and its own pictures as masks.
@@ -73,9 +71,9 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Items: the things are sprites in one colour; the key (picture 0x1D) is all black in the original and yellow here, with an outline; in the hand they are icons on the panel, as in the original
 - Paint names from the start: RECOLOUR (jonathan, lucy, man, woman, nosferatu, dog, rat, bat, spider, thing), COLOURS, colour_identity, scenery_map (furniture pictures 0x00-0x18 by number, floor 0x7B-0x7E, walls 0x64-0x79).
 - Controls: N up, M down, Z left, X right, SYMBOL SHIFT takes, drops and fights; keys can be chosen in the menu, a joystick too (port 0x1F read at 0x950A): kept.
-- Rooms: not forced: two whole recordings, 83 entries; every kind of node that ran is in the table. Pictures never seen as a node: 0x21, 0x25, 0x48, 0x4E, 0x5A, 0x61.
+- Rooms: not forced: two whole recordings, 83 entries. Pictures never seen as a node: 0x21, 0x25, 0x48, 0x4E, 0x5A, 0x61.
 - Clean scenery: possible: rooms from node lists: the ULA holds the room without figures all the time
-- Smooth redesign: no scrolling: rooms stand still. Figures step 2 pixels every 3 frames or more; they could glide 1 pixel a frame between two steps: the cut shape is that of the place reached, so only where nothing stands in front.
+- Smooth redesign: no scrolling. Figures step 2 pixels every 3 frames or more; they could glide where nothing stands in front.
 - Blitter evaluation: CPU: 200 (part 1) to 390 (part 2) pattern bytes a frame on average in blocks of 128, below the crossover: 0.40 to 0.59 boxes a frame, 3.9 to 5.1 patterns a box, 22 at most; two thirds go out through a mask, byte by byte, which a transfer cannot do; the attributes are at most 220 bytes a switch, once a frame. The original's own copy to the screen (14,000 to 24,000 T a box) joins two half bytes into one, no plain copy either.
 - Draws 0xAA47, 0xAA5D, 0xAA73, 0xAAA6, 0xAABC, 0xAAD2, 0xAAE8, 0xA9FF, 0xAA15, 0xAB1C, 0xAB32, 0xAB48, 0xAB5E, 0xAB74, 0xA9CE: buffer to screen, by width, stays, with the clean room.
 - Draws 0xA561, 0xA585-0xA58B, 0xA5AF-0xA5BC, 0xA5E0-0xA5F3, 0xA617-0xA631, 0xA655-0xA675, 0xA699-0xA6C0, 0xA6E1-0xA70E, 0xA72E-0xA762, 0xA781-0xA7BB: nodes into the buffer, by width: figures: sprite; furniture and icons: stays.
@@ -83,7 +81,7 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Draws 0xB183-0xB185, 0xB19D-0xB1A3, 0xB1BB-0xB1C5, 0xB1DA-0xB1E8: floor into the buffer, stays.
 - Draws 0x8167-0x8179, 0x8190-0x81A6, 0x81D7-0x81DB: a room's colours, stays; black: sprites off.
 - Draws 0x7F4A-0x7F5C, 0x7F89-0x7F8A, 0x7F12-0x7F14, 0x7F34, 0x7F9C, 0x7FE8-0x7FEE: texts and page clear, stays; at a page clear the sprites go.
-- Rewritten in the drawing code: 0xA573, 0xA59D, 0xA5CE, 0xA605, 0xA643, 0xA687, 0xA6CF, 0xA71C, 0xA807 (kept SP); 0xA0A1, 0xA0A7, 0xA0B6, 0xA0BC (the box); 0xA94D, 0xA955, 0xA95F, 0xA967 (the box for walls); 0xA8B5, 0xA8DD (mirror bit); 0xABF4 and its like (kept SP in the shifters). None lies in a hooked instruction.
+- Rewritten in the drawing code: kept SP, the box, the box for walls, the mirror bit (0xA0A1-0xA0BC, 0xA573-0xA71C, 0xA807, 0xA8B5, 0xA8DD, 0xA94D-0xA967, 0xABF4). None lies in a hooked instruction.
 - Event first start: page clear, room build; figures shown at 0x8226.
 - Event menu: figures none.
 - Event room change: black for 34 to 50 frames, by 0x8213; figures off, then on at 0x8226.
@@ -98,11 +96,16 @@ Start: 1 on the menu (Play NEW game); the screen then shows the first room. N, M
 - Not understood: none. Not reached in the recordings: the end pages, a dark room (all forced on an emulator, equal), the tape load of part 2.
 - Parts: two (the menu of the game knows PART#1 and PART#2), no third. Part 2 is one tape block, 0x5B00-0x75EF: it writes no picture, no hook site and no start-up tail, so the build of part 1 plays part 2 when it is loaded from tape by the game itself; the converter also takes a snapshot of part 2 (its whole recording is verified). A saved game is the same block.
 - Biggest risk: time in part 2's crowded rooms, where the original itself runs late.
+- Look moment 1: yellow bathroom, Jonathan dark white, cut by the fireplace exactly as the original's; one magenta spider whole, one half behind the bath
+- Look moment 2: the same room and place; one spider behind the fireplace, cut by its posts, one by the wall; room and panel as the original
+- Look moment 3: Jonathan a step to the right; a spider free, a bit of one behind the hearth; nothing left behind where they were
+- Look moment 4: two spiders free on the floor, whole, black outline; they walk by chance, so they stand elsewhere than in the original's picture
 - Design asks: effects, outlines, colour differs, colour none, items
 - Pace start: 20-22:1; 110-206:X; 210-300:N
 - Pace keys: N, M, Z, X
 - Pace pass: 0x7E21
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-23, pace 0.9982 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
 
 ## Lessons
 - [local: this game's key tables only] worked: reading the key tables at 0x955D-0x9581 as (row, ignore mask) pairs gave the keys, and a keyed free run proved them.
