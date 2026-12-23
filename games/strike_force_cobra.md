@@ -65,8 +65,8 @@ Moving figures yes: the player's soldier and others walk the isometric rooms (pr
 - Paint: `RECOLOUR` (map key set:graphic:row, set 0 the soldiers, 1 the rest; 8-bit colours a pixel), `COLOURS`, `colour_identity`, `recolour`, `scenery_map` (scenerypaint.ula_map); no painting yet.
 - Pace plan: plotter, fills and copies run at 28 MHz with their hook, then wait until the original's time for that call has passed (a line a pixel row and a byte, fitted to 4,700 of the original's own calls; what is over goes to the next wait). The plotter's code lies in contended memory: its time is 1.23 times the plain sum of T states on a machine with contention, so the first hook measures whether this machine has it.
 - Controls: the game reads Kempston itself (0xF932): kept.
-- Pace start: 239:K:FIRE; 277-282:K:RIGHT; 297:K:FIRE; 325-328:K:RIGHT; 345:K:FIRE; 379-382:K:RIGHT; 405:K:FIRE; 433-434:K:RIGHT; 449:K:FIRE; 481-484:K:RIGHT; 501:K:FIRE; 529-532:K:RIGHT; 555:K:FIRE; 593-596:K:RIGHT; 614:K:FIRE; 641-644:K:RIGHT; 651-656:K:RIGHT; 663-668:K:RIGHT; 675-682:K:RIGHT; 695-698:K:RIGHT; 729:K:FIRE; 805-812:4; 820-905:K:UP; 906-947:K:RIGHT
-- Pace keys: K:RIGHT
+- Pace start: 239:K:FIRE; 277-282:K:RIGHT; 297:K:FIRE; 325-328:K:RIGHT; 345:K:FIRE; 379-382:K:RIGHT; 405:K:FIRE; 433-434:K:RIGHT; 449:K:FIRE; 481-484:K:RIGHT; 501:K:FIRE; 529-532:K:RIGHT; 555:K:FIRE; 593-596:K:RIGHT; 614:K:FIRE; 641-644:K:RIGHT; 651-656:K:RIGHT; 663-668:K:RIGHT; 675-682:K:RIGHT; 695-698:K:RIGHT; 729:K:FIRE
+- Pace keys: K:DOWN,K:RIGHT
 - Pace pass: 0xB448
 - Not covered: doors (0xA7), the lift part (0xAD) and pushed furniture move as scenery on the ULA; graphics 41, 48 and 62, which no run drew (41 has its colour); explosions (25-28, 43, 44) and laser beams (20) stay the original's black drawing, which hides the figures behind it.
 - Clean scenery: possible: rooms are drawn from wall tiles, one plotter and an attribute map, and figures are on a layer of their own.
@@ -90,7 +90,7 @@ Moving figures yes: the player's soldier and others walk the isometric rooms (pr
 
 ## Lessons
 - [local: the see-through candidate named a text printer, game specific] failed: survey line `See-through effect: yes` points at 0x64B6, which is the menu text printer (calls stop when play starts)
-- [local: the recording of this game starts on its team-select screen] worked: the recording's own first keys, played from that screen, reach play; one more key (4, then up) gives a room with a droid and a scientist for the look.
+- [local: the recording of this game starts on its team-select screen] worked: the recording's own first keys, played from that screen, reach play.
 
 - [local: A0 named the dirty-rectangle copier 0xF844 a figure plotter, game specific] failed: the design would have hooked a copier; reading its store loop (POP DE, LD (HL),E with no OR) and its source table 0xFB22 at A1 showed the back buffer and the real plotter 0x65A7. Cost: none beyond A1 reading. Early sign: callers pass only a rectangle number.
 - [local: this game's design read the loop counter, not the loop's entry] failed: the design gave the clear and the copy one row more than they work on (B = y1 - y0 + 2, but both loops are entered at their DJNZ). The build and its first check shared the mistake and agreed; a check of the copied rectangle alone found it. Sign missed: a whole-room copy of 193 rows would have written into the attributes.
