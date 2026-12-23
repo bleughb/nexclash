@@ -9,6 +9,12 @@
    "text": "The char printer reloads DE, A and HL after its three PUSHes and POP AF takes A and F back; the char hook saves nothing, runs those 13 instructions itself and resumes at +0x17: 305 -> 130 T a print, hook time 1141 -> 491 T a frame.",
    "quote": "305 -> 130 T a print on average",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/turmoil.md",
+   "text": "The divergence check named C, the flags and R after a draw, dead in every caller, and the RET of a game routine that a plotter copy in the alt ROM had called: its return address on the stack is not the original's. Every register given back and the routine copied too: no side effect left.",
+   "quote": "let plotter copies call copies, not the game's own subroutines",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
