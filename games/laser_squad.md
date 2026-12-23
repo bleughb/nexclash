@@ -66,6 +66,10 @@ Moving figures: yes (soldiers and shots move square by square on a scrolling til
 - Pace: OverSpec, the same keys held on the original and the build from the same place: 24 samples over 320 frames (scrolling right, scrolling up, a soldier turning) give the same place and the same action points in both, 1.00. Simulator, the recording's first 4,001 frames: hook time over the original 510 T a frame, 0.72% of 70,908 T (the B1 build of 2026-12-21 had 983 T).
 - Whole recording: the build beside the original at every hooked call of all 49,400 frames: 244,450 layer checks, 2,578 redraws, 44,906 sparks (122 over a soldier), 10,476 cells of the seen picture: no difference.
 - The look starts a game for two players: the start keys deploy both sides, end the first turn and open the door between them, so squad and enemies stand in one view with nobody armed and no chance in it.
+- Look moment 1: four yellow soldiers of the squad outside the door, eight green enemies in the corridor, one view; the build's picture is the original's, pixel for pixel
+- Look moment 2: same as moment 1, no pixel differs; nothing left where the cursor passed
+- Look moment 3: same, no pixel differs
+- Look moment 4: same, no pixel differs; no shot and no fallen soldier in the four moments
 - Design asks: effects, outlines, see-through, colour differs, unconvertible
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 
