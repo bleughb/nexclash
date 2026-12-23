@@ -298,7 +298,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Majikazo (majikazo): `majikazo.nex` a93d8daee95fff11ca5bb209fcd9e289, `majikazo_sprites.nex` 6ed402a2c3ec76a024a89938ab03c7e8; verified 2026-12-13
 - Kinetik (Firebird, 1987, 48K game on a 128K snapshot) (kinetik): `kinetik.nex` 9b54dc4f7f773b07028e30b3d77fcd98, `kinetik_sprites.nex` 34036e6a87d00d24a2bd34374d7c57eb; verified 2026-12-13
 - Eugene - Lord of the Bathroom (eugene_lord_of_the_bathroom): `eugene_lord_of_the_bathroom.nex` e978d57d4c6a2de7cafe84987bd56177, `eugene_lord_of_the_bathroom_sprites.nex` 41d9cef25d5ee150d0fee2957fdb488a; verified 2026-12-13
-- Karnov (karnov): `karnov.nex` 179986522d1dad0fec84155fcbf84c71, `karnov_sprites.nex` eb00463c8c7d46344a1b89c61b0ec6cb; verified 2026-12-24
+- Karnov (karnov): `karnov.nex` 179986522d1dad0fec84155fcbf84c71, `karnov_sprites.nex` 925333b45cb8210eeedf50becb411334; verified never
 - Thunderbirds (thunderbirds): `thunderbirds.nex` f934a10ef89865f0764e13a4eaba07ec, `thunderbirds_sprites.nex` e20dcd9755589548125bbce665a16e00; verified 2026-12-13
 - Sir Lancelot (sir_lancelot): `sir_lancelot.nex` 2e1c43897bf61696291bc677c43a67d3, `sir_lancelot_sprites.nex` 6e47f36e1c07055166fd5afd4ef7908b; verified 2026-12-13
 - Three Weeks in Paradise (48K) (three_weeks_in_paradise): `three_weeks_in_paradise.nex` 2f9a03d42dca91bfb51f5e25a60b9eba, `three_weeks_in_paradise_sprites.nex` c02b34683dfc3fb06e88ccd51bac793f; verified 2026-12-13
@@ -329,7 +329,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Laser Squad (128K) (laser_squad): `laser_squad.nex` 2f89a74dcfd982c2e191e4f07614e7e7, `laser_squad_sprites.nex` 6a2b5231dbd7dff73184569e698c65d9; verified never
 - Mad Mix Game (128K) (mad_mix_game): `mad_mix_game.nex` 84d156666f2dc98d6de3fc9e7f73f23c, `mad_mix_game_sprites.nex` 383243b1f20f9d5c69705180c6b83125, `mad_mix_game_nooutline.nex` 67a8f4d79a3bfd32c40677a290d4bb8d; verified never
 - Battlecar Marauder (128K) (marauder): `marauder.nex` e70743399fd007ef02c47d44e66541ca, `marauder_sprites.nex` 500db8c7461a33aeafa184af0cf7e686; verified never
-- Marsport (48K) (marsport): `marsport.nex` 600b9062f210262b5570c3902fb6d9ff, `marsport_sprites.nex` 0bac1f7113f84c08aadc4649618bae33; verified never
+- Marsport (48K) (marsport): `marsport.nex` 600b9062f210262b5570c3902fb6d9ff, `marsport_sprites.nex` a4a0bca07281dbb194a950ff6e40ac49; verified never
 - Mercenary: Escape from Targ (48K) (mercenary): `mercenary.nex` 9b4c691f5c84a6394d4900795509d395, `mercenary_sprites.nex` 3b9567f43a03c2337dc6c68e5a4d8734, `mercenary_fast.nex` 197c90a5deffc6315fec1d42e739ffa0; verified never
 - Mikie (48K) (mikie): `mikie.nex` 6b3e4b8f38e00039800e50fbce5723e3, `mikie_sprites.nex` 77b677a53dec4d8eaf7ba652ba1b5140; verified 2026-12-21
 - Ms. Pac-Man (128K) (ms_pac_man): `ms_pac_man.nex` 03611b1ca82657d004baaf57fa471bf4, `ms_pac_man_sprites.nex` 4f4abe8269f1d2cc36f57cbc801e4afb; verified never
