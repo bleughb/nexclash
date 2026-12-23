@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`, `patch.preserve-r`, `optimise.pattern-cache`
 
 ## Next session
-Stage: B2 (the counted check waits for the look fixes in the toolkit). Inputs: batman_the_movie.z80 (the recording's start state) sha256 45516e4c4281, batman_the_movie.rzx sha256 b63ea83e03e1 (50443 frames, all replayed), file to process md5 74d842ce22966e2ed66084c99c65ab51. Start with: `python tools/runner.py -d FOLDER next`.
+Stage: B2 (verify, look) done, beta; the whole-recording verify with stamp (B3) and a board are open. Inputs: batman_the_movie.z80 (the recording's start state) sha256 45516e4c4281, batman_the_movie.rzx sha256 b63ea83e03e1 (50443 frames, all replayed), file to process md5 74d842ce22966e2ed66084c99c65ab51. Start with: `python tools/runner.py -d FOLDER next`.
 
 ## Snapshot and start (0b)
 128K; recording start PC 0x5F9F, IM 2, DI, I = 0xEE, SP 0xEFEA, border 0, 7FFD = 0x00 (ROM 0, bank 0). The file to process is a menu-time snapshot. Plain: batman_the_movie.nex, tail 0x6271 (128 bytes untouched over the replay); 0x5B00-0x5BFF kept (112 bytes read there); boot not simulated (128K).
@@ -91,6 +91,8 @@ Moving figures: yes (Batman, gunmen, level 2 cars and Batmobile in preview.png).
 - Look moment 3: (build 00f5f9dd) as moment 2; the gunman comes in at the left edge, cut there as in the original, yellow with a dark white line round him
 - Look moment 4: (build 00f5f9dd) as moment 3; the gunman turned to the left, solid beside the ladder, his gun in his own colour; Batman unchanged, scenery and panel the original's
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 2 of 10 figure(s), never read at any moment (first frame 559 (build frame 558) at (32, 128): the edge's colour also goes on inside at 75 % of the places); the outline of 1 black figure(s) beside outlined ones (first frame 559 (build frame 558) at (108, 50)): a black outline would look the same: look; d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 259, (114, 100): look there); h not judged: the gaps of 2 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 559 (build frame 558) at (32, 103)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [local: recording-start state of a multiload 128K game, one title only] worked: the 131 executed bytes differing from the menu-time dump were operands the game writes itself; reading each run against the self-modified list showed no trainer, so the recording was kept with a `- Snapshot code:` line.
@@ -123,3 +125,4 @@ Moving figures: yes (Batman, gunmen, level 2 cars and Batmobile in preview.png).
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage 1 design (plotters, level blocks, pace and buffer readers read; nothing built).
 - 2026-12-23 stage B1 (hooks, engine, sites; levels 1 and 5): see Patch plan.
+- 2026-12-23 stage B2, passed at the first counted check (build 00f5f9dd); before it, the free look found a gap line and outline pixels in a body colour.
