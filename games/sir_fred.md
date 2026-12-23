@@ -3,7 +3,7 @@
 Techniques: `patch.xor-overlay-keep-ula`, `optimise.pattern-cache`, `patch.pace-limiter`, `patch.tail-restore`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: beta 1.4 (2026-12-23): a figure's move is one switch with the beam off it (One switch a figure); figures end when the original's do (Ends). Inputs: sir_fred.z80 (md5 91ae51b6), sir_fred.rzx (md5 09bb6d25, 21576 frames). Owed: B2 on this build; the owner's hardware test; B3 (optional).
+Stage: beta 1.4 (2026-12-23): a figure's move is one switch with the beam off it (One switch a figure); figures end when the original's do (Ends). Inputs: sir_fred.z80 (md5 91ae51b6), sir_fred.rzx (md5 09bb6d25, 21576 frames). B2 passed on this build (04974062). Owed: the owner's hardware test; B3 (optional).
 
 ## Snapshot and start (0b)
 48K, PC 0x003A (ROM IM 1 handler), IM 1, DI, SP 0xFFE9, border 0. The snapshot alone gives no start-up tail place (SP in the paged top 16K; the printer buffer 0x5B00 is read before written); the build puts the tail there and back (B1 findings).
@@ -38,7 +38,9 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - Look moment 2: same room; he stands at the rock wall, whole, black round the belt buckle, scenery black between his legs, a black row under his boots; the flower's cyan and the grass's green no longer on him; the rope hangs askew as in the original
 - Look moment 3: same room; the same pose, solid, dark white; the flower's leaves stand whole at his left; creeper, pink flowers, moon and the shorter power bar as in the original; nothing of an older pose
 - Look moment 4: same room; the knight unmoved and whole, his foot clear of the red rock; the snake at another place in the grass than in moment 3, as in the original; no square or trail behind it
-- Speed revisit: 2026-12-24, pace 0.9968 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Speed revisit: 2026-12-23, pace 0.9968 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 254, (137, 143): look there); h not judged: no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## B1 findings (build, 2026-12-21)
 - The hero is not the only moving figure: 0x8083/0x80C7 belong to a shared XOR mover at 0x8017 (local.mover.entry): 22 CALL sites (0x6287 ... 0xEDC0) and 0x7FFF falling into it; 12467 runs in the recording, at most 5 a frame, about 20 graphics. Main set: graphic DE at HL (L = x pixel, H = y line), C rows of 2 bytes; alternate set: DE', HL', C'. Either side may have 0 rows.

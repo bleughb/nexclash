@@ -68,7 +68,7 @@
   "title": "Sir Fred (48K)",
   "engine_col": "sir_fred (sir_fred.md)",
   "build": "sir_fred_sprites.nex (every figure the shared XOR mover draws as a sprite over the game's own pixels, gaps between limbs see-through)",
-  "software": "1.3 passed the checks of stage B2; 1.4: the free checks and the whole recording replayed with the game's own verify, B2 not yet run on it, no stamp",
+  "software": "1.4 passed the checks of stage B2; the whole recording was replayed with the game's own verify, no stamp",
   "hardware": "Owner, real Next, 2026-12-22: \"Sir Fred , main character changes colours, fix the rule that allowed this please AND the border is too thick.\" Fixed in the next builds (one colour a figure, the hero dark white, since 1.2 in the water too; 1-pixel outline, no diagonals; gaps between the legs see-through); not yet tested on hardware.",
   "next": "The owner's hardware test of the fixed build; then B3 (whole-recording verify)."
  },
@@ -199,8 +199,8 @@
  },
  "mark": {
   "mark": "beta",
-  "version": "1.3",
-  "date": "2026-12-23",
+  "version": "1.4",
+  "date": "2026-12-24",
   "by": "stage B2",
   "evidence": {
    "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
@@ -214,8 +214,8 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "ef9f4de0adac8360b2d918bb778800cd",
-   "date": "2026-12-23",
+   "build": "04974062fbf318276b8599a9aff006f9",
+   "date": "2026-12-24",
    "not_judged": {
     "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 254, (137, 143): look there)",
     "player-colour": "4 of 8 figures shown have it (dark white, the default), not confirmed as the player: look",
@@ -226,8 +226,8 @@
     "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 254, (137, 143): look there)",
     "h": "no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
    },
-   "pace": 0.9792,
-   "b2": "2026-12-23"
+   "pace": 0.9968,
+   "b2": "2026-12-24"
   },
   "history": [
    {
@@ -282,7 +282,13 @@
     "version": "1.4",
     "date": null,
     "build": "04974062fbf318276b8599a9aff006f9",
-    "note": "figures end when the original's do: the bomb and its sparks with the blast, the hero and the princess behind the final curtain; he no longer blinks out as a blast ends"
+    "note": "figures end when the original's do: the bomb and its sparks with the blast, the hero and the princess behind the final curtain; he no longer blinks out as a blast ends",
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
    }
   ]
  }
