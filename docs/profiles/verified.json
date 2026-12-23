@@ -8173,6 +8173,34 @@
     }
    ]
   },
+  "ae2cf2759996facce78239347b044951": {
+   "game": "Strike Force Cobra (48K)",
+   "doc": "strike_force_cobra.md",
+   "nex": {
+    "plain": "ca62d91c9b9a85dea78bd716a1260acd",
+    "sprites": "f264a7256f4f0966711718c6c0a67760",
+    "nooutline": "f70eb566796951bb1238bea128b7c8d1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "strike_force_cobra",
+     "game": "Strike Force Cobra (48K)",
+     "doc": "strike_force_cobra.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ca62d91c9b9a85dea78bd716a1260acd",
+      "sprites": "f264a7256f4f0966711718c6c0a67760",
+      "nooutline": "f70eb566796951bb1238bea128b7c8d1"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "4043b03c0cd83a6efc95f597393f4873": {
    "game": "Super Tank Simulator",
    "doc": "super_tank_simulator.md",
