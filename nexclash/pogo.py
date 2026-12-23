@@ -1,8 +1,10 @@
-"""Pogo (Ocean, 1984, 48K) - engine 'pogo': every figure a hardware sprite over the game's own XOR pixels
-(patch.xor-overlay-keep-ula): the body in its type's one fixed colour, a 1-pixel outline in one fixed colour (up, down,
-left, right), never a colour read from the screen. Three builds more are NXC options: `No figure outlines` (the bodies
-alone), `Player in game colour` and `Original see-through` (the outlines alone: the game's own XOR figures and their cells' colours show inside
-them). Facts and decisions: games/pogo.md; hooks: asm/pogo_hooks.asm; sites: docs/sites/pogo.json.
+"""Pogo (Ocean, 1984, 48K) - engine 'pogo': the game's own XOR figures stay on the ULA (patch.xor-overlay-keep-ula) and
+every figure gets hardware sprites over them. The default keeps the game's see-through look: the sprites hold only a 1-pixel
+outline in one fixed colour (up, down, left, right), and inside it the game's own pixels show, in the ink and brightness of
+the cells they cross. NXC options, each a byte of its own, alone or together: `Solid figures` (the sprites hold the bodies
+too, in their type's one fixed colour, never one read from the screen), `Solid, Pogo magenta` (the same, Pogo in the ink the
+game gives him), `No figure outlines` (alone: the original's own picture; with solid figures: the bodies alone). Facts and
+decisions: games/pogo.md; hooks: asm/pogo_hooks.asm; sites: docs/sites/pogo.json.
 
 One routine draws every moving figure (plotter.entry: the graphic DE, B rows of 3 bytes, XORed at byte column H >> 3,
 line L). Moves are XOR delta images (old pose XOR new pose in one graphic), so a figure is the XOR sum of its draws:
@@ -14,7 +16,7 @@ layer and hides every sprite. The ULA keeps the game's own pixels and colours.
 import collections
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, playercolour, runchecks, scenerypaint, seethrough, sitetable, tailplace, visiblecheck
+from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, tailplace, visiblecheck
 
 GAME = 'pogo'
 T = sitetable.load(GAME)
@@ -60,17 +62,18 @@ CLASS_NAMES = ('other', 'player', 'ball', 'snake', 'creature')
 CLASS_COL = (7, 7, 7, 2, 2)
 SPRITE_RGB8 = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)    # asm colours
 BALL = 2                        # not-address: the class whose rim is filled (asm fill)
-DEFAULT, NO_OUTLINE, SEE_THROUGH = 0, 1, 2      # the option byte v_opt
-COLOUR_NOTE = ('one fixed colour a figure type (%s), outline black; never read from the screen' % ', '.join(
+DEFAULT, SOLID, NO_OUTLINE, MAGENTA = 0, 1, 2, 4    # the options (added together); each has its own byte: v_sol, v_nol, v_mag
+SOLID_MENU, MAGENTA_MENU = 'Solid figures', 'Solid, Pogo magenta'      # menu lines (at most 25 characters), off on every menu
+COLOUR_NOTE = ('the game\'s own figures and cell colours inside a black outline; solid figures (option): one fixed colour a type (%s)' % ', '.join(
     '%s %d' % x for x in zip(CLASS_NAMES[1:], CLASS_COL[1:])))
 
 # Painting (docs/COLOURS.md): a figure here is the XOR sum of delta images, no graphic of its own, so a paint file gives each
 # type its one colour: entries 'type:<class>' with the same palette index (ink + 8 x BRIGHT) in all eight places.
 COLOURS = 'docs/profiles/pogo_colours.json'
-OUTPUTS = ('sprites', 'nooutline', 'seethrough')
+OUTPUTS = ('sprites', 'nooutline', 'solid', 'solidmagenta')
 PLAYER_INK = 3                  # not-address: the player's own ink in the game (its ink byte, 0x5DB6): magenta
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'outputs': OUTPUTS, 'colours': COLOURS, 'clear': False,
-            'note': 'Pogo: type:<class> (1 player, 2 ball, 3 snake, 4 creature) -> its colour (ink + 8 x BRIGHT) eight times'}
+            'note': 'Pogo, solid figures: type:<class> (1 player, 2 ball, 3 snake, 4 creature) -> its colour (ink + 8 x BRIGHT) eight times'}
 scenery_map = scenerypaint.ula_map      # the cubes are drawn straight into the screen's own cells
 
 
@@ -102,7 +105,7 @@ def colour_identity(peek):
 
 
 def recolour(nex, cmap):
-    """A sprite build (or its No figure outlines / Original see-through build) painted with cmap -> (bytes, info): only the
+    """A sprite build (or one of its option builds; the colours show where the figures are solid) painted with cmap -> (bytes, info): only the
     class colour table in the alt ROM bank changes. ValueError for any .nex that is not this build."""
     from . import recolour as rc
     banks = rc.banks(nex)
@@ -113,11 +116,12 @@ def recolour(nex, cmap):
             raise ValueError('not a Pogo sprite build: site %04X' % a)
     alt = bytearray(banks.get(ALT_PAGE // 2, b''))
     lo, at = ROM_ORG - 0x2000, p.syms['ccol'] - 0x2000      # not-address: places in the alt ROM page
-    opt = p.syms['v_opt'] - 0x2000                          # not-address: the option byte's place in the page
+    opts = [p.syms[k] - 0x2000 for k in ('v_sol', 'v_nol', 'v_mag')]     # not-address: the option bytes' places
     got, want = bytearray(alt[lo:lo + len(p.rom_code)]), bytearray(p.rom_code)
     for b in (got, want):
         b[at - lo:at - lo + len(CLASS_COL)] = bytes(len(CLASS_COL))
-        b[opt - lo:opt - lo + 1] = b'\0'
+        for o in opts:
+            b[o - lo] = 0
     if got != want:
         raise ValueError('not a Pogo sprite build of this version')
     alt[at:at + len(CLASS_COL)] = class_colours(cmap)
@@ -153,13 +157,16 @@ class Patch:
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         code = bytearray(rom_code or bytes.fromhex(h['rom']))
-        if option:
-            code[self.syms['v_opt'] - ROM_ORG] = option
+        for bit, sym, value in ((SOLID, 'v_sol', 1), (NO_OUTLINE, 'v_nol', 1), (MAGENTA, 'v_mag', PLAYER_INK)):
+            if option & bit:
+                code[self.syms[sym] - ROM_ORG] = value
         self.option = option
         self.cols = class_colours(load_colours() if cmap is None else cmap)
         if rom_code is None:
             code[self.syms['ccol'] - ROM_ORG:self.syms['ccol'] - ROM_ORG + len(self.cols)] = self.cols
         self.rom_code = bytes(code)
+        if option & MAGENTA:
+            self.cols = self.cols[:1] + bytes([PLAYER_INK]) + self.cols[2:]     # what the hook shows; the table keeps its own
         self.page_code = page_code or bytes.fromhex(h['page'])
         self.stub_extra = bytes.fromhex(h['setup'])
         self.tail_addr = None
@@ -220,8 +227,8 @@ def build(z80, out, name, say=print):
     say(tailplace.line(patch.info))
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
     b0, one, files = open(spr, 'rb').read(), True, {}
-    for menu, tag, q in ((figoutline.MENU, 'nooutline', dict(option=NO_OUTLINE)), (seethrough.MENU, 'seethrough', dict(option=SEE_THROUGH)),
-                         (playercolour.MENU, 'gamecolour', dict(cmap=dict(load_colours(), **{'type:1': [0, 0, [PLAYER_INK] * 8]})))):
+    for menu, tag, q in ((figoutline.MENU, 'nooutline', dict(option=NO_OUTLINE)), (SOLID_MENU, 'solid', dict(option=SOLID)),
+                         (MAGENTA_MENU, 'solidmagenta', dict(option=MAGENTA))):
         f = files[tag] = os.path.join(out, '%s_%s.nex' % (name, tag))
         zt.convert(z80, f, None, True, quiet=True, patch=Patch(**q), keep_printer_buffer=True)
         b1 = open(f, 'rb').read()
@@ -229,8 +236,11 @@ def build(z80, out, name, say=print):
         one = one and ndiff == 1
         say('Toggle    : "%s" %s  %s  %s' % (menu, os.path.basename(f), md5(f), 'the base with 1 byte changed'
                                              if ndiff == 1 else 'NOT one byte from the base (%d)' % ndiff))
-    toggles = dict(figoutline.toggle(os.path.basename(files['nooutline'])), **seethrough.toggle(os.path.basename(files['seethrough'])))
-    toggles.update(playercolour.toggle(os.path.basename(files['gamecolour'])))
+    toggles = figoutline.toggle(os.path.basename(files['nooutline']))
+    for menu, tag, what in ((SOLID_MENU, 'solid', 'every figure solid in one fixed colour (Pogo dark white); the default shows the scenery through '
+                             'them, as the original does'),
+                            (MAGENTA_MENU, 'solidmagenta', 'the solid figures, with Pogo in the magenta the game itself gives him')):
+        toggles[menu] = {'logic': False, 'what': what, 'default': os.path.basename(files[tag]), 'loading': None, 'colours': {}}
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump(dict(default=os.path.basename(spr), plain=os.path.basename(plain), colours={}, toggles=toggles, other=[]), f, indent=1)
     return not bad and not bad2 and one, patch
@@ -332,6 +342,11 @@ class Layer:
         self.used = False
 
 
+def _meet(a, b):
+    """Do two content boxes (columns bx0, bx1, lines by0, by1) share a column and a line?"""
+    return a[0] <= b[1] and b[0] <= a[1] and a[2] <= b[3] and b[2] <= a[3]
+
+
 class Model:
     """The figures the build shows: one XOR layer per figure, as the hooks keep them (independent of the patterns)."""
 
@@ -419,16 +434,16 @@ class Model:
         r.fill = fill(r.pix | r.ring) if cls == BALL else set()
 
     def expected(self, option=DEFAULT):
-        out = {}
-        for k in [k for k in self.order if self.recs[k].cls != 1] + [k for k in self.order if self.recs[k].cls == 1]:
+        out, solid = {}, option & (SOLID | MAGENTA)
+        seq = [k for k in self.order if self.recs[k].cls != 1] + [k for k in self.order if self.recs[k].cls == 1]
+        for n, k in enumerate(seq):
             r = self.recs[k]                            # the player's layers painted last: in front (look item d)
-            if option != NO_OUTLINE:
-                for p in r.ring:
+            if not solid and r.cls != 1 and any(_meet(r.box, self.recs[q].box) for q in seq[n + 1:]):
+                continue                                # behind another figure: no outline through that one's body
+            if not option & NO_OUTLINE:
+                for p in r.ring | (r.fill if solid else set()):
                     out[p] = (r.pal, 2)
-            if option == DEFAULT:
-                for p in r.fill:
-                    out[p] = (r.pal, 2)
-            if option != SEE_THROUGH:
+            if solid:
                 for p in r.pix:
                     out[p] = (r.pal, 1)
         return out
@@ -650,7 +665,7 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
             cells.add(cl)
             if _lit(after, *q):
                 lit.add(cl)
-                if q not in lay and patch.option != SEE_THROUGH:
+                if q not in lay and patch.option & (SOLID | MAGENTA):
                     uncov.add(cl)
     return fl, kind, ns.now - (so.registers[RT] - R[RT]), (len(cells), len(uncov), len(lit))
 
@@ -840,6 +855,7 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('a draw joins another figure of its class', 'neg_key', b'\0\0'),
     ('the outline of the lower side missing', 'neg_ring', b'\0\0\0'),
     ('a ball not solid inside its rim', 'neg_fill', b'\0\0\0'),
+    ('an outline kept behind another figure', 'neg_vis', b'\x3e\xc0'),
     ('the level start leaves the layers', 'neg_clr', b'\0\0\0'),
     ('speed left at 28 MHz', 'neg_spd', b'\xf1\0\0\0'),
     ('depth by start order (no move to the front)', 'neg_front', b'\0\0\0'),
@@ -863,7 +879,7 @@ def negative_patches(patch):
         else:
             off = a - ROM_ORG
             rom[off:off + len(new)] = new
-        out.append((name, Patch(patch.prof, bytes(rom), bytes(page))))
+        out.append((name, Patch(patch.prof, bytes(rom), bytes(page), SOLID if sym == 'neg_fill' else DEFAULT)))
     out.append(('the outline missing', Patch(option=NO_OUTLINE)))
     out[-1][1].option = DEFAULT                # judged as the default build
     return out
@@ -888,7 +904,7 @@ def pace_lines(patch):
 
 def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
-    say('Engine    : %s (plotter hook: each figure an XOR layer shown as sprites over the pixels, level start hides all)' % GAME)
+    say('Engine    : %s (plotter hook: each figure an XOR layer, its outline sprites round the game\'s own pixels, level start hides all)' % GAME)
     ok, patch = build(z80, out, name, say)
     say('Colours   : %s' % COLOUR_NOTE)
     for r in list(a.rzx or []):
@@ -900,10 +916,11 @@ def auto(a, z80, name, out, say):
         if not u:
             fails['no unit case captured'] = 1
         co = {}
-        for option, menu in ((NO_OUTLINE, figoutline.MENU), (SEE_THROUGH, seethrough.MENU)):
-            co[menu] = verify(Patch(option=option), r, stop=min(quick or 1500, 1500))[0]
+        for option, menu, n in ((SOLID, SOLID_MENU, 6000), (NO_OUTLINE, figoutline.MENU, 1500), (MAGENTA, MAGENTA_MENU, 1500),
+                                (SOLID | NO_OUTLINE, SOLID_MENU + ' + ' + figoutline.MENU, 1500)):
+            co[menu] = verify(Patch(option=option), r, stop=min(quick or n, n))[0]
             fails.update({'%s: %s' % (menu, k): v for k, v in co[menu].items() if k.endswith('!')})
-        painted = Patch(cmap={'type:%d' % k: [0, 0, [9 + k] * 8] for k in range(1, 5)})
+        painted = Patch(option=SOLID, cmap={'type:%d' % k: [0, 0, [9 + k] * 8] for k in range(1, 5)})
         co['painted'] = verify(painted, r, stop=min(quick or 600, 600))[0]
         fails.update({'painted: ' + k: v for k, v in co['painted'].items() if k.endswith('!')})
         lives = verify(patch, None, LIVES_FRAMES, z80=z80, keys=LIVES_KEYS)
@@ -915,7 +932,7 @@ def auto(a, z80, name, out, say):
         outcomes = {}
         for nm, q in negative_patches(patch):
             nc = verify(q, r, stop=min(quick or 1500, 1500))[0]
-            nu = unit_tests(q, states)
+            nu = unit_tests(q, states) if q.option == patch.option else {}      # the states hold this build's sprites
             outcomes[nm] = any(k.endswith('!') for k in nc) or any(k.endswith('FAIL!') for k in nu)
         runchecks.negatives(runchecks.RUN, outcomes)
         missed = [k for k, v in outcomes.items() if not v]
@@ -925,7 +942,7 @@ def auto(a, z80, name, out, say):
             ', '.join('%s %d' % (k, v) for k, v in sorted(u.items())), len(outcomes) - len(missed), len(outcomes)))
         ok = ok and not fails
         say('Verify    : %s  %d frames, %d segments, %d plot hooks, %d level starts, %d menu screens, %d figures shown (sum), '
-            '%d sprite pixels; the two option builds and a painted build %s frames -> %s' % (
+            '%d sprite pixels; four option builds and a painted build %s frames -> %s' % (
                 os.path.basename(str(r)), c['frames'], c['segments'], c['plot'], c['clear'], c['off'] + c['off_de'] + c['off_hl'],
                 c['figures shown (sum over hooks)'], c['sprite pixels compared'], ', '.join(str(x['frames']) for x in co.values()),
                 'IDENTICAL' if not fails else 'FAILED %s' % fails))
@@ -934,13 +951,15 @@ def auto(a, z80, name, out, say):
         say('Figures   : draws the layers do not take %d, with no free layer %d, layers larger than a square %d, '
             'bytes lost by a window move %d' % (c['draws the layers do not take'], c['draws with no free layer'],
                                                  c['layers larger than a square'], c['layer bytes lost by a window move']))
-        method = ('at every hook exit, the colour cells under each shown figure\'s pixels: lit on the ULA in the '
-                  'original, and lit with no opaque sprite pixel over them in the build')
+        v = co[SOLID_MENU]          # the default shows the game's own figures and their cells' colours on purpose
+        method = ('the Solid figures build (the default keeps the game\'s own figures and colours in sight by choice), at '
+                  'every hook exit, the colour cells under each shown figure\'s pixels: lit on the ULA in the original, and '
+                  'lit with no opaque sprite pixel over them in the build')
+        nums = [v[k] for k in ('visible colour cells checked', 'cells with a figure pixel not covered',
+                               'cells with the figure lit on the ULA (original)')]
         say('Colours   : method: %s; %d cells checked, %d with a figure pixel not covered, %d lit in the original' % (
-            method, c['visible colour cells checked'], c['cells with a figure pixel not covered'],
-            c['cells with the figure lit on the ULA (original)']))
-        visiblecheck.report(runchecks.RUN, method, c['visible colour cells checked'],
-                            c['cells with a figure pixel not covered'], c['cells with the figure lit on the ULA (original)'])
+            (method,) + tuple(nums)))
+        visiblecheck.report(runchecks.RUN, method, *nums)
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:220]))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))

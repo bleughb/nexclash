@@ -10,10 +10,11 @@
 ; A layer is a window of WC x WR bytes (screen bytes, rows), placed at (column - 1, line - 9) when it starts and
 ; moved (content kept, what falls out counted) when a draw does not fit. An empty layer ends its figure.
 ; Each figure: 4 sprites of 16 x 16 (4-bit), a 32 x 32 square 4 pixels left of its first content column and one
-; line above its first content row; body pixels (index 1) in the class's one fixed colour (ccol; never read from the
-; screen), a 1-pixel outline (index 2, OUTLINE: up, down, left and right neighbours only), and a ball (class 2) solid:
-; the pixels inside its rim in the outline colour. v_opt: 0 the default; 1 no outline (`No figure outlines`); 2 the
-; outline alone, so the game's own XOR figure and its cells' colours show inside it (`Original see-through`). Sprites
+; line above its first content row. The default is the game's own see-through look with an outline: the sprites hold only
+; the 1-pixel outline (index 2, OUTLINE: up, down, left and right neighbours only), and inside it the game's XOR figure and
+; its cells' colours show on the ULA (vis: where two figures meet, the one behind goes without its outline). Three option bytes, each on alone or with the others: v_nol no outline; v_sol solid
+; figures: body pixels (index 1) in the class's one fixed colour (ccol; never read from the screen), and a ball (class 2)
+; solid: the pixels inside its rim in the outline colour; v_mag solid figures too, the player in this ink. Sprites
 ; in layer order (a later layer in front). Each layer has two pattern sets used in turn, so a shown sprite's pattern is
 ; never rewritten.
 ; The hook does the layer work first, then runs the plotter's own rows (pl_go, a copy whose row loop stays in it).
@@ -405,14 +406,16 @@ qd_1:   ld d,a
         ld (hl),a               ; now rows E up are clear
         jp q_h
 
-; the colour of each class's figures (palette offset: ink + 8 x BRIGHT), never read from the screen. nexclash/pogo.py
+; the colour of each class's solid figures (palette offset: ink + 8 x BRIGHT), never read from the screen. nexclash/pogo.py
 ; CLASS_COL holds the same table; a paint file replaces it.
 ccol:   db 7                    ; class 0: a caller not in the table
         db 7                    ; 1 the player: dark white
         db 7                    ; 2 the balls
         db 2                    ; 3 the object: the snake
         db 2                    ; 4 the list: the creatures
-v_opt:  db 0                    ; 0 the default, 1 `No figure outlines`, 2 `Original see-through`
+v_sol:  db 0                    ; 1: `Solid figures`
+v_nol:  db 0                    ; 1: `No figure outlines`
+v_mag:  db 0                    ; the player's own ink in the game: `Solid, Pogo magenta` (solid figures, he in this ink)
 rom_end:
 
 ; ---- the state page's own code (Next page SPAGE, seen at slot 6 while a hook runs; built into the page) ---------
@@ -937,9 +940,17 @@ bx_3:   ld (V_NR),a
         ret
 
 ; colour: the class's fixed colour -> R_PAL. HL, DE, A lost.
+; The player in v_mag's ink where that is set.
 colour: ld e,(iy+R_CLS)
         ld d,0
-        ld hl,ccol
+        ld hl,v_mag
+        ld a,(hl)
+        or a
+        jr z,co_t
+        ld a,e
+        dec a
+        jr z,neg_ink            ; the player: HL = v_mag
+co_t:   ld hl,ccol
         add hl,de
 neg_ink:
         ld a,(hl)
@@ -1087,26 +1098,24 @@ bm_5:   or (ix-2)
         ld de,8
         add ix,de
         djnz bd_m
-        ld a,(v_opt)
+        ld a,(v_nol)
         or a
-        jr nz,bd_o
-        ld a,(iy+R_CLS)         ; a ball: solid inside its rim
+        ld hl,IMG+1             ; no outline: the ring taken out
+        call nz,bd_z
+        ld hl,v_mag
+        ld a,(v_sol)
+        or (hl)
+        jr nz,bd_f
+        ld hl,IMG               ; the default: the figure's pixels taken out, so the game's own show inside the outline
+        call bd_z
+        jr bd_s
+bd_f:   ld a,(v_nol)
+        or a
+        jr nz,bd_s
+        ld a,(iy+R_CLS)         ; solid figures: a ball solid inside its rim
         cp 2
 neg_fill:
         call z,fill
-        jr bd_s
-bd_o:   ld hl,IMG+1             ; an option: 1 the ring taken out, 2 the pixels (the outline alone)
-        dec a
-        jr z,bd_o1
-        dec l
-bd_o1:  ld a,(V_NZ)
-        add a,a
-        add a,a
-        ld b,a
-        ld de,2
-bd_o2:  ld (hl),d
-        add hl,de
-        djnz bd_o2
 bd_s:
         ld a,(iy+R_SET)         ; the set not shown: (layer x 2 + set) x 2 = its first 256-byte pattern slot
         xor 1
@@ -1149,6 +1158,17 @@ bd_2:   ld (V_E1),a
         ld bc,IMG+16*8+4
         call qd
         pop iy
+        ret
+
+; bd_z: every second byte from HL in rows 0 .. V_NZ - 1 of the square cleared (IMG: the pixels, IMG + 1: the ring).
+bd_z:   ld a,(V_NZ)
+        add a,a
+        add a,a
+        ld b,a
+        ld de,2
+bz_l:   ld (hl),d
+        add hl,de
+        djnz bz_l
         ret
 
 ; fill: a ball solid inside its rim: every pixel of rows 0 .. V_NZ - 1 between the figure's (pixels and ring) leftmost
@@ -1585,8 +1605,63 @@ pt_e:   ld a,c
         ld (V_HI),a
         ret
 
+; vis: A = attribute 3's flags for layer IY (HL: its entry in the order list): 0xC0 shown, 0x40 hidden. In the default a
+; figure is an outline round the game's own pixels, so the outline of a figure behind would cut lines through the
+; body of one in front of it: a layer whose content box meets a box in front of it goes without its outline until they part.
+vis:    ld a,(iy+R_CLS)
+        dec a
+        ld a,0xC0
+        ret z                   ; the player: nothing is in front of him
+        ld c,l
+        ld hl,v_mag
+        ld a,(v_sol)
+        or (hl)
+        ld a,0xC0
+        ret nz                  ; solid figures hide what is behind them
+        ld a,(V_N)
+        ld b,a
+        ld hl,ORDER
+vs_l:   ld a,(hl)
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        add a,REC & 0xFF        ; the records lie in one page
+        ld ixl,a
+        ld ixh,REC >> 8
+        ld a,l
+        cp c
+        jr z,vs_n               ; the layer itself
+        jr nc,vs_t              ; a later layer: in front
+        ld a,(ix+R_CLS)
+        dec a
+        jr nz,vs_n              ; an earlier one: only the player's is in front
+vs_t:   ld a,(ix+R_BX1)
+        cp (iy+R_BX0)
+        jr c,vs_n
+        ld a,(iy+R_BX1)
+        cp (ix+R_BX0)
+        jr c,vs_n
+        ld a,(ix+R_BY1)
+        cp (iy+R_BY0)
+        jr c,vs_n
+        ld a,(iy+R_BY1)
+        cp (ix+R_BY0)
+        jr c,vs_n
+neg_vis:
+        ld a,0x40
+        ret
+vs_n:   inc l
+        djnz vs_l
+        ld a,0xC0
+        ret
+
 ; pent: layer IY on the next 4 sprites of the stream: 2 x 2 blocks of 16 x 16 at its square.
-pent:   ld a,(hl)               ; HL: the layer's entry in the order list
+pent:   push hl
+        call vis
+        pop hl
+        ld c,a
+        ld a,(hl)               ; HL: the layer's entry in the order list
         add a,a
         add a,(iy+R_SET)
         add a,a
@@ -1619,7 +1694,7 @@ spr:    ld a,l                  ; one sprite: X, Y, attribute 2, visible + 5th b
         out (SATP),a
         ld a,d
         srl a
-        or 0xC0
+        or c
         out (SATP),a
         ld a,d
         and 1
