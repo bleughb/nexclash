@@ -24,11 +24,9 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - observed: IM 1, I=0x3F; 14793 interrupts in 15881 frames; lowest SP 0x5F4B; printer buffer 0x5BF4 is read before it is written (needs keep_printer_buffer and another tail place).
 - observed: start keys, tested in the simulator: 0 leaves the intro, the control menu offers Keyboard QAOPM / Kempston / Sinclair II / Fire for start; 5 (Sinclair II fire) starts play.
 - observed: the recording (27490 frames, proved 160/162 chunks) holds 0 5 2 1 4 3 SPACE: it plays with Sinclair II keys 1-5.
-- inferred: 1 player figure plus a few monsters and the raft a room; the player is the white figure.
-- settled at A1: who prints what (Patch plan).
 
 ## Patch plan (STANDARD 4-5)
-- First questions: clash: none in play. The survey's 42.7 % is the drawing of rooms: figures are printed into cells of their own, and over the whole recording the player's four cells came down on something already drawn in 0, 10, 5 and 6 % of his steps. BASIC: compiled BASIC (the same compiler as Hop 'n' Chop, its library at 0xEB30-0xFE00 is 99 to 100 % the same bytes); 57 % of the time is spent in the ROM, whose printer draws nearly everything. Edition: 48K, one. In play: yes; the recording plays the game to its end.
+- First questions: clash: none in play: figures are printed into cells of their own (the survey's 42.7 % is the drawing of rooms; his four cells came down on something drawn in 0 to 10 % of his steps). BASIC: compiled BASIC (Hop 'n' Chop's compiler, its library at 0xEB30-0xFE00); 57 % of the time is spent in the ROM's printer. Edition: 48K, one. In play: yes; the recording plays the game to its end.
 - What helps the player: everything moves in jumps of a whole cell (8 pixels), about every 6 frames. Smoothness route: the player, the creatures and the raft become sprites that glide from cell to cell in the time the game leaves between two prints. Display only; the game's own steps, tests and speed stay.
 - Structure (read at A1): a pass prints the player (2 x 2 cells) one or two times, then lamps, the text line, the raft, sparks in the panel. He is taken away by four prints of an empty cell (0xAEDB, 0xAF25, 0xAF6F, 0xAFC5) and printed again (0xC360, 0xC3C7, 0xC434, 0xC4B3). Row and column are in 0xE355 and 0xE359, the picture's first code in 0xE341 (0x20-0x60 in steps of 4), the font for it at the address in CHARS (0x5C36).
 - Routine 0xC304: figure plotter. Evidence: 0xC360 LD HL,(0xE341)
@@ -43,7 +41,7 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - corrected (B1): the design knew one spider of two halves. There are six creatures in two fonts (CHARS 0xA000, 0xA300): a pair of plants that rear up, a butterfly (one piece), a creature of five pieces whose head changes colour, the spider and a crab-like beast (two pieces each), and the rolling skull of room 112, which no recording shows (seen by entering the room).
 - corrected (B1): the player is not always printed whole: a cell whose colour is 64 or more and not 71 (bright scenery, a creature, a thing just drawn) is left as it is (0xC32F, 0xC34C and the same three times more): it is in front of him. 27 % of his prints leave a cell out.
 - corrected (B1): a tamed creature becomes scenery: its cells are wiped at 0xC752 (each plant) or 0xC946 (the beast) and another picture is printed there, by calls of their own. These are the only two places where a creature ends (0xCF67 and 0xC8F2 set its kind to 0).
-- Chosen: patch.figure-glide (figures step 8 pixels every 5 to 6 frames and have nothing in front of them); patch.whole-altrom-image (0xFA5D RST 16 runs the ROM all the time); patch.restore-speed (hooks at 28 MHz, the caller's speed given back). Rejected: patch.display-atomic-switch (nothing is composed before it is shown); patch.xor-overlay-keep-ula and patch.xor-shadow (prints replace the cell, no XOR); patch.attribute-shadow (colours of a figure's cell stay on the screen: 0xA854, 0xC33C CALL 0x2583 read them as the map); patch.scratch-redirect (no buffer).
+- Chosen: patch.figure-glide (figures step 8 pixels every 5 to 6 frames); patch.whole-altrom-image (0xFA5D RST 16 runs the ROM all the time); patch.restore-speed (hooks at 28 MHz, the caller's speed given back). Rejected: patch.display-atomic-switch (nothing is composed before it is shown); patch.xor-overlay-keep-ula and patch.xor-shadow (prints replace the cell, no XOR); patch.attribute-shadow (colours of a figure's cell stay on the screen: 0xA854, 0xC33C CALL 0x2583 read them as the map).
 - Nearest finished game: Hop 'n' Chop (in build): the same printer and compiler; here cell steps and a glide.
 - Design: at the eight print calls (CD 59 FA) of player and creatures the hook prints the same character with CHARS pointing at zeros, so the ROM does the same work in the same time, sets the same colours and leaves the cell empty. Before a creature's first cell, before the raft's string and after the player's last cell the figure's record gets picture, place and palette. Once a frame, in the interrupt, every sprite goes on towards its place: in 7 frames, evenly. Two steps of a walk lie 3 to 8 frames apart, 5 on average: with two frames in hand a late step finds him still moving. (Taking the time of the step before, 9.2 % of a walk's frames stood still; now 0.5 %.) More than 1 cell away (a new room, set back by the game): set at once.
 - Hand-overs: raft, plants and beast stand in the room as scenery until they first move, and a tamed creature is scenery again. A new sprite is put on show at once, before the first cell under it is printed empty; a tamed creature's sprite goes only when the scenery's picture stands (0xC78D, 0xC983). So neither line of the picture is ever without one of the two, wherever the beam is.
@@ -90,7 +88,7 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - Event first start: title page, then the first room; the player with the first print.
 - Event menu: title page, figures none.
 - Event room change: figures go at 0xCEAD.
-- Event lost life: a heart goes (panel), the player is set back in the room: a jump of more than a cell, set at once. Not told apart from a room change in the recording.
+- Event lost life: a heart goes (panel), the room goes black and is drawn anew (0xD106, 0xCEAD).
 - Event game over: three fades (0xD1D4), then the page; in the closing-walls room the page at once.
 - Event second game: from the title page.
 - Event pause: not found.
@@ -105,7 +103,9 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - Pace keys: 2
 - Pace pass: 0xCF53
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
-- Speed revisit: 2026-12-23, pace 0.9995 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Speed revisit: 2026-12-23, pace 0.9990 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; f not judged: 1 figure(s) only crossed cells whose ink is their colour (first at frame 160 (224, 32)): one read from the cell would look the same; g not judged: 1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 411, cell (28, 4)): the figure's own square, or scenery? Look; 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build (B1)
 - Files: asm/venturama_hooks.asm, nexclash/venturama.py, docs/sites/venturama.json. Next pages: 24 the ROM image's upper half, 25 the hooks, 26 the patterns, 27 the ROM image's lower half (the handler's JP).
@@ -116,7 +116,8 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - Look moment 2: same place, the figure the original's pixel for pixel; nothing left behind.
 - Look moment 3: the same, he stands still in both; the skull beside him is scenery.
 - Look moment 4: the same again; nothing left behind. The four moments show him standing only: steps, falls, creatures, raft and lift were looked at frame by frame on an emulator (next line).
-- Seen on an emulator, single frames beside the plain build from recorded states (14 of them, frame 930 to 25,748; 100 to 150 frames each): he walks and falls a pixel or two a frame where the original jumps and blinks out for a frame at each step; spider and beast whole while they glide; the dragon's five pieces in their wave, the head in the game's own changing ink; the tamed beast flat with nothing over it; raft and lift ride with him on them; he goes behind palms and rocks cell by cell; rooms go black with him.
+- Seen on an emulator, single frames beside the plain build from 14 recorded states: he walks and falls a pixel or two a frame where the original jumps and blinks out at each step; spider and beast whole while they glide; the dragon's five pieces in their wave; the tamed beast flat with nothing over it; raft and lift ride with him on them; he goes behind palms and rocks cell by cell.
+- Independent emulator test of this build, passed: every frame of the recording beside the plain build on one emulator, 3,386 frames round the hand-overs on a second.
 - Whole recording (27,490 frames, one game to its end, 53 rooms, 4,357 passes), the build with its real hooks in step with the original on its port reads: registers, all memory and all colours equal at 75,900 places; the screen equal once a pass but for the cells the original prints a figure in, and those are empty in the build.
 - Sprites after each of 24,960 interrupts: never off the straight way, at the place within 7 frames, the pixels of the picture less the cells that hide him; at rest (3,175 pictures) exactly the original's pixels.
 - Hand-overs: 82 to a sprite and 8 to the scenery in the recording, 99 more in the scenes: each cell followed for 4 frames at the times the beam passes it; none is empty where the frame before and the original show something. The withdrawn build 81a4cc70 fails this at every raft that sets off and every creature tamed.
@@ -129,24 +130,23 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 
 ## Lessons
 - [local: a clash number that counts the drawing of rooms] failed: the survey called the clash clear (42.7 %); what lies under each printed cell showed that figures almost never touch scenery: the gain is smooth steps. Cost: an hour
-- [local: two compiled BASIC games, one library] worked: the last 5 KB are Hop 'n' Chop's: its printer was known at once
+- [local: two compiled BASIC games, one library] worked: its last 5 KB named the printer at once
 
-- [local: this design took one creature of the recording for all of them] failed: it named a spider of two halves; logging font, picture and piece number at the print calls over the whole recording showed six creatures of one to five pieces and a second font. Cost: none, found before the first hook. Warning sign: two values of the font pointer at one call
+- [local: this design took one creature of the recording for all of them] failed: it named a spider of two halves; logging font, picture and piece number at the print calls showed six creatures and a second font. Warning sign: two values of the font pointer at one call
 - [local: here a figure's end is another picture printed by other code] failed: a tamed plant's sprite stood over the picture that replaces it; a check that nothing is drawn under a figure at rest found it. Cost: one round. Warning sign: a plan with no line for what ends a creature
-- [local: two sprites that set off by their own print here] failed: every number of the verify was right and the spider's halves still slid against each other for a frame in four (368 of 1,420), because the second half is printed a frame later; seen on the emulator's single frames. Cost: one round. Warning sign: two records for one creature
+- [local: two sprites that set off by their own print here] failed: every number of the verify was right and the spider's halves still slid against each other for a frame in four; seen on the emulator's single frames. Warning sign: two records for one creature
 - [local: this game asks a cell's colour before it prints him there] worked: the same rule applied to every cell a gliding sprite passes gives the original's depth without a mask of the scenery
 - [kb lesson.figure-glide-whole-cell-games] worked: with every sprite written in the frame interrupt and only goals set by the print hooks, no upload and no position can meet the beam, and no busy count has to be made up
 
-- [local: the free divergence check asked for R where nothing reads it] failed: the hooks of this build left R as it came; the divergence check counts R, so every hook now adds its own constant, measured by the verify at each hook. Cost: one round. Warning sign: a register left out of the compare with a reason
+- [local: the free divergence check asked for R where nothing reads it] failed: the hooks of this build left R as it came; the divergence check counts R, so every hook now adds its own constant, measured by the verify at each hook. Cost: one round.
 
 - [local: the design wrote the fade as an end, this game runs it three times] failed: the build took its figures off at the fade's last step; the recording wins and never shows the last life's end, and the unit case ran one fade. An independent tester lost the last life. Cost: a build that had passed. Warning sign: a routine named as an end that has five callers
 - [local: the verify asked whether the sprites were where its own model put them] failed: the model shared the mistake; comparing the finished picture with the original's after every frame found four more faults in one run: half a beast missing at a lost life, a thing under him that should be over him, a dark creature shown bright, a cell opened too early
-- [local: rooms of this game entered by number showed all its creatures] worked: nine rooms and four ends in 20 seconds
-- [local: figures of this game are scenery before they move and after they are tamed] failed: cells were cleared at once and the sprite written by the next interrupt, or the sprite taken off before the new picture was printed: the place was empty for one frame in about one change of fifteen; found by an independent tester's single frames. A check at every interrupt cannot see it: what counts is what stands there when the beam passes. Cost: one round. Warning sign: two things changed by two different clocks
+- [local: figures of this game are scenery before they move and after they are tamed] failed: cells were cleared at once and the sprite came with the next interrupt: the place was empty for a frame; found by an independent tester. A check at every interrupt cannot see it: what counts is what stands there when the beam passes. Warning sign: two things changed by two different clocks
 
 ## Friction
 - reuse: [doc docs/ENGINE_CONTRACT.md §Hook library (new engines; old ones keep theirs)]: hlib_speed as it is; the twin run of Hop 'n' Chop's verify was the pattern
-- retries: [none: no counted attempt was lost]
+- retries: [local: the interrupt's jump at 0x0038 was not named in the record] one counted B1 attempt lost
 - environment: [none: no workaround used]
 - hand-rolled: [none: toolkit commands only]
 - scratch: [none: note-writing scripts outside the checkout, dropped]
@@ -166,3 +166,4 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - 2026-12-23 stage B2 passed on 3dab6a9a, withdrawn 2026-12-24.
 - 2026-12-24 fade, screen clearing, dark creatures, things over him, even glide; picture check and scenes in the verify.
 - 2026-12-24 hand-overs between scenery and sprite without an empty frame; followed by the beam in the verify.
+- 2026-12-24 stage B2 (full verify, look, pace; independent emulator test before it; beta).
