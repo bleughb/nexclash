@@ -18,6 +18,600 @@
    "from": "0x004F",
    "to": "0x0051",
    "why": "Intentional three-byte jump to the IM 1 exit hook (irq_out) in the alt ROM image 1."
+  },
+  {
+   "image": 1,
+   "from": "0x2021",
+   "to": "0x2021",
+   "why": "The dot plotter (0xACA9: XOR (HL) / LD (HL),A / RET) meets dots above the screen: ROM 1 addresses. The store is dropped on both machines; both callers (0xAD42, 0xADB2) load A anew at once; the flags reach only F', overwritten before any test. Proof, 2026-12-23: the original replayed with these 99 bytes complemented stays in sync over all 31 recordings, RAM and registers the same at every frame end but seven, where F' (or, in t21, the plot the interrupt cut) differs for one or two frames and then agrees again."
+  },
+  {
+   "image": 1,
+   "from": "0x2042",
+   "to": "0x2042",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2063",
+   "to": "0x2063",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2084",
+   "to": "0x2084",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x20A5",
+   "to": "0x20A5",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x20C6",
+   "to": "0x20C6",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x20E7",
+   "to": "0x20E7",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2100",
+   "to": "0x2100",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2121",
+   "to": "0x2121",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2142",
+   "to": "0x2142",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2163",
+   "to": "0x2163",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2184",
+   "to": "0x2184",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x21A5",
+   "to": "0x21A5",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x21C6",
+   "to": "0x21C6",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x21E7",
+   "to": "0x21E7",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2200",
+   "to": "0x2200",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2221",
+   "to": "0x2221",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2242",
+   "to": "0x2242",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2263",
+   "to": "0x2263",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2284",
+   "to": "0x2284",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x22A5",
+   "to": "0x22A5",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x22C6",
+   "to": "0x22C6",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x22E7",
+   "to": "0x22E7",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2300",
+   "to": "0x2300",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2321",
+   "to": "0x2321",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2342",
+   "to": "0x2342",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2363",
+   "to": "0x2363",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2384",
+   "to": "0x2384",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x23A5",
+   "to": "0x23A5",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x23C6",
+   "to": "0x23C6",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x23E7",
+   "to": "0x23E7",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2400",
+   "to": "0x2400",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2421",
+   "to": "0x2421",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2442",
+   "to": "0x2442",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2463",
+   "to": "0x2463",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2484",
+   "to": "0x2484",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x24A5",
+   "to": "0x24A5",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x24C6",
+   "to": "0x24C6",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x24E7",
+   "to": "0x24E7",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2500",
+   "to": "0x2500",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2521",
+   "to": "0x2521",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2542",
+   "to": "0x2542",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2563",
+   "to": "0x2563",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2584",
+   "to": "0x2584",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x25A5",
+   "to": "0x25A5",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x25C6",
+   "to": "0x25C6",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x25E7",
+   "to": "0x25E7",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2600",
+   "to": "0x2600",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2621",
+   "to": "0x2621",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2642",
+   "to": "0x2642",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2663",
+   "to": "0x2663",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2684",
+   "to": "0x2684",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x26A5",
+   "to": "0x26A5",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x26C6",
+   "to": "0x26C6",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x26E7",
+   "to": "0x26E7",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2700",
+   "to": "0x2700",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2721",
+   "to": "0x2721",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2742",
+   "to": "0x2742",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2763",
+   "to": "0x2763",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2784",
+   "to": "0x2784",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x27A5",
+   "to": "0x27A5",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x27C6",
+   "to": "0x27C6",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x27E7",
+   "to": "0x27E7",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2808",
+   "to": "0x2808",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2829",
+   "to": "0x2829",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x284A",
+   "to": "0x284A",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x286B",
+   "to": "0x286B",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x288C",
+   "to": "0x288C",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x28AD",
+   "to": "0x28AD",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x28CE",
+   "to": "0x28CE",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x28EF",
+   "to": "0x28EF",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2908",
+   "to": "0x2908",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2929",
+   "to": "0x2929",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x294A",
+   "to": "0x294A",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x296B",
+   "to": "0x296B",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x298C",
+   "to": "0x298C",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x29AD",
+   "to": "0x29AD",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x29CE",
+   "to": "0x29CE",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x29EF",
+   "to": "0x29EF",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2A08",
+   "to": "0x2A08",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2A29",
+   "to": "0x2A29",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2A4A",
+   "to": "0x2A4A",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2A6B",
+   "to": "0x2A6B",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2A8C",
+   "to": "0x2A8C",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2AAD",
+   "to": "0x2AAD",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2ACE",
+   "to": "0x2ACE",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2AEF",
+   "to": "0x2AEF",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2B08",
+   "to": "0x2B08",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2B29",
+   "to": "0x2B29",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2B4A",
+   "to": "0x2B4A",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2B6B",
+   "to": "0x2B6B",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2B8C",
+   "to": "0x2B8C",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2BAD",
+   "to": "0x2BAD",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2BCE",
+   "to": "0x2BCE",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2BEF",
+   "to": "0x2BEF",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2C08",
+   "to": "0x2C08",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2C29",
+   "to": "0x2C29",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2C4A",
+   "to": "0x2C4A",
+   "why": "The dot plotter's read, as at 0x2021."
+  },
+  {
+   "image": 1,
+   "from": "0x2C6B",
+   "to": "0x2C6B",
+   "why": "The dot plotter's read, as at 0x2021."
   }
  ],
  "inputs": {
