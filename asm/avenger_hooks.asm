@@ -9,6 +9,7 @@
 ; - e_post (after it): the figures' tiles into the map again, and the original's time waited out;
 ; - e_close, e_shut, e_open: the sprites' clip window follows the picture as it closes and opens at a change of level;
 ; - e_text: a text over the window is cut out of the figures it covers;
+; - e_turn, e_run: the last scene: the inks of the whole screen run round, the figures' with them;
 ; - e_wipe: the screen is cleared: sprites off.
 ; Interrupts are never on in this game. Stubs in the alt ROM image at ROM_ORG (no variable there); the work and all variables
 ; in the state page at slot 0.
@@ -53,6 +54,7 @@ V_MSK   EQU 0x1E10
 V_W     EQU 0x1E11      ; its width
 V_MAP   EQU 0x1E12      ; figures whose cells of the map are given back for the copy
 V_REC   EQU 0x1E13      ; its record 0-6
+V_RUN   EQU 0x1E14      ; turns of the last scene's running inks, mod 8
 CURF    EQU 0x1E18      ; not-address: 7: the picture + 1 in each record's slots
 CURS    EQU 0x1E20      ; not-address: 7: which of its two sets
 HLIB_V_R EQU 0x1E28     ; not-address: 3
@@ -66,6 +68,7 @@ D_POST  EQU 0           ; not-address
 D_CLIP  EQU 102           ; not-address
 D_SHUT  EQU 101           ; not-address
 D_TEXT  EQU 101           ; not-address
+D_RUN   EQU 66           ; not-address
 D_WIPE  EQU 101           ; not-address
 ; the copy with its CALL, 1/16 lines (14 T): on a 48K with its memory waits 100,300 T (CMIOSimulator), less what the hooks take
 ; outside the measured window; and what e_pic adds to a figure
@@ -103,7 +106,9 @@ h_pic:  ld a,(V_N)
         ld (hl),d
         ret
 
-h_pre:  ld hl,0                 ; each copy is timed by itself, less the figures' notes
+h_pre:  xor a
+        ld (V_RUN),a
+        ld hl,0                 ; each copy is timed by itself, less the figures' notes
         ld (HLIB_V_PACE + 4),hl
         ld a,(V_N)
         or a
@@ -124,9 +129,7 @@ neg_show:
         call h_commit
         ld a,(SITE_LOCAL_ITEMS_STEP)
         and 3
-        jr z,.k
-        or 8
-.k:
+        or 0x28                 ; bright, an ink of the game's own; black when it is 0
 neg_ink:
         ld (PALT + 17),a
         call h_pal
@@ -393,6 +396,9 @@ h_fig:  ld hl,-SITE_LOCAL_GFX_FIRST
         jr z,.th
         cp 5
         jr z,.th
+        cp 6
+        ld b,0x30               ; the flying star: the picture of a lying one, its ink black
+        jr z,.th
         ld b,0
 .th:    ld a,b
         or c
@@ -614,14 +620,63 @@ h_commit:
         ld (V_PREV),a
         ret
 
-; ---- the sprites' 48 colours ----
+; ---- the sprites' 64 colours. In the last scene the ink of every cell goes on by one a turn, from black: a figure's own ink
+; (bit 4) is then the picture's, an ink of the game's (bit 5) goes on from where it was ----
+; the cells down to the ninja's middle -> BC of the hook's caller
+h_part: ld hl,(SITE_LOCAL_RECORD_FIRST + 2)
+        ld de,(V_ROW)
+        or a
+        sbc hl,de               ; his top in the window
+        ld de,VIEW_Y1 + 20      ; not-address: to a little below his middle
+        add hl,de
+        ld a,l
+        and 0xF8
+        ld l,a
+        add hl,hl
+        add hl,hl               ; 32 cells a row
+        ld a,h
+        or a
+        jr z,.l
+        cp 2
+        jr c,.k
+.l:     ld hl,0x100             ; not-address: half of them
+.k:     ld (HSTK - 4),hl
+        ret
+h_run:  ld de,(HSTK - 8)        ; the cell it stands at: the rest of 512
+        ld hl,HW_ATTR + 0x200
+        or a
+        sbc hl,de
+        ld (HSTK - 4),hl
+        ld a,(V_PREV)
+        or a
+        ret z
+        ld a,(V_RUN)
+        inc a
+        and 7
+        ld (V_RUN),a
 h_pal:  nextreg 0x43,0x20
         nextreg 0x40,0
+        ld a,(V_RUN)
+        ld e,a
         ld hl,PALT
-        ld b,48
+        ld b,64
 .l:     ld a,(hl)
         inc hl
-        push hl
+        ld c,a
+        and 15
+        inc e
+        dec e
+        jr z,.w
+        bit 4,c
+        jr z,.g
+        ld a,e
+        or 8
+.g:     bit 5,c
+        jr z,.w
+        add a,e
+        and 7
+        or 8
+.w:     push hl
         ld hl,COLS
         add a,l
         ld l,a
@@ -681,6 +736,7 @@ hide_sprites: xor a
         ld (V_CNT),a
         ld (V_N),a
         ld (V_NCUT),a
+        ld (V_RUN),a
 neg_wipe:
         call h_commit
         jr h_shut
@@ -877,11 +933,13 @@ cut1:   xor a
         ccf
         ret
 
-; the sprites' colours as Spectrum colours 0-15: offset 0 the beasts, stars and bursts; offset 1 the things, whose colour 1 is
-; the game's; offset 2 the ninja (the option `Ninja bright red` changes his 7 to 10 and the axe man's 10 to 2)
-PALT:   db 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-        db 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-        db 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+; the sprites' colours as Spectrum colours 0-15, +16 for an ink, +32 for an ink the game sets: offset 0 the beasts, bursts and smoke; offset 1 the things and
+; stars that lie about, whose colour 1 is the game's; offset 2 the ninja (the option `Ninja bright red` changes his 7 to 10 and
+; the axe man's 10 to 2); offset 3 the flying star, whose colour 1 is black
+PALT:   db 0,17,18,19,20,21,22,23,8,25,26,27,28,29,14,15
+        db 0,40,18,19,20,21,22,23,8,25,26,27,28,29,30,15
+        db 0,17,18,19,20,21,22,23,8,25,26,27,28,29,30,31
+        db 0,40,18,19,20,21,22,23,8,25,26,27,28,29,30,15
         ALIGN 16
 COLS:                           ; RRRGGGBB: the ULA's own Spectrum colours
         db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
@@ -978,6 +1036,27 @@ e_wipe: H_IN
         xor a
         out (0xFE),a            ; the border port
         ret
+
+; a turn of the last scene goes over the cells from the top; the ninja's ink changes when it comes by his middle:
+; e_turn ends the first part of it there, e_run changes the colours and lets the game do the rest
+e_turn: ld hl,HW_ATTR
+        H_IN
+        call h_part
+        H_OUT 0
+        jp SITE_LOCAL_LAST_CELL
+e_run:  ld a,h
+        cp (HW_ATTR >> 8) + 2   ; not-address: the first line behind the window
+        jr nc,e_rend
+        H_IN
+        HLIB_SPEED_IN V_SPD
+neg_run:
+        call h_run
+        HLIB_SPEED_OUT_A V_SPD
+        H_OUT D_RUN
+        jp SITE_LOCAL_LAST_CELL
+e_rend: xor a
+        call SITE_LOCAL_LAST_TICK
+        jp SITE_LOCAL_LAST_BACK
 rom_end:
 
 ; ---- start-up, called once by the stub ----

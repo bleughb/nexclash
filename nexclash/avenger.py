@@ -45,8 +45,9 @@ BLACK, WHITE, BWHITE = 8, 7, 15
 OUTLINE = BLACK                 # the 1-pixel outline of every figure: change it here
 INK = 1                         # the things' ink in their own set of colours: the game's step
 KINDS = {'ninja': WHITE, 'axe_man': 10, 'beast': 11, 'swordsman': 13, 'ogre': 6, 'serpent': 12, 'spider': 3, 'bone_man': BWHITE,
-         'robed_man': 9, 'burst': 14, 'smoke': BWHITE, 'star': BWHITE, 'thing': INK, 'unused': 14}
-RED = {32 + WHITE: 10, 10: 2}   # the option `Ninja bright red`: places in the hooks' colour list: the ninja's, the axe man's
+         'robed_man': 9, 'burst': 14, 'smoke': BWHITE, 'star': INK, 'thing': INK, 'unused': 14}
+LINED = ('burst', 'smoke', 'star')      # light with thin dark lines, as the game shows them on every floor: the paper has the colour
+RED = {32 + WHITE: 16 + 10, 10: 16 + 2}   # the option `Ninja bright red`: places in the hooks' colour list: the ninja's, the axe man's
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'avenger_colours.json')      # a painting read back; none yet
 RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': 'docs/profiles/avenger_colours.json', 'clear': False,
             'note': 'Avenger colour map (docs/COLOURS.md): key = picture byte (hex address, check = its value), bit = pixel; a '
@@ -57,11 +58,12 @@ scenery_map = scenerypaint.ula_map
 DRAW, VCALL, VBACK, THINK = S('local.pass.draw'), S('local.view.call'), S('local.view.back'), S('local.pass.think')
 PICS = (S('local.picture.shifted'), S('local.picture.even'), S('local.picture.mirrored'))
 CLOSE, CSTEP, SHUT = S('local.close.entry'), S('local.close.step'), S('local.close.end')
+TURN, LAST = S('local.last.turn'), S('local.last.start')
 OSTEP, TEXT, WIPE = S('local.open.step'), S('local.text.entry'), S('local.wipe')
 RECS, CLOSED, INKSTEP = S('local.record.first'), S('local.view.closed'), S('local.items.step')
 TCOL = S('local.tile.colours')
 SITES = {PICS[0]: ('e_pic', 0xCD), PICS[1]: ('e_pic', 0xCD), PICS[2]: ('e_pic', 0xCD), VCALL: ('e_copy', 0xCD), VBACK: ('e_post', 0xCD),
-         CSTEP: ('e_close', 0xCD), SHUT: ('e_shut', 0xCD), OSTEP: ('e_open', 0xCD), TEXT: ('e_text', 0xC3), WIPE: ('e_wipe', 0xCD)}
+         CSTEP: ('e_close', 0xCD), SHUT: ('e_shut', 0xCD), OSTEP: ('e_open', 0xCD), S('local.last.first'): ('e_turn', 0xC3), TURN: ('e_run', 0xC3), TEXT: ('e_text', 0xC3), WIPE: ('e_wipe', 0xCD)}
 INTERIORS = tuple(a + k for a in SITES for k in (1, 2))
 CMP = list(range(24)) + [26, 27]        # every register, R included; not T and MEMPTR
 
@@ -131,13 +133,16 @@ N4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 def figure_pixels(peek, f, cmap=None, outline=True):
     """{(x, y): palette index} of a picture. The paper the ink touches (above, below, left, right) is black: the outline, 1 pixel
     of the game's own ring, and the details inside; ring pixels at a corner of the ink only are left out. A thing's paper is
-    white but for the outline."""
+    white but for the outline; bursts, smoke and stars (LINED) are light all over with their own thin dark lines."""
     kind, size = f[1], 8 * f[4]
     col = KINDS[kind]
     ink, paper, turned = raw(peek, f)
     box = {(x, y) for x in range(size) for y in range(size)}
     bare = box - set(ink) - paper
-    if kind == 'thing':
+    if kind in LINED:           # no outline of ours: its own lines are the edge
+        ring, out = set(), dict.fromkeys(paper, col if kind != 'star' else BWHITE)
+        col = INK if kind == 'star' else BLACK
+    elif kind == 'thing':
         ring = {p for p in paper if any((p[0] + i, p[1] + j) in bare for i, j in N4)}
         out = {p: OUTLINE if p in ring else BWHITE for p in paper}
     else:
@@ -159,7 +164,7 @@ def figure_pixels(peek, f, cmap=None, outline=True):
         e = (cmap or {}).get('%04X' % a)
         if e and e[0] == peek(a) and e[2][bit]:
             v = e[2][bit]
-            if kind == 'thing' and v == INK:
+            if kind in ('thing', 'star') and v == INK:
                 v = 9                   # dark blue: that number is the game's own ink in the things' set
         out[p] = v
     return out
@@ -364,7 +369,7 @@ class Machine:
         self.state[:PAGE_LEN] = patch.hook_page_data
         self.clip, self.clip_i = [0, 255, 0, 191], 0
         self.pal, self.pal_i = {}, 0
-        self.beam, self.n, self.late, self.ink = 0, 0, 0, 0
+        self.beam, self.n, self.late, self.ink, self.run = 0, 0, 0, 0, 0
         self.window, self.model, self.cuts, self.things = None, [], [], {}
         stub = bytearray(65536)
         stub[SETUP_ORG:SETUP_ORG + len(patch.stub_extra)] = patch.stub_extra
@@ -535,19 +540,63 @@ def compare(so, sp_, o, p, m, mem, regs=CMP, screen=True):
     return fl
 
 
+def colour(m, i):
+    """The colour byte palette place i must have: the game's own ink for a thing or a star that lies about, black lines for a
+    flying one, the kind's fixed colour else; in the last scene the picture's own running ink (black, then m.run)."""
+    v = 8 | m.ink if i == 16 + INK else BLACK if i == 48 + INK else RED.get(i, i & 15) & 15 if m.patch.red else i & 15
+    if m.run and (i in (16 + INK, 48 + INK) or v != BLACK and not (i >> 4 != 2 and i & 15 == 15 or i == 14)):
+        v = 8 | ((v & 7) + m.run & 7 if i & 15 == INK else m.run)
+    return SPECTRUM[v] if v & 7 else 0
+
+
+def recoloured(m, figs, o, got, c):
+    """The game writes the ink of the cells under a thing or a star that lies about (0xDB02): every ink pixel of it that is in
+    front there must show that very ink. figs: [(record, ink pixels, all pixels)] back to front. -> failures"""
+    front, bad, top = {}, collections.Counter(), {}
+    if m.run:           # the last scene: every figure's ink is the picture's, where that began at black
+        for rec, ink, every in figs:
+            front.update(dict.fromkeys(every))
+            front.update(dict.fromkeys(ink, rec))
+        for q, rec in front.items():
+            a = o[hwaddr.ATTR + (q[1] >> 3) * 32 + (q[0] >> 3)]
+            if rec in (0, 1, 2, 3) and q in got and a & 7 == m.run:
+                c['ink pixels of figures against the last scene\'s own ink'] += 1
+                bad[m.run] += got[q][1] != SPECTRUM[8 | m.run] and got[q][1] not in (SPECTRUM[14], SPECTRUM[15], 0)
+        return ['a figure keeps its colour where the picture\'s runs round: %s' % dict(+bad)] if +bad else []
+    for rec, ix, de, mirror, x, y in m.model:       # the last figure composed into a cell has its tile there, and its colour
+        size = 5 if rec == 0 else 4 if rec < 4 else 3
+        top.update({((x >> 3) + i, (y >> 3) + j): (rec, i, j) for i in range(size) for j in range(size)})
+    for rec, ink, every in figs:
+        front.update(dict.fromkeys(every))
+        front.update(dict.fromkeys(ink, rec))
+    for q, rec in front.items():
+        t = top.get((q[0] >> 3, q[1] >> 3))
+        if rec not in (4, 5) or q not in got or t[0] != rec or t[1] > 1 or t[2] > 1:
+            continue
+        a = o[hwaddr.ATTR + (q[1] >> 3) * 32 + (q[0] >> 3)]
+        if not a:                       # a cell of a closing or opening picture
+            continue
+        c['ink pixels of lying things against the game\'s own ink'] += 1
+        c['lying ink %d seen' % (a & 7)] += 1
+        if got[q][1] not in ((0,) if not a & 7 else (SPECTRUM[a & 7], SPECTRUM[8 | a & 7])):
+            bad[a & 7] += 1
+    return ['a thing lies in one colour where the game changes it: %s' % dict(bad)] if bad else []
+
+
 def picture(m, model, o, p, c, region=VIEW):
     """The build's picture against the original's, every pixel of the window. region: the part a closing or opening picture still
     shows (x0, y0, x1, y1), None for none."""
     fl, got = [], m.sprites()
-    want, comp = {}, {}
+    want, comp, figs = {}, {}, []
     for fig in m.model:
         n = model.at.get(fig[2])
         if n is None:
             fl.append('an unknown picture: %04X' % fig[2])
             continue
-        off = 32 if fig[0] == 0 else 16 if fig[0] in (4, 5) else 0
+        off = {0: 32, 4: 16, 5: 16, 6: 48}.get(fig[0], 0)
         want.update({q: v + off for q, v in model.place(model.pix[n], n, fig).items()})
         ink, paper, turned = model.raw[n]
+        figs.append((fig[0], model.place(set(ink), n, fig), model.place(paper, n, fig)))
         for q in model.place(set(ink), n, fig):
             comp[q] = 1
         for q in model.place(paper, n, fig):
@@ -561,8 +610,8 @@ def picture(m, model, o, p, c, region=VIEW):
     if {q: v[0] for q, v in got.items()} != want:
         a, b = {(q, v[0]) for q, v in got.items()}, set(want.items())
         fl.append('sprites: %d pixels shown, %d expected; first extra %s missing %s' % (len(got), len(want), sorted(a - b)[:3], sorted(b - a)[:3]))
-    pal = lambda i: SPECTRUM[(BLACK, 9, 10, 11)[m.ink] if i == 16 + INK else RED.get(i, i & 15) if m.patch.red else i & 15]     # noqa: E731
-    wrong = sorted({v[0] for v in got.values() if v[1] != pal(v[0])})
+    fl += recoloured(m, figs, o, got, c)
+    wrong = sorted({v[0] for v in got.values() if v[1] != colour(m, v[0])})
     if wrong:
         fl.append('sprite colours: %s differ' % wrong[:6])
     bad = held = 0
@@ -571,6 +620,8 @@ def picture(m, model, o, p, c, region=VIEW):
             at = hwaddr.ATTR + cy * 32 + cx
             text = in_cut((8 * cx, 8 * cy))
             thing = m.things.get((cx, cy))
+            if thing is not None and m.run:
+                thing = thing & 0xF8 | (thing & 7) + m.run & 7
             if thing is not None and not text and o[at]:
                 c['colour cells of the original holding a figure colour'] += o[at] != thing
                 held += p[at] != thing
@@ -632,7 +683,7 @@ def pass_event(m, model, mem, R, c, pace=None):
     nm = m.nm
     m.at_line(m.n * 67 % LINES)
     speed, beam, sp = nm.nr.get(7, 0) & 3, m.beam, R[12]
-    m.model, m.cuts, m.things = [], [], {}
+    m.model, m.cuts, m.things, m.run = [], [], {}, 0
     back = tuple(a + 3 for a in PICS)
     extra = 0
     try:
@@ -786,6 +837,30 @@ def text_event(m, model, mem, R, c):
     return fl
 
 
+def last_event(m, model, mem, R, c, turns=9):
+    """The last scene: the inks of the whole screen run round, every figure's with them. The first turns of 400. -> failures"""
+    mem = bytes(mem)
+    o, so, p, sp_ = m.pair(mem, R)
+    fl, speed = [], m.nm.nr.get(7, 0) & 3
+    try:
+        for n in range(1, turns + 1):
+            if _run(so, (TURN + 3,)) is None or _run(sp_, (TURN + 3,)) is None:
+                return fl + ['a turn of the last scene did not come back']
+            m.run = n & 7
+            fl += ['register %d after a turn: original %02X, patched %02X' % (i, so.registers[i], sp_.registers[i])
+                   for i in CMP if so.registers[i] != sp_.registers[i]][:2]
+            if m.model:
+                fl += picture(m, model, o, p, c)
+                c['turns of the last scene with figures'] += 1
+    except Exception as x:      # noqa: BLE001 - a crash is a finding
+        return fl + ['hook crashed: %s' % str(x)[:80]]
+    fl += compare(so, sp_, o, p, m, mem)
+    if m.nm.nr.get(7, 0) & 3 != speed:
+        fl.append('speed not restored after a turn')
+    c['last scenes'] += 1
+    return fl
+
+
 def wipe_event(m, mem, R, c):
     """The screen cleared at the end of play. -> failures"""
     mem = bytes(mem)
@@ -799,20 +874,33 @@ def wipe_event(m, mem, R, c):
     fl = compare(so, sp_, o, p, m, mem)
     if m.shown() or m.clip[0] <= m.clip[1]:
         fl.append('sprites left after the wipe')
-    m.window, m.model, m.cuts, m.things = None, [], [], {}
+    m.window, m.model, m.cuts, m.things, m.run = None, [], [], {}, 0
     c['wipes'] += 1
     return fl
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None, step=None):
-    """Replay the RZX (the original); at the passes (every one up to 2,000 frames, then every `step`th) and at every closing,
+def _lying(mem):
+    """A thing or a star lies in the view."""
+    get = mem.__getitem__
+    for ix in (RECS + 4 * RECSIZE, RECS + 5 * RECSIZE):
+        if mem[ix + 16]:
+            x, y = noted(get, ix, 0)[4:]
+            if VIEW[0] - 15 <= x <= VIEW[2] and VIEW[1] - 15 <= y <= VIEW[3]:
+                return True
+    return False
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, step=None, things=False):
+    """Replay the RZX (the original); at the passes (every one up to 2,000 frames, then every `step`th; things: also every one with a thing in the view) and at every closing,
     opening, text over the window and wipe the original and the patched code from the same state. -> (Counter, examples, states)."""
     from . import rzx
     c = collections.Counter()
     ex = collections.defaultdict(list)
     states = []
-    st = {'frame': 0, 'm': None, 'model': None, 'wait': None, 'k': 0}
-    step = step or 12
+    st = {'frame': 0, 'm': None, 'model': None, 'wait': None, 'k': 0, 'live': False, 'seen': None, 'last': ('', 0, 0)}
+    rows = [hwaddr.ATTR + 32 * y + 5 for y in range(1, 15)] + [scr(VIEW[0], y) for y in range(VIEW[1], VIEW[3] + 1)]
+    spans = {DRAW: ('a pass', 6), TEXT: ('a text', 3), CLOSE: ('closing', 60), LAST: ('the last scene', 2000), WIPE: ('the wipe', 3)}
+    step = step or 13                      # odd: the things' ink has four steps
 
     def fail(fl, pc):
         for f in fl:
@@ -823,6 +911,16 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, step=None):
 
     def on_frame_end(sim):
         st['frame'] += 1
+        # between the events the sprites stand still, so the original's window must too: every writer there is an event
+        if st['m'] is not None and st['live']:
+            mem = sim.memory
+            now = [bytes(mem[a:a + 23]) for a in rows]
+            if st['seen'] is not None and now != st['seen']:
+                name, at, long = st['last']
+                c['frames in which the window changed'] += 1
+                if st['frame'] - at > long:
+                    fail(['the window changed %d frames after the last event (%s): a writer the hooks do not follow' % (st['frame'] - at, name)], 0)
+            st['seen'] = now
         if progress and st['frame'] % 2000 == 0:
             progress(st['frame'], c)
 
@@ -839,13 +937,16 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, step=None):
                 patch.prepare(mem.__getitem__)
             st['m'], st['model'] = Machine(patch), Model(patch, mem.__getitem__)
         m = st['m']
+        if pc != TEXT or 1 <= (R[6] & 0x18 | R[7] >> 5) <= 14:
+            st['last'] = (spans[pc][0], st['frame'], spans[pc][1] + 30 * (pc == DRAW and mem[CLOSED] != 0))
+        st['live'], st['seen'] = (pc != WIPE) and (st['live'] or pc == DRAW), st['seen'] if st['live'] else None
         if pc == DRAW:
             c['views'] += 1
             st['k'] += 1
             st['wait'] = (R, mem)
             if collect and len(states) < collect and c['views'] % 60 == 50 and not mem[CLOSED]:
                 states.append((R, mem))
-            if st['frame'] < 2000 or st['k'] % step == 0 or mem[CLOSED]:
+            if st['frame'] < 2000 or st['k'] % step == 0 or mem[CLOSED] or things and _lying(mem):
                 last_pass()
         elif pc == TEXT:
             if 1 <= (R[6] & 0x18 | R[7] >> 5) <= 14 and st['m'].shown() + (st['wait'] is not None):
@@ -854,11 +955,14 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, step=None):
         elif pc == CLOSE:
             last_pass()
             fail(close_event(m, st['model'], mem, R, c), pc)
+        elif pc == LAST:
+            last_pass()
+            fail(last_event(m, st['model'], mem, R, c), pc)
         else:
             last_pass()
             fail(wipe_event(m, mem, R, c), pc)
 
-    n, err = rzx.trace(rzx_path, {DRAW, CLOSE, TEXT, WIPE}, on_pc, stop=stop, on_frame_end=on_frame_end)
+    n, err = rzx.trace(rzx_path, {DRAW, CLOSE, TEXT, LAST, WIPE}, on_pc, stop=stop, on_frame_end=on_frame_end)
     c['frames'] = n
     if err:
         c['replay desynchronised!'] += 1
@@ -960,6 +1064,12 @@ def unit_tests(patch, states, cases=12):
             m.model, m.cuts, m.things = [], [], {}
             ok('and opens on others, speed %d' % speed, pass_event(m, model, mem, R0, c, pace=False))
             mem = _after(mem, R0)
+        if k % 3 == 2:              # the inks run round over the scene, the texts of it gone with a new pass
+            mem = bytearray(mem0)
+            scene(rnd, mem, 2 * k + 1)
+            pass_event(m, model, mem, R0, c, pace=False)
+            mem = _after(mem, R0)
+            ok('the last scene over them, speed %d' % speed, last_event(m, model, mem, _at(R0, LAST, sp), c))
         ok('the wipe, speed %d' % speed, wipe_event(m, mem, _at(R0, WIPE, sp), c))
     u['unit: most sprites shown'] = c['max sprites shown']
     for k in c:
@@ -992,8 +1102,10 @@ NEGATIVES = {   # name: (block, symbol, offset, bytes)
     'figures over a closed picture': ('rom', 'neg_shut', 0, b'\x00\x00\x00'),
     'figures hidden while the picture opens': ('rom', 'neg_open', 0, b'\x00\x00\x00'),
     'figures over a text': ('rom', 'neg_text', 0, b'\x00\x00\x00'),
+    'the inks of the last scene not followed': ('rom', 'neg_run', 0, b'\x00\x00\x00'),
     'sprites left after the wipe': ('page', 'neg_wipe', 0, b'\x00\x00\x00'),
     'R one off': ('rom', 'neg_r', 1, None),
+    'bursts as their own negative': None,
     'outline drawn thick': None,
 }
 
@@ -1001,6 +1113,20 @@ NEGATIVES = {   # name: (block, symbol, offset, bytes)
 def _broken(patch, what):
     import copy
     q = Patch(prof=copy.deepcopy(patch.prof), colours=patch.cmap, outline=patch.outline)
+    if what == 'bursts as their own negative':
+        base = q.prepare
+
+        def prepare(peek):
+            base(peek)
+            swap = bytes(int(''.join({'8': 'e', 'e': '8'}.get(d, d) for d in '%02x' % v), 16) for v in range(256))
+            first = [n for n, f in enumerate(pictures()) if f[1] == 'burst'][0] * 512       # not-address: bytes a picture
+            data = b''.join(q.pattern_banks[b] for b in PBANKS)
+            data = data[:first] + data[first:first + 1024].translate(swap) + data[first + 1024:]
+            q.pattern_banks = {b: data[i * RAM:(i + 1) * RAM] for i, b in enumerate(PBANKS)}
+            q.extra_banks.update(q.pattern_banks)
+            return q
+        q.prepare = prepare
+        return q
     if what == 'outline drawn thick':
         base = q.prepare
 
@@ -1063,7 +1189,7 @@ def _verify_rec(patch, r, quick, say, first):
         say('            T a copy: original %d (48K memory waits), build %d, worst difference %d' % (
             c['T original'] // n, c['T patched'] // n, c['worst difference in T']))
     for k in sorted(c):
-        if k.startswith(('shown: ', 'visible', 'colour cells', 'sprites set', 'copy ends')):
+        if k.startswith(('shown: ', 'visible', 'colour cells', 'sprites set', 'copy ends', 'ink pixels', 'lying', 'turns', 'frames in')):
             say('            %s: %d' % (k, c[k]))
     for k, v in ex.items():
         say('            %s: %s' % (k, str(v)[:220]))

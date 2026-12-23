@@ -117,6 +117,48 @@
    "note": "LD (0xD2A6),A: the picture is closed; patched: CALL e_shut"
   },
   {
+   "name": "local.last.turn",
+   "addr": "0xDB89",
+   "bytes": "cdf2bfc10b",
+   "mask": "ffffffffff",
+   "note": "CALL 0xBFF2 after each turn of the last scene's running inks; patched: JP e_run"
+  },
+  {
+   "name": "local.last.first",
+   "addr": "0xDB72",
+   "bytes": "210058010002",
+   "mask": "ffffffffffff",
+   "note": "LD HL,0x5800 at the head of a turn; patched: JP e_turn"
+  },
+  {
+   "name": "local.last.cell",
+   "addr": "0xDB78",
+   "bytes": "567ae6f85f7a",
+   "mask": "ffffffffffff",
+   "note": "the turn's loop over the cells; not patched"
+  },
+  {
+   "name": "local.last.back",
+   "addr": "0xDB8C",
+   "bytes": "c10b78b120df",
+   "mask": "ffffffffffff",
+   "note": "after the beep of a turn; not patched"
+  },
+  {
+   "name": "local.last.tick",
+   "addr": "0xBFF2",
+   "bytes": "cd89b126586f",
+   "mask": "ffffffffffff",
+   "note": "the beep of a turn; not patched"
+  },
+  {
+   "name": "local.last.start",
+   "addr": "0xDB6E",
+   "bytes": "019001c52100",
+   "mask": "ffffffffffff",
+   "note": "the inks of the whole screen run round, 400 turns; not patched"
+  },
+  {
    "name": "local.open.step",
    "addr": "0xD29A",
    "bytes": "cd32bfd9c110",
