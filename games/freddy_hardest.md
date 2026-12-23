@@ -3,6 +3,7 @@
 Techniques: `detect.pacing-structure`, `patch.scratch-redirect`, `optimise.pattern-cache`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
+Version 1.1, 2026-12-24: the sprite build plays on a Next; 1.0 hung at the first figure ("The page the hooks write to" below). The full verify of 1.1 is not run yet; the results in this section are those of 1.0.
 Stage: B3 done (full run PASSED and stamped verified, 59,163 frames). Nothing owed to the build. Next: hardware play test by the owner. Inputs: game.z80 sha256 266ab577746b, rec.rzx 7c500a954abe (human). Outputs: freddy_hardest.nex MD5 393df8048ec3caf9a27188fd808d9710, freddy_hardest_sprites.nex MD5 10f3cabe1600abbfa75ea5bec4fcd99a.
 Not covered (the recording does not reach it): pause; side B; message windows over the play area; the pickup icon and pad plots on the ULA and shot-paint rectangles wider than the cap (the original path, unit tested only). Named exception: the game's own composer wraps a row at a 256-byte page of its back buffer and writes rows of the figure 8 rows too high. The original shows a one-frame glitch above the figure; the build keeps the buffer bytes identical to the original but its sprite shows only the figure's rectangle. 8 plots / 243 pixels in the first 20,000 frames; 23 plots / 502 pixels over the full run.
 Colours (agent choice, provisional, change later): Freddy 15, fighters 10, bursts/dots/explosion 14, aliens 12, gun/wedge 13, npc 11, ship 15. Figure silhouettes are opaque black.
@@ -13,6 +14,12 @@ Visible-colour proof (four numbers): method: at each shot paint the cells of the
 Pace: plot 0.833 calls a frame (worst 6), mean 19,100 T / worst 57,183 T real time; commit 0.260 a frame, mean 552 T / worst 979 T; hide mean 301 T; shot paint mean 2,005 T; other callers mean 7,938 T.
 Open decisions: none.
 
+
+## The page the hooks write to (1.1, 2026-12-24)
+1.0 (10f3cabe) showed upright stripes from the start of play on: PC stays at 0x25A0. The build put the hook page into the alternate ROM only. The hooks keep their variables, tables and scratch images in the same page, and the alternate ROM takes no write: `fill_img` counts its rows in V_T0, reads 0 back and never ends. The verifier's area was RAM, so the full run passed.
+Reproduced with a player's keys, on JNext (the hook's first call at frame 1,390 after the start, then the loop) and in the simulator, where the check for lost writes names it: 194 addresses from 0x3080, first by the code at 0x22E5. The page itself now stands in slot 1 (`ram_slot1_after_alt`), Sinclair's ROM in slot 0 as before.
+With play possible a second fault was seen: the figures stayed over the menu after THE END. The game leaves play through a dissolve (0xCA61: attributes yellow, then 20 passes that AND the display with ROM bytes); the hide stood at the room entry only. `h_fade` replaces LD DE,0 at 0xCA64. The original's figures dissolve with the picture, the sprites go at its first pass.
+Seen on JNext from a cold start (NextZXOS's ROM, keys from a player's run, 3,210 frames): play, THE END, clean menu. Quick verify of 2,500 frames passed, 8 of 8 negative controls caught.
 
 ## Lessons
 - [kb lesson.sprite-vs-pattern-limit: here 379 raw, 345 mirror-canonical tiles over the whole recording] worked: capture the picture and mask streams at the post-clip point of the plotter (0xF5E2) in a C-simulator trace hook for all 50,496 plots, drop clipped variants, count distinct 16x16 tiles with and without mirrors, then run an LRU-128 replay for the upload rate (7,137 uploads in 15,396 updates, worst 14 in one update). A 5,001-frame view would have shown far fewer images because the late scenes (interlude, ship) bring their own.
