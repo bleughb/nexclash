@@ -1,0 +1,168 @@
+{
+ "game": "zombie_calavera_prologue",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "start.entry",
+   "addr": "0xE90A",
+   "bytes": "d908d3fe2520",
+   "mask": "ffffffffffff",
+   "note": "the snapshot's PC (title menu)"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0xBE66",
+   "bytes": "210700397ea7ca4b",
+   "mask": "ffffffffffffffff",
+   "note": "head of the play loop; one pass moves every figure and calls local.show once (0xC257)"
+  },
+  {
+   "name": "local.sprite.move",
+   "addr": "0xDC98",
+   "bytes": "cda0dce1e1c9",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xDCA0 in the library's move entry 0xDC95: all nine movers pass here; unpatched"
+  },
+  {
+   "name": "local.show",
+   "addr": "0xDFAF",
+   "bytes": "cdbcdfc9",
+   "mask": "ffffffff",
+   "note": "CALL 0xDFBC / RET: draw every changed cell, five callers; unpatched, so the redraw meets the original's stack"
+  },
+  {
+   "name": "local.redraw",
+   "addr": "0xDFBC",
+   "bytes": "1100402179cd0119cd",
+   "mask": "ffffffffffffffffff",
+   "note": "the library's redraw over its map of changed cells. Patched: JP e_start, which looks whether a room is rebuilt or a figure goes or comes, the displaced instruction, back at + 3"
+  },
+  {
+   "name": "local.redraw.byte",
+   "addr": "0xDFEC",
+   "bytes": "0104000fdc5be0",
+   "mask": "ffffffffffffff",
+   "note": "LD BC,4 before each marked group of 8 cells is drawn. A hook puts JP e_step here for the length of one redraw and takes it back right after"
+  },
+  {
+   "name": "local.wipe",
+   "addr": "0x8EA0",
+   "bytes": "1100580603c506",
+   "mask": "ffffffffffffff",
+   "note": "the screen wipe (LD DE,0x5800 / LD B,3): colours black in three parts of 255 cells, then the picture shifted out; no library; unpatched"
+  },
+  {
+   "name": "local.wipe.part",
+   "addr": "0x8EA5",
+   "bytes": "c506ff1ae6c7",
+   "mask": "ffffffffffff",
+   "note": "PUSH BC / LD B,255 before each part. Patched: JP e_part, the figures go whose cells are black"
+  },
+  {
+   "name": "local.wipe.done",
+   "addr": "0x8EB5",
+   "bytes": "2100403e0c47",
+   "mask": "ffffffffffff",
+   "note": "LD HL,0x4000, eight times a wipe after the colours are black. Patched: JP e_black, the last figures go"
+  },
+  {
+   "name": "local.picture",
+   "addr": "0x6C6A",
+   "bytes": "11366221020039",
+   "mask": "ffffffffffffff",
+   "note": "a full picture unpacked to the screen (LD DE,0x6236 / LD HL,2); no library. Patched: JP e_picture, as the wipe"
+  },
+  {
+   "name": "local.ending.show",
+   "addr": "0x91D8",
+   "bytes": "cdafdf21ad6be5",
+   "mask": "ffffffffffffff",
+   "note": "CALL 0xDFAF between the wipe and the ending picture, figures still in place: e_start leaves it alone, so no sprite comes back there"
+  },
+  {
+   "name": "local.title.show",
+   "addr": "0xBE1B",
+   "bytes": "cdafdf21df62e5",
+   "mask": "ffffffffffffff",
+   "note": "CALL 0xDFAF before the title picture: as the ending's"
+  },
+  {
+   "name": "local.changed",
+   "kind": "value",
+   "value": "0xCD19",
+   "note": "the library's map of changed cells, one bit a cell, four bytes a row"
+  },
+  {
+   "name": "local.packed.address",
+   "kind": "value",
+   "value": "0x6236",
+   "note": "operand of the picture routine's first instruction"
+  },
+  {
+   "name": "local.player.sprite",
+   "kind": "value",
+   "value": "0xC7C9",
+   "note": "holds the address of the player's library sprite record"
+  },
+  {
+   "name": "local.enemy.sprites",
+   "kind": "value",
+   "value": "0xC660",
+   "note": "three words: the enemies' (and the platform's) record addresses"
+  },
+  {
+   "name": "local.shot.sprites",
+   "kind": "value",
+   "value": "0xC7CB",
+   "note": "three words: the shots' record addresses"
+  },
+  {
+   "name": "gfx.table",
+   "kind": "value",
+   "value": "0x8437",
+   "note": "nine figure blocks of 144 bytes: two frames in the even and odd bytes, columns of 24 rows; the last one, 0x88B7, is the explosion"
+  },
+  {
+   "name": "local.shot.gfx",
+   "kind": "value",
+   "value": "0x8947",
+   "note": "the shot's graphic, 64 bytes"
+  },
+  {
+   "name": "local.cell.work",
+   "kind": "value",
+   "value": "0xDFB3",
+   "note": "eight bytes the redraw composes one cell in (written and read only by it: background, then OR each figure); they hold figure pixels in the original, none in the build"
+  },
+  {
+   "name": "local.loop.shown",
+   "addr": "0xC25A",
+   "bytes": "210800393600",
+   "mask": "ffffffffffff",
+   "note": "LD HL,8 right after the play loop's redraw call 0xC257. Patched: CALL e_loop, the sprites set, HL as the original"
+  },
+  {
+   "name": "local.room.shown",
+   "addr": "0xB8A2",
+   "bytes": "210500e5cd86",
+   "mask": "ffffffffffff",
+   "note": "LD HL,5 right after the redraw call 0xB89F, an enemy that was hit turns into the explosion. Patched: CALL e_room, as above"
+  },
+  {
+   "name": "local.text.shown",
+   "addr": "0x9363",
+   "bytes": "210100393600",
+   "mask": "ffffffffffff",
+   "note": "LD HL,1 right after the game over text's redraw call 0x9360. Patched: CALL e_text, as above"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xE38C",
+   "bytes": "7ce60eca12e40a6f",
+   "mask": "ffffffffffffffff",
+   "note": "the library's figure cell drawer (OR of one figure's cell into the work bytes); unpatched: the blanked graphics make it draw nothing, for every caller"
+  }
+ ]
+}
