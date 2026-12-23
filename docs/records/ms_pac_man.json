@@ -68,7 +68,7 @@
   "title": "Ms. Pac-Man (128K)",
   "engine_col": "ms_pac_man (ms_pac_man.md)",
   "build": "ms_pac_man_sprites.nex (the six figures as sprites over a shown copy of the unchanged screen)",
-  "software": "Verified against the recording",
+  "software": "Passed the checks of stage B2; the replay of the whole recording is still to do",
   "hardware": "KS3: 1.0 played by the owner 2026-12-22: \"ms pacman plays well\"",
   "next": "A later rebuild: the paint parts and the outline option; the full-replay stamp (B3)."
  },

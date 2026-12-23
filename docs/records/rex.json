@@ -69,7 +69,7 @@
   "title": "Rex (128K)",
   "engine_col": "rex (rex.md)",
   "build": "rex_sprites.nex (the player and enemies as sprites over the copied screen)",
-  "software": "Verified against the recording",
+  "software": "Passed the checks of stage B2; the replay of the whole recording is still to do",
   "hardware": "Not tested.",
   "next": "A hardware round."
  },

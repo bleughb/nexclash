@@ -67,7 +67,7 @@
   "title": "Nebulus (48K)",
   "engine_col": "nebulus (nebulus.md)",
   "build": "nebulus_sprites.nex (Pogo and the tower objects as sprites over the unchanged screen)",
-  "software": "Verified against the recording",
+  "software": "Passed the checks of stage B2; the replay of the whole recording is still to do",
   "hardware": "Not tested.",
   "next": "A hardware round."
  },

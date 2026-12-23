@@ -4279,8 +4279,8 @@
    "doc": "heartland.md",
    "nex": {
     "plain": "5e30ab7e60113fa550baaf3e07f20ff3",
-    "sprites": "ff4f04ca4a80a2c969f0321b3ccb7772",
-    "enhanced": "f1a746b241abd15b2355ccdf6cc12da4"
+    "sprites": "4f722d3d0f7d89190234c8b8601cc0b4",
+    "enhanced": "d7ebdf20843026b735a08fe14838531c"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -4294,8 +4294,8 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "5e30ab7e60113fa550baaf3e07f20ff3",
-      "sprites": "ff4f04ca4a80a2c969f0321b3ccb7772",
-      "enhanced": "f1a746b241abd15b2355ccdf6cc12da4"
+      "sprites": "4f722d3d0f7d89190234c8b8601cc0b4",
+      "enhanced": "d7ebdf20843026b735a08fe14838531c"
      },
      "grade": "none",
      "mark": "beta"
@@ -8284,6 +8284,34 @@
     }
    ],
    "edition_of": "tranz_am"
+  },
+  "26132646c91db7ac60a3c9d7003498da": {
+   "game": "Trashman (48K)",
+   "doc": "trashman.md",
+   "nex": {
+    "plain": "ef55896801aa9421615d58d410b4e9b4",
+    "sprites": "d0e8756e3bbdb8993a482dc2e68218e5",
+    "nooutline": "f67746e512f810585bbbb0fd1711a501"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "trashman",
+     "game": "Trashman (48K)",
+     "doc": "trashman.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ef55896801aa9421615d58d410b4e9b4",
+      "sprites": "d0e8756e3bbdb8993a482dc2e68218e5",
+      "nooutline": "f67746e512f810585bbbb0fd1711a501"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
   },
   "7578947fcc8dbc4ba822e2c565499d54": {
    "game": "Treasure Island Dizzy (in game)",

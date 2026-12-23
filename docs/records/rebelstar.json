@@ -72,7 +72,7 @@
   "title": "Rebelstar - 1 Player (48K)",
   "engine_col": "rebelstar (rebelstar.md)",
   "build": "rebelstar_sprites.nex (the units as sprites over the unchanged tiles; NXC option Faster computer turns, off)",
-  "software": "Verified against the machine recording and unit cases",
+  "software": "Passed the checks of stage B2; the replay of the whole recording is still to do",
   "hardware": "KS3: 1.0, the default build and the Faster computer turns build, played by the owner 2026-12-22: \"rebelstar plays well (all versions)\"",
   "next": "A later rebuild: the paint parts, faster hooks (pace 0.988)."
  },

@@ -65,7 +65,7 @@
   "title": "Turmoil (48K)",
   "engine_col": "turmoil (turmoil.md)",
   "build": "turmoil_sprites.nex (player, Arabs, can, drops and oil as sprites over the unchanged platforms and car)",
-  "software": "Verified against the recording and as a whole patched game",
+  "software": "Passed the checks of stage B2; the replay of the whole recording is still to do",
   "hardware": "Not tested.",
   "next": "A hardware round."
  },
