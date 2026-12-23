@@ -929,8 +929,8 @@
    "game": "Batman: The Caped Crusader, A Fete Worse than Death (128K)",
    "doc": "batman_the_caped_crusader.md",
    "nex": {
-    "plain": "0262d7b7e9869414b6752ed479a7b784",
-    "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
+    "plain": "a402a72e1df3828714a1e33c48c2ed65",
+    "sprites": "ee4106a7bb194d9372526f2ee1a9cd2b"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -943,8 +943,8 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "0262d7b7e9869414b6752ed479a7b784",
-      "sprites": "8364ad31c11d0c17cbaecd3f15f578cd"
+      "plain": "a402a72e1df3828714a1e33c48c2ed65",
+      "sprites": "ee4106a7bb194d9372526f2ee1a9cd2b"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -8177,6 +8177,34 @@
     }
    ]
   },
+  "ae2cf2759996facce78239347b044951": {
+   "game": "Strike Force Cobra (48K)",
+   "doc": "strike_force_cobra.md",
+   "nex": {
+    "plain": "ca62d91c9b9a85dea78bd716a1260acd",
+    "sprites": "f264a7256f4f0966711718c6c0a67760",
+    "nooutline": "f70eb566796951bb1238bea128b7c8d1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "strike_force_cobra",
+     "game": "Strike Force Cobra (48K)",
+     "doc": "strike_force_cobra.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ca62d91c9b9a85dea78bd716a1260acd",
+      "sprites": "f264a7256f4f0966711718c6c0a67760",
+      "nooutline": "f70eb566796951bb1238bea128b7c8d1"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "4043b03c0cd83a6efc95f597393f4873": {
    "game": "Super Tank Simulator",
    "doc": "super_tank_simulator.md",
@@ -8513,6 +8541,38 @@
      "nex": {
       "plain": "f934a10ef89865f0764e13a4eaba07ec",
       "sprites": "e20dcd9755589548125bbce665a16e00"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "a8252a8fda222fbde023ec3ea07b2396": {
+   "game": "Tir Na Nog (48K)",
+   "doc": "tir_na_nog.md",
+   "nex": {
+    "plain": "b447e7e23026d668a800d3d1decb6857",
+    "sprites": "269c8c7b5bffc76149bb1bd37ac978bb",
+    "nooutline": "d402b2fa5800c185c3c37b2c1b751f8e",
+    "seethrough": "a4ea28a43cb643c911dddb92726b3f77",
+    "joystick": "3565b7bfdf46a3cd10eaeffc36056b5b"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "tir_na_nog",
+     "game": "Tir Na Nog (48K)",
+     "doc": "tir_na_nog.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b447e7e23026d668a800d3d1decb6857",
+      "sprites": "269c8c7b5bffc76149bb1bd37ac978bb",
+      "nooutline": "d402b2fa5800c185c3c37b2c1b751f8e",
+      "seethrough": "a4ea28a43cb643c911dddb92726b3f77",
+      "joystick": "3565b7bfdf46a3cd10eaeffc36056b5b"
      },
      "grade": "human-played",
      "mark": "beta"

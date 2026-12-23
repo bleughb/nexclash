@@ -31,6 +31,12 @@
    "text": "The survey named two figure plotters that are none: 0xB374 puts the street back from a tile map and 0xB322 redraws the map cells that hold a vehicle. Warning sign: a plotter with no mask whose source is a table of tile addresses.",
    "quote": "a \"plotter\" with no mask whose source is a table of tile addresses",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/tir_na_nog.md",
+   "text": "The survey named the scroller 0x5ECF as the figure plotter; the real ones (0x7FAA, 0x85E4) write only the back buffer. Reading the main loop from the copier's caller found both.",
+   "quote": "the survey named the scroller 0x5ECF as the figure plotter",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",
