@@ -1083,6 +1083,9 @@ def picture_cases(patch, state, every=1):
             # pictures that share their bytes (0x30 / 0x31 ...) each keep their own mark of the way they lie: all plain again
             mem2[P_WIDTH:P_WIDTH + 128], mem2[PICTURES:PICTURES + PICTURES_N] = patch.gfx
             w, h, _a, _m = picture(mem, p)
+            r = draw_box(patch, mem2, R, ns, alt, pics, (mem2[BOX], mem2[BOX + 2], mem2[BOX + 1], mem2[BOX + 3]))
+            if r:                               # the box the state was about to draw: the old place of what has moved
+                mem2 = r[2]
             x0, y0, w0, h0 = signed(mem2[a + 5], 0xA0), signed(mem2[a + 7], 224), mem2[a + 6], mem2[a + 8]
             mem2[a + 5] = NOTVIEW
             r = draw_box(patch, mem2, R, ns, alt, pics, (max(0, x0), w0 + min(0, x0), max(0, y0), h0 + min(0, y0)))
@@ -1247,6 +1250,12 @@ def unit_tests(patch, states, neg=None, every=1):
                   else small_event(patch, bytearray(mem), list(R), ns, alt, pc, pics, speed))
             for k in fl:
                 c['%s at speed %d: %s!' % (kind, speed, _name(k))] += 1
+    for kind, R, mem, ns0, pc in states:        # a new room lit, the beam all over the picture
+        if _lights((kind, R, mem, ns0, pc)):
+            for line in range(0, 311, 31):      # not-address: video lines
+                c['room lighting cases'] += 1
+                if light_event(patch, bytearray(mem), list(R), ns0.copy(), alt, pics, line)[0]:
+                    c['a room lit: figures over cells the original shows dark!'] += 1
     b = _boxes(states)
     if b:
         c.update(interrupt_cases(patch, b[:1] if every > 1 else b[:1] + b[len(b) // 2:len(b) // 2 + 1]))
@@ -1257,10 +1266,16 @@ def unit_tests(patch, states, neg=None, every=1):
     return c
 
 
+def _lights(s):
+    """Is this collected event the lighting of a new room?"""
+    return s[4] == COLOUR and s[3].state[V_BLD] == 1 and s[1][0] & 7 != s[1][0] >> 3 & 7
+
+
 def negative_states(states):
+    """A few of the collected events: the four busiest boxes, a room being lit, the first of every other kind."""
     out, seen = [], set()
-    for s in _boxes(states)[:4] + states:
-        if s[0] != 'box' and s[0] in seen:
+    for s in _boxes(states)[:4] + [q for q in states if _lights(q)][:2] + states:
+        if s[0] != 'box' and s[0] in seen and not (_lights(s) and s not in out and sum(1 for q in out if _lights(q)) < 2):
             continue
         if s[0] == 'box' and len([q for q in out if q[0] == 'box']) >= 4:
             continue
@@ -1323,7 +1338,7 @@ def negative_patches(patch):
             NEGATIVES[10]: lambda: Patch(leave=('e_icon',)),
             NEGATIVES[11]: lambda: Patch(rom_code=rom(s['make'], b'\x32\x23\x00', b'\x3A\x23\x00', rom(s['update'], b'\x3E\x03\x12', b'\x3E\x00\x12'))),
             NEGATIVES[12]: lambda: Patch(shape=_diagonal), NEGATIVES[13]: lambda: Patch(shape=_holes_filled),
-            NEGATIVES[14]: lambda: Patch(rom_code=rom(s['passed'], b'\xBD\x30', b'\xBD\x38'))}
+            NEGATIVES[14]: lambda: Patch(rom_code=rom(s['passed'], b'\xBD\x30', b'\xBF\x38'))}
     return [(n, make[n]()) for n in NEGATIVES]
 
 
@@ -1446,8 +1461,8 @@ def auto(a, z80, name, out, say):
         u = unit_tests(patch, states)
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf and u['cases'] > 0
-        say('Unit      : %d cases (collected events x 4 speeds), %d interrupts inside the hook, %d colour cases, %d hide cases, %d panel cases, %d picture '
-            'cases (every figure picture, both ways) -> %s' % (u['cases'], u['interrupt cases'], u['colour cases'], u['hide cases'], u['panel cases'],
+        say('Unit      : %d cases (collected events x 4 speeds), %d interrupts inside the hook, %d colour cases, %d hide cases, %d panel cases, %d lightings and wipes '
+            'under the beam, %d picture cases (every figure picture, both ways) -> %s' % (u['cases'], u['interrupt cases'], u['colour cases'], u['hide cases'], u['panel cases'], u['light cases'] + u['room lighting cases'],
                                                               u['picture cases'], 'PASS' if not uf else 'FAIL %s' % str(uf)[:600]))
         for menu, p in options:
             co, _ = verify(_applied(p, z80), r, stop=min(quick or 2500, 2500))
