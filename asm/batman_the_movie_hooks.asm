@@ -70,6 +70,13 @@ V_INK     EQU ST + 0x1E                         ; cover: the cell's ink and pape
 V_PAP     EQU ST + 0x1F
 V_FIRST   EQU ST + 0x20                         ; cover: columns of a row
 V_UPN     EQU ST + 0x21                         ; pieces sent since the start (the engine's count), 2 bytes
+V_FAST    EQU ST + 0x23                         ; 1 = the drawer runs on at 28 MHz, up to its common end
+V_CRED    EQU ST + 0x24                         ; 2 bytes: time won in this pass, less the hooks' own, in units of 8 T
+V_RAW     EQU ST + 0x26                         ; the part's first line, signed
+V_A       EQU ST + 0x27
+V_UPS     EQU ST + 0x28                         ; pieces this part sent
+V_TILES   EQU ST + 0x29                         ; sprites in the list before this part
+ROWT      EQU ST + 0x60                         ; 16: time won a line by a picture's width, + 8 mirrored (engine)
 INKS      EQU ST + 0x40                         ; 16 colours: ink + 8 x bright (engine)
 LIST      EQU ST + 0x100                        ; 128 x 5 attribute bytes
 STAMP     EQU ST + 0x400                        ; 128: the pass each slot was last used in
@@ -82,6 +89,7 @@ SAFE_TOP  EQU 3                                 ; not-address: a burst begun on 
 
 ; R at the hook's end, for the original's (measured by the engine's verify)
 K_PART    EQU 86                               ; not-address: refresh count
+K_FAST    EQU 78                                ; not-address: refresh count
 K_SHOT    EQU 84                               ; not-address: refresh count
 K_COPY    EQU 84                               ; not-address: refresh count
 K_BAND    EQU 86                               ; not-address: refresh count
@@ -102,6 +110,27 @@ K_CLR     EQU 84                               ; not-address: refresh count
         ld (V_R0),a
         push de
         push hl
+        ENDM
+
+; the same way back, but at 28 MHz still: the drawer's common end gives the speed back (e_x1, e_x5).
+        MACRO LEAVE_FAST k
+        ld a,(V_R0)
+        ld l,a
+        add a,k
+        and 0x7F
+        ld h,a
+        ld a,l
+        and 0x80
+        or h
+        ld r,a
+        pop hl
+        pop de
+        pop bc
+        nextreg 0x50,0xFF
+        pop af
+        ld sp,(V_SP)
+        nextreg 0x52,SCREEN_PG
+        HLIB_IFF_EI
         ENDM
 
 ; the way back: R as the original would have it (k), everything but A and F as found.
@@ -134,7 +163,15 @@ K_CLR     EQU 84                               ; not-address: refresh count
         ENTER
         ld a,arg
         call part
+        ld a,(V_FAST)
+        or a
+        jr nz,.fast
         LEAVE K_PART
+        ld a,d
+        add a,a
+        sub (hl)
+        jp back
+.fast:  LEAVE_FAST K_FAST
         ld a,d
         add a,a
         sub (hl)
@@ -144,6 +181,20 @@ e_s1:   PART 0, SITE_PLOTTER_ENTRY + 3
 e_m1:   PART 1, SITE_LOCAL_PLOT_MIRROR + 3
 e_s5:   PART 2, SITE_PLOTTER_ENTRY + LEVEL5 + 3
 e_m5:   PART 3, SITE_LOCAL_PLOT_MIRROR + LEVEL5 + 3
+
+; ---- the end every drawing that draws comes to: LD SP,nn / RET. The two DI / LD (nn),SP before it save SP at SITE_LOCAL_SPARE now --------
+        MACRO DRAWN saved
+        nextreg 0x52,STATE
+        ld (V_A),a
+        ld a,(V_SPD)
+        nextreg 0x07,a
+        ld a,(V_A)
+        nextreg 0x52,SCREEN_PG
+        ld sp,(saved)
+        ret
+        ENDM
+e_x1:   DRAWN SITE_LOCAL_SPARE
+e_x5:   DRAWN SITE_LOCAL_SPARE + LEVEL5
 
 ; ---- a shot: A = its line, E = its column + 1, the operand of the drawer = its picture --------------------------------------
         MACRO SHOT arg, oper, table, back
@@ -171,6 +222,7 @@ e_t5:   SHOT 2, SITE_LOCAL_OPERAND_SHOT + LEVEL5, SITE_LOCAL_LEVEL5_SHOTS, SITE_
         MACRO COPY oper, band, entry, back
         push af
         ENTER
+        call pad
         call finish
         call show
         ld a,(V_PEND)
@@ -209,6 +261,27 @@ e_c5:   COPY SITE_LOCAL_OPERAND_NOISE + LEVEL5, SITE_LOCAL_COPY_BAND + LEVEL5, e
         ENDM
 e_b1:   BAND SITE_LOCAL_COPY_BAND, SITE_LOCAL_COPY_BAND + 3
 e_b5:   BAND SITE_LOCAL_COPY_BAND + LEVEL5, SITE_LOCAL_COPY_BAND + LEVEL5 + 3
+
+; the time won in this pass is spent here, so that the copy begins when the original's does
+pad:    ld a,(V_DONE)
+        or a
+        ret nz
+        ld hl,(V_CRED)
+        ld de,C_COPY
+        or a
+        sbc hl,de
+        ret c
+        ret z
+        ld a,h
+        cp 0x40                                 ; not-address: more than a pass can win: below zero
+        ret nc
+.w:     ex (sp),hl                              ; 64 T at 28 MHz a round = 8 T
+        ex (sp),hl
+        dec hl
+        ld a,h
+        or l
+        jr nz,.w
+        ret
 
 finish: ld hl,V_DONE
         ld a,(hl)
@@ -279,7 +352,12 @@ burst:  xor a
 
 ; ---- A = arg, HL = record, D, E ----------------------------------------------------------------------------------------------
 part:   ld (V_ARG),a
+        xor a
+        ld (V_FAST),a
+        ld (V_UPS),a
         call begin
+        ld a,(V_NS)
+        ld (V_TILES),a
         ld a,(V_ARG)
         and 2
         ld a,SITE_FIGURE_TABLE >> 8
@@ -318,7 +396,8 @@ part:   ld (V_ARG),a
         sub (hl)
         jp p,.y
         and 0xFE                                ; cut at the top: whole pairs of lines
-.y:     add a,40                                ; not-address: 32 + the play area's first line
+.y:     ld (V_RAW),a
+        add a,40                                ; not-address: 32 + the play area's first line
         ld (V_TOP),a
         inc hl
         ld a,(V_ARG)
@@ -337,11 +416,96 @@ part:   ld (V_ARG),a
         sub (hl)
         inc a
 .x:     ld e,a                                  ; signed byte column of its left side
+        ld c,(hl)                               ; C = bytes a line
+        inc hl
+        ld b,(hl)                               ; B = lines
         dec hl
         dec hl
         dec hl
         dec hl
-; HL = entry, E = byte column (signed), V_TOP
+        dec hl
+        push hl
+        push de
+        ld a,(V_ARG)                            ; does the drawer get to its common end, and how many lines does it draw?
+        ld d,a
+        ld a,e
+        add a,c                                 ; the column after its last one
+        jp m,.slow
+        jr z,.slow
+        cp 28                                   ; not-address: columns
+        jr c,.w
+        ld a,28                                 ; not-address: columns
+.w:     bit 7,e
+        jr nz,.w2                               ; it begins left of the buffer: all of these columns
+        sub e
+        jr c,.slow
+        jr z,.slow
+.w2:    ld c,a                                  ; C = bytes a line that it draws
+        ld a,(V_RAW)
+        or a
+        jp m,.cut
+        ld l,a
+        ld a,128                                ; not-address: lines
+        sub l
+        cp b
+        jr c,.r
+        ld a,b
+        jr .r
+.cut:   add a,b
+        jp m,.slow
+        jr z,.slow
+.r:     ld b,a                                  ; time won: lines x the time a line of this width takes
+        ld a,d
+        and 1
+        rlca
+        rlca
+        rlca
+        or c
+        ld hl,ROWT
+        add hl,a
+        ld e,(hl)
+        ld d,b
+        mul d,e
+        ld a,1
+        ld (V_FAST),a
+        jr .add
+.slow:  ld de,-C_SLOW
+.add:   ld hl,(V_CRED)
+        add hl,de
+        ld de,C_PART
+        or a
+        sbc hl,de
+        ld (V_CRED),hl
+        pop de
+        pop hl
+        call place
+        ld a,(V_TILES)                          ; less the time of its sprites and of the pieces sent
+        ld b,a
+        ld a,(V_NS)
+        sub b
+        ld e,a
+        ld d,C_TILE
+        mul d,e
+        push de
+        ld a,(V_UPS)
+        ld e,a
+        ld d,C_SEND
+        mul d,e
+        pop hl
+        add hl,de
+        ex de,hl
+        ld hl,(V_CRED)
+        or a
+        sbc hl,de
+        ld (V_CRED),hl
+        ret
+C_PART    EQU 7                                 ; not-address: units of 8 T: a part's hook, less what the drawer wins besides its lines
+C_SLOW    EQU 52                                ; not-address: ... more when the drawer turns back at once
+C_TILE    EQU 9                                 ; not-address: ... a sprite, its attributes sent too
+C_SEND    EQU 55                                ; not-address: ... a piece sent
+C_COPY    EQU 154                               ; not-address: ... the copy's hook
+C_SHOT    EQU 60                                ; not-address: ... a shot's
+; HL = entry (pieces, palette, y offset, x offset, bytes a line, lines), E = byte column (signed), V_TOP
 place:  ld a,e
         rlca
         sbc a,a
@@ -363,10 +527,8 @@ place:  ld a,e
         rlca
         or c
         ld (V_PAL),a
-        inc hl
-        inc hl
-        inc hl
-        inc hl
+        ld a,5
+        add hl,a
         ld a,b
         or a
         ret z
@@ -428,6 +590,15 @@ lost:   ld hl,V_LOST
 ; ---- D = line, L = twice the picture's number, E = column + 1 -------------------------------------------------------------------
 shot:   ld (V_ARG),a
         call begin
+        push hl
+        push de
+        ld hl,(V_CRED)
+        ld de,C_SHOT
+        or a
+        sbc hl,de
+        ld (V_CRED),hl
+        pop de
+        pop hl
         ld h,D_SHOT >> 8
         set 7,l
         ld a,(hl)
@@ -477,6 +648,8 @@ begin:  ld a,(V_ARG)
         push hl
         ld hl,LIST
         ld (V_PTR),hl
+        ld hl,0
+        ld (V_CRED),hl
         pop hl
         ret
 
@@ -609,6 +782,8 @@ send:   push af
         ld a,(V_LEV)
         add a,DIR_PG
         nextreg 0x50,a
+        ld hl,V_UPS
+        inc (hl)
         ld hl,(V_UPN)
         inc hl
         ld (V_UPN),hl
@@ -734,7 +909,7 @@ e_rv:   ENTER
         HLIB_IFF_EI
         jp SITE_LOCAL_REVEAL_PIECE_END
         ENDM
-PIECE_W   EQU 10                                ; not-address: rounds of the waiting loop a line, to the original's time
+PIECE_W   EQU 14                                ; not-address: rounds of the waiting loop a line, to the original's time
 e_pc:   PIECE 0
 e_pu:   PIECE CLEAR2
 

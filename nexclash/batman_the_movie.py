@@ -26,6 +26,7 @@ DRAW, AFTER, DRAW5, AFTER5 = S('local.draw'), S('local.after.copy'), S('local.le
 STORED, MIRROR, SHOT = S('plotter.entry'), S('local.plot.mirror'), S('local.shot')
 COPY, BAND = S('copier.entry'), S('local.copy.band')
 REVEAL, PIECE, PIECE_END, REVEAL_END = S('local.reveal'), S('local.reveal.piece'), S('local.reveal.piece.end'), S('local.reveal.end')
+EXIT, SPARE, SAVES = S('plotter.exit'), S('local.spare'), (S('local.sp.stored'), S('local.sp.mirror'))
 CLEAR, SWAP, LEVEL_NOW = S('screen.clear'), S('local.level.swap'), S('local.level.now')
 OPER_SHOT, SHOTS, SHOTS5 = S('local.operand.shot'), S('local.shots'), S('local.level5.shots')
 FIGURES, FIGURES5, OBJECTS = S('figure.table'), S('local.level5.figures'), S('local.objects')
@@ -41,7 +42,7 @@ DIR_BANK, PAT_BANK, L2_BANK = 13, 14, 22                    # not-address: banks
 PAT_STEP, MAX_PAT = 8, 512              # not-address: pages and patterns a level (as in the asm)
 D_SHOT, DIR_FREE = 0x180, 0x200         # not-address: places in a level's picture list (as in the asm)
 V_LEV, V_UPD, V_NS, V_DONE, V_PEND, V_ON, V_MELT, V_LOST, V_UPN = 4, 5, 6, 7, 8, 9, 10, 11, 0x21       # not-address: state page offsets (as in the asm)
-INKS, LIST, STAMP, OWNER, SLOT = 0x40, 0x100, 0x400, 0x500, 0x600                   # not-address: state page offsets (as in the asm)
+INKS, ROWT, LIST, STAMP, OWNER, SLOT = 0x40, 0x60, 0x100, 0x400, 0x500, 0x600                   # not-address: state page offsets (as in the asm)
 CLEAR2 = 0xE3                           # not-address: Layer 2's see-through colour
 BANK_N = hwaddr.BANK_SIZE
 PAGE_N = 0x2000                         # not-address: an 8K page
@@ -59,6 +60,8 @@ FIGPAL = b''.join(_row(k[2]) for k in KINDS) + _row(0xB6) * (16 - len(KINDS))
 KIND1 = dict([(k, 5) for k in (38, 39, 40, 41, 58, 59, 60, 61, 62, 63)] + [(k, 2) for k in (36, 37, 42, 43, 44, 45, 46)])
 KIND5 = dict([(k, 2) for k in (42, 43)] + [(k, 3) for k in (44, 45, 46, 47, 55, 56)] + [(k, 6) for k in (48, 49)] + [(k, 4) for k in (50, 51, 52, 53, 54)])
 SHOT_KIND = 2
+# time won by a line of a drawing w bytes wide at 28 MHz, in units of 8 T: as stored, mirrored (fitted to the simulator's own times)
+ROW_TIME = [0] + [round((30.9 * w + 30.1) / 8) for w in range(1, 8)] + [0] + [round((43 * w + 37) / 8) for w in range(1, 8)]
 K_PART = 86                             # not-address: the asm's refresh count of a part hook (a negative control changes it)
 INK16 = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)    # not-address: the ULA's colours
 
@@ -320,7 +323,7 @@ def build_level(m, level, outline=True, solidf=solid):
         whole = solidf(ink, clear, through, w)
         t = tiles(whole if outline else solidf(ink, clear, through, w, False), whole, w)
         page[place:place + 2] = len(page).to_bytes(2, 'little')
-        page.extend([len(t), kind << 4, y, x & 255, w])
+        page.extend([len(t), kind << 4, y, x & 255, w, rows])
         for dx, mx, dy, pat in t:
             if pat not in known:
                 known[pat] = len(pats) // 128
@@ -342,6 +345,7 @@ def state_page():
     p = bytearray(SLOT + MAX_PAT)
     p[V_LEV], p[V_UPD], p[V_DONE] = 0xFF, 2, 1
     p[INKS:INKS + 16] = bytes(INK16)
+    p[ROWT:ROWT + 16] = bytes(ROW_TIME)
     p[OWNER:OWNER + 256] = b'\xFF' * 256        # not-address: 128 slots, 2 bytes each
     p[SLOT:SLOT + MAX_PAT] = b'\xFF' * MAX_PAT
     return bytes(p)
@@ -349,7 +353,7 @@ def state_page():
 
 # ---- the build -----------------------------------------------------------------------------------------------------------
 
-HOOKS1 = {STORED: 'e_s1', MIRROR: 'e_m1', SHOT: 'e_t1', COPY: 'e_c1'}
+HOOKS1 = {STORED: 'e_s1', MIRROR: 'e_m1', SHOT: 'e_t1', COPY: 'e_c1', EXIT: 'e_x1'}
 HOOKS5 = {a + L5: n[:-1] + '5' for a, n in HOOKS1.items()}
 HOOKS0 = {REVEAL: 'e_rv', REVEAL_END: 'e_re', CLEAR: 'e_cl'}
 
@@ -384,7 +388,7 @@ class Patch:
         self.regblock = ROM_ORG + max(1, len(self.rom_code))
         if self.regblock + 20 > 0x3D00:         # not-address: the ROM's font
             raise ValueError('ROM hooks too long')
-        self.sites, self.stored, self.extra_banks = [], [], {}
+        self.sites, self.sites0, self.sites5, self.stored, self.extra_banks = [], [], [], [], {}
         if not hooks:
             return
         self.slot1 = (ALT_PAGE, self.regblock)
@@ -400,13 +404,18 @@ class Patch:
         for a, n in (HOOKS5 if level else HOOKS1).items():
             if n not in self.leave:
                 out.append((a, bytes(view[a:a + 3]), b'\xC3' + self.syms[n].to_bytes(2, 'little')))
-                if bytes(view[a:a + 1]) != _expected(a - off)[:1] or a - off != COPY and bytes(view[a:a + 3]) != _expected(a - off)[:3]:
+                if bytes(view[a:a + 1]) != _expected(a - off)[:1] or a - off not in (COPY, EXIT) and bytes(view[a:a + 3]) != _expected(a - off)[:3]:
                     raise ValueError('level %d: %04X holds %s' % (5 if level else 1, a, bytes(view[a:a + 3]).hex()))
         for lo, hi, code, count in () if self.stores else WRITES:
             got = [lo + off + i + 2 for i in range(hi - lo) if bytes(view[lo + off + i:lo + off + i + 3]) == code]
             if len(got) != count:
                 raise ValueError('level %d: %d stores at %04X, not %d' % (5 if level else 1, len(got), lo + off, count))
             out += [(a, b'\x12', b'\x00') for a in got]                         # LD (DE),A -> NOP
+        for a in SAVES:                         # LD (nn),SP: its operand no longer lies in the drawer's last instruction (e_x1's site)
+            old = (EXIT + off + 1).to_bytes(2, 'little')
+            if bytes(view[a + off + 1:a + off + 5]) != b'\xED\x73' + old:
+                raise ValueError('level %d: SP is not saved at %04X' % (5 if level else 1, a + off))
+            out.append((a + off + 3, old, (SPARE + off).to_bytes(2, 'little')))
         return out
 
     def apply(self, snap):
@@ -428,6 +437,7 @@ class Patch:
             old = [bytes(b) for b in banks]
             self.views, self.bank_views = views, old
             one = [(a, bytes(views[0][a:a + 3]), b'\xC3' + self.syms[n].to_bytes(2, 'little')) for a, n in HOOKS0.items() if n not in self.leave]
+            self.sites0 = one                   # in place in every level
             self.sites = one + self.wanted(views[0], 0)
             self.sites5 = one + self.wanted(views[1], 1)
             self.stored = []
@@ -592,16 +602,21 @@ def level_of(mem):
 def with_sites(patch, mem, level):
     p = bytearray(mem)
     p[0:BANK_N] = alt_of(patch)
-    for a, old, new in patch.sites5 if level else patch.sites:
+    for a, old, new in _of(patch, level):
         p[a:a + len(new)] = new
     return p
+
+
+def _of(patch, level):
+    """The sites in place in level 1 (0), level 5 (1), any other level (None)."""
+    return patch.sites0 if level is None else patch.sites5 if level else patch.sites
 
 
 def silent(mem, level):
     """The original with its drawers' stores left out: the reference for memory, buffer and screen."""
     p = bytearray(mem)
     off = L5 if level else 0
-    for lo, hi, code, _n in WRITES:
+    for lo, hi, code, _n in WRITES if level is not None else ():
         for i in range(lo + off, hi + off):
             if bytes(p[i:i + 3]) == code:
                 p[i + 2] = 0
@@ -771,7 +786,7 @@ def _diffs(x, y, lo, step=256):
 
 
 def _sites(patch, level):
-    return {a + i for a, old, new in (patch.sites5 if level else patch.sites) for i in range(len(new))}
+    return {a + i for a, old, new in _of(patch, level) for i in range(len(new))}
 
 
 def _common(patch, f, nm, ns, speed, oa, pa, sp0, level):
@@ -789,7 +804,7 @@ def _common(patch, f, nm, ns, speed, oa, pa, sp0, level):
     if ns.state[V_LOST]:
         f.append(('a piece lost', ns.state[V_LOST]))
         ns.state[V_LOST] = 0
-    sites = _sites(patch, level)
+    sites = _sites(patch, level) | {(SPARE + (L5 if level else 0)) + i for i in (0, 1)}
     md = [a for a in _diffs(oa, pa, hwaddr.SCREEN) if not 0 < (sp0 - a) & 0xFFFF <= MAX_CLEARANCE and a not in sites]
     if md:
         f.append(('memory or screen differs', len(md), ['%04X' % a for a in md[:4]]))
@@ -858,7 +873,7 @@ def pass_event(patch, mem, R, ns, shapes, level, banks, speed=0, plot=False):
     cells = {(y >> 3) * 32 + (x >> 3) for x, y in want}
     held = sum(1 for c in cells if pa[hwaddr.ATTR + c] != oa[hwaddr.ATTR + c])
     return f, {'figs': len(figs), 'shots': sum(1 for g in figs if g[8] == SHOT_KIND and g[3] == 2 and g[1] != 0 and g[4] == g[1] + 2 and mem[g[1] + 1] == 2 and g[7] is False),
-               'pics': {(g[0], g[1], g[7]) for g in figs}, 'pixels': len(want), 'sprites': shown(ns), 't': d, 'cells': cells, 'held': held,
+               'pics': {(g[0], g[1], g[7]) for g in figs}, 'pixels': len(want), 'sprites': shown(ns), 't': d, 'nshot': sum(1 for g in figs if g[2] <= 12 and g[3] == 2 and mem[g[1] + 1] == 2 and mem[g[1]] == g[2] and g[4] == g[1] + 2 and g[8] == SHOT_KIND), 'cells': cells, 'held': held,
                'end': R[25] + t_new, 'plots': len(truth), 'sent': nm.c['pattern bytes'] // 128}
 
 
@@ -1164,8 +1179,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['reveal frames out of step at most'] = max(c['reveal frames out of step at most'], info['lag'])
             c['reveal sprite pixels'] += info['sprites']
         else:
-            keep(kind, R, mem, pc, 1 if level else 0, banks, 2)
-            fl = _short(patch, kind, mem, R, ns, 1 if level else 0, banks)
+            keep(kind, R, mem, pc, level, banks, 2)
+            fl = _short(patch, kind, mem, R, ns, level, banks)
             c['other hooks reached'] += 1
         for k in fl:
             fail('%s: %s' % (kind, k[0] if isinstance(k, tuple) else k), k[1:] if isinstance(k, tuple) else ())
@@ -1263,6 +1278,23 @@ def picture_cases(patch, every=1):
     return c
 
 
+def crowd_case(patch):
+    """Passes with so many different pieces that pattern slots must be used again, some of them on show: never one of those."""
+    c = collections.Counter()
+    for level in (0, 1):
+        off, ns = L5 if level else 0, Ns(patch)
+        big = [i for t, i, _y, _x, g, _k in records(patch.views[level], level) if t == 1 and patch.views[level][g] * patch.views[level][g + 1] >= 40]
+        item = lambda n: (STORED + off, OBJECTS + 4 * big[n % len(big)], 28 + n % 5, 20 + 2 * (n % 7))
+        half = lambda n: (STORED + off, OBJECTS + 4 * big[n % len(big)], 28 + n % 5, 21 + 2 * (n % 7))
+        stay = [item(n) for n in range(6)]      # the same six in every pass, new ones beside them
+        lists = [stay + [(item, half)[k >> 2 & 1](6 + 8 * k + j) for j in range(8)] for k in range(12)]
+        for n, work in enumerate(lists):
+            c['crowded passes'] += 1
+            for k in list_event(patch, level, work, ns, t=n * 7919 % FRAME):
+                c['level %d, a crowded pass: %s!' % (5 if level else 1, k[0] if isinstance(k, tuple) else k)] += 1
+    return c
+
+
 def swap_case(patch):
     """The game's own routine brings each level block in from the patched banks: the hooks and the NOPs arrive with it."""
     out = []
@@ -1337,6 +1369,7 @@ def unit_tests(patch, states, neg=None, every=1):
     c.update(h)
     c['hide cases'] = sum(v for k, v in h.items() if k.endswith(' ok') or k.endswith(' FAIL!'))
     c.update(picture_cases(patch, every))
+    c.update(crowd_case(patch))
     for k in swap_case(patch) + setup_case(patch):
         c[k + '!'] += 1
     return c
@@ -1386,7 +1419,7 @@ def negative_patches(patch):
             'R one short': lambda: rom(b'\xC6' + bytes([K_PART]) + b'\xE6\x7F', b'\xC6' + bytes([K_PART - 1]) + b'\xE6\x7F', rom_.count(b'\xC6' + bytes([K_PART]) + b'\xE6\x7F')),
             'sprites changed under the beam': lambda: rom(b'\xFE\x88\xD8', b'\xFE\x88\x00'),
             'a pattern slot on show used again': lambda: rom(b'\x96\xFE\x02\x30', b'\x96\xFE\x01\x30'),
-            'mirrored pieces not turned': lambda: rom(b'\xE6\x01\x07\x07\x07\xB1', b'\xE6\x00\x07\x07\x07\xB1'),
+            'mirrored pieces not turned': lambda: rom(b'\xE6\x01\x07\x07\x07\xB1', b'\xE6\x00\x07\x07\x07\xB1', 2),
             'view goes and its sprites stay': lambda: Patch(leave=('e_rv',)), 'the first view\'s sprites not covered': lambda: rom(call('cover'), b'\x00\x00\x00'),
             'level 5 parts not hooked': lambda: Patch(leave=('e_s5',)), 'diagonal outline pixel': lambda: Patch(solidf=_diagonal),
             'gap in a figure filled': lambda: Patch(solidf=_filled), 'sprites left on when the cells go black': lambda: Patch(leave=('e_cl',))}
@@ -1527,8 +1560,8 @@ def auto(a, z80, name, out, say):
         u = unit_tests(patch, states)
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf and u['cases'] > 0
-        say('Unit      : %d cases (collected events x 4 speeds), %d hide cases, %d picture cases (every record and shot of both levels), level blocks swapped in and '
-            'out -> %s' % (u['cases'], u['hide cases'], u['picture cases'], 'PASS' if not uf else 'FAIL %s' % str(uf)[:600]))
+        say('Unit      : %d cases (collected events x 4 speeds), %d hide cases, %d picture cases (every record and shot of both levels), %d crowded passes, level blocks swapped in and '
+            'out -> %s' % (u['cases'], u['hide cases'], u['picture cases'], u['crowded passes'], 'PASS' if not uf else 'FAIL %s' % str(uf)[:600]))
         for menu, p in options:
             co, _ = verify(p, r, stop=min(quick or 1500, 1500))
             cf = {k: v for k, v in co.items() if k.endswith('!')}

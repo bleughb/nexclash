@@ -93,6 +93,30 @@
    "bank": 0
   },
   {
+   "name": "plotter.exit",
+   "addr": "0xE024",
+   "bytes": "31e8efc9",
+   "mask": "ff0000ff",
+   "note": "LD SP,nn (rewritten) / RET: every drawing that draws ends here. Patched: JP e_x1 (3 bytes)",
+   "bank": 0
+  },
+  {
+   "name": "local.sp.stored",
+   "addr": "0xDF92",
+   "bytes": "f3ed7325e0f9627a",
+   "mask": "ffffff0000ffffff",
+   "note": "DI / LD (nn),SP / LD SP,HL / LD H,D ...: the stored drawer saves SP. Patched: nn = local.spare",
+   "bank": 0
+  },
+  {
+   "name": "local.sp.mirror",
+   "addr": "0xE1B2",
+   "bytes": "f3ed7325e0f9627a",
+   "mask": "ffffff0000ffffff",
+   "note": "the same in the mirrored drawer. Patched: nn = local.spare",
+   "bank": 0
+  },
+  {
    "name": "local.write.shot",
    "addr": "0xDA9B",
    "bytes": "1aa5b4121ce11aa5b4121002",
@@ -230,6 +254,12 @@
    "kind": "value",
    "value": "0x60D9",
    "note": "the music call a reveal ends in"
+  },
+  {
+   "name": "local.spare",
+   "kind": "value",
+   "value": "0xE040",
+   "note": "2 bytes inside a third drawer variant (0xE033-0xE0DD, a figure melting in noise) that nothing calls: SP is saved here"
   },
   {
    "name": "local.band.code",
