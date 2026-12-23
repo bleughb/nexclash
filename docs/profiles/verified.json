@@ -4655,6 +4655,32 @@
     }
    ]
   },
+  "c4136ea5e3a5c49f2854469fed6eec9d": {
+   "game": "Impossaball (Hewson Consultants, 1987, 48K)",
+   "doc": "impossaball.md",
+   "nex": {
+    "plain": "dde8176295d1e7b48f084b90d6959cff",
+    "sprites": "d36a612946d9837624baba2802527a0d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "impossaball",
+     "game": "Impossaball (Hewson Consultants, 1987, 48K)",
+     "doc": "impossaball.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "dde8176295d1e7b48f084b90d6959cff",
+      "sprites": "d36a612946d9837624baba2802527a0d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "87f938a8549d43f723bb63bfd3e9af55": {
    "game": "Impossamole",
    "doc": "impossamole.md",

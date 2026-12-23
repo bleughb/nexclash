@@ -330,6 +330,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Gyroscope (128K) (gyroscope): `gyroscope.nex` 8eeff0523bbdc3bd356358b300f92571, `gyroscope_sprites.nex` b39b6a6ae55233e1437a0c3728fef934; verified never
 - Hobgoblin (128K) (hobgoblin): `hobgoblin.nex` ae843df8d1be41afca60d57bd0f8a313, `hobgoblin_sprites.nex` cfe1a6306acf8df225c0a41edd64536a, `hobgoblin_nooutline.nex` f2d53ac8db8dcde6f0e9870cd909d193; verified never
 - Hudson Hawk (128K) (hudson_hawk): `hudson_hawk.nex` 9107db88da2c86f69805e1fa4ecd95aa, `hudson_hawk_sprites.nex` f1e025d4255a8f3281aaec25cebb9a40, `hudson_hawk_nooutline.nex` 8a21b09c4f14f8cff1ce081bc83cd6af, `hudson_hawk_joystick.nex` b1093d448d3875ec70e1f83776144913; verified never
+- Impossaball (Hewson Consultants, 1987, 48K) (impossaball): `impossaball.nex` dde8176295d1e7b48f084b90d6959cff, `impossaball_sprites.nex` d36a612946d9837624baba2802527a0d; verified never
 - Kokotoni Wilf 1984 Elite Systems (48K) (kokotoni_wilf_1984_elite_systems): `kokotoni_wilf_1984_elite_systems.nex` b448131f56208aa0f61fe880bde95c02, `kokotoni_wilf_1984_elite_systems_sprites.nex` 2936cabc1f9a4a9e652dd45ab8a83553; verified 2026-12-19
 - La Corona Encantada (48K) (la_corona_encantada): `la_corona_encantada.nex` 540032a301962bec2c2e06479cde357e, `la_corona_encantada_sprites.nex` d2d80102fe5fb8bee8742a48c911fc0c; verified never
 - Laser Squad (128K) (laser_squad): `laser_squad.nex` 2f89a74dcfd982c2e191e4f07614e7e7, `laser_squad_sprites.nex` 6a2b5231dbd7dff73184569e698c65d9; verified never
