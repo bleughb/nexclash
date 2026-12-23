@@ -3875,6 +3875,19 @@ def selfcheck():
          and own_ink(bytes(own), tile, list(tile)) == 1.0,
          'item e, whole-tile opaque sprite: own tile %r/%r, blank cell %r, paper over ink %r'
          % (list(on_own), on_own.resynced, list(on_blank), list(under_ink)))
+    # one figure of two sprites half a box apart (batman's door frame): figures() cuts it in two, and at the cut the line looks like a
+    # corner; a real corner pixel, with nothing beside it, still fails
+    seams_ = []
+    for corner_ in (False, True):
+        door_ = Layer()
+        for x in range(40, 64):
+            for y in range(56, 72):
+                edge_ = y in (56, 71) or x in (40, 48, 63)
+                if corner_ or (x, y) not in ((40, 56), (40, 71), (63, 56), (63, 71)):
+                    door_[(x, y)], door_.who[(x, y)] = (0, 0, 0) if edge_ else (182, 182, 182), [1 if x < 48 else 2]
+        door_.box = {1: (40, 56, 16, 16), 2: (48, 56, 16, 16)}
+        seams_.append([(k_, n_) for k_, _, n_ in outline_problems(door_)])
+    want(len(figures(door_)) == 2 and seams_ == [[], [('diagonal', 4)]], 'the seam of a figure cut in two, without and with corners: %r' % seams_)
     # e with outline sprites round a body the game draws on the ULA (`- See-through: yes`, pogo): the outline falls apart at its corners;
     # its pieces are one figure, right while the build's own screen has the body in it; left over bare scenery, or beside a stray
     # line of ink, it is caught, once
@@ -4063,7 +4076,8 @@ def selfcheck():
            {'frame': 200, 'layer': far, 'before_scr': wall(blank, [c + 6 for c in cols]), 'after_scr': wall(blank, [c + 6 for c in cols])}]
     # ... and ink left in the blank cells round a figure is no other scenery (wizard_s_lair): its squares still fail
     left_ = [dict(m) for m in kept]
-    near_ = {c_ + d_ for c_ in figure_cells(good) for d_ in (-33, -32, -31, -1, 1, 31, 32, 33)} - figure_cells(good)
+    both_ = figure_cells(good) | figure_cells(far)                    # round both figures: either's squares would do
+    near_ = {c_ + d_ for c_ in both_ for d_ in (-33, -32, -31, -1, 1, 31, 32, 33)} - both_
     left_[0]['after_scr'] = bytes(v_ if i < 6144 or i - 6144 not in near_ or _cell_ink(kept[0]['after_scr'], (i - 6144) % 32, (i - 6144) // 32) else v_ & 0xF8 | (v_ + 3) & 7
                                   for i, v_ in enumerate(kept[0]['after_scr']))
     want(left_[0]['after_scr'] != kept[0]['after_scr'] and any('as attribute squares' in x for x in attribute_squares(left_)),
