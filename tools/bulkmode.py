@@ -2272,7 +2272,7 @@ class SpriteTap:
     0x34-0x39 / 0x75-0x79), the first sprite palette (NEXTREG 0x43, 0x40, 0x41, 0x44), the transparent index (0x4B) and the
     clip window (NEXTREG 0x19, its index reset by 0x1C bit 1; hookdiff.clip_box: no pixel outside it is drawn).
     NEXTREG writes come from the Next model's log (st['nrlog']), read in order before each port write and at each moment.
-    A Copper list (NEXTREG 0x61-0x63) that is started runs whole at once, its WAITs passed over: a list waits less than a frame, and
+    A Copper list (NEXTREG 0x60-0x63) that is started runs whole at once, its WAITs passed over: a list waits less than a frame, and
     a moment is a frame's picture. One that runs every frame (mode 11) runs again at each moment. NEXTREG 0x7F reads what it wrote.
     Anchor sprites only (no relative sprites), mirrored, rotated and scaled (attribute 4 bits 4-3 and 2-1: x 1, 2, 4 or 8); the ULA is drawn in the standard colours."""
 
@@ -2303,7 +2303,7 @@ class SpriteTap:
         for reg, val in log[self.seen:]:
             if reg == 0x61:
                 self.cop_at = self.cop_at & 0x700 | val
-            elif reg == 0x63:
+            elif reg in (0x60, 0x63):                            # a byte at once, or by pairs: the same list in the end
                 self.cop[self.cop_at] = val
                 self.cop_at = (self.cop_at + 1) & 0x7FF
             elif reg == 0x62:
@@ -4714,20 +4714,21 @@ def selfcheck():
         for v in (40, 40, 0, 0x80):
             ltap.write_port(None, 0x57, v)
         want(len(shown_layer(ltap)) == left_, 'a sprite under Layer 2 with priority bit %d: %d pixels shown' % (bit_ >> 7, len(shown_layer(ltap))))
-    # a Copper list (NEXTREG 0x61-0x63): nothing before it is started, then its sprite moves; NEXTREG 0x7F read back; the HALT ends it
-    cst = {'nr': {0x15: 1}, 'nrlog': [(0x43, 0x20), (0x40, 0x05), (0x41, 0xE0)]}
-    ctap = SpriteTap(None, cst)
-    ctap.write_port(None, 0x303B, 0)
-    for k in range(256):
-        ctap.write_port(None, 0x5B, 5 if k < 16 else 0xE3)
-    moves = [0x80, 184, 0x34, 0, 0x35, 40, 0x36, 40, 0x37, 0, 0x78, 0x80, 0x7F, 9, 0xFF, 0xFF, 0x34, 0, 0x38, 0]
-    cst['nrlog'] += [(0x62, 0), (0x61, 0)] + [(0x63, v) for v in moves]
-    idle_ = ctap.layer() or {i: 1 for i in sprite_boxes(ctap)}
-    cst['nrlog'] += [(0x62, 0x40)]
-    ctap.read_port(None, 0x253B)
-    want(sprite_boxes(ctap) == [(8, 8, 16, 16)], 'item g\'s cell log does not see a sprite the Copper placed: %r' % sprite_boxes(ctap))
-    want(idle_ == {} and len(ctap.layer()) == 16 and (8, 8) in ctap.layer() and cst['nr'].get(0x7F) == 9,
-         'a Copper sprite list: %d pixels before its start, %d after, NEXTREG 0x7F %r' % (len(idle_), len(ctap.layer()), cst['nr'].get(0x7F)))
+    # a Copper list (NEXTREG 0x60-0x63): nothing before it is started, then its sprite moves; NEXTREG 0x7F read back; the HALT ends it
+    for data_ in (0x63, 0x60):
+        cst = {'nr': {0x15: 1}, 'nrlog': [(0x43, 0x20), (0x40, 0x05), (0x41, 0xE0)]}
+        ctap = SpriteTap(None, cst)
+        ctap.write_port(None, 0x303B, 0)
+        for k in range(256):
+            ctap.write_port(None, 0x5B, 5 if k < 16 else 0xE3)
+        moves = [0x80, 184, 0x34, 0, 0x35, 40, 0x36, 40, 0x37, 0, 0x78, 0x80, 0x7F, 9, 0xFF, 0xFF, 0x34, 0, 0x38, 0]
+        cst['nrlog'] += [(0x62, 0), (0x61, 0)] + [(data_, v) for v in moves]
+        idle_ = ctap.layer() or {i: 1 for i in sprite_boxes(ctap)}
+        cst['nrlog'] += [(0x62, 0x40)]
+        ctap.read_port(None, 0x253B)
+        want(sprite_boxes(ctap) == [(8, 8, 16, 16)], 'item g\'s cell log does not see a sprite the Copper placed: %r' % sprite_boxes(ctap))
+        want(idle_ == {} and len(ctap.layer()) == 16 and (8, 8) in ctap.layer() and cst['nr'].get(0x7F) == 9,
+             'a Copper sprite list by NEXTREG 0x%02X: %d pixels before its start, %d after, NEXTREG 0x7F %r' % (data_, len(idle_), len(ctap.layer()), cst['nr'].get(0x7F)))
     # the Layer 2 tap (A223): a line on a transparent 256 x 192 Layer 2 at bank 8 (pages 16-21), shown by port 0x123B bit 1
     pg = {n: bytearray([0xE3]) * 8192 for n in range(16, 22)}
     pg[16][10 * 256 + 20:10 * 256 + 61] = bytes([0xFF]) * 41            # row 10, x 20-60, index 0xFF (white)
