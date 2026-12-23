@@ -6,10 +6,13 @@
 ; Hooks:
 ;   e_draw           a ball drawn: an entry (ball, x, y) in a list is switched on or off, as the XOR did, and its sprites with it.
 ;   e_lift           the first half of a move: the entry is lifted, its sprites stay until the second half sets them down elsewhere.
+;   e_move           the same at the moving balls; one just potted (bit 5 of its flags) gets no second half: it goes at once.
+;   A ball in the panel (above line 40) is the game's own picture: its six stores are back while such a ball is drawn, no sprite is made.
 ;   e_xdraw, e_xlift the same for the aim cross (0x9371), ball number 7; its lines are drawn by a routine the gauge and the panel use too,
 ;                    so its three stores are NOPs only while the cross is drawn.
-;   e_cp             the panel is cleared: its balls go. e_ct: the table is cleared: the rest goes. e_ca, e_cb, e_cc: the whole screen.
-;   e_int            the interrupt begins: what could not be shown under the beam is shown now.
+;   e_row            a line of cells of the table is cleared: the balls in it go. e_ca, e_cb, e_cc: the whole screen is cleared, here in the
+;                    game's place, a third at a time, and the figures of each third go when half its lines are black.
+;   e_int            the interrupt begins: what could not be shown under the beam is shown now, and a lifted figure never set down goes.
 ; A ball's sprites are written while the beam is on none of the lines they leave or come to: at once, or at the next interrupt; a routine
 ; that runs outside the interrupt (its handler cut to EI / RET) waits those few lines instead.
 ; Hook code and data: 0x6000 on, free in the whole recording. R: every hook leaves it as the original would.
@@ -20,21 +23,31 @@
         INCLUDE "lib/hlib_iff.asm"
 
 N_ENT     EQU 17                                ; not-address: 16 balls and the cross
+PANEL_END EQU 40                                ; not-address: a ball that starts above this line stands in the panel
 CROSS     EQU 7                                 ; not-address: the cross's number
 PAT_RIGHT EQU 8                                 ; not-address: pattern halves: a ball's outline right of its 16 columns
 PAT_FOOT  EQU 9                                 ; not-address: ... and under its 16 lines
 
-K_DRAW    EQU 100                                 ; not-address: refresh count
-K_LIFT    EQU 100                                 ; not-address: refresh count
-W_DRAW    EQU 230                               ; not-address: rounds of a waiting loop: a draw takes the original's time
+K_DRAW    EQU 95                                 ; not-address: refresh count
+K_LIFT    EQU 95                                 ; not-address: refresh count
+K_MOVE    EQU 92                                 ; not-address: refresh count
+K_GONE    EQU 92                                 ; not-address: refresh count
+K_PAN     EQU 94                                 ; not-address: refresh count: a ball in the panel, from each of the four ways in
+K_PANL    EQU 95                                 ; not-address: refresh count
+K_PANM    EQU 92                                 ; not-address: refresh count
+K_PANG    EQU 92                                 ; not-address: refresh count
+K_PEND    EQU 96                                 ; not-address: refresh count
+W_DRAW    EQU 224                               ; not-address: rounds of a waiting loop: a draw takes the original's time
 W_CROSS   EQU 230                               ; not-address: ... the cross
 K_DONE    EQU 109                                 ; not-address: refresh count
 K_XDRAW   EQU 100                                 ; not-address: refresh count
 K_XLIFT   EQU 101                                 ; not-address: refresh count
 K_XEND    EQU 106                                 ; not-address: refresh count
+K_ROW     EQU 89                                 ; not-address: refresh count
+K_WIPE    EQU 88                                 ; not-address: refresh count
 K_CLR     EQU 89                                 ; not-address: refresh count
 K_LATE    EQU 125                                 ; not-address: refresh count
-K_INT     EQU 117                                 ; not-address: refresh count
+K_INT     EQU 114                                 ; not-address: refresh count
 
 ; interrupts off (the state found on the stack), 28 MHz. The stack: HL, DE, BC, A = I and the state in F, AF.
         MACRO ENTER
@@ -99,15 +112,27 @@ K_INT     EQU 117                                 ; not-address: refresh count
 
         ORG SITE_LOCAL_HOOKS
 
-e_draw: ENTER
-        xor a
-        call ball
-        LEAVE K_DRAW, 1
-drawn:  ld d,0                                  ; the silent drawer at 28 MHz, then the rest of the time it took
-        ld b,d
-        call SITE_PLOTTER_ENTRY + 3
+; one draw: in the panel the game's own drawing, else entry and sprites (lift = 1: the first half of a move)
+        MACRO ROUTE lift, k, kp
         push af
-        push bc
+        ld a,(SITE_LOCAL_BALL_X + 1)
+        cp PANEL_END
+        jr nc,.t
+        pop af
+        ENTER
+        ld a,0xAE                               ; XOR (HL)
+        ld h,0x77                               ; not-address: LD (HL),A
+        call stores
+        LEAVE kp, 1
+        jp panel
+.t:     pop af
+        ENTER
+        ld a,lift
+        call ball
+        LEAVE k, 1
+        ENDM
+
+        MACRO WAITED k
         ld b,W_DRAW
 .w:     ex (sp),hl                              ; 51 T at 28 MHz a round
         ex (sp),hl
@@ -116,7 +141,7 @@ drawn:  ld d,0                                  ; the silent drawer at 28 MHz, t
         nextreg 0x07,a
         ld a,r
         ld b,a
-        add a,(K_DONE - 3 * W_DRAW) & 0x7F
+        add a,(k - 3 * W_DRAW) & 0x7F
         xor b
         and 0x7F
         xor b
@@ -124,12 +149,47 @@ drawn:  ld d,0                                  ; the silent drawer at 28 MHz, t
         pop bc
         pop af
         ret
+        ENDM
 
-e_lift: ENTER
-        ld a,1
-        call ball
-        LEAVE K_LIFT, 1
+e_lift: ROUTE 1, K_LIFT, K_PANL
         jp drawn
+
+e_move: bit 5,(ix + 13)                         ; not-address: the ball's flags: bit 5 potted
+        jp nz,e_gone
+        ROUTE 1, K_MOVE, K_PANM
+        jp drawn
+e_gone: ROUTE 0, K_GONE, K_PANG
+        jp drawn
+
+e_draw: ROUTE 0, K_DRAW, K_PAN
+drawn:  ld d,0                                  ; the silent drawer at 28 MHz, then the rest of the time it took
+        ld b,d
+        call SITE_PLOTTER_ENTRY + 3
+        push af
+        push bc
+        WAITED K_DONE
+
+panel:  ld d,0                                  ; the drawer with its stores
+        ld b,d
+        call SITE_PLOTTER_ENTRY + 3
+        push af
+        push bc
+        push hl
+        xor a
+        ld h,a
+        call stores
+        pop hl
+        WAITED K_PEND
+
+; the drawer's three XOR (HL) = A and three LD (HL),A = H: both 0 = silent
+stores: ld (SITE_PLOTTER_WRITE + 2),a
+        ld (SITE_PLOTTER_WRITE + 7),a
+        ld (SITE_PLOTTER_WRITE + 12),a
+        ld a,h
+        ld (SITE_PLOTTER_WRITE + 3),a
+        ld (SITE_PLOTTER_WRITE + 8),a
+        ld (SITE_PLOTTER_WRITE + 13),a
+        ret
 
         MACRO CROSSED lift, k
         ENTER
@@ -171,19 +231,44 @@ e_xdraw: CROSSED 0, K_XDRAW
 e_xlift: CROSSED 1, K_XLIFT
 
 ; ---- clears -----------------------------------------------------------------------------------------------------------------------------
-        MACRO CLEARS from, to, value, back
+        MACRO GO from, to, k
         ENTER
         ld de,from * 256 + to
         call hide_sprites
-        LEAVE K_CLR, 0
-        ld hl,value
-        jp back
+        LEAVE k, 0
         ENDM
-e_cp:   CLEARS 0, 40, 0x1000, SITE_LOCAL_PANEL_CLEAR + 3        ; not-address: line and column of the panel, as the game has them
-e_ct:   CLEARS 40, 192, 0x4010, SITE_LOCAL_TABLE_CLEAR + 3      ; not-address: line and column of the table, as the game has them
-e_ca:   CLEARS 0, 192, HW_SCREEN, SITE_SCREEN_CLEAR + 3
-e_cb:   CLEARS 0, 192, HW_SCREEN, SITE_LOCAL_CLEAR_END + 3
-e_cc:   CLEARS 0, 192, HW_SCREEN, SITE_LOCAL_CLEAR_INTRO + 3
+
+e_row:  ENTER                                   ; H = the line of the cells just cleared
+        ld d,0
+        ld e,h
+        inc e
+        call hide_sprites
+        LEAVE K_ROW, 0
+        ld a,8                                  ; not-address: as the game has it
+        add a,h
+        ret
+
+wipe:   ld hl,HW_SCREEN
+        ld de,HW_SCREEN + 1
+        ld bc,0x03FF                            ; not-address: half a third of the screen
+        ld (hl),0
+        ldir
+        GO 0, 56, K_CLR                         ; not-address: figures more than half in the first third
+        ld bc,0x0800                            ; not-address: a third of the screen
+        ldir
+        GO 56, 120, K_CLR                       ; not-address: ... in the second
+        ld bc,0x0800                            ; not-address: a third of the screen
+        ldir
+        GO 120, 192, K_WIPE                     ; not-address: ... in the last
+        ld bc,0x0400                            ; not-address: the last half
+        ldir
+        ret
+e_ca:   call wipe
+        jp SITE_SCREEN_CLEAR + 13
+e_cb:   call wipe
+        jp SITE_LOCAL_CLEAR_END + 13
+e_cc:   call wipe
+        jp SITE_LOCAL_CLEAR_INTRO + 13
 
 ; ---- the interrupt: DI / PUSH AF / PUSH BC ------------------------------------------------------------------------------------------------
 e_int:  di
@@ -191,6 +276,9 @@ e_int:  di
         push bc
         ld a,(V_LATE)
         dec a
+        call nz,late
+        ld a,(V_LIFT)                           ; no second half came: it goes
+        inc a
         call nz,late
         ld a,r
         ld b,a
@@ -607,7 +695,7 @@ figpal: FIGSET 0xB6                             ; not-address: 0 the cue ball: d
         FIGSET 0xA0                             ; not-address: 4 red
         FIGSET 0x02                             ; not-address: 5 blue
         FIGSET 0xA0                             ; not-address: 6 red
-        FIGSET 0xA0                             ; not-address: 7 the aim cross: red
+        FIGSET 0x1C                             ; not-address: 7 the aim cross: the bright green it has on the cushions
         DUP 8
         FIGSET 0xB6                             ; not-address: 8-15 not used
         EDUP

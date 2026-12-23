@@ -3,7 +3,8 @@ untouched table. Facts and design: games/video_pool.md; hooks: asm/video_pool_ho
 patch.preserve-r, patch.restore-speed, patch.iff-safe-read).
 
 The game shows a ball with an XOR draw and takes it away with a second one at the same place. In the build that drawer stores nothing; a
-hook at its entry switches an entry (ball, x, y) of a list on or off, as the XOR did, and the entry's sprites with it. The pictures are made
+hook at its entry switches an entry (ball, x, y) of a list on or off, as the XOR did, and the entry's sprites with it. A ball in the panel
+stays the game's own blue drawing: there the drawer keeps its stores. The pictures are made
 at build time from the snapshot's own graphics: index 1 the ball in its one fixed colour, 3 a 1-pixel outline; the digit is a gap in the
 ball, as in the game. The generic boot check applies (48K).
 """
@@ -20,11 +21,16 @@ S = T.site
 IRQ, DRAW, CROSS = S('irq.handler'), S('plotter.entry'), S('local.aim.cross')
 WRITE, BALL, AIM, GFX, HOOKS = S('plotter.write'), S('local.ball.x'), S('local.cross.x'), S('gfx.table'), S('local.hooks')
 TAIL = S('start.tail')
-PANEL, TABLE = S('local.panel.clear'), S('local.table.clear')
+TABLE, ROW = S('local.table.clear'), S('local.table.row') + 1
+PANEL_END = 40                          # not-address: a ball that starts above this line stands in the panel, on the ULA
+WIPED = 13                              # not-address: length of a whole-screen clear, done in the hook
 WHOLE = (S('screen.clear'), S('local.clear.end'), S('local.clear.intro'))
 LINES = (S('local.line.first') + 2, S('local.line.next') + 3, S('local.line.last') + 2)
-FIRSTS = {S('local.move.first') + 3: 'e_lift', S('local.rack.first') + 1: 'e_lift', S('local.place.first') + 3: 'e_lift', S('local.aim.first'): 'e_xlift'}
-JUMPS = {IRQ: 'e_int', DRAW: 'e_draw', CROSS: 'e_xdraw', PANEL: 'e_cp', TABLE: 'e_ct', WHOLE[0]: 'e_ca', WHOLE[1]: 'e_cb', WHOLE[2]: 'e_cc'}
+MOVE = S('local.move.first') + 3
+FIRSTS = {MOVE: 'e_move', S('local.rack.first') + 1: 'e_lift', S('local.aim.first'): 'e_xlift'}
+CALLED = dict(FIRSTS)
+CALLED[ROW] = 'e_row'
+JUMPS = {IRQ: 'e_int', DRAW: 'e_draw', CROSS: 'e_xdraw', WHOLE[0]: 'e_ca', WHOLE[1]: 'e_cb', WHOLE[2]: 'e_cc'}
 STORES = {WRITE + k: 0xAE if k in (2, 7, 12) else 0x77 for k in (2, 3, 7, 8, 12, 13)}         # not-address: XOR (HL) and LD (HL),A of the ball drawer
 N_ENT, CROSS_N = 17, 7                  # not-address: as in the asm
 BANK_N = hwaddr.BANK_SIZE
@@ -33,7 +39,7 @@ FRAME, LINE_T, LINES_N, TOP_T = 69888, 224, 312, 14336      # not-address: 48K: 
 # The figures: (name, paint key, RRRGGGBB). One fixed colour each, the palette row is its place here; the same bytes as asm figpal.
 # Agent-chosen but the cue ball's, provisional.
 KINDS = (('the cue ball', 'cue_ball', 0xB6), ('ball 1', 'ball_1', 0x02), ('ball 2', 'ball_2', 0xA0), ('ball 3', 'ball_3', 0x02),
-         ('ball 4', 'ball_4', 0xA0), ('ball 5', 'ball_5', 0x02), ('ball 6', 'ball_6', 0xA0), ('the aim cross', 'cross', 0xA0))
+         ('ball 4', 'ball_4', 0xA0), ('ball 5', 'ball_5', 0x02), ('ball 6', 'ball_6', 0xA0), ('the aim cross', 'cross', 0x1C))
 OUTLINE = 0x00                          # not-address: black
 _row = lambda c: bytes([0, c, 0, OUTLINE]) + bytes(12)
 FIGPAL = b''.join(_row(k[2]) for k in KINDS) + _row(0xB6) * 8
@@ -145,8 +151,8 @@ def _pattern(d, tx, ty):
 
 def patterns(m, outline=True, solidf=solid):
     """The ten pattern halves: seven balls and the cross, then the outline right of and under a ball's 16 x 16 (the same for all)."""
-    balls = [solidf(ball_ink(m, n), outline) for n in range(7)]
-    out = [_pattern(d, -1, -1) for d in balls] + [_pattern(solidf(cross_ink(), outline), -7, -7)]
+    balls = [solidf(ball_ink(m, n), outline) for n in range(7)]          # (the cross keeps its line: green, it stands on the green too)
+    out = [_pattern(d, -1, -1) for d in balls] + [_pattern(solidf(cross_ink()), -7, -7)]
     right, foot = {_pattern(d, 15, -1) for d in balls}, {_pattern(d, -1, 15) for d in balls}
     if len(right) != 1 or len(foot) != 1 or any(_pattern(d, 15, 15) != bytes(128) for d in balls):
         raise ValueError('the balls are not the known ones: their outlines differ')
@@ -198,9 +204,9 @@ class Patch:
         for a, n in JUMPS.items():
             if n not in self.leave:
                 self.sites.append((a, None, jp(n, 0xC3) + (b'\x00' if a == CROSS else b'')))
-        for a, n in FIRSTS.items():
+        for a, n in CALLED.items():
             if n not in self.leave:
-                if ram[a - BANK_N] != 0xCD:
+                if a in FIRSTS and ram[a - BANK_N] != 0xCD:
                     raise ValueError('no CALL at %04X' % a)
                 self.sites.append((a, None, jp(n, 0xCD)))
         if not self.stores:
@@ -324,25 +330,24 @@ def switch(lst, e):
 def apply_seen(lst, pc, R, mem):
     """What the original's instruction at pc does to the list of figures on the screen."""
     if pc == DRAW:
-        switch(lst, (R[0], mem[BALL], mem[BALL + 1]))
+        if mem[BALL + 1] >= PANEL_END:
+            switch(lst, (R[0], mem[BALL], mem[BALL + 1]))
     elif pc == CROSS:
         switch(lst, (CROSS_N, mem[AIM], mem[AIM + 1]))
-    elif pc == PANEL:
-        lst[:] = [e for e in lst if e[2] >= 40]             # not-address: a line of the screen
-    elif pc == TABLE:
-        lst[:] = [e for e in lst if e[2] < 40]              # not-address: a line of the screen
+    elif pc == ROW:                             # H = the line of the cells just cleared: a ball goes with the cells its middle stands in
+        lst[:] = [e for e in lst if e[2] > R[6]]
     elif pc in WHOLE:
         lst[:] = []
 
 
-SEEN = {DRAW, CROSS, PANEL, TABLE} | set(WHOLE)
+SEEN = {DRAW, CROSS, ROW} | set(WHOLE)
 
 
 def picture(patch, m, lst):
     """{(x, line): RRRGGGBB} the sprites of a list must show."""
     out = {}
     for n, x, y in lst:
-        d = solid(cross_ink() if n == CROSS_N else ball_ink(m, n), patch.outline)
+        d = solid(cross_ink()) if n == CROSS_N else solid(ball_ink(m, n), patch.outline)
         for (a, b), v in d.items():
             if 0 <= x + a < 256 and 0 <= y + b < 192:
                 out[x + a, y + b] = patch.pal[16 * n + v]
@@ -409,6 +414,9 @@ def event(patch, mem, R, ns, speed=0, stop=None):
     def seen(pc, q, m):
         if pc in SEEN:
             n[0] += pc in (DRAW, CROSS)
+            if pc == DRAW:                      # a ball in the panel goes to the screen in both
+                for a, op in STORES.items():
+                    m[a] = op if m[BALL + 1] < PANEL_END else 0
             apply_seen(ns.true, pc, q, m)
             if pc == CROSS:                     # the cross's lines go to the screen in the original only
                 crossing[0] = True
@@ -430,6 +438,8 @@ def event(patch, mem, R, ns, speed=0, stop=None):
     if bad:
         f.append(('registers', bad[:5]))
     oa = bytearray(so.memory)
+    if patch.stores is False and any(pa[a] for a in STORES):
+        f.append('the drawer keeps its stores after a ball in the panel')
     if crossing[0]:                             # take the cross's own pixels out of the original's screen again
         inks = {CROSS_N: cross_ink()}
         a = [e for e in start if e[0] == CROSS_N]
@@ -454,10 +464,10 @@ def event(patch, mem, R, ns, speed=0, stop=None):
     if have != sorted(ns.true):
         f.append(('the list is not the game\'s', have, sorted(ns.true)))
     late = ns.code[patch.syms['V_LATE'] - HOOKS] == 2
-    lifted = ns.code[patch.syms['V_LIFT'] - HOOKS] != 0xFF
-    if R[24] in FIRSTS and [e for e in start if e not in ns.true and e not in hw]:
+    half = second_half(R, mem)
+    if half and [e for e in start if e not in ns.true and e not in hw]:
         f.append('a ball blinks: off between the two halves of its move')
-    if have != hw and not late and not lifted:
+    if have != hw and not late and not half:
         f.append(('what is on show is not the list', hw, have))
     if n[0] or start != ns.true or late:
         want, got = picture(patch, mem, hw), sprite_pixels(ns, patch.pal)
@@ -467,13 +477,30 @@ def event(patch, mem, R, ns, speed=0, stop=None):
                'held': sum(1 for a in range(hwaddr.ATTR, hwaddr.PRINTER_BUFFER) if oa[a] != pa[a])}
 
 
+def second_half(R, mem):
+    """Whether the state stands at the first half of a move that a second one follows at once: not when the ball was just potted."""
+    return R[24] in FIRSTS and not (R[24] == MOVE and mem[(R[8] << 8 | R[9]) + 13 & 0xFFFF] & 0x20)        # not-address: IX + 13, the ball's flags, bit 5
+
+
+def on_show(ns):
+    """[(number, x, y)] of the balls and the cross the sprites show, from their attributes alone (a ball: its first sprite)."""
+    out = []
+    for a in ns.attrs:
+        p = (a[3] & 63) << 1 | a[4] >> 6 & 1
+        if a[3] & 0x80 and p <= CROSS_N:
+            o = 25 if p == CROSS_N else 31      # not-address: the picture's place in its pattern, see the hooks
+            x, y = a[0] | (a[2] & 1) << 8, a[1] | (a[4] & 1) << 8
+            out.append((p, x - o, y - o))
+    return sorted(out)
+
+
 def overlapping(lst):
     return any(abs(a[1] - b[1]) < 17 and abs(a[2] - b[2]) < 17 for i, a in enumerate(lst) for b in lst[:i])            # not-address: a ball with its outline
 
 
 # ---- the replay ----------------------------------------------------------------------------------------------------------
 
-PCS = {IRQ: 'interrupt', IRQ_END: 'end', DRAW: 'draw', CROSS: 'cross', PANEL: 'panel cleared', TABLE: 'table cleared'}
+PCS = {IRQ: 'interrupt', IRQ_END: 'end', DRAW: 'draw', CROSS: 'cross', TABLE: 'table cleared'}
 PCS.update({a: 'screen cleared' for a in WHOLE})
 PCS.update({a: 'lift' for a in FIRSTS})
 INNER = (24, 72, 232, 144)              # not-address: the table's middle, where nothing but balls and words is drawn
@@ -494,7 +521,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     -> (Counter, examples[, states])"""
     from . import rzx as RZ
     c, ex, states = collections.Counter(), collections.defaultdict(list), []
-    ns, st = Ns(patch), {'frame': 0, 'inside': False, 'skip': 0, 'sum': 0, 'lo': 10 ** 9, 'hi': -10 ** 9}
+    ns, st = Ns(patch), {'frame': 0, 'inside': False, 'skip': 0, 'wrong': 0, 'sum': 0, 'lo': 10 ** 9, 'hi': -10 ** 9}
     inks = None
 
     def fail(k, info=()):
@@ -524,7 +551,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             stop_at = lambda q, a=pc + 3: q[24] == a
             st['skip'] = 1
         elif pc in WHOLE:                       # the clear goes on into a new screen and its waits: the hook alone
-            stop_at = lambda q, a=pc + 3: q[24] == a
+            stop_at = lambda q, a=pc + WIPED: q[24] == a
         fl, info = event(patch, mem, R, ns, stop=stop_at)
         if kind == 'interrupt' and info is None and fl == ['the original did not come to its end']:
             ns.__dict__.update(before.__dict__)             # it waits for other interrupts: its draws one by one
@@ -559,7 +586,15 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             fail('%s: %s' % (kind, k[0] if isinstance(k, tuple) else k), k[1:] if isinstance(k, tuple) else ())
 
     def frame_end(sim):
+        """At every frame's end, with a draw in it or not: what the sprites show against the figures the original's screen holds. One frame's
+        grace, for a draw put off to the next interrupt or a move whose two halves stand in two frames."""
         st['frame'] += 1
+        same = on_show(ns) == sorted(ns.true)
+        st['wrong'] = 0 if same else st['wrong'] + 1
+        c['frames looked at'] += 1
+        c['frames that show a figure one frame late'] += st['wrong'] == 1
+        if st['wrong'] > 1:
+            fail('on show at a frame\'s end is not what the original shows', (on_show(ns), sorted(ns.true)))
     fc, err = RZ.trace(rzx_path, PCS, on_pc, stop=stop, on_frame_end=frame_end)
     if err:
         c['replay stopped: %s!' % err] += 1
@@ -580,7 +615,7 @@ def _event(patch, st, ns, speed):
     kind, R, mem, _ns, pc = st
     if kind == 'interrupt that waits':
         return event(patch, bytearray(mem), list(R), ns, speed, stop=lambda q: q[24] == IRQ + 3)[0]
-    stop = (lambda q: q[24] == pc + 3) if kind == 'lift' or pc in WHOLE else None
+    stop = (lambda q: q[24] == pc + 3) if kind == 'lift' else (lambda q: q[24] == pc + WIPED) if pc in WHOLE else None
     return event(patch, bytearray(mem), list(R), ns, speed, stop)[0]
 
 
@@ -626,18 +661,39 @@ def draw_cases(patch, mem, every=1):
     return c
 
 
+def potted_cases(patch, mem):
+    """Every ball potted, no draw after it: off the table when its one draw returns. The same ball moved: still there between the halves."""
+    c, flags = collections.Counter(), S('local.spare.stack') + 0x40         # not-address: a place for the ball's flags
+    for n in range(7):
+        for speed in hooklib.CLOCKS:
+            for bit in (0x20, 0):
+                ns = Ns(patch)
+                m, R = _draw_state(mem, n, 1, 165, 0, 0)                    # not-address: a pocket
+                event(patch, m, R, ns)
+                m, R = _draw_state(mem, n, 1, 165, FRAME - 500, 0, MOVE)    # not-address: a moment under the picture
+                R[8], R[9] = flags >> 8, flags & 0xFF
+                m[flags + 13] = bit                                         # not-address: the ball's flags
+                c['potted cases'] += 1
+                fl = event(patch, m, R, ns, speed, stop=lambda q: q[24] == MOVE + 3)[0]
+                if bool(on_show(ns)) != (not bit):
+                    fl.append('a potted ball still on show' if bit else 'a moved ball gone between the halves')
+                for f in fl:
+                    c['potted case: %s!' % (f[0] if isinstance(f, tuple) else f)] += 1
+    return c
+
+
 def shown(ns):
     return sum(1 for a in ns.attrs if a[3] & 0x80)
 
 
 def clear_cases(patch, mem, run=None):
-    """Every clear with balls all over the screen: those in its lines go, the others stay."""
+    """Every clear with balls all over the screen: all go."""
     c = collections.Counter()
-    for pc in (PANEL, TABLE):
+    for pc in (TABLE,):
         for speed in hooklib.CLOCKS:
             ns = Ns(patch)
             for n in range(12):
-                m, R = _draw_state(mem, n % 7, 20 * n, 20 if n & 1 else 60 + 8 * n, 0, 0)
+                m, R = _draw_state(mem, n % 7, 20 + 17 * n, 20 if n & 3 == 3 else 64 + 7 * n, 0, 0)
                 event(patch, m, R, ns)
             m, R = _draw_state(mem, 0, 0, 0, 0, 1, pc)
             c['clear cases'] += 1
@@ -697,13 +753,14 @@ def unit_tests(patch, states, neg=None, every=1):
             m, R = _draw_state(st[2], n % 7, 24 * n, 20 if n & 1 else 100, 0, 0)
             event(patch, m, R, ns)
         m, R = _draw_state(st[2], 0, 0, 0, FRAME - 500, 1, pc)                  # not-address: a moment under the picture
-        fl = event(patch, m, R, ns, speed, stop=lambda q: q[24] == pc + 3)[0]
+        fl = event(patch, m, R, ns, speed, stop=lambda q: q[24] == pc + WIPED)[0]
         return [k[0] if isinstance(k, tuple) else k for k in fl], [i for i, a in enumerate(ns.attrs) if a[3] & 0x80]
     h = hooklib.hide_cases(states, {a: 'screen cleared %04X' % a for a in WHOLE}, run)
     c.update(h)
     c['hide cases'] = sum(v for k, v in h.items() if k.endswith(' ok') or k.endswith(' FAIL!'))
     c.update(draw_cases(patch, mem, every))
     c.update(clear_cases(patch, mem))
+    c.update(potted_cases(patch, mem))
     for k in setup_case(patch):
         c[k + '!'] += 1
     return c
@@ -729,7 +786,7 @@ def _filled(ink, outline=True):
 
 
 NEGATIVES = ('the drawer still writes to the screen', 'a ball in another ball\'s colour', 'speed left at 28 MHz', 'R one short', 'written under the beam',
-             'the first half of a move not known', 'a cleared panel keeps its balls', 'a cleared screen keeps its balls', 'put off and never shown',
+             'the first half of a move not known', 'a potted ball stays until the next draw', 'a ball in the panel is a sprite', 'a cleared table keeps its balls', 'a cleared screen keeps its balls', 'put off and never shown',
              'the outline under a ball missing', 'diagonal outline pixel', 'the digit filled')
 
 
@@ -740,18 +797,30 @@ def negative_patches(patch):
         if code.count(old) != times:
             raise ValueError('negative control: %s found %d times' % (old.hex(), code.count(old)))
         return Patch(code=code.replace(old, new))
+
+    def uncalled(which, more=None):
+        """The build with calls of `late` at the interrupt's start left out, R the same: CALL NZ becomes a JP NZ to the next instruction."""
+        out, at = bytearray(code), [i for i in range(len(code) - 2) if code[i:i + 3] == call]
+        if len(at) != 2:
+            raise ValueError('negative control: %d calls of late' % len(at))
+        for i in [at[k] for k in which] + ([more] if more is not None else []):
+            out[i:i + 3] = b'\xC2' + (HOOKS + i + 3).to_bytes(2, 'little')
+        return Patch(code=bytes(out))
     speed = b'\xED\x92\x07'
     call = b'\xC4' + patch.syms['late'].to_bytes(2, 'little')
     clr = b'\xED\x44\xC6' + bytes([code[code.index(b'\xED\x44\xC6') + 3]])
+    potted = code.index(b'\xC2' + patch.syms['e_gone'].to_bytes(2, 'little'))       # the way out for a ball just potted
     make = {'the drawer still writes to the screen': lambda: Patch(stores=True),
             'a ball in another ball\'s colour': lambda: rom(b'\x78\x87\x87\x87\x87\xB4', b'\x78\x87\x87\x87\xB7\xB4'),
             'speed left at 28 MHz': lambda: rom(speed, bytes(3), code.count(speed)),
             'R one short': lambda: rom(clr, clr[:3] + bytes([clr[3] - 1]), code.count(clr)),
             'written under the beam': lambda: rom(b'\xFE\x15\xC9', b'\xFE\x00\xC9'),
-            'the first half of a move not known': lambda: Patch(leave=('e_lift',)),
-            'a cleared panel keeps its balls': lambda: Patch(leave=('e_cp',)),
+            'the first half of a move not known': lambda: Patch(leave=('e_lift', 'e_move')),
+            'a potted ball stays until the next draw': lambda: uncalled((1,), potted),
+            'a ball in the panel is a sprite': lambda: rom(b'\xFE' + bytes([PANEL_END]), b'\xFE\x00', 4),
+            'a cleared table keeps its balls': lambda: Patch(leave=('e_row',)),
             'a cleared screen keeps its balls': lambda: Patch(leave=('e_ca', 'e_cb', 'e_cc')),
-            'put off and never shown': lambda: rom(call, bytes(3)),
+            'put off and never shown': lambda: uncalled((0,)),
             'the outline under a ball missing': lambda: rom(b'\x7A\xC6\x10\x57', b'\x7A\xC6\x30\x57'),
             'diagonal outline pixel': lambda: Patch(solidf=_diagonal), 'the digit filled': lambda: Patch(solidf=_filled)}
     return [(n, make[n]()) for n in NEGATIVES]
@@ -827,9 +896,9 @@ def auto(a, z80, name, out, say):
         fails = {k: v for k, v in cc.items() if k.endswith('!')}
         ok = ok and not fails and cc['draws'] > 0
         say('Verify    : %s  %d frames; interrupts %d (and %d that wait for others), draws %d, most in one interrupt %d; events outside: %d draws, %d first '
-            'halves, %d panel, %d table, %d screen clears; most figures on show %d; put off to the next interrupt %d; left at the end %d -> %s' % (
+            'halves, %d table, %d screen clears; frames looked at %d, %d of them with a figure one frame late; most figures on show %d; put off to the next interrupt %d; left at the end %d -> %s' % (
                 os.path.basename(r), cc['frames'], cc['interrupt'], cc['interrupt that waits'], cc['draws'], cc['most draws in an interrupt'], cc['draw'] + cc['cross'],
-                cc['lift'], cc['panel cleared'], cc['table cleared'], cc['screen cleared'], cc['most figures on show'], cc['put off to the next interrupt'],
+                cc['lift'], cc['table cleared'], cc['screen cleared'], cc['frames looked at'], cc['frames that show a figure one frame late'], cc['most figures on show'], cc['put off to the next interrupt'],
                 cc['figures left at the end'], 'IDENTICAL' if not fails and cc['draws'] else 'FAILED %s' % (fails or 'no draw reached')))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:300]))
@@ -844,8 +913,8 @@ def auto(a, z80, name, out, say):
         u = unit_tests(patch, states)
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf and u['cases'] > 0
-        say('Unit      : %d cases (collected events x 4 speeds), %d hide cases, %d draw cases (%d put off), %d clear cases -> %s' % (
-            u['cases'], u['hide cases'], u['draw cases'], u['draws put off'], u['clear cases'], 'PASS' if not uf else 'FAIL %s' % str(uf)[:600]))
+        say('Unit      : %d cases (collected events x 4 speeds), %d hide cases, %d draw cases (%d put off), %d clear cases, %d potted cases -> %s' % (
+            u['cases'], u['hide cases'], u['draw cases'], u['draws put off'], u['clear cases'], u['potted cases'], 'PASS' if not uf else 'FAIL %s' % str(uf)[:600]))
         for menu, p in options:
             co, _ = verify(p, r, stop=min(quick or 1500, 1500))
             cf = {k: v for k, v in co.items() if k.endswith('!')}

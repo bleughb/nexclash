@@ -37,14 +37,14 @@
    "addr": "0x959F",
    "bytes": "1a13ae772c1a13ae772c1a13",
    "mask": "ffffffffffffffffffffffff",
-   "note": "LD A,(DE) / INC DE / XOR (HL) / LD (HL),A / INC L ...: three bytes a line. Patched: XOR (HL) and LD (HL),A become NOPs, the drawer runs on"
+   "note": "LD A,(DE) / INC DE / XOR (HL) / LD (HL),A / INC L ...: three bytes a line. Patched: XOR (HL) and LD (HL),A become NOPs, the drawer runs on; back only while a ball in the panel is drawn"
   },
   {
    "name": "local.move.first",
    "addr": "0x82AA",
    "bytes": "f5dde5cd4895dde1",
    "mask": "ffffffffffffffff",
-   "note": "PUSH AF / PUSH IX / CALL 0x9548 / POP IX: a moving ball is taken off, 0x82C9 sets it down. Patched: CALL e_lift"
+   "note": "PUSH AF / PUSH IX / CALL 0x9548 / POP IX: a moving ball is taken off, 0x82C9 sets it down; a potted ball (bit 5 of its flags) is not. Patched: CALL e_move"
   },
   {
    "name": "local.rack.first",
@@ -52,13 +52,6 @@
    "bytes": "f5cd4895cd369f22",
    "mask": "ffffffffffff0000",
    "note": "PUSH AF / CALL 0x9548 / CALL ...: the same for the balls rolling to their places. Patched: CALL e_lift"
-  },
-  {
-   "name": "local.place.first",
-   "addr": "0xC27E",
-   "bytes": "3a8fc5cd48952e802673",
-   "mask": "ff0000ffffffffffffff",
-   "note": "LD A,(nn) / CALL 0x9548 / LD L,128: the same where a ball is put back on the table. Patched: CALL e_lift"
   },
   {
    "name": "local.aim.cross",
@@ -100,34 +93,41 @@
    "addr": "0x94EB",
    "bytes": "2100100603c5e5cd",
    "mask": "ffffffffffffffff",
-   "note": "LD HL,0x1000 / LD B,3 ...: rows 2-4 cleared, the balls in the panel with them. Patched: JP e_cp (3 bytes)"
+   "note": "LD HL,0x1000 / LD B,3 ...: rows 2-4 cleared, the balls in the panel with them, both the drawing of the game. Not patched"
   },
   {
    "name": "local.table.clear",
    "addr": "0x94C5",
    "bytes": "211040060dc5e5cd",
    "mask": "ffffffffffffffff",
-   "note": "LD HL,0x4010 / LD B,13 ...: the table cleared, its balls with it. Patched: JP e_ct (3 bytes)"
+   "note": "LD HL,0x4010 / LD B,13 ...: the table cleared, the balls that stand well inside it with it (the others were drawn off before). Not patched"
+  },
+  {
+   "name": "local.table.row",
+   "addr": "0x94E2",
+   "bytes": "e13e088467c1",
+   "mask": "ffffffffffff",
+   "note": "POP HL / LD A,8 / ADD A,H / LD H,A ...: a line of cells of the table is cleared, H = its line. Patched: CALL e_row for LD A,8 / ADD A,H"
   },
   {
    "name": "screen.clear",
    "addr": "0x95DA",
-   "bytes": "21004011014001ff173600",
-   "mask": "ffffffffffffffffffffff",
-   "note": "LD HL,0x4000 / LD DE,0x4001 ...: the whole screen. Patched: JP e_ca (3 bytes)"
+   "bytes": "21004011014001ff173600edb0",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "LD HL,0x4000 / LD DE,0x4001 ... LDIR: the whole screen, cleared in the hook. Patched: JP e_ca (3 bytes)"
   },
   {
    "name": "local.clear.end",
    "addr": "0xACEF",
-   "bytes": "21004011014001ff173600",
-   "mask": "ffffffffffffffffffffff",
+   "bytes": "21004011014001ff173600edb0",
+   "mask": "ffffffffffffffffffffffffff",
    "note": "the same after a game. Patched: JP e_cb (3 bytes)"
   },
   {
    "name": "local.clear.intro",
    "addr": "0xB22E",
-   "bytes": "21004011014001ff173600",
-   "mask": "ffffffffffffffffffffff",
+   "bytes": "21004011014001ff173600edb0",
+   "mask": "ffffffffffffffffffffffffff",
    "note": "the same in the intro. Patched: JP e_cc (3 bytes)"
   },
   {
