@@ -65,8 +65,13 @@ Moving figures: yes. GATE: OK - every CALL site to the top plot routines in code
 - Controls: the menu's own choices stay: keys 0 and others, and a Kempston choice (0xE6B4 sets the flag 0xD015, 0xD324 IN A,(31)); nothing to add.
 - Pace start: 30-40:0
 - Pace keys: Q
-- Pace pass: 0xD000
+- Pace pass: 0xCEF0
 - Pace: same plot work and the same HALT; what the hooks of a pass cost (209 T for the player, 246 T for each other figure, the sprites' attributes at 28 MHz) comes off the game's wait loop: 0 T more a pass with two others, 500 T less with none. Dry run on the original 722 passes in 1500 frames (two frames a pass); target 1.00, floor 0.96.
+- Default 1: met: 5,048 player plots, 3,323 plots of the others and 88 falling frames of the recording, each a sprite; the build's own screen holds no figure at any pass (0 of 52,144 cells, look() in nexclash/gyroscope.py).
+- Default 2: met: at 5,474 moments of the recording every pixel of the view beside the sprites is the original's; the hooks write no screen byte but the title picture's own.
+- Default 3: met: the player is sprite 0, the two others 1 and 2, a higher number in front, as the game draws them (0xD0BF, then 0xE8B4 twice); the composed picture is the original's wherever they stand.
+- Default 4: met: INKS in nexclash/gyroscope.py, one entry a figure type, never read from the screen; the shown palette is checked at every event. The falling player keeps his colour.
+- Default 5: met: the `- Hide` lines; the GAME OVER, bonus and CONGRATULATIONS boxes and the title compared over figures with the original's own plotter and printer in the unit cases.
 - Design asks: effects, see-through, outlines, colour none
 - Effects in this game: the crash burst (frame 23) stays as the original.
 - Risk: the interrupt handler writes 7FFD and uses the ROM (slots 0-2, 6, 7), so the hook page is in slot 5; only e_show, behind the interrupt, runs at 28 MHz: the others run at the game's speed, because the game's sound is made inside the interrupt and would be pitched up. R is given back as the original has it (0xD2C8 takes two bits of it for a bump's direction).
