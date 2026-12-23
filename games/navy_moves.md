@@ -1,5 +1,7 @@
 # Navy Moves (48K, horizontally scrolling action game, part 1 of 2)
 
+Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.restore-speed`
+
 ## Next session
 Stage: B2 (full verifier); B1 done 2026-12-23. Inputs: Navy Moves (Side A tape state).z80 sha256 b8bdafa91da6, navy_moves.rzx sha256 4d94f6831e11. Start with: `python tools/runner.py -d FOLDER next`.
 
