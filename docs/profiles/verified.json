@@ -389,8 +389,8 @@
    "game": "Antiquity Jones",
    "doc": "antiquity_jones.md",
    "nex": {
-    "plain": "c7a73415eb20460a8631814f65a9968a",
-    "sprites": "0847d2f46416f2b84f31322c1bf84b5a"
+    "plain": "13dd13a9d8ec98b991c9610158657107",
+    "sprites": "35c3d57d068a3b0bfe4bc0cf078dfd17"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -403,8 +403,8 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "c7a73415eb20460a8631814f65a9968a",
-      "sprites": "0847d2f46416f2b84f31322c1bf84b5a"
+      "plain": "13dd13a9d8ec98b991c9610158657107",
+      "sprites": "35c3d57d068a3b0bfe4bc0cf078dfd17"
      },
      "grade": "human-played",
      "mark": "beta"
