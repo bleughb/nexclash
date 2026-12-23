@@ -34,6 +34,12 @@
    "shown_on": "simulator"
   },
   {
+   "game": "games/marauder.md",
+   "text": "Battlecar Marauder, the reverse: an update that loses one interrupt by being long must not become shorter; the original waits 69,030 T at most, so measure the largest wait as well as the smallest before a hook saves time.",
+   "shown_on": "simulator",
+   "quote": "measure the largest wait as well as the smallest"
+  },
+  {
    "game": "games/hudson_hawk.md",
    "text": "Hudson Hawk (EI / HALT once a pass, about 4.4 frames a pass): a plot hook 3,861 T over the original measured 0.958 in JNext, the same hook at 5,705 T measured 0.931; skipping the core's own loop of reads took it to 983 T under.",
    "quote": "the emulator pace fell from 0.958 to 0.931",
