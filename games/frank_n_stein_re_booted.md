@@ -31,6 +31,7 @@ sheet). GATE: CHECK, 1 CALL site never reached. Colour clash: yes (22.8% of fram
 - unknown: the object table's address and figure types; levels 2 and up; which object is which at 0xDF45.
 
 ## Patch plan (STANDARD 4-5)
+- no A1 yet: smooth steps at most; no clash seen in level 1 (machine recording, later levels not seen) (looked at 4 to 12 moments, 2026-12-23).
 - Routine 0xE1FA: figure plotter. Evidence: 0xDF45 CALL 0xE1FA; the survey measured XOR composition there (stage 0 lead)
 - Chosen: not yet (stage 1)
 - See-through effect: yes: the figures stored at 0xE30C and 0xE314 toggle scenery ink (XOR), an NXC option `Original see-through`; the default build stays solid
