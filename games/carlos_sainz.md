@@ -81,6 +81,7 @@ Stage: B2, prepared: the counted check waits for toolkit fixes. Inputs: carlos_s
 - Verify, 20,000 frames: every hook equal in registers (R included), interrupts, memory and ports; 12,050 views equal pixel by pixel to the original's drawing rules, every pass's last view equal to the original's own back buffer.
 - Made-up cases: 1,500 views (map edges, jumps, 14 figures partly outside), 68 copies begun at every part of the frame (none torn), 12 stops at a box or a stage's end.
 - A second emulator, single frames at low speed: 231 changes of picture, none half old and half new; in the original 32 of 77 changes are caught half copied.
+- Pause and leaving a stage, beside the original on a second emulator, every frame: the picture stands still in the pause, the drive goes on, and the last view stays until the game closes its blind over it.
 - Not covered: a message box during a stage (0x8B69, 0x8DF6, 0x9495) is not in the recording, only in the made-up stops.
 
 ## Lessons
@@ -88,6 +89,7 @@ Stage: B2, prepared: the counted check waits for toolkit fixes. Inputs: carlos_s
 - [local: the emulator's start keys, a fault of this game's notes only] failed: 0.5 to 2.6 s of set-up before the game made the emulator's start keys fall into nothing: 0 updates measured; run set-up at 28 MHz and start the keys later.
 - [local: one signed range tested in two directions, in this game's own model] failed: a made-up pass with a step of exactly -64 pixels: the model and the hook took the partner of a figure from opposite sides.
 - [local: this engine's own rule for a camera jump, found by made-up passes] failed: a jump of the camera left the old view up for good: the last step has to show view B itself, not A plus nothing. The recording never jumps.
+- [local: the made-up cases of this engine now hold it (pause_case)] failed: the first build hung after a pause: the time spent waiting for a key was priced as the game's work and the wait for it never ended. The recording never pauses and no toolkit check does; found by pressing the pause key on an emulator beside the original.
 - [kb lesson.inbetween-views-in-the-interrupt] worked: views drawn in the interrupt from a copy of the pass's state, the game's own pass at 28 MHz beside it: a new view every frame.
 - [kb lesson.known-routine-calibrates-28mhz] worked: the road drawer's time is known, so timing it gives this machine's 28 MHz factor at every pass.
 - [local: reading order at design, nothing for a shared card] worked: reading the drive loop's CALL list once gave every draw step, its order and its share of the pass

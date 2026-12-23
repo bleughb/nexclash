@@ -881,10 +881,43 @@ def play_case(patch, z80, frames=1100, start='1 then 1 then SPACE then SPACE the
     return c
 
 
+def pause_case(patch, z80):
+    """The whole build with the keys the recording never uses: driving, the pause key, a key, driving again, the key that
+    leaves the stage. The game must go on after the pause at its pace and come back from the stage."""
+    import tempfile
+    from . import pacerun
+    from . import z80tonex as zt
+    c = collections.Counter()
+    keys = pacerun.schedule('40-44:1; 75-79:1; 110-114:SPACE; 145-149:SPACE; 180-184:SPACE; 185-430:Q; 431-444:I; 560-567:SPACE; '
+                            '568-700:Q; 701-715:U', [], 0)
+    with tempfile.TemporaryDirectory() as tmp:
+        nex = os.path.join(tmp, 'pause.nex')
+        zt.convert(str(z80), nex, None, True, quiet=True, patch=patch)
+        sim, st = pacerun.converted_sim(nex, pacerun.snapshot_of(z80).pc)
+    pas, left = S('local.loop.copy') + 3, S('local.stage.end.training')     # (key 1 in the menu: a training stage)
+    seen = {}
+
+    def frame(f, counts):
+        seen[f] = counts.get(pas, 0), counts.get(left, 0)
+    pacerun.run(sim, 760, watch=(pas, left), keys=keys, st=st, on_frame=frame)
+    held, after = seen[559][0] - seen[450][0], seen[700][0] - seen[580][0]
+    c['pause: passes in the pause'], c['pause: passes in 120 frames after it'] = held, after
+    if held > 1:
+        c['pause: the pause key did not pause!'] += 1
+    if not 8 <= after <= 26:                        # passes of 5 to 14 frames
+        c['pause: the game does not go on at its pace!'] += 1
+    if not seen[759][1]:
+        c['pause: the stage was not left!'] += 1
+    return c
+
+
 def unit_tests(patch, states, z80=None):
     """The cases the recording does not reach; with the snapshot, the whole build played too."""
     c = view_cases(patch, states) + beam_cases(patch, states) + stop_cases(patch, states)
-    return c + play_case(patch, z80) if z80 else c
+    if z80:
+        c.update(play_case(patch, z80))
+        c.update(pause_case(patch, z80))
+    return c
 
 
 def _screen(m, R):

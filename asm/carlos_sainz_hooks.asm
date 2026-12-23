@@ -40,6 +40,10 @@ ROAD1   EQU 1475                ; not-address: camera x odd
 COPYL   EQU 295                 ; not-address: the copy
 OVER_P  EQU 2                   ; lines counted too many a noted figure, a pass (the hooks' own work)
 OVER_C  EQU 4
+WAITED  EQU 0x400               ; not-address: lines at 28 MHz no pass takes (the longest about 550)
+ENOUGH  EQU 0x3000              ; not-address: lines of time given: more than any pass can cost, or its wait would never end
+FACT_LO EQU 5 * 32              ; the 28 MHz factor, x 32: between 5 and 9
+FACT_HI EQU 9 * 32
 CAP     EQU 400                 ; not-address: lines of lateness a pass may win back
 HLIB_V_R EQU v_r
 D_ROAD  EQU 102                   ; R: original M1s minus the hook's (hooklib.r_delta), measured by the verify
@@ -148,7 +152,7 @@ isr:    ld (vi_r),a
         call since
         ld (v_rel),hl
         ld a,(v_budget + 1)
-        cp 0x20                 ; a pause: enough
+        cp high ENOUGH          ; a pause: enough
         jr nc,.sat
 .add:   ex de,hl                ; this frame's lines less the handler's: 15 parts in 16 of them, because the original
         ld hl,FLINES            ; misses the interrupts that come while it plots an object
@@ -1341,6 +1345,12 @@ first:  ld a,(v_on)
 cost:   ld de,(v_mstart)
         or a
         sbc hl,de               ; the pass's lines at 28 MHz
+        ld a,h
+        cp high WAITED
+        jr c,.work              ; more: it waited for a key (a pause), its time is up already
+        ld hl,COPYL
+        ret
+.work:
         ld a,(v_reload)
         or a
         ld de,0
@@ -1360,6 +1370,18 @@ cost:   ld de,(v_mstart)
         jr nz,.nz
         inc e
 .nz:    call div16
+        ld de,FACT_LO           ; (a missed interrupt gives a false time)
+        or a
+        sbc hl,de
+        jr nc,.lo
+        ld hl,0
+.lo:    ld de,FACT_HI - FACT_LO
+        or a
+        sbc hl,de
+        jr c,.hi
+        ld hl,0
+.hi:    ld de,FACT_HI
+        add hl,de
         ld de,(v_factor)        ; one part in four of the new one
         push hl
         ld h,d
@@ -1379,12 +1401,6 @@ cost:   ld de,(v_mstart)
         ld de,ROAD1
 .e2:    pop hl
 .all:   push de
-        ld de,2048              ; (a pass that long waited for a key)
-        or a
-        sbc hl,de
-        jr c,.ok
-        ld hl,-1
-.ok:    add hl,de
         ex de,hl
         ld bc,(v_factor)
         call mul5
@@ -1400,7 +1416,7 @@ cost:   ld de,(v_mstart)
         sbc hl,de
         ret
 
-; HL = DE * BC / 32 (DE < 2048, BC < 1024)
+; HL = DE * BC / 32 (DE < 1024, BC < 1024)
 mul5:   push de
         ld d,b
         mul d,e                 ; low * high
@@ -1667,6 +1683,7 @@ make:   HLIB_SPEED_IN_ABC v_spd
         ret
 code_end:
         ASSERT code_end <= 0x3000
+        ASSERT WAITED / 32 * FACT_HI + ROAD1 + COPYL < ENOUGH
 
 ; ---------------------------------------------------------------- variables
         ORG 0x3000
