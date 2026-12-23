@@ -1541,6 +1541,11 @@ def _part_gaps(shot, part, others, lines):
                         out.open.append((said[0], min(bare)))
                     doubt = [r for r in doubt if not r & set(region)]
                     gaps, body = (gaps | set(region), body - set(region)) if said[1] == 'hole' else (gaps - set(region), body | set(region))
+            for region in _parts(dict.fromkeys(gaps)):       # a gap that is only a part of its blank area (a chest open at the neck)
+                said = _settled(region, m.ink, [q for q in lines if q[2] == 'body'])
+                if said:
+                    out.notes[said[0]] = said[1]
+                    gaps, body = gaps - set(region), body | {p for p in region if (p[0] + x0, p[1] + y0) in layer}
         near = {(x + dx, y + dy) for x, y in body for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
         out.see |= {(x + x0, y + y0) for x, y in gaps.union(*doubt)}
         bad, papers = [], {}
@@ -3551,6 +3556,19 @@ def selfcheck():
            say(None, line_((7, 8, 16, 15), 'body')), say(fills['fixed'], line_((7, 8, 12, 15), 'body')), say(fills['fixed'], line_((7, 2, 16, 9), 'body')),
            say(fills['fixed'], line_((7, 8, 16, 15), 'hole')), say(None, '- Figure mask: hero body\n')]
     want(got == [[0, 1], [0, 0], [0, 0], [1, 0], [0, 1], [0, 1], [0, 1], [0, 1]], 'gaps settled in the notes, item c not judged and h faults: %r' % got)
+    # ... also a gap that is a part of its blank area: open to the outside by a slit (a chest at the neck). A line of another size settles nothing
+    from nexclash import figmask as fm_
+    slit_ = {(x, y) for x in (87, 88) for y in range(80, 88)}
+    neck_ = bytearray(dots)
+    for x, y in body_ - slit_:
+        setbit(neck_, x, y, 1)
+    lay_ = {**dict.fromkeys(body_ - slit_, (205, 205, 205)), **dict.fromkeys(gap_ | slit_, (0, 0, 0))}
+    nshot = {'frame': 9, 'before_scr': bytes(neck_), 'after_scr': bytes(dots), 'layer': lay_, 'comparable': True, 'before_pic': looksbs.ula_picture(bytes(neck_)),
+             'after_pic': looksbs.draw_layer(looksbs.ula_picture(bytes(dots)), lay_)}
+    piece = max(_parts(dict.fromkeys(fm_.body_masks([(24, 24, {(x - 76, y - 80) for x, y in body_ - slit_})])[0].see_through(sure=True))) or [[]], key=len)
+    pbox = tuple(f(p[k] for p in piece) for f, k in ((min, 0), (min, 1), (max, 0), (max, 1))) if piece else (0, 0, 0, 0)
+    got = [len(judge_items([nshot], 1.0, a, notes_text=t)[0]['h']) for t in ('', line_(pbox, 'body'), line_((pbox[0], pbox[1], pbox[2] - 5, pbox[3]), 'body'))]
+    want(got == [1, 0, 1], 'a gap open by a slit, settled by a line for the gap: %r, the gap %r' % (got, pbox))
     # the build keeps the figure on its own screen under the sprite: a filled leg gap over plain paper is still seen; over
     # scenery with no other moment it cannot be, and the item says so
     legs_ = {(x, y) for x in range(80, 96) for y in range(80, 104) if y < 92 or not 84 <= x < 92}
