@@ -59,6 +59,7 @@ Moving figures: yes. GATE: OK - every CALL site to the top plot routines in code
 - Player colour: dark white
 - Player figure: frame 4612, 171,22-182,35: the figure drawn by 0xD0BF, whose place 0xD7CF / 0xD7D1 the direction keys change
 - Figure outline: shape: black, 1 pixel, up/down/left/right only: the graphics carry their own closed black edge almost everywhere; the build adds black only where a body pixel touches the outside directly (frames 3, 10, 13 and the sparks 16-19), never a second ring. A ball's picture stands one row higher in its pattern where the ring needs the row below its box.
+- Game mask: figures: picture 0xEA8A, mask 0xEAAA, 16x16, rows, clear, 23 pictures 0x40 apart: 0xE36E draws them (IX+0 ink, IX+32 mask)
 - Figure holes: none in the player, top and ball frames; the gaps between the sparks (frames 16-19) are mask 255 and stay open.
 - Paint names: gyroscope, top, ball, sparks (falling frames belong to gyroscope).
 - Pace measured: emulator, build b39b6a6a. The rule was set before the routes were run: 600 updates or more, the player moving in most, a life lost, the game's state the same in both runs at every update and the same picture at the end. Routes picked on the original alone, for their movement. Every run made:
