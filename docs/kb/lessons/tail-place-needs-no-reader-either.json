@@ -8,6 +8,11 @@
    "game": "sessions",
    "text": "A bulk run: a walking read reached the tail's place at frame 16,278, so a tail left there changed the random numbers in both builds; the 2,000-frame quick verify had passed.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/thrust.md",
+   "text": "The design called 0x9264-0x93A9 free because 15,000 frames never touched it: zeros right behind a table with a count byte (0x9150) are its last levels' records, 33 of 18 bytes on level 6. Read who loads the count.",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",

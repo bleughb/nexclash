@@ -1,0 +1,238 @@
+{
+ "name": "alter_ego",
+ "game": "Alter Ego (128K)",
+ "doc": "alter_ego.md",
+ "engine": "alter_ego",
+ "reference": "alter_ego",
+ "inputs": {
+  "snapshot": {
+   "name": "alter_ego.z80",
+   "md5": "5de3d4570e80a2b9c551cddae93d84fa",
+   "path": "alter_ego/alter_ego.z80",
+   "note": "the snapshot at the recording's start, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "alter_ego.rzx",
+    "md5": "7847d771adfe354b515e9122e90031d1",
+    "path": "alter_ego/alter_ego.rzx",
+    "role": "verify: the whole game played by a person, every room to the end card (38,392 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "alter_ego"
+ ],
+ "own_modules": [
+  "alter_ego"
+ ],
+ "data": [
+  "asm/alter_ego_hooks.asm",
+  "docs/profiles/alter_ego.json",
+  "docs/sites/alter_ego.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "alter_ego.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: the recording played on the original and on the game with its figure graphics emptied, memory compared at every pass; every hook beside the original's code; the composed picture against the original's screen at every pass; made-up tables; an interrupt inside the hooks"
+ },
+ "outputs": {
+  "plain": {
+   "file": "alter_ego.nex",
+   "md5": "d8b512825a48cfce9b91a61a0a8aa545"
+  },
+  "sprites": {
+   "file": "alter_ego_sprites.nex",
+   "md5": "37649cedbd05268f8626873ac6b8d5a7"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Alter Ego (128K)",
+  "engine_col": "alter_ego (alter_ego.md)",
+  "build": "alter_ego_sprites.nex (the walkers, skulls and items as sprites over the unchanged rooms, moving 1 pixel a frame)",
+  "software": "Passed the checks of stage B2; the whole recording was not replayed",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:alter_ego"
+ ],
+ "techniques": [
+  {
+   "application": "alter_ego.steps",
+   "id": "patch.figure-glide",
+   "revision": 1,
+   "target": "the walker, his alter ego and the small skulls: the first frame of a pass shows them half way",
+   "phases": []
+  },
+  {
+   "application": "alter_ego.show",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "all 28 sprites in one burst at the buffer's copy (0xA2E7)",
+   "phases": []
+  },
+  {
+   "application": "alter_ego.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/alter_ego.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the recording, every pass of the verify",
+   "result": "the three hooks add 3,300 T to a pass of 141,816; the plotters keep their time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/alter_ego.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the whole recording with the figures' graphics emptied",
+   "result": "every byte of memory outside the buffer and the view stays the original's at every pass: nothing reads figure pixels"
+  },
+  "decision": "sprites from the game's own tables, the plotters kept running on emptied graphics",
+  "next_experiment": "hardware: steps smooth, nothing left behind at a room change"
+ },
+ "built_from": {
+  "sources": "1d8cea3e9f65c521",
+  "outputs": {
+   "sprites": "37649cedbd05268f8626873ac6b8d5a7"
+  }
+ },
+ "results": [
+  {
+   "application": "alter_ego.show",
+   "check": "the composed picture (screen and sprites) against the original's screen at every pass",
+   "scope": "the recording",
+   "evidence": "games/alter_ego.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "37649ced"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "37649cedbd05268f8626873ac6b8d5a7",
+   "date": "2026-12-23",
+   "not_judged": {
+    "player-colour": "4 of 19 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 345 (build frame 344) at (231, 146))"
+   },
+   "look_open": {
+    "h": "the gaps of 1 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 345 (build frame 344) at (231, 146))"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "37649cedbd05268f8626873ac6b8d5a7",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "checked": {
+  "deps": {
+   "asm/alter_ego_hooks.asm": "a29f2bbf37c5bc76",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/alter_ego.json": "29e54bcaaa4c5d4e",
+   "docs/sites/alter_ego.json": "1bbad1ec2a5a7861",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/alter_ego.py": "80c0a1c42f7879d1",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "3d23cec2709443d8",
+   "nexclash/buildcore.py": "a965a5bf0a571011",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figmask.py": "5a71f9e597017322",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "be78bb05e5c4a738",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "adcd783028da2f12",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/seethrough.py": "dab1f6dd9c4f1d16",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "dacd5b105c86d844",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "5ea98be7e9cb5d65",
+   "proof": "f656e34990e1abed",
+   "rom": "8c34d957fb2cbbd0",
+   "dispatch": "3c70e2f89f2779b3"
+  },
+  "date": "2026-12-23",
+  "accepted": "alter_ego",
+  "via": "registered"
+ }
+}

@@ -14,6 +14,11 @@
    "text": "The simulator models the LD A,I P/V window by its own T count while pacerun takes the interrupt on its 28 MHz clock, so HLIB_IFF_DI read interrupts off twice and a hook left them off (pace 0.03); a second read 38 T later fixed it (1.00 / 0.99).",
    "quote": "skoolkit models the LD A,I bug by its own T count",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/brian_bloodaxe.md",
+   "text": "A wait that read the line with interrupts off in every poll lost 1 interrupt in 300; the handler hook now steps a counter and a reading during which it moved is made again, interrupts on: none lost.",
+   "shown_on": "jnext"
   }
  ],
  "level": "demonstrated",

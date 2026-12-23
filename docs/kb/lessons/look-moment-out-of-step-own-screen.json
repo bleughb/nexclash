@@ -14,6 +14,12 @@
    "text": "Whole-tile opaque 16x16 unit sprites on a game with random unit placement: ink pixels 1.00 over the build's own unit tile, paper pixels 1.00 clear, but 0.22-0.40 of all pixels inked, so item e failed them until the share counted ink pixels only.",
    "quote": "each sat exactly on its own unit tile",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/turmoil.md",
+   "text": "The build keeps no figure ink on the ULA and the random numbers take in the interrupt counter: a figure over empty black cells was called stale at one moment of three builds; a replay of the recording on the whole patched game found no sprite without its figure.",
+   "quote": "a figure on empty black cells then reads as a stale sprite",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
