@@ -229,6 +229,69 @@
    "note": "LD HL,window: the room's colours go black before a new room is drawn. Patched: CALL e_clear"
   },
   {
+   "name": "local.page.over",
+   "addr": "0xD1EB",
+   "bytes": "cd6b0dcd6ffa",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x0D6B: the screen cleared for GAME OVER, after three fades or at once. Patched: CALL e_page"
+  },
+  {
+   "name": "local.page.time",
+   "addr": "0xBB31",
+   "bytes": "cd6b0dcd6ffa",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x0D6B: the screen cleared after a long wait in play. Patched: CALL e_page"
+  },
+  {
+   "name": "local.page.won",
+   "addr": "0xCFE9",
+   "bytes": "cd6b0dcd6ffa",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x0D6B: the screen cleared for the last page. Patched: CALL e_page"
+  },
+  {
+   "name": "local.page.title",
+   "addr": "0xD332",
+   "bytes": "cd6b0dcd6ffa",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x0D6B: the screen cleared for the title. Patched: CALL e_page"
+  },
+  {
+   "name": "local.page.play",
+   "addr": "0xD6F9",
+   "bytes": "cd6b0dcd6ffa",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x0D6B: the screen cleared for a new game. Patched: CALL e_page"
+  },
+  {
+   "name": "local.life.lost",
+   "addr": "0xD106",
+   "bytes": "2a7de3e5211c",
+   "mask": "ffffffffffff",
+   "note": "a life is lost; the scenes of the verify start here"
+  },
+  {
+   "name": "local.room.enter",
+   "addr": "0xD876",
+   "bytes": "2a45e32241e3",
+   "mask": "ffffffffffff",
+   "note": "a room is entered: the scenes of the verify start here"
+  },
+  {
+   "name": "local.time.out",
+   "addr": "0xBB2B",
+   "bytes": "cd4be2cd63fa",
+   "mask": "ffffffffffff",
+   "note": "the long wait is over: fade and page; a scene starts here"
+  },
+  {
+   "name": "local.won",
+   "addr": "0xCFE0",
+   "bytes": "cd9ad2cd4be2",
+   "mask": "ffffffffffff",
+   "note": "the game is won: fade and page; a scene starts here"
+  },
+  {
    "name": "local.fade.step",
    "addr": "0xE278",
    "bytes": "214ee7cdddf8",
@@ -310,6 +373,36 @@
    "kind": "value",
    "value": "0xE36D",
    "note": "the loop's variable: number of the creature's piece, 1-5"
+  },
+  {
+   "name": "local.lives",
+   "kind": "value",
+   "value": "0xE3D1",
+   "note": "lives left"
+  },
+  {
+   "name": "local.room.number",
+   "kind": "value",
+   "value": "0xE37D",
+   "note": "the room"
+  },
+  {
+   "name": "local.room.kind",
+   "kind": "value",
+   "value": "0xE3AD",
+   "note": "0 or 45: the last life ends without the fades"
+  },
+  {
+   "name": "local.back.row",
+   "kind": "value",
+   "value": "0xE3D5",
+   "note": "where a lost life puts him back, row"
+  },
+  {
+   "name": "local.back.column",
+   "kind": "value",
+   "value": "0xE3D9",
+   "note": "and column"
   },
   {
    "name": "local.raft.turn",

@@ -28,6 +28,7 @@ PRINTS = tuple(L('%s.cell.%s' % (w, n)) for w in ('player', 'piece') for n in ('
 PIECE_ONE, PIECE_FOUR = PRINTS[4], PRINTS[7]
 DONE, RAFTS = L('player.done'), (L('raft.one'), L('raft.two'))
 RIDES, DARK, FADE = (L('lift.ride'), L('balloon.ride')), L('room.dark'), L('fade.step')
+PAGES = tuple(L('page.' + n) for n in ('over', 'time', 'won', 'title', 'play'))
 TAMED = (L('plant.tamed'), L('beast.tamed'))
 PASS, WINDOW, SCROLL = S('main.loop'), L('window.entry'), L('scroll.entry')
 PICTURE, ROW, COLUMN, PIECE, RAFT_COLUMN = L('picture'), L('player.row'), L('player.column'), L('piece.number'), L('raft.column')
@@ -48,7 +49,8 @@ GFX_MD5 = 'b3087797d15788aa7e75fb81ad3e02ef'                                 # g
 LINES = 128                                          # not-address: the room's lines; the sprites are clipped to them
 PIECES, RAFT, PLAYER, NENT = 5, 5, 6, 7              # the hooks' records
 SPRITE = {**{i: (3 + i, 1) for i in range(5)}, RAFT: (0, 3), PLAYER: (8, 1)}      # record -> first sprite, how many
-GMAX = 8                                             # frames a step takes at most
+WAIT = 3                                             # interrupts the first half of a creature waits for the second
+GLIDE = 7                                            # frames a step takes
 ISR_T = 60 * 224                                     # not-address: T from the interrupt to the picture's first line, less a reserve
 CMP = hooklib.CMP_R                                  # every register, R, A' and F' too
 STORE = (0x5BE0, 0x5BE4)                             # not-address: the scroller keeps the line that leaves the shaft there and never puts it back
@@ -187,7 +189,7 @@ class Patch:
         self.hook_page = bytes(code)
         to = lambda e: b'\xCD' + self.syms[e].to_bytes(2, 'little')
         names = {**{a: 'e_print' for a in PRINTS}, PIECE_FOUR: 'e_mon', DONE: 'e_ply', DARK: 'e_clear', FADE: 'e_fade',
-                 **{a: 'e_raft' for a in RAFTS}, **{a: 'e_gone' for a in TAMED}, **{a: 'e_lift' for a in RIDES}}
+                 **{a: 'e_raft' for a in RAFTS}, **{a: 'e_gone' for a in TAMED}, **{a: 'e_page' for a in PAGES}, **{a: 'e_lift' for a in RIDES}}
         by = {T.site(s['name']): s['name'] for s in T.data['sites'] if s.get('kind', 'code') == 'code'}
         self.sites = [(a, T.expected(by[a])[:3], to(e)) for a, e in sorted(names.items())]
         self.extra_banks = {}
@@ -325,10 +327,19 @@ class Tape:
     """Port reads of one game, from a queue."""
 
     def __init__(self, log=None):
-        self.queue, self.log, self.short = collections.deque(), log, 0
+        self.queue, self.log, self.short, self.held = collections.deque(), log, 0, None
 
     def read_port(self, regs, port):
-        if self.queue:
+        if self.held is not None:                            # a scene's keys
+            v = 0xFF
+            if port & 1 == 0:
+                from .simrun import ROWS
+                for hi, keys in ROWS.items():
+                    if (port >> 8) & (hi ^ 0xFF) == 0:
+                        for i, k in enumerate(keys):
+                            if k in self.held:
+                                v &= ~(1 << i)
+        elif self.queue:
             v = self.queue.popleft()
         else:
             self.short += 1
@@ -344,7 +355,7 @@ class Tape:
 # a hook's section: from its site to where the original's displaced instructions are done
 SECTION = {**{a: 'player cells' for a in PRINTS[:4]}, **{a: 'creature cells' for a in PRINTS[4:]}, DONE: 'player shown',
            **{a: 'raft shown' for a in RAFTS}, **{a: 'lines of a ride' for a in RIDES}, DARK: 'rooms cleared', FADE: 'steps of a fade',
-           **{a: 'creatures tamed' for a in TAMED},
+           **{a: 'creatures tamed' for a in TAMED}, **{a: 'pages cleared' for a in PAGES},
            ISR: 'interrupts'}
 EXITS = {a: ISR_ON if a == ISR else a + 3 for a in SECTION}          # not-address: a CALL or LD HL,nn is 3 bytes
 MARKS = frozenset(EXITS) | {PASS}
@@ -355,18 +366,33 @@ def _line(y):
     return SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2
 
 
+SLOW = 6                                             # frames in a row a cell may show something else: the game's own wiping and printing
+DIM = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6)          # not-address: the Spectrum's colours, RRRGGGBB, dark and bright
+BRIGHT = (0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)       # not-address: the same
+
+
+def hue(ink, bright):
+    return (BRIGHT if bright else DIM)[ink]
+
+
 def hides(a):
     """A cell of this colour is not printed with the player in it (the original's own test)."""
     return a >= 64 and a != 71                       # not-address: colours
 
 
-def shown_player(pic, x, y, attrs):
+def hiding(x, y, attrs):
+    """The cells under the player's sprite that hide him."""
+    return {(cx, cy) for cx in range(x >> 3, (x + 23) >> 3) for cy in range(max(0, y >> 3), (y + 23) >> 3)
+            if cx < 32 and cy < LINES >> 3 and hides(attrs[32 * cy + cx])}
+
+
+def shown_player(pic, x, y, cut):
     """{pixel: value} of the player's sprite at x, y: his picture less the cells that hide him."""
     out = {}
     for v, s in zip((1, 2), pic):
         for u, w in s:
             px, py = x + u, y + w
-            if 0 <= px < 256 and 0 <= py < LINES and not hides(attrs[32 * (py >> 3) + (px >> 3)]):
+            if 0 <= px < 256 and 0 <= py < LINES and (px >> 3, py >> 3) not in cut:
                 out[(px, py)] = v
     return out
 
@@ -403,7 +429,8 @@ class Duo:
         self.nx = Model(self.py, {HOOK_PAGE: patch.hooks_with(pats), PAT_PAGE: pats.ljust(PAGE, b'\0')})
         self.skip = sorted([(SCREEN, SCREEN_END), STORE] + [(a, a + len(n)) for a, _o, n in patch.sites])
         self.frame, self.site, self.late, self.lost, self.n = 0, None, 0, False, 0
-        self.half = None
+        self.wait, self.half, self.memo, self.late_cells, self.force = 0, None, {}, {}, None
+        self.watch = True
         self.keep, self.speeds = None, False                 # verify(collect=...): states at the player's last cell
         self.figs, self.cells, self.hold, self.ride, self.was = {}, 0, None, False, {}
         self.setup()
@@ -460,6 +487,15 @@ class Duo:
                     self.enter(pc)
                 elif pc == PASS:
                     self.round()
+                    if self.force:                           # a scene: both games go on somewhere else
+                        at, values, sp = self.force
+                        self.force = None
+                        for q in (self.o, self.b):
+                            q.registers[PC], q.registers[SP] = at, sp
+                            for a, v in values.items():
+                                q.memory[a], q.memory[a + 1] = v & 255, v >> 8
+                        self.c['scenes begun'] += 1
+                        continue
             stops = (EXITS[self.site],) if self.site is not None else MARKS
             done = True
             try:
@@ -529,36 +565,40 @@ class Duo:
             if pc == PIECE_FOUR:
                 f = FONTS.index(self.now[3])
                 p = sum(COUNTS[:f]) + (w(PICTURE) - FIRST) // 4
-                new = (o[PIECE] - 1, 8 * self.now[0] - 8, 8 * self.now[1] - 8, p, 15, 8 + (o[ATTR_T] & 7))
+                new = (o[PIECE] - 1, 8 * self.now[0] - 8, 8 * self.now[1] - 8, p, 15, (o[ATTR_T] >> 3 & 8) + (o[ATTR_T] & 7))
                 if f == 2 and new[0] == 0:                   # two halves: the first waits for the second
-                    self.half = new
+                    self.half, self.wait = new, WAIT
                 else:
-                    if f == 2:
+                    if f == 2 and self.wait:
                         self.show(*self.half)
+                        self.wait = 0
                     self.show(*new)
         elif pc == DONE:
-            self.show(PLAYER, 8 * o[COLUMN], 8 * o[ROW], (w(PICTURE) - FIRST) // 4, self.cells, 0)
+            self.show(PLAYER, 8 * o[COLUMN], 8 * o[ROW], (w(PICTURE) - FIRST) // 4, self.cells, 7)
             self.cells, self.ride, self.hold = 0, False, None
+            self.figs[PLAYER]['new'] = True
         elif pc in RAFTS:
-            self.show(RAFT, 8 * o[RAFT_COLUMN], 8 * RAFT_ROW, NPIC + 3 * RAFTS.index(pc), 31, 1)
+            self.show(RAFT, 8 * o[RAFT_COLUMN], 8 * RAFT_ROW, NPIC + 3 * RAFTS.index(pc), 31, 3)
         elif pc in RIDES:
             f = self.figs.get(PLAYER)
             if f and 14 * 8 <= f['x'] <= 16 * 8:             # not-address: the shaft's columns
                 f['y'] -= 1
                 f['from'] = (f['x'], f['y'])                 # set at his place when it begins
                 self.ride = True
+        elif pc == ISR:
+            if self.wait == 1:                               # the second half has not come
+                self.show(*self.half)
+            self.wait = max(0, self.wait - 1)
         elif pc in TAMED:
+            self.wait = 0
             for k in ((o[PIECE] - 1,) if pc == TAMED[0] else (0, 1)):
                 self.figs.pop(k, None)
                 self.was.pop(k, None)
-        elif pc == DARK:
-            self.figs = {}
+        elif pc == DARK or pc in PAGES:
+            self.figs, self.wait = {}, 0
         elif pc == FADE:
-            n = o[WINDOW + 1] & 7
-            for f in self.figs.values():
-                f['colour'] = 8 + n
-            if not n:
-                self.figs = {}
+            for f in self.figs.values():                     # ink 0 too: black on black, and back with the next fade
+                f['colour'] = 8 + (o[WINDOW + 1] & 7)
             self.hold = self.hold or bytes(o[ATTR:ATTR + 512])     # his cut stays: he is not printed again in a fade
 
     def show(self, k, x, y, pat, cells, colour):
@@ -617,7 +657,7 @@ class Duo:
             self.fail('the interrupt\'s work reaches into the picture', int(nx.now()))
         if pc == ISR:
             self.c['  longest interrupt work, T'] = max(self.c['  longest interrupt work, T'], int(nx.now()))
-        elif pc not in (DARK, FADE) + TAMED + RIDES and any(e[0] in 'ap' for e in nx.events):
+        elif pc not in (DARK, FADE) + TAMED + RIDES + PAGES and any(e[0] in 'ap' for e in nx.events):
             self.fail('a sprite is written under the beam', SECTION[pc])
         if pc == ISR and all(k in self.figs and self.figs[k]['pat'] >= COUNTS[0] + COUNTS[1] for k in (0, 1)):
             a, b = nx.record(0), nx.record(1)
@@ -625,7 +665,7 @@ class Duo:
             if a[2] != b[2] or a[1] + 16 != b[1]:
                 self.fail('the two halves apart', a[1:3], b[1:3])
         if pc != ISR:
-            self.c['  T of the other hooks beside the print'] += int(nx.now()) if pc in (DONE, DARK, FADE) + RIDES else 0
+            self.c['  T of the other hooks beside the print'] += int(nx.now()) if pc in (DONE, DARK, FADE) + RIDES + PAGES else 0
         for i in range(len(R)):
             if i != TS:
                 R[i] = p[i]
@@ -636,12 +676,14 @@ class Duo:
         self.c[SECTION[pc] + ' (hook)'] += 1
         if pc != ISR and not self.late:                      # an interrupt to come still: compared at the next hook
             self.same(SECTION[pc] + ', after')
-        if pc == DARK or pc == FADE and not self.figs:
+        if pc == DARK or pc in PAGES:
             if nx.visible():
                 self.fail('sprites left on show', SECTION[pc])
             self.was = {}
         elif pc == FADE or pc == ISR:
             self.look()
+            if pc == ISR and self.watch:
+                self.picture()
 
     # ---- pictures
     def look(self):
@@ -662,15 +704,20 @@ class Duo:
             if not (min(a0, gx) <= x <= max(a0, gx) and min(b0, gy) <= y <= max(b0, gy)) or max(abs(x - a0), abs(y - b0)) > 9:
                 self.fail('a figure off its way', k, (a0, b0), (x, y), (gx, gy))
             rest = (x, y) == (gx, gy)
-            if not rest and self.c['interrupts (hook)'] - f['since'] > GMAX:
+            if not rest and self.c['interrupts (hook)'] - f['since'] > GLIDE:
                 self.fail('a figure not at its place in time', k, self.c['interrupts (hook)'] - f['since'])
             self.c['frames a figure glides' if not rest else 'frames a figure stands'] += 1
-            key = (x, y, f['pat'], f['colour'], attrs if k == PLAYER else None)
-            if self.was.get(k) == key or k == PLAYER and k in self.was and ('a', SPRITE[k][0]) not in nx.events:
-                continue                                     # not written again: his cells may take other colours since
+            cut = None
+            if k == PLAYER:                                  # cut anew at a print or on the way; while he stands cells are only added
+                cut = hiding(x, y, attrs) | (set() if f.pop('new', False) or f.get('left', 0) else f.get('cut', set()))
+                f['cut'], f['left'] = cut, r[5]
+                cut = frozenset(cut)
+            key = (x, y, f['pat'], f['colour'], cut)
+            if self.was.get(k) == key:
+                continue
             spr = nx.figure(k)
             if k == PLAYER:
-                want = shown_player(self.art[f['pat']], x, y, attrs) if not self.ride else None
+                want = shown_player(self.art[f['pat']], x, y, cut) if not self.ride else None
             else:
                 want = {}
                 for t in range(SPRITE[k][1]):
@@ -684,11 +731,66 @@ class Duo:
             self.c['frames he is cut by a cell'] += k == PLAYER and want is not None and len(want) < sum(map(len, self.art[f['pat']]))
             if rest:                                         # the original's own pixels of the cells it printed
                 ink = {p for p, v in spr.items() if v[1] == 1}
-                bits = {q: v for q, v in self.glyphs(k, f).items() if k != PLAYER or self.ride or not hides(attrs[32 * (q[1] >> 3) + q[0]])}
+                bits = {q: v for q, v in self.glyphs(k, f).items() if k != PLAYER or self.ride or (q[0], q[1] >> 3) not in cut}
                 if ink != {(8 * cx + i, ly) for (cx, ly), v in bits.items() for i in range(8) if v >> (7 - i) & 1}:
                     self.fail('at rest: not the original\'s pixels', k, f['pat'], x, y)
                 self.c['pictures at rest compared'] += 1
             self.was[k] = key
+
+    def picture(self):
+        """After every interrupt, whatever the game draws or not: what a player sees of the room, both screens with their colours, the
+        build's with its sprites. Cells on the way of a gliding figure are left out; another may differ while the game prints, no longer than SLOW frames. (The
+        rest of this class asks whether a sprite is where the model says; this asks whether the picture is right.)"""
+        o, b, nx = self.om, self.bm, self.nx
+        cells = {}
+        for y in range(LINES):
+            a = _line(y)
+            if o[a:a + 32] != b[a:a + 32]:
+                for cx in range(32):
+                    if o[a + cx] != b[a + cx]:
+                        cells[(cx, y >> 3)] = None
+        shown, mine = {}, set()
+        for n, a in enumerate(nx.attrs[:9]):
+            if a[3] & 0x80:
+                q = nx.sprite(n)
+                shown.update(q)
+                if n == SPRITE[PLAYER][0]:
+                    mine = set(q)
+        for x, y in shown:
+            cells[(x >> 3, y >> 3)] = None
+        for k in range(NENT):
+            on, x, y, gx, gy = nx.record(k)[:5]
+            if on and (x, y) != (gx, gy):                    # under way
+                y, gy = (v - 256 if v > 200 else v for v in (y, gy))      # not-address: lines above the screen
+                for cx in range(min(x, gx) >> 3, (max(x, gx) + 16 * SPRITE[k][1] + 7) >> 3):
+                    for cy in range(min(y, gy) >> 3, (max(y, gy) + 23) >> 3):
+                        cells.pop((cx, cy), None)
+        late = {}
+        for cx, cy in cells:
+            at, aa = [_line(8 * cy + i) | cx for i in range(8)], ATTR + 32 * cy + cx
+            key = (bytes(o[a] for a in at), bytes(b[a] for a in at), o[aa], b[aa],
+                   tuple(shown.get((8 * cx + i, 8 * cy + j)) for j in range(8) for i in range(8)), any(p[0] >> 3 == cx and p[1] >> 3 == cy for p in mine) and not self.hold)
+            if key not in self.memo:
+                self.memo[key] = self.cell(*key)
+            if not self.memo[key]:
+                late[(cx, cy)] = self.late_cells.get((cx, cy), 0) + 1
+                if late[(cx, cy)] == SLOW:
+                    self.fail('the picture is another one for %d frames' % SLOW, cx, cy)
+        self.late_cells = late
+        self.c['frames whose picture was compared'] += 1
+        self.c['frames of a fade with figures'] += bool(self.hold and self.figs and not self.ride)
+
+    def cell(self, ob, bb, oa, ba, sprites, him):
+        """Do the two cells look the same? him: the player's sprite, dark white whatever the cell's ink; in a fade the inks must agree."""
+        colour = lambda a, on: hue(a & 7 if on else a >> 3 & 7, a & 64)
+        for i in range(64):
+            bit = 128 >> (i & 7)
+            want = colour(oa, ob[i >> 3] & bit)
+            q = sprites[i]
+            have = colour(ba, bb[i >> 3] & bit) if q is None else self.nx.pal[16 * q[0] + q[1]]
+            if want != have and not (him and q is not None and bool(want) == bool(have)):
+                return False
+        return True
 
     def glyphs(self, k, f):
         """{(column, line): byte} the original printed for a figure (moved with the shaft since, if it rides)."""
@@ -717,14 +819,15 @@ class Duo:
             a = _line(y)
             if o[a:a + 32] != b[a:a + 32]:
                 for cx in range(32):
-                    if o[a + cx] != b[a + cx] and (b[a + cx] or o[a + cx] not in mine.get((cx, y), ())):
+                    ink = o[ATTR + 32 * (y >> 3) + cx]
+                    if o[a + cx] != b[a + cx] and ink >> 3 & 7 != ink & 7 and (b[a + cx] or o[a + cx] not in mine.get((cx, y), ())):
                         bad += 1
                         if bad == 1:
                             self.fail('the screens differ away from the figures', cx, y, o[a + cx], b[a + cx])
-        for f in self.figs.values():                         # nothing of the original's own drawing under a sprite at rest
-            for q in range(4 if f['colour'] != 1 else 0):
+        for k, f in self.figs.items():                       # nothing of the original's own drawing under a sprite at rest
+            for q in range(4 if k != RAFT else 0):
                 cx, cy = f['x'] // 8 + (q & 1), f['y'] // 8 + (q >> 1)
-                if f['cells'] >> q & 1 and cx < 32 and cy >= 0 and not (f['colour'] == 0 and hides(b[ATTR + 32 * cy + cx])) and not self.ride:
+                if f['cells'] >> q & 1 and cx < 32 and cy >= 0 and not (k == PLAYER and hides(b[ATTR + 32 * cy + cx])) and not self.ride:
                     if any(b[_line(8 * cy + i) | cx] for i in range(8)):
                         self.fail('something under a figure', cx, cy, f)
         cells = {(cx, y >> 3) for cx, y in mine}
@@ -777,7 +880,7 @@ class Bench:
     def __init__(self, patch, state, pics):
         import random
         self.d = Duo(patch, state[0], state[2], pics)
-        self.d.speeds = True
+        self.d.speeds, self.d.watch = True, False            # nothing wipes the original's old prints here: no picture to compare
         self.blank = (bytes(self.d.nx.pattern), [list(a) for a in self.d.nx.attrs])
         self.state, self.patch, self.rnd = state, patch, random.Random(1992)
 
@@ -794,7 +897,7 @@ class Bench:
         d.nx.pattern[:] = self.blank[0]
         d.nx.attrs[:] = [list(a) for a in self.blank[1]]
         d.nx._shown = None
-        d.figs, d.was, d.cells, d.site, d.lost, d.late, d.hold, d.ride = {}, {}, 0, None, False, 0, None, False
+        d.figs, d.was, d.cells, d.site, d.lost, d.late, d.hold, d.ride, d.wait, d.late_cells = {}, {}, 0, None, False, 0, None, False, 0, {}
         d.c.clear()
         d.ex.clear()
         for q in (d.bt.queue, d.ot.queue, d.reads):
@@ -842,6 +945,9 @@ class Bench:
         """What went wrong; bare: nothing but figures was printed, so the build's room is empty."""
         out = [k for k in self.d.c if k.endswith('!')]
         return out + ['a figure on the build\'s own screen'] if bare and any(self.d.bm[SCREEN:SCREEN + 0x1000]) else out      # not-address: the room
+
+
+ROOMS = (153, 128, 39, 117, 26, 129, 112, 113, 135)          # spider, dragon, butterfly, beast; 112: a creature no recording shows
 
 
 def unit_tests(patch, states, neg=False, pics=None):
@@ -892,7 +998,7 @@ def unit_tests(patch, states, neg=False, pics=None):
             why = why or draw(k + 1, row, col)
             q.wait((k * 5 + wait) % 11)
         why = why or draw(steps, (row + 7) % rows, (col + 9) % cols)
-        q.wait(GMAX + 2)
+        q.wait(GLIDE + 2)
         return why or q.fails()
 
     for i in range(3 * COUNTS[0]):
@@ -943,9 +1049,12 @@ def unit_tests(patch, states, neg=False, pics=None):
             name, why = 'rooms cleared', why or ([] if q.call(L('room.black'), 'rooms cleared (hook)') else ['never cleared'])
         else:
             name = 'fades'
-            for k in range(8):
-                q.word(PIECE, k)
+            for k in range(24):                              # three in a row, as at the last life's end: they come back each time
+                q.word(PIECE, k % 8)
                 why = why or ([] if q.call(L('darken'), 'steps of a fade (hook)') else ['no fade'])
+                q.wait(2)
+            why = why or ([] if len(d.figs) == 4 else ['the figures are gone in the fade'])
+            why = why or ([] if q.call(PAGES[(i >> 2) % 5], 'pages cleared (hook)') else ['no page'])
         q.wait(3)
         if name in ('rooms cleared', 'fades') and not why and any(a[3] & 0x80 for a in d.nx.attrs):
             why = ['sprites left on show']
@@ -957,6 +1066,45 @@ def unit_tests(patch, states, neg=False, pics=None):
 # ---------------------------------------------------------------------------------------------
 # Broken builds that the checks must catch
 # ---------------------------------------------------------------------------------------------
+
+def scenes(patch, states, pics=None, frames=90, rooms=ROOMS, only=None):
+    """What the recording does not show, both games in step with made-up keys as in verify(): rooms entered by number (every kind of
+    creature), and in each a lost life, then the last one with its three fades and GAME OVER; the last life lost without fades;
+    the page after a long wait and the won game's. -> (Counter, examples)."""
+    import random
+    c, ex = collections.Counter(), collections.defaultdict(list)
+    mem, _b, regs, _n = states[0]
+    pics = pics or _checked(mem.__getitem__)
+    lost, sp = L('life.lost'), regs[SP] + 2                  # the state lies in the routine that prints the player
+    ends = {'last life': [(lost, {L('lives'): 3}, frames + 40), (lost, {L('lives'): 1}, 90)],
+            'last life, no fade': [(lost, {L('lives'): 1, L('room.kind'): 45}, 30)],
+            'time out': [(L('time.out'), {}, 60)], 'won': [(L('won'), {}, 60)]}
+    jobs = [(r, 'last life') for r in rooms] + [(r, e) for r, e in zip(rooms, ('last life, no fade', 'time out', 'won'))]
+    for i, (room, end) in enumerate(jobs):
+        if only is not None and i not in only:
+            continue
+        m = bytearray(mem)
+        for a, v in {L('room.number'): room, ROW: 5, COLUMN: 3 + 2 * i}.items():
+            m[a], m[a + 1] = v & 255, v >> 8
+        R = list(regs)
+        R[PC], R[SP], R[IFF] = L('room.enter'), sp, 1
+        duo = Duo(patch, m, R, pics, c, ex)
+        rnd, before = random.Random(i), c['pages cleared (hook)']
+        for at, values, n in [(None, {}, frames)] + ends[end]:
+            if at:
+                duo.force = (at, values, sp)
+            c['creatures on show when it ends'] += any(k < PIECES for k in duo.figs) if at else 0
+            for f in range(n + 200):
+                if f % 10 == 0:
+                    duo.ot.held = {k for k in ('1', '2', '4', '5') if rnd.random() < 0.3}
+                duo.run_frame(15000)                         # not-address: instructions, about a frame
+                if duo.lost or f >= n and not duo.force:
+                    break
+        if c['pages cleared (hook)'] == before and not duo.lost:
+            duo.fail('the scene never came to its page', room, end)
+        c['scenes'] += 1
+    return c, dict(ex)
+
 
 def _hooks(patch, sym, old, new):
     q = copy.copy(patch)
@@ -990,7 +1138,9 @@ def negative_patches(patch):
             ('the raft still printed', _without(patch, *RAFTS)),
             ('the lift leaves him behind', _without(patch, *RIDES)),
             ('sprites left when the room goes', _without(patch, DARK)),
-            ('sprites left by the fade', _without(patch, FADE)),
+            ('the fade leaves the figures their colours', _without(patch, FADE)),
+            ('sprites left when the screen is cleared', _without(patch, *PAGES)),
+            ('the fade stops before its last step', _hooks(patch, 'p_fade', b'\xE6\x07\xF6\x08', b'\xE6\x07\xC8\x00')),
             ('a tamed creature\'s sprite left', _without(patch, *TAMED)),
             ('the cells that hide him not cut out', _hooks(patch, 'cover', b'\xFE\x40', b'\xFE\xFF')),
             ('the last pixel of a step missing', _hooks(patch, 'steps', b'\x01', b'\x00')),
@@ -1059,6 +1209,15 @@ def auto(a, z80, name, out, say):
             fails['no unit case ran'] = 1
         fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
         fails.update({'whole steps: ' + k: v for k, v in s.items() if k.endswith('FAIL!')})
+        if kept:
+            n, nex = scenes(patch, kept, pics=pics)
+            fails.update({'scenes: ' + k: v for k, v in n.items() if k.endswith('!')})
+            if n['creatures on show when it ends'] < 10 or n['frames of a fade with figures'] < 200:
+                fails['the scenes show no figure in a fade'] = 1
+            say('Scenes    : %d scenes, %d ends forced, %d pages, %d frames of a fade with figures, %d frames of pictures compared' % (
+                n['scenes'], n['scenes begun'], n['pages cleared (hook)'], n['frames of a fade with figures'], n['frames whose picture was compared']))
+            for k, v in nex.items():
+                say('            %s: %s' % (k, str(v)[:300]))
         caught = {}
         for nm, q in negative_patches(patch):
             hit = any(k.endswith('FAIL!') for k in unit_tests(q, kept, neg=True, pics=pics))

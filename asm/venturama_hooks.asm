@@ -5,7 +5,7 @@
 ;   an empty cell. e_ply, e_mon, e_raft: a figure has been printed: its new place and picture.
 ; - e_isr (ROM 0x0038): once a frame, above the picture, every sprite goes on towards its place and is written.
 ; - e_lift: the lift scrolls its shaft up a line: the player's sprite with it. e_clear: a room goes, all sprites with it.
-;   e_fade: the screen fades through the inks: the sprites too.
+;   e_fade: the screen fades through the inks: the sprites too. e_page: the screen is cleared: all sprites go.
 ; - Cells whose colour is bright and not white hide the player in the original (it does not print him there): the same cells are
 ;   cut out of his sprite (cover).
 ; The stubs live in alt ROM image 1, the work in a page of its own, mapped into slot 3 inside a hook only. Interrupts stay on.
@@ -19,11 +19,12 @@ PATPAGE EQU 26          ; not-address: Next page of the patterns, 128 bytes each
 NPAT    EQU 55          ; patterns sent at the start: 17 + 16 + 16 pictures, raft 2 x 3
 PATRAFT EQU 49          ; first pattern of the raft
 PATCUT  EQU 56          ; the player's with cells cut out, an even number
-GMAX    EQU 8           ; a step of a cell takes this many frames at most
+WAIT    EQU 3           ; interrupts the first half of a creature waits for the second
+GLIDE   EQU 7           ; frames a step takes: two more than lie between two steps of a walk (5 on average): a late one finds him moving
 SPR     EQU 32          ; the sprite border
 FONT0   EQU 0x3AE0      ; not-address: 544 zeros in the ROM image: 68 empty characters
 ; what a hook costs the game, 256 = 1,070 T: the interrupt, a sprite written, his cells cut, a figure's new place, a slow print
-D_ISR   EQU 125
+D_ISR   EQU 148
 D_SHOW  EQU 40
 D_CUT   EQU 400
 D_PLACE EQU 128
@@ -36,7 +37,6 @@ E_Y     EQU 2
 E_GX    EQU 3           ; where it goes
 E_GY    EQU 4
 E_N     EQU 5           ; frames left to get there
-E_AGE   EQU 6           ; frames since its last step, up to GMAX
 E_PAT   EQU 7           ; its pattern
 E_PAL   EQU 8           ; palette offset << 4
 E_DIRTY EQU 9           ; to be written
@@ -203,6 +203,9 @@ e_clear:
         call h_clear
         ld hl,SITE_LOCAL_WINDOW_ENTRY
         ret
+; the whole screen is cleared (CALL over CALL ROM 0x0D6B)
+e_page: call h_page
+        jp 0x0D6B
 e_fade: call h_fade
         ld hl,SITE_LOCAL_WINDOW_ENTRY
         ret
@@ -225,6 +228,9 @@ h_lift: push af
 h_clear:
         push af
         ld a,20
+        jr hook
+h_page: push af
+        ld a,28
         jr hook
 h_fade: push af
         ld a,24
@@ -270,6 +276,9 @@ v_glide: db 1                   ; 0: whole steps, as in the original (an option 
 v_cov:  ds 3                    ; for three rows of cells: bits 0-2 = the cells that hide him
 v_msk:  ds 8
 v_debt: dw 0
+v_was:  ds 3                    ; v_cov as his sprite was cut last
+v_same: db 0                    ; v_cov is set already
+v_wait: db 0                    ; interrupts the first half still waits for the second
 v_half: ds 4                    ; the first half of a creature: its place, pattern and palette
 PLY     EQU v_ent + 96          ; not-address: the player's record
 RAFT    EQU v_ent + 80          ; not-address: the raft's
@@ -281,11 +290,16 @@ p_isr:  ld a,(v_busy)
         ret nz
         push ix
         ld ix,v_ent
-.e:     ld a,(ix+E_AGE)
-        cp GMAX
-        jr nc,.o
-        inc (ix+E_AGE)
-.o:     ld a,(ix+E_ON)
+        ld a,(v_wait)
+        or a
+        jr z,.e
+        dec a
+        ld (v_wait),a
+        jr nz,.e
+        call half               ; the second half has not come (he was lost at the first): this one is shown alone
+        xor a
+        ld (v_busy),a
+.e:     ld a,(ix+E_ON)
         or a
         jr z,.n
         ld a,(ix+E_N)
@@ -305,13 +319,47 @@ p_isr:  ld a,(v_busy)
         jr .w
 .s:     ld a,(ix+E_DIRTY)
         or a
-        jr z,.n
+        jr nz,.w
+        ld a,ixl                ; standing still: has a cell of his changed its colour (a thing drawn over him)?
+        cp low PLY
+        jr nz,.n
+        ld a,(v_ride)
+        or a
+        jr nz,.n
+        call covbits            ; more cells may hide him; one that opens again waits for his next print, as in the original
+        ld hl,(v_was)
+        ld de,(v_cov)
+        ld a,l
+        or e
+        ld e,a
+        ld a,h
+        or d
+        ld d,a
+        ld (v_cov),de
+        ld a,(v_was + 2)
+        ld h,a
+        ld a,(v_cov + 2)
+        or h
+        ld (v_cov + 2),a
+        ld a,1
+        ld (v_same),a
+        ld hl,(v_was)
+        or a
+        sbc hl,de
+        jr nz,.w
+        ld hl,v_was + 2
+        ld a,(v_cov + 2)
+        cp (hl)
+        jr nz,.w
+        xor a
+        ld (v_same),a
+        jr .n
 .w:     call show
 .n:     ld de,16
         add ix,de
         ld a,ixl
         cp low (v_ent + NENT*16)
-        jr nz,.e
+        jp nz,.e
         pop ix
         ld hl,(v_debt)          ; with a limit: a menu prints no figure for a long time
         ld a,h
@@ -328,9 +376,9 @@ part:   or a
         jp p,.p
         neg
         inc c
-.p:     cp 17
+.p:     cp 25
         jr c,.q
-        ld a,16
+        ld a,24
 .q:     add a,a
         add a,a
         add a,a
@@ -425,18 +473,13 @@ place:  ld a,1
         add a,8
         cp 17
         jr nc,.jump
-        ld a,(ix+E_AGE)
-        or a
-        jr nz,.n
-        inc a
-.n:     ld (ix+E_N),a
+        ld (ix+E_N),GLIDE
         jr .go
 .jump:  ld (ix+E_X),e
         ld (ix+E_Y),d
         ld (ix+E_N),0
 .go:    ld (ix+E_GX),e
         ld (ix+E_GY),d
-        ld (ix+E_AGE),0
 .same:  ld a,1
         ld (ix+E_ON),a
         ld (ix+E_DIRTY),a
@@ -469,7 +512,7 @@ p_ply:  push ix
         rrca
         and 31
         ld c,a
-        ld b,0
+        ld b,0x70               ; dark white
         ld a,(SITE_LOCAL_PLAYER_COLUMN)
         call eight
         ld e,a
@@ -508,10 +551,13 @@ p_mon:  ld a,(SITE_LOCAL_PIECE_NUMBER)
         ld a,c
         add a,16
         ld c,a
-.f:     ld a,(HW_ATTR_T)        ; the ink the game has just set
-        and 7
-        or 8
-        swapnib
+.f:     ld a,(HW_ATTR_T)        ; the ink the game has just set, dark or bright (bit 6)
+        bit 6,a
+        res 3,a
+        jr z,.g
+        set 3,a
+.g:     swapnib
+        and 0xF0
         ld b,a
         ld hl,(SITE_LOCAL_SYS_PLACE)
         ld a,l
@@ -539,17 +585,25 @@ p_mon:  ld a,(SITE_LOCAL_PIECE_NUMBER)
         ld (v_half),de
         ld (v_half + 2),bc
         pop ix
+        ld a,WAIT
+        ld (v_wait),a
         ret
-.two:   push de
+.two:   ld a,(v_wait)
+        or a
+        jp z,placed             ; the first is there already
+        push de
         push bc
         ld ix,v_ent
-        ld de,(v_half)
-        ld bc,(v_half + 2)
-        call place
+        call half
+        xor a
+        ld (v_wait),a
         pop bc
         pop de
         ld ix,v_ent + 16        ; not-address: the second record
         jp placed
+half:   ld de,(v_half)
+        ld bc,(v_half + 2)
+        jp place
 
 ; the raft: DE = its string, one of two pictures
 p_raft: push ix
@@ -559,7 +613,7 @@ p_raft: push ix
         cp low SITE_LOCAL_RAFT_STRING_ONE
         jr z,.a
         ld c,PATRAFT + 3
-.a:     ld b,0x10
+.a:     ld b,0x30               ; dark magenta
         ld a,(SITE_LOCAL_RAFT_COLUMN)
         call eight
         ld e,a
@@ -598,7 +652,9 @@ p_lift: ld a,(PLY + E_ON)
         ret
 
 ; the creature's sprites go: DE = the string that wipes it: the beast's (the first two pieces) or this piece's
-p_gone: ld a,e
+p_gone: xor a
+        ld (v_wait),a
+        ld a,e
         cp low SITE_LOCAL_BEAST_STRING
         jr nz,.one
         xor a
@@ -639,13 +695,14 @@ p_clear:
         djnz .z
         xor a
         ld (v_ride),a
+        ld (v_wait),a
         ld (v_busy),a
         ret
 
-; the whole window takes ink 7 .. 0 in turn: the figures too, gone with ink 0 (black on black)
+; the whole window takes ink 7 .. 0 in turn: the figures too; with ink 0 they are black on black and still there: the last
+; life's end fades three times over, and the figures come back with ink 7 each time. The clearing of the screen takes them off
 p_fade: ld a,(SITE_LOCAL_WINDOW_ENTRY + 1)
         and 7
-        jr z,p_clear
         or 8
         swapnib
         ld c,a
@@ -673,7 +730,24 @@ p_fade: ld a,(SITE_LOCAL_WINDOW_ENTRY + 1)
 
 ; ---- the player's pattern without the cells that hide him -> v_cut -------------------------------------------------------------
 ; The original looks at a cell's colour and prints him only where it is 0-63 or 71.
-cover:  ld a,(ix+E_Y)
+cover:  ld a,(v_same)
+        or a
+        call z,covbits
+        xor a
+        ld (v_same),a
+        ld hl,(v_cov)
+        ld (v_was),hl
+        ld a,(v_cov + 2)
+        ld (v_was + 2),a
+        or l
+        or h
+        ld a,(ix+E_PAT)
+        jr nz,cutout
+        ld (v_cut),a
+        ret
+; -> v_cov, B = his column, C = his line
+covbits:
+        ld a,(ix+E_Y)
         ld l,a
         and 0xF8
         ld h,0
@@ -744,15 +818,8 @@ cover:  ld a,(ix+E_Y)
         jr c,.v
         xor a
         ld (v_cov + 2),a
-.v:     ld hl,(v_cov)
-        ld a,(v_cov + 2)
-        or l
-        or h
-        ld a,(ix+E_PAT)
-        jr nz,.cut
-        ld (v_cut),a
-        ret
-.cut:   push bc
+.v:     ret
+cutout: push bc
         ld hl,(v_debt)
         add hl,D_CUT
         ld (v_debt),hl
@@ -861,9 +928,9 @@ wipe:   push de
         ASSERT high v_cov == high (v_cov + 11)
 
         ALIGN 256
-steps:                          ; the way left 0-16, frames left 1-8
+steps:                          ; the way left 0-24, frames left 1-8
 WAY=0
-        DUP 17
+        DUP 25
 LEFT=1
         DUP 8
         db (2*WAY + LEFT) / (2*LEFT)
@@ -872,7 +939,7 @@ LEFT=LEFT+1
 WAY=WAY+1
         EDUP
         ALIGN 256
-work:   dw p_mon,K_MON,p_ply,K_PLY,p_raft,K_RAFT,p_gone,K_GONE,p_lift,K_LD,p_clear,K_LD,p_fade,K_FADE
+work:   dw p_mon,K_MON,p_ply,K_PLY,p_raft,K_RAFT,p_gone,K_GONE,p_lift,K_LD,p_clear,K_LD,p_fade,K_FADE,p_clear,K_PLY
 page_end:
 sheet   EQU 0x6F00              ; not-address: 128 bytes of the hooks' page behind the code
 plpat   EQU 0x7000              ; not-address: the player's 17 patterns again, filled in by the build
@@ -920,16 +987,16 @@ setup:  nextreg 0x15,0          ; sprites off while they are set up
         MACRO TYPE body
         db 0,body,0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0xFF,0xE0,0xE7,0x1C,0x1F,0xFC
         ENDM
-palette:
-        TYPE 0xB6               ; the player: dark white
-        TYPE 0xA2               ; the raft: magenta
+palette:                        ; dark inks 0-7, bright ones 0-7: the player is 7, the raft 3, a creature what the game gives it
+        TYPE 0x00
+        TYPE 0x02
+        TYPE 0xA0
+        TYPE 0xA2
+        TYPE 0x14
+        TYPE 0x16
+        TYPE 0xB4
         TYPE 0xB6
-        TYPE 0xB6
-        TYPE 0xB6
-        TYPE 0xB6
-        TYPE 0xB6
-        TYPE 0xB6
-        TYPE 0x00               ; creatures: the ink the game gives them, bright
+        TYPE 0x00
         TYPE 0x03
         TYPE 0xE0
         TYPE 0xE7

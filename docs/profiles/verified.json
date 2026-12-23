@@ -8994,13 +8994,12 @@
    "doc": "venturama.md",
    "nex": {
     "plain": "0ff126374524e9041a7ebe6197bf00cc",
-    "sprites": "3dab6a9a6fd16b957713d66023731699",
-    "nooutline": "c4f206378f99bd8a5ef6b22f64422151",
-    "steps": "6a97e47408408b2a6d0e0545b758e4f3"
+    "sprites": "81a4cc7092ac6fe28bd1f0dc0df4be05",
+    "nooutline": "b9674cc757aee08b9045cee5153f591a",
+    "steps": "e3418ce4beea4b5ae4222333418fd0ed"
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
    "variants": [
     {
      "record": "venturama",
@@ -9010,12 +9009,11 @@
      "proof": "differential",
      "nex": {
       "plain": "0ff126374524e9041a7ebe6197bf00cc",
-      "sprites": "3dab6a9a6fd16b957713d66023731699",
-      "nooutline": "c4f206378f99bd8a5ef6b22f64422151",
-      "steps": "6a97e47408408b2a6d0e0545b758e4f3"
+      "sprites": "81a4cc7092ac6fe28bd1f0dc0df4be05",
+      "nooutline": "b9674cc757aee08b9045cee5153f591a",
+      "steps": "e3418ce4beea4b5ae4222333418fd0ed"
      },
-     "grade": "human-played",
-     "mark": "beta"
+     "grade": "human-played"
     }
    ]
   },
