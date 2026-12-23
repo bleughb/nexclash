@@ -48,8 +48,8 @@ Stage: B2 (bulk, smoothness route), engine the_sentinel, second build (2026-12-2
 - Default 4: not covered: no figure is converted; every colour cell stays the original's (visible colour cells: 0 differ after every view).
 - Default 5: not covered: no sprite is ever shown, so none needs turning off on menus, pause or messages.
 - Blitter evaluation: CPU: the only block moves are the pan step's LDI / LDD column shift (30 bytes x 184 rows, about 5,500 bytes a step in rows of 30) at 0.004 to 0.008 steps a frame (about 45 bytes a frame on average, 5,500 in the worst frame), and each step is held to the original's time anyway, so a faster copy gains nothing; rows of 30 bytes are per-row jobs, below the crossover (lesson.blitter-tiny-copies-cpu, lesson.blitter-hardware-benchmark: per-row jobs lose). Views are polygon span fills by LD (HL),A, not block operations.
-- Pace start: 384-391:2; 816:ENTER; 883:ENTER; 1493-1499:0; 1808-1809:8; 1817:8; 1825:8; 1833:8; 1849-1851:8; 1855:8; 1868-1873:0; 1874:0+7; 1875-1879:7; 1880-1903:7+8; 1934:B
-- Pace keys: 8
+- Pace start: 384-391:2; 816:ENTER; 883:ENTER; 1493-1499:0; 1820-2100:8; 2130-2136:0; 2160-2166:B
+- Pace keys: 7
 - Pace pass: 0x83B1
 - Design asks: effects
 - Plain .nex: `convert` on the .z80 of the SZX start state with `--tail 0x5B00` (see Snapshot and start).
@@ -71,11 +71,17 @@ Stage: B2 (bulk, smoothness route), engine the_sentinel, second build (2026-12-2
   - Over the recording (`looks()`, every view, wait, fill and step): 1.00 (0.999 over 20,000 frames: 184 views, 175 waits, 33 fills, 1,160 steps). The verify fails outside 0.97 to 1.03; the first beta's default (now "Quick turning") is a negative control and fails it.
   - Free play, one script on both sides (73 goes, 25 frames of thought each): enemy turns after the player's goes 0, 13, 25, 37, 49, 61 in the original and in the default build alike; first energy loss in go 61 on both. "Quick turning": 0, 20, 40, 60. A go takes 81.0 frames (original 81.2), "Quick turning" 44, "Fast slide" 78 (enemy turns by the player's goes as in the original), both 39.
   - A tap of about 6 frames turns the view, the original needs the key held until the strip is drawn (about 28 frames); the next turn can start no sooner than in the original.
-@AUTO@
+- auto (quick 2,000 frames): IDENTICAL (6 views, 3 waits, 8 pan steps, 1,615 interrupts), both options and their pair too; units at the four speeds and at a slower 28 MHz (6.5 x): 78 cases; negative controls 8 of 8 caught; ROM paths pass; boots OK (five builds, with and without NEXLOAD). 200,000 frames once (2,087 views, 2,005 waits, 283 fills, 14,064 steps, 184,825 interrupts): IDENTICAL, 0.999 times the original's looks.
+- Visible colour cells: method: after every view the 768 screen colour cells of the build against the original after the same view (the memory compare of every byte either side wrote); 4,608 cells checked after 6 views; 0 hold a figure colour; the original had 0: the smoothness route converts no figure, the game draws in its own colours and no view writes a colour cell (0 written).
+- Pace and blitter (per hook, the Next model, 3.5 MHz T, 200,000 frames): interrupt 0.924 a frame, original 3,455 T, build 3,891 T (x 1.126), worst 16,239; pan step 0.070 a frame, original 108,086 T, build 109,354 T (x 1.012, held), worst 231,819; view 0.010 a frame, original 2,116,096 T, build 265,609 T (x 0.126), worst 3,269,426, the rest waited out at 0x8309. Block moves: the pan step's column shift only (about 5,500 bytes a step in rows of 30); views fill spans by LD (HL),A.
 - Whole pictures, frame by frame in an emulator with the beam (paused after each frame, the picture against the RAM before and after it): turning, looking up and down, an object made (the original's own dissolve), a robot changed, a U-turn, hyperspace, absorbed, the landscape and code entry. The default build and both options: every step of a turn and every change to or from a new view is a whole old or a whole new picture (0 torn). The original over the same script: 26 torn frames, 24 of them in two looks down. JNext pictures (4,900 frames, every frame of one look down): the same. Landscape won: not reached.
-- Divergence check: @DIV@
-- @PACE@
-@LOOK@
+- Divergence check: compared in three runs from the first pass on (original frames 2162-2662, 2663-3164, 3164-3664, turning left all the time): 1,399 passes, 1,225 divergences, 1,209 timing, 16 unknown. NOT compared: frames 0-2161 (title, landscape number, the first look down): the check keeps every memory read of that one window and needs over 4 GB. Of the 15 unknown ones listed, 13 are passes inside a running view (the hook's return address is on the stack: SP 2 lower) and 2 an interrupt inside the wait at 0x8309 (the held-key flag 0x601F): each with an interrupt taken inside a hook, which the check marks as approximate. No hook side effect was reported.
+- The start keys of the pace runs hold long enough for the original and every build (look down to the end, sights, B: the clock 0x83B1 starts with the first command); the recording's own taps of one frame were lost in the build when they fell into a wait.
+- Pace: simulator 0.99 (1,384 clock ticks against 1,395 while turning, 1.00 standing still); JNext 1.00 (600 updates, penalty -0.48 %; an earlier build of the same day without the colour fill's wait) and 1.00 (140 updates, this build). The clock 0x83B1 ticks once an interrupt but once a step while sliding, so it measures the enemies' time, not the player's: see "The player's pace".
+- Look moment 1: the same dotted slope on both sides, the build a few columns of the same turn away; the sights shown in the build (between two turns), not in the original (in mid-slide, as it hides them); status row the same, nothing left behind
+- Look moment 2: the same bright square and dotted ground in the same turn, the build further into it; sights as moment 1; status row the same, nothing left behind
+- Look moment 3: the same bright square, the build further round, less of the dotted corner left; status row the same, nothing left behind
+- Look moment 4: the same view on both sides (100 % of the cells), the sights shown in the original and hidden in the build (in mid-slide); status row the same, nothing left behind
 - The recording is 4,400,283 frames (about 24 hours of play): the full replay (B3) is long; the record's minutes are an estimate.
 
 ## Lessons
@@ -112,3 +118,4 @@ Stage: B2 (bulk, smoothness route), engine the_sentinel, second build (2026-12-2
 - 2026-12-22 B1 (bulk): sites table, hooks in RAM page 24 at slot 1, engine with verify, units and negatives; plain, speed and Fast turns .nex boot OK.
 - 2026-12-22 B2 (bulk): visible colour report, pace and blitter lines, record.
 - 2026-12-22 B2 again on current main: the paint names, the divergences and the look's differences explained; the .nex files unchanged.
+- 2026-12-23 second build: the original's pace as the default (time given back), pictures whole, options Quick turning and Fast slide; B2 again.
