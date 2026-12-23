@@ -86,6 +86,10 @@ Moving figures: yes (Batman, gunmen, level 2 cars and Batmobile in preview.png).
 - Pace start: 20-26:ENTER; 60-66:1; 250-258:ENTER
 - Pace keys: P
 - Pace pass: 0xCE37
+- Look moment 1: (build 00f5f9dd) the same place as the original; Batman stands before the brick wall, black with dark white lines all round, clearer on the striped door than in the original; the gunman under the ladder yellow and solid, some steps left of the original's (the game moves him by chance); scenery, score and portrait as the original's
+- Look moment 2: (build 00f5f9dd) the same place, Batman alone in the same pose, whole, nothing left where the gunman was
+- Look moment 3: (build 00f5f9dd) as moment 2; the gunman comes in at the left edge, cut there as in the original, yellow with a dark white line round him
+- Look moment 4: (build 00f5f9dd) as moment 3; the gunman turned to the left, solid beside the ladder, his gun in his own colour; Batman unchanged, scenery and panel the original's
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
