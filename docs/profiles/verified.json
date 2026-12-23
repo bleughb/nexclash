@@ -951,6 +951,32 @@
     }
    ]
   },
+  "0226a0dddaa5193ec670dea18ef6d1a1": {
+   "game": "Batman: The Movie (128K)",
+   "doc": "batman_the_movie.md",
+   "nex": {
+    "plain": "553ebfd19d575ba5b79e63dbe0640c14",
+    "sprites": "00f5f9ddd222aa094d4e2409199ae04f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "batman_the_movie",
+     "game": "Batman: The Movie (128K)",
+     "doc": "batman_the_movie.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "553ebfd19d575ba5b79e63dbe0640c14",
+      "sprites": "00f5f9ddd222aa094d4e2409199ae04f"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "1c1af4775bc0114f7b94edb7de2d4070": {
    "game": "Beyond the Ice Palace (128K)",
    "doc": "beyond_the_ice_palace.md",
@@ -6790,6 +6816,38 @@
     }
    ],
    "edition_of": "platoon"
+  },
+  "4591ddcb067f5e7c23693dc1c502ecfb": {
+   "game": "Pogo (48K)",
+   "doc": "pogo.md",
+   "nex": {
+    "plain": "b4e07dae7fae259bf8a6a1675a164492",
+    "sprites": "afff33de23803e5adb72e80172330d20",
+    "nooutline": "a5cdacf26508c67dbd6b89359129c825",
+    "solid": "f3fbc866810a0a938210faf58997b325",
+    "solidmagenta": "31474dde69df55e91d8164116e5fa075"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "pogo",
+     "game": "Pogo (48K)",
+     "doc": "pogo.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b4e07dae7fae259bf8a6a1675a164492",
+      "sprites": "afff33de23803e5adb72e80172330d20",
+      "nooutline": "a5cdacf26508c67dbd6b89359129c825",
+      "solid": "f3fbc866810a0a938210faf58997b325",
+      "solidmagenta": "31474dde69df55e91d8164116e5fa075"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
   },
   "ecf020548a34856a5a627885a73e8cbd": {
    "game": "Preliminary Monty (128K)",
