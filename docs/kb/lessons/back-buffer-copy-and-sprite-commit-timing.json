@@ -28,6 +28,12 @@
    "shown_on": "simulator"
   },
   {
+   "game": "games/pippo.md",
+   "text": "The copy can end while the beam is in the picture: a figure changing its pose there was torn for a frame. Commit after the copy AND after line 191; verify counts sprite writes inside lines 0-191.",
+   "quote": "the sprites were set when the view's copy ended, near line 127 of the picture",
+   "shown_on": "simulator"
+  },
+  {
    "game": "games/city_connection.md",
    "text": "A copier slower than the beam shows its picture whole a frame later; its start swings 64 lines with the interrupt's sound. The hook waits for line 192, changes the sprites, copies at 28 MHz before line 24 and waits out the original's 523.9 lines.",
    "quote": "so the hook first waits for line 192",
