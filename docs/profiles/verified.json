@@ -4436,6 +4436,7 @@
    },
    "proof": "differential",
    "grade": "machine-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "hop_n_chop",
@@ -4449,7 +4450,8 @@
       "sprites_nooutline": "6bf490d0dd1e0cd1c699264b5fa166b8",
       "sprites_joystick": "959b20d27bd8ea0695d8541db205a442"
      },
-     "grade": "machine-played"
+     "grade": "machine-played",
+     "mark": "beta"
     }
    ]
   },

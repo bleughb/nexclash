@@ -11,7 +11,7 @@ Stage: B2 passed 2026-12-24, beta 1. Next: a board test; B3 is optional. Inputs:
 
 ## Suitability and coverage (stage 0)
 Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that ran were never reached (open calls below; a report, not a stop). Seen on screen: the player (white round-headed figure, starts in front of the house door), a white bird, a green creature, a yellow bouncing ball, thrown/chop effects and message bubbles, over coloured scenery.
-- Open call 43383 -> 63709 (0xA977 -> 0xF8DD): none. the survey reads main loop (attribution blurred) from a code signature (read the code), 502915 pixel / 45486 attribute bytes; machine search (1,003,456 frames, 10 starts); nearest code run: 4 bytes away at 43379 (0xA973). Disposition: fallback: 0xA974 LD HL,0xE7E1 saves the room's colours, draws no figure; read at its HL load, runs unchanged
+- Open call 43383 -> 63709 (0xA977 -> 0xF8DD): none. machine search (1,003,456 frames, 10 starts); nearest code run: 4 bytes away at 43379 (0xA973). Disposition: fallback: 0xA974 LD HL,0xE7E1 saves the room's colours, draws no figure; read at its HL load, runs unchanged
 - Open call 48033 -> 63709 (0xBBA1 -> 0xF8DD): none. machine search (1,003,456 frames, 10 starts); nearest code run: 6 bytes away at 48039 (0xBBA7). Disposition: fallback: 0xBB9E LD HL,0xE8DD is a sound, draws nothing; runs unchanged
 - Open call 50167 -> 63709 (0xC3F7 -> 0xF8DD): none. machine search (1,003,456 frames, 10 starts); nearest code run: 6 bytes away at 50161 (0xC3F1). Disposition: fallback: 0xC3F4 LD HL,0xE26C scrolls the bonus room's waterfall (columns 2-7), no figure; runs unchanged
 - Open call 54674 -> 63709 (0xD592 -> 0xF8DD): none. machine search (1,003,456 frames, 10 starts); nearest code run: 9 bytes away at 54683 (0xD59B). Disposition: fallback: 0xD58F LD HL,0xA57E is a bare RET; runs unchanged
@@ -20,7 +20,6 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 
 ## Observations (basis; scope: this recording)
 - observed: 0xF8DD is no plotter: a call-through (LD BC,0xF8E3; PUSH BC; PUSH HL; RET), used as LD HL,routine / CALL 0xF8DD. Read the HL load to see what is drawn.
-- observed: 0xE931: second masked figure plotter, 16x16 (2 char rows, mask IX+16, blit loop to 0xE9A7, store at 0xE99B); HL=0xE931 loaded at 0xCB09.
 - observed: 0xE700 and 0xE931 do not only draw: they take the clean picture from the copy at 0x9500 (0xE749 LD DE,0x5500 added to the screen address), put the figure in through its mask and write the whole box, 32 x 24 or 16 x 8, to the screen. The border of the box rubs out the last position.
 
 ## Patch plan (STANDARD 4-5)
