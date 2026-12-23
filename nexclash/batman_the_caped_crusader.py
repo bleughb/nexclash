@@ -1148,7 +1148,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             return
         R, mem = list(sim.registers), flat64(sim.memory)
         c[names[pc]] += 1
-        if collect and pc != CALLS and c['kept ' + names[pc]] < collect and (pc != SOURCE or R[15] & 0x80 or not c['kept source']):
+        if collect and pc not in (CALLS, ROUND) and (pc not in HIDES or shown(ns)) and c['kept ' + names[pc]] < collect and (pc != SOURCE or R[15] & 0x80 or not c['kept source']):
             c['kept ' + names[pc]] += 1
             states.append((names[pc], R, bytes(mem), ns.copy(), pc))
         if pc in LEAVES and st['last'] and live:            # the panel's figures begin to go: watched frame by frame from its last pass
@@ -1171,8 +1171,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['message pixels left'] += left
             c['message pixels under the box'] += under
         elif pc == ROUND:
+            was = ns.copy() if collect and c['kept fade'] < collect else None
             fl, lost, _d = fade_event(patch, mem, R, ns, alt)
             c['pixels the fade took'] += lost
+            if was and lost:                                # a round that takes something from the sprites
+                c['kept fade'] += 1
+                states.append(('fade', R, bytes(mem), was, pc))
         elif pc in HIDES:
             c['sprites switched off'] += shown(ns)
             fl = hide_event(patch, mem, R, ns, alt, pc)
