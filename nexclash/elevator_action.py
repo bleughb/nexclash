@@ -541,8 +541,8 @@ class Original:
             bc = R[2] << 8 | R[3]
             pal = 0 if bc == word(M, AGENT) else 2 if bc == FIGURES + PIC_N * HUNDRED else 1
             mask, n = word(M, MASK), (bc - FIGURES) // PIC_N
-            if n in MASKS and mask != bc + MASKS[n]:     # getting up, the agent is drawn once with a spy's mask: the build shows him whole
-                mask = bc + MASKS[n]
+            if bc != MADE_INK and mask != bc + MASKS.get(n, MASK_AT):       # lying down or getting up, the agent is drawn once with another
+                mask = bc + MASKS.get(n, MASK_AT)    # picture's mask: the build shows him whole
                 self.free.append((8 * col, 8 * row))
             self.figs.append([self.picture('figure', rd(bc, PIC_N), rd(mask, PIC_N)), pal, 8 * col, 8 * row])
         elif pc in HEADS:
