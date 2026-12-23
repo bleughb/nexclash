@@ -253,13 +253,13 @@ hide_sprites:                   ; every view sprite off
         jp SITE_SCREEN_CLEAR + 3
 
 ; ---- spark hook: the explosion's 5-pixel cross drawer's LD HL,(x); it draws and clears by XOR in the box of 3 x 3 pixels
-; from (local.spark.y, x) + 8: the view cells under it lose their sprites
+; from (local.plot.point, x) + 8: the view cells under it lose their sprites
 v_spark: push af
         push bc
         push de
         ld a,r
         ld b,a                  ; the R reading
-        ld de,(SITE_LOCAL_SPARK_Y)     ; E = y, D = x in the view
+        ld de,(SITE_LOCAL_PLOT_POINT)     ; E = y, D = x in the view
         ld a,e
         or d
         and 0x0E
@@ -283,7 +283,7 @@ v_spark: push af
 .out:   pop de
         pop bc
         pop af
-        ld hl,SITE_LOCAL_SPARK_Y + 1
+        ld hl,SITE_LOCAL_PLOT_POINT + 1
         jp SITE_LOCAL_SPARK + 3
 .edge:  ld a,b
         push af

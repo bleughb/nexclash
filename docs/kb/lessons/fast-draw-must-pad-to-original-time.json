@@ -35,8 +35,7 @@
   },
   {
    "game": "games/laser_squad.md",
-   "text": "The four 28 MHz view redraws wait on the video line to a fixed 1,106 lines (252,168 T): the original's redraws take 251,794-253,609 T with the view's contents, so one pad sits inside a 0.7% spread and the verifier's pace window allows that spread below.",
-   "quote": "one fixed pad of 1,106 lines inside the original's 251,794-253,609 T",
+   "text": "Four view redraws at 28 MHz: the original takes 251,794 to 253,609 T by the view's contents, so one fixed pad of 1,106 video lines sits inside that spread and the pace check allows the spread, not one number.",
    "shown_on": "simulator"
   }
  ],

@@ -19,7 +19,7 @@
   {"name": "local.row.table", "addr": "0x6042", "kind": "data", "bytes": "0040204040406040", "mask": "ffffffffffffffff", "note": "the screen address of each char row (2 bytes a row), read by the tile drawer and the printers"},
   {"name": "local.view.cell", "kind": "value", "value": "0x5CFE", "note": "the char cell being drawn or printed: +0 the char row, +1 the char column; the 11 x 11 view is rows and columns 1-22, a tile on odd row and column"},
   {"name": "local.view.flag", "kind": "value", "value": "0xB715", "note": "a view flag the row-order redraw clears first (its LD (nn),A operand); read by 0xC1C9"},
-  {"name": "local.spark.y", "kind": "value", "value": "0x5DA3", "note": "the pixel plotter's point: +0 y, +1 x, both from the view's top left (screen pixel 8, 8)"},
+  {"name": "local.plot.point", "kind": "value", "value": "0x5DA3", "note": "the pixel plotter's point: +0 y, +1 x, both from the view's top left (screen pixel 8, 8)"},
   {"name": "local.view.origin", "kind": "value", "value": "0x5CFC", "note": "the map cell at the view's top left (the redraws' LD DE operand)"},
   {"name": "local.tile.attr", "kind": "value", "value": "0x5D00", "note": "the attribute the tile drawer puts on the tile's four cells"},
   {"name": "local.tile.table", "kind": "value", "value": "0xB716", "note": "the pointer to the element table in use (2 bytes an element: attribute, tile index); the game switches it (0x8770)"},

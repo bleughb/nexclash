@@ -13,7 +13,6 @@
   {
    "game": "games/laser_squad.md",
    "text": "The clear hook at 0x602C (XOR A / LD HL,0x5AFF) covered 0x602D, the fill-with-A entry that 0xB182 and 0x8497 call; the recording reached neither. B1's hook-span check caught it from the static call graph; the hook moved to 0x602D and 0x602C's XOR A falls into it.",
-   "quote": "0x602D (from 0xB182, 0x8497) is inside the hook at 0x602C",
    "shown_on": "simulator"
   }
  ],
