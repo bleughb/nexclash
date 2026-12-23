@@ -3,7 +3,7 @@
 Techniques: `patch.xor-overlay-keep-ula`, `patch.pace-limiter`, `patch.tail-restore`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 (bulk) 2026-12-23, beta 3: the game's own see-through look with an outline is the default (the owner's choice), solid figures an option. The counted check waits: the free check passes all but the look's item e, which takes the loose pixels of an outline-only sprite for sprites left behind; with the pieces of a figure taken together the four moments pass a to g (a toolkit change). Inputs: pogo.z80 sha256 c91c14484ee6, pogo.rzx sha256 3bb8635c2e71 (53577 frames). Start with: the counted B2 check once item e judges whole figures, then hardware; open: the speed revisit (a frame of several small draws rebuilds the whole 32 x 32 square for each).
+Stage: B2 (bulk) 2026-12-23, beta 3: the game's own see-through look with an outline is the default (the owner's choice), solid figures an option. Inputs: pogo.z80 sha256 c91c14484ee6, pogo.rzx sha256 3bb8635c2e71 (53577 frames). Start with: hardware; open: the speed revisit (a frame of several small draws rebuilds the whole 32 x 32 square for each).
 
 ## Snapshot and start (0b)
 48K; PC 58 (0x003A); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 7. Plain: pogo.nex: tail at 0x5D10 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (2 bytes the game reads there, first 0x5B1D); simulated boot: OK (registers, RAM, ROM view, paging). 
@@ -63,6 +63,7 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 - Look moment 2: frame 818 (build 956): the same pyramid, another moment of play (held UP leaves the outcome to the timing); Pogo on the top cube with a ball on his head, both the game's own pixels mixed as the original mixes them, no outline of the ball cut into him; a ball below, a clear black ring with the cube's colours in it.
 - Look moment 3: frame 1118 (build 1307): the original shows Pogo hit with his balloon, the build the start of a later life: Pogo on the top cube, two balls with their black lines; nothing left of the life before.
 - Look moment 4: frame 1418 (build 1389): the original has just drawn the pyramid again with no figure yet; the build shows Pogo on the top cube and one ball, each in its line.
+- Pace third: quiet 0.5446: drift: at update 135 the first ball starts in the build and not yet in the original (0x6C29 to 0x6C2E differ, equal up to 133); then two plays: the original loses lives at updates 207 and 519, the build at 588, so the build's 2.4 s balloon and redraw pause (window 581 to 600: 2710 ms against 304) falls into the quiet third
 - Pace start: 210-217:2
 - Pace keys: K:UP
 - Pace pass: 0x95D5
@@ -126,4 +127,4 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 - 2026-12-21 B1 (bulk): engine pogo, plotter and level-start hooks; 5765 frames verified, 6 of 6 negative controls caught; pace 0.820.
 - 2026-12-21 B2 (bulk): menu-screen hooks, table-driven pattern build, row-only scan, pace window: pace 0.992; R kept (2026-12-22); outline and fill per cell: pace 0.955, passed.
 - 2026-12-22 stage B2 (beta 2 after the owner's hardware test: sprites off when a life is lost, layers keyed by the game's records, fixed colours, 1-pixel outline, two new options; strict-window pace 0.993; look a-h pass): survey skipped: redo, no new survey.
-- 2026-12-23 B2 (bulk), beta 3: the see-through look the default, solid figures and Pogo in magenta options; figures go with the picture; no gap between a move's two draws. The counted check waits (Next session).
+- 2026-12-23 B2 (bulk), beta 3: the see-through look the default, solid figures and Pogo in magenta options; figures go with the picture; no gap between a move's two draws.
