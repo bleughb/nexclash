@@ -61,15 +61,15 @@
   },
   "sprites": {
    "file": "avenger_sprites.nex",
-   "md5": "cadd6f97b1faf421c30ab95f9529a636"
+   "md5": "04666caa8f3e8aa0c7532725c5409625"
   },
   "nooutline": {
    "file": "avenger_nooutline.nex",
-   "md5": "875e2f298c21b821e6f9194c121aee08"
+   "md5": "b42b01c92bee0574433bd3cfaf77a676"
   },
   "red": {
    "file": "avenger_red.nex",
-   "md5": "98c94d9dc38aea8adda6876ad614ee11"
+   "md5": "7b92b5b109e89ff4d21f27c869f79bd2"
   }
  },
  "repro": [],
@@ -140,11 +140,11 @@
   "next_experiment": "hardware: the figures show, are cut by texts and by the closing picture, exit 0"
  },
  "built_from": {
-  "sources": "d3729bcc58a37e23",
+  "sources": "331c4e11747dd62d",
   "outputs": {
-   "sprites": "cadd6f97b1faf421c30ab95f9529a636",
-   "nooutline": "875e2f298c21b821e6f9194c121aee08",
-   "red": "98c94d9dc38aea8adda6876ad614ee11"
+   "sprites": "04666caa8f3e8aa0c7532725c5409625",
+   "nooutline": "b42b01c92bee0574433bd3cfaf77a676",
+   "red": "7b92b5b109e89ff4d21f27c869f79bd2"
   }
  },
  "results": [
@@ -154,7 +154,7 @@
    "scope": "the recording",
    "evidence": "games/avenger.md#results",
    "status": "pass",
-   "build": "cadd6f97"
+   "build": "04666caa"
   }
  ],
  "mark": {
