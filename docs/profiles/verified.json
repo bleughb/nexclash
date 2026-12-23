@@ -1985,6 +1985,34 @@
     }
    ]
   },
+  "0d1740a833bfc87c7b992c9ca4142f5c": {
+   "game": "City Connection (48K)",
+   "doc": "city_connection.md",
+   "nex": {
+    "plain": "bed32316e3c17624abdf068c5eb8d19b",
+    "sprites": "44f0ada6481331455ee90c24bdeaec0e",
+    "nooutline": "c4b56390e7cb5c5bf4dcc4a9d9d6e604"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "city_connection",
+     "game": "City Connection (48K)",
+     "doc": "city_connection.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "bed32316e3c17624abdf068c5eb8d19b",
+      "sprites": "44f0ada6481331455ee90c24bdeaec0e",
+      "nooutline": "c4b56390e7cb5c5bf4dcc4a9d9d6e604"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "0268fb4d76200708849269c9747b65ff": {
    "game": "Cobra",
    "doc": "cobra.md",
