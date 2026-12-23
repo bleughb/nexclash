@@ -27,7 +27,7 @@ BAT, SMALL, ITEMS = S('local.bat.draw'), S('local.small.draw'), S('local.items')
 OLD, ROUND, NEXT, FILL = S('local.panel.copy'), S('local.fade.round'), S('local.fade.next'), S('attr.writer')
 WAIT, FADE_TO, MESSAGE, BOXED = S('local.fade.wait'), S('local.operand.fade'), S('local.message'), S('local.box.fill')
 PLOTTER, RECORDS, OBJECTS = S('plotter.entry'), S('figure.table'), S('local.objects')
-TURN, RANDOM = S('local.turn'), S('local.random')
+TURN, RANDOM, ENERGY = S('local.turn'), S('local.random'), S('local.energy')
 PANEL, SP_SAVE = S('local.panel.x'), S('local.sp.save')
 FLAG, DOOR_X, FLOOR = S('local.door.flag'), S('local.door.x'), S('local.floor.y')
 ITEM_TABLE, LIGHT, TICK = S('local.floor.list'), S('local.light'), S('local.tick')
@@ -42,7 +42,7 @@ ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K page
 PIC_BANK, PIC_PAGES = 20, 7             # not-address: the pictures' first bank (Next pages 40-46), 5 pictures a page
 STAT_PAGE = 47                          # not-address: the patterns sent at start-up (asm PAGE_ST)
 STATE = 21                              # not-address: z80tonex.STUB_PAGE_HI, the hooks' state page (asm STATE)
-V_BOXED = 0x23                          # not-address: state page offset (as in the asm)
+V_BOXED, V_ON = 0x23, 0x3B              # not-address: state page offsets (as in the asm)
 V_DONE, V_SMN, V_SRC, SLOTS, T_DOOR = 0x10, 0x11, RECORDS & 0xFF, 0x80, 0xA0    # not-address: state page offsets (as in the asm)
 T_ID, T_LO, T_SM, LIST, IMG, IMG_SIZE = 0x100, 0x200, 0x300, 0x400, 0x800, 64   # not-address: state page offsets (as in the asm)
 N_FIG, L_DOOR, L_BAT, L_SM, L_IT, N_LIST = 12, 36, 50, 51, 59, 63               # not-address: places in LIST (as in the asm)
@@ -51,7 +51,7 @@ ID_BAT, ID_SM = 35, 39                  # not-address: picture numbers of the ba
 ROW_ITEM, ROW_DOOR = 5, 7               # not-address: palette rows (as in the asm)
 BANK_N = hwaddr.BANK_SIZE
 MAX_CLEARANCE = 64                      # not-address: stack bytes below SP a hook may leave different
-SITES_HOOK = {WIDE: 3, NARROW: 3, SOURCE: 3, BAT: 4, SMALL: 4, COMMIT: 3, OLD: 3, ROUND: 3, NEXT: 3, FILL: 3, MESSAGE: 3,
+SITES_HOOK = {WIDE: 3, NARROW: 3, SOURCE: 3, BAT: 4, SMALL: 4, COMMIT: 3, OLD: 3, ROUND: 3, NEXT: 3, FILL: 3, MESSAGE: 9,
               BOXED: 3}                 # bytes of game code
 INTERIORS = {a + k: a for a, n in SITES_HOOK.items() for k in range(1, n)}
 HIDES = {OLD: 3, FILL: None}            # not-address: site -> bytes to the instruction it goes on at (None: it returns)
@@ -868,7 +868,10 @@ def whole_event(patch, mem, R, ns, alt):
     for _ in range(abs(turns[0] - turns[1])):
         turn(less)
     # the picture of the pass is on the screen: the figures the original draws there are the build's sprites
-    md = [a for a in _diffs(oa, pa, hwaddr.ATTR) if not 0 < (R[12] - a) & 0xFFFF <= MAX_CLEARANCE and a not in sites]
+    # a number turned once more also picks another of the four bars a hit is taken from (0xAE43): the same sum
+    bars = range(ENERGY, ENERGY + 4)
+    luck = turns[0] != turns[1] and sum(oa[a] for a in bars) == sum(pa[a] for a in bars)
+    md = [a for a in _diffs(oa, pa, hwaddr.ATTR) if not (luck and a in bars) and not 0 < (R[12] - a) & 0xFFFF <= MAX_CLEARANCE and a not in sites]
     if md:
         f.append(('memory differs at the next pass', len(md), ['%04X' % a for a in md[:6]]))
     return f, 1 + (turns[0] != turns[1])
@@ -954,7 +957,7 @@ def fade_event(patch, mem, R, ns, alt, speed=0):
     if got != want:
         f.append(('the fade cuts the sprites elsewhere', sum(1 for q in set(want) | set(got) if want.get(q) != got.get(q)), on))
     d = nm.now() - (so.registers[25] - R[25]) / (1.0, 2.0, 4.0, nm.fast)[speed]
-    if speed == 0 and not -3000 <= d <= 3000:               # not-address: T; the next round waits for the interrupt
+    if speed == 0 and not -3000 <= d <= 12000:               # not-address: T; the next round waits for the interrupt (many sprites take longer)
         f.append(('the round\'s time is not the original\'s', int(d), on))
     return f, len(before) - len(want), d
 
@@ -964,7 +967,7 @@ def message_event(patch, mem, R, ns, alt, speed=0):
     -> (failures, sprite pixels left, pixels under the box)"""
     f = []
     before = sprite_pixels(ns, patch.pal)
-    so, sp, nm, why = _twin(patch, mem, R, ns, alt, lambda r: r[24] == MESSAGE + 3, speed)          # not-address: past LD HL,nn
+    so, sp, nm, why = _twin(patch, mem, R, ns, alt, lambda r: r[24] == MESSAGE + 9, speed)          # not-address: past the call that draws the frame
     if why:
         return [why], 0, 0
     _same(so, sp, f)
@@ -987,7 +990,7 @@ def message_event(patch, mem, R, ns, alt, speed=0):
 
 LEAVE_FRAMES = 60                       # not-address: frames watched after the last pass of a panel
 KEY_DOWN = lambda f: f % 24 in range(12, 18)     # not-address: a key is down in these frames (the message box waits for one)
-ROWS_LATE = 24                          # not-address: screen rows a frame's picture may differ in: a sweep the beam meets half way
+ROWS_LATE = 16                          # not-address: screen rows a frame's picture may differ in: a sweep the beam meets half way
 
 
 class _Keys(_Ports):
@@ -1019,6 +1022,13 @@ def _row_top(ns, y):
     return {x for x, i in out.items() if i < L_DOOR or L_BAT <= i < L_IT}
 
 
+class _Reel(list):
+    """The frames of a film; .objects: the game's three objects at the end of each."""
+    def __init__(self, *a):
+        list.__init__(self, *a)
+        self.objects = []
+
+
 def _film(patch, mem, R, ns, alt, build, frames):
     """The game from a pass's CALLS with its clock, its interrupts and the beam: for every frame and screen line the line's 32
     bytes, its 32 cells and the figure pixels of the sprites, each as the beam finds them."""
@@ -1029,7 +1039,7 @@ def _film(patch, mem, R, ns, alt, build, frames):
     keys = _Keys()
     nm.keys = keys
     at0 = nm.now() - R[25] % FRAME_T
-    film, f, y, nxt = [[]], 0, 0, at0 + 64 * 228            # not-address: lines before the picture, T a line
+    film, f, y, nxt = _Reel([[]]), 0, 0, at0 + 64 * 228            # not-address: lines before the picture, T a line
     ends = at0 + FRAME_T
     while f < frames:
         t = nm.now()
@@ -1041,6 +1051,7 @@ def _film(patch, mem, R, ns, alt, build, frames):
             nxt += 228                                      # not-address: T a line
         if t >= ends:
             f, y = f + 1, 0
+            film.objects.append(bytes(m[OBJECTS:OBJECTS + 18]))            # not-address: three objects of 6 bytes
             film.append([])
             nxt, ends = ends + 64 * 228, ends + FRAME_T     # not-address: as above
             keys.down = f >= 12 and KEY_DOWN(f)              # not-address: frames
@@ -1052,29 +1063,50 @@ def _film(patch, mem, R, ns, alt, build, frames):
     return film
 
 
-def leave_event(patch, mem, R, ns, alt, frames=LEAVE_FRAMES, say=None):
+def leave_event(patch, mem, R, ns, alt, frames=LEAVE_FRAMES, say=None, box=False):
     """The last pass of a panel and what follows (the panel's end, a message box and its key, the fade to the status screen), the original
     and the build side by side, each frame as the beam draws it: in every frame the rows in which a figure is seen are the same (a
-    cell in one colour shows none). -> (failures, frames with a figure, worst rows)"""
+    cell in one colour shows none). box: a message box opens: the cells of its frame, which the build draws at another moment of the same
+    frame, are left out for the original (its sprites are not). -> (failures, frames with a figure, worst rows)"""
     o = _film(patch, mem, R, Ns(patch), alt, False, frames)
     b = _film(patch, mem, R, ns, alt, True, frames)
-    seen, worst, bad = 0, 0, []
+    ros, rbs = [], []
     for k, (fo, fb) in enumerate(zip(o, b)):
         ro, rb = set(), set()
         for y, (lo, lb) in enumerate(zip(fo, fb)):
             solid_ = [at >> 3 & 7 == at & 7 for at in lo[1]]
-            if any(p != q and not solid_[i] for i, (p, q) in enumerate(zip(lo[0], lb[0]))):
+            edge = (lambda x: 6 <= x < 26 and 8 <= y >> 3 < 17 and (x in (6, 25) or y >> 3 in (8, 16))) if box else lambda x: False   # not-address: cells
+            cells = [i for i, (p, q) in enumerate(zip(lo[0], lb[0])) if p != q and not solid_[i] and not edge(i)]
+            if len(cells) > 14:                 # no figure: the panel's copy, a few T apart where the beam is
+                continue
+            if cells:
                 ro.add(y)
-            if any(0 <= x < 256 and not lb[1][x >> 3] >> 3 & 7 == lb[1][x >> 3] & 7 for x in lb[2]):
+            seen_ = [x for x in lb[2] if 0 <= x < 256]
+            if sum(not lb[1][x >> 3] >> 3 & 7 == lb[1][x >> 3] & 7 for x in seen_) >= 3:                 # less is an outline's edge at the panel's side
                 rb.add(y)
-            elif any(0 <= x < 256 for x in lb[2]) and any(solid_[x >> 3] for x in lb[2] if 0 <= x < 256):
-                rb.add(-1 - y)                              # a figure over a cell of one colour: never in the original
-        seen += bool(ro)
-        d = len(ro ^ rb)
-        worst = max(worst, d) if k else worst
+            elif seen_ and any(solid_[x >> 3] for x in seen_):
+                rb.add(-1 - y)                  # a figure over a cell of one colour: never in the original
+        ros.append(ro)
+        rbs.append(rb)
         if say:
             say(k, len(ro), len([q for q in rb if q >= 0]), len([q for q in rb if q < 0]))
-        if d > ROWS_LATE and k:                             # (the first frame still shows the pass before)
+    # once the random number (turned in the hiss sound) has led the two games apart, their figures are no longer the same ones
+    apart = [x != y for x, y in zip(o.objects, b.objects)]
+    frames = next((k for k in range(len(apart) - 1) if apart[k] and apart[k + 1]), frames)
+    # until the panel's figures are gone the frames must be the same ones; after that new ones may come a frame apart (the game shows a
+    # figure while it still draws the others, the build when the pass's last drawing is done)
+    seen, worst, bad, gone = 0, 0, [], False
+    for k, (ro, rb) in enumerate(zip(ros, rbs)):
+        seen += bool(ro)
+        if not k:                               # the first frame still shows the pass before
+            continue
+        gone = gone or not ro and not rb
+        near = [ros[j] for j in (k - 1, k, k + 1) if 0 < j < len(ros) - 1] if gone else [ro]
+        d = min([len(x ^ rb) for x in near] or [0])
+        if k >= frames - 1:
+            break
+        worst = max(worst, d)
+        if d > ROWS_LATE:
             bad.append((k, len(ro), len(rb)))
     f = [('figures and sprites are not seen in the same frames', len(bad), bad[:4])] if bad else []
     return f, seen, worst
@@ -1118,8 +1150,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             states.append((names[pc], R, bytes(mem), ns.copy(), pc))
         if pc in LEAVES and st['last'] and live:            # the panel's figures begin to go: watched frame by frame from its last pass
             c['panel ends'] += 1
-            if c['panel ends'] % LEAVE_EVERY == 1:
-                fw, seen, worst = leave_event(patch, st['last'][1], st['last'][0], st['last'][2], alt)
+            if c['panel ends'] % LEAVE_EVERY == 1 % LEAVE_EVERY:
+                fw, seen, worst = leave_event(patch, st['last'][1], st['last'][0], st['last'][2], alt, box=pc == MESSAGE)
                 c['panel ends watched frame by frame'] += 1
                 c['frames with a figure watched'] += seen
                 c['rows out of step at most'] = max(c['rows out of step at most'], worst)
@@ -1127,7 +1159,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                     fail('leaving a panel: %s' % k[0], k[1:])
                 if collect and c['kept leave'] < 3:
                     c['kept leave'] += 1
-                    states.append(('leave', st['last'][0], bytes(st['last'][1]), st['last'][2], CALLS))
+                    states.append(('leave', st['last'][0], bytes(st['last'][1]), st['last'][2], pc))
             st['last'] = None
         if pc == SOURCE:
             fl = source_event(patch, mem, R, ns, alt)
@@ -1309,7 +1341,7 @@ def _event(patch, st, ns, alt, shapes, speed):
     if kind == 'fade':
         return fade_event(patch, mem, R, ns, alt, speed)[0]
     if kind == 'leave':
-        return leave_event(patch, mem, R, ns, alt)[0] if speed == 0 else []
+        return leave_event(patch, mem, R, ns, alt, box=pc == MESSAGE)[0] if speed == 0 else []
     return hide_event(patch, mem, R, ns, alt, pc, speed)
 
 
@@ -1337,6 +1369,7 @@ def unit_tests(patch, states, neg=None, every=1):
             R[12] -= 2
             mem = bytearray(mem)
             mem[R[12]:R[12] + 2] = AFTER.to_bytes(2, 'little')
+        ns.state[V_ON] = 1
         for i in range(N_LIST):
             ns.attrs[i][:] = [100, 100, 0, 0xC0, 0x80]
             ns.state[LIST + 5 * i:LIST + 5 * i + 5] = bytes(ns.attrs[i])

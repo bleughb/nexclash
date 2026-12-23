@@ -102,6 +102,7 @@ U_SMALL   EQU 46                                ; not-address: what is left of a
 
 U_ROUND   EQU 1096                              ; not-address: a fade round's cells, less their time at 28 MHz
 U_SCAN    EQU 27                                ; not-address: a sprite looked at
+U_BOX     EQU 1075                              ; not-address: half the box frame's drawing, less the hooks' own time
 U_TILE    EQU 40                                ; not-address: a sprite cut
 
 ; the message box in cells
@@ -814,7 +815,8 @@ e_fill: nextreg 0x50,STATE
         nextreg 0x50,0xFF
         ld hl,HW_ATTR
         jp SITE_ATTR_WRITER + 3
-.on:    exx
+.on:    call fast                               ; the filling itself at the game's speed, but for the last rows: they pay for the rest
+        exx
         ld a,(hl)
         inc hl
         exx
@@ -824,7 +826,12 @@ e_fill: nextreg 0x50,STATE
         ld bc,95                                ; not-address: three rows less the first cell
         xor a
 .r:     push af
-        ldir
+        cp 168                                  ; not-address: line of the last three rows
+        jr z,.last
+        ld a,(V_SPEED)
+        nextreg 0x07,a
+.last:  ldir
+        nextreg 0x07,3
         pop af
         add a,24                                ; not-address: lines
         push af
@@ -834,6 +841,8 @@ e_fill: nextreg 0x50,STATE
         cp 192                                  ; not-address: the screen's lines
         jr nz,.r
         ld bc,0
+        ld a,(V_SPEED)
+        nextreg 0x07,a
         call sprites_off
         exx
         dec hl
@@ -870,22 +879,9 @@ e_next: nextreg 0x50,STATE
         ld (SLOTS),a                            ; the patterns on show are cut: every figure's are sent again
         ld (SLOTS + 8),a
         ld (SLOTS + 16),a
-        ld a,(V_TILES)
-        ld e,a
-        ld d,U_TILE
-        mul d,e
         ld hl,U_ROUND
-        or a
-        sbc hl,de
+        call less
         jr c,.done
-        ld a,(V_SCAN)
-        ld e,a
-        ld d,U_SCAN
-        mul d,e
-        or a
-        sbc hl,de
-        jr c,.done
-        jr z,.done
         ld a,(V_SPEED)
         nextreg 0x07,a
 .w:     dec hl
@@ -917,23 +913,65 @@ fast:   ld bc,HW_PORT_NEXT_REG_SELECT           ; 28 MHz, the caller's speed in 
 ; ---- 0xAEF1: the message box is about to be drawn: the sprites under it are cut into patterns no sprite shows ------------------
 e_msg:  push af
         push bc
-        push de
-        push hl
         push ix
         nextreg 0x50,STATE
-        HLIB_SPEED_IN_SP
-        ld a,1
+        ld a,(V_ON)
+        or a
+        jr z,.game
+        call fast
+        xor a
+        ld (V_SCAN),a
+        ld (V_TILES),a
+        inc a
         ld (V_BOXED),a
         call cutall
-        HLIB_SPEED_OUT_SP
-        nextreg 0x50,0xFF
-        pop ix
-        pop hl
-        pop de
+        ld a,(V_SPEED)
+        nextreg 0x07,a
+        ld hl,U_BOX                             ; the frame is drawn at twice the game's speed: that pays for the cutting,
+        call less                               ; and what is left of it is waited for here
+        jr c,.drawn
+.w:     dec hl
+        ld a,h
+        or l
+        jr nz,.w
+.drawn: ld a,(V_SPEED)
+        cp 3
+        jr z,.game
+        inc a
+        nextreg 0x07,a
+.game:  pop ix
         pop bc
         pop af
-        ld hl,0x0806                            ; not-address: the box's first cell, as the displaced instruction
-        jp SITE_LOCAL_MESSAGE + 3
+        ld hl,0x0806                            ; not-address: the box's first and last cell, as the displaced instructions
+        ld de,0x1019                            ; not-address: as above
+        call SITE_LOCAL_BOX_FRAME
+        push af
+        ld a,(V_ON)
+        or a
+        jr z,.same
+        ld a,(V_SPEED)
+        nextreg 0x07,a
+.same:  pop af
+        nextreg 0x50,0xFF
+        jp SITE_LOCAL_MESSAGE + 9
+
+less:   ld a,(V_TILES)                          ; HL less the units of the sprites cut and looked at; carry or HL = 0: none left
+        ld e,a
+        ld d,U_TILE
+        mul d,e
+        or a
+        sbc hl,de
+        ret c
+        ld a,(V_SCAN)
+        ld e,a
+        ld d,U_SCAN
+        mul d,e
+        or a
+        sbc hl,de
+        ret c
+        ret nz
+        scf
+        ret
 
 ; ---- 0xAF02: the box is filled: now the cut sprites show ----------------------------------------------------------------------
 e_box:  call SITE_LOCAL_BOX_FILLER

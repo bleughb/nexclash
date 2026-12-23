@@ -196,7 +196,7 @@
    "addr": "0xAEF1",
    "bytes": "210608111910cdb9a9",
    "mask": "ffffffffffffffffff",
-   "note": "LD HL,0x0806 / LD DE,0x1019 / CALL 0xA9B9: the frame of the message box \"you now have the ...\" (cells 6-25, rows 8-16). Patched: JP e_msg (3 bytes)"
+   "note": "LD HL,0x0806 / LD DE,0x1019 / CALL 0xA9B9: the frame of the message box \"you now have the ...\" (cells 6-25, rows 8-16). Patched: JP e_msg (3 bytes of 9)"
   },
   {
    "name": "local.box.fill",
@@ -204,6 +204,12 @@
    "bytes": "cd9f79cd0e9b",
    "mask": "ffffffffffff",
    "note": "CALL 0x799F / CALL 0x9B0E: the box is filled: what was under it goes. Patched: JP e_box (3 bytes)"
+  },
+  {
+   "name": "local.box.frame",
+   "kind": "value",
+   "value": "0xA9B9",
+   "note": "draws the frame of a box: HL = first cell, DE = last cell"
   },
   {
    "name": "local.box.filler",
@@ -350,6 +356,12 @@
    "bytes": "21038e4e2c7ecb39cb39",
    "mask": "ffffffffffffffffffff",
    "note": "LD HL,0x8E03 ...: turns the 3-byte random number once; also called in every round of the hiss loop 0x9D95, which runs until the interrupt. Not patched"
+  },
+  {
+   "name": "local.energy",
+   "kind": "value",
+   "value": "0x9204",
+   "note": "the four energy bars; a hit takes from one picked by the random number (0xAE43)"
   },
   {
    "name": "local.random",
