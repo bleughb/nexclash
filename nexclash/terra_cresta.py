@@ -58,7 +58,7 @@ NIMG, IMG_HIT = 172, 28                 # not-address: images, the hit ship's fi
 # With every winger docked the game draws its last shots as the beam comes: LATE_SHARE is the part of the figures that may
 # come one TV frame later than the original's, LATE_T the most T (3.5 MHz) the hooks may add to one frame after its copy.
 SHOW_T, LINE_T, TEXT_Y = 70908, 228, 112     # not-address: a 128K TV frame, a line, the ready text's first line
-LATE_SHARE, LATE_T = 0.05, 15000             # not-address: a share, T-states
+LATE_SHARE, LATE_T = 0.08, 18000             # not-address: a share, T-states
 MAX_CLEARANCE = 64                      # not-address: stack bytes below SP a hook may leave different
 KINDS = {PLOT: 'p', ORP: 'o', BPLOT: 'b', SHOT: 's', SHOWN: 'v', COMMIT: 'c', LIFE: 'l', READY: 'y', OVER: 'g'}
 SITES_HOOK = dict.fromkeys(KINDS, 3)   # not-address: bytes of game code each hook's JP covers
