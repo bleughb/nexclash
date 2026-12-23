@@ -2243,6 +2243,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "variants": [
     {
      "record": "contact_sam_cruise",
@@ -2255,7 +2256,8 @@
       "sprites": "519b076b3a55c30aaaa2c94ced15edc6",
       "nooutline": "25a65cdb427901622e663e8ae94bf937"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
