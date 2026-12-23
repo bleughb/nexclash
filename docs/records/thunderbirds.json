@@ -71,7 +71,7 @@
   "build": "thunderbirds_sprites.nex (the original plot runs unchanged; the figures' ink noted at the plotter's three stores and shown as 4-bit hardware sprites, white characters and yellow objects; the figure pass in a 28 MHz pace window)",
   "software": "replay IDENTICAL on 1 recording; unit cases; negatives detected (see games/thunderbirds.md)",
   "hardware": "none",
-  "next": "hardware test of the 28 MHz window pace and the colours; owner colour choice; later missions"
+  "next": "pace of the equipment menu (0.78 of the original on JNext); hardware test of the 28 MHz window pace and the colours; owner colour choice; later missions"
  },
  "checks": [
   "asm2profile:thunderbirds"
@@ -282,6 +282,12 @@
     "evidence": {
      "reason": "no whole-recording replay on record"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": null,
+    "note": "sprite build: the page under the hooks is put back when the game's interrupt has written port 0x7FFD; 1.0 fell into BASIC in play on a Next"
    }
   ]
  }
