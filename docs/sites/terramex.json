@@ -75,6 +75,34 @@
    "note": "leaving play (game over or quit; then 0x5000 -> 0xE000 copies): CALL 0xBD50 / LD HL,0x5000. Patched: JP to e_hidel (every figure sprite off), which pushes 0x9070 and jumps to 0xBD50 as the CALL does"
   },
   {
+   "name": "local.room.built",
+   "addr": "0x9911",
+   "bytes": "c33fb9",
+   "mask": "ffffff",
+   "note": "after the room build (0x990E CALL 0x99A4) has drawn the room's 512 tiles into buffer and screen and their colours into the attribute cells: JP 0xB93F (the room's items). Patched only by the option Clean scenery: JP to e_room"
+  },
+  {
+   "name": "local.tile.buffer",
+   "addr": "0x9A4D",
+   "bytes": "e5d1771810",
+   "mask": "ffffffffff",
+   "note": "a tile changes in play, back buffer only (calls 0x92B0, 0x92B7, 0xB7D4): PUSH HL / POP DE / LD (HL),A (the map) / JR 0x9A62. Patched only by Clean scenery: JP to e_tile1"
+  },
+  {
+   "name": "local.tile.both",
+   "addr": "0x9A52",
+   "bytes": "e5d177c5010060",
+   "mask": "ffffffffffffff",
+   "note": "a tile changes in play, screen and back buffer (calls 0x91F3, 0xBB19, 0xBCD4, 0xBCDB): PUSH HL / POP DE / LD (HL),A / PUSH BC / LD BC,0x6000. Patched only by Clean scenery: JP to e_tile2"
+  },
+  {
+   "name": "local.invert",
+   "addr": "0x916A",
+   "bytes": "2100580600",
+   "mask": "ffffffffff",
+   "note": "the play area's 512 colour cells XOR 0x3F (calls 0xB1E8, 0xB1EE: on, then back): LD HL,0x5800 / LD B,0. Patched only by Clean scenery: JP to e_inv"
+  },
+  {
    "name": "mask.table",
    "addr": "0xFF00",
    "bank": 0,
@@ -147,6 +175,30 @@
    "kind": "value",
    "value": "0xBD50",
    "note": "the routine play.leave CALLs; e_hidel pushes play.leave + 3 and jumps here"
+  },
+  {
+   "name": "local.room.number",
+   "kind": "value",
+   "value": "0x5C01",
+   "note": "the room on show (0-71)"
+  },
+  {
+   "name": "local.room.items",
+   "kind": "value",
+   "value": "0xB93F",
+   "note": "the room's items, set up after the room build; e_room jumps here as the displaced JP does"
+  },
+  {
+   "name": "local.room.map",
+   "kind": "value",
+   "value": "0xF800",
+   "note": "the room's tile map: 32 x 16 tile numbers, row by row"
+  },
+  {
+   "name": "local.invert.cells",
+   "kind": "value",
+   "value": "0x5800",
+   "note": "the operand of the invert loop's LD HL"
   }
  ]
 }

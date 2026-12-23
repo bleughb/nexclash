@@ -17,7 +17,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
+from . import cleanscenery, enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
 
 ENGINE = 'terramex'
 T = sitetable.load(ENGINE)
@@ -53,6 +53,20 @@ MAX_CLEARANCE = 64                      # not-address: stack bytes below SP a ho
 SITES_HOOK = {COMMIT: 3, ROOM: 3, LEAVE: 3}     # not-address: bytes of game code each hook's JP covers
 INTERIORS = {a + k: a for a, n in SITES_HOOK.items() for k in range(1, n)}
 PCS = {DRAW} | set(SITES_HOOK) | set(INTERIORS)
+
+# The option "Clean scenery" (nexclash/cleanscenery.py, asm/lib/clean_scenery.asm): a build of its own, assembled from the
+# same source (asm/terramex_clean_hooks.asm). The default build has none of it.
+BUILT, TILE1, TILE2, INVERT = S('local.room.built'), S('local.tile.buffer'), S('local.tile.both'), S('local.invert')
+CLEAN_SITES = {BUILT: 3, TILE1: 3, TILE2: 3, INVERT: 3}     # not-address: bytes of game code each hook's JP covers
+ROOM_NO, ROOM_MAP = S('local.room.number'), S('local.room.map')
+CLEAN_BANK, CLEAN_PAGE = 17, 34         # not-address: the option's own bank, its page (asm CS_PAGE)
+L2_PAGE, L2_PAGES, SLOT3, SLOT3_PG = 36, 4, 0x6000, 11      # not-address: Layer 2's run-time pages, the slot they are written through (asm)
+CLEAN_SHEET = 'docs/profiles/terramex_clean_scenery.json'
+NROOMS, NTILES, MAP_CELLS = 72, 256, 512                    # not-address: rooms, tiles, cells of a room's map
+ROOM_BLOCKS, BLOCKS = 0xD600, 0xC600    # not-address: bank 0: a room's 8 x 4 blocks (0x991C), a block's 4 x 4 tiles (0x9936)
+TILE_ATTR, TILE_GFX = 0xDF00, 0xF000    # not-address: bank 0: a tile's attribute (0x99B6), its 8 bytes (0x5B72 -> here)
+ALT_GFX, ALT_ATTR, ALT_FLAG = 0xFA00, 0xC580, 0x918C        # not-address: the second set for tiles 128-255 and its flag (0x918D)
+ALT_ROOMS = S('local.room.table')       # the 15 rooms that use it
 CLIP_Y = 128                            # not-address: the sprite clip window: the buffer's 128 lines (asm setup)
 
 # Default 4 (games/terramex.md; owner hardware test 2026-12-22): one fixed colour a figure type, never read from the screen
@@ -209,7 +223,7 @@ def recolour(nex, cmap):
     from . import recolour as rc
     from .z80tonex import STUB_BANK
     banks = rc.banks(nex)
-    p = Patch(cmap={})
+    p = Patch(cmap={}, clean=CLEAN_BANK in banks)
     peek = xpeek(banks)
     for a, new in ((a, new) for a, old, new in p.hook_sites(bytes(BANK_N * 3))):
         if bytes(peek(a + k) for k in range(len(new))) != new:
@@ -245,6 +259,59 @@ def sheets(peek, stem, colours=None):
                  'entries': {'%04X' % (base + k): [peek(base + k), 0] for k in range(FIG_BYTES)}}]})
     return coloursheet.write(comps, stem + '_PAINTING_SPRITES.png', stem + '_PAINTING_SPRITES_layout.json', rgb,
                              colours=colours, unique=True, paint_clear=True, identity=colour_identity(peek))
+
+
+# ---- the option Clean scenery: this game's tiles and rooms for the shared rule ----------------------------------------------
+
+def clean_path():
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), *CLEAN_SHEET.split('/'))
+
+
+def map_number(t):
+    """A sheet's tile number -> the number in the game's map: 256-383 are tiles 128-255 of the second set."""
+    return t if t < NTILES else t - NTILES // 2
+
+
+def tile_cells(peek):
+    """[(attribute, 8 bytes)] of tiles 0-255 of the first set, then 128-255 of the second (sheet numbers 256-383). The start
+    state holds the first set in place."""
+    if peek(ALT_FLAG):
+        raise ValueError('the start state has the second tile set in place')
+    at = lambda g, a, n: [(peek(a + k), bytes(peek(g + 8 * k + i) for i in range(8))) for k in range(n)]
+    return at(TILE_GFX, TILE_ATTR, NTILES) + at(ALT_GFX, ALT_ATTR, NTILES // 2)
+
+
+def room_tiles(peek, room):
+    """The 16 rows of 32 sheet tile numbers 0x9914 puts into the map for a room."""
+    alt = room in {peek(ALT_ROOMS + k) for k in range(15)}      # not-address: the length of the game's list (LD B,15)
+    row = lambda y: [peek(BLOCKS + 16 * peek(ROOM_BLOCKS + 32 * room + 8 * (y >> 2) + b) + 4 * (y & 3) + x)
+                     for b in range(8) for x in range(4)]
+    return [[t + NTILES // 2 if alt and t >= NTILES // 2 else t for t in row(y)] for y in range(16)]
+
+
+# Proposals of the rule looked at and turned down (2026-12-23): (tile, places, why). The game's own colours stay there.
+CLEAN_KEEP = [(181, None, 'the game animates it (0x91EC)'), (268, None, 'the game animates it (0x929F)'),
+              (269, None, 'the game animates it (0x929F)'),
+              (43, None, 'the colour ran into the rock beside it'), (149, None, 'part of the lab wall pattern'),
+              (362, None, 'part of the lab wall pattern'), (62, [28], 'the hill took the sky of the next cell'),
+              (141, [(10, 284)], 'the column edge took the cloud'), (142, [(10, 279)], 'the column edge took the cloud')]
+
+
+def clean_sheet(peek, picture=None, say=print):
+    """Design only (needs numpy): the rule over all rooms -> the sheet; picture: a PNG of every room it changes."""
+    cells = tile_cells(peek)
+    u = cleanscenery.solve(cleanscenery.uses({r: room_tiles(peek, r) for r in range(NROOMS)}, cells))
+    sheet = cleanscenery.make_sheet(u, cells, ENGINE, CLEAN_KEEP)
+    bad = cleanscenery.check_sheet(sheet, cells)
+    if bad:
+        raise ValueError('; '.join(bad[:5]))
+    n = collections.Counter(e['by'] for e in sheet['entries'])
+    say('%d entries (%s), %d cells in %d rooms, %d places kept as the game has them' % (
+        len(sheet['entries']), ', '.join('%s %d' % k for k in sorted(n.items())), sum(map(len, sheet['rooms'].values())),
+        len(sheet['rooms']), len(sheet['kept'])))
+    if picture:
+        cleanscenery.picture(u, sheet, picture)
+    return sheet
 
 
 def fig_col(g):
@@ -324,12 +391,16 @@ class Patch:
     name = 'Terramex: figures and items -> hardware sprites (alt ROM hooks, state page at slot 5, plotter stores read)'
 
     def __init__(self, hooks=True, rom_code=None, keep_stores=False, hide=True, outline='orth', keep_item_stores=False,
-                 cmap=None):
-        self.hooks = hooks
+                 cmap=None, clean=False, clean_skip=(), clean_page=None, sheet=None):
+        """clean: the build with the option Clean scenery (clean_skip: its sites left out, clean_page(bytes) -> bytes: its
+        page changed, sheet: another sheet: the negatives' broken builds)."""
+        self.hooks, self.clean, self.clean_skip, self.clean_page = hooks, clean, clean_skip, clean_page
         self.prof = load_profile() if hooks else None
-        self.rom_code = (rom_code or bytes.fromhex(self.prof['hooks']['rom'])) if hooks else b''
-        self.syms = {k: int(v, 16) for k, v in self.prof['hooks']['syms'].items()} if hooks else {}
-        self.stub_extra = bytes.fromhex(self.prof['hooks']['setup']) if hooks else b''
+        part = self.prof['clean_hooks' if clean else 'hooks'] if hooks else {}
+        self.sheet = (sheet or cleanscenery.load_sheet(clean_path())) if clean else None
+        self.rom_code = (rom_code or bytes.fromhex(part['rom'])) if hooks else b''
+        self.syms = {k: int(v, 16) for k, v in part['syms'].items()} if hooks else {}
+        self.stub_extra = bytes.fromhex(part['setup']) if hooks else b''
         self.setup_call = self.syms['setup'] if hooks else None
         self.hook_page_data = page_data(outline) if hooks else b''
         self.uses_printer_buffer = False
@@ -362,6 +433,9 @@ class Patch:
         want = [(COMMIT, j(s['e_commit']))]
         if self.hide:
             want += [(ROOM, j(s['e_hider'])), (LEAVE, j(s['e_hidel']))]
+        if self.clean:
+            want += [(a, j(s[e])) for a, e in ((BUILT, 'e_room'), (TILE1, 'e_tile1'), (TILE2, 'e_tile2'), (INVERT, 'e_inv'))
+                     if a not in self.clean_skip]
         if not self.keep_stores:
             want += [(a, b'\x0A' if a < STORE_I else b'\x1A') for a in STORES
                      if not (self.keep_item_stores and a >= STORE_I)]   # LD (BC),A -> LD A,(BC); (DE) alike
@@ -385,12 +459,31 @@ class Patch:
             self.painted = paint_plan(peek, self.cmap)
             self.hook_page_data = self.hook_page_data[:CSIG] + marks + self.hook_page_data[CSIG + len(marks):PPAGE] + table
             self.extra_banks.update(paint)
+            if self.clean:
+                TILE_CELLS[:] = tile_cells(peek)
+                bad = cleanscenery.check_sheet(self.sheet, TILE_CELLS)
+                if bad:
+                    raise ValueError('the Clean scenery sheet: %s' % '; '.join(bad[:3]))
+                self.extra_banks[CLEAN_BANK] = self.clean_bank()
             for a, old, new in self.sites:
                 ram[a - BANK_N:a - BANK_N + len(new)] = new
             snap.banks[5] = bytes(ram[:BANK_N])
             snap.banks[2] = bytes(ram[BANK_N:2 * BANK_N])
             snap.banks[0] = bytes(ram[2 * BANK_N:])
         self.extra_banks[ALT_BANK] = self.page + self.altrom_low[1]
+
+    def clean_bank(self):
+        """The option's bank: its page (code, then the sheet's tables), the other 8K empty."""
+        s, page = self.syms, bytearray(0x2000)      # not-address: size
+        code = bytes.fromhex(self.prof['clean_hooks']['page'])
+        page[:len(code)] = code
+        at = s['CS_ROOMS'] - SLOT5
+        blob, where = cleanscenery.pack(self.sheet, NROOMS, s['CS_ROOMS'], len(page) - at, map_number)
+        page[at:at + len(blob)] = blob
+        page[s['CS_SHP'] - SLOT5:s['CS_SHP'] - SLOT5 + 2] = where['shapes'].to_bytes(2, 'little')
+        if self.clean_page:
+            page[:] = self.clean_page(bytes(page), s)
+        return bytes(page) + bytes(0x2000)          # not-address: size
 
 
 class PlainPatch(Patch):
@@ -425,12 +518,15 @@ class Ns:
         self.state[:len(patch.hook_page_data)] = patch.hook_page_data
         self.paint = {2 * b + k: d[k * 0x2000:(k + 1) * 0x2000] for b, d in patch.extra_banks.items() if b in PAINT_BANKS for k in (0, 1)}
         self.pace = collections.Counter()
+        self.clean = bytearray(patch.extra_banks[CLEAN_BANK][:0x2000]) if CLEAN_BANK in patch.extra_banks else None     # not-address: size
+        self.l2 = [bytearray(0x2000) for _ in range(L2_PAGES)]      # not-address: Layer 2 as the set-up leaves it: clear, off
 
     def copy(self):
         q = Ns.__new__(Ns)
         q.attrs = [list(a) for a in self.attrs]
         q.pattern, q.nr, q.state = bytearray(self.pattern), dict(self.nr), bytearray(self.state)
         q.pace, q.paint = collections.Counter(), self.paint
+        q.clean, q.l2 = self.clean and bytearray(self.clean), [bytearray(p) for p in self.l2]
         return q
 
 
@@ -439,11 +535,29 @@ class _Nm(hooklib.NextModel):
 
     def __init__(self, sim, ns, **kw):
         self.ns, self.mapped, self.badmap, self.saved, self.over = ns, False, 0, None, False
+        self.slot3, self.saved3 = None, None    # Clean scenery: the Layer 2 page in slot 3, the game's bytes there
         hooklib.NextModel.__init__(self, sim, **kw)
 
     def nextreg(self, reg, v):
         m = self.sim.memory
-        if reg == 0x55:
+        if reg == 0x53 and self.ns.clean is not None:       # not-address: NextReg of slot 3
+            if self.slot3 is None:
+                self.saved3 = bytes(m[SLOT3:SLOT3 + 0x2000])
+            else:
+                self.ns.l2[self.slot3][:] = m[SLOT3:SLOT3 + 0x2000]
+            self.slot3 = v - L2_PAGE if L2_PAGE <= v < L2_PAGE + L2_PAGES else None
+            if self.slot3 is None and v != SLOT3_PG:
+                self.badmap += 1
+            m[SLOT3:SLOT3 + 0x2000] = self.saved3 if self.slot3 is None else self.ns.l2[self.slot3]
+        elif reg == 0x55 and v == CLEAN_PAGE and self.ns.clean is not None and not self.mapped:
+            self.saved = bytes(m[SLOT5:SLOT5 + 0x2000])
+            m[SLOT5:SLOT5 + 0x2000] = self.ns.clean
+            self.mapped = 'clean'
+        elif reg == 0x55 and v == GAME_PG and self.mapped == 'clean':
+            self.ns.clean[:] = m[SLOT5:SLOT5 + 0x2000]
+            m[SLOT5:SLOT5 + 0x2000] = self.saved
+            self.mapped = False
+        elif reg == 0x55:
             if v in self.ns.paint and self.mapped:      # a painted image over the state page, STATE again after it
                 self.ns.state[:] = m[SLOT5:SLOT5 + 0x2000]
                 m[SLOT5:SLOT5 + 0x2000] = self.ns.paint[v]
@@ -589,6 +703,7 @@ def char_of(mem):
 
 
 CHAR_SETS = []                          # apply(): the five characters' graphics
+TILE_CELLS = []                         # apply(): the tiles as the sheet numbers them (tile_cells)
 
 
 def model_layer(mem, want, painted=(), rim=True):
@@ -672,15 +787,18 @@ def _run(sim, stop, watch=(), limit=2000000):   # not-address: instruction budge
     return True, seen
 
 
-def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0):
+def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0, play=None):
     """Run the original and the patched game from one state to the caller's return. kind 'f' the figure pass (0x9B22),
-    'h' a hide (room set-up, leaving play). -> (failures, original memory after, patched memory after, extra)."""
+    'h' a hide (room set-up, leaving play), 't' a tile change, 'i' the colour cells inverted (Clean scenery). play: the
+    build's own play area (PlayArea). -> (failures, original memory after, patched memory after, extra)."""
     from .simpool import machine
     f = []
     sp0 = R[12]
     ret = mem[sp0] | mem[(sp0 + 1) & 0xFFFF] << 8
 
-    def stop(r):
+    def stop(r):                                 # leaving play goes to the front end and does not come back: compared where
+        if R[24] == LEAVE:                      # the displaced CALL lands (its return address pushed)
+            return r[24] == LEAVE_CALLEE
         return r[24] == ret and r[12] == (sp0 + 2) & 0xFFFF
     o = bytearray(mem)
     so = machine(Sim, o, list(R), 'o', copy=True)
@@ -690,6 +808,9 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0):
     oa = bytes(so.memory)
     t_orig = so.registers[25] - R[25]
     pb = patched_mem(patch, mem, alt)
+    for (lo, hi), part in zip(PlayArea.PARTS, play or ()):
+        pb[lo:hi] = part
+    start = bytes(pb)
     sp = machine(Sim, pb, list(R), 'p', copy=True)
     ns.nr[7] = speed
     nm = _Nm(sp, ns, speed=speed, t_line=228, lines=311)
@@ -718,7 +839,7 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0):
     diff = [k for k in CMP if ro[k] != rp[k]]
     if diff:
         f.append(('registers differ', diff, [ro[k] for k in diff], [rp[k] for k in diff]))
-    if nm.mapped or nm.badmap:
+    if nm.mapped or nm.badmap or nm.slot3 is not None:
         f.append(('state page left mapped or a stray MMU 5 write', nm.mapped, nm.badmap))
     if sp0 - low[0] > MAX_CLEARANCE:
         f.append(('hook stack too deep', sp0 - low[0]))
@@ -733,9 +854,11 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0):
             continue
         if a in SITE_BYTES:
             continue
-        if hwaddr.SCREEN <= a < hwaddr.ATTR:
+        if hwaddr.SCREEN <= a < hwaddr.ATTR and kind in 'fh':
             continue                             # the pixels: composite_check
-        if BUF <= a < BUF_END and pa[a] == mem[a]:
+        if play and any(lo <= a < hi for lo, hi in PlayArea.PARTS) and pa[a] == (start[a] if oa[a] == mem[a] else oa[a]):
+            continue                             # as the build had it, or changed as the original changes it
+        if BUF <= a < BUF_END and pa[a] == start[a]:
             continue                             # a figure byte the original put in the buffer: the patched leaves it out
         md.append(a)
     if md:
@@ -743,6 +866,68 @@ def hook_event(patch, kind, mem, R, ns, alt, Sim, speed=0):
     if ns.state[V_BAD]:
         f.append(('figures dropped', ns.state[V_BAD]))
     return f, oa, pa, {'foreground': FOREGROUND in seen}
+
+
+def cell_shown(mem, cell):
+    """(attribute, 8 bytes) of a play-area cell (0-511) as the screen holds it."""
+    y, x = divmod(cell, 32)
+    a = hwaddr.SCREEN | (y & 0x18) << 8 | (y & 7) << 5 | x
+    return mem[hwaddr.ATTR + cell], bytes(mem[a + 256 * k] for k in range(8))
+
+
+def clean_check(patch, ns, mem, room):
+    """Layer 2 after an event: room = the room on show, None = off. -> [(what, count)]: every pixel the sheet's, none left of
+    an older room or tile, each on a coloured pixel, and each entry's cell exactly the tile it was made for."""
+    on = bool(ns.nr.get(0x69, 0) & 0x80)
+    if on != (room is not None):
+        return [('Layer 2 %s' % ('on with no room on show' if on else 'off in play'), 1)]
+    if room is None:
+        return []
+    tiles = mem[ROOM_MAP:ROOM_MAP + MAP_CELLS]
+    want = cleanscenery.expected(patch.sheet, room, tiles, map_number)
+    layer = cleanscenery.layer2(b''.join(bytes(p) for p in ns.l2), CLIP_Y)
+    turned = 0x3F if ns.nr.get(0x43, 0) & 4 else 0          # not-address: the inverted colour cells' palette
+    shown = {}
+
+    def screen(x, y):
+        c = (y >> 3) * 32 + (x >> 3)
+        if c not in shown:
+            shown[c] = cell_shown(mem, c)
+        attr, rows = shown[c]
+        return cleanscenery.cell_colours(attr ^ turned)[0 if rows[y & 7] & (0x80 >> (x & 7)) else 1]
+    out = cleanscenery.problems(layer, want, screen)
+    n = 0
+    for cell, k in patch.sheet['rooms'].get(str(room), ()):
+        e = patch.sheet['entries'][k]
+        if tiles[cell] == map_number(e['tile']):
+            attr, rows = cell_shown(mem, cell)
+            n += cleanscenery.tile_mark((attr ^ turned, rows)) != patch.sheet['marks'][str(e['tile'])]
+    if n:
+        out.append(('an entry on a cell that is not its tile', n))
+    return out
+
+
+class PlayArea:
+    """The build's own play area (screen, colour cells, back buffer) over a replay of the original. Every event starts from the
+    original's memory, whose screen and buffer still hold figures and items the build never drew; the build's own is what
+    its events left there, plus what the original's other code changed since."""
+    PARTS = ((hwaddr.SCREEN, hwaddr.SCREEN + 0x1000), (hwaddr.ATTR, hwaddr.ATTR + MAP_CELLS), (BUF, BUF_END))   # not-address: 128 lines
+
+    def __init__(self):
+        self.now = self.last = None
+
+    def before(self, mem):
+        """mem = the original's memory at an event -> the build's play area then: [bytes per part]."""
+        if self.now is None:
+            self.now = [bytearray(mem[lo:hi]) for lo, hi in self.PARTS]
+        else:
+            for (lo, hi), part in zip(self.PARTS, self.now):
+                for a in _diffs(self.last, mem, lo, hi):
+                    part[a - lo] = mem[a]
+        return self.now
+
+    def after(self, orig, patched):
+        self.last, self.now = orig, [bytearray(patched[lo:hi]) for lo, hi in self.PARTS]
 
 
 def verify(patch, rzx_path, stop=None, collect=0, progress=None):
@@ -765,6 +950,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     st = {'frame': 0}
     fr = collections.Counter()
     pace = collections.defaultdict(list)
+    rooms_seen, area = set(), PlayArea()
+    room = [None]                               # Clean scenery: the room on show
+    KIND = {DRAW: 'f', TILE1: 't', TILE2: 't', INVERT: 'i'}
+    sites_hook = {**SITES_HOOK, **(CLEAN_SITES if patch.clean else {})}
+    interiors = {a + k: a for a, n in sites_hook.items() for k in range(1, n)}
 
     def fail(k, info=()):
         c[k + '!'] += 1
@@ -773,23 +963,35 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
     def on_pc(pc, sim):
         hits[pc] += 1
-        if pc in INTERIORS or pc == COMMIT:
+        if pc in interiors or pc in (COMMIT, BUILT):
             return
         R = list(sim.registers)
         mem = flat64(sim.memory)
-        kind = 'f' if pc == DRAW else 'h'
+        kind = KIND.get(pc, 'h')
         if collect and c['collected ' + kind] < collect:
             c['collected ' + kind] += 1
             states.append((kind, R, bytes(mem), ns.copy()))
         shown_before = shown_sprites(ns)
         t_b = ns.pace[kind] - ns.pace[kind + 'o']
-        fl, oa, pa, info = hook_event(patch, kind, mem, R, ns, alt, Sim)
+        fl, oa, pa, info = hook_event(patch, kind, mem, R, ns, alt, Sim, play=area.before(mem) if patch.clean else None)
         fr['T'] += ns.pace[kind] - ns.pace[kind + 'o'] - t_b
         fr[kind] += 1
         if oa is not None:
             A = hwaddr.ATTR
             c['visible colour cells the original wrote'] += sum(1 for k in range(hwaddr.ATTR_SIZE) if oa[A + k] != mem[A + k]) if kind == 'f' else 0
             c['visible colour cells a converted hook wrote (figure colour)'] += sum(1 for k in range(hwaddr.ATTR_SIZE) if pa[A + k] != oa[A + k])
+        if patch.clean and pa is not None:
+            if kind == 'h':
+                room[0] = pa[ROOM_NO] if pc == ROOM else None
+                c['Clean scenery: %s' % HIDES[pc]] += 1
+            c['Clean scenery: %s' % {'f': 'passes', 'h': 'hides', 't': 'tile changes', 'i': 'inversions'}[kind]] += 1
+            if not fl:
+                fl += clean_check(patch, ns, pa, room[0])
+            area.after(oa, pa)
+            if room[0] is not None:
+                c['Clean scenery: most pixels on Layer 2'] = max(c['Clean scenery: most pixels on Layer 2'], sum(len(p) - p.count(0) for p in ns.l2))
+                rooms_seen.add(room[0])
+                c['Clean scenery: rooms seen'] = len(rooms_seen)
         if kind == 'h':
             c['hides (%s)' % HIDES[pc]] += 1
             c['sprites on at a hide'] += shown_before
@@ -843,21 +1045,21 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
 
     def frame_end(sim):
         st['frame'] += 1
-        for k in ('T', 'f', 'h'):
+        for k in ('T', 'f', 'h', 't', 'i'):
             pace[k].append(fr[k])
         fr.clear()
         if progress and st['frame'] % 5000 == 0:
             progress(st['frame'], c)
-    fc, err = RZ.trace(rzx_path, PCS, on_pc, stop=stop, on_frame_end=frame_end)
+    fc, err = RZ.trace(rzx_path, PCS | set(sites_hook) | set(interiors), on_pc, stop=stop, on_frame_end=frame_end)
     if err:
         c['replay stopped: %s!' % err] += 1
-    for a, b in INTERIORS.items():
+    for a, b in interiors.items():
         if hits[a] > hits[b] + 1:
             c['jump into a patched instruction (%X)!' % a] += 1
     c['frames'] = fc
     c['visible colour cells checked'] = len(vis_cells)
-    c['hooks never run'] = sum(1 for a in SITES_HOOK if not hits[a])
-    for k in 'fh':
+    c['hooks never run'] = sum(1 for a in sites_hook if not hits[a])
+    for k in 'fhti':
         if ns.pace[k + '#']:
             c['hook T/call %s' % k] = int(ns.pace[k] / ns.pace[k + '#'])
             c['extra T/call %s' % k] = int((ns.pace[k] - ns.pace[k + 'o']) / ns.pace[k + '#'])
@@ -991,6 +1193,123 @@ def hide_unit(patch, states):
     return c
 
 
+def clean_unit(patch, states):
+    """The option Clean scenery beyond the recording, from a collected play state: every one of the 72 rooms set up in turn;
+    in each, up to six of its changed cells given another tile and their own back, by both of the game's routines; the colour
+    cells inverted and put back; then leaving play. After each step registers, memory and Layer 2 (clean_check)."""
+    from .simpool import machine
+    c = collections.Counter()
+    play = next((st for st in states if st[0] == 'f'), None)
+    if play is None:
+        return c
+    alt, Sim = alt_of(patch), _rw()
+    SITE_BYTES.clear()
+    for a, old, new in patch.sites:
+        SITE_BYTES.update(range(a, a + len(new)))
+    _, regs, mem, ns0 = play
+    mem, ns = bytearray(mem), ns0.copy()
+    ns.clean, ns.l2 = Ns(patch).clean, Ns(patch).l2     # this build's own page, Layer 2 clear
+
+    def step(what, kind, pc, room, a=None, hl=None):
+        nonlocal mem
+        R = list(regs)
+        R[24] = pc
+        if a is not None:
+            R[0] = a
+        if hl is not None:
+            R[6], R[7] = hl >> 8, hl & 0xFF
+        fl, oa, pa, _ = hook_event(patch, kind, mem, R, ns, alt, Sim)
+        c['clean cases: ' + what] += 1
+        if not fl:
+            fl = clean_check(patch, ns, pa, room)
+        for k in fl:
+            c['clean %s: %s!' % (what, k[0] if isinstance(k, tuple) else k)] += 1
+        if oa is not None:
+            mem = bytearray(oa)
+    for room in range(NROOMS):
+        mem[ROOM_NO] = room
+        step('rooms', 'h', ROOM, room, a=room)
+        cells = [cell for cell, _k in patch.sheet['rooms'].get(str(room), ())]
+        for n, cell in enumerate(cells[::max(1, len(cells) // 6)][:6]):
+            at, tile = ROOM_MAP + cell, mem[ROOM_MAP + cell]
+            for t in (tile ^ 1, tile):
+                step('tile changes', 't', (TILE2, TILE1)[n & 1], room, a=t, hl=at)
+        if cells:
+            step('inversions', 'i', INVERT, room)
+            step('inversions', 'i', INVERT, room)
+    R = list(regs)
+    R[24] = LEAVE
+    sp = machine(Sim, patched_mem(patch, mem, alt), R, 'p', copy=True)
+    nm = _Nm(sp, ns, speed=0, t_line=228, lines=311)
+    nm.attrs, nm.pattern, nm.nr = ns.attrs, ns.pattern, ns.nr
+    done, _ = _run(sp, lambda q: q[24] == LEAVE_CALLEE)
+    c['clean cases: leaving play'] += 1
+    if not done or nm.mapped or clean_check(patch, ns, mem, None):
+        c['clean leaving play: Layer 2 left on!'] += 1
+    return c
+
+
+CLEAN_NEGATIVES = ('clean: tile changes not followed', 'clean: room set-ups not followed', 'clean: the last room left on',
+                   'clean: inverted colours not followed', 'clean: left on after leaving play', 'clean: one cell to the right',
+                   'clean: a colour not in the sheet', 'clean: a black pixel coloured', 'clean: drawn without the tile test',
+                   'clean: R not handed back')
+
+
+def clean_negatives(patch):
+    """[(name, a broken build with the option)] for clean_unit."""
+    def page(f):
+        return lambda: Patch(clean=True, clean_page=f)
+
+    def bytes_out(old, new, first=False):
+        def f(p, s):
+            i = p.find(old)
+            if i < 0 or not first and p.count(old) != 1:
+                raise ValueError('negative control: bytes %s' % old.hex())
+            return p[:i] + new + p[i + len(old):]
+        return f
+
+    def shapes(p, s, f):
+        """f(tile, [offset, colour, ...] as a list) for every shape of the page."""
+        q, at = bytearray(p), int.from_bytes(p[s['CS_SHP'] - SLOT5:s['CS_SHP'] - SLOT5 + 2], 'little') - SLOT5
+        for k in range(len(patch.sheet['entries'])):
+            i = int.from_bytes(q[at + 2 * k:at + 2 * k + 2], 'little') - SLOT5
+            n = q[i + 1]
+            q[i + 2:i + 2 + 2 * n] = f(k, list(q[i + 2:i + 2 + 2 * n]))
+        return bytes(q)
+
+    def black(k, px):                           # the first pixel moved onto one the game leaves black
+        attr, data = TILE_CELLS[patch.sheet['entries'][k]['tile']]
+        ink = cleanscenery.cell_colours(attr)[0]
+        px[0] = next(8 * y + x for y in range(8) for x in range(8) if bool(data[y] & (0x80 >> x)) != bool(ink)) if k == 0 else px[0]
+        return bytes(px)
+
+    def right(p, s):
+        q, at = bytearray(p), s['CS_ROOMS'] - SLOT5
+        for r in patch.sheet['rooms']:
+            i = int.from_bytes(q[at + 2 * int(r):at + 2 * int(r) + 2], 'little') - SLOT5
+            for k in range(q[i]):
+                q[i + 1 + 3 * k] = (q[i + 1 + 3 * k] + 1) & 0xFF
+        return bytes(q)
+    walk = b'\xCD' + patch.syms['cs_walk'].to_bytes(2, 'little')
+    hide = b'\xED\x91\x69\x00'
+
+    def leave():
+        i = patch.rom_code.find(hide, patch.syms['e_hidel'] - ROM_ORG)
+        return Patch(clean=True, rom_code=patch.rom_code[:i] + bytes(4) + patch.rom_code[i + 4:])
+
+    def off_r():
+        i = patch.rom_code.find(b'\xCD' + patch.syms['hlib_r_set'].to_bytes(2, 'little'), patch.syms['e_room'] - ROM_ORG)
+        code = bytearray(patch.rom_code)
+        code[i - 1] = (code[i - 1] + 1) & 0x7F
+        return Patch(clean=True, rom_code=bytes(code))
+
+    make = (lambda: Patch(clean=True, clean_skip=(TILE1, TILE2)), lambda: Patch(clean=True, clean_skip=(BUILT,)),
+            page(bytes_out(walk, bytes(3), first=True)), lambda: Patch(clean=True, clean_skip=(INVERT,)), leave, page(right),
+            page(lambda p, s: shapes(p, s, lambda k, px: bytes(px[:1] + [px[1] ^ 1] + px[2:]) if k == 0 else bytes(px))),
+            page(lambda p, s: shapes(p, s, black)), page(bytes_out(b'\xBE\x20', b'\xBE\x06')), off_r)
+    return list(zip(CLEAN_NEGATIVES, [f() for f in make]))
+
+
 def _rom_with(patch, old, new, start=0):
     code = bytearray(patch.rom_code)
     i = code.find(old, start)
@@ -1107,9 +1426,19 @@ def auto(a, z80, name, out, say):
     zt.convert(z80, bare, TAIL, True, quiet=True, patch=Patch(outline='none'))
     bad3 = boot_check(bare, z80, Patch(outline='none'))
     say('Toggle    : "%s"  %s  %s  boot %s' % (figoutline.MENU, os.path.basename(bare), md5(bare), 'OK' if not bad3 else 'MISMATCH %s' % str(bad3[:3])[:200]))
+    clean = {}                                  # the option Clean scenery: its own bank, with and without the outlines
+    for rim, tag in (('orth', '_clean'), ('none', '_clean_nooutline')):
+        clean[rim] = os.path.join(out, name + tag + '.nex')
+        zt.convert(z80, clean[rim], TAIL, True, quiet=True, patch=Patch(clean=True, outline=rim))
+        b = boot_check(clean[rim], z80, Patch(clean=True, outline=rim))
+        bad3 = bad3 + b
+        say('Option    : "%s"%s  %s  %s  boot %s' % (cleanscenery.MENU, '' if rim == 'orth' else ' + "%s"' % figoutline.MENU,
+            os.path.basename(clean[rim]), md5(clean[rim]), 'OK' if not b else 'MISMATCH %s' % str(b[:3])[:200]))
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
-        json.dump(dict(default=os.path.basename(spr), plain=os.path.basename(plain), colours={},
-                       toggles=figoutline.toggle(os.path.basename(bare)), other=[]), f, indent=1)
+        json.dump(dict(default=os.path.basename(spr), plain=os.path.basename(plain),
+                       colours=cleanscenery.outputs(os.path.basename(clean['orth'])),
+                       toggles=figoutline.toggle(os.path.basename(bare), colours=cleanscenery.outputs(os.path.basename(clean['none']))),
+                       other=[]), f, indent=1)
     ok = not bad and not bad2 and not bad3
     outcomes = {}
     quick = getattr(a, 'quick', None)
@@ -1146,6 +1475,25 @@ def auto(a, z80, name, out, say):
         nf = {k: v for k, v in nc.items() if k.endswith('!')}
         ok = ok and not nf and nc['passes'] > 0
         say('Option    : %s: %d frames, %d figure passes -> %s' % (figoutline.MENU, nc['frames'], nc['passes'], 'IDENTICAL' if not nf else 'FAILED %s' % nf))
+        cp = _applied(Patch(clean=True), z80)
+        cc, ex, cstates = verify(cp, r, stop=quick, collect=3)
+        cf = {k: v for k, v in cc.items() if k.endswith('!')}
+        ok = ok and not cf and cc['Clean scenery: passes'] > 0
+        say('Option    : %s: %d frames, %s; extra T/call %s -> %s' % (cleanscenery.MENU, cc['frames'], ', '.join(
+            '%s %d' % (k[15:], v) for k, v in sorted(cc.items()) if k.startswith('Clean scenery: ')),
+            {k[-1]: v for k, v in cc.items() if k.startswith('extra T/call')}, 'IDENTICAL' if not cf else 'FAILED %s %s' % (cf, str(ex)[:200])))
+        cn = verify(_applied(Patch(clean=True, outline='none'), z80), r, stop=min(quick or 3000, 3000))[0]
+        cu = clean_unit(cp, cstates)
+        cu.update(unit_tests(cp, cstates))
+        cf = {k: v for c in (cn, cu) for k, v in c.items() if k.endswith('!')}
+        ok = ok and not cf and cu['clean cases: rooms'] == NROOMS and cn['Clean scenery: passes'] > 0
+        say('            with %s: %d passes; unit: %s -> %s' % (figoutline.MENU, cn['passes'], ', '.join(
+            '%s %d' % (k, v) for k, v in sorted(cu.items()) if 'cases' in k), 'PASS' if not cf else 'FAIL %s' % cf))
+        for n, p in clean_negatives(cp):
+            k = sum(v for kk, v in clean_unit(_applied(p, z80), cstates).items() if kk.endswith('!'))
+            outcomes[n] = outcomes.get(n) or bool(k)
+            say('Negative  : %s: %d failures -> %s' % (n, k, 'caught' if k else 'MISSED'))
+        _applied(patch, z80)
         u = unit_tests(patch, states)
         uf = {k: v for k, v in u.items() if k.endswith('!')}
         ok = ok and not uf and u['cases'] > 0

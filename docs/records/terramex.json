@@ -21,7 +21,8 @@
   ]
  },
  "modules": [
-  "terramex"
+  "terramex",
+  "cleanscenery"
  ],
  "own_modules": [
   "terramex"
@@ -29,11 +30,14 @@
  "data": [
   "asm/terramex_hooks.asm",
   "docs/profiles/terramex.json",
-  "docs/sites/terramex.json"
+  "docs/sites/terramex.json",
+  "asm/terramex_clean_hooks.asm",
+  "docs/profiles/terramex_clean_scenery.json"
  ],
  "shared_data": [
   "asm/lib/hlib_speed.asm",
-  "asm/lib/hlib_r.asm"
+  "asm/lib/hlib_r.asm",
+  "asm/lib/clean_scenery.asm"
  ],
  "rebuild": {
   "args": [
@@ -65,6 +69,14 @@
   "nooutline": {
    "file": "terramex_nooutline.nex",
    "md5": "1b100b210a64cbbd464e69e7dda81eee"
+  },
+  "clean": {
+   "file": "terramex_clean.nex",
+   "md5": "ffc6dec86f6c8fd0f47cf8bdae493a6a"
+  },
+  "clean_nooutline": {
+   "file": "terramex_clean_nooutline.nex",
+   "md5": "65d3adfc68b92cbdd52a66afaaac0ab2"
   }
  },
  "repro": [],

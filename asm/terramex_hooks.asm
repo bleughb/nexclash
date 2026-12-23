@@ -615,6 +615,9 @@ e_hider:
         push bc
         HLIB_SPEED_IN_SP
         call hide_sprites
+        IFDEF CLEAN_SCENERY
+        nextreg 0x69,0                          ; Layer 2 off
+        ENDIF
         HLIB_SPEED_OUT_SP
         ld a,DELTA_H
         call hlib_r_set
@@ -633,6 +636,9 @@ e_hidel:
         push bc
         HLIB_SPEED_IN_SP
         call hide_sprites
+        IFDEF CLEAN_SCENERY
+        nextreg 0x69,0                          ; Layer 2 off
+        ENDIF
         push hl                                 ; the images forgotten: the next game may have another character, whose
         ld hl,KEYS + 1                          ; graphics take the numbers of this one's
         ld b,NENT
@@ -665,7 +671,82 @@ hide_sprites:
         ld (V_OLD),a
         ret
 
+        IFDEF CLEAN_SCENERY
+; ---- option "Clean scenery" (asm/lib/clean_scenery.asm; its page at slot 5, Layer 2 written through slot 3; the
+; interrupt routine and the music use neither) ---------------------------------------------------------------------------
+        MACRO CS_IN
+        nextreg 0x55,CS_PAGE
+        HLIB_R_IN
+        push af
+        push bc
+        push de
+        push hl
+        HLIB_SPEED_IN_SP
+        ENDM
+        MACRO CS_OUT delta
+        HLIB_SPEED_OUT_SP
+        ld a,delta
+        call hlib_r_set
+        pop hl
+        pop de
+        pop bc
+        pop af
+        HLIB_R_OUT
+        nextreg 0x55,GAME_PG
+        ENDM
+
+; the room's tiles are on the screen (0x99A4 has returned)
+e_room: CS_IN
+        ld a,(SITE_LOCAL_ROOM_NUMBER)
+        call cs_room
+        CS_OUT DELTA_R
+        jp SITE_LOCAL_ROOM_ITEMS                ; the displaced JP
+
+; a tile changes in play (A = the tile, HL = its place in the map): both of the game's routines
+e_tile1:
+        push hl                                 ; the displaced PUSH HL / POP DE / LD (HL),A
+        pop de
+        ld (hl),a
+        CS_IN
+        call cs_cell
+        CS_OUT DELTA_T
+        jp SITE_LOCAL_TILE_BUFFER + 3
+e_tile2:
+        push hl
+        pop de
+        ld (hl),a
+        CS_IN
+        call cs_cell
+        CS_OUT DELTA_T
+        jp SITE_LOCAL_TILE_BOTH + 3
+
+; the play area's colour cells are inverted
+e_inv:  CS_IN
+        call cs_invert
+        CS_OUT DELTA_I
+        ld hl,SITE_LOCAL_INVERT_CELLS           ; the displaced LD HL
+        jp SITE_LOCAL_INVERT + 3
+        ENDIF
+
 rom_end:
+
+        IFDEF CLEAN_SCENERY
+CS_PAGE EQU 34                                  ; not-address: the option's 8K page (bank 17, its own bank)
+CS_ORG  EQU ST                                  ; not-address: slot 5
+CS_MMU  EQU 0x53                                ; not-address: NextReg of slot 3
+CS_WIN  EQU 0x6000                              ; not-address: slot 3
+CS_BACK EQU 11                                  ; not-address: the game's own page at slot 3 (bank 5, upper half)
+CS_L2   EQU 36                                  ; not-address: Layer 2's first page (banks 18-20, run-time only)
+CS_MAP  EQU SITE_LOCAL_ROOM_MAP
+CS_ROOMS EQU ST + 0x200                         ; not-address: the page's tables (nexclash/cleanscenery.py pack)
+DELTA_R EQU 119                                 ; not-address: R correction of e_room
+DELTA_T EQU 118                                 ; not-address: R correction of e_tile1 / e_tile2
+DELTA_I EQU 118                                 ; not-address: R correction of e_inv
+        ORG CS_ORG + 0x10
+        INCLUDE "lib/clean_scenery.asm"
+cs_end:
+        ASSERT cs_end <= CS_ROOMS
+        ENDIF
 
 ; ---- start-up, called once by the stub ------------------------------------------------------------------------------
         ORG 0xD000                              ; not-address: the loader stub's own setup origin, outside game memory
@@ -712,11 +793,19 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
         nextreg 0x19,0
         nextreg 0x19,127
         nextreg 0x15,0x01                       ; sprites on, over the ULA, sprite 127 on top
+        IFDEF CLEAN_SCENERY
+        CS_SETUP cs_pals, 4, 128
+        ENDIF
         ret
 ; RRRGGGBB of palette offset p = ink + 8 * bright (the Spectrum's colours): the body colour of row p
 colours: DB 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
 ; the paint colours of indexes 3-15: red, magenta, green, cyan, yellow, white, then bright blue to bright white
 paints: DB 0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
+        IFDEF CLEAN_SCENERY
+; Layer 2's 16 colours, index 0 see-through (nexclash/cleanscenery.py palette), then the same with ink and paper inverted
+cs_pals: DB 0xE3,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
+        DB 0xE3,0xB4,0x16,0x14,0xA2,0xA0,0x02,0x00,0xFF,0xFC,0x1F,0x1C,0xE7,0xE0,0x03,0x00
+        ENDIF
 setup_end:
 
         SAVEBIN "terramex_rom.bin",ROM_ORG,rom_end-ROM_ORG
