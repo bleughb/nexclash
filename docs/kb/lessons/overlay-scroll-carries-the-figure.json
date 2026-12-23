@@ -1,0 +1,41 @@
+{
+ "id": "lesson.overlay-scroll-carries-the-figure",
+ "kind": "pitfall",
+ "claim": "With sprites laid over line figures that stay on the ULA, a block copy that scrolls the land carries the figure's own pixels along: a second figure stands beside the sprite until the game erases it.",
+ "limit": "Fixed by a scroll between two pictures: wait until the beam has left the view, the game's own copy, erase and redraw at 28 MHz, sprites set, the original's time waited out. No sound may be made in that span. Not yet seen on hardware.",
+ "evidence": [
+  {
+   "game": "games/thrust.md",
+   "shown_on": "simulator",
+   "text": "The land's copy takes 118,000 to 136,000 T at any beam place, 2,568 times in the recording; waiting for lines 176-207 and running it at 28 MHz ends before the beam is back; time by direction, pod and shield: within 0.1 percent of the original over the whole recording."
+  },
+  {
+   "game": "games/thrust.md",
+   "shown_on": "simulator",
+   "text": "The same double picture without a scroll: shots the game moves later in the frame than the one place that sets all sprites stood 3 pixels beside them; each figure's sprite must follow its own drawing. The check after the redraw passed 36,932 redraws, the look found it."
+  },
+  {
+   "game": "games/thrust.md",
+   "shown_on": "jnext",
+   "text": "A hook right behind each drawing still left one frame in 40 with the game's own picture bare: the beam came between the two. Wait until the beam is clear of the figure's lines before the game's routine, run it at 28 MHz, set the sprite behind it. End-of-frame checks never saw it."
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "overlay",
+  "scroll",
+  "copier",
+  "ghost",
+  "second figure",
+  "28 MHz",
+  "beam",
+  "line art"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}

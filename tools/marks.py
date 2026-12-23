@@ -547,10 +547,9 @@ def b2_facts(rundir, notes, run=None, root=ROOT, engine=None):
                 pass
     import bulkmode
     built = [f for f in sorted(os.listdir(out)) if f.endswith('_sprites.nex')] if os.path.isdir(out) else []
-    pace, src = bulkmode._pace(rundir), 'simulator'                  # single mode has no bulk look to hold it
-    if pace is None:
-        pace, src = bulkmode.emu_read(rundir)[0], 'emulator'
-    measured = {'md5': bulkmode._md5(os.path.join(out, built[0])) if built else None, 'pace': pace, 'pace_source': src}
+    pace, src, _ = bulkmode.worst_pace(rundir, notes=notes)          # single mode has no bulk look to hold it
+    measured = {'md5': bulkmode._md5(os.path.join(out, built[0])) if built else None, 'pace': pace, 'pace_source': src,
+                'drifted': bulkmode.emu_drifted(rundir)}
     return {'look': look, 'pace': measured, 'notes': notes or '', 'pace_builds': len(((run or {}).get('pace_fix') or {}).get('builds') or []),
             'toggles': toggles, 'names': engine_names(engine, root)}
 
@@ -645,6 +644,9 @@ def _judge(rule, f, build):
         return 'not_judged', 'no check reports this rule'
     if how != 'pace' and bulkmode.no_sprite_route(notes):
         return 'na', 'a route with no sprites'
+    meters = f.get('pace') or {}
+    if how == 'pace' and meters.get('drifted') and meters.get('md5') == build:
+        return 'not_judged', meters['drifted']
     if how == 'pace' and _paced(f, build):
         look = _paced(f, build)
     if how in ('look', 'pace', 'player') and not (how == 'player' and playercolour.setting(notes)[0] == 'none'):
@@ -1106,6 +1108,14 @@ def must_say(rec):
     return out
 
 
+def own_said(notes):
+    """The bytes the game's notes declare as the build's own (nexclash/divergence): the PR must name them, stamp or no stamp."""
+    sys.path.insert(0, ROOT)
+    from nexclash import divergence
+    ranges, wrong = divergence.declared(notes)
+    return ['NOT COMPARED by the divergence check, the build\'s own bytes: %s' % r for r in ranges] + ['BUILD\'S OWN BYTES line is wrong: %s' % w for w in wrong]
+
+
 def cmd_release(a, root=ROOT, views=_views):
     if not a.beta:
         print('release: only --beta is defined (silver comes from a B3 pass)')
@@ -1127,7 +1137,8 @@ def cmd_release(a, root=ROOT, views=_views):
     put(rec, mk, root, write=a.apply)           # a new release carries the game's highest mark forward
     m = public(rec)
     notes = os.path.join(root, 'games', rec['doc']) if rec.get('doc') else None
-    closed = bool(notes and os.path.exists(notes) and B2_CLOSED.search(open(notes, encoding='utf-8').read()))
+    text = open(notes, encoding='utf-8').read() if notes and os.path.exists(notes) else ''
+    closed = bool(B2_CLOSED.search(text))
     print('release (beta) of %s v%s, mark %s' % (a.game, current_version(rec), shown(rec)))
     print('  B2: ' + proof)
     same = json.dumps(rec.get('mark'), sort_keys=True) == before
@@ -1142,13 +1153,15 @@ def cmd_release(a, root=ROOT, views=_views):
     print('  hardware: %s%s%s' % (f['hw'], ' [%s]' % f['why'] if f['why'] else '',
                                   ': say BOARD FAIL in the PR and the release text; no mark label' if f['hw'] == 'BOARD FAIL' else ''))
     if f['stamped']:
-        said = must_say(rec)
+        said = must_say(rec) + own_said(text)
         print('  say in the PR and the release text: %s' % (' | '.join(said) or 'every rule is met, and the look judged every item'))
         for t in rule_lines(rec['mark']['rules']):
             print('  ' + t)
     else:
         print('  rules: no stamp for this build: say RULES BEHIND in the PR (python tools/marks.py stamp %s --run FOLDER, its B2 run, '
               'says which)' % a.game)
+        for t in own_said(text):
+            print('  say in the PR and the release text: ' + t)
     for s in release_steps(a.game):
         print('  ' + s)
     if a.pr and a.apply and m:
@@ -1309,6 +1322,13 @@ def selfcheck():
         rc, text, wrote = said(dry, mark=stamped)
         want(rc == 0 and not calls and not wrote and 'NOTHING WRITTEN' in text and 'gets this mark' in text, 'release without --apply: %s' % text)
         line = next((x for x in text.splitlines() if 'say in the PR' in x), '')
+        rn, own_ = os.path.join(t, 'games', 'r.md'), 'written by 0x8300-0x8327; read by 0x8300-0x8327: the cell composer, graphics blanked'
+        plain_ = open(rn, encoding='utf-8').read()          # the build's own bytes: the PR must name them; no line, nothing said
+        open(rn, 'w', encoding='utf-8').write(plain_ + '- Build\'s own bytes: 0x9320-0x9327: %s\n' % own_)
+        named = said(dry, mark=stamped)[1]
+        open(rn, 'w', encoding='utf-8').write(plain_)
+        want('NOT COMPARED' not in text and 'NOT COMPARED by the divergence check, the build\'s own bytes: 0x9320-0x9327: ' + own_ in named,
+             'release: the build\'s own bytes are not named: %s' % named)
         want('RULES not judged: %s: nobody looked' % in_force()[0] in line and 'LOOK not judged: item h' in line, 'release: not judged not said: %s' % line)
         rc, text, wrote = said(go, mark=stamped)
         want(rc == 0 and calls == [1] and wrote and best(load('r', t)['mark'])['build'] == now_, 'release --apply on a stamped build: %r %s' % (rc, text))
@@ -1520,6 +1540,8 @@ def stamp_selfcheck():
          and 'PACE BELOW MINIMUM 0.9599; RULES BEHIND: pace-min-096' in flag_line('g', f, 9), 'a build carried below the pace minimum: %s %s'
          % (st, flag_line('g', f, 9)))
     want(not flags(dict(rec, mark={'rules': run()}))['pace_low'], 'a build at the minimum is flagged slow')
+    drifted = _judge({'id': PACE_RULE, 'shown_by': 'pace'}, {'pace': {'md5': 'm', 'pace': 0.99, 'drifted': 'NOT MEASURED on the emulator: x'}, 'notes': ''}, 'm')
+    want(drifted == ('not_judged', 'NOT MEASURED on the emulator: x'), 'a drifted emulator run was stamped: %r' % (drifted,))
     for md5, pace, group in (('m', 0.80, 'not_met'), ('m', 0.96, 'met'), ('older', 0.80, 'not_judged'), ('m', None, 'not_judged')):   # single mode: no bulk look
         st = judge_rules(dict(copy.deepcopy(good), look=None, pace={'md5': md5, 'pace': pace, 'pace_source': 'simulator'}), 'm', '2026-12-22')
         low = flags({'name': 'g', 'outputs': {'sprites': {'md5': 'm'}}, 'mark': {'rules': st}})['pace_low']
@@ -1576,7 +1598,10 @@ def stamp_selfcheck():
     with tempfile.TemporaryDirectory() as t:
         for d in ('look', 'out', 'nexclash'):
             os.makedirs(os.path.join(t, d))
-        json.dump(good['look'], open(os.path.join(t, 'look', 'bulk_look.json'), 'w'))
+        with open(os.path.join(t, 'look', 'bulk_look.json'), 'w') as fh:
+            json.dump(good['look'], fh)
+        noon = datetime.datetime(2026, 12, 22, 12).timestamp()                       # the look's day is its file time: the day judged here
+        os.utime(os.path.join(t, 'look', 'bulk_look.json'), (noon, noon))
         json.dump({'toggles': {k: {} for k in good['toggles']}}, open(os.path.join(t, 'out', 'g_outputs.json'), 'w'))
         open(os.path.join(t, 'nexclash', 'g.py'), 'w').write(
             'from .scenerypaint import ula_map as scenery_map\nRECOLOUR = COLOURS = {}\ndef recolour(n, c): pass\ndef colour_identity(p): pass\n')

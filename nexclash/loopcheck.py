@@ -468,6 +468,54 @@ def merge_guard(base='origin/main', head='HEAD', cwd=ROOT):
     return 'git merge-base failed (%s): fetch the base first (fetch-depth: 0)' % (r.stderr.strip()[:120])
 
 
+def _github(path):
+    import urllib.request
+    q = urllib.request.Request('%s/repos/%s%s' % (os.environ.get('GITHUB_API_URL') or 'https://api.github.com', os.environ['GITHUB_REPOSITORY'], path),
+                               headers={'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + os.environ.get('GITHUB_TOKEN', '')})
+    with urllib.request.urlopen(q, timeout=30) as r:
+        return json.load(r)
+
+
+def up_to_date_rule(number, get=_github):
+    """Does the repository's setting "Require branches to be up to date before merging" block PR #number, which is behind its base?
+    True, False (it is off: the state of a PR behind its base reads as mergeable), or None (GitHub does not say). A CI token cannot read
+    the setting itself; GitHub gives a PR the state `behind` only where it is on, so one open PR in that state proves it."""
+    try:
+        state = get('/pulls/%d' % number).get('mergeable_state')
+        if state == 'behind':
+            return True
+        if state in ('clean', 'unstable', 'has_hooks'):
+            return False
+        for p in get('/pulls?state=open&base=main&sort=updated&direction=desc&per_page=20'):
+            if p['number'] != number and get('/pulls/%d' % p['number']).get('mergeable_state') == 'behind':
+                return True
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
+        pass
+    return None
+
+
+def guard_verdict(why, number, rule=up_to_date_rule):
+    """-> (exit code, text). why: merge_guard()'s; number: the pull request CI runs for, else None (a push, prepush on a PC). A PR that
+    is only behind main gets a notice, not a failure, while GitHub itself refuses its merge (owner, 2026-12-23); anything else fails."""
+    if not why:
+        return 0, None
+    if number is None or 'main moved' not in why:
+        return 1, why
+    if rule(number):
+        return 0, ('::notice title=Behind main::%s. Not a failure: this guard does not block the merge, GitHub does, by the setting '
+                   '"Require branches to be up to date before merging"' % why)
+    return 1, why + '. It fails because GitHub\'s setting "Require branches to be up to date before merging" is off, or could not be seen to be on'
+
+
+def _pr_number():
+    try:
+        if os.environ.get('GITHUB_EVENT_NAME') == 'pull_request' and os.environ.get('GITHUB_REPOSITORY'):
+            return json.load(open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8'))['pull_request']['number']
+    except (OSError, ValueError, KeyError):
+        pass
+    return None
+
+
 def workflow_problems(text):
     """The workflow holds checks 1 and 7: a merge-guard job (pull_request and merge_group, runs this guard) and a
     windows-latest job running doccheck, learncheck and one rebuild."""
@@ -655,6 +703,16 @@ def selfcheck():
         g('switch', '-q', 'main')
         g('commit', '-q', '--allow-empty', '-m', 'c')
         want(merge_guard('main', 'pr', t) and 'main moved' in merge_guard('main', 'pr', t), 'merge guard: a branch behind main passed')
+    # a PR only behind main: a notice while GitHub blocks it, a failure when the setting is off or unseen, and outside a PR's CI run
+    behind = 'origin/main is not in HEAD: main moved since the branch was made'
+    state = lambda mine, others=(): lambda p: [{'number': n} for n in range(8, 8 + len(others))] if '?' in p else \
+        {'mergeable_state': mine if p.endswith('/7') else others[int(p.rsplit('/', 1)[1]) - 8]}
+    got = [guard_verdict(w, n, lambda k, s=s: up_to_date_rule(k, s))[0] for w, n, s in (
+        (behind, 7, state('behind')), (behind, 7, state('blocked', ('dirty', 'behind'))), (behind, 7, state('clean')), (behind, 7, state('blocked', ('blocked',))),
+        (behind, 7, lambda p: {}['x']), (behind, None, state('behind')), ('git merge-base failed (x)', 7, state('behind')), (None, 7, state('clean')))]
+    want(got == [0, 0, 1, 1, 1, 1, 1, 0], 'merge guard: notice or failure: %r' % got)
+    want('::notice' in guard_verdict(behind, 7, lambda k: True)[1] and 'up to date before merging' in guard_verdict(behind, 7, lambda k: True)[1],
+         'merge guard: the notice does not say what blocks the merge')
     good_wf = ('on:\n  pull_request:\n  merge_group:\njobs:\n  merge-guard:\n    steps:\n      - run: python -m nexclash.loopcheck merge-guard\n'
                '  windows:\n    runs-on: windows-latest\n    steps:\n      - run: python tools/doccheck.py && python tools/learncheck.py'
                ' && python tools/asm2profile.py --check x\n')
@@ -740,9 +798,9 @@ def main(argv=None):
         print('RELEASE: %d patch(es) with a problem' % len(res))
         return 1 if res else 0
     if a.cmd == 'merge-guard':
-        why = merge_guard(a.base, a.head)
-        print(why or 'merge guard: %s holds %s (CI runs on the merge result with current main)' % (a.head, a.base))
-        return 1 if why else 0
+        code, said = guard_verdict(merge_guard(a.base, a.head), _pr_number())
+        print(said or 'merge guard: %s holds %s (CI runs on the merge result with current main)' % (a.head, a.base))
+        return code
     if a.cmd == 'rules':
         lines, b = rules()
         print('\n'.join(lines + b))
