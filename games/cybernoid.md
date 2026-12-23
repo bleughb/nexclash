@@ -58,7 +58,11 @@ Natural completion, exhaustive asynchronous IRQ interleavings and physical hardw
 Generic auto is registered for 128K and its no-recording default rebuild is byte-identical. Detailed verification
 uses the external suite; no generic selftest verification stamp is asserted.
 
+## Dumps not supported
+- Not supported: the dump `Cybernoid - The Fighting Machine (1988)(Hewson Consultants)(128K)[a].z80` (MD5 3381e00ad08dbb3f1227b88044f0bd9e), once built as `cybernoid_ed3381e0`. Starts in BASIC; the hooks stand at 0x2800-0x33CB, on the code that works out BASIC's expressions: the game draws its figures over the title and never leaves it. The plain build plays with Sinclair's ROM (seen on an emulator with the Next's ROM). For a later attempt: start the build behind BASIC, at the game's first own instruction, or move the hooks off BASIC's code.
+
 ## Lessons
+- [kb lesson.start-and-interrupt-on-the-nexts-own-rom: another dump that starts in BASIC] failed: built with this engine, never started; it does not play
 - [local: a tile site must be a CALL] The tile sites rewrite a CALL's operand; apply() now refuses any opcode that is
   not CALL / CALL cc (one site is CALL Z), so a JP variant cannot reach e_t without a return address. The approved
   Enhanced map (Spec256-derived, 'local only') is a local reference input, not in the repo (Codex, 2026-11-22).
@@ -83,6 +87,9 @@ uses the external suite; no generic selftest verification stamp is asserted.
 - environment: [local: writable files stay in this game folder] Isolated HOME/TMPDIR and disposable card copies keep the shared card untouched.
 - hand-rolled: [local: the 128K paths need per-engine evidence] Game-specific ABI, ROM-path and trainer checks supplement the shared tools.
 - scratch: [local: work scripts are part of this release evidence] Keep the work directory for reproducibility; do not merge local paths or game payloads into the toolkit.
+
+## Lesson use
+- [none: a dump taken off the list; nothing built]
 
 ## Stage log
 

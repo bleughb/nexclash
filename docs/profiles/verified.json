@@ -447,7 +447,7 @@
    "game": "Arkanoid",
    "doc": "arkanoid.md",
    "nex": {
-    "plain": "636dcef8d4e456e35bfc1b63f46c8298",
+    "plain": "99fdae2d9d98d232c83f1c3ee0ea0ed9",
     "sprites": "cf5589795b281d555be085094bd10f41"
    },
    "proof": "differential",
@@ -461,7 +461,7 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "636dcef8d4e456e35bfc1b63f46c8298",
+      "plain": "99fdae2d9d98d232c83f1c3ee0ea0ed9",
       "sprites": "cf5589795b281d555be085094bd10f41"
      },
      "grade": "machine-played",
@@ -532,7 +532,7 @@
    "game": "Arkanoid",
    "doc": "arkanoid.md",
    "nex": {
-    "plain": "83d101c072ab8be486e3df5eabd83d8b",
+    "plain": "0f19f256fb77f5693875ebfb6e438c0d",
     "sprites": "2a063b9cd061eb41ab05ad462f7c7747"
    },
    "proof": "rebuild only",
@@ -546,7 +546,7 @@
      "args": [],
      "proof": "rebuild only",
      "nex": {
-      "plain": "83d101c072ab8be486e3df5eabd83d8b",
+      "plain": "0f19f256fb77f5693875ebfb6e438c0d",
       "sprites": "2a063b9cd061eb41ab05ad462f7c7747"
      },
      "grade": "none",
@@ -1621,76 +1621,8 @@
     }
    ],
    "editions": [
-    "bubble_bobble_ed44c393",
-    "bubble_bobble_eda5b862",
     "bubble_bobble_edf7fe67"
    ]
-  },
-  "44c393d6bdc2be3e5769de10bf43308f": {
-   "game": "Bubble Bobble",
-   "doc": "bubble_bobble.md",
-   "nex": {
-    "plain": "74829b26b4517245792df74d4c8205e5",
-    "sprites": "454395cbaad80c69ff21ce929ec761a0",
-    "loading": "07fc8451dd91e2cc66959f3db4b8e1a7",
-    "enhanced": "63b8e69442474362ccdb45e76e897fb6",
-    "enhanced_loading": "087e8c155fc56db7bd14e6b7ff43f906"
-   },
-   "proof": "rebuild only",
-   "grade": "none",
-   "mark": "beta",
-   "variants": [
-    {
-     "record": "bubble_bobble_ed44c393",
-     "game": "Bubble Bobble",
-     "doc": "bubble_bobble.md",
-     "args": [],
-     "proof": "rebuild only",
-     "nex": {
-      "plain": "74829b26b4517245792df74d4c8205e5",
-      "sprites": "454395cbaad80c69ff21ce929ec761a0",
-      "loading": "07fc8451dd91e2cc66959f3db4b8e1a7",
-      "enhanced": "63b8e69442474362ccdb45e76e897fb6",
-      "enhanced_loading": "087e8c155fc56db7bd14e6b7ff43f906"
-     },
-     "grade": "none",
-     "mark": "beta"
-    }
-   ],
-   "edition_of": "bubble_bobble"
-  },
-  "a5b862f47634b577c7d1973cc6fefbc2": {
-   "game": "Bubble Bobble",
-   "doc": "bubble_bobble.md",
-   "nex": {
-    "plain": "5cfb5cb0343b37d84c4c921a83feeacc",
-    "sprites": "054134ca25246b712c3ded59f4ddbff0",
-    "loading": "577f2b3227fa9053b22524f287e596f7",
-    "enhanced": "3d8937c61c86a7d055148a852b5d1ae1",
-    "enhanced_loading": "46787e41bda1215c3d49040d3d9333e2"
-   },
-   "proof": "rebuild only",
-   "grade": "none",
-   "mark": "beta",
-   "variants": [
-    {
-     "record": "bubble_bobble_eda5b862",
-     "game": "Bubble Bobble",
-     "doc": "bubble_bobble.md",
-     "args": [],
-     "proof": "rebuild only",
-     "nex": {
-      "plain": "5cfb5cb0343b37d84c4c921a83feeacc",
-      "sprites": "054134ca25246b712c3ded59f4ddbff0",
-      "loading": "577f2b3227fa9053b22524f287e596f7",
-      "enhanced": "3d8937c61c86a7d055148a852b5d1ae1",
-      "enhanced_loading": "46787e41bda1215c3d49040d3d9333e2"
-     },
-     "grade": "none",
-     "mark": "beta"
-    }
-   ],
-   "edition_of": "bubble_bobble"
   },
   "f7fe679f36ad78e871a10d5e142100ac": {
    "game": "Bubble Bobble",
@@ -1982,6 +1914,34 @@
      },
      "grade": "human-played",
      "mark": "bronze"
+    }
+   ]
+  },
+  "0d1740a833bfc87c7b992c9ca4142f5c": {
+   "game": "City Connection (48K)",
+   "doc": "city_connection.md",
+   "nex": {
+    "plain": "bed32316e3c17624abdf068c5eb8d19b",
+    "sprites": "44f0ada6481331455ee90c24bdeaec0e",
+    "nooutline": "c4b56390e7cb5c5bf4dcc4a9d9d6e604"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "city_connection",
+     "game": "City Connection (48K)",
+     "doc": "city_connection.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "bed32316e3c17624abdf068c5eb8d19b",
+      "sprites": "44f0ada6481331455ee90c24bdeaec0e",
+      "nooutline": "c4b56390e7cb5c5bf4dcc4a9d9d6e604"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
@@ -2435,37 +2395,9 @@
     }
    ],
    "editions": [
-    "cybernoid_ed3381e0",
     "cybernoid_ed816369",
     "cybernoid_edb19e9f"
    ]
-  },
-  "3381e00ad08dbb3f1227b88044f0bd9e": {
-   "game": "Cybernoid - The Fighting Machine",
-   "doc": "cybernoid.md",
-   "nex": {
-    "plain": "2db53397dfc2210bfed6fdbbfe17a807",
-    "sprites": "61379e343f3c7c4ace084baff337905e"
-   },
-   "proof": "rebuild only",
-   "grade": "none",
-   "mark": "beta",
-   "variants": [
-    {
-     "record": "cybernoid_ed3381e0",
-     "game": "Cybernoid - The Fighting Machine",
-     "doc": "cybernoid.md",
-     "args": [],
-     "proof": "rebuild only",
-     "nex": {
-      "plain": "2db53397dfc2210bfed6fdbbfe17a807",
-      "sprites": "61379e343f3c7c4ace084baff337905e"
-     },
-     "grade": "none",
-     "mark": "beta"
-    }
-   ],
-   "edition_of": "cybernoid"
   },
   "816369c2a167ea77575f8af0617423fa": {
    "game": "Cybernoid - The Fighting Machine",
@@ -2726,7 +2658,7 @@
    "game": "Spellbound Dizzy (Dizzy V)",
    "doc": "spellbound_dizzy.md",
    "nex": {
-    "plain": "11d43878aaea551e4ddc10f76a6b5b38",
+    "plain": "11a900138ded68217c176af97db49565",
     "sprites": "3c676bbdae0b762d244240c14da11110"
    },
    "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.1 default))",
@@ -2740,7 +2672,7 @@
      "args": [],
      "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.1 default))",
      "nex": {
-      "plain": "11d43878aaea551e4ddc10f76a6b5b38",
+      "plain": "11a900138ded68217c176af97db49565",
       "sprites": "3c676bbdae0b762d244240c14da11110"
      },
      "grade": "none",
@@ -2753,7 +2685,7 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "11d43878aaea551e4ddc10f76a6b5b38",
+      "plain": "11a900138ded68217c176af97db49565",
       "sprites": "25562eb845a32c3eee27abacafb19621"
      },
      "rework": true,
@@ -2769,7 +2701,7 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "11d43878aaea551e4ddc10f76a6b5b38",
+      "plain": "11a900138ded68217c176af97db49565",
       "sprites": "572dced2b61fdf043c2171452879faa3"
      },
      "rework": true,
@@ -3485,6 +3417,38 @@
    ],
    "edition_of": "finders_keepers"
   },
+  "598b8f949575615ab46a2ec7fbd78f2d": {
+   "game": "Fist II - The Legend Continues (128K)",
+   "doc": "fist_ii_the_legend_continues.md",
+   "nex": {
+    "plain": "20e4dafbee96b35a94f79c373f566185",
+    "sprites": "df127b520404d48f92c9eb1c81b14f3c",
+    "sprites_nooutline": "20842d928fded0c5efb2b4769be0aafa",
+    "sprites_clean": "671aec9929b5fe81ff117140cfb1f285",
+    "sprites_clean_nooutline": "0459ad2b8ccdd797e5975ac2c8c3a7c7"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "fist_ii_the_legend_continues",
+     "game": "Fist II - The Legend Continues (128K)",
+     "doc": "fist_ii_the_legend_continues.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "20e4dafbee96b35a94f79c373f566185",
+      "sprites": "df127b520404d48f92c9eb1c81b14f3c",
+      "sprites_nooutline": "20842d928fded0c5efb2b4769be0aafa",
+      "sprites_clean": "671aec9929b5fe81ff117140cfb1f285",
+      "sprites_clean_nooutline": "0459ad2b8ccdd797e5975ac2c8c3a7c7"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "c545645a8688f24428492937125fbfcd": {
    "game": "Flying Shark",
    "doc": "flying_shark.md",
@@ -4059,6 +4023,32 @@
    ],
    "edition_of": "gunrunner"
   },
+  "24eb18f42181174dc36d4d04b51df5d4": {
+   "game": "Gyroscope (128K)",
+   "doc": "gyroscope.md",
+   "nex": {
+    "plain": "8eeff0523bbdc3bd356358b300f92571",
+    "sprites": "b39b6a6ae55233e1437a0c3728fef934"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "gyroscope",
+     "game": "Gyroscope (128K)",
+     "doc": "gyroscope.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "8eeff0523bbdc3bd356358b300f92571",
+      "sprites": "b39b6a6ae55233e1437a0c3728fef934"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "2a562432b458a7fd413a1341c2d4f5ef": {
    "game": "H.E.R.O.",
    "doc": "h_e_r_o.md",
@@ -4451,6 +4441,34 @@
     }
    ]
   },
+  "6c25ff513c42049e9c492131562d6a3e": {
+   "game": "Hobgoblin (128K)",
+   "doc": "hobgoblin.md",
+   "nex": {
+    "plain": "ae843df8d1be41afca60d57bd0f8a313",
+    "sprites": "cfe1a6306acf8df225c0a41edd64536a",
+    "nooutline": "f2d53ac8db8dcde6f0e9870cd909d193"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "hobgoblin",
+     "game": "Hobgoblin (128K)",
+     "doc": "hobgoblin.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ae843df8d1be41afca60d57bd0f8a313",
+      "sprites": "cfe1a6306acf8df225c0a41edd64536a",
+      "nooutline": "f2d53ac8db8dcde6f0e9870cd909d193"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "89aa30f2824f9f5c54e75ac87c2d8d0d": {
    "game": "Hudson Hawk (128K)",
    "doc": "hudson_hawk.md",
@@ -4538,6 +4556,32 @@
      },
      "grade": "machine-played",
      "mark": "bronze"
+    }
+   ]
+  },
+  "c4136ea5e3a5c49f2854469fed6eec9d": {
+   "game": "Impossaball (Hewson Consultants, 1987, 48K)",
+   "doc": "impossaball.md",
+   "nex": {
+    "plain": "dde8176295d1e7b48f084b90d6959cff",
+    "sprites": "d36a612946d9837624baba2802527a0d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "impossaball",
+     "game": "Impossaball (Hewson Consultants, 1987, 48K)",
+     "doc": "impossaball.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "dde8176295d1e7b48f084b90d6959cff",
+      "sprites": "d36a612946d9837624baba2802527a0d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
@@ -4750,39 +4794,7 @@
      "grade": "human-played",
      "mark": "beta"
     }
-   ],
-   "editions": [
-    "jack_the_nipper_2_ed812f36"
    ]
-  },
-  "812f365c792c8af30edafcf227843a96": {
-   "game": "Jack the Nipper II - In Coconut Capers",
-   "doc": "jack_the_nipper_2.md",
-   "nex": {
-    "plain": "520e023404b4ba54209aea0f87d2084c",
-    "sprites": "633a4b72eef9bdeb65837f60627c9054",
-    "enhanced": "786cd37c83bea3a161974a71210f0761"
-   },
-   "proof": "rebuild only",
-   "grade": "none",
-   "mark": "beta",
-   "variants": [
-    {
-     "record": "jack_the_nipper_2_ed812f36",
-     "game": "Jack the Nipper II - In Coconut Capers",
-     "doc": "jack_the_nipper_2.md",
-     "args": [],
-     "proof": "rebuild only",
-     "nex": {
-      "plain": "520e023404b4ba54209aea0f87d2084c",
-      "sprites": "633a4b72eef9bdeb65837f60627c9054",
-      "enhanced": "786cd37c83bea3a161974a71210f0761"
-     },
-     "grade": "none",
-     "mark": "beta"
-    }
-   ],
-   "edition_of": "jack_the_nipper_2"
   },
   "a4963e747af1145fe0f2710da592abc6": {
    "game": "Jet Set Willy",
@@ -4918,7 +4930,6 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
    "variants": [
     {
      "record": "karnov",
@@ -4930,8 +4941,7 @@
       "plain": "179986522d1dad0fec84155fcbf84c71",
       "sprites": "925333b45cb8210eeedf50becb411334"
      },
-     "grade": "human-played",
-     "mark": "beta"
+     "grade": "human-played"
     }
    ]
   },
@@ -5295,7 +5305,7 @@
    "game": "Magicland Dizzy",
    "doc": "magicland_dizzy.md",
    "nex": {
-    "plain": "621307dd014f2f0d8b81f12d000f5998",
+    "plain": "36832579c31a8dc7bb77a0524e288c3a",
     "sprites": "f0e32785990472fb01a8370e3a187e78"
    },
    "proof": "differential",
@@ -5309,7 +5319,7 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "621307dd014f2f0d8b81f12d000f5998",
+      "plain": "36832579c31a8dc7bb77a0524e288c3a",
       "sprites": "f0e32785990472fb01a8370e3a187e78"
      },
      "grade": "machine-played",
@@ -5399,12 +5409,11 @@
    "game": "Marsport (48K)",
    "doc": "marsport.md",
    "nex": {
-    "plain": "a710a170739ab6d81e75b6d40909547e",
+    "plain": "600b9062f210262b5570c3902fb6d9ff",
     "sprites": "a4a0bca07281dbb194a950ff6e40ac49"
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
    "variants": [
     {
      "record": "marsport",
@@ -5413,11 +5422,10 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "a710a170739ab6d81e75b6d40909547e",
+      "plain": "600b9062f210262b5570c3902fb6d9ff",
       "sprites": "a4a0bca07281dbb194a950ff6e40ac49"
      },
-     "grade": "human-played",
-     "mark": "beta"
+     "grade": "human-played"
     }
    ]
   },
@@ -5852,7 +5860,7 @@
    "game": "Monty is Innocent",
    "doc": "monty_is_innocent.md",
    "nex": {
-    "plain": "01d9e232070a4ba9d9d6fed0859bd2db",
+    "plain": "a34e77cdf32fac0e0ad5bc7774fcb9cb",
     "sprites": "c5282d423b8116772b2687f7338d97a7"
    },
    "proof": "rebuild only",
@@ -5866,7 +5874,7 @@
      "args": [],
      "proof": "rebuild only",
      "nex": {
-      "plain": "01d9e232070a4ba9d9d6fed0859bd2db",
+      "plain": "a34e77cdf32fac0e0ad5bc7774fcb9cb",
       "sprites": "c5282d423b8116772b2687f7338d97a7"
      },
      "grade": "none",
@@ -6487,6 +6495,38 @@
     }
    ]
   },
+  "8f54703ce4a8adaad197f8f20f2548e2": {
+   "game": "Pang (128K)",
+   "doc": "pang.md",
+   "nex": {
+    "plain": "b49112ee89b32d52f396da3188d5d5ab",
+    "sprites": "0ac348b7db5c78e38bcac57700bfddf6",
+    "sprites_nooutline": "b77a44c3121d154a2b12629df911b223",
+    "sprites_yellow": "cb659461af55466a77122427b6b0b289",
+    "sprites_magenta": "c04f4a0dcb290f7aa8b124e9ee2a46ac"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "pang",
+     "game": "Pang (128K)",
+     "doc": "pang.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b49112ee89b32d52f396da3188d5d5ab",
+      "sprites": "0ac348b7db5c78e38bcac57700bfddf6",
+      "sprites_nooutline": "b77a44c3121d154a2b12629df911b223",
+      "sprites_yellow": "cb659461af55466a77122427b6b0b289",
+      "sprites_magenta": "c04f4a0dcb290f7aa8b124e9ee2a46ac"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "75b969b9da612b72c7780e11a862dbdd": {
    "game": "Pentagram",
    "doc": "pentagram.md",
@@ -6521,44 +6561,8 @@
     }
    ],
    "editions": [
-    "pentagram_ed0d1560",
     "pentagram_ed3932d5"
    ]
-  },
-  "0d15604f65e8e767b8e82a69d2b6f75c": {
-   "game": "Pentagram",
-   "doc": "pentagram.md",
-   "nex": {
-    "plain": "a1a7017b6ca25d876456f2da297e21ed",
-    "sprites": "d06967d71926c1640b5e23757f5ff701",
-    "enhanced": "0251f9b282c319bf180648ff35732b2c",
-    "plain_loading": "3a044ab581a5fe31c8095ba0fcbf585d",
-    "sprites_loading": "d5eabdfdf5d30548d1fd4e2976953839",
-    "enhanced_loading": "cd753fb08c6471b03370bf3b3b0fa4e5"
-   },
-   "proof": "rebuild only",
-   "grade": "none",
-   "mark": "beta",
-   "variants": [
-    {
-     "record": "pentagram_ed0d1560",
-     "game": "Pentagram",
-     "doc": "pentagram.md",
-     "args": [],
-     "proof": "rebuild only",
-     "nex": {
-      "plain": "a1a7017b6ca25d876456f2da297e21ed",
-      "sprites": "d06967d71926c1640b5e23757f5ff701",
-      "enhanced": "0251f9b282c319bf180648ff35732b2c",
-      "plain_loading": "3a044ab581a5fe31c8095ba0fcbf585d",
-      "sprites_loading": "d5eabdfdf5d30548d1fd4e2976953839",
-      "enhanced_loading": "cd753fb08c6471b03370bf3b3b0fa4e5"
-     },
-     "grade": "none",
-     "mark": "beta"
-    }
-   ],
-   "edition_of": "pentagram"
   },
   "3932d537273f3e69affd0a244f7fbfd1": {
    "game": "Pentagram",
@@ -7827,6 +7831,32 @@
     }
    ]
   },
+  "91ae51b66ca148a1312b72d75bbabdf0": {
+   "game": "Sir Fred (48K)",
+   "doc": "sir_fred.md",
+   "nex": {
+    "plain": "0ad2a267c3caa861cd42d7bc92f55bc0",
+    "sprites": "04974062fbf318276b8599a9aff006f9"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "sir_fred",
+     "game": "Sir Fred (48K)",
+     "doc": "sir_fred.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0ad2a267c3caa861cd42d7bc92f55bc0",
+      "sprites": "04974062fbf318276b8599a9aff006f9"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "1432a6fb752b43ef1f22df8c3d0f17c3": {
    "game": "Sir Lancelot",
    "doc": "sir_lancelot.md",
@@ -7883,7 +7913,7 @@
    "game": "Smash TV",
    "doc": "smash_tv.md",
    "nex": {
-    "plain": "68b2f357221f36338d7ec704b15560b4",
+    "plain": "f20b781d70b4bc24d5cc7502aaf3c103",
     "sprites": "af7a59f22315e03299bda91758fbe20e"
    },
    "proof": "differential",
@@ -7897,7 +7927,7 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "68b2f357221f36338d7ec704b15560b4",
+      "plain": "f20b781d70b4bc24d5cc7502aaf3c103",
       "sprites": "af7a59f22315e03299bda91758fbe20e"
      },
      "grade": "human-played",
@@ -9073,6 +9103,36 @@
      "nex": {
       "plain": "f32f278aabbb8f372c8a39235472fa04",
       "sprites": "83d8661268900d117b00e90ba371e97d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "61996c3065a6242b8ce43525fbd361f9": {
+   "game": "Venturama (48K)",
+   "doc": "venturama.md",
+   "nex": {
+    "plain": "0ff126374524e9041a7ebe6197bf00cc",
+    "sprites": "d5771f63064d4ac67b0c123fde88a01c",
+    "nooutline": "b5b320776e58b85d536320fef4c5be56",
+    "steps": "5ce16fb76aeb536c1ddd1ead305138a3"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "venturama",
+     "game": "Venturama (48K)",
+     "doc": "venturama.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0ff126374524e9041a7ebe6197bf00cc",
+      "sprites": "d5771f63064d4ac67b0c123fde88a01c",
+      "nooutline": "b5b320776e58b85d536320fef4c5be56",
+      "steps": "5ce16fb76aeb536c1ddd1ead305138a3"
      },
      "grade": "human-played",
      "mark": "beta"

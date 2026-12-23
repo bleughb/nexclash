@@ -1,0 +1,33 @@
+{
+ "id": "lesson.hook-page-code-is-hook-code",
+ "kind": "pitfall",
+ "claim": "Code a hook runs from its own page over game memory (page 16 or more, never a 48K or 128K game's memory) is hook code: tools that count only code below 0x4000 make its interrupts game points the original never reaches.",
+ "limit": "A build that runs game code from a relocated page of 16 or more would be counted as hook code.",
+ "evidence": [
+  {
+   "game": "games/sir_fred.md",
+   "text": "Divergence check: R faults at the mover's returns, interrupt points unused; the interrupts were in the state page's code (0xCC00-0xCD7C). With page 16 and above as hook code they defer to the hook's return; only R after an interrupt stays unknown.",
+   "quote": "the check counted the state page's code (slot 6, 0xCC00 up) as game code",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "facts": {
+  "machine": "48K"
+ },
+ "words": [
+  "divergence",
+  "pacerun",
+  "hook code",
+  "page",
+  "interrupt",
+  "slot 6",
+  "R"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

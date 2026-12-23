@@ -1,7 +1,7 @@
 {
  "id": "lesson.prove-free-memory-by-access-scan",
  "kind": "pitfall",
- "claim": "Memory untouched in a recording is not proven free, so scan every wave, room and stage and prefer write-first bytes before choosing a tail site.",
+ "claim": "Memory untouched in the frames looked at is not proven free: scan the whole recording (`python -m nexclash.wholescan`), every wave, room and stage, and prefer write-first bytes before choosing a tail site.",
  "evidence": [
   {
    "game": "games/atic_atac.md",
@@ -28,10 +28,9 @@
    "shown_on": "analysis"
   },
   {
-   "game": "games/ruff_and_reddy.md",
-   "text": "Art mapped in slot 2 hid a room map that lies below 0x6000: read the game's data before mapping over it.",
-   "quote": "Art mapped in slot 2 hid a room map that lies below 0x6000: read the game's data before mapping over it.",
-   "shown_on": "unknown"
+   "game": "notes",
+   "text": "2026-12-24: two builds passed every quick check with a start-up tail on the game's data: 53 scenery colours first read at frame 35,598 of 64,808, and code first run at frame 23,981 of 96,570. The survey had looked at 15,000 frames. The survey and rom_paths now look at all of them.",
+   "shown_on": "simulator"
   },
   {
    "game": "games/magicland_dizzy.md",
@@ -49,9 +48,14 @@
   "write-first",
   "printer buffer",
   "untouched",
-  "stage"
+  "stage",
+  "whole recording"
  ],
  "review": "source-checked",
  "as_of": "0.1.7",
- "next_check": "Record which recordings a tail site was scanned over and warn when they are fewer than the stages the game has."
+ "enforced_by": [
+  "nexclash/wholescan.py",
+  "nexclash/survey.py",
+  "nexclash/nextboot.py"
+ ]
 }
