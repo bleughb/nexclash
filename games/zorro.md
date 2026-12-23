@@ -107,10 +107,10 @@ Moving figures: yes (preview shows Zorro and several enemies). GATE: CHECK - 1 C
 - Pace keys: K:LEFT, K:RIGHT, K:UP, K:DOWN, K:FIRE
 - Pace pass: 0xF2D2
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
-- Look moment 1: build 7a125f02: same room, the hero falls from the upper floor in both (two frames apart); he is dark white with his black ring and sword, solid; nothing behind him.
-- Look moment 2: build 7a125f02: same place; hero before the black pillar: his white body covers it, his black ring parts him from the light wall; bull, barrels, lying man and horseshoe black as in the original.
-- Look moment 3: build 7a125f02: same place; the guard steps out of the left doorway, dark red, sword and all, plain before the black arch where the original loses him; hero as before.
-- Look moment 4: build 7a125f02: same place; hero as before, the guard gone in both, nothing left in the doorway; no coloured cell anywhere.
+- Look moment 1: build e482caca: same room, the hero falls from the upper floor in both (two frames apart); he is dark white with his black ring and sword, solid; nothing behind him.
+- Look moment 2: build e482caca: same place; hero before the black pillar: his white body covers it, his black ring parts him from the light wall; bull, barrels, lying man and horseshoe black as in the original.
+- Look moment 3: build e482caca: same place; the guard steps out of the left doorway, dark red, sword and all, plain before the black arch where the original loses him; hero as before.
+- Look moment 4: build e482caca: same place; hero as before, the guard gone in both, nothing left in the doorway; no coloured cell anywhere.
 
 ## Build (B1)
 - Engine `zorro`: the box is shown one step earlier, sprites from the records' shown half in place of the copy.
