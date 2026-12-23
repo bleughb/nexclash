@@ -1,7 +1,7 @@
 # Fist II (128K, scrolling martial-arts fighting and exploration game)
 
 ## Next session
-Stage: A0 (survey and suitability) closes with this check; A1 (the design) is open. Inputs: fist_ii_the_legend_continues.z80 sha256 626d19803f5e, fist_ii_the_legend_continues.rzx sha256 e60ac5b0524d, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage A1).
+Stage: A1 (the design) closes with this check; B1 (hooks) is open. Inputs: fist_ii_the_legend_continues.z80 sha256 626d19803f5e, fist_ii_the_legend_continues.rzx sha256 e60ac5b0524d, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
 
 ## Snapshot and start (0b)
 128K; PC 62305 (0xF361); IM 1, DI, I = 0x00; up to 0 bytes below the interrupted SP; border 0. Plain: fist_ii_the_legend_continues.nex: tail at 0x5F16 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (193 bytes the game reads there, first 0x5B00); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
@@ -22,23 +22,86 @@ Moving figures: yes (preview.png: the player fighter, enemy fighters and a panth
 - observed: Start keys: title, ENTER; menu PLAYER OPTIONS / PLAY, CAPS+6 (down), then ENTER starts play (tested in the Python simulator on the file's snapshot: ENTER at frame 60, CAPS+6 at 350, ENTER at 450; 12 frames each, shorter or earlier presses of the down key did not move the menu).
 - inferred: Figures are composed into the same column buffer as the scenery (the preview shows them in the cell colour of the window they stand in).
 - inferred: Attribute colour windows follow the figures (green and purple boxes), so clash is visible around fighters.
-- unknown: which routine draws the figures into the columns and with which graphic table
-- unknown: the once-per-pass address for the pace check (no frame wait found)
-- unknown: play past the first 15000 of 96570 recording frames
+- observed (whole recording, 96,570 frames): every moving picture is drawn by ONE call, 0xB779 CALL 0xBC18: 51,188 pictures, 74,998 parts, one return address each. No other routine
+  draws a figure. Objects: pointers at 0x7802 (0xFFFF ends), 23 bytes each: +0 flags (bit 0 mirrored, bit 7 upside down; bits 5 and 6, double size, never set), +1 picture (0 none),
+  +2 X in 2-pixel units (84 = the view's left edge), +4 Y in lines (104 = the view's top line, screen line 24), +6 box now, +14 box before, +22 layer 0-2.
+- observed: objects 0 / 1 the player's body and head, 2 / 3 the opponent's, 4 / 5 ground shadows, 6 / 7 the hit star (picture 109), 8 picture 120, 9-11 panthers and throwing stars
+  (0xFFB8 on). Bodies share pictures 1-72 between player and opponents; heads 73-78 the hero, 79-84, 85-90, 91-96, 97-102 four opponent kinds; the LAST opponent has the
+  hero's own heads. So a figure's colour goes by its object and kind (0xACE5), never by the picture.
+- observed: picture table 0xC6AE (120 words, offsets from 0xC79E; a word 0 repeats picture 1): 95 pictures. All drawn with the game's own code over an empty and over a full buffer: each
+  row is solid from its first to its last ink pixel (mask tables 0xFD00, 0xFE00), black lines with paper inside, and nearly every figure has its own rim of one paper pixel.
+- observed: figures are drawn after the scenery, by layer, into the buffer 0xF117, then the rectangle is copied. They write no attribute: a figure takes the paper of the cells it
+  stands on, so his skin turns yellow, green, cyan in squares. Cells whose ink and paper are one colour hide him: blue pillars and black walls in the caves, white in the house
+  (over 10,000 cells under figures in the recording). That is the game's depth and must stay.
+- observed: nothing reads the figures' pixels. 20,000 frames replayed with every picture drawn into ROM (nowhere): no desync, R the same at all 39 points; only the
+  buffer, the screen, dead stack and the drawer's own address word 0xB520 differ.
+- observed: the main loop passes 0x69F4 once an update: 16,590 in the recording, 8.6 a second. A scroll step waits for one interrupt (0xC2C1 / 0xC573, HALT written there by 0xA5D7).
+- unknown: a pause key (none found in the main loop; two keys together at 0x6625 end the game)
 
 ## Patch plan (STANDARD 4-5)
-- Routine: not yet (stage 1)
-- Chosen: not yet (stage 1)
-- See-through effect: not yet (stage 1)
-- Player colour: not yet (stage 1)
-- Player figure: not yet (stage 1)
-- Figure outline: not yet (stage 1)
-- Figure mask: not yet (stage 1)
-- Blitter evaluation: not yet (stage 1)
+- Routine 0xB235: figure plotter. Evidence: 0xB4AB LD (DE),A
+- Routine 0xB8FD: back buffer writer. Evidence: 0xB95C LD (HL),A
+- Routine 0xBE4F: screen copier. Evidence: 0xBF2B LDIR
+- Routine 0xBDEF: screen copier. Evidence: 0xBDFE LDI
+- Routine 0xC378: scroller. Evidence: 0xC397 PUSH AF
+- Routine 0xC33C: character printer. Evidence: 0xC36B LD (HL),A
+- Routine 0xB130: attribute writer. Evidence: 0xB179 LD (DE),A
+- Routine 0xA534: erase. Evidence: 0xA53F LDIR
+- What they do: 0xB8FD the scenery under a rectangle, from tile codes at 0xA90C; 0xBE4F one rectangle; 0xBDEF the lower view, 80 lines, after a scroll step; 0xC378 left, 8 lines a call; 0xC5F0 the same to the right; 0xC33C a new column of scenery cells; 0xB130 the whole view, column by column; 0xA534 all colours of the view to black: a lost life, the end.
+- Chosen: patch.scratch-redirect (render.target.back_buffer true: 0xBF2B LDIR copies 0xF117 to the screen; plot.call_target_redirectable true: 0xB779 CALL 0xBC18 is the only call;
+  screen.gameplay_reads_figure_pixels false: the replay above; mem.hook_page_slot_free true: pages are mapped only inside the hooks, over the ROM area and at 0x6000, with interrupts off, and given back).
+- Chosen: optimise.pattern-cache (sprite.working_set_fits true: at most 12 patterns a body, two fighters with heads, shadow, star and three animals about 52).
+- Chosen: patch.display-atomic-switch (hook.updates_visible_image true: the sprites change at 0xB6AE, with the game's own copy).
+- Rejected: patch.attribute-shadow (the figures write no attribute). Rejected: patch.xor-shadow (the plotter masks, 0xB490 OR (HL)). Rejected: patch.figure-glide (later, see Smooth redesign).
+- Design asks: effects
+- The two effects: the hit star (picture 109) and the throwing star (111) go through the same call; they become sprites of the same shape, at the same place, for the same time. 0xA534 ran once in the recording (frame 95910, the end of the quest).
+- See-through effect: no: every row is drawn solid from its first to its last ink pixel (0xFD00, 0xFE00 masks); nothing shows through a figure.
+- Player colour: dark white
+- Player figure: frame 8071, 107,118-132,169: object 0 with head 73-78, the one the recorded keys move; he runs in place while the view scrolls; plain yellow ground behind him.
+- Figure outline: shape: the pictures have a rim of their own, one paper pixel round the black lines, but not everywhere and with corners; the build makes it anew, 4 neighbours, dark white, one colour for all.
+- Figure mask: none
+- Figure colours: by type: bodies 1-72 are shared, each fighter keeps his one colour for the whole game. Player dark white; opponents by kind (0xACE5): 1 bright red, 2 bright cyan, 3 bright yellow, 4 bright
+  blue, the last one (the hero's heads) bright white; panthers, throwing star, hit star, picture 120 bright white. All are colours the original's screen shows. The black lines and trousers stay
+  black in every figure; ground shadows stay black, no outline. Checked on a mock-up on every ground: yellow, green, cyan, black, the house's wood and white.
+- Blitter evaluation: used (pattern uploads, up to 12 x 128 bytes for a new pose, sprite DMA; docs/DDMA.md): only when a pose is not in the cache; no-blitter route kept as the fallback.
+- Default 1: met by design: all 95 pictures, every object, through the one call.
+- Default 2: scenery, score, text on the ULA. The hiding cells (ink = paper) are laid again over the sprites: Layer 2 priority colours, black, bright blue, white, bright yellow, in a ring of
+  columns that scrolls with the game's own copy; places without such cells need nothing.
+- Default 3: the game's own order: layer 0, 1, 2, then the table's order; the hiding cells in front.
+- Default 4: one fixed colour per figure, chosen by object and kind, never read from the screen.
+- Default 5: figures leave the screen when the original's do (list below); at the menu none is on show.
+- Clean scenery: possible: a map of tile columns that scrolls by whole cells, dark lines on coloured paper; Layer 2 ring (the same ring as the hiding cells), two 8K data pages of its own bank,
+  hooks 0x69D5, 0xC201, 0xC23D, 0xC2C3, 0xC575, 0xC31D, 0xC5D3, 0xB6AE. All 11 maps have a colour sheet corrected by hand; the owner has seen it running: "ok, i had concerns - new one looks great"
+  (2026-12-23). Off by default; the default loads none of its data.
+- Smooth redesign: possible, later. Scrolls by whole cells (8 pixels), one step every 8 frames while he runs, about 6 a second. Moved by 0xC25B-0xC31D (left) and 0xC50E-0xC5D3 (right). Map: 63 areas at 0x7B22
+  (13 bytes each), 11 different maps of up to 224 columns; a column is composed by 0xAEC0 from blocks (codes to 0xC492, colours to 0xC42F). Writers of the play area: the routines above and
+  0xC175 (text); nothing reads it back. Step 2 (a layer that slides, figures gliding between updates) looks possible, because all drawing hangs on four copies.
+- Options (NXC, all off): `No figure outlines`; `Clean scenery`. Player colour: the choice is offered with the picture.
+
+### When each figure leaves the screen (the build must not be earlier or later)
+| Event | Original | Build |
+|---|---|---|
+| an object ends (picture 0) | stays until the copy of its old box (0xB6AE) shows the scenery | its sprites go at that copy |
+| a new place (areas, caves, doors) | 0xB130 paints 30 columns from left to right in 16 to 27 frames; the old figures stand until their column is painted | the sprites' left clip edge moves with the column |
+| a scroll step | all figures are redrawn with the lower view (0xBDEF, or 0xBE4F when the box is the whole width) | the sprites change at that copy, not at the redraw |
+| a lost life, the end | 0xA534 turns all colours of the view black at once, then waits | sprites off at 0xA534, also under the end text |
+| title and menu | no figure drawn | none |
+
+### For B1
+- Hook 0xB779 (CALL 0xBC18): note object, picture, place; DE = 0x0000 (ROM: writes are lost, reads change no path), then the game's own routine runs. Time, registers and R stay the
+  original's; no wait table. Hook 0xB6AE, 0xC315, 0xC31A, 0xC5CB, 0xC5D0 (the copies): sprites of the copied group.
+- The body: solid pixels without the pixel at the rim. Gaps to leave open (between the legs down to the shadow, under an arm) cannot be told by a rule: one sheet of the 47 bodies, settled by eye once.
+- 356 different 16 x 16 patterns, 45,568 bytes (4 bits a pixel): three 16K banks. Mirrored and upside-down figures by the sprite's own flags. About 52 patterns a picture, two sets fit in 128.
+- Attributes change only while the beam is outside the figure's lines: no interrupt to hang it on (they are off 97% of the time). Wait for the beam, and win the time back with the scenery routine 0xB784 at 28 MHz.
+- Code in the ROM area (0x2800 on, as the scenery test build), data pages through slot 0, Layer 2 and patterns through slot 3 (0x6000: only the game's own page, given back).
+- Start-up tail 0x5F16 (128 bytes), printer buffer kept.
+- Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
 - [local: a menu quirk of this game only] failed: the first down-key presses did not move the menu cursor; 12-frame holds well after the menu appeared did. Sign: the hand pointer icon still animating.
-- [none: survey only] worked: nothing new
+- [card patch.scratch-redirect] worked: the picture routine draws into ROM instead of a scratch page: writes are lost, time and R stay exact. Evidence: 20,000 frames replayed, no desync. Applies when the plotter takes its address in a register, writes only through it, and what it reads back changes no path.
+- [local: the count is this game's own art] failed: the body as everything enclosed by ink: the neck is open (the head is another object) and the legs are closed by the shadow. Evidence: rendered table of 95 pictures. Earlier sign: heads and bodies are separate objects.
+- [card detect.behind-scenery] worked: cells with ink and paper of one colour hide a figure drawn in ink and paper: count them under the figures before a sprite goes in front. Evidence: over 10,000 cells in the recording.
 
 ## Friction
 - reuse: [none: nothing at survey]
