@@ -8139,6 +8139,32 @@
     }
    ]
   },
+  "4f8a2f026db9aed1c192bc5eff1a9531": {
+   "game": "Terra Cresta (128K)",
+   "doc": "terra_cresta.md",
+   "nex": {
+    "plain": "b8bc2dbae98346941f673fbc4c1002ef",
+    "sprites": "32f9e3debf3266110ce4562c0d83555c"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "terra_cresta",
+     "game": "Terra Cresta (128K)",
+     "doc": "terra_cresta.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b8bc2dbae98346941f673fbc4c1002ef",
+      "sprites": "32f9e3debf3266110ce4562c0d83555c"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "ff400566fee18b14e2b52647ae64eaae": {
    "game": "That Sinking Feeling",
    "doc": "that_sinking_feeling.md",
