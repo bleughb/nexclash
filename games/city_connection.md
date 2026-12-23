@@ -45,7 +45,7 @@ Stage: B2. One hook at the copy; build, engine and verifier are there. Start wit
 - Interrupts: off from the game's DI (0x814C) to its EI (0x81DC), the hook lies inside; the handler at 0xBFBF (tune, engine) never runs at 28 MHz.
 - Pictures: 94 fixed patterns loaded at the start (car 20 pictures, vans 8, cat 2, balloon, oil, spike, can, debris; `make_tables`), 16 for the pieces of the car's present picture, loaded in the waiting time when the picture changes, 18 for patterns cut by a road.
 - Sprites 16 x 16, 4 bits, clip window x 24-231, y 24-183 (row 23 is the lowest road, always whole, in front of every figure).
-- Hook memory: nothing in the game's RAM: stubs in free ROM bytes (0x3920), page 21 at slot 0 and the pattern banks 13-16 at slot 1 while the hook runs. ROM code never runs. Printer buffer 0x5B00 holds the vans' pictures: kept.
+- Hook memory: nothing in the game's RAM: stubs in free ROM bytes (0x3920), page 21 at slot 0 and the pattern banks 13-16 at slot 1 while the hook runs. Start-up tail 0xBFB3-0xBFE7 (stack, interrupt entry): filled with other values, the whole recording ran the same. Printer buffer 0x5B00 holds the vans' pictures: kept.
 - Nearest finished game: Bounder (records noted, padded copy); here nothing is noted and the figures stay on the ULA.
 - Default 1: met: car, vans, cat, balloon, oil, spikes, cans and the car's pieces are sprites, solid; letters stay.
 - Default 2: met: street, roads, panel, letters stay on the ULA.
