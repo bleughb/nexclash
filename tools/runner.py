@@ -3091,7 +3091,7 @@ def checks_tag(look=False):
     check had learnt since)."""
     if look not in _TAG:
         h, root = hashlib.md5(), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        for f in ['nexclash/%s.py' % m for m in ('pacerun', 'divergence', 'nextboot', 'simrun')] + ['tools/bulkmode.py'] * look:
+        for f in ['nexclash/%s.py' % m for m in ('pacerun', 'divergence', 'valueflow', 'nextboot', 'simrun')] + ['tools/bulkmode.py'] * look:
             with open(os.path.join(root, f), 'rb') as fh:
                 h.update(fh.read().replace(b'\r\n', b'\n'))
         _TAG[look] = 'checks ' + h.hexdigest()[:8]
@@ -3121,22 +3121,23 @@ def _b2_divergence(ctx, check=None):
     if at is None:
         print('Divergence: not run: no pass address (`- Pace pass: 0xADDR` in the notes)')
         return None
-    hz = None
+    hz, rzx = None, ctx['run'].get('rzx')
     try:
-        rzx = ctx['run'].get('rzx')
         hz = divergence.horizon_line(B2_VERIFY_FRAMES, simrun_frames(rzx)) if rzx and os.path.exists(rzx) else None
     except Exception:           # noqa: BLE001 - the horizon is a printed line only
         hz = None
-    ranges, wrong = divergence.declared(_notes(ctx))      # the notes' `- Build's own bytes:` lines: left out of the comparison, watched
+    ranges, wrong = divergence.declared(_notes(ctx))      # the notes' `- Build's own bytes:` and `- Figure buffer:` lines: left out of the comparison, watched
     if wrong:
-        return 'the notes\' `%s` line: %s (docs/BULK.md)' % (divergence.OWN_KEY, '; '.join(wrong))
+        return 'the notes\' `%s` / `%s` line: %s (docs/BULK.md)' % (divergence.OWN_KEY, divergence.FIGURE_KEY, '; '.join(wrong))
     for r in ranges:
-        ctx.setdefault('report', []).append('BUILD\'S OWN BYTES (not compared by the divergence check; say it in the PR): %s' % r)
+        ctx.setdefault('report', []).append('%s (not compared by the divergence check; say it in the PR): %s' % ('FIGURE BUFFER' if r.figure else 'BUILD\'S OWN BYTES', r))
+    figure = {'rzx': rzx, 'cache': os.path.join(os.path.dirname(out), 'figure_buffer_reads.json')} if rzx and os.path.exists(rzx) and any(
+        r.figure for r in ranges) else {}                 # who reads a declared figure buffer in the recording: replayed once for the same buffers
     screen = divergence.screen_too(_notes(ctx))           # the notes' `- Screen compared:` line: the screen is compared too
     survey = os.path.join(ctx['rundir'], 'survey', 'survey.json')     # it says whether the game reads R
     head = '# divergence inputs: build %s; start %s; keys %s; pass 0x%04X; %s, survey %s%s%s' % (
         os.path.basename(nexes[0]), start or '-', keys or '-', at, checks_tag(), bulkmode._md5(survey)[:8] if os.path.exists(survey) else '-',
-        ''.join('; own bytes %s' % r for r in ranges), '; screen compared' if screen else '')
+        ''.join('; %s %s' % ('figure buffer' if r.figure else 'own bytes', r) for r in ranges), '; screen compared' if screen else '')
     res = None
     if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(nexes[0]):
         kept = open(out, encoding='utf-8').read().rstrip().split('\n')
@@ -3149,7 +3150,7 @@ def _b2_divergence(ctx, check=None):
     if res is None:
         try:
             res = (check or divergence.run)(build_snapshot(ctx), nexes[0], at, start, _held(keys),
-                                            **({'ranges': ranges} if ranges else {}), **({'screen': True} if screen else {}))
+                                            **({'ranges': ranges} if ranges else {}), **({'screen': True} if screen else {}), **figure)
         except pacerun.Refused as e:
             print('Divergence: not run: %s' % e)
             return None
@@ -7867,8 +7868,8 @@ def selfcheck_path():
         own_ = '- Build\'s own bytes: 0x9320-0x9327: written by 0x8300-0x8327; read by 0x8300-0x8327: the cell composer, graphics blanked\n'
         was_, seen_ = open(notes, encoding='utf-8').read(), []
 
-        def own_div(z80, nex, at, start, keys, ranges=(), screen=False):
-            seen_.append([str(r) for r in ranges] + ['screen'] * screen)
+        def own_div(z80, nex, at, start, keys, ranges=(), screen=False, rzx=None, cache=None):
+            seen_.append([str(r) for r in ranges] + ['screen'] * screen + [rzx, os.path.basename(cache)] * bool(rzx))
             return dict(fake_div('PASS', 'timing', 0.99)(z80, nex, at, start, keys))
         lk['report'], got = [], []
         for t_ in (was_ + own_, was_ + own_, was_ + own_.replace('9327', '9326'), was_ + own_.replace('9327', '93FF')):
@@ -7879,6 +7880,19 @@ def selfcheck_path():
              and got[3] and not isinstance(got[3], Fault) and 'at most 64' in got[3] and len(lk['report']) == 3
              and all('BUILD\'S OWN BYTES' in x and 'graphics blanked' in x for x in lk['report'])
              and 'own bytes 0x9320-0x9326' in open(dv, encoding='utf-8').read(), 'B2 divergence: the build\'s own bytes: %r %r %r' % (got, seen_, lk['report']))
+        # a figure buffer of any size: passed on with the recording its readers are looked for in; none given, none passed
+        buf_, had_ = '- Figure buffer: 0x9320-0x9FFF: drawn by 0x8300-0x8327; copied by 0x8300-0x8327: the figures are sprites\n', lk['run'].get('rzx')
+        open(notes, 'w', encoding='utf-8').write(was_ + buf_)
+        got, lk['report'] = [], []
+        for rz_ in (None, notes):
+            lk['run']['rzx'] = rz_
+            with contextlib.redirect_stdout(io.StringIO()):
+                got.append(_b2_divergence(lk, own_div))
+            head_ = open(dv, encoding='utf-8').read().split('\n')[0]
+            os.remove(dv)
+        lk['run']['rzx'] = had_
+        want(got == [None, None] and seen_[-2] == [buf_[17:].strip()] and seen_[-1] == [buf_[17:].strip(), notes, 'figure_buffer_reads.json'] and 'figure buffer 0x9320-0x9FFF' in head_
+             and all(x.startswith('FIGURE BUFFER (not compared') for x in lk['report']), 'B2 divergence: a figure buffer: %r %r %r' % (got, seen_[-2:], lk['report']))
         open(notes, 'w', encoding='utf-8').write(was_ + '- Screen compared: the ULA screen stays the game\'s own\n')     # passed on, and in the head
         with contextlib.redirect_stdout(io.StringIO()):
             got = _b2_divergence(lk, own_div)

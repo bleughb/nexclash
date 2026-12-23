@@ -72,6 +72,22 @@ reader whose value then changes anything else fails too. At most 64 bytes a buil
 the screen or the system variables. The line stands in DIVERGENCE.txt, in the stage report and in what `marks.py release` says
 the PR must name. `python -m nexclash.divergence ... --own 0xA-0xB` lists who reads and writes a range: read that code, then write the line.
 
+A build that leaves its figures out of the buffer the game composes its picture in differs all over that buffer. It has a line of its own, of any size,
+one a buffer:
+
+    - Figure buffer: 0xEA00-0xFA83: drawn by 0x828A-0x8473, 0x84E9-0x88C0; copied by 0x8160-0x8281: the figures are sprites, not drawn into it
+    - Figure buffer: 0xFB22-0xFB69, 13 times 0x60 apart: drawn by 0xF5A2-0xF70F; copied by 0xF5A2-0xF70F: what lay under each figure
+
+The line proves nothing. The check does, on the original, over its own run and over the recording (100,000 frames at most; replayed once, kept in
+`FOLDER/pace/figure_buffer_reads.json`): every read of the bytes comes from the routines named, and what they read goes only onto the screen or
+back into the buffers. A jump, a loop count, an address, a port or a store made from it is a counted fault with its address, in a named routine too,
+and also when the game reads its picture back from the screen (`nexclash/valueflow.py`). All other memory is compared as before.
+- A save area (what lay under a figure) and a work area (a graphic shifted into place) need a line too when they differ. A width, a count or an address between
+  the pixels is no picture: leave it out (`N times 0xSTEP apart`).
+- In the build the named routines and its hooks may touch the buffer, nothing else. A routine at most 2,048 bytes, all together at most 4,096.
+- The registers a plotter that did not run would have left are no fault when the original, run on with the build's values in them, overwrites them before it reads them; the report counts them.
+- Try a line by hand: `python -m nexclash.divergence ORIGINAL BUILD --at 0xPASS --figure "0xA-0xB: drawn by ...; copied by ...: <what>" --rzx REC`.
+
 The screen's memory (0x4000-0x5AFF) is not compared, because most builds draw there differently. A game that keeps variables in it, with a build
 that leaves the ULA screen as the original's, says so: `- Screen compared: <why>`. The check then compares it like all other memory.
 
