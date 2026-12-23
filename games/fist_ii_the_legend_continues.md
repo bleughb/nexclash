@@ -16,14 +16,9 @@ Moving figures: yes (preview.png: the player fighter, enemy fighters and a panth
 
 ## Observations (basis; scope: this recording)
 - observed: 0xC297 is the screen blit of the view: it sets SP from 0xC4F5, calls 0xC33C, 0xC378 (8 lines, stack copy with POP, 3084480 block-copy bytes), 0xC32A (attributes); no CALL or JP names 0xC297 (reached by a table or jump).
-- observed: 0xB130 loops 30 times (B=30) calling 0xAEC0 with the column number in A (also 0xC1FE, 0xC23A): composes the view column by column into the buffer at 0xC400-0xC43F and above.
-- observed: 0xB626 (from 0xB5C8) draws through 0xBE4F (CALL at 0xB6AE): copies between positions held at 0xB6B4-0xB6B8 and 0xBD49-0xBD4D; 0xBDEF is an LDI copier to the screen; 0xC5F0 a second block copy.
-- observed: 0xB1A3 and 0xAEC0 write the buffer the copier reads.
 - observed: Interrupts mostly off (1091 accepted in 15001 frames): IM 2, I=0xFC, handler at 0xFFFF of one instruction; the game is not paced by the frame interrupt. LD A,R at 0x6BA8 and 0x6BCB (random).
 - observed: 128K machine; no 7FFD bank switch during play (bank 5 shown).
 - observed: Start keys: title, ENTER; menu PLAYER OPTIONS / PLAY, CAPS+6 (down), then ENTER starts play (tested in the Python simulator on the file's snapshot: ENTER at frame 60, CAPS+6 at 350, ENTER at 450; 12 frames each, shorter or earlier presses of the down key did not move the menu).
-- inferred: Figures are composed into the same column buffer as the scenery (the preview shows them in the cell colour of the window they stand in).
-- inferred: Attribute colour windows follow the figures (green and purple boxes), so clash is visible around fighters.
 - observed (whole recording, 96,570 frames): every moving picture is drawn by ONE call, 0xB779 CALL 0xBC18: 51,188 pictures, 74,998 parts, one return address each. No other routine
   draws a figure. Objects: pointers at 0x7802 (0xFFFF ends), 23 bytes each: +0 flags (bit 0 mirrored, bit 7 upside down; bits 5 and 6, double size, never set), +1 picture (0 none),
   +2 X in 2-pixel units (84 = the view's left edge), +4 Y in lines (104 = the view's top line, screen line 24), +6 box now, +14 box before, +22 layer 0-2.
@@ -73,13 +68,18 @@ Moving figures: yes (preview.png: the player fighter, enemy fighters and a panth
   house's wood and white, and the five places whose cave green the game repaints (0xA6EB): bright red in 35, 37, 38, 43, bright magenta in the last one, 62. The only fighter of a red place is kind 1:
   that is why kind 1 is yellow and kind 3 red, not the other way round as first planned.
 - Blitter evaluation: used: pattern uploads by sprite DMA, 128 bytes a move, only when a pose is not in the cache: 9,295 in the whole recording, 0.6 a copy, worst 20 (2,560 bytes); the attributes go through the Copper.
-- Checked over the whole recording (96,570 frames), the default build, and Clean scenery just before the black-screen fix: 42,497 figures, 14,472 copies, 4,320 scroll steps, 74 places, 1 blackout; 3206 pictures equal to the pixel, 4,394 views of the option as the sheet; 18,866 sprite lists, at most 27 sprites; no difference in registers, R, memory or speed.
+- Checked over the whole recording (96,570 frames), default and Clean scenery build: 42,497 figures, 14,472 copies, 4,320 scroll steps, 74 places, 1 blackout; 3206 pictures equal to the pixel, 4,394 views of the option as the sheet; 18,866 sprite lists, at most 27 sprites; no difference in registers, R, memory or speed.
 - Pace: 0xB779 a figure 529 T; 0xB6AE a copy 3,798 T with its list, worst 12,379; the composer pays them back (7,950 T a rectangle); a scroll step 8,100 T early, worst 64,826 late (its HALT); in all 1.1 % ahead on the simulator (no wait states), 0.6 % ahead on JNext, game state equal at 400 of 400 updates.
 - Pace meter and chance: the game draws random numbers from R, and a HALT moves R by the time waited, so two runs part after a while: the unmodified game against itself, started one frame later, at update 82, and then 6.2 % apart. Only figures with equal game state count: 0.6 % ahead (A held, 400 updates), 1.4 to 1.7 % ahead (D held, 140 updates); the runner's longer figure with D (1.036) is past that point.
+- Pace in long play (an independent tester, two emulators, counted from the game's key reads over the recorded stretches): most about 3 % faster than the original, the slowest about 1 % slower.
 - Pace start: 300-303:CAPS+6; 350-355:ENTER
 - Pace keys: D
 - Pace pass: 0x69F4
 - Held key: D, so that he is in the open at the look's four moments; with A he is behind the cave's black wall at two of them, as in the original (held by the verify's hiding-cell check and a film).
+- Look moment 1: build df127b52: same place; the fighter at the right edge, dark white with a light edge, cut by the view as in the original; the panther black with the same edge, its body where the original has it; the yellow ground shows between its legs.
+- Look moment 2: build df127b52: same place; he runs, whole and in one colour, trousers black; the ground shows between his legs down to the shadow; no square round him, bamboo and leaves as in the original.
+- Look moment 3: build df127b52: same place; same pose and colour; his foot stands in front of the leaves, as the original draws it; nothing left behind him.
+- Look moment 4: build df127b52: same place; his head is in front of the bamboo stems, whose lines go on beside it; same colour as in the other moments.
 - Default 1: met: all 95 pictures, every object, go through the one call 0xB779 that the build hooks.
 - Default 2: met: scenery, score and text stay on the ULA, no attribute is written (visible cells unlike the original: 0). The hiding cells (ink = paper) lie over the sprites as Layer 2 priority colours, black, bright blue, white, bright yellow, in a ring of 32 columns that scrolls with the game's own copy.
 - Default 3: met: the game's own order, layer 0, 1, 2, then the table's order; every sprite pixel equals the figures composed in that order (3206 pictures); the hiding cells in front.
@@ -119,11 +119,10 @@ Measured on the whole recording, from the address to the last frame that shows a
 - Keys: taps of 2 to 25 frames, standing, during and after a new place, after a pause and at the start of play: taken at the same frames as the original (2 frames about two in three, 4 always).
 - Game memory the build changes: 16 places of 3 bytes and, until the game starts, the tail's 53 bytes at 0x5F16. Scanned over the whole recording: the 16 places are only run, never written and never jumped into the middle of; 0x5F16 to 0x5F95 is run from frame 23,980 on, with the game's own bytes put back.
 - Long pause: 10,000 frames standing and 3,000 paused change nothing; the build has no clock (it counts lists, 1 to 127, and compares only equal or not).
+- The one frame of the blackout: when the beam is in the view as 0xA534 wipes the colours, that frame is half wiped, in the original too. There the wipe cuts the fighter with its rows; the build shows him whole for this one frame, because sprites change only below the view.
 - Black screen after game over: 194 frames, the original 195 (the game's own delay loop 0x612E).
 
 ### For B1
-- Hook 0xB779 (CALL 0xBC18): note object, picture, place; DE = 0x0000 (ROM: writes are lost, reads change no path), then the game's own routine runs. Time, registers and R stay the
-  original's; no wait table. Hook 0xB6AE, 0xC315, 0xC31A, 0xC5CB, 0xC5D0 (the copies): sprites of the copied group.
 - The body: solid pixels without the pixel at the rim. Gaps to leave open (between the legs down to the shadow, under an arm) cannot be told by a rule: GAPS in the engine, settled by eye once, one point a gap; the picture for the owner is with the first build.
 - 375 different 16 x 16 patterns, 48,000 bytes (4 bits a pixel): three 16K banks, a fourth spare for a painted build. Mirrored and upside-down figures by the sprite's own flags. At most 27 at once, two sets fit in 128.
 - Attributes change only while the beam is outside the figure's lines: the sprite list goes into the Copper, which writes it at line 184, below the view, or at once when a scroll step's copy
