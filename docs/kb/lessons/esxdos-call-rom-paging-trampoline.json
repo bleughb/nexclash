@@ -1,0 +1,31 @@
+{
+ "id": "lesson.esxdos-call-rom-paging-trampoline",
+ "kind": "method",
+ "claim": "A hook calling esxDOS (RST 8) from a build that maps a code page or alt ROM low must restore the ROM and automap the trap expects from a trampoline that stays mapped, then its own mapping; errors go to the game's error path.",
+ "limit": "Not built here (the SD save for a dedicated engine is not plumbed yet); see lesson.sd-save-needs-automap-on.",
+ "evidence": [
+  {
+   "game": "games/mercenary.md",
+   "text": "This build maps its code page at slot 1 and Layer 2 pages at slot 0 during its hooks and turns automap off at start: an SD save would need the trampoline.",
+   "quote": "A hook here needs an esxDOS call from a build that maps its code page at slot 1",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "inferred",
+ "area": "platform",
+ "words": [
+  "esxDOS",
+  "RST 8",
+  "ROM paging",
+  "trampoline",
+  "DivMMC",
+  "automap",
+  "SD save"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}
