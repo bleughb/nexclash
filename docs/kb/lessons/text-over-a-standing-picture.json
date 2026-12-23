@@ -1,0 +1,33 @@
+{
+ "id": "lesson.text-over-a-standing-picture",
+ "kind": "pitfall",
+ "claim": "A game may print its texts over part of the last picture and leave the rest standing, figures too: a hide at the end of play takes them out. Keep each figure until the original clears or draws over its cells.",
+ "limit": "Compare with the original wherever drawing stops, not only in play. A figure in clean cells (a car on black road) can be painted on the screen there; one that clashes stays a sprite, cut where the text stands.",
+ "evidence": [
+  {
+   "game": "games/trashman.md",
+   "text": "The first beta hid all sprites at the end of play, so the cars were gone from the street behind the accident's text, and at a street flip for some frames. The replay compared pictures only at drawn moments of play and passed.",
+   "quote": "a hide at the end of play is not free",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "hide sprites",
+  "text screen",
+  "message",
+  "report screen",
+  "game over",
+  "pause",
+  "standing picture",
+  "screen flip"
+ ],
+ "review": "source-checked",
+ "as_of": "0.1.8",
+ "stage": [
+  "A1",
+  "B1",
+  "B2"
+ ]
+}

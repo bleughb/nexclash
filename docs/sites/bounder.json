@@ -1,0 +1,213 @@
+{
+ "game": "bounder",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.figure.call",
+   "addr": "0x9043",
+   "bytes": "cd4595dde13ab68b",
+   "mask": "ffffffffffffffff",
+   "note": "the one CALL of the figure plotter (0x9545), five times a pass (one a record); x, y, picture are in local.figure.x / .y / .number; patched: CALL e_fig"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0x9545",
+   "bytes": "3aab9d3d280932ab9d111000cd3d99",
+   "mask": "ffffffffffffffffffffffffffffff",
+   "note": "the plotter: a beeper noise while local noise count 0x9DAB runs, then the scenery under the figure is saved and the picture drawn, masked, into the back buffer; not patched"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x9437",
+   "bytes": "2aba8b1121400610c5",
+   "mask": "ffffffffffffffffff",
+   "note": "LD HL,(0x8BBA) / LD DE,0x4021 / LD B,16: copies the 30 x 128 view from the back buffer to the screen; patched: JP e_copy"
+  },
+  {
+   "name": "local.copy.body",
+   "addr": "0x943A",
+   "bytes": "1121400610c5cd5394",
+   "mask": "ffffffffffffffffff",
+   "note": "the copier after its first instruction (HL = the view's first byte); called by e_copy"
+  },
+  {
+   "name": "local.restore.call",
+   "addr": "0x90B4",
+   "bytes": "cd3794cdf898",
+   "mask": "ffffffffffff",
+   "note": "CALL copier / CALL restore: the end of a pass; not patched"
+  },
+  {
+   "name": "local.save.restore",
+   "addr": "0x98F8",
+   "bytes": "214c980605c55e23",
+   "mask": "ffffffffffffffff",
+   "note": "writes the five saved pieces of scenery back into the buffer, last drawn first; not patched; e_copy writes the same bytes once more before the copy"
+  },
+  {
+   "name": "local.window.open",
+   "addr": "0x9145",
+   "bytes": "21eb58dd213f91",
+   "mask": "ffffffffffffff",
+   "note": "the message box: LD HL,0x58EB / LD IX,0x913F, falls into the box drawer; eight callers, all in play with interrupts off; patched: JP e_window"
+  },
+  {
+   "name": "local.pause.call",
+   "addr": "0xA549",
+   "bytes": "cd4c91010e08",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x914C: the pause box, in play with interrupts off; patched: CALL e_pause"
+  },
+  {
+   "name": "local.box.draw",
+   "addr": "0x914C",
+   "bytes": "3eff322e92cdce91",
+   "mask": "ffffffffffffffff",
+   "note": "draws a box (HL = its first colour cell, IX = its record); not patched: the options menu calls it too (0xA336, 0xA43C), with interrupts on"
+  },
+  {
+   "name": "local.window.record",
+   "addr": "0x913F",
+   "bytes": "727000020803",
+   "mask": "ffffffffffff",
+   "note": "the message window: colours, characters, 8 x 3 cells inside its frame",
+   "kind": "data"
+  },
+  {
+   "name": "local.wipe.step",
+   "addr": "0x91C4",
+   "bytes": "e118cedd217b91",
+   "mask": "ffffffffffffff",
+   "note": "POP HL / JR 0x9195: the next step of the box that closes over the view at the end of a game; HL = its corner cell; patched: JP e_wipe"
+  },
+  {
+   "name": "local.wipe.loop",
+   "addr": "0x9195",
+   "bytes": "dd218191dd360000",
+   "mask": "ffffffffffffffff",
+   "note": "the head of that loop; not patched"
+  },
+  {
+   "name": "local.title.picture",
+   "addr": "0xA284",
+   "bytes": "21005811015801ff",
+   "mask": "ffffffffffffffff",
+   "note": "LD HL,0x5800 / LD DE,0x5801: the title picture clears the colour cells first; patched: JP e_title"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x9015",
+   "bytes": "af32b48b32b28b21c496",
+   "mask": "ffffffffffffffffffff",
+   "note": "one pass of the figures: five plots, the copy, the restore; runs once a pass"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0x6000",
+   "bytes": "00000001070e0e1d1d3d3e2f372b371b",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the pictures: 72 bytes each, three columns of 24 bytes, 112 pictures",
+   "kind": "data"
+  },
+  {
+   "name": "local.mask.table",
+   "addr": "0xFF00",
+   "bytes": "fffcf8f8f1f0f0f0e3e0e0e0e1e0e0e0",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "cut-out of a byte: index = the row's byte OR the byte above, 0 = cleared",
+   "kind": "data"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xE000",
+   "note": "the back buffer, 4,096 bytes laid out like the screen, scrolled by local.scroll"
+  },
+  {
+   "name": "local.view.ptr",
+   "kind": "value",
+   "value": "0x8BBA",
+   "note": "the buffer address of the view's first byte"
+  },
+  {
+   "name": "local.scroll",
+   "kind": "value",
+   "value": "0x8BB8",
+   "note": "the buffer line at the top of the view"
+  },
+  {
+   "name": "local.figure.x",
+   "kind": "value",
+   "value": "0x9542",
+   "note": "the figure being drawn: x in pixels (0-0xDF)"
+  },
+  {
+   "name": "local.figure.y",
+   "kind": "value",
+   "value": "0x9543",
+   "note": "its y in lines of the view, 8 bits signed"
+  },
+  {
+   "name": "local.figure.number",
+   "kind": "value",
+   "value": "0x9544",
+   "note": "its picture, 255 = none"
+  },
+  {
+   "name": "local.level.attr",
+   "kind": "value",
+   "value": "0x917C",
+   "note": "the level's one attribute byte (0x915A takes it from the list 0x9171): ink and paper of the whole view"
+  },
+  {
+   "name": "local.message.due",
+   "kind": "value",
+   "value": "0x8BF1",
+   "note": "not 0 at the first pass of a level: its message box and the view's colours come after the copy (0x92AD)"
+  },
+  {
+   "name": "local.level.number",
+   "kind": "value",
+   "value": "0x8BEE",
+   "note": "the level, 1 up"
+  },
+  {
+   "name": "local.records",
+   "kind": "value",
+   "value": "0x8FD5",
+   "note": "five records of 10 bytes: x, y, picture, type, first picture, ...; the fifth is the ball"
+  },
+  {
+   "name": "local.pause.record",
+   "kind": "value",
+   "value": "0xA511",
+   "note": "the pause box: 23 x 7 cells"
+  },
+  {
+   "name": "local.pause.cell",
+   "kind": "value",
+   "value": "0x58C5",
+   "note": "its first colour cell"
+  },
+  {
+   "name": "local.window.cell",
+   "kind": "value",
+   "value": "0x58EB",
+   "note": "the message box's first colour cell"
+  },
+  {
+   "name": "local.save.list",
+   "kind": "value",
+   "value": "0x96C4",
+   "note": "the five saved pieces: buffer address, 96 bytes; 98 bytes each"
+  },
+  {
+   "name": "local.save.ptr",
+   "kind": "value",
+   "value": "0x98CC",
+   "note": "where the next piece is saved"
+  }
+ ]
+}
