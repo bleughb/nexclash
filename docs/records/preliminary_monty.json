@@ -70,7 +70,7 @@
   "title": "Preliminary Monty (128K)",
   "engine_col": "preliminary_monty (preliminary_monty.md)",
   "build": "preliminary_monty_sprites.nex (the plotter's figures as sprites over the unchanged double-buffered screen)",
-  "software": "Passed the checks of stage B2; the replay of the whole recording is still to do",
+  "software": "Passed the checks of stage B2; the whole recording was not replayed",
   "hardware": "KS3: 1.0 played by the owner 2026-12-22: \"preliminary monty plays well\"",
   "next": "A later rebuild: fixed figure colours (now the ink of the cell under the figure), the paint parts and the outline option; the full-replay stamp (B3)."
  },

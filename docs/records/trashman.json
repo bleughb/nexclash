@@ -71,7 +71,7 @@
   "title": "Trashman (48K)",
   "engine_col": "trashman (trashman.md)",
   "build": "trashman_sprites.nex (the dustman, the dog, cars, lorry and cyclists as solid sprites in one fixed colour each, 1-pixel outline)",
-  "software": "Passed the checks of stage B2; the replay of the whole recording is still to do",
+  "software": "Passed the checks of stage B2; the whole recording was not replayed",
   "hardware": "Not tested.",
   "next": "A hardware round."
  },

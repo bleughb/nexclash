@@ -75,7 +75,7 @@
   "title": "Quadrax (48K)",
   "engine_col": "quadrax (quadrax.md)",
   "build": "quadrax_sprites.nex (both explorers as sprites in front of the level)",
-  "software": "Passed the checks of stage B2; the replay of the whole recording is still to do",
+  "software": "Passed the checks of stage B2; the whole recording was not replayed",
   "hardware": "Not tested.",
   "next": "A hardware round."
  },

@@ -68,7 +68,7 @@
   "title": "Dun Darach (48K)",
   "engine_col": "dun_darach (dun_darach.md)",
   "build": "dun_darach_sprites.nex (the hero and the street people as solid sprites, inside the game's own mask with an outline in the street's paper colour, over the game's own scrolling window)",
-  "software": "Passed the checks of stage B2; the replay of the whole recording is still to do",
+  "software": "Passed the checks of stage B2; the whole recording was not replayed",
   "hardware": "Not tested.",
   "next": "Beta release; B3 (full replay, silver) optional after the owner's look."
  },
