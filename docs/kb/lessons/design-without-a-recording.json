@@ -1,0 +1,24 @@
+{
+ "id": "lesson.design-without-a-recording",
+ "kind": "method",
+ "claim": "A design can be made without a recording when the game keeps clean tables: read them, set the level number and let the game run, let a machine player read them, compare hidden picture and screen, prove free memory by marker bytes.",
+ "limit": "Three games, all with clean tables; a game that draws by code without tables is not proven. Weak: figure names, waiting times, real speed, order of events on the screen.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "Three blind designs held against designs made with recordings: every scene and table found but one room number; also pauses, a time-out monster and free memory the recordings never showed. One cause of a crash was missed.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "no recording",
+  "level number",
+  "machine player",
+  "marker bytes",
+  "free memory"
+ ],
+ "review": "extracted",
+ "as_of": "1.4.0"
+}

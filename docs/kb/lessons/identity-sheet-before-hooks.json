@@ -1,0 +1,23 @@
+{
+ "id": "lesson.identity-sheet-before-hooks",
+ "kind": "method",
+ "claim": "Before the hooks, draw a sheet of every picture number beside the figure and colour the design gives it, and look at it. A list of numbers lets one figure pass as another kind.",
+ "limit": "A person or a careful look decides the names; the sheet only makes them visible. Pictures no run has shown stay marked as unseen.",
+ "evidence": [
+  {
+   "game": "notes",
+   "text": "A figure had another kind's colour during one flight: the design had listed its picture number under the wrong figure, and only the tester saw it.",
+   "shown_on": "analysis"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "identity sheet",
+  "figure kind",
+  "picture number",
+  "wrong colour"
+ ],
+ "review": "extracted",
+ "as_of": "1.4.0"
+}

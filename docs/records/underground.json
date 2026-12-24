@@ -151,6 +151,12 @@
    "build": "bcb3b96d"
   }
  ],
+ "speed": {
+  "build": "bcb3b96d3d8836ac4d6377e6653f40fd",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-24"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

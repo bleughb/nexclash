@@ -666,6 +666,9 @@ def main():
     kb = knowledge.check()
     if kb:
         fail['knowledge data (python tools/knowledge.py check)'].extend(kb)
+    full = knowledge.full_cards()
+    if full:
+        warn['lesson cards that take no more evidence'].extend(full)
     import learncheck                     # lessons dispositioned, technique use, probes, new cards (docs/LEARNING.md)
     lb = learncheck.check({'heads': heads, 'c2': c2, 'mods': mods, 'cli': fl, 'has_section': has_section})
     if lb:

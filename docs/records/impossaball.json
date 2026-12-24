@@ -140,6 +140,12 @@
    "build": "d36a6129"
   }
  ],
+ "speed": {
+  "build": "d36a612946d9837624baba2802527a0d",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-24"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

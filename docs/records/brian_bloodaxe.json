@@ -124,56 +124,6 @@
    "build": "11332fcd"
   }
  ],
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-23",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "outline-1px-4way",
-    "pace-min-096",
-    "paint-required",
-    "outline-default-on",
-    "taste-calls-as-options"
-   ],
-   "build": "11332fcd0fe530de8357ff3fc7eb17e8",
-   "date": "2026-12-23",
-   "not_met": {
-    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
-   },
-   "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 2570, (119, 119): look there)",
-    "sprite-colours-fixed": "look item f: the notes say the game sets the colours of knight, swordsman, car, serpent, fins, sword, dagger, bomb, keys, money bag, plunger, gates, tank, scissors: 1 figure(s) change colour (one figure in two colours at different times: #00FF00/#B6B6B6 at frame 3179 (103, 65), #00FFFF/#FF00FF at frame 3211 (167, 71))",
-    "player-colour": "8 of 52 figures shown have it (dark white, the default), not confirmed as the player: look",
-    "figure-holes-see-through": "look item h: the gaps of 4 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 2831 (build frame 2829) at (24, 131))"
-   },
-   "look_open": {
-    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 2570, (119, 119): look there)",
-    "f": "the notes say the game sets the colours of knight, swordsman, car, serpent, fins, sword, dagger, bomb, keys, money bag, plunger, gates, tank, scissors: 1 figure",
-    "h": "the gaps of 4 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 2831 (build frame 2829) at (24, 131))"
-   },
-   "pace": 1.0015,
-   "b2": "2026-12-23"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "11332fcd0fe530de8357ff3fc7eb17e8",
-    "note": "not recorded",
-    "mark": "beta",
-    "earned": "2026-12-23",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
- },
  "checked": {
   "deps": {
    "asm/brian_bloodaxe_hooks.asm": "d1281a332775f45c",
@@ -233,5 +183,61 @@
   "date": "2026-12-23",
   "accepted": "brian_bloodaxe",
   "via": "registered"
+ },
+ "speed": {
+  "build": "11332fcd0fe530de8357ff3fc7eb17e8",
+  "pace": 1.0015,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-23"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "11332fcd0fe530de8357ff3fc7eb17e8",
+   "date": "2026-12-23",
+   "not_met": {
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 2570, (119, 119): look there)",
+    "sprite-colours-fixed": "look item f: the notes say the game sets the colours of knight, swordsman, car, serpent, fins, sword, dagger, bomb, keys, money bag, plunger, gates, tank, scissors: 1 figure(s) change colour (one figure in two colours at different times: #00FF00/#B6B6B6 at frame 3179 (103, 65), #00FFFF/#FF00FF at frame 3211 (167, 71))",
+    "player-colour": "8 of 52 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 4 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 2831 (build frame 2829) at (24, 131))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 2570, (119, 119): look there)",
+    "f": "the notes say the game sets the colours of knight, swordsman, car, serpent, fins, sword, dagger, bomb, keys, money bag, plunger, gates, tank, scissors: 1 figure",
+    "h": "the gaps of 4 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 2831 (build frame 2829) at (24, 131))"
+   },
+   "pace": 1.0015,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "11332fcd0fe530de8357ff3fc7eb17e8",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

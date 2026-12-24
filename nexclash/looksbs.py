@@ -253,11 +253,6 @@ def _unlzw(blob, bits, count, pal):
 
 
 # ---- matching ----
-def attr_score(a, b):
-    """Share of the 768 attribute cells equal in two ULA screens (0-1)."""
-    return sum(1 for i in range(6144, 6912) if a[i] == b[i]) / 768.0
-
-
 def _frame_view(path):
     from . import jnext as J
     f = J.Frame(path)
@@ -267,6 +262,7 @@ def _frame_view(path):
 def pick(before, after, moments=1):
     """before: [(frame, scr)]; after: [(name, scr, layer)] -> the best `moments` pairs (i, j, score), different frames each side;
     a build frame with no sprite pixel is not chosen."""
+    from .jnext import attr_score
     cand = sorted(((attr_score(b[1], a[1]), i, j) for i, b in enumerate(before) for j, a in enumerate(after) if a[2]),
                   key=lambda t: -t[0])
     got, ui, uj = [], set(), set()
