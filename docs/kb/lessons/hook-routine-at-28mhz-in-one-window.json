@@ -12,7 +12,8 @@
   {
    "game": "games/marsport.md",
    "shown_on": "simulator",
-   "text": "B2 2026-12-21: the show routine's full copy (46,991 T) left at 28 MHz by its hook pays for the sprite commit; the commit waits on the video line until 210 lines from the window's start: build over original 0.99 to 1.011 at 6.5 x and 8 x."
+   "text": "The show routine's own copy at 28 MHz pays for sending the pictures; the rest of the original's time is waited out by the video line, from a table (whole picture and each shutter step), less two lines for each record hook since the last wait: 0.99 to 1.01 of the original's at 6.5 x.",
+   "quote": "the original's time of each shutter step is a table"
   },
   {
    "game": "games/terra_cresta.md",
