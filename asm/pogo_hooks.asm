@@ -88,8 +88,11 @@ V_W     EQU ST+0x1E4            ; not-address: fill: 4 bytes, this row's figure 
 HLIB_V_PACE EQU ST+0x1C0        ; not-address: 26 bytes of the pace library's state (zero at start)
 HLIB_PACE_NL EQU 312            ; not-address: lines a frame, 48K timing
         DEFINE HLIB_PACE_LEAN
-T_OUT   EQU 256                 ; not-address: T at 3.5 MHz outside the window (the site's JP, save up to 28 MHz, rest
-                                ; from the caller's speed on) less half a line (the window starts anywhere in its line)
+        DEFINE HLIB_PACE_CAP 4992 ; not-address: the debt cap: one frame (312 lines x 16): a busy stretch is not repaid as a fast one
+T_OUT   EQU 620                 ; not-address: T at 3.5 MHz a call spends where the window does not see it (the site's JP and
+                                ; the save before the opening, the wait's end after its last line reading, rest from the
+                                ; caller's speed on), measured with the video line running on from call to call; at 256
+                                ; every call lost some 360 T that no later window repaid
 PCODE   EQU ST+0xC00            ; not-address: the page's code
 R_USED  EQU 0                   ; not-address: record fields
 R_CLS   EQU 1                   ; not-address
