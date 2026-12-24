@@ -9,11 +9,6 @@
    "shown_on": "unknown"
   },
   {
-   "game": "games/monty_is_innocent.md",
-   "text": "In the fast C replay an interior of a patched entry hit once means an interrupt between its first instructions.",
-   "shown_on": "simulator"
-  },
-  {
    "game": "games/highway_encounter.md",
    "text": "The verifier must permit reached displaced interiors, not arbitrary interior jumps.",
    "shown_on": "simulator"
