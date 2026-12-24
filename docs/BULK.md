@@ -58,6 +58,25 @@ that neither `Design asks` nor a standing answer covers (not a negated one: "no 
 `- Approved by standing answers of DATE (sha256 ...): <words>` at the end of the Patch plan (or in place of an `Approved: <...>` line); it is never an
 `Approved:` line of the user.
 
+### The design is a table that is replayed
+
+A design is not finished when it reads well. Write it as a table a script can run (every screen, every figure: which picture numbers it
+has, who draws it, in front of what, how it ends) and replay it against the game before the first hook:
+
+1. **Every recording, whole**, not one and not its first minutes. Each frame the table must name every figure on the screen; what it cannot name is a line to add.
+2. **Every key once in play, every timer run to its end** (time-out, pause, idle), with or without a recording: a recording shows only what that person did.
+3. **An identity sheet**: every picture number beside the figure and colour the table gives it, looked at. Numbers alone let a figure pass as another kind.
+4. **A figure of several parts** is one row with all its parts, and **every way it ends** (killed, off the edge, room change, game over) has its line.
+5. **Early or late is computed**, from the frame the original shows a change to the frame the table does, never judged by eye.
+6. **Planted faults**: take a row out, swap two kinds, end a figure a frame early. A replay that still passes checks nothing.
+7. **Hook variables never live in the alternate ROM**: a simulator keeps the write, the machine loses it.
+
+Without a recording, in this order: (1) read the game's tables; (2) set the level or room number and let the game run; (3) a machine player
+that reads the tables; (4) compare the hidden picture with the screen, pixel by pixel; (5) step 2 above; (6) marker bytes for free memory,
+read back at the end. It worked on three games that keep clean tables in memory; a game that draws by code without tables is not proven.
+Weak: the names of figures (use the sheet), waiting times, real speed, the order of events on the screen. Where there is a recording it
+stays the better judge of the final picture.
+
 ## The build's own bytes (the divergence check)
 
 B2's divergence check compares all game memory and every register at each pass. A build that blanks the figure graphics and lets
@@ -296,6 +315,35 @@ doccheck accepts a game without the paint names, or whose `- Default 4:` line tr
 pass tested exactly the recorded build from the present source (`built_from`, by mkrecord): another output or a changed game
 file ends it (rebuilt to the same MD5s: record the result again); a later fail refuses a new game, and warns for one on main. It is listed as
 RULES BEHIND.
+
+## Speed tag
+
+A game whose default build runs slower than the original says so (owner, 2026-12-24: "be sure to tag games that are <1.0 - there
+may be many reasons, so they should NOT fail"). The record field `speed` holds the pace of one build (its .nex MD5), the worst
+third, how and when it was measured, and the reason where known. The words are the same everywhere: "runs at 0.98 of the
+original's speed" (never rounded up), "full speed" from 1.00, "speed not measured" for no figure or another MD5. They stand in STATUS.md
+(column Speed), `docs/profiles/verified.json` (`speed`), the text after `patch`, and as the PR label `speed: below original`
+(`marks.py labels`, `marks.py release`). `python tools/marks.py speed` lists the games, slowest first; `speed GAME --reason TEXT`
+says why. A B2 pass writes the tag from its own pace step; `tools/speedtest.py` measures a released build. No figure is
+taken from prose. The tag fails nothing; the 0.96 minimum for a new build is separate and unchanged.
+
+## Start + speed test
+
+`tools/speedtest.py` measures a released game, for a release or an untagged one: it takes the plain and the default build (`--builds DIR`, found by
+the record's MD5s, else rebuilt), starts both in headless JNext (contended memory; set up as for the pace), presses the game's start keys, checks
+that play goes on and the figures show, and counts the same game updates in both, with the same keys, over at least 1,000 frames of play.
+
+    python tools/speedtest.py GAME [GAME ...] -j 2 --reference DIR --out DIR      (--all: every game; run again: goes on where it stopped)
+    python tools/speedtest.py GAME --write                                        (puts the result into the record's `speed` field)
+    python tools/speedtest.py --report --out DIR                                  (the results so far, slowest first)
+
+The keys come from the notes (`- Pace start:`, `- Pace keys:`, `- Pace pass:`), else the play profile, else the start of a recording, else common
+ones. Only updates in which both runs show the same moment count; where a clock-driven random number makes them drift apart, up to four runs
+with other keys are added together. It never guesses: `NOT REACHED` (no play, or no figures) and `NOT MEASURED` (too little of the same play)
+carry no figure, and `--write` leaves the record alone; the way out is a `- Pace start:` line in the notes. Look at `OUT/GAME/try0/look1.png`:
+plain and default build side by side. It measures one way of playing: a scrolling game whose player stands still reads too fast (one read
+0.998 with 1 screen shown and 0.93 while it scrolled), so read "N % of the picture moved" and give such a game its keys in the notes.
+After `--write`: `python -m nexclash.records views`.
 
 ## Limits, as built
 

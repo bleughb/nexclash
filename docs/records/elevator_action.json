@@ -147,6 +147,12 @@
    "build": "b661fa0f"
   }
  ],
+ "speed": {
+  "build": "b661fa0f1508cd9e7bc757c20a64a059",
+  "pace": 1.0014,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-24"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

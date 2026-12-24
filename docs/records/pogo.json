@@ -286,13 +286,23 @@
    "original": 527816
   }
  },
+ "speed": {
+  "build": "afff33de23803e5adb72e80172330d20",
+  "pace": 0.9942,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-23"
+ },
  "mark": {
-  "mark": "beta",
+  "mark": "bronze",
   "version": "1.0",
-  "date": "2026-12-23",
-  "by": "stage B2",
+  "date": "2026-12-24",
+  "by": "set",
   "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+   "who": "owner",
+   "date": "2026-12-24",
+   "machine": "KS3",
+   "build": "afff33de23803e5adb72e80172330d20",
+   "output": "sprites"
   },
   "rules": {
    "ids": [
@@ -322,6 +332,24 @@
    "pace": 0.9942,
    "b2": "2026-12-23"
   },
+  "board": [
+   {
+    "build": "afff33de23803e5adb72e80172330d20",
+    "board": "KS3",
+    "date": "2026-12-24",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "afff33de23803e5adb72e80172330d20",
+     "nooutline": "a5cdacf26508c67dbd6b89359129c825",
+     "solid": "f3fbc866810a0a938210faf58997b325",
+     "solidmagenta": "31474dde69df55e91d8164116e5fa075"
+    },
+    "sources": "bca474362979e7ad",
+    "note": "played by the owner, \"This is a pass, but with a flag for a fix\". Open: (1) the speech bubble at a lost life is see-through and must be solid; (2) the goal cube below the score glitches on occasion, cause not known"
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -362,18 +390,23 @@
      "solid": "f3fbc866810a0a938210faf58997b325",
      "solidmagenta": "31474dde69df55e91d8164116e5fa075"
     },
-    "mark": "beta",
-    "earned": "2026-12-23",
-    "by": "stage B2",
+    "mark": "bronze",
+    "earned": "2026-12-24",
+    "by": "set",
     "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
+     "who": "owner",
+     "date": "2026-12-24",
+     "machine": "KS3",
+     "build": "afff33de23803e5adb72e80172330d20",
+     "output": "sprites"
+    },
+    "passed": "B2 2026-12-23"
    },
    {
     "version": "1.1",
     "date": null,
-    "build": "4fcb49ff0afdfd140c16cfae386d66d6",
-    "note": "the speech bubble of a lost life solid in every build; no black marks on the goal cube (the original has them); the pace debt repaid from the game's own delay"
+    "build": null,
+    "note": "bubble solid, goal cube without marks, pace debt repaid"
    }
   ]
  }

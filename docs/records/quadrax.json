@@ -134,58 +134,6 @@
    "build": "51bfc910"
   }
  ],
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-23",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "sprite-colours-fixed",
-    "outline-1px-4way",
-    "pace-min-096",
-    "figure-holes-see-through",
-    "paint-required",
-    "outline-default-on",
-    "taste-calls-as-options"
-   ],
-   "build": "51bfc910559de0c97b274a0af494bbdc",
-   "date": "2026-12-23",
-   "not_met": {
-    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
-   },
-   "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
-    "player-colour": "4 of 8 figures shown have it (dark white, the default), not confirmed as the player: look"
-   },
-   "look_open": {
-    "d": "which figure is in front: no overlap at any moment tells it"
-   },
-   "pace": 1.0,
-   "b2": "2026-12-23"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "51bfc910559de0c97b274a0af494bbdc",
-    "note": "not recorded",
-    "builds": {
-     "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
-     "joystick": "4fbc1684112a5e76d140e10a8786f214"
-    },
-    "mark": "beta",
-    "earned": "2026-12-23",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
- },
  "checked": {
   "deps": {
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
@@ -244,5 +192,63 @@
   "date": "2026-12-23",
   "accepted": "quadrax",
   "via": "registered"
+ },
+ "speed": {
+  "build": "51bfc910559de0c97b274a0af494bbdc",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-23"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "51bfc910559de0c97b274a0af494bbdc",
+   "date": "2026-12-23",
+   "not_met": {
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 8 figures shown have it (dark white, the default), not confirmed as the player: look"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "51bfc910559de0c97b274a0af494bbdc",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "3a6a8c3700c54db5c2e90082d97e79a2",
+     "joystick": "4fbc1684112a5e76d140e10a8786f214"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

@@ -81,6 +81,7 @@ Record fields (docs/records/<name>.json; copy the nearest record, then edit):
   edition         the name of the PRIMARY record whose engine builds this dump of the game: an edition is its own record
                   (inputs, outputs, build, verification) with the primary's engine, modules, data, pin and rebuild args
                   (editions.problems). The views list it under its primary. Without a verify recipe it is built, NOT verified
+  speed           the speed tag of the default build (nexclash/speedtag.py; written by tools): never a gate, not a recipe field
   checked / verified   stamps written by selftest --stamp (dependency hashes, date); never by hand
 """
 import ast
@@ -96,6 +97,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from .recstore import RECORDS, load, all_records, rom_identity       # reading: build modules import recstore, not this file
 from .boardmark import board_say
+from . import speedtag
 PKG = os.path.join(ROOT, 'nexclash')
 # Every build and verification goes through the build core (the command code of auto / verify / convert ...: nexclash/
 # buildcore.py) and the engine table. nexclash.py is only the launcher (a command table and a loop, no build or verify
@@ -1033,7 +1035,8 @@ LEGEND = ('Notes in brackets say who played the recordings a game was checked ag
           'problems appear. "player unconfirmed": not yet recorded who played them. Mark: how well the game was checked, '
           'highest first: gold (a person played it 100%), silver (a whole-recording replay passed), bronze (a brief test by a '
           'person), beta (passed up to B2, not B3); docs/BULK.md "Check marks". BOARD FAIL: the latest test of the build '
-          'shown here on that board failed, whatever its mark.')
+          'shown here on that board failed, whatever its mark. Speed: the game updates of this build against the original\'s in the '
+          'same time; a build that runs slower is said to, and is no failure.')
 
 
 def replayed(rec, x=None):
@@ -1630,13 +1633,13 @@ def mark_cell(rec):
 
 
 def view_status(recs):
-    rows = ['| Game | Mark | Engine (file) | Sprite build | Software | Hardware | Next |', '|---|---|---|---|---|---|---|']
+    rows = ['| Game | Mark | Speed | Engine (file) | Sprite build | Software | Hardware | Next |', '|---|---|---|---|---|---|---|---|']
     for r in grouped(recs):
         if not r.get('in_status', True):
             continue
         st, note = r.get('status', {}), grade_note(r)
-        rows.append('| %s | %s | %s | %s | %s | %s | %s |' % (
-            st.get('title', r['game']), mark_cell(r), st.get('engine_col', '%s (%s)' % (r['engine'], r['doc'])), st.get('build', '-'),
+        rows.append('| %s | %s | %s | %s | %s | %s | %s | %s |' % (
+            st.get('title', r['game']), mark_cell(r), speedtag.text(r), st.get('engine_col', '%s (%s)' % (r['engine'], r['doc'])), st.get('build', '-'),
             note if note and st.get('software') == 'TBD' else st.get('software', '-') + (' (%s)' % note if note else ''),
             hardware_cell(r), '-' if FIRST_ROUND.fullmatch(st.get('next', '-')) and board_say(r, 'pass') and not board_say(r, 'fail')
             else st.get('next', '-')))
@@ -1679,6 +1682,7 @@ def _releases(r):
             'nex': {k: v['md5'] for k, v in r['outputs'].items()}, 'grade': SHOWN[grade(r)]}   # every release says
     if (r.get('mark') or {}).get('mark') and not board_say(r, 'fail'):       # its check mark (tools/marks.py): no bare word beside a board fail
         base['mark'] = r['mark']['mark']
+    base['speed'] = speedtag.view(r)
     if r.get('defer'):                                                                  # its grade: never implied
         base['deferred'] = dict(r['defer'])
     yield snap, base
@@ -1689,7 +1693,7 @@ def _releases(r):
             continue
         v = {'record': '%s rework %s' % (r['name'], x['name']), 'game': game, 'doc': r['doc'],
              'args': [a for a in x.get('args', []) if a != '--no-record'], 'proof': _proof(x),
-             'nex': {k: o['md5'] for k, o in x['outputs'].items()}, 'rework': True, 'grade': SHOWN[grade(r, x)]}
+             'nex': {k: o['md5'] for k, o in x['outputs'].items()}, 'rework': True, 'grade': SHOWN[grade(r, x)], 'speed': speedtag.view(x)}
         if x.get('env'):
             v['env'] = dict(x['env'])
         yield snap, v
@@ -1710,7 +1714,7 @@ def view_verified(recs):
         variants = sorted(vs, key=lambda v: v['record'])
         d = min(variants, key=lambda v: (bool(v.get('rework')), bool(v.get('env')), '--engine' in v['args'],
                                          len(v['game']), v['record']))
-        snaps[m] = dict({k: d[k] for k in ('game', 'doc', 'nex', 'proof', 'grade', 'mark', 'deferred') if k in d}, variants=variants)
+        snaps[m] = dict({k: d[k] for k in ('game', 'doc', 'nex', 'proof', 'grade', 'mark', 'speed', 'deferred') if k in d}, variants=variants)
     names = {r['name']: r for r in recs}
     for r in recs:                                  # editions: grouped under their primary (nothing for a game without)
         p = names.get(r.get('edition'))
@@ -1723,7 +1727,8 @@ def view_verified(recs):
                      'Snapshots with a recorded build: nex = the MD5s `nexclash.py patch` reproduces for the default '
                      'release; variants = every release of that snapshot (args: how it is selected; proof: '
                      'differential = replayed against a recording, otherwise not; grade: human-played / '
-                     'machine-played / none, who played the recordings its verification replays).', 'snapshots': snaps}
+                     'machine-played / none, who played the recordings its verification replays; speed: '
+                     'the default build against the original, below 1 = slower; text = the words to show a player).', 'snapshots': snaps}
 
 
 def verified_selfcheck():

@@ -1181,12 +1181,12 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
     nexload=True: the printer buffer starts as NEXLOAD leaves it (a build must put it back)."""
     import copy
     s = zt.Z80Snapshot(z80)
-    needs = rom_missing(nex, s, z80=z80)
     if patch is None:
         patch = zt.plain_patch(s, tail[0] if tail else None)
     if patch is not None:
         patch = copy.deepcopy(patch)          # apply() again on a fresh snapshot, caller's object untouched
         patch.apply(s)
+    needs = rom_missing(nex, zt.Z80Snapshot(z80), pc=s.pc, z80=z80)         # an engine's apply() may move the start (a file saved inside the ROM's interrupt)
     sysrom = sysrom if sysrom is not None else system_rom3()[0]
     st = boot(nex, s.pc, nexload=nexload, sysrom=sysrom, after=_tail_addr(nex))
     R, mem, bad = st['R'], st['mem'], list(st['bad'])
@@ -1338,7 +1338,8 @@ def selfcheck():
 
 def regblock_selfcheck():
     """A synthetic 48K snapshot + hook page, booted through the real stub: clean hooks pass check(); hook bytes under
-    the register block are reported (the Inferno m3a layout). -> list of failures."""
+    the register block are reported (the Inferno m3a layout); a patch whose apply() moves the start out of the ROM's interrupt
+    routine is booted to the moved start, not to the file's. -> list of failures."""
     import tempfile
     from .build import altrom_image
     hdr = bytearray(30)
@@ -1352,15 +1353,19 @@ def regblock_selfcheck():
         stub_extra, setup_call, hook_page_data, extra_banks, uses_printer_buffer = b'', None, b'', {}, False
         tail_addr = 0xA000
 
+        start = None
+
         def apply(self, snap):
-            pass
+            snap.pc = self.start or snap.pc
     bad = []
     with tempfile.TemporaryDirectory() as d:
         z80, nex = os.path.join(d, 'g.z80'), os.path.join(d, 'g.nex')
-        with open(z80, 'wb') as f:
-            f.write(bytes(hdr) + bytes(ram))
-        for label, under in (('clean', False), ('overlap', True)):
+        for label, under, pc, start in (('clean', False, 0x8000, None), ('overlap', True, 0x8000, None), ('moved start', False, 0x0049, 0x8000)):
+            hdr[6:8] = pc.to_bytes(2, 'little')
+            with open(z80, 'wb') as f:
+                f.write(bytes(hdr) + bytes(ram))
             p = P()
+            p.start = start
             page, rb, span = altrom_image(rom48(), 0x386E, bytes([0xC9] * 16))
             p.slot1, p.altrom = (24, rb), span
             if under:                                            # cap_in at rom_end + 3, as Inferno m3a
@@ -1378,7 +1383,7 @@ def regblock_selfcheck():
             if under and (not found or found[0][1] != 5):
                 bad.append('regblock: hook bytes under the register block not reported (%s)' % (got,))
             if not under and got:
-                bad.append('regblock: clean layout reported %s' % (got,))
+                bad.append('regblock: %s layout reported %s' % (label, got))
     return bad
 
 

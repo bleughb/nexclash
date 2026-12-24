@@ -144,6 +144,12 @@
    "clean_nooutline": "b0a9d0a2076686db8c2edfdda8aa1e21"
   }
  },
+ "speed": {
+  "build": "cf48d84d1dd6056c5bacd79ca8f9df54",
+  "pace": 0.9933,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-23"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",
