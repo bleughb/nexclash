@@ -59,7 +59,15 @@ R_QUICK EQU 0x80-20
 R_FLIP  EQU 0x80-17
 R_BURN  EQU 0x80-22
 R_OVER  EQU 0x80-20
-K_PLOT  EQU 128                 ; a plot's original time for a unit of its 28 MHz time, x 16 (core 3.03: 8)
+; A plot's original time for a unit of its 28 MHz time, x 16, for each plotter: the mean over play. The machine decides
+; it: core 3.03 reads memory at 28 MHz without a wait (8 x, and more: the original's screen bytes are contended);
+; a core or an emulator with the wait gives 6.5 to 7 x. kcal looks which it is, at the first plot.
+K16_FAST EQU 139                ; no wait
+K24_FAST EQU 128
+K16_WAIT EQU 111                ; a wait on every read
+K24_WAIT EQU 104
+KCAL_N  EQU 3                   ; kcal's loop: 3 x 256 x 48 T = 36,864 T at 28 MHz: 20 lines, 25 with the wait
+KCAL_WAIT EQU 23                ; lines from which the machine has the wait
 D_IN    EQU 0                   ; hook time the line counter does not see, 1/16 lines
 D_NEST  EQU 118                 ; the window reads a line too many (x K) and the wait and the exit run past it: measured
 D_PLAIN EQU 0
@@ -112,6 +120,8 @@ v_bank  EQU V+100               ; the bank at 0xC000 when a burn began
 v_trig  EQU V+103               ; not 0: something drew over the figures in this update
 v_vb    EQU V+101               ; bytes of the line this tile has: 1 or 2
 v_lc    EQU V+102               ; lines to go
+v_k16   EQU V+104               ; the pace constants of this machine (kcal); 0 = not looked yet
+v_k24   EQU V+105
 v_pat   EQU V+0x80              ; the pattern being built: 128 bytes
 v_pace  EQU V+0x100             ; hlib_pace's 26 bytes (the stack stays above them)
 stack_top EQU V+0x200
@@ -206,6 +216,9 @@ plot:   ld (v_w),a
         pop hl
         ld (v_in),hl
         call hlib_debt_open
+        ld a,(v_k16)
+        or a
+        call z,kcal
         ld hl,(v_sp)            ; the caller's return address: off the game's stack while the passes run
         ld e,(hl)
         inc hl
@@ -272,8 +285,13 @@ plot:   ld (v_w),a
         pop hl
         ld (v_out+8),hl
         call hlib_pace_tick     ; the window's lines so far are pass A's: K times that is its target
+        ld hl,v_k16
+        ld a,(v_w)              ; 3 bytes a row: the 16-pixel plotter
+        cp 3
+        jr z,.k
+        inc hl
+.k:     ld a,(hl)
         ld hl,(HLIB_V_PACE+2)
-        ld a,K_PLOT
         call hlib_mul8
         ld (v_target),hl
         call hlib_nest_open     ; what follows is the hook's own work
@@ -402,6 +420,48 @@ hidden: ld a,(SITE_LOCAL_PAGING)
 .b:     ld (v_page),a
         ld a,c
         ld (v_set),a
+        ret
+
+; kcal: does this machine wait on a memory read at 28 MHz? A loop of known length against the video line, twice: an
+; interrupt can lengthen one of them, never both, so the shorter counts. Inside the debt window: its 40 lines are paid
+; back. v_k16, v_k24 = this machine's constants.
+kcal:   call .run
+        push de
+        call .run
+        pop hl
+        ld a,l
+        cp e
+        jr c,.m
+        ld a,e
+.m:     cp KCAL_WAIT
+        ld hl,K24_FAST*256+K16_FAST
+        jr c,.s
+        ld hl,K24_WAIT*256+K16_WAIT
+.s:     ld (v_k16),hl
+        ret
+.run:   call hlib_line          ; -> DE = lines the loop took
+        push hl
+        ld de,KCAL_N            ; D = 0: 256 turns, E = 3 times
+.l:     nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        nop
+        dec d
+        jr nz,.l
+        dec e
+        jr nz,.l
+        call hlib_line
+        pop de
+        or a
+        sbc hl,de
+        jr nc,.p
+        ld de,HLIB_PACE_NL
+        add hl,de
+.p:     ex de,hl
         ret
 
 ; pass: the game's plotter once from the entry's registers, on the game's stack; back on the hook's stack with

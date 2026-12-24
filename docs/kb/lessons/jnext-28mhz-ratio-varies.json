@@ -1,8 +1,8 @@
 {
  "id": "lesson.jnext-28mhz-ratio-varies",
  "kind": "fact",
- "claim": "The speed ratio of 28 MHz to 3.5 MHz differs by game and by routine (wait states against contention), so measure the factor per game, and per routine when a fast window is used.",
- "limit": "Hardware values unmeasured.",
+ "claim": "The factor from 3.5 to 28 MHz is measured per routine, never taken as 8: about 6.5 for memory-bound code where 28 MHz waits on reads (JNext, core 3.02), 8 or more without the wait (core 3.03); a build for both looks at run time.",
+ "limit": "The wait is measured on boards (docs/kb/hardware); the per-routine factors are from emulators.",
  "evidence": [
   {
    "game": "games/quazatron.md",
@@ -27,6 +27,12 @@
    "text": "JNext: the render's K 6.17-6.28 by scene; a fixed or averaged K lagged, the latest run-time calibration sample tracks it",
    "quote": "K 6.17-6.28 depending on the scene (contention share)",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/where_time_stood_still.md",
+   "text": "K 128 for both plotters read 0.93 in JNext (its 28 MHz waits on reads) and 1.04 in an emulator without the wait. kcal picks 111 / 104 or 139 / 128 at the first plot: 1.00 in both.",
+   "quote": "one factor cannot serve a machine with the 28 MHz read wait and one without it",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",
@@ -38,7 +44,8 @@
   "wait states",
   "JNext",
   "contention",
-  "pace window"
+  "pace window",
+  "calibration"
  ],
  "review": "source-checked",
  "as_of": "0.1.7"

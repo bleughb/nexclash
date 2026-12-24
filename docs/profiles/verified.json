@@ -11801,15 +11801,15 @@
    "doc": "where_time_stood_still.md",
    "nex": {
     "plain": "e8c5e50a32e8868c9740d742104da786",
-    "sprites": "12c88f57c0798655fde5821f03f26ac1"
+    "sprites": "09c4b1abac6743ac58dd8b824ee03835"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
    "speed": {
-    "text": "runs at 0.93 of the original's speed",
-    "pace": 0.93,
-    "worst": 0.862,
+    "text": "runs at 0.9982 of the original's speed",
+    "pace": 0.9982,
+    "worst": 0.9979,
     "date": "2026-12-24"
    },
    "variants": [
@@ -11821,14 +11821,14 @@
      "proof": "differential",
      "nex": {
       "plain": "e8c5e50a32e8868c9740d742104da786",
-      "sprites": "12c88f57c0798655fde5821f03f26ac1"
+      "sprites": "09c4b1abac6743ac58dd8b824ee03835"
      },
      "grade": "human-played",
      "mark": "silver",
      "speed": {
-      "text": "runs at 0.93 of the original's speed",
-      "pace": 0.93,
-      "worst": 0.862,
+      "text": "runs at 0.9982 of the original's speed",
+      "pace": 0.9982,
+      "worst": 0.9979,
       "date": "2026-12-24"
      }
     }
