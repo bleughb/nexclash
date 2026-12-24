@@ -1829,7 +1829,7 @@ def _b2_record(ctx):
 
 
 CARD_BUDGET_STEP = 'technique cards keep their 600-word budget (a card edit of this stage is caught here, not at B3)'
-VIEWS_STEP = ('the generated views (STATUS.md, docs/VERIFICATION.md, docs/profiles/verified.json) match the records: a file '
+VIEWS_STEP = ('the generated views (STATUS.md, GAMES.md, docs/VERIFICATION.md, docs/profiles/verified.json) match the records: a file '
               'test before the counted runs, so stale views are refused here and spend no attempt (the runner never writes them)')
 
 
