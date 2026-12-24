@@ -236,7 +236,8 @@ def join(parts):
 def judge(runs, frames=FRAMES):
     """The result of one input from what its runs gave -> {result, why, pace, worst, frames, updates}. A run: {started, plain, build
     (P.load()'s update rows from play on), idle (scene agreement of the plain run with the one without keys, per picture), same
-    ([(update index, together())]), equal (pictures that are the plain build's own), figures ([what the build draws, per picture])}."""
+    ([(update index, together())]), equal (pictures that are the plain build's own), figures ([what the build draws, per picture]), alive
+    (the build's last pictures differ)}. Few updates alone are no stop: the address counted may be one the build runs less often."""
     import bulkmode
     no = lambda kind, why, **k: dict({'result': kind, 'why': why}, **k)
     parts = []
@@ -247,7 +248,10 @@ def judge(runs, frames=FRAMES):
         if len(uo) < 20:
             return no(NOT_REACHED, 'the plain build runs its update %d times after the start keys' % len(uo))
         if len(ub) < len(uo) // 4:
-            return no(FAULT, 'the plain build runs %d updates, the default build %d: it stops or hangs' % (len(uo), len(ub)))
+            few = 'the plain build runs %d updates, the default build %d: ' % (len(uo), len(ub))
+            if run.get('alive'):
+                return no(NOT_MEASURED, few + 'its picture goes on changing, so the address counted is no measure for this build')
+            return no(FAULT, few + 'it stops or hangs')
         if run['idle'] and min(run['idle']) >= 0.999:
             return no(NOT_REACHED, 'the picture is the same with and without keys: the game does not read them there')
         drawn = max(sum(1 for x in run['figures'] if x), run['equal'])      # equal: figures on the ULA picture, as the original's
@@ -267,6 +271,16 @@ def judge(runs, frames=FRAMES):
         return no(NOT_MEASURED, 'the two runs are not in the same game: ' + '; '.join(drift.values()), frames=n, updates=len(uo))
     r = bulkmode.emu_phases(res)
     return dict(result=OK, why='', pace=speedtag.cut(r['all']), worst=speedtag.cut(min(r['quiet'], r['busy'])), frames=n, updates=len(uo), runs=len(runs))
+
+
+def changing(nex, prof, probe, d, end, card):
+    """Does the picture of a build that runs few updates still change at the end? Pictures by frame, not by update, of its last 400 frames."""
+    shutil.rmtree(d, ignore_errors=True)
+    at = [J.start_frame(nex) + end - 400 + 50 * k for k in range(8)]
+    text = P.script(nex, prof, probe, 10 ** 6, 1, False, end) + ''.join('on scanline 0 once when FRAME >= %d do\n  screenshot "a%d.png"\nend\n' % (f, k) for k, f in enumerate(at))
+    J.launch(nex, text, d, end, card).wait(timeout=900)
+    seen = [scene(p) for p in sorted(glob.glob(os.path.join(d, 'a*.png')))]
+    return sum(a != b for a, b in zip(seen, seen[1:])) >= 3
 
 
 def attempt(orig, nex, prof, out, frames=FRAMES):
@@ -300,7 +314,8 @@ def attempt(orig, nex, prof, out, frames=FRAMES):
         plain, build = take('plain'), take('build')
         bo, bb, both = bases(list(plain.values())), bases(list(build.values())), [u for u in at if u in plain and u in build]
         log = os.path.join(out, 'build', 'run.log')
-        runs.append({'started': bool(os.path.isfile(log) and (J.records(log, ('START',)) or ub)), 'plain': uo[first - 1:], 'build': ub[first - 1:],
+        alive = len(ub) >= len(uo) // 4 or changing(nex, keyed, probe, os.path.join(out, 'alive'), end, card)
+        runs.append({'alive': alive, 'started': bool(os.path.isfile(log) and (J.records(log, ('START',)) or ub)), 'plain': uo[first - 1:], 'build': ub[first - 1:],
                      'idle': [agree(idle[u], plain[u]) for u in at if u in idle and u in plain],
                      'same': [(u - first, together(plain[u], build[u], bo, bb)) for u in both], 'equal': sum(plain[u] == build[u] for u in both),
                      'moved': moved(list(plain.values())),
@@ -501,6 +516,7 @@ def selfcheck():
     for what, k, kind, word in (
             ('a build that never starts', dict(started=False), FAULT, 'does not start'),
             ('a build that hangs', dict(build=rows(300, 4, hang=30)), FAULT, 'stops or hangs'),
+            ('few updates, but the picture goes on', dict(build=rows(300, 4, hang=30), alive=True), NOT_MEASURED, 'no measure for this build'),
             ('a menu that is never left', dict(plain=rows(3, 4)), NOT_REACHED, 'after the start keys'),
             ('keys the game does not read', dict(idle=[1.0, 1.0]), NOT_REACHED, 'with and without keys'),
             ('no figures', dict(figures=[None] * 9 + ['sprites'] * 3), NOT_REACHED, 'figures in 3 of 12'),
