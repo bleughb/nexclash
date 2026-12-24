@@ -272,6 +272,9 @@ import nextrom      # noqa: E402
 def env():
     """This interpreter first on PATH, with its scripts folders (a `pip install --user` tool such as ruff is found)."""
     e = dict(os.environ)
+    b = subprocess.run(['git', 'branch', '--show-current'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    if b:
+        e.setdefault('GITHUB_HEAD_REF', b)                  # as CI sets it: a check that trips over it fails here first
     here = os.path.dirname(sys.executable)
     extra = [here, os.path.join(here, 'Scripts'), sysconfig.get_path('scripts')]
     try:

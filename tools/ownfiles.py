@@ -272,6 +272,14 @@ def report(what, holds, bad, allowed):
 
 
 def selfcheck():
+    from unittest import mock
+    with mock.patch.dict(os.environ):                       # GitHub names the pull request's own branch here, not the made-up ones
+        for k in ('GITHUB_HEAD_REF', 'GITHUB_EVENT_NAME'):
+            os.environ.pop(k, None)
+        return _selfcheck()
+
+
+def _selfcheck():
     import tempfile
     bad = []
     from nexclash import records
