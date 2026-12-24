@@ -1,7 +1,9 @@
 # Dependencies
 
+The short list for readers is [SOFTWARE.md](SOFTWARE.md); this page is the full reference (licences, authors, install commands).
+
 Everything outside this repository that nexclash uses, with maker, licence and source. Game files are not dependencies:
-the toolkit never downloads them (your game: README.md; reference files: docs/MAINTAIN.md).
+the toolkit never downloads them (your game: docs/GUIDE.md; reference files: docs/MAINTAIN.md).
 Check what is installed: `python tools/depcheck.py --for convert|build|maintain [--all]` (`--json` for scripts and agents; also
 `nexclash.py deps`). It only looks; it never downloads, builds or installs anything.
 convert = patch a game with an existing engine; build = a new game through the stages and `contribute`; maintain = CI,

@@ -24,7 +24,7 @@ First time in a checkout: `python tools/depcheck.py --for build` lists what is m
    range, BASIC programs). A lead for whether one snapshot can stand for the whole tape; never proof.
 2. When the sprite build works (`patch` / `auto` wrote `MyGame.nxc`; `--nex` for the .nex files to
    test): `python nexclash.py contribute MyGame --report MyGame_session/MyGame_nexclash/MyGame_report.txt`
-   (the report `new`/`auto` wrote; same path as README.md).
+   (the report `new`/`auto` wrote; same path as docs/GUIDE.md).
    The zip holds only files the session added or changed in the toolkit (code, .asm, profile,
    docs), the nexclash report, and the matching `MyGame.nxc` and `MyGame.nxcr` from the report's folder. The .nxc is always part of a finished hand-back, and making it needs a C compiler or a zx0 binary
    (`python tools/depcheck.py --for build`). The playable patch
