@@ -146,6 +146,12 @@
    "build": "aaf05804"
   }
  ],
+ "speed": {
+  "build": "aaf05804800f5ddfa235535f62df06d0",
+  "pace": 0.9938,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-24"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

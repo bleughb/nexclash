@@ -149,6 +149,12 @@
    "why": "Intentional three-byte jump to the IM 1 hook (e_isr) in the alt ROM image 1; the verify follows it at every recorded interrupt, and the displaced instructions run at its end"
   }
  ],
+ "speed": {
+  "build": "d5771f63064d4ac67b0c123fde88a01c",
+  "pace": 0.999,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-24"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

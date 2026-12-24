@@ -299,6 +299,15 @@
   "accepted": "where_time_stood_still",
   "via": "row"
  },
+ "speed": {
+  "build": "12c88f57c0798655fde5821f03f26ac1",
+  "pace": 0.93,
+  "worst": 0.862,
+  "how": "emulator (JNext), start + speed test against where_time_stood_still.nex",
+  "frames": 1162,
+  "updates": 188,
+  "date": "2026-12-24"
+ },
  "mark": {
   "mark": "silver",
   "version": "1.0",

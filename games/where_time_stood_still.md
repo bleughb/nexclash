@@ -65,6 +65,9 @@ Moving figures: yes (gate pass; survey GATE OK on 15,001 frames: every CALL site
 - 7 Pace and music against the original over a few minutes of walking and scrolling.
 
 ## Patch plan (STANDARD 4-5)
+- Pace start: 100-114:4; 200-214:0; 300-314:Y; 400-414:4; 500-514:0; 600-614:Y
+- Pace keys: 5, 6, 7, 8
+- Pace pass: 0x999C
 - Chosen: patch.display-atomic-switch (two sprite sets, one for each screen; the set for a screen is shown at the flip that shows the screen). Chosen: patch.pace-limiter, patch.preserve-r, patch.restore-speed (hook library defaults). Chosen in spirit: patch.scratch-redirect (the game's own loop draws the converted figure somewhere else): here the plotter runs twice on the figure's own piece of the hidden screen, once cleared to 0 (gives the ink: graphic AND M) and once set to 1 (gives the cut-out: where the result is 0), then the piece is put back.
 - Rejected: patch.xor-overlay-keep-ula (measured: nothing reads figure pixels, so the figures need not stay on the ULA). Rejected: patch.pixel-ownership (untested; the cut-out and the ink come from the two runs). Rejected: patch.hybrid-display-replacement (untested; the scenery stays the game's).
 - Memory: hook code in the alt ROM over ROM 0 (the game keeps ROM 0 paged: 7FFD values 0x01 / 0x09 in play); hook state in a Next page at slot 2 while a hook runs (the handler never touches slot 2, and every 7FFD write resets slots 0 and 1).
@@ -84,6 +87,7 @@ Moving figures: yes (gate pass; survey GATE OK on 15,001 frames: every CALL site
 - [kb lesson.whole-recordings-find-rare-paths: evidence added] the 2,000-frame quick runs kept no 24-pixel plot made while figures were kept, so the set-full and too-tall cases never met one; the full run's kept states did, and 4 of 16 such cases failed: burn_now walks each kept figure with v_w and left the last one's width, so the game's own plot then went to the 16-pixel plotter. Fixed (full keeps the plot's width round the burn); the 20,000-frame run PLAYBOOK 6 asks for at the end of stage 2 would have found it before the full run.
 - [doc docs/NXC_PATCHES.md §6. Checks before committing] the first rebuilt pair carried "Verify : not requested" as its proof: nxcout.proof takes any "Verify" line as the run's replay; the engine now prints "Replay : none in this run" and the pair carries the record's verified proof.
 - [local: the NXC project mapped this release] the NXC repository's WTSS recipe matched this snapshot at every span and its scenery and stamp spans follow from the game's tables, so the recipe is the NXC mapping carried into the profile and expanded at build time.
+- [kb lesson.pace-averages-hide-scene-types: a quiet screen is a scene type too] standing still the build read 0.9985, scrolling 0.93 (worst third 0.862); `Pace keys:` now makes every measurement scroll.
 
 ## Friction
 - reuse: [tool nexclash.nxcout] nxcout.make and nxcr.publish packaged the pair; Light Force's packager pattern (trainers, tapes, loading picture) and the NXC project's recipe were reused, not rewritten.

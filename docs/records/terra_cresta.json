@@ -125,13 +125,23 @@
    "sprites": "32f9e3debf3266110ce4562c0d83555c"
   }
  },
+ "speed": {
+  "build": "32f9e3debf3266110ce4562c0d83555c",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-23"
+ },
  "mark": {
-  "mark": "beta",
+  "mark": "bronze",
   "version": "1.2",
-  "date": "2026-12-23",
-  "by": "stage B2",
+  "date": "2026-12-24",
+  "by": "set",
   "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+   "who": "owner",
+   "date": "2026-12-24",
+   "machine": "KS3",
+   "build": "32f9e3debf3266110ce4562c0d83555c",
+   "output": "sprites"
   },
   "rules": {
    "ids": [
@@ -158,6 +168,21 @@
    "pace": 1.0,
    "b2": "2026-12-23"
   },
+  "board": [
+   {
+    "build": "32f9e3debf3266110ce4562c0d83555c",
+    "board": "KS3",
+    "date": "2026-12-24",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "32f9e3debf3266110ce4562c0d83555c"
+    },
+    "sources": "0fee1076049654a4",
+    "note": "played by the owner; at the menu a press of 1 can run on into 5, define keys: he accepts it; Kempston works"
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -188,12 +213,17 @@
     "date": null,
     "build": "32f9e3debf3266110ce4562c0d83555c",
     "note": "the WINGER READY text and the figures at the view's top no longer late for the beam (all images built before the first life, sprites written before the beam comes to them); the exploding ship and the flying ship have images of their own; the docked wings in their right shape",
-    "mark": "beta",
-    "earned": "2026-12-23",
-    "by": "stage B2",
+    "mark": "bronze",
+    "earned": "2026-12-24",
+    "by": "set",
     "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
+     "who": "owner",
+     "date": "2026-12-24",
+     "machine": "KS3",
+     "build": "32f9e3debf3266110ce4562c0d83555c",
+     "output": "sprites"
+    },
+    "passed": "B2 2026-12-23"
    }
   ]
  }

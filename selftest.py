@@ -1910,6 +1910,7 @@ def tools_check(src, ci=False):
     rn = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'runner.py'), '--selfcheck'])    # stage runner: next / check / park / journal scrub
     bad += [] if rn.returncode == 0 else ['runner selfcheck']
     bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'marks.py'), '--selfcheck']).returncode == 0 else ['marks selfcheck']    # check marks: derive, stage hooks, demote, labels; synthetic records
+    bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'speedtest.py'), '--selfcheck']).returncode == 0 else ['speedtest selfcheck']    # start + speed test: made-up runs, no emulator
     bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'marks.py'), 'list', '--counts']).returncode == 0 else ['marks: a record\'s mark is malformed']
     bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'tiercheck.py'), '--selfcheck']).returncode == 0 else ['tiercheck selfcheck']    # tier tasks: a right and a wrong answer each
     bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'asm2profile.py'), '--selfcheck']).returncode == 0 else ['asm2profile selfcheck']    # A151: prefix names, macro labels (pinned sjasmplus)

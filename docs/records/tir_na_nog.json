@@ -154,6 +154,12 @@
    "build": "269c8c7b"
   }
  ],
+ "speed": {
+  "build": "269c8c7b5bffc76149bb1bd37ac978bb",
+  "pace": 0.9993,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-23"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

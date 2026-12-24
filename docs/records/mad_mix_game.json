@@ -136,59 +136,6 @@
    "build": "383243b1"
   }
  ],
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-23",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "outline-1px-4way",
-    "items-no-attr-squares",
-    "pace-min-096",
-    "paint-required",
-    "outline-default-on"
-   ],
-   "build": "383243b1f20f9d5c69705180c6b83125",
-   "date": "2026-12-23",
-   "na": {
-    "taste-calls-as-options": "the original has no see-through effect (notes)"
-   },
-   "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 550, (11, 29): look there)",
-    "sprite-colours-fixed": "look item f: the notes say the game sets the colours of first ghost, second ghost, third ghost, fourth ghost: 1 figure(s) change colour (one figure in two colours at different times: #00FFFF at frame 1042 (88, 13), #FF0000 at frame 1248 (192, 13))",
-    "player-colour": "4 of 7 figures shown have it (dark white, the default), not confirmed as the player: look",
-    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (7 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
-   },
-   "look_open": {
-    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 550, (11, 29): look there)",
-    "f": "the notes say the game sets the colours of first ghost, second ghost, third ghost, fourth ghost: 1 figure(s) change colour (one figure in two colours at differe",
-    "h": "no figure of the original could be told from its scenery at any moment (7 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
-   },
-   "pace": 0.9858,
-   "b2": "2026-12-23"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "383243b1f20f9d5c69705180c6b83125",
-    "note": "not recorded",
-    "builds": {
-     "sprites_nooutline": "67a8f4d79a3bfd32c40677a290d4bb8d"
-    },
-    "mark": "beta",
-    "earned": "2026-12-23",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
- },
  "checked": {
   "deps": {
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
@@ -244,5 +191,64 @@
   "date": "2026-12-23",
   "accepted": "mad_mix_game",
   "via": "registered"
+ },
+ "speed": {
+  "build": "383243b1f20f9d5c69705180c6b83125",
+  "pace": 0.9858,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-23"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "383243b1f20f9d5c69705180c6b83125",
+   "date": "2026-12-23",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 550, (11, 29): look there)",
+    "sprite-colours-fixed": "look item f: the notes say the game sets the colours of first ghost, second ghost, third ghost, fourth ghost: 1 figure(s) change colour (one figure in two colours at different times: #00FFFF at frame 1042 (88, 13), #FF0000 at frame 1248 (192, 13))",
+    "player-colour": "4 of 7 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (7 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 550, (11, 29): look there)",
+    "f": "the notes say the game sets the colours of first ghost, second ghost, third ghost, fourth ghost: 1 figure(s) change colour (one figure in two colours at differe",
+    "h": "no figure of the original could be told from its scenery at any moment (7 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 0.9858,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "383243b1f20f9d5c69705180c6b83125",
+    "note": "not recorded",
+    "builds": {
+     "sprites_nooutline": "67a8f4d79a3bfd32c40677a290d4bb8d"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

@@ -420,6 +420,15 @@
   "accepted": "zynaps",
   "via": "registered"
  },
+ "speed": {
+  "build": "6efd028e608bfcf4abfc02f2adb2ee3e",
+  "pace": 0.9991,
+  "worst": 0.9966,
+  "how": "emulator (JNext), start + speed test against zynaps.nex",
+  "frames": 1258,
+  "updates": 458,
+  "date": "2026-12-24"
+ },
  "mark": {
   "mark": "silver",
   "version": "1.0",
