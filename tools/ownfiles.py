@@ -145,14 +145,29 @@ def record_files(rec):
             | ({'games/' + rec['doc']} if rec.get('doc') else set()))
 
 
+def other_dumps(root, slug, base, head):
+    """Records of the game's other dumps ("edition": the game's record), at both ends: another game's record is not taken over. -> {path}"""
+    out = set()
+    for p in changed(root, base, head):
+        if p.startswith('docs/records/') and p.endswith('.json'):
+            try:
+                recs = [json.loads(x) for x in (blob(root, r, p) for r in (base, head)) if x is not None]
+            except ValueError:
+                continue
+            if recs and all(isinstance(x, dict) and x.get('edition') == slug for x in recs):
+                out.add(p)
+    return out
+
+
 def named_only_here(root, slug, base, head):
     """Files of another name that this game's record names as its own and no other game's record names (a game of several engine
     files, or of an older name): the game's own too. Shared code is in no record's own list, or in several."""
     try:
         mine = record_files(json.loads(blob(root, head, 'docs/records/%s.json' % slug) or '{}'))
         for p in text(root, 'ls-tree', '--name-only', base, 'docs/records/').splitlines() if mine else ():
-            if p != 'docs/records/%s.json' % slug:
-                mine -= record_files(json.loads(blob(root, base, p) or '{}'))
+            other = json.loads(blob(root, base, p) or '{}') if p != 'docs/records/%s.json' % slug else {}
+            if other.get('edition') != slug:                # (another dump of this game names the same files)
+                mine -= record_files(other)
     except ValueError:
         return set()
     return {p for p in mine if p.startswith(('nexclash/', 'asm/', 'docs/profiles/', 'docs/sites/', 'games/')) and '/lib/' not in p}
@@ -172,7 +187,7 @@ def game_problems(root, slug, base, head):
                 added[p] = [x[1:] for x in text(root, 'diff', '-U0', '--no-renames', base, head, '--', p).splitlines()
                             if x.startswith('+') and not x.startswith('+++')]
     bad = runner.foreign_files(slug, rows, added, texts)
-    own = named_only_here(root, slug, base, head) if bad else ()
+    own = named_only_here(root, slug, base, head) | other_dumps(root, slug, base, head) if bad else ()
     return [b for b in bad if b.split(': ')[0] not in own]
 
 
@@ -315,6 +330,8 @@ def _selfcheck():
                 ('own evidence added', 'add-g', dict(own, **{'docs/kb/lessons/a.json': mine}), 'game', 0, True),
                 ('a second engine file its record names', 'add-g', dict(own, **{'docs/records/g.json': '{"own_modules": ["g", "older"]}\n', 'nexclash/older.py': 'x\n'}), 'game', 0, True),
                 ('a file another record names too', 'add-g', dict(own, **{'docs/records/g.json': '{"own_modules": ["o"]}\n', 'nexclash/o.py': 'x\n'}), 'game', 1, True),
+                ('its other dumps', 'add-g', dict(own, **{'docs/records/g_ed1.json': '{"edition": "g"}\n', 'docs/records/g_ed2.json': '{"edition": "g"}\n'}), 'game', 0, True),
+                ('another game\'s record made a dump of this one', 'add-g', dict(own, **{'docs/records/o.json': '{"edition": "g"}\n'}), 'game', 1, True),
                 ('a tool its record names', 'add-g', dict(own, **{'docs/records/g.json': '{"data": ["tools/x.py"]}\n', 'tools/x.py': 'x\n'}), 'game', 1, True),
                 ('a view', 'add-g', dict(own, **{'STATUS.md': 't\n'}), 'game', 1, False),
                 ('a card row', 'add-g', dict(own, **{'docs/techniques/p.md': '# p\n## Evidence\n- a\n- games/g.md: b\n'}), 'game', 1, True),
