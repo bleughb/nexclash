@@ -637,6 +637,15 @@
    }
   }
  ],
+ "speed": {
+  "build": "7e972f511ceb19c707b1e0358b7d4231",
+  "pace": 0.9999,
+  "worst": 0.9998,
+  "how": "emulator (JNext), start + speed test against fantasy_world_dizzy.nex",
+  "frames": 1600,
+  "updates": 535,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.3",

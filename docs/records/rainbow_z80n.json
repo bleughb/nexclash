@@ -401,6 +401,15 @@
    "software_scope": "Actual sky game rework. One complete supplied recording; other routes/LeeBee sampled. No full playthrough or hardware stamp."
   }
  ],
+ "speed": {
+  "build": "391128c5f5b6215c254661fd8e6951b1",
+  "pace": 1.0015,
+  "worst": 1.0,
+  "how": "emulator (JNext), start + speed test against rainbow_z80n.nex",
+  "frames": 1459,
+  "updates": 365,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.3",

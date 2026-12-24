@@ -301,6 +301,15 @@
   "accepted": "road_runner",
   "via": "row"
  },
+ "speed": {
+  "build": "41946de3d125e1ebc1f817383a1a1565",
+  "pace": 0.9999,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against rzx-start-128.nex",
+  "frames": 1191,
+  "updates": 393,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

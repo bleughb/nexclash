@@ -391,6 +391,15 @@
   },
   "date": "2026-12-03"
  },
+ "speed": {
+  "build": "970de29cb522cc0f003d2002f24ef766",
+  "pace": 0.9993,
+  "worst": 0.9984,
+  "how": "emulator (JNext), start + speed test against dynamite_dan_2.nex",
+  "frames": 1450,
+  "updates": 620,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

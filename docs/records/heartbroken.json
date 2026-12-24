@@ -436,6 +436,15 @@
   },
   "date": "2026-11-28"
  },
+ "speed": {
+  "build": "f205cc013390f38571ab188dcef8a70e",
+  "pace": 0.9937,
+  "worst": 0.9945,
+  "how": "emulator (JNext), start + speed test against heartbroken.nex",
+  "frames": 1214,
+  "updates": 341,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

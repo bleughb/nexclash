@@ -40,6 +40,7 @@ from nexclash import boardmark, common, jnext as J, pace as P, speedtag  # noqa:
 VERSION = 2                 # raise it when a figure's meaning changes: older results are measured again
 FRAMES = 1000
 SHOTS = 24                  # pictures of each run, spread over the updates
+RECORDINGS = 3              # recordings of one game that are tried
 SEEDS = 4                   # runs with other play keys, while the frames do not suffice
 SAME = 0.5                  # share of the scene's cells that agree while two runs are in the same place
 NEAR = 0.7                  # share of the moving cells of each picture that have one of the other within a cell: the same moment of play
@@ -98,19 +99,18 @@ def profiles(rec, ref, root=ROOT):
             continue
         if isinstance(p, dict) and isinstance(p.get('start'), list) and 'play_from' in p:
             out.append((os.path.basename(f), lambda f=f: J.load_profile(f)))
-    for r in rec['inputs'].get('recordings') or []:
-        path = common.input_file(r.get('path') or '-', ref or '.')          # the reference folder, else $NEXCLASH_RECORDINGS
-        if os.path.isfile(path):
-            kept = {}
+    paths = [(r['name'], common.input_file(r.get('path') or '-', ref or '.')) for r in rec['inputs'].get('recordings') or []]
+    paths = [(n, x) for n, x in paths if x.lower().endswith('.rzx') and os.path.isfile(x)]      # a record lists pictures and tapes there too
+    for name, path in paths[:RECORDINGS]:                   # the reference folder, else $NEXCLASH_RECORDINGS
+        kept = {}
 
-            def read(k, path=path):
-                if not kept:
-                    from nexclash import rzx
-                    kept.update(enumerate(profiles_of_recording(*rzx.start_keys(path, stop=3 * START_FRAMES))))
-                return kept.get(k)
-            out.append(('the recording ' + r['name'], lambda: read(0)))
-            out.append(('the recording %s, a longer start' % r['name'], lambda: read(1)))
-            break
+        def read(k, path=path, kept=kept):
+            if not kept:
+                from nexclash import rzx
+                kept.update(enumerate(profiles_of_recording(*rzx.start_keys(path, stop=3 * START_FRAMES))))
+            return kept.get(k)
+        out.append(('the recording ' + name, lambda read=read: read(0)))
+        out.append(('the recording %s, a longer start' % name, lambda read=read: read(1)))
     return out + [('generic keys', lambda: J.load_profile(None))]
 
 

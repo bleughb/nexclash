@@ -340,6 +340,15 @@
   },
   "date": "2026-12-02"
  },
+ "speed": {
+  "build": "e01332fe4eda912929e7535a132e9968",
+  "pace": 0.9987,
+  "worst": 0.9986,
+  "how": "emulator (JNext), start + speed test against solomons_key.nex",
+  "frames": 1430,
+  "updates": 560,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

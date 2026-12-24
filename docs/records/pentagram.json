@@ -288,6 +288,15 @@
   "decision": "Original presentation with clash removed; approved Enhanced set optional; loading screen kept.",
   "next_experiment": "A board run of 1.1: a full room sequence, no stray sprites."
  },
+ "speed": {
+  "build": "8fa89e9acb35245bd0695ab067a059b7",
+  "pace": 1.0111,
+  "worst": 1.0076,
+  "how": "emulator (JNext), start + speed test against pentagram.nex",
+  "frames": 1211,
+  "updates": 1125,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

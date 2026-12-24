@@ -271,6 +271,15 @@
   "accepted": "international_karate",
   "via": "row"
  },
+ "speed": {
+  "build": "fd3ae4b119434556bddee9489fe75745",
+  "pace": 0.9726,
+  "worst": 0.9728,
+  "how": "emulator (JNext), start + speed test against international_karate.nex",
+  "frames": 1194,
+  "updates": 153,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

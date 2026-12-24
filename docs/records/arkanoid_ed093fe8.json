@@ -113,6 +113,15 @@
   "accepted": "arkanoid",
   "via": "row"
  },
+ "speed": {
+  "build": "a8121b481d6ef1dc234d5a62e8d4bbcc",
+  "pace": 0.9988,
+  "worst": 0.9947,
+  "how": "emulator (JNext), start + speed test against arkanoid_ed093fe8.nex",
+  "frames": 1141,
+  "updates": 758,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

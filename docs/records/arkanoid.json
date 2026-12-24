@@ -248,6 +248,15 @@
   "decision": "Bat and ball as sprites over the XOR pixels the game still reads; Arcade colours set.",
   "next_experiment": "A board run of 1.1 (automap off): play to round 3, no stray sprites."
  },
+ "speed": {
+  "build": "cf5589795b281d555be085094bd10f41",
+  "pace": 0.9947,
+  "worst": 0.9919,
+  "how": "emulator (JNext), start + speed test against arkanoid.nex",
+  "frames": 1492,
+  "updates": 717,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

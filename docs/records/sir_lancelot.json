@@ -267,6 +267,15 @@
   "accepted": "sir_lancelot",
   "via": "row"
  },
+ "speed": {
+  "build": "6e47f36e1c07055166fd5afd4ef7908b",
+  "pace": 0.9594,
+  "worst": 0.9572,
+  "how": "emulator (JNext), start + speed test against sir_lancelot.nex",
+  "frames": 1448,
+  "updates": 519,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

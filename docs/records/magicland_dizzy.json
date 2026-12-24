@@ -725,6 +725,15 @@
    ]
   }
  ],
+ "speed": {
+  "build": "f0e32785990472fb01a8370e3a187e78",
+  "pace": 1.0,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against magicland_dizzy.nex",
+  "frames": 1701,
+  "updates": 422,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.3",

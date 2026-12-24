@@ -254,6 +254,15 @@
   },
   "date": "2026-12-02"
  },
+ "speed": {
+  "build": "9c89ad385253830e0e073e3ed782a002",
+  "pace": 0.9999,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against spellbound_magic_knight.nex",
+  "frames": 1352,
+  "updates": 1336,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.4",

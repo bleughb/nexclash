@@ -167,6 +167,15 @@
   "accepted": "dynamite_dan_2",
   "via": "row"
  },
+ "speed": {
+  "build": "94d873904e805b9e46a3ff2327266791",
+  "pace": 1.0,
+  "worst": 0.9994,
+  "how": "emulator (JNext), start + speed test against dynamite_dan_2_ed015197.nex",
+  "frames": 1543,
+  "updates": 727,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

@@ -278,6 +278,15 @@
   },
   "date": "2026-11-28"
  },
+ "speed": {
+  "build": "4169efbd290b4c136b4023d46ffb68b4",
+  "pace": 0.9969,
+  "worst": 0.9977,
+  "how": "emulator (JNext), start + speed test against alien_highway.nex",
+  "frames": 1259,
+  "updates": 444,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

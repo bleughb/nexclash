@@ -557,6 +557,15 @@
   "accepted": "that_sinking_feeling",
   "via": "row"
  },
+ "speed": {
+  "build": "2f55bcb650e97b1e0c82564abf326360",
+  "pace": 1.0007,
+  "worst": 0.9992,
+  "how": "emulator (JNext), start + speed test against that_sinking_feeling.z80",
+  "frames": 1470,
+  "updates": 704,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.3",

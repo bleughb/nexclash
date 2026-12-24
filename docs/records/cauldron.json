@@ -756,6 +756,15 @@
    }
   }
  ],
+ "speed": {
+  "build": "5e9065eff473ed7c7868b9ce6d12c389",
+  "pace": 0.9124,
+  "worst": 0.8901,
+  "how": "emulator (JNext), start + speed test against Cauldron_1985_Palace_Software_a.nex",
+  "frames": 1295,
+  "updates": 525,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "silver",
   "version": "1.0",

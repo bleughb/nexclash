@@ -126,6 +126,15 @@
   "accepted": "robocop",
   "via": "row"
  },
+ "speed": {
+  "build": "743dbabbde312917dbfc01d9ce1ca914",
+  "pace": 0.9992,
+  "worst": 0.9976,
+  "how": "emulator (JNext), start + speed test against robocop_edca7328.nex",
+  "frames": 1334,
+  "updates": 440,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

@@ -282,6 +282,15 @@
   "accepted": "exolon",
   "via": "row"
  },
+ "speed": {
+  "build": "26d5720b3963d39fa2e8237a680eca2f",
+  "pace": 0.9578,
+  "worst": 0.9467,
+  "how": "emulator (JNext), start + speed test against exolon.nex",
+  "frames": 1400,
+  "updates": 663,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

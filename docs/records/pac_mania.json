@@ -311,6 +311,15 @@
   },
   "date": "2026-12-02"
  },
+ "speed": {
+  "build": "90ea1da25f0cdf6c8dd5b86bf34f67ae",
+  "pace": 0.9437,
+  "worst": 0.835,
+  "how": "emulator (JNext), start + speed test against pac_mania.z80",
+  "frames": 1084,
+  "updates": 662,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

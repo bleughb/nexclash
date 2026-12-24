@@ -215,6 +215,15 @@
   },
   "date": "2026-11-30"
  },
+ "speed": {
+  "build": "5c8c9d657225adab30cea7a16eea16f6",
+  "pace": 0.9999,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against knight_tyme.nex",
+  "frames": 1346,
+  "updates": 1330,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.6",

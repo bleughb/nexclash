@@ -227,6 +227,15 @@
   },
   "date": "2026-12-02"
  },
+ "speed": {
+  "build": "62def398462731ce0e858bb73ab909b5",
+  "pace": 0.9999,
+  "worst": 0.9998,
+  "how": "emulator (JNext), start + speed test against flying_shark.z80",
+  "frames": 1507,
+  "updates": 1567,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

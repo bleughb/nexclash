@@ -307,6 +307,15 @@
   },
   "date": "2026-12-02"
  },
+ "speed": {
+  "build": "2ca0c918cccacc4de78ced515164f6ff",
+  "pace": 1.0,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against simpsons_l1.nex",
+  "frames": 1472,
+  "updates": 1228,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "silver",
   "version": "1.0",

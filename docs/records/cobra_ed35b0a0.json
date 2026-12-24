@@ -762,6 +762,15 @@
   "accepted": "cobra",
   "via": "row"
  },
+ "speed": {
+  "build": "4b4805014160d306de5330beb7186af7",
+  "pace": 0.9578,
+  "worst": 0.9478,
+  "how": "emulator (JNext), start + speed test against cobra_ed35b0a0.nex",
+  "frames": 1135,
+  "updates": 2774,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

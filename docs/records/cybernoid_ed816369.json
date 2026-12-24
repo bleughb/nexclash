@@ -128,6 +128,15 @@
   "accepted": "cybernoid",
   "via": "row"
  },
+ "speed": {
+  "build": "42e8f515fa04fb84eb49b341ae2b24d2",
+  "pace": 1.0006,
+  "worst": 1.0006,
+  "how": "emulator (JNext), start + speed test against cybernoid_ed816369.nex",
+  "frames": 1471,
+  "updates": 726,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

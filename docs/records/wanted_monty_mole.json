@@ -465,6 +465,15 @@
   "accepted": "wanted_monty_mole",
   "via": "row"
  },
+ "speed": {
+  "build": "1a6a8825cf7827625656a70cbc68a521",
+  "pace": 1.0135,
+  "worst": 1.0021,
+  "how": "emulator (JNext), start + speed test against wanted_monty_mole.nex",
+  "frames": 1272,
+  "updates": 341,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

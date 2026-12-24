@@ -290,6 +290,15 @@
   },
   "date": "2026-12-02"
  },
+ "speed": {
+  "build": "99f6d3abbb8f34ff8d6c1d28e6497b53",
+  "pace": 1.0,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against renegade.nex",
+  "frames": 1349,
+  "updates": 332,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.4",
