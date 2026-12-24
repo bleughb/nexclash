@@ -297,6 +297,17 @@ pass tested exactly the recorded build from the present source (`built_from`, by
 file ends it (rebuilt to the same MD5s: record the result again); a later fail refuses a new game, and warns for one on main. It is listed as
 RULES BEHIND.
 
+## Speed tag
+
+A game whose default build runs slower than the original says so (owner, 2026-12-24: "be sure to tag games that are <1.0 - there
+may be many reasons, so they should NOT fail"). The record field `speed` holds the pace of one build (its .nex MD5), the worst
+third, how and when it was measured, and the reason where known. The words are the same everywhere: "runs at 0.98 of the
+original's speed" (never rounded up), "full speed" from 1.00, "speed not measured" for no figure or another MD5. They stand in STATUS.md
+(column Speed), `docs/profiles/verified.json` (`speed`), the text after `patch`, and as the PR label `speed: below original`
+(`marks.py labels`, `marks.py release`). `python tools/marks.py speed` lists the games, slowest first; `speed GAME --reason TEXT`
+says why. A B2 pass writes the tag from its own pace step; `tools/speedtest.py` measures a released build. No figure is
+taken from prose. The tag fails nothing; the 0.96 minimum for a new build is separate and unchanged.
+
 ## Limits, as built
 
 - A snapshot that is the recording's own start state may carry its author's patch (a trainer or POKE): give a clean dump

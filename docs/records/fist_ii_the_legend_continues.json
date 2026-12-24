@@ -157,6 +157,12 @@
    "why": "the noise routine 0x7AEB / 0x7B01 takes ROM bytes (AND H) as lengths of a DJNZ delay between two OUTs to port 0xFE; the build holds the 128K's own ROM 1 bytes there (6E 38), the recording was made with the 48K ROM's (BF 02)"
   }
  ],
+ "speed": {
+  "build": "df127b520404d48f92c9eb1c81b14f3c",
+  "pace": 1.0359,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-24"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

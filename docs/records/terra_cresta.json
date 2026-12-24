@@ -125,6 +125,12 @@
    "sprites": "32f9e3debf3266110ce4562c0d83555c"
   }
  },
+ "speed": {
+  "build": "32f9e3debf3266110ce4562c0d83555c",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-23"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.2",

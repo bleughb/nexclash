@@ -137,6 +137,12 @@
    "sprites_joystick": "b1093d448d3875ec70e1f83776144913"
   }
  },
+ "speed": {
+  "build": "f1e025d4255a8f3281aaec25cebb9a40",
+  "pace": 1.0022,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-23"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

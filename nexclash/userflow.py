@@ -90,6 +90,13 @@ def match_release(known, got):
     return next((v for v in variants if same(v)), None)
 
 
+def speed_line(release):
+    """What a player is told of the speed of a release of verified.json (nexclash/speedtag.py)."""
+    from nexclash import speedtag
+    words = (release.get('speed') or {}).get('text') or speedtag.NONE
+    return 'Speed not measured.' if words == speedtag.NONE else 'Speed: %s.' % words
+
+
 def cmd_patch(a, cmd_auto):
     """Build for the user's own snapshot; then say how much of it is proven."""
     z80 = a.z80
@@ -128,6 +135,7 @@ def cmd_patch(a, cmd_auto):
         return 1
     if known and getattr(a, 'allow_60hz', False):
         print('Recognised snapshot: %s (games/%s); --allow-60hz output has not been compared to the reference.' % (known['game'], known.get('doc', '?')))
+        print(speed_line({}))
     elif known:
         got = {'plain': md5(plain) if os.path.exists(plain) else None, 'sprites': md5(spr)}
         hit = match_release(known, got)
@@ -138,11 +146,14 @@ def cmd_patch(a, cmd_auto):
             known['game'], known.get('doc', '?'), 'is identical to' if same else 'DIFFERS from',
             (' (%s)' % ' '.join(hit['args'] + ['%s=%s' % kv for kv in sorted(hit.get('env', {}).items())])
              if hit.get('args') or hit.get('env') else '') if same else ' (report this: %s)' % got))
+        if same:
+            print(speed_line(hit))
     else:
         print('PATCHED: your snapshot is not byte-identical to the one we verified, but every patch site')
         print('held the original bytes, so the same patch applied. To prove it for YOUR snapshot, record')
         print('an RZX in Fuse (docs/RECORDING_CHECKLIST.md) and run:')
         print('    python nexclash.py verify %s --rzx YOUR.rzx' % z80)
+        print(speed_line({}))
     if known and not getattr(a, 'allow_60hz', False) and not same:
         return 1
     from nexclash import nxcout                 # GAME.nxc (nexclash/nxcout.py); the .nex files only with --nex
