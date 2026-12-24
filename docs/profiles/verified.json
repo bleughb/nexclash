@@ -8301,6 +8301,34 @@
     }
    ]
   },
+  "b6365bb39ca28b8cc8de5e05102fef1d": {
+   "game": "Spindizzy (48K)",
+   "doc": "spindizzy.md",
+   "nex": {
+    "plain": "ab5beb6e6074e228c9ec2e4563da8b2c",
+    "sprites": "965a60820a06467ef9e2bae4fc2dd343",
+    "nooutline": "b7b32870c25c7ddfd2b163720f54ef4d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "spindizzy",
+     "game": "Spindizzy (48K)",
+     "doc": "spindizzy.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ab5beb6e6074e228c9ec2e4563da8b2c",
+      "sprites": "965a60820a06467ef9e2bae4fc2dd343",
+      "nooutline": "b7b32870c25c7ddfd2b163720f54ef4d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "b94691b08d31386d3e5661d04e6c164f": {
    "game": "Starquake",
    "doc": "starquake.md",
