@@ -71,6 +71,9 @@ jobs:
         run: >
           ruff check --isolated --select E9,F63,F7,F82,F811
           --per-file-ignores "nexclash/rainbow.py:F811,nexclash/rainbow_z80n.py:F811,nexclash/rainbow_z80n_sky.py:F811" .
+      - name: Is this one game's own files only? (then its group's pull request runs the checks of the tools, not this one)
+        id: scope
+        run: python tools/ownfiles.py --one-game | tee -a "$GITHUB_OUTPUT"
       - name: learncheck self-check (parser, tags, distinct-game counts)
         run: python tools/learncheck.py --selfcheck
       - name: stage_close self-check (the Stage log line)
@@ -82,14 +85,18 @@ jobs:
       - name: Dependency rule (no record depends on the launcher or a development-only module; no game data)
         run: python selftest.py --rules
       - name: Tool checks that need no game data (the reference-dependent ones are listed as SKIPPED; audits in docs/audit_open.json are known open)
+        if: steps.scope.outputs.one_game != 'yes'
         run: python selftest.py --tools-ci
       - name: doccheck (references, budgets, technique cards, learncheck)
         run: python tools/doccheck.py
       - name: DMA functional checks (no game data; includes no-blitter and CPU fallback)
+        if: steps.scope.outputs.one_game != 'yes'
         run: python -m nexclash.dma_check
       - name: Rainbow game tcommit DMA checks (mapped RAM, policies, stalls and negative controls)
+        if: steps.scope.outputs.one_game != 'yes'
         run: python -m nexclash.rainbow_dma_check
       - name: Assemble the optional Next pause UI
+        if: steps.scope.outputs.one_game != 'yes'
         run: python tools/check_pause_runtime.py
       - name: Workflow regression checks
         run: python tools/workflow_check.py

@@ -2,6 +2,7 @@
 """One owner per file: a game's pull request changes only that game's files (docs/MAINTAIN.md "Merge rule").
 
     python tools/ownfiles.py [--base origin/main] [--head HEAD] [--branch NAME]     exit 0, or 1 with one line per file
+    python tools/ownfiles.py --one-game                                             one_game=yes / no, for CI (checks.yml)
     python tools/ownfiles.py --selfcheck                                            made-up repositories, planted faults
 
 A game's pull request may hold: its own files (tools/runner.py OWN_FILES: engine, hooks, sites, profile, notes, record, its
@@ -219,6 +220,19 @@ def leaves_views(root):
         return False                                        # no git, no origin/main: a release package
 
 
+def one_game(root, base='origin/main', branch=None):
+    """True only for a pull request of one game that holds nothing but the game's own files: CI then leaves out the checks of the tools,
+    which such a change cannot break; its group's pull request (tools/group_merge.py) runs them all. Any doubt: False."""
+    try:
+        head, parents = text(root, 'rev-parse', 'HEAD'), text(root, 'log', '-1', '--format=%P', 'HEAD').split()
+        if len(parents) == 2 and is_ancestor(root, parents[0], base):
+            head = parents[1]                               # CI checks out main with the pull request merged in
+        what, slug, bad = judge(root, base, head, branch or branch_name(root))
+        return what == 'game' and bool(slug) and not bad
+    except (GitError, OSError, ValueError):
+        return False
+
+
 def labels(root, branch):
     """The pull request's labels now (a label set after the run began counts when the run is repeated). [] when there is none."""
     try:
@@ -276,6 +290,8 @@ def selfcheck():
             git(t, 'switch', '-q', '-C', branch, 'origin/main')
             put(files)
             what, holds, probs = judge(t, 'origin/main', 'HEAD', branch)
+            if one_game(t, branch=branch) != (what == 'game' and not probs):
+                bad.append('one_game on %s: %s %s' % (branch, what, probs))
             return what, holds, probs, leaves_views(t)
         ME = ('-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false')
         git(t, 'init', '-q', '-b', 'main')
@@ -310,6 +326,18 @@ def selfcheck():
         git(t, 'switch', '-q', '--detach', 'origin/main')
         if leaves_views(t):
             bad.append('main itself was let off its generated views')
+        # as CI sees them: main with the pull request merged in; a game, a game with shared code, a group of one game
+        for name, files, msg, yes in (('own', own, 'x', True), ('shared', dict(own, **{'tools/x.py': 'z\n'}), 'x', False), ('group', own, 'g\n\nGame: g', False)):
+            git(t, 'switch', '-q', '-C', 'add-g', 'origin/main')
+            put(files)
+            if name == 'group':
+                git(t, 'switch', '-q', '-C', 'games-1', 'origin/main')
+                git(t, *ME, 'merge', '-q', '--no-ff', '-m', msg, 'add-g')
+            pr = text(t, 'branch', '--show-current')
+            git(t, 'switch', '-q', '--detach', 'origin/main')
+            git(t, *ME, 'merge', '-q', '--no-ff', '-m', 'Merge pull request', pr)
+            if one_game(t, branch=pr) != yes:
+                bad.append('one_game as CI sees it: %s' % name)
         got = [report('game', 'g', ['tools/x.py: not a file of this game'], a) for a in (False, True)]
         if [x[0] for x in got] != [1, 0] or LABEL not in got[0][1][-1] or 'ALLOWED' not in got[1][1][0]:
             bad.append('the report: %r' % got)
@@ -325,11 +353,15 @@ def main(argv=None):
     ap.add_argument('--base', default='origin/main')
     ap.add_argument('--head', default='HEAD')
     ap.add_argument('--branch', help='the branch name (default: the pull request\'s, else the checked out one)')
+    ap.add_argument('--one-game', action='store_true')
     ap.add_argument('--selfcheck', action='store_true')
     a = ap.parse_args(argv)
     if a.selfcheck:
         sys.path.insert(0, ROOT)
         return selfcheck()
+    if a.one_game:
+        print('one_game=' + ('yes' if os.environ.get('GITHUB_EVENT_NAME') == 'pull_request' and one_game(ROOT, a.base, a.branch) else 'no'))
+        return 0
     branch = a.branch or branch_name(ROOT)
     try:
         what, holds, bad = judge(ROOT, a.base, a.head, branch)
