@@ -375,6 +375,15 @@
   },
   "date": "2026-11-30"
  },
+ "speed": {
+  "build": "a0d4e90d1e001cc2e07bca414a7c8801",
+  "pace": 0.9867,
+  "worst": 0.9731,
+  "how": "emulator (JNext), start + speed test against bubble_bobble.nex",
+  "frames": 1962,
+  "updates": 1945,
+  "date": "2026-12-24"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

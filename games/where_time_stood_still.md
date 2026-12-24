@@ -65,6 +65,9 @@ Moving figures: yes (gate pass; survey GATE OK on 15,001 frames: every CALL site
 - 7 Pace and music against the original over a few minutes of walking and scrolling.
 
 ## Patch plan (STANDARD 4-5)
+- Pace start: 100-114:4; 200-214:0; 300-314:Y; 400-414:4; 500-514:0; 600-614:Y
+- Pace keys: 5, 6, 7, 8
+- Pace pass: 0x999C
 - Chosen: patch.display-atomic-switch (two sprite sets, one for each screen; the set for a screen is shown at the flip that shows the screen). Chosen: patch.pace-limiter, patch.preserve-r, patch.restore-speed (hook library defaults). Chosen in spirit: patch.scratch-redirect (the game's own loop draws the converted figure somewhere else): here the plotter runs twice on the figure's own piece of the hidden screen, once cleared to 0 (gives the ink: graphic AND M) and once set to 1 (gives the cut-out: where the result is 0), then the piece is put back.
 - Rejected: patch.xor-overlay-keep-ula (measured: nothing reads figure pixels, so the figures need not stay on the ULA). Rejected: patch.pixel-ownership (untested; the cut-out and the ink come from the two runs). Rejected: patch.hybrid-display-replacement (untested; the scenery stays the game's).
 - Memory: hook code in the alt ROM over ROM 0 (the game keeps ROM 0 paged: 7FFD values 0x01 / 0x09 in play); hook state in a Next page at slot 2 while a hook runs (the handler never touches slot 2, and every 7FFD write resets slots 0 and 1).

@@ -1990,7 +1990,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "speed not measured"
+    "text": "runs at 0.9867 of the original's speed",
+    "pace": 0.9867,
+    "worst": 0.9731,
+    "date": "2026-12-24"
    },
    "variants": [
     {
@@ -2009,7 +2012,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "speed not measured"
+      "text": "runs at 0.9867 of the original's speed",
+      "pace": 0.9867,
+      "worst": 0.9731,
+      "date": "2026-12-24"
      }
     }
    ],
@@ -2355,7 +2361,10 @@
    "grade": "human-played",
    "mark": "bronze",
    "speed": {
-    "text": "speed not measured"
+    "text": "runs at 0.9842 of the original's speed",
+    "pace": 0.9842,
+    "worst": 0.971,
+    "date": "2026-12-24"
    },
    "variants": [
     {
@@ -2371,7 +2380,10 @@
      "grade": "human-played",
      "mark": "bronze",
      "speed": {
-      "text": "speed not measured"
+      "text": "runs at 0.9842 of the original's speed",
+      "pace": 0.9842,
+      "worst": 0.971,
+      "date": "2026-12-24"
      }
     }
    ]
@@ -6730,7 +6742,10 @@
    "grade": "machine-played",
    "mark": "bronze",
    "speed": {
-    "text": "speed not measured"
+    "text": "runs at 0.9924 of the original's speed",
+    "pace": 0.9924,
+    "worst": 0.9873,
+    "date": "2026-12-24"
    },
    "variants": [
     {
@@ -6746,7 +6761,10 @@
      "grade": "machine-played",
      "mark": "bronze",
      "speed": {
-      "text": "speed not measured"
+      "text": "runs at 0.9924 of the original's speed",
+      "pace": 0.9924,
+      "worst": 0.9873,
+      "date": "2026-12-24"
      }
     }
    ]
@@ -8127,7 +8145,10 @@
    "grade": "machine-played",
    "mark": "beta",
    "speed": {
-    "text": "speed not measured"
+    "text": "full speed",
+    "pace": 1.0,
+    "worst": 0.9998,
+    "date": "2026-12-24"
    },
    "variants": [
     {
@@ -8145,7 +8166,10 @@
      "grade": "machine-played",
      "mark": "beta",
      "speed": {
-      "text": "speed not measured"
+      "text": "full speed",
+      "pace": 1.0,
+      "worst": 0.9998,
+      "date": "2026-12-24"
      }
     }
    ]
@@ -11747,7 +11771,10 @@
    "grade": "human-played",
    "mark": "silver",
    "speed": {
-    "text": "speed not measured"
+    "text": "runs at 0.93 of the original's speed",
+    "pace": 0.93,
+    "worst": 0.862,
+    "date": "2026-12-24"
    },
    "variants": [
     {
@@ -11763,7 +11790,10 @@
      "grade": "human-played",
      "mark": "silver",
      "speed": {
-      "text": "speed not measured"
+      "text": "runs at 0.93 of the original's speed",
+      "pace": 0.93,
+      "worst": 0.862,
+      "date": "2026-12-24"
      }
     }
    ]
@@ -12005,7 +12035,10 @@
    "grade": "human-played",
    "mark": "silver",
    "speed": {
-    "text": "speed not measured"
+    "text": "runs at 0.9991 of the original's speed",
+    "pace": 0.9991,
+    "worst": 0.9966,
+    "date": "2026-12-24"
    },
    "variants": [
     {
@@ -12021,7 +12054,10 @@
      "grade": "human-played",
      "mark": "silver",
      "speed": {
-      "text": "speed not measured"
+      "text": "runs at 0.9991 of the original's speed",
+      "pace": 0.9991,
+      "worst": 0.9966,
+      "date": "2026-12-24"
      }
     }
    ]

@@ -327,6 +327,24 @@ original's speed" (never rounded up), "full speed" from 1.00, "speed not measure
 says why. A B2 pass writes the tag from its own pace step; `tools/speedtest.py` measures a released build. No figure is
 taken from prose. The tag fails nothing; the 0.96 minimum for a new build is separate and unchanged.
 
+## Start + speed test
+
+`tools/speedtest.py` measures a released game, for a release or an untagged one: it takes the plain and the default build (`--builds DIR`, found by
+the record's MD5s, else rebuilt), starts both in headless JNext (contended memory; set up as for the pace), presses the game's start keys, checks
+that play goes on and the figures show, and counts the same game updates in both, with the same keys, over at least 1,000 frames of play.
+
+    python tools/speedtest.py GAME [GAME ...] -j 2 --reference DIR --out DIR      (--all: every game; run again: goes on where it stopped)
+    python tools/speedtest.py GAME --write                                        (puts the result into the record's `speed` field)
+    python tools/speedtest.py --report --out DIR                                  (the results so far, slowest first)
+
+The keys come from the notes (`- Pace start:`, `- Pace keys:`, `- Pace pass:`), else the play profile, else the start of a recording, else common
+ones. Only updates in which both runs show the same moment count; where a clock-driven random number makes them drift apart, up to four runs
+with other keys are added together. It never guesses: `NOT REACHED` (no play, or no figures) and `NOT MEASURED` (too little of the same play)
+carry no figure, and `--write` leaves the record alone; the way out is a `- Pace start:` line in the notes. Look at `OUT/GAME/try0/look1.png`:
+plain and default build side by side. It measures one way of playing: a scrolling game whose player stands still reads too fast (one read
+0.998 with 1 screen shown and 0.93 while it scrolled), so read "N % of the picture moved" and give such a game its keys in the notes.
+After `--write`: `python -m nexclash.records views`.
+
 ## Limits, as built
 
 - A snapshot that is the recording's own start state may carry its author's patch (a trainer or POKE): give a clean dump
