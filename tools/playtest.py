@@ -5,8 +5,8 @@
 --start FRAME:KEY[/FRAMES HELD] ...: the keys that begin a game, counted from the load (held 10 frames unless given).
 --keys KEY ...: the keys of play, held in turn (`caps+5`: two together).
 
-The program is run twice, with the play keys and without. It plays when its picture still changes at the end and the keys make a
-difference. --plain adds the original beside it. The answer is about starting and playing only: look at the sheet, and measure the
+The program is run twice, with the play keys and without. It plays when its picture still changes at the end, the keys make a
+difference and the build's own figures (sprites or Layer 2) are on screen: a menu that only answers its keys is not play. --plain adds the original beside it. The answer is about starting and playing only: look at the sheet, and measure the
 speed with tools/speedtest.py. Exit code 0: plays; 1: not shown; 2: could not run.
 """
 import argparse
@@ -51,8 +51,8 @@ def plan(start, keys, settle, frames):
 
 
 def play(nex, steps, begin, data):
-    """The pictures of play, one every STEP frames."""
-    seen, now, due = [], 0, begin
+    """The pictures of play, one every STEP frames, and whether each shows the build's own figures."""
+    seen, own, now, due = [], [], 0, begin
     with overspec.Machine(data) as m:
         m.load(nex)
         for key, n in steps:
@@ -63,12 +63,13 @@ def play(nex, steps, begin, data):
                 now, n = now + k, n - k
                 if now == due:
                     seen.append(m.picture())
+                    own.append(m.own_figures())
                     due += STEP
-    return seen
+    return seen, own
 
 
-def judge(keyed, idle):
-    """What the pictures of the two runs show -> (plays, sentence). Pictures only have to compare."""
+def judge(keyed, idle, own):
+    """What the pictures of the two runs show -> (plays, sentence). Pictures only have to compare; own: the build's figures, per picture."""
     if len(keyed) < 8:
         return False, 'only %d pictures: ask for more frames' % len(keyed)
     late = keyed[len(keyed) // 2:]
@@ -78,7 +79,10 @@ def judge(keyed, idle):
     differ = sum(a != b for a, b in zip(keyed, idle))
     if differ < 3:
         return False, 'the picture is the same with and without keys: not in play, or other keys are needed'
-    return True, '%d changes in the last %d pictures, %d of %d pictures differ from the run without keys' % (changes, len(late), differ, len(keyed))
+    if sum(own) * 2 < len(own):
+        return False, 'it answers the keys, but the build\'s own figures are in %d of %d pictures: a menu? Give the start keys of the game' % (sum(own), len(own))
+    return True, '%d changes in the last %d pictures, %d of %d differ from the run without keys, own figures in %d' % (
+        changes, len(late), differ, len(keyed), sum(own))
 
 
 def sheet(rows, path, cols=8):
@@ -109,10 +113,11 @@ def selfcheck():
     steps, begin = plan(start_keys('150:space'), ['o', 'caps+5'], 40, 100)
     want(begin == 200 and steps[:4] == [('', 150), ('space', 10), ('', 40), ('o', 20)] and steps[5] == ('caps+5', 20) and sum(n for _, n in steps) == 300, 'plan: %s' % steps)
     want(all(k == '' for k, _ in plan([], [], 0, 100)[0]), 'a run without keys presses one')
-    want(judge(list(range(20)), [0] * 20)[0], 'a game that plays')
-    want('stands still' in judge(list(range(10)) + [9] * 10, [0] * 20)[1], 'a game that stops half way')
-    want('with and without' in judge(list(range(20)), list(range(20)))[1], 'a demo that no key changes')
-    want(not judge([1, 2], [0, 0])[0], 'two pictures prove nothing')
+    want(judge(list(range(20)), [0] * 20, [True] * 20)[0], 'a game that plays')
+    want('a menu?' in judge(list(range(20)), [0] * 20, [False] * 15 + [True] * 5)[1], 'a menu that answers the keys')
+    want('stands still' in judge(list(range(10)) + [9] * 10, [0] * 20, [True] * 20)[1], 'a game that stops half way')
+    want('with and without' in judge(list(range(20)), list(range(20)), [True] * 20)[1], 'a demo that no key changes')
+    want(not judge([1, 2], [0, 0], [True] * 2)[0], 'two pictures prove nothing')
     print('playtest selfcheck %s' % ('FAILED: ' + '; '.join(bad) if bad else 'PASSED'))
     return 1 if bad else 0
 
@@ -138,14 +143,14 @@ def main(argv=None):
         idle_steps = plan(start, [], a.settle, a.frames)[0]
         os.makedirs(a.out, exist_ok=True)
         run = lambda name, nex, s: play(nex, s, begin, os.path.join(a.out, 'data_' + name))
-        keyed, idle = run('build', a.nex, steps), run('no_keys', a.nex, idle_steps)
-        rows = [('build', keyed), ('no keys', idle)] + ([('plain', run('plain', a.plain, steps))] if a.plain else [])
+        (keyed, own), (idle, _) = run('build', a.nex, steps), run('no_keys', a.nex, idle_steps)
+        rows = [('build', keyed), ('no keys', idle)] + ([('plain', run('plain', a.plain, steps)[0])] if a.plain else [])
     except (OSError, ValueError, RuntimeError) as e:
         print('playtest: could not run: %s' % e)
         return 2
     path = os.path.join(a.out, os.path.splitext(os.path.basename(a.nex))[0] + '.png')
     sheet(rows, path)
-    ok, why = judge([p.tobytes() for p in keyed], [p.tobytes() for p in idle])
+    ok, why = judge([p.tobytes() for p in keyed], [p.tobytes() for p in idle], own)
     print('playtest: %s: %s\n  look at %s' % ('PLAYS' if ok else 'NOT SHOWN', why, path))
     return 0 if ok else 1
 

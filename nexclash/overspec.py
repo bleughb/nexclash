@@ -89,6 +89,13 @@ class Machine:
         data = next(c['data'] for c in self.call('screenshot') if c.get('type') == 'image')
         return Image.open(io.BytesIO(base64.b64decode(data))).convert('RGB')
 
+    def register(self, number):
+        return int(self.text('nextreg', register=number).split('=')[1].strip().lstrip('$')[:2], 16)
+
+    def own_figures(self):
+        """Does the program show anything the original cannot: a sprite, or Layer 2?"""
+        return bool(self.register(0x69) & 0x80 or self.register(0x15) & 1 and re.search(r' shown\b', self.text('sprites')))
+
     def memory(self, address, length):
         out = b''
         while length > 0:
