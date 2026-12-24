@@ -1021,7 +1021,8 @@
    "patch": "Where Time Stood Still (1988)(Ocean)/Where Time Stood Still.nxc",
    "version": "1.0",
    "nex_md5": "12c88f57c0798655fde5821f03f26ac1",
-   "patch_md5": "ed4ef6f0c733c1d756157c1e1cab0fbc"
+   "patch_md5": "ed4ef6f0c733c1d756157c1e1cab0fbc",
+   "known": "main is 1.1 since 2026-12-24 (speed); the shipped 1.0 pair is replaced with the next NXC release"
   }
  ]
 }

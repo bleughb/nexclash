@@ -6,8 +6,8 @@
  "evidence": [
   {
    "game": "games/antiquity_jones.md",
-   "text": "Scenery is blue and cyan on dark blue, so no figure type takes blue or cyan: one colour per type (yellow, red, magenta, white, orange, green, pink, pale green-white), listed in the PR.",
-   "quote": "Scenery is blue and cyan on dark blue, so no blue or cyan.",
+   "text": "Scenery is blue and cyan on dark blue, so no figure type takes blue or cyan: one fixed colour a figure (Jones dark white, then red, magenta, white, orange, green, pink, pale green-white).",
+   "quote": "chosen away from the blue and cyan scenery: 1 birds (image 7) bright red",
    "shown_on": "analysis"
   },
   {

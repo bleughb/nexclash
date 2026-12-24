@@ -356,9 +356,10 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
             if rp['only']:
                 o = sorted(rp['only'])
                 lines.append('            128K ROM 1 only: %d bytes the game runs or reads are the 128K ROM 1\'s keypad code '
-                             '(first 0x%04X, PC 0x%04X frame %d), which the Next\'s ROM 3 never had: not compared; its call '
-                             'sites are compared with the 48K ROM'
-                             % (len(o), o[0], rp['only'][o[0]][0], rp['only'][o[0]][1]))
+                             '(first 0x%04X, PC 0x%04X frame %d), %s'
+                             % (len(o), o[0], rp['only'][o[0]][0], rp['only'][o[0]][1],
+                                'which the build brings, every byte: its call sites are compared with the 128K\'s ROM 1' if _has_keypad(nx[1] or b'', o128[1]) else
+                                'which the Next\'s ROM 3 never had: not compared; its call sites are compared with the 48K ROM'))
             if how == 'last frame':
                 lines.append('            port readings end in the recording\'s last frame (%d): frames 1-%d checked' % (total, done))
             elif how == 'partial':
@@ -706,6 +707,12 @@ def _cache_put(key, res):
         pass
 
 
+def _has_keypad(img, rom1):
+    """img, a build's ROM 1, holds the 128K's keypad code, every byte of it (the zeros after it may hold a start-up's register block)."""
+    end = max(a for a in range(KEYPAD_CODE, 0x3D00) if rom1[a]) + 1         # not-address: the ROM font starts there
+    return bytes(img[KEYPAD_CODE:end]) == bytes(rom1[KEYPAD_CODE:end])
+
+
 def _tables(builds, rp, o48, o128, sysr, snap=None):
     """Per build, one replay's (rp: _observe) ROM differences: [(nex, image per ROM select, the addresses where it
     differs from the recording's ROM, the recording's ROMs, diff)], diff {(sel, a, 'run' / 'next' / 'data' / 'vector' /
@@ -718,11 +725,12 @@ def _tables(builds, rp, o48, o128, sysr, snap=None):
     if rp['first128'] is None:
         return []
     is128, rom1 = rp['first128'], o48 if rp['rom1'] else None
-    orig = ([o128[0], list(rom1)] if rom1 is not None else o128) if is128 else [o48, o48]
+    orig, hy = ([o128[0], list(rom1)] if rom1 is not None else o128) if is128 else [o48, o48], None
     if is128 and rom1 is None:
         # SkoolKit's 128K ROM 1 is the 48K ROM + keypad code: new code at 0x386E-0x3CFF and 6 call sites
         # into it (0x004B ...). The Next's ROM 3, a 128K game's ROM 1 there, is the 48K ROM: the call
-        # sites are compared with the 48K ROM's bytes, the keypad code is listed, not compared.
+        # sites are compared with the 48K ROM's bytes, the keypad code is listed, not compared; but a build that brings
+        # the 128K's ROM 1 whole is compared with that (_has_keypad: every byte of the code, or the call sites lead astray).
         hy = list(o128[1])
         for a in range(KEYPAD_CODE):
             if hy[a] != o48[a]:
@@ -742,6 +750,8 @@ def _tables(builds, rp, o48, o128, sysr, snap=None):
                     img = b''.join((rom if st['mmu'][slot] == 0xFF else view)[slot * 8192:(slot + 1) * 8192]
                                    for slot in (0, 1))
             nx[sel] = img
+            if sel and hy is not None:              # a build with the keypad code itself: ROM 1 is the recording's own, call sites and all
+                orig = [o128[0], o128[1] if img is not None and _has_keypad(img, o128[1]) else hy]
             d[sel] = {a for a in range(0x4000) if img[a] != orig[sel][a]} if img is not None else None
         reads = [(k, pc, f, False) for k, (pc, f) in rp['first'].items() if type(k) is tuple or k >> 15] + \
             [(k, pc, f, True) for (k, pc), f in rp['data'].items()]
@@ -1189,6 +1199,7 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
     nexload=True: the printer buffer starts as NEXLOAD leaves it (a build must put it back)."""
     import copy
     s = zt.Z80Snapshot(z80)
+    needs = rom_missing(nex, s, z80=z80)
     if patch is None:
         patch = zt.plain_patch(s, tail[0] if tail else None)
     if patch is not None:
