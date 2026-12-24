@@ -51,7 +51,7 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every plotter, screen-clear and list-end hook; the sprite layer against the figures' XOR layers (a layer model keyed by the game's own records) after every hook: the outlines alone in the default, one fixed colour a type with solid figures, a 1-pixel outline, no figure in two layers, the latest draw in front, no sprite gone while its figure is still on the screen; visible colour cells of the solid build (the default keeps the game's own colours by the owner's choice); the option builds and a painted build; the pace window against the original's time per call; the speech bubble of a lost life solid, over the picture and gone with it, clear of GAME OVER; the game's own delay shortened by the debt of the pace windows and never by more; unit tests at four speeds and negative controls"
+  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every plotter, screen-clear and list-end hook; the sprite layer against the figures' XOR layers (a layer model keyed by the game's own records) after every hook: the outlines alone in the default, one fixed colour a type with solid figures, a 1-pixel outline, no figure in two layers, the latest draw in front, no sprite gone while its figure is still on the screen; visible colour cells of the solid build (the default keeps the game's own colours by the owner's choice); the option builds and a painted build; the pace window against the original's time per call; the speech bubble of a lost life solid, over the picture and gone with it, clear of GAME OVER; the goal cube's repaint with no black ink on the way (the original has it, a wanted difference); the game's own delay shortened by the debt of the pace windows and never by more; unit tests at four speeds and negative controls"
  },
  "outputs": {
   "plain": {
@@ -60,19 +60,19 @@
   },
   "sprites": {
    "file": "pogo_sprites.nex",
-   "md5": "dd0ec680f777386c51f5372b4b9072bd"
+   "md5": "4fcb49ff0afdfd140c16cfae386d66d6"
   },
   "nooutline": {
    "file": "pogo_nooutline.nex",
-   "md5": "37d1ad17c44ca037f1fe8cdcd1b3e0c8"
+   "md5": "d8c17cb917bf11b54725c87736b4b33f"
   },
   "solid": {
    "file": "pogo_solid.nex",
-   "md5": "7c1ab3fe3598c47109405aa5f013be82"
+   "md5": "240e3cafc98ff3856d7f8cfd79bfea9e"
   },
   "solidmagenta": {
    "file": "pogo_solidmagenta.nex",
-   "md5": "5be1f474ebf9519ddc3ba724988ee068"
+   "md5": "d31d53c62330a0bb54127995885aed9a"
   }
  },
  "repro": [],
@@ -81,8 +81,8 @@
   "engine_col": "pogo (pogo.md)",
   "build": "pogo_sprites.nex (the game's own see-through figures and cell colours inside a 1-pixel outline of sprites; the speech bubble of a lost life solid); options: solid figures in one colour a type, the same with Pogo magenta, no outlines",
   "software": "Verified against the recording",
-  "hardware": "1.0 (beta 3) played by the owner on a real Next (KS3) 2026-12-24: a pass with a flag for a fix (the see-through speech bubble, mended in 1.1; marks on the goal cube, the original's own); 1.1 not tested on one.",
-  "next": "A hardware round of 1.1: a lost life."
+  "hardware": "1.0 (beta 3) played by the owner on a real Next (KS3) 2026-12-24: a pass with a flag for a fix (the see-through speech bubble and the marks on the goal cube, both mended in 1.1); 1.1 not tested on one.",
+  "next": "A hardware round of 1.1: a lost life, the goal cube."
  },
  "checks": [
   "asm2profile:pogo"
@@ -142,108 +142,17 @@
    "scope": "the recording",
    "evidence": "games/pogo.md#verify-b2",
    "status": "pass",
-   "build": "dd0ec680"
+   "build": "4fcb49ff"
   }
  ],
  "built_from": {
-  "sources": "86502322210a57e2",
+  "sources": "444e8cb2d8019928",
   "outputs": {
-   "sprites": "dd0ec680f777386c51f5372b4b9072bd",
-   "nooutline": "37d1ad17c44ca037f1fe8cdcd1b3e0c8",
-   "solid": "7c1ab3fe3598c47109405aa5f013be82",
-   "solidmagenta": "5be1f474ebf9519ddc3ba724988ee068"
+   "sprites": "4fcb49ff0afdfd140c16cfae386d66d6",
+   "nooutline": "d8c17cb917bf11b54725c87736b4b33f",
+   "solid": "240e3cafc98ff3856d7f8cfd79bfea9e",
+   "solidmagenta": "d31d53c62330a0bb54127995885aed9a"
   }
- },
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-23",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "sprite-colours-fixed",
-    "pace-min-096",
-    "paint-required",
-    "outline-default-on"
-   ],
-   "build": "afff33de23803e5adb72e80172330d20",
-   "date": "2026-12-23",
-   "not_met": {
-    "sprites-solid-depth": "declared: the default build is see-through as the original (`- See-through: yes`)",
-    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
-   },
-   "na": {
-    "figure-holes-see-through": "the default build is see-through"
-   },
-   "not_judged": {
-    "player-colour": "no figure shown has it (ink 3, bright 0, chosen for this game), and which one is the player is not known: look",
-    "outline-1px-4way": "look item c: the outline's shape: no figure shows it clearly (every figure is too thin)",
-    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
-   },
-   "look_open": {
-    "c": "the outline's shape: no figure shows it clearly (every figure is too thin)",
-    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 570, (124, 25): look there)"
-   },
-   "pace": 0.9942,
-   "b2": "2026-12-23"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "327b20f34e63d9b55cb7b28087ee9210",
-    "note": "not recorded",
-    "mark": "beta",
-    "earned": "2026-12-22",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   },
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "a70d5a71b6db7909c428e3d29d3289e4",
-    "note": "rebuilt under the same version number",
-    "builds": {
-     "nooutline": "474862fe9a9a089e6e2a3c1f6ef9b896",
-     "seethrough": "79e5b7236f2b4e599859886541691ef7",
-     "gamecolour": "29dfad7a755f053afb160468d08e9f19"
-    },
-    "mark": "beta",
-    "earned": "2026-12-22",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   },
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "afff33de23803e5adb72e80172330d20",
-    "note": "rebuilt under the same version number",
-    "builds": {
-     "nooutline": "a5cdacf26508c67dbd6b89359129c825",
-     "solid": "f3fbc866810a0a938210faf58997b325",
-     "solidmagenta": "31474dde69df55e91d8164116e5fa075"
-    },
-    "mark": "beta",
-    "earned": "2026-12-23",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   },
-   {
-    "version": "1.1",
-    "date": null,
-    "build": "dd0ec680f777386c51f5372b4b9072bd",
-    "note": "the speech bubble of a lost life solid in every build; the pace debt repaid from the game's own delay"
-   }
-  ]
  },
  "verified": {
   "deps": {
@@ -376,5 +285,96 @@
    "figure": 0,
    "original": 513945
   }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "afff33de23803e5adb72e80172330d20",
+   "date": "2026-12-23",
+   "not_met": {
+    "sprites-solid-depth": "declared: the default build is see-through as the original (`- See-through: yes`)",
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
+   },
+   "na": {
+    "figure-holes-see-through": "the default build is see-through"
+   },
+   "not_judged": {
+    "player-colour": "no figure shown has it (ink 3, bright 0, chosen for this game), and which one is the player is not known: look",
+    "outline-1px-4way": "look item c: the outline's shape: no figure shows it clearly (every figure is too thin)",
+    "taste-calls-as-options": "the notes do not say whether the original has a see-through effect (`- See-through effect:`)"
+   },
+   "look_open": {
+    "c": "the outline's shape: no figure shows it clearly (every figure is too thin)",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 570, (124, 25): look there)"
+   },
+   "pace": 0.9942,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "327b20f34e63d9b55cb7b28087ee9210",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-22",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "a70d5a71b6db7909c428e3d29d3289e4",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "nooutline": "474862fe9a9a089e6e2a3c1f6ef9b896",
+     "seethrough": "79e5b7236f2b4e599859886541691ef7",
+     "gamecolour": "29dfad7a755f053afb160468d08e9f19"
+    },
+    "mark": "beta",
+    "earned": "2026-12-22",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "afff33de23803e5adb72e80172330d20",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "nooutline": "a5cdacf26508c67dbd6b89359129c825",
+     "solid": "f3fbc866810a0a938210faf58997b325",
+     "solidmagenta": "31474dde69df55e91d8164116e5fa075"
+    },
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "4fcb49ff0afdfd140c16cfae386d66d6",
+    "note": "the speech bubble of a lost life solid in every build; no black marks on the goal cube (the original has them); the pace debt repaid from the game's own delay"
+   }
+  ]
  }
 }

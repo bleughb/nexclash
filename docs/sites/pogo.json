@@ -333,11 +333,9 @@
   },
   {
    "name": "local.cube.ink",
-   "addr": "0x5DBB",
-   "kind": "data",
-   "bytes": "070704c21a00",
-   "mask": "ffffffffffff",
-   "note": "the ink of the goal cube's lid (its first byte; as the snapshot has it, a level start sets it). Read by e_cube, not patched"
+   "kind": "value",
+   "value": "0x5DBB",
+   "note": "where the game keeps the ink of the goal cube's lid (a level start sets it). Read by e_cube, not patched"
   }
  ]
 }

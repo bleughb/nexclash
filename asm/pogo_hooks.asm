@@ -136,7 +136,7 @@ OUTLINE EQU 0x00                ; not-address: the outline's colour (RRRGGGBB, b
 R_PL    EQU 92                  ; not-address: R deltas (mod 128)
 R_CLR   EQU 88                  ; not-address
 R_OFF   EQU 122                  ; not-address
-R_OFFDE EQU 122                  ; not-address
+R_OFFDE EQU 120                  ; not-address
 R_LIFE  EQU 89                  ; not-address
 R_DLY   EQU 123                 ; not-address
 DLY_K   EQU 21                  ; not-address: the delay hook's own time in steps of the delay (26 T at 3.5 MHz)
@@ -493,24 +493,24 @@ dl_l:   dec hl
 ; black ink, and the lid's ink some 300 T later: with the beam between the two, black marks for a frame. Here both cells get the
 ; second value at once, so a repaint changes nothing on show. The time comes back by going on past the address reckoning of
 ; the painter (0x6DB0 to 0x6DB4), whose result is known. DE, AF: the painter loads them before it reads them.
-e_cube: ld a,(SITE_LOCAL_CUBE_INK)
-        ld c,a
-        ld a,b
+e_cube: ld a,b
         and 0xF8
+        ld bc,SITE_LOCAL_CUBE_INK
+        ld d,a
 neg_cube:
-        or c                    ; the front's paper and BRIGHT, the lid's ink
+        ld a,(bc)
+        or d                    ; the front's paper and BRIGHT, the lid's ink
         ld (hl),a
         dec l
         dec l
         ld (hl),a
         ld a,r
-        ld c,a
+        ld d,a
         add a,R_CUBE
-        xor c
+        xor d
         and 0x7F
-        xor c                   ; R's bit 7 kept
+        xor d                   ; R's bit 7 kept
         ld r,a
-        ld bc,SITE_LOCAL_CUBE_INK
         ld l,CUBE_LO
         jp SITE_LOCAL_CUBE_PAINT
 ; ---- menu screens: CALL CL-LINE -> CALL sprites_off; LD DE,screen -> CALL sprites_off_de ---------------------------
@@ -567,22 +567,20 @@ sprites_off:
         ld hl,bubspd
         call inb
         ld a,R_OFF
-        call r_fix0
+off_t:  call r_fix0
 neg_off:
         call clr
         call rest
         R_EXIT
         ret
 sprites_off_de:
-        R_ENTRY
-        call save
-        ld a,R_OFFDE
-        call r_fix0
-        call clr
-        call rest
-        R_EXIT
+        call off_d
         ld de,HW_SCREEN
         ret
+off_d:  R_ENTRY
+        call save
+        ld a,R_OFFDE
+        jr off_t
 ; save: every register, the caller's speed, then 28 MHz and the state page at slot 6. Flags kept until the push.
 save:   ex (sp),hl
         push af

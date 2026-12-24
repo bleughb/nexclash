@@ -1087,7 +1087,7 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('the speech bubble over the cleared screen before the menu', 'neg_wipe', b'\0\0\0'),
     ('GAME OVER hidden by the speech bubble', 'neg_over', b'\0\0\0'),
     ('the speech bubble not shown', 'neg_bub', b'\0\0\0'),
-    ('the black marks on the goal cube\'s lid (its ink in a second step)', 'neg_cube', b'\0'),
+    ('the black marks on the goal cube\'s lid (its ink in a second step)', 'neg_cube', b'\xaf'),
     (CUBE, 'neg_end', b'\x32' + CUBE_CELL.to_bytes(2, 'little')),
 )
 
