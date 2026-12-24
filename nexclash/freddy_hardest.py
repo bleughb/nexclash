@@ -44,6 +44,11 @@ SETUP = S('local.setup_call')
 CONVERTED = ('freddy_main', 'freddy_pose2', 'fighter_a', 'fighter_b', 'fighter_c', 'bursts', 'aliens', 'gun_slab',
              'wedge', 'npc', 'dots', 'explosion', 'ship')
 RET_OF = {S('local.caller.' + n) + 3: n for n in CONVERTED}
+# seven CALL sites draw one figure, Freddy: walking, hanging, crouching (a, b), fighting, on the lift (npc), his explosion. The verify
+# holds each figure to one colour, and Freddy to one plot an update: a second one would be somebody else
+PLAYER = 'Freddy'
+FIGURE_OF = {n: PLAYER for n in ('freddy_main', 'freddy_pose2', 'fighter_a', 'fighter_b', 'fighter_c', 'npc', 'explosion')}
+
 # hook page variables (hook-local addresses, see the asm header)
 
 def _asm_equ(*names):
@@ -244,6 +249,7 @@ FADE = S('local.screen.fade')
 ATTR = S('local.attr.call_shots')
 RECT_COLS, RECT_ROWS = 6, 4             # not-address: the largest attribute rectangle the shot hook puts back
 ATTR_BUF = S('local.attr.buf')
+WRAP_MAX = 64                           # not-address: pixels a wrapped row can cost (2 rows of 4 bytes); more is a fault of the sprite
 V_ATTR_SIZE = S('local.var.attr_size')
 
 
@@ -389,11 +395,13 @@ def run_kind(patch, kind, hp, mem0, regs, ns, Sim, ret=None, mode='normal'):
             # (the same bytes the patched path leaves there); the sprite shows the rectangle only: a named exception
             outside = [a for a in range(BACK, BACK + 0x1000) if a not in rect and so.memory[a] != mem0[a]]
             crosses = (buf & 255) + 32 * (h - 1) > 255      # a tall figure: the wrapped rows can land inside its own rectangle
-            if (outside or crosses) and not any(f[0] == 'memory' for f in fl):
+            aligned = not mem0[V_POS] & 7                   # only the aligned composer wraps, and only a row or two of the figure
+            if (outside or crosses) and aligned and diff <= WRAP_MAX and not any(f[0] == 'memory' for f in fl):
                 info['wrap_px'] = diff
                 info['pix_diff'] = 0
                 diff = 0
         info['tiles'] = len(lst)
+        info['colours'] = {e[2] for e in lst}
         info['pat_bytes'] = ns.pat_bytes - pb0
         info['w'], info['h'] = wp, h
         info['shift'] = mem0[V_POS] & 7
@@ -496,6 +504,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         fr['calls'] = collections.Counter()
 
     only = getattr(patch, 'only', None)
+    colour = {}                 # figure -> the colour of its first plot
+    alone = [0]                 # plots of Freddy since the last restore
     want = []                   # the tiles of the figures plotted since the last restore: what the next copy must show
 
     def on_pc(pc, sim):
@@ -533,8 +543,19 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         fl, info = run_kind(patch, kind, hp, mem0, regs, ns, Rw, ret, mode)
         if kind == 'plot':
             want.extend(_list_of(hp, n_was, hp[H_N - 0x2000]))
+            if mode == 'normal':
+                fig = FIGURE_OF.get(name, name)
+                for po in info.get('colours', ()):
+                    if colour.setdefault(fig, po) != po:
+                        fl.append(('one figure in two colours', fig, name, colour[fig], po))
+                if fig == PLAYER:
+                    c['plots of Freddy'] += 1
+                    alone[0] += 1
+                    if alone[0] > 1:
+                        fl.append(('two plots of Freddy in one update', name))
         elif kind == 'drop':
             c['figures plotted and never copied (tiles)'] += n_was
+            alone[0] = 0
             want.clear()
         elif kind == 'copy':
             on = [tuple(a[:4]) for a in ns.attr if a[3] & 0x80]
@@ -778,12 +799,16 @@ def negative_patches(patch):
         q = copy.copy(patch)
         q.skip = (kind,)
         out.append((nm, q, ('plot', 'copy', 'drop', 'fade') if kind != 'attr' else ('attr',), 1500 if kind != 'attr' else 10400))
+    tab = patch.syms['callers'] - ROM_ORG
+    row = patch.rom_code.index((S('local.caller.fighter_a') + 3).to_bytes(2, 'little'), tab)
+    out.append(('Freddy crouches in another colour (one figure in two colours)', _code_edit(patch, 'callers', patch.rom_code[row:row + 3], patch.rom_code[row:row + 2] + b'\x0A'),
+                ('plot', 'copy', 'drop'), 1700))
     out.append(('copy hook leaves R off by one', _code_edit(patch, 'h_copy', b'\x3E\x79', b'\x3E\x7A'), ('copy',), 1500))
     out.append(('the dissolve does not paint the figures into the display', _code_edit(patch, 'draw_tile', patch.rom_code[patch.syms['draw_tile'] - ROM_ORG:][:1], b'\xC9'),
                 ('plot', 'copy', 'drop', 'fade'), 1500))
-    out.append(('tile black bits not complemented (silhouette lost)', _code_edit(patch, 'rowbyte', b'\x78\xB1\x2F', b'\x78\xB1\x00'), ('plot',), 1500))
-    out.append(('toggled picture bits ignore the real buffer (shifted plots)', _code_edit(patch, 'rowbyte', b'\x47\x2F\xA1\x20', b'\x47\x2F\xA1\x18'), ('plot',), 1500))
-    out.append(('pace window never waits', _code_edit(patch, 'hlib_pace_wait', patch.rom_code[patch.syms['hlib_pace_wait'] - ROM_ORG:][:1], b'\xC9'), ('plot',), 1500))
+    out.append(('tile black bits not complemented (silhouette lost)', _code_edit(patch, 'rowbyte', b'\x78\xB1\x2F', b'\x78\xB1\x00'), ('plot', 'copy', 'drop'), 1500))
+    out.append(('toggled picture bits ignore the real buffer (shifted plots)', _code_edit(patch, 'rowbyte', b'\x47\x2F\xA1\x20', b'\x47\x2F\xA1\x00\x00'), ('plot', 'copy', 'drop'), 3000))
+    out.append(('pace window never waits', _code_edit(patch, 'hlib_pace_wait', patch.rom_code[patch.syms['hlib_pace_wait'] - ROM_ORG:][:1], b'\xC9'), ('plot', 'copy', 'drop'), 1500))
     return out
 
 
@@ -853,6 +878,8 @@ def auto(a, z80, name, out, say):
             '%d shot paints -> %s' % (
                 os.path.basename(str(r)), c['frames'], c['plots'], c['other callers'], c['tiles'], c['pixels compared'], c['pixels different'],
                 c['copy hooks'], c['drop hooks'], c['figures plotted and never copied (tiles)'], c['fade hooks'], c['attr hooks'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+        say('One colour: %d plots of Freddy from %d call sites, never two in one update; each of the %d figures kept one colour' % (
+            c['plots of Freddy'], sum(1 for n in FIGURE_OF if c[n]), len({FIGURE_OF.get(n, n) for n in CONVERTED if c[n]})))
         say('Exception : %d plots wrapped a row at a 256-byte page of the game buffer: its composer writes rows of the figure 8 rows too high (above or inside its own rectangle), '
             'and the sprite shows the rectangle only (%d pixels; the buffer bytes are identical to the original)' % (
                 c['plots wrapped at a 256-byte page (exception)'], c['pixels in them not shown (exception)']))

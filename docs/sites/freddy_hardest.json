@@ -128,7 +128,7 @@
    "bank": 0,
    "bytes": "cd62f5c3a4ce",
    "mask": "ffffffffffff",
-   "note": "CALL 0xF562 then the next instruction; crouched fighter 4x32"
+   "note": "CALL 0xF562 then the next instruction; Freddy crouched, 4x32"
   },
   {
    "name": "local.caller.fighter_b",
@@ -136,7 +136,7 @@
    "bank": 0,
    "bytes": "cd62f53e0332",
    "mask": "ffffffffffff",
-   "note": "CALL 0xF562 then the next instruction; crouched fighter 4x32"
+   "note": "CALL 0xF562 then the next instruction; Freddy crouched, shooting, 4x32"
   },
   {
    "name": "local.caller.bursts",
@@ -152,7 +152,7 @@
    "bank": 0,
    "bytes": "cd62f5c3a4ce",
    "mask": "ffffffffffff",
-   "note": "CALL 0xF562 then the next instruction; fighters 3x40 / 4x32 / 4x40"
+   "note": "CALL 0xF562 then the next instruction; Freddy fighting, 3x40 / 4x32 / 4x40"
   },
   {
    "name": "local.caller.item_icon",
@@ -184,7 +184,7 @@
    "bank": 0,
    "bytes": "cd62f5dde1c9",
    "mask": "ffffffffffff",
-   "note": "CALL 0xF562 then the next instruction; object 5x8 / 5x16, moves"
+   "note": "CALL 0xF562 then the next instruction; the lift Freddy stands on, 5x8 / 5x16, moves"
   },
   {
    "name": "local.caller.wedge",
@@ -200,7 +200,7 @@
    "bank": 0,
    "bytes": "cd62f5dde1c9",
    "mask": "ffffffffffff",
-   "note": "CALL 0xF562 then the next instruction; standing character 3x40"
+   "note": "CALL 0xF562 then the next instruction; Freddy standing on the lift, 3x40, cut at the edge of the play area"
   },
   {
    "name": "local.caller.dots",
@@ -224,7 +224,7 @@
    "bank": 0,
    "bytes": "cd62f5cd1ce5",
    "mask": "ffffffffffff",
-   "note": "CALL 0xF562 then the next instruction; explosion 3x32, 6 plots"
+   "note": "CALL 0xF562 then the next instruction; Freddy exploding, 3x32, 6 plots (the pictures of the aliens' explosion)"
   },
   {
    "name": "local.caller.ship",

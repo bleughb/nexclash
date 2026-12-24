@@ -556,9 +556,9 @@ hash_rb:
         ld c,a
         ld a,(hl)
         inc hl
-        add a,d
+        adc a,d                 ; ADC, not ADD: with plain sums two of the recording's 885 tiles had one key
         ld d,a
-        add a,e
+        adc a,e
         ld e,a
         djnz .l
         ld a,c
@@ -1031,17 +1031,19 @@ attr_copy_back:
         djnz .r
         ret
 
+PLAYER  EQU 7                   ; not-address: Freddy, dark white in every pose. Walking, hanging, crouching, fighting, standing on the
+                                ; lift and his own explosion come from seven CALL sites (games/freddy_hardest.md "One figure, seven callers")
 callers:                        ; return address (CALL site + 3) and palette offset (Spectrum colour + 8 * bright)
         dw SITE_LOCAL_CALLER_FREDDY_MAIN + 3
-        db 7
+        db PLAYER
         dw SITE_LOCAL_CALLER_FREDDY_POSE2 + 3
-        db 7
+        db PLAYER
         dw SITE_LOCAL_CALLER_FIGHTER_A + 3
-        db 10
+        db PLAYER
         dw SITE_LOCAL_CALLER_FIGHTER_B + 3
-        db 10
+        db PLAYER
         dw SITE_LOCAL_CALLER_FIGHTER_C + 3
-        db 10
+        db PLAYER
         dw SITE_LOCAL_CALLER_BURSTS + 3
         db 14
         dw SITE_LOCAL_CALLER_ALIENS + 3
@@ -1051,11 +1053,11 @@ callers:                        ; return address (CALL site + 3) and palette off
         dw SITE_LOCAL_CALLER_WEDGE + 3
         db 13
         dw SITE_LOCAL_CALLER_NPC + 3
-        db 11
+        db PLAYER
         dw SITE_LOCAL_CALLER_DOTS + 3
         db 14
         dw SITE_LOCAL_CALLER_EXPLOSION + 3
-        db 14
+        db PLAYER
         dw SITE_LOCAL_CALLER_SHIP + 3
         db 15
 NCALL   EQU 13

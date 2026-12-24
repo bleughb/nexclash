@@ -8,6 +8,12 @@
    "game": "notes",
    "text": "Trial 2026-12: a 128K run reported 8 of 8 negatives caught while its own base build failed the same check.",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/freddy_hardest.md",
+   "text": "Controls that replayed only the plots left the list to overflow, a failure of the good build too: a changed silhouette and an edit that did nothing both counted as caught. With the copier replayed both passed unseen, and an exception that was too wide came to light.",
+   "quote": "caught only because their run left the copier out and the list overflowed",
+   "shown_on": "analysis"
   }
  ],
  "level": "observed",

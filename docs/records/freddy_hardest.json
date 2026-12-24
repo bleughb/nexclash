@@ -56,7 +56,7 @@
   ],
   "auto_record": false,
   "minutes": 90,
-  "note": "auto: plain and sprite builds with boot checks, replay of the recording against the original code at the plot, copier, restore, dissolve and shot-paint sites (registers with R, memory, sprite pixels, sprite registers), unit tests, nine negative controls"
+  "note": "auto: plain and sprite builds with boot checks, replay of the recording against the original code at the plot, copier, restore, dissolve and shot-paint sites (registers with R, memory, sprite pixels, sprite registers), unit tests, each figure in one colour over the whole recording, ten negative controls"
  },
  "outputs": {
   "plain": {
@@ -65,7 +65,7 @@
   },
   "sprites": {
    "file": "freddy_hardest_sprites.nex",
-   "md5": "2c51d076946b6af75ddb4f842e5a6985"
+   "md5": "99390e892942803c28f1f8f480e6dd96"
   }
  },
  "repro": [],
@@ -142,20 +142,20 @@
    "scope": "this recording: part 1 (title, base, ending ship scene); not side B, pause, message windows over the play area",
    "evidence": "games/freddy_hardest.md",
    "status": "pass",
-   "build": "2c51d076"
+   "build": "99390e89"
   }
  ],
  "verified": {
   "deps": {
-   "asm/freddy_hardest_hooks.asm": "4a24750d8b12ffa3",
+   "asm/freddy_hardest_hooks.asm": "b9c02e3c575df6b9",
    "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_pcache.asm": "e312737f71ce583c",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/freddy_hardest.json": "7d031a17b93eb694",
-   "docs/sites/freddy_hardest.json": "5c1317da29e86834",
+   "docs/profiles/freddy_hardest.json": "70c93eefad6af8e9",
+   "docs/sites/freddy_hardest.json": "b6bdbd2142eebdfb",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "44f7890e3c16fd7f",
@@ -175,7 +175,7 @@
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/freddy_hardest.py": "8131bda5fa66da08",
+   "nexclash/freddy_hardest.py": "744431c5f423fe21",
    "nexclash/hooklib.py": "deb18ede375a97f9",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -208,8 +208,8 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "049bc5ae331d552d",
-   "proof": "494b6d1e05ad77d6",
+   "recipe": "e806bea1eb0bde9f",
+   "proof": "c2961d537aba792d",
    "rom": "8c34d957fb2cbbd0",
    "dispatch": "d5c4aa722bf6def4"
   },
@@ -225,15 +225,15 @@
  },
  "checked": {
   "deps": {
-   "asm/freddy_hardest_hooks.asm": "4a24750d8b12ffa3",
+   "asm/freddy_hardest_hooks.asm": "b9c02e3c575df6b9",
    "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_pcache.asm": "e312737f71ce583c",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/freddy_hardest.json": "7d031a17b93eb694",
-   "docs/sites/freddy_hardest.json": "5c1317da29e86834",
+   "docs/profiles/freddy_hardest.json": "70c93eefad6af8e9",
+   "docs/sites/freddy_hardest.json": "b6bdbd2142eebdfb",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "44f7890e3c16fd7f",
@@ -253,7 +253,7 @@
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/freddy_hardest.py": "8131bda5fa66da08",
+   "nexclash/freddy_hardest.py": "744431c5f423fe21",
    "nexclash/hooklib.py": "deb18ede375a97f9",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
@@ -286,8 +286,8 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "049bc5ae331d552d",
-   "proof": "494b6d1e05ad77d6",
+   "recipe": "e806bea1eb0bde9f",
+   "proof": "c2961d537aba792d",
    "rom": "8c34d957fb2cbbd0",
    "dispatch": "d5c4aa722bf6def4"
   },
