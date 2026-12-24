@@ -6810,12 +6810,17 @@
    "doc": "marsport.md",
    "nex": {
     "plain": "600b9062f210262b5570c3902fb6d9ff",
-    "sprites": "a4a0bca07281dbb194a950ff6e40ac49"
+    "sprites": "5b974017172b495355d691e2336d4c9c",
+    "nooutline": "d35c7b494319054ead6956297ae086f9"
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "speed": {
-    "text": "speed not measured"
+    "text": "full speed",
+    "pace": 1.0055,
+    "worst": 1.0,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -6826,11 +6831,16 @@
      "proof": "differential",
      "nex": {
       "plain": "600b9062f210262b5570c3902fb6d9ff",
-      "sprites": "a4a0bca07281dbb194a950ff6e40ac49"
+      "sprites": "5b974017172b495355d691e2336d4c9c",
+      "nooutline": "d35c7b494319054ead6956297ae086f9"
      },
      "grade": "human-played",
+     "mark": "beta",
      "speed": {
-      "text": "speed not measured"
+      "text": "full speed",
+      "pace": 1.0055,
+      "worst": 1.0,
+      "date": "2026-12-25"
      }
     }
    ]

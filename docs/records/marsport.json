@@ -51,7 +51,7 @@
   ],
   "auto_record": false,
   "minutes": 120,
-  "note": "auto: at every hook site the original against the patched code (registers, RAM outside the stub block, time); at every commit the sprite layer against the recorded figures' data pixels the buffer still shows, and its colours against the screen cells; visible colour cells; unit tests at each CPU speed; 7 negative controls"
+  "note": "auto: at every hook site the original against the patched code (registers but R, RAM outside the stub block, speed, MMU, ports, time); at every show the sprite layer (shape, colour, 1-pixel outline, what stands in front, the shutter's shift) against figures drawn by the original's own loops, and those against the original's screen; the change-over's video line; the copy whole at every 97th show; unit tests: each CPU speed, the options page's hide, every shutter step, every start line; the option without outline; 13 negative controls"
  },
  "outputs": {
   "plain": {
@@ -60,17 +60,21 @@
   },
   "sprites": {
    "file": "marsport_sprites.nex",
-   "md5": "a4a0bca07281dbb194a950ff6e40ac49"
+   "md5": "5b974017172b495355d691e2336d4c9c"
+  },
+  "nooutline": {
+   "file": "marsport_nooutline.nex",
+   "md5": "d35c7b494319054ead6956297ae086f9"
   }
  },
  "repro": [],
  "status": {
   "title": "Marsport (48K)",
   "engine_col": "marsport (marsport.md)",
-  "build": "Marsport (1985)(Gargoyle Games)_sprites.nex 1.0: DOES NOT PLAY ON NEXTZXOS, it resets at the first key; a repair follows (the figures as solid sprites with a paper outline (NXC option, on) over the unchanged screen)",
-  "software": "The boot check refuses the sprite build (2026-12-24: the start needs ROM code NextZXOS's ROM does not have). Its earlier quick check ran on Sinclair's ROM and says nothing of a Next",
+  "build": "marsport_sprites.nex 1.1 (the figures as solid sprites, one fixed colour a figure, the player dark white, 1-pixel black outline (NXC option without) over the unchanged screen)",
+  "software": "Verified against the recording",
   "hardware": "Not tested.",
-  "next": "The repair of the sprite build (games/marsport.md)."
+  "next": "a play on a board"
  },
  "checks": [
   "asm2profile:marsport"
@@ -80,7 +84,14 @@
    "application": "marsport.figures",
    "id": "patch.pixel-ownership",
    "revision": 1,
-   "target": "the figure drawers: each figure a set of sprites over the unchanged screen",
+   "target": "each figure a set of sprites from pictures made at build time; opaque blocks drawn later are cut out",
+   "phases": []
+  },
+  {
+   "application": "marsport.show",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "the sprites change below the play area, the game's copy follows ahead of the beam",
    "phases": []
   }
  ],
@@ -90,7 +101,7 @@
     "games/marsport.md#pacing-measurement"
    ],
    "coverage": "the recording, every frame",
-   "result": "an update every 4.4 frames; the hooks add 16.5 to 17.3 percent of frame time in the model (not yet paced)"
+   "result": "the original's time a picture, waited out by the video line"
   },
   "dependencies": {
    "evidence": [
@@ -105,25 +116,26 @@
  "results": [
   {
    "application": "marsport.figures",
-   "check": "the sprite layer against the plotter model at every plot",
-   "scope": "on Sinclair's ROM only: the build does not play on NextZXOS; the recording",
+   "check": "the sprite layer against the original's own drawing loops at every show",
+   "scope": "the recording (855,120 frames); death, options page and a second game by keys in an emulator beside the plain build",
    "evidence": "games/marsport.md#results",
    "status": "pass",
-   "build": "a4a0bca0"
+   "build": "5b974017"
   }
  ],
  "checked": {
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/marsport_hooks.asm": "c66bbb2130a080fa",
-   "docs/profiles/marsport.json": "eac50e8a282a566c",
-   "docs/sites/marsport.json": "202a905e50b9e534",
+   "asm/marsport_hooks.asm": "e4e294b121564626",
+   "docs/profiles/marsport.json": "c043c88fbdbc7a46",
+   "docs/sites/marsport.json": "84704a00a5ad73c5",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/build.py": "3d23cec2709443d8",
-   "nexclash/buildcore.py": "a965a5bf0a571011",
-   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
    "nexclash/detectors.py": "73e6e848a797eaa3",
    "nexclash/dizzy5.py": "f004783ae34cc3c5",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
@@ -133,44 +145,125 @@
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hooklib.py": "deb18ede375a97f9",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
-   "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/marsport.py": "a797e3488ccb5aa6",
-   "nexclash/nextboot.py": "be78bb05e5c4a738",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/marsport.py": "d086daa7373195ce",
+   "nexclash/nextboot.py": "2c1854919ffdf464",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/recorder.py": "f88c159d655911f7",
-   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
    "nexclash/runchecks.py": "9184ae00fe371f50",
-   "nexclash/rzx.py": "adcd783028da2f12",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "88767168a349f976",
    "nexclash/sitetable.py": "eaec55d910c6096e",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
    "nexclash/z80n.py": "57cbd63fc23bc7ac",
-   "nexclash/z80tonex.py": "dacd5b105c86d844",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
-   "recipe": "936d867943e48520",
-   "proof": "c675907bc5b17ab1",
-   "rom": "8c34d957fb2cbbd0",
-   "dispatch": "bf727489735abd8a"
+   "recipe": "eb235bfb24889d2e",
+   "proof": "0753796b9e72ab2d",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "3a647bcae12be6c3"
   },
-  "date": "2026-12-23",
+  "date": "2026-12-25",
   "accepted": "marsport",
-  "via": "registered"
+  "via": "registered",
+  "visible_colour": {
+   "method": "the screen colour cells under every sprite at every show: the build leaves every attribute the original's",
+   "checked": 4701925,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the figures have no colour of their own in the original: no drawer writes an attribute"
+  }
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/marsport_hooks.asm": "e4e294b121564626",
+   "docs/profiles/marsport.json": "c043c88fbdbc7a46",
+   "docs/sites/marsport.json": "84704a00a5ad73c5",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/marsport.py": "d086daa7373195ce",
+   "nexclash/nextboot.py": "2c1854919ffdf464",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "recipe": "eb235bfb24889d2e",
+   "proof": "0753796b9e72ab2d",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "3a647bcae12be6c3"
+  },
+  "date": "2026-12-25",
+  "accepted": "marsport",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the screen colour cells under every sprite at every show: the build leaves every attribute the original's",
+   "checked": 4701925,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the figures have no colour of their own in the original: no drawer writes an attribute"
+  }
+ },
+ "speed": {
+  "build": "5b974017172b495355d691e2336d4c9c",
+  "pace": 1.0055,
+  "worst": 1.0,
+  "how": "emulator (JNext), start + speed test against marsport.nex",
+  "frames": 1445,
+  "updates": 353,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-21",
-  "by": "stage B2",
+  "version": "1.1",
+  "date": "2026-12-24",
+  "by": "set",
   "evidence": {
-   "reason": "beta release after B2"
+   "date": "2026-12-24",
+   "reason": "whole recording verified with the Next's ROM; started cold and played on two emulators"
   },
   "board": [
    {
@@ -191,7 +284,7 @@
   "history": [
    {
     "version": "1.0",
-    "date": null,
+    "date": "2026-12-21",
     "build": "a4a0bca07281dbb194a950ff6e40ac49",
     "note": "the record's own build",
     "mark": "beta",
@@ -200,8 +293,20 @@
     "evidence": {
      "reason": "beta release after B2"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "5b974017172b495355d691e2336d4c9c",
+    "note": "plays on a Next (1.0 reset at the first key); figures whole when two creatures meet, no old pose over a new one, pillars whole; one fixed colour a figure, the player dark white; the original's speed",
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "set",
+    "evidence": {
+     "date": "2026-12-24",
+     "reason": "whole recording verified with the Next's ROM; started cold and played on two emulators"
+    }
    }
   ]
- },
- "excluded": "The sprite build 1.0 does not play on NextZXOS: it resets at the first key (2026-12-24, seen on JNext). Its boot check refuses it, so the rebuild ends in an error. A repair follows and takes this line away (games/marsport.md). The plain build brings Sinclair's ROM and plays; `selftest.py --game marsport` still runs both."
+ }
 }

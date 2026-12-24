@@ -6,7 +6,7 @@
  "evidence": [
   {
    "game": "games/marsport.md",
-   "text": "Start at 0x1F3D, return to 0x1B76, filler there: both 1.0 builds reset at the first key. The commit also kept a page in slot 1 while interrupts ran, and NextZXOS's routine calls 0x386E (read, not traced). The plain build with Sinclair's ROM plays; the sprite build is still open.",
+   "text": "Start at 0x1F3D, return to 0x1B76, filler there: both 1.0 builds reset at the first key. The commit also kept a page in slot 1 while interrupts ran, and NextZXOS's routine calls 0x386E (read, not traced). With Sinclair's ROM as the build's own, 1.1 plays.",
    "shown_on": "jnext"
   },
   {
