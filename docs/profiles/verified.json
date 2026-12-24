@@ -3161,6 +3161,38 @@
     }
    ]
   },
+  "25429f2ac0271853a6d2407439c5b7c2": {
+   "game": "Elevator Action (48K-128K)",
+   "doc": "elevator_action.md",
+   "nex": {
+    "plain": "340701b7ad9514417fb05b8ebf106e84",
+    "sprites": "b661fa0f1508cd9e7bc757c20a64a059",
+    "sprites_nooutline": "738454be025bf134213d2237f2e17828",
+    "sprites_white": "4d323e368e1dceab6a6542262a9de51f",
+    "sprites_yellow": "6c00135fa70e982b7a6f9a8ebcc0dffb"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "elevator_action",
+     "game": "Elevator Action (48K-128K)",
+     "doc": "elevator_action.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "340701b7ad9514417fb05b8ebf106e84",
+      "sprites": "b661fa0f1508cd9e7bc757c20a64a059",
+      "sprites_nooutline": "738454be025bf134213d2237f2e17828",
+      "sprites_white": "4d323e368e1dceab6a6542262a9de51f",
+      "sprites_yellow": "6c00135fa70e982b7a6f9a8ebcc0dffb"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "800d9e11bfd7d01d1478abfe3a7b2406": {
    "game": "Elite",
    "doc": "elite.md",
@@ -4551,6 +4583,36 @@
       "nooutline": "f2d53ac8db8dcde6f0e9870cd909d193"
      },
      "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "fadf1b11d2d042cef3e6516db0311efa": {
+   "game": "Hop 'n' Chop (48K)",
+   "doc": "hop_n_chop.md",
+   "nex": {
+    "plain": "fbae50b6b550af2d46828d16ea9ac2f1",
+    "sprites": "f7a8c90b909717d1af2e60d0ffd0eeaf",
+    "sprites_nooutline": "6bf490d0dd1e0cd1c699264b5fa166b8",
+    "sprites_joystick": "959b20d27bd8ea0695d8541db205a442"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "hop_n_chop",
+     "game": "Hop 'n' Chop (48K)",
+     "doc": "hop_n_chop.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "fbae50b6b550af2d46828d16ea9ac2f1",
+      "sprites": "f7a8c90b909717d1af2e60d0ffd0eeaf",
+      "sprites_nooutline": "6bf490d0dd1e0cd1c699264b5fa166b8",
+      "sprites_joystick": "959b20d27bd8ea0695d8541db205a442"
+     },
+     "grade": "machine-played",
      "mark": "beta"
     }
    ]
@@ -8301,6 +8363,34 @@
     }
    ]
   },
+  "b6365bb39ca28b8cc8de5e05102fef1d": {
+   "game": "Spindizzy (48K)",
+   "doc": "spindizzy.md",
+   "nex": {
+    "plain": "ab5beb6e6074e228c9ec2e4563da8b2c",
+    "sprites": "965a60820a06467ef9e2bae4fc2dd343",
+    "nooutline": "b7b32870c25c7ddfd2b163720f54ef4d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "spindizzy",
+     "game": "Spindizzy (48K)",
+     "doc": "spindizzy.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ab5beb6e6074e228c9ec2e4563da8b2c",
+      "sprites": "965a60820a06467ef9e2bae4fc2dd343",
+      "nooutline": "b7b32870c25c7ddfd2b163720f54ef4d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "b94691b08d31386d3e5661d04e6c164f": {
    "game": "Starquake",
    "doc": "starquake.md",
@@ -9209,6 +9299,36 @@
     }
    ]
   },
+  "abba3a3e9ecbd3768b52ea534ae42c16": {
+   "game": "Under Ground (48K)",
+   "doc": "underground.md",
+   "nex": {
+    "plain": "ea37e616a3f297694b17c246de1239d8",
+    "sprites": "bcb3b96d3d8836ac4d6377e6653f40fd",
+    "nooutline": "613e058712a0411fbb06f37a51dba7d9",
+    "seethrough": "3583134e9686a0d45acfb0f504ff6ce4"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "underground",
+     "game": "Under Ground (48K)",
+     "doc": "underground.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ea37e616a3f297694b17c246de1239d8",
+      "sprites": "bcb3b96d3d8836ac4d6377e6653f40fd",
+      "nooutline": "613e058712a0411fbb06f37a51dba7d9",
+      "seethrough": "3583134e9686a0d45acfb0f504ff6ce4"
+     },
+     "grade": "machine-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "9f2db0ec44da647aa1d7469f1f25ed67": {
    "game": "Underwurlde",
    "doc": "underwurlde.md",
@@ -9311,6 +9431,32 @@
       "sprites": "d5771f63064d4ac67b0c123fde88a01c",
       "nooutline": "b5b320776e58b85d536320fef4c5be56",
       "steps": "5ce16fb76aeb536c1ddd1ead305138a3"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "177d1df167c04d613866176c5f6ed51d": {
+   "game": "Video Pool (48K)",
+   "doc": "video_pool.md",
+   "nex": {
+    "plain": "9610ac66f52d2058040c2b42887f2300",
+    "sprites": "913714c0eb85a552af9a8ecb1649bbb1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "video_pool",
+     "game": "Video Pool (48K)",
+     "doc": "video_pool.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9610ac66f52d2058040c2b42887f2300",
+      "sprites": "913714c0eb85a552af9a8ecb1649bbb1"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -9605,6 +9751,38 @@
       "sprites": "30852201c33958cb7fda0be6f09c55ea",
       "coloured": "a371bfebfe4dcffa3e2e4c08426f9f91",
       "coloured_noedges": "adfb0cde568de918dcf9053c57cef5cc"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "55dee0215529af326a5b2958e472c702": {
+   "game": "Zorro (48K)",
+   "doc": "zorro.md",
+   "nex": {
+    "plain": "e8bc019a7e0658f7b5416bd29cee1bc8",
+    "sprites": "aaf05804800f5ddfa235535f62df06d0",
+    "sprites_nooutline": "ac2680e3eb7e69537dbca94f31c9364c",
+    "sprites_black": "eea104b687e3e3bdb3c8b76f4c2dcc11",
+    "sprites_red": "f0612aab5384572833523659c84d289f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "zorro",
+     "game": "Zorro (48K)",
+     "doc": "zorro.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e8bc019a7e0658f7b5416bd29cee1bc8",
+      "sprites": "aaf05804800f5ddfa235535f62df06d0",
+      "sprites_nooutline": "ac2680e3eb7e69537dbca94f31c9364c",
+      "sprites_black": "eea104b687e3e3bdb3c8b76f4c2dcc11",
+      "sprites_red": "f0612aab5384572833523659c84d289f"
      },
      "grade": "human-played",
      "mark": "beta"
