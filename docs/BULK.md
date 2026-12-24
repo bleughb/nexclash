@@ -72,6 +72,36 @@ reader whose value then changes anything else fails too. At most 64 bytes a buil
 the screen or the system variables. The line stands in DIVERGENCE.txt, in the stage report and in what `marks.py release` says
 the PR must name. `python -m nexclash.divergence ... --own 0xA-0xB` lists who reads and writes a range: read that code, then write the line.
 
+A build that leaves its figures out of the buffer the game composes its picture in differs all over that buffer. It has a line of its own, of any size,
+one a buffer:
+
+    - Figure buffer: 0xEA00-0xFA83: drawn by 0x828A-0x8473, 0x84E9-0x88C0; copied by 0x8160-0x8281: the figures are sprites, not drawn into it
+    - Figure buffer: 0xFB22-0xFB69, 13 times 0x60 apart: drawn by 0xF5A2-0xF70F; copied by 0xF5A2-0xF70F: what lay under each figure
+
+The line proves nothing. The check does, on the original, over its own run and over the recording (100,000 frames at most; replayed once, kept in
+`FOLDER/pace/figure_buffer_reads.json`): every read of the bytes comes from the routines named, and what they read goes only onto the screen or
+back into the buffers. A jump, a loop count, an address, a port or a store made from it is a counted fault with its address, in a named routine too,
+and also when the game reads its picture back from the screen (`nexclash/valueflow.py`). All other memory is compared as before.
+- A save area (what lay under a figure) and a work area (a graphic shifted into place) need a line too when they differ. A width, a count or an address between
+  the pixels is no picture: leave it out (`N times 0xSTEP apart`).
+- One range a line: a store's pixels and its colours are two lines. The build is compared only in the passes the run reaches with the pace keys (the report's COVERED line): a build that
+  leaves other bytes different in a later room passes until a run gets there, and is a fault then. Compare all memory over the whole recording in the engine's own verify, and declare every range it finds.
+- In the build the named routines and its hooks may touch the buffer, nothing else. A routine at most 2,048 bytes, all together at most 4,096.
+- The registers a plotter that did not run would have left are no fault when the original, run on with the build's values in them, overwrites them before it reads them; the report counts them.
+- Try a line by hand: `python -m nexclash.divergence ORIGINAL BUILD --at 0xPASS --figure "0xA-0xB: drawn by ...; copied by ...: <what>" --rzx REC`.
+
+The ROM under the build. A build without an alternate ROM runs on the machine's own 48K ROM, NextZXOS's, which differs from Sinclair's in 6,423 bytes.
+- The survey's plain conversion says when the start goes on through ROM code that is not there (BASIC's PAUSE, back into the statement loop). The plain build then brings Sinclair's ROM by itself;
+  the sprite build must too (card patch.whole-altrom-image). The boot check and `rom_paths` refuse a build without it.
+- "Only if the game itself returns to BASIC" is said, never a fault. Decide it when the game is new. Where a run shows the need, the record's `"plain_rom": "sinclair"` brings it.
+- A build that starts in BASIC is also held against every ROM instruction the original runs on its way into the game: hooks that stand on BASIC's own code break it. Move them, or start the build further on. Any change of a plain build or its ROM: start the FINAL files from cold on an emulator with the Next's ROM, with a key; a first repair passed every check here and showed garbage there.
+- A dump that cannot be built goes into docs/unsupported_dumps.json (reason, message, hint); the build and the gate refuse it by its MD5.
+- NextZXOS's interrupt routine calls 0x386E, in slot 1. A hook page there with interrupts on, or an own ROM filled from the Next's with other bytes there, crashes on the machine: a FAULT of the look, the divergence check and hookdiff. Bring Sinclair's ROM; a page that stays in slot 1 goes with it (`ram_slot1_after_alt`).
+
+Free memory. The survey looks at the first 15,000 frames of a long recording, then for its start-up tail and every free span it lists in all of the rest
+(`nexclash/wholescan.py`, about 10,000 frames a second): a tail that is used gets another place, a span says free or NOT FREE. Before a hook keeps something in the
+game's memory: `python -m nexclash.wholescan REC.rzx 0xA-0xB [bankN:0xA-0xB]`. `rom_paths` looks for the tail to the recording's end on a `--quick` run too.
+
 The screen's memory (0x4000-0x5AFF) is not compared, because most builds draw there differently. A game that keeps variables in it, with a build
 that leaves the ULA screen as the original's, says so: `- Screen compared: <why>`. The check then compares it like all other memory.
 
@@ -79,6 +109,9 @@ Hooks keep R (patch.preserve-r), and the check compares it. Only when the survey
 is a difference in R alone advisory: DIVERGENCE.txt counts it, and one LD A,R by the game brings the comparison back. A survey cut short
 proves nothing. A pass inside a hook call is compared at the next pass outside it. A window too long to trace whole keeps its first 20 million
 reads: a difference with no cause among them is unknown ("NOT MEASURED beyond"), never a pass.
+An interrupt routine that reads R for a noise, and comes while a hook runs, reads the hook's R: a noise by chance as much as the original's own. It is no fault only when the routine,
+run with the original's R, with the build's and with every bit of it turned over, leaves the same memory and registers; one that stores what it read, or sets R, stays a fault. The report counts them;
+how the noise sounds is not compared.
 An address of hook code that the game's own set-up writes into a jump is lost at the first re-sync: the report says A HOOK SWITCHED OFF and gives the `- Build's own bytes:` line that keeps
 it, with the jump as the reader.
 
@@ -138,7 +171,7 @@ counted on the sprites and the aligned scenery only, leaving out cells whose att
 `bulkmode.compared_pixels`); g the HUD
 and scenery unchanged (cells away from the figures; other scenery at a moment with no sprite is not judged, with the shares). h no gap of a figure filled in (`bulkmode.filled_holes`): solid is the figure's
 body (`nexclash/figmask.body_masks`: the game's mask, else its shape), so the space between legs, under an arm or inside a ring
-shows the scenery (two figures that touch are judged each by itself); a sprite covering it past a 1-pixel surround fails; a closed plain region (a shirt or a ring) is asked, not failed; and
+shows the scenery (two figures that touch are judged each by itself; another figure standing in a gap, told by its sprites, fills nothing); a sprite covering it past a 1-pixel surround fails; a closed plain region (a shirt or a ring) is asked, not failed; and
 a `- Figure mask:` line in the notes settles one either way (matched by its size and place in the figure, and said in a `LOOK NOTE`). A gap the
 original's own mask blanks (its scenery ink is hidden there) may stay open or be filled in one fixed colour: neither c nor h
 fails; a fill in the colours of the cells behind fails h. The figure is the original's ink against the build's own screen, or
@@ -212,7 +245,7 @@ Enforced: A1 and B1 fail a `- Default 4:` line that reads the colour from the sc
 look fails item c on an outline pixel that touches its figure only diagonally, a second ring or a second outline colour, in one figure
 or over the run, on a single-colour figure with no outline at any moment and no `- Figure outline: none: <evidence>`, and on a declared outline no figure shows (`outline_problems`; the outline is the ring reached from outside the figure, `nexclash/figsplit.py`, so the
 graphic's own lines in that colour are none, nor is an edge line the original's picture shows itself (its mask's surround is no line); two pixels deep with the original's lines unknown is not judged), item f on one figure in two body colours over the whole run (`figure_colour_faults`), and item g on a cell under a sprite whose attribute differs from its figure-free value at another moment of the same room, or a
-square left behind (`attribute_squares`; only where the scenery round the figure stands the same at both moments: a room that scrolled is no evidence; left behind: only where the build's own colour changed since a figure came, `left_cells`: the original's trail is not the build's). A hook's write that a ROM swallows (`pacerun.watch_rom`: hook variables beside alternate-ROM code never change on the machine) fails the look, the divergence check and hookdiff. The player's colour is no part of item f: the look cannot tell which figure is the
+square left behind (`attribute_squares`; only where the scenery round the figure stands the same at both moments: a room that scrolled is no evidence; left behind: only where the build's own colour changed since a figure came, `left_cells`: the original's trail is not the build's. Where a figure stands from the room's first frame on, who coloured the original's cell tells: its room drawer, then the build's other colour is a square left; the figure's own code, then a build with the room's colour is clean and any other is not judged). A hook's write that a ROM swallows (`pacerun.watch_rom`: hook variables beside alternate-ROM code never change on the machine) fails the look, the divergence check and hookdiff. The player's colour is no part of item f: the look cannot tell which figure is the
 player, so the checklist line and bulk_look.json `player_colour` say how many figures shown have the chosen colour, `not confirmed`; the rule `player-colour` is met only by the owner's look at that build; items the notes keep on the ULA leave item g not judged. Not judged, with how many and where the first is: a figure whose outline (c) or gaps (h) were read at no moment in any pose, a black figure beside outlined ones (c), or whose colours were not read in most of its frames, or that only crossed cells of its own colour (f); d with no overlap in the four moments; a figure that is always on cells of another colour than those round it, as in the original (g).
 The word list behind the `- Default 4:` test is an early warning only; item f judges what the build shows: `nexclash/figlog.py`
 follows each figure through every frame of the look's run, whatever sprite or pattern slot it uses. A fault: one shape in two
@@ -297,7 +330,8 @@ yes or no). The default build stays solid; a `yes` keeps the original's look as 
 (`seethrough.toggle(<build as the original>)`). A1 needs the answered line, `- Player colour:` and `- Figure outline:`; B2 fails
 (no attempt) a `yes` without its option. A figure's holes can be settled in the notes:
 `- Figure mask: NAME frame N|all X0,Y0-X1,Y1 hole|body: <evidence>`. A game that draws through a mask: name it, a line a picture or table,
-`- Game mask: NAME: picture 0xADDR, mask 0xADDR|none, WxH, rows|columns|cells, set|clear[, N pictures 0xSTEP apart][, bytes N apart][, bank N]: <evidence>`
+`- Game mask: NAME: picture 0xADDR, mask 0xADDR|none, WxH, rows|rows to and fro|columns|cells, set|clear[, N pictures 0xSTEP apart][, bytes N apart][, bank N]: <evidence>`
 (set / clear: which mask bit is the figure). The look reads the bytes from the start state and takes that mask as the body of a figure that is that picture. The line proves nothing by itself: item h fails when the mask does not hold the picture's ink, is a whole
 box, is read by no code of the game in the run, or the original shows scenery inside it. The picture's own ink is never counted as the build's outline (item c), also
-at a moment the original shows another pose.
+at a moment the original shows another pose, when the game draws the picture mirror-wise, and when the play area's edge cuts it (a third of its ink must show).
+`rows to and fro`: every second row runs from right to left. A mask that has the ink's bits set too (AND it, then OR the picture) is refused as a body: give such a picture `mask none`; item c knows it by its ink.

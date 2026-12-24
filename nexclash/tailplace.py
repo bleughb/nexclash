@@ -187,6 +187,80 @@ def selfcheck(work):
     if a.info['mode'] != 'converter' or not same or boot_check(os.path.join(work, 'tp_easy_a.nex'), easy, a):
         bad.append('tailplace: the converter\'s place was not kept byte-identical (%r, same %s)' % (a.info, same))
 
+    # the ROM under the start. In BASIC's PAUSE, back into the statement loop (Marsport): the plain build brings Sinclair's ROM and boots; made
+    # without it the boot check refuses it. BASIC's addresses only under the game's own, or a ROM routine that returns into RAM: byte for byte as
+    # ever, and the first is said. A record that asks for the ROM gets it
+    def start(name, pc, words):
+        path = os.path.join(work, 'tp_rom_%s.z80' % name)
+        stack = b''.join(w.to_bytes(2, 'little') for w in words)
+        _z80(path, 0x9000, pc, 1, lambda q: stack[q - 0x9000] if 0x9000 <= q < 0x9000 + len(stack) else 0 if q < 0x5C00 else 0xC9 if 0x9000 <= q < 0x9040 else fill(q))
+        return path
+
+    def made(path, tag, asked=None, blind=False):
+        nex, ask, see = path[:-4] + tag + '.nex', zt.PLAIN_ROM, zt.rom_start
+        zt.PLAIN_ROM, zt.rom_start = asked, (lambda s: ([], [])) if blind else see
+        try:
+            c = zt.convert(path, nex, quiet=True)
+        finally:
+            zt.PLAIN_ROM, zt.rom_start = ask, see
+        with open(nex, 'rb') as f:
+            data = f.read()
+        zt.PLAIN_ROM = asked
+        try:
+            return (data, nextboot.check(nex, path, None, (c[1], c[1] + len(c[2]))), nextboot.boot(nex, zt.Z80Snapshot(path).pc)['nr'].get(0x8C, 0),
+                    nextboot.rom_paths([nex], [], z80=path)[nex])
+        finally:
+            zt.PLAIN_ROM = ask
+    from . import nextboot
+    for name, pc, words, note in (('basic', 0x1F3D, (0x1B76, 0x1303, 0x3E00), 'must bring'), ('under', 0x8000, (0x8010, 0x2D2B, 0x1B76, 0x1303), 'only if the game itself'),
+                                  ('beep', 0x03D6, (0x8010, 0x8020), 'None'), ('interrupt', 0x0038, (0x1F3E, 0x1B76, 0x1303), 'must bring'),
+                                  ('saved', 0x0A8D, (0x0A7A, 0x15FE, 0x2758, 0x9BD2), 'None'),
+                                  ('registers', 0x0039, (0x155C, 0x0B10, 0x8020), 'None'), ('under registers', 0x004D, (0x155C, 0x155C, 0x155C, 0x155C, 0x1F3E, 0x1B76), 'must bring')):
+        path = start(name, pc, words)
+        now, old, need = made(path, '_a'), made(path, '_b', blind=True), note == 'must bring'
+        refused = any('no ROM of its own' in str(x) for x in old[1])
+        if note not in str(zt.rom_note(zt.Z80Snapshot(path))) or now[1] or (now[0] == old[0]) == need or bool(now[2] & 0x80) != need or refused != need:
+            bad.append('tailplace: a start in the ROM (%s): %s; boot %s, $8C %02X; without the ROM: same %s, %s' % (
+                name, zt.rom_note(zt.Z80Snapshot(path)), now[1][:2], now[2], now[0] == old[0], old[1][:2]))
+        said = lambda x: (bool(x[3][2]), 'MISMATCH' in ' '.join(x[3][1]), note in ' '.join(x[3][1]))          # noqa: E731
+        if said(old) != (need, need, note != 'None') or said(now) != (False, False, not need and note != 'None'):
+            bad.append('tailplace: rom_paths on a start in the ROM (%s): with the rule %s, without %s' % (name, now[3][1:3], old[3][1:3]))
+    # hooks in the alternate ROM on code that BASIC still runs on its way into the game (its interrupt's key scan, the statement loop's calls): refused,
+    # though every return address on the stack is in place; hooks where the original never comes: not
+    path = start('hooks', 0x1F3D, (0x1B76, 0x1303, 0x3E00))
+    ran = sorted(a for k, a in nextboot.start_path(path) if 0x2000 <= a < 0x3800)
+    free = next(a for a in range(0x2800, 0x3800) if not any(a - 4 < b < a + 20 for b in ran))
+    for at, want in ((ran[0], True), (free, False)):
+        p, nex = PlainAltrom(), path[:-4] + '_h%d.nex' % want
+        page = bytearray(p.page)
+        page[at - 0x2000:at - 0x2000 + 4] = b'\xC9\xC9\xC9\xC9'
+        p.page, p.altrom, p.sinclair_rom = bytes(page), (0x2000, 0x3D00), True
+        p.extra_banks = {p.PAGE // 2: p.page + bytes(8192)}
+        zt.convert(path, nex, quiet=True, patch=p)
+        got = nextboot.rom_missing(nex, zt.Z80Snapshot(path), z80=path)
+        said = nextboot.rom_paths([nex], [], z80=path)[nex]
+        if bool(got) != want or bool(said[2]) != want or want and 'places in the ROM where the build has other code' not in got[0]:
+            bad.append('tailplace: hooks at 0x%04X under BASIC: %s; %s' % (at, got, said[1:3]))
+    # under a record's pin (the alternate ROM filled from the machine's) the plain build still gets Sinclair's; one filled so is refused like none
+    path, fill_, zt.ALTROM_FILL = start('basic', 0x1F3D, (0x1B76, 0x1303, 0x3E00)), zt.ALTROM_FILL, 'rom3'
+    try:
+        pinned, nex = made(path, '_p'), path[:-4] + '_q.nex'
+        p = PlainAltrom()
+        zt.convert(path, nex, quiet=True, patch=p)
+        filled = nextboot.rom_missing(nex, zt.Z80Snapshot(path))
+    finally:
+        zt.ALTROM_FILL = fill_
+    if pinned[1] or nextboot.rom_missing(path[:-4] + '_p.nex', zt.Z80Snapshot(path)) or not filled or not filled[1]:
+        bad.append('tailplace: the ROM under a pin: boot %s; filled from the machine\'s ROM: %s' % (pinned[1][:2], filled))
+    asked = made(start('asked', 0x8000, (0x8010,)), '_c', 'sinclair')
+    if asked[1] or not asked[2] & 0x80:
+        bad.append('tailplace: a record that asks for the ROM: boot %s, $8C %02X' % (asked[1][:2], asked[2]))
+    try:
+        made(start('asked', 0x8000, (0x8010,)), '_d', 'any')
+        bad.append('tailplace: a record with another word for the ROM was taken')
+    except ValueError:
+        pass
+
     class NoAlt:
         uses_printer_buffer, tail_addr, altrom, slot1 = False, None, None, None
     try:

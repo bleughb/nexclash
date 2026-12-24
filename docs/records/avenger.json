@@ -1,0 +1,228 @@
+{
+ "name": "avenger",
+ "game": "Avenger (48K)",
+ "doc": "avenger.md",
+ "engine": "avenger",
+ "reference": "avenger",
+ "inputs": {
+  "snapshot": {
+   "name": "avenger.z80",
+   "md5": "f145436ad407285e41ee9708ef4ac510",
+   "path": "avenger/avenger.z80",
+   "note": "the file to process, at the menu"
+  },
+  "recordings": [
+   {
+    "name": "avenger.rzx",
+    "md5": "a74b83c26fe1171fb10b9f382c40159b",
+    "path": "avenger/avenger.rzx",
+    "role": "verify: the whole game played by a person, all 21 levels to the last scene (83169 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "avenger"
+ ],
+ "own_modules": [
+  "avenger"
+ ],
+ "data": [
+  "asm/avenger_hooks.asm",
+  "docs/profiles/avenger.json",
+  "docs/sites/avenger.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "avenger.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 14,
+  "note": "auto: the replay with registers, R and RAM at the passes (every one of 2,000 frames, then every twelfth) and at every closing, opening, text and wipe; the build's scenery with the game's own masks and pictures over it against the original's window, bit for bit; the sprites against those pictures; random scenes, texts, closing and opening pictures as unit cases"
+ },
+ "outputs": {
+  "plain": {
+   "file": "avenger.nex",
+   "md5": "b49c6f39b4f7645382e238ae70f56905"
+  },
+  "sprites": {
+   "file": "avenger_sprites.nex",
+   "md5": "04666caa8f3e8aa0c7532725c5409625"
+  },
+  "nooutline": {
+   "file": "avenger_nooutline.nex",
+   "md5": "b42b01c92bee0574433bd3cfaf77a676"
+  },
+  "red": {
+   "file": "avenger_red.nex",
+   "md5": "7b92b5b109e89ff4d21f27c869f79bd2"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Avenger (48K)",
+  "engine_col": "avenger (avenger.md)",
+  "build": "avenger_sprites.nex (ninja, beasts, stars and things as sprites)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:avenger"
+ ],
+ "techniques": [
+  {
+   "application": "avenger.source",
+   "id": "patch.scratch-redirect",
+   "revision": 1,
+   "target": "the composer's own tiles taken out of the map for the length of the view copy, from the bytes the game keeps for that",
+   "phases": []
+  },
+  {
+   "application": "avenger.pace",
+   "id": "patch.pace-limiter",
+   "revision": 1,
+   "target": "the view copy at 28 MHz, the original's 100,300 T (memory waits included) waited out, less the notes of the figures",
+   "phases": []
+  },
+  {
+   "application": "avenger.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "sprites, colours and the view change below the window, between line 120 and line 8 of the next frame",
+   "phases": []
+  },
+  {
+   "application": "avenger.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks and the copy, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "avenger.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R given back as the original's code leaves it: the game takes random numbers from it",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/avenger.md"
+   ],
+   "coverage": "330 copies timed with memory waits in the simulator, 505 passes on the emulator",
+   "result": "195,812 T a pass against 195,903"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/avenger.md"
+   ],
+   "coverage": "the whole recording run twice, the second time with every picture zeroed",
+   "result": "nothing reads the composed tiles but the view copy"
+  },
+  "decision": "sprites from the records the composer is given, the composer untouched, its tiles out of the map while the view is copied",
+  "next_experiment": "hardware: the figures show, are cut by texts and by the closing picture, exit 0"
+ },
+ "built_from": {
+  "sources": "331c4e11747dd62d",
+  "outputs": {
+   "sprites": "04666caa8f3e8aa0c7532725c5409625",
+   "nooutline": "b42b01c92bee0574433bd3cfaf77a676",
+   "red": "7b92b5b109e89ff4d21f27c869f79bd2"
+  }
+ },
+ "results": [
+  {
+   "application": "avenger.commit",
+   "check": "the sprites and the picture against the original's own composer at the passes",
+   "scope": "the recording",
+   "evidence": "games/avenger.md#results",
+   "status": "pass",
+   "build": "04666caa"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "04666caa8f3e8aa0c7532725c5409625",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 8 figures shown have it (dark white, the default), not confirmed as the player: look"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it"
+   },
+   "pace": 0.9818,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "cadd6f97b1faf421c30ab95f9529a636",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "875e2f298c21b821e6f9194c121aee08",
+     "red": "98c94d9dc38aea8adda6876ad614ee11"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "04666caa8f3e8aa0c7532725c5409625",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "nooutline": "b42b01c92bee0574433bd3cfaf77a676",
+     "red": "7b92b5b109e89ff4d21f27c869f79bd2"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
