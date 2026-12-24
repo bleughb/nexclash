@@ -380,6 +380,14 @@ def rom_paths(nexes, rzxs, stop=None, sysrom=None, z80=None, known=(), start_pc=
                 if v:
                     lines.append('            reads %d ROM bytes held differently on the Next %s: %s' % (
                         len(v), why, ', '.join('%s0x%04X' % (img(k[0]), k[1]) for k in v[:8])))
+            rom0 = sorted(k & 0x3FFF for k in rp['first'] if type(k) is int and k >> 15 & 1 and not k >> 16 and not k >> 14 & 1) if rp['is128'] else []
+            if rom0:                                                 # run, not read: the 128K's editor ROM; NextZXOS's ROM 0 is another program
+                have, own0 = _x[0]['alt'][0] if alt_on else None, zt.rom128_0()
+                lost = [a for a in rom0 if have is None or have[a] != own0[a]]
+                if lost:
+                    faults[name] = faults.get(name, []) + [(0, lost[0], 'run')]
+                    lines.append('            MISMATCH: the game runs the 128K\'s ROM 0 (%d addresses, first 0x%04X), which the Next does not have: the build must bring it '
+                                 '(patch.altrom0)' % (len(lost), lost[0]))
             if unk:
                 lines.append('            ROM select %s not modelled (a Next system ROM other than ROM3)' % ', '.join(map(str, unk)))
             ta, tn, st_ = tails[nex][1], tails[nex][2], state_of[nex]['mem']

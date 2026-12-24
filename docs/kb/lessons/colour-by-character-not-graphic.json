@@ -9,11 +9,17 @@
    "text": "The hero dark white on land turned blue in the water: his swimming frames are composed in another buffer in two halves, whose addresses had their own table entries, filled from the water room's cells. Replay, one-colour-a-graphic check and look all passed.",
    "quote": "the hero turned bright blue the moment he swam",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/freddy_hardest.md",
+   "text": "A colour type found by its caller or graphic address can be the player in another pose. Seven CALL sites drew Freddy; crouching, fighting and riding the lift had colours of their own. No two of the seven ever stood in one picture, and each change came at his place.",
+   "quote": "13,777 updates hold a plot of one of the seven, never two of them",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",
  "area": "design",
- "next_check": "Find every mover call at the player's place (and beside it) over the whole recording; all its graphics share one table entry, and a made-up case per state shows the player's colour on the sprites.",
+ "next_check": "Count over the whole recording which types ever stand in one picture: two that never do, and follow on from each other's place, are one figure with one table entry. The verify fails when a figure has two colours; a made-up case per state.",
  "words": [
   "colour",
   "player",
