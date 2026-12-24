@@ -1,0 +1,30 @@
+{
+ "id": "lesson.verify-pace-line-from-hook-time",
+ "kind": "pitfall",
+ "claim": "A verify that runs a hook's pace wait must give NR 0x1E / 0x1F from the hook's own elapsed time at its clock (a 28 MHz T is 1/8 of a 3.5 MHz T): with a fixed line or a step per reading the wait runs wrong and its added T means nothing.",
+ "limit": "Interrupts inside the hook are not modelled there; the pace tools measure those.",
+ "evidence": [
+  {
+   "game": "games/sir_fred.md",
+   "text": "The first verify of the pace window stopped with the hook not reaching its resume point (the line never moved); with the line from the hook's time the mover's mean added time is near 0 a call.",
+   "quote": "the verify's line registers follow the hook's own time",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "words": [
+  "verify",
+  "pace window",
+  "video line",
+  "NR 0x1E",
+  "hlib_pace",
+  "simulator",
+  "added time"
+ ],
+ "review": "source-checked",
+ "as_of": "1.3.0",
+ "stage": [
+  "B2"
+ ]
+}

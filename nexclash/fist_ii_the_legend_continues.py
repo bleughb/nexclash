@@ -1,0 +1,1218 @@
+"""Fist II - The Legend Continues (Melbourne House, 1986, 128K), engine 'fist_ii_the_legend_continues': the fighters, their
+heads, shadows, hit stars, throwing stars and animals as hardware sprites. Facts and design:
+games/fist_ii_the_legend_continues.md; hooks: asm/fist_ii_the_legend_continues_hooks.asm; sites: docs/sites/.
+
+The game draws every figure with one call into a picture buffer and copies the changed rectangle to the screen. The build
+lets that routine draw into ROM (nowhere: time, registers and R stay the original's) and, at the game's own copy, makes a
+sprite list the Copper switches below the view. Cells whose ink and paper are one colour, which hide figures in the
+original, lie over the sprites as Layer 2 priority colours on a ring of 32 map columns; the option Clean scenery is data on
+the same ring. This module: the pictures as patterns, the maps, the pages, the patch, the verifier (engine-specific: 128K).
+"""
+import collections
+import hashlib
+import json
+import os
+
+from . import cleanscenery, enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
+
+ENGINE = 'fist_ii_the_legend_continues'
+T = sitetable.load(ENGINE)
+S = T.site
+CMP = list(hooklib.CMP_R)               # R included: the game takes random numbers from R
+N = hwaddr.BANK_SIZE
+FIGURE, COMPOSE, RECT, PLACE, DARK = (S('local.figure.call'), S('local.compose.call'), S('local.copy.rect'), S('local.place.draw'),
+                                      S('local.view.black'))
+STEP_R, STEP_L = S('local.step.right.column'), S('local.step.left.column')
+KIND = {FIGURE: 'figure', COMPOSE: 'compose', RECT: 'copy', STEP_R: 'step', STEP_L: 'step', PLACE: 'place', DARK: 'black'}
+CALLS = {'local.figure.call': 'h_pic', 'local.compose.row': 'h_row', 'local.copy.rect': 'h_rect', 'local.step.right.rect': 'h_rects',
+         'local.step.left.rect': 'h_rects', 'local.step.right.low': 'h_low', 'local.step.left.low': 'h_low', 'local.place.draw': 'e_full',
+         'local.place.column': 'h_col', 'local.view.black': 'h_dark', 'local.step.right.column': 'e_prepr', 'local.step.left.column': 'e_prepl'}
+JUMPS = {'local.step.right.delay': 'e_stepr', 'local.step.left.delay': 'e_stepl', 'local.step.right.end': 'e_endr', 'local.step.left.end': 'e_endl'}
+HOOKS = {S(n): (b'\xCD', e) for n, e in CALLS.items()}
+HOOKS.update((S(n), (b'\xC3', e)) for n, e in JUMPS.items())
+STEP_WATCH = (FIGURE, S('local.step.right.end'), S('local.step.left.end'))
+INTERIORS = {a + k: a for a in HOOKS for k in (1, 2)}
+VIEW, AREA, CODES, BUF = S('local.view.left'), S('room.state'), S('map.cells'), S('buffer.base')
+OBJECTS, OBJ0, OBJX, MAPS_AT = S('figure.table'), S('local.object.first'), S('local.object.extra'), S('local.place.table')
+OBJ_SIZE = 23                           # not-address: bytes of an object: +0 flags, +1 picture, +2 X, +4 Y, +22 layer
+WORDS, PICS_AT, GFX_AT = S('local.picture.words'), S('local.picture.data'), S('local.gfx.base')
+SCROLLING, OPPONENT, CELLS_WIDE = S('local.scroll.flag'), S('local.kind'), S('local.cells.wide')
+PICTURE_AT = S('local.picture.at')
+TAIL = S('start.tail')
+ROM_ORG = 0x2800                        # not-address: the alt ROM image's hook origin (asm ROM_ORG)
+ALT_PAGE, ALT_BANK = 24, 12             # not-address: alt ROM image 1's 8K pages, their bank
+PG_ENG, PG_HID, PG_OPT, PG_L2, PG_PAT = 32, 33, 34, 36, 42      # not-address: 8K pages, as in the asm
+PAT_PAGES, PER_PAGE = 8, 64             # not-address: pages of patterns, patterns in one
+P8 = 0x2000                             # not-address: 8K
+SLOT3 = 0x6000                          # not-address: the slot the hooks borrow
+PICS_IN = 0x800                         # not-address: page PG_ENG: the pictures' records (asm PICS)
+NPIC, NAREA = 120, 63                   # not-address: words of the picture table, places
+SHADOWS = range(103, 109)               # pictures: ground shadows, the line only
+HEADS = range(73, 103)                  # pictures: heads, six a kind
+HIDE = {0: 16, 9: 17, 15: 18, 14: 19}   # ink = paper: colour (ink + 8 * bright) -> Layer 2 index with the priority bit
+FRAME, LINE, LINES, HALT_LINE, COPPER_LINE = 70908, 228, 311, 248, 184      # not-address: a 128K frame, its lines; asm COPL
+STALL = 8000                            # not-address: T a hook event may take over the original's own time
+
+# Colours: one a figure, by its place in the object table and the opponent's kind, never read from the screen (owner, 2026-12-22).
+# Palette offset -> body (ink + 8 * bright); the outline is the same dark white for all (asm spal).
+BODY = {'player': (0, 7), 'the last opponent': (1, 15), 'kind 1': (2, 14), 'kind 2': (3, 13), 'kind 3': (4, 10), 'kind 4': (5, 9),
+        'ground shadow': (6, 0), 'stars and animals': (7, 15)}
+COLOURS = 'docs/profiles/fist_ii_the_legend_continues_colours.json'
+RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'note': 'Fist II: picture byte -> 8 colour indexes (0 = the default); indexes 4-15 as on the sheet'}
+PAINT_COLS = (2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14)      # the colours (ink + 8 * bright) of indexes 4-15 (asm paints)
+NEXT8 = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)
+
+# Gaps: areas inside a picture's solid rows that are background, not body (between the legs down to the shadow, under an arm).
+# The drawing cannot tell; looked at once, picture by picture. (picture: one (row, column) of each gap)
+GAPS = {1: ((31, 25), (33, 9), (37, 15)), 3: ((34, 9), (39, 12)), 4: ((36, 10),), 7: ((19, 16), (7, 17), (9, 15)), 8: ((5, 29),
+        (25, 7)), 10: ((20, 27),), 11: ((45, 9), (45, 22), (49, 15)), 12: ((16, 23), (12, 10), (19, 10)), 13: ((9, 12), (18,
+        21), (19, 31), (9, 24)), 15: ((8, 16),), 16: ((35, 12),), 20: ((2, 10), (3, 15)), 22: ((31, 15),), 23: ((34, 9), (34,
+        24), (38, 15)), 28: ((2, 10), (3, 15)), 29: ((34, 10), (34, 24), (38, 15)), 31: ((32, 9),), 32: ((35, 8),), 33: ((31,
+        13),), 34: ((23, 9),), 36: ((9, 12), (18, 21), (19, 31), (9, 24)), 44: ((28, 17), (31, 5)), 46: ((27, 17),), 47: ((6,
+        17),), 52: ((44, 29),), 112: ((5, 13), (3, 5)), 113: ((6, 15),), 114: ((8, 15),), 115: ((7, 16), (12, 9))}
+
+
+def load_profile():
+    return enginekit.load_profile(ENGINE)
+
+
+class _View:
+    """A 64K view the sites table reads (the converter's snapshot carries no machine field)."""
+    machine = '128K'
+
+    def __init__(self, flat):
+        self.memory = bytes(hwaddr.SCREEN) + bytes(flat)
+        self.banks = {5: bytes(flat[:N]), 2: bytes(flat[N:2 * N]), 0: bytes(flat[2 * N:])}
+
+
+def flat_of(snap):
+    return bytes(snap.banks[5]) + bytes(snap.banks[2]) + bytes(snap.banks[0])
+
+
+def is_fist_ii_the_legend_continues(snap):
+    if getattr(snap, 'machine', None) is None and hasattr(snap, 'banks'):
+        if snap.port7ffd & 7:
+            return False
+        snap = _View(flat_of(snap))
+    return T.accepts(snap)
+
+
+def nex_peek(nex):
+    """The colour identity's and the sheet's view of a .nex (nexclash/recolour.py)."""
+    from . import recolour as rc
+    b = rc.banks(nex)
+    flat = bytes(hwaddr.SCREEN) + b[5] + b[2] + b[0]
+    return lambda a: flat[a]
+
+
+# ---- the pictures ----------------------------------------------------------------------------------------------------------
+
+def _w(peek, a):
+    return peek(a) | peek(a + 1) << 8
+
+
+def picture(peek, p):
+    """Picture p (1-120) as the game draws it (0xBC18, 0xB235): -> (H x W of 0 clear, 1 line, 2 paper), its width and height
+    by the table (mirroring turns about them), {(y, x): (byte address, bit)}. Every row is solid from one pixel before its
+    first line pixel to one after its last, inside the same screen bytes (the game's mask; here for x = 0); a
+    later part covers an earlier one."""
+    import numpy as np
+    a = PICS_AT + _w(peek, WORDS + 2 * (p - 1))
+    parts, wide, high = peek(a), 2 * peek(a + 1), peek(a + 2)
+    a += 3
+    g, src = np.zeros((128, 128), np.uint8), {}
+    for _ in range(parts):
+        dx, dy, rows = 2 * peek(a), peek(a + 1), peek(a + 3)
+        a += 4
+        for y in range(rows):
+            h = peek(a)
+            if not h & 0x80:
+                raise ValueError('picture %d: a row without its head byte' % p)
+            n, skip = h & 7, h >> 3 & 7
+            on = [k for k in range(8 * n) if peek(a + 1 + k // 8) & (0x80 >> (k & 7))]
+            x0 = dx + 8 * skip
+            for x in range(max(x0 + on[0] - 1, x0 + on[0] & ~7), min(x0 + on[-1] + 1, x0 + on[-1] | 7) + 1) if on else ():
+                k = x - x0
+                bit = 0 <= k < 8 * n and peek(a + 1 + k // 8) >> (7 - (k & 7)) & 1
+                g[dy + y, x] = 1 if bit else 2
+                src.pop((dy + y, x), None)
+                if 0 <= k < 8 * n:
+                    src[dy + y, x] = a + 1 + k // 8, k & 7
+            a += 1 + n
+    ys, xs = np.nonzero(g)
+    return g[:ys.max() + 1, :xs.max() + 1], wide, high, src
+
+
+def _rim(s):
+    """The pixels up, down, left and right of s that are not in it."""
+    import numpy as np
+    e = np.zeros(s.shape, bool)
+    e[1:] |= s[:-1]
+    e[:-1] |= s[1:]
+    e[:, 1:] |= s[:, :-1]
+    e[:, :-1] |= s[:, 1:]
+    return e & ~s
+
+
+def _areas(z):
+    """The joined areas (4 neighbours) of a mask: lists of (y, x)."""
+    import numpy as np
+    seen = np.zeros(z.shape, bool)
+    for y0, x0 in np.argwhere(z).tolist():
+        if seen[y0, x0]:
+            continue
+        st, pts = [(y0, x0)], []
+        seen[y0, x0] = True
+        while st:
+            y, x = st.pop()
+            pts.append((y, x))
+            for q in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                if 0 <= q[0] < z.shape[0] and 0 <= q[1] < z.shape[1] and z[q] and not seen[q]:
+                    seen[q] = True
+                    st.append(q)
+        yield pts
+
+
+def image(peek, p, outline=True, paint=None):
+    """Picture p with a border of one pixel: 0 clear, 1 line, 2 body, 3 outline (1 pixel, 4 neighbours). The body: the solid
+    rows without the pixel at their edge (the game's own rim), gaps open. paint: {(byte address, bit): index 4-15}."""
+    import numpy as np
+    g, _, _, src = picture(peek, p)
+    g = np.pad(g, 1)
+    line, out = g == 1, np.zeros(g.shape, np.uint8)
+    if p not in SHADOWS:
+        core, body, gaps = (g == 2) & ~_rim(g == 0), np.zeros(g.shape, bool), [(y + 1, x + 1) for y, x in GAPS.get(p, ())]
+        for pts in _areas(core):
+            if not any(q in gaps for q in pts):
+                for q in pts:
+                    body[q] = True
+        if outline:
+            out[_rim(line | body)] = 3
+        out[body] = 2
+    out[line] = 1
+    for (y, x), at in src.items() if paint else ():
+        if at in paint and out[y + 1, x + 1] in (1, 2):
+            out[y + 1, x + 1] = paint[at]
+    return out
+
+
+def _cells(g):
+    """The fewest 16 x 16 cells that hold every pixel: [(dy, dx, cell)], from the picture's own corner (border of one)."""
+    import numpy as np
+    best = None
+    for oy in range(16):
+        for ox in range(16):
+            a = np.pad(g, ((oy, 31), (ox, 31)))
+            c = [(y - oy - 1, x - ox - 1, a[y:y + 16, x:x + 16]) for y in range(0, g.shape[0] + oy, 16) for x in range(0, g.shape[1] + ox, 16)]
+            c = [q for q in c if q[2].any()]
+            if best is None or len(c) < len(best):
+                best = c
+    return best
+
+
+_PCACHE = {}
+
+
+def patterns(peek, outline=True, cmap=None):
+    """-> (the picture table and records for page PG_ENG from PICS_IN, [pattern of 128 bytes], pictures painted)."""
+    import numpy as np
+    key = hashlib.md5(bytes(peek(a) for a in range(WORDS, BUF))).hexdigest(), outline, json.dumps(cmap or {}, sort_keys=True)
+    if key in _PCACHE:
+        return _PCACHE[key]
+    paint = {}
+    for k, e in (cmap or {}).items():
+        a = int(k, 16)
+        if peek(a) != e[0]:
+            raise ValueError('paint entry %s was made for byte %02X, the game has %02X' % (k, e[0], peek(a)))
+        paint.update(((a, b), v) for b, v in enumerate(e[2]) if v)
+    if any(not 4 <= v <= 15 for v in paint.values()):
+        raise ValueError('a paint index outside 4-15')
+    pats, rec, ptr, done, painted, known = {}, bytearray(), [], {}, 0, set()
+    for p in range(1, NPIC + 1):
+        g, wide, high, src = picture(peek, p)
+        known.update(src.values())
+        marks = tuple(sorted((q, paint[v]) for q, v in src.items() if v in paint))
+        at = g.shape, g.tobytes(), wide, high, p in SHADOWS, marks       # a picture the game holds twice is made once
+        if at not in done:
+            painted += bool(marks)
+            c = _cells(image(peek, p, outline, paint))
+            done[at] = PICS_IN + 2 * NPIC + len(rec)
+            rec += bytes([len(c), (wide - 16) & 255, (high - 16) & 255])
+            for y, x, a in c:
+                n = pats.setdefault(bytes((a[:, 0::2] << 4 | a[:, 1::2]).astype(np.uint8).ravel()), len(pats))
+                rec += bytes([x & 255, y & 255, n & 255, n >> 8])
+        ptr.append(done[at])
+    stray = [k for k in paint if k not in known]
+    if stray:
+        raise ValueError('%d paint pixels belong to no picture (first %04X bit %d)' % ((len(stray),) + stray[0]))
+    table = b''.join(v.to_bytes(2, 'little') for v in ptr) + bytes(rec)
+    if len(table) > P8 - PICS_IN or len(pats) > PAT_PAGES * PER_PAGE:
+        raise ValueError('%d bytes of records, %d patterns: too many' % (len(table), len(pats)))
+    _PCACHE[key] = table, list(pats), painted
+    return _PCACHE[key]
+
+
+# ---- the maps --------------------------------------------------------------------------------------------------------------
+
+def _columns(peek, place):
+    """Place 0-62 as the game composes it (0xB0AB, 0xAEC0): {(row, column): code}, the colour table, the graphics, the
+    colours of the empty rows. Rows are screen rows."""
+    h = MAPS_AT + 13 * place                    # not-address: 13 bytes a place
+    f = [MAPS_AT + _w(peek, h + 2 * k) for k in range(5)]
+    colours, gfx, groups, blocks, objs = f[0] + 1, f[0] + 1 + peek(f[0]), f[1], f[2], f[3]
+    top, rows, rest = peek(h + 10), peek(h + 11), peek(h + 12)
+    empty = [top] * (rows + 1) + [rest] * 23 if rows else [rest] * 24
+    st = {}
+
+    def put(x, y, k):
+        p = MAPS_AT + _w(peek, blocks + 2 * k)
+        wide, high = peek(p) & 15, peek(p) >> 4
+        for c in range(wide):
+            for r in range(high):
+                if x + c < 256 and y + r < 24:
+                    st[y + r, x + c] = peek(p + 1 + c * high + r)
+    for i in range(_w(peek, objs)):
+        x, y, k = (peek(objs + 2 + 3 * i + n) for n in range(3))
+        if k & 0x80:
+            q = MAPS_AT + _w(peek, groups + 2 * (k & 0x7F))
+            for j in range(peek(q)):
+                a, b = peek(q + 1 + 2 * j), peek(q + 2 + 2 * j)
+                put(x + (a >> 3), y + ((a & 7) << 2 | b >> 6), b & 63)
+        else:
+            put(x, y, k)
+    return st, colours, gfx, empty[:24]
+
+
+def maps(peek):
+    """-> ({map: rows 3-22 x columns of tile numbers}, place -> map, [(attribute, 8 bytes)] per tile, tile -> the game's code):
+    the numbers the Clean scenery sheet uses."""
+    import numpy as np
+    ids, cells, code, out, of, seen = {}, [], [], {}, {}, {}
+    for a in range(NAREA):
+        st, colours, gfx, empty = _columns(peek, a)
+        full = tuple((st.get((y, x), 0), peek(colours + st[y, x]) if (y, x) in st else empty[y]) for y in range(24) for x in range(256))
+        if full not in seen:
+            last = max([x for (y, x), c in st.items() if 3 <= y < 23 and c] or [0])
+            m = np.zeros((20, max(last + 2, 30)), int)
+            for y in range(20):
+                for x in range(m.shape[1]):
+                    c, at = full[(y + 3) * 256 + x]
+                    k = c, at, gfx
+                    if k not in ids:
+                        ids[k] = len(cells)
+                        cells.append((at, bytes(peek((gfx + 8 * c + n) & 0xFFFF) for n in range(8))))
+                        code.append(c)
+                    m[y, x] = ids[k]
+            seen[full] = len(out)
+            out[len(out)] = m
+        of[a] = seen[full]
+    return out, of, cells, code
+
+
+def hiding(peek, found=None):
+    """Page PG_HID: a word a place -> its columns (their number, a word each) -> runs: count, then screen row, rows, colour."""
+    ms, of, cells, _ = found or maps(peek)
+    solid = {t: HIDE[i] for t, (a, _) in enumerate(cells) for i, p in [cleanscenery.cell_colours(a)] if i == p}
+    at, tab, body, lists, words = 2 * NAREA, {}, bytearray(), {}, bytearray()
+    for r, m in ms.items():
+        tab[r] = at
+        at += 1 + 2 * m.shape[1]
+    for r, m in ms.items():
+        words.append(m.shape[1])
+        for x in range(m.shape[1]):
+            run = []
+            for y, t in enumerate(m[:, x].tolist()):
+                if t in solid:
+                    if run and run[-1][2] == solid[t] and run[-1][0] + run[-1][1] == y + 3:
+                        run[-1][1] += 1
+                    else:
+                        run.append([y + 3, 1, solid[t]])
+            b = bytes([len(run)]) + bytes(v for q in run for v in q)
+            if run and b not in lists:
+                lists[b] = at + len(body)
+                body += b
+            words += (lists[b] if run else 0).to_bytes(2, 'little')
+    page = b''.join(tab[of[a]].to_bytes(2, 'little') for a in range(NAREA)) + bytes(words) + bytes(body)
+    if len(page) > P8:
+        raise ValueError('the hiding cells take %d bytes' % len(page))
+    return page.ljust(P8, b'\0')
+
+
+def load_sheet():
+    """The Clean scenery sheet: the profile's "clean_scenery"."""
+    return load_profile()['clean_scenery']
+
+
+def option_pages(peek, sheet, found=None):
+    """The option's bank: the sheet as asm/lib/clean_scenery_ring.asm reads it."""
+    _, of, cells, code = found or maps(peek)
+    bad = cleanscenery.check_sheet(sheet, cells)
+    if bad:
+        raise ValueError('the Clean scenery sheet: %s' % '; '.join(bad[:3]))
+    return b''.join((bytes(16) + b).ljust(P8, b'\0') for b in
+                    cleanscenery.pack_columns(sheet, [of[a] for a in range(NAREA)], cells, 16, P8 - 16, lambda t: code[t]))
+
+
+def option_picture(peek, path, sheet=None):
+    """The sheet for a person to look at: every map, the game left, the sheet right (cleanscenery.picture)."""
+    from . import cleanedges
+    ms, _, cells, _ = maps(peek)
+    cleanscenery.picture(cleanedges.view(ms, cells), sheet or load_sheet(), path)
+
+
+# ---- colours ----------------------------------------------------------------------------------------------------------------
+
+def load_colours():
+    """The colour map a build loads ($NEXCLASH_COLOURS, else COLOURS); {} when there is none."""
+    from .recolour import build_colours_path
+    p = build_colours_path(COLOURS)
+    if not os.path.isabs(p):
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), *p.split('/'))
+    from . import coloursheet
+    return coloursheet.load(p) if os.path.exists(p) else {}
+
+
+def colour_identity(peek):
+    """What a colour map's keys mean for this game (docs/COLOURS.md, Identity)."""
+    return {'schema': 1, 'game': ENGINE, 'engine': ENGINE, 'keys': 'picture-byte-1',
+            'inputs': hashlib.md5(bytes(peek(a) for a in range(WORDS, BUF))).hexdigest(), 'geometry': None}
+
+
+scenery_map = scenerypaint.ula_map       # the scenery stays on the ULA, read through the screen's own colour cells
+
+
+def _engine_page(peek, outline, cmap):
+    table, pats, painted = patterns(peek, outline, cmap)
+    page = bytearray(P8)
+    page[0x200:0x280] = b'\xFF' * 0x80          # the slots' patterns, none yet (asm SPATH, PATS)
+    page[0x300:0x500] = b'\xFF' * 0x200          # not-address: state page offset
+    page[PICS_IN:PICS_IN + len(table)] = table
+    return bytes(page), b''.join(pats).ljust(PAT_PAGES * P8, b'\0'), painted
+
+
+def recolour(nex, cmap):
+    """A sprite build painted with cmap -> (bytes, info). Only the pattern banks and the pictures' records change."""
+    from . import recolour as rc
+    banks, peek = rc.banks(nex), nex_peek(nex)
+    prof = load_profile()['hooks']
+    rom = bytes.fromhex(prof['rom'])
+    at = ROM_ORG - P8                           # the hooks' place in the alt ROM page
+    if banks.get(ALT_BANK, b'')[at:at + len(rom)] != rom or PG_ENG // 2 not in banks:
+        raise ValueError('not a Fist II sprite build of this version')
+    outline = next((o for o in (True, False) if banks[PG_ENG // 2][:P8] == _engine_page(peek, o, load_colours())[0]), None)
+    if outline is None:
+        raise ValueError('not a Fist II sprite build of this version: its pictures are others')
+    page, pats, painted = _engine_page(peek, outline, cmap)
+    new = {PG_ENG // 2: page + banks[PG_ENG // 2][P8:]}
+    new.update((PG_PAT // 2 + k, pats[k * N:(k + 1) * N]) for k in range(PAT_PAGES // 2))
+    out, changed = rc.splice(nex, new)
+    return out, {'banks changed': changed, 'pictures painted': painted}
+
+
+def sheets(peek, stem, colours=None):
+    """The painting sheet: every picture once, in the player's colours. STEM_PAINTING_SPRITES.png and its layout. -> pictures."""
+    from . import coloursheet
+    rgb = coloursheet.palette_rgb([0, 0, NEXT8[7], NEXT8[7]] + [NEXT8[c] for c in PAINT_COLS])
+    comps, seen = [], set()
+    for p in range(1, NPIC + 1):
+        at = _w(peek, WORDS + 2 * (p - 1))
+        if at in seen:
+            continue
+        seen.add(at)
+        g, _, _, src = picture(peek, p)
+        im = image(peek, p)
+        px = [(x, y, '%04X' % a, b, int(g[y, x] == 1), int(im[y + 1, x + 1])) for (y, x), (a, b) in sorted(src.items())]
+        group = 'bodies' if p < 73 else 'heads' if p in HEADS else 'shadows' if p in SHADOWS else 'stars and animals'
+        if any(q[4] for q in px):
+            comps.append({'group': group, 'count': 1, 'parts': [
+                {'id': 'picture-%d' % p, 'size': 16, 'w': g.shape[1], 'h': g.shape[0], 'dx': 0, 'dy': 0, 'dmir': 0, 'pixels': px,
+                 'entries': {'%04X' % b: [peek(b), 0] for b in sorted({v[0] for v in src.values()})}}]})
+    return coloursheet.write(comps, stem + '_PAINTING_SPRITES.png', stem + '_PAINTING_SPRITES_layout.json', rgb,
+                             colours=colours, unique=True, paint_clear=True, identity=colour_identity(peek))
+
+
+def restore_tail(p, s):
+    """The start-up tail lies in the game's own code (0x5F16: the opponents' moves, first run at frame 23,980 of the recording).
+    It jumps to a routine behind the register block of the ROM image, which copies the game's bytes back, sets the registers
+    again and starts the game: no game memory is taken (card patch.tail-restore; its own range check is for 48K games)."""
+    from . import z80tonex as zt
+    tail, _, regs, _ = zt.build_tail(s, p.tail_addr, p.slot1, True)
+    backup = p.slot1[1] + 20                    # behind the register block
+    entry = backup + len(tail)
+    code = (b'\xF3\x21' + zt.w16(backup) + b'\x11' + zt.w16(p.tail_addr) + b'\x01' + zt.w16(len(tail)) + b'\xED\xB0' + tail[regs:])
+    end = entry + len(code)
+    if end > 0x3D00:
+        raise ValueError('no room for the tail\'s bytes in the ROM image')
+    page = bytearray(p.page)
+    page[backup - P8:entry - P8] = bytes(s.read(p.tail_addr + i) for i in range(len(tail)))
+    page[entry - P8:end - P8] = code
+    p.page = bytes(page)
+    p.original_pc, s.pc = s.pc, entry
+
+
+# ---- the patch --------------------------------------------------------------------------------------------------------------
+
+class Patch:
+    name = 'Fist II: every figure -> hardware sprites (alt ROM hooks, lists by the Copper, hiding cells on Layer 2)'
+
+    def __init__(self, hooks=True, clean=False, outline=True, cmap=None, sheet=None, skip=(), rom_code=None, hide_page=None, restore=True):
+        """clean: the option Clean scenery (sheet: another sheet); outline False: `No figure outlines`; skip (sites left as they
+        are), rom_code, hide_page, restore: the negatives' broken builds."""
+        self.restore = restore
+        self.hooks, self.clean, self.outline, self.skip, self.hide_page = hooks, clean, outline, set(skip), hide_page
+        part = load_profile()['hooks']
+        self.rom_code = (rom_code or bytes.fromhex(part['rom'])) if hooks else b''
+        self.syms = {k: int(v, 16) for k, v in part['syms'].items()}
+        self.stub_extra = bytes.fromhex(part['setup']) if hooks else b''
+        self.setup_call = self.syms['setup'] if hooks else None
+        self.hook_page_data = b''
+        self.uses_printer_buffer = False
+        self.keep_printer_buffer = True
+        self.cmap = load_colours() if cmap is None and hooks else cmap or {}
+        self.sheet = (sheet or load_sheet()) if clean else None
+        self.tail_addr = TAIL
+        self.max_tail = 0x80                    # not-address: the free bytes at start.tail
+        self.regblock = ROM_ORG + len(self.rom_code)
+        if self.regblock + 120 > 0x3D00:
+            raise ValueError('ROM hooks too long')
+        self.slot1 = (ALT_PAGE, self.regblock)
+        self.altrom = (P8, 2 * P8)
+        from skoolkit import ROM128
+        rom = open(ROM128[1], 'rb').read()
+        page = bytearray(rom[P8:2 * P8])
+        page[ROM_ORG - P8:ROM_ORG - P8 + len(self.rom_code)] = self.rom_code
+        self.rom_page = self.page = bytes(page)
+        self.altrom_low = (ALT_PAGE + 1, rom[:P8])
+        self.sites, self.extra_banks = [], {}
+
+    def hook_sites(self, ram):
+        """[(address, the game's bytes, JP or CALL to the hook)]"""
+        lo = hwaddr.SCREEN
+        return [(a, bytes(ram[a - lo:a - lo + 3]), op + self.syms[e].to_bytes(2, 'little')) for a, (op, e) in sorted(HOOKS.items())
+                if a not in self.skip]
+
+    def apply(self, snap):
+        if snap.is128 and snap.port7ffd & 7:
+            raise ValueError('the Fist II entry must have bank 0 paged at the top')
+        ram = bytearray(flat_of(snap))
+        bad = T.check(_View(ram))
+        if bad:
+            raise ValueError('not the Fist II dump: site %s holds %s, expected %s' % (bad[0][0], bad[0][2], bad[0][1]))
+        self.page = self.rom_page
+        if self.hooks:
+            self._hooks(snap, ram)
+        if self.restore:
+            restore_tail(self, snap)
+        self.extra_banks[ALT_BANK] = self.page + self.altrom_low[1]
+
+    def _hooks(self, snap, ram):
+        flat = bytes(hwaddr.SCREEN) + bytes(ram)
+        peek = lambda a: flat[a]
+        found = maps(peek)
+        page, pats, _ = _engine_page(peek, self.outline, self.cmap)
+        self.extra_banks[PG_ENG // 2] = page + (self.hide_page or hiding(peek, found))
+        self.extra_banks[PG_OPT // 2] = option_pages(peek, self.sheet, found) if self.clean else bytes(N)
+        for k in range(PAT_PAGES // 2):
+            self.extra_banks[PG_PAT // 2 + k] = pats[k * N:(k + 1) * N]
+        self.sites = self.hook_sites(ram)
+        for a, _, new in self.sites:
+            ram[a - hwaddr.SCREEN:a - hwaddr.SCREEN + 3] = new
+        snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:N]), bytes(ram[N:2 * N]), bytes(ram[2 * N:])
+
+
+# ---- the verifier -------------------------------------------------------------------------------------------------------------
+
+def _rw():
+    from .sk import _rw_simulator
+    return _rw_simulator()
+
+
+def flat64(m):
+    """The 64K address space of the replay's paging memory (4 slots)."""
+    return bytearray(b''.join(bytes(m.memory[i]) for i in range(4)))
+
+
+class Screen:
+    """What stays between events: the pages the hooks map, the Copper and its list, sprites and patterns, the registers read."""
+
+    def __init__(self, patch):
+        self.pages = {k: bytearray(P8) for k in range(PG_L2, PG_PAT)}
+        for b, d in patch.extra_banks.items():
+            if b != ALT_BANK:
+                self.pages.update({2 * b + k: bytearray(d[k * P8:(k + 1) * P8]) for k in (0, 1)})
+        self.alt = bytearray(patch.altrom_low[1] + patch.page)
+        self.attrs, self.pattern = [[0] * 5 for _ in range(128)], bytearray(16384)       # not-address: 128 slots of 128 bytes
+        self.cop, self.cadr, self.mode, self.arm, self.done = bytearray(2048), 0, 0, None, 0
+        self.scroll, self.layer, self.clip, self.clip_n = 0, 0, [8, 247, 24, 183], 0
+        self.dark = False                       # the view is black until a place is painted: nothing may show
+        self.noted, self.figs = {}, {}          # the figures the game drew since the last copy, those on show (note)
+        self.c = collections.Counter()
+
+    def copied(self, m):
+        """The game's copy: what it drew is on show; an object that has ended goes."""
+        if self.dark:
+            return
+        for a in list(self.figs):
+            if a not in self.noted and m[a] & 2 and not m[a + 1]:
+                del self.figs[a]
+        self.figs.update(self.noted)
+        self.noted.clear()
+
+    def _list(self):
+        for i in range(0, 2048, 2):
+            r, v = self.cop[i], self.cop[i + 1]
+            if (r, v) == (255, 255):
+                return
+            if not r & 0x80:
+                yield r, v
+
+    def _put(self, attrs):
+        """The list's moves into attrs; the clip window and the number of the list as the last move left them."""
+        sel, clip, at, done = 0, list(self.clip), self.clip_n, self.done
+        for r, v in self._list():
+            if r == 0x34:
+                sel = v
+            elif 0x35 <= r <= 0x39:
+                attrs[sel][r - 0x35] = v
+            elif 0x75 <= r <= 0x79:
+                attrs[sel][r - 0x75] = v
+                sel = (sel + 1) & 127
+            elif r == 0x7F:
+                done = v
+            elif r == 0x1C:
+                at = 0 if v & 2 else at
+            elif r == 0x19:
+                clip[at] = v
+                at = (at + 1) & 3
+            elif r:
+                self.c['the Copper moves to NextReg %02X!' % r] += 1
+        return clip, at, done
+
+    def run(self, now):
+        """The Copper up to now: a list that waits for its line, or runs at once."""
+        if self.mode != 1 or self.arm is None:
+            return
+        wait = (COPPER_LINE * LINE - self.arm) % FRAME if self.cop[0] & 0x80 else 0
+        if self.arm + wait <= now:
+            self.clip, self.clip_n, self.done = self._put(self.attrs)
+            self.mode = 0
+            self.c['lists shown'] += 1
+
+    def shown(self):
+        """The sprites as the last list sets them: (attributes, clip window)."""
+        a = [list(q) for q in self.attrs]
+        return (a, self._put(a)[0]) if self.mode == 1 else (a, self.clip)
+
+
+class _Nm(hooklib.NextModel):
+    def __init__(self, sim, scr, **k):
+        self.scr, self.map, self.own, self.real, self.wrong = scr, {0: None, 3: None}, {}, 0.0, []
+        self.own[0] = bytes(sim.memory[0:P8])
+        super().__init__(sim, **k)
+        self.pattern, self.attrs = scr.pattern, scr.attrs
+
+    def nextreg(self, reg, v):
+        m, s = self.sim.memory, self.scr
+        slot = {0x50: 0, 0x53: 3}.get(reg)
+        if slot is not None:
+            lo = slot * P8
+            if self.map[slot] is not None:
+                s.pages[self.map[slot]][:] = m[lo:lo + P8]
+            elif slot == 3:
+                self.own[3] = bytes(m[lo:lo + P8])
+            self.map[slot] = v if v in s.pages else None
+            if self.map[slot] is None and v != {0: 255, 3: 11}[slot]:
+                self.wrong.append((reg, v))
+            m[lo:lo + P8] = self.own[slot] if self.map[slot] is None else s.pages[v]
+        elif reg == 0x61:
+            s.cadr = s.cadr & 0x700 | v
+        elif reg == 0x62:
+            s.run(self.now())
+            s.cadr, s.mode = s.cadr & 0xFF | (v & 7) << 8, v >> 6
+            if s.mode == 1:
+                s.arm = self.now()
+        elif reg == 0x63:
+            s.cop[s.cadr] = v
+            s.cadr = (s.cadr + 1) & 2047
+        elif reg == 0x69:
+            s.layer = v & 0x80
+        elif reg == 0x16:
+            s.scroll = v
+        elif reg == 0x1C:
+            s.clip_n = 0 if v & 2 else s.clip_n
+        elif reg == 0x19:
+            s.clip[s.clip_n] = v
+            s.clip_n = (s.clip_n + 1) & 3
+        super().nextreg(reg, v)
+
+    def read_port(self, regs, port):
+        if port == hwaddr.PORT_NEXT_REG_DATA and self.sel == 0x7F:
+            self.scr.run(self.now())
+            return self.scr.done
+        return super().read_port(regs, port)
+
+
+def _run(sim, ret, sp, start, nm=None, watch=None, limit=6000000):     # not-address: instruction budget
+    """Run to ret -> (lowest SP, T at 3.5 MHz) or None. HALT waits for the frame's interrupt line on both sides."""
+    R, ops, m = sim.registers, sim.opcodes, sim.memory
+    low, extra, t0 = R[12], 0.0, R[25]
+    for _ in range(limit):
+        pc = R[24]
+        if pc == ret and R[12] == sp:
+            return low, (nm.now() - start if nm else R[25] - t0 + extra)
+        if watch and pc in watch[0]:
+            watch[1](sim)
+        if m[pc] == 0x76:
+            t = nm.now() if nm else start + R[25] - t0 + extra
+            wait = (HALT_LINE * LINE - t) % FRAME
+            if nm:
+                nm.real += wait
+            else:
+                extra += wait
+            R[24], R[15] = pc + 1, R[15] & 0x80 | (R[15] + 1) & 0x7F
+        else:
+            ops[m[pc]]()
+        low = min(low, R[12])
+    return None
+
+
+def sprite_layer(attrs, pattern, clip):
+    """192 x 256: palette offset * 16 + index of every sprite pixel inside the window (later sprites on top)."""
+    import numpy as np
+    o = np.zeros((192, 256), np.uint8)
+    for a in attrs:
+        if not a[3] & 0x80:
+            continue
+        s = ((a[3] & 63) * 2 + (a[4] >> 6 & 1)) * 128
+        p = np.frombuffer(bytes(pattern[s:s + 128]), np.uint8).reshape(16, 8)
+        g = np.zeros((16, 16), np.uint8)
+        g[:, 0::2], g[:, 1::2] = p >> 4, p & 15
+        g = g[:, ::-1] if a[2] & 8 else g
+        g = g[::-1] if a[2] & 4 else g
+        x, y = (a[0] | (a[2] & 1) << 8) - 32, a[1] - 32
+        y0, y1, x0, x1 = max(clip[2], y), min(clip[3] + 1, y + 16), max(clip[0], x), min(clip[1] + 1, x + 16)
+        if y0 < y1 and x0 < x1:
+            q = g[y0 - y:y1 - y, x0 - x:x1 - x]
+            w = o[y0:y1, x0:x1]
+            w[q > 0] = q[q > 0] | a[2] & 0xF0
+    return o
+
+
+def _bits(b, shape):
+    import numpy as np
+    return np.unpackbits(np.frombuffer(bytes(b), np.uint8)).reshape(shape) == 1
+
+
+def screen_ink(m):
+    import numpy as np
+    o = np.zeros((192, 256), bool)
+    for y in range(24, 184):
+        a = hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2
+        o[y, 8:248] = _bits(m[a + 1:a + 31], (240,))
+    return o
+
+
+def scenery_ink(m):
+    """The scenery alone, from the game's own codes of the cells on the screen."""
+    import numpy as np
+    base, o = m[GFX_AT] | m[GFX_AT + 1] << 8, np.zeros((192, 256), bool)
+    for r in range(3, 23):
+        for c in range(1, 31):
+            t = (base + 8 * m[CODES + 32 * r + c]) & 0xFFFF
+            o[8 * r:8 * r + 8, 8 * c:8 * c + 8] = _bits(m[t:t + 8], (8, 8))
+    return o
+
+
+def layer2(scr):
+    """192 x 256: what Layer 2 shows of the ring in the view."""
+    import numpy as np
+    o = np.zeros((192, 256), np.uint8)
+    if scr.layer:
+        ring = np.concatenate([np.frombuffer(bytes(scr.pages[PG_L2 + k]), np.uint8) for k in range(6)]).reshape(192, 256)
+        o[24:184, 8:248] = np.roll(ring, -scr.scroll, 1)[24:184, 8:248]
+    return o
+
+
+def hiding_layer(m):
+    """The cells whose ink and paper are one colour, from the screen's own attributes, as Layer 2 must show them."""
+    import numpy as np
+    o = np.zeros((192, 256), np.uint8)
+    for r in range(3, 23):
+        for c in range(1, 31):
+            i, p = cleanscenery.cell_colours(m[hwaddr.ATTR + 32 * r + c])
+            if i == p:
+                o[8 * r:8 * r + 8, 8 * c:8 * c + 8] = HIDE[i]
+    return o
+
+
+_OPT = {}
+
+
+def option_layer(place, view, sheet, found, hidden):
+    """What the option's sheet asks of the view from a map column on: 192 x 256 colours, 0 = none; nothing over a hiding cell."""
+    import numpy as np
+    ms, of, cells, _ = found
+    r = of[place]
+    if r not in _OPT:                       # one picture a map: 160 lines, 8 pixels a column
+        _OPT[r] = np.zeros((160, 8 * ms[r].shape[1]), np.uint8)
+        for (x, y), v in cleanscenery.expected(sheet, r, ms[r].ravel().tolist()).items():
+            _OPT[r][y, x] = v
+    o = np.zeros((192, 256), np.uint8)
+    q = _OPT[r][:, 8 * view:8 * view + 240]
+    o[24:184, 8:8 + q.shape[1]] = q
+    o[hidden > 0] = 0
+    return o
+
+
+def note(m, R, noted):
+    """At the game's one CALL of its drawer: the object it is about to draw, as {its address: (picture, flags, x, y, layer, palette
+    offset)}. The word on the stack points just behind the object's word in the table."""
+    w = lambda a: m[a] | m[a + 1] << 8
+    at, table = w(w(R[12]) - 2), []
+    while w(OBJECTS + 2 * len(table)) != 0xFFFF:
+        table.append(w(OBJECTS + 2 * len(table)))
+    k = table.index(at)
+    own = {OBJX: 7}.get(at)
+    if own is None:
+        n = (at - OBJ0) // OBJ_SIZE
+        own = 0 if n < 2 else 1 + m[OPPONENT] if n < 4 else 6 if n < 6 else 7
+    noted[at] = (m[at + 1], m[at] & 0x81, 2 * w(at + 2) - 160, m[at + 4] - 80, m[at + 22], own, k)     # 23-byte objects, see OBJ_SIZE
+
+
+def model_layer(peek, figs, outline=True, cmap=None):
+    """192 x 256: the figures as the rule draws them, straight from the game's objects and pictures (no pattern, no sprite):
+    palette offset * 16 + index, nearer ones on top. The independent side of the picture check."""
+    import numpy as np
+    o, paint = np.zeros((192, 256), np.uint8), None
+    if cmap:
+        paint = {(int(k, 16), b): v for k, e in cmap.items() for b, v in enumerate(e[2]) if v}
+    for p, fl, x, y, layer, own, k in sorted(figs.values(), key=lambda f: (f[4], f[6])):
+        key = 'image', p, outline, bool(cmap)
+        if key not in _PCACHE or paint:
+            _PCACHE[key] = image(peek, p, outline, paint), picture(peek, p)[1:3]
+        g, (wide, high) = _PCACHE[key]
+        ys, xs = np.nonzero(g)
+        v = g[ys, xs] | own << 4
+        ys, xs = ys - 1, xs - 1                 # the border of one
+        xs = (wide - 1 - xs if fl & 1 else xs) + x
+        ys = (high - 1 - ys if fl & 0x80 else ys) + y
+        on = (ys >= 24) & (ys < 184) & (xs >= 8) & (xs < 248)
+        o[ys[on], xs[on]] = v[on]
+    return o
+
+
+# Bytes a hook may leave unlike the original: the drawer's own scratch (every call sets it before it reads it), and, except at the
+# composer, the picture buffer (it no longer holds the figures; the next rectangle is composed whole before it is copied).
+SCRATCH = ((PICTURE_AT, PICTURE_AT + 2),)
+SCRAP = 16                              # not-address: pixels: before a new place the original's last step wipes the ended ground shadow but for two lines
+BUF_END = 0xFB00                        # not-address: past the picture buffer
+
+
+def _diffs(x, y, lo, hi=0x10000, step=256):
+    """Addresses lo..hi-1 where x and y differ (compared a block at a time)."""
+    out = []
+    for b in range(lo, hi, step):
+        if x[b:b + step] != y[b:b + step]:
+            out += [a for a in range(b, b + step) if x[a] != y[a]]
+    return out
+
+
+def hook_event(patch, pc, mem, R, scr, now, Sim, speed=0, look=True, found=None):
+    """One site, original and patched, from the same state to the instruction after the site's CALL. -> (failures, info)"""
+    import numpy as np
+    from .simpool import machine
+    name, sp0, ret, sites = KIND[pc], R[12], pc + 3, {a for s, _, new in patch.sites for a in range(s, s + 3)}
+    info = collections.Counter()
+    scr.run(now)
+    o = machine(Sim, bytearray(mem), list(R), 'o', copy=True)
+    def drawn(sim):
+        if sim.registers[24] == FIGURE:
+            note(sim.memory, sim.registers, scr.noted)
+        else:
+            scr.copied(sim.memory)
+    if name == 'figure':
+        note(mem, R, scr.noted)
+    elif name == 'copy' and not mem[SCROLLING]:
+        scr.copied(mem)
+    before = sum(a[3] >> 7 for a in scr.shown()[0])
+    done = _run(o, ret, sp0, now, watch=(STEP_WATCH if name in ('step', 'place') else (), drawn))
+    if name in ('place', 'black'):
+        scr.noted.clear()
+        scr.figs.clear()
+        scr.dark = name == 'black'
+    if done is None:
+        return [('the original did not return',)], info
+    pb = bytearray(mem)
+    pb[0:hwaddr.SCREEN] = scr.alt
+    for a, _, new in patch.sites:
+        pb[a:a + 3] = new
+    p = machine(Sim, pb, list(R), 'p', copy=True)
+    nm = _Nm(p, scr, speed=speed, t_line=LINE, lines=LINES, line=0)
+    nm.real = float(now)
+    seen = []
+    watch = ((S('local.place.column') + 3,), lambda sim: seen.append((sim.memory[S('local.column.x')], scr.shown()[1][0]))) if name == 'place' else None
+    got = _run(p, ret, sp0, now, nm, watch)
+    if got is None:
+        return [('the hook did not return',)], info
+    ro, rp, bad = o.registers, p.registers, []
+    # the composer's AF and the drawer's DE (the buffer address, sent to the ROM): loaded again before the game reads them
+    free = {'compose': (0, 1), 'figure': (4, 5)}.get(name, ())
+    d = [i for i in CMP if i not in free and ro[i] != rp[i]]
+    if d:
+        bad.append(('registers', d, [ro[i] for i in d], [rp[i] for i in d]))
+    if any(v is not None for v in nm.map.values()) or nm.wrong:
+        bad.append(('a page left mapped', nm.wrong))
+    if nm.nr[7] & 3 != speed:
+        bad.append(('the speed is not given back', nm.nr[7]))
+    oa, pa = bytes(o.memory), bytes(p.memory)
+    lost = _diffs(bytes(scr.alt), pa, P8, 2 * P8)           # the alternate ROM: on the machine these writes are lost
+    if lost:
+        bad.append(('a hook writes into the ROM area', len(lost), ['%04X' % a for a in lost[:5]]))
+    low = min(done[0], got[0])
+    md = [a for a in _diffs(oa, pa, hwaddr.SCREEN) if not low - 4 <= a < sp0 and a not in sites and not any(lo <= a < hi for lo, hi in SCRATCH)
+          and not (name != 'compose' and BUF <= a < BUF_END)]
+    if md:
+        bad.append(('memory', len(md), ['%04X' % a for a in md[:5]]))
+    bad += [(k,) for k in nm.c if k.endswith('!')] + [(k,) for k in scr.c if k.endswith('!')]
+    eng = scr.pages[PG_ENG]
+    if eng[19]:                                 # asm E_BAD: figures left out
+        bad.append(('figures left out', eng[19]))
+        eng[19] = 0
+    info['patterns loaded'], eng[20] = eng[20], 0           # asm E_UP
+    info['extra T'] = int(got[1] - done[1])
+    if info['extra T'] > 2 * FRAME:
+        bad.append(('more than two frames late', info['extra T']))
+    A = hwaddr.ATTR
+    info['colour cells the original wrote'] = 0 if name in ('step', 'place', 'black') else sum(oa[A + k] != mem[A + k] for k in range(hwaddr.ATTR_SIZE))
+    info['colour cells unlike the original'] = sum(oa[A + k] != pa[A + k] for k in range(hwaddr.ATTR_SIZE))
+    if name in ('figure', 'compose'):
+        return bad, info
+    attrs, clip = scr.shown()
+    info['sprites'] = sum(a[3] >> 7 for a in attrs)
+    if name == 'black':
+        if info['sprites']:
+            bad.append(('figures left on when the view goes black', info['sprites']))
+        if scr.layer:
+            bad.append(('Layer 2 left on when the view goes black',))
+        return bad, info
+    if clip != [8, 247, 24, 183]:
+        bad.append(('the sprite window is not the view', clip))
+    if name == 'place':
+        late = [(x, c) for x, c in seen if before and c != 8 * x + 8]
+        info['columns of a new place under old figures'] = len(seen) * bool(before)
+        if info['sprites']:
+            bad.append(('old figures left on in a new place', info['sprites']))
+        if late:
+            bad.append(('the old figures do not go with the painted columns', late[:4]))
+    if look:
+        spr = sprite_layer(attrs, scr.pattern, clip)
+        ink, back, v = screen_ink(oa), scenery_ink(oa), spr & 15
+        miss, extra = ink & ~back & (v != 1) & (hiding_layer(oa) == 0), (v == 1) & ~ink       # ink on its own colour shows nothing
+        info['pictures compared'], info['line pixels'] = 1, int((v == 1).sum())
+        info['cells under figures'] = int(spr[24:184, 8:248].reshape(20, 8, 30, 8).any(axis=(1, 3)).sum())
+        info['line pixels under a nearer outline'], info['line pixels in a gap of a nearer one'] = int(miss.sum()), int(extra.sum())
+        entered = name == 'copy' and scr.pages[PG_OPT][5] != oa[AREA]
+        if entered:                             # through a door: the game's last copy already reads the new place's tile pictures,
+            info['copies after a door, scenery not readable'] = 1       # so scenery_ink cannot tell; model_layer below still can
+        elif (miss & (v == 0)).any():
+            ys, xs = np.nonzero(miss & (v == 0))
+            if name == 'step' and not scr.figs and len(ys) <= SCRAP and ys.max() - ys.min() < 2:
+                info['pixels of an ended shadow the original leaves behind'] = len(ys)
+            else:
+                bad.append(('a figure of the original is missing', len(ys), (int(xs.min()), int(xs.max()), int(ys.min()), int(ys.max()))))
+        model = model_layer(lambda a: mem[a], scr.figs, patch.outline, patch.cmap)
+        if (spr != model).any():
+            bad.append(('the sprites are not the figures the game drew', int((spr != model).sum()), [f[:4] for f in scr.figs.values()]))
+    l2, hid = layer2(scr), hiding_layer(oa)
+    if scr.layer and ((l2 >= 16) * l2 != hid).any() or not scr.layer and hid.any() and info['sprites']:
+        bad.append(('a hiding cell is not over the figures', int(((l2 >= 16) * l2 != hid).sum()), oa[AREA], oa[VIEW]))
+    info['hiding pixels'] = int((hid > 0).sum())
+    if scr.layer:
+        want = None
+        if patch.clean and name != 'copy':
+            place, view = scr.pages[PG_OPT][5], scr.pages[PG_OPT][4]        # asm V_AREA, CR_COL: the ring's own
+            want = option_layer(place, view, patch.sheet, found, hid)
+            if place != oa[AREA]:               # the last step before a new place: its first column, unpainted until the place is
+                info['steps into a new place'] = 1
+                want[:, slice(240, 248) if pc == STEP_R else slice(8, 16)] = 0
+            elif view != oa[VIEW]:
+                bad.append(('the ring is not at the game\'s column', view, oa[VIEW]))
+        low16 = (l2 < 16) * l2
+        if want is not None:
+            info['views of the option'], info['pixels of the option'] = 1, int((want > 0).sum())
+            if (low16 != want).any():
+                bad.append(('the view is not the Clean scenery sheet\'s', int((low16 != want).sum()), oa[AREA], oa[VIEW]))
+        elif not patch.clean and low16.any():
+            bad.append(('the default build repaints scenery', int((low16 > 0).sum())))
+    return bad, info
+
+
+NEG_FRAMES = 6000                       # not-address: frames; the first pillar and opponent come after 2,000, whatever the run's own window
+
+
+class _Caught(Exception):
+    pass
+
+
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixels=12, first=False):
+    """Replay the original; at every figure, composed rectangle, copy, scroll step, new place and blackout run original and
+    patched from the same state and compare registers (R included), memory, speed and the picture the player sees (every
+    pixels-th copy or step, every place). first: stop at the first failure (the broken builds). -> (Counter, examples[, states]); failures end in '!'."""
+    from . import rzx as RZ
+    c, ex, states = collections.Counter(), collections.defaultdict(list), []
+    Sim, scr, st = _rw(), Screen(patch), {'frame': 0, 'skip': None, 'n': 0}
+    flat = [None]
+    vis = [0, 0, 0]
+    hits = collections.Counter()
+
+    def on_pc(pc, sim):
+        hits[pc] += 1
+        r = sim.registers
+        if st['skip']:
+            if (pc, r[12]) == st['skip']:
+                st['skip'] = None
+            return
+        if pc not in KIND:
+            return
+        name, R, mem = KIND[pc], list(r), flat64(sim.memory)
+        if flat[0] is None and patch.clean:
+            flat[0] = maps(lambda a: mem[a])
+        if name in ('step', 'place'):
+            st['skip'] = (pc + 3, R[12])
+        now = st['frame'] * FRAME + R[25] % FRAME
+        if collect and name != 'compose' and c['collected ' + name] < collect and (st['frame'] > 200 or name == 'place'):
+            import copy
+            c['collected ' + name] += 1
+            states.append((pc, R, bytes(mem), copy.deepcopy(scr), now))
+        st['n'] += name in ('copy', 'step')
+        bad, info = hook_event(patch, pc, mem, R, scr, now, Sim, look=name == 'place' or st['n'] % pixels == 0, found=flat[0])
+        c[name] += 1
+        c['extra T ' + name] += info['extra T']
+        c['worst extra T ' + name] = max(c['worst extra T ' + name], info['extra T'])
+        c['most sprites'] = max(c['most sprites'], info['sprites'])
+        vis[0] += info['cells under figures']
+        vis[1] += info['colour cells unlike the original']
+        vis[2] += info['colour cells the original wrote']
+        for k in ('patterns loaded', 'pictures compared', 'line pixels', 'line pixels under a nearer outline', 'hiding pixels',
+                  'views of the option', 'steps into a new place', 'pixels of the option', 'columns of a new place under old figures', 'line pixels in a gap of a nearer one', 'pixels of an ended shadow the original leaves behind',
+                  'copies after a door, scenery not readable'):
+            c[k] += info[k]
+        for b in bad:
+            k = '%s: %s!' % (name, str(b[0]).rstrip('!'))
+            c[k] += 1
+            if len(ex[k]) < 5:
+                ex[k].append((st['frame'],) + tuple(b[1:]))
+            if first:
+                raise _Caught
+
+    def frame_end(sim):
+        st['frame'] += 1
+        if progress and st['frame'] % 1000 == 0:
+            progress(st['frame'], c)
+    try:
+        fc, err = RZ.trace(rzx_path, set(KIND) | {a + 3 for a in KIND} | set(INTERIORS) | set(HOOKS), on_pc, stop=stop, on_frame_end=frame_end)
+    except _Caught:
+        return c, dict(ex)
+    if err:
+        c['replay stopped: %s!' % err] += 1
+    for a, b in INTERIORS.items():
+        if hits[a] > hits[b]:
+            c['jump into a patched instruction (%X)!' % a] += 1
+    c['frames'] = fc
+    c['hooks never run'] = sum(not hits[a] for a in HOOKS)
+    c['lists shown'] = scr.c['lists shown']
+    c['visible cells under figures'], c['visible cells unlike the original'], c['visible cells the original wrote'] = vis
+    c['extra T in all'] = sum(v for k, v in c.items() if k.startswith('extra T ') and k != 'extra T in all')
+    return (c, dict(ex), states) if collect else (c, dict(ex))
+
+
+def unit_tests(patch, states):
+    """Every collected state again at the four speeds; then a blackout and a new place from each state with figures on show (the
+    recording has few): every sprite off, the old figures gone column by column."""
+    import copy
+    c, Sim = collections.Counter(), _rw()
+    for pc, R, mem, scr, now in states:
+        found = maps(lambda a: mem[a]) if patch.clean else None
+        kinds = [pc] + ([DARK, PLACE] if KIND[pc] in ('copy', 'step') else [])
+        for at in kinds:
+            for speed in range(4):
+                s = copy.deepcopy(scr)
+                fresh = Screen(patch)
+                s.alt = fresh.alt                       # the hooks of this patch (a broken build's, for the negatives)
+                r = list(R)
+                r[24] = at
+                bad, info = hook_event(patch, at, mem, r, s, now, Sim, speed=speed, found=found)
+                c['cases' if at == pc else 'hide cases'] += 1
+                if at == DARK and scr.figs:             # the game draws on, black on black: nothing may show
+                    eng, was = s.pages[PG_ENG], scr.pages[PG_ENG]
+                    for k in range(0, 96, 8):           # asm STATE -> NEWF: the figures on show before, noted again
+                        eng[0xA0 + k:0xA8 + k] = was[0x40 + k:0x48 + k]
+                        eng[0xA5 + k] = int(was[0x40 + k] > 0)
+                    s.noted.update(scr.figs)
+                    black = bytearray(mem)
+                    black[hwaddr.ATTR + 96:hwaddr.ATTR + 736] = bytes(640)
+                    r[24] = RECT
+                    more, _ = hook_event(patch, RECT, black, r, s, now + FRAME, Sim, speed=speed, found=found)
+                    bad += more
+                    c['black screen cases'] += 1
+                for b in bad:
+                    c['%s: %s!' % (KIND[at], str(b[0]).rstrip('!'))] += 1
+    return c
+
+
+def _rom_with(patch, old, new, at=0):
+    code = bytearray(patch.rom_code)
+    i = code.find(old, at)
+    if i < 0:
+        raise ValueError('negative control: bytes %s not in the hooks' % old.hex())
+    code[i:i + len(old)] = new
+    return bytes(code)
+
+
+def negative_patches(patch):
+    """[(name, broken build)]: each must fail."""
+    q, code = S, patch.rom_code
+    at = code.index(b'\xCD' + patch.syms['hlib_r_set'].to_bytes(2, 'little'), patch.syms['h_pic'] - ROM_ORG)
+    r = bytearray(code)
+    r[at - 1] = (r[at - 1] + 1) & 0x7F            # h_pic's correction of R, one too many
+    kind = b'\x3A' + OPPONENT.to_bytes(2, 'little')
+    out = [('sprites never shown', dict(skip=[RECT, q('local.step.right.rect'), q('local.step.right.low'), q('local.step.left.rect'),
+                                              q('local.step.left.low'), PLACE, q('local.place.column')])),
+           ('figures left in the buffer', dict(skip=[FIGURE])),
+           ('figures left on in the black', dict(skip=[DARK])),
+           ('figures on the black screen', dict(rom_code=_rom_with(patch, b'\x3A\x1C\x00\xB7\xC0', b'\x3A\x1C\x00\xB7\x00'))),
+           ('old figures stay over a new place', dict(skip=[q('local.place.column')])),
+           ('pillars behind the figures', dict(hide_page=bytes(P8))),
+           ('the opponent in another colour', dict(rom_code=_rom_with(patch, kind, b'\x3E\x07\x00'))),
+           ('R not handed back', dict(rom_code=bytes(r)))]
+    return [(n, Patch(**dict(clean=patch.clean, **k))) for n, k in out]
+
+
+def clean_negatives(patch):
+    sheet = json.loads(json.dumps(patch.sheet))
+    sheet['rooms'] = {k: v[::2] for k, v in sheet['rooms'].items()}
+    return [('clean: half of the sheet\'s cells left out', Patch(clean=True, sheet=sheet))]
+
+
+def paint_unit(z80, nex):
+    """A painted build differs from the plain one in the pattern banks and the records only; no paint gives the same file."""
+    c = collections.Counter()
+    data = open(nex, 'rb').read()
+    peek = nex_peek(data)
+    _, _, _, src = picture(peek, 1)
+    cmap = {}
+    for a, b in sorted(src.values())[:200]:
+        e = cmap.setdefault('%04X' % a, [peek(a), 0, [0] * 8])
+        e[2][b] = 9
+    same, _ = recolour(data, load_colours())
+    new, info = recolour(data, cmap)
+    c['paint cases'] = 2
+    c['no paint changes the build!'] += same != data
+    c['paint changes nothing!'] += new == data
+    c['paint changes other banks!'] += not set(info['banks changed']) <= {PG_ENG // 2} | {PG_PAT // 2 + k for k in range(PAT_PAGES // 2)}
+    return +c
+
+
+def _applied(p, z80):
+    from . import z80tonex as zt
+    p.apply(zt.Z80Snapshot(z80))
+    return p
+
+
+def boot_check(nex, z80, patch):
+    """Boot the .nex with and without NEXLOAD to the snapshot's own PC: every register and every RAM byte 0x4000-0xFFFF is the
+    snapshot's own (its sites patched), the start-up tail's place too."""
+    return [(k,) + tuple(b) for k in (False, True) for b in enginekit.restored_boot_check(nex, z80, patch, nexload=k)]
+
+
+VIS_METHOD = ('colour cells of the view after every event of the replay, original against hook build; cells checked = the cells '
+              'under the figures of the pictures compared')
+VIS_ZERO = 'the one drawer 0xBC18 and the copiers write pixels only: a figure takes the ink of the cell it is in, no cell ever holds a figure colour'
+
+
+def auto(a, z80, name, out, say):
+    from . import z80tonex as zt
+    say('Game      : %s' % name)
+    say('Engine    : %s (every figure -> sprites; lists by the Copper; hiding cells on Layer 2)' % ENGINE)
+    ok, made = True, {}
+    for key, tag, kw in (('plain', '', dict(hooks=False)), ('sprites', '_sprites', {}), ('noout', '_nooutline', dict(outline=False)),
+                         ('clean', '_clean', dict(clean=True)), ('cleannoout', '_clean_nooutline', dict(clean=True, outline=False))):
+        made[key] = os.path.join(out, name + tag + '.nex')
+        zt.convert(z80, made[key], TAIL, True, quiet=True, patch=Patch(**kw))
+        bad = boot_check(made[key], z80, Patch(**kw))
+        ok = ok and not bad
+        say('%-10s: %s  %s  boot %s' % ({'plain': 'Plain', 'sprites': 'Sprites'}.get(key, 'Option'), os.path.basename(made[key]),
+                                        hashlib.md5(open(made[key], 'rb').read()).hexdigest(), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
+    lost = os.path.join(out, name + '_negative.nex')    # a broken build: the tail left in the game's code
+    zt.convert(z80, lost, TAIL, True, quiet=True, patch=Patch(restore=False))
+    tail_seen = bool(boot_check(lost, z80, Patch(restore=False)))
+    os.remove(lost)
+    say('Negative  : the start-up tail left in the game: %s' % ('caught' if tail_seen else 'MISSED'))
+    f = {k: os.path.basename(v) for k, v in made.items()}
+    with open(os.path.join(out, name + '_outputs.json'), 'w') as h:
+        json.dump(dict(default=f['sprites'], plain=f['plain'], colours=cleanscenery.outputs(f['clean']),
+                       toggles=figoutline.toggle(f['noout'], colours=cleanscenery.outputs(f['cleannoout'])), other=[]), h, indent=1)
+    quick, outcomes, hides = getattr(a, 'quick', None), {'the start-up tail left in the game': tail_seen}, 0
+    fails = lambda c: {k: v for k, v in c.items() if k.endswith('!') and v}
+    for r in list(a.rzx or []):
+        for title, kw, stop in (('Verify', {}, quick), (cleanscenery.MENU, dict(clean=True), quick), (figoutline.MENU, dict(outline=False), min(quick or 3000, 3000)),
+                                (cleanscenery.MENU + ' + ' + figoutline.MENU, dict(clean=True, outline=False), min(quick or 3000, 3000))):
+            patch = _applied(Patch(**kw), z80)
+            _OPT.clear()
+            c, ex, states = verify(patch, r, stop=stop, collect=2, progress=getattr(a, 'progress', None))
+            bad = fails(c)
+            ok = ok and not bad and c['figure'] > 0 and (not patch.clean or c['views of the option'] > 0)
+            say('%-10s: %s%d frames; %s; pictures compared %d (line pixels %d, under a nearer outline %d, in a gap of a nearer one %d); most sprites %d -> %s' % (
+                'Verify' if title == 'Verify' else 'Option', '' if title == 'Verify' else title + ': ', c['frames'],
+                ', '.join('%s %d' % (k, c[k]) for k in sorted(set(KIND.values()))), c['pictures compared'], c['line pixels'],
+                c['line pixels under a nearer outline'], c['line pixels in a gap of a nearer one'], c['most sprites'], 'IDENTICAL' if not bad else 'FAILED %s' % bad))
+            for k, v in ex.items():
+                say('            %s: %s' % (k, str(v)[:200]))
+            say('            extra T: %s; in all %d (%.3f %% of the frames)%s' % (
+                ', '.join('%s %d (worst %d)' % (k, c['extra T ' + k] / max(c[k], 1), c['worst extra T ' + k]) for k in sorted(set(KIND.values()))),
+                c['extra T in all'], 100 * c['extra T in all'] / FRAME / max(c['frames'], 1),
+                '; views of the option %d' % c['views of the option'] if patch.clean else ''))
+            if title == 'Verify':
+                vc = visiblecheck.report(runchecks.RUN, VIS_METHOD, c['visible cells under figures'], c['visible cells unlike the original'],
+                                         c['visible cells the original wrote'], '' if c['visible cells the original wrote'] else VIS_ZERO)
+                ok = ok and vc.get('status') != 'fail'
+                say('Visible   : method %s; cells checked %d; still a figure colour %d; original %d (%s)' % (
+                    VIS_METHOD, c['visible cells under figures'], c['visible cells unlike the original'], c['visible cells the original wrote'], VIS_ZERO))
+            if patch.outline:
+                u = unit_tests(patch, states)
+                ok = ok and not fails(u) and u['hide cases'] > 0 and u['black screen cases'] > 0
+                hides += u['hide cases']
+                say('Unit      : %d cases, %d hide cases, %d on the black screen (four speeds) -> %s' % (u['cases'], u['hide cases'], u['black screen cases'], 'PASS' if not fails(u) else 'FAIL %s' % fails(u)))
+                for n, p in clean_negatives(patch) if patch.clean else negative_patches(patch):
+                    _applied(p, z80)
+                    _OPT.clear()
+                    k = (sum(fails(unit_tests(p, states)).values()) or
+                         sum(fails(verify(p, r, stop=NEG_FRAMES, first=True, pixels=4)[0]).values()))
+                    outcomes[n] = outcomes.get(n) or bool(k)
+                    say('Negative  : %s: %d failures -> %s' % (n, k, 'caught' if k else 'MISSED'))
+        pu = paint_unit(z80, made['sprites'])
+        ok = ok and not fails(pu)
+        say('Paint     : %d cases -> %s' % (pu['paint cases'], 'PASS' if not fails(pu) else 'FAIL %s' % fails(pu)))
+    if a.rzx:
+        ok = ok and hides > 0
+        runchecks.negatives(runchecks.RUN, outcomes)
+    else:
+        say('Verify    : no recording: build only (a rebuild; the verify recipe replays the recording)')
+    ok = ok and all(outcomes.values())
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return ok
+
+
+def _main(argv):
+    """python -m nexclash.fist_ii_the_legend_continues sheet SPRITE_BUILD.nex STEM: the painting sheet of the build's own memory;
+    option SPRITE_BUILD.nex PICTURE.png: the Clean scenery sheet, every map, the game left, the sheet right."""
+    if len(argv) != 3 or argv[0] not in ('sheet', 'option'):
+        raise SystemExit(_main.__doc__)
+    peek = nex_peek(open(argv[1], 'rb').read())
+    print('%d pictures' % sheets(peek, argv[2]) if argv[0] == 'sheet' else option_picture(peek, argv[2]))
+
+
+if __name__ == '__main__':
+    import sys
+    _main(sys.argv[1:])

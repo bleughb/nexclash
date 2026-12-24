@@ -1,0 +1,417 @@
+{
+ "game": "elevator_action",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "copier.entry",
+   "addr": "0xA9B6",
+   "bytes": "c5eda0eda0eda0ed",
+   "mask": "ffffffffffffffff",
+   "note": "(0xB07D in play) copies a line of 32 bytes of the buffer to the screen (LDI) and plays a bit of the music; called 22 times a pass. Never patched"
+  },
+  {
+   "name": "local.show",
+   "addr": "0xA67E",
+   "bytes": "2128b336",
+   "mask": "ffffffff",
+   "note": "(0xAD45 in play) right after the wait (HALT, then LD IX): LD HL,the operand the copy rewrites. Patched: CALL e_show, which returns with that HL"
+  },
+  {
+   "name": "frame.wait",
+   "addr": "0xA679",
+   "bytes": "76dd2a3fa0",
+   "mask": "ffffffffff",
+   "note": "(0xAD40 in play) HALT / LD IX,(music): the wait before the copy"
+  },
+  {
+   "name": "local.figure.entry",
+   "addr": "0xC062",
+   "bank": 0,
+   "bytes": "c5cd1bc7",
+   "mask": "ffffffff",
+   "note": "(0xC729 in play) the figure plotter: PUSH BC. D row, E column, BC ink, (mask address) mask; four rows of cells"
+  },
+  {
+   "name": "local.figure.first",
+   "addr": "0xC063",
+   "bank": 0,
+   "bytes": "cd1bc7cc",
+   "mask": "ffffffff",
+   "note": "(0xC72A in play) its first row: CALL the row test. Patched: CALL e_fig, which goes on there"
+  },
+  {
+   "name": "local.figure.test",
+   "addr": "0xC054",
+   "bank": 0,
+   "bytes": "7afe023807fe1830",
+   "mask": "ffffffffffffffff",
+   "note": "(0xC71B in play) row test: 2 to 23 is in the window"
+  },
+  {
+   "name": "local.figure.last",
+   "addr": "0xC0AE",
+   "bank": 0,
+   "bytes": "cce3c7e1c9",
+   "mask": "ffffffffff",
+   "note": "(0xC775 in play) its last row: CALL Z,draw a row / POP HL / RET. Patched: CALL e_end, which does the CALL"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xC11C",
+   "bank": 0,
+   "bytes": "d5cdd4c9",
+   "mask": "ffffffff",
+   "note": "(0xC7E3 in play) draws one row of cells of a figure, mask and ink"
+  },
+  {
+   "name": "local.place.figure",
+   "addr": "0xC11D",
+   "bank": 0,
+   "bytes": "cdd4c9ed",
+   "mask": "ffffffff",
+   "note": "(0xC7E4 in play) CALL place -> buffer address. Patched: CALL d4rom, an address in the ROM"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0xC124",
+   "bank": 0,
+   "bytes": "1aa6770ab6771303",
+   "mask": "ffffffffffffffff",
+   "note": "(0xC7EB in play) LD A,(DE) / AND (HL) / LD (HL),A / LD A,(BC) / OR (HL) / LD (HL),A ...: never patched"
+  },
+  {
+   "name": "local.buffer.place",
+   "addr": "0xC30D",
+   "bank": 0,
+   "bytes": "d53e07a2cb0fcb0fcb0fb36f7ae618f66067d1c9",
+   "mask": "ffffffffffffffffffffffffffffffffffffffff",
+   "note": "(0xC9D4 in play) place: D row, E column -> HL in the buffer"
+  },
+  {
+   "name": "local.head.two.start",
+   "addr": "0xC0B3",
+   "bank": 0,
+   "bytes": "cdd4c9cd",
+   "mask": "ffffffff",
+   "note": "(0xC77A in play) the head on the stairs, two rows: CALL place. Patched: CALL e_head"
+  },
+  {
+   "name": "local.head.two.next",
+   "addr": "0xC0BA",
+   "bank": 0,
+   "bytes": "cdd4c9cd",
+   "mask": "ffffffff",
+   "note": "(0xC781 in play) its second row: CALL place. Patched: CALL d4rom"
+  },
+  {
+   "name": "local.head.three.start",
+   "addr": "0xC0C1",
+   "bank": 0,
+   "bytes": "cdd4c9cd",
+   "mask": "ffffffff",
+   "note": "(0xC788 in play) the head, three rows: CALL place. Patched: CALL e_head"
+  },
+  {
+   "name": "local.head.three.next",
+   "addr": "0xC0C8",
+   "bank": 0,
+   "bytes": "cdd4c9cd",
+   "mask": "ffffffff",
+   "note": "(0xC78F in play) its second row; patched: CALL d4rom"
+  },
+  {
+   "name": "local.head.three.last",
+   "addr": "0xC0CF",
+   "bank": 0,
+   "bytes": "cdd4c9cd",
+   "mask": "ffffffff",
+   "note": "(0xC796 in play) its third row; patched: CALL d4rom"
+  },
+  {
+   "name": "local.head.write",
+   "addr": "0xC1FC",
+   "bank": 0,
+   "bytes": "0ab677032c0a",
+   "mask": "ffffffffffff",
+   "note": "(0xC8C3 in play) writes the head's rows at the place HL. Never patched: all its places come from the five CALLs above, which give places in the ROM"
+  },
+  {
+   "name": "local.made.copied",
+   "addr": "0xC0DF",
+   "bank": 0,
+   "bytes": "216aec3a",
+   "mask": "ffffffff",
+   "note": "(0xC7A6 in play) a picture two cells wide has been copied into the made one: HL = its end; LD HL,the made picture. Patched: CALL e_made"
+  },
+  {
+   "name": "local.shot.place",
+   "addr": "0xBC9E",
+   "bytes": "cdd4c9dd",
+   "mask": "ffffffff",
+   "note": "(0xC365 in play) a shot: CALL place. Patched: CALL e_shot"
+  },
+  {
+   "name": "local.shot.store",
+   "addr": "0xBCB2",
+   "bytes": "77241310",
+   "mask": "ffffffff",
+   "note": "(0xC379 in play) a shot: LD (HL),A. Patched: CP (HL)"
+  },
+  {
+   "name": "local.hit.place",
+   "addr": "0xBCCD",
+   "bytes": "cdd4c9d1",
+   "mask": "ffffffff",
+   "note": "(0xC394 in play) a shot that hits a wall: CALL place, HL = its picture. Patched: CALL e_hit"
+  },
+  {
+   "name": "local.hit.store.upper",
+   "addr": "0xBCDE",
+   "bytes": "77241310",
+   "mask": "ffffffff",
+   "note": "(0xC3A5 in play) LD (HL),A; patched: CP (HL)"
+  },
+  {
+   "name": "local.hit.store.lower",
+   "addr": "0xBCEF",
+   "bytes": "77241310",
+   "mask": "ffffffff",
+   "note": "(0xC3B6 in play) LD (HL),A; patched: CP (HL)"
+  },
+  {
+   "name": "local.number.place",
+   "addr": "0xBC70",
+   "bytes": "cdd4c906",
+   "mask": "ffffffff",
+   "note": "(0xC337 in play) the number on a door: CALL place. Patched: CALL e_num"
+  },
+  {
+   "name": "local.number.store.left",
+   "addr": "0xBC79",
+   "bytes": "772c131a",
+   "mask": "ffffffff",
+   "note": "(0xC340 in play) LD (HL),A; patched: CP (HL)"
+  },
+  {
+   "name": "local.number.store.right",
+   "addr": "0xBC7D",
+   "bytes": "772d2413",
+   "mask": "ffffffff",
+   "note": "(0xC344 in play) LD (HL),A; patched: CP (HL)"
+  },
+  {
+   "name": "local.number.colour.left",
+   "addr": "0xBC89",
+   "bytes": "772377c9",
+   "mask": "ffffffff",
+   "note": "(0xC350 in play) LD (HL),A: its first colour cell; patched: CP (HL)"
+  },
+  {
+   "name": "local.number.colour.right",
+   "addr": "0xBC8B",
+   "bytes": "77c9007a",
+   "mask": "ffffffff",
+   "note": "(0xC352 in play) LD (HL),A: its second colour cell; patched: CP (HL)"
+  },
+  {
+   "name": "local.scroll.up",
+   "addr": "0xA8A2",
+   "bytes": "2128b336",
+   "mask": "ffffffff",
+   "note": "(0xAF69 in play) the picture in the buffer moves a row up: LD HL,the operand. Patched: CALL e_up"
+  },
+  {
+   "name": "local.scroll.down",
+   "addr": "0xA792",
+   "bytes": "2128b336",
+   "mask": "ffffffff",
+   "note": "(0xAE59 in play) the picture in the buffer moves a row down: LD HL,the operand. Patched: CALL e_down"
+  },
+  {
+   "name": "local.rope.place",
+   "addr": "0xC710",
+   "bank": 0,
+   "bytes": "cdd4c911",
+   "mask": "ffffffff",
+   "note": "(0xCDD7 in play) the cell of rope the agent has just left, drawn over him: CALL place. Patched: CALL e_rope"
+  },
+  {
+   "name": "local.drop.copy",
+   "addr": "0xA449",
+   "bytes": "cd40adcd",
+   "mask": "ffffffff",
+   "note": "(0xAB10 in play) the hit agent drops: CALL wait and copy, twelve times; shots and numbers are neither rubbed out nor drawn in these passes. Never patched: e_show knows it by its return address"
+  },
+  {
+   "name": "local.agent.restore",
+   "addr": "0xA5B7",
+   "bytes": "0604ed5b0ba7",
+   "mask": "ffffffffffff",
+   "note": "(0xAC7E in play) the scenery goes back over the agent's last place, 4 rows by 3 columns: in the passes in which he drops it takes the shots and hits that stand there. Never patched: the verifier watches it"
+  },
+  {
+   "name": "local.rope.colour",
+   "addr": "0xBE83",
+   "bytes": "3e41cdfcd7",
+   "mask": "ffffffffff",
+   "note": "(0xC54A in play) the agent's cells on the rope: LD A,blue / CALL colour a rectangle. Patched: the rope's yellow, for the rope shows through them"
+  },
+  {
+   "name": "screen.clear",
+   "addr": "0xD156",
+   "bank": 0,
+   "bytes": "cdc2c9c5",
+   "mask": "ffffffff",
+   "note": "(0xD81D in play) a rectangle of the screen is cleared: CALL screen place; D row, E column, B rows, C columns. Patched: CALL e_clear"
+  },
+  {
+   "name": "local.screen.place",
+   "addr": "0xC2FB",
+   "bank": 0,
+   "bytes": "3e07a2cb0fcb0fcb",
+   "mask": "ffffffffffffffff",
+   "note": "(0xC9C2 in play) screen place: D row, E column -> HL"
+  },
+  {
+   "name": "local.program.move",
+   "addr": "0x9435",
+   "bytes": "edb8c9c3319c0811",
+   "mask": "ffffffffffffffff",
+   "note": "(0x9435 in play) the program is moved up here once, before the menu"
+  },
+  {
+   "name": "local.moved.by",
+   "kind": "value",
+   "value": "0x06C7",
+   "note": "the program runs this much higher than the start file holds it"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0x6000",
+   "note": "the picture is built here, laid out like the screen; colours at + 0x1800"
+  },
+  {
+   "name": "local.copy.operand",
+   "kind": "value",
+   "value": "0xB328",
+   "note": "operand the copy rewrites: LD HL at the patched places loads its address"
+  },
+  {
+   "name": "local.agent.picture",
+   "kind": "value",
+   "value": "0xA709",
+   "note": "the agent's picture"
+  },
+  {
+   "name": "local.agent.place",
+   "kind": "value",
+   "value": "0xA0E2",
+   "note": "the agent's column and row"
+  },
+  {
+   "name": "local.mask",
+   "kind": "value",
+   "value": "0xA0D3",
+   "note": "the mask of the figure that is drawn"
+  },
+  {
+   "name": "local.agent.shift",
+   "kind": "value",
+   "value": "0xA0E4",
+   "note": "the made picture's shift in pixels"
+  },
+  {
+   "name": "local.agent.side",
+   "kind": "value",
+   "value": "0xA0E5",
+   "note": "1: it looks right"
+  },
+  {
+   "name": "local.agent.hit",
+   "kind": "value",
+   "value": "0xA10F",
+   "note": "1: the agent is hit; the unit tests write it"
+  },
+  {
+   "name": "local.agent.drawn",
+   "kind": "value",
+   "value": "0xA70B",
+   "note": "column, row where the agent was drawn last"
+  },
+  {
+   "name": "local.lives",
+   "kind": "value",
+   "value": "0xC6D8",
+   "note": "the digit of the lives left; the unit tests write it"
+  },
+  {
+   "name": "local.made.mask",
+   "kind": "value",
+   "value": "0xF68A",
+   "note": "the made picture's mask"
+  },
+  {
+   "name": "local.figures",
+   "kind": "value",
+   "value": "0xE48A",
+   "note": "the pictures of 24 x 32, 96 bytes each: agent, made one, spies, the 100"
+  },
+  {
+   "name": "local.made.ink",
+   "kind": "value",
+   "value": "0xEC6A",
+   "note": "the made picture"
+  },
+  {
+   "name": "local.half.figures",
+   "kind": "value",
+   "value": "0xDC17",
+   "note": "pictures two cells wide (64 bytes) the made one comes from; masks 0xC0 on"
+  },
+  {
+   "name": "local.head.pictures",
+   "kind": "value",
+   "value": "0xD947",
+   "note": "the heads of 16 x 16, 32 bytes each"
+  },
+  {
+   "name": "local.head.tall.first",
+   "kind": "value",
+   "value": "0xDFE7",
+   "note": "a head of 16 x 24"
+  },
+  {
+   "name": "local.head.tall.more",
+   "kind": "value",
+   "value": "0xDA07",
+   "note": "two heads of 16 x 24, 0x40 apart"
+  },
+  {
+   "name": "local.hit.pictures",
+   "kind": "value",
+   "value": "0xD92F",
+   "note": "two pictures of 8 x 8 of a shot that hits a wall"
+  },
+  {
+   "name": "local.number.picture",
+   "kind": "value",
+   "value": "0xDFD7",
+   "note": "the number on a door, 16 x 8"
+  },
+  {
+   "name": "local.shots",
+   "kind": "value",
+   "value": "0xA74F",
+   "note": "six shots of 6 bytes: state, column, row, ..., +5"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0x5B00",
+   "note": "256 bytes nothing in the recording runs, reads or writes: the start-up tail"
+  }
+ ]
+}
