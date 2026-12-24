@@ -817,6 +817,36 @@
     }
    ]
   },
+  "f145436ad407285e41ee9708ef4ac510": {
+   "game": "Avenger (48K)",
+   "doc": "avenger.md",
+   "nex": {
+    "plain": "b49c6f39b4f7645382e238ae70f56905",
+    "sprites": "04666caa8f3e8aa0c7532725c5409625",
+    "nooutline": "b42b01c92bee0574433bd3cfaf77a676",
+    "red": "7b92b5b109e89ff4d21f27c869f79bd2"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "avenger",
+     "game": "Avenger (48K)",
+     "doc": "avenger.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b49c6f39b4f7645382e238ae70f56905",
+      "sprites": "04666caa8f3e8aa0c7532725c5409625",
+      "nooutline": "b42b01c92bee0574433bd3cfaf77a676",
+      "red": "7b92b5b109e89ff4d21f27c869f79bd2"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "68d24f06b5700d3d87ae785529aacb8c": {
    "game": "B.C. Bill (48K)",
    "doc": "b_c_bill.md",
@@ -1717,6 +1747,34 @@
     }
    ]
   },
+  "2f4da0f8dc794e188a9e08352b263c73": {
+   "game": "Carlos Sainz: Campeonato del Mundo de Rallies (48K)",
+   "doc": "carlos_sainz.md",
+   "nex": {
+    "plain": "a20e88301e0339c1c9e1d349e77dc3e5",
+    "sprites": "a7eda7b26b036898a5dcf02c640d2def",
+    "original": "6ef8c045f4dcbd3977202c96a6fb0e01"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "carlos_sainz",
+     "game": "Carlos Sainz: Campeonato del Mundo de Rallies (48K)",
+     "doc": "carlos_sainz.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a20e88301e0339c1c9e1d349e77dc3e5",
+      "sprites": "a7eda7b26b036898a5dcf02c640d2def",
+      "original": "6ef8c045f4dcbd3977202c96a6fb0e01"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "00ee637a4f63ffe61fc3503de42d7822": {
    "game": "Cauldron",
    "doc": "cauldron.md",
@@ -2216,6 +2274,34 @@
      },
      "grade": "human-played",
      "mark": "bronze"
+    }
+   ]
+  },
+  "1acff194a20e83c8fae4432dacf57743": {
+   "game": "Contact Sam Cruise (48K)",
+   "doc": "contact_sam_cruise.md",
+   "nex": {
+    "plain": "1a4ef64156c50fd4ac18691f8884288f",
+    "sprites": "519b076b3a55c30aaaa2c94ced15edc6",
+    "nooutline": "25a65cdb427901622e663e8ae94bf937"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "contact_sam_cruise",
+     "game": "Contact Sam Cruise (48K)",
+     "doc": "contact_sam_cruise.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1a4ef64156c50fd4ac18691f8884288f",
+      "sprites": "519b076b3a55c30aaaa2c94ced15edc6",
+      "nooutline": "25a65cdb427901622e663e8ae94bf937"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
@@ -4441,6 +4527,34 @@
     }
    ]
   },
+  "6c25ff513c42049e9c492131562d6a3e": {
+   "game": "Hobgoblin (128K)",
+   "doc": "hobgoblin.md",
+   "nex": {
+    "plain": "ae843df8d1be41afca60d57bd0f8a313",
+    "sprites": "cfe1a6306acf8df225c0a41edd64536a",
+    "nooutline": "f2d53ac8db8dcde6f0e9870cd909d193"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "hobgoblin",
+     "game": "Hobgoblin (128K)",
+     "doc": "hobgoblin.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ae843df8d1be41afca60d57bd0f8a313",
+      "sprites": "cfe1a6306acf8df225c0a41edd64536a",
+      "nooutline": "f2d53ac8db8dcde6f0e9870cd909d193"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "89aa30f2824f9f5c54e75ac87c2d8d0d": {
    "game": "Hudson Hawk (128K)",
    "doc": "hudson_hawk.md",
@@ -4528,6 +4642,32 @@
      },
      "grade": "machine-played",
      "mark": "bronze"
+    }
+   ]
+  },
+  "c4136ea5e3a5c49f2854469fed6eec9d": {
+   "game": "Impossaball (Hewson Consultants, 1987, 48K)",
+   "doc": "impossaball.md",
+   "nex": {
+    "plain": "dde8176295d1e7b48f084b90d6959cff",
+    "sprites": "d36a612946d9837624baba2802527a0d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "impossaball",
+     "game": "Impossaball (Hewson Consultants, 1987, 48K)",
+     "doc": "impossaball.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "dde8176295d1e7b48f084b90d6959cff",
+      "sprites": "d36a612946d9837624baba2802527a0d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
@@ -5971,6 +6111,36 @@
     }
    ]
   },
+  "d41ea35f410b311e941c02f45739a440": {
+   "game": "Navy Moves, part 1 (48K)",
+   "doc": "navy_moves.md",
+   "nex": {
+    "plain": "007f1e9e011324a714297160fab2c914",
+    "sprites": "66dd8e8a03b51785670a94d4fe6cb7ce",
+    "nooutline": "de12857bc0f08c6b3aae9f64bf6d2f55",
+    "seethrough": "ed808b1fdc2015f3b8c2d9cf1cd5dd08"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "navy_moves",
+     "game": "Navy Moves, part 1 (48K)",
+     "doc": "navy_moves.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "007f1e9e011324a714297160fab2c914",
+      "sprites": "66dd8e8a03b51785670a94d4fe6cb7ce",
+      "nooutline": "de12857bc0f08c6b3aae9f64bf6d2f55",
+      "seethrough": "ed808b1fdc2015f3b8c2d9cf1cd5dd08"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "e2dc6d0ab472ea80442991a6d7165db4": {
    "game": "Navy SEALs (128K)",
    "doc": "navy_seals.md",
@@ -6640,6 +6810,38 @@
     }
    ],
    "edition_of": "phantis"
+  },
+  "3e761ca21baea679bd36287d88139713": {
+   "game": "Pinball Wizard (16K)",
+   "doc": "pinball.md",
+   "nex": {
+    "plain": "618106007690c021a4718a48e2be1ed8",
+    "sprites": "00f788cc0d29a8dd7af1d1e269e2f914",
+    "nooutline": "d5e7d83534041e36b020dc8ffef9005d",
+    "seethrough": "bd58bf7aaea3f9db806ea5c01df3fad9",
+    "blackball": "f2b7606d045151a77578334950f596c3"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "pinball",
+     "game": "Pinball Wizard (16K)",
+     "doc": "pinball.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "618106007690c021a4718a48e2be1ed8",
+      "sprites": "00f788cc0d29a8dd7af1d1e269e2f914",
+      "nooutline": "d5e7d83534041e36b020dc8ffef9005d",
+      "seethrough": "bd58bf7aaea3f9db806ea5c01df3fad9",
+      "blackball": "f2b7606d045151a77578334950f596c3"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
   },
   "ee60fc5434ac6c07efa815152f69ae0a": {
    "game": "Pippo (48K)",
@@ -7496,6 +7698,38 @@
    ],
    "edition_of": "sabre_wulf"
   },
+  "7361da94347c84bb24d30038efa16661": {
+   "game": "Samurai Warrior: The Battles of Usagi Yojimbo (48K)",
+   "doc": "samurai_warrior.md",
+   "nex": {
+    "plain": "4fe823e55b0f9b2ebea661ef91d43dd7",
+    "sprites": "720f62aafa05ab6a7de3c11277913ee5",
+    "nooutline": "d97e832c6ca36c5dab11b61add139075",
+    "yellow": "4aff9c718baf0734faf5c41279947fe8",
+    "cyan": "0bc7e6b3692cf33bd65ea5a6f259f72d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "samurai_warrior",
+     "game": "Samurai Warrior: The Battles of Usagi Yojimbo (48K)",
+     "doc": "samurai_warrior.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "4fe823e55b0f9b2ebea661ef91d43dd7",
+      "sprites": "720f62aafa05ab6a7de3c11277913ee5",
+      "nooutline": "d97e832c6ca36c5dab11b61add139075",
+      "yellow": "4aff9c718baf0734faf5c41279947fe8",
+      "cyan": "0bc7e6b3692cf33bd65ea5a6f259f72d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "8a82e06f6829a2a1c30781491cfbc42e": {
    "game": "Scooby Doo in the Castle Mystery",
    "doc": "scooby_doo.md",
@@ -8064,6 +8298,34 @@
      },
      "grade": "player unconfirmed",
      "mark": "bronze"
+    }
+   ]
+  },
+  "b6365bb39ca28b8cc8de5e05102fef1d": {
+   "game": "Spindizzy (48K)",
+   "doc": "spindizzy.md",
+   "nex": {
+    "plain": "ab5beb6e6074e228c9ec2e4563da8b2c",
+    "sprites": "965a60820a06467ef9e2bae4fc2dd343",
+    "nooutline": "b7b32870c25c7ddfd2b163720f54ef4d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "spindizzy",
+     "game": "Spindizzy (48K)",
+     "doc": "spindizzy.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ab5beb6e6074e228c9ec2e4563da8b2c",
+      "sprites": "965a60820a06467ef9e2bae4fc2dd343",
+      "nooutline": "b7b32870c25c7ddfd2b163720f54ef4d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
@@ -9017,6 +9279,36 @@
      "nex": {
       "plain": "f32f278aabbb8f372c8a39235472fa04",
       "sprites": "83d8661268900d117b00e90ba371e97d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "61996c3065a6242b8ce43525fbd361f9": {
+   "game": "Venturama (48K)",
+   "doc": "venturama.md",
+   "nex": {
+    "plain": "0ff126374524e9041a7ebe6197bf00cc",
+    "sprites": "d5771f63064d4ac67b0c123fde88a01c",
+    "nooutline": "b5b320776e58b85d536320fef4c5be56",
+    "steps": "5ce16fb76aeb536c1ddd1ead305138a3"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "venturama",
+     "game": "Venturama (48K)",
+     "doc": "venturama.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0ff126374524e9041a7ebe6197bf00cc",
+      "sprites": "d5771f63064d4ac67b0c123fde88a01c",
+      "nooutline": "b5b320776e58b85d536320fef4c5be56",
+      "steps": "5ce16fb76aeb536c1ddd1ead305138a3"
      },
      "grade": "human-played",
      "mark": "beta"

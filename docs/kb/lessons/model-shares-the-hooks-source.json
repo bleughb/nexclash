@@ -13,6 +13,11 @@
    "game": "games/brian_bloodaxe.md",
    "text": "Model and build took a mirrored picture from the same number-to-graphic table; the game mirrors the steps in the opposite order, so figures walking left were doubled while 146,092 frames passed. Pictures of the verify's state showed it; the model now reads the plotter's own pointer.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/navy_moves.md",
+   "text": "The verifier held each sprite against the outline the build itself makes for one picture, so black lines through every figure made of several pictures passed 4,755 copies; a tester saw them. Asked of the original's screen (our black where it shows a part's ink), the same replay names 79,905 pixels.",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

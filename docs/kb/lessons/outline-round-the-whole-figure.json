@@ -1,0 +1,30 @@
+{
+ "id": "lesson.outline-round-the-whole-figure",
+ "kind": "pitfall",
+ "claim": "A figure built from several pictures gets one outline round the whole: one baked round each picture runs as a black line through the joints. Black goes in front only where the game's own mask clears, else in sprites behind all parts.",
+ "limit": "One game. Black behind costs sprites and patterns: count the fullest list. Two separate figures that meet keep the outline between them.",
+ "evidence": [
+  {
+   "game": "games/navy_moves.md",
+   "text": "Man and boat, shark, octopus, crane and monster join at flat edges where the game's mask clears nothing; some parts have no mask. 3,282 of 4,755 copies had such a line, 0 with that black behind the parts; a part that moves or stands alone keeps its outline.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "words": [
+  "outline",
+  "several pictures",
+  "joint",
+  "seam",
+  "black line",
+  "mask",
+  "parts"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}
