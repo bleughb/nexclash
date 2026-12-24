@@ -156,7 +156,7 @@
     "paint-required",
     "outline-default-on"
    ],
-   "build": "6097f0647ed60e075640f6127da52626",
+   "build": "8deb561a3e6439abfb0b562b2357d9cf",
    "date": "2026-12-24",
    "na": {
     "taste-calls-as-options": "the original has no see-through effect (notes)"
@@ -186,6 +186,22 @@
     "builds": {
      "sprites_nooutline": "78165bbf8d7988a90f0e21cf6c588105",
      "sprites_blueplayer": "78cd3739bb963543b0fa7c125cd23ca4"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "8deb561a3e6439abfb0b562b2357d9cf",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "sprites_nooutline": "9c148136b1b6d882a3baadca29f6284e",
+     "sprites_blueplayer": "02f1d7e46ab4f4c944b2cc7b8545f89d"
     },
     "mark": "beta",
     "earned": "2026-12-24",
