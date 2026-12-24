@@ -10,6 +10,12 @@
    "shown_on": "unknown"
   },
   {
+   "game": "games/underground.md",
+   "text": "A figure taken off waited for the next drawing list so as not to blink; before the ending the next list is 100 frames away and the object just taken stood there. Now every taking-off shows at once, but for the puffs and the drop, whose redraw follows in the same routine.",
+   "quote": "a taken object waited for the next list to disappear; before the ending the next list is 100 frames away",
+   "shown_on": "simulator"
+  },
+  {
    "game": "games/video_pool.md",
    "text": "A move is an erase and a draw, so the erase kept the sprites up for the draw. A potted ball gets no draw: with all balls at rest it stood in the pocket for 72 frames. The verify excused a lifted ball and compared after draws only; comparing the sprites at every frame's end shows it.",
    "quote": "A state the verify excuses must have an end that the verify proves too",

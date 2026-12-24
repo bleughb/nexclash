@@ -1,0 +1,27 @@
+{
+ "id": "lesson.copper-sprite-list-without-interrupts",
+ "kind": "method",
+ "claim": "With interrupts off for whole updates, let the Copper write all sprite attributes below the view: no beam wait, no tearing. It needs two marks a pattern slot and a list number it writes to NR 0x7F as its last move.",
+ "limit": "Copper unused otherwise; not stopped on its own line; a copy that starts below the line runs its list at once, else a frame late; hiding is an empty list. Emulators only, no board yet.",
+ "evidence": [
+  {
+   "game": "games/fist_ii_the_legend_continues.md",
+   "text": "Interrupts off 97 % of the time. 18,866 lists in the recording, up to 27 sprites; a beam wait at each copy cost 2.7 % pace, the list none. hooks: build, slot, sprites_off.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "card": "patch.display-atomic-switch",
+ "words": [
+  "copper",
+  "interrupts off",
+  "sprite list",
+  "tearing",
+  "NR 0x7F",
+  "beam wait",
+  "pattern slots"
+ ],
+ "review": "source-checked",
+ "as_of": "1.4.0"
+}

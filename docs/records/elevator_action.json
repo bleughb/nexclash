@@ -1,0 +1,205 @@
+{
+ "name": "elevator_action",
+ "game": "Elevator Action (48K-128K)",
+ "doc": "elevator_action.md",
+ "engine": "elevator_action",
+ "reference": "elevator_action",
+ "inputs": {
+  "snapshot": {
+   "name": "elevator_action.z80",
+   "md5": "25429f2ac0271853a6d2407439c5b7c2",
+   "path": "elevator_action/elevator_action.z80",
+   "note": "the recording's own start state, before the program is moved to its place and the menu"
+  },
+  "recordings": [
+   {
+    "name": "elevator_action.rzx",
+    "md5": "bdf8a792eec6decc260adecf2c17b59b",
+    "path": "elevator_action/elevator_action.rzx",
+    "role": "verify: rounds 1 to 8 played by a person (92,832 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "elevator_action"
+ ],
+ "own_modules": [
+  "elevator_action"
+ ],
+ "data": [
+  "asm/elevator_action_hooks.asm",
+  "docs/profiles/elevator_action.json",
+  "docs/sites/elevator_action.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "elevator_action.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 13,
+  "note": "auto: at every hook the original's code and the build's from one state (registers, all memory); at every copy of the picture the sprite layer against a model made from the original's own calls and the picture bytes in its memory, and every pixel and colour cell of the window; every picture at every kind of place; forced scenes (agent hit, last life, random keys); 12 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "elevator_action.nex",
+   "md5": "340701b7ad9514417fb05b8ebf106e84"
+  },
+  "sprites": {
+   "file": "elevator_action_sprites.nex",
+   "md5": "b661fa0f1508cd9e7bc757c20a64a059"
+  },
+  "sprites_nooutline": {
+   "file": "elevator_action_nooutline.nex",
+   "md5": "738454be025bf134213d2237f2e17828"
+  },
+  "sprites_white": {
+   "file": "elevator_action_white.nex",
+   "md5": "4d323e368e1dceab6a6542262a9de51f"
+  },
+  "sprites_yellow": {
+   "file": "elevator_action_yellow.nex",
+   "md5": "6c00135fa70e982b7a6f9a8ebcc0dffb"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Elevator Action (48K-128K)",
+  "engine_col": "elevator_action (elevator_action.md)",
+  "build": "elevator_action_sprites.nex (agent, spies, shots and numbers as sprites in fixed colours with a 1-pixel outline; the picture shown whole in one frame)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then B3."
+ },
+ "checks": [
+  "asm2profile:elevator_action"
+ ],
+ "techniques": [
+  {
+   "application": "elevator_action.scratch",
+   "id": "patch.scratch-redirect",
+   "revision": 2,
+   "target": "the figure plotters work out a place in the ROM: drawn in full, onto nothing",
+   "phases": []
+  },
+  {
+   "application": "elevator_action.show",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "buffer to the screen by DMA and all sprites in one burst right after the game's wait, before the beam reaches the window",
+   "phases": []
+  },
+  {
+   "application": "elevator_action.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks and the agent's own drawing at 28 MHz, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/elevator_action.md#build-b1"
+   ],
+   "coverage": "every copy of the recording",
+   "result": "the agent's drawing at 28 MHz wins back what the hook after the wait takes; the game's own HALT takes up the rest"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/elevator_action.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "the whole recording twice, the second time without figures",
+   "result": "the game reads no figure pixel"
+  },
+  "decision": "the plotters draw onto the ROM, buffer by DMA and sprites right after the wait",
+  "next_experiment": "hardware: the DMA copy before the beam, the music in time, nothing left at the lifts"
+ },
+ "built_from": {
+  "sources": "cdfaffa92d831c28",
+  "outputs": {
+   "sprites": "b661fa0f1508cd9e7bc757c20a64a059",
+   "sprites_nooutline": "738454be025bf134213d2237f2e17828",
+   "sprites_white": "4d323e368e1dceab6a6542262a9de51f",
+   "sprites_yellow": "6c00135fa70e982b7a6f9a8ebcc0dffb"
+  }
+ },
+ "results": [
+  {
+   "application": "elevator_action.show",
+   "check": "registers, all game memory, the sprite layer and every pixel of the window at every copy",
+   "scope": "the recording and four forced scenes",
+   "evidence": "games/elevator_action.md#build-b1",
+   "status": "pass",
+   "build": "b661fa0f"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "b661fa0f1508cd9e7bc757c20a64a059",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 886, (79, 88): look there)",
+    "player-colour": "4 of 9 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"walls, doors, lifts, stairs, lamps, car, helicopter, rope, panel, texts stay on the ULA\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 1191 (build frame 1186) at (58, 102))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 886, (79, 88): look there)",
+    "g": "items the notes keep on the ULA (\"walls, doors, lifts, stairs, lamps, car, helicopter, rope, panel, texts stay on the ULA\"), where they have the game's attribut",
+    "h": "the gaps of 1 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 1191 (build frame 1186) at (58, 102))"
+   },
+   "pace": 1.0014,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "b661fa0f1508cd9e7bc757c20a64a059",
+    "note": "not recorded",
+    "builds": {
+     "sprites_nooutline": "738454be025bf134213d2237f2e17828",
+     "sprites_white": "4d323e368e1dceab6a6542262a9de51f",
+     "sprites_yellow": "6c00135fa70e982b7a6f9a8ebcc0dffb"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

@@ -9,6 +9,11 @@
    "text": "BONUS and GAME OVER banners, the speech bubble and a picture change in 16 rings share one cut routine; checked pixel by pixel at every step.",
    "quote": "one routine served the banners, the speech bubble and the picture change",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/elevator_action.md",
+   "text": "A cleared rectangle is as large as the figure's cells: the outline a pixel outside it stayed on show for 290 frames, because no new picture came. The cut takes a pixel more on each side where the rectangle is a figure's own place.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
