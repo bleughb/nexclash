@@ -619,15 +619,6 @@
   "date": "2026-12-13",
   "accepted": "nodes_of_yesod"
  },
- "speed": {
-  "build": "70915970232cf745aec00d6ba046eedb",
-  "pace": 1.0251,
-  "worst": 1.0153,
-  "how": "emulator (JNext), start + speed test against nodes_of_yesod.nex",
-  "frames": 1472,
-  "updates": 1102,
-  "date": "2026-12-25"
- },
  "mark": {
   "mark": "bronze",
   "version": "1.8",

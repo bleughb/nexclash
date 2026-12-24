@@ -8120,10 +8120,7 @@
    "grade": "human-played",
    "mark": "bronze",
    "speed": {
-    "text": "full speed",
-    "pace": 1.0251,
-    "worst": 1.0153,
-    "date": "2026-12-25"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -8147,10 +8144,7 @@
      "grade": "human-played",
      "mark": "bronze",
      "speed": {
-      "text": "full speed",
-      "pace": 1.0251,
-      "worst": 1.0153,
-      "date": "2026-12-25"
+      "text": "speed not measured"
      }
     }
    ]
