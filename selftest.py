@@ -1939,6 +1939,11 @@ def tools_check(src, ci=False):
               'OK' if not gb else 'FAIL', '' if not gb else ' (%s)' % gb[:3]))
     bad = list(bad) + gb
     from nexclash import editions as _ed
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import nextrom
+    nr = nextrom.selfcheck()
+    print('%-4s tools: the Next\'s own ROM is found and set; a missing one, or a name with no file, is said loudly%s' % ('OK' if not nr else 'FAIL', '' if not nr else ' (%s)' % nr[:3]))
+    bad = list(bad) + nr
     eb = _ed.selfcheck() + _ed.problems()          # made-up records and snapshots, no game data
     print('%-4s tools: editions - views group an edition under its primary, the edition rules, the record attach makes (machine '
           'recordings labelled), footprint acceptance (never overrides a detector, one table only)%s' % (
@@ -2882,7 +2887,7 @@ def rom_data_check():
                     hooks.on_read(r[0], r[1], mem)
             return 1
         with mock.patch.object(nb, 'tail_of', return_value=(0x8000, 0x5B00, 20)), mock.patch.object(nb, 'boot', return_value=state), \
-                mock.patch.object(nb, 'boot_restores', return_value=set()), \
+                mock.patch.object(nb, 'boot_restores', return_value=set()), mock.patch.object(nb, 'rom_missing', return_value=None), \
                 mock.patch.object(zt, 'load_snapshot', return_value=SimpleNamespace(read=game.__getitem__)), \
                 mock.patch.object(simrun, 'rzx_frames', return_value=(1, 1)), mock.patch.object(simrun, 'play_rzx', replay):
             report = nb.rom_paths(['t_sprites.nex'], ['t.rzx'], z80='t.z80', known=known)
@@ -3509,6 +3514,15 @@ def main():
         return 1
     if not os.path.isdir(src):
         sys.exit(no_reference_line(src))
+    # one game: checked against the Next's own ROM whenever it is there; the whole catalogue only when the caller sets it (most stamps were
+    # made on Sinclair's ROM: all of those replays would be due). Without it the run says so, first and last
+    sys.path.insert(0, os.path.join(HERE, 'tools'))
+    import nextrom
+    given, line = nextrom.settle(os.environ, (src,), choose='--game' in flags)
+    print(line, flush=True)
+    if not given:
+        import atexit
+        atexit.register(print, '\n' + line)
     if '--smoke' in flags:
         smoke(src)
     if '--canary' in flags:
