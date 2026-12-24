@@ -1,0 +1,282 @@
+{
+ "game": "impossaball",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.pass.head",
+   "addr": "0xA10E",
+   "bytes": "2165fd7e2f77cd8a",
+   "mask": "ffffffffffffffff",
+   "note": "the head of a pass: LD HL,0xFD65; patched: JP e_start"
+  },
+  {
+   "name": "local.pass.on",
+   "addr": "0xA111",
+   "bytes": "7e2f77cd8a82",
+   "mask": "ffffffffffff",
+   "note": "where the hook goes on: LD A,(HL) / CPL / LD (HL),A"
+  },
+  {
+   "name": "local.object.draw",
+   "addr": "0x8566",
+   "bytes": "dd7e06fe10380e",
+   "mask": "ffffffffffffff",
+   "note": "an object about to be drawn, its address in the buffer pushed, B its shift, IX its record: LD A,(IX+6); patched: JP e_object"
+  },
+  {
+   "name": "local.object.on",
+   "addr": "0x8569",
+   "bytes": "fe10380efe1b",
+   "mask": "ffffffffffff",
+   "note": "where the hook goes on with an object left to the game"
+  },
+  {
+   "name": "local.ball.draw",
+   "addr": "0x8742",
+   "bytes": "fe18dad187c33788",
+   "mask": "ffffffffffffffff",
+   "note": "the ball about to be drawn, A twice its size, HL' its address: CP 0x18 / JP C; patched: JP e_ball"
+  },
+  {
+   "name": "local.ball.on",
+   "addr": "0x8837",
+   "bytes": "ed7341fcd9011e00",
+   "mask": "ffffffffffffffff",
+   "note": "the four-byte plotter"
+  },
+  {
+   "name": "local.open.cell",
+   "addr": "0x9DB8",
+   "bytes": "772ccb40",
+   "mask": "ffffffff",
+   "note": "a level begins: a cell of the window gets its colour (A), 18 a frame; patched: JP e_open"
+  },
+  {
+   "name": "local.open.on",
+   "addr": "0x9DBC",
+   "bytes": "20022d2d",
+   "mask": "ffffffff",
+   "note": "behind the three instructions the hook runs itself"
+  },
+  {
+   "name": "local.plotter.rows",
+   "addr": "0x8841",
+   "bytes": "1a13b7281e47",
+   "mask": "ffffffffffff",
+   "note": "the row loop of the four-byte plotter; entered from 0x85B6 (objects) and 0x9D0B (ladders), both behind a hook; not patched"
+  },
+  {
+   "name": "local.ball.narrow",
+   "addr": "0x87D1",
+   "bytes": "ed7341fcd9012000",
+   "mask": "ffffffffffffffff",
+   "note": "the two-byte plotter"
+  },
+  {
+   "name": "local.ladder.draw",
+   "addr": "0x9CDB",
+   "bytes": "e578cd959c",
+   "mask": "ffffffffff",
+   "note": "a ladder about to be shifted and drawn, HL its address, B its shift: PUSH HL / LD A,B / CALL; patched: JP e_ladder"
+  },
+  {
+   "name": "local.ladder.on",
+   "addr": "0x9CE0",
+   "bytes": "d9e1011e00d9",
+   "mask": "ffffffffffff",
+   "note": "where the hook goes on, behind the CALL of the shifter"
+  },
+  {
+   "name": "local.ladder.shift",
+   "addr": "0x9C95",
+   "bytes": "f53ac49c217a9cb7",
+   "mask": "ffffffffffffffff",
+   "note": "copies a ladder's rows and shifts them by A"
+  },
+  {
+   "name": "local.copy.second",
+   "addr": "0x816C",
+   "bytes": "1144f221805ded73",
+   "mask": "ffffffffffffffff",
+   "note": "between the two halves of the copy: LD DE,0xF244; patched: JP e_commit"
+  },
+  {
+   "name": "local.copy.on",
+   "addr": "0x816F",
+   "bytes": "21805ded7341fc",
+   "mask": "ffffffffffffff",
+   "note": "where the hook goes on"
+  },
+  {
+   "name": "local.window.empty",
+   "addr": "0x8D4B",
+   "bytes": "3e002121580e12",
+   "mask": "ffffffffffffff",
+   "note": "empties the window: LD A,0 / LD HL,0x5821; patched: JP e_hide"
+  },
+  {
+   "name": "local.hide.on",
+   "addr": "0x8D50",
+   "bytes": "0e12061e772c",
+   "mask": "ffffffffffff",
+   "note": "where the hook goes on"
+  },
+  {
+   "name": "local.pass.drawn",
+   "addr": "0x8153",
+   "bytes": "cdb19ecd2580",
+   "mask": "ffffffffffff",
+   "note": "the pass is drawn in the buffer: sound, interrupt, copy"
+  },
+  {
+   "name": "local.object.back",
+   "addr": "0x96BD",
+   "bytes": "d1dde1f1dd23",
+   "mask": "ffffffffffff",
+   "note": "behind the CALL that draws an object: POP DE / POP IX / POP AF"
+  },
+  {
+   "name": "local.object.table",
+   "addr": "0xE600",
+   "bytes": "6ae6ffff",
+   "mask": "ffffffff",
+   "note": "where the object records stand (a word), then the table from type, height and depth to a record"
+  },
+  {
+   "name": "local.object.records",
+   "addr": "0xE66A",
+   "kind": "data",
+   "bytes": "075c24062ae800085f21072fe801",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "64 records of 7 bytes: groups of rows, y on the floor, y at the ceiling, half width, repeat list, graphic"
+  },
+  {
+   "name": "local.gfx.index",
+   "addr": "0xA200",
+   "kind": "data",
+   "bytes": "0000021c0002380002540002",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "3 bytes for each graphic and shift: offset (word), bytes a row"
+  },
+  {
+   "name": "local.gfx.data",
+   "addr": "0xA4A0",
+   "kind": "data",
+   "bytes": "e01f3fc0806a0fb000bf07e800a20728",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the graphics: pairs of mask and data"
+  },
+  {
+   "name": "local.ball.steps",
+   "addr": "0x8677",
+   "kind": "data",
+   "bytes": "0003030508050d0512071907",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "2 bytes a ball size: its repeat list from 0x85DD, its groups"
+  },
+  {
+   "name": "local.ball.lists",
+   "addr": "0x85DD",
+   "kind": "data",
+   "bytes": "010301010102010101010301",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the repeat lists of the ball"
+  },
+  {
+   "name": "local.ball.index",
+   "addr": "0xE000",
+   "kind": "data",
+   "bytes": "4800540068007c009000ac00c800e400",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the ball's graphics: a word a size, then the pairs"
+  },
+  {
+   "name": "local.ladder.rows_near",
+   "addr": "0x9C25",
+   "kind": "data",
+   "bytes": "008000000001ff00008700ff00e1ff000384ff00",
+   "mask": "ffffffffffffffffffffffffffffffffffffffff",
+   "note": "the near ladder's five groups of rows, unshifted"
+  },
+  {
+   "name": "local.ladder.rows_far",
+   "addr": "0x9C7A",
+   "kind": "data",
+   "bytes": "00800f10ff00ff000f9f0f90ff00ff0000800f10",
+   "mask": "ffffffffffffffffffffffffffffffffffffffff",
+   "note": "the far ladder's three groups"
+  },
+  {
+   "name": "local.ladder.list_near",
+   "addr": "0x9C75",
+   "kind": "data",
+   "bytes": "02010a0102",
+   "mask": "ffffffffff",
+   "note": "its repeat list"
+  },
+  {
+   "name": "local.ladder.list_far",
+   "addr": "0x9C92",
+   "kind": "data",
+   "bytes": "010601f5",
+   "mask": "ffffffff",
+   "note": "its repeat list"
+  },
+  {
+   "name": "local.alternate",
+   "kind": "value",
+   "value": "0xFD65",
+   "note": "turned over every pass: which of two pictures"
+  },
+  {
+   "name": "local.first_pass",
+   "kind": "value",
+   "value": "0xFD6B",
+   "note": "1 in the first pass of a level"
+  },
+  {
+   "name": "local.ceiling",
+   "kind": "value",
+   "value": "0xFD14",
+   "note": "1: the object hangs from the ceiling"
+  },
+  {
+   "name": "local.ladder.nearer",
+   "kind": "value",
+   "value": "0x9CC4",
+   "note": "1: the near ladder"
+  },
+  {
+   "name": "local.buffer",
+   "kind": "value",
+   "value": "0xEA04",
+   "note": "the buffer: 128 lines of 33 bytes, 30 of them shown"
+  },
+  {
+   "name": "local.lower_buffer",
+   "kind": "value",
+   "value": "0xF244",
+   "note": "its second half"
+  },
+  {
+   "name": "local.window_colours",
+   "kind": "value",
+   "value": "0x5821",
+   "note": "the window's first colour cell"
+  },
+  {
+   "name": "local.ladder.buffer",
+   "kind": "value",
+   "value": "0x9C4D",
+   "note": "40 bytes: a ladder's rows, shifted; filled before each use"
+  },
+  {
+   "name": "local.stack_kept",
+   "kind": "value",
+   "value": "0xFC41",
+   "note": "the plotters keep SP here"
+  }
+ ]
+}

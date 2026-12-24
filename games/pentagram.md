@@ -131,8 +131,12 @@ Release NFO includes Known issues: and Missing:. Original game/ROM/card payloads
 - detect.drawing-parameters: used: coordinates, temporary orientation and source identity.
 - verify.paint-follows-drawing: used: parts along original lines, exact owner-edit import.
 
+## Dumps not supported
+- Not supported: the dump `Pentagram (1986)(Ultimate Play The Game)[a2].z80` (MD5 0d15604f65e8e767b8e82a69d2b6f75c), once built as `pentagram_ed0d1560`. Starts in BASIC; both builds have other bytes on ROM code BASIC runs on its way into the game (from 0x200E): the title picture stays, the enhanced build shows a red block (seen on an emulator with the Next's ROM). For a later attempt: start the build behind BASIC, at the game's first own instruction, or move the hooks off BASIC's code.
+
 ## Lessons
 
+- [kb lesson.start-and-interrupt-on-the-nexts-own-rom: another dump that starts in BASIC] failed: built with this engine, never started; it does not play
 - [local: exact source semantics] Aligned OR and shifted XOR differ for ink outside the mask;
   retain live original ink in the independent oracle rather than normalising malformed masks.
 - [local: pixel ownership] Black pixels and approved mask-only edits need exact tagged ownership;
@@ -158,6 +162,9 @@ Release NFO includes Known issues: and Missing:. Original game/ROM/card payloads
   draw oracle are engine-specific; Z80N installation and shared libraries remain generic.
 - scratch: [local: retained release evidence] Native timing/beam/loader fixtures stay in the release
   evidence bundle; supported build, verify, sheets and recolour are in the generic engine.
+
+## Lesson use
+- [none: a dump taken off the list; nothing built]
 
 ## Stage log
 

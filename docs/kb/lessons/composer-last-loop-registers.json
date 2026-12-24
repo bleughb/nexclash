@@ -14,6 +14,11 @@
    "text": "The background fill, not the last loop, was the cheap place to keep the cell's background: one pass writes both copies at 28 MHz and costs less than the game's own loop.",
    "quote": "The background fill, not the last loop, was the cheap place to keep the cell's background: one pass writes",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/contact_sam_cruise.md",
+   "text": "2026-12-23: the sister game's three places (clean tile copy, object cell, last copy) gave right cells on the first build; new: scenery in front is laid over the clean column too, and the object loop runs on the alternate registers.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",

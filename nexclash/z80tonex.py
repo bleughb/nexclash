@@ -381,11 +381,83 @@ def altrom0(patch):
     return tuple(a0)
 
 
+# Where NextZXOS's ROM 3, the ROM under a build that brings none, holds other code than Sinclair's 48K ROM (ranges with up to 24 equal bytes
+# between; 0x004B, the interrupt's CALL, left out: it ends in the same routine). A game that goes on into BASIC there runs into other code: at
+# 0x1B76, the statement loop, it is filler. Up to 0x386D: behind it Sinclair's ROM is empty
+ROM3_OTHER = tuple((int(r[:4], 16), int(r[5:], 16)) for r in (
+    '0002-0022 0067-0073 04AA-04C1 0550-0553 0605-09BF 0A33-0A49 0B52-0B55 0C6C-0C85 0CA7-0CB5 0EAC-0EB1 0ECD-0ED8 0FA7-1000 1059-107E 10A8-10AE '
+    '1197-1390 1555-15BF 165B-168E 1793-187C 191C-1924 194C-1959 1979-197F 19B9-19F2 1A48-1C00 1C38-1C38 1C6D-1C78 1CDC-1E78 1EA1-1F39 1F5F-1FDE '
+    '2089-209F 20C1-21D5 24FC-250D 253B-253E 2558-25B2 25F6-2693 26B1-2A51 2AA4-2AB9 2B04-2D4E 2E25-2E37 2F01-2F17 3029-303B 30DE-30E6 3200-3200 '
+    '3223-323E 32C5-32DC 3339-335A 3374-3393 33B9-3438 34B3-34E6 35C2-35C7 361F-3644 3678-3678').split())
+BASIC_FRAME = (0x1B76, 0x1303, 0x2D2B, 0x3365)           # return addresses BASIC's ROM pushes itself: the statement loop, the main loop, USR, the calculator
+
+
+def rom_start(snap, pc=None, sp=None, read=None):
+    """How the start of this snapshot hangs on the 48K ROM under it -> ([address], [address]): the ROM code that runs before the game's own does
+    (the start itself, then the return addresses above it on the stack up to the first in RAM) and is other code in NextZXOS's ROM: such a build does
+    not get past its title without Sinclair's ROM; and the return addresses into BASIC deeper down, under the game's own: they matter only if the
+    game itself ever returns to BASIC. 128K: with ROM 1 selected. pc, sp, read: the state a build really starts in, where that is not the snapshot's."""
+    if snap.is128 and not snap.port7ffd & 0x10:
+        return [], []
+    other = lambda w: any(a < w + 4 and w <= b for a, b in ROM3_OTHER)                      # noqa: E731
+    pc, a, read = snap.pc if pc is None else pc, snap.sp if sp is None else sp, read or snap.read
+    words = []
+    while len(words) < 16 and 0x4000 <= a < 0xFFFF:
+        words.append(read(a) | read(a + 1) << 8)
+        a += 2
+    first, rest = [], list(words)
+    if pc < 0x4000:
+        first = [pc]
+        # inside the interrupt routine its own saved registers lie on top: no return addresses (Cauldron: AF 0x155C)
+        del rest[:next((k for a, b, k in ((0x39, 0x39, 1), (0x3A, 0x48, 2), (0x49, 0x49, 3), (0x4A, 0x4D, 4), (0x4E, 0x4E, 3), (0x4F, 0x4F, 2), (0x50, 0x50, 1)) if a <= pc <= b), 0)]
+        rom, was = rom48(), 0x38 <= pc <= 0x52                   # the first word under the interrupt routine is where it came, wherever that was
+        while rest and 0x100 <= rest[0] < 0x4000:               # not-address: below it the ROM has restarts and tables
+            w = rest.pop(0)
+            if not was and w not in BASIC_FRAME and rom[w - 1] & 0xC7 != 0xC7 and rom[w - 3] != 0xCD and rom[w - 3] & 0xC7 != 0xC4:
+                continue                                        # no CALL or RST stands before it: a register the ROM saved (HL' 0x2758)
+            was = False
+            first.append(w)
+            if first[-1] == 0x1303:                             # the main loop: the bottom of BASIC's stack
+                break
+    return [w for w in first if other(w)], [w for w in rest if w in BASIC_FRAME and other(w)] if not any(other(w) for w in first) else []
+
+
+ROM3_KEYS = 0x386E, b'\xC3\xBF\x02'     # not-address: where NextZXOS's interrupt routine calls (0x004A), and the JP 0x02BF its ROM has there
+PLAIN_ROM = None             # 'sinclair': the record's "plain_rom" of the game being built (buildcore), where a run showed the need and no byte does
+
+
+def plain_patch(snap, tail=None, keep_printer_buffer=False):
+    """The patch a plain build of this snapshot gets when none is given: Sinclair's ROM as its own where the start hangs on it (rom_start()) or
+    the game's record says so (PLAIN_ROM), else None. convert() and nextboot.check() ask it alike."""
+    if PLAIN_ROM not in (None, 'sinclair'):
+        raise ValueError('the record\'s plain_rom is %r, not sinclair' % PLAIN_ROM)
+    if not rom_start(snap)[0] and PLAIN_ROM is None:
+        return None
+    from .tailplace import PlainAltrom
+    patch = PlainAltrom(keep_printer_buffer)
+    patch.tail_addr, patch.sinclair_rom = tail, True
+    return patch
+
+
+def rom_note(snap, found=None):
+    """rom_start() (or found, its answer) in words for a report, or None."""
+    now, later = found or rom_start(snap)
+    hx = lambda ws: ', '.join('0x%04X' % w for w in ws[:4])                                    # noqa: E731
+    if now:
+        return ('the start goes on through ROM code that NextZXOS\'s 48K ROM does not have (%s): a build must bring Sinclair\'s ROM (the plain build does; '
+                'an engine: patch.altrom, card patch.whole-altrom-image)' % hx(now))
+    if later:
+        return 'return addresses into BASIC stand deeper on the stack (%s): without Sinclair\'s ROM it goes wrong only if the game itself returns to BASIC' % hx(later)
+    return None
+
+
 def altrom_whole(patch):
     """True when the stub writes alt ROM image 1 from Sinclair's ROM (bank ROM48_BANK) + the build's bytes
     lo..hi: every alt ROM build, except one that already writes all of 0x0000-0x3FFF itself (altrom =
     (0x2000, 0x4000) + altrom_low: Cauldron, unchanged) and the old builds (ALTROM_FILL 'rom3')."""
     alt = getattr(patch, 'altrom', None)
+    if getattr(patch, 'sinclair_rom', False):                    # a build that needs Sinclair's bytes: the record's pin does not reach it
+        return True
     if alt is None or ALTROM_FILL == 'rom3':
         return False
     return not (tuple(alt) == (0x2000, 0x4000) and getattr(patch, 'altrom_low', None))
@@ -806,6 +878,8 @@ def convert(src, dst, tail_req=None, force50=True, quiet=False, patch=None, keep
     """
     force50 = force50 and not ALLOW_60HZ
     snap = Z80Snapshot(src)
+    if patch is None:
+        patch = plain_patch(snap, tail_req, keep_printer_buffer)
     if patch is not None:
         patch.apply(snap)
     avoid = bool(patch is not None and patch.uses_printer_buffer) or keep_printer_buffer

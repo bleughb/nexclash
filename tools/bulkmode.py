@@ -877,12 +877,13 @@ def hidden_figures(after_scr, layer, std=None):
 
 
 def _cell_seen(scr, cx, cy):
-    """_cell() as far as it shows: a cell with no set pixel and no flash shows its paper only, so its ink is left out (and bright
-    too on black paper). (Trashman: the original's cars leave their ink behind on 80 cells of blank black road.)"""
+    """_cell() as far as it shows: a cell with no set pixel, or whose ink is its paper, and no flash shows its paper only, so its pixels and
+    its ink are left out (and bright too on black paper). (Trashman: the original's cars leave their ink behind on 80 cells of blank black road.
+    Through the Trap Door: about 300 cells of black on black with the menu's text still in them.)"""
     bits, a = _cell(scr, cx, cy)
-    if any(bits) or a & 0x80:
+    if a & 0x80 or any(bits) and a & 7 != a >> 3 & 7:
         return bits, a
-    return bits, a & 0x78 if a & 0x38 else 0
+    return bytes(8), a & 0x78 if a & 0x38 else 0
 
 
 def scenery_share(before_scr, after_scr, layer):
@@ -1297,6 +1298,7 @@ class CellLog:
 
     def __init__(self):
         self.rows, self.sprites = [], False                       # [(frame, attributes, cells near a sprite)]
+        self.wrote = None                                         # the before side's: ColourTap.wrote
 
     def add(self, frame, attrs, boxes=()):
         near = set()
@@ -1324,12 +1326,60 @@ def sprite_boxes(tap):
     return [(x, y) + tuple(16 << s for s in tap.scale(tap.attr[n])) for n, x, y, _, _ in tap.shown()]
 
 
+class ColourTap:
+    """Who gives each cell its colour on the before side: .wrote {cell: [(frame, PC, colour)]}, one entry for the same PC and colour in a row. Writes at
+    0x5800-0x5AFF; a 128K game's writes to a screen paged in at 0xC000 are not seen (then room_colour() says nothing). now: the frame, set by the caller."""
+
+    def __init__(self):
+        self.wrote, self.now = {}, 0
+
+    def attach(self, sim):
+        """-> the simulator to run (a new one for a plain list memory)."""
+        sim = _own_memory(sim)
+        mem, R, wrote, tap = sim.memory, sim.registers, self.wrote, self
+        base = type(mem).__setitem__
+
+        class Tapped(type(mem)):
+            def __setitem__(s, a, v):
+                if a.__class__ is int and 0x5800 <= a < 0x5B00:
+                    h, pc = wrote.setdefault(a - 0x5800, []), R[24]
+                    if not h or h[-1][1:] != (pc, v):
+                        h.append((tap.now, pc, v))
+                base(s, a, v)
+        mem.__class__ = Tapped
+        return sim
+
+
+ROOM_CELLS, ROOM_CODE, ROOM_FRAMES = 192, 64, 60      # who draws a room: code (within so many bytes) that gave so many cells a colour in so many frames before it stood there
+
+
+def room_colour(wrote, cell, since, frame):
+    """The room's own colour of a cell on the before side, by who wrote it: (colour, does the cell show it at `frame`), (None, False) where that cannot
+    be told. The room's drawer colours a quarter of the screen while the room is drawn (up to frame `since`); what other code puts over it
+    later is a figure's, however long the figure stands there."""
+    h = [w for w in (wrote or {}).get(cell, ()) if w[0] <= frame]
+    if not h:
+        return None, False
+    drawn = {}                                                    # {PC: the cells it wrote while the room was drawn}
+    for c, ws in wrote.items():
+        for f, pc, _ in ws:
+            if since - ROOM_FRAMES <= f <= since + 3:
+                drawn.setdefault(pc, set()).add(c)
+    room = lambda pc: len(set().union(*(cs for q, cs in drawn.items() if abs(q - pc) <= ROOM_CODE))) >= ROOM_CELLS      # noqa: E731
+    known = {pc: room(pc) for pc in {pc for _, pc, _ in h}}
+    if known[h[-1][1]]:
+        return h[-1][2], True
+    return next((v for _, pc, v in reversed(h) if known[pc]), None), False
+
+
 def left_cells(s, cells):
     """Of `cells` (no sprite there, build and original differ): (those whose colour the BUILD changed since a sprite came, those of them
     where the original still shows what the build had before: one is enough, those that cannot be told). The original's colour alone
     proves nothing: it may paint the cells its figures cross and leave them so (underground's red trail). From the build's own frames
-    (s['cells_log']): its colour just before the first sprite came near, in this stay in the room; none before one was there: the
-    build changed it when the original never did."""
+    (s['cells_log']): its colour just before the first sprite came near, in this stay in the room; none before one was there, and the original
+    never changed the cell either: a square of the build's where the original shows the room there, by who wrote it (room_colour()). Where a
+    figure of the original's stands there from the start and colours it (phantomas' bird), the build is clean with the room's colour, and
+    with any other it is not told."""
     log, base = s.get('cells_log'), s.get('before_log')
     left, sure, open_ = [], [], []
     rows = log.stay(s['after_frame'] if s.get('after_frame') is not None else s['frame']) if log else []
@@ -1344,7 +1394,11 @@ def left_cells(s, cells):
             if rows[0][1][c] != now:
                 (open_ if log.sprites else left).append(c)
         elif i == 0:
-            (left if theirs and all(t[c] == orig for t in theirs) else open_).append(c)
+            own, shows = room_colour(getattr(base, 'wrote', None), c, since, s['frame'])
+            if theirs and all(t[c] == orig for t in theirs) and shows:
+                left.append(c)
+            elif own is None or own != now:
+                open_.append(c)
         else:
             was = {rows[i - 1][1][c], rows[max(0, i - 4)][1][c]}   # and a little earlier: a colour that ran ahead of its sprite
             if now not in was:
@@ -1562,6 +1616,50 @@ def _figures_in(layer, part):
     return [q for m in mine for q in _parts(m) if len(q) >= 9] if len(mine) > 1 else []
 
 
+def _stands_in(layer, part):
+    """The pixels of the sprites that show a part, against those of the build's other figures: told by the sprite numbers (figures()), never by a
+    colour. -> covers(p, region): does the part's own figure cover p of this gap? Another figure that stands in the gap, or behind it, fills
+    nothing; a sprite figure that lies wholly inside the gap (or a pixel round it) is there to fill it and counts as the part's own."""
+    who = getattr(layer, 'who', None)
+    if not who or not getattr(layer, 'box', None):
+        return lambda p, region: p in layer
+    front = {who[p][-1] for p in part if who.get(p)}
+    others = [f for f in figures(layer) if f and not f & front]
+    rest, its, known = set().union(*others), [set() for _ in others], {}
+    for p, ns in who.items():
+        for f, has in zip(others, its):
+            if f.intersection(ns):
+                has.add(p)
+
+    def covers(p, region):
+        if p not in layer:
+            return False
+        ns = set(who.get(p) or ())
+        if not ns or ns - rest:                                   # one of its own sprites covers it, in front or behind
+            return True
+        k = min(region)
+        if k not in known:
+            wide = {(x + i, y + j) for x, y in region for i in (-1, 0, 1) for j in (-1, 0, 1)}
+            known[k] = [f for f, has in zip(others, its) if has and has <= wide]
+        return any(ns & f for f in known[k])
+    return covers
+
+
+def _own_memory(sim):
+    """The simulator, or for a plain list memory a new one over a copy of a class of its own, whose access can be watched."""
+    mem = sim.memory
+    if type(mem) is not list:
+        return sim
+    from nexclash.divergence import tap_memory
+    new = type(sim)(tap_memory(mem), {})
+    new.registers[:] = list(sim.registers)
+    if sim.tracer is not None:
+        new.set_tracer(sim.tracer)
+    for k in set(vars(sim)) - set(vars(new)):                     # what its maker noted on it
+        setattr(new, k, getattr(sim, k))
+    return new
+
+
 class ReadTap:
     """Which of the watched addresses the game's own code reads as data: .got {address: PC of the first}. banks: {bank}, the addresses from 0xC000
     count only with that bank there. Installed on a simulator before it runs (a list memory: a copy of its own class, attach())."""
@@ -1571,14 +1669,8 @@ class ReadTap:
 
     def attach(self, sim, st=None):
         """-> the simulator to run (a new one for a plain list memory)."""
+        sim = _own_memory(sim)
         mem = sim.memory
-        if type(mem) is list:
-            from nexclash.divergence import tap_memory
-            new = type(sim)(tap_memory(mem), {})
-            new.registers[:] = list(sim.registers)
-            if sim.tracer is not None:
-                new.set_tracer(sim.tracer)
-            sim, mem = new, new.memory
         R, watch, got, base = sim.registers, self.watch, self.got, type(mem).__getitem__
         page = (lambda: st['p7ffd'] & 7) if st else lambda: getattr(mem, 'o7ffd', 0) & 7
 
@@ -1690,7 +1782,8 @@ def filled_holes(shot, others=(), lines=()):
     figure_mask_setting() of the notes: a gap they call body may be filled (.open when it is not), one they call a hole counts
     whatever its shape says. shot['game_masks'] (game_masks()): a figure that is one of those pictures has the game's own mask as its body,
     unless the original shows scenery inside it. A part that several sprite figures build (a man against a door frame that is sprites too) and that shows a fault
-    is judged again figure by figure: the ground between two figures is a gap of neither. -> Gaps"""
+    is judged again figure by figure: the ground between two figures is a gap of neither, and another figure that stands in a gap fills
+    nothing (_stands_in()). -> Gaps"""
     out = Gaps()
     layer = shot.get('layer') or {}
     if shot.get('before_scr') is None or shot.get('after_scr') is None:
@@ -1722,6 +1815,7 @@ def _part_gaps(shot, part, others, lines):
             continue
         out.judged += 1
         out.same.append(on)
+        covers = _stands_in(layer, on)
         fig, scenery = got
         x0, x1, y0, y1 = min(p[0] for p in on), max(p[0] for p in on), min(p[1] for p in on), max(p[1] for p in on)
         frame = x1 - x0 + 1, y1 - y0 + 1, {(x - x0, y - y0) for x, y in fig}
@@ -1763,7 +1857,7 @@ def _part_gaps(shot, part, others, lines):
             here = [(x + x0, y + y0) for x, y in region]
             scen = [(x + x0, y + y0) for x, y in region if (x, y) not in near]
             scen = [p for p in scen if scenery is not None and _bit(scenery, *p)]
-            fill = [(x + x0, y + y0) for x, y in region if (x, y) not in near and (x + x0, y + y0) in layer]
+            fill = [(x + x0, y + y0) for x, y in region if (x, y) not in near and covers((x + x0, y + y0), here)]
             if len(scen) >= MASKED_MIN and sum(_bit(before, *p) for p in scen) <= MASKED_SHOWN * len(scen):
                 out.blank.append((min(on), min(here)))
                 for p in fill:
@@ -2699,6 +2793,9 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
             sim, st, tap = pacerun.original_sim(snapshot, allow128=True)[0], None, SpriteTap(None, None)   # 128K: its paging
         if tap_ and want is None and not shift and horizon is None:
             sim = tap_.attach(sim, st)
+        dyes = ColourTap() if want is None and horizon is None else None
+        if dyes:
+            sim = dyes.attach(sim)
         shots, near = [], []                         # near: the best frame so far in the window after the pass count is met
         keys_now, seen = list(sched), [0, 0, play_from]  # this side's schedule (pacerun.run reads it each frame); passes, when
         #                                              they last rose, the frame the last start keys end
@@ -2706,9 +2803,12 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         last = [None]
         att = {}                                     # the before side: its attributes around each moment (blink_cells)
         log = CellLog()                              # item g: whose colour changed where a figure has been
+        log.wrote = dyes.wrote if dyes else None
         own = want is None and horizon is None
 
         def take(f, counts):
+            if dyes:
+                dyes.now = f
             if own and any(abs(f - m) <= BLINK for m in marks):
                 att[f] = bytes(bank128.shown_screen(sim, st)[6144:6912])
             if horizon is None and f >= play_from:
@@ -3347,6 +3447,7 @@ def timing_rooms(build_colour, controls=None, frames=200, bitmap=False):
         m[0x9000:0x9010] = [0x3A, 0x00, 0x91, 0x21, 0x00, 0x58, 0x11, 0x01, 0x58, 0x01, 0xFF, 0x02, 0x77, 0xED, 0xB0, 0xC9]
         if bitmap:
             m[0x9005], m[0x9008], m[0x900B] = 0x40, 0x40, 0x07
+            m[0x5800:0x5B00] = [0x07] * 768                    # an ink that shows: black on black is no picture (_cell_seen())
         m[0x9100] = colour
         return Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0})
     st = {'nr': {0x15: 1}, 'nrlog': [], 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'sel': 0}
@@ -3390,6 +3491,7 @@ def flow_behind(build_start, frames=200):
         m[0x9000:0x9014] = [0x3A, 0x00, 0x91, 0x3C, 0x32, 0x00, 0x91, 0x21, 0x00, 0x40, 0x11, 0x01, 0x40, 0x01, 0xFF, 0x07,
                             0x77, 0xED, 0xB0, 0xC9]
         m[0x9100] = start
+        m[0x5800:0x5B00] = [0x07] * 768                        # an ink that shows
         return Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0})
     st = {'nr': {0x15: 1}, 'nrlog': [], 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'sel': 0}
     keep = pacerun.original_sim, globals()['booted'], sk.Snapshot.__dict__['get']
@@ -3959,6 +4061,35 @@ def selfcheck():
         dgot_ += [_part_gaps(ds_, _parts(dl_)[0], (), ()), filled_holes(ds_)]
     want(dgot_[0] and not dgot_[1] and list(dgot_[3]) == [(80, 80)], 'a gap between a man and a door frame: joined %r, apart %r, his own gap filled %r'
          % (list(dgot_[0]), list(dgot_[1]), list(dgot_[3])))
+    # nosferatu_the_vampyre: a spider in the gap between a man's arm and leg is no fill, whatever its colour and whether it touches him;
+    # a gap his own sprite fills, in his colour or another, beside a second figure or not, and one a sprite of its own fills, still fails
+    man_ = {(x, y) for x in range(80, 112) for y in range(80, 112) if y < 90 or x < 86 or x >= 106}      # a gap 20 wide, 22 high
+    in_ = lambda x0, x1, y0, y1: {(x, y) for x in range(x0, x1) for y in range(y0, y1)}        # noqa: E731
+    mscr_ = bytearray(blank)
+    for x, y in man_:
+        setbit(mscr_, x, y, 1)
+
+    def stood(second=(), colour=(205, 0, 205), fill=(), fcol=(0, 0, 205), at=(94, 102)):
+        """The man in sprites 0 to 3, a second figure in sprite 9 at another offset, his own sprites' fill. -> faults + 10 x figures judged"""
+        l_, his = Layer({p_: (0, 0, 205) for p_ in man_}), lambda p_: (p_[0] >= 96) + 2 * (p_[1] >= 96)
+        l_.who = {p_: [his(p_)] for p_ in man_}
+        for p_ in fill:
+            l_[p_], l_.who[p_] = fcol, [his(p_)]
+        for p_ in second:                                          # behind him
+            l_.who[p_] = [9] + l_.who.get(p_, [])
+            l_.setdefault(p_, colour)
+        l_.box = {0: (80, 80, 16, 16), 1: (96, 80, 16, 16), 2: (80, 96, 16, 16), 3: (96, 96, 16, 16)}
+        if second:
+            l_.box[9] = at + (16, 16)
+        g_ = filled_holes({'frame': 9, 'before_scr': bytes(mscr_), 'after_scr': bytes(blank), 'layer': l_, 'comparable': True,
+                           'before_pic': looksbs.ula_picture(bytes(mscr_)), 'after_pic': looksbs.draw_layer(looksbs.ula_picture(bytes(blank)), l_)})
+        return len(g_) + 10 * g_.judged
+    walks, free_in = in_(94, 110, 102, 116), in_(91, 101, 102, 118)       # touching him, partly behind him; standing free, out below
+    got = [stood(), stood(walks), stood(walks, (0, 0, 205)), stood(free_in, at=(91, 102)), stood(free_in, (0, 0, 205), at=(91, 102)),
+           stood(fill=in_(86, 96, 90, 100)), stood(fill=in_(86, 106, 90, 112), fcol=(205, 0, 205)), stood(walks, fill=in_(86, 93, 90, 104)),
+           stood(walks, fill=in_(86, 93, 90, 104), fcol=(0, 205, 0)), stood(in_(88, 103, 93, 108), at=(88, 93))]
+    want([g % 10 for g in got] == [0] * 5 + [1] * 5 and all(g // 10 for g in got), 'another figure in a gap (none, touching, the same colour, free, '
+         'free in the same colour), a real fill (own colour, another colour, beside a figure, beside one in another colour, a sprite of its own): %r' % got)
     lost_ = judge_items([gapshot(ored, fills['fixed'], own=ored)], 1.0, a)[0]
     free_ = dict(gapshot(dots, None), layer={})
     want('h' in lost_.not_judged() and not lost_['h'] and filled_holes(gapshot(ored, fills['fixed'], own=ored), [free_]),
@@ -4362,6 +4493,14 @@ def selfcheck():
     g_same, g_other = scenery_share(g_road, g_recol(g_road, 0x43), {}), 1 - 80 / 768
     g_diff = [scenery_share(x, g_recol(x, v), {}) for x, v in ((g_road, 0x17), (g_paper, 0x57), (g_road, 0x87), (g_lines, 0x43))]
     want(g_same == 1.0 and all(abs(d - g_other) < 1e-9 for d in g_diff), 'item g, blank cells: %r %r' % (g_same, g_diff))
+    # and pixels whose ink is their paper: other bytes under black on black, or red on red, are the same scenery, as an empty cell of that
+    # paper is; the same bytes with an ink that shows, another paper, or a flash are not
+    g_text = _inked(g_road, 0, 0, 31, 2)
+    g_put = lambda scr, v: scr[:6144] + bytes([v]) * 96 + scr[6240:]          # the three rows with the text
+    g_hid = [scenery_share(g_put(x, v), g_put(y, w), {}) for x, v, y, w in ((g_text, 0x40, g_road, 0x40), (g_text, 0x00, g_road, 0x47), (g_text, 0x12, g_road, 0x12), (g_text, 0x12, g_road, 0x17))]
+    g_shown = [scenery_share(g_put(x, v), g_put(y, w), {}) for x, v, y, w in ((g_text, 0x40, g_text, 0x47), (g_text, 0x47, g_road, 0x47), (g_text, 0x12, g_road, 0x1B), (g_text, 0x80, g_road, 0x80),
+                                                                      (g_text, 0x12, g_road, 0x52))]
+    want(set(g_hid) == {1.0} and all(d < 1.0 for d in g_shown), 'item g, ink that is the paper: %r %r' % (g_hid, g_shown))
     # the owner's rules of 2026-12-22: one fixed colour per figure type; outlines 1 pixel, 4-neighbour, one colour; items carry
     # their colour inside their own shape and outline, never in attribute squares
     n4 = lambda sh: {q for x, y in sh for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))} - set(sh)
@@ -4507,8 +4646,9 @@ def selfcheck():
     # whose square it is: the build's own frames tell (underground). The original's trail alone passes; one cell the build leaves fails, beside
     # a trail elsewhere too; with no frames, or a sprite there from the start in a cell both changed, it is not judged
     under_ = sorted(figure_cells(good) - figure_cells(far))
-    def squares_(build, orig, first=blank, frames_=True, orig_first=blank):
-        """build / orig: {cell: colour} each side shows at frame 200, the figure gone from `good` to `far`; first: the build before it came."""
+    def squares_(build, orig, first=blank, frames_=True, orig_first=blank, wrote=None):
+        """build / orig: {cell: colour} each side shows at frame 200, the figure gone from `good` to `far`; first: the build before it came; wrote:
+        the original's writes to its colours."""
         dye = lambda scr, d: bytes(scr[:6144]) + bytes(d.get(i, scr[6144 + i]) for i in range(768))
         a_, b_, box_ = dye(blank, build), dye(blank, orig), lambda l_: (min(l_)[0], min(p_[1] for p_ in l_), 16, 16)
         logs_ = CellLog(), CellLog()
@@ -4517,15 +4657,28 @@ def selfcheck():
                 logs_[0].add(f_, scr_[6144:6912], [box_(lay_)] if lay_ else ())
         for f_, scr_ in ((90, orig_first), (100, orig_first), (200, b_)):
             logs_[1].add(f_, scr_[6144:6912])
+        logs_[1].wrote = wrote
         more_ = dict(cells_log=logs_[0], before_log=logs_[1]) if frames_ else {}
         got_ = attribute_squares([dict(m1, before_scr=blank, after_scr=blank, **more_), {'frame': 200, 'layer': far, 'before_scr': b_, 'after_scr': a_, **more_}])
         return len(got_), len(got_.open), re.findall(r'in (\d+) cell', str(got_))
     trail_, one_ = {c_: 0x42 for c_ in under_[1:]}, {under_[0]: 0x42}
+    # a figure there from the start (phantomas' bird): the original's cells were coloured by the room's drawer (0x9000), or after it by the figure's
+    # (0xA000), before the first frame of the stay. The build keeps the room's colour: clean; it leaves a square where the original shows the room:
+    # a fault; neither shows the room's, or nobody saw who wrote: not judged
+    room_ = {c_: [(98, 0x9000, blank[6144 + c_])] for c_ in range(768)}
+    bird_ = {c_: h_ + [(99, 0xA000, 0x42)] * (c_ in under_) for c_, h_ in room_.items()}
+    dyed_ = lambda v_: bytes(blank[:6144]) + bytes(v_ if i in under_ else blank[6144 + i] for i in range(768))                           # noqa: E731
+    all_, third_ = {c_: 0x42 for c_ in under_}, {c_: 0x46 for c_ in under_}
+    got = [squares_({}, all_, first=None, orig_first=dyed_(0x42), wrote=bird_), squares_(all_, {}, first=None, wrote=room_), squares_(third_, all_, first=None, orig_first=dyed_(0x42), wrote=bird_),
+           squares_({}, all_, first=None, orig_first=dyed_(0x42)), squares_({}, all_, first=None, orig_first=dyed_(0x42), wrote={c_: h_[1:] for c_, h_ in bird_.items() if h_[1:]}),
+           squares_(all_, {}, first=None, wrote={c_: [(98, 0x9000 + c_ % 8, blank[6144 + c_])] for c_ in range(768)})]
+    n_ = str(len(under_))
+    want(got == [(0, 0, []), (1, 0, [n_]), (0, 1, []), (0, 1, []), (0, 1, []), (1, 0, [n_])], 'item g, a figure that stands there from the start: %r' % got)
     want([squares_({}, trail_), squares_(one_, trail_), squares_(one_, {}), squares_({}, trail_, frames_=False), squares_({}, trail_, first=None),
-          squares_(one_ | trail_, {}, first=None, orig_first=blank)] == [(0, 0, []), (1, 0, ['1']), (1, 0, ['1']), (0, 1, []), (0, 1, []), (1, 0, [str(len(under_))])],
+          squares_(one_ | trail_, {}, first=None, orig_first=blank, wrote=room_)] == [(0, 0, []), (1, 0, ['1']), (1, 0, ['1']), (0, 1, []), (0, 1, []), (1, 0, [str(len(under_))])],
          'item g, whose square it is: the original\'s trail %r, one of the build beside it %r, one alone %r, no frames %r, there from the start %r, only the build changed %r'
          % (squares_({}, trail_), squares_(one_, trail_), squares_(one_, {}), squares_({}, trail_, frames_=False), squares_({}, trail_, first=None),
-            squares_(one_ | trail_, {}, first=None)))
+            squares_(one_ | trail_, {}, first=None, wrote=room_)))
     bare_ = {'frame': 200, 'layer': far, 'before_scr': bytes(blank[:6144]) + bytes(trail_.get(i, blank[6144 + i]) for i in range(768)), 'after_scr': blank}
     bare_ = judge_items([dict(m, before_pic=looksbs.ula_picture(m['before_scr']), after_pic=looksbs.draw_layer(looksbs.ula_picture(blank), m['layer']), comparable=True)
                          for m in (dict(m1, before_scr=blank, after_scr=blank), bare_)], 1.0, a)[0]
