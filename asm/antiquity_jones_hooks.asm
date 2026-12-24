@@ -315,7 +315,7 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0
         nextreg 0x40,0x61
         nextreg 0x41,0xF6                       ; type 6 pink
         nextreg 0x40,0x71
-        nextreg 0x41,0xDF                       ; type 7 pale green-white
+        nextreg 0x41,0xDF                       ; type 7: not seen (water and spikes: empty patterns, the game's own drawing)
         nextreg 0x4B,0
         xor a
 .h:     nextreg 0x34,a

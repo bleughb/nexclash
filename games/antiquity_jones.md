@@ -60,8 +60,8 @@ Hook time (measured in the verify): about 1,100 T an event, worst 5,627 T (the e
 (d) One fixed colour a figure, from a table in the build: the next section.
 
 ## Colours
-Palette entry 1 of a block; the game sets no figure colours. Block 0, Jones (images 0-5): dark white, 0xB6 with the ninth bit, the default for a player since 1.1 (bright yellow in 1.0). The others as in 1.0, chosen away from the blue and cyan scenery: 1 birds (image 7) bright red, 2 snakes (8, 9) bright magenta, 3 bubble (10) white, 4 arrows (12) orange, 5 boulders (13) bright green, 6 the idol (14) pink, 7 spikes (11) pale green-white.
-The water's surface (type 7, image 6) is scenery drawn as a figure: black holes in the blue paper of its upper cells (attribute 0x48), blue ink in the lower ones (0x41, 0x01). No one colour shows that, so its patterns are empty and the game's own drawing stays (1.0 and the first 1.1 build had pale dots there).
+Palette entry 1 of a block; the game sets no figure colours. Block 0, Jones (images 0-5): dark white, 0xB6 with the ninth bit, the default for a player since 1.1 (bright yellow in 1.0). The others as in 1.0, chosen away from the blue and cyan scenery: 1 birds (image 7) bright red, 2 snakes (8, 9) bright magenta, 3 bubble (10) white, 4 arrows (12) orange, 5 boulders (13) bright green, 6 the idol (14) pink.
+The water's surface (type 7, image 6) is scenery drawn as a figure: black holes in the blue paper of its upper cells (attribute 0x48), blue ink in the lower ones (0x41, 0x01). No one colour shows that, so its patterns are empty and the game's own drawing stays (1.0 had pale dots there). The spikes (type 7, image 11) likewise: in all 8 rooms that have them they never change place, white with red tips (0x47, 0x42); 1.0 painted them pale, over the red tips too in some rooms. Jones and the arrows pass in front of them as sprites; the original XORs all figures and has no front or back.
 The block is the record's type, except that images 0-5 are always block 0: in the last room (24) the game gives Jones himself type 6 for 40 frames of the recording, and he stood there pink in 1.0.
 
 - Player colour: dark white

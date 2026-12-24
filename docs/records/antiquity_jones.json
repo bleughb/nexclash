@@ -49,7 +49,7 @@
   ],
   "auto_record": false,
   "minutes": 60,
-  "note": "auto: the replay with every plot call site (pair, draw, erase), the depth-sort swap, the room draw, the start clear and the exit to BASIC: original and hook from the same state (registers, memory, ULA byte for byte), every pixel the game's own plotter changes under an opaque sprite in the figure's colour, the sprites equal to the plotter's own pixels run on a screen that reads 0, sprites against the figure table at every frame wait; the old figures on their ink row by row through each room draw and until the CLS after the exit, one colour a figure over the whole recording; unit cases for every frame, shift and edge X/Y, the spawn call site, twelve live records, parity, the hide-all sites and the swap; fourteen broken builds counted against the recording and the unit cases"
+  "note": "auto: the replay with every plot call site (pair, draw, erase), the depth-sort swap, the room draw, the start clear and the exit to BASIC: original and hook from the same state (registers, memory, ULA byte for byte), every pixel the game's own plotter changes under an opaque sprite in the figure's colour, the sprites equal to the plotter's own pixels run on a screen that reads 0, sprites against the figure table at every frame wait; the old figures on their ink row by row through each room draw and until the CLS after the exit, one colour a figure over the whole recording; unit cases for every frame, shift and edge X/Y, the spawn call site, twelve live records, parity, the hide-all sites and the swap; fifteen broken builds counted against the recording and the unit cases"
  },
  "plain_rom": "128",
  "outputs": {
@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "antiquity_jones_sprites.nex",
-   "md5": "3f9d4e85b501ac3bf4fd0ad21e8429a8"
+   "md5": "629c2602ece2cc9db1fd3315709c0f7a"
   }
  },
  "repro": [],
@@ -117,12 +117,12 @@
  },
  "verified": {
   "deps": {
-   "asm/antiquity_jones_hooks.asm": "994557e7bd54b916",
+   "asm/antiquity_jones_hooks.asm": "a8481d9176e3d90f",
    "docs/profiles/antiquity_jones.json": "112c2ebe68491ccc",
    "docs/sites/antiquity_jones.json": "fe40b1fccc0cfe0f",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/antiquity_jones.py": "eb1fc56f57ef20d4",
+   "nexclash/antiquity_jones.py": "d6e1144e0b9ca05f",
    "nexclash/build.py": "44f7890e3c16fd7f",
    "nexclash/buildcore.py": "d743e17d853f8078",
    "nexclash/codescan.py": "cf8b5411c5c0e595",
@@ -171,8 +171,8 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "cfa8e673f4618319",
-   "proof": "09b72c42f895cae9",
+   "recipe": "607cf5bf47cb61cb",
+   "proof": "b8c54fad95fc9ed3",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "93309432ddbc5f68"
   },
@@ -182,12 +182,12 @@
  },
  "checked": {
   "deps": {
-   "asm/antiquity_jones_hooks.asm": "994557e7bd54b916",
+   "asm/antiquity_jones_hooks.asm": "a8481d9176e3d90f",
    "docs/profiles/antiquity_jones.json": "112c2ebe68491ccc",
    "docs/sites/antiquity_jones.json": "fe40b1fccc0cfe0f",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/antiquity_jones.py": "eb1fc56f57ef20d4",
+   "nexclash/antiquity_jones.py": "d6e1144e0b9ca05f",
    "nexclash/build.py": "44f7890e3c16fd7f",
    "nexclash/buildcore.py": "d743e17d853f8078",
    "nexclash/codescan.py": "cf8b5411c5c0e595",
@@ -236,8 +236,8 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "cfa8e673f4618319",
-   "proof": "09b72c42f895cae9",
+   "recipe": "607cf5bf47cb61cb",
+   "proof": "b8c54fad95fc9ed3",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "93309432ddbc5f68"
   },
@@ -246,7 +246,7 @@
   "via": "row"
  },
  "speed": {
-  "build": "3f9d4e85b501ac3bf4fd0ad21e8429a8",
+  "build": "629c2602ece2cc9db1fd3315709c0f7a",
   "pace": 1.0,
   "worst": 1.0,
   "how": "emulator (JNext), start + speed test against antiquity_jones.nex",
@@ -279,7 +279,7 @@
     "version": "1.1",
     "date": null,
     "build": null,
-    "note": "both builds bring the 128K's two ROMs; 1.0 reset at the first key on a Next; every figure keeps its one colour at a game over, a room change and in the last room; Jones dark white; the water is the game's own"
+    "note": "both builds bring the 128K's two ROMs; 1.0 reset at the first key on a Next; every figure keeps its one colour at a game over, a room change and in the last room; Jones dark white; the water and the spikes are the game's own"
    }
   ]
  }

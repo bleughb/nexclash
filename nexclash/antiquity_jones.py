@@ -56,9 +56,10 @@ NPLAYER = 6
 COLOURS = {0: (0xB6, 'dark white, 9 bit (Jones: images 0-5)'), 1: (0xE0, 'bright red (type 1, birds: image 7)'),
            2: (0xE3, 'bright magenta (type 2, snakes: images 8, 9)'), 3: (0xFF, 'white (type 3, bubble: image 10)'),
            4: (0xF0, 'orange (type 4, arrows: image 12)'), 5: (0x1C, 'bright green (type 5, boulders: image 13)'),
-           6: (0xF6, 'pink (type 6, the idol: image 14)'), 7: (0xDF, 'pale green-white (type 7, spikes: image 11; the water, image 6, stays as the game draws it)')}
+           6: (0xF6, 'pink (type 6, the idol: image 14)'), 7: (0xDF, 'pale green-white, not seen (type 7: the water and the spikes, images 6 and 11, stay as the game draws them)')}
 NINTH = {0: 1}
-SCENERY = (6,)                     # images left to the game's own drawing (an empty pattern): the water's surface, black holes in blue paper and blue ink below
+SCENERY = (6, 11)                  # images left to the game's own drawing (an empty pattern), they stand still: the water's surface, black holes in
+                                   # blue paper and blue ink below; the spikes, white with red tips
 SWAP = S('local.record.swap')
 STATE = 2 * NREC                                       # not-address: V_PAR (12 parities) then V_MAP (12 pair ids)
 
@@ -850,6 +851,9 @@ def unit_tests(patch, states, neg=True):
     up; the sort swap at both ends; the plot sites' clash facts."""
     c = collections.Counter()
     psite = patch.psite()
+    pats = patterns(_Mem(states[0][3]), patch.scenery) if states else b''
+    for s in states:                                     # this patch's own patterns, a broken one's too
+        s[4].pat[:len(pats)] = pats
     pairs, draws = _pick(states, 'pair'), _pick(states, 'draw')
     if not pairs or not draws:
         c['no collected states!'] += 1
@@ -967,7 +971,8 @@ def negative_patches(patch):
     variant('sprite X not masked to even', _patched_hooks(patch, 'neg_x', 0, b'\xe6\xff'))
     variant('hide the wrong slot', _patched_hooks(patch, 'neg_hide', 0, b'\x00'))
     variant('Jones in the colour of his record\'s type', _patched_hooks(patch, 'neg_type', 0, b'\x00\x00'))
-    variant('the water as a sprite', scenery=())
+    variant('the water as a sprite', scenery=(11,))
+    variant('the spikes as a sprite', scenery=(6,))
     variant('room draw without the hide', omit=('room',))
     variant('room draw hides before the wipe', _patched_hooks(patch, 'h_room', 0, b'\xcd' + patch.syms['hk_hide_all'].to_bytes(2, 'little')
                                                              + b'\xcd' + S('local.room.draw').to_bytes(2, 'little')))
@@ -1023,7 +1028,7 @@ def auto(a, z80, name, out, say):
             c['hook T'] / fr, 100.0 * c['hook T'] / fr / 70908, c['most hook T in one event']))
         ok = ok and not fails
         say('Verify    : %s  %d frames, %d plots (%d pair, %d draw, %d erase), %d sort swaps, %d room draws, %d start, %d exit, %d pixels the game\'s plots '
-            'change all under a sprite, %d more of the water left to the game, %d figure attribute writes, %d frame-wait checks, %d colour checks, %d figures standing through a room draw, %d interrupts from the exit to the hide, most sprites %d -> %s' % (
+            'change all under a sprite, %d more of the water and the spikes left to the game, %d figure attribute writes, %d frame-wait checks, %d colour checks, %d figures standing through a room draw, %d interrupts from the exit to the hide, most sprites %d -> %s' % (
                 os.path.basename(str(r)), c['frames'], c['pair'] + c['draw'] + c['erase'], c['pair'], c['draw'], c['erase'], c['swap'], c['room'],
                 c['start'], c['exit'], c['pixels checked under sprites'], c['scenery pixels left to the game'], c['figure attribute writes'], c['wait checks'], c['colour checks'], c['old figures standing through a room draw'], c['interrupts after the exit'], c['most sprites'],
                 'IDENTICAL' if not fails else 'FAILED %s' % fails))
