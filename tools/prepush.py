@@ -455,7 +455,7 @@ def selfcheck():
     real = plan(parse(text), *allhere)
     runs = '\n'.join(c for n, c, w in real if c)
     for need in ('loopcheck merge-guard', 'selftest.py --rules', 'tools/doccheck.py', 'tools/poolcheck.py',
-                 'tools/rulecheck.py', 'records views --check', 'ruff check', 'asm2profile.py --check'):
+                 'tools/rulecheck.py', 'tools/ownfiles.py', 'records views --check', 'ruff check', 'asm2profile.py --check'):
         want(need in runs, 'checks.yml: no runnable step with %r' % need)
     jobs_seen = [n.split(' / ')[0] for n, c, w in real]
     first = [jobs_seen.index(j) for j in ('merge-guard', 'doccheck', 'windows') if j in jobs_seen]

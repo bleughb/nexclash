@@ -16,6 +16,8 @@
  "facts": {"OPTIONAL, only what the lesson needs": "machine 48K | 128K; interrupts on | off; draw back-buffer | cell-copier | one-routine | direct"},
  "next_check": "OPTIONAL: what a check for this could test, in one sentence (or why a machine cannot check it)",
  "enforced_by": ["OPTIONAL: nexclash.<module>.<function> or a file that now checks this, once one does"],
+ "card": "OPTIONAL: the technique card this is for (docs/techniques/<id>.md): a game writes its card lesson here",
+ "stage": ["OPTIONAL: A0 | A1 | B1 | B2 | B3, the stages that should see it"],
  "words": ["REPLACE", "four to nine search words"],
  "review": "extracted",
  "as_of": "REPLACE: the VERSION file"

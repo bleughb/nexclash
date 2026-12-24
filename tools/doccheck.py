@@ -43,9 +43,9 @@ BUDGET = {'docs/ENGINE_CONTRACT.md': 6000, 'CLAUDE.md': 10700, 'docs/PLAYBOOK.md
           'docs/BRIEFING.md': 56000, 'docs/LEARNINGS.md': 90000, 'docs/TECHNIQUES.md': 68000,
           'docs/VERIFICATION.md': 72000, 'README.md': 13000, 'docs/techniques/STANDARD.md': 32000,
           'docs/LEARNING.md': 6000, 'docs/LEARNING_CAPTURE.md': 6000, 'tools/probes/README.md': 3000, 'docs/CHECKS.md': 8500,
-          'docs/stages/A0.md': 2250, 'docs/stages/A1.md': 2200, 'docs/stages/B1.md': 1850, 'docs/stages/B2.md': 2950, 'docs/stages/B3.md': 2100, 'docs/stages/MAINTAINER.md': 1100, 'docs/stages/README.md': 1250, 'docs/stages/RULES.md': 3600, 'docs/stages/LESSONS.md': 700,
+          'docs/stages/A0.md': 2250, 'docs/stages/A1.md': 2200, 'docs/stages/B1.md': 1850, 'docs/stages/B2.md': 2950, 'docs/stages/B3.md': 2100, 'docs/stages/MAINTAINER.md': 1100, 'docs/stages/README.md': 1250, 'docs/stages/RULES.md': 3600,
           'docs/DEPENDENCIES.md': 8200}
-GAME_BUDGET = 25000          # games/<game>.md; older notes over it are listed and must not grow
+GAME_BUDGET = 25000          # games/<game>.md without its lesson sections (lesson_bytes); older notes over it are listed and must not grow
 GAME_GRANDFATHERED = {'games/rainbow_islands.md': 72000}
 SIBLING = ('nexclash/CLAUDE.md', 'nexclash/requirements.txt', 'nexclash/nexclash.py')   # ../nexclash/... in specnext sessions
 SKIP_WORDS = {'the', 'and', 'is', 'with', 'or', 'in', 'to', 'only'}
@@ -551,6 +551,13 @@ def lf_size(f):
     return len(GENERATED.sub(b'', open(f, 'rb').read().replace(bytes([13, 10]), bytes([10]))))
 
 
+def lesson_bytes(f):
+    """Bytes of a note's "## Lessons" and "## Lesson use": the shared store (knowledge.py reads them by bullet), not the page a
+    session reads. A known lesson met again is one more bullet there, so the page's budget leaves them out."""
+    b = open(f, 'rb').read().replace(bytes([13, 10]), bytes([10]))
+    return sum(len(x) for x in re.findall(rb'^## Lesson(?:s| use)[ ]*$.*?(?=^## |\Z)', b, re.M | re.S))
+
+
 def main():
     os.chdir(ROOT)
     files = subprocess.run(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], capture_output=True,
@@ -666,9 +673,6 @@ def main():
     kb = knowledge.check()
     if kb:
         fail['knowledge data (python tools/knowledge.py check)'].extend(kb)
-    full = knowledge.full_cards()
-    if full:
-        warn['lesson cards that take no more evidence'].extend(full)
     import learncheck                     # lessons dispositioned, technique use, probes, new cards (docs/LEARNING.md)
     lb = learncheck.check({'heads': heads, 'c2': c2, 'mods': mods, 'cli': fl, 'has_section': has_section})
     if lb:
@@ -678,8 +682,9 @@ def main():
             fail['over size budget (consolidate, docs/MAINTAIN.md)'].append('%s  %d > %d bytes' % (f, lf_size(f), cap))
     for f in glob.glob('games/*.md'):
         cap = GAME_GRANDFATHERED.get(f.replace(os.sep, '/'), GAME_BUDGET)    # glob gives '\' on Windows
-        if lf_size(f) > cap:
-            fail['over size budget (consolidate, docs/MAINTAIN.md)'].append('%s  %d > %d bytes' % (f.replace(os.sep, '/'), lf_size(f), cap))
+        if lf_size(f) - lesson_bytes(f) > cap:
+            fail['over size budget (consolidate, docs/MAINTAIN.md)'].append('%s  %d > %d bytes, lesson sections apart' % (
+                f.replace(os.sep, '/'), lf_size(f) - lesson_bytes(f), cap))
     for title, d in (('WARN', warn), ('FAIL', fail)):
         for k, v in d.items():
             print('%s %s (%d)' % (title, k, len(v)))

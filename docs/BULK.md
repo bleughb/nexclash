@@ -293,7 +293,7 @@ is rechecked (a B3 pass, or `set`). A human mark (bronze, gold) never drops; the
 changes no digest. STATUS.md (column Mark), `docs/profiles/verified.json`, the `mark:` labels and the INF1 `mark=` line of
 the `.nxc` that `patch` writes show the shown mark. Gold comes only from the owner's own words, through `set`.
 
-Since 2026-12-21 a game's default release is **beta**, after B2: the stage close with the lessons in the shared files,
+Since 2026-12-21 a game's default release is **beta**, after B2: the stage close with its lessons (docs/LEARNING.md 3),
 the game PR on nexclash with its specnext files (before the push: main merged in, then `python tools/prepush.py`
 must PASS; it runs every CI step), and the `mark: beta` label (`python tools/marks.py release SLUG --beta
 --pr N --apply`; a B2 pass prints the line). B3 is optional: the upgrade to silver, gated on the owner's look, run later in

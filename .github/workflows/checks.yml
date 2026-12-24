@@ -29,6 +29,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}      # behind main is a notice while GitHub's up-to-date setting blocks the merge
         run: git fetch -q origin main && python -m nexclash.loopcheck merge-guard --base origin/main --head HEAD
+      - name: A game's pull request changes only that game's files (docs/MAINTAIN.md "Merge rule"; the label shared-files lets more through)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}      # reads the pull request's labels
+        run: python tools/ownfiles.py --base origin/main --head HEAD
   windows:
     # Six past fixes were Windows-only (fork spawn, cp1252, paths): the doc checks and one hook rebuild on Windows too.
     runs-on: windows-latest

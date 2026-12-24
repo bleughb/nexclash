@@ -1932,7 +1932,11 @@ def view_rest(path, text):
 
 def views(check=False):
     """Regenerate STATUS.md's and GAMES.md's tables, VERIFICATION.md's checksum list and verified.json. check=True:
-    write nothing, return the list of files that are out of date."""
+    write nothing, return the list of files that are out of date. On a game's branch that leaves them alone, as it should:
+    nothing is written and nothing is out of date (the group merge writes them)."""
+    if not check and _left_to_the_merge():
+        print(LEFT)
+        return []
     recs = all_records()
     stale = []
     paths = [os.path.join(ROOT, *p.split('/')) for p in VIEW_FILES]
@@ -1956,7 +1960,25 @@ def views(check=False):
         stale.append(os.path.relpath(vp, ROOT))
         if not check:
             _write_eol(vp, new, eol)
+    if check and stale and _left_to_the_merge():
+        print(LEFT)
+        return []
     return stale
+
+
+LEFT = ('records: the generated views stay as main has them on a game\'s branch: tools/group_merge.py writes them when it merges '
+        'the game')
+
+
+def _left_to_the_merge():
+    """Is this checkout a game's branch that leaves the views alone (docs/MAINTAIN.md "Merge rule")? One rule: tools/ownfiles.py."""
+    tools = os.path.join(ROOT, 'tools')
+    if not os.path.isfile(os.path.join(tools, 'ownfiles.py')) or not os.path.exists(os.path.join(ROOT, '.git')):
+        return False                                       # a release package: no branch
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import ownfiles
+    return ownfiles.leaves_views(ROOT)
 
 
 def main(argv):

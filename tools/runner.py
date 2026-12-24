@@ -68,8 +68,8 @@ OWN_FILES = ('nexclash/{s}.py', 'asm/{s}_hooks.asm', 'docs/profiles/{s}.json', '
 # the two shared files that may only GROW at the end: path -> (max added lines, a pattern every addition set must hit)
 REGISTRY = {'nexclash/engines.py': (3, r"['\"]{s}['\"]"), 'nexclash/detectors.py': (40, r'def is_{s}\(')}
 TARGETS_CSV = 'docs/targets.csv'                 # the target list: a game's branch may add or change its own one row
-# shared lesson files (kb lessons, technique cards, stage pages): a game adds its lessons there in its own PR, as
-# learncheck asks (docs/LEARNING.md 3); the one definition is learncheck.lesson_file / lesson_edit_problem
+# shared lessons (docs/kb/lessons): a game adds new files there, as learncheck asks (docs/LEARNING.md 3), and may add evidence of
+# its own to one; the one definition is learncheck.lesson_file / lesson_edit_problem. tools/ownfiles.py holds a pull request to this.
 import learncheck  # noqa: E402
 
 
@@ -91,8 +91,8 @@ def generated_view(path, texts):
 def foreign_files(slug, rows, added, texts=None, views=False):
     """rows: [(path, added, deleted)] of the branch diff; added: {path: [added lines]} (for the two registry files);
     texts: {path: (old text, new text)} of the shared lesson files in rows (old '' = new file, None = not known).
-    -> list of problems; empty when only the game's own files, the appended registry lines and lessons added to the
-    shared lesson files changed. views: the branch's own run regenerated the views (B1, `ownfiles`), as B2 step 6 tells it to; a
+    -> list of problems; empty when only the game's own files, the appended registry lines and shared lessons (new ones, or its
+    own evidence) changed. views: the branch's own run regenerated the views (B1, `ownfiles`), as B2 step 6 tells it to; a
     bundle from outside brings none."""
     out = []
     for path, add, dele in rows:
@@ -122,7 +122,7 @@ def foreign_files(slug, rows, added, texts=None, views=False):
             elif add > limit or not re.search(need.format(s=re.escape(slug)), '\n'.join(added.get(path, []))):
                 out.append('%s: more than the one appended entry for %s' % (path, slug))
         else:
-            out.append('%s: not a file of this game' % path)
+            out.append('%s: %s' % (path, learncheck.shared_page(path) or 'not a file of this game'))
     return out
 
 
@@ -5879,14 +5879,14 @@ def selfcheck():
         want(bundle_foreign('zed', {'nexclash/shared.py': b'a\nB\n', 'nexclash/zed_art.py': b'x\n'}, t) ==
              ['nexclash/shared.py: not a file of this game'], 'bundle: shared edit not listed alone')
         want(not bundle_foreign('zed', {'nexclash/shared.py': b'a\nb\n', 'nexclash/zed.py': b'x\n'}, t), 'bundle: unchanged file listed')
-        os.makedirs(os.path.join(t, 'docs', 'techniques'))   # a lesson row added to a card's Evidence: the game's to add
-        card = '# c\n## Evidence\n- games/a.md: x\n\n## Recognise\n- y\n'
+        os.makedirs(os.path.join(t, 'docs', 'techniques'))   # a card is a shared page: its lesson is a new file that names it
+        card = '# c\n## Evidence\n- games/a.md: x\n'
         with open(os.path.join(t, 'docs', 'techniques', 'patch.c.md'), 'w') as f:
             f.write(card)
-        want(not bundle_foreign('zed', {'docs/techniques/patch.c.md': card.replace('x\n', 'x\n- games/zed.md: z\n').encode()}, t),
-             'bundle: a lesson row added to a card is refused')
-        want(bundle_foreign('zed', {'docs/techniques/patch.c.md': card.replace('- y', '- y changed').encode()}, t),
-             'bundle: a changed card rule passes as a lesson')
+        want('"card": "patch.c"' in str(bundle_foreign('zed', {'docs/techniques/patch.c.md': (card + '- games/zed.md: z\n').encode()}, t)),
+             'bundle: a row added to a card passes, or the refusal does not say where the lesson goes')
+        want(not bundle_foreign('zed', {'docs/kb/lessons/n.json': b'{"id": "lesson.n", "card": "patch.c", "evidence": []}'}, t),
+             'bundle: a new lesson file is refused')
     with tempfile.TemporaryDirectory() as t:                 # lesson_texts: old from nowhere (a release zip), new from the tree
         os.makedirs(os.path.join(t, 'docs', 'kb', 'lessons'))
         with open(os.path.join(t, 'docs', 'kb', 'lessons', 'q.json'), 'w') as f:
