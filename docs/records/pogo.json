@@ -51,7 +51,7 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every plotter, screen-clear and list-end hook; the sprite layer against the figures' XOR layers (a layer model keyed by the game's own records) after every hook: the outlines alone in the default, one fixed colour a type with solid figures, a 1-pixel outline, no figure in two layers, the latest draw in front, no sprite gone while its figure is still on the screen; visible colour cells of the solid build (the default keeps the game's own colours by the owner's choice); the option builds and a painted build; the pace window against the original's time per call; unit tests at four speeds and negative controls"
+  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every plotter, screen-clear and list-end hook; the sprite layer against the figures' XOR layers (a layer model keyed by the game's own records) after every hook: the outlines alone in the default, one fixed colour a type with solid figures, a 1-pixel outline, no figure in two layers, the latest draw in front, no sprite gone while its figure is still on the screen; visible colour cells of the solid build (the default keeps the game's own colours by the owner's choice); the option builds and a painted build; the pace window against the original's time per call; the speech bubble of a lost life solid, over the picture and gone with it, clear of GAME OVER; the game's own delay shortened by the debt of the pace windows and never by more; unit tests at four speeds and negative controls"
  },
  "outputs": {
   "plain": {
@@ -60,29 +60,29 @@
   },
   "sprites": {
    "file": "pogo_sprites.nex",
-   "md5": "afff33de23803e5adb72e80172330d20"
+   "md5": "dd0ec680f777386c51f5372b4b9072bd"
   },
   "nooutline": {
    "file": "pogo_nooutline.nex",
-   "md5": "a5cdacf26508c67dbd6b89359129c825"
+   "md5": "37d1ad17c44ca037f1fe8cdcd1b3e0c8"
   },
   "solid": {
    "file": "pogo_solid.nex",
-   "md5": "f3fbc866810a0a938210faf58997b325"
+   "md5": "7c1ab3fe3598c47109405aa5f013be82"
   },
   "solidmagenta": {
    "file": "pogo_solidmagenta.nex",
-   "md5": "31474dde69df55e91d8164116e5fa075"
+   "md5": "5be1f474ebf9519ddc3ba724988ee068"
   }
  },
  "repro": [],
  "status": {
   "title": "Pogo (48K)",
   "engine_col": "pogo (pogo.md)",
-  "build": "pogo_sprites.nex (the game's own see-through figures and cell colours inside a 1-pixel outline of sprites); options: solid figures in one colour a type, the same with Pogo magenta, no outlines",
+  "build": "pogo_sprites.nex (the game's own see-through figures and cell colours inside a 1-pixel outline of sprites; the speech bubble of a lost life solid); options: solid figures in one colour a type, the same with Pogo magenta, no outlines",
   "software": "Verified against the recording",
-  "hardware": "Beta 1 failed on a real Next (2026-12-22: sprites stayed, cells kept old colours); beta 2 and beta 3 not tested on one.",
-  "next": "Stage B3 (whole-recording verify) and a hardware round."
+  "hardware": "1.0 (beta 3) played by the owner on a real Next (KS3) 2026-12-24: a pass with a flag for a fix (the see-through speech bubble, mended in 1.1; marks on the goal cube, the original's own); 1.1 not tested on one.",
+  "next": "A hardware round of 1.1: a lost life."
  },
  "checks": [
   "asm2profile:pogo"
@@ -92,14 +92,14 @@
    "application": "pogo.figures",
    "id": "patch.xor-overlay-keep-ula",
    "revision": 3,
-   "target": "the plotter: each figure an XOR layer shown as outline sprites (solid ones an option) over the unchanged ULA, the XOR kept",
+   "target": "the plotter: each figure an XOR layer shown as outline sprites (solid ones an option) over the unchanged ULA, the XOR kept, and the speech bubble of a lost life solid",
    "phases": []
   },
   {
    "application": "pogo.pace",
    "id": "patch.pace-limiter",
    "revision": 4,
-   "target": "the hook and the plotter's rows at 28 MHz in one window, waited to the original's T for each call",
+   "target": "the hook and the plotter's rows at 28 MHz in one window, waited to the original's T for each call; what is left over repaid from the game's own delay loop",
    "phases": []
   },
   {
@@ -142,16 +142,16 @@
    "scope": "the recording",
    "evidence": "games/pogo.md#verify-b2",
    "status": "pass",
-   "build": "afff33de"
+   "build": "dd0ec680"
   }
  ],
  "built_from": {
-  "sources": "bca474362979e7ad",
+  "sources": "86502322210a57e2",
   "outputs": {
-   "sprites": "afff33de23803e5adb72e80172330d20",
-   "nooutline": "a5cdacf26508c67dbd6b89359129c825",
-   "solid": "f3fbc866810a0a938210faf58997b325",
-   "solidmagenta": "31474dde69df55e91d8164116e5fa075"
+   "sprites": "dd0ec680f777386c51f5372b4b9072bd",
+   "nooutline": "37d1ad17c44ca037f1fe8cdcd1b3e0c8",
+   "solid": "7c1ab3fe3598c47109405aa5f013be82",
+   "solidmagenta": "5be1f474ebf9519ddc3ba724988ee068"
   }
  },
  "mark": {
@@ -236,6 +236,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "dd0ec680f777386c51f5372b4b9072bd",
+    "note": "the speech bubble of a lost life solid in every build; the pace debt repaid from the game's own delay"
    }
   ]
  }
