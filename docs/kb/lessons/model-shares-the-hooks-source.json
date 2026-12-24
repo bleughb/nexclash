@@ -18,6 +18,11 @@
    "game": "games/navy_moves.md",
    "text": "The verifier held each sprite against the outline the build itself makes for one picture, so black lines through every figure made of several pictures passed 4,755 copies; a tester saw them. Asked of the original's screen (our black where it shows a part's ink), the same replay names 79,905 pixels.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/through_the_trap_door.md",
+   "text": "2026-12-24: hooks and model knew the player by one type byte (bit 7 set in one flight) and both dropped a cell under his wings: all checks passed, a tester saw both. Counts from the game's own cells and player pointer found 71 and 504 bad passes, then 0.",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",
