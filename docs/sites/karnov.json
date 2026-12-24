@@ -71,14 +71,34 @@
    "addr": "0x863B",
    "bytes": "fb76f322795c",
    "mask": "ffffffffffff",
-   "note": "EI / HALT / DI of the shared frame wait (called by the pass and by the other wait): the hook hides the sprites when no draw phase came since the last wait"
+   "note": "EI / HALT / DI of the shared frame wait (called by the pass and by the other wait): after a plot loop the hook gets the pictures of the pass's figures into the sprite memory"
   },
   {
-   "name": "local.copier.tail",
-   "addr": "0x8710",
-   "bytes": "e1c1f1712b702b77c9",
-   "mask": "ffffffffffffffffff",
-   "note": "end of the copier: POP HL/BC/AF then restore the three patched bytes; the commit hook shows the noted sprites after the copy"
+   "name": "local.copier.third",
+   "addr": "0x8706",
+   "bytes": "fe50282210eaed7b",
+   "mask": "ffffffffffffffff",
+   "note": "the copier steps to the next third of the screen (CP 0x50 / JR Z): at the last third it copies the colour cells first, 22 lines before the beam reaches the play window; the hook puts the pass's sprites on show there"
+  },
+  {
+   "name": "local.copier.colours",
+   "addr": "0x872C",
+   "bytes": "d9eda0eda0",
+   "mask": "ffffffffff",
+   "note": "the copier's way to its run of LDI over the colour cells: the third hook goes on here"
+  },
+  {
+   "name": "local.screen.wipe",
+   "addr": "0x82CE",
+   "bytes": "edb001ff02",
+   "mask": "ffffffffff",
+   "note": "LDIR over the display and LD BC of the next one, in the one routine every picture is wiped with (title, new life, new level, text pages): the hook wipes in six parts and takes the figures off with their picture"
+  },
+  {
+   "name": "local.hero.record",
+   "kind": "value",
+   "value": "0x5DA0",
+   "note": "the player's own record (type at +0x0B: 0x5DAB, read and set by the player's code at 0x98C0-0x9902); types 0 to 7 are his poses and no other record ever has them"
   },
   {
    "name": "local.sprite.frame.table",
