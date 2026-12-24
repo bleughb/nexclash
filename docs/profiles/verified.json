@@ -1,5 +1,5 @@
 {
- "_note": "GENERATED from docs/records by `python -m nexclash.records views` - do not edit. Snapshots with a recorded build: nex = the MD5s `nexclash.py patch` reproduces for the default release; variants = every release of that snapshot (args: how it is selected; proof: differential = replayed against a recording, otherwise not; grade: human-played / machine-played / none, who played the recordings its verification replays).",
+ "_note": "GENERATED from docs/records by `python -m nexclash.records views` - do not edit. Snapshots with a recorded build: nex = the MD5s `nexclash.py patch` reproduces for the default release; variants = every release of that snapshot (args: how it is selected; proof: differential = replayed against a recording, otherwise not; grade: human-played / machine-played / none, who played the recordings its verification replays; speed: the default build against the original, below 1 = slower; text = the words to show a player).",
  "snapshots": {
   "56f151581bbcada775bb9e180bf4df9d": {
    "game": "3D Stock Car Championship",
@@ -11,6 +11,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "3d_stock_car_championship",
@@ -23,7 +26,10 @@
       "sprites": "9311098c33f4f290f2d8c7243c0df18e"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -47,6 +53,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "abadia_del_crimen",
@@ -69,7 +78,10 @@
       "pack": "3ba0e583a876722eed4f81474bf84f25"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -86,6 +98,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "abu_simbel",
@@ -101,7 +116,10 @@
       "english_enhanced": "1661e9c766c7284b6961623caf145ec5"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -115,6 +133,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "action_force_2",
@@ -127,7 +148,10 @@
       "sprites": "91d1721e78da0aa616483894422277f9"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -141,6 +165,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "alien_8_ed105c16",
@@ -153,7 +180,10 @@
       "enhanced": "35c186c445ac04955d4621a75edbc668"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "alien_8"
@@ -168,6 +198,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "alien_8_ed1668bd",
@@ -180,7 +213,10 @@
       "enhanced": "e543a06b5f6eb5a7fd71ba18b2bdcac2"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "alien_8"
@@ -195,6 +231,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "alien_8_ed2aae69",
@@ -207,7 +246,10 @@
       "enhanced": "b6bd6bbf8aa0d4cd8c32eba11fbe48f6"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "alien_8"
@@ -222,6 +264,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "alien_8_ed4c9ce4",
@@ -234,7 +279,10 @@
       "enhanced": "53a48fbb98f9490ded1759167bea3435"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "alien_8"
@@ -249,6 +297,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "alien_8_ed73048a",
@@ -261,7 +312,10 @@
       "enhanced": "b08f337df94df123d490b49f515ef9d2"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "alien_8"
@@ -276,6 +330,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "alien_8_edec9e75",
@@ -288,7 +345,10 @@
       "enhanced": "fa1d651e04193644e779225622421fe4"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "alien_8"
@@ -303,6 +363,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "alien_highway",
@@ -315,7 +378,10 @@
       "sprites": "4169efbd290b4c136b4023d46ffb68b4"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -329,6 +395,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "alter_ego",
@@ -341,7 +412,12 @@
       "sprites": "37649cedbd05268f8626873ac6b8d5a7"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -362,6 +438,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "altered_beast",
@@ -381,7 +460,10 @@
       "enhanced_smooth_loading": "77059c197f8882b8f40cec9933d3dd2b"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -390,11 +472,14 @@
    "doc": "antiquity_jones.md",
    "nex": {
     "plain": "13dd13a9d8ec98b991c9610158657107",
-    "sprites": "35c3d57d068a3b0bfe4bc0cf078dfd17"
+    "sprites": "30c303e58ffc1aa6308134fbdbb20824"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "antiquity_jones",
@@ -404,10 +489,13 @@
      "proof": "differential",
      "nex": {
       "plain": "13dd13a9d8ec98b991c9610158657107",
-      "sprites": "35c3d57d068a3b0bfe4bc0cf078dfd17"
+      "sprites": "30c303e58ffc1aa6308134fbdbb20824"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -424,6 +512,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "arc_of_yesod",
@@ -439,7 +530,10 @@
       "enhanced_loading": "bfa951c58d234fdc36335c9bb56523d8"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -453,6 +547,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "arkanoid",
@@ -465,7 +562,10 @@
       "sprites": "cf5589795b281d555be085094bd10f41"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -484,6 +584,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "arkanoid_ed093fe8",
@@ -496,7 +599,10 @@
       "sprites": "a8121b481d6ef1dc234d5a62e8d4bbcc"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "arkanoid"
@@ -511,6 +617,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "arkanoid_ed86f0e3",
@@ -523,7 +632,10 @@
       "sprites": "310b9c1593138efc78f01dd0e2617d6e"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "arkanoid"
@@ -538,6 +650,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "arkanoid_edc47b79",
@@ -550,7 +665,10 @@
       "sprites": "2a063b9cd061eb41ab05ad462f7c7747"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "arkanoid"
@@ -567,6 +685,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "army_moves",
@@ -581,7 +702,10 @@
       "painted_loading": "7344b10503d29f42fc116bbc5905296e"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     },
     {
      "record": "army_moves rework enhanced",
@@ -601,6 +725,9 @@
      },
      "rework": true,
      "grade": "machine-played",
+     "speed": {
+      "text": "speed not measured"
+     },
      "env": {
       "NEXCLASH_ARMY_MOVES_ENHANCED": "1"
      }
@@ -622,6 +749,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "army_moves_edcf1548",
@@ -636,7 +766,10 @@
       "painted_loading": "3c7c7262896ac3f3f8230e65f4e0ef3f"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "army_moves"
@@ -651,6 +784,9 @@
    "proof": "rebuild only (superseded by rework v14 (the published .nxc 1.7))",
    "grade": "none",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "atic_atac",
@@ -663,7 +799,10 @@
       "sprites": "5ec3d88fb2a28ab604aa9f0bdf42d667"
      },
      "grade": "none",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     },
     {
      "record": "atic_atac rework v13",
@@ -679,6 +818,9 @@
      },
      "rework": true,
      "grade": "none",
+     "speed": {
+      "text": "speed not measured"
+     },
      "env": {
       "NEXCLASH_REWORK": "atic_atac_v13"
      }
@@ -699,6 +841,9 @@
      },
      "rework": true,
      "grade": "human-played",
+     "speed": {
+      "text": "speed not measured"
+     },
      "env": {
       "NEXCLASH_REWORK": "atic_atac_v14"
      }
@@ -717,6 +862,9 @@
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "atom_ant",
@@ -731,7 +879,10 @@
       "enhanced_loading": "9add845f2ed6d7b2237d4f93b8db4646"
      },
      "grade": "player unconfirmed",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -745,6 +896,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "auf_wiedersehen_monty",
@@ -757,7 +911,10 @@
       "sprites": "ad20fe1d69ccc920798b6c1dc5ba89d9"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -774,6 +931,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "auf_wiedersehen_monty_edfe2564",
@@ -786,7 +946,10 @@
       "sprites": "aa49cd308865d3439cd19e497f4ee877"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "auf_wiedersehen_monty"
@@ -801,6 +964,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "automania",
@@ -813,7 +979,50 @@
       "sprites": "5e4b246c3ad0dc519c2c55de4b0f8886"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "f145436ad407285e41ee9708ef4ac510": {
+   "game": "Avenger (48K)",
+   "doc": "avenger.md",
+   "nex": {
+    "plain": "b49c6f39b4f7645382e238ae70f56905",
+    "sprites": "04666caa8f3e8aa0c7532725c5409625",
+    "nooutline": "b42b01c92bee0574433bd3cfaf77a676",
+    "red": "7b92b5b109e89ff4d21f27c869f79bd2"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9818 of the original's speed",
+    "pace": 0.9818,
+    "date": "2026-12-24"
+   },
+   "variants": [
+    {
+     "record": "avenger",
+     "game": "Avenger (48K)",
+     "doc": "avenger.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b49c6f39b4f7645382e238ae70f56905",
+      "sprites": "04666caa8f3e8aa0c7532725c5409625",
+      "nooutline": "b42b01c92bee0574433bd3cfaf77a676",
+      "red": "7b92b5b109e89ff4d21f27c869f79bd2"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9818 of the original's speed",
+      "pace": 0.9818,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -827,6 +1036,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "b_c_bill",
@@ -839,7 +1051,10 @@
       "sprites": "6f8f96282a6e9a566127f344ccc9e1e1"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -853,6 +1068,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "back_to_skool",
@@ -865,7 +1083,10 @@
       "sprites": "928ab6bbe93426cc8f39dab8c4c3ef38"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -879,6 +1100,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "barbarian_the_ultimate_warrior",
@@ -891,7 +1115,10 @@
       "sprites": "bec789df7542c322307f9f374da434d5"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -907,6 +1134,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "batman",
@@ -921,7 +1151,10 @@
       "enhanced_loading": "3382e888d7047f2d31927cdf80e69256"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -935,6 +1168,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "batman_the_caped_crusader",
@@ -947,7 +1185,12 @@
       "sprites": "ee4106a7bb194d9372526f2ee1a9cd2b"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -961,6 +1204,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "batman_the_movie",
@@ -973,7 +1221,12 @@
       "sprites": "00f5f9ddd222aa094d4e2409199ae04f"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -987,6 +1240,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "beyond_the_ice_palace",
@@ -999,7 +1255,10 @@
       "sprites_loading": "5b05d5236cac7e451d9a6f59bbc2f609"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -1013,6 +1272,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "bomb_jack",
@@ -1025,7 +1287,10 @@
       "sprites": "3494df60c092860d2c9ad18987d92920"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -1050,6 +1315,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "bomb_jack_ed02f8a6",
@@ -1062,7 +1330,10 @@
       "sprites": "2d73a7c46224ea1358e340b47070155c"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "bomb_jack"
@@ -1077,6 +1348,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "bomb_jack_ed16f1f5",
@@ -1089,7 +1363,10 @@
       "sprites": "cf06f1ad991ed8417a3799fc5e4c9334"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "bomb_jack"
@@ -1104,6 +1381,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "bomb_jack_ed237abc",
@@ -1116,7 +1396,10 @@
       "sprites": "a499833cdf6948090cc846d3d5f41fb5"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "bomb_jack"
@@ -1131,6 +1414,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "bomb_jack_ed2f4b35",
@@ -1143,7 +1429,10 @@
       "sprites": "2bc53dc9899e52d6fba65c0f5e98db66"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "bomb_jack"
@@ -1158,6 +1447,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "bomb_jack_ed85c3f2",
@@ -1170,7 +1462,10 @@
       "sprites": "4aa6ec59649c8941782bc742925cb288"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "bomb_jack"
@@ -1185,6 +1480,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "bomb_jack_eda65208",
@@ -1197,7 +1495,10 @@
       "sprites": "5748a04a5274164732e4687c0acf1c6e"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "bomb_jack"
@@ -1212,6 +1513,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "bomb_jack_edaefb79",
@@ -1224,7 +1528,10 @@
       "sprites": "71d845a355b542a7615c82464d6ef390"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "bomb_jack"
@@ -1239,6 +1546,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "bomb_jack_eddfeabe",
@@ -1251,7 +1561,10 @@
       "sprites": "9f6d893a8aa56008cf10ab06be8cd7a6"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "bomb_jack"
@@ -1266,6 +1579,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "bomb_jack_edf69499",
@@ -1278,7 +1594,10 @@
       "sprites": "b11f965fb95cf4c4d90a52034c513902"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "bomb_jack"
@@ -1295,6 +1614,9 @@
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "booty",
@@ -1309,7 +1631,10 @@
       "enhanced_loading": "2982ad3b1e4ba850fcb1eeb03975ca29"
      },
      "grade": "player unconfirmed",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -1332,6 +1657,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "booty_ed15bcfe",
@@ -1346,7 +1674,10 @@
       "enhanced_loading": "bdd9f8bf18277443b138e4a45f41fb67"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "booty"
@@ -1363,6 +1694,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "booty_ed4843c1",
@@ -1377,7 +1711,10 @@
       "enhanced_loading": "5184174c196cea936f9cc10eb9398092"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "booty"
@@ -1394,6 +1731,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "booty_ed5f2b22",
@@ -1408,7 +1748,10 @@
       "enhanced_loading": "328776bdec489e02103eee34277ccf36"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "booty"
@@ -1425,6 +1768,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "booty_ed7d3eba",
@@ -1439,7 +1785,10 @@
       "enhanced_loading": "8096ed845c59d5fa9e9f6e646ca69bff"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "booty"
@@ -1456,6 +1805,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "booty_ed89b5a7",
@@ -1470,7 +1822,10 @@
       "enhanced_loading": "01b7bcf1c9cde559b1dd9160bf8a5d39"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "booty"
@@ -1486,6 +1841,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "bounder",
@@ -1499,7 +1859,12 @@
       "nooutline": "527a027a882a7b194dcb1dc1c0f6d3e5"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -1513,6 +1878,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "bravestarr",
@@ -1525,7 +1893,10 @@
       "sprites": "be574f299977ab6a30192e916d35136b"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -1539,6 +1910,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0015,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "brian_bloodaxe",
@@ -1551,7 +1927,12 @@
       "sprites": "11332fcd0fe530de8357ff3fc7eb17e8"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0015,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -1568,6 +1949,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "bruce_lee",
@@ -1585,7 +1969,10 @@
       "enhanced_loading": "d3fcb6b84ac571b605e770a9a5418567"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -1602,6 +1989,12 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9867 of the original's speed",
+    "pace": 0.9867,
+    "worst": 0.9731,
+    "date": "2026-12-24"
+   },
    "variants": [
     {
      "record": "bubble_bobble",
@@ -1617,7 +2010,13 @@
       "enhanced_loading": "ce436856001851b94c63ae6505e850d9"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9867 of the original's speed",
+      "pace": 0.9867,
+      "worst": 0.9731,
+      "date": "2026-12-24"
+     }
     }
    ],
    "editions": [
@@ -1637,6 +2036,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "bubble_bobble_edf7fe67",
@@ -1652,7 +2054,10 @@
       "enhanced_loading": "fafdf0ab3353858bac03bbe5b9f801f5"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "bubble_bobble"
@@ -1668,6 +2073,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "bubbler",
@@ -1681,7 +2089,10 @@
       "enhanced": "31be2226ce2867037c792680dbe7a889"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -1698,6 +2109,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cabal",
@@ -1713,7 +2127,48 @@
       "enhanced_loading": "cce2a4cc0ce2e660d80a175ee7ea1ef1"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "2f4da0f8dc794e188a9e08352b263c73": {
+   "game": "Carlos Sainz: Campeonato del Mundo de Rallies (48K)",
+   "doc": "carlos_sainz.md",
+   "nex": {
+    "plain": "a20e88301e0339c1c9e1d349e77dc3e5",
+    "sprites": "a7eda7b26b036898a5dcf02c640d2def",
+    "original": "6ef8c045f4dcbd3977202c96a6fb0e01"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9944 of the original's speed",
+    "pace": 0.9944,
+    "date": "2026-12-24"
+   },
+   "variants": [
+    {
+     "record": "carlos_sainz",
+     "game": "Carlos Sainz: Campeonato del Mundo de Rallies (48K)",
+     "doc": "carlos_sainz.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a20e88301e0339c1c9e1d349e77dc3e5",
+      "sprites": "a7eda7b26b036898a5dcf02c640d2def",
+      "original": "6ef8c045f4dcbd3977202c96a6fb0e01"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9944 of the original's speed",
+      "pace": 0.9944,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -1727,6 +2182,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cauldron",
@@ -1739,7 +2197,10 @@
       "sprites": "5e9065eff473ed7c7868b9ce6d12c389"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -1753,6 +2214,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cauldron_2",
@@ -1765,7 +2229,10 @@
       "sprites": "7a506fdcc4c5de00f6523009fd58f313"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -1780,6 +2247,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "chase_hq",
@@ -1795,7 +2265,10 @@
       "orig_pace": "a6a78043039c4b98bebaaf13e2f1942f"
      },
      "grade": "none",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -1814,6 +2287,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "chase_hq_ed37e443",
@@ -1829,7 +2305,10 @@
       "orig_pace": "db05b9f9cf03c691603f2faa20dbe7e1"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "chase_hq"
@@ -1845,6 +2324,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "chase_hq_edf5e98b",
@@ -1860,7 +2342,10 @@
       "orig_pace": "90d97a0e6227c1b3e156d5ef2e715e1f"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "chase_hq"
@@ -1875,6 +2360,12 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "runs at 0.9842 of the original's speed",
+    "pace": 0.9842,
+    "worst": 0.971,
+    "date": "2026-12-24"
+   },
    "variants": [
     {
      "record": "chuckie_egg",
@@ -1887,7 +2378,13 @@
       "sprites": "dcd7f744a73eb59e7ce3236b57c8cef9"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "runs at 0.9842 of the original's speed",
+      "pace": 0.9842,
+      "worst": 0.971,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -1901,6 +2398,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cisco_heat",
@@ -1913,7 +2413,10 @@
       "orig_pace": "95421e2f3ce3534be441a24d07e1f2d5"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -1928,6 +2431,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9954 of the original's speed",
+    "pace": 0.9954,
+    "date": "2026-12-24"
+   },
    "variants": [
     {
      "record": "city_connection",
@@ -1941,7 +2449,12 @@
       "nooutline": "c4b56390e7cb5c5bf4dcc4a9d9d6e604"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9954 of the original's speed",
+      "pace": 0.9954,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -1958,6 +2471,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cobra",
@@ -1973,7 +2489,10 @@
       "both": "28a48ea18d404a49da117cafcf1843fd"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -1995,6 +2514,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cobra_ed35b0a0",
@@ -2010,7 +2532,10 @@
       "both": "65e24d367b136687d940b33ab500014a"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "cobra"
@@ -2028,6 +2553,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cobra_ed800e5a",
@@ -2043,7 +2571,10 @@
       "both": "ba2831805cc752be366802b66f2a6bc9"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "cobra"
@@ -2061,6 +2592,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cobra_edb02fd2",
@@ -2076,7 +2610,10 @@
       "both": "3d58ad9df6de7ebc173f56a2fb803a2b"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "cobra"
@@ -2091,6 +2628,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "comando_quatro",
@@ -2103,7 +2643,10 @@
       "loading": "4d5b233a4e42580fd2993ea5089ab1ca"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -2121,6 +2664,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "comando_quatro_ed5708b4",
@@ -2133,7 +2679,10 @@
       "loading": "312616de2cbc95d8d06f5b00b7e91658"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "comando_quatro"
@@ -2148,6 +2697,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "comando_quatro_ed92a8f7",
@@ -2160,7 +2712,10 @@
       "loading": "1ce01da722d0757594bac649661ca242"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "comando_quatro"
@@ -2176,6 +2731,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "comando_tracer",
@@ -2189,7 +2747,10 @@
       "loading": "6b8d30a7c56e602c18098876e97b9a6a"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -2203,6 +2764,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "commando",
@@ -2215,7 +2779,48 @@
       "sprites": "e51bc661ce0576082c038cfd159d34c8"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "1acff194a20e83c8fae4432dacf57743": {
+   "game": "Contact Sam Cruise (48K)",
+   "doc": "contact_sam_cruise.md",
+   "nex": {
+    "plain": "1a4ef64156c50fd4ac18691f8884288f",
+    "sprites": "519b076b3a55c30aaaa2c94ced15edc6",
+    "nooutline": "25a65cdb427901622e663e8ae94bf937"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-24"
+   },
+   "variants": [
+    {
+     "record": "contact_sam_cruise",
+     "game": "Contact Sam Cruise (48K)",
+     "doc": "contact_sam_cruise.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1a4ef64156c50fd4ac18691f8884288f",
+      "sprites": "519b076b3a55c30aaaa2c94ced15edc6",
+      "nooutline": "25a65cdb427901622e663e8ae94bf937"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -2230,6 +2835,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cookie",
@@ -2243,7 +2851,10 @@
       "enhanced": "cd1ec11109c2fd8833178d33527310a7"
      },
      "grade": "machine-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -2264,6 +2875,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cookie_ed427bc0",
@@ -2277,7 +2891,10 @@
       "enhanced": "5f54b84ab114d19a2cffe56abc95e0a4"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "cookie"
@@ -2293,6 +2910,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cookie_ed5cb948",
@@ -2306,7 +2926,10 @@
       "enhanced": "6e9fe4570dea7b075f792e67022930bd"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "cookie"
@@ -2322,6 +2945,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cookie_edaacb4d",
@@ -2335,7 +2961,10 @@
       "enhanced": "1b0d7709e196cd237a262b1120e365d9"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "cookie"
@@ -2351,6 +2980,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cookie_ede08b3d",
@@ -2364,7 +2996,10 @@
       "enhanced": "b1ed5ed8dfdf0ac1a26a29d8e817b7e1"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "cookie"
@@ -2379,6 +3014,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cybernoid",
@@ -2391,7 +3029,10 @@
       "sprites": "c08867f3174b9b8c73cbad5af84d25c7"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -2409,6 +3050,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cybernoid_ed816369",
@@ -2421,7 +3065,10 @@
       "sprites": "42e8f515fa04fb84eb49b341ae2b24d2"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "cybernoid"
@@ -2436,6 +3083,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cybernoid_edb19e9f",
@@ -2448,7 +3098,10 @@
       "sprites": "f11a50aa3e5fc3061acd5e1d2862975a"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "cybernoid"
@@ -2463,6 +3116,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cybernoid_ii_the_revenge",
@@ -2475,7 +3131,10 @@
       "sprites": "e65b634a945ea1abb71defc7175dca99"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -2489,6 +3148,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "cyclone",
@@ -2501,7 +3163,10 @@
       "sprites": "3df74d9cf0af961091deac17c7cb2594"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -2516,6 +3181,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "dan_dare",
@@ -2529,7 +3197,10 @@
       "sprites_loading": "16bb82fb8d095e9006323b63f6fabfce"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -2543,6 +3214,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "deathchase_1983_micromega_16k",
@@ -2555,7 +3229,10 @@
       "sprites": "8a8d25d8a3d40fca196a7e58b55d13d8"
      },
      "grade": "machine-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -2566,6 +3243,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "dingo",
@@ -2575,7 +3255,10 @@
      "proof": "differential",
      "nex": {},
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -2589,6 +3272,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "dizzy1",
@@ -2604,7 +3290,10 @@
       "sprites": "90e4ce0e37bdd1f9f542dd4066450172"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     },
     {
      "record": "dizzy1 rework enhanced",
@@ -2624,6 +3313,9 @@
      },
      "rework": true,
      "grade": "none",
+     "speed": {
+      "text": "speed not measured"
+     },
      "env": {
       "NEXCLASH_DIZZY_ENHANCED": "dizzy1-enhanced-art.json"
      }
@@ -2646,6 +3338,9 @@
      },
      "rework": true,
      "grade": "human-played",
+     "speed": {
+      "text": "speed not measured"
+     },
      "env": {
       "NEXCLASH_DIZZY_ENHANCED": "dizzy1-enhanced-art.json",
       "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
@@ -2664,6 +3359,9 @@
    "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.1 default))",
    "grade": "none",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "dizzy5",
@@ -2676,7 +3374,10 @@
       "sprites": "3c676bbdae0b762d244240c14da11110"
      },
      "grade": "none",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     },
     {
      "record": "dizzy5 rework v11",
@@ -2690,6 +3391,9 @@
      },
      "rework": true,
      "grade": "machine-played",
+     "speed": {
+      "text": "speed not measured"
+     },
      "env": {
       "NEXCLASH_DIZZY_WHITE": "1"
      }
@@ -2706,6 +3410,9 @@
      },
      "rework": true,
      "grade": "machine-played",
+     "speed": {
+      "text": "speed not measured"
+     },
      "env": {
       "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
       "NEXCLASH_DIZZY_PALETTE": "source-palette.pal"
@@ -2723,6 +3430,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "dizzy6",
@@ -2735,7 +3445,10 @@
       "sprites": "6f22200d2cbd27d07ae0273f34dba6fc"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -2749,6 +3462,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "double_dragon",
@@ -2761,7 +3477,10 @@
       "sprites": "db4bc831a4bf171efbf59ba1801775f7"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -2775,6 +3494,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "dragontorc",
@@ -2787,7 +3509,10 @@
       "sprites": "cd6df4b07d20003a1325a6983ab7a71d"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -2801,6 +3526,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "druid",
@@ -2813,7 +3541,10 @@
       "sprites": "c30dbe391fad5f3e0372738839a9f0ba"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -2827,6 +3558,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "dun_darach",
@@ -2839,7 +3573,10 @@
       "sprites": "d4a5917b599dee26ae5d9115a4ca1c48"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -2854,6 +3591,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9852 of the original's speed",
+    "pace": 0.9852,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "dustin",
@@ -2867,7 +3609,12 @@
       "nooutline": "a352ae2c0016b821c0ac24eccccd7f7e"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9852 of the original's speed",
+      "pace": 0.9852,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -2881,6 +3628,9 @@
    "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.2 default))",
    "grade": "none",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "dynamite_dan",
@@ -2893,7 +3643,10 @@
       "sprites": "8125daa979a8cfd4cd32f0796a7e2afb"
      },
      "grade": "none",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     },
     {
      "record": "dynamite_dan rework v11",
@@ -2907,6 +3660,9 @@
      },
      "rework": true,
      "grade": "machine-played",
+     "speed": {
+      "text": "speed not measured"
+     },
      "env": {
       "NEXCLASH_REWORK": "dynamite_dan_v11"
      }
@@ -2923,6 +3679,9 @@
      },
      "rework": true,
      "grade": "machine-played",
+     "speed": {
+      "text": "speed not measured"
+     },
      "env": {
       "NEXCLASH_REWORK": "dynamite_dan_v14"
      }
@@ -2940,6 +3699,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "dynamite_dan_2",
@@ -2953,7 +3715,10 @@
       "enhanced": "84bdbe4da4da49da248aa76cd670a1eb"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -2973,6 +3738,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "dynamite_dan_2_ed015197",
@@ -2986,7 +3754,10 @@
       "enhanced": "f08b789f31273e9ea3267e7b2c8c0c92"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "dynamite_dan_2"
@@ -3002,6 +3773,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "dynamite_dan_2_edd61800",
@@ -3015,7 +3789,10 @@
       "enhanced": "6288605819c2a22e1793c1e4f48ac747"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "dynamite_dan_2"
@@ -3031,6 +3808,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "dynamite_dan_2_edecfbbe",
@@ -3044,7 +3824,10 @@
       "enhanced": "811c46b4765b47da50a0e91a431d1ab5"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "dynamite_dan_2"
@@ -3059,6 +3842,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "el_misterio_del_nilo",
@@ -3071,7 +3857,52 @@
       "sprites": "07363a9d4bed18372b8cf23becc84f5a"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "25429f2ac0271853a6d2407439c5b7c2": {
+   "game": "Elevator Action (48K-128K)",
+   "doc": "elevator_action.md",
+   "nex": {
+    "plain": "340701b7ad9514417fb05b8ebf106e84",
+    "sprites": "b661fa0f1508cd9e7bc757c20a64a059",
+    "sprites_nooutline": "738454be025bf134213d2237f2e17828",
+    "sprites_white": "4d323e368e1dceab6a6542262a9de51f",
+    "sprites_yellow": "6c00135fa70e982b7a6f9a8ebcc0dffb"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0014,
+    "date": "2026-12-24"
+   },
+   "variants": [
+    {
+     "record": "elevator_action",
+     "game": "Elevator Action (48K-128K)",
+     "doc": "elevator_action.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "340701b7ad9514417fb05b8ebf106e84",
+      "sprites": "b661fa0f1508cd9e7bc757c20a64a059",
+      "sprites_nooutline": "738454be025bf134213d2237f2e17828",
+      "sprites_white": "4d323e368e1dceab6a6542262a9de51f",
+      "sprites_yellow": "6c00135fa70e982b7a6f9a8ebcc0dffb"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0014,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -3085,6 +3916,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "elite",
@@ -3097,7 +3931,10 @@
       "sprites": "93c35409631f7682e8e505dcd0284139"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -3110,6 +3947,9 @@
    "proof": "differential",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "elite_std",
@@ -3121,7 +3961,10 @@
       "plain": "4b3cbe16f9839c4746e04f92f1ecbf7e"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -3135,6 +3978,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "eugene_lord_of_the_bathroom",
@@ -3147,7 +3993,10 @@
       "sprites": "41d9cef25d5ee150d0fee2957fdb488a"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -3161,6 +4010,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "everyones_a_wally_updated",
@@ -3173,7 +4025,10 @@
       "sprites": "2ea43029d47a2c502c7bc2004182a9e8"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     },
     {
      "record": "wally",
@@ -3189,7 +4044,10 @@
       "sprites": "dac2ee8116d5e7fbcfa29dcd0853b2ba"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -3206,6 +4064,9 @@
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "exolon",
@@ -3223,7 +4084,10 @@
       "enhanced_loading": "3be807c38bcda43b69c8cd80eb012a39"
      },
      "grade": "player unconfirmed",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -3237,6 +4101,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "fairlight",
@@ -3249,7 +4116,10 @@
       "colour": "07b0a4ad792807e4cbec606e7de2d41b"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -3265,6 +4135,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0063,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "fantastic_voyage",
@@ -3279,7 +4154,12 @@
       "sprites_player": "7719a819ecefc7c4ed853e6c9b0a4f85"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0063,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -3293,6 +4173,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "fantasy_world_dizzy",
@@ -3305,7 +4188,10 @@
       "sprites": "7e972f511ceb19c707b1e0358b7d4231"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -3318,6 +4204,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "father_christmas",
@@ -3329,7 +4218,10 @@
       "sprites": "0a9357198747b9db78648c36b8bb25a4"
      },
      "grade": "machine-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -3343,6 +4235,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "finders_keepers",
@@ -3355,7 +4250,10 @@
       "sprites": "ba99b0cb1058987d0ab4549eac9ce46e"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -3373,6 +4271,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "finders_keepers_ed312117",
@@ -3385,7 +4286,10 @@
       "sprites": "6eca7769a61e5807df5dd998d280d8f8"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "finders_keepers"
@@ -3400,6 +4304,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "finders_keepers_ed461b09",
@@ -3412,7 +4319,10 @@
       "sprites": "8bfd2466ee13eb55c8623f1f570d2c63"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "finders_keepers"
@@ -3429,7 +4339,12 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0359,
+    "date": "2026-12-24"
+   },
    "variants": [
     {
      "record": "fist_ii_the_legend_continues",
@@ -3445,7 +4360,12 @@
       "sprites_clean_nooutline": "0459ad2b8ccdd797e5975ac2c8c3a7c7"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "bronze",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0359,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -3458,6 +4378,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "flying_shark",
@@ -3469,7 +4392,10 @@
       "sprites": "62def398462731ce0e858bb73ab909b5"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -3483,6 +4409,9 @@
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "fred",
@@ -3495,7 +4424,10 @@
       "sprites": "3c811c56039ee09fefe74d10fa4d9f04"
      },
      "grade": "player unconfirmed",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -3509,6 +4441,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "freddy_hardest",
@@ -3521,7 +4456,10 @@
       "sprites": "10f3cabe1600abbfa75ea5bec4fcd99a"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -3535,6 +4473,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "galaxians",
@@ -3547,7 +4488,10 @@
       "sprites": "9e3f2383f62a2d3e29df4417f38c3d47"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -3563,6 +4507,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "game_over",
@@ -3577,7 +4524,10 @@
       "painted_loading": "57dac832a7834f87c4303eefa779e7e7"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     },
     {
      "record": "game_over rework enhanced",
@@ -3597,6 +4547,9 @@
      },
      "rework": true,
      "grade": "machine-played",
+     "speed": {
+      "text": "speed not measured"
+     },
      "env": {
       "NEXCLASH_GAME_OVER_ENHANCED": "1"
      }
@@ -3618,6 +4571,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "game_over_ed0b9f53",
@@ -3632,7 +4588,10 @@
       "painted_loading": "294a9747b1df65dfc7c2d13a27c2a791"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "game_over"
@@ -3648,6 +4607,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "gauntlet",
@@ -3661,7 +4623,10 @@
       "steady": "c435d2d12f7b3a3ca1e3fa8d6fcff4ff"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -3677,6 +4642,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "gauntlet_tape",
@@ -3691,7 +4659,10 @@
       "steady_painted": "5cfb1eb624f35ef6c591b45a16da02dc"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -3708,6 +4679,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "ghosts_n_goblins",
@@ -3725,7 +4699,10 @@
       "enhanced_loading": "d1627c16e3edf7f691f24d73614bf64f"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -3750,6 +4727,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "great_escape",
@@ -3773,7 +4753,10 @@
       "mcqueen_loading": "72dd767a771dcd33690555b63f7f3fe2"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -3792,6 +4775,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "green_beret",
@@ -3809,7 +4795,10 @@
       "enhanced_painted_loading": "2142aa2e1697d5abce36c527d8e17e6b"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -3831,6 +4820,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "green_beret_ed131169",
@@ -3848,7 +4840,10 @@
       "enhanced_painted_loading": "6a210fc1e3e8e4f7fe5bcbf426bfab22"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "green_beret"
@@ -3865,6 +4860,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "gryzor",
@@ -3879,7 +4877,10 @@
       "loading": "cfb3414faf1c998fbe4727dda1b177b7"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     },
     {
      "record": "gryzor rework cpc",
@@ -3893,6 +4894,9 @@
      },
      "rework": true,
      "grade": "machine-played",
+     "speed": {
+      "text": "speed not measured"
+     },
      "env": {
       "NEXCLASH_REWORK": "gryzor_cpc"
      }
@@ -3909,6 +4913,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "gunfright",
@@ -3923,7 +4930,10 @@
       "enhanced": "90a75069a4dbec52349c574f101300f6"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -3939,6 +4949,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "gunrunner",
@@ -3953,7 +4966,10 @@
       "enhanced_loading": "f509de2eb7fff67cbd12d1afb91ec3fe"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -3973,6 +4989,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "gunrunner_edd47a6a",
@@ -3987,7 +5006,10 @@
       "enhanced_loading": "fddfe460db266fd10a935e015e75531a"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "gunrunner"
@@ -4004,6 +5026,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "gunrunner_edfce9a8",
@@ -4018,7 +5043,10 @@
       "enhanced_loading": "dbaccca1cd849ec0ed200e6ac1a351ea"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "gunrunner"
@@ -4033,6 +5061,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-24"
+   },
    "variants": [
     {
      "record": "gyroscope",
@@ -4045,7 +5078,12 @@
       "sprites": "b39b6a6ae55233e1437a0c3728fef934"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -4059,6 +5097,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "h_e_r_o",
@@ -4071,7 +5112,10 @@
       "sprites": "cc220287f475ee911ca9506f6eaf1851"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -4088,6 +5132,9 @@
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "hard_drivin",
@@ -4103,7 +5150,10 @@
       "smooth_loading": "f1e39222cf7c0ed3921f2e5c813d8f62"
      },
      "grade": "player unconfirmed",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -4124,6 +5174,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "hard_drivin_ed7e98f7",
@@ -4139,7 +5192,10 @@
       "smooth_loading": "9e87cc4baff57e5f24be87d11611f3b3"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "hard_drivin"
@@ -4157,6 +5213,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "hard_drivin_edb67660",
@@ -4172,7 +5231,10 @@
       "smooth_loading": "d17399f54f547e4732e52023c1500b8b"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "hard_drivin"
@@ -4187,6 +5249,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "heartbroken",
@@ -4199,7 +5264,10 @@
       "sprites": "f205cc013390f38571ab188dcef8a70e"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -4219,6 +5287,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "heartbroken_ed4e9c61",
@@ -4231,7 +5302,10 @@
       "sprites": "245d02e5f7be4247daf9a6ef6c9eeaf6"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "heartbroken"
@@ -4246,6 +5320,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "heartbroken_eddffdc9",
@@ -4258,7 +5335,10 @@
       "sprites": "ff14ed6d21ce677a383f014e0b7bf3c0"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "heartbroken"
@@ -4273,6 +5353,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "heartbroken_edf343f7",
@@ -4285,7 +5368,10 @@
       "sprites": "e3a188c3ee8af3fc4460c5e9c6862b8c"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "heartbroken"
@@ -4300,6 +5386,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "heartbroken_edf40c53",
@@ -4312,7 +5401,10 @@
       "sprites": "0b5a888b99ecc8ef22cc2ecccf7cd6ae"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "heartbroken"
@@ -4328,6 +5420,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "heartland",
@@ -4341,7 +5436,10 @@
       "enhanced": "7cd85c634b19d1ec0f713e2d55081e4d"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -4359,6 +5457,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "heartland_ed7758a2",
@@ -4372,7 +5473,10 @@
       "enhanced": "d7ebdf20843026b735a08fe14838531c"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "heartland"
@@ -4389,6 +5493,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "herberts_dummy_run",
@@ -4403,7 +5510,10 @@
       "enhanced_loading": "f568c81d95d812fc52eaf5fd8c53f831"
      },
      "grade": "none",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -4420,6 +5530,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "highway_encounter",
@@ -4437,7 +5550,88 @@
       "enhanced_loading": "fccadbf8626aed9c9c92778f84a3a2ec"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "6c25ff513c42049e9c492131562d6a3e": {
+   "game": "Hobgoblin (128K)",
+   "doc": "hobgoblin.md",
+   "nex": {
+    "plain": "ae843df8d1be41afca60d57bd0f8a313",
+    "sprites": "cfe1a6306acf8df225c0a41edd64536a",
+    "nooutline": "f2d53ac8db8dcde6f0e9870cd909d193"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-24"
+   },
+   "variants": [
+    {
+     "record": "hobgoblin",
+     "game": "Hobgoblin (128K)",
+     "doc": "hobgoblin.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ae843df8d1be41afca60d57bd0f8a313",
+      "sprites": "cfe1a6306acf8df225c0a41edd64536a",
+      "nooutline": "f2d53ac8db8dcde6f0e9870cd909d193"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-24"
+     }
+    }
+   ]
+  },
+  "fadf1b11d2d042cef3e6516db0311efa": {
+   "game": "Hop 'n' Chop (48K)",
+   "doc": "hop_n_chop.md",
+   "nex": {
+    "plain": "fbae50b6b550af2d46828d16ea9ac2f1",
+    "sprites": "f7a8c90b909717d1af2e60d0ffd0eeaf",
+    "sprites_nooutline": "6bf490d0dd1e0cd1c699264b5fa166b8",
+    "sprites_joystick": "959b20d27bd8ea0695d8541db205a442"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0009,
+    "date": "2026-12-24"
+   },
+   "variants": [
+    {
+     "record": "hop_n_chop",
+     "game": "Hop 'n' Chop (48K)",
+     "doc": "hop_n_chop.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "fbae50b6b550af2d46828d16ea9ac2f1",
+      "sprites": "f7a8c90b909717d1af2e60d0ffd0eeaf",
+      "sprites_nooutline": "6bf490d0dd1e0cd1c699264b5fa166b8",
+      "sprites_joystick": "959b20d27bd8ea0695d8541db205a442"
+     },
+     "grade": "machine-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0009,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -4452,7 +5646,12 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0022,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "hudson_hawk",
@@ -4467,7 +5666,12 @@
       "sprites_joystick": "b1093d448d3875ec70e1f83776144913"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "bronze",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0022,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -4484,6 +5688,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "hysteria",
@@ -4499,7 +5706,10 @@
       "enhanced_loading": "d0adb0b5d3cd2505f70d40ef4e4e82ff"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -4514,6 +5724,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "ikari_warriors",
@@ -4527,7 +5740,46 @@
       "enhanced": "def27c350118aaee48b4216a3418d6da"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "c4136ea5e3a5c49f2854469fed6eec9d": {
+   "game": "Impossaball (Hewson Consultants, 1987, 48K)",
+   "doc": "impossaball.md",
+   "nex": {
+    "plain": "dde8176295d1e7b48f084b90d6959cff",
+    "sprites": "d36a612946d9837624baba2802527a0d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-24"
+   },
+   "variants": [
+    {
+     "record": "impossaball",
+     "game": "Impossaball (Hewson Consultants, 1987, 48K)",
+     "doc": "impossaball.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "dde8176295d1e7b48f084b90d6959cff",
+      "sprites": "d36a612946d9837624baba2802527a0d"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -4541,6 +5793,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "impossamole",
@@ -4553,7 +5808,10 @@
       "sprites": "5f705c8398ed2c168792661d1b4edf21"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -4567,6 +5825,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "incredible_shrinking_fireman-add-GPT6_ASTRA",
@@ -4579,7 +5840,10 @@
       "sprites": "a96d5d9b45de8e28eb59ac81d89fc4f2"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     },
     {
      "record": "incredible_shrinking_fireman-add-OPUS",
@@ -4592,7 +5856,10 @@
       "sprites": "f0d136e446f1091be16b51b5de1a9cf9"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -4606,6 +5873,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "international_karate",
@@ -4618,7 +5888,10 @@
       "sprites": "fd3ae4b119434556bddee9489fe75745"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -4634,6 +5907,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "into_the_eagles_nest",
@@ -4648,7 +5924,10 @@
       "enhanced_loading": "0f84e47244f250c84cfe4efb202e72f3"
      },
      "grade": "machine-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -4667,6 +5946,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "into_the_eagles_nest_ed4e98fb",
@@ -4681,7 +5963,10 @@
       "enhanced_loading": "7a1925403630cf6f1e9e980f39d29d79"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "into_the_eagles_nest"
@@ -4697,6 +5982,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "jack_the_nipper",
@@ -4710,7 +5998,10 @@
       "enhanced": "645fdaf327d95fc2b7591ef99af5d423"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -4725,6 +6016,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "jack_the_nipper_2",
@@ -4738,7 +6032,10 @@
       "enhanced": "bc99c10512829195519e0179f19847bb"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -4752,6 +6049,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "jet_set_willy",
@@ -4764,7 +6064,10 @@
       "sprites": "e7e16baae5df2b97ec66d615a0579f78"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -4778,6 +6081,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "jet_set_willy_2",
@@ -4790,7 +6096,10 @@
       "sprites": "edfacc7f51b8e0a721146e2067e9b941"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -4804,6 +6113,9 @@
    "proof": "rebuild only (superseded by rework v11 (the published .nxc 1.4))",
    "grade": "none",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "jetpac",
@@ -4816,7 +6128,10 @@
       "sprites": "cd416e6392e44423646e2f78ce849269"
      },
      "grade": "none",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     },
     {
      "record": "jetpac rework v11",
@@ -4833,7 +6148,10 @@
       "enhanced": "7087a09f94e0ca5175f2d5bf75b9a7a0"
      },
      "rework": true,
-     "grade": "machine-played"
+     "grade": "machine-played",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -4849,6 +6167,9 @@
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "jillys_farm",
@@ -4863,7 +6184,10 @@
       "enhanced_loading": "04450eafe454c5fb60cf5621c8993355"
      },
      "grade": "player unconfirmed",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -4876,6 +6200,9 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "karnov",
@@ -4887,7 +6214,10 @@
       "plain": "179986522d1dad0fec84155fcbf84c71",
       "sprites": "925333b45cb8210eeedf50becb411334"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -4901,6 +6231,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "kinetik",
@@ -4913,7 +6246,10 @@
       "sprites": "34036e6a87d00d24a2bd34374d7c57eb"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -4927,6 +6263,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "knight_tyme",
@@ -4939,7 +6278,10 @@
       "sprites": "5c8c9d657225adab30cea7a16eea16f6"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -4953,6 +6295,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "kokotoni_wilf_1984_elite_systems",
@@ -4965,7 +6310,10 @@
       "sprites": "2936cabc1f9a4a9e652dd45ab8a83553"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -4978,6 +6326,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "kosmos",
@@ -4989,7 +6340,10 @@
       "sprites": "7542545a4ea6bfe4c9b0ca9ea9bd0cfc"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -5003,6 +6357,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "krakout",
@@ -5015,7 +6372,10 @@
       "sprites": "81e70438353d96fb6b3ab34ad9de6096"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -5029,6 +6389,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "la_corona_encantada",
@@ -5041,7 +6406,12 @@
       "sprites": "d2d80102fe5fb8bee8742a48c911fc0c"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -5055,6 +6425,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "la_espada_sagrada",
@@ -5067,7 +6440,10 @@
       "sprites": "dd52fbef535cae2a15158132ddda2cc3"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -5081,6 +6457,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "runs at 0.981 of the original's speed",
+    "pace": 0.981,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "laser_squad",
@@ -5093,7 +6474,12 @@
       "sprites": "6a2b5231dbd7dff73184569e698c65d9"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.981 of the original's speed",
+      "pace": 0.981,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -5110,6 +6496,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "lightforce",
@@ -5125,7 +6514,10 @@
       "stock_es": "a86d5c555fc2b8e010344dd73db34539"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -5139,6 +6531,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "lode_runner",
@@ -5151,7 +6546,10 @@
       "sprites": "49a1719bdf70d5db3da4eaf4c0d66b34"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -5168,6 +6566,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "lunar_jetman",
@@ -5183,7 +6584,10 @@
       "enhanced_loading": "cc93802ae980417da3c4c9dae1af7aa3"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -5199,6 +6603,9 @@
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "mad_mix_2",
@@ -5215,7 +6622,10 @@
       "enhanced_loading": "edc192338a25df497455260c684ac46e"
      },
      "grade": "player unconfirmed",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -5230,6 +6640,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9858 of the original's speed",
+    "pace": 0.9858,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "mad_mix_game",
@@ -5243,7 +6658,12 @@
       "sprites_nooutline": "67a8f4d79a3bfd32c40677a290d4bb8d"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9858 of the original's speed",
+      "pace": 0.9858,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -5257,6 +6677,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "magicland_dizzy",
@@ -5269,7 +6692,10 @@
       "sprites": "f0e32785990472fb01a8370e3a187e78"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -5283,6 +6709,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "majikazo",
@@ -5295,7 +6724,10 @@
       "sprites": "6ed402a2c3ec76a024a89938ab03c7e8"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -5309,6 +6741,12 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "runs at 0.9924 of the original's speed",
+    "pace": 0.9924,
+    "worst": 0.9873,
+    "date": "2026-12-24"
+   },
    "variants": [
     {
      "record": "manic_miner",
@@ -5321,7 +6759,13 @@
       "sprites": "57e9b6df0fc78205566d09648a9553a5"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "runs at 0.9924 of the original's speed",
+      "pace": 0.9924,
+      "worst": 0.9873,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -5335,6 +6779,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "marauder",
@@ -5347,7 +6796,12 @@
       "sprites": "500db8c7461a33aeafa184af0cf7e686"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -5360,6 +6814,9 @@
    },
    "proof": "differential",
    "grade": "human-played",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "marsport",
@@ -5371,7 +6828,10 @@
       "plain": "600b9062f210262b5570c3902fb6d9ff",
       "sprites": "a4a0bca07281dbb194a950ff6e40ac49"
      },
-     "grade": "human-played"
+     "grade": "human-played",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -5386,6 +6846,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "martianoids",
@@ -5399,7 +6862,10 @@
       "enhanced": "73e08730f0216e0a43133157c77abf57"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -5418,6 +6884,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "martianoids_ed670bd0",
@@ -5431,7 +6900,10 @@
       "enhanced": "36d9f3468059afbae9f9c4b9250bc49a"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "martianoids"
@@ -5447,6 +6919,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "martianoids_ed77c816",
@@ -5460,7 +6935,10 @@
       "enhanced": "36f45131105be286334bdc49d569edba"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "martianoids"
@@ -5475,6 +6953,9 @@
    "proof": "rebuild only (superseded by rework v21 (the published .nxc 2.2))",
    "grade": "none",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "match_day",
@@ -5487,7 +6968,10 @@
       "sprites": "f7a8e6ad4f2e8c7ff7c9f3e37c955cfc"
      },
      "grade": "none",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     },
     {
      "record": "match_day rework v2",
@@ -5503,7 +6987,10 @@
       "sprites": "fc855f723d7106527481698c762fbf6c"
      },
      "rework": true,
-     "grade": "none"
+     "grade": "none",
+     "speed": {
+      "text": "speed not measured"
+     }
     },
     {
      "record": "match_day rework v21",
@@ -5520,6 +7007,9 @@
      },
      "rework": true,
      "grade": "human-played",
+     "speed": {
+      "text": "speed not measured"
+     },
      "env": {
       "NEXCLASH_REWORK": "matchday_v21"
      }
@@ -5551,6 +7041,9 @@
      },
      "rework": true,
      "grade": "human-played",
+     "speed": {
+      "text": "speed not measured"
+     },
      "env": {
       "NEXCLASH_REWORK": "matchday_v23"
      }
@@ -5567,6 +7060,9 @@
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "match_day_2",
@@ -5579,7 +7075,10 @@
       "sprites": "2feebffefc0f0b298d4055471a910806"
      },
      "grade": "player unconfirmed",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -5596,6 +7095,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "match_day_2_ed5d92f9",
@@ -5608,7 +7110,10 @@
       "sprites": "d69085db78392e7a74a03dd7072ed27e"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "match_day_2"
@@ -5623,6 +7128,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "match_point",
@@ -5635,7 +7143,10 @@
       "sprites": "0c3209d80bf309ff264a535629c4fdc5"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -5650,6 +7161,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9875 of the original's speed",
+    "pace": 0.9875,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "mercenary",
@@ -5663,7 +7179,12 @@
       "speed": "197c90a5deffc6315fec1d42e739ffa0"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9875 of the original's speed",
+      "pace": 0.9875,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -5677,6 +7198,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "metabolis",
@@ -5689,7 +7213,10 @@
       "sprites_loading": "276d0146b6bdf48f1e581b20336392e1"
      },
      "grade": "none",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -5703,6 +7230,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "midnight_resistance",
@@ -5715,7 +7245,10 @@
       "sprites": "f28fbbc0e861c5aebcfd47b9de583837"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -5729,6 +7262,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "mikie",
@@ -5741,7 +7277,10 @@
       "sprites": "77b677a53dec4d8eaf7ba652ba1b5140"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -5756,6 +7295,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "moley_christmas",
@@ -5769,7 +7311,10 @@
       "loading": "b58e8005fbfd2ea5ce4af169cf90e32e"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -5783,6 +7328,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "monty_is_innocent",
@@ -5795,7 +7343,10 @@
       "sprites": "a776f3429f34364eb7263a1cde03b1c8"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -5812,6 +7363,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "monty_is_innocent_edadfc6e",
@@ -5824,7 +7378,10 @@
       "sprites": "c5282d423b8116772b2687f7338d97a7"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "monty_is_innocent"
@@ -5839,6 +7396,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "monty_on_the_run",
@@ -5851,7 +7411,10 @@
       "sprites": "bce409a337fd87c156ea6be355f97e0f"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -5869,6 +7432,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "monty_on_the_run_ed4261a8",
@@ -5881,7 +7447,10 @@
       "sprites": "bd5f3c6492c9d275d9fcc9b5e1a818bd"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "monty_on_the_run"
@@ -5896,6 +7465,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "monty_on_the_run_eddd8b01",
@@ -5908,7 +7480,10 @@
       "sprites": "0a504f5a2b8065fff513ea1f609338b6"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "monty_on_the_run"
@@ -5926,6 +7501,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "movie",
@@ -5941,7 +7519,10 @@
       "enhanced_loading": "58ba78940b60c9e23cda63dbbda136fb"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -5955,6 +7536,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-22"
+   },
    "variants": [
     {
      "record": "ms_pac_man",
@@ -5967,7 +7553,52 @@
       "sprites": "4f4abe8269f1d2cc36f57cbc801e4afb"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-22"
+     }
+    }
+   ]
+  },
+  "d41ea35f410b311e941c02f45739a440": {
+   "game": "Navy Moves, part 1 (48K)",
+   "doc": "navy_moves.md",
+   "nex": {
+    "plain": "007f1e9e011324a714297160fab2c914",
+    "sprites": "66dd8e8a03b51785670a94d4fe6cb7ce",
+    "nooutline": "de12857bc0f08c6b3aae9f64bf6d2f55",
+    "seethrough": "ed808b1fdc2015f3b8c2d9cf1cd5dd08"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9804 of the original's speed",
+    "pace": 0.9804,
+    "date": "2026-12-24"
+   },
+   "variants": [
+    {
+     "record": "navy_moves",
+     "game": "Navy Moves, part 1 (48K)",
+     "doc": "navy_moves.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "007f1e9e011324a714297160fab2c914",
+      "sprites": "66dd8e8a03b51785670a94d4fe6cb7ce",
+      "nooutline": "de12857bc0f08c6b3aae9f64bf6d2f55",
+      "seethrough": "ed808b1fdc2015f3b8c2d9cf1cd5dd08"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9804 of the original's speed",
+      "pace": 0.9804,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -5981,6 +7612,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "navy_seals",
@@ -5993,7 +7627,10 @@
       "sprites": "e487fe9e7aa21a67cd78d25155141573"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -6007,6 +7644,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "nebulus",
@@ -6019,7 +7659,10 @@
       "sprites": "39cd9d980d7e1542e790f38b4753a2f3"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -6033,6 +7676,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "nemesis_the_warlock",
@@ -6045,7 +7691,10 @@
       "sprites": "9e20d8e7cf40ae4d654bdc59ba7111dd"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -6059,6 +7708,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "nether_earth",
@@ -6071,7 +7723,10 @@
       "sprites": "61a2425aacff5ea8f4cbe2511ad011f3"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -6086,6 +7741,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "nightshade",
@@ -6099,7 +7757,10 @@
       "enhanced": "a09286f6c193f4f911a87a2a2317ebb8"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -6117,6 +7778,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "nightshade_edb5a94b",
@@ -6130,7 +7794,10 @@
       "enhanced": "4401c28626da7aed4f93aaf881cc26dd"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "nightshade"
@@ -6153,6 +7820,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "nodes_of_yesod",
@@ -6173,7 +7843,10 @@
       "pack": "7902d37b525ad362d1c06222c859ff44"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -6188,6 +7861,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "north_star",
@@ -6201,7 +7877,10 @@
       "loading": "650eddff57431785a87e4d6bfb04eb2d"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -6219,6 +7898,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "north_star_ed1f8f89",
@@ -6232,7 +7914,10 @@
       "loading": "3e01020bb2ac59d5257e01fd49d03df3"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "north_star"
@@ -6248,6 +7933,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "olli_and_lissa",
@@ -6261,7 +7949,10 @@
       "enhanced": "75c66a0ddedf6c218b5d55cde3bc51a0"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -6276,6 +7967,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "olli_and_lissa_2",
@@ -6289,7 +7983,10 @@
       "enhanced": "ae8c4eaa53adf3286c768cc78e4c3347"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -6307,6 +8004,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "olli_and_lissa_2_edeee72f",
@@ -6320,7 +8020,10 @@
       "enhanced": "1a38b00f19a91705aabfd5eb2aa3f960"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "olli_and_lissa_2"
@@ -6336,6 +8039,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "olli_and_lissa_3",
@@ -6349,7 +8055,10 @@
       "enhanced": "d529d4139e9adbb4a105369533575e9f"
      },
      "grade": "machine-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -6367,6 +8076,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "olli_and_lissa_3_edae51d9",
@@ -6380,7 +8092,10 @@
       "enhanced": "71891515a0c57a4affd75afdcbbba799"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "olli_and_lissa_3"
@@ -6395,6 +8110,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "pac_mania",
@@ -6407,7 +8125,10 @@
       "enhanced": "a131a2abc9617b478d2d23b889fc2bfc"
      },
      "grade": "machine-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -6423,6 +8144,12 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "worst": 0.9998,
+    "date": "2026-12-24"
+   },
    "variants": [
     {
      "record": "page_pharaoh",
@@ -6437,7 +8164,13 @@
       "enhanced_loading": "fb742cd5b18e72c6dda1a5a46e870642"
      },
      "grade": "machine-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "worst": 0.9998,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -6454,6 +8187,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9986 of the original's speed",
+    "pace": 0.9986,
+    "date": "2026-12-24"
+   },
    "variants": [
     {
      "record": "pang",
@@ -6469,7 +8207,12 @@
       "sprites_magenta": "c04f4a0dcb290f7aa8b124e9ee2a46ac"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9986 of the original's speed",
+      "pace": 0.9986,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -6487,6 +8230,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "pentagram",
@@ -6503,7 +8249,10 @@
       "enhanced_loading": "c69d345bc266693dd0d83eb0fcd9c061"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -6524,6 +8273,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "pentagram_ed3932d5",
@@ -6540,7 +8292,10 @@
       "enhanced_loading": "6b4e5a2c31dea03b050d432d6cefdd4f"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "pentagram"
@@ -6557,6 +8312,9 @@
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "phantis",
@@ -6573,7 +8331,10 @@
       "enhanced_loading": "873aa581572cd978c3ac7a6fb4947952"
      },
      "grade": "player unconfirmed",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -6590,6 +8351,9 @@
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "phantis2",
@@ -6604,7 +8368,10 @@
       "loading": "fc07a3048883981f6f620730285ee4b6"
      },
      "grade": "player unconfirmed",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -6620,6 +8387,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "phantis_ed159e88",
@@ -6636,10 +8406,91 @@
       "enhanced_loading": "cfd45230d89038f9f2c4856938366a12"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "phantis"
+  },
+  "0d8fdbddccbaaee55f6301bb98e2ed6e": {
+   "game": "Phantomas (Dinamic, 1986, 48K)",
+   "doc": "phantomas.md",
+   "nex": {
+    "plain": "d3d44b28f28db061aedf72d386b9eaca",
+    "sprites": "17dc48698e4b0fe7ccf5bf88300eb7ee"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9964 of the original's speed",
+    "pace": 0.9964,
+    "date": "2026-12-24"
+   },
+   "variants": [
+    {
+     "record": "phantomas",
+     "game": "Phantomas (Dinamic, 1986, 48K)",
+     "doc": "phantomas.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "d3d44b28f28db061aedf72d386b9eaca",
+      "sprites": "17dc48698e4b0fe7ccf5bf88300eb7ee"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9964 of the original's speed",
+      "pace": 0.9964,
+      "date": "2026-12-24"
+     }
+    }
+   ]
+  },
+  "3e761ca21baea679bd36287d88139713": {
+   "game": "Pinball Wizard (16K)",
+   "doc": "pinball.md",
+   "nex": {
+    "plain": "618106007690c021a4718a48e2be1ed8",
+    "sprites": "00f788cc0d29a8dd7af1d1e269e2f914",
+    "nooutline": "d5e7d83534041e36b020dc8ffef9005d",
+    "seethrough": "bd58bf7aaea3f9db806ea5c01df3fad9",
+    "blackball": "f2b7606d045151a77578334950f596c3"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9927 of the original's speed",
+    "pace": 0.9927,
+    "date": "2026-12-24"
+   },
+   "variants": [
+    {
+     "record": "pinball",
+     "game": "Pinball Wizard (16K)",
+     "doc": "pinball.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "618106007690c021a4718a48e2be1ed8",
+      "sprites": "00f788cc0d29a8dd7af1d1e269e2f914",
+      "nooutline": "d5e7d83534041e36b020dc8ffef9005d",
+      "seethrough": "bd58bf7aaea3f9db806ea5c01df3fad9",
+      "blackball": "f2b7606d045151a77578334950f596c3"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9927 of the original's speed",
+      "pace": 0.9927,
+      "date": "2026-12-24"
+     }
+    }
+   ]
   },
   "ee60fc5434ac6c07efa815152f69ae0a": {
    "game": "Pippo (48K)",
@@ -6654,6 +8505,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9954 of the original's speed",
+    "pace": 0.9954,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "pippo",
@@ -6669,7 +8525,12 @@
       "sprites_steps": "c8705f83fe10d0a29bdf6c1922b2c7b8"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9954 of the original's speed",
+      "pace": 0.9954,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -6686,6 +8547,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "platoon_ed12b2b9",
@@ -6701,7 +8565,10 @@
       "enhanced_loading": "25712aea871e25351599142c2ffd6f26"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "platoon"
@@ -6719,6 +8586,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "platoon_ed16b769",
@@ -6734,7 +8604,10 @@
       "enhanced_loading": "d2ba6ab1763abb9c4eec2ce3520b22b5"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "platoon"
@@ -6751,7 +8624,12 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
+   "speed": {
+    "text": "runs at 0.9942 of the original's speed",
+    "pace": 0.9942,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "pogo",
@@ -6767,7 +8645,12 @@
       "solidmagenta": "31474dde69df55e91d8164116e5fa075"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "bronze",
+     "speed": {
+      "text": "runs at 0.9942 of the original's speed",
+      "pace": 0.9942,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -6781,6 +8664,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "runs at 0.9977 of the original's speed",
+    "pace": 0.9977,
+    "date": "2026-12-22"
+   },
    "variants": [
     {
      "record": "preliminary_monty",
@@ -6793,7 +8681,12 @@
       "sprites": "1e12ae9db3d141e3a7d17943b1301884"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "runs at 0.9977 of the original's speed",
+      "pace": 0.9977,
+      "date": "2026-12-22"
+     }
     }
    ]
   },
@@ -6808,6 +8701,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "pssst",
@@ -6821,7 +8717,10 @@
       "enhanced": "1a45b565ee8eb3e56b98be2e171fd0f0"
      },
      "grade": "machine-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -6839,6 +8738,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "pssst_ed9fe5c9",
@@ -6852,7 +8754,10 @@
       "enhanced": "02ab99b26e822a8da94815ab0b9a2a3a"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "pssst"
@@ -6868,6 +8773,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "pyjamarama",
@@ -6881,7 +8789,10 @@
       "enhanced": "04dcb98c887222a4aa3e6a334267f22f"
      },
      "grade": "machine-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -6897,6 +8808,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "quadrax",
@@ -6911,7 +8827,12 @@
       "joystick": "4fbc1684112a5e76d140e10a8786f214"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -6940,6 +8861,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "quazatron_ed268b47",
@@ -6967,7 +8891,10 @@
       "colour_fastscroll_centred_space": "d0b4b6628774fbad6f26734d2e909958"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "quazatron"
@@ -6985,6 +8912,9 @@
    "proof": "not differential",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "r_type",
@@ -7000,7 +8930,10 @@
       "tape_start": "e9642d1a06747f8398481b0b2dfffc1c"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7015,6 +8948,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "rainbow",
@@ -7031,7 +8967,10 @@
       "diagnostic": "3bf9d2a3f51c18a39e2bc2c9e645d02e"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     },
     {
      "record": "rainbow_z80n",
@@ -7045,7 +8984,10 @@
       "diagnostic": "fac541b2e36dc9f7df3e003a382def36"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     },
     {
      "record": "rainbow_z80n rework sky",
@@ -7060,6 +9002,9 @@
      },
      "rework": true,
      "grade": "human-played",
+     "speed": {
+      "text": "speed not measured"
+     },
      "env": {
       "NEXCLASH_REWORK": "rainbow_z80n_sky"
      }
@@ -7077,6 +9022,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "rambo",
@@ -7090,7 +9038,10 @@
       "enhanced": "42c234ddd73912b69e8954315ed1a422"
      },
      "grade": "machine-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7104,6 +9055,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "ranarama",
@@ -7116,7 +9070,10 @@
       "sprites": "ddeef6e2d21f006f800d857df2a2b23b"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7131,6 +9088,11 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "runs at 0.9882 of the original's speed",
+    "pace": 0.9882,
+    "date": "2026-12-22"
+   },
    "variants": [
     {
      "record": "rebelstar",
@@ -7144,7 +9106,12 @@
       "option": "c1b18dbcf908a6c99a97183569a44281"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "runs at 0.9882 of the original's speed",
+      "pace": 0.9882,
+      "date": "2026-12-22"
+     }
     }
    ]
   },
@@ -7161,6 +9128,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "renegade",
@@ -7176,7 +9146,10 @@
       "enhanced": "d032ec5d0286ad68d32fef2f96b4018f"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7193,6 +9166,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "renegade_3",
@@ -7208,7 +9184,10 @@
       "enhanced_loading": "591b778e63962850ab6b014a0dbb4f4d"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7222,6 +9201,9 @@
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "rex",
@@ -7234,7 +9216,10 @@
       "sprites": "36830e0af73034efad7444c3eb497a8d"
      },
      "grade": "player unconfirmed",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7249,6 +9234,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "rick_dangerous",
@@ -7262,7 +9250,10 @@
       "enhanced": "c17182c907fb7f7451ca08adffbb547f"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7277,6 +9268,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "rick_dangerous_2",
@@ -7290,7 +9284,10 @@
       "enhanced": "132f715d8eb5b37ba24824a7415bb6fc"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7305,6 +9302,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "road_runner",
@@ -7318,7 +9318,10 @@
       "enhanced": "f95a28a825ccabc9ce5894781f7c1065"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7335,6 +9338,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "robin_of_the_wood",
@@ -7350,7 +9356,10 @@
       "enhanced": "639782ad4c646de640aac15234693bca"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7364,6 +9373,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "robocop",
@@ -7376,7 +9388,10 @@
       "sprites": "638ad966921402e30038cccbc6f5ad78"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -7393,6 +9408,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "robocop_edca7328",
@@ -7405,7 +9423,10 @@
       "sprites": "743dbabbde312917dbfc01d9ce1ca914"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "robocop"
@@ -7422,6 +9443,9 @@
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "ruff_and_reddy",
@@ -7436,7 +9460,10 @@
       "enhanced_loading": "e6b3a2e82407295ad217947b6e1f1e09"
      },
      "grade": "player unconfirmed",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7450,6 +9477,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "sabre_wulf",
@@ -7462,7 +9492,10 @@
       "sprites": "70e9ea08a649c3b562b3ed9674d43016"
      },
      "grade": "machine-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -7479,6 +9512,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "sabre_wulf_edfcacee",
@@ -7491,10 +9527,55 @@
       "sprites": "b850454a15f3d0ae08082bc1b77d31d9"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "sabre_wulf"
+  },
+  "7361da94347c84bb24d30038efa16661": {
+   "game": "Samurai Warrior: The Battles of Usagi Yojimbo (48K)",
+   "doc": "samurai_warrior.md",
+   "nex": {
+    "plain": "4fe823e55b0f9b2ebea661ef91d43dd7",
+    "sprites": "720f62aafa05ab6a7de3c11277913ee5",
+    "nooutline": "d97e832c6ca36c5dab11b61add139075",
+    "yellow": "4aff9c718baf0734faf5c41279947fe8",
+    "cyan": "0bc7e6b3692cf33bd65ea5a6f259f72d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-24"
+   },
+   "variants": [
+    {
+     "record": "samurai_warrior",
+     "game": "Samurai Warrior: The Battles of Usagi Yojimbo (48K)",
+     "doc": "samurai_warrior.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "4fe823e55b0f9b2ebea661ef91d43dd7",
+      "sprites": "720f62aafa05ab6a7de3c11277913ee5",
+      "nooutline": "d97e832c6ca36c5dab11b61add139075",
+      "yellow": "4aff9c718baf0734faf5c41279947fe8",
+      "cyan": "0bc7e6b3692cf33bd65ea5a6f259f72d"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-24"
+     }
+    }
+   ]
   },
   "8a82e06f6829a2a1c30781491cfbc42e": {
    "game": "Scooby Doo in the Castle Mystery",
@@ -7508,6 +9589,9 @@
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "scooby_doo",
@@ -7524,7 +9608,10 @@
       "enhanced_loading": "66f664b0198e7beef5ec783513ffdbdd"
      },
      "grade": "player unconfirmed",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7542,6 +9629,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "seymour",
@@ -7558,7 +9648,10 @@
       "option_energy": "785f047b248b567d6f13e5aa70717e5d"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7574,6 +9667,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "silkworm",
@@ -7588,7 +9684,10 @@
       "enhanced_loading": "366ebf7b0116b32c887f666dd81370a8"
      },
      "grade": "machine-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7603,6 +9702,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "simpsons_l1",
@@ -7616,7 +9718,10 @@
       "enhanced": "fee0540c463a383b7af513cc6ab5c15d"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     },
     {
      "record": "simpsons_single",
@@ -7629,7 +9734,10 @@
       "enhanced": "7bfed266ccafdc1296cd3508445c2bd5"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7644,6 +9752,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "simpsons_l2",
@@ -7657,7 +9768,10 @@
       "enhanced": "27db6520e93230788b7ff1d5bc3f430d"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7672,6 +9786,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "simpsons_l3",
@@ -7685,7 +9802,10 @@
       "enhanced": "0bb06480bdda67a094328ea483b39db7"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7700,6 +9820,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "simpsons_l4",
@@ -7713,7 +9836,10 @@
       "enhanced": "dff5e185e031e6b0742de631e1f77dbf"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7728,6 +9854,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "simpsons_l5",
@@ -7741,7 +9870,10 @@
       "enhanced": "05a6527d7607b730667358be7fd2fea5"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7754,7 +9886,12 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
+   "speed": {
+    "text": "runs at 0.9968 of the original's speed",
+    "pace": 0.9968,
+    "date": "2026-12-24"
+   },
    "variants": [
     {
      "record": "sir_fred",
@@ -7767,7 +9904,12 @@
       "sprites": "04974062fbf318276b8599a9aff006f9"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "bronze",
+     "speed": {
+      "text": "runs at 0.9968 of the original's speed",
+      "pace": 0.9968,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -7781,6 +9923,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "sir_lancelot",
@@ -7793,7 +9938,10 @@
       "sprites": "6e47f36e1c07055166fd5afd4ef7908b"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7807,6 +9955,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "skool_daze",
@@ -7819,7 +9970,10 @@
       "sprites": "07067083020aa8f42d9f1364a8062f6f"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7833,6 +9987,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "smash_tv",
@@ -7845,7 +10002,10 @@
       "sprites": "af7a59f22315e03299bda91758fbe20e"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7859,6 +10019,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "snare",
@@ -7871,7 +10034,10 @@
       "sprites": "081baed2a7592d46cd8460a6750d014b"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7885,6 +10051,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "soldier_of_fortune_1988_firebird",
@@ -7897,7 +10066,10 @@
       "sprites": "92db4480d48754f9019802a27fbfdeed"
      },
      "grade": "machine-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -7911,6 +10083,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "solomons_key",
@@ -7923,7 +10098,10 @@
       "sprites": "e01332fe4eda912929e7535a132e9968"
      },
      "grade": "machine-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -7942,6 +10120,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "solomons_key_ed30c09e",
@@ -7954,7 +10135,10 @@
       "sprites": "736896965165fae19139f02131d3088d"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "solomons_key"
@@ -7969,6 +10153,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "solomons_key_ede0faa3",
@@ -7981,7 +10168,10 @@
       "sprites": "92ea6fa2dc3cfdbcc04b39879ee75c28"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "solomons_key"
@@ -7996,6 +10186,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "solomons_key_ede48110",
@@ -8008,7 +10201,10 @@
       "sprites": "8457ce349b1e815546cf0e4106cf2b4f"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "solomons_key"
@@ -8023,6 +10219,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "spellbound_48k",
@@ -8035,7 +10234,10 @@
       "sprites": "c0c4022446809afcf0f7b4713adc487d"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -8050,6 +10252,9 @@
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "spellbound_magic_knight",
@@ -8063,7 +10268,48 @@
       "enhanced": "0e325f510a58f5b366faffb759ec18ec"
      },
      "grade": "player unconfirmed",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "b6365bb39ca28b8cc8de5e05102fef1d": {
+   "game": "Spindizzy (48K)",
+   "doc": "spindizzy.md",
+   "nex": {
+    "plain": "ab5beb6e6074e228c9ec2e4563da8b2c",
+    "sprites": "965a60820a06467ef9e2bae4fc2dd343",
+    "nooutline": "b7b32870c25c7ddfd2b163720f54ef4d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9878 of the original's speed",
+    "pace": 0.9878,
+    "date": "2026-12-24"
+   },
+   "variants": [
+    {
+     "record": "spindizzy",
+     "game": "Spindizzy (48K)",
+     "doc": "spindizzy.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ab5beb6e6074e228c9ec2e4563da8b2c",
+      "sprites": "965a60820a06467ef9e2bae4fc2dd343",
+      "nooutline": "b7b32870c25c7ddfd2b163720f54ef4d"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9878 of the original's speed",
+      "pace": 0.9878,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -8078,6 +10324,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "starquake",
@@ -8091,7 +10340,10 @@
       "loading": "ab0ed1b4fa860c10747d950d0ade1756"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -8105,6 +10357,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "stormbringer",
@@ -8117,7 +10372,10 @@
       "sprites": "7cc084bdf3aef293d7b85926fda3cf19"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -8134,6 +10392,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "stormbringer_ed8b8b53",
@@ -8146,7 +10407,10 @@
       "sprites": "ba6d7e766928a59c7d1cdcbac55fdad8"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "stormbringer"
@@ -8162,6 +10426,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "stormlord",
@@ -8175,7 +10442,10 @@
       "enhanced": "be037dac21c8034aaaf751d0630a1436"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -8190,6 +10460,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0028,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "strike_force_cobra",
@@ -8203,7 +10478,12 @@
       "nooutline": "f70eb566796951bb1238bea128b7c8d1"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0028,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -8224,6 +10504,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "super_tank_simulator",
@@ -8243,7 +10526,10 @@
       "pack": "26ccd445178e55b474754f27ba5ef690"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -8257,6 +10543,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "switchblade",
@@ -8269,7 +10558,10 @@
       "sprites": "d4d1acfaaa35a08c1eeb0411a2ac0fb8"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -8283,6 +10575,9 @@
    "proof": "rebuild only (superseded by rework v12 (the published .nxc 1.3))",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "target_renegade",
@@ -8295,7 +10590,10 @@
       "sprites": "d8e3e19f2d92cad896b4931fa0c9162a"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     },
     {
      "record": "target_renegade rework v12",
@@ -8309,6 +10607,9 @@
      },
      "rework": true,
      "grade": "human-played",
+     "speed": {
+      "text": "speed not measured"
+     },
      "env": {
       "NEXCLASH_REWORK": "target_renegade_v12"
      }
@@ -8324,7 +10625,12 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "terra_cresta",
@@ -8337,7 +10643,12 @@
       "sprites": "32f9e3debf3266110ce4562c0d83555c"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "bronze",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -8354,6 +10665,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9933 of the original's speed",
+    "pace": 0.9933,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "terramex",
@@ -8369,7 +10685,12 @@
       "clean_nooutline": "b0a9d0a2076686db8c2edfdda8aa1e21"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9933 of the original's speed",
+      "pace": 0.9933,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -8389,6 +10710,9 @@
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "that_sinking_feeling",
@@ -8407,7 +10731,10 @@
       "enhanced_painted_loading": "f65562d5b872fbf7e9f82c46b4ba0962"
      },
      "grade": "player unconfirmed",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -8421,6 +10748,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "the_sacred_armour_of_antiriad",
@@ -8433,7 +10763,10 @@
       "sprites": "0b30b6193bdea99adfdae837adf1bfa1"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -8448,6 +10781,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "three_weeks",
@@ -8461,7 +10797,10 @@
       "enhanced": "0c7ca78122a257696323d86e90170957"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -8475,6 +10814,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "three_weeks_in_paradise",
@@ -8487,7 +10829,50 @@
       "sprites": "c02b34683dfc3fb06e88ccd51bac793f"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "631e6546eb65366b2f2e514d1982732e": {
+   "game": "Through the Trap Door (48K)",
+   "doc": "through_the_trap_door.md",
+   "nex": {
+    "plain": "de5feb1fc59a5885d73357b97863cbfc",
+    "sprites": "8deb561a3e6439abfb0b562b2357d9cf",
+    "sprites_nooutline": "9c148136b1b6d882a3baadca29f6284e",
+    "sprites_blueplayer": "02f1d7e46ab4f4c944b2cc7b8545f89d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9938 of the original's speed",
+    "pace": 0.9938,
+    "date": "2026-12-24"
+   },
+   "variants": [
+    {
+     "record": "through_the_trap_door",
+     "game": "Through the Trap Door (48K)",
+     "doc": "through_the_trap_door.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "de5feb1fc59a5885d73357b97863cbfc",
+      "sprites": "8deb561a3e6439abfb0b562b2357d9cf",
+      "sprites_nooutline": "9c148136b1b6d882a3baadca29f6284e",
+      "sprites_blueplayer": "02f1d7e46ab4f4c944b2cc7b8545f89d"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9938 of the original's speed",
+      "pace": 0.9938,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -8504,6 +10889,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "thrust",
@@ -8519,7 +10909,12 @@
       "sprites_joystick": "6923d855b54e96d1e38c0c0e446d9a7e"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -8533,6 +10928,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "thunderbirds",
@@ -8545,7 +10943,10 @@
       "sprites": "e20dcd9755589548125bbce665a16e00"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -8562,6 +10963,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9993 of the original's speed",
+    "pace": 0.9993,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "tir_na_nog",
@@ -8577,7 +10983,12 @@
       "joystick": "3565b7bfdf46a3cd10eaeffc36056b5b"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9993 of the original's speed",
+      "pace": 0.9993,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -8592,6 +11003,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "trantor",
@@ -8605,7 +11019,10 @@
       "loading": "ef270e801843d826eac56bf41afbc7d8"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -8620,6 +11037,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "silver",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "tranz_am",
@@ -8633,7 +11053,10 @@
       "enhanced": "2d9e69880cf7a8c9a8a8fc27303bc0b3"
      },
      "grade": "machine-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -8651,6 +11074,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "tranz_am_ed762ef9",
@@ -8664,7 +11090,10 @@
       "enhanced": "61f2c45245a8c0c0752197ae706ad4be"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "tranz_am"
@@ -8680,6 +11109,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "trashman",
@@ -8693,7 +11127,12 @@
       "nooutline": "f67746e512f810585bbbb0fd1711a501"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-23"
+     }
     }
    ]
   },
@@ -8707,6 +11146,9 @@
    "proof": "not differential",
    "grade": "machine-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "treasure_island_dizzy",
@@ -8719,7 +11161,10 @@
       "sprites": "7251663345f34cef7f3b1626a57a8c9c"
      },
      "grade": "machine-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -8733,6 +11178,9 @@
    "proof": "not differential",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "treasure_island_title",
@@ -8745,7 +11193,10 @@
       "sprites": "3f887a8475fc214d7174cd59259f8fb4"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -8767,6 +11218,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "treasure_island_title_ed217c3a",
@@ -8779,7 +11233,10 @@
       "sprites": "cfe5180c77e67cb6ac2dc1e9e0df8b91"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "treasure_island_title"
@@ -8794,6 +11251,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "treasure_island_title_ed270e7f",
@@ -8806,7 +11266,10 @@
       "sprites": "77905d1f02916684047a1aa04f71e757"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "treasure_island_title"
@@ -8821,6 +11284,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "treasure_island_title_ed314d0e",
@@ -8833,7 +11299,10 @@
       "sprites": "22371c84d66e8e88c534f421cc8c7375"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "treasure_island_title"
@@ -8848,6 +11317,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "treasure_island_title_ed54ded4",
@@ -8860,7 +11332,10 @@
       "sprites": "2277519d3ae6234b7a01ef76bf467ef0"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "treasure_island_title"
@@ -8875,6 +11350,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "treasure_island_title_ed8a6944",
@@ -8887,7 +11365,10 @@
       "sprites": "cfe5180c77e67cb6ac2dc1e9e0df8b91"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "treasure_island_title"
@@ -8902,6 +11383,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "treasure_island_title_edbe18ee",
@@ -8914,7 +11398,10 @@
       "sprites": "4b209bb80aed223d4dacadcc3461305a"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "treasure_island_title"
@@ -8929,6 +11416,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0007,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "turmoil",
@@ -8941,7 +11433,52 @@
       "sprites": "efc2acfbd43ae886abf4101ae2cf194c"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0007,
+      "date": "2026-12-23"
+     }
+    }
+   ]
+  },
+  "abba3a3e9ecbd3768b52ea534ae42c16": {
+   "game": "Under Ground (48K)",
+   "doc": "underground.md",
+   "nex": {
+    "plain": "ea37e616a3f297694b17c246de1239d8",
+    "sprites": "bcb3b96d3d8836ac4d6377e6653f40fd",
+    "nooutline": "613e058712a0411fbb06f37a51dba7d9",
+    "seethrough": "3583134e9686a0d45acfb0f504ff6ce4"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-24"
+   },
+   "variants": [
+    {
+     "record": "underground",
+     "game": "Under Ground (48K)",
+     "doc": "underground.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ea37e616a3f297694b17c246de1239d8",
+      "sprites": "bcb3b96d3d8836ac4d6377e6653f40fd",
+      "nooutline": "613e058712a0411fbb06f37a51dba7d9",
+      "seethrough": "3583134e9686a0d45acfb0f504ff6ce4"
+     },
+     "grade": "machine-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -8955,6 +11492,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "underwurlde",
@@ -8967,7 +11507,10 @@
       "sprites": "e45d07f5650fc6b718092e611cd5d9e7"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -8981,6 +11524,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "uridium",
@@ -8993,7 +11539,10 @@
       "sprites": "30d1a0428a5b5a60cbe6f19054ce95e7"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -9007,6 +11556,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "uridium_plus",
@@ -9019,7 +11571,86 @@
       "sprites": "83d8661268900d117b00e90ba371e97d"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "61996c3065a6242b8ce43525fbd361f9": {
+   "game": "Venturama (48K)",
+   "doc": "venturama.md",
+   "nex": {
+    "plain": "0ff126374524e9041a7ebe6197bf00cc",
+    "sprites": "d5771f63064d4ac67b0c123fde88a01c",
+    "nooutline": "b5b320776e58b85d536320fef4c5be56",
+    "steps": "5ce16fb76aeb536c1ddd1ead305138a3"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.999 of the original's speed",
+    "pace": 0.999,
+    "date": "2026-12-24"
+   },
+   "variants": [
+    {
+     "record": "venturama",
+     "game": "Venturama (48K)",
+     "doc": "venturama.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0ff126374524e9041a7ebe6197bf00cc",
+      "sprites": "d5771f63064d4ac67b0c123fde88a01c",
+      "nooutline": "b5b320776e58b85d536320fef4c5be56",
+      "steps": "5ce16fb76aeb536c1ddd1ead305138a3"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.999 of the original's speed",
+      "pace": 0.999,
+      "date": "2026-12-24"
+     }
+    }
+   ]
+  },
+  "177d1df167c04d613866176c5f6ed51d": {
+   "game": "Video Pool (48K)",
+   "doc": "video_pool.md",
+   "nex": {
+    "plain": "9610ac66f52d2058040c2b42887f2300",
+    "sprites": "913714c0eb85a552af9a8ecb1649bbb1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0,
+    "date": "2026-12-24"
+   },
+   "variants": [
+    {
+     "record": "video_pool",
+     "game": "Video Pool (48K)",
+     "doc": "video_pool.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9610ac66f52d2058040c2b42887f2300",
+      "sprites": "913714c0eb85a552af9a8ecb1649bbb1"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -9033,6 +11664,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "wanted_monty_mole",
@@ -9045,7 +11679,10 @@
       "sprites": "1a6a8825cf7827625656a70cbc68a521"
      },
      "grade": "human-played",
-     "mark": "bronze"
+     "mark": "bronze",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -9063,6 +11700,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "wanted_monty_mole_ed6ab6aa",
@@ -9075,7 +11715,10 @@
       "sprites": "ad1b52828bc68cdbeb7c622ebc80de7f"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "wanted_monty_mole"
@@ -9090,6 +11733,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "wanted_monty_mole_edc5a70b",
@@ -9102,7 +11748,10 @@
       "sprites": "5e1410ca348cc999de03548af20ca7d2"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "wanted_monty_mole"
@@ -9117,6 +11766,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "deferred": {
     "reason": "first round on a machine-played recording only; a person's playthrough is owed before this counts as fully verified",
     "date": "2026-12-19"
@@ -9134,6 +11786,9 @@
      },
      "grade": "machine-played",
      "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     },
      "deferred": {
       "reason": "first round on a machine-played recording only; a person's playthrough is owed before this counts as fully verified",
       "date": "2026-12-19"
@@ -9151,6 +11806,12 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "runs at 0.93 of the original's speed",
+    "pace": 0.93,
+    "worst": 0.862,
+    "date": "2026-12-24"
+   },
    "variants": [
     {
      "record": "where_time_stood_still",
@@ -9163,7 +11824,13 @@
       "sprites": "12c88f57c0798655fde5821f03f26ac1"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "runs at 0.93 of the original's speed",
+      "pace": 0.93,
+      "worst": 0.862,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -9177,6 +11844,9 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "who_dares_wins_ii",
@@ -9189,7 +11859,10 @@
       "sprites": "cb18a977235ec59107e84ca70534d036"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -9203,6 +11876,9 @@
    "proof": "not differential",
    "grade": "machine-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "winter_sports",
@@ -9215,7 +11891,10 @@
       "sprites": "dc0711f0a74c3e3025059010c99b0d5d"
      },
      "grade": "machine-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ]
   },
@@ -9232,6 +11911,9 @@
    "proof": "differential",
    "grade": "machine-played",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "yie_ar_kung_fu",
@@ -9247,7 +11929,10 @@
       "enhanced_loading": "de25e935b3c41fa284847996a6773563"
      },
      "grade": "machine-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "editions": [
@@ -9267,6 +11952,9 @@
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
+   "speed": {
+    "text": "speed not measured"
+   },
    "variants": [
     {
      "record": "yie_ar_kung_fu_ed241926",
@@ -9282,7 +11970,10 @@
       "enhanced_loading": "242ed72067898ba3d1a4c6b2fba2b988"
      },
      "grade": "none",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "speed not measured"
+     }
     }
    ],
    "edition_of": "yie_ar_kung_fu"
@@ -9299,6 +11990,11 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
+   "speed": {
+    "text": "runs at 0.978 of the original's speed",
+    "pace": 0.978,
+    "date": "2026-12-23"
+   },
    "variants": [
     {
      "record": "zombie_calavera_prologue",
@@ -9313,7 +12009,54 @@
       "coloured_noedges": "adfb0cde568de918dcf9053c57cef5cc"
      },
      "grade": "human-played",
-     "mark": "beta"
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.978 of the original's speed",
+      "pace": 0.978,
+      "date": "2026-12-23"
+     }
+    }
+   ]
+  },
+  "55dee0215529af326a5b2958e472c702": {
+   "game": "Zorro (48K)",
+   "doc": "zorro.md",
+   "nex": {
+    "plain": "e8bc019a7e0658f7b5416bd29cee1bc8",
+    "sprites": "aaf05804800f5ddfa235535f62df06d0",
+    "sprites_nooutline": "ac2680e3eb7e69537dbca94f31c9364c",
+    "sprites_black": "eea104b687e3e3bdb3c8b76f4c2dcc11",
+    "sprites_red": "f0612aab5384572833523659c84d289f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9938 of the original's speed",
+    "pace": 0.9938,
+    "date": "2026-12-24"
+   },
+   "variants": [
+    {
+     "record": "zorro",
+     "game": "Zorro (48K)",
+     "doc": "zorro.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e8bc019a7e0658f7b5416bd29cee1bc8",
+      "sprites": "aaf05804800f5ddfa235535f62df06d0",
+      "sprites_nooutline": "ac2680e3eb7e69537dbca94f31c9364c",
+      "sprites_black": "eea104b687e3e3bdb3c8b76f4c2dcc11",
+      "sprites_red": "f0612aab5384572833523659c84d289f"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9938 of the original's speed",
+      "pace": 0.9938,
+      "date": "2026-12-24"
+     }
     }
    ]
   },
@@ -9327,6 +12070,12 @@
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
+   "speed": {
+    "text": "runs at 0.9991 of the original's speed",
+    "pace": 0.9991,
+    "worst": 0.9966,
+    "date": "2026-12-24"
+   },
    "variants": [
     {
      "record": "zynaps",
@@ -9339,7 +12088,13 @@
       "sprites": "6efd028e608bfcf4abfc02f2adb2ee3e"
      },
      "grade": "human-played",
-     "mark": "silver"
+     "mark": "silver",
+     "speed": {
+      "text": "runs at 0.9991 of the original's speed",
+      "pace": 0.9991,
+      "worst": 0.9966,
+      "date": "2026-12-24"
+     }
     }
    ]
   }

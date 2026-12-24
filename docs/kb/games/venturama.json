@@ -1,0 +1,325 @@
+{
+ "game": "venturama",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "unknown",
+ "inputs": {
+  "z80": "61996c3065a6242b8ce43525fbd361f9",
+  "rzx": [
+   "193bf0925a7c2b0a4ba7e868cac218f4",
+   "1c0dfdc647d8dbb48ecf66dbf0ae2de2"
+  ],
+  "coverage_revision": 8,
+  "args": [
+   15000,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 15881,
+ "model": "cell copier (8 pixel bytes per call): figures are composed off screen, as cells or in a buffer",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 14793,
+ "source_buffers": {
+  "2852": [
+   [
+    23552,
+    23615,
+    547828
+   ],
+   [
+    40640,
+    40895,
+    385896
+   ],
+   [
+    23680,
+    23743,
+    356929
+   ]
+  ],
+  "5676": [
+   [
+    23552,
+    23743,
+    2567677
+   ]
+  ],
+  "2819": [
+   [
+    23680,
+    23743,
+    370924
+   ],
+   [
+    23552,
+    23615,
+    185478
+   ]
+  ]
+ },
+ "coverage_gaps": 0,
+ "plain": {
+  "file": "rec_snapshot.nex",
+  "tail": "tail at 0x5B42 (128 bytes no instruction read or wrote over the recording)",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "analysed",
+ "routines": [
+  {
+   "routine": 2852,
+   "role": "unknown",
+   "pixel_bytes": 1006064,
+   "attr_bytes": 52,
+   "block_copy_bytes": 0,
+   "calls": 125769,
+   "T_median": 1143,
+   "callers": 1
+  },
+  {
+   "routine": 63709,
+   "role": "main loop (attribution blurred)",
+   "pixel_bytes": 214830,
+   "attr_bytes": 96768,
+   "block_copy_bytes": 13824,
+   "calls": 1691,
+   "T_median": 6403,
+   "fingerprint": {
+    "n": 4,
+    "full": "aebc09c812",
+    "win": [
+     "aebc09c812"
+    ]
+   },
+   "callers": 14
+  },
+  {
+   "routine": 3035,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 125733,
+   "block_copy_bytes": 0,
+   "calls": 125733,
+   "T_median": 154,
+   "callers": 1
+  },
+  {
+   "routine": 3652,
+   "role": "unknown",
+   "pixel_bytes": 66560,
+   "attr_bytes": 8320,
+   "block_copy_bytes": 74540,
+   "calls": 20,
+   "T_median": 81648,
+   "callers": 2
+  },
+  {
+   "routine": 5676,
+   "role": "unknown",
+   "pixel_bytes": 128,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 470274,
+   "T_median": 619,
+   "callers": 1
+  },
+  {
+   "routine": 2872,
+   "role": "unknown",
+   "pixel_bytes": 72,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 28871,
+   "T_median": 375,
+   "callers": 1
+  }
+ ],
+ "measured": {
+  "frames": 15881,
+  "recordings": 2,
+  "whole": false,
+  "episodes": 3,
+  "ld_a_r_in_ram": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "ld_a_r_run": {},
+  "r_uses": {},
+  "ld_r_a_run": {},
+  "interrupts_accepted": 14793,
+  "isr_slots": {
+   "0": "rx",
+   "1": "r",
+   "2": "rwx",
+   "5": "rx",
+   "6": "r",
+   "7": "rwx"
+  },
+  "attr_writes": 230873,
+  "pace": {
+   "busy": 14318,
+   "poll": 1,
+   "spin": 474
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "busy 44491": 497,
+   "busy 44484": 416,
+   "busy 44488": 415,
+   "busy 44496": 365,
+   "busy 44498": 250,
+   "busy 44487": 184
+  },
+  "wait_gaps": {},
+  "tape": {
+   "ula_reads": 170196,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "orand": 6510,
+   "over_rom": 66902,
+   "rmw": 208320,
+   "xor_rom": 1005938
+  },
+  "xor_pcs": {},
+  "play_runs": 2,
+  "see": {
+   "58421": {
+    "kind": "orand",
+    "draws": 122148,
+    "inverts": 0,
+    "keeps": 0,
+    "clears": 1836,
+    "painted": 32,
+    "taken": 41034,
+    "inks": {
+     "7": 55,
+     "71": 40979
+    },
+    "in_play": 1322
+   },
+   "58480": {
+    "kind": "orand",
+    "draws": 1137,
+    "inverts": 0,
+    "keeps": 973,
+    "clears": 0,
+    "painted": 1,
+    "taken": 957,
+    "inks": {
+     "71": 957
+    },
+    "in_play": 1302
+   }
+  },
+  "copies": {
+   "computed": 123024,
+   "fresh": 38,
+   "scroll": 2909,
+   "zero": 88859
+  },
+  "fresh_pcs": {
+   "58421": 38
+  },
+  "same_source": {
+   "written": 2
+  },
+  "screen_reads": {
+   "attr copy": 1,
+   "attr draw": 133931,
+   "attr other": 32230,
+   "pixel copy": 2,
+   "pixel draw": 1287008,
+   "pixel other": 340
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": false,
+   "source": "survey",
+   "scope": "2 recording(s), 15881 frames (cut short)",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": [],
+    "r_flag_pcs": [],
+    "r_random_pcs": [],
+    "r_other_pcs": [],
+    "r_dead_pcs": [],
+    "ld_r_a_pcs": [],
+    "r_pace_critical": false
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 15881 frames (cut short)",
+   "basis": {
+    "interrupts_accepted": 14793,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 15881 frames (cut short)",
+   "basis": {
+    "attribute_writes": 230873
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 15881 frames (cut short)",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 214830,
+    "fresh": 0.0003,
+    "same": 0.0
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 15881 frames (cut short)",
+   "basis": {
+    "copies": 125971,
+    "same": 0.0,
+    "fresh": 0.0003
+   }
+  }
+ ]
+}

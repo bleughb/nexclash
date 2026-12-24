@@ -1,0 +1,192 @@
+{
+ "name": "spindizzy",
+ "game": "Spindizzy (48K)",
+ "doc": "spindizzy.md",
+ "engine": "spindizzy",
+ "reference": "spindizzy",
+ "inputs": {
+  "snapshot": {
+   "name": "spindizzy.z80",
+   "md5": "b6365bb39ca28b8cc8de5e05102fef1d",
+   "path": "spindizzy/spindizzy.z80",
+   "note": "the file to process, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "spindizzy.rzx",
+    "md5": "1f6d8f79bc78c9d5065a526043483aae",
+    "path": "spindizzy/spindizzy.rzx",
+    "role": "verify: title, help and play through the landscape (433,588 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "spindizzy"
+ ],
+ "own_modules": [
+  "spindizzy"
+ ],
+ "data": [
+  "asm/spindizzy_hooks.asm",
+  "docs/profiles/spindizzy.json",
+  "docs/sites/spindizzy.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "spindizzy.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: every compositor call, screen clearing, room painting and printed character in both machines from the same state; registers, R, memory, speed, the beam; the pictures pixel by pixel; unit cases for hides, rows, characters, the box, the break-up, crowds, every form and place, interrupts"
+ },
+ "outputs": {
+  "plain": {
+   "file": "spindizzy.nex",
+   "md5": "ab5beb6e6074e228c9ec2e4563da8b2c"
+  },
+  "sprites": {
+   "file": "spindizzy_sprites.nex",
+   "md5": "965a60820a06467ef9e2bae4fc2dd343"
+  },
+  "nooutline": {
+   "file": "spindizzy_nooutline.nex",
+   "md5": "b7b32870c25c7ddfd2b163720f54ef4d"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Spindizzy (48K)",
+  "engine_col": "spindizzy (spindizzy.md)",
+  "build": "spindizzy_sprites.nex (craft, enemies and jewels as solid sprites in one fixed colour each, cut by the game's own depth order, 1-pixel outline)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:spindizzy"
+ ],
+ "techniques": [
+  {
+   "application": "spindizzy.figures",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the compositor runs at 28 MHz and gives the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "spindizzy.compositor",
+   "id": "patch.pace-limiter",
+   "revision": 1,
+   "target": "the compositor waits for the original's own time, counted by cells, layers and pieces",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/spindizzy.md#results-b1-b2"
+   ],
+   "coverage": "the recording, every compositor call",
+   "result": "71,505 T a call against 71,557"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/spindizzy.md#results-b1-b2"
+   ],
+   "coverage": "every compositor call",
+   "result": "nothing reads the screen or the cell buffer back"
+  },
+  "decision": "the game's own compositor cuts the sprites",
+  "next_experiment": "hardware: figures pass behind walls as in the plain build, a new room is painted over them from the top"
+ },
+ "built_from": {
+  "sources": "07f0ccb5804c1235",
+  "outputs": {
+   "sprites": "965a60820a06467ef9e2bae4fc2dd343",
+   "nooutline": "b7b32870c25c7ddfd2b163720f54ef4d"
+  }
+ },
+ "results": [
+  {
+   "application": "spindizzy.figures",
+   "check": "the screen with its sprites against the original's after every compositor call; registers, R and memory",
+   "scope": "the recording",
+   "evidence": "games/spindizzy.md#results-b1-b2",
+   "status": "pass",
+   "build": "965a6082"
+  }
+ ],
+ "speed": {
+  "build": "965a60820a06467ef9e2bae4fc2dd343",
+  "pace": 0.9878,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-24"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "965a60820a06467ef9e2bae4fc2dd343",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 676, (134, 115): look there)",
+    "player-colour": "4 of 4 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"room, lifts, arrows, switches, panel, compass, text, map screen and title text stay on the ULA\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 676, (134, 115): look there)",
+    "g": "items the notes keep on the ULA (\"room, lifts, arrows, switches, panel, compass, text, map screen and title text stay on the ULA\"), where they have the game's a"
+   },
+   "pace": 0.9878,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "965a60820a06467ef9e2bae4fc2dd343",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "b7b32870c25c7ddfd2b163720f54ef4d"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

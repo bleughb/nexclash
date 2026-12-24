@@ -1,0 +1,487 @@
+{
+ "game": "carlos_sainz",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "unknown",
+ "inputs": {
+  "z80": "2f4da0f8dc794e188a9e08352b263c73",
+  "rzx": [
+   "d6b629cee4c43e97dac205dbf7c4ef87",
+   "3556504e401ff77b060398d5ad3e856b"
+  ],
+  "coverage_revision": 8,
+  "args": [
+   15000,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 16006,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 15781,
+ "source_buffers": {
+  "43853": [
+   [
+    44864,
+    48703,
+    4557106
+   ],
+   [
+    48768,
+    49023,
+    378419
+   ]
+  ]
+ },
+ "coverage_gaps": 1,
+ "plain": {
+  "file": "carlos_sainz.nex",
+  "tail": "tail at 0x5B00 (converter default, checked safe)",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "analysed",
+ "routines": [
+  {
+   "routine": 43853,
+   "role": "screen copier",
+   "pixel_bytes": 4558848,
+   "attr_bytes": 0,
+   "block_copy_bytes": 4558848,
+   "calls": 1484,
+   "T_median": 63168,
+   "fingerprint": {
+    "n": 13,
+    "full": "fa98725093",
+    "win": [
+     "0b464858cf",
+     "3187e42720",
+     "58e77f67ae",
+     "6d48a12d18",
+     "6f8ffec051",
+     "86c6ccec49",
+     "aa57086e76",
+     "aee421ae22"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 49199,
+   "role": "figure plotter",
+   "pixel_bytes": 366168,
+   "attr_bytes": 41448,
+   "block_copy_bytes": 0,
+   "calls": 45771,
+   "T_median": 1402,
+   "fingerprint": {
+    "n": 63,
+    "full": "db0e7b8468",
+    "win": [
+     "0479cb4169",
+     "11782c45b9",
+     "127b445f87",
+     "12ebc5094c",
+     "13129dacf0",
+     "1335cf5dae",
+     "1fe75a12ec",
+     "2211492025",
+     "22f4f33274",
+     "26a506349c",
+     "278eb9e0f3",
+     "2ab85b433f",
+     "2b98c0c42e",
+     "3051030d7d",
+     "30ab6a1345",
+     "324ae2f5b5",
+     "406278ae6a",
+     "430a0427ac",
+     "4336d16bb3",
+     "43e44308ca",
+     "44120d2e0f",
+     "496074dae0",
+     "4bf5ff1c59",
+     "55d7fd008e",
+     "560c45d814",
+     "573ab90e68",
+     "61075aa695",
+     "62e4869204",
+     "632fefcef9",
+     "732399814f",
+     "781a03a67a",
+     "7a7e5dd68e",
+     "823f9ab2bf",
+     "8a7844f6db",
+     "99945a0cdc",
+     "9b8eacb8cd",
+     "9d41b91eca",
+     "9dbb26bb4d",
+     "9e5f79f30b",
+     "a60aee8105",
+     "b41a6f8f30",
+     "b48fa549a0",
+     "b4c78b184a",
+     "ba11adb6d4",
+     "bc711a979c",
+     "c53280778a",
+     "d111ca32fd",
+     "d2d7687d79",
+     "d488a0debb",
+     "dab9b5ae82",
+     "dbcdf4c285",
+     "dec0ddacc2",
+     "eef07552d2",
+     "f6494d2c5c",
+     "fd5b057475",
+     "fdcb8d0db9",
+     "fdf06b6d34",
+     "ffa38da1f6"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 43142,
+   "role": "unknown",
+   "pixel_bytes": 122880,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 3840,
+   "T_median": 940,
+   "fingerprint": {
+    "n": 5,
+    "full": "d42a932521",
+    "win": [
+     "d42a932521"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 42988,
+   "role": "screen copier",
+   "pixel_bytes": 18432,
+   "attr_bytes": 2304,
+   "block_copy_bytes": 0,
+   "calls": 3,
+   "T_median": 269613,
+   "fingerprint": {
+    "n": 50,
+    "full": "bd3b2e9e23",
+    "win": [
+     "02da664f2f",
+     "070b6e625d",
+     "09137036ab",
+     "10db006f9c",
+     "133f7cf4d2",
+     "16daad68e1",
+     "1b4dca57da",
+     "209d7bef5a",
+     "2d4ea6a27e",
+     "2e86f6958e",
+     "3105ba3f9a",
+     "34c5ef7774",
+     "34f0912fc9",
+     "3b859c99ac",
+     "3caeab46a3",
+     "4e5ad0fba1",
+     "5c0044b8f6",
+     "601f81824f",
+     "6630dd9b32",
+     "690be13479",
+     "71f1b5dce7",
+     "77a61cb2c4",
+     "7b0e6f24ff",
+     "7d6166fb83",
+     "819b7ea480",
+     "88590e9fed",
+     "88a8acd27c",
+     "8da28be4a2",
+     "97120c425f",
+     "98f5eb7f15",
+     "a07e591f17",
+     "a6838c5a1a",
+     "a8b1a5beef",
+     "a9e3eacda5",
+     "b3e97b02dd",
+     "bd1b66bcce",
+     "be1a8a1b4a",
+     "bee5ee4ade",
+     "c0b361409e",
+     "c29cc895cd",
+     "cc7a42220d",
+     "d9aaa088f3",
+     "e4c10220c1",
+     "e5d57a0825",
+     "f5e942c0ea"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 43072,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 15360,
+   "block_copy_bytes": 15340,
+   "calls": 20,
+   "T_median": 1126592,
+   "fingerprint": {
+    "n": 30,
+    "full": "72d5ce1a7b",
+    "win": [
+     "0ac3cb844d",
+     "0b05b34bbc",
+     "0b406020a9",
+     "0eb12e2bbe",
+     "38b4417f67",
+     "3b81e03537",
+     "45d1251f60",
+     "4f9485f278",
+     "5ae6daa9e2",
+     "5b0e44b7d5",
+     "6a97e4e4ed",
+     "855babd8df",
+     "87af10d21f",
+     "943de34ce7",
+     "a36499fcec",
+     "b3f6ac4226",
+     "c30de6ebbd",
+     "c6ce965c00",
+     "c7741cfe51",
+     "caf0733d47",
+     "eb86c8ead9",
+     "edbe596936",
+     "f3f0fe72da",
+     "f72d7888a3",
+     "fdff6f6dc0"
+    ]
+   },
+   "callers": 8
+  },
+  {
+   "routine": 43029,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 1152,
+   "block_copy_bytes": 1104,
+   "calls": 3,
+   "T_median": 9085,
+   "fingerprint": {
+    "n": 23,
+    "full": "83a1d6a8b1",
+    "win": [
+     "02da664f2f",
+     "10db006f9c",
+     "1b4dca57da",
+     "209d7bef5a",
+     "2d4ea6a27e",
+     "2e86f6958e",
+     "34f0912fc9",
+     "3caeab46a3",
+     "4e5ad0fba1",
+     "5c0044b8f6",
+     "601f81824f",
+     "71f1b5dce7",
+     "819b7ea480",
+     "8da28be4a2",
+     "a9e3eacda5",
+     "b3e97b02dd",
+     "bd1b66bcce",
+     "cc7a42220d"
+    ]
+   },
+   "callers": 1
+  }
+ ],
+ "measured": {
+  "frames": 16006,
+  "recordings": 2,
+  "whole": false,
+  "episodes": 2,
+  "ld_a_r_in_ram": [
+   9,
+   9,
+   9,
+   9
+  ],
+  "ld_a_r_run": {
+   "35943": 12,
+   "35958": 9,
+   "36473": 1,
+   "51564": 16,
+   "51606": 8,
+   "51723": 3
+  },
+  "r_uses": {
+   "35943": "random",
+   "35958": "random",
+   "36473": "random",
+   "51564": "random",
+   "51606": "random",
+   "51723": "other"
+  },
+  "ld_r_a_run": {},
+  "interrupts_accepted": 15781,
+  "isr_slots": {
+   "2": "rw",
+   "3": "rwx",
+   "4": "rwx",
+   "5": "rwx",
+   "6": "rx",
+   "7": "rwx"
+  },
+  "attr_writes": 60272,
+  "pace": {
+   "busy": 13804,
+   "poll": 240,
+   "spin": 1737
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "busy 43838": 1534,
+   "busy 44046": 843,
+   "busy 44117": 842,
+   "busy 44048": 603,
+   "busy 44120": 594,
+   "busy 44057": 546
+  },
+  "wait_gaps": {
+   "1": 162,
+   "2": 44,
+   "3": 5,
+   "4": 3,
+   "6": 2,
+   "23": 1,
+   "50": 21
+  },
+  "tape": {
+   "ula_reads": 189768,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 5067710
+  },
+  "xor_pcs": {},
+  "see": {},
+  "copies": {
+   "computed": 153,
+   "fresh": 4414158,
+   "static": 219501,
+   "zero": 433898
+  },
+  "fresh_pcs": {
+   "44535": 184884,
+   "44537": 184619,
+   "44533": 184563,
+   "44557": 184531,
+   "44553": 184496,
+   "44531": 184484,
+   "44555": 184412,
+   "44551": 184155
+  },
+  "same_source": {
+   "unwritten": 166933,
+   "written": 485121
+  },
+  "screen_reads": {
+   "attr draw": 16444,
+   "attr other": 64
+  },
+  "screen_read_pcs": {}
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 16006 frames (cut short)",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     9,
+     9,
+     9,
+     9
+    ],
+    "ld_a_r_executed": 49,
+    "ld_a_r_pcs": [
+     35943,
+     35958,
+     36473,
+     51564,
+     51606,
+     51723
+    ],
+    "r_flag_pcs": [],
+    "r_random_pcs": [
+     35943,
+     35958,
+     36473,
+     51564,
+     51606
+    ],
+    "r_other_pcs": [
+     51723
+    ],
+    "r_dead_pcs": [],
+    "ld_r_a_pcs": [],
+    "r_pace_critical": false
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": false,
+   "source": "survey",
+   "scope": "2 recording(s), 16006 frames (cut short)",
+   "basis": {
+    "interrupts_accepted": 15781,
+    "isr_slots_touched": [
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": []
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 16006 frames (cut short)",
+   "basis": {
+    "attribute_writes": 60272
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 16006 frames (cut short)",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 5067710,
+    "fresh": 0.9526,
+    "same": 0.1047
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "2 recording(s), 16006 frames (cut short)",
+   "basis": {
+    "copies": 4633812,
+    "same": 0.1047,
+    "fresh": 0.9526
+   }
+  }
+ ]
+}

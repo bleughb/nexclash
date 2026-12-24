@@ -243,6 +243,15 @@
   "decision": "Figures as sprites over the back-buffer composer (the defaults).",
   "next_experiment": "A board run: no stray sprites, pace within 2 % in a busy cavern."
  },
+ "speed": {
+  "build": "57e9b6df0fc78205566d09648a9553a5",
+  "pace": 0.9924,
+  "worst": 0.9873,
+  "how": "emulator (JNext), start + speed test against manic_miner.nex",
+  "frames": 2160,
+  "updates": 478,
+  "date": "2026-12-24"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

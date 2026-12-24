@@ -1,0 +1,213 @@
+{
+ "name": "hop_n_chop",
+ "game": "Hop 'n' Chop (48K)",
+ "doc": "hop_n_chop.md",
+ "engine": "hop_n_chop",
+ "reference": "hop_n_chop",
+ "inputs": {
+  "snapshot": {
+   "name": "hop_n_chop.z80",
+   "md5": "fadf1b11d2d042cef3e6516db0311efa",
+   "path": "hop_n_chop/hop_n_chop.z80",
+   "note": "48K, at the instructions menu"
+  },
+  "recordings": [
+   {
+    "name": "hop_n_chop.rzx",
+    "md5": "e59dfd655a46175b5dd42ed5e6eb7b10",
+    "path": "hop_n_chop/hop_n_chop.rzx",
+    "role": "verify: machine-played, the first room, the player stands still, lost lives and game over (6,000 frames)",
+    "played_by": "machine"
+   }
+  ]
+ },
+ "modules": [
+  "hop_n_chop"
+ ],
+ "own_modules": [
+  "hop_n_chop"
+ ],
+ "data": [
+  "asm/hop_n_chop_hooks.asm",
+  "docs/profiles/hop_n_chop.json",
+  "docs/sites/hop_n_chop.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "hop_n_chop.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 5,
+  "note": "auto: the original and the build whole and in step: registers, all memory, each figure's and object's pixels against the original's screen, the screen each round, no sprite changing under the beam; then the same in 52 forced rooms, the start of the later worlds, the bonus room and the ending; unit cases for all pictures, characters, bubbles and the water, 18 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "hop_n_chop.nex",
+   "md5": "fbae50b6b550af2d46828d16ea9ac2f1"
+  },
+  "sprites": {
+   "file": "hop_n_chop_sprites.nex",
+   "md5": "f7a8c90b909717d1af2e60d0ffd0eeaf"
+  },
+  "sprites_nooutline": {
+   "file": "hop_n_chop_nooutline.nex",
+   "md5": "6bf490d0dd1e0cd1c699264b5fa166b8"
+  },
+  "sprites_joystick": {
+   "file": "hop_n_chop_joystick.nex",
+   "md5": "959b20d27bd8ea0695d8541db205a442"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Hop 'n' Chop (48K)",
+  "engine_col": "hop_n_chop (hop_n_chop.md)",
+  "build": "hop_n_chop_sprites.nex (player, enemies and flying objects as sprites over the clean room)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:hop_n_chop"
+ ],
+ "techniques": [
+  {
+   "application": "hop_n_chop.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "a figure's four sprites change in one burst while the beam is on neither its old nor its new lines",
+   "phases": []
+  },
+  {
+   "application": "hop_n_chop.rom",
+   "id": "patch.whole-altrom-image",
+   "revision": 2,
+   "target": "the game runs the ROM all the time: the whole ROM stays, the stubs in its spare bytes",
+   "phases": []
+  },
+  {
+   "application": "hop_n_chop.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the drawer's 256 clears at 28 MHz, their 30 lines spent on the hooks",
+   "phases": []
+  },
+  {
+   "application": "hop_n_chop.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/hop_n_chop.md#build-b1"
+   ],
+   "coverage": "the recording and 350 frames of a later room on an emulator",
+   "result": "each figure draw takes the original's time on the video line, the other hooks' time is given back there"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/hop_n_chop.md#build-b1"
+   ],
+   "coverage": "all game memory at every hook and round",
+   "result": "nothing reads the figures' pixels: memory stays equal"
+  },
+  "decision": "the game's drawer fed an empty picture, figures and objects as sprites",
+  "next_experiment": "hardware: no torn figure, the player sinks into the water, the bubble cuts what is under it"
+ },
+ "built_from": {
+  "sources": "25894348c6ca4dbb",
+  "outputs": {
+   "sprites": "f7a8c90b909717d1af2e60d0ffd0eeaf",
+   "sprites_nooutline": "6bf490d0dd1e0cd1c699264b5fa166b8",
+   "sprites_joystick": "959b20d27bd8ea0695d8541db205a442"
+  }
+ },
+ "results": [
+  {
+   "application": "hop_n_chop.figures",
+   "check": "registers, memory and every figure pixel of the build against the original after every draw, the screen every round",
+   "scope": "the recording, 52 forced rooms, the bonus room and the ending",
+   "evidence": "games/hop_n_chop.md#build-b1",
+   "status": "pass",
+   "build": "f7a8c90b"
+  }
+ ],
+ "speed": {
+  "build": "f7a8c90b909717d1af2e60d0ffd0eeaf",
+  "pace": 1.0009,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-24"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "f7a8c90b909717d1af2e60d0ffd0eeaf",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 622, (139, -1): look there)",
+    "player-colour": "4 of 14 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: 2 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 651, cell (4, 13)): the figure's own square, or scenery? Look",
+    "figure-holes-see-through": "look item h: the gaps of 2 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 651 at (33, 120))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 622, (139, -1): look there)",
+    "g": "2 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 651, cell (4, 13)): the figure's own square, or s",
+    "h": "the gaps of 2 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 651 at (33, 120))"
+   },
+   "pace": 1.0009,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "f7a8c90b909717d1af2e60d0ffd0eeaf",
+    "note": "not recorded",
+    "builds": {
+     "sprites_nooutline": "6bf490d0dd1e0cd1c699264b5fa166b8",
+     "sprites_joystick": "959b20d27bd8ea0695d8541db205a442"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

@@ -55,7 +55,7 @@ Plain diffs, re-deriving MD5s: LEARNINGS 2.6 (last two).
 Package binary exceptions are exact paths + SHA256 in tools/package_assets.json (documented owner artwork only);
 changing one needs provenance review. Snapshots/builds stay rejected. Bump VERSION, merge, publish a release
 with tag v<VERSION> in the GitHub UI: the release workflow checks VERSION against the tag, builds, smoke-tests and
-attaches the zip. Missing zip: run the workflow with it. Old tags (v0.1.5) fail the check: fix under a new tag. Before a release `python selftest.py --stamp` must PASS.
+attaches the zip. Missing zip: run the workflow with it. Old tags fail: use a new one. Speed: tools/speedtest.py. Before a release `python selftest.py --stamp` must PASS.
 docs/unsupported_dumps.json: also `nxc.py reject`.
 
 ## Lesson consolidation (old notes; new lessons are dispositioned at once, docs/LEARNING.md)

@@ -4,7 +4,8 @@ SHEET.png --layout SHEET_layout.json`) - look sheet with flags.
 Every figure the build shows, at 4x, over black and over the game's scenery colours, beside a copy with
 the flags marked. Figures come from JNext snapshots of the build at the given frames (the sprite layer as
 the Next shows it: nexclash/jnext.py Frame.figures(), an anchor with its relatives and touching sprites
-joined), from saved .jns files, or from a colour sheet and its layout (docs/COLOURS.md: each composite's
+joined; and Layer 2: nexclash/flicker.py layer2_figures(); when Layer 2 carries scenery, its figures are what
+differs between the snapshots, so take several of one room), from saved .jns files, or from a colour sheet and its layout (docs/COLOURS.md: each composite's
 box). Duplicates are dropped. Scenery colours: --scenery '#RRGGBB,..', else the commonest non-black
 colours of the ULA attribute cells in the captured frames.
 
@@ -17,6 +18,7 @@ Flags (Dean's look rules; refactor plan 13, 19, 21):
 - RIM: a white outline: 50% or more of the figure's outer edge pixels white or near white around an inside
   that is mostly not white (a white figure is not a rim).
 Marks on the flag copy (over grey): CUT magenta lines between the pixels, VANISH yellow, RIM cyan.
+No figure in either layer: "0 figures seen: this check proves nothing", never "no flag".
 Writes looksheet.png and looksheet.json (per figure: size, colours, flags) and prints the result block.
 Warns, never refuses. docs/CHECKS.md.
 """
@@ -95,17 +97,25 @@ def flags(px):
     return dict(cuts=cuts(px), vanish=van, rim=rim, rim_px=sorted(white) if rim else [], edge=len(e))
 
 
+def on_layers(frames):
+    """Each frame's figures [{(x, y): rgb}] in the display's coordinates: of the sprite layer, then of Layer 2."""
+    from .flicker import layer2_figures
+    dx, dy = J.PAPER[:2]
+    l2 = layer2_figures([fr.layer2() for fr in frames])
+    return [(fr.figures(), [{(x + dx, y + dy): L[x, y] for x, y in g} for g in figs]) for fr, (L, figs) in zip(frames, l2)]
+
+
 def figures_from_frames(frames):
     out, seen = [], set()
-    for fr in frames:
-        for g in fr.figures():
+    for fr, (sprites, over) in zip(frames, on_layers(frames)):
+        for k, g in enumerate(sprites + over):
             if len(g) < 6:
                 continue
             n = normal(g)
             h = hashlib.md5(repr(sorted(n.items())).encode()).hexdigest()
             if h not in seen:
                 seen.add(h)
-                out.append(dict(px=n, src=os.path.basename(fr.path)))
+                out.append(dict(px=n, src=os.path.basename(fr.path) + (' Layer 2' if k >= len(sprites) else '')))
     return out
 
 
@@ -135,11 +145,11 @@ def scenery_colours(frames, n=2):
     frame shows none), leaving out the global transparency colour (NR 0x14)."""
     from collections import Counter
     cnt = Counter()
-    for fr in frames:
+    for fr, (sprites, over) in zip(frames, on_layers(frames)):
         g = fr.pal.get('global_transparency', 0xE3)
         tr = J.rgb333(g << 1 | (1 if g & 3 else 0))
         cells = set()
-        for fig in fr.figures():
+        for fig in sprites + over:
             xs = [x - J.PAPER[0] for x, _ in fig]
             ys = [y - J.PAPER[1] for _, y in fig]
             for cy in range(max(0, min(ys) // 8 - 1), min(24, max(ys) // 8 + 2)):
@@ -265,7 +275,9 @@ def main(argv=None):
     nc = sum(1 for f in figs if f['flags']['cuts'])
     nv = sum(1 for f in figs if f['flags']['vanish'])
     nr = sum(1 for f in figs if f['flags']['rim'])
-    lines = ['LOOK  %s: %d figures, over black and %s' % (src, len(figs), ', '.join('#%02X%02X%02X' % c for c in scen) or 'no scenery colour'),
+    n2 = sum(1 for f in figs if f['src'].endswith(' Layer 2'))
+    lines = ['LOOK  %s: %d figures%s, over black and %s' % (
+                 src, len(figs), ' (%d of them on Layer 2)' % n2 if n2 else '', ', '.join('#%02X%02X%02X' % c for c in scen) or 'no scenery colour'),
              'CUT    (straight colour cut > 2 px across flat areas): %d figures, %d cuts%s' % (
                  nc, sum(len(f['flags']['cuts']) for f in figs), _which(figs, 'cuts')),
              'VANISH (colour lost against black): %d figures, %d pixels%s' % (
@@ -273,7 +285,7 @@ def main(argv=None):
              'RIM    (white outline): %d figures%s' % (nr, _which(figs, 'rim')),
              'RESULT: %s (warns only); sheet %s' % ('flags on %d of %d figures' % (
                  sum(1 for f in figs if f['flags']['cuts'] or f['flags']['vanish'] or f['flags']['rim']), len(figs))
-                 if nc or nv or nr else 'no flag', os.path.join(a.out, 'looksheet.png'))]
+                 if nc or nv or nr else 'no flag' if figs else '0 figures seen: this check proves nothing', os.path.join(a.out, 'looksheet.png'))]
     J.result_block(lines, os.path.join(a.out, 'RESULT.txt'))
     json.dump([dict(src=f['src'], w=max(x for x, _ in f['px']) + 1, h=max(y for _, y in f['px']) + 1,
                     colours=sorted({'#%02X%02X%02X' % c for c in f['px'].values()}),
@@ -287,11 +299,32 @@ def _which(figs, k):
     return (' (%s)' % ', '.join(ids[:12]) + (' ...' if len(ids) > 12 else '')) if ids else ''
 
 
+def _layer2_check():
+    """The command on made-up frames (Layer 2 with a two-colour box, Layer 2 empty, a sprite). -> failures"""
+    import contextlib
+    import io
+    import tempfile
+    from types import SimpleNamespace
+    from unittest import mock
+    bad = []
+    box = {(20 + x, 30 + y): (219, 0, 0) if y < 4 else (0, 219, 0) for x in range(8) for y in range(8)}
+    for name, sprites, over, want, n in (('Layer 2', [], box, 'flags on 1 of 1 figures', 1), ('nothing', [], {}, '0 figures seen: this check proves nothing', 0),
+                                         ('a sprite', [{(x, y): (219, 0, 0) for x in range(8) for y in range(8)}], {}, 'no flag', 1)):
+        fr = SimpleNamespace(path='f.jns', figures=lambda s=sprites: s, layer2=lambda o=over: o, pal={}, attr_rgb=lambda c: ((0, 219, 219), (0, 0, 0)))
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(J, 'Frame', lambda p, f=fr: f), contextlib.redirect_stdout(io.StringIO()):
+            main(['--jns', 'f.jns', '-o', d])
+            text = open(os.path.join(d, 'RESULT.txt')).read()
+            got = json.load(open(os.path.join(d, 'looksheet.json')))
+        if 'RESULT: ' + want not in text or len(got) != n or ('on Layer 2' in text) is not (name == 'Layer 2'):
+            bad.append((name, text, got))
+    return bad
+
+
 def selfcheck():
     """Synthetic figures: a box cut in two by a straight row boundary (CUT), the same box split along a
     drawn black line (no CUT), dark blue pixels (VANISH), a white ring (RIM); a black outline and a white
-    figure are not flagged."""
-    bad = []
+    figure are not flagged. A figure on Layer 2 is on the sheet, with its cut; frames without a figure prove nothing."""
+    bad = _layer2_check()
     R, G, K, W, B = (200, 0, 0), (0, 200, 0), (0, 0, 0), (255, 255, 255), (0, 0, 120)
     box = {(x, y): R if y < 4 else G for x in range(8) for y in range(8)}
     c = cuts(box)

@@ -2760,7 +2760,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     after picture ('after_scr' None). With a pass address, a side that ran it and then not for `restart` frames has left
     play (game over, the title): its start keys are pressed again, so both sides keep playing (0: never). mask_lines: the notes'
     `- Game mask:` lines (figmask.game_mask_lines()), read from the snapshot and held against what the before side's code reads ('game_masks', game_masks())."""
-    from nexclash import bank128, looksbs, pacerun
+    from nexclash import bank128, jnext, looksbs, pacerun
     from nexclash.simrun import parse_keys
     from skoolkit.snapshot import Snapshot
     if isinstance(at, str):                      # a notes address ('0x8714'): as text it was never counted (0 passes)
@@ -2847,7 +2847,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
             scr = bank128.shown_screen(sim, st)       # the screen on show: bank 7 while 7FFD bit 3 is set (128K)
             if want is not None:                     # a pass is not a frame: within WINDOW frames of the count, the frame
                 lay = shown_layer(tap)                    # showing the original's screen: attributes, then the bitmap away from
-                score = (looksbs.attr_score(ref[k][1], scr), scenery_share(ref[k][1], scr, lay),   # the figures (a scroll a
+                score = (jnext.attr_score(ref[k][1], scr), scenery_share(ref[k][1], scr, lay),   # the figures (a scroll a
                          0 if want[k] else -abs(f - marks[k]))       # line out of phase); by frame, a tie goes to the nearest
                 if not near or score > near[0][0]:  # the sprite layer is judged as it is
                     near[:] = [(score, f, scr, lay, n)]

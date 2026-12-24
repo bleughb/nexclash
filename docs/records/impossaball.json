@@ -1,0 +1,198 @@
+{
+ "name": "impossaball",
+ "game": "Impossaball (Hewson Consultants, 1987, 48K)",
+ "doc": "impossaball.md",
+ "engine": "impossaball",
+ "reference": "impossaball",
+ "inputs": {
+  "snapshot": {
+   "name": "impossaball.z80",
+   "md5": "c4136ea5e3a5c49f2854469fed6eec9d",
+   "path": "impossaball/impossaball.z80",
+   "note": "the file to process"
+  },
+  "recordings": [
+   {
+    "name": "impossaball.rzx",
+    "md5": "121abdb3add025fe52b0cf34f15adcc3",
+    "path": "impossaball/impossaball.rzx",
+    "role": "verify: a play through all 8 levels (56817 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "impossaball"
+ ],
+ "own_modules": [
+  "impossaball"
+ ],
+ "data": [
+  "asm/impossaball_hooks.asm",
+  "docs/profiles/impossaball.json",
+  "docs/sites/impossaball.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "impossaball.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto: every pass of the recording drawn three times from the same state: by the original, by the original without its figures, by the build; the original's picture is its bare floor with exactly the noted figures over it, the build's is the bare floor, its sprites are these figures in the same order; all other memory equal; unit cases (every picture, shift, ladder, ball size, a full ring of patterns, 128 sprites) and negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "impossaball.nex",
+   "md5": "dde8176295d1e7b48f084b90d6959cff"
+  },
+  "sprites": {
+   "file": "impossaball_sprites.nex",
+   "md5": "d36a612946d9837624baba2802527a0d"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Impossaball (48K)",
+  "engine_col": "impossaball (impossaball.md)",
+  "build": "impossaball_sprites.nex (ball, objects and ladders as sprites, each kind in its own colour)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then stage B3."
+ },
+ "checks": [
+  "asm2profile:impossaball"
+ ],
+ "techniques": [
+  {
+   "application": "impossaball.figures",
+   "id": "optimise.pattern-cache",
+   "revision": 4,
+   "target": "205 patterns through a ring of 128",
+   "phases": []
+  },
+  {
+   "application": "impossaball.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "the whole list of sprites between the two halves of the copy, the beam above the picture",
+   "phases": []
+  },
+  {
+   "application": "impossaball.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the time of each plotter call left out is waited out on the video line",
+   "phases": []
+  },
+  {
+   "application": "impossaball.curtain",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "a level's opening: Layer 2 cells become see-through with the game's colour writes",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/impossaball.md#build-b1"
+   ],
+   "coverage": "every pass of the recording: the time of its drawing, original against build",
+   "result": "about 200 T a pass less; the frame interrupt the pass waits for is the same one"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/impossaball.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every reader of the buffers",
+   "result": "only the copier and the plotters read them; collision uses the object list"
+  },
+  "decision": "figures as sprites over the bare floor",
+  "next_experiment": "hardware: the figures show whole at every height, the sound keeps its pitch"
+ },
+ "built_from": {
+  "sources": "811017b5305bccf0",
+  "outputs": {
+   "sprites": "d36a612946d9837624baba2802527a0d"
+  }
+ },
+ "results": [
+  {
+   "application": "impossaball.figures",
+   "check": "the sprites after every pass against the figures the original draws in it",
+   "scope": "the recording",
+   "evidence": "games/impossaball.md#build-b1",
+   "status": "pass",
+   "build": "d36a6129"
+  }
+ ],
+ "speed": {
+  "build": "d36a612946d9837624baba2802527a0d",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-24"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "d36a612946d9837624baba2802527a0d",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 8 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "h": "no figure of the original could be told from its scenery at any moment (8 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "d36a612946d9837624baba2802527a0d",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
