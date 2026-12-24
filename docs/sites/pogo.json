@@ -281,6 +281,34 @@
    "bytes": "2b7cb520fbc9",
    "mask": "ffffffffffff",
    "note": "the game's own delay, HL steps of 26 T (DEC HL / LD A,H / OR L / JR NZ / RET; the LD HL before it is changed by the game: its speed), run for each empty place of the figure walk. Patched: DEC HL / LD A,H / OR L -> JP e_dly, which repays the plotter windows' debt from it"
+  },
+  {
+   "name": "local.bubble.draw",
+   "addr": "0xACA7",
+   "bytes": "1100ad010518",
+   "mask": "ffffffffffff",
+   "note": "the speech bubble of a lost life: LD DE,the picture / LD BC,24 rows of 5 bytes, at H = x, L = y, before the call that stores it. Patched: LD DE -> JP e_bub, which puts a solid bubble of sprites over it"
+  },
+  {
+   "name": "local.bubble.picture",
+   "addr": "0xAD00",
+   "bytes": "0007ffff00",
+   "mask": "ffffffffff",
+   "note": "the bubble's picture, 24 rows of 5 bytes (its first row). Read by the hook, not patched"
+  },
+  {
+   "name": "local.game_over",
+   "addr": "0xDD8C",
+   "bytes": "11c0dd010c00",
+   "mask": "ffffffffffff",
+   "note": "the last life lost, no high score: LD DE,the words / LD BC,12 / the ROM's PR-STRING. Patched: LD DE -> JP e_over, which leaves the words' cells out of the bubble's sprites"
+  },
+  {
+   "name": "local.game_over.words",
+   "addr": "0xDDC0",
+   "bytes": "160b0b47",
+   "mask": "ffffffff",
+   "note": "AT 11,11 and GAME OVER. Not patched"
   }
  ]
 }
