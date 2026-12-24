@@ -1115,7 +1115,7 @@ def auto(a, z80, name, out, say):
     md5 = lambda f: hashlib.md5(Path(f).read_bytes()).hexdigest()
     say('Game      : Thunderbirds (Grandslam, 1989, 128K), Mission 1')
     say('Engine    : thunderbirds; the original plot runs unchanged, the figures\' ink noted at the plotter\'s three stores '
-        'and shown as 4-bit hardware sprites (white characters, yellow objects) over the ULA screen; the figure pass in a '
+        'and shown as 4-bit hardware sprites (dark white characters, yellow objects) over the ULA screen; the figure pass in a '
         '28 MHz pace window')
     ok = True
     plain = out / (name + '.nex')

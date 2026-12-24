@@ -61,17 +61,17 @@
   },
   "sprites": {
    "file": "thunderbirds_sprites.nex",
-   "md5": "c587a552bb2bc7e97f6ab73692945ed0"
+   "md5": "eda99c4e784aca9d1d3797ab4ba68c65"
   }
  },
  "repro": [],
  "status": {
   "title": "Thunderbirds (128K)",
   "engine_col": "thunderbirds (thunderbirds.md)",
-  "build": "thunderbirds_sprites.nex (the original plot runs unchanged; the figures' ink noted at the plotter's three stores and shown as 4-bit hardware sprites, white characters and yellow objects; the sprites change together with the window copy, off the beam; the figure pass in a 28 MHz window as long as the original's)",
+  "build": "thunderbirds_sprites.nex (the original plot runs unchanged; the figures' ink noted at the plotter's three stores and shown as 4-bit hardware sprites, dark white characters and yellow objects; the sprites change together with the window copy, off the beam; the figure pass in a 28 MHz window as long as the original's)",
   "software": "replay IDENTICAL on 1 recording; unit cases; negatives detected (see games/thunderbirds.md)",
   "hardware": "none",
-  "next": "hardware test of the build and the colours; owner colour choice; later missions"
+  "next": "hardware test of the build and the colours; later missions"
  },
  "checks": [
   "asm2profile:thunderbirds"
@@ -132,8 +132,8 @@
   "deps": {
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/thunderbirds_hooks.asm": "d7298f83ff0e5d1b",
-   "docs/profiles/thunderbirds.json": "00c2d0a54b9802e1",
+   "asm/thunderbirds_hooks.asm": "c654002d95f68ec4",
+   "docs/profiles/thunderbirds.json": "3833ca003cd303e6",
    "docs/sites/thunderbirds.json": "550b17f0da252743",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
@@ -175,7 +175,7 @@
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tailplace.py": "398743b1a733aab8",
-   "nexclash/thunderbirds.py": "63d1221690a561a0",
+   "nexclash/thunderbirds.py": "bb9f78e5283dfba2",
    "nexclash/tid128.py": "79ab2984db563644",
    "nexclash/tid128_colour.py": "a1b4857e9371e04e",
    "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
@@ -186,9 +186,9 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "7fc8292ff59cdc5c",
-   "proof": "f0f89501089fb608",
-   "rom": "8c34d957fb2cbbd0",
+   "recipe": "8647323b841354e8",
+   "proof": "692666931b92a894",
+   "rom": "e50ee485fb4a21d2",
    "dispatch": "bdbf195152fe72fa"
   },
   "date": "2026-12-24",
@@ -199,8 +199,8 @@
   "deps": {
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/thunderbirds_hooks.asm": "d7298f83ff0e5d1b",
-   "docs/profiles/thunderbirds.json": "00c2d0a54b9802e1",
+   "asm/thunderbirds_hooks.asm": "c654002d95f68ec4",
+   "docs/profiles/thunderbirds.json": "3833ca003cd303e6",
    "docs/sites/thunderbirds.json": "550b17f0da252743",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
@@ -242,7 +242,7 @@
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tailplace.py": "398743b1a733aab8",
-   "nexclash/thunderbirds.py": "63d1221690a561a0",
+   "nexclash/thunderbirds.py": "bb9f78e5283dfba2",
    "nexclash/tid128.py": "79ab2984db563644",
    "nexclash/tid128_colour.py": "a1b4857e9371e04e",
    "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
@@ -253,9 +253,9 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "7fc8292ff59cdc5c",
-   "proof": "f0f89501089fb608",
-   "rom": "8c34d957fb2cbbd0",
+   "recipe": "8647323b841354e8",
+   "proof": "692666931b92a894",
+   "rom": "e50ee485fb4a21d2",
    "dispatch": "bdbf195152fe72fa"
   },
   "date": "2026-12-24",

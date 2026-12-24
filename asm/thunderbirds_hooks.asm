@@ -775,7 +775,7 @@ regblock:
 ven_end:
         ASSERT ven_end <= 0x3D00
 
-; ---- setup (stub bank, 0xD000): the sprite palette (colour 1 of each 16: white, yellow), transparency, clip window
+; ---- setup (stub bank, 0xD000): the sprite palette (colour 1 of each 16: dark white, yellow), transparency, clip window
         ORG 0xD000              ; not-address: the loader stub's own setup origin
 setup:  nextreg 0x4B,0          ; a 4-bit pattern's colour 0 is transparent
         nextreg 0x43,0x20
@@ -799,8 +799,9 @@ setup:  nextreg 0x4B,0          ; a 4-bit pattern's colour 0 is transparent
         nextreg 0x19,183        ; the play window: x 0-255, y 88-183
         nextreg 0x15,0x01       ; sprites on, in front of the screen
         ret
-; colour 1 of the first 16 the characters' white, colour 1 of the second the objects' yellow
-pal:    db 0x00,0xFF,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+; colour 1 of the first 16 the characters' dark white (0x41 sets the ninth bit from the two blue bits: 5,5,5 as the
+; ULA's white without BRIGHT), colour 1 of the second the objects' yellow
+pal:    db 0x00,0xB6,0,0,0,0,0,0,0,0,0,0,0,0,0,0
         db 0x00,0xFC,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 setup_end:
 

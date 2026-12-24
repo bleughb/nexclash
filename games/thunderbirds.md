@@ -4,7 +4,7 @@ Techniques: `patch.pixel-ownership`, `patch.pace-limiter`
 
 ## Next session
 Version 1.1, 2026-12-24: 1.0 crashed on a Next ("The page under the interrupt" below); the first 1.1 doubled the walking figure and ran too fast in play, too slow in the menu ("The copy and the beam").
-Stage: 3 (build proved, emulator looks done). Owner answer to the stage-1 question still open: the colour default below applies until then.
+Stage: 3 (build proved, emulator looks done). The stage-1 colour question is closed: owner's standard 2026-12-22, below.
 Inputs: game.z80, rec.rzx (54,814 frames, whole of Mission 1), survey out_full; facts and sites in docs/sites/thunderbirds.json.
 Start with: "The copy and the beam", then asm/thunderbirds_hooks.asm.
 Open: a run on a real Next; the colours; animated scenery (rope, lifts) stays on the ULA; later missions.
@@ -25,8 +25,8 @@ Moving figures: yes. Pixel memory redrawn through 100% of the 100 s analysed; pr
 - unknown: exec.game_reads_r, render.paints_figure_attributes, render.composition.xor, sprite working set, who reads the buffer (collision), where figures are composed (which of the 0xB000 callers 0xAF33 / 0xAF6A / 0xAF72 / 0xAF7C / 0xAFBC / 0xAFC2 are figures).
 
 ## Patch plan (STANDARD 4-5)
-- Routine 0xB000: figure plotter: 0xB034 LD (HL),A, 0xB042 LD (HL),A and 0xB062 LD (HL),A store the figure into the buffer
-- Routine 0xFD91: screen copier: 0xFD9E LDI copies the buffer to the screen
+- Routine 0xB000: figure plotter. Evidence: 0xB034 LD (HL),A (as at 0xB042 and 0xB062: the figure goes into the buffer)
+- Routine 0xFD91: screen copier. Evidence: 0xFD9E LDI
 - Chosen: detect.buffer-layout-producer (render.target.back_buffer true; find the producer of 0xE000 before the copy), patch.ink-rectangle-sprites (figure over cell-coloured scenery; deferred predicates render.paints_figure_attributes, design.no_figure_clash to probe in stage 2), patch.pixel-ownership (scenery and figures share one buffer; deferred screen.other_writers_change_figure_bits to probe in stage 2).
 - Rejected: patch.scratch-redirect, patch.xor-shadow, patch.attribute-shadow, patch.runtime-colour-map (mem.hook_page_slot_free is false, measured by the survey); patch.xor-overlay-keep-ula (no XOR composition: the plotter ANDs/ORs, untested for unlisted callers).
 - Blitter evaluation: not evaluated in this conversion (the notes record no blitter costing; hook cost is a CPU-side model) (docs/DDMA.md).
@@ -51,7 +51,7 @@ Also: the recording covers only the first rooms; ask for a recording through eve
 - design (1.1 changed the order, see "The copy and the beam"): leave the original plot running (the ULA keeps the cell-coloured figure ink); the three store hooks note each store into a per-slot ink plane; after the window copy the pass hook publishes 16x16 sprites over exactly those ink pixels in one colour per figure type; the visible clash goes because the sprite covers the figure's ink pixels and the cell colours under and beside it are untouched. Sprites off in the equipment menu (return address test), at room rebuild 0xEC00 and at the non-pass copier callers.
 - peak: bodies 4 sprites each, heads and items 1; at most 6 slots per pass, about 14 to 16 sprites at the worst case (18 by 24x24 boxes) against 128 sprites and 105 per line (docs/LEARNINGS.md); a pattern cache is needed (64 8-bit patterns).
 - inferred: collision is table based (no reader of figure pixels found in the recording); not formally excluded for paths the recording never ran.
-- Colour proposal (owner default): characters bright white, objects (ids 43-49 and small items) bright yellow.
+- Colours: characters dark white (owner's standard 2026-12-22), objects (ids 43-49 and small items) bright yellow.
 - Animated scenery (rope column 0xCD2B, lift and door tiles 0xCB8A) stays on the ULA; flag to the owner.
 
 ## Not covered
@@ -105,14 +105,14 @@ Later missions (separate loads, password RECOVERY), pause, game-over, password s
 - Pace keys: X,Z
 - Pace pass: 0xD9C8
 - See-through effect: no: the plot clears a body's outline out of the scenery and ORs the ink in, both cut by the depth map (0xB02A to 0xB034)
-- Figure colours: fixed: characters (body numbers 0-42, heads) white; objects (body numbers 43-49: the waiting miner, vehicles, crate, stalactite) yellow
-- Player colour: bright white: 1.0's choice, before the dark white default; the game gives him none, he takes the cells' ink
+- Figure colours: fixed: characters (body numbers 0-42, heads; both agents) dark white; objects (body numbers 43-49: the waiting miner, vehicles, crate, stalactite) yellow; the miner's: agent choice, change later
+- Player colour: dark white
 - Figure outline: none: the plot's own mask leaves the outline black on the screen under the sprites
 - Figure mask: none
 - Default 1: met: all three stores of the plotter are hooked (every caller in play); the verify finds every figure pixel under a sprite
 - Default 2: met: the hooks write no screen byte and no colour cell; the verify compares all RAM
 - Default 3: met: the last figure drawn has the lowest sprite numbers; the ink is cut by the game's depth map
-- Default 4: not covered: one fixed colour a figure is met; the characters keep 1.0's bright white, not the dark white default (owner's choice)
+- Default 4: met: one fixed colour a figure in every pose, the characters dark white (owner's standard 2026-12-22)
 - Default 5: not covered: the equipment menu shows no sprite (hide_all); in the pause the figures stay, as in the original
 
 ## Results
