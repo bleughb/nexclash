@@ -265,6 +265,10 @@ def plan(jobs, have=_have, version=_version, here=_here):
     return out
 
 
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import nextrom      # noqa: E402
+
+
 def env():
     """This interpreter first on PATH, with its scripts folders (a `pip install --user` tool such as ruff is found)."""
     e = dict(os.environ)
@@ -278,6 +282,11 @@ def env():
     for k in NO_DOWNLOAD:
         e.pop(k, None)
     return e
+
+
+def rom_line():
+    """The Next's own ROM in this run: named, or its absence said loudly (nextrom). The steps' environment gets it."""
+    return nextrom.settle(os.environ, (os.environ.get('NEXCLASH_REFERENCE'), os.path.join(ROOT, '..', 'specnext', 'reference')))[1]
 
 
 def run_cmd(cmd):
@@ -485,13 +494,14 @@ def main(argv):
         for name, cmd, why in steps:
             print('%-7s %s%s' % ('RUN' if cmd else 'MISSING' if isinstance(why, Missing) else 'SKIPPED', name, '' if cmd else ': ' + why))
         return 0
+    print('prepush: ' + rom_line())
     if a.fix_views:
         code, out = run_cmd('python -m nexclash.records views')
         print('%-7s records views (--fix-views)%s' % ('PASS' if code == 0 else 'FAIL', '' if code == 0 else '\n' + out))
         if code:
             return 1
     code, lines = verdict(steps, *execute(steps, verbose=a.verbose))
-    print('\n'.join(lines))
+    print('\n'.join(lines + (['prepush: ' + rom_line()] if nextrom.LOUD in rom_line() else [])))
     return code
 
 

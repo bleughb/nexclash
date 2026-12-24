@@ -1,0 +1,202 @@
+{
+ "name": "pinball",
+ "game": "Pinball Wizard (16K)",
+ "doc": "pinball.md",
+ "engine": "pinball",
+ "reference": "pinball",
+ "inputs": {
+  "snapshot": {
+   "name": "pinball.z80",
+   "md5": "3e761ca21baea679bd36287d88139713",
+   "path": "pinball/pinball.z80",
+   "note": "the recording's own start snapshot, as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "pinball.rzx",
+    "md5": "3c483a6876624bd99aa999b59cad3729",
+    "path": "pinball/pinball.rzx",
+    "role": "verify: title and play (15,356 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "pinball"
+ ],
+ "own_modules": [
+  "pinball"
+ ],
+ "data": [
+  "asm/pinball_hooks.asm",
+  "docs/profiles/pinball.json",
+  "docs/sites/pinball.json"
+ ],
+ "shared_data": [],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "pinball.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 4,
+  "note": "auto: every pass in both machines from the same state: registers, all memory and the screen; the ball's new pixels under its sprite, the sprites exactly over ball and flippers; unit cases for steps, flippers, the lost ball"
+ },
+ "outputs": {
+  "plain": {
+   "file": "pinball.nex",
+   "md5": "618106007690c021a4718a48e2be1ed8"
+  },
+  "sprites": {
+   "file": "pinball_sprites.nex",
+   "md5": "00f788cc0d29a8dd7af1d1e269e2f914"
+  },
+  "nooutline": {
+   "file": "pinball_nooutline.nex",
+   "md5": "d5e7d83534041e36b020dc8ffef9005d"
+  },
+  "seethrough": {
+   "file": "pinball_seethrough.nex",
+   "md5": "bd58bf7aaea3f9db806ea5c01df3fad9"
+  },
+  "blackball": {
+   "file": "pinball_blackball.nex",
+   "md5": "f2b7606d045151a77578334950f596c3"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Pinball Wizard (16K)",
+  "engine_col": "pinball (pinball.md)",
+  "build": "pinball_sprites.nex (ball and flippers as sprites over the game's own, the ball in one colour with a 1-pixel outline)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:pinball"
+ ],
+ "techniques": [
+  {
+   "application": "pinball.figures",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks run at the game's own speed and never change it",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/pinball.md#results-b1-b2"
+   ],
+   "coverage": "the recording, every pass",
+   "result": "0.996 over the passes"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/pinball.md#results-b1-b2"
+   ],
+   "coverage": "every pass",
+   "result": "the game reads the ball's pixels back; they stay on its screen"
+  },
+  "decision": "sprites laid over the game's own drawing",
+  "next_experiment": "hardware: the ball keeps its colour over every cell, no trail"
+ },
+ "built_from": {
+  "sources": "509be0148fce0333",
+  "outputs": {
+   "sprites": "00f788cc0d29a8dd7af1d1e269e2f914",
+   "nooutline": "d5e7d83534041e36b020dc8ffef9005d",
+   "seethrough": "bd58bf7aaea3f9db806ea5c01df3fad9",
+   "blackball": "f2b7606d045151a77578334950f596c3"
+  }
+ },
+ "results": [
+  {
+   "application": "pinball.figures",
+   "check": "registers, memory and screen at every pass; the sprites over the game's own ball and flippers",
+   "scope": "the recording",
+   "evidence": "games/pinball.md#results-b1-b2",
+   "status": "pass",
+   "build": "00f788cc"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "00f788cc0d29a8dd7af1d1e269e2f914",
+   "date": "2026-12-24",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 1393, (64, 147): look there)",
+    "player-colour": "20 of 20 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"the table, plunger, targets, lights, score, bonus and text stay on the ULA\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (18 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 1393, (64, 147): look there)",
+    "g": "items the notes keep on the ULA (\"the table, plunger, targets, lights, score, bonus and text stay on the ULA\"), where they have the game's attribute squares: co",
+    "h": "no figure of the original could be told from its scenery at any moment (18 figure(s), the build keeps them on its own screen too, or the moments are out of step"
+   },
+   "pace": 0.9927,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "5a6e147ae0673e6a4dbbf1002be95750",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "509ba730913b1dadfb87e6701d937788",
+     "seethrough": "2a8f8d411777c038106b5a44f90a8ae6"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "00f788cc0d29a8dd7af1d1e269e2f914",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "nooutline": "d5e7d83534041e36b020dc8ffef9005d",
+     "seethrough": "bd58bf7aaea3f9db806ea5c01df3fad9",
+     "blackball": "f2b7606d045151a77578334950f596c3"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
