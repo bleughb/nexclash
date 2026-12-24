@@ -274,6 +274,13 @@
    "bytes": "cd6361cd",
    "mask": "ffffffff",
    "note": "after the clearing loop of a lost life: sprites_off_hl goes on here. Not patched"
+  },
+  {
+   "name": "local.delay.loop",
+   "addr": "0xA633",
+   "bytes": "2b7cb520fbc9",
+   "mask": "ffffffffffff",
+   "note": "the game's own delay, HL steps of 26 T (DEC HL / LD A,H / OR L / JR NZ / RET; the LD HL before it is changed by the game: its speed), run for each empty place of the figure walk. Patched: DEC HL / LD A,H / OR L -> JP e_dly, which repays the plotter windows' debt from it"
   }
  ]
 }

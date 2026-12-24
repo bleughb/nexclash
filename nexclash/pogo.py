@@ -59,7 +59,10 @@ HK[LIFE] = ('sprites_off_hl', 3, 'off_hl')
 HK.update({S(n): ('sprites_off', 3, 'off') for n in OFF_SITES})
 ENDS = ('local.list.end_a', 'local.list.end_b')
 HK.update({S(n): ('e_end', 3, 'end') for n in ENDS})
-SITE_NAMES = {PLOT: 'plotter.entry', CLEAR: 'screen.clear', COPY: 'local.menu_copy_f', LIFE: 'local.life_clear'}
+DELAY = S('local.delay.loop')        # the game's own delay: HL steps of 26 T
+DELAY_K = 21                            # not-address: the asm's DLY_K, steps
+HK[DELAY] = ('e_dly', 3, 'delay')
+SITE_NAMES = {DELAY: 'local.delay.loop', PLOT: 'plotter.entry', CLEAR: 'screen.clear', COPY: 'local.menu_copy_f', LIFE: 'local.life_clear'}
 SITE_NAMES.update({S(n): n for n in OFF_SITES + ENDS})
 CALL_KINDS = ('off', 'off_de')
 INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
@@ -635,7 +638,7 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
     Sim = _rw()
     sym, n, kind = HK[pc]
     ret = get(R[RSP]) | get((R[RSP] + 1) & 0xFFFF) << 8
-    if kind == 'plot':
+    if kind in ('plot', 'delay'):
         stop = (ret, (R[RSP] + 2) & 0xFFFF)
     elif kind in ('off', 'off_de'):
         stop = ((pc + 3) & 0xFFFF, R[RSP])
@@ -669,6 +672,10 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
         fl.append('%d figure(s) hidden while the original still shows them (%s pixels lit)' % (len(early), early))
     if kind == 'plot' and not debt and ns.now < t_orig / (1 << (speed & 3)) - 2 * 224:
         fl.append('the window ended %d T before the original with no debt' % (t_orig - ns.now))
+    if kind == 'delay' and not speed and DELAY_K < (R[6] << 8 | R[7]) < 256:    # shorter by the debt, never by more
+        repaid = min(debt * 14, t_orig - DELAY_K * 26)
+        if not -90 <= ns.now - t_orig + repaid <= 90:
+            fl.append('the delay ended %d T off the original less the debt' % (ns.now - t_orig + repaid))
     for i in CMP:
         if so.registers[i] != sp.registers[i]:
             if i == hooklib.R:
@@ -698,7 +705,7 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
         model.plot(get, R, ret)
     elif kind == 'end':
         model.paint()
-    else:
+    elif kind != 'delay':
         model.clear()
         if any(ns.page[WINDOWS:WINDOWS + NLIVE * WC * WR]):
             fl.append('a cleared layer still holds pixels: the next figure in it would show them')
@@ -809,9 +816,11 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, z80=None, keys=
 
         def before(h, pc):
             prev, h.prev = h.prev, pc
+            if pc in INTER_SITE and INTER_SITE[pc] == DELAY and prev < hwaddr.BANK_SIZE:
+                return          # back from an interrupt taken in the delay
             if pc in INTER_SITE and prev not in (pc - 1, pc - 2, pc - 3):
                 h.fail('jump into a patched instruction', (pc,))
-            if pc not in HK or (pc == PLOT and prev == LOOP):
+            if pc not in HK or (pc == PLOT and prev == LOOP) or (pc == DELAY and prev != DELAY - 3):
                 return
             R = h.sim.registers
             kind = HK[pc][2]
@@ -894,6 +903,22 @@ def unit_tests(patch, states):
                 c['%s cases' % kind] += 1
                 if fl:
                     c['%s: %s FAIL!' % (kind, fl[0])] += 1
+    # the game's delay: every debt from none to over the delay's length, short and long delays
+    if states:
+        base = next(s for s in states if s[0] == 'plot')
+        for speed in hooklib.CLOCKS:
+            for steps in (1, DELAY_K, DELAY_K + 1, DELAY_K + 2, 100, 197, 225, 253, 255, 256, 1000):
+                for debt in (0, 1, 2, 37, 200, 400, 4992):
+                    R = list(base[2])
+                    R[RPC], R[6], R[7] = DELAY, steps >> 8, steps & 255
+                    ns, model = base[4].copy(patch), base[5].copy()
+                    ns.page[PCODE:PCODE + len(patch.page_code)] = patch.page_code
+                    ns.page[PACE + 4], ns.page[PACE + 5] = debt & 255, debt >> 8
+                    ns.nr[hwaddr.NR_TURBO] = speed
+                    fl, _k, _t, _v = event(patch, DELAY, base[3].__getitem__, R, ns, model, alt, psite)
+                    c['delay debt cases'] += 1
+                    if fl:
+                        c['delay: %s FAIL!' % fl[0]] += 1
     # the menu sites the recording does not reach: each from a plot case's state with figures shown (PC at the site)
     if shown:
         base = next(s for s in states if s[0] == 'plot' and s[5].order)
@@ -935,6 +960,7 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('speed left at 28 MHz', 'neg_spd', b'\xf1\0\0\0'),
     ('depth by start order (no move to the front)', 'neg_front', b'\0\0\0'),
     ('the pace window not waited', 'neg_wait', b'\0\0\0'),
+    ('the game\'s delay cut with no debt to repay', 'neg_dly', b'\0\0\0'),
     ('a menu screen leaves the layers', 'neg_off', b'\0\0\0'),
     ('a figure in another class\'s colour', 'neg_ink', b'\x7d'),
     ('clear pattern rows skipped that are not known clear', 'neg_skip', b'\x3e\x00'),

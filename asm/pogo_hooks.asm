@@ -88,8 +88,9 @@ V_W     EQU ST+0x1E4            ; not-address: fill: 4 bytes, this row's figure 
 HLIB_V_PACE EQU ST+0x1C0        ; not-address: 26 bytes of the pace library's state (zero at start)
 HLIB_PACE_NL EQU 312            ; not-address: lines a frame, 48K timing
         DEFINE HLIB_PACE_LEAN
-        DEFINE HLIB_PACE_CAP 4992 ; not-address: the debt cap: one frame (312 lines x 16): a busy stretch is not repaid as a fast one
-T_OUT   EQU 620                 ; not-address: T at 3.5 MHz a call spends where the window does not see it (the site's JP and
+        DEFINE HLIB_PACE_CAP 1664 ; not-address: the debt cap, a third of a frame (104 lines x 16): the most owed before the next
+                                ; delay repaid it was a fifth of a frame (20000 frames, solid figures too)
+T_OUT   EQU 606                 ; not-address: T at 3.5 MHz a call spends where the window does not see it (the site's JP and
                                 ; the save before the opening, the wait's end after its last line reading, rest from the
                                 ; caller's speed on), measured with the video line running on from call to call; at 256
                                 ; every call lost some 360 T that no later window repaid
@@ -135,6 +136,8 @@ R_CLR   EQU 88                  ; not-address
 R_OFF   EQU 122                  ; not-address
 R_OFFDE EQU 122                  ; not-address
 R_LIFE  EQU 89                  ; not-address
+R_DLY   EQU 123                 ; not-address
+DLY_K   EQU 21                  ; not-address: the delay hook's own time in steps of the delay (26 T at 3.5 MHz)
 R_END   EQU 123                  ; not-address
 
         ORG 0x386E
@@ -399,6 +402,93 @@ neg_end:
         call rest
         R_EXIT
         jp SITE_LOCAL_LIST_NEXT
+
+; ---- the game's own delay (one for each empty place of the figure walk): DEC HL / LD A,H / OR L -> JP e_dly ----------
+; HL steps of 26 T, nothing else in it. The debt of the plotter windows is repaid here: the delay is shorter by the debt
+; (hlib_debt_repay), never by more, and by the hook's own time. The remaining steps run at the caller's speed, so the
+; registers at the end are the loop's own; R is advanced by the steps left out.
+e_dly:  R_ENTRY
+        call save
+        ld ix,0
+        add ix,sp
+        ld l,(ix+20)            ; HL: the steps to run
+        ld h,(ix+21)
+        ld de,DLY_K
+        or a
+        sbc hl,de
+        ld a,0
+        jr c,dl_r
+        jr z,dl_r               ; too short to hold the hook: as it is
+        push hl                 ; the steps left once the hook's time is paid
+        ld a,h
+        or a
+        jr z,dl_1
+        ld l,255                ; at most 255 steps repay at once
+dl_1:   ld h,0
+        dec l                   ; the last step always runs
+        ld d,h
+        ld e,l
+        srl e
+        srl e
+        srl e
+        add hl,hl
+        sbc hl,de
+        srl e
+        srl e
+        or a
+        sbc hl,de               ; x (2 - 1/8 - 1/32): the steps' time in 1/16 lines (13/7), never above it
+neg_dly:
+        call dl_repay           ; HL = 1/16 lines to skip
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,hl
+        add hl,de
+        add hl,hl
+        ld a,l                  ; x 10 (the skip is under 474, so x 138 fits)
+        push hl
+        ld h,e
+        ld l,0
+        srl d
+        rr h
+        rr l                    ; x 128
+        pop de
+        add hl,de
+        ld e,h                  ; x 138 / 256 = 7/13: the steps to skip
+        ld d,0
+        pop hl
+        or a
+        sbc hl,de               ; the steps to run
+        ld (ix+20),l
+        ld (ix+21),h
+        ld a,e
+        add a,DLY_K
+        add a,a
+        add a,a                 ; four M1s a step left out
+dl_r:   add a,R_DLY
+        call r_fix
+        call rest
+        R_EXIT
+dl_l:   dec hl
+        ld a,h
+        or l
+        jr nz,dl_l
+        ret
+; dl_repay: the library's hlib_debt_repay (HLIB_PACE_LEAN leaves it out): HL = the delay's time -> HL = the part of it to
+; skip, the debt less that.
+dl_repay:
+        ex de,hl
+        ld hl,(HLIB_V_PACE + 4)
+        or a
+        sbc hl,de
+        jr c,dr_all             ; less debt than the delay: skip the debt
+        ld (HLIB_V_PACE + 4),hl
+        ex de,hl
+        ret
+dr_all: ld hl,(HLIB_V_PACE + 4)
+        ld de,0
+        ld (HLIB_V_PACE + 4),de
+        ret
 
 ; ---- menu screens: CALL CL-LINE -> CALL sprites_off; LD DE,screen -> CALL sprites_off_de ---------------------------
 ; the screen is cleared and a new one copied in without the plotter: the ROM's clear first, the old picture's figures with
