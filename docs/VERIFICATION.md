@@ -368,6 +368,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Video Pool (48K) (video_pool): `video_pool.nex` 9610ac66f52d2058040c2b42887f2300, `video_pool_sprites.nex` 913714c0eb85a552af9a8ecb1649bbb1; verified never
 - Way of the Tiger (way_of_the_tiger_1986_kixx): `way_of_the_tiger_1986_kixx.nex` 4b00abdadcad716c489519c8447c3233, `way_of_the_tiger_1986_kixx_sprites.nex` 89e8f8cd6bf1b9d9d3f89cdedf1a9a1c; verified 2026-12-19 (machine-played; deferred to a person 2026-12-19: first round on a machine-played recording only; a person's playthrough is owed before this counts as fully verified)
 - Zombie Calavera Prologue (48K) (zombie_calavera_prologue): `zombie_calavera_prologue.nex` b3f690869c25c92c6f46be62771a0326, `zombie_calavera_prologue_sprites.nex` 30852201c33958cb7fda0be6f09c55ea, `zombie_calavera_prologue_coloured.nex` a371bfebfe4dcffa3e2e4c08426f9f91, `zombie_calavera_prologue_nooutline.nex` adfb0cde568de918dcf9053c57cef5cc; verified never
+- Zorro (48K) (zorro): `zorro.nex` e8bc019a7e0658f7b5416bd29cee1bc8, `zorro_sprites.nex` aaf05804800f5ddfa235535f62df06d0, `zorro_nooutline.nex` ac2680e3eb7e69537dbca94f31c9364c, `zorro_black.nex` eea104b687e3e3bdb3c8b76f4c2dcc11, `zorro_red.nex` f0612aab5384572833523659c84d289f; verified never
 - Zynaps (48K) (zynaps): `zynaps.nex` 3883e4d7a62715f5f123ab13dfd66b29, `zynaps_sprites.nex` 6efd028e608bfcf4abfc02f2adb2ee3e; verified 2026-12-20
 <!-- end generated -->
 

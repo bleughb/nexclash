@@ -9697,6 +9697,38 @@
     }
    ]
   },
+  "55dee0215529af326a5b2958e472c702": {
+   "game": "Zorro (48K)",
+   "doc": "zorro.md",
+   "nex": {
+    "plain": "e8bc019a7e0658f7b5416bd29cee1bc8",
+    "sprites": "aaf05804800f5ddfa235535f62df06d0",
+    "sprites_nooutline": "ac2680e3eb7e69537dbca94f31c9364c",
+    "sprites_black": "eea104b687e3e3bdb3c8b76f4c2dcc11",
+    "sprites_red": "f0612aab5384572833523659c84d289f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "zorro",
+     "game": "Zorro (48K)",
+     "doc": "zorro.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e8bc019a7e0658f7b5416bd29cee1bc8",
+      "sprites": "aaf05804800f5ddfa235535f62df06d0",
+      "sprites_nooutline": "ac2680e3eb7e69537dbca94f31c9364c",
+      "sprites_black": "eea104b687e3e3bdb3c8b76f4c2dcc11",
+      "sprites_red": "f0612aab5384572833523659c84d289f"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "de929eb17798c9bbcd5987e24b39dc3b": {
    "game": "Zynaps (48K)",
    "doc": "zynaps.md",
