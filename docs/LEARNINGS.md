@@ -41,7 +41,7 @@ BRIEFING - with its reason.
   a line + 1 T apart) and shift its delays by the result. No simulated machine here has a floating bus,
   so a state saved later keeps a wrong value: `load` starts such a tape at the loader's USR call (or
   warns); any other snapshot must be from before the first instruction. (4) An IM 2 handler shorter
-  than the interrupt pulse is entered twice: 38 T was, 42 T not (2026-12-24).
+  than the interrupt pulse is entered twice (a board: 38 T was, 42 not).
 - ED 7E (undocumented IM 2) sets IM 2 only from core 3.01.08 on (core changelog). A game using it
   (copy protection does) misbehaves on older cores; check for ED 7E when a hardware report from
   an older core differs from the emulator. OUT (C),0 (ED 71) outputs 0 on the Next (NMOS
