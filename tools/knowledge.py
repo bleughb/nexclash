@@ -299,7 +299,7 @@ def add_evidence(x, game, quote, text=None, shown='unknown', read=None):
     if shown not in SHOWN:
         return False, '--shown: one of %s' % ', '.join(SHOWN)
     x.setdefault('evidence', []).append(dict(game=rel, text=(text or q)[:EVIDENCE_MAX], quote=q, shown_on=shown))
-    return True, 'added; ' + tag
+    return True, 'added%s; %s' % (' (the card is full now: %d of %d)' % (EVIDENCE_ITEMS, EVIDENCE_ITEMS) if len(x['evidence']) == EVIDENCE_ITEMS else '', tag)
 
 
 def duplicates(shared_rows, floor=0.6):
@@ -832,6 +832,28 @@ def check():
     return fail
 
 
+def over_full(x):
+    """What to do with a lesson card that holds too many evidence items (two pull requests can each add one and pass alone)."""
+    ev = x.get('evidence') or []
+    drop = [e.get('game') for e in ev if e.get('shown_on') == 'unknown'] or [e.get('game') for e in ev]
+    return ('the card is over full: %d evidence items, at most %d. Take %d out; the game\'s notes keep the tag [kb %s: ...], which still counts '
+            'it. First to go, not shown on a machine: %s' % (len(ev), EVIDENCE_ITEMS, len(ev) - EVIDENCE_ITEMS, x.get('id'), ', '.join(map(str, drop))))
+
+
+def full_cards(rows=None):
+    """The lesson cards that take no more evidence -> [line for a warning] (one line: it is a state, no fault)."""
+    if rows is None:
+        rows = []
+        for rel in _rels(LESSONS + '/*.json'):
+            try:
+                rows.append(json.loads(_read(rel)))
+            except ValueError:                              # check_lessons() reports it
+                pass
+    full = sorted(str(x.get('id')).replace('lesson.', '', 1) for x in rows if len(x.get('evidence') or []) == EVIDENCE_ITEMS)
+    return ['%d card(s) are full (%d of %d): replace an evidence item there, do not add one; a game that only met the lesson tags it in its '
+            'notes. %s' % (len(full), EVIDENCE_ITEMS, EVIDENCE_ITEMS, ', '.join(full))] if full else []
+
+
 def check_lessons(cs, preds):
     fail, everyone = [], {}
     for rel in _rels(LESSONS + '/*.json'):
@@ -853,8 +875,10 @@ def check_lessons(cs, preds):
         if not x.get('words') or not x.get('as_of'):
             bad('needs words and as_of (the VERSION it was written for)')
         ev = x.get('evidence') or []
-        if not ev or len(ev) > EVIDENCE_ITEMS:
+        if not ev:
             bad('needs 1 to %d evidence items' % EVIDENCE_ITEMS)
+        if len(ev) > EVIDENCE_ITEMS:
+            bad(over_full(x))
         for e in ev:
             g = e.get('game') or ''
             doc = bool(re.fullmatch(r'docs/[\w./-]+\.md', g)) and '..' not in g and os.path.exists(os.path.join(ROOT, g))
@@ -1041,6 +1065,12 @@ def selfcheck():
             or add_evidence(one, 'g8', 'not in the notes at all, no', read=notes)[0] \
             or add_evidence(dict(one, evidence=[{}] * EVIDENCE_ITEMS), 'g8', 'tail is at $5B00 and the loader', read=notes)[0]:
         bad.append('selfcheck add_evidence')
+    six = dict(one, id='lesson.six', evidence=[{'game': 'games/g%d.md' % i, 'shown_on': 'unknown' if i == 3 else 'emulator'} for i in range(6)])
+    seven = dict(six, evidence=six['evidence'] + [{'game': 'games/g9.md', 'shown_on': 'emulator'}])
+    warned = full_cards([six, seven, one])
+    if len(warned) != 1 or not warned[0].startswith('1 card(s) are full (6 of 6)') or not warned[0].endswith('. six') or full_cards([one]) \
+            or 'over full: 7 evidence items, at most 6. Take 1 out' not in over_full(seven) or not over_full(seven).endswith('games/g3.md'):
+        bad.append('selfcheck full cards: %s %s' % (warned, over_full(seven)))
     dup = duplicates(sh + [dict(id='lesson.c', claim='NEXLOAD overwrites 5B00 at boot', words=['printer'])])
     if [(a['id'], b['id']) for _, a, b in dup] != [('lesson.a', 'lesson.c')]:
         bad.append('selfcheck duplicates: %s' % [(a['id'], b['id']) for _, a, b in dup])
@@ -1089,6 +1119,7 @@ def main(argv):
         return 0
     if cmd == 'check':
         bad = check()
+        print(''.join('WARN lesson cards: %s\n' % w for w in full_cards()), end='')
         print('\n'.join(bad) or 'knowledge check OK')
         return 1 if bad else 0
     if cmd == 'coverage':
