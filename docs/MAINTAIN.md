@@ -1,6 +1,6 @@
 # Maintainers (Dean and sessions with push access to bleughb/nexclash)
 
-Read this for: a maintainer's game session at stage 3 or 5, merging a contribution, a release, lesson consolidation.
+For a game session at stage 3 or 5 (prompts: MAINTAINER_PROMPTS.md), merging a contribution, a release, lessons.
 
 ## Repos and setup
 - SkoolKit 10.2 only (requirements.txt): a stamp names it.

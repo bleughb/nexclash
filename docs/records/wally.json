@@ -121,6 +121,15 @@
   },
   "date": "2026-10-13"
  },
+ "speed": {
+  "build": "dac2ee8116d5e7fbcfa29dcd0853b2ba",
+  "pace": 1.0748,
+  "worst": 1.0698,
+  "how": "emulator (JNext), start + speed test against wally.nex",
+  "frames": 1418,
+  "updates": 397,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

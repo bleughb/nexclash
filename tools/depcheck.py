@@ -3,7 +3,7 @@
     python tools/depcheck.py [--for convert|build|maintain] [--all] [--json]
     (default: the required rows and a count of the optional ones; --all prints every row)
     python tools/depcheck.py --table        the markdown table of docs/DEPENDENCIES.md (generated from docs/dependencies.json)
-    python tools/depcheck.py --selfcheck    no game data: planted failures + the table and the pins agree with their sources
+    python tools/depcheck.py --selfcheck    no game data: planted failures + the tables, docs/SOFTWARE.md and the pins agree with their sources
 
 Exit 0 when every REQUIRED item for the use is present, 1 otherwise. It only looks (stdlib only, no network): it never
 downloads, builds or installs anything. Versions come from requirements.txt and the pin.json files, never written twice.
@@ -238,6 +238,42 @@ def table_problems(root=ROOT, text=None):
     return bad
 
 
+SOFTWARE_DOC = 'docs/SOFTWARE.md'
+SOFTWARE_USES = {'## To patch a game': 'convert', '## To try it without a Next': 'convert', '## To add or check games': 'build'}
+
+
+def software_problems(root=ROOT, text=None, deps=None):
+    """The readers' list (docs/SOFTWARE.md, hand-written) against dependencies.json: every item has one row in a section of
+    SOFTWARE_USES, with its version number and source link, and says "must" first exactly when that use requires it."""
+    try:
+        text = text if text is not None else open(os.path.join(root, SOFTWARE_DOC), encoding='utf-8').read()
+    except OSError:
+        return ['%s is missing' % SOFTWARE_DOC]
+    rows, use = {}, None
+    for line in text.splitlines():
+        if line.startswith('## '):
+            use = SOFTWARE_USES.get(line.strip())
+        elif use and line.startswith('| '):
+            c = [x.strip() for x in line.strip().strip('|').split('|')]
+            rows.setdefault(c[0], []).append((use, c))
+    bad, reqs = [], _pins(root)['requirements']
+    for d in deps or load(root):
+        got = rows.get(d['name'], [])
+        if len(got) != 1 or len(got[0][1]) != 5:
+            bad.append('%s: %s needs one row of 5 cells, has %d' % (SOFTWARE_DOC, d['name'], len(got)))
+            continue
+        use, (_, _, need, version, where) = got[0]
+        spec = d.get('pin') or (reqs.get(d['dist'].lower(), '') if d['kind'] == 'pip' else d['version'])
+        num = re.search(r'\d+(?:\.\d+)+|\d+|commit \w+', spec)
+        if num and not re.search(r'(?<![\w.])%s(?![\w]|\.\d)' % re.escape(num.group()), version):
+            bad.append('%s: %s: version "%s" does not name %s' % (SOFTWARE_DOC, d['name'], version, num.group()))
+        if d['source'].startswith('http') and d['source'] not in where:
+            bad.append('%s: %s: link differs from %s' % (SOFTWARE_DOC, d['name'], d['source']))
+        if (need.split()[0].strip(',;') == 'must') != (d['use'][use] == 'required'):
+            bad.append('%s: %s: "%s", but %s for %s in dependencies.json' % (SOFTWARE_DOC, d['name'], need, d['use'][use], use))
+    return bad
+
+
 def pin_problems(root=ROOT, deps=None):
     """The JSON and the pins agree: every requirements.txt package listed, ruff = CI pin, sjasmplus/ZX0 pins, no unverified claim hidden."""
     deps, pins, bad = deps or load(root), _pins(root), []
@@ -265,12 +301,17 @@ def pin_problems(root=ROOT, deps=None):
 
 
 def selfcheck():
-    bad = pin_problems() + table_problems()
+    bad = pin_problems() + table_problems() + software_problems()
     deps = load()
     # planted drift: a changed table cell and a changed pin must both be found
     t = open(os.path.join(ROOT, 'docs', 'DEPENDENCIES.md'), encoding='utf-8').read()
     if not table_problems(text=t.replace('| SkoolKit |', '| SkoolKat |')):
         bad.append('planted table drift not found')
+    s = open(os.path.join(ROOT, SOFTWARE_DOC), encoding='utf-8').read()
+    for old, new in (('| git |', '| got |'), ('| 1.24.0 exactly |', '| 1.24.1 exactly |'), ('https://skoolkit.ca', 'https://example.org'),
+                     ('| runs everything | must |', '| runs everything | optional |')):
+        if old not in s or not software_problems(text=s.replace(old, new)):
+            bad.append('planted fault in %s not found: %s' % (SOFTWARE_DOC, new))
     planted = [dict(d, pin='0.0.1') if d['id'] == 'ruff' else d for d in deps]
     if not pin_problems(deps=planted):
         bad.append('planted ruff pin drift not found')

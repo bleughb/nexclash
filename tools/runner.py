@@ -1829,7 +1829,7 @@ def _b2_record(ctx):
 
 
 CARD_BUDGET_STEP = 'technique cards keep their 600-word budget (a card edit of this stage is caught here, not at B3)'
-VIEWS_STEP = ('the generated views (STATUS.md, docs/VERIFICATION.md, docs/profiles/verified.json) match the records: a file '
+VIEWS_STEP = ('the generated views (STATUS.md, GAMES.md, docs/VERIFICATION.md, docs/profiles/verified.json) match the records: a file '
               'test before the counted runs, so stale views are refused here and spend no attempt (the runner never writes them)')
 
 
@@ -5850,7 +5850,7 @@ def selfcheck():
     from nexclash import records as recs_
     v_ = [(p, 9, 4) for p in recs_.VIEW_FILES]
     gen = lambda t: 'a\n%s\n%s\n%s\nb\n' % (recs_.GEN_BEGIN, t, recs_.GEN_END)      # noqa: E731
-    want(len(v_) == 3 and not foreign_files('zed', v_, {}, views=True) and len(foreign_files('zed', v_, {})) == 3
+    want(len(v_) == 4 and not foreign_files('zed', v_, {}, views=True) and len(foreign_files('zed', v_, {})) == 4
          and not foreign_files('zed', v_[:1], {}, {v_[0][0]: (gen('x'), gen('y'))}, views=True)
          and 'outside the part' in str(foreign_files('zed', v_[:1], {}, {v_[0][0]: (gen('x'), gen('y') + 'z')}, views=True))
          and foreign_files('zed', [('docs/profiles/other.json', 1, 0)], {}, views=True) and foreign_files('zed', [('docs/STATUS.md', 1, 0)], {}, views=True),

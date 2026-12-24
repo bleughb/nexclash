@@ -20,7 +20,7 @@ A verified stamp follows the game's OUTPUT BYTES, not its source files (owner, 2
     the shared verification code; it replaces "one representative per engine").
 Unchanged games are not touched. STATUS.md's table, VERIFICATION.md's checksum list and
 docs/profiles/verified.json are generated from the records (views(); `python -m nexclash.records
-views`), so a game session edits only its own record.
+views`; GAMES.md too, with docs/games_table.json), so a game session edits only its own record.
 
     python -m nexclash.records plan            what the current tree needs (no running)
     python -m nexclash.records views [--check] regenerate (or check) the generated views
@@ -93,6 +93,7 @@ import posixpath
 import re
 import sys
 import tempfile
+import urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from .recstore import RECORDS, load, all_records, rom_identity       # reading: build modules import recstore, not this file
@@ -1287,7 +1288,7 @@ def grade_selfcheck():
 
 
 def selfcheck():
-    return _selfcheck() + dispatch_selfcheck() + blocked_selfcheck()
+    return _selfcheck() + dispatch_selfcheck() + blocked_selfcheck() + games_selfcheck()
 
 
 def _selfcheck():
@@ -1776,6 +1777,138 @@ def verified_selfcheck():
     return bad
 
 
+# GAMES.md: the short game list (name, published patch, mark, month added). What the records do not hold stands in
+# docs/games_table.json, one line per record; a new record needs no line.
+GAMES_TABLE = os.path.join(ROOT, 'docs', 'games_table.json')
+NXC_URL = 'https://github.com/jattree/nxc/blob/main/'
+_DATED = re.compile(r'\((?:19|20)[\dx]{2}(?:-\d\d(?:-\d\d)?)?\)\(')
+_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()
+
+
+def _title_key(text):
+    """A title without its brackets, article and punctuation, to compare a file name with a game."""
+    t = re.sub(r'\([^)]*\)|\[[^\]]*\]', '', text).strip().lower()
+    t = re.sub(r'^(.*), (the|la|el)\b', r'\2 \1', t)
+    return re.sub(r'[^a-z0-9]', '', re.sub(r'^(the|la|el) ', '', t))
+
+
+def database_name(rec, row):
+    """The full database name, flags included: the table's `name`; else an edition's title ('X - (year)(publisher)...');
+    else a snapshot or tape file name of the game's title carrying year and publisher; else the record's title."""
+    if row.get('name'):
+        return row['name']
+    title = re.sub(r' \(edition\)$', '', (rec.get('status') or {}).get('title', rec['game']))
+    if ' - (' in title and _DATED.search(title):
+        return title.replace(' - (', ' (', 1)
+    inputs = rec.get('inputs') or {}
+    files = [inputs.get('snapshot') or {}] + [f for t in inputs.get('tapes') or [] for f in t.get('files', [])]
+    for f in files:
+        name = re.sub(r'\.\w{2,4}$', '', f.get('name') or '')
+        m = _DATED.search(name)
+        if m and _title_key(name[:m.start()]) == _title_key(rec['game']):
+            return name
+    return title
+
+
+def short_name(full):
+    """The database name without dump flags, side and English-language tags; a [128K] / [48-128K] flag stays as (128K)."""
+    size = re.search(r'\[(16K|48K|128K|48K?-128K)\]', full)
+    name = re.sub(r'\[[^\]]*\]|\((?:Side [AB]|en|en-es)\)', '', full).strip()
+    name = re.sub(r' \((?:48K|128K)\)(?= \((?:19|20)\d\d)', '', name)           # 'X (128K) (1987)(...)(128K)'
+    if size and 'K)' not in name:
+        name += '(%s)' % size.group(1)
+    return name
+
+
+def added_month(rec, row):
+    """'Nov 2026': the table's `added` (from git history, which a shallow checkout lacks), else the earliest date the
+    record itself holds (its mark history, its check), so a new game needs no hand step."""
+    d = row.get('added')
+    if not d:
+        m = rec.get('mark') or {}
+        dates = [e.get(k) for e in [m] + m.get('history', []) for k in ('date', 'earned')]
+        dates.append((rec.get('checked') or {}).get('date'))
+        d = min((x for x in dates if x), default='')
+    return '%s %s' % (_MONTHS[int(d[5:7]) - 1], d[:4]) if d else '-'
+
+
+def view_games(recs, table):
+    """GAMES.md's table: one row per game, sorted by name. An edition (another dump of a game) gets no row: its patches
+    stand in the game's own row, its details in STATUS.md. Where two rows have one short name, those keep
+    their flags, then the title's own distinction, then a number."""
+    rows, others = [], {}
+    for r in recs:
+        if 'edition' in r:
+            others.setdefault(r['edition'], []).extend(table.get(r['name'], {}).get('nxc', []))
+    for r in recs:
+        if r.get('in_status', True) and 'edition' not in r and not table.get(r['name'], {}).get('hide'):
+            row = dict(table.get(r['name'], {}))
+            row['nxc'] = row.get('nxc', []) + others.get(r['name'], [])
+            full = database_name(r, row)
+            rows.append([short_name(full), full, r, row])
+    for step in ('flags', 'title', 'number'):
+        groups = {}
+        for x in sorted(rows, key=lambda x: x[2]['name']):
+            groups.setdefault(x[0].casefold(), []).append(x)
+        for same in groups.values():
+            if len(same) < 2:
+                continue
+            for n, x in enumerate(same, 1):
+                name, full, r, _ = x
+                if step == 'flags':
+                    if len({y[1] for y in same}) > 1:
+                        x[0] = full
+                elif step == 'number':
+                    x[0] = '%s #%d' % (name, n)
+                else:
+                    own_words = re.search(r'\(([^()]*)\)$', (r.get('status') or {}).get('title', ''))
+                    if own_words and own_words.group(0) not in name:
+                        x[0] = '%s %s' % (name, own_words.group(0))
+    out = ['| Game | NXC patch | Status | Added |', '|---|---|---|---|']
+    for name, _, r, row in sorted(rows, key=lambda x: (x[0].casefold(), x[2]['name'])):
+        links = []
+        for path in row.get('nxc', []):
+            tag = re.search(r'(\[[^\]/]*\])\.nxc$', path)
+            label = 'NXC ' + tag.group(1)[1:-1] if tag and len(row['nxc']) > 1 else 'NXC'
+            links.append('[%s](%s%s)' % (label, NXC_URL, urllib.parse.quote(path)))
+        mark = (r.get('mark') or {}).get('mark')
+        status = mark.capitalize() if mark else '-'
+        if board_say(r, 'fail'):                            # no mark is shown alone beside a board fail (mark_cell)
+            status += ' (BOARD FAIL)'
+        out.append('| %s | %s | %s | %s |' % (name, ', '.join(links) or 'not yet', status, added_month(r, row)))
+    return GEN_BEGIN + '\n' + '\n'.join(out) + '\n' + GEN_END
+
+
+def games_table():
+    with open(GAMES_TABLE, encoding='utf-8') as f:
+        return json.load(f)['games']
+
+
+def games_selfcheck():
+    """view_games() on made-up records, and every line of docs/games_table.json names a record. -> failures"""
+    def rec(name, game='Zed', title=None, mark='beta', **kw):
+        return dict({'name': name, 'game': game, 'status': {'title': title or game},
+                     'mark': {'mark': mark, 'date': '2027-02-03', 'history': [{'date': '2027-01-09'}]}}, **kw)
+    tape = {'tapes': [{'files': [{'name': 'Zed (1987)(Acme)(Side A).tzx'}]}]}
+    recs = [rec('z', inputs=tape),
+            rec('z_ed1', title='Zed - (1987)(Acme)[a] (edition)', mark='gold', edition='z'),
+            rec('old', 'Old', 'Old (from the tape)', 'silver'), rec('old2', 'Old', 'Old', 'bronze'),
+            rec('gone', 'Gone', in_status=False), rec('hid', 'Hid'),
+            rec('y', 'Why'), rec('y_ed1', 'Why', 'Why (edition)', edition='y'), rec('y_ed2', 'Why', 'Why (edition)', edition='y')]
+    got = view_games(recs, {'hid': {'hide': True}, 'old': {'name': 'Old', 'added': '2026-10'},
+                            'z': {'nxc': ['patches/Zed (1987)(Acme)/Zed [a].nxc']}}).split('\n')[3:-1]
+    want = ['| Old | not yet | Bronze | Jan 2027 |',
+            '| Old (from the tape) | not yet | Silver | Oct 2026 |',
+            '| Zed (1987)(Acme) | [NXC](%spatches/Zed%%20%%281987%%29%%28Acme%%29/Zed%%20%%5Ba%%5D.nxc) | Beta | Jan 2027 |' % NXC_URL,
+            '| Why | not yet | Beta | Jan 2027 |']
+    want.sort(key=lambda row: row.split(' |')[0].casefold())
+    bad = [] if got == want else ['GAMES: %s' % got]
+    stray = sorted(set(games_table()) - {r['name'] for r in all_records()})
+    if stray:
+        bad.append('docs/games_table.json: no record %s' % ', '.join(stray))
+    return bad
+
+
 def _read_keep_eol(path):
     """(text with LF endings, the file's own line ending): a file keeps the endings it has in git."""
     raw = open(path, 'rb').read().decode('utf-8')
@@ -1787,7 +1920,7 @@ def _write_eol(path, text, eol):
         f.write(text.replace('\n', eol))
 
 
-VIEW_FILES = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json')    # what views() writes, all of it
+VIEW_FILES = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'GAMES.md')    # what views() writes, all of it
 
 
 def view_rest(path, text):
@@ -1798,7 +1931,7 @@ def view_rest(path, text):
 
 
 def views(check=False):
-    """Regenerate STATUS.md's table, VERIFICATION.md's checksum list and verified.json. check=True:
+    """Regenerate STATUS.md's and GAMES.md's tables, VERIFICATION.md's checksum list and verified.json. check=True:
     write nothing, return the list of files that are out of date."""
     recs = all_records()
     stale = []
@@ -1807,6 +1940,7 @@ def views(check=False):
         (paths[0], lambda t: _replace_block(t, view_status(recs), '<!-- status table -->')),
         (paths[1],
          lambda t: _replace_block(t, view_checksums(recs), '<!-- checksum list -->')),
+        (paths[3], lambda t: _replace_block(t, view_games(recs, games_table()), '<!-- games table -->')),
     ]
     for path, fn in targets:
         old, eol = _read_keep_eol(path)
