@@ -52,7 +52,7 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "auto: the replay with registers, all RAM, MMU, ports and the attribute-burst rule at every hook run and sampled store, the screen against the buffer after every copy, no colour cell written during a pass, and the sprite layer against the pixels the original's own stores drew (colour per figure type); the pace over timed passes against the 2% limit; unit cases (every store and copy hook at four clocks, menu hides, the window at four speeds, synthetic passes including the right edge, object colour, overlaps and 24 sprites, a full log, an interrupt inside a hook and in the game's code) and 12 negative controls"
+  "note": "auto: the replay with registers, all RAM, MMU, ports and the attribute-burst rule at every hook run and sampled store, the screen against the buffer after every copy, no colour cell written during a pass, and the sprite layer against the pixels the original's own stores drew (colour per figure type); each screen row's first write and the attribute writes against the beam at every copy; the pace over timed passes, play and menu apart, against the 2% limit; unit cases (every store and copy hook at four clocks, menu hides, the copy with the beam at 12 places, the window at four speeds, synthetic passes including the right edge, object colour, overlaps and 24 sprites, a full log, an interrupt inside a hook, in the game's code and in a window) and 14 negative controls"
  },
  "outputs": {
   "plain": {
@@ -61,17 +61,17 @@
   },
   "sprites": {
    "file": "thunderbirds_sprites.nex",
-   "md5": "704c232e9bcd09c801718f4f08c9501e"
+   "md5": "c587a552bb2bc7e97f6ab73692945ed0"
   }
  },
  "repro": [],
  "status": {
   "title": "Thunderbirds (128K)",
   "engine_col": "thunderbirds (thunderbirds.md)",
-  "build": "thunderbirds_sprites.nex (the original plot runs unchanged; the figures' ink noted at the plotter's three stores and shown as 4-bit hardware sprites, white characters and yellow objects; the figure pass in a 28 MHz pace window)",
+  "build": "thunderbirds_sprites.nex (the original plot runs unchanged; the figures' ink noted at the plotter's three stores and shown as 4-bit hardware sprites, white characters and yellow objects; the sprites change together with the window copy, off the beam; the figure pass in a 28 MHz window as long as the original's)",
   "software": "replay IDENTICAL on 1 recording; unit cases; negatives detected (see games/thunderbirds.md)",
   "hardware": "none",
-  "next": "pace of the equipment menu (0.78 of the original on JNext); hardware test of the 28 MHz window pace and the colours; owner colour choice; later missions"
+  "next": "hardware test of the build and the colours; owner colour choice; later missions"
  },
  "checks": [
   "asm2profile:thunderbirds"
@@ -88,7 +88,7 @@
    "application": "thunderbirds.pace",
    "id": "patch.pace-limiter",
    "revision": 4,
-   "target": "the figure pass in a 28 MHz K window; store hooks' and the publish's time repaid as debt",
+   "target": "the figure pass, the menu's too, at 28 MHz in a window whose length is counted from the copy, the figures and the stores; the interrupt's handler left out of it",
    "phases": []
   }
  ],
@@ -98,7 +98,7 @@
     "games/thunderbirds.md#design-stage-2"
    ],
    "coverage": "The whole recording (54,814 frames); passes timed in the replay's Next model",
-   "result": "Processor-bound: no HALT in play; the figure pass runs at 28 MHz in a K window and waits out the original's time; hook time is repaid as debt (measured in games/thunderbirds.md Results)"
+   "result": "Processor-bound: no HALT in play; the figure pass runs at 28 MHz in a window and waits out the original's time, counted from what the pass did (games/thunderbirds.md \"The copy and the beam\")"
   },
   "dependencies": {
    "evidence": [
@@ -107,14 +107,14 @@
    "coverage": "The three plotter stores, copier and pass entry and exit disassembled; readers of the buffer found by a scan over the recording",
    "result": "The screen stays the original's (the original plot runs); sprites are added over it; no figure writes a colour cell"
   },
-  "decision": "Original plot unchanged; store hooks log ink; sprites after the window copy",
+  "decision": "Original plot unchanged; store hooks log ink; sprites and window copy together, off the beam",
   "next_experiment": "hardware run: sprite colours and pace within 2% of the original"
  },
  "results": [
   {
    "application": "thunderbirds.owners",
    "check": "state.rzx-differential",
-   "scope": "one human recording of Mission 1; unit cases; 11 negatives; no hardware, no second recording",
+   "scope": "one human recording of Mission 1; unit cases; 14 negatives; no hardware, no second recording",
    "evidence": "games/thunderbirds.md \"Results\"",
    "status": "pass",
    "build": "e20dcd97"
@@ -124,17 +124,17 @@
   {
    "image": 1,
    "from": "0x386E",
-   "to": "0x3912",
-   "why": "a sound routine (0xD880: XOR (HL), AND C, OUT (0xFE),A in an INC HL loop, read at 0xD895, frame 28361 of the recording) plays the ROM's bytes as a noise waveform, reading the 128K ROM 1 keypad code from 0x386E on. The build's alt ROM image holds the real ROM 1 bytes everywhere in that span except the 165 bytes of its hook veneers; those bytes only change the noise waveform, no value is stored or tested"
+   "to": "0x3925",
+   "why": "a sound routine (0xD880: XOR (HL), AND C, OUT (0xFE),A in an INC HL loop, read at 0xD895, frame 28361 of the recording) plays the ROM's bytes as a noise waveform, reading the 128K ROM 1 keypad code from 0x386E on. The build's alt ROM image holds the real ROM 1 bytes everywhere in that span except the 184 bytes of its hook veneers; those bytes only change the noise waveform, no value is stored or tested"
   }
  ],
  "verified": {
   "deps": {
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/thunderbirds_hooks.asm": "ad25b1bc49b6401a",
-   "docs/profiles/thunderbirds.json": "ecef48c2be206e5a",
-   "docs/sites/thunderbirds.json": "fdd8d2f865e4e238",
+   "asm/thunderbirds_hooks.asm": "d7298f83ff0e5d1b",
+   "docs/profiles/thunderbirds.json": "00c2d0a54b9802e1",
+   "docs/sites/thunderbirds.json": "550b17f0da252743",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "44f7890e3c16fd7f",
@@ -174,8 +174,8 @@
    "nexclash/sitetable.py": "eaec55d910c6096e",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/tailplace.py": "8e59bd22809937af",
-   "nexclash/thunderbirds.py": "e34eb362f10e472e",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/thunderbirds.py": "63d1221690a561a0",
    "nexclash/tid128.py": "79ab2984db563644",
    "nexclash/tid128_colour.py": "a1b4857e9371e04e",
    "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
@@ -183,11 +183,11 @@
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/wholescan.py": "ce80a9d68b51d91f",
    "nexclash/z80n.py": "57cbd63fc23bc7ac",
-   "nexclash/z80tonex.py": "2a2cadb8c7290dc5",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "919b5b89db1607a3",
-   "proof": "25f2aaf88cbc7620",
+   "recipe": "7fc8292ff59cdc5c",
+   "proof": "f0f89501089fb608",
    "rom": "8c34d957fb2cbbd0",
    "dispatch": "bdbf195152fe72fa"
   },
@@ -199,9 +199,9 @@
   "deps": {
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/thunderbirds_hooks.asm": "ad25b1bc49b6401a",
-   "docs/profiles/thunderbirds.json": "ecef48c2be206e5a",
-   "docs/sites/thunderbirds.json": "fdd8d2f865e4e238",
+   "asm/thunderbirds_hooks.asm": "d7298f83ff0e5d1b",
+   "docs/profiles/thunderbirds.json": "00c2d0a54b9802e1",
+   "docs/sites/thunderbirds.json": "550b17f0da252743",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "44f7890e3c16fd7f",
@@ -241,8 +241,8 @@
    "nexclash/sitetable.py": "eaec55d910c6096e",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/tailplace.py": "8e59bd22809937af",
-   "nexclash/thunderbirds.py": "e34eb362f10e472e",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/thunderbirds.py": "63d1221690a561a0",
    "nexclash/tid128.py": "79ab2984db563644",
    "nexclash/tid128_colour.py": "a1b4857e9371e04e",
    "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
@@ -250,11 +250,11 @@
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/wholescan.py": "ce80a9d68b51d91f",
    "nexclash/z80n.py": "57cbd63fc23bc7ac",
-   "nexclash/z80tonex.py": "2a2cadb8c7290dc5",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "919b5b89db1607a3",
-   "proof": "25f2aaf88cbc7620",
+   "recipe": "7fc8292ff59cdc5c",
+   "proof": "f0f89501089fb608",
    "rom": "8c34d957fb2cbbd0",
    "dispatch": "bdbf195152fe72fa"
   },

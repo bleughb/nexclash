@@ -3,9 +3,10 @@ screen. Mission 1 only (the recording's scope). Facts, design and results: games
 docs/sites/thunderbirds.json.
 
 The game plots each figure into a back buffer with one masked plotter (the figure's ink ANDed with the game's own depth
-map), then copies the buffer to the screen. Hooks at the plotter's three store sites note each non-zero ink byte; after the
-window copy the pass hook shows the noted pixels as 4-bit sprites, one colour for each figure type. The original plot runs
-as the game wrote it, so every screen byte stays the original's. The figure pass runs at 28 MHz inside a pace window.
+map), then copies the buffer to the screen. Hooks at the plotter's three store sites note each non-zero ink byte; the copier's
+hook makes the noted pixels 4-bit sprites, one colour for each figure type, and changes the sprites and the screen together
+while the beam is off the window. The original plot runs as the game wrote it, so every screen byte stays the original's. The
+figure pass runs at 28 MHz inside a pace window whose length is counted from what the plot did.
 The hook bytes come from the profile (asm/thunderbirds_hooks.asm, tools/asm2profile.py); no game data is stored here.
 """
 import hashlib
@@ -140,18 +141,27 @@ from . import simpool
 
 FRAME_T = 70908                                 # 128K frame, T
 FAST = 6.5                                      # 28 MHz's real factor with the read wait states (hooklib.NextModel)
+ISR_END = ISR_HANDLER + 0x24                     # the handler's RET
 DEAD = 64                                       # stack bytes below SP a hook may leave different
 LOG_N, PLANE_LEN, OBJ_ID = 320, 128, 43         # the asm's constants (a mismatch shows as a verify failure)
 WIN_Y, WIN_ROWS = 88, 96                        # the play window: screen rows 88-183 = the buffer's 96 rows
 FIRST_STORES, EVERY_STORES = 40, 23             # stores whose hook runs against the original: the first of a pass, then 1 in
 MEET = {PASS_ENTRY: PASS_ENTRY + 3, PASS_EXIT: PASS_EXIT + 3, STORE_L: STORE_L + 4, STORE_R: STORE_R + 3,
-        STORE_N: STORE_R + 3, COPIER: COPIER + 3}
+        STORE_N: STORE_R + 3, COPIER: None}       # the copier: its whole run, to its caller (meet())
 KIND = {PASS_ENTRY: 'open', PASS_EXIT: 'exit', STORE_L: 'store', STORE_R: 'store', STORE_N: 'store', COPIER: 'copy'}
 SEQUELS = {STORE_L: (1, 2), STORE_R: (1, 2), STORE_N: (1, 2)}      # the original's own next instructions inside a site
 
 
 def _sym(patch, name):
     return patch.syms[name] - 0x2000
+
+
+def meet(pc, regs, mem):
+    """Where the original and the patched code meet again: (address, SP or None for any)."""
+    sp = regs[12]
+    if pc == COPIER:
+        return mem[sp] | mem[sp + 1] << 8, sp + 2
+    return MEET[pc], (None if KIND[pc] == 'store' else sp)
 
 
 class View:
@@ -161,6 +171,7 @@ class View:
         self.patch, self.st = patch, st
         self.model = None
         self.romw = 0
+        self.rows = {}                          # screen row of the window: the real time of its first write
 
     def __len__(self):
         return 65536
@@ -177,6 +188,8 @@ class View:
     def __setitem__(self, a, v):
         if a >= BANK:
             self.mem[a] = v
+            if a < hwaddr.ATTR:
+                self.rows.setdefault((a >> 5 & 0xC0) | (a >> 2 & 0x38) | (a >> 8 & 7), self.model.now())
         elif a >= 0x2000 and self.model.nr.get(0x51, 255) == CODE_PAGE:
             self.st.code[a - 0x2000] = v
         else:
@@ -194,6 +207,13 @@ class Model(hooklib.NextModel):
         self._shown = None
         self.io = []
         self.uploads = set()
+        self.t_attr = []                        # the real times of the first and the last attribute write
+
+    def _attr(self, n, k, v):
+        super()._attr(n, k, v)
+        self.t_attr[1:] = [self.now()]
+        if len(self.t_attr) == 1:
+            self.t_attr *= 2
 
     def shown4(self):
         if not self.nr.get(0x15, 0) & 1:
@@ -231,6 +251,18 @@ class State:
 
     def v(self, patch, name):
         return self.code[_sym(patch, name)]
+
+
+def exposed(rows, t_attr):
+    """The window's screen rows the beam reaches between the row's new pixels and the sprites' change (either first): new pixels under old sprites, or old
+    ones under new. rows: {screen row: time of its first write}, t_attr: the first and last attribute write."""
+    out = []
+    for y in range(WIN_Y, WIN_Y + WIN_ROWS):
+        if y in rows and t_attr:
+            lo, hi = min(rows[y], t_attr[0]), max(rows[y], t_attr[1])
+            if (hi - y * 228) // FRAME_T != (lo - (y + 1) * 228) // FRAME_T:       # a line lasts 228 T
+                out.append(y)
+    return out
 
 
 def _rw():
@@ -344,14 +376,16 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
     st = State(patch)
     frame = [0]
     seq = [None, 0]                             # the site whose own instructions are running, how many are left
-    tlast = [0, 0]
     t_in = [0.0]
     tsum = defaultdict(float)
     pace = {'orig': 0.0, 'patched': 0.0, 'n': 0, 't0': None, 'r0': None}
+    menu = dict(pace)                           # the same for the other callers' passes
     scost = {False: [0, 0.0], True: [0, 0.0]}            # store hook runs and their real T, by whether the store is noted
+    isr = [None, 0, 0, 0.0]                     # the handler's start, its T since the last event, 'the next event ends a copy', T held but not yet counted
     p = {'on': False, 'stores': [], 'buf': None, 'attr': None, 'n': 0, 'main': False}   # the pass in hand
     sym = patch.syms
-    A_OPEN, A_LOGP, A_OVF, A_LOG, A_NS = (_sym(patch, k) for k in ('v_open', 'v_logp', 'v_ovf', 'log', 'v_ns'))
+    A_OPEN, A_WIN, A_LOGP, A_OVF, A_NSH, A_NEV, A_SH, A_PACE = (_sym(patch, k) for k in (
+        'v_open', 'v_win', 'v_logp', 'v_ovf', 'v_nsh', 'v_nev', 'v_sh', 'v_pace'))
     LOG_END = sym['LOG_END']
     interiors = {a + i: a for a, k in ((STORE_L, 3), (STORE_R, 3), (STORE_N, 3)) for i in range(1, k)}
     table = {a: KIND[a] for a in MEET}
@@ -371,25 +405,47 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
             ex[key].append(detail)
 
     def clock(regs):
-        t = regs[25]
-        if t < tlast[1]:
-            tlast[0] += FRAME_T
-        tlast[1] = t
-        now = tlast[0] + t
-        if st.t_last is not None and now >= st.t_last:
-            st.real += (now - st.t_last) / (FAST if st.speed == 3 else 1.0)
+        now = frame[0] * FRAME_T + regs[25]     # (the frames counted: a copy with the handler in it can last longer than a frame)
+        if st.t_last is not None and now >= st.t_last:         # the handler's time at the game's own clock, the rest at the clock now
+            st.real += isr[1] + (0 if isr[2] else max(0, now - st.t_last - isr[1]) / (FAST if st.speed == 3 else 1.0))
+        isr[1] = isr[2] = 0
         st.t_last = now
         return now
+
+    def word(at, add=0):
+        v = (st.code[at] | st.code[at + 1] << 8) + add & 0xFFFF
+        st.code[at], st.code[at + 1] = v & 255, v >> 8
+        return v
+
+    def handler(pc, regs):
+        """The interrupt: its time, left out of an open window as its veneer does (hold / resume, whole lines)."""
+        t = frame[0] * FRAME_T + regs[25]
+        if pc == ISR_HANDLER:
+            isr[0] = t
+        elif isr[0] is not None:
+            d, isr[0] = t + 10 - isr[0], None
+            isr[1] += d
+            c['interrupts'] += 1
+            if st.code[A_WIN]:
+                isr[3] += d / 228
+                word(A_PACE + 14, int(isr[3]))
+                isr[3] -= int(isr[3])
+
+    def regs_x(regs):
+        return p['mem'][regs[8] << 8 | regs[9]]
 
     def note(regs):
         """What the hook notes for a store it is not run on: the python reading of the same rule."""
         if not st.code[A_OPEN]:
             return
-        ns = (st.code[A_NS] | st.code[A_NS + 1] << 8) + 1
-        st.code[A_NS], st.code[A_NS + 1] = ns & 255, ns >> 8
+        if regs[24] == STORE_L:
+            word(A_NSH, 1)
+            word(A_SH, regs_x(regs) & 7)
+        elif regs[24] == STORE_N:
+            word(A_NEV, 1)
         hl = regs[6] << 8 | regs[7]
         ink = regs[4] if regs[24] == STORE_L else regs[5]
-        if not ink:
+        if not ink or st.code[A_OPEN] != 1:
             return
         at = st.code[A_LOGP] | st.code[A_LOGP + 1] << 8
         if at >> 8 >= LOG_END >> 8:
@@ -400,13 +456,13 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
         at += 4
         st.code[A_LOGP], st.code[A_LOGP + 1] = at & 255, at >> 8
 
-    def compare(kind, pc, regs, mem, sp_same=False):
-        meet = MEET[pc]
+    def compare(kind, pc, regs, mem):
+        to, sp = meet(pc, regs, mem)
         t_in[0] = st.real
-        want, omem, t_orig = run_original(mem, regs, meet, regs[12] if sp_same else None)
+        want, omem, t_orig = run_original(mem, regs, to, sp)
         if st.t_last is not None:
             st.t_last += t_orig
-        got, v, model, t = run_hook(patch, st, _patched(mem, patch), regs, meet, regs[12] if sp_same else None)
+        got, v, model, t = run_hook(patch, st, _patched(mem, patch), regs, to, sp)
         bad = _regs_differ(want, got)
         if bad:
             fail('registers differ', {'pc': hex(pc), 'reg': bad[:6], 'orig': [want[i] for i in bad[:6]],
@@ -432,6 +488,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
                 fail(k[:-1], {'pc': hex(pc), 'n': n})
         if not model.burst_ok():
             fail('attribute writes not in one run', {'pc': hex(pc)})
+        dark = exposed(v.rows, model.t_attr)
+        if dark:
+            fail('the beam shows the new screen under the old sprites', {'pc': hex(pc), 'frame': start + frame[0], 'rows': len(dark), 'first': dark[0]})
+        c['sprite changes held against the beam'] += bool(model.t_attr)
         c['hooks run'] += 1
         c['hooks run ' + kind] += 1
         tsum[kind] += model.now() - t_in[0]
@@ -447,9 +507,11 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
             else:
                 fail('jump into a changed instruction', {'pc': hex(pc)})
             return
-        kind = table[pc]
         regs = list(sim.registers)
-        m = sim.memory
+        if pc in (ISR_HANDLER, ISR_END):
+            return handler(pc, regs)
+        kind = table[pc]
+        m = p['mem'] = sim.memory
         if kind == 'store':
             seq[0], seq[1] = pc, len(SEQUELS[pc])
             if not p['on']:
@@ -489,7 +551,6 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
                 if st.code[A_OPEN] and ts[0]:
                     st.real += ts[1] / ts[0]            # the hook's time, as the runs of its kind took
             return
-        sp_same = kind != 'copy'
         now = clock(regs)
         if kind == 'open':
             p['n'] += 1
@@ -506,27 +567,27 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
             c['passes'] += 1
             c['passes main' if p['main'] else 'passes other'] += 1
             keep(pc, regs, mem, p['main'])
-            want, got, v, model, t_orig, t = compare('open', pc, regs, mem, sp_same=True)
-            want_speed = 3 if p['main'] else st.speed
-            if model.nr[7] != want_speed:
-                fail('clock differs', {'pc': hex(pc), 'value': model.nr[7], 'want': want_speed})
-            st.speed = want_speed
-            if p['main']:
-                if not st.code[A_OPEN]:
-                    fail('window not open on a main pass', {})
-                pace['t0'], pace['r0'] = now, st.real - t
-            else:
-                if any(a[3] & 0x80 for a in st.attrs):
-                    fail('a sprite left on show in a menu pass', {})
+            want, got, v, model, t_orig, t = compare('open', pc, regs, mem)
+            if model.nr[7] != 3:
+                fail('clock differs', {'pc': hex(pc), 'value': model.nr[7], 'want': 3})
+            st.speed = 3
+            if st.code[A_OPEN] != (1 if p['main'] else 2) or not st.code[A_WIN]:
+                fail('window not open on a pass', {'main': p['main'], 'v_open': st.code[A_OPEN]})
+            w = pace if p['main'] else menu
+            w['t0'], w['r0'] = now, st.real - t
             return
         if kind == 'copy':
             mem = flat(sim)
-            keep(pc, regs, mem, bool(st.code[A_OPEN]))
-            want, got, v, model, t_orig, t = compare('copy', pc, regs, mem, sp_same=True)
+            mode = st.code[A_OPEN]
+            keep(pc, regs, mem, mode)
+            want, got, v, model, t_orig, t = compare('copy', pc, regs, mem)
             if model.nr[7] != st.speed:
                 fail('clock differs', {'pc': hex(pc), 'value': model.nr[7], 'want': st.speed})
-            if not st.code[A_OPEN] and any(a[3] & 0x80 for a in st.attrs):
-                fail('a sprite left on show after a copy outside a pass', {'pc': hex(pc)})
+            if mode != 1 and any(a[3] & 0x80 for a in st.attrs):
+                fail('a sprite left on show after a copy outside the main loop\'s pass', {'pc': hex(pc)})
+            if st.code[A_OPEN] != mode or bool(st.code[A_WIN]) != bool(mode):
+                fail('the copy left another window state', {'pc': hex(pc), 'mode': mode})
+            isr[2] = bool(mode)                             # inside a pass the exit is next: the copy's time is counted
             return
         # exit: the pass's copy is done, the restore is next
         if not p['on']:
@@ -569,13 +630,20 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
             c['figure pixels'] += len(exp)
             c['pixels overlapped by two figures'] += over
         keep(pc, regs, mem, p['main'])
-        want, got, v, model, t_orig, t = compare('exit', pc, regs, mem, sp_same=True)
-        st.speed = 0 if p['main'] else st.speed
+        want, got, v, model, t_orig, t = compare('exit', pc, regs, mem)
+        st.speed = 0
         if model.nr[7] != st.speed:
             fail('clock differs', {'pc': hex(pc), 'value': model.nr[7], 'want': st.speed})
+        if st.code[A_OPEN] or st.code[A_WIN]:
+            fail('window left open', {})
+        w = pace if p['main'] else menu
+        if w['t0'] is not None:
+            w['orig'] += now + t_orig - w['t0']
+            w['patched'] += st.real - w['r0']
+            w['n'] += 1
+            if rows is not None:
+                rows.append((p['main'], now + t_orig - w['t0'], st.real - w['r0']))
         if p['main']:
-            if st.code[A_OPEN]:
-                fail('window left open', {})
             if st.code[A_OVF]:
                 fail('log overflow', {'n': st.code[A_OVF]})
             problems = []
@@ -592,27 +660,21 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0, every=
                                               'problems': problems[:3]})
             c['sprite pixels compared'] += len(want_c)
             c['most sprites on show'] = max(c['most sprites on show'], sum(1 for a in st.attrs if a[3] & 0x80))
-            if pace['t0'] is not None:
-                pace['orig'] += now + t_orig - pace['t0']
-                pace['patched'] += st.real - pace['r0']
-                pace['n'] += 1
-                if rows is not None:
-                    rows.append((now + t_orig - pace['t0'], st.real - pace['r0'], st.code[A_NS] | st.code[A_NS + 1] << 8,
-                                 ((st.code[A_LOGP] | st.code[A_LOGP + 1] << 8) - sym['log']) // 4))
         p['on'] = False
         if progress and c['passes'] % 200 == 0:
             progress(start + frame[0], c['passes'])
 
-    pcs = set(table) | set(interiors)
+    pcs = set(table) | set(interiors) | {ISR_HANDLER, ISR_END}
     frames, err = trace(str(rzx_path), pcs, on_pc, stop, on_frame_end=on_frame_end)
     c['frames'] = frames
     if err:
         fail('the recording lost sync', {'message': str(err)[:200]})
     ex['hook time, real T at 3.5 MHz, a run'].append({k: round(v / max(1, c['hooks run ' + k]), 1) for k, v in tsum.items()})
-    if pace['n']:
-        ex['pace'].append({'passes timed': pace['n'], 'original T / pass': round(pace['orig'] / pace['n']),
-                           'patched real T / pass': round(pace['patched'] / pace['n']),
-                           'penalty %': round(100.0 * (pace['patched'] - pace['orig']) / pace['orig'], 3)})
+    for name, w in (('pace', pace), ('pace of the menu', menu)):
+        if w['n']:
+            ex[name].append({'passes timed': w['n'], 'original T / pass': round(w['orig'] / w['n']),
+                             'patched real T / pass': round(w['patched'] / w['n']),
+                             'penalty %': round(100.0 * (w['patched'] - w['orig']) / w['orig'], 3)})
     return (c, dict(ex), states) if collect else (c, dict(ex))
 
 
@@ -696,9 +758,9 @@ def _case(patch, x, speed=None, tweak=None):
     st = _state(patch, x, speed)
     if tweak:
         tweak(st, mem)
-    meet, sp = MEET[pc], (None if KIND[pc] == 'store' else regs[12])
-    want, omem, _t = run_original(mem, regs, meet, sp)
-    got, v, model, _t = run_hook(patch, st, _patched(mem, patch), regs, meet, sp)
+    to, sp = meet(pc, regs, mem)
+    want, omem, _t = run_original(mem, regs, to, sp)
+    got, v, model, _t = run_hook(patch, st, _patched(mem, patch), regs, to, sp)
     return want, omem, got, v, model, st, mem
 
 
@@ -725,6 +787,8 @@ def _same(patch, name, c, want, omem, got, v, model, mem):
             c[name + ': ' + k] += n
     if not model.burst_ok():
         c[name + ': attribute writes not in one run!'] += 1
+    if exposed(v.rows, model.t_attr):
+        c[name + ': the beam shows the new screen under the old sprites!'] += 1
 
 
 def _expect(recs, entries, buf):
@@ -741,7 +805,7 @@ def _expect(recs, entries, buf):
 
 
 def _synthetic(recs, entries, buf):
-    """A tweak that gives a copy hook inside a pass these records, this log and this buffer."""
+    """A tweak that gives the copier's hook inside a pass these records, this log and this buffer."""
     def tweak(st, mem):
         for k in range(6):
             rec = recs.get(k, (0, 0, 0x7F, 0))
@@ -789,21 +853,25 @@ def unit_tests(patch, states, neg=True):
     """Cases the recording does not reach, from the states verify collected:
     1. every store and copy hook entered at each of the four CPU speeds: the original's registers and RAM, the same state and the same
        sprite layer, and the incoming speed back at its exit (hooklib.every_site);
-    2. the pass entry in a menu pass and the copier outside a pass, with every sprite shown first: none left shown;
+    2. the copier in a menu pass and outside a pass, with every sprite shown first: none left shown; the sprites and the copy at 12 places of the beam
+       round the frame: never a line of the window shown between them;
     3. the figure window entered at each speed: back at that speed at its end;
     4. synthetic passes (no ink, the right edge, an object, a later figure clearing ink, two overlaps, all 24 sprites):
        the sprite layer is exactly the pixels the log implies, in the figure's colour, every figure pixel on the
        screen is under an opaque sprite pixel, no colour cell is written, and the old set is hidden;
     5. a full log: the store is dropped and counted, registers and RAM the original's;
     6. an interrupt inside a hook and in the game's code: the game's handler keeps what it uses, and after it (it leaves the ROM in slot 1,
-       as the machine does at its writes to port 0x7FFD) the page and the selected register number are back.
+       as the machine does at its writes to port 0x7FFD) the page and the selected register number are back;
+       inside a pace window it runs at the game's own speed, is left out of the window, and the window's speed is back.
     -> Counter, failures end in '!'"""
     c = Counter()
     _PATCH[0] = patch
     by = defaultdict(list)
     for x in states:
         by[(x[0], x[8])].append(x)
-    sites = [(pc, tag) for pc in (STORE_L, STORE_R, STORE_N, COPIER) for tag in (False, True) if by.get((pc, tag))]
+    sites = [(pc, tag) for pc in (STORE_L, STORE_R, STORE_N) for tag in (False, True) if by.get((pc, tag))]
+    sites += [(COPIER, mode) for mode in (0, 1, 2) if by.get((COPIER, mode))]
+    timed = [i - _sym(patch, 's_tab') for n, k in (('v_pace', 26), ('v_speed', 1), ('v_ispd', 1)) for i in range(_sym(patch, n), _sym(patch, n) + k)]
 
     def every(i, k):
         want, omem, got, v, model, st, mem = _case(patch, by[sites[i]][0], k)
@@ -811,7 +879,10 @@ def unit_tests(patch, states, neg=True):
         ram = bytearray(v.mem[BANK:])
         sp = got[12]
         ram[sp - DEAD - BANK:sp - BANK] = bytes(DEAD)
-        return model.nr[7], (tuple(got[j] for j in CMP), bytes(ram), bytes(st.code[_sym(patch, 's_tab'):_sym(patch, 'v_pass')]),
+        code = bytearray(st.code[_sym(patch, 's_tab'):_sym(patch, 'v_pass')])
+        for j in timed:                                     # the clock's own state follows the clock
+            code[j] = 0
+        return model.nr[7], (tuple(got[j] for j in CMP), bytes(ram), bytes(code),
                              tuple(sorted(sprite_layer(st).items())))
     ec, rows = hooklib.every_site(list(range(len(sites))), every)
     for k, v in ec.items():
@@ -821,8 +892,7 @@ def unit_tests(patch, states, neg=True):
             c['  example'] += 1
             c['  every site: %04X tag %s at speed %d' % (sites[r['site']] + (r['clock'],))] += 1
     # 2. sprites hidden
-    hides = {PASS_ENTRY: 'pass entry in a menu pass', COPIER: 'copier outside a pass'}
-    hs = [by[(pc, False)][0] for pc in hides if by.get((pc, False))]
+    hides = {2: 'copier in a menu pass', 0: 'copier outside a pass'}
 
     def hide(pc, x, speed):
         def all_shown(st, mem):
@@ -834,13 +904,22 @@ def unit_tests(patch, states, neg=True):
         fl = []
         if _regs_differ(want, got):
             fl.append('registers differ')
-        if model.nr[7] != (3 if KIND[x[0]] == 'open' and x[8] else speed):
+        if model.nr[7] != speed:
             fl.append('exit speed')
         base = speed % 2 * 32
         return fl, {n for n in range(base, base + 24) if st.attrs[n][3] & 0x80}
-    hc = hooklib.hide_cases(hs, {pc: nm for pc, nm in hides.items() if by.get((pc, False))},
-                            lambda pc, x, sp: hide(pc, x if x[0] == pc else by[(pc, False)][0], sp))
-    c.update(hc)
+    for mode, nm in hides.items():
+        if by.get((COPIER, mode)):
+            c.update(hooklib.hide_cases(by[(COPIER, mode)][:1], {COPIER: nm}, hide))
+    for mode in (0, 1):
+        for x in by.get((COPIER, mode), ())[:1]:
+            for k in range(12):
+                def at_line(st, mem, k=k):
+                    st.code[_sym(patch, 'v_n')] = 24
+                    st.real = FRAME_T * (7 + k / 12) + 900
+                want, omem, got, v, model, st, mem = _case(patch, x, 3, at_line)
+                _same(patch, 'the copy with the beam at a place of the frame', c, want, omem, got, v, model, mem)
+                c['the copy with the beam at a place of the frame: cases'] += 1
     # 3. the window at each speed
     opens, exits = by.get((PASS_ENTRY, True)), by.get((PASS_EXIT, True))
     if opens and exits:
@@ -855,7 +934,7 @@ def unit_tests(patch, states, neg=True):
             if model2.nr[7] != k:
                 c['figure window: the incoming speed not back at its end!'] += 1
     # 4. synthetic passes
-    base = by.get((PASS_EXIT, True))
+    base = by.get((COPIER, 1))
     if base:
         for name, (recs, entries, buf) in _synthetic_cases().items():
             want, omem, got, v, model, st, mem = _case(patch, base[0], 3, _synthetic(recs, entries, buf))
@@ -893,13 +972,14 @@ def unit_tests(patch, states, neg=True):
     if opens:
         for page in (CODE_PAGE, 255):
             for chosen in (0x43, 7):
-                c['an interrupt: cases'] += 1
-                for w in _interrupt_case(patch, opens[0], page, chosen):
-                    c['an interrupt with page %d in slot 1: %s!' % (page, w)] += 1
+                for window in (False, True):
+                    c['an interrupt: cases'] += 1
+                    for w in _interrupt_case(patch, opens[0], page, chosen, window):
+                        c['an interrupt with page %d in slot 1%s: %s!' % (page, ', a window open' if window else '', w)] += 1
     return c
 
 
-def _interrupt_case(patch, x, page, chosen):
+def _interrupt_case(patch, x, page, chosen, window=False):
     """The vector's JP run from the captured state x with `page` in slot 1 and register `chosen` selected; the game's handler replaced by what it does
     to the paging. -> what is wrong."""
     st = _state(patch, x, 0)
@@ -910,10 +990,13 @@ def _interrupt_case(patch, x, page, chosen):
     regs[12], regs[24], regs[26] = sp, ISR_VECTOR, 0
     v = View(mem, patch, st)
     s = simpool.machine(_rw(), v, list(regs), 'tb-int')
-    m = v.model = Model(s, st, 0)
+    at = _sym(patch, 'v_pace') + 14
+    st.code[_sym(patch, 'v_win')], st.code[_sym(patch, 'v_speed')] = int(window), 1        # the game at 7 MHz, the window at 28
+    held = st.code[at] | st.code[at + 1] << 8
+    m = v.model = Model(s, st, 3 if window else 0)
     m.nr[0x51], m.sel = page, chosen
     R, bad, met = s.registers, [], 0
-    for _ in range(200):
+    for _ in range(600):
         if R[24] == back and met:
             break
         if R[24] == ISR_HANDLER:
@@ -923,6 +1006,9 @@ def _interrupt_case(patch, x, page, chosen):
             if [i for i in CMP if i not in (0, 1, 2, 3, 12, 24) and R[i] != regs[i]]:      # AF and BC: kept by it, never read
                 bad.append('the handler gets other registers')
             m.nr[0x50] = m.nr[0x51] = 255
+            if m.nr[7] != (1 if window else 0):
+                bad.append('the handler runs at another speed')
+            m.real += 20 * 228                                  # its 20 lines
             R[24], R[12], R[26] = v[R[12]] | v[R[12] + 1] << 8, R[12] + 2, 1
             continue
         s.opcodes[v[R[24]]]()
@@ -934,6 +1020,11 @@ def _interrupt_case(patch, x, page, chosen):
         bad.append('the page is not back')
     if m.sel != chosen:
         bad.append('the selected register number is not back')
+    if m.nr[7] != (3 if window else 0):
+        bad.append('the speed is not back')
+    held = (st.code[at] | st.code[at + 1] << 8) - held
+    if held not in ((20, 21) if window else (0,)):
+        bad.append('%d lines left out of the window, not 20' % held)
     if v.romw or m.io:
         bad.append('stray writes')
     return bad
@@ -950,14 +1041,16 @@ NEGATIVES = (
     ('the fifth attribute byte never written', (b'\x01\x57\x05\xED\xB3', 2, b'\x04')),
     ('objects drawn white', (b'\x0E\x10\xFD\x71\x02', 1, b'\x00')),
     ('characters drawn yellow', (b'\x0E\x00\xDD\x7E\x03\xB7', 1, b'\x10')),
-    ('the caller\'s speed not restored', (b'\xED\x92\x07', 0, b'\x00\x00\x00')),
-    ('a colour cell written by a store hook', (None, 4, b'\x32\x00\x58\x00')),   # count: INC HL / LD (v_ns),HL become LD (0x5800),A / NOP
+    ('the caller\'s speed not restored', (('v_speed', b'\xF5\x3A', b'\xED\x92\x07\xF1'), 4, b'\x00\x00\x00')),
+    ('a colour cell written by a store hook', (('v_nsh', b'\x23\x22', b'\xDD\x7E\x00'), 0, b'\x32\x00\x58\x00')),   # INC HL / LD (v_nsh),HL
+    ('the copy\'s own time left out of the window', (b'\xD1\x19\x11', 3, b'\xEE\x02')),       # the pass's fixed time without T_COPY and T_FIX
+    ('the menu\'s pass without its window', (b'\x3E\x01\x28\x01\x3C\x32', 4, b'\xAF')),   # v_open 0 for the menu
 )
 SYMBOL_NEGATIVES = (               # (name, symbol, new first bytes): the library or a routine made inert
-    ('the figure window never waits', 'hlib_pace_waitk', b'\xC9'),
-    ('the hooks\' time not credited', 'hlib_debt_add', b'\xC9'),
-    ('the publish time scaled by K', 'hlib_nest_close', b'\xC9'),
-    ('a menu pass leaves its sprites', 'hide_all', b'\xC9'),
+    ('the figure window never waits', 'hlib_pace_wait', b'\xC9'),
+    ('the old sprites stay', 'hide_all', b'\xC9'),
+    ('the sprites change with the beam on the window', 'beam', b'\xC9'),
+    ('the interrupt counted in the window', 'int_in', b'\xC9'),
 )
 NO_PAGE_BACK = 'the interrupt leaves the ROM in slot 1'
 NEGATIVE_NAMES = [n for n, _ in NEGATIVES] + [n for n, _, _ in SYMBOL_NEGATIVES] + ['a store site left unhooked', NO_PAGE_BACK]
@@ -969,9 +1062,8 @@ def negative_patches(patch):
     out = {}
     for name, (pat, off, new) in NEGATIVES:
         p = copy.deepcopy(patch)
-        if pat is None:
-            ns = p.syms['v_ns']
-            pat = bytes((0xE5, 0x2A, ns & 255, ns >> 8, 0x23, 0x22, ns & 255, ns >> 8, 0xE1, 0xC9))
+        if isinstance(pat, tuple):                              # (symbol, the bytes before its address, the bytes after)
+            pat = pat[1] + zt.w16(p.syms[pat[0]]) + pat[2]
         code = bytes(p.ram)
         at = code.find(pat)
         if at < 0 or code.find(pat, at + 1) >= 0:
@@ -1001,9 +1093,9 @@ def run_negative(broken, rzx, stop, states):
     """A broken build through the replay and the unit cases: -> the failure keys that caught it."""
     c, ex = verify(broken, rzx, stop=stop)
     keys = [k for k, v in c.items() if k.endswith('!') and v]
-    pace = ex.get('pace')
-    if pace and abs(pace[0]['penalty %']) > PACE_LIMIT:
-        keys.append('pace %+.1f%%' % pace[0]['penalty %'])
+    for k in ('pace', 'pace of the menu'):
+        if k in ex and abs(ex[k][0]['penalty %']) > PACE_LIMIT:
+            keys.append('%s %+.1f%%' % (k, ex[k][0]['penalty %']))
     keys += [k for k, v in unit_tests(broken, states, neg=False).items() if k.endswith('!') and v]
     return keys
 
@@ -1050,7 +1142,8 @@ def auto(a, z80, name, out, say):
         states += got
         fail = {k: v for k, v in c.items() if k.endswith('!')}
         pace = (ex.get('pace') or [{}])[0]
-        pace_ok = abs(pace.get('penalty %', 0.0)) <= PACE_LIMIT
+        menu = (ex.get('pace of the menu') or [{}])[0]
+        pace_ok = all(abs(x.get('penalty %', 0.0)) <= PACE_LIMIT for x in (pace, menu))
         ok = ok and not fail and pace_ok and c['passes main'] > 0
         say('Verify    : %s %d frames%s: %d hooks run, %d passes (%d main), %d RAM bytes, %d figure pixels, %d sprite pixels compared: %s' % (
             Path(path).name, c['frames'], ' (stop %d)' % quick if quick else '', c['hooks run'], c['passes'], c['passes main'],
@@ -1061,13 +1154,15 @@ def auto(a, z80, name, out, say):
                 c['most sprites on show'], pace.get('passes timed', 0), pace.get('penalty %', 0.0), PACE_LIMIT,
                 '' if pace_ok else ' BEYOND THE LIMIT', c['figure pixels cleared by a later figure'],
                 c['pixels overlapped by two figures'], c['ink below the window (a wrapped head, restored by the game)']))
+        say('            pace of the equipment menu over %d passes %+.3f%%; %d sprite changes held against the beam' % (
+            menu.get('passes timed', 0), menu.get('penalty %', 0.0), c['sprite changes held against the beam']))
         for k, v in ex.items():
-            if k != 'pace':
+            if not k.startswith('pace'):
                 say('            %s: %s' % (k, str(v)[:300]))
     counts = unit_tests(patch, states)
     fail = {k: v for k, v in counts.items() if k.endswith('!')}
     need = counts.get('every site, every speed: cases') and counts.get('synthetic: all 24 sprites') and \
-        counts.get('pass entry in a menu pass hook ok') and counts.get('figure window at speed 3: cases')
+        counts.get('copier in a menu pass hook ok') and counts.get('figure window at speed 3: cases')
     ok = ok and not fail and bool(need)
     say('Unit      : %s: %s' % ('PASSED' if not fail and need else 'FAILED', dict(counts)))
     names = NEGATIVE_NAMES

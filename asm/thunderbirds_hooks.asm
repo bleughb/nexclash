@@ -3,13 +3,19 @@
 ; The game plots each figure's ink into a back buffer (0xE000, 32 bytes x 96 rows) with a masked plotter, ANDed with a
 ; depth map, and copies the buffer to the screen. Three store sites of that plotter hold the figure's ink byte (ANDed
 ; with the depth map, so already hidden behind the foreground) in a register. The hooks note each non-zero ink byte
-; (buffer address, ink, record) in a log; after the window copy the pass hook lays the log out in one plane for each
-; figure, cuts the planes into 16 x 16 tiles and shows each non-empty tile as a 4-bit sprite over exactly those pixels,
+; (buffer address, ink, record) in a log. Before the window copy the copier's hook lays the log out in one plane for each
+; figure, cuts the planes into 16 x 16 tiles and makes each non-empty tile a 4-bit sprite over exactly those pixels,
 ; one colour for each figure type. The original plot runs as the game wrote it, so the screen keeps every byte.
 ;
-; The whole figure pass runs at 28 MHz inside a pace window; the wait at its end gives back the original's time
-; (hlib_pace_waitk, K measured). Sprites show a pass's tiles in the set not shown (0-23 or 32-55), then hide the old
-; set, so a pattern is never written while it shows. Menu passes and the other copier callers hide every sprite.
+; The sprites and the game's copy change the picture together, on the same side of the beam: the patterns go into the
+; set not shown (0-23 or 32-55) first; with the beam on the window (or close above it) the hook waits for the window's
+; end; then the new set is shown, the old one hidden, and the copy runs at once at 28 MHz, ahead of the beam's next pass.
+; Every call of the copier goes this way: a copy outside a pass (a room's scenery) hides the sprites with it.
+;
+; A figure pass runs at 28 MHz inside a pace window, and its wait gives back the original's time. That time is counted,
+; not scaled from the hook's own clock (the copy gains far more from 28 MHz than the plot does): the copy and the fixed
+; part, each figure shown, each store. The interrupt's handler runs at the game's own speed and stays out of the window.
+; The equipment menu's passes take the same window; they show no sprites.
 ;
 ; Memory: code, tables and state in page CODE_PAGE, mapped at 0x2000 only while a hook body runs (the game never reads
 ; or runs the ROM). Its interrupt handler writes port 0x7FFD (the music lies in bank 6), and on the Next that write puts
@@ -17,11 +23,17 @@
 ; The veneers are in the ROM the game sees and in the code page, the same bytes.
         DEVICE ZXSPECTRUMNEXT
 CODE_PAGE EQU 24                ; not-address: a Next page number
-PASS_K  EQU 104                 ; the pass's original time for each unit of its 28 MHz time, x 16 (6.5: the core's real factor)
-PASS_C0 EQU 18                  ; not-address: debt for each store hook run (sixteenths of a line, x K): its time left out of the scaling
-PASS_C1 EQU 12                  ; not-address: debt more for each store that is noted
-PASS_CF EQU 858                  ; not-address: debt for the window's fixed hook time
-PASS_CN EQU 0                   ; not-address: the publish nest's own unmeasured part, sixteenths of a line
+; the original's times, sixteenths of a line at 3.5 MHz (fitted over every pass of the recording, memory contention included)
+T_COPY  EQU 4216                ; not-address: the window copy
+T_FIX   EQU 414                 ; not-address: a pass's save-under, plot and restore with no figure in them
+T_BODY  EQU 908                 ; not-address: more for each 24 x 24 figure shown
+T_SMALL EQU 673                 ; not-address: more for each 16 x 16 figure shown
+T_SHIFT EQU 30                  ; not-address: more for each store of the shifted plot, less 1.625 for each pixel of its shift
+T_EVEN  EQU 12                  ; not-address: more for each store of the unshifted plot
+T_OWN   EQU 40                  ; not-address: the hooks' own time outside a pass's window
+T_OWNC  EQU 24                  ; not-address: the same for a copy outside a pass
+BEAM_LO EQU 72                  ; not-address: the first line on which a change could still be seen (the window starts at 88)
+BEAM_HI EQU 184                 ; not-address: the first line behind the window
 OBJ_ID  EQU 43                  ; not-address: figure numbers from here on (body type) are objects, not characters
 LOG_N   EQU 320                 ; not-address: entries the log holds
 PLANE_LEN EQU 128               ; not-address: 32 rows of 4 bytes
@@ -33,102 +45,207 @@ page:
         INCLUDE "lib/hlib_pace.asm"
 
 ; ---------------------------------------------------------------- the pass: open
-; Entered from the veneer at the pass's first CALL, every register the game's. Only the main loop's pass opens a window.
+; Entered from the veneer at the pass's first CALL, every register the game's. Every pass opens a window (v_open: 1 the
+; main loop's, whose stores are noted; 2 another caller's: the equipment menu, no sprites).
 pass_open:
         push af
         push bc
         push de
         push hl
         ld hl,0
+        ld (v_nsh),hl
+        ld (v_nev),hl
+        ld (v_sh),hl
         add hl,sp
         ld de,10                ; not-address: the pass caller's return address, past four pushes and this CALL
         add hl,de
         ld e,(hl)
         inc hl
         ld d,(hl)
+        ld hl,log
+        ld (v_logp),hl
         ld hl,SITE_LOCAL_PASS_CALLER_MAIN + 3
         or a
         sbc hl,de
-        jr nz,.other
         ld a,1
-        ld (v_open),a
-        ld hl,log
-        ld (v_logp),hl
-        xor a
-        ld h,a
-        ld l,a
-        ld (v_ns),hl
-        HLIB_SPEED_IN v_speed
-        call hlib_pace_open
-        jr .x
-.other: xor a
-        ld (v_open),a
-        call hide_all
-.x:     pop hl
+        jr z,.m
+        inc a
+.m:     ld (v_open),a
+        call win_open
+        pop hl
         pop de
         pop bc
         pop af
         ret
 
-; mul16x8: HL = HL x A (no overflow check: the products here are far below 65536). AF, B, DE lost.
-mul16x8:
-        ex de,hl
-        ld hl,0
-        ld b,8
-.l:     add hl,hl
-        rla
-        jr nc,.n
-        add hl,de
-.n:     djnz .l
+; win_open: 28 MHz and a pace window. AF, BC, DE, HL lost.
+win_open:
+        HLIB_SPEED_IN v_speed
+        ld a,1
+        ld (v_win),a            ; from here the interrupt runs at the game's speed and is left out of the window
+        jp hlib_pace_open
+
+; win_close: the caller's speed, then HL sixteenths of a line for the window. AF, BC, DE, HL lost.
+win_close:
+        HLIB_SPEED_OUT v_speed
+        ld a,(v_speed)
+        call hlib_pace_wait
+        xor a
+        ld (v_win),a
         ret
 
 ; ---------------------------------------------------------------- the pass: close (after the restore)
 pass_close:
         push af
-        ld a,(v_open)
-        or a
-        jr z,.x
         push bc
         push de
         push hl
         xor a
         ld (v_open),a
-        HLIB_SPEED_OUT v_speed
-        ld hl,(v_ns)
-        ld a,PASS_C0
-        call mul16x8
+        ld hl,(v_nsh)
+        ld a,T_SHIFT
+        call hlib_mul8
         push hl
-        ld hl,(v_logp)          ; the entries: (the pointer - log) / 4
-        ld de,-log
-        add hl,de
-        srl h
-        rr l
-        srl h
-        rr l
-        ld a,PASS_C1
-        call mul16x8
+        ld hl,(v_nev)
+        ld a,T_EVEN
+        call hlib_mul8
         pop de
         add hl,de
-        ld de,PASS_CF
+        ld de,T_COPY + T_FIX - T_OWN
         add hl,de
-        call hlib_debt_add      ; the store hooks' time (x K) is not the original's: it does not scale
-        ld a,(v_speed)
-        ld c,a
-        ld a,PASS_K
-        call hlib_pace_waitk
+        push hl
+        ld hl,(v_sh)
+        ld a,13
+        call hlib_mul8
+        ld b,3
+.q:     srl h
+        rr l
+        djnz .q                 ; x 1.625
+        ex de,hl
+        pop hl
+        or a
+        sbc hl,de
+        ld bc,SITE_FIGURE_TABLE + 2
+.f:     ld a,(bc)               ; the figure's number
+        and 0x7F
+        inc c
+        cp 0x7F
+        jr z,.n
+        ld de,T_BODY
+        ld a,(bc)
+        or a
+        jr z,.b
+        ld de,T_SMALL
+.b:     add hl,de
+.n:     inc c
+        inc c
+        inc c
+        ld a,c
+        cp LOW (SITE_FIGURE_TABLE + 26)
+        jr nz,.f
+        call win_close
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ret
+
+; ---------------------------------------------------------------- the window copy: before it, after it
+; Every register kept by both.
+copy_open:
+        push af
+        push bc
+        push de
+        push hl
+        push ix
+        push iy
+        ld a,(v_open)
+        or a
+        jr nz,.in
+        ld a,3                  ; a copy outside a pass: a window of its own
+        ld (v_open),a
+        call win_open
+.in:    call hlib_pace_tick     ; (the window can be longer than a frame: counted in parts)
+        xor a
+        ld (v_k),a
+        ld a,(v_open)
+        dec a
+        call z,make_set
+        ld a,(v_k)
+        ld hl,v_n
+        or (hl)
+        call nz,present         ; neither old nor new sprites: nothing to hold together
+        call hlib_pace_tick
+        pop iy
+        pop ix
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ret
+
+copy_close:
+        push af
+        ld a,(v_open)
+        cp 3
+        jr nz,.x
+        push bc
+        push de
+        push hl
+        xor a
+        ld (v_open),a
+        ld hl,T_COPY - T_OWNC
+        call win_close
         pop hl
         pop de
         pop bc
 .x:     pop af
         ret
 
-; ---------------------------------------------------------------- the copier's other callers
-copy_hide:
-        push af
-        ld a,(v_open)
+; beam: back when no line from BEAM_LO to BEAM_HI - 1 is on display. AF, BC, DE, HL lost.
+beam:   ld de,0                 ; at most 65536 polls (no line counter: never a hang)
+.p:     call hlib_line
+        ld a,h
         or a
-        call z,hide_all
-        pop af
+        ret nz
+        ld a,l
+        cp BEAM_LO
+        ret c
+        cp BEAM_HI
+        ret nc
+        dec de
+        ld a,d
+        or e
+        jr nz,.p
+        ret
+
+; ---------------------------------------------------------------- the interrupt inside a window
+; int_in: the clock held, the game's own speed for the handler. int_out: the clock on, the speed as it was. AF, BC lost.
+int_in: ld a,(v_win)
+        or a
+        ret z
+        push hl
+        ld bc,0x243B            ; not-address: the register select port
+        ld a,7
+        out (c),a
+        inc b
+        in a,(c)
+        and 3
+        ld (v_ispd),a
+        call hlib_pace_hold
+        pop hl
+        ld a,(v_speed)
+        nextreg 0x07,a
+        ret
+int_out:
+        ld a,(v_win)
+        or a
+        ret z
+        ld a,(v_ispd)
+        nextreg 0x07,a
+        push hl
+        call hlib_pace_resume
+        pop hl
         ret
 
 ; hide_all: every sprite of the set shown off. Every register kept.
@@ -151,28 +268,50 @@ hide_all:
         ret
 
 ; ---------------------------------------------------------------- the stores
-; c34: the shifted plot's left byte (ink in D); c42 and c62: the right byte and the unshifted byte (ink in E).
-; HL = the buffer byte, IXL = the record. Every register kept.
+; c34: the shifted plot's left byte (ink in D); c42: its right byte (ink in E); c62: the unshifted byte (ink in E).
+; HL = the buffer byte, IX = the record. Every register kept. c34 and c62 count what the plot does, for the window's time.
 c34:    push af
+        push hl
         ld a,(v_open)
         or a
-        jr z,x_af
-        call count
+        jr z,x_hl
+        ld hl,(v_nsh)
+        inc hl
+        ld (v_nsh),hl
+        ld a,(ix+0)
+        and 7
+        ld hl,v_sh
+        add a,(hl)
+        ld (hl),a
+        jr nc,.c
+        inc hl
+        inc (hl)
+.c:     pop hl
         ld a,d
-        or a
-        jr z,x_af
         jr note
-c42:    push af
+c62:    push af
+        push hl
         ld a,(v_open)
         or a
+        jr z,x_hl
+        ld hl,(v_nev)
+        inc hl
+        ld (v_nev),hl
+        pop hl
+        jr c42.e
+x_hl:   pop hl
+        pop af
+        ret
+c42:    push af
+.e:     ld a,e
+note:   or a
         jr z,x_af
-        call count
-        ld a,e
-        or a
-        jr z,x_af
-note:   push bc
-        push de
+        push bc
         ld c,a
+        ld a,(v_open)
+        dec a
+        jr nz,.no               ; only the main loop's pass is noted
+        push de
         ex de,hl                ; DE = the buffer byte
         ld hl,(v_logp)
         ld a,h                  ; the log is full when its pointer reaches LOG_END
@@ -193,32 +332,13 @@ note:   push bc
         inc (hl)
 .back:  ex de,hl
         pop de
-        pop bc
+.no:    pop bc
 x_af:   pop af
         ret
 
-; count: one more store hook run in the window (the debt's measure). Every register kept.
-count:  push hl
-        ld hl,(v_ns)
-        inc hl
-        ld (v_ns),hl
-        pop hl
-        ret
-
-; ---------------------------------------------------------------- the pass: publish (after the window copy)
-pass_publish:
-        push af
-        ld a,(v_open)
-        or a
-        jr nz,.go
-        pop af
-        ret
-.go:    push bc
-        push de
-        push hl
-        push ix
-        push iy
-        call hlib_nest_open     ; the publish is not the original's time: left out of the window, repaid from its wait
+; ---------------------------------------------------------------- the pass's sprites, made before the window copy
+; The buffer is ready. AF, BC, DE, HL, IX, IY lost.
+make_set:
 ; the planes cleared
         ld hl,planes
         ld de,planes + 1
@@ -367,7 +487,12 @@ pass_publish:
         dec a
         ld (v_s),a
         jr nz,.slot
-; the attributes in one burst: the new set on, then the old set off
+        ret
+
+; present: with the beam off the window the attributes in one burst, the new set on, then the old set off; the copy is next.
+; AF, BC, DE, HL lost.
+present:
+        call beam
         ld a,(v_k)
         or a
         jr z,.old
@@ -386,18 +511,13 @@ pass_publish:
         ld (v_s),a
         jr nz,.sp
 .old:   call hide_all
+        ld a,(v_k)
+        or a
+        ret z                   ; none made: the set stays the one just hidden
         ld a,(v_nb)
         ld (v_base),a
         ld a,(v_k)
         ld (v_n),a
-        ld a,PASS_CN
-        call hlib_nest_close
-        pop iy
-        pop ix
-        pop hl
-        pop de
-        pop bc
-        pop af
         ret
 
 ; tile: IY = the figure's entry, v_tx / v_ty the tile: its 16 x 16 pixels (two plane bytes a row) as a 4-bit pattern;
@@ -547,7 +667,9 @@ lut:                            ; four pixels (a nibble, bit 3 the left) as two 
 ; ---------------------------------------------------------------- state
         ORG 0x3000
 s_tab:  ds 48                   ; 6 x 8: first column, top row, palette offset, tile rows, plane (2 bytes), 2 spare
-v_open: db 0                    ; a pass of the main loop is open: the stores are noted
+v_open: db 0                    ; 0 no window; 1 a pass of the main loop: its stores are noted; 2 another pass; 3 a copy outside a pass
+v_win:  db 0                    ; a pace window runs (its wait included)
+v_ispd: db 0                    ; the speed an interrupt found
 v_speed: db 0
 v_ovf:  db 0                    ; notes lost to a full log (the verifier fails on it)
 v_logp: dw 0
@@ -559,7 +681,9 @@ v_s:    db 0
 v_tx:   db 0
 v_ty:   db 0
 v_cur:  db 0
-v_ns:   dw 0                    ; store hooks run in the open window
+v_nsh:  dw 0                    ; the shifted plot's stores in the open pass
+v_nev:  dw 0                    ; the unshifted plot's
+v_sh:   dw 0                    ; the shifts of the first, added up
 v_pace: ds 26
 a_tab:  ds 5 * 24              ; the set's attributes
         ORG 0x3100
@@ -581,11 +705,8 @@ v_pass: nextreg 0x51,CODE_PAGE
         nextreg 0x51,255
         call SITE_LOCAL_PASS_SAVE_UNDER
         jp SITE_LOCAL_PASS_ENTRY + 3
-; the pass's restore CALL (after the window copy): publish, the restore, close the window, the pass's RET
-v_exit: nextreg 0x51,CODE_PAGE
-        call pass_publish
-        nextreg 0x51,255
-        call SITE_LOCAL_PASS_RESTORE
+; the pass's restore CALL (after the window copy): the restore, close the window, the pass's RET
+v_exit: call SITE_LOCAL_PASS_RESTORE
         nextreg 0x51,CODE_PAGE
         call pass_close
         nextreg 0x51,255
@@ -608,17 +729,21 @@ v_s42:  nextreg 0x51,CODE_PAGE
         jp SITE_LOCAL_PLOT_STORE_RIGHT + 3
 ; LD (HL),A / EX DE,HL / JP the row advance
 v_s62:  nextreg 0x51,CODE_PAGE
-        call c42
+        call c62
         nextreg 0x51,255
         ld (hl),a
         ex de,hl
         jp SITE_LOCAL_PLOT_STORE_RIGHT + 3
-; LD HL,buffer: the window copier is entered (the pass's own copy is inside an open window)
+; LD HL,buffer: the window copier is entered, from the pass or from elsewhere: the sprites, the whole copy, its RET
 v_copy: nextreg 0x51,CODE_PAGE
-        call copy_hide
+        call copy_open
         nextreg 0x51,255
         ld hl,SITE_BUFFER_BASE
-        jp SITE_COPIER_ENTRY + 3
+        call SITE_COPIER_ENTRY + 3
+        nextreg 0x51,CODE_PAGE
+        call copy_close
+        nextreg 0x51,255
+        ret
 ; the interrupt: the vector's JP comes here instead of to the game's handler (which keeps every register and ends in
 ; EI / RET). Slot 1 and the selected register number are read before it and put back after it. Every register kept.
 v_int:  push af
@@ -631,7 +756,12 @@ v_int:  push af
         inc b
         in a,(c)
         push af                 ; the page in slot 1
+        nextreg 0x51,CODE_PAGE
+        call int_in
+        nextreg 0x51,255
         call SITE_LOCAL_ISR_HANDLER
+        nextreg 0x51,CODE_PAGE
+        call int_out
         pop af
         nextreg 0x51,a
         pop af
