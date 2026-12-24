@@ -228,7 +228,7 @@
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "2c1854919ffdf464",
+   "nexclash/nextboot.py": "04f1c5d74a4512af",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
@@ -258,7 +258,7 @@
    "rom": "e50ee485fb4a21d2",
    "dispatch": "bdbf195152fe72fa"
   },
-  "date": "2026-12-24",
+  "date": "2026-12-25",
   "accepted": "thunderbirds",
   "via": "row"
  },

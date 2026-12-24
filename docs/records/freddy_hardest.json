@@ -260,8 +260,8 @@
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
-   "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "847cbd9d6f3e05e5",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "04f1c5d74a4512af",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
@@ -288,18 +288,12 @@
    "pillow": "13.0.0",
    "recipe": "e806bea1eb0bde9f",
    "proof": "c2961d537aba792d",
-   "rom": "8c34d957fb2cbbd0",
+   "rom": "e50ee485fb4a21d2",
    "dispatch": "d5c4aa722bf6def4"
   },
-  "date": "2026-12-24",
+  "date": "2026-12-25",
   "accepted": "freddy_hardest",
-  "via": "row",
-  "visible_colour": {
-   "method": "rectangle compare before and after the hook at each shot paint (0xEEA4)",
-   "checked": 6485,
-   "figure": 0,
-   "original": 32
-  }
+  "via": "row"
  },
  "mark": {
   "mark": "beta",

@@ -151,7 +151,7 @@
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/machine.py": "b326108b6fbd9bb3",
    "nexclash/marsport.py": "d086daa7373195ce",
-   "nexclash/nextboot.py": "2c1854919ffdf464",
+   "nexclash/nextboot.py": "04f1c5d74a4512af",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
@@ -176,14 +176,7 @@
   },
   "date": "2026-12-25",
   "accepted": "marsport",
-  "via": "registered",
-  "visible_colour": {
-   "method": "the screen colour cells under every sprite at every show: the build leaves every attribute the original's",
-   "checked": 4701925,
-   "figure": 0,
-   "original": 0,
-   "original_zero_reason": "the figures have no colour of their own in the original: no drawer writes an attribute"
-  }
+  "via": "registered"
  },
  "verified": {
   "deps": {
