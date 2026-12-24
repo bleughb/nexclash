@@ -153,6 +153,9 @@ def _box(px, grow=0):
     return min(xs) - grow, min(ys) - grow, max(xs) + grow, max(ys) + grow
 
 
+MOST = 400          # pieces of one Layer 2 frame that are joined to figures; of more, the largest
+
+
 def layer2_figures(layers):
     """Layer 2 of the frames in order [{(x, y): rgb}] -> [(the figures' pixels {(x, y): rgb}, [figure pixel sets])]. Pieces
     (tools/bulkmode.py _parts) up to 3 pixels apart are one figure. Under SCENE pixels every pixel counts; over it, those that differ
@@ -169,7 +172,7 @@ def layer2_figures(layers):
         L = {p: c for p, c in L.items() if usual.get(p) != c} if usual else dict(L)
         parts = J.bulk()._parts(L)
         figs = []
-        for q in parts if len(parts) < 400 else ():
+        for q in parts if len(parts) < MOST else sorted(parts, key=len, reverse=True)[:MOST]:     # a sky of dots: its figures are still judged
             px, b = set(q), _box(q)
             for g in [g for g in figs if b[0] <= g[1][2] + 4 and g[1][0] <= b[2] + 4 and b[1] <= g[1][3] + 4 and g[1][1] <= b[3] + 4]:
                 figs.remove(g)
@@ -521,6 +524,10 @@ def selfcheck():
     st = [(0, spr(0), blank, fig(spr(0))), (1, spr(2), u1, fig(spr(2))), (2, spr(2), u1, fig(spr(2)))]
     if analyse(st)[0]:
         bad.append('clean switch flagged')
+    dots = {(x, y): (0, 255, 0) for x in range(0, 200, 5) for y in range(30, 190, 5)}       # 1,280 single pixels, no figure
+    got = layer2_figures([{**dots, **spr(40)}])[0][1]
+    if [set(spr(40))] != [f for f in got if len(f) >= 64][:1]:
+        bad.append(('a figure among many dots', [len(f) for f in got]))
     st = [(0, spr(40), blank, fig(spr(40))), (1, {}, blank, []), (2, spr(40), blank, fig(spr(40)))]
     if [f for f, _ in analyse(st)[1]] != [1]:
         bad.append(('vanish', analyse(st)[1]))
