@@ -6978,10 +6978,10 @@
    "doc": "pogo.md",
    "nex": {
     "plain": "b4e07dae7fae259bf8a6a1675a164492",
-    "sprites": "afff33de23803e5adb72e80172330d20",
-    "nooutline": "a5cdacf26508c67dbd6b89359129c825",
-    "solid": "f3fbc866810a0a938210faf58997b325",
-    "solidmagenta": "31474dde69df55e91d8164116e5fa075"
+    "sprites": "dd0ec680f777386c51f5372b4b9072bd",
+    "nooutline": "37d1ad17c44ca037f1fe8cdcd1b3e0c8",
+    "solid": "7c1ab3fe3598c47109405aa5f013be82",
+    "solidmagenta": "5be1f474ebf9519ddc3ba724988ee068"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -6995,10 +6995,10 @@
      "proof": "differential",
      "nex": {
       "plain": "b4e07dae7fae259bf8a6a1675a164492",
-      "sprites": "afff33de23803e5adb72e80172330d20",
-      "nooutline": "a5cdacf26508c67dbd6b89359129c825",
-      "solid": "f3fbc866810a0a938210faf58997b325",
-      "solidmagenta": "31474dde69df55e91d8164116e5fa075"
+      "sprites": "dd0ec680f777386c51f5372b4b9072bd",
+      "nooutline": "37d1ad17c44ca037f1fe8cdcd1b3e0c8",
+      "solid": "7c1ab3fe3598c47109405aa5f013be82",
+      "solidmagenta": "5be1f474ebf9519ddc3ba724988ee068"
      },
      "grade": "human-played",
      "mark": "beta"
