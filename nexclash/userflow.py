@@ -31,7 +31,7 @@ CONTRIB = os.path.join(ROOT, 'docs', 'contribute.json')
 MANIFEST = os.path.join(ROOT, 'MANIFEST.json')
 # what a contribution may contain (package-relative), and what it never may
 ALLOWED = ('nexclash/*', 'asm/*', 'docs/*', 'games/*', 'tools/*', '.github/*', '.claude/*',
-           'nexclash.py', 'selftest.py', 'STATUS.md', 'README.md', 'CLAUDE.md', 'CONTRIBUTING.md',
+           'nexclash.py', 'selftest.py', 'STATUS.md', 'GAMES.md', 'README.md', 'CLAUDE.md', 'CONTRIBUTING.md',
            'requirements.txt', 'VERSION', 'LICENSE', 'THIRD-PARTY-NOTICES', '.gitignore')
 GAME_DATA = ('.z80', '.rzx', '.nex', '.sna', '.szx', '.tap', '.tzx', '.dsk', '.scr', '.bin', '.rom', '.pzx',
              '.zip', '.png', '.gif')
@@ -409,7 +409,7 @@ def contribution_pair(report):
     return list(read_report_artifacts(report, Path(report).read_bytes()))
 
 
-GENERATED_VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json')
+GENERATED_VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'GAMES.md')
 
 
 def drop_generated_views(files):
