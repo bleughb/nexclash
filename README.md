@@ -132,8 +132,8 @@ visible, animates and is never left behind on screen; figures disappear where th
 or covers them (boxes, dialogue, room changes, screen clears, scenery in front); music and speed
 are as the plain `.nex`. Each game's own checklist is in games/<game>.md. If something is wrong,
 record an RZX in Fuse (autosave OFF) showing it and send it with the report.
-`run_cspect.bat` (Windows) makes the plain `.nex` and launches CSpect, or launches a `.nex` you drop on it
-(edit the CSPECT path at the top).
+`run_cspect.bat` / `run_overspec.bat` (Windows) makes the plain `.nex` and launches it, or launches a `.nex` you drop on it
+(edit its path at the top).
 
 ## Maintainers: prompts for an AI agent chat (contributors: AGENTS.md)
 Maintainers put this two line prompt into an AI agent chat (tested with OPUS 5.5 and GPT-6 Astra):

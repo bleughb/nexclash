@@ -383,7 +383,7 @@
     "build": "optional",
     "maintain": "optional"
    },
-   "buys": "emulating and trying a game or a .nex; it has an MCP tool an assistant can drive",
+   "buys": "trying a .nex before hardware (run_overspec.bat, tools/playtest.py; $NEXCLASH_OVERSPEC); it has an MCP tool an assistant can drive",
    "version": "any",
    "want": "any",
    "licence": "not verified (its own terms)",
