@@ -156,9 +156,9 @@
   {
    "name": "local.isr.vector",
    "addr": "0xFDFD",
-   "bytes": "c30393",
-   "mask": "ffffff",
-   "note": "the IM 2 vector's JP to the handler. Patched: JP to the veneer that gives slot 1 back its page after the handler",
+   "bytes": "c3039300",
+   "mask": "ffffffff",
+   "note": "the IM 2 vector's JP to the handler. Patched: JP to the veneer that gives slot 1 back its page after the handler; the fourth byte (0xFE00, the first of a bit-reversal table) is compared, not patched",
    "bank": 0
   },
   {
