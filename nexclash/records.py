@@ -1781,7 +1781,7 @@ def verified_selfcheck():
 # docs/games_table.json, one line per record; a new record needs no line.
 GAMES_TABLE = os.path.join(ROOT, 'docs', 'games_table.json')
 NXC_URL = 'https://github.com/jattree/nxc/blob/main/'
-_TOSEC = re.compile(r'\((?:19|20)[\dx]{2}(?:-\d\d(?:-\d\d)?)?\)\(')
+_DATED = re.compile(r'\((?:19|20)[\dx]{2}(?:-\d\d(?:-\d\d)?)?\)\(')
 _MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()
 
 
@@ -1798,13 +1798,13 @@ def database_name(rec, row):
     if row.get('name'):
         return row['name']
     title = re.sub(r' \(edition\)$', '', (rec.get('status') or {}).get('title', rec['game']))
-    if ' - (' in title and _TOSEC.search(title):
+    if ' - (' in title and _DATED.search(title):
         return title.replace(' - (', ' (', 1)
     inputs = rec.get('inputs') or {}
     files = [inputs.get('snapshot') or {}] + [f for t in inputs.get('tapes') or [] for f in t.get('files', [])]
     for f in files:
         name = re.sub(r'\.\w{2,4}$', '', f.get('name') or '')
-        m = _TOSEC.search(name)
+        m = _DATED.search(name)
         if m and _title_key(name[:m.start()]) == _title_key(rec['game']):
             return name
     return title
