@@ -164,12 +164,16 @@
   "date": "2026-12-24"
  },
  "mark": {
-  "mark": "beta",
+  "mark": "bronze",
   "version": "1.0",
   "date": "2026-12-24",
-  "by": "stage B2",
+  "by": "set",
   "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+   "who": "owner",
+   "date": "2026-12-24",
+   "machine": "KS3",
+   "build": "df127b520404d48f92c9eb1c81b14f3c",
+   "output": "sprites"
   },
   "rules": {
    "ids": [
@@ -196,6 +200,24 @@
    "pace": 1.0359,
    "b2": "2026-12-24"
   },
+  "board": [
+   {
+    "build": "df127b520404d48f92c9eb1c81b14f3c",
+    "board": "KS3",
+    "date": "2026-12-24",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "df127b520404d48f92c9eb1c81b14f3c",
+     "sprites_nooutline": "20842d928fded0c5efb2b4769be0aafa",
+     "sprites_clean": "671aec9929b5fe81ff117140cfb1f285",
+     "sprites_clean_nooutline": "0459ad2b8ccdd797e5975ac2c8c3a7c7"
+    },
+    "sources": "9f561fa779b9e930",
+    "note": "played by the owner; the default build"
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -207,12 +229,17 @@
      "sprites_clean": "671aec9929b5fe81ff117140cfb1f285",
      "sprites_clean_nooutline": "0459ad2b8ccdd797e5975ac2c8c3a7c7"
     },
-    "mark": "beta",
+    "mark": "bronze",
     "earned": "2026-12-24",
-    "by": "stage B2",
+    "by": "set",
     "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
+     "who": "owner",
+     "date": "2026-12-24",
+     "machine": "KS3",
+     "build": "df127b520404d48f92c9eb1c81b14f3c",
+     "output": "sprites"
+    },
+    "passed": "B2 2026-12-24"
    }
   ]
  }

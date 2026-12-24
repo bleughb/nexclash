@@ -144,12 +144,16 @@
   "date": "2026-12-23"
  },
  "mark": {
-  "mark": "beta",
+  "mark": "bronze",
   "version": "1.0",
-  "date": "2026-12-23",
-  "by": "stage B2",
+  "date": "2026-12-24",
+  "by": "set",
   "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+   "who": "owner",
+   "date": "2026-12-24",
+   "machine": "KS3",
+   "build": "f1e025d4255a8f3281aaec25cebb9a40",
+   "output": "sprites"
   },
   "rules": {
    "ids": [
@@ -177,6 +181,23 @@
    "pace": 1.0022,
    "b2": "2026-12-23"
   },
+  "board": [
+   {
+    "build": "f1e025d4255a8f3281aaec25cebb9a40",
+    "board": "KS3",
+    "date": "2026-12-24",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "f1e025d4255a8f3281aaec25cebb9a40",
+     "sprites_nooutline": "8a21b09c4f14f8cff1ce081bc83cd6af",
+     "sprites_joystick": "b1093d448d3875ec70e1f83776144913"
+    },
+    "sources": "2908fcc2b6dc3ebf",
+    "note": "played by the owner; NOT tested: the lift door at a room end"
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -215,12 +236,17 @@
      "sprites_nooutline": "8a21b09c4f14f8cff1ce081bc83cd6af",
      "sprites_joystick": "b1093d448d3875ec70e1f83776144913"
     },
-    "mark": "beta",
-    "earned": "2026-12-23",
-    "by": "stage B2",
+    "mark": "bronze",
+    "earned": "2026-12-24",
+    "by": "set",
     "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
+     "who": "owner",
+     "date": "2026-12-24",
+     "machine": "KS3",
+     "build": "f1e025d4255a8f3281aaec25cebb9a40",
+     "output": "sprites"
+    },
+    "passed": "B2 2026-12-23"
    }
   ]
  }

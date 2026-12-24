@@ -204,12 +204,16 @@
   "date": "2026-12-24"
  },
  "mark": {
-  "mark": "beta",
+  "mark": "bronze",
   "version": "1.4",
   "date": "2026-12-24",
-  "by": "stage B2",
+  "by": "set",
   "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+   "who": "owner",
+   "date": "2026-12-24",
+   "machine": "KS3",
+   "build": "04974062fbf318276b8599a9aff006f9",
+   "output": "sprites"
   },
   "rules": {
    "ids": [
@@ -235,6 +239,21 @@
    "pace": 0.9968,
    "b2": "2026-12-24"
   },
+  "board": [
+   {
+    "build": "04974062fbf318276b8599a9aff006f9",
+    "board": "KS3",
+    "date": "2026-12-24",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "04974062fbf318276b8599a9aff006f9"
+    },
+    "sources": "b486bf052cabfdec",
+    "note": "played by the owner; NOT reached: the swim, the dive and the sword fight"
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -289,12 +308,17 @@
     "date": null,
     "build": "04974062fbf318276b8599a9aff006f9",
     "note": "figures end when the original's do: the bomb and its sparks with the blast, the hero and the princess behind the final curtain; he no longer blinks out as a blast ends",
-    "mark": "beta",
+    "mark": "bronze",
     "earned": "2026-12-24",
-    "by": "stage B2",
+    "by": "set",
     "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
+     "who": "owner",
+     "date": "2026-12-24",
+     "machine": "KS3",
+     "build": "04974062fbf318276b8599a9aff006f9",
+     "output": "sprites"
+    },
+    "passed": "B2 2026-12-24"
    }
   ]
  }

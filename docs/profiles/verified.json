@@ -4327,7 +4327,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
    "speed": {
     "text": "full speed",
     "pace": 1.0359,
@@ -4348,7 +4348,7 @@
       "sprites_clean_nooutline": "0459ad2b8ccdd797e5975ac2c8c3a7c7"
      },
      "grade": "human-played",
-     "mark": "beta",
+     "mark": "bronze",
      "speed": {
       "text": "full speed",
       "pace": 1.0359,
@@ -5634,7 +5634,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
    "speed": {
     "text": "full speed",
     "pace": 1.0022,
@@ -5654,7 +5654,7 @@
       "sprites_joystick": "b1093d448d3875ec70e1f83776144913"
      },
      "grade": "human-played",
-     "mark": "beta",
+     "mark": "bronze",
      "speed": {
       "text": "full speed",
       "pace": 1.0022,
@@ -8564,7 +8564,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
    "speed": {
     "text": "runs at 0.9942 of the original's speed",
     "pace": 0.9942,
@@ -8585,7 +8585,7 @@
       "solidmagenta": "31474dde69df55e91d8164116e5fa075"
      },
      "grade": "human-played",
-     "mark": "beta",
+     "mark": "bronze",
      "speed": {
       "text": "runs at 0.9942 of the original's speed",
       "pace": 0.9942,
@@ -9826,7 +9826,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
    "speed": {
     "text": "runs at 0.9968 of the original's speed",
     "pace": 0.9968,
@@ -9844,7 +9844,7 @@
       "sprites": "04974062fbf318276b8599a9aff006f9"
      },
      "grade": "human-played",
-     "mark": "beta",
+     "mark": "bronze",
      "speed": {
       "text": "runs at 0.9968 of the original's speed",
       "pace": 0.9968,
@@ -10565,7 +10565,7 @@
    },
    "proof": "differential",
    "grade": "human-played",
-   "mark": "beta",
+   "mark": "bronze",
    "speed": {
     "text": "full speed",
     "pace": 1.0,
@@ -10583,7 +10583,7 @@
       "sprites": "32f9e3debf3266110ce4562c0d83555c"
      },
      "grade": "human-played",
-     "mark": "beta",
+     "mark": "bronze",
      "speed": {
       "text": "full speed",
       "pace": 1.0,
