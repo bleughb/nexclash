@@ -1,0 +1,146 @@
+{
+ "game": "zorro",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.box.pass",
+   "addr": "0xF2D2",
+   "bytes": "060ddd217e63110a",
+   "mask": "ffffffffffffffff",
+   "note": "the 13 records go to the screen: LD B,13 / LD IX,records: the unit of the verifier and the pace pass"
+  },
+  {
+   "name": "local.box.draw",
+   "addr": "0xF485",
+   "bytes": "dd21f663060d",
+   "mask": "ffffffffffff",
+   "note": "the box holds the bare scenery now and the figures are about to be drawn into it: LD IX,the last record / LD B,13. Patched: JP e_box, which shows the box first"
+  },
+  {
+   "name": "local.box.drawn",
+   "addr": "0xF4A3",
+   "bytes": "3a40cd5f",
+   "mask": "ffffffff",
+   "note": "the box is drawn: LD A,(its first line): the copy to the screen begins. Patched: JP e_show"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xF4A6",
+   "bytes": "5f4ffd21e1cd",
+   "mask": "ffffffffffff",
+   "note": "the copy of the box to the screen: LD E,A / LD C,A / LD IY,line table"
+  },
+  {
+   "name": "copier.exit",
+   "addr": "0xF4EA",
+   "bytes": "c322f3dd",
+   "mask": "ffffffff",
+   "note": "the copy is done: JP to the next box. Patched: RET, for e_box calls the copy"
+  },
+  {
+   "name": "local.box.next",
+   "addr": "0xF322",
+   "bytes": "dd217e63060d",
+   "mask": "ffffffffffff",
+   "note": "looks for the next box: LD IX,records / LD B,13"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xF618",
+   "bytes": "dd7e01dd7703fec0",
+   "mask": "ffffffffffffffff",
+   "note": "draws a record into the box: its wanted place and picture become the shown ones"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0xF690",
+   "bytes": "eeffa123d9b612",
+   "mask": "ffffffffffffff",
+   "note": "XOR 0xFF / AND C / INC HL / EXX / OR (HL) / LD (DE),A: never patched"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0xF6F0",
+   "bytes": "12231310",
+   "mask": "ffffffff",
+   "note": "a figure's cell takes the ink of its record: LD (DE),A. Patched: LD A,(DE)"
+  },
+  {
+   "name": "local.room.row",
+   "addr": "0xEFA3",
+   "bytes": "1c160010f3",
+   "mask": "ffffffffff",
+   "note": "a row of a new room is drawn: INC E / LD D,0 / DJNZ. Patched: CALL e_row"
+  },
+  {
+   "name": "local.page.text",
+   "addr": "0xD189",
+   "bytes": "cd00f2114058",
+   "mask": "ffffffffffff",
+   "note": "the end page's two lines: CALL print, HL = the text. Patched: CALL e_text"
+  },
+  {
+   "name": "local.print",
+   "addr": "0xF200",
+   "bytes": "4623cd28f210",
+   "mask": "ffffffffffff",
+   "note": "prints: LD B,(HL) / INC HL / CALL a character"
+  },
+  {
+   "name": "gfx.table",
+   "kind": "value",
+   "value": "0xB736",
+   "note": "the list of 55 pictures, each with two places in the cell: picture (width in bytes, height, bytes) and mask"
+  },
+  {
+   "name": "figure.table",
+   "kind": "value",
+   "value": "0x637E",
+   "note": "13 records of 10 bytes: +0 x, +1 y, +4 picture as wanted; +2, +3, +5 the same as shown; +9 the ink"
+  },
+  {
+   "name": "local.box.store",
+   "kind": "value",
+   "value": "0xF848",
+   "note": "the box, up to 0xFF92"
+  },
+  {
+   "name": "local.box.first",
+   "kind": "value",
+   "value": "0xCD40",
+   "note": "the box's first line"
+  },
+  {
+   "name": "room.state",
+   "kind": "value",
+   "value": "0xCD04",
+   "note": "the room"
+  },
+  {
+   "name": "state.lives",
+   "kind": "value",
+   "value": "0xCD16",
+   "note": "lives used up; the unit tests write it"
+  },
+  {
+   "name": "local.hero.hit",
+   "kind": "value",
+   "value": "0xCD11",
+   "note": "the hero is hit; the unit tests write it"
+  },
+  {
+   "name": "local.stick",
+   "kind": "value",
+   "value": "0xCD00",
+   "note": "the joystick chosen in BASIC"
+  },
+  {
+   "name": "local.page.words",
+   "kind": "value",
+   "value": "0xD12F",
+   "note": "the end page's text: length, then 0x16, row, column, characters"
+  }
+ ]
+}

@@ -1,0 +1,204 @@
+{
+ "name": "zorro",
+ "game": "Zorro (48K)",
+ "doc": "zorro.md",
+ "engine": "zorro",
+ "reference": "zorro",
+ "inputs": {
+  "snapshot": {
+   "name": "zorro.z80",
+   "md5": "55dee0215529af326a5b2958e472c702",
+   "path": "zorro/zorro.z80",
+   "note": "the recording's own start state, in BASIC at ENTER YOUR JOYSTICK"
+  },
+  "recordings": [
+   {
+    "name": "zorro.rzx",
+    "md5": "1143c31366df64e7568fe3c02fcf05bb",
+    "path": "zorro/zorro.rzx",
+    "role": "verify: the whole game played by a person, all 15 rooms to the end page (47,759 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "zorro"
+ ],
+ "own_modules": [
+  "zorro"
+ ],
+ "data": [
+  "asm/zorro_hooks.asm",
+  "docs/profiles/zorro.json",
+  "docs/sites/zorro.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "zorro.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 10,
+  "note": "auto: every box by the original's code and the build's from one state (registers with R, all memory); after each the sprite layer against a model made from the records and picture bytes in the original's memory, and every pixel and colour cell of the screen; every row of a new room; every picture at every kind of place, the end page, BASIC's CLS; forced scenes (hit, last life, random keys); 12 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "zorro.nex",
+   "md5": "e8bc019a7e0658f7b5416bd29cee1bc8"
+  },
+  "sprites": {
+   "file": "zorro_sprites.nex",
+   "md5": "aaf05804800f5ddfa235535f62df06d0"
+  },
+  "sprites_nooutline": {
+   "file": "zorro_nooutline.nex",
+   "md5": "ac2680e3eb7e69537dbca94f31c9364c"
+  },
+  "sprites_black": {
+   "file": "zorro_black.nex",
+   "md5": "eea104b687e3e3bdb3c8b76f4c2dcc11"
+  },
+  "sprites_red": {
+   "file": "zorro_red.nex",
+   "md5": "f0612aab5384572833523659c84d289f"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Zorro (48K)",
+  "engine_col": "zorro (zorro.md)",
+  "build": "zorro_sprites.nex (hero, guard, swords and every thing of a room as sprites in fixed colours)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then B3."
+ },
+ "checks": [
+  "asm2profile:zorro"
+ ],
+ "techniques": [
+  {
+   "application": "zorro.show",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "all sprites in one burst in place of the game's copy of a box; the box itself is shown before the figures are drawn into it",
+   "phases": []
+  },
+  {
+   "application": "zorro.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R as the original's at the end of every hook",
+   "phases": []
+  },
+  {
+   "application": "zorro.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks at 28 MHz, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/zorro.md#build-b1"
+   ],
+   "coverage": "every box of the recording",
+   "result": "1,570 T a box in a pass of 240,000 to 330,000 T"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/zorro.md#build-b1"
+   ],
+   "coverage": "all game memory after every box",
+   "result": "the game's own memory stays the original's"
+  },
+  "decision": "the box is shown before the figures are drawn into it; sprites from the records",
+  "next_experiment": "hardware: no torn figure at a fast walk, a clean change of room"
+ },
+ "built_from": {
+  "sources": "c45c8c458f393b51",
+  "outputs": {
+   "sprites": "aaf05804800f5ddfa235535f62df06d0",
+   "sprites_nooutline": "ac2680e3eb7e69537dbca94f31c9364c",
+   "sprites_black": "eea104b687e3e3bdb3c8b76f4c2dcc11",
+   "sprites_red": "f0612aab5384572833523659c84d289f"
+  }
+ },
+ "results": [
+  {
+   "application": "zorro.show",
+   "check": "registers with R, all game memory, the sprite layer and every pixel of the screen after every box",
+   "scope": "the recording and four forced scenes",
+   "evidence": "games/zorro.md#build-b1",
+   "status": "pass",
+   "build": "aaf05804"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "aaf05804800f5ddfa235535f62df06d0",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: frame 1479 (build frame 1484): the notes call a gap of bull_head body, the build leaves one of that size and place open (at (243, 160))",
+    "player-colour": "8 of 25 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 8 figure(s), never read at any moment (first frame 579 (build frame 581) at (234, 162)); the outline of 3 black figure(s) beside outlined ones (first frame 579 (build frame 581) at (195, 172)): a black outline would look the same: look",
+    "figure-holes-see-through": "look item h: the gaps of 2 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 579 (build frame 581) at (19, 94))"
+   },
+   "look_open": {
+    "c": "frame 1479 (build frame 1484): the notes call a gap of bull_head body, the build leaves one of that size and place open (at (243, 160)); the outline of 1 of 8 f",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 294, (55, 34): look there)",
+    "h": "the gaps of 2 of 8 figure(s), never told from the scenery in the sprite's place and pose (first frame 579 (build frame 581) at (19, 94))"
+   },
+   "pace": 0.9938,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "aaf05804800f5ddfa235535f62df06d0",
+    "note": "not recorded",
+    "builds": {
+     "sprites_nooutline": "ac2680e3eb7e69537dbca94f31c9364c",
+     "sprites_black": "eea104b687e3e3bdb3c8b76f4c2dcc11",
+     "sprites_red": "f0612aab5384572833523659c84d289f"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
