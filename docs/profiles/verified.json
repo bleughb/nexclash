@@ -4442,7 +4442,7 @@
    "doc": "freddy_hardest.md",
    "nex": {
     "plain": "393df8048ec3caf9a27188fd808d9710",
-    "sprites": "10f3cabe1600abbfa75ea5bec4fcd99a"
+    "sprites": "99390e892942803c28f1f8f480e6dd96"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -4459,7 +4459,7 @@
      "proof": "differential",
      "nex": {
       "plain": "393df8048ec3caf9a27188fd808d9710",
-      "sprites": "10f3cabe1600abbfa75ea5bec4fcd99a"
+      "sprites": "99390e892942803c28f1f8f480e6dd96"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -10925,7 +10925,7 @@
    "doc": "thunderbirds.md",
    "nex": {
     "plain": "f934a10ef89865f0764e13a4eaba07ec",
-    "sprites": "e20dcd9755589548125bbce665a16e00"
+    "sprites": "eda99c4e784aca9d1d3797ab4ba68c65"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -10942,7 +10942,7 @@
      "proof": "differential",
      "nex": {
       "plain": "f934a10ef89865f0764e13a4eaba07ec",
-      "sprites": "e20dcd9755589548125bbce665a16e00"
+      "sprites": "eda99c4e784aca9d1d3797ab4ba68c65"
      },
      "grade": "human-played",
      "mark": "beta",
