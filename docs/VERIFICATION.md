@@ -311,12 +311,14 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - The Sacred Armour of Antiriad (48K) (the_sacred_armour_of_antiriad): `the_sacred_armour_of_antiriad.nex` da6ff8f0b4bf648cb3ad9406e435c8b1, `the_sacred_armour_of_antiriad_sprites.nex` 0b30b6193bdea99adfdae837adf1bfa1; verified 2026-12-14
 - Action Force II (48K) (action_force_2): `action_force_2.nex` 14ad7a986c6f8eb93ad47b8c307848b6, `action_force_2_sprites.nex` 91d1721e78da0aa616483894422277f9; verified 2026-12-21
 - Alter Ego (128K) (alter_ego): `alter_ego.nex` d8b512825a48cfce9b91a61a0a8aa545, `alter_ego_sprites.nex` 37649cedbd05268f8626873ac6b8d5a7; verified never
+- Avenger (48K) (avenger): `avenger.nex` b49c6f39b4f7645382e238ae70f56905, `avenger_sprites.nex` 04666caa8f3e8aa0c7532725c5409625, `avenger_nooutline.nex` b42b01c92bee0574433bd3cfaf77a676, `avenger_red.nex` 7b92b5b109e89ff4d21f27c869f79bd2; verified never
 - B.C. Bill (48K) (b_c_bill): `b_c_bill.nex` caa254b7d7bdfc0606536efb6b51ff2f, `b_c_bill_sprites.nex` 6f8f96282a6e9a566127f344ccc9e1e1; verified 2026-12-21
 - Batman: The Caped Crusader, A Fete Worse than Death (128K) (batman_the_caped_crusader): `batman_the_caped_crusader.nex` a402a72e1df3828714a1e33c48c2ed65, `batman_the_caped_crusader_sprites.nex` ee4106a7bb194d9372526f2ee1a9cd2b; verified never
 - Batman: The Movie (128K) (batman_the_movie): `batman_the_movie.nex` 553ebfd19d575ba5b79e63dbe0640c14, `batman_the_movie_sprites.nex` 00f5f9ddd222aa094d4e2409199ae04f; verified never
 - Bounder (48K) (bounder): `bounder.nex` e7af58f50e5f9aeb0f39c6219cd7e5ee, `bounder_sprites.nex` f87b664033e63d4ac7b1585c6e9395c0, `bounder_nooutline.nex` 527a027a882a7b194dcb1dc1c0f6d3e5; verified never
 - Brian Bloodaxe (The Edge, 1985, 48K) (brian_bloodaxe): `brian_bloodaxe.nex` bcc164ffc00ed6421872988f3bcc9ab7, `brian_bloodaxe_sprites.nex` 11332fcd0fe530de8357ff3fc7eb17e8; verified never
 - City Connection (48K) (city_connection): `city_connection.nex` bed32316e3c17624abdf068c5eb8d19b, `city_connection_sprites.nex` 44f0ada6481331455ee90c24bdeaec0e, `city_connection_nooutline.nex` c4b56390e7cb5c5bf4dcc4a9d9d6e604; verified never
+- Contact Sam Cruise (48K) (contact_sam_cruise): `contact_sam_cruise.nex` 1a4ef64156c50fd4ac18691f8884288f, `contact_sam_cruise_sprites.nex` 519b076b3a55c30aaaa2c94ced15edc6, `contact_sam_cruise_sprites_nooutline.nex` 25a65cdb427901622e663e8ae94bf937; verified never
 - Deathchase (48K) (deathchase_1983_micromega_16k): `deathchase_1983_micromega_16k.nex` 542a22e3b1dad2cb448729876a97b87d, `deathchase_1983_micromega_16k_sprites.nex` 8a8d25d8a3d40fca196a7e58b55d13d8; verified 2026-12-20 (machine-played)
 - Dun Darach (48K) (dun_darach): `dun_darach.nex` b7f81b63c2c4597283186811c4b113ef, `dun_darach_sprites.nex` d4a5917b599dee26ae5d9115a4ca1c48; verified never
 - Dustin (48K) (dustin): `dustin.nex` 1f89031b5edd36d337a4c2e5befef001, `dustin_sprites.nex` 73f3359fff55d5ffc06e02f931099d77, `dustin_nooutline.nex` a352ae2c0016b821c0ac24eccccd7f7e; verified never
@@ -335,6 +337,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Mercenary: Escape from Targ (48K) (mercenary): `mercenary.nex` 9b4c691f5c84a6394d4900795509d395, `mercenary_sprites.nex` 3b9567f43a03c2337dc6c68e5a4d8734, `mercenary_fast.nex` 197c90a5deffc6315fec1d42e739ffa0; verified never
 - Mikie (48K) (mikie): `mikie.nex` 6b3e4b8f38e00039800e50fbce5723e3, `mikie_sprites.nex` 77b677a53dec4d8eaf7ba652ba1b5140; verified 2026-12-21
 - Ms. Pac-Man (128K) (ms_pac_man): `ms_pac_man.nex` 03611b1ca82657d004baaf57fa471bf4, `ms_pac_man_sprites.nex` 4f4abe8269f1d2cc36f57cbc801e4afb; verified never
+- Navy Moves, part 1 (48K) (navy_moves): `navy_moves.nex` 007f1e9e011324a714297160fab2c914, `navy_moves_sprites.nex` 66dd8e8a03b51785670a94d4fe6cb7ce, `navy_moves_nooutline.nex` de12857bc0f08c6b3aae9f64bf6d2f55, `navy_moves_seethrough.nex` ed808b1fdc2015f3b8c2d9cf1cd5dd08; verified never
 - Nebulus (48K) (nebulus): `nebulus.nex` 7b4464d1e42aa0106d044e4333da7952, `nebulus_sprites.nex` 39cd9d980d7e1542e790f38b4753a2f3; verified never
 - Nether Earth (48K) (nether_earth): `nether_earth.nex` bc601e5995fd3cea2c94bede237f6b22, `nether_earth_sprites.nex` 61a2425aacff5ea8f4cbe2511ad011f3; verified 2026-12-22
 - Pang (128K) (pang): `pang.nex` b49112ee89b32d52f396da3188d5d5ab, `pang_sprites.nex` 0ac348b7db5c78e38bcac57700bfddf6, `pang_nooutline.nex` b77a44c3121d154a2b12629df911b223, `pang_yellow.nex` cb659461af55466a77122427b6b0b289, `pang_magenta.nex` c04f4a0dcb290f7aa8b124e9ee2a46ac; verified never

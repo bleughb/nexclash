@@ -1,0 +1,202 @@
+{
+ "name": "contact_sam_cruise",
+ "game": "Contact Sam Cruise (48K)",
+ "doc": "contact_sam_cruise.md",
+ "engine": "contact_sam_cruise",
+ "reference": "contact_sam_cruise",
+ "inputs": {
+  "snapshot": {
+   "name": "contact_sam_cruise.z80",
+   "md5": "1acff194a20e83c8fae4432dacf57743",
+   "path": "contact_sam_cruise/contact_sam_cruise.z80",
+   "note": "the file to process: the opening story"
+  },
+  "recordings": [
+   {
+    "name": "contact_sam_cruise.rzx",
+    "md5": "95bf83e9473d2ab3a3bd169f41647d9b",
+    "path": "contact_sam_cruise/contact_sam_cruise.rzx",
+    "role": "verify: three games played by a person (67735 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "contact_sam_cruise"
+ ],
+ "own_modules": [
+  "contact_sam_cruise"
+ ],
+ "data": [
+  "asm/contact_sam_cruise_hooks.asm",
+  "docs/profiles/contact_sam_cruise.json",
+  "docs/sites/contact_sam_cruise.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_vread.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "contact_sam_cruise.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 20,
+  "note": "auto: every cell, scroll step, blue screen, hop, shot and random number of the recording on the original and on the build's hooks from the same state: registers, all memory, the clean cell on the screen, the copy of the original's screen, every figure pixel of Layer 2; all 128 pictures both ways round in all clothes, the random reader, scroll and hop against the beam, 9 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "contact_sam_cruise.nex",
+   "md5": "1a4ef64156c50fd4ac18691f8884288f"
+  },
+  "sprites": {
+   "file": "contact_sam_cruise_sprites.nex",
+   "md5": "519b076b3a55c30aaaa2c94ced15edc6"
+  },
+  "nooutline": {
+   "file": "contact_sam_cruise_sprites_nooutline.nex",
+   "md5": "25a65cdb427901622e663e8ae94bf937"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Contact Sam Cruise (48K)",
+  "engine_col": "contact_sam_cruise (contact_sam_cruise.md)",
+  "build": "contact_sam_cruise_sprites.nex (every figure in its own colour on Layer 2, following the scroll)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:contact_sam_cruise"
+ ],
+ "techniques": [
+  {
+   "application": "contact_sam_cruise.scroll",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "the screen's lines and the Layer 2 scroll register change in the same border, the new column before the beam is back",
+   "phases": []
+  },
+  {
+   "application": "contact_sam_cruise.random",
+   "id": "patch.virtual-read",
+   "revision": 1,
+   "target": "the random reader walks all memory: a copy of the original's screen, the ROM's bytes, the patched bytes answer it",
+   "phases": []
+  },
+  {
+   "application": "contact_sam_cruise.pace",
+   "id": "patch.pace-limiter",
+   "revision": 3,
+   "target": "scroll steps, hop and blue screen run at 28 MHz and wait out the original's time",
+   "phases": []
+  },
+  {
+   "application": "contact_sam_cruise.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/contact_sam_cruise.md#results"
+   ],
+   "coverage": "captured cells, scroll steps, hops and blue screens, with and without memory contention",
+   "result": "the main loop waits for the interrupt; each hook gives back the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/contact_sam_cruise.md#results"
+   ],
+   "coverage": "the recording, every hooked piece",
+   "result": "nothing of the game's memory or registers differs; the random reader gets the original's bytes"
+  },
+  "decision": "figures on a Layer 2 ring made inside the game's own cell composer",
+  "next_experiment": "hardware: scroll without a torn picture, figures whole"
+ },
+ "built_from": {
+  "sources": "fcc43470167cb6c8",
+  "outputs": {
+   "sprites": "519b076b3a55c30aaaa2c94ced15edc6",
+   "nooutline": "25a65cdb427901622e663e8ae94bf937"
+  }
+ },
+ "results": [
+  {
+   "application": "contact_sam_cruise.scroll",
+   "check": "registers, memory, screen, the copy of the screen and every figure pixel of Layer 2 against the original after every cell and scroll",
+   "scope": "the recording",
+   "evidence": "games/contact_sam_cruise.md#results",
+   "status": "pass",
+   "build": "519b076b"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "519b076b3a55c30aaaa2c94ced15edc6",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "sprite-colours-fixed": "look item f: figure colours between the moments (no sprite figure was followed)",
+    "player-colour": "12 of 12 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 10 figure(s), never read at any moment (first frame 4200 (build frame 4206) at (253, 131))",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (9 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "c": "the outline of 1 of 10 figure(s), never read at any moment (first frame 4200 (build frame 4206) at (253, 131))",
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "figure colours between the moments (no sprite figure was followed)",
+    "h": "no figure of the original could be told from its scenery at any moment (9 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "519b076b3a55c30aaaa2c94ced15edc6",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "25a65cdb427901622e663e8ae94bf937"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
