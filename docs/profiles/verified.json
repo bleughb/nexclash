@@ -6873,6 +6873,32 @@
    ],
    "edition_of": "phantis"
   },
+  "0d8fdbddccbaaee55f6301bb98e2ed6e": {
+   "game": "Phantomas (Dinamic, 1986, 48K)",
+   "doc": "phantomas.md",
+   "nex": {
+    "plain": "d3d44b28f28db061aedf72d386b9eaca",
+    "sprites": "17dc48698e4b0fe7ccf5bf88300eb7ee"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "phantomas",
+     "game": "Phantomas (Dinamic, 1986, 48K)",
+     "doc": "phantomas.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "d3d44b28f28db061aedf72d386b9eaca",
+      "sprites": "17dc48698e4b0fe7ccf5bf88300eb7ee"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "3e761ca21baea679bd36287d88139713": {
    "game": "Pinball Wizard (16K)",
    "doc": "pinball.md",

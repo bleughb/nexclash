@@ -1,0 +1,641 @@
+{
+ "game": "phantomas",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "unknown",
+ "inputs": {
+  "z80": "acb576c1286a14bac09fb1e6cfbebdd2",
+  "rzx": [
+   "0ba179cea9e8a6568a0b3981f45f4c11"
+  ],
+  "coverage_revision": 8,
+  "args": [
+   15000,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 15001,
+ "model": "one routine draws most pixels (57 bytes per call): a copier, or the only plotter",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 7066,
+ "source_buffers": {
+  "53441": [
+   [
+    38336,
+    38655,
+    332160
+   ],
+   [
+    23296,
+    23359,
+    317327
+   ],
+   [
+    33280,
+    33343,
+    266032
+   ]
+  ],
+  "52924": [
+   [
+    23296,
+    23359,
+    252152
+   ],
+   [
+    23616,
+    23679,
+    86854
+   ],
+   [
+    23872,
+    23999,
+    57879
+   ]
+  ],
+  "52347": [
+   [
+    52608,
+    52671,
+    40955
+   ]
+  ]
+ },
+ "coverage_gaps": 5,
+ "plain": {
+  "file": "rec_snapshot.nex",
+  "tail": "tail at 0x5CC0 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (5 bytes the game reads there, first 0x5B04)",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "analysed",
+ "routines": [
+  {
+   "routine": 53441,
+   "role": "figure plotter",
+   "pixel_bytes": 2414908,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 42044,
+   "T_median": 10799,
+   "fingerprint": {
+    "n": 96,
+    "full": "f02142232c",
+    "win": [
+     "03a26fa665",
+     "03cc627052",
+     "086a614cd9",
+     "0a36ae8cd5",
+     "0e5096def0",
+     "0f8fee18f7",
+     "101508690c",
+     "12c967b99c",
+     "157172b081",
+     "1c3905d33e",
+     "1e184b0592",
+     "273761a21d",
+     "2828602979",
+     "28fb26a34d",
+     "2b69817280",
+     "2cbf6dab29",
+     "3403343947",
+     "3a89c45353",
+     "3c32957889",
+     "3d0d8fdeec",
+     "46f3b7743f",
+     "482908f6e8",
+     "4c642e9aa1",
+     "4dcc079417",
+     "4f3e644eeb",
+     "5124b74e98",
+     "515ce5aa36",
+     "5530c7dc80",
+     "599030394c",
+     "5a1b032a37",
+     "5e09d7d9d7",
+     "5e14a47b7c",
+     "62da34d50d",
+     "62ecd2fff8",
+     "63132aad9b",
+     "686862db7e",
+     "7151748278",
+     "71d277fe8f",
+     "75c9745ccf",
+     "78e41f337f",
+     "79997a8acd",
+     "7dcebf7f31",
+     "7f1fff0a8a",
+     "85d85a912b",
+     "874ccf13ef",
+     "87621557bd",
+     "8a8c9ca961",
+     "8bc96cdd2e",
+     "92c0e05c35",
+     "9849e6c2e6",
+     "98c091dbbc",
+     "9a8f689d12",
+     "9d21a06d3a",
+     "9d4d3e2f10",
+     "a30ce96c58",
+     "a365004f13",
+     "a38a66787a",
+     "ac5662f3da",
+     "ae3cf14fc1",
+     "ae6705c4aa",
+     "b239d6a6b5",
+     "b2cd6fa24b",
+     "b8e17d509f",
+     "bd0e9cb064",
+     "be13795d47",
+     "be16293c03",
+     "c0d071eeec",
+     "c24b929081",
+     "c53e69ac3f",
+     "c61c857bb1",
+     "cb2652eb02",
+     "d1305a0eab",
+     "d2e057a4f9",
+     "d3d6504b55",
+     "d707c7e9e7",
+     "da00e80bfb",
+     "db5e38e7de",
+     "dc70793a45",
+     "e224bf6c2b",
+     "e2e5373f04",
+     "e599d1a0a4",
+     "e6c2140ca0",
+     "e6ffd3ae15",
+     "e857ace924",
+     "ed541009bb",
+     "f04fa0cc14",
+     "f06fc42f5a",
+     "f189197d9a",
+     "f25742c41a",
+     "f2e781909a",
+     "f982893203"
+    ]
+   },
+   "callers": 13
+  },
+  {
+   "routine": 53676,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 311332,
+   "block_copy_bytes": 0,
+   "calls": 47297,
+   "T_median": 729,
+   "fingerprint": {
+    "n": 34,
+    "full": "6034329802",
+    "win": [
+     "0118fbd2e9",
+     "0e05592f64",
+     "14869b1e79",
+     "1713067b70",
+     "23a9bd81b7",
+     "335ad61a60",
+     "38d4371b79",
+     "3c52e76573",
+     "46f0586067",
+     "4dec4b99a7",
+     "5207617e93",
+     "6b69360ca5",
+     "6f69daecd5",
+     "7c46c8bcca",
+     "7da0b9319e",
+     "7f34166abb",
+     "87b50adfea",
+     "89a6c5ec7a",
+     "9e50dc1f41",
+     "b7b4bf824d",
+     "be22f974d6",
+     "c409fea7f2",
+     "c51ce46b39",
+     "d3f5f1d3b6",
+     "e368e955fd",
+     "e7134c18e5",
+     "f1d76baec3",
+     "f73b20b2a2",
+     "fca62f2c5a"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 53902,
+   "role": "rectangle filler",
+   "pixel_bytes": 116640,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 81,
+   "T_median": 52766,
+   "fingerprint": {
+    "n": 18,
+    "full": "b975376e6a",
+    "win": [
+     "048c3bdc2d",
+     "0782f6f2c8",
+     "181f8594c1",
+     "1aba20c54b",
+     "3491dcf3bd",
+     "5bd88654e7",
+     "616429513b",
+     "660fbc8cfc",
+     "78fb3eff25",
+     "7c8f911fc2",
+     "a3cd1a8c11",
+     "af5324d7cf",
+     "dff1e47052"
+    ]
+   },
+   "callers": 3
+  },
+  {
+   "routine": 47178,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 42120,
+   "block_copy_bytes": 0,
+   "calls": 78,
+   "T_median": 45484,
+   "fingerprint": {
+    "n": 96,
+    "full": "202de07432",
+    "win": [
+     "00fe747f7f",
+     "074da6510a",
+     "0782f6f2c8",
+     "10c34e28ef",
+     "397d89e0a0",
+     "4c7d333c00",
+     "7dcc267f65",
+     "866dfcd51a",
+     "881887346a",
+     "91e516d762",
+     "9da898f10f",
+     "b59e1a1179",
+     "b7d05a8698",
+     "c485f67e74",
+     "d8547ebd20",
+     "e28ef72572",
+     "e3f8bd3f1d",
+     "ff84b578d3"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 55378,
+   "role": "character printer",
+   "pixel_bytes": 23792,
+   "attr_bytes": 2974,
+   "block_copy_bytes": 0,
+   "calls": 559,
+   "T_median": 2982,
+   "fingerprint": {
+    "n": 51,
+    "full": "e04f88df75",
+    "win": [
+     "022fff3bd5",
+     "0dc9704bc1",
+     "0f14620cab",
+     "1167fed64c",
+     "11d2a50407",
+     "1953302b5b",
+     "1a6a4bc929",
+     "1a6e9dd7ff",
+     "22ae8d8c51",
+     "302b45e939",
+     "4eee663faa",
+     "5e90128221",
+     "61a8c0a07d",
+     "6faebe2701",
+     "822109f951",
+     "840763a22c",
+     "84b906f9ed",
+     "8c155a401b",
+     "93595d64c7",
+     "964690f99e",
+     "9ae3d1bc1c",
+     "a05691bf9f",
+     "a8cbf8ae0f",
+     "b109743609",
+     "b9c3956eff",
+     "b9f07923a8",
+     "be213d296c",
+     "c2bae92fd0",
+     "c82b2ddd4a",
+     "ca60bb726d",
+     "ca7e50ac3f",
+     "cee1277bd0",
+     "d78a34f004",
+     "d8cf080260",
+     "d916243503",
+     "dd19376e9f",
+     "dedb5ceb19",
+     "e455776327",
+     "e8b24b71af",
+     "ed6aab986e",
+     "f19e807ac0",
+     "f25a66b020",
+     "f383f266ba",
+     "f4ceea79ee",
+     "f60c40e991",
+     "ff18163669"
+    ]
+   },
+   "callers": 17
+  },
+  {
+   "routine": 53876,
+   "role": "attribute writer",
+   "pixel_bytes": 0,
+   "attr_bytes": 14580,
+   "block_copy_bytes": 0,
+   "calls": 27,
+   "T_median": 152044,
+   "fingerprint": {
+    "n": 28,
+    "full": "499dda3125",
+    "win": [
+     "048c3bdc2d",
+     "04f3a452c2",
+     "0782f6f2c8",
+     "181f8594c1",
+     "1aba20c54b",
+     "2668ce52c8",
+     "3491dcf3bd",
+     "57735afa16",
+     "59ab88f48f",
+     "5bd88654e7",
+     "616429513b",
+     "660fbc8cfc",
+     "789a4642c9",
+     "78fb3eff25",
+     "7c8f911fc2",
+     "a382a78373",
+     "a3cd1a8c11",
+     "a5e13e529e",
+     "af5324d7cf",
+     "c36eca7b07",
+     "dff1e47052",
+     "eee50c9070"
+    ]
+   },
+   "callers": 11
+  }
+ ],
+ "measured": {
+  "frames": 15001,
+  "recordings": 1,
+  "whole": false,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   1,
+   1
+  ],
+  "ld_a_r_run": {},
+  "r_uses": {},
+  "ld_r_a_run": {},
+  "interrupts_accepted": 7066,
+  "isr_slots": {
+   "0": "rx",
+   "1": "r",
+   "2": "rw",
+   "3": "r",
+   "5": "r",
+   "6": "r",
+   "7": "r"
+  },
+  "attr_writes": 373566,
+  "pace": {
+   "busy": 2776,
+   "halt": 495,
+   "poll": 3,
+   "spin": 3792
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "spin 28933": 804,
+   "spin 28939": 711,
+   "halt 48050": 495,
+   "spin 64484": 294,
+   "spin 64466": 232,
+   "spin 64481": 164
+  },
+  "wait_gaps": {
+   "1": 330,
+   "2": 161,
+   "5": 1,
+   "6": 1,
+   "50": 4
+  },
+  "tape": {
+   "ula_reads": 271496,
+   "edge_frames": 0,
+   "signal_frames": {},
+   "rom_edge_runs": 0,
+   "rom_edge_frames": 0
+  },
+  "compose": {
+   "over": 140432,
+   "over_rom": 25,
+   "xor": 2415500,
+   "xor_rom": 696
+  },
+  "xor_pcs": {
+   "53512": 839160,
+   "53502": 788066,
+   "53506": 788066,
+   "52766": 208
+  },
+  "see": {
+   "53512": {
+    "kind": "xor",
+    "draws": 312233,
+    "inverts": 1619,
+    "keeps": 0,
+    "clears": 0,
+    "painted": 36000,
+    "taken": 171,
+    "inks": {
+     "7": 152,
+     "66": 1,
+     "68": 3,
+     "69": 2,
+     "70": 8,
+     "71": 5
+    }
+   },
+   "53506": {
+    "kind": "xor",
+    "draws": 202560,
+    "inverts": 442,
+    "keeps": 0,
+    "clears": 0,
+    "painted": 27409,
+    "taken": 191,
+    "inks": {
+     "1": 3,
+     "5": 3,
+     "7": 92,
+     "66": 3,
+     "67": 48,
+     "68": 8,
+     "69": 16,
+     "70": 12,
+     "71": 6
+    }
+   },
+   "53502": {
+    "kind": "xor",
+    "draws": 201011,
+    "inverts": 349,
+    "keeps": 0,
+    "clears": 0,
+    "painted": 28259,
+    "taken": 195,
+    "inks": {
+     "0": 1,
+     "1": 1,
+     "5": 2,
+     "7": 113,
+     "65": 3,
+     "67": 27,
+     "68": 6,
+     "69": 14,
+     "70": 14,
+     "71": 14
+    }
+   },
+   "52766": {
+    "kind": "xor",
+    "draws": 112,
+    "inverts": 84,
+    "keeps": 0,
+    "clears": 0,
+    "painted": 5,
+    "taken": 9,
+    "inks": {
+     "71": 9
+    }
+   }
+  },
+  "copies": {
+   "computed": 506736,
+   "fresh": 612,
+   "scroll": 69790,
+   "static": 335576,
+   "zero": 1643218
+  },
+  "fresh_pcs": {
+   "53502": 569,
+   "53512": 38,
+   "55394": 5
+  },
+  "same_source": {
+   "unwritten": 56561,
+   "written": 65
+  },
+  "screen_reads": {
+   "attr copy": 102149,
+   "attr draw": 42218,
+   "attr logic": 3614,
+   "attr open": 1533,
+   "attr other": 19,
+   "pixel copy": 30,
+   "pixel draw": 2419365,
+   "pixel logic": 2962,
+   "pixel open": 100358,
+   "pixel other": 2311
+  },
+  "screen_read_pcs": {
+   "pixel open 52299": 50816,
+   "pixel open 52656": 44324,
+   "pixel open 52810": 5218,
+   "pixel logic 52299": 2720,
+   "attr logic 52191": 1624,
+   "attr logic 52241": 896,
+   "attr open 52325": 556,
+   "attr logic 52204": 465
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": [],
+    "r_flag_pcs": [],
+    "r_random_pcs": [],
+    "r_other_pcs": [],
+    "r_dead_pcs": [],
+    "ld_r_a_pcs": [],
+    "r_pace_critical": false
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "interrupts_accepted": 7066,
+    "isr_slots_touched": [
+     0,
+     1,
+     2,
+     3,
+     5,
+     6,
+     7
+    ],
+    "free_of_2_to_5": [
+     4
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "attribute_writes": 373566
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "xor": 2415500,
+    "pixel_writes": 2555932,
+    "fresh": 0.0007,
+    "same": 0.0001
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "copies": 912714,
+    "same": 0.0001,
+    "fresh": 0.0007
+   }
+  }
+ ]
+}
