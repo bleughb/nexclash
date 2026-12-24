@@ -58,6 +58,25 @@ that neither `Design asks` nor a standing answer covers (not a negated one: "no 
 `- Approved by standing answers of DATE (sha256 ...): <words>` at the end of the Patch plan (or in place of an `Approved: <...>` line); it is never an
 `Approved:` line of the user.
 
+### The design is a table that is replayed
+
+A design is not finished when it reads well. Write it as a table a script can run (every screen, every figure: which picture numbers it
+has, who draws it, in front of what, how it ends) and replay it against the game before the first hook:
+
+1. **Every recording, whole**, not one and not its first minutes. Each frame the table must name every figure on the screen; what it cannot name is a line to add.
+2. **Every key once in play, every timer run to its end** (time-out, pause, idle), with or without a recording: a recording shows only what that person did.
+3. **An identity sheet**: every picture number beside the figure and colour the table gives it, looked at. Numbers alone let a figure pass as another kind.
+4. **A figure of several parts** is one row with all its parts, and **every way it ends** (killed, off the edge, room change, game over) has its line.
+5. **Early or late is computed**, from the frame the original shows a change to the frame the table does, never judged by eye.
+6. **Planted faults**: take a row out, swap two kinds, end a figure a frame early. A replay that still passes checks nothing.
+7. **Hook variables never live in the alternate ROM**: a simulator keeps the write, the machine loses it.
+
+Without a recording, in this order: (1) read the game's tables; (2) set the level or room number and let the game run; (3) a machine player
+that reads the tables; (4) compare the hidden picture with the screen, pixel by pixel; (5) step 2 above; (6) marker bytes for free memory,
+read back at the end. It worked on three games that keep clean tables in memory; a game that draws by code without tables is not proven.
+Weak: the names of figures (use the sheet), waiting times, real speed, the order of events on the screen. Where there is a recording it
+stays the better judge of the final picture.
+
 ## The build's own bytes (the divergence check)
 
 B2's divergence check compares all game memory and every register at each pass. A build that blanks the figure graphics and lets
