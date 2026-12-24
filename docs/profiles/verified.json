@@ -478,7 +478,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "speed not measured"
+    "text": "full speed",
+    "pace": 1.0,
+    "worst": 1.0,
+    "date": "2026-12-24"
    },
    "variants": [
     {
@@ -494,7 +497,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "speed not measured"
+      "text": "full speed",
+      "pace": 1.0,
+      "worst": 1.0,
+      "date": "2026-12-24"
      }
     }
    ]

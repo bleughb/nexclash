@@ -5,7 +5,8 @@ docs/sites/antiquity_jones.json.
 One XOR plotter draws every figure (16 x 16, one bit a pixel, 3 bytes a row, no attributes) for 12 figure records. The pass over the
 records calls it three ways (erase, draw, erase+draw in one loop); a spawn routine calls it a fourth way. The four CALL sites are
 wrapped: a record owns two sprites, the new appearance is shown in the idle one before the plot, the old one is hidden after it.
-The room draw, the start clear and the exit to BASIC hide everything. The game does not read figure pixels, and the ULA stays the
+The game leaves the figures' ink standing at a room draw and at the exit to BASIC, so the sprites stand too and go as the wipe does: the
+sprite clip window closes with the rows of the room draw, and after the exit an interrupt hook hides them when BASIC's CLS is through. The game does not read figure pixels, and the ULA stays the
 game's own byte for byte. The game is genuinely 128K (ROM 0 / ROM 1 swaps through its trampoline at 0x5B00, AY, the 128K ROM 1's
 interrupt code), so the verify and the boot check here are this engine's own 128K ones (the toolkit's are 48K). Both builds bring both of the 128K's ROMs
 (tailplace.bring_rom128): the machine code works from a BASIC program, and NextZXOS has other programs in those ROMs.
@@ -36,16 +37,27 @@ FIGS = S('figure.table')
 NREC, RECLEN = 12, 15                                  # not-address: figure records and their size
 SCRATCH = S('scratch.area')
 V_PAR = SCRATCH + 0x1000                               # not-address: the asm's parity bytes (V_PAR)
+ROW_END = S('local.room.row_end')                       # one a row of the room draw: the sprite clip window follows it
+ROW_VAR = S('local.plot.row')
+ROOM_ROWS = 0x8BDF                                      # not-address: the room draw's first row, column, rows, columns
+V_I, V_LEFT = V_PAR + 2 * NREC, V_PAR + 2 * NREC + 1    # the asm's: I at the exit, interrupts left
+EXIT_STATE = [(V_I, V_LEFT + 1), (0x8181, 0x8184), (0x8200, 0x8301)]   # not-address: what the exit hook writes (state, JP hk_int, vectors)
+HUD_LINE6 = 0x4622                                      # not-address: as the asm's: pixel line 6 of the top line's first four letters
+IM1 = 0x0038                                            # not-address: the ROM's interrupt routine
+CLIP_OPEN = (0, 255, 0, 191)                            # not-address: the whole 256 x 192 screen
 TAIL_ADDR = SCRATCH + 0x1800                           # not-address: the start-up tail, apart from hooks and state
 ROM_PAGE = 24                      # not-address: the pages with the 128K's ROM 1 (ROM_PAGE: its upper half, the start-up's registers in it)
 START_PC = 0xFFF4                  # not-address: the snapshot's PC 0xFFFF is a JR whose target is here (JP the IM 2 handler)
 UNPACKED_PC = START_PC             # the first run of the game's own code in a recording: the IM 2 entry (the BASIC loader before it is not the build's)
 PAT_BYTES = 128                                        # not-address: one 16 x 16 4-bit pattern
-# one colour per figure type (palette entry 1 of block `type`): RGB332, as asm/antiquity_jones_hooks.asm's setup writes them
-COLOURS = {0: (0xFC, 'bright yellow (type 0, the player: images 0-5)'), 1: (0xE0, 'bright red (type 1: image 7)'),
-           2: (0xE3, 'bright magenta (type 2: images 8, 9)'), 3: (0xFF, 'white (type 3: image 10)'),
-           4: (0xF0, 'orange (type 4: image 12)'), 5: (0x1C, 'bright green (type 5: image 13)'),
-           6: (0xF6, 'pink (type 6: images 1, 14)'), 7: (0xDF, 'pale green-white (type 7: images 6, 11)')}
+# one fixed colour a figure (palette entry 1 of a block): RGB332, and for Jones the ninth bit, as asm/antiquity_jones_hooks.asm's setup writes
+# them. The block is block_of(type, image): images 0-5 are Jones whatever type the record has (the last room gives him type 6).
+NPLAYER = 6
+COLOURS = {0: (0xB6, 'dark white, 9 bit (Jones: images 0-5)'), 1: (0xE0, 'bright red (type 1, birds: image 7)'),
+           2: (0xE3, 'bright magenta (type 2, snakes: images 8, 9)'), 3: (0xFF, 'white (type 3, bubble: image 10)'),
+           4: (0xF0, 'orange (type 4, arrows: image 12)'), 5: (0x1C, 'bright green (type 5, boulders: image 13)'),
+           6: (0xF6, 'pink (type 6, the idol: image 14)'), 7: (0xDF, 'pale green-white (type 7, water and spikes: images 6, 11)')}
+NINTH = {0: 1}
 SWAP = S('local.record.swap')
 STATE = 2 * NREC                                       # not-address: V_PAR (12 parities) then V_MAP (12 pair ids)
 
@@ -99,6 +111,8 @@ class Patch:
         out = [(a, bytes([0xCD]) + self.syms[sym].to_bytes(2, 'little')) for a, (sym, _t, kind) in CALLS.items() if kind not in self.omit]
         if 'swap' not in self.omit:
             out.append((SWAP, bytes([0xC3]) + self.syms['h_swap'].to_bytes(2, 'little')))
+        if 'row' not in self.omit:
+            out.append((ROW_END, bytes([0xCD]) + self.syms['h_row'].to_bytes(2, 'little')))
         if 'exit' not in self.omit:
             out.append((EXIT_JP, bytes([0xC3]) + self.syms['h_exit'].to_bytes(2, 'little')))
         return out
@@ -185,7 +199,7 @@ def boot_check(nex, z80, patch=None, tail=None):
     from skoolkit import ROM128, read_bin_file
     for k in (0, 1):
         own, regs = read_bin_file(ROM128[k], 16384), range(0x3CA0, 0x3CB4) if k else ()          # not-address: the start-up's registers in ROM 1
-        off = [a for a in range(16384) if st['alt'][k][a] != own[a] and a not in regs]
+        off = [a for a in range(hwaddr.BANK_SIZE) if st['alt'][k][a] != own[a] and a not in regs]
         if off:
             bad.append(('alternate ROM image %d is not the 128K\'s ROM %d' % (k, k), len(off), off[:4]))
     if patch is not None:
@@ -208,6 +222,8 @@ class NextState:
         self.patp = 0
         self.cur = 0
         self.pal = [0] * 256
+        self.pal9, self.half = [0] * 256, False
+        self.clip, self.clipi = list(CLIP_OPEN), 0
         self.pali = 0
         self.par = bytearray(NREC) + bytearray(range(NREC))   # the hooks' RAM state (V_PAR, V_MAP), kept here between events
 
@@ -215,6 +231,7 @@ class NextState:
         n = NextState.__new__(NextState)
         n.nr, n.attr, n.pat, n.patp, n.cur = dict(self.nr), [list(a) for a in self.attr], bytearray(self.pat), self.patp, self.cur
         n.pal, n.pali, n.par = list(self.pal), self.pali, bytearray(self.par)
+        n.pal9, n.half, n.clip, n.clipi = list(self.pal9), self.half, list(self.clip), self.clipi
         return n
 
     def nextreg(self, reg, val):
@@ -223,8 +240,20 @@ class NextState:
             self.cur = val & 0x7F
         elif 0x35 <= reg <= 0x39:
             self.attr[self.cur][reg - 0x35] = val
+        elif reg == 0x19:
+            self.clip[self.clipi] = val
+            self.clipi = (self.clipi + 1) & 3
+        elif reg == 0x1C and val & 2:
+            self.clipi = 0
         elif reg == 0x40:
-            self.pali = val
+            self.pali, self.half = val, False
+        elif reg == 0x44:
+            if self.half:
+                self.pal9[self.pali] = val & 1
+                self.pali = (self.pali + 1) & 255
+            else:
+                self.pal[self.pali] = val
+            self.half = not self.half
         elif reg == 0x41:
             self.pal[self.pali] = val
             if not self.nr.get(0x43, 0) & 0x80:
@@ -241,7 +270,8 @@ class NextState:
         return bool(self.attr[i][3] & 0x80)
 
     def pixels(self, i, out=None):
-        """{(x, y): RGB332} of a visible 4-bit sprite in ULA coordinates, inside the 256 x 192 screen (the sprite clip window)."""
+        """{(x, y): RGB332} of a visible 4-bit sprite in ULA coordinates, inside the sprite clip window."""
+        x0, x1, y0, y1 = self.clip
         out = {} if out is None else out
         a0, a1, a2, a3, a4 = self.attr[i]
         if not a3 & 0x80:
@@ -257,7 +287,7 @@ class NextState:
             for k in range(8):
                 b = self.pat[p + k]
                 for xx, v in ((x + 2 * k, b >> 4), (x + 2 * k + 1, b & 15)):
-                    if v and 0 <= xx < 256 and 0 <= y + j < 192:
+                    if v and x0 <= xx <= x1 and y0 <= y + j <= y1:
                         out[(xx, y + j)] = self.pal[(a2 & 0xF0) | v]
         return out
 
@@ -369,10 +399,12 @@ def _machine(Sim, mem, regs, ns, slot):
     return sim
 
 
-def _run(sim, stop, limit=300000):
+def _run(sim, stop, limit=300000, at=None, call=None):
     R, ops, mem = sim.registers, sim.opcodes, sim.memory
     n = 0
     while R[24] != stop:
+        if R[24] == at:
+            call()
         ops[mem[R[24]]]()
         n += 1
         if n > limit:
@@ -384,7 +416,6 @@ KIND = {a: k for a, (_s, _t, k) in CALLS.items()}
 KIND[EXIT_JP] = 'exit'
 KIND[SWAP] = 'swap'
 STOP = {a: (a + 3) for a in CALLS}
-STOP[S('local.room.draw_call')] = S('local.room.draw')
 STOP[S('local.start.clear_call')] = S('screen.clear')
 STOP[EXIT_JP] = EXIT_RET
 STOP[SWAP] = SWAP + 3
@@ -397,8 +428,39 @@ def _cmp():
     return hooklib.CMP
 
 
-def colour_of(t):
-    return COLOURS[t][0]
+def block_of(t, img):
+    return 0 if img < NPLAYER else t
+
+
+def colour_of(block):
+    return COLOURS[block][0]
+
+
+def exit_interrupt(patch, get, R, ns, psite, Sim, state, wiped):
+    """One interrupt after the exit to BASIC: hk_int from the vector's JP to the ROM's routine, over the memory `get`. `state`: what the exit hook
+    wrote (changed by the hook). -> (failures, still waiting)"""
+    p = _P(get, psite, ns)
+    p.ov = dict(state)
+    before = ns.copy()
+    sp = _machine(Sim, p, list(R), ns, 'p')
+    r = sp.registers
+    r[24], r[14], r[27], r[26] = 0x8181, 0x82, 2, 0            # not-address: the vectors' target, I, IM 2, interrupts off
+    bad = [] if _run(sp, IM1, 20000) else ['the interrupt hook did not reach the ROM\'s routine']   # not-address: step budget
+    left = state[V_LEFT] - 1
+    go = wiped or left == 0
+    for a in range(*EXIT_STATE[0]):
+        state[a] = p.ov.get(a, 0)
+    want = dict(zip(range(len(R)), R))
+    want.update({24: IM1, 26: 0, 27: 1 if go else 2, 14: state[V_I] if go else 0x82})
+    off = [k for k in _cmp() if r[k] != want[k]]
+    if off:
+        bad.append(('registers after the interrupt hook', off[:6]))
+    wrote = [a for a in p.ov if a not in state and not R[12] - DEAD <= a < R[12]]
+    if wrote:
+        bad.append(('the interrupt hook wrote outside its state', wrote[:3]))
+    if (ns.n_visible() != 0) if go else (ns.attr != before.attr):
+        bad.append('sprites after the interrupt hook: %d live, screen %swiped' % (ns.n_visible(), '' if wiped else 'not '))
+    return bad, not go
 
 
 def ink(Sim, get, R, entry, ret):
@@ -447,7 +509,7 @@ def event(patch, pc, get, R, ns, psite, Sim, st, M=None):
     o = _O(get)
     so = _machine(Sim, o, list(R), None, 'o')
     so.registers[24] = pc
-    if not _run(so, stop, 200000):
+    if not _run(so, stop, 900000):
         fails.append('original did not reach its exit')
     changed = set()
     for a, v in o.ov.items():
@@ -457,6 +519,8 @@ def event(patch, pc, get, R, ns, psite, Sim, st, M=None):
         elif hwaddr.ATTR <= a <= hwaddr.ATTR_END and kind in PLOT_KINDS:
             st['figure attribute writes'] += 1
             fails.append(('a plot wrote an attribute: clash not removed', a))
+    if kind not in PLOT_KINDS:
+        changed = set()
     st['figure pixels changed by the game\'s plots'] += len(changed)
     p = _P(get, psite, ns)
     sp = _machine(Sim, p, list(R), ns, 'p')
@@ -472,7 +536,7 @@ def event(patch, pc, get, R, ns, psite, Sim, st, M=None):
             rec = None
     entry = CALLS[pc][1] if kind in PLOT_KINDS else None
     ixv = ixof(sp.registers)
-    typ_old, typ_new = get(ixv), get(ixv + 5)
+    typ_old, typ_new = block_of(get(ixv), get(ixv + 1)), block_of(get(ixv + 5), get(ixv + 6))
     if kind in PLOT_KINDS and rec is not None:
         rec = pair_id
         ret = stop
@@ -514,14 +578,26 @@ def event(patch, pc, get, R, ns, psite, Sim, st, M=None):
             elif c != colour_of(t):
                 fails.append(('wrong colour at the plot entry', q, hex(c), t))
                 break
-    if not _run(sp, stop, 300000):
+    rows, stood = [], []
+    if kind == 'room':                                  # after each row of the room draw: nothing left on the wiped rows, the old figures whole below
+        whole = [ns.pixels(i) for i in range(2 * NREC)]
+
+        def row():
+            low = 8 * (p[ROW_VAR] + 1)
+            rows.append(p[ROW_VAR])
+            for i, w in enumerate(whole):
+                if ns.pixels(i) != {q: v for q, v in w.items() if q[1] >= low}:
+                    stood.append((p[ROW_VAR], i))
+    else:
+        row = None
+    if not _run(sp, stop, 900000, ROW_END + 3, row):
         fails.append('hook did not reach its exit')
     dt = sp.registers[25] - R[25]
     ot = so.registers[25] - R[25]
     st['hook T'] += dt - ot
     if dt - ot > st['most hook T in one event']:
         st['most hook T in one event'] = dt - ot
-    bad = [k for k in _cmp() if k != 24 and so.registers[k] != sp.registers[k]]
+    bad = [k for k in _cmp() if k != 24 and so.registers[k] != sp.registers[k] and not (kind == 'exit' and k in (14, 27))]
     if bad:
         fails.append(('registers', bad[:6]))
     if so.registers[24] != sp.registers[24]:
@@ -530,7 +606,7 @@ def event(patch, pc, get, R, ns, psite, Sim, st, M=None):
     for a in set(o.ov) | set(p.ov):
         if low - DEAD <= a < low:
             continue
-        if V_PAR <= a < V_PAR + STATE:
+        if V_PAR <= a < V_PAR + STATE or kind == 'exit' and any(t0 <= a < t1 for t0, t1 in EXIT_STATE):
             continue
         if SCRATCH <= a < SCRATCH + 0x2000 and a not in o.ov:
             fails.append(('hook wrote outside its state', a))
@@ -563,7 +639,26 @@ def event(patch, pc, get, R, ns, psite, Sim, st, M=None):
             fails.append(('the map after the swap', list(ns.par[NREC:])))
         if ns.attr != before.attr:
             fails.append('a swap changed a sprite')
+    elif kind == 'exit':
+        if ns.attr != before.attr or ns.par != before.par:
+            fails.append('the exit changed a sprite: the figures\' ink still stands')
+        if sp.registers[14] != 0x82 or sp.registers[27] != 2:      # not-address: I, IM 2
+            fails.append('no interrupt hook after the exit: the sprites would stay')
+        elif M is not None:
+            M.update({a: p.ov.get(a, 0) for t0, t1 in EXIT_STATE for a in range(t0, t1)})
+            jp, vectors = ([M[a] for a in range(*z)] for z in EXIT_STATE[1:])
+            if M[V_I] != R[14] or vectors != [0x81] * 257 or jp[0] != 0xC3 or jp[1] | jp[2] << 8 != patch.syms['hk_int']:    # not-address: the vector byte
+                fails.append('the interrupt hook\'s vectors')
     else:
+        if kind == 'room':
+            first = get(ROOM_ROWS)
+            if rows != list(range(first, first + get(ROOM_ROWS + 2))):
+                fails.append(('the clip window does not follow the rows of the room draw', rows[:4]))
+            if stood:
+                fails.append(('an old figure is not on its ink while the room draw wipes it', stood[:3]))
+            st['old figures standing through a room draw'] += sum(1 for w in whole if w)
+        if tuple(ns.clip) != CLIP_OPEN:
+            fails.append(('the clip window is not open', ns.clip))
         if any(ns.visible(i) for i in range(128)) or ns.par != bytearray(NREC) + bytearray(range(NREC)):
             fails.append('%s leaves sprites on' % kind)
     return fails
@@ -615,9 +710,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first_fail=Fals
     Sim = _rw()
     states = []
     psite = patch.psite()
-    box = {'ns': None}
+    box = {'ns': None, 'exit': None}
     wait = S('frame.wait')
-    pcs = set(KIND) | {wait}
+    pcs = set(KIND) | {wait, IM1}
+    owner, seen = {}, collections.defaultdict(set)       # sprite pattern -> figure ('Jones' or its image), figure -> colours seen
 
     def fail(k, info=()):
         c[k + '!'] += 1
@@ -630,6 +726,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first_fail=Fals
         R, M = sim.registers, View(sim.memory)
         if box['ns'] is None:
             patch.hook_page_data = patterns(_Mem(M))
+            for img, (first, count) in enumerate(_image_table(M)):
+                owner.update({first + k: 'Jones' if img < NPLAYER else img for k in range(count)})
             box['ns'] = setup_machine(patch, M.__getitem__, list(R), Sim)
             ns = box['ns']
             if bytes(ns.pat[:len(patch.hook_page_data)]) != patch.hook_page_data:
@@ -637,13 +735,37 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first_fail=Fals
             if ns.nr.get(0x15) != 1 or ns.n_visible():
                 fail('setup state', (ns.nr.get(0x15), ns.n_visible()))
             for t, (col, _n) in COLOURS.items():
-                if ns.pal[t * 16 + 1] != col:
+                if ns.pal[t * 16 + 1] != col or ns.pal9[t * 16 + 1] != NINTH.get(t, ns.pal9[t * 16 + 1]):
                     fail('setup palette', (t, ns.pal[t * 16 + 1]))
         ns = box['ns']
+        if pc == IM1:
+            if box['exit'] is not None:
+                c['interrupts after the exit'] += 1
+                bad, more = exit_interrupt(patch, M.__getitem__, list(R), ns, psite, Sim, box['exit'], not any(M[HUD_LINE6:HUD_LINE6 + 4]))
+                for k in bad:
+                    fail('after the exit: %s' % (k[0] if isinstance(k, tuple) else k), k[1:] if isinstance(k, tuple) else ())
+                if not more:
+                    c['sprites hidden after the exit'] += 1
+                    box['exit'] = None
+            return
         if pc == wait:
             if ns.par is None:
                 return
             c['wait checks'] += 1
+            colours = {}
+            for r in range(NREC):
+                b = FIGS + RECLEN * r
+                q = ns.par[NREC + r]
+                for i in (2 * q, 2 * q + 1):             # one colour a figure in every frame: by the picture shown, not by the record's type
+                    if ns.visible(i):
+                        a = ns.attr[i]
+                        f = (a[3] & 0x3F) * 2 + (1 if a[4] & 0x40 else 0)
+                        colours.setdefault(owner[f], set()).add((ns.pal[(a[2] & 0xF0) | 1], ns.pal9[(a[2] & 0xF0) | 1]))
+            for w, got in colours.items():
+                c['colour checks'] += 1
+                if len(got | seen[w]) > 1:
+                    fail('a figure changes its colour', (w, sorted(got | seen[w])))
+                seen[w] |= got
             for r in range(NREC):
                 b = FIGS + RECLEN * r
                 alive = M[b] != 255 and M[b + 3] < 177
@@ -659,7 +781,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first_fail=Fals
         if collect and c['collected ' + kind] < collect:
             c['collected ' + kind] += 1
             states.append((kind, pc, list(R), bytes(M[0:65536]), ns.copy()))
-        fl = event(patch, pc, M.__getitem__, list(R), ns, psite, Sim, c)
+        state = {}
+        fl = event(patch, pc, M.__getitem__, list(R), ns, psite, Sim, c, state)
+        if kind == 'exit' and state:
+            box['exit'] = state
         for k in fl:
             fail('%s: %s' % (kind, k[0] if isinstance(k, tuple) else k), k[1:] if isinstance(k, tuple) else ())
         if kind in PLOT_KINDS:
@@ -672,6 +797,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first_fail=Fals
     if err:
         c['replay stopped: %s!' % err] += 1
     c['frames'] = fc
+    if box['exit'] is not None:
+        c['sprites still wait to be hidden!'] += 1
     for k in ('pair', 'draw', 'erase', 'swap', 'room', 'start', 'exit'):
         c['site ' + k] = c[k]
     if not first_fail and fc > 3000 and not (c['pair'] and c['room'] and c['start']):
@@ -731,6 +858,10 @@ def unit_tests(patch, states, neg=True):
             for x, y in ((10, 30), (11, 176), (37, 100), (238, 0)):
                 fl, *_ = _case(patch, base, S('local.plot.call_pair'), {ix + 6: img, ix + 7: frame, ix + 8: y, ix + 9: x}, psite=psite)
                 check('frame sweep', fl)
+    # 1b. Jones keeps his colour whatever type his record has (6 in the last room; the recording has it once, near its end)
+    for typ in range(8):
+        fl, *_ = _case(patch, base, S('local.plot.call_pair'), {ix + 5: typ, ix + 6: typ % NPLAYER, ix + 7: 1, ix + 8: 90, ix + 9: 90}, psite=psite)
+        check('Jones under another type', fl)
     # 2. spawn: the plot at the current fields of a free record
     sp = draws[-1]
     n = sp[4].copy()
@@ -770,12 +901,25 @@ def unit_tests(patch, states, neg=True):
             m2.update({b: 255, b + 3: 200})
         fl, ns, mem, _ = _case(patch, (sp[0], sp[1], sp[2], bytes(mem), ns), site, m2, ns=ns, ix=b, psite=psite)
         check('parity ' + k, fl)
-    # 4. hide-all sites with every kind of sprite up, the swap at both ends
+    # 4. the wipes with every kind of sprite up (after the exit: the interrupt hook over a screen that stands, one that is wiped, one that never is),
+    # the swap at both ends
     full = pairs[-1][4]
     for kind in ('room', 'start', 'exit'):
         site = [a for a, k in KIND.items() if k == kind][0]
         fl, *_ = _case(patch, base, site, ns=full.copy(), psite=psite)
         check('hide all at ' + kind, fl)
+    for name, wiped, waits in (('wiped', (3,), 3), ('never wiped', (), 8)):
+        ns, st, mem = full.copy(), {}, bytearray(base[3])
+        R = list(base[2])
+        event(patch, EXIT_JP, mem.__getitem__, R, ns, psite, _rw(), collections.Counter(), st)
+        mem[HUD_LINE6:HUD_LINE6 + 4] = b'\x10\0\0\x01'
+        bad, more, k = [] if st else ['no interrupt hook'], bool(st), 0
+        while more and not bad and k < 20:
+            k += 1
+            if k in wiped:
+                mem[HUD_LINE6:HUD_LINE6 + 4] = bytes(4)
+            bad, more = exit_interrupt(patch, mem.__getitem__, R, ns, psite, _rw(), st, k in wiped)
+        check('interrupts after the exit, ' + name, bad or ([] if k == waits else [('hidden after', k)]))
     sw = _pick(states, 'swap')
     for r in (0, NREC - 2):
         if sw:
@@ -810,7 +954,12 @@ def negative_patches(patch):
     variant('colour: palette offset not the type', _patched_hooks(patch, 'neg_col', 0, b'\x00\x00'))
     variant('sprite X not masked to even', _patched_hooks(patch, 'neg_x', 0, b'\xe6\xff'))
     variant('hide the wrong slot', _patched_hooks(patch, 'neg_hide', 0, b'\x00'))
+    variant('Jones in the colour of his record\'s type', _patched_hooks(patch, 'neg_type', 0, b'\x00\x00'))
     variant('room draw without the hide', omit=('room',))
+    variant('room draw hides before the wipe', _patched_hooks(patch, 'h_room', 0, b'\xcd' + patch.syms['hk_hide_all'].to_bytes(2, 'little')
+                                                             + b'\xcd' + S('local.room.draw').to_bytes(2, 'little')))
+    variant('room draw without the closing clip window', omit=('row',))
+    variant('exit hook that sets no interrupt hook', _patched_hooks(patch, 'neg_im', 0, b'\x00\x00\xed\x56'))
     variant('start without the hide', omit=('start',))
     variant('exit to BASIC without the hide', omit=('exit',))
     variant('depth sort without the map swap', omit=('swap',))
@@ -861,9 +1010,9 @@ def auto(a, z80, name, out, say):
             c['hook T'] / fr, 100.0 * c['hook T'] / fr / 70908, c['most hook T in one event']))
         ok = ok and not fails
         say('Verify    : %s  %d frames, %d plots (%d pair, %d draw, %d erase), %d sort swaps, %d room draws, %d start, %d exit, %d pixels the game\'s plots '
-            'change all under a sprite, %d figure attribute writes, %d frame-wait checks, most sprites %d -> %s' % (
+            'change all under a sprite, %d figure attribute writes, %d frame-wait checks, %d colour checks, %d figures standing through a room draw, %d interrupts from the exit to the hide, most sprites %d -> %s' % (
                 os.path.basename(str(r)), c['frames'], c['pair'] + c['draw'] + c['erase'], c['pair'], c['draw'], c['erase'], c['swap'], c['room'],
-                c['start'], c['exit'], c['pixels checked under sprites'], c['figure attribute writes'], c['wait checks'], c['most sprites'],
+                c['start'], c['exit'], c['pixels checked under sprites'], c['figure attribute writes'], c['wait checks'], c['colour checks'], c['old figures standing through a room draw'], c['interrupts after the exit'], c['most sprites'],
                 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:240]))

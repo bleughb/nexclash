@@ -49,7 +49,7 @@
   ],
   "auto_record": false,
   "minutes": 60,
-  "note": "auto: the replay with every plot call site (pair, draw, erase), the depth-sort swap, the room draw, the start clear and the exit to BASIC: original and hook from the same state (registers, memory, ULA byte for byte), every pixel the game's own plotter changes under an opaque sprite in the figure's colour, the sprites equal to the plotter's own pixels run on a screen that reads 0, sprites against the figure table at every frame wait; unit cases for every frame, shift and edge X/Y, the spawn call site, twelve live records, parity, the hide-all sites and the swap; nine broken builds counted against the recording and the unit cases"
+  "note": "auto: the replay with every plot call site (pair, draw, erase), the depth-sort swap, the room draw, the start clear and the exit to BASIC: original and hook from the same state (registers, memory, ULA byte for byte), every pixel the game's own plotter changes under an opaque sprite in the figure's colour, the sprites equal to the plotter's own pixels run on a screen that reads 0, sprites against the figure table at every frame wait; the old figures on their ink row by row through each room draw and until the CLS after the exit, one colour a figure over the whole recording; unit cases for every frame, shift and edge X/Y, the spawn call site, twelve live records, parity, the hide-all sites and the swap; thirteen broken builds counted against the recording and the unit cases"
  },
  "plain_rom": "128",
  "outputs": {
@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "antiquity_jones_sprites.nex",
-   "md5": "35c3d57d068a3b0bfe4bc0cf078dfd17"
+   "md5": "30c303e58ffc1aa6308134fbdbb20824"
   }
  },
  "repro": [],
@@ -117,12 +117,12 @@
  },
  "verified": {
   "deps": {
-   "asm/antiquity_jones_hooks.asm": "ae34685665f192e7",
-   "docs/profiles/antiquity_jones.json": "59524ff839b08165",
-   "docs/sites/antiquity_jones.json": "d9dc03037eb4e6e6",
+   "asm/antiquity_jones_hooks.asm": "994557e7bd54b916",
+   "docs/profiles/antiquity_jones.json": "112c2ebe68491ccc",
+   "docs/sites/antiquity_jones.json": "fe40b1fccc0cfe0f",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/antiquity_jones.py": "79550bb0a088e62e",
+   "nexclash/antiquity_jones.py": "174c7a5365c73d10",
    "nexclash/build.py": "44f7890e3c16fd7f",
    "nexclash/buildcore.py": "d743e17d853f8078",
    "nexclash/codescan.py": "cf8b5411c5c0e595",
@@ -146,8 +146,8 @@
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
-   "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "42f46d3223b2996f",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "04f1c5d74a4512af",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
@@ -171,9 +171,9 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "d969e0163730ed22",
-   "proof": "91d75e0fee5b1ac2",
-   "rom": "8c34d957fb2cbbd0",
+   "recipe": "04f8d3fe07acb860",
+   "proof": "1b9b42bf6e1faaf8",
+   "rom": "e50ee485fb4a21d2",
    "dispatch": "93309432ddbc5f68"
   },
   "date": "2026-12-24",
@@ -182,12 +182,12 @@
  },
  "checked": {
   "deps": {
-   "asm/antiquity_jones_hooks.asm": "ae34685665f192e7",
-   "docs/profiles/antiquity_jones.json": "59524ff839b08165",
-   "docs/sites/antiquity_jones.json": "d9dc03037eb4e6e6",
+   "asm/antiquity_jones_hooks.asm": "994557e7bd54b916",
+   "docs/profiles/antiquity_jones.json": "112c2ebe68491ccc",
+   "docs/sites/antiquity_jones.json": "fe40b1fccc0cfe0f",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/antiquity_jones.py": "79550bb0a088e62e",
+   "nexclash/antiquity_jones.py": "174c7a5365c73d10",
    "nexclash/build.py": "44f7890e3c16fd7f",
    "nexclash/buildcore.py": "d743e17d853f8078",
    "nexclash/codescan.py": "cf8b5411c5c0e595",
@@ -211,8 +211,8 @@
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
-   "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "42f46d3223b2996f",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "04f1c5d74a4512af",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
@@ -236,14 +236,23 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "d969e0163730ed22",
-   "proof": "91d75e0fee5b1ac2",
-   "rom": "8c34d957fb2cbbd0",
+   "recipe": "04f8d3fe07acb860",
+   "proof": "1b9b42bf6e1faaf8",
+   "rom": "e50ee485fb4a21d2",
    "dispatch": "93309432ddbc5f68"
   },
   "date": "2026-12-24",
   "accepted": "antiquity_jones",
   "via": "row"
+ },
+ "speed": {
+  "build": "30c303e58ffc1aa6308134fbdbb20824",
+  "pace": 1.0,
+  "worst": 1.0,
+  "how": "emulator (JNext), start + speed test against antiquity_jones.nex",
+  "frames": 1064,
+  "updates": 1043,
+  "date": "2026-12-24"
  },
  "mark": {
   "mark": "beta",
@@ -270,7 +279,7 @@
     "version": "1.1",
     "date": null,
     "build": null,
-    "note": "both builds bring the 128K's two ROMs; 1.0 reset at the first key on a Next"
+    "note": "both builds bring the 128K's two ROMs; 1.0 reset at the first key on a Next; every figure keeps its one colour at a game over, a room change and in the last room; Jones dark white"
    }
   ]
  }
