@@ -3,7 +3,7 @@
 Techniques: `patch.xor-overlay-keep-ula`, `patch.pace-limiter`, `patch.tail-restore`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 (bulk) 2026-12-24, version 1.1 (the speech bubble solid, the pace debt repaid): the game's own see-through look with an outline is the default (the owner's choice), solid figures an option. Inputs: pogo.z80 sha256 c91c14484ee6, pogo.rzx sha256 3bb8635c2e71 (53577 frames). Start with: hardware (a lost life). Open: whether the owner wants the original's own marks on the goal cube taken out (Hardware, 2026-12-24).
+Stage: B2 (bulk) 2026-12-24, version 1.1 (the speech bubble solid, the pace debt repaid): the game's own see-through look with an outline is the default (the owner's choice), solid figures an option. Inputs: pogo.z80 sha256 c91c14484ee6, pogo.rzx sha256 3bb8635c2e71 (53577 frames). Start with: hardware (a lost life, the goal cube).
 
 ## Snapshot and start (0b)
 48K; PC 58 (0x003A); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 7. Plain: pogo.nex: tail at 0x5D10; 0x5B00-0x5BFF kept (2 bytes the game reads there, first 0x5B1D); simulated boot: OK (registers, RAM, ROM view, paging). 
@@ -34,10 +34,10 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 - Attribute squares: kept: the game writes the player's ink (0x5DB6) into the cells he crosses and puts the cube's colours back itself (0xA92A), and that ink at the cells' own brightness is the effect the owner chose; every build keeps those writes.
 - Player colour: chosen ink 3, bright 0: owner, 2026-12-23, "Yes, make see-through Pogo's standard" (more in Hardware; the default shows him in the game's own ink: 0x5DB6 holds 3, magenta, at every frame of the recording, dark or bright as the cells under him; `Solid figures` has him dark white, `Solid, Pogo magenta` in ink 3)
 - Player figure: frame 5765, 144,40-159,59: the round figure with the legs that hops from cube to cube by the recording's keys; the plotter's caller 0x9348 draws him from (0x5DB4)
-- Unconvertible: anything the hooks cannot convert stays as the original and is listed (standing answer item d).
+- Unconvertible: stays as the original and is listed (standing answer item d).
 - Risk (A1): interrupts are mostly off (2215 of 15001 frames): pace is the game's own code time, so the hooks give back theirs (pace window); the printer buffer holds 2 bytes the game reads (0x5B1D), so the build needs keep_printer_buffer and a tail elsewhere.
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
-- Speed revisited: 2026-12-24, 1.1: JNext beside the plain build, slow memory counted, the same keys by game update: 0.999, 0.999 and 1.000 over 600 updates from three level starts, game state equal at every update, lost lives and their bubbles included (1.0: 0.988, 0.987, 0.991); a fourth start is equal for 41 updates only, in 1.0 too. The solid build: 0.999.
+- Speed revisited: 2026-12-24, 1.1: JNext beside the plain build, slow memory counted, the same keys by game update: 1.000, 0.999 and 1.000 over 600 updates from three level starts, game state equal at every update, lost lives and their bubbles included (1.0: 0.988, 0.987, 0.991); a fourth start is equal for 41 updates only, in 1.0 too. The solid build: 0.999.
 - Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator; emulator 1.1329)); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 - Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g); h not applicable (the game is set see-through); c not judged: the outline's shape: no figure shows it clearly (every figure is too thin); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 570, (124, 25): look there); 4 moments, pace 0.99 (simulator; emulator 1.1329); defer-to-owner (the owner may overturn it)
 
@@ -55,8 +55,8 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 - Menu screens are cleared by the ROM's CL-LINE and copied in by LDIR, not by the plotter: the title screen at frame 211 (0xDC1F) replaced a screen with figures shown, and in B1 their sprites stayed until the level start (frame 338).
 - Speed: only the rows of the old box and the draw are scanned, pattern rows known clear are skipped, and a pace window (hlib_pace, LEAN) holds each plotter call to the original's B x (223 + 49 C) + 5 T at 3.5 MHz. At the first of a move's two draws nothing is built or painted, and its rows run last in its window; in the default the second draw's rows run first: a figure is off the screen for 654 T in the hooks and some 350 T of the game's own code (about 5 lines), where the original leaves 4588 to 8012 T (20 to 36 lines).
 - The speech bubble (1.1): the game stores (no XOR) 24 rows of 5 bytes from 0xAD00 at Pogo's place + 16, - 16 (0xACA7) and gives 5 x 4 cells red ink with their own paper, so its signs show the scenery. `e_bub` makes six sprites from that picture just before: its pixels red, its holes black (the clear pixels no path joins to the outside, `bubtab`), in front of every figure, in every build. GAME OVER (0xDD8C, row 11) is printed over it: `e_over` cuts those cells out. It goes with the screen third under it (0xADA7); at the menu's clear (0xDFAC, the ROM's CL-LINE, which has no place for a hook) the hook clears the lines itself in the ROM's order and hides it after five of eight passes: else it stood alone on black for a frame.
-- The debt repaid from the game's own delay (1.1): the figure walk runs a plain countdown (0xA633, 26 T a step, no port) for each empty place, about half of the game's time. `e_dly` shortens it by the plotter windows' debt, never by more. The time a hook spends outside its window (`T_OUT`, now 606) had not entered the debt: charged first. The bubble's time (some 11,000 T) goes there too. `dl_repay`: a copy of `hlib_debt_repay`, which a lean hlib_pace leaves out.
-- Goal cube (0x5882 to 0x58C4): the game paints it 12 times a second (0xC7F8, then 0x6DB0); for about 300 T (0xC814 to 0x6DD9) the lid's lower corners have black ink. With the beam there (lines 40 to 47) one frame shows two short black marks. No hook runs in that code or writes its cells (negative control `a hook changes the goal cube's colours`).
+- The debt repaid from the game's own delay (1.1): the figure walk runs a plain countdown (0xA633, 26 T a step, no port) for each empty place, about half of the game's time. `e_dly` shortens it by the plotter windows' debt, never by more. The time a hook spends outside its window (`T_OUT`, now 606) had not entered the debt: charged first. The bubble's time goes there too. `dl_repay`: a copy of `hlib_debt_repay`, which a lean hlib_pace leaves out.
+- Goal cube (0x5882 to 0x58C4): a difference from the original, wanted. The game paints it 12 times a second (0xC7F8, then 0x6DB0) and gives the lid's two lower cells black ink 300 T before the lid's ink: the beam there shows two black marks. `e_cube` (0xC814) writes the second value at once, so a repaint changes nothing on show; memory and registers at the painter's RET are the original's, its time too. The verify checks every value the two cells hold on the way (negative control `the black marks on the goal cube's lid`).
 - R kept: the divergence check compares R at every hook return. Every hook reads R at its entry (R_ENTRY), adds the original's M1s (r_fix, bits 6:0) and sets it at its exit (R_EXIT). The constants come from the verifier's `add N` message. The game never reads R: R is kept only because the divergence check compares it (no LD A,R run in 53577 frames).
 - Pace (simulator, whole replay): 1.1 0.998, worst frame 52241 (0.845) (1.0: 0.987).
 - Divergence check (free, 1500 frames), 1.1: advisory: 35 of 61 differences timing, 26 not proven, all an interrupt while the delay hook or its loop runs (interrupts are on some 1.5 % of the time), which the check places only roughly; in three R is 120 behind after it (the ROM interrupt's own count), and the game never reads R. Windows from equal state: 1.001. 1.0: every difference timing.
@@ -82,7 +82,7 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 - Beta 3 also mended: at a lost life the sprites went seven frames before the pixels (the clearing loop starts in the ROM); between the two draws of a move the sprites were off or held both poses: the old ones now stay until the second draw.
 - 2026-12-24, owner, on 1.0 (beta 3) on a real Next (KS3): "Pogo plays well...he goes dark and bright with the pillars, feels fast, BUT there seems to be some minor issues. The Speech bubble that happens when he dies, should NOT be see-through. and the hexagon just below the score / level 1 seems to have some glitches on occasion. This is a pass, but with a flag for a fix."
 - The bubble: mended in 1.1 (B1 findings). Looked at on two emulators, a picture every frame, beside the original (31 lost lives from four level starts, and at the top, the right edge and over GAME OVER): solid in every frame it shows, on show as long as the original's within 2 frames of 14 to 139, GAME OVER readable over it, nothing left at the next picture or the menu.
-- The hexagon: the goal cube. One frame in 180 shows the marks in the original (169 of 30,429 frames with the cube, two emulators), one in 176 in 1.0, one in 200 in 1.1 (B1 findings). Left as it is; every other odd frame of it is the original's own clear and redraw at a lost life.
+- The hexagon: the goal cube. The marks are the original's own (108 of 19,428 frames, 1 in 180, two emulators); mended all the same in 1.1: none in 19,407 frames of the same runs, none in 8,702 of the option builds.
 - Red pixels dropping by more than 40 for a frame, 760 frames each at levels 1, 4, 7 (mostly the discs): original 16, 48, 27; beta 3 default 11, 19, 19, solid 1, 0, 1.
 - Mended in beta 3's design: the outline of a ball behind Pogo cut lines through him, as his body is no sprite now. A figure whose box meets the box of one in front of it goes without its outline until they part (`vis`).
 
@@ -92,7 +92,7 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 - [local: Pogo draws moves as XOR delta images] worked (A1): a census of the plotter's entry over the whole recording showed one image a frame that is the old pose XOR the new one.
 
 - [kb lesson.screen-writers-beyond-the-recording] worked in part (B2): five CL-LINE calls and the screen-third copy hooked; the game's own clear after a lost life was missed, a hardware fault (Hardware, above).
-- [kb lesson.blitter-tiny-copies-cpu] worked (B2): page-aligned nibble tables took the pattern build from most of 70900 T to about 1050 T a draw; 128 bytes a draw stay on the CPU.
+- [kb lesson.blitter-tiny-copies-cpu] worked (B2): nibble tables took the pattern build to about 1050 T a draw; 128 bytes a draw stay on the CPU.
 - [kb lesson.ld-a-r-means-preserve-r] worked (B2): the hooks keep R even though Pogo never reads it: the divergence check compares it at every hook return.
 
 - [kb lesson.mask-surround-paper-census] worked on the look, then failed on a real Next: "a figure crossing cells of different paper needs the surround per cell" passed a - g and kept old cell colours on screen; beta 2 has one fixed outline colour.
@@ -106,7 +106,7 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 
 - [kb lesson.pace-repay-own-delay-loop] worked (1.1): charging the time outside the window alone changed nothing in busy play, as no window had time left; the game's own delay took the debt.
 - [kb lesson.see-through-effect-detect-provisional] failed then worked (1.1): "every figure see-through" was read for the speech bubble too, which is no figure: a picture stored over the scenery, whose signs have to be read.
-- [kb lesson.flicker-vanish-check-original] worked (1.1): the owner's "glitches" on the goal cube were caught at the same rate in the original, before anything was changed.
+- [kb lesson.flicker-vanish-check-original] worked (1.1): the owner's "glitches" on the goal cube were caught at the same rate in the original, before anything was changed; the cure: the final value stored at once.
 
 ## Friction
 - reuse: [none: no known routine resembled this game in the kb]
@@ -132,7 +132,7 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 ## Design changes
 - 2026-12-23: the default is the game's own see-through drawing in an outline, solid figures an NXC option (the owner's words: Hardware).
 
-- 2026-12-24 (1.1): the speech bubble of a lost life is solid in every build, the default included.
+- 2026-12-24 (1.1): the speech bubble of a lost life is solid in every build; the original's black marks on the goal cube are gone (B1 findings).
 
 ## Stage log
 - 2026-12-21 stage 0 (intake: survey, gate, notes).

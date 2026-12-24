@@ -17,7 +17,7 @@
   },
   {
    "game": "games/pogo.md",
-   "text": "A player's report of glitches on a status picture: every frame of build and original compared, the same one-frame marks as often in both. The game repaints its cells in two steps, 300 T apart, wherever the beam is.",
+   "text": "A player's report of glitches on a status picture: every frame of build and original compared, the same one-frame marks as often in both. The game repaints its cells in two steps, 300 T apart, wherever the beam is. Cure: the final value at the first step, no beam timing needed.",
    "quote": "were caught at the same rate in the original, before anything was changed",
    "shown_on": "jnext"
   }
