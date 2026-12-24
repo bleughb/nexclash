@@ -28,7 +28,7 @@
   "tail": "tail at 0x6DCA (converter default, checked safe)",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "converted (docs/records/karnov.json), but the sprite build 1.0 does not play on NextZXOS: it hangs at the start, a repair follows (games/karnov.md). On Sinclair's ROM: every plot-loop figure as 16x16 chunk sprites through the pattern cache, full recording replay IDENTICAL (10,287 frames), 9 negatives caught; first stretch only, colours per type chosen, hit flash dropped, hardware untested.",
+ "outcome": "converted (docs/records/karnov.json), 1.1: every plot-loop figure as 16x16 chunk sprites, one colour a figure type, Karnov dark white, 1-pixel outline; the sprites change inside the copier, the wipe takes them away; Sinclair's ROM under the hooks' page (1.0 hung on NextZXOS). Full recording replay IDENTICAL (10,287 frames), 13 negatives caught; the snapshot's level only, hit flash dropped, hardware untested.",
  "routines": [
   {
    "routine": 37302,

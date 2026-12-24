@@ -16,7 +16,7 @@
   },
   {
    "game": "games/karnov.md",
-   "text": "The default build hung in its first frames: it waits with interrupts on while its page is in slot 1, where NextZXOS's routine calls 0x386E. Sinclair's ROM in slot 0 under the page ends the hang (ram_slot1_after_alt); other faults keep it open. Only a check with the Next's ROM names it.",
+   "text": "The default build hung in its first frames: it waits with interrupts on while its page is in slot 1, where NextZXOS's routine calls 0x386E. Sinclair's ROM in slot 0 under the page ends the hang (ram_slot1_after_alt): 1.1 plays. Only a check with the Next's ROM names it.",
    "shown_on": "jnext"
   }
  ],

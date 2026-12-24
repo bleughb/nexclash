@@ -9,6 +9,12 @@
    "text": "The hero dark white on land turned blue in the water: his swimming frames are composed in another buffer in two halves, whose addresses had their own table entries, filled from the water room's cells. Replay, one-colour-a-graphic check and look all passed.",
    "quote": "the hero turned bright blue the moment he swam",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/karnov.md",
+   "text": "The colour went by the size of the picture, so poses changed it: Karnov yellow, green or orange. The type byte of the record is the key; which record is the player comes from the code that moves it, and over the recording no other record has one of his types.",
+   "quote": "chose a figure's colour from the size of the picture, so poses changed it",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
