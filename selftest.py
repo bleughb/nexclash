@@ -3535,6 +3535,8 @@ def main():
         bad = sorted(flags - known - {'--help'})
         return 2 if bad else 0
     if '--rules' in flags:                      # no game data: the dependency rule (CI runs it on every pull request)
+        import gc
+        gc.disable()                            # as in tools/rulecheck.py
         bad = dependency_rule_check()
         print(chr(10).join(bad) or 'dependency rule: OK')
         return 1 if bad else 0

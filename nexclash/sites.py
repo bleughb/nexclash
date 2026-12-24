@@ -216,24 +216,31 @@ def engine_modules(root=ROOT):
     return enginerows.names(root)
 
 
-def game_files(root, engine, table):
-    """The game's own files: nexclash/<e>.py and <e>_*.py, every module and asm file of its records, asm/<e>*.asm,
-    the table's own `files`."""
-    cand = set(table.data.get('files', []))
-    for sub, ext in (('nexclash', '.py'), ('asm', '.asm')):
-        d = os.path.join(root, sub)
-        if os.path.isdir(d):
-            cand |= {'%s/%s' % (sub, f) for f in os.listdir(d) if f.endswith(ext) and (f == engine + ext or f.startswith(engine + '_'))}
-    rd = os.path.join(root, 'docs', 'records')
+def own_index(root):
+    """What game_files() looks up, read once for all engines: -> ({'nexclash': [file], 'asm': [file]}, {module: [record]})."""
+    names = {sub: [f for f in os.listdir(os.path.join(root, sub)) if f.endswith(ext)] if os.path.isdir(os.path.join(root, sub)) else []
+             for sub, ext in (('nexclash', '.py'), ('asm', '.asm'))}
+    rd, by = os.path.join(root, 'docs', 'records'), {}
     for f in sorted(os.listdir(rd)) if os.path.isdir(rd) else []:
         try:
             rec = json.load(open(os.path.join(rd, f), encoding='utf-8'))
         except ValueError:
             continue
-        if isinstance(rec, dict) and engine in rec.get('modules', []):
-            cand |= {'nexclash/%s.py' % m for m in rec.get('modules', []) + rec.get('own_modules', [])
-                     if m not in ('sitetable', 'hwaddr')}
-            cand |= {x for x in rec.get('data', []) if x.endswith('.asm')}
+        for m in set(rec.get('modules', [])) if isinstance(rec, dict) else ():
+            by.setdefault(m, []).append(rec)
+    return names, by
+
+
+def game_files(root, engine, table, index=None):
+    """The game's own files: nexclash/<e>.py and <e>_*.py, every module and asm file of its records, asm/<e>*.asm,
+    the table's own `files`."""
+    cand = set(table.data.get('files', []))
+    names, by = index or own_index(root)
+    for sub, ext in (('nexclash', '.py'), ('asm', '.asm')):
+        cand |= {'%s/%s' % (sub, f) for f in names[sub] if f == engine + ext or f.startswith(engine + '_')}
+    for rec in by.get(engine, []):
+        cand |= {'nexclash/%s.py' % m for m in rec.get('modules', []) + rec.get('own_modules', []) if m not in ('sitetable', 'hwaddr')}
+        cand |= {x for x in rec.get('data', []) if x.endswith('.asm')}
     return {p: open(os.path.join(root, p), encoding='utf-8').read() for p in sorted(cand) if os.path.exists(os.path.join(root, p))}
 
 
@@ -372,7 +379,7 @@ def rules_report(root=ROOT, base=None, engines=None, ci=None):
     gf = _load_json(os.path.join(d, 'grandfathered.json'), {}).get('engines', [])
     engines = engine_modules(root) if engines is None else engines
     bad = exemption_problems(ex, root)
-    used, markers = set(), []
+    used, markers, index = set(), [], own_index(root)
     tables = [f[:-5] for f in sorted(os.listdir(d)) if f.endswith('.json') and f[:-5] not in ST.RESERVED]
     for g in tables:
         if g not in engines:
@@ -380,7 +387,7 @@ def rules_report(root=ROOT, base=None, engines=None, ci=None):
             continue
         t = ST.load(g, d)
         bad += ['%s: %s' % (g, p) for p in t.problems(vocab, kinds_of)]
-        bad += literal_problems(t, game_files(root, g, t), ex, used, markers)
+        bad += literal_problems(t, game_files(root, g, t, index), ex, used, markers)
     for i, e in enumerate(ex.get('literals', [])):
         game = next((g for g in tables if e.get('file', '').startswith(('nexclash/%s' % g, 'asm/%s' % g))), None)
         if i not in used:

@@ -38,6 +38,7 @@ hits than listed fails until its line is lowered or removed, and a line is never
     python tools/rulecheck.py --accept-nxc # rewrite docs/nxc_api.json from nexclash/nxc.py
 """
 import ast
+import gc
 import json
 import os
 import re
@@ -57,6 +58,7 @@ ALLOWED_OWNERS = {'bleughb', 'jattree', 'einar-saukas', 'z00m128', 'python-pillo
 _LINK = re.compile(r'(?:github\.com|gitlab\.com|[A-Za-z0-9-]+\.itch\.io|[A-Za-z0-9-]+\.github\.io)[/:]?([A-Za-z0-9_.-]*)')
 _ATTR = re.compile(r'\b(?:disassembl(?:y|ed)|reverse[- ]engineer(?:ed|ing)|ported|port|decompil(?:ation|ed))\s+by\s+'
                    r'(?:[A-Z@][A-Za-z0-9_-]+)')
+_HOSTS = ('github.com', 'gitlab.com', '.itch.io', '.github.io')      # every _LINK holds one of them
 _TEXT = ('.md', '.py', '.json', '.asm', '.inc', '.txt', '.csv', '.yml', '.yaml', '.bat', '.cfg', '.toml')
 
 
@@ -66,6 +68,8 @@ def credit_hits(files):
     for rel, text in sorted(files.items()):
         if rel in (CREDITS, 'tools/rulecheck.py') or rel.startswith('THIRD-PARTY-NOTICES'):
             continue
+        if not any(x in text for x in _HOSTS) and not _ATTR.search(text):
+            continue                                    # no line of it can hold a hit
         for n, line in enumerate(text.split('\n'), 1):
             for m in _LINK.finditer(line):
                 if m.group(1) and m.group(1) not in ALLOWED_OWNERS:
@@ -182,17 +186,28 @@ def call_problem(a, call):
     return 'missing %s' % ', '.join(missing) if missing else None
 
 
-def package_rules(sources):
+def package_rules(sources, local=None):
     """import, call over the nexclash package -> ([(rule, rel, line, message)], {nxc function: [caller 'rel:line']})"""
-    trees = {rel: ast.parse(src, rel) for rel, src in sources.items()}
+    # one syntax tree at a time: all of them together took 8 GB at 3,000 games
     mods = {rel[len('nexclash/'):-3] for rel in sources if rel.startswith('nexclash/') and rel.count('/') == 1}
-    facts = {m: _module_facts(trees['nexclash/%s.py' % m], sources['nexclash/%s.py' % m]) for m in mods}
+    facts = {}
+    for rel, src in sorted(sources.items()):
+        m = rel[len('nexclash/'):-3]
+        if local is not None or m in mods:
+            t = ast.parse(src, rel)
+            if local is not None:
+                local += local_rules(rel, t)
+            if rel == 'nexclash/%s.py' % m and m in mods:
+                facts[m] = _module_facts(t, src)
     out, nxc_callers = [], {}
 
     def has(m, name):
         return facts[m][2] or name in facts[m][0] or name in mods
 
-    for rel, t in sorted(trees.items()):
+    for rel, src in sorted(sources.items()):
+        if 'nexclash' not in src and not rel.startswith('nexclash/'):
+            continue                                        # it imports nothing of the package
+        t = ast.parse(src, rel)
         inpkg = rel.startswith('nexclash/') and rel.count('/') == 1
         alias, direct = {}, {}                              # local name -> {module} / {(module, function)}
         for x in ast.walk(t):
@@ -279,8 +294,8 @@ def nxc_rule(src, pinned, callers):
 
 
 def check(sources, pinned):
-    hits = [h for rel, src in sorted(sources.items()) for h in local_rules(rel, ast.parse(src, rel))]
-    more, callers = package_rules(sources)
+    hits = []
+    more, callers = package_rules(sources, hits)
     hits += more
     if 'nexclash/nxc.py' in sources:
         hits += nxc_rule(sources['nexclash/nxc.py'], pinned, callers)
@@ -366,6 +381,7 @@ def main(argv):
         bad = selfcheck()
         print('\n'.join(bad) if bad else 'rulecheck selfcheck: OK')
         return 1 if bad else 0
+    gc.disable()        # syntax trees hold no cycles, and the collector walks them again and again (at 3,000 games half the time)
     sources = _sources(ROOT)
     if '--accept-nxc' in argv:
         api = nxc_api(sources['nexclash/nxc.py'])
