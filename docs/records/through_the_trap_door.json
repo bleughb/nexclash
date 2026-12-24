@@ -1,0 +1,215 @@
+{
+ "name": "through_the_trap_door",
+ "game": "Through the Trap Door (48K)",
+ "doc": "through_the_trap_door.md",
+ "engine": "through_the_trap_door",
+ "reference": "through_the_trap_door",
+ "inputs": {
+  "snapshot": {
+   "name": "through_the_trap_door.z80",
+   "md5": "631e6546eb65366b2f2e514d1982732e",
+   "path": "through_the_trap_door/through_the_trap_door.z80",
+   "note": "the recording's own start state: the menu, interrupts off"
+  },
+  "recordings": [
+   {
+    "name": "through_the_trap_door.rzx",
+    "md5": "33240064eb8bdfb332b9f3554dfd347c",
+    "path": "through_the_trap_door/through_the_trap_door.rzx",
+    "role": "verify: a person's play through all four levels to the ending (99,729 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "through_the_trap_door"
+ ],
+ "own_modules": [
+  "through_the_trap_door"
+ ],
+ "data": [
+  "asm/through_the_trap_door_hooks.asm",
+  "docs/profiles/through_the_trap_door.json",
+  "docs/sites/through_the_trap_door.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "through_the_trap_door.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto: every pass of the recording from the map clear to the map copy, the build beside the original (registers but R, all memory, ports, speed, memory map); bank 7 and Layer 2 against a model made from the original's own cells; unit cases (interrupts, speeds, parts of the frame, every room, the texts, the colour runs) and 11 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "through_the_trap_door.nex",
+   "md5": "de5feb1fc59a5885d73357b97863cbfc"
+  },
+  "sprites": {
+   "file": "through_the_trap_door_sprites.nex",
+   "md5": "8deb561a3e6439abfb0b562b2357d9cf"
+  },
+  "sprites_nooutline": {
+   "file": "through_the_trap_door_nooutline.nex",
+   "md5": "9c148136b1b6d882a3baadca29f6284e"
+  },
+  "sprites_blueplayer": {
+   "file": "through_the_trap_door_blueplayer.nex",
+   "md5": "02f1d7e46ab4f4c944b2cc7b8545f89d"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Through the Trap Door (48K)",
+  "engine_col": "through_the_trap_door (through_the_trap_door.md)",
+  "build": "through_the_trap_door_sprites.nex (the figures on a double Layer 2 picture over the clean scenery)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:through_the_trap_door"
+ ],
+ "techniques": [
+  {
+   "application": "through_the_trap_door.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "Layer 2 and bank 7 change together between two pictures of the beam",
+   "phases": []
+  },
+  {
+   "application": "through_the_trap_door.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "map clear and composer at 28 MHz, the time they saved waited out",
+   "phases": []
+  },
+  {
+   "application": "through_the_trap_door.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the caller's NR 7 read and given back by every hook",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/through_the_trap_door.md#results"
+   ],
+   "coverage": "the recording, every pass",
+   "result": "a pass takes the original's time within 0.3 percent; the first pass of a room owes up to 2 frames, given back in the next passes"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/through_the_trap_door.md#results"
+   ],
+   "coverage": "all game memory after every hook",
+   "result": "the hooks write nothing in the game's memory; no patched byte is read by the game"
+  },
+  "decision": "the figures on Layer 2 over clean scenery in bank 7, the game's own drawing untouched",
+  "next_experiment": "hardware: no flicker when a room changes, no black squares round the figures"
+ },
+ "built_from": {
+  "sources": "c5d855a6b91a5fe5",
+  "outputs": {
+   "sprites": "8deb561a3e6439abfb0b562b2357d9cf",
+   "sprites_nooutline": "9c148136b1b6d882a3baadca29f6284e",
+   "sprites_blueplayer": "02f1d7e46ab4f4c944b2cc7b8545f89d"
+  }
+ },
+ "results": [
+  {
+   "application": "through_the_trap_door.figures",
+   "check": "game memory and registers as the original at every pass; scenery and figures pixel by pixel against a model of the original's own cells",
+   "scope": "the recording",
+   "evidence": "games/through_the_trap_door.md#results",
+   "status": "pass",
+   "build": "8deb561a"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "8deb561a3e6439abfb0b562b2357d9cf",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 5 figure(s) the original never shows in the same place and pose (frame 411 (build frame 408): 2 open pixel(s) at (217, 154))",
+    "sprite-colours-fixed": "look item f: figure colours between the moments (no sprite figure was followed)",
+    "player-colour": "4 of 11 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 11 figure(s), never read at any moment (first frame 1011 (build frame 1007) at (35, 155): the outline has another colour in each sprite: one figure, or two side by side)",
+    "figure-holes-see-through": "look item h: the gaps of 8 of 11 figure(s), never told from the scenery in the sprite's place and pose (first frame 411 (build frame 408) at (203, 143)); 1 figure(s) with a closed plain region, body or hole? Look (frame 411 (build frame 408): the figure at (120, 70), 2,4-6,11 in it: `- Figure mask: NAME frame all 2,4-6,11 hole|body: <evidence>` settles it)"
+   },
+   "look_open": {
+    "c": "the outline of 1 of 11 figure(s), never read at any moment (first frame 1011 (build frame 1007) at (35, 155): the outline has another colour in each sprite: one",
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "figure colours between the moments (no sprite figure was followed)",
+    "h": "the gaps of 8 of 11 figure(s), never told from the scenery in the sprite's place and pose (first frame 411 (build frame 408) at (203, 143)); 1 figure(s) with a "
+   },
+   "pace": 0.9938,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "6097f0647ed60e075640f6127da52626",
+    "note": "not recorded",
+    "builds": {
+     "sprites_nooutline": "78165bbf8d7988a90f0e21cf6c588105",
+     "sprites_blueplayer": "78cd3739bb963543b0fa7c125cd23ca4"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "8deb561a3e6439abfb0b562b2357d9cf",
+    "note": "rebuilt under the same version number",
+    "builds": {
+     "sprites_nooutline": "9c148136b1b6d882a3baadca29f6284e",
+     "sprites_blueplayer": "02f1d7e46ab4f4c944b2cc7b8545f89d"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
