@@ -30,7 +30,7 @@ BRIEFING - with its reason.
 - Beam-racing ("multicolour" / rainbow) code: an IM 2 handler burns a fixed delay to the first
   visible line (48K: 224 T/line, 312 lines, 64 lines = 14336 T before the picture; 128K: 228 T, 311
   lines, 63 lines = 14364 T), then each 224 T loop PUSHes a row of new attributes just after the beam
-  has drawn a line: 8 colour pairs per cell. It is timed to the T-state
+  has drawn a line: 8 colour pairs per cell. Timed to the T-state
   INCLUDING contention (each PUSH there can wait up to 6 T). (1) Anything that changes its T-states
   or contention breaks it - a hook in the timed loop, NextReg $07 turbo, $08 bit 6 (contention off),
   60 Hz, the wrong machine timing in $03 - and verify still passes: it counts
