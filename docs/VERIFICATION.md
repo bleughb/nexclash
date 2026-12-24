@@ -294,11 +294,11 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Krakout (krakout): `krakout.nex` 9353fd3c33c734a307feeea69811310a, `krakout_sprites.nex` 81e70438353d96fb6b3ab34ad9de6096; verified 2026-12-13
 - Who Dares Wins II (who_dares_wins_ii): `who_dares_wins_ii.nex` 757fe83fd05dc1c7320f2ce1bca8c9cf, `who_dares_wins_ii_sprites.nex` cb18a977235ec59107e84ca70534d036; verified 2026-12-13
 - Druid (druid): `druid.nex` c7da92ac6454bf60a85c674877eec1fc, `druid_sprites.nex` c30dbe391fad5f3e0372738839a9f0ba; verified 2026-12-13
-- Antiquity Jones (antiquity_jones): `antiquity_jones.nex` c7a73415eb20460a8631814f65a9968a, `antiquity_jones_sprites.nex` 0847d2f46416f2b84f31322c1bf84b5a; verified 2026-12-13
+- Antiquity Jones (antiquity_jones): `antiquity_jones.nex` 13dd13a9d8ec98b991c9610158657107, `antiquity_jones_sprites.nex` 629c2602ece2cc9db1fd3315709c0f7a; verified 2026-12-24
 - Majikazo (majikazo): `majikazo.nex` a93d8daee95fff11ca5bb209fcd9e289, `majikazo_sprites.nex` 6ed402a2c3ec76a024a89938ab03c7e8; verified 2026-12-13
 - Kinetik (Firebird, 1987, 48K game on a 128K snapshot) (kinetik): `kinetik.nex` 9b54dc4f7f773b07028e30b3d77fcd98, `kinetik_sprites.nex` 34036e6a87d00d24a2bd34374d7c57eb; verified 2026-12-13
 - Eugene - Lord of the Bathroom (eugene_lord_of_the_bathroom): `eugene_lord_of_the_bathroom.nex` e978d57d4c6a2de7cafe84987bd56177, `eugene_lord_of_the_bathroom_sprites.nex` 41d9cef25d5ee150d0fee2957fdb488a; verified 2026-12-13
-- Karnov (karnov): `karnov.nex` 179986522d1dad0fec84155fcbf84c71, `karnov_sprites.nex` 925333b45cb8210eeedf50becb411334; verified never
+- Karnov (karnov): `karnov.nex` 179986522d1dad0fec84155fcbf84c71, `karnov_sprites.nex` f6cf9d5f26b64cda69f3a129b1770d9e, `karnov_nooutline.nex` ebd6bc8803d49e553cdea66fac1ab672; verified 2026-12-24
 - Thunderbirds (thunderbirds): `thunderbirds.nex` f934a10ef89865f0764e13a4eaba07ec, `thunderbirds_sprites.nex` eda99c4e784aca9d1d3797ab4ba68c65; verified 2026-12-24
 - Sir Lancelot (sir_lancelot): `sir_lancelot.nex` 2e1c43897bf61696291bc677c43a67d3, `sir_lancelot_sprites.nex` 6e47f36e1c07055166fd5afd4ef7908b; verified 2026-12-13
 - Three Weeks in Paradise (48K) (three_weeks_in_paradise): `three_weeks_in_paradise.nex` 2f9a03d42dca91bfb51f5e25a60b9eba, `three_weeks_in_paradise_sprites.nex` c02b34683dfc3fb06e88ccd51bac793f; verified 2026-12-13

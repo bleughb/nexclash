@@ -471,14 +471,17 @@
    "game": "Antiquity Jones",
    "doc": "antiquity_jones.md",
    "nex": {
-    "plain": "c7a73415eb20460a8631814f65a9968a",
-    "sprites": "0847d2f46416f2b84f31322c1bf84b5a"
+    "plain": "13dd13a9d8ec98b991c9610158657107",
+    "sprites": "629c2602ece2cc9db1fd3315709c0f7a"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "speed not measured"
+    "text": "full speed",
+    "pace": 1.0,
+    "worst": 1.0,
+    "date": "2026-12-24"
    },
    "variants": [
     {
@@ -488,13 +491,16 @@
      "args": [],
      "proof": "differential",
      "nex": {
-      "plain": "c7a73415eb20460a8631814f65a9968a",
-      "sprites": "0847d2f46416f2b84f31322c1bf84b5a"
+      "plain": "13dd13a9d8ec98b991c9610158657107",
+      "sprites": "629c2602ece2cc9db1fd3315709c0f7a"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "speed not measured"
+      "text": "full speed",
+      "pace": 1.0,
+      "worst": 1.0,
+      "date": "2026-12-24"
      }
     }
    ]
@@ -6196,12 +6202,17 @@
    "doc": "karnov.md",
    "nex": {
     "plain": "179986522d1dad0fec84155fcbf84c71",
-    "sprites": "925333b45cb8210eeedf50becb411334"
+    "sprites": "f6cf9d5f26b64cda69f3a129b1770d9e",
+    "nooutline": "ebd6bc8803d49e553cdea66fac1ab672"
    },
    "proof": "differential",
    "grade": "human-played",
+   "mark": "beta",
    "speed": {
-    "text": "speed not measured"
+    "text": "runs at 0.9985 of the original's speed",
+    "pace": 0.9985,
+    "worst": 0.9974,
+    "date": "2026-12-24"
    },
    "variants": [
     {
@@ -6212,11 +6223,16 @@
      "proof": "differential",
      "nex": {
       "plain": "179986522d1dad0fec84155fcbf84c71",
-      "sprites": "925333b45cb8210eeedf50becb411334"
+      "sprites": "f6cf9d5f26b64cda69f3a129b1770d9e",
+      "nooutline": "ebd6bc8803d49e553cdea66fac1ab672"
      },
      "grade": "human-played",
+     "mark": "beta",
      "speed": {
-      "text": "speed not measured"
+      "text": "runs at 0.9985 of the original's speed",
+      "pace": 0.9985,
+      "worst": 0.9974,
+      "date": "2026-12-24"
      }
     }
    ]

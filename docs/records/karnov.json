@@ -34,7 +34,8 @@
  ],
  "shared_data": [
   "asm/lib/hlib_pcache.asm",
-  "asm/lib/hlib_dma.asm"
+  "asm/lib/hlib_dma.asm",
+  "asm/lib/hlib_speed.asm"
  ],
  "rebuild": {
   "args": [
@@ -52,7 +53,7 @@
   ],
   "auto_record": false,
   "minutes": 25,
-  "note": "auto replays the recording with an event at the start of the plot loop, every figure plot (the note hook inside the plotter), the frame wait and the commit: the patched hook against the original's code from the same state (registers but R and T, all RAM but the back buffer, attribute map and the plotter's scratch words, ports), each noted figure's chunk pixels against the pixels the game's own plotter stores on a copy whose buffer and attribute map read 0, the committed sprites (pattern through the content cache, colour, place) against the list; unit cases (every figure stream at the window's edges, fall-backs, the commit from random lists, the wait hook, setup, page tables) and negative controls."
+  "note": "auto replays the recording with an event at every hook (plot loop, every figure plot, the frame wait, the copier's steps to the next third, the screen wipe): the patched hook against the original's code from the same state (registers but R and T, all RAM but the back buffer, attribute map and the plotter's scratch words, ports); each noted figure's ink against the pixels the game's own plotter stores on a copy whose buffer and attribute map read 0, its body and outline against the live stream's own mask; one colour a figure type, the player's record dark white and no other; no picture sent to a slot on show; the sprites on show against the list, every pixel in its colour; figures of a third of the display gone when half its lines are wiped. Unit cases (every figure stream at the window's edges, fall-backs, 300 random lists, the wipe, setup, page tables) and 13 negative controls, each caught for its own reason."
  },
  "outputs": {
   "plain": {
@@ -61,17 +62,21 @@
   },
   "sprites": {
    "file": "karnov_sprites.nex",
-   "md5": "925333b45cb8210eeedf50becb411334"
+   "md5": "f6cf9d5f26b64cda69f3a129b1770d9e"
+  },
+  "nooutline": {
+   "file": "karnov_nooutline.nex",
+   "md5": "ebd6bc8803d49e553cdea66fac1ab672"
   }
  },
  "repro": [],
  "status": {
   "title": "Karnov",
   "engine_col": "karnov (karnov.md)",
-  "build": "karnov_sprites.nex 1.0: DOES NOT PLAY ON NEXTZXOS, it hangs at the start; a repair follows (every figure of the plot loop as 16 x 16 4-bit sprites, one colour per figure type; scenery, HUD and text from the game's own buffer copy)",
-  "software": "On Sinclair's ROM only: a replay of 1 recording. That says nothing of a Next: with the Next's ROM the checks refuse the build",
-  "hardware": "none",
-  "next": "the repair of the sprite build (games/karnov.md), then a play of it; the first stretch only: later levels, bosses, death and menus not covered"
+  "build": "karnov_sprites.nex (every figure of the plot loop as 16 x 16 4-bit sprites, one colour a figure, Karnov dark white, body and 1-pixel outline black; scenery, HUD and text from the game's own buffer copy)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "a play on a board; the snapshot's level only: later levels load from tape"
  },
  "checks": [
   "asm2profile:karnov"
@@ -81,14 +86,28 @@
    "application": "karnov.figures",
    "id": "patch.ink-rectangle-sprites",
    "revision": 2,
-   "target": "every plot-loop figure as 16 x 16 chunk sprites (the compiled stream decoded at build), one colour per figure type; the buffer plot skipped",
+   "target": "every plot-loop figure as 16 x 16 chunk sprites (the compiled stream decoded at build), one colour per figure type, body and outline from the game's own mask; the buffer plot skipped",
    "phases": []
   },
   {
    "application": "karnov.patterns",
    "id": "optimise.pattern-cache",
    "revision": 4,
-   "target": "255 distinct chunks over 69 streams, at most 22 distinct per pass: rows of two chunks through the shared content cache, the source page mapped over MMU slot 5 inside the commit only",
+   "target": "288 distinct chunks over 69 streams, at most 18 to 22 distinct per pass: rows of two chunks through the shared content cache before the frame wait, never into a slot on show",
+   "phases": []
+  },
+  {
+   "application": "karnov.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "the sprites change inside the game's copier, 22 lines before the beam reaches the play window",
+   "phases": []
+  },
+  {
+   "application": "karnov.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the plotter's own time, fitted with contended memory, waited out per chunk on show",
    "phases": []
   }
  ],
@@ -107,32 +126,34 @@
    "coverage": "the whole recording: reads of the buffer and attribute map by code address",
    "result": "only the copier and the whole-buffer scroll copies read figure pixels; the attribute map is read by the hit-flash routine only (dropped)"
   },
-  "decision": "sprites over the game's own buffer copy: figure plots noted as 16 x 16 chunks, the stream plot skipped, patterns through the content cache, sprites shown after the copier",
+  "decision": "sprites over the game's own buffer copy: figure plots noted as 16 x 16 chunks, the stream plot skipped, pictures sent before the frame wait, sprites changed inside the copier",
   "next_experiment": "an owner play of the build; the hit flash and the colour-clash cutout are dropped on purpose"
  },
  "results": [
   {
    "application": "karnov.figures",
    "check": "verify replay of the recording against the original code and the plotter's own pixels",
-   "scope": "on Sinclair's ROM only: the build does not play on NextZXOS; this recording: the first stretch (forest, house, castle wall); not later levels, bosses past those met, death, menus",
+   "scope": "this recording: the snapshot's first level; not later levels (tape), bosses past those met. Lost lives, game over, title and a second game by keys in an emulator beside the plain build",
    "evidence": "games/karnov.md",
    "status": "pass",
-   "build": "cfcaabcb"
+   "build": "f6cf9d5f"
   }
  ],
  "checked": {
   "deps": {
-   "asm/karnov_hooks.asm": "5bc4d80741c54397",
+   "asm/karnov_hooks.asm": "fb76abab82684c22",
    "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
    "asm/lib/hlib_pcache.asm": "e312737f71ce583c",
-   "docs/profiles/karnov.json": "91dbf297ebcafeaf",
-   "docs/sites/karnov.json": "bd55a8a099446573",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/karnov.json": "00c48763cf94672c",
+   "docs/sites/karnov.json": "83018e98744074ff",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/build.py": "3d23cec2709443d8",
-   "nexclash/buildcore.py": "a965a5bf0a571011",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
    "nexclash/coloursheet.py": "86e523d262f680d2",
-   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
    "nexclash/detectors.py": "73e6e848a797eaa3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
@@ -144,53 +165,135 @@
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "380483662d9234dd",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hooklib.py": "deb18ede375a97f9",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
-   "nexclash/karnov.py": "5e8c141063aadd26",
+   "nexclash/karnov.py": "5a389981b11c18c8",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
-   "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "be78bb05e5c4a738",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "5af5d53f69669c96",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
-   "nexclash/recstore.py": "588ee4eaf2420ac8",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
    "nexclash/runchecks.py": "9184ae00fe371f50",
-   "nexclash/rzx.py": "adcd783028da2f12",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "88767168a349f976",
    "nexclash/sitetable.py": "eaec55d910c6096e",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "8e59bd22809937af",
    "nexclash/tid128.py": "79ab2984db563644",
    "nexclash/tid128_colour.py": "a1b4857e9371e04e",
    "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
    "nexclash/tid_layer2.py": "bc9beda611be4d53",
    "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
    "nexclash/z80n.py": "57cbd63fc23bc7ac",
-   "nexclash/z80tonex.py": "dacd5b105c86d844",
+   "nexclash/z80tonex.py": "2a2cadb8c7290dc5",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "0305665698ff7325",
-   "proof": "e13afce3c677e517",
-   "rom": "8c34d957fb2cbbd0",
+   "recipe": "951cc7cd08a0f5b0",
+   "proof": "c50dfcf8cf99cf68",
+   "rom": "e50ee485fb4a21d2",
    "dispatch": "64df17a481ca91ed"
   },
-  "date": "2026-12-23",
+  "date": "2026-12-24",
+  "accepted": "karnov",
+  "via": "row"
+ },
+ "speed": {
+  "build": "f6cf9d5f26b64cda69f3a129b1770d9e",
+  "pace": 0.9985,
+  "worst": 0.9974,
+  "how": "emulator (JNext), start + speed test against karnov.nex",
+  "frames": 1442,
+  "updates": 412,
+  "date": "2026-12-24"
+ },
+ "verified": {
+  "deps": {
+   "asm/karnov_hooks.asm": "fb76abab82684c22",
+   "asm/lib/hlib_dma.asm": "f1e255146cedd75a",
+   "asm/lib/hlib_pcache.asm": "e312737f71ce583c",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/karnov.json": "00c48763cf94672c",
+   "docs/sites/karnov.json": "83018e98744074ff",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/karnov.py": "4183a94acb2912cd",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "5af5d53f69669c96",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "8e59bd22809937af",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "2a2cadb8c7290dc5",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "951cc7cd08a0f5b0",
+   "proof": "c50dfcf8cf99cf68",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "64df17a481ca91ed"
+  },
+  "date": "2026-12-24",
   "accepted": "karnov",
   "via": "row"
  },
  "mark": {
   "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-21",
-  "by": "derive",
+  "version": "1.1",
+  "date": "2026-12-24",
+  "by": "set",
   "evidence": {
-   "reason": "no whole-recording replay on record"
+   "date": "2026-12-24",
+   "reason": "whole recording verified with the Next's ROM; started cold and played on two emulators"
   },
   "board": [
    {
@@ -219,8 +322,20 @@
     "evidence": {
      "reason": "no whole-recording replay on record"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "f6cf9d5f26b64cda69f3a129b1770d9e",
+    "note": "plays on a Next (1.0 hung in its first frames); no figure outlives its picture; Karnov dark white in every pose; the original's speed; 1-pixel outline",
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "set",
+    "evidence": {
+     "date": "2026-12-24",
+     "reason": "whole recording verified with the Next's ROM; started cold and played on two emulators"
+    }
    }
   ]
- },
- "excluded": "The sprite build 1.0 does not play on NextZXOS: it hangs in its first frames (2026-12-24, seen on JNext; the ROM paths check with the Next's ROM names it). A repair follows and takes this line away (games/karnov.md). The plain build plays; `selftest.py --game karnov` still runs both."
+ }
 }
