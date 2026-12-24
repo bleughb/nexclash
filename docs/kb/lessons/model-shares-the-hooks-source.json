@@ -13,6 +13,11 @@
    "game": "games/brian_bloodaxe.md",
    "text": "Model and build took a mirrored picture from the same number-to-graphic table; the game mirrors the steps in the opposite order, so figures walking left were doubled while 146,092 frames passed. Pictures of the verify's state showed it; the model now reads the plotter's own pointer.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/through_the_trap_door.md",
+   "text": "2026-12-24: hooks and model told the player by the same type byte (bit 7 is set in one flight) and dropped the same lower cell under his wings: every check passed, a tester feeding the whole recording saw both. Two counts taken from the game's own cells and its own pointer to the player then found 71 and 504 of 13,730 passes in the old build, 0 in the new.",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

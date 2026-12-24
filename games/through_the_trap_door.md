@@ -118,7 +118,7 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Look moment 4: same; Berk with his eyes shut in this pass, Drutt solid over a brick, the worm at Berk's foot; colours clear, no hole
 
 ## Lessons
-- [local: a model that shares the hooks' own rules] failed: Berk blue in one flight (type byte with bit 7 set) and his wings cut (paper taken from the object's own cell below) passed every check: the model had the same two mistakes. A tester who fed the whole recording saw both; now counted from the game's own cells and its own pointer to Berk
+- [kb lesson.model-shares-the-hooks-source] failed: Berk blue in one flight (type byte with bit 7 set) and his wings cut (paper taken from the object's own cell below) passed every check: the model had the same two mistakes. A tester who fed the whole recording saw both; now counted from the game's own cells and its own pointer to Berk
 - [local: a model of the cells before any card] failed: the first model drew holes in Berk: cells with a paper of their own are body, not background; the colour byte tells them apart
 - [kb lesson.do-nothing-build-answers-first] worked: a build that only copied the screen to bank 7 showed at once that interrupts are on in the listed file
 - [kb lesson.hook-site-read-as-data] failed: the hook place 0xB41F of the design is read by the game as data; only the scan of the patched bytes over the whole recording showed it; warning sign: a table pointer (0x85C8) near code
