@@ -38,6 +38,7 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 - Risk (A1): interrupts are mostly off (2215 of 15001 frames): pace is the game's own code time, so the hooks give back theirs (pace window); the printer buffer holds 2 bytes the game reads (0x5B1D), so the build needs keep_printer_buffer and a tail elsewhere.
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
 - Speed revisited: 2026-12-24, 1.1: JNext beside the plain build, slow memory counted, the same keys by game update: 1.000, 0.999 and 1.000 over 600 updates from three level starts, game state equal at every update, lost lives and their bubbles included (1.0: 0.988, 0.987, 0.991); a fourth start is equal for 41 updates only, in 1.0 too. The solid build: 0.999.
+- Known difference: the one pixel the original leaves where Pogo falls off the bottom gets an outline (1.0 too).
 - Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator; emulator 1.1329)); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 - Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g); h not applicable (the game is set see-through); c not judged: the outline's shape: no figure shows it clearly (every figure is too thin); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 570, (124, 25): look there); 4 moments, pace 0.99 (simulator; emulator 1.1329); defer-to-owner (the owner may overturn it)
 
@@ -65,7 +66,7 @@ Moving figures: likely (pixel memory redrawn through 87% of 300 s analysed). GAT
 - Look moment 2: frame 818 (build 948): the build at the start of a later life: Pogo on the top cube in his line; a ball below caught inside its hook, half of its line up (one instant of the simulator; on two emulators balls are cut by the beam as often as in 1.0).
 - Look moment 3: frame 1118 (build 1302): the original shows Pogo hit with his see-through balloon, the build a later life: Pogo on the top cube, two balls with their black lines, nothing left of the life before.
 - Look moment 4: frame 1418 (build 1378): the original has just drawn the pyramid again with no figure yet; the build shows Pogo on the top cube and one ball, each in its line.
-- Pace third: busy 0.7539: drift (the game's random state depends on how long the menu ran): equal speed to update 300 (0.998), then two plays: the original loses lives at updates 205 and 517, the build at 210, 358 and 555, each a 2.4 s stop; the other 598 updates take 9.33 s, the build's 597 take 9.26 s. The whole-run 0.8438 (simulator 0.90) is that third life; 1.0 read 1.1329, the other way round
+- Pace third: busy 0.7539: drift (the game's random state depends on how long the menu ran): equal speed to update 300 (0.998), then two plays: the original loses lives at updates 205 and 517, the build at 210, 358 and 555, each a 2.4 s stop. The whole-run 0.8438 (simulator 0.90) is that third life
 - Pace start: 210-217:2
 - Pace keys: K:UP
 - Pace pass: 0x95D5
