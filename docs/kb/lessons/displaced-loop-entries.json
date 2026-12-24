@@ -9,11 +9,6 @@
    "shown_on": "unknown"
   },
   {
-   "game": "games/monty_is_innocent.md",
-   "text": "In the fast C replay an interior of a patched entry hit once means an interrupt between its first instructions.",
-   "shown_on": "simulator"
-  },
-  {
    "game": "games/highway_encounter.md",
    "text": "The verifier must permit reached displaced interiors, not arbitrary interior jumps.",
    "shown_on": "simulator"
@@ -21,6 +16,22 @@
   {
    "game": "games/lode_runner.md",
    "text": "A game may call inside a routine: the gold's XOR enters 0x984A, not 0x983E; the tile model in verify found it at the first gold.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/phantomas.md",
+   "text": "Two JP patches lay over the target of a jump (0xFCC6 to 0xFCA6, 0xCE46 and 0xCE8A to 0xCEA1). A comparison site by site stayed equal for 41,000 frames; the emulator showed a player falling through a floor. Run `loopcheck hookspan` right after the first build.",
+   "shown_on": "unknown"
+  },
+  {
+   "game": "games/impossaball.md",
+   "text": "A 3-byte JP over CP n / JP C (0x8742) and over PUSH HL / LD A,B / CALL (0x9CDB) takes the first byte of the next instruction: the way back to the original went on inside the patch. Replay every instruction the jump cuts, whole, and go on behind it.",
+   "shown_on": "simulator"
+  },
+  {
+   "game": "games/pinball.md",
+   "text": "The flippers' drawing routine starts LD C,2 / LD B,4 and its own outer loop jumps back to the LD B (0x7A38 -> 0x7A1B), inside a four-byte hook: no crash, a pass took three times as long. The twelve CALLs were hooked instead.",
+   "quote": "a hook of four bytes at the flippers' drawing routine lay under the loop's own jump",
    "shown_on": "simulator"
   }
  ],

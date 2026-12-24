@@ -817,6 +817,36 @@
     }
    ]
   },
+  "f145436ad407285e41ee9708ef4ac510": {
+   "game": "Avenger (48K)",
+   "doc": "avenger.md",
+   "nex": {
+    "plain": "b49c6f39b4f7645382e238ae70f56905",
+    "sprites": "04666caa8f3e8aa0c7532725c5409625",
+    "nooutline": "b42b01c92bee0574433bd3cfaf77a676",
+    "red": "7b92b5b109e89ff4d21f27c869f79bd2"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "avenger",
+     "game": "Avenger (48K)",
+     "doc": "avenger.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b49c6f39b4f7645382e238ae70f56905",
+      "sprites": "04666caa8f3e8aa0c7532725c5409625",
+      "nooutline": "b42b01c92bee0574433bd3cfaf77a676",
+      "red": "7b92b5b109e89ff4d21f27c869f79bd2"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "68d24f06b5700d3d87ae785529aacb8c": {
    "game": "B.C. Bill (48K)",
    "doc": "b_c_bill.md",
@@ -1717,6 +1747,34 @@
     }
    ]
   },
+  "2f4da0f8dc794e188a9e08352b263c73": {
+   "game": "Carlos Sainz: Campeonato del Mundo de Rallies (48K)",
+   "doc": "carlos_sainz.md",
+   "nex": {
+    "plain": "a20e88301e0339c1c9e1d349e77dc3e5",
+    "sprites": "a7eda7b26b036898a5dcf02c640d2def",
+    "original": "6ef8c045f4dcbd3977202c96a6fb0e01"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "carlos_sainz",
+     "game": "Carlos Sainz: Campeonato del Mundo de Rallies (48K)",
+     "doc": "carlos_sainz.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "a20e88301e0339c1c9e1d349e77dc3e5",
+      "sprites": "a7eda7b26b036898a5dcf02c640d2def",
+      "original": "6ef8c045f4dcbd3977202c96a6fb0e01"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "00ee637a4f63ffe61fc3503de42d7822": {
    "game": "Cauldron",
    "doc": "cauldron.md",
@@ -2216,6 +2274,34 @@
      },
      "grade": "human-played",
      "mark": "bronze"
+    }
+   ]
+  },
+  "1acff194a20e83c8fae4432dacf57743": {
+   "game": "Contact Sam Cruise (48K)",
+   "doc": "contact_sam_cruise.md",
+   "nex": {
+    "plain": "1a4ef64156c50fd4ac18691f8884288f",
+    "sprites": "519b076b3a55c30aaaa2c94ced15edc6",
+    "nooutline": "25a65cdb427901622e663e8ae94bf937"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "contact_sam_cruise",
+     "game": "Contact Sam Cruise (48K)",
+     "doc": "contact_sam_cruise.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1a4ef64156c50fd4ac18691f8884288f",
+      "sprites": "519b076b3a55c30aaaa2c94ced15edc6",
+      "nooutline": "25a65cdb427901622e663e8ae94bf937"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
@@ -3069,6 +3155,38 @@
      "nex": {
       "plain": "af6e56ebe75d4c97fab8b7f9b061c796",
       "sprites": "07363a9d4bed18372b8cf23becc84f5a"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "25429f2ac0271853a6d2407439c5b7c2": {
+   "game": "Elevator Action (48K-128K)",
+   "doc": "elevator_action.md",
+   "nex": {
+    "plain": "340701b7ad9514417fb05b8ebf106e84",
+    "sprites": "b661fa0f1508cd9e7bc757c20a64a059",
+    "sprites_nooutline": "738454be025bf134213d2237f2e17828",
+    "sprites_white": "4d323e368e1dceab6a6542262a9de51f",
+    "sprites_yellow": "6c00135fa70e982b7a6f9a8ebcc0dffb"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "elevator_action",
+     "game": "Elevator Action (48K-128K)",
+     "doc": "elevator_action.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "340701b7ad9514417fb05b8ebf106e84",
+      "sprites": "b661fa0f1508cd9e7bc757c20a64a059",
+      "sprites_nooutline": "738454be025bf134213d2237f2e17828",
+      "sprites_white": "4d323e368e1dceab6a6542262a9de51f",
+      "sprites_yellow": "6c00135fa70e982b7a6f9a8ebcc0dffb"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -4441,6 +4559,64 @@
     }
    ]
   },
+  "6c25ff513c42049e9c492131562d6a3e": {
+   "game": "Hobgoblin (128K)",
+   "doc": "hobgoblin.md",
+   "nex": {
+    "plain": "ae843df8d1be41afca60d57bd0f8a313",
+    "sprites": "cfe1a6306acf8df225c0a41edd64536a",
+    "nooutline": "f2d53ac8db8dcde6f0e9870cd909d193"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "hobgoblin",
+     "game": "Hobgoblin (128K)",
+     "doc": "hobgoblin.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ae843df8d1be41afca60d57bd0f8a313",
+      "sprites": "cfe1a6306acf8df225c0a41edd64536a",
+      "nooutline": "f2d53ac8db8dcde6f0e9870cd909d193"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "fadf1b11d2d042cef3e6516db0311efa": {
+   "game": "Hop 'n' Chop (48K)",
+   "doc": "hop_n_chop.md",
+   "nex": {
+    "plain": "fbae50b6b550af2d46828d16ea9ac2f1",
+    "sprites": "f7a8c90b909717d1af2e60d0ffd0eeaf",
+    "sprites_nooutline": "6bf490d0dd1e0cd1c699264b5fa166b8",
+    "sprites_joystick": "959b20d27bd8ea0695d8541db205a442"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "hop_n_chop",
+     "game": "Hop 'n' Chop (48K)",
+     "doc": "hop_n_chop.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "fbae50b6b550af2d46828d16ea9ac2f1",
+      "sprites": "f7a8c90b909717d1af2e60d0ffd0eeaf",
+      "sprites_nooutline": "6bf490d0dd1e0cd1c699264b5fa166b8",
+      "sprites_joystick": "959b20d27bd8ea0695d8541db205a442"
+     },
+     "grade": "machine-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "89aa30f2824f9f5c54e75ac87c2d8d0d": {
    "game": "Hudson Hawk (128K)",
    "doc": "hudson_hawk.md",
@@ -4528,6 +4704,32 @@
      },
      "grade": "machine-played",
      "mark": "bronze"
+    }
+   ]
+  },
+  "c4136ea5e3a5c49f2854469fed6eec9d": {
+   "game": "Impossaball (Hewson Consultants, 1987, 48K)",
+   "doc": "impossaball.md",
+   "nex": {
+    "plain": "dde8176295d1e7b48f084b90d6959cff",
+    "sprites": "d36a612946d9837624baba2802527a0d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "impossaball",
+     "game": "Impossaball (Hewson Consultants, 1987, 48K)",
+     "doc": "impossaball.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "dde8176295d1e7b48f084b90d6959cff",
+      "sprites": "d36a612946d9837624baba2802527a0d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
     }
    ]
   },
@@ -5971,6 +6173,36 @@
     }
    ]
   },
+  "d41ea35f410b311e941c02f45739a440": {
+   "game": "Navy Moves, part 1 (48K)",
+   "doc": "navy_moves.md",
+   "nex": {
+    "plain": "007f1e9e011324a714297160fab2c914",
+    "sprites": "66dd8e8a03b51785670a94d4fe6cb7ce",
+    "nooutline": "de12857bc0f08c6b3aae9f64bf6d2f55",
+    "seethrough": "ed808b1fdc2015f3b8c2d9cf1cd5dd08"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "navy_moves",
+     "game": "Navy Moves, part 1 (48K)",
+     "doc": "navy_moves.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "007f1e9e011324a714297160fab2c914",
+      "sprites": "66dd8e8a03b51785670a94d4fe6cb7ce",
+      "nooutline": "de12857bc0f08c6b3aae9f64bf6d2f55",
+      "seethrough": "ed808b1fdc2015f3b8c2d9cf1cd5dd08"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "e2dc6d0ab472ea80442991a6d7165db4": {
    "game": "Navy SEALs (128K)",
    "doc": "navy_seals.md",
@@ -6640,6 +6872,64 @@
     }
    ],
    "edition_of": "phantis"
+  },
+  "0d8fdbddccbaaee55f6301bb98e2ed6e": {
+   "game": "Phantomas (Dinamic, 1986, 48K)",
+   "doc": "phantomas.md",
+   "nex": {
+    "plain": "d3d44b28f28db061aedf72d386b9eaca",
+    "sprites": "17dc48698e4b0fe7ccf5bf88300eb7ee"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "phantomas",
+     "game": "Phantomas (Dinamic, 1986, 48K)",
+     "doc": "phantomas.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "d3d44b28f28db061aedf72d386b9eaca",
+      "sprites": "17dc48698e4b0fe7ccf5bf88300eb7ee"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "3e761ca21baea679bd36287d88139713": {
+   "game": "Pinball Wizard (16K)",
+   "doc": "pinball.md",
+   "nex": {
+    "plain": "618106007690c021a4718a48e2be1ed8",
+    "sprites": "00f788cc0d29a8dd7af1d1e269e2f914",
+    "nooutline": "d5e7d83534041e36b020dc8ffef9005d",
+    "seethrough": "bd58bf7aaea3f9db806ea5c01df3fad9",
+    "blackball": "f2b7606d045151a77578334950f596c3"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "pinball",
+     "game": "Pinball Wizard (16K)",
+     "doc": "pinball.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "618106007690c021a4718a48e2be1ed8",
+      "sprites": "00f788cc0d29a8dd7af1d1e269e2f914",
+      "nooutline": "d5e7d83534041e36b020dc8ffef9005d",
+      "seethrough": "bd58bf7aaea3f9db806ea5c01df3fad9",
+      "blackball": "f2b7606d045151a77578334950f596c3"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
   },
   "ee60fc5434ac6c07efa815152f69ae0a": {
    "game": "Pippo (48K)",
@@ -7496,6 +7786,38 @@
    ],
    "edition_of": "sabre_wulf"
   },
+  "7361da94347c84bb24d30038efa16661": {
+   "game": "Samurai Warrior: The Battles of Usagi Yojimbo (48K)",
+   "doc": "samurai_warrior.md",
+   "nex": {
+    "plain": "4fe823e55b0f9b2ebea661ef91d43dd7",
+    "sprites": "720f62aafa05ab6a7de3c11277913ee5",
+    "nooutline": "d97e832c6ca36c5dab11b61add139075",
+    "yellow": "4aff9c718baf0734faf5c41279947fe8",
+    "cyan": "0bc7e6b3692cf33bd65ea5a6f259f72d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "samurai_warrior",
+     "game": "Samurai Warrior: The Battles of Usagi Yojimbo (48K)",
+     "doc": "samurai_warrior.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "4fe823e55b0f9b2ebea661ef91d43dd7",
+      "sprites": "720f62aafa05ab6a7de3c11277913ee5",
+      "nooutline": "d97e832c6ca36c5dab11b61add139075",
+      "yellow": "4aff9c718baf0734faf5c41279947fe8",
+      "cyan": "0bc7e6b3692cf33bd65ea5a6f259f72d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "8a82e06f6829a2a1c30781491cfbc42e": {
    "game": "Scooby Doo in the Castle Mystery",
    "doc": "scooby_doo.md",
@@ -8067,6 +8389,34 @@
     }
    ]
   },
+  "b6365bb39ca28b8cc8de5e05102fef1d": {
+   "game": "Spindizzy (48K)",
+   "doc": "spindizzy.md",
+   "nex": {
+    "plain": "ab5beb6e6074e228c9ec2e4563da8b2c",
+    "sprites": "965a60820a06467ef9e2bae4fc2dd343",
+    "nooutline": "b7b32870c25c7ddfd2b163720f54ef4d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "spindizzy",
+     "game": "Spindizzy (48K)",
+     "doc": "spindizzy.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ab5beb6e6074e228c9ec2e4563da8b2c",
+      "sprites": "965a60820a06467ef9e2bae4fc2dd343",
+      "nooutline": "b7b32870c25c7ddfd2b163720f54ef4d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "b94691b08d31386d3e5661d04e6c164f": {
    "game": "Starquake",
    "doc": "starquake.md",
@@ -8485,6 +8835,36 @@
      "nex": {
       "plain": "2f9a03d42dca91bfb51f5e25a60b9eba",
       "sprites": "c02b34683dfc3fb06e88ccd51bac793f"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "631e6546eb65366b2f2e514d1982732e": {
+   "game": "Through the Trap Door (48K)",
+   "doc": "through_the_trap_door.md",
+   "nex": {
+    "plain": "de5feb1fc59a5885d73357b97863cbfc",
+    "sprites": "8deb561a3e6439abfb0b562b2357d9cf",
+    "sprites_nooutline": "9c148136b1b6d882a3baadca29f6284e",
+    "sprites_blueplayer": "02f1d7e46ab4f4c944b2cc7b8545f89d"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "through_the_trap_door",
+     "game": "Through the Trap Door (48K)",
+     "doc": "through_the_trap_door.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "de5feb1fc59a5885d73357b97863cbfc",
+      "sprites": "8deb561a3e6439abfb0b562b2357d9cf",
+      "sprites_nooutline": "9c148136b1b6d882a3baadca29f6284e",
+      "sprites_blueplayer": "02f1d7e46ab4f4c944b2cc7b8545f89d"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -8945,6 +9325,36 @@
     }
    ]
   },
+  "abba3a3e9ecbd3768b52ea534ae42c16": {
+   "game": "Under Ground (48K)",
+   "doc": "underground.md",
+   "nex": {
+    "plain": "ea37e616a3f297694b17c246de1239d8",
+    "sprites": "bcb3b96d3d8836ac4d6377e6653f40fd",
+    "nooutline": "613e058712a0411fbb06f37a51dba7d9",
+    "seethrough": "3583134e9686a0d45acfb0f504ff6ce4"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "underground",
+     "game": "Under Ground (48K)",
+     "doc": "underground.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ea37e616a3f297694b17c246de1239d8",
+      "sprites": "bcb3b96d3d8836ac4d6377e6653f40fd",
+      "nooutline": "613e058712a0411fbb06f37a51dba7d9",
+      "seethrough": "3583134e9686a0d45acfb0f504ff6ce4"
+     },
+     "grade": "machine-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "9f2db0ec44da647aa1d7469f1f25ed67": {
    "game": "Underwurlde",
    "doc": "underwurlde.md",
@@ -9017,6 +9427,62 @@
      "nex": {
       "plain": "f32f278aabbb8f372c8a39235472fa04",
       "sprites": "83d8661268900d117b00e90ba371e97d"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "61996c3065a6242b8ce43525fbd361f9": {
+   "game": "Venturama (48K)",
+   "doc": "venturama.md",
+   "nex": {
+    "plain": "0ff126374524e9041a7ebe6197bf00cc",
+    "sprites": "d5771f63064d4ac67b0c123fde88a01c",
+    "nooutline": "b5b320776e58b85d536320fef4c5be56",
+    "steps": "5ce16fb76aeb536c1ddd1ead305138a3"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "venturama",
+     "game": "Venturama (48K)",
+     "doc": "venturama.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "0ff126374524e9041a7ebe6197bf00cc",
+      "sprites": "d5771f63064d4ac67b0c123fde88a01c",
+      "nooutline": "b5b320776e58b85d536320fef4c5be56",
+      "steps": "5ce16fb76aeb536c1ddd1ead305138a3"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "177d1df167c04d613866176c5f6ed51d": {
+   "game": "Video Pool (48K)",
+   "doc": "video_pool.md",
+   "nex": {
+    "plain": "9610ac66f52d2058040c2b42887f2300",
+    "sprites": "913714c0eb85a552af9a8ecb1649bbb1"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "video_pool",
+     "game": "Video Pool (48K)",
+     "doc": "video_pool.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "9610ac66f52d2058040c2b42887f2300",
+      "sprites": "913714c0eb85a552af9a8ecb1649bbb1"
      },
      "grade": "human-played",
      "mark": "beta"
@@ -9311,6 +9777,38 @@
       "sprites": "30852201c33958cb7fda0be6f09c55ea",
       "coloured": "a371bfebfe4dcffa3e2e4c08426f9f91",
       "coloured_noedges": "adfb0cde568de918dcf9053c57cef5cc"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
+  "55dee0215529af326a5b2958e472c702": {
+   "game": "Zorro (48K)",
+   "doc": "zorro.md",
+   "nex": {
+    "plain": "e8bc019a7e0658f7b5416bd29cee1bc8",
+    "sprites": "aaf05804800f5ddfa235535f62df06d0",
+    "sprites_nooutline": "ac2680e3eb7e69537dbca94f31c9364c",
+    "sprites_black": "eea104b687e3e3bdb3c8b76f4c2dcc11",
+    "sprites_red": "f0612aab5384572833523659c84d289f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "zorro",
+     "game": "Zorro (48K)",
+     "doc": "zorro.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "e8bc019a7e0658f7b5416bd29cee1bc8",
+      "sprites": "aaf05804800f5ddfa235535f62df06d0",
+      "sprites_nooutline": "ac2680e3eb7e69537dbca94f31c9364c",
+      "sprites_black": "eea104b687e3e3bdb3c8b76f4c2dcc11",
+      "sprites_red": "f0612aab5384572833523659c84d289f"
      },
      "grade": "human-played",
      "mark": "beta"

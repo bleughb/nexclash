@@ -1,0 +1,27 @@
+{
+ "id": "lesson.hook-site-read-as-data",
+ "kind": "pitfall",
+ "claim": "A hook site's bytes can be read by the game as data (a table index that runs into code), so the patch changes play: scan every patched byte for data reads over the whole recording before the first build; move the site if one is found.",
+ "limit": "A recording shows only the reads it plays; a read of the bytes beside the site is harmless.",
+ "evidence": [
+  {
+   "game": "games/through_the_trap_door.md",
+   "text": "2026-12-24: the store at the end of each cell, 0xB41F, was the design's hook place; the room window copy (LDIR at 0xD26F) reads 0xB41E-0xB422 ten times in 99,729 frames. Hooked at 0xB424 instead, never read.",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "hook site",
+  "read as data",
+  "patched bytes",
+  "whole recording"
+ ],
+ "review": "extracted",
+ "as_of": "1.3.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}
