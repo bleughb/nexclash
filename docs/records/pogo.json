@@ -51,7 +51,7 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every plotter, screen-clear and list-end hook; the sprite layer against the figures' XOR layers (a layer model keyed by the game's own records) after every hook: the outlines alone in the default, one fixed colour a type with solid figures, a 1-pixel outline, no figure in two layers, the latest draw in front, no sprite gone while its figure is still on the screen; visible colour cells of the solid build (the default keeps the game's own colours by the owner's choice); the option builds and a painted build; the pace window against the original's time per call; unit tests at four speeds and negative controls"
+  "note": "auto: the replay with registers, RAM, ports, speed and slot 6 at every plotter, screen-clear and list-end hook; the sprite layer against the figures' XOR layers (a layer model keyed by the game's own records) after every hook: the outlines alone in the default, one fixed colour a type with solid figures, a 1-pixel outline, no figure in two layers, the latest draw in front, no sprite gone while its figure is still on the screen; visible colour cells of the solid build (the default keeps the game's own colours by the owner's choice); the option builds and a painted build; the pace window against the original's time per call; the speech bubble of a lost life solid, over the picture and gone with it, clear of GAME OVER; the goal cube's repaint with no black ink on the way (the original has it, a wanted difference); the game's own delay shortened by the debt of the pace windows and never by more; unit tests at four speeds and negative controls"
  },
  "outputs": {
   "plain": {
@@ -60,29 +60,29 @@
   },
   "sprites": {
    "file": "pogo_sprites.nex",
-   "md5": "afff33de23803e5adb72e80172330d20"
+   "md5": "4fcb49ff0afdfd140c16cfae386d66d6"
   },
   "nooutline": {
    "file": "pogo_nooutline.nex",
-   "md5": "a5cdacf26508c67dbd6b89359129c825"
+   "md5": "d8c17cb917bf11b54725c87736b4b33f"
   },
   "solid": {
    "file": "pogo_solid.nex",
-   "md5": "f3fbc866810a0a938210faf58997b325"
+   "md5": "240e3cafc98ff3856d7f8cfd79bfea9e"
   },
   "solidmagenta": {
    "file": "pogo_solidmagenta.nex",
-   "md5": "31474dde69df55e91d8164116e5fa075"
+   "md5": "d31d53c62330a0bb54127995885aed9a"
   }
  },
  "repro": [],
  "status": {
   "title": "Pogo (48K)",
   "engine_col": "pogo (pogo.md)",
-  "build": "pogo_sprites.nex (the game's own see-through figures and cell colours inside a 1-pixel outline of sprites); options: solid figures in one colour a type, the same with Pogo magenta, no outlines",
+  "build": "pogo_sprites.nex (the game's own see-through figures and cell colours inside a 1-pixel outline of sprites; the speech bubble of a lost life solid); options: solid figures in one colour a type, the same with Pogo magenta, no outlines",
   "software": "Verified against the recording",
-  "hardware": "Beta 1 failed on a real Next (2026-12-22: sprites stayed, cells kept old colours); beta 2 and beta 3 not tested on one.",
-  "next": "Stage B3 (whole-recording verify) and a hardware round."
+  "hardware": "1.0 (beta 3) played by the owner on a real Next (KS3) 2026-12-24: a pass with a flag for a fix (the see-through speech bubble and the marks on the goal cube, both mended in 1.1); 1.1 not tested on one.",
+  "next": "A hardware round of 1.1: a lost life, the goal cube."
  },
  "checks": [
   "asm2profile:pogo"
@@ -92,14 +92,14 @@
    "application": "pogo.figures",
    "id": "patch.xor-overlay-keep-ula",
    "revision": 3,
-   "target": "the plotter: each figure an XOR layer shown as outline sprites (solid ones an option) over the unchanged ULA, the XOR kept",
+   "target": "the plotter: each figure an XOR layer shown as outline sprites (solid ones an option) over the unchanged ULA, the XOR kept, and the speech bubble of a lost life solid",
    "phases": []
   },
   {
    "application": "pogo.pace",
    "id": "patch.pace-limiter",
    "revision": 4,
-   "target": "the hook and the plotter's rows at 28 MHz in one window, waited to the original's T for each call",
+   "target": "the hook and the plotter's rows at 28 MHz in one window, waited to the original's T for each call; what is left over repaid from the game's own delay loop",
    "phases": []
   },
   {
@@ -142,16 +142,148 @@
    "scope": "the recording",
    "evidence": "games/pogo.md#verify-b2",
    "status": "pass",
-   "build": "afff33de"
+   "build": "4fcb49ff"
   }
  ],
  "built_from": {
-  "sources": "bca474362979e7ad",
+  "sources": "444e8cb2d8019928",
   "outputs": {
-   "sprites": "afff33de23803e5adb72e80172330d20",
-   "nooutline": "a5cdacf26508c67dbd6b89359129c825",
-   "solid": "f3fbc866810a0a938210faf58997b325",
-   "solidmagenta": "31474dde69df55e91d8164116e5fa075"
+   "sprites": "4fcb49ff0afdfd140c16cfae386d66d6",
+   "nooutline": "d8c17cb917bf11b54725c87736b4b33f",
+   "solid": "240e3cafc98ff3856d7f8cfd79bfea9e",
+   "solidmagenta": "d31d53c62330a0bb54127995885aed9a"
+  }
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/pogo_hooks.asm": "d484788eb9cc6cea",
+   "docs/profiles/pogo.json": "176ceb38fe8b7de1",
+   "docs/sites/pogo.json": "ca24547a4ae93f6a",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "6b7694835fcf6402",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/pogo.py": "632d6ba0aac688c4",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "8e59bd22809937af",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "2a2cadb8c7290dc5",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "5df83b6a98dc55f5",
+   "proof": "5967d5bca8468b98",
+   "rom": "sinclair",
+   "dispatch": "5ddca78f1892b30b"
+  },
+  "date": "2026-12-24",
+  "accepted": "pogo",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the Solid figures build (the default keeps the game's own figures and colours in sight by choice), at every hook exit but the one between a move's two draws (about 6 lines of the beam), the colour cells under each shown figure's pixels: lit on the ULA in the original, and lit with no opaque sprite pixel over them in the build",
+   "checked": 582375,
+   "figure": 0,
+   "original": 527816
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/pogo_hooks.asm": "d484788eb9cc6cea",
+   "docs/profiles/pogo.json": "176ceb38fe8b7de1",
+   "docs/sites/pogo.json": "ca24547a4ae93f6a",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "cf24ab6bc28431b9",
+   "nexclash/nextboot.py": "6b7694835fcf6402",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/pogo.py": "632d6ba0aac688c4",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "8e59bd22809937af",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "2a2cadb8c7290dc5",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "5df83b6a98dc55f5",
+   "proof": "5967d5bca8468b98",
+   "rom": "sinclair",
+   "dispatch": "5ddca78f1892b30b"
+  },
+  "date": "2026-12-24",
+  "accepted": "pogo",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the Solid figures build (the default keeps the game's own figures and colours in sight by choice), at every hook exit but the one between a move's two draws (about 6 lines of the beam), the colour cells under each shown figure's pixels: lit on the ULA in the original, and lit with no opaque sprite pixel over them in the build",
+   "checked": 582375,
+   "figure": 0,
+   "original": 527816
   }
  },
  "speed": {
@@ -269,6 +401,12 @@
      "output": "sprites"
     },
     "passed": "B2 2026-12-23"
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": null,
+    "note": "bubble solid, goal cube without marks, pace debt repaid"
    }
   ]
  }
