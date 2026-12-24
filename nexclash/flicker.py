@@ -219,11 +219,10 @@ def _drawn(im):
 def aligned(build, orig, bup=(), oup=()):
     """build, orig: [(frame, ULA screen)]; bup, oup: the frames of their game updates -> ({build frame: the original's frame at the
     same game progress}, the median share of screen cells equal). The original's frame with as many updates is the middle of the
-    search; there the screens decide (looksbs.attr_score, tools/bulkmode.py scenery_share, bytes): one shift for the run, then followed
+    search; there the screens decide (jnext.attr_score, tools/bulkmode.py scenery_share, bytes): one shift for the run, then followed
     a frame at a time."""
     from bisect import bisect_right
     from operator import eq
-    from .looksbs import attr_score
     if not build or not orig:
         return {}, 0.0
     share, o, memo, mid = J.bulk().scenery_share, dict(orig), {}, {}
@@ -236,7 +235,7 @@ def aligned(build, orig, bup=(), oup=()):
         if g not in o:
             return None
         if (f, g) not in memo:
-            memo[f, g] = attr_score(o[g], u) + share(o[g], u, {}) + sum(map(eq, o[g], u)) / len(u)     # bytes: the figures' own steps
+            memo[f, g] = J.attr_score(o[g], u) + share(o[g], u, {}) + sum(map(eq, o[g], u)) / len(u)     # bytes: the figures' own steps
         return memo[f, g]
     some, best = build[::max(1, len(build) // 8)], None
     for d in sorted(range(-NEAR, NEAR + 1), key=abs):

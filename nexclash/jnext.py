@@ -856,6 +856,11 @@ def _touch(a, b):
     return any((x + dx, y + dy) in sb for x, y in a for dx in (-1, 0, 1) for dy in (-1, 0, 1))
 
 
+def attr_score(a, b):
+    """Share of the 768 attribute cells equal in two ULA screens (0-1)."""
+    return sum(1 for i in range(6144, 6912) if a[i] == b[i]) / 768.0
+
+
 def png_paper(path):
     """The paper area of a JNext PNG (640 x 512 = 2x), as a 256 x 192 RGB image."""
     from PIL import Image
