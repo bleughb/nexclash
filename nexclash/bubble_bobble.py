@@ -1334,7 +1334,7 @@ def boot_check(nex, z80, patch=None):
                 bad.append(('$8C', st['nr'].get(0x8C)))
             if (0x15, 0x01) not in st['nrlog']:
                 bad.append(('sprites not enabled',))
-        elif st['nr'].get(0x8C, 0) != 0:
+        elif st['nr'].get(0x8C, 0) != (0x80 if zt.plain_patch(zt.Z80Snapshot(z80)) else 0):        # a plain build that brings its ROM
             bad.append(('$8C', st['nr'].get(0x8C)))
     return bad
 

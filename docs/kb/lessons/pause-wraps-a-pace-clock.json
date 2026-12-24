@@ -1,0 +1,29 @@
+{
+ "id": "lesson.pause-wraps-a-pace-clock",
+ "kind": "pitfall",
+ "claim": "A wait for the original's time measured with a wrapping counter must end after a long pause: a key wait falls into the measured time, the counter goes round, and a small or negative length gives a target that is never reached.",
+ "limit": "Give such a pass no wait at all, keep every target below the most time a wait is given, and sweep every length the counter can show.",
+ "evidence": [
+  {
+   "game": "games/carlos_sainz.md",
+   "text": "The first build hung after every pause, the next after about one long pause in 1,000; the second had passed B2. Sweeping 4,500 lengths fails it 265 times and the fixed build never.",
+   "quote": "the 16-bit line clock goes round, and a length below the road's own time became negative",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "demonstrated",
+ "area": "method",
+ "card": "patch.pace-limiter",
+ "words": [
+  "pause",
+  "key wait",
+  "wrap",
+  "16-bit",
+  "line clock",
+  "pace",
+  "hang",
+  "wait"
+ ],
+ "review": "extracted",
+ "as_of": "1.4.0"
+}

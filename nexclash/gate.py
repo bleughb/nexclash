@@ -56,6 +56,10 @@ class Gate:
 def refusal(z80):
     """-> (outcome, mode) when the snapshot cannot be analysed (the survey's wording), else None."""
     from skoolkit.snapshot import Snapshot, SnapshotError
+    from .recstore import not_supported
+    known = not_supported(z80)
+    if known:
+        return known, 'known-bad-dump'
     other = tape_advice(z80)
     if other:
         return 'not supported: ' + other, 'not-a-snapshot'

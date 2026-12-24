@@ -1,0 +1,220 @@
+{
+ "name": "samurai_warrior",
+ "game": "Samurai Warrior: The Battles of Usagi Yojimbo (48K)",
+ "doc": "samurai_warrior.md",
+ "engine": "samurai_warrior",
+ "reference": "samurai_warrior",
+ "inputs": {
+  "snapshot": {
+   "name": "samurai_warrior.z80",
+   "md5": "7361da94347c84bb24d30038efa16661",
+   "path": "samurai_warrior/samurai_warrior.z80",
+   "note": "48K, at the control menu, the recording's start; the file to process differs from it in 5 bytes the game writes itself and builds the same way"
+  },
+  "recordings": [
+   {
+    "name": "samurai_warrior.rzx",
+    "md5": "e170321bcd3a5737dc7b66852186b6fb",
+    "path": "samurai_warrior/samurai_warrior.rzx",
+    "role": "verify: a person's play from the start to the ending, 67559 frames"
+   }
+  ]
+ },
+ "modules": [
+  "samurai_warrior"
+ ],
+ "own_modules": [
+  "samurai_warrior"
+ ],
+ "data": [
+  "asm/samurai_warrior_hooks.asm",
+  "docs/profiles/samurai_warrior.json",
+  "docs/sites/samurai_warrior.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "samurai_warrior.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 30,
+  "note": "auto: every picture, colour step and wipe of the recording: registers with R, all memory, the time and the beam's place; the build's window (scenery and sprites) against the original's, every pixel; random scenes, pictures made by the hook, every colour step at four clocks as unit cases; 13 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "samurai_warrior.nex",
+   "md5": "4fe823e55b0f9b2ebea661ef91d43dd7"
+  },
+  "sprites": {
+   "file": "samurai_warrior_sprites.nex",
+   "md5": "720f62aafa05ab6a7de3c11277913ee5"
+  },
+  "nooutline": {
+   "file": "samurai_warrior_nooutline.nex",
+   "md5": "d97e832c6ca36c5dab11b61add139075"
+  },
+  "yellow": {
+   "file": "samurai_warrior_yellow.nex",
+   "md5": "4aff9c718baf0734faf5c41279947fe8"
+  },
+  "cyan": {
+   "file": "samurai_warrior_cyan.nex",
+   "md5": "0bc7e6b3692cf33bd65ea5a6f259f72d"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Samurai Warrior: The Battles of Usagi Yojimbo (48K)",
+  "engine_col": "samurai_warrior (samurai_warrior.md)",
+  "build": "samurai_warrior_sprites.nex (the rabbit and everybody he meets as sprites, a colour each, over the game's own scenery)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round; the rabbit's colour to be chosen."
+ },
+ "checks": [
+  "asm2profile:samurai_warrior"
+ ],
+ "techniques": [
+  {
+   "application": "samurai_warrior.redirect",
+   "id": "patch.scratch-redirect",
+   "revision": 2,
+   "target": "the figure plotter writes back what it read, so the back buffer holds the scenery alone until the copy",
+   "phases": []
+  },
+  {
+   "application": "samurai_warrior.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "scenery and sprites change together below the window; patterns go to the half that is not on show",
+   "phases": []
+  },
+  {
+   "application": "samurai_warrior.pace",
+   "id": "patch.pace-limiter",
+   "revision": 4,
+   "target": "the wait before the copy and the copy take the original's time",
+   "phases": []
+  },
+  {
+   "application": "samurai_warrior.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook gives R back as the original's instructions would leave it",
+   "phases": []
+  },
+  {
+   "application": "samurai_warrior.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail's bytes are put back before the game starts",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/samurai_warrior.md"
+   ],
+   "coverage": "12660 pictures of the recording",
+   "result": "a picture is 5 or 6 frames; the hooks fit the 395 lines the original waits and copies"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/samurai_warrior.md"
+   ],
+   "coverage": "the whole recording twice, once with the plotter silent",
+   "result": "no game logic reads figure pixels; one stray byte past the buffer, repeated"
+  },
+  "decision": "sprites from the game's records at the copy, scenery on the ULA",
+  "next_experiment": "hardware: walk, fight, a new scene; no cut picture"
+ },
+ "built_from": {
+  "sources": "7ab13be13654bbe5",
+  "outputs": {
+   "sprites": "720f62aafa05ab6a7de3c11277913ee5",
+   "nooutline": "d97e832c6ca36c5dab11b61add139075",
+   "yellow": "4aff9c718baf0734faf5c41279947fe8",
+   "cyan": "0bc7e6b3692cf33bd65ea5a6f259f72d"
+  }
+ },
+ "results": [
+  {
+   "application": "samurai_warrior.commit",
+   "check": "the build's window, scenery and sprites, against the original's, every pixel of every picture",
+   "scope": "the recording",
+   "evidence": "games/samurai_warrior.md#results",
+   "status": "pass",
+   "build": "720f62aa"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "720f62aafa05ab6a7de3c11277913ee5",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 787, (171, 75): look there)",
+    "sprite-colours-fixed": "look item f: the notes say the game sets the colours of rabbit, mole, rhino, spotted_fighter, other_rabbit, peasant, innkeeper, panda, puff, coin, icicle: 2 figure(s) change colour (one figure in two colours as it moves: #0000B6 at frame 233 (9, 65), #B60000 at frame 238 (9, 65))",
+    "player-colour": "5 of 5 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (5 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 787, (171, 75): look there)",
+    "f": "the notes say the game sets the colours of rabbit, mole, rhino, spotted_fighter, other_rabbit, peasant, innkeeper, panda, puff, coin, icicle: 2 figure(s) change",
+    "h": "no figure of the original could be told from its scenery at any moment (5 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "720f62aafa05ab6a7de3c11277913ee5",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "d97e832c6ca36c5dab11b61add139075",
+     "yellow": "4aff9c718baf0734faf5c41279947fe8",
+     "cyan": "0bc7e6b3692cf33bd65ea5a6f259f72d"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}

@@ -8,6 +8,11 @@
    "text": "176 ABI cases (all six hooks, four incoming clocks, IFF on and off): 2,114 injected IRQs, 27 of them NMOS LD A,I/R PV-clearing cases; hlib_iff's HLIB_IFF_FIXED_R makes both IFF read paths six M1s.",
    "shown_on": "simulator",
    "quote": "176 ABI cases: all six hooks, four incoming clocks, IFF on and off. 2,114 injected IRQs, 27 of them NMOS LD A,I/R"
+  },
+  {
+   "game": "games/navy_moves.md",
+   "text": "The same trap in a twin machine: one unit case in 70 came back with interrupts off, only for some wait times, and looked like a fault of the hook. SkoolKit's own config int_active 0 on the test machine ends it.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
