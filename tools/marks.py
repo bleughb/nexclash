@@ -14,6 +14,8 @@
     python tools/marks.py stamp GAME --rules ID,ID | --run FOLDER [--date D]   the rules the current build was shown to meet
     python tools/marks.py board GAME --board NAME --result pass|fail [--output ROLE | --build MD5] [--date D --who W --note TEXT]
     python tools/marks.py flags [GAME ...] [--behind] [--rule ID] [--slow] [--board] [--limit N] [--json]   one line per game
+    python tools/marks.py speed [GAME ...] [--all]            the speed tags, slowest first (a tag, never a gate)
+    python tools/marks.py speed GAME --reason TEXT | speed --seed    why a game is slower; first tags from the stamped B2 paces
     python tools/marks.py --selfcheck                         synthetic records only, no game data
 
 The marks, highest first:
@@ -71,6 +73,7 @@ MARKS = ('beta', 'bronze', 'silver', 'gold')                       # lowest firs
 HUMAN = ('bronze', 'gold')                      # a person's play: never demoted, its faults are listed
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
+from nexclash import speedtag  # noqa: E402
 from nexclash.boardmark import board_latest, board_say, outputs_of  # noqa: E402
 
 BY = ('derive', 'set', 'stage B2', 'stage B3', 'demote')
@@ -78,6 +81,7 @@ LABEL = 'mark: %s'
 LABEL_COLOURS = {'beta': 'c5def5', 'bronze': 'cd7f32', 'silver': 'c0c0c0', 'gold': 'ffd700'}
 LABEL_TEXT = {'beta': 'Check mark: passed up to B2, not B3', 'bronze': 'Check mark: a brief test by a person',
               'silver': 'Check mark: a whole-recording replay passed', 'gold': 'Check mark: a person played it 100%'}
+SPEED_LABEL_TEXT = 'Works, but its default build runs slower than the original'
 NO_FINISH_PROOF = 'no finish proof'
 
 WHOLE = re.compile(r'whole(?: [\w-]+){0,2} (?:recordings?|playthrough|RZX)|whole-recording|whole RZX|full RZX|'
@@ -107,8 +111,8 @@ def load(name, root=ROOT):
 
 
 def save(rec, root=ROOT):
-    """Write rec. Where only its mark changed, the file's other bytes stay as they are (its line endings and escapes:
-    a record need not be in nexclash.records.save's form) and the mark goes last; else as records.save does."""
+    """Write rec. Where only its speed tag or mark changed, the file's other bytes stay as they are (its line endings and
+    escapes: a record need not be in nexclash.records.save's form) and those two go last; else as records.save does."""
     p = rec_path(rec['name'], root)
     raw = open(p, 'rb').read().decode('utf-8') if os.path.exists(p) else None
     out = None
@@ -116,20 +120,24 @@ def save(rec, root=ROOT):
         eol = '\r\n' if '\r\n' in raw else '\n'
         old = json.loads(raw)
         body = raw.rstrip()
-        cut = body.rfind(eol + ' "mark": ')
-        head = body[:cut].rstrip().rstrip(',') if 'mark' in old and cut > 0 else body[:-1].rstrip()
-        rest = lambda d: {k: v for k, v in d.items() if k != 'mark'}
+        cut = min((c for c in (body.rfind(eol + ' "%s": ' % k) for k in TAIL if k in old) if c > 0), default=0)
+        head = body[:cut].rstrip().rstrip(',') if cut else body[:-1].rstrip()
+        rest = lambda d: {k: v for k, v in d.items() if k not in TAIL}
+        tail = [k for k in TAIL if k in rec]
         try:
             same = rest(json.loads(head + eol + '}')) == rest(rec) == rest(old)
         except ValueError:
             same = False
-        if same and list(rec)[-1] == 'mark':
-            m = json.dumps(rec['mark'], indent=1, ensure_ascii=False).replace('\n', eol + ' ')
-            out = head + ',' + eol + ' "mark": ' + m + eol + '}' + eol
+        if same and list(rec)[-len(tail):] == tail:
+            js = lambda v: json.dumps(v, indent=1, ensure_ascii=False).replace('\n', eol + ' ')
+            out = head + ''.join(',' + eol + ' "%s": ' % k + js(rec[k]) for k in tail) + eol + '}' + eol
     if out is None:
         out = json.dumps(rec, indent=1, ensure_ascii=False) + '\n'
     with open(p, 'w', encoding='utf-8', newline='') as f:
         f.write(out)
+
+
+TAIL = (speedtag.FIELD, 'mark')                 # the last two fields of a record, in this order
 
 
 def all_records(root=ROOT):
@@ -440,6 +448,7 @@ def stage_passed(root, slug, stage, when=None, reg=None, facts=None):
     if stage == 'B2':
         earn(m, ver, 'beta', {'reason': 'B2 passed; B3 (the optional upgrade to silver) not run'}, 'stage B2', when, build=build, builds=builds)
         m['rules'] = dict(judge_rules(facts, build, when, reg), b2=when)
+        speed_of_run(rec, facts, build, when)
     else:
         earn(m, ver, 'silver', silver_evidence(rec), 'stage B3', when, None if rec.get('finish_proof') else NO_FINISH_PROOF, build,
              builds=builds)
@@ -587,8 +596,21 @@ def judge_rules(facts, build, when, reg=None):
         st['look_open'] = look_open(look)
     look = _paced(facts or {}, build)
     if look.get('md5') == build and look.get('pace') is not None:
-        st['pace'] = round(look['pace'], 4)
+        st['pace'] = speedtag.cut(look['pace'])
     return {k: v for k, v in st.items() if v or k not in WHY_KEYS}
+
+
+STAGE_HOW = 'the pace step of its B2 check'
+
+
+def speed_of_run(rec, facts, build, when):
+    """The speed tag from a B2 run's own pace, where that run measured this build; a tag that tools/speedtest.py measured on the
+    same build stays (it is the longer run, on the emulator)."""
+    f = _paced(facts or {}, build)
+    was = speedtag.of(rec)
+    if build and f.get('pace') and not (was and not was['how'].startswith(STAGE_HOW)):
+        src = f.get('pace_source')
+        speedtag.put(rec, f['pace'], STAGE_HOW + (' (%s)' % src if src else ''), when, reason=(was or {}).get('reason'))
 
 
 def look_open(look):
@@ -757,6 +779,7 @@ def stamp(rec, ids=None, when=None, reg=None, root=ROOT, write=True, run=None):
                          json.load(open(state, encoding='utf-8')) if os.path.isfile(state) else None, root, rec.get('engine'))
         m = json.loads(json.dumps(rec.get('mark') or {})) or derive(rec, when)[0]
         m['rules'] = judge_rules(facts, build_of(rec.get('outputs')), when, reg)
+        speed_of_run(rec, facts, build_of(rec.get('outputs')), when)
         passed = run_passed_b2(run, build_of(rec.get('outputs')))[0]
         if passed:
             m['rules']['b2'] = passed
@@ -1014,7 +1037,8 @@ def game_prs(recs, prs):
 
 
 def label_plan(recs, prs):
-    """[(PR number, record, label to add or None (a board fail), labels to take off)] for the PRs whose mark label is missing or wrong."""
+    """[(PR number, record, label to add or None (a board fail), labels to take off, add the speed label?)] for the PRs whose mark
+    or speed label is missing or wrong."""
     found, unclear = game_prs(recs, prs)
     by = {r['name']: r for r in recs}
     plan = []
@@ -1024,9 +1048,10 @@ def label_plan(recs, prs):
         m = public(by[n])                       # None: a board fail, no label (an old one comes off)
         lab = LABEL % m if m else None
         have = [x['name'] for x in p.get('labels', [])]
-        off = [x for x in have if x.startswith('mark: ') and x != lab]
-        if (lab and lab not in have) or off:
-            plan.append((p['number'], n, lab, off))
+        slow = speedtag.below(by[n])
+        off = [x for x in have if x.startswith('mark: ') and x != lab or x == speedtag.LABEL and not slow]
+        if (lab and lab not in have) or off or slow and speedtag.LABEL not in have:
+            plan.append((p['number'], n, lab, off, slow and speedtag.LABEL not in have))
     return plan, unclear
 
 
@@ -1039,15 +1064,70 @@ def cmd_labels(a):
             if LABEL % m not in names:
                 gh(['label', 'create', LABEL % m, '-R', repo, '--color', LABEL_COLOURS[m], '--description', LABEL_TEXT[m]])
                 print('created label %r on %s' % (LABEL % m, repo))
+        if speedtag.LABEL not in names:
+            gh(['label', 'create', speedtag.LABEL, '-R', repo, '--color', 'fbca04', '--description', SPEED_LABEL_TEXT])
+            print('created label %r on %s' % (speedtag.LABEL, repo))
     prs = json.loads(gh(['pr', 'list', '-R', repo, '--state', 'merged', '--limit', '2000',
                          '--json', 'number,headRefName,title,labels']))
     plan, unclear = label_plan(all_records(), prs)
-    for num, n, lab, off in plan:
-        print('%s #%d %s: %s%s' % ('APPLY' if a.apply else 'would label', num, n, lab or 'no mark label (BOARD FAIL)', ' (off: %s)' % ', '.join(off) if off else ''))
+    for num, n, lab, off, slow in plan:
+        print('%s #%d %s: %s%s%s' % ('APPLY' if a.apply else 'would label', num, n, lab or 'no mark label (BOARD FAIL)',
+                                     ', ' + speedtag.LABEL if slow else '', ' (off: %s)' % ', '.join(off) if off else ''))
         if a.apply:
-            gh(['pr', 'edit', str(num), '-R', repo] + (['--add-label', lab] if lab else []) + sum((['--remove-label', x] for x in off), []))
+            gh(['pr', 'edit', str(num), '-R', repo] + (['--add-label', lab] if lab else []) + (['--add-label', speedtag.LABEL] if slow else [])
+               + sum((['--remove-label', x] for x in off), []))
     print('labels: %d PR(s) %s; %d branch(es) not matched to one game: %s' % (
         len(plan), 'labelled' if a.apply else 'to label (dry run: --apply)', len(unclear), ', '.join(unclear[:20]) or '-'))
+    return 0
+
+
+# ------------------------------------------------------------------------------------------- speed tag
+
+def seed_speed(rec):
+    """The first speed tag of a record without one, from its B2 stamp (mark.rules: a pace, the build's MD5, the date) -> did it?
+    A stamp of another build, or without a pace, gives none: no figure is read out of prose."""
+    st = (rec.get('mark') or {}).get('rules') or {}
+    if speedtag.of(rec) or st.get('pace') is None or st.get('build') != build_of(rec.get('outputs')) or not st.get('build'):
+        return False
+    speedtag.put(rec, st['pace'], STAGE_HOW, st['date'], build=st['build'])
+    return True
+
+
+def cmd_speed(a, recs=None, out=print, root=ROOT):
+    """The list, slowest first: what to make faster next. It fails nothing."""
+    recs = all_records(root) if recs is None else recs
+    unknown = sorted(set(a.games) - {r['name'] for r in recs})
+    if unknown or a.reason and len(a.games) != 1:
+        out('speed: %s' % ('no docs/records/%s.json' % unknown[0] if unknown else '--reason needs one GAME'))
+        return 1
+    recs = [r for r in recs if not a.games or r['name'] in a.games]
+    if a.seed:
+        done = [r for r in recs if seed_speed(r)]
+        for r in done:
+            save(r, root)
+        out('speed: %d record(s) tagged from their B2 stamp; then python -m nexclash.records views' % len(done))
+        return 0
+    if a.reason:
+        r = recs[0]
+        if not speedtag.of(r):
+            out('speed: %s: %s, so there is nothing to give a reason for' % (r['name'], speedtag.NONE))
+            return 1
+        r[speedtag.FIELD]['reason'] = ' '.join(a.reason.split())
+        save(r, root)
+    import bulkmode
+    got = sorted((r for r in recs if speedtag.of(r)), key=lambda r: (speedtag.of(r)['pace'], r['name']))
+    for r in got:
+        s = speedtag.of(r)
+        if s['pace'] < 1 or a.all or a.games:
+            out('%-40s %-44s %s%s%s' % (r['name'], speedtag.text(r) + (' (worst third %s)' % s['worst'] if s.get('worst') else ''), '%s, %s' % (
+                s['how'], s['date']), '; below %.2f: first to be made faster' % bulkmode.PACE_MIN if s['pace'] < bulkmode.PACE_MIN else '',
+                '; reason: ' + s['reason'] if s.get('reason') else ''))
+    none = [r['name'] for r in recs if not speedtag.of(r)]
+    if a.all or a.games:
+        for n in none:
+            out('%-40s %s' % (n, speedtag.NONE))
+    slow = sum(1 for r in got if speedtag.below(r))
+    out('speed: %d game(s): %d below the original, %d at full speed, %d not measured' % (len(recs), slow, len(got) - slow, len(none)))
     return 0
 
 
@@ -1149,6 +1229,8 @@ def cmd_release(a, root=ROOT, views=_views):
         print('  NOTHING WRITTEN (no --apply). With it: docs/records/%s.json %s, the record views%s' % (
             a.game, 'stays as it is' if same else 'gets this mark', ', the label %s on #%d' % (LABEL % m, a.pr) if a.pr and m else ''))
     print('  B2 stage close in games/%s: %s' % (rec.get('doc'), 'found' if closed else 'NOT FOUND'))
+    print('  speed: %s%s' % (speedtag.text(rec), ': say it in the PR and the release text; label `%s`' % speedtag.LABEL if speedtag.below(rec) else
+                             ': say it in the PR (python tools/speedtest.py %s measures it)' % a.game if not speedtag.of(rec) else ''))
     f = flags(rec)
     print('  hardware: %s%s%s' % (f['hw'], ' [%s]' % f['why'] if f['why'] else '',
                                   ': say BOARD FAIL in the PR and the release text; no mark label' if f['hw'] == 'BOARD FAIL' else ''))
@@ -1167,6 +1249,9 @@ def cmd_release(a, root=ROOT, views=_views):
     if a.pr and a.apply and m:
         gh(['pr', 'edit', str(a.pr), '-R', a.repo, '--add-label', LABEL % m])
         print('  labelled #%d %s' % (a.pr, LABEL % m))
+        if speedtag.below(rec):
+            gh(['pr', 'edit', str(a.pr), '-R', a.repo, '--add-label', speedtag.LABEL])
+            print('  labelled #%d %s' % (a.pr, speedtag.LABEL))
     return 0 if closed else 1
 
 
@@ -1288,7 +1373,7 @@ def selfcheck():
            {'number': 3, 'headRefName': 'fix-cobra', 'labels': []}, {'number': 6, 'headRefName': 'add-cobra-jet-set-willy', 'labels': []},
            {'number': 4, 'headRefName': 'add-someone-else', 'labels': []}]
     plan, unclear = label_plan(recs, prs)
-    want([(p[0], p[2], p[3]) for p in plan] == [(7, 'mark: beta', ['mark: silver']), (9, 'mark: silver', [])],
+    want([p[0:1] + p[2:4] for p in plan] == [(7, 'mark: beta', ['mark: silver']), (9, 'mark: silver', [])],
          'label plan: %s' % plan)
     want(unclear == ['#6 add-cobra-jet-set-willy', '#4 add-someone-else'], 'unmatched branches listed: %s' % unclear)
     # A189 / A190: release finds stage_close's own B2 line and regenerates the record views
@@ -1365,7 +1450,7 @@ def selfcheck():
             want(bool(b2_proof(r)[0]) == ok and (what != 'its look' or r['mark']['rules']['look_open'] == {'h': 'x'}), 'stamp --run, %s: %s' % (what, b2_proof(r)))
     want(not B2_CLOSED.search('- 2026-12-21 stage B3 (x).') and B2_CLOSED.search('- 2026-12-01 stage 2 (old).'),
          'B2 close pattern: B3 taken, or the old form missed')
-    bad += build_selfcheck() + stamp_selfcheck() + rules_selfcheck()
+    bad += build_selfcheck() + stamp_selfcheck() + rules_selfcheck() + speedtag.selfcheck() + speed_selfcheck()
     return bad
 
 
@@ -1415,7 +1500,7 @@ def build_selfcheck():
                  inputs={'snapshot': {'md5': 's'}, 'recordings': []})
         pr = [{'number': 1, 'headRefName': 'add-g', 'labels': [{'name': 'mark: beta'}]}]
         cols = records.view_status([r]).split('\n')[3].split(' | ')
-        return cols[1], cols[5], cols[6], records.view_verified([r])['snapshots']['s'].get('mark'), label_plan([r], pr)[0][0][2:], shown(r)
+        return cols[1], cols[6], cols[7], records.view_verified([r])['snapshots']['s'].get('mark'), label_plan([r], pr)[0][0][2:4], shown(r)
     on = lambda r, name, res, day, **k: board(json.loads(json.dumps(r)), name, res, '2026-12-%d' % day, write=False, **k)
     a, b = on(b2(rec()), 'KS3', 'pass', 22), 'BOARD FAIL KS3 2026-12-23'
     want(row(a) == ('bronze (earned on v1.0)', 'board pass: KS3 2026-12-22', '- |', 'bronze', ('mark: bronze', ['mark: beta']),
@@ -1711,6 +1796,73 @@ def rules_selfcheck():
 
 # ------------------------------------------------------------------------------------------- commands
 
+def speed_selfcheck():
+    """Made-up records: the seed is bound to the stamped build, the list runs slowest first, the label and STATUS follow the present
+    build, a B2 run's pace becomes the tag and does not displace a longer measurement, nothing fails a slow game."""
+    import copy
+    import tempfile
+    import types
+    bad = []
+
+    def want(ok, what):
+        if not ok:
+            bad.append('speed: ' + what)
+    A, B = 'a' * 32, 'b' * 32
+
+    def rec(name, pace=None, built=A, **k):
+        r = {'name': name, 'doc': name + '.md', 'outputs': {'sprites': {'file': 'g.nex', 'md5': A}}, 'mark': {'mark': 'beta', 'version': '1.0'}}
+        if pace is not None:
+            r['mark']['rules'] = {'ids': [], 'build': built, 'date': '2026-12-22', 'pace': pace}
+        return dict(r, **k)
+    slow, full, other, none = rec('slow', 0.9333), rec('full', 1.0), rec('other', 0.9, built=B), rec('none')
+    want([seed_speed(r) for r in (slow, full, other, none)] == [True, True, False, False] and not seed_speed(slow), 'the seed took a stamp of another build')
+    lines = []
+    ask = types.SimpleNamespace(games=[], all=True, reason=None, seed=False)
+    want(cmd_speed(ask, [full, none, other, rec('mid', 0.97), slow], lines.append) == 0, 'a slow game failed the list')
+    mid = rec('mid', 0.97)
+    seed_speed(mid)
+    lines = []
+    cmd_speed(ask, [full, none, other, mid, slow], lines.append)
+    want([x.split()[0] for x in lines] == ['slow', 'mid', 'full', 'none', 'other', 'speed:'] and 'below 0.96: first to be made faster' in lines[0]
+         and 'runs at 0.97 of the original\'s speed' in lines[1] and lines[-1].endswith('2 below the original, 1 at full speed, 2 not measured'), 'the list: %s' % lines)
+    pr = lambda *lab: [{'number': 1, 'headRefName': 'add-slow', 'labels': [{'name': x} for x in ('mark: beta',) + lab]}]
+    rebuilt = dict(copy.deepcopy(slow), outputs={'sprites': {'file': 'g.nex', 'md5': B}})
+    want([label_plan([r], p)[0] for r, p in ((slow, pr()), (slow, pr(speedtag.LABEL)), (rebuilt, pr(speedtag.LABEL)))] == [
+        [(1, 'slow', 'mark: beta', [], True)], [], [(1, 'slow', 'mark: beta', [speedtag.LABEL], False)]], 'the PR label')
+    from nexclash import records
+    full_ = lambda r: dict(r, game='G', engine='g', status={}, rebuild={}, inputs={'snapshot': {'md5': 's'}, 'recordings': []})
+    shown_ = lambda r: (records.view_status([full_(r)]).split('\n')[3].split(' | ')[2], records.view_verified([full_(r)])['snapshots']['s']['speed'])
+    want(shown_(slow) == ('runs at 0.9333 of the original\'s speed', {'text': 'runs at 0.9333 of the original\'s speed', 'pace': 0.9333, 'date': '2026-12-22'})
+         and shown_(rebuilt) == (speedtag.NONE, {'text': speedtag.NONE}), 'as shown: %s %s' % (shown_(slow), shown_(rebuilt)))
+    from nexclash import userflow
+    said = [userflow.speed_line({'speed': speedtag.view(r)}) for r in (slow, full, rebuilt)] + [userflow.speed_line({})]
+    want(said == ['Speed: runs at 0.9333 of the original\'s speed.', 'Speed: full speed.'] + ['Speed not measured.'] * 2, 'after patch: %s' % said)
+    run = lambda p, md5=A: {'look': {'md5': md5, 'pace': p, 'pace_source': 'emulator'}}
+    r = rec('run')
+    speed_of_run(r, run(0.97, B), A, '2026-12-24')
+    want('speed' not in r, 'a B2 pace of another build became the tag')
+    speed_of_run(r, run(0.97), A, '2026-12-24')
+    speed_of_run(r, run(0.98), A, '2026-12-25')
+    want(speedtag.of(r)['pace'] == 0.98 and speedtag.of(r)['how'] == STAGE_HOW + ' (emulator)', 'the pace of a B2 run: %s' % r.get('speed'))
+    speedtag.put(r, 0.95, 'emulator, start + speed test', '2026-12-25')
+    speed_of_run(r, run(1.0), A, '2026-12-26')
+    want(speedtag.of(r)['pace'] == 0.95, 'a B2 pace displaced the longer measurement')
+    with tempfile.TemporaryDirectory() as t:
+        os.makedirs(os.path.join(t, 'docs', 'records'))
+        raw = ('{\r\n "name": "slow",\r\n "x": "\\u00e9",\r\n "mark": %s\r\n}\r\n' % json.dumps(slow['mark'])).encode()
+        open(rec_path('slow', t), 'wb').write(raw)
+        for pace in (0.95, 0.96):                        # written, then written over: the other bytes stay
+            r = load('slow', t)
+            r.pop('speed', None)
+            m = r.pop('mark')
+            r.update(speed={'pace': pace}, mark=m)
+            save(r, t)
+            got = open(rec_path('slow', t), 'rb').read()
+            want(got.startswith(raw[:raw.index(b' "mark"')]) and got.count(b'"speed"') == 1 and got.count(b'"mark"') == raw.count(b'"mark"')
+                 and load('slow', t)['speed'] == {'pace': pace}, 'the record\'s other bytes changed: %r' % got[:120])
+    return bad
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='marks.py', description=__doc__.split('\n')[0])
     ap.add_argument('--selfcheck', action='store_true')
@@ -1765,6 +1917,11 @@ def main(argv=None):
     p.add_argument('--build', help='the tested .nex MD5 (default: the current default build)')
     p.add_argument('--output', help='the tested output of the current build, e.g. enhanced')
     p.add_argument('--note')
+    p = sub.add_parser('speed')
+    p.add_argument('games', nargs='*')
+    p.add_argument('--all', action='store_true', help='also the games at full speed and those not measured')
+    p.add_argument('--reason', help='why this one game is slower (hook cost, the original\'s own waits, ...)')
+    p.add_argument('--seed', action='store_true', help='tag records without a figure from their B2 stamp')
     p = sub.add_parser('flags')
     p.add_argument('games', nargs='*')
     p.add_argument('--behind', action='store_true', help='only games with rules behind')
@@ -1787,7 +1944,7 @@ def main(argv=None):
         else:
             for r in recs:
                 print('%-45s %s' % (r['name'], cell(r)))
-        bad = [b for r in recs for b in problems(r)]
+        bad = [b for r in recs for b in problems(r) + speedtag.problems(r)]
         for b in bad:
             print('PROBLEM ' + b)
         return 1 if bad else 0
@@ -1823,6 +1980,8 @@ def main(argv=None):
         return 0
     if a.cmd == 'flags':
         return cmd_flags(a)
+    if a.cmd == 'speed':
+        return cmd_speed(a)
     if a.cmd in ('set', 'demote', 'version', 'history', 'stamp', 'board'):
         r = load(a.game)
         if r is None:

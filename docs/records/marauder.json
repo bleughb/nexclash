@@ -124,55 +124,6 @@
    "build": "500db8c7"
   }
  ],
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-23",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "sprite-colours-fixed",
-    "outline-1px-4way",
-    "pace-min-096",
-    "paint-required",
-    "outline-default-on",
-    "taste-calls-as-options"
-   ],
-   "build": "500db8c7461a33aeafa184af0cf7e686",
-   "date": "2026-12-23",
-   "not_met": {
-    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
-   },
-   "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 407, (140, 68): look there)",
-    "player-colour": "2 of 6 figures shown have it (dark white, the default), not confirmed as the player: look",
-    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
-   },
-   "look_open": {
-    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 407, (140, 68): look there)",
-    "h": "no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
-   },
-   "pace": 1.0,
-   "b2": "2026-12-23"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "500db8c7461a33aeafa184af0cf7e686",
-    "note": "not recorded",
-    "mark": "beta",
-    "earned": "2026-12-23",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
- },
  "checked": {
   "deps": {
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
@@ -230,5 +181,60 @@
   "date": "2026-12-23",
   "accepted": "marauder",
   "via": "registered"
+ },
+ "speed": {
+  "build": "500db8c7461a33aeafa184af0cf7e686",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-23"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "500db8c7461a33aeafa184af0cf7e686",
+   "date": "2026-12-23",
+   "not_met": {
+    "items-no-attr-squares": "declared: `- Attribute squares: kept`"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 407, (140, 68): look there)",
+    "player-colour": "2 of 6 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step): look for filled gaps in the pictures"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 407, (140, 68): look there)",
+    "h": "no figure of the original could be told from its scenery at any moment (4 figure(s), the build keeps them on its own screen too, or the moments are out of step)"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "500db8c7461a33aeafa184af0cf7e686",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

@@ -195,6 +195,15 @@
   "via": "row"
  },
  "canary": 1,
+ "speed": {
+  "build": "dcd7f744a73eb59e7ce3236b57c8cef9",
+  "pace": 0.9842,
+  "worst": 0.971,
+  "how": "emulator (JNext), start + speed test against chuckie_egg.nex",
+  "frames": 1391,
+  "updates": 486,
+  "date": "2026-12-24"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

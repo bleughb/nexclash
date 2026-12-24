@@ -125,6 +125,12 @@
    "build": "ee4106a7"
   }
  ],
+ "speed": {
+  "build": "ee4106a7bb194d9372526f2ee1a9cd2b",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-23"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.1",

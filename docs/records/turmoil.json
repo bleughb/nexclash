@@ -129,57 +129,6 @@
    "build": "efc2acfb"
   }
  ],
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-23",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "sprite-colours-fixed",
-    "outline-1px-4way",
-    "pace-min-096",
-    "paint-required",
-    "outline-default-on"
-   ],
-   "build": "efc2acfbd43ae886abf4101ae2cf194c",
-   "date": "2026-12-23",
-   "na": {
-    "taste-calls-as-options": "the original has no see-through effect (notes)"
-   },
-   "not_judged": {
-    "sprites-solid-depth": "look item c: holes in 2 figure(s) the original never shows in the same place and pose (frame 313 (build frame 312): 1 open pixel(s) at (201, 135))",
-    "player-colour": "4 of 16 figures shown have it (dark white, the default), not confirmed as the player: look",
-    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"platforms, ladders, rope, car, cans on the floor, HUD and text stay on the ULA\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`",
-    "figure-holes-see-through": "look item h: the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 313 (build frame 312) at (49, 135))"
-   },
-   "look_open": {
-    "c": "holes in 2 figure(s) the original never shows in the same place and pose (frame 313 (build frame 312): 1 open pixel(s) at (201, 135))",
-    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 134, (132, 121): look there)",
-    "g": "items the notes keep on the ULA (\"platforms, ladders, rope, car, cans on the floor, HUD and text stay on the ULA\"), where they have the game's attribute squares",
-    "h": "the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 313 (build frame 312) at (49, 135))"
-   },
-   "pace": 1.0007,
-   "b2": "2026-12-23"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "efc2acfbd43ae886abf4101ae2cf194c",
-    "note": "not recorded",
-    "mark": "beta",
-    "earned": "2026-12-23",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
- },
  "checked": {
   "deps": {
    "asm/turmoil_hooks.asm": "c09bba5177a10c1a",
@@ -236,5 +185,62 @@
   "date": "2026-12-23",
   "accepted": "turmoil",
   "via": "registered"
+ },
+ "speed": {
+  "build": "efc2acfbd43ae886abf4101ae2cf194c",
+  "pace": 1.0007,
+  "how": "the pace step of its B2 check",
+  "date": "2026-12-23"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "efc2acfbd43ae886abf4101ae2cf194c",
+   "date": "2026-12-23",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 2 figure(s) the original never shows in the same place and pose (frame 313 (build frame 312): 1 open pixel(s) at (201, 135))",
+    "player-colour": "4 of 16 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"platforms, ladders, rope, car, cans on the floor, HUD and text stay on the ULA\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`",
+    "figure-holes-see-through": "look item h: the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 313 (build frame 312) at (49, 135))"
+   },
+   "look_open": {
+    "c": "holes in 2 figure(s) the original never shows in the same place and pose (frame 313 (build frame 312): 1 open pixel(s) at (201, 135))",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 134, (132, 121): look there)",
+    "g": "items the notes keep on the ULA (\"platforms, ladders, rope, car, cans on the floor, HUD and text stay on the ULA\"), where they have the game's attribute squares",
+    "h": "the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 313 (build frame 312) at (49, 135))"
+   },
+   "pace": 1.0007,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "efc2acfbd43ae886abf4101ae2cf194c",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

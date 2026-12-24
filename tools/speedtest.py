@@ -1,0 +1,565 @@
+#!/usr/bin/env python3
+"""Start + speed test: does a released build start, reach play and show its figures, and how fast does it run against the plain
+conversion of the same snapshot? Run before every release (docs/BULK.md "Start + speed test"); needs the emulator (docs/CHECKS.md).
+
+    python tools/speedtest.py GAME [GAME ...] | --all [--reference DIR] [--builds DIR] [--out DIR] [-j N] [--frames 1000] [--write]
+    python tools/speedtest.py --report [--out DIR]    the results so far, slowest first, then what was not reached
+    python tools/speedtest.py --selfcheck             made-up runs, no emulator and no game data
+
+For each game (docs/records): the plain and the default build, taken from --builds by their MD5 or rebuilt from the reference
+files by selftest.py. Both start in headless JNext (contended memory) and get the same keys: start keys by frame, then play keys
+at the same game update (nexclash/pace.py). Inputs, the first that reaches play: the notes' `Pace start` / `Pace keys` / `Pace
+pass`, a play profile in docs/profiles, the record's recording, generic keys. A run counts only when
+  - both builds start and go on running the game's update (the pass address, found by itself where the notes name none),
+  - the keys change the picture (against a run without them) and the build shows its figures (sprites, Layer 2, or the very
+    picture of the plain build),
+  - it is the same play: only the updates count up to where a figure stands elsewhere in the two pictures of one update (a game with
+    a clock-driven random number drifts apart); up to 4 runs with other keys are added until --frames frames are together. A
+    game whose every update takes the same number of frames in both runs is counted whole: its pace hangs on no figure.
+Else the result is `not reached` or `not measured`, with the reason: no figure is guessed. A build that does not start is a
+`fault`. Results go to OUT/results.jsonl by the build's MD5: a stopped run goes on where it was (--again measures anew).
+--write puts the figure into the record field `speed` (nexclash/speedtag.py); then `python -m nexclash.records views`.
+Exit 0: every game measured; 1: a fault; 2: something not reached or not measured. A slow game is no failure.
+-j N runs N games at once, each with its own emulator; --lock FILE (once per worker) keeps the emulator lock of other work.
+"""
+import argparse
+import glob
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [p for p in (ROOT, os.path.join(ROOT, 'tools')) if p not in sys.path]
+from nexclash import boardmark, common, jnext as J, pace as P, speedtag  # noqa: E402
+
+VERSION = 2                 # raise it when a figure's meaning changes: older results are measured again
+FRAMES = 1000
+SHOTS = 24                  # pictures of each run, spread over the updates
+SEEDS = 4                   # runs with other play keys, while the frames do not suffice
+SAME = 0.5                  # share of the scene's cells that agree while two runs are in the same place
+NEAR = 0.7                  # share of the moving cells of each picture that have one of the other within a cell: the same moment of play
+START_FRAMES = 1500         # a recording's keys up to here can still be a menu's
+QUIET, GAP, HOLD = 300, 10, 8   # frames: profiles_of_recording()
+OK, NOT_REACHED, NOT_MEASURED, FAULT = 'ok', 'not reached', 'not measured', 'fault'
+
+
+def md5(path):
+    return hashlib.md5(open(path, 'rb').read()).hexdigest()
+
+
+# --- inputs ----------------------------------------------------------------------------------------------------------
+def profiles_of_recording(text, length):
+    """Play profiles from a recording's keys (nexclash.rzx.start_keys text over `length` frames), the shortest start first. What it
+    pressed again and again late on is play; a start ends at another key (a menu's) that none follows for QUIET frames. A game reads its
+    keys once an update: readings a few frames apart are one press, and a press is held at least HOLD frames."""
+    from nexclash.simrun import parse_keys
+    rows = []
+    for a, b, ks in parse_keys(text):
+        b, ks = b if b is not None else a, sorted(ks)
+        if rows and rows[-1][2] == ks and a - rows[-1][1] <= GAP:
+            rows[-1][1] = b
+        else:
+            rows.append([a, b, ks])
+    late = {}
+    for a, _, ks in rows:
+        if a >= min(START_FRAMES, length // 2):
+            for k in ks:
+                late[k] = late.get(k, 0) + 1
+    play = [k for k, n in sorted(late.items(), key=lambda kv: -kv[1]) if n >= 3][:6] or sorted({k for _, _, ks in rows for k in ks})[:6]
+    menu = [(a, b) for a, b, ks in rows if a < START_FRAMES and not set(ks) <= set(play)]
+    ends = [b for (a, b), after in zip(menu, menu[1:] + [(length + QUIET, 0)]) if after[0] - b >= QUIET] or [0]
+    out = []
+    for last in dict.fromkeys((ends[0], ends[-1])):
+        start = [[max(0, a - 1), J.jnext_key(k), max(HOLD, b - a + 2)] for a, b, ks in rows if a <= last for k in ks]
+        out.append({'start': start, 'play_from': max([f + d for f, _, d in start] or [0]) + 50, 'dirs': [J.jnext_key(k) for k in play]})
+    return out
+
+
+def profiles(rec, ref, root=ROOT):
+    """[(where from, a function that gives the JNext input profile)], in the order to try."""
+    import bulkmode
+    out, notes = [], os.path.join(root, 'games', rec.get('doc') or '-')
+    text = open(notes, encoding='utf-8').read() if os.path.isfile(notes) else ''
+    start, keys, at = (bulkmode.field(text, 'Pace ' + k) for k in ('start', 'keys', 'pass'))
+    if start or at:
+        out.append(('the notes', lambda: bulkmode.emu_profile(start, keys or None, at)))
+        if not keys:                                        # the notes' own default is Kempston: a game started with the keyboard ignores it
+            out.append(('the notes, common play keys', lambda: dict({k: v for k, v in bulkmode.emu_profile(start, None, at).items() if k != 'first'},
+                                                                    dirs=J.load_profile(None)['dirs'])))
+    for f in sorted(glob.glob(os.path.join(root, 'docs', 'profiles', rec['name'] + '*.json'))):
+        try:
+            p = json.load(open(f, encoding='utf-8'))
+        except ValueError:
+            continue
+        if isinstance(p, dict) and isinstance(p.get('start'), list) and 'play_from' in p:
+            out.append((os.path.basename(f), lambda f=f: J.load_profile(f)))
+    for r in rec['inputs'].get('recordings') or []:
+        path = common.input_file(r.get('path') or '-', ref or '.')          # the reference folder, else $NEXCLASH_RECORDINGS
+        if os.path.isfile(path):
+            kept = {}
+
+            def read(k, path=path):
+                if not kept:
+                    from nexclash import rzx
+                    kept.update(enumerate(profiles_of_recording(*rzx.start_keys(path, stop=3 * START_FRAMES))))
+                return kept.get(k)
+            out.append(('the recording ' + r['name'], lambda: read(0)))
+            out.append(('the recording %s, a longer start' % r['name'], lambda: read(1)))
+            break
+    return out + [('generic keys', lambda: J.load_profile(None))]
+
+
+def builds(rec, ref, dirs, work, run=subprocess.run):
+    """(the plain build or the snapshot, the default build), by the record's MD5s: from --builds, else rebuilt."""
+    outs = rec['outputs']
+    default = next(iter(boardmark.outputs_of(outs).values()))
+    plain = (outs.get('plain') or {}).get('md5')
+
+    def find(folders):
+        got = {}
+        for f in (f for d in folders for f in glob.glob(os.path.join(d, '**', '*.nex'), recursive=True)):
+            got.setdefault(md5(f), f)
+        return got
+    w = os.path.join(work, 'rebuild')
+    got = find(list(dirs) + [w])                           # w: what an earlier run rebuilt
+    if default not in got or plain and plain not in got:
+        if not ref:
+            raise ValueError('no build with MD5 %s in --builds, and no reference folder to rebuild it from' % default[:8])
+        p = run([sys.executable, os.path.join(ROOT, 'selftest.py'), ref, '--game', rec['name'], '--work', w], cwd=ROOT,
+                capture_output=True, text=True)
+        got.update({k: v for k, v in find([w]).items() if k not in got})
+        if default not in got:
+            why = [x for x in (p.stdout + p.stderr).splitlines() if x.startswith(('FAIL', 'selftest', 'SKIP', 'INCOMPLETE'))]
+            raise ValueError('not rebuilt: %s' % (why or ['no build with MD5 %s' % default[:8]])[0][:200])
+    snap = os.path.join(ref or '', rec['inputs']['snapshot'].get('path') or '-')
+    orig = got.get(plain) or (snap if os.path.isfile(snap) else None)
+    if not orig or md5(orig) == default:
+        raise ValueError('nothing to compare with: ' + ('no plain build and no snapshot' if not orig else 'the default build is the plain one'))
+    return orig, got[default]
+
+
+# --- the runs --------------------------------------------------------------------------------------------------------
+def shots(text, probe, at, jns=False):
+    """P.script()'s text and a picture (and machine snapshot) at each of these updates."""
+    return text + ''.join('on execute %d when u == %d do\n  screenshot "u%05d.png"\n%send\n' % (
+        probe, u, u, '  save_snapshot "u%05d.jns"\n' % u if jns else '') for u in at)
+
+
+def scene(path):
+    """{cell: pattern} of the cells of a picture that hold more than one colour: which pixels are not the cell's commonest colour."""
+    im = J.png_paper(path)
+    px, out = im.load(), {}
+    for cy in range(24):
+        for cx in range(32):
+            cell = [px[cx * 8 + x, cy * 8 + y] for y in range(8) for x in range(8)]
+            top = max(sorted(set(cell)), key=cell.count)
+            bits = tuple(c != top for c in cell)
+            if any(bits):
+                out[cx, cy] = bits
+    return out
+
+
+def agree(a, b):
+    """The share of the cells with something in them that two scenes have in common (1.0 for two empty ones)."""
+    every = set(a) | set(b)
+    return sum(1 for c in every if a.get(c) == b.get(c)) / len(every) if every else 1.0
+
+
+def bases(views):
+    """{cell: its commonest pattern} over the pictures of one run: what does not move."""
+    from collections import Counter
+    return {c: Counter(v.get(c) for v in views).most_common(1)[0][0] for c in set().union(*views)} if views else {}
+
+
+def moved(views):
+    """The share of the picture's 768 cells that changed over the pictures of a run: a quiet screen says little of a scrolling one's pace."""
+    return round(sum(len({v.get(c) for v in views}) > 1 for c in set().union(*views)) / 768, 3) if views else 0.0
+
+
+def together(a, b, base_a, base_b):
+    """How far two pictures of one update show the same moment (0-1): 0 in another place, else the smaller share of the moving cells of
+    one that have a moving cell of the other within one cell (an outline or a mask adds a cell at most)."""
+    if agree(a, b) < SAME:
+        return 0.0
+    ma, mb = [{c for c in set(v) | set(base) if v.get(c) != base.get(c)} for v, base in ((a, base_a), (b, base_b))]
+    if len(ma) + len(mb) <= 4:                              # a counter's digit
+        return 1.0
+    near = lambda x, y: sum(1 for cx, cy in x if any((cx + i, cy + j) in y for i in (-1, 0, 1) for j in (-1, 0, 1))) / len(x) if x else 0.0
+    return min(near(ma, mb), near(mb, ma))
+
+
+def own_layer(path):
+    """What a build draws over the ULA picture in a .jns snapshot: 'sprites', 'Layer 2' or None."""
+    import zipfile
+    f = J.Frame(path)
+    if f.layer():
+        return 'sprites'
+    z = zipfile.ZipFile(path)
+    l2 = json.loads(z.read('state/layer2.json'))
+    at = l2.get('active_bank', 0) * 16384
+    return 'Layer 2' if l2.get('enabled') and set(z.read('mem/ram.bin')[at:at + 49152]) - {0xE3} else None
+
+
+def upto(run):
+    """How many updates of a run count: up to the last picture before two in a row that show another moment; all of a game whose every
+    update takes the same whole number of frames in both runs."""
+    n = min(len(run['plain']), len(run['build']))
+    frame = P.MHZ28 / 50
+    took = [[round((b['C'] - a['C']) / frame) for a, b in zip(u[:n], u[1:n])] for u in (run['plain'], run['build'])]
+    usual = max(set(took[0]), key=took[0].count) if took[0] else 0
+    spent = [(u[n - 1]['C'] - u[0]['C']) / frame if n else 0 for u in (run['plain'], run['build'])]
+    if usual and all(t.count(usual) >= 0.99 * len(t) for t in took) and abs(spent[0] - spent[1]) <= 1:
+        return n
+    good = 0
+    for k, (i, s) in enumerate(run['same']):
+        if s >= NEAR:
+            good = i
+        elif all(x < NEAR for _, x in run['same'][k:k + 2]):
+            return min(n, good + 1)
+    return n
+
+
+def join(parts):
+    """Update rows of several runs as one: each goes on at the clock where the last one ended."""
+    out = []
+    for rows in parts:
+        d = {k: out[-1][k] - rows[0][k] for k in ('C', 'T28')} if out else {'C': 0, 'T28': 0}
+        out += [dict(r, C=r['C'] + d['C'], T28=r['T28'] + d['T28']) for r in rows[1 if out else 0:]]
+    return out
+
+
+def judge(runs, frames=FRAMES):
+    """The result of one input from what its runs gave -> {result, why, pace, worst, frames, updates}. A run: {started, plain, build
+    (P.load()'s update rows from play on), idle (scene agreement of the plain run with the one without keys, per picture), same
+    ([(update index, together())]), equal (pictures that are the plain build's own), figures ([what the build draws, per picture])}."""
+    import bulkmode
+    no = lambda kind, why, **k: dict({'result': kind, 'why': why}, **k)
+    parts = []
+    for run in runs:
+        if not run['started']:
+            return no(FAULT, 'the build does not start')
+        uo, ub = run['plain'], run['build']
+        if len(uo) < 20:
+            return no(NOT_REACHED, 'the plain build runs its update %d times after the start keys' % len(uo))
+        if len(ub) < len(uo) // 4:
+            return no(FAULT, 'the plain build runs %d updates, the default build %d: it stops or hangs' % (len(uo), len(ub)))
+        if run['idle'] and min(run['idle']) >= 0.999:
+            return no(NOT_REACHED, 'the picture is the same with and without keys: the game does not read them there')
+        drawn = max(sum(1 for x in run['figures'] if x), run['equal'])      # equal: figures on the ULA picture, as the original's
+        if drawn * 2 < len(run['figures']) or not run['figures']:
+            return no(NOT_REACHED, 'the build shows figures in %d of %d pictures' % (drawn, len(run['figures'])))
+        k = upto(run)
+        if k >= 2:
+            parts.append((uo[:k], ub[:k]))
+    uo, ub = join([a for a, _ in parts]), join([b for _, b in parts])
+    n = round((uo[-1]['C'] - uo[0]['C']) / P.MHZ28 * 50) if uo else 0
+    if n < frames:
+        return no(NOT_MEASURED, 'the two runs show the same play for %d frames only (%d updates in %d run(s); %d frames are needed)' % (
+            n, len(uo), len(runs), frames), frames=n, updates=len(uo))
+    res = dict(phases=P.phases(P.windows(uo, ub, max(1, len(uo) // 30), len(uo))))
+    drift = bulkmode.emu_drift(res)
+    if drift:
+        return no(NOT_MEASURED, 'the two runs are not in the same game: ' + '; '.join(drift.values()), frames=n, updates=len(uo))
+    r = bulkmode.emu_phases(res)
+    return dict(result=OK, why='', pace=speedtag.cut(r['all']), worst=speedtag.cut(min(r['quiet'], r['busy'])), frames=n, updates=len(uo), runs=len(runs))
+
+
+def attempt(orig, nex, prof, out, frames=FRAMES):
+    """One input profile: find the update, run the plain build without play keys, then both with the same keys -> judge()'s result."""
+    card = J.card()
+    play, seed = prof.get('play_from', 0), 1
+    probe, note = (J.num(prof['probe']), 'given') if prof.get('probe') else P.detect(orig, prof, card, None, out, seed, frames=play + START_FRAMES, build=nex)
+    if probe is None:
+        return {'result': NOT_REACHED, 'why': 'no game update found: ' + note}
+    end = play + int(frames * 1.35) + 100
+    off = {t: J.start_frame(p) for t, p in (('idle', orig), ('plain', orig), ('build', nex))}
+
+    def go(tag, prog, p, at, jns=False, most=frames * 3):
+        d = os.path.join(out, tag)
+        shutil.rmtree(d, ignore_errors=True)
+        J.launch(prog, shots(P.script(prog, p, probe, most, seed, False, end), probe, at, jns), d, end, card).wait(timeout=900)
+        return P.load(d) if os.path.isfile(os.path.join(d, 'run.log')) else ([], [])
+    prof = {k: v for k, v in prof.items() if k not in ('start_orig', 'play_from_orig', 'probe_rearm', 'state', 'reach')}
+    rows = go('idle', orig, dict({k: v for k, v in prof.items() if k != 'first'}, update_holds=[]), [])[0]
+    first = next((r['u'] for r in rows if r['F'] - off['idle'] >= play), len(rows) + 1)      # the update at which play begins
+    n = max(20, len(rows) - first)
+    at = [first + (k + 1) * n // (SHOTS + 1) for k in range(SHOTS)]
+    most = len(rows) + n // 2 + 50                          # updates: more than the frames of a run hold
+    pic = lambda tag, u, ext='png': os.path.join(out, tag, 'u%05d.%s' % (u, ext))
+    take = lambda tag: {u: scene(pic(tag, u)) for u in at if os.path.isfile(pic(tag, u))}
+    go('idle', orig, dict({k: v for k, v in prof.items() if k != 'first'}, update_holds=[]), at, most=most)
+    idle, runs = take('idle'), []
+    for seed in range(1, SEEDS + 1):
+        keyed = dict(prof, update_holds=[[t + first, ks, h] for t, ks, h in J.schedule(prof, most, seed, unit='update')])
+        uo, ub = go('plain', orig, keyed, at, most=most)[0], go('build', nex, keyed, at, True, most=most)[0]
+        plain, build = take('plain'), take('build')
+        bo, bb, both = bases(list(plain.values())), bases(list(build.values())), [u for u in at if u in plain and u in build]
+        log = os.path.join(out, 'build', 'run.log')
+        runs.append({'started': bool(os.path.isfile(log) and (J.records(log, ('START',)) or ub)), 'plain': uo[first - 1:], 'build': ub[first - 1:],
+                     'idle': [agree(idle[u], plain[u]) for u in at if u in idle and u in plain],
+                     'same': [(u - first, together(plain[u], build[u], bo, bb)) for u in both], 'equal': sum(plain[u] == build[u] for u in both),
+                     'moved': moved(list(plain.values())),
+                     'figures': [own_layer(pic('build', u, 'jns')) for u in at if os.path.isfile(pic('build', u, 'jns'))]})
+        J.contact([pic(t, u) for u in at[1::6] for t in ('plain', 'build')], os.path.join(out, 'look%d.png' % seed), cols=4)
+        for f in glob.glob(os.path.join(out, 'build', '*.jns')):
+            os.remove(f)
+        got = judge(runs, frames)
+        if got['result'] != NOT_MEASURED:
+            break
+    return dict(got, probe='0x%04X' % probe, moved=max(r['moved'] for r in runs), same=[[round(s, 2) for _, s in r['same']] for r in runs])
+
+
+def one(name, a):
+    """Every step for one game -> its result row."""
+    rec = json.load(open(os.path.join(ROOT, 'docs', 'records', name + '.json'), encoding='utf-8'))
+    work = os.path.join(os.path.abspath(a.out), name)
+    os.makedirs(work, exist_ok=True)
+    row = {'game': name, 'build': next(iter(boardmark.outputs_of(rec['outputs']).values()), None), 'version': VERSION, 'asked': a.frames}
+    try:
+        orig, nex = builds(rec, a.reference, a.builds or [], work)
+    except (ValueError, OSError) as e:
+        return dict(row, result=NOT_MEASURED, why=str(e)[:300])
+    tried, best = [], None
+    for where, make in profiles(rec, a.reference):
+        try:
+            prof = make()
+            if prof is None:
+                continue
+            got = attempt(orig, nex, prof, os.path.join(work, 'try%d' % len(tried)), a.frames)
+        except Exception as e:                             # noqa: BLE001 - one input's trouble; the next may do, and the row says it
+            got = {'result': NOT_MEASURED, 'why': '%s: %s' % (type(e).__name__, str(e)[:200])}
+        got['keys'] = where
+        tried.append('%s: %s' % (where, got['why'] or OK))
+        if got['result'] == OK:
+            best = got
+            break
+        best = max([x for x in (best, got) if x], key=lambda x: (x['result'] == NOT_MEASURED, x.get('frames') or 0))
+    return dict(row, against=os.path.basename(orig), **dict(best, why='' if best['result'] == OK else ' | '.join(tried)))
+
+
+# --- the list --------------------------------------------------------------------------------------------------------
+def results(out):
+    """{(game, build MD5): the last row}, of this VERSION."""
+    got = {}
+    path = os.path.join(out, 'results.jsonl')
+    for line in open(path, encoding='utf-8') if os.path.isfile(path) else ():
+        try:
+            r = json.loads(line)
+        except ValueError:                                 # a line cut off when the run was stopped
+            continue
+        if r.get('version') == VERSION and not r.get('broken'):        # broken: the test itself stopped: asked again
+            got[r['game'], r['build']] = r
+    return got
+
+
+def say(r):
+    if r['result'] != OK:
+        return '%-40s %s: %s' % (r['game'], r['result'].upper(), r['why'])
+    return '%-40s %s (pace %.4f, worst third %.4f, %d updates in %d frames of play, %d %% of the picture moved, keys from %s)' % (
+        r['game'], speedtag.say(r['pace']), r['pace'], r['worst'], r['updates'], r['frames'], round(100 * (r.get('moved') or 0)), r['keys'])
+
+
+def write(r, when, root=ROOT):
+    """The figure into the record's `speed` field; refused when the record holds another build by now."""
+    import marks
+    rec = marks.load(r['game'], root)
+    was = speedtag.of(rec) or {}
+    speedtag.put(rec, r['pace'], 'emulator (JNext), start + speed test against %s' % r['against'], when, worst=r['worst'], frames=r['frames'],
+                 updates=r['updates'], build=r['build'], reason=was.get('reason') if r['pace'] < 1 else None)
+    marks.save(rec, root)
+
+
+def report(rows, out=print):
+    key = {FAULT: 0, OK: 1, NOT_MEASURED: 2, NOT_REACHED: 3}
+    for r in sorted(rows, key=lambda r: (key[r['result']], r.get('pace') or 0, r['game'])):
+        out(say(r))
+    n = lambda k: sum(1 for r in rows if r['result'] == k)
+    out('speedtest: %d game(s): %d measured (%d below the original), %d not measured, %d not reached, %d fault(s)' % (
+        len(rows), n(OK), sum(1 for r in rows if r['result'] == OK and r['pace'] < 1), n(NOT_MEASURED), n(NOT_REACHED), n(FAULT)))
+    return 1 if n(FAULT) else 2 if n(NOT_REACHED) + n(NOT_MEASURED) else 0
+
+
+def work_list(names, out, again, builds_now, measure, jobs=1, say_=print):
+    """Measure what has no row yet, `jobs` at a time, each row written as soon as it is there -> the rows of names."""
+    done, todo, lock = {} if again else results(out), [], threading.Lock()
+    todo = [n for n in names if (n, builds_now[n]) not in done]
+    if len(todo) < len(names):
+        say_('speedtest: %d of %d done before, going on' % (len(names) - len(todo), len(names)))
+    os.makedirs(out, exist_ok=True)
+    queue = list(todo)
+
+    def worker(k):
+        while True:
+            with lock:
+                if not queue:
+                    return
+                n = queue.pop(0)
+            r = measure(n, k)
+            with lock:
+                with open(os.path.join(out, 'results.jsonl'), 'a', encoding='utf-8') as f:
+                    f.write(json.dumps(r) + '\n')
+                done[r['game'], r['build']] = r
+                say_('[%d left] %s' % (len(queue), say(r)))
+    ts = [threading.Thread(target=worker, args=(k,)) for k in range(max(1, jobs))]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    return [done[n, builds_now[n]] for n in names if (n, builds_now[n]) in done]
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('games', nargs='*')
+    ap.add_argument('--all', action='store_true', help='every record with a build')
+    ap.add_argument('--reference', default=os.environ.get('NEXCLASH_REFERENCE'), help='the reference files (default $NEXCLASH_REFERENCE)')
+    ap.add_argument('--builds', action='append', help='a folder of .nex files to take the builds from, by MD5 (repeatable)')
+    ap.add_argument('--out', default='speedtest_out')
+    ap.add_argument('-j', '--jobs', type=int, default=1)
+    ap.add_argument('--lock', action='append', help='$NEXCLASH_JNEXT_LOCK of a worker, once per worker')
+    ap.add_argument('--frames', type=int, default=FRAMES, help='frames of play that must be compared (at least %d)' % FRAMES)
+    ap.add_argument('--write', action='store_true', help='write the figures into the records')
+    ap.add_argument('--again', action='store_true')
+    ap.add_argument('--report', action='store_true')
+    ap.add_argument('--one', help=argparse.SUPPRESS)
+    ap.add_argument('--selfcheck', action='store_true')
+    a = ap.parse_args(argv)
+    if a.selfcheck:
+        bad = selfcheck()
+        print('speedtest selfcheck %s%s' % ('PASSED' if not bad else 'FAILED', ''.join('\n  ' + b for b in bad)))
+        return 1 if bad else 0
+    if a.one:                                              # a worker's child: one game, its row as the last line
+        print('ROW ' + json.dumps(one(a.one, a)))
+        return 0
+    if a.report:
+        return report(list(results(a.out).values()))
+    import bulkmode
+    import marks
+    recs = {r['name']: r for r in marks.all_records() if boardmark.outputs_of(r.get('outputs'))}
+    names = sorted(recs) if a.all else a.games
+    wrong = [n for n in names if n not in recs]
+    if not names or wrong or a.frames < FRAMES or bulkmode.emu_missing():
+        print('speedtest: ' + ('no record with a build: ' + ', '.join(wrong) if wrong else 'name the games, or --all' if not names else
+                               '--frames is at least %d' % FRAMES if a.frames < FRAMES else bulkmode.emu_missing()))
+        return 2
+    now = {n: next(iter(boardmark.outputs_of(recs[n]['outputs']).values())) for n in names}
+
+    def measure(n, k):
+        env = dict(os.environ)
+        if a.lock:
+            env['NEXCLASH_JNEXT_LOCK'] = a.lock[k % len(a.lock)]
+        cmd = [sys.executable, os.path.abspath(__file__), '--one', n, '--out', a.out, '--frames', str(a.frames)]
+        cmd += ['--reference', a.reference] if a.reference else []
+        for d in a.builds or []:
+            cmd += ['--builds', d]
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=3600)
+            row = [x for x in p.stdout.splitlines() if x.startswith('ROW ')]
+            why = (p.stderr.strip().splitlines() or ['no result'])[-1]
+        except subprocess.TimeoutExpired:
+            row, why = [], 'over an hour'
+        return json.loads(row[-1][4:]) if row else {'game': n, 'build': now[n], 'version': VERSION, 'result': NOT_MEASURED, 'why': why[:300], 'broken': True}
+    rows = work_list(names, a.out, a.again, now, measure, a.jobs)
+    if a.write:
+        for r in rows:
+            if r['result'] == OK:
+                write(r, marks.today())
+        print('speedtest: written into the records; then python -m nexclash.records views')
+    return report(rows)
+
+
+def selfcheck():
+    """Made-up runs: a slow build is measured and passes, every way of not playing is said, a stopped list goes on."""
+    import tempfile
+    bad = []
+
+    def want(ok, what):
+        if not ok:
+            bad.append(what)
+
+    def rows(n, frames_each, slow=1.0, hang=None):
+        c = int(P.MHZ28 / 50 * frames_each * slow)
+        us = [dict(u=i + 1, F=int(500 + i * frames_each * slow), C=i * c, T28=i * c // 10, INT=0, AY=0, BP=0, DI=0) for i in range(n)]
+        return us[:hang] if hang else us
+
+    def run(times=1, **k):
+        return [dict(dict(started=True, plain=rows(300, 4), build=rows(300, 4, 1.03), idle=[0.9, 0.7], equal=0,
+                          same=[(20 * i, 0.9) for i in range(12)], figures=['sprites'] * 12), **k)] * times
+    got = judge(run())
+    want(got['result'] == OK and got['pace'] == 0.9708 and got['worst'] == 0.9708 and got['frames'] >= 1000, 'a build 3 %% slower: %s' % got)
+    late = rows(300, 4)
+    late = late[:200] + [dict(r, C=r['C'] + (i + 1) * 400000) for i, r in enumerate(late[200:])]
+    got = judge(run(build=late))
+    want(got['result'] == OK and got['worst'] < got['pace'] < 1, 'the worst third is no worse than the run: %s' % got)
+    want(judge(run(build=rows(300, 4)))['pace'] == 1.0, 'the same pace is not 1')
+    want(judge(run(figures=[None] * 12, equal=12))['result'] == OK, 'figures drawn on the ULA picture as the original\'s are no figures')
+    for what, k, kind, word in (
+            ('a build that never starts', dict(started=False), FAULT, 'does not start'),
+            ('a build that hangs', dict(build=rows(300, 4, hang=30)), FAULT, 'stops or hangs'),
+            ('a menu that is never left', dict(plain=rows(3, 4)), NOT_REACHED, 'after the start keys'),
+            ('keys the game does not read', dict(idle=[1.0, 1.0]), NOT_REACHED, 'with and without keys'),
+            ('no figures', dict(figures=[None] * 9 + ['sprites'] * 3), NOT_REACHED, 'figures in 3 of 12'),
+            ('another scene from update 40 on', dict(same=[(20 * i, 0.9 if i < 3 else 0.1) for i in range(12)]), NOT_MEASURED, 'same play for 1'),
+            ('too few frames', dict(plain=rows(200, 4), build=rows(200, 4)), NOT_MEASURED, '1000 frames are needed'),
+            ('a pause in one run only', dict(build=rows(300, 4, 1.8)), NOT_MEASURED, 'not in the same game')):
+        got = judge(run(**k))
+        want(got['result'] == kind and word in got['why'] and 'pace' not in got, '%s: %s' % (what, got))
+    want(judge(run(same=[(20 * i, 0.1 if i == 5 else 0.9) for i in range(12)]))['result'] == OK, 'one picture taken a frame apart ended the measurement')
+    apart = [(20 * i, 0.9 if i < 7 else 0.1) for i in range(12)]          # together for 121 updates, about 480 frames a run
+    late = [dict(r, C=r['C'] + max(0, i - 130) * 100000) for i, r in enumerate(rows(300, 4))]
+    got = judge(run(3, same=apart, build=late))
+    want(judge(run(2, same=apart, build=late))['result'] == NOT_MEASURED and got['result'] == OK and got['pace'] == 1.0 and 1400 < got['frames'] < 1500,
+         'the updates after the runs drifted apart were counted, or three runs did not add up: %s' % got)
+    want(upto(run(same=[(0, 0.1)] * 12, build=rows(300, 4))[0]) == 300 and upto(run(same=[(0, 0.1)] * 12)[0]) == 1
+         and upto(run(same=[(0, 0.1)] * 12, build=[dict(r, C=r['C'] + (i // 9) * 560000) for i, r in enumerate(rows(300, 4))])[0]) == 1, 'a frame-locked game')
+    still = {(x, 20): 7 for x in range(30)}
+    figure = lambda *cells: {**still, **{c: 9 for c in cells}}
+    f1, f2, f3 = figure((3, 3), (3, 4), (4, 3)), figure((4, 3), (4, 4), (5, 3)), figure((9, 3), (9, 4), (10, 3))
+    want(together(f1, f2, still, still) == 1 and together(f1, f3, still, still) == 0 and together(f1, {**f1, (9, 9): 9, (9, 10): 9, (8, 9): 9}, still, still) == 0.5
+         and together(f1, {(1, 1): 4}, still, still) == 0 and bases([f1, f2, still, still]) == {**still, **{c: None for c in ((3, 3), (3, 4), (4, 4), (5, 3))}, (4, 3): bases([f1, f2, still, still])[4, 3]}, 'a figure somewhere else is the same play, or one a cell apart is not')
+    want(moved([f1, f1]) == 0 and moved([f1, f2]) == round(4 / 768, 3), 'the share of the picture that moves')
+    a, b = {(0, 0): 1, (1, 0): 2}, {(0, 0): 1, (1, 0): 3, (5, 5): 4}
+    want(agree(a, a) == 1 and round(agree(a, b), 2) == 0.33 and agree({}, {}) == 1, 'the share of equal cells')
+    p = profiles_of_recording('100-101:1; 105:1; 300-315:ENTER; 700-720:O; 900-910:SPACE; 1700-1710:O; 1800-1805:P; 1900-1902:O; 2000-2010:O; 2100:P; 2200:P', 4500)
+    want(p == [{'start': [[99, '1', 8], [299, 'enter', 17]], 'play_from': 366, 'dirs': ['o', 'p']}, {'start': [[99, '1', 8], [299, 'enter', 17], [699, 'o', 22], [
+        899, 'space', 12]], 'play_from': 961, 'dirs': ['o', 'p']}], 'a recording\'s start and play keys: %s' % p)
+    with tempfile.TemporaryDirectory() as t:
+        now = {g: g * 32 for g in 'abc'}
+        calls = []
+
+        def fake(n, k):
+            calls.append(n)
+            return {'game': n, 'build': now[n], 'version': VERSION, 'result': NOT_REACHED if n == 'b' else OK, 'why': 'x', 'pace': 0.9, 'worst': 0.9,
+                    'updates': 9, 'frames': 1000, 'keys': 'k'}
+        work_list(['a'], t, False, now, fake, 1, lambda *x: None)
+        open(os.path.join(t, 'results.jsonl'), 'a').write('{"game": "b", "bui')         # stopped in the middle of a line
+        open(os.path.join(t, 'results.jsonl'), 'a').write('\n')
+        r = work_list(['a', 'b', 'c'], t, False, now, fake, 2, lambda *x: None)
+        want(sorted(calls) == ['a', 'b', 'c'] and [x['game'] for x in r] == ['a', 'b', 'c'], 'a stopped list measured again or lost a game: %s' % calls)
+        now['a'] = 'd' * 32
+        work_list(['a'], t, False, now, fake, 1, lambda *x: None)
+        want(calls.count('a') == 2, 'a new build kept the old build\'s figure')
+        lines = []
+        want(report(r, lines.append) == 2 and lines[-1] == 'speedtest: 3 game(s): 2 measured (2 below the original), 0 not measured, 1 not reached, 0 fault(s)'
+             and report([r[0]], lines.append) == 0, 'the report: %s' % lines)
+        os.makedirs(os.path.join(t, 'docs', 'records'))
+        rec = {'name': 'a', 'outputs': {'sprites': {'file': 'a.nex', 'md5': 'd' * 32}}, 'mark': {'mark': 'beta'}}
+        import marks
+        marks.save(rec, t)
+        write(dict(r[0], build='d' * 32, against='a.nex'), '2026-12-24', t)
+        want((speedtag.of(marks.load('a', t)) or {}).get('pace') == 0.9 and not speedtag.problems(marks.load('a', t)), 'the figure is not in the record')
+        try:
+            write(dict(r[0], build='e' * 32, against='a.nex'), '2026-12-24', t)
+            bad.append('the figure of another build was written')
+        except ValueError:
+            pass
+    return bad
+
+
+if __name__ == '__main__':
+    sys.exit(main())
