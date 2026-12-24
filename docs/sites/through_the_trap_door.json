@@ -248,6 +248,18 @@
    "note": "address of the level's room windows, 5 bytes a room: layers, left, right, top, bottom"
   },
   {
+   "name": "local.picture.wings",
+   "kind": "value",
+   "value": "0xDEDF",
+   "note": "Berk with wings: his shoulders take their paper from his own wing cells below (unit_tests)"
+  },
+  {
+   "name": "local.picture.flight",
+   "kind": "value",
+   "value": "0xE720",
+   "note": "Berk with wings on his way up, type byte 0x9F (unit_tests)"
+  },
+  {
    "name": "local.var.berk",
    "kind": "value",
    "value": "0x85C0",

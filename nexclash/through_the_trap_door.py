@@ -1301,7 +1301,7 @@ def unit_tests(patch, states, quick=False, first=False):
             c['interrupts taken in hooks and between'] += run('interrupts on', mem, on, 3, irq=t).nx.irqs
         for speed in (1, 2, 3) if not quick else (2,):
             run('speed %d kept' % speed, mem, regs, 2, prepare=lambda nx, v=speed: nx.nr.__setitem__(7, v))
-        for wings, kind in ((0xDEDF, 0x1F), (0xE720, 0x9F)):        # Berk flies: two of his pictures with wings; bit 7: on his way up
+        for wings, kind in ((S('local.picture.wings'), 0x1F), (S('local.picture.flight'), 0x9F)):        # Berk flies: two of his pictures with wings; bit 7: on his way up
             rec = mem[S('local.var.berk')] | mem[S('local.var.berk') + 1] << 8
             ret = S('local.colours.fill') - 1                       # a RET: only the record changes
             assert mem[ret] == 0xC9
