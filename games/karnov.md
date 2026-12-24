@@ -3,6 +3,7 @@
 Techniques: `patch.ink-rectangle-sprites`, `optimise.pattern-cache`
 
 ## Next session
+2026-12-24: the sprite build 1.0 does not play on NextZXOS: it hangs at the start. A repair follows ("The ROM's interrupt" below: what a trial build still showed, to be repaired with it). The plain build plays.
 Stage: 2 analysis done (gate), verdict HARD: a design exists, one blocker to prove first. Inputs: game.z80 (sha256 34db00ee2405), human recording 10287 frames (whole recording surveyed; the "5,001" in older notes is where the first survey stopped). Level-overlay class: later levels load from tape; scope is this snapshot and recording (first stretch: forest, house, castle wall); between-level pictures and text are kept untouched on the ULA; later levels, bosses past those met, death and menu paths are not covered.
 Blocker to prove first: the figure pixel data (table at 0xBE5C: frame pointer = 0xBE5C + type*15 + frame*2) is a compiled stream read by POP DE at 0xA1DB with opcode tokens (attribute colour stores LD (HL),n at 0xA03F-0xA0B6, row stores at 0xA0C2-0xA19A), not plain bitmaps. A build-time decoder of that stream into 16x16 sprite patterns must be written and checked against the plotted pixels before any hook work.
 Start with: decode one frame of Karnov (type 0..2, 5x5 cells) by running 0xA1DB tokens, compare with the buffer plot.
@@ -70,7 +71,16 @@ Attach: preview.png, game.nex (plain, hardware test).
 - Sprites off in menus and pause: a wait hook hides them when no plot loop ran since the last wait. Not seen in the recording, covered by unit cases only.
 - NOT covered: later levels (loaded from tape), bosses past those met, death, menus, pause, the hit flash, streams the game builds that are not in the snapshot (they fall back to the game's own plot; never happened in the recording).
 
+## The ROM's interrupt (2026-12-24; open)
+- 1.0, seen on JNext with NextZXOS's ROM, default build: it hangs in the first frames; the plain build plays. Traced: the frame wait's hook halts with interrupts on (0x211F) while page 24 stands in slot 1; NextZXOS's interrupt routine calls 0x386E (0x004A: CD 6E 38), and the page is empty there. Sinclair's routine calls 0x02BF, so every check on Sinclair's ROM let it through.
+- Known way out of the hang: Sinclair's ROM in slot 0 (alternate ROM image 1), the page stays in slot 1. The game also reads 581 ROM bytes that differ in NextZXOS's; they are Sinclair's then. A JP 0x02BF at 0x386E of the page heals the hang too (three versions of the Next's ROM, v2.09 and v2.10 among them, have the same call and the same JP), but not those bytes.
+- A trial build with it (not released) started and ran on JNext and OverSpec, and FAILED the independent run on OverSpec:
+  - figures stay on the title page after the last life, and on the black page at a life lost: the sprites are not hidden there;
+  - the title's lower-case letters are gone. Cause as the tester read it, not checked: 0x3F00-0x3FFF reads 0 in the running build, because the hook page carries the ROM's font only for 0x3D00-0x3EFF.
+- The next build must cure all three, and the loss of a life and the end of the game must be played to the title on it: the recording has neither, so the whole replay cannot show them.
+
 ## Lessons
+- [kb lesson.start-and-interrupt-on-the-nexts-own-rom: a page of the build in slot 1 while the ROM's interrupt runs] failed: the released default build hangs on a Next. The ROM paths check with the Next's ROM names the fault, with Sinclair's it cannot. Sinclair's ROM under the page that stays in slot 1 ends the hang
 - [kb lesson.survey-frames-are-where-it-stopped: another game met the same stop point] process: the stage-0 notes said 5,001 frames and rec.rzx covers 10,287; the whole-recording survey is the one to use.
 - [kb lesson.figure-colour-cells-read-back-as-map: counter-case with provenance probe] worked: checked reader and writer sites of every map before choosing a class; the figure attribute map is read only by the hit-flash routine, so no shadow is needed.
 - [local: this game's plotter hides behind a scroll LDIR pair] failed: the stage-1 lead named 0x8A8A, 0x8ACD and 0x8B20 as figure plotters; they are a tile writer and two whole-buffer scroll copies. Find figure code from the entity loop (the IY entries), not from write counts.
@@ -104,3 +114,4 @@ Attach: preview.png, game.nex (plain, hardware test).
 - 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 18 tool calls.
 - 2026-12-13 stage 2 (analysis gate: HARD, decoder needed): about 1.5 h, about 70 tool calls, 1 user round, usage not found (no Claude Code transcript for this folder: --usage TEXT).
 - 2026-12-13 stage 2 (engine, hooks, record, full verify stamped): about 3 h, about 200 tool calls, 0 user rounds, 1 retry (design-change).
+- 2026-12-24 the sprite build 1.0 found broken on NextZXOS (it hangs at the start); a trial repair failed on OverSpec; open.
