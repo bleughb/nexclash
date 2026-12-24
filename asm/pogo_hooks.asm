@@ -144,6 +144,8 @@ R_END   EQU 123                  ; not-address
 R_BUB   EQU 122                 ; not-address
 R_OVER  EQU 122                 ; not-address
 R_OFF0  EQU 124                 ; not-address
+R_CUBE  EQU 5                   ; not-address
+CUBE_LO EQU 0x82                ; not-address: the low byte of the goal cube's first cell (row 4, column 2)
 BSPR    EQU 32                  ; not-address: the bubble's first sprite (after the layers' 4 x NLIVE: in front of every figure)
 BSLOT   EQU 32                  ; not-address: its first 256-byte pattern slot (after the layers' sets)
 
@@ -486,22 +488,31 @@ dl_l:   dec hl
         or l
         jr nz,dl_l
         ret
-; dl_repay: the library's hlib_debt_repay (HLIB_PACE_LEAN leaves it out): HL = the delay's time -> HL = the part of it to
-; skip, the debt less that.
-dl_repay:
-        ex de,hl
-        ld hl,(HLIB_V_PACE + 4)
-        or a
-        sbc hl,de
-        jr c,dr_all             ; less debt than the delay: skip the debt
-        ld (HLIB_V_PACE + 4),hl
-        ex de,hl
-        ret
-dr_all: ld hl,(HLIB_V_PACE + 4)
-        ld de,0
-        ld (HLIB_V_PACE + 4),de
-        ret
-
+; ---- the goal cube: LD (HL),B / DEC L / DEC L / LD (HL),B -> JP e_cube -------------------------------------------------
+; The game paints the cube again 12 times a second. It gives the lid's two lower cells (0x58A4, 0x58A2) the front's colour with
+; black ink, and the lid's ink some 300 T later: with the beam between the two, black marks for a frame. Here both cells get the
+; second value at once, so a repaint changes nothing on show. The time comes back by going on past the address reckoning of
+; the painter (0x6DB0 to 0x6DB4), whose result is known. DE, AF: the painter loads them before it reads them.
+e_cube: ld a,(SITE_LOCAL_CUBE_INK)
+        ld c,a
+        ld a,b
+        and 0xF8
+neg_cube:
+        or c                    ; the front's paper and BRIGHT, the lid's ink
+        ld (hl),a
+        dec l
+        dec l
+        ld (hl),a
+        ld a,r
+        ld c,a
+        add a,R_CUBE
+        xor c
+        and 0x7F
+        xor c                   ; R's bit 7 kept
+        ld r,a
+        ld bc,SITE_LOCAL_CUBE_INK
+        ld l,CUBE_LO
+        jp SITE_LOCAL_CUBE_PAINT
 ; ---- menu screens: CALL CL-LINE -> CALL sprites_off; LD DE,screen -> CALL sprites_off_de ---------------------------
 ; the screen is cleared and a new one copied in without the plotter: the ROM's clear first, the old picture's figures with
 ; it, then every layer emptied and every sprite hidden (the standing default: no sprite while a menu is up).
@@ -1881,6 +1892,23 @@ r_fix:  ld c,a
         or c
         ld (ix+23),a
         ret
+
+; dl_repay: the library's hlib_debt_repay (HLIB_PACE_LEAN leaves it out): HL = the delay's time -> HL = the part of it to
+; skip, the debt less that.
+dl_repay:
+        ex de,hl
+        ld hl,(HLIB_V_PACE + 4)
+        or a
+        sbc hl,de
+        jr c,dr_all             ; less debt than the delay: skip the debt
+        ld (HLIB_V_PACE + 4),hl
+        ex de,hl
+        ret
+dr_all: ld hl,(HLIB_V_PACE + 4)
+        ld de,0
+        ld (HLIB_V_PACE + 4),de
+        ret
+
 
 ; bubble: the speech bubble shown (e_bub; IX = save's frame), its time to the debt.
 bubble: ld ix,2

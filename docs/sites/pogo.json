@@ -309,6 +309,35 @@
    "bytes": "160b0b47",
    "mask": "ffffffff",
    "note": "AT 11,11 and GAME OVER. Not patched"
+  },
+  {
+   "name": "local.cube.lid",
+   "addr": "0xC814",
+   "bytes": "702d2d7001bb5d118240c3b06d",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "the goal cube's repaint: the lid's two lower cells get the front's colour with ink 0 (LD (HL),B / DEC L / DEC L / LD (HL),B), then the lid's ink from the painter. Patched: LD (HL),B / DEC L / DEC L -> JP e_cube, which writes the second value at once"
+  },
+  {
+   "name": "local.cube.paint",
+   "addr": "0x6DB5",
+   "bytes": "0a477ee6f8b077",
+   "mask": "ffffffffffffff",
+   "note": "the cube painter after its address reckoning: (BC) = the lid's ink, HL = the cube's first cell. Entered by e_cube, not patched"
+  },
+  {
+   "name": "local.cube.paint_done",
+   "addr": "0x6DDD",
+   "bytes": "c900007d",
+   "mask": "ffffffff",
+   "note": "the cube painter's RET"
+  },
+  {
+   "name": "local.cube.ink",
+   "addr": "0x5DBB",
+   "kind": "data",
+   "bytes": "070704c21a00",
+   "mask": "ffffffffffff",
+   "note": "the ink of the goal cube's lid (its first byte; as the snapshot has it, a level start sets it). Read by e_cube, not patched"
   }
  ]
 }

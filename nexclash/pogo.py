@@ -67,9 +67,12 @@ HK[DELAY] = ('e_dly', 3, 'delay')
 BUBBLE, PICTURE = S('local.bubble.draw'), S('local.bubble.picture')      # the speech bubble of a lost life, before the game draws it
 OVER, WORDS = S('local.game_over'), S('local.game_over.words')     # GAME OVER, printed over the picture of the last life
 HK.update({BUBBLE: ('e_bub', 3, 'bubble'), OVER: ('e_over', 3, 'over')})
+CUBE_LID, CUBE_DONE = S('local.cube.lid'), S('local.cube.paint_done')     # the goal cube's repaint; its painter's RET
+LID_CELLS = (0x58A2, 0x58A4)            # not-address: the lid's two lower cells (row 5, columns 2 and 4)
+HK[CUBE_LID] = ('e_cube', 3, 'cube')
 BSPR, BUB_SPRITES, BUB_INK = 4 * NLIVE, 6, 2    # not-address: the bubble's sprites; the ink the game gives its cells (red)
 BUB_W, BUB_H = 5, 24                    # not-address: the bubble's bytes a row and rows
-SITE_NAMES = {BUBBLE: 'local.bubble.draw', OVER: 'local.game_over', DELAY: 'local.delay.loop', PLOT: 'plotter.entry', CLEAR: 'screen.clear', COPY: 'local.menu_copy_f', LIFE: 'local.life_clear'}
+SITE_NAMES = {CUBE_LID: 'local.cube.lid', BUBBLE: 'local.bubble.draw', OVER: 'local.game_over', DELAY: 'local.delay.loop', PLOT: 'plotter.entry', CLEAR: 'screen.clear', COPY: 'local.menu_copy_f', LIFE: 'local.life_clear'}
 SITE_NAMES.update({S(n): n for n in OFF_SITES + ENDS})
 CALL_KINDS = ('off', 'off_de')
 INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
@@ -705,6 +708,8 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
         stop = ((pc + 3) & 0xFFFF, R[RSP])
     elif kind == 'end':
         stop = (LIST_NEXT, None)
+    elif kind == 'cube':
+        stop = (CUBE_DONE, R[RSP])               # the whole repaint
     else:
         stop = (LIFE_DONE if kind == 'off_hl' else CLEAR_DONE, None)     # the clearing loop's end
     fl = []
@@ -720,8 +725,10 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
     sp.set_tracer(_Ports(ns=ns))
     speed = ns.nr.get(hwaddr.NR_TURBO, 0)
     debt = ns.page[PACE + 4] | ns.page[PACE + 5] << 8    # the pace window's debt before the call (1/16 lines)
-    early = []
+    early, marks = [], set()
     watch = gone_early(model, ns, p, (24 - R[2]) * 8 if kind == 'off' else 0, early, kind == 'off') if kind in ('off', 'off_hl', 'clear') else None
+    if kind == 'cube':
+        watch = lambda _ns: marks.update((a, p[a]) for a in LID_CELLS)     # every value the two cells hold on the way
     try:
         reached = _run_timed(sp, stop, ns, watch=watch)
     except Exception as x:                     # a broken hook running away (a negative control)
@@ -737,6 +744,9 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
         repaid = min(debt * 14, t_orig - DELAY_K * 26)
         if not -90 <= ns.now - t_orig + repaid <= 90:
             fl.append('the delay ended %d T off the original less the debt' % (ns.now - t_orig + repaid))
+    extra = sorted(m for m in marks if m[1] not in (get(m[0]), so.memory[m[0]]))
+    if extra:                           # the original's black ink of the first step, on show when the beam is there
+        fl.append('the goal cube\'s lid had another colour on the way: %s' % ', '.join('%04X %02X' % m for m in extra))
     if kind == 'bubble':                # its time goes to the debt, but for some 600 T outside the window
         owed = (ns.page[PACE + 4] | ns.page[PACE + 5] << 8) - debt
         if not speed and not debt and not 0 <= ns.now - t_orig - 14 * owed <= 1000:
@@ -774,7 +784,7 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
         model.bubble_on(get, R)
     elif kind == 'over':
         model.words_on(get)
-    elif kind != 'delay':
+    elif kind not in ('delay', 'cube'):
         model.clear()
         if any(ns.page[WINDOWS:WINDOWS + NLIVE * WC * WR]):
             fl.append('a cleared layer still holds pixels: the next figure in it would show them')
@@ -1077,6 +1087,7 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('the speech bubble over the cleared screen before the menu', 'neg_wipe', b'\0\0\0'),
     ('GAME OVER hidden by the speech bubble', 'neg_over', b'\0\0\0'),
     ('the speech bubble not shown', 'neg_bub', b'\0\0\0'),
+    ('the black marks on the goal cube\'s lid (its ink in a second step)', 'neg_cube', b'\0'),
     (CUBE, 'neg_end', b'\x32' + CUBE_CELL.to_bytes(2, 'little')),
 )
 
