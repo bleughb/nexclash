@@ -1,0 +1,190 @@
+{
+ "name": "video_pool",
+ "game": "Video Pool (48K)",
+ "doc": "video_pool.md",
+ "engine": "video_pool",
+ "reference": "video_pool",
+ "inputs": {
+  "snapshot": {
+   "name": "video_pool.z80",
+   "md5": "177d1df167c04d613866176c5f6ed51d",
+   "path": "video_pool/video_pool.z80",
+   "note": "the file to process, in the intro"
+  },
+  "recordings": [
+   {
+    "name": "rec.rzx",
+    "md5": "5c29ce2116b9d9c34f2464aed1aba7a7",
+    "path": "video_pool/rec.rzx",
+    "role": "verify: a person's whole game, twelve tables and the name entry (48,042 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "video_pool"
+ ],
+ "own_modules": [
+  "video_pool"
+ ],
+ "data": [
+  "asm/video_pool_hooks.asm",
+  "docs/profiles/video_pool.json",
+  "docs/sites/video_pool.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "rec.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 25,
+  "note": "auto: every interrupt of the replay run whole, and every draw, clear and first half of a move outside it: the original with its ball drawer silent and the converted game from one state: registers with R, memory and screen equal, the hooks' list equal to the list the game's own draws make, every sprite pixel against the balls' own graphics, no sprite written while the beam is on its lines; the collected events at the four speeds, 640 made-up draws at the edges and under the beam, clears with balls everywhere; both option builds; 12 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "video_pool.nex",
+   "md5": "9610ac66f52d2058040c2b42887f2300"
+  },
+  "sprites": {
+   "file": "video_pool_sprites.nex",
+   "md5": "913714c0eb85a552af9a8ecb1649bbb1"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Video Pool (48K)",
+  "engine_col": "video_pool (video_pool.md)",
+  "build": "video_pool_sprites.nex (the seven balls and the aim cross as sprites in fixed colours over the unchanged table)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then B3."
+ },
+ "checks": [
+  "asm2profile:video_pool"
+ ],
+ "techniques": [
+  {
+   "application": "video_pool.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R given back by every hook as the original leaves it: the game aims with it",
+   "phases": []
+  },
+  {
+   "application": "video_pool.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the silent drawer at 28 MHz, the caller's speed back after it",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/video_pool.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "a break shot frame by frame in an emulator with memory waits; every interrupt of the replay in the simulator",
+   "result": "a draw takes the original's time; the build at most 2 frames ahead during a break shot, level again after it"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/video_pool.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every interrupt and draw of the replay with the ball drawer silent",
+   "result": "registers and memory stay the original's: nothing reads the balls' pixels"
+  },
+  "decision": "sprites switched as the game's XOR draws switch the balls",
+  "next_experiment": "hardware: the balls roll as in the original, none is left behind, the break shot keeps its speed"
+ },
+ "built_from": {
+  "sources": "6c4130d02b743e68",
+  "outputs": {
+   "sprites": "913714c0eb85a552af9a8ecb1649bbb1"
+  }
+ },
+ "results": [
+  {
+   "application": "video_pool.r",
+   "check": "registers with R, memory and screen after every interrupt and every draw outside it; every sprite pixel against the balls' graphics",
+   "scope": "the recording",
+   "evidence": "games/video_pool.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "913714c0"
+  }
+ ],
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "913714c0eb85a552af9a8ecb1649bbb1",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 1461 (build frame 1459): 1 open pixel(s) at (3, 128))",
+    "player-colour": "4 of 27 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 7 figure(s), never read at any moment (first frame 1461 (build frame 1459) at (0, 128))",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 1461 (build frame 1459) at (0, 128))"
+   },
+   "look_open": {
+    "c": "the outline of 1 of 7 figure(s), never read at any moment (first frame 1461 (build frame 1459) at (0, 128)); holes in 1 figure(s) the original never shows in th",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 861, (197, 98): look there)",
+    "h": "the gaps of 1 of 7 figure(s), never told from the scenery in the sprite's place and pose (first frame 1461 (build frame 1459) at (0, 128))"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "e26bb2625f25cf4e0cea2722ec69dc49",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   },
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "913714c0eb85a552af9a8ecb1649bbb1",
+    "note": "rebuilt under the same version number",
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
+}
