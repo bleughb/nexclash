@@ -56,8 +56,9 @@ NPLAYER = 6
 COLOURS = {0: (0xB6, 'dark white, 9 bit (Jones: images 0-5)'), 1: (0xE0, 'bright red (type 1, birds: image 7)'),
            2: (0xE3, 'bright magenta (type 2, snakes: images 8, 9)'), 3: (0xFF, 'white (type 3, bubble: image 10)'),
            4: (0xF0, 'orange (type 4, arrows: image 12)'), 5: (0x1C, 'bright green (type 5, boulders: image 13)'),
-           6: (0xF6, 'pink (type 6, the idol: image 14)'), 7: (0xDF, 'pale green-white (type 7, water and spikes: images 6, 11)')}
+           6: (0xF6, 'pink (type 6, the idol: image 14)'), 7: (0xDF, 'pale green-white (type 7, spikes: image 11; the water, image 6, stays as the game draws it)')}
 NINTH = {0: 1}
+SCENERY = (6,)                     # images left to the game's own drawing (an empty pattern): the water's surface, black holes in blue paper and blue ink below
 SWAP = S('local.record.swap')
 STATE = 2 * NREC                                       # not-address: V_PAR (12 parities) then V_MAP (12 pair ids)
 
@@ -67,16 +68,17 @@ def load_profile():
     return enginekit.load_profile('antiquity_jones')
 
 
-def patterns(snap):
+def patterns(snap, scenery=SCENERY):
     """The sprite patterns, one a frame number: the 32 bytes of the shift-0 picture (2 bytes a row, 16 rows), each bit an ink index 1
-    nibble. Read from the snapshot through the game's own image table. -> bytes (frames * 128)."""
+    nibble; the images of `scenery` are empty. Read from the snapshot through the game's own image table. -> bytes (frames * 128)."""
     gfx = sitetable.read(snap, S('local.gfx.base_var'), 4)
     table, base = gfx[0] | gfx[1] << 8, gfx[2] | gfx[3] << 8
     img = sitetable.read(snap, table, 30)
     frames = max(img[2 * i] + img[2 * i + 1] for i in range(15))
+    empty = {img[2 * i] + k for i in scenery for k in range(img[2 * i + 1])}
     out = bytearray()
     for f in range(frames):
-        raw = sitetable.read(snap, base + f * PAT_BYTES, 32)
+        raw = bytes(32) if f in empty else sitetable.read(snap, base + f * PAT_BYTES, 32)
         for row in range(16):
             for byte in raw[row * 2:row * 2 + 2]:
                 for k in range(0, 8, 2):
@@ -104,6 +106,7 @@ class Patch:
         bring_rom128(self, ROM_PAGE)
         self.sites = []
         self.start_pc = START_PC
+        self.scenery = SCENERY
         self.omit = set()                            # site kinds left unpatched (the negative controls)
 
     def new_sites(self):
@@ -139,7 +142,7 @@ class Patch:
         ram[SCRATCH - hwaddr.SCREEN:end - hwaddr.SCREEN] = self.hooks
         ram[V_PAR - hwaddr.SCREEN:V_PAR - hwaddr.SCREEN + STATE] = bytes(NREC) + bytes(range(NREC))
         snap.banks[5], snap.banks[2] = bytes(ram[:0x4000]), bytes(ram[0x4000:])   # not-address: bank size
-        self.hook_page_data = patterns(snap)
+        self.hook_page_data = patterns(snap, self.scenery)
         if len(self.hook_page_data) > 0x2000:
             raise ValueError('patterns do not fit the stub bank page')
         snap.pc = self.start_pc
@@ -549,14 +552,23 @@ def event(patch, pc, get, R, ns, psite, Sim, st, M=None):
             fails.append('truth run did not finish')
             ink_old = ink_old or set()
             ink_new = ink_new or set()
-        # plot entry: the sprites must cover everything the plot touches
+        # an image of the scenery: its pixels are the game's own, no sprite shows them (the spawn plots the current fields)
+        own = set()
+        if get(ixv + 1) in SCENERY and kind != 'draw':
+            own, ink_old = own | (ink_old or set()), set()
+            if kind == 'spawn':
+                ink_new = set()
+        if get(ixv + 6) in SCENERY and kind in ('pair', 'draw'):
+            own, ink_new = own | (ink_new or set()), set()
+        st['scenery pixels left to the game'] += len(changed & own)
+        # plot entry: the sprites must cover everything else the plot touches
         if not _run(sp, entry, 300000):
             fails.append('hook did not reach the plot')
         vis = ns.record(rec)
-        miss = [q for q in changed if q not in vis]
+        miss = [q for q in changed if q not in vis and q not in own]
         if miss:
             fails.append(('a pixel the plot changes is not under a sprite', miss[:3]))
-        st['pixels checked under sprites'] += len(changed)
+        st['pixels checked under sprites'] += len(changed - own)
         need = []
         if kind in ('pair', 'erase'):
             need += [(q, typ_old) for q in (ink_old or ())]
@@ -725,7 +737,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, first_fail=Fals
     def on_pc(pc, sim):
         R, M = sim.registers, View(sim.memory)
         if box['ns'] is None:
-            patch.hook_page_data = patterns(_Mem(M))
+            patch.hook_page_data = patterns(_Mem(M), patch.scenery)
             for img, (first, count) in enumerate(_image_table(M)):
                 owner.update({first + k: 'Jones' if img < NPLAYER else img for k in range(count)})
             box['ns'] = setup_machine(patch, M.__getitem__, list(R), Sim)
@@ -945,9 +957,9 @@ def negative_patches(patch):
     """[(name, a broken Patch)]: each one fails somewhere the recording or the unit cases go."""
     out = []
 
-    def variant(name, hooks=None, omit=()):
+    def variant(name, hooks=None, omit=(), scenery=SCENERY):
         v = Patch(patch.prof, hooks if hooks is not None else patch.hooks)
-        v.omit = set(omit)
+        v.omit, v.scenery = set(omit), scenery
         out.append((name, v))
     variant('pair exit forgets the hide and the flip', _patched_hooks(patch, 'neg_pair', 3, b'\xc9\x00\x00'))
     variant('erase exit forgets the hide', _patched_hooks(patch, 'neg_erase', 0, b'\xc9\x00\x00'))
@@ -955,6 +967,7 @@ def negative_patches(patch):
     variant('sprite X not masked to even', _patched_hooks(patch, 'neg_x', 0, b'\xe6\xff'))
     variant('hide the wrong slot', _patched_hooks(patch, 'neg_hide', 0, b'\x00'))
     variant('Jones in the colour of his record\'s type', _patched_hooks(patch, 'neg_type', 0, b'\x00\x00'))
+    variant('the water as a sprite', scenery=())
     variant('room draw without the hide', omit=('room',))
     variant('room draw hides before the wipe', _patched_hooks(patch, 'h_room', 0, b'\xcd' + patch.syms['hk_hide_all'].to_bytes(2, 'little')
                                                              + b'\xcd' + S('local.room.draw').to_bytes(2, 'little')))
@@ -1010,9 +1023,9 @@ def auto(a, z80, name, out, say):
             c['hook T'] / fr, 100.0 * c['hook T'] / fr / 70908, c['most hook T in one event']))
         ok = ok and not fails
         say('Verify    : %s  %d frames, %d plots (%d pair, %d draw, %d erase), %d sort swaps, %d room draws, %d start, %d exit, %d pixels the game\'s plots '
-            'change all under a sprite, %d figure attribute writes, %d frame-wait checks, %d colour checks, %d figures standing through a room draw, %d interrupts from the exit to the hide, most sprites %d -> %s' % (
+            'change all under a sprite, %d more of the water left to the game, %d figure attribute writes, %d frame-wait checks, %d colour checks, %d figures standing through a room draw, %d interrupts from the exit to the hide, most sprites %d -> %s' % (
                 os.path.basename(str(r)), c['frames'], c['pair'] + c['draw'] + c['erase'], c['pair'], c['draw'], c['erase'], c['swap'], c['room'],
-                c['start'], c['exit'], c['pixels checked under sprites'], c['figure attribute writes'], c['wait checks'], c['colour checks'], c['old figures standing through a room draw'], c['interrupts after the exit'], c['most sprites'],
+                c['start'], c['exit'], c['pixels checked under sprites'], c['scenery pixels left to the game'], c['figure attribute writes'], c['wait checks'], c['colour checks'], c['old figures standing through a room draw'], c['interrupts after the exit'], c['most sprites'],
                 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         for k, v in ex.items():
             say('            %s: %s' % (k, str(v)[:240]))

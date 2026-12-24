@@ -472,7 +472,7 @@
    "doc": "antiquity_jones.md",
    "nex": {
     "plain": "13dd13a9d8ec98b991c9610158657107",
-    "sprites": "30c303e58ffc1aa6308134fbdbb20824"
+    "sprites": "3f9d4e85b501ac3bf4fd0ad21e8429a8"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -492,7 +492,7 @@
      "proof": "differential",
      "nex": {
       "plain": "13dd13a9d8ec98b991c9610158657107",
-      "sprites": "30c303e58ffc1aa6308134fbdbb20824"
+      "sprites": "3f9d4e85b501ac3bf4fd0ad21e8429a8"
      },
      "grade": "human-played",
      "mark": "beta",
