@@ -337,6 +337,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Mercenary: Escape from Targ (48K) (mercenary): `mercenary.nex` 9b4c691f5c84a6394d4900795509d395, `mercenary_sprites.nex` 3b9567f43a03c2337dc6c68e5a4d8734, `mercenary_fast.nex` 197c90a5deffc6315fec1d42e739ffa0; verified never
 - Mikie (48K) (mikie): `mikie.nex` 6b3e4b8f38e00039800e50fbce5723e3, `mikie_sprites.nex` 77b677a53dec4d8eaf7ba652ba1b5140; verified 2026-12-21
 - Ms. Pac-Man (128K) (ms_pac_man): `ms_pac_man.nex` 03611b1ca82657d004baaf57fa471bf4, `ms_pac_man_sprites.nex` 4f4abe8269f1d2cc36f57cbc801e4afb; verified never
+- Navy Moves, part 1 (48K) (navy_moves): `navy_moves.nex` 007f1e9e011324a714297160fab2c914, `navy_moves_sprites.nex` 66dd8e8a03b51785670a94d4fe6cb7ce, `navy_moves_nooutline.nex` de12857bc0f08c6b3aae9f64bf6d2f55, `navy_moves_seethrough.nex` ed808b1fdc2015f3b8c2d9cf1cd5dd08; verified never
 - Nebulus (48K) (nebulus): `nebulus.nex` 7b4464d1e42aa0106d044e4333da7952, `nebulus_sprites.nex` 39cd9d980d7e1542e790f38b4753a2f3; verified never
 - Nether Earth (48K) (nether_earth): `nether_earth.nex` bc601e5995fd3cea2c94bede237f6b22, `nether_earth_sprites.nex` 61a2425aacff5ea8f4cbe2511ad011f3; verified 2026-12-22
 - Pang (128K) (pang): `pang.nex` b49112ee89b32d52f396da3188d5d5ab, `pang_sprites.nex` 0ac348b7db5c78e38bcac57700bfddf6, `pang_nooutline.nex` b77a44c3121d154a2b12629df911b223, `pang_yellow.nex` cb659461af55466a77122427b6b0b289, `pang_magenta.nex` c04f4a0dcb290f7aa8b124e9ee2a46ac; verified never

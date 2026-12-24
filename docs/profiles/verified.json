@@ -6083,6 +6083,36 @@
     }
    ]
   },
+  "d41ea35f410b311e941c02f45739a440": {
+   "game": "Navy Moves, part 1 (48K)",
+   "doc": "navy_moves.md",
+   "nex": {
+    "plain": "007f1e9e011324a714297160fab2c914",
+    "sprites": "66dd8e8a03b51785670a94d4fe6cb7ce",
+    "nooutline": "de12857bc0f08c6b3aae9f64bf6d2f55",
+    "seethrough": "ed808b1fdc2015f3b8c2d9cf1cd5dd08"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "navy_moves",
+     "game": "Navy Moves, part 1 (48K)",
+     "doc": "navy_moves.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "007f1e9e011324a714297160fab2c914",
+      "sprites": "66dd8e8a03b51785670a94d4fe6cb7ce",
+      "nooutline": "de12857bc0f08c6b3aae9f64bf6d2f55",
+      "seethrough": "ed808b1fdc2015f3b8c2d9cf1cd5dd08"
+     },
+     "grade": "human-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "e2dc6d0ab472ea80442991a6d7165db4": {
    "game": "Navy SEALs (128K)",
    "doc": "navy_seals.md",
