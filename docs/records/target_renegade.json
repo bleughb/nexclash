@@ -281,6 +281,15 @@
    "note": "Jon Attree's Target: Renegade .nxc v1.2 (published, github.com/jattree/nxc): engine renegade_v12, picked by engines.py only with NEXCLASH_REWORK=target_renegade_v12. The v1.1 hook-speed pass (RAM content cache, 28 MHz plot hooks, caller's speed kept), the Enhanced paint, v1.0's loading-screen stub (bank 20) and v1.2's v2.10 fix-up layout; inputs beside the snapshot, never in the references."
   }
  ],
+ "speed": {
+  "build": "d8e3e19f2d92cad896b4931fa0c9162a",
+  "pace": 0.9979,
+  "worst": 0.9957,
+  "how": "emulator (JNext), start + speed test against target_renegade.nex",
+  "frames": 1464,
+  "updates": 486,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

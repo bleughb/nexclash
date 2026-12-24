@@ -380,6 +380,15 @@
    "evidence": "games/simpsons.md#owner-sheet-and-test-results-version-12"
   }
  ],
+ "speed": {
+  "build": "87610d5d4efdf50a309c864a2a5f8b60",
+  "pace": 1.0,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against simpsons_l1.z80",
+  "frames": 1472,
+  "updates": 1228,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

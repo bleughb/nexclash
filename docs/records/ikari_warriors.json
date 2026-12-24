@@ -282,6 +282,15 @@
   },
   "date": "2026-12-02"
  },
+ "speed": {
+  "build": "3a063dfb187e60010525ea2528dd0985",
+  "pace": 1.0051,
+  "worst": 0.9893,
+  "how": "emulator (JNext), start + speed test against ikari_warriors.nex",
+  "frames": 1451,
+  "updates": 506,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

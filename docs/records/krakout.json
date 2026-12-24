@@ -260,6 +260,15 @@
   "accepted": "krakout",
   "via": "row"
  },
+ "speed": {
+  "build": "81e70438353d96fb6b3ab34ad9de6096",
+  "pace": 0.9558,
+  "worst": 0.9267,
+  "how": "emulator (JNext), start + speed test against krakout.nex",
+  "frames": 1049,
+  "updates": 1250,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

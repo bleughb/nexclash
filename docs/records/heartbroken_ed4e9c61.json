@@ -159,6 +159,15 @@
   "accepted": "heartbroken",
   "via": "row"
  },
+ "speed": {
+  "build": "245d02e5f7be4247daf9a6ef6c9eeaf6",
+  "pace": 0.9937,
+  "worst": 0.9945,
+  "how": "emulator (JNext), start + speed test against heartbroken_ed4e9c61.nex",
+  "frames": 1214,
+  "updates": 341,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

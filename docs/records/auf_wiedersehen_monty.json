@@ -228,6 +228,15 @@
   "decision": "Figures as sprites in the game's own colours over the kept composite drawing, the attribute paint off (the standing default).",
   "next_experiment": "A board run of the 1.1 build with turbo chosen: speed kept in play, no stray sprites."
  },
+ "speed": {
+  "build": "ad20fe1d69ccc920798b6c1dc5ba89d9",
+  "pace": 0.9979,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against auf_wiedersehen_monty.nex",
+  "frames": 1469,
+  "updates": 726,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "silver",
   "version": "1.0",

@@ -357,6 +357,15 @@
   },
   "date": "2026-12-03"
  },
+ "speed": {
+  "build": "b76b02c2b82192d7e8f005b4edd6fd9f",
+  "pace": 1.0,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against stormlord.nex",
+  "frames": 1450,
+  "updates": 727,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

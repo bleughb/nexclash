@@ -366,6 +366,15 @@
   },
   "date": "2026-11-28"
  },
+ "speed": {
+  "build": "c012477004ecd176dd3f8e3616e0dfa6",
+  "pace": 1.0134,
+  "worst": 0.9926,
+  "how": "emulator (JNext), start + speed test against Trantor - The Last Stormtrooper (1987)(Go!).nex",
+  "frames": 1394,
+  "updates": 293,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

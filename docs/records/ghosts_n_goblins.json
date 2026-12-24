@@ -304,6 +304,15 @@
   },
   "date": "2026-12-02"
  },
+ "speed": {
+  "build": "49b9383466196c36335b50943e6101b4",
+  "pace": 1.0,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against ghosts_n_goblins.nex",
+  "frames": 1450,
+  "updates": 676,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.7",

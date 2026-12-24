@@ -311,6 +311,15 @@
   },
   "date": "2026-12-02"
  },
+ "speed": {
+  "build": "d9d24db1042374a3647a28c55a787774",
+  "pace": 0.9999,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against Moley Christmas (1987)(Gremlin Graphics Software - Your Sinclair).nex",
+  "frames": 1560,
+  "updates": 753,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

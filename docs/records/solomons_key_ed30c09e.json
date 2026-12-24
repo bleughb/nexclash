@@ -121,6 +121,15 @@
   "accepted": "solomons_key",
   "via": "row"
  },
+ "speed": {
+  "build": "736896965165fae19139f02131d3088d",
+  "pace": 0.9975,
+  "worst": 0.9957,
+  "how": "emulator (JNext), start + speed test against solomons_key_ed30c09e.nex",
+  "frames": 1446,
+  "updates": 570,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

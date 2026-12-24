@@ -960,6 +960,15 @@
   "date": "2026-12-10",
   "accepted": "cobra"
  },
+ "speed": {
+  "build": "9b10ddf0b74a181265938e83437bc61d",
+  "pace": 0.9999,
+  "worst": 0.7099,
+  "how": "emulator (JNext), start + speed test against cobra.nex",
+  "frames": 1701,
+  "updates": 559,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.5",

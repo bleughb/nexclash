@@ -262,6 +262,15 @@
   "accepted": "thunderbirds",
   "via": "row"
  },
+ "speed": {
+  "build": "eda99c4e784aca9d1d3797ab4ba68c65",
+  "pace": 0.9958,
+  "worst": 0.9744,
+  "how": "emulator (JNext), start + speed test against thunderbirds.nex",
+  "frames": 1463,
+  "updates": 679,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

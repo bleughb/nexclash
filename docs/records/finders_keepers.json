@@ -260,6 +260,15 @@
   "decision": "Every figure with its own ink as sprite n over its own pixels in its ink, the painter skipped for it; whole-cell figures kept as drawn (the defaults).",
   "next_experiment": "A human recording through the castle rooms: replay IDENTICAL with every negative control caught."
  },
+ "speed": {
+  "build": "ba99b0cb1058987d0ab4549eac9ce46e",
+  "pace": 0.9447,
+  "worst": 0.907,
+  "how": "emulator (JNext), start + speed test against finders_keepers.nex",
+  "frames": 1360,
+  "updates": 1026,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

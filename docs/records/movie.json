@@ -318,6 +318,15 @@
   "decision": "Retain native logic and depth ordering; keep optional colour composition in Layer 2. Explicit painted additions/erasures are checked by a separate original-parameter colour oracle.",
   "next_experiment": "After artwork approval, full replay verification and all three disposable-loader modes must pass with byte-identical NXC reconstruction; pace must remain within 2% in the measured steady scenes."
  },
+ "speed": {
+  "build": "ca40e11410641189f5dcbd190bb5a2a4",
+  "pace": 0.9996,
+  "worst": 0.9993,
+  "how": "emulator (JNext), start + speed test against movie.nex",
+  "frames": 1040,
+  "updates": 221,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

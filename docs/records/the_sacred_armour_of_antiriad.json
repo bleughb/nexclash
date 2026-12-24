@@ -254,6 +254,15 @@
   "accepted": "the_sacred_armour_of_antiriad",
   "via": "row"
  },
+ "speed": {
+  "build": "0b30b6193bdea99adfdae837adf1bfa1",
+  "pace": 0.9723,
+  "worst": 0.937,
+  "how": "emulator (JNext), start + speed test against the_sacred_armour_of_antiriad.nex",
+  "frames": 1271,
+  "updates": 1149,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

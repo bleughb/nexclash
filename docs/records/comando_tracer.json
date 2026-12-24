@@ -478,6 +478,15 @@
    "note": "the test copy (English option and the game-over fix); a rebuild picks a fresh package key, so the NEX MD5s above are the reproducible ones"
   }
  },
+ "speed": {
+  "build": "a70ebf33d22b2f2d7708c130a0cea65b",
+  "pace": 0.9999,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against Comando Tracer (1989)(Dinamic Software)(es).nex",
+  "frames": 1450,
+  "updates": 727,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.1",

@@ -243,6 +243,15 @@
   "accepted": "el_misterio_del_nilo",
   "via": "row"
  },
+ "speed": {
+  "build": "07363a9d4bed18372b8cf23becc84f5a",
+  "pace": 0.9426,
+  "worst": 0.9144,
+  "how": "emulator (JNext), start + speed test against el_misterio_del_nilo.nex",
+  "frames": 2186,
+  "updates": 654,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

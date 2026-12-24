@@ -255,6 +255,15 @@
   "accepted": "druid",
   "via": "row"
  },
+ "speed": {
+  "build": "c30dbe391fad5f3e0372738839a9f0ba",
+  "pace": 1.0,
+  "worst": 0.999,
+  "how": "emulator (JNext), start + speed test against druid.nex",
+  "frames": 1300,
+  "updates": 435,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

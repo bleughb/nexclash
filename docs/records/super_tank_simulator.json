@@ -426,6 +426,15 @@
   },
   "date": "2026-12-02"
  },
+ "speed": {
+  "build": "c3ca92cde600fcd37c8ce18890eb1197",
+  "pace": 0.9894,
+  "worst": 0.9883,
+  "how": "emulator (JNext), start + speed test against super_tank_simulator.nex",
+  "frames": 1027,
+  "updates": 280,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.3",

@@ -308,6 +308,15 @@
   "next_experiment": "Check the 1.3 scroll, sound and restart on KS3."
  },
  "version": "1.3",
+ "speed": {
+  "build": "8e80296872c6605582742099f5abe4c3",
+  "pace": 0.9849,
+  "worst": 0.9872,
+  "how": "emulator (JNext), start + speed test against altered_beast.nex",
+  "frames": 1077,
+  "updates": 179,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.1",

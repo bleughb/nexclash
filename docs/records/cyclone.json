@@ -236,6 +236,15 @@
   },
   "date": "2026-12-02"
  },
+ "speed": {
+  "build": "3df74d9cf0af961091deac17c7cb2594",
+  "pace": 1.0023,
+  "worst": 0.9952,
+  "how": "emulator (JNext), start + speed test against cyclone.nex",
+  "frames": 1442,
+  "updates": 205,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.4",

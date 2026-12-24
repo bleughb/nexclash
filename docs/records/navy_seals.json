@@ -292,6 +292,15 @@
   "accepted": "navy_seals",
   "via": "row"
  },
+ "speed": {
+  "build": "e487fe9e7aa21a67cd78d25155141573",
+  "pace": 1.0006,
+  "worst": 0.9998,
+  "how": "emulator (JNext), start + speed test against navy_seals.nex",
+  "frames": 1471,
+  "updates": 519,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",
