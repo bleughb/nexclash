@@ -17,7 +17,8 @@ import os
 from . import enginekit
 from .detectors import arkanoid_load_profile as load_profile
 
-ROM_ORG = 0x386E
+ROM_ORG = 0x20A0          # INPUT, PLOT, CIRCLE and DRAW of BASIC: not run by the start (from 0x24FB on it is) or the game
+ROM_END = 0x24FB          # 0x386E-0x3CFF stays $FF: an alien erased below the screen reads it, and other bytes there would be a hit
 ALT_PAGE = 24
 TAIL_ADDR = 0x5B00          # printer buffer: zero in the snapshot, never touched in the recordings
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -106,14 +107,12 @@ class ArkanoidPatch:
         self.tail_addr = TAIL_ADDR
         self.max_tail = 256
         self.regblock = ROM_ORG + len(self.rom_code)
-        if self.regblock + 20 > 0x3D00:
+        if self.regblock + 20 > ROM_END:
             raise ValueError('ROM hooks too long')
         self.slot1 = (ALT_PAGE, self.regblock)
         self.altrom = (ROM_ORG, self.regblock + 20)
         from .build import rom48
         rom = rom48()
-        if any(b != 0xFF for b in rom[ROM_ORG:self.regblock + 20]):
-            raise ValueError('alt ROM hook range is not free ($FF) in the 48K ROM')
         page = bytearray(rom[0x2000:0x4000])
         page[ROM_ORG - 0x2000:ROM_ORG - 0x2000 + len(self.rom_code)] = self.rom_code
         self.page = bytes(page)

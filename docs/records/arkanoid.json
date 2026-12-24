@@ -112,16 +112,16 @@
   },
   "sprites": {
    "file": "arkanoid_sprites.nex",
-   "md5": "cf5589795b281d555be085094bd10f41"
+   "md5": "1a54138ea899da04024654f4dcdfe431"
   }
  },
  "repro": [],
  "status": {
   "title": "Arkanoid",
   "engine_col": "arkanoid (arkanoid.md)",
-  "build": "arkanoid_sprites.nex 5c95f67d",
+  "build": "arkanoid_sprites.nex 1.1 1a54138e",
   "software": "Verify IDENTICAL on 6 bot recordings; unit PASS; 8 negatives detected (no human recording)",
-  "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good; floating bus at port 0xFF is load-bearing",
+  "hardware": "1.0 on a KS3 (System/Next 26.11a): played by the owner 2026-11-26, good; 1.1 not played on a board yet; floating bus at port 0xFF is load-bearing",
   "next": "owner decision: little clash to remove (see arkanoid.md)"
  },
  "checks": [
@@ -141,17 +141,17 @@
    "application": "arkanoid.screen-readers",
    "check": "state.rzx-differential",
    "status": "pass",
-   "build": "5c95f67d",
-   "scope": "6 recordings, 55443 frames, 22.5M sprite pixels IDENTICAL (2026-11-02, stamped, 5c95f67d); bots, no human; cheat rounds 9, 17, 25, 33; no hardware",
+   "build": "1a54138e",
+   "scope": "6 recordings, 55443 frames, 22.5M sprite pixels IDENTICAL (2026-12-25, stamped, 1a54138e); bots, no human; cheat rounds 9, 17, 25, 33; no hardware",
    "evidence": "games/arkanoid.md \"Results\""
   }
  ],
  "checked": {
   "deps": {
-   "asm/arkanoid_hooks.asm": "4eb397df27d9e49d",
-   "docs/profiles/arkanoid.json": "7a3d75d1999c27fa",
+   "asm/arkanoid_hooks.asm": "0648e9969d289639",
+   "docs/profiles/arkanoid.json": "b571b253448ad5d2",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/arkanoid.py": "3a9c11222701f35d",
+   "nexclash/arkanoid.py": "a2252e2af502706c",
    "nexclash/build.py": "44f7890e3c16fd7f",
    "nexclash/buildcore.py": "d743e17d853f8078",
    "nexclash/codescan.py": "cf8b5411c5c0e595",
@@ -176,7 +176,7 @@
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
@@ -200,7 +200,8 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "e153eaec0dc05928",
+   "recipe": "0329a9d2e3a4681b",
+   "proof": "1563aceeb5f2e740",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "0dcd41f193ffaf4b"
   },
@@ -210,27 +211,66 @@
  },
  "verified": {
   "deps": {
-   "asm/arkanoid_hooks.asm": "4eb397df27d9e49d",
-   "docs/profiles/arkanoid.json": "7a3d75d1999c27fa",
-   "nexclash.py": "b5ed11853a17cab6",
-   "nexclash/arkanoid.py": "6272abbdee48830c",
-   "nexclash/build.py": "e632a2f1f49c8be6",
-   "nexclash/common.py": "cadc6d97da34b4de",
-   "nexclash/dizzy6.py": "d110f92d9d7d50f1",
-   "nexclash/enginekit.py": "bf7b283664f5d81c",
-   "nexclash/engines.py": "bbd51e9052744895",
-   "nexclash/nextboot.py": "374781246571a84f",
-   "nexclash/rzx.py": "02f5605e865de001",
+   "asm/arkanoid_hooks.asm": "0648e9969d289639",
+   "docs/profiles/arkanoid.json": "b571b253448ad5d2",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/arkanoid.py": "a2252e2af502706c",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy1.py": "a195c34a881e1534",
+   "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/l2pal.py": "69b5300cc237cda8",
+   "nexclash/loader.py": "69bd417e450ab5f8",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nxc.py": "93c11233f8be4f6f",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "f7fb56605a7818e2",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "b1466a71781976fa",
-   "skoolkit": "10.1",
-   "recipe": "3683054074ddc336",
-   "rom": "sinclair"
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/tid128.py": "79ab2984db563644",
+   "nexclash/tid128_colour.py": "a1b4857e9371e04e",
+   "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
+   "nexclash/tid_layer2.py": "bc9beda611be4d53",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "0329a9d2e3a4681b",
+   "proof": "1563aceeb5f2e740",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "0dcd41f193ffaf4b"
   },
-  "date": "2026-12-01"
+  "date": "2026-12-25",
+  "accepted": "arkanoid",
+  "via": "row"
  },
  "feasibility": {
   "pacing": {
@@ -251,7 +291,7 @@
   "next_experiment": "A board run of 1.1 (automap off): play to round 3, no stray sprites."
  },
  "speed": {
-  "build": "cf5589795b281d555be085094bd10f41",
+  "build": "1a54138ea899da04024654f4dcdfe431",
   "pace": 0.9947,
   "worst": 0.9919,
   "how": "emulator (JNext), start + speed test against arkanoid.nex",
@@ -285,6 +325,12 @@
      "machine": "KS3",
      "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-26, good"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "1a54138ea899da04024654f4dcdfe431",
+    "note": "the hooks moved out of ROM space the game reads (a figure below the screen)"
    }
   ]
  }
