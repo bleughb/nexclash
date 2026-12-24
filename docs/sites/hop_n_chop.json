@@ -1,0 +1,479 @@
+{
+ "game": "hop_n_chop",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "start.entry",
+   "addr": "0xE415",
+   "bytes": "cb2e00e110f2",
+   "mask": "ffffffffffff",
+   "note": "the snapshot's PC (instructions menu)"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xE700",
+   "bytes": "214ee3e5af47772310fcd1",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the figure drawer, 24 x 24 through a mask: LD HL,buffer / PUSH HL / 256 bytes cleared / POP DE. Patched: JP e_fig, which clears the buffer itself and goes on at local.plotter.body"
+  },
+  {
+   "name": "local.plotter.body",
+   "addr": "0xE70E",
+   "bytes": "0606c50e080603e5",
+   "mask": "ffffffffffffffff",
+   "note": "the drawer from LD B,6 on: HL = the picture, DE = the buffer; the build enters here with HL = the cleared buffer (an empty picture)"
+  },
+  {
+   "name": "plotter.write",
+   "addr": "0xE76A",
+   "bytes": "7723dd23",
+   "mask": "ffffffff",
+   "note": "LD (HL),A / INC HL / INC IX: the drawer's store on the screen. Its first byte patched: LD (BC),A, the same time; B counts 4 to 1, so BC is in the ROM and nothing is written"
+  },
+  {
+   "name": "local.plotter.pointer",
+   "addr": "0xE70B",
+   "bytes": "2a7b5c0606",
+   "mask": "ffffffffff",
+   "note": "LD HL,(picture pointer), skipped in the build"
+  },
+  {
+   "name": "local.plotter.position",
+   "addr": "0xE730",
+   "bytes": "c5114ee3",
+   "mask": "ffffffff",
+   "note": "after LD BC,nn, whose operand is the figure's place (x, 175 - line)"
+  },
+  {
+   "name": "plotter.exit",
+   "addr": "0xE773",
+   "bytes": "10ded9c9",
+   "mask": "ffffffff",
+   "note": "DJNZ / EXX / RET: the end of the drawer"
+  },
+  {
+   "name": "local.bubble.end",
+   "addr": "0xB0A7",
+   "bytes": "c9210100",
+   "mask": "ffffffff",
+   "note": "the bubble is on the screen: RET, then the short pause"
+  },
+  {
+   "name": "local.object.draw",
+   "addr": "0xCFB9",
+   "bytes": "cd6ffa2a40e1",
+   "mask": "ffffffffffff",
+   "note": "an object is drawn at its new cell: channel, place, ink, then local.object.print; the unit cases start here"
+  },
+  {
+   "name": "local.object.print",
+   "addr": "0xCFD3",
+   "bytes": "cd59facd43f7",
+   "mask": "ffffffffffff",
+   "note": "CALL print: a flying object printed at its new cell. Patched: CALL e_obj"
+  },
+  {
+   "name": "local.object.new",
+   "addr": "0xACDA",
+   "bytes": "cd59facd43f7c9",
+   "mask": "ffffffffffffff",
+   "note": "CALL print: a flying object's first cell. Patched: CALL e_obj"
+  },
+  {
+   "name": "local.object.end",
+   "addr": "0xACE1",
+   "bytes": "2a3ce1ed4b00e1",
+   "mask": "ffffffffffffff",
+   "note": "LD HL,(object number): the object is taken off its list. Patched: CALL e_off, its sprite goes"
+  },
+  {
+   "name": "local.object.hit",
+   "addr": "0xCCF0",
+   "bytes": "c371d42a3ce1",
+   "mask": "ffffffffffff",
+   "note": "JP to the lost life when an object hits the player. Patched: JP e_hit, its sprite goes"
+  },
+  {
+   "name": "local.object.caught",
+   "addr": "0xCD5C",
+   "bytes": "21dca5cdddf8",
+   "mask": "ffffffffffff",
+   "note": "LD HL,nn: a falling star caught in the bonus room. Patched: CALL e_caught, its sprite goes"
+  },
+  {
+   "name": "attr.writer",
+   "addr": "0xE32D",
+   "bytes": "114f570100022100",
+   "mask": "ffffffffffffffff",
+   "note": "the sky's flash: every cell of one colour gets the next; unpatched"
+  },
+  {
+   "name": "local.flash.end",
+   "addr": "0xE33E",
+   "bytes": "b120f5c9",
+   "mask": "ffffffff",
+   "note": "its last instructions: OR C / JR NZ / RET"
+  },
+  {
+   "name": "local.bubble.start",
+   "addr": "0xAF5D",
+   "bytes": "cd6ffa3e11d7",
+   "mask": "ffffffffffff",
+   "note": "CALL: the speech bubble's print begins, its place is known. Patched: CALL e_bub, what lies under it is cut from the sprites"
+  },
+  {
+   "name": "local.text.line",
+   "addr": "0xA765",
+   "bytes": "217b5ce5215800",
+   "mask": "ffffffffffffff",
+   "note": "LD HL,nn: a line of the big text (20 columns, 2 rows). Patched: CALL e_text, objects under it go"
+  },
+  {
+   "name": "local.room.clear",
+   "addr": "0xAAD5",
+   "bytes": "21cfe6e5210000d1eb7321cee6",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "LD HL,nn: the play area is cleared. Patched: CALL e_clear, all sprites off"
+  },
+  {
+   "name": "local.room.restore",
+   "addr": "0xE78D",
+   "bytes": "210095110040010010edb0c9",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the clean room copied back over the screen: LD HL / LD DE / LD BC,4096 / LDIR / RET"
+  },
+  {
+   "name": "local.room.copy",
+   "addr": "0xE793",
+   "bytes": "010010edb0c9",
+   "mask": "ffffffffffff",
+   "note": "LD BC,4096 / LDIR / RET. Patched: JP e_restore, the same copy one third of the screen at a time; the sprites of each go when it is copied"
+  },
+  {
+   "name": "local.print.char",
+   "addr": "0xFA59",
+   "bytes": "e5d5c5f5d7f1c1d1e1c9",
+   "mask": "ffffffffffffffffffff",
+   "note": "PUSH HL DE BC AF / RST 16 / POPs: prints the character in A"
+  },
+  {
+   "name": "local.print.open",
+   "addr": "0xFA6F",
+   "bytes": "3e02cd0116c34d0d",
+   "mask": "ffffffffffffffff",
+   "note": "opens the screen channel, colours back to the permanent ones"
+  },
+  {
+   "name": "local.life.lost",
+   "addr": "0xD471",
+   "bytes": "cde8aacdc3a8",
+   "mask": "ffffffffffff",
+   "note": "the lost life: sound off, player drawn, bubble"
+  },
+  {
+   "name": "local.enemy.back",
+   "addr": "0xAECE",
+   "bytes": "22765cc9",
+   "mask": "ffffffff",
+   "note": "the return address of the enemies' draw: tells an enemy from the player"
+  },
+  {
+   "name": "local.player.back",
+   "addr": "0xA970",
+   "bytes": "22765cc9",
+   "mask": "ffffffff",
+   "note": "the return address of the player's draw"
+  },
+  {
+   "name": "local.pass.enemy",
+   "addr": "0xAEC8",
+   "bytes": "2100e7cdddf8",
+   "mask": "ffffffffffff",
+   "note": "an enemy's draw, one a pass"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0xC354",
+   "bytes": "2101002244e1",
+   "mask": "ffffffffffff",
+   "note": "after the third enemy's turn: a new round begins"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0x7D00",
+   "kind": "data",
+   "bytes": "000000071800317b000000c0300888c40000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the 34 pictures, five in each 0x300 bytes: 72 bytes of ink, 72 of mask, 3 x 3 characters"
+  },
+  {
+   "name": "local.gfx.font",
+   "kind": "value",
+   "value": "0x9100",
+   "note": "the character set of play: 8 bytes a character from character 0"
+  },
+  {
+   "name": "local.buffer",
+   "kind": "value",
+   "value": "0xE34E",
+   "note": "the drawer's buffer, 256 bytes it clears itself"
+  },
+  {
+   "name": "local.place.x",
+   "kind": "value",
+   "value": "0xE72E",
+   "note": "operand: the figure's left column"
+  },
+  {
+   "name": "local.place.y",
+   "kind": "value",
+   "value": "0xE72F",
+   "note": "operand: 175 - the figure's top line"
+  },
+  {
+   "name": "local.enemy.number",
+   "kind": "value",
+   "value": "0xE144",
+   "note": "1-3, the enemy whose turn it is"
+  },
+  {
+   "name": "local.object.number",
+   "kind": "value",
+   "value": "0xE13C",
+   "note": "1-12, the object whose turn it is"
+  },
+  {
+   "name": "local.object.ink",
+   "kind": "value",
+   "value": "0xE124",
+   "note": "the ink of the object just printed"
+  },
+  {
+   "name": "local.object.at.row",
+   "kind": "value",
+   "value": "0xE140",
+   "note": "the row of the object to draw"
+  },
+  {
+   "name": "local.object.at.column",
+   "kind": "value",
+   "value": "0xE178",
+   "note": "its column"
+  },
+  {
+   "name": "local.object.char",
+   "kind": "value",
+   "value": "0xE194",
+   "note": "its character"
+  },
+  {
+   "name": "local.bubble.row",
+   "kind": "value",
+   "value": "0xE1A4",
+   "note": "the bubble's top row"
+  },
+  {
+   "name": "local.bubble.column",
+   "kind": "value",
+   "value": "0xE138",
+   "note": "the bubble's left column"
+  },
+  {
+   "name": "local.text.row",
+   "kind": "value",
+   "value": "0xE12C",
+   "note": "the row of the line of big text"
+  },
+  {
+   "name": "local.object.table",
+   "kind": "value",
+   "value": "0xE100",
+   "note": "pointer: the objects' directions, word n = object n, 0 = none"
+  },
+  {
+   "name": "local.object.rows",
+   "kind": "value",
+   "value": "0xE0F8",
+   "note": "pointer: the objects' rows"
+  },
+  {
+   "name": "local.object.columns",
+   "kind": "value",
+   "value": "0xE0FC",
+   "note": "pointer: the objects' columns"
+  },
+  {
+   "name": "local.room.number",
+   "kind": "value",
+   "value": "0xE17C",
+   "note": "the room, 1-52"
+  },
+  {
+   "name": "local.room.enter",
+   "addr": "0xDA1A",
+   "bytes": "cd9dd3210600",
+   "mask": "ffffffffffff",
+   "note": "a room is entered: its number and the player's place are set; the later rooms' test starts here"
+  },
+  {
+   "name": "local.branch.next",
+   "addr": "0xD766",
+   "bytes": "21000022dce1",
+   "mask": "ffffffffffff",
+   "note": "the next branch begins"
+  },
+  {
+   "name": "local.tree.gone",
+   "addr": "0xC244",
+   "bytes": "2af8e1e52100",
+   "mask": "ffffffffffff",
+   "note": "the flash of a tree whose logs are all taken, while its counter runs"
+  },
+  {
+   "name": "local.world.number",
+   "kind": "value",
+   "value": "0xE1B4",
+   "note": "1-4, the world"
+  },
+  {
+   "name": "local.world.branch",
+   "kind": "value",
+   "value": "0xE24C",
+   "note": "1-3, the branch of the world"
+  },
+  {
+   "name": "local.world.low",
+   "kind": "value",
+   "value": "0xE180",
+   "note": "the room before the branch's first"
+  },
+  {
+   "name": "local.world.high",
+   "kind": "value",
+   "value": "0xE260",
+   "note": "the branch's last room"
+  },
+  {
+   "name": "local.throw.ink",
+   "kind": "value",
+   "value": "0xE1B0",
+   "note": "the ink of what the player throws"
+  },
+  {
+   "name": "local.bonus.star",
+   "kind": "value",
+   "value": "0xE1E8",
+   "note": "1-7 in the bonus room, else 0"
+  },
+  {
+   "name": "local.tree.number",
+   "kind": "value",
+   "value": "0xE1F8",
+   "note": "the tree that flashes, 0 = none"
+  },
+  {
+   "name": "local.tree.count",
+   "kind": "value",
+   "value": "0xE1FC",
+   "note": "its rounds of colours left"
+  },
+  {
+   "name": "local.twinkle.row",
+   "kind": "value",
+   "value": "0xE228",
+   "note": "the row of the item whose top twinkles (2 cells), 0 = none"
+  },
+  {
+   "name": "local.twinkle.column",
+   "kind": "value",
+   "value": "0xE230",
+   "note": "its column"
+  },
+  {
+   "name": "local.shining.row",
+   "kind": "value",
+   "value": "0xE21C",
+   "note": "the row of the thing that shines (4 x 2 cells) while its switch is 1"
+  },
+  {
+   "name": "local.shining.column",
+   "kind": "value",
+   "value": "0xE220",
+   "note": "its column"
+  },
+  {
+   "name": "local.shining.switch",
+   "kind": "value",
+   "value": "0xE1F0",
+   "note": "1: it is on the screen"
+  },
+  {
+   "name": "local.table.low",
+   "kind": "value",
+   "value": "0xE84A",
+   "note": "table: the room before each branch's first, by world * 3 + branch"
+  },
+  {
+   "name": "local.table.high",
+   "kind": "value",
+   "value": "0xE33E",
+   "note": "table: each branch's last room"
+  },
+  {
+   "name": "local.table.ink",
+   "kind": "value",
+   "value": "0xE9B4",
+   "note": "table: the ink of the throw, by world"
+  },
+  {
+   "name": "local.clean.room",
+   "kind": "value",
+   "value": "0x9500",
+   "note": "the clean copy of the room, 4,096 bytes"
+  },
+  {
+   "name": "local.clean.colours",
+   "kind": "value",
+   "value": "0xE44E",
+   "note": "the clean copy of its colours, 640 bytes"
+  },
+  {
+   "name": "local.none.picture",
+   "kind": "value",
+   "value": "0xFF58",
+   "note": "the picture address that means an empty picture"
+  },
+  {
+   "name": "local.sys.picture",
+   "kind": "value",
+   "value": "0x5C7B",
+   "note": "system variable UDG: the address of the picture to draw"
+  },
+  {
+   "name": "local.sys.place",
+   "kind": "value",
+   "value": "0x5C84",
+   "note": "system variable DF_CC: the screen address the next character goes to"
+  },
+  {
+   "name": "local.sys.flags",
+   "kind": "value",
+   "value": "0x5C3B",
+   "note": "system variable FLAGS"
+  },
+  {
+   "name": "local.call.back",
+   "kind": "value",
+   "value": "0xF8E3",
+   "note": "the return of the call-through every machine-code part is entered by; its low byte stays in C"
+  },
+  {
+   "name": "local.sys.mask",
+   "kind": "value",
+   "value": "0x5C90",
+   "note": "system variables MASK_T and P_FLAG"
+  }
+ ]
+}

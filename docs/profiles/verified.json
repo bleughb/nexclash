@@ -4587,6 +4587,36 @@
     }
    ]
   },
+  "fadf1b11d2d042cef3e6516db0311efa": {
+   "game": "Hop 'n' Chop (48K)",
+   "doc": "hop_n_chop.md",
+   "nex": {
+    "plain": "fbae50b6b550af2d46828d16ea9ac2f1",
+    "sprites": "f7a8c90b909717d1af2e60d0ffd0eeaf",
+    "sprites_nooutline": "6bf490d0dd1e0cd1c699264b5fa166b8",
+    "sprites_joystick": "959b20d27bd8ea0695d8541db205a442"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "hop_n_chop",
+     "game": "Hop 'n' Chop (48K)",
+     "doc": "hop_n_chop.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "fbae50b6b550af2d46828d16ea9ac2f1",
+      "sprites": "f7a8c90b909717d1af2e60d0ffd0eeaf",
+      "sprites_nooutline": "6bf490d0dd1e0cd1c699264b5fa166b8",
+      "sprites_joystick": "959b20d27bd8ea0695d8541db205a442"
+     },
+     "grade": "machine-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "89aa30f2824f9f5c54e75ac87c2d8d0d": {
    "game": "Hudson Hawk (128K)",
    "doc": "hudson_hawk.md",
