@@ -56,7 +56,7 @@
    "bank": 0,
    "bytes": "dd2a92f73a95f7b7c8",
    "mask": "ffff0000ff0000ffff",
-   "note": "restores every saved rectangle (LDI loop at 0xF704) at the end of an update; 11 CALL sites, one per scene routine. Planned: the sprite commit hook runs first (sprites placed from this update's plot list after the visible copy), then falls into the original"
+   "note": "restores every saved rectangle (LDI loop at 0xF704) at the end of an update; 11 CALL sites, one per scene routine. The hook h_drop here forgets the sprites of figures plotted and not copied"
   },
   {
    "name": "copier.entry",
@@ -64,7 +64,7 @@
    "bank": 0,
    "bytes": "01000fdd214cbc210062",
    "mask": "ff0000ffff0000ff0000",
-   "note": "copies the back buffer 0x6200 (128 rows x 30 bytes) to the screen through the cell map at 0xBC4C, once per update; unchanged"
+   "note": "copies the back buffer 0x6200 (128 rows x 30 bytes) to the screen through the cell map at 0xBC4C, once per update; the hook h_copy runs it, then sets the sprites"
   },
   {
    "name": "local.attrcopy.entry",
@@ -91,7 +91,7 @@
    "note": "clears the back buffer (LDIR 0x6201.. from a zero at 0x6200) then fills the attribute buffer with white ink (0x07): room entry, 217 times in the recording"
   },
   {
-   "name": "screen.fade",
+   "name": "local.screen.fade",
    "addr": "0xCA64",
    "bank": 0,
    "bytes": "1100000614c5210040",

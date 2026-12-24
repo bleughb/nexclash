@@ -30,9 +30,12 @@ T_LINE, LINES = 228, 311       # not-address: the 128K timing the build runs in 
 ROM_ORG = 0x22D0                # not-address: where the hook page's code starts (above local.rom.free_from)
 PAGE_DATA = 0x3000              # not-address: from here the hook page holds scratch, tables and state (zero at start)
 ALT_PAGE = 24
+FIGPG = ALT_PAGE + 1
+SLOT7 = 0xE000                  # not-address: where FIGPG is mapped
 TAIL_ADDR = hwaddr.PRINTER_BUFFER
 POST = S('local.plot.postclip')
 RESTORE = S('local.restore.entry')
+COPY = S('copier.entry')
 BACK = S('local.buf.back')
 V_WIDTH, V_ROWS, V_POS = S('local.var.width'), S('local.var.rows'), S('local.var.pos')
 V_RECT_PTR = S('local.var.rect_ptr')
@@ -111,8 +114,8 @@ class Patch:
 
     def _sites(self, ram_of):
         return [(POST, ram_of(POST, 3), b'\xCD' + self.syms['h_plot'].to_bytes(2, 'little')),
-                (RESTORE, ram_of(RESTORE, 4), b'\xCD' + self.syms['h_commit'].to_bytes(2, 'little') + b'\x00'),
-                (S('screen.clear'), ram_of(S('screen.clear'), 3), b'\xCD' + self.syms['h_hide'].to_bytes(2, 'little')),
+                (COPY, ram_of(COPY, 3), b'\xCD' + self.syms['h_copy'].to_bytes(2, 'little')),
+                (RESTORE, ram_of(RESTORE, 4), b'\xCD' + self.syms['h_drop'].to_bytes(2, 'little') + b'\x00'),
                 (FADE, ram_of(FADE, 3), b'\xCD' + self.syms['h_fade'].to_bytes(2, 'little')),
                 (S('local.attr.call_shots'), ram_of(S('local.attr.call_shots'), 3),
                  b'\xCD' + self.syms['h_attr'].to_bytes(2, 'little'))]
@@ -147,6 +150,7 @@ class NextState:
         self.pat_bytes = 0
         self.pal = {}
         self.pal_i = 0
+        self.fig = bytearray(8192)      # not-address: the hooks' second page (FIGPG), mapped into slot 7 for a copy
         self.events = []
 
     def nextreg(self, reg, val):
@@ -191,7 +195,14 @@ def _machine(Sim, mem, regs, ns, slot='o'):
             else:
                 ns.port_out(port, value)
 
+    slot7 = [1]
+
     def nr(reg, value):
+        if reg == 0x57 and value != slot7[0]:       # the game's page 1 and FIGPG change places
+            if {value, slot7[0]} != {1, FIGPG}:
+                raise ValueError('slot 7: page %d after %d' % (value, slot7[0]))
+            slot7[0] = value
+            sim.memory[SLOT7:], ns.fig[:] = bytes(ns.fig), bytes(sim.memory[SLOT7:])
         clock.nextreg(reg, value)
         ns.nextreg(reg, value)
     sim.set_tracer(Tr())
@@ -229,8 +240,7 @@ def _rw():
 # Verify: every site, replayed from the recording
 # ---------------------------------------------------------------------------------------------
 
-HIDE = S('screen.clear')
-FADE = S('screen.fade')
+FADE = S('local.screen.fade')
 ATTR = S('local.attr.call_shots')
 RECT_COLS, RECT_ROWS = 6, 4             # not-address: the largest attribute rectangle the shot hook puts back
 ATTR_BUF = S('local.attr.buf')
@@ -258,7 +268,7 @@ def _render(get_pat, entries, bg, x0, y0, wp, h):
 
 def sites_of(patch):
     """The patched sites by name: [(addr, old, new)] in the order of Patch.new_sites."""
-    return dict(zip(('plot', 'commit', 'hide', 'fade', 'attr'), (s for s in patch.new_sites(lambda ad, n: b'\0' * n))))
+    return dict(zip(('plot', 'copy', 'drop', 'fade', 'attr'), (s for s in patch.new_sites(lambda ad, n: b'\0' * n))))
 
 
 def _setup_pair(patch, kind, hp, mem0, regs, ns, Sim):
@@ -274,17 +284,15 @@ def _setup_pair(patch, kind, hp, mem0, regs, ns, Sim):
     return so, sp_, (a, len(new))
 
 
-KIND_PC = {'plot': POST, 'commit': RESTORE, 'hide': HIDE, 'fade': FADE, 'attr': ATTR}
+KIND_PC = {'plot': POST, 'copy': COPY, 'drop': RESTORE, 'fade': FADE, 'attr': ATTR}
 PC_KIND = {pc: kind for kind, pc in KIND_PC.items()}
-KIND_END = {'plot': None, 'commit': RESTORE + 4, 'hide': HIDE + 3, 'fade': FADE + 3, 'attr': ATTR + 3}
+KIND_END = {'plot': None, 'copy': None, 'drop': RESTORE + 4, 'fade': FADE + 3, 'attr': ATTR + 3}     # None: the return to the caller
 
 
-def _list_of(mem, n):
-    out = []
-    for i in range(n):
-        b = H_LIST + 4 * i
-        out.append((mem[b], mem[b + 1], mem[b + 2], mem[b + 3]))
-    return out
+def _list_of(hp, i0, i1):
+    """Entries i0..i1 - 1 of the hook page's sprite list."""
+    at = H_LIST - 0x2000
+    return [tuple(hp[at + 4 * i:at + 4 * i + 4]) for i in range(i0, i1)]
 
 
 def run_kind(patch, kind, hp, mem0, regs, ns, Sim, ret=None, mode='normal'):
@@ -292,8 +300,8 @@ def run_kind(patch, kind, hp, mem0, regs, ns, Sim, ret=None, mode='normal'):
     fl = []
     info = {}
     sp = regs[12]
-    end = ret if kind == 'plot' else KIND_END[kind]
-    stk = sp + 2 if kind == 'plot' else sp
+    end = KIND_END[kind] or ret or mem0[sp] | mem0[sp + 1] << 8
+    stk = sp if KIND_END[kind] else sp + 2
     so, sp_, (sa, sl) = _setup_pair(patch, kind, hp, mem0, regs, ns, Sim)
     t0 = so.registers[25]
     if _run_to(so, end, stk) is None:
@@ -302,7 +310,6 @@ def run_kind(patch, kind, hp, mem0, regs, ns, Sim, ret=None, mode='normal'):
     n_before = hp[H_N - 0x2000]
     info['debt_before'] = hp[PACE_DEBT - 0x2000] | hp[PACE_DEBT + 1 - 0x2000] << 8
     prev_before = hp[H_PREV - 0x2000]
-    list_before = _list_of(hp, 0) if False else None
     lst_all = [(hp[H_LIST - 0x2000 + 4 * i + k]) for i in range(n_before) for k in range(4)]
     attr_before = [list(a) for a in ns.attr]
     ev0 = len(ns.events)
@@ -395,7 +402,7 @@ def run_kind(patch, kind, hp, mem0, regs, ns, Sim, ret=None, mode='normal'):
                        sorted(k for k in want if img[k] != want[k])[:6]))
     else:
         # sprite registers: what the list holds is shown, the rest of what was shown before is hidden
-        if kind == 'commit':
+        if kind == 'copy':
             entries = [tuple(lst_all[4 * i:4 * i + 4]) for i in range(n_before)]
             for i, (b0, b1, b2, b3) in enumerate(entries):
                 if ns.attr[i] != [b0, b1, b2, b3, 0x80]:
@@ -406,7 +413,12 @@ def run_kind(patch, kind, hp, mem0, regs, ns, Sim, ret=None, mode='normal'):
             info['shown'] = n_before
             if hp[H_N - 0x2000] != 0 or hp[H_PREV - 0x2000] != n_before:
                 fl.append(('commit state', hp[H_N - 0x2000], hp[H_PREV - 0x2000]))
-        elif kind in ('hide', 'fade'):
+        elif kind == 'drop':
+            if ns.attr != attr_before:
+                fl.append(('sprites changed without a copy',))
+            if hp[H_N - 0x2000] != 0 or hp[H_PREV - 0x2000] != prev_before:
+                fl.append(('drop state', hp[H_N - 0x2000], hp[H_PREV - 0x2000]))
+        elif kind == 'fade':
             shown = [i for i in range(128) if ns.attr[i][3] & 0x80]
             if shown:
                 fl.append(('sprites left shown', shown[:6]))
@@ -484,6 +496,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         fr['calls'] = collections.Counter()
 
     only = getattr(patch, 'only', None)
+    want = []                   # the tiles of the figures plotted since the last restore: what the next copy must show
 
     def on_pc(pc, sim):
         R, M = sim.registers, sim.memory
@@ -509,13 +522,25 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             name = kind
             c[kind + ' hooks'] += 1
         skey = 'other' if (pc == POST and ret not in RET_OF) else kind
-        if collect and got[skey] < collect:
+        if collect and (got[skey] < collect or not got['name ' + name]):        # and one plot of each figure type
             got[skey] += 1
+            got['name ' + name] = 1
             states.append((skey, regs, mem0, bytes(hp), copy.deepcopy(ns.attr)))
         mode = 'other' if (pc == POST and ret not in RET_OF) else 'normal'
         pat0 = ns.pat_at
         n0 = len(ns.events)
+        n_was = hp[H_N - 0x2000]
         fl, info = run_kind(patch, kind, hp, mem0, regs, ns, Rw, ret, mode)
+        if kind == 'plot':
+            want.extend(_list_of(hp, n_was, hp[H_N - 0x2000]))
+        elif kind == 'drop':
+            c['figures plotted and never copied (tiles)'] += n_was
+            want.clear()
+        elif kind == 'copy':
+            on = [tuple(a[:4]) for a in ns.attr if a[3] & 0x80]
+            if on != want:
+                fl.append(('shown sprites are not the figures of this copy', len(on), len(want)))
+            want.clear()
         for k in fl:
             fail(kind + ' ' + str(k[0]), k[1:])
         if kind == 'plot':
@@ -532,10 +557,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             c['cells the original painted'] += info.get('attr_orig_changed', 0)
             c['cells still holding the figure colour'] += info.get('attr_still_figure', 0)
             c['attr paint not undone (rectangle too big)'] += info.get('attr_fallback', 0)
-        elif kind == 'commit':
+        elif kind == 'copy':
             c['sprites shown (sum)'] += info.get('shown', 0)
-        elif kind in ('hide', 'fade'):
-            c['sprites hidden by a hide (sum)'] += info.get('hidden', 0)
+        elif kind == 'fade':
+            c['sprites hidden by a dissolve (sum)'] += info.get('hidden', 0)
         if kind == 'plot' and mode == 'normal' and not info.get('debt_before') \
                 and info.get('t_real', 0) < info.get('t_o', 0) - 2 * T_LINE:
             fail('plot faster than the original with no debt (limiter not waiting)', (info.get('t_o'), int(info.get('t_real', 0))))
@@ -582,7 +607,7 @@ def _state_run(patch, st, speed=0, mutate=None, mode='normal', kind=None, all_vi
     ns.nr[7] = speed
     ns.attr = copy.deepcopy(attr0)
     hp = bytearray(hp0)
-    if all_visible:                     # the sprites the hooks showed: the first 64 (what the commit last put up)
+    if all_visible:                     # the sprites the hooks showed: the first 64 (what the copy last put up)
         for a in ns.attr[:64]:
             a[3] |= 0x80
         hp[H_PREV - 0x2000] = 64
@@ -598,12 +623,56 @@ def _state_run(patch, st, speed=0, mutate=None, mode='normal', kind=None, all_vi
     return fl, info, ns, hp
 
 
+def _fade_case(patch, st):
+    """One captured plot, then the copier, then the dissolve hook: the build's display against the original's. -> failures"""
+    _, regs, mem0, hp0, attr0 = st
+    ns = NextState()
+    ns.attr = copy.deepcopy(attr0)
+    hp = bytearray(hp0)
+    hp[H_N - 0x2000] = 0
+    hp[MARK_ADDR - 0x2000:MARK_ADDR - 0x2000 + 64] = bytes(64)      # not-address: 64 slots; ns starts with no pattern in any
+    hp[PAGE_DATA - 0x2000:PAGE_DATA - 0x2000 + 128] = bytes(128)    # not-address: the cache keys
+    sp = regs[12]
+    ret = mem0[sp] | mem0[sp + 1] << 8
+    fl, info = run_kind(patch, 'plot', hp, mem0, regs, ns, _rw(), ret)
+    if fl:
+        return fl
+    buf = {}
+    for who, first in (('original', _setup_pair(patch, 'plot', hp, mem0, regs, ns, _rw())[0]), ('build', None)):
+        mem = bytearray(mem0)
+        if first:
+            _run_to(first, ret, sp + 2)
+            mem = bytearray(first.memory)
+        r = list(regs)
+        r[24], r[12] = COPY, sp
+        so, sp_, _ = _setup_pair(patch, 'copy', hp, bytes(mem), r, ns, _rw())
+        sim = so if first else sp_
+        if _run_to(sim, ret, sp + 2) is None:
+            return [('%s: the copier did not return' % who,)]
+        if not first:
+            hp[:] = sim.memory[0x2000:hwaddr.SCREEN]
+        buf[who] = bytes(sim.memory[hwaddr.SCREEN:hwaddr.ATTR])
+    mem = bytearray(mem0)
+    mem[hwaddr.SCREEN:hwaddr.ATTR] = buf['build']
+    r = list(regs)
+    r[24], r[12] = FADE, sp
+    fl, info = run_kind(patch, 'fade', hp, bytes(mem), r, ns, _rw())
+    got = bytes(info['_sim'].memory[hwaddr.SCREEN:hwaddr.ATTR]) if '_sim' in info else b''
+    fl = [f for f in fl if f[0] != 'memory']        # the original of this start never held the figure; the display is compared below
+    if buf['original'] == buf['build']:
+        fl.append(('the figure is not in the original picture: nothing tested',))
+    if got != buf['original']:
+        fl.append(('display', sum(a != b for a, b in zip(got, buf['original']))))
+    return fl
+
+
 def unit_tests(patch, states, neg=None, quick=False):
-    """Cases the recording does not reach, the every-site clock matrix and the hide cases. Failure keys end in 'FAIL!'."""
+    """Cases the recording does not reach, the every-site clock matrix and the dissolve. Failure keys end in 'FAIL!'."""
     c = collections.Counter()
     by = collections.defaultdict(list)
-    for st in states:
-        by[st[0]].append(st)
+    data = PAGE_DATA - 0x2000
+    for skey, regs, mem0, hp0, attr0 in states:         # captured with the good build: the hook code under test is this patch's own
+        by[skey].append((skey, regs, mem0, bytes(patch.page[:data]) + hp0[data:], attr0))
 
     def note(name, fls):
         c[name + ' cases'] += 1
@@ -613,11 +682,11 @@ def unit_tests(patch, states, neg=None, quick=False):
                 c['  first failure of %s: %s' % (name, str(fls[0])[:150])] = 0
 
     # every hook at every CPU clock: same result, exit speed = incoming speed
-    kinds = [k for k in ('plot', 'commit', 'hide', 'fade', 'attr') if by[k]]
+    kinds = [k for k in ('plot', 'copy', 'drop', 'fade', 'attr') if by[k]]
 
     def run_site(kind, clock):
         st = by[kind][0]
-        fl, info, ns, hp = _state_run(patch, st, speed=clock, all_visible=(kind in ('hide', 'fade')))
+        fl, info, ns, hp = _state_run(patch, st, speed=clock, all_visible=(kind == 'fade'))
         sim = info.get('_sim')
         if fl:
             return -1, ('failed', str(fl[0])[:60])
@@ -630,14 +699,23 @@ def unit_tests(patch, states, neg=None, quick=False):
     for k in list(c):
         if k.startswith('every-site') and k.endswith('!'):
             c[k[:-1] + ' FAIL!'] = c.pop(k)
-    # hide hooks with every sprite visible first
-    if by['hide']:
+    # the dissolve with every sprite visible first
+    if by['fade']:
         def run_hide(pc, st, speed):
-            fl, info, ns, hp = _state_run(patch, st, speed=speed, all_visible=True, kind=PC_KIND[pc], mutate=lambda mem, hp, regs: regs.__setitem__(24, pc))
+            fl, info, ns, hp = _state_run(patch, st, speed=speed, all_visible=True, kind=PC_KIND[pc])
             return fl, [i for i in range(128) if ns.attr[i][3] & 0x80]
-        hc = hooklib.hide_cases(by['hide'], {HIDE: 'screen clear', FADE: 'screen dissolve'}, run_hide, per_site=3)
+        hc = hooklib.hide_cases(by['fade'], {FADE: 'screen dissolve'}, run_hide, per_site=3)
         for k, v in hc.items():
-            c[k.replace(' FAIL!', ' FAIL!')] += v
+            c[k] += v
+    # each figure type plotted, copied, then the dissolve: the display must hold what the original's does, the figure's own pixels too
+    for st in by['plot']:
+        note('dissolve with a figure on show', _fade_case(patch, st))
+    # a figure plotted and left without a copy: the list is empty after the restore
+    for st in by['drop'][:3]:
+        def left(mem, hp, regs):
+            hp[H_N - 0x2000] = 3
+        fl, info, ns, hp = _state_run(patch, st, mutate=left)
+        note('a plot never copied', fl)
     # a caller that stays on the ULA passes through untouched (item icon, floor pad)
     for st in by['plot'][:3] + by['other'][:3]:
         for name in ('item_icon', 'pad'):
@@ -672,7 +750,7 @@ def unit_tests(patch, states, neg=None, quick=False):
         if not info.get('attr_fallback'):
             fl = list(fl) + [('wide rectangle not left alone',)]
         note('attr rectangle too wide', fl)
-    if not by['commit'] or not by['hide'] or not by['plot']:
+    if not by['copy'] or not by['drop'] or not by['fade'] or not by['plot']:
         c['missing captured states FAIL!'] += 1
     return c
 
@@ -693,14 +771,16 @@ def _code_edit(patch, sym, find, new):
 def negative_patches(patch):
     """The broken builds of the negative controls: [(name, patch, kinds replayed, frames)]. Each uses the build's own tables."""
     out = []
-    for nm, kind in (('hide site not applied (sprites stay up in menus and room changes)', 'hide'),
+    for nm, kind in (('copier site not applied (sprites never shown)', 'copy'),
+                     ('restore site not applied (a figure plotted and never copied is shown)', 'drop'),
                      ('dissolve site not applied (sprites stay up over the menu after a game)', 'fade'),
-                     ('commit site not applied (sprites never shown)', 'commit'),
                      ('shot paint site not applied (the figure colour stays on the ULA)', 'attr')):
         q = copy.copy(patch)
         q.skip = (kind,)
-        out.append((nm, q, ('plot', 'commit', 'hide', 'fade') if kind != 'attr' else ('attr',), 1500 if kind != 'attr' else 10400))
-    out.append(('hide hook leaves R off by one', _code_edit(patch, 'h_hide', b'\x3E\x7B', b'\x3E\x7C'), ('hide',), 1500))
+        out.append((nm, q, ('plot', 'copy', 'drop', 'fade') if kind != 'attr' else ('attr',), 1500 if kind != 'attr' else 10400))
+    out.append(('copy hook leaves R off by one', _code_edit(patch, 'h_copy', b'\x3E\x79', b'\x3E\x7A'), ('copy',), 1500))
+    out.append(('the dissolve does not paint the figures into the display', _code_edit(patch, 'draw_tile', patch.rom_code[patch.syms['draw_tile'] - ROM_ORG:][:1], b'\xC9'),
+                ('plot', 'copy', 'drop', 'fade'), 1500))
     out.append(('tile black bits not complemented (silhouette lost)', _code_edit(patch, 'rowbyte', b'\x78\xB1\x2F', b'\x78\xB1\x00'), ('plot',), 1500))
     out.append(('toggled picture bits ignore the real buffer (shifted plots)', _code_edit(patch, 'rowbyte', b'\x47\x2F\xA1\x20', b'\x47\x2F\xA1\x18'), ('plot',), 1500))
     out.append(('pace window never waits', _code_edit(patch, 'hlib_pace_wait', patch.rom_code[patch.syms['hlib_pace_wait'] - ROM_ORG:][:1], b'\xC9'), ('plot',), 1500))
@@ -736,8 +816,8 @@ def auto(a, z80, name, out, say):
         patch.only = None
         c, ex, states = verify(patch, r, stop=quick, collect=3)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
-        for kind in ('plot', 'commit', 'hide'):
-            if not c[{'plot': 'plots', 'commit': 'commit hooks', 'hide': 'hide hooks'}[kind]]:
+        for kind in ('plot', 'copy', 'drop', 'fade'):
+            if not c['plots' if kind == 'plot' else kind + ' hooks']:
                 fails['no %s event reached: nothing verified' % kind] = 1
         pl = pace_lines(patch)
         u = unit_tests(patch, states)
@@ -755,7 +835,7 @@ def auto(a, z80, name, out, say):
             if not caught:
                 missed.append(nm)
         runchecks.negatives(runchecks.RUN, res)
-        runchecks.measured(runchecks.RUN, 'hook events compared with the original code', c['plots'] + c['commit hooks'] + c['hide hooks'] + c['attr hooks'],
+        runchecks.measured(runchecks.RUN, 'hook events compared with the original code', c['plots'] + c['copy hooks'] + c['drop hooks'] + c['fade hooks'] + c['attr hooks'],
                            sum(v for k, v in c.items() if k.endswith('!')))
         if missed:
             fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
@@ -769,10 +849,10 @@ def auto(a, z80, name, out, say):
         visiblecheck.report(runchecks.RUN, 'rectangle compare before and after the hook at each shot paint (0xEEA4)',
                             c['attribute cells checked'], c['cells still holding the figure colour'], c['cells the original painted'])
         ok = ok and not fails
-        say('Verify    : %s  %d frames, %d converted plots (%d other callers passed), %d tiles, pixels %d / different %d, %d commits, %d hides, '
+        say('Verify    : %s  %d frames, %d converted plots (%d other callers passed), %d tiles, pixels %d / different %d, %d copies, %d restores (%d tiles plotted and never copied), %d dissolves, '
             '%d shot paints -> %s' % (
                 os.path.basename(str(r)), c['frames'], c['plots'], c['other callers'], c['tiles'], c['pixels compared'], c['pixels different'],
-                c['commit hooks'], c['hide hooks'], c['attr hooks'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
+                c['copy hooks'], c['drop hooks'], c['figures plotted and never copied (tiles)'], c['fade hooks'], c['attr hooks'], 'IDENTICAL' if not fails else 'FAILED %s' % fails))
         say('Exception : %d plots wrapped a row at a 256-byte page of the game buffer: its composer writes rows of the figure 8 rows too high (above or inside its own rectangle), '
             'and the sprite shows the rectangle only (%d pixels; the buffer bytes are identical to the original)' % (
                 c['plots wrapped at a 256-byte page (exception)'], c['pixels in them not shown (exception)']))

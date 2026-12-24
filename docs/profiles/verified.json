@@ -3590,7 +3590,7 @@
    "doc": "freddy_hardest.md",
    "nex": {
     "plain": "393df8048ec3caf9a27188fd808d9710",
-    "sprites": "10f3cabe1600abbfa75ea5bec4fcd99a"
+    "sprites": "2c51d076946b6af75ddb4f842e5a6985"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -3604,7 +3604,7 @@
      "proof": "differential",
      "nex": {
       "plain": "393df8048ec3caf9a27188fd808d9710",
-      "sprites": "10f3cabe1600abbfa75ea5bec4fcd99a"
+      "sprites": "2c51d076946b6af75ddb4f842e5a6985"
      },
      "grade": "human-played",
      "mark": "beta"
