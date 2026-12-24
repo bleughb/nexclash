@@ -299,14 +299,14 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Kinetik (Firebird, 1987, 48K game on a 128K snapshot) (kinetik): `kinetik.nex` 9b54dc4f7f773b07028e30b3d77fcd98, `kinetik_sprites.nex` 34036e6a87d00d24a2bd34374d7c57eb; verified 2026-12-13
 - Eugene - Lord of the Bathroom (eugene_lord_of_the_bathroom): `eugene_lord_of_the_bathroom.nex` e978d57d4c6a2de7cafe84987bd56177, `eugene_lord_of_the_bathroom_sprites.nex` 41d9cef25d5ee150d0fee2957fdb488a; verified 2026-12-13
 - Karnov (karnov): `karnov.nex` 179986522d1dad0fec84155fcbf84c71, `karnov_sprites.nex` 925333b45cb8210eeedf50becb411334; verified never
-- Thunderbirds (thunderbirds): `thunderbirds.nex` f934a10ef89865f0764e13a4eaba07ec, `thunderbirds_sprites.nex` e20dcd9755589548125bbce665a16e00; verified 2026-12-13
+- Thunderbirds (thunderbirds): `thunderbirds.nex` f934a10ef89865f0764e13a4eaba07ec, `thunderbirds_sprites.nex` eda99c4e784aca9d1d3797ab4ba68c65; verified 2026-12-24
 - Sir Lancelot (sir_lancelot): `sir_lancelot.nex` 2e1c43897bf61696291bc677c43a67d3, `sir_lancelot_sprites.nex` 6e47f36e1c07055166fd5afd4ef7908b; verified 2026-12-13
 - Three Weeks in Paradise (48K) (three_weeks_in_paradise): `three_weeks_in_paradise.nex` 2f9a03d42dca91bfb51f5e25a60b9eba, `three_weeks_in_paradise_sprites.nex` c02b34683dfc3fb06e88ccd51bac793f; verified 2026-12-13
 - La Espada Sagrada (la_espada_sagrada): `game.nex` 26f7e8393307efc0784118bd081489f3, `game_sprites.nex` dd52fbef535cae2a15158132ddda2cc3; verified 2026-12-13
 - Automania (Mikro-Gen, 1985, 48K game on a 128K snapshot) (automania): `automania.nex` dea816f7d62648a86f3cc55f982e7d8d, `automania_sprites.nex` 5e4b246c3ad0dc519c2c55de4b0f8886; verified 2026-12-13
 - Dingo (dingo): ; verified 2026-12-13
 - Snare (Holburn, 128K) (snare): `snare.nex` 746d0da5b800491ec2d6b19f396eb2e9, `snare_sprites.nex` 081baed2a7592d46cd8460a6750d014b; verified 2026-12-13
-- Freddy Hardest (freddy_hardest): `freddy_hardest.nex` 393df8048ec3caf9a27188fd808d9710, `freddy_hardest_sprites.nex` 10f3cabe1600abbfa75ea5bec4fcd99a; verified 2026-12-14
+- Freddy Hardest (freddy_hardest): `freddy_hardest.nex` 393df8048ec3caf9a27188fd808d9710, `freddy_hardest_sprites.nex` 99390e892942803c28f1f8f480e6dd96; verified 2026-12-24
 - Jet Set Willy II (jet_set_willy_2): `jet_set_willy_2.nex` af25f2c8f7f8b20d68adf8ae042a29fe, `jet_set_willy_2_sprites.nex` edfacc7f51b8e0a721146e2067e9b941; verified 2026-12-14
 - The Sacred Armour of Antiriad (48K) (the_sacred_armour_of_antiriad): `the_sacred_armour_of_antiriad.nex` da6ff8f0b4bf648cb3ad9406e435c8b1, `the_sacred_armour_of_antiriad_sprites.nex` 0b30b6193bdea99adfdae837adf1bfa1; verified 2026-12-14
 - Action Force II (48K) (action_force_2): `action_force_2.nex` 14ad7a986c6f8eb93ad47b8c307848b6, `action_force_2_sprites.nex` 91d1721e78da0aa616483894422277f9; verified 2026-12-21

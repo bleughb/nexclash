@@ -1,19 +1,13 @@
 {
  "id": "lesson.back-buffer-copy-and-sprite-commit-timing",
  "kind": "pitfall",
- "claim": "In back-buffer games commit sprites after the pixel copy, not at the start of the blit, or they show before the pixels arrive.",
+ "claim": "In back-buffer games the sprites and the screen copy must change on the same side of the beam. Make the patterns first; if the beam is on the window, wait for its end; then write the attributes and copy at once, at 28 MHz.",
  "evidence": [
   {
    "game": "games/everyones_a_wally.md",
    "text": "Render 47611 copies pixels via row table 33400 (unrolled LDI 47653), 47637 copies attributes; the sprite commit goes at 47637, after the pixel copy.",
    "quote": "0x6B00. Commit at 47637 (after the pixel copy).",
    "shown_on": "unknown"
-  },
-  {
-   "game": "games/uridium.md",
-   "text": "the copier stays ahead of the beam, so the new scenery shows whole from frame 2 of the",
-   "quote": "the copier stays ahead of the beam, so the new scenery shows whole from frame 2 of the",
-   "shown_on": "simulator"
   },
   {
    "game": "games/marsport.md",
@@ -38,6 +32,12 @@
    "text": "The other way round works when the copy is made fast: sprites changed just before the window copy, the copy at 28 MHz while the beam is outside the window. The game's own copy ends at line 119 without contended memory, at line 143 with it, behind the beam: measure the end with contention.",
    "quote": "the contended simulator says 143, behind the beam from about line 110",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/thunderbirds.md",
+   "text": "Attributes 62 lines after the copy: a doubled figure in 85 of 770 frames. Measure it: log the copy's start and end and the attribute writes in lines; a row is faulty when the beam passes it between its new pixels and the sprites' change. That named all 85.",
+   "quote": "the sprites changed 62 lines apart from it",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",
@@ -55,7 +55,9 @@
   "commit",
   "sprites",
   "screen copy",
-  "timing"
+  "timing",
+  "beam",
+  "doubled figure"
  ],
  "review": "source-checked",
  "as_of": "0.1.7",

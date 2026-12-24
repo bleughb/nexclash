@@ -129,6 +129,34 @@ class PlainAltrom:
         self.extra_banks = {self.PAGE // 2: self.page + bytes(8192)}
 
 
+def bring_rom128(p, page, regblock=0x3CA0):
+    """Give patch p both of the 128K's ROMs as its own: a 128K game that runs ROM 0 (its BASIC, the ROM switch at 0x5B00) meets another program
+    there on NextZXOS, and its ROM 1 is not NextZXOS's 48K ROM either. Image 1 = ROM 1 whole (alt ROM bytes from `page`, its low half in page + 1),
+    image 0 = ROM 0. The start-up's register block takes 20 of the 114 zero bytes at 0x3C97 of ROM 1, which must be selected at the start."""
+    from skoolkit import ROM128, read_bin_file
+    rom1 = bytes(read_bin_file(ROM128[1], 16384))
+    if page & 1 or any(rom1[regblock:regblock + 20]):
+        raise ValueError('bring_rom128: an even page and 20 zero bytes of ROM 1 are needed (page %d, 0x%04X)' % (page, regblock))
+    p.page, p.altrom_low = rom1[0x2000:], (page + 1, rom1[:0x2000])
+    p.slot1, p.altrom, p.altrom0 = (page, regblock), (0x2000, 0x4000), (0x2000, 0x2000)
+    p.extra_banks = dict(p.extra_banks)
+    p.extra_banks[page // 2] = p.page + p.altrom_low[1]
+
+
+class Plain128(PlainAltrom):
+    """A plain build that carries both of the 128K's ROMs (a record's "plain_rom": "128")."""
+    name = 'plain conversion (alt ROM = the 128K\'s ROM 1 and ROM 0)'
+
+    def __init__(self, keep_printer_buffer=False):
+        self.keep_printer_buffer = keep_printer_buffer
+        self.extra_banks = {}
+        bring_rom128(self, self.PAGE)
+
+    def apply(self, snap):
+        if not snap.is128 or not snap.port7ffd & 0x10:
+            raise ValueError('plain_rom 128: the snapshot must be a 128K one with ROM 1 selected')
+
+
 def _z80(path, sp, pc, iff, fill):
     """A made-up 48K .z80 (version 1, uncompressed): registers all different, RAM from fill(addr)."""
     h = bytearray(30)
@@ -139,6 +167,59 @@ def _z80(path, sp, pc, iff, fill):
     open(path, 'wb').write(bytes(h) + bytes(fill(a) for a in range(0x4000, 0x10000)))
 
 
+def rom128_check(work):
+    """plain_rom 128 on a made-up 128K snapshot (ROM 1 selected): both images on the Next are the 128K's ROMs but for the start-up's registers, the
+    registers and the paging are the snapshot's; without it there is no alternate ROM; a 48K snapshot, one with ROM 0 selected, an odd page and a
+    register block on ROM code are refused. -> list of failures"""
+    import os
+    from skoolkit import ROM128, read_bin_file
+    from . import nextboot
+    bad, own = [], [bytes(read_bin_file(r, 16384)) for r in ROM128[:2]]
+
+    def made(tag, p7ffd):
+        path = os.path.join(work, 'tp_128%s.z80' % tag)
+        _z80(path, 0x9000, 0, 1, lambda a: 0)
+        with open(path, 'rb') as h:
+            head = h.read()[:30]
+        ext = bytearray(54)
+        ext[0:2], ext[2], ext[3] = (0x8000).to_bytes(2, 'little'), 4, p7ffd
+        with open(path, 'wb') as out:
+            out.write(head + (54).to_bytes(2, 'little') + bytes(ext))
+            for bank in range(8):
+                out.write(b'\xFF\xFF' + bytes([bank + 3]) + (bytes(0x1B00) + bytes(range(256)) + bytes(0x2400) if bank == 5 else bytes(16384)))
+        return path
+    path, nex, ask = made('a', 0x10), os.path.join(work, 'tp_128.nex'), zt.PLAIN_ROM
+    try:
+        for asked, want in (('128', True), (None, False)):
+            zt.PLAIN_ROM = asked
+            zt.convert(path, nex, 0x7000, quiet=True, keep_printer_buffer=True)
+            st, s = nextboot.boot(nex, 0x8000), zt.Z80Snapshot(path)
+            on = bool(st['nr'].get(0x8C, 0) & 0x80)
+            off = [sorted(a for a in range(16384) if st['alt'][k][a] != own[k][a] and not (k and 0x3CA0 <= a < 0x3CB4)) for k in (0, 1)] if on else None
+            regs = (st['R'][12], st['R'][2] << 8 | st['R'][3], st['p7ffd'], bytes(st['mem'][a] for a in range(0x5B00, 0x5C00)))
+            if on != want or want and off != [[], []] or regs != (s.sp, s.bc, 0x10, bytes(range(256))):
+                bad.append('tailplace: plain_rom %s: alternate ROM %s, other bytes %s, %s' % (asked, on, off and [x[:3] for x in off], regs[:3]))
+        zt.PLAIN_ROM = '128'
+        easy = os.path.join(work, 'tp_128_48.z80')
+        _z80(easy, 0x9000, 0x8000, 1, lambda a: 0)
+        for what, src in (('a 48K snapshot', easy), ('ROM 0 selected', made('b', 0))):
+            try:
+                zt.convert(src, nex, 0x7000, quiet=True)
+                bad.append('tailplace: plain_rom 128 took %s' % what)
+            except ValueError as e:
+                if 'ROM 1 selected' not in str(e):
+                    bad.append('tailplace: plain_rom 128, %s: %s' % (what, e))
+    finally:
+        zt.PLAIN_ROM = ask
+    for what, args in (('an odd page', (25,)), ('a register block on ROM code', (24, 0x3900))):
+        try:
+            bring_rom128(PlainAltrom(), *args)
+            bad.append('tailplace: bring_rom128 took %s' % what)
+        except ValueError:
+            pass
+    return bad
+
+
 def selfcheck(work):
     """Golden checks on made-up snapshots written to `work`: the converter refuses SP 0xFFF0 + a used printer buffer;
     place() restores the tail at 0x5B00 and the boot equals the snapshot in every register and RAM byte (interrupts
@@ -147,7 +228,7 @@ def selfcheck(work):
     -> list of failures (empty = OK)."""
     import copy
     import os
-    bad = []
+    bad = rom128_check(work)
     fill = lambda a: 0 if a < 0x5B00 else (a * 7 + (a >> 8) + 3) & 255
     for iff in (1, 0):
         z80, nex = os.path.join(work, 'tp_hard%d.z80' % iff), os.path.join(work, 'tp_hard%d.nex' % iff)
