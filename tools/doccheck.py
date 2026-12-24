@@ -503,7 +503,7 @@ def stale_stamps(records=None, base=None, manifest=None):
 # Notes written before the owner's colour rule of 2026-12-22 whose `- Default 4:` still reads the colour from the screen at
 # run time: warned until the game's next stage rewrites the line; any other note with it fails. The list only shrinks.
 COLOUR_FROZEN = ('games/action_force_2.md', 'games/b_c_bill.md', 'games/deathchase_1983_micromega_16k.md', 'games/dun_darach.md',
-                 'games/marsport.md', 'games/mikie.md', 'games/nebulus.md', 'games/ranarama.md', 'games/rex.md', 'games/zynaps.md')
+                 'games/mikie.md', 'games/nebulus.md', 'games/ranarama.md', 'games/rex.md', 'games/zynaps.md')
 
 
 def colour_rule_notes(notes=None, frozen=COLOUR_FROZEN, records=None, tested=board_tested):

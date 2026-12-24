@@ -11,8 +11,8 @@
   },
   {
    "game": "games/marsport.md",
-   "text": "The copier's second CALL (rows 8-9, the end of a full copy) becomes a CALL to a stub that CALLs the copier, then the commit: 386 commits in 2000 frames, the sprite layer equal to the live figures' visible pixels at each.",
-   "quote": "the copier's second CALL 0x7D23 becomes a CALL to a stub that runs the copier, then the commit",
+   "text": "1.0 committed after the full copy; the commit ran on into the play area and an old pose stood over the new picture. 1.1 changes the sprites first, while the beam is below the play area, and the game's copy follows at 28 MHz ahead of the beam.",
+   "quote": "from the end of the copy to before it, below the play area",
    "shown_on": "simulator"
   },
   {
