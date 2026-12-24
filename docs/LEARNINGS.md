@@ -1002,12 +1002,12 @@ Every MAME fact carries the tag: `grep -n '\[MAME\]' docs/*.md`. MAME is not the
 hardware is.
 - [MAME] MAME 0.282 passes the public Copper, NextReg-defaults and Layer2Port hardware tests where
   CSpect 2.11.1 / 2.9.2 and ZEsarUX 8.0 fail Copper and NextReg defaults (TECHNIQUES 1 "Hardware
-  ground truth"): prefer MAME over CSpect for a copper build. Record each MAME-only result as such (Trueno: MAME 0.289 only, hardware untested).
+  ground truth"): prefer MAME over CSpect for a copper build. Record each MAME-only result as such (Trueno: MAME 0.289 only).
 - CSpect 3.3.1.0 gets Z80N details wrong that the board (core 3.02.00) gets right (tools/hwtests
   z80ntest, 2026-10-21): ADD rr,A keeps CF, the LDIX family keeps flag bits 5/3, LDWS uses INC D's
   flags, JP (C) sets IN-style flags, PUSH nn takes 19 T instead of 23. A hook that reads none of those
   flags behaves the same; a timing measured in CSpect around PUSH nn is 4 T short per PUSH.
-- [MAME] MAME 0.289, driver `specnext`, runs a .nex from a NextZXOS SD image. Put the file in the
+- [MAME] MAME 0.289, driver `tbblue`, runs a .nex from a NextZXOS SD image. Put the file in the
   image with HDFMonkey (`HDFMonkey mkdir IMG /dir`, `HDFMonkey put IMG local.nex /dir/name.nex`)
   while MAME is NOT running (the image is open while it runs); then Browser -> the file, or
   NextBASIC (`n` at the NextZXOS menu): `CD "/dir"`, Enter, `.nexload name.nex`. Scripted typing:
@@ -1018,16 +1018,16 @@ hardware is.
   at once; sprite attributes in `manager.machine.memory.shares[':sprites:attr_ram']`; main RAM pages
   are NOT readable from Lua (only the CPU's 64K view).
 - [MAME] Sprite palette OFFSET: in MAME 0.289 a 4-bit sprite's index 0 under a non-zero palette offset
-  is drawn opaque (whole 16x16 boxes). Not checked on hardware, so not a Next rule: until it is, use
+  is drawn opaque (whole 16x16 boxes). Not checked on hardware: until it is, use
   palette offset 0 (Trueno: one 16-colour block for every sprite). BRIEFING A1.
 - [MAME] MAME models the alt ROM as a copy of the system ROM3 (NextZXOS, data at 0x3B00-0x3CFF): the
   Trueno map at 0x3B00 failed in MAME exactly as the analysis predicted, and MAME showed 512 bytes
-  0xFF after the fix. nextboot.check does not (rom48(); BRIEFING C2 #5) - MAME caught what the boot
-  sim could not.
+  0xFF after the fix. nextboot.check does not (rom48(); BRIEFING C2 #5).
 - [MAME] Play-test rounds: the user walks far into the game for each place; never restart MAME unasked,
   collect the whole list in one pass (PLAYBOOK phase C). Run the game at normal speed (throttled) for
   play, unthrottled only for scripted snapshots.
-- [MAME] A scripted MAME run (contributor's run_nex.py, in their archive: Windows paths, its own
-  Lua helper): put the file, start MAME, wait for the Browser text, type the load, snapshot after
-  fixed delays. Worth a toolkit command (BRIEFING C2 #21); CSpect is the other route (run_cspect.bat).
+- [MAME] A scripted run without a window (0.289, 2026-12-25): `tbblue.zip` in roms, a copy
+  of a NextZXOS image as -hard1. In -autoboot_script, 400 frames in: `manager.machine.images[":snapshot"]:load(path)`, then
+  NextReg 0x53 = 11 (the load leaves NextZXOS's page in slot 3: "C Nonsense in BASIC" at a key).
+  Keys: `ioport.ports[":LINE7"].fields`, `set_value(1)`, `clear_value()`.
 
