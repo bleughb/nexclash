@@ -209,10 +209,27 @@ def watch_rom(sim, st):
     return got
 
 
+def note_pages(st, at, before, now):
+    """An interrupt came at `at`, inside a hook, and is over: the pages it changed are noted in st['rom_writes'], {('pages', slot): (times, at, page
+    before, page now)}. The hook runs on in another page, or on the ROM. A game's own routine that writes port 0x7FFD does that on the Next: the write
+    puts the ROM back into slots 0 and 1 and the paged bank into 6 and 7 (Thunderbirds 1.0; its music lies in another bank)."""
+    for k, (a, b) in enumerate(zip(before, now)):
+        if a != b:
+            n, *first = st['rom_writes'].get(('pages', k), (0, at, a, b))
+            st['rom_writes'][('pages', k)] = (n + 1, *first)
+
+
 def rom_writes_text(got):
     """One line for watch_rom()'s notes, None for none."""
     if not got:
         return None
+    turned = sorted((k[1],) + v for k, v in got.items() if k[0] == 'pages')
+    if turned:
+        slot, n, at, was, now = turned[0]
+        rest = rom_writes_text({k: v for k, v in got.items() if k[0] != 'pages'})
+        return ('an interrupt inside a hook changes the hook\'s pages: slot %d had page %d and has %s when it returns (%d times, first at 0x%04X): the game\'s routine writes port 0x7FFD, '
+                'which sets slots 0, 1, 6 and 7 on the machine (put the page back when the routine returns, keep the hooks out of these slots, or interrupts off for a short hook)' % (
+                    slot, was, 'the ROM' if now == 0xFF else 'page %d' % now, n, at)) + ('; ' + rest if rest else '')
     ints = sorted((page, n, at) for (what, page), (n, at) in got.items() if what == 'interrupt')
     got = {k: v for k, v in got.items() if k[0] != 'interrupt'}
     text = ints and ('an interrupt runs the ROM\'s routine while %s (%d times, first at 0x%04X): NextZXOS\'s ROM calls 0x386E there, a crash on '
@@ -313,6 +330,7 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
         hook_code = default_hook_code()
     busy = idle = 0
     inside, was_hook, was_ret = None, False, False                 # [entry, sp at entry]; the last instruction was hook code
+    cut = []                                                       # interrupts taken inside a hook: (return address, SP, the pages, where)
     frame, next_int, total = 0, frame_c, warm + frames
     nxt = [next_int]
     eds = sim.after_ED
@@ -330,6 +348,9 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     try:
         while frame < total:
             pc = R[24]
+            if cut and pc == cut[-1][0] and R[12] == cut[-1][1]:            # the interrupt that came inside a hook is over
+                _, _, before, at = cut.pop()
+                note_pages(st, at, before, mmu)
             if frame == warm and warm:
                 counts.clear(); hooks.clear(); busy = idle = 0
                 warm = 0
@@ -364,6 +385,8 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
                 ports.hold(held(frame))
                 if on_frame is not None and on_frame(frame, counts):
                     total = frame
+                if R[26] and in_hook and 'rom_writes' in st:
+                    cut[:] = [c for c in cut if c[1] > R[12]] + [(R[24], R[12], list(mmu), R[24])]
                 if R[26] and cyc[0] < start + INT_T * 8:
                     sim.accept_interrupt(R, mem, pc)
                     cyc[0] += (13 if R[27] != 2 else 19) * 8
@@ -729,6 +752,42 @@ def _rom_writes_check():
     return bad
 
 
+def _pages_check():
+    """An interrupt inside a hook whose routine writes port 0x7FFD: the hook's page is gone from slot 1 when it returns, and is noted; not when the
+    routine writes nothing or puts the page back, nor with interrupts off, nor where the interrupt finds the game's own code. -> failures"""
+    import tempfile
+    bad, hdr = [], bytearray(512)
+    hdr[0:8] = b'NextV1.2'
+    hdr[12:16] = bytes((0xF0, 0xBF, 0x00, 0xC0))             # SP 0xBFF0, PC 0xC000
+    hdr[18 + 10] = 1
+    hdr[139] = 10
+    page = 'ED915118'                                         # NEXTREG $51,24
+    out = 'C501FD7F3E10ED79C1'                                # PUSH BC / LD BC,0x7FFD / LD A,0x10 / OUT (C),A / POP BC
+    for name, start, iff, body, want in (('the port written', 0x2100, 1, out, 1), ('nothing written', 0x2100, 1, '', 0), ('the page put back', 0x2100, 1, out + page, 0),
+                                         ('interrupts off', 0x2100, 0, out, 0), ('in the game\'s code', 0xBC00, 1, out, 0)):
+        fd, nex = tempfile.mkstemp(suffix='.nex')
+        os.write(fd, bytes(hdr) + bytes.fromhex('ED918E03' + page + '00').ljust(16384, b'\0'))
+        os.close(fd)
+        try:
+            sim, st = converted_sim(nex, 0xC008, tail=False)
+            R, mem = sim.registers, sim.memory
+            for a, code in ((0x2100, b'\x3C\x18\xFD'), (0xBC00, b'\x3C\x18\xFD'), (0xBE00, b'\xBD' * 257), (0xBDBD, bytes.fromhex('F5' + body + 'F1FBED4D'))):
+                for i, v in enumerate(code):                  # INC A / JR to it; the IM 2 table; PUSH AF ... POP AF / EI / RETI
+                    mem[a + i] = v
+            R[14], R[24], R[26], R[27] = 0xBE, start, iff, 2
+            try:
+                run(sim, 2, st=st)
+            except Exception:                                 # noqa: BLE001 - behind the fault anything may run
+                pass
+            got = st['rom_writes'].get(('pages', 1))
+            text = str(rom_writes_text(st['rom_writes']))
+            if (bool(got) and got[2:] == (24, 0xFF)) != bool(want) or ('slot 1 had page 24 and has the ROM' in text) != bool(want):
+                bad.append('an interrupt inside a hook, %s: %r, %s' % (name, got, text))
+        finally:
+            os.remove(nex)
+    return bad
+
+
 def selfcheck():
     """-> failures. A synthetic 48K program (no game data): a main loop that HALTs, counts a pass and burns time; the
     'converted' copy calls a hook in slot 1 RAM that burns more, at 3.5 MHz then at 28 MHz."""
@@ -978,7 +1037,7 @@ def selfcheck():
     if got != [INT_LINE, 311, 0, 247]:                    # hooks compare the line with 248 (cyclone, scooby_doo, rainbow)
         bad.append('pacerun: video line base: %r (the interrupt at line %d, the first pixel row 0)' % (got, INT_LINE))
     bad += _hook_page_check()
-    bad += _rom_writes_check()
+    bad += _rom_writes_check() + _pages_check()
     return bad
 
 

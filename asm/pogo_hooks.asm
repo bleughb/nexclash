@@ -27,6 +27,7 @@
         INCLUDE "lib/hlib_speed.asm"
 
 SPAGE   EQU 25                  ; not-address: Next page of the state (bank 12's upper half, built empty)
+BPAGE   EQU 26                  ; not-address: Next page of the speech bubble's code (bank 13's lower half)
 SSLOT   EQU 0x56                ; not-address: NextReg of MMU slot 6
 NLIVE   EQU 8                   ; not-address: figures (layers) at most
 WC      EQU 5                   ; not-address: window bytes a row
@@ -76,6 +77,7 @@ V_NZ    EQU ST+26               ; not-address: square rows that can hold a pixel
 V_LO    EQU ST+27               ; not-address: scan: the first and last window rows to read
 V_HIR   EQU ST+28               ; not-address
 V_RB    EQU ST+29               ; not-address: the plotter's rows' M1s
+V_BUB   EQU ST+30               ; not-address: the line below the speech bubble on show (0: none)
 V_SL    EQU ST+0x1F5            ; not-address: the 256-byte pattern slot of the set's first pattern
 V_E0    EQU ST+0x1F6            ; not-address: content rows of patterns 0, 1 and of patterns 2, 3
 V_E1    EQU ST+0x1F7            ; not-address
@@ -88,8 +90,12 @@ V_W     EQU ST+0x1E4            ; not-address: fill: 4 bytes, this row's figure 
 HLIB_V_PACE EQU ST+0x1C0        ; not-address: 26 bytes of the pace library's state (zero at start)
 HLIB_PACE_NL EQU 312            ; not-address: lines a frame, 48K timing
         DEFINE HLIB_PACE_LEAN
-T_OUT   EQU 256                 ; not-address: T at 3.5 MHz outside the window (the site's JP, save up to 28 MHz, rest
-                                ; from the caller's speed on) less half a line (the window starts anywhere in its line)
+        DEFINE HLIB_PACE_CAP 1664 ; not-address: the debt cap, a third of a frame (104 lines x 16): the most owed before the next
+                                ; delay repaid it was a fifth of a frame (20000 frames, solid figures too)
+T_OUT   EQU 606                 ; not-address: T at 3.5 MHz a call spends where the window does not see it (the site's JP and
+                                ; the save before the opening, the wait's end after its last line reading, rest from the
+                                ; caller's speed on), measured with the video line running on from call to call; at 256
+                                ; every call lost some 360 T that no later window repaid
 PCODE   EQU ST+0xC00            ; not-address: the page's code
 R_USED  EQU 0                   ; not-address: record fields
 R_CLS   EQU 1                   ; not-address
@@ -130,9 +136,18 @@ OUTLINE EQU 0x00                ; not-address: the outline's colour (RRRGGGBB, b
 R_PL    EQU 92                  ; not-address: R deltas (mod 128)
 R_CLR   EQU 88                  ; not-address
 R_OFF   EQU 122                  ; not-address
-R_OFFDE EQU 122                  ; not-address
+R_OFFDE EQU 120                  ; not-address
 R_LIFE  EQU 89                  ; not-address
+R_DLY   EQU 123                 ; not-address
+DLY_K   EQU 21                  ; not-address: the delay hook's own time in steps of the delay (26 T at 3.5 MHz)
 R_END   EQU 123                  ; not-address
+R_BUB   EQU 122                 ; not-address
+R_OVER  EQU 122                 ; not-address
+R_OFF0  EQU 124                 ; not-address
+R_CUBE  EQU 5                   ; not-address
+CUBE_LO EQU 0x82                ; not-address: the low byte of the goal cube's first cell (row 4, column 2)
+BSPR    EQU 32                  ; not-address: the bubble's first sprite (after the layers' 4 x NLIVE: in front of every figure)
+BSLOT   EQU 32                  ; not-address: its first 256-byte pattern slot (after the layers' sets)
 
         ORG 0x386E
 ; ---- plotter.entry: PUSH DE / CALL local.screen.addr -> JP e_pl / NOP -------------------------------------------
@@ -378,6 +393,11 @@ hd_n:   ld de,16
         add iy,de
         inc c
         djnz hd_l
+        ld a,(V_BUB)
+        dec a
+        ld hl,V_T
+        cp (hl)
+        call c,bubh             ; the bubble's last line is above A too
         call paint
         pop iy
         ret
@@ -397,30 +417,170 @@ neg_end:
         R_EXIT
         jp SITE_LOCAL_LIST_NEXT
 
+; ---- the game's own delay (one for each empty place of the figure walk): DEC HL / LD A,H / OR L -> JP e_dly ----------
+; HL steps of 26 T, nothing else in it. The debt of the plotter windows is repaid here: the delay is shorter by the debt
+; (hlib_debt_repay), never by more, and by the hook's own time. The remaining steps run at the caller's speed, so the
+; registers at the end are the loop's own; R is advanced by the steps left out.
+e_dly:  R_ENTRY
+        call save
+        ld ix,0
+        add ix,sp
+        ld l,(ix+20)            ; HL: the steps to run
+        ld h,(ix+21)
+        ld de,DLY_K
+        or a
+        sbc hl,de
+        ld a,0
+        jr c,dl_r
+        jr z,dl_r               ; too short to hold the hook: as it is
+        push hl                 ; the steps left once the hook's time is paid
+        ld a,h
+        or a
+        jr z,dl_1
+        ld l,255                ; at most 255 steps repay at once
+dl_1:   ld h,0
+        dec l                   ; the last step always runs
+        ld d,h
+        ld e,l
+        srl e
+        srl e
+        srl e
+        add hl,hl
+        sbc hl,de
+        srl e
+        srl e
+        or a
+        sbc hl,de               ; x (2 - 1/8 - 1/32): the steps' time in 1/16 lines (13/7), never above it
+neg_dly:
+        call dl_repay           ; HL = 1/16 lines to skip
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,hl
+        add hl,de
+        add hl,hl
+        ld a,l                  ; x 10 (the skip is under 474, so x 138 fits)
+        push hl
+        ld h,e
+        ld l,0
+        srl d
+        rr h
+        rr l                    ; x 128
+        pop de
+        add hl,de
+        ld e,h                  ; x 138 / 256 = 7/13: the steps to skip
+        ld d,0
+        pop hl
+        or a
+        sbc hl,de               ; the steps to run
+        ld (ix+20),l
+        ld (ix+21),h
+        ld a,e
+        add a,DLY_K
+        add a,a
+        add a,a                 ; four M1s a step left out
+dl_r:   add a,R_DLY
+        call r_fix
+        call rest
+        R_EXIT
+dl_l:   dec hl
+        ld a,h
+        or l
+        jr nz,dl_l
+        ret
+; ---- the goal cube: LD (HL),B / DEC L / DEC L / LD (HL),B -> JP e_cube -------------------------------------------------
+; The game paints the cube again 12 times a second. It gives the lid's two lower cells (0x58A4, 0x58A2) the front's colour with
+; black ink, and the lid's ink some 300 T later: with the beam between the two, black marks for a frame. Here both cells get the
+; second value at once, so a repaint changes nothing on show. The time comes back by going on past the address reckoning of
+; the painter (0x6DB0 to 0x6DB4), whose result is known. DE, AF: the painter loads them before it reads them.
+e_cube: ld a,b
+        and 0xF8
+        ld bc,SITE_LOCAL_CUBE_INK
+        ld d,a
+neg_cube:
+        ld a,(bc)
+        or d                    ; the front's paper and BRIGHT, the lid's ink
+        ld (hl),a
+        dec l
+        dec l
+        ld (hl),a
+        ld a,r
+        ld d,a
+        add a,R_CUBE
+        xor d
+        and 0x7F
+        xor d                   ; R's bit 7 kept
+        ld r,a
+        ld l,CUBE_LO
+        jp SITE_LOCAL_CUBE_PAINT
 ; ---- menu screens: CALL CL-LINE -> CALL sprites_off; LD DE,screen -> CALL sprites_off_de ---------------------------
 ; the screen is cleared and a new one copied in without the plotter: the ROM's clear first, the old picture's figures with
 ; it, then every layer emptied and every sprite hidden (the standing default: no sprite while a menu is up).
+; ---- the speech bubble of a lost life: LD DE,the picture -> JP e_bub --------------------------------------------------
+; The game stores 24 rows of 5 bytes over the scenery at H = x, L = y and gives their cells red ink; the holes of the
+; picture (the signs) would show the scenery. Six sprites in front of every figure make it whole: the picture's
+; pixels red, its holes black. They come just before the game draws it and go with the screen under it (hide, clr). The time goes
+; to the plotter windows' debt (a window with nothing to wait for), repaid by the next delay.
+e_bub:  R_ENTRY
+        call save
+neg_bub:
+        call bubble
+        call rest
+        R_EXIT
+        ld de,SITE_LOCAL_BUBBLE_PICTURE
+        jp SITE_LOCAL_BUBBLE_DRAW+3
+; inb: the routine HL of the bubble's page. A, IX to it and back.
+inb:    nextreg SSLOT,BPAGE
+        call inb_j
+        nextreg SSLOT,SPAGE
+        ret
+inb_j:  jp (hl)
+; the last life: GAME OVER is printed over the picture, over the bubble too where that hangs so low: LD DE,the words -> JP
+; e_over. The bubble's sprites lose the words' cells.
+e_over: R_ENTRY
+        call save
+        ld hl,bubcut
+neg_over:
+        call inb
+        ld a,R_OVER
+        call r_fix0
+        call rest
+        R_EXIT
+        ld de,SITE_LOCAL_GAME_OVER_WORDS
+        jp SITE_LOCAL_GAME_OVER+3
+
+; With a speech bubble up (the menu after GAME OVER) the screen is first cleared here, pixel line by pixel line as the ROM does
+; it, at the caller's speed (bubwipe): the ROM's loop has no place to take the bubble off, which stood over the black screen for a
+; frame. The ROM's own clear then finds it clear, and runs at 28 MHz.
 sprites_off:
+        R_ENTRY
+        call save
+        ld hl,bubwipe
+        call inb
+        ld a,R_OFF0
+        call r_fix0
+        call rest
+        R_EXIT
         call SITE_LOCAL_ROM_CL_LINE
         R_ENTRY
         call save
+        ld hl,bubspd
+        call inb
         ld a,R_OFF
-        call r_fix0
+off_t:  call r_fix0
 neg_off:
         call clr
         call rest
         R_EXIT
         ret
 sprites_off_de:
-        R_ENTRY
-        call save
-        ld a,R_OFFDE
-        call r_fix0
-        call clr
-        call rest
-        R_EXIT
+        call off_d
         ld de,HW_SCREEN
         ret
+off_d:  R_ENTRY
+        call save
+        ld a,R_OFFDE
+        jr off_t
 ; save: every register, the caller's speed, then 28 MHz and the state page at slot 6. Flags kept until the push.
 save:   ex (sp),hl
         push af
@@ -1731,8 +1891,46 @@ r_fix:  ld c,a
         ld (ix+23),a
         ret
 
+; dl_repay: the library's hlib_debt_repay (HLIB_PACE_LEAN leaves it out): HL = the delay's time -> HL = the part of it to
+; skip, the debt less that.
+dl_repay:
+        ex de,hl
+        ld hl,(HLIB_V_PACE + 4)
+        or a
+        sbc hl,de
+        jr c,dr_all             ; less debt than the delay: skip the debt
+        ld (HLIB_V_PACE + 4),hl
+        ex de,hl
+        ret
+dr_all: ld hl,(HLIB_V_PACE + 4)
+        ld de,0
+        ld (HLIB_V_PACE + 4),de
+        ret
+
+
+; bubble: the speech bubble shown (e_bub; IX = save's frame), its time to the debt.
+bubble: ld ix,2
+        add ix,sp
+        call hlib_pace_open
+        ld hl,bub
+        call inb
+        ld (V_BUB),a
+        ld hl,0
+        ld a,(ix+3)
+        call hlib_pace_wait
+        ld a,R_BUB
+        jp r_fix
+; bubh: the bubble's sprites hidden. AF, HL lost.
+bubh:   ld hl,bubgo
+        call inb
+        ld (V_BUB),a
+        ret
+
 ; clr: every layer emptied, every sprite hidden.
-clr:    ld hl,WIN
+clr:
+neg_bubh:
+        call bubh
+        ld hl,WIN
         ld (hl),0
         ld d,h
         ld e,l
@@ -2014,6 +2212,283 @@ TG      EQU TF + 8              ; not-address: the grow table's page byte: TG[v]
 
 page_end:
         SAVEBIN "pogo_page.bin",PCODE,page_end-PCODE   ; saved here: the setup below shares addresses with this code
+
+; ---- the bubble's page (Next page BPAGE, seen at slot 6 while e_bub and e_over call it) -------------------------
+        ORG ST
+; bub: the bubble for the registers in save's frame (IX): its six patterns made and shown -> A = the line below it.
+; bubcut: the patterns again, without the cells GAME OVER is printed in.
+bub:    ld a,(ix+20)            ; L: its first line
+        ld (B_Y),a
+        ld a,(ix+21)            ; H: x, in whole columns
+        rrca
+        rrca
+        rrca
+        and 31
+        ld (B_C),a
+        ld a,1
+        call bubpat
+        ld bc,HW_PORT_SPRITE_SLOT
+        ld a,BSPR
+        out (c),a
+        ld a,(B_Y)
+        add a,32
+        ld b,a
+        ld d,BSLOT*2            ; its first 4-bit pattern
+        call bubrow
+        ld a,b
+        add a,16
+        ld b,a
+        call bubrow
+        ld a,(B_Y)
+        add a,24
+        ld (B_ON),a
+        ret
+bubrow: ld a,(B_C)              ; three sprites side by side: line B, patterns D, D + 1, D + 2
+        add a,4                 ; X = 32 + 8 x column
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,h
+        or BRED*16
+        ld h,a
+        ld e,3
+br_l:   ld a,l
+        out (SATP),a
+        ld a,b
+        out (SATP),a
+        ld a,h
+        out (SATP),a
+        ld a,d
+        srl a
+        or 0xC0
+        out (SATP),a
+        ld a,d
+        and 1
+        rrca
+        rrca
+        or 0x80
+        out (SATP),a
+        inc d
+        ld a,l
+        add a,16
+        ld l,a
+        jr nc,br_n
+        inc h
+br_n:   dec e
+        jr nz,br_l
+        ret
+BRED    EQU 2                   ; not-address: the palette offset: red, the ink the game gives the bubble's cells
+WORDY   EQU 11*8                ; not-address: GAME OVER's line and columns (its AT 11,11 and 9 letters)
+WORDC   EQU 11                  ; not-address
+B_Y:    db 0
+B_C:    db 0
+B_ON:   db 0                    ; the line below the bubble on show, 0: none
+B_SPD:  db 0                    ; not 0: the caller's speed + 1 while the ROM's clear runs at 28 MHz
+B_CUT:  db 0                    ; 0: the words' cells are left clear
+
+; bubwipe: the screen's pixels cleared in the ROM's order (CL-LINE: line 0 of every character row, then line 1, ...) at the caller's
+; speed, when a bubble is up and every line is to go; its sprites go after five of the eight passes, when most of the picture under
+; them is gone. The caller's speed is 28 MHz from here to bubspd.
+bubwipe:
+        ld a,(B_ON)
+        or a
+        ret z
+        ld ix,4                 ; save's frame
+        add ix,sp
+        ld a,(ix+17)            ; B: the lines to clear
+        cp 24
+        ret nz
+        ld a,(ix+3)
+        ld (ix+3),3
+        inc a
+        ld (B_SPD),a
+        dec a
+        nextreg 0x07,a
+        ld hl,HW_SCREEN
+        ld c,8
+bw_l:   push bc
+        push hl
+        ld a,3
+bw_t:   ld d,h
+        ld e,l
+        inc de
+        ld (hl),0
+        ld bc,255
+        ldir
+        ld de,0x0701            ; not-address: to the next screen third
+        add hl,de
+        dec a
+        jr nz,bw_t
+        pop hl
+        inc h
+        pop bc
+        ld a,c
+        cp 4
+neg_wipe:
+        call z,bubgo
+        dec c
+        jr nz,bw_l
+        nextreg 0x07,3
+        ret
+; bubspd: the caller's own speed back into save's frame, after the ROM's clear at 28 MHz.
+bubspd: ld hl,B_SPD
+        ld a,(hl)
+        or a
+        ret z
+        ld (hl),0
+        dec a
+        ld ix,4
+        add ix,sp
+        ld (ix+3),a
+        ret
+; bubgo: the bubble's sprites hidden; A = 0.
+bubgo:  push bc
+        ld bc,HW_PORT_SPRITE_SLOT
+        ld a,BSPR
+        out (c),a
+        ld b,6*4
+        xor a
+bg_l:   out (SATP),a
+        djnz bg_l
+        ld (B_ON),a
+        pop bc
+        ret
+
+bubcut: ld a,(B_ON)
+        or a
+        ret z
+        xor a
+; bubpat: the six patterns, 3 across x 2 down. A = 0: the words' cells left clear.
+bubpat: ld (B_CUT),a
+        ld bc,HW_PORT_SPRITE_SLOT
+        ld a,BSLOT
+        out (c),a
+        ld c,0                  ; C: the byte column (0, 2, 4), B: the row the pattern starts with
+        ld b,0
+bp_l:   call bubone
+        inc c
+        inc c
+        ld a,c
+        cp 6
+        jr nz,bp_l
+        ld c,0
+        ld a,b
+        add a,16
+        ld b,a
+        cp 32
+        jr nz,bp_l
+        ret
+bubone: push bc
+bo_l:   call bubbyte
+        inc c
+        call bubbyte
+        dec c
+        inc b
+        ld a,b
+        and 15
+        jr nz,bo_l
+        pop bc
+        ret
+; bubbyte: 8 pixels of row B, byte column C -> 4 pattern bytes: the picture's pixels index 1 (red), its holes index 2 (black).
+bubbyte:
+        push bc
+        ld de,0                 ; D: the picture, E: the holes
+        ld a,b
+        cp 24
+        jr nc,bb_o
+        ld a,c
+        cp 5
+        jr nc,bb_o
+        ld a,(B_CUT)
+        or a
+        jr nz,bb_1
+        ld a,(B_Y)              ; a cell of the words: clear
+        add a,b
+        sub WORDY
+        cp 8
+        jr nc,bb_1
+        ld a,(B_C)
+        add a,c
+        sub WORDC
+        cp 9
+        jr c,bb_o
+bb_1:   ld a,b                  ; row x 5 + column
+        add a,a
+        add a,a
+        add a,b
+        add a,c
+        ld l,a
+        ld h,0
+        ld de,SITE_LOCAL_BUBBLE_PICTURE
+        add hl,de
+        ld d,(hl)
+        ld e,0
+        ld a,c                  ; the holes lie in byte columns 1 - 3
+        dec a
+        cp 3
+        jr nc,bb_o
+        add a,b                 ; row x 3 + column - 1
+        add a,b
+        add a,b
+        ld l,a
+        ld h,0
+        ld bc,bubtab
+        add hl,bc
+neg_hole:
+        ld e,(hl)
+bb_o:   ld b,4
+        ld a,d
+        or e
+        jr nz,bb_l
+bb_z:   out (PATP),a            ; nothing here
+        djnz bb_z
+        pop bc
+        ret
+bb_l:   xor a
+        sla e
+        rla
+        sla d
+        rla
+        add a,a
+        add a,a
+        sla e
+        rla
+        sla d
+        rla
+        out (PATP),a
+        djnz bb_l
+        pop bc
+        ret
+; the holes of the picture (its signs), a row: byte columns 1, 2, 3
+bubtab:
+        db 0x00,0x00,0x00
+        db 0x00,0x00,0x00
+        db 0x00,0x00,0x00
+        db 0x00,0x00,0x0C
+        db 0x00,0x00,0x1E
+        db 0x07,0x38,0x1E
+        db 0x07,0x38,0x1E
+        db 0x07,0x38,0x1E
+        db 0x3F,0xFF,0x1E
+        db 0x3F,0xFF,0x1E
+        db 0x3F,0xFF,0x1E
+        db 0x07,0x38,0x1E
+        db 0x07,0x38,0x1E
+        db 0x3F,0xFF,0x1E
+        db 0x3F,0xFF,0x1E
+        db 0x3F,0xFF,0x0C
+        db 0x07,0x38,0x0C
+        db 0x07,0x38,0x00
+        db 0x07,0x38,0x0C
+        db 0x00,0x00,0x1E
+        db 0x00,0x00,0x1E
+        db 0x00,0x00,0x0C
+        db 0x00,0x00,0x00
+        db 0x00,0x00,0x00
+bub_end:
+        SAVEBIN "pogo_bub.bin",bub,bub_end-bub
 
 ; ---- start-up, called once by the stub (its own bank, at the stub's setup origin) ------------------------------
         ORG 0xD000              ; not-address: the loader stub's setup origin, outside game memory

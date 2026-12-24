@@ -4436,7 +4436,7 @@
    "doc": "freddy_hardest.md",
    "nex": {
     "plain": "393df8048ec3caf9a27188fd808d9710",
-    "sprites": "10f3cabe1600abbfa75ea5bec4fcd99a"
+    "sprites": "99390e892942803c28f1f8f480e6dd96"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -4453,7 +4453,7 @@
      "proof": "differential",
      "nex": {
       "plain": "393df8048ec3caf9a27188fd808d9710",
-      "sprites": "10f3cabe1600abbfa75ea5bec4fcd99a"
+      "sprites": "99390e892942803c28f1f8f480e6dd96"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -8627,18 +8627,16 @@
    "doc": "pogo.md",
    "nex": {
     "plain": "b4e07dae7fae259bf8a6a1675a164492",
-    "sprites": "afff33de23803e5adb72e80172330d20",
-    "nooutline": "a5cdacf26508c67dbd6b89359129c825",
-    "solid": "f3fbc866810a0a938210faf58997b325",
-    "solidmagenta": "31474dde69df55e91d8164116e5fa075"
+    "sprites": "4fcb49ff0afdfd140c16cfae386d66d6",
+    "nooutline": "d8c17cb917bf11b54725c87736b4b33f",
+    "solid": "240e3cafc98ff3856d7f8cfd79bfea9e",
+    "solidmagenta": "d31d53c62330a0bb54127995885aed9a"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
    "speed": {
-    "text": "runs at 0.9942 of the original's speed",
-    "pace": 0.9942,
-    "date": "2026-12-23"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -8649,17 +8647,15 @@
      "proof": "differential",
      "nex": {
       "plain": "b4e07dae7fae259bf8a6a1675a164492",
-      "sprites": "afff33de23803e5adb72e80172330d20",
-      "nooutline": "a5cdacf26508c67dbd6b89359129c825",
-      "solid": "f3fbc866810a0a938210faf58997b325",
-      "solidmagenta": "31474dde69df55e91d8164116e5fa075"
+      "sprites": "4fcb49ff0afdfd140c16cfae386d66d6",
+      "nooutline": "d8c17cb917bf11b54725c87736b4b33f",
+      "solid": "240e3cafc98ff3856d7f8cfd79bfea9e",
+      "solidmagenta": "d31d53c62330a0bb54127995885aed9a"
      },
      "grade": "human-played",
      "mark": "bronze",
      "speed": {
-      "text": "runs at 0.9942 of the original's speed",
-      "pace": 0.9942,
-      "date": "2026-12-23"
+      "text": "speed not measured"
      }
     }
    ]
@@ -10933,7 +10929,7 @@
    "doc": "thunderbirds.md",
    "nex": {
     "plain": "f934a10ef89865f0764e13a4eaba07ec",
-    "sprites": "e20dcd9755589548125bbce665a16e00"
+    "sprites": "eda99c4e784aca9d1d3797ab4ba68c65"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -10950,7 +10946,7 @@
      "proof": "differential",
      "nex": {
       "plain": "f934a10ef89865f0764e13a4eaba07ec",
-      "sprites": "e20dcd9755589548125bbce665a16e00"
+      "sprites": "eda99c4e784aca9d1d3797ab4ba68c65"
      },
      "grade": "human-played",
      "mark": "beta",

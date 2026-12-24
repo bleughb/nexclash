@@ -8,6 +8,12 @@
    "game": "games/fist_ii_the_legend_continues.md",
    "text": "A speed, R and the time account lived there: every simulator check passed, OverSpec showed a black bar and JNext the same pace whatever the account said.",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/freddy_hardest.md",
+   "text": "1.0 kept its variables and scratch images in the hooks' page, which stood in the alternate ROM only. A row count read back 0 and the loop never ended: the released build hung at its first figure after a full verify that modelled the page as RAM. The page itself now stands in slot 1.",
+   "quote": "the alternate ROM takes no write: `fill_img` counts its rows in V_T0, reads 0 back and never ends",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

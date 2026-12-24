@@ -11,6 +11,12 @@
    "shown_on": "unknown"
   },
   {
+   "game": "games/freddy_hardest.md",
+   "text": "A colour type found by its caller or graphic address can be the player in another pose. Seven CALL sites drew Freddy; crouching, fighting and riding the lift had colours of their own. No two of the seven ever stood in one picture, and each change came at his place.",
+   "quote": "13,777 updates hold a plot of one of the seven, never two of them",
+   "shown_on": "jnext"
+  },
+  {
    "game": "games/karnov.md",
    "text": "The colour went by the size of the picture, so poses changed it: Karnov yellow, green or orange. The type byte of the record is the key; which record is the player comes from the code that moves it, and over the recording no other record has one of his types.",
    "quote": "chose a figure's colour from the size of the picture, so poses changed it",
@@ -19,7 +25,7 @@
  ],
  "level": "observed",
  "area": "design",
- "next_check": "Find every mover call at the player's place (and beside it) over the whole recording; all its graphics share one table entry, and a made-up case per state shows the player's colour on the sprites.",
+ "next_check": "Count over the whole recording which types ever stand in one picture: two that never do, and follow on from each other's place, are one figure with one table entry. The verify fails when a figure has two colours; a made-up case per state.",
  "words": [
   "colour",
   "player",

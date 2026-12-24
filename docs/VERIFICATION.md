@@ -299,14 +299,14 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Kinetik (Firebird, 1987, 48K game on a 128K snapshot) (kinetik): `kinetik.nex` 9b54dc4f7f773b07028e30b3d77fcd98, `kinetik_sprites.nex` 34036e6a87d00d24a2bd34374d7c57eb; verified 2026-12-13
 - Eugene - Lord of the Bathroom (eugene_lord_of_the_bathroom): `eugene_lord_of_the_bathroom.nex` e978d57d4c6a2de7cafe84987bd56177, `eugene_lord_of_the_bathroom_sprites.nex` 41d9cef25d5ee150d0fee2957fdb488a; verified 2026-12-13
 - Karnov (karnov): `karnov.nex` 179986522d1dad0fec84155fcbf84c71, `karnov_sprites.nex` f6cf9d5f26b64cda69f3a129b1770d9e, `karnov_nooutline.nex` ebd6bc8803d49e553cdea66fac1ab672; verified 2026-12-24
-- Thunderbirds (thunderbirds): `thunderbirds.nex` f934a10ef89865f0764e13a4eaba07ec, `thunderbirds_sprites.nex` e20dcd9755589548125bbce665a16e00; verified 2026-12-13
+- Thunderbirds (thunderbirds): `thunderbirds.nex` f934a10ef89865f0764e13a4eaba07ec, `thunderbirds_sprites.nex` eda99c4e784aca9d1d3797ab4ba68c65; verified 2026-12-24
 - Sir Lancelot (sir_lancelot): `sir_lancelot.nex` 2e1c43897bf61696291bc677c43a67d3, `sir_lancelot_sprites.nex` 6e47f36e1c07055166fd5afd4ef7908b; verified 2026-12-13
 - Three Weeks in Paradise (48K) (three_weeks_in_paradise): `three_weeks_in_paradise.nex` 2f9a03d42dca91bfb51f5e25a60b9eba, `three_weeks_in_paradise_sprites.nex` c02b34683dfc3fb06e88ccd51bac793f; verified 2026-12-13
 - La Espada Sagrada (la_espada_sagrada): `game.nex` 26f7e8393307efc0784118bd081489f3, `game_sprites.nex` dd52fbef535cae2a15158132ddda2cc3; verified 2026-12-13
 - Automania (Mikro-Gen, 1985, 48K game on a 128K snapshot) (automania): `automania.nex` dea816f7d62648a86f3cc55f982e7d8d, `automania_sprites.nex` 5e4b246c3ad0dc519c2c55de4b0f8886; verified 2026-12-13
 - Dingo (dingo): ; verified 2026-12-13
 - Snare (Holburn, 128K) (snare): `snare.nex` 746d0da5b800491ec2d6b19f396eb2e9, `snare_sprites.nex` 081baed2a7592d46cd8460a6750d014b; verified 2026-12-13
-- Freddy Hardest (freddy_hardest): `freddy_hardest.nex` 393df8048ec3caf9a27188fd808d9710, `freddy_hardest_sprites.nex` 10f3cabe1600abbfa75ea5bec4fcd99a; verified 2026-12-14
+- Freddy Hardest (freddy_hardest): `freddy_hardest.nex` 393df8048ec3caf9a27188fd808d9710, `freddy_hardest_sprites.nex` 99390e892942803c28f1f8f480e6dd96; verified 2026-12-24
 - Jet Set Willy II (jet_set_willy_2): `jet_set_willy_2.nex` af25f2c8f7f8b20d68adf8ae042a29fe, `jet_set_willy_2_sprites.nex` edfacc7f51b8e0a721146e2067e9b941; verified 2026-12-14
 - The Sacred Armour of Antiriad (48K) (the_sacred_armour_of_antiriad): `the_sacred_armour_of_antiriad.nex` da6ff8f0b4bf648cb3ad9406e435c8b1, `the_sacred_armour_of_antiriad_sprites.nex` 0b30b6193bdea99adfdae837adf1bfa1; verified 2026-12-14
 - Action Force II (48K) (action_force_2): `action_force_2.nex` 14ad7a986c6f8eb93ad47b8c307848b6, `action_force_2_sprites.nex` 91d1721e78da0aa616483894422277f9; verified 2026-12-21
@@ -347,7 +347,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Phantomas (Dinamic, 1986, 48K) (phantomas): `phantomas.nex` d3d44b28f28db061aedf72d386b9eaca, `phantomas_sprites.nex` 17dc48698e4b0fe7ccf5bf88300eb7ee; verified never
 - Pinball Wizard (16K) (pinball): `pinball.nex` 618106007690c021a4718a48e2be1ed8, `pinball_sprites.nex` 00f788cc0d29a8dd7af1d1e269e2f914, `pinball_nooutline.nex` d5e7d83534041e36b020dc8ffef9005d, `pinball_seethrough.nex` bd58bf7aaea3f9db806ea5c01df3fad9, `pinball_blackball.nex` f2b7606d045151a77578334950f596c3; verified never
 - Pippo (48K) (pippo): `pippo.nex` 6ee5e513d7dc48fd33cfdc353f3ad8d9, `pippo_sprites.nex` 448979fb68a61c6aafbee9be79f1d751, `pippo_nooutline.nex` 7f7a0f7b79f4b549b670605d6e0dd572, `pippo_original.nex` 8e53d840478329e695c0410fad6d0982, `pippo_steps.nex` c8705f83fe10d0a29bdf6c1922b2c7b8; verified never
-- Pogo (48K) (pogo): `pogo.nex` b4e07dae7fae259bf8a6a1675a164492, `pogo_sprites.nex` afff33de23803e5adb72e80172330d20, `pogo_nooutline.nex` a5cdacf26508c67dbd6b89359129c825, `pogo_solid.nex` f3fbc866810a0a938210faf58997b325, `pogo_solidmagenta.nex` 31474dde69df55e91d8164116e5fa075; verified never
+- Pogo (48K) (pogo): `pogo.nex` b4e07dae7fae259bf8a6a1675a164492, `pogo_sprites.nex` 4fcb49ff0afdfd140c16cfae386d66d6, `pogo_nooutline.nex` d8c17cb917bf11b54725c87736b4b33f, `pogo_solid.nex` 240e3cafc98ff3856d7f8cfd79bfea9e, `pogo_solidmagenta.nex` d31d53c62330a0bb54127995885aed9a; verified 2026-12-24
 - Preliminary Monty (128K) (preliminary_monty): `preliminary_monty.nex` 4014b8c790fb053e3d38a13ebdb6e000, `preliminary_monty_sprites.nex` 1e12ae9db3d141e3a7d17943b1301884; verified never
 - Quadrax (48K) (quadrax): `quadrax.nex` 9739e9cfd3718c323f545d0991039696, `quadrax_sprites.nex` 51bfc910559de0c97b274a0af494bbdc, `quadrax_nooutline.nex` 3a6a8c3700c54db5c2e90082d97e79a2, `quadrax_joystick.nex` 4fbc1684112a5e76d140e10a8786f214; verified never
 - Ranarama (48K) (ranarama): `ranarama.nex` ac70ac074091f76c6468fb868f2ee569, `ranarama_sprites.nex` ddeef6e2d21f006f800d857df2a2b23b; verified 2026-12-20
