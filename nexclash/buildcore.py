@@ -54,6 +54,7 @@ def _record_pin(z80, a):
     import hashlib
     from nexclash import recstore
     h = hashlib.md5(open(z80, 'rb').read()).hexdigest()
+    zt.PLAIN_ROM = next((r['plain_rom'] for r in recstore.all_records() if r['inputs']['snapshot'].get('md5') == h and r.get('plain_rom')), None)
     rec = next((r for r in recstore.all_records() if r['inputs']['snapshot'].get('md5') == h and r.get('pin')), None)
     if rec is None:
         return None
@@ -113,6 +114,9 @@ def _cmd_auto(a):
     from nexclash.analyse import analyse
     from nexclash.verify import verify
     z80 = a.z80
+    from nexclash.recstore import not_supported
+    if not_supported(z80):
+        sys.exit('Error: ' + not_supported(z80))
     name = os.path.splitext(os.path.basename(z80))[0]
     out = a.out or os.path.join(os.path.dirname(os.path.abspath(z80)), name + '_nexclash')
     os.makedirs(out, exist_ok=True)

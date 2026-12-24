@@ -1,0 +1,367 @@
+{
+ "game": "pinball",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.next.ball",
+   "addr": "0x7003",
+   "bytes": "c36770c3f970cdf970",
+   "note": "JP the first drawing of a ball (the next ball); hooked"
+  },
+  {
+   "name": "local.ball.new",
+   "addr": "0x700C",
+   "bytes": "cd6770cd0379",
+   "note": "CALL the first drawing of the ball (a new game); hooked"
+  },
+  {
+   "name": "main.loop",
+   "addr": "0x7012",
+   "bytes": "cd0079cd0072e6ffc4",
+   "note": "the pass: CALL the flippers, CALL the ball"
+  },
+  {
+   "name": "local.ball.draw",
+   "addr": "0x7067",
+   "bytes": "3a045b573a055b5f14",
+   "note": "draws a whole ball at (0x5B04), (0x5B05) and makes the list of its 12 edge pixels"
+  },
+  {
+   "name": "local.moved.right",
+   "addr": "0x7342",
+   "bytes": "3e00c9dd21",
+   "note": "the ball has moved a pixel right: LD A,0 / RET; hooked"
+  },
+  {
+   "name": "local.moved.left",
+   "addr": "0x73E8",
+   "bytes": "3e00c9dd21",
+   "note": "the ball has moved a pixel left; hooked"
+  },
+  {
+   "name": "local.moved.up",
+   "addr": "0x74AA",
+   "bytes": "3e00c9dd21",
+   "note": "the ball has moved a pixel up; hooked"
+  },
+  {
+   "name": "local.moved.down",
+   "addr": "0x7582",
+   "bytes": "3e00c9a6c8",
+   "note": "the ball has moved a pixel down; hooked"
+  },
+  {
+   "name": "local.store.right",
+   "addr": "0x72F6",
+   "bytes": "77dd23dd23dd",
+   "note": "stores a pixel of the new edge"
+  },
+  {
+   "name": "local.store.left",
+   "addr": "0x739C",
+   "bytes": "77dd23dd23dd",
+   "note": "the same, to the left"
+  },
+  {
+   "name": "local.store.up",
+   "addr": "0x7457",
+   "bytes": "77dd23dd23dd",
+   "note": "the same, up"
+  },
+  {
+   "name": "local.store.down",
+   "addr": "0x751F",
+   "bytes": "77dd23dd23dd",
+   "note": "the same, down"
+  },
+  {
+   "name": "local.delay",
+   "addr": "0x7281",
+   "bytes": "064010fe18f7",
+   "note": "the delay between two part steps: LD B,64 / DJNZ; shortened by the hooks' time"
+  },
+  {
+   "name": "local.plunger.draw_call",
+   "addr": "0x7BEC",
+   "bytes": "cd3f7c2a205b",
+   "note": "the plunger is pulled a line further: CALL the drawing of its picture, the ball in it; hooked"
+  },
+  {
+   "name": "local.plunger.next",
+   "addr": "0x7BEF",
+   "bytes": "2a205b24",
+   "note": "the instruction after it"
+  },
+  {
+   "name": "local.plunger.picture",
+   "addr": "0x7C3F",
+   "bytes": "dd21657c060e",
+   "note": "draws the plunger: 14 lines, the ball in lines 1-5"
+  },
+  {
+   "name": "local.flipper.erase",
+   "addr": "0x79F6",
+   "bytes": "0e020604dd6600dd6e",
+   "note": "takes two flippers off the screen: IX = their cells, DE = picture"
+  },
+  {
+   "name": "local.flipper.draw",
+   "addr": "0x7A19",
+   "bytes": "0e020604dd6600dd6e",
+   "note": "draws two flippers: IX = their cells, DE = picture"
+  },
+  {
+   "name": "local.ball.gone",
+   "addr": "0x7B36",
+   "bytes": "cd8d7bcd005e",
+   "note": "the lost ball is erased: CALL the flippers to rest; hooked"
+  },
+  {
+   "name": "local.flipper.rest",
+   "addr": "0x7B8D",
+   "bytes": "118063dd21a063cdf6",
+   "note": "all four flippers to rest"
+  },
+  {
+   "name": "local.step.right",
+   "addr": "0x7291",
+   "bytes": "dd215e5bdd7e01",
+   "note": "a step right, to its RET"
+  },
+  {
+   "name": "local.step.left",
+   "addr": "0x7345",
+   "bytes": "dd214c5bdd7e01",
+   "note": "a step left"
+  },
+  {
+   "name": "local.step.down",
+   "addr": "0x74AD",
+   "bytes": "dd21435bdd7e03",
+   "note": "a step down"
+  },
+  {
+   "name": "local.step.up",
+   "addr": "0x73EB",
+   "bytes": "dd21555bdd7e03",
+   "note": "a step up"
+  },
+  {
+   "name": "local.ball.erase",
+   "addr": "0x7AF5",
+   "bytes": "dd21405b060c",
+   "note": "the lost ball: its pixels are erased"
+  },
+  {
+   "name": "local.game.new",
+   "addr": "0x7006",
+   "bytes": "c3f970cdf970",
+   "note": "a new game: the table is drawn"
+  },
+  {
+   "name": "local.game.over",
+   "addr": "0x7B53",
+   "bytes": "dd21757b2ab863",
+   "note": "the last ball is lost"
+  },
+  {
+   "name": "local.keys.read1",
+   "addr": "0x6B58",
+   "bytes": "ed78cb47280c",
+   "note": "IN A,(C): a key is read"
+  },
+  {
+   "name": "local.keys.read2",
+   "addr": "0x7020",
+   "bytes": "ed78010000cb",
+   "note": "IN A,(C): a key is read"
+  },
+  {
+   "name": "local.keys.read3",
+   "addr": "0x702C",
+   "bytes": "ed78cb5700cb",
+   "note": "IN A,(C): a key is read"
+  },
+  {
+   "name": "local.keys.read4",
+   "addr": "0x7135",
+   "bytes": "ed78cb4720f7",
+   "note": "IN A,(C): a key is read"
+  },
+  {
+   "name": "local.keys.read5",
+   "addr": "0x790F",
+   "bytes": "ed78e61ffe1f",
+   "note": "IN A,(C): a key is read"
+  },
+  {
+   "name": "local.keys.read6",
+   "addr": "0x7984",
+   "bytes": "ed78e61ffe1f",
+   "note": "IN A,(C): a key is read"
+  },
+  {
+   "name": "local.keys.read7",
+   "addr": "0x7B6C",
+   "bytes": "ed78cb4720f7",
+   "note": "IN A,(C): a key is read"
+  },
+  {
+   "name": "local.keys.read8",
+   "addr": "0x7BD4",
+   "bytes": "ed78e61ffe1f",
+   "note": "IN A,(C): a key is read"
+  },
+  {
+   "name": "local.keys.read9",
+   "addr": "0x7BDC",
+   "bytes": "ed78e61ffe1f",
+   "note": "IN A,(C): a key is read"
+  },
+  {
+   "name": "local.keys.read10",
+   "addr": "0x7C1A",
+   "bytes": "ed78e61ffe1f",
+   "note": "IN A,(C): a key is read"
+  },
+  {
+   "name": "local.draws.call1",
+   "addr": "0x7943",
+   "bytes": "cd197a3e",
+   "note": "CALL the drawing of two flippers; hooked"
+  },
+  {
+   "name": "local.draws.call2",
+   "addr": "0x7979",
+   "bytes": "cd197a3e",
+   "note": "CALL the drawing of two flippers; hooked"
+  },
+  {
+   "name": "local.draws.call3",
+   "addr": "0x79B8",
+   "bytes": "cd197a3e",
+   "note": "CALL the drawing of two flippers; hooked"
+  },
+  {
+   "name": "local.draws.call4",
+   "addr": "0x79ED",
+   "bytes": "cd197a3e",
+   "note": "CALL the drawing of two flippers; hooked"
+  },
+  {
+   "name": "local.draws.call5",
+   "addr": "0x7B9E",
+   "bytes": "cd197a11",
+   "note": "CALL the drawing of two flippers; hooked"
+  },
+  {
+   "name": "local.draws.call6",
+   "addr": "0x7BB2",
+   "bytes": "cd197a3e",
+   "note": "CALL the drawing of two flippers; hooked"
+  },
+  {
+   "name": "local.erases.call1",
+   "addr": "0x7925",
+   "bytes": "cdf6793e",
+   "note": "CALL the erasing of two flippers; hooked"
+  },
+  {
+   "name": "local.erases.call2",
+   "addr": "0x795B",
+   "bytes": "cdf6793e",
+   "note": "CALL the erasing of two flippers; hooked"
+  },
+  {
+   "name": "local.erases.call3",
+   "addr": "0x799A",
+   "bytes": "cdf6793e",
+   "note": "CALL the erasing of two flippers; hooked"
+  },
+  {
+   "name": "local.erases.call4",
+   "addr": "0x79CF",
+   "bytes": "cdf6793e",
+   "note": "CALL the erasing of two flippers; hooked"
+  },
+  {
+   "name": "local.erases.call5",
+   "addr": "0x7B94",
+   "bytes": "cdf67911",
+   "note": "CALL the erasing of two flippers; hooked"
+  },
+  {
+   "name": "local.erases.call6",
+   "addr": "0x7BA8",
+   "bytes": "cdf67911",
+   "note": "CALL the erasing of two flippers; hooked"
+  },
+  {
+   "name": "gfx.table",
+   "addr": "0x6380",
+   "kind": "data",
+   "bytes": "ddebd67c300000000103060d1b376eddac58d8b0a060c0800000000e1f376ad650c550a550a6508650d550b550b65096",
+   "note": "left flippers raised: 4 cells of 8 bytes, then the cells' screen addresses (two flippers of 4)"
+  },
+  {
+   "name": "local.gfx.left_rest",
+   "addr": "0x63C0",
+   "kind": "data",
+   "bytes": "070f1a1d0b0d060380c060b0d8ec76bbdd66390e0701000080c060b058b8f83050c450c550e550e650d450d550f550f6",
+   "note": "left flippers at rest"
+  },
+  {
+   "name": "local.gfx.right_raised",
+   "addr": "0x6780",
+   "kind": "data",
+   "bytes": "00000070f8ec566b351a1b0d0506030180c060b0d8ec76bbbbd76b3e0c000000508950a950aa50ca509950b950ba50da",
+   "note": "right flippers raised"
+  },
+  {
+   "name": "local.gfx.right_rest",
+   "addr": "0x67C0",
+   "kind": "data",
+   "bytes": "0103060d1a1d1f0cbb669c70e08000000103060d1b376edde0f058b8d0b060c050e950ea50ca50cb50f950fa50da50db",
+   "note": "right flippers at rest"
+  },
+  {
+   "name": "map.cells",
+   "addr": "0x6000",
+   "kind": "data",
+   "bytes": "0d2828282828282828282828282828282828282828282828282828282828280a",
+   "note": "the table as 32 x 24 tile numbers"
+  },
+  {
+   "name": "local.ball.start_x",
+   "kind": "value",
+   "value": "0x5B04",
+   "note": "x of a new ball"
+  },
+  {
+   "name": "local.ball.start_y",
+   "kind": "value",
+   "value": "0x5B05",
+   "note": "its line, counted from the bottom"
+  },
+  {
+   "name": "local.plunger.at",
+   "kind": "value",
+   "value": "0x5B20",
+   "note": "word: screen address of the plunger picture's first line"
+  },
+  {
+   "name": "local.ball.edge",
+   "kind": "value",
+   "value": "0x5B40",
+   "note": "the ball: its 12 edge pixels, 3 bytes each: screen address high, low, bit"
+  },
+  {
+   "name": "scratch.area",
+   "kind": "value",
+   "value": "0x8000",
+   "note": "RAM up to 0xFFFF the 16K game never touches: the hooks"
+  }
+ ]
+}

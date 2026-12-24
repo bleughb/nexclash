@@ -8,6 +8,11 @@
    "game": "games/bounder.md",
    "text": "Five figures a pass through one plotter: the hook writes the saved pieces back, runs the copy at 28 MHz padded to its own time and shows up to 20 sprites; registers, R and memory equal at every hook, no divergence in 412 passes from the loaded tape.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/navy_moves.md",
+   "text": "Not needed when one hook at the plotter's head can turn its own stores into loads for a figure and back for scenery (told by the return address): the buffer then holds scenery only at every copy, and the save-under works on clean bytes.",
+   "shown_on": "simulator"
   }
  ],
  "level": "demonstrated",

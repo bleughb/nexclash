@@ -9,6 +9,12 @@
    "text": "Dan Dare: the TOSEC .z80 sits at line 40 IF INKEY$; JNext pace runs logged INT=5 and DI on every sample; IM 1 made no difference; the build from PC 39000 reached play and measured +0.03 to +0.19 %.",
    "quote": "(JNext also stalls in the BASIC wait itself: interrupts off after five.)",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/spindizzy.md",
+   "text": "The .z80 waits in the ROM's PAUSE with RANDOMIZE USR still to run. In JNext the way out went to address 0 one frame after the key, the plain build too. PAUSE is the same in both ROMs: its return address on the stack is now the game's entry, and the key wait stays.",
+   "quote": "two emulators with Sinclair's ROM played them, the one with NextZXOS's ROM reset",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

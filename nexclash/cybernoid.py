@@ -1260,7 +1260,7 @@ def auto(a, z80, name, out, say):
     say('Engine    : cybernoid (XOR plots 32957, 41469, 42203 for figures -> sprites; scenery, panel, text stay on the ULA)')
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     plain = os.path.join(out, name + '.nex')
-    pp = PlainPatch()
+    pp = zt.plain_patch(zt.load_snapshot(z80), TAIL_ADDR) or PlainPatch()          # one start of it stands in BASIC: Sinclair's ROM then
     conv = zt.convert(z80, plain, TAIL_ADDR, True, quiet=True, patch=pp)
     bad = check(plain, z80, pp, (conv[1], conv[1] + len(conv[2])))
     say('Plain     : %s  %s  boot %s  (tail 0x%04X)' % (os.path.basename(plain), md5(plain),
