@@ -119,7 +119,6 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Impossaball (1987)(Hewson Consultants)(48K-128K) | not yet | Beta | Dec 2026 |
 | Impossamole (1990)(Gremlin Graphics Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Impossamole%20%281990%29%28Gremlin%20Graphics%20Software%29/Impossamole%20%281990%29%28Gremlin%20Graphics%20Software%29.nxc) | Bronze | Nov 2026 |
 | Incredible Shrinking Fireman, The (1986)(Mastertronic) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Incredible%20Shrinking%20Fireman%2C%20The%20%281986%29%28Mastertronic%29/Incredible%20Shrinking%20Fireman%2C%20The%20%281986%29%28Mastertronic%29.nxc) | Bronze | Oct 2026 |
-| Incredible Shrinking Fireman, The (1986)(Mastertronic) (GPT6_ASTRA) | not yet | Bronze | Oct 2026 |
 | Inferno (1993)(Proxima Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Inferno%20%281993%29%28Proxima%20Software%29/Inferno%20%281993%29%28Proxima%20Software%29.nxc) | Bronze | Nov 2026 |
 | International Karate (1985)(System 3) | not yet | Beta | Dec 2026 |
 | Into the Eagle's Nest (1987)(Pandora)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Into%20the%20Eagle%27s%20Nest%20%281987%29%28Pandora%29%28128K%29/Into%20the%20Eagle%27s%20Nest%20%281987%29%28Pandora%29%28128K%29%5Ba%5D%5Ba%5D.nxc) | Beta | Nov 2026 |
@@ -145,7 +144,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Mad Mix Game (1988)(Topo Soft)(ES) | not yet | Beta | Dec 2026 |
 | Majikazo (2012)(RetroWorks) | not yet | Beta | Dec 2026 |
 | Manic Miner (1983)(Bug-Byte Software) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Manic%20Miner%20%281983%29%28Bug-Byte%20Software%29/Manic%20Miner%20%281983%29%28Bug-Byte%20Software%29.nxc) | Bronze | Nov 2026 |
-| Marsport (1985)(Gargoyle Games) | not yet | Beta (BOARD FAIL) | Dec 2026 |
+| Marsport (1985)(Gargoyle Games) | not yet | Beta | Dec 2026 |
 | Martianoids (1987)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Martianoids%20%281987%29%28Ultimate%20Play%20The%20Game%29/Martianoids%20%281987%29%28Ultimate%20Play%20The%20Game%29.nxc) | Bronze | Nov 2026 |
 | Match Day (1984)(Ocean) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Match%20Day%20%281984%29%28Ocean%29/Match%20Day%20%281984%29%28Ocean%29.nxc) | Bronze | Oct 2026 |
 | Match Day II (1987)(Ocean) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Match%20Day%20II%20%281987%29%28Ocean%29/Match%20Day%20II%20%281987%29%28Ocean%29.nxc) | Beta | Nov 2026 |
