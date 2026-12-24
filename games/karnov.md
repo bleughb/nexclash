@@ -3,10 +3,7 @@
 Techniques: `patch.ink-rectangle-sprites`, `optimise.pattern-cache`
 
 ## Next session
-2026-12-24: the sprite build 1.0 does not play on NextZXOS: it hangs at the start. A repair follows ("The ROM's interrupt" below: what a trial build still showed, to be repaired with it). The plain build plays.
-Stage: 2 analysis done (gate), verdict HARD: a design exists, one blocker to prove first. Inputs: game.z80 (sha256 34db00ee2405), human recording 10287 frames (whole recording surveyed; the "5,001" in older notes is where the first survey stopped). Level-overlay class: later levels load from tape; scope is this snapshot and recording (first stretch: forest, house, castle wall); between-level pictures and text are kept untouched on the ULA; later levels, bosses past those met, death and menu paths are not covered.
-Blocker to prove first: the figure pixel data (table at 0xBE5C: frame pointer = 0xBE5C + type*15 + frame*2) is a compiled stream read by POP DE at 0xA1DB with opcode tokens (attribute colour stores LD (HL),n at 0xA03F-0xA0B6, row stores at 0xA0C2-0xA19A), not plain bitmaps. A build-time decoder of that stream into 16x16 sprite patterns must be written and checked against the plotted pixels before any hook work.
-Start with: decode one frame of Karnov (type 0..2, 5x5 cells) by running 0xA1DB tokens, compare with the buffer plot.
+Version 1.1, 2026-12-24: plays on a Next (1.0 hung there), the title is whole, no figure outlives its picture, Karnov is dark white in every pose, the speed is the original's. Open: a play on a board; the scope is the snapshot's level (forest, house, castle wall): later levels load from tape.
 
 ## Snapshot and start (0b)
 48K, PC 0x87F0 in RAM (game running, not a loader snapshot), IM 1, DI, I 0x3F, SP 0x6E2A, border 0, no inspect warning. Plain game.nex boots in the simulated check (tail at 0x6DCA); the printer buffer 0x5B00-0x5BFF is read before written, so the tail cannot go there and the build needs keep_printer_buffer or another tail address.
@@ -32,55 +29,62 @@ Moving figures: yes. Basis: pixel memory redrawn in 100% of the 100 s analysed, 
 - unknown: peak hardware sprites after splitting figures into 16x16 pieces (estimate 16 entities x up to 9 pieces over 128 in the worst frame: needs the decoder); draw order of overlapping entities.
 
 ## Patch plan (STANDARD 4-5)
-- Chosen: patch.scratch-redirect (render.target.back_buffer true; plot.call_target_redirectable and slot facts to probe in stage 2).
-- Chosen: patch.ink-rectangle-sprites (deferred: render.paints_figure_attributes and design.no_figure_clash to probe in stage 2).
-- Chosen: patch.attribute-shadow (deferred: attribute writers and readers to probe in stage 2).
-- Rejected: patch.xor-shadow, patch.xor-overlay-keep-ula (render.composition.xor unknown, the buffer is a cell composer with block copy, no sign of XOR; untested).
-- Rejected: patch.isr-deferral (survey shows the ISR only reads IY and pace is frame-wait; untested need).
-- Blitter evaluation: not evaluated in this conversion (the analyst's plan to evaluate it at hook costing was not carried out; no blitter case was recorded; the pace was measured with the CPU upload and fits) (docs/DDMA.md).
+- Chosen: patch.scratch-redirect (render.target.back_buffer true): the note hook takes a figure instead of the plot into the buffer.
+- Chosen: patch.ink-rectangle-sprites (render.paints_figure_attributes true: the figures' own colour cells go with the plot).
+- Chosen: patch.display-atomic-switch (hook.updates_visible_image true: the copier writes the shown screen; the sprites change at 0x8706 inside it). Chosen: patch.pace-limiter (the plotter's own time waited out).
+- Rejected: patch.attribute-shadow: only the hit flash reads the figures' colour map. Rejected: patch.xor-shadow, patch.xor-overlay-keep-ula: a cell composer, no XOR. Rejected: patch.isr-deferral: the interrupt routine is the ROM's.
+- Blitter evaluation: CPU at 28 MHz: a pass sends 0.2 pictures of 256 bytes in the mean, and they are sent in time the original spends drawing (docs/DDMA.md).
 
-## Feasibility (3d, summary)
-Pacing: frame-wait, 1362 interrupts in 5001 frames, not yet measured with detect.pacing-structure. Measured: the copier and composer addresses above and the HUD plotter costs (283 to 2247 T per call). Not measured: figure plotter cost, free time per frame, R use. Stage 2 must first locate the figure drawers in the buffer (scan --writers with a figure-only restriction) and probe the attribute writers. Expected difficulty 3: unknown engine, a cell-map composer plus a copier, pacing unmeasured; colour clash likely visible as figures over multi-coloured scenery.
+## Design (1.1)
+- Hooks: 0x9ED6 (plot loop begins: list cleared), 0x9FB3 (inside the plotter, after the game's own mirror and x clip: the figure's chunks are noted), 0x863B (the frame wait after a plot loop: pictures into pattern slots no sprite on show uses, the sprites' five bytes into a table), 0x8706 (the copier steps to the last third: the table goes to the sprites), 0x82CE (the screen wipe).
+- The copier's order: 14 rows of cells, all colour cells, 5 rows. It comes to 0x8706 with A = 0x50 at the same time in every pass, 6 lines before the display and 22 before the play window (13,129 T after the interrupt, 127 passes timed with contention). The table takes 190 T + 28 T a sprite there, 1,120 T at most.
+- A figure is keyed by the stream pointer the frame lookup returns, not by type and frame: the game rewrites the entry of type 4 frame 1 (six streams in the recording).
+- Colours by figure TYPE (record + 0x0B), a table of 256 bytes at 0x3700 of the hooks' page. Record 0x5DA0 is Karnov (the player's code moves it); over the whole recording he has types 0 to 6 (type 7 lies dead), 2,716 plots of 17 streams, and no other of the 13,219 plots has one of these types or streams.
+- Time: the hooks run at 28 MHz; what the plotter would take more (290 T a set cell, 477 a table cell, 93 a skipped one, fitted to 551 whole plots with contention) is waited out per chunk on show, a byte in the figure's entry.
+- Routine 0x9F48: figure plotter. Evidence: 0xA03F LD (HL),n of a cell's colour and the row stores up to 0xA19A, all reached from its jump to the stream at 0xA1DB
+- Default 1: met: one call (0x9EE5) for all 48 records; every figure of the recording is noted, none falls back to the plotter
+- Default 2: met: the hooks write no byte of the display or its colours; the game's copier and its own text code do, as they were
+- Default 3: met: sprites are numbered in the order of the plot loop, a later figure in front, as the game paints
+- Default 4: met: a table by figure type, one colour each; the verify fails on a second one
+- Default 5: not covered: the owner's rule of 2026-12-23 replaces it: figures stay exactly as long as the original shows them, and go with the wipe at 0x82CE
+- Player colour: dark white
+- Player figure: record 0x5DA0, types 0 to 7
+- Figure colours: fixed: one a type: the colour most of its pixels have in the game's own streams (red fire, green birds, swordsmen and boss, white statue and ostrich rider, yellow discs, ladder, bursts and archer, cyan K and boomerang). A burst (24) is a figure of its own.
+- Figure outline: mask: 1 pixel, black, above, below, left and right of the body; the body is the game's own mask without its wide black surround and the box round items. A line that would lie outside the figure's 16 x 16 chunks is left out (figures that touch their cells' edge). The menu line `No figure outlines` gives the build without it.
+- NXC options: `No figure outlines`: only the pictures' pages differ, no place and no time.
+- Attribute squares: none: the figures' colour cells are never written.
+- Items: sprites, as all records.
+- Clean scenery: possible: tiles from a list (0xA29D), the ULA holds the scenery alone
+- Sinclair's ROM in slot 0; the page in slot 1 carries the font 0x3D00-0x3FFF whole.
+- Pace start: 20-24:P
+- Pace keys: P,O
+- Pace pass: 0x9ED6
 
-## Design (analyst, 2026-12-13)
-- Hook: patch.scratch-redirect, simplest form: JP at plotter.entry 0x9F48 to a hook that reads the record (IY), stages a sprite set from type/frame/x/y (cells to pixels, minus scroll 0x6151/0x6176), and returns without drawing; erase 0xA215 stays (it only recomposes scenery). Commit point: after the second entity loop (0x9EF0), upload staged sprites once per game tick; hide entities not staged. Colours: one per figure type chosen at build (Karnov yellow, enemies by class, 1x1 objects white), proposals only.
-- Attribute map writes by figures are skipped with the draw, so cells show scenery attributes; no logic reads them.
-- Tail: printer buffer 0x5B00 is the tile map here, not free; the tail needs another proven-untouched span (candidates 0x9C7B-0x9E26 or 0xAE6C-0xB039 from the scan; prove over the whole recording and the start path).
-- Pace: plenty (3-6 frames per tick).
-- Risks: compiled sprite stream decoder; sprite count against 128 with big (6x7 cell) figures; between-level screens untouched.
-
-## Design question (stage 1; drafted, not sent)
-1. Every figure a sprite, from every caller of each plotter: Karnov, walking enemies, flying enemies and bullets seen in the preview; the HUD icons are not figures.
-2. Scenery, HUD, score and text stay on the ULA: HUD rows (score, time, K counter, item slots) drawn by 0x91B6 and neighbours.
-3. Depth: the game's own rule: no exception known yet (Karnov passes in front of tree trunks and walls in the preview; check behind-scenery items in stage 2).
-4. Colours: the figure's own; one with none: ask (one colour, one per type, or a sheet): Karnov is yellow and red; ask for any figure that shows only the cell ink.
-5. Menus, pause and message windows over the play area: Layer 2 and sprites off while up: none seen in the recording, unknown.
-Always ask: bullets and fireballs, explosions, solid or see-through figures, outlines, large bosses and anything the hooks cannot convert.
-Also: recording gaps: only the first stretch of the game is shown (forest, house, castle wall); later levels, bosses, power-ups and the death sequence were not reached; keyboard controls not recorded.
-Attach: preview.png, game.nex (plain, hardware test).
+## Events
+- Hide 0x82CE: the original keeps its figures +0 frames (keys to the title and four lost lives): the one wipe every picture goes with (title, new life, new level, tape pages). It is done in six parts; the figures of a third of the display go when half its lines are black. In the original they go line by line in the same frames.
+- Hide 0x8706: the original keeps its figures +0 frames (recording): sprites beyond the pass's own go with the copy of the new picture.
+- Event lost life, game over: 0x93F3 / 0x93B6 wipe; figures as above. Event title: "Press 1 or 2" with Karnov and K drawn by the game itself (0x941B, straight to the screen): they stay as the original. Event second game: as the first. Event pause: ENTER or SPACE-side keys set 0x6146 to 3: the picture stands, figures stay. Event level end: frame 10,237 of the recording, four wipes.
 
 ## Design changes
-- The analyst's design hooked the plotter entry 0x9F48 and committed at 0x9EF0. Final: the note hook sits at 0x9FB3 (inside the plotter, after the mirror call and the x clip, so the game's own clipping and mirroring run first) and the commit runs after the copier at 0x8710, because the copier shows the buffer one or two frames after the plot loop. Cause: wrong-hook-site (commit).
-- Figures are keyed by the stream pointer the frame lookup returns, not by (type, frame): the game rewrites the table entry of type 4 frame 1 at run time (six different streams in the recording). A (type, frame) table drew the wrong picture. Cause: design-change.
+- 1.1, the moment the sprites change: from the copier's return to a step inside it (0x8706). Why: after the return, whatever stands above line 132 came a frame late. Earlier sign: the copier was timed without contended memory.
+- 1.1, what takes figures away: from a flag seen at the frame wait to the wipe routine itself (0x82CE). Why: title and black page never wait there. Earlier sign: neither page is in the recording.
+- 1.1, colour: from the picture's size to the record's type. Why: Karnov changed colour with his pose. Earlier sign: colours were judged from single pictures.
 
-## Results (this recording only)
-- Peak 30 chunk sprites in one pass, at most 22 distinct chunks per pass; 255 distinct chunks over 69 streams, held as 128 rows of two 4-bit chunks in four data pages, 64 pattern pair slots resident.
-- Pace MEASURED on the simulator by the verify (hooks and commit minus the draw code they replace): net cost about 2,300 T per frame on average, worst pass about 40,700 T; the game ticks every 3 to 6 frames (209,000 T and more), so it fits.
-- Colours (one per figure type, chosen here, the game gives none): Karnov types 0, 1, 2, 6 bright yellow; one-cell objects white; 2 x 2 cells bright cyan; up to 4 x 4 bright green; larger orange.
-- Overlap: sprite number follows the entity loop and a higher number is in front, as the game paints later entities over earlier ones. The game's colour-clash cutout (MASK routine over some scenery inks) is gone: figures always show whole. The hit flash (0x9EF6) is dropped (its address word stays 0, the routine returns at once).
-- Sprites off in menus and pause: a wait hook hides them when no plot loop ran since the last wait. Not seen in the recording, covered by unit cases only.
-- NOT covered: later levels (loaded from tape), bosses past those met, death, menus, pause, the hit flash, streams the game builds that are not in the snapshot (they fall back to the game's own plot; never happened in the recording).
+## Results (1.1)
+- Verify, whole recording, the Next's ROM set: IDENTICAL: 10,287 frames, 2,716 passes, 15,935 plots (12,590 figures as 37,798 chunks, 3,345 off the screen), 1,388,947 ink and 1,409,331 black pixels, Karnov 2,716 times and always dark white, 4 wipes, 34 sprites and 26 pictures a pass at most; 13 negative controls caught, one of them a figure in two colours
+- Seen frame by frame on JNext and OverSpec beside the plain build (cold start, walk with scrolling, five lost lives, game over, title, second game): figures leave with the picture, none on a black page or the title, all lower-case letters there, Karnov dark white in every pose, the next game starts. One note: in the single frame the wipe takes, a disc of the chain can stand whole where the original has wiped part of it.
+- Speed: whole recording on OverSpec against the plain build 1.002, worst 1,000 frames 0.996 (0.942 before), worst 300 0.987; JNext, 1,442 frames with scrolling: 0.9985.
+- Divergence check, 500 passes: no byte of the game differs outside the back buffer, its colour map and the plotter's scratch words (0x6137-0x613C, 0x9F46-0x9F47). R differs at every pass: the plotter's fetches hang on the colour map, which is no longer filled, so they cannot be counted back. The game reads R seven times (0x9BBC, 0x9BC3, 0x9BF0, 0x9C13 noise; 0x9D8A, 0x9E01 in the sound code; 0xBDF3 a random number 0 to 9), never as a count.
+- Documented exception: R is not restored. What it could change was measured: the one random number (0xBDF3) picks which of ten items drops at two places. About 2,820 reads each on JNext: every item within 2.3 points of the plain build (the K 12.4 % plain, 11.5 % here); 1,120 each on a second emulator: neither stuck.
+- Not covered: later levels (they load from tape), a board. The hit flash of a struck figure is dropped (as in 1.0).
 
-## The ROM's interrupt (2026-12-24; open)
-- 1.0, seen on JNext with NextZXOS's ROM, default build: it hangs in the first frames; the plain build plays. Traced: the frame wait's hook halts with interrupts on (0x211F) while page 24 stands in slot 1; NextZXOS's interrupt routine calls 0x386E (0x004A: CD 6E 38), and the page is empty there. Sinclair's routine calls 0x02BF, so every check on Sinclair's ROM let it through.
-- Known way out of the hang: Sinclair's ROM in slot 0 (alternate ROM image 1), the page stays in slot 1. The game also reads 581 ROM bytes that differ in NextZXOS's; they are Sinclair's then. A JP 0x02BF at 0x386E of the page heals the hang too (three versions of the Next's ROM, v2.09 and v2.10 among them, have the same call and the same JP), but not those bytes.
-- A trial build with it (not released) started and ran on JNext and OverSpec, and FAILED the independent run on OverSpec:
-  - figures stay on the title page after the last life, and on the black page at a life lost: the sprites are not hidden there;
-  - the title's lower-case letters are gone. Cause as the tester read it, not checked: 0x3F00-0x3FFF reads 0 in the running build, because the hook page carries the ROM's font only for 0x3D00-0x3EFF.
-- The next build must cure all three, and the loss of a life and the end of the game must be played to the title on it: the recording has neither, so the whole replay cannot show them.
+## The ROM's interrupt (2026-12-24)
+- 1.0, seen on JNext with NextZXOS's ROM: it hangs in the first frames. The frame wait's hook halts with interrupts on while page 24 stands in slot 1; NextZXOS's interrupt routine calls 0x386E (0x004A: CD 6E 38), and the page was empty there. Sinclair's routine calls 0x02BF, so every check on Sinclair's ROM passed.
+- 1.1: Sinclair's ROM in slot 0 (alternate ROM image 1), the page stays in slot 1. The game also reads 581 ROM bytes that differ in NextZXOS's.
+- A trial build between the two played and failed an independent run: figures stayed on the title and on the black page of a lost life; the title's lower-case letters were gone; Karnov yellow, green or orange by the size of his pose; worst 1,000 frames of the recording 0.942. Cured, below.
 
 ## Lessons
-- [kb lesson.start-and-interrupt-on-the-nexts-own-rom: a page of the build in slot 1 while the ROM's interrupt runs] failed: the released default build hangs on a Next. The ROM paths check with the Next's ROM names the fault, with Sinclair's it cannot. Sinclair's ROM under the page that stays in slot 1 ends the hang
+- [kb lesson.start-and-interrupt-on-the-nexts-own-rom: a page of the build in slot 1 while the ROM's interrupt runs] failed: the released default build hung on a Next. worked: Sinclair's ROM under the page that stays in slot 1; the ROM paths check with the Next's ROM names the fault, with Sinclair's it cannot
 - [kb lesson.survey-frames-are-where-it-stopped: another game met the same stop point] process: the stage-0 notes said 5,001 frames and rec.rzx covers 10,287; the whole-recording survey is the one to use.
 - [kb lesson.figure-colour-cells-read-back-as-map: counter-case with provenance probe] worked: checked reader and writer sites of every map before choosing a class; the figure attribute map is read only by the hit-flash routine, so no shadow is needed.
 - [local: this game's plotter hides behind a scroll LDIR pair] failed: the stage-1 lead named 0x8A8A, 0x8ACD and 0x8B20 as figure plotters; they are a tile writer and two whole-buffer scroll copies. Find figure code from the entity loop (the IY entries), not from write counts.
@@ -90,10 +94,15 @@ Attach: preview.png, game.nex (plain, hardware test).
 - [local: figures are flipped in RAM] worked: 0x99EB mirrors the stream in RAM when the entity's direction bit differs from the flag byte at stream - 2 (bit 3); one pattern set serves both directions with the sprite X-mirror; the runtime mirror is the RAM flag XOR the build's flag.
 - [local: figure pointer table is rewritten at run time] failed: the first engine keyed figures by (type, frame); the first replay showed 4 of 4 failures on type 4 frame 1 because the game points that entry at six streams. A census of the pointers the lookup returns over the recording plus a scan of the snapshot for complete streams fixed it. Warning sign: the same type and frame with different pictures; count distinct returned pointers before choosing the key.
 - [kb lesson.sprite-vs-pattern-limit: the same limit met again] worked: 255 distinct chunks against 128 pattern slots was met by the existing content cache (asm/lib/hlib_pcache.asm, keys from hooklib.pcache_key, CPU upload), found at once through the card and the lesson; only the slot choice (round robin skipping this commit's slots) is the engine's own.
-- [local: rom reads confine the hook page] worked: ROM reads only in pages 0x00-0x15 and 0x3D-0x3E, so the slot 1 page carries the ROM font bytes at 0x3D00-0x3EFF.
+- [local: rom reads confine the hook page] worked: ROM reads only in pages 0x00-0x15 and 0x3D-0x3E, so the slot 1 page carries the ROM font bytes. failed: only 0x3D00-0x3EFF, all the recording reads; the title, not in the recording, reads the lower-case letters at 0x3F08 on. Carry the font whole.
 - [local: ISR is the ROM IM 1 handler] failed: the usual interrupt hook to hide sprites in menus cannot be used (the handler is in ROM at 0x38); a hook on the frame wait with a seen flag does the job. Warning sign: IM 1 and no handler in RAM.
 - [local: tail address proven by read-first scan] worked: over all 10,287 frames 0x9C7B-0x9E26 was never read before written, so the start-up tail goes there; a read-first scan per address, not a guess at free memory.
-- [local: composition order and commit time] worked: traced one tick with pc probes: plot loop, frame wait, then the copier one or two frames later; sprites belong after the copier return.
+- [local: composition order and commit time] worked: traced one tick with pc probes: plot loop, frame wait, then the copier one or two frames later; sprites belong after the copier return (1.0: a frame late for whatever stands above line 132).
+- [kb lesson.figure-ends-without-its-drawer: title and black page] failed: a "no plot loop since the last wait" flag hid the sprites only at a wait, and the title and the black page of a new life never call it. worked: hook the one routine that wipes the display.
+- [local: commit inside a copier that keeps ahead of the beam; lesson.back-buffer-copy-and-sprite-commit-timing holds its six examples already] worked: a copier that keeps ahead of the beam has one moment, just before the window, at which sprites can change with the picture; find it by timing the original with contention, and send the pictures before the wait, into slots nothing on show uses.
+- [local: hook sites inside self-modified code] failed on paper: 0x872C looked free, but its second byte is a jump target of the copier's generated run; 0x8706 is not.
+- [kb lesson.colour-by-character-not-graphic: colour by the size of the picture] failed: 1.0 chose a figure's colour from the size of the picture, so poses changed it. The type byte is the key; which record is the player comes from the code that moves it.
+- [local: a verify that listens at an LDIR] failed: the first whole run reported 24,572 wipes for 4: the block copy comes back to its own address for every byte, and only the recording's end has one. worked: one event a copy (BC one less than at the last visit is the same copy).
 
 ## Friction
 - reuse: [local: the shared content cache library and the Majikazo engine as structure model, both reused as they are]
@@ -114,4 +123,5 @@ Attach: preview.png, game.nex (plain, hardware test).
 - 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 18 tool calls.
 - 2026-12-13 stage 2 (analysis gate: HARD, decoder needed): about 1.5 h, about 70 tool calls, 1 user round, usage not found (no Claude Code transcript for this folder: --usage TEXT).
 - 2026-12-13 stage 2 (engine, hooks, record, full verify stamped): about 3 h, about 200 tool calls, 0 user rounds, 1 retry (design-change).
-- 2026-12-24 the sprite build 1.0 found broken on NextZXOS (it hangs at the start); a trial repair failed on OverSpec; open.
+- 2026-12-24 the sprite build 1.0 found broken on NextZXOS (it hangs at the start); a trial repair failed an independent run on an emulator.
+- 2026-12-24 version 1.1: wipe hook, commit inside the copier, colours by type, body and outline, time given back; about 60 tool calls.

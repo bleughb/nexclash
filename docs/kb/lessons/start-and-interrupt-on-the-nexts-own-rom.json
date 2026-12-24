@@ -16,7 +16,12 @@
   },
   {
    "game": "games/karnov.md",
-   "text": "The default build hung in its first frames: it waits with interrupts on while its page is in slot 1, where NextZXOS's routine calls 0x386E. Sinclair's ROM in slot 0 under the page ends the hang (ram_slot1_after_alt); other faults keep it open. Only a check with the Next's ROM names it.",
+   "text": "The default build hung in its first frames: it waits with interrupts on while its page is in slot 1, where NextZXOS's routine calls 0x386E. Sinclair's ROM in slot 0 under the page ends the hang (ram_slot1_after_alt): 1.1 plays. Only a check with the Next's ROM names it.",
+   "shown_on": "jnext"
+  },
+  {
+   "game": "games/antiquity_jones.md",
+   "text": "A 128K game that goes back to its BASIC program at the first key: the ROM switch at 0x5B00 selects ROM 0, another program on NextZXOS, and the machine reset. 1.1 brings both of the 128K's ROMs (tailplace.bring_rom128) and plays through game over into a second game.",
    "shown_on": "jnext"
   }
  ],

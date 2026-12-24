@@ -107,21 +107,28 @@
    "addr": "0x97B8",
    "bytes": "060cdd218598110f00dd7e00a7280ddd3600ffdd3605",
    "mask": "ffffffff0000ffffffffffffffffffffffffffffffff",
-   "note": "room change: every record whose type is not 0 gets type 255 and new type 255 with NO erase plot (the room redraw wipes the screen); patched: nothing (the room-draw hook hides all sprites)"
+   "note": "room change: every record whose type is not 0 gets type 255 and new type 255 with NO erase plot (the room redraw wipes the screen); patched: nothing (the room-draw hooks hide the sprites as the redraw wipes them)"
   },
   {
    "name": "local.room.draw_call",
    "addr": "0x8C6F",
    "bytes": "cd2c91cd808edd218598",
    "mask": "ff0000ff0000ffff0000",
-   "note": "CALL room draw (0x912C, its only caller): clears three flag bytes before it. Patched: CALL to the hide-all hook which then jumps to the room draw"
+   "note": "CALL room draw (0x912C, its only caller): clears three flag bytes before it. Patched: CALL to the room hook (the room draw, then hide all: the old figures stand until the draw wipes them)"
   },
   {
    "name": "local.room.draw",
    "addr": "0x912C",
    "bytes": "3adf8b32fc8b2a088c22a78f",
    "mask": "ff0000ff0000ff0000ff0000",
-   "note": "the room draw routine (600 tiles, 9-10 frames; its only caller is local.room.draw_call): the hide-all hook jumps here"
+   "note": "the room draw routine (20 rows of 30 tiles from row 3, top to bottom, 9-10 frames; its only caller is local.room.draw_call): the room hook calls it, then hides every sprite"
+  },
+  {
+   "name": "local.room.row_end",
+   "addr": "0x9159",
+   "bytes": "3afc8b3c32fc8bf13d",
+   "mask": "ff0000ffff0000ffff",
+   "note": "end of a row of the room draw: LD A,(row) / INC A / LD (row),A. Patched: LD A,(row) -> CALL h_row, which closes the sprite clip window down to this row's lower edge"
   },
   {
    "name": "local.start.clear_call",
@@ -183,6 +190,12 @@
    "bytes": "00000000000000000000000000000000",
    "mask": "ffffffffffffffffffffffffffffffff",
    "note": "free hook memory: 0x63C5-0x8453 is zero in the snapshot and never read, written or run in 29,672 frames (the dump has the stack low-water at 0x8454)"
+  },
+  {
+   "name": "local.plot.row",
+   "kind": "value",
+   "value": "0x8BFC",
+   "note": "the print row (0-23) of the tile and text printer; the byte after it is the column (a variable: no byte to compare)"
   }
  ]
 }

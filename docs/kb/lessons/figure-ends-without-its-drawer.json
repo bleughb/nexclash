@@ -9,6 +9,12 @@
    "text": "A bomb and its sparks stayed about 350 frames after the blast wiped their cells (AND); hero and princess stood before the final curtain and THE END. The whole-recording replay passed. Asking the original's screen which pixels were overwritten without XOR found both, at 3 blasts and 1 ending.",
    "quote": "the model ended figures as the hooks did, by the mover's XOR alone",
    "shown_on": "unknown"
+  },
+  {
+   "game": "games/karnov.md",
+   "text": "Figures stayed on the title page and on the black page of a new life: a flag hid the sprites only at a frame wait, and neither page calls it. The recording has no lost life, so its replay passed. One routine wipes every page: it takes the figures off now, a third of the display at a time.",
+   "quote": "hook the one routine that wipes the display",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",
