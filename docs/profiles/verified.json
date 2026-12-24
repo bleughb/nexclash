@@ -9239,6 +9239,36 @@
     }
    ]
   },
+  "abba3a3e9ecbd3768b52ea534ae42c16": {
+   "game": "Under Ground (48K)",
+   "doc": "underground.md",
+   "nex": {
+    "plain": "ea37e616a3f297694b17c246de1239d8",
+    "sprites": "bcb3b96d3d8836ac4d6377e6653f40fd",
+    "nooutline": "613e058712a0411fbb06f37a51dba7d9",
+    "seethrough": "3583134e9686a0d45acfb0f504ff6ce4"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "mark": "beta",
+   "variants": [
+    {
+     "record": "underground",
+     "game": "Under Ground (48K)",
+     "doc": "underground.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ea37e616a3f297694b17c246de1239d8",
+      "sprites": "bcb3b96d3d8836ac4d6377e6653f40fd",
+      "nooutline": "613e058712a0411fbb06f37a51dba7d9",
+      "seethrough": "3583134e9686a0d45acfb0f504ff6ce4"
+     },
+     "grade": "machine-played",
+     "mark": "beta"
+    }
+   ]
+  },
   "9f2db0ec44da647aa1d7469f1f25ed67": {
    "game": "Underwurlde",
    "doc": "underwurlde.md",
