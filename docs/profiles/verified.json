@@ -7034,10 +7034,10 @@
    "doc": "pogo.md",
    "nex": {
     "plain": "b4e07dae7fae259bf8a6a1675a164492",
-    "sprites": "dd0ec680f777386c51f5372b4b9072bd",
-    "nooutline": "37d1ad17c44ca037f1fe8cdcd1b3e0c8",
-    "solid": "7c1ab3fe3598c47109405aa5f013be82",
-    "solidmagenta": "5be1f474ebf9519ddc3ba724988ee068"
+    "sprites": "4fcb49ff0afdfd140c16cfae386d66d6",
+    "nooutline": "d8c17cb917bf11b54725c87736b4b33f",
+    "solid": "240e3cafc98ff3856d7f8cfd79bfea9e",
+    "solidmagenta": "d31d53c62330a0bb54127995885aed9a"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -7051,10 +7051,10 @@
      "proof": "differential",
      "nex": {
       "plain": "b4e07dae7fae259bf8a6a1675a164492",
-      "sprites": "dd0ec680f777386c51f5372b4b9072bd",
-      "nooutline": "37d1ad17c44ca037f1fe8cdcd1b3e0c8",
-      "solid": "7c1ab3fe3598c47109405aa5f013be82",
-      "solidmagenta": "5be1f474ebf9519ddc3ba724988ee068"
+      "sprites": "4fcb49ff0afdfd140c16cfae386d66d6",
+      "nooutline": "d8c17cb917bf11b54725c87736b4b33f",
+      "solid": "240e3cafc98ff3856d7f8cfd79bfea9e",
+      "solidmagenta": "d31d53c62330a0bb54127995885aed9a"
      },
      "grade": "human-played",
      "mark": "beta"
