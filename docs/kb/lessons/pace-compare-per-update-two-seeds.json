@@ -7,6 +7,11 @@
    "game": "games/cisco_heat.md",
    "text": "Per update on two seeds found car_note's 1.2% loss that one run's spread hid; small differences between builds are within one run's spread.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "notes",
+   "shown_on": "jnext",
+   "text": "Pac-Mania 2026-12-25: the speed test counted up to the last picture that agreed, but the two games had parted a little before it: 0.944, where the same play gives 0.994. It now leaves out the last stretch before they part."
   }
  ],
  "level": "observed",
