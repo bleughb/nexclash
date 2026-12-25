@@ -239,6 +239,15 @@
   },
   "date": "2026-12-02"
  },
+ "speed": {
+  "build": "4c043b47801164617477c423da9b9ff8",
+  "pace": 1.0012,
+  "worst": 0.9831,
+  "how": "emulator (JNext), start + speed test against comando_quatro.z80",
+  "frames": 1446,
+  "updates": 355,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

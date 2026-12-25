@@ -276,11 +276,11 @@
  },
  "speed": {
   "build": "fd3ae4b119434556bddee9489fe75745",
-  "pace": 0.9726,
+  "pace": 0.9718,
   "worst": 0.9728,
   "how": "emulator (JNext), start + speed test against international_karate.nex",
-  "frames": 1194,
-  "updates": 153,
+  "frames": 1088,
+  "updates": 139,
   "date": "2026-12-25"
  },
  "mark": {

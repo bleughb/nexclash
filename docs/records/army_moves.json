@@ -376,6 +376,15 @@
    "note": "The sets are the player's own and the palette is Spec256-Games' (licence not established); both are local inputs, never distributed with engine source; without them the rework is skipped and the default builds as before."
   }
  ],
+ "speed": {
+  "build": "339146b333d69d2cb4f67c531dd2f4df",
+  "pace": 1.0047,
+  "worst": 1.0017,
+  "how": "emulator (JNext), start + speed test against army_moves.z80",
+  "frames": 1927,
+  "updates": 280,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.3",

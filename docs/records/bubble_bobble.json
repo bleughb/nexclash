@@ -380,11 +380,11 @@
  },
  "speed": {
   "build": "a0d4e90d1e001cc2e07bca414a7c8801",
-  "pace": 0.9867,
-  "worst": 0.9731,
+  "pace": 1.0,
+  "worst": 0.9979,
   "how": "emulator (JNext), start + speed test against bubble_bobble.nex",
-  "frames": 1962,
-  "updates": 1945,
+  "frames": 1470,
+  "updates": 728,
   "date": "2026-12-25"
  },
  "mark": {
