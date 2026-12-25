@@ -56,6 +56,12 @@
    "text": "A game with no sync: the 16-row collision test that follows each figure plot runs at 28 MHz in the hook, 0.960 to 1.009 with a short wait against overpaying.",
    "quote": "the game's collision test after the plot runs at 28 MHz inside the hook and pays for the sprite upload",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/the_sacred_armour_of_antiriad.md",
+   "text": "The masked draw (the hero, once a game loop) calls the game's plotter at 28 MHz: 0.82 by the game loop became 1.000; paying in every draw kind gave 1.05.",
+   "quote": "the hero's plotter at 28 MHz inside its own draw hook repays the sprite work of every draw.",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

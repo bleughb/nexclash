@@ -60,15 +60,23 @@
   },
   "sprites": {
    "file": "the_sacred_armour_of_antiriad_sprites.nex",
-   "md5": "0b30b6193bdea99adfdae837adf1bfa1"
+   "md5": "653f3976d6a305e53d36e8c2cce599b8"
   }
  },
  "repro": [],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x386E",
+   "to": "0x3CFF",
+   "why": "two places read the ROM as noise and write it to the screen only: the scanner's static (0xD452-0xD45A) streams raw memory 120 bytes at a time, skips 0x386E-0x3CFE by its table at 0xD4C5 and overlaps the first bytes once a sweep; the death dissolve (0xE001) ANDs ROM bytes into screen bytes at 0x4000-0x4FFF. No game logic reads either"
+  }
+ ],
  "status": {
   "title": "The Sacred Armour of Antiriad (48K)",
   "engine_col": "the_sacred_armour_of_antiriad (the_sacred_armour_of_antiriad.md)",
   "build": "game_sprites.nex (figures as 16 x 16 4-bit sprites, one colour per draw kind; scenery, HUD and text stay on the ULA; the colour map shadowed in a Next page; sprite work at 28 MHz)",
-  "software": "replay of the recording, unit cases, negatives, boot checks",
+  "software": "1.1: whole recording replayed (28,453 frames): pictures, colour cells, unit cases and 8 negatives pass; two harmless ROM readers it found are listed (rom_paths_known), that check run again alone; not one complete passing run",
   "hardware": "not run",
   "next": "hardware play; menus and message windows not covered"
  },
@@ -192,8 +200,8 @@
  "checked": {
   "deps": {
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/the_sacred_armour_of_antiriad_hooks.asm": "a4872ff698d2a988",
-   "docs/profiles/the_sacred_armour_of_antiriad.json": "2dc424d83e72b3b9",
+   "asm/the_sacred_armour_of_antiriad_hooks.asm": "5a67ab00752ad9f0",
+   "docs/profiles/the_sacred_armour_of_antiriad.json": "7d196d9da8e9e7df",
    "docs/sites/the_sacred_armour_of_antiriad.json": "c12a0a1ab6012961",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
@@ -221,7 +229,7 @@
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
@@ -235,7 +243,7 @@
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tailplace.py": "398743b1a733aab8",
-   "nexclash/the_sacred_armour_of_antiriad.py": "a0f4e643fdf3111c",
+   "nexclash/the_sacred_armour_of_antiriad.py": "7bd16fca2acfe8f7",
    "nexclash/tid128.py": "79ab2984db563644",
    "nexclash/tid128_colour.py": "a1b4857e9371e04e",
    "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
@@ -247,8 +255,7 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "30e40f3319deb55d",
-   "proof": "c16575ff1ae02fa4",
+   "recipe": "1da8cfc01f586df8",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "ee38bdc9eda0b22e"
   },
@@ -285,6 +292,12 @@
     "evidence": {
      "reason": "no whole-recording replay on record"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "653f3976d6a305e53d36e8c2cce599b8",
+    "note": "the original's speed"
    }
   ]
  }
