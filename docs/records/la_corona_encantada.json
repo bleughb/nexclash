@@ -133,9 +133,12 @@
  ],
  "speed": {
   "build": "d2d80102fe5fb8bee8742a48c911fc0c",
-  "pace": 1.0,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-23"
+  "pace": 0.9999,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against la_corona_encantada.nex",
+  "frames": 1326,
+  "updates": 665,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

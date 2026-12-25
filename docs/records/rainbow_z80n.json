@@ -403,11 +403,11 @@
  ],
  "speed": {
   "build": "391128c5f5b6215c254661fd8e6951b1",
-  "pace": 1.0015,
+  "pace": 1.0022,
   "worst": 1.0,
   "how": "emulator (JNext), start + speed test against rainbow_z80n.nex",
-  "frames": 1459,
-  "updates": 365,
+  "frames": 1462,
+  "updates": 366,
   "date": "2026-12-25"
  },
  "mark": {

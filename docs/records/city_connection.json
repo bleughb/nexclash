@@ -154,9 +154,12 @@
  ],
  "speed": {
   "build": "44f0ada6481331455ee90c24bdeaec0e",
-  "pace": 0.9954,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-24"
+  "pace": 0.9993,
+  "worst": 0.9984,
+  "how": "emulator (JNext), start + speed test against city_connection.nex",
+  "frames": 1449,
+  "updates": 267,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

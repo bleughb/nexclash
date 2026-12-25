@@ -37,12 +37,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [p for p in (ROOT, os.path.join(ROOT, 'tools')) if p not in sys.path]
 from nexclash import boardmark, common, jnext as J, pace as P, speedtag  # noqa: E402
 
-VERSION = 2                 # raise it when a figure's meaning changes: older results are measured again
+VERSION = 3                 # raise it when a figure's meaning changes: older results are measured again
 FRAMES = 1000
 SHOTS = 24                  # pictures of each run, spread over the updates
 RECORDINGS = 3              # recordings of one game that are tried
 SEEDS = 6                   # runs with other play keys, while the frames do not suffice
 SAME = 0.5                  # share of the scene's cells that agree while two runs are in the same place
+BURST = 0.1                 # share of the updates that follow another inside one game loop: more, and the address runs once per figure
 NEAR = 0.7                  # share of the moving cells of each picture that have one of the other within a cell: the same moment of play
 START_FRAMES = 1500         # a recording's keys up to here can still be a menu's
 QUIET, GAP, HOLD = 300, 10, 8   # frames: profiles_of_recording()
@@ -234,6 +235,32 @@ def join(parts):
     return out
 
 
+def bursts(rows):
+    """(share, loops): the share of the updates that follow the one before within a third of a usual loop, and the loops there are when each
+    such burst is one. An address run once per figure, not once per game loop, comes in bursts: its count hangs on how many figures there
+    are, and a pace by it says nothing (The Sacred Armour of Antiriad: 0.96 by such an address, 0.82 by the loop)."""
+    gaps = [b['C'] - a['C'] for a, b in zip(rows, rows[1:])]
+    if len(gaps) < 20:
+        return 0.0, len(rows)
+    short = sum(g < 0.3 * sorted(gaps)[len(gaps) * 9 // 10] for g in gaps)
+    return short / len(gaps), len(rows) - short
+
+
+def odd(ws):
+    """The indexes of the stretches (P.windows) in which the two runs did not do the same: the times differ by more than the build's hooks can
+    cost, or win back at 28 MHz for 3.5, and one frame an update. The same event a stretch later in the other run leaves one such stretch and its
+    opposite: as many of the stretches farthest off the middle the other way go with them. A slow scene stays: hooks explain it."""
+    frame = P.MHZ28 / 50
+    ratio = [w[2] / w[3] if w[3] else 0 for w in ws]
+    mid = sorted(ratio)[len(ratio) // 2] if ratio else 1
+    if not sum(w[4] for w in ws):                           # hooks that never leave 3.5 MHz: their time is not known
+        return []
+    slow = [i for i, w in enumerate(ws) if w[3] - w[2] > w[4] + frame * (w[1] - w[0])]
+    fast = [i for i, w in enumerate(ws) if w[2] - w[3] > 7 * w[4] + frame * (w[1] - w[0])]
+    far = lambda sign: sorted((i for i, r in enumerate(ratio) if sign * (r - mid) > 0.12), key=lambda i: -abs(ratio[i] - mid))
+    return sorted(set(slow + fast + far(1)[:len(slow)] + far(-1)[:len(fast)]))
+
+
 def judge(runs, frames=FRAMES):
     """The result of one input from what its runs gave -> {result, why, pace, worst, frames, updates}. A run: {started, plain, build
     (P.load()'s update rows from play on), idle (scene agreement of the plain run with the one without keys, per picture), same
@@ -266,12 +293,21 @@ def judge(runs, frames=FRAMES):
     if n < frames:
         return no(NOT_MEASURED, 'the two runs show the same play for %d frames only (%d updates in %d run(s); %d frames are needed)' % (
             n, len(uo), len(runs), frames), frames=n, updates=len(uo))
-    res = dict(phases=P.phases(P.windows(uo, ub, max(1, len(uo) // 30), len(uo))))
+    share, loops = bursts(uo)
+    if share > BURST:
+        return no(NOT_MEASURED, 'the address counted runs %d times in %d loops of the game, once per figure: no measure of its pace' % (
+            len(uo), loops), frames=n, updates=len(uo), burst=round(share, 2))
+    ws = P.windows(uo, ub, max(1, len(uo) // 30), len(uo))
+    apart = odd(ws)
+    if len(apart) > len(ws) // 5:
+        return no(NOT_MEASURED, 'the two runs are not in the same game: %d of %d stretches differ by more than the hooks can cost' % (
+            len(apart), len(ws)), frames=n, updates=len(uo))
+    res = dict(phases=P.phases([w for i, w in enumerate(ws) if i not in apart]))
     drift = bulkmode.emu_drift(res)
     if drift:
         return no(NOT_MEASURED, 'the two runs are not in the same game: ' + '; '.join(drift.values()), frames=n, updates=len(uo))
     r = bulkmode.emu_phases(res)
-    return dict(result=OK, why='', pace=speedtag.cut(r['all']), worst=speedtag.cut(min(r['quiet'], r['busy'])), frames=n, updates=len(uo), runs=len(runs))
+    return dict(result=OK, why='', pace=speedtag.cut(r['all']), worst=speedtag.cut(min(r['quiet'], r['busy'])), frames=n, updates=len(uo), runs=len(runs), apart=len(apart))
 
 
 def changing(nex, prof, probe, d, end, card):
@@ -299,9 +335,17 @@ def attempt(orig, nex, prof, out, frames=FRAMES):
         shutil.rmtree(d, ignore_errors=True)
         J.launch(prog, shots(P.script(prog, p, probe, most, seed, False, end), probe, at, jns), d, end, card).wait(timeout=900)
         return P.load(d) if os.path.isfile(os.path.join(d, 'run.log')) else ([], [])
-    prof = {k: v for k, v in prof.items() if k not in ('start_orig', 'play_from_orig', 'probe_rearm', 'state', 'reach')}
-    rows = go('idle', orig, dict({k: v for k, v in prof.items() if k != 'first'}, update_holds=[]), [])[0]
-    first = next((r['u'] for r in rows if r['F'] - off['idle'] >= play), len(rows) + 1)      # the update at which play begins
+    whole, prof = prof, {k: v for k, v in prof.items() if k not in ('start_orig', 'play_from_orig', 'probe_rearm', 'state', 'reach')}
+    others = None
+    while True:
+        rows = go('idle', orig, dict({k: v for k, v in prof.items() if k != 'first'}, update_holds=[]), [])[0]
+        first = next((r['u'] for r in rows if r['F'] - off['idle'] >= play), len(rows) + 1)      # the update at which play begins
+        if note == 'given' or len(rows) - first + 1 >= 20 and bursts(rows[first - 1:])[0] <= BURST or others is None and len(rows) - first + 1 < 20:
+            break
+        others = P.other(orig, whole, card, None, out, seed, play + START_FRAMES)[:6] if others is None else others
+        if not others:                                      # the address found runs once per figure, and none that runs once per loop also runs
+            return {'result': NOT_MEASURED, 'why': 'no address found that runs once per game loop, with and without keys', 'probe': '0x%04X' % probe}
+        probe = others.pop(0)
     n = max(20, len(rows) - first)
     at = [first + (k + 1) * n // (SHOTS + 1) for k in range(SHOTS)]
     most = len(rows) + n // 2 + 50                          # updates: more than the frames of a run hold
@@ -512,6 +556,22 @@ def selfcheck():
     late = late[:200] + [dict(r, C=r['C'] + (i + 1) * 400000) for i, r in enumerate(late[200:])]
     got = judge(run(build=late))
     want(got['result'] == OK and got['worst'] < got['pace'] < 1, 'the worst third is no worse than the run: %s' % got)
+    c = int(P.MHZ28 / 50)
+    loop = lambda steps, n=600: [(sum(steps[:i % len(steps)]) + i // len(steps) * sum(steps)) * c for i in range(n)]
+    beats = {0x9000: loop([0.5, 0.5, 2]), 0x9100: loop([3, 3, 3.4]), 0x9200: loop([1]), 0x9300: loop([0.02, 0.02, 3]), 0x9080: loop([3, 3, 3.4], 300)}
+    want(P.steadiest(beats) == [0x9100, 0x9080], 'the address of the game loop was not taken: %s' % P.steadiest(beats))
+    want(P.steadiest({0x9200: beats[0x9200]}) == [], 'an address that follows the interrupt was taken for the game loop')
+    figures = [dict(r, C=(i // 3) * 4 * c + i % 3 * 20000) for i, r in enumerate(rows(900, 4))]
+    got = judge(run(plain=figures, build=figures))
+    want(got['result'] == NOT_MEASURED and '900 times in 300 loops' in got['why'], 'an address run once per figure measured the pace: %s' % got)
+
+    def event(at, frames_more, slow=1.0):
+        return [dict(r, C=r['C'] + (i > at) * frames_more * c) for i, r in enumerate(rows(300, 4, slow))]
+    got = judge(run(plain=event(103, 90), build=event(143, 90, 1.03)))
+    want(got['result'] == OK and got['pace'] == 0.9708 and got['apart'] == 2, 'one event at another moment of the two runs moved the pace: %s' % got)
+    dear = [dict(r, C=r['C'] + max(0, min(i - 100, 40)) * 2 * c, T28=r['T28'] + max(0, min(i - 100, 40)) * 2 * c) for i, r in enumerate(rows(300, 4))]
+    got = judge(run(build=dear))
+    want(got['result'] == OK and got['apart'] == 0 and got['pace'] < 0.95, 'a scene the hooks slow down was left out: %s' % got)
     want(judge(run(build=rows(300, 4)))['pace'] == 1.0, 'the same pace is not 1')
     want(judge(run(figures=[None] * 12, equal=12))['result'] == OK, 'figures drawn on the ULA picture as the original\'s are no figures')
     for what, k, kind, word in (

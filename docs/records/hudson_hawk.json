@@ -139,9 +139,12 @@
  },
  "speed": {
   "build": "f1e025d4255a8f3281aaec25cebb9a40",
-  "pace": 1.0022,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-23"
+  "pace": 1.0052,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against hudson_hawk.nex",
+  "frames": 1372,
+  "updates": 302,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "bronze",

@@ -297,8 +297,8 @@
  },
  "speed": {
   "build": "e487fe9e7aa21a67cd78d25155141573",
-  "pace": 1.0006,
-  "worst": 0.9998,
+  "pace": 1.0007,
+  "worst": 0.9999,
   "how": "emulator (JNext), start + speed test against navy_seals.nex",
   "frames": 1471,
   "updates": 519,

@@ -215,7 +215,7 @@
   "how": "emulator (JNext), start + speed test against karnov.nex",
   "frames": 1442,
   "updates": 412,
-  "date": "2026-12-24"
+  "date": "2026-12-25"
  },
  "verified": {
   "deps": {

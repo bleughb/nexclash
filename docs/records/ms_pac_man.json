@@ -176,9 +176,12 @@
  },
  "speed": {
   "build": "4f4abe8269f1d2cc36f57cbc801e4afb",
-  "pace": 1.0,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-22"
+  "pace": 1.0001,
+  "worst": 0.9991,
+  "how": "emulator (JNext), start + speed test against ms_pac_man.nex",
+  "frames": 1361,
+  "updates": 998,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "bronze",

@@ -131,64 +131,6 @@
    "build": "965a6082"
   }
  ],
- "speed": {
-  "build": "965a60820a06467ef9e2bae4fc2dd343",
-  "pace": 0.9878,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-24"
- },
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-24",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "sprite-colours-fixed",
-    "outline-1px-4way",
-    "pace-min-096",
-    "figure-holes-see-through",
-    "paint-required",
-    "outline-default-on"
-   ],
-   "build": "965a60820a06467ef9e2bae4fc2dd343",
-   "date": "2026-12-24",
-   "na": {
-    "taste-calls-as-options": "the original has no see-through effect (notes)"
-   },
-   "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 676, (134, 115): look there)",
-    "player-colour": "4 of 4 figures shown have it (dark white, the default), not confirmed as the player: look",
-    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"room, lifts, arrows, switches, panel, compass, text, map screen and title text stay on the ULA\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`"
-   },
-   "look_open": {
-    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 676, (134, 115): look there)",
-    "g": "items the notes keep on the ULA (\"room, lifts, arrows, switches, panel, compass, text, map screen and title text stay on the ULA\"), where they have the game's a"
-   },
-   "pace": 0.9878,
-   "b2": "2026-12-24"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "965a60820a06467ef9e2bae4fc2dd343",
-    "note": "not recorded",
-    "builds": {
-     "nooutline": "b7b32870c25c7ddfd2b163720f54ef4d"
-    },
-    "mark": "beta",
-    "earned": "2026-12-24",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
- },
  "checked": {
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
@@ -248,5 +190,66 @@
   "date": "2026-12-25",
   "accepted": "spindizzy",
   "via": "registered"
+ },
+ "speed": {
+  "build": "965a60820a06467ef9e2bae4fc2dd343",
+  "pace": 1.0016,
+  "worst": 0.9995,
+  "how": "emulator (JNext), start + speed test against spindizzy.nex",
+  "frames": 1964,
+  "updates": 900,
+  "date": "2026-12-25"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "965a60820a06467ef9e2bae4fc2dd343",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 676, (134, 115): look there)",
+    "player-colour": "4 of 4 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"room, lifts, arrows, switches, panel, compass, text, map screen and title text stay on the ULA\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 676, (134, 115): look there)",
+    "g": "items the notes keep on the ULA (\"room, lifts, arrows, switches, panel, compass, text, map screen and title text stay on the ULA\"), where they have the game's a"
+   },
+   "pace": 0.9878,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "965a60820a06467ef9e2bae4fc2dd343",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "b7b32870c25c7ddfd2b163720f54ef4d"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

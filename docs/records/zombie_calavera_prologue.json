@@ -129,9 +129,12 @@
  ],
  "speed": {
   "build": "30852201c33958cb7fda0be6f09c55ea",
-  "pace": 0.978,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-23"
+  "pace": 0.9782,
+  "worst": 0.9779,
+  "how": "emulator (JNext), start + speed test against zombie_calavera_prologue.nex",
+  "frames": 1414,
+  "updates": 566,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

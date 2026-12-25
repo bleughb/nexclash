@@ -143,9 +143,12 @@
  ],
  "speed": {
   "build": "8deb561a3e6439abfb0b562b2357d9cf",
-  "pace": 0.9938,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-24"
+  "pace": 0.9932,
+  "worst": 0.9929,
+  "how": "emulator (JNext), start + speed test against through_the_trap_door.nex",
+  "frames": 1441,
+  "updates": 213,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

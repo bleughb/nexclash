@@ -180,9 +180,12 @@
  },
  "speed": {
   "build": "1e12ae9db3d141e3a7d17943b1301884",
-  "pace": 0.9977,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-22"
+  "pace": 1.0,
+  "worst": 0.9993,
+  "how": "emulator (JNext), start + speed test against preliminary_monty.nex",
+  "frames": 1175,
+  "updates": 1161,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "bronze",

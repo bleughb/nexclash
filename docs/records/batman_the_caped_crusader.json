@@ -128,8 +128,11 @@
  "speed": {
   "build": "ee4106a7bb194d9372526f2ee1a9cd2b",
   "pace": 1.0,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-23"
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against batman_the_caped_crusader.nex",
+  "frames": 1469,
+  "updates": 473,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

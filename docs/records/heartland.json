@@ -351,6 +351,15 @@
   "accepted": "heartland",
   "via": "row"
  },
+ "speed": {
+  "build": "f3a67794cef7cdbd4cc7441b0b1c6376",
+  "pace": 0.9873,
+  "worst": 0.7805,
+  "how": "emulator (JNext), start + speed test against heartland.nex",
+  "frames": 1387,
+  "updates": 272,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

@@ -146,9 +146,12 @@
  ],
  "speed": {
   "build": "3c1007b713bdfdfc50eb84d448ea5404",
-  "pace": 1.0,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-23"
+  "pace": 0.9978,
+  "worst": 0.9986,
+  "how": "emulator (JNext), start + speed test against thrust.nex",
+  "frames": 1448,
+  "updates": 1047,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

@@ -15,10 +15,15 @@
 | rainbow.py | full redraw / tile composer, 128K (deprecated: superseded by rainbow_z80n, excluded from automatic checks; do not copy it) |
 | finders_keepers.py | stateless alt-ROM hooks over an XOR plotter, the 2026-11-22 checklist below applied (speed kept on the stack, auto runs units + negatives + desync, hide-hook unit cases) |
 
+Graphics read from the game each frame: `hlib_draw16` (asm/lib/hlib_draw.asm) sends a 16 x 16 1-bit image through a ready table,
+30 to 42 T a pattern byte; shifting pixel by pixel costs 90 to 190. Its macros serve other strides. Find a free sprite
+with `hlib_slot_free`, and stop at the highest one used.
+
 ## New engine checklist (2026-11-22: the six faults one review round found in six engines)
 1. Speed: hooks keep the caller's NR 7. Alt-ROM hooks (no RAM) use `HLIB_SPEED_IN_SP` / `HLIB_SPEED_OUT_SP`
    (asm/lib/hlib_speed.asm); never write a constant to NR 7 on the way out. `hooklib.speed_audit` (selftest
    --tools) refuses one; the verifier enters unit cases at all four speeds, a negative control leaves 28 MHz.
+   The game's own test model answers the latch's ports with `hooklib.SpeedPorts` (a stray 0x243B / 0x253B fails a sound build).
    Offenders that came in before CI ran the audits are listed in `docs/audit_open.json` (real defects, shrink-only:
    `selftest.py --rules` fails a new file, a higher count or a stale pin; `--tools` still fails on all of them).
 2. auto(): runs `unit_tests` and the negative controls itself, fails a run with no coverage, and a replay that loses

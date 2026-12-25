@@ -156,9 +156,12 @@
  ],
  "speed": {
   "build": "269c8c7b5bffc76149bb1bd37ac978bb",
-  "pace": 0.9993,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-23"
+  "pace": 1.0006,
+  "worst": 1.0002,
+  "how": "emulator (JNext), start + speed test against tir_na_nog.nex",
+  "frames": 1448,
+  "updates": 355,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

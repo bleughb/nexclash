@@ -273,11 +273,11 @@
  },
  "speed": {
   "build": "edfacc7f51b8e0a721146e2067e9b941",
-  "pace": 0.991,
-  "worst": 0.9869,
+  "pace": 0.9906,
+  "worst": 0.9876,
   "how": "emulator (JNext), start + speed test against jet_set_willy_2.nex",
-  "frames": 1447,
-  "updates": 424,
+  "frames": 1391,
+  "updates": 405,
   "date": "2026-12-25"
  },
  "mark": {

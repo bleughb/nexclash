@@ -271,7 +271,7 @@
  "speed": {
   "build": "6763c47a878852bba0020412d170bcc7",
   "pace": 1.0,
-  "worst": 0.9998,
+  "worst": 0.9999,
   "how": "emulator (JNext), start + speed test against page_pharaoh.z80",
   "frames": 1424,
   "updates": 714,

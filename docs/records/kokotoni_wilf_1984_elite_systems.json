@@ -208,6 +208,15 @@
   "accepted": "kokotoni_wilf_1984_elite_systems",
   "via": "registered"
  },
+ "speed": {
+  "build": "2936cabc1f9a4a9e652dd45ab8a83553",
+  "pace": 0.9972,
+  "worst": 0.9956,
+  "how": "emulator (JNext), start + speed test against kokotoni_wilf_1984_elite_systems.nex",
+  "frames": 1433,
+  "updates": 92,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

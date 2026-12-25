@@ -966,7 +966,7 @@
  "speed": {
   "build": "9b10ddf0b74a181265938e83437bc61d",
   "pace": 0.9999,
-  "worst": 0.7099,
+  "worst": 0.7098,
   "how": "emulator (JNext), start + speed test against cobra.nex",
   "frames": 1701,
   "updates": 559,

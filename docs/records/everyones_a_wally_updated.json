@@ -218,7 +218,7 @@
  },
  "speed": {
   "build": "2ea43029d47a2c502c7bc2004182a9e8",
-  "pace": 1.006,
+  "pace": 1.0063,
   "worst": 1.0055,
   "how": "emulator (JNext), start + speed test against everyones_a_wally_updated.nex",
   "frames": 1418,

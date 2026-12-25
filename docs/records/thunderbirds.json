@@ -265,7 +265,7 @@
  "speed": {
   "build": "eda99c4e784aca9d1d3797ab4ba68c65",
   "pace": 0.9958,
-  "worst": 0.9744,
+  "worst": 0.9745,
   "how": "emulator (JNext), start + speed test against thunderbirds.nex",
   "frames": 1463,
   "updates": 679,

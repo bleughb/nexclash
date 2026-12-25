@@ -309,8 +309,8 @@
   "pace": 0.9999,
   "worst": 0.9999,
   "how": "emulator (JNext), start + speed test against rzx-start-128.nex",
-  "frames": 1191,
-  "updates": 393,
+  "frames": 1127,
+  "updates": 372,
   "date": "2026-12-25"
  },
  "mark": {

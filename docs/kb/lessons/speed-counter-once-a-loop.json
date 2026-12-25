@@ -1,0 +1,33 @@
+{
+ "id": "lesson.speed-counter-once-a-loop",
+ "kind": "pitfall",
+ "claim": "A speed measured by an address that runs once per figure, not once per game loop, says nothing: its count hangs on the figures in play. Check that its runs do not come in bursts.",
+ "limit": "A burst counter can still give the true figure when both runs hold the same figures; it cannot be told from the figure alone.",
+ "evidence": [
+  {
+   "game": "games/the_sacred_armour_of_antiriad.md",
+   "text": "The address found by itself ran once per object and gave 0.96 of the original's speed; counted by the game's loop the same build ran at about 0.82. In 34 of 226 stored speed runs the address came in bursts.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "enforced_by": [
+  "tools/speedtest.py"
+ ],
+ "card": "patch.pace-limiter",
+ "stage": [
+  "B2"
+ ],
+ "words": [
+  "speed test",
+  "probe",
+  "counter",
+  "burst",
+  "per figure",
+  "game loop",
+  "pace"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0"
+}
