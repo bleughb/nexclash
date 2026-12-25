@@ -78,7 +78,7 @@
   },
   "sprites": {
    "file": "Cauldron_1985_Palace_Software_a_sprites.nex",
-   "md5": "d9426b012bd71611b81e99f1d77797a7"
+   "md5": "7f8cad1f784cedd64263058ee3b1aac0"
   }
  },
  "repro": [],
@@ -89,8 +89,8 @@
  "status": {
   "title": "Cauldron",
   "engine_col": "cauldron (cauldron.md)",
-  "build": "Cauldron_1985_Palace_Software_a_sprites.nex 1.5 d9426b01 (every XOR-plotted image a grid of 4-bit sprites in the cell ink with a black outline, paintable: colour map + sheets + recolour; scenery keeps its colours: attribute shadow; overlay; whole alt ROM image from the build + pages 26-35, 28 MHz)",
-  "software": "1.5: full RZX IDENTICAL 2026-12-25; 1.0: full RZX IDENTICAL 2026-10-27 (89,596 frames: 84,638 plots, 188.6M sprite pixels incl. outline, attribute shadow + ULA model at every event, no unhooked attribute access), unit 87 + negatives 20/20; colour map: synthetic painting read back + recolour = full build",
+  "build": "Cauldron_1985_Palace_Software_a_sprites.nex 1.5 7f8cad1f (every XOR-plotted image a grid of 4-bit sprites in the cell ink with a black outline, paintable: colour map + sheets + recolour; scenery keeps its colours: attribute shadow; overlay; whole alt ROM image from the build + pages 26-35, 28 MHz)",
+  "software": "1.5: 7f8cad1f = d9426b01 but for giving the CPU speed back as it was found; d9426b01: full RZX IDENTICAL 2026-12-25; 7f8cad1f: replayed over all 89,596 frames, the only reports the two speed ports the test did not know (since taught), short check with the taught test; 1.0: full RZX IDENTICAL 2026-10-27 (89,596 frames: 84,638 plots, 188.6M sprite pixels incl. outline, attribute shadow + ULA model at every event, no unhooked attribute access), unit 87 + negatives 20/20; colour map: synthetic painting read back + recolour = full build",
   "hardware": "1.5 not played on a board yet; 43c1ca49 works on a Next (Dean 2026-10-27, round 3; colour map unpainted); 55ed40f8 before it",
   "next": "Cauldron 1.4 (rework v14: figure kinds in their own colours, Enhanced = the 27 November painting): the owner's test copy"
  },
@@ -425,17 +425,17 @@
  ],
  "checked": {
   "deps": {
-   "asm/cauldron_hooks.asm": "b71ff9516db37f76",
+   "asm/cauldron_hooks.asm": "89997a0b39fd431a",
    "asm/cauldron_v11_hooks.asm": "110ced36e6fb56fb",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
-   "docs/profiles/cauldron.json": "27650a6139add074",
+   "docs/profiles/cauldron.json": "ec70f6f5c1b35ee9",
    "docs/profiles/cauldron_v11.json": "f2b3cc55618e1182",
    "docs/profiles/cauldron_v14_colours.json": "92d1eb5e4a38c4ac",
    "docs/profiles/cauldron_v14_enhanced_colours.json": "df56f1df56c017fb",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "44f7890e3c16fd7f",
    "nexclash/buildcore.py": "d743e17d853f8078",
-   "nexclash/cauldron.py": "66461f9923f1cadb",
+   "nexclash/cauldron.py": "eb1cfa88be471ebd",
    "nexclash/cauldron_v11.py": "351af0dc1c2a474a",
    "nexclash/codescan.py": "cf8b5411c5c0e595",
    "nexclash/coloursheet.py": "86e523d262f680d2",
@@ -483,8 +483,7 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "ec53b7dcc068e272",
-   "proof": "388fd178c5e31d34",
+   "recipe": "613af1c698198c22",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "4d363fd3558f4dc7"
   },
@@ -764,9 +763,9 @@
   }
  ],
  "speed": {
-  "build": "d9426b012bd71611b81e99f1d77797a7",
-  "pace": 1.0119,
-  "worst": 1.0053,
+  "build": "7f8cad1f784cedd64263058ee3b1aac0",
+  "pace": 1.0103,
+  "worst": 1.0041,
   "how": "emulator (JNext), start + speed test against Cauldron_1985_Palace_Software_a.nex",
   "frames": 1450,
   "updates": 600,
@@ -816,7 +815,7 @@
    {
     "version": "1.5",
     "date": null,
-    "build": "d9426b012bd71611b81e99f1d77797a7",
+    "build": "7f8cad1f784cedd64263058ee3b1aac0",
     "note": "the original's speed"
    }
   ]

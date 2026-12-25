@@ -54,6 +54,7 @@ CANI    EQU 0x8500              ; 36 x 5: ink bits, canvas line L at CANI + 5 (L
 CANO    EQU 0x8600              ; 36 x 5: outline bits (4-neighbours of ink, not ink)
 TT      EQU 0x8700              ; 16: (ink 2 bits, outline 2 bits) -> pattern byte (2 pixels)
 KEEP    EQU 0x8800              ; 256 (page27(), data): v -> the nibbles of a pattern byte v leaves at the default
+        INCLUDE "lib/hlib_speed.asm"
 FASTR   EQU 5                   ; rows of a figure the plotter body draws at 28 MHz: they pay for the hook's own time (games/cauldron.md "1.5")
 CPG     EQU 28                  ; colour pages 28-35: page 28 starts with the index (count, 7-byte entries)
 BUF     EQU 51700               ; the game's bottom-third attribute buffer (0xC9DB / 0xC9E7)
@@ -1383,7 +1384,7 @@ body2:  inc hl
         ld (.sw+1),hl
         pop hl
         pop af
-        nextreg 0x07,3
+        HLIB_SPEED_IN body2.spd ; the caller's speed, given back below
 .l1:    push af
         push bc
         push hl
@@ -1478,12 +1479,13 @@ body2:  inc hl
         ld (.sw+1),hl
         pop hl
         pop af
-        nextreg 0x07,0
+        HLIB_SPEED_OUT body2.spd
         jp .l1
 .same:  pop af
         jp .l1
-.done:  nextreg 0x07,0          ; AF as the original's last DEC A left it
+.done:  HLIB_SPEED_OUT body2.spd ; AF as the original's last DEC A left it
         ret
+.spd:   db 0
 
 cll_post:                       ; after CL-LINE: its rows (or, B 0 / > 24, everything) into the shadow
         ld a,(CB)
