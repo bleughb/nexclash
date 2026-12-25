@@ -341,8 +341,8 @@ that play goes on and the figures show, and counts the same game updates in both
     python tools/speedtest.py --report --out DIR                                  (the results so far, slowest first)
 
 The keys come from the notes (`- Pace start:`, `- Pace keys:`, `- Pace pass:`), else the play profile, else the start of a recording, else common
-ones. Only updates in which both runs show the same moment count; where a clock-driven random number makes them drift apart, up to four runs
-with other keys are added together. It never guesses: `NOT REACHED` (no play, or no figures) and `NOT MEASURED` (too little of the same play)
+ones. Only updates in which both runs show the same moment count, less the last stretch before they part; where a clock-driven random number
+makes them drift apart, up to six runs with other keys are added together. It never guesses: `NOT REACHED` (no play, or no figures) and `NOT MEASURED` (too little of the same play)
 carry no figure, and `--write` leaves the record alone; the way out is a `- Pace start:` line in the notes. Look at `OUT/GAME/try0/look1.png`:
 plain and default build side by side. It measures one way of playing: a scrolling game whose player stands still reads too fast (one read
 0.998 with 1 screen shown and 0.93 while it scrolled), so read "N % of the picture moved" and give such a game its keys in the notes.

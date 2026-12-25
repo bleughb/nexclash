@@ -41,7 +41,7 @@ VERSION = 2                 # raise it when a figure's meaning changes: older re
 FRAMES = 1000
 SHOTS = 24                  # pictures of each run, spread over the updates
 RECORDINGS = 3              # recordings of one game that are tried
-SEEDS = 4                   # runs with other play keys, while the frames do not suffice
+SEEDS = 6                   # runs with other play keys, while the frames do not suffice
 SAME = 0.5                  # share of the scene's cells that agree while two runs are in the same place
 NEAR = 0.7                  # share of the moving cells of each picture that have one of the other within a cell: the same moment of play
 START_FRAMES = 1500         # a recording's keys up to here can still be a menu's
@@ -206,8 +206,9 @@ def own_layer(path):
 
 
 def upto(run):
-    """How many updates of a run count: up to the last picture before two in a row that show another moment; all of a game whose every
-    update takes the same whole number of frames in both runs."""
+    """How many updates of a run count: up to the picture before the last one that agrees, when two in a row show another moment after it
+    (a game that goes its own way is seen a picture late: what lies in between is no longer the same play); all of a game whose every update
+    takes the same whole number of frames in both runs."""
     n = min(len(run['plain']), len(run['build']))
     frame = P.MHZ28 / 50
     took = [[round((b['C'] - a['C']) / frame) for a, b in zip(u[:n], u[1:n])] for u in (run['plain'], run['build'])]
@@ -215,12 +216,12 @@ def upto(run):
     spent = [(u[n - 1]['C'] - u[0]['C']) / frame if n else 0 for u in (run['plain'], run['build'])]
     if usual and all(t.count(usual) >= 0.99 * len(t) for t in took) and abs(spent[0] - spent[1]) <= 1:
         return n
-    good = 0
+    good = before = 0
     for k, (i, s) in enumerate(run['same']):
         if s >= NEAR:
-            good = i
+            before, good = good, i
         elif all(x < NEAR for _, x in run['same'][k:k + 2]):
-            return min(n, good + 1)
+            return min(n, before + 1)
     return n
 
 
@@ -520,16 +521,16 @@ def selfcheck():
             ('a menu that is never left', dict(plain=rows(3, 4)), NOT_REACHED, 'after the start keys'),
             ('keys the game does not read', dict(idle=[1.0, 1.0]), NOT_REACHED, 'with and without keys'),
             ('no figures', dict(figures=[None] * 9 + ['sprites'] * 3), NOT_REACHED, 'figures in 3 of 12'),
-            ('another scene from update 40 on', dict(same=[(20 * i, 0.9 if i < 3 else 0.1) for i in range(12)]), NOT_MEASURED, 'same play for 1'),
+            ('another scene from update 40 on', dict(same=[(20 * i, 0.9 if i < 3 else 0.1) for i in range(12)]), NOT_MEASURED, 'same play for 80 '),
             ('too few frames', dict(plain=rows(200, 4), build=rows(200, 4)), NOT_MEASURED, '1000 frames are needed'),
             ('a pause in one run only', dict(build=rows(300, 4, 1.8)), NOT_MEASURED, 'not in the same game')):
         got = judge(run(**k))
         want(got['result'] == kind and word in got['why'] and 'pace' not in got, '%s: %s' % (what, got))
     want(judge(run(same=[(20 * i, 0.1 if i == 5 else 0.9) for i in range(12)]))['result'] == OK, 'one picture taken a frame apart ended the measurement')
-    apart = [(20 * i, 0.9 if i < 7 else 0.1) for i in range(12)]          # together for 121 updates, about 480 frames a run
-    late = [dict(r, C=r['C'] + max(0, i - 130) * 100000) for i, r in enumerate(rows(300, 4))]
+    apart = [(20 * i, 0.9 if i < 7 else 0.1) for i in range(12)]          # alike up to update 120, surely together for 101: about 400 frames a run
+    late = [dict(r, C=r['C'] + max(0, i - 105) * 100000) for i, r in enumerate(rows(300, 4))]
     got = judge(run(3, same=apart, build=late))
-    want(judge(run(2, same=apart, build=late))['result'] == NOT_MEASURED and got['result'] == OK and got['pace'] == 1.0 and 1400 < got['frames'] < 1500,
+    want(judge(run(2, same=apart, build=late))['result'] == NOT_MEASURED and got['result'] == OK and got['pace'] == 1.0 and 1150 < got['frames'] < 1250,
          'the updates after the runs drifted apart were counted, or three runs did not add up: %s' % got)
     want(upto(run(same=[(0, 0.1)] * 12, build=rows(300, 4))[0]) == 300 and upto(run(same=[(0, 0.1)] * 12)[0]) == 1
          and upto(run(same=[(0, 0.1)] * 12, build=[dict(r, C=r['C'] + (i // 9) * 560000) for i, r in enumerate(rows(300, 4))])[0]) == 1, 'a frame-locked game')
