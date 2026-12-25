@@ -308,7 +308,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Snare (Holburn, 128K) (snare): `snare.nex` 746d0da5b800491ec2d6b19f396eb2e9, `snare_sprites.nex` 081baed2a7592d46cd8460a6750d014b; verified 2026-12-13
 - Freddy Hardest (freddy_hardest): `freddy_hardest.nex` 393df8048ec3caf9a27188fd808d9710, `freddy_hardest_sprites.nex` 99390e892942803c28f1f8f480e6dd96; verified 2026-12-24
 - Jet Set Willy II (jet_set_willy_2): `jet_set_willy_2.nex` af25f2c8f7f8b20d68adf8ae042a29fe, `jet_set_willy_2_sprites.nex` edfacc7f51b8e0a721146e2067e9b941; verified 2026-12-14
-- The Sacred Armour of Antiriad (48K) (the_sacred_armour_of_antiriad): `the_sacred_armour_of_antiriad.nex` da6ff8f0b4bf648cb3ad9406e435c8b1, `the_sacred_armour_of_antiriad_sprites.nex` 0b30b6193bdea99adfdae837adf1bfa1; verified 2026-12-14
+- The Sacred Armour of Antiriad (48K) (the_sacred_armour_of_antiriad): `the_sacred_armour_of_antiriad.nex` da6ff8f0b4bf648cb3ad9406e435c8b1, `the_sacred_armour_of_antiriad_sprites.nex` 653f3976d6a305e53d36e8c2cce599b8; verified 2026-12-14
 - Action Force II (48K) (action_force_2): `action_force_2.nex` 14ad7a986c6f8eb93ad47b8c307848b6, `action_force_2_sprites.nex` f27a26f2ddb10d29c28150ab2504f617; verified 2026-12-25
 - Alter Ego (128K) (alter_ego): `alter_ego.nex` d8b512825a48cfce9b91a61a0a8aa545, `alter_ego_sprites.nex` 37649cedbd05268f8626873ac6b8d5a7; verified never
 - Avenger (48K) (avenger): `avenger.nex` b49c6f39b4f7645382e238ae70f56905, `avenger_sprites.nex` 04666caa8f3e8aa0c7532725c5409625, `avenger_nooutline.nex` b42b01c92bee0574433bd3cfaf77a676, `avenger_red.nex` 7b92b5b109e89ff4d21f27c869f79bd2; verified never

@@ -3,6 +3,7 @@
 Techniques: `patch.pixel-ownership`, `patch.attribute-shadow`, `detect.tracked-unit`, `patch.tail-restore`
 
 ## Next session
+Version 1.1 (2026-12-25): the original's speed, see "1.1"; owed: a board test.
 STAGE B1 (2026-12-14): attribute shadow and figure sprites built; 23 patched sites (docs/sites/the_sacred_armour_of_antiriad.json), hooks in the alt ROM, shadow in Next page 26. Quick runs IDENTICAL; first reached late hooks listed under Not covered.
 Next: the B2 verifier (unit cases for the unreached hooks, negative controls, the visible-map model M against SC3).
 Inputs: game snapshot (sha256 3d5a1179cd02), one human recording of 28,453 frames. Owner's "Defaults" answer (2026-12-10) applies.
@@ -65,7 +66,15 @@ Tail: no free memory; use `patch.tail-restore` (tail at 0x5B00, backup in the al
 - Menus and message windows: NOT covered. The only key-wait loops found (0xDCD2, 0xDCE1) run about 10 times a frame in normal play, so hooking them would switch the sprites off all the time; no real menu entry is in the recording.
 - Pace: at 3.5 MHz the sprite code cost 26k-90k T a draw call and up to 129k T extra in one frame (frame 69,888 T), a certain overrun; the sprite hooks now run their body at 28 MHz (hlib_speed).
 
+## 1.1 (2026-12-25): the original's speed
+1.0 ran at 0.82 by the game loop (0xB248, once a loop; 0xB4F7 runs once per object and said 0.96). The first room has no frame wait, so all hook time counted.
+Pattern rows now stay in registers and the owner scans stop at the highest sprite used: a frame's hooks 6,214 T down to 3,063 T. The rest: the hero's plotter at 28 MHz inside its own draw hook repays the sprite work of every draw (-714 T a frame in the replay). JNext: 1.000 over 523 updates of the same play.
+First whole replay (28,453 frames): every picture, colour and unit check passed; it found two readers of ROM bytes the builds use, 0xD452 (scanner static) and 0xE001 (death dissolve): noise to the screen only, in 1.0 too, so listed in the record's rom_paths_known.
+
 ## Lessons
+- [local: raw memory shown as static] worked: a routine that copies from a pointer sweeping all memory reads the hooks' ROM area; read where its bytes go before moving any hook.
+- [kb lesson.pace-repay-places] worked: the hero's plotter at 28 MHz inside its own draw hook repays the sprite work of every draw.
+- [local: the speed test's own address] failed: it picked one that runs once per object, and its figure moved with the number of creatures; sign: more than one update a frame, or a figure that changes with the room. Give the once-a-loop address in docs/profiles (the_sacred_armour_of_antiriad_play.json).
 - [card patch.attribute-shadow §Use / do not use] worked: putting the sprite code, owner table and byte-to-pattern table in the unused first 6K of the shadow page (mapped at slot 4 while a figure hook runs) solved the 678-byte ROM space limit and the 'writes below 0x4000 are dropped' limit of the verifier; slot 4 not slot 2 because the figure graphic buffers (0x5B00, 0x61xx) sit in slot 2; applies when hook RAM and space are both short.
 - [card optimise.pattern-cache §Use / do not use] worked: the pattern cache was not needed: the limit that counts is live tiles (one sprite pattern each), and a draw rewrites its tiles; the figure hook verified 1,493 plots at 2,000 frames with pixels equal to g.
 - [local: write-through attributes instead of a per-frame commit] failed: the brief asked for a commit once a frame (hlib_commit); the figure draws and erases are scattered through the object loop with no frame-end hook known, so B1 writes the attributes as each draw runs; a mid-frame partial update is possible and the pace/tearing check is owed to B2.

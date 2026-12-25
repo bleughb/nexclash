@@ -11266,16 +11266,13 @@
    "doc": "games/the_sacred_armour_of_antiriad.md",
    "nex": {
     "plain": "da6ff8f0b4bf648cb3ad9406e435c8b1",
-    "sprites": "0b30b6193bdea99adfdae837adf1bfa1"
+    "sprites": "653f3976d6a305e53d36e8c2cce599b8"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9723 of the original's speed",
-    "pace": 0.9723,
-    "worst": 0.937,
-    "date": "2026-12-25"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -11286,15 +11283,12 @@
      "proof": "differential",
      "nex": {
       "plain": "da6ff8f0b4bf648cb3ad9406e435c8b1",
-      "sprites": "0b30b6193bdea99adfdae837adf1bfa1"
+      "sprites": "653f3976d6a305e53d36e8c2cce599b8"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9723 of the original's speed",
-      "pace": 0.9723,
-      "worst": 0.937,
-      "date": "2026-12-25"
+      "text": "speed not measured"
      }
     }
    ]

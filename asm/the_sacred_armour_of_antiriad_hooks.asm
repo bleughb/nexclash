@@ -33,13 +33,14 @@ MAPLEN  EQU 0x200       ; not-address: the room copy's length (LD BC,512)
         MACRO SP_OFF
         nextreg MMU4,LOPAGE
         ENDM
-        MACRO DRAWHOOK col, target
+        MACRO DRAWHOOK col, target, pay
         push hl
         push de
         push bc
         push af
-        HLIB_SPEED_IN_SP        ; the sprite work runs at 28 MHz (A, F, B, C lost: reloaded from the stack)
-        ld hl,4
+        SP_ON
+        HLIB_SPEED_IN_ABC V_SPD ; the sprite work (pay: and the game's plotter) runs at 28 MHz (A, F, B, C lost: reloaded from the stack)
+        ld hl,2
         add hl,sp
         ld c,(hl)
         inc hl
@@ -53,16 +54,27 @@ MAPLEN  EQU 0x200       ; not-address: the room copy's length (LD BC,512)
         inc hl
         ld h,(hl)
         ld l,a
-        SP_ON
         ld a,col
         call spr_draw
+        IF !pay
+        HLIB_SPEED_OUT_A V_SPD
+        ENDIF
         SP_OFF
-        HLIB_SPEED_OUT_SP
         pop af
         pop bc
         pop de
         pop hl
+        IF pay                  ; the plotter's own time at 28 MHz pays for the sprite work of every draw
+        call target
+        push af
+        SP_ON
+        HLIB_SPEED_OUT_A V_SPD
+        SP_OFF
+        pop af
+        ret
+        ELSE
         jp target
+        ENDIF
         ENDM
 
         ORG 0x386E
@@ -320,9 +332,9 @@ e_tab:  ld (de),a               ; local.attr.table + 3: LD (DE),A / INC HL / DJN
 
 ; ---- figure sprites: a figure draw also builds its 16 x 16 tiles as hardware sprites (graphic g exactly) ------------
 ; Entered by a CALL replacing the plotter CALL; the hook ends with a JP into the plotter, which returns to the caller.
-e_dm:   DRAWHOOK 1,SITE_LOCAL_ROUTINE_MASKED   ; masked draws (the hero): colour offset 1
-e_do:   DRAWHOOK 2,SITE_LOCAL_ROUTINE_OR       ; OR draws: colour offset 2
-e_dx:   DRAWHOOK 3,SITE_LOCAL_ROUTINE_XOR      ; XOR draws (call NZ at the site): colour offset 3
+e_dm:   DRAWHOOK 1,SITE_LOCAL_ROUTINE_MASKED,1 ; masked draws (the hero, once a game loop): colour offset 1
+e_do:   DRAWHOOK 2,SITE_LOCAL_ROUTINE_OR,0     ; OR draws: colour offset 2
+e_dx:   DRAWHOOK 3,SITE_LOCAL_ROUTINE_XOR,0    ; XOR draws (call NZ at the site): colour offset 3
 e_er:   push af                 ; local.fig.erase: the displaced PUSH AF / PUSH BC / PUSH DE, then PUSH HL
         push bc
         push de
@@ -386,11 +398,11 @@ V_TROWS EQU 0x80CE  ; not-address: sprite-code variable in the shadow page
 V_SPR   EQU 0x80CF  ; not-address: sprite-code variable in the shadow page
 V_OFF   EQU 0x80D0  ; not-address: sprite-code variable in the shadow page
 V_SROW  EQU 0x80D1  ; not-address: sprite-code variable in the shadow page
-V_M0    EQU 0x80D2  ; not-address: sprite-code variable in the shadow page
 V_M1    EQU 0x80D3  ; not-address: sprite-code variable in the shadow page
 V_OVF   EQU 0x80D4              ; tiles that found no free sprite ; not-address: sprite-code variable in the shadow page
-V_ROWS  EQU 0x80D5  ; not-address: sprite-code variable in the shadow page
 V_TILES EQU 0x80D6              ; tiles built (2 bytes, a count for the notes) ; not-address: sprite-code variable in the shadow page
+V_SPD   EQU 0x80D9              ; the caller's speed during a figure draw ; not-address: sprite-code variable in the shadow page
+V_HI    EQU 0x80D8              ; one above the highest sprite ever used: the owner scans stop there ; not-address: sprite-code variable in the shadow page
 TABLE   EQU 0x8800              ; not-address: 256 x 4 bytes: a source byte as eight 1-bit pixels = four 4-bit pattern bytes
 
         ORG 0x8100              ; not-address: the sprite code origin in the shadow page
@@ -475,6 +487,21 @@ spr_draw:
         jr c,.tr
         ret
 
+        MACRO PAT4              ; four pattern bytes from (HL)
+        outi
+        outi
+        outi
+        outi
+        ENDM
+        MACRO PATBYTE           ; the source byte at (DE) -> its four pattern bytes (two pixels each)
+        ld a,(de)
+        ld l,a
+        ld h,TABLE / 1024       ; not-address: HL * 4 = TABLE + 4 * byte
+        add hl,hl
+        add hl,hl
+        PAT4
+        ENDM
+
 ; tile: one 16 x 16 tile (V_TC, V_TR) into a free sprite and its pattern
 tile:   ld hl,OWN
         ld b,128
@@ -490,6 +517,12 @@ tile:   ld hl,OWN
         ld (hl),a
         ld a,l
         ld (V_SPR),a
+        inc a
+        ld hl,V_HI
+        cp (hl)
+        jr c,.hi
+        ld (hl),a
+.hi:
         ld hl,(V_TILES)
         inc hl
         ld (V_TILES),hl
@@ -518,15 +551,7 @@ tile:   ld hl,OWN
         ld d,a
         add a,e
         ld (V_OFF),a
-        ld a,(V_B)              ; which of the two source bytes of the row exist
-        cp d
-        ld e,0
-        jr z,.m0
-        jr c,.m0
-        dec e
-.m0:    ld a,e
-        ld (V_M0),a
-        inc d
+        inc d                   ; does the row's second source byte exist (the first always does)
         ld a,(V_B)
         cp d
         ld e,0
@@ -535,46 +560,57 @@ tile:   ld hl,OWN
         dec e
 .m1:    ld a,e
         ld (V_M1),a
+        push ix                 ; the rows: DE = source (its low byte wraps alone, as the plotter's offset does)
+        ld a,(V_SROW)           ; IXL = source rows in this tile, IXH = bytes to the next row, V_SROW = blank rows left
+        ld b,a
+        ld a,(V_C)
+        sub b
+        cp 16
+        jr c,.n
         ld a,16
-        ld (V_ROWS),a
-.row:   ld a,(V_SROW)
-        ld hl,V_C
-        cp (hl)
-        jr nc,.blank
-        ld hl,(V_DE)
-        ld a,(V_OFF)
-        add a,l
-        ld l,a
-        ld a,(hl)
+.n:     ld ixl,a
         ld b,a
-        ld a,(V_M0)
-        and b
-        call emit
-        ld hl,(V_DE)
-        ld a,(V_OFF)
-        inc a
-        add a,l
-        ld l,a
-        ld a,(hl)
-        ld b,a
-        ld a,(V_M1)
-        and b
-        call emit
-        jr .next
-.blank: xor a
-        call emit
-        xor a
-        call emit
-.next:  ld a,(V_SROW)
-        inc a
+        ld a,16
+        sub b
         ld (V_SROW),a
+        ld de,(V_DE)
         ld a,(V_OFF)
-        ld hl,V_B
-        add a,(hl)
-        ld (V_OFF),a
-        ld hl,V_ROWS
-        dec (hl)
-        jr nz,.row
+        add a,e
+        ld e,a
+        ld c,0x5B               ; the pattern port
+        ld a,(V_B)
+        ld ixh,a
+        ld a,(V_M1)
+        or a
+        jr z,.one
+        dec ixh
+.two:   PATBYTE                 ; both source bytes of the row exist
+        inc e
+        PATBYTE
+        ld a,e
+        add a,ixh
+        ld e,a
+        dec ixl
+        jp nz,.two
+        jr .rest
+.one:   PATBYTE                 ; the figure's odd last column: its right half is empty
+        ld hl,TABLE
+        PAT4
+        ld a,e
+        add a,ixh
+        ld e,a
+        dec ixl
+        jp nz,.one
+.rest:  ld a,(V_SROW)
+        or a
+        jr z,.done
+.blank: ld hl,TABLE
+        PAT4
+        ld hl,TABLE
+        PAT4
+        dec a
+        jr nz,.blank
+.done:  pop ix
         ld a,(V_TC)             ; X = X0 + 16 TC, Y = Y0 + 16 TR (9 bits each)
         ld l,a
         ld h,0
@@ -624,17 +660,6 @@ tile:   ld hl,OWN
         nextreg 0x38,a
         ret
 
-; emit: A = a source byte -> its four pattern bytes (two pixels each) to the pattern port
-emit:   ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl
-        ld de,TABLE
-        add hl,de
-        ld bc,0x045B
-        otir
-        ret
-
 ; grp_find: IX -> V_ID (a group number for the record; new records are appended, 32 at most)
 grp_find:
         push ix
@@ -676,7 +701,10 @@ grp_free:
         ld hl,OWN
         ld a,(V_ID)
         ld e,a
-        ld b,128
+        ld a,(V_HI)
+        or a
+        ret z
+        ld b,a
 .l:     ld a,(hl)
         cp e
         jr nz,.n
@@ -694,7 +722,10 @@ spr_erase:
 
 spr_hideall:
         ld hl,OWN
-        ld b,128
+        ld a,(V_HI)
+        or a
+        ret z
+        ld b,a
 .l:     ld a,(hl)
         inc a
         jr z,.n
