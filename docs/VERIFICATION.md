@@ -59,13 +59,13 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Atic Atac (atic_atac): `Atic_Atac_1983_Ultimate_Play_The_Game_a.nex` 3a10ced8b127d09de3c68b411f8283da, `Atic_Atac_1983_Ultimate_Play_The_Game_a_sprites.nex` 5ec3d88fb2a28ab604aa9f0bdf42d667; verified 2026-12-23
 - The Incredible Shrinking Fireman (GPT6_ASTRA) (incredible_shrinking_fireman-add-GPT6_ASTRA): `incredible_shrinking_fireman_plain-add-GPT6_ASTRA.nex` 3b5fb60c50e7b2cc1391a02e0c2f4adb, `incredible_shrinking_fireman_sprites-add-GPT6_ASTRA.nex` a96d5d9b45de8e28eb59ac81d89fc4f2; verified 2026-12-02
 - Cauldron (cauldron): `Cauldron_1985_Palace_Software_a.nex` b2de3ca3afe037e39e95d3050cb2d197, `Cauldron_1985_Palace_Software_a_sprites.nex` 5e9065eff473ed7c7868b9ce6d12c389; verified 2026-12-03
-- Arkanoid (arkanoid): `arkanoid.nex` 99fdae2d9d98d232c83f1c3ee0ea0ed9, `arkanoid_sprites.nex` cf5589795b281d555be085094bd10f41; verified 2026-12-01 (machine-played)
+- Arkanoid (arkanoid): `arkanoid.nex` 99fdae2d9d98d232c83f1c3ee0ea0ed9, `arkanoid_sprites.nex` 1a54138ea899da04024654f4dcdfe431; verified 2026-12-25 (machine-played)
 - Jet Set Willy (jet_set_willy): `jet_set_willy.nex` e6da94d233366f87aec67f9da2358859, `jet_set_willy_sprites.nex` e7e16baae5df2b97ec66d615a0579f78; verified 2026-12-02 (machine-played)
 - Manic Miner (manic_miner): `manic_miner.nex` 6b205fc37cc5791dc07d5caa4df5b139, `manic_miner_sprites.nex` 57e9b6df0fc78205566d09648a9553a5; verified 2026-12-02 (machine-played)
 - Nemesis the Warlock (nemesis_the_warlock): `nemesis_the_warlock.nex` d1f685c80642ca96b8f454b7171f34b8, `nemesis_the_warlock_sprites.nex` 9e20d8e7cf40ae4d654bdc59ba7111dd; verified 2026-12-02
-- Arkanoid (arkanoid_edc47b79): `arkanoid_edc47b79.nex` 0f19f256fb77f5693875ebfb6e438c0d, `arkanoid_edc47b79_sprites.nex` 2a063b9cd061eb41ab05ad462f7c7747; verified never [edition of arkanoid]
-- Arkanoid (arkanoid_ed86f0e3): `arkanoid_ed86f0e3.nex` 14dd8355ac6b4f749543ae0ec52fefde, `arkanoid_ed86f0e3_sprites.nex` 310b9c1593138efc78f01dd0e2617d6e; verified never [edition of arkanoid]
-- Arkanoid (arkanoid_ed093fe8): `arkanoid_ed093fe8.nex` dbd7f661044ed26a1f659515459095b6, `arkanoid_ed093fe8_sprites.nex` a8121b481d6ef1dc234d5a62e8d4bbcc; verified never [edition of arkanoid]
+- Arkanoid (arkanoid_edc47b79): `arkanoid_edc47b79.nex` 0f19f256fb77f5693875ebfb6e438c0d, `arkanoid_edc47b79_sprites.nex` 567266909a98c31a162152c7c3a0c355; verified never [edition of arkanoid]
+- Arkanoid (arkanoid_ed86f0e3): `arkanoid_ed86f0e3.nex` 14dd8355ac6b4f749543ae0ec52fefde, `arkanoid_ed86f0e3_sprites.nex` 53695f9fc8b3ecfbab58288a832e05e3; verified never [edition of arkanoid]
+- Arkanoid (arkanoid_ed093fe8): `arkanoid_ed093fe8.nex` dbd7f661044ed26a1f659515459095b6, `arkanoid_ed093fe8_sprites.nex` 6a01124bb0d185961b7fc0e21cbabbe2; verified never [edition of arkanoid]
 - Bomb Jack (bomb_jack): `bomb_jack.nex` 55a84a1452b6624d726f682917027d34, `bomb_jack_sprites.nex` 3494df60c092860d2c9ad18987d92920; verified 2026-12-01 (machine-played)
 - Inferno (inferno): `inferno.nex` 3a6be198a4633848b1cea1f9e24fcefe; verified never
 - Bomb Jack (bomb_jack_ed85c3f2): `bomb_jack_ed85c3f2.nex` 696880d78bdb9e33302f02ce5f15d014, `bomb_jack_ed85c3f2_sprites.nex` 4aa6ec59649c8941782bc742925cb288; verified never [edition of bomb_jack]
@@ -200,9 +200,9 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Winter Sports (winter_sports): `winter_sports.nex` 518144ff82bc534b5fa33a7df8d49176, `winter_sports_sprites.nex` dc0711f0a74c3e3025059010c99b0d5d; verified 2026-12-03 (machine-played)
 - Monty is Innocent (monty_is_innocent): `monty_is_innocent.nex` 673011349213f7feceff3f528bf9b4ea, `monty_is_innocent_sprites.nex` a776f3429f34364eb7263a1cde03b1c8; verified 2026-12-19
 - Monty is Innocent (monty_is_innocent_edadfc6e): `monty_is_innocent_edadfc6e.nex` a34e77cdf32fac0e0ad5bc7774fcb9cb, `monty_is_innocent_edadfc6e_sprites.nex` c5282d423b8116772b2687f7338d97a7; verified never [edition of monty_is_innocent]
-- Finders Keepers (finders_keepers): `finders_keepers.nex` b434bc905a813514567d3cbd38dbe670, `finders_keepers_sprites.nex` ba99b0cb1058987d0ab4549eac9ce46e; verified 2026-12-01 (machine-played)
-- Finders Keepers (finders_keepers_ed312117): `finders_keepers_ed312117.nex` fe006e6033625f8a63e13a11a526f305, `finders_keepers_ed312117_sprites.nex` 6eca7769a61e5807df5dd998d280d8f8; verified never [edition of finders_keepers]
-- Finders Keepers (finders_keepers_ed461b09): `finders_keepers_ed461b09.nex` 177944f8fbedfc0ab7a91d3ea5f6b7d1, `finders_keepers_ed461b09_sprites.nex` 8bfd2466ee13eb55c8623f1f570d2c63; verified never [edition of finders_keepers]
+- Finders Keepers (finders_keepers): `finders_keepers.nex` b434bc905a813514567d3cbd38dbe670, `finders_keepers_sprites.nex` a97d01720fa00582ffccb5751a03f39f; verified 2026-12-25 (machine-played)
+- Finders Keepers (finders_keepers_ed312117): `finders_keepers_ed312117.nex` fe006e6033625f8a63e13a11a526f305, `finders_keepers_ed312117_sprites.nex` cdd204f7ad1d780992cbffc8a15c58ab; verified never [edition of finders_keepers]
+- Finders Keepers (finders_keepers_ed461b09): `finders_keepers_ed461b09.nex` 177944f8fbedfc0ab7a91d3ea5f6b7d1, `finders_keepers_ed461b09_sprites.nex` 327b363e639870bda819199bd45122fa; verified never [edition of finders_keepers]
 - Monty on the Run (monty_on_the_run): `monty_on_the_run.nex` 86c30493dbd683b5076dfa43098180bb, `monty_on_the_run_sprites.nex` bce409a337fd87c156ea6be355f97e0f; verified 2026-12-03
 - Monty on the Run (monty_on_the_run_ed4261a8): `monty_on_the_run_ed4261a8.nex` fec2ad717a667d19bc1104f714787a0a, `monty_on_the_run_ed4261a8_sprites.nex` bd5f3c6492c9d275d9fcc9b5e1a818bd; verified never [edition of monty_on_the_run]
 - Monty on the Run (monty_on_the_run_eddd8b01): `monty_on_the_run_eddd8b01.nex` 81421777d06043426b6f58fb3f740181, `monty_on_the_run_eddd8b01_sprites.nex` 0a504f5a2b8065fff513ea1f609338b6; verified never [edition of monty_on_the_run]

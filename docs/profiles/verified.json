@@ -560,7 +560,7 @@
    "doc": "arkanoid.md",
    "nex": {
     "plain": "99fdae2d9d98d232c83f1c3ee0ea0ed9",
-    "sprites": "cf5589795b281d555be085094bd10f41"
+    "sprites": "1a54138ea899da04024654f4dcdfe431"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -580,7 +580,7 @@
      "proof": "differential",
      "nex": {
       "plain": "99fdae2d9d98d232c83f1c3ee0ea0ed9",
-      "sprites": "cf5589795b281d555be085094bd10f41"
+      "sprites": "1a54138ea899da04024654f4dcdfe431"
      },
      "grade": "machine-played",
      "mark": "bronze",
@@ -603,7 +603,7 @@
    "doc": "arkanoid.md",
    "nex": {
     "plain": "dbd7f661044ed26a1f659515459095b6",
-    "sprites": "a8121b481d6ef1dc234d5a62e8d4bbcc"
+    "sprites": "6a01124bb0d185961b7fc0e21cbabbe2"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -623,7 +623,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "dbd7f661044ed26a1f659515459095b6",
-      "sprites": "a8121b481d6ef1dc234d5a62e8d4bbcc"
+      "sprites": "6a01124bb0d185961b7fc0e21cbabbe2"
      },
      "grade": "none",
      "mark": "beta",
@@ -642,7 +642,7 @@
    "doc": "arkanoid.md",
    "nex": {
     "plain": "14dd8355ac6b4f749543ae0ec52fefde",
-    "sprites": "310b9c1593138efc78f01dd0e2617d6e"
+    "sprites": "53695f9fc8b3ecfbab58288a832e05e3"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -662,7 +662,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "14dd8355ac6b4f749543ae0ec52fefde",
-      "sprites": "310b9c1593138efc78f01dd0e2617d6e"
+      "sprites": "53695f9fc8b3ecfbab58288a832e05e3"
      },
      "grade": "none",
      "mark": "beta",
@@ -681,7 +681,7 @@
    "doc": "arkanoid.md",
    "nex": {
     "plain": "0f19f256fb77f5693875ebfb6e438c0d",
-    "sprites": "2a063b9cd061eb41ab05ad462f7c7747"
+    "sprites": "567266909a98c31a162152c7c3a0c355"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -689,7 +689,7 @@
    "speed": {
     "text": "full speed",
     "pace": 1.0,
-    "worst": 0.9999,
+    "worst": 0.9998,
     "date": "2026-12-25"
    },
    "variants": [
@@ -701,14 +701,14 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "0f19f256fb77f5693875ebfb6e438c0d",
-      "sprites": "2a063b9cd061eb41ab05ad462f7c7747"
+      "sprites": "567266909a98c31a162152c7c3a0c355"
      },
      "grade": "none",
      "mark": "beta",
      "speed": {
       "text": "full speed",
       "pace": 1.0,
-      "worst": 0.9999,
+      "worst": 0.9998,
       "date": "2026-12-25"
      }
     }
@@ -4395,15 +4395,15 @@
    "doc": "finders_keepers.md",
    "nex": {
     "plain": "b434bc905a813514567d3cbd38dbe670",
-    "sprites": "ba99b0cb1058987d0ab4549eac9ce46e"
+    "sprites": "a97d01720fa00582ffccb5751a03f39f"
    },
    "proof": "differential",
    "grade": "machine-played",
    "mark": "bronze",
    "speed": {
-    "text": "runs at 0.9447 of the original's speed",
-    "pace": 0.9447,
-    "worst": 0.907,
+    "text": "runs at 0.9978 of the original's speed",
+    "pace": 0.9978,
+    "worst": 0.9867,
     "date": "2026-12-25"
    },
    "variants": [
@@ -4415,14 +4415,14 @@
      "proof": "differential",
      "nex": {
       "plain": "b434bc905a813514567d3cbd38dbe670",
-      "sprites": "ba99b0cb1058987d0ab4549eac9ce46e"
+      "sprites": "a97d01720fa00582ffccb5751a03f39f"
      },
      "grade": "machine-played",
      "mark": "bronze",
      "speed": {
-      "text": "runs at 0.9447 of the original's speed",
-      "pace": 0.9447,
-      "worst": 0.907,
+      "text": "runs at 0.9978 of the original's speed",
+      "pace": 0.9978,
+      "worst": 0.9867,
       "date": "2026-12-25"
      }
     }
@@ -4437,7 +4437,7 @@
    "doc": "finders_keepers.md",
    "nex": {
     "plain": "fe006e6033625f8a63e13a11a526f305",
-    "sprites": "6eca7769a61e5807df5dd998d280d8f8"
+    "sprites": "cdd204f7ad1d780992cbffc8a15c58ab"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -4454,7 +4454,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "fe006e6033625f8a63e13a11a526f305",
-      "sprites": "6eca7769a61e5807df5dd998d280d8f8"
+      "sprites": "cdd204f7ad1d780992cbffc8a15c58ab"
      },
      "grade": "none",
      "mark": "beta",
@@ -4470,7 +4470,7 @@
    "doc": "finders_keepers.md",
    "nex": {
     "plain": "177944f8fbedfc0ab7a91d3ea5f6b7d1",
-    "sprites": "8bfd2466ee13eb55c8623f1f570d2c63"
+    "sprites": "327b363e639870bda819199bd45122fa"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -4487,7 +4487,7 @@
      "proof": "rebuild only",
      "nex": {
       "plain": "177944f8fbedfc0ab7a91d3ea5f6b7d1",
-      "sprites": "8bfd2466ee13eb55c8623f1f570d2c63"
+      "sprites": "327b363e639870bda819199bd45122fa"
      },
      "grade": "none",
      "mark": "beta",
