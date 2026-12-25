@@ -32,7 +32,13 @@ Tang board: loads with automap on and 124 leftover sprites, plays. OverSpec from
 Verifier limits, counted: a segment snapshot taken inside a plot, or in a transition, leaves that figure unchecked
 until the next room set-up.
 
+### 1.1 (2026-12-25): the original's speed
+1.0 ran at 0.945 of the original's speed: every draw sends the figure's picture (128 pattern bytes) and built each byte pixel by pixel,
+95 T a byte at 28 MHz. A table of 16 x 2 bytes (4 pixels -> their 2 pattern bytes) on a page boundary brings it to about 40 T: 0.998 in
+JNext (1,094 updates), the picture the same byte for byte. Nothing else changed.
+
 ## Lessons
+- [kb lesson.pattern-upload-cost: a table of 4 pixels -> 2 pattern bytes] worked (1.1): no cache and no RAM needed, pace 0.945 -> 0.998.
 - [local: negative controls] the room set-up and erase-all controls were caught only when a recording reached them
   after a sprite was shown; unit cases from captured states (every sprite shown, the hook run) now catch them always.
 - [kb lesson.speed-latch-restore-caller-speed: the card already covers it] every hook left NR 7 at 3.5 MHz; HK_IN keeps the caller's speed on the stack (card patch.restore-speed).
@@ -44,6 +50,9 @@ until the next room set-up.
 - hand-rolled: [none: the hook unit cases use the engine's own event()]
 - scratch: [none: the staging script stays in the session's scratchpad]
 
+## Lesson use
+- lesson.pattern-upload-cost: used (1.1: the upload was the lost time; the table was enough, so no cache)
+
 ## Technique use
 - detect.gameplay-screen-readers: helped: `scan --writers` showed only the plotter's XOR reads figure pixels.
 - patch.xor-overlay-keep-ula: used: the XOR kept, one sprite per figure.
@@ -51,5 +60,4 @@ until the next room set-up.
 - patch.restore-speed: used: the caller's NR 7 kept and put back.
 
 ## Next session
-Stage 4 (hardware + colour rounds): owner play; reference files to specnext. Republish the nxc patch (hook bytes
-changed by the speed fix) after the owner's quick test.
+Version 1.1, 2026-12-25. Open: a play of 1.1 on a board (1.0 was played on a KS3, 2026-11-27). Keys: 8 starts; K X N I in play (what each does: not noted).
