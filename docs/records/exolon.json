@@ -84,23 +84,23 @@
  "outputs": {
   "plain": {
    "file": "exolon.nex",
-   "md5": "77686e2c39cc778c951d8e6da0171cbf"
+   "md5": "275e4063049d4082b4119d1cc31a8f24"
   },
   "sprites": {
    "file": "exolon_sprites.nex",
-   "md5": "26d5720b3963d39fa2e8237a680eca2f"
+   "md5": "abb910dca2ce9e420afc144f2ee1e9cd"
   },
   "enhanced": {
    "file": "exolon_enhanced.nex",
-   "md5": "d51274ade7eeb9997066c3b5b720acc1"
+   "md5": "1f83bf6a30f46a97204bf5c31a4387ad"
   },
   "loading": {
    "file": "exolon_sprites_loading.nex",
-   "md5": "726e58093c33b8c4861420e457a7857b"
+   "md5": "713c95ea8401971fe9b920c6c6e78806"
   },
   "enhanced_loading": {
    "file": "exolon_enhanced_loading.nex",
-   "md5": "3be807c38bcda43b69c8cd80eb012a39"
+   "md5": "44a493bee436466df172fa952dce0fbc"
   }
  },
  "repro": [],
@@ -110,9 +110,9 @@
  "status": {
   "title": "Exolon",
   "engine_col": "exolon (exolon.md)",
-  "build": "Exact 128K archive, original colours/clash fix default, optional approved Enhanced, loading screen, five trainers, full hidden ROM, 1MB.",
-  "software": "Frozen 8494 frames/mode, 79030 R/hook checks, 33244 display-order checks/mode, 704 ABI/420 pixel cases (2026-12-20); 12 paired native pace/sound trials, 24000-frame lifecycle soak, eight actual-loader modes passed on the 1.1 bytes, not rerun.",
-  "hardware": "KS3 (System/Next 26.11a): release 1.1 played by the owner 2026-11-27, good; the 2026-12-20 display-order fix not yet played",
+  "build": "1.3 abb910dc: exact 128K archive, original colours/clash fix default, optional approved Enhanced, loading screen, five trainers, full hidden ROM, 1MB.",
+  "software": "Frozen 8494 frames/mode, 79030 R/hook checks, 33244 display-order checks/mode, 704 ABI/420 pixel cases (2026-12-25, 1.3); 12 paired native pace/sound trials, 24000-frame lifecycle soak, eight actual-loader modes passed on the 1.1 bytes, not rerun.",
+  "hardware": "KS3 (System/Next 26.11a): release 1.1 played by the owner 2026-11-27, good; the display-order fix (1.2) and 1.3 not yet played",
   "next": "Owner play of the display-order fix (player report: doubled, brighter hero frames); natural completion, later zones, other emulators and CTC-less timing remain untested."
  },
  "results": [
@@ -157,12 +157,12 @@
  ],
  "checked": {
   "deps": {
-   "asm/exolon_hooks.asm": "971d36f964cb8e63",
+   "asm/exolon_hooks.asm": "fa0851aa88c12323",
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/exolon.json": "f724c6c194d8b695",
+   "docs/profiles/exolon.json": "65ff631a163ffcb7",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "44f7890e3c16fd7f",
    "nexclash/buildcore.py": "d743e17d853f8078",
@@ -189,7 +189,7 @@
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
@@ -213,8 +213,8 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "cf99976c895c9932",
-   "proof": "30357ffc47885cad",
+   "recipe": "3528017e2e5d1979",
+   "proof": "be515107378d42fb",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "95f827edcaa79d62"
   },
@@ -224,22 +224,23 @@
  },
  "verified": {
   "deps": {
-   "asm/exolon_hooks.asm": "971d36f964cb8e63",
+   "asm/exolon_hooks.asm": "fa0851aa88c12323",
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/exolon.json": "f724c6c194d8b695",
+   "docs/profiles/exolon.json": "65ff631a163ffcb7",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/build.py": "590bdda8a160a46b",
-   "nexclash/buildcore.py": "f3592850f826ca7c",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
    "nexclash/coloursheet.py": "86e523d262f680d2",
-   "nexclash/common.py": "375e5de793040ba4",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
    "nexclash/crystal_kingdom_dizzy_sprites.py": "61d1aa850326f7e8",
    "nexclash/detectors.py": "73e6e848a797eaa3",
    "nexclash/dizzy1.py": "a195c34a881e1534",
    "nexclash/dizzy1_art.py": "8f0e08e1d8c94b10",
-   "nexclash/dizzy5.py": "77f5d59367478c11",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
@@ -248,50 +249,53 @@
    "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/exolon.py": "2ed3af2e1e921d0c",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "798702101030f445",
+   "nexclash/hooklib.py": "deb18ede375a97f9",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
-   "nexclash/machine.py": "cf24ab6bc28431b9",
-   "nexclash/nextboot.py": "912853249d98276f",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
-   "nexclash/recstore.py": "588ee4eaf2420ac8",
-   "nexclash/runchecks.py": "2f09f0e926d842ab",
-   "nexclash/rzx.py": "162b17ecb58407dd",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "f7fb56605a7818e2",
-   "nexclash/sitetable.py": "2b31666f480f1b43",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
    "nexclash/tid128.py": "79ab2984db563644",
    "nexclash/tid128_colour.py": "a1b4857e9371e04e",
    "nexclash/tid128_v11.py": "c1b5866fdbc31d8b",
    "nexclash/tid_layer2.py": "bc9beda611be4d53",
    "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "c417501d34ed1673",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "cf99976c895c9932",
-   "proof": "30357ffc47885cad",
-   "rom": "sinclair",
+   "recipe": "3528017e2e5d1979",
+   "proof": "be515107378d42fb",
+   "rom": "e50ee485fb4a21d2",
    "dispatch": "95f827edcaa79d62"
   },
-  "date": "2026-12-20",
+  "date": "2026-12-25",
   "accepted": "exolon",
   "via": "row"
  },
  "speed": {
-  "build": "26d5720b3963d39fa2e8237a680eca2f",
-  "pace": 0.9578,
-  "worst": 0.9467,
+  "build": "abb910dca2ce9e420afc144f2ee1e9cd",
+  "pace": 1.0001,
+  "worst": 0.9973,
   "how": "emulator (JNext), start + speed test against exolon.nex",
-  "frames": 1400,
-  "updates": 663,
+  "frames": 1469,
+  "updates": 650,
   "date": "2026-12-25"
  },
  "mark": {
@@ -333,6 +337,12 @@
     "date": null,
     "build": null,
     "note": "the release with the fault"
+   },
+   {
+    "version": "1.3",
+    "date": null,
+    "build": "abb910dca2ce9e420afc144f2ee1e9cd",
+    "note": "the original's speed again"
    }
   ]
  }

@@ -507,7 +507,8 @@
    "patch": "Exolon (1987)(Hewson Consultants)(128K)/Exolon (1987)(Hewson Consultants)(128K).nxc",
    "version": "1.2",
    "nex_md5": "726e58093c33b8c4861420e457a7857b",
-   "patch_md5": "acc6d64af96bfbad508f8bdb28bc5b2a"
+   "patch_md5": "acc6d64af96bfbad508f8bdb28bc5b2a",
+   "known": "main is 1.3 since 2026-12-25 (speed); the shipped 1.2 is replaced with the next NXC release"
   },
   {
    "patch": "Highway Encounter (1985)(Vortex)/Highway Encounter (1985)(Vortex).nxc",
