@@ -1899,6 +1899,8 @@ def tools_check(src, ci=False):
     bad += [] if sc.returncode == 0 else ['stage_close selfcheck']
     pp = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'prepush.py'), '--selfcheck'])   # the CI workflow parser + skip rules
     bad += [] if pp.returncode == 0 else ['prepush selfcheck']
+    for tool in ('ownfiles', 'group_merge'):                               # a game's PR holds its own files; the group merge: planted faults
+        bad += [] if subprocess.run([sys.executable, os.path.join(HERE, 'tools', tool + '.py'), '--selfcheck']).returncode == 0 else [tool + ' selfcheck']
     for mode in ('--selfcheck', ''):                                      # docs/stages briefs: budget, no local path, EXIT line, commands exist
         sg = subprocess.run([sys.executable, os.path.join(HERE, 'tools', 'stagecheck.py')] + ([mode] if mode else []))
         bad += [] if sg.returncode == 0 else ['stagecheck ' + (mode or 'pages')]
@@ -3533,6 +3535,8 @@ def main():
         bad = sorted(flags - known - {'--help'})
         return 2 if bad else 0
     if '--rules' in flags:                      # no game data: the dependency rule (CI runs it on every pull request)
+        import gc
+        gc.disable()                            # as in tools/rulecheck.py
         bad = dependency_rule_check()
         print(chr(10).join(bad) or 'dependency rule: OK')
         return 1 if bad else 0

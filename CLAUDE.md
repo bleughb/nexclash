@@ -90,11 +90,11 @@ version; tools/sjasmplus/README.md). Maintainers: docs/MAINTAIN.md.
   Next session block. `python -m nexclash.kb add <survey dir> --game <game>` (docs/kb;
   skipped games too). docs/VERIFICATION.md is not appended to: results live in games/<game>.md and the record.
 - At stage 2-3: the evidence record docs/records/<game>.json (PLAYBOOK 7), then `python -m
-  nexclash.records views` (writes STATUS.md's table, VERIFICATION.md's checksum list, verified.json;
-  never edit those by hand - selftest fails when they are stale).
+  nexclash.records views` (writes STATUS.md's table, VERIFICATION.md's checksum list, verified.json:
+  never by hand, never committed on a game's branch).
 - Learning loop (docs/LEARNING.md, LEARNING_CAPTURE.md; a stage is not complete without it): every finding a line in
   games/<game>.md "## Lessons" with its disposition tag (card / doc / tool / backlog / probe / kb / local
-  / deferred), each acted on now: card or doc amended, wrong or reasonless rules fixed in place,
+  / deferred), each acted on now: lesson file added, wrong or reasonless rules fixed in place,
   repeat mistakes' warnings sharpened, hardware-only failures in BRIEFING A1. "## Friction"
   sweep (docs/LEARNING.md 2b): toolkit + environment lessons, scratch scripts to tools/probes/
   or dropped. "## Technique use" / "## Lesson use": which cards / probes / lessons helped. Record matches the build. Grep

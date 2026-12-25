@@ -1199,7 +1199,6 @@ def check(nex, z80, patch=None, tail=None, nexload=False, sysrom=None):
     nexload=True: the printer buffer starts as NEXLOAD leaves it (a build must put it back)."""
     import copy
     s = zt.Z80Snapshot(z80)
-    needs = rom_missing(nex, s, z80=z80)
     if patch is None:
         patch = zt.plain_patch(s, tail[0] if tail else None)
     if patch is not None:

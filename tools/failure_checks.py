@@ -269,7 +269,7 @@ runpy.run_path(entry, run_name='__main__')
                 module.main()
             self.assertEqual(git('branch', '--show-current'), 'intake-example')
             self.assertIn('NOT committed', out.getvalue())
-            self.assertIn('records views', out.getvalue())
+            self.assertIn('generated views alone: tools/group_merge.py', out.getvalue())
 
     def test_export_import_roundtrip_on_another_worktree(self):
         from nexclash import userflow as u

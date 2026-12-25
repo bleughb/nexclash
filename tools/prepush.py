@@ -272,6 +272,9 @@ import nextrom      # noqa: E402
 def env():
     """This interpreter first on PATH, with its scripts folders (a `pip install --user` tool such as ruff is found)."""
     e = dict(os.environ)
+    b = subprocess.run(['git', 'branch', '--show-current'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    if b:
+        e.setdefault('GITHUB_HEAD_REF', b)                  # as CI sets it: a check that trips over it fails here first
     here = os.path.dirname(sys.executable)
     extra = [here, os.path.join(here, 'Scripts'), sysconfig.get_path('scripts')]
     try:
@@ -455,7 +458,7 @@ def selfcheck():
     real = plan(parse(text), *allhere)
     runs = '\n'.join(c for n, c, w in real if c)
     for need in ('loopcheck merge-guard', 'selftest.py --rules', 'tools/doccheck.py', 'tools/poolcheck.py',
-                 'tools/rulecheck.py', 'records views --check', 'ruff check', 'asm2profile.py --check'):
+                 'tools/rulecheck.py', 'tools/ownfiles.py', 'records views --check', 'ruff check', 'asm2profile.py --check'):
         want(need in runs, 'checks.yml: no runnable step with %r' % need)
     jobs_seen = [n.split(' / ')[0] for n, c, w in real]
     first = [jobs_seen.index(j) for j in ('merge-guard', 'doccheck', 'windows') if j in jobs_seen]

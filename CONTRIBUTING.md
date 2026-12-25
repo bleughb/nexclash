@@ -63,10 +63,9 @@ First time in a checkout: `python tools/depcheck.py --for build` lists what is m
 - **A stopped game**: the knowledge-only zip above. No zip 2.
 - **Then**: with your agreement the maintainer imports zip 2 into the reference repo and re-verifies every contributed game against those
   files before it is listed as verified. A game with no reference files cannot be listed.
-- Your pull request should change only your own game's files (`python tools/runner.py ownfiles --slug MyGame --base origin/main`
-  lists the rest); a shared-file change is not refused, it needs a maintainer decision.
-- Two pull requests that both add a game conflict in the generated views (STATUS.md and the others). Never hand-merge a
-  view: take either side, run `python -m nexclash.records views`, commit.
+- Your pull request changes only your own game's files and new lesson files (`python tools/ownfiles.py` lists the rest; CI is
+  red on them). A shared-file change needs a maintainer decision: the label `shared-files`, or a pull request of its own.
+- Leave the generated views (STATUS.md and the others) as main has them: they are written when the games are merged.
 
 ## What happens next (maintainers)
 Maintainers follow one checklist, docs/MAINTAIN.md "A contribution arrived". In short: `tools/merge_contribution.py` checks
@@ -121,8 +120,7 @@ For an engine branch started before early December 2026. Merge or rebase onto cu
    never write a fixed speed to NEXTREG 7 in a hook.
 4. **Records.** Every file a build reads must be declared in the record (an audited rebuild fails on an undeclared read; art files
    go under `inputs.assets`). Re-stamp each changed game: `python selftest.py --game NAME --stamp`, and with `--verify` when
-   its bytes changed. Then `python -m nexclash.records views` rewrites the generated lists; commit them (CI runs `views --check`
-   and fails on stale lists).
+   its bytes changed. Leave the generated lists alone (above).
 5. **Before every push**: merge current origin/main, then run `python tools/prepush.py` (every CI step of
    `.github/workflows/checks.yml` here, merge guard included; `--fix-views` rewrites stale views first). Push only on PASS;
    INCOMPLETE names the checks this machine could not make (a tool not here, or not the pinned version): get the tool, or let CI judge those.

@@ -1,15 +1,27 @@
 {
  "id": "lesson.sjasmplus-define-prefix",
  "kind": "pitfall",
- "claim": "Site names reach the hooks as sjasmplus -D defines; a define that begins another's name (HW_ATTR, HW_ATTR_END) is substituted inside the longer one. Keep site names prefix-free, or write HW_ATTR+offset.",
- "limit": "Seen with the toolkit's sitetable defines in one game; other define sources not checked.",
+ "claim": "sjasmplus puts a -D define's text into every longer name that begins with it (HW_ATTR inside HW_ATTR_END). Give a -D name no other name starts with.",
+ "limit": "Names with a value (every sites-table name) are EQU labels now and are safe; bare -D flags, and builds that call sjasmplus themselves, are not.",
  "evidence": [
   {
    "game": "games/action_force_2.md",
    "text": "HW_ATTR_END assembled as 0x5800_END and SITE_LOCAL_FILL_VAR broke the same way; renamed the site local.var.fill and wrote HW_ATTR+0x2FE.",
    "quote": "substituted inside the longer name (0x5800_END)",
    "shown_on": "analysis"
+  },
+  {
+   "game": "games/mikie.md",
+   "text": "HW_SCREEN broke HW_SCREEN_SIZE; a local constant was used.",
+   "quote": "-D names substitute inside longer names: HW_SCREEN broke HW_SCREEN_SIZE",
+   "shown_on": "analysis"
   }
+ ],
+ "stage": [
+  "B1"
+ ],
+ "enforced_by": [
+  "tools/asm2profile.py"
  ],
  "level": "observed",
  "area": "toolkit",

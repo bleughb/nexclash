@@ -1,0 +1,385 @@
+#!/usr/bin/env python3
+"""One owner per file: a game's pull request changes only that game's files (docs/MAINTAIN.md "Merge rule").
+
+    python tools/ownfiles.py [--base origin/main] [--head HEAD] [--branch NAME]     exit 0, or 1 with one line per file
+    python tools/ownfiles.py --one-game                                             one_game=yes / no, for CI (checks.yml)
+    python tools/ownfiles.py --selfcheck                                            made-up repositories, planted faults
+
+A game's pull request may hold: its own files (tools/runner.py OWN_FILES: engine, hooks, sites, profile, notes, record, its
+docs/kb files; and what its record alone names as its modules or data), its one row of docs/targets.csv, NEW files in docs/kb/lessons/, and evidence of its own added to an existing
+lesson. Never a generated view (tools/group_merge.py writes them when it merges the games), a card, a stage page, another
+shared page or shared code. The one way round is the label `shared-files` on the pull request, set by a maintainer.
+
+What is judged: a branch `add-<game>`; any other branch that brings one new record, or changes one record and no tool; and
+each game of a group (tools/group_merge.py: a merge commit with a `Game:` line). A group may hold nothing but its games,
+main, and the generated views. A `toolkit-` branch is judged only for this: it brings no new game.
+Not a game dependency (docs/records): changing it re-verifies nothing.
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+LABEL = 'shared-files'
+VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'GAMES.md')   # nexclash/records.py VIEW_FILES (selfcheck: the same)
+GENERATED = VIEWS + ('docs/techniques/index.json',)                                # all a group's own commit may write
+GAME_LINE = re.compile(r'(?m)^Game: ([a-z0-9_]+)$')
+SHARED_TREES = ('tools/', '.github/', '.claude/')
+
+
+class GitError(RuntimeError):
+    pass
+
+
+def git(root, *args, data=None, env=None, ok=(0,)):
+    """git's standard output as bytes; a status outside ok raises with its message."""
+    r = subprocess.run(['git', '-C', root, *args], input=data, capture_output=True, env=env)
+    if r.returncode not in ok:
+        raise GitError('git %s: %s' % (' '.join(args[:3]), r.stderr.decode('utf-8', 'replace').strip()[:400]))
+    return r.stdout
+
+
+def text(root, *args, **kw):
+    return git(root, *args, **kw).decode('utf-8', 'replace').strip()
+
+
+# One git process for all the files read, and one answer a question about two commits: starting git costs most of the time here.
+READERS, KNOWN, SHA = {}, {}, re.compile(r'[0-9a-f]{40}(\^1)?$')
+
+
+def once(fn):
+    """Remember the answer when every argument after the folder is a commit's full name (it can never change)."""
+    def ask(root, *a):
+        if not all(SHA.match(x) for x in a):
+            return fn(root, *a)
+        k = (fn.__name__, root) + a
+        if k not in KNOWN:
+            KNOWN[k] = fn(root, *a)
+        return KNOWN[k]
+    return ask
+
+
+def blob(root, ref, path):
+    """The file's text at ref, or None."""
+    p = READERS.get(root)
+    if p is None or p.poll() is not None:
+        p = READERS[root] = subprocess.Popen(['git', '-C', root, 'cat-file', '--batch'], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    p.stdin.write(('%s:%s\n' % (ref, path)).encode('utf-8'))
+    p.stdin.flush()
+    head = p.stdout.readline().split()
+    if len(head) != 3 or head[1] != b'blob':
+        if len(head) == 3 and head[2].isdigit():
+            p.stdout.read(int(head[2]) + 1)                 # a folder, not a file
+        return None
+    data = p.stdout.read(int(head[2]))
+    p.stdout.read(1)
+    return data.decode('utf-8', 'replace')
+
+
+def close():
+    """End the reading processes (they keep their folder open on Windows)."""
+    while READERS:
+        p = READERS.popitem()[1]
+        p.stdin.close()
+        p.wait()
+        p.stdout.close()
+
+
+@once
+def is_ancestor(root, a, b):
+    return subprocess.run(['git', '-C', root, 'merge-base', '--is-ancestor', a, b], capture_output=True).returncode == 0
+
+
+@once
+def merge_base(root, a, b):
+    return text(root, 'merge-base', a, b)
+
+
+@once
+def changed(root, base, head):
+    """-> {path: git's status letter} between two commits; a rename is a deletion and an addition."""
+    f = git(root, 'diff', '--name-status', '--no-renames', '-z', base, head).decode('utf-8', 'replace').split('\0')
+    return dict(zip(f[1::2], f[0::2]))
+
+
+def record_slugs(files, status=None):
+    return sorted(p[len('docs/records/'):-5] for p, s in files.items()
+                  if p.startswith('docs/records/') and p.endswith('.json') and (status is None or s == status))
+
+
+def games_of_group(root, base, head):
+    """-> [(slug, merge commit)] of the group's merge commits between base and head, oldest first ([]: no group)."""
+    out = []
+    for c in text(root, 'log', '--first-parent', '--merges', '--reverse', '--format=%H', base + '..' + head).split():
+        m = GAME_LINE.search(text(root, 'log', '-1', '--format=%B', c))
+        if m:
+            out.append((m.group(1), c))
+    return out
+
+
+def kind(root, base, head, branch=''):
+    """-> ('group' | 'game' | 'toolkit' | 'other', the game's slug or None)."""
+    if games_of_group(root, base, head):
+        return 'group', None
+    files = changed(root, base, head)
+    if branch.startswith(('toolkit-', 'undo-')):            # undo-: a game taken back out (tools/group_merge.py undo)
+        return 'toolkit', None
+    recs, new = record_slugs(files), record_slugs(files, 'A')
+    if branch.startswith('add-') and files:
+        name = branch[4:].replace('-', '_')
+        return 'game', name if name in recs or 'games/%s.md' % name in files or len(recs) != 1 else recs[0]
+    if len(new) == 1:
+        return 'game', new[0]
+    if len(recs) == 1 and not new and not any(p.startswith(SHARED_TREES) for p in files):
+        return 'game', recs[0]
+    return 'other', None
+
+
+def record_files(rec):
+    """The files a record names as its game's: engine modules, data, notes."""
+    return ({'nexclash/%s.py' % m for m in rec.get('own_modules', [])} | set(rec.get('data', []))
+            | ({'games/' + rec['doc']} if rec.get('doc') else set()))
+
+
+def named_only_here(root, slug, base, head):
+    """Files of another name that this game's record names as its own and no other game's record names (a game of several engine
+    files, or of an older name): the game's own too. Shared code is in no record's own list, or in several."""
+    try:
+        mine = record_files(json.loads(blob(root, head, 'docs/records/%s.json' % slug) or '{}'))
+        for p in text(root, 'ls-tree', '--name-only', base, 'docs/records/').splitlines() if mine else ():
+            if p != 'docs/records/%s.json' % slug:
+                mine -= record_files(json.loads(blob(root, base, p) or '{}'))
+    except ValueError:
+        return set()
+    return {p for p in mine if p.startswith(('nexclash/', 'asm/', 'docs/profiles/', 'docs/sites/', 'games/')) and '/lib/' not in p}
+
+
+def game_problems(root, slug, base, head):
+    """The files between base and head that the game `slug` does not own. -> [one line each]"""
+    import runner
+    rows, added, texts = [], {}, {}
+    for line in git(root, 'diff', '--numstat', '--no-renames', '-z', base, head).decode('utf-8', 'replace').split('\0'):
+        if line:
+            a, d, p = line.split('\t', 2)
+            rows.append((p, int(a) if a.isdigit() else 0, int(d) if d.isdigit() else 0))
+            if runner.learncheck.lesson_file(p):
+                texts[p] = (blob(root, base, p) or '', blob(root, head, p))
+            if p in runner.REGISTRY:
+                added[p] = [x[1:] for x in text(root, 'diff', '-U0', '--no-renames', base, head, '--', p).splitlines()
+                            if x.startswith('+') and not x.startswith('+++')]
+    bad = runner.foreign_files(slug, rows, added, texts)
+    own = named_only_here(root, slug, base, head) if bad else ()
+    return [b for b in bad if b.split(': ')[0] not in own]
+
+
+def judge(root, base, head, branch=''):
+    """-> (kind, what it holds, [problem])."""
+    base = merge_base(root, base, head)
+    what, slug = kind(root, base, head, branch)
+    if what == 'game':
+        return what, slug, game_problems(root, slug, base, head)
+    if what == 'toolkit':
+        new = record_slugs(changed(root, base, head), 'A')
+        return what, None, ['docs/records/%s.json: a toolkit pull request brings no new game (its own pull request)' % s for s in new]
+    if what != 'group':
+        return what, None, []
+    bad, games = [], games_of_group(root, base, head)
+    ours = {c for _, c in games}
+    for slug, c in games:
+        bad += ['%s: %s' % (slug, p) for p in game_problems(root, slug, c + '^1', c)]
+    for c in text(root, 'log', '--first-parent', '--format=%H', base + '..' + head).split():
+        parents = text(root, 'log', '-1', '--format=%P', c).split()
+        if c in ours or len(parents) == 2 and is_ancestor(root, parents[1], 'origin/main'):
+            continue                                        # a game, or main merged in
+        bad += ['commit %s: %s: a group holds its games and the generated views only (a toolkit change goes alone)' % (c[:8], p)
+                for p in sorted(changed(root, parents[0], c)) if p not in GENERATED]
+    return what, ', '.join(s for s, _ in games), bad
+
+
+def branch_name(root):
+    return os.environ.get('GITHUB_HEAD_REF') or text(root, 'branch', '--show-current')
+
+
+def leaves_views(root):
+    """True when this checkout is one game's branch that leaves the generated views as main has them, as it should: they are then
+    not out of date, tools/group_merge.py writes them. False on main, on a group, a toolkit branch, or when the branch touched one."""
+    try:
+        head = 'HEAD'
+        parents = text(root, 'log', '-1', '--format=%P', 'HEAD').split()
+        if os.environ.get('GITHUB_EVENT_NAME') == 'pull_request' and len(parents) == 2 and is_ancestor(root, parents[0], 'origin/main'):
+            head = parents[1]                               # CI checks out main with the pull request merged in
+        base, branch = merge_base(root, 'origin/main', head), branch_name(root)
+        if (kind(root, base, head, branch)[0] if text(root, 'diff', '--name-only', base, head) or not branch.startswith('add-') else 'game') != 'game':
+            return False                                    # (add-<game> before its first commit is the game's too)
+        return not set(changed(root, base, head)) & set(VIEWS) and not text(root, 'diff', '--name-only', 'HEAD', '--', *VIEWS)
+    except (GitError, OSError):
+        return False                                        # no git, no origin/main: a release package
+
+
+def one_game(root, base='origin/main', branch=None):
+    """True only for a pull request of one game that holds nothing but the game's own files: CI then leaves out the checks of the tools,
+    which such a change cannot break; its group's pull request (tools/group_merge.py) runs them all. Any doubt: False."""
+    try:
+        head, parents = text(root, 'rev-parse', 'HEAD'), text(root, 'log', '-1', '--format=%P', 'HEAD').split()
+        if len(parents) == 2 and is_ancestor(root, parents[0], base):
+            head = parents[1]                               # CI checks out main with the pull request merged in
+        what, slug, bad = judge(root, base, head, branch or branch_name(root))
+        return what == 'game' and bool(slug) and not bad
+    except (GitError, OSError, ValueError):
+        return False
+
+
+def labels(root, branch):
+    """The pull request's labels now (a label set after the run began counts when the run is repeated). [] when there is none."""
+    try:
+        if os.environ.get('GITHUB_EVENT_PATH') and os.environ.get('GITHUB_REPOSITORY'):
+            import urllib.request
+            pr = json.load(open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8'))['pull_request']
+            url = '%s/repos/%s/issues/%d/labels' % (os.environ.get('GITHUB_API_URL') or 'https://api.github.com',
+                                                    os.environ['GITHUB_REPOSITORY'], pr['number'])
+            head = {'Accept': 'application/vnd.github+json'}
+            if os.environ.get('GITHUB_TOKEN'):
+                head['Authorization'] = 'Bearer ' + os.environ['GITHUB_TOKEN']
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers=head), timeout=30) as r:
+                    return [x['name'] for x in json.load(r)]
+            except (OSError, ValueError):
+                return [x['name'] for x in pr.get('labels', [])]    # as they were when the run was started
+        r = subprocess.run(['gh', 'pr', 'view', branch, '--json', 'labels'], cwd=root, capture_output=True, text=True, timeout=60)
+        return [x['name'] for x in json.loads(r.stdout)['labels']] if r.returncode == 0 else []
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+        return []
+
+
+def report(what, holds, bad, allowed):
+    """-> (exit status, [lines])"""
+    if not bad:
+        return 0, ['ownfiles: PASS (%s)' % {'game': '%s: only its own files' % holds, 'group': 'a group: %s' % holds,
+                                            'toolkit': 'a toolkit change, no new game'}.get(what, 'not a game\'s pull request')]
+    lines = ['  ' + b for b in bad]
+    if allowed:
+        return 0, ['ownfiles: ALLOWED by the label "%s":' % LABEL] + lines
+    who = {'game': 'This pull request adds or changes the game %s, but also changes files that are not the game\'s' % holds,
+           'group': 'This group changes files that are not its games\''}.get(what, 'This toolkit pull request brings a game')
+    return 1, ['ownfiles: FAIL. %s:' % who] + lines + [
+        'Take them out: a lesson goes into the notes, or a new file in docs/kb/lessons/; a shared change into its own toolkit pull '
+        'request; the generated views are written when the games are merged. Only a maintainer\'s label "%s" on the pull request '
+        'lets them through (then run the failed check again). Rule: docs/MAINTAIN.md "Merge rule".' % LABEL]
+
+
+def selfcheck():
+    from unittest import mock
+    with mock.patch.dict(os.environ):                       # GitHub names the pull request's own branch here, not the made-up ones
+        for k in ('GITHUB_HEAD_REF', 'GITHUB_EVENT_NAME'):
+            os.environ.pop(k, None)
+        return _selfcheck()
+
+
+def _selfcheck():
+    import tempfile
+    bad = []
+    from nexclash import records
+    if VIEWS != records.VIEW_FILES:
+        bad.append('VIEWS is not records.VIEW_FILES')
+    with tempfile.TemporaryDirectory() as t:
+        def put(files, msg='x'):
+            for p, s in files.items():
+                os.makedirs(os.path.dirname(os.path.join(t, p)) or t, exist_ok=True)
+                with open(os.path.join(t, p), 'w', encoding='utf-8', newline='\n') as f:
+                    f.write(s)
+            git(t, 'add', '-A')
+            git(t, *ME, 'commit', '-q', '--allow-empty', '-m', msg)
+
+        def on(branch, files):
+            git(t, 'switch', '-q', '-C', branch, 'origin/main')
+            put(files)
+            what, holds, probs = judge(t, 'origin/main', 'HEAD', branch)
+            if one_game(t, branch=branch) != (what == 'game' and not probs):
+                bad.append('one_game on %s: %s %s' % (branch, what, probs))
+            return what, holds, probs, leaves_views(t)
+        ME = ('-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false')
+        git(t, 'init', '-q', '-b', 'main')
+        old = {'id': 'lesson.a', 'claim': 'c', 'evidence': [{'game': 'games/o.md', 'text': 'x'}]}
+        put({'STATUS.md': 's\n', 'docs/records/o.json': '{"own_modules": ["o"]}\n', 'tools/x.py': 'a\n', 'docs/kb/lessons/a.json': json.dumps(old),
+             'docs/techniques/p.md': '# p\n## Evidence\n- a\n', 'docs/BULK.md': 'b\n', 'docs/targets.csv': 'a\n'})
+        git(t, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+        own = {'docs/records/g.json': '{}\n', 'games/g.md': '# g\n', 'nexclash/g.py': 'x\n', 'asm/g_hooks.asm': 'x\n', 'docs/targets.csv': 'a\ng\n',
+               'docs/kb/lessons/n.json': json.dumps(dict(old, id='lesson.n'))}
+        mine = json.dumps(dict(old, evidence=old['evidence'] + [{'game': 'games/g.md', 'text': 'y'}]))
+        for name, branch, files, want, n, leaves in (
+                ('own files', 'add-g', own, 'game', 0, True),
+                ('own evidence added', 'add-g', dict(own, **{'docs/kb/lessons/a.json': mine}), 'game', 0, True),
+                ('a second engine file its record names', 'add-g', dict(own, **{'docs/records/g.json': '{"own_modules": ["g", "older"]}\n', 'nexclash/older.py': 'x\n'}), 'game', 0, True),
+                ('a file another record names too', 'add-g', dict(own, **{'docs/records/g.json': '{"own_modules": ["o"]}\n', 'nexclash/o.py': 'x\n'}), 'game', 1, True),
+                ('a tool its record names', 'add-g', dict(own, **{'docs/records/g.json': '{"data": ["tools/x.py"]}\n', 'tools/x.py': 'x\n'}), 'game', 1, True),
+                ('a view', 'add-g', dict(own, **{'STATUS.md': 't\n'}), 'game', 1, False),
+                ('a card row', 'add-g', dict(own, **{'docs/techniques/p.md': '# p\n## Evidence\n- a\n- games/g.md: b\n'}), 'game', 1, True),
+                ('shared code', 'add-g', dict(own, **{'tools/x.py': 'b\n'}), 'game', 1, True),
+                ('a shared page, another branch name', 'my-game', dict(own, **{'docs/BULK.md': 'c\n'}), 'game', 1, True),
+                ('another game\'s evidence', 'add-g', dict(own, **{'docs/kb/lessons/a.json': json.dumps(dict(old, evidence=[]))}), 'game', 1, True),
+                ('an old game, no tool', 'fix-o', {'docs/records/o.json': '{"a": 1}\n', 'docs/BULK.md': 'c\n'}, 'game', 1, True),
+                ('a tool with one record', 'fix-tool', {'docs/records/o.json': '{"a": 1}\n', 'tools/x.py': 'c\n'}, 'other', 0, False),
+                ('a toolkit branch', 'toolkit-a', {'tools/x.py': 'c\n'}, 'toolkit', 0, False),
+                ('a toolkit branch with a game', 'toolkit-a', dict(own, **{'tools/x.py': 'c\n'}), 'toolkit', 1, False)):
+            what, holds, probs, lv = on(branch, files)
+            if (what, len(probs), lv) != (want, n, leaves):
+                bad.append('%s: %s %s, views left to the merge: %s' % (name, what, probs, lv))
+        git(t, 'switch', '-q', '-C', 'add-h', 'origin/main')
+        if not leaves_views(t):
+            bad.append('a game\'s branch before its first commit writes the views')
+        git(t, 'switch', '-q', '--detach', 'origin/main')
+        if leaves_views(t):
+            bad.append('main itself was let off its generated views')
+        # as CI sees them: main with the pull request merged in; a game, a game with shared code, a group of one game
+        for name, files, msg, yes in (('own', own, 'x', True), ('shared', dict(own, **{'tools/x.py': 'z\n'}), 'x', False), ('group', own, 'g\n\nGame: g', False)):
+            git(t, 'switch', '-q', '-C', 'add-g', 'origin/main')
+            put(files)
+            if name == 'group':
+                git(t, 'switch', '-q', '-C', 'games-1', 'origin/main')
+                git(t, *ME, 'merge', '-q', '--no-ff', '-m', msg, 'add-g')
+            pr = text(t, 'branch', '--show-current')
+            git(t, 'switch', '-q', '--detach', 'origin/main')
+            git(t, *ME, 'merge', '-q', '--no-ff', '-m', 'Merge pull request', pr)
+            if one_game(t, branch=pr) != yes:
+                bad.append('one_game as CI sees it: %s' % name)
+        got = [report('game', 'g', ['tools/x.py: not a file of this game'], a) for a in (False, True)]
+        if [x[0] for x in got] != [1, 0] or LABEL not in got[0][1][-1] or 'ALLOWED' not in got[1][1][0]:
+            bad.append('the report: %r' % got)
+        close()
+    for b in bad:
+        print('FAIL ownfiles selfcheck: ' + b)
+    print('ownfiles selfcheck: %s' % ('FAIL' if bad else 'PASS'))
+    return 1 if bad else 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--base', default='origin/main')
+    ap.add_argument('--head', default='HEAD')
+    ap.add_argument('--branch', help='the branch name (default: the pull request\'s, else the checked out one)')
+    ap.add_argument('--one-game', action='store_true')
+    ap.add_argument('--selfcheck', action='store_true')
+    a = ap.parse_args(argv)
+    if a.selfcheck:
+        sys.path.insert(0, ROOT)
+        return selfcheck()
+    if a.one_game:
+        print('one_game=' + ('yes' if os.environ.get('GITHUB_EVENT_NAME') == 'pull_request' and one_game(ROOT, a.base, a.branch) else 'no'))
+        return 0
+    branch = a.branch or branch_name(ROOT)
+    try:
+        what, holds, bad = judge(ROOT, a.base, a.head, branch)
+    except GitError as e:
+        print('ownfiles: FAIL, cannot compare with %s: %s' % (a.base, e))
+        return 1
+    code, lines = report(what, holds, bad, bool(bad) and LABEL in labels(ROOT, branch))
+    print('\n'.join(lines))
+    return code
+
+
+if __name__ == '__main__':
+    sys.exit(main())

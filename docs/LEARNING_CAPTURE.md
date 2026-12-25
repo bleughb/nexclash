@@ -13,8 +13,8 @@ Each "## Lessons" bullet is `- [tag] failed|worked|process: text`.
 - `process:` a finding about the way of working (batching, hand-over, checks), not about a game.
 - At least one `failed:` and one `worked:` bullet, or `- [none: why] failed: -` / `- [none: why] worked: -`
   for the kind with nothing. A plain `- [none: why]` no longer covers a game.
-- A failed technique reaches its card: tag the bullet `[card <id> §Did not work when]` and add that section
-  to the card (when it fails, the sign that warned, what to do instead). A "## Technique use" line `no help` or
+- A failed technique reaches its card: tag the bullet `[card <id> §Did not work when]` and add a lesson file with
+  `"card": "<id>"` (when it fails, the sign that warned, what to do instead). A "## Technique use" line `no help` or
   `corrected` for a card needs such a bullet. A worked technique is `[card <id> §...]` too (use / helped line).
 - `[local: reason]` needs 25+ characters that say what is true of this game only ("this game only" fails).
   A game whose lessons are all `[local]` / `[none]` prints a WARNING (a reviewer looks, not a failure).

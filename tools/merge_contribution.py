@@ -12,7 +12,7 @@ Reports and .nxc patches stay outside git in contrib_reports/.
 
 Nothing from the zip is run, and nothing is written until every check has passed: all checks use this checkout's own
 reviewed code (compiled files lying in the checkout are never loaded). A game's own files (runner.OWN_FILES), its
-appended registry lines, the generated views and shared lesson cards are taken. Anything else (tools/, .github/, .claude/,
+appended registry lines, the generated views and shared lessons (docs/kb/lessons) are taken. Anything else (tools/, .github/, .claude/,
 requirements, shared engine code) is printed under "Needs a maintainer decision" and refused, unless you name that exact
 path with --allow-shared after reading the contributed file. Never allowed by any flag: compiled or executable files,
 anything not text, git-ignored paths, .git* names, case clashes, hostile names, a game's notes whose look is owed (a bulk run's
@@ -279,11 +279,8 @@ def scope_problem(relative, data, slug, has_record, runner):
     """None when a contribution for `slug` may bring this file as it is; else why it needs a maintainer decision."""
     if relative in VIEWS or fnmatch.fnmatch(relative, 'docs/kb/lessons/*.json'):
         return None                                  # generated views and shared lesson cards: expected (reviewed as knowledge)
-    if runner.learncheck.lesson_file(relative):      # a technique card or stage page: the game's lesson rows only
-        p = os.path.join(ROOT, *relative.split('/'))
-        old = open(p, encoding='utf-8', errors='replace').read() if os.path.isfile(p) else ''
-        why = runner.learncheck.lesson_edit_problem(relative, old, data.decode('utf-8', 'replace'), slug)
-        return 'a shared lesson file: ' + why if why else None
+    if runner.learncheck.shared_page(relative):      # a technique card or stage page: its lessons are files of their own
+        return runner.learncheck.shared_page(relative)
     if relative in runner.REGISTRY:                  # two registry files: only the appended entry of this game
         problems = runner.bundle_foreign(slug, {relative: data}, ROOT)
         return problems[0].split(': ', 1)[-1] if problems else None
@@ -351,10 +348,13 @@ def unreached_lessons(files, land=()):
     root = Path(ROOT).resolve()
     new = {p.relative_to(root).as_posix(): d for p, d in files.items()}
     bad, owed = [], {}
+
+    def read(rel):                                   # as the branch will hold it: the zip's file, else the checkout's
+        return new[rel].decode('utf-8', 'replace') if rel in new else learncheck._text_here(rel)
     for rel, data in sorted(new.items()):
         if fnmatch.fnmatch(rel, 'games/*.md'):
             old = Path(ROOT, rel).read_text(encoding='utf-8') if Path(ROOT, rel).is_file() else ''
-            for why, kind, ts in learncheck.unreached_items(rel, old, data.decode('utf-8', 'replace'), set(new)):
+            for why, kind, ts in learncheck.unreached_items(rel, old, data.decode('utf-8', 'replace'), set(new), read):
                 hit = [t for t in ts if t in land] if kind == 'tool' else []
                 if hit:
                     owed.setdefault(hit[0], []).append(why)
@@ -389,7 +389,7 @@ def next_steps(meta, archive_path, owed=None):
         '  0. owed [tool] lesson: change %s on this branch so it acts on the lesson, before the commit (learncheck in '
         'tools/doccheck.py fails until it is changed): %s' % (t, ws[0]) for t, ws in sorted((owed or {}).items())] + [
         '  1. read `git status` and `git diff` before running any python from this branch; a new engine: sandbox first',
-        '  2. python -m nexclash.records views      (the zip leaves the generated views out; CI fails without them)',
+        '  2. leave the generated views alone: tools/group_merge.py writes them when it merges the game',
         '  3. second zip (reference pack), if one came: python tools/import_reference.py PACK_reference.zip '
         '--into <reference checkout>/reference --toolkit-zip %s   (then --apply)' % archive_path.name,
         '  4. python selftest.py --game %s --verify --stamp' % game,

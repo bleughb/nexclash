@@ -122,9 +122,10 @@ def pairs(sources, names):
     """sources: {module: source text}. -> {importer: {game modules of another game it imports}}."""
     names = names & set(sources)
     out = {}
-    trees = {mod: ast.parse(src) for mod, src in sources.items()}
-    wrapped = wrappers(trees.values())
-    for mod, tree in trees.items():
+    # one syntax tree at a time (all together: 1.1 GB at 345 records)
+    wrapped = wrappers(ast.parse(src) for src in sources.values() if 'import_module' in src)
+    for mod, src in sources.items():
+        tree = ast.parse(src)
         mine = family(mod, names)
         for t in targets(tree, wrapped):
             f = family(t, names) if t in sources else None
@@ -157,6 +158,8 @@ def selfcheck():
 
 
 def main(argv):
+    import gc
+    gc.disable()        # syntax trees hold no cycles; the collector walks them again and again (at 3,000 games half the time)
     selfcheck()
     sources = {os.path.basename(f)[:-3]: open(f, encoding='utf-8').read()
                for f in glob.glob(os.path.join(ROOT, 'nexclash', '*.py'))}
