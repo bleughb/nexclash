@@ -54,6 +54,7 @@ CANI    EQU 0x8500              ; 36 x 5: ink bits, canvas line L at CANI + 5 (L
 CANO    EQU 0x8600              ; 36 x 5: outline bits (4-neighbours of ink, not ink)
 TT      EQU 0x8700              ; 16: (ink 2 bits, outline 2 bits) -> pattern byte (2 pixels)
 KEEP    EQU 0x8800              ; 256 (page27(), data): v -> the nibbles of a pattern byte v leaves at the default
+FASTR   EQU 5                   ; rows of a figure the plotter body draws at 28 MHz: they pay for the hook's own time (games/cauldron.md "1.5")
 CPG     EQU 28                  ; colour pages 28-35: page 28 starts with the index (count, 7-byte entries)
 BUF     EQU 51700               ; the game's bottom-third attribute buffer (0xC9DB / 0xC9E7)
 ATTR_T  EQU 23695
@@ -1374,6 +1375,15 @@ body2:  inc hl
         inc hl
         ld a,(hl)
         inc hl
+        push af
+        sub FASTR
+        ld (.slow+1),a          ; rows left when the original's speed comes back
+        push hl
+        ld hl,.fast
+        ld (.sw+1),hl
+        pop hl
+        pop af
+        nextreg 0x07,3
 .l1:    push af
         push bc
         push hl
@@ -1458,7 +1468,21 @@ body2:  inc hl
         dec b
         pop af
         dec a
-        jr nz,.l1
+        jr z,.done
+.sw:    jp .fast                ; (the target is written: .fast at the entry, .l1 once the speed is back)
+.fast:  push af                 ; the flags too are the original's
+.slow:  cp 0                    ; (the operand is written at the entry)
+        jr nz,.same
+        push hl
+        ld hl,.l1
+        ld (.sw+1),hl
+        pop hl
+        pop af
+        nextreg 0x07,0
+        jp .l1
+.same:  pop af
+        jp .l1
+.done:  nextreg 0x07,0          ; AF as the original's last DEC A left it
         ret
 
 cll_post:                       ; after CL-LINE: its rows (or, B 0 / > 24, everything) into the shadow
