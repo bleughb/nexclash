@@ -37,6 +37,12 @@
    "text": "A byte-to-pattern table and a per-slot cache cut the figure hook 1,665 -> 1,242 T a pass; then colourless patterns, a palette offset per colour and a pool keyed by graphic: 975 of 1,373 shows with no upload, pace 0.85 -> 0.95.",
    "quote": "a byte-to-pattern table and a per-slot cache cut the figure hook from 1,665 to 1,242 T a pass",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/finders_keepers.md",
+   "text": "Five 16 x 16 figures sent at every draw, built pixel by pixel at 95 T a byte: pace 0.945. A 32-byte table on a page boundary (4 pixels -> their 2 pattern bytes) made it about 40 T: 0.998, with no cache and no RAM.",
+   "quote": "brings it to about 40 T: 0.998 in",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

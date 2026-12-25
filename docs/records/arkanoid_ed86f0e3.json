@@ -37,7 +37,7 @@
   },
   "sprites": {
    "file": "arkanoid_ed86f0e3_sprites.nex",
-   "md5": "310b9c1593138efc78f01dd0e2617d6e"
+   "md5": "53695f9fc8b3ecfbab58288a832e05e3"
   }
  },
  "repro": [],
@@ -55,10 +55,10 @@
  "_gone": [],
  "checked": {
   "deps": {
-   "asm/arkanoid_hooks.asm": "4eb397df27d9e49d",
-   "docs/profiles/arkanoid.json": "7a3d75d1999c27fa",
+   "asm/arkanoid_hooks.asm": "0648e9969d289639",
+   "docs/profiles/arkanoid.json": "b571b253448ad5d2",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/arkanoid.py": "3a9c11222701f35d",
+   "nexclash/arkanoid.py": "a2252e2af502706c",
    "nexclash/build.py": "44f7890e3c16fd7f",
    "nexclash/buildcore.py": "d743e17d853f8078",
    "nexclash/codescan.py": "cf8b5411c5c0e595",
@@ -83,7 +83,7 @@
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/nxc.py": "93c11233f8be4f6f",
    "nexclash/recolour.py": "868e8f96699d6e9a",
@@ -107,8 +107,8 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "9ff85f46367fb95f",
-   "proof": "b13e113e2c98041f",
+   "recipe": "ff0b3bc82e204d72",
+   "proof": "ad918a32d572c794",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "0dcd41f193ffaf4b"
   },
@@ -117,7 +117,7 @@
   "via": "row"
  },
  "speed": {
-  "build": "310b9c1593138efc78f01dd0e2617d6e",
+  "build": "53695f9fc8b3ecfbab58288a832e05e3",
   "pace": 1.0003,
   "worst": 0.9999,
   "how": "emulator (JNext), start + speed test against arkanoid_ed86f0e3.nex",
@@ -145,6 +145,12 @@
     "evidence": {
      "reason": "an edition: built from another dump, not verified"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "53695f9fc8b3ecfbab58288a832e05e3",
+    "note": "the hooks moved out of ROM space the game reads (a figure below the screen)"
    }
   ]
  }
