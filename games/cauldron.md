@@ -209,8 +209,8 @@ unpainted images unchanged, transparent pixels show the scenery (try CSpect firs
 - [kb lesson.hook-routine-at-28mhz-in-one-window: a part of the routine is enough] worked (1.5): the time is lost figure by figure, so it
   is paid back figure by figure: the first rows of each draw at 28 MHz, the count chosen by timing 3, 5 and 7 (0.985, 1.012, 1.056).
 - [local: a compare added inside a copied loop] failed (1.5): the CP that ends the fast rows left carry set at the routine's end, where the original's
-  last DEC A keeps the entry's; every picture was right, the full replay found it after an hour. Now a jump whose target is rewritten. Run --quick first,
-  and before that `selftest.py --rules` (seconds): it refused a fixed 3.5 MHz at the exit after the full replay had passed.
+  last DEC A keeps the entry's; every picture was right, the full replay found it after an hour. Now a jump whose target is rewritten. Run the short
+  check first, and before that the rules check (seconds): it refused a fixed 3.5 MHz at the exit after the full replay had passed.
 - [kb lesson.verifier-nextreg-model] failed, then fixed (1.5): the speed saved and given back uses ports 0x243B / 0x253B, which the test model did not know;
   the short check said so and was not read, so a second full replay of 89,596 frames reported nothing but that. Read every line of --quick.
 - [card patch.xor-overlay-keep-ula §Failure lookup] v1.1 round 3: a deferred hide must have an end the game always
