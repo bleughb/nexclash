@@ -128,13 +128,16 @@
    "doc": "action_force_2.md",
    "nex": {
     "plain": "14ad7a986c6f8eb93ad47b8c307848b6",
-    "sprites": "91d1721e78da0aa616483894422277f9"
+    "sprites": "f27a26f2ddb10d29c28150ab2504f617"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
    "speed": {
-    "text": "speed not measured"
+    "text": "full speed",
+    "pace": 1.0058,
+    "worst": 0.9999,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -145,12 +148,15 @@
      "proof": "differential",
      "nex": {
       "plain": "14ad7a986c6f8eb93ad47b8c307848b6",
-      "sprites": "91d1721e78da0aa616483894422277f9"
+      "sprites": "f27a26f2ddb10d29c28150ab2504f617"
      },
      "grade": "human-played",
      "mark": "silver",
      "speed": {
-      "text": "speed not measured"
+      "text": "full speed",
+      "pace": 1.0058,
+      "worst": 0.9999,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -2237,15 +2243,15 @@
    "doc": "cauldron.md",
    "nex": {
     "plain": "b2de3ca3afe037e39e95d3050cb2d197",
-    "sprites": "5e9065eff473ed7c7868b9ce6d12c389"
+    "sprites": "7f8cad1f784cedd64263058ee3b1aac0"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "silver",
    "speed": {
-    "text": "runs at 0.9124 of the original's speed",
-    "pace": 0.9124,
-    "worst": 0.8901,
+    "text": "full speed",
+    "pace": 1.0103,
+    "worst": 1.0041,
     "date": "2026-12-25"
    },
    "variants": [
@@ -2257,14 +2263,14 @@
      "proof": "differential",
      "nex": {
       "plain": "b2de3ca3afe037e39e95d3050cb2d197",
-      "sprites": "5e9065eff473ed7c7868b9ce6d12c389"
+      "sprites": "7f8cad1f784cedd64263058ee3b1aac0"
      },
      "grade": "human-played",
      "mark": "silver",
      "speed": {
-      "text": "runs at 0.9124 of the original's speed",
-      "pace": 0.9124,
-      "worst": 0.8901,
+      "text": "full speed",
+      "pace": 1.0103,
+      "worst": 1.0041,
       "date": "2026-12-25"
      }
     }
@@ -10267,15 +10273,15 @@
    "doc": "sir_lancelot.md",
    "nex": {
     "plain": "2e1c43897bf61696291bc677c43a67d3",
-    "sprites": "6e47f36e1c07055166fd5afd4ef7908b"
+    "sprites": "53bcd940b4a4b1dd8d1f294935b91cda"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9594 of the original's speed",
-    "pace": 0.9594,
-    "worst": 0.9572,
+    "text": "full speed",
+    "pace": 1.0092,
+    "worst": 1.0087,
     "date": "2026-12-25"
    },
    "variants": [
@@ -10287,14 +10293,14 @@
      "proof": "differential",
      "nex": {
       "plain": "2e1c43897bf61696291bc677c43a67d3",
-      "sprites": "6e47f36e1c07055166fd5afd4ef7908b"
+      "sprites": "53bcd940b4a4b1dd8d1f294935b91cda"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9594 of the original's speed",
-      "pace": 0.9594,
-      "worst": 0.9572,
+      "text": "full speed",
+      "pace": 1.0092,
+      "worst": 1.0087,
       "date": "2026-12-25"
      }
     }

@@ -58,7 +58,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - The Incredible Shrinking Fireman (incredible_shrinking_fireman-add-OPUS): `incredible_shrinking_fireman-add-OPUS.nex` 9acfda921f6bd72387f1bca61caec186, `incredible_shrinking_fireman-add-OPUS_sprites.nex` f0d136e446f1091be16b51b5de1a9cf9; verified 2026-12-02
 - Atic Atac (atic_atac): `Atic_Atac_1983_Ultimate_Play_The_Game_a.nex` 3a10ced8b127d09de3c68b411f8283da, `Atic_Atac_1983_Ultimate_Play_The_Game_a_sprites.nex` 5ec3d88fb2a28ab604aa9f0bdf42d667; verified 2026-12-23
 - The Incredible Shrinking Fireman (GPT6_ASTRA) (incredible_shrinking_fireman-add-GPT6_ASTRA): `incredible_shrinking_fireman_plain-add-GPT6_ASTRA.nex` 3b5fb60c50e7b2cc1391a02e0c2f4adb, `incredible_shrinking_fireman_sprites-add-GPT6_ASTRA.nex` a96d5d9b45de8e28eb59ac81d89fc4f2; verified 2026-12-02
-- Cauldron (cauldron): `Cauldron_1985_Palace_Software_a.nex` b2de3ca3afe037e39e95d3050cb2d197, `Cauldron_1985_Palace_Software_a_sprites.nex` 5e9065eff473ed7c7868b9ce6d12c389; verified 2026-12-03
+- Cauldron (cauldron): `Cauldron_1985_Palace_Software_a.nex` b2de3ca3afe037e39e95d3050cb2d197, `Cauldron_1985_Palace_Software_a_sprites.nex` 7f8cad1f784cedd64263058ee3b1aac0; verified 2026-12-25
 - Arkanoid (arkanoid): `arkanoid.nex` 99fdae2d9d98d232c83f1c3ee0ea0ed9, `arkanoid_sprites.nex` 1a54138ea899da04024654f4dcdfe431; verified 2026-12-25 (machine-played)
 - Jet Set Willy (jet_set_willy): `jet_set_willy.nex` e6da94d233366f87aec67f9da2358859, `jet_set_willy_sprites.nex` e7e16baae5df2b97ec66d615a0579f78; verified 2026-12-02 (machine-played)
 - Manic Miner (manic_miner): `manic_miner.nex` 6b205fc37cc5791dc07d5caa4df5b139, `manic_miner_sprites.nex` 57e9b6df0fc78205566d09648a9553a5; verified 2026-12-02 (machine-played)
@@ -300,7 +300,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Eugene - Lord of the Bathroom (eugene_lord_of_the_bathroom): `eugene_lord_of_the_bathroom.nex` e978d57d4c6a2de7cafe84987bd56177, `eugene_lord_of_the_bathroom_sprites.nex` 41d9cef25d5ee150d0fee2957fdb488a; verified 2026-12-13
 - Karnov (karnov): `karnov.nex` 179986522d1dad0fec84155fcbf84c71, `karnov_sprites.nex` f6cf9d5f26b64cda69f3a129b1770d9e, `karnov_nooutline.nex` ebd6bc8803d49e553cdea66fac1ab672; verified 2026-12-24
 - Thunderbirds (thunderbirds): `thunderbirds.nex` f934a10ef89865f0764e13a4eaba07ec, `thunderbirds_sprites.nex` eda99c4e784aca9d1d3797ab4ba68c65; verified 2026-12-24
-- Sir Lancelot (sir_lancelot): `sir_lancelot.nex` 2e1c43897bf61696291bc677c43a67d3, `sir_lancelot_sprites.nex` 6e47f36e1c07055166fd5afd4ef7908b; verified 2026-12-13
+- Sir Lancelot (sir_lancelot): `sir_lancelot.nex` 2e1c43897bf61696291bc677c43a67d3, `sir_lancelot_sprites.nex` 53bcd940b4a4b1dd8d1f294935b91cda; verified 2026-12-25
 - Three Weeks in Paradise (48K) (three_weeks_in_paradise): `three_weeks_in_paradise.nex` 2f9a03d42dca91bfb51f5e25a60b9eba, `three_weeks_in_paradise_sprites.nex` c02b34683dfc3fb06e88ccd51bac793f; verified 2026-12-13
 - La Espada Sagrada (la_espada_sagrada): `game.nex` 26f7e8393307efc0784118bd081489f3, `game_sprites.nex` dd52fbef535cae2a15158132ddda2cc3; verified 2026-12-13
 - Automania (Mikro-Gen, 1985, 48K game on a 128K snapshot) (automania): `automania.nex` dea816f7d62648a86f3cc55f982e7d8d, `automania_sprites.nex` 5e4b246c3ad0dc519c2c55de4b0f8886; verified 2026-12-13
@@ -309,7 +309,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Freddy Hardest (freddy_hardest): `freddy_hardest.nex` 393df8048ec3caf9a27188fd808d9710, `freddy_hardest_sprites.nex` 99390e892942803c28f1f8f480e6dd96; verified 2026-12-24
 - Jet Set Willy II (jet_set_willy_2): `jet_set_willy_2.nex` af25f2c8f7f8b20d68adf8ae042a29fe, `jet_set_willy_2_sprites.nex` edfacc7f51b8e0a721146e2067e9b941; verified 2026-12-14
 - The Sacred Armour of Antiriad (48K) (the_sacred_armour_of_antiriad): `the_sacred_armour_of_antiriad.nex` da6ff8f0b4bf648cb3ad9406e435c8b1, `the_sacred_armour_of_antiriad_sprites.nex` 0b30b6193bdea99adfdae837adf1bfa1; verified 2026-12-14
-- Action Force II (48K) (action_force_2): `action_force_2.nex` 14ad7a986c6f8eb93ad47b8c307848b6, `action_force_2_sprites.nex` 91d1721e78da0aa616483894422277f9; verified 2026-12-21
+- Action Force II (48K) (action_force_2): `action_force_2.nex` 14ad7a986c6f8eb93ad47b8c307848b6, `action_force_2_sprites.nex` f27a26f2ddb10d29c28150ab2504f617; verified 2026-12-25
 - Alter Ego (128K) (alter_ego): `alter_ego.nex` d8b512825a48cfce9b91a61a0a8aa545, `alter_ego_sprites.nex` 37649cedbd05268f8626873ac6b8d5a7; verified never
 - Avenger (48K) (avenger): `avenger.nex` b49c6f39b4f7645382e238ae70f56905, `avenger_sprites.nex` 04666caa8f3e8aa0c7532725c5409625, `avenger_nooutline.nex` b42b01c92bee0574433bd3cfaf77a676, `avenger_red.nex` 7b92b5b109e89ff4d21f27c869f79bd2; verified never
 - B.C. Bill (48K) (b_c_bill): `b_c_bill.nex` caa254b7d7bdfc0606536efb6b51ff2f, `b_c_bill_sprites.nex` 6f8f96282a6e9a566127f344ccc9e1e1; verified 2026-12-21

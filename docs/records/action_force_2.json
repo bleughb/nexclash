@@ -60,14 +60,14 @@
   },
   "sprites": {
    "file": "action_force_2_sprites.nex",
-   "md5": "91d1721e78da0aa616483894422277f9"
+   "md5": "f27a26f2ddb10d29c28150ab2504f617"
   }
  },
  "repro": [],
  "status": {
   "title": "Action Force II (48K)",
   "engine_col": "action_force_2 (action_force_2.md)",
-  "build": "action_force_2_sprites.nex (the five figure records as sprites over a scenery-only screen, foreground cells kept in front of records 1-4)",
+  "build": "action_force_2_sprites.nex 1.1 f27a26f2 (the five figure records as sprites over a scenery-only screen, foreground cells kept in front of records 1-4)",
   "software": "Verified against the recording",
   "hardware": "Not tested.",
   "next": "A hardware round."
@@ -130,73 +130,18 @@
    "scope": "the recording",
    "evidence": "games/action_force_2.md#verify-b2",
    "status": "pass",
-   "build": "91d1721e"
+   "build": "f27a26f2"
   }
  ],
  "verified": {
   "deps": {
-   "asm/action_force_2_hooks.asm": "58f084796c93adbc",
+   "asm/action_force_2_hooks.asm": "144c0f6f7e79f073",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/action_force_2.json": "ecec4540afa45cb8",
-   "docs/sites/action_force_2.json": "3e39be92ddda2cac",
+   "docs/profiles/action_force_2.json": "718e2213f7cf330b",
+   "docs/sites/action_force_2.json": "a65c2d29ca0e694e",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
-   "nexclash/action_force_2.py": "36a71ef2eda45194",
-   "nexclash/build.py": "590bdda8a160a46b",
-   "nexclash/buildcore.py": "f3592850f826ca7c",
-   "nexclash/common.py": "375e5de793040ba4",
-   "nexclash/detectors.py": "73e6e848a797eaa3",
-   "nexclash/dizzy5.py": "77f5d59367478c11",
-   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
-   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
-   "nexclash/dizzy_sheets.py": "7f251827037ae729",
-   "nexclash/dma.py": "d2269fe29b927362",
-   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "4ff89be0268cb35a",
-   "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "798702101030f445",
-   "nexclash/hwaddr.py": "95579e46f2916186",
-   "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/nextboot.py": "912853249d98276f",
-   "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/recstore.py": "588ee4eaf2420ac8",
-   "nexclash/runchecks.py": "2f09f0e926d842ab",
-   "nexclash/rzx.py": "162b17ecb58407dd",
-   "nexclash/simpool.py": "73ed4a6afdf8df3c",
-   "nexclash/simrun.py": "f7fb56605a7818e2",
-   "nexclash/sitetable.py": "2b31666f480f1b43",
-   "nexclash/sk.py": "9ea6afb7e6841592",
-   "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/tailplace.py": "43209b78ad3c6253",
-   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
-   "nexclash/z80n.py": "7843b0da444ced1d",
-   "nexclash/z80tonex.py": "c417501d34ed1673",
-   "skoolkit": "10.2",
-   "recipe": "aa096a099c5027e5",
-   "proof": "29a8089f76e2040f",
-   "rom": "sinclair",
-   "dispatch": "6bec6339cfa25530"
-  },
-  "date": "2026-12-21",
-  "accepted": "action_force_2",
-  "via": "registered",
-  "visible_colour": {
-   "method": "the original's screen and the store-patched windows read in every record box at every commit; a cell holds a figure colour when a figure pixel is in the ULA there",
-   "checked": 1228,
-   "figure": 0,
-   "original": 503
-  },
-  "replay": "finish proof"
- },
- "checked": {
-  "deps": {
-   "asm/action_force_2_hooks.asm": "58f084796c93adbc",
-   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
-   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/action_force_2.json": "ecec4540afa45cb8",
-   "docs/sites/action_force_2.json": "3e39be92ddda2cac",
-   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
-   "nexclash/action_force_2.py": "36a71ef2eda45194",
+   "nexclash/action_force_2.py": "930aef157a734c78",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "44f7890e3c16fd7f",
    "nexclash/buildcore.py": "d743e17d853f8078",
@@ -216,7 +161,7 @@
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
@@ -234,17 +179,86 @@
    "nexclash/z80n.py": "57cbd63fc23bc7ac",
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
-   "recipe": "aa096a099c5027e5",
-   "proof": "29a8089f76e2040f",
+   "recipe": "09a9da740c0b0346",
+   "proof": "2b3ebcf2d887fbd1",
    "rom": "e50ee485fb4a21d2",
-   "dispatch": "6bec6339cfa25530"
+   "dispatch": "ac32eafd03280450"
   },
   "date": "2026-12-25",
   "accepted": "action_force_2",
-  "via": "registered"
+  "via": "registered",
+  "visible_colour": {
+   "method": "the original's screen and the store-patched windows read in every record box at every commit; a cell holds a figure colour when a figure pixel is in the ULA there",
+   "checked": 1228,
+   "figure": 0,
+   "original": 503
+  },
+  "replay": "finish proof"
+ },
+ "checked": {
+  "deps": {
+   "asm/action_force_2_hooks.asm": "144c0f6f7e79f073",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/action_force_2.json": "718e2213f7cf330b",
+   "docs/sites/action_force_2.json": "a65c2d29ca0e694e",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/action_force_2.py": "930aef157a734c78",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "recipe": "09a9da740c0b0346",
+   "proof": "2b3ebcf2d887fbd1",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "ac32eafd03280450"
+  },
+  "date": "2026-12-25",
+  "accepted": "action_force_2",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the original's screen and the store-patched windows read in every record box at every commit; a cell holds a figure colour when a figure pixel is in the ULA there",
+   "checked": 1228,
+   "figure": 0,
+   "original": 503
+  },
+  "replay": "finish proof"
  },
  "finish_proof": {
-  "made": "2026-12-21",
+  "made": "2026-12-25",
   "from": [
    {
     "name": "action_force_2.rzx",
@@ -253,7 +267,7 @@
   ],
   "build": {
    "plain": "14ad7a986c6f8eb93ad47b8c307848b6",
-   "sprites": "91d1721e78da0aa616483894422277f9"
+   "sprites": "f27a26f2ddb10d29c28150ab2504f617"
   },
   "limits": {
    "states": 6,
@@ -261,9 +275,9 @@
    "total": 2400
   },
   "sites": {
-   "recording": 5,
-   "proof": 5,
-   "of": 5
+   "recording": 6,
+   "proof": 6,
+   "of": 6
   },
   "pack": {
    "name": "action_force_2_finish_proof.tar.xz",
@@ -355,7 +369,7 @@
     ],
     "negative controls": [
      "pass",
-     8
+     9
     ],
     "rom_paths": [
      "pass",
@@ -373,11 +387,11 @@
      0
     ],
     "Units: # cases": [
-     300
+     320
     ],
     "Units: negative controls: # of # caught so far": [
-     40,
-     40
+     45,
+     45
     ],
     "Units: # not reached by this recording": [
      1
@@ -445,6 +459,9 @@
     "Verify: most sprites on show: #": [
      64
     ],
+    "Verify: old place: #": [
+     12782442
+    ],
     "Verify: redraw: #": [
      154
     ],
@@ -472,24 +489,24 @@
     "Verify: visible: cells holding figure pixels (patched): #": [
      0
     ],
-    "Verify: % of a #-frame window (model at 6.5 x for # MHz): [{'whole recording': 2.19": [
+    "Verify: % of a #-frame window (model at 6.5 x for # MHz): [{'whole recording': -0.07": [
      500,
      28
     ],
     "Verify: 'worst': #": [
-     15
+     28
     ],
     "Verify: 'real T per call (3.5 MHz)': #": [
-     139918
+     100537
     ],
     "Verify: worst frame: [{'frame': #": [
-     1814
+     1139
     ],
     "Verify: 'real T': #": [
-     236696
+     132075
     ],
     "Verify: 'pattern bytes': #}]": [
-     7680
+     3584
     ],
     "Verify: worst: [#]": [
      7680
@@ -497,34 +514,34 @@
     "Verify: finish_proof_2.rzx # frames": [
      500
     ],
-    "Verify: % of a #-frame window (model at 6.5 x for # MHz): [{'whole recording': 1.68": [
+    "Verify: % of a #-frame window (model at 6.5 x for # MHz): [{'whole recording': 0.29": [
      500,
      28
     ],
     "Verify: finish_proof_3.rzx # frames": [
      500
     ],
-    "Verify: % of a #-frame window (model at 6.5 x for # MHz): [{'whole recording': 10.68": [
+    "Verify: % of a #-frame window (model at 6.5 x for # MHz): [{'whole recording': 0.27": [
      500,
      28
     ],
     "Verify: finish_proof_4.rzx # frames": [
      500
     ],
-    "Verify: % of a #-frame window (model at 6.5 x for # MHz): [{'whole recording': 12.63": [
+    "Verify: % of a #-frame window (model at 6.5 x for # MHz): [{'whole recording': -0.96": [
      500,
      28
     ],
     "Verify: finish_proof_5.rzx # frames": [
      400
     ],
-    "Verify: % of a #-frame window (model at 6.5 x for # MHz): [{'whole recording': 11.49": [
+    "Verify: % of a #-frame window (model at 6.5 x for # MHz): [{'whole recording': -0.38": [
      500,
      28
     ],
     "Negatives: # of # caught over # recording(s)": [
-     8,
-     8,
+     9,
+     9,
      5
     ],
     "ROM paths: action_force_2.nex: finish_proof_1.rzx # frames": [
@@ -563,6 +580,15 @@
    }
   }
  },
+ "speed": {
+  "build": "f27a26f2ddb10d29c28150ab2504f617",
+  "pace": 1.0058,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against action_force_2.nex",
+  "frames": 1386,
+  "updates": 170,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "silver",
   "version": "1.0",
@@ -589,6 +615,12 @@
      "replay": "finish proof",
      "date": "2026-12-21"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "f27a26f2ddb10d29c28150ab2504f617",
+    "note": "the original's speed"
    }
   ]
  }

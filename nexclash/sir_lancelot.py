@@ -43,7 +43,7 @@ GUARD_STRIDE, GUARD_N, LIVES_ID, LIVES_MAX = 7, 4, 5, 10
 NSPR = LIVES_ID + LIVES_MAX     # sprites 0 Lancelot, 1-4 guards, 5-14 the lives row
 NEW_PHASE, OLD_PHASE = PLOT + 2, PLOT + 6       # the CALLs of the row plotter: the main registers (the new image), then the alternates (the old)
 SITES = {   # addr: (original, opcode, hook symbol, resume, kind, length)
-    COMMIT: ('fdcb0ac6', 0xC3, 'e_mv', COMMIT + 4, 'figure', 4),
+    COMMIT: ('fdcb0ac6', 0xC3, 'e_mv', 'ret', 'figure', 4),      # the hook runs the collision test and returns for it
     CLEAR: ('210040', 0xC3, 'e_cl', CLEAR + 3, 'clear', 3),
 }
 
@@ -378,7 +378,7 @@ def event(patch, pc, get, R, ns, alt, psite, sm=None):
             continue
         vo_ = o.ov.get(a, get(a))
         vp_ = p.ov.get(a, get(a))
-        if top - 64 <= a < top and a in p.ov and a not in o.ov:     # below the live SP: the hook's own stack
+        if top - 64 <= a < top and a in p.ov and (a not in o.ov or hk['kind'] == 'figure' and vo_ != vp_):    # below the live SP: the hook's own stack (a figure hook also runs the collision test's CALLs there)
             depth = max(depth, top - a)
             if top - a > DEAD:
                 fl.append('stack used %d bytes below SP' % (top - a))
