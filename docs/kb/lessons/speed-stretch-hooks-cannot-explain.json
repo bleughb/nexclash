@@ -1,0 +1,32 @@
+{
+ "id": "lesson.speed-stretch-hooks-cannot-explain",
+ "kind": "method",
+ "claim": "When one stretch of a speed run differs by more than the hooks' measured time and one frame an update, the two runs did different things there: leave it out and say so, never average it in.",
+ "limit": "Not usable for hooks that stay at 3.5 MHz, whose time is not measured.",
+ "evidence": [
+  {
+   "game": "games/pippo.md",
+   "text": "Four of about 30 stretches ran at 1.84, 0.27, 3.35 and 0.26 of the original's speed, more than the hooks' time can explain; with them the run gave 0.951, without them 0.992. What differed there was not looked into.",
+   "shown_on": "jnext"
+  }
+ ],
+ "level": "observed",
+ "area": "toolkit",
+ "enforced_by": [
+  "tools/speedtest.py"
+ ],
+ "card": "patch.pace-limiter",
+ "stage": [
+  "B2"
+ ],
+ "words": [
+  "speed test",
+  "outlier",
+  "stretch",
+  "misaligned",
+  "hook time",
+  "pace"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0"
+}

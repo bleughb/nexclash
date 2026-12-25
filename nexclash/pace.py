@@ -128,8 +128,25 @@ def detect(orig, prof, card, home, work, seed, frames=3000, build=None):
         return None, 'no candidate executed between 2 and 50 times a second in play'
     mode, k = collections.Counter(ok.values()).most_common(1)[0]
     a = min(x for x, n in ok.items() if n == mode)
+    with open(os.path.join(work, 'detect.json'), 'w', encoding='utf-8') as f:
+        json.dump({'%04X' % x: n for x, n in ok.items()}, f)
     return a, 'automatic: 0x%04X, %d executions in %d frames of play (%.1f/s), shared by %d candidate addresses' % (
         a, mode, span, mode * 50.0 / span, k)
+
+
+def other(work, probe, share, tried=()):
+    """Another address out of what detect() counted in `work`, for one that runs once per figure: the count nearest share x the first one's (share:
+    the game's loops for each run of `probe`), within a tenth, that most addresses have -> its lowest address, or None."""
+    try:
+        n = {int(a, 16): c for a, c in json.load(open(os.path.join(work, 'detect.json'), encoding='utf-8')).items()}
+    except (OSError, ValueError):
+        return None
+    want = n.get(probe, 0) * share
+    near = {a: c for a, c in n.items() if want and abs(c - want) <= want / 10 and a not in tried and c not in [n.get(t) for t in tried]}
+    if not near:
+        return None
+    mode = max(collections.Counter(near.values()).items(), key=lambda x: (x[1], -abs(x[0] - want)))[0]
+    return min(a for a, c in near.items() if c == mode)
 
 
 def load(d):
