@@ -34,6 +34,12 @@
    "text": "The explosion 0x6AC2 reads ROM bytes from 0x3CDD upward and the printer the ROM font; 0x3800-0x3CDC is never read (scan, 3000 frames), so the hooks sit at 0x386E-0x3A79 and Patch refuses an image reaching 0x3CDD.",
    "quote": "the explosion 0x6AC2 reads ROM bytes from 0x3CDD upward",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/arkanoid.md",
+   "text": "A figure below the screen is drawn and erased at ROM addresses 0x39E6-0x39FF, and the erase tests its own pixels for a hit: hook code at 0x386E answered in place of $FF. Moved to 0x20A0-0x24EB (INPUT, PLOT, CIRCLE, DRAW); from 0x24FB on BASIC's way into the game runs.",
+   "quote": "any overlap is a hit. The original reads $FF there",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
