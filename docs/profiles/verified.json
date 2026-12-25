@@ -3969,15 +3969,15 @@
    "doc": "el_misterio_del_nilo.md",
    "nex": {
     "plain": "af6e56ebe75d4c97fab8b7f9b061c796",
-    "sprites": "07363a9d4bed18372b8cf23becc84f5a"
+    "sprites": "7656908bf0a693a0aae5f0ec8c2a440b"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9426 of the original's speed",
-    "pace": 0.9426,
-    "worst": 0.9144,
+    "text": "runs at 0.9982 of the original's speed",
+    "pace": 0.9982,
+    "worst": 0.9931,
     "date": "2026-12-25"
    },
    "variants": [
@@ -3989,14 +3989,14 @@
      "proof": "differential",
      "nex": {
       "plain": "af6e56ebe75d4c97fab8b7f9b061c796",
-      "sprites": "07363a9d4bed18372b8cf23becc84f5a"
+      "sprites": "7656908bf0a693a0aae5f0ec8c2a440b"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9426 of the original's speed",
-      "pace": 0.9426,
-      "worst": 0.9144,
+      "text": "runs at 0.9982 of the original's speed",
+      "pace": 0.9982,
+      "worst": 0.9931,
       "date": "2026-12-25"
      }
     }
@@ -4208,19 +4208,19 @@
    "game": "Exolon",
    "doc": "exolon.md",
    "nex": {
-    "plain": "77686e2c39cc778c951d8e6da0171cbf",
-    "sprites": "26d5720b3963d39fa2e8237a680eca2f",
-    "enhanced": "d51274ade7eeb9997066c3b5b720acc1",
-    "loading": "726e58093c33b8c4861420e457a7857b",
-    "enhanced_loading": "3be807c38bcda43b69c8cd80eb012a39"
+    "plain": "275e4063049d4082b4119d1cc31a8f24",
+    "sprites": "abb910dca2ce9e420afc144f2ee1e9cd",
+    "enhanced": "1f83bf6a30f46a97204bf5c31a4387ad",
+    "loading": "713c95ea8401971fe9b920c6c6e78806",
+    "enhanced_loading": "44a493bee436466df172fa952dce0fbc"
    },
    "proof": "differential",
    "grade": "player unconfirmed",
    "mark": "bronze",
    "speed": {
-    "text": "runs at 0.9578 of the original's speed",
-    "pace": 0.9578,
-    "worst": 0.9467,
+    "text": "full speed",
+    "pace": 1.0001,
+    "worst": 0.9973,
     "date": "2026-12-25"
    },
    "variants": [
@@ -4233,18 +4233,18 @@
      ],
      "proof": "differential",
      "nex": {
-      "plain": "77686e2c39cc778c951d8e6da0171cbf",
-      "sprites": "26d5720b3963d39fa2e8237a680eca2f",
-      "enhanced": "d51274ade7eeb9997066c3b5b720acc1",
-      "loading": "726e58093c33b8c4861420e457a7857b",
-      "enhanced_loading": "3be807c38bcda43b69c8cd80eb012a39"
+      "plain": "275e4063049d4082b4119d1cc31a8f24",
+      "sprites": "abb910dca2ce9e420afc144f2ee1e9cd",
+      "enhanced": "1f83bf6a30f46a97204bf5c31a4387ad",
+      "loading": "713c95ea8401971fe9b920c6c6e78806",
+      "enhanced_loading": "44a493bee436466df172fa952dce0fbc"
      },
      "grade": "player unconfirmed",
      "mark": "bronze",
      "speed": {
-      "text": "runs at 0.9578 of the original's speed",
-      "pace": 0.9578,
-      "worst": 0.9467,
+      "text": "full speed",
+      "pace": 1.0001,
+      "worst": 0.9973,
       "date": "2026-12-25"
      }
     }
@@ -6605,15 +6605,15 @@
    "doc": "krakout.md",
    "nex": {
     "plain": "9353fd3c33c734a307feeea69811310a",
-    "sprites": "81e70438353d96fb6b3ab34ad9de6096"
+    "sprites": "0af166ff1d42233e3f04c3ea621b797e"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9558 of the original's speed",
-    "pace": 0.9558,
-    "worst": 0.9267,
+    "text": "runs at 0.9787 of the original's speed",
+    "pace": 0.9787,
+    "worst": 0.9342,
     "date": "2026-12-25"
    },
    "variants": [
@@ -6625,14 +6625,14 @@
      "proof": "differential",
      "nex": {
       "plain": "9353fd3c33c734a307feeea69811310a",
-      "sprites": "81e70438353d96fb6b3ab34ad9de6096"
+      "sprites": "0af166ff1d42233e3f04c3ea621b797e"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9558 of the original's speed",
-      "pace": 0.9558,
-      "worst": 0.9267,
+      "text": "runs at 0.9787 of the original's speed",
+      "pace": 0.9787,
+      "worst": 0.9342,
       "date": "2026-12-25"
      }
     }
