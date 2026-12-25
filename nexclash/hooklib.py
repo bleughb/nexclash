@@ -45,7 +45,8 @@ from nexclash import z80n
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIB = os.path.join(ROOT, 'asm', 'lib')
 FILES = ['asm/lib/hlib_speed.asm', 'asm/lib/hlib_r.asm', 'asm/lib/hlib_pace.asm', 'asm/lib/hlib_pcache.asm',
-         'asm/lib/hlib_commit.asm', 'asm/lib/hlib_dma.asm', 'asm/lib/hlib_iff.asm', 'asm/lib/hlib_vread.asm']
+         'asm/lib/hlib_commit.asm', 'asm/lib/hlib_dma.asm', 'asm/lib/hlib_iff.asm', 'asm/lib/hlib_vread.asm',
+         'asm/lib/hlib_draw.asm']
 HARNESS = os.path.join(LIB, 'hlib_selftest.asm')
 
 A, F, B, C, D, E, H, L, SP, I, R, PC, T, IFF = 0, 1, 2, 3, 4, 5, 6, 7, 12, 14, 15, 24, 25, 26
@@ -579,6 +580,7 @@ NEGATIVES = {           # control -> (defines, (label, byte offset, new bytes)..
     'nested time scaled by K': ((), (('hlib_nest_close.mv', 0, b'\xC9'),)),
     'window time before a nested hook lost': ((), (('hlib_nest_open', 0, b'\xAF\x00\x00'),)),
     'virtual read returns the live byte': ((), (('hlib_vread.sel', 0, b'\x00'),)),
+    'drawing table one pixel out': ((), (('hlib_draw_table.o', 0, b'\xAF\x00'),)),
 }
 SYM = re.compile(r'^([A-Za-z_][\w.]*):\s+EQU\s+0x([0-9A-Fa-f]+)')
 
@@ -1367,6 +1369,122 @@ def _t_nest(code, syms):
     return c
 
 
+DRAW_T = {'nibble': 45.0, 'byte': 34.0}        # the most T a pattern byte may cost, call and speed latch included
+
+
+def _t_draw(code, syms, form='nibble'):
+    """hlib_draw16: random 16 x 16 1-bit images in random colour pairs against a pixel-by-pixel reference, into either
+    half of a slot, the other half untouched, the caller's clock back; T a pattern byte inside DRAW_T. hlib_slot_free: the first
+    free entry, or none, for random tables."""
+    c, rnd = collections.Counter(), random.Random(9)
+    table = 0xCC00 if form == 'byte' else 0xCC20
+    for i in range(60):
+        speed = i & 3
+        sim, nm = _machine(code, speed)
+        ink, clear = rnd.randrange(16), rnd.randrange(16)
+        call(sim, syms['hlib_draw_table'], {H: table >> 8, L: table & 255, D: ink, E: clear})
+        img = bytes(rnd.randrange(256) for _ in range(32))
+        sim.memory[0x9000:0x9020] = img
+        slot, half = rnd.randrange(64), rnd.randrange(2)
+        nm.pattern[:] = bytes([0x5A]) * len(nm.pattern)
+        t0 = sim.registers[T]
+        call(sim, syms['t_draw'], {A: slot | half << 7, H: 0x90, L: 0})
+        cost = (sim.registers[T] - t0) / 128.0
+        px = [ink if b >> (7 - k) & 1 else clear for b in img for k in range(8)]
+        want = bytes([0x5A]) * len(nm.pattern)
+        at = slot * 256 + half * 128
+        want = want[:at] + bytes(px[k] << 4 | px[k + 1] for k in range(0, 256, 2)) + want[at + 128:]
+        c['cases'] += 1
+        c['T a byte x10'] = max(c['T a byte x10'], int(cost * 10))
+        if bytes(nm.pattern) != want:
+            c['pattern is not the image!'] += 1
+        if nm.nr[7] & 3 != speed:
+            c['exit speed is not the incoming clock!'] += 1
+        if cost > DRAW_T[form]:
+            c['drawing over its speed limit!'] += 1
+    for _ in range(100):
+        sim, nm = _machine(code, 3)
+        n = rnd.randrange(1, 129)
+        own = bytes(rnd.choice((0xFF, 1, 2, 3, 4, 5, 6, 7) if rnd.random() < .1 else (1, 2, 3)) for _ in range(n))
+        sim.memory[0x9000:0x9000 + n] = own
+        call(sim, syms['hlib_slot_free'], {H: 0x90, L: 0, E: 0xFF, B: n >> 8, C: n & 255})
+        got = (sim.registers[H] << 8 | sim.registers[L]) - 0x9000 if sim.registers[F] & 0x40 else -1
+        c['searches'] += 1
+        if got != own.find(0xFF):
+            c['wrong free slot!'] += 1
+    return c
+
+
+class SpeedPorts(object):
+    """The CPU speed latch's two ports (HLIB_SPEED_*) for an engine's own test model, so that every engine answers them
+    the same way: a model that counts OUT 0x243B or IN 0x253B as a stray port access fails a sound build. nr: the model's
+    NextReg dict (register 7 is kept there). In the model's port handlers, first:
+
+        if self.speed_ports.write(port, v): return          v = self.speed_ports.read(port)
+                                                            if v is not None: return v
+
+    Only register 7 is answered: any other selection returns None / False and stays the model's own business."""
+
+    def __init__(self, nr):
+        self.nr, self.sel = nr, 0
+
+    def write(self, port, v):
+        if port == 0x243B:
+            self.sel = v
+            return v == 7
+        if port == 0x253B and self.sel == 7:
+            self.nr[7] = v & 3
+            return True
+        return False
+
+    def read(self, port):
+        if port == 0x243B and self.sel == 7:
+            return 7
+        if port == 0x253B and self.sel == 7:
+            s = self.nr.get(7, 0) & 3
+            return s << 4 | s
+        return None
+
+    def copy(self, nr):
+        c = SpeedPorts(nr)
+        c.sel = self.sel
+        return c
+
+
+def _t_speed_ports(code, syms):
+    """SpeedPorts answers the three latch forms exactly as NextModel does, and leaves other registers alone."""
+    bad = []
+    for entry in ('t_speed', 't_speed2', 't_speed3'):
+        for speed in range(4):
+            got = []
+            for own in (False, True):
+                sim, nm = _machine(code, speed)
+                stray = []
+                if own:
+                    sp = SpeedPorts(nm.nr)
+
+                    def read(regs, port, sp=sp, stray=stray):
+                        v = sp.read(port)
+                        if v is None:
+                            stray.append(port)
+                            return 0xFF
+                        return v
+
+                    def write(regs, port, v, *x, sp=sp, stray=stray):
+                        if not sp.write(port, v):
+                            stray.append(port)
+                    nm.read_port, nm.write_port = read, write
+                    sim.set_tracer(nm)
+                call(sim, syms[entry], {B: 5, C: 9, D: 3, E: 12})
+                got.append((nm.nr[7], sim.memory[syms['V_SPD']] if entry == 't_speed' else 0, stray))
+            if got[0] != got[1] or got[1][2] or got[1][0] != speed:
+                bad.append('%s at speed %d: NextModel %r, SpeedPorts %r!' % (entry, speed, got[0], got[1]))
+    sp = SpeedPorts({7: 1})
+    if sp.write(0x243B, 0x1E) or sp.write(0x253B, 3) or sp.read(0x253B) is not None or sp.nr[7] != 1:
+        bad.append('SpeedPorts answers for another register!')
+    return bad
+
+
 def _t_repay(code, syms, cap=0xBFFF):
     """hlib_debt_repay: the part of the game's delay to skip = min(debt, delay), the debt less it; hlib_debt_add
     capped at HLIB_PACE_CAP."""
@@ -1544,6 +1662,13 @@ def selfcheck():
         out.append(('hooklib content cache (%s): rules (miss, hit, mutable invalidates, hide keeps, inval, reset) + '
                     '600 random uploads, %d hits / %d uploads' % (form, cc['random hits'], cc['random uploads']),
                     [k for k in cc if k.endswith('!')]))
+    for form, (cd, sy) in (('nibble', (code, syms)), ('byte', assemble(HARNESS, ('HLIB_DRAW_BYTES',)))):
+        dc = _t_draw(cd, sy, form)
+        out.append(('hooklib drawing through the %s table: %d images = the pixel-by-pixel reference, %.1f T a pattern byte (limit '
+                    '%.0f); %d free-slot searches' % (form, dc['cases'], dc['T a byte x10'] / 10.0, DRAW_T[form], dc['searches']),
+                    [k for k in dc if k.endswith('!')]))
+    out.append(('hooklib SpeedPorts: the speed latch in an engine\'s own model answered as NextModel does (3 forms x 4 clocks)',
+                _t_speed_ports(code, syms)))
     ic = _t_iff(code, syms)
     out.append(('hooklib interrupt state: %d cases (IFF on / off, an interrupt during the first LD A,I) caller\'s IFF '
                 'back; line read with interrupts off %d T at 28 MHz (< 256)' % (ic['cases'], ic['window T']),
@@ -1604,6 +1729,7 @@ def selfcheck():
             'debt never repaid': (_t_repay, 'debt not repaid from the delay!'),
             'nested time scaled by K': (_t_nest, 'nested hook time scaled by K!'),
             'window time before a nested hook lost': (_t_nest, 'window time before a nested hook lost!'),
+            'drawing table one pixel out': (_t_draw, 'pattern is not the image!'),
             'virtual read returns the live byte': (_t_vread, "patched byte reads the build's byte!")}
     for neg, (test, key) in want.items():
         cd, sy = _build(neg)

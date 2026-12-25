@@ -47,6 +47,12 @@ DPLOT   EQU 12                  ; h_plot's unmeasured time less o_plot's: HLIB_S
         INCLUDE "hlib_pcache.asm"
         INCLUDE "hlib_commit.asm"
         INCLUDE "hlib_vread.asm"
+    IFDEF HLIB_DRAW_BYTES
+HLIB_DRAW_TAB EQU 0xCC00              ; the byte table, 1024 bytes
+    ELSE
+HLIB_DRAW_TAB EQU 0xCC20               ; the nibble table, 32 bytes
+    ENDIF
+        INCLUDE "hlib_draw.asm"
 
 ; ---- speed: work at 28 MHz, the caller's speed back ---------------------------------------------
 t_speed:
@@ -352,6 +358,12 @@ o_vread: ld a,(hl)
         ret
 
 h_vread: call hlib_vread
+        ret
+
+; ---- 1-bit graphics to a 4-bit pattern through a table ------------------------------------------
+t_draw: HLIB_SPEED_IN V_SPD
+        call hlib_draw16
+        HLIB_SPEED_OUT V_SPD
         ret
 
 code_end:
