@@ -309,6 +309,15 @@
   },
   "date": "2026-12-02"
  },
+ "speed": {
+  "build": "76d0bbf64039237d7270eb181f7c4919",
+  "pace": 1.0113,
+  "worst": 1.0089,
+  "how": "emulator (JNext), start + speed test against olli_and_lissa.nex",
+  "frames": 1467,
+  "updates": 370,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "silver",
   "version": "1.0",

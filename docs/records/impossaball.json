@@ -143,8 +143,11 @@
  "speed": {
   "build": "d36a612946d9837624baba2802527a0d",
   "pace": 1.0,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-24"
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against impossaball.nex",
+  "frames": 1446,
+  "updates": 361,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

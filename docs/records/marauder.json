@@ -187,9 +187,12 @@
  },
  "speed": {
   "build": "500db8c7461a33aeafa184af0cf7e686",
-  "pace": 1.0,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-23"
+  "pace": 0.9999,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against marauder.nex",
+  "frames": 1471,
+  "updates": 721,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

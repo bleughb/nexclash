@@ -112,29 +112,6 @@
    "build": "d4a5917b"
   }
  ],
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-21",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "d4a5917b599dee26ae5d9115a4ca1c48",
-    "note": "not recorded",
-    "mark": "beta",
-    "earned": "2026-12-21",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
- },
  "checked": {
   "deps": {
    "asm/dun_darach_hooks.asm": "d93134b291ff1b99",
@@ -189,5 +166,37 @@
   "date": "2026-12-25",
   "accepted": "dun_darach",
   "via": "registered"
+ },
+ "speed": {
+  "build": "d4a5917b599dee26ae5d9115a4ca1c48",
+  "pace": 0.9829,
+  "worst": 0.9642,
+  "how": "emulator (JNext), start + speed test against dun_darach.nex",
+  "frames": 2260,
+  "updates": 448,
+  "date": "2026-12-25"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-21",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "d4a5917b599dee26ae5d9115a4ca1c48",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-21",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

@@ -182,9 +182,12 @@
  },
  "speed": {
   "build": "d0e8756e3bbdb8993a482dc2e68218e5",
-  "pace": 1.0,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-23"
+  "pace": 0.9971,
+  "worst": 0.9917,
+  "how": "emulator (JNext), start + speed test against trashman.nex",
+  "frames": 1446,
+  "updates": 1437,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

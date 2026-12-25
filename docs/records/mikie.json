@@ -249,6 +249,15 @@
   "accepted": "mikie",
   "via": "registered"
  },
+ "speed": {
+  "build": "77b677a53dec4d8eaf7ba652ba1b5140",
+  "pace": 0.9995,
+  "worst": 0.7023,
+  "how": "emulator (JNext), start + speed test against mikie.nex",
+  "frames": 2280,
+  "updates": 1785,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "beta",
   "version": "1.0",

@@ -883,6 +883,15 @@
    ]
   }
  ],
+ "speed": {
+  "build": "6f22200d2cbd27d07ae0273f34dba6fc",
+  "pace": 0.9999,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against Dizzy6.nex",
+  "frames": 1450,
+  "updates": 364,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.3",

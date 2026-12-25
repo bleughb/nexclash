@@ -208,9 +208,12 @@
  },
  "speed": {
   "build": "f87b664033e63d4ac7b1585c6e9395c0",
-  "pace": 1.0,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-23"
+  "pace": 1.0171,
+  "worst": 1.0154,
+  "how": "emulator (JNext), start + speed test against bounder.nex",
+  "frames": 1059,
+  "updates": 345,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

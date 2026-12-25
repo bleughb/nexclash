@@ -152,9 +152,12 @@
  ],
  "speed": {
   "build": "f7a8c90b909717d1af2e60d0ffd0eeaf",
-  "pace": 1.0009,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-24"
+  "pace": 1.0014,
+  "worst": 0.9998,
+  "how": "emulator (JNext), start + speed test against hop_n_chop.nex",
+  "frames": 1194,
+  "updates": 822,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

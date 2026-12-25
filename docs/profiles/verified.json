@@ -370,8 +370,8 @@
    "grade": "human-played",
    "mark": "bronze",
    "speed": {
-    "text": "runs at 0.9969 of the original's speed",
-    "pace": 0.9969,
+    "text": "runs at 0.997 of the original's speed",
+    "pace": 0.997,
     "worst": 0.9977,
     "date": "2026-12-25"
    },
@@ -389,8 +389,8 @@
      "grade": "human-played",
      "mark": "bronze",
      "speed": {
-      "text": "runs at 0.9969 of the original's speed",
-      "pace": 0.9969,
+      "text": "runs at 0.997 of the original's speed",
+      "pace": 0.997,
       "worst": 0.9977,
       "date": "2026-12-25"
      }
@@ -1162,8 +1162,8 @@
    "mark": "beta",
    "speed": {
     "text": "full speed",
-    "pace": 1.1527,
-    "worst": 1.0154,
+    "pace": 1.1441,
+    "worst": 1.0478,
     "date": "2026-12-25"
    },
    "variants": [
@@ -1181,8 +1181,8 @@
      "mark": "beta",
      "speed": {
       "text": "full speed",
-      "pace": 1.1527,
-      "worst": 1.0154,
+      "pace": 1.1441,
+      "worst": 1.0478,
       "date": "2026-12-25"
      }
     }
@@ -1237,7 +1237,8 @@
    "speed": {
     "text": "full speed",
     "pace": 1.0,
-    "date": "2026-12-23"
+    "worst": 0.9999,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -1255,7 +1256,8 @@
      "speed": {
       "text": "full speed",
       "pace": 1.0,
-      "date": "2026-12-23"
+      "worst": 0.9999,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -1273,7 +1275,8 @@
    "speed": {
     "text": "full speed",
     "pace": 1.0,
-    "date": "2026-12-23"
+    "worst": 1.0,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -1291,7 +1294,8 @@
      "speed": {
       "text": "full speed",
       "pace": 1.0,
-      "date": "2026-12-23"
+      "worst": 1.0,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -1909,8 +1913,9 @@
    "mark": "beta",
    "speed": {
     "text": "full speed",
-    "pace": 1.0,
-    "date": "2026-12-23"
+    "pace": 1.0171,
+    "worst": 1.0154,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -1928,8 +1933,9 @@
      "mark": "beta",
      "speed": {
       "text": "full speed",
-      "pace": 1.0,
-      "date": "2026-12-23"
+      "pace": 1.0171,
+      "worst": 1.0154,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -2504,9 +2510,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9954 of the original's speed",
-    "pace": 0.9954,
-    "date": "2026-12-24"
+    "text": "runs at 0.9993 of the original's speed",
+    "pace": 0.9993,
+    "worst": 0.9984,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -2523,9 +2530,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9954 of the original's speed",
-      "pace": 0.9954,
-      "date": "2026-12-24"
+      "text": "runs at 0.9993 of the original's speed",
+      "pace": 0.9993,
+      "worst": 0.9984,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -2546,7 +2554,7 @@
    "speed": {
     "text": "runs at 0.9999 of the original's speed",
     "pace": 0.9999,
-    "worst": 0.7099,
+    "worst": 0.7098,
     "date": "2026-12-25"
    },
    "variants": [
@@ -2568,7 +2576,7 @@
      "speed": {
       "text": "runs at 0.9999 of the original's speed",
       "pace": 0.9999,
-      "worst": 0.7099,
+      "worst": 0.7098,
       "date": "2026-12-25"
      }
     }
@@ -3105,9 +3113,9 @@
    "grade": "human-played",
    "mark": "bronze",
    "speed": {
-    "text": "runs at 0.9996 of the original's speed",
-    "pace": 0.9996,
-    "worst": 0.9947,
+    "text": "runs at 0.9995 of the original's speed",
+    "pace": 0.9995,
+    "worst": 0.9959,
     "date": "2026-12-25"
    },
    "variants": [
@@ -3124,9 +3132,9 @@
      "grade": "human-played",
      "mark": "bronze",
      "speed": {
-      "text": "runs at 0.9996 of the original's speed",
-      "pace": 0.9996,
-      "worst": 0.9947,
+      "text": "runs at 0.9995 of the original's speed",
+      "pace": 0.9995,
+      "worst": 0.9959,
       "date": "2026-12-25"
      }
     }
@@ -3188,7 +3196,7 @@
    "speed": {
     "text": "full speed",
     "pace": 1.0006,
-    "worst": 1.0007,
+    "worst": 1.0005,
     "date": "2026-12-25"
    },
    "variants": [
@@ -3207,7 +3215,7 @@
      "speed": {
       "text": "full speed",
       "pace": 1.0006,
-      "worst": 1.0007,
+      "worst": 1.0005,
       "date": "2026-12-25"
      }
     }
@@ -3545,7 +3553,10 @@
    "grade": "human-played",
    "mark": "bronze",
    "speed": {
-    "text": "speed not measured"
+    "text": "runs at 0.9999 of the original's speed",
+    "pace": 0.9999,
+    "worst": 0.9999,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -3561,7 +3572,10 @@
      "grade": "human-played",
      "mark": "bronze",
      "speed": {
-      "text": "speed not measured"
+      "text": "runs at 0.9999 of the original's speed",
+      "pace": 0.9999,
+      "worst": 0.9999,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -3679,7 +3693,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "speed not measured"
+    "text": "runs at 0.9829 of the original's speed",
+    "pace": 0.9829,
+    "worst": 0.9642,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -3695,7 +3712,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "speed not measured"
+      "text": "runs at 0.9829 of the original's speed",
+      "pace": 0.9829,
+      "worst": 0.9642,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -3712,9 +3732,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9852 of the original's speed",
-    "pace": 0.9852,
-    "date": "2026-12-23"
+    "text": "full speed",
+    "pace": 1.0152,
+    "worst": 1.0138,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -3731,9 +3752,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9852 of the original's speed",
-      "pace": 0.9852,
-      "date": "2026-12-23"
+      "text": "full speed",
+      "pace": 1.0152,
+      "worst": 1.0138,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -4022,9 +4044,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "full speed",
-    "pace": 1.0014,
-    "date": "2026-12-24"
+    "text": "runs at 0.9999 of the original's speed",
+    "pace": 0.9999,
+    "worst": 0.9993,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -4043,9 +4066,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "full speed",
-      "pace": 1.0014,
-      "date": "2026-12-24"
+      "text": "runs at 0.9999 of the original's speed",
+      "pace": 0.9999,
+      "worst": 0.9993,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -4162,7 +4186,7 @@
    "mark": "bronze",
    "speed": {
     "text": "full speed",
-    "pace": 1.006,
+    "pace": 1.0063,
     "worst": 1.0055,
     "date": "2026-12-25"
    },
@@ -4181,7 +4205,7 @@
      "mark": "bronze",
      "speed": {
       "text": "full speed",
-      "pace": 1.006,
+      "pace": 1.0063,
       "worst": 1.0055,
       "date": "2026-12-25"
      }
@@ -4519,8 +4543,9 @@
    "mark": "bronze",
    "speed": {
     "text": "full speed",
-    "pace": 1.0359,
-    "date": "2026-12-24"
+    "pace": 1.0005,
+    "worst": 0.994,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -4540,8 +4565,9 @@
      "mark": "bronze",
      "speed": {
       "text": "full speed",
-      "pace": 1.0359,
-      "date": "2026-12-24"
+      "pace": 1.0005,
+      "worst": 0.994,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -5259,7 +5285,8 @@
    "speed": {
     "text": "full speed",
     "pace": 1.0,
-    "date": "2026-12-24"
+    "worst": 1.0,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -5277,7 +5304,8 @@
      "speed": {
       "text": "full speed",
       "pace": 1.0,
-      "date": "2026-12-24"
+      "worst": 1.0,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -5445,9 +5473,9 @@
    "grade": "human-played",
    "mark": "bronze",
    "speed": {
-    "text": "runs at 0.9937 of the original's speed",
-    "pace": 0.9937,
-    "worst": 0.9945,
+    "text": "runs at 0.9931 of the original's speed",
+    "pace": 0.9931,
+    "worst": 0.9937,
     "date": "2026-12-25"
    },
    "variants": [
@@ -5464,9 +5492,9 @@
      "grade": "human-played",
      "mark": "bronze",
      "speed": {
-      "text": "runs at 0.9937 of the original's speed",
-      "pace": 0.9937,
-      "worst": 0.9945,
+      "text": "runs at 0.9931 of the original's speed",
+      "pace": 0.9931,
+      "worst": 0.9937,
       "date": "2026-12-25"
      }
     }
@@ -5489,9 +5517,9 @@
    "grade": "none",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9937 of the original's speed",
-    "pace": 0.9937,
-    "worst": 0.9945,
+    "text": "runs at 0.9931 of the original's speed",
+    "pace": 0.9931,
+    "worst": 0.9937,
     "date": "2026-12-25"
    },
    "variants": [
@@ -5508,9 +5536,9 @@
      "grade": "none",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9937 of the original's speed",
-      "pace": 0.9937,
-      "worst": 0.9945,
+      "text": "runs at 0.9931 of the original's speed",
+      "pace": 0.9931,
+      "worst": 0.9937,
       "date": "2026-12-25"
      }
     }
@@ -5561,9 +5589,9 @@
    "grade": "none",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9937 of the original's speed",
-    "pace": 0.9937,
-    "worst": 0.9945,
+    "text": "runs at 0.9931 of the original's speed",
+    "pace": 0.9931,
+    "worst": 0.9937,
     "date": "2026-12-25"
    },
    "variants": [
@@ -5580,9 +5608,9 @@
      "grade": "none",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9937 of the original's speed",
-      "pace": 0.9937,
-      "worst": 0.9945,
+      "text": "runs at 0.9931 of the original's speed",
+      "pace": 0.9931,
+      "worst": 0.9937,
       "date": "2026-12-25"
      }
     }
@@ -5600,9 +5628,9 @@
    "grade": "none",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9937 of the original's speed",
-    "pace": 0.9937,
-    "worst": 0.9945,
+    "text": "runs at 0.9931 of the original's speed",
+    "pace": 0.9931,
+    "worst": 0.9937,
     "date": "2026-12-25"
    },
    "variants": [
@@ -5619,9 +5647,9 @@
      "grade": "none",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9937 of the original's speed",
-      "pace": 0.9937,
-      "worst": 0.9945,
+      "text": "runs at 0.9931 of the original's speed",
+      "pace": 0.9931,
+      "worst": 0.9937,
       "date": "2026-12-25"
      }
     }
@@ -5640,7 +5668,10 @@
    "grade": "human-played",
    "mark": "bronze",
    "speed": {
-    "text": "speed not measured"
+    "text": "runs at 0.9873 of the original's speed",
+    "pace": 0.9873,
+    "worst": 0.7805,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -5657,7 +5688,10 @@
      "grade": "human-played",
      "mark": "bronze",
      "speed": {
-      "text": "speed not measured"
+      "text": "runs at 0.9873 of the original's speed",
+      "pace": 0.9873,
+      "worst": 0.7805,
+      "date": "2026-12-25"
      }
     }
    ],
@@ -5788,9 +5822,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "full speed",
-    "pace": 1.0,
-    "date": "2026-12-24"
+    "text": "runs at 0.9999 of the original's speed",
+    "pace": 0.9999,
+    "worst": 0.9998,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -5807,9 +5842,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "full speed",
-      "pace": 1.0,
-      "date": "2026-12-24"
+      "text": "runs at 0.9999 of the original's speed",
+      "pace": 0.9999,
+      "worst": 0.9998,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -5828,8 +5864,9 @@
    "mark": "beta",
    "speed": {
     "text": "full speed",
-    "pace": 1.0009,
-    "date": "2026-12-24"
+    "pace": 1.0014,
+    "worst": 0.9998,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -5848,8 +5885,9 @@
      "mark": "beta",
      "speed": {
       "text": "full speed",
-      "pace": 1.0009,
-      "date": "2026-12-24"
+      "pace": 1.0014,
+      "worst": 0.9998,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -5868,8 +5906,9 @@
    "mark": "bronze",
    "speed": {
     "text": "full speed",
-    "pace": 1.0022,
-    "date": "2026-12-23"
+    "pace": 1.0052,
+    "worst": 0.9999,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -5888,8 +5927,9 @@
      "mark": "bronze",
      "speed": {
       "text": "full speed",
-      "pace": 1.0022,
-      "date": "2026-12-23"
+      "pace": 1.0052,
+      "worst": 0.9999,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -5991,7 +6031,8 @@
    "speed": {
     "text": "full speed",
     "pace": 1.0,
-    "date": "2026-12-24"
+    "worst": 0.9999,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -6009,7 +6050,8 @@
      "speed": {
       "text": "full speed",
       "pace": 1.0,
-      "date": "2026-12-24"
+      "worst": 0.9999,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -6025,7 +6067,10 @@
    "grade": "human-played",
    "mark": "bronze",
    "speed": {
-    "text": "speed not measured"
+    "text": "runs at 0.995 of the original's speed",
+    "pace": 0.995,
+    "worst": 0.9999,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -6041,7 +6086,10 @@
      "grade": "human-played",
      "mark": "bronze",
      "speed": {
-      "text": "speed not measured"
+      "text": "runs at 0.995 of the original's speed",
+      "pace": 0.995,
+      "worst": 0.9999,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -6319,9 +6367,9 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.991 of the original's speed",
-    "pace": 0.991,
-    "worst": 0.9869,
+    "text": "runs at 0.9906 of the original's speed",
+    "pace": 0.9906,
+    "worst": 0.9876,
     "date": "2026-12-25"
    },
    "variants": [
@@ -6338,9 +6386,9 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.991 of the original's speed",
-      "pace": 0.991,
-      "worst": 0.9869,
+      "text": "runs at 0.9906 of the original's speed",
+      "pace": 0.9906,
+      "worst": 0.9876,
       "date": "2026-12-25"
      }
     }
@@ -6449,7 +6497,7 @@
     "text": "runs at 0.9985 of the original's speed",
     "pace": 0.9985,
     "worst": 0.9974,
-    "date": "2026-12-24"
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -6469,7 +6517,7 @@
       "text": "runs at 0.9985 of the original's speed",
       "pace": 0.9985,
       "worst": 0.9974,
-      "date": "2026-12-24"
+      "date": "2026-12-25"
      }
     }
    ]
@@ -6555,7 +6603,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "speed not measured"
+    "text": "runs at 0.9972 of the original's speed",
+    "pace": 0.9972,
+    "worst": 0.9956,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -6571,7 +6622,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "speed not measured"
+      "text": "runs at 0.9972 of the original's speed",
+      "pace": 0.9972,
+      "worst": 0.9956,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -6655,9 +6709,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "full speed",
-    "pace": 1.0,
-    "date": "2026-12-23"
+    "text": "runs at 0.9999 of the original's speed",
+    "pace": 0.9999,
+    "worst": 0.9999,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -6673,9 +6728,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "full speed",
-      "pace": 1.0,
-      "date": "2026-12-23"
+      "text": "runs at 0.9999 of the original's speed",
+      "pace": 0.9999,
+      "worst": 0.9999,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -7019,9 +7075,9 @@
    "grade": "machine-played",
    "mark": "bronze",
    "speed": {
-    "text": "runs at 0.9924 of the original's speed",
-    "pace": 0.9924,
-    "worst": 0.9873,
+    "text": "runs at 0.9923 of the original's speed",
+    "pace": 0.9923,
+    "worst": 0.9869,
     "date": "2026-12-25"
    },
    "variants": [
@@ -7038,9 +7094,9 @@
      "grade": "machine-played",
      "mark": "bronze",
      "speed": {
-      "text": "runs at 0.9924 of the original's speed",
-      "pace": 0.9924,
-      "worst": 0.9873,
+      "text": "runs at 0.9923 of the original's speed",
+      "pace": 0.9923,
+      "worst": 0.9869,
       "date": "2026-12-25"
      }
     }
@@ -7057,9 +7113,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "full speed",
-    "pace": 1.0,
-    "date": "2026-12-23"
+    "text": "runs at 0.9999 of the original's speed",
+    "pace": 0.9999,
+    "worst": 0.9999,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -7075,9 +7132,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "full speed",
-      "pace": 1.0,
-      "date": "2026-12-23"
+      "text": "runs at 0.9999 of the original's speed",
+      "pace": 0.9999,
+      "worst": 0.9999,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -7449,9 +7507,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9875 of the original's speed",
-    "pace": 0.9875,
-    "date": "2026-12-23"
+    "text": "runs at 0.9995 of the original's speed",
+    "pace": 0.9995,
+    "worst": 0.9916,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -7468,9 +7527,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9875 of the original's speed",
-      "pace": 0.9875,
-      "date": "2026-12-23"
+      "text": "runs at 0.9995 of the original's speed",
+      "pace": 0.9995,
+      "worst": 0.9916,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -7550,7 +7610,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "speed not measured"
+    "text": "runs at 0.9995 of the original's speed",
+    "pace": 0.9995,
+    "worst": 0.7023,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -7566,7 +7629,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "speed not measured"
+      "text": "runs at 0.9995 of the original's speed",
+      "pace": 0.9995,
+      "worst": 0.7023,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -7795,9 +7861,9 @@
    "grade": "human-played",
    "mark": "bronze",
    "speed": {
-    "text": "runs at 0.9996 of the original's speed",
-    "pace": 0.9996,
-    "worst": 0.9993,
+    "text": "full speed",
+    "pace": 1.0002,
+    "worst": 1.0001,
     "date": "2026-12-25"
    },
    "variants": [
@@ -7817,9 +7883,9 @@
      "grade": "human-played",
      "mark": "bronze",
      "speed": {
-      "text": "runs at 0.9996 of the original's speed",
-      "pace": 0.9996,
-      "worst": 0.9993,
+      "text": "full speed",
+      "pace": 1.0002,
+      "worst": 1.0001,
       "date": "2026-12-25"
      }
     }
@@ -7837,8 +7903,9 @@
    "mark": "bronze",
    "speed": {
     "text": "full speed",
-    "pace": 1.0,
-    "date": "2026-12-22"
+    "pace": 1.0001,
+    "worst": 0.9991,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -7855,8 +7922,9 @@
      "mark": "bronze",
      "speed": {
       "text": "full speed",
-      "pace": 1.0,
-      "date": "2026-12-22"
+      "pace": 1.0001,
+      "worst": 0.9991,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -7874,9 +7942,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9804 of the original's speed",
-    "pace": 0.9804,
-    "date": "2026-12-24"
+    "text": "runs at 0.9942 of the original's speed",
+    "pace": 0.9942,
+    "worst": 0.9917,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -7894,9 +7963,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9804 of the original's speed",
-      "pace": 0.9804,
-      "date": "2026-12-24"
+      "text": "runs at 0.9942 of the original's speed",
+      "pace": 0.9942,
+      "worst": 0.9917,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -7913,8 +7983,8 @@
    "mark": "beta",
    "speed": {
     "text": "full speed",
-    "pace": 1.0006,
-    "worst": 0.9998,
+    "pace": 1.0007,
+    "worst": 0.9999,
     "date": "2026-12-25"
    },
    "variants": [
@@ -7932,8 +8002,8 @@
      "mark": "beta",
      "speed": {
       "text": "full speed",
-      "pace": 1.0006,
-      "worst": 0.9998,
+      "pace": 1.0007,
+      "worst": 0.9999,
       "date": "2026-12-25"
      }
     }
@@ -8239,7 +8309,10 @@
    "grade": "human-played",
    "mark": "silver",
    "speed": {
-    "text": "speed not measured"
+    "text": "full speed",
+    "pace": 1.0113,
+    "worst": 1.0089,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -8256,7 +8329,10 @@
      "grade": "human-played",
      "mark": "silver",
      "speed": {
-      "text": "speed not measured"
+      "text": "full speed",
+      "pace": 1.0113,
+      "worst": 1.0089,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -8273,7 +8349,10 @@
    "grade": "human-played",
    "mark": "silver",
    "speed": {
-    "text": "speed not measured"
+    "text": "runs at 0.9982 of the original's speed",
+    "pace": 0.9982,
+    "worst": 0.998,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -8290,7 +8369,10 @@
      "grade": "human-played",
      "mark": "silver",
      "speed": {
-      "text": "speed not measured"
+      "text": "runs at 0.9982 of the original's speed",
+      "pace": 0.9982,
+      "worst": 0.998,
+      "date": "2026-12-25"
      }
     }
    ],
@@ -8458,7 +8540,7 @@
    "speed": {
     "text": "full speed",
     "pace": 1.0,
-    "worst": 0.9998,
+    "worst": 0.9999,
     "date": "2026-12-25"
    },
    "variants": [
@@ -8479,7 +8561,7 @@
      "speed": {
       "text": "full speed",
       "pace": 1.0,
-      "worst": 0.9998,
+      "worst": 0.9999,
       "date": "2026-12-25"
      }
     }
@@ -8499,9 +8581,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9986 of the original's speed",
-    "pace": 0.9986,
-    "date": "2026-12-24"
+    "text": "runs at 0.9992 of the original's speed",
+    "pace": 0.9992,
+    "worst": 0.9981,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -8520,9 +8603,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9986 of the original's speed",
-      "pace": 0.9986,
-      "date": "2026-12-24"
+      "text": "runs at 0.9992 of the original's speed",
+      "pace": 0.9992,
+      "worst": 0.9981,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -8978,9 +9062,10 @@
    "grade": "human-played",
    "mark": "bronze",
    "speed": {
-    "text": "runs at 0.9977 of the original's speed",
-    "pace": 0.9977,
-    "date": "2026-12-22"
+    "text": "full speed",
+    "pace": 1.0,
+    "worst": 0.9993,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -8996,9 +9081,10 @@
      "grade": "human-played",
      "mark": "bronze",
      "speed": {
-      "text": "runs at 0.9977 of the original's speed",
-      "pace": 0.9977,
-      "date": "2026-12-22"
+      "text": "full speed",
+      "pace": 1.0,
+      "worst": 0.9993,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -9124,7 +9210,8 @@
    "speed": {
     "text": "full speed",
     "pace": 1.0,
-    "date": "2026-12-23"
+    "worst": 0.9999,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -9144,7 +9231,8 @@
      "speed": {
       "text": "full speed",
       "pace": 1.0,
-      "date": "2026-12-23"
+      "worst": 0.9999,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -9263,7 +9351,7 @@
    "mark": "bronze",
    "speed": {
     "text": "full speed",
-    "pace": 1.0015,
+    "pace": 1.0022,
     "worst": 1.0,
     "date": "2026-12-25"
    },
@@ -9306,7 +9394,7 @@
      "mark": "bronze",
      "speed": {
       "text": "full speed",
-      "pace": 1.0015,
+      "pace": 1.0022,
       "worst": 1.0,
       "date": "2026-12-25"
      }
@@ -9895,9 +9983,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "full speed",
-    "pace": 1.0,
-    "date": "2026-12-24"
+    "text": "runs at 0.9999 of the original's speed",
+    "pace": 0.9999,
+    "worst": 0.9999,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -9916,9 +10005,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "full speed",
-      "pace": 1.0,
-      "date": "2026-12-24"
+      "text": "runs at 0.9999 of the original's speed",
+      "pace": 0.9999,
+      "worst": 0.9999,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -10108,7 +10198,10 @@
    "grade": "human-played",
    "mark": "silver",
    "speed": {
-    "text": "speed not measured"
+    "text": "full speed",
+    "pace": 1.0,
+    "worst": 0.9999,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -10125,7 +10218,10 @@
      "grade": "human-played",
      "mark": "silver",
      "speed": {
-      "text": "speed not measured"
+      "text": "full speed",
+      "pace": 1.0,
+      "worst": 0.9999,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -10176,7 +10272,10 @@
    "grade": "human-played",
    "mark": "silver",
    "speed": {
-    "text": "speed not measured"
+    "text": "full speed",
+    "pace": 1.0,
+    "worst": 0.9999,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -10193,7 +10292,10 @@
      "grade": "human-played",
      "mark": "silver",
      "speed": {
-      "text": "speed not measured"
+      "text": "full speed",
+      "pace": 1.0,
+      "worst": 0.9999,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -10599,7 +10701,10 @@
    "grade": "human-played",
    "mark": "silver",
    "speed": {
-    "text": "speed not measured"
+    "text": "runs at 0.9917 of the original's speed",
+    "pace": 0.9917,
+    "worst": 0.9964,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -10615,7 +10720,10 @@
      "grade": "human-played",
      "mark": "silver",
      "speed": {
-      "text": "speed not measured"
+      "text": "runs at 0.9917 of the original's speed",
+      "pace": 0.9917,
+      "worst": 0.9964,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -10672,9 +10780,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9878 of the original's speed",
-    "pace": 0.9878,
-    "date": "2026-12-24"
+    "text": "full speed",
+    "pace": 1.0016,
+    "worst": 0.9995,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -10691,9 +10800,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9878 of the original's speed",
-      "pace": 0.9878,
-      "date": "2026-12-24"
+      "text": "full speed",
+      "pace": 1.0016,
+      "worst": 0.9995,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -11032,7 +11142,8 @@
    "speed": {
     "text": "full speed",
     "pace": 1.0,
-    "date": "2026-12-23"
+    "worst": 0.9999,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -11050,7 +11161,8 @@
      "speed": {
       "text": "full speed",
       "pace": 1.0,
-      "date": "2026-12-23"
+      "worst": 0.9999,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -11069,9 +11181,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9933 of the original's speed",
-    "pace": 0.9933,
-    "date": "2026-12-23"
+    "text": "runs at 0.9922 of the original's speed",
+    "pace": 0.9922,
+    "worst": 0.9893,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -11090,9 +11203,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9933 of the original's speed",
-      "pace": 0.9933,
-      "date": "2026-12-23"
+      "text": "runs at 0.9922 of the original's speed",
+      "pace": 0.9922,
+      "worst": 0.9893,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -11264,9 +11378,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9938 of the original's speed",
-    "pace": 0.9938,
-    "date": "2026-12-24"
+    "text": "runs at 0.9932 of the original's speed",
+    "pace": 0.9932,
+    "worst": 0.9929,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -11284,9 +11399,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9938 of the original's speed",
-      "pace": 0.9938,
-      "date": "2026-12-24"
+      "text": "runs at 0.9932 of the original's speed",
+      "pace": 0.9932,
+      "worst": 0.9929,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -11305,9 +11421,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "full speed",
-    "pace": 1.0,
-    "date": "2026-12-23"
+    "text": "runs at 0.9978 of the original's speed",
+    "pace": 0.9978,
+    "worst": 0.9986,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -11326,9 +11443,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "full speed",
-      "pace": 1.0,
-      "date": "2026-12-23"
+      "text": "runs at 0.9978 of the original's speed",
+      "pace": 0.9978,
+      "worst": 0.9986,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -11346,7 +11464,7 @@
    "speed": {
     "text": "runs at 0.9958 of the original's speed",
     "pace": 0.9958,
-    "worst": 0.9744,
+    "worst": 0.9745,
     "date": "2026-12-25"
    },
    "variants": [
@@ -11365,7 +11483,7 @@
      "speed": {
       "text": "runs at 0.9958 of the original's speed",
       "pace": 0.9958,
-      "worst": 0.9744,
+      "worst": 0.9745,
       "date": "2026-12-25"
      }
     }
@@ -11385,9 +11503,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9993 of the original's speed",
-    "pace": 0.9993,
-    "date": "2026-12-23"
+    "text": "full speed",
+    "pace": 1.0006,
+    "worst": 1.0002,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -11406,9 +11525,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9993 of the original's speed",
-      "pace": 0.9993,
-      "date": "2026-12-23"
+      "text": "full speed",
+      "pace": 1.0006,
+      "worst": 1.0002,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -11426,8 +11546,8 @@
    "mark": "bronze",
    "speed": {
     "text": "full speed",
-    "pace": 1.0134,
-    "worst": 0.9926,
+    "pace": 1.0403,
+    "worst": 0.9871,
     "date": "2026-12-25"
    },
    "variants": [
@@ -11446,8 +11566,8 @@
      "mark": "bronze",
      "speed": {
       "text": "full speed",
-      "pace": 1.0134,
-      "worst": 0.9926,
+      "pace": 1.0403,
+      "worst": 0.9871,
       "date": "2026-12-25"
      }
     }
@@ -11537,9 +11657,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "full speed",
-    "pace": 1.0,
-    "date": "2026-12-23"
+    "text": "runs at 0.9971 of the original's speed",
+    "pace": 0.9971,
+    "worst": 0.9917,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -11556,9 +11677,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "full speed",
-      "pace": 1.0,
-      "date": "2026-12-23"
+      "text": "runs at 0.9971 of the original's speed",
+      "pace": 0.9971,
+      "worst": 0.9917,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -12018,9 +12140,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.999 of the original's speed",
-    "pace": 0.999,
-    "date": "2026-12-24"
+    "text": "full speed",
+    "pace": 1.0292,
+    "worst": 0.906,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -12038,9 +12161,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.999 of the original's speed",
-      "pace": 0.999,
-      "date": "2026-12-24"
+      "text": "full speed",
+      "pace": 1.0292,
+      "worst": 0.906,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -12056,9 +12180,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "full speed",
-    "pace": 1.0,
-    "date": "2026-12-24"
+    "text": "runs at 0.9824 of the original's speed",
+    "pace": 0.9824,
+    "worst": 0.96,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -12074,9 +12199,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "full speed",
-      "pace": 1.0,
-      "date": "2026-12-24"
+      "text": "runs at 0.9824 of the original's speed",
+      "pace": 0.9824,
+      "worst": 0.96,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -12240,9 +12366,9 @@
    "grade": "human-played",
    "mark": "silver",
    "speed": {
-    "text": "runs at 0.9982 of the original's speed",
-    "pace": 0.9982,
-    "worst": 0.9979,
+    "text": "runs at 0.998 of the original's speed",
+    "pace": 0.998,
+    "worst": 0.9999,
     "date": "2026-12-25"
    },
    "variants": [
@@ -12259,9 +12385,9 @@
      "grade": "human-played",
      "mark": "silver",
      "speed": {
-      "text": "runs at 0.9982 of the original's speed",
-      "pace": 0.9982,
-      "worst": 0.9979,
+      "text": "runs at 0.998 of the original's speed",
+      "pace": 0.998,
+      "worst": 0.9999,
       "date": "2026-12-25"
      }
     }
@@ -12424,9 +12550,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.978 of the original's speed",
-    "pace": 0.978,
-    "date": "2026-12-23"
+    "text": "runs at 0.9782 of the original's speed",
+    "pace": 0.9782,
+    "worst": 0.9779,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -12444,9 +12571,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.978 of the original's speed",
-      "pace": 0.978,
-      "date": "2026-12-23"
+      "text": "runs at 0.9782 of the original's speed",
+      "pace": 0.9782,
+      "worst": 0.9779,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -12465,9 +12593,10 @@
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9938 of the original's speed",
-    "pace": 0.9938,
-    "date": "2026-12-24"
+    "text": "runs at 0.9939 of the original's speed",
+    "pace": 0.9939,
+    "worst": 0.9922,
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -12486,9 +12615,10 @@
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9938 of the original's speed",
-      "pace": 0.9938,
-      "date": "2026-12-24"
+      "text": "runs at 0.9939 of the original's speed",
+      "pace": 0.9939,
+      "worst": 0.9922,
+      "date": "2026-12-25"
      }
     }
    ]
@@ -12507,7 +12637,7 @@
     "text": "runs at 0.9991 of the original's speed",
     "pace": 0.9991,
     "worst": 0.9966,
-    "date": "2026-12-24"
+    "date": "2026-12-25"
    },
    "variants": [
     {
@@ -12526,7 +12656,7 @@
       "text": "runs at 0.9991 of the original's speed",
       "pace": 0.9991,
       "worst": 0.9966,
-      "date": "2026-12-24"
+      "date": "2026-12-25"
      }
     }
    ]

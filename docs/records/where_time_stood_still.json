@@ -318,11 +318,11 @@
  "version": "1.1",
  "speed": {
   "build": "09c4b1abac6743ac58dd8b824ee03835",
-  "pace": 0.9982,
-  "worst": 0.9979,
+  "pace": 0.998,
+  "worst": 0.9999,
   "how": "emulator (JNext), start + speed test against where_time_stood_still.nex",
-  "frames": 1162,
-  "updates": 188,
+  "frames": 1050,
+  "updates": 167,
   "date": "2026-12-25"
  },
  "mark": {

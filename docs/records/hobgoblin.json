@@ -147,9 +147,12 @@
  ],
  "speed": {
   "build": "cfe1a6306acf8df225c0a41edd64536a",
-  "pace": 1.0,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-24"
+  "pace": 0.9999,
+  "worst": 0.9998,
+  "how": "emulator (JNext), start + speed test against hobgoblin.nex",
+  "frames": 1471,
+  "updates": 698,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

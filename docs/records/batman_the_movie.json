@@ -132,62 +132,6 @@
    "build": "00f5f9dd"
   }
  ],
- "speed": {
-  "build": "00f5f9ddd222aa094d4e2409199ae04f",
-  "pace": 1.0,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-23"
- },
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-23",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "sprite-colours-fixed",
-    "items-no-attr-squares",
-    "pace-min-096",
-    "paint-required",
-    "outline-default-on"
-   ],
-   "build": "00f5f9ddd222aa094d4e2409199ae04f",
-   "date": "2026-12-23",
-   "na": {
-    "taste-calls-as-options": "the original has no see-through effect (notes)"
-   },
-   "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 259, (114, 100): look there)",
-    "player-colour": "21 of 25 figures shown have it (dark white, the default), not confirmed as the player: look",
-    "outline-1px-4way": "look item c: the outline of 2 of 10 figure(s), never read at any moment (first frame 559 (build frame 558) at (32, 128): the edge's colour also goes on inside at 75 % of the places); the outline of 1 black figure(s) beside outlined ones (first frame 559 (build frame 558) at (108, 50)): a black outline would look the same: look",
-    "figure-holes-see-through": "look item h: the gaps of 2 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 559 (build frame 558) at (32, 103))"
-   },
-   "look_open": {
-    "c": "the outline of 2 of 10 figure(s), never read at any moment (first frame 559 (build frame 558) at (32, 128): the edge's colour also goes on inside at 75 % of the",
-    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 259, (114, 100): look there)",
-    "h": "the gaps of 2 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 559 (build frame 558) at (32, 103))"
-   },
-   "pace": 1.0,
-   "b2": "2026-12-23"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "00f5f9ddd222aa094d4e2409199ae04f",
-    "note": "not recorded",
-    "mark": "beta",
-    "earned": "2026-12-23",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
- },
  "checked": {
   "deps": {
    "asm/batman_the_movie_hooks.asm": "4800a9af2791cd01",
@@ -248,5 +192,64 @@
   "date": "2026-12-25",
   "accepted": "batman_the_movie",
   "via": "registered"
+ },
+ "speed": {
+  "build": "00f5f9ddd222aa094d4e2409199ae04f",
+  "pace": 1.0,
+  "worst": 1.0,
+  "how": "emulator (JNext), start + speed test against batman_the_movie.nex",
+  "frames": 1462,
+  "updates": 482,
+  "date": "2026-12-25"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-23",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "00f5f9ddd222aa094d4e2409199ae04f",
+   "date": "2026-12-23",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 259, (114, 100): look there)",
+    "player-colour": "21 of 25 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 2 of 10 figure(s), never read at any moment (first frame 559 (build frame 558) at (32, 128): the edge's colour also goes on inside at 75 % of the places); the outline of 1 black figure(s) beside outlined ones (first frame 559 (build frame 558) at (108, 50)): a black outline would look the same: look",
+    "figure-holes-see-through": "look item h: the gaps of 2 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 559 (build frame 558) at (32, 103))"
+   },
+   "look_open": {
+    "c": "the outline of 2 of 10 figure(s), never read at any moment (first frame 559 (build frame 558) at (32, 128): the edge's colour also goes on inside at 75 % of the",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 259, (114, 100): look there)",
+    "h": "the gaps of 2 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 559 (build frame 558) at (32, 103))"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-23"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "00f5f9ddd222aa094d4e2409199ae04f",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-23",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

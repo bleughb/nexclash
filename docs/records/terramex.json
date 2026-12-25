@@ -146,9 +146,12 @@
  },
  "speed": {
   "build": "cf48d84d1dd6056c5bacd79ca8f9df54",
-  "pace": 0.9933,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-23"
+  "pace": 0.9922,
+  "worst": 0.9893,
+  "how": "emulator (JNext), start + speed test against terramex.nex",
+  "frames": 1460,
+  "updates": 633,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

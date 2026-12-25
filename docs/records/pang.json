@@ -155,9 +155,12 @@
  ],
  "speed": {
   "build": "0ac348b7db5c78e38bcac57700bfddf6",
-  "pace": 0.9986,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-24"
+  "pace": 0.9992,
+  "worst": 0.9981,
+  "how": "emulator (JNext), start + speed test against pang.nex",
+  "frames": 1436,
+  "updates": 647,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

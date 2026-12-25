@@ -149,66 +149,6 @@
    "why": "Intentional three-byte jump to the IM 1 hook (e_isr) in the alt ROM image 1; the verify follows it at every recorded interrupt, and the displaced instructions run at its end"
   }
  ],
- "speed": {
-  "build": "d5771f63064d4ac67b0c123fde88a01c",
-  "pace": 0.999,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-24"
- },
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-24",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "outline-1px-4way",
-    "pace-min-096",
-    "figure-holes-see-through",
-    "paint-required",
-    "outline-default-on"
-   ],
-   "build": "d5771f63064d4ac67b0c123fde88a01c",
-   "date": "2026-12-24",
-   "na": {
-    "taste-calls-as-options": "the original has no see-through effect (notes)"
-   },
-   "not_judged": {
-    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
-    "sprite-colours-fixed": "look item f: 1 figure(s) only crossed cells whose ink is their colour (first at frame 160 (224, 32)): one read from the cell would look the same",
-    "player-colour": "4 of 4 figures shown have it (dark white, the default), not confirmed as the player: look",
-    "items-no-attr-squares": "look item g: 1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 411, cell (28, 4)): the figure's own square, or scenery? Look"
-   },
-   "look_open": {
-    "d": "which figure is in front: no overlap at any moment tells it",
-    "f": "1 figure(s) only crossed cells whose ink is their colour (first at frame 160 (224, 32)): one read from the cell would look the same",
-    "g": "1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 411, cell (28, 4)): the figure's own square, or s"
-   },
-   "pace": 0.999,
-   "b2": "2026-12-24"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "d5771f63064d4ac67b0c123fde88a01c",
-    "note": "not recorded",
-    "builds": {
-     "nooutline": "b5b320776e58b85d536320fef4c5be56",
-     "steps": "5ce16fb76aeb536c1ddd1ead305138a3"
-    },
-    "mark": "beta",
-    "earned": "2026-12-24",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
- },
  "checked": {
   "deps": {
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
@@ -266,5 +206,68 @@
   "date": "2026-12-25",
   "accepted": "venturama",
   "via": "registered"
+ },
+ "speed": {
+  "build": "d5771f63064d4ac67b0c123fde88a01c",
+  "pace": 1.0292,
+  "worst": 0.906,
+  "how": "emulator (JNext), start + speed test against venturama.nex",
+  "frames": 2367,
+  "updates": 200,
+  "date": "2026-12-25"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "d5771f63064d4ac67b0c123fde88a01c",
+   "date": "2026-12-24",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "sprite-colours-fixed": "look item f: 1 figure(s) only crossed cells whose ink is their colour (first at frame 160 (224, 32)): one read from the cell would look the same",
+    "player-colour": "4 of 4 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: 1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 411, cell (28, 4)): the figure's own square, or scenery? Look"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "f": "1 figure(s) only crossed cells whose ink is their colour (first at frame 160 (224, 32)): one read from the cell would look the same",
+    "g": "1 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 411, cell (28, 4)): the figure's own square, or s"
+   },
+   "pace": 0.999,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "d5771f63064d4ac67b0c123fde88a01c",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "b5b320776e58b85d536320fef4c5be56",
+     "steps": "5ce16fb76aeb536c1ddd1ead305138a3"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

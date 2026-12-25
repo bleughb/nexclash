@@ -198,8 +198,11 @@
  "speed": {
   "build": "51bfc910559de0c97b274a0af494bbdc",
   "pace": 1.0,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-23"
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against quadrax.nex",
+  "frames": 1450,
+  "updates": 485,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

@@ -201,9 +201,12 @@
  },
  "speed": {
   "build": "73f3359fff55d5ffc06e02f931099d77",
-  "pace": 0.9852,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-23"
+  "pace": 1.0152,
+  "worst": 1.0138,
+  "how": "emulator (JNext), start + speed test against dustin.nex",
+  "frames": 1444,
+  "updates": 350,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

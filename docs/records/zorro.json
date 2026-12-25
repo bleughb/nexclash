@@ -148,9 +148,12 @@
  ],
  "speed": {
   "build": "aaf05804800f5ddfa235535f62df06d0",
-  "pace": 0.9938,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-24"
+  "pace": 0.9939,
+  "worst": 0.9922,
+  "how": "emulator (JNext), start + speed test against zorro.nex",
+  "frames": 1439,
+  "updates": 427,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "beta",

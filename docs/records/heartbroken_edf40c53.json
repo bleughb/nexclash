@@ -164,8 +164,8 @@
  },
  "speed": {
   "build": "0b5a888b99ecc8ef22cc2ecccf7cd6ae",
-  "pace": 0.9937,
-  "worst": 0.9945,
+  "pace": 0.9931,
+  "worst": 0.9937,
   "how": "emulator (JNext), start + speed test against heartbroken_edf40c53.nex",
   "frames": 1214,
   "updates": 341,

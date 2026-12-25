@@ -128,8 +128,11 @@
  "speed": {
   "build": "32f9e3debf3266110ce4562c0d83555c",
   "pace": 1.0,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-23"
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against terra_cresta.nex",
+  "frames": 1291,
+  "updates": 514,
+  "date": "2026-12-25"
  },
  "mark": {
   "mark": "bronze",

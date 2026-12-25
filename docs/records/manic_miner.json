@@ -248,11 +248,11 @@
  },
  "speed": {
   "build": "57e9b6df0fc78205566d09648a9553a5",
-  "pace": 0.9924,
-  "worst": 0.9873,
+  "pace": 0.9923,
+  "worst": 0.9869,
   "how": "emulator (JNext), start + speed test against manic_miner.nex",
-  "frames": 2160,
-  "updates": 478,
+  "frames": 2103,
+  "updates": 465,
   "date": "2026-12-25"
  },
  "mark": {

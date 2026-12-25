@@ -259,11 +259,11 @@
  },
  "speed": {
   "build": "c08867f3174b9b8c73cbad5af84d25c7",
-  "pace": 0.9996,
-  "worst": 0.9947,
+  "pace": 0.9995,
+  "worst": 0.9959,
   "how": "emulator (JNext), start + speed test against cybernoid.nex",
-  "frames": 1002,
-  "updates": 496,
+  "frames": 1982,
+  "updates": 980,
   "date": "2026-12-25"
  },
  "mark": {

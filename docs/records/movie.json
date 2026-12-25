@@ -323,11 +323,11 @@
  },
  "speed": {
   "build": "ca40e11410641189f5dcbd190bb5a2a4",
-  "pace": 0.9996,
-  "worst": 0.9993,
+  "pace": 1.0002,
+  "worst": 1.0001,
   "how": "emulator (JNext), start + speed test against movie.nex",
-  "frames": 1040,
-  "updates": 221,
+  "frames": 1045,
+  "updates": 222,
   "date": "2026-12-25"
  },
  "mark": {

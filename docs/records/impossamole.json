@@ -325,6 +325,15 @@
   },
   "date": "2026-12-02"
  },
+ "speed": {
+  "build": "5f705c8398ed2c168792661d1b4edf21",
+  "pace": 0.995,
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against impossamole-tape-entry.nex",
+  "frames": 1044,
+  "updates": 988,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

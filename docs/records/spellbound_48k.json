@@ -218,6 +218,15 @@
   "accepted": "spellbound_48k",
   "via": "registered"
  },
+ "speed": {
+  "build": "c0c4022446809afcf0f7b4713adc487d",
+  "pace": 0.9917,
+  "worst": 0.9964,
+  "how": "emulator (JNext), start + speed test against spellbound_48k.nex",
+  "frames": 2066,
+  "updates": 2649,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "silver",
   "version": "1.0",

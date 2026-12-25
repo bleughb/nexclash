@@ -262,11 +262,11 @@
  },
  "speed": {
   "build": "bec789df7542c322307f9f374da434d5",
-  "pace": 1.1527,
-  "worst": 1.0154,
+  "pace": 1.1441,
+  "worst": 1.0478,
   "how": "emulator (JNext), start + speed test against barbarian_the_ultimate_warrior.nex",
-  "frames": 1139,
-  "updates": 242,
+  "frames": 1115,
+  "updates": 240,
   "date": "2026-12-25"
  },
  "mark": {

@@ -143,64 +143,6 @@
    "build": "66dd8e8a"
   }
  ],
- "speed": {
-  "build": "66dd8e8a03b51785670a94d4fe6cb7ce",
-  "pace": 0.9804,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-24"
- },
- "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-24",
-  "by": "stage B2",
-  "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-  },
-  "rules": {
-   "ids": [
-    "sprites-solid-depth",
-    "outline-1px-4way",
-    "pace-min-096",
-    "paint-required",
-    "outline-default-on",
-    "taste-calls-as-options"
-   ],
-   "build": "66dd8e8a03b51785670a94d4fe6cb7ce",
-   "date": "2026-12-24",
-   "not_judged": {
-    "sprite-colours-fixed": "look item f: 2 figure(s) only crossed cells whose ink is their colour (first at frame 34 (180, 73)): one read from the cell would look the same",
-    "player-colour": "11 of 19 figures shown have it (dark white, the default), not confirmed as the player: look",
-    "items-no-attr-squares": "look item g: 2 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 325 (build frame 326), cell (1, 12)): the figure's own square, or scenery? Look",
-    "figure-holes-see-through": "look item h: the gaps of 8 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 325 (build frame 326) at (163, 65))"
-   },
-   "look_open": {
-    "f": "2 figure(s) only crossed cells whose ink is their colour (first at frame 34 (180, 73)): one read from the cell would look the same",
-    "g": "2 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 325 (build frame 326), cell (1, 12)): the figure'",
-    "h": "the gaps of 8 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 325 (build frame 326) at (163, 65))"
-   },
-   "pace": 0.9804,
-   "b2": "2026-12-24"
-  },
-  "history": [
-   {
-    "version": "1.0",
-    "date": null,
-    "build": "66dd8e8a03b51785670a94d4fe6cb7ce",
-    "note": "not recorded",
-    "builds": {
-     "nooutline": "de12857bc0f08c6b3aae9f64bf6d2f55",
-     "seethrough": "ed808b1fdc2015f3b8c2d9cf1cd5dd08"
-    },
-    "mark": "beta",
-    "earned": "2026-12-24",
-    "by": "stage B2",
-    "evidence": {
-     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
-    }
-   }
-  ]
- },
  "checked": {
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
@@ -262,5 +204,66 @@
   "date": "2026-12-25",
   "accepted": "navy_moves",
   "via": "registered"
+ },
+ "speed": {
+  "build": "66dd8e8a03b51785670a94d4fe6cb7ce",
+  "pace": 0.9942,
+  "worst": 0.9917,
+  "how": "emulator (JNext), start + speed test against navy_moves.nex",
+  "frames": 1435,
+  "updates": 190,
+  "date": "2026-12-25"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-24",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "66dd8e8a03b51785670a94d4fe6cb7ce",
+   "date": "2026-12-24",
+   "not_judged": {
+    "sprite-colours-fixed": "look item f: 2 figure(s) only crossed cells whose ink is their colour (first at frame 34 (180, 73)): one read from the cell would look the same",
+    "player-colour": "11 of 19 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: 2 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 325 (build frame 326), cell (1, 12)): the figure's own square, or scenery? Look",
+    "figure-holes-see-through": "look item h: the gaps of 8 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 325 (build frame 326) at (163, 65))"
+   },
+   "look_open": {
+    "f": "2 figure(s) only crossed cells whose ink is their colour (first at frame 34 (180, 73)): one read from the cell would look the same",
+    "g": "2 figure(s) on attribute cells unlike those round them, as the original has them, at every moment (first frame 325 (build frame 326), cell (1, 12)): the figure'",
+    "h": "the gaps of 8 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 325 (build frame 326) at (163, 65))"
+   },
+   "pace": 0.9804,
+   "b2": "2026-12-24"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "66dd8e8a03b51785670a94d4fe6cb7ce",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "de12857bc0f08c6b3aae9f64bf6d2f55",
+     "seethrough": "ed808b1fdc2015f3b8c2d9cf1cd5dd08"
+    },
+    "mark": "beta",
+    "earned": "2026-12-24",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
