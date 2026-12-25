@@ -38,6 +38,12 @@
    "text": "The painter window's beam reads, target and pad cost about 800 of its 1,112 T a call at 28 MHz.",
    "quote": "the painter window's beam reads, target and pad cost about 800 of its 1,112 T a call at 28 MHz",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/exolon.md",
+   "text": "An upload nested at the start of the plot's window cost 4.5 % of the speed (0.957 in 1.2, 1.006 before): the nest's bookkeeping counted K times at each figure. Upload as debt first, then open the window: 1.000.",
+   "quote": "the bookkeeping of the nest was counted K (6.5) times at each figure",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",
