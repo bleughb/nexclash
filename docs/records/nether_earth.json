@@ -537,6 +537,15 @@
   "accepted": "nether_earth",
   "via": "registered"
  },
+ "speed": {
+  "build": "61a2425aacff5ea8f4cbe2511ad011f3",
+  "pace": 0.947,
+  "worst": 0.9442,
+  "how": "emulator (JNext), start + speed test against nether_earth.nex",
+  "frames": 1368,
+  "updates": 138,
+  "date": "2026-12-25"
+ },
  "mark": {
   "mark": "bronze",
   "version": "1.0",

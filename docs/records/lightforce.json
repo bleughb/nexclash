@@ -332,11 +332,11 @@
  },
  "speed": {
   "build": "353b79a714f4b9d50651451dd2d629c4",
-  "pace": 0.9989,
-  "worst": 0.9998,
+  "pace": 0.9994,
+  "worst": 0.9994,
   "how": "emulator (JNext), start + speed test against lightforce.nex",
-  "frames": 1856,
-  "updates": 795,
+  "frames": 1833,
+  "updates": 1279,
   "date": "2026-12-25"
  },
  "mark": {

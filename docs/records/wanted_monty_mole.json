@@ -470,11 +470,11 @@
  },
  "speed": {
   "build": "1a6a8825cf7827625656a70cbc68a521",
-  "pace": 1.0135,
-  "worst": 1.0021,
+  "pace": 1.0231,
+  "worst": 1.0212,
   "how": "emulator (JNext), start + speed test against wanted_monty_mole.nex",
-  "frames": 1272,
-  "updates": 341,
+  "frames": 5359,
+  "updates": 978,
   "date": "2026-12-25"
  },
  "mark": {

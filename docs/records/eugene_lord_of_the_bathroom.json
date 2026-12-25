@@ -248,11 +248,11 @@
  },
  "speed": {
   "build": "41d9cef25d5ee150d0fee2957fdb488a",
-  "pace": 0.9979,
-  "worst": 0.9383,
+  "pace": 0.9852,
+  "worst": 0.9807,
   "how": "emulator (JNext), start + speed test against eugene_lord_of_the_bathroom.nex",
-  "frames": 1433,
-  "updates": 38,
+  "frames": 1083,
+  "updates": 4240,
   "date": "2026-12-25"
  },
  "mark": {

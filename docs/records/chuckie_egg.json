@@ -200,11 +200,11 @@
  "canary": 1,
  "speed": {
   "build": "dcd7f744a73eb59e7ce3236b57c8cef9",
-  "pace": 0.9842,
-  "worst": 0.971,
+  "pace": 0.9906,
+  "worst": 0.9905,
   "how": "emulator (JNext), start + speed test against chuckie_egg.nex",
-  "frames": 1391,
-  "updates": 486,
+  "frames": 1385,
+  "updates": 152,
   "date": "2026-12-25"
  },
  "mark": {
