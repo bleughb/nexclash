@@ -6,7 +6,7 @@ Techniques: `detect.tracked-unit`, `detect.routine-removal`
 Stage: 3 done (verified): full replay of the one recording (77,715 frames) IDENTICAL, 6 of 6 negative controls caught.
 Inputs: game.z80 and the recording (77,715 frames; the survey stopped at 5,001), staged under the record name.
 Start with: owner play of el_misterio_del_nilo_sprites.nex (figure colours, speed), then rooms the recording does not reach.
-Open: not covered: rooms, enemies, menus and pause screens the recording does not reach; the hooks add about 5 percent of game time and there is no pace limiter.
+Open: not covered: rooms, enemies, menus and pause screens the recording does not reach; no pace limiter (1.1 runs at 0.998 in JNext). 1.1 on a board.
 
 ## Snapshot and start (0b)
 48K, PC 0x9378 in RAM (the game, not a loader), IM 1, DI, SP 0x5CEE, border 0. BASIC line 10 CLEAR 65535 only, no USR target. Plain game.nex: boots in the simulated check; warning: no proven-safe tail location, converter default used; the printer buffer 0x5B00-0x5BFF is read before it is written, so the build needs keep_printer_buffer.
@@ -39,7 +39,16 @@ Always ask: whether objects carried or thrown, shots, doors and pickups count as
 Also: recording gaps: only the first rooms reached; other rooms and enemies need a longer recording; keyboard controls unknown.
 Attach: preview.png, game.nex (plain, hardware test).
 
+## 1.1 (2026-12-25): the original's speed
+1.0 ran at 0.943: on 1,500 frames of the recording the hooks added 9.2 % of the time, now 2.4 % (T a call at 3.5 MHz: figure 12,000 to 4,570,
+commit 1,610 to 575, window 700 to 370). JNext 0.998. The pictures are the same byte for byte. In order of gain: the picture builder asks for the
+foreground tile once a tile, not once a line, and jumps over hidden pieces; the game's own figure set-up runs at 28 MHz too; the picture buffer
+is cleared by pushes and sent by OUTIs; the loops over 128 sprites and 32 figures stop at the last one in use.
+Left: the composer still works on figures nobody sees (its store is CP (HL)).
+
 ## Lessons
+- [kb lesson.optimise-hooks-after-finding-the-pace: count the hooks' T on the same frames] worked (1.1): two JNext runs drift apart in this game
+  and swing by 2 %; the replay's own T counts put each change in order.
 - [local: findings of this game only] The figures reach the screen only through a 3-byte LDIR copier from a back buffer at 0xF900, and no figure code writes attributes, so the clash is purely cell-colour.
 
 ## Friction
@@ -56,6 +65,7 @@ Attach: preview.png, game.nex (plain, hardware test).
 - patch.pace-limiter: no help: not needed, slowdown about 5 percent
 
 ## Lesson use
+- lesson.optimise-hooks-after-finding-the-pace: used (1.1)
 - [none: read the survey list only]
 
 ## Stage log

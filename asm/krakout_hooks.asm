@@ -15,10 +15,11 @@ CODE_PAGE EQU 24
 ROM_PAGE EQU 25
 PAT_PAGE EQU 26                 ; two pages of 128-byte patterns (one 16K bank)
 NSKIP   EQU 6                   ; images 0-5 lie in the system variables (keyboard state, FRAMES ...): not static, no sprite
+NFREE   EQU 96                  ; flags of the restore's scan done at 28 MHz (three rows; figures start at the fourth)
 NFIG    EQU 16                  ; figures a frame the table holds
 NIMG    EQU 96                  ; images in the graphics table, 32 bytes each
 HLIB_V_R EQU v_r
-DELTA_FIG EQU 117                ; R: original M1s minus the hook's (hooklib.r_delta), measured by the verify
+DELTA_FIG EQU 17                ; R: original M1s minus the hook's (hooklib.r_delta), measured by the verify
 DELTA_COM EQU 117
 DELTA_CLR EQU 116
 
@@ -27,10 +28,11 @@ DELTA_CLR EQU 116
 page:
         INCLUDE "lib/hlib_r.asm"
 ; ---------------------------------------------------------------- figure: IX = the record, SP+2 = the caller's return
-fig:    HLIB_R_IN
-        push af
-        push bc
-        HLIB_SPEED_IN_SP
+; It runs the game's own address helper too, at 28 MHz (that time pays for the hook's way in and out). The helper sets A, F, B, C and L:
+; nothing of them is kept.
+fig:    ld a,r
+        ld (v_r),a
+        HLIB_SPEED_IN_ABC v_spd
         push de
         push hl
         ld a,(v_n)
@@ -107,28 +109,47 @@ fig:    HLIB_R_IN
         call hlib_r_set
         pop hl
         pop de
-.neg_spd: HLIB_SPEED_OUT_SP
-        pop bc
-        pop af
-        HLIB_R_OUT
+        call SITE_LOCAL_FIGURE_ADDRESS
+        ld (v_a),a
+        ld a,(v_r+1)
+        ld r,a
+        ld a,(v_spd)
+.neg_spd: nextreg 0x07,a
+        ld a,(v_a)
         ret
 
 ; ---------------------------------------------------------------- commit: write the noted sprites, hide the others
-com:    HLIB_R_IN
-        push af
+; Then the first NFREE flags of the restore's own scan, at 28 MHz (the rows no figure reaches: the time the hooks take is paid back
+; here). The restore goes on from the last clear flag. It sets A, F and HL itself: nothing of them is kept.
+com:    ld a,r
+        ld (v_r),a
         push bc
-        HLIB_SPEED_IN_SP
+        HLIB_SPEED_IN_ABC v_spd
         push de
-        push hl
         call put
-        ld a,DELTA_COM
+        ld hl,(SITE_LOCAL_RESTORE_ENTRY+1) ; the scan's start, from the restore's own LD HL
+        ld b,NFREE
+        xor a
+.scan:  inc hl
+        or (hl)
+        jr nz,.hit
+        djnz .scan
+        jr .n
+.hit:   dec hl                  ; a flag is set here: the restore's to find
+.n:     ld a,NFREE
+        sub b
+        ld b,a
+        add a,a
+        add a,b                 ; the scan's three instructions a flag, for R
+        add a,DELTA_COM
         call hlib_r_set
-        pop hl
         pop de
-        HLIB_SPEED_OUT_SP
         pop bc
-        pop af
-        HLIB_R_OUT
+        ld a,(v_r+1)
+        ld r,a
+        ld a,(v_spd)
+        nextreg 0x07,a
+        xor a
         ret
 
 ; ---------------------------------------------------------------- clear: every sprite hidden
@@ -198,6 +219,8 @@ v_n:    db 0                    ; sprites noted this frame
 v_prev: db 0                    ; sprites written at the last commit
 v_ovf:  db 0                    ; figures past the table (counted, never in a good run)
 v_bad:  db 0                    ; figures whose graphic is not in the table (counted)
+v_spd:  db 0                    ; the caller's speed
+v_a:    db 0                    ; the address helper's A
 vars_end:
         ORG 0x3640
 figs:   ds 5 * NFIG,0
@@ -209,16 +232,16 @@ page_end:
 ; ---- veneers: the same bytes in the ROM the game sees and in the code page
         ORG 0x386E
 ven:
-; the composer's CALL of its address helper -> CALL h_fig: the body, then the displaced jump to the helper
+; the composer's CALL of its address helper -> CALL h_fig: the body, which runs the helper itself
 h_fig:  nextreg 0x51,CODE_PAGE
         call fig
         nextreg 0x51,255
-        jp SITE_LOCAL_FIGURE_ADDRESS
-; the frame routine's CALL of the tile restore -> CALL h_com: the body, then the restore
+        ret
+; the frame routine's CALL of the tile restore -> CALL h_com: the body, then the restore from where the body's scan stopped
 h_com:  nextreg 0x51,CODE_PAGE
         call com
         nextreg 0x51,255
-        jp SITE_LOCAL_RESTORE_ENTRY
+        jp SITE_LOCAL_RESTORE_ENTRY+4
 ; the screen clear's LD HL,screen -> JP h_clr: the body, then the displaced load and on
 h_clr:  nextreg 0x51,CODE_PAGE
         call clr

@@ -2,6 +2,10 @@
 
 ## Next session
 
+1.3 (2026-12-25): the original's speed again. 1.2 ran at 0.957 of it in JNext, 1.1 at 1.006: 1.2 uploads at the plot's entry, nested inside
+the pace window it had just opened, so the bookkeeping of the nest was counted K (6.5) times at each figure. Now the upload is debt and the
+window opens after it: 1.000 (worst third 0.997). Same upload order, same pictures. Open: 1.3 on a board.
+
 Player report 2026-12-20 on release 1.1 (default colours): "hero is constantly flashing because
 one walking sprite is brighter than others". Reproduced in OverSpec: on some walking frames the
 hero shows two poses at once (denser white), with no colour change (palette offset 15 on every
@@ -223,6 +227,8 @@ NextZXOS, RAM and package hash. These are requested checks, not claims of hardwa
   Keep the phase rows and update-keyed state proof, including failed trials.
 - [local: Exolon empty effects] Profile the deliberate blank drawing separately from real effects;
   passing blank padding through the full sprite hook cost more than the original plot itself.
+- [kb lesson.pace-window-overhead: a nested upload at the start of a K window] failed (1.2): 4.5 % slow, unseen because the pace runs were
+  not repeated after the change; opening the window after the upload gave the speed back (1.3). A hook moved = the speed test again.
 
 - [kb lesson.divmmc-3dxx-paging-suspect: Exolon native trap] The first relocated padding copy at 3D80 passed the simple model but
   stopped native JNext after 17 updates. The 3Dxx DivMMC automatic-paging region is a suspected cause;
@@ -256,6 +262,7 @@ NextZXOS, RAM and package hash. These are requested checks, not claims of hardwa
   offset and the painter's colour per frame first, then compare pictures per frame.
 
 ## Lesson use
+- lesson.pace-window-overhead: used (1.3)
 - lesson.cache-spare-slots: corrected: "prepare all parts before one attribute burst" held, but at the
   exit, after the kept ULA plot; the parts now go up at the plot's entry.
 

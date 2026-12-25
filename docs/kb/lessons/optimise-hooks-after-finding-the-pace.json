@@ -15,6 +15,12 @@
    "text": "2026-10-01 speed build 7559f940 (direct conversion, 256K pattern store, sprites per piece): still slower than the original, music slows; the frame limiter build cbb5a1d4 was very smooth.",
    "quote": "hardware: still slower than the original, music slows",
    "shown_on": "hardware"
+  },
+  {
+   "game": "games/el_misterio_del_nilo.md",
+   "shown_on": "jnext",
+   "text": "Timed runs of a game with random numbers swing by 2 %; the replay's T counts of each hook on the same 1,500 frames ordered the work: 9.2 % to 2.4 % of the time, pace 0.943 to 0.998.",
+   "quote": "the replay's own T counts put each change in order"
   }
  ],
  "level": "observed",
