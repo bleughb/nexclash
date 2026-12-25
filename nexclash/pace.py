@@ -34,7 +34,7 @@ NO_PASS = 3000                    # frames after the start keys with no pass at 
 DUP_T = 20000                     # T: a second probe hit closer than this around an interrupt is suspect (Booty's guard)
 
 
-def script(prog, prof, probe, updates, seed, orig, max_frames, state=(), candidates=None, frames=None):
+def script(prog, prof, probe, updates, seed, orig, max_frames, state=(), candidates=None, frames=None, stamps=False):
     s = J.Script(J.start_frame(prog))
     s.var('u')
     s.start_line(prog)
@@ -45,9 +45,13 @@ def script(prog, prof, probe, updates, seed, orig, max_frames, state=(), candida
         p0 = prof.get('play_from_orig', prof.get('play_from', 0)) if orig else prof.get('play_from', 0)
         s.frame_input(J.schedule(prof, frames, seed, orig))
         for i, a in enumerate(candidates):
+            if stamps:                        # every run of it with its clock (hits())
+                s.rule('on execute %d when FRAME >= %d do\n  log "HIT A=%d C=${CYCLE}"\nend\n' % (a, p0 + s.off, a))
+                continue
             s.var('c%d' % i)
             s.rule('on execute %d when FRAME >= %d do\n  set c%d = c%d + 1\nend\n' % (a, p0 + s.off, i, i))
-        s.at(frames, ''.join('  log "CC A=%d N=${c%d}"\n' % (a, i) for i, a in enumerate(candidates)))
+        if not stamps:
+            s.at(frames, ''.join('  log "CC A=%d N=${c%d}"\n' % (a, i) for i, a in enumerate(candidates)))
         s.exit_at(frames)
         return s.text()
     st = ''.join(' S%d=${mem[%d]}' % (i, a) for i, a in enumerate(state))
@@ -134,19 +138,48 @@ def detect(orig, prof, card, home, work, seed, frames=3000, build=None):
         a, mode, span, mode * 50.0 / span, k)
 
 
-def other(work, probe, share, tried=()):
-    """Another address out of what detect() counted in `work`, for one that runs once per figure: the count nearest share x the first one's (share:
-    the game's loops for each run of `probe`), within a tenth, that most addresses have -> its lowest address, or None."""
+FRAME = MHZ28 / 50
+
+
+def beat(clocks):
+    """(share of the runs in bursts, how uneven the others are, the usual gap in frames) of one address's runs: once per game loop is an even
+    beat (1.4 in The Sacred Armour of Antiriad), once per figure comes in bursts or unevenly (3 there)."""
+    gaps = sorted((b - a) / FRAME for a, b in zip(clocks, clocks[1:]))
+    if len(gaps) < 20:
+        return 1.0, 99.0, 0.0
+    lo, mid, hi = (gaps[len(gaps) * k // 10] for k in (1, 5, 9))
+    return sum(g < 0.3 * hi for g in gaps) / len(gaps), hi / max(lo, 1e-9), mid
+
+
+def steadiest(hits, burst=0.1):
+    """{address: clocks} -> the address that marks the game's loop: no bursts, an even beat; of the evenest the one that runs most, then the lowest. One
+    that follows the interrupt alone (every frame to 2 %) would call any build full speed: never taken. None: no such address."""
+    ok = {}
+    for a, c in hits.items():
+        share, uneven, mid = beat(c)
+        if share <= burst and uneven <= 2 and not (uneven < 1.05 and abs(mid - 1) < 0.02):
+            ok[a] = (uneven, len(c))
+    if not ok:
+        return None
+    best = min(u for u, _ in ok.values())
+    return min((a for a, (u, n) in ok.items() if u <= 1.15 * best), key=lambda a: (-ok[a][1], a))
+
+
+def other(orig, prof, card, home, work, seed, frames):
+    """Another address out of what detect() counted in `work`, for one that comes in bursts: one more run of the original notes when the lowest
+    address of each count runs -> steadiest(), or None."""
     try:
         n = {int(a, 16): c for a, c in json.load(open(os.path.join(work, 'detect.json'), encoding='utf-8')).items()}
     except (OSError, ValueError):
         return None
-    want = n.get(probe, 0) * share
-    near = {a: c for a, c in n.items() if want and abs(c - want) <= want / 10 and a not in tried and c not in [n.get(t) for t in tried]}
-    if not near:
-        return None
-    mode = max(collections.Counter(near.values()).items(), key=lambda x: (x[1], -abs(x[0] - want)))[0]
-    return min(a for a, c in near.items() if c == mode)
+    size = collections.Counter(n.values())
+    cand = [min(a for a in n if n[a] == c) for c, _ in size.most_common(60)]
+    d = os.path.join(work, 'detect_hits')
+    J.launch(orig, script(orig, prof, None, 0, seed, True, 0, candidates=cand, frames=frames, stamps=True), d, frames, card, home).wait()
+    hits = collections.defaultdict(list)
+    for _, r in J.records(os.path.join(d, 'run.log'), ('HIT',)):
+        hits[r['A']].append(r['C'])
+    return steadiest(hits)
 
 
 def load(d):
