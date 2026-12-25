@@ -44,6 +44,12 @@
    "shown_on": "simulator",
    "text": "Small hooks on every figure cost about 370 T each at 3.5 MHz just to enter and leave. Paid back inside them: the displaced address helper, and the first 96 flags of the game's own dirty-cell scan, at 28 MHz (rows no figure reaches; it goes on where the scan stopped): +1.8 % of the time to -0.5 %.",
    "quote": "the commit hook does the first 96 flags of the restore's scan there"
+  },
+  {
+   "game": "games/action_force_2.md",
+   "text": "A game locked to the interrupt with little to spare drops a whole frame for any net cost: halving the hook changed nothing. An account of what the hooks spend, paid back a call at a time by one of the game's own fixed-length routines at 28 MHz, took 0.953 to 1.0058 without overpaying.",
+   "quote": "while time is owed, runs the game's tile compose of a record's OLD place",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",
