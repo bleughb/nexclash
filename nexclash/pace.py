@@ -152,26 +152,24 @@ def beat(clocks):
 
 
 def steadiest(hits, burst=0.1):
-    """{address: clocks} -> the address that marks the game's loop: no bursts, an even beat; of the evenest the one that runs most, then the lowest. One
-    that follows the interrupt alone (every frame to 2 %) would call any build full speed: never taken. None: no such address."""
+    """{address: clocks} -> the addresses that mark the game's loop, best first: no bursts, an even beat; of the evenest the one that runs most, then
+    the lowest. One that follows the interrupt alone (every frame to 2 %) would call any build full speed: never taken."""
     ok = {}
     for a, c in hits.items():
         share, uneven, mid = beat(c)
         if share <= burst and uneven <= 2 and not (uneven < 1.05 and abs(mid - 1) < 0.02):
             ok[a] = (uneven, len(c))
-    if not ok:
-        return None
-    best = min(u for u, _ in ok.values())
-    return min((a for a, (u, n) in ok.items() if u <= 1.15 * best), key=lambda a: (-ok[a][1], a))
+    best = min((u for u, _ in ok.values()), default=0)
+    return sorted(ok, key=lambda a: (ok[a][0] > 1.15 * best, -ok[a][1], a))
 
 
 def other(orig, prof, card, home, work, seed, frames):
     """Another address out of what detect() counted in `work`, for one that comes in bursts: one more run of the original notes when the lowest
-    address of each count runs -> steadiest(), or None."""
+    address of each count runs -> steadiest()."""
     try:
         n = {int(a, 16): c for a, c in json.load(open(os.path.join(work, 'detect.json'), encoding='utf-8')).items()}
     except (OSError, ValueError):
-        return None
+        return []
     size = collections.Counter(n.values())
     cand = [min(a for a in n if n[a] == c) for c, _ in size.most_common(60)]
     d = os.path.join(work, 'detect_hits')

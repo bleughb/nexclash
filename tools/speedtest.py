@@ -336,13 +336,16 @@ def attempt(orig, nex, prof, out, frames=FRAMES):
         J.launch(prog, shots(P.script(prog, p, probe, most, seed, False, end), probe, at, jns), d, end, card).wait(timeout=900)
         return P.load(d) if os.path.isfile(os.path.join(d, 'run.log')) else ([], [])
     whole, prof = prof, {k: v for k, v in prof.items() if k not in ('start_orig', 'play_from_orig', 'probe_rearm', 'state', 'reach')}
+    others = None
     while True:
         rows = go('idle', orig, dict({k: v for k, v in prof.items() if k != 'first'}, update_holds=[]), [])[0]
         first = next((r['u'] for r in rows if r['F'] - off['idle'] >= play), len(rows) + 1)      # the update at which play begins
-        better = P.other(orig, whole, card, None, out, seed, play + START_FRAMES) if note not in ('given', 'beat') and bursts(rows[first - 1:])[0] > BURST else None
-        if better is None:
+        if note == 'given' or len(rows) - first + 1 >= 20 and bursts(rows[first - 1:])[0] <= BURST or others is None and len(rows) - first + 1 < 20:
             break
-        probe, note = better, 'beat'                        # the address found runs once per figure: one that runs once per loop
+        others = P.other(orig, whole, card, None, out, seed, play + START_FRAMES)[:6] if others is None else others
+        if not others:                                      # the address found runs once per figure, and none that runs once per loop also runs
+            return {'result': NOT_MEASURED, 'why': 'no address found that runs once per game loop, with and without keys', 'probe': '0x%04X' % probe}
+        probe = others.pop(0)
     n = max(20, len(rows) - first)
     at = [first + (k + 1) * n // (SHOTS + 1) for k in range(SHOTS)]
     most = len(rows) + n // 2 + 50                          # updates: more than the frames of a run hold
@@ -556,8 +559,8 @@ def selfcheck():
     c = int(P.MHZ28 / 50)
     loop = lambda steps, n=600: [(sum(steps[:i % len(steps)]) + i // len(steps) * sum(steps)) * c for i in range(n)]
     beats = {0x9000: loop([0.5, 0.5, 2]), 0x9100: loop([3, 3, 3.4]), 0x9200: loop([1]), 0x9300: loop([0.02, 0.02, 3]), 0x9080: loop([3, 3, 3.4], 300)}
-    want(P.steadiest(beats) == 0x9100, 'the address of the game loop was not taken: %s' % P.steadiest(beats))
-    want(P.steadiest({0x9200: beats[0x9200]}) is None, 'an address that follows the interrupt was taken for the game loop')
+    want(P.steadiest(beats) == [0x9100, 0x9080], 'the address of the game loop was not taken: %s' % P.steadiest(beats))
+    want(P.steadiest({0x9200: beats[0x9200]}) == [], 'an address that follows the interrupt was taken for the game loop')
     figures = [dict(r, C=(i // 3) * 4 * c + i % 3 * 20000) for i, r in enumerate(rows(900, 4))]
     got = judge(run(plain=figures, build=figures))
     want(got['result'] == NOT_MEASURED and '900 times in 300 loops' in got['why'], 'an address run once per figure measured the pace: %s' % got)
