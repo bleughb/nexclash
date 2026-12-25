@@ -19,6 +19,12 @@
    "game": "games/terra_cresta.md",
    "shown_on": "simulator",
    "text": "B1 2026-12-21: the side bar call (0xA9AD) hooked by a CALL to the hook, which CALLed the routine 2 bytes deeper: its own LD (0x8F80),SP stored another SP and verify failed at all 456 commits; a JP site, the hook CALLing the routine from the original SP: IDENTICAL."
+  },
+  {
+   "game": "games/cauldron.md",
+   "shown_on": "jnext",
+   "text": "Hooks on every figure cost 9 % of the speed (0.912). The first 5 rows of each figure in the engine's copy of the plotter body at 28 MHz, the rest at the caller's: 1.012 (3 rows 0.985, 7 rows 1.056). No window: cost and payment both come once a figure.",
+   "quote": "The first 5 rows (FASTR) of each figure in the plotter body's copy now run at 28 MHz"
   }
  ],
  "level": "observed",

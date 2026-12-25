@@ -1,12 +1,11 @@
 # Cauldron (Palace Software, 1985; 48K) - engine `cauldron` (colour map; 43c1ca49 works on the Next)
 
 ## Next session
-Published: nxc 1.3 = rework v11 round 3 + the tape's loading screen; the record rebuilds it byte for byte (2026-11-30).
-Stage: 4 (owner test of 1.4)   Branch: cauldron-matchday-colours (not yet committed)
-State: 1.4 = rework v14 (games/cauldron_v11.md "1.4"): figure kinds in their own colours, the 27 November
-  painting as Enhanced; test copy /home/jon/nxc-test/Cauldron 1.4 test. Dean's build (record base, 43c1ca49) unchanged.
-Inputs: specnext reference/cauldron/ + cauldron_loading.scr (not there yet: bytes 158-7069 of the TOSEC tap)
-Start with: the owner's notes from the test copy.
+1.5 (2026-12-25) = the base build at the original's speed. It ran at 0.912 in JNext: the hooks' work comes on top of the game's own
+drawing. The first 5 rows (FASTR) of each figure in the plotter body's copy now run at 28 MHz: 1.012 (3 rows 0.985, 7 rows 1.056);
+1.010 as released, with the caller's speed read and given back.
+1.1 to 1.4 = the reworks v11 / v14 (games/cauldron_v11.md; 1.3 published in nxc; 1.4 waits for the owner's play).
+Open: 1.5 on a board. Loading screen for 1.4: not in specnext yet.
 
 Reference: specnext reference/cauldron/. Status: stages 0-2 done (engine 2026-10-26); stage 2 analysis 2026-10-26
 (technique-card pilot). Analysis scripts are scratch (not in the repo): a one-off screen-reader
@@ -207,6 +206,13 @@ unpainted images unchanged, transparent pixels show the scenery (try CSpect firs
 - Bit-level check of the POINT readers (obs. 9) if a shadow design is ever wanted.
 
 ## Lessons
+- [kb lesson.hook-routine-at-28mhz-in-one-window: a part of the routine is enough] worked (1.5): the time is lost figure by figure, so it
+  is paid back figure by figure: the first rows of each draw at 28 MHz, the count chosen by timing 3, 5 and 7 (0.985, 1.012, 1.056).
+- [local: a compare added inside a copied loop] failed (1.5): the CP that ends the fast rows left carry set at the routine's end, where the original's
+  last DEC A keeps the entry's; every picture was right, the full replay found it after an hour. Now a jump whose target is rewritten. Run the short
+  check first, and before that the rules check (seconds): it refused a fixed 3.5 MHz at the exit after the full replay had passed.
+- [kb lesson.verifier-nextreg-model] failed, then fixed (1.5): the speed saved and given back uses ports 0x243B / 0x253B, which the test model did not know;
+  the short check said so and was not read, so a second full replay of 89,596 frames reported nothing but that. Read every line of --quick.
 - [card patch.xor-overlay-keep-ula §Failure lookup] v1.1 round 3: a deferred hide must have an end the game always
   reaches. Pending sprites waited for the next draw; a screen scroll erases every figure and draws none until the new
   screen is in, so the witch and the bats stood still through it (Jon, KS3). The scroll now hides them all.
@@ -269,6 +275,9 @@ unpainted images unchanged, transparent pixels show the scenery (try CSpect firs
   build: painted, it ran 18-23% slower than the original (JNext). 1.4 bakes the map into the image cache.
 - [local: published 1.1-1.3 = the toolkit build + the patch repo's loading stub, automap and screen steps; now in the engine]
 - [deferred Open: reconsider when recolour.engines() takes a record's rework modules (Jetpac v1.1 too)] recolour refuses v1.1 builds
+
+## Lesson use
+- lesson.hook-routine-at-28mhz-in-one-window: used (1.5: a fixed number of rows of the game's own drawing at 28 MHz, no window)
 
 ## Technique use
 - patch.xor-overlay-keep-ula: helped (the design; lacked the other-writers failure row: corrected)
