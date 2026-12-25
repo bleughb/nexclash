@@ -3,7 +3,7 @@
 Techniques: `patch.xor-overlay-keep-ula`, `detect.graphics-record-layout`, `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: 2 built; verify in progress (see the PR).
+Stage: 3 done; 1.1 (2026-12-25). Keys: 0 starts; Q asks to quit.
 Open: owner play of krakout_sprites.nex; later levels, bosses, menus, pause and message windows are not covered.
 
 ## Snapshot and start (0b)
@@ -42,7 +42,14 @@ Always ask: whether bat, ball and aliens are solid or see-through; the star effe
 Also: recording gaps: only level 1 reached; ask for later levels, other capsules and weapons, and a lost ball or game over; keyboard controls.
 Attach: preview.png, game.nex (plain, hardware test).
 
+## 1.1 (2026-12-25): close to the original's speed
+1.0 ran at 0.956: the hooks do little, but each costs about 370 T at 3.5 MHz to enter and leave, for every figure of every frame. Now the figure
+hook runs the game's own address helper at 28 MHz, and the commit hook does the first 96 flags of the restore's scan there (three rows no figure
+reaches; the restore goes on from the last clear flag; R as the original's). On the same 1,500 frames: +1.8 % of the time before, -0.5 % now.
+JNext reads 0.979 (worst third 0.934; the aliens are random, so no two runs are quite alike). Still open: the last 2 %.
+
 ## Lessons
+- [kb lesson.pace-repay-places: a scan the game always makes over empty cells] worked (1.1): exact, one branch, and R by a count of the flags.
 - [local: this engine's cell map and tile restore pairing] Dirty-flag cell map plus tile restore means figures vanish from the buffer after each copy, so hooks must read the object table, not the buffer.
 - [local: the recording is 438,614 frames, not the 5,001 the stage-0 notes said] A full verify of it is about an hour; negative controls are cut to 1,600 frames.
 - [local: image 0-5 of the graphics table lie in the ROM's system variables] A static pattern cannot follow bytes the ROM rewrites: those figures are left to the ULA (counted by the truth the same way).
@@ -60,6 +67,7 @@ Attach: preview.png, game.nex (plain, hardware test).
 - patch.preserve-r: helped: delta measured from the verify
 
 ## Lesson use
+- lesson.pace-repay-places: used (1.1)
 - [none: read the survey list only]
 
 ## Stage log
