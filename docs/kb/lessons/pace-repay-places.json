@@ -50,6 +50,12 @@
    "text": "A game locked to the interrupt with little to spare drops a whole frame for any net cost: halving the hook changed nothing. An account of what the hooks spend, paid back a call at a time by one of the game's own fixed-length routines at 28 MHz, took 0.953 to 1.0058 without overpaying.",
    "quote": "while time is owed, runs the game's tile compose of a record's OLD place",
    "shown_on": "jnext"
+  },
+  {
+   "game": "games/sir_lancelot.md",
+   "text": "A game with no sync: the 16-row collision test that follows each figure plot runs at 28 MHz in the hook, 0.960 to 1.009 with a short wait against overpaying.",
+   "quote": "the game's collision test after the plot runs at 28 MHz inside the hook and pays for the sprite upload",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",
