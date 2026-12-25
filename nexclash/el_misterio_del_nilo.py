@@ -26,7 +26,7 @@ RAM = hwaddr.BANK_SIZE
 TAIL_ADDR = S('start.tail')      # zero in the snapshot and untouched in the whole recording (scan, games/el_misterio_del_nilo.md)
 SETUP_ORG = 0xD000              # not-address: the loader stub's setup origin
 FIGS, SPOWN, SPATT, T1 = 0x1800, 0x1900, 0x1A00, 0x1000      # not-address: offsets in the state page
-V_SPD, V_DROP = 0x1E00, 0x1E01                                # not-address: offsets in the state page
+V_SPD, V_DROP, V_TOP, V_FN = 0x1E00, 0x1E01, 0x1E20, 0x1E23    # not-address: offsets in the state page
 PAGE_LEN = 0x1E40               # not-address: size of the state page's used part
 COLOURS = [0x00, 0xFC, 0xFF, 0xE3]    # RRRGGGBB: 0 -, 1 small figures (yellow), 2 explorers (white), 3 other large figures (magenta)
 CLASS_NAMES = {1: 'small figure', 2: 'explorer', 3: 'other large figure'}
@@ -599,6 +599,7 @@ def unit_tests(patch, states):
         allon = [[1, 2, 3, 0xC0, 0x80] if i < 16 else [0] * 5 for i in range(128)]
         shown = {FIGS + 8 * i: 1 for i in range(4)}
         shown.update({SPOWN + i: 1 + i // 4 for i in range(16)})
+        shown.update({V_TOP: 16, V_FN: 4})              # the hooks look no further than these two limits
         fl, st2, nm, c = _case(patch, ROOM2, R, mem, stt, allon, 0, shown)
         check('room copy with figures shown', not fl and c['room clears checked'] == 1)
         fl, st2, nm, c = _case(patch, ROOM1, R, mem, stt, allon, 0, shown, None, ROOM1)
