@@ -58,10 +58,10 @@ altrom_fill copies it, nextboot.check compares it); 128K ROM 0 read with alt ROM
 For replaced loader prefixes, `nextboot.rom_paths(..., start_pc=ENTRY)` requires exact
 boot register/R/RAM proof with and without NEXLOAD; it reports the first entry frame (missing: incomplete). Decoded recordings: full audit. Never waive loader addresses (`rom_paths_known`).
 
-## Hook library (new engines only)
-asm/lib/hlib_*.asm + nexclash/hooklib.py. Hooks: HLIB_SPEED_IN/_OUT (alt ROM: _SP), HLIB_R_IN/_OUT
+## Hook library (new engines; old ones keep theirs)
+asm/lib/hlib_*.asm + nexclash/hooklib.py: HLIB_SPEED_IN/_OUT (alt ROM: _SP), HLIB_R_IN/_OUT
 (default), HLIB_IFF_DI/_EI; pace: hlib_pace_wait; sprites: hlib_pc_upload, hlib_commit, hlib_draw16. unit_tests: `hooklib.every_site`, `hide_cases`. Record: `hooklib.FILES` in `shared_data`.
-See ENGINE_TEMPLATES.
+ENGINE_TEMPLATES.
 
 ## Verify loop (the part every engine repeats; adapt chuckie.verify with tools/templates/verify_contract.py)
 At each RZX hook site run original and patched code from a copy to return (`simpool.machine`),
