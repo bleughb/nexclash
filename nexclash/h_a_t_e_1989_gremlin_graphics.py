@@ -21,7 +21,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, seethrough, sitetable, visiblecheck
+from . import enginekit, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
 
 GAME = 'h_a_t_e_1989_gremlin_graphics'
 T = sitetable.load(GAME)
@@ -286,6 +286,24 @@ def recolour(nex, cmap):
     hook[at:at + 256] = art.palette()
     out, changed = splice(nex, {PG // 2: bytes(hook), **artbanks(art)})
     return out, {'banks changed': changed, 'dots painted': art.used}
+
+
+ORIGINAL_MENU = 'Original look'
+ORIGINAL_WHAT = "the figures drawn by the game itself, in the ground's colour; off by default"
+OUTLINE_MENU = 'Figure outlines'                # the NXC option (off: the drawings bring their own black edge)
+OUTLINE_WHAT = 'a 1-pixel dark white line all round each figure, outside its black one; off by default'
+OUTLINES = {'colour:' + k[0]: [None, None, 0xB6, 'full'] for k in KINDS}          # not-address: dark white, no landscape has it
+
+
+def original_look(nex):
+    """The sprite build with the game's own bytes at the three hooks: the figures as the original draws them."""
+    from .recolour import banks, splice
+    have, new = banks(nex), {}
+    for a, old, _new in Patch(cmap={}).sites:
+        b = {1: 5, 2: 2, 3: 0}[a >> 14]
+        d = new.setdefault(b, bytearray(have[b]))
+        d[a & hwaddr.BANK_SIZE - 1:(a & hwaddr.BANK_SIZE - 1) + len(old)] = bytes(old)
+    return splice(nex, {b: bytes(d) for b, d in new.items()})[0]
 
 
 def artbanks(art):
@@ -665,7 +683,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 h.fail('the ring\'s half is not 0 or 0x80', (m[RINGHALF],))
             seen['pass'] += 1
             if collect and (seen['pass'] <= collect or seen['pass'] % 97 == 0 and seen['pass'] < 97 * 20 * collect):   # not-address
-                states.append((pc_of(R), list(R), bytes(m[hwaddr.SCREEN:]), 'pass'))
+                states.append((R[RPC], list(R), bytes(m[hwaddr.SCREEN:]), 'pass'))
             h.truth.recs = []
             if not tw.run(PASSEND, R[RSP] + 2):
                 h.fail('the build does not come back', (hex(tw.R[RPC]),))
@@ -1004,8 +1022,15 @@ def build(z80, out, name, say=print):
     zt.convert(str(z80), f, None, True, quiet=True, patch=p)
     bad = nextboot.check(f, str(z80), p, tail)
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(f), md5(f), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
+    data, togs = open(f, 'rb').read(), {}
+    for menu, what, end in ((ORIGINAL_MENU, ORIGINAL_WHAT, '_original'), (OUTLINE_MENU, OUTLINE_WHAT, '_outline')):
+        togs[menu] = {'logic': False, 'what': what, 'default': name + end + '.nex', 'loading': None, 'colours': {}}
+    for end, what, made in (('_original', ORIGINAL_MENU, original_look(data)), ('_outline', OUTLINE_MENU, recolour(data, OUTLINES)[0])):
+        with open(os.path.join(str(out), name + end + '.nex'), 'wb') as g:
+            g.write(made)
+        say('Option    : %s%s.nex  %s  %s' % (name, end, hashlib.md5(made).hexdigest(), what))
     with open(os.path.join(str(out), name + '_outputs.json'), 'w') as g:
-        json.dump({'default': os.path.basename(f), 'plain': name + '.nex', 'toggles': seethrough.toggle(name + '.nex')}, g, indent=1)
+        json.dump({'default': os.path.basename(f), 'plain': name + '.nex', 'toggles': togs}, g, indent=1)
     return ok and not bad, p
 
 
