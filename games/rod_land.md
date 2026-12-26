@@ -127,8 +127,8 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - Not understood: none.
 - Design asks: effects, outlines, colour none
 - Controls: 1 one player, 2 two players, 3 controls (each player: joystick, keys, or a second set): kept.
-- Pace start: 20-30:1; 60-70:0
-- Pace keys: 7, 0
+- Pace start: 158-160:3; 274-284:3; 340-342:X; 437-447:1; 500-510:0
+- Pace keys: 6, 7, 9, 0
 - Pace pass: 0x98DB
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
@@ -171,3 +171,4 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design: figures as sprites, bosses on Layer 2, both changed with the game's screen flip; cells alone on the ULA).
 - 2026-12-26 design corrected, build: dimming, option Original colours; outline 4-neighbour only, figure parts for paint.
+- 2026-12-27: pace and look now start as the recording does (controls 6 to 0 chosen first): with the old keys the girl never moved. Pictures looked at in JNext and OverSpec.
