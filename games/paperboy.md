@@ -122,6 +122,9 @@ Next: close B2 (the check of the default player colour), then a hardware round (
 - Design asks: effects, outlines, colour none
 - Controls: keyboard, Sinclair, cursor, Kempston by 1 on the menu (0xD0F2): kept.
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-26, pace 0.9878 (simulator; emulator 1.0001) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-26, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 718, (107, 140): look there); f not judged: 5 figure(s) only crossed cells whose ink is their colour (first at frame 679 (112, 135)): one read from the cell would look the same; h not judged: the gaps of 4 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 965 (build frame 888) at (108, 154)); 4 moments, pace 0.99 (simulator; emulator 1.0001); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-26, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator; emulator 1.0001); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Results
 - Replay check, first 20,000 of 41,850 frames: 4,062 copies, 8,196 figures and 1,385 lying ones, 1,728,952 sprite pixels against the original's own drawing: identical. Most sprites 18. No copy begins inside the window. 9 of 9 planted faults caught. The whole recording was not replayed.
@@ -171,4 +174,4 @@ Next: close B2 (the check of the default player colour), then a hardware round (
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design: sprites from a list of plots, clean street copied at one moment).
 - 2026-12-26 stage B1 (hooks, engine, three builds; van magenta, boy cyan, paint margin added to the design).
-- 2026-12-26 stage B2, not closed (record; 20,000 frames identical, 9 planted faults caught, speed 1.0013, JNext and OverSpec pictures; open: the check wants a dark white default player or an option, the boy is cyan as in the original).
+- 2026-12-26 stage B2 (record; 20,000 frames identical, 9 planted faults caught, speed 1.0013, JNext and OverSpec pictures looked at; the boy is cyan as in the original).

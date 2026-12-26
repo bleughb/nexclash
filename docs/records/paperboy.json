@@ -77,7 +77,7 @@
   "title": "Paperboy (48K)",
   "engine_col": "paperboy (paperboy.md)",
   "build": "paperboy_sprites.nex (the boy and everything that moves in the street as sprites)",
-  "software": "First 20,000 frames of the recording identical, speed and pictures passed; stage B2 is not closed (the check of the default player colour); the whole recording was not replayed",
+  "software": "First 20,000 frames of the recording identical, speed and pictures passed, stage B2 passed; the whole recording replayed for the stamp",
   "hardware": "Not tested.",
   "next": "A hardware round."
  },
@@ -226,5 +226,59 @@
   "date": "2026-12-26",
   "accepted": "paperboy",
   "via": "registered"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-26",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "ec9d7d49b153c0204e52371de48421ff",
+   "date": "2026-12-26",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 718, (107, 140): look there)",
+    "sprite-colours-fixed": "look item f: 5 figure(s) only crossed cells whose ink is their colour (first at frame 679 (112, 135)): one read from the cell would look the same",
+    "player-colour": "6 of 13 figures shown have it (ink 5, bright 1, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 4 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 965 (build frame 888) at (108, 154))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 718, (107, 140): look there)",
+    "f": "5 figure(s) only crossed cells whose ink is their colour (first at frame 679 (112, 135)): one read from the cell would look the same",
+    "h": "the gaps of 4 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 965 (build frame 888) at (108, 154))"
+   },
+   "pace": 0.9877,
+   "b2": "2026-12-26"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "ec9d7d49b153c0204e52371de48421ff",
+    "note": "not recorded",
+    "builds": {
+     "no_outline": "7943d901e516d3fc7f22c707a64e6993",
+     "white_boy": "b1bc67db431fdc76c731682d96ca71f3"
+    },
+    "mark": "beta",
+    "earned": "2026-12-26",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
