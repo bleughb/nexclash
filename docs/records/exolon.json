@@ -300,14 +300,15 @@
  },
  "mark": {
   "mark": "bronze",
-  "version": "1.0",
-  "date": "2026-12-21",
-  "by": "derive",
+  "version": "1.3",
+  "date": "2026-12-26",
+  "by": "set",
   "evidence": {
    "who": "owner",
-   "date": "2026-11-27",
+   "date": "2026-12-26",
    "machine": "KS3",
-   "text": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good"
+   "build": "abb910dca2ce9e420afc144f2ee1e9cd",
+   "output": "sprites"
   },
   "fault": {
    "reason": "the hero flashes, one walking sprite brighter than others (fix: PR #661)",
@@ -316,6 +317,24 @@
    "date": "2026-12-20",
    "over": "bronze on v1.0"
   },
+  "board": [
+   {
+    "build": "abb910dca2ce9e420afc144f2ee1e9cd",
+    "board": "KS3",
+    "date": "2026-12-26",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "abb910dca2ce9e420afc144f2ee1e9cd",
+     "enhanced": "1f83bf6a30f46a97204bf5c31a4387ad",
+     "loading": "713c95ea8401971fe9b920c6c6e78806",
+     "enhanced_loading": "44a493bee436466df172fa952dce0fbc"
+    },
+    "sources": "7df91b1b45475ff4",
+    "note": "this is a full pass"
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -342,7 +361,22 @@
     "version": "1.3",
     "date": null,
     "build": "abb910dca2ce9e420afc144f2ee1e9cd",
-    "note": "the original's speed again"
+    "note": "the original's speed again",
+    "builds": {
+     "enhanced": "1f83bf6a30f46a97204bf5c31a4387ad",
+     "loading": "713c95ea8401971fe9b920c6c6e78806",
+     "enhanced_loading": "44a493bee436466df172fa952dce0fbc"
+    },
+    "mark": "bronze",
+    "earned": "2026-12-26",
+    "by": "set",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-26",
+     "machine": "KS3",
+     "build": "abb910dca2ce9e420afc144f2ee1e9cd",
+     "output": "sprites"
+    }
    }
   ]
  }

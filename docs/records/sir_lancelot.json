@@ -283,13 +283,32 @@
   "date": "2026-12-25"
  },
  "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-21",
-  "by": "derive",
+  "mark": "bronze",
+  "version": "1.1",
+  "date": "2026-12-26",
+  "by": "set",
   "evidence": {
-   "reason": "no whole-recording replay on record"
+   "who": "owner",
+   "date": "2026-12-26",
+   "machine": "KS3",
+   "build": "53bcd940b4a4b1dd8d1f294935b91cda",
+   "output": "sprites"
   },
+  "board": [
+   {
+    "build": "53bcd940b4a4b1dd8d1f294935b91cda",
+    "board": "KS3",
+    "date": "2026-12-26",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "53bcd940b4a4b1dd8d1f294935b91cda"
+    },
+    "sources": "ca5f91964d76db74",
+    "note": "the other games play ok and should have a full pass"
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -307,7 +326,17 @@
     "version": "1.1",
     "date": null,
     "build": "53bcd940b4a4b1dd8d1f294935b91cda",
-    "note": "the original's speed"
+    "note": "the original's speed",
+    "mark": "bronze",
+    "earned": "2026-12-26",
+    "by": "set",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-26",
+     "machine": "KS3",
+     "build": "53bcd940b4a4b1dd8d1f294935b91cda",
+     "output": "sprites"
+    }
    }
   ]
  }
