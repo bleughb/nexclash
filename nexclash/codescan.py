@@ -108,7 +108,7 @@ def features(mem, entry):
     ops = [b for _, b in ins]
     f = dict(n=len(ins), copy_block=0, fill_block=0, ldi_run=0, push_run=0, pops=0, sp_set=0, sp_stream=0, sp_masked=0,
              rmw=0, xor=0, shifts=0, font_index=0, rows8=0, ascii_cp=0, const_store=0, unrolled_copy=0, row_step=0,
-             cell_loop=0, inline_text=0, terminator=0)
+             cell_loop=0, inline_text=0, terminator=0, sp_ptr=0, alu=0)
     run = prun = urun = 0
     for i, b in enumerate(ops):
         op, o2 = b[0], (b[1] if len(b) > 1 else None)
@@ -130,6 +130,9 @@ def features(mem, entry):
         if op in POPS:
             f['pops'] += 1
             nxt = ops[i + 1:i + 6]
+            src = {0xD1: 0x1A, 0xC1: 0x0A}.get(op)              # POP DE / BC, then LD A,(DE) / (BC): the popped word is an
+            if src and any(n[0] == src for n in nxt):           # address the bytes are copied from, not the graphic itself
+                f['sp_ptr'] += any(n[0] == 0x77 or n[0] in ST_HL for n in nxt)
             if any(n[0] == 0x77 or n[0] in ST_HL for n in nxt):
                 f['sp_stream'] += 1
                 if any(n[0] in (0xA6, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA7) for n in nxt) and \
@@ -137,6 +140,8 @@ def features(mem, entry):
                     f['sp_masked'] += 1
         if op == 0x31 or op == 0xF9 or (op == 0xED and o2 == 0x7B):
             f['sp_set'] += 1
+        if 0xA0 <= op <= 0xB6 and op not in (0xA7, 0xAF) or op in (0xE6, 0xF6, 0xEE):
+            f['alu'] += 1                              # AND / OR / XOR that can change a byte (not AND A, XOR A, OR A)
         if op in ALU_MEM:
             f['rmw'] += 1
             f['xor'] += op == 0xAE
@@ -191,6 +196,9 @@ def role(f, nums):
             return 'screen copier', 'attribute bytes only, all by block copy, %d a call' % (att / calls)
         return 'attribute writer', 'attribute bytes only'
     copy = f['copy_block'] or f['ldi_run'] >= 4 or (f['push_run'] >= 4 and f['pops'] >= 4) or f['unrolled_copy'] >= 8
+    if f['sp_ptr'] and f['sp_ptr'] >= f['sp_stream'] and not f['alu'] and not f['rmw'] and f['shifts'] < 2:
+        return 'screen copier', ('copies bytes from addresses popped off a list (POP; LD A,(rr); LD (HL),A), no AND / OR / XOR: '
+                                 'a tile or buffer copy, not an OR plotter')
     fill = f['fill_block'] or (f['push_run'] >= 4 and not f['pops'])
     if f['sp_masked'] >= 2 or (f['sp_stream'] >= 3 and f['sp_set']):
         return 'figure plotter', '%s plotter fed by a stack-pointer stream (POP then %sLD (HL),A x%d)' % (
@@ -205,7 +213,7 @@ def role(f, nums):
         return 'unknown', 'block writes with no copy or fill signature'
     if f['const_store'] and not copy and f['unrolled_copy'] < 2 and not f['rmw'] and (f['rows8'] or f['row_step']) and per >= 64:
         return 'rectangle filler', 'one value stored row by row, no source read, %d bytes a call' % per
-    if per >= 512 and not fill:
+    if per >= 512 and not fill and not (f['xor'] and not copy):       # XOR into the screen is drawing, however many bytes
         return 'screen copier', '%d screen bytes a call: more than a line of text or a figure' % per
     glyph = f['font_index'] or (f['cell_loop'] and (f['ascii_cp'] or f['terminator']))
     if glyph and not f['rmw'] and not f['shifts'] and (f['rows8'] or f['row_step'] or f['ascii_cp'] >= 2):
@@ -218,7 +226,8 @@ def role(f, nums):
         return 'pixel plotter', '%.1f bytes a call, each read and changed: single pixels (lines, particles)' % per
     if f['rmw'] or f['shifts'] >= 2:
         kind = 'XOR' if f['xor'] else 'masked / OR' if f['rmw'] else 'shifted'
-        return 'figure plotter', '%s plotter: reads the screen byte before storing, or shifts the graphic' % kind
+        rows = '; SP reads a table (POP HL: a row address table, no back buffer)' if f['xor'] and f['sp_set'] and f['pops'] else ''
+        return 'figure plotter', '%s plotter: reads the screen byte before storing, or shifts the graphic%s' % (kind, rows)
     if f['unrolled_copy'] >= 8 or (f['unrolled_copy'] >= 3 and per >= 64) or (copy and per >= 256):
         return 'screen copier', 'unrolled copy, %d bytes a call' % per
     if f['const_store'] and not f['unrolled_copy'] and (f['rows8'] or f['row_step']):
@@ -503,6 +512,15 @@ def selfcheck():
     want(role(features(m(unr), 0x8000), {'pixel_bytes': 320, 'calls': 10})[0] == 'screen copier', 'codescan: unrolled copy')
     want(role(features(m(bytes.fromhex('3e05 c9')), 0x8000), {'pixel_bytes': 50, 'calls': 5})[0] == 'unknown', 'codescan: no signature is not unknown')
     want(role(features(m(bytes.fromhex('c9')), 0x8000), {'attr_bytes': 9, 'calls': 9})[0] == 'attribute writer', 'codescan: attribute writer')
+    # an XOR slot plotter on a POP row table draws 576 bytes a call: a figure plotter, never a screen copier
+    slot = bytes.fromhex('ed730080 310060 0610' + ('e1' + '1aae772c13' * 3) * 2 + '10dd ed7b0080 c9')
+    r = role(features(m(slot), 0x8000), {'pixel_bytes': 5760, 'calls': 10})
+    want(r[0] == 'figure plotter' and 'XOR' in r[1] and 'row address table' in r[1], 'codescan: XOR slot plotter on a POP table %r' % (r,))
+    # addresses popped off a list, bytes copied from them: a copier; the popped word stored as graphic, or OR-ed in: a plotter still
+    for hexs, w in (('1a7724' * 2, 'screen copier'), ('1ab67724' * 2, 'figure plotter'), ('732c722c', 'figure plotter')):
+        code = bytes.fromhex('ed730080 310060 0608' + ('d1' + hexs) * 4 + '10' + '%02x' % (-(len(('d1' + hexs) * 4) // 2 + 2) & 255) + 'ed7b0080 c9')
+        r = role(features(m(code), 0x8000), {'pixel_bytes': 640, 'calls': 10})
+        want(r[0] == w, 'codescan: POP list %s -> %r' % (hexs, r))
     # refs: every operand form, and a self-modifying operand
     mem = m(bytes.fromhex('3a3412 323412 2a3412 223412 313412 ed5b3412 ed733412 dd2a3412 fd223412 cd3412 213412'), 0x9000)
     mem[0x1232:0x1236] = [0x3E, 0, 0, 0]
