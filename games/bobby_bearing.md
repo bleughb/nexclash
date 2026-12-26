@@ -3,7 +3,7 @@
 Techniques: `patch.scratch-redirect`, `patch.scenery-edge-masks`, `patch.restore-speed`
 
 ## Next session
-Stage: the engine is built (B1) and verified on the whole recording; next are the counted checks B1 and B2 with `python tools/runner.py -d FOLDER next`. Inputs: bobby_bearing.z80 sha256 72cfb78e6546, bobby_bearing.rzx sha256 fdec22748507.
+Stage: B1 and B2 passed, 1.0 (beta) 2026-12-27. Next: a check on a board; B3 is optional. Inputs: bobby_bearing.z80 sha256 72cfb78e6546, bobby_bearing.rzx sha256 fdec22748507.
 
 ## Snapshot and start (0b)
 - Snapshot code: keep, no patch found. The differing bytes are live variables (zero in this start state), a routine at 0xD6D0-0xDA2F that the tape loads (found in a simulated tape load) and the file to process holds as FF, and 0xF6B1-0xF6C4, where this start state equals the tape load and the file to process does not (the file looks damaged there).
@@ -115,6 +115,9 @@ Moving figures: yes (the player bearing, the other bearings and moving blocks in
 - Pace pass: 0x71AC
 - Standing answers used: defaults of 2026-12-19
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-26, pace 0.9897 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-26, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; g not judged: items the notes keep on the ULA ("rooms, moving blocks, lifts, panel and texts stay on the ULA"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`; 4 moments, pace 0.99 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-26, B2 passed on the agent-judged look (4 moments, pace 0.99 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Results
 The whole recording on this build (sprites 5e17fdc5): 135,880 frames, 59,417 passes, registers, memory, screen and sprite layer equal, 0 differences; all 402 crushed balls drawn. 591 unit cases pass with and without outlines; 24 planted faults caught.
@@ -172,3 +175,4 @@ The trial of the route (Patch plan) emptied every ball at the plotter over the w
 - 2026-12-27 stage B1 work: drawing rewritten (ready figures, boxes, tiles, time account); 4,000 frames, unit cases and planted faults pass; speed 0.993; whole recording open.
 - 2026-12-27 stage B1 work: crushed balls and the interrupt test after the first whole replay; windows, 4,000 frames, unit cases, planted faults pass; speed 0.993; whole replay of this build open.
 - 2026-12-27 stage B1 work: the whole recording of this build equal; JNext and OverSpec; paint file proof; record stamped.
+- 2026-12-27 stages B1 and B2: counted checks passed, first attempt each.

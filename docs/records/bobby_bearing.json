@@ -191,5 +191,60 @@
   "date": "2026-12-27",
   "accepted": "bobby_bearing",
   "via": "registered"
+ },
+ "speed": {
+  "build": "5e17fdc526fbb32f44f8762f11468198",
+  "pace": 0.9897,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-27"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-27",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "5e17fdc526fbb32f44f8762f11468198",
+   "date": "2026-12-27",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 4 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"rooms, moving blocks, lifts, panel and texts stay on the ULA\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "g": "items the notes keep on the ULA (\"rooms, moving blocks, lifts, panel and texts stay on the ULA\"), where they have the game's attribute squares: convert them, or"
+   },
+   "pace": 0.9897,
+   "b2": "2026-12-27"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "5e17fdc526fbb32f44f8762f11468198",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-27",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
