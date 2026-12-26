@@ -83,7 +83,7 @@
   "tail": "tail at 0x5C7B (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (69 bytes the game reads there, first 0x5B00)",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "converted (docs/records/contact_sam_cruise.json)",
+ "outcome": "converted (docs/records/contact_sam_cruise.json), 1.1: the man in a suit black, as in the original.",
  "routines": [
   {
    "routine": 59368,

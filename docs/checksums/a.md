@@ -28,5 +28,5 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Automania (Mikro-Gen, 1985, 48K game on a 128K snapshot) (automania): `automania.nex` dea816f7d62648a86f3cc55f982e7d8d, `automania_sprites.nex` 5e4b246c3ad0dc519c2c55de4b0f8886; verified 2026-12-13
 - Action Force II (48K) (action_force_2): `action_force_2.nex` 14ad7a986c6f8eb93ad47b8c307848b6, `action_force_2_sprites.nex` f27a26f2ddb10d29c28150ab2504f617; verified 2026-12-25
 - Alter Ego (128K) (alter_ego): `alter_ego.nex` d8b512825a48cfce9b91a61a0a8aa545, `alter_ego_sprites.nex` e3fc144d5ba44a8261902088feff8f56; verified never
-- Avenger (48K) (avenger): `avenger.nex` b49c6f39b4f7645382e238ae70f56905, `avenger_sprites.nex` 04666caa8f3e8aa0c7532725c5409625, `avenger_nooutline.nex` b42b01c92bee0574433bd3cfaf77a676, `avenger_red.nex` 7b92b5b109e89ff4d21f27c869f79bd2; verified never
+- Avenger (48K) (avenger): `avenger.nex` b49c6f39b4f7645382e238ae70f56905, `avenger_sprites.nex` a55564d0d3c1167bc16b8a02c2c52bbb, `avenger_nooutline.nex` 52b3a3eeeeed2e290ce04c511895fb84, `avenger_red.nex` ddb23af28d2e2f1a243befe69054b95a; verified 2026-12-27
 <!-- end generated -->
