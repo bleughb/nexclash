@@ -77,6 +77,14 @@ def is_frank_n_stein_re_booted(snap):
 # the pictures
 # ---------------------------------------------------------------------------------------------
 
+# the figures' parts for a paint file's "figures" (nexclash/figpaint): every page of the four pattern sets. The two sets of the
+# variant without outlines are kinds of their own ('player unlined'): painting an outline colour must not give that variant one.
+UNLINED = ' unlined'
+KINDS = ['player', 'barrel', 'smoke'] + ['creature %d' % n for n in range((BARREL - CREATURES) // 160)]
+RECOLOUR['roles'] = dict(banks=tuple(range(PIC_BANK, PIC_BANK + len(SETS) * PIC_PAGES // 2)), body=BODY, inside=INSIDE, outline=LINE,
+                         bare={k + UNLINED: 'the patterns of the variant without outlines' for k in KINDS})
+
+
 def pictures(peek):
     """{picture: (kind, width in bytes, height, [graphics byte addresses, column by column])}: every picture a figure can have. A
     smoke picture's number is the place its 8 bytes would have behind the graphics."""
@@ -244,6 +252,22 @@ class Patch:
                 raise ValueError('site %04X does not hold the game\'s bytes' % a)
             ram[a - RAM:a - RAM + len(new)] = new
         snap.banks[5], snap.banks[2], snap.banks[0] = (bytes(ram[k * RAM:(k + 1) * RAM]) for k in range(3))
+
+
+def paint_figures(nex):
+    """{'kind:address[/set]': (columns, [pattern numbers, by rows])}: every picture in each of SETS, from the build's own tables."""
+    from .recolour import banks, nex_peek
+    page, pics = banks(nex)[HOOK_BANK], pictures(nex_peek(nex))
+    out = {}
+    for a, pic in sorted(pics.items()):
+        n = page[INDEX - PAGE + (a - GFX) // 8]
+        bank, first, size = page[RECS - PAGE + 5 * n - 5:RECS - PAGE + 5 * n - 2]
+        cols, rows = size & 15, size >> 4
+        for k, (line, solid) in enumerate(SETS):
+            at = (bank - 2 * PIC_BANK + k * PIC_PAGES) * (PAGE // 128) + first
+            name = '%s%s:%04X%s' % (pic[0], '' if line else UNLINED, a, '' if solid else '/see-through')
+            out[name] = cols, list(range(at, at + cols * rows))
+    return out
 
 
 def recolour(nex, cmap):
