@@ -1,0 +1,37 @@
+{
+ "id": "lesson.ula-scroll-glides-coarse-steps",
+ "kind": "method",
+ "claim": "A window the game shifts by a few pixels every few frames can glide every frame with its scenery on the ULA: after the copy set the picture back with the ULA scroll (Copper, its lines only) and take the offset away over the cycle.",
+ "limit": "Cycles must be even first (shift loops and copy at 28 MHz). Copy and offset change off the beam; clip the step's width at both sides; figures must be sprites that glide by their own step. Seen: sideways, 4 pixels in 5 frames.",
+ "evidence": [
+  {
+   "game": "games/dun_darach.md",
+   "text": "Steps 4,0,0,0,0 a frame became 1, 0.5, 1, 0.5, 1; 254 frames in a row measured, both halves of the window equal; 4,000 frames of the recording with registers, memory and screen bytes identical to the original's.",
+   "shown_on": "jnext"
+  },
+  {
+   "game": "games/dun_darach.md",
+   "text": "A trial build with the same scrolling ran smoothly on a KS3 board (its owner, 2026-12-26).",
+   "shown_on": "hardware"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "words": [
+  "scroll",
+  "ULA scroll",
+  "NR 0x26",
+  "NR 0x68",
+  "half pixel",
+  "Copper",
+  "judder",
+  "RLD",
+  "back buffer"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}
