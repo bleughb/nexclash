@@ -3323,7 +3323,7 @@ def _from_recording(ctx, at):
     return got
 
 
-def _pace_from(ctx):
+def _pace_from(ctx, read=None):
     """The one source of the pace inputs -> (start keys, held keys or None, pass address text, [lines that say where each came
     from]). The notes' lines win, then `--start-key`, then a person's recording, then the machine player's findings."""
     text, found = _notes(ctx) or '', _discover(ctx)
@@ -3331,7 +3331,7 @@ def _pace_from(ctx):
     start = _note_line(text, 'Pace start') or ctx['run'].get('start_key')
     keys = _note_line(text, 'Pace keys') or None
     said = []
-    got = {} if start and keys else _from_recording(ctx, at)
+    got = {} if start and keys else (read or _from_recording)(ctx, at)
     for name, given, value, why in (('start keys', start, got.get('start'), got.get('start_why')),
                                     ('play keys', keys, ', '.join(got.get('keys') or []), got.get('keys_why'))):
         if not given and value:
@@ -8164,6 +8164,10 @@ def selfcheck_path():
              'the run\'s start key is not used by the machine, aim, pace and the look: %r' % argv1)
         want(start_key_value('cs+0 then n') == ('SHIFT+0 then N', None) and start_key_value(None) == (None, None)
              and start_key_value('') == ('', None) and start_key_value('FOO')[1], 'start key values: %r' % (start_key_value('cs+0 then n'),))
+        rec = lambda c, at: {'start': '30:1', 'start_why': None, 'keys': ['P', 'Q'], 'keys_why': None}      # noqa: E731
+        mine, theirs = _pace_from(sk, rec), _pace_from(nor, rec)
+        want(mine[0] == 'S then ENTER' and not any('start keys' in s_ for s_ in mine[3]) and theirs[0] == '30:1'
+             and 'start keys from the recording: 30:1' in theirs[3], 'the recording\'s keys: %r, %r' % (mine, theirs))
         rr = {'stage': 'A0', 'once': {'A0': [0, 1]}, 'pending': {'step': 1}}
         want(set_start_key(rr, 'N', 'check') and rr['start_key'] == 'N' and 'A0' not in rr['once'] and rr['pending'] is None
              and not set_start_key(rr, 'N', 'check') and set_start_key(rr, '', 'next') and 'start_key' not in rr and len(rr['start_keys']) == 2,

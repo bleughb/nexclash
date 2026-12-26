@@ -5378,6 +5378,11 @@ def selfcheck():
     with contextlib.redirect_stdout(io.StringIO()):
         emu_pace(rd, 'zed.z80', 'ENTER', None, '', meter=fake)
     want(calls and calls[0][0].endswith('zed_sprites.nex') and emu_read(rd) == (30 / 31, None), 'emulator pace: %r %r' % (calls, emu_read(rd)))
+    os.remove(os.path.join(rd, EMU_JSON))
+    with contextlib.redirect_stdout(io.StringIO()) as said:              # a recording that gives no route: random keys, said
+        emu_pace(rd, 'zed.z80', 'ENTER', None, '', meter=fake, recording='none.rzx')
+    want('random keys (the recording gives no route' in said.getvalue() and len(calls) == 2, 'a route that falls back: %r' % said.getvalue())
+    calls.pop()
     saved = {k: os.environ.pop(k, None) for k in ('NEXCLASH_JNEXT', 'NEXCLASH_JNEXT_CARD')}
     os.remove(os.path.join(rd, EMU_JSON))         # the build measured above would be kept
     try:
