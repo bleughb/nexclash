@@ -6,10 +6,12 @@ The pieces `toolkit` names start at once, N at a time, each in its own process w
 selftest asks for each result where it used to run that check, so the lines come out whole and in the same order as
 before: `side.run(argv)` in place of `subprocess.run(argv)`, `side.call(module.selfcheck)` in place of
 `module.selfcheck()`. A check not named runs on the spot, as before: nothing is lost by not naming it, only time.
-A failed exit, a crash (raised again in the caller) or a time limit is a failure; a named piece that nobody asked for
-or that never ran is a failure too (`close`).
+A failed exit, a crash (raised again in the caller), a time limit, a command that prints nothing or a function that
+gives no result is a failure; a named piece that nobody asked for or that never ran is a failure too (`close`).
+Each piece gets a temporary folder of its own (TMPDIR / TEMP / TMP).
 
-N = $NEXCLASH_CHECK_WORKERS, else the CPU count, at most 4. $NEXCLASH_CHECK_TIMEOUT: seconds for one piece."""
+N = $NEXCLASH_CHECK_WORKERS, else 4; never more than the CPU count. selftest itself is one of the N while it works, so
+N - 1 pieces run beside it and N while it waits for one. $NEXCLASH_CHECK_TIMEOUT: seconds for one piece."""
 import atexit
 import importlib
 import io
@@ -31,7 +33,7 @@ CURRENT = None                                   # the Side of the run in hand (
 
 def workers():
     n = os.environ.get(WORKERS, '')
-    return max(1, int(n)) if n.isdigit() else max(1, min(os.cpu_count() or 1, 4))
+    return max(1, min(int(n) if n.isdigit() else 4, os.cpu_count() or 1))
 
 
 class Piece:
@@ -63,6 +65,7 @@ class Side:
         self.timeout = timeout or int(os.environ.get(TIMEOUT) or 1800)
         self.pieces, self.queue, self.threads, self.running, self.splits = {}, [], [], set(), {}
         self.lock, self.tmp, self.waited, self.closed = threading.Lock(), None, 0.0, False
+        self.busy, self.wanted = 0, None            # pieces in hand; the piece the caller is waiting for
 
     # ------------------------------------------------------------------------------- declaring and running
     def add(self, argv, name=None, cwd=None):
@@ -93,16 +96,29 @@ class Side:
             t.start()
         return self
 
+    def limit(self):
+        """How many pieces may run now: one place is the caller's while it is not waiting for a piece."""
+        return max(1, self.n - (0 if self.wanted else 1))
+
     def _work(self):
         while True:
             with self.lock:
                 if not self.queue or self.closed:
                     return
-                p = self.queue.pop(0)
+                p = None
+                if self.busy < self.limit():
+                    p = self.wanted if self.wanted in self.queue else self.queue[0]     # the awaited piece first
+                    self.queue.remove(p)
+                    self.busy += 1
+            if p is None:
+                time.sleep(0.1)
+                continue
             try:
                 self._one(p)
             except Exception as e:                  # it could not be run at all: a failure, never a silent gap
                 p.code, p.out = 1, p.out + 'FAIL sidecheck: %s could not run: %r\n' % (p.name, e)
+            with self.lock:
+                self.busy -= 1
             p.done.set()
 
     def _one(self, p):
@@ -111,10 +127,11 @@ class Side:
         if p.result:
             value = log + '.value'
             argv = [sys.executable, os.path.abspath(__file__), '--call', p.key[1], p.key[2], value]
+        own = tempfile.mkdtemp(dir=self.tmp)        # what the piece writes to the temporary folder stays its own
         t = time.time()
         with os.fdopen(fd, 'wb') as out:
             child = subprocess.Popen(argv, cwd=p.cwd, stdout=out, stderr=subprocess.STDOUT,
-                                     start_new_session=os.name != 'nt', env=dict(os.environ, PYTHONUNBUFFERED='1'))
+                                     start_new_session=os.name != 'nt', env=dict(os.environ, PYTHONUNBUFFERED='1', TMPDIR=own, TEMP=own, TMP=own))
             with self.lock:
                 self.running.add(child)
             try:
@@ -133,18 +150,25 @@ class Side:
             try:
                 with open(value, 'rb') as f:
                     p.value = pickle.load(f)
+                if p.value is None:
+                    raise EOFError
             except (OSError, EOFError, pickle.PickleError):
                 code = 1
                 p.out += 'FAIL sidecheck: %s ended without giving its result\n' % p.name
+        if code == 0 and not p.result and not p.out.strip():
+            code = 1
+            p.out = 'FAIL sidecheck: %s printed nothing\n' % p.name
         p.code = code
 
     # ------------------------------------------------------------------------------- collecting
     def _take(self, p):
         t = time.time()
+        self.wanted = p
         while not p.done.wait(0.2):
             if not any(x.is_alive() for x in self.threads) and not p.done.is_set():
                 p.code, p.out = 1, 'FAIL sidecheck: %s was never run\n' % p.name
                 p.done.set()
+        self.wanted = None
         self.waited += time.time() - t
         p.taken = True
         return p
@@ -218,8 +242,13 @@ def toolkit(src=''):
     """-> the started Side of `selftest.py --tools` / `--tools-ci` (src: the reference folder, or '')."""
     tool = lambda name, *a: [sys.executable, os.path.join(ROOT, 'tools', name + '.py')] + list(a)
     mod = lambda name, *a: [sys.executable, '-m', 'nexclash.' + name] + list(a)
-    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    sys.path[0:0] = [ROOT, os.path.join(ROOT, 'tools')]
     import runner
+    from nexclash import nxcout
+    try:
+        nxcout.zx0_dir()          # built into one shared cache on a fresh machine: once here, before pieces can collide
+    except (RuntimeError, OSError):
+        pass                      # the .nxc checks report it
     s = Side()
     for m, f in CALLS_FIRST:
         s.add_call(m, f)
@@ -322,6 +351,10 @@ def _planted_value():
     return [('name', ['one']), ('other', [])]
 
 
+def _planted_nothing():
+    return None
+
+
 def _planted_raise():
     raise KeyError('planted')
 
@@ -335,6 +368,8 @@ def selfcheck():
     crash, died = py('raise RuntimeError("planted crash")'), py('import os; os._exit(70)')
     hang = py('import time; print("before the hang", flush=True); time.sleep(120)')
     slow, forgotten = py('import time; time.sleep(1); print("slow")'), py('print("nobody reads me")')
+    silent = py('pass')
+    where = 'import tempfile; open(tempfile.gettempdir() + "/same_name", "x"); print(tempfile.gettempdir())'
 
     def named(name):                                # a function as `call` sees it, in the child's module name
         f = lambda: None
@@ -372,6 +407,31 @@ def selfcheck():
         code = s.run(py('whole')).returncode
         text = sys.stdout.getvalue()[at:]
         want(code == 3 and 'fine' in text and 'the whole: FAIL' in text and not s.close(), 'a split command does not fail with its failing part')
+        s = Side(2)
+        a, b, c = s.add(py(where)), s.add(py(where + ' ')), s.add(silent)
+        s.add_call('sidecheck', '_planted_nothing')
+        s.start()
+        one, two = s.run(a.argv, capture_output=True), s.run(b.argv, capture_output=True)
+        want(one.returncode == 0 and two.returncode == 0 and one.stdout != two.stdout,
+             'two pieces share a temporary folder: %r %r' % (one.stdout, two.stdout))
+        r = s.run(silent, capture_output=True)
+        want(r.returncode and 'printed nothing' in r.stdout, 'a piece that printed nothing passed')
+        try:
+            s.call(named('_planted_nothing'))
+            bad.append('a call that gave no result went through')
+        except RuntimeError:
+            want('without giving its result' in sys.stdout.getvalue(), 'a call with no result says nothing')
+        s.close()
+        s = Side(4)
+        for i in range(8):
+            s.add(py('import time; time.sleep(0.5); print(%d)' % i))
+        s.start()
+        most = 0
+        while s.queue:
+            most = max(most, s.busy)
+            time.sleep(0.05)
+        want(most == 3, '4 places: %d pieces ran beside a working caller, want 3' % most)
+        s.close()
         s = Side(2, timeout=5)
         s.add(hang)
         s.start()
@@ -393,9 +453,12 @@ def selfcheck():
         s.close()
         keep = os.environ.pop(WORKERS, None)
         try:
-            want(1 <= workers() <= 4, 'default workers: %d' % workers())
-            os.environ[WORKERS] = '7'
-            want(workers() == 7, '$%s not taken' % WORKERS)
+            cores = os.cpu_count() or 1
+            want(workers() == min(4, cores), 'default workers: %d' % workers())
+            os.environ[WORKERS] = '1'
+            want(workers() == 1, '$%s not taken' % WORKERS)
+            os.environ[WORKERS] = str(cores + 7)
+            want(workers() == cores, 'more places than cores: %d' % workers())
         finally:
             os.environ.pop(WORKERS, None)
             if keep is not None:
