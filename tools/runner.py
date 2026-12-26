@@ -1782,13 +1782,10 @@ NOT_DONE = re.compile(r'not (evaluated|yet|taken|measured)', re.I)
 
 
 def site_name_clash(names):
-    """The first pair where one site name is the start of another: the assembler's defines would substitute the short one inside
-    the long one."""
-    keys = sorted(re.sub(r'[^A-Za-z0-9]', '_', n).upper() for n in names)
-    for a, b in zip(keys, keys[1:]):
-        if b.startswith(a + '_'):
-            return a, b
-    return None
+    """nexclash/sitetable.name_clash: one rule, also run by `python -m nexclash.sites check`."""
+    sys.path.insert(0, ROOT)
+    from nexclash import sitetable
+    return sitetable.name_clash(names)
 
 
 def own_rule_lines(text, slug):
