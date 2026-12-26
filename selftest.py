@@ -2328,6 +2328,10 @@ def tools_check(src, ci=False):
             hbad = ci_known_open(hbad)
         print('%-4s tools: %s%s' % ('OK' if not hbad else 'FAIL', name, '' if not hbad else ' (%s)' % str(hbad)[:200]))
         cbad += len(hbad)
+    from nexclash import glidecheck             # the shared smooth scrolling (asm/lib/glide.asm)
+    for name, gbad in glidecheck.selfcheck():
+        print('%-4s tools: %s%s' % ('OK' if not gbad else 'FAIL', name, '' if not gbad else ' (%s)' % str(gbad)[:200]))
+        cbad += len(gbad)
     from nexclash import nxbreader              # the shared .nxb reader (asm/lib/nxb_reader.asm)
     for name, xbad in side.call(nxbreader.selfcheck):
         print('%-4s tools: %s%s' % ('OK' if not xbad else 'FAIL', name, '' if not xbad else ' (%s)' % str(xbad)[:200]))
