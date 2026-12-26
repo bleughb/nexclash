@@ -5,6 +5,9 @@ Techniques: `patch.inbetween-views`, `patch.pace-limiter`, `patch.preserve-r`
 ## Next session
 Stage: B2 passed, beta (default build a7eda7b2; two builds that passed before it, a76846e1 and af64e416, are withdrawn: Lessons). Independent test passed on two emulators. Next: a board test of the default build and of its option; the owner's look; B3 is optional.
 
+## New features
+- New feature: Smooth road, a new view every frame
+
 ## Snapshot and start (0b)
 48K; PC 65021 (0xFDFD); IM 2, DI, I = 0xFE; up to 26 bytes below the interrupted SP; border 0. Plain: carlos_sainz.nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
 - Recording proof: 138/173 chunks of Carlos Sainz - Campeonato del Mundo de Rallies (1990)(Zigurat)(48K-128K)(ES).tzx in the recording's start RAM (80%; needs 64): proved, the recording holds the file to process
@@ -98,6 +101,7 @@ Stage: B2 passed, beta (default build a7eda7b2; two builds that passed before it
 - Not covered: a message box during a stage (0x8B69, 0x8DF6, 0x9495) is not in the recording: made-up stops, and the damage message seen once on one emulator, as in the plain build.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: the A1 design took the sprite route by habit though its own survey said no clash] failed: the design made sprites the default and the smooth road an option; a picture of both beside the original showed at once that sprites change nothing the player misses.
 - [local: the emulator's start keys, a fault of this game's notes only] failed: 0.5 to 2.6 s of set-up before the game made the emulator's start keys fall into nothing: 0 updates measured; run set-up at 28 MHz and start the keys later.
 - [local: one signed range tested in two directions, in this game's own model] failed: a made-up pass with a step of exactly -64 pixels: the model and the hook took the partner of a figure from opposite sides.

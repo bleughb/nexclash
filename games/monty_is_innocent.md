@@ -13,6 +13,7 @@ d0db334343c56eda63414a5615e4250e), pushed when the owner's quick test passes. Ev
 gun, a guard caught), a board run of this build.
 
 ## Observed engine (static reading + probes)
+- Figure plotters: 0xD52E-0xD564: the one XOR plotter, draw and erase
 - One XOR plotter 0xD52E (54574): the previous image at the old place ((24960) image, (24958) x, (24959) y; y 195 =
   none) and the new one (HL, C x, B y), 24 rows x 3 bytes, bottom row first at screen row 191 - y, pre-shifted for
   x & 6 (+144 a step). 20 call sites: Sam Stoat (the player: 56130 moves, 55673 first draw), Monty (later rooms:
@@ -51,6 +52,7 @@ Infinite lives 56473 DEC A -> OR A; Guards do not catch you 56440 (the death rou
 collision test, 54804) -> RET.
 
 ## Lessons
+- [local: windowcheck] worked, but NOT REACHED: no figure that a sprite shows was overwritten in 4,000 frames of the recording.
 - [kb lesson.displaced-loop-entries: verifier and the fast simulator] the C replay calls before() only at hooks and interrupts: an interior of
   a patched entry hit once means an interrupt between its first instructions; accept sequence and interrupt returns.
 - [local: negative controls] a broken hook can run away in the event simulator: event() reports it as a failure.

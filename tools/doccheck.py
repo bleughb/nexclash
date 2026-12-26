@@ -46,7 +46,6 @@ BUDGET = {'docs/ENGINE_CONTRACT.md': 6000, 'CLAUDE.md': 10700, 'docs/PLAYBOOK.md
           'docs/stages/A0.md': 2250, 'docs/stages/A1.md': 2200, 'docs/stages/B1.md': 1850, 'docs/stages/B2.md': 2950, 'docs/stages/B3.md': 2100, 'docs/stages/MAINTAINER.md': 1100, 'docs/stages/README.md': 1250, 'docs/stages/RULES.md': 3600,
           'docs/DEPENDENCIES.md': 8200}
 GAME_BUDGET = 25000          # games/<game>.md without its lesson sections (lesson_bytes); older notes over it are listed and must not grow
-GAME_GRANDFATHERED = {'games/rainbow_islands.md': 72000}
 SIBLING = ('nexclash/CLAUDE.md', 'nexclash/requirements.txt', 'nexclash/nexclash.py')   # ../nexclash/... in specnext sessions
 SKIP_WORDS = {'the', 'and', 'is', 'with', 'or', 'in', 'to', 'only'}
 
@@ -167,7 +166,7 @@ def engine_contract():
 # from before the rule (2026-11-22); each comes off when checked or fixed. A new engine is never added here.
 AUTO_LEGACY = {'alien_8', 'bruce_lee', 'bubbler', 'chase_hq', 'green_beret', 'head_over_heels', 'highway_encounter',
                'ice_palace', 'ikari_warriors', 'knight_lore', 'lunar_jetman', 'martianoids', 'movie', 'new_zealand_story',
-               'quazatron', 'rainbow', 'rainbow_z80n', 'rainbow_z80n_sky', 'renegade_v12',
+               'quazatron', 'rainbow_z80n', 'rainbow_z80n_sky', 'renegade_v12',
                'robin_of_the_wood', 'winter_sports'}
 
 
@@ -195,6 +194,7 @@ def auto_contract():
 
 
 PAINT = ('RECOLOUR', 'recolour', 'COLOURS', 'colour_identity', 'scenery_map')   # docs/ENGINE_CONTRACT.md, sprite engines
+OUTLINE = 'figure parts'                    # paint_shape's word for RECOLOUR['roles'] + paint_figures (nexclash/figpaint.py; 2026-12-26)
 PAINT_LEGACY = 'docs/paint_legacy.json'     # the engines from before the rule (2026-12-22); a new engine is never added
 
 
@@ -219,6 +219,12 @@ def paint_shape(mod, load=None):
         if not m.COLOURS:
             bad.append('COLOURS is empty')
         bad += ['%s is not a function' % x for x in ('recolour', 'colour_identity') if not callable(getattr(m, x))]
+        got = m.RECOLOUR.get('roles') if isinstance(m.RECOLOUR, dict) else None
+        if isinstance(got, str) and any(c.isdigit() for c in got):
+            unsure.append('no room for outlines, the owner decides: ' + got)
+        elif isinstance(m.RECOLOUR, dict) and m.RECOLOUR:
+            from nexclash import figpaint
+            bad += [OUTLINE + ': ' + x for x in ([] if any(callable(getattr(m, f, None)) for f in ('paint_figures', 'dress_figures')) else ['no paint_figures']) + figpaint.problems(got)]
     try:
         got = m.scenery_map(lambda a: 0)
         if not isinstance(got, dict) or (got.get('attrs') is None and got.get('tiles') is None):
@@ -273,19 +279,22 @@ def board_tested(recs, rule, is_new=None):
     return True, why
 
 
-def paint_contract(engines=None, defs=None, legacy=None, records=None, tested=board_tested, shape=paint_shape):
+def paint_contract(engines=None, defs=None, legacy=None, records=None, tested=board_tested, shape=paint_shape, unlined=None):
     """Painting is required (owner, 2026-12-22): a sprite engine names PAINT (a colour + pattern table per figure type a paint
     file replaces, its identity, the scenery map for a later Layer 2 paint). A route with no sprites sets NO_SPRITES (only the
     scenery map is asked). The engines from before the rule are listed in PAINT_LEGACY (a warning); an entry that now passes,
     or is no engine, fails until taken off. An engine whose current build has a board pass is accepted as it was tested, shown
-    RULES BEHIND (board_tested). -> (fail {title: lines}, warn {title: lines})."""
+    RULES BEHIND (board_tested). Body, inside and outline as parts a paint file changes (OUTLINE) came on 2026-12-26: `unlined`, the
+    file's second list, holds the paintable engines from before. -> (fail {title: lines}, warn {title: lines})."""
     if records is None:
         from nexclash import records as R
         records = R.all_records()
     engines = sorted({m for m, _ in _engines()}) if engines is None else engines
     defs = module_names() if defs is None else defs
     if legacy is None:
-        legacy = set(json.load(open(os.path.join(ROOT, PAINT_LEGACY), encoding='utf-8'))['engines'])
+        d = json.load(open(os.path.join(ROOT, PAINT_LEGACY), encoding='utf-8'))
+        legacy, unlined = set(d['engines']), set(d['outline'])
+    unlined = unlined or set()
     fail, warn = collections.defaultdict(list), collections.defaultdict(list)
     old = 0
     for mod in engines:
@@ -295,7 +304,10 @@ def paint_contract(engines=None, defs=None, legacy=None, records=None, tested=bo
         if mod not in legacy:
             if not miss:
                 wrong, unsure = shape(mod)
-                miss = wrong
+                parts = [x for x in wrong if x.startswith(OUTLINE)]
+                miss = [x for x in wrong if x not in parts] if mod in unlined else wrong
+                if mod in unlined and not parts:
+                    warn['engine contract: %s "outline" entry now passes, take it off in a toolkit change' % PAINT_LEGACY].append(mod)
                 if unsure:
                     warn['engine contract: painting not judged'].append('nexclash/%s.py  %s' % (mod, ', '.join(unsure)))
             if miss:
@@ -312,6 +324,11 @@ def paint_contract(engines=None, defs=None, legacy=None, records=None, tested=bo
             fail['engine contract: %s entry now passes, take it off' % PAINT_LEGACY].append(mod)
     for m in sorted(set(legacy) - set(engines)):
         fail['engine contract: %s entry is no engine, take it off' % PAINT_LEGACY].append(m)
+    for m in sorted(unlined - (set(engines) - legacy)):
+        fail['engine contract: %s "outline" entry is no paintable engine, take it off' % PAINT_LEGACY].append(m)
+    if unlined:
+        warn['engine contract: outline not yet a part of the paint'].append('%d paintable engines from before 2026-12-26 (%s, "outline"); '
+                                                                            'new engines must have it' % (len(unlined), PAINT_LEGACY))
     if old:
         warn['engine contract: not yet paintable'].append('%d engines from before 2026-12-22 (%s) lack a paint name; new '
                                                           'engines must have them' % (old, PAINT_LEGACY))
@@ -320,24 +337,28 @@ def paint_contract(engines=None, defs=None, legacy=None, records=None, tested=bo
 
 def paint_contract_selfcheck():
     """Negatives: a new sprite engine with no paint table fails; a full one, a NO_SPRITES one with its scenery map, a listed
-    old one and a board-tested one (shown RULES BEHIND) pass; a listed engine that now passes, and a listed name that is no
-    engine, fail; so do names with nothing behind them."""
+    old one, one whose outline is no part yet and a board-tested one (shown RULES BEHIND) pass; a new one without the parts fails; a listed engine that now passes, and a listed name that is no
+    engine, fail (on the outline list a pass is a warning: the game's own branch must not touch the list); so do names with nothing behind them."""
     import types
     full = set(PAINT)
     defs = {'new': {'auto'}, 'full': full, 'none': {'NO_SPRITES'}, 'lines': {'NO_SPRITES', 'scenery_map'}, 'old': {'RECOLOUR', 'recolour'},
-            'fixed': full, 'half': {'RECOLOUR', 'recolour', 'COLOURS', 'colour_identity'}, 'board': {'auto'}, 'hollow': full}
-    good = types.SimpleNamespace(RECOLOUR={'hero': {}}, COLOURS='x', recolour=len, colour_identity=len, scenery_map=lambda p: {'attrs': b'x'})
-    mods = {'full': good, 'lines': types.SimpleNamespace(NO_SPRITES=True, scenery_map=good.scenery_map),
+            'fixed': full, 'half': {'RECOLOUR', 'recolour', 'COLOURS', 'colour_identity'}, 'board': {'auto'}, 'hollow': full, 'flat': full, 'before': full, 'done': full, 'big': full}
+    made = lambda roles, **k: types.SimpleNamespace(RECOLOUR={'game': 'g', 'roles': roles}, COLOURS='x', recolour=len, colour_identity=len,
+                                                    scenery_map=lambda p: {'attrs': b'x'}, **k)
+    three = dict(banks=(13,), body=1, inside=2, outline=3)
+    good, flat = made(three, paint_figures=len), made(dict(three, inside=3))
+    mods = {'full': good, 'flat': flat, 'before': flat, 'done': good, 'big': made('140 sprites at the busiest moment'), 'lines': types.SimpleNamespace(NO_SPRITES=True, scenery_map=good.scenery_map),
             'hollow': types.SimpleNamespace(RECOLOUR={}, COLOURS=None, recolour=1, colour_identity=len, scenery_map=lambda p: None)}
     asked = []
     f, w = paint_contract(list(defs), defs, {'old', 'fixed', 'gone'}, [{'engine': m, 'name': m} for m in defs],
                           lambda recs, rule: asked.append((recs[0]['name'], rule)) or (recs[0]['name'] == 'board', 'the pass'),
-                          lambda m: paint_shape(m, mods.get))
+                          lambda m: paint_shape(m, mods.get), {'before', 'done', 'old'})
     lines = sorted(x.split('  [')[0] for v in f.values() for x in v)
-    ok = (lines == ['fixed', 'gone', 'nexclash/half.py  scenery_map', 'nexclash/hollow.py  RECOLOUR is no table of figure types, COLOURS is '
+    ok = (lines == ['fixed', 'gone', 'nexclash/flat.py  figure parts: no paint_figures, figure parts: body, inside and outline must '
+                    'be three entries: [1, 3, 3]', 'nexclash/half.py  scenery_map', 'nexclash/hollow.py  RECOLOUR is no table of figure types, COLOURS is '
                     'empty, recolour is not a function, scenery_map returns no attribute or tile map',
-                    'nexclash/new.py  RECOLOUR, recolour, COLOURS, colour_identity, scenery_map', 'nexclash/none.py  scenery_map']
-          and len(w) == 2 and len(w[BEHIND]) == 1 and w[BEHIND][0].startswith('nexclash/board.py  paint-required'))
+                    'nexclash/new.py  RECOLOUR, recolour, COLOURS, colour_identity, scenery_map', 'nexclash/none.py  scenery_map', 'old']
+          and len(w) == 5 and '140 sprites' in str(w['engine contract: painting not judged']) and len(w[BEHIND]) == 1 and w[BEHIND][0].startswith('nexclash/board.py  paint-required'))
     raises = types.SimpleNamespace(NO_SPRITES=True, scenery_map=lambda p: b''[p(0)])
     ok = ok and paint_shape('x', {'x': raises}.get)[0] == [] and paint_shape('x', {'x': raises}.get)[1]
     return ([] if ok else ['paint_contract self-check failed: %r %r' % (dict(f), dict(w))]) + board_tested_selfcheck()
@@ -373,19 +394,19 @@ NEG_LEGACY = {'abu_simbel', 'alien_8', 'alien_highway', 'altered_beast', 'arc_of
                'finders_keepers', 'flying_shark', 'fwd128', 'game_over', 'gauntlet', 'gng', 'great_escape', 'green_beret',
                'gryzor', 'gunfright', 'gunrunner', 'hard_drivin', 'head_over_heels', 'heartbroken', 'heartland', 'herbert',
                'highway_encounter', 'hysteria', 'ice_palace', 'ikari_warriors', 'impossamole',
-               'incredible_shrinking_fireman_add_GPT6_ASTRA', 'incredible_shrinking_fireman_add_opus', 'into_the_eagles_nest',
+               'incredible_shrinking_fireman_add_opus', 'into_the_eagles_nest',
                'jack_the_nipper', 'jack_the_nipper_2', 'jetpac', 'jetpac_v11', 'jillys_farm', 'jsw', 'knight_lore',
                'knight_tyme', 'kosmos', 'loderunner', 'loderunner_v2', 'loderunner_v3', 'lunar_jetman', 'mad_mix_2',
                'magicland128', 'manic_miner', 'martianoids', 'match_day_2', 'matchday', 'matchday_v2', 'matchday_v21',
                'matchday_v23', 'metabolis', 'midres', 'moley_christmas', 'monty_is_innocent', 'monty_on_the_run', 'movie',
                'nemesis', 'nightshade', 'nodes_of_yesod', 'north_star', 'olli_and_lissa',
                'olli_and_lissa_2', 'olli_and_lissa_3', 'pacmania', 'page_pharaoh', 'pentagram', 'phantis', 'platoon', 'pssst',
-               'pyjamarama', 'quazatron', 'r_type', 'rainbow', 'rainbow_z80n', 'rainbow_z80n_sky', 'rambo', 'renegade',
+               'pyjamarama', 'quazatron', 'r_type', 'rainbow_z80n', 'rainbow_z80n_sky', 'rambo', 'renegade',
                'renegade128', 'renegade_3', 'renegade_v12', 'rick_dangerous', 'rick_dangerous_2', 'road_runner',
                'robin_of_the_wood', 'robocop', 'ruff_and_reddy', 'sabre_wulf', 'scooby_doo', 'seymour', 'silkworm',
                'simpsons', 'smashtv', 'solomons_key', 'spellbound_magic_knight', 'starquake', 'stock_car_3d', 'stormbringer',
                'stormlord', 'super_tank_simulator', 'that_sinking_feeling', 'three_weeks', 'tid128', 'tid128_v11', 'trantor',
-               'tranz_am', 'turrican_2', 'underwurlde', 'uridium', 'wally', 'wally2', 'wanted_monty_mole', 'winter_sports',
+               'tranz_am', 'turrican_2', 'underwurlde', 'uridium', 'wally2', 'wanted_monty_mole', 'winter_sports',
                'yie_ar_kung_fu', 'yolk128'}
 
 
@@ -701,7 +722,7 @@ def main():
         if os.path.exists(f) and lf_size(f) > cap:
             fail['over size budget (consolidate, docs/MAINTAIN.md)'].append('%s  %d > %d bytes' % (f, lf_size(f), cap))
     for f in glob.glob('games/*.md'):
-        cap = GAME_GRANDFATHERED.get(f.replace(os.sep, '/'), GAME_BUDGET)    # glob gives '\' on Windows
+        cap = GAME_BUDGET
         if lf_size(f) - lesson_bytes(f) > cap:
             fail['over size budget (consolidate, docs/MAINTAIN.md)'].append('%s  %d > %d bytes, lesson sections apart' % (
                 f.replace(os.sep, '/'), lf_size(f) - lesson_bytes(f), cap))

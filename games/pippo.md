@@ -5,6 +5,9 @@ Techniques: `patch.display-atomic-switch`, `patch.figure-glide`, `patch.restore-
 ## Next session
 Stage: B2 passed (beta); open: the owner's look, a board test, then B3. Start with: `python tools/runner.py -d FOLDER next`. Inputs: the start state after the game has decoded itself (frame 300 of the recording) and the recording from there, 196,685 frames; the tape is the file to process, and `python nexclash.py load` makes an accepted start state from it.
 
+## New features
+- New feature: Smooth movement, one pixel a frame
+
 ## Snapshot and start (0b)
 48K; PC 664 (0x0298); IM 1, DI, I = 0x3F; up to 20 bytes below the interrupted SP; border 0. Plain: pippo.nex: tail at 0x5C92 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (32 bytes the game reads there, first 0x5B04); simulated boot: OK (registers, RAM, ROM view, paging). 
 - Start-state warnings (survey): loader snapshot: a BASIC program is running (PC in ROM). Handled by: the start keys reach play from this snapshot (simulated), so no loader run is needed.
@@ -107,6 +110,7 @@ Stage: B2 passed (beta); open: the owner's look, a board test, then B3. Start wi
 - [kb lesson.back-buffer-copy-and-sprite-commit-timing] failed: the sprites were set when the view's copy ended, near line 127 of the picture: a figure of the lowest row that changed its pose was torn for a frame (old top over new body). The checks compared states, not the beam. Now the hook waits for the picture's end (line 195) before it touches a sprite, and verify counts every sprite write inside lines 0-191 as a fault
 - [kb lesson.picture-worked-on-after-play] failed: after GAME OVER the game melts the picture's own pixels; sprites switched off there left the balls out of the melt for 11 frames or more. Painting the last view back into the screen in the same frame lets the game's melt take the figures by itself
 - [kb lesson.keep-drawing-behind-the-beam] failed: the rows of the picture change run at 28 MHz to pay for the cuts overtook the beam: every other frame showed two steps, joined at mid-height. Rows at the game's own speed, the time taken from the delay after them
+- [none: smooth movement is only named here for the player] process: the notes gained a list of new features.
 
 ## Friction
 - reuse: [none: the printed stage steps sufficed]

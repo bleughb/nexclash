@@ -36,6 +36,7 @@ Verified: dizzy4rzx 10,074 frames - 1,690 plots, 1,670 erases, 3,486 ISR, 51 wip
 ghost pixels; nothing else reads that buffer) (docs/VERIFICATION.md).
 
 ## Facts (addresses; engine routines described in tid_engine.md)
+- Figure plotters: 0x9B40-0x9CB0: the 128K release's object plotter
 - Plotter 39744, eraser 40059; plot site JP at 40445; undo buffer 23552 (system-variables area);
   frame table 24644.
 - Room wipe 37091; box 37690; ISR hide call 65380; pixel test 41268.
@@ -180,6 +181,7 @@ inventory box vanished where the original keeps it (Prince of the Yolkfolk's v1.
   nothing over the rope or the box; a box clear of him leaves him whole; no clipped Dizzy after the box closes.
 
 ## Lessons
+- [kb lesson.window-check-both-ways] failed (v1.5): 40 pixels of Dizzy beside the CHOOSE ITEM box hidden: what is left is no rectangle.
 - [kb lesson.tail-place-needs-no-reader-either] failed: the record's plain build had its start-up tail on code (0x7A73). The
   builder had begun to prefer "128 bytes no instruction touched" to the dead stack; the bytes came from the toolkit's own
   recording, which picks nothing up; the person's recording runs them at frame 509. Nothing said so: stamps replay
