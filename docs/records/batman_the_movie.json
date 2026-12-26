@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "batman_the_movie_sprites.nex",
-   "md5": "00f5f9ddd222aa094d4e2409199ae04f"
+   "md5": "3b03caded104a70176c8b12113798cc1"
   }
  },
  "repro": [],
@@ -194,13 +194,13 @@
   "via": "registered"
  },
  "speed": {
-  "build": "00f5f9ddd222aa094d4e2409199ae04f",
+  "build": "3b03caded104a70176c8b12113798cc1",
   "pace": 1.0,
   "worst": 1.0,
   "how": "emulator (JNext), start + speed test against batman_the_movie.nex",
   "frames": 1462,
   "updates": 482,
-  "date": "2026-12-25"
+  "date": "2026-12-26"
  },
  "mark": {
   "mark": "beta",
@@ -249,6 +249,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "3b03caded104a70176c8b12113798cc1",
+    "note": "the Joker's men black, as in the original"
    }
   ]
  }
