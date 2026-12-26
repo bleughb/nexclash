@@ -5383,6 +5383,9 @@ def cmd_precheck(a, stages):
         put('build', 'FAIL' if diff and stage == 'B2' else 'PASS', ', '.join('%s %s' % (f, m[:8]) for f, m in sorted(md5s.items())) + (
             '; not the record\'s: %s (record %s, here %s): build it again or run mkrecord.py' % (
                 diff[0], want[diff[0]][:8], (md5s.get(diff[0]) or 'none')[:8]) if diff else ''))
+        if diff and stage == 'B2' and not (a.verify or a.nex):   # FOLDER/out left from an older build: nothing to judge in it
+            print('  the other build steps were not run: their lines would read as this build\'s')
+            nexes = []
     try:                                         # `check`'s own test (uncounted there): a notes fix that spoils no precheck
         why = _b2_defaults(dict(ctx, report=[]))
     except (Need, Park) as e:
@@ -6854,6 +6857,13 @@ def selfcheck_precheck():
              and bulkmode._journal(rd)[-1].get('attempt') == 0 and bulkmode._journal(rd)[-1].get('command') == 'precheck',
              'precheck touched the counters, marks, flags or notes: %r' % ({k: (before.get(k), after.get(k)) for k in after
                                                                           if k != 'precheck' and before.get(k) != after.get(k)},))
+        # FOLDER/out left from an older build: the build line fails and nothing else is judged (their lines would mislead)
+        nex_ = os.path.join(rd, 'out', 'zed_sprites.nex')
+        open(nex_, 'wb').write(b'an older build')
+        code, out = go('precheck')
+        want(code == 1 and 'PRECHECK FAIL build' in out and 'reach,' not in out, 'precheck judged a stale build in out/: ' + out[-600:])
+        open(nex_, 'wb').write(b'sprites')
+        want(go('precheck')[0] == 0, 'precheck after the stale case does not pass again')
         # the divergence check runs here too, after the pace: a hook side effect fails the precheck, an unproven one warns; neither
         # writes the notes nor counts (la_corona_encantada: a passing precheck, then a counted attempt)
         from nexclash import divergence
