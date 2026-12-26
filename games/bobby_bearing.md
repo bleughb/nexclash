@@ -3,7 +3,7 @@
 Techniques: `patch.scratch-redirect`, `patch.scenery-edge-masks`, `patch.restore-speed`
 
 ## Next session
-Stage: A1 (the design) closes with this check; B1 (the build) is open, in a fresh session. The design is a program: kinds.py (the table) and proof.py (one command), named in the run folder's RESUME.md. Inputs: bobby_bearing.z80 sha256 72cfb78e6546, bobby_bearing.rzx sha256 fdec22748507, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
+Stage: the engine is built (B1) and verified on the whole recording; next are the counted checks B1 and B2 with `python tools/runner.py -d FOLDER next`. Inputs: bobby_bearing.z80 sha256 72cfb78e6546, bobby_bearing.rzx sha256 fdec22748507.
 
 ## Snapshot and start (0b)
 - Snapshot code: keep, no patch found. The differing bytes are live variables (zero in this start state), a routine at 0xD6D0-0xDA2F that the tape loads (found in a simulated tape load) and the file to process holds as FF, and 0xF6B1-0xF6C4, where this start state equals the tape load and the file to process does not (the file looks damaged there).
@@ -54,13 +54,13 @@ Moving figures: yes (the player bearing, the other bearings and moving blocks in
 - Memory scan: the kept backgrounds grow from 0x5B0A; highest end 0x5D31 in the recording, 0x5D4D in forced play: the survey's tail at 0x5C82 lies IN them and has to move. Free over the whole recording: 0x5D32-0x5EEB (442 zeros). Take 0x5E60-0x5EEB for the start-up tail. The hooks need no other game memory.
 - Start: PC 0xD8A8, the menu's code inside the later buffer; not in the ROM. No ROM code runs; the ROM is only read by the delay 0x7648 (its bytes copied onto themselves).
 - Reads its own picture: no: see the trial of the route.
-- Build's own bytes: 0x80C9-0x80CB, 0x806F-0x8071, 0x91FB-0x91FE, 0x93BD-0x93BF and the tail; the game reads them only in the delay 0x7648, which writes the same byte back. The game writes operands and opcodes at 0x79A1, 0x7B57, 0x7F57, 0x7F58, 0x804B, 0x80AC-0x80E0 (sizes of a crushed ball, by 0xF400), 0x80FD, 0x944F, 0x9454, 0x9459, 0x9461.
+- Patched places: 0x80C9-0x80CB, 0x806F-0x8071, 0x91FB-0x91FE, 0x93BD-0x93BF and the tail; the game reads them only in the delay 0x7648, which writes the same byte back. The game writes operands and opcodes at 0x79A1, 0x7B57, 0x7F57, 0x7F58, 0x804B, 0x80AC-0x80E0 (sizes of a crushed ball, by 0xF400), 0x80FD, 0x944F, 0x9454, 0x9459, 0x9461.
 - Default 1: met: balls and marks are sprites, solid, cut by what stands in front.
 - Default 2: met: rooms, moving blocks, lifts, panel and texts stay on the ULA.
 - Default 3: met: the game's own order and masks.
 - Default 4: met: one fixed colour a kind: Bobby dark white, brothers bright cyan, evil bearings black with bright red eyes and teeth, question mark and arrow bright yellow. All but Bobby's are colours the game shows. Provisional.
-- Default 5: met: figures stay as long as the original shows them, see Hide and Event.
-- Player colour: dark white
+- Default 5: met: kept as the original: frame 2300 Bobby in play, on show as the original shows him; in the whole recording 525 room openings take each figure off with the cell that takes it in the original
+- Player colour: dark white: the original gives him none: he is a black drawing with the room's one bright paper showing through, so his colour changes with the room
 - Player figure: frame 2300, 73,134-88,149: Bobby, pictures 0x00-0x1F, stunned 0x20-0x3F by place
 - Figure outline: mask: every ball carries its own black ring (at most one pixel of a picture has none); the question mark and the arrow have none, the build adds it, 1 pixel up, down, left and right (48-52 pixels). NXC option `No figure outlines`, off
 - Holes: outside the round mask: open
@@ -75,7 +75,7 @@ Moving figures: yes (the player bearing, the other bearings and moving blocks in
 - Rooms: all that a playthrough to the ending with all brothers needs; other rooms use the same three plotters.
 - Clean scenery: possible: with the balls' plots left out the ULA holds the room without them all the time
 - Smooth redesign: rooms do not scroll. Balls move once a pass, every one to three frames; a glide is possible as a later option.
-- Blitter evaluation: CPU: 48 bytes a ball through masks; the rectangles are 5 bytes wide, no gain by DMA
+- Blitter evaluation: CPU: a ball is one copy of a 144 byte ready figure (0.56 calls a frame), a changed tile one 256 byte pattern (at most 20 sprites shown, 5,120 bytes), the rectangles are 5 bytes wide: blocks below the crossover, no DMA. T a call at 3.5 MHz, mean / worst over 4,000 frames: ball 755 / 1,543 (the game's own plot 3,945), scenery 459 / 1,933, pass 637 / 1,195, cell open 480 / 1,508, sprites 2,115 / 4,510, rectangle copy with the game's own rows 8,209 / 13,939.
 - Draws 0x9456: rectangles to the screen, stays, clean room.
 - Draws 0x93C2: a room opens, stays, clean room.
 - Draws 0x7CDD: colours of a room, stays.
@@ -102,9 +102,13 @@ Moving figures: yes (the player bearing, the other bearings and moving blocks in
 - Event ending: 0x7CF4: text and the five balls of the panel, no figures; then the menu.
 - Not understood: none. Not reached: none known.
 - Biggest risk: pace: the loop has no clock, so the time the hooks win or lose is felt at once and has to be measured on the machine.
-- Look moment 1: a magenta slope with Bobby, a brother and an evil bearing side by side.
-- Look moment 2: a stunned Bobby under his question mark, still in his own colour.
-- Look moment 3: a room opening over a ball.
+- Planned look 1: a magenta slope with Bobby, a brother and an evil bearing side by side.
+- Planned look 2: a stunned Bobby under his question mark, still in his own colour.
+- Planned look 3: a room opening over a ball.
+- Look moment 1: frame 431: same room in both; Bobby stands by the round hole, solid dark white with his black ring and face, the same shape as the original; nothing left behind; no other figure, so no overlap is shown
+- Look moment 2: frame 731: the same room and place; Bobby solid and dark white, clear on the bright floor; clock equal; nothing left behind; no other figure
+- Look moment 3: frame 1031: the same as moment 2; Bobby whole, no stray dots round him; no other figure
+- Look moment 4: frame 1331: the same room and place; Bobby whole and dark white; the clock is two units further in the original (the pictures were aligned by passes); no other figure
 - Design asks: effects, outlines, colour differs
 - Pace start: 100-130:0
 - Pace keys: P, A
@@ -113,16 +117,18 @@ Moving figures: yes (the player bearing, the other bearings and moving blocks in
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Results
-First 4,000 frames: 1,896 passes, registers, memory, screen and sprite layer equal; 591 unit cases pass with and without outlines; 24 planted faults caught.
-The whole recording, run on the build before this one (sprites e3a21897), found two faults, both dealt with: a crushed ball was left to the game (366 passes without its sprite), and the interrupt state differed three times (the test's own fault, see Lessons). Windows round every place that failed then: 11,077 passes, 395 crushed balls, no difference. The whole recording is not yet run on this build.
-Looked at in an emulator, plain beside sprites, from moments of the recording: Bobby, brothers, evil bearings, all three together, stunned Bobby and brother, a ball behind a wall. No person has judged the look.
+The whole recording on this build (sprites 5e17fdc5): 135,880 frames, 59,417 passes, registers, memory, screen and sprite layer equal, 0 differences; all 402 crushed balls drawn. 591 unit cases pass with and without outlines; 24 planted faults caught.
+An earlier build (sprites e3a21897) had left a crushed ball to the game (366 passes without its sprite) and the test had shown a false interrupt difference three times; both are dealt with (Lessons).
+Speed 0.993 of the plain conversion, worst third 0.989 (Pacing measurement).
+JNext and OverSpec: played from the menu with key 0, the plain and sprite builds beside each other; the pictures were looked at and both passes are logged. More moments of the recording were looked at: Bobby, brothers, evil bearings, all three together, stunned Bobby and brother, a ball behind a wall. No person has judged the look and it was not run on a board.
+Paint: a throwaway paint file ("figures" section, `nexclash.py recolour`) gave Bobby a yellow body and a cyan ring, changed the evil bearings' ring and took the brothers' and marks' rings off, with no assembling; seen in OverSpec (Bobby). Not committed.
 
 ## Engine (as built; replaces the dot-by-dot hooks of the first build)
 - Figures lie ready in five pages (two dot positions each), made at build time from the game's own pictures and the paint table: a repaint needs no code. A ball is one copy; over another figure mask and picture; crushed, clipped or unknown: dot by dot.
 - Lists of boxes tell where figures are: scenery, copy and pass touch only boxes, and only changed 16 x 16 tiles get a new pattern.
 - The rectangle hook now rejoins at the end of the game's row loop (0x9476) or, with nothing to copy, at its start; the cell hook at 0x93CE. The verifier compares there, so screen and registers cover the hooks' own copies.
 - A crushed ball comes from another call (0x802C, returns to 0xF3F3), 4 bytes wide and up to 2 lines below its entry; the hook reads its place in the draw list. The room builder's call (returns to 0x7C93) stays the game's.
-- Palette entries 13-15 are free.
+- Palette entries 13-15 are free. A paint file changes each kind's body, inside and outline entry (outline 0: none); the figures are made anew from them, no code changes.
 
 ## Pacing measurement
 Speed test, sprites 5e17fdc5, 1,500 frames, 2026-12-27: 0.993 of the plain conversion, worst third 0.989. Before: first build 0.763 (worst third 0.708); the fast engine without the account 1.118.
@@ -146,16 +152,18 @@ The trial of the route (Patch plan) emptied every ball at the plotter over the w
 
 ## Friction
 - reuse: [local: the replay core of the inside_outing design]
-- retries: [none: no attempt lost]
+- retries: [local: two rebuilds of the hooks] first dot by dot (0.763), then ready figures (1.118 before the time account); one whole replay found two faults
 - environment: [none: no workaround]
-- hand-rolled: [local: proof, forced play, route trial (named in RESUME.md)]
+- hand-rolled: [local: proof, forced play, route trial, hook time model] kept out of the repo
 - scratch: [none: nothing kept]
 
 ## Technique use
-- [none: survey stage only, no card or probe was applied]
+- patch.scratch-redirect: used
+- patch.scenery-edge-masks: used
+- patch.restore-speed: used
 
 ## Lesson use
-- [none: no shared lesson was applied during the survey]
+- [none: no shared lesson was applied]
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
@@ -163,3 +171,4 @@ The trial of the route (Patch plan) emptied every ball at the plotter over the w
 - 2026-12-27 stage B1 work: verifier, unit cases and planted faults pass on 4,000 frames; record written; speed 0.763, open.
 - 2026-12-27 stage B1 work: drawing rewritten (ready figures, boxes, tiles, time account); 4,000 frames, unit cases and planted faults pass; speed 0.993; whole recording open.
 - 2026-12-27 stage B1 work: crushed balls and the interrupt test after the first whole replay; windows, 4,000 frames, unit cases, planted faults pass; speed 0.993; whole replay of this build open.
+- 2026-12-27 stage B1 work: the whole recording of this build equal; JNext and OverSpec; paint file proof; record stamped.
