@@ -1,0 +1,180 @@
+{
+ "game": "h_a_t_e_1989_gremlin_graphics",
+ "machine": "48K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "main.loop",
+   "addr": "0xD070",
+   "bytes": "cd8ce6cd5ce1cda5efcdd6d9cde7ddcd5ed3",
+   "mask": "ffffffffffffffffffffffffffffffffffff",
+   "note": "one pass: keys and player, all others, the lists, shadows and figures, the copy"
+  },
+  {
+   "name": "local.pass.lists",
+   "addr": "0xD9D6",
+   "bytes": "cd38ea2100f8226add2100ff2268dd36",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "makes the lists of shadows (0xFE64) and figures (0xFF00) of a pass, from the back to the front"
+  },
+  {
+   "name": "local.pass.end",
+   "addr": "0xD082",
+   "bytes": "cdc0f2af32bff2",
+   "mask": "ffffffffffffff",
+   "note": "behind the copy and the scroll step: CALL sound"
+  },
+  {
+   "name": "local.figure.note",
+   "addr": "0xDD16",
+   "bytes": "f53a2ec38282c67857cbb2cbfaf1e52a",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "a figure for the list 0xFF00, its ground saved. In: IX record, D column + 4, E half + lowest line, A rows, B columns, HL picture; patched: JP h_fig"
+  },
+  {
+   "name": "local.figure.note.exit",
+   "addr": "0xDB9E",
+   "bytes": "e1cb7628062a68dd36ffc92c2c7edd6f",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the next record of the list 0x6500 (its place is on the stack)"
+  },
+  {
+   "name": "plotter.entry",
+   "addr": "0xEAE3",
+   "bytes": "2100ff2268dd2a68dd7efeffc8",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "draws the figures of the list 0xFF00 into the ring"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0xD35E",
+   "bytes": "ed7331c331b2d516803a2fc36fcb875f",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "the ring to the screen, column by column, each from the foot up; patched: JP h_copy"
+  },
+  {
+   "name": "copier.exit",
+   "addr": "0xD3F6",
+   "bytes": "cd6cdd2a4dd1",
+   "mask": "ffffffffffff",
+   "note": "behind the copy: CALL 0xDD6C puts the ground back, then the ring moves on"
+  },
+  {
+   "name": "local.letter.draw",
+   "addr": "0xEE64",
+   "bytes": "ed5b13ee7e12142310fa",
+   "mask": "ffffffffffffffffffff",
+   "note": "a letter of a text goes to the screen; patched: JP h_let"
+  },
+  {
+   "name": "local.letter.body",
+   "addr": "0xEE68",
+   "bytes": "7e12142310faed5b15ee",
+   "mask": "ffffffffffffffffffff",
+   "note": "the letter's eight bytes"
+  },
+  {
+   "name": "local.letter.place",
+   "kind": "value",
+   "value": "0xEE13",
+   "note": "screen address of the letter"
+  },
+  {
+   "name": "local.ring.column",
+   "kind": "value",
+   "value": "0xC32E",
+   "note": "page of the ring's first column"
+  },
+  {
+   "name": "local.ring.half",
+   "kind": "value",
+   "value": "0xC32F",
+   "note": "the half of the page: 0 or 0x80"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0x8000",
+   "note": "the ring: 32 columns of 128 lines"
+  },
+  {
+   "name": "local.saved.sp",
+   "kind": "value",
+   "value": "0xC331",
+   "note": "the copy keeps the stack pointer here"
+  },
+  {
+   "name": "local.saved.edge",
+   "kind": "value",
+   "value": "0xD9D4",
+   "note": "ring address of the figure noted last (its ground is saved from there)"
+  },
+  {
+   "name": "local.list.pointers",
+   "kind": "value",
+   "value": "0xDD66",
+   "note": "three words: end of the shadow list, end of the figure list, end of the saved ground"
+  },
+  {
+   "name": "local.saved.ground",
+   "kind": "value",
+   "value": "0xF800",
+   "note": "the ground under shadows and figures of a pass"
+  },
+  {
+   "name": "local.saved.ground.end",
+   "kind": "value",
+   "value": "0xFD56",
+   "note": "behind the most the saved ground takes"
+  },
+  {
+   "name": "local.list.shadows",
+   "kind": "value",
+   "value": "0xFE64",
+   "note": "the shadow list"
+  },
+  {
+   "name": "local.list.figures",
+   "kind": "value",
+   "value": "0xFF00",
+   "note": "the figure list, 0xFF ends it"
+  },
+  {
+   "name": "local.list.figures.end",
+   "kind": "value",
+   "value": "0xFFC0",
+   "note": "behind the most the figure list takes"
+  },
+  {
+   "name": "local.copy.table",
+   "kind": "value",
+   "value": "0xD5B2",
+   "note": "screen addresses of the copy, a word for 4 or 8 lines, 0x0800: not shown"
+  },
+  {
+   "name": "local.pictures",
+   "kind": "value",
+   "value": "0x6580",
+   "note": "the figures' pictures: column by column from the left, from the lowest line up, pairs mask, ink"
+  },
+  {
+   "name": "local.pictures.end",
+   "kind": "value",
+   "value": "0x8000",
+   "note": "behind the last picture"
+  },
+  {
+   "name": "local.records.other",
+   "kind": "value",
+   "value": "0xC0A0",
+   "note": "the first record that is not the player's vehicle, his shots or his cells"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0xA000",
+   "note": "in the ring: the game fills it before it reads it (a new game and the demonstration), so the start-up tail may lie there"
+  }
+ ]
+}
