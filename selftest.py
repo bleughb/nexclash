@@ -1721,6 +1721,12 @@ def dispatch_planted_check():
 
 
 
+def shared_name_rules(sources=None, own=None):
+    """hooklib.shared_names() as `--rules` lines: it takes seconds, so not only inside the tool checks of an upload."""
+    from nexclash import hooklib
+    return ['nexclash/' + x for x in hooklib.shared_names(sources, own)]
+
+
 def dependency_rule_check():
     """The dependency rule of records.py: no record depends on the launcher or on a development-only module (a change
     to record / survey / scan / ... code never makes a game due); the build core and the engine table are dependencies
@@ -1771,6 +1777,11 @@ def dependency_rule_check():
     line, ab = sites.audit_open_check()          # the audits' known offenders (docs/audit_open.json): shrink-only
     print(line)
     bad += ab + sites._t_audit_open_rules()
+    bad += shared_name_rules()
+    planted = {'g': 'from . import hooklib\n\n\nclass Model(hooklib.NextModel):\n    rom = 1\n'}
+    got = shared_name_rules(planted, {'rom'})
+    if len(got) != 1 or not got[0].startswith('nexclash/g.py'):
+        bad.append('planted: a model with the shared model\'s own name was not reported: %s' % got)
     return bad
 
 
