@@ -37,6 +37,7 @@ import statistics
 from . import designsim as sim
 from .designfile import num, spans
 
+INFORMS = 'loop'                             # stage A1 is never stopped by this step once the design names its loop
 SLOW, LOCKED, FEW = 1.10, 0.80, 200          # as nexclash/steady.py: see FIGURES above
 FAR, SAMPLE, TOGGLES = 4, 200, 8
 KINDS = ('drawing', 'sound', 'game', 'waiting', 'interrupt')

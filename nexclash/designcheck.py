@@ -1,6 +1,6 @@
 """Check a sprite design by program before anything is built.
 
-    python -m nexclash.designcheck FOLDER/design/design.json --rzx RECORDING [--rzx MORE] [--steps quick|all|names,free,...] [--plant] [--out DIR]
+    python -m nexclash.designcheck FOLDER/design/design.json --rzx RECORDING [--rzx MORE] [--steps quick|stage|all|names,free,...] [--plant] [--out DIR]
 
 One line a step: OK, FAULT, or CANNOT SAY (the design does not give what the step needs, or the recording never showed it: no OK).
 A design that leaves out a required fact is NOT READY, whatever its steps say. Details (STEP.txt) and pictures go to --out, else to
@@ -26,6 +26,7 @@ from . import designfile, designsim as sim, designsteps
 
 QUICK = ('names', 'sheet', 'paint', 'free', 'rom', 'constant', 'neighbours')     # minutes; one pass over the recording feeds the last four
 SLOW = ('proof', 'faults', 'edges', 'exits', 'rcount', 'changes', 'colour', 'kinds', 'keys')
+STAGE = QUICK + ('proof', 'faults', 'edges', 'kinds')      # what stage A1 runs, with every step in a file of its own
 MORE = ('find',)                                         # not a check: only when named
 WORDS = {True: 'OK', False: 'FAULT', None: 'CANNOT SAY'}
 NOTE = 'Design check'                                    # `- Design check STEP: ...` in the notes answers a CANNOT SAY
@@ -112,6 +113,8 @@ def names_of(text):
     own = own_files()
     if text == 'quick':
         return list(QUICK)
+    if text == 'stage':
+        return list(STAGE) + own
     if text == 'all':
         return list(QUICK + SLOW) + own
     out = [s.strip() for s in text.split(',') if s.strip()]
@@ -149,6 +152,15 @@ def check(path, recordings=(), steps='quick', plant=False, out=None, tell=told):
 CODES = {'OK': 0, 'FAULT': 1, 'CANNOT SAY': 3, 'NOT READY': 4}
 
 
+def informs(step, path):
+    """A step that only informs (its file names the design field it needs, INFORMS) stops nothing once the design gives that field."""
+    if step not in own_files():
+        return False
+    field = getattr(importlib.import_module('nexclash.designstep_' + step), 'INFORMS', None)
+    with open(path, encoding='utf-8') as f:
+        return field is not None and field in json.load(f)
+
+
 def answered(notes, step):
     """The notes' own words on a step that cannot say, or ''"""
     m = re.search(r'^- %s %s:[ \t]*(\S.*)$' % (NOTE, re.escape(step)), notes, re.M)
@@ -156,7 +168,7 @@ def answered(notes, step):
 
 
 def stage(folder, notes, recordings, tell):
-    """Stage A1: FOLDER/design/design.json through the quick steps -> None, or why the stage stops. The result is kept: the same
+    """Stage A1: FOLDER/design/design.json through the steps of STAGE and those in files of their own -> None, or why the stage stops. The result is kept: the same
     design, recordings and code are not run twice."""
     path = os.path.join(folder, 'design', 'design.json')
     if not os.path.isfile(path):
@@ -182,7 +194,7 @@ def stage(folder, notes, recordings, tell):
         was = {}
     if was.get('key') != key.hexdigest():
         try:
-            verdict, rows, missing = check(path, recordings, tell=lambda s: None)
+            verdict, rows, missing = check(path, recordings, 'stage', tell=lambda s: None)
         except designfile.Bad as e:
             return 'the design cannot be read: %s' % e
         was = {'key': key.hexdigest(), 'verdict': verdict, 'rows': rows, 'missing': missing}
@@ -195,7 +207,7 @@ def stage(folder, notes, recordings, tell):
     bad = [s for s, ok, _ in was['rows'] if ok is False]
     if bad:
         return 'FAULT in %s (design/check/STEP.txt): change the design, not the check' % ', '.join(bad)
-    silent = [s for s, ok, _ in was['rows'] if ok is None and not answered(notes, s)]
+    silent = [s for s, ok, _ in was['rows'] if ok is None and not answered(notes, s) and not informs(s, path)]
     if silent:
         return 'the check cannot say %s: look yourself and write `- %s %s: <what you found and where>` in the notes, a line for each' % (
             ', '.join(silent), NOTE, silent[0])
@@ -339,14 +351,17 @@ FETCHES = 14 + 16 * 20 + 1                               # opcode fetches of one
 def _stage_check(folder, design, rec):
     """Stage A1 on the made-up design: passes, stops on a FAULT and on a missing file, and wants an answer to CANNOT SAY."""
     bad, base = [], os.path.join(folder, 'run')
+    edges = '- Design check edges: no figure goes there\n'
+    loop = edges + '- Design check slowdown: a made-up loop\n'
     os.makedirs(os.path.join(base, 'design'))
     said = stage(base, '', [rec], lambda s: None) or ''
     if 'design.json' not in said:
         bad.append('designcheck.stage: no design file: %r' % said)
-    for what, change, notes, word in (('right', {}, '', ''), ('fault', {'rom_ok': []}, '', 'FAULT in rom'),
-                                      ('silent', {'figures': design['figures'] + [dict(design['figures'][1], name='none', picture='0xB200')]}, '', 'cannot say sheet'),
+    for what, change, notes, word in (('right', {}, loop, ''), ('fault', {'rom_ok': []}, loop, 'FAULT in rom'),
+                                      ('no loop named', {}, edges, 'cannot say slowdown'), ('a short recording', {'loop': 0x8001}, edges, ''),
+                                      ('silent', {'figures': design['figures'] + [dict(design['figures'][1], name='none', picture='0xB200')]}, loop, 'cannot say sheet'),
                                       ('answered', {'figures': design['figures'] + [dict(design['figures'][1], name='none', picture='0xB200')]},
-                                       '- Design check sheet: 0xB200 is filled in play\n', ''),
+                                       loop + '- Design check sheet: 0xB200 is filled in play\n', ''),
                                       ('missing', {'tail': ''}, '', 'not ready')):
         with open(os.path.join(base, 'design', 'design.json'), 'w', encoding='utf-8') as f:
             json.dump(dict(design, **change), f)

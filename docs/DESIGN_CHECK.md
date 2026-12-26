@@ -4,12 +4,12 @@ A sprite design is a file, `FOLDER/design/design.json`: facts, no program. Share
 them before anything is built.
 
     python -m nexclash.designcheck FOLDER/design/design.json --rzx RECORDING            the quick steps (minutes)
-    ... --steps all        every step      ... --steps proof,exits     only these      ... --plant     each step with a fault put in: it must be CAUGHT
+    ... --steps stage      what stage A1 runs      ... --steps all        every step      ... --steps proof,exits     only these      ... --plant     each step with a fault put in: it must be CAUGHT
 
 One line a step. OK: proved over the whole recording. FAULT: the design is wrong there. CANNOT SAY: the design lacks what the step
 needs, or the recording never showed it; this is never an OK. NOT READY: a required fact is missing (named). Exit 0, 1, 3, 4.
 Details and pictures: `check/STEP.txt`, `check/*.png` beside the design (`--out DIR`). LOOK at identity.png.
-Stage A1 (`check`) runs the quick steps: NOT READY and FAULT stop it; each CANNOT SAY needs a line in the notes,
+Stage A1 (`check`) runs the quick steps, proof, faults, edges, kinds and slowdown: NOT READY and FAULT stop it; each CANNOT SAY needs a line in the notes,
 `- Design check STEP: <what you found yourself, with the address>`. A run begun before this step, and a route that converts no figure, are not asked.
 
 ## How to fill it in
@@ -68,7 +68,7 @@ The required fields stay required.
 | colour, kinds | the original's colours of the player and of each kind; a wrong `colour` is a FAULT | |
 | keys | every key and half row from states in play | |
 | find | not a check: unused stretches of memory (only when named) | |
-| slowdown | not a proof: does the original slow down in busy scenes, and where the time goes (drawing, sound, game code, waiting, by routine). Information for the design, never a FAULT; CANNOT SAY without `loop`, under 200 passes in play, or when the recording never gets busy. Read STEP.txt; `?` marks a guess (nexclash/designstep_slowdown.py says how far to trust the times) | |
+| slowdown | not a proof: does the original slow down in busy scenes, and where the time goes (drawing, sound, game code, waiting, by routine). Information for the design, never a FAULT, and it stops stage A1 only when `loop` is missing; CANNOT SAY without `loop`, under 200 passes in play, or when the recording never gets busy. Read STEP.txt; `?` marks a guess (nexclash/designstep_slowdown.py says how far to trust the times) | |
 
 A recording proves what it shows and no more. The replay has no slow memory: `designsim.M.slow(clock)` gives a machine with the 48K's waits for a timing question.
 A step of its own: `nexclash/designstep_NAME.py` with `run(d, plant)`; `--steps all` finds it. Self-check: `python -m nexclash.designcheck --selfcheck` (a made-up program).
