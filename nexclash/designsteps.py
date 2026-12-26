@@ -618,6 +618,8 @@ def step_exits(d, plant):
         return d.say(False, 'exits', text + ' -> ' + '; '.join(bad))
     if any('never' in x for x in note):
         return cannot(d, 'exits', '; '.join(note))
+    if not ex:
+        return cannot(d, 'exits', text + ': no register was looked at; fill in "unused_behind"')
     return d.say(True, 'exits', text + ': nothing changed' + ('; ' + '; '.join(note) if note else ''))
 
 

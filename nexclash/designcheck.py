@@ -319,6 +319,7 @@ def selfcheck():
                 ('proof', 'the scenery taken before it is restored', lambda q: q['proof'].update(start=at[0x8000, 4]), 'FAULT'),
                 ('proof', 'x wrong by a dot', lambda q: q['draws'][0].update(x='b * 8 + 1'), 'FAULT'),
                 ('exits', 'a register that is read called unused', lambda q: q.update(unused_behind={hex(0x8203): 'c'}), 'FAULT'),
+                ('exits', 'hooks and no register claimed', lambda q: q.pop('unused_behind'), 'CANNOT SAY'),
                 ('exits', 'a place never passed', lambda q: q.update(unused_behind={'0xB000': 'a'}), 'CANNOT SAY'),
                 ('rcount', 'a formula one fetch out', lambda q: q['drawers'][0].update(r=str(FETCHES + 1)), 'FAULT'),
                 ('edges', 'nothing at the sides in the recording', None, 'CANNOT SAY'),
