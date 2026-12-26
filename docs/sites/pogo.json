@@ -287,7 +287,7 @@
    "addr": "0xACA7",
    "bytes": "1100ad010518",
    "mask": "ffffffffffff",
-   "note": "the speech bubble of a lost life: LD DE,the picture / LD BC,24 rows of 5 bytes, at H = x, L = y, before the call that stores it. Patched: LD DE -> JP e_bub, which puts a solid bubble of sprites over it"
+   "note": "the speech bubble of a lost life: LD DE,the picture / LD BC,24 rows of 5 bytes, at H = x, L = y, before the call that stores it. Patched: LD DE -> JP e_bub, which shows a solid bubble of sprites and leaves the store out"
   },
   {
    "name": "local.bubble.picture",
@@ -336,6 +336,33 @@
    "kind": "value",
    "value": "0x5DBB",
    "note": "where the game keeps the ink of the goal cube's lid (a level start sets it). Read by e_cube, not patched"
+  },
+  {
+   "name": "local.bubble.stored",
+   "addr": "0xACB1",
+   "bytes": "e1cd1f95eb0e04",
+   "mask": "ffffffffffffff",
+   "note": "after the call that stores the bubble: POP HL (its x, y) / the address of its cells / four rows. e_bub goes on here: the store is left out. Not patched"
+  },
+  {
+   "name": "local.bubble.ink",
+   "addr": "0xACBE",
+   "bytes": "e6f8f602",
+   "mask": "ffffffff",
+   "note": "the bubble's 5 x 4 cells: AND 0xF8 / OR 2 (red ink, their paper and BRIGHT kept). Patched: AND 0xFF / OR 0 (the same time), every cell keeps its colours"
+  },
+  {
+   "name": "local.bubble.done",
+   "addr": "0xACCA",
+   "bytes": "2178ad0612",
+   "mask": "ffffffffff",
+   "note": "after the bubble's cells: LD HL,its tune / LD B. Not patched"
+  },
+  {
+   "name": "local.player.ink",
+   "kind": "value",
+   "value": "0x5DB6",
+   "note": "Pogo's ink (3 at every frame of the recording). Read by the bubble's hook, not patched"
   }
  ]
 }

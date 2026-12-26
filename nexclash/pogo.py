@@ -12,7 +12,9 @@ each figure keeps an XOR layer (a 5 x 40 byte window in screen bytes). A draw jo
 class (the caller's return address: player, enemy, object, list) and, for enemies and list entries, the game's record of
 it, whose address the caller has pushed; an empty layer ends its figure. The level start (screen.clear) empties every
 layer and hides every sprite. The ULA keeps the game's own pixels and colours. The speech bubble of a lost life is no
-figure: six sprites of its own make it solid (red, its signs black) in every build, in front of the figures.
+figure: six sprites of its own are the bubble (red, its signs black) in every build, in front of the figures; the game's store of
+it and its red cells are left out, so the picture round it stays whole. In the default look the figures on Pogo come off the
+screen then and stand behind him as sprites, and he shows in his own ink (tidy).
 """
 import collections
 import os
@@ -38,6 +40,7 @@ ALT_PAGE = 24                   # not-address: Next page of alt ROM image 1 (0x2
 SPAGE = 25                      # not-address: Next page of the hooks' state (the asm's SPAGE)
 BPAGE = 26                      # not-address: Next page of the speech bubble's code (the asm's BPAGE)
 NR_SLOT6 = hwaddr.NR_MMU0 + 6   # not-address: the MMU slot a hook maps the state into
+NR_SLOT3, SLOT3 = hwaddr.NR_MMU0 + 3, 3 * 0x2000     # not-address: the slot the bubble's page reads the state in
 SLOT6 = 6 * 0x2000              # not-address: the first address of MMU slot 6 (8K slots)
 PCODE = 0x0C00                  # not-address: offset of the page's code in the state page (the asm's PCODE - ST)
 NLIVE, WC, WR, MAXB, CROWS = 8, 5, 40, 40, 30   # not-address: layers, window bytes a row, window rows, draw rows, square rows
@@ -67,10 +70,15 @@ HK[DELAY] = ('e_dly', 3, 'delay')
 BUBBLE, PICTURE = S('local.bubble.draw'), S('local.bubble.picture')      # the speech bubble of a lost life, before the game draws it
 OVER, WORDS = S('local.game_over'), S('local.game_over.words')     # GAME OVER, printed over the picture of the last life
 HK.update({BUBBLE: ('e_bub', 3, 'bubble'), OVER: ('e_over', 3, 'over')})
+BUBBLE_DONE, BUBBLE_INK = S('local.bubble.done'), S('local.bubble.ink')     # after its cells; AND 0xF8 / OR 2 over them
+NO_INK = bytes.fromhex('e6fff600')      # not-address: AND 0xFF / OR 0: the cells keep their colours, in the same time
+INK_AT = S('local.player.ink')          # Pogo's ink in the game
 CUBE_LID, CUBE_DONE = S('local.cube.lid'), S('local.cube.paint_done')     # the goal cube's repaint; its painter's RET
 LID_CELLS = (0x58A2, 0x58A4)            # not-address: the lid's two lower cells (row 5, columns 2 and 4)
 HK[CUBE_LID] = ('e_cube', 3, 'cube')
-BSPR, BUB_SPRITES, BUB_INK = 4 * NLIVE, 6, 2    # not-address: the bubble's sprites; the ink the game gives its cells (red)
+NGH, GSPR = 3, 4 * NLIVE                # not-address: figures taken off Pogo at most; their first sprite
+BUB_SPRITES, BUB_INK = 6, 2             # not-address: sprites of the bubble and of each of those; the ink the game gives its cells (red)
+BSPR = GSPR + NGH * BUB_SPRITES         # the bubble's first sprite
 BUB_W, BUB_H = 5, 24                    # not-address: the bubble's bytes a row and rows
 SITE_NAMES = {CUBE_LID: 'local.cube.lid', BUBBLE: 'local.bubble.draw', OVER: 'local.game_over', DELAY: 'local.delay.loop', PLOT: 'plotter.entry', CLEAR: 'screen.clear', COPY: 'local.menu_copy_f', LIFE: 'local.life_clear'}
 SITE_NAMES.update({S(n): n for n in OFF_SITES + ENDS})
@@ -212,6 +220,7 @@ class Patch:
             old = T.expected(SITE_NAMES[a])[:n]
             op = b'\xcd' if k in CALL_KINDS else b'\xc3'
             self.sites.append((a, old, (op + self.syms[sym].to_bytes(2, 'little')).ljust(n, b'\0')))
+        self.sites.append((BUBBLE_INK, T.expected('local.bubble.ink'), NO_INK))
         self.extra_banks = {}
 
     def apply(self, snap):
@@ -401,6 +410,7 @@ class Model:
         self.order = []
         self.shown = []                 # the figures on the sprites: as the last paint saw them, back to front
         self.bubble = {}                # the speech bubble's sprite pixels, in front of every figure
+        self.off = []                   # the figures taken off Pogo while it is up: [their sprite pixels], back to front
         self.between = False            # between a move's two draws: the sprites still hold the old pose
         self.odd = self.ovf = self.big = self.lost = 0
 
@@ -413,12 +423,54 @@ class Model:
         self.order = []
         self.shown = []
         self.bubble = {}
+        self.off = []
 
-    def bubble_on(self, get, R):
-        """The game is about to store the bubble at H = x (whole columns), L = y."""
+    def bubble_on(self, get, R, option=DEFAULT):
+        """The game is about to store the bubble at H = x (whole columns), L = y. -> the memory the build changes, {address:
+        value}: nothing of the bubble, but Pogo's picture put in order (tidy)."""
         ink, holes = bubble_picture(get)
         x, y = R[6] & 0xF8, R[7]
         self.bubble = {(x + a, y + b): (BUB_INK, k) for k, pix in ((1, ink), (2, holes)) for a, b in pix}
+        self.off = []
+        return {} if option & (SOLID | MAGENTA) else self.tidy(get, option)
+
+    def tidy(self, get, option):
+        """The figures that share a cell with Pogo come off the screen (their pixels turned once more) and stand behind him as
+        sprites, nothing of them inside his shape; his cells left in the snake's red get his ink, or the cube's where they
+        hold a piece of it."""
+        me = next((self.recs[k] for k in self.order if self.recs[k].cls == 1), None)
+        if not me:
+            return {}
+        rows = lambda r: range(r.box[2] >> 3, (r.box[3] >> 3) + 1)
+        cols = lambda r: range(r.box[0], r.box[1] + 1)
+        shape = me.pix | me.ring | fill(me.pix | me.ring)
+        gone = set()
+        for r in [self.recs[k] for k in self.order if self.recs[k].cls != 1]:
+            if len(self.off) < NGH and set(rows(r)) & set(rows(me)) and set(cols(r)) & set(cols(me)):
+                self.off.append({p: (r.pal, k) for k, pix in ((1, r.pix), (2, set() if option & NO_OUTLINE else r.ring))
+                                 for p in pix - shape})
+                gone ^= r.pix
+        out = {}
+        for x, y in gone:
+            if 0 <= x < 256 and 0 <= y < 192:
+                a = _addr(x, y)
+                out[a] = out.get(a, get(a)) ^ 0x80 >> (x & 7)
+        ink = lambda cx, cy: out.get(hwaddr.ATTR + 32 * cy + cx, get(hwaddr.ATTR + 32 * cy + cx))
+        for cy in rows(me):
+            for cx in cols(me):
+                if cx > 31 or cy > 23 or ink(cx, cy) & 7 != BUB_INK:
+                    continue
+                cell = {(8 * cx + i, 8 * cy + j) for i in range(8) for j in range(8)}
+                lit = {(x, y) for x, y in cell if out.get(_addr(x, y), get(_addr(x, y))) & 0x80 >> (x & 7)}
+                v = ink(cx, cy)
+                if lit == cell & me.pix:                # no scenery in it
+                    v = v & 0xF8 | get(INK_AT) & 7 if lit else v
+                else:                                   # the cube's edge: as on its other side
+                    o = ink(me.box[0] + me.box[1] - cx, cy)
+                    v = o if not (o ^ v) & 0xF8 and o & 7 != BUB_INK else v
+                if v != ink(cx, cy):
+                    out[hwaddr.ATTR + 32 * cy + cx] = v
+        return out
 
     def words_on(self, get):
         """GAME OVER is about to be printed: AT line, column and its letters."""
@@ -426,7 +478,8 @@ class Model:
         n = 0
         while 0x20 <= get(WORDS + 3 + n) < 0x80:
             n += 1
-        self.bubble = {p: v for p, v in self.bubble.items() if not (p[1] >> 3 == y and x <= p[0] >> 3 < x + n)}
+        cut = lambda pic: {p: v for p, v in pic.items() if not (p[1] >> 3 == y and x <= p[0] >> 3 < x + n)}
+        self.bubble, self.off = cut(self.bubble), [cut(q) for q in self.off]
 
     def paint(self):
         import copy
@@ -524,7 +577,8 @@ class Model:
             if solid:
                 for p in r.pix:
                     out[p] = (r.pal, 1)
-        out.update(self.bubble)
+        for q in self.off + [self.bubble]:
+            out.update(q)
         return out
 
     def twins(self):
@@ -579,6 +633,8 @@ class _OvP(_Ov):
 
     def _mapped(self, a):
         """The build's own page seen at a (None: the game's memory)."""
+        if SLOT3 <= a < SLOT3 + 0x2000 and self.ns.nr.get(NR_SLOT3) == SPAGE:
+            return self.ns.page
         if SLOT6 <= a < SLOT6 + 0x2000:
             return {SPAGE: self.ns.page, BPAGE: self.ns.bub}.get(self.ns.nr.get(NR_SLOT6))
 
@@ -587,7 +643,7 @@ class _OvP(_Ov):
             return self.alt[a]
         own = self._mapped(a)
         if own is not None:
-            return own[a - SLOT6]
+            return own[a & 0x1FFF]
         v = self.ov.get(a)
         if v is not None:
             return v
@@ -600,7 +656,7 @@ class _OvP(_Ov):
         if a < hwaddr.BANK_SIZE:
             self.romw += 1
         elif self._mapped(a) is not None:
-            self._mapped(a)[a - SLOT6] = v
+            self._mapped(a)[a & 0x1FFF] = v
         else:
             self.ov[a] = v
 
@@ -651,11 +707,12 @@ def _run_timed(sim, stop, ns, limit=3000000, watch=None):
     return True
 
 
+def _addr(x, y):
+    return hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x >> 3
+
+
 def _lit(get, x, y):
-    if not (0 <= x < 256 and 0 <= y < 192):
-        return False
-    a = hwaddr.SCREEN | (y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2 | x >> 3
-    return bool(get(a) & (0x80 >> (x & 7)))
+    return 0 <= x < 256 and 0 <= y < 192 and bool(get(_addr(x, y)) & 0x80 >> (x & 7))
 
 
 def _up(ns):
@@ -669,12 +726,15 @@ def gone_early(model, ns, mem, top, bad, passes=False):
     goes with most of its picture, not after all of it."""
     up = _up(ns)
     figs = [r for r in model.shown if r.at in up]
-    if model.bubble:
-        b = Layer()                                 # the speech bubble goes by the same rule
-        b.key = 'bubble'
-        b.pix = {p for p, v in model.bubble.items() if v[1] == 1}
-        b.at = (ns.attr[BSPR][0] + (ns.attr[BSPR][2] & 1) * 256 - 32, ns.attr[BSPR][1] - 32)
-        figs.append(b)
+    bub = (ns.attr[BSPR][0] + (ns.attr[BSPR][2] & 1) * 256 - 32, ns.attr[BSPR][1] - 32)
+    for i, pic in enumerate([model.bubble] + model.off):
+        if pic:                                     # the speech bubble and the figures taken off Pogo go by the same rule
+            a = ns.attr[GSPR + BUB_SPRITES * (i - 1) if i else BSPR]
+            b = Layer()
+            b.key = 'bubble'
+            b.pix = {p for p, v in pic.items() if v[1] == 1}
+            b.at = (a[0] + (a[2] & 1) * 256 - 32, a[1] - 32)
+            figs.append(b)
     vis = [tuple(a[3] & 0x80 for a in ns.attr[:BSPR + BUB_SPRITES])]
 
     def watch(ns):
@@ -687,10 +747,32 @@ def gone_early(model, ns, mem, top, bad, passes=False):
             figs.remove(r)
             n = sum(1 for x, y in r.pix if y >= top and _lit(mem.__getitem__, x, y))
             if passes and r.key == 'bubble':
-                if not 0 < n < len(r.pix) / 2:
+                if not (0 < n or r.at != bub) or n >= len(r.pix) / 2:
                     bad.append(n)
             elif n:
                 bad.append(n)
+    return watch
+
+
+def in_beam(model, ns, mem, y, bad, tidy=True):
+    """A watch for the bubble's hook: a change on show (a sprite of its pictures, a byte of the screen) while the video line is on the
+    bubble, Pogo or a figure on him is put in bad."""
+    me = next((r.box for r in model.shown if r.cls == 1), None) if tidy else None
+    on = [b for b in (r.box for r in (model.recs[k] for k in model.order) if r.cls != 1)
+          if me and _meet((b[0], b[1], b[2] & ~7, b[3] | 7), (me[0], me[1], me[2] & ~7, me[3] | 7))][:NGH]
+    low = max([y + BUB_H - 1] + ([me[3]] if me else []) + [b[3] for b in on])
+    state = lambda: (tuple(a[3] & 0x80 for a in ns.attr[GSPR:BSPR + BUB_SPRITES]), sum(hwaddr.SCREEN <= a < hwaddr.ATTR + 768 for a in mem.ov))
+    last = [state()]
+
+    def watch(ns):
+        if len(mem.ov) == last[0][1] and ns.spb:
+            return
+        now = state()
+        if now != last[0]:
+            last[0] = now
+            line = int(ns.now) // 224 % 312
+            if line <= low:
+                bad.append(line)
     return watch
 
 
@@ -704,8 +786,10 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
     ret = get(R[RSP]) | get((R[RSP] + 1) & 0xFFFF) << 8
     if kind in ('plot', 'delay'):
         stop = (ret, (R[RSP] + 2) & 0xFFFF)
-    elif kind in ('off', 'off_de', 'bubble', 'over'):
+    elif kind in ('off', 'off_de', 'over'):
         stop = ((pc + 3) & 0xFFFF, R[RSP])
+    elif kind == 'bubble':
+        stop = (BUBBLE_DONE, R[RSP])             # after its store and its cells
     elif kind == 'end':
         stop = (LIST_NEXT, None)
     elif kind == 'cube':
@@ -729,6 +813,8 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
     watch = gone_early(model, ns, p, (24 - R[2]) * 8 if kind == 'off' else 0, early, kind == 'off') if kind in ('off', 'off_hl', 'clear') else None
     if kind == 'cube':
         watch = lambda _ns: marks.update((a, p[a]) for a in LID_CELLS)     # every value the two cells hold on the way
+    if kind == 'bubble':
+        watch = in_beam(model, ns, p, R[7], early, not (patch.option if option is None else option) & (SOLID | MAGENTA))
     try:
         reached = _run_timed(sp, stop, ns, watch=watch)
     except Exception as x:                     # a broken hook running away (a negative control)
@@ -736,7 +822,9 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
     if not reached:
         return fl + ['hook did not reach the resume point'], kind, 0, (0, 0, 0)
     t_orig = so.registers[RT] - R[RT]
-    if early:
+    if early and kind == 'bubble':
+        fl.append('the bubble or Pogo\'s picture changed while the beam was on it (line %d)' % early[0])
+    elif early:
         fl.append('%d figure(s) hidden while the original still shows them, or the bubble after its picture (%s pixels lit)' % (len(early), early))
     if kind == 'plot' and not debt and ns.now < t_orig / (1 << (speed & 3)) - 2 * 224:
         fl.append('the window ended %d T before the original with no debt' % (t_orig - ns.now))
@@ -749,10 +837,11 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
         fl.append('the goal cube\'s lid had another colour on the way: %s' % ', '.join('%04X %02X' % m for m in extra))
     if kind == 'bubble':                # its time goes to the debt, but for some 600 T outside the window
         owed = (ns.page[PACE + 4] | ns.page[PACE + 5] << 8) - debt
-        if not speed and not debt and not 0 <= ns.now - t_orig - 14 * owed <= 1000:
+        # measured over the four looks' cases: the limiter's wait ends at most 31 T before the original
+        if not speed and not debt and not -40 <= ns.now - t_orig - 14 * owed <= (1000 if 14 * owed < 14 * 1664 - 100 else 224 * 312):
             fl.append('the bubble took %d T, the debt rose by %d T' % (ns.now - t_orig, 14 * owed))
     for i in CMP:
-        if so.registers[i] != sp.registers[i]:
+        if so.registers[i] != sp.registers[i] and (kind != 'bubble' or i):   # A there: the last cell's colours, dead (the tune loads it)
             if i == hooklib.R:
                 fl.append('R: original %02X, patched %02X (%s hook): add %s to the hook\'s delta' % (
                     so.registers[i], sp.registers[i], kind, hooklib.r_check(so.registers[i], sp.registers[i])))
@@ -764,27 +853,32 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
         fl.append('speed not restored: entered at %d, left at %d' % (speed, ns.nr.get(hwaddr.NR_TURBO, 0)))
     if ns.nr.get(NR_SLOT6) != 0:
         fl.append('slot 6 left mapped to page %d' % ns.nr.get(NR_SLOT6))
+    if ns.nr.get(NR_SLOT3, 0) != 0:
+        fl.append('slot 3 left mapped to page %d' % ns.nr.get(NR_SLOT3))
     if ports != ns.ports:
         fl.append('port writes differ %s %s' % (ports[:3], ns.ports[:3]))
     del ns.ports[:]
     top = sp.registers[RSP]
-    for a in set(o.ov) | set(p.ov):
+    want = o.ov
+    if kind == 'bubble':                # a wanted difference: no box cut out, no red cells, Pogo's picture in order
+        want = model.bubble_on(get, R, patch.option if option is None else option)
+        c0 = {k: v for k, v in o.ov.items() if not (hwaddr.SCREEN <= k < hwaddr.ATTR + 768)}
+        want.update(c0)
+    for a in set(want) | set(p.ov):
         if top - 128 <= a < top:                # below SP at the resume point: dead stack (both machines' calls)
-            if a not in o.ov and top - a > DEAD:
+            if a not in want and top - a > DEAD:
                 fl.append('stack used %d bytes below SP' % (top - a))
             continue
-        if o.ov.get(a, get(a)) != p.ov.get(a, get(a)):
-            fl.append('memory %04X: original %02X, patched %02X (SP %04X)' % (a, o.ov.get(a, get(a)), p.ov.get(a, get(a)), top))
+        if want.get(a, get(a)) != p.ov.get(a, get(a)):
+            fl.append('memory %04X: original %02X, patched %02X (SP %04X)' % (a, want.get(a, get(a)), p.ov.get(a, get(a)), top))
             break
     if kind == 'plot':
         model.plot(get, R, ret)
     elif kind == 'end':
         model.paint()
-    elif kind == 'bubble':
-        model.bubble_on(get, R)
     elif kind == 'over':
         model.words_on(get)
-    elif kind not in ('delay', 'cube'):
+    elif kind not in ('delay', 'cube', 'bubble'):
         model.clear()
         if any(ns.page[WINDOWS:WINDOWS + NLIVE * WC * WR]):
             fl.append('a cleared layer still holds pixels: the next figure in it would show them')
@@ -964,6 +1058,12 @@ BUBBLE_AT = ((128, 36), (144, 84), (32, 134), (16, 0), (120, 50), (56, 70), (150
 #                                 not-address: x, y of the bubble's unit cases: over GAME OVER's line, over a screen third, at the edges
 
 
+#   figures drawn on Pogo in the unit cases of a lost life: the plotter's caller, where from his box (pixels)
+ON_POGO = ((('object.on', 0, 0),), (('object.on', 8, -7),), (('object.on', -8, 5), ('enemy.on', 8, 3)),
+           (('enemy.on', 0, 8), ('list.on', 8, -9), ('object.on', -16, 0)),
+           (('enemy.on', 0, 1), ('list.on', 8, 2), ('object.on', 0, 3), ('enemy.on', 8, 9)), ())
+
+
 def _drawn(mem, x, y):
     """The memory after the game's own bubble store at column x >> 3, line y."""
     out = bytearray(mem)
@@ -1034,6 +1134,40 @@ def unit_tests(patch, states):
                     if fl:
                         c['%s %04X: %s FAIL!' % (k, a, fl[0])] += 1
                         break
+    # a life as it is lost: other figures drawn on Pogo first, his cells in the snake's red, then the bubble and the clear
+    base = next((s for s in states if s[0] == 'plot' and any(s[5].recs[k].cls == 1 for k in s[5].order)), None)
+    for speed in hooklib.CLOCKS if base else ():
+        for draws in ON_POGO:
+            ns, model, mem = base[4].copy(patch), base[5].copy(), bytearray(base[3])
+            ns.code_of(patch)
+            ns.nr[hwaddr.NR_TURBO] = speed
+            ns.page[PACE + 4] = ns.page[PACE + 5] = 0
+            me = next(model.recs[k] for k in model.order if model.recs[k].cls == 1)
+            x, y = 8 * me.box[0], me.box[2]
+            R = list(base[2])
+            sp = R[RSP]
+            fl = []
+            for n, (ret, dx, dy) in enumerate(draws):
+                ret = S('local.ret.' + ret)
+                R[RPC], R[2], R[3], R[6], R[7] = PLOT, 21, 3, (x + dx) & 0xF8, max(0, y + dy)
+                R[4], R[5] = divmod(PICTURE + 63 * (n & 1), 256)       # any picture of 21 x 3 bytes
+                mem[sp], mem[sp + 1] = ret & 255, ret >> 8
+                if ret in KEYED:
+                    mem[sp + KEYED[ret]] = 0xE0 + n
+                fl += event(patch, PLOT, mem.__getitem__, R, ns, model, alt, psite)[0]
+                mem = bytearray(ns.after(a) for a in range(65536))
+            for cy in range(me.box[2] >> 3, (me.box[3] >> 3) + 1):
+                for cx in range(me.box[0], me.box[1] + 1):
+                    mem[hwaddr.ATTR + 32 * cy + cx] = mem[hwaddr.ATTR + 32 * cy + cx] & 0xF8 | BUB_INK
+            R[RPC], R[6], R[7] = BUBBLE, (x + 16) & 0xF8, max(0, y - 16)
+            fl += event(patch, BUBBLE, mem.__getitem__, R, ns, model, alt, psite)[0]
+            if not (SOLID | MAGENTA) & patch.option and len(model.off) != min(len(draws), NGH):
+                fl.append('%d figures taken off Pogo, not %d' % (len(model.off), len(draws)))
+            R[RPC] = LIFE
+            fl += event(patch, LIFE, mem.__getitem__, R, ns, model, alt, psite)[0]
+            c['a life lost with figures on Pogo: cases'] += 1
+            if fl:
+                c['a life lost: %s FAIL!' % fl[0]] += 1
     # the menu sites the recording does not reach: each from a plot case's state with figures shown (PC at the site)
     if shown:
         base = next(s for s in states if s[0] == 'plot' and s[5].order)
@@ -1082,8 +1216,13 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
     ('a figure in another class\'s colour', 'neg_ink', b'\x7d'),
     ('clear pattern rows skipped that are not known clear', 'neg_skip', b'\x3e\x00'),
     ('R not kept at a plot hook\'s exit (neg_r)', 'neg_r', b'\0\0'),
-    ('the speech bubble see-through', 'neg_hole', b'\0'),
-    ('the speech bubble left when the picture goes', 'bubh', b'\xc9'),
+    ('the speech bubble see-through', 'bubtab', b'\0' * 72),
+    ('the bubble comes while the beam is on it', 'neg_beam', b'\0\0\0'),
+    ('the figures left on Pogo while the bubble is up', 'neg_tidy', b'\0\0\0'),
+    ('a figure in front of Pogo while the bubble is up', 'neg_front2', b'\0\0\0'),
+    ('Pogo mixed with the figure on him while the bubble is up', 'neg_mix', b'\xc9'),
+    ('Pogo\'s cells left in the snake\'s red', 'neg_ink2', b'\0'),
+    ('the speech bubble left when the picture goes', 'bubgo', b'\xc9'),
     ('the speech bubble over the cleared screen before the menu', 'neg_wipe', b'\0\0\0'),
     ('GAME OVER hidden by the speech bubble', 'neg_over', b'\0\0\0'),
     ('the speech bubble not shown', 'neg_bub', b'\0\0\0'),

@@ -60,19 +60,19 @@
   },
   "sprites": {
    "file": "pogo_sprites.nex",
-   "md5": "4fcb49ff0afdfd140c16cfae386d66d6"
+   "md5": "0024c304bc52affdccc5593c45b883f0"
   },
   "nooutline": {
    "file": "pogo_nooutline.nex",
-   "md5": "d8c17cb917bf11b54725c87736b4b33f"
+   "md5": "40a10a90ed54a8cf408cd5be0f163ebb"
   },
   "solid": {
    "file": "pogo_solid.nex",
-   "md5": "240e3cafc98ff3856d7f8cfd79bfea9e"
+   "md5": "59d5c27b2c66230c6b33f48425caac98"
   },
   "solidmagenta": {
    "file": "pogo_solidmagenta.nex",
-   "md5": "d31d53c62330a0bb54127995885aed9a"
+   "md5": "13ca2664bb94c69c5a2336f6d096ac03"
   }
  },
  "repro": [],
