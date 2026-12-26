@@ -47,7 +47,7 @@
   "tail": "tail at 0x7628 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (26 bytes the game reads there, first 0x5B20)",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/samurai_warrior.json)",
  "routines": [
   {
    "routine": 38574,
