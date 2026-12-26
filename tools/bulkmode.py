@@ -757,6 +757,7 @@ class _Found(list):
         self.why = {}
 
 
+DEPTH_NEXT = 2               # the original's frames after a moment a reversed depth vote is asked again in
 DEPTH_SEEN = 0.2             # share of an overlap and its ring where the original differs from the build's scenery: its figures are there
 
 
@@ -804,8 +805,15 @@ def depth_votes(before_scr, layer, std=None, after_scr=None):
     return agree, rev
 
 
-def depth_problem(before_scr, layer, std=None, after_scr=None):
+def depth_problem(before_scr, layer, std=None, after_scr=None, next_scrs=()):
+    """A frame may end while the original is copying its picture to the screen, the front figure's box new and the rest old: a
+    reversed vote is no fault when one of the original's next frames (next_scrs) shows as many pixels the right way round and
+    hardly any reversed. A frame that only shows no vote (the figures moved on) excuses nothing."""
     a, r = depth_votes(before_scr, layer, std, after_scr)
+    for scr in next_scrs if r >= DEPTH_MIN and r > a else ():
+        a2, r2 = depth_votes(scr, layer, std, after_scr)
+        if a2 >= max(DEPTH_MIN, r) and r2 < DEPTH_MIN:
+            return None
     return ('the figures in front and behind are reversed against the original: %d overlap pixels show the back figure in '
             'front (%d agree); later-drawn figures go in front' % (r, a)) if r >= DEPTH_MIN and r > a else None
 
@@ -2148,7 +2156,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
                               '`- Figure mask: NAME frame N X0,Y0-X1,Y1 body: <evidence>`, or the game\'s own mask, `- Game mask:`, docs/BULK.md)'
                               % (s['frame'], at, len(fh), fh[0], fh.why[fh[0]], fh.first[fh[0]]))
         votes += sum(depth_votes(s['before_scr'], s['layer'], after_scr=s.get('after_scr')))
-        d = depth_problem(s['before_scr'], s['layer'], after_scr=s.get('after_scr'))
+        d = depth_problem(s['before_scr'], s['layer'], after_scr=s.get('after_scr'), next_scrs=s.get('before_next') or ())
         if d:
             items['d'].append('frame %d%s: %s' % (s['frame'], at, d))
         e = left_behind(s['before_scr'], s['layer'], s.get('after_scr'), see_through)
@@ -2804,6 +2812,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
 
         last = [None]
         att = {}                                     # the before side: its attributes around each moment (blink_cells)
+        nxt = {}                                     # ... and its screens of the DEPTH_NEXT frames after each (depth_problem)
         log = CellLog()                              # item g: whose colour changed where a figure has been
         log.wrote = dyes.wrote if dyes else None
         own = want is None and horizon is None
@@ -2813,6 +2822,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
                 dyes.now = f
             if own and any(abs(f - m) <= BLINK for m in marks):
                 att[f] = bytes(bank128.shown_screen(sim, st)[6144:6912])
+            if own and any(0 < f - m <= DEPTH_NEXT for m in marks):
+                nxt[f] = bytes(bank128.shown_screen(sim, st))
             if horizon is None and f >= play_from:
                 log.add(f, bank128.shown_screen(sim, st)[6144:6912], sprite_boxes(tap))
             if want is None and not shift and f >= play_from:  # the before side's own run: its colours at every frame in play
@@ -2869,7 +2880,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         if near and len(shots) < len(marks):         # the run ended inside a window: its best frame
             _, f, scr, layer, n = near.pop()
             shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n, 'the run ended inside the window'))
-        shots = [x + (blink_cells(att, x[0]) if own else (), log) for x in shots]
+        shots = [x + (blink_cells(att, x[0]) if own else (), log,
+                      [nxt[f] for f in range(x[0] + 1, x[0] + 1 + DEPTH_NEXT) if f in nxt]) for x in shots]
         return shots
     before = side(plain, None)
     after = side(sprites, [s[4] for s in before], ref=before)
@@ -2905,7 +2917,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         shot = {'frame': b[0], 'before_scr': b[1], 'before_pic': b[3], 'passes': b[4] if at is not None else None,
                 'after_frame': a[0] if a else None, 'after_scr': a[1] if a else None, 'after_pic': a[3] if a else None,
                 'layer': a[2] if a else {}, 'control_phase': p, 'run_colours': sorted(run_colours),
-                'figures': figs, 'align': a[5] if a else None, 'blink': sorted(b[6]), 'cells_log': a[7] if a else None, 'before_log': b[7], 'rom_writes': rom_writes[0]}
+                'figures': figs, 'align': a[5] if a else None, 'blink': sorted(b[6]), 'cells_log': a[7] if a else None, 'before_log': b[7], 'rom_writes': rom_writes[0],
+                'before_next': b[8]}
         if mask_lines:
             shot['game_masks'] = masks
         shot['comparable'] = comparable(shot)
@@ -4358,6 +4371,13 @@ def selfcheck():
     dshot = dict(shot, before_scr=deep, after_scr=plainbg, before_pic=looksbs.ula_picture(deep), layer=bad_d,
                  after_pic=looksbs.draw_layer(looksbs.ula_picture(plainbg), bad_d))
     want(judge_items([dshot], 1.0, a)[0]['d'], 'a reversed depth passed the look')
+    # the moment's frame ended inside the original's screen copy: its next frame shows the order right. A real reversal stays
+    # one: the next frames say the same, or show no overlap at all
+    mid_ = bytearray(deep)
+    for x_, y_ in front:
+        setbit(mid_, x_, y_, 1)
+    got = [bool(judge_items([dict(dshot, before_next=n_)], 1.0, a)[0]['d']) for n_ in ([bytes(mid_)], [deep, deep], [plainbg], [])]
+    want(got == [False, True, True, True], 'item d, a frame that ends inside the original\'s copy: %r' % got)
     # ... but scenery never votes (hudson_hawk, out of step: the build's two birds overlap on a wire where the original shows
     # the bare wire): no vote, where the old count read the wire as the back bird in front
     def rows(scr, ys, x0=0, x1=255):
