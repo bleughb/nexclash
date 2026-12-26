@@ -47,20 +47,20 @@ Moving figures: yes (the player with his axe, knights and other creatures, the s
 - Pace: every plot, erase and HALT stays, so the only change is the hooks' own time, paid back by running the plotter at 28 MHz and waiting to its original time. Target 1.00, minimum 0.96.
 - Chosen: patch.xor-overlay-keep-ula (render.composition.xor true: 0x5D04 XOR (HL)); optimise.pattern-cache (working set at most 37 sprites a room, about 100 graphics in all: more than 128 patterns over the game); patch.display-atomic-switch (hook.updates_visible_image true: the plot runs on the shown screen, 0x5D05 LD (HL),A). Rejected: patch.xor-shadow (excluded with the overlay card, and nothing needs the figures off the ULA); patch.attribute-shadow (the colour cells are read by the game's own tests and make no visible square on black).
 - See-through effect: yes: figures are XORed over the scenery (0x5D04 XOR (HL)) and wear the colour of the cells they cross; the default build is solid, the original's look is the NXC option `Original see-through`, off
-- Player colour: dark white
+- Player colour: game ink 7, bright 1: Brian is bright white in the original (owner 2026-12-26: "not every game should have a white character")
 - Player figure: frame 6918, 74,44-91,67: the horned figure drawn by 0x66DD from the place at 0x6152 / 0x6154, which the controls move
 - Figure outline: shape: no mask exists (XOR); 1 pixel, up, down, left and right only, one fixed colour, black; built with the patterns, switched off by the NXC option `No figure outlines`
 - Figure body: closed gaps inside a figure (eyes, helmet slits) are filled black by the build (figmask body rule); gaps open to the outside (between legs, the sword's guard, the gate's bars and ropes) show the scenery.
-- Colours: Brian dark white (the game's own is bright white: NXC option `Player in game colour`). Every other object uses the colour byte of its own record (0x716D), which the game sets and never changes with place.
+- Colours: Brian bright white, the game's own (dark white in 1.0). Every other object uses the colour byte of its own record (0x716D), which the game sets and never changes with place.
 - Figure colours: game: knight, swordsman, car, serpent, fins, sword, dagger, bomb, keys, money bag, plunger, gates, tank, scissors: 0x7333 LD C,A after 0x7330 LD A,(0x716D), the object's own record
 - Items: drawn by the same plotter, so sprites in their record's colour; the cells they write stay for the game's tests.
 - Paint: `RECOLOUR` (one table entry per graphic number), `COLOURS`, `colour_identity`, `scenery_map` from the first build.
-- NXC options: `Original see-through`; `No figure outlines`; `Player in game colour`.
+- NXC options: `Original see-through`; `No figure outlines`.
 - Controls: Kempston is the game's own (the recording plays with it); nothing to add.
 - Default 1: met: every XOR plot goes through the two hooked JPs into 0x5CF0; the verify compares each lit figure's sprites with the bytes plotted, solid inside its body (figmask), 132,219 draws.
 - Default 2: met: no store of the game is removed or moved: memory and screen equal the original's after every hook; rooms, sea, score, energy line, lives and carried things are drawn by the plain store, never a sprite.
 - Default 3: met: Brian's sprites have the highest numbers (slot 31), so he is in front of every object; objects among themselves follow the slot they took (an XOR original has no front and back).
-- Default 4: met: one fixed colour a figure, from data and never from the screen: Brian dark white, each object the colour byte of its own record, thrown things bright white, spikes white; the outline 1 pixel, black.
+- Default 4: met: one fixed colour a figure, from data and never from the screen: Brian bright white, each object the colour byte of its own record, thrown things bright white, spikes white; the outline 1 pixel, black.
 - Default 5: met: hide_sprites runs at each room clear (0x625A) and text screen (0x8CE6), so title, menu and text screens show none; the game has no pause window.
 - Design asks: effects, see-through, outlines, colour differs, items, unconvertible
 - Unconvertible: the panel (lives, carried things, energy) stays as the original; the flash and vanish effects of tile stores (0x5D36, 0x6C1B) stay on the ULA.
@@ -114,16 +114,17 @@ Moving figures: yes (the player with his axe, knights and other creatures, the s
 - Blitter evaluation: CPU: 389 pattern bytes a draw on average (0 to 1,536) in blocks of 128 by OTIR at 28 MHz, about 350 bytes a frame, below the crossover: no DMA.
 - Pace: the simulator from equal states 1.00 (611 passes), running free 0.99; the emulator's meter over 600 passes 0.996 in the title room (worst third 0.98) and 0.993 in the snooker room (worst third 0.97).
 - Look moment 1: the same snooker room as the original; Brian at the lower left pocket all dark white, horns too, where the original turns his horns the pocket's yellow; four balls round and whole in their own colours, the magenta one 2 pixels further on; the six pockets one colour each, the top one without the original's white tips; nothing left behind.
-- Look moment 2: the same room; the original was caught with the white ball half drawn, the build shows it whole; Brian solid in front of the pocket, a black pixel round him; the lives at the bottom a step further on (they walk), white as in the original.
-- Look moment 3: the same room; again only the original's white ball is half drawn; Brian one colour, the pocket seen between his horns; no square round any ball or the triangle.
+- Look moment 2: the same room; the original was caught with the white ball half drawn, the build shows it whole; Brian solid in front of the pocket, a black pixel round him.
+- Look moment 3: the same room; Brian one colour, the pocket seen between his horns; no square round any ball or the triangle.
 - Look moment 4: the same room; every ball whole in its own colour, Brian dark white throughout, the scenery and the panel as the original's.
 - Hook differential (advisory): it names Brian as a ghost where he falls past the title room's letters and bricks: the original's
   XOR leaves holes there, so the ink under the sprite has not his shape. The pictures and the model agree; no fault.
 - Not proved: the music's pitch and the figures on a real Next; rooms the recording does not reach (it shows 31).
 
 ## Lessons
+- [local: the main character in dark white by rule] failed: the owner saw at once that a character with a colour of its own had lost it; measure the original's colour first, dark white only where it has none
 - [local: the start path is particular to this title and demo cycle] failed: guessed start keys left the game in its demo for four runs; the keys the recording itself presses gave the schedule.
-- [kb lesson.xor-overlay-needs-no-state] worked: a census of the whole recording (every plot's graphic, colour, column and lit count, 150 s in a faster Python) before the first line of the hook gave the slot sizes, showed that no graphic ever changes and that patterns can be made by the build: no cache, no run-time drawing, and the first full replay (146,092 frames) passed.
+- [kb lesson.xor-overlay-needs-no-state] worked: a census of the whole recording before the first line of the hook gave the slot sizes, showed that no graphic ever changes and that patterns can be made by the build: no cache, no run-time drawing, and the first full replay (146,092 frames) passed.
 - [kb lesson.xor-overlay-needs-no-state] failed: the design took "ink 0" item colours for black figures; the picture sheet of all graphics showed they are drawn inside out (the ink is the ground). Sign: a record colour with ink 0 on a coloured paper.
 - [kb lesson.model-shares-the-hooks-source] failed: every knight walking left was doubled (sprite in one step, ULA in another), and the full replay had passed: the build took the mirrored picture of number n for graphic n mirrored, and so did the verify model. Seen only in rendered pictures of the verify's own state; cost one full replay. The model must read the bytes at the plotter's own pointer, never the table the build reads. Sign: a model that shares a helper with the builder.
 - [kb lesson.xor-overlay-needs-no-state] failed: the design chose a pattern cache for more than 128 patterns; with fixed graphics the build makes them all and a draw sends 389 bytes on average, so a cache would only add keys and misses.
@@ -154,6 +155,7 @@ Moving figures: yes (the player with his axe, knights and other creatures, the s
 - lesson.figure-colour-cells-read-back-as-map: used, the colour cells are the game's map and stay
 
 ## Stage log
+- 2026-12-26 1.1: Brian bright white, as in the original; the option for it is gone; hooks unchanged.
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage 1 design (plotter modes, callers, colour cells and pace read; nothing built).
 - 2026-12-22 stage 2 B1 (engine, hooks, 202 graphics made by the build; first check passed).
