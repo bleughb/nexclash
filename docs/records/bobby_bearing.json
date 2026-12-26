@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "bobby_bearing_sprites.nex",
-   "md5": "e3a218978b0881b7c985bfe220a10714"
+   "md5": "5e17fdc526fbb32f44f8762f11468198"
   }
  },
  "repro": [],
@@ -117,9 +117,9 @@
   "next_experiment": "hardware: the balls show solid and in one colour a kind at the original speed"
  },
  "built_from": {
-  "sources": "ee0caa9712c0d25c",
+  "sources": "ea54376bb0065c40",
   "outputs": {
-   "sprites": "e3a218978b0881b7c985bfe220a10714"
+   "sprites": "5e17fdc526fbb32f44f8762f11468198"
   }
  },
  "results": [
@@ -129,7 +129,7 @@
    "scope": "the recording",
    "evidence": "games/bobby_bearing.md#results",
    "status": "pass",
-   "build": "e3a21897"
+   "build": "5e17fdc5"
   }
  ]
 }

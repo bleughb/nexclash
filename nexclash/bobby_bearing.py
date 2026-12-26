@@ -386,14 +386,23 @@ class Pair:
         self.patch = patch
         self.rom_o = rom
         self.rom_p = rom[:PAGE] + patch.page
-        self.so = Sim(bytearray(0x10000), {})   # not-address: 64K
-        self.sp_ = Sim(bytearray(0x10000), {})  # not-address: 64K
+        # No interrupt falls into an event, so the interrupt line is never down: with SkoolKit's own window (the first 32 T
+        # of a frame) every LD A,I in it would read "off", also the second one, which no machine does. An interrupt accepted
+        # at the first read is a unit case of its own (run: accept).
+        self.so = Sim(bytearray(0x10000), {}, config={'int_active': 0})     # not-address: 64K
+        self.sp_ = Sim(bytearray(0x10000), {}, config={'int_active': 0})    # not-address: 64K
         self.nx = Next(self.sp_, patch, speed=speed)
 
-    def run(self, sim, exits, limit=2000000):   # not-address: instruction budget
+    def run(self, sim, exits, limit=2000000, accept=False):     # not-address: instruction budget
+        """accept: an interrupt is taken at the end of the first LD A,I: it reads "off" though interrupts are on."""
         R, ops, mem = sim.registers, sim.opcodes, sim.memory
         sp = low = R[12]
         for _ in range(limit):
+            if accept and mem[R[24]] == 0xED and mem[R[24] + 1] == 0x57:    # not-address: LD A,I
+                accept = False
+                ops[0xED]()                     # not-address: opcode
+                R[1] &= 0xFB                    # not-address: P/V
+                continue
             ops[mem[R[24]]]()
             if R[12] < low:
                 low = R[12]
@@ -401,7 +410,7 @@ class Pair:
                 return sp - low
         return None
 
-    def event(self, kind, R, ram, speed=None, plotsize=None):
+    def event(self, kind, R, ram, speed=None, accept=False):
         """One hooked place from one state. -> (faults, the original's 48K after, took a figure ball)."""
         np = _np()
         f = []
@@ -428,7 +437,7 @@ class Pair:
             join = pc + JOIN[kind]
             exits = {(join, {'open': sp - 4, 'copy': sp + 2}.get(kind, sp))}
         try:
-            depth = self.run(sm, exits)
+            depth = self.run(sm, exits, accept=accept)
         except Exception as e:                  # a model failure is a failure of the case
             return ['patched code raised %s %s' % (type(e).__name__, str(e)[:80])], None, False
         if depth is None:
@@ -701,6 +710,7 @@ class Screen:
         self._pic = _peek(mem, S('local.entry.picture'))[0]
         self._panel = (place[0], place[1], _peek(mem, S('local.entry.shift'))[0]) in PANEL
         k = self.kind()
+        self.figure = k is not None
         ink = np.frombuffer(bytes(_peek(mem, S('local.shift.buffer'), w * h)), np.uint8).reshape(h, w)
         mask = np.frombuffer(bytes(_peek(mem, S('local.mask.buffer'), w * h)), np.uint8).reshape(h, w)
         if k is None:
@@ -771,6 +781,8 @@ class Checker:
         cell = None
         if what and what != 'copied':
             cell = m.see(what, mem, sim.registers)
+        if what == 'plot' and m.inpass and m.figure != self.taken:
+            self.fail('ball: %s' % ('a figure was left to the game' if m.figure else 'a panel ball was taken'), (m.type, m._pic))
         if kind:
             R = list(sim.registers)
             ram = _flat(mem.banks)
@@ -785,6 +797,7 @@ class Checker:
             fl, after, figure = pair.event(kind, R, ram)
             self.c['event ' + kind] += 1
             self.c['figure balls taken'] += figure
+            self.taken = figure
             for x in fl:
                 self.fail('%s: %s' % (kind, x[0] if isinstance(x, tuple) else x), x[1:] if isinstance(x, tuple) else ())
             if pair.nx.c['upload into a shown pattern!'] > shown:
@@ -838,9 +851,13 @@ class Checker:
         return c, dict(self.ex)
 
 
-def verify(patch, rzx_path, stop=None, collect=0, progress=None):
-    """Replay the original; see the head of this part. -> (Counter, examples[, states]); failures end in '!'."""
+def verify(patch, rzx_path, stop=None, collect=0, progress=None, windows=None):
+    """Replay the original; see the head of this part. -> (Counter, examples[, states]); failures end in '!'.
+    windows: [(first frame, last frame)]: compare only there. A window begins when the first room after its first frame has
+    opened: no figure is on the screen then, so the hooks may start from nothing."""
     from . import rzx as RZ
+    if windows:
+        return _verify_windows(patch, rzx_path, windows, collect)
     chk = Checker(patch, collect)
 
     def frame_end(sim):
@@ -853,6 +870,59 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         chk.fail('replay stopped', (err,))
     c, ex = chk.result()
     return (c, ex, chk.states) if collect else (c, ex)
+
+
+def _verify_windows(patch, rzx_path, windows, collect):
+    from . import rzx as RZ
+    left, frame, chk, live = sorted(windows), [0], [None], [False]
+    total, examples, states = collections.Counter(), collections.defaultdict(list), []
+
+    def close():
+        if chk[0]:
+            c, ex = chk[0].result()
+            c['windows never begun!'] += not live[0]
+            high = {k: max(total[k], v) for k, v in c.items() if k.startswith(('deepest', 'most', 'highest'))}
+            total.update(+c)
+            total.update({k: v - total[k] for k, v in high.items()})
+            total['frames'] -= c['frames']          # the frame number, not a count
+            for k, v in ex.items():
+                examples[k] += v
+            states.extend(chk[0].states)
+        chk[0], live[0] = None, False
+
+    def on_pc(pc, sim):
+        if chk[0] is None:
+            if not left or frame[0] < left[0][0]:
+                return
+            chk[0] = Checker(patch, collect)
+        k = chk[0]
+        if live[0]:
+            return k.on_pc(pc, sim)
+        what = OBS.get(pc)
+        if what and what != 'copied':
+            if k.first:
+                k.first = False
+                k.model.sc[:] = k.model.screen(sim.memory)
+            k.model.see(what, sim.memory, sim.registers)
+        if what == 'opened':
+            k.model.sc[:] = k.model.screen(sim.memory)
+            live[0] = True
+            examples['windows begin at frame'].append(frame[0])
+
+    def frame_end(sim):
+        frame[0] += 1
+        if chk[0]:
+            chk[0].frame = frame[0]
+            total['frames in windows'] += live[0]
+            if frame[0] >= left[0][1]:
+                left.pop(0)
+                close()
+    n, err = RZ.trace(rzx_path, PCS, on_pc, stop=max(b for a, b in windows) + 1, on_frame_end=frame_end)
+    close()
+    if err:
+        total['replay stopped!'] += 1
+        examples['replay stopped'].append((err,))
+    return (total, dict(examples), states) if collect else (total, dict(examples))
 
 
 # ---- unit cases and broken builds --------------------------------------------------------------------------------------
@@ -927,6 +997,30 @@ class Case:
         mask = _np().frombuffer(bytes(self.peek(MASK_AT, w * h)), _np().uint8).reshape(h, w)
         return figure, h, w, ink, mask
 
+    def crushed(self, pic, line, x, bob, what=''):
+        """A crushed ball, plotted by the game's own walk over a draw list of one entry of type 10: other caller, 4 bytes
+        wide, up to 2 lines lower than its entry. pic 10-14: the stages. -> figure taken, buffer address, ink, mask."""
+        self.poke(S('local.draw.list'), 1, 0x60, pic, line, x, 10)
+        self.pair.nx.pages[ST_PAGE][4:6] = bytes(bob)           # the asm's v_bob
+        so, sp = self.pair.so, self.R0[12]
+        stop = S('local.plot.return')                           # any address the walk does not reach
+        so.memory[:] = bytearray(self.pair.rom_o) + self.ram
+        so.registers[:] = self.regs(S('local.list.walk'), sp, push=(stop,))
+        so.memory[sp - 2:sp] = stop.to_bytes(2, 'little')
+        q = sp - 10                                             # list pointer, count, two returns, the caller's
+        if self.pair.run(so, {(S('local.ball.plot'), q)}) is None:
+            raise ValueError('the walk does not plot the crushed ball')
+        self.ram = bytearray(so.memory[BASE_AT:])
+        figure = self.event('ball', list(so.registers), what)
+        h, w = self.peek(PLOT_LOOP + 1, 2)
+        ink = _np().frombuffer(bytes(self.peek(SHIFT_AT, w * h)), _np().uint8).reshape(h, w)
+        mask = _np().frombuffer(bytes(self.peek(MASK_AT, w * h)), _np().uint8).reshape(h, w)
+        y, col = self.peek(S('local.entry.place'), 2)
+        if self.pair.run(so, {(stop, sp)}) is None:             # the game puts its plotter back
+            raise ValueError('the walk does not end')
+        self.ram = bytearray(so.memory[BASE_AT:])
+        return figure, VIEW + y * ACROSS + col, ink, mask
+
     def copy(self, line, col, rows=3, w=3):
         """One rectangle to the screen, as the copier starts it. The game clips: it never passes the line's end."""
         line = min(line, LINES - 8 * rows)
@@ -992,6 +1086,12 @@ def _unit_cases(patch, states, enough, c):
             raise Enough
 
     def plot_and_show(case, pic, line, col, shift, kind, bob=None, what=''):
+        if pic == 0xFF:
+            figure, hl, ink, mask = case.crushed(12, line, col * 8 + shift, bob, what)
+            if not figure:
+                case.faults.append('crushed %s: the game plotted a figure itself' % what)
+            case.model.ball(hl, ink, mask, kind)
+            return
         figure, h, w, ink, mask = case.ball(pic, line, col, shift, bob=bob, what=what)
         if not figure:
             case.faults.append('ball %s: the game plotted a figure itself' % what)
@@ -1026,8 +1126,23 @@ def _unit_cases(patch, states, enough, c):
         k.end()
         k.compare('beside the panel')
         done('panel', k)
-    # the pictures a stunned Bobby shares with his brothers, and a crushed ball: told by the place of his own entry
-    for pic, typ4, dx, kind in ((0x25, 0, 0, 0), (0x25, 0, 1, 1), (0xFF, 4, 4, 0), (0xFF, 4, 0, 1)):
+    # a crushed ball, every stage and shift, Bobby or a brother, by the game's own walk
+    for pic in range(10, 15):
+        for shift in range(8):
+            for dy, dx, kind in ((0, 0, 0), (1, 0, 1), (0, 4, 1)):
+                line, x = 80, 96 + shift
+                k = Case(patch, state, speed=shift % 4, pair=pair)
+                what = 'stage %d shift %d, Bobby\'s entry %d,%d on' % (pic, shift, dy, dx)
+                figure, hl, ink, mask = k.crushed(pic, line, x, (line + dy, x + dx), what)
+                if not figure:
+                    k.faults.append('crushed %s: the game plotted a figure itself' % what)
+                k.model.ball(hl, ink, mask, kind)
+                k.copy(line - 8, 10, rows=5, w=7)
+                k.end()
+                k.compare('crushed %s' % what)
+                done('crushed', k)
+    # the pictures a stunned Bobby shares with his brothers: told by the place of his own entry
+    for pic, typ4, dx, kind in ((0x25, 0, 0, 0), (0x25, 0, 1, 1)):
         line, col, shift = 80, 12, 3
         x = col * 8 + shift
         k = Case(patch, state, pair=pair)
@@ -1147,11 +1262,25 @@ def _unit_cases(patch, states, enough, c):
         kind, R, ram, saved = st
         for speed in hooklib.CLOCKS:
             pair.nx.load(saved)
-            fl, _, _ = pair.event(kind, R, ram, speed=speed)
+            fl, _, figure = pair.event(kind, R, ram, speed=speed)
+            at = [ram[S(n) - BASE_AT + i] for n, i in (('local.entry.place', 0), ('local.entry.place', 1), ('local.entry.shift', 0))]
+            if kind == 'ball' and figure == (tuple(at) in PANEL):
+                fl.append(('a figure was left to the game or a panel ball taken',))
             c['cases'] += 1
             c['cases collected'] += 1
             for x in fl:
                 c['collected %s at speed %d: %s!' % (kind, speed, x[0])] += 1
+    # an interrupt accepted at the hook's first LD A,I: interrupts are on again afterwards; and off stays off
+    for kind, R, ram, saved in {s[0]: s for s in states}.values():
+        for iff in (0, 1):
+            pair.nx.load(saved)
+            R = list(R)
+            R[26] = iff
+            fl, _, _ = pair.event(kind, R, ram, speed=0, accept=bool(iff))
+            c['cases'] += 1
+            c['cases interrupts'] += 1
+            for x in fl:
+                c['interrupts %s at %s: %s!' % ('on' if iff else 'off', kind, x[0])] += 1
     c['deepest stack'] = pair.depth
 
 
@@ -1171,6 +1300,9 @@ NEGATIVES = (       # rule -> (bytes of the hooks, bytes of the broken build), o
     ('Bobby without his ring', {0: ROLE_ENTRIES['bobby'][:2] + (0,)}),
     ('a stunned Bobby in his brothers\' colour', ('ed52d1060120', 'ed52d1060118')),
     ('a crushed ball\'s four dots forgotten', ('7ac60457', '7ac60057')),
+    ('a crushed ball left to the game', ('11f3f3b7ed52', '11f2f3b7ed52')),
+    ('a crushed ball\'s line taken from the plotter', ('562b5e7ac604', '562b007ac604')),
+    ('interrupts left off after one taken at the first read', ('ed57f3', '0000f3')),
     ('the panel\'s balls taken as figures', ('a80502a80006', '000000000000')),
     ('scenery does not cut a ball', ('0aa67723', '0a7e7723')),
     ('an opened cell keeps its figure', ('c60432cb403e20', 'c60032cb403e20')),

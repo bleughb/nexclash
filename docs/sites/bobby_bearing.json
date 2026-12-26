@@ -70,6 +70,9 @@
    "value": "0x804E",
    "note": "the draw list's call of the plotter returns here"
   },
+  {"name": "local.crush.return", "kind": "value", "value": "0xF3F3", "note": "the call that plots a crushed ball returns here"},
+  {"name": "local.list.walk", "kind": "value", "value": "0x7FE4", "note": "draws the entries of the draw list"},
+  {"name": "local.draw.list", "kind": "value", "value": "0xC9A4", "note": "count, then 5 bytes an entry: depth, picture, line, column, type"},
   {
    "name": "local.delay",
    "kind": "value",

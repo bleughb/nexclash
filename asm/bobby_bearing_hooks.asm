@@ -33,6 +33,7 @@ MAXBOX  EQU 12                  ; figures a pass (the game shows at most five an
 MAXSBOX EQU 16                  ; the same on the second screen
 SCANBOX EQU 8                   ; from so many boxes on, a tile is looked at before it gets a sprite
 RETPLOT EQU SITE_LOCAL_PLOT_RETURN
+RETCRUSH EQU SITE_LOCAL_CRUSH_RETURN
 
 ST      EQU HW_SCREEN
 v_inpass EQU ST+0
@@ -495,7 +496,13 @@ e_ball:                         ; at LD DE,0xFF00: HL = place in the buffer, (SP
         ld de,RETPLOT
         or a
         sbc hl,de
+        jr z,b_ours
+        add hl,de
+        ld de,RETCRUSH
+        or a
+        sbc hl,de
         jp nz,b_game            ; the room builder's call: the game plots
+b_ours:
         ld a,(v_inpass)
         or a
         jp z,b_game
@@ -555,7 +562,14 @@ b_place:                        ; a stunned or crushed ball: Bobby if it is at h
         ld a,c
         inc a
         jr nz,b_cmp
-        ld a,d                  ; crushed: the game has moved it 4 to the left
+        ld l,(ix+F_SP+4)        ; crushed: the plotter's line is up to 2 lower, so its place is read in the list:
+        ld h,(ix+F_SP+5)        ; the walk keeps the next entry's address on the stack
+        dec hl
+        dec hl
+        ld d,(hl)
+        dec hl
+        ld e,(hl)
+        ld a,d                  ; the game has moved it 4 to the left
         add a,4
         ld d,a
 b_cmp:  ld hl,(v_bob)

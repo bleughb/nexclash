@@ -113,17 +113,19 @@ Moving figures: yes (the player bearing, the other bearings and moving blocks in
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Results
-First 4,000 frames: 1,896 passes, registers, memory, screen and sprite layer equal; 457 unit cases pass with and without outlines; 21 planted faults caught. Not seen in those frames: a brother, a crushed ball (both in the unit cases). The whole recording is not yet run on this build.
+First 4,000 frames: 1,896 passes, registers, memory, screen and sprite layer equal; 591 unit cases pass with and without outlines; 24 planted faults caught.
+The whole recording, run on the build before this one (sprites e3a21897), found two faults, both dealt with: a crushed ball was left to the game (366 passes without its sprite), and the interrupt state differed three times (the test's own fault, see Lessons). Windows round every place that failed then: 11,077 passes, 395 crushed balls, no difference. The whole recording is not yet run on this build.
 Looked at in an emulator, plain beside sprites, from moments of the recording: Bobby, brothers, evil bearings, all three together, stunned Bobby and brother, a ball behind a wall. No person has judged the look.
 
 ## Engine (as built; replaces the dot-by-dot hooks of the first build)
 - Figures lie ready in five pages (two dot positions each), made at build time from the game's own pictures and the paint table: a repaint needs no code. A ball is one copy; over another figure mask and picture; crushed, clipped or unknown: dot by dot.
 - Lists of boxes tell where figures are: scenery, copy and pass touch only boxes, and only changed 16 x 16 tiles get a new pattern.
 - The rectangle hook now rejoins at the end of the game's row loop (0x9476) or, with nothing to copy, at its start; the cell hook at 0x93CE. The verifier compares there, so screen and registers cover the hooks' own copies.
+- A crushed ball comes from another call (0x802C, returns to 0xF3F3), 4 bytes wide and up to 2 lines below its entry; the hook reads its place in the draw list. The room builder's call (returns to 0x7C93) stays the game's.
 - Palette entries 13-15 are free.
 
 ## Pacing measurement
-Speed test, sprites e3a21897, 1,500 frames, 2026-12-27: 0.993 of the plain conversion, worst third 0.989. Before: first build 0.763 (worst third 0.708); the fast engine without the account 1.118.
+Speed test, sprites 5e17fdc5, 1,500 frames, 2026-12-27: 0.993 of the plain conversion, worst third 0.989. Before: first build 0.763 (worst third 0.708); the fast engine without the account 1.118.
 The loop has no clock, so the hooks keep an account (v_owe) of the time they took less the ball plots left out; the rectangle copy pays it by doing that many character rows at 28 MHz and leaving the rest to the game. The OWE_ values are measured in the simulator. Extra T a frame in the model (4,000 frames): scenery +460, ball -1,797, cell open -182, marks +73, Bobby's place +59, pass +327, copy -26, end +994: -90 of 70,908; no 500-frame stretch beyond 325.
 
 ## Dependency investigation
@@ -138,6 +140,8 @@ The trial of the route (Patch plan) emptied every ball at the plotter over the w
 - [local: counting hook time on paper] failed: the estimate said the hooks give time back, the speed test says 0.76. Warning: measure the hooks' T in the model before building on a budget. Cost: the dot-by-dot hooks were rewritten.
 - [local: fast hooks in a loop with no clock] failed at first: the game ran at 1.118. An account of time owed, paid by running part of the game's own copy at 28 MHz, brought 0.993. Warning: too fast is a fault as well. Cost: one more round of checks.
 - [local: a planted fault that nothing caught] worked: old figures left in the buffer went unseen until a unit case had two figures on one place. Warning: plant a fault for each new part of a method. Cost: none.
+- [local: a unit case that calls the plotter itself] failed: the crushed ball was plotted from the usual caller, so nobody saw that the game uses another, a wider picture and a shifted line. The cases now run the game's own list walk, and the verifier asks at every plot whether the hook took the figure. Warning: enter a case where the game does, not at the hook. Cost: one whole replay.
+- [local: LD A,I in a test without interrupts] failed: SkoolKit reads "off" in the first 32 T of a frame, both times, as the test never takes the interrupt; hooks that ran over a frame's edge seemed to leave interrupts off. On a machine the second read is right. The test's interrupt line is now up, and a unit case takes an interrupt at the first read of every hook. Cost: 3 false faults.
 - [local: emptying a figure in the shift room] worked: the trial of the route needs no spare memory; it also showed that crushed balls are wider than the others.
 
 ## Friction
@@ -158,3 +162,4 @@ The trial of the route (Patch plan) emptied every ball at the plotter over the w
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
 - 2026-12-27 stage B1 work: verifier, unit cases and planted faults pass on 4,000 frames; record written; speed 0.763, open.
 - 2026-12-27 stage B1 work: drawing rewritten (ready figures, boxes, tiles, time account); 4,000 frames, unit cases and planted faults pass; speed 0.993; whole recording open.
+- 2026-12-27 stage B1 work: crushed balls and the interrupt test after the first whole replay; windows, 4,000 frames, unit cases, planted faults pass; speed 0.993; whole replay of this build open.
