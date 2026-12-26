@@ -62,19 +62,19 @@
   },
   "sprites": {
    "file": "fist_ii_the_legend_continues_sprites.nex",
-   "md5": "df127b520404d48f92c9eb1c81b14f3c"
+   "md5": "f8872bfdbe3b036e7f269b48342b02f5"
   },
   "sprites_nooutline": {
    "file": "fist_ii_the_legend_continues_nooutline.nex",
-   "md5": "20842d928fded0c5efb2b4769be0aafa"
+   "md5": "201dee222f3088e5f5f874cd7a029c45"
   },
   "sprites_clean": {
    "file": "fist_ii_the_legend_continues_clean.nex",
-   "md5": "671aec9929b5fe81ff117140cfb1f285"
+   "md5": "a0c7fd25fef93edf9e50fa92f79b0a44"
   },
   "sprites_clean_nooutline": {
    "file": "fist_ii_the_legend_continues_clean_nooutline.nex",
-   "md5": "0459ad2b8ccdd797e5975ac2c8c3a7c7"
+   "md5": "dff5728157cc7c37d34476a16c7ceb01"
   }
  },
  "repro": [],
@@ -159,13 +159,13 @@
  ],
  "checked": {
   "deps": {
-   "asm/fist_ii_the_legend_continues_hooks.asm": "f98e15ec18aad929",
+   "asm/fist_ii_the_legend_continues_hooks.asm": "48fdb0e938d45ed0",
    "asm/lib/clean_scenery_ring.asm": "d0d9cedcb41b30f4",
    "asm/lib/clean_scenery_setup.asm": "0124287fecc64b36",
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/fist_ii_the_legend_continues.json": "4d0d8d8675b2e075",
-   "docs/sites/fist_ii_the_legend_continues.json": "1f260cdf8e9202da",
+   "docs/profiles/fist_ii_the_legend_continues.json": "bd27cfd1495fc89e",
+   "docs/sites/fist_ii_the_legend_continues.json": "684318f10d73c2a6",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "44f7890e3c16fd7f",
@@ -184,14 +184,14 @@
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/figoutline.py": "380483662d9234dd",
-   "nexclash/fist_ii_the_legend_continues.py": "88f00ba1f021b572",
+   "nexclash/fist_ii_the_legend_continues.py": "7243d9a937321927",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
@@ -212,23 +212,23 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "8eca733c4ce66b6a",
-   "proof": "5a9b5c92464bac7c",
+   "recipe": "6941509f0af1aa11",
+   "proof": "6f530fa7546d04ec",
    "rom": "e50ee485fb4a21d2",
-   "dispatch": "10d8ba10b6d6dbb3"
+   "dispatch": "523cb041ddd40b07"
   },
-  "date": "2026-12-25",
+  "date": "2026-12-26",
   "accepted": "fist_ii_the_legend_continues",
   "via": "registered"
  },
  "speed": {
-  "build": "df127b520404d48f92c9eb1c81b14f3c",
-  "pace": 1.0005,
-  "worst": 0.994,
+  "build": "f8872bfdbe3b036e7f269b48342b02f5",
+  "pace": 1.012,
+  "worst": 1.0056,
   "how": "emulator (JNext), start + speed test against fist_ii_the_legend_continues.nex",
-  "frames": 1052,
-  "updates": 271,
-  "date": "2026-12-25"
+  "frames": 1502,
+  "updates": 343,
+  "date": "2026-12-26"
  },
  "mark": {
   "mark": "bronze",
@@ -307,6 +307,12 @@
      "output": "sprites"
     },
     "passed": "B2 2026-12-24"
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "f8872bfdbe3b036e7f269b48342b02f5",
+    "note": "the fighters' outline in the main colour of the background where they stand; palette entries 4-15 free for painting"
    }
   ]
  }

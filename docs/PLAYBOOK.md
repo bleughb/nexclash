@@ -150,7 +150,7 @@ Then, per engine, track "player drawn" from the plotter's/eraser's own screen wr
   1. Every figure a sprite, from every caller of each plotter.
   2. Scenery, HUD, score, text: ULA (option: card patch.clean-scenery).
   3. Depth: the game's own rule (behind what the original draws in front).
-  4. Colours: one fixed colour per figure type, never read from the screen; player dark white; items
+  4. Colours: one fixed colour per figure type, never read from the screen; player its own colour, else dark white; items
      in their own shape, no attribute squares; outline 1 px, 4-neighbour, one colour (BULK.md).
   5. Menus, pause and message windows over the play area: Layer 2 and sprites off while up (step 4).
   ALWAYS ASK, no default yet (list what the preview shows): bullets, explosions, particles, beams and other

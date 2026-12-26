@@ -33,7 +33,7 @@ OPTIONAL:
 | Name | Contract |
 |---|---|
 | `load_colours()`, `sheets(...)` / `capture(...)` | sheet capture (COLOURS.md) |
-| `playercolour.toggle(nex)` | NXC option: player in the game's colour (default dark white) |
+| `playercolour.toggle(nex)` | builds before 2026-12-26: player in the game's colour as option |
 | `negative_patch(patch)` / `negative_patches(...)` | broken builds for the negative controls |
 | `boot_check(nex, z80, patch)` | 128K: its own boot check (nextboot.check: 48K only) |
 | `DECISIONS` | build facts for `auto --decisions` |

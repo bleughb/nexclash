@@ -60,7 +60,7 @@
   "tail": "tail at 0x5CBB (128 bytes no instruction read or wrote over the recording)",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "converted (docs/records/marsport.json), 1.1: every figure as sprites from pictures made at build time, one fixed colour a figure, the player dark white, 1-pixel outline; opaque blocks in front cut out; the sprites change below the play area before the game's copy; Sinclair's ROM (1.0 reset on NextZXOS). Hardware untested.",
+ "outcome": "converted (docs/records/marsport.json), 1.2: every figure as sprites from pictures made at build time, black as in the original, 1-pixel outline and gaps in the room's own colour; opaque blocks in front cut out; the sprites change below the play area before the game's copy; Sinclair's ROM (1.0 reset on NextZXOS). Hardware untested.",
  "routines": [
   {
    "routine": 31903,
