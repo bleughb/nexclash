@@ -7,10 +7,10 @@ Stage: B2 passed on 2026-12-24 (beta); B3 is open. Inputs: fist_ii_the_legend_co
 
 ## Smooth scrolling (1.2)
 - New feature: Smooth scrolling
-- Original: the view steps 8 pixels, left or right only, every 8 frames (7 under load), copied at line 248 behind one HALT; no vertical scroll. Now it goes 1 pixel a frame.
+- Original: the view steps 8 pixels, left or right only, every 8 frames (7 under load), copied at line 248 behind one HALT; no vertical scroll.
 - At a step the picture is put back by its 8 pixels (and what was left, at most 9 in all) with the ULA scroll NR 0x26, Layer 2's NR 0x16 and the sprites' X, and runs to its place in 8 frames (9-11 if the last step took that long).
 - Interrupts are off 97 % of the time, so the Copper is the clock: one list holds the sprites and up to 12 frames. Line 183: scroll 0 (the panel stands still) and the sprites' places of the next frame; line 23: the scroll, and a number in NR 0x7F, by which the CPU reads how many frames were shown.
-- The column that leaves is kept in column 0 or 31, which the game neither shows nor reads; on Layer 2 the ring of 32 holds it. No strip, no narrower view. ULA clip 8-247.
+- The column that leaves is kept in column 0 or 31, which the game neither shows nor reads; on Layer 2 the ring of 32 holds it. ULA clip 8-247.
 - Opponents, animals, stars go with the scenery. The player's body, head and shadow have their own offset: what the middle of body and head moved on the screen (-2 to 2: none).
 - New place, black view: no offset. The outline's colour goes with the list's first part and counts as shown only when that was.
 - `Original scroll steps`: one byte (`glide` 0), no way is ever set; the same code and time.
@@ -86,8 +86,9 @@ Moving figures: yes (preview.png: the player fighter, enemy fighters and a panth
 - Blitter evaluation: used: pattern uploads by sprite DMA, 128 bytes a move, only when a pose is not in the cache: 9,295 in the whole recording, 0.6 a copy, worst 20 (2,560 bytes); the attributes go through the Copper.
 - Checked over the whole recording (96,570 frames), default and Clean scenery build: 42,497 figures, 14,472 copies, 4,320 scroll steps, 74 places, 1 blackout; 3206 pictures equal to the pixel, 4,394 views of the option as the sheet; 18,866 sprite lists, at most 27 sprites; no difference in registers, R, memory or speed.
 - Pace: 0xB779 a figure 529 T; 0xB6AE a copy 3,798 T with its list, worst 12,379; the composer pays them back (7,950 T a rectangle); a scroll step 8,100 T early, worst 64,826 late (its HALT) (1.0). 1.2 pays for its list with 300 turns of a step's end wait.
-- Pace of 1.2 on JNext (1,157 frames of equal play): 1.0144, slowest third 0.9986.
-- Pace meter and chance: random numbers come from R, and a HALT moves R by the time waited, so two runs part after a while (the unmodified game against itself, one frame later: at update 82). Only figures with equal game state count.
+- 1.2 on JNext: 1.0144, slowest third 0.9986; `Clean scenery` 1.0137, 0.9997.
+- 1.2 looked at on JNext and OverSpec: 1 pixel a frame (2 now and then, after a step of 7), panel still. In a fight the view stands. The noise round the player in the wipe at a door is the original's.
+- Pace meter and chance: random numbers come from R, and a HALT moves R by the time waited, so two runs part after a while (the unmodified game against itself, one frame later: at update 82). 
 - Pace start: 300-303:CAPS+6; 350-355:ENTER
 - Pace keys: D
 - Pace pass: 0x69F4
@@ -156,7 +157,7 @@ Measured on the whole recording, from the address to the last frame that shows a
 - [kb lesson.hook-variables-in-the-alternate-rom-are-lost: R, speed and time account] failed: hook variables inside the alternate ROM: the simulator kept them, the machine loses the write; R, a speed and the time account were wrong and every check passed. Sign: the emulator's pace did not move when a time constant did. The verifier now fails on such a write.
 - [kb lesson.compare-with-figures-from-the-games-objects: model_layer] worked: the picture check composes the figures from the game's own object table and pictures, not from what the hooks noted; every sprite pixel must equal it.
 - [kb lesson.tail-place-needs-no-reader-either: 0x5F16] failed: the survey's "unused" 128 bytes after 15,001 frames were code of the later fights. Only a scan of the whole recording saw it. Restore the tail always; the 128K boot check then compares all RAM.
-- [local: the restart is drawn unseen] failed: figures back at the first copy after the blackout: a fighter on the black end screen for a few frames. Evidence: frame 96300. Now a unit case.
+- [local: the restart is drawn unseen] failed: figures back at the first copy after the blackout: a fighter on the black end screen for a few frames. Evidence: frame 96300.
 
 ## Friction
 - reuse: [none: the shared library had what was needed] the Layer 2 ring and its R and speed macros came from the shared library; Terramex the shape of the module.
@@ -179,4 +180,4 @@ Measured on the whole recording, from the address to the last frame that shows a
 - 2026-12-23 stage B1: hooks, engine, two options, whole recording, pace level with the original on JNext.
 - 2026-12-24 stage B2: passed on the first counted check, after an independent tester's pass on two emulators; mark beta.
 - 2026-12-26 version 1.1: the outline in the main colour of the background; palette entries 4-15 set for painting.
-- 2026-12-26 version 1.2: smooth scrolling, with the original steps as an option.
+- 2026-12-26 version 1.2: smooth scrolling.
