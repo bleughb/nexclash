@@ -1,0 +1,331 @@
+{
+ "name": "turbo_the_tortoise",
+ "game": "Turbo the Tortoise (128K)",
+ "doc": "turbo_the_tortoise.md",
+ "engine": "turbo_the_tortoise",
+ "reference": "turbo_the_tortoise",
+ "inputs": {
+  "snapshot": {
+   "name": "turbo_the_tortoise.z80",
+   "md5": "c38da87540ccb046e07e40fa9a1a2db7",
+   "path": "turbo_the_tortoise/turbo_the_tortoise.z80",
+   "note": "the recording's start state, just before the menu (the file to process holds the same game code once it has loaded itself)"
+  },
+  "recordings": [
+   {
+    "name": "turbo_the_tortoise.rzx",
+    "md5": "b9dd6dc77bb999eef785fe5481021487",
+    "path": "turbo_the_tortoise/turbo_the_tortoise.rzx",
+    "role": "verify: the whole game played by a person, all six levels to the ending (82657 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "turbo_the_tortoise"
+ ],
+ "own_modules": [
+  "turbo_the_tortoise"
+ ],
+ "data": [
+  "asm/turbo_the_tortoise_hooks.asm",
+  "docs/profiles/turbo_the_tortoise.json",
+  "docs/sites/turbo_the_tortoise.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "turbo_the_tortoise.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 35,
+  "note": "auto: the replay with registers, memory, buffer, screen and time at every pass and wipe; the sprites against the figures the game itself plots, dot by dot; made-up pictures of every kind at the edges, the wipe over them and pictures the table does not know as unit cases"
+ },
+ "outputs": {
+  "plain": {
+   "file": "turbo_the_tortoise.nex",
+   "md5": "1c4278d329f8486ea5ec669e5569d559"
+  },
+  "sprites": {
+   "file": "turbo_the_tortoise_sprites.nex",
+   "md5": "6386a6441645262e9e8f0ec565ca66c3"
+  },
+  "nooutline": {
+   "file": "turbo_the_tortoise_nooutline.nex",
+   "md5": "480f13f122468a01b3a91f07f55669f6"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Turbo the Tortoise (128K)",
+  "engine_col": "turbo_the_tortoise (turbo_the_tortoise.md)",
+  "build": "turbo_the_tortoise_sprites.nex (hero, enemies, lifts, boxes and things as sprites, one fixed colour a kind)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:turbo_the_tortoise"
+ ],
+ "techniques": [
+  {
+   "application": "turbo_the_tortoise.pace",
+   "id": "patch.pace-limiter",
+   "revision": 1,
+   "target": "the time of the plots left out is waited out before the game's HALT",
+   "phases": []
+  },
+  {
+   "application": "turbo_the_tortoise.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "sprites change right after the HALT, before the game's copier, ahead of the beam",
+   "phases": []
+  },
+  {
+   "application": "turbo_the_tortoise.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/turbo_the_tortoise.md"
+   ],
+   "coverage": "every pass of the replay timed against the original; 600 passes side by side in an emulator",
+   "result": "1.00 of the original: the plots' time is waited out; one pass in 40 is up to 14 lines longer before the HALT, none loses a frame in the emulator run"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/turbo_the_tortoise.md"
+   ],
+   "coverage": "the whole recording replayed with every figure left out of the buffer",
+   "result": "nothing reads the figures back; IX, IY and the second register set are given back after the wipe"
+  },
+  "decision": "sprites in front of the game's own screen; the buffer holds the scenery alone",
+  "next_experiment": "hardware: the figures show and the wipe at a door starts on the full picture"
+ },
+ "built_from": {
+  "sources": "0d5151c7885db162",
+  "outputs": {
+   "sprites": "6386a6441645262e9e8f0ec565ca66c3",
+   "nooutline": "480f13f122468a01b3a91f07f55669f6"
+  }
+ },
+ "results": [
+  {
+   "application": "turbo_the_tortoise.commit",
+   "check": "the sprites against the figures the game plots, the buffer and the screen against the scenery, at every pass",
+   "scope": "the recording, 20,000 frames; every sixth pass of the rest",
+   "evidence": "games/turbo_the_tortoise.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "6386a644"
+  }
+ ],
+ "speed": {
+  "build": "6386a6441645262e9e8f0ec565ca66c3",
+  "pace": 0.9988,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-26"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-26",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "6386a6441645262e9e8f0ec565ca66c3",
+   "date": "2026-12-26",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "8 of 12 figures shown have it (dark white, the default), not confirmed as the player: look"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it"
+   },
+   "pace": 0.9988,
+   "b2": "2026-12-26"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "6386a6441645262e9e8f0ec565ca66c3",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "480f13f122468a01b3a91f07f55669f6"
+    },
+    "mark": "beta",
+    "earned": "2026-12-26",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/turbo_the_tortoise_hooks.asm": "2733c05320a06f64",
+   "docs/profiles/turbo_the_tortoise.json": "c1f041c62d58360a",
+   "docs/sites/turbo_the_tortoise.json": "ab62ba173d1d18e7",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/turbo_the_tortoise.py": "c6905a6d84f0b899",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "a7be52e16cb6c221",
+   "proof": "3474ae0c15fea193",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "70578d695f0a1d72"
+  },
+  "date": "2026-12-26",
+  "accepted": "turbo_the_tortoise",
+  "via": "registered",
+  "visible_colour": {
+   "method": "after each copy: every cell of the screen the sprites cover, its pixels against the scenery alone, build and original (the game's figures are black dots on the scenery's colours)",
+   "checked": 880898,
+   "figure": 0,
+   "original": 646632,
+   "original_zero_reason": "no figure in the run"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/turbo_the_tortoise_hooks.asm": "2733c05320a06f64",
+   "docs/profiles/turbo_the_tortoise.json": "c1f041c62d58360a",
+   "docs/sites/turbo_the_tortoise.json": "ab62ba173d1d18e7",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/turbo_the_tortoise.py": "c6905a6d84f0b899",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "a7be52e16cb6c221",
+   "proof": "3474ae0c15fea193",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "70578d695f0a1d72"
+  },
+  "date": "2026-12-26",
+  "accepted": "turbo_the_tortoise",
+  "via": "registered",
+  "visible_colour": {
+   "method": "after each copy: every cell of the screen the sprites cover, its pixels against the scenery alone, build and original (the game's figures are black dots on the scenery's colours)",
+   "checked": 880898,
+   "figure": 0,
+   "original": 646632,
+   "original_zero_reason": "no figure in the run"
+  }
+ }
+}
