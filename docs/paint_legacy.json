@@ -206,7 +206,7 @@
   "yolk128",
   "zynaps"
  ],
- "why_outline": "Paintable engines from before body, inside and outline became parts a paint file changes and every NXC offers its outline on or off (2026-12-26; RECOLOUR roles + paint_figures, nexclash/figpaint.py). doccheck warns; an entry comes off when its engine passes. A new engine is never added.",
+ "why_outline": "Paintable engines from before body, inside and outline became parts a paint file changes and every NXC offers its outline on or off (2026-12-26; RECOLOUR roles + paint_figures, nexclash/figpaint.py). doccheck warns; an entry whose engine passes comes off in a later toolkit change, never in the game's own. A new engine is never added.",
  "outline": [
   "alter_ego",
   "avenger",

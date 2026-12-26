@@ -288,7 +288,7 @@ def paint_contract(engines=None, defs=None, legacy=None, records=None, tested=bo
                 parts = [x for x in wrong if x.startswith(OUTLINE)]
                 miss = [x for x in wrong if x not in parts] if mod in unlined else wrong
                 if mod in unlined and not parts:
-                    fail['engine contract: %s "outline" entry now passes, take it off' % PAINT_LEGACY].append(mod)
+                    warn['engine contract: %s "outline" entry now passes, take it off in a toolkit change' % PAINT_LEGACY].append(mod)
                 if unsure:
                     warn['engine contract: painting not judged'].append('nexclash/%s.py  %s' % (mod, ', '.join(unsure)))
             if miss:
@@ -319,7 +319,7 @@ def paint_contract(engines=None, defs=None, legacy=None, records=None, tested=bo
 def paint_contract_selfcheck():
     """Negatives: a new sprite engine with no paint table fails; a full one, a NO_SPRITES one with its scenery map, a listed
     old one, one whose outline is no part yet and a board-tested one (shown RULES BEHIND) pass; a new one without the parts fails; a listed engine that now passes, and a listed name that is no
-    engine, fail; so do names with nothing behind them."""
+    engine, fail (on the outline list a pass is a warning: the game's own branch must not touch the list); so do names with nothing behind them."""
     import types
     full = set(PAINT)
     defs = {'new': {'auto'}, 'full': full, 'none': {'NO_SPRITES'}, 'lines': {'NO_SPRITES', 'scenery_map'}, 'old': {'RECOLOUR', 'recolour'},
@@ -335,11 +335,11 @@ def paint_contract_selfcheck():
                           lambda recs, rule: asked.append((recs[0]['name'], rule)) or (recs[0]['name'] == 'board', 'the pass'),
                           lambda m: paint_shape(m, mods.get), {'before', 'done', 'old'})
     lines = sorted(x.split('  [')[0] for v in f.values() for x in v)
-    ok = (lines == ['done', 'fixed', 'gone', 'nexclash/flat.py  figure parts: no paint_figures, figure parts: body, inside and outline must '
+    ok = (lines == ['fixed', 'gone', 'nexclash/flat.py  figure parts: no paint_figures, figure parts: body, inside and outline must '
                     'be three entries: [1, 3, 3]', 'nexclash/half.py  scenery_map', 'nexclash/hollow.py  RECOLOUR is no table of figure types, COLOURS is '
                     'empty, recolour is not a function, scenery_map returns no attribute or tile map',
                     'nexclash/new.py  RECOLOUR, recolour, COLOURS, colour_identity, scenery_map', 'nexclash/none.py  scenery_map', 'old']
-          and len(w) == 4 and '140 sprites' in str(w['engine contract: painting not judged']) and len(w[BEHIND]) == 1 and w[BEHIND][0].startswith('nexclash/board.py  paint-required'))
+          and len(w) == 5 and '140 sprites' in str(w['engine contract: painting not judged']) and len(w[BEHIND]) == 1 and w[BEHIND][0].startswith('nexclash/board.py  paint-required'))
     raises = types.SimpleNamespace(NO_SPRITES=True, scenery_map=lambda p: b''[p(0)])
     ok = ok and paint_shape('x', {'x': raises}.get)[0] == [] and paint_shape('x', {'x': raises}.get)[1]
     return ([] if ok else ['paint_contract self-check failed: %r %r' % (dict(f), dict(w))]) + board_tested_selfcheck()

@@ -10,7 +10,7 @@ entry of its part only: give that part one of the free entries and the figure no
 
 An engine declares, and needs no other code for it:
   RECOLOUR['roles'] = dict(banks=(13,), body=1, inside=2, outline=3)     patterns from the first byte of the first bank;
-      optional: at (first byte), bare = {kind: why it can have no outline (an opaque tile)}
+      optional: at (first byte), count (how many patterns, when the bank holds other data behind them), bare = {kind: why it can have no outline (an opaque tile)}
   paint_figures(nex) -> {'kind' or 'kind:picture': (columns, [pattern numbers, by rows; None = no sprite there])}
 Patterns shared by pictures must be shared WITH their outline drawn (or their margin): two pictures that need different pixels
 in one pattern are refused by name.
@@ -149,6 +149,7 @@ def check(nex, mod):
     if bad:
         return bad, ''
     data, figs, bare = _read(nex, r)[r.get('at', 0):], mod.paint_figures(nex), r.get('bare', {})
+    data = data[:PAT * r['count']] if 'count' in r else data
     used = {p for _c, ps in figs.values() for p in ps if p is not None}
     loose = [p for p in range(len(data) // PAT) if p not in used and any(data[PAT * p:PAT * p + PAT])]
     if loose:
@@ -253,6 +254,8 @@ def selfcheck():
     want(any('margin' in x for x in check(tight, mod)[0]), 'a figure with no margin passed')
     want(any('in no figure' in x for x in check(plain, types.SimpleNamespace(RECOLOUR={'roles': r}, paint_figures=lambda n: {'man': (2, [0, 1])}))[0]),
          'a pattern of no figure passed')
+    few = types.SimpleNamespace(RECOLOUR={'roles': dict(r, count=2)}, paint_figures=lambda n: {'man': (2, [0, 1])})
+    want(check(plain, few)[0] == [], 'data behind the counted patterns taken for a pattern')
     refused('an outline with no margin', lambda: dress(tight, mod, {'*': {'outline': 3}}))
     refused('an unknown figure', lambda: dress(ring, mod, {'dog': {'body': 4}}))
     refused('a colour 16', lambda: dress(ring, mod, {'*': {'body': 16}}))
