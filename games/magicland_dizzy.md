@@ -179,7 +179,7 @@ inventory box vanished where the original keeps it (Prince of the Yolkfolk's v1.
   No clip window, no whole-figure hide; a second window adds to the first; the next plot shows him whole.
 - Proof: the recordings replayed on v16 and v16_enhanced pass (selftest --verify); window check on a cut with an
   inventory: v15 FAULT, v16 PASS; pictures in JNext and OverSpec.
-- Builds: v16 sprites f959436b433d72eea91f69cb06ca3daf, v16_enhanced sprites 57e6a7114fbf0b38eebf06a177f6dfa3. Speed (JNext): 1.0000.
+- Builds: v16 sprites 28f2ed625c01a012034ac85402763b20, v16_enhanced sprites 90c58cd795cd53be300558edfe0bdead. Speed (JNext): 1.0000.
 - Not yet done: .nxc 1.6, the owner's look, hardware.
 - Open: the same look fault (Dizzy hidden beside a window) is measured by nexclash.windowcheck in Crystal Kingdom
   Dizzy (a few pixels), Spellbound Dizzy (dizzy5), Treasure Island Dizzy and Prince's own 48K build. Not repaired.

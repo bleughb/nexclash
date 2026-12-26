@@ -697,7 +697,7 @@
     },
     "sprites": {
      "file": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2]_sprites.nex",
-     "md5": "1547834791819923b5eeeca5d67cf815"
+     "md5": "48093826f5a8f5832d91e1c1eec948e5"
     }
    },
    "proof": "3 recordings: selftest --verify PASSED on v16 and v16_enhanced; window check with an inventory open: v15 FAULT, v16 PASS. Speed 0.9999, below 1.00, flagged (JNext).",
@@ -771,7 +771,7 @@
    "outputs": {
     "sprites": {
      "file": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2]_sprites.nex",
-     "md5": "a0b99a20cfb81895505fa53368c259bd"
+     "md5": "1a218cf6b48cee9631f3a760314b025a"
     }
    },
    "proof": "3 recordings: selftest --verify PASSED on v16 and v16_enhanced; window check with an inventory open: v15 FAULT, v16 PASS. Speed 0.9999, below 1.00, flagged (JNext).",
@@ -848,7 +848,7 @@
    {
     "version": "1.6",
     "date": null,
-    "build": "1547834791819923b5eeeca5d67cf815",
+    "build": "48093826f5a8f5832d91e1c1eec948e5",
     "note": "rework v16, rework v16_enhanced: a window takes only its own bytes from Dizzy"
    }
   ]

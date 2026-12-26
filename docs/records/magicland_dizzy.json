@@ -785,7 +785,7 @@
     },
     "sprites": {
      "file": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K)_sprites.nex",
-     "md5": "f959436b433d72eea91f69cb06ca3daf"
+     "md5": "28f2ed625c01a012034ac85402763b20"
     }
    },
    "proof": "3 recordings: selftest --verify PASSED on v16 and v16_enhanced (the accepted pixel tests of v128: PARTIAL); window check with an inventory open: v15 FAULT, v16 PASS. Speed 1.0000 (JNext).",
@@ -898,7 +898,7 @@
    "outputs": {
     "sprites": {
      "file": "Dizzy 4 - Magicland Dizzy (1990)(Code Masters)(128K)_sprites.nex",
-     "md5": "57e6a7114fbf0b38eebf06a177f6dfa3"
+     "md5": "90c58cd795cd53be300558edfe0bdead"
     }
    },
    "proof": "3 recordings: selftest --verify PASSED on v16 and v16_enhanced (the accepted pixel tests of v128: PARTIAL); window check with an inventory open: v15 FAULT, v16 PASS. Speed 1.0000 (JNext).",
@@ -1020,7 +1020,7 @@
    {
     "version": "1.6",
     "date": null,
-    "build": "f959436b433d72eea91f69cb06ca3daf",
+    "build": "28f2ed625c01a012034ac85402763b20",
     "note": "rework v16, rework v16_enhanced: a window takes only its own bytes from Dizzy"
    }
   ]

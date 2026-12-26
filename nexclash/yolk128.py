@@ -1222,7 +1222,7 @@ TID_SPEC_L2 = dict(TID_SPEC, fixed=('1c3881b25d94625a174afb8451c5fa7b', {12: []}
 TID_SPEC_L2_V15 = dict(TID_SPEC, fixed=('479e70e843b4960bfec498f8bd5694ba', {12: []}))
 # The v1.6 Enhanced build (rework v16_enhanced): the same banks, its hook bank also holds the window hook (tid_box.py), which
 # keeps pattern places 124-127 for itself.
-TID_SPEC_L2_V16 = dict(TID_SPEC, fixed=('23ea86ef4ebf9cebf584cf1fd4aebf8e', {12: []}), most=TB.FREE)
+TID_SPEC_L2_V16 = dict(TID_SPEC, fixed=('6e2aa5c274566fd19c4b7f532b5609d5', {12: []}), most=TB.FREE)
 RECOLOUR = {'game': 'dizzy6', 'rework': 'v16_enhanced', 'rework_outputs': ('sprites',), 'outputs': (),
             'colours': 'docs/profiles/dizzy6_colours.json', 'clear': False, 'note': DSH.NOTE,
             'default_hint': DSH.HINT}

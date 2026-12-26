@@ -1176,7 +1176,7 @@ TID_SPEC_L2 = dict(TID_SPEC, fixed=('7a89c20147bf419f741143030bff1a45', {12: []}
 TID_SPEC_L2_V15 = dict(TID_SPEC, fixed=('10680f7fc6def7e7dd0c409f4f1a00de', {12: []}))
 # The v1.6 Enhanced build (rework v16_enhanced): the same banks, its hook bank also holds the window hook (tid_box.py), which
 # keeps pattern places 124-127 for itself.
-TID_SPEC_L2_V16 = dict(TID_SPEC, fixed=('60083fd54d3bfb20856e7d26e45af87f', {12: []}), most=TB.FREE)
+TID_SPEC_L2_V16 = dict(TID_SPEC, fixed=('4624c7b60483ecaa0d8f36530191a207', {12: []}), most=TB.FREE)
 RECOLOUR = {'game': 'magicland_dizzy', 'rework': 'v16_enhanced', 'rework_outputs': ('sprites',), 'outputs': (),
             'colours': 'docs/profiles/magicland_dizzy_colours.json', 'clear': False, 'note': DSH.NOTE,
             'default_hint': DSH.HINT}

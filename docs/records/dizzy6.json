@@ -952,7 +952,7 @@
     },
     "sprites": {
      "file": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk]_sprites.nex",
-     "md5": "abba2ad503a636dcea966c8259a45949"
+     "md5": "9842f3f83f53b9170000768c49abb2a4"
     }
    },
    "proof": "short check only: selftest --verify --quick 4000 PASSED on v16 and v16_enhanced; no full-length replay; window check with an inventory open: v15 FAULT, v16 PASS. Speed 0.9999, below 1.00, flagged (JNext).",
@@ -1069,7 +1069,7 @@
    "outputs": {
     "sprites": {
      "file": "Dizzy 6 - Dizzy, Prince of the YolkFolk (1991)(Code Masters)(128K)[a][a][aka Dizzy VI - Prince of the Yolkfolk]_sprites.nex",
-     "md5": "3bf3291e47135f72d9cf73d75483e9e0"
+     "md5": "7927ac9a42decf2fc0c4512bf0a6da13"
     }
    },
    "proof": "short check only: selftest --verify --quick 4000 PASSED on v16 and v16_enhanced; no full-length replay; window check with an inventory open: v15 FAULT, v16 PASS. Speed 0.9999, below 1.00, flagged (JNext).",
@@ -1184,7 +1184,7 @@
    {
     "version": "1.6",
     "date": null,
-    "build": "abba2ad503a636dcea966c8259a45949",
+    "build": "9842f3f83f53b9170000768c49abb2a4",
     "note": "rework v16, rework v16_enhanced: a window takes only its own bytes from Dizzy"
    }
   ]

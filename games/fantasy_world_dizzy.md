@@ -167,7 +167,7 @@ state: Dizzy put in the well shaft (room 39, X 17, top) falls out of its bottom 
   No clip window, no whole-figure hide; a second window adds to the first; the next plot shows him whole.
 - Proof: the recordings replayed on v16 and v16_enhanced pass (selftest --verify); window check on a cut with an
   inventory: v15 FAULT, v16 PASS; pictures in JNext and OverSpec.
-- Builds: v16 sprites 1547834791819923b5eeeca5d67cf815, v16_enhanced sprites a0b99a20cfb81895505fa53368c259bd. Speed (JNext): 0.9999 (below 1.00, flagged).
+- Builds: v16 sprites 48093826f5a8f5832d91e1c1eec948e5, v16_enhanced sprites 1a218cf6b48cee9631f3a760314b025a. Speed (JNext): 0.9999 (below 1.00, flagged).
 - Not yet done: .nxc 1.6, the owner's look, hardware.
 - Open: the same look fault (Dizzy hidden beside a window) is measured by nexclash.windowcheck in Crystal Kingdom
   Dizzy (a few pixels), Spellbound Dizzy (dizzy5), Treasure Island Dizzy and Prince's own 48K build. Not repaired.

@@ -54,7 +54,9 @@ box:    push hl
         push de
         push bc
         ld a, i                 ; P/V = interrupts on
-        push af
+        jp pe, .on              ; off, or one was taken at the end of that very read: read again (lib/hlib_iff.asm)
+        ld a, i
+.on:    push af
         ld bc, 0x243B
         jp po, .late            ; off: nothing to let pass
 .wait:  RDNR 0x1E               ; the 128K interrupt comes at line 248: from line 224 on wait it out (interrupts stay on;

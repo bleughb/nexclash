@@ -176,7 +176,7 @@ inventory's first box vanished where the original keeps them (Fantasy World's v1
   No clip window, no whole-figure hide; a second window adds to the first; the next plot shows him whole.
 - Proof: short check only (selftest --verify --quick 4000: v16 and v16_enhanced pass); window check on a cut with
   an inventory: v15 FAULT, v16 PASS; pictures in JNext and OverSpec. No full-length replay of v16.
-- Builds: v16 sprites abba2ad503a636dcea966c8259a45949, v16_enhanced sprites 3bf3291e47135f72d9cf73d75483e9e0. Speed (JNext): 0.9999 (below 1.00, flagged).
+- Builds: v16 sprites 9842f3f83f53b9170000768c49abb2a4, v16_enhanced sprites 7927ac9a42decf2fc0c4512bf0a6da13. Speed (JNext): 0.9999 (below 1.00, flagged).
 - Not yet done: .nxc 1.6, the owner's look, hardware.
 - Open: the same look fault (Dizzy hidden beside a window) is measured by nexclash.windowcheck in Crystal Kingdom
   Dizzy (a few pixels), Spellbound Dizzy (dizzy5), Treasure Island Dizzy and Prince's own 48K build. Not repaired.
