@@ -48,7 +48,7 @@
   ],
   "auto_record": false,
   "minutes": 15,
-  "note": "auto: at every hook site of the recording the hook beside the displaced code (registers with R, all memory); after every redraw the sprites' lines against the pixels the game's own plotters drew; the scroll's time; unit cases (all 24 angles beside the original's plotters, made-up states, interrupts inside hooks) the six levels' colours, and 11 negative controls"
+  "note": "auto: at every hook site of the recording the hook beside the displaced code (registers with R, all memory); after every redraw the sprites' lines against the pixels the game's own plotters drew; the scroll's time; unit cases (all 24 angles beside the original's plotters, made-up states, interrupts inside hooks) the six levels' colours; the Kempston joystick (every joystick byte and key set beside the original's key read, the two screens that choose it), and 15 negative controls"
  },
  "outputs": {
   "plain": {
@@ -57,29 +57,29 @@
   },
   "sprites": {
    "file": "thrust_sprites.nex",
-   "md5": "5790f146abc6376be086f8c0f148e782"
+   "md5": "5296222578f45eeb102315929cfb2c43"
   },
   "sprites_nooutline": {
    "file": "thrust_nooutline.nex",
-   "md5": "09d46ea413c30fff9a12988509f0710b"
+   "md5": "713f7cec5d97812fa5b036c427b73934"
   },
   "sprites_original": {
    "file": "thrust_original.nex",
-   "md5": "c9886e1faf71e7a11fc9038e94e5f346"
+   "md5": "87a1979bf027520809de8a10364c8b8d"
   },
   "sprites_joystick": {
    "file": "thrust_joystick.nex",
-   "md5": "f9ea08e65882bdc212398ba351c97056"
+   "md5": "681101f5406c087a9fb63272782e75c1"
   }
  },
  "repro": [],
  "status": {
   "title": "Thrust (48K)",
   "engine_col": "thrust (thrust.md)",
-  "build": "thrust_sprites.nex (ship, pod, shield and shots as sprites over the unchanged screen; the land scrolls between two pictures)",
+  "build": "thrust_sprites.nex (ship, pod, shield and shots as sprites over the unchanged screen; the land scrolls between two pictures; Kempston joystick, our addition: K on the key screen)",
   "software": "Verified against the recording",
   "hardware": "KS3: 1.1 (5790f146) played by the owner 2026-12-26, plays ok",
-  "next": "A hardware round."
+  "next": "1.2 on hardware with a joystick in port 1 (button 2 too)."
  },
  "checks": [
   "asm2profile:thrust"
@@ -145,7 +145,7 @@
   }
  ],
  "speed": {
-  "build": "5790f146abc6376be086f8c0f148e782",
+  "build": "5296222578f45eeb102315929cfb2c43",
   "pace": 0.9978,
   "worst": 0.9986,
   "how": "emulator (JNext), start + speed test against thrust.nex",
@@ -155,9 +155,9 @@
  },
  "checked": {
   "deps": {
-   "asm/thrust_hooks.asm": "2369f84464a75084",
-   "docs/profiles/thrust.json": "65b9335e3e16c131",
-   "docs/sites/thrust.json": "be4ad78277c81853",
+   "asm/thrust_hooks.asm": "518fd3bbdfbd8a40",
+   "docs/profiles/thrust.json": "c624e439b4bb0915",
+   "docs/sites/thrust.json": "01c21bc06bb94fbf",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "44f7890e3c16fd7f",
@@ -196,7 +196,7 @@
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tailplace.py": "398743b1a733aab8",
-   "nexclash/thrust.py": "bc87d0c99f693f9c",
+   "nexclash/thrust.py": "e99af979d33f1f03",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
    "nexclash/wholescan.py": "ce80a9d68b51d91f",
@@ -204,10 +204,10 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "f6d65e85f35410a4",
-   "proof": "c2cff12452ade99f",
+   "recipe": "81dbc14179749860",
+   "proof": "16b1f29a2c131d60",
    "rom": "e50ee485fb4a21d2",
-   "dispatch": "d63c4e1f3dcd8c07"
+   "dispatch": "2c628d5e813410b8"
   },
   "date": "2026-12-26",
   "accepted": "thrust",
@@ -322,6 +322,12 @@
      "build": "5790f146abc6376be086f8c0f148e782",
      "output": "sprites"
     }
+   },
+   {
+    "version": "1.2",
+    "date": null,
+    "build": "5296222578f45eeb102315929cfb2c43",
+    "note": "Kempston joystick, our addition: K on the key screen or the high score page; the keys as before"
    }
   ]
  }
