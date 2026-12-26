@@ -53,6 +53,8 @@ CALLS = {MOVER: 'e_move', WIPE: 'e_wipe', WIPE2: 'e_wipe2', SMOKE_ON: 'e_smoke',
 JUMPS = {S('local.tile.colour'): 'e_tile', S('local.rectangle'): 'e_rect', S('local.plot.copied'): 'e_slow', BOX: 'e_box', SOUND: 'e_beep', IRQ: 'e_irq'}
 STORES = (S('local.plot.store_left') + 2, S('local.plot.store_right') + 2)
 SHADOWED = (S('local.figure.colour') + 2, S('local.read.colour') + 5)       # the high bytes of two LD DE,0x5800
+NOISE = tuple(S('local.noise.%d' % k) + 1 for k in range(8)) + (S('local.noise.long') + 2,)     # sounds that read the ROM at 0x0000-0x00FF
+ROMCOPY = 0x3400                        # not-address: those bytes of the 48K ROM, in the hooks' page: a Next's own ROM has others
 INTERIORS = tuple(a + k for a in list(CALLS) + list(JUMPS) for k in (1, 2))
 CMP = list(hooklib.CMP)                 # not R: the game never reads it
 
@@ -200,6 +202,7 @@ class Patch:
         w = lambda s: self.syms[s].to_bytes(2, 'little')      # noqa: E731
         self.sites = [(a, None, b'\xCD' + w(s)) for a, s in CALLS.items()] + [(a, None, b'\xC3' + w(s)) for a, s in JUMPS.items()]
         self.sites += [(a, b'\x77', b'\xBE') for a in STORES] + [(a, b'\x58', bytes([SHADOW >> 8])) for a in SHADOWED]
+        self.sites += [(a, b'\x00', bytes([ROMCOPY >> 8])) for a in NOISE]
         self.extra_banks, self.hook_page_data = {}, b''
 
     def prepare(self, peek):
@@ -208,7 +211,8 @@ class Patch:
         slots = bytearray(NSLOT * SLOTLEN)
         for k in range(NSLOT):              # its sprites, the first one, its first pattern
             slots[SLOTLEN * k + 6:SLOTLEN * k + 9] = bytes([2, 2 * k, 4 * k] if k < PLAYER_SLOT else [4, 28 + 4 * (k - 14), 56 + 8 * (k - 14)])
-        for a, b in ((PAGE, self.code), (INDEX, index), (RECS, recs), (SLOTS, slots), (PALETTE, palette(self.cmap))):
+        from .build import rom48
+        for a, b in ((ROMCOPY, rom48()[:256]), (PAGE, self.code), (INDEX, index), (RECS, recs), (SLOTS, slots), (PALETTE, palette(self.cmap))):
             page[a - PAGE:a - PAGE + len(b)] = b
         page[V_LINE - PAGE], page[V_SEE - PAGE] = 0 if self.outline else PIC_PAGES, 0 if self.solid else 2 * PIC_PAGES
         page[SHADOW - PAGE:SHADOW - PAGE + hwaddr.ATTR_SIZE] = bytes(peek(hwaddr.ATTR + i) for i in range(hwaddr.ATTR_SIZE))      # a start in the middle of a level
@@ -881,6 +885,46 @@ def logic_reads(patch, base):
     return fl
 
 
+def noises(patch, base):
+    """The library's 16 sounds, the original on its ROM, the build on a ROM of other bytes: every OUT at the same time."""
+    from skoolkit import CSimulator
+    from .build import rom48
+
+    class Outs:
+        def __init__(self):
+            self.log = []
+
+        def read_port(self, regs, port, *more):
+            return 0xFF
+
+        def write_port(self, regs, port, value, *more):
+            self.log.append((regs[25], port & 0xFF, value))
+    fl = []
+    for call in (S('local.sounds.low'), S('local.sounds.high')):
+        for n in range(8):
+            logs = []
+            for build in (False, True):
+                m = bytearray((bytes(b ^ 0x55 for b in rom48()) if build else rom48()) + base[1])
+                if build:
+                    m[ROMCOPY:ROMCOPY + 256] = patch.page[ROMCOPY - PAGE:ROMCOPY - PAGE + 256]
+                    for a, _, new in patch.sites:
+                        if a in NOISE:
+                            m[a] = new[0]
+                sim, outs = CSimulator(m, None), Outs()
+                R, sp = sim.registers, base[0][12] - 40
+                for i, v in enumerate(base[0]):
+                    R[i] = v
+                m2 = sim.memory
+                m2[sp], m2[sp + 1], m2[sp + 2], m2[sp + 3] = LOOP & 255, LOOP >> 8, n, 0
+                R[12], R[24], R[25] = sp, call, 0
+                sim.set_tracer(outs)
+                sim.run(call, LOOP)
+                logs.append((outs.log, R[25]))
+            if logs[0] != logs[1] or not logs[0][0]:
+                fl.append('sound %04X %d: %d outputs, build %d' % (call, n, len(logs[0][0]), len(logs[1][0])))
+    return fl
+
+
 def unit_tests(patch, states, names=None, pictures_too=True):
     """What the recordings do not reach. -> Counter, failures end in '!'"""
     u = collections.Counter()
@@ -895,6 +939,10 @@ def unit_tests(patch, states, names=None, pictures_too=True):
             if fl:
                 u['why every picture: ' + fl[0][:160]] += 1
             u['figures drawn'] += pair.c['at local.mover.call']
+    fl = noises(patch, base)
+    u['16 sounds on a ROM of other bytes %s' % ('ok' if not fl else 'FAIL!')] += 1
+    if fl:
+        u['why sounds: ' + '; '.join(fl)[:160]] += 1
     fl = logic_reads(patch, base)
     u['colours read round the player %s' % ('ok' if not fl else 'FAIL!')] += 1
     if fl:
@@ -946,6 +994,7 @@ NEGATIVES = {
     'the player without a life stays on show': (_site(NO_LIFE), OVER),
     'a printed colour misses the shadow': (_site(S('local.tile.colour')), DEATH),
     'the monster in the tank without its colours': (_code('scenery', b'\xC9'), END1),
+    'a sound reads the machine\'s own ROM': (_site(NOISE[0]), DEATH),
     'the speed not given back': (_code('e_slow', b'\x3E\x03\x00'), DEATH),
 }
 

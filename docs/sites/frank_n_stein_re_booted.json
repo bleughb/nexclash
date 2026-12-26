@@ -180,6 +180,83 @@
    "note": "where that hook goes on"
   },
   {
+   "name": "local.noise.0",
+   "addr": "0xE8AB",
+   "bytes": "2600a66ff1ad",
+   "mask": "ffffffffffff",
+   "note": "LD H,0 in a sound that takes ROM bytes as noise; patched: LD H,0x34, the copy of the first 256 bytes in the hooks' page"
+  },
+  {
+   "name": "local.noise.1",
+   "addr": "0xE8D7",
+   "bytes": "2600a66ff1ad",
+   "mask": "ffffffffffff",
+   "note": "LD H,0 in a sound that takes ROM bytes as noise; patched: LD H,0x34, the copy of the first 256 bytes in the hooks' page"
+  },
+  {
+   "name": "local.noise.2",
+   "addr": "0xE8EE",
+   "bytes": "2600a66ff1ad",
+   "mask": "ffffffffffff",
+   "note": "LD H,0 in a sound that takes ROM bytes as noise; patched: LD H,0x34, the copy of the first 256 bytes in the hooks' page"
+  },
+  {
+   "name": "local.noise.3",
+   "addr": "0xE9F9",
+   "bytes": "2600a66ff1ad",
+   "mask": "ffffffffffff",
+   "note": "LD H,0 in a sound that takes ROM bytes as noise; patched: LD H,0x34, the copy of the first 256 bytes in the hooks' page"
+  },
+  {
+   "name": "local.noise.4",
+   "addr": "0xEA41",
+   "bytes": "260068a66ff1",
+   "mask": "ffffffffffff",
+   "note": "LD H,0 in a sound that takes ROM bytes as noise; patched: LD H,0x34, the copy of the first 256 bytes in the hooks' page"
+  },
+  {
+   "name": "local.noise.5",
+   "addr": "0xEA52",
+   "bytes": "260068a66ff1",
+   "mask": "ffffffffffff",
+   "note": "LD H,0 in a sound that takes ROM bytes as noise; patched: LD H,0x34, the copy of the first 256 bytes in the hooks' page"
+  },
+  {
+   "name": "local.noise.6",
+   "addr": "0xEA74",
+   "bytes": "260068a66ff1",
+   "mask": "ffffffffffff",
+   "note": "LD H,0 in a sound that takes ROM bytes as noise; patched: LD H,0x34, the copy of the first 256 bytes in the hooks' page"
+  },
+  {
+   "name": "local.noise.7",
+   "addr": "0xEABA",
+   "bytes": "260068a66ff1",
+   "mask": "ffffffffffff",
+   "note": "LD H,0 in a sound that takes ROM bytes as noise; patched: LD H,0x34, the copy of the first 256 bytes in the hooks' page"
+  },
+  {
+   "name": "local.noise.long",
+   "addr": "0xEA9A",
+   "bytes": "210000f53e10a6",
+   "mask": "ffffffffffffff",
+   "note": "LD HL,0 in the sound that reads 128 ROM bytes one after another, also as its delays; patched: LD HL,0x3400"
+  },
+  {
+   "name": "local.sounds.low",
+   "addr": "0xE845",
+   "bytes": "c1d1d5c57bfe08d0",
+   "mask": "ffffffffffffffff",
+   "note": "eight sounds of the library by number (stack)"
+  },
+  {
+   "name": "local.sounds.high",
+   "addr": "0xEA14",
+   "bytes": "c1d1d5c57bfe08d0",
+   "mask": "ffffffffffffffff",
+   "note": "eight sounds of the library by number (stack)"
+  },
+  {
    "name": "local.irq",
    "addr": "0xFCFC",
    "bytes": "cd71ed010a0009cd",

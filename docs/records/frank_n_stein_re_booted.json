@@ -117,5 +117,13 @@
    "status": "pass",
    "build": "0dc583db"
   }
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x0000",
+   "to": "0x00FF",
+   "why": "sounds take these bytes as noise (nine places: data reads only, no code runs there); all nine read the build's copy of the 48K ROM's bytes at 0x3400 in the hooks' page, so the machine's own bytes are never seen (unit test: 16 sounds, every output at the same time on a ROM of other bytes)"
+  }
  ]
 }

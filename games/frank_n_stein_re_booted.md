@@ -71,7 +71,7 @@ sheet). GATE: CHECK, 1 CALL site never reached. Colour clash: yes (22.8% of fram
 - Event level end: box, S; after level 66 the end picture with the tumbling player; C goes on, Q ends.
 - Event game over: box, S, title.
 - Reads its own picture: colours only (0xAF79, 0xAFDB, 0xB04F, 0xB05F, 0xB06F, one address helper); no pixels.
-- Free memory: over ten runs from the title (every key, both level ends, deaths, level 66, levels 4 and 35 at random) the system variables from 0x5C80 are not read, written or run: the start-up tail. No ROM byte is read or written but by the BEEPER call.
+- Free memory: over ten runs from the title (every key, both level ends, deaths, level 66, levels 4 and 35 at random) the system variables from 0x5C80 are not read, written or run: the start-up tail. The ROM: the BEEPER (0x03B5-0x03F6) runs; the sounds read 0x0000-0x00FF as noise and as delays (nine places: 0xE8AB, 0xE8D7, 0xE8EE, 0xE9F9, 0xEA41, 0xEA52, 0xEA74, 0xEABA, 0xEA9A). A Next's ROM has other bytes there: those nine read a copy in the hooks' page.
 - Two values the design rests on, by the code and by a run: the box's place (rows 8-12, first column 26 less the text's length, halved: the same in all three boxes) and the longest time with interrupts off (28 frames: the sounds).
 - Seen by itself (machine player): level 1, two deaths, game over, title, second start.
 - Seen by force: all 33 odd levels from their first pass and levels 2, 4 and 66; both level ends; the last death; the end picture and C.
@@ -104,6 +104,7 @@ sheet). GATE: CHECK, 1 CALL site never reached. Colour clash: yes (22.8% of fram
 - [card] worked: no recording: levels set by number, the player put next to the lever or a creature at the first pass, and the machine player gave all scenes in 6 to 15 seconds each.
 - [card] worked: the plotter's own first part (record copies and a colour box, now in RAM) at 28 MHz pays for the hooks: levels with ten figures went from 4 % slower to 1 % faster, with no wait loop.
 - [card] failed: a figure that leaves on the left has x 248 to 255; the game draws its second column at column 0, the sprite stood at the right edge. The forced scenes never went there, the machine recording did. Test every picture at both edges, x wrapped, against the original's pixels.
+- [card] failed: the ten free runs counted ROM reads but the note only named the BEEPER: sounds read the ROM's first 256 bytes as noise. The ROM check of the first verify by hand found it. List every ROM read with its program counter at design time, and look for LD H,0 with AND (HL) or LD r,(HL).
 - [local: a state saved in the middle of a level] failed: the shadow is filled when the game clears the screen; a build from such a state had none. The build now fills it from the snapshot.
 
 ## Friction
