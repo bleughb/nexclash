@@ -456,7 +456,7 @@ def delivery_check(rec, out, lines, tapes):
 def recolour_guard(rec, out, lines, cmd, d):
     """Engines with recolour (nexclash/recolour.py guard): the game built again with an empty colour
     map; recolour must turn each build into the other byte for byte, so it never drifts from the builder."""
-    from nexclash import recolour as rc
+    from nexclash import figpaint, recolour as rc
     from nexclash import coloursheet as cs
     mod = rc.engines().get(rec['name'])
     if not mod or not mod.RECOLOUR.get('outputs', (mod.RECOLOUR.get('output'),)):
@@ -479,6 +479,10 @@ def recolour_guard(rec, out, lines, cmd, d):
         ok, info = rc.guard(open(p, 'rb').read(), open(pb, 'rb').read(), mod)
         lines.append('%-4s %s recolour %s: %s' % ('OK' if ok else 'FAIL', rec['name'], o, info))
         bad += not ok
+        if figpaint.roles(mod):                      # the engine declares its figures' parts (docs/ENGINE_CONTRACT.md)
+            wrong, facts = figpaint.check(open(p, 'rb').read(), mod)
+            lines.append('%-4s %s figure parts %s: %s' % ('FAIL' if wrong else 'OK', rec['name'], o, '; '.join(wrong) or facts))
+            bad += bool(wrong)
     return bad
 
 
@@ -1254,14 +1258,8 @@ def adopt_dispatch(src):
 # Pairs are (earlier row, later row) in table order; the earlier one wins in engines.find.
 DISPATCH_OVERLAPS = {
     ('cauldron_v11', 'cauldron'): 'opt-in row (a condition on the auto arguments): the rework of the base game',
-    ('wally2', 'wally'): 'opt-in row: the rework of the base game',
     ('jetpac_v11', 'jetpac'): 'opt-in row: the rework of the base game',
     ('matchday_v2', 'matchday'): 'opt-in row: the rework of the base game',
-    ('rainbow_z80n', 'rainbow'): 'opt-in row: the Z80N rework of the base game',
-    ('incredible_shrinking_fireman_add_GPT6_ASTRA', 'incredible_shrinking_fireman_add_opus'):
-        'opt-in row (ASTRA edition) over the OPUS row on the same dump',
-    ('incredible_shrinking_fireman_add_GPT6_ASTRA', 'finders_keepers'):
-        'opt-in row over a real overlap: the Fireman dump is also a Finders Keepers dump to that detector',
     ('incredible_shrinking_fireman_add_opus', 'finders_keepers'):
         'real overlap: table order decides (the Fireman row is first)',
     ('kosmos', 'heartbroken'): 'real overlap: table order decides (Kosmos is first)',
@@ -2069,6 +2067,12 @@ def tools_check(src, ci=False):
           'UNPROVEN and run through its room routine; a build that enters the game past a key wait is met there%s' % (
               'OK' if not hdb else 'FAIL', '' if not hdb else ' (%s)' % hdb[:3]))
     bad = list(bad) + hdb
+    from nexclash import windowcheck as _wc
+    wcb = _wc.selfcheck()
+    print('%-4s tools: windowcheck on a made-up game whose window covers half a figure: the build that clips the sprite to the kept half '
+          'passes, the one that leaves it and the one that hides it all fail, a run with no window is NOT REACHED%s' % (
+              'OK' if not wcb else 'FAIL', '' if not wcb else ' (%s)' % wcb[:3]))
+    bad = list(bad) + wcb
     from nexclash import figkit as _fk
     fkb = side.call(_fk.selfcheck)
     print('%-4s tools: figkit contract tests T1-T9 on a made-up game: a model figure kit passes each (hide, depth, solid, '
@@ -2311,6 +2315,11 @@ def tools_check(src, ci=False):
     from nexclash import nxcout                 # .nxc output: vendored packager + ZX0 pinned, metadata rules
     nbad = nxcout.selfcheck()
     print('%-4s tools: nxc - nexclash/nxc.py and tools/zx0 match their pins; PRF1, target, patch_by rules%s' % (
+        'OK' if not nbad else 'FAIL', '' if not nbad else ' (%s)' % str(nbad)[:200]))
+    cbad += len(nbad)
+    from nexclash import newfeat                # the notes' "- New feature:" lines in the .nxc
+    nbad = newfeat.selfcheck()
+    print('%-4s tools: nxc - new features of the notes are told in the patch, a missing or too long one fails, none: same bytes%s' % (
         'OK' if not nbad else 'FAIL', '' if not nbad else ' (%s)' % str(nbad)[:200]))
     cbad += len(nbad)
     from nexclash import hooklib                # shared hook library for new engines (asm/lib; refactor plan 26)

@@ -37,5 +37,5 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Soldier of Fortune (1988, 48K) (soldier_of_fortune_1988_firebird): `soldier_of_fortune_1988_firebird.nex` 8c46594f7479d9051a00cd229b9306f2, `soldier_of_fortune_1988_firebird_sprites.nex` 92db4480d48754f9019802a27fbfdeed; verified 2026-12-20 (machine-played)
 - Spellbound (48K) (spellbound_48k): `spellbound_48k.nex` 500b8f1e997fb38ba4715ca37e195d43, `spellbound_48k_sprites.nex` c0c4022446809afcf0f7b4713adc487d; verified 2026-12-20
 - Spindizzy (48K) (spindizzy): `spindizzy.nex` ab5beb6e6074e228c9ec2e4563da8b2c, `spindizzy_sprites.nex` 965a60820a06467ef9e2bae4fc2dd343, `spindizzy_nooutline.nex` b7b32870c25c7ddfd2b163720f54ef4d; verified never
-- Strike Force Cobra (48K) (strike_force_cobra): `strike_force_cobra.nex` ca62d91c9b9a85dea78bd716a1260acd, `strike_force_cobra_sprites.nex` f264a7256f4f0966711718c6c0a67760, `strike_force_cobra_sprites_nooutline.nex` f70eb566796951bb1238bea128b7c8d1; verified never
+- Strike Force Cobra (48K) (strike_force_cobra): `strike_force_cobra.nex` ca62d91c9b9a85dea78bd716a1260acd, `strike_force_cobra_sprites.nex` 07162c37c33f5557b8bd153c2b1195ac, `strike_force_cobra_sprites_nooutline.nex` 87a5bb9f68ab248886d09bfece1e4ec9; verified never
 <!-- end generated -->

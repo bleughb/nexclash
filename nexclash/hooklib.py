@@ -1043,9 +1043,9 @@ def drift_selfcheck():
 # the stack forms existed; the back-catalogue speed fix takes each off this list. A new engine is never added here.
 SPEED_LEGACY = {             # file: its fixed writes now; a new one in a listed file fails too (Codex review C6)
     'atic_atac_hooks.asm': 8, 'atic_atac_v14_hooks.asm': 2, 'cauldron_hooks.asm': 11,
-    'incredible_shrinking_fireman_hooks-add-GPT6_ASTRA.asm': 1, 'inferno_hooks.asm': 13, 'matchday_hooks.asm': 2,
-    'matchday_v21_hooks.asm': 1, 'new_zealand_story_hooks.asm': 2, 'rainbow_hooks.asm': 2, 'rainbow_z80n_hooks.asm': 2,
-    'trueno_hooks.asm': 2, 'wally_hooks.asm': 2,
+    'inferno_hooks.asm': 13, 'matchday_hooks.asm': 2,
+    'matchday_v21_hooks.asm': 1, 'new_zealand_story_hooks.asm': 2, 'rainbow_z80n_hooks.asm': 2,
+    'trueno_hooks.asm': 2,
     'arkanoid_hooks.asm': 1, 'bomb_jack_hooks.asm': 3, 'manic_miner_hooks.asm': 9,   # published 2026-11-21, landed 2026-11-22
     }
 # Shipped in jattree/nxc (fixed: gauntlet, altered_beast, jsw, robin_of_the_wood). Left, not the plain kind:
@@ -1054,8 +1054,7 @@ SPEED_LEGACY = {             # file: its fixed writes now; a new one in a listed
 # proof is the run folder's JNext clock guards). rainbow_z80n and atic_atac_v14 pace with their own clocks (28 MHz
 # game frame; a 7 MHz catch-up): how F8 meets that pacing is a decision, not a mechanical fix.
 # Not shipped (frozen earlier versions or no patch; their outputs stay): atic_atac,
-# cauldron (v1.1 ships, own hooks), incredible_shrinking_fireman GPT6 (OPUS ships), inferno, matchday (v21 ships),
-# rainbow (z80n ships), trueno, wally (wally2 ships, keeps the speed).
+# cauldron (v1.1 ships, own hooks), inferno, matchday (v21 ships), trueno.
 _SPEED_RE = re.compile(r'^\s*(?:[A-Za-z_.][\w.]*:?)?\s*nextreg\s+(?:0x0?7|\$0?7|7|07h)\s*,\s*([^\s;]+)', re.I)
 
 
