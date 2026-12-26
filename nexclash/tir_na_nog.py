@@ -62,6 +62,7 @@ JOY = 'keys:right=X,left=Z,up=SHIFT,down=S,fire=2'     # the option: joystick 1 
 
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'tir_na_nog_colours.json')    # a painting read back; none yet
 RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': 'docs/profiles/tir_na_nog_colours.json', 'clear': False,
+            'roles': dict(banks=PBANKS, body=LINE, inside=INSIDE, outline=OUTLINE),
             'note': 'Tir Na Nog colour map (docs/COLOURS.md): key = picture byte (hex address, check = its value), bit = pixel; a '
                     'painted pixel of a figure takes the palette entry given (4-15 for painting), the rest keep the view\'s colours. "figures": '
                     '{"*", kind or kind:picture: {"body", "inside", "outline": entry}}, outline 0: none.'}
@@ -208,7 +209,7 @@ def pattern(pix, x0, y0):
     return bytes(t)
 
 
-def make_tables(peek, cmap=None, outline=True):
+def make_tables(peek, cmap=None, outline=True, layout=None):
     """-> (the picture table for the state page, {bank: pattern bytes}). A picture's patterns stand in one 8K page. The
     tiles are cut with the outline in both builds, so the option changes pattern bytes only."""
     ptr, recs, pages = bytearray(2 * NPTR), bytearray(), [bytearray()]
@@ -224,6 +225,9 @@ def make_tables(peek, cmap=None, outline=True):
         if len(pages[-1]) + 128 * len(ts) > PAGE:
             pages.append(bytearray())
         at = PAGE + len(pages[-1])
+        if layout is not None and ts:
+            first = ((len(pages) - 1) * PAGE + len(pages[-1])) // 128
+            layout['%s:%d' % (kind_of(n), n)] = ('at', [(x, y, first + i) for i, (x, y) in enumerate(ts)])
         ptr[2 * n:2 * n + 2] = (FTAB + 2 * NPTR + len(recs)).to_bytes(2, 'little')
         if n in LAND:                           # the hook looks at bit 0 only
             recs += b'\1'
@@ -338,6 +342,14 @@ class Patch:
         self.tail_info = tailplace.place(self, snap, keep_printer_buffer=True)
 
 
+def paint_figures(nex):
+    """The pictures of a build as their patterns (figpaint), laid out as make_tables() lays them: tiles on no grid."""
+    from .recolour import nex_peek
+    out = {}
+    make_tables(nex_peek(nex), layout=out)
+    return out
+
+
 def recolour(nex, cmap):
     """A build's bytes with another colour map: the pattern banks only. -> (nex, info)."""
     from .recolour import banks, nex_peek, splice
@@ -376,7 +388,6 @@ def build(z80, out, name, say=print):
     ok = _convert(z80, at('_sprites'), patch, say, 'Sprites') and ok
     from . import tailplace
     say(tailplace.line(patch.tail_info))
-    ok = _convert(z80, at('_nooutline'), Patch(outline=False), say, 'No outline') and ok
     ok = _convert(z80, at('_seethrough'), Patch(solid=False), say, 'See-through') and ok
     opt = joystick.parse(JOY)
     with joystick.building(opt):
@@ -1201,8 +1212,7 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : tir_na_nog (player, Sidhe and objects as sprites, shown just before each window copy)')
     ok, patch = build(z80, out, name, say)
-    toggles = dict(figoutline.toggle(name + '_nooutline.nex'))
-    toggles.update(seethrough.toggle(name + '_seethrough.nex'))
+    toggles = dict(seethrough.toggle(name + '_seethrough.nex'))     # the outline's on/off option: figpaint
     toggles.update(joystick.toggle(name + '_joystick.nex', joystick.parse(JOY)))
     json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': toggles},
               open(os.path.join(out, name + '_outputs.json'), 'w'), indent=1)

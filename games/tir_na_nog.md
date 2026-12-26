@@ -72,7 +72,8 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - See-through effect: yes: the Sidhe is ORed (0x872D) and the objects XORed (0x85F7 plants 0xAE) with no mask, so bushes show through them; the player is masked and solid. The default shows all solid; the option `Original see-through` (off) keeps the game's own stores for those two kinds.
 - Player colour: game ink 0, bright 0: the window has one colour pair in all 256 cells at every copy of the recording (313,442 frames): black on yellow in 62,328 copies; in caves and halls the view's own pair (cyan, green, blue, magenta, yellow, white lines). The hooks' colour equals the cells at all 1,796 changes, 170 flashes among them
 - Player figure: frame 11530, 112,67-143,122: buffer place 0xF67D of the player plotter (row 3, column 14 of the window), the figure held keys walk
-- Figure outline: shape: the player's mask is the figure's own edge (frames 1-4, 18, 19: every edge pixel of the mask is ink), so his black lines touch black bushes, where the outline keeps him seen; 1 pixel, 4 neighbours, the view's paper for every figure; option `No figure outlines` (pattern bytes only, same tiles)
+- Figure outline: shape: the player's mask is the figure's own edge (frames 1-4, 18, 19: every edge pixel of the mask is ink), so his black lines touch black bushes, where the outline keeps him seen; 1 pixel, 4 neighbours, the view's paper for every figure; option `No figure outlines` (pattern bytes only, same tiles): pattern data alone (figpaint)
+- Paintable: lines 1, inside 2 (hollow pictures have none), outline 3; 4-15 free.
 - Figure mask: none left open: the body is the lines and what they enclose; for the player only where his mask picture (31-40) covers it, so the gaps between arms and sides stay see-through; body parts with open lines (the raised feet of 6, 13, 15, 17, 185, the hand of 13, the chest of 19, the idol 178, the robed 177) are filled row by row in given boxes (SPANS in the engine), looked at frame by frame
 - Figure mask: PLAYER frame 1 2,46-9,53 body: his rear boot; the game's own mask picture (table 0x7F87) covers it, and it lies inside his drawn lines
 - Figure mask: PLAYER frame 1 6,42-10,46 body: the cuff of his boot; the game's own mask picture (table 0x7F87) covers it, and it lies inside his drawn lines
@@ -150,6 +151,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - [kb lesson.survey-misses-plotters: the scroller ranked first] failed: the survey named the scroller 0x5ECF as the figure plotter; the real ones (0x7FAA, 0x85E4) write only the back buffer; reading the main loop from the copier's caller found both.
 - [local: the same authors' later game was already converted] worked: the same buffer stride, save-under and mask table proved dun_darach a relative the code match had missed.
 - [local: a hide written as "at every full redraw"] failed: the original shows the old view with its figure for 27 frames more
+- [local: the outline option as a second build] worked: made from the patterns by figpaint it is byte for byte the engine's old second build.
 
 ## Friction
 - reuse: [local: no shared helper for a hook page in the alternate ROM's build] the patched-machine helpers of the verifier were taken from dun_darach and adapted.
@@ -164,6 +166,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - patch.preserve-r: used: a constant a hook, measured by the verifier
 
 ## Lesson use
+- lesson.outline-is-paint-not-code: used
 - lesson.back-buffer-copy-and-sprite-commit-timing: used: the copy's end measured with contended memory
 - lesson.figure-body-mask-not-box: used: body from the drawn lines and the player's mask picture
 
@@ -174,3 +177,4 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - 2026-12-23 stage B1 (sites, hooks, engine, five builds; the design's copy, menu, beam, save, invisible player and land pictures corrected; 20 negative controls caught over 2,500 frames).
 - 2026-12-23 stage B2 (B2 passed at the first counted check: 21 of 21 negatives, pace 0.9993 / emulator 1.0004, look a-h; beta).
 - 2026-12-26 1.1: figures in the view's own two colours, outline in the ground's colour (owner on Fist II: "the outline should be the primary colour of the background").
+- 2026-12-27: outline and colours are paint; default build as before.
