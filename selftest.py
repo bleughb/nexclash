@@ -2102,7 +2102,7 @@ def tools_check(src, ci=False):
             cb.append('memscan: unclear range message %s' % e)
     print('%-4s tools: code signatures (routine roles, refs by kind, R use, stack unwinds, beam-chase delays, self-modifying '
           'writes), the POKE check, a tail placed on bytes the recording never touched, bytes read in 0x5B00-0x5BFF kept after '
-          'NEXLOAD, the same plain tail rebuilt from stored decisions, plain 128K scan ranges, the model's start registers%s' % (
+          'NEXLOAD, the same plain tail rebuilt from stored decisions, plain 128K scan ranges, the start registers of the model%s' % (
               'OK' if not cb else 'FAIL', '' if not cb else ' (%s)' % cb[:3]))
     bad = list(bad) + cb
     from nexclash import surveyclash as _sc
