@@ -1983,7 +1983,7 @@
    "doc": "brian_bloodaxe.md",
    "nex": {
     "plain": "bcc164ffc00ed6421872988f3bcc9ab7",
-    "sprites": "dd60355ae5cacebe36690778d84aa296"
+    "sprites": "d1e9adcb65a920d11d0e36891a88c05e"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -2002,7 +2002,7 @@
      "proof": "differential",
      "nex": {
       "plain": "bcc164ffc00ed6421872988f3bcc9ab7",
-      "sprites": "dd60355ae5cacebe36690778d84aa296"
+      "sprites": "d1e9adcb65a920d11d0e36891a88c05e"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -3701,16 +3701,17 @@
    "doc": "dun_darach.md",
    "nex": {
     "plain": "b7f81b63c2c4597283186811c4b113ef",
-    "sprites": "d4a5917b599dee26ae5d9115a4ca1c48"
+    "sprites": "dc3121d55e8c0b90b3bac945a5475c99",
+    "steps": "5a4950e7bed2d8ebc498b4a33e2e2c46"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9829 of the original's speed",
-    "pace": 0.9829,
-    "worst": 0.9642,
-    "date": "2026-12-25"
+    "text": "runs at 0.9999 of the original's speed",
+    "pace": 0.9999,
+    "worst": 0.9999,
+    "date": "2026-12-26"
    },
    "variants": [
     {
@@ -3721,15 +3722,16 @@
      "proof": "differential",
      "nex": {
       "plain": "b7f81b63c2c4597283186811c4b113ef",
-      "sprites": "d4a5917b599dee26ae5d9115a4ca1c48"
+      "sprites": "dc3121d55e8c0b90b3bac945a5475c99",
+      "steps": "5a4950e7bed2d8ebc498b4a33e2e2c46"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9829 of the original's speed",
-      "pace": 0.9829,
-      "worst": 0.9642,
-      "date": "2026-12-25"
+      "text": "runs at 0.9999 of the original's speed",
+      "pace": 0.9999,
+      "worst": 0.9999,
+      "date": "2026-12-26"
      }
     }
    ]
@@ -8878,10 +8880,9 @@
    "doc": "pinball.md",
    "nex": {
     "plain": "618106007690c021a4718a48e2be1ed8",
-    "sprites": "00f788cc0d29a8dd7af1d1e269e2f914",
-    "nooutline": "d5e7d83534041e36b020dc8ffef9005d",
-    "seethrough": "bd58bf7aaea3f9db806ea5c01df3fad9",
-    "blackball": "f2b7606d045151a77578334950f596c3"
+    "sprites": "f2b7606d045151a77578334950f596c3",
+    "nooutline": "109658d7ec3aac48c4427ee384737ee1",
+    "seethrough": "991d5b539acf4f004b81c1b4f7a247b8"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -8900,10 +8901,9 @@
      "proof": "differential",
      "nex": {
       "plain": "618106007690c021a4718a48e2be1ed8",
-      "sprites": "00f788cc0d29a8dd7af1d1e269e2f914",
-      "nooutline": "d5e7d83534041e36b020dc8ffef9005d",
-      "seethrough": "bd58bf7aaea3f9db806ea5c01df3fad9",
-      "blackball": "f2b7606d045151a77578334950f596c3"
+      "sprites": "f2b7606d045151a77578334950f596c3",
+      "nooutline": "109658d7ec3aac48c4427ee384737ee1",
+      "seethrough": "991d5b539acf4f004b81c1b4f7a247b8"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -11510,10 +11510,10 @@
    "doc": "tir_na_nog.md",
    "nex": {
     "plain": "b447e7e23026d668a800d3d1decb6857",
-    "sprites": "269c8c7b5bffc76149bb1bd37ac978bb",
-    "nooutline": "d402b2fa5800c185c3c37b2c1b751f8e",
-    "seethrough": "a4ea28a43cb643c911dddb92726b3f77",
-    "joystick": "3565b7bfdf46a3cd10eaeffc36056b5b"
+    "sprites": "95c915e3b25e7a6889f80eaff12e3e60",
+    "nooutline": "02f78f8b774d6f65e1c8ae8eb0ea838c",
+    "seethrough": "d3e2fa9fbe4444d5868dcc28c66514da",
+    "joystick": "96fc81618823ac41ef8c9c89310bb013"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -11522,7 +11522,7 @@
     "text": "full speed",
     "pace": 1.0006,
     "worst": 1.0002,
-    "date": "2026-12-25"
+    "date": "2026-12-26"
    },
    "variants": [
     {
@@ -11533,10 +11533,10 @@
      "proof": "differential",
      "nex": {
       "plain": "b447e7e23026d668a800d3d1decb6857",
-      "sprites": "269c8c7b5bffc76149bb1bd37ac978bb",
-      "nooutline": "d402b2fa5800c185c3c37b2c1b751f8e",
-      "seethrough": "a4ea28a43cb643c911dddb92726b3f77",
-      "joystick": "3565b7bfdf46a3cd10eaeffc36056b5b"
+      "sprites": "95c915e3b25e7a6889f80eaff12e3e60",
+      "nooutline": "02f78f8b774d6f65e1c8ae8eb0ea838c",
+      "seethrough": "d3e2fa9fbe4444d5868dcc28c66514da",
+      "joystick": "96fc81618823ac41ef8c9c89310bb013"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -11544,7 +11544,7 @@
       "text": "full speed",
       "pace": 1.0006,
       "worst": 1.0002,
-      "date": "2026-12-25"
+      "date": "2026-12-26"
      }
     }
    ]
@@ -12190,7 +12190,7 @@
    "doc": "video_pool.md",
    "nex": {
     "plain": "9610ac66f52d2058040c2b42887f2300",
-    "sprites": "913714c0eb85a552af9a8ecb1649bbb1"
+    "sprites": "9932483bf0b0565927fd2b714dbd43b8"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -12199,7 +12199,7 @@
     "text": "runs at 0.9824 of the original's speed",
     "pace": 0.9824,
     "worst": 0.96,
-    "date": "2026-12-25"
+    "date": "2026-12-26"
    },
    "variants": [
     {
@@ -12210,7 +12210,7 @@
      "proof": "differential",
      "nex": {
       "plain": "9610ac66f52d2058040c2b42887f2300",
-      "sprites": "913714c0eb85a552af9a8ecb1649bbb1"
+      "sprites": "9932483bf0b0565927fd2b714dbd43b8"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -12218,7 +12218,7 @@
       "text": "runs at 0.9824 of the original's speed",
       "pace": 0.9824,
       "worst": 0.96,
-      "date": "2026-12-25"
+      "date": "2026-12-26"
      }
     }
    ]
@@ -12600,10 +12600,9 @@
    "doc": "zorro.md",
    "nex": {
     "plain": "e8bc019a7e0658f7b5416bd29cee1bc8",
-    "sprites": "aaf05804800f5ddfa235535f62df06d0",
-    "sprites_nooutline": "ac2680e3eb7e69537dbca94f31c9364c",
-    "sprites_black": "eea104b687e3e3bdb3c8b76f4c2dcc11",
-    "sprites_red": "f0612aab5384572833523659c84d289f"
+    "sprites": "89c53019740973519f5c55581d7aa687",
+    "sprites_nooutline": "be29cf605e29524a29d189235eca1871",
+    "sprites_red": "548cceb5da9b236210f76d67683a5896"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -12623,10 +12622,9 @@
      "proof": "differential",
      "nex": {
       "plain": "e8bc019a7e0658f7b5416bd29cee1bc8",
-      "sprites": "aaf05804800f5ddfa235535f62df06d0",
-      "sprites_nooutline": "ac2680e3eb7e69537dbca94f31c9364c",
-      "sprites_black": "eea104b687e3e3bdb3c8b76f4c2dcc11",
-      "sprites_red": "f0612aab5384572833523659c84d289f"
+      "sprites": "89c53019740973519f5c55581d7aa687",
+      "sprites_nooutline": "be29cf605e29524a29d189235eca1871",
+      "sprites_red": "548cceb5da9b236210f76d67683a5896"
      },
      "grade": "human-played",
      "mark": "beta",
