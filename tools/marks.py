@@ -700,7 +700,7 @@ def _judge(rule, f, build):
         if word != 'yes':
             return 'not_judged', 'the notes do not say whether the original has a see-through effect (`%s`)' % seethrough.NOTE_KEY
         why = seethrough.option_problem(notes, f.get('toggles'))
-        return ('not_met', 'no `%s` option' % seethrough.MENU) if why else ('met', '')
+        return ('not_met', 'no `%s` option' % seethrough.option_needed(notes)) if why else ('met', '')
     line = figoutline.setting(notes)[0]
     if how == 'outline':
         if line is None:
