@@ -3,6 +3,7 @@
  "game": "Frank N Stein Re-booted (Colin Stewart, 2011, 48K)",
  "doc": "frank_n_stein_re_booted.md",
  "engine": "frank_n_stein_re_booted",
+ "plain_rom": "sinclair",
  "reference": "frank_n_stein_re_booted",
  "inputs": {
   "snapshot": {
@@ -124,12 +125,6 @@
    "from": "0x0000",
    "to": "0x00FF",
    "why": "sounds take these bytes as noise (nine places: data reads only, no code runs there); all nine read the build's copy of the 48K ROM's bytes at 0x3400 in the hooks' page, so the machine's own bytes are never seen (unit test: 16 sounds, every output at the same time on a ROM of other bytes)"
-  },
-  {
-   "image": 1,
-   "from": "0x03C1",
-   "to": "0x03C4",
-   "why": "the machine's own BEEPER: the Next's ROM holds NEXTREG $8C,$80 here where the 48K ROM holds LD IX. It is in slot 0, which no build maps over or writes (the hooks' page is in slot 1), so every build runs the same ROM code as the plain one and as any 48K program on a Next"
   }
  ]
 }

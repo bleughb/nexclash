@@ -51,7 +51,7 @@ sheet). GATE: CHECK, 1 CALL site never reached. Colour clash: yes (22.8% of fram
 - Default 2: met: scenery, objects, signs, clock and texts stay on the ULA with their own colours at all times.
 - Default 3: met: fixed order: barrels and creatures by record, the player, the smoke in front (the original XORs all of them).
 - Default 4: met: one colour a figure, from the figure's own record, never from the screen.
-- Default 5: met: figures stay exactly as long as the original shows them: over the level's end, in the part beside a message box, on the end picture.
+- Default 5: not covered: figures stay exactly as long as the original shows them
 - Player colour: dark white
 - Figure colours: game: the creatures' colour is byte 8 of their record, fixed for the level; barrels bright white (0x47); the player's is 0, he takes the cells' ink, white on empty cells: dark white; smoke the same.
 - Player figure: frame 922, 34,16-41,31: the white figure the keys move (it walks and climbs the platforms between sheet frames)
@@ -91,7 +91,9 @@ sheet). GATE: CHECK, 1 CALL site never reached. Colour clash: yes (22.8% of fram
 
 ## Verify (B2)
 - Whole machine recording: 6,000 frames, 2,717 moves of figures, 14,120 screens and 4,236 sprite sets compared: no difference. At most 5 figures and 9 sprites; by force 10 figures and 15 sprites.
-- By force: every picture (also half out of the screen on the left) at four speeds, 33 odd levels, both level ends, two deaths, barrels, the end picture: no difference. Planted faults: 11 of 11 caught.
+- By force: every picture (also half out of the screen on the left) at four speeds, 33 odd levels, both level ends, two deaths, barrels, the end picture: no difference. Planted faults: 12 of 12 caught.
+- Noise sounds: 16 of them, on a ROM of other bytes: every output at the same time as with the 48K ROM's bytes.
+- ROM: the death sound calls the 48K ROM's BEEPER; the Next's own ROM goes on from there into a second ROM, which the simulator holds empty. Every build brings Sinclair's ROM (`plain_rom: sinclair`; the sprite builds the same way, their hooks' page stays in slot 1).
 - Visible colour cells: the mover changed 994 on the original's screen in the recording, none in the build.
 - Speed in an emulator, 500 passes each, beside the original: level 1 0.37 % faster, level 2 (barrels) 0.23 % faster, level 35 0.07 % slower, level 45 0.32 % faster.
 - Looked at beside the original: levels 1, 2 and 35, both level ends, a death, the last death, the box, the title after it, level 66 and the end picture.
@@ -106,6 +108,8 @@ sheet). GATE: CHECK, 1 CALL site never reached. Colour clash: yes (22.8% of fram
 - [card] failed: a figure that leaves on the left has x 248 to 255; the game draws its second column at column 0, the sprite stood at the right edge. The forced scenes never went there, the machine recording did. Test every picture at both edges, x wrapped, against the original's pixels.
 - [card] failed: the ten free runs counted ROM reads but the note only named the BEEPER: sounds read the ROM's first 256 bytes as noise. The ROM check of the first verify by hand found it. List every ROM read with its program counter at design time, and look for LD H,0 with AND (HL) or LD r,(HL).
 - [local: a state saved in the middle of a level] failed: the shadow is filled when the game clears the screen; a build from such a state had none. The build now fills it from the snapshot.
+- [card] failed: site names that are the start of another name, digit-only parts or fewer than 4 compared bytes failed the first B1 check. Run `selftest.py --rules` and the single-LD A,I audit before it.
+- [card] failed: the plain build froze in the simulator at its first death sound and read as a build fault: the game calls the ROM's BEEPER, which the Next's ROM continues in a second ROM. Where a game calls BEEPER, bring Sinclair's ROM (`plain_rom: sinclair`) from the start and compare both sides past a sound.
 
 ## Friction
 - reuse: [none: the runner and preview were enough]
@@ -122,3 +126,4 @@ sheet). GATE: CHECK, 1 CALL site never reached. Colour clash: yes (22.8% of fram
 
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
+- 2026-12-26 A1, B1, B2 (sprites, hooks, engine, checks); the builds bring Sinclair's ROM.

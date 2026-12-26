@@ -199,6 +199,10 @@ class Patch:
         self.uses_printer_buffer = False
         self.tail_addr = TAIL
         self.slot1 = (ALT_PAGE, REGBLOCK)
+        # the game calls the 48K ROM's BEEPER and the Next's own ROM goes on from there into another ROM: bring Sinclair's
+        self.sinclair_rom = True
+        self.altrom = (PAGE, PAGE)             # alt image 1 is Sinclair's ROM whole; slot 1 stays the RAM page of the hooks
+        self.ram_slot1_after_alt = True
         w = lambda s: self.syms[s].to_bytes(2, 'little')      # noqa: E731
         self.sites = [(a, None, b'\xCD' + w(s)) for a, s in CALLS.items()] + [(a, None, b'\xC3' + w(s)) for a, s in JUMPS.items()]
         self.sites += [(a, b'\x77', b'\xBE') for a in STORES] + [(a, b'\x58', bytes([SHADOW >> 8])) for a in SHADOWED]
