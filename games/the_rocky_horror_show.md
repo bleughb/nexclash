@@ -54,7 +54,7 @@ Clash: CLEAR (2.7% of frames); rooms are one colour, so the gain is figure colou
 - Player figure: frame 300, 125,94-136,121: record 0xA0EB, routine 0xA430, pictures 0xE9D8 to 0xEBD7 (sideways), 0xF4D8 (away), 0xF658 (to the front), the one the recorded keys move
 - Figure outline: shape: 1 pixel, up / down / left / right, on every figure: the light people in their own colour round the drawing's black lines (without it hair and lines are lost in the four dark rooms, on ice, at the balustrade), the dark figures black (a coloured drawing needs an edge on the bright rooms). The margin is in every box and the outline is data: the option takes it away
 - Mask used: the game's own less its rim of paper colour (dots of the mask without ink that touch a dot outside the mask, diagonals too); holes open as in the original
-- Figure colours: by the routine that draws, not by the picture (hero and partner change places in memory): hero dark white, partner pink, high hair orange, short hair sky blue, strong man gold, long dress violet, hunched man green, motorbike red, bolt red, syringe sky blue, disc white, mushrooms red. look.py (list ROLE) holds the values
+- Figure colours: by the routine that draws, not by the picture (hero and partner change places in memory): hero dark white, partner pink, high hair orange, short hair sky blue, strong man gold, long dress violet, hunched man green, motorbike red, bolt red, syringe sky blue, disc white, mushrooms red
 - Attribute squares: none needed: rooms have one ink and one paper; objects lying about have their own two colours (0xF1 written at 0x83B4), which stay. A person who walks before the black stage opening of room 3 or an object no longer changes colour
 - Items: pieces of the machine and keys lie in the picture of the room and stay on the ULA
 - Paint names: RECOLOUR by figure (player, partner, high_hair, short_hair, strong_man, long_dress, hunched_man, motorbike, bolt, syringe, disc, mushroom): NAME its colour, NAME.line, NAME.inside, NAME.outline (a clear mask takes it away), NAME.4 to NAME.15 (12 free entries of 16); by picture, any dot: picture.CHECK.WxH.ROW.BYTE (check = the hook's own sum of the ink bytes, so a picture keeps its paint when the game moves it; a turned picture has its own). Room for all 71 known pictures. scenery_map: the ULA rooms
@@ -135,11 +135,11 @@ Clash: CLEAR (2.7% of frames); rooms are one colour, so the gain is figure colou
 - [local: objects and people of this game are placed by chance] failed: two builds placed their objects differently and one stood in a speech box for 54 s; start both from one state of the recording and compare the game's state at every pass
 
 ## Friction
-- reuse: [none]
-- retries: [none]
-- environment: [none]
-- hand-rolled: [none]
-- scratch: [none]
+- reuse: [none: not recorded]
+- retries: [none: not recorded]
+- environment: [none: not recorded]
+- hand-rolled: [none: not recorded]
+- scratch: [none: not recorded]
 
 ## Technique use
 - patch.restore-speed: helped
@@ -147,7 +147,7 @@ Clash: CLEAR (2.7% of frames); rooms are one colour, so the gain is figure colou
 - patch.display-atomic-switch: helped
 
 ## Lesson use
-- [none]
+- [none: not recorded]
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
