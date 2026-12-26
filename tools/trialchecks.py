@@ -137,7 +137,7 @@ def im2_problem(regs, placed, original, reports=()):
 DEFAULTS = {1: 'every figure a sprite, solid inside its mask, from every caller of each plotter', 2: 'scenery, HUD, score and text stay on the ULA',
             3: 'depth: the original\'s draw order, later-drawn figures in front', 4: 'colour: one fixed colour per figure type, never read from the screen at run time, the player dark white, items '
                'in their own shape (no attribute squares), outline 1 px 4-neighbour one colour (docs/BULK.md, 2026-12-22)',
-            5: 'sprites off while menus, pause or message windows are up'}
+            5: 'a figure shows exactly as long as the original shows it (menus, pause, message windows)'}
 # within one line: a bare `- Default 3: met` must not take the next line as its evidence
 DEFAULT_LINE = re.compile(r'(?mi)^[ \t]*[-*][ \t]*Defaults?[ \t]+([1-5](?:[ \t]*(?:,|-|and|&|to)[ \t]*[1-5])*)[ \t]*:[ \t]*'
                           r'(met|not covered)\b[ \t:,-]*(.*)$')
@@ -220,11 +220,16 @@ def _nr15_off_labels(source):
     return got
 
 
+def default5_labels(names, source=''):
+    """The sites and hook labels that turn the sprites off (HIDE_NAME, or their own code writes NR 0x15 with bit 0 clear)."""
+    return sorted({n for n in names if HIDE_NAME.search(n)} | (_nr15_off_labels(source) & set(names)))
+
+
 def default5_evidence(names, source=''):
     """Default 5: at least one site or hook label that turns the sprites off. names: sites table names and hook source
     labels; source: the hook source text. A label counts by a sprites-off name (HIDE_NAME) or by its own code writing
     NR 0x15 with the sprites bit clear. The notes' `- Default 5: met:` text is not evidence (any label can be named)."""
-    hit = sorted({n for n in names if HIDE_NAME.search(n)} | (_nr15_off_labels(source) & set(names)))
+    hit = default5_labels(names, source)
     if hit:
         return True, 'sites or labels that turn the sprites off: %s' % ', '.join(hit[:4])
     return False, 'no %s' % STANDS_FOR
@@ -280,9 +285,55 @@ def _screen_colour(notes):
     return bulkmode.default4_problem(notes)
 
 
-def defaults_check(notes, approved, evidence):
+# Default 5, the rule of 2026-12-24 (figures stay exactly as long as the original shows them): the notes say which of two it is.
+DEFAULT5_FORMS = ('`- Default 5: met: hidden with the original: <what the original does there, where>` (needs a hook label that turns '
+                  'the sprites off) or `- Default 5: met: kept as the original: frame N <what is seen>` (or `keys K, at <moment>, <what '
+                  'is seen>`); `windowcheck` (docs/CHECKS.md), where the toolkit has it, is the proof on the picture')
+HIDDEN = re.compile(r'(?i)^hidden with the original\s*:\s*(.*)$')
+KEPT = re.compile(r'(?i)^kept as the original\s*:\s*(.*)$')
+MOMENT = re.compile(r'(?i)\bframes?\s+\d+(?:\s*(?:,|-|to|and)\s*\d+)*|\bkeys?\b\s*:?\s*\S+.*?\b(?:at|after|when|then)\b\s+\w+')
+# games released before the rule was enforced: an old `met` line with a hide label warns, it does not fail. The list only shrinks.
+DEFAULT5_FROZEN = ('action_force_2', 'alter_ego', 'avenger', 'batman_the_caped_crusader', 'batman_the_movie', 'bounder',
+                   'brian_bloodaxe', 'city_connection', 'deathchase_1983_micromega_16k', 'dustin', 'elevator_action',
+                   'fantastic_voyage', 'fist_ii_the_legend_continues', 'freddy_hardest', 'gyroscope', 'hobgoblin',
+                   'hudson_hawk', 'impossaball', 'laser_squad', 'marauder', 'mikie', 'navy_moves', 'nebulus', 'pang',
+                   'phantomas', 'pippo', 'pogo', 'quadrax', 'ranarama', 'rebelstar', 'rex', 'samurai_warrior', 'sir_fred',
+                   'spellbound_48k', 'spindizzy', 'strike_force_cobra', 'terra_cresta', 'through_the_trap_door', 'thrust',
+                   'tir_na_nog', 'trashman', 'underground', 'venturama', 'video_pool', 'zorro', 'zynaps')
+
+
+def default5_judge(word, text, labelled, why, labels=(), old=False):
+    """-> (met, what the line shows, fail text or None). labelled / why: default5_evidence; labels: the sprites-off labels
+    found; old: a game in DEFAULT5_FROZEN."""
+    words = lambda s: len(re.findall(r'[A-Za-z]{2,}', s))
+    if word == 'not covered' and len(text) >= 12 and not labelled:
+        return False, 'named in the notes as not covered: ' + text, None
+    hidden, kept = (HIDDEN.match(text), KEPT.match(text)) if word == 'met' else (None, None)
+    if hidden:
+        if words(hidden.group(1)) < 3:
+            return False, 'the line does not say what the original does there', 'write ' + DEFAULT5_FORMS
+        if not labelled:
+            return False, why, 'the notes say hidden with the original, but there is ' + why
+        return True, 'hidden with the original (%s): %s' % (why, hidden.group(1)), None
+    if kept:
+        said = kept.group(1)
+        if not MOMENT.search(said) or words(MOMENT.sub(' ', said)) < 3:
+            return False, 'no frame or moment with what is seen there', 'write ' + DEFAULT5_FORMS
+        loose = [n for n in labels if not re.search(r'(?i)(?<![\w.])%s`?\s+is for\s+\S+(?:\s+\S+){2,}' % re.escape(n), said)]
+        if loose:
+            return False, 'contradicted by the build', ('the notes say kept as the original, but %s turns the sprites off: remove '
+                                                        'it, or say in the same line `%s is for <what else, 3 words or more>`'
+                                                        % (', '.join(loose), loose[0]))
+        return True, 'kept as the original: ' + said, None
+    if old and labelled:
+        return True, '%s. WARNING: an old line, write %s at the next stage' % (why, DEFAULT5_FORMS), None
+    return False, 'the notes say neither form' if labelled else why, 'write ' + DEFAULT5_FORMS
+
+
+def defaults_check(notes, approved, evidence, slug=None):
     """-> (lines listing each default as met or not met, fail line or None). evidence: {N: (met, text)} where the runner
-    can read it (1 and 5); the others rest on the notes' `- Default N: met: <evidence>` line."""
+    can read it (1 and 5), 'labels': the sprites-off labels; 2 to 4 rest on the notes' `- Default N: met: <evidence>`
+    line, 5 on the line and the labels (default5_judge)."""
     changed, noted = changed_defaults(approved), noted_defaults(notes)
     lines, bad = ['APPROVED DEFAULTS (A1 step 3; met or not met, from evidence):'], []
     for n, what in sorted(DEFAULTS.items()):
@@ -291,7 +342,14 @@ def defaults_check(notes, approved, evidence):
             lines.append(head + 'changed by the user\'s answer (Approved line): check it by hand')
             continue
         word, text = noted.get(n, (None, ''))
-        if n in evidence:
+        if n == 5:
+            met, said, why = default5_judge(word, text, *evidence[5], labels=evidence.get('labels', ()),
+                                            old=slug in DEFAULT5_FROZEN)
+            lines.append(head + ('MET: ' if met else 'NOT MET: ') + said)
+            if why:
+                bad.append('Default 5 (%s) is not met: %s. Or name it in games/<slug>.md as `- Default 5: not covered: <why>` (it '
+                           'goes into the hand-in; lesson.approved-defaults-are-requirements)' % (what, why))
+        elif n in evidence:
             met, why = evidence[n]
             if met:
                 lines.append(head + 'MET: ' + why)
@@ -505,6 +563,7 @@ def selfcheck():
                  '- Default 2, 3 and 4: met: the build does this, see the look pictures'):
         want(noted_defaults(line + '\n') == {2: ev, 3: ev, 4: ev}, 'bad: one line for several defaults not read: %r %r' % (line, noted_defaults(line)))
     full = ''.join('- Default %d: met: the build does this, see the look pictures\n' % n for n in (2, 3, 4))
+    full += '- Default 5: met: hidden with the original: it wipes the figures for the pause window\n'
     lines, fail = defaults_check(full, '2026-12-01, defaults', {1: ev1, 5: (True, 'sites that turn the sprites off: local.sprites_off')})
     want(fail is None and len(lines) == 6 and all(' MET' in l for l in lines[1:]), 'good: all defaults met: %s %s' % (fail, lines))
     _, fail = defaults_check(full, '2026-12-01, defaults', {1: ev1, 5: (False, 'no hide site')})
@@ -521,11 +580,11 @@ def selfcheck():
                  'defaults, do not ever change 5', 'defaults; no need to change 5'):
         _, fail = defaults_check(full, said, {1: ev1, 5: (False, 'no hide label')})
         want(fail and fail.startswith('Default 5'), 'bad: %r skipped default 5: %s' % (said, fail))
-    lines, fail = defaults_check(full + '- Default 5: not covered: no hide hooks yet, owed to a later version\n', '2026-12-01, defaults',
+    lines, fail = defaults_check(full.split('- Default 5')[0] + '- Default 5: not covered: no hide hooks yet, owed to a later version\n', '2026-12-01, defaults',
                                  {1: ev1, 5: (False, 'no hide site')})
     want(fail is None and 'not covered' in lines[5], 'good: unmet default 5 named as not covered failed: %s' % fail)
-    _, fail = defaults_check(full + '- Default 5: met: we hide them somewhere\n', 'x', {1: ev1, 5: (False, 'no hide site')})
-    want(fail and 'not evidence' in fail, 'bad: notes say met against the evidence passed')
+    _, fail = defaults_check(full.split('- Default 5')[0] + '- Default 5: met: we hide them somewhere\n', 'x', {1: ev1, 5: (False, 'no hide site')})
+    want(fail and 'neither form' not in fail and 'hidden with the original' in fail, 'bad: a line in neither form passed')
     _, fail = defaults_check(full.replace('- Default 3: met: the build does this, see the look pictures\n', ''), 'x', {1: ev1, 5: (True, 'y')})
     want(fail and fail.startswith('Default 3'), 'bad: default 3 not stated passed')
     _, fail = defaults_check('', 'x', {1: ev1, 5: (False, 'no hide site')})
@@ -533,6 +592,28 @@ def selfcheck():
          'bad: not every missing default is named with its form: %s' % fail)
     _, fail = defaults_check(full.replace('- Default 3: met: the build does this, see the look pictures\n', ''), 'x, change 3', {1: ev1, 5: (True, 'y')})
     want(fail is None, 'good: a changed default needs no line: %s' % fail)
+    # default 5: the two forms, each with its proof
+    hid = '- Default 5: met: hidden with the original: it wipes the figures for the pause window\n'
+    kept = '- Default 5: met: kept as the original: frame 4120 the figures stay round the pause box\n'
+    on, off = (True, 'sites or labels that turn the sprites off: hide_sprites'), (False, 'no hide site')
+
+    def five(line, ev, labels=(), slug=None):
+        return defaults_check(full.split('- Default 5')[0] + line, 'x', {1: ev1, 5: ev, 'labels': labels}, slug)[1]
+    want(five(hid, on, ['hide_sprites']) is None, 'good: hidden with the original and a hide label: %s' % five(hid, on, ['hide_sprites']))
+    want(five(kept, off) is None, 'good: kept as the original with a frame: %s' % five(kept, off))
+    want(five(kept.replace('frame 4120', 'keys H, after the pause box opens,'), off) is None, 'good: keys and a moment')
+    want('hidden with the original, but there is no' in (five(hid, off) or ''), 'bad: hidden with no sprites-off label passed')
+    want(five(kept.replace('frame 4120', 'in the pause'), off), 'bad: kept with no frame passed')
+    want(five('- Default 5: met: kept as the original: frame 4120\n', off), 'bad: a frame with nothing seen passed')
+    want('turns the sprites off' in (five(kept, on, ['hide_sprites']) or ''), 'bad: kept beside a sprites-off label passed')
+    want(five(kept.rstrip() + '; hide_sprites is for the change of level\n', on, ['hide_sprites']) is None,
+         'good: kept, the label explained')
+    want(five('', on, ['hide_sprites']), 'bad: a new game with a label and no line passed')
+    old_line = '- Default 5: met: blk turns the sprites off at each window\n'
+    want(five(old_line, on, ['blk'], DEFAULT5_FROZEN[0]) is None and five(old_line, on, ['blk'], 'zed'),
+         'an old line: warned in a released game, failed in a new one')
+    want(five(old_line, off, (), DEFAULT5_FROZEN[0]), 'bad: a released game with no label passed on an old line')
+
     # 3. negative controls: counted only with a clean base over the same frames
     negs = {'check': 'negative controls', 'status': 'pass', 'required': True, 'coverage': {'caught': ['a', 'b', 'c'], 'missed': []}}
     rp = lambda f, of, how, st='pass': {'check': 'rom_paths', 'status': st, 'required': True,

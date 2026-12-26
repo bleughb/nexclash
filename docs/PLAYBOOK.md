@@ -152,7 +152,7 @@ Then, per engine, track "player drawn" from the plotter's/eraser's own screen wr
   3. Depth: the game's own rule (behind what the original draws in front).
   4. Colours: one fixed colour per figure type, never read from the screen; player its own colour, else dark white; items
      in their own shape, no attribute squares; outline 1 px, 4-neighbour, one colour (BULK.md).
-  5. Menus, pause, windows: a figure shows exactly as long as the original shows it (step 4).
+  5. Menus, pause, windows: a figure shows exactly as long as the original shows it (step 4; B2.md).
   ALWAYS ASK, no default yet (list what the preview shows): bullets, explosions, particles, beams and other
   effects (the PR lists what was done with each); anything the hooks cannot convert.
   A new standing answer from the user -> add it here with the date.

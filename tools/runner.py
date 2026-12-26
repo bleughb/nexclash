@@ -2750,7 +2750,8 @@ def b2(ctx):
             Step(VIEWS_STEP, fn=_views_fresh),
             Step(RECORDING_STEP, fn=_recording),
             Step('each approved default (A1 step 3): the notes say `- Default N: met: <evidence: what the build does, where it shows>` for 2, '
-                 '3 and 4 (1 and 5: read from the build), or `- Default N: not covered: <why>`', fn=_b2_defaults),
+                 '3 and 4 (1: read from the build), `- Default 5: met: hidden with the original: <what it does there>` (with a sprites-off '
+                 'label) or `- Default 5: met: kept as the original: frame N <what is seen>`, or `- Default N: not covered: <why>`', fn=_b2_defaults),
             Step(IM2_STEP + ' (the hook source, before the verify runs)', fn=lambda c: _im2_vector(c, reports=False))] + [
         _quick_verify(ctx, q) for q in ('2000', '20000')] + [
         Step(IM2_STEP + ' (the verify run\'s build report too)', fn=_im2_vector),
@@ -3840,11 +3841,12 @@ def _b2_defaults(ctx):
     except (OSError, ValueError, AttributeError, TypeError):
         pass
     ev = {1: trialchecks.default1_evidence(_routine_rows(notes), rows, opens, {s: v[1] for s, v in named.items()}, calls),
-          5: trialchecks.default5_evidence([n for n, _ in rows] + labels, text)}
+          5: trialchecks.default5_evidence([n for n, _ in rows] + labels, text),
+          'labels': trialchecks.default5_labels([n for n, _ in rows] + labels, text)}
     approved = _note_line(notes, 'Approved')
     if not approved_ok(approved) and ctx['run'].get('mode') == 'bulk':
         approved = (_bulk(ctx) or {}).get('words', '')          # the standing answers are the approved answer
-    lines, fail = trialchecks.defaults_check(notes, approved, ev)
+    lines, fail = trialchecks.defaults_check(notes, approved, ev, ctx['slug'])
     ctx.setdefault('report', []).extend(lines)
     return fail.replace('<slug>', ctx['slug']) if fail else None
 
@@ -7140,16 +7142,20 @@ def selfcheck_trials():
         notes = ('# Zed\n## Patch plan\n- Routine 0x9938: figure plotter. Evidence: 0x9938 LD (HL),A\n'
                  '- Routine 0xA000: attribute writer. Evidence: 0xA000 LD (HL),A\n- Approved: 2026-12-01, defaults\n' +
                  ''.join('- Default %d: met: the look pictures show it, frame 100\n' % n for n in (2, 3, 4)))
-        put('games/zed.md', notes)
+        hid = '- Default 5: met: hidden with the original: it wipes the figures for each window\n'
+        put('games/zed.md', notes + hid)
         want(_b2_defaults(ctx) is None and sum('MET' in l for l in ctx['report']) == 5, 'B2: every default met failed: %s' % ctx['report'])
         hooks(0x3A10, 0x38, label='blk')
         want((_b2_defaults(ctx) or '').startswith('Default 5'), 'B2: default 5 with no hide site or label passed')
-        put('games/zed.md', notes + '- Default 5: met: blk turns the sprites off at each window, frame 410\n')
+        put('games/zed.md', notes + hid)
         want((_b2_defaults(ctx) or '').startswith('Default 5'), 'B2: default 5 met by the notes naming a label (T16 review)')
         hooks(0x3A10, 0x38, label='blk', code='        nextreg 0x15,0x00\n')
+        put('games/zed.md', notes + '- Default 5: met: kept as the original: frame 410 the figures stay by the window\n')
+        want('turns the sprites off' in (_b2_defaults(ctx) or ''), 'B2: kept as the original beside a sprites-off label passed')
+        put('games/zed.md', notes + hid)
         want(_b2_defaults(ctx) is None, 'B2: default 5 met by a label whose code clears NR 0x15 bit 0 failed: %s' % ctx['report'][-1])
         hooks(0x3A10, 0x38, label='blk')
-        put('games/zed.md', notes + '- Default 5: met: sprites_off turns the sprites off at each window\n')
+        put('games/zed.md', notes + hid)
         want((_b2_defaults(ctx) or '').startswith('Default 5'), 'B2: default 5 met by a label the build does not have')
         put('games/zed.md', notes + '- Default 5: not covered: the game has no menu, pause or message window\n')
         want(_b2_defaults(ctx) is None, 'B2: an unmet default named as not covered failed')
