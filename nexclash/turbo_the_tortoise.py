@@ -64,6 +64,8 @@ RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': 'docs/profiles/turbo
                     'picture\'s pixel byte, five hex digits, [byte, "", 8 colours]: 1-15 a Spectrum colour, 256 + RRRGGGBB any '
                     'other, 0 as it is; key kind:NAME = {"body": c, "line": c, "outline": c, 0 for none}. At most 12 more colours '
                     'a colour set (kinds of one colour share a set). Kinds: ' + ', '.join(sorted(COLOUR))}
+RECOLOUR['roles'] = dict(banks=PATBANKS, body=INK, inside=BODY, outline=RING,        # figpaint: any figure can be painted
+                            count=((PATPAGES - 1) * PAGE + PALOFF) // 128)     # the colours follow the patterns
 scenery_map = scenerypaint.ula_map
 
 LOOP, CLEAN, BEHIND, COPYC = S('main.loop'), S('local.clean.view'), S('local.boss.behind'), S('local.copy.call')
@@ -379,6 +381,22 @@ def has_outline(have):
     """Does a build ({bank: bytes}) have the outline on? Entry 3 stands for nothing else."""
     pats = b''.join(have[b] for b in PATBANKS)[:(PATPAGES - 1) * PAGE + PALOFF]
     return any(b & 15 == RING or b >> 4 == RING for b in pats)
+
+
+def paint_figures(nex):
+    """{'kind:level pair and address': ('at', [(x, y, pattern)])} for figpaint: read from the build's own picture tables."""
+    from .recolour import banks
+    page = banks(nex)[STATE // 2][(STATE & 1) * PAGE:]
+    kinds = {(zone, a): kind for zone, a, w, h, kind in pictures()}
+    out = {}
+    for b in range(4 * 64):
+        q = int.from_bytes(page[BUCKETS + 2 * b:BUCKETS + 2 * b + 2], 'little')
+        while q:
+            a, nxt, first = (int.from_bytes(page[q + k:q + k + 2], 'little') for k in (0, 2, 4))
+            at = [(v - 256 if v > 127 else v) for v in page[q + 9:q + 9 + 2 * page[q + 8]]]
+            out['%s:%X%04X' % (kinds[b // 64, a], b // 64, a)] = ('at', [(x, y, first + i) for i, (x, y) in enumerate(zip(at[::2], at[1::2]))])
+            q = nxt
+    return out
 
 
 def recolour(nex, cmap):
