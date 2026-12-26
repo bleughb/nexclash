@@ -46,7 +46,7 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - Routine 0xB392: attribute writer. Evidence: 0xB3A3 LD (HL),A
 - Routine 0xB584: other. Evidence: 0xB59D LD (DE),A
 - Routine 0xB53E: rectangle filler. Evidence: 0xB55C LD (DE),A
-- Chosen: patch.restore-speed (28 MHz in the hooks, the caller's speed back); patch.display-atomic-switch (figures, bosses and screen change in the border, right after the HALT); patch.preserve-r (0xB152 LD A,R makes the random number 0xB150). Rejected: patch.xor-overlay-keep-ula (nothing is drawn by XOR but the panel's colours); optimise.pattern-cache (one pattern place for each record is enough).
+- Chosen: patch.restore-speed (28 MHz in the hooks, the caller's speed back); patch.display-atomic-switch (figures, bosses and screen change in the border, right after the HALT); patch.preserve-r (0xB152 LD A,R makes the random number 0xB150). Rejected: patch.xor-overlay-keep-ula (nothing is drawn by XOR but the panel's colours). Changed in the build: optimise.pattern-cache is chosen (it was rejected for one pattern place a record): 1,130 different tiles do not fit in the 128 places.
 - Design, a pass (as built): the game draws cells only. 0x99CE jumps to e_list: it reads the records in the game's order, sends the patterns not yet in pattern memory to places no sprite on show uses, makes the sprite list, gives back the plots' time and R count and goes on at 0x9B41. 0xB895 (one boss box) sets a window on a ready Layer 2 picture; 0xB74B (six crocodiles) copies the boxes that changed into the hidden one of two Layer 2 pictures. 0x98DE jumps to e_show: after the HALT and before the OUT that changes the screens the attributes and Layer 2 change together. 0x943B drops the list not yet shown.
 - Design, the order: ULA cells, Layer 2 bosses, then sprites: the eight front cells of scene 30, ladders, player one, player two, 16 x 16 records, wands, enemies, balls, swing lines, blast: the later one in front.
 - Default 1: met: every figure as hardware sprites with 4-bit patterns out of a cache of 128 places (1,130 different tiles are ready in memory; most sprites in one picture 35 in the scenes measured); bosses on Layer 2, because they are up to 168 x 114 dots
@@ -133,6 +133,11 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - [card: patch.display-atomic-switch] worked: prove a double-buffered game with the model map + figure table = picture; a boss leaves traces in the hidden screen that a "clean screen before the plots" test takes for scenery
 - [tool: replay check] failed: a flip that waits in HALT belongs to the next frame; take the new picture after the HALT, not at the call, or passes of one frame look wrong
 - [local: this game only, its wand table] worked: forced play with two players found the one rule the recording does not show (the wand cut at the right edge)
+- [card: optimise.pattern-cache] process: the shared cache was not taken: it knows one tile size and puts its patterns up at once; here a list is made a pass ahead, so a place still shown must not be overwritten before the change of screens, and the own cache keeps two lists of places in use
+- [tool: design check] failed: a design named a picture as never reached (0xA827), but the game changes the pointer to it in play; only a list of every pair of record place and picture address over the whole recording shows that. Found by the first picture compare in B1
+- [tool: design check] failed: a planned hook site (0xB58E) is a byte the game itself rewrites (DI in play, NOP on its pages); check every planned site for writes over the whole recording before the hook is written. Found by the first register compare in B1
+- [card: patch.preserve-r] failed: R counts of a plotter cut at the screen's edge were taken from the cases the recording shows; run the plotter in the simulator for every x case and picture instead. Found by the R compare in B1
+- [tool: replay check] worked: run the original and the hook from one state at each hook, and compare the composed picture at each change of screens: a wrong tile, a lost line and a wrong R each show at the first pass they happen in
 
 ## Friction
 - reuse: [none: nothing to reuse yet]
@@ -145,10 +150,13 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - patch.restore-speed: chosen in the design
 - patch.display-atomic-switch: chosen in the design
 - patch.preserve-r: chosen in the design
+- optimise.pattern-cache: used, own code (see Lessons): 128 places for 1,130 tiles
 
 ## Lesson use
 - lesson.128k-screen-bank-double-buffer: used (sprites change with the 7FFD flip)
+- lesson.check-patch-sites-for-self-modification: used after the fault (the site 0xB58E moved to 0xB5E5)
 
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design: figures as sprites, bosses on Layer 2, both changed with the game's screen flip; cells alone on the ULA).
+- 2026-12-26 design corrected (player's own colour, table word 0xA7C2, wand and blast cases, pause, time-out monster), speed dummy, identity sheet.

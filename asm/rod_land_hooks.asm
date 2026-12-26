@@ -667,12 +667,12 @@ pattern:
 
 ; A = a pattern place, HL = 128 bytes: sent. AF, HL lost; BC kept
 send:   push bc
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         srl a
         jr nc,.e
         or 0x80
 .e:     out (c),a
-        ld bc,0x805B
+        ld bc,0x805B                             ; not-address: B = 128 bytes, C = the pattern port
 .o:     DUP 16
         outi
         EDUP
@@ -757,7 +757,7 @@ commit: ld a,(W_L)
         ld h,a
         ld a,(W_GEN)
         ld (W_GSHOW),a
-        ld bc,0x303B
+        ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
         ld l,a
@@ -825,7 +825,7 @@ layer2: ld hl,W_L2
         nextreg 0x18,a
         djnz .w
         ld a,2
-.off:   ld bc,0x123B
+.off:   ld bc,HW_PORT_LAYER2
         out (c),a
         xor a
         ld (W_L2),a

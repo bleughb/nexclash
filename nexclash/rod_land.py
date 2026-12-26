@@ -251,7 +251,7 @@ class Next:
         for p in list(range(2 * L2A, 2 * L2A + 12)) + [FADEPAGE, FADEPAGE + 1]:
             self.pages[p] = bytearray(PAGE)
         self.attrs = [[0] * 5 for _ in range(128)]
-        self.pattern = bytearray(16384)         # not-address: size
+        self.pattern = bytearray(16384)         # not-address: size, all of the pattern memory
         self.nr = {7: 0}
         self.clip, self.l2on = [0, 255, 0, 191], 0
         self.state = bytearray(NSTATE)
