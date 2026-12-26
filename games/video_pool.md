@@ -3,7 +3,7 @@
 Techniques: `patch.preserve-r`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 (verify, look) done, beta, build 913714c0; an earlier build, e26bb262, had passed it too and then failed an independent emulator test (Design changes), which 913714c0 has passed in two emulators. The whole-recording verify with stamp (B3) and a board are open. Inputs: Video Pool (1985)(Oxford Computer Publishing)[aka Billardo].z80 sha256 9f0b74882d51, rec.rzx sha256 51520ed4555e (48,042 frames, all replayed). Start with: `python tools/runner.py -d FOLDER next`.
+Stage: B2 (verify, look) done, beta, build 913714c0 (1.1, 9932483b: only the cue ball's colour differs); an earlier build, e26bb262, had passed it too and then failed an independent emulator test (Design changes), which 913714c0 has passed in two emulators. The whole-recording verify with stamp (B3) and a board are open. Inputs: Video Pool (1985)(Oxford Computer Publishing)[aka Billardo].z80 sha256 9f0b74882d51, rec.rzx sha256 51520ed4555e (48,042 frames, all replayed). Start with: `python tools/runner.py -d FOLDER next`.
 
 ## Snapshot and start (0b)
 48K; PC 0x0038 (interrupt handler, returns to 0xB91C); IM 1, DI in the handler, I = 0x3F; SP 0xCFF8; border 0.
@@ -59,16 +59,16 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Default 1: met: every ball on the table and the aim cross are sprites, solid, from every caller of 0x9548 and 0x9371 (111,780 draws). The balls in the panel stand still in a panel of one paper and are the game's own drawing.
 - Default 2: met: table, cushions, pockets, power gauge, scores, text and the balls in the panel stay on the ULA; the screen equals the original's without its balls after every interrupt.
 - Default 3: met: balls never overlap by more than their outlines (the game's own collisions keep them 16 apart); the cross meets no ball; the verify compares every sprite pixel where no two outlines cross.
-- Default 4: met: one fixed colour per figure type, from a table in the build (KINDS): cue ball dark white, balls 1, 3, 5 dark blue, balls 2, 4, 6 dark red, aim cross bright green, the colour it has on the black cushions in the original; black edge round all; never read from the screen; provisional. In the panel a ball is the game's own blue.
+- Default 4: met: one fixed colour per figure type, from a table in the build (KINDS): cue ball black as in the original (since 1.1), balls 1, 3, 5 dark blue, balls 2, 4, 6 dark red, aim cross bright green, the colour it has on the black cushions in the original; black edge round all; never read from the screen; the numbered balls' provisional. In the panel a ball is the game's own blue.
 - Default 5: met: figures stay as long as the original shows them: every ball is taken off by the game's own second draw or with the clear that takes it (Hide lines).
 - See-through effect: no: the balls are full discs; the XOR shows only where two balls' boxes touch or at a cushion's edge, for a frame, and is no intended effect (the survey's candidate 0x93E1-0x93FC is the line filler of the gauge and cushions)
-- Player colour: dark white
+- Player colour: game ink 0, bright 0: the cue ball is black on the green table in the original, whose cells 0x9607 LD (HL),96 colours black on bright green (dark white in 1.0; owner 2026-12-26: "not every game should have a white character").
 - Player figure: frame 1153, 209,135-223,149: the cue ball, the one ball with no number (graphic 0xD000), moved by the player's shot
 - Figure outline: shape: 1 pixel, up / down / left / right, black, on every ball and the cross; the digit is a gap in the ball's ink and stays open, so the table shows through it as in the original, with no line inside it. NXC option `No figure outlines`, off; the cross keeps its line there too: it is green and crosses the green of the pockets
 - Attribute squares: none: neither plotter writes colours
 - Clean scenery: possible: the table is flat green with black cushions; the panel's cells have one paper
 - Visible-colour proof: method: at every interrupt and draw the colour cells of the build after it against the original's; cells checked 1,443,692; cells still holding a figure colour 0; cells the original shows a ball in 1,443,692 (its balls take the table's or the panel's ink).
-- NXC options: `No figure outlines`; `Player in game colour` (the cue ball black, as on the original's table).
+- NXC options: `No figure outlines`.
 - Paint names from the start: RECOLOUR (cue ball, ball 1 to ball 6, cross), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map; the table is drawn by 0x9243 and coloured by 0x9607 LD (HL),96, the hook for a later table paint).
 - Controls: the game's own menu stays: keyboard, Interface 2, Kempston and cursor.
 - Pace start: 5-9:0; 40-44:B; 700-760:M; 800-860:SPACE
@@ -76,7 +76,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Pace pass: 0x9155
 - Not covered: not reached by the independent emulator test: typing a name and the table of the best (the recording has them, with no figure on show), two players (with it the table clear 0x94C5, which the recording does not reach either), small pockets, the game variations, the table editor. The trick-shot screens in 0xA702-0xC5FF ran in part only; they draw balls through the same 0x9548 (0xC281, 0xC2F1), so the hooks take them, but no replay proves them.
 - Design asks: see-through, outlines, colour differs, colour none
-- Look moment 1: (build 913714c0) the same table as the original, all balls in the same places: 1, 3, 5 dark blue, 2, 4 dark red, the cue ball dark white, each with a black line round it; the digits read green, as the table shows through; no ball left where one was
+- Look moment 1: (build 913714c0) the same table as the original, all balls in the same places: 1, 3, 5 dark blue, 2, 4 dark red, the cue ball dark white (black since 1.1), each with a black line round it; the digits read green, as the table shows through; no ball left where one was
 - Look moment 2: (build 913714c0) the same places; the panel is the original's: ball 6 and the three spare balls blue; the cross on the left cushion green as there, a step from the original's
 - Look moment 3: (build 913714c0) as moment 2; the cross green on the upper cushion, clear on the black, as in the original
 - Look moment 4: (build 913714c0) as moment 2; the cross on the lower middle pocket green with a black edge, where the original's is black; cushions, gauge, scores and text the original's
@@ -90,6 +90,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Why the verify had passed it: it left out exactly that state, "a ball is lifted", from its comparison, and compared after draws only. The recording holds no such moment (its three potted cue balls had other balls rolling), so a replay alone cannot show it. Now every ball is also potted in a made-up case with no draw after it (28 of these fail on e26bb262), and what the sprites show is compared at the end of every recorded frame, with a draw in it or not.
 
 ## Lessons
+- [local: the cue ball in dark white by rule] failed: the owner's rule is the original's own colour; the numbered balls keep new colours because their numbers must be read, the cue ball has none
 - [kb lesson.deferred-hide-needs-guaranteed-end] failed: a potted cue ball stayed in the pocket for 72 frames: the first half of a move kept its sprites for a second half that never came, and the verify had an exemption for that very state. A state the verify excuses must have an end that the verify proves too.
 - [local: simulator key probe, specific to this snapshot] worked: key 0 skips the intro to the menu, B begins.
 - [local: every ball draw is a switch] worked: replaying the whole recording with a list that each draw switches, cleared where the game clears, ended empty; that proved the list design before any hook existed
@@ -120,3 +121,4 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - 2026-12-23 stage B2, passed at the first counted check (build e26bb262).
 - 2026-12-24 stage B2 open again: an independent emulator test found the potted cue ball left in the pocket; repaired, see Design changes.
 - 2026-12-24 stage B2, the repaired build 913714c0 passed at its first counted check, after the independent emulator test.
+- 2026-12-26 1.1: the cue ball black as in the original, the option for it gone; no hook changed.
