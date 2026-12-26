@@ -58,6 +58,7 @@ RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': 'docs/profiles/paper
             'note': 'Paperboy colour map (docs/COLOURS.md): key = picture byte (hex address, check = its value), bit = pixel, or '
                     'R<picture>:<x>,<y> for a pixel of the margin round it (bit 0), or BODY / INSIDE / OUTLINE <kind> for a whole part (bit 0). '
                     'Colours 1-15 Spectrum, 16 black, 256 + n the Next colour n (RRRGGGBB); the fourth field marks transparent pixels.'}
+RECOLOUR['roles'] = dict(banks=(PBANK,), body=BODY, inside=INSIDE, outline=OUTLINE)     # figpaint: any figure can be painted
 scenery_map = scenerypaint.ula_map
 
 PLOT, PAPERC, LAND, PATCH, COPY, MOVE, CLEAR = (S('plotter.entry'), S('local.paper.call'), S('local.land.call'), S('local.patch.call'),
@@ -285,6 +286,17 @@ class Patch:
 def banks_of(nex):
     from .recolour import banks
     return banks(nex)
+
+
+def paint_figures(nex):
+    """{'kind:picture': ('at', [(x, y, pattern)])} for figpaint: read from the build's own figure table."""
+    page, out = banks_of(nex)[STATE // 2][PAGE * (STATE & 1):], {}
+    for n, kind in KIND_OF.items():
+        key = n if n >= PAPER0 else n * STEP24 >> 7
+        q = int.from_bytes(page[FTAB + 2 * key:FTAB + 2 * key + 2], 'little')
+        rows = [page[q + 1 + 5 * i:q + 6 + 5 * i] for i in range(page[q])]
+        out['%s:%d' % (kind, n)] = ('at', [(x - 256 if x > 127 else x, y - 256 if y > 127 else y, (p & 63) << 1 | e >> 6 & 1) for x, y, c, p, e in rows])
+    return out
 
 
 def recolour(nex, cmap):
