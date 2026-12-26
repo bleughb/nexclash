@@ -1,0 +1,17 @@
+# Checksums: N
+
+<!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
+Every game's verified outputs (`selftest.py` rebuilds them; the record says how):
+
+- Nemesis the Warlock (nemesis_the_warlock): `nemesis_the_warlock.nex` d1f685c80642ca96b8f454b7171f34b8, `nemesis_the_warlock_sprites.nex` 9e20d8e7cf40ae4d654bdc59ba7111dd; verified 2026-12-02
+- Nightshade (nightshade): `nightshade.nex` c2555ad8f43e1ebda5f07094a48bd041, `nightshade_sprites.nex` 37a5c792172120f2c5f5406e476e83bf, `nightshade_enhanced.nex` a09286f6c193f4f911a87a2a2317ebb8; verified 2026-12-01
+- Nightshade (nightshade_edb5a94b): `nightshade_edb5a94b.nex` 203bede2e33533a3fb36d9fae3331e61, `nightshade_edb5a94b_sprites.nex` 8c58f55b524e4be7b2aa561522e29614, `nightshade_edb5a94b_enhanced.nex` 4401c28626da7aed4f93aaf881cc26dd; verified never [edition of nightshade]
+- Nodes of Yesod (nodes_of_yesod): `nodes_of_yesod.nex` 7f24d66a5c649eab0b9202287c62af8d, `nodes_of_yesod_sprites.nex` 70915970232cf745aec00d6ba046eedb, `nodes_of_yesod_enhanced.nex` 4ebd1687d66408f61a58f80f6b5f3a5c, `nodes_of_yesod_backdrops.nex` 0761fb1eadf8d35e325a57c5b8d27448, `nodes_of_yesod_enhanced_backdrops.nex` 2a171a7c6ae768de37dd63e89644fdf3, `nodes_of_yesod_sprites_loading.nex` f4c050769b8d2ad7636bdd8848660ad3, `nodes_of_yesod_enhanced_loading.nex` c41f63b0eaa38e90aa384f793a250513, `nodes_of_yesod_backdrops_loading.nex` d3727cf45ad73d0cb9a024f665866b15, `nodes_of_yesod_enhanced_backdrops_loading.nex` 6eddcc04d11bd01ab8ca6dd4be198256, `nodes_of_yesod.nxb` 7902d37b525ad362d1c06222c859ff44; verified 2026-12-13
+- The New Zealand Story (new_zealand_story): `new_zealand_story_sprites.nex` ebd9689c5da3434a40e8700f530a02da, `new_zealand_story_smooth.nex` 6e3aa27c2c1f15eba3169c90d3ca27c1, `new_zealand_story_backdrops.nex` 1c3cbeb9c3dd7b674c8f806d4a023e00, `new_zealand_story_smooth_backdrops.nex` 0c82d07b9f594affed8b858b23dd233b, `new_zealand_story.nxb` 5eb4383041fbd7d896278fe5739b53fa; verified 2026-12-23 (machine-played)
+- North Star (north_star): `north_star.nex` a0c2e0d9be915208303046c30d80ed43, `north_star_sprites.nex` cdbec73ced1545d678d849a508bdbf35, `north_star_sprites_loading.nex` 650eddff57431785a87e4d6bfb04eb2d; verified 2026-11-28
+- North Star (north_star_ed1f8f89): `north_star_ed1f8f89.nex` 383107c1a5fde0d38522bc9877622d84, `north_star_ed1f8f89_sprites.nex` b4db66c6098bbc85ccd897fb2be96892, `north_star_ed1f8f89_sprites_loading.nex` 3e01020bb2ac59d5257e01fd49d03df3; verified never [edition of north_star]
+- Navy SEALs (128K) (navy_seals): `navy_seals.nex` 12a19c61cc52822454a82fb2c168f144, `navy_seals_sprites.nex` e487fe9e7aa21a67cd78d25155141573; verified 2026-12-20
+- Navy Moves, part 1 (48K) (navy_moves): `navy_moves.nex` 007f1e9e011324a714297160fab2c914, `navy_moves_sprites.nex` 66dd8e8a03b51785670a94d4fe6cb7ce, `navy_moves_nooutline.nex` de12857bc0f08c6b3aae9f64bf6d2f55, `navy_moves_seethrough.nex` ed808b1fdc2015f3b8c2d9cf1cd5dd08; verified never
+- Nebulus (48K) (nebulus): `nebulus.nex` 7b4464d1e42aa0106d044e4333da7952, `nebulus_sprites.nex` 39cd9d980d7e1542e790f38b4753a2f3; verified never
+- Nether Earth (48K) (nether_earth): `nether_earth.nex` bc601e5995fd3cea2c94bede237f6b22, `nether_earth_sprites.nex` 61a2425aacff5ea8f4cbe2511ad011f3; verified 2026-12-22
+<!-- end generated -->

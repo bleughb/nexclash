@@ -80,11 +80,26 @@ def selftest_flags():
 
 
 @functools.lru_cache(maxsize=None)
+def _store():
+    sys.path.insert(0, ROOT) if ROOT not in sys.path else None
+    from nexclash import factcache
+    return factcache.Store('doccheck', os.path.abspath(__file__))
+
+
+@functools.lru_cache(maxsize=None)
 def _facts(path):
+    """_read_facts() of a module, remembered between runs by its content (nexclash/factcache.py)."""
+    src = open(path, encoding='utf-8').read()
+    d = _store().get(lambda: {k: {f: sorted(c) for f, c in v.items()} if k == 'calls' else sorted(v)
+                              for k, v in _read_facts(src).items()}, 'facts', src)
+    return {'names': frozenset(d['names']), 'calls': {f: frozenset(c) for f, c in d['calls'].items()}, 'md5s': frozenset(d['md5s'])}
+
+
+def _read_facts(src):
     """What the checks read from a module, parsed once per run and kept small (every module's syntax tree held for
     the run peaked at ~520 MiB; Codex review): top-level names, each top-level function's call names, the 32-hex
     string literals. SyntaxError for a file that does not parse."""
-    t = ast.parse(open(path, encoding='utf-8').read())
+    t = ast.parse(src)
     names, calls = set(), {}
     for n in t.body:
         if isinstance(n, (ast.FunctionDef, ast.ClassDef)):
@@ -228,7 +243,12 @@ def newness(base=None, manifest=None):
                 return None, None
     if manifest is not None:
         return (lambda rel: rel not in manifest), None
-    return (lambda rel: subprocess.run(['git', 'cat-file', '-e', '%s:%s' % (base, rel)], cwd=ROOT, capture_output=True).returncode != 0), base
+    # one listing of the base: a git process per file took 17 s at 345 games
+    r = subprocess.run(['git', 'ls-tree', '-r', '-z', '--name-only', base], cwd=ROOT, capture_output=True, text=True, encoding='utf-8')
+    if r.returncode:
+        return (lambda rel: True), base             # as before: a base git cannot read has no file
+    there = set(r.stdout.split('\0'))
+    return (lambda rel: rel not in there), base
 
 
 def board_tested(recs, rule, is_new=None):
@@ -399,7 +419,7 @@ def negatives_contract(engines=None, legacy=None, records=None, read=None):
     fail, warn = collections.defaultdict(list), collections.defaultdict(list)
     for mod in engines:
         own = {mod} | {x for r in recs if r.get('engine') == mod for x in r.get('own_modules', [])}
-        ok = any(calls_negatives(read(m) or '') for m in sorted(own))
+        ok = any(_store().get(lambda: calls_negatives(s), 'negatives', s) for s in (read(m) or '' for m in sorted(own)))
         if not ok and mod not in legacy:
             fail['engine contract: count the negative controls with runchecks.negatives (an unreached one is not a '
                  'pass; docs/ENGINE_TEMPLATES.md)'].append('nexclash/%s.py' % mod)
