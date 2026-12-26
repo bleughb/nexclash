@@ -363,9 +363,10 @@ def figure_line(fa, rom_share, recorded, copier=None):
                   'not figures move in it (a wireframe or scrolling view reads the same): find the figures in preview.png' % (
                       _h(copier[0]), 100 * copier[1]))
     look = ('Look at preview.png and at the game itself BEFORE any design work. No figure moves in play (a text '
-            'adventure, still pictures): there is nothing to turn into sprites - stop at stage 0, write "not suitable: '
-            'no moving figures" with this line in games/<game>.md and tell the user. The same numbers come from a '
-            'recording that waits at a menu or title, and from short recordings: then ask for a recording of play.')
+            'adventure, still pictures): there is nothing to turn into sprites, which alone is no reason to drop the game - '
+            'take the smoothness route (docs/stages/A0.md step 3), say so with this line in games/<game>.md and tell the '
+            'user. The same numbers come from a recording that waits at a menu or title, and from short recordings: then '
+            'ask for a recording of play.')
     if fa['verdict'] == 'likely':
         return '- Moving figures: likely. Basis: %s.' % basis
     if fa['verdict'] == 'none seen' and recorded:
@@ -845,6 +846,9 @@ def selfcheck():
         fl[a] = 4
     if exec_ranges(fl, 4) != [[2, 5], [12, 12]] or exec_ranges(bytearray(4), 4) != []:
         bad.append('exec_ranges: %r' % exec_ranges(fl, 4))
+    none = figure_line({'verdict': 'none seen', 'live': 0.0, 'seconds': 60, 'still': 60}, 0.0, True)
+    if 'smoothness route' not in none or 'not suitable' in none:
+        bad.append('figure_line: no moving figure reads as a reason to drop: %s' % none)
     return bad
 
 

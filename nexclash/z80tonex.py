@@ -766,6 +766,18 @@ _TAIL_HINT = ('use --tail ADDR in 0x5B00-0xBFFF on memory the game never reads b
 BANK_FILE_ORDER = [5, 2, 0, 1, 3, 4, 6, 7] + list(range(8, 112))
 
 
+def sp_problem(data):
+    """The .nex header's SP (bytes 12-13) is the loader's stack while it loads: ROM or divMMC space resets a real Next. SP 0
+    (the top of memory) and anything with two writable bytes under it from 0x4000 on pass; a file with PC 0 does not start.
+    -> the fault, or None."""
+    if len(data) < 16 or data[:4] != b'Next' or not (data[14] | data[15]):
+        return None
+    sp = data[12] | data[13] << 8
+    if sp == 0 or sp >= 0x4002:
+        return None
+    return 'the header\'s stack pointer 0x%04X is below 0x4002: it must be in RAM while the file loads' % sp
+
+
 def write_nex(path, snap, banks):
     header = bytearray(512)
     header[0:4] = b'Next'
