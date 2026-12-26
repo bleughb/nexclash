@@ -146,6 +146,8 @@ def _cmd_auto(a):
     if eng_mod is not None:
         _AUTO['unpacked_pc'] = getattr(eng_mod, 'UNPACKED_PC', None)
         ok = eng_mod.auto(a, z80, name, out, say)
+        from nexclash import figpaint
+        figpaint.option(eng_mod, out, name, say)            # the outline on/off option, from the patterns alone
         finished = _finish(out, name, rep)
         return finished and ok is not False
     if s.machine != '48K' and len(s.ram()) > 49152:
@@ -474,9 +476,9 @@ def add_parser(sub, cmd):
         p.add_argument('--strategy', choices=B.STRATEGIES,
                        help='patch memory: altrom (default where proven), printer or slot1 (reproduce old builds)')
         rec_args(p)
-        p.add_argument('--ink', help="rainbow engine: sprite ink colour (white, black, blue, #RRGGBB)")
-        p.add_argument('--outline', help="rainbow engine: mask-only pixels (black, blue, transparent, #RRGGBB)")
-        p.add_argument('--class-colours', help='rainbow engine: JSON {"pages": {"D6": 1}, "palettes": {"1": {"ink": "#00FF00"}}}')
+        p.add_argument('--ink', help="Rainbow Islands: sprite ink colour (white, black, blue, #RRGGBB)")
+        p.add_argument('--outline', help="Rainbow Islands: mask-only pixels (black, blue, transparent, #RRGGBB)")
+        p.add_argument('--class-colours', help='Rainbow Islands: JSON {"pages": {"D6": 1}, "palettes": {"1": {"ink": "#00FF00"}}}')
         p.add_argument('--allow-60hz', action='store_true', help='do not force 50 Hz video (outputs then differ from the verified MD5s)')
         p.add_argument('--next-rom', help="NextZXOS's enNextZX.rom (or its 16K ROM3), copied from your card: the boot "
                        "model and the ROM path check use its ROMs as the Next's (default $NEXCLASH_NEXT_ROM; never in the repo)")
@@ -484,8 +486,6 @@ def add_parser(sub, cmd):
                        "build's bytes (default for new builds), rom3 = NextZXOS's ROM3 + the hook bytes (the games verified "
                        "before 2026-11-04 keep it through their record's pin; naming either here overrides the pin)")
         p.add_argument('--decisions', help='rebuild from stored build decisions (docs/records); no recording, no verification')
-        p.add_argument('--engine', choices=['wally', 'rainbow'], help="the frozen / deprecated first version instead of its successor: "
-                       "wally (record wally) instead of wally2, rainbow (record rainbow) instead of rainbow_z80n")
         nxcout.add_args(p)
     elif cmd == 'contribute':
         p = sub.add_parser('contribute'); p.add_argument('name', help='game name (zip name)')

@@ -4,7 +4,7 @@
  "claim": "With NextReg $15 bit 6 = 0 the higher sprite number draws on top, so objects meant to sit behind others need lower numbers.",
  "evidence": [
   {
-   "game": "games/rainbow_islands.md",
+   "game": "games/rainbow_z80n_facts.md",
    "text": "NextReg $15 bit 6 = 0 (reset value, never set): the higher sprite number is drawn on top; up to 116 sprites in all.",
    "quote": "Sprite priority: NextReg $15 bit 6 = 0 (reset value, never set): the HIGHER sprite number is drawn",
    "shown_on": "unknown"

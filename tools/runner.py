@@ -40,6 +40,7 @@ import contextlib
 import fnmatch
 import glob
 import hashlib
+import importlib
 import io
 import json
 import os
@@ -2747,7 +2748,8 @@ def b2(ctx):
             Step(VIEWS_STEP, fn=_views_fresh),
             Step(RECORDING_STEP, fn=_recording),
             Step('each approved default (A1 step 3): the notes say `- Default N: met: <evidence: what the build does, where it shows>` for 2, '
-                 '3 and 4 (1 and 5: read from the build), or `- Default N: not covered: <why>`', fn=_b2_defaults),
+                 '3 and 4 (1: read from the build), `- Default 5: met: kept as the original: frame N <what is seen>` (or a sprites-off label), '
+                 'or `- Default N: not covered: <why>`', fn=_b2_defaults),
             Step(IM2_STEP + ' (the hook source, before the verify runs)', fn=lambda c: _im2_vector(c, reports=False))] + [
         _quick_verify(ctx, q) for q in ('2000', '20000')] + [
         Step(IM2_STEP + ' (the verify run\'s build report too)', fn=_im2_vector),
@@ -8328,10 +8330,27 @@ def selfcheck_path():
     return bad
 
 
+# --selfcheck: its parts in order, each on its own (`--part`): selftest runs them side by side (tools/sidecheck.py).
+SELFCHECK_PARTS = ('core', 'looksbs', 'pacerun', 'divergence', 'controls', 'discover', 'survey', 'wholescan', 'recproof')
+
+
+def selfcheck_part(name):
+    """One part of the self-check. -> failures. 'core' is selfcheck(), the runner's own; the others are the modules its steps
+    use: the before / after picture and GIF writer (B2 look), the pace simulator (B2 pace), test the tests (B2 divergence),
+    controls as data and the machine player's key effects, the A0 survey, whole-recording scans, the A0 recording proof."""
+    if name == 'core':
+        return selfcheck()
+    m = importlib.import_module('nexclash.' + name)
+    if name == 'looksbs':
+        return ['looksbs selfcheck'] if m.selfcheck() else []
+    return m.selfcheck()
+
+
 def main(argv=None, stages=None):
     stages = stages or STAGES
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--selfcheck', action='store_true')
+    ap.add_argument('--part', choices=SELFCHECK_PARTS, help='--selfcheck: one part of it')
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument('-d', '--dir', default=None, help='folder of RUN.json and journal.jsonl (default: current folder)')
     sub = ap.add_subparsers(dest='cmd')
@@ -8431,25 +8450,10 @@ def main(argv=None, stages=None):
     a = ap.parse_args(rest)
     a.dir = pre.dir
     if a.selfcheck:
-        r = selfcheck()
-        from nexclash import looksbs
-        if looksbs.selfcheck():             # the before / after picture and GIF writer (B2 look step)
-            r.append('looksbs selfcheck')
-        from nexclash import pacerun
-        r += pacerun.selfcheck()            # the pace simulator and its report (B2 pace step)
-        from nexclash import divergence
-        r += divergence.selfcheck()         # test the tests: a time-only build passes, each hook fault fails as one (B2 divergence step)
-        from nexclash import controls, discover
-        r += controls.selfcheck() + discover.selfcheck()   # controls as data (kb entry `controls`) and the machine player's key effects
-        from nexclash import survey
-        r += survey.selfcheck()             # the A0 survey: refusals and the back buffer writers' text
-        from nexclash import wholescan
-        r += wholescan.selfcheck()          # does the game use these bytes anywhere in a recording (the survey's tail and free memory, rom_paths)
-        from nexclash import recproof
-        r += recproof.selfcheck()           # the A0 recording proof: a recording of the file proves, another release's does not
+        r = [x for n in ([a.part] if a.part else SELFCHECK_PARTS) for x in selfcheck_part(n)]
         for x in r:
             print('FAIL ' + x)
-        print('runner selfcheck: %s' % ('FAIL' if r else 'PASS'))
+        print('runner selfcheck%s: %s' % (' part ' + a.part if a.part else '', 'FAIL' if r else 'PASS'))
         return 1 if r else 0
     if not a.cmd:
         ap.print_help()

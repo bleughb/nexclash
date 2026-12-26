@@ -29,8 +29,8 @@ For a game session at stage 3 or 5 (prompts: MAINTAINER_PROMPTS.md), merging a c
 ## Checks only maintainers run
 - Canaries: records marked "canary" 1 / 2 (1 = Chuckie Egg rebuilt, MD5s, ~1 s; 2 = Midnight Resistance + a
   300-frame verify, ~2 min: TOOL CHAIN or Chuckie Egg at fault). Keep both current.
-- Rainbow Islands (both engines) and Everyone's a Wally are EXCLUDED from every automatic check (record "excluded"):
-  never re-verify unasked; `--game rainbow` runs one.
+- Rainbow Islands is EXCLUDED from every automatic check (record "excluded"): never re-verify unasked;
+  `--game rainbow_z80n` runs it.
 - `--affected` finds every game a change reaches (records keep each game's dependency hashes) and rebuilds those: same
   MD5s keep the stamp. Replays only per records.py (other outputs / recordings / verify recipe, VERIFIER_FAULTS,
   CANARIES); `--full` = all.

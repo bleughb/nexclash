@@ -16,6 +16,7 @@ Stage: B3 (2026-12-20): owner's look given ("Look passes"), lessons promoted to 
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
+- Figure plotters: 0xCA2F-0xCEFF, 0xD431-0xDB8F: the plotters, and the scenery renderer that erases by redrawing
 - observed: IM 2, handler JP at 0xFDFD (vector table 0xFE00-0xFF00 filled 0xFD) entered 1,819 times in 6,871 frames; pacing frame-wait; xor yes. Writers: 0xD431 (1.1 MB pixel bytes, 77% block-style stack writes), 0xC2F3 and 0xC280 (cell printers, 8 rows per call, text and HUD), 0xEAEC / 0xEAEE (clear screen), sprite writers around 0xCB16 and 0xCD4D..0xCDA2 (read, XOR, write).
 - observed: machine controls: start Y, ENTER, SPACE; key 7 moves ink down; the code reads ports 0x7FFE, 0xDFFE, 0xEFFE; the machine found one room set only.
 - inferred: 0xD431 draws the tile background by stack writes, the sprite writers XOR over it on screen (no separate back buffer).
@@ -68,6 +69,7 @@ Changes at B2 (2026-12-20): (1) the figure-cell colour fills are dropped: the OR
 - Default 5: not covered: no menu, pause or message window with figures shown was reached in the machine recording (one room), so no hook turns the sprites off for one; the scene entry and screen clear hide every figure sprite, and the in-play message text covers figure pixels by the text cut (as the original), not by turning sprites off.
 
 ## Lessons
+- [kb lesson.window-check-both-ways] worked: PASS on the 500 frames of finish-proof start 1.
 - [card patch.xor-overlay-keep-ula §Probe and stop] process: count plots per scenery pass before choosing when a sprite ends: one dispatch per pass (0xCA22 1,589 times, 0xD431 1,568 times in 6,000 frames) means the next pass ends it, two means an XOR erase pass.
 - [deferred Open: reconsider when a hardware round tests ROM writes under the alt ROM mapping] process: a figure-cell colour fill whose high byte comes from OR 0x58 can be sent into ROM (OR 0x18, slot 0: 0x38 would land on the hooks' own alt ROM span) instead of hooked; built at B2, proven by a whole-plot differential in the simulator, hardware untested.
 - [local: the clipped plotter keeps the fill's row byte in D'] failed then fixed: changing the OR operand also changes D' after the clipped plotter (EXX after the fill); a whole-plot differential showed it, and a lockstep run showed it is overwritten after about 300 instructions without reaching anything else; verify now runs every plot whole and the lockstep on each such plot.

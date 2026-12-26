@@ -8,6 +8,10 @@ The next hardware check is 1.3 on KS3, including playfield edges, the score pane
 
 Techniques: `optimise.pattern-cache` (recipe, owns and results: docs/records/altered_beast.json)
 
+## New features
+- New feature: Smooth scroll (option)
+- New feature: Back to the title after game over, no tape to wait for
+
 ## Inputs
 Snapshot: archive "Altered Beast (1989)(Activision)(128K).z80", md5 9df49e056fdf38a2f6da21fc4dfbf34f. 128K, title menu, PC 0x91DF in RAM, IM 2 (I 0xFD -> 0xFEFE: JP 0x88FF menu, 0x5F80 in play), 7FFD = 0: ROM 0 selected, never run or read (ROM reads in the replays are only SkoolKit's memory[0] at each interrupt).
 No BASIC involved: both builds start at the menu; JNext confirms it.
@@ -145,6 +149,7 @@ Music runs from the original AY interrupt routine. The two busy waits used to fl
 1,000 instead of 4,000 while Smooth scroll is on, so the flash fits in one scheduled update.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: playfield timing] Time cold painted cache misses as well as the screen transfer. Three Enhanced boss-scene updates missed their slots until the partial-paint renderer stopped rotating each pixel in a loop.
 - [local: shared player graphics] Key the stored paint and pattern cache by palette bank as well as graphic. Packing fully painted rows kept the cold two-player uploads within the same update frames as 1.1 on the 1,000-frame JNext trace.
 - [local: speed fix] Every hook latches the caller's speed on its own stack page (V_SPD 0x8062) and gives it back
@@ -198,3 +203,6 @@ Music runs from the original AY interrupt routine. The two busy waits used to fl
 - Hardware: KS3 1.0 (2026-11-26) and 1.1 (2026-11-27) played. CSpect never run.
 - Levels 2-5: tape data. A tape-based 128K route is out of this pilot.
 - Row 19 and margin-wrap pixels as above.
+
+## Lesson use
+- [none: only "New feature" lines were added]
