@@ -60,11 +60,11 @@ Moving figures: yes. GATE: CHECK - 1 CALL site to a routine in code that ran was
 - Default 2: met: lockstep() replays the recording on the whole build and finds every cell away from the figures the same as the original's, colours included, at every pass and at the level's end; no hook writes the screen.
 - Default 3: the original's order: drop and dropped oil at the back, then player, can, Arabs 1 to 3 in front.
 - Default 3: met: each record has its own sprites, numbered in the draw order 0xD042-0xD054 (drop 0, oil 2-17, splash 18, player 20-27, can 28, Arabs 30-53), a higher number in front.
-- Default 4: one fixed colour per figure type from a table in the build: player dark white; all Arabs magenta (the original shows it at frame 100; the game draws them in the player's new colour, so they need another one); drop, splash and dropped oil yellow, the game's own; the can as the game sets it. Provisional.
-- Default 4: met: INKS in nexclash/turmoil.py, one entry a figure type, never read from the screen; the player 0xB6 (dark white).
+- Default 4: one fixed colour per figure type from a table in the build: player cyan (not bright), the original's; all Arabs magenta (the original shows it at frame 100; the game draws them in the player's new colour, so they need another one); drop, splash and dropped oil yellow, the game's own; the can as the game sets it. Provisional.
+- Default 4: met: INKS in nexclash/turmoil.py, one entry a figure type, never read from the screen; the player 0x16 (cyan).
 - Default 5: sprites off when a new picture is copied to the screen (0x6591), so at every new level, instruction page and title (0x6582 only clears the buffer at 0xE500, the old picture still shows); no window opens over play.
 - See-through effect: no: the picture is stored as an opaque box (0x63AF); solid inside the shape, open between the legs, the box round it gone.
-- Player colour: dark white
+- Player colour: game ink 5, bright 0: the game writes it with him (measured over the recording, 2026-12-26); one fixed colour, the black outline kept over ladders and bricks. 12 palette entries (4-15) are free for paint
 - Player figure: frame 140, 26,98-35,119: record 0x786A, moved by I and P, alone in front of black; the can is not yet carried
 - Figure mask: none: the pictures have no mask; body from the shape, only 1 and 2 pixel dots inside the figures are filled black
 - Figure outline: shape: 1 pixel, up / down / left / right, black, one colour for all figures: they are single colour and cross white ladders and red and white bricks. NXC option `No figure outlines`, off
@@ -87,6 +87,7 @@ Moving figures: yes. GATE: CHECK - 1 CALL site to a routine in code that ran was
 - Look owed: 2026-12-22, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [local: Turmoil writes its player cyan with the figure] failed: 1.0 drew him dark white; the game writes him cyan. 1.1: cyan.
 - [local: the survey window covers 8 % of this long recording] failed: the survey stopped at 15,057 of 183,380 frames and lists 0x8A02-0xBFFF as untouched; it holds the maps of later levels. Cost: none, seen before the memory plan. Warning sign: 13,008 of those 13,822 bytes are not zero
 - [local: one draw routine here serves figures and scenery] worked: a census of record address, caller and picture at each plotter over the whole recording split moving figures from the car and the menu page in one run
 - [kb lesson.dropped-rows-pay-for-hooks] worked: a free-running game whose time is its drawing keeps its pace when the stores become reads instead of being skipped
@@ -129,3 +130,4 @@ Moving figures: yes. GATE: CHECK - 1 CALL site to a routine in code that ran was
 - 2026-12-22 stage B1 (hooks, build, replay of the whole patched game).
 - 2026-12-22 stage A1 (design: plotter copies without stores, sprites shown once a pass).
 - 2026-12-23 stage B2 (hooks at the game's speed with their time paid back, death pictures, record, look): survey skipped: the survey entry of stage 0 stands, nothing was surveyed again.
+- 2026-12-26 1.1: the player cyan, as in the original.

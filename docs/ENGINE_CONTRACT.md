@@ -25,7 +25,7 @@ REQUIRED, painting (owner; older: docs/paint_legacy.json; `NO_SPRITES = True`: `
 | Name | Contract |
 |---|---|
 | `RECOLOUR = {...}` + `recolour(nex_bytes, cmap)` | one colour + pattern table per figure type a paint file replaces (COLOURS.md) |
-| `RECOLOUR['roles']`, `paint_figures(nex)` | figpaint.py: body, inside, outline: an entry each, a run-time colour only in its part's, the rest for paint; 1 pixel margin round EVERY figure, outlined or not (over 128 sprites / patterns, pace under 0.96: numbers to the owner); gives the outline on/off option |
+| `RECOLOUR['roles']`, `paint_figures(nex)` | figpaint.py (head: off-grid pieces, run-time patterns): body, inside, outline: an entry each, run-time colours only there; 1 px margin round EVERY figure, outlined or not (over 128 sprites / patterns, pace under 0.96: ask the owner); gives the outline option |
 | `COLOURS`, `colour_identity(peek)` (+ `nex_peek` 128K) | map path (`recolour.build_colours_path`); its meaning |
 | `scenery_map(peek)` | attribute + tile map for a later Layer 2 paint (`= scenerypaint.ula_map`) |
 
