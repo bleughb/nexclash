@@ -148,8 +148,8 @@ Measured on the whole recording, from the address to the last frame that shows a
 - Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.04 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
-- [tool nexclash/fist_ii_the_legend_continues.py: Reckoner; asm/fist_ii_smooth.asm: to be shared with Dun Darach] worked: a Copper list over up to 12 frames as the clock of a smooth scroll, with interrupts off: scroll, Layer 2 and sprites go together, 1 pixel a frame.
-- [local: a list sent in two parts] failed: the first part ended with HALT; the second once came at line 23.7, after the Copper had passed line 23. Now the first part ends with the WAIT the second begins with.
+- [local: shared later with the other smooth scroller] worked: a Copper list over up to 12 frames as the clock of a smooth scroll, with interrupts off: scroll, Layer 2 and sprites go together, 1 pixel a frame.
+- [local: only this game sends its Copper list in two parts] failed: the first part ended with HALT; the second once came at line 23.7, after the Copper had passed line 23. Now the first part ends with the WAIT the second begins with.
 - [local: a colour that follows the place, on a sprite list the Copper writes] worked: the palette entry goes with the sprite list and counts as shown only when the list was; a list replaced before its line loses nothing. 1,788 forced views, two broken builds caught.
 - [kb lesson.plot-off-screen-through-rom-rows: DE = 0 at the one call] worked: the picture routine draws into ROM instead of a scratch page: writes are lost, time and R stay exact. Evidence: 20,000 frames replayed, no desync.
 - [kb lesson.invisible-bitmap-ink-equals-paper: pillars and black walls] worked: cells with ink and paper of one colour hide a figure drawn in ink and paper: count them under the figures before a sprite goes in front. Over 10,000 here.
@@ -160,9 +160,11 @@ Measured on the whole recording, from the address to the last frame that shows a
 - [local: the restart is drawn unseen] failed: figures back at the first copy after the blackout: a fighter on the black end screen for a few frames. Evidence: frame 96300.
 
 ## Friction
-- reuse: [none: the shared library had what was needed] the Layer 2 ring and its R and speed macros came from the shared library; Terramex the shape of the module.
-- retries: [kb lesson.hook-variables-in-the-alternate-rom-are-lost: found last] the time account was tuned three times against JNext before its variables were found to be lost in the alternate ROM.
-- scratch: [local: a person's judgement of this game's drawings] one look at every body picture for the gaps (GAPS); no rule finds them.
+- reuse: [none: the shared library had what was needed] the Layer 2 ring and speed macros are the library's.
+- retries: [kb lesson.hook-variables-in-the-alternate-rom-are-lost: found last] the time account was tuned three times.
+- environment: [local: one emulator only] a key pressed anew each frame loses presses.
+- hand-rolled: [local: the first game whose sprite list the Copper writes] a Copper model inside the verifier.
+- scratch: [local: a person's judgement of this game's drawings] one look at every body picture for the gaps (GAPS).
 
 ## Technique use
 - patch.scratch-redirect: used (the ROM is the scratch place)

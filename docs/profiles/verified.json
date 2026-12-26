@@ -4543,22 +4543,18 @@
    "doc": "fist_ii_the_legend_continues.md",
    "nex": {
     "plain": "20e4dafbee96b35a94f79c373f566185",
-    "sprites": "c53a7b7a2fc13a3e29216c59d92bea38",
-    "sprites_nooutline": "5301029f6055f7ffb2c907a1d0ca8992",
-    "sprites_clean": "fb68d789133a8fced20aa2e0da96c337",
-    "sprites_clean_nooutline": "d17a8f75908fd16f58bc59a71a088e5d",
-    "sprites_steps": "255fe00a917cccb804f489adc7f8351c",
-    "sprites_clean_steps": "764c9cd450c024eec0e6e04f66d7d3a6",
-    "sprites_steps_nooutline": "b8dc6972977892d16f270cfdaf2400e1",
-    "sprites_clean_steps_nooutline": "f265ec05d151307c3089b240f8becda8"
+    "sprites": "f8872bfdbe3b036e7f269b48342b02f5",
+    "sprites_nooutline": "201dee222f3088e5f5f874cd7a029c45",
+    "sprites_clean": "a0c7fd25fef93edf9e50fa92f79b0a44",
+    "sprites_clean_nooutline": "dff5728157cc7c37d34476a16c7ceb01"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
    "speed": {
     "text": "full speed",
-    "pace": 1.0144,
-    "worst": 0.9986,
+    "pace": 1.012,
+    "worst": 1.0056,
     "date": "2026-12-26"
    },
    "variants": [
@@ -4570,21 +4566,17 @@
      "proof": "differential",
      "nex": {
       "plain": "20e4dafbee96b35a94f79c373f566185",
-      "sprites": "c53a7b7a2fc13a3e29216c59d92bea38",
-      "sprites_nooutline": "5301029f6055f7ffb2c907a1d0ca8992",
-      "sprites_clean": "fb68d789133a8fced20aa2e0da96c337",
-      "sprites_clean_nooutline": "d17a8f75908fd16f58bc59a71a088e5d",
-      "sprites_steps": "255fe00a917cccb804f489adc7f8351c",
-      "sprites_clean_steps": "764c9cd450c024eec0e6e04f66d7d3a6",
-      "sprites_steps_nooutline": "b8dc6972977892d16f270cfdaf2400e1",
-      "sprites_clean_steps_nooutline": "f265ec05d151307c3089b240f8becda8"
+      "sprites": "f8872bfdbe3b036e7f269b48342b02f5",
+      "sprites_nooutline": "201dee222f3088e5f5f874cd7a029c45",
+      "sprites_clean": "a0c7fd25fef93edf9e50fa92f79b0a44",
+      "sprites_clean_nooutline": "dff5728157cc7c37d34476a16c7ceb01"
      },
      "grade": "human-played",
      "mark": "bronze",
      "speed": {
       "text": "full speed",
-      "pace": 1.0144,
-      "worst": 0.9986,
+      "pace": 1.012,
+      "worst": 1.0056,
       "date": "2026-12-26"
      }
     }
