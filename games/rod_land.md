@@ -129,6 +129,10 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - Controls: 1 one player, 2 two players, 3 controls (each player: joystick, keys, or a second set): kept.
 - Pace start: 158-160:3; 274-284:3; 340-342:X; 437-447:1; 500-510:0
 - Pace keys: 6, 7, 9, 0
+- Look moment 1: the title page builds up from dots, alike in both, no figure shown in either
+- Look moment 2: level 1, three monsters whole and gold on flowers and a ladder, the girl bright white at the ladder as in the original
+- Look moment 3: level 1, four gold monsters, flowers and ladders whole round them; the girl was just caught (a life less), monsters move at random
+- Look moment 4: level 1, three gold monsters close together, front over back, flowers show beside them, the girl whole on the ladder
 - Pace pass: 0x98DB
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
