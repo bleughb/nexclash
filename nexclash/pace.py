@@ -33,6 +33,7 @@ import collections
 import json
 import os
 from . import jnext as J
+from . import recorded, steady
 
 MHZ28 = 28e6                      # JNext's CYCLE: the 28 MHz master clock (8 per T at 3.5 MHz)
 DI_LINES = tuple(range(0, 311, 16))
@@ -417,19 +418,38 @@ def main(argv=None):
             J.result_block(['PACE  RESULT: not measured: %s' % note], os.path.join(a.out, 'RESULT.txt'))
             return 0
     state = [J.num(x) for x in prof.get('state', [])]
+    route, seen = prof.get('route'), []          # the player's keys (nexclash/recorded.py route()) and the screen bytes that show
+    if route:                                    # whether the original still follows the recording
+        prof = dict(prof, update_holds=route['holds'])
+        seen, a.updates = [J.num(x) for x in route['screen']], route['updates']
     reach = [J.num(x) for x in prof.get('reach', [])]
     if any(x not in state for x in reach):
         raise SystemExit('profile "reach" addresses must be in its "state" list (they are read from the logged state): %s'
                          % ', '.join('0x%04X' % x for x in reach if x not in state))
     def pair(seed, where):
-        J.run_all([(prog, script(prog, prof, probe, a.updates, seed, o, a.max_frames, state), os.path.join(where, tag), a.max_frames, card,
+        J.run_all([(prog, script(prog, prof, probe, a.updates, seed, o, a.max_frames, state + seen), os.path.join(where, tag), a.max_frames, card,
                     a.jnext_home) for tag, prog, o in (('original', a.original, True), ('build', a.build, False))])
         return load(os.path.join(where, 'original')) + load(os.path.join(where, 'build'))
 
     uo, co, ub, cb = pair(a.seed, out)
-    more = more_runs(pair, uo, ub, len(state), a.window, a.updates, a.seed, out)
-    lines, res = table(a.build, a.original, probe, note, uo, ub, co, cb, len(state), a.window, a.limit, a.seed,
-                       [state.index(x) for x in reach], more, a.updates)
+    if route:                                    # only the updates on the player's route count; other seeds would repeat the keys
+        followed = recorded.parted(uo, route['want'], len(state))
+        uo, ub = uo[:followed], ub[:followed]
+        co, cb = [c for c in co if c['U'] <= followed], [c for c in cb if c['U'] <= followed]
+    more = [] if route else more_runs(pair, uo, ub, len(state), a.window, a.updates, a.seed, out)
+    short = route and (followed < 2 * a.window or uo[followed - 1]['C'] - uo[0]['C'] < LEAST_S * MHZ28)
+    if short:
+        lines, res = ['RESULT: not measured: the original follows the recording for %d updates only (%d s are needed)'
+                      % (followed, LEAST_S)], None
+    else:
+        lines, res = table(a.build, a.original, probe, note, uo, ub, co, cb, len(state), a.window, a.limit, a.seed,
+                           [state.index(x) for x in reach], more, len(uo) if route else a.updates)
+    if route:
+        lines.insert(0, 'keys: the recording\'s, followed for %d of %d updates' % (followed, a.updates))
+    if res is not None and len(uo) > 1:          # the original's busy pass against its usual one (nexclash/steady.py)
+        res['busy'] = round(steady.figures([(y['C'] - x['C']) / 8 for x, y in zip(uo, uo[1:])])[1], 2)
+        if route:
+            res['followed'] = followed
     for tag, prog, _ in (('original', a.original, 0), ('build', a.build, 0)):
         w = J.check_start(os.path.join(out, tag, 'run.log'), prog)
         if w:

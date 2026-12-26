@@ -2871,7 +2871,73 @@ CONTROLS = (997, 4999, 19997, 39989)   # T: the before side again with the inter
                                        # a quarter-frame shift is re-synced by the game's first HALT and changes nothing)
 
 
-def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, mask_lines=()):
+LOOK_ROUTE = 3000           # passes of the player's route the look follows at most ...
+LOOK_FRAMES = 4500          # ... and the frames its moments are spread over (the plain run: pacerun.FRAMES)
+
+
+def look_route(recording, start, at):
+    """The player's route for the look pictures (nexclash/recorded.py) -> (route, None) or (None, why)."""
+    from nexclash import pacerun, recorded
+    if not at:
+        return None, 'no `Pace pass`'
+    try:
+        got = recorded.read(recording, pacerun.addr(at) if isinstance(at, str) else at)
+        own = recorded.inputs(got)['start'] == pacerun.start_keys(start)
+        way = recorded.route(got, None if own else pacerun.start_keys(start), LOOK_ROUTE, LOOK_ROUTE)
+    except Exception as e:                       # noqa: BLE001 - a recording the replay cannot read gives no route
+        return None, 'the recording was not read: %s' % str(e)[:100]
+    return (None, way['why']) if way.get('why') else (way, None)
+
+
+class RouteKeys:
+    """The player's keys at the same pass count on each side (frame by frame): rows() is the schedule of the next frame."""
+
+    def __init__(self, way, start_rows):
+        self.start, self.base, self.before = start_rows or [(0, 0, [])], None, 0
+        self.holds = {i: ks for u, ks, d in way['holds'] for i in range(u, u + d)}
+
+    def rows(self, f, passes, opens):
+        if f < opens:
+            self.before = passes                 # passes before the count opens are no updates
+        elif self.base is None:
+            self.base = self.before
+        i = 0 if self.base is None else max(passes - self.base - 1, 0)
+        return self.start + ([(f + 1, f + 1, self.holds.get(i, []))] if f >= opens else [])
+
+
+def route_follows(way, scr, passes, allow=0.25):
+    """Is this screen the recording's after `passes` passes of play (one either side: a frame is not a pass)?"""
+    where = [int(a, 16) - 0x4000 for a in way['screen']]
+    return any(sum(scr[a] != v for a, v in zip(where, way['want'][i])) <= allow * len(where)
+               for i in range(passes - 2, passes + 2) if 0 <= i < len(way['want']))
+
+
+def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, mask_lines=(),
+            recording=None):
+    """The look's moments (_capture). With a person's recording they are taken along the player's route; a run that does not
+    follow it takes today's held keys instead. Every shot says which in 'keys'."""
+    why = None
+    if recording:
+        way, why = look_route(recording, start, at)
+        if way:
+            span = way['frames'][1] - way['frames'][0]
+            got = _capture(snapshot, plain, sprites, start, keys, max(frames or 0, min(span, LOOK_FRAMES)), moments, at, controls,
+                           0, mask_lines, way)
+            off = [k + 1 for k, s in enumerate(got) if not s.pop('follows')]
+            if not off:
+                for s in got:
+                    s['keys'] = 'the player\'s, along the recording'
+                return got
+            why = 'the run does not follow the recording at moment %s' % ', '.join(map(str, off))
+    got = _capture(snapshot, plain, sprites, start, keys, frames, moments, at, controls, restart, mask_lines)
+    for s in got:
+        s.pop('follows', None)
+        s['keys'] = 'the held keys' + (' (not the recording\'s: %s)' % why if why else '')
+    return got
+
+
+def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, mask_lines=(),
+             way=None):
     """-> shots (judge()). The plain build (or, without one, the original snapshot, 128K too) and the sprite build run with the same
     start keys and held keys (the pace report's inputs, not the recording) in the toolkit's simulator. The before side is
     taken at four frames; with a pass address (at: the `Pace pass`) the sprite build is taken when it has run that address
@@ -2895,7 +2961,11 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
     frames = frames or pacerun.FRAMES
     start = pacerun.start_keys(start)
     after = max([(b if b is not None else a) + 1 for a, b, _ in parse_keys(start)] or [0])
-    sched = pacerun.schedule(start, pacerun.default_held(None) if keys is None else keys, after)
+    sched = pacerun.schedule(start, [] if way else pacerun.default_held(None) if keys is None else keys, after)
+    opens = None
+    if way:
+        from nexclash import recorded
+        opens = recorded.gate(way['start']) if way['start'] else after
     again = [(a, b if b is not None else a, sorted(k)) for a, b, k in parse_keys(start)]
     marks = [after + frames * (k + 1) // (moments + 1) for k in range(moments)]     # moments in play: after the start keys
     window = max(1, frames // WINDOW)
@@ -2926,6 +2996,10 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
             sim = dyes.attach(sim)
         shots, near = [], []                         # near: the best frame so far in the window after the pass count is met
         keys_now, seen = list(sched), [0, 0, play_from, None, None]  # this side's schedule (pacerun.run reads it each frame); passes,
+        played = None
+        if way:
+            played = RouteKeys(way, sched)
+            keys_now = list(played.start)
         #                                              when they last rose, the frame the last start keys end, the screens of the last two frames with a pass
 
         last = [None]
@@ -2936,6 +3010,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         own = want is None and horizon is None
 
         def take(f, counts):
+            if played:
+                keys_now[:] = played.rows(f, counts.get(at, 0), opens)
             if dyes:
                 dyes.now = f
             if own and any(abs(f - m) <= BLINK for m in marks):
@@ -3003,7 +3079,11 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
             shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n, 'the run ended inside the window'))
         shots = [x + (blink_cells(att, x[0]) if own else (), log,
                       [nxt[f] for f in range(x[0] + 1, x[0] + 1 + DEPTH_NEXT) if f in nxt]) for x in shots]
+        if played and own:                       # are the before side's moments the recording's screens?
+            followed[:] = [route_follows(way, x[1], x[4] - played.base - 1) if played.base is not None else False
+                           for x in shots]
         return shots
+    followed = []
     before = side(plain, None)
     after = side(sprites, [s[4] for s in before], ref=before)
     std = _std()
@@ -3051,7 +3131,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
                 'after_frame': a[0] if a else None, 'after_scr': a[1] if a else None, 'after_pic': a[3] if a else None,
                 'layer': a[2] if a else {}, 'control_phase': p, 'run_colours': sorted(run_colours),
                 'figures': figs, 'align': a[5] if a else None, 'blink': sorted(b[6]), 'cells_log': a[7] if a else None, 'before_log': b[7], 'rom_writes': rom_writes[0],
-                'before_next': b[8], 'random': rand}
+                'before_next': b[8], 'random': rand, 'follows': not way or (k < len(followed) and followed[k])}
         if mask_lines:
             shot['game_masks'] = masks
         shot['comparable'] = comparable(shot)
@@ -3089,7 +3169,7 @@ def emu_profile(start='', keys=None, at='', state=''):
     return prof
 
 
-EMU_VERSION = 5             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run; 4: emu_drift; 5: no menu passes)
+EMU_VERSION = 6             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run; 4: emu_drift; 5: no menu passes; 6: the player's keys)
 THIRD_KEY = 'Pace third'
 
 
@@ -3186,7 +3266,38 @@ def thirds_open(rundir, notes=''):
     return None
 
 
-def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state=''):
+def route_profile(prof, recording, start, at, state=''):
+    """The speed test's profile for the player's route (nexclash/recorded.py): the same start, then the recording's keys at the
+    same pass counts. -> (profile, route), or (None, why the recording gives no route)."""
+    from nexclash import pacerun, recorded
+    from nexclash.jnext import jnext_key as jn
+    if not at:
+        return None, 'no `Pace pass`'
+    try:
+        got = recorded.read(recording, pacerun.addr(at), tuple(pacerun.addr(x.strip()) for x in state.split(',') if x.strip()))
+        own = recorded.inputs(got)['start'] == pacerun.start_keys(start)
+        way = recorded.route(got, None if own else pacerun.start_keys(start))
+    except Exception as e:                       # noqa: BLE001 - a recording the replay cannot read gives no route
+        return None, 'the recording was not read: %s' % str(e)[:100]
+    if way.get('why'):
+        return None, way['why']
+    return dict(prof, route=way, first=[jn(k) for k in way['first'][:1]]), way
+
+
+def emu_choose(random_, played):
+    """(ratio, result) of the random keys and of the recording's keys -> (the one that counts: 'random' | 'recorded', thirds, why).
+    The lower figure counts, so the player's keys never make a build easier to pass; a run that drifted into two games is no
+    figure: then the random run stands as it did before."""
+    r, p = random_.get('all'), played.get('all') if played else None
+    low = {k: min(v.get(k, 9) for v in (random_, played or {})) for k in ('quiet', 'busy') if k in random_ or k in (played or {})}
+    if p is None or emu_drift(played.get('result')):
+        return 'random', {k: v for k, v in random_.items() if k in ('quiet', 'busy')}
+    if r is not None and emu_drift(random_.get('result')):
+        return 'random', {k: v for k, v in random_.items() if k in ('quiet', 'busy')}
+    return ('recorded' if r is None or p < r else 'random'), low
+
+
+def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='', recording=''):
     """B2, before the look: measure the sprite build against the original in the emulator meter (`python -m nexclash.pace`,
     headless JNext: $NEXCLASH_JNEXT or jnext on PATH, $NEXCLASH_JNEXT_CARD; docs/CHECKS.md), also when the simulator measured:
     its fixed 8 x model of a 28 MHz hook passes builds the emulator shows about 19 % slow (worst_pace gates on the worse of the
@@ -3213,6 +3324,8 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='')
         return put(None, 'Pace start / Pace keys / Pace pass / Pace state: %s' % e)
     key = {'version': EMU_VERSION, 'build_md5': _md5(os.path.join(rundir, 'out', sprites[0])), 'original_md5': _md5(str(snapshot)),
            'inputs': json.loads(json.dumps(prof))}
+    if recording:
+        key['recording'] = _md5(str(recording))
     try:                                         # measured before with the same key: kept (a run that gave no ratio never is)
         old = json.load(open(path, encoding='utf-8'))
         if old.get('ratio') is not None and all(old.get(k) == v for k, v in key.items()):
@@ -3226,32 +3339,66 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='')
         from nexclash import pace as meter_mod
         meter = meter_mod.main
     out = os.path.join(rundir, 'pace', 'emulator')
-    os.makedirs(out, exist_ok=True)
-    with open(os.path.join(out, 'profile.json'), 'w', encoding='utf-8') as f:
-        json.dump(prof, f, indent=1)
-    for f in EMU_LEFT:                           # an earlier build's files must not answer for this one
-        if os.path.exists(os.path.join(out, f)):
-            os.remove(os.path.join(out, f))
-    try:
-        meter([os.path.join(rundir, 'out', sprites[0]), '--original', str(snapshot), '--profile', os.path.join(out, 'profile.json'),
-               '-o', out])
-    except (SystemExit, OSError) as e:           # the wait for the emulator lock ran out, no emulator or card, it could not start
-        return put(None, '%s: %s' % (EMU_NOT_STARTED, str(e)[:300]))
-    except Exception as e:                       # noqa: BLE001 - a report, never a stop
-        return put(None, 'the emulator meter did not run: %s' % str(e)[:200])
-    res = None
-    if os.path.isfile(os.path.join(out, 'pace.json')):       # else no probe was found: RESULT.txt says so
-        res = json.load(open(os.path.join(out, 'pace.json'), encoding='utf-8')).get('result')
-        if res is None and emu_never_ran(out):
-            return put(None, '%s: %s (FOLDER/pace/emulator)' % (EMU_NOT_STARTED, emu_never_ran(out)))
+
+    def run(prof, out):                          # -> (the meter's result or None, why, stop: it never ran)
+        os.makedirs(out, exist_ok=True)
+        with open(os.path.join(out, 'profile.json'), 'w', encoding='utf-8') as f:
+            json.dump(prof, f, indent=1)
+        for f in EMU_LEFT:                       # an earlier build's files must not answer for this one
+            if os.path.exists(os.path.join(out, f)):
+                os.remove(os.path.join(out, f))
+        try:
+            meter([os.path.join(rundir, 'out', sprites[0]), '--original', str(snapshot), '--profile', os.path.join(out, 'profile.json'),
+                   '-o', out])
+        except (SystemExit, OSError) as e:       # the wait for the emulator lock ran out, no emulator or card, it could not start
+            return None, '%s: %s' % (EMU_NOT_STARTED, str(e)[:300]), True
+        except Exception as e:                   # noqa: BLE001 - a report, never a stop
+            return None, 'the emulator meter did not run: %s' % str(e)[:200], True
+        res = None
+        if os.path.isfile(os.path.join(out, 'pace.json')):   # else no probe was found: RESULT.txt says so
+            res = json.load(open(os.path.join(out, 'pace.json'), encoding='utf-8')).get('result')
+            if res is None and emu_never_ran(out):
+                return None, '%s: %s (FOLDER/pace/emulator)' % (EMU_NOT_STARTED, emu_never_ran(out)), True
+        why = None
+        if emu_ratio(res) is None:
+            try:
+                why = [l for l in open(os.path.join(out, 'RESULT.txt'), encoding='utf-8') if 'not measured' in l][-1].strip()
+            except (OSError, IndexError):
+                why = 'no result'
+            why = 'the emulator meter: %s (FOLDER/pace/emulator)' % why[:200]
+        return res, why, False
+
+    res, why, stop = run(prof, out)
+    if stop:
+        return put(None, why)
+    used, played, way, pres = 'random keys', None, None, None
+    if recording:
+        pprof, way = route_profile(prof, str(recording), start, at, state)
+        if pprof is None:
+            used = 'random keys (the recording gives no route: %s)' % way
+        else:
+            pres, pwhy, _ = run(pprof, os.path.join(out, 'recorded'))
+            if emu_ratio(pres) is None:
+                used = 'random keys (the recording\'s route gave no figure: %s)' % (pwhy or '').replace('the emulator meter: ', '')
+            else:
+                played = dict(emu_phases(pres), result=pres)
+    best, thirds = emu_choose(dict(emu_phases(res), result=res), played)
+    said = {}
+    if played:
+        said = {'random': emu_ratio(res), 'recorded': emu_ratio(pres), 'followed': pres.get('followed'),
+                'busy_random': (res or {}).get('busy'), 'busy_recorded': pres.get('busy')}
+        used = ('the recording\'s keys, updates 1-%d (the recording\'s frames %d-%d), random keys %s, the recording\'s %.4f: the '
+                'lower counts, the %s' % (pres.get('followed'), way['frames'][0], way['frames'][1],
+                                          'not measured' if said['random'] is None else '%.4f' % said['random'],
+                                          said['recorded'], 'random keys\'' if best == 'random' else 'recording\'s'))
+        if best == 'recorded':
+            res = pres
+    print('Pace (emulator) keys: %s' % used)
     ratio = emu_ratio(res)
     if ratio is None:
-        try:
-            why = [l for l in open(os.path.join(out, 'RESULT.txt'), encoding='utf-8') if 'not measured' in l][-1].strip()
-        except (OSError, IndexError):
-            why = 'no result'
-        return put(None, 'the emulator meter: %s (FOLDER/pace/emulator)' % why[:200])
-    return put(ratio, None, thirds=emu_thirds(res), drift=emu_drift(res), build=sprites[0], original=os.path.basename(str(snapshot)), **key)
+        return put(None, why or 'no result')
+    return put(ratio, None, thirds=thirds, drift=emu_drift(res), build=sprites[0], original=os.path.basename(str(snapshot)),
+               keys_used=used, figures=said, **key)
 
 
 EMU_UNSET = 'no emulator: set'
@@ -5266,6 +5413,16 @@ def selfcheck():
     want(sorted(emu_drift(mid)) == ['time'] and 'middle third' in emu_drift(mid)['time'], 'a drift between the thirds: %r' % emu_drift(mid))
     got = [sorted(emu_drift(x)) for x in (ms(54, 7.6), ms(16.7, 8.1), ms(30, 33, 0, 4300), ms(1, 8, 95, 11), None)]
     want(got == [['time'], [], ['ports'], [], []], 'signs of drift: %r' % got)
+    fig = lambda a, q=1.0, res=None: {'all': a, 'quiet': q, 'result': res}
+    got = [emu_choose(x, y)[0] for x, y in ((fig(1.0), fig(0.97)), (fig(0.95), fig(0.99)), (fig(None), fig(0.97)),
+                                            (fig(1.0), fig(0.7, res=ms(54, 7.6))), (fig(1.0, res=ms(54, 7.6)), fig(0.9)), (fig(1.0), None))]
+    want(got == ['recorded', 'random', 'recorded', 'random', 'random', 'random'] and emu_choose(fig(1.0, 0.9), fig(0.97))[1] == {'quiet': 0.9},
+         'the player\'s keys and the random ones: %r' % got)
+    way = {'holds': [[1, ['P'], 2]], 'screen': ['0x4000', '0x4001'], 'want': [[1, 1], [2, 2], [3, 3], [4, 4]]}
+    k_ = RouteKeys(way, [])                      # the same key at the same pass, whatever frame that pass is in
+    got = [k_.rows(f, n, 10)[-1][2] for f, n in ((5, 7), (10, 8), (11, 9), (30, 10), (31, 11))]
+    want(got == [[], [], ['P'], ['P'], []], 'keys by pass count: %r' % got)
+    want(route_follows(way, bytes([3, 3]), 2) and not route_follows(way, bytes([9, 9]), 2), 'a screen off the route was taken')
     json.dump(dict(d_, ratio=0.69, thirds={'busy': 0.78}, drift={'time': '54 ms'}), open(os.path.join(rd, EMU_JSON), 'w'))
     mine = d_.get('build_md5') or ''
     ok_ = '- Pace drift decided: 2026-12-23, build %s: a maintainer: take the simulator\'s figure\n'
@@ -5347,8 +5504,12 @@ def main(argv=None):
     p.add_argument('--keys', default='', help='the notes\' `Pace keys` (comma separated)')
     p.add_argument('--pass', dest='at', default='', help='the notes\' `Pace pass` address (the meter\'s probe)')
     p.add_argument('--state', default='', help='the notes\' `Pace state` addresses')
+    p.add_argument('--said', action='append', default=[], help='where each pace input came from (printed)')
+    p.add_argument('--recording', default='', help='a person\'s recording: its keys are played too (nexclash/recorded.py)')
     a = ap.parse_args(argv)
-    return emu_pace(a.rundir, a.snapshot, a.start, a.keys, a.at, state=a.state)
+    for line in a.said:
+        print('Pace inputs: %s' % line)
+    return emu_pace(a.rundir, a.snapshot, a.start, a.keys, a.at, state=a.state, recording=a.recording)
 
 
 if __name__ == '__main__':
