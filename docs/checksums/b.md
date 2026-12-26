@@ -31,6 +31,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - B.C. Bill (48K) (b_c_bill): `b_c_bill.nex` caa254b7d7bdfc0606536efb6b51ff2f, `b_c_bill_sprites.nex` 6f8f96282a6e9a566127f344ccc9e1e1; verified 2026-12-21
 - Batman: The Caped Crusader, A Fete Worse than Death (128K) (batman_the_caped_crusader): `batman_the_caped_crusader.nex` a402a72e1df3828714a1e33c48c2ed65, `batman_the_caped_crusader_sprites.nex` ee4106a7bb194d9372526f2ee1a9cd2b; verified never
 - Batman: The Movie (128K) (batman_the_movie): `batman_the_movie.nex` 553ebfd19d575ba5b79e63dbe0640c14, `batman_the_movie_sprites.nex` 3b03caded104a70176c8b12113798cc1; verified 2026-12-26
+- Bobby Bearing (48K) (bobby_bearing): `bobby_bearing.nex` 28c1bce1b0acec50e7b23d25be10a50e, `bobby_bearing_sprites.nex` 5e17fdc526fbb32f44f8762f11468198; verified 2026-12-27
 - Bounder (48K) (bounder): `bounder.nex` e7af58f50e5f9aeb0f39c6219cd7e5ee, `bounder_sprites.nex` f87b664033e63d4ac7b1585c6e9395c0, `bounder_nooutline.nex` 527a027a882a7b194dcb1dc1c0f6d3e5; verified never
 - Brian Bloodaxe (The Edge, 1985, 48K) (brian_bloodaxe): `brian_bloodaxe.nex` bcc164ffc00ed6421872988f3bcc9ab7, `brian_bloodaxe_sprites.nex` 8f1973b110a87c2314da12beee810629; verified 2026-12-26
 - Battlecar Marauder (128K) (marauder): `marauder.nex` e70743399fd007ef02c47d44e66541ca, `marauder_sprites.nex` 500db8c7461a33aeafa184af0cf7e686; verified never

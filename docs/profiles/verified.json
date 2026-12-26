@@ -1342,6 +1342,42 @@
     }
    ]
   },
+  "9795f4987077ac8651f59fb7a6afaa0c": {
+   "game": "Bobby Bearing (48K)",
+   "doc": "bobby_bearing.md",
+   "nex": {
+    "plain": "28c1bce1b0acec50e7b23d25be10a50e",
+    "sprites": "5e17fdc526fbb32f44f8762f11468198"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9897 of the original's speed",
+    "pace": 0.9897,
+    "date": "2026-12-27"
+   },
+   "variants": [
+    {
+     "record": "bobby_bearing",
+     "game": "Bobby Bearing (48K)",
+     "doc": "bobby_bearing.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "28c1bce1b0acec50e7b23d25be10a50e",
+      "sprites": "5e17fdc526fbb32f44f8762f11468198"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9897 of the original's speed",
+      "pace": 0.9897,
+      "date": "2026-12-27"
+     }
+    }
+   ]
+  },
   "08e760e82721540898b57b8a1f277659": {
    "game": "Bomb Jack",
    "doc": "bomb_jack.md",
@@ -10093,6 +10129,48 @@
     }
    ],
    "edition_of": "sabre_wulf"
+  },
+  "bb0f8df09099c11a97ba48600894e1a1": {
+   "game": "Sai Combat (48K)",
+   "doc": "sai_combat.md",
+   "nex": {
+    "plain": "999dc3cca513ce910614c39212de9fe3",
+    "sprites": "ac8b0fad77f8a7f0c38e31c7e65c8f0a",
+    "nooutline": "c71273b56ca51e0cdddd281eb2d6c275",
+    "coloured": "b3feba9120f57d72feb98aa392e4af51",
+    "coloured_nooutline": "3402ca9c5514a15a3330c6a62a9bc988"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9961 of the original's speed",
+    "pace": 0.9961,
+    "date": "2026-12-27"
+   },
+   "variants": [
+    {
+     "record": "sai_combat",
+     "game": "Sai Combat (48K)",
+     "doc": "sai_combat.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "999dc3cca513ce910614c39212de9fe3",
+      "sprites": "ac8b0fad77f8a7f0c38e31c7e65c8f0a",
+      "nooutline": "c71273b56ca51e0cdddd281eb2d6c275",
+      "coloured": "b3feba9120f57d72feb98aa392e4af51",
+      "coloured_nooutline": "3402ca9c5514a15a3330c6a62a9bc988"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9961 of the original's speed",
+      "pace": 0.9961,
+      "date": "2026-12-27"
+     }
+    }
+   ]
   },
   "7361da94347c84bb24d30038efa16661": {
    "game": "Samurai Warrior: The Battles of Usagi Yojimbo (48K)",
