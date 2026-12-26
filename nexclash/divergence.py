@@ -76,7 +76,12 @@ survey of this very snapshot replayed every recording whole and states exec.game
 run) is a difference in R alone advisory: counted and said, no divergence. The rest stays strict. When the game's own code runs LD A,R
 in either machine all the same, the whole check runs again with R compared. A survey that was cut short proves nothing.
 
-Not modelled (as pacerun): contention, DMA time, 128K (refused). A re-sync copies the original's screen too: a build that keeps
+The pace is taken in a run of its own, with the ULA's waits on the clock of both machines (sk.contended_simulator: the 48K's; in the build the
+Next's, at 3.5 MHz only): a hook held to the real time of a routine that copies the screen would read slow beside an original without them
+(the_sentinel: 0.84 for 0.99). Only the pace comes from it: the verdict, the comparison and the passes are the run without the waits, where every
+key lands where it always did. What the second run finds and the first did not is said (`WITH THE ULA'S WAITS`), not judged.
+
+Not modelled (as pacerun, which has no contention at all): DMA time, 28 MHz wait states, 128K (refused). A re-sync copies the original's screen too: a build that keeps
 figures off the ULA shows the original's figure pixels until its next redraw. Exit 0 PASS (no divergence, or timing only), 1 FAULT,
 2 PARK (unknown), 3 no pass in the window (not measured).
 """
@@ -418,6 +423,9 @@ class Machine:
         self.watch = self.flow = None                # the declared bytes' Watch; what is read from a figure buffer, followed
         self.trace, self.build_code = None, frozenset()   # build_code: the build's own bytes in game memory, run as hook code
         self.r_read = None                           # where the game's own code ran LD A,R
+        self.wait = sim if hasattr(sim, 'waits') else None        # a sk.contended_simulator(): the ULA's waits go on the clock
+        if self.wait is not None:
+            sim.mmu = st['mmu'] if st is not None else None
         eds, R = sim.after_ED, self.R
         for k in (0x57, 0x5F):                       # LD A,I / LD A,R: P/V = 0 when an interrupt is taken right after
             def wrap(orig, k=k):
@@ -544,6 +552,8 @@ class Machine:
         frames = []                                     # hook calls an interrupt stopped, the last on top: [sp, return address, R,
                                                         # lost, exact place in the original, the call: inside .. trace.timed]
         ran = False                                     # trace: the last instruction was the hook's
+        ula, late = self.wait, 0                        # late: the T a replay has waited for the ULA (its cyc stands still)
+        at0 = self.cyc // 8 - R[25]                     # the replay's clock: this + R[25] + late
         prev = R[24]
         try:
             while True:
@@ -571,8 +581,8 @@ class Machine:
                     head = rp['ints'][0] if rp['ints'] else None
                     if type(head) is list:              # an interrupt the build took inside a hook call: by T from its entry
                         if key == head[1]:
-                            trace.mark = (head[1], R[25])
-                        if key == head[3] or trace.mark is not None and trace.mark[0] == head[1] and R[25] - trace.mark[1] >= head[2]:
+                            trace.mark = (head[1], R[25] + late)
+                        if key == head[3] or trace.mark is not None and trace.mark[0] == head[1] and R[25] + late - trace.mark[1] >= head[2]:
                             head = key
                     if head == key or owed is not None:
                         due, owed = owed if owed is not None else rp['ints'].pop(0), None
@@ -683,10 +693,17 @@ class Machine:
                     R[24] = (pc + 1) % 65536
                 else:
                     t0 = R[25]
+                    if ula is not None:
+                        ula.waits = 0
+                        ula.clock = (0 if nr.get(7, 0) & 3 or nr.get(8, 0) & 0x40 else (self.cyc // 8 if rp is None else at0 + t0 + late) % pacerun.FRAME_T)
                     ops[mem[pc]]()
                     if rp is not None:
+                        if ula is not None:
+                            late += ula.waits
                         continue
                     self.cyc += (R[25] - t0) * pacerun.MULT[nr.get(7, 0) & 3]
+                    if ula is not None and ula.waits:
+                        self.cyc += ula.waits * 8
                 if self.cyc >= self.next_int:
                     self.frame += 1
                     start, self.next_int = self.next_int, self.next_int + FRAME_C
@@ -1251,6 +1268,9 @@ NO_PASS = ('Divergence check: NOT MEASURED: the original never ran the pass addr
            'Name code the game runs once a game update, and the keys that start play (`- Pace pass:`, `- Pace start:`)')
 
 
+SEVERE = {'PASS': 0, 'UNMEASURED': 1, 'PARK': 2, 'FAULT': 3}
+
+
 def lines(res, horizon=None):
     out = []
     ds = res['divergences']
@@ -1299,6 +1319,16 @@ def lines(res, horizon=None):
                    'same state with another R; how the noise sounds is not compared' % loud)
     if res['ratio'] is not None:
         out.append('  pace over the strict windows (each from equal state): %.3f (original T / build T)' % res['ratio'])
+        ula, unpaced = res.get('ula'), res.get('unpaced', 0)
+        if ula and ula['used']:
+            out[-1] += ", the ULA's waits counted; %.3f without them" % res['ratio_plain']
+        elif ula:
+            out[-1] += ", WITHOUT the ULA's waits: the run with them measured too little (%d passes)" % ula['passes']
+        if unpaced * 2 > res['passes']:
+            out.append('  that pace stands for %d of %d passes; in the others a hook call was open' % (max(res['passes'] - unpaced, 0), res['passes']))
+        if ula and SEVERE[ula['verdict']] > SEVERE.get(res['verdict'], 0):
+            out.append("  WITH THE ULA'S WAITS the same keys land elsewhere, and that run is %s: look at it, it is not in this verdict: %s" % (
+                ula['verdict'], '; '.join('pass %d, frame %d: %s' % (d['pass'], d['frame'], d['why']) for d in ula['bad']) or '%d passes' % ula['passes']))
     if ds:
         f = ds[0]
         out.append('  first divergence: pass %d, frame %d: %s (%s)' % (f['pass'], f['frame'], f['cls'], f.get('byte') or
@@ -1372,7 +1402,22 @@ def run(z80, nex, at, start='', keys=None, frames=pacerun.FRAMES, ranges=(), pro
             r.seen = copy.deepcopy(s)
     if r_free and why is None:
         res['r_again'] = (r_free, res['r_read'] or 0)
+    if res['ratio'] is not None:
+        if progress:
+            progress("divergence: once more with the ULA's waits, for the pace")
+        om, cm, rm = machines(z80, nex, start, keys, ula=True)
+        real_pace(res, check(om, cm, at, frames, copy.deepcopy(ranges), spare=rm, progress=progress, screen=screen, r_free=why, recorded=rec))
     return res
+
+
+def real_pace(res, ula):
+    """The pace of `ula`, the same check with the ULA's waits on both clocks, into the report of the check without them. Nothing else of
+    the report changes. A second run with less than half the windows' time to go by measures too little: the first one's pace stays, and is said to."""
+    res['ratio_plain'], res['ula'] = res['ratio'], {k: ula[k] for k in ('verdict', 'passes', 'ratio', 'win_o', 'win_c')}
+    res['ula']['bad'] = [d for d in ula['divergences'] if d['cls'] != TIMING][:3]
+    res['ula']['used'] = ula['ratio'] is not None and ula['win_o'] * 2 >= res['win_o']
+    if res['ula']['used']:
+        res['ratio'] = ula['ratio']
 
 
 def recording_reads(rzx, ranges, stop=None, cache=None):
@@ -1447,9 +1492,11 @@ def recording_faults(ranges, rec):
     return out
 
 
-def machines(z80, nex, start='', keys=None):
-    """The original and the build as Machines, keys as pacerun.measure presses them; and a spare original for replays."""
+def machines(z80, nex, start='', keys=None, ula=False):
+    """The original and the build as Machines, keys as pacerun.measure presses them; and a spare original for replays. ula: with the ULA's
+    waits on their clocks."""
     from skoolkit.simulator import Simulator
+    from .sk import contended_simulator
     o, snap = pacerun.original_sim(z80)
     start = pacerun.start_keys(start)
     from .simrun import parse_keys
@@ -1457,10 +1504,10 @@ def machines(z80, nex, start='', keys=None):
     sched = pacerun.schedule(start, pacerun.KEYS.split(',') if keys is None else list(keys), after)
 
     def orig():
-        sim = Simulator(tap_memory(o.memory), {})
+        sim = (contended_simulator() if ula else Simulator)(tap_memory(o.memory), {})
         sim.registers[:] = list(o.registers)
         return Machine(sim, None, snap.tstates, sched)
-    c, st = pacerun.converted_sim(nex, snap.pc)
+    c, st = pacerun.converted_sim(nex, snap.pc, contended=ula)
     return orig(), Machine(c, st, snap.tstates, sched, pacerun.default_hook_code()), orig()
 
 
@@ -1558,14 +1605,16 @@ def _hook(delay, rfix, clobber=False, stray=False, paint=False, long=0, borrow=F
     return h
 
 
-def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=False, compose=None, low=False, slow=0, reads_r=False, two=False, again=False, noise=None, peek=False, **hk):
+def _pair(rng_page=0xA0, rom_read=False, attr_read=False, rom_diff=False, title=False, compose=None, low=False, slow=0, reads_r=False, two=False, again=False, noise=None, peek=False, ula=False, **hk):
     """(original Machine, build Machine, spare original) for a synthetic game and hook. isr: the interrupt routine is hooked too
     (JP 0x3980), its hook ends with a RET; 'bad': and loses B. two: a second routine with a hook that waits over a frame and hands R on with the
-    interrupts' fetches in it; 'bad': one too many."""
+    interrupts' fetches in it; 'bad': one too many. ula: with the ULA's waits."""
     from skoolkit.simulator import Simulator
-    from .sk import _rw_simulator
+    from .sk import contended_simulator, rw_simulator
+    if ula:
+        Simulator = contended_simulator()
     regs = {'PC': 0x8E00 if title else 0x8000, 'SP': 0xFF00, 'I': 0x90, 'R': 0x23}
-    rw = _rw_simulator()
+    rw = contended_simulator(rw=True) if ula else rw_simulator()
     mk = lambda mem, cls: cls(tap_memory(mem), dict(regs))
 
     def orig():
@@ -1629,6 +1678,98 @@ def _wrapped():
     return orig(), Machine(_rw_simulator()(tap_memory(game(0x3900)), dict(regs)), None, 0, [(0, None, [])], hook_code=lambda pc, st: 0x3900 <= pc < 0x3A00), orig()
 
 
+def _copies(at, src, dst, wait=0, count=3000):
+    """Code at `at`: LDIR count bytes from src to dst, a wait of `wait` x 26 T, then every register as one like it leaves them (R too) : RET."""
+    c = [0x21, src & 255, src >> 8, 0x11, dst & 255, dst >> 8, 0x01, count & 255, count >> 8, 0xED, 0xB0]
+    if wait:
+        c += [0x01, wait & 255, wait >> 8, 0x0B, 0x78, 0xB1, 0x20, 0xFB]                          # LD BC,wait : DEC BC : LD A,B : OR C : JR NZ
+    return c + [0x01, 0, 0, 0x11, 0, 0, 0x21, 0, 0, 0xAF, 0x3E, 0x23, 0xED, 0x4F, 0xC9]           # BC = DE = HL = 0 : XOR A : LD A,0x23 : LD R,A : RET
+
+
+def contention_cases():
+    """[problems]: the ULA's waits in the pace (real_pace()). A game that moves its screen (0x4800 to 0x4000) all the time, interrupts off, and builds whose hook moves other
+    memory and waits; the time to wait comes from SkoolKit's own contended simulator, not from ours. Then the Next's conditions, one by one."""
+    from skoolkit.cmiosimulator import CMIOSimulator
+    from skoolkit.simulator import Simulator
+    from .sk import contended_simulator, rw_simulator
+    bad = []
+
+    def game(src, dst, hook=None):
+        m = [0] * 65536
+        m[0x8000:0x8006] = [0xCD, 0x00, 0x81, 0xC3, 0x00, 0x80]
+        c = _copies(0x8100, src, dst)
+        m[0x8100:0x8100 + len(c)] = c
+        if hook:
+            m[0x8001:0x8003] = [0x00, 0x39]
+            m[0x3900:0x3900 + len(hook)] = hook
+        return m
+    regs = {'PC': 0x8000, 'SP': 0xFF00, 'I': 0x90, 'R': 0x23}
+
+    def run_one(src, dst, hook, ula):
+        o, b = (contended_simulator(), contended_simulator(rw=True)) if ula else (Simulator, rw_simulator())
+        mk = lambda cls, mem, **k: Machine(cls(tap_memory(mem), dict(regs)), None, 0, [(0, None, [])], **k)       # noqa: E731
+        res = check(mk(o, game(src, dst)), mk(b, game(src, dst, hook), hook_code=lambda pc, st: 0x3900 <= pc < 0x3A00), 0x8000, 40, spare=mk(o, game(src, dst)))
+        if res['verdict'] != 'PASS' or res['passes'] < 20:
+            bad.append('contention: a planted case is %s in %d passes: %s' % (res['verdict'], res['passes'], [d['why'] for d in res['divergences']][:2]))
+        return res
+
+    def ratio(src, dst, hook):
+        res, before = (run_one(src, dst, hook, False) for _ in range(2))
+        real_pace(res, run_one(src, dst, hook, True))
+        if {k: v for k, v in res.items() if k not in ('ratio', 'ratio_plain', 'ula')} != {k: v for k, v in before.items() if k != 'ratio'}:
+            bad.append("contention: the run with the ULA's waits changed more of the report than its pace")
+        if not res['ula']['used'] or not any("the ULA's waits counted; %.3f without them" % res['ratio_plain'] in x for x in lines(res)):
+            bad.append("contention: the report does not give both paces: %s" % [x for x in lines(res) if 'pace' in x])
+        return res['ratio'] or 0, res['ratio_plain'] or 0
+
+    def real(cls):                                          # T of 40 loops of the game that moves its screen
+        s = cls(game(0x4800, 0x4000), dict(regs))
+        for _ in range(40):
+            s.opcodes[0xCD]()
+            while s.registers[24] != 0x8000:
+                s.opcodes[s.memory[s.registers[24]]]()
+        return s.registers[25] / 40
+    with_ula, without = real(CMIOSimulator), real(Simulator)
+    held = round((with_ula - without) / 26)
+    fast, slow = (0xA800, 0xA000), (0x4800, 0x4000)         # moves with nothing to wait for, and in the screen
+    for name, screen, move, wait, test in (
+            ('held to the real time of a screen move', slow, fast, held, lambda new, old: 0.985 <= new <= 1.015 and old < 0.96),
+            ('the same held 10 % too long', slow, fast, held + round(with_ula * 0.1 / 26), lambda new, old: new < 0.96),
+            ('a slow hook with no screen in it', fast, fast, round(without * 0.1 / 26), lambda new, old: new < 0.96 and abs(new - old) < 1e-9),
+            ('a hook that moves the screen itself', fast, slow, 0, lambda new, old: new < old - 0.03)):
+        new, old = ratio(*screen, _copies(0x3900, *move, wait))
+        if not test(new, old):
+            bad.append('contention, %s: pace %.4f, without the ULA\'s waits %.4f' % (name, new, old))
+    # a second run that goes elsewhere: said, never the verdict; one that measured too little leaves the pace alone
+    res = run_one(*slow, _copies(0x3900, *fast, held), False)
+    far = dict(res, verdict='FAULT', win_o=res['win_o'] // 3, passes=3, ratio=0.5, divergences=[{'pass': 3, 'frame': 9, 'cls': FAULT, 'why': 'planted'}])
+    was = res['ratio']
+    real_pace(res, far)
+    text = ' '.join(lines(res))
+    if res['verdict'] != 'PASS' or res['ratio'] != was or 'that run is FAULT' not in text or 'planted' not in text or "WITHOUT the ULA's waits" not in text:
+        bad.append('contention: a second run that lost its way: verdict %s, pace %s for %s: %s' % (res['verdict'], res['ratio'], was, text))
+    # the same machines with interrupts in hooks, a hook over many frames and a planted side effect
+    for name, kw, want in (('a hook over many frames', {'two': True}, 'PASS'), ('a clobbered register', {'clobber': True}, 'FAULT')):
+        om, cm, rm = _pair(ula=True, **kw)
+        got = check(om, cm, 0x8000, 60, spare=rm)['verdict']
+        if got != want:
+            bad.append("contention, %s: %s with the ULA's waits, want %s" % (name, got, want))
+    # the Next: one screen move at each CPU speed, contention switched off, and the same addresses with other pages there: only the first waits
+    m = game(0x4800, 0x4000)
+
+    def took(nr, mmu=(255, 255, 10, 11, 4, 5, 0, 1)):
+        c = Machine(contended_simulator(rw=True)(tap_memory(m), dict(regs)), {'nr': dict(nr), 'mmu': list(mmu)}, 0, [(0, None, [])], hook_code=lambda pc, st: False)
+        c.cyc = 20000 * 8
+        c.go(0x8003, 3)
+        return (c.cyc - 20000 * 8) / pacerun.MULT[nr.get(7, 0) & 3]
+    base = took({7: 3})
+    for name, got, waits in (('3.5 MHz', took({}), True), ('7 MHz', took({7: 1}), False), ('14 MHz', took({7: 2}), False), ('NextReg 8 bit 6', took({8: 0x40}), False),
+                             ('NextReg 8 as the game has it', took({8: 0x10}), True), ('pages 40 and 41 at the screen', took({}, (255, 255, 40, 41, 4, 5, 0, 1)), False)):
+        if (got > base * 1.05) != waits or not waits and got != base:
+            bad.append('contention on the Next, %s: %d T, 28 MHz %d T, want %s' % (name, got, base, 'waits' if waits else 'none'))
+    return bad
+
+
 def _r_delta(sim, stop):
     r0 = sim.registers[15]
     for _ in range(40000):
@@ -1641,7 +1782,8 @@ def _r_delta(sim, stop):
 def selfcheck():
     """Test the tests: a do-nothing build (time only) passes with timing divergences; each fault build fails as a hook side
     effect. -> [problems]"""
-    bad = []
+    from .sk import contention_check
+    bad = contention_check() + contention_cases()
     cases = [('do-nothing build (random byte stirred in the wait loop)', {}, 'PASS'),
              ('no added time', {'delay': 1}, 'PASS'),
              ('clobbered register (C)', {'clobber': True}, 'FAULT'),
@@ -1897,8 +2039,10 @@ def _selfcheck_r():
                 say(name, 'want %s' % want)
         try:                                          # run() finds the folder's survey, and starts again when the game reads R
             for kw, want, again in (({'roff': 1}, 'PASS', False), ({'roff': 1, 'reads_r': True}, 'FAULT', True)):
-                machines = lambda *a: _pair(**kw)
+                machines = lambda *a, **k: _pair(**kw, **k)       # k: run()'s second pair, with the ULA's waits
                 res = run(z80, os.path.join(d, 'out', 'g.nex'), 0x8000, frames=6)
+                if 'ratio_plain' not in res:
+                    say('run() with %s' % kw, "no second run with the ULA's waits")
                 if res['verdict'] != want or ('R compared as always' in '\n'.join(lines(res))) != again:
                     say('run() with %s' % kw, '%s, want %s; %s' % (res['verdict'], want, lines(res)[-3:]))
         finally:

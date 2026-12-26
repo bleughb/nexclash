@@ -8,6 +8,9 @@ Stage: B2 passed 2026-12-23; next: a board test, the owner's look, B3. Inputs: T
 - Pace keys: X
 - Pace pass: 0xF510
 
+## New features
+- New feature: Joystick plays the game's keys (option)
+
 ## Snapshot and start (0b)
 48K; PC 0x8F28 (options menu "1. enter tir na nog / 2. save / 3. restore", waits on LAST-K); IM 1, EI, I = 0x3F; SP 0x5E19; border 0.
 Tested in the simulator from the snapshot: key 1 enters play (0xF429 runs 211 times in 900 frames; the picture shows the player at the Altar of the Seal). Held X makes the player walk (0x5ECF runs).
@@ -139,6 +142,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 ## Lessons
 - [local: a figure of lines on a ground of one colour a view] worked: lines in the view's ink, inside and outline in its paper keep the original's drawing and still hide the scenery behind; two hooks where the game colours a view write three palette entries. Sign: a white figure looks pasted on.
 - [local: a new view's figures are drawn before its copy] failed: the design said the list is empty at 0x652F; 0x63DA / 0x63E2 draw them just before it. A replay that counted the plots since the last erase at each copy showed it in 6,000 frames, before any hook
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [kb lesson.back-buffer-copy-and-sprite-commit-timing: measure the copy's end with contended memory] failed: the plan's beam numbers (copy ends at line 119, always ahead) came from a replay without contended memory; the contended simulator says 143, behind the beam from about line 110. Worked: the copy at 28 MHz, then a wait for the line where the original goes on, so later drawing on the screen keeps its place
 - [local: a saved game that is the whole program] failed: neither survey nor design looked at what "save game" writes; it is 0x5E24-0xF535 with every hook in it. Worked: the game's own bytes on the tape, the hooks back after save and load
 - [local: pictures XORed onto a drawn face] failed: every picture of the shared plotter as a sprite put white rings into Nathair's face and a block into the water; found by looking at one emulator picture for each picture number of the whole recording

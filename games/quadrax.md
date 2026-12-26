@@ -5,6 +5,9 @@ Techniques: `patch.display-atomic-switch`, `patch.restore-speed`
 ## Next session
 Stage: beta release (B2 passed); B3 is optional. Inputs: Quadrax (1994)(Ultrasoft)(SK).z80 sha256 3ac262de453a, rec.rzx sha256 d7ea3b6be806 (the folder's recording 47AMRAK, one level, 12272 frames). Builds: quadrax.nex, quadrax_sprites.nex, options quadrax_nooutline.nex and quadrax_joystick.nex. Start with: `python tools/runner.py -d FOLDER next`.
 
+## New features
+- New feature: Joystick plays the game's keys (option)
+
 ## Snapshot and start (0b)
 48K; PC 0x8F6D (menu loop, after EI : HALT); IM 2, I = 0x3A, vector table of 0xFF (handler at 0xFFFF); SP 0xFFEC; border 0.
 Tested in the simulator from the snapshot: the menu waits (1 Start, 2 password, 3 players, 4 and 5 controls); key 1 starts level 1 with both explorers drawn (0xF7D8 runs 282 times in 900 frames). Movement keys are chosen in menu items 4 and 5; not tested.
@@ -98,6 +101,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Hook after the rub-out: once a pass (0.31 a frame), about 1,150 T; the sprites are set at most 7,293 T after the frame interrupt (the picture starts at 14,336 T; interrupts are off, so the distance is the rub-out's own length); the other three hooks run only when a level starts or ends.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [kb lesson.check-patch-sites-for-self-modification] failed: the design read the figure routine and missed that the byte 0xF9B2 is written with an instruction that blanks the picture: an explorer that blinks when chosen would have been shown steadily. Evidence: 0x932F-0x9350. Warning sign: an operand or opcode written into a drawing routine that the design does not explain; list them all at A1.
 - [kb lesson.other-screen-writers-hide-figures] failed: the design hid the figures for a menu and a message that write one text row only; the original leaves them on show. Read what a menu writes before hiding for it.
 - [kb lesson.r-fixup-keeps-interrupt-counts] failed: a hook that takes the game's EI / HALT / DI holds the HALT inside the hook; R then depends on how long it waits and no check can prove it was given back (the divergence check says unknown at every pass). A site a fixed time after the wait, with interrupts off, gave exact R and kept the wait the game's own. Cost: one move of the hook at B2. Warning sign: an interrupt taken inside a hook.

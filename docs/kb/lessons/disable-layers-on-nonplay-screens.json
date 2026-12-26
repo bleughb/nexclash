@@ -16,7 +16,7 @@
    "quote": "Checked in MAME by the contributor (2026-10-13)."
   },
   {
-   "game": "games/rainbow_islands.md",
+   "game": "games/rainbow_z80n_design.md",
    "text": "Non-play screens (main loop start 65029, play state ended 65076: death / continue / round end / game over) go through alt-ROM stubs that write NextReg $15 = 0 (sprites off) before the original call; the next commit sets $15 = 1.",
    "shown_on": "unknown",
    "quote": "death / continue / round end / game over: CALL 23643) -> alt-ROM stubs NextReg $15 = 0 (sprites"

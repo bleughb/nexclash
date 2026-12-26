@@ -67,9 +67,9 @@ NSPR = 54
 
 # The sprite colours (RRRGGGBB), one fixed colour a figure type: change them here. The can alone has two: the game's own
 # (empty white, filled yellow), which tell the player whether he carries oil.
-WHITE, BLACK, MAGENTA, YELLOW = 0xB6, 0x00, 0xA2, 0xB4
+WHITE, BLACK, MAGENTA, YELLOW, CYAN = 0xB6, 0x00, 0xA2, 0xB4, 0x16
 FIGURES = ['PLAYER', 'ARAB', 'CAN', 'FULLCAN', 'DROP', 'OIL']
-INKS = dict(zip(FIGURES, [WHITE, MAGENTA, WHITE, YELLOW, YELLOW, YELLOW]))
+INKS = dict(zip(FIGURES, [CYAN, MAGENTA, WHITE, YELLOW, YELLOW, YELLOW]))
 OUTLINE = BLACK                 # one colour for every figure's outline
 PAINTS = [0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0xE0, 0x1C, 0x1F, 0xFC, 0xFF]   # entries 4-15 of every figure, for paint
 VISIBLE_METHOD = ('per figure drawn, the colour cells under its ink: a cell holds a figure colour when the hooked draw wrote the '
@@ -191,6 +191,19 @@ def pattern(k, v, cmap=None):
                 r = f[16 * ty + y][16 * tx:16 * tx + 16]
                 out += bytes(r[i] << 4 | r[i + 1] for i in range(0, 16, 2))
     return bytes(out)
+
+
+def painted(k, v, cmap):
+    """A picture's values as its patterns hold them with a paint map (the checks' model)."""
+    data, (x0, w) = pattern(k, v, cmap), spread(k, v)
+    cols, out = columns(w), {}
+    for t in range(len(data) // 128):
+        for j, byte in enumerate(data[128 * t:128 * t + 128]):
+            x, y = 16 * (t % cols) + 2 * (j % 8), 16 * (t // cols) + j // 8
+            for i, n in enumerate((byte >> 4, byte & 15)):
+                if n:
+                    out[x + i - 1 + x0, y - 1] = n
+    return out
 
 
 def spread(k, v):
@@ -600,7 +613,10 @@ class Model:
             pics = pictures(m)
             key_ = (name, k)
             body = bodies(pics, self.notes)[key_].body if key_ in pics else None
-            e = self.cache[name, k, raw] = (h, w, ink, None if body is None else values(ink, body, self.outline))
+            v = None if body is None else values(ink, body, self.outline)
+            if v is not None and self.cmap:
+                v = painted(key_, v, self.cmap)
+            e = self.cache[name, k, raw] = (h, w, ink, v)
         return e
 
     def figure(self, m, ix, wide, mirrored):

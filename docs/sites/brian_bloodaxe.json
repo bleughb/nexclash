@@ -108,6 +108,25 @@
    "note": "colour byte of the object record at hand"
   },
   {
+   "name": "local.death.hat",
+   "addr": "0x6CF9",
+   "bytes": "cd826ac1",
+   "mask": "ffffffff",
+   "note": "the death's loop (0x6CEB): CALL 0x6A82, the plain store of the helmet (the top 7 rows of Brian's graphic), one line lower each of 16 steps. Patched: CALL e_hat"
+  },
+  {
+   "name": "local.death.hat_plot",
+   "kind": "value",
+   "value": "0x6A82",
+   "note": "the plain store: the plotter with its store set to LD (HL),A"
+  },
+  {
+   "name": "local.death.clear_ret",
+   "kind": "value",
+   "value": "0x6CF1",
+   "note": "the return address of the death's CALL 0x6C15 (the box clear): tells that clear from the others"
+  },
+  {
    "name": "local.clear.call",
    "addr": "0x6C1B",
    "bytes": "cdf05c21",
