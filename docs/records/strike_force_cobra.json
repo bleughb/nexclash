@@ -60,11 +60,11 @@
   },
   "sprites": {
    "file": "strike_force_cobra_sprites.nex",
-   "md5": "f264a7256f4f0966711718c6c0a67760"
+   "md5": "07162c37c33f5557b8bd153c2b1195ac"
   },
   "nooutline": {
    "file": "strike_force_cobra_sprites_nooutline.nex",
-   "md5": "f70eb566796951bb1238bea128b7c8d1"
+   "md5": "87a5bb9f68ab248886d09bfece1e4ec9"
   }
  },
  "repro": [],
@@ -207,13 +207,13 @@
   "via": "registered"
  },
  "speed": {
-  "build": "f264a7256f4f0966711718c6c0a67760",
-  "pace": 1.0,
-  "worst": 1.0,
+  "build": "07162c37c33f5557b8bd153c2b1195ac",
+  "pace": 1.0048,
+  "worst": 1.0036,
   "how": "emulator (JNext), start + speed test against strike_force_cobra.nex",
-  "frames": 1447,
-  "updates": 1253,
-  "date": "2026-12-25"
+  "frames": 2887,
+  "updates": 1085,
+  "date": "2026-12-26"
  },
  "mark": {
   "mark": "beta",
@@ -265,6 +265,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "07162c37c33f5557b8bd153c2b1195ac",
+    "note": "the soldiers black, as in the original, with dark white inside and a dark white line"
    }
   ]
  }
