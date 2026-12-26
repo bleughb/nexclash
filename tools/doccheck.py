@@ -224,7 +224,7 @@ def paint_shape(mod, load=None):
             unsure.append('no room for outlines, the owner decides: ' + got)
         elif isinstance(m.RECOLOUR, dict) and m.RECOLOUR:
             from nexclash import figpaint
-            bad += [OUTLINE + ': ' + x for x in ([] if callable(getattr(m, 'paint_figures', None)) else ['no paint_figures']) + figpaint.problems(got)]
+            bad += [OUTLINE + ': ' + x for x in ([] if any(callable(getattr(m, f, None)) for f in ('paint_figures', 'dress_figures')) else ['no paint_figures']) + figpaint.problems(got)]
     try:
         got = m.scenery_map(lambda a: 0)
         if not isinstance(got, dict) or (got.get('attrs') is None and got.get('tiles') is None):
