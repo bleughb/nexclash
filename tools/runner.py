@@ -5457,7 +5457,7 @@ def _nexload_used(ctx, nexes):
     start, keys, _ = _pace_inputs(ctx)
     sim, sn = pacerun.original_sim(snap, allow128=True)
     sched = pacerun.schedule(start or NEXLOAD_KEYS, _held(keys), 600)
-    return lost, nextboot.first_use(sim, addrs, NEXLOAD_FRAMES, sched, sn.tstates), unfollowed
+    return lost, pacerun.first_use(sim, addrs, NEXLOAD_FRAMES, sched, sn.tstates), unfollowed
 
 
 def _nexload_row(ctx, nexes):
@@ -6311,8 +6311,8 @@ def selfcheck():
     bad += selfcheck_user()
     bad += trialchecks.selfcheck() + selfcheck_trials()
     bad += bulkmode.selfcheck() + selfcheck_bulk() + selfcheck_precheck() + selfcheck_reuse()
-    from nexclash import nextboot
-    bad += nextboot.first_use_selfcheck()
+    from nexclash import pacerun
+    bad += pacerun.first_use_selfcheck()
     return [b for b in bad if b]
 
 
