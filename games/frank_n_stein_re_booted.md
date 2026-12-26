@@ -64,6 +64,10 @@ sheet). GATE: CHECK, 1 CALL site never reached. Colour clash: yes (22.8% of fram
 - Holes: a non-ink pixel shut in by ink is black body; one joined to the outside is transparent.
 - Figure mask: none
 - Attribute squares: none: the figures' colour boxes go to the shadow only.
+- Look moment 1: same room; player, snake, drum and pair solid, colours clear, nothing left behind; the build's picture is a few steps later (clock 2:54 against 2:55), the player just past the platform's end.
+- Look moment 2: same room, every figure in the same place; solid, colours clear, nothing left behind; no two figures overlap.
+- Look moment 3: same room; the player beside the cyan snake, both solid and told apart by colour, nothing left behind; drum and pair in place.
+- Look moment 4: same room; player, snake, drum and pair solid, colours clear, nothing left behind; poses differ by the moment, not by the figure.
 - Colour table, player (worst place: before the snake of level 1, where the original turns him cyan): dark white on black beside red platforms, violet springs and a cyan rope: readable in the pictures looked at (levels 1, 2 and 35).
 - Leaving on the left: x 248-255 means -8 to -1: the sprite is half out of the picture on the left. Pixels the original leaves in column 31 then are not shown.
 - Way a figure ends: (1) its next move; (2) a record with height 0; (3) the screen cleared; (4) a message box; (5) the player when no life is left: the game paints his start cells black (0xB3E3 returns from 0xDF72), then moves him there, unseen: his sprites go with that move.
@@ -84,6 +88,7 @@ sheet). GATE: CHECK, 1 CALL site never reached. Colour clash: yes (22.8% of fram
 - Unconvertible: the lamps, springs, objects and the lever keep their cells' colours as in the original.
 - Design asks: effects, see-through, unconvertible
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-26, pace 0.9961 (emulator) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
 
 ## Build (B1)
 - Verify: at every hook the original and the build run from the same state and must end the same: registers, all memory (dead stack apart), the shadow = the colours the original has on its screen. The two screens may differ only by the pictures of the game's own records and by cells the mover painted. At every interrupt, sound and clearing the sprites on show must be those records' pictures, places and colours; none changes while the picture is drawn; none is shown that the original hides in black.
