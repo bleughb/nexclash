@@ -402,7 +402,7 @@
    "doc": "alter_ego.md",
    "nex": {
     "plain": "d8b512825a48cfce9b91a61a0a8aa545",
-    "sprites": "37649cedbd05268f8626873ac6b8d5a7"
+    "sprites": "e3fc144d5ba44a8261902088feff8f56"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -410,7 +410,8 @@
    "speed": {
     "text": "full speed",
     "pace": 1.0,
-    "date": "2026-12-23"
+    "worst": 0.9999,
+    "date": "2026-12-26"
    },
    "variants": [
     {
@@ -421,14 +422,15 @@
      "proof": "differential",
      "nex": {
       "plain": "d8b512825a48cfce9b91a61a0a8aa545",
-      "sprites": "37649cedbd05268f8626873ac6b8d5a7"
+      "sprites": "e3fc144d5ba44a8261902088feff8f56"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
       "text": "full speed",
       "pace": 1.0,
-      "date": "2026-12-23"
+      "worst": 0.9999,
+      "date": "2026-12-26"
      }
     }
    ]
@@ -8920,17 +8922,17 @@
    "doc": "pippo.md",
    "nex": {
     "plain": "6ee5e513d7dc48fd33cfdc353f3ad8d9",
-    "sprites": "448979fb68a61c6aafbee9be79f1d751",
-    "sprites_nooutline": "7f7a0f7b79f4b549b670605d6e0dd572",
-    "sprites_original": "8e53d840478329e695c0410fad6d0982",
-    "sprites_steps": "c8705f83fe10d0a29bdf6c1922b2c7b8"
+    "sprites": "0034dc967164c633bf97b4fad5cbfbb9",
+    "sprites_nooutline": "58f46f7ba9488c5df0d92fb5c79909ad",
+    "sprites_original": "e99f8eaefe4e4202b2f49dc8ab5b09cb",
+    "sprites_steps": "1bc6e9b3d26aba9bae1cde7131f82bb4"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9954 of the original's speed",
-    "pace": 0.9954,
+    "text": "full speed",
+    "pace": 1.0034,
     "date": "2026-12-23"
    },
    "variants": [
@@ -8942,16 +8944,16 @@
      "proof": "differential",
      "nex": {
       "plain": "6ee5e513d7dc48fd33cfdc353f3ad8d9",
-      "sprites": "448979fb68a61c6aafbee9be79f1d751",
-      "sprites_nooutline": "7f7a0f7b79f4b549b670605d6e0dd572",
-      "sprites_original": "8e53d840478329e695c0410fad6d0982",
-      "sprites_steps": "c8705f83fe10d0a29bdf6c1922b2c7b8"
+      "sprites": "0034dc967164c633bf97b4fad5cbfbb9",
+      "sprites_nooutline": "58f46f7ba9488c5df0d92fb5c79909ad",
+      "sprites_original": "e99f8eaefe4e4202b2f49dc8ab5b09cb",
+      "sprites_steps": "1bc6e9b3d26aba9bae1cde7131f82bb4"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9954 of the original's speed",
-      "pace": 0.9954,
+      "text": "full speed",
+      "pace": 1.0034,
       "date": "2026-12-23"
      }
     }
