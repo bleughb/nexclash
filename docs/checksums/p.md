@@ -3,7 +3,7 @@
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
 Every game's verified outputs (`selftest.py` rebuilds them; the record says how):
 
-- Prince of the Yolkfolk (Dizzy 6) (dizzy6): `Dizzy6.nex` 0b29b580915cb360df5837cff95032d2, `Dizzy6_sprites.nex` 6f22200d2cbd27d07ae0273f34dba6fc; verified 2026-12-23
+- Prince of the Yolkfolk (Dizzy 6) (dizzy6): `Dizzy6.nex` 0b29b580915cb360df5837cff95032d2, `Dizzy6_sprites.nex` 6f22200d2cbd27d07ae0273f34dba6fc; verified 2026-12-27
 - Pyjamarama (pyjamarama): `pyjamarama.nex` 443377971b57154c94b8d14dcdf6907e, `pyjamarama_sprites.nex` a1c61cf5c241ce0b04067b934d5998d3, `pyjamarama_enhanced.nex` 04dcb98c887222a4aa3e6a334267f22f; verified 2026-12-03 (machine-played)
 - Pac-Mania (128K) (pac_mania): `pac_mania.nex` bc15fe9dcd3a22845f7dc4452728a257, `pac_mania_sprites.nex` e4be5991e042acae5b23b88faf3d1ede, `pac_mania_enhanced.nex` e6f3e7cfcfce3104cb4c1e867a2b77f2; verified 2026-12-02 (machine-played)
 - Pentagram (pentagram): `pentagram.nex` 718d6a4fd3ece6df3db60c53434b3415, `pentagram_sprites.nex` 8fa89e9acb35245bd0695ab067a059b7, `pentagram_enhanced.nex` e2b342b349b1cdbfc3bcc28a75683ea5, `pentagram_loading.nex` eccd4ef26576435ed8a29c7da29e86cb, `pentagram_sprites_loading.nex` 795ff97eba947bd9ad3e2a9c976f03cb, `pentagram_enhanced_loading.nex` c69d345bc266693dd0d83eb0fcd9c061; verified 2026-12-02
