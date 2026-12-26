@@ -103,7 +103,7 @@
   },
   "sprites": {
    "file": "finders_keepers_sprites.nex",
-   "md5": "a97d01720fa00582ffccb5751a03f39f"
+   "md5": "6fb74817fa2c3c3263bdce1db6e82823"
   }
  },
  "repro": [],
@@ -150,8 +150,8 @@
  ],
  "checked": {
   "deps": {
-   "asm/finders_keepers_hooks.asm": "056b13ab3cef6a4d",
-   "docs/profiles/finders_keepers.json": "aed22033998a6542",
+   "asm/finders_keepers_hooks.asm": "21700cd716c520b7",
+   "docs/profiles/finders_keepers.json": "c3f94eea0b930dec",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "44f7890e3c16fd7f",
    "nexclash/buildcore.py": "d743e17d853f8078",
@@ -169,9 +169,9 @@
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "4ff89be0268cb35a",
-   "nexclash/finders_keepers.py": "1ac62175d6d7f158",
+   "nexclash/finders_keepers.py": "4c7245f9e347e961",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
@@ -202,12 +202,11 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "ab9c7c5260ce24c8",
-   "proof": "1764d497da6a21d1",
+   "recipe": "094d39d2685ff831",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "d94b1715686223f6"
   },
-  "date": "2026-12-25",
+  "date": "2026-12-26",
   "accepted": "finders_keepers",
   "via": "row"
  },
@@ -303,13 +302,13 @@
   "next_experiment": "A human recording through the castle rooms: replay IDENTICAL with every negative control caught."
  },
  "speed": {
-  "build": "a97d01720fa00582ffccb5751a03f39f",
+  "build": "6fb74817fa2c3c3263bdce1db6e82823",
   "pace": 0.9978,
   "worst": 0.9867,
   "how": "emulator (JNext), start + speed test against finders_keepers.nex",
   "frames": 1440,
   "updates": 1094,
-  "date": "2026-12-25"
+  "date": "2026-12-26"
  },
  "mark": {
   "mark": "bronze",
@@ -343,6 +342,12 @@
     "date": null,
     "build": "a97d01720fa00582ffccb5751a03f39f",
     "note": "the original's speed: the figures' pictures go to the sprites 2.5 times as fast"
+   },
+   {
+    "version": "1.2",
+    "date": null,
+    "build": "6fb74817fa2c3c3263bdce1db6e82823",
+    "note": "no figures left over the get, trade and list windows"
    }
   ]
  }
