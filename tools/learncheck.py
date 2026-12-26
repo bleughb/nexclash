@@ -302,6 +302,8 @@ def _check_tag(kind, arg, game_text, cs, ps, ctx):
         arg = arg.split(':')[0].strip()                     # [kb lesson.<id>: what this game adds]
         if not (arg in ids if ids is not None else re.fullmatch(r'lesson\.[a-z0-9-]+', arg)
                 and os.path.exists(os.path.join(KB, arg[7:] + '.json'))):
+            if not arg.startswith('lesson.'):
+                return 'a shared lesson is tagged with its whole id: [kb lesson.%s], not [kb %s]' % (arg, arg)
             return 'no shared lesson "%s" in docs/kb/lessons/ (add the file in the same change)' % arg
     elif kind == 'none':
         if not re.match(r':\s*\S.{6,}', arg):
@@ -494,7 +496,7 @@ def tag_targets(kind, arg):
     """The repo files a [card]/[tool]/[kb]/[doc] tag names (one of them must change with the lesson). -> list of paths."""
     arg = arg.strip()
     if kind == 'kb' or (kind == 'card' and arg.startswith('lesson.')):
-        return ['docs/kb/lessons/%s.json' % arg.split(':')[0].strip()[7:]]
+        return ['docs/kb/lessons/%s.json' % re.sub(r'^lesson\.', '', arg.split(':')[0].strip())]
     if kind == 'card':
         return ['docs/techniques/%s.md' % arg.split()[0]] if arg else []
     if kind == 'doc':
@@ -561,7 +563,8 @@ def unreached_items(rel, old, new, changed, read=_text_here):
                          else 'change it in a toolkit PR, or on a game branch, which may not change shared code or docs, tag '
                               'it [backlog ...] / [deferred ...]'))
             bad.append(('%s: lesson %d is tagged [%s%s] but %s is not changed in this diff: %s '
-                        '(or tag it [local: why] / [deferred ...]): %s' % (rel, i, kind, arg, ' or '.join(ts), where, item[:60]),
+                        '(or tag it [local: why] / [deferred ...]; one that names shared code cannot be [local]: '
+                        '[deferred Open: reconsider when ...] and a "## Open" section): %s' % (rel, i, kind, arg, ' or '.join(ts), where, item[:60]),
                         kind, ts))
     return bad
 
@@ -590,6 +593,25 @@ def changed_files(base):
     except (OSError, subprocess.CalledProcessError):
         return None
     return {f for f in out if f}
+
+
+def lesson_data_problems(paths):
+    """The lesson files of this diff against the knowledge store's own limits (claim and evidence length, quotes copied
+    exactly): doccheck and CI check them, so the stage does too. -> problems."""
+    import knowledge
+    mine = {p for p in paths if lesson_file(p) and os.path.exists(os.path.join(ROOT, p))}
+    if not mine:
+        return []
+    return [x for x in knowledge.check_lessons(knowledge.cards(), knowledge.predicates()) if x.split(': ', 1)[0] in mine]
+
+
+def change_problems(rel, old, new, paths, added=(), read=_text_here):
+    """What the full check would fail on for this change of one game's notes, beyond their format: a tagged lesson that
+    reaches no shared target in the diff, and the diff's lesson files (limits; `added`: the new ones, which must also say
+    their machine). old: the notes at the merge base; paths: every changed repo path. -> problems."""
+    bad = unreached(rel, old, new, paths, read) if rel in paths else []
+    bad += lesson_data_problems(paths)
+    return bad + [x for x in (machine_problem(p, read(p)) for p in sorted(added) if read(p) is not None) if x]
 
 
 def record_docs():
@@ -734,6 +756,7 @@ def check(ctx=None):
     for rel in sorted(changed or ()):
         if base and os.path.exists(os.path.join(ROOT, rel)):
             bad += unreached(rel, _at_base(base, rel), open(os.path.join(ROOT, rel), encoding='utf-8').read(), paths)
+    bad += lesson_data_problems(paths)
     for rel in sorted(p for p in paths if fnmatch.fnmatch(p, 'docs/kb/lessons/*.json') and not _at_base(base, p)):
         if os.path.exists(os.path.join(ROOT, rel)):
             bad += [x for x in [machine_problem(rel, open(os.path.join(ROOT, rel), encoding='utf-8').read())] if x]
@@ -824,6 +847,9 @@ def selfcheck():
     for kind, arg, ok in (('card', 'lesson.a', True), ('card', 'lesson.a: here too', True), ('card', 'lesson.b', False)):
         if (_check_tag(kind, arg, '', {}, {}, {'kb': {'lesson.a'}}) is None) != ok:
             bad.append('a shared lesson tagged as a card: %r' % arg)
+    if tag_targets('kb', 'a-r-means-x') != ['docs/kb/lessons/a-r-means-x.json'] \
+            or '[kb lesson.a-r-means-x]' not in (_check_tag('kb', 'a-r-means-x', '', {}, {}, {'kb': set()}) or ''):
+        bad.append('a [kb] tag without "lesson.": the file name is cut or the form is not said')
     if 'needs a name' not in (_check_tag('tool', ' ', '', {}, {}, {}) or ''):
         bad.append('a bare [tool] tag: no plain message')
     for arg, ok in (('lesson.a', True), (' lesson.a: seen here too', True), ('lesson.b', False), ('', False)):
@@ -890,6 +916,7 @@ def selfcheck():
         if (machine_problem('l.json', json.dumps(e)) is None) != ok:
             bad.append('machine decision %r' % e)
     bad += capture_selfcheck()
+    bad += lesson_limits_selfcheck()
     return bad
 
 
@@ -939,6 +966,21 @@ def lesson_files_selfcheck():
             if any(lesson_file(t) for t in ts) or 'may not change shared code' not in why:
                 bad.append('lesson files: %s (shared code / docs) is sent to a game branch: %s' % (tag, why))
     return bad
+
+
+def lesson_limits_selfcheck():
+    """A lesson file of the diff that the knowledge store refuses fails here too, and at stage close (change_problems)."""
+    import knowledge
+    one = sorted(glob.glob(os.path.join(KB, '*.json')))[0]
+    rel = os.path.relpath(one, ROOT).replace(os.sep, '/')
+    keep = knowledge.check_lessons
+    knowledge.check_lessons = lambda cs, preds: ['%s: claim over the limit' % rel, 'docs/kb/lessons/not-in-diff.json: x']
+    try:
+        got = change_problems('games/g.md', '', '', {rel})
+        none = change_problems('games/g.md', '', '', {'games/h.md'})
+    finally:
+        knowledge.check_lessons = keep
+    return [] if got == ['%s: claim over the limit' % rel] and not none else ['lesson limits of the diff: %r %r' % (got, none)]
 
 
 def capture_selfcheck():

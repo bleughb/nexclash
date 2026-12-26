@@ -167,10 +167,9 @@ def cell(rec):
 
 def current_version(rec):
     """The version of the record's own build: its `version`, else the latest version the history ties to that build, else 1.0."""
-    if rec.get('version'):
-        return str(rec['version'])
-    cur = build_of(rec.get('outputs'))
-    return next((h['version'] for h in reversed((rec.get('mark') or {}).get('history', [])) if cur and h.get('build') == cur), '1.0')
+    sys.path.insert(0, ROOT)
+    from nexclash import nxcout
+    return nxcout.current_version(rec)
 
 
 def build_of(outputs):
@@ -700,7 +699,7 @@ def _judge(rule, f, build):
         if word != 'yes':
             return 'not_judged', 'the notes do not say whether the original has a see-through effect (`%s`)' % seethrough.NOTE_KEY
         why = seethrough.option_problem(notes, f.get('toggles'))
-        return ('not_met', 'no `%s` option' % seethrough.MENU) if why else ('met', '')
+        return ('not_met', 'no `%s` option' % seethrough.option_needed(notes)) if why else ('met', '')
     line = figoutline.setting(notes)[0]
     if how == 'outline':
         if line is None:
