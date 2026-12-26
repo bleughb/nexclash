@@ -28,13 +28,13 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - Roles: 0x7FFF draws the hero (Sir Fred), called from 36 places: 0x84AA moves the last frame's 16x24 buffer 0x8436 to 0x8466 and clears 0x8436, 0x80F7 composes the new frame into 0x8436 by XOR from part tables, then 0x8005-0x8055 XORs the new frame on (0x8083, 0x809D) and the old one off (0x80C7, 0x80E1), interleaved, 24 rows each. No mask. 0x6CF0 prints the room's 8x8 tiles; 0x893E XORs the rope's points; 0x6C8A writes attributes only.
 - Chosen: patch.xor-overlay-keep-ula (render.composition.xor true: 0x809D XOR (HL), 0x80E1 XOR (HL); design.figures_in_front true: standing answers item b, figures solid and in front). The game's own XOR stores stay, so the ULA screen stays byte for byte the original's (any screen read by the game is unchanged); the hero sprite is solid over every pixel the XOR touched, so the XOR image is never seen. Rejected: patch.xor-shadow and patch.attribute-shadow (mem.hook_page_slot_free false), patch.scratch-redirect (no back buffer), patch.pixel-ownership (other writers over the hero's bytes).
 - Design asks: effects, see-through, outlines, colour none, unconvertible
-- Player colour: dark white
+- Player colour: game ink 6, bright 1: blank cells of his window are bright yellow on 36 of 43 screens (2026-12-26; cyan, green in places: cells); one fixed colour, the black outline kept
 - Effects in this game: the 0x893E point line (rope) and any flash stay as the original (standing answer item a).
 - Figure outline: shape: the hero has no mask (0x809D and 0x80E1 XOR the graphic only), so the solid shape (the figure and the pixels it encloses) gets a 1-pixel outline directly above, below, left or right of it, never diagonal, in one fixed colour (black); on by default, the NXC option `No figure outlines` (figoutline.toggle) gives the build without it.
 - See-through: no: the XOR shows scenery inside the hero's shape and inverts it (3878 frames), the XOR-broken look; standing answer item b: solid inside his shape, front hides back.
 - Unconvertible: anything the hooks cannot convert stays as the original and is listed (standing answer item d).
 - Approved by standing answers of 2026-12-19 (sha256 6cb60d1f120d39a4447a7dce443717e7a2e47d1f3ce8943ba5551c6fb0b8695c): 2026-12-19, "your list is good"
-- Look moment 1: same room (1.4's own pictures): he sits against the rock after his fall, whole, dark white from hat to boots where the original has him yellow, cyan and green; one cyan petal pixel of the flower behind shows in the open notch between hat and nose
+- Look moment 1: same room (1.4's own pictures): he sits against the rock after his fall, whole, dark white from hat to boots (1.4) where the original has him yellow, cyan and green; one cyan petal pixel of the flower behind shows in the open notch between hat and nose
 - Look moment 2: same room; he stands at the rock wall, whole, black round the belt buckle, scenery black between his legs, a black row under his boots; no cyan or green on him; the rope hangs askew as in the original
 - Look moment 3: same room; the same pose, solid, dark white; the flower's leaves stand whole at his left; the rest as in the original; nothing of an older pose
 - Look moment 4: same room; the knight unmoved and whole, his foot clear of the red rock; the snake at another place in the grass than in moment 3, as in the original; no square or trail behind it
@@ -67,7 +67,7 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - Default 1: met: every figure the shared mover 0x8017 draws (22 CALL sites and 0x7FFF falling in) is a sprite set, keyed by place, rows and image; verify: the sprite layer against the toggle model after every hook.
 - Default 2: met: only the mover entry, the two clears, a blast's end and the curtain's line are hooked (docs/sites/sir_fred.json); tiles, rope, colour writer, HUD and ROM text are unpatched; the ULA is the original's byte for byte, but for a move that goes on.
 - Default 3: met: depth is the draw order: a later draw takes higher sprites, a figure drawn again where it is comes to the front (B2); verify: the hooks' list order against the model's; negative neg_front caught.
-- Default 4: met: one fixed colour a figure, never read from the screen (Colours): the hero dark white (palette offset 7) in every state, the second person bright yellow, every other graphic the colour of nexclash/sir_fred.py GFX_COLOURS; lines and outline black; verify: colours and indexes against the model per pixel, a made-up case a state; negatives neg_col, neg_rows, neg_seam, neg_diag, neg_thick and the 1.1 colour table caught.
+- Default 4: met: one fixed colour a figure, never read from the screen (Colours): the hero bright yellow (14) in every state, the second person too, every other graphic the colour of nexclash/sir_fred.py GFX_COLOURS; lines and outline black; verify: colours and indexes against the model per pixel, a made-up case a state; negatives neg_col, neg_rows, neg_seam, neg_diag, neg_thick and the 1.1 colour table caught.
 - Default 5: met: figures stay as long as the original shows them, and no longer (Ends); hook label hide_sprites; negatives neg_clr, neg_blast and neg_curt caught.
 
 ## One switch a figure (beta 1.3, 2026-12-23)
@@ -95,22 +95,21 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - Why: the colour cell under his middle gave his colour (3028 times yellow); the outline was every 8 neighbours in each cell's paper.
 
 ## Colours (2026-12-22, owner's rule after the hardware test)
-- Beta 1.1's fault: the hero turned bright blue the moment he swam: one table entry a graphic address, and the game draws him in the water from another buffer (local.hero.swim); its addresses got the colour their cells showed most. The model read the same table; the look never reached the water.
+- Beta 1.1's fault: the hero turned bright blue the moment he swam: one table entry a graphic address, and the game draws him in the water from another buffer (local.hero.swim); its addresses got the colour their cells showed most.
 - Every graphic of the hero: local.hero.frame / old (24 rows: walk, jump, duck, climb, rope, fight, fall, bow) and local.hero.swim / swimright, swimold / swimoldright (16 rows). At his place but not him, in the table's default yellow: the gravestone (local.grave) and both fighters' blades (0x7B54, parts at 0xA7F8).
 - The second person (local.person.draw: the sword fight's opponent and the princess) is composed in the swimmer's bytes, 24 rows; fcol tells them apart by the rows. Bright yellow (14), as the original shows at all 11 draws of the recording.
 - No other figure has a second colour in another state.
-- Hero: dark white, palette offset 7 (not BRIGHT), HERO_COLOUR. Lines (a gap with his pixels on both sides, left-right or up-down) black: the asm's LINE_INK. Wider gaps see-through (owner: "The area between the legs should be see through! it's a person.").
+- Hero: bright yellow, palette offset 14, HERO_COLOUR (1.0-1.4: dark white). The second person and the default graphics share it, as in the original. Lines (a gap with his pixels on both sides, left-right or up-down) black: the asm's LINE_INK. Wider gaps see-through (owner: "The area between the legs should be see through! it's a person.").
 - Other figures: one colour per graphic, its cells' most common colour over the whole recording: 10 (f04), 12 (f09, f10, f15, f19), 11 (f17, f21), 15 (f18, f22), 14 for the rest and any graphic not listed. Set in nexclash/sir_fred.py GFX_COLOURS (sites local.gfx.f01-f22); the hooks read table COLT (fcol) by the graphic address the game hands the mover.
-- Outline: black (OUTL_INK, asm/sir_fred_hooks.asm), contrast to the dark white hero over red rock and green grass; 1 pixel, only pixels directly above, below, left or right of the figure and its lines, so it also runs round the inside edge of a wide gap.
+- Outline: black (OUTL_INK, asm/sir_fred_hooks.asm), parts the hero from red rock and green grass; 1 pixel, only pixels directly above, below, left or right of the figure and its lines, so it also runs round the inside edge of a wide gap.
 - Body and gaps: all 132 images of the recording agree with nexclash/figmask.
 - Painting: `python nexclash.py recolour` with a colours json gives a figure type another fixed colour (keys hero, person, other, f01-f22; one palette offset 1-15 a figure): it rewrites COLT only. Several colours inside one figure: not built (the place for it is cget's cache miss). Scenery: the screen's colour cells (scenerypaint.ula_map).
 
 ## Lessons
+- [local: Sir Fred's yellow comes from the cells around him] failed: 1.0-1.4 drew him dark white; the original has him bright yellow. 1.5: yellow.
 - [kb lesson.figure-ends-without-its-drawer] failed then worked (B2 redo, 2026-12-23): the sprites followed the draws, and a wipe and a curtain ended figures without one; let the original's screen say when a figure is over
 - [kb lesson.one-move-several-draws-one-switch] failed then worked (B2 redo, 2026-12-23): sprites set at every mover call showed the swimmer's halves apart when the beam came between the calls; keep the sides until the move's last call, then switch off the beam's rows
 - [kb lesson.colour-by-character-not-graphic] failed then worked (B2 redo, 2026-12-23): one colour a graphic address made the hero blue when he swam, as his swimming frames come from another buffer; list every state's graphics by character (who is at the player's place), and test each state by a made-up case
-- [none: nothing failed at A0, survey and machine search ran once] failed: none
-- [none: nothing new beyond the survey's shared lessons] worked: none
 - [kb lesson.every-path-to-the-plotter] failed (A1): one figure assumed from one record: the plotter rows are a shared mover with 22 callers; census the callers and graphics before naming the figures
 - [kb lesson.xor-toggle-reset-at-room-clear] worked (B1): a content-keyed toggle list (place, rows, image) follows every XOR draw, erase and cancel of a shared mover exactly, with a reset at the room clear
 - [kb lesson.nexload-boot-check] failed (B1, found at B2): the build's boot check ran without NEXLOAD's printer buffer, so a game with code at 0x5B00-0x5BFF crashed only in the pace dry run; boot every output both ways and keep the printer buffer
@@ -126,21 +125,21 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - [kb lesson.verify-pace-line-from-hook-time] failed then worked (B2): a verify that gives the line registers a fixed value or a step per reading runs the pace wait wrong; the line from the hook's own time at its clock works
 
 ## Friction
-- reuse: [none: only the alt-ROM stateless layout of an earlier XOR engine, no addresses or logic]
-- retries: [kb lesson.savebin-after-each-block] no counted attempt lost to it; toolkit-gap: one counted attempt lost to generated views left stale after the record was remade (run `python -m nexclash.records views` before `check`)
-- environment: [kb lesson.nexload-boot-check] the boot check without NEXLOAD's printer buffer passed B1's build; only the pace dry run showed the crash
+- reuse: [none: only an earlier XOR engine's alt-ROM layout]
+- retries: [kb lesson.savebin-after-each-block] no counted attempt lost to it; toolkit-gap: one attempt lost to stale generated views (run `records views` before `check`)
+- environment: [kb lesson.nexload-boot-check] B1's boot check passed; only the pace dry run showed the crash
 - hand-rolled: [none: throwaway probes only]
 - scratch: [none: kept in the run folder]
 
 ## Technique use
-- patch.xor-overlay-keep-ula: used (B1): the game's XOR stays on the ULA, solid sprites cover it
-- patch.tail-restore: used (B1): the start-up tail at 0x5B00 put back from the alt ROM
+- patch.xor-overlay-keep-ula: used (B1): the XOR stays on the ULA under solid sprites
+- patch.tail-restore: used (B1): the start-up tail at 0x5B00 put back from alt ROM
 - patch.pace-limiter: helped (B2): a LEAN window round the hook and the game's body, waited to the original's exact time a call
-- patch.restore-speed: used (B2): the caller's speed read first and put back last; never a constant on exit
+- patch.restore-speed: used (B2): the caller's speed read first and put back last
 
 ## Lesson use
 - lesson.cell-sampled-colours-flicker: helped: on hardware the hero changed colour with the cell under him; a table of fixed colours ended it
-- lesson.xor-overlay-needs-no-state: helped: the toggle model keyed by content
+- lesson.xor-overlay-needs-no-state: helped: toggle model keyed by content
 - lesson.screen-writers-beyond-the-recording: used: the 15 unrun users of 0x8056 read
 - lesson.exact-time-waits: helped: the body's T per call from its parameters, not a K ratio
 - lesson.mask-surround-paper-census: helped: the paper changes by cell under one figure
@@ -154,3 +153,4 @@ Moving figures likely (pixel memory redrawn through 97% of 300 s); GATE: CHECK (
 - 2026-12-22 stage B2 (hardware result fixed: fixed colours, 1-pixel outline, gaps see-through; paintable; beta 1.1): 1 user round, survey skipped: redo after a hardware test; the A0 survey stands.
 - 2026-12-23 stage B2 (dark white in the water too, swimmer's seam; beta 1.2): 1 user round, survey skipped: redo of a fault; the A0 survey stands.
 - 2026-12-23 stage B2 (a move is one switch off the beam, clean menu; beta 1.3): 1 user round, survey skipped: redo of a fault; the A0 survey stands.
+- 2026-12-26 1.5: hero bright yellow.
