@@ -66,10 +66,11 @@ TYPE = {'LEFT': 'WALKER', 'LADDER': 'WALKER', 'RIGHT': 'WALKER', 'BIG1': 'BIG', 
 BIGBYTES = 0x400                # not-address: 8 shifts x 4 pictures x 32 bytes
 SPANS = [(a, a + (BIGBYTES if n.startswith('BIG') else rows * pics)) for n, (a, rows, pics) in ART.items()]   # emptied in the build
 
-# The sprite colours (RRRGGGBB), one fixed colour a figure type: change them here. Dark white for the player; the items keep
-# the two colours the game writes for their kinds; the others are colours the game's rooms show.
+# The sprite colours (RRRGGGBB), one fixed colour a figure type: change them here. Bright white for the player and the alter
+# ego, as the original shows both (they differ by shape); the items keep the two colours the game writes for their kinds; the
+# others are colours the game's rooms show.
 WHITE, BLACK, BRIGHT, CYAN, GREEN, MAGENTA = 0xB6, 0x00, 0xFF, 0x1F, 0x1C, 0xE7
-INKS = dict(zip(FIGURES, [WHITE, CYAN, BRIGHT, GREEN, MAGENTA, WHITE]))
+INKS = dict(zip(FIGURES, [BRIGHT, BRIGHT, BRIGHT, GREEN, MAGENTA, WHITE]))
 OUTLINE = BLACK                 # one colour for every figure's outline
 PAINTS = [0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0xE0, 0x1C, 0x1F, 0xFC, 0xFF]   # entries 4-15 of every figure, for paint
 VISIBLE_METHOD = ('at every pass of the replay, the colour cells of the view under every figure\'s ink: a cell holds a figure '
