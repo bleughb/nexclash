@@ -4920,15 +4920,19 @@ def locked(fn, a, stages):
             fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
             break
         except FileExistsError:
+            pid, new = 0, False
             try:
-                pid = int(open(path).read().strip() or 0)
+                new = time.time() - os.path.getmtime(path) < 10          # just made: its number may not be written yet
+                with open(path) as f:
+                    pid = int(f.read().strip() or 0)
             except (OSError, ValueError):
-                pid = 0
-            if pid and _alive(pid):
-                print('%s: another check or precheck is running on this folder (process %d): wait for it. Nothing was counted '
-                      '(a left-over %s with no such process is taken over by itself)' % (a.cmd, pid, RUN_LOCK))
+                pass
+            if _alive(pid) if pid else new:
+                print('%s: another check or precheck is running on this folder (process %s): wait for it. Nothing was counted '
+                      '(a left-over %s with no such process is taken over by itself)' % (a.cmd, pid or 'just starting', RUN_LOCK))
                 return 2
-            os.remove(path)
+            with contextlib.suppress(OSError):          # gone already, or held open: the next try or the message below settles it
+                os.remove(path)
     else:
         print('%s: %s cannot be taken: try again' % (a.cmd, RUN_LOCK))
         return 2
@@ -4937,7 +4941,7 @@ def locked(fn, a, stages):
         os.close(fd)
         return fn(a, stages)
     finally:
-        if os.path.exists(path):
+        with contextlib.suppress(OSError):
             os.remove(path)
 
 
@@ -6310,6 +6314,9 @@ def selfcheck():
         before = load(tmp)
         code, text = go('check', '--timeout', '30')
         want(code == 2 and 'another check' in text and load(tmp) == before, 'a second check ran beside the first: %s %s' % (code, text))
+        open(os.path.join(tmp, RUN_LOCK), 'w').close()       # made a moment ago, its number not written yet
+        code, text = go('check', '--timeout', '30')
+        want(code == 2 and 'just starting' in text and load(tmp) == before, 'a check beside one that is starting: %s %s' % (code, text))
         with open(os.path.join(tmp, RUN_LOCK), 'w') as fh:
             fh.write('999999999')                    # left over: taken over
         code, text = go('check', '--timeout', '30')
