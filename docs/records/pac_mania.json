@@ -142,13 +142,17 @@
   "note": "Scripted-key recordings from the release's start state (PC 0x7530), made with the pilot's 128K frame model, Sinclair's 48K ROM as ROM 1 (no human player). auto: per recording, original and patched side by side, every frame all registers with R, the paging and all RAM banks; ULA + sprites against the original at each blit and idle frame; boot with and without NEXLOAD; unit: every frame at the edges against the original plotter, every hook at 4 speeds x 7 R values. Negatives, JNext pace, cheats and the real .NEXCLASH loader: pilot runs/pac_mania (HANDOFF-V1.0.md)."
  },
  "outputs": {
+  "plain": {
+   "file": "pac_mania.nex",
+   "md5": "bc15fe9dcd3a22845f7dc4452728a257"
+  },
   "sprites": {
    "file": "pac_mania_sprites.nex",
-   "md5": "90ea1da25f0cdf6c8dd5b86bf34f67ae"
+   "md5": "e4be5991e042acae5b23b88faf3d1ede"
   },
   "enhanced": {
    "file": "pac_mania_enhanced.nex",
-   "md5": "a131a2abc9617b478d2d23b889fc2bfc"
+   "md5": "e6f3e7cfcfce3104cb4c1e867a2b77f2"
   }
  },
  "repro": [],
@@ -167,31 +171,31 @@
    "application": "pacmania.restore-speed",
    "id": "patch.restore-speed",
    "revision": 1,
-   "target": "the four commits c1-c4 at 28 MHz, HLIB_SPEED_IN / _OUT",
+   "target": "the four commits c1-c4 at 28 MHz; the blit's address sum and the sort's first copy at 28 MHz win back the hooks' time (e_bN / e_hide to e_d, e_s to e_t)",
    "phases": []
   },
   {
    "application": "pacmania.preserve-r",
    "id": "patch.preserve-r",
    "revision": 1,
-   "target": "all nine hooks: R as the original at the same point (RNG reads R at 0x8F57, 0x92EE, 0x9318)",
+   "target": "all twelve hooks: R as the original at the same point (RNG reads R at 0x8F57, 0x92EE, 0x9318)",
    "phases": []
   }
  ],
  "status": {
   "title": "Pac-Mania (128K)",
   "engine_col": "pacmania (pac_mania.md)",
-  "build": "pac_mania_sprites.nex 431698a4 (every figure a sprite; Pac-Man bright yellow, ghosts in the room ink; Enhanced set pac_mania_enhanced.nex acfbc75c, the owner-approved paint; 128K release with AY; five cheats in the .nxc)",
-  "software": "replay IDENTICAL with R on 8 recordings (96,520 frames); unit PASS (1,376 figure / edge cases, 252 hook cases at 4 speeds); 10 negatives detected; JNext pace +0.4 % to +0.5 % steady; real loader v2.09 + v2.10",
-  "hardware": "none (JNext only)",
-  "next": "owner review of v1.0; hardware test"
+  "build": "1.1: pac_mania_sprites.nex e4be5991 (every figure a sprite; Pac-Man bright yellow, ghosts in the room ink; Enhanced set pac_mania_enhanced.nex e6f3e7cf, the owner-approved paint; 128K release with AY; five cheats in the .nxc)",
+  "software": "1.1: replay IDENTICAL with R on the first 4,000 frames of 8 recordings (31,669 frames; 1.0: all 96,520); unit PASS (1,376 figure / edge cases, 364 hook cases at 4 speeds); 14 negatives detected; plays in JNext and OverSpec; speed 1.0049; real loader v2.09 + v2.10 (1.0)",
+  "hardware": "none (emulators only)",
+  "next": "owner review of 1.1; hardware test"
  },
  "checked": {
   "deps": {
    "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/pacmania_hooks.asm": "2258ab7d411fbb5e",
-   "docs/profiles/pac_mania.json": "a4475e175b7e75ed",
+   "asm/pacmania_hooks.asm": "9e6cae7080969919",
+   "docs/profiles/pac_mania.json": "f9d5c228c699e5b9",
    "docs/profiles/pac_mania_enhanced.json": "00726e7efa1ba72a",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "44f7890e3c16fd7f",
@@ -211,17 +215,17 @@
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/l2pal.py": "69b5300cc237cda8",
    "nexclash/loader.py": "69bd417e450ab5f8",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/nxc.py": "93c11233f8be4f6f",
-   "nexclash/pacmania.py": "7026f19aab5a1eee",
+   "nexclash/pacmania.py": "ec5b83b2cc87bdc1",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
@@ -243,12 +247,11 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "ba59348b9a5d24da",
-   "proof": "9cfd3d16444bc1c0",
+   "recipe": "ae411ee283cd1b54",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "4fc8731ee624cc30"
   },
-  "date": "2026-12-25",
+  "date": "2026-12-26",
   "accepted": "pacmania",
   "via": "row"
  },
@@ -315,13 +318,13 @@
   "date": "2026-12-02"
  },
  "speed": {
-  "build": "90ea1da25f0cdf6c8dd5b86bf34f67ae",
-  "pace": 0.9437,
-  "worst": 0.835,
-  "how": "emulator (JNext), start + speed test against pac_mania.z80",
-  "frames": 1084,
-  "updates": 662,
-  "date": "2026-12-25"
+  "build": "e4be5991e042acae5b23b88faf3d1ede",
+  "pace": 1.0049,
+  "worst": 0.995,
+  "how": "emulator (JNext), start + speed test against pac_mania.nex",
+  "frames": 1379,
+  "updates": 375,
+  "date": "2026-12-26"
  },
  "mark": {
   "mark": "beta",
@@ -343,6 +346,12 @@
     "evidence": {
      "reason": "no whole-recording replay on record"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "e4be5991e042acae5b23b88faf3d1ede",
+    "note": "the original's speed: two short pieces of the game's own code at 28 MHz pay for the hooks"
    }
   ]
  }

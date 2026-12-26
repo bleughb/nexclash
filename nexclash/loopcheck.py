@@ -325,12 +325,14 @@ def tape_facts(src):
 
 def tape_problems(root=ROOT, records=None):
     """Check 5: [engine module] that makes a tape start while no module of its game defines delivery_tests."""
-    facts = {}
+    from .factcache import Store
+    facts, store = {}, Store('loopcheck', os.path.abspath(__file__))
     for p in sorted(glob.glob(os.path.join(root, 'nexclash', '*.py'))):
         if os.path.basename(p) == 'loopcheck.py':
             continue                        # this module names the pattern
         try:
-            facts[os.path.basename(p)[:-3]] = tape_facts(open(p, encoding='utf-8').read())
+            src = open(p, encoding='utf-8').read()
+            facts[os.path.basename(p)[:-3]] = store.get(lambda: tape_facts(src), src)
         except (SyntaxError, UnicodeDecodeError):
             continue
     if records is None:

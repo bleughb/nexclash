@@ -4,8 +4,9 @@ game address stands in this module).
 
 The game composes a back buffer (34 bytes a line, 64 lines), copies it to the screen each pass, erases the figures from it
 and draws them again. The build turns the four figure stores into NOP (the buffer keeps the scenery) and makes, from the
-game's own picture table, 4-bit sprite patterns of every picture: its lines black, its body in one fixed colour, a 1-pixel
-outline. A figure drawn is put on a list with its patterns in the half of the pattern memory that is not on show; the list
+game's own picture table, 4-bit sprite patterns of every picture: its lines, its inside and a 1-pixel outline, each an entry of the
+palette. The lines have the ink of the view and the other two its paper, as in the original (black on yellow in the open land).
+A figure drawn is put on a list with its patterns in the half of the pattern memory that is not on show; the list
 is shown just before each window copy, while the copy can stay ahead of the beam. The hardware mirror bit gives the other
 facing.
 """
@@ -34,14 +35,15 @@ FTAB, STAGE, PSITES = 0x0800, 0x1C00, 0x1D40    # not-address: state page offset
 V_DROP, V_N, V_SHOWN, V_HALF, V_SHALF, V_ERASE = 0x1E02, 0x1E03, 0x1E04, 0x1E05, 0x1E06, 0x1E07     # not-address: state page offsets
 PAGE_LEN = 0x1E10               # not-address: the state page's used part
 STRIDE, LINES, TOP = 34, 64, 64     # not-address: back buffer bytes a line, window lines, screen line of its line 0
-SPECTRUM = [0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
-#   RRRGGGBB, sprite palette indices 1-15: the Spectrum colours (bit 3 bright, 8 = black)
 
-# ---- the colours: one fixed colour a figure kind; the lines black, the outline dark white ----
-BLACK, WHITE = 8, 7             # palette indices
-KINDS = {'player': (1, 20, WHITE), 'sidhe': (180, 186, 5)}      # name: (first picture, last, body colour)
-OBJECT = 4                      # every other picture: green
-OUTLINE = WHITE                 # the 1-pixel outline of every figure: change it here
+# ---- the colours: three palette entries of every figure, in the view's own colours; the hook `ground` writes these three only ----
+LINE, INSIDE, OUTLINE = 1, 2, 3
+PAINT = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0xE0, 0x1C, 0xFC, 0xFF]    # RRRGGGBB, entries 4-15, for painting: no hook writes them
+RGB = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF)     # the Spectrum's colours, bright from 8
+LAND_COLOURS = 0x30             # not-address: the open land's colour cells: black on yellow
+KINDS = {'player': (1, 20), 'sidhe': (180, 186)}      # name: (first picture, last); every other picture: object
+PARTS = {'body': LINE, 'inside': INSIDE, 'outline': OUTLINE}    # what a paint file's "figures" section changes
+WINDOW_CELLS = hwaddr.ATTR + 8 * 32     # not-address: the window's colour cells: 8 rows
 SKYLINES = range(207, 214)      # pictures as wide as the screen: land, drawn by another routine, never a figure
 NPIC = 231                      # the table's places; the game's object list follows it
 NPTR = 256                      # a picture number is a byte
@@ -61,7 +63,8 @@ JOY = 'keys:right=X,left=Z,up=SHIFT,down=S,fire=2'     # the option: joystick 1 
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'tir_na_nog_colours.json')    # a painting read back; none yet
 RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': 'docs/profiles/tir_na_nog_colours.json', 'clear': False,
             'note': 'Tir Na Nog colour map (docs/COLOURS.md): key = picture byte (hex address, check = its value), bit = pixel; a '
-                    'painted pixel of a figure takes the Spectrum colour given, the rest keep the figure kind\'s.'}
+                    'painted pixel of a figure takes the palette entry given (4-15 for painting), the rest keep the view\'s colours. "figures": '
+                    '{"*", kind or kind:picture: {"body", "inside", "outline": entry}}, outline 0: none.'}
 scenery_map = scenerypaint.ula_map
 
 GFX, DATA, BUF = S('gfx.table'), S('local.gfx.data'), S('buffer.base')
@@ -76,16 +79,24 @@ SITES = {                       # address: (hook, kind, opcode)
     S('local.copy.pass'): ('e_show', 'show', 0xCD), S('local.copy.newview'): ('e_view', 'show', 0xCD),
     S('local.sky.call'): ('e_new', 'new', 0xCD), S('local.fill.call'): ('e_fill', 'fill', 0xCD),
     S('local.menu.clear'): ('e_menu', 'menu', 0xC3),
+    S('local.view.start'): ('e_ground', 'ground', 0xCD), S('local.flash.start'): ('e_flash', 'ground', 0xCD),
     SAVES[0]: ('e_save', 'tape', 0xCD), SAVES[1]: ('e_save', 'tape', 0xCD), LOAD: ('e_load', 'tape', 0xCD),
 }
 HOOKED = ('local.player.draw', 'local.object.draw', 'local.copy.pass', 'local.copy.newview', 'local.sky.call', 'local.fill.call',
-          'local.menu.clear', 'local.save.header', 'local.save.body', 'local.load.rom')
+          'local.menu.clear', 'local.view.start', 'local.flash.start', 'local.save.header', 'local.save.body', 'local.load.rom')
 STOPS = {S('local.copy.pass'): S('local.copy.pass') + 3, S('local.copy.newview'): S('local.copy.newview') + 3, S('local.sky.call'): S('local.sky.entry'),
+         S('local.view.start'): S('local.view.start') + 3, S('local.flash.start'): S('local.flash.start') + 3,
          S('local.fill.call'): S('local.fill.entry'), S('local.menu.clear'): S('local.menu.next')}    # where both meet; a plot: its return
 NEWVIEW = S('local.copy.newview')
 INTERIORS = tuple(a + k for a in SITES for k in (1, 2))
 VISIBLE_METHOD = ('per figure drawn, the window colour cells its lines touch: a cell holds a figure colour when the build\'s back '
                   'buffer (copied to the ULA) changed under the figure; the original\'s figures take the view\'s one colour pair')
+
+
+def view_rgb(cell):
+    """The figures' three colours on a view with these colour cells: its ink, its paper, its paper."""
+    bright = cell >> 3 & 8
+    return [RGB[bright + (cell & 7)]] + 2 * [RGB[bright + (cell >> 3 & 7)]]
 
 
 def load_profile():
@@ -145,20 +156,28 @@ def body(peek, n):
 
 
 def kind_of(n):
-    return next((k for k, (a, b, _) in KINDS.items() if a <= n <= b), 'object')
+    return next((k for k, (a, b) in KINDS.items() if a <= n <= b), 'object')
 
 
-def colour_of(n):
-    return KINDS[kind_of(n)][2] if kind_of(n) in KINDS else OBJECT
+def parts(cmap, n):
+    """The palette entries of picture n's lines, inside and outline: the view's, or a paint file's "figures" section."""
+    out = dict(PARTS)
+    for k in ('*', kind_of(n), '%s:%d' % (kind_of(n), n)):
+        for part, v in ((cmap or {}).get('figures') or {}).get(k, {}).items():
+            if part not in PARTS or type(v) is not int or not (part != 'outline') <= v <= 15:
+                raise ValueError('figures %s: %s %r' % (k, part, v))
+            out[part] = v
+    return out
 
 
 def figure_pixels(peek, n, cmap=None):
     """{(x, y): palette index} of picture n with its outline, as the table faces it."""
     lines, solid = ink(peek, n), body(peek, n)
     w, h, base, _ = picture(peek, n)
-    out = {p: OUTLINE for p in figoutline.outline(solid)}
+    part = parts(cmap, n)
+    out = {p: part['outline'] for p in figoutline.outline(solid)}       # 0: none, its room stays
     for x, y in solid:
-        v = BLACK if (x, y) in lines else colour_of(n)
+        v = part['body' if (x, y) in lines else 'inside']
         a = base + y * (w // 8) + x // 8
         e = (cmap or {}).get('%04X' % a)
         if e and e[0] == peek(a) and e[2][x % 8]:
@@ -228,8 +247,9 @@ def load_colours(path=None):
     p = path or build_colours_path(COLOURS)
     if not os.path.exists(p):
         return {}
+    from . import coloursheet
     d = json.load(open(p))
-    return d.get('map', d) if isinstance(d, dict) else {}
+    return dict(coloursheet.load(p) if 'entries' in d else {}, **({'figures': d['figures']} if d.get('figures') else {}))
 
 
 def colour_identity(peek):
@@ -260,7 +280,7 @@ class Patch:
             raise ValueError('state page code reaches the tables')
         setup = bytearray(bytes.fromhex(h['setup']))
         o = self.syms['colours'] - SETUP_ORG
-        setup[o:o + 16] = bytes([0] + SPECTRUM)
+        setup[o:o + 16] = bytes([0] + view_rgb(LAND_COLOURS) + PAINT)
         self.stub_extra, self.setup_call = bytes(setup), SETUP_ORG
         self.uses_printer_buffer = True         # the game keeps what is under the player there
         self.keep_printer_buffer = True
@@ -520,6 +540,9 @@ class Rig:
         sim.registers[RSP], sim.registers[RPC] = 0xFFF0, SETUP_ORG      # not-address: the same
         _run(sim, 0)
         self.nm.events[:] = []
+        self.start = [self.nm.pal.get(i) for i in range(1, 16)]
+        now = mem[WINDOW_CELLS]                 # the run may begin in a view of another colour than the start-up's
+        self.nm.pal.update(zip((LINE, INSIDE, OUTLINE), view_rgb(now)))
 
     def run(self, get, regs, pc, stop, speed=None, inject=None, via=None):
         p = _OvP(get, self)
@@ -603,7 +626,7 @@ def expected(patch, n, x, y, turned):
         if not patch.outline:
             solid = body(peek, n)
             pix = {k: v for k, v in pix.items() if k in solid}
-        patch.figures[n] = picture(peek, n)[0], pix
+        patch.figures[n] = picture(peek, n)[0], {k: v for k, v in pix.items() if v}       # an outline painted 0 is see-through
     w, pix = patch.figures[n]
     return inside({(x + (w - 1 - px if turned else px), y + py): v for (px, py), v in pix.items()})
 
@@ -685,7 +708,7 @@ def event(rig, pc, get, R, c, speed=None):
         if got != want:
             fl.append('figure %d differs from its picture in %d pixels' % (n, len({k for k in set(got) | set(want) if got.get(k) != want.get(k)})))
         drawn = lines_drawn(get, R, pc, stop)
-        lines = {k for k, v in got.items() if v == BLACK} if not rig.patch.cmap else {k for k in got if k in drawn}
+        lines = {k for k, v in got.items() if v == LINE} if not rig.patch.cmap else {k for k in got if k in drawn}
         if lines != drawn:
             fl.append('figure %d: %d line pixels differ from what the original draws' % (n, len(lines ^ drawn)))
         cost[3] += 128 * (st[V_N] - n0)
@@ -727,11 +750,17 @@ def event(rig, pc, get, R, c, speed=None):
         c['copies checked'] += 1
         for v in want.values():
             c['colour %02X' % nm.pal[v]] += 1
-        pal = [nm.pal.get(i) for i in range(1, 16)]
-        if pal != SPECTRUM:
-            fl.append('sprite palette differs')
+        cells = {get(WINDOW_CELLS + i) for i in range(256)}     # not-address: 8 rows of 32
+        want = [view_rgb(v) + PAINT for v in cells]
+        if len(want) != 1 or [nm.pal.get(i) for i in range(1, 16)] != want[0]:
+            fl.append('the figures have not the colours of the view: cells %s' % sorted(cells))
+        if rig.start != view_rgb(LAND_COLOURS) + PAINT:
+            fl.append('sprite palette at the start differs')
+        c['copies with the cells %02X' % min(cells)] += 1
         if not nm.burst_ok():
             fl.append('attributes not in one burst')
+    elif kind == 'ground':
+        c['view colours checked'] += 1
     else:
         if kind == 'menu' and shown(nm):
             fl.append('sprites on show in the menu')
@@ -875,6 +904,9 @@ def unit_tests(patch, states, step=1):
         note('two figures over each other, then the menu', _together(patch, states, c))
     _, R, mem = next(iter(states.values()))[0]
     note('saved and restored game', _tape(patch, mem, R))
+    for cell in (0x30, 0x01, 0x04, 0x07, 0x42, 0x68, 0x70):             # not-address: colour cells, bright ones too
+        for where in ('open land', 'cave', 'hall', 'flash'):
+            note('view colours', _view(patch, mem, R, where, cell))
     for kind in ('player', 'object', 'show', 'new'):
         for pc, R, mem in states.get(kind, [])[:2]:
             if not R[RIFF] or (kind == 'object' and not patch.solid):
@@ -914,12 +946,35 @@ def _together(patch, states, c):
     fl += event(rig, S('local.player.draw'), mem.__getitem__, r0, c)
     _, R, m = states['show'][0]
     rig.clean = bytes(m[BUF:BUF_END])
+    rig.nm.pal.update(zip((LINE, INSIDE, OUTLINE), view_rgb(m[WINDOW_CELLS])))        # this state can be of another view
     fl += event(rig, S('local.copy.pass'), m.__getitem__, R, c)
     if not shown(rig.nm):
         fl.append('nothing on show')
     r = list(R)
     r[2], r[3], r[4], r[5], r[6], r[7] = 0x1A, 0xFF, hwaddr.SCREEN >> 8, 1, hwaddr.SCREEN >> 8, 0
     return fl + event(rig, S('local.menu.clear'), m.__getitem__, r, c)
+
+
+def _view(patch, mem, R, where, cell):
+    """A redraw, or the window's flash, in a view of other colours: the original's code run until the window's cells are written, the
+    hook from the same state: the figures' three entries are the ink and the paper of those cells, the paint entries as they were."""
+    m, r = bytearray(mem), list(R)
+    if where == 'flash':
+        pc, on = S('local.flash.start'), 12
+        r[0] = cell
+    else:
+        pc, on = S('local.view.start'), 0xBF if where == 'open land' else 0x78      # not-address: past the LDIR of the cells
+        m[S('local.view.inside')] = ('open land', 'cave', 'hall').index(where)
+        m[S('local.view.colour')] = cell
+    get = m.__getitem__
+    there, _, o, _ = _orig(get, r, pc, pc + on)
+    rig = Rig(patch, m)
+    rig.nm.pal.update({LINE: 1, INSIDE: 1, OUTLINE: 1})
+    fl = event(rig, pc, get, r, collections.Counter())
+    cells = {o[WINDOW_CELLS + i] for i in range(256)}                   # not-address: 8 rows of 32
+    if not there or len(cells) != 1 or [rig.nm.pal.get(i) for i in range(1, 16)] != view_rgb(min(cells)) + PAINT:
+        fl.append('%s: the figures have not the colours %s' % (where, sorted(cells)))
+    return fl
 
 
 def _tape(patch, mem, R):
@@ -1062,7 +1117,7 @@ def negative_patches(patch):
     nop3 = b'\0\0\0'
     wrong = Patch(colours=patch.cmap)
     o = s['colours'] - SETUP_ORG
-    wrong.stub_extra = wrong.stub_extra[:o + 7] + b'\x14' + wrong.stub_extra[o + 8:]
+    wrong.stub_extra = wrong.stub_extra[:o + LINE] + b'\x14' + wrong.stub_extra[o + LINE + 1:]
     return [
         ('player not made', broken(page=[(s['neg_player'], b'\x21', b'\xC9')])),
         ('objects not made', broken(page=[(s['object_make'], b'\xDD', b'\xC9')])),
@@ -1085,6 +1140,8 @@ def negative_patches(patch):
         ('new view shown without its sprites', broken(sites=[NEWVIEW])),
         ('list kept after the erase', broken(sites=[S('local.sky.call')])),
         ('wrong player colour', wrong),
+        ('the view\'s colours not followed', broken(page=[(s['ground'], b'\x3A', b'\xC9')])),
+        ('the flash not followed', broken(page=[(s['flash'], b'\x21', b'\xC9')])),
     ]
 
 

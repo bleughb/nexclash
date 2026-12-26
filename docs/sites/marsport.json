@@ -96,6 +96,12 @@
    "note": "the player restore's flag byte"
   },
   {
+   "name": "local.room.colour",
+   "kind": "value",
+   "value": "0x6908",
+   "note": "the first colour cell of the next picture: paper and bright are the room's"
+  },
+  {
    "name": "local.var.pose",
    "kind": "value",
    "value": "0xBD33",

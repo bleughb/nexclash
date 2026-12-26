@@ -54,10 +54,11 @@ TEXT = range(64, 128)                   # not-address: the lines the game clears
 VREC, NVEH, NMOVE = 13, 15, 7           # not-address: bytes a vehicle record, records (the last eight parked), moving ones
 CROP = 7                                # not-address: a vehicle picture's lines above the image's line 0
 
-# One fixed colour a figure (owner default), as palette offsets ink + 8 * bright. The dustman: dark white, which is also
-# the game's own ink for him (record byte 18), and so is the dog's. Each vehicle: the ink of its own block, bright as the
-# game shows it. The accident's flash is the game's own effect on the same byte.
-DUSTMAN_COL, DOG_COL = 7, 7
+# One fixed colour a figure (owner default), as palette offsets ink + 8 * bright. The dustman and the dog: bright white,
+# the game's ink for them (record byte 18, white) on the street's bright cells, where they mostly are (notes). Each
+# vehicle: the ink of its own block, bright as the game shows it. The accident's flash is the game's own effect on the
+# same byte.
+DUSTMAN_COL, DOG_COL = 15, 15
 CARS = [S('local.vehicle.block0') + 30 * k for k in range(8)]       # not-address: 30 bytes a block; the 8th is the lorry
 CYCLISTS = S('local.cyclist.blocks')    # the five blocks (word table below: their distance from the first)
 CYC_AT = (0, 0x78, 0xF8, 0x138, 0x1B8)  # not-address: the blocks' distances from the first
