@@ -87,7 +87,7 @@ h_plot: di
         rrca
         rrca
         rrca
-        ld bc,0x7FFD
+        ld bc,HW_PORT_PAGING_7FFD
         out (c),a
         ld (SITE_LOCAL_VAR_PAGE),a
         ld a,(V_R)
@@ -136,7 +136,7 @@ h_tape: di
         call s_in
         call tape
         call s_out
-        ld bc,0x7FFD
+        ld bc,HW_PORT_PAGING_7FFD
         ld a,1
         ld (SITE_LOCAL_VAR_PAGE),a
         out (c),a
@@ -265,7 +265,7 @@ V_RY:   dw 0
 V_PP:   dw 0
 
 ; beam: HL = the raster line. A, BC lost
-beam:   ld bc,0x243B
+beam:   ld bc,HW_PORT_NEXT_REG_SELECT
         ld a,0x1E
         out (c),a
         inc b
@@ -1420,24 +1420,24 @@ tape:   ld a,(SITE_LOCAL_VAR_AREA)
         jr nz,.s
         ld e,12
 .s:     push de
-        ld hl,0x2000            ; not-address: slot 1
-        ld de,0xC000            ; not-address: slot 6
-        ld bc,0x2000            ; not-address: a page
+        ld hl,0x2000            ; not-address: slot 1 of the memory map
+        ld de,0xC000            ; not-address: slot 6 of the memory map
+        ld bc,0x2000            ; not-address: size of a page
         ldir
         pop de
         pop af
         dec d
         jr nz,.c
         nextreg 0x57,13         ; what the loader does with the end of the second block
-        ld hl,0xFDB0            ; not-address: bank 6 + 0x3DB0
+        ld hl,0xFDB0            ; not-address: in bank 6 at 0x3DB0
         ld de,SITE_LOCAL_TAPE_NAME_A
         ld bc,200
         ldir
-        ld hl,0xFE78            ; not-address: bank 6 + 0x3E78
+        ld hl,0xFE78            ; not-address: in bank 6 at 0x3E78
         ld de,SITE_LOCAL_TAPE_NAME_B
         ld bc,180
         ldir
-        ld hl,0xFF2C            ; not-address: bank 6 + 0x3F2C
+        ld hl,0xFF2C            ; not-address: in bank 6 at 0x3F2C
         ld de,SITE_LOCAL_TAPE_NAME_C
         ld bc,45
         ldir
@@ -1455,7 +1455,7 @@ setup:  ld hl,stub1_img
         ld a,HALF               ; pattern 2 x HALF, always an even one
         ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
-        ld hl,0xE000            ; not-address: slot 7
+        ld hl,0xE000            ; not-address: slot 7 of the memory map
         ld d,NFIX
 .f:     ld bc,128 << 8 | 0x5B
         otir

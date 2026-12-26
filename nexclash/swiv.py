@@ -16,7 +16,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, hooklib, hwaddr, scenerypaint, sitetable, z80tonex as zt
+from . import enginekit, hooklib, hwaddr, recolour as rc, scenerypaint, sitetable, z80tonex as zt
 
 ENGINE = 'swiv'
 T = sitetable.load(ENGINE)
@@ -26,6 +26,7 @@ PAGED = 0xC000                                  # not-address: where the 128K pa
 CODE_PAGE, TABLE_PAGE, FIX_PAGE, PAT_PAGE, PAT_PAGES, TAPE_PAGE = 24, 25, 27, 28, 6, 40     # Next pages (asm: PG_*)
 TAIL_ADDR = S('local.free.tail')                # never read or written by the game over both recordings
 CMP = hooklib.CMP_R
+COLOURS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', 'profiles', 'swiv_colours.json')
 MARGIN = 1
 
 # hook site -> its entry in the asm; a JP each
@@ -85,7 +86,7 @@ def palettes(outlines=False):
         pal[16 * p + LINE] = BLACK
         who = 2 if p == 1 else 1
         if inside == GROUND:
-            g2[p], inside = who, ULA(14)
+            g2[p], inside = who, DARK           # until the first copy writes it
         pal[16 * p + e] = inside
         pal[16 * p + OUTLINE] = OUTLINE_ON[None] if outline == CLEAR else outline
     for e, inside, line in SHOTS.values():
@@ -411,6 +412,15 @@ class PlainPatch(Patch):
         Patch.__init__(self, hooks=False)
 
 
+def load_colours(path=COLOURS):
+    """The colour map a build is painted with: none unless the file is there."""
+    path = rc.build_colours_path(path)
+    if not path or not os.path.exists(path):
+        return {}
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)
+
+
 def build(source, destination, tapes=(), **how):
     p = Patch(tapes, **how)
     zt.convert(str(source), str(destination), TAIL_ADDR, True, quiet=True, patch=p, keep_printer_buffer=True)
@@ -472,7 +482,6 @@ def _peek_banks(peek):
 
 
 def nex_peek(nex):
-    from . import recolour as rc
     banks = rc.banks(nex)
     return lambda b, a: banks[b][a]
 
@@ -498,7 +507,6 @@ def _original(nex_banks):
 
 def _from_nex(nex, cmap, outlines=False):
     """(the build's banks, the patch that gives them with cmap and without its data banks' code)."""
-    from . import recolour as rc
     banks = rc.banks(nex)
     p = Patch(cmap=cmap, outlines=outlines)
     code = banks.get(CODE_PAGE // 2, b'')
@@ -515,7 +523,6 @@ def _from_nex(nex, cmap, outlines=False):
 def recolour(nex, cmap):
     """A sprite build painted with cmap -> (bytes, info): the pattern pages, the tables page and the palette in the stub's setup
     data change, no code. ValueError for any .nex that is not this build."""
-    from . import recolour as rc
     banks, p, was = _from_nex(nex, cmap)
     outlines = banks[TABLE_PAGE // 2][MARK] == 1
     p.outlines = outlines
@@ -623,7 +630,7 @@ class Model(hooklib.NextModel):
             self.t_attr *= 2
 
     def write_port(self, regs, port, v, *args):
-        if port & 0x8002 == 0:
+        if port & 0x8002 == 0:          # not-address: the port's decoded lines
             self.sim.memory.page(v)
         elif port & 255 == 0x5B:
             if self.shown_now is None:
@@ -649,7 +656,7 @@ class Ports:
         return 255
 
     def write_port(self, regs, port, v, *a):
-        if port & 0x8002 == 0:
+        if port & 0x8002 == 0:          # not-address: the port's decoded lines
             self.sim.memory.page(v)
 
 
@@ -1020,7 +1027,7 @@ def restore_r(banks, o7, R, mo):
             s = _machine(m, regs, 'r')
             Ports(s)
             s.registers[25] = 0
-            n = _go(s, 0x5B00, None)
+            n = _go(s, hwaddr.PRINTER_BUFFER, None)
             got.append((n, s.registers[15], s.registers[25]))
         _RESTORE_R[key] = (got[1][1] - got[0][1]) & 127
     return _RESTORE_R[key]
@@ -1127,6 +1134,11 @@ def look(patch, st, truth, nm, m, fail, c):
     if not nm.nr.get(0x15, 0) & 1 or st.clip != [0, 191, 0, 191]:
         fail('the layer or its window is not on', (nm.nr.get(0x15), list(st.clip)))
     pal, g2 = palettes(patch.outlines)
+    pal, g2 = list(pal), bytearray(g2)
+    for i, v in (patch.cmap.get('palette') or {}).items():      # a painted build: its own colours, and none that follow the ground there
+        pal[int(i)] = v
+        if int(i) & 15 == 2:
+            g2[int(i) >> 4] = 0
     for p in range(16):
         want = pal[16 * p + 2]
         if g2[p]:
@@ -1198,7 +1210,7 @@ def forced(patch, state, pokes, passes, seed, c, name):
             done += at == COPY
         ops[m[at]]()
         n += 1
-        if n > 40 * 60000 * passes:
+        if n > 2400000 * passes:
             fail('the game stopped')
             break
     c['%s: passes' % name] += done
@@ -1392,7 +1404,7 @@ def negative_patch(patch, name):
     elif name == 'R one off':
         put(s['neg_r'], b'\x3E', bytes((0x3E, bank[s['neg_r'] + 1] + 1 & 127)))
     elif name == 'sprites changed in the picture':
-        put(s['neg_beam'], b'\x2A', b'\x37\xC9')
+        put(s['neg_beam'] + 4, b'\x40\xFF', b'\x9C\xFF')       # lines 100 to 207 in place of 192 to 299
     elif name == 'another figure\'s colours':
         at = 0x2000 + s['IMAGES'] - s['INDEX']  # not-address: the tables page in its bank
         rec = bank[at] | bank[at + 1] << 8
@@ -1505,8 +1517,8 @@ def auto(a, z80, name, out, say):
     say('Tape      : %s' % ('areas 3 and 4 from the tape\'s two blocks: carried in the build, no tape is asked for' if tapes else
                             'NOT GIVEN: areas 1 and 2 only; the game asks for its tape at area 3 as it always did (--tape)'))
     ok = True
-    todo = [('Plain', name + '.nex', PlainPatch()), ('Sprites', name + '_sprites.nex', Patch(tapes)),
-            ('Outlines', name + '_outlines.nex', Patch(tapes, outlines=True))]
+    todo = [('Plain', name + '.nex', PlainPatch()), ('Sprites', name + '_sprites.nex', Patch(tapes, cmap=load_colours())),
+            ('Outlines', name + '_outlines.nex', Patch(tapes, cmap=load_colours(), outlines=True))]
     patch = None
     for label, file, p in todo:
         zt.convert(str(z80), str(out / file), TAIL_ADDR, True, quiet=True, patch=p, keep_printer_buffer=True)
@@ -1546,8 +1558,8 @@ def auto(a, z80, name, out, say):
     ok = ok and not fail and need
     say('Unit      : %s: %s' % ('PASSED' if not fail and need else 'FAILED', {k: v for k, v in counts.items() if ':' in k or 'paint' in k}))
     stop = min(quick or 1200, 1200)
-    with concurrent.futures.ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
-        neg = list(pool.map(_negative, [(str(z80), tapes, n, rzxs[0], stop, states) for n in NEGATIVES]))
+    with concurrent.futures.ProcessPoolExecutor(2) as pool:
+        neg = list(pool.map(_negative, [(str(z80), tapes, n, rzxs[-1 if 'cut' in n else 0], stop, states) for n in NEGATIVES]))
     missed = [n for n, keys in neg if not keys]
     ok = ok and not missed
     runchecks.negatives(runchecks.RUN, {n: bool(keys) for n, keys in neg})
