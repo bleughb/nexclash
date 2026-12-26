@@ -22,7 +22,7 @@ CHECKED = 64        # ... of them, those that change rarely are compared (signat
 BUSY_WINDOW = 20    # updates
 UPDATES_MOST = 1500  # the longest route the speed test plays
 START_HELD = 5       # frames a start key is held at least (pacerun.start_keys' own hold)
-VERSION = 3          # raise it when inputs() reads differently: a kept reading is made again
+VERSION = 4          # raise it when inputs() reads differently: a kept reading is made again
 
 
 def read(path, at, state=(), frames=FRAMES, replay=None):
@@ -234,6 +234,14 @@ def parted(rows, want, skip, allow=0.25, run=10):
     return n - bad
 
 
+def apart(uo, ub, skip, count, allow=0.25):
+    """The updates (from 1) at which the original and the build show different screens: more than `allow` of the `count` checked
+    bytes (columns S<skip+j>) differ. A clock-driven enemy or shot can part two runs with the same keys for a while; the time
+    of such a stretch says nothing of the build's speed. Slowness alone never parts them: both are compared by update."""
+    return [i + 1 for i, (a, b) in enumerate(zip(uo, ub))
+            if sum(a.get('S%d' % (skip + j)) != b.get('S%d' % (skip + j)) for j in range(count)) > allow * count]
+
+
 def selfcheck():
     """A made-up program's recording (no replay): right keys at right passes, a several-rows read gives no key, a route that
     parts is seen, and a planted fault (the same route one pass late) is caught. -> [problem]."""
@@ -285,6 +293,8 @@ def selfcheck():
     want(parted(rows(r['want']), r['want'], 2) == 140, 'a run that follows was called parted')
     wrong = [x if i < 50 else [v ^ 0x55 for v in x] for i, x in enumerate(r['want'])]
     want(parted(rows(wrong), r['want'], 2) == 50, 'a route that parts at update 51: %d' % parted(rows(wrong), r['want'], 2))
+    want(apart(rows(wrong), rows(r['want']), 2, len(r['screen'])) == list(range(51, 141)), 'two runs that part at update 51')
+    want(apart(rows(r['want']), rows(r['want']), 2, len(r['screen'])) == [], 'two equal runs were called apart')
     late = route(made(shift=2), updates=140)                # planted fault: the screens of another game
     want(parted(rows(late['want']), r['want'], 2) < 40, 'the planted fault (another screen) was not caught')
     return bad

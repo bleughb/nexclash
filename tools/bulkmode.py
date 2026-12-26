@@ -2912,6 +2912,12 @@ def route_follows(way, scr, passes, allow=0.25):
                for i in range(passes - 2, passes + 2) if 0 <= i < len(way['want']))
 
 
+def paired(shot):
+    """Do the two pictures of this moment show the figures in the same places (same_state())? A game that takes its figures'
+    places from its timing parts from the recording's own scene though the room, the score and the lives still agree."""
+    return shot['after_scr'] is not None and same_state(shot['before_scr'], shot['after_scr'], shot['layer'])
+
+
 def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=4, at=None, controls=None, restart=RESTART, mask_lines=(),
             recording=None):
     """The look's moments (_capture). With a person's recording they are taken along the player's route; a run that does not
@@ -2924,11 +2930,13 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
             got = _capture(snapshot, plain, sprites, start, keys, max(frames or 0, min(span, LOOK_FRAMES)), moments, at, controls,
                            0, mask_lines, way)
             off = [k + 1 for k, s in enumerate(got) if not s.pop('follows')]
-            if not off:
+            apart = [k + 1 for k, s in enumerate(got) if not paired(s)]
+            if not off and 2 * len(apart) < len(got):
                 for s in got:
                     s['keys'] = 'the player\'s, along the recording'
                 return got
-            why = 'the run does not follow the recording at moment %s' % ', '.join(map(str, off))
+            why = 'the run does not follow the recording at moment %s' % ', '.join(map(str, off)) if off else \
+                'along it the two pictures show the figures in different places at moment %s' % ', '.join(map(str, apart))
     got = _capture(snapshot, plain, sprites, start, keys, frames, moments, at, controls, restart, mask_lines)
     for s in got:
         s.pop('follows', None)
@@ -3079,11 +3087,11 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
             shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n, 'the run ended inside the window'))
         shots = [x + (blink_cells(att, x[0]) if own else (), log,
                       [nxt[f] for f in range(x[0] + 1, x[0] + 1 + DEPTH_NEXT) if f in nxt]) for x in shots]
-        if played and own:                       # are the before side's moments the recording's screens?
-            followed[:] = [route_follows(way, x[1], x[4] - played.base - 1) if played.base is not None else False
-                           for x in shots]
+        if played and not (horizon or shift or turn):   # are this side's moments the recording's screens?
+            followed[own] = [route_follows(way, x[1], x[4] - played.base - 1) if played.base is not None else False
+                             for x in shots]
         return shots
-    followed = []
+    followed = {}                                # {True: the before side's moments, False: the build's}
     before = side(plain, None)
     after = side(sprites, [s[4] for s in before], ref=before)
     std = _std()
@@ -3131,7 +3139,7 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
                 'after_frame': a[0] if a else None, 'after_scr': a[1] if a else None, 'after_pic': a[3] if a else None,
                 'layer': a[2] if a else {}, 'control_phase': p, 'run_colours': sorted(run_colours),
                 'figures': figs, 'align': a[5] if a else None, 'blink': sorted(b[6]), 'cells_log': a[7] if a else None, 'before_log': b[7], 'rom_writes': rom_writes[0],
-                'before_next': b[8], 'random': rand, 'follows': not way or (k < len(followed) and followed[k])}
+                'before_next': b[8], 'random': rand, 'follows': not way or all(k < len(followed.get(o, ())) and followed[o][k] for o in (True, False))}
         if mask_lines:
             shot['game_masks'] = masks
         shot['comparable'] = comparable(shot)
@@ -5429,6 +5437,12 @@ def selfcheck():
     k_ = RouteKeys(way, [])                      # the same key at the same pass, whatever frame that pass is in
     got = [k_.rows(f, n, 10)[-1][2] for f, n in ((5, 7), (10, 8), (11, 9), (30, 10), (31, 11))]
     want(got == [[], [], ['P'], ['P'], []], 'keys by pass count: %r' % got)
+    blank, spot = bytes(6912), bytearray(6912)
+    spot[0:1], spot[256:257] = b'\xff', b'\xff'      # a figure of the original at the top left, 16 pixels of ink
+    there, away = {(x, y): (1, 1, 1) for x in range(8) for y in range(2)}, {(x + 128, y): (1, 1, 1) for x in range(8) for y in range(2)}
+    want(paired({'before_scr': bytes(spot), 'after_scr': blank, 'layer': there}), 'a figure in the same place was called apart')
+    want(not paired({'before_scr': bytes(spot), 'after_scr': blank, 'layer': away}), 'a figure in another place passed as a pair')
+    want(not paired({'before_scr': blank, 'after_scr': None, 'layer': {}}), 'a moment without the build passed as a pair')
     want(route_follows(way, bytes([3, 3]), 2) and not route_follows(way, bytes([9, 9]), 2), 'a screen off the route was taken')
     json.dump(dict(d_, ratio=0.69, thirds={'busy': 0.78}, drift={'time': '54 ms'}), open(os.path.join(rd, EMU_JSON), 'w'))
     mine = d_.get('build_md5') or ''

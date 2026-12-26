@@ -303,9 +303,10 @@ def reached(us, idx):
     return None
 
 
-def table(prog_b, prog_o, probe, note, uo, ub, co, cb, nstate, window, limit, seed, reach=(), more=(), need=600):
+def table(prog_b, prog_o, probe, note, uo, ub, co, cb, nstate, window, limit, seed, reach=(), more=(), need=600, apart=()):
     """more: [(update rows of the original, of the build)] of further seeds' runs: their equal stretches count too; need: the updates
-    asked for. reach: indices into the profile's state list of the bytes the input must change (its "reach" key)."""
+    asked for. reach: indices into the profile's state list of the bytes the input must change (its "reach" key). apart: updates at which
+    the two runs show different screens (recorded.apart()): a window with one of them compares two different scenes and is left out."""
     first, upto = lockstep(uo, ub, nstate)
     lines = ['PACE  %s (%s) vs %s (%s): probe 0x%04X (%s), input keyed to updates, seed %d' % (
         os.path.basename(prog_b), J.md5(prog_b)[:8], os.path.basename(prog_o), J.md5(prog_o)[:8], probe, note, seed)]
@@ -335,6 +336,17 @@ def table(prog_b, prog_o, probe, note, uo, ub, co, cb, nstate, window, limit, se
         n = lockstep(a, b, nstate)[1]
         if n >= 2 * window:
             ws, used = ws + windows(a, b, window, n), used + 1
+    if apart:
+        kept = [w for w in ws if not any(w[0] <= u < w[1] for u in apart)]
+        gone = [w for w in ws if w not in kept]
+        lines.append('left out: %d of %d windows, the two runs show different screens there (updates %d to %d)%s' % (
+            len(gone), len(ws), min(apart), max(apart), '; the build took %+.1f%% time in them (two scenes, no figure of its speed)'
+            % summary(gone)['penalty'] if gone else ''))
+        ws = kept
+        if sum(x[2] for x in ws) < LEAST_S * MHZ28:
+            lines.append('RESULT: not measured: the two runs show the same scene for %.1f s only (%d s are needed)' % (
+                sum(x[2] for x in ws) / MHZ28, LEAST_S))
+            return lines, None
     if first is not None and ws and sum(x[2] for x in ws) < LEAST_S * MHZ28 and sum(x[1] - x[0] for x in ws) < 0.9 * need:
         lines.append('RESULT: not measured: the two runs are the same game for %.1f s only, in %d run(s) (%d s are needed): the state bytes first '
                      'differ at update %d' % (sum(x[2] for x in ws) / MHZ28, 1 + len(more), LEAST_S, first))
@@ -443,7 +455,8 @@ def main(argv=None):
                       % (followed, LEAST_S)], None
     else:
         lines, res = table(a.build, a.original, probe, note, uo, ub, co, cb, len(state), a.window, a.limit, a.seed,
-                           [state.index(x) for x in reach], more, len(uo) if route else a.updates)
+                           [state.index(x) for x in reach], more, len(uo) if route else a.updates,
+                           recorded.apart(uo, ub, len(state), len(seen)) if route else ())
     if route:
         lines.insert(0, 'keys: the recording\'s, followed for %d of %d updates' % (followed, a.updates))
     if res is not None and len(uo) > 1:          # the original's busy pass against its usual one (nexclash/steady.py)
@@ -497,6 +510,18 @@ def selfcheck():
     lines, res = said([])                      # 80 updates of 2 frames: 3 s
     if res is not None or 'the same game for 3.2 s only' not in lines[-1]:
         bad.append(('too short an equal stretch taken as a measurement', lines[-1]))
+    # apart: another scene for a while (updates 101 to 130, three times the time) is left out; a build slow everywhere is
+    # still caught, and hardly any common scene is no measurement
+    scene = lambda cost, odd: [dict(u=i + 1, F=i, INT=i, T28=0, S0=i, C=int(sum(slow * (odd if 100 <= j < 130 else cost) for j in range(i))))    # noqa: E731
+                               for i in range(600)]
+    split = lambda b, gone: table(__file__, __file__, 0x8000, 'given', scene(1, 1), b, [], [], 1, 10, 2.0, 1, apart=gone)    # noqa: E731
+    for cost, pen in ((1, 0.0), (1.1, 10.0)):
+        lines, res = split(scene(cost, 3), range(101, 131))
+        if res is None or round(res['phases'][0][1]['penalty'], 1) != pen or not any(ln.startswith('left out: ') for ln in lines):
+            bad.append(('two scenes at cost %s' % cost, lines[-1]))
+    lines, res = split(scene(1, 3), range(21, 600))
+    if res is not None or 'show the same scene for' not in lines[-1]:
+        bad.append(('hardly any common scene taken as a measurement', lines[-1]))
     if more_runs(None, uo, ub, 1, 10, 120, 1, 'x') or gate(dict(start=[[5, 'a', 5], [900, 'b', 5]])) != 900 or gate(dict(start=[[20, '1', 680]])) != 700:
         bad.append(('seeds without a difference, or the frame the count opens',))
     # reach: the input must change a "reach" state byte (S1) in both runs, or "keys did not reach play"
