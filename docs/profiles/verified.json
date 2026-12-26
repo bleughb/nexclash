@@ -8601,6 +8601,48 @@
     }
    ]
   },
+  "ca9de7e4e7513c8b3453bfa9066ebfa3": {
+   "game": "Paperboy (48K)",
+   "doc": "paperboy.md",
+   "nex": {
+    "plain": "ec3a3bc75b6e018ddae83a8f569d9284",
+    "sprites": "ec9d7d49b153c0204e52371de48421ff",
+    "no_outline": "7943d901e516d3fc7f22c707a64e6993",
+    "white_boy": "b1bc67db431fdc76c731682d96ca71f3"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0013,
+    "worst": 0.9987,
+    "date": "2026-12-26"
+   },
+   "variants": [
+    {
+     "record": "paperboy",
+     "game": "Paperboy (48K)",
+     "doc": "paperboy.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "ec3a3bc75b6e018ddae83a8f569d9284",
+      "sprites": "ec9d7d49b153c0204e52371de48421ff",
+      "no_outline": "7943d901e516d3fc7f22c707a64e6993",
+      "white_boy": "b1bc67db431fdc76c731682d96ca71f3"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0013,
+      "worst": 0.9987,
+      "date": "2026-12-26"
+     }
+    }
+   ]
+  },
   "75b969b9da612b72c7780e11a862dbdd": {
    "game": "Pentagram",
    "doc": "pentagram.md",
@@ -11228,6 +11270,48 @@
     }
    ]
   },
+  "b933e67666f06347f91f2a70bf70147b": {
+   "game": "The Rocky Horror Show (128K)",
+   "doc": "the_rocky_horror_show.md",
+   "nex": {
+    "plain": "bdcfd72b0f24518c0e2083ecc1dd020e",
+    "sprites": "e79d5de7599b95578892e98edcc86a67",
+    "sprites_nooutline": "32fedf095b11d6335e3e7835d106b28a",
+    "sprites_black": "4f858d362f83b03b38abea97fdd1f291"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0217,
+    "worst": 0.9833,
+    "date": "2026-12-26"
+   },
+   "variants": [
+    {
+     "record": "the_rocky_horror_show",
+     "game": "The Rocky Horror Show (128K)",
+     "doc": "the_rocky_horror_show.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "bdcfd72b0f24518c0e2083ecc1dd020e",
+      "sprites": "e79d5de7599b95578892e98edcc86a67",
+      "sprites_nooutline": "32fedf095b11d6335e3e7835d106b28a",
+      "sprites_black": "4f858d362f83b03b38abea97fdd1f291"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0217,
+      "worst": 0.9833,
+      "date": "2026-12-26"
+     }
+    }
+   ]
+  },
   "d56dd787554fb27e4dc8d20bd8cced91": {
    "game": "The Sacred Armour of Antiriad (48K)",
    "doc": "games/the_sacred_armour_of_antiriad.md",
@@ -11907,6 +11991,44 @@
     }
    ],
    "edition_of": "treasure_island_title"
+  },
+  "c38da87540ccb046e07e40fa9a1a2db7": {
+   "game": "Turbo the Tortoise (128K)",
+   "doc": "turbo_the_tortoise.md",
+   "nex": {
+    "plain": "1c4278d329f8486ea5ec669e5569d559",
+    "sprites": "6386a6441645262e9e8f0ec565ca66c3",
+    "nooutline": "480f13f122468a01b3a91f07f55669f6"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9988 of the original's speed",
+    "pace": 0.9988,
+    "date": "2026-12-26"
+   },
+   "variants": [
+    {
+     "record": "turbo_the_tortoise",
+     "game": "Turbo the Tortoise (128K)",
+     "doc": "turbo_the_tortoise.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "1c4278d329f8486ea5ec669e5569d559",
+      "sprites": "6386a6441645262e9e8f0ec565ca66c3",
+      "nooutline": "480f13f122468a01b3a91f07f55669f6"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9988 of the original's speed",
+      "pace": 0.9988,
+      "date": "2026-12-26"
+     }
+    }
+   ]
   },
   "fbe33905aaea8b836f463dd456dac8dd": {
    "game": "Turmoil (48K)",

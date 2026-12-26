@@ -174,6 +174,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Pac-Mania (1988)(Grandslam)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Pac-Mania%20%281988%29%28Grandslam%29%28128K%29/Pac-Mania%20%281988%29%28Grandslam%29%28128K%29.nxc) | Beta | Nov 2026 |
 | Page and the Curse of the Pharaoh (2015-01-23)(T.D.F. micro-visions)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Page%20and%20the%20Curse%20of%20the%20Pharaoh%20%282015-01-23%29%28T.D.F.%20micro-visions%29%2848K-128K%29/Page%20and%20the%20Curse%20of%20the%20Pharaoh%20%282015-01-23%29%28T.D.F.%20micro-visions%29%2848K-128K%29.nxc) | Beta | Nov 2026 |
 | Pang (1990)(Ocean)(128K) | not yet | Beta | Dec 2026 |
+| Paperboy (48K) | not yet | Beta | Dec 2026 |
 | Pentagram (1986)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Pentagram%20%281986%29%28Ultimate%20Play%20The%20Game%29/Pentagram%20%281986%29%28Ultimate%20Play%20The%20Game%29.nxc) | Beta | Nov 2026 |
 | Phantomas (1986)(Dinamic)(ES) | not yet | Beta | Dec 2026 |
 | Pinball Wizard (1983)(CP)(16K) | not yet | Beta | Dec 2026 |
@@ -232,6 +233,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Terra Cresta (1986)(Imagine)(128K) | not yet | Bronze | Dec 2026 |
 | Terramex (1987)(Grandslam Entertainments)(128K) | not yet | Beta | Dec 2026 |
 | That Sinking Feeling (2017-08-02)(Sunteam)(48K-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/That%20Sinking%20Feeling%20%282017-08-02%29%28Sunteam%29%2848K-128K%29/That%20Sinking%20Feeling%20%282017-08-02%29%28Sunteam%29%2848K-128K%29.nxc) | Bronze | Nov 2026 |
+| The Rocky Horror Show (128K) | not yet | Beta | Dec 2026 |
 | Three Weeks in Paradise (1985)(Mikro-Gen)(48K) | not yet | Beta | Dec 2026 |
 | Three Weeks in Paradise (1986)(Mikro-Gen)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29.nxc) | Bronze | Nov 2026 |
 | Through the Trap Door (1987)(Piranha) | not yet | Bronze | Dec 2026 |
@@ -241,6 +243,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Trantor - The Last Stormtrooper (1987)(Go!) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Trantor%20-%20The%20Last%20Stormtrooper%20%281987%29%28Go%21%29/Trantor%20-%20The%20Last%20Stormtrooper%20%281987%29%28Go%21%29.nxc) | Bronze | Nov 2026 |
 | Tranz Am (1983)(Ultimate Play The Game)(16K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Tranz%20Am%20%281983%29%28Ultimate%20Play%20The%20Game%29%5B16K%5D/Tranz%20Am%20%281983%29%28Ultimate%20Play%20The%20Game%29%5B16K%5D.nxc) | Silver | Nov 2026 |
 | Trashman (1984)(New Generation) | not yet | Beta | Dec 2026 |
+| Turbo the Tortoise (128K) | not yet | Beta | Dec 2026 |
 | Turmoil (1984)(Bug-Byte) | not yet | Beta | Dec 2026 |
 | Turrican II - The Final Fight (1991)(Rainbow Arts)(48-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Turrican%20II%20-%20The%20Final%20Fight%20%281991%29%28Rainbow%20Arts%29%5B48-128K%5D/Turrican%20II%20-%20The%20Final%20Fight%20%281991%29%28Rainbow%20Arts%29%5B48-128K%5D.nxc) | Bronze | Nov 2026 |
 | Under Ground (1988)(System 4)(ES) | not yet | Beta | Dec 2026 |
