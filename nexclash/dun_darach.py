@@ -373,7 +373,7 @@ def s8(v):
 
 def s16(v):
     v &= 0xFFFF
-    return v - 65536 if v > 32767 else v
+    return v - 65536 if v > 32767 else v      # not-address: the sign of a 16-bit count
 
 
 def _dead(a, top):
