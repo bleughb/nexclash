@@ -10,7 +10,7 @@ Next: a hardware round (B3's full replay of 41,850 frames was not made). Engine 
 - Recording proof: 157/159 chunks of Paperboy (1986)(Elite Systems) [2].z80 in the recording's start RAM (99%; needs 64): proved, the recording holds the file to process
 - File: the [2] snapshot of the folder is used: the recording holds 157/159 of its chunks and differs from it in 2 bytes; the other listed snapshot differs in 4094 bytes (130/158).
 - Start keys (dry run, original): menu shows `0 start game, 1 select keyboard/Sinclair`; `1 then 0` selects Sinclair and starts (6 left, 7 right, 8 down, 9 up, 0 throw). The recording presses the same.
-- Pace start: 20-23:1; 60-70:0
+- Pace start: 20-23:1; 60-70:0; 660-664:9
 - Pace keys: 9, 0
 - Pace pass: 0xBB72
 
