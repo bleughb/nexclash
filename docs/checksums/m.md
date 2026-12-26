@@ -3,7 +3,7 @@
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
 Every game's verified outputs (`selftest.py` rebuilds them; the record says how):
 
-- Magicland Dizzy (magicland_dizzy): `magicland_dizzy.nex` 36832579c31a8dc7bb77a0524e288c3a, `magicland_dizzy_sprites.nex` f0e32785990472fb01a8370e3a187e78, `magicland_dizzy_sprites.nex --strategy slot1` 8ff3d10c0a600924a938d0541cd87fa2; verified 2026-12-24 (machine-played)
+- Magicland Dizzy (magicland_dizzy): `magicland_dizzy.nex` 36832579c31a8dc7bb77a0524e288c3a, `magicland_dizzy_sprites.nex` f0e32785990472fb01a8370e3a187e78, `magicland_dizzy_sprites.nex --strategy slot1` 8ff3d10c0a600924a938d0541cd87fa2; verified 2026-12-27 (machine-played)
 - Midnight Resistance (128K) (midnight_resistance): `midnight_resistance.nex` 6d489652889fcfbadb7980c4fe92806e, `midnight_resistance_sprites.nex` f28fbbc0e861c5aebcfd47b9de583837; verified 2026-12-14
 - Match Day (match_day): `match_day.nex` 7241054fac66f2752c4f7375de91a874, `match_day_sprites.nex` f7a8e6ad4f2e8c7ff7c9f3e37c955cfc; verified 2026-12-03
 - Manic Miner (manic_miner): `manic_miner.nex` 6b205fc37cc5791dc07d5caa4df5b139, `manic_miner_sprites.nex` 57e9b6df0fc78205566d09648a9553a5; verified 2026-12-02 (machine-played)

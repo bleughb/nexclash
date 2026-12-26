@@ -1,0 +1,322 @@
+{
+ "game": "the_rocky_horror_show",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0x85B4",
+   "bytes": "dd69dd60227a86fd6bfd6279",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the one masked plotter: C x, B line, HL picture (ink bytes, then mask bytes), E width in bytes, D height; LD IXl,C / LD IXh,B. Patched: JP to the hook (replayed for a piece of the room)"
+  },
+  {
+   "name": "plotter.exit",
+   "addr": "0x8675",
+   "bytes": "2a7a861dc9",
+   "mask": "ffffffffff",
+   "note": "its end: LD HL,(picture) / DEC E / RET (read only)"
+  },
+  {
+   "name": "local.pass.entry",
+   "addr": "0x97FC",
+   "bytes": "2100d01100c0010010edb0",
+   "mask": "ffffffffffffffffffffff",
+   "note": "a pass begins: LD HL,0xD000 / LD DE,0xC000 / LDIR of the clean room to the buffer. Patched: JP to the hook (a new list)"
+  },
+  {
+   "name": "copier.entry",
+   "addr": "0x9E4B",
+   "bytes": "2100c0110040010010edb0",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the buffer to the screen, no wait: LD HL,0xC000 / LD DE,0x4000 / LDIR. Patched: JP to the hook (the sprites go out)"
+  },
+  {
+   "name": "local.box.copy",
+   "addr": "0xAE9C",
+   "bytes": "2100c0110040010010edb0",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the speech box: the buffer to the screen, four times with four texts. Patched: JP to the hook"
+  },
+  {
+   "name": "local.room.copy",
+   "addr": "0x83F5",
+   "bytes": "11004076",
+   "mask": "ffffffff",
+   "note": "a new room to the screen: LD DE,0x4000 / HALT, a wait, LDIR. (The source in the instruction before it is rewritten.) Patched: JP to the hook (sprites off at the second interrupt)"
+  },
+  {
+   "name": "local.death",
+   "addr": "0xAEF7",
+   "bytes": "f332afaf01fdff3e07ed",
+   "mask": "ffffffffffffffffffff",
+   "note": "the death effect: DI / LD (kind),A. Patched: JP to the hook (sprites off)"
+  },
+  {
+   "name": "local.pages",
+   "addr": "0xB403",
+   "bytes": "f321688322828101",
+   "mask": "ffffffffffffffff",
+   "note": "the end and start pages: DI / LD HL,0x8368. Patched: JP to the hook (sprites off)"
+  },
+  {
+   "name": "local.end.line",
+   "addr": "0x9E15",
+   "bytes": "21319e3e03324494",
+   "mask": "ffffffffffffffff",
+   "note": "the ending: a line of text over lines 48 to 55 of the picture. Patched: JP to the hook (the figures cleared there)"
+  },
+  {
+   "name": "local.lift.or",
+   "addr": "0x88B7",
+   "bytes": "1ab61223130d",
+   "mask": "ffffffffffff",
+   "note": "the hero ORed into the picture of the lift as he enters: LD A,(DE) / OR (HL) / LD (DE),A. Patched: the OR a NOP"
+  },
+  {
+   "name": "local.lift.picture",
+   "addr": "0x88AD",
+   "bytes": "21d8f611a87206200e02",
+   "mask": "ff0000ff0000ff00ff00",
+   "note": "LD HL,picture / LD DE,strip / LD B,32 / LD C,2: operands rewritten by the game; the hook reads the picture there"
+  },
+  {
+   "name": "local.lift.draw",
+   "addr": "0x88CB",
+   "bytes": "78e6c01f1f1fc6c0",
+   "mask": "ffffffffffffffff",
+   "note": "the lift into the buffer: HL strip row, B line, C lines, E column (called through the hook)"
+  },
+  {
+   "name": "local.lift.call4",
+   "addr": "0x98EF",
+   "bytes": "cdcb88c9",
+   "mask": "ffffffff",
+   "note": "room 4: CALL the lift routine / RET. Patched: the CALL to the hook"
+  },
+  {
+   "name": "local.lift.call7",
+   "addr": "0x9906",
+   "bytes": "cdcb88c9",
+   "mask": "ffffffff",
+   "note": "room 7: the same. Patched: the CALL to the hook"
+  },
+  {
+   "name": "local.lift.man",
+   "addr": "0x997B",
+   "bytes": "cd3984c3a799",
+   "mask": "ffffffffffff",
+   "note": "the hero ORed over the door of the standing lift: CALL 0x8439 / JP. Patched: the CALL to the hook"
+  },
+  {
+   "name": "local.irq.table",
+   "addr": "0x8000",
+   "bytes": "8181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the interrupt table (I = 0x80), every byte 0x81: handler JP at 0x8181. Patched: 0x67 (JP at 0x6767)",
+   "kind": "data"
+  },
+  {
+   "name": "irq.handler",
+   "addr": "0x8181",
+   "bytes": "c3bd9700000000",
+   "mask": "ff0000ffffffff",
+   "note": "JP to the handler of the moment, its operand rewritten by the game (called by the hook)"
+  },
+  {
+   "name": "local.call.people",
+   "addr": "0x9C7A",
+   "bytes": "cdb485f1fe",
+   "mask": "ffffffffff",
+   "note": "CALL the plotter for one of the figure table; its return address says so (read only)"
+  },
+  {
+   "name": "local.call.bolt",
+   "addr": "0xA6E6",
+   "bytes": "cdb48579c6",
+   "mask": "ffffffffff",
+   "note": "CALL the plotter: the hunched man's bolt (read only)"
+  },
+  {
+   "name": "local.call.syringe",
+   "addr": "0xB326",
+   "bytes": "cdb485ed4b4f8a",
+   "mask": "ffffffffffffff",
+   "note": "CALL the plotter: the syringe of the dark room (read only)"
+  },
+  {
+   "name": "local.call.disc",
+   "addr": "0xB330",
+   "bytes": "cdb485ed4b538a",
+   "mask": "ffffffffffffff",
+   "note": "CALL the plotter: the disc (read only)"
+  },
+  {
+   "name": "local.call.mushroom",
+   "addr": "0xB33A",
+   "bytes": "cdb4852148e9ed",
+   "mask": "ffffffffffffff",
+   "note": "CALL the plotter: a mushroom (read only)"
+  },
+  {
+   "name": "local.call.second.mushroom",
+   "addr": "0xB344",
+   "bytes": "cdb485ed4beca0",
+   "mask": "ffffffffffffff",
+   "note": "CALL the plotter: the other mushroom (read only)"
+  },
+  {
+   "name": "local.who.hero",
+   "addr": "0xA430",
+   "bytes": "3e0032769c",
+   "mask": "ff00ffffff",
+   "note": "gives the picture and place of the hero (read only)"
+  },
+  {
+   "name": "local.who.bare_hero",
+   "addr": "0xA994",
+   "bytes": "3a24a1b920093a",
+   "mask": "ffffffffffffff",
+   "note": "the same without his clothes (read only)"
+  },
+  {
+   "name": "local.who.partner",
+   "addr": "0xA4B7",
+   "bytes": "3e0332e3a0af3276",
+   "mask": "ff00ffffffffffff",
+   "note": "the partner (read only)"
+  },
+  {
+   "name": "local.who.still_partner",
+   "addr": "0xA4AC",
+   "bytes": "ed4be4a01102202ae8a0c9",
+   "mask": "ffffffffffffffffffffff",
+   "note": "the partner, standing (read only)"
+  },
+  {
+   "name": "local.who.high_hair",
+   "addr": "0xA58D",
+   "bytes": "3e00b732769cc03a",
+   "mask": "ffffffffffffffff",
+   "note": "the woman with the high hair (read only)"
+  },
+  {
+   "name": "local.who.short_hair",
+   "addr": "0xA5CB",
+   "bytes": "3e0032769cb7c0ed",
+   "mask": "ffffffffffffffff",
+   "note": "the woman with the short hair (read only)"
+  },
+  {
+   "name": "local.who.strong",
+   "addr": "0xA378",
+   "bytes": "3e0932769cb7c03a",
+   "mask": "ff00ffffffffffff",
+   "note": "the strong man (read only; the game writes the operand of its LD A,n)"
+  },
+  {
+   "name": "local.who.long_dress",
+   "addr": "0xA530",
+   "bytes": "3e00b732769cc03a",
+   "mask": "ffffffffffffffff",
+   "note": "the figure in the long dress (read only)"
+  },
+  {
+   "name": "local.who.hunched",
+   "addr": "0xA33A",
+   "bytes": "3e00b732769cc03a",
+   "mask": "ffffffffffffffff",
+   "note": "the hunched man (read only)"
+  },
+  {
+   "name": "local.who.bike",
+   "addr": "0xA3C0",
+   "bytes": "3e00b732769cc03a",
+   "mask": "ffffffffffffffff",
+   "note": "the motorbike (read only)"
+  },
+  {
+   "name": "start.tail",
+   "note": "the plotter's shift buffer, filled by every plot before it is read: the start-up tail (128 bytes)",
+   "kind": "value",
+   "value": "0xB6AB"
+  },
+  {
+   "name": "local.free.a",
+   "addr": "0x8101",
+   "bytes": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "free: not used and not written over the whole recording, zeros: veneers",
+   "kind": "data"
+  },
+  {
+   "name": "local.free.b",
+   "addr": "0x66D1",
+   "bytes": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "free, the same: two short stacks and the interrupt veneer",
+   "kind": "data"
+  },
+  {
+   "name": "buffer.base",
+   "kind": "value",
+   "value": "0xC000",
+   "note": "the buffer: 4096 bytes in screen layout, 128 lines (bank 0)"
+  },
+  {
+   "name": "local.room.buffer",
+   "kind": "value",
+   "value": "0xD000",
+   "note": "the clean room (bank 0)"
+  },
+  {
+   "name": "local.figure.routine",
+   "kind": "value",
+   "value": "0x9C73",
+   "note": "operand of the CALL that asks for a picture: the routine of the figure in hand (rewritten for each)"
+  },
+  {
+   "name": "local.hero.record",
+   "kind": "value",
+   "value": "0xA0EB",
+   "note": "the hero's record; its first byte is the room on show"
+  },
+  {
+   "name": "local.lift.place",
+   "kind": "value",
+   "value": "0x97E3",
+   "note": "how far the lift has moved"
+  },
+  {
+   "name": "local.lift.hero",
+   "kind": "value",
+   "value": "0xA1A9",
+   "note": "not 0: the hero is in the lift"
+  },
+  {
+   "name": "local.kind.death",
+   "kind": "value",
+   "value": "0xAFAF",
+   "note": "the operand the death effect stores its kind in"
+  },
+  {
+   "name": "local.idle.handler",
+   "kind": "value",
+   "value": "0x8368",
+   "note": "the handler of the pages: EI / RET"
+  },
+  {
+   "name": "local.end.text",
+   "kind": "value",
+   "value": "0x9E31",
+   "note": "the text of the ending"
+  },
+  {
+   "name": "local.vector.new",
+   "kind": "value",
+   "value": "0x6767",
+   "note": "where the changed interrupt table leads: JP to the hook, inside local.free.b"
+  }
+ ]
+}

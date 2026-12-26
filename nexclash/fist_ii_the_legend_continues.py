@@ -7,7 +7,7 @@ lets that routine draw into ROM (nowhere: time, registers and R stay the origina
 sprite list the Copper switches below the view. Cells whose ink and paper are one colour, which hide figures in the
 original, lie over the sprites as Layer 2 priority colours on a ring of 32 map columns; the option Clean scenery is data on
 the same ring. Between the game's own 8-pixel scroll steps the view glides a pixel a frame, timed by the Copper
-(asm/fist_ii_smooth.asm); the option Original scroll steps is one byte. This module: the pictures as patterns, the maps, the pages, the patch, the verifier (engine-specific: 128K).
+(asm/lib/glide.asm with asm/fist_ii_smooth.asm, checked with glidecheck); the option Original scroll steps is one byte. This module: the pictures as patterns, the maps, the pages, the patch, the verifier (engine-specific: 128K).
 """
 import collections
 import copy
@@ -15,7 +15,7 @@ import hashlib
 import json
 import os
 
-from . import cleanscenery, enginekit, figoutline, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
+from . import cleanscenery, enginekit, figoutline, glidecheck, hooklib, hwaddr, runchecks, scenerypaint, sitetable, visiblecheck
 
 ENGINE = 'fist_ii_the_legend_continues'
 T = sitetable.load(ENGINE)
@@ -60,10 +60,10 @@ HIDE = {0: 16, 9: 17, 15: 18, 14: 19}   # ink = paper: colour (ink + 8 * bright)
 FRAME, LINE, LINES, HALT_LINE = 70908, 228, 311, 248      # not-address: a 128K frame, its lines
 STALL = 8000                            # not-address: T a hook event may take over the original's own time
 
-STEP, GLIDE, COUNTED, EDGE = 8, 8, 12, 9        # pixels a step, frames of a glide, frames counted after a step, the most a step may ask
+STEP, GLIDE, EDGE = 8, 8, 9             # pixels a step, frames of a glide, the most a step may ask
 HERO = (0, 1, 4)                        # places in the object table: body, head, their shadow
-TOP = 24                                # the view's first line
-STEPS_MENU = 'Original scroll steps'    # the NXC option: Patch(smooth=False), the byte `glide` 0
+WINDOW = (8, 24, 248, 184)              # the view: left, top, right, bottom
+STEPS_MENU = 'Original scroll steps'    # the NXC option: Patch(smooth=False), the byte `gl_on` 0
 STEPS_WHAT = 'the view jumps 8 pixels at a time, as in the original; the default build scrolls it smoothly'
 
 # Colours: one a figure, by its place in the object table and the opponent's kind, never read from the screen (owner, 2026-12-22).
@@ -514,7 +514,7 @@ def recolour(nex, cmap):
     prof = load_profile()['hooks']
     rom = bytes.fromhex(prof['rom'])
     at = ROM_ORG - P8                           # the hooks' place in the alt ROM page
-    k = int(prof['syms']['glide'], 16) - ROM_ORG                # the scroll option's byte: either
+    k = int(prof['syms']['gl_on'], 16) - ROM_ORG                # the scroll option's byte: either
     have = banks.get(ALT_BANK, b'')[at:at + len(rom)]
     if have[:k] + rom[k:k + 1] + have[k + 1:] != rom or PG_ENG // 2 not in banks:
         raise ValueError('not a Fist II sprite build of this version')
@@ -539,7 +539,7 @@ def paint_figures(nex):
             continue
         seen.add(at)
         s8 = lambda b: b - 256 if b > 127 else b
-        c = {(s8(page[k + 1]), s8(page[k])): page[k + 2] | page[k + 3] << 8 for k in range(at + 3, at + 3 + 4 * page[at], 4)}
+        c = {(glidecheck.s8(page[k + 1]), glidecheck.s8(page[k])): page[k + 2] | page[k + 3] << 8 for k in range(at + 3, at + 3 + 4 * page[at], 4)}
         if c:
             y0, x0 = min(y for y, _ in c), min(x for _, x in c)
             rows, cols = (max(y for y, _ in c) - y0) // 16 + 1, (max(x for _, x in c) - x0) // 16 + 1
@@ -604,7 +604,7 @@ class Patch:
         self.rom_code = (rom_code or bytes.fromhex(part['rom'])) if hooks else b''
         self.syms = {k: int(v, 16) for k, v in part['syms'].items()}
         if hooks and not smooth:
-            k = self.syms['glide'] - ROM_ORG
+            k = self.syms['gl_on'] - ROM_ORG
             self.rom_code = self.rom_code[:k] + b'\0' + self.rom_code[k + 1:]
         self.stub_extra = bytes.fromhex(part['setup']) if hooks else b''
         self.setup_call = self.syms['setup'] if hooks else None
@@ -675,31 +675,34 @@ def flat64(m):
     return bytearray(b''.join(bytes(m.memory[i]) for i in range(4)))
 
 
-def s8(v):
-    return v - 256 if v > 127 else v
+def hero_at(figs, peek):
+    """Twice the middle of the player's body and head on the screen, None: not both there."""
+    f = [next((q for q in figs.values() if q[6] == k), None) for k in (0, 1)]
+    return None if None in f else sum(q[2] + (picture(peek, q[0])[1] - 16) // 2 for q in f)
 
 
-class Screen:
-    """What stays between events: the pages the hooks map, sprites and patterns, the registers read, and a Copper that runs on,
-    instruction by instruction, over as many frames as its list has. samples: what each frame shows from the view's first line on
-    (only while a Reckoner, rk, follows)."""
+VIEW_FACTS = glidecheck.View(step=STEP, glide=GLIDE, edge=EDGE, hero_max=12, hero_swing=2, frame=FRAME, line=LINE, window=WINDOW,
+                             hero_at=hero_at, is_hero=lambda f: f[6] in HERO, x=2)
+
+
+class Screen(glidecheck.Copper):
+    """What stays between events: the pages the hooks map, sprites and patterns, the registers read, and the Copper that runs on
+    (glidecheck.Copper)."""
 
     def __init__(self, patch):
+        super().__init__(VIEW_FACTS, (8, 247, 24, 183), {16 * k + 3: OUT_FIRST for k in range(8)})     # pal: the outline's entries, as the setup leaves them
         self.pages = {k: bytearray(P8) for k in range(PG_L2, PG_PAT)}
         for b, d in patch.extra_banks.items():
             if b != ALT_BANK:
                 self.pages.update({2 * b + k: bytearray(d[k * P8:(k + 1) * P8]) for k in (0, 1)})
         self.alt = bytearray(patch.altrom_low[1] + patch.page)
-        self.attrs, self.pattern = [[0] * 5 for _ in range(128)], bytearray(16384)       # not-address: 128 slots of 128 bytes
-        self.cop, self.cadr, self.mode, self.done = bytearray(2048), 0, 0, 0
-        self.pc, self.t, self.halted, self.spr, self.ula, self.l2 = 0, 0.0, True, 0, 0, 0
-        self.samples, self.sampled, self.moved, self.lists, self.applied, self.number, self.rk = [], None, [], 0, 0, {}, None
-        self.layer, self.clip, self.clip_n = 0, [8, 247, 24, 183], 0
-        self.pal = {16 * k + 3: OUT_FIRST for k in range(8)}     # the outline's entries, as the setup leaves them
-        self.sel, self.place, self.new, self.ground = 0, None, True, 0       # the rule's side: the place on show, just painted, its colour
+        self.pattern = bytearray(16384)         # not-address: 128 slots of 128 bytes
+        self.place, self.new, self.ground = None, True, 0       # the rule's side: the place on show, just painted, its colour
         self.dark = False                       # the view is black until a place is painted: nothing may show
         self.noted, self.figs = {}, {}          # the figures the game drew since the last copy, those on show (note)
-        self.c = collections.Counter()
+
+    def picture(self):
+        return ring(self)
 
     def copied(self, m):
         """The game's copy: what it drew is on show; an object that has ended goes."""
@@ -711,100 +714,9 @@ class Screen:
         self.figs.update(self.noted)
         self.noted.clear()
 
-    def _end(self):
-        """This screen with the list at its end, when all is at rest: what the comparisons with the original see."""
-        e = copy.copy(self)
-        e.attrs, e.clip, e.pal, e.c = [list(a) for a in self.attrs], list(self.clip), dict(self.pal), collections.Counter()
-        while e.mode == 1 and not e.halted:
-            e._do()
-        if e.ula:
-            self.c['the view does not come to rest!'] += 1
-        return e
-
-    @property
-    def scroll(self):
-        return self._end().l2
-
-    def _do(self):
-        r, v = self.cop[self.pc], self.cop[self.pc + 1]
-        if (r, v) == (255, 255):
-            self.halted = True
-            return
-        self.pc += 2
-        if r & 0x80:
-            return
-        if r == 0x34:
-            self.spr = v
-        elif 0x35 <= r <= 0x39:
-            self.attrs[self.spr][r - 0x35] = v
-        elif 0x75 <= r <= 0x79:
-            self.attrs[self.spr][r - 0x75] = v
-            self.spr = (self.spr + 1) & 127
-        elif r == 0x7F:
-            self.done = v
-            self.applied = self.number.get(v, self.applied)
-        elif r == 0x40:
-            self.sel = v
-        elif r == 0x41:
-            self.pal[self.sel] = v
-        elif r == 0x1C:
-            self.clip_n = 0 if v & 2 else self.clip_n
-        elif r == 0x19:
-            self.clip[self.clip_n] = v
-            self.clip_n = (self.clip_n + 1) & 3
-        elif r == 0x26:
-            self.ula = v
-        elif r == 0x16:
-            self.l2 = v
-        elif r:
-            self.c['the Copper moves to NextReg %02X!' % r] += 1
-
-    def _due(self):
-        """When the next instruction runs: WAIT line, place / 8."""
-        r, v = self.cop[self.pc], self.cop[self.pc + 1]
-        if not r & 0x80 or (r, v) == (255, 255):
-            return self.t
-        line, h = (r & 1) << 8 | v, (r >> 1 & 63) * 4       # not-address: 4 T are 8 pixels
-        frame = self.t // FRAME * FRAME
-        first, last = frame + line * LINE + h, frame + (line + 1) * LINE
-        return self.t if first <= self.t < last else first if self.t < first else first + FRAME
-
-    def _look(self, until):
-        """The frames that began to show the view up to a time."""
-        n = (until - TOP * LINE) // FRAME
-        while self.sampled is not None and self.sampled < n:
-            self.sampled += 1
-            if self.rk:
-                self.samples.append(dict(t=self.sampled * FRAME + TOP * LINE, ula=s8(-self.ula & 255), l2=self.l2, attrs=[list(a) for a in self.attrs],
-                                         clip=list(self.clip), pal=dict(self.pal), applied=self.applied,
-                                         ring=ring(self) if self.layer and self.ula and self.sampled % self.rk.every == 0 else None))
-        if self.sampled is None:
-            self.sampled = n
-
-    def run(self, now):
-        """The Copper up to now."""
-        while self.mode == 1 and not self.halted:
-            due = self._due()
-            if due > now:
-                break
-            self._look(due)
-            self.t = max(self.t, due)
-            self._do()
-        self._look(now)
-        self.t = max(self.t, now)
-
-    def start(self, now):
-        """The CPU starts the Copper at the list's first word."""
-        self.pc, self.t, self.halted = 0, now, False
-        k = [q for q in range(0, 2046, 2) if self.cop[q] == 0x7F][:1]
-        self.lists += bool(k and any(self.cop[q] == 0x34 for q in range(0, k[0], 2)))      # a list with the sprites in it
-        if k:
-            self.number[self.cop[k[0] + 1]] = self.lists
-        self.c['lists shown'] += 1
-
     def outline(self):
         """The palette as the last list sets it."""
-        return self._end().pal
+        return self.end().pal
 
     def rule(self, m, table):
         """The outline's colour as it must be now: the place and the map column under the player's middle, from grounds()."""
@@ -818,7 +730,7 @@ class Screen:
 
     def shown(self):
         """The sprites as the last list sets them: (attributes, clip window)."""
-        e = self._end()
+        e = self.end()
         return e.attrs, e.clip
 
 
@@ -842,39 +754,13 @@ class _Nm(hooklib.NextModel):
             if self.map[slot] is None and v != {0: 255, 3: 11}[slot]:
                 self.wrong.append((reg, v))
             m[lo:lo + P8] = self.own[slot] if self.map[slot] is None else s.pages[v]
-        elif reg == 0x61:
-            s.cadr = s.cadr & 0x700 | v
-        elif reg == 0x62:
-            s.run(self.now())
-            was, s.mode, s.cadr = s.mode, v >> 6, s.cadr & 0xFF | (v & 7) << 8
-            if s.mode == 1 and was != 1:
-                s.start(self.now())
-            elif s.mode not in (0, 1):
-                s.c['the Copper in another mode!'] += 1
-        elif reg == 0x63:
-            s.run(self.now())
-            s.cop[s.cadr] = v
-            s.cadr = (s.cadr + 1) & 2047
-        elif reg == 0x69:
-            s.layer = v & 0x80
-        elif reg == 0x16:
-            s.run(self.now())
-            s.l2 = v
-            s.moved.append((self.now(), v))
-        elif reg == 0x26:
-            s.run(self.now())
-            s.ula = v
-        elif reg == 0x1C:
-            s.clip_n = 0 if v & 2 else s.clip_n
-        elif reg == 0x19:
-            s.clip[s.clip_n] = v
-            s.clip_n = (s.clip_n + 1) & 3
+        else:
+            s.port(reg, v, self.now)
         super().nextreg(reg, v)
 
     def read_port(self, regs, port):
         if port == hwaddr.PORT_NEXT_REG_DATA and self.sel == 0x7F:
-            self.scr.run(self.now())
-            return self.scr.done
+            return self.scr.shown_frames(self.now())
         return super().read_port(regs, port)
 
 
@@ -1127,7 +1013,7 @@ def compare_event(patch, pc, mem, R, scr, now, Sim, speed=0, look=True, found=No
         bad.append(('a page left mapped', nm.wrong))
     if nm.nr[7] & 3 != speed:
         bad.append(('the speed is not given back', nm.nr[7]))
-    if name == 'step' and kept(o.memory, p.memory, mem, pc == STEP_R):
+    if name == 'step' and glidecheck.kept(o.memory, p.memory, mem, pc == STEP_R, range(3, 23), (1, 30)):
         bad.append(('the leaving column is not kept',))
     oa, pa = bytes(o.memory), bytes(p.memory)
     lost = _diffs(bytes(scr.alt), pa, P8, 2 * P8)           # the alternate ROM: on the machine these writes are lost
@@ -1218,109 +1104,20 @@ def compare_event(patch, pc, mem, R, scr, now, Sim, speed=0, look=True, found=No
     return bad, info
 
 
-def kept(o, p, before, right):
-    """The column that leaves is in column 0 or 31, colours too; then the two columns are given back to the comparison."""
-    bad = 0
-    for r in range(3, 23):
-        for a in [hwaddr.SCREEN | (r & 24) << 8 | k << 8 | (r & 7) << 5 for k in range(8)] + [hwaddr.ATTR + 32 * r]:
-            bad += p[a + (0 if right else 31)] != before[a + (1 if right else 30)]
-            p[a], p[a + 31] = o[a], o[a + 31]
-    return bad
-
-
-class Reckoner:
-    """Where the view and the player must be, frame by frame, from the steps and the figures the game drew; smooth False (the option):
-    always at rest. back: Layer 2 at rest with the column that left beside it."""
-
-    def __init__(self, smooth=True, every=6):
-        self.smooth, self.every, self.grounds, self.back = smooth, every, {}, None
-        self.view = self.hero = self.was_v = self.was_h = 0
-        self.n, self.k, self.figs, self.steps, self.rest, self.made, self.n_glide = GLIDE, COUNTED, {0: {}}, [], 0, 0, 0
-
-    def way(self, old, new, peek):
-        """What the middle of the player's body and head moved on the screen; None: a jump of another kind."""
-        def mid(figs):
-            f = [next((q for q in figs.values() if q[6] == k), None) for k in (0, 1)]
-            return None if None in f else sum(q[2] + (picture(peek, q[0])[1] - 16) // 2 for q in f)
-        a, b = mid(old), mid(new)
-        if a is None or b is None or abs(a - b) > 24:
-            return None
-        s = (a - b) // 2
-        return 0 if -2 <= s <= 2 else s
-
-    def step(self, to, old, new, peek):
-        slow = GLIDE < self.k < COUNTED
-        self.n, self.k = self.k if slow else GLIDE, 0
-        self.view = max(-EDGE, min(EDGE, to + self.was_v))
-        w = self.way(old, new, peek)
-        self.hero = self.view if w is None else w + self.was_h
-        if not self.smooth:
-            self.view = self.hero = 0
-
-    def cut(self):
-        self.view = self.hero = self.was_v = self.was_h = 0
-        self.k = COUNTED
-
-    def frame(self):
-        """The next frame: (view, player), exact."""
-        self.k = min(self.k + 1, COUNTED)
-        left = max(self.n - self.k, 0) / self.n
-        v, h = self.view * left, self.hero * left
-        near = lambda q: int(abs(q) + 0.5) * (1 if q > 0 else -1)
-        self.was_v, self.was_h = near(v), near(h)
-        return v, h
-
-
-def beside(old, new, right):
-    """Layer 2 at rest after a step, 192 x 256, the column that left the view at x 0-7 or 248-255."""
-    o = new.copy()
-    o[:, 0:8] = old[:, 8:16] if right else 0
-    o[:, 248:256] = 0 if right else old[:, 240:248]
-    return o
-
-
 def follow(scr, mem, patch, cutting, info):
-    """The frames shown since the last event against the reckoning. -> failures"""
-    import numpy as np
-    bad, rk = [], scr.rk
-    for s in scr.samples:
-        while rk.steps and rk.steps[0][0] <= s['t']:
-            rk.rest, rk.made, rk.back = rk.steps[0][1:4]
-            rk.step(*rk.steps.pop(0)[4:])
-        v, h = rk.frame()
-        ula, l2, applied, clip = s['ula'], s['l2'], s['applied'], s['clip']
-        info['frames shown'] += 1
-        info['frames of a glide'] += bool(v or h)
-        if abs(ula - v) > 0.51:                 # not-address: whole pixels
-            bad.append(('shown: the view is not in its place', ula, round(v, 2)))
-        if scr.layer and not cutting:
-            if s8((rk.rest - l2) & 255) != ula:
-                bad.append(('shown: Layer 2 is not with the view', s8((rk.rest - l2) & 255), ula))
-            if s['ring'] and rk.back is not None:
-                want = np.zeros((192, 256), np.uint8)
-                want[24:184, 8:248] = np.roll(rk.back, ula, 1)[24:184, 8:248]
-                got = ring_view(s['ring'], l2)
-                info['gliding views of Layer 2 compared'] += 1
-                info['colour pixels in them'] += int((want > 0).sum())
-                if (got != want).any():
-                    bad.append(('shown: the gliding Layer 2 is another picture', int((got != want).sum()), (rk.k, ula)))
-        if applied in rk.grounds:
-            info['frames with the outline\'s colour checked'] += 1
-            if s['pal'] != {16 * k + 3: rk.grounds[applied] for k in range(8)}:
-                bad.append(('shown: the outline has another colour', '%02X' % rk.grounds[applied]))
-        if applied < rk.made and rk.k == 1:
-            info['figures a frame after the view'] += 1
-        elif (v or h) and not scr.dark and clip == [8, 247, 24, 183] and applied in rk.figs:
-            rk.n_glide += 1
-            if rk.n_glide % rk.every == 0:
-                at = {a: f[:2] + (f[2] + (rk.was_h if f[6] in HERO else ula),) + f[3:] for a, f in rk.figs[applied].items()}
-                want = model_layer(lambda a: mem[a], at, patch.outline, patch.cmap)
-                got = sprite_layer(s['attrs'], scr.pattern, clip)
-                info['gliding pictures compared'] += 1
-                if (got != want).any():
-                    bad.append(('shown: the gliding figures are not in their places', int((got != want).sum()), (rk.k, rk.was_v, rk.was_h)))
-    scr.samples.clear()
-    return bad
+    """The frames shown since the last event against the reckoning (glidecheck.follow), and the outline's colour in each. -> failures"""
+    rk, peek = scr.rk, lambda a: mem[a]
+
+    def colour(s):
+        if s['applied'] not in rk.grounds:
+            return []
+        info['frames with the outline\'s colour checked'] += 1
+        want = rk.grounds[s['applied']]
+        return [] if s['pal'] == {16 * k + 3: want for k in range(8)} else [('shown: the outline has another colour', '%02X' % want)]
+
+    def unlike(s, figs):
+        return int((sprite_layer(s['attrs'], scr.pattern, s['clip']) != model_layer(peek, figs, patch.outline, patch.cmap)).sum())
+    return glidecheck.follow(scr, cutting, info, unlike, lambda s: not scr.dark and s['clip'] == [8, 247, 24, 183], ring_view, colour)
 
 
 def hook_event(patch, pc, mem, R, scr, now, Sim, **k):
@@ -1334,13 +1131,10 @@ def hook_event(patch, pc, mem, R, scr, now, Sim, **k):
     bad, info = compare_event(patch, pc, mem, R, scr, now, Sim, **k)
     if rk:
         if scr.lists != n:
-            for d, v in ((rk.figs, dict(scr.figs)), (rk.grounds, outline_colour(scr.ground))):
-                for a in [a for a in d if a <= scr.lists - 4]:
-                    del d[a]
-                d[scr.lists] = v
+            rk.sent(scr.lists, dict(scr.figs), outline_colour(scr.ground))
         if name == 'step' and scr.moved:
             right = pc == STEP_R
-            rk.steps.append(scr.moved[0] + (scr.lists, None if was is None else beside(was, layer2(scr), right), STEP if right else -STEP,
+            rk.steps.append(scr.moved[0] + (scr.lists, None if was is None else glidecheck.beside(VIEW_FACTS, was, layer2(scr), right), STEP if right else -STEP,
                                             old, dict(scr.figs), lambda a: mem[a]))
         more += follow(scr, mem, patch, name in ('place', 'black'), seen)
         if name in ('place', 'black'):
@@ -1367,7 +1161,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, pixels=12, firs
     c, ex, states = collections.Counter(), collections.defaultdict(list), []
     Sim, scr, st = _rw(), Screen(patch), {'frame': 0, 'skip': None, 'n': 0}
     flat = [None]
-    scr.rk = Reckoner(patch.smooth, 1 if first else 6)
+    scr.rk = glidecheck.Reckoner(VIEW_FACTS, patch.smooth, 1 if first else 6)
     vis = [0, 0, 0]
     hits = collections.Counter()
 
@@ -1520,12 +1314,7 @@ def ground_cases(patch, states):
 
 
 def _rom_with(patch, old, new, at=0):
-    code = bytearray(patch.rom_code)
-    i = code.find(old, at)
-    if i < 0:
-        raise ValueError('negative control: bytes %s not in the hooks' % old.hex())
-    code[i:i + len(old)] = new
-    return bytes(code)
+    return glidecheck.with_fault(patch.rom_code, at, old, new)
 
 
 def negative_patches(patch):
@@ -1549,15 +1338,8 @@ def negative_patches(patch):
     return [(n, Patch(**k)) for n, k in out]
 
 
-# The glide's planted faults: symbol, the bytes near it, what replaces them. Only the replay sees them.
-GLIDE_FAULTS = {
-    'the view on the wrong side': ('sm_band', b'\xED\x44', b'\0\0'),                   # NEG
-    'Layer 2 left behind': ('sm_band', b'\x84\xDD', b'\0\xDD'),                       # ADD A,H
-    'the player goes with the view': ('sm_whose', b'\x48', b'\0'),                    # LD C,B
-    'the leaving column not kept': ('sm_step', b'\x2D\x77', b'\x2D\0'),
-    'one frame, then rest': ('sm_tail', b'\xFE\x0C\x30', b'\xFE\x0C\x18'),
-    'bit 8 of X left out': ('sm_sprites', b'\xE6\1\xB6', b'\xE6\0\xB6'),
-    'what was left forgotten': ('sm_step', b'\x3A\x2E\0\x81', b'\x3A\x2E\0\x79')}
+# The glide's planted faults: the library's and this game's. Only the replay sees them.
+GLIDE_FAULTS = dict(glidecheck.FAULTS, **{'the leaving column not kept': ('gl_step', b'\x2D\x77', b'\x2D\0')})
 
 
 def glide_fault(name, **k):
