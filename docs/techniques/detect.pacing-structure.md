@@ -17,7 +17,7 @@
   "phases": [],
   "order": {},
   "owns": {},
-  "examples": ["inferno", "rainbow_islands", "impossamole", "pyjamarama"],
+  "examples": ["inferno", "rainbow_z80n", "impossamole", "pyjamarama"],
   "sources": ["specnext reference/inferno/build/copier_window.md section 1-2 (pacing census, 449,659 frames)",
               "specnext reference/inferno/build/copier_window/probe_inferno.py, probe_copier_out.py",
               "games/impossamole.md 'Pace' (missed interrupts set the pace)"]
@@ -78,7 +78,7 @@ the slack table predicts.
 
 ## Evidence
 - copier_window.md section 1 table (observed, six levels); games/inferno.md "Copier window".
-- LEARNINGS 2.1 Rainbow limiter lines; games/rainbow_islands.md.
+- LEARNINGS 2.1 Rainbow limiter lines; games/rainbow_z80n_design.md.
 - r3: games/impossamole.md "Pace".
 - games/pyjamarama.md 1.3.
 Active: records/cyberun.json#update

@@ -1258,14 +1258,8 @@ def adopt_dispatch(src):
 # Pairs are (earlier row, later row) in table order; the earlier one wins in engines.find.
 DISPATCH_OVERLAPS = {
     ('cauldron_v11', 'cauldron'): 'opt-in row (a condition on the auto arguments): the rework of the base game',
-    ('wally2', 'wally'): 'opt-in row: the rework of the base game',
     ('jetpac_v11', 'jetpac'): 'opt-in row: the rework of the base game',
     ('matchday_v2', 'matchday'): 'opt-in row: the rework of the base game',
-    ('rainbow_z80n', 'rainbow'): 'opt-in row: the Z80N rework of the base game',
-    ('incredible_shrinking_fireman_add_GPT6_ASTRA', 'incredible_shrinking_fireman_add_opus'):
-        'opt-in row (ASTRA edition) over the OPUS row on the same dump',
-    ('incredible_shrinking_fireman_add_GPT6_ASTRA', 'finders_keepers'):
-        'opt-in row over a real overlap: the Fireman dump is also a Finders Keepers dump to that detector',
     ('incredible_shrinking_fireman_add_opus', 'finders_keepers'):
         'real overlap: table order decides (the Fireman row is first)',
     ('kosmos', 'heartbroken'): 'real overlap: table order decides (Kosmos is first)',

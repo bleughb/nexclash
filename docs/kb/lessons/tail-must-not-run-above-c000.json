@@ -10,7 +10,7 @@
    "shown_on": "unknown"
   },
   {
-   "game": "games/rainbow_islands.md",
+   "game": "games/rainbow_z80n_facts.md",
    "text": "128K start-up tail must end below 0xC000 (its 7FFD write remaps C000-FFFF); tail at 0x9F00.",
    "quote": "128K start-up tail must end below 0xC000 (its 7FFD write remaps C000-FFFF). Tail at 0x9F00.",
    "shown_on": "unknown"

@@ -7,12 +7,12 @@
 | jetpac.py | 16K game, run-time graphics buffers, no RZX (free runs with a key schedule) |
 | loderunner.py | XOR plotter, hooks in RAM (the game reads the alt ROM), figures printed as tiles |
 | dizzy1.py | pure XOR to the screen: 1-bit shadow screen + Layer 2, outlines, plots at 28 MHz |
-| wally.py / wally2.py | back-buffer composer, interrupts off / every figure on a double-buffered Layer 2 (wally.py frozen: superseded by everyones_a_wally_updated; do not copy it) |
+| wally2.py | back-buffer composer, interrupts off, every figure on a double-buffered Layer 2 |
 | midres.py | interrupts on, all RAM used: hook page at slot 5, CALL-target redirect into a scratch buffer, pattern-slot cache, per-pixel colour map |
 | smashtv.py | the game's own plotters into a scratch buffer at slot 7, no frame sync, see-through outline |
 | commando.py | 128K BASIC loader, front end, depth from walk boxes, cached solid sprites |
 | renegade.py | alt ROM images 0 + 1, loading-screen front end |
-| rainbow.py | full redraw / tile composer, 128K (deprecated: superseded by rainbow_z80n, excluded from automatic checks; do not copy it) |
+| rainbow_z80n.py | full redraw / tile composer, 128K, frame limiter (excluded from the automatic checks: slow) |
 | finders_keepers.py | stateless alt-ROM hooks over an XOR plotter, the 2026-11-22 checklist below applied (speed kept on the stack, auto runs units + negatives + desync, hide-hook unit cases) |
 
 Graphics read from the game each frame: `hlib_draw16` (asm/lib/hlib_draw.asm) sends a 16 x 16 1-bit image through a ready table,

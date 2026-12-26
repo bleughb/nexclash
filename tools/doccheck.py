@@ -46,7 +46,6 @@ BUDGET = {'docs/ENGINE_CONTRACT.md': 6000, 'CLAUDE.md': 10700, 'docs/PLAYBOOK.md
           'docs/stages/A0.md': 2250, 'docs/stages/A1.md': 2200, 'docs/stages/B1.md': 1850, 'docs/stages/B2.md': 2950, 'docs/stages/B3.md': 2100, 'docs/stages/MAINTAINER.md': 1100, 'docs/stages/README.md': 1250, 'docs/stages/RULES.md': 3600,
           'docs/DEPENDENCIES.md': 8200}
 GAME_BUDGET = 25000          # games/<game>.md without its lesson sections (lesson_bytes); older notes over it are listed and must not grow
-GAME_GRANDFATHERED = {'games/rainbow_islands.md': 72000}
 SIBLING = ('nexclash/CLAUDE.md', 'nexclash/requirements.txt', 'nexclash/nexclash.py')   # ../nexclash/... in specnext sessions
 SKIP_WORDS = {'the', 'and', 'is', 'with', 'or', 'in', 'to', 'only'}
 
@@ -167,7 +166,7 @@ def engine_contract():
 # from before the rule (2026-11-22); each comes off when checked or fixed. A new engine is never added here.
 AUTO_LEGACY = {'alien_8', 'bruce_lee', 'bubbler', 'chase_hq', 'green_beret', 'head_over_heels', 'highway_encounter',
                'ice_palace', 'ikari_warriors', 'knight_lore', 'lunar_jetman', 'martianoids', 'movie', 'new_zealand_story',
-               'quazatron', 'rainbow', 'rainbow_z80n', 'rainbow_z80n_sky', 'renegade_v12',
+               'quazatron', 'rainbow_z80n', 'rainbow_z80n_sky', 'renegade_v12',
                'robin_of_the_wood', 'winter_sports'}
 
 
@@ -395,19 +394,19 @@ NEG_LEGACY = {'abu_simbel', 'alien_8', 'alien_highway', 'altered_beast', 'arc_of
                'finders_keepers', 'flying_shark', 'fwd128', 'game_over', 'gauntlet', 'gng', 'great_escape', 'green_beret',
                'gryzor', 'gunfright', 'gunrunner', 'hard_drivin', 'head_over_heels', 'heartbroken', 'heartland', 'herbert',
                'highway_encounter', 'hysteria', 'ice_palace', 'ikari_warriors', 'impossamole',
-               'incredible_shrinking_fireman_add_GPT6_ASTRA', 'incredible_shrinking_fireman_add_opus', 'into_the_eagles_nest',
+               'incredible_shrinking_fireman_add_opus', 'into_the_eagles_nest',
                'jack_the_nipper', 'jack_the_nipper_2', 'jetpac', 'jetpac_v11', 'jillys_farm', 'jsw', 'knight_lore',
                'knight_tyme', 'kosmos', 'loderunner', 'loderunner_v2', 'loderunner_v3', 'lunar_jetman', 'mad_mix_2',
                'magicland128', 'manic_miner', 'martianoids', 'match_day_2', 'matchday', 'matchday_v2', 'matchday_v21',
                'matchday_v23', 'metabolis', 'midres', 'moley_christmas', 'monty_is_innocent', 'monty_on_the_run', 'movie',
                'nemesis', 'nightshade', 'nodes_of_yesod', 'north_star', 'olli_and_lissa',
                'olli_and_lissa_2', 'olli_and_lissa_3', 'pacmania', 'page_pharaoh', 'pentagram', 'phantis', 'platoon', 'pssst',
-               'pyjamarama', 'quazatron', 'r_type', 'rainbow', 'rainbow_z80n', 'rainbow_z80n_sky', 'rambo', 'renegade',
+               'pyjamarama', 'quazatron', 'r_type', 'rainbow_z80n', 'rainbow_z80n_sky', 'rambo', 'renegade',
                'renegade128', 'renegade_3', 'renegade_v12', 'rick_dangerous', 'rick_dangerous_2', 'road_runner',
                'robin_of_the_wood', 'robocop', 'ruff_and_reddy', 'sabre_wulf', 'scooby_doo', 'seymour', 'silkworm',
                'simpsons', 'smashtv', 'solomons_key', 'spellbound_magic_knight', 'starquake', 'stock_car_3d', 'stormbringer',
                'stormlord', 'super_tank_simulator', 'that_sinking_feeling', 'three_weeks', 'tid128', 'tid128_v11', 'trantor',
-               'tranz_am', 'turrican_2', 'underwurlde', 'uridium', 'wally', 'wally2', 'wanted_monty_mole', 'winter_sports',
+               'tranz_am', 'turrican_2', 'underwurlde', 'uridium', 'wally2', 'wanted_monty_mole', 'winter_sports',
                'yie_ar_kung_fu', 'yolk128'}
 
 
@@ -723,7 +722,7 @@ def main():
         if os.path.exists(f) and lf_size(f) > cap:
             fail['over size budget (consolidate, docs/MAINTAIN.md)'].append('%s  %d > %d bytes' % (f, lf_size(f), cap))
     for f in glob.glob('games/*.md'):
-        cap = GAME_GRANDFATHERED.get(f.replace(os.sep, '/'), GAME_BUDGET)    # glob gives '\' on Windows
+        cap = GAME_BUDGET
         if lf_size(f) - lesson_bytes(f) > cap:
             fail['over size budget (consolidate, docs/MAINTAIN.md)'].append('%s  %d > %d bytes, lesson sections apart' % (
                 f.replace(os.sep, '/'), lf_size(f) - lesson_bytes(f), cap))

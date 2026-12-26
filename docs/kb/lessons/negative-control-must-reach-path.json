@@ -16,7 +16,7 @@
    "shown_on": "simulator"
   },
   {
-   "game": "games/rainbow_islands.md",
+   "game": "games/rainbow_z80n_design.md",
    "text": "Two figure controls (negative control, store stale-pattern control) were n/a on every state: they read the committed attributes, which are only staged at piece time.",
    "quote": "\"store stale-pattern control\" were n/a on every state - they read the",
    "shown_on": "simulator"
