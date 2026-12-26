@@ -11,7 +11,7 @@ import collections
 import hashlib
 import os
 
-from . import coloursheet, enginekit, figoutline, hwaddr, runchecks, sitetable
+from . import coloursheet, enginekit, figoutline, hwaddr, runchecks, sitetable, visiblecheck
 from . import recolour as recolour_mod
 
 T = sitetable.load('sai_combat')
@@ -587,6 +587,7 @@ def check_event(rig, c, mem64, R, fail):
             fl.append('hit mark colour')
         pix = hwaddr.SCREEN + ((row >> 3) << 11) + ((row & 7) << 5) + col
         skip = [(pix + 256 * r, pix + 256 * r + 1) for r in range(8)] + [(cell, cell + 1)]
+        colour_cell(c, fl, mem64, o, p, cell)
     elif kind in ('hit on', 'hit off'):
         pal = nx.attr[40][2] >> 4
         cell = _w(o.__getitem__, S('local.var.starcell'))
@@ -594,6 +595,7 @@ def check_event(rig, c, mem64, R, fail):
             if pal != (3 if o[cell] & 7 == 2 else 4):
                 fl.append('star not in the flash colour')
             skip = [(cell, cell + 1)]                                  # the square is left out
+            colour_cell(c, fl, mem64, o, p, cell)
         elif pal != 2:
             fl.append('star not back in its colour')
     elif kind == 'row':
@@ -605,6 +607,20 @@ def check_event(rig, c, mem64, R, fail):
     fl += rig.differ(mem64, o, p, rig.endsp, skip)
     for k in fl:
         fail('%s: %s' % (kind, k))
+
+
+VIS_METHOD = ('at each event where the original colours a square for a figure (the hit mark, the star\'s hit), that colour cell '
+              'after the original\'s code and after the build\'s, each against the cell before the event')
+VIS_ZERO = 'no hit in the frames replayed: the fighters themselves write no colours'
+
+
+def colour_cell(c, fl, before, o, p, cell):
+    """One square the original colours for a figure: the build must leave it as it was."""
+    c['visible colour cells checked'] += 1
+    c['visible colour cells of the original with a figure colour'] += o[cell] != before[cell]
+    if p[cell] != before[cell]:
+        c['visible colour cells holding a figure colour'] += 1
+        fl.append('a figure colour in a colour cell')
 
 
 def _mem64(m):
@@ -788,6 +804,10 @@ def auto(a, z80, name, out, say):
         say('Verify    : %s  %d frames, %s -> %s' % (os.path.basename(str(r)), c['frames'], dict(c),
                                                      'IDENTICAL' if not fails else 'FAILED %s' % dict(ex)))
         ok = ok and not fails
+        vis = [c['visible colour cells ' + k] for k in ('checked', 'holding a figure colour', 'of the original with a figure colour')]
+        vc = visiblecheck.report(runchecks.RUN, VIS_METHOD, *vis, original_zero_reason='' if vis[2] else VIS_ZERO)
+        say('Visible   : %s: cells checked %d; still a figure colour %d; original %d' % ((vc.get('status'),) + tuple(vis)))
+        ok = ok and vc.get('status') != 'fail'
         if states:                  # the columns the recording does not reach, each fighter picture in each
             e, ex = unit_tests(patch, states[0])
             say('Edges     : %s %s' % (dict(e), 'IDENTICAL' if not e['edge cases FAIL!'] else 'FAILED %s' % ex))

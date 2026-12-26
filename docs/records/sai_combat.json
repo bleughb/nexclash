@@ -1,0 +1,151 @@
+{
+ "name": "sai_combat",
+ "game": "Sai Combat (48K)",
+ "doc": "sai_combat.md",
+ "engine": "sai_combat",
+ "reference": "sai_combat",
+ "inputs": {
+  "snapshot": {
+   "name": "sai_combat.z80",
+   "md5": "bb0f8df09099c11a97ba48600894e1a1",
+   "path": "sai_combat/sai_combat.z80",
+   "note": "the file to process (the recording holds the same program)"
+  },
+  "recordings": [
+   {
+    "name": "sai_combat.rzx",
+    "md5": "1e1e3788ed8201a5846490eed4b74c87",
+    "path": "sai_combat/sai_combat.rzx",
+    "role": "verify: a recorded game (45387 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "sai_combat"
+ ],
+ "own_modules": [
+  "sai_combat"
+ ],
+ "data": [
+  "asm/sai_combat_hooks.asm",
+  "docs/profiles/sai_combat.json",
+  "docs/sites/sai_combat.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "sai_combat.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 20,
+  "note": "auto: the replay with registers, memory and the picture at every hook run; every fighter picture at every column a fighter can stand in as unit cases; planted faults"
+ },
+ "outputs": {
+  "plain": {
+   "file": "sai_combat.nex",
+   "md5": "fc94fcbe1ea8c61697cbd5e38bacdf8a"
+  },
+  "sprites": {
+   "file": "sai_combat_sprites.nex",
+   "md5": "9a96427949e9c86973ffce44cc9d40fa"
+  },
+  "nooutline": {
+   "file": "sai_combat_nooutline.nex",
+   "md5": "cf55ba1e7262d4a96d6653f4aea26c9b"
+  },
+  "coloured": {
+   "file": "sai_combat_coloured.nex",
+   "md5": "c61ed4115e5524632c375abe91ab5e74"
+  },
+  "coloured_nooutline": {
+   "file": "sai_combat_coloured_nooutline.nex",
+   "md5": "338f981e57700b880991fe54e6de8f89"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Sai Combat (48K)",
+  "engine_col": "sai_combat (sai_combat.md)",
+  "build": "sai_combat_sprites.nex (the fighters, the throwing star and the hit mark as sprites over the clean scene)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:sai_combat"
+ ],
+ "techniques": [
+  {
+   "application": "sai_combat.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "the clean scene and the sprites change in one stretch below line 128 or above line 40",
+   "phases": []
+  },
+  {
+   "application": "sai_combat.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the original copy's time waited out by the line it started at",
+   "phases": []
+  },
+  {
+   "application": "sai_combat.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook gives R back as the original leaves it",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/sai_combat.md"
+   ],
+   "coverage": "the whole recording and the speed test",
+   "result": "0.965 of the original: the original copy's time is waited out"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/sai_combat.md"
+   ],
+   "coverage": "the whole recording with the fighters taken out of the work page and the screen at every pass",
+   "result": "the game does not read its own picture back"
+  },
+  "decision": "sprites over the clean scene, the plotters run unchanged",
+  "next_experiment": "hardware: the figures show, exit 0"
+ },
+ "built_from": {
+  "sources": "aef581b37d438284",
+  "outputs": {
+   "sprites": "9a96427949e9c86973ffce44cc9d40fa",
+   "nooutline": "cf55ba1e7262d4a96d6653f4aea26c9b",
+   "coloured": "c61ed4115e5524632c375abe91ab5e74",
+   "coloured_nooutline": "338f981e57700b880991fe54e6de8f89"
+  }
+ },
+ "results": [
+  {
+   "application": "sai_combat.commit",
+   "check": "the screen with the sprites over it against the original screen, bit for bit, with registers and memory",
+   "scope": "the whole recording, 45,387 frames",
+   "evidence": "games/sai_combat.md#patch-plan-standard-4-5",
+   "status": "pass",
+   "build": "9a964279"
+  }
+ ]
+}

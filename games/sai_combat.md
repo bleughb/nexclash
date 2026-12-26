@@ -1,5 +1,7 @@
 # Sai Combat (48K, one-on-one stick fighting, side view)
 
+Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.preserve-r`
+
 ## Next session
 Stage: B1 (hooks, engine, paint). Inputs: Sai Combat (1986)(Mirrorsoft).z80 sha256 75a80b3e4e5b, one person's recording of 45,386 frames (white belt to the sixth dan). Next: B2 (counted check, look).
 
@@ -78,7 +80,6 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
   CORRECTED 2026-12-26: was "dark white", is black lines on the dark yellow ground (84 %); the paragraph on Default 4 and the outline line read accordingly for the left man, proven by the screens of the recording and the standing rule (a character keeps the original's own colour). Outline and its margin stay switchable.
 - Player figure: frame 1492, 96,71-167,127: the left man, record 0x66BD, picture 42, stick and shadow in the box
 - Figure outline: mask: 1 pixel, black, above, below, left and right. The original already draws black lines round most of the body; the outline closes the gaps. Default on; NXC option `No figure outlines`, off
-- New feature: No stray dots at the far edge after a long blow at a side
 - Holes: open: mask 1 without ink stays scenery (between the legs, under a jump)
 - See-through effect: no: mask and ink; the default (solid) stands
 - Attribute squares: the hit mark's square and the star's hit square go (hooks 4 and 5); fighters never wrote colours
@@ -120,7 +121,7 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - Event level end: 0x7D1B: 40 more passes, then a new scene.
 - Event ending: none: after the black belt come dans 1 to 8 over the same scenes without an end.
 - Not reached: none; all 53 pictures drawn, both men in both facings.
-- Columns a fighter can stand in: address columns 1 to 18. Byte +2 is that column plus one (round starts 0x66CC: 3, 0x67D9: 18) and only the two plotters change it, stopping at 19 (0x66F6, 0x6803) and 2 (0x6702, 0x680F). Picture 25 (pictures 9 and 46 are wide too, but fit) is wider than the screen in column 1 (mirrored) and 18: the original writes the rest over the far edge of another line, the build leaves it out. That the game brings picture 25 to a side is not proven; the recording does not.
+- Columns a fighter can stand in: address columns 1 to 18. Byte +2 is that column plus one (round starts 0x66CC: 3, 0x67D9: 18) and only the two plotters change it, stopping at 19 (0x66F6, 0x6803) and 2 (0x6702, 0x680F). Picture 25 (pictures 9 and 46 are wide too, but fit) is wider than the screen in column 1 (mirrored) and 18: the original writes the rest over the far edge of another line, the build leaves it out. A code-limit case never seen in play: in the whole recording (9386 passes) no fighter picture reaches past a side.
 - Not understood: once in 115,682 forced pictures the right man had picture number 0 for two passes; the original then draws 256 entries past its table and fills the view with rubbish; why the number is 0 is not known. The build shows no right man for a number outside 1 to 52. The game's own plotter still runs, as in the original.
 - Biggest risk: the time of the original's LDIR under the beam, which hook 2 must give back by the line it started at (43,033 to 57,829 T), as the game has no other clock.
 - Design asks: effects, outlines, colour differs
