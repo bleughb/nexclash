@@ -5492,7 +5492,7 @@ def _early_static(ctx):
             rec = json.load(open(os.path.join(ROOT, 'docs', 'records', '%s.json' % slug), encoding='utf-8'))
         except (OSError, ValueError):
             return None
-        return '; '.join(records.include_problems(rec) + records.grade_problems(rec) + records.blocked_problems([rec])) or None
+        return '; '.join(records.include_problems(rec) + records.grade_problems(rec) + records.blocked_problems(rec)) or None
 
     def lessons(_):
         import learncheck
@@ -7166,8 +7166,9 @@ def selfcheck_precheck():
              and 'PRECHECK STOP' in out and 'reach, simulator' not in out and load(rd)['precheck']['result'] == 'FAIL',
              'three planted notes / engine faults were not all said, or the run went on: %s %s' % (code, out[-900:]))
         open(notes, 'w', encoding='utf-8').write(text0 + '- See-through effect: unsure\n- New feature: %s\n%s\n' % ('x' * 61, 'y ' * 13000))
-        json.dump(dict(rec, engine='zed_unpaintable'), open(recp, 'w'))
+        json.dump(dict(rec, engine='zed_unpaintable', name=rec.get('name', 'zed'), blocked={'reason': ''}), open(recp, 'w'))
         code, out = go('precheck')
+        want('blocked needs a one-line reason' in out, 'a planted record field fault was not said: %s' % out[-1500:])
         want(code == 1 and all('PRECHECK %s: ' % n in out for n in ('FAIL notes figure lines', 'FAIL engine contract', 'WARN new feature lines',
                                                                     'WARN notes size')) and 'reach, simulator' not in out,
              'planted upload faults (figure line, engine contract, feature line, notes size) not all said at the start: %s' % out[-1500:])
