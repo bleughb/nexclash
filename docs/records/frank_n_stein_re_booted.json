@@ -33,6 +33,7 @@
   "docs/sites/frank_n_stein_re_booted.json"
  ],
  "shared_data": [
+  "asm/lib/hlib_iff.asm",
   "asm/lib/hlib_speed.asm"
  ],
  "rebuild": {

@@ -106,18 +106,21 @@ sheet). GATE: CHECK, 1 CALL site never reached. Colour clash: yes (22.8% of fram
 - Looked at beside the original: levels 1, 2 and 35, both level ends, a death, the last death, the box, the title after it, level 66 and the end picture.
 - Final builds (with Sinclair's ROM), JNext beside the plain build: level 1 through a death and on, the same pictures. OverSpec: plays, through a death and the restart, as the plain build.
 
+## Open
+- The lessons tagged deferred below hold for other games too: they go into shared cards with the next card batch.
+
 ## Lessons
 - [none: the first survey reached play with the keys read from the title screen] failed: none this stage
 - [local: the title screen of this game prints its controls] worked: the start key and controls given from that screen reached play at once.
-- [card] failed: a hook in the frame interrupt made the displaced CALL itself; the called routine finds its list behind its own return address, and the title froze. Before a displaced CALL is made from a hook, read what the routine does with its return address; give it the original one and jump.
-- [card] failed: every comparison was clean while the player stood under GAME OVER: the original paints his cells black there to hide him. Check over every forced event that no figure is on show whose ink cells are ink = paper in the original.
-- [card] worked: no recording: levels set by number, the player put next to the lever or a creature at the first pass, and the machine player gave all scenes in 6 to 15 seconds each.
-- [card] worked: the plotter's own first part (record copies and a colour box, now in RAM) at 28 MHz pays for the hooks: levels with ten figures went from 4 % slower to 1 % faster, with no wait loop.
-- [card] failed: a figure that leaves on the left has x 248 to 255; the game draws its second column at column 0, the sprite stood at the right edge. The forced scenes never went there, the machine recording did. Test every picture at both edges, x wrapped, against the original's pixels.
-- [card] failed: the ten free runs counted ROM reads but the note only named the BEEPER: sounds read the ROM's first 256 bytes as noise. The ROM check of the first verify by hand found it. List every ROM read with its program counter at design time, and look for LD H,0 with AND (HL) or LD r,(HL).
+- [deferred Open: reconsider when the next shared-card batch opens] failed: a hook in the frame interrupt made the displaced CALL itself; the called routine finds its list behind its own return address, and the title froze. Before a displaced CALL is made from a hook, read what the routine does with its return address; give it the original one and jump.
+- [deferred Open: reconsider when the next shared-card batch opens] failed: every comparison was clean while the player stood under GAME OVER: the original paints his cells black there to hide him. Check over every forced event that no figure is on show whose ink cells are ink = paper in the original.
+- [deferred Open: reconsider when the next shared-card batch opens] worked: no recording: levels set by number, the player put next to the lever or a creature at the first pass, and the machine player gave all scenes in 6 to 15 seconds each.
+- [deferred Open: reconsider when the next shared-card batch opens] worked: the plotter's own first part (record copies and a colour box, now in RAM) at 28 MHz pays for the hooks: levels with ten figures went from 4 % slower to 1 % faster, with no wait loop.
+- [kb lesson.right-edge-wrap-vs-sprite-clip] failed: a figure that leaves on the left has x 248 to 255; the game draws its second column at column 0, the sprite stood at the right edge. The forced scenes never went there, the machine recording did. Test every picture at both edges, x wrapped, against the original's pixels.
+- [deferred Open: reconsider when the next shared-card batch opens] failed: the ten free runs counted ROM reads but the note only named the BEEPER: sounds read the ROM's first 256 bytes as noise. The ROM check of the first verify by hand found it. List every ROM read with its program counter at design time, and look for LD H,0 with AND (HL) or LD r,(HL).
 - [local: a state saved in the middle of a level] failed: the shadow is filled when the game clears the screen; a build from such a state had none. The build now fills it from the snapshot.
-- [card] failed: site names that are the start of another name, digit-only parts or fewer than 4 compared bytes failed the first B1 check. Run `selftest.py --rules` and the single-LD A,I audit before it.
-- [card] failed: the plain build froze in the simulator at its first death sound and read as a build fault: the game calls the ROM's BEEPER, which the Next's ROM continues in a second ROM. Where a game calls BEEPER, bring Sinclair's ROM (`plain_rom: sinclair`) from the start and compare both sides past a sound.
+- [deferred Open: reconsider when the next shared-card batch opens] failed: site names that are the start of another name, digit-only parts or fewer than 4 compared bytes failed the first B1 check. Run `selftest.py --rules` and the single-LD A,I audit before it.
+- [deferred Open: reconsider when the next shared-card batch opens] failed: the plain build froze in the simulator at its first death sound and read as a build fault: the game calls the ROM's BEEPER, which the Next's ROM continues in a second ROM. Where a game calls BEEPER, bring Sinclair's ROM (`plain_rom: sinclair`) from the start and compare both sides past a sound.
 
 ## Friction
 - reuse: [none: the runner and preview were enough]
