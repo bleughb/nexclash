@@ -50,6 +50,10 @@ E_GND = 29                              # not-address: page PG_ENG: the outline'
 NPIC, NAREA = 120, 63                   # not-address: words of the picture table, places
 SHADOWS = range(103, 109)               # pictures: ground shadows, the line only
 HEADS = range(73, 103)                  # pictures: heads, six a kind
+# Pictures without a shadow of their own: in the air, lying, heads, stars, animals. In the others the outline leaves the shadow out:
+# lines in the lowest LOW rows, at most THIN high, more than FOOT pixels from the white of a foot.
+FLAT = {6, 7, 17, 18, 20, 28, 57, 62, *range(67, 110), *range(111, 118), 120}
+LOW, THIN, FOOT = 10, 6, 3              # not-address: pixels
 HIDE = {0: 16, 9: 17, 15: 18, 14: 19}   # ink = paper: colour (ink + 8 * bright) -> Layer 2 index with the priority bit
 FRAME, LINE, LINES, HALT_LINE, COPPER_LINE = 70908, 228, 311, 248, 184      # not-address: a 128K frame, its lines; asm COPL
 STALL = 8000                            # not-address: T a hook event may take over the original's own time
@@ -71,7 +75,8 @@ NEXT8 = (0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7,
 GAPS = {1: ((31, 25), (33, 9), (37, 15)), 3: ((34, 9), (39, 12)), 4: ((36, 10),), 7: ((19, 16), (7, 17), (9, 15)), 8: ((5, 29),
         (25, 7)), 10: ((20, 27),), 11: ((45, 9), (45, 22), (49, 15)), 12: ((16, 23), (12, 10), (19, 10)), 13: ((9, 12), (18,
         21), (19, 31), (9, 24)), 15: ((8, 16),), 16: ((35, 12),), 20: ((2, 10), (3, 15)), 22: ((31, 15),), 23: ((34, 9), (34,
-        24), (38, 15)), 28: ((2, 10), (3, 15)), 29: ((34, 10), (34, 24), (38, 15)), 31: ((32, 9),), 32: ((35, 8),), 33: ((31,
+        24), (38, 15)), 27: ((38, 17),), 28: ((2, 10), (3, 15)), 29: ((34, 10), (34, 24), (38, 15)), 31: ((32, 9),), 32: ((35, 8),),
+        33: ((31,
         13),), 34: ((23, 9),), 36: ((9, 12), (18, 21), (19, 31), (9, 24)), 44: ((28, 17), (31, 5)), 46: ((27, 17),), 47: ((6,
         17),), 52: ((44, 29),), 112: ((5, 13), (3, 5)), 113: ((6, 15),), 114: ((8, 15),), 115: ((7, 16), (12, 9))}
 
@@ -185,9 +190,28 @@ def _areas(z):
         yield pts
 
 
+def _shade(line, body):
+    """The part of a standing figure's line that is its shadow on the ground: in the lowest rows, thin, away from a foot's white."""
+    import numpy as np
+    solid, foot, out = line | body, body, np.zeros(line.shape, bool)
+    for _ in range(FOOT):                               # the foot's own line: this near to its white
+        foot = foot | _rim(foot)
+    for x in range(line.shape[1]):
+        y, end = 0, line.shape[0]
+        while y < end:
+            n = y
+            while n < end and solid[n, x]:
+                n += 1
+            if y < n <= y + THIN and y >= end - LOW:
+                out[y:n, x] = True
+            y = n + 1
+    return out & line & ~foot
+
+
 def image(peek, p, outline=True, paint=None):
-    """Picture p with a border of one pixel: 0 clear, 1 line, 2 body, 3 outline (1 pixel, 4 neighbours). The body: the solid
-    rows without the pixel at their edge (the game's own rim), gaps open. paint: {(byte address, bit): index 4-15}."""
+    """Picture p with a border of one pixel: 0 clear, 1 line, 2 body, 3 outline (1 pixel, 4 neighbours; none along the shadow under
+    a standing figure). The body: the solid rows without the pixel at their edge (the game's own rim), gaps open.
+    paint: {(byte address, bit): index 4-15}."""
     import numpy as np
     g, _, _, src = picture(peek, p)
     g = np.pad(g, 1)
@@ -199,7 +223,8 @@ def image(peek, p, outline=True, paint=None):
                 for q in pts:
                     body[q] = True
         if outline:
-            out[_rim(line | body)] = 3
+            own = line | body
+            out[_rim(own) & _rim(own & ~_shade(line, body) if p not in FLAT else own)] = 3
         out[body] = 2
     out[line] = 1
     for (y, x), at in src.items() if paint else ():

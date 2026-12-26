@@ -62,19 +62,19 @@
   },
   "sprites": {
    "file": "fist_ii_the_legend_continues_sprites.nex",
-   "md5": "aeee3621035da1127487915e9b229ad6"
+   "md5": "f8872bfdbe3b036e7f269b48342b02f5"
   },
   "sprites_nooutline": {
    "file": "fist_ii_the_legend_continues_nooutline.nex",
-   "md5": "9ae726feff0b9e5782b449884d71fe0e"
+   "md5": "201dee222f3088e5f5f874cd7a029c45"
   },
   "sprites_clean": {
    "file": "fist_ii_the_legend_continues_clean.nex",
-   "md5": "717dcca56b2f2c6ff87f573da7a0dd5c"
+   "md5": "a0c7fd25fef93edf9e50fa92f79b0a44"
   },
   "sprites_clean_nooutline": {
    "file": "fist_ii_the_legend_continues_clean_nooutline.nex",
-   "md5": "914628ce796bb37a53b98681a056bed4"
+   "md5": "dff5728157cc7c37d34476a16c7ceb01"
   }
  },
  "repro": [],
@@ -184,7 +184,7 @@
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/figoutline.py": "380483662d9234dd",
-   "nexclash/fist_ii_the_legend_continues.py": "f9c10dcfecdac94b",
+   "nexclash/fist_ii_the_legend_continues.py": "7243d9a937321927",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
    "nexclash/hooklib.py": "5298a7cf62d6983f",
    "nexclash/hwaddr.py": "95579e46f2916186",
@@ -212,8 +212,8 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "a0725deb75c852bc",
-   "proof": "8caf8164b97e6f97",
+   "recipe": "6941509f0af1aa11",
+   "proof": "6f530fa7546d04ec",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "523cb041ddd40b07"
   },
@@ -222,9 +222,9 @@
   "via": "registered"
  },
  "speed": {
-  "build": "aeee3621035da1127487915e9b229ad6",
-  "pace": 1.0181,
-  "worst": 1.0057,
+  "build": "f8872bfdbe3b036e7f269b48342b02f5",
+  "pace": 1.012,
+  "worst": 1.0056,
   "how": "emulator (JNext), start + speed test against fist_ii_the_legend_continues.nex",
   "frames": 1502,
   "updates": 343,
@@ -311,7 +311,7 @@
    {
     "version": "1.1",
     "date": null,
-    "build": "aeee3621035da1127487915e9b229ad6",
+    "build": "f8872bfdbe3b036e7f269b48342b02f5",
     "note": "the fighters' outline in the main colour of the background where they stand; palette entries 4-15 free for painting"
    }
   ]

@@ -56,8 +56,8 @@ Moving figures: yes (preview.png: the player fighter, enemy fighters and a panth
 - Player colour: dark white
 - Player figure: frame 8071, 107,118-132,169: object 0 with head 73-78, the one the recorded keys move; he runs in place while the view scrolls; plain yellow ground behind him.
 - Figure outline: shape: made anew from the drawing, 1 pixel, 4 neighbours, one colour for all fighters (the pictures' own rim is broken and has corners). Colour: the main one of the
-  background where the player stands (owner, 2026-12-26: "for fist 2, the outline should be the primary colour of the background"): outside bright cyan, yellow, bright cyan; caves green, in 35, 37, 38, 43
-  bright red, in 62 bright magenta; house yellow or bright white; dark white only in the black halls. From a table by place and map column made with the build from the game's maps (`grounds()`,
+  background where the player stands (owner, 2026-12-26: "for fist 2, the outline should be the primary colour of the background"): outside yellow, cliffs bright cyan; caves green, bright red or bright magenta where repainted;
+  house yellow or bright white; dark white only in the black halls. From a table by place and map column made with the build from the game's maps (`grounds()`,
   the repaint list 0xA693), never from a cell; routine `ground`. Near a border (2 columns) it stays. Whole recording: the same as the main colour round him on the original's screen in 98.0 % of
   90,651 frames; 30 changes inside a place, the closest 112 frames apart, always with a sprite list below the view (199 frames in a row on JNext: one colour in each).
 - Painting: every sprite holds 1 pixel round the drawing; palette entries 1 the black lines, 2 inside, 3 outline (the only one written in play), 4-15 (12) free for paint in each of the eight palettes
@@ -70,7 +70,7 @@ Moving figures: yes (preview.png: the player fighter, enemy fighters and a panth
 - Figure mask: hero_running_with_head frame 44 7,5-19,25 body: face, back, chest and arm, bare skin: the game's own mask draws every row solid; seen in its picture
 - Figure colours: by type: bodies 1-72 are shared, each fighter keeps his one colour for the whole game. Player dark white; opponents by kind (0xACE5): 1 bright yellow, 2 bright cyan, 3 bright red, 4 bright
   blue, the last one (the hero's heads) bright white; panthers, throwing star, hit star, picture 120 bright white. All are colours the original's screen shows. The black lines and trousers stay
-  black in every figure; ground shadows stay black, no outline. Checked on every ground: yellow, green, cyan, black, the
+  black in every figure; ground shadows, and the shadow line in the pictures of standing fighters (`_shade()`), stay black, no outline. Checked on every ground: yellow, green, cyan, black, the
   house's wood and white, and the five places whose cave green the game repaints (0xA6EB): bright red in 35, 37, 38, 43, bright magenta in the last one, 62. The only fighter of a red place is kind 1:
   that is why kind 1 is yellow and kind 3 red.
 - Blitter evaluation: used: pattern uploads by sprite DMA, 128 bytes a move, only when a pose is not in the cache: 9,295 in the whole recording, 0.6 a copy, worst 20 (2,560 bytes); the attributes go through the Copper.
