@@ -101,6 +101,13 @@ neg_clear:
         ld (TABLE+2),a
         jp 0x88FB
 
+e_wi:   HK_IN                   ; the play area wiped for a text window (get, trade, list): the figures go with it
+neg_wipe:
+        call hidall
+        HK_OUT
+        ld (0x8506),hl
+        jp 0x84F3
+
 ; the painter's scratch bytes, as it writes them: x / 8, y / 8, x & 7, y & 7
 ploc:   ld a,(NEWX)
         ld b,a
