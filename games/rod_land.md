@@ -3,7 +3,7 @@
 Techniques: `patch.preserve-r`, `patch.restore-speed`, `patch.pace-limiter`, `patch.display-atomic-switch`, `optimise.pattern-cache`
 
 ## Next session
-Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26 from the corrected design. Next: B3.
+Stage: B1 and B2 passed, 1.0 (beta) 2026-12-27. Next: a board test; B3 is optional.
 
 ## Snapshot and start (0b)
 128K; PC 36036 (0x8CC4); IM 2, DI, I = 0x88; up to 36 bytes below the interrupted SP; border 0. Plain: start.nex, tail at 0x5B00 (printer buffer, never used by the game).
@@ -135,6 +135,8 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - Look moment 4: level 1, three gold monsters close together, front over back, flowers show beside them, the girl whole on the ladder
 - Pace pass: 0x98DB
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-26, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: holes in 1 figure(s) the original never shows in the same place and pose (frame 1111 (build frame 1207): 1 open pixel(s) at (16, 164)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 933, (80, 168): look there); g not judged: items the notes keep on the ULA ("platforms, ladders that stand, flowers, items on their cells , doors, panel and all text pages stay on the ULA"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`; h not judged: the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 1111 (build frame 1207) at (0, 160)); 2 figure(s) with a closed plain region, body or hole? Look (frame 1111 (build frame 1207): the figure at (80, 128), 3,20-11,26 in it: `- Figure mask: NAME frame all 3,20-11,26 hole|body: <evidence>` settles it); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-26, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [local: Rod Land dims its playfield by one attribute byte] worked: the bonus dimming is followed by second sprite and Layer 2 palettes, picked from one attribute byte

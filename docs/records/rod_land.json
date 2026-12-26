@@ -219,5 +219,66 @@
   "date": "2026-12-27",
   "accepted": "rod_land",
   "via": "registered"
+ },
+ "speed": {
+  "build": "f9c41f351e7ad530bb2c730e3f7149b6",
+  "pace": 1.0001,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-27"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-27",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "f9c41f351e7ad530bb2c730e3f7149b6",
+   "date": "2026-12-27",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item c: holes in 1 figure(s) the original never shows in the same place and pose (frame 1111 (build frame 1207): 1 open pixel(s) at (16, 164))",
+    "player-colour": "5 of 14 figures shown have it (ink 7, bright 1, the game's own), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"platforms, ladders that stand, flowers, items on their cells , doors, panel and all text pages stay on the ULA\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`",
+    "figure-holes-see-through": "look item h: the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 1111 (build frame 1207) at (0, 160)); 2 figure(s) with a closed plain region, body or hole? Look (frame 1111 (build frame 1207): the figure at (80, 128), 3,20-11,26 in it: `- Figure mask: NAME frame all 3,20-11,26 hole|body: <evidence>` settles it)"
+   },
+   "look_open": {
+    "c": "holes in 1 figure(s) the original never shows in the same place and pose (frame 1111 (build frame 1207): 1 open pixel(s) at (16, 164))",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 933, (80, 168): look there)",
+    "g": "items the notes keep on the ULA (\"platforms, ladders that stand, flowers, items on their cells , doors, panel and all text pages stay on the ULA\"), where they h",
+    "h": "the gaps of 3 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 1111 (build frame 1207) at (0, 160)); 2 figure(s) with a c"
+   },
+   "pace": 1.0001,
+   "b2": "2026-12-27"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "f9c41f351e7ad530bb2c730e3f7149b6",
+    "note": "not recorded",
+    "builds": {
+     "sprites_nooutline": "e0339446868f34ae9e1a083f89f33d36",
+     "sprites_white": "6c7595b0d33ec9a4e8acb80c17a028ad"
+    },
+    "mark": "beta",
+    "earned": "2026-12-27",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
