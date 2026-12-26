@@ -233,9 +233,11 @@ def record_build(h, nex_md5):
 
 
 def version_of(h, nex_md5):
-    """The patch version: a rework's own ("version", Jet Pac v1.1), else the record's, else VERSION."""
+    """The patch version: a rework's own ("version", Jet Pac v1.1), else the record's, its history's for this build included
+    (records.current_version), else VERSION."""
+    from . import records
     r, x = record_build(h, nex_md5)
-    return (x or {}).get('version') or (r or {}).get('version') or VERSION
+    return (x or {}).get('version') or (records.current_version(r) if r else VERSION)
 
 
 MARK_KEY = 'mark'             # INF1: the game's check mark (tools/marks.py); a reader that does not know the key skips it
@@ -1200,6 +1202,7 @@ def selfcheck():
         bad.append('proof without a verification')
     bad += proof_selfcheck()
     bad += clash_selfcheck()
+    bad += version_selfcheck()
     inf = b'fix_label=Colour clash fix\nnxb=g 1 2 3:4\nmark=beta\nnotes=n\n'
     if mark_inf1(inf, 'silver') != b'fix_label=Colour clash fix\nnxb=g 1 2 3:4\nmark=silver\nnotes=n\n' or \
             mark_inf1(b'notes=n\nversion=1.0\n', 'gold') != b'version=1.0\nmark=gold\nnotes=n\n' or b'mark' in mark_inf1(inf, ''):
@@ -1234,6 +1237,23 @@ def selfcheck():
                     os.environ.pop(k, None)
                 else:
                     os.environ[k] = v
+    return bad
+
+
+def version_selfcheck():
+    """An updated game's .nxc states the version its history gives that build, not 1.0."""
+    keep, bad = globals()['_records'], []
+    rec = {'inputs': {'snapshot': {'md5': 's'}}, 'outputs': {'sprites': {'md5': 'b2'}}, 'mark': {'version': '1.0', 'history': [
+        {'version': '1.0', 'build': 'b1'}, {'version': '1.2', 'build': 'b2'}]}}
+    own = dict(rec, inputs={'snapshot': {'md5': 't'}}, version='2.1')
+    new = dict(rec, inputs={'snapshot': {'md5': 'u'}}, mark={})
+    globals()['_records'] = lambda: [rec, own, new]
+    try:
+        got = [version_of(h, 'b2') for h in 'stu'] + [version_of('s', 'b1')]
+    finally:
+        globals()['_records'] = keep
+    if got != ['1.2', '2.1', '1.0', VERSION]:
+        bad.append(('the version a .nxc states', got))
     return bad
 
 
