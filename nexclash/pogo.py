@@ -761,7 +761,7 @@ def in_beam(model, ns, mem, y, bad, tidy=True):
     on = [b for b in (r.box for r in (model.recs[k] for k in model.order) if r.cls != 1)
           if me and _meet((b[0], b[1], b[2] & ~7, b[3] | 7), (me[0], me[1], me[2] & ~7, me[3] | 7))][:NGH]
     low = max([y + BUB_H - 1] + ([me[3]] if me else []) + [b[3] for b in on])
-    state = lambda: (tuple(a[3] & 0x80 for a in ns.attr[GSPR:BSPR + BUB_SPRITES]), sum(hwaddr.SCREEN <= a < hwaddr.ATTR + 768 for a in mem.ov))
+    state = lambda: (tuple(a[3] & 0x80 for a in ns.attr[GSPR:BSPR + BUB_SPRITES]), sum(hwaddr.SCREEN <= a < hwaddr.ATTR + hwaddr.ATTR_SIZE for a in mem.ov))
     last = [state()]
 
     def watch(ns):
@@ -862,7 +862,7 @@ def event(patch, pc, get, R, ns, model, alt, psite, option=None):
     want = o.ov
     if kind == 'bubble':                # a wanted difference: no box cut out, no red cells, Pogo's picture in order
         want = model.bubble_on(get, R, patch.option if option is None else option)
-        c0 = {k: v for k, v in o.ov.items() if not (hwaddr.SCREEN <= k < hwaddr.ATTR + 768)}
+        c0 = {k: v for k, v in o.ov.items() if not (hwaddr.SCREEN <= k < hwaddr.ATTR + hwaddr.ATTR_SIZE)}
         want.update(c0)
     for a in set(want) | set(p.ov):
         if top - 128 <= a < top:                # below SP at the resume point: dead stack (both machines' calls)

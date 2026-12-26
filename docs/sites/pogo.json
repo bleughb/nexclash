@@ -176,7 +176,7 @@
    "name": "local.player.ink",
    "kind": "value",
    "value": "0x5DB6",
-   "note": "the player's ink: 0xA92A writes it into his cells after its plot (paper kept), so the hook reads this byte for the player's colour (the cells still hold the old one at the plot)"
+   "note": "the player's ink: 0xA92A writes it into his cells after its plot (paper kept), so the hook reads this byte for the player's colour (the cells still hold the old one at the plot); the bubble's hook reads it too (3 at every frame of the recording)"
   },
   {
    "name": "local.menu_cls_a",
@@ -357,12 +357,6 @@
    "bytes": "2178ad0612",
    "mask": "ffffffffff",
    "note": "after the bubble's cells: LD HL,its tune / LD B. Not patched"
-  },
-  {
-   "name": "local.player.ink",
-   "kind": "value",
-   "value": "0x5DB6",
-   "note": "Pogo's ink (3 at every frame of the recording). Read by the bubble's hook, not patched"
   }
  ]
 }
