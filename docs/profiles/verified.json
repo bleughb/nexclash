@@ -11470,16 +11470,13 @@
    "doc": "thunderbirds.md",
    "nex": {
     "plain": "f934a10ef89865f0764e13a4eaba07ec",
-    "sprites": "eda99c4e784aca9d1d3797ab4ba68c65"
+    "sprites": "71a06fe89e42206e78bc24485acf965b"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9958 of the original's speed",
-    "pace": 0.9958,
-    "worst": 0.9745,
-    "date": "2026-12-25"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -11490,15 +11487,12 @@
      "proof": "differential",
      "nex": {
       "plain": "f934a10ef89865f0764e13a4eaba07ec",
-      "sprites": "eda99c4e784aca9d1d3797ab4ba68c65"
+      "sprites": "71a06fe89e42206e78bc24485acf965b"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9958 of the original's speed",
-      "pace": 0.9958,
-      "worst": 0.9745,
-      "date": "2026-12-25"
+      "text": "speed not measured"
      }
     }
    ]

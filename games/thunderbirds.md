@@ -51,7 +51,7 @@ Also: the recording covers only the first rooms; ask for a recording through eve
 - design (1.1 changed the order, see "The copy and the beam"): leave the original plot running (the ULA keeps the cell-coloured figure ink); the three store hooks note each store into a per-slot ink plane; after the window copy the pass hook publishes 16x16 sprites over exactly those ink pixels in one colour per figure type; the visible clash goes because the sprite covers the figure's ink pixels and the cell colours under and beside it are untouched. Sprites off in the equipment menu (return address test), at room rebuild 0xEC00 and at the non-pass copier callers.
 - peak: bodies 4 sprites each, heads and items 1; at most 6 slots per pass, about 14 to 16 sprites at the worst case (18 by 24x24 boxes) against 128 sprites and 105 per line (docs/LEARNINGS.md); a pattern cache is needed (64 8-bit patterns).
 - inferred: collision is table based (no reader of figure pixels found in the recording); not formally excluded for paths the recording never ran.
-- Colours: characters dark white (owner's standard 2026-12-22), objects (ids 43-49 and small items) bright yellow.
+- Colours: characters bright cyan, the original's (to 1.1: white), objects (ids 43-49 and small items) bright yellow.
 - Animated scenery (rope column 0xCD2B, lift and door tiles 0xCB8A) stays on the ULA; flag to the owner.
 
 ## Not covered
@@ -76,15 +76,16 @@ Later missions (separate loads, password RECOVERY), pause, game-over, password s
 - Seen frame by frame on two emulators, the figures' colours marked in the palette and the same run without sprites beside it (a sprite pixel over a dark screen pixel, or a figure pixel without a sprite, is a fault): 1,001 frames of a walking man 0 faulty, the first 1.1 had 112; about 8,400 more on one emulator (rooms, both agents, pause, quit, a lost game, menu, second game) 0. On JNext 2 of 2,950 frames show 1 and 4 pixels of one row a frame off; the plain build shows them there as well (4 of 1,000).
 
 ## Lessons
+- [local: Thunderbirds figures take the cell's bright cyan] failed: 1.0 drew the characters dark white; the original has them bright cyan. 1.2: cyan.
 - [kb lesson.back-buffer-copy-and-sprite-commit-timing: how to measure it] failed: patterns made between the copy and the attributes put the two 62 lines apart; every check compared finished passes and passed. The verify now times each screen row's first write and the attribute writes against the beam (`exposed`), with a build without the wait as its control.
 - [kb lesson.pace-windows-by-displaced-work: counted, not scaled] worked: the pass's original time counted from its stores and figures (fitted over the whole recording) holds the pace on two emulators and the model at once; one K for a contended copy and a plot cannot.
 - [local: the clock of this verifier] failed: it took a frame for passed only when the T count fell, and a copy of 60,000 T with a handler of 9,000 outlasts a frame. Use the replay's own frame count.
-- [local: the 0xE000 range holds both the copy source and text-printer code in this snapshot] failed: a range scan of the buffer address range mixed the buffer with code in the same span; fixed by naming the bank in the scan and deferring the producer check. Warning sign: a scan hit with code-looking bytes.
+- [local: the 0xE000 range holds both the copy source and text-printer code in this snapshot] failed: a range scan of the buffer address range mixed the buffer with code in the same span; fixed by naming the bank in the scan and deferring the producer check. Sign: a scan hit with code-looking bytes.
 - [local: a 128K figure game whose ink is stored through three plotter store sites] worked: hooking the store, not the plotter entry, catches every caller and keeps the depth rule; the original plot runs unchanged so every screen byte stays the original's (the verify proves screen == buffer after each copy).
 - [deferred Open: reconsider when another store-site game is converted] failed: a speed-switching hook per store costs about 26% pace; one 28 MHz window for the pass with K scaling the hooks' own time read +84% on the first replay. Since 1.1 the window's length is counted instead ("The copy and the beam"). Warning sign: any code inside a K window that is not the original's.
 - [deferred Open: reconsider when a game has a store site and a cheaper capture point] worked: the capture point is the store itself (the depth-masked ink exists only in a register at B034/B042/B062, not in the buffer afterwards), logged as (buffer address, ink, record) per store and laid out in per-slot planes after the copy.
 - [local: the Thunderbirds start-up tail] worked: a whole-recording access scan (scratch p5.py, now tools/probes) found a 1605-byte span the 54,814-frame recording never reads, writes or runs; the tail went to 0x8A32. The default tail address overwrites live game bytes, and 0x5B00 is read before it is written.
-- [deferred Open: reconsider when the pace-meter docs are next edited] failed: a first pace run measured 0 updates: two JNext runs shared ONE card image and the second was refused.
+- [deferred Open: reconsider when the pace-meter docs are next edited] failed: 0 updates: two JNext runs shared ONE card image.
 - [deferred Open: reconsider when the survey is next refreshed] worked: one write to port 0x303B selects the sprite index (bits 6:0) and the pattern slot (bits 5:0, bit 7 = half) together, so an index select after a pattern select is a plain index; the survey was silent on this and the model's pattern-upload check depends on it.
 - [deferred Open: reconsider when a second game needs a free-span scan] worked: the free-span scan (nexclash.memscan.Scanner over the whole recording, run through simrun) answers "is this span ever touched" for any game with a recording; the 14-line driver script was dropped (hard-coded spans and input paths), the scanner is the reusable part.
 - [doc docs/NEXT_REGISTERS.md §NextRegs (write with NEXTREG; read by selecting via 0x243B, then reading 0x253B)] worked: 4-bit sprite transparency with palette offset 1 (index 0x10 for a clear pixel) relies on NextReg 0x4B comparing the low nibble only; this is documented in docs/LEARNINGS.md and NEXT_REGISTERS.md, so no new lesson; hardware run still owed.
@@ -93,9 +94,9 @@ Later missions (separate loads, password RECOVERY), pause, game-over, password s
 
 - [deferred Open: reconsider when a game with a per-pass log is converted] failed: the log was sized at 255 entries (a byte counter) from the first 14,000 frames; the whole recording has 560 of 20,884 passes with 256-301 ink stores, and the first full replay died with a byte overflow in the verifier's own model. Fix: 320 entries, the pointer's high byte as the full test, the entry count derived from the pointer. Warning sign: the builder's note "384 stores max" counted all stores, not noted ones, and no whole-recording histogram was taken before sizing. Take the per-pass maximum over the WHOLE recording before fixing a buffer size.
 - [deferred Open: reconsider when a figure plotter writes across a row end] failed: 2 passes in 20,734 (frames 37190 and 37317) had figure bytes wrapped past the right edge into column 0 of the next row (the original game draws them there too). The box-based plane drops them, so those pixels stay in the cell colour, never white or yellow; the screen itself is the original's. Not fixed: a wrapped byte needs a second plane at the left edge with its own colour. The verify now classes them (a byte whose column is left of the figure's first column) and counts them (about 400 pixels in the recording); a synthetic case reaches the path. Hardware risk: a 1-row column of 8 pixels at the left edge in the wrong colour for one pass.
-- [deferred Open: reconsider when the rom_paths check is next edited] failed: the first full verify passed the replay but the ROM paths check flagged the hook veneers at 0x386E: the 128K ROM 1 keypad code lives there and a sound routine at 0xD880 reads ROM bytes as a noise waveform. A veneer span in the "free" 48K ROM area is only free for a game that never reads 0x386E-0x3CFF as data. Fix: the alt ROM image keeps the real ROM 1 bytes there except the 133 veneer bytes; those are accepted in the record's rom_paths_known (inferred from the loop's shape: read as a waveform, no value tested). Probe before choosing a veneer span: list the ROM bytes the recording reads as data.
-- [deferred Open: reconsider when a verify's expected set is written] worked: an expected-pixel set derived only from the original's own stores (ink, address, record), compared with the sprite layer from the model's attribute and pattern writes at every pass, found four real faults the unit cases and the review missed (burst, later-figure clear, log overflow, right-edge wrap) over 3.9 million figure pixels; the independence is the point.
-- [deferred Open: reconsider when the batch brief is next edited] process: the full verify found three faults only at its end; take the per-pass maxima and a ROM-read listing over the whole recording first (one replay each, a few minutes).
+- [deferred Open: reconsider when the rom_paths check is next edited] failed: the first full verify passed the replay but the ROM paths check flagged the hook veneers at 0x386E: the 128K ROM 1 keypad code lives there and a sound routine at 0xD880 reads ROM bytes as a noise waveform. A veneer span in the "free" 48K ROM area is only free for a game that never reads 0x386E-0x3CFF as data. Fix: the alt ROM image keeps the real ROM 1 bytes there except the 133 veneer bytes; those are accepted in the record's rom_paths_known (inferred from the loop's shape: read as a waveform, no value tested). Probe the recording's ROM data reads first.
+- [deferred Open: reconsider when a verify's expected set is written] worked: an expected-pixel set derived only from the original's own stores (ink, address, record), compared with the sprite layer from the model's attribute and pattern writes at every pass, found four real faults the unit cases and the review missed (burst, later-figure clear, log overflow, right-edge wrap) over 3.9 million figure pixels.
+- [deferred Open: reconsider when the batch brief is next edited] process: three faults showed only at the full verify's end; take per-pass maxima and a ROM-read listing over the whole recording first.
 
 ## Design changes
 - Store hooks first costed per store; changed to hooks inside one 28 MHz window after the first replay showed +84% pace. The attribute write moved from per-tile to one staged burst, and slots are cut last-drawn-first. 1.1: sprites and copy together, the window's length counted.
@@ -105,14 +106,14 @@ Later missions (separate loads, password RECOVERY), pause, game-over, password s
 - Pace keys: X,Z
 - Pace pass: 0xD9C8
 - See-through effect: no: the plot clears a body's outline out of the scenery and ORs the ink in, both cut by the depth map (0xB02A to 0xB034)
-- Figure colours: fixed: characters (body numbers 0-42, heads; both agents) dark white; objects (body numbers 43-49: the waiting miner, vehicles, crate, stalactite) yellow; the miner's: agent choice, change later
-- Player colour: dark white
+- Figure colours: fixed: characters (body numbers 0-42, heads; both agents) bright cyan; objects (body numbers 43-49: the waiting miner, vehicles, crate, stalactite) yellow; the miner's: agent choice, change later
+- Player colour: game ink 5, bright 1: the play window's blank cells are bright cyan in every room (108 of 110 screens, 2026-12-26) and he takes the cell's ink; one fixed colour, the black surround kept
 - Figure outline: none: the plot's own mask leaves the outline black on the screen under the sprites
 - Figure mask: none
 - Default 1: met: all three stores of the plotter are hooked (every caller in play); the verify finds every figure pixel under a sprite
 - Default 2: met: the hooks write no screen byte and no colour cell; the verify compares all RAM
 - Default 3: met: the last figure drawn has the lowest sprite numbers; the ink is cut by the game's depth map
-- Default 4: met: one fixed colour a figure in every pose, the characters dark white (owner's standard 2026-12-22)
+- Default 4: met: one fixed colour a figure in every pose, the characters bright cyan
 - Default 5: not covered: the equipment menu shows no sprite (hide_all); in the pause the figures stay, as in the original
 
 ## Results
@@ -125,10 +126,10 @@ Later missions (separate loads, password RECOVERY), pause, game-over, password s
 - Hardware: a run on a board, the colours, the wrapped right-edge pixels.
 
 ## Friction
-- reuse: [none: existing survey reused, nothing else to reuse]
+- reuse: [none: survey reused]
 - retries: [local: causes verifier-mistake (log sized from a short range, killed the first full run), design-change (K-window debt and attribute burst, see Design changes), environment (the builder's 0-updates was one shared card image, a pace-meter set-up fault); five full-verify runs in all, each failure is in a failed lesson]
-- environment: [none: no environment lesson]
-- hand-rolled: [none: nothing hand-rolled; disassembly with sna2skool]
+- environment: [none: none]
+- hand-rolled: [none: disassembly with sna2skool]
 - scratch: [local: probes p5.py, prof.py, prof2.py (free-span driver, two stack/time profilers) were dropped: hard-coded input paths and spans, their answers are in the Lessons and the verify's own counters]
 
 ## Technique use
@@ -144,3 +145,4 @@ Later missions (separate loads, password RECOVERY), pause, game-over, password s
 - 2026-12-08 stage 1 (design question drafted): about 0.2 h, about 26 tool calls.
 - 2026-12-13 stage 2 (analysis, design and sites table (no build)): about 2 h, about 90 tool calls, 1 user round, usage not found (no Claude Code transcript for this folder: --usage TEXT).
 - 2026-12-13 stage 3 (build, verify, record, lessons and PR (finisher)): about 6 h, about 400 tool calls, 4 retries (design-change, environment, verifier-mistake).
+- 2026-12-26 1.2: the characters bright cyan, as in the original.
