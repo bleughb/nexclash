@@ -5,13 +5,13 @@
  "limit": "One game (Rainbow Islands, old engine); the cache was later reused for painted colours, so it is not useless, only not the pacing fix.",
  "evidence": [
   {
-   "game": "games/rainbow_islands.md",
+   "game": "games/rainbow_z80n_facts.md",
    "text": "2026-09-30 pattern cache 78b9ed99: no visible gain on hardware, still slow when moving with enemies.",
    "quote": "pattern cache 78b9ed99 (hardware: no visible gain, slow when moving with enemies)",
    "shown_on": "hardware"
   },
   {
-   "game": "games/rainbow_islands.md",
+   "game": "games/rainbow_z80n_facts.md",
    "text": "2026-10-01 speed build 7559f940 (direct conversion, 256K pattern store, sprites per piece): still slower than the original, music slows; the frame limiter build cbb5a1d4 was very smooth.",
    "quote": "hardware: still slower than the original, music slows",
    "shown_on": "hardware"

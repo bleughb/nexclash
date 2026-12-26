@@ -2747,7 +2747,8 @@ def b2(ctx):
             Step(VIEWS_STEP, fn=_views_fresh),
             Step(RECORDING_STEP, fn=_recording),
             Step('each approved default (A1 step 3): the notes say `- Default N: met: <evidence: what the build does, where it shows>` for 2, '
-                 '3 and 4 (1 and 5: read from the build), or `- Default N: not covered: <why>`', fn=_b2_defaults),
+                 '3 and 4 (1: read from the build), `- Default 5: met: kept as the original: frame N <what is seen>` (or a sprites-off label), '
+                 'or `- Default N: not covered: <why>`', fn=_b2_defaults),
             Step(IM2_STEP + ' (the hook source, before the verify runs)', fn=lambda c: _im2_vector(c, reports=False))] + [
         _quick_verify(ctx, q) for q in ('2000', '20000')] + [
         Step(IM2_STEP + ' (the verify run\'s build report too)', fn=_im2_vector),

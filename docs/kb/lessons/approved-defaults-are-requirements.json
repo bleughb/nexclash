@@ -1,7 +1,7 @@
 {
  "id": "lesson.approved-defaults-are-requirements",
  "kind": "method",
- "claim": "Before checking B2, tick each approved default against the build (every caller, colour per type, sprites off while menus, pause or message windows are up). What is missing goes on a `not covered` line, or the user changes the design.",
+ "claim": "Before checking B2, tick each approved default against the build (every caller, colour per type, figures shown exactly as long as the original shows them). What is missing goes on a `not covered` line, or the user changes the design.",
  "limit": "The five standard design defaults of stage A1. An item the user changed is checked as they approved it.",
  "evidence": [
   {

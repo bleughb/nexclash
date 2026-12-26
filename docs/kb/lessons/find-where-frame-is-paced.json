@@ -6,11 +6,11 @@
   {
    "game": "games/rainbow_z80n.md",
    "text": "The game frame runs inside the IM2 handler with interrupts off, one per LIMIT = 3 interrupts (the original runs one frame per 3 interrupts, 4 when busy).",
-   "quote": "interrupts off, at 28 MHz, one per LIMIT = 3 interrupts (rainbow_islands.md \"Pacing\").",
+   "quote": "interrupts off, at 28 MHz, one per LIMIT = 3 interrupts (rainbow_z80n_design.md \"Pacing\").",
    "shown_on": "unknown"
   },
   {
-   "game": "games/rainbow_islands.md",
+   "game": "games/rainbow_z80n_facts.md",
    "text": "Frame limiter plus turbo build was very smooth on hardware (minor tearing noted).",
    "quote": "FRAME LIMITER + TURBO cbb5a1d4 (hardware: very smooth; minor tearing /",
    "shown_on": "hardware"

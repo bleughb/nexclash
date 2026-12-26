@@ -163,10 +163,10 @@ def original_sim(z80, allow128=False):
     return from_snapshot(Simulator, snap), snap
 
 
-def converted_sim(nex, pc, tail=True, sysrom=None):
+def converted_sim(nex, pc, tail=True, sysrom=None, contended=False):
     """nextboot.booted_sim(), with the writes and interrupts a ROM swallows noted (watch_rom)."""
     from . import nextboot
-    sim, st = nextboot.booted_sim(nex, pc, tail, sysrom)
+    sim, st = nextboot.booted_sim(nex, pc, tail, sysrom, contended)
     watch_rom(sim, st)
     return sim, st
 
