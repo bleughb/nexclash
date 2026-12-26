@@ -10,5 +10,5 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Elite (standard Firebird release) (elite_std): `elite_std.nex` 4b3cbe16f9839c4746e04f92f1ecbf7e; verified 2026-11-29
 - El Misterio del Nilo (Zigurat, 48K) (el_misterio_del_nilo): `el_misterio_del_nilo.nex` af6e56ebe75d4c97fab8b7f9b061c796, `el_misterio_del_nilo_sprites.nex` 7656908bf0a693a0aae5f0ec8c2a440b; verified 2026-12-25
 - Eugene - Lord of the Bathroom (eugene_lord_of_the_bathroom): `eugene_lord_of_the_bathroom.nex` e978d57d4c6a2de7cafe84987bd56177, `eugene_lord_of_the_bathroom_sprites.nex` 41d9cef25d5ee150d0fee2957fdb488a; verified 2026-12-13
-- Elevator Action (48K-128K) (elevator_action): `elevator_action.nex` 340701b7ad9514417fb05b8ebf106e84, `elevator_action_sprites.nex` b661fa0f1508cd9e7bc757c20a64a059, `elevator_action_nooutline.nex` 738454be025bf134213d2237f2e17828, `elevator_action_white.nex` 4d323e368e1dceab6a6542262a9de51f, `elevator_action_yellow.nex` 6c00135fa70e982b7a6f9a8ebcc0dffb; verified never
+- Elevator Action (48K-128K) (elevator_action): `elevator_action.nex` 340701b7ad9514417fb05b8ebf106e84, `elevator_action_sprites.nex` 6d024a76e8a556907c39da67d012623c, `elevator_action_nooutline.nex` 74d14713828fee8cae4fdeee0b754c1e; verified never
 <!-- end generated -->
