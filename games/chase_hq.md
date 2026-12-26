@@ -7,6 +7,9 @@ Build: `nexclash.py auto` writes `chase_hq.nex` (default, 2f6628a5), `chase_hq_s
 Checks: `selftest.py --game chase_hq` rebuilds and compares the three MD5s (stamp: checked). No RZX verifier in the engine yet: `verify` and `unit_tests` say so; the proofs are the pilot run's ("Evidence").
 Pending: hardware checklist; an RZX verifier for the current hook set; compiling the art pages from an in-repo colour map; stage 2-5 pace.
 
+## New features
+- New feature: Faster road and scenery, original pace as an option
+
 ## Facts
 - Main loop 8444, player update B063; road geometry B9F4 (called at 846B), road pixels C452 (8471), roadside and traffic 8F5F (849B), screen copy BC3E (84BC). Back buffer F000-FFFF: 128 rows of 32 bytes for screen rows 64-191.
 - The game disables interrupts in play and draws with SP. The road renderer reads the printer buffer 5B00-5BFF and writes to ROM while clipping (MMU0 must be the ROM's again before original code runs).

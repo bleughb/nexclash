@@ -14,6 +14,9 @@ Pending: the owner's test of the rebuilt copy; level 3 pace and the lightning sc
 Read: this file, docs/records/rick_dangerous_2.json, nexclash/rick_dangerous_2.py (module docstring)
 Open: listed under "Open"
 
+## New features
+- New feature: No tape loading, every level plays from memory
+
 ## Intake (stage 0)
 
 | Private reference file | Bytes | MD5 | What |

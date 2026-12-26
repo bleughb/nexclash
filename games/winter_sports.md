@@ -12,6 +12,10 @@ the Bleepload re-release is not an accepted tape set (its SCREEN$ is inside the 
 
 Outputs: `winter_sports.nex` (plain, byte-identical to the hardware-tested file) and `winter_sports_sprites.nex`.
 
+## New features
+- New feature: Smooth downhill scrolling
+- New feature: Original pace (option)
+
 ## Sources (five files compared, 2026-11-22)
 - `.tap` = `[h].tzx`: the original release, standard 19-byte headers `wisp-1..6` (CODE, 32,824 bytes at 0x7500).
 - `.tzx` and `[a].tzx`: the Firebird "Silver Range" re-release with the Bleepload turbo loader; the two differ only in pulse

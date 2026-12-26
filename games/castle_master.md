@@ -11,6 +11,9 @@ Start with: the colour cycle as palette, the M3b block's "Open" list
 Read: PLAYBOOK stage 1 + 3d; cards patch.native-renderer-own-pages, patch.inbetween-views, verify.staged-port-gates
 Open: unreached CALL sites (Coverage); K on hardware (6.75 = JNext): ~10 % fast on 3.03; m3d_10 (K 8) unshipped
 
+## New features
+- New feature: Smoother movement, extra views between the steps
+
 ## Inputs
 - Snapshot: the RZX's embedded .z80 (`nexclash.py rzx extract`), in game: 48K, PC 0xFDFD (RAM), IM 2 I=0xFE, vector
   0xFEFF -> 0xFDFD -> 0xC01F; handler DI / PUSH HL,BC,AF / SET 7,(29518). SP 0xFFEC. RAMTOP 32767. Border 0.

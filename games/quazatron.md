@@ -13,6 +13,11 @@ b2, c1, s3/d1, u2, u3, s8/t5, r6, r7, r8) as quazatron-<run>.rzx. Proofs: pilot 
 Techniques: `detect.buffer-layout-producer`, `detect.drawing-parameters`, `verify.model-reconstruction`,
 `verify.paint-follows-drawing`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`
 
+## New features
+- New feature: Smooth scrolling (option)
+- New feature: Centred view, your droid stays mid-screen (option)
+- New feature: Space also fires (option)
+
 ## Inputs
 Snapshot at the game's own CONTROL SELECTION screen (IM 2, I = 0x9C, ISR 0xE6E6 -> 0xBD2D beeper); not mid-game,
 no pokes (the .pok's original bytes match). 48K only: no 128K release in the archive, no .256. Tape: no standard

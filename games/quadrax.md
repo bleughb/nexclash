@@ -5,6 +5,9 @@ Techniques: `patch.display-atomic-switch`, `patch.restore-speed`
 ## Next session
 Stage: beta release (B2 passed); B3 is optional. Inputs: Quadrax (1994)(Ultrasoft)(SK).z80 sha256 3ac262de453a, rec.rzx sha256 d7ea3b6be806 (the folder's recording 47AMRAK, one level, 12272 frames). Builds: quadrax.nex, quadrax_sprites.nex, options quadrax_nooutline.nex and quadrax_joystick.nex. Start with: `python tools/runner.py -d FOLDER next`.
 
+## New features
+- New feature: Joystick plays the game's keys (option)
+
 ## Snapshot and start (0b)
 48K; PC 0x8F6D (menu loop, after EI : HALT); IM 2, I = 0x3A, vector table of 0xFF (handler at 0xFFFF); SP 0xFFEC; border 0.
 Tested in the simulator from the snapshot: the menu waits (1 Start, 2 password, 3 players, 4 and 5 controls); key 1 starts level 1 with both explorers drawn (0xF7D8 runs 282 times in 900 frames). Movement keys are chosen in menu items 4 and 5; not tested.

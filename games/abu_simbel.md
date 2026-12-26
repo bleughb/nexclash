@@ -9,6 +9,9 @@ Read: "v1.0" first (it replaces the design below where they differ). Open: "Open
 Techniques: `detect.gameplay-screen-readers`, `patch.runtime-colour-map`, `patch.restore-speed`, `patch.preserve-r`,
 `patch.pace-limiter` (recipe, owns and results: docs/records/abu_simbel.json)
 
+## New features
+- New feature: English text (option Language)
+
 ## v1.0 (2026-11-07): rebased on main 102091f, shared hook library, original pace
 Design change: the plotter is no longer edited. The hook builds the sprite pattern (page 31 code at slot 7), copies the box's
 attributes into page 31, maps page 31 into slot 2 and CALLs the plotter whole at 28 MHz: every screen and attribute byte it

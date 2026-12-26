@@ -8,6 +8,9 @@ Stage: B2 passed 2026-12-23; next: a board test, the owner's look, B3. Inputs: T
 - Pace keys: X
 - Pace pass: 0xF510
 
+## New features
+- New feature: Joystick plays the game's keys (option)
+
 ## Snapshot and start (0b)
 48K; PC 0x8F28 (options menu "1. enter tir na nog / 2. save / 3. restore", waits on LAST-K); IM 1, EI, I = 0x3F; SP 0x5E19; border 0.
 Tested in the simulator from the snapshot: key 1 enters play (0xF429 runs 211 times in 900 frames; the picture shows the player at the Altar of the Seal). Held X makes the player walk (0x5ECF runs).

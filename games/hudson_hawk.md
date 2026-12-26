@@ -5,6 +5,9 @@ Techniques: `patch.preserve-r`, `patch.restore-speed`
 ## Next session
 Stage: B2, beta 3 (figures go when the original's go at room changes, lost lives and messages). Inputs: hudson_hawk.z80 sha256 fcb7f971630a, hudson_hawk.rzx sha256 a01b87d5c83f, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B2).
 
+## New features
+- New feature: Joystick, Sinclair 1 (option)
+
 ## Snapshot and start (0b)
 128K; PC 40583 (0x9E87, inside the IM 2 handler's call); IM 2, DI, I = 0x80; SP 0x5CF6; border 7; 7FFD 0x1F (bank 7 at C000, shadow screen on show; BANKM says bank 0: saved mid bank swap, name 0xC000+ addresses by bank). Plain: hudson_hawk.nex: tail at 0x5B01 (128 bytes no instruction read or wrote over the recording); simulated boot: not run: nextboot.check models 48K start-up only.
 

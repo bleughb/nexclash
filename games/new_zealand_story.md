@@ -7,6 +7,9 @@ test/The New Zealand Story 1.7 nxb/ in the project folder; evidence/2026-12-16-n
 Not stamped. Not played on a Next.
 Start with: the owner's play of the 1.7 test build (Hardware checklist), then publish with the loader that knows packs.
 
+## New features
+- New feature: Smooth scrolling (option)
+
 ## Inputs (the first tape-set game)
 - Start state = the record's snapshot: the 128K game loaded from Side A in an emulator, world 1 in memory, 500 frames
   into the title (port 7FFD bank 0, SP 0xFFFC); md5 737d576c. It is what `auto` detects (profile signature) and what

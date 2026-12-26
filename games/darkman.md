@@ -6,6 +6,9 @@ Recovered 2026-12-21: the shipped nxc 1.1 and 1.2 fixes, which reached the publi
 
 Stage 3 delivered: Darkman 1.0 (`darkman_sprites.nex`, MD5 `cce7b152dd3aeaabef9ec0ebc326ad5e`) verified and stamped; test copy in the owner's folder. Next: the owner's test and hardware checklist, then the 13 warehouse frames (close the sprite clip from the warehouse page-change hooks until the next line but one) and a recorded game over in chapters 4 and 6.
 
+## New features
+- New feature: No tape loading, both tape sides play from memory
+
 ## Round 12 report
 
 (The run folder's REPORT.md could not be written; this is the round report.)

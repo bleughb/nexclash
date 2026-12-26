@@ -17,6 +17,11 @@ pixel apart, because Pillow lays the text out with another engine there (no Raqm
 same bytes. A release zip has no Noto Serif and no art, so `patch` stops with "the front end's font ... not installed" there: use
 the published patch. Fix with the next version: name Pillow's basic layout in `_ttf`, fall back when no font is found.
 
+## New features
+- New feature: In-game menu: press G and H together in play
+- New feature: English text, Russian too (option Language)
+- New feature: Music off (option)
+
 ## Owner decisions
 - 2026-12-08: "both games are monochrome, we we need to turn the game into hardware sprites, build out the nxc/nxcr for
   both with the poke ... build out the translation for english from spanish. both should be in the menu"; "theres no

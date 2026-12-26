@@ -5,6 +5,9 @@ Stage: 3 done 2026-12-24 (version 1.1, speed; 1.0 2026-12-08): `stamped: where_t
 
 Techniques: `detect.pacing-structure`, `detect.routine-removal`, `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.preserve-r`, `patch.restore-speed`, `patch.scratch-redirect`
 
+## New features
+- New feature: In-game menu: press G and H together in play
+
 ## Snapshot and start (0b)
 128K, PC 0xBEC1, IM 2 (I 0x84, vector 0x84FF -> 0xBEBE), DI, border 0. 7FFD 0x00: ROM 0, bank 0 at 0xC000, normal screen. Plain .nex: WARNING no proven-safe tail location, converter default used; boot not simulated (128K).
 

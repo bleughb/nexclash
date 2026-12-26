@@ -5,6 +5,9 @@ Techniques: `patch.figure-glide`, `patch.whole-altrom-image`, `patch.restore-spe
 ## Next session
 Stage: B2 (verify, look) done after an independent emulator test of the same build; the whole-recording stamp (B3) and a board are open. Inputs: rec_snapshot.z80 sha256 61ddd881bbfb, rec.rzx sha256 53f2f328f8f8, 27490 frames replayed. Start with: `python tools/runner.py -d FOLDER next` (stage B3).
 
+## New features
+- New feature: Smooth movement instead of whole-cell jumps
+
 ## Snapshot and start (0b)
 48K; PC 60375 (0xEBD7); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: rec_snapshot.nex: tail at 0x5B42 (128 bytes no instruction read or wrote over the recording); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
 - Recording proof: 160/162 chunks of Venturama (1992)(Your Sinclair).z80 in the recording's start RAM (99%; needs 64): proved, the recording holds the file to process

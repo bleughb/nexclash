@@ -5,6 +5,9 @@ NXC 1.7 (2026-12-16, "1.7"): a candidate and a test build in test/Gauntlet 1.7 n
 stamp is owed. Inputs (private): specnext reference/gauntlet and the front sheets (see "1.7"). Checks: selftest
 --game gauntlet / gauntlet_tape, doccheck.
 
+## New features
+- New feature: Steady speed (option)
+
 ## 1.7: the front end from the .nxb (2026-12-16)
 Jon, 2026-12-16: the five painted front-end pages go in a .nxb behind Painted scenery; without it, the game's own
 screens; playfield and panel stay in the base; paintings credited to Jon Attree. He asked for the line on by default;

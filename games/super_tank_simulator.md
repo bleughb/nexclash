@@ -9,6 +9,9 @@ Branch: nxb-super-tank-simulator   Checks: the owner plays the 1.3 test build; t
 super_tank_simulator --verify --stamp, doccheck   Pending user answers: 1.3 on the Next
 Start with / Read: "1.3", "Hardware checklist"
 
+## New features
+- New feature: Start at level 2 (option)
+
 ## Inputs
 | Private reference file | Bytes | MD5 |
 |---|---:|---|

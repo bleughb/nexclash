@@ -19,6 +19,11 @@ Memory: copier window 80, driver 81, store 82-95, saves/SD 123, English 121/127 
   (owned cache 136-215, pinned 122, DDMA 216-223): check the build uses them before relying on them.
 Workflow: failed states, 1/10 sample, ONE gate (--jobs 6); JNext headless before hardware rounds.
 
+## New features
+- New feature: Pilots are saved to and loaded from the SD card
+- New feature: The pilot is saved by itself at each mission start
+- New feature: English text (option Language gives the Czech)
+
 ## Inputs and facts
 - Inferno.tzx: supplied tape, MD5 `335eec35a526f2044455cb87e8c77206`.
 - Inferno1.rzx: supplied level-1 recording, MD5 `4f19c037b054059f47e3301037a33f37`;

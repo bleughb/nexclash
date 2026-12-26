@@ -8,6 +8,10 @@ Checks: `auto` with the six recordings: V1/V2 on every 25th race update, unit te
 Pending: the v1.3 hardware checklist (the car solid); NXC 1.2 (rewrite of 1.1, owner's test copy) on a Next; NXC 1.3 (stage loader in the start) on a Next, fix on and off.
 Start with: the owner's KS3 result for NXC 1.2.
 
+## New features
+- New feature: Smoother race, up to 50 pictures a second
+- New feature: No tape loading between the stages
+
 ## Facts
 - 128K, IM 2 (I = 0x7E, vector 0x7EFF -> 0x7D7D: JP 0x9D6E). The handler pages with 7FFD, flips the screen (0x5B8B shown, 0x5B8C requested), counts frames (0x5B8E), steers, reads keys, runs the timer and the AY music.
 - Race loop 0x8BD4: one update a pass, CALL 0x8AFE at 0x8BDE = logic + rendering into the linear back buffer 0x6000-0x7AFF, then the present (0x8827 -> 0x882A: copy 0x8854 to the hidden screen, flip at the next interrupt). Forward motion is per update (step 0x5BB3 = speed / 8; road stripes 0x5BA6, advanced after the present).

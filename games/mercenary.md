@@ -5,6 +5,9 @@ Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.preserve
 ## Next session
 Stage: B2 PASS again (2026-12-23), beta. The build that passed first showed some changes of view half made for one frame (Results, "A change of view"); the copy and the swap now keep off the beam. Inputs: mercenary.z80 sha256 b92e4408d791, mercenary.rzx sha256 c6b4314da6ef. Next: a board test of the default build and of its two options (never run on a board); SD save (parked, Build).
 
+## New features
+- New feature: Full speed, no wait for the original pace (option)
+
 ## Snapshot and start (0b)
 48K; PC 45030 (0xAFE6); IM 2, EI, I = 0x98; up to 24 bytes below the interrupted SP; border 0. Plain: mercenary.nex: tail at 0x5CF8 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (25 bytes the game reads there, first 0x5B02); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
 

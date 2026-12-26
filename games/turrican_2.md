@@ -11,6 +11,11 @@ Open: "## Open" below
 
 Evidence and probes: `NextTang-evidence/2026-11-02-nexclash/pilot/runs/turrican_2/to-test/` (tmp/r3 to tmp/r9). Owner's folders: `/home/jon/nxc-test/Turrican II <version> test/`.
 
+## New features
+- New feature: No tape loading, every level plays from memory
+- New feature: Steady speed (option)
+- New feature: Atari ST music, in every level too (option)
+
 ## Inputs
 
 | Input | MD5 | Finding |

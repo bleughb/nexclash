@@ -5,6 +5,9 @@ Techniques: `patch.xor-overlay-keep-ula`, `patch.display-atomic-switch`, `patch.
 ## Next session
 B2 passed (2026-12-23, build 3c1007b7), beta. An earlier build (4397c263) had passed too and then failed a frame-by-frame emulator test, the one between failed the check on one pixel (Design changes). Open: a hardware test, the owner's look, B3.
 
+## New features
+- New feature: Joystick plays the game's keys (option)
+
 ## Snapshot and start (0b)
 48K; PC 57 (0x0039); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: thrust.nex: tail at 0x5B0F (128 bytes no instruction read or wrote over the recording); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
 - Start-state warnings (survey): loader snapshot: a BASIC program is running (PC in ROM; its program is in memory). Handled by: does not stop play: the file free-runs into the game's key screen in the simulator (PC is in the ROM interrupt handler over running game code)

@@ -23,6 +23,8 @@ Each rule exists because the fault reached main once and was only found by runni
             defines delivery_tests; each shipped .nxc in docs/nxc_shipped.json is a build of main or names its open
             engine PR; the workflow holds the merge guard and the Windows job.
 
+  feature   a game's `- New feature:` line no .nxc can hold (nexclash/newfeat.py: over 60 characters, not ASCII...).
+
   credit    a github.com / gitlab.com / itch.io link whose owner is not on ALLOWED_OWNERS (the toolkit's own
             dependencies, the Next hardware docs and the NXC loader), or an attribution phrase ("disassembly by
             Name", "ported by Name", "port by Name", "reverse-engineered by Name"), in any tracked text file
@@ -400,8 +402,12 @@ def main(argv):
     sys.path.insert(0, ROOT)
     from nexclash import loopcheck
     lines, lb = loopcheck.rules(ROOT)
+    from nexclash import newfeat
+    feat = newfeat.notes_check(ROOT)
     print('\n'.join(lines + ['FAIL loop     ' + x for x in lb]))
-    bad = len(hits) + len(stale) + len(lb)
+    for x in feat:
+        print('FAIL feature  ' + x)
+    bad = len(hits) + len(stale) + len(lb) + len(feat)
     print('rulecheck: %s (%d files, %d known hit(s) still open)' % ('%d problem(s)' % bad if bad else 'OK', len(sources), known))
     return 1 if bad else 0
 

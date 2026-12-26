@@ -8,6 +8,10 @@ The next hardware check is 1.3 on KS3, including playfield edges, the score pane
 
 Techniques: `optimise.pattern-cache` (recipe, owns and results: docs/records/altered_beast.json)
 
+## New features
+- New feature: Smooth scroll (option)
+- New feature: Back to the title after game over, no tape to wait for
+
 ## Inputs
 Snapshot: archive "Altered Beast (1989)(Activision)(128K).z80", md5 9df49e056fdf38a2f6da21fc4dfbf34f. 128K, title menu, PC 0x91DF in RAM, IM 2 (I 0xFD -> 0xFEFE: JP 0x88FF menu, 0x5F80 in play), 7FFD = 0: ROM 0 selected, never run or read (ROM reads in the replays are only SkoolKit's memory[0] at each interrupt).
 No BASIC involved: both builds start at the menu; JNext confirms it.

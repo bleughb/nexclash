@@ -16,6 +16,9 @@ Inputs from SARD (eliteRZX.txt): Elite.tap + 5 Fuse RZX (Docking, PoliceAnarchy,
 "Russian 128k Hack" with a "Mamba MkII" and a new "PuffAdder" ship. No .z80 was sent; each RZX's first
 snapshot is the start state (`rzx extract`). Files live in specnext/reference/elite/ only.
 
+## New features
+- New feature: Space view redrawn 50 times a second
+
 ## Recordings (checked 2026-11-22 against the full-length survey previews)
 Order of play (cash): Docking ends docked at Lave (7186.3 Cr); Havoc, PoliceAnarchy and Reidquat start from that status
 page (Lave). Havoc ends docked at Tionisla (7252.3 Cr); PoliceAnarchy ends at Riedquat (7342.8 Cr, rating Competent);

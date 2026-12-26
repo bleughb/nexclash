@@ -7,6 +7,9 @@ Techniques: `patch.preserve-r`, `patch.pace-limiter`, `patch.restore-speed`
 ## Next session
 Stage: beta released (B2 passed 2026-12-21, after the owner's unpark "Yes, unpark Rebelstar"); both builds played on a KS3 by the owner 2026-12-22: f1e28540 (default) and c1b18dbc (Faster computer turns). Next: a later rebuild with the paint parts and faster hooks (pace 0.988 is flagged); then B3 (optional silver). Any rebuild is untested on hardware again. Inputs: Rebelstar - 1 Player (1986)(Firebird).z80 (record rebelstar.z80, md5 e50757c7), the machine recording (6001 frames). Start with: `python tools/marks.py flags rebelstar`.
 
+## New features
+- New feature: Faster computer turns (option)
+
 ## Hardware
 - 2026-12-22, KS3, rebelstar_sprites.nex f1e2854010e0cfa0d0a35548e06a5b1c (the default build): pass. Owner: "rebelstar plays well (all versions)".
 - 2026-12-22, KS3, rebelstar_faster_turns.nex c1b18dbcf908a6c99a97183569a44281 (the option Faster computer turns): pass, the same words.

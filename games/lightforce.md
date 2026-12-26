@@ -18,6 +18,10 @@ checklist".
 Open work: colour sheets and recolour (patterns are made at run time: `patch.runtime-colour-map`); a second
 recording; the emulator pace / flicker checks (docs/CHECKS.md: not run).
 
+## New features
+- New feature: In-game menu: press G and H together in play
+- New feature: Spanish text (option Language)
+
 ## Snapshot (0b)
 48K. PC 0x0038 with 0xAE0C on the stack: the title's HALT loop under IM 1, I = 0xE3. `inspect` warns "loader
 snapshot"; it is not one (the BASIC line is a leftover).

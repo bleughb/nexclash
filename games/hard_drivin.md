@@ -24,6 +24,9 @@ Open: route 1: the first calibration interrupt's extra ~574 T (0.06 %), sub-unit
   1.2 = JNext / 3.02); the time-out path is the recorded u554 + synthetic states only. K on the board unmeasured. Ladder (rung 10
   off): JNext 6 / 863 updates over 10.3 frames, worst 11.7 (section "N ladder").
 
+## New features
+- New feature: Smoother 3D view, 2 to 4 times the pictures
+
 ## Facts
 - Tape (.tap = .tzx data): BASIC `HD 128K`, code 100 @ 30000, 5,000 @ 32960, 200 @ 43616, BASIC, one 41,400-byte block @ 24000. Single load.
 - Snapshot: 128K, 7FFD 0x13 (ROM 1, bank 3 at C000), IM 2, I = 0xC1, vector table 0xC100 -> handler 0xC0C0 (CALL 0xC261 / EI / RET), SP 0xFFFA. Starts on the title screen.

@@ -6,6 +6,9 @@ The owner chose cyan and black for moving figures on 2026-11-28. The Stage 3 sof
 
 Double Dragon 1.1 (2026-12-01, built, not on hardware): the fix off runs without a tape. See "Tape start". The fix-on and plain MD5s are unchanged.
 
+## New features
+- New feature: No tape loading between the missions
+
 ## Target and start
 
 The specified TOSEC TAP is 172,027 bytes, MD5 `11bdbca5dedd65688699b1a646ccd36c`. Its 20 blocks include a 6,912-byte display at file offset 4,128, MD5 `260999cf3f031e93c6fe722f435f7143`. Block 5 has extra trailing bytes. The game asks for exactly 6,912. Use `build_screen=4128`.

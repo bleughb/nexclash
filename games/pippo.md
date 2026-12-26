@@ -5,6 +5,9 @@ Techniques: `patch.display-atomic-switch`, `patch.figure-glide`, `patch.restore-
 ## Next session
 Stage: B2 passed (beta); open: the owner's look, a board test, then B3. Start with: `python tools/runner.py -d FOLDER next`. Inputs: the start state after the game has decoded itself (frame 300 of the recording) and the recording from there, 196,685 frames; the tape is the file to process, and `python nexclash.py load` makes an accepted start state from it.
 
+## New features
+- New feature: Smooth movement, one pixel a frame
+
 ## Snapshot and start (0b)
 48K; PC 664 (0x0298); IM 1, DI, I = 0x3F; up to 20 bytes below the interrupted SP; border 0. Plain: pippo.nex: tail at 0x5C92 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (32 bytes the game reads there, first 0x5B04); simulated boot: OK (registers, RAM, ROM view, paging). 
 - Start-state warnings (survey): loader snapshot: a BASIC program is running (PC in ROM). Handled by: the start keys reach play from this snapshot (simulated), so no loader run is needed.

@@ -5,6 +5,9 @@ Techniques: `patch.inbetween-views`, `patch.pace-limiter`, `patch.preserve-r`
 ## Next session
 Stage: B2 passed, beta (default build a7eda7b2; two builds that passed before it, a76846e1 and af64e416, are withdrawn: Lessons). Independent test passed on two emulators. Next: a board test of the default build and of its option; the owner's look; B3 is optional.
 
+## New features
+- New feature: Smooth road, a new view every frame
+
 ## Snapshot and start (0b)
 48K; PC 65021 (0xFDFD); IM 2, DI, I = 0xFE; up to 26 bytes below the interrupted SP; border 0. Plain: carlos_sainz.nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
 - Recording proof: 138/173 chunks of Carlos Sainz - Campeonato del Mundo de Rallies (1990)(Zigurat)(48K-128K)(ES).tzx in the recording's start RAM (80%; needs 64): proved, the recording holds the file to process

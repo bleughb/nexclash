@@ -63,6 +63,10 @@ Prototype tests (smoke.py, compare.py, gameover.py; emulator order CSpect then J
 r_type/intake/tools/README.md.
 Tape route (branch r-type-tape, 2026-12-01): "Tape route" below; next the .nxc (nxc.py make, its 3 targets).
 
+## New features
+- New feature: Smooth scrolling, half a pixel at a time
+- New feature: Animated intro screen before the game (option)
+
 ## Spec-screen intro (2026-11-20)
 RC1's standalone front end (R-Type_SpecNext_V1.2.NEX, owner hardware PASS; owner's r9-wireframe
 sources, its own loader reading the game from its file): reference continuation/history-2026-11.md.

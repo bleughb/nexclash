@@ -34,6 +34,10 @@ Open: ## Smooth title ship (M5, 2026-11-23; asm/elite_std_hooks.asm, elite_std.p
 - Limits: game work at 28 MHz must stay under a frame per segment (measured at most about 0.8); a big model may need two
   frames (counted). Hardware: ## Open.
 
+## New features
+- New feature: Commanders are saved to and loaded from the SD card
+- New feature: The ship on the title screens turns smoothly
+
 ## Owner decisions
 (2026-11-23) rebuild for the standard releases so the game looks and starts as the original; the
 Russian 128K hack (engine `elite`, games/elite.md) becomes an NXC option (games/elite_hack.md). Colour / 50 fps
