@@ -152,6 +152,14 @@ def stage(folder, notes, recordings, tell):
     path = os.path.join(folder, 'design', 'design.json')
     if not os.path.isfile(path):
         return 'no design/design.json in the runner folder: the design as data, docs/DESIGN_CHECK.md says how to fill it in'
+    if not recordings:                                   # nothing to replay: the lists of the design still have to be there
+        try:
+            missing = designfile.read(path).missing
+        except designfile.Bad as e:
+            return 'the design cannot be read: %s' % e
+        if missing:
+            return 'the design is not ready, it lacks: ' + '; '.join(missing)
+        return None if answered(notes, 'recording') else 'no recording, so nothing was checked: write `- %s recording: <how you proved it>` in the notes' % NOTE
     key = hashlib.sha256()
     here = os.path.dirname(os.path.abspath(__file__))
     for f in [path] + sorted(glob.glob(os.path.join(folder, 'design', '*.py'))) + list(recordings) + sorted(glob.glob(os.path.join(here, 'design*.py'))):
@@ -321,13 +329,19 @@ def _stage_check(folder, design, rec):
     if 'design.json' not in said:
         bad.append('designcheck.stage: no design file: %r' % said)
     for what, change, notes, word in (('right', {}, '', ''), ('fault', {'rom_ok': []}, '', 'FAULT in rom'),
-                                      ('silent', {'most_figures': 2, 'figures': design['figures'][:1] + [dict(design['figures'][1], picture='0xB200')]}, '', 'FAULT in'),
+                                      ('silent', {'figures': design['figures'] + [dict(design['figures'][1], name='none', picture='0xB200')]}, '', 'cannot say sheet'),
+                                      ('answered', {'figures': design['figures'] + [dict(design['figures'][1], name='none', picture='0xB200')]},
+                                       '- Design check sheet: 0xB200 is filled in play\n', ''),
                                       ('missing', {'tail': ''}, '', 'not ready')):
         with open(os.path.join(base, 'design', 'design.json'), 'w', encoding='utf-8') as f:
             json.dump(dict(design, **change), f)
         said = stage(base, notes, [rec], lambda s: None) or ''
         if not (word in said if word else not said):
             bad.append('designcheck.stage, %s: %r' % (what, said))
+    with open(os.path.join(base, 'design', 'design.json'), 'w', encoding='utf-8') as f:
+        json.dump(design, f)
+    if 'no recording' not in (stage(base, '', [], None) or '') or stage(base, '- Design check recording: by hand\n', [], None):
+        bad.append('designcheck.stage: a design without a recording')
     if answered('- Design check edges: none seen, 0x9000\n', 'edges') != 'none seen, 0x9000' or answered('- Design check edges: <what>\n', 'edges'):
         bad.append('designcheck.answered: a line is misread')
     return bad
