@@ -209,6 +209,7 @@ I = 0x39 and PC caught at 0x3A3A once (jcv). Hardware: not tried.
 2026-11-24  stage 2 M8 SD save / load, sd_check, CSpect, NXCs  ~2 h  ~90 calls  1 user round
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [none: reference path only, no new finding]
 - [local: Elite [a] tape] the "[a]" release carries Lenslok; the expected code sits in RAM (0xC799) once the prompt is up,
   so a deterministic start state comes from typing it in a free run, and the real start is the entry after the check.

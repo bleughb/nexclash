@@ -112,6 +112,7 @@ and off); a new life redraws the backdrop; title music and sound unchanged. 1.7:
 - Reference files: the start state and both tape sets go in specnext/reference/new_zealand_story/ (record paths).
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [kb lesson.original-time-by-running-it: this game's windows] Fit the original's update against the drawing routines' own time before writing a limiter: residual 0.4 ms of 70 here, so a simple
   K + constant follows the game; a fixed cap can only be right on average.
 - [kb lesson.nextreg-select-shared-state: this game's speed reads] An interrupt handler that selects NextREGs breaks any main-line OUT 0x243B / IN 0x253B: it latched NR 0x53's page as the speed, and the

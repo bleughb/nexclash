@@ -141,6 +141,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Look moment 4: build 269c8c7b: as moment 2; the path's lines run up to his boots as in the original.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: a new view's figures are drawn before its copy, in this engine] failed: the design said the list is empty at 0x652F, "as in the original"; 0x63DA / 0x63E2 draw them just before it. A replay that counted the plots since the last erase at each copy showed it in 6,000 frames, before any hook
 - [kb lesson.back-buffer-copy-and-sprite-commit-timing: measure the copy's end with contended memory] failed: the plan's beam numbers (copy ends at line 119, always ahead) came from a replay without contended memory; the contended simulator says 143, behind the beam from about line 110. Worked: the copy at 28 MHz, then a wait for the line where the original goes on, so later drawing on the screen keeps its place
 - [local: a saved game that is the whole program] failed: neither survey nor design looked at what "save game" writes; it is 0x5E24-0xF535 with every hook in it. Found by reading the menu for the sprites' end. Worked: the game's own bytes on the tape, the hooks back after save and load

@@ -136,6 +136,7 @@ The owner reversed the earlier decision on 2026-12-01. Round 3 let the fix off r
 - Fix on. Byte-identical: sprites `db4bc831a4bf171efbf59ba1801775f7`, plain `34cba67385395864db8818e020f18d97`. `PATCH_VERSION` is 1.1.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 
 - [local: Double Dragon mission boundaries] The seven start snapshots contain seven overlays. Keeping each snapshot recovers all the recorded play and identifies all seven trainer sites.
 - [local: Double Dragon figure colours] A complete cycle of sort, save, draw, display and reverse restore exposes both overlap and inherited scenery ink. A final screen alone cannot identify a fixed figure colour.

@@ -157,6 +157,7 @@ Moving figures: yes (gate pass; survey GATE OK on 15,001 frames after the survey
    Spanish and Russian.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [tool nexclash/survey.py] A 128K game that shows the shadow screen from the start and never the normal one (7FFD bit 3) keeps its own code and data in bank 5 from 0x4000; the survey, the gate and the preview counted every write there as a pixel write. Now a write to 0x4000-0x5AFF counts only once the normal screen has been shown, and the preview draws bank 7 when it is shown.
 - [kb lesson.k-window-target-saturates] `hlib_pace_waitk`'s target (window lines x K) saturates at 0xFFFF sixteenths (4,096 original lines, about 630 window lines at K = 104): late updates waited short. Now a 24-bit target, the credits off it, waited in parts of at most 0xF000 (wait_long); the library unchanged.
 - [kb lesson.pace-window-needs-tick] A reading more than a frame after the last loses that frame: in the lamp-lit library (from frame 239,000) one update ran 545 lines between readings and ran 59% fast. The tile and darkness hooks now read every 8th run (TICK_N).

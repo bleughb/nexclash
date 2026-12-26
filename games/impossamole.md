@@ -90,6 +90,7 @@ All three start off. The extra life itself ($FE20) comes from a pickup ($E7B1, $
 The loading picture while patching; the cheats menu; keyboard and joystick choice; all five levels from the level choice; scroll steps (figures move with the scenery, no tearing when the sprites switch mid-frame); figures behind trees, posts and bushes; two figures crossing; pickups and shots; pause (H) and resume; GAME OVER, the title with LAST SCORE, a second game; a finished level, the next level from memory; each cheat; speed and music against the original; no stale sprites after a clear (OverSpec and a physical Next).
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 
 - [card detect.pacing-structure §Recognise] Interrupts missed in the game's own DI windows set this game's pace: 300 T added after the frame wait made it 3% faster, the same work before the wait +0.5% (table above).
 - [local: Impossamole publishers] Writing each published glyph's scenery tile into the glyph lets the unchanged publishers write a clean ULA; patching them cost 40 T a cell and moved the pace.
@@ -118,3 +119,6 @@ The loading picture while patching; the cheats menu; keyboard and joystick choic
 - 2026-11-28, stages 0 and 1, about ten minutes, one owner brief. Used checkout 3f3f1446. Stopped at renderer feasibility after measuring the failures of the two simple overlays.
 - 2026-11-30, stages 1 (feasibility) to 3, about seven hours, roughly 260 tool calls, no owner rounds. Owner model against runtime model on all levels, glyph-cell sprite renderer, levels from memory, three cheats, JNext pace / flicker / soak, NXC and OverSpec, test copy, verify and stamp. No source refresh: knowledge is from main at 6111909c (no Git writes in this session).
 - 2026-12-01, tape start (NXC 1.1), one session: our own level loader in the start (trampoline at $D638, loader in bank 3), delivery_tests in auto, package and selftest, JNext fix-off run to the second level load. Checkout origin/main ed5070ce.
+
+## Lesson use
+- [none: only "New feature" lines were added]

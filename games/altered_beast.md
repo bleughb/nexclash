@@ -149,6 +149,7 @@ Music runs from the original AY interrupt routine. The two busy waits used to fl
 1,000 instead of 4,000 while Smooth scroll is on, so the flash fits in one scheduled update.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: playfield timing] Time cold painted cache misses as well as the screen transfer. Three Enhanced boss-scene updates missed their slots until the partial-paint renderer stopped rotating each pixel in a loop.
 - [local: shared player graphics] Key the stored paint and pattern cache by palette bank as well as graphic. Packing fully painted rows kept the cold two-player uploads within the same update frames as 1.1 on the 1,000-frame JNext trace.
 - [local: speed fix] Every hook latches the caller's speed on its own stack page (V_SPD 0x8062) and gives it back
@@ -202,3 +203,6 @@ Music runs from the original AY interrupt routine. The two busy waits used to fl
 - Hardware: KS3 1.0 (2026-11-26) and 1.1 (2026-11-27) played. CSpect never run.
 - Levels 2-5: tape data. A tape-based 128K route is out of this pilot.
 - Row 19 and margin-wrap pixels as above.
+
+## Lesson use
+- [none: only "New feature" lines were added]

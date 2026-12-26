@@ -99,6 +99,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Look owed: 2026-12-22, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: this game keeps every figure in plain tables, one title only] worked: the pictures, places and counts of all rooms came from sampling those tables through the whole recording with the fast (C) simulator in seconds; the traced census was needed only for buffer readers and pass times.
 - [local: panel icons of this game only] worked: checking who else refers to a figure graphic before blanking it (`refs`) showed the panel drawing two of them, which blanking alone would have erased.
 

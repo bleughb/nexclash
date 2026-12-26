@@ -173,6 +173,7 @@ display: no hardware result claimed. Tape build: levels 5-8 (banks 58-61) untest
   screen, once jattree/nxc PR 9 is merged and nxc.py is re-vendored (card patch.loading-screen-from-tape).
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [card patch.layer2-half-pixel-scroll §Use / do not use] Scenery stepping 1 px per 4 frames judders on smooth
   sprites; Layer 2 640x256 scrolls only whole pixels, so two screens (one half a pixel on) halve it.
 - [card patch.scenery-edge-masks §Failure lookup] Per-cell runtime floods were too slow; masks from a whole-level

@@ -109,6 +109,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - 2026-12-23 B1: the ship's shot is a cut 3 x 3 cross, not a dot; the shield is 19 pixels across, not 37; 0x9264-0x93A9, free in the design, is the gun table of levels 5 and 6.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [kb lesson.overlay-scroll-carries-the-figure] failed: the design left the land's scroll alone; the block copy moves the figure's own lines with the land, so for a frame a second line figure stands a cell away from its sprite. Cost: two more hooks. Warning sign: a copier that takes more than a frame under figures that stay on the ULA
 - [kb lesson.overlay-scroll-carries-the-figure] worked: wait until the beam is under the play area, let the game's own copy, erase and redraw run at 28 MHz, wait out the original's time after it (a table by direction and by what is drawn): the scroll becomes one step, nothing in the game changes
 - [kb lesson.tail-place-needs-no-reader-either] failed: memory called free because 15,000 frames did not touch it was the gun table of the last levels; the count byte in front of it (0x9150, up to 33) said so. Cost: none, found before the build. Warning sign: zeros right behind a table with a count

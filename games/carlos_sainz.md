@@ -101,6 +101,7 @@ Stage: B2 passed, beta (default build a7eda7b2; two builds that passed before it
 - Not covered: a message box during a stage (0x8B69, 0x8DF6, 0x9495) is not in the recording: made-up stops, and the damage message seen once on one emulator, as in the plain build.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: the A1 design took the sprite route by habit though its own survey said no clash] failed: the design made sprites the default and the smooth road an option; a picture of both beside the original showed at once that sprites change nothing the player misses.
 - [local: the emulator's start keys, a fault of this game's notes only] failed: 0.5 to 2.6 s of set-up before the game made the emulator's start keys fall into nothing: 0 updates measured; run set-up at 28 MHz and start the keys later.
 - [local: one signed range tested in two directions, in this game's own model] failed: a made-up pass with a step of exactly -64 pixels: the model and the hook took the partner of a figure from opposite sides.

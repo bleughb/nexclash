@@ -121,6 +121,7 @@ Moving figures: yes. GATE: CHECK - 4 CALL site(s) to the routines in code that r
 - The original leaves a figure's top line on the screen when it drops by 2 pixels at a cell's edge (seen once in room 4); the build does not.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: compiled BASIC reads well once turned back into statements] worked: a 100-line decompiler gave the whole program: the ending, the unknown effect, the missing characters and two ways out of an object's turn
 - [local: sprites over a game that draws in colour cells] failed: the first build passed 6,000 compared frames and showed the player in front of the water he sinks into: cells with ink = paper hide the original's figure, and pixel bytes do not tell. Cost: one round. Warning sign: a colour with equal ink and paper in a room
 - [local: patterns counted against the wrong size] failed: the design planned 155 patterns of 4 bits, the sprite memory holds 128; mirrored pairs brought 136 to 72. Warning sign: a number of patterns with no memory size beside it

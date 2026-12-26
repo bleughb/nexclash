@@ -129,6 +129,7 @@ fanfare; with Steady speed and Enhanced colours too; its pitch (OverSpec plays i
 - New cheats (infinite energy; time, lives and specials apart). The ROM path check's multiload limits (Lessons).
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: Turrican II levels] Each tape level is a separate assembly: 11 addresses for every site and the archive POKE; 19 plotter signatures cover every masked write (observed).
 - [local: Turrican II recordings] Level recordings start after the block loaded and end waiting for the next one.
 - [backlog C2 #42] The loader-snapshot warning fired on 10 of 13 starts with PC in the ROM IM 1 handler.

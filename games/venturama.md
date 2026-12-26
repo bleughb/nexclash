@@ -133,6 +133,7 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - Known, to be repaired in the next version: at a change of room the man comes one frame after the room in 33 of 49 changes, in the original in 18 of 49; at leaving he goes one frame early in at most 5 of 45.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: a clash number that counts the drawing of rooms] failed: the survey called the clash clear (42.7 %); what lies under each printed cell showed that figures almost never touch scenery: the gain is smooth steps. Cost: an hour
 - [local: two compiled BASIC games, one library] worked: its library named the printer
 

@@ -133,3 +133,11 @@ rom3) are untouched and stay the default.
   detected. Replay negatives on t detected. Dean's verify skipped: AticAtac.rzx missing (record "missing").
 - Hardware: none. Checklist: below + no red flash by doors, no menu icons left, QAOP+Space.
 
+## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
+
+## Technique use
+- [none: only "New feature" lines were added]
+
+## Lesson use
+- [none: only "New feature" lines were added]

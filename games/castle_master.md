@@ -199,6 +199,7 @@ pictures, no figure plotter; 5,356 view copies.
 - 2026-11-21 / 22, stage 2 M3c-e (profile, speed pass, dissolve, screen, .nxc), ~9 h, ~600 tool calls.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [doc docs/RECORDING_CHECKLIST.md §Making a recording (Fuse)] An RZX alone (no separate .z80) is a complete intake: `nexclash.py rzx extract R -o
   GAME.z80` gives the snapshot it was recorded from.
 - [card patch.native-renderer-own-pages §Probe and stop] The survey's buffer range (0x5C80-0x673F, rounded) mixed the view buffer with renderer variables, so

@@ -96,6 +96,7 @@ Stage: B2 passed (beta); open: the owner's look, a board test, then B3. Start wi
 - Whole recording: census of 38,118 views and 180,046 figures; every picture 3-65 is shown at some place; 32 ends of play, 33 level builds, no lost life.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: the start state must hold decoded code before a design can cite it] failed: the A0 snapshot held the scrambled program; a cut of the recording after the decode step solved it
 - [local: the game's own blank picture for its erase step] worked: giving the plotter the picture its erase uses removes the figure and keeps its time to the T-state, with no graphics changed
 - [local: the design took the recording's first 9,000 frames for the plotter's callers] failed: the picture point also draws the instruction pages straight to the screen (B = 0); found by a census of register values at the site, not of callers

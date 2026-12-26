@@ -76,6 +76,7 @@ Moving figures: yes (gate pass; survey GATE OK on 15,001 frames: every CALL site
 - Memory: hook code in the alt ROM over ROM 0 (the game keeps ROM 0 paged: 7FFD values 0x01 / 0x09 in play); hook state in a Next page at slot 2 while a hook runs (the handler never touches slot 2, and every 7FFD write resets slots 0 and 1).
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [kb lesson.survey-preview-c000-plots] the survey's preview drew nothing for this game: every plot group shows "0 bytes drawn", as the plotters write the screen through 0xC000 with bank 5 paged half the time.
 - [kb lesson.undo-writes-removal-128k: evidence added] tools/probes/routine_skip.py is 48K only: a 128K game needs the undo-at-return form; the work folder's probes/wt_removal.py is that.
 - [doc docs/SITES.md §Use] a detector that also tests `snap.is128` never matches in `auto`: engines.find passes a SkoolKit snapshot, which has `.machine` ('128K'), not `.is128`; this engine's `auto` had never run (the game fell to the generic path) until the detector was fixed.

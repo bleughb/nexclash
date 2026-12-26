@@ -188,6 +188,7 @@ Workflow: failed states, 1/10 sample, ONE gate (--jobs 6); JNext headless before
   DMA/DDMA with current AND pending guards. Hooks keep the CALL stack; page 68 owns state/log/stack.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: Inferno JNext tape trap] JNext rewrites A at ROM PC 056B while its tape trap is on: new code in old tape ROM must avoid that PC. Hooks at 04C6/0574.
 - [card detect.routine-removal §Use / do not use] Skipping the copier kept game RAM equal (L1-4, L6) once
   LD A,R values were fed: exact R/IRQ/copier-RAM preservation was unneeded; disassembly found 9804 logic.
@@ -297,3 +298,6 @@ Workflow: failed states, 1/10 sample, ONE gate (--jobs 6); JNext headless before
 
 ## Stage log
 Moved to [inferno_stage_log.md](inferno_stage_log.md); new entries go at its top.
+
+## Lesson use
+- [none: only "New feature" lines were added]

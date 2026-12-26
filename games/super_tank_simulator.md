@@ -219,6 +219,7 @@ Military scenery (1.0 test copy); each cheat; the high-score entry; speed and so
 - Later levels (4-8) are in no recording: their tiles are painted and mirrored like the others.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: a random explorer cannot play this game] The stock recorder's random keys die in about 300 frames; a
   look-ahead beam over saved states played 4,336 frames without a death (observed).
 - [local: a poked segment is a new snapshot] A segment's snapshot can carry a POKE to reach further scenes and still

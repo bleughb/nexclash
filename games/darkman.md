@@ -125,6 +125,7 @@ Use all 128 sprite slots as needed. Start with DivMMC automap off. Convert movin
 Hardware checklist for 1.0 (untested on a board): the loading picture while patching; both tape sides load from memory; street, warehouse, road, chapters 4 to 6 with figures as sprites; the helicopter cable; the photo rounds; game over and restart in chapters 4 and 6 (the figures must vanish with Ocean's wipe); the ending; each cheat on its own; no flicker on page changes; both 3.02.05-era and 3.03 cores.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 
 - [local: Darkman] The 1.1 fix (clash fix off) left `darkman_sprites.nex` unchanged, so its MD5 could not show the fix was missing from the engine: compare the packaged tape table, site table and fix-off build with the shipped patch too.
 - [card patch.xor-overlay-keep-ula §Use / do not use] When the play area is one attribute in the figure colour, an update the CTC-timed render cannot finish before the interrupt can hide every sprite instead: Ocean's bitmap shows the same picture. Decide by the raster line; at the edge use a fixed-cost exit that is a whole number of HALT fetches and repays R.
