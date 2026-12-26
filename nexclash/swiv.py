@@ -449,6 +449,10 @@ def build(source, destination, tapes=(), **how):
 RECOLOUR = {'game': 'SWIV', 'output': '{stem}_painted.nex', 'colours': '{stem}_painted_colours.json', 'clear': True, 'palette': True,
             'note': 'every dot of every figure and of its outline, 1 dot round the drawing, takes any of the 15 colours of its '
                     'palette; "palette": {"16 x palette + entry": RRRGGGBBB} changes a colour for all figures of that palette'}
+# figpaint: any figure can be painted; the shots' page stands before the figures'. insides: the entry of a kind that is not 2
+RECOLOUR['roles'] = dict(banks=(FIX_PAGE // 2, *(PAT_PAGE // 2 + k for k in range(PAT_PAGES // 2))), at=0x2000, body=LINE, inside=2, outline=OUTLINE,
+                         insides={k: v[-3] for k, v in [*KINDS.items(), *SHOTS.items()] if v[-3] != 2},
+                         bare={k: 'the shot has its black line and no room for a second one' for k in SHOTS})     # not-address: a page's size
 KEYS = 'image-row-8-dots-1'
 
 
@@ -536,6 +540,22 @@ def _from_nex(nex, cmap, outlines=False):
         for i, b in enumerate(TAPE_BLOCKS):
             was[b] = bytearray(banks[TAPE_PAGE // 2 + i])
     return banks, p, was
+
+
+_ARTS = {}                                      # the figures of a build, by the game's own banks
+
+
+def paint_figures(nex):
+    """{'kind:area-address': ('at', [(x, y, pattern)])} for figpaint, and the shots by kind; the figures' patterns follow the shots' page."""
+    _, p, was = _from_nex(nex, {})
+    key = hashlib.md5(b''.join(bytes(was[b]) for b in sorted(was)) + repr(sorted(p.blocks)).encode()).hexdigest()
+    if key not in _ARTS:
+        _ARTS[key] = p.art(was, TAIL_ADDR + 0x4000)     # not-address: any stack in RAM the picture maker leaves alone
+    art = _ARTS[key]
+    out = {name.replace('-', ':', 1): ('at', [(x, y, 64 + n) for x, y, n in art.pieces[i]]) for i, (_, name, _) in enumerate(art.images)}
+    out.update({'own_shot': (1, [0]), 'enemy_shot': (1, [1])})
+    out.update({'homing:%d' % d: (1, [2 + d]) for d in range(16)})
+    return out
 
 
 def recolour(nex, cmap):

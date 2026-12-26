@@ -167,5 +167,64 @@
    "status": "pass",
    "build": "96bc0ba7"
   }
- ]
+ ],
+ "speed": {
+  "build": "96bc0ba719c3daea12d671608eb55008",
+  "pace": 1.0036,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-27"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-27",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "taste-calls-as-options"
+   ],
+   "build": "96bc0ba719c3daea12d671608eb55008",
+   "date": "2026-12-27",
+   "not_met": {
+    "outline-default-on": "no `No figure outlines` option"
+   },
+   "not_judged": {
+    "player-colour": "35 of 35 figures shown have it (ink 0, bright 0, the game's own), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 7 figure(s), never read at any moment (first frame 1821 (build frame 1894) (original at interrupt phase +4999 T) at (59, 119): the edge's colour also goes on inside at 56 % of the places); the outline of 1 black figure(s) beside outlined ones (first frame 1821 (build frame 1894) (original at interrupt phase +4999 T) at (58, 114)): a black outline would look the same: look",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 1521 (build frame 1557) at (95, 95))"
+   },
+   "look_open": {
+    "c": "the outline of 1 of 7 figure(s), never read at any moment (first frame 1821 (build frame 1894) (original at interrupt phase +4999 T) at (59, 119): the edge's co",
+    "h": "the gaps of 1 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 1521 (build frame 1557) at (95, 95))"
+   },
+   "pace": 1.0036,
+   "b2": "2026-12-27"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "96bc0ba719c3daea12d671608eb55008",
+    "note": "not recorded",
+    "builds": {
+     "sprites_outlines": "181e6a0da55440bd4f4ab41c66156d21",
+     "sprites_seethrough": "77eb7fc6458819ddbebe7efc58757e6f"
+    },
+    "mark": "beta",
+    "earned": "2026-12-27",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ }
 }

@@ -113,6 +113,8 @@ Moving figures: yes (player's helicopter, second player's jeep, helicopters, tan
 - Pace keys: SPACE
 - Pace pass: 0xC0D3
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-26, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline of 1 of 7 figure(s), never read at any moment (first frame 1821 (build frame 1894) (original at interrupt phase +4999 T) at (59, 119): the edge's colour also goes on inside at 56 % of the places); the outline of 1 black figure(s) beside outlined ones (first frame 1821 (build frame 1894) (original at interrupt phase +4999 T) at (58, 114)): a black outline would look the same: look; h not judged: the gaps of 1 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 1521 (build frame 1557) at (95, 95)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-26, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Build
 - Figures: noted at 0xBDC9 and not drawn; the image comes from a table by area and address, made at the build: 398 places are 115 images (the dot places inside a byte fall together), 375 patterns of 16 x 16. Bank 3's pictures of an area are made by the game's own routine 0x6EFF in a simulator at the build: byte for byte the ones in play, all four areas.
