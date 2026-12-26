@@ -61,11 +61,11 @@
   },
   "sprites": {
    "file": "contact_sam_cruise_sprites.nex",
-   "md5": "519b076b3a55c30aaaa2c94ced15edc6"
+   "md5": "ec5e6c5228c1c32542f6474d161e04f9"
   },
   "nooutline": {
    "file": "contact_sam_cruise_sprites_nooutline.nex",
-   "md5": "25a65cdb427901622e663e8ae94bf937"
+   "md5": "09676e5ea31ed44f4fd9dd0c3cb8b7ba"
   }
  },
  "repro": [],
@@ -208,13 +208,13 @@
   "via": "registered"
  },
  "speed": {
-  "build": "519b076b3a55c30aaaa2c94ced15edc6",
+  "build": "ec5e6c5228c1c32542f6474d161e04f9",
   "pace": 1.0,
   "worst": 0.9999,
   "how": "emulator (JNext), start + speed test against contact_sam_cruise.nex",
   "frames": 2046,
   "updates": 718,
-  "date": "2026-12-25"
+  "date": "2026-12-26"
  },
  "mark": {
   "mark": "beta",
@@ -267,6 +267,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "ec5e6c5228c1c32542f6474d161e04f9",
+    "note": "the man in a suit black, as in the original"
    }
   ]
  }
