@@ -46,7 +46,7 @@
   "tail": "WARNING: no proven-safe tail location; converter default used",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/krakout.json)",
  "routines": [
   {
    "routine": 48036,
