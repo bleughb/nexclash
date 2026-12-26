@@ -108,7 +108,7 @@ Recordings made by nexclash are normal RZX files: they replay in SkoolKit's
 rzxplay and in Fuse (frame boundaries are defined by instruction counts). Credits: CREDITS.md.
 
 ## Supported games and engines
-The short table is [GAMES.md](../GAMES.md). STATUS.md lists every supported game, its engine, what the sprite build does and how far it is
+The short table is [GAMES.md](../GAMES.md). STATUS.md leads to a page per letter that lists every supported game, its engine, what the sprite build does and how far it is
 proven (generated from the evidence records, so it is always complete). Games whose engine is
 generic (the Codemasters TID engine: Fantasy World Dizzy, Magicland Dizzy and relocated copies;
 Dizzy V) are recognised automatically; anything else gets a plain `.nex` plus a report to guide
