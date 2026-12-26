@@ -842,6 +842,7 @@ def _girl_off(c):
 
 
 FADE_FRAMES = 3300                              # not-address: frames: the recording's first dissolve with figures is at 3178
+SWING_FRAMES = 1800, 2300                           # not-address: frames; no swing line shows in 1800-1999, so a short run must not cut this
 NEGATIVES = ('sprites never shown', 'figures left on the screen', 'R not handed back', 'the girl in another colour',
              'the swing lines\' picture word not read', 'figures stay whole in the dissolve', 'sprites not dimmed')
 DIM_FRAMES = (1800, 2100)                       # not-address: frames: the recording's first dimmed play area comes at 1937
@@ -1024,7 +1025,7 @@ def auto(a, z80, name, out, say):
             ok = ok and not uf and u['cases'] > 0
             say('Unit      : %s: %d cases (collected states x 4 speeds, leftovers) -> %s' % (label, u['cases'], 'PASS' if not uf else 'FAIL %s' % uf))
         for n, p in negative_patches():
-            a0, a1 = {NEGATIVES[5]: (3100, FADE_FRAMES), NEGATIVES[6]: DIM_FRAMES}.get(n, (1800, min(quick or 2300, 2300)))     # not-address: frames
+            a0, a1 = {NEGATIVES[4]: SWING_FRAMES, NEGATIVES[5]: (3100, FADE_FRAMES), NEGATIVES[6]: DIM_FRAMES}.get(n, (1800, min(quick or 2300, 2300)))     # not-address: frames
             nc, _ = verify(applied(p, z80), r, stop=a1, start=a0)
             k = sum(v for kk, v in nc.items() if kk.endswith('!'))
             got = bool(k) if nc['events'] else None
