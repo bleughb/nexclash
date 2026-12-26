@@ -409,7 +409,8 @@ def contribution_pair(report):
     return list(read_report_artifacts(report, Path(report).read_bytes()))
 
 
-GENERATED_VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'GAMES.md')
+GENERATED_VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'GAMES.md') + tuple(
+    'docs/%s/%s.md' % (d, c) for d in ('status', 'checksums') for c in ('0-9',) + tuple('abcdefghijklmnopqrstuvwxyz'))      # nexclash/records.py VIEW_FILES
 
 
 def drop_generated_views(files):

@@ -49,6 +49,7 @@ V_RW    EQU VARS+22     ; not-address
 V_RY    EQU VARS+23     ; not-address
 V_RH    EQU VARS+24     ; not-address
 V_ROPE  EQU VARS+25     ; not-address: 2 bytes: column, row of the rope's new cell, row 0: none
+V_WALL  EQU VARS+30     ; not-address: the wall colour the figures' outline and inside have now
 PICS    EQU 0x3400      ; not-address: 64 pictures x 8: place in TILES, columns, rows, mirrored (8), x, y to add, palette * 16, 0
 TILES   EQU 0x3600      ; not-address: patterns of the pictures, 255: empty
 FIRSTFREE EQU 0x3700    ; not-address: 1 byte: the first pattern no picture uses
@@ -213,7 +214,8 @@ e_show: push af
 .new:   call keep
         jr .show
 .again: call again
-.show:  call show
+.show:  call wall
+        call show
         ld de,(V_ROPE)
         ld a,d
         or a
@@ -229,6 +231,32 @@ e_show: push af
         pop af
         ld hl,SITE_LOCAL_COPY_OPERAND
         ret
+
+; wall: the figures' inside and outline have the colour of this round's walls, from the game's own byte; written when it changes
+wall:   ld a,(SITE_LOCAL_WALL_COLOUR)
+        ld hl,V_WALL
+        cp (hl)
+        ret z
+        ld (hl),a
+        rrca
+        rrca
+        rrca
+        and 7                   ; its paper
+        ld hl,papers
+        add hl,a
+        ld c,(hl)
+        ld a,2                  ; not-address: entry 2 of agent, spies, 100, shots; 3 follows by itself
+        ld b,4
+.k:     nextreg 0x40,a
+        ld l,a
+        ld a,c
+        nextreg 0x41,a
+        nextreg 0x41,a
+        ld a,l
+        add a,16
+        djnz .k
+        ret
+papers: db 0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
 
 ; keep: the shots, hits and numbers noted in this pass, for the passes that leave them alone
 keep:   ld hl,NOTES
@@ -989,16 +1017,17 @@ setup:  nextreg 0x15,0          ; sprites off while they are set up
         dec a
         jr nz,.u
         ret
-; one fixed colour a figure kind, RRRGGGBB: 0 clear, 1 the lines, 2 the body between them, 3 the outline, 4-15 the Spectrum's
+; one fixed colour a figure kind, RRRGGGBB: 0 clear, 1 the lines, 2 the body between them, 3 the outline (wall: gives both the
+; round's wall colour), 4-15 the Spectrum's
 ; for painting
         MACRO KIND lines,body
         db 0,lines,body,0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0xE0,0x1C,0x1F,0xFC,0xFF
         ENDM
 palette:
-        KIND 0xB6,0x00          ; the agent: dark white
+        KIND 0x03,0x00          ; the agent: bright blue, as in the original in every round
         KIND 0xE0,0x00          ; spies: bright red
-        KIND 0xFC,0x00          ; the 100 in a spy's place: bright yellow
-        KIND 0xFF,0x00          ; shots: bright white
+        KIND 0x03,0x00          ; the 100 in a spy's place: blue, as in the original
+        KIND 0x03,0x00          ; shots: the same
         KIND 0xE0,0xFC          ; the number on a door: the game's red on yellow
         KIND 0xFC,0xE0          ; and turned round: the original's cells flash
 palette_end:

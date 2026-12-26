@@ -6,6 +6,8 @@ taken away. Eight hooks read the game's own variables (place, angle, held keys, 
 lie exactly on the game's; they write nothing in the game's memory. The pictures come from the user's file: its stroke
 shapes, walked at build time.
 
+Our addition: a Kempston joystick, chosen with K on the game's key screen or its high score page (kempston_tests()).
+
 verify() plays the recording on the original. At every hook site the build's hook runs from the original's own state and must
 end as the displaced code does (registers, R, all memory). After every redraw the lines of the sprites must be exactly
 the pixels the game's own plotters drew, figure by figure.
@@ -30,8 +32,11 @@ LOST, PODLOST, HELD, MID = S('local.lost'), S('local.pod.lost'), S('local.pod.he
 SHIPSWING, PODSWING, ANGLE, KEY = S('local.ship.swing'), S('local.pod.swing'), S('local.angle'), S('local.shield.key')
 SHOTS, GUNS, ENEMY, WAY = S('local.shot.records'), S('local.enemy.count'), S('local.enemy.records'), S('local.land.way')
 OWNREC = S('local.own.record')
+SKY, ROUND, BEGIN = S('local.sky.colour'), S('local.round'), S('local.round.start')
 KEYTABLE = S('local.key.table')
 SHAPE, PLACE, TURN, SWINGS = S('local.shape.now'), S('local.ship.place'), S('local.shield.turn'), S('local.swings')
+KEYCALL, KEYREAD, MENULINE, MENUKEY, PAGEKEY = (S('local.' + n) for n in ('key.call', 'key.read', 'menu.line', 'menu.key', 'page.key'))
+KEYS, LASTKEY, LETTERS = S('local.keys.now'), S('local.last.key'), S('local.letters')
 PAGE_BANK, PAT_BANK = 16, 17                         # not-address: Next banks: pages 32 (hooks), 33 (start-up), 34-35 (patterns)
 REGS = 0x3880                                        # not-address: the start-up's register block, on 0xFF bytes of the ROM's copy
 SLOT1 = 0x2000                                       # not-address: where the hook page is seen
@@ -44,12 +49,17 @@ SITES = ((PASS, 'main.loop', 't_pass', 0xCD, PASS + 3), (SCROLL, 'local.land.cop
          (OWN, 'local.own.drawn', 't_own', 0xCD, OWN + 3), (FOE, 'local.enemy.drawn', 't_enemy', 0xCD, FOE + 3),
          (HIT, 'local.own.hit', 't_hit', 0xCD, None), (PODS, 'local.pod.drawn', 't_pod', 0xCD, PODDED + 3),
          (PODDED, 'local.pod.done', 't_podded', 0xCD, PODDED + 3), (WIPE, 'local.wipe', 't_clear', 0xC3, None))
+KSITES = ((MENULINE, 'local.menu.line', 't_menu'), (MENUKEY, 'local.menu.key', 't_poll'), (PAGEKEY, 'local.page.key', 't_start'))
+#                                                    Kempston, our addition: the key screen and the high score page; the key read
+#                                                    itself is patched by the hooks, only while Kempston is chosen
+STICK = 'right', 'left', 'down', 'up', 'fire', 'button 2'                 # port 0x1F, bits 0-5
 SPANS = {OWN: OWN + 3, FOE: FOE + 3, PODS: PODDED + 3, WIPE: None}       # a routine with hooks before and behind: where it is
 #                                                                          over (None: back at its caller)
 DOTS = [S('local.shot.pictures') + 96 * r + (96 if r > 2 else 0) + (96 if r > 5 else 0) + 8 * k for r in range(8)
         for k in (0, 1, 2, 4, 5, 6, 8, 9)]           # the 64 pictures of the ship's shot, end marks between them
 KINDS = ('ship', 'pod', 'shield', 'own shot', 'enemy shot')      # palette offset = place
-BODY = dict(zip(KINDS, (0xB6, 0xFC, 0x1F, 0xFF, 0xE0)))          # RRRGGGBB: dark white, bright yellow, cyan, white, red
+BODY = dict(zip(KINDS, (0xB4,) * 4 + (0xE0,)))       # RRRGGGBB at the start: level 1's yellow; enemy shots bright red
+INKS = (0, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6)     # ship, pod, shield and own shots: the colour of the level's empty cells
 FIGURES = tuple(['SHIP%d' % a for a in range(ANGLES)] + ['POD', 'SHIELD', 'SHOT', 'ENEMY', 'ABOVE', 'BELOW'])
 LINE, INSIDE, EDGE = 1, 2, 3                         # not-address: palette entries
 CMP = hooklib.CMP_R                                  # every register, R included
@@ -226,8 +236,22 @@ class Patch:
         if FREE + len(self.tramp) > FREE_END or LOW + len(self.low) > LOW_END:
             raise ValueError('trampolines too long')
         self.sites = [(a, T.expected(n)[:3], bytes((op,)) + self.syms[e].to_bytes(2, 'little')) for a, n, e, op, _b in SITES]
+        self.sites += [(a, T.expected(n)[:3], b'\xCD' + self.syms[e].to_bytes(2, 'little')) for a, n, e in KSITES]
         self.sites += [(FREE, bytes(len(self.tramp)), self.tramp), (LOW, bytes(len(self.low)), self.low)]
         self.extra_banks = {}
+
+    def menu_line(self):
+        """{screen address: byte} of the line t_menu prints on the key screen (AT line, column, words, end), in the ROM's letters."""
+        from .build import rom48
+        k = self.syms['menu_line'] - LOW
+        row, col = self.low[k + 1:k + 3]
+        words = self.low[k + 3:self.low.index(0xFF, k)]                  # not-address: the end mark
+        rom, at = rom48(), hwaddr.SCREEN + (row & 24) * 256 + (row & 7) * 32 + col
+        return {at + x + 256 * y: rom[0x3C00 + 8 * ch + y] for x, ch in enumerate(words) for y in range(8)}   # not-address: ROM
+
+    def live(self, mem):
+        """[(address, the build's bytes)] in a state of the original: the key screen's code is the game's own data in play."""
+        return [(a, new) for a, old, new in self.sites if a not in (MENULINE, MENUKEY) or bytes(mem[a:a + 3]) == old]
 
     def lines(self, m, waits=True):
         """The lines the build gives the scroll of a state (the hooks' own tables, and what pod and shield add), on a machine
@@ -254,6 +278,10 @@ class Patch:
             if cur != old:
                 raise ValueError('unexpected code at %04X (%s, expected %s)' % (a, cur.hex(), old.hex()))
             ram[a - n:a - n + len(new)] = new
+        for a, v in self.menu_line().items():        # the file starts with the key screen already drawn: our line on it too
+            if ram[a - n]:
+                raise ValueError('the key screen is not as expected at %04X' % a)
+            ram[a - n] = v
         snap.banks[5], snap.banks[2], snap.banks[0] = bytes(ram[:n]), bytes(ram[n:2 * n]), bytes(ram[2 * n:])
         self.tail_place = None
         tailplace.place(self, snap)
@@ -299,7 +327,7 @@ def places(m, shots=True):
     if m[HELD] == 1:
         p = _word(m.__getitem__, SHIPSWING)
         sx, sy = sx + _signed(m[p]), sy + _signed(m[p + 1])
-    if not m[LOST] and not m[KEY]:
+    if not m[LOST] and not m[KEY] and m[TURN]:       # drawn every second pass: it blinks
         a = RINGS + 4 * m[ANGLE]
         up = -m[a + 1] if m[a] == 0xFF else m[a + 1]                         # not-address: the minus sign
         right = -m[a + 3] if m[a + 2] == 0xFF else m[a + 3]                  # not-address: the minus sign
@@ -329,6 +357,13 @@ def shot_places(m):
             bit = next(8 - v.bit_length() for v in rows.values() if bin(v).count('1') == 1)
             out.append(('own shot', 'SHOT', (a & 31) * 8 + bit, (a >> 5 & 0xC0) | (a >> 2 & 0x38) | row, r))
     return out
+
+
+def colours_ok(m, pal):
+    """The palette's lines against the game's byte for this level's empty cells. -> what is wrong, or ''"""
+    want = [INKS[m[SKY] & 7]] * 4 + [BODY['enemy shot']]
+    got = [pal.get(16 * k + LINE) for k in range(5)]
+    return '' if got == want else 'the level\'s colour not followed: %s, not %s' % (got, want)
 
 
 def lit(m, x, y):
@@ -456,7 +491,7 @@ class Twin:
         """The original's state, the build's own bytes on top."""
         m, R, nx = self.mem, self.R, self.nx
         m[hwaddr.SCREEN:] = mem[hwaddr.SCREEN:]
-        for a, _old, new in self.patch.sites:
+        for a, new in self.patch.live(mem):
             m[a:a + len(new)] = new
         t = R[25]
         R[:] = regs
@@ -526,7 +561,7 @@ def same(tw, mem, w, r):
     m, R = tw.mem, tw.R
     bad = ['register %d is %02X, the original has %02X' % (i, R[i], r[i]) for i in tuple(CMP) + (24, 26) if R[i] != r[i]]
     want = mem[hwaddr.SCREEN:]
-    for p, _old, new in tw.patch.sites:
+    for p, new in tw.patch.live(mem):
         want[p - hwaddr.SCREEN:p - hwaddr.SCREEN + len(new)] = new
     for p, v in w.items():
         want[p - hwaddr.SCREEN] = v
@@ -570,7 +605,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     sites = {a: (e, back) for a, _n, e, _op, back in SITES}
     names = {a: n for a, n, *_r in SITES}
     inter = set(INTERIORS)
-    watch = {WIPE + 2} | set(sites) | set(DRAWS) | set(STARTS) | SHOT_NEW | set(SHOT_FAIL) | {DRAWN, UNSEEN} | inter
+    watch = {WIPE + 2, MENUKEY, PAGEKEY} | set(sites) | set(DRAWS) | set(STARTS) | SHOT_NEW | set(SHOT_FAIL) | {DRAWN, UNSEEN} | inter
     states = []
 
     class H:
@@ -605,6 +640,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             if h.wait and (pc == 0x38 or pc == h.end):                           # not-address: the interrupt handler
                 h.span_done(pc)
             if pc not in watch:
+                return
+            if pc in (MENUKEY, PAGEKEY):             # for kempston_tests: the two screens where it is chosen, as they are
+                if collect and not any(s[0] == pc for s in states):
+                    states.append((pc, h.mem[:], list(h.R)))
                 return
             if pc == WIPE + 2:                       # met only right after the first instruction: no jump to it
                 c['second instruction of the wipe'] += 1
@@ -705,7 +744,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
                 nx.nr[7] = 3
             else:
                 nx.nr[7] = 0
-            if collect and len(states) < collect and c[names[pc]] % 400 == 5:
+            if collect and len([s for s in states if s[0] in sites]) < collect and c[names[pc]] % 400 == 5:
                 states.append((pc, h.mem[:], list(h.R)))
             tw.waits(1)                              # the recording's times are those of a real 48K: its memory waits
             r0 = nx.now()
@@ -753,11 +792,12 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
             m, nx = h.mem, h.tw.nx
             c['redraws compared'] += 1
             nx.shown_pixels()
+            why = colours_ok(m, nx.pal)
+            if why:
+                h.fail('colour', (why,))
+            c['redraws in colour %d (report)' % (m[SKY] & 7)] += 1
             for k in KINDS:
                 mine = nx.ink[k]
-                if k == 'shield' and not m[LOST] and not m[KEY] and m[TURN]:       # drawn every second pass
-                    c['shield in a pass the original leaves it out (report)'] += 1
-                    continue
                 its = h.drawn[k]
                 if k == 'ship' and m[LOST]:          # a lost ship: erased by the game before its next picture
                     its = set()
@@ -809,7 +849,7 @@ def raster(patch, state, keys='', frames=100, phase=270, ways=None):
     tw.load(mem, regs, phase)
     tw.waits(2)                                      # this model's memory makes no waits
     m, R, nx, ops = tw.mem, tw.R, tw.nx, tw.sim.opcodes
-    raster.mem = m                                   # for a look after a run
+    raster.mem, raster.pal = m, nx.pal               # for a look after a run
     held = {}
     for k in keys:
         row, col = KEYPOS[k][:2]                     # the port's high byte, the bit
@@ -853,7 +893,7 @@ def raster(patch, state, keys='', frames=100, phase=270, ways=None):
         here = rows.get(y, ())
         cover = {x for _k, x, _c, _y in here}
         for k, x, c, top in here:
-            if c != LINE or k == 'shield' or not 0 <= x < 256 or ink(x):
+            if c != LINE or not 0 <= x < 256 or ink(x):
                 continue
             if k in KINDS[3:] and (x & 7 in (0, 7) or y & 7 in (0, 7) or ink(x - 1) or ink(x + 1)):
                 continue                             # an arm the game cuts at its cell's edge
@@ -945,6 +985,23 @@ def rasters(patch, states, frames=90):
     return all_
 
 
+def rounds(patch, states, which=(1, 2, 3, 4, 5, 6, 13)):
+    """The build begins each round by itself (six levels, six colours; 13: unlit land): the lines' colour must be the ink the
+    screen has under the ship, and the game's byte. -> [(round, colour, what is wrong)]"""
+    _pc, mem, regs = next(s for s in states if s[0] == PASS)
+    out = []
+    for n in which:
+        m, r = list(mem), list(regs)
+        m[ROUND], r[24] = n, BEGIN
+        raster(patch, (m, r), (), ROUND_FRAMES)
+        m = raster.mem
+        ship = [p for p in places(m) if p[0] == 'ship']
+        cell = m[hwaddr.ATTR + (ship[0][3] >> 3) * 32 + (ship[0][2] >> 3)] if ship and m[ROUND] == n else 0
+        why = colours_ok(m, raster.pal) or ('' if cell and INKS[cell & 7] == raster.pal[LINE] and not cell & 0x40 else 'the ship\'s cell is %02X' % cell)
+        out.append((n, cell & 7, why))
+    return out
+
+
 # ---------------------------------------------------------------------------------------------
 # Unit tests: what a recording need not reach
 # ---------------------------------------------------------------------------------------------
@@ -976,7 +1033,7 @@ def _made_up(mem, n, rnd):
     for p in (SHIPSWING, PODSWING):
         a = SWINGS + 2 * rnd.randrange(140)          # the game's own swing table
         m[p], m[p + 1] = a & 255, a >> 8
-    m[KEY] = int(n % 4 > 1)
+    m[KEY], m[TURN], m[SKY] = int(n % 4 > 1), int(n % 5 != 3), 1 + n % 7
     m[GUNS] = (3, 6, 15, 21, 27, 33)[n % 6]
     alive = 0
     for i in range(m[GUNS]):
@@ -1039,6 +1096,9 @@ def unit_tests(patch, states, neg=True, cases=120):
         return compare(tw, site, back, m, r) if interrupt is None else []
 
     def pictures_ok(m, shots=True):
+        why = colours_ok(m, nx.pal)
+        if why:
+            return why
         want, got = wanted(m, art, shots), nx.shown_pixels()
         for k in KINDS if shots else KINDS[:3]:
             if dict(want.get(k, {})) != dict(got.get(k, {})):
@@ -1159,12 +1219,220 @@ def unit_tests(patch, states, neg=True, cases=120):
     return c
 
 
+# ---------------------------------------------------------------------------------------------
+# Kempston: our addition, against the original's own keyboard
+# ---------------------------------------------------------------------------------------------
+
+def stick_keys(v):
+    """What a joystick byte holds down: places in the game's five flags (thrust, left, right, shield, fire). Left and right at
+    once cannot be: no joystick is there. Written apart from the hook."""
+    on = {n for i, n in enumerate(STICK) if v >> i & 1}
+    if {'left', 'right'} <= on:
+        return set()
+    return ({0} if on & {'up', 'button 2'} else set()) | {i for i, n in ((1, 'left'), (2, 'right'), (3, 'down'), (4, 'fire')) if n in on}
+
+
+def stick_modes(v):
+    """NR 0x05 while Kempston is chosen, from what it was: each connector to a mode that answers on port 0x1F."""
+    pick = lambda mode: joystick.MODES['md1'] if mode in (joystick.MODES['md1'], joystick.MODES['md2']) else joystick.MODES['kempston1']
+    a, b = pick(joystick.joy1_mode(v)), pick(joystick.joy2_mode(v))
+    return v & 5 | (a & 3) << 6 | (a >> 2) << 3 | (b & 3) << 4 | (b >> 2) << 1               # not-address: bits
+
+
+class Ports:
+    """Keyboard and joystick behind a model's own ports; counts the reads of port 0x1F."""
+
+    def __init__(self, inner):
+        self.inner, self.keys, self.stick, self.reads = inner, {}, 0, 0
+
+    def read(self, regs, port):
+        if not port & 1:
+            v = 0xFF                                 # not-address: no key
+            for row, bits in self.keys.items():
+                if not port >> 8 & ~row & 0xFF:      # not-address: the half rows asked for
+                    v &= ~bits
+            return v
+        if port & 0xFF == 0x1F:                      # not-address: the Kempston port
+            self.reads += 1
+            return self.stick
+        return self.inner(regs, port)
+
+
+def _original(mem, regs, stop, keys):
+    """The original's code from its PC to stop. -> (memory, registers)"""
+    from .simpool import machine
+    from .sk import _rw_simulator
+    sim = machine(_rw_simulator(), list(mem), regs, slot='thrust keys')
+    p = Ports(lambda r, port: 0xFF)                  # not-address: nothing there
+    p.keys = keys
+
+    class Tracer:
+        read_port = staticmethod(p.read)
+        write_port = staticmethod(lambda *a: None)
+    sim.set_tracer(Tracer())
+    for _n in range(20000):      # not-address: a count of steps
+        sim.opcodes[sim.memory[sim.registers[24]]]()
+        if sim.registers[24] == stop:
+            return list(sim.memory), list(sim.registers)
+    raise RuntimeError('the original does not come to %04X' % stop)
+
+
+def kempston_tests(patch, states):
+    """Every joystick byte and every set of the game's keys, chosen and not, beside the original's own key read; the two
+    screens where it is chosen; the connectors' modes. The keyboard's side must be the original's to the last register."""
+    c = collections.Counter()
+
+    def said(label, why):
+        c['Kempston: ' + label + (' FAIL!' if why else ' ok')] += 1
+        if why and c['  Kempston example'] < 4:
+            c['  Kempston example'] += 1
+            c['  Kempston: %s: %s' % (label, why)] += 1
+    at = {}
+    for pc, *state in states:
+        at.setdefault(pc, state)
+    if not {PASS, MENUKEY, PAGEKEY} <= set(at):
+        said('a state of the key screen, the high score page and play', 'missing')
+        return c
+    mem, regs = at[PASS]
+    tw = Twin(patch, mem, regs)
+    nx = tw.nx
+    ports = Ports(nx.read_port)
+    nx.read_port = ports.read
+    tw.sim.set_tracer(nx)
+    call = [0xCD, KEYREAD & 255, KEYREAD >> 8]       # not-address: CALL
+
+    def go(m, r, stop):
+        """The build from this state to stop: the game's memory as in play, the key read's CALL as the hooks left it."""
+        site = tw.mem[KEYCALL:KEYCALL + 3]
+        tw.load(m, r)
+        tw.mem[KEYCALL:KEYCALL + 3] = site
+        if not tw.run((stop,)):
+            raise RuntimeError('the build does not come to %04X' % stop)
+
+    def differs(want, r, skip=()):
+        """The build against the original's end state."""
+        want = list(want)
+        for a, new in patch.live(want):
+            want[a:a + len(new)] = new
+        want[KEYCALL:KEYCALL + 3] = tw.mem[KEYCALL:KEYCALL + 3]
+        want[r[12] - DEAD:r[12]] = tw.mem[r[12] - DEAD:r[12]]
+        bad = [i for i in CMP if tw.R[i] != r[i]]
+        if bad:
+            return 'register %d is %02X, not %02X' % (bad[0], tw.R[bad[0]], r[bad[0]])
+        bad = [a for a in range(hwaddr.SCREEN, len(want)) if want[a] != tw.mem[a] and a not in skip]
+        return 'memory %04X is %02X, not %02X' % (bad[0], tw.mem[bad[0]], want[bad[0]]) if bad else ''
+
+    def press(pc, key, held=False):
+        """One look of the waiting screen with this last key. -> what it takes for the key"""
+        m, r = list(at[pc][0]), list(at[pc][1])
+        m[LASTKEY] = key
+        ports.keys = {0xBF: 4} if held else {}       # not-address: the K key, down
+        want, w = _original(m, r, pc + 3, ports.keys)
+        go(m, r, pc + 3)
+        return want, w
+
+    def rows(n, m):
+        """The game's own keys of a set of the five flags, from the table in its memory."""
+        out = {}
+        for i in range(5):
+            if n >> i & 1:
+                row, turns = m[KEYTABLE + 2 * i], m[KEYTABLE + 2 * i + 1]
+                out[row] = out.get(row, 0) | 1 << turns - 1
+        return out
+    m = list(mem)
+    tables = [m[KEYTABLE:KEYTABLE + 10], [0xDF, 1, 0xDF, 2, 0xFE, 5, 0xFB, 3, 0x7F, 1]]           # not-address: the file's keys; others
+    state = lambda: tw.mem[KEYCALL:KEYCALL + 3] != call
+    tw.load(mem, regs)
+    want, w = press(MENUKEY, ord('n'))               # the file as it is built, N at once
+    said('N as before', differs(want, w) or ('the key read goes to the joystick' if state() else ''))
+    for modes in (0x40, 0x01, 0x4D, 0x9A, 0xC8, 0xFB):                                            # not-address: NR 0x05 values
+        nx.nr[5] = modes
+        for chosen in (1, 0):
+            want, w = press(MENUKEY, ord('k' if chosen else 'n'))
+            ok = tw.R[0] == ord('n') and state() == bool(chosen) and nx.nr[5] == (stick_modes(modes) if chosen else modes)
+            said('the key screen', '' if ok else 'key %d: A %02X, NR 5 %02X from %02X' % (chosen, tw.R[0], nx.nr[5], modes))
+            if not chosen:
+                said('N as before', differs(want, w))
+    m, r = list(at[MENUKEY][0]), list(at[MENUKEY][1])                    # the line after a new choice of keys is the one of the start
+    line = patch.menu_line()
+    r[24] = MENULINE
+    go(m, r, MENULINE + 3)
+    drawn = {a: v for a, v in enumerate(tw.mem[hwaddr.SCREEN:hwaddr.ATTR], hwaddr.SCREEN) if v != m[a]}
+    said('its line on the key screen', '' if drawn == {a: v for a, v in line.items() if v} else '%d bytes, not %d' % (len(drawn), len(line)))
+    for key in (0, ord('y'), 13, ord('a')):          # any other key redefines, as before
+        want, w = press(MENUKEY, key)
+        said('other keys as before', differs(want, w) or ('Kempston chosen' if state() else ''))
+    for chosen in (0, 1):
+        press(MENUKEY, ord('k' if chosen else 'n'))
+        ports.reads = 0
+        for n, table in enumerate(tables):
+            for keys in range(32):
+                m = list(mem)
+                m[KEYTABLE:KEYTABLE + 10] = table
+                for v in range(256) if keys in (0, 9, 22) and not n else ((0, 0xFF, 0x1F, keys * 7 & 255)):              # not-address: joystick bytes
+                    r = list(regs)
+                    r[24], ports.stick = KEYCALL, v
+                    ports.keys = rows(keys, m)
+                    want, w = _original(m, r, KEYCALL + 3, ports.keys)
+                    held = {i for i in range(5) if not want[KEYS + i]}
+                    if held != {i for i in range(5) if keys >> i & 1}:
+                        raise RuntimeError('the original does not see its own keys: %s' % held)
+                    for i in stick_keys(v) if chosen else ():
+                        want[KEYS + i] = 0
+                    go(m, r, KEYCALL + 3)
+                    said('every joystick byte' if chosen else 'the keyboard alone, joystick not chosen', differs(want, w))
+        said('port 0x1F read only when chosen', '' if bool(ports.reads) == bool(chosen) else '%d reads' % ports.reads)
+    ports.keys = {}
+    # the high score page: keys as before, K switches, fire starts when pressed anew
+    line = set(range(hwaddr.ATTR + 19 * 32 + 10, hwaddr.ATTR + 19 * 32 + 24)) | {
+        hwaddr.SCREEN + 0x1000 + 256 * k + 3 * 32 + x for k in range(8) for x in range(10, 24)}
+
+    def shown():
+        """The words on the page's line."""
+        cells = {tuple(mem[LETTERS + 8 * ch + k] for k in range(8)): chr(ch) for ch in (*range(ord('a'), ord('z') + 1), ord('`'))}
+        a = hwaddr.SCREEN + 0x1000 + 3 * 32 + 10     # not-address: line 19, column 10
+        return ''.join(cells.get(tuple(tw.mem[a + x + 256 * k] for k in range(8)), '?') for x in range(14)).replace('`', ' ').strip()
+    press(MENUKEY, ord('n'))
+    ports.reads, ports.stick = 0, 0x10               # not-address: fire
+    for key in (0, 0, 32, ord('p'), 13, 0):
+        want, w = press(PAGEKEY, key)
+        said('the high score page\'s keys as before', differs(want, w, line) or ('' if key or shown() == 'k kempston off' else shown()))
+    said('port 0x1F read only when chosen', '%d reads' % ports.reads if ports.reads else '')
+    steps = [(0x10, 'k', 1, 0, 'on'), (0x10, 'k', 1, 0, 'on'), (0x10, '', 0, 0, 'on'), (0, '', 0, 0, 'on'), (0x0F, '', 0, 0, 'on'), (0xFF, '', 0, 0, 'on'),
+             (0x10, '', 0, 32, None), (0x10, '', 0, 0, 'on'), (0, 'x', 0, ord('x'), None), (0, 'K', 1, 0, 'off'), (0x10, '', 0, 0, 'off'), (0x10, 'k', 1, 0, 'on')]
+    for i, (v, key, held, take, words) in enumerate(steps):              # not-address: joystick, last key, K down, what the page takes, says
+        ports.stick = v
+        press(PAGEKEY, ord(key) if key else 0, held)
+        ok = tw.R[0] == take and (words is None or shown() == 'k kempston ' + words and state() == (words == 'on'))
+        said('the high score page with a joystick', '' if ok else 'step %d: takes %02X, says %s' % (i, tw.R[0], shown()))
+    press(MENUKEY, ord('n'))
+    return c
+
+
 def _broken(patch, sym, new, off=0):
     q = copy.copy(patch)
     a = patch.syms[sym] + off - SLOT1
     code = bytearray(patch.code)
     code[a:a + len(new)] = new
     q.code = bytes(code)
+    return q
+
+
+def swapped(patch):
+    """Broken: the joystick's left turns right."""
+    q = copy.copy(patch)
+    a = patch.syms['neg_left'] - SLOT1
+    code = bytearray(patch.code)
+    k = code.index(b'\xCB\x41', a)                   # BIT 1,C there, BIT 0,C behind it
+    code[a:a + 2], code[k:k + 2] = code[k:k + 2], code[a:a + 2]
+    q.code = bytes(code)
+    return q
+
+
+def always(patch):
+    """Broken: the key read goes to the joystick's code from the start."""
+    q = copy.copy(patch)
+    q.sites = patch.sites + [(KEYCALL, T.expected('local.key.call')[:3], b'\xCD' + patch.syms['t_keys'].to_bytes(2, 'little'))]
     return q
 
 
@@ -1182,6 +1450,12 @@ def negative_patches(patch):
             ('shots without their hooks', late),
             ('no waiting for the beam before a shot or the pod', _broken(patch, 'clear.between', b'\xC9')),
             ('shots not moved with the land', _broken(patch, 'shots', b'\xC9')),
+            ('the level\'s colour not followed', _broken(patch, 'ink', b'\xC9')),
+            ('the shield does not blink', _broken(patch, 'figures.negturn', b'\0\0')),
+            ('Kempston: left and right swapped', swapped(patch)),
+            ('Kempston: the port read though not chosen', _broken(patch, 'h_start.negport', b'\0\0')),
+            ('Kempston: every key read goes through the joystick', always(patch)),
+            ('Kempston: phantom input without a joystick', _broken(patch, 'stick.negboth', b'\0')),
             ('ship drawn as another angle', _broken(patch, 'quad', b'\x14\xC9'))]
 
 
@@ -1233,6 +1507,7 @@ def build(z80, out, name, say=print):
     return ok, first
 
 
+ROUND_FRAMES = 200                                   # not-address: until the ship of a new round is on the screen
 NEG_FRAMES = 3000                                    # not-address: frames of a negative control's replay
 
 
@@ -1240,7 +1515,8 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : %s (sprites over the unchanged screen, from the game\'s own variables; scrolls between two pictures)' % NAME)
     ok, patch = build(z80, out, name, say)
-    say('Colours   : %s; inside and outline black' % ', '.join('%s 0x%02X' % (k, BODY[k]) for k in KINDS))
+    say('Colours   : ship, pod, shield, own shots: the level\'s own (%s); enemy shot 0x%02X; inside and outline black' % (
+        ' '.join('%d: 0x%02X' % (k, v) for k, v in enumerate(INKS) if k), BODY['enemy shot']))
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
         c, ex, states = verify(patch, r, stop=quick, collect=6)
@@ -1250,6 +1526,7 @@ def auto(a, z80, name, out, say):
         u = unit_tests(patch, states)
         if not u:
             fails['no unit case ran'] = 1
+        u.update(kempston_tests(patch, states))
         fails.update({k: v for k, v in u.items() if k.endswith('FAIL!')})
         seen = rasters(patch, states)
         fails.update({'%s: %s!' % k: v for k, v in seen.items() if isinstance(k, tuple)})
@@ -1257,9 +1534,15 @@ def auto(a, z80, name, out, say):
             fails['no raster frame ran'] = 1
         say('Raster    : %d frames played by the build itself, every line as the beam meets it: %s' % (
             seen['frames'], 'each figure and its sprite in one place' if not seen.first else str(seen.first)[:300]))
+        lv = rounds(patch, states)
+        fails.update({'round %d: %s!' % (n, why): 1 for n, _k, why in lv if why})
+        if {k for _n, k, _w in lv} != {2, 3, 4, 5, 6, 7}:                # not-address: the six levels' inks
+            fails['not all six colours seen'] = 1
+        say('Rounds    : begun by the build itself, the ship\'s ink on the screen and its sprite\'s: %s' % ', '.join('%d: ink %d %s' % (n, k, w or 'the same') for n, k, w in lv))
         caught = {}
         for nm, q in negative_patches(patch):
-            hit = any(k.endswith('FAIL!') for k in unit_tests(q, states, neg=False, cases=30)) or bool(rasters(q, states).first)
+            hit = any(k.endswith('FAIL!') for k in kempston_tests(q, states)) if nm.startswith('Kempston') else (
+                any(k.endswith('FAIL!') for k in unit_tests(q, states, neg=False, cases=30)) or bool(rasters(q, states).first))
             if not hit:
                 hit = any(k.endswith('!') for k in verify(q, r, stop=min(quick or NEG_FRAMES, NEG_FRAMES))[0])
             caught[nm] = hit
@@ -1268,7 +1551,7 @@ def auto(a, z80, name, out, say):
         if missed:
             fails['negative controls not caught: %s' % ', '.join(missed)] = len(missed)
         say('Unit      : %s; negative controls: %d of %d caught' % (
-            ', '.join('%s %d' % (k, v) for k, v in sorted(u.items()) if not k.startswith('  ')), len(caught) - len(missed), len(caught)))
+            ', '.join('%s %d' % (k, v) for k, v in sorted(u.items()) if not k.startswith(('  ', 'Kempston'))), len(caught) - len(missed), len(caught)))
         for k in sorted(u):
             if k.startswith('  ') and k != '  example':
                 say('           %s' % k[:200])
@@ -1278,6 +1561,7 @@ def auto(a, z80, name, out, say):
         say('Visible   : method %s; cells checked %d; still a figure colour 0; original 0 (%s)' % (
             VIS_METHOD, c['visible colour cells checked'], VIS_ZERO))
         ok = ok and not fails
+        say('Kempston  : %s' % ', '.join('%s %d' % (k[10:], v) for k, v in sorted(u.items()) if k.startswith('Kempston')))
         say('Verify    : %s  %d frames; hooks beside the original: %s; %d redraws, %d line pixels (%s) -> %s' % (
             os.path.basename(str(r)), c['frames'], ', '.join('%s %d' % (n, c[n]) for _a, n, *_r in SITES), c['redraws compared'],
             c['line pixels compared'], ', '.join('%s %d' % (k, c['%s: pixels' % k]) for k in KINDS),

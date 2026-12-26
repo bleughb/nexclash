@@ -60,19 +60,11 @@
   },
   "sprites": {
    "file": "elevator_action_sprites.nex",
-   "md5": "b661fa0f1508cd9e7bc757c20a64a059"
+   "md5": "6d024a76e8a556907c39da67d012623c"
   },
   "sprites_nooutline": {
    "file": "elevator_action_nooutline.nex",
-   "md5": "738454be025bf134213d2237f2e17828"
-  },
-  "sprites_white": {
-   "file": "elevator_action_white.nex",
-   "md5": "4d323e368e1dceab6a6542262a9de51f"
-  },
-  "sprites_yellow": {
-   "file": "elevator_action_yellow.nex",
-   "md5": "6c00135fa70e982b7a6f9a8ebcc0dffb"
+   "md5": "74d14713828fee8cae4fdeee0b754c1e"
   }
  },
  "repro": [],
@@ -81,7 +73,7 @@
   "engine_col": "elevator_action (elevator_action.md)",
   "build": "elevator_action_sprites.nex (agent, spies, shots and numbers as sprites in fixed colours with a 1-pixel outline; the picture shown whole in one frame)",
   "software": "Verified against the recording",
-  "hardware": "Not tested.",
+  "hardware": "KS3: 1.1 (6d024a76) played by the owner 2026-12-26, plays ok",
   "next": "A hardware round, then B3."
  },
  "checks": [
@@ -132,9 +124,7 @@
   "sources": "cdfaffa92d831c28",
   "outputs": {
    "sprites": "b661fa0f1508cd9e7bc757c20a64a059",
-   "sprites_nooutline": "738454be025bf134213d2237f2e17828",
-   "sprites_white": "4d323e368e1dceab6a6542262a9de51f",
-   "sprites_yellow": "6c00135fa70e982b7a6f9a8ebcc0dffb"
+   "sprites_nooutline": "738454be025bf134213d2237f2e17828"
   }
  },
  "results": [
@@ -148,21 +138,86 @@
   }
  ],
  "speed": {
-  "build": "b661fa0f1508cd9e7bc757c20a64a059",
+  "build": "6d024a76e8a556907c39da67d012623c",
   "pace": 0.9999,
   "worst": 0.9993,
   "how": "emulator (JNext), start + speed test against elevator_action.nex",
   "frames": 1393,
   "updates": 249,
-  "date": "2026-12-25"
+  "date": "2026-12-26"
+ },
+ "checked": {
+  "deps": {
+   "asm/elevator_action_hooks.asm": "63dd87d23943af5e",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/elevator_action.json": "4a91251a6f9486bd",
+   "docs/sites/elevator_action.json": "dc5d4a2d4c458631",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/elevator_action.py": "1d9b630d3dde92d7",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/playercolour.py": "81e3bce554b9ae79",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "fa0221f5726c05f2",
+   "proof": "dc14ab346f0c6632",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "2b49ef4f92b38ce1"
+  },
+  "date": "2026-12-26",
+  "accepted": "elevator_action",
+  "via": "registered"
  },
  "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-24",
-  "by": "stage B2",
+  "mark": "bronze",
+  "version": "1.1",
+  "date": "2026-12-26",
+  "by": "set",
   "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+   "who": "owner",
+   "date": "2026-12-26",
+   "machine": "KS3",
+   "build": "6d024a76e8a556907c39da67d012623c",
+   "output": "sprites"
   },
   "rules": {
    "ids": [
@@ -191,6 +246,22 @@
    "pace": 1.0014,
    "b2": "2026-12-24"
   },
+  "board": [
+   {
+    "build": "6d024a76e8a556907c39da67d012623c",
+    "board": "KS3",
+    "date": "2026-12-26",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "6d024a76e8a556907c39da67d012623c",
+     "sprites_nooutline": "74d14713828fee8cae4fdeee0b754c1e"
+    },
+    "sources": "bc96fd452cc4904d",
+    "note": "\"the other four on the card play ok\""
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -208,68 +279,26 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "6d024a76e8a556907c39da67d012623c",
+    "note": "agent and shots blue as in the original; outline and inside in the colour of the round's walls",
+    "builds": {
+     "sprites_nooutline": "74d14713828fee8cae4fdeee0b754c1e"
+    },
+    "mark": "bronze",
+    "earned": "2026-12-26",
+    "by": "set",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-26",
+     "machine": "KS3",
+     "build": "6d024a76e8a556907c39da67d012623c",
+     "output": "sprites"
+    }
    }
   ]
- },
- "checked": {
-  "deps": {
-   "asm/elevator_action_hooks.asm": "e731f1775f83d58b",
-   "asm/lib/hlib_iff.asm": "b63b400926847660",
-   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/elevator_action.json": "960efae3302b97fa",
-   "docs/sites/elevator_action.json": "d4c96d876884843a",
-   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
-   "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/build.py": "44f7890e3c16fd7f",
-   "nexclash/buildcore.py": "d743e17d853f8078",
-   "nexclash/codescan.py": "cf8b5411c5c0e595",
-   "nexclash/coloursheet.py": "86e523d262f680d2",
-   "nexclash/common.py": "89a6e1bec1fb22c7",
-   "nexclash/detectors.py": "73e6e848a797eaa3",
-   "nexclash/dizzy5.py": "f004783ae34cc3c5",
-   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
-   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
-   "nexclash/dizzy_sheets.py": "7f251827037ae729",
-   "nexclash/dma.py": "d2269fe29b927362",
-   "nexclash/elevator_action.py": "a58b8c274008211b",
-   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "4ff89be0268cb35a",
-   "nexclash/figmask.py": "0948d2cca8e63653",
-   "nexclash/figoutline.py": "380483662d9234dd",
-   "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
-   "nexclash/hwaddr.py": "95579e46f2916186",
-   "nexclash/identify.py": "578e73ef2ca90c6a",
-   "nexclash/joystick.py": "897011e72387cb3b",
-   "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
-   "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/playercolour.py": "81e3bce554b9ae79",
-   "nexclash/recolour.py": "868e8f96699d6e9a",
-   "nexclash/recorder.py": "f88c159d655911f7",
-   "nexclash/recstore.py": "2fd2e2d058933a42",
-   "nexclash/runchecks.py": "9184ae00fe371f50",
-   "nexclash/rzx.py": "40a794421a9c9ac8",
-   "nexclash/scenerypaint.py": "43b09c6b48a42026",
-   "nexclash/simrun.py": "88767168a349f976",
-   "nexclash/sitetable.py": "eaec55d910c6096e",
-   "nexclash/sk.py": "9ea6afb7e6841592",
-   "nexclash/sprites.py": "899f635303b25706",
-   "nexclash/tailplace.py": "398743b1a733aab8",
-   "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
-   "nexclash/wholescan.py": "ce80a9d68b51d91f",
-   "nexclash/z80n.py": "57cbd63fc23bc7ac",
-   "nexclash/z80tonex.py": "850db77ec3c0ba84",
-   "skoolkit": "10.2",
-   "pillow": "13.0.0",
-   "recipe": "2faeebe0c0f934d1",
-   "proof": "3960dbc5f63fca84",
-   "rom": "e50ee485fb4a21d2",
-   "dispatch": "1f5f6bdc7b7f13b3"
-  },
-  "date": "2026-12-25",
-  "accepted": "elevator_action",
-  "via": "registered"
  }
 }

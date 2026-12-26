@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "video_pool_sprites.nex",
-   "md5": "913714c0eb85a552af9a8ecb1649bbb1"
+   "md5": "9932483bf0b0565927fd2b714dbd43b8"
   }
  },
  "repro": [],
@@ -129,8 +129,8 @@
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/video_pool_hooks.asm": "22a64374870add1e",
-   "docs/profiles/video_pool.json": "ea9820165691dee2",
+   "asm/video_pool_hooks.asm": "756c2fa678140704",
+   "docs/profiles/video_pool.json": "e8bf4dac0de9fbc0",
    "docs/sites/video_pool.json": "6fb596ad2cb0dd7d",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
@@ -149,14 +149,13 @@
    "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/figoutline.py": "380483662d9234dd",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/playercolour.py": "81e3bce554b9ae79",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
@@ -170,30 +169,30 @@
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tailplace.py": "398743b1a733aab8",
    "nexclash/verify.py": "e49b2afbdf721760",
-   "nexclash/video_pool.py": "cff74d7d80695f53",
+   "nexclash/video_pool.py": "67e8fa611687503d",
    "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
    "nexclash/wholescan.py": "ce80a9d68b51d91f",
    "nexclash/z80n.py": "57cbd63fc23bc7ac",
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "fae608aff8f37e30",
-   "proof": "7ef18b4cffaa3935",
+   "recipe": "63a2fa79bf222345",
+   "proof": "28d0c1f417de9d4a",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "1759fe3cf3425f89"
   },
-  "date": "2026-12-25",
+  "date": "2026-12-26",
   "accepted": "video_pool",
   "via": "registered"
  },
  "speed": {
-  "build": "913714c0eb85a552af9a8ecb1649bbb1",
+  "build": "9932483bf0b0565927fd2b714dbd43b8",
   "pace": 0.9824,
   "worst": 0.96,
   "how": "emulator (JNext), start + speed test against video_pool.nex",
   "frames": 1424,
   "updates": 1227,
-  "date": "2026-12-25"
+  "date": "2026-12-26"
  },
  "mark": {
   "mark": "beta",
@@ -254,6 +253,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "9932483bf0b0565927fd2b714dbd43b8",
+    "note": "the cue ball black as in the original; the option for it is gone"
    }
   ]
  }

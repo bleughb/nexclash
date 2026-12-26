@@ -344,6 +344,12 @@
    "note": "the 63 places, 13 bytes each, and all map data after them"
   },
   {
+   "name": "local.repaint.list",
+   "kind": "value",
+   "value": "0xA693",
+   "note": "places whose cave green the game repaints: place, old paper bits, new ones; 0xFF ends (read at 0xA6A3)"
+  },
+  {
    "name": "local.picture.words",
    "kind": "value",
    "value": "0xC6AE",
