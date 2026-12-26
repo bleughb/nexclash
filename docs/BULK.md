@@ -40,7 +40,7 @@ Written by the owner, in their words, dated. The runner never writes or changes 
     - Outlines: <yes, ...>                   (no line: the rule below, on for single-colour sprites; `no`: the owner wants none)
     - Colour differs: <a figure whose data names another colour than the original shows: which fixed colour it gets>
     - Colour none: <a figure with no colour in its data: how its fixed colour is chosen, never from the cell>
-    - Player colour: <e.g. bright yellow>  (only where the original gives none; no line: dark white; never parks)
+    - Player colour: <e.g. bright yellow>  (only where the original gives none; no line: judged: white, dark white or black as it was drawn; never parks)
     - Unconvertible: <what the hooks cannot convert>
     - Pace threshold: 0.96                  (the least converted / original pass ratio; 0.96 is the minimum and the default)
     - Controls: <e.g. the game's own keys>   (A0: no key the machine tried did anything; no question, its keys stand)
@@ -242,7 +242,7 @@ under each figure at run time, so figures flickered colour as they moved:
 
 - Colour: one fixed colour per figure, chosen once, never sampled from the screen at run time. A main player with a
   colour of its own in the original, black included, keeps it (owner, 2026-12-26: "not every game should have a white character"):
-  `- Player colour: game ink N, bright B: <evidence>`, or `game by level: <evidence>`. Dark white (not bright) only where it takes
+  `- Player colour: game ink N, bright B: <evidence>`, or `game by level: <evidence>`. White, dark white or black, judged by what reads best, only where it takes
   each cell's colour: `dark white: <evidence>`. The person making it may pick another (`chosen ink N, bright B: <who>, YYYY-MM-DD, "<their words>"`). A1 shows them the choice as a picture. `python
   tools/runner.py -d FOLDER player` draws frames with their pixel scale, from the run's recording or, with none (or `--keys`), from
   the snapshot played with the start keys and moves; pick one where the figure the keys move stands clear of others and of
