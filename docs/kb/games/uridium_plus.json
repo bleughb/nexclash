@@ -28,7 +28,7 @@
   "tail": "WARNING: no proven-safe tail location; converter default used",
   "boot": "OK (registers, RAM, ROM view, paging)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/uridium_plus.json)",
  "routines": [
   {
    "routine": 36776,

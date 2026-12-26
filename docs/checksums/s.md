@@ -38,4 +38,5 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Spellbound (48K) (spellbound_48k): `spellbound_48k.nex` 500b8f1e997fb38ba4715ca37e195d43, `spellbound_48k_sprites.nex` c0c4022446809afcf0f7b4713adc487d; verified 2026-12-20
 - Spindizzy (48K) (spindizzy): `spindizzy.nex` ab5beb6e6074e228c9ec2e4563da8b2c, `spindizzy_sprites.nex` 965a60820a06467ef9e2bae4fc2dd343, `spindizzy_nooutline.nex` b7b32870c25c7ddfd2b163720f54ef4d; verified never
 - Strike Force Cobra (48K) (strike_force_cobra): `strike_force_cobra.nex` ca62d91c9b9a85dea78bd716a1260acd, `strike_force_cobra_sprites.nex` 07162c37c33f5557b8bd153c2b1195ac, `strike_force_cobra_sprites_nooutline.nex` 87a5bb9f68ab248886d09bfece1e4ec9; verified never
+- SWIV (128K) (swiv): `swiv.nex` 41baad69dab9d90193403ee9d3236820, `swiv_sprites.nex` 96bc0ba719c3daea12d671608eb55008, `swiv_outlines.nex` 181e6a0da55440bd4f4ab41c66156d21, `swiv_seethrough.nex` 77eb7fc6458819ddbebe7efc58757e6f; verified 2026-12-27
 <!-- end generated -->

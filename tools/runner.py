@@ -5300,6 +5300,7 @@ def cmd_dryrun(a, stages):
 
 
 PRECHECK_VERIFY = '20000'        # precheck --verify: the frames of B2's longest quick verify
+PRECHECK_SHORT = '2000'          # and of its short one, first: a test whose frames the short run cuts off fails only there
 
 
 def _precheck_builds(a, ctx, put):
@@ -5310,24 +5311,28 @@ def _precheck_builds(a, ctx, put):
     if a.verify:
         log = os.path.join(a.dir, 'logs', 'precheck-verify.log')
         os.makedirs(os.path.dirname(log), exist_ok=True)
-        print('precheck: the %s-frame quick verify runs first (about 15 minutes; log %s)' % (PRECHECK_VERIFY, log), flush=True)
+        print('precheck: the %s- and the %s-frame quick verify run first (about 15 minutes; log %s)' % (PRECHECK_SHORT, PRECHECK_VERIFY, log), flush=True)
         env = dict(os.environ, **(_ref_env(ctx) or {}))
-        step = _quick_verify(ctx, PRECHECK_VERIFY)
-        key = _verify_key(ctx)
-        with open(log, 'w', encoding='utf-8') as f:
-            code = subprocess.call([sys.executable] + step.argv, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT)
-        lines = _log_lines(log)
-        folder = next((m.group(1) for m in (re.match(r'SELFTEST \w+ \(run folder, reports and logs: (.+)\)\s*$', l.strip())
-                                            for l in reversed(lines)) if m), None)
-        text = '\n'.join(lines)
-        passed = code == 0 and all(n in text for n in step.need) and not any(r in text for r in step.refuse)
-        if passed and key and key == _verify_key(ctx):          # B2's `check` takes this pass (reused_pass); not after an edit
-            run = load(a.dir)
-            for r in (run, ctx['run']):
-                r.setdefault('reuse', {})[_reuse_id(dict(ctx, stage='B2'), step)] = {'key': key, 'log': log, 'time': now()}
-            save(a.dir, run)
-        put('verify', 'PASS' if passed else 'FAIL', 'selftest --verify --quick %s: %s' % (
-            PRECHECK_VERIFY, 'SELFTEST PASSED' if passed else _fail_line(lines, 'exit status %s' % code)))
+        for q in (PRECHECK_SHORT, PRECHECK_VERIFY):             # each as B2's `check` runs it; the long one only after a pass
+            step = _quick_verify(ctx, q)
+            key = _verify_key(ctx)
+            qlog = log if q == PRECHECK_VERIFY else log.replace('.log', '-%s.log' % q)
+            with open(qlog, 'w', encoding='utf-8') as f:
+                code = subprocess.call([sys.executable] + step.argv, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT)
+            lines = _log_lines(qlog)
+            folder = next((m.group(1) for m in (re.match(r'SELFTEST \w+ \(run folder, reports and logs: (.+)\)\s*$', l.strip())
+                                                for l in reversed(lines)) if m), None)
+            text = '\n'.join(lines)
+            passed = code == 0 and all(n in text for n in step.need) and not any(r in text for r in step.refuse)
+            if passed and key and key == _verify_key(ctx):      # B2's `check` takes this pass (reused_pass); not after an edit
+                run = load(a.dir)
+                for r in (run, ctx['run']):
+                    r.setdefault('reuse', {})[_reuse_id(dict(ctx, stage='B2'), step)] = {'key': key, 'log': qlog, 'time': now()}
+                save(a.dir, run)
+            put('verify', 'PASS' if passed else 'FAIL', 'selftest --verify --quick %s: %s' % (
+                q, 'SELFTEST PASSED' if passed else _fail_line(lines, 'exit status %s' % code)))
+            if not passed:
+                break
         got = sorted(glob.glob(os.path.join(folder, '**', 'verify', '*.nex'), recursive=True)) if folder else []
     elif a.nex:
         got = [os.path.abspath(f) for f in a.nex]
@@ -5347,13 +5352,150 @@ def _precheck_builds(a, ctx, put):
     return _out_nexes(a.dir)
 
 
+NEXLOAD_FRAMES = 3000        # frames of the original watched for a use of a byte NEXLOAD loses
+NEXLOAD_KEYS = '60-70:ENTER;100-110:SPACE;140-150:0;180-190:1;220-230:S;260-270:ENTER;300-310:SPACE'     # no `Pace start`
+COUNTED, NOT_BY_CHECK = 'check would count it', 'check stops on it, not counted'
+
+
+def _engine_of(slug):
+    try:
+        return str(json.load(open(os.path.join(ROOT, 'docs', 'records', '%s.json' % slug), encoding='utf-8')).get('engine') or '')
+    except (OSError, ValueError, AttributeError):
+        return ''
+
+
+def _early_static(ctx):
+    """precheck's first tests: notes, record and source alone, each the check's (or the upload's) own function.
+    -> [(name, fn -> its line or None, FAIL | WARN, who refuses)]. FAIL: only a change of the build or of what the look
+    reads cures it, so no later step of this precheck can stand. WARN: a fix that leaves this precheck good."""
+    import doccheck
+    sys.path[:0] = [ROOT] if ROOT not in sys.path else []
+    from nexclash import divergence, visiblecheck
+    slug, b2_ = ctx['slug'], ctx['run']['stage'] == 'B2'
+    notes, engine = _notes(ctx) or '', _engine_of(ctx['slug'])
+
+    def own_bytes(_):
+        wrong = divergence.declared(notes)[1]
+        return 'the notes\' `%s` / `%s` line: %s (docs/BULK.md)' % (divergence.OWN_KEY, divergence.FIGURE_KEY, '; '.join(wrong)) if wrong else None
+
+    def colour_rule(_):
+        return '; '.join(doccheck.colour_rule_notes({'games/%s.md' % slug: notes})[0]) or None
+
+    def paint(_):
+        return '; '.join(doccheck.paint_one(engine)) or None if engine else None
+
+    def moments(_):
+        n = [int(k) for k in re.findall(r'(?m)^\s*[-*]\s*%s (\d+)' % bulkmode.MOMENT, notes)]
+        short = [k for k in bulkmode.moment_lines(notes, max(n, default=0))[1] if k in n]
+        return '`- %s %s:` says fewer than 3 words: the look takes it as missing' % (bulkmode.MOMENT, short[0]) if short else None
+
+    def visible(_):
+        rec = {'name': slug}
+        try:
+            rec = json.load(open(os.path.join(ROOT, 'docs', 'records', '%s.json' % slug), encoding='utf-8'))
+            src = open(os.path.join(ROOT, 'nexclash', '%s.py' % engine), encoding='utf-8', errors='replace').read()
+        except (OSError, ValueError):
+            return None
+        if visiblecheck.applies(rec) and not rec.get('verified') and 'visiblecheck' not in src:
+            return 'nexclash/%s.py never calls visiblecheck.report(): no verified stamp (docs/ENGINE_CONTRACT.md)' % engine
+        return None
+
+    def site_names(_):
+        return _b1_files(ctx) if _exists(ctx, 'docs/sites/%s.json' % slug) else None    # no table: the build step says so
+    return [('Blitter line', _b2_notes, 'WARN', NOT_BY_CHECK)] * b2_ + [
+        ('card budget', _card_budget, 'WARN', NOT_BY_CHECK)] + [
+        ('record', _b2_record, 'WARN', NOT_BY_CHECK), ('views', _views_fresh, 'WARN', NOT_BY_CHECK)] * b2_ + [
+        ('approved defaults', _b2_defaults, 'WARN', NOT_BY_CHECK),
+        ('site names', site_names, 'FAIL', NOT_BY_CHECK),
+        ('open calls', _open_disposed, 'WARN', NOT_BY_CHECK),
+        ('IM 2 vector', lambda c: _im2_vector(c, reports=False), 'FAIL', NOT_BY_CHECK),
+        ('colour rule', colour_rule, 'FAIL', 'the upload check refuses it'),
+        ('own bytes lines', own_bytes, 'FAIL', NOT_BY_CHECK), ('look moment lines', moments, 'WARN', NOT_BY_CHECK),
+        ('paintable engine', paint, 'FAIL', 'the upload check refuses it'),
+        ('visible colour', visible, 'WARN', 'B3\'s stamp refuses it'),
+        ('own rules', _own_rules, 'FAIL', NOT_BY_CHECK)]                    # last: `selftest --rules` takes the longest
+
+
+def _figure_parts(ctx, nexes):
+    """The verify run's `figure parts` test (nexclash/figpaint.py check) on the build's own outputs."""
+    engine = _engine_of(ctx['slug'])
+    if not engine:
+        return None
+    import importlib
+    from nexclash import figpaint
+    mod = importlib.import_module('nexclash.' + engine)
+    if not figpaint.roles(mod):
+        return None
+    rec = json.load(open(os.path.join(ROOT, 'docs', 'records', '%s.json' % ctx['slug']), encoding='utf-8'))
+    files = {rec['outputs'][k]['file'] for k in mod.RECOLOUR.get('outputs', (mod.RECOLOUR['output'],)) if k in rec['outputs']}
+    bad = []
+    for p in nexes:
+        if os.path.basename(p) in files:
+            wrong, _ = figpaint.check(open(p, 'rb').read(), mod)
+            bad += ['%s: %s' % (os.path.basename(p), w) for w in wrong]
+    return '; '.join(bad) or None
+
+
+def _released_md5s(slug):
+    """The .nex MD5s of the game's record on the released main line: {} for a new conversion (or no main to read)."""
+    for ref in base_refs():
+        r = _git('show', '%s:docs/records/%s.json' % (ref, slug))
+        if r.returncode == 0:
+            try:
+                return {o.get('file'): o.get('md5') for o in json.loads(r.stdout).get('outputs', {}).values()}
+            except (ValueError, AttributeError):
+                return {}
+    return {}
+
+
+def _nexload_used(ctx, nexes):
+    """-> ({build file name: bytes NEXLOAD loses}, {address: ('runs' | 'reads', frame)} of the original,
+    [build files whose start the boot model does not follow])."""
+    sys.path.insert(0, ROOT)
+    from nexclash import nextboot, pacerun, z80tonex
+    snap = build_snapshot(ctx)
+    s = z80tonex.Z80Snapshot(snap)
+    lost, unfollowed = {}, []
+    for p in nexes:
+        try:
+            lost[os.path.basename(p)] = nextboot.nexload_lost(p, s)
+        except (ValueError, RuntimeError, KeyError):
+            unfollowed.append(os.path.basename(p))
+    addrs = {x for v in lost.values() for x in v}
+    if not addrs:
+        return lost, {}, unfollowed
+    start, keys, _ = _pace_inputs(ctx)
+    sim, sn = pacerun.original_sim(snap, allow128=True)
+    sched = pacerun.schedule(start or NEXLOAD_KEYS, _held(keys), 600)
+    return lost, pacerun.first_use(sim, addrs, NEXLOAD_FRAMES, sched, sn.tstates), unfollowed
+
+
+def _nexload_row(ctx, nexes):
+    """-> (FAIL | WARN, line) or None: a build loses bytes to NEXLOAD that the original uses before writing them. A
+    build byte-identical to the released one is a warning."""
+    lost, used, unfollowed = _nexload_used(ctx, nexes)
+    hit = sorted(f for f, v in lost.items() if set(v) & set(used))
+    if not hit:
+        return ('WARN', 'not judged for %s: the boot model does not follow the start' % ', '.join(unfollowed)) if unfollowed else None
+    a = min(set(lost[hit[0]]) & set(used), key=lambda x: (used[x][1], x))
+    released = _released_md5s(ctx['slug'])
+    paths = {os.path.basename(p): p for p in nexes}
+    new = [f for f in hit if released.get(f) != hashlib.md5(open(paths[f], 'rb').read()).hexdigest()]
+    return ('FAIL' if new else 'WARN', 'NEXLOAD loses %d byte(s) at 0x5B00-0x5BFF of %s and the original %s 0x%04X before writing it '
+            '(frame %d): keep_printer_buffer=True on the Patch and on the plain convert%s' % (
+                len(lost[hit[0]]), ', '.join(hit), used[a][0], a, used[a][1],
+                '' if new else ' (released as it is: cure it in the next version)'))
+
+
 def cmd_precheck(a, stages):
     """Free, never counted: the steps of B2's `check` that judge the build, on FOLDER/out's build with the same inputs: the
     dry runs (the pace inputs reach play in the simulator), a short JNext reach probe of every .nex (did play start with the
     notes' `Pace start` / `Pace keys`, and how many passes went by), the pace (simulator, and the emulator meter where
     `check` runs it), the divergence check on the sprite build (a hook side effect there is a counted fault in `check`; FOLDER/pace
     keeps its result for this build, `check` does not run it again) and the bulk look's measured checklist. One line per step. It writes no attempt, mark, flag or notes
-    line; a pass is kept in RUN.json `precheck` (the build's MD5s, the inputs), which bulk B2's `check` asks for."""
+    line; a pass is kept in RUN.json `precheck` (the build's MD5s, the inputs), which bulk B2's `check` asks for.
+    First every test that needs only notes, record, source or built files, all at once; a FAIL among them ends the run
+    there (--anyway: go on)."""
     t0 = time.time()
     run = load(a.dir)
     if not run:
@@ -5370,23 +5512,53 @@ def cmd_precheck(a, stages):
     def put(step, verdict, text):
         rows.append((step, verdict, text))
         print('PRECHECK %-4s %s: %s' % (verdict, step, text), flush=True)
-    sprites, plain = _precheck_builds(a, ctx, put)
+
+    def early(step, fn, verdict, who):
+        try:
+            why = fn(ctx)
+        except (Need, Park) as e:
+            why = str(e)
+        except (Exception, SystemExit) as e:        # noqa: BLE001 - say it, go on to the other tests
+            why, verdict = 'could not run: %s' % str(e)[:200], 'WARN'
+        if why:
+            put(step, verdict, '%s (%s)' % (why, who))
+        elif step == 'approved defaults':
+            put(step, 'PASS', 'each is met or named')
+
+    def stopped():
+        return not getattr(a, 'anyway', False) and any(r[1] == 'FAIL' for r in rows)
+    for row in _early_static(ctx):
+        early(*row)
+    if a.verify and stopped():
+        sprites, plain = [], []
+    else:
+        sprites, plain = _precheck_builds(a, ctx, put)
     nexes = plain + sprites
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     md5s = {os.path.basename(f): md5(f) for f in nexes}
     want = _record_nexes(run['game'])
-    if not sprites:
+    if a.verify and not nexes and stopped():
+        pass                                     # nothing was built: the FAIL lines above are why
+    elif not sprites:
         put('build', 'FAIL', 'no *_sprites.nex in %s: give the build with --nex FILES, or --verify' % os.path.join(a.dir, 'out'))
     else:
         diff = [f for f in sorted(set(want) | set(md5s)) if f in want and md5s.get(f) != want[f]]
         put('build', 'FAIL' if diff and stage == 'B2' else 'PASS', ', '.join('%s %s' % (f, m[:8]) for f, m in sorted(md5s.items())) + (
             '; not the record\'s: %s (record %s, here %s): build it again or run mkrecord.py' % (
                 diff[0], want[diff[0]][:8], (md5s.get(diff[0]) or 'none')[:8]) if diff else ''))
-    try:                                         # `check`'s own test (uncounted there): a notes fix that spoils no precheck
-        why = _b2_defaults(dict(ctx, report=[]))
-    except (Need, Park) as e:
-        why = str(e)
-    put('approved defaults', 'WARN' if why else 'PASS', '%s (check stops on it, not counted)' % why if why else 'each is met or named')
+    if sprites:
+        early('figure lines', _figure_lines_built, 'FAIL', NOT_BY_CHECK)
+        early('figure parts', lambda c: _figure_parts(c, nexes), 'FAIL', COUNTED)
+        try:
+            got = _nexload_row(ctx, nexes)
+        except (Exception, SystemExit) as e:        # noqa: BLE001
+            got = ('WARN', 'could not be measured: %s' % str(e)[:200])
+        if got:
+            put('NEXLOAD', *got)
+    if stopped():
+        print('PRECHECK STOP: nothing after this can make these pass. Fix every FAIL line above, then run precheck again '
+              '(--anyway runs the rest now)')
+        nexes, sprites = [], []
     start, keys, at = _pace_inputs(ctx)
     bulk = _bulk(ctx) is not None
     look = look_settings(_notes(ctx) or '', _bulk(ctx)) if bulk else None         # as read now: an edit while it runs is new
@@ -6149,6 +6321,8 @@ def selfcheck():
     bad += selfcheck_user()
     bad += trialchecks.selfcheck() + selfcheck_trials()
     bad += bulkmode.selfcheck() + selfcheck_bulk() + selfcheck_precheck() + selfcheck_reuse()
+    from nexclash import pacerun
+    bad += pacerun.first_use_selfcheck()
     return [b for b in bad if b]
 
 
@@ -6853,6 +7027,30 @@ def selfcheck_precheck():
              and bulkmode._journal(rd)[-1].get('attempt') == 0 and bulkmode._journal(rd)[-1].get('command') == 'precheck',
              'precheck touched the counters, marks, flags or notes: %r' % ({k: (before.get(k), after.get(k)) for k in after
                                                                           if k != 'precheck' and before.get(k) != after.get(k)},))
+        # the notes / record / file tests run first: every one is said, and a FAIL ends the run before anything emulates
+        open(notes, 'w', encoding='utf-8').write(text0 + "- Build's own bytes: somewhere\n- Default 4: met: per frame the ink of "
+                                                 'the screen cell under the figure\n')
+        json.dump(dict(rec, engine='zed_unpaintable'), open(recp, 'w'))
+        code, out = go('precheck')
+        want(code == 1 and all('PRECHECK FAIL %s: ' % n in out for n in ('own bytes lines', 'colour rule', 'paintable engine'))
+             and 'PRECHECK STOP' in out and 'reach, simulator' not in out and load(rd)['precheck']['result'] == 'FAIL',
+             'three planted notes / engine faults were not all said, or the run went on: %s %s' % (code, out[-900:]))
+        code, out = go('precheck', '--anyway')
+        want(code == 1 and 'PRECHECK STOP' not in out and 'reach, simulator' in out, '--anyway did not go on: %s' % out[-900:])
+        json.dump(rec, open(recp, 'w'))
+        open(notes, 'w', encoding='utf-8').write(text0)
+        # NEXLOAD: a byte the original uses first, lost by a build: a FAIL for a new build, a warning for the released one
+        used_keep, rel_keep = globals()['_nexload_used'], globals()['_released_md5s']
+        try:
+            globals()['_nexload_used'] = lambda c, n: ({'zed_sprites.nex': [0x5B10]}, {0x5B10: ('reads', 3)}, [])
+            code, out = go('precheck')
+            want(code == 1 and 'PRECHECK FAIL NEXLOAD: ' in out and 'reads 0x5B10' in out and 'keep_printer_buffer' in out
+                 and 'PRECHECK STOP' in out, 'a lost byte the original reads was not a FAIL: %s' % out[-900:])
+            globals()['_released_md5s'] = lambda s: {'zed_sprites.nex': hashlib.md5(b'sprites').hexdigest()}
+            code, out = go('precheck')
+            want(code == 0 and 'PRECHECK WARN NEXLOAD: ' in out, 'the released build was turned red: %s' % out[-900:])
+        finally:
+            globals()['_nexload_used'], globals()['_released_md5s'] = used_keep, rel_keep
         # the divergence check runs here too, after the pace: a hook side effect fails the precheck, an unproven one warns; neither
         # writes the notes nor counts (la_corona_encantada: a passing precheck, then a counted attempt)
         from nexclash import divergence
@@ -6956,22 +7154,25 @@ def selfcheck_precheck():
                  % (count, vd, vd, os.path.join(rd, 'vrun')))
         shutil.copyfile(os.path.join(keep['ROOT'], 'tools', 'run_logged.py'), os.path.join(t, 'tools', 'run_logged.py'))
         globals()['_verify_key'] = lambda ctx: key['k']
-        globals()['_quick_verify'] = lambda ctx, q: Step('verify', argv=['-c', code_ % key['word']], need=['SELFTEST PASSED'],
+        globals()['_quick_verify'] = lambda ctx, q: Step('verify', argv=['-c', code_ % (key.get(q) or key['word']), q], need=['SELFTEST PASSED'],
                                                          refuse=['no verify recipe'], reuse=lambda c: _verify_key(c))
         runs = lambda: len(open(count).read()) if os.path.exists(count) else 0
         chk = {'B2': Stage('B2', lambda c: [_quick_verify(c, '20000'), Step('planted', fn=lambda c2: NotCounted('stop here'))], text='Fake page\n')}
         c1, o1 = go('precheck', '--verify')
         c2, o2 = go('check', '--timeout', '60', stages=chk)
-        want(c1 == 0 and runs() == 1 and c2 == NOT_COUNTED and 'reused its last pass (precheck-verify.log)' in o2,
+        want(c1 == 0 and runs() == 2 and c2 == NOT_COUNTED and 'reused its last pass (precheck-verify.log)' in o2,
              'the counted check ran the verify a passing `precheck --verify` had run (%d runs): %s %s' % (runs(), o1[-200:], o2[-300:]))
         key['k'] = 'K2'
         go('check', '--timeout', '60', stages=chk)
-        want(runs() == 2, 'a changed build took the precheck\'s verify (%d runs)' % runs())
+        want(runs() == 3, 'a changed build took the precheck\'s verify (%d runs)' % runs())
         key.update(k='K3', word='FAILED')
         c1, o1 = go('precheck', '--verify')
         key['word'] = 'PASSED'
         go('check', '--timeout', '60', stages=chk)
-        want(c1 == 1 and runs() == 4, 'a failed `precheck --verify` was taken as a pass (%d runs): %s' % (runs(), o1[-200:]))
+        want(c1 == 1 and runs() == 5, 'a failed `precheck --verify` was taken as a pass (%d runs): %s' % (runs(), o1[-200:]))
+        key.update({'k': 'K4', '2000': 'FAILED'})               # a fault only the short run shows (a planted fault's frames cut off)
+        c1, o1 = go('precheck', '--verify')
+        want(c1 == 1 and runs() == 6 and '--quick 2000' in o1, 'precheck --verify passed over a fault of the short run (%d runs): %s' % (runs(), o1[-200:]))
         globals().update({k: keep[k] for k in ('_verify_key', '_quick_verify')})
         save(rd, r1)
         pre = r1['precheck']
@@ -8423,7 +8624,8 @@ def main(argv=None, stages=None):
     p = sub.add_parser('precheck', parents=[common], help='free, never counted: the dry runs, a JNext reach probe of every .nex, the '
                        'pace and the bulk look on FOLDER/out\'s build, step by step; bulk B2 check asks for a pass on its build')
     p.add_argument('--nex', nargs='+', help='the build to check (copied into FOLDER/out first)')
-    p.add_argument('--verify', action='store_true', help='first run B2\'s %s-frame quick verify (free) and check its build' % PRECHECK_VERIFY)
+    p.add_argument('--verify', action='store_true', help='first run B2\'s %s- and %s-frame quick verifies (free) and check their build' % (PRECHECK_SHORT, PRECHECK_VERIFY))
+    p.add_argument('--anyway', action='store_true', help='run the emulator steps even after a FAIL of the notes and file tests')
     p = sub.add_parser('stop', parents=[common], help='stop this stage early: no attempt spent, journaled, hand-over section in RESUME.md')
     p.add_argument('--reason', required=True, help='why this session stops (not a throwaway line)')
     p.add_argument('--done', required=True, help='what is done and proven by a run')
