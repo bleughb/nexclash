@@ -1,0 +1,148 @@
+{
+ "game": "bobby_bearing",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "local.pass.begin",
+   "addr": "0x92D4",
+   "bytes": "110a5b21a4c9",
+   "mask": "ffffffffffff",
+   "note": "keeps the backgrounds of the pass; patched LD DE -> JP e_pass"
+  },
+  {
+   "name": "local.ball.plot",
+   "addr": "0x80C9",
+   "bytes": "1100ff01",
+   "mask": "ffffffff",
+   "note": "the ball plotter: buffer = buffer AND NOT mask OR ink; patched LD DE -> JP e_ball"
+  },
+  {
+   "name": "local.scenery.plot",
+   "addr": "0x806F",
+   "bytes": "012004c5",
+   "mask": "ffffffff",
+   "note": "plots a 32 x 32 picture; patched LD BC -> JP e_scen"
+  },
+  {
+   "name": "local.copy.done",
+   "addr": "0x923D",
+   "bytes": "af32a4c9",
+   "mask": "ffffffff",
+   "note": "every rectangle copied; patched XOR A / LD (count),A -> JP e_end"
+  },
+  {
+   "name": "local.cell.open",
+   "addr": "0x93BD",
+   "bytes": "e5d50608",
+   "mask": "ffffffff",
+   "note": "copies one 8 x 8 cell of a new room; patched -> JP e_open"
+  },
+  {
+   "name": "local.bobby.entry1",
+   "addr": "0x7585",
+   "bytes": "ed5b42fe",
+   "mask": "ffffffff",
+   "note": "after Bobby's entry is made; patched LD DE,(nn) -> JP e_bob1"
+  },
+  {
+   "name": "local.bobby.entry2",
+   "addr": "0x7642",
+   "bytes": "cd4876c3817f",
+   "mask": "ffffffffffff",
+   "note": "after Bobby's entry is made; patched CALL delay -> JP e_bob2"
+  },
+  {
+   "name": "local.end.wipe",
+   "addr": "0x7D08",
+   "bytes": "21e7cd11",
+   "mask": "ffffffff",
+   "note": "the ending clears the buffer for its text; patched LD HL -> JP e_hide"
+  },
+  {
+   "name": "local.plot.return",
+   "kind": "value",
+   "value": "0x804E",
+   "note": "the draw list's call of the plotter returns here"
+  },
+  {
+   "name": "local.delay",
+   "kind": "value",
+   "value": "0x7648",
+   "note": "copies memory onto itself"
+  },
+  {
+   "name": "local.view.buffer",
+   "kind": "value",
+   "value": "0xCDE7",
+   "note": "192 lines of 32 bytes"
+  },
+  {
+   "name": "local.entry.place",
+   "kind": "value",
+   "value": "0xFDEB",
+   "note": "line, column byte of the entry"
+  },
+  {
+   "name": "local.entry.shift",
+   "kind": "value",
+   "value": "0xFE0B",
+   "note": "column shift 0-7"
+  },
+  {
+   "name": "local.entry.picture",
+   "kind": "value",
+   "value": "0xFDEE",
+   "note": "picture number"
+  },
+  {
+   "name": "local.plot.size",
+   "kind": "value",
+   "value": "0x80CD",
+   "note": "lines, then bytes wide (operand of the plotter)"
+  },
+  {
+   "name": "local.shift.buffer",
+   "kind": "value",
+   "value": "0xFF00",
+   "note": "the shifted ink"
+  },
+  {
+   "name": "local.mask.buffer",
+   "kind": "value",
+   "value": "0xFF40",
+   "note": "the shifted mask"
+  },
+  {
+   "name": "local.save.work",
+   "kind": "value",
+   "value": "0x5B0A",
+   "note": "where the backgrounds are kept"
+  },
+  {
+   "name": "local.list.count",
+   "kind": "value",
+   "value": "0xC9A4",
+   "note": "entries in the draw list"
+  },
+  {
+   "name": "local.mark.flag",
+   "kind": "value",
+   "value": "0xFE2F",
+   "note": "0x6B while the question mark entry is made"
+  },
+  {
+   "name": "local.bobby.place",
+   "kind": "value",
+   "value": "0xFDE8",
+   "note": "line, column of Bobby"
+  },
+  {
+   "name": "local.bobby.operand",
+   "kind": "value",
+   "value": "0xFE42",
+   "note": "the word the first displaced instruction reads"
+  }
+ ]
+}
