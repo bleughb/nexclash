@@ -3324,7 +3324,8 @@ def dry_run(ctx, nex=None, start=None, keys=None, at=None, frames=None, dry=None
         sites = []
     try:
         return (dry or pacerun.dry_run)(build_snapshot(ctx), nex, start, _held(keys), at,
-                                        pacerun.site_addrs(sites), frames or pacerun.DRY_FRAMES)
+                                        pacerun.site_addrs(sites), frames or pacerun.DRY_FRAMES,
+                                        *([] if dry else [os.path.join(ctx['rundir'], 'dryrun')]))
     except pacerun.Refused as e:
         return [], ['Dry run: not run in the simulator: %s (the emulator meter step measures the pace)' % e]
 

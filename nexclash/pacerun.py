@@ -492,13 +492,26 @@ def site_addrs(sites):
     return sorted(set(out))
 
 
-def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FRAMES):
+def screen_note(sim, folder, who):
+    """The screen the run ended on, saved in folder -> words for the fault line ('' without a folder)."""
+    if not folder:
+        return ''
+    from .looksbs import png_bytes, scaled, ula_picture
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, 'dryrun_%s.png' % who)
+    with open(path, 'wb') as f:
+        f.write(png_bytes(*scaled(ula_picture(bytes(sim.memory[0x4000 + i] for i in range(6912))), 2)))
+    return '. The screen it ended on: %s' % path
+
+
+def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FRAMES, shots=None):
     """The pace inputs tried before any pace or picture check: the start keys, then the held keys (None: KEYS), on the
     original snapshot and, given one, on the build, in the simulator. The pass address (at, else the candidate the original
     ran most while at most once a frame) must run at least once every DRY_EVERY frames from its first pass on (a lead-in
     after the start keys, a demo or a level intro, is not held against it), and in the last quarter. A 128K original runs
     with its paging for the pass counts (original_sim allow128); refused there, the build alone is run.
-    -> (problems, lines); problems are fixable (keys, address, a build that stalls). Refused: a 128K snapshot without both."""
+    -> (problems, lines); problems are fixable (keys, address, a build that stalls). Refused: a 128K snapshot without both.
+    shots: a folder; a problem then saves and names the screen the run ended on."""
     from .simrun import parse_keys
     lines = []
     try:
@@ -566,7 +579,7 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
         if p is None:
             return ['no candidate site ran at most once a frame and at all in the original %s: write `- Pace pass: 0xADDR`, '
                     'and check `- Pace start:` reaches play' % where], lines
-        probs = judge('original', oc, ofirst, omark)
+        probs = [x + screen_note(osim, shots, 'original') for x in judge('original', oc, ofirst, omark)]
     if nex and not probs:
         bsim, st = converted_sim(nex, snap.pc)
         bc, bfirst, bmark = side(bsim, st, snap.tstates)
@@ -575,7 +588,7 @@ def dry_run(z80, nex=None, start='', keys=None, at=None, cands=(), frames=DRY_FR
             bad = [b + ' (the original runs it: the build stalls or differs; fix the build)' for b in bad]
         elif bad:
             bad = [b + ' (the original is 128K and not run: the keys or the build)' for b in bad]
-        probs += bad
+        probs += [b + screen_note(bsim, shots, 'build') for b in bad]
     return probs, lines
 
 
@@ -942,6 +955,11 @@ def selfcheck():
         wrong, _ = dry_run('x.z80', None, 'SPACE', [], 0x9001, frames=80)
         picked, ln = dry_run('x.z80', None, 'SPACE', [], None, [0x9000, 0x8001], frames=80)
         badkey, _ = dry_run('x.z80', None, 'K:FIRE then FOO', [], 0x9000, frames=80)
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:          # a failed pass says which screen it sat on
+            stuck, _ = dry_run('x.z80', None, '', [], 0x9000, frames=80, shots=d)
+            if not stuck or 'dryrun_original.png' not in stuck[0] or not os.path.isfile(os.path.join(d, 'dryrun_original.png')):
+                bad.append('pacerun: a failed dry run names no screen: %r' % stuck)
     finally:
         globals()['original_sim'] = keep
     if ok or not none or 'never ran' not in none[0] or not wrong or picked or '0x9000' not in ln[0] or 'FOO' not in ''.join(badkey):
