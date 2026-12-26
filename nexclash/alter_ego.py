@@ -312,8 +312,6 @@ def build(z80, out, name, say=print):
     patch = Patch(cmap=cmap)
     ok = _convert(z80, f('_sprites'), say, 'Sprites', patch) and ok
     toggles = {}
-    toggles.update(figoutline.toggle(name + '_no_outline.nex'))
-    ok = _convert(z80, f('_no_outline'), say, 'No outline', Patch(outline=False, cmap=cmap)) and ok
     toggles.update(seethrough.toggle(name + '.nex'))            # the original's own drawing: the plain build
     ok = _convert(z80, f('_steps'), say, 'Steps', Patch(cmap=cmap, steps=True)) and ok
     toggles[STEPS] = {'logic': False, 'what': 'the figures move 2 pixels every second frame, as in the original',
@@ -337,6 +335,7 @@ def _pc(z80):
 
 COLOURS = 'docs/profiles/alter_ego_colours.json'      # a painted colour map; none yet: the colours above
 RECOLOUR = {'game': RECORD_NAME, 'output': 'sprites', 'colours': COLOURS, 'clear': True, 'figures': FIGURES,
+            'roles': dict(banks=(STUB,), at=PATS, count=33, body=INK, inside=INSIDE, outline=RING),
             'note': 'key = PICTURE NAME:picture:line,byte of its 16 x 16 pattern; value 1 ink, 2 black inside, 3 outline, 4-15 the '
                     'paint colours; check = the made values of the 8 pixels'}
 scenery_map = scenerypaint.ula_map
@@ -372,13 +371,16 @@ def recolour(nex, cmap):
     if STUB not in have or bytes(peek(AREA + i) for i in range(n)) != bytes(p.area[:n]):
         raise ValueError('not an Alter Ego sprite build of this version')
     bank = bytearray(have[STUB])
-    now = bank[PATS:PATS + 128 * len(ORDER)]
-    p.outline = any(b >> 4 == RING or b & 15 == RING for b in now)
     p.cmap = cmap
     p.set_art(peek)
     bank[PATS:PATS + len(p.pats)] = p.pats
     out, changed = splice(nex, {STUB: bytes(bank)})
     return out, {'banks changed': changed, 'map entries': len(cmap)}
+
+
+def paint_figures(nex):
+    """The pictures of a build as their patterns (figpaint)."""
+    return {'%s:%d' % q: (1, [n]) for n, q in enumerate(ORDER)}
 
 
 # ---- the model: what must be on the screen ------------------------------------------------------------------------------

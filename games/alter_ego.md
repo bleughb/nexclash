@@ -75,8 +75,8 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Figure mask: EGO frame 0 2,6-5,12 body: the game draws the alter ego as a closed line (0xC3AC); its inside is his body, black, as the plan's Body and holes line says
 - Body and holes: eyes and the inside of the alter ego's drawn line are closed in and count as body (black, solid); the gap between the legs is open and shows the room.
 - Items: the 16 items become sprites, so a skull or a walker crossing one no longer turns magenta; the item's cell holds no other pixels than a passing star.
-- Paint: `RECOLOUR`, `COLOURS`, `colour_identity` (figure type), `scenery_map` from the first build: rooms are 28 x 14 cells of tile numbers from 0x645A, 0x1A6 bytes a room, colours by tile at 0xC1C0.
-- NXC options: `Original see-through` (the game's own drawing, the plain build); `No figure outlines`; `Original steps` (no smooth steps); joystick as below. `Steady alter ego` (no blinking) was planned and is left out: a patch holds at most 4 options. No `Player in game colour`: the game has none, the walker takes the ink of the cells he is in.
+- Paint: `RECOLOUR`, `COLOURS`, `colour_identity` (figure type), `paint_figures`: 33 pictures, room for the outline round every one; ink, inside, outline = entries 1 to 3, 4 to 15 (12) free; `scenery_map` from the first build: rooms are 28 x 14 cells of tile numbers from 0x645A, 0x1A6 bytes a room, colours by tile at 0xC1C0.
+- NXC options: `Original see-through` (the game's own drawing, the plain build); `No figure outlines` (pattern data alone, made by figpaint); `Original steps` (no smooth steps); joystick as below. `Steady alter ego` (no blinking) was planned and is left out: a patch holds at most 4 options. No `Player in game colour`: the game has none, the walker takes the ink of the cells he is in.
 - Joystick: sinclair1: the game reads row 0xEFFE (0x941E): 6 left, 7 right, 8 down, 9 up, 0 swaps; it has no Kempston read
 - Default 1: player, alter ego, both kinds of skull and all items become sprites, solid inside their shape.
 - Default 2: room, stars, panel, room name, title and end card stay on the ULA.
@@ -99,6 +99,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Look owed: 2026-12-22, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [local: other data behind the patterns in one bank] failed: the figure check took the copy of the game's graphics for patterns of no figure; the declaration now says how many patterns there are.
 - [local: dark white taken for the walker without looking at the empty-cell colour] failed: the original shows him bright white. Read the colour of the cells the figure is mostly in.
 - [local: this game keeps every figure in plain tables, one title only] worked: the pictures, places and counts of all rooms came from sampling those tables through the whole recording with the fast (C) simulator in seconds; the traced census was needed only for buffer readers and pass times.
 - [local: panel icons of this game only] worked: checking who else refers to a figure graphic before blanking it (`refs`) showed the panel drawing two of them, which blanking alone would have erased.
@@ -122,11 +123,13 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - patch.restore-speed: used (the speed macros as they are, checked at all four clocks)
 
 ## Lesson use
+- lesson.outline-is-paint-not-code: used
 - lesson.back-buffer-displayed-frame: used, places are taken at the draw and shown at the next copy
 - lesson.nop-stores-keep-timing: used in another form, blanked graphics keep the plotters' time
 - lesson.figure-colour-cells-read-back-as-map: used, no code reads attributes or figure pixels in play
 
 ## Stage log
+- 2026-12-26: outline and colours are paint: parts declared, the outline option made from the patterns; default build as before.
 - 2026-12-23 stage B2 (whole recording replayed on the emptied game, look, record; first counted check passed).
 - 2026-12-22 stage B1 (hooks from 0x5CD0, 33 pictures made at build time, half step).
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
