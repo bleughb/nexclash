@@ -613,7 +613,7 @@ LOOK_ITEMS = (('a', 'it reached play'),
               ('f', 'sprite colours stand out from the background, in the original\'s palette, one fixed colour per figure type'),
               ('g', 'the HUD and scenery unchanged, no item coloured by attribute squares'),
               ('h', 'no gap of a figure filled in: between the legs, under an arm, inside a ring the scenery shows'))
-NO_SPRITE_DEFAULTS = (1, 3, 5)      # figures as sprites, sprite depth, sprites off (tools/trialchecks.py DEFAULTS)
+NO_SPRITE_DEFAULTS = (1, 3, 5)      # figures as sprites, sprite depth, figures shown (tools/trialchecks.py DEFAULTS)
 ROUTE_COVERS = (1, 3, 4, 5)         # what that route has nothing to do for: 4 is the colour of a converted figure
 NO_SPRITE_NA = ('c', 'd', 'e')      # the sprite items: not applicable to a build that converts no figure by design
 
