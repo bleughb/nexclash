@@ -1363,6 +1363,21 @@ def tile_layer_maps(pt, routines, mem, js, top=2):
             for x in got]
 
 
+def joystick_section(z80, out, js, executed=None):
+    """The survey's "## Joystick" lines (nexclash/joyauto): what the game has and the route; js['joystick'] the facts.
+    The keys come from the machine player's report beside the survey folder, where there is one."""
+    from . import controls, joyauto, z80tonex as zt
+    try:
+        snap = zt.Z80Snapshot(z80)
+        rep = controls.discover_report(os.path.dirname(os.path.abspath(out)))
+        record = controls.from_discover(rep) if rep else None
+        found = joyauto.look(snap.banks, snap.is128, record, executed=executed)
+        js['joystick'] = dict(found, route=joyauto.plan(found, record)[0])
+        return joyauto.report(found, record)
+    except (ValueError, OSError, KeyError) as e:
+        return ['## Joystick', '- not looked at: %s' % e]
+
+
 def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, log=print, full=False, fresh=False,
            plain=True, preview=True, whole=False):
     from skoolkit.snapshot import Snapshot, SnapshotError
@@ -1421,6 +1436,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     else:
         say('Unknown: no detector in nexclash/engines.py and no TID / Dizzy 1 signature -> stage 1 (a new engine).')
     say('')
+    md.extend(joystick_section(z80, out, js) + [''])
 
     if js['engine'] not in (None, 'unknown') and not full:
         js['mode'] = 'recognition-only'

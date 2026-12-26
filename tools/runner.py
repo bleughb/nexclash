@@ -2816,6 +2816,19 @@ def _record_nexes(slug):
         return {}
 
 
+def _joystick_notice(ctx):
+    """precheck: a new game with fixed keys offers a joystick option or its notes say why not (nexclash/joyauto)."""
+    sys.path.insert(0, ROOT)
+    from nexclash import joyauto
+    try:
+        toggles = []
+        for f in glob.glob(os.path.join(ctx['rundir'], 'out', '*_outputs.json')):
+            toggles += list(json.load(open(f, encoding='utf-8')).get('toggles', {}))
+        return joyauto.notice(ctx['slug'], build_snapshot(ctx), _notes(ctx), toggles)
+    except (Exception, SystemExit) as e:        # noqa: BLE001 - a notice that could not be made stops nothing
+        return 'SKIP', 'not looked at: %s' % str(e)[:200]
+
+
 def _look_readers():
     """{name: fn(notes) -> its value} for every reader the look hands the notes to (module.function), the later look items'
     included (outline, player colour, figure mask lines). look_unread() fails the self-check when the look has another."""
@@ -5622,6 +5635,7 @@ def cmd_precheck(a, stages):
     if sprites:
         early('figure lines', _figure_lines_built, 'FAIL', NOT_BY_CHECK)
         early('figure parts', lambda c: _figure_parts(c, nexes), 'FAIL', COUNTED)
+        put('joystick', *_joystick_notice(ctx))             # a notice, never a FAIL
         try:
             got = _nexload_row(ctx, nexes)
         except (Exception, SystemExit) as e:        # noqa: BLE001

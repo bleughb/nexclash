@@ -2085,6 +2085,12 @@ def tools_check(src, ci=False):
           '50 Hz in one write, a QAOP patch passes joystick to keys with R and flags kept; wrong bit, missing site, R off '
           'and a wrong mode are caught%s' % ('OK' if not jyb else 'FAIL', '' if not jyb else ' (%s)' % jyb[:3]))
     bad = list(bad) + jyb
+    from nexclash import joyauto as _joyauto
+    jab = side.call(_joyauto.selfcheck)
+    print('%-4s tools: joystick for new games on made-up data: Kempston reads and menu words found, the route from the '
+          'keys, the option made from a finished .nex, released games left alone, the pre-check notice; look-alike bytes, '
+          'half a pair of keys and measured-only keys are not taken%s' % ('OK' if not jab else 'FAIL', '' if not jab else ' (%s)' % jab[:3]))
+    bad = list(bad) + jab
     from nexclash import survey as _survey
     hb = side.call(_survey.selfcheck)
     print('%-4s tools: survey on a snapshot from hardware it cannot model (Pentagon, +3) or a cut-short one: a one-line '
