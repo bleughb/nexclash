@@ -2350,6 +2350,10 @@ def tools_check(src, ci=False):
     for name, sbad in steady.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not sbad else 'FAIL', name, '' if not sbad else ' (%s)' % str(sbad)[:200]))
         cbad += len(sbad)
+    from nexclash import recorded               # the player's keys from a recording (made-up replay)
+    rbad = recorded.selfcheck()
+    print('%-4s tools: recorded keys%s' % ('OK' if not rbad else 'FAIL', '' if not rbad else ' (%s)' % str(rbad)[:200]))
+    cbad += len(rbad)
     from nexclash import glidecheck             # the shared smooth scrolling (asm/lib/glide.asm)
     for name, gbad in glidecheck.selfcheck():
         print('%-4s tools: %s%s' % ('OK' if not gbad else 'FAIL', name, '' if not gbad else ' (%s)' % str(gbad)[:200]))

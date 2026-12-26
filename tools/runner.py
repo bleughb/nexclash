@@ -3315,12 +3315,56 @@ def _b2_look(ctx, make=None):
                    nexes[0] if nexes else 'FOLDER/out/*.nex', note))
 
 
-def _pace_inputs(ctx):
-    """(start keys, held keys or None, pass address text): the pace report's inputs, which the bulk look reuses."""
+def _from_recording(ctx, at):
+    """What a person's recording says of the pace inputs (nexclash/recorded.py inputs()), {} when there is none or no pass
+    address. Read once, kept in FOLDER/pace/recorded.json while the recording and the pass address stay."""
+    path = ctx['run'].get('rzx')
+    if not at or not _person_rzx(ctx) or not os.path.isfile(path):
+        return {}
+    sys.path.insert(0, ROOT)
+    from nexclash import pacerun, recorded
+    key = [os.path.getsize(path), int(os.path.getmtime(path)), at, recorded.VERSION]
+    cache = os.path.join(ctx['rundir'], 'pace', 'recorded.json')
+    try:
+        kept = json.load(open(cache, encoding='utf-8'))
+        if kept.get('key') == key:
+            return kept['inputs']
+    except (OSError, ValueError, KeyError, AttributeError):
+        pass
+    try:
+        got = recorded.inputs(recorded.read(path, pacerun.addr(at)))
+    except Exception as e:          # noqa: BLE001 - a recording the replay cannot read gives nothing
+        why = 'the recording was not read: %s' % str(e)[:100]
+        got = dict(start=None, start_why=why, keys=None, keys_why=why)
+    os.makedirs(os.path.dirname(cache), exist_ok=True)
+    with open(cache, 'w', encoding='utf-8') as f:
+        json.dump({'key': key, 'inputs': got}, f, indent=1)
+    return got
+
+
+def _pace_from(ctx, read=None):
+    """The one source of the pace inputs -> (start keys, held keys or None, pass address text, [lines that say where each came
+    from]). The notes' lines win, then `--start-key`, then a person's recording, then the machine player's findings."""
     text, found = _notes(ctx) or '', _discover(ctx)
-    start = _note_line(text, 'Pace start') or ctx['run'].get('start_key') or found.get('start', '')
-    keys = _note_line(text, 'Pace keys') or ','.join(str(found.get('inputs', '')).split()[:2]) or None
-    return start, keys, _note_line(text, 'Pace pass')
+    at = _note_line(text, 'Pace pass')
+    start = _note_line(text, 'Pace start') or ctx['run'].get('start_key')
+    keys = _note_line(text, 'Pace keys') or None
+    said = []
+    got = {} if start and keys else (read or _from_recording)(ctx, at)
+    for name, given, value, why in (('start keys', start, got.get('start'), got.get('start_why')),
+                                    ('play keys', keys, ', '.join(got.get('keys') or []), got.get('keys_why'))):
+        if not given and value:
+            said.append('%s from the recording: %s' % (name, value))
+        elif not given and why:
+            said.append('%s not from the recording: %s' % (name, why))
+    start = start or got.get('start') or found.get('start', '')
+    keys = keys or ', '.join(got.get('keys') or []) or ','.join(str(found.get('inputs', '')).split()[:2]) or None
+    return start, keys, at, said
+
+
+def _pace_inputs(ctx):
+    """(start keys, held keys or None, pass address text): the pace report's inputs, which the bulk look reuses (_pace_from)."""
+    return _pace_from(ctx)[:3]
 
 
 def _held(keys):
@@ -3331,8 +3375,11 @@ def _held(keys):
 
 
 def _start_given(ctx):
-    """The start schedule pace and the look use was given: the notes' `Pace start` line, else the run's `--start-key`."""
-    return bool(_note_line(_notes(ctx) or '', 'Pace start') or ctx['run'].get('start_key'))
+    """The start schedule pace and the look use was given: the notes' `Pace start` line, the run's `--start-key`, or the keys a
+    person's recording pressed before play."""
+    text = _notes(ctx) or ''
+    return bool(_note_line(text, 'Pace start') or ctx['run'].get('start_key')
+                or _from_recording(ctx, _note_line(text, 'Pace pass')).get('start'))
 
 
 NEX_SP_STEP = 'every .nex in FOLDER/out has its header stack pointer in RAM'
@@ -3361,7 +3408,7 @@ def dry_run(ctx, nex=None, start=None, keys=None, at=None, frames=None, dry=None
     lines). A 128K original runs with its paging for the pass counts (the emulator meter step measures its pace)."""
     sys.path.insert(0, ROOT)
     from nexclash import pacerun
-    s0, k0, a0 = _pace_inputs(ctx)
+    s0, k0, a0, said = _pace_from(ctx)
     start, keys, at = s0 if start is None else start, k0 if keys is None else keys, a0 if at is None else at
     try:
         at = pacerun.addr(at) if at else None
@@ -3372,9 +3419,10 @@ def dry_run(ctx, nex=None, start=None, keys=None, at=None, frames=None, dry=None
     except (OSError, ValueError, AttributeError):
         sites = []
     try:
-        return (dry or pacerun.dry_run)(build_snapshot(ctx), nex, start, _held(keys), at,
-                                        pacerun.site_addrs(sites), frames or pacerun.DRY_FRAMES,
-                                        *([] if dry else [os.path.join(ctx['rundir'], 'dryrun')]))
+        problems, lines = (dry or pacerun.dry_run)(build_snapshot(ctx), nex, start, _held(keys), at,
+                                                   pacerun.site_addrs(sites), frames or pacerun.DRY_FRAMES,
+                                                   *([] if dry else [os.path.join(ctx['rundir'], 'dryrun')]))
+        return problems, ['Dry run: %s' % s for s in said] + lines
     except pacerun.Refused as e:
         return [], ['Dry run: not run in the simulator: %s (the emulator meter step measures the pace)' % e]
 
@@ -3451,9 +3499,10 @@ def _b2_out(ctx):
 
 
 def _emu_pace_argv(ctx):
-    start, keys, at = _pace_inputs(ctx)
+    start, keys, at, said = _pace_from(ctx)
     return ['tools/bulkmode.py', 'emupace', ctx['rundir'], build_snapshot(ctx), '--start', start or '', '--keys', keys or '',
-            '--pass', at or '', '--state', _note_line(_notes(ctx) or '', 'Pace state') or '']
+            '--pass', at or '', '--state', _note_line(_notes(ctx) or '', 'Pace state') or ''] + (
+                ['--recording', ctx['run']['rzx']] if _person_rzx(ctx) else []) + [x for s in said for x in ('--said', s)]
 
 
 PACE_FIX_STEP = ('a pace below the %.2f minimum is a fix this run makes, never a question: make the hooks faster from '
@@ -3552,9 +3601,10 @@ def _b2_look_bulk(ctx, capture=None):
     except ValueError as e:
         return 'look: `Pace pass`: %s' % e
     masks = figmask.game_mask_lines(notes)[0]
+    played = {'recording': ctx['run']['rzx']} if _person_rzx(ctx) else {}     # moments along the player's route
     try:
         shots = (capture or bulkmode.capture)(build_snapshot(ctx), plain[0] if plain else None, sprites[0], start,
-                                              _held(keys), at=at, mask_lines=masks)
+                                              _held(keys), at=at, mask_lines=masks, **played)
         bulkmode.write_pictures(shots, out)
     except Exception as e:      # noqa: BLE001 - a picture that cannot be made is a fault for the run, not a question
         return Fault('look fault (a: the picture checks could not run): %s' % str(e)[:200])
@@ -3588,6 +3638,8 @@ def _b2_look_bulk(ctx, capture=None):
                    'pace': ctx['pace_worst'], 'pace_source': source, 'plain': os.path.basename(plain[0]) if plain else None,
                    'sprites': os.path.basename(sprites[0]), 'md5': md5, 'moments': was.get('moments'),
                    'moments_md5': was.get('moments_md5')}, f, indent=1)      # the agent's lines of the last build that passed
+    if played and shots and isinstance(shots[0], dict) and shots[0].get('keys'):
+        lines.append('look keys: %s' % shots[0]['keys'])
     ctx.setdefault('report', []).extend(lines)
     lost = bulkmode.not_reached(items)
     if lost:                                         # A230 (rebelstar B2): no figure reached, no build judged
@@ -8134,6 +8186,10 @@ def selfcheck_path():
              'the run\'s start key is not used by the machine, aim, pace and the look: %r' % argv1)
         want(start_key_value('cs+0 then n') == ('SHIFT+0 then N', None) and start_key_value(None) == (None, None)
              and start_key_value('') == ('', None) and start_key_value('FOO')[1], 'start key values: %r' % (start_key_value('cs+0 then n'),))
+        rec = lambda c, at: {'start': '30:1', 'start_why': None, 'keys': ['P', 'Q'], 'keys_why': None}      # noqa: E731
+        mine, theirs = _pace_from(sk, rec), _pace_from(nor, rec)
+        want(mine[0] == 'S then ENTER' and not any('start keys' in s_ for s_ in mine[3]) and theirs[0] == '30:1'
+             and 'start keys from the recording: 30:1' in theirs[3], 'the recording\'s keys: %r, %r' % (mine, theirs))
         rr = {'stage': 'A0', 'once': {'A0': [0, 1]}, 'pending': {'step': 1}}
         want(set_start_key(rr, 'N', 'check') and rr['start_key'] == 'N' and 'A0' not in rr['once'] and rr['pending'] is None
              and not set_start_key(rr, 'N', 'check') and set_start_key(rr, '', 'next') and 'start_key' not in rr and len(rr['start_keys']) == 2,
