@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "alter_ego_sprites.nex",
-   "md5": "37649cedbd05268f8626873ac6b8d5a7"
+   "md5": "68069b1794b24724aa8f63e3ef7d1bf0"
   }
  },
  "repro": [],
@@ -138,7 +138,7 @@
    "docs/profiles/alter_ego.json": "29e54bcaaa4c5d4e",
    "docs/sites/alter_ego.json": "1bbad1ec2a5a7861",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
-   "nexclash/alter_ego.py": "80c0a1c42f7879d1",
+   "nexclash/alter_ego.py": "df98608a8ca490ac",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "44f7890e3c16fd7f",
    "nexclash/buildcore.py": "d743e17d853f8078",
@@ -156,12 +156,12 @@
    "nexclash/figmask.py": "0948d2cca8e63653",
    "nexclash/figoutline.py": "380483662d9234dd",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
@@ -183,20 +183,23 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "5ea98be7e9cb5d65",
-   "proof": "f656e34990e1abed",
+   "recipe": "210926a2d98d550a",
+   "proof": "ab797aafee9667da",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "3c70e2f89f2779b3"
   },
-  "date": "2026-12-25",
+  "date": "2026-12-26",
   "accepted": "alter_ego",
   "via": "registered"
  },
  "speed": {
-  "build": "37649cedbd05268f8626873ac6b8d5a7",
+  "build": "68069b1794b24724aa8f63e3ef7d1bf0",
   "pace": 1.0,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-23"
+  "worst": 0.9999,
+  "how": "emulator (JNext), start + speed test against alter_ego.nex",
+  "frames": 1164,
+  "updates": 508,
+  "date": "2026-12-26"
  },
  "mark": {
   "mark": "beta",
@@ -241,6 +244,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "68069b1794b24724aa8f63e3ef7d1bf0",
+    "note": "the walker bright white, as in the original"
    }
   ]
  }
