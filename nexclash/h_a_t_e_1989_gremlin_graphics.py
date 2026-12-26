@@ -55,7 +55,8 @@ POSES = (('plane', 0x0000, 21, (4, 4, 4, 3)), ('tank', 0x0276, 21, (4, 4, 4, 3))
          ('bomb', 0x15DA, 13, (2, 2, 2, 1)), ('explosion', 0x1690, 21, (4,) * 6))          # not-address: places in the pictures
 ROWS_OF = lambda t: 21 if t < 4 else 17 if t < 11 else 13                          # not-address: a record's type -> rows
 COLS, LINES = 32, 128
-FREEREG = (5, 16)                               # not-address: E and A' behind the copy: the game loads both before it reads them (unit_tests)
+FREEREG = (4, 5, 16, 17)                        # not-address: D, E, A' and F' behind a pass: what drawing the figures left there
+#                                                 (not read by the game in all 99,606 recorded frames, 21,151 passes: notes, unit_tests)
 CMP = tuple(i for i in hooklib.CMP if i not in FREEREG)     # nor R (the game never reads it: survey exec.game_reads_r), T, MEMPTR
 DEAD = 48                                       # not-address: stack bytes below SP that calls leave behind
 SITES = {NOTE: ('local.figure.note', 'h_fig'), COPY: ('copier.entry', 'h_copy'), LETTER: ('local.letter.draw', 'h_let')}
@@ -926,7 +927,7 @@ def unit_tests(patch, states, neg=True, few=False):
     start_lists(t)
     ok = all(place(t, half(m, todo[k % len(todo)])) for k in range(80)) and show(t)         # not-address: a number
     result('too many figures', [] if ok and t.mem[t.syms['v_show']] <= 64 and t.nx.at == GAME3 else ['%s' % t.mem[t.syms['v_show']]])
-    # E and A' behind the copy: other values there change nothing in the pass that follows
+    # D, E, A' and F' behind the copy: other values there change nothing in the pass that follows
     for i, st in enumerate(states[:2 if few else 12]):
         a, b = (Twin(patch, mems[i], st[1], False) for _k in (0, 1))
         sp, why = st[1][RSP] + 2, []
