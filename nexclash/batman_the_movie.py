@@ -51,7 +51,7 @@ ORDER_N, ORDER_L = 1, 5                 # not-address: NextReg 0x15: sprites in 
 
 # The figure kinds: (name, paint key, RRRGGGBB). One fixed colour a kind, the palette row is its place here; the same bytes as asm
 # figpal. Change both after a board test (agent-chosen but Batman's, provisional).
-KINDS = (('Batman', 'batman', 0xB6), ('the Joker\'s men', 'gunmen', 0xFC), ('shots, bombs, gas', 'shots', 0xFF),
+KINDS = (('Batman', 'batman', 0xB6), ('the Joker\'s men', 'gunmen', 0xB6), ('shots, bombs, gas', 'shots', 0xFF),
          ('falling stones, the rope ladder', 'stones', 0xB4), ('the Joker', 'joker', 0xE7), ('acid', 'acid', 0x1C), ('rats', 'rats', 0xE0))
 OUTLINE = 0xB6                          # not-address: dark white: every figure's outline
 _row = lambda c: bytes([0, 0, c, OUTLINE]) + bytes(12)

@@ -10,7 +10,8 @@ entry of its part only: give that part one of the free entries and the figure no
 
 An engine declares, and needs no other code for it:
   RECOLOUR['roles'] = dict(banks=(13,), body=1, inside=2, outline=3)     patterns from the first byte of the first bank;
-      optional: at (first byte), count (how many patterns, when the bank holds other data behind them), bare = {kind: why it can have no outline (an opaque tile)}
+      optional: at (first byte), count (how many patterns, when the bank holds other data behind them), bare = {kind: why it can have no outline (an opaque tile)},
+      insides = {kind: entry} for kinds whose inside is another entry than `inside`
   paint_figures(nex) -> {'kind' or 'kind:picture': (columns, [pattern numbers, by rows; None = no sprite there])}
       or, sprites that lie on no grid: ('at', [(x, y, pattern number), ...]), dots from the figure's corner
 Patterns a hook makes while the game runs (no figure in the .nex to read): RECOLOUR['roles'] = dict(made='why', body=1, inside=2,
@@ -43,13 +44,21 @@ def problems(r):
     if 'made' in r and (r.get('banks') or len(str(r['made']).split()) < 3 or not r.get('kinds')):
         return ['figure patterns made at run time need a reason of three words or more, the kinds, and no banks']
     v = [r[p] for p in PARTS]
+    for k, n in (r.get('insides') or {}).items():
+        if type(n) is not int or not 1 <= n <= 15 or n in (r['body'], r['outline']):
+            return ['insides %s: %r is no palette entry of its own' % (k, n)]
     out = [] if all(1 <= n <= 15 for n in v) else ['a part is no palette entry 1-15']
     return out + ([] if len(set(v)) == 3 else ['body, inside and outline must be three entries: %s' % v])
 
 
+def parts(r, name):
+    """{part: palette entry} of one figure: `inside` by its kind where the engine says so (insides)."""
+    return dict({p: r[p] for p in PARTS}, inside=(r.get('insides') or {}).get(name.split(':')[0], r['inside']))
+
+
 def free(r):
     """The palette entries left for painting."""
-    return [n for n in range(1, 16) if n not in {r[p] for p in PARTS}]
+    return [n for n in range(1, 16) if n not in {r[p] for p in PARTS} | set((r.get('insides') or {}).values())]
 
 
 def check_rules(rules):
@@ -112,9 +121,9 @@ def apply(data, figures, r, rules):
             raise ValueError('figures: this game has no "%s" (%s)' % (k, ', '.join(sorted(kinds))))
     out, done = bytearray(data), {}
     for name, fig in sorted(figures.items()):
-        rule = rule_for(rules, name)
+        rule, own_ = rule_for(rules, name), parts(r, name)
         px = pixels(data, fig)
-        new = {p: next((rule[q] for q in PARTS if v == r[q] and q in rule), v) for p, v in px.items()}
+        new = {p: next((rule[q] for q in PARTS if v == own_[q] and q in rule), v) for p, v in px.items()}
         if rule.get('outline') and name.split(':')[0] not in r.get('bare', {}) and r['outline'] not in px.values():
             lost = room(px, fig, r)
             if lost:
@@ -208,6 +217,9 @@ def check(nex, mod):
             tight.append(name)
     if not figs:
         bad.append('no figure')
+    lone = sorted(set(r.get('insides') or {}) - {n.split(':')[0] for n in figs})
+    if lone:
+        bad.append('insides names no figure: %s' % ', '.join(lone[:6]))
     if tight:
         bad.append('no 1-pixel margin round %d of %d figures: %s' % (len(tight), len(figs), ', '.join(tight[:6])))
     else:
@@ -312,6 +324,12 @@ def selfcheck():
     refused('an engine with no declaration', lambda: dress(ring, types.SimpleNamespace(RECOLOUR={}), {'*': {'outline': 0}}))
     two = types.SimpleNamespace(RECOLOUR={'roles': r}, paint_figures=lambda n: {'a': (2, [0, 1]), 'b': (2, [0, 1])})
     refused('two colours in one shared pattern', lambda: dress(ring, two, {'a': {'body': 5}}))
+    r2 = dict(r, insides={'man': 5})                 # a kind whose inside is another entry
+    want(parts(r2, 'man:0')['inside'] == 5 and parts(r2, 'tile')['inside'] == 2 and 5 not in free(r2) and problems(r2) == []
+         and problems(dict(r, insides={'man': 3})) != [], 'a kind with its own inside entry')
+    dots = bytes(PAT - 2) + bytes([0x55, 0x22])
+    want(apply(dots, {'man': (1, [0])}, r2, {'man': {'inside': 9}})[-2:] == bytes([0x99, 0x22])
+         and apply(dots, {'man': (1, [0])}, r, {'man': {'inside': 9}})[-2:] == bytes([0x55, 0x99]), 'the inside rule of such a kind')
     want(problems(dict(r, inside=3)) != [] and problems({'banks': (1,)}) != [], 'parts in one entry passed')
     # sprites on no grid: the second one starts 14 dots on, two columns under the first; the same rules, the same way back
     def placed(px, xs=(0, 14)):
