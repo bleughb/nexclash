@@ -2872,6 +2872,7 @@ CONTROLS = (997, 4999, 19997, 39989)   # T: the before side again with the inter
 
 
 LOOK_ROUTE = 3000           # passes of the player's route the look follows at most ...
+LET_GO = 25                 # frames without a pass after which a key of the route is let go
 LOOK_FRAMES = 4500          # ... and the frames its moments are spread over (the plain run: pacerun.FRAMES)
 
 
@@ -2894,6 +2895,7 @@ class RouteKeys:
 
     def __init__(self, way, start_rows):
         self.start, self.base, self.before = start_rows or [(0, 0, [])], None, 0
+        self.last = None                         # (passes, the frame they last rose)
         self.holds = {i: ks for u, ks, d in way['holds'] for i in range(u, u + d)}
 
     def rows(self, f, passes, opens):
@@ -2901,8 +2903,11 @@ class RouteKeys:
             self.before = passes                 # passes before the count opens are no updates
         elif self.base is None:
             self.base = self.before
+        if self.last is None or self.last[0] != passes:
+            self.last = passes, f
         i = 0 if self.base is None else max(passes - self.base - 1, 0)
-        return self.start + ([(f + 1, f + 1, self.holds.get(i, []))] if f >= opens else [])
+        keys = self.holds.get(i, []) if f - self.last[1] < LET_GO else []     # no pass while a key is down: let go, as the player did
+        return self.start + ([(f + 1, f + 1, keys)] if f >= opens else [])
 
 
 def route_follows(way, scr, passes, allow=0.25):
@@ -2910,6 +2915,12 @@ def route_follows(way, scr, passes, allow=0.25):
     where = [int(a, 16) - 0x4000 for a in way['screen']]
     return any(sum(scr[a] != v for a, v in zip(where, way['want'][i])) <= allow * len(where)
                for i in range(passes - 2, passes + 2) if 0 <= i < len(way['want']))
+
+
+def went_on(counts):
+    """[passes at each moment] -> [did the game go on since the moment before?]. The player's keys go by passes: a game that draws
+    nothing while a key is down never gets the next one (oddi_the_viking), and every moment is the same picture."""
+    return [k == 0 or n > counts[k - 1] for k, n in enumerate(counts)]
 
 
 def paired(shot):
@@ -3088,8 +3099,8 @@ def _capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments
         shots = [x + (blink_cells(att, x[0]) if own else (), log,
                       [nxt[f] for f in range(x[0] + 1, x[0] + 1 + DEPTH_NEXT) if f in nxt]) for x in shots]
         if played and not (horizon or shift or turn):   # are this side's moments the recording's screens?
-            followed[own] = [route_follows(way, x[1], x[4] - played.base - 1) if played.base is not None else False
-                             for x in shots]
+            followed[own] = [played.base is not None and passed and route_follows(way, x[1], x[4] - played.base - 1)
+                             for x, passed in zip(shots, went_on([x[4] for x in shots]))]
         return shots
     followed = {}                                # {True: the before side's moments, False: the build's}
     before = side(plain, None)
@@ -5440,6 +5451,10 @@ def selfcheck():
     blank, spot = bytes(6912), bytearray(6912)
     spot[0:1], spot[256:257] = b'\xff', b'\xff'      # a figure of the original at the top left, 16 pixels of ink
     there, away = {(x, y): (1, 1, 1) for x in range(8) for y in range(2)}, {(x + 128, y): (1, 1, 1) for x in range(8) for y in range(2)}
+    want(went_on([5, 9, 9, 12]) == [True, True, False, True], 'a game standing still was said to go on')
+    keys = RouteKeys(dict(holds=[[0, ['Q'], 9]]), [])
+    held = [keys.rows(f, 1, 0)[-1][2] for f in range(LET_GO + 1)] + [keys.rows(LET_GO + 1, 3, 0)[-1][2]]
+    want(held[1] == ['Q'] and held[-2] == [] and held[-1] == ['Q'], 'a key of the route: %s' % held[-3:])
     want(paired({'before_scr': bytes(spot), 'after_scr': blank, 'layer': there}), 'a figure in the same place was called apart')
     want(not paired({'before_scr': bytes(spot), 'after_scr': blank, 'layer': away}), 'a figure in another place passed as a pair')
     want(not paired({'before_scr': blank, 'after_scr': None, 'layer': {}}), 'a moment without the build passed as a pair')
