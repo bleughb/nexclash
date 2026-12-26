@@ -37,7 +37,14 @@ until the next room set-up.
 95 T a byte at 28 MHz. A table of 16 x 2 bytes (4 pixels -> their 2 pattern bytes) on a page boundary brings it to about 40 T: 0.998 in
 JNext (1,094 updates), the picture the same byte for byte. Nothing else changed.
 
+### 1.2 (2026-12-26): no figures over the text windows
+Owner, KS3, 1.1: "does the original leave sprites on the screen once the character has left the first room?" It does not. The get, trade
+and list windows wipe the play area through 0x84E8 / 0x84ED (common part 0x84F0), not through 0x88F7, so the sprites stayed on them, in 1.0
+too. The hook at 0x84F0 hides all five; the game draws them again when the window closes. The window's text and its key are the original's.
+
 ## Lessons
+- [local: a wipe of the play area with no hook] failed (1.0, 1.1): the replays compared the figures at the loop head only, when a window is already
+  closed. Look for every routine that clears the area the sprites stand on, and open every window once in the picture check.
 - [kb lesson.pattern-upload-cost: a table of 4 pixels -> 2 pattern bytes] worked (1.1): no cache and no RAM needed, pace 0.945 -> 0.998.
 - [local: negative controls] the room set-up and erase-all controls were caught only when a recording reached them
   after a sprite was shown; unit cases from captured states (every sprite shown, the hook run) now catch them always.

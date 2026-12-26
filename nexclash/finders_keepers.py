@@ -28,6 +28,7 @@ SITES = {   # addr: (original, opcode, hook symbol, resume, kind, length)
     0x9A3E: ('cdd99c', 0xCD, 'e_pt', 0x9AF3, 'plot', 3),
     0x7A26: ('872600', 0xC3, 'e_rm', 0x7A29, 'room', 3),
     0x88F7: ('af3272', 0xC3, 'e_cl', 0x88FB, 'erase all', 3),
+    0x84F0: ('220685', 0xC3, 'e_wi', 0x84F3, 'text window', 3),
 }
 INTERIORS = tuple(a + k for a, s in SITES.items() for k in range(1, s[5]))
 SEQUELS = {0x7A27: 0x7A26, 0x88F8: 0x88F7}      # the original's next instruction after a short displaced one: not a jump in
@@ -518,7 +519,7 @@ def unit_tests(patch, states):
                         if bad and c['  example'] < 3:
                             c['  example'] += 1
                             c['  %s i=%d col=%02X mask=%02X f=%d x=%d y=%d: %s' % (k, i, col, mask, f, x, y, bad[:2])] += 1
-    for pc in (0x7A26, 0x88F7):                         # room set-up and erase-all, from every state, all sprites shown
+    for pc in (0x7A26, 0x88F7, 0x84F0):                 # room set-up, erase-all, text window, from every state, all sprites shown
         for n, st in enumerate(states[:8]):
             R, mem = st[-2], st[-1]
             ns = NextState()
@@ -558,6 +559,7 @@ def negative_patches(patch):
             ('whole-cell figures made sprites too', _broken(patch, 'neg_own', b'\0\0')),
             ('room set-up leaves the sprites', _broken(patch, 'neg_room', b'\0\0\0')),
             ('erase-all leaves the sprites', _broken(patch, 'neg_clear', b'\0\0\0')),
+            ('text window leaves the sprites', _broken(patch, 'neg_wipe', b'\0\0\0')),
             ('room hook loses a register (H)', _broken(patch, 'neg_disp', b'\x26\x01')),
             ('plot site not applied', no_site)]
 
