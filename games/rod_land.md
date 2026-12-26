@@ -133,31 +133,34 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
-- [local: this game only] worked: the bonus dimming is followed by second sprite and Layer 2 palettes, picked from one attribute byte
-- [card: patch.preserve-r] worked: count the instructions a plotter fetches, call to return, over the recording: here one number for each kind and shift, so the hook can give R back exactly
-- [card: patch.display-atomic-switch] worked: prove a double-buffered game with the model map + figure table = picture; boss traces in the hidden screen look like scenery to a "clean before the plots" test
-- [tool: replay check] failed: a flip that waits in HALT belongs to the next frame; take the new picture after the HALT, not at the call, or passes of one frame look wrong
-- [local: this game only, its wand table] worked: forced play with two players found the one rule the recording does not show (the wand cut at the right edge)
-- [card: optimise.pattern-cache] process: the shared cache was not taken: it knows one tile size and puts its patterns up at once; a list is made a pass ahead: no place still shown is overwritten, and the own cache keeps two lists of places in use
-- [local: rod_land] failed: an unshown list re-marked shown places and the dissolve uploaded into them; mark the shown list again first
-- [local: rod_land] worked: leaving mask dots out of the outline empties some tiles; keep a tile wherever an outline could go, one pattern per need
-- [tool: design check] failed: a design named a picture as never reached (0xA827), but the game changes the pointer to it in play; only listing every (record place, picture address) pair shows that. Found by the first picture compare in B1
-- [tool: design check] failed: a planned hook site (0xB58E) is a byte the game itself rewrites (DI in play, NOP on its pages); check planned sites for writes over the whole recording. Found by B1
-- [card: patch.preserve-r] failed: R counts of a plotter cut at the screen's edge were taken from the cases the recording shows; run the plotter in the simulator for every x case. Found by B1
-- [tool: replay check] failed: the wand plot's range ended at 0xAF00; its cut variants run to 0xB004 (they write operands 0xAFA5, 0xAFCA before use)
-- [tool: replay check] worked: original and hook run from one state at each hook, pictures compared at each screen change: a wrong tile, line or R shows at once
+- [local: Rod Land dims its playfield by one attribute byte] worked: the bonus dimming is followed by second sprite and Layer 2 palettes, picked from one attribute byte
+- [deferred Open: reconsider when the shared lesson cards are next extended] worked: count the instructions a plotter fetches, call to return, over the recording: here one number for each kind and shift, so the hook can give R back exactly
+- [deferred Open: reconsider when the shared lesson cards are next extended] worked: prove a double-buffered game with the model map + figure table = picture; boss traces in the hidden screen look like scenery to a "clean before the plots" test
+- [deferred Open: reconsider when the shared lesson cards are next extended] failed: a flip that waits in HALT belongs to the next frame; take the new picture after the HALT, not at the call, or passes of one frame look wrong
+- [local: the cut wand comes from this game's own table] worked: forced play with two players found the one rule the recording does not show (the wand cut at the right edge)
+- [deferred Open: reconsider when the shared lesson cards are next extended] process: the shared cache was not taken: it knows one tile size and puts its patterns up at once; a list is made a pass ahead: no place still shown is overwritten, and the own cache keeps two lists of places in use
+- [local: only this engine keeps two pattern lists in use] failed: an unshown list re-marked shown places and the dissolve uploaded into them; mark the shown list again first
+- [local: this engine's tile list is made at build time] worked: leaving mask dots out of the outline empties some tiles; keep a tile wherever an outline could go, one pattern per need
+- [deferred Open: reconsider when the shared lesson cards are next extended] failed: a design named a picture as never reached (0xA827), but the game changes the pointer to it in play; only listing every (record place, picture address) pair shows that. Found by the first picture compare in B1
+- [deferred Open: reconsider when the shared lesson cards are next extended] failed: a planned hook site (0xB58E) is a byte the game itself rewrites (DI in play, NOP on its pages); check planned sites for writes over the whole recording. Found by B1
+- [deferred Open: reconsider when the shared lesson cards are next extended] failed: R counts of a plotter cut at the screen's edge were taken from the cases the recording shows; run the plotter in the simulator for every x case. Found by B1
+- [deferred Open: reconsider when the shared lesson cards are next extended] failed: the wand plot's range ended at 0xAF00; its cut variants run to 0xB004 (they write operands 0xAFA5, 0xAFCA before use)
+- [deferred Open: reconsider when the shared lesson cards are next extended] worked: original and hook run from one state at each hook, pictures compared at each screen change: a wrong tile, line or R shows at once
 
 ## Friction
 - reuse: [none: nothing to reuse yet]
-- retries: [none]
-- environment: [none]
-- hand-rolled: [none]
-- scratch: [none]
+- retries: [local: three rounds on this engine's own verifier and outline] outline corners, then left-out dots keyed by bytes instead of tile number.
+- environment: [none: no git, harness or network workaround]
+- hand-rolled: [local: a corner counter for this engine's tiles] and picture rows for the bosses, kept out of the repo.
+- scratch: [local: throwaway probes] boss starts, colour and tile counts, dropped.
+
+## Open
+- Shared lesson cards: counting R per plotter, flips that wait in HALT, picture addresses changed in play, hook sites the game rewrites.
 
 ## Technique use
-- patch.restore-speed: chosen in the design
-- patch.display-atomic-switch: chosen in the design
-- patch.preserve-r: chosen in the design
+- patch.restore-speed: used
+- patch.display-atomic-switch: used
+- patch.preserve-r: used
 - optimise.pattern-cache: used, own code (see Lessons): 128 places for 1,130 tiles
 
 ## Lesson use

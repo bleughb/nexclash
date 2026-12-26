@@ -61,15 +61,15 @@
   },
   "sprites": {
    "file": "rod_land_sprites.nex",
-   "md5": "b0ef226f24b5b9f68e88a5466d007923"
+   "md5": "f9c41f351e7ad530bb2c730e3f7149b6"
   },
   "sprites_nooutline": {
    "file": "rod_land_nooutline.nex",
-   "md5": "f2aded53f5227344d853188476543a1f"
+   "md5": "e0339446868f34ae9e1a083f89f33d36"
   },
   "sprites_white": {
    "file": "rod_land_white.nex",
-   "md5": "137cf6ada3a6eada6d5004c6ae6a6aa1"
+   "md5": "6c7595b0d33ec9a4e8acb80c17a028ad"
   }
  },
  "repro": [],
@@ -140,11 +140,11 @@
   "next_experiment": "hardware: the figures show and go with the scene's dissolve"
  },
  "built_from": {
-  "sources": "a6ecc944cb5c9ac2",
+  "sources": "8b769ae55582631a",
   "outputs": {
-   "sprites": "b0ef226f24b5b9f68e88a5466d007923",
-   "sprites_nooutline": "f2aded53f5227344d853188476543a1f",
-   "sprites_white": "137cf6ada3a6eada6d5004c6ae6a6aa1"
+   "sprites": "f9c41f351e7ad530bb2c730e3f7149b6",
+   "sprites_nooutline": "e0339446868f34ae9e1a083f89f33d36",
+   "sprites_white": "6c7595b0d33ec9a4e8acb80c17a028ad"
   }
  },
  "results": [
@@ -154,7 +154,7 @@
    "scope": "the recording",
    "evidence": "games/rod_land.md#build",
    "status": "pass",
-   "build": "b0ef226f"
+   "build": "f9c41f35"
   }
  ]
 }

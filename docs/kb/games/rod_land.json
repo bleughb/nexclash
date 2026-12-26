@@ -28,7 +28,7 @@
   "tail": "tail at 0x5B00 (printer buffer never used by the game)",
   "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/rod_land.json)",
  "routines": [
   {
    "routine": 41540,
