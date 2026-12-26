@@ -16,6 +16,15 @@ ALT_PAGE = 24                   # not-address: Next page of alt ROM image 1
 BUF_PAGE = 28                   # not-address: three pages of the second buffer (the asm's BUFPG)
 SCR_PAGE = 32                   # not-address: three pages of the second screen (the asm's SCRPG)
 ST_PAGE = 31                    # not-address: the state page (the asm's STPG)
+FIG_PAGE, FIG_PAGES = 35, 5     # not-address: the figures' pages (the asm's FIGPG)
+FIG_EACH = 28                   # pictures a page, each 2 x BALL_BYTES (even and odd dot)
+BALL_ROWS, BALL_WIDE, MARK_ROWS, MARK_WIDE = 16, 9, 18, 10
+BALL_BYTES, MARK_BYTES = BALL_ROWS * BALL_WIDE, MARK_ROWS * MARK_WIDE
+FIG_MARKS = 0x1200              # not-address: the marks' place in the last page (the asm's FIGMARK)
+FREE_AT, KEEP_AT, MASKS_AT = 0x480, 0x800, 0xC00     # not-address: places in the state page (v_free, KEEPTAB, MASKS)
+PICS_AT, ROUND_AT = 0xBA00, 0xC600      # not-address: the game's 16 x 16 pictures, the balls' one mask
+MARKS = (0x6B, 0x6D)            # not-address: picture numbers: question mark, arrow
+IMAGES = [(n, 0 if n < 32 else 1 if n < 64 else 2) for n in range(96)] + [(n, 0) for n in range(32, 64)]     # picture, kind
 TAIL = 0x5E60                   # not-address: free over the whole recording (notes: Memory scan)
 KINDS = ('bobby', 'brother', 'enemy', 'mark')
 KINDTAB = 0x400                 # not-address: offset in the state page: body, inside, outline a kind
@@ -31,6 +40,60 @@ HOOKS = (('local.pass.begin', 'e_pass', 3), ('local.ball.plot', 'e_ball', 3), ('
 
 def load_profile():
     return enginekit.load_profile(GAME)
+
+
+def keep_table():
+    """4 x 256 bytes: what 8 dots of scenery leave of the figures' four bytes (two dots each)."""
+    out = bytearray()
+    for k in range(4):
+        for m in range(256):
+            two = m >> (6 - 2 * k) & 3
+            out.append((0 if two & 2 else 0xF0) | (0 if two & 1 else 0x0F))
+    return bytes(out)
+
+
+def _figure(ram, picture, row, odd):
+    """One figure at an even or odd dot as (picture bytes, mask bytes): row = body, inside, outline. A mark (it has no ring of its
+    own) gets its outline round it and a box one dot larger on every side; the mask is 0xF where the figure has no dot."""
+    np = _np()
+    at = lambda a: np.unpackbits(np.frombuffer(bytes(ram[a - BASE_AT:a - BASE_AT + 32]), np.uint8)).reshape(16, 16) == 1
+    ball = picture not in MARKS
+    ink = np.pad(at(PICS_AT + 32 * picture), 1)
+    solid = ink | np.pad(at(ROUND_AT if ball else PICS_AT + 32 * picture + 32), 1)      # a mark's mask follows its picture
+    s = np.pad(solid, 1)
+    around = (s[:-2, 1:-1], s[2:, 1:-1], s[1:-1, :-2], s[1:-1, 2:])
+    inner = solid & around[0] & around[1] & around[2] & around[3]
+    added = ~solid & (around[0] | around[1] | around[2] | around[3]) & (not ball)
+    ix = np.zeros(solid.shape, np.uint8)
+    ix[solid & ~ink], ix[ink & inner], ix[ink & ~inner | added] = row
+    drawn = solid | added
+    if ball:
+        ix, drawn = ix[1:-1, 1:-1], drawn[1:-1, 1:-1]
+    wide = 2 * (BALL_WIDE if ball else MARK_WIDE)
+    full, keep = np.zeros((len(ix), wide), np.uint8), np.full((len(ix), wide), 15, np.uint8)
+    full[:, odd:odd + ix.shape[1]] = ix
+    keep[:, odd:odd + ix.shape[1]][drawn] = 0
+    return tuple((a[:, 0::2] << 4 | a[:, 1::2]).tobytes() for a in (full, keep))
+
+
+def figure_pages(ram, table):
+    """The figures' pages and masks from the game's own pictures (ram = 0x4000-0xFFFF) and the kinds table (4 x body, inside,
+    outline). -> (FIG_PAGES pages, 6 x 256 bytes of masks)."""
+    out, masks = bytearray(FIG_PAGES * PAGE), bytearray(6 * 256)
+    for n, (picture, kind) in enumerate(IMAGES):
+        for odd in (0, 1):
+            d, m = _figure(ram, picture, table[kind], odd)
+            at = n // FIG_EACH * PAGE + (2 * (n % FIG_EACH) + odd) * BALL_BYTES
+            out[at:at + BALL_BYTES] = d
+            masks[256 * odd:256 * odd + BALL_BYTES] = m
+    for n, picture in enumerate(MARKS):
+        for odd in (0, 1):
+            d, m = _figure(ram, picture, table[3], odd)
+            k = 2 * n + odd
+            at = (FIG_PAGES - 1) * PAGE + FIG_MARKS + k * MARK_BYTES
+            out[at:at + MARK_BYTES] = d
+            masks[256 * (2 + k):256 * (2 + k) + MARK_BYTES] = m
+    return bytes(out), bytes(masks)
 
 
 def is_bobby_bearing(snap):
@@ -74,7 +137,11 @@ class Patch:
             st[KINDTAB + 3 * i:KINDTAB + 3 * i + 3] = bytes((body, inside, edge if outline else 0))
         for i, row in (kinds or {}).items():
             st[KINDTAB + 3 * i:KINDTAB + 3 * i + 3] = bytes(row)
+        st[FREE_AT:FREE_AT + 128] = bytes(range(128))       # every pattern is free
+        st[26] = 128                                        # the asm's v_nfree
+        st[KEEP_AT:KEEP_AT + 1024] = keep_table()
         self.state0 = bytes(st)
+        self.figures = bytes(FIG_PAGES * PAGE)              # made from the snapshot's own pictures (apply)
         self.sites = []
         for name, sym, n in HOOKS:
             old = T.expected(name)[:n]
@@ -86,6 +153,9 @@ class Patch:
             raise ValueError('Not the supported Bobby Bearing snapshot')
         n = hwaddr.BANK_SIZE
         ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
+        kinds = [self.state0[KINDTAB + 3 * i:KINDTAB + 3 * i + 3] for i in range(4)]
+        self.figures, masks = figure_pages(ram, kinds)
+        self.state0 = self.state0[:MASKS_AT] + masks + self.state0[MASKS_AT + len(masks):]
         for a, old, new in self.sites:
             if bytes(ram[a - n:a - n + len(old)]) != old:
                 raise ValueError('unexpected code at %04X' % a)
@@ -94,7 +164,8 @@ class Patch:
         half = bytes(hwaddr.BANK_SIZE // 2)
         self.extra_banks = {ALT_PAGE // 2: self.page + half, BUF_PAGE // 2: half + half,
                             ST_PAGE // 2: half + self.state0, SCR_PAGE // 2: half + half,
-                            SCR_PAGE // 2 + 1: half + half}
+                            SCR_PAGE // 2 + 1: half + self.figures[:PAGE],
+                            FIG_PAGE // 2 + 1: self.figures[PAGE:3 * PAGE], FIG_PAGE // 2 + 2: self.figures[3 * PAGE:]}
 
 
 class PlainPatch(tailplace.PlainAltrom):
@@ -154,7 +225,7 @@ def boot_check(nex, z80, patch):
 
 COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', GAME + '_colours.json')
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
-            'roles': dict(made='sprites are built from the plotter at run time', kinds=KINDS, body=1, inside=2, outline=3),
+            'roles': dict(made='sprites are put together from the figures at run time', kinds=KINDS, body=1, inside=2, outline=3),
             'note': 'figure parts only (the "figures" section): body, inside, outline of bobby, brother, enemy, mark'}
 scenery_map = scenerypaint.ula_map      # the room's colours are the screen's cells
 PARTS_AT = PAGE + KINDTAB               # offset of the kinds table in its .nex bank (the state page is an upper half)
@@ -173,20 +244,26 @@ def _kinds_bank(nex):
 
 
 def dress_figures(nex, rules):
-    """A paint file's "figures" section as data: the kinds table the hooks read (body, inside, outline entries)."""
+    """A paint file's "figures" section as data: the kinds table (body, inside, outline entries), and the figures made anew
+    from the game's own pictures with it."""
     from . import figpaint, recolour as rc
     bank, data = _kinds_bank(nex)
+    banks = rc.banks(nex)
     new = bytearray(data)
     for i, k in enumerate(KINDS):
         rule = figpaint.rule_for(rules, k)
         for j, part in enumerate(figpaint.PARTS):
             if part in rule:
                 new[PARTS_AT + 3 * i + j] = rule[part]
-    return rc.splice(nex, {bank: bytes(new)})[0]
+    table = [new[PARTS_AT + 3 * i:PARTS_AT + 3 * i + 3] for i in range(4)]
+    figures = figure_pages(banks[5] + banks[2] + banks[0], table)[0]
+    first = SCR_PAGE // 2 + 1
+    return rc.splice(nex, {bank: bytes(new), first: banks[first][:PAGE] + figures[:PAGE], first + 1: figures[PAGE:3 * PAGE],
+                           first + 2: figures[3 * PAGE:]})[0]
 
 
 def recolour(nex, cmap):
-    """No sprite pictures lie in the .nex (the hooks make them): the map holds only the "figures" section (dress_figures)."""
+    """The figures in the .nex are made from the kinds table: the map holds only the "figures" section (dress_figures)."""
     _kinds_bank(nex)
     if cmap:
         raise ValueError('Bobby Bearing: only the "figures" section can be painted')
@@ -210,7 +287,7 @@ def colour_identity(peek):
 # game's buffer (room and scenery apart from the balls) follows every plot and every rectangle copied to the screen; after
 # every pass the original's screen must be the model's, and the build's sprite layer must be the model's balls dot for dot.
 
-JOIN = {'pass': 3, 'scen': 3, 'end': 4, 'copy': 4, 'open': 4, 'bob1': 4, 'bob2': 3, 'mark': 3, 'hide': 3}     # bytes on to the join
+JOIN = {'pass': 3, 'scen': 3, 'end': 4, 'copy': 0x2C, 'open': 0x11, 'bob1': 4, 'bob2': 3, 'mark': 3, 'hide': 3}     # not-address: bytes on to the join (copy, open: the whole rectangle or cell, which the hook may copy itself)
 HOOKPC = {S(n): k for k, (n, _, _) in zip(('pass', 'ball', 'scen', 'end', 'copy', 'open', 'bob1', 'bob2', 'mark', 'hide'), HOOKS)}
 PLOTTER = 0x809D                # not-address: the game's ball plotter (unit cases)
 PLOT_LOOP = S('local.ball.plot') + 3
@@ -221,6 +298,8 @@ OBS = {0x7582: 'bobby', 0x763F: 'bobby', 0x75E0: 'other', 0x7AD6: 'other', 0x82D
        0x93A7: 'opened', 0x7473: 'digits', 0x728E: 'tag'}     # not-address: places the model watches, nothing patched
 PCS = sorted(set(OBS) | set(HOOKPC))
 PANEL = {(0xA8, 0x05, 2), (0xA8, 0x00, 6), (0xB0, 0x03, 0), (0xAD, 0x04, 5), (0xAD, 0x01, 3)}   # line, column byte, shift
+OWE_AT = 40                     # the asm's v_owe: what the hooks owe the game, 8 T each
+COPY_STEPS = (0x9459, 0x9461)    # not-address: operands of the game's copy: back to the line's start on the screen, on in the buffer
 STACK_MAX = 48                  # bytes of stack a hook may use below the game's SP
 
 
@@ -245,27 +324,30 @@ def _word(mem, a):
 
 
 class Next(hooklib.NextModel):
-    """hooklib's Next with the two memory slots the hooks page: 0 (a page of the second buffer) and 2 (the state page)."""
+    """hooklib's Next with the memory slots the hooks page: 0 (a page of the second buffer or screen), 2 (the state page) and 5 (figures, second screen)."""
+
+    HOME = {0: 0xFF, 2: 10, 5: 5}               # not-address: slot: page, as the game has them
 
     def __init__(self, sim, patch, **k):
         half = bytes(PAGE)
         self.pages = {BUF_PAGE + i: bytearray(half) for i in range(3)}
         self.pages.update({SCR_PAGE + i: bytearray(half) for i in range(3)})
         self.pages[ST_PAGE] = bytearray(patch.state0)
-        self.slots = {0: 0xFF, 2: 10}
+        self.pages.update({FIG_PAGE + i: bytearray(patch.figures[i * PAGE:(i + 1) * PAGE]) for i in range(FIG_PAGES)})
+        self.slots = dict(self.HOME)
         self.kept = {}
         hooklib.NextModel.__init__(self, sim, **k)
 
     def fresh(self, flat):
         """Another event: the machine's 64K are replaced; what the hooks keep stays."""
         self.sim.memory[:] = flat
-        self.slots = {0: 0xFF, 2: 10}
+        self.slots = dict(self.HOME)
         self.kept = {}
         self.events = []
 
     def nextreg(self, reg, v):
         hooklib.NextModel.nextreg(self, reg, v)
-        if reg not in (0x50, 0x52):             # not-address: NextReg numbers
+        if reg not in (0x50, 0x52, 0x55):       # not-address: NextReg numbers
             return
         s = reg - 0x50                          # not-address: NextReg number
         at, old = s * PAGE, self.slots[s]
@@ -359,7 +441,7 @@ class Pair:
         diff = [i for i in hooklib.CMP if ro[i] != rp[i]]
         if diff:
             f.append(('registers differ', tuple(diff), [ro[i] for i in diff], [rp[i] for i in diff]))
-        if nx.slots != {0: 0xFF, 2: 10}:
+        if nx.slots != nx.HOME:
             f.append(('memory slots not put back', dict(nx.slots)))
         if nx.nr[7] & 3 != was:
             f.append(('speed not restored', nx.nr[7] & 3, was))
@@ -717,7 +799,7 @@ class Checker:
                 self.c['figure dots compared'] += int((m.sx > 0).sum())
                 self.c['visible cells checked'] += int(m.sx.reshape(24, 8, 32, 8).any(axis=(1, 3)).sum())     # not-address: cells
                 self.c['most sprites'] = max(self.c['most sprites'], sum(1 for a in pair.nx.attrs if a[3] & 0x80))
-                self.c['most boxes'] = max(self.c['most boxes'], pair.nx.pages[ST_PAGE][1])
+                self.c['most boxes'] = max(self.c['most boxes'], pair.nx.pages[ST_PAGE][2])     # the asm's v_nold
                 for i in np.unique(lay[lay > 0]).tolist():
                     self.c['dots of palette entry %d' % i] += 1
             elif kind == 'open':
@@ -789,7 +871,8 @@ class Case:
         self.pair = pair or Pair(patch)
         nx = self.pair.nx
         for k, v in nx.pages.items():
-            v[:] = patch.state0 if k == ST_PAGE else bytes(PAGE)
+            if k < FIG_PAGE:
+                v[:] = patch.state0 if k == ST_PAGE else bytes(PAGE)
         nx.attrs[:] = [[0] * 5 for _ in range(128)]
         nx.pattern[:] = bytes(16384)                # not-address: the size of the pattern memory
         nx._shown = None
@@ -799,6 +882,7 @@ class Case:
         self.model = Screen(_table(patch))
         self.speed = speed
         self.faults = []
+        self.copies = 0
 
     def poke(self, a, *values):
         self.ram[a - BASE_AT:a - BASE_AT + len(values)] = bytes(values)
@@ -849,6 +933,10 @@ class Case:
         w = min(w, ACROSS - col)
         self.poke(S('local.copy.rows'), rows)
         self.poke(S('local.copy.width'), w)
+        self.poke(COPY_STEPS[0], 256 - w)           # the two steps the game makes from the width before it copies
+        self.poke(COPY_STEPS[1], ACROSS - w)
+        self.copies += 1                            # nothing, a part or all of the copy is the hook's
+        self.pair.nx.pages[ST_PAGE][OWE_AT:OWE_AT + 2] = (0, 300, 3000)[(self.copies + line // 8 + col) % 3].to_bytes(2, 'little')
         off = line * ACROSS + col
         scr = BASE_AT + ((line & 0xC0) << 5 | (line & 7) << 8 | (line & 0x38) << 2 | col)     # not-address: screen address bits
         R = self.regs(S('local.copy.rect'), self.R0[12], push=(scr,), hl=VIEW, de=off)
@@ -970,6 +1058,25 @@ def _unit_cases(patch, states, enough, c):
             k.end()
             k.compare('%s first, picture %d at %d,%d' % (first, n, dy, dx))
             done('scenery', k)
+    # two figures of a pass one over the other, also across two pages of the buffer (lines 64 and 128), a crushed one among them,
+    # then scenery over both
+    for line in (57, 80, 119):
+        for under, over in ((0x00, 0x25), (0x45, 0x6B), (0xFF, 0x03), (0x6D, 0xFF)):
+            for dy, dx, shift in ((0, 0, 6), (5, 1, 1), (-7, -1, 4), (12, 0, 7)):
+                k = Case(patch, state, pair=pair)
+                for pic, y, x, s in ((under, line, 12, 2), (over, line + dy, 12 + dx, shift)):
+                    kind = 1 if pic in (0x25, 0xFF) else 3 if pic in MARKS else pic // 32
+                    plot_and_show(k, pic, y, x, s, kind, bob=(0, 0), what='%02X over %02X' % (over, under))
+                if dy == 5:
+                    pic_at = 0x9A00                 # not-address: the first 32 x 32 picture, ink then mask
+                    d = np.frombuffer(bytes(k.peek(pic_at, 256)), np.uint8)
+                    where = VIEW + (line - 20) * ACROSS + 13
+                    k.event('scen', k.regs(S('local.scenery.plot'), k.R0[12], hl=where, de=pic_at), 'over two')
+                    k.model.scenery(where, d[:128].reshape(32, 4), d[128:].reshape(32, 4))
+                k.copy(line - line % 8 - 8, 10, rows=6, w=8)
+                k.end()
+                k.compare('%02X over %02X by %d,%d at line %d' % (over, under, dy, dx, line))
+                done('two figures', k)
     # a new room opens cell by cell over figures: each cell takes its own dots off
     for line, col in ((80, 12), (17, 0), (176, 29)):
         k = Case(patch, state, pair=pair)
@@ -1010,6 +1117,20 @@ def _unit_cases(patch, states, enough, c):
     k.end()
     k.compare('a pass that restores the place')
     done('kept figures', k)
+    # the figures of the pass before are out of the buffer: two that overlap where a third one was
+    k = Case(patch, state, pair=pair)
+    plot_and_show(k, 0x00, 80, 12, 0, 0)
+    k.copy(80, 12)
+    k.end()
+    k.event('pass', k.regs(S('local.pass.begin'), k.R0[12]))
+    k.model.ix[:] = 0
+    k.pair.nx.pages[ST_PAGE][0] = 1
+    plot_and_show(k, 0x00, 64, 11, 0, 0)
+    plot_and_show(k, 0x45, 72, 12, 4, 2)
+    k.copy(64, 10, rows=5, w=6)
+    k.end()
+    k.compare('two figures where one was a pass before')
+    done('kept figures', k)
     # Bobby's place: his own entry, not the question mark's
     k = Case(patch, state, pair=pair)
     for flag, place in ((0x20, 0x3B52), (0x6B, 0x3B3E)):
@@ -1045,22 +1166,28 @@ def _rom_with(old, new):
     return code.replace(old, new)
 
 
-NEGATIVES = (       # rule -> (bytes of the hooks, bytes of the broken build)
-    ('brothers in the evil bearings\' colour', None),
-    ('a stunned Bobby in his brothers\' colour', ('ed523e0120', 'ed523e0118')),
+NEGATIVES = (       # rule -> (bytes of the hooks, bytes of the broken build), or a wrong row of the kinds table
+    ('brothers in the evil bearings\' colour', {1: ROLE_ENTRIES['enemy']}),
+    ('Bobby without his ring', {0: ROLE_ENTRIES['bobby'][:2] + (0,)}),
+    ('a stunned Bobby in his brothers\' colour', ('ed52d1060120', 'ed52d1060118')),
     ('a crushed ball\'s four dots forgotten', ('7ac60457', '7ac60057')),
     ('the panel\'s balls taken as figures', ('a80502a80006', '000000000000')),
-    ('scenery does not cut a ball', ('7ee60f77', '7ee6ff77')),
-    ('an opened cell keeps its figure', ('36003e01', '36003e00')),
-    ('a copied rectangle not looked at', ('36012c0d', '36002c0d')),
-    ('old figures left in the buffer', ('b7c8472140', 'b7c9472140')),
-    ('the plotter\'s flags not handed back', ('2e42', '2e00')),
-    ('the speed not handed back', ('3a0740ed9207', '3e0300ed9207')),     # LD A,(v_speed) -> LD A,3
-    ('the question mark\'s place taken for Bobby\'s', ('fe6b28', 'fe0028')),
+    ('scenery does not cut a ball', ('0aa67723', '0a7e7723')),
+    ('an opened cell keeps its figure', ('c60432cb403e20', 'c60032cb403e20')),
+    ('a copied rectangle not looked at', ('347d121c', '347d1200')),
+    ('old figures left in the buffer', ('3e1ccd', '3e20cd')),
+    ('old figures left on the second screen', ('3e20cd', '3e1ccd')),
+    ('a ball over another without its mask', ('0aa6ebb6', '0a7eebb6')),
+    ('a ball across two pages of the buffer', ('cb6a20', 'cb7a20')),
+    ('the rectangle\'s copy a line short', ('3e08d5012000', '3e07d5012000')),
+    ('an opened cell copied a line short', ('06081a7724', '06071a7724')),
+    ('the plotter\'s flags not handed back', ('dd360c42', 'dd360c00')),
+    ('the speed not handed back', ('e603f5d5', 'f603f5d5')),              # AND 3 -> OR 3 on the speed that is kept
+    ('the question mark\'s place taken for Bobby\'s', ('3a2ffefe6b28', '3a2ffefe0028')),
     ('no ring of outline', ('2fa06f', 'af006f')),
     ('the question mark without its outline', ('fe033e0020', 'fe073e0020')),
-    ('patterns written while on show', ('ee40', 'ee00')),
-    ('IX not handed back', ('e1d1c1f1dde1', 'e1d1c1f1dd21')),
+    ('patterns written while on show', ('353dc680', '003dc680')),
+    ('IX not handed back', ('dde1e1d1f1ed9207', 'e100e1d1f1ed9207')),
 )
 
 
@@ -1068,8 +1195,8 @@ def negative_patches(patch=None):
     out = []
     code = bytes(Patch().rom_code)
     for name, rule in NEGATIVES:
-        if rule is None:
-            out.append((name, Patch(kinds={1: ROLE_ENTRIES['enemy']})))
+        if isinstance(rule, dict):
+            out.append((name, Patch(kinds=rule)))
             continue
         old, new = rule
         old, new = bytes.fromhex(old), bytes.fromhex(new)
