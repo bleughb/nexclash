@@ -1386,13 +1386,13 @@ def _player_sheet(ctx):
         png, why = None, '%s: %s' % (type(e).__name__, e)
     ctx['player_sheet'] = png or ''
     ctx.setdefault('report', []).append('PLAYER COLOUR SHEET: %s' % (png or 'none, %s; %s' % (
-        why, 'nobody is asked: the standing answers\' `Player colour:`, else dark white' if ctx['run'].get('mode') == 'bulk' else
+        why, 'nobody is asked: the standing answers\' `Player colour:`, else the notes\' own' if ctx['run'].get('mode') == 'bulk' else
         'ask the colour in words')))
     return None
 
 
 def _player_colour_answered(ctx, ans):
-    """The player's colour in the user's answer and in the notes are the same; no word about it is the default, dark white."""
+    """The player's colour in the user's answer and in the notes are the same; no word about it keeps the notes' default."""
     from nexclash import playercolour, playersheet
     sheet = playersheet.offered(os.path.join(ctx['rundir'], 'design'))
     pick, odd = playercolour.asked(ans, sheet), playercolour.unclear(ans, sheet)
@@ -1405,7 +1405,7 @@ def _player_colour_answered(ctx, ans):
                    % ((playercolour.name(pick), playercolour.NOTE_KEY) + pick))
     if not pick and isinstance(got, tuple) and got[0] == 'chosen':
         raise Need('the notes have a chosen player colour, but the `Approved:` line picks none: copy their words on it there if they gave any '
-                   '(`player colour ...`), else the player is dark white')
+                   '(`player colour ...`), else the player has the original\'s own colour, dark white where it has none')
 
 
 def _a1_approved(ctx):

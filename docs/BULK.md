@@ -40,7 +40,7 @@ Written by the owner, in their words, dated. The runner never writes or changes 
     - Outlines: <yes, ...>                   (no line: the rule below, on for single-colour sprites; `no`: the owner wants none)
     - Colour differs: <a figure whose data names another colour than the original shows: which fixed colour it gets>
     - Colour none: <a figure with no colour in its data: how its fixed colour is chosen, never from the cell>
-    - Player colour: <e.g. bright yellow>  (no line: dark white; never parks)
+    - Player colour: <e.g. bright yellow>  (only where the original gives none; no line: dark white; never parks)
     - Unconvertible: <what the hooks cannot convert>
     - Pace threshold: 0.96                  (the least converted / original pass ratio; 0.96 is the minimum and the default)
     - Controls: <e.g. the game's own keys>   (A0: no key the machine tried did anything; no question, its keys stand)
@@ -240,16 +240,17 @@ character changing colours. Also for this one, (and every other game) - all the 
 It replaces Default 4's colour as "the colour the original shows" (2026-12-19), which builds read from the screen cell
 under each figure at run time, so figures flickered colour as they moved:
 
-- Colour: one fixed colour per figure, chosen once, never sampled from the screen at run time. The main player's body is
-  dark white (Spectrum white, not bright) unless the person making it picks another colour (`- Player colour: chosen ink N,
-  bright B: <who>, YYYY-MM-DD, "<their words>"`; `game ink N` only offers the game's own as the option `Player in game colour`, which B2 requires). A1 shows them the choice as a picture. `python
+- Colour: one fixed colour per figure, chosen once, never sampled from the screen at run time. A main player with a
+  colour of its own in the original, black included, keeps it (owner, 2026-12-26: "not every game should have a white character"):
+  `- Player colour: game ink N, bright B: <evidence>`, or `game by level: <evidence>`. Dark white (not bright) only where it takes
+  each cell's colour: `dark white: <evidence>`. The person making it may pick another (`chosen ink N, bright B: <who>, YYYY-MM-DD, "<their words>"`). A1 shows them the choice as a picture. `python
   tools/runner.py -d FOLDER player` draws frames with their pixel scale, from the run's recording or, with none (or `--keys`), from
   the snapshot played with the start keys and moves; pick one where the figure the keys move stands clear of others and of
   detail, run it again with `FRAME X,Y` (a point on its middle) and copy the `- Player figure: frame N,
   X0,Y0-X1,Y1: <evidence>` line it prints (a player who stays put over a scrolling view too: a frame with a plain part behind
   him). `check` then makes `design/player_colours.png` in the run folder (never committed), the outline as the notes give it:
   look at it, the whole player and nothing else is in the new colour, or take another frame. `not told: <why>` only where the frames do not
-  show who the player is, or there is no recording and the start keys are not known; the colour is then asked in words. In bulk the answers' `Player colour:` key, else dark white, never a question. Two players: each its own fixed colour, player 1 the
+  show who the player is, or there is no recording and the start keys are not known; the colour is then asked in words. In bulk the notes' own colour, else the answers' `Player colour:` key, else dark white, never a question. Two players: each its own fixed colour, player 1 the
   chosen one (the toolkit's default, not the owner's words). Each other figure type gets one colour. A figure follows varying colours only
   where the game itself writes that figure's own colours: `- Figure colours: game: <figure>, <figure>: <evidence>`: it covers those figures only (`by type: <evidence>` where
   two types share one shape in their own fixed colours). A colour the original never shows fails item f unless the owner
