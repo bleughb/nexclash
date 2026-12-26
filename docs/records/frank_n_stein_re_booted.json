@@ -3,7 +3,6 @@
  "game": "Frank N Stein Re-booted (Colin Stewart, 2011, 48K)",
  "doc": "frank_n_stein_re_booted.md",
  "engine": "frank_n_stein_re_booted",
- "plain_rom": "sinclair",
  "reference": "frank_n_stein_re_booted",
  "inputs": {
   "snapshot": {
@@ -57,11 +56,11 @@
  "outputs": {
   "plain": {
    "file": "frank_n_stein_re_booted.nex",
-   "md5": "0c1f4f0203495e931a9e954a0e222641"
+   "md5": "b0c9b0f601d99db37d1c3b29c26f04dd"
   },
   "sprites": {
    "file": "frank_n_stein_re_booted_sprites.nex",
-   "md5": "1151822ecf09541a5c666c401c5cd469"
+   "md5": "594941f0d262a10150b31284cff4bd32"
   }
  },
  "repro": [],
@@ -103,10 +102,11 @@
   "decision": "figures as sprites, the mover runs on without its stores",
   "next_experiment": "hardware: the figures show, no flicker, floors and deaths as before"
  },
+ "plain_rom": "sinclair",
  "built_from": {
-  "sources": "f616e8ccb5f7ceec",
+  "sources": "68204993a7a29bb6",
   "outputs": {
-   "sprites": "1151822ecf09541a5c666c401c5cd469"
+   "sprites": "594941f0d262a10150b31284cff4bd32"
   }
  },
  "results": [
@@ -116,7 +116,7 @@
    "scope": "the recording and forced scenes",
    "evidence": "games/frank_n_stein_re_booted.md#verify-b2",
    "status": "pass",
-   "build": "1151822e"
+   "build": "594941f0"
   }
  ],
  "rom_paths_known": [
