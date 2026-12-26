@@ -11,6 +11,8 @@ entry of its part only: give that part one of the free entries and the figure no
 An engine declares, and needs no other code for it:
   RECOLOUR['roles'] = dict(banks=(13,), body=1, inside=2, outline=3)     patterns from the first byte of the first bank;
       optional: at (first byte), count (how many patterns, when the bank holds other data behind them), bare = {kind: why it can have no outline (an opaque tile)},
+      open = {'kind:picture': why} for pictures whose drawing leaves the outline open somewhere on purpose (along a ground shadow)
+      and whose sprites have no room there: an outline given to them fills only what the sprites hold,
       insides = {kind: entry} for kinds whose inside is another entry than `inside`
   paint_figures(nex) -> {'kind' or 'kind:picture': (columns, [pattern numbers, by rows; None = no sprite there])}
       or, sprites that lie on no grid: ('at', [(x, y, pattern number), ...]), dots from the figure's corner
@@ -47,6 +49,8 @@ def problems(r):
     for k, n in (r.get('insides') or {}).items():
         if type(n) is not int or not 1 <= n <= 15 or n in (r['body'], r['outline']):
             return ['insides %s: %r is no palette entry of its own' % (k, n)]
+    if any(len(str(w).split()) < 3 for w in (r.get('open') or {}).values()):
+        return ['open: each picture needs a reason of three words or more']
     out = [] if all(1 <= n <= 15 for n in v) else ['a part is no palette entry 1-15']
     return out + ([] if len(set(v)) == 3 else ['body, inside and outline must be three entries: %s' % v])
 
@@ -126,9 +130,9 @@ def apply(data, figures, r, rules):
         new = {p: next((rule[q] for q in PARTS if v == own_[q] and q in rule), v) for p, v in px.items()}
         if rule.get('outline') and name.split(':')[0] not in r.get('bare', {}) and r['outline'] not in px.values():
             lost = room(px, fig, r)
-            if lost:
+            if lost and name not in (r.get('open') or {}):
                 raise ValueError('figures %s: no margin for an outline (%d pixels)' % (name, len(lost)))
-            new.update((p, rule['outline']) for p in figoutline.outline(px))
+            new.update((p, rule['outline']) for p in figoutline.outline(px) if p not in lost)
         for ox, oy, p in pieces(fig):
             own = pattern(data, p)                       # a dot another sprite of the figure holds stays that one's
             dot = lambda x, y: new.get((ox + x, oy + y), 0) if (x, y) in own or (ox + x, oy + y) not in px else 0     # noqa: E731,B023
@@ -206,7 +210,7 @@ def check(nex, mod):
     loose = [p for p in range(len(data) // PAT) if p not in used and any(data[PAT * p:PAT * p + PAT])]
     if loose:
         bad.append('patterns in no figure: %s' % loose[:8])
-    tight, lined = [], 0
+    tight, lined, may, needs = [], 0, r.get('open') or {}, set()
     for name, fig in sorted(figs.items()):
         try:
             px = pixels(data, fig)
@@ -214,12 +218,16 @@ def check(nex, mod):
             return bad + ['%s: %s' % (name, e)], ''
         lined += r['outline'] in px.values()
         if name.split(':')[0] not in bare and room(px, fig, r):
-            tight.append(name)
+            needs.add(name)
+            if name not in may:
+                tight.append(name)
     if not figs:
         bad.append('no figure')
     lone = sorted(set(r.get('insides') or {}) - {n.split(':')[0] for n in figs})
     if lone:
         bad.append('insides names no figure: %s' % ', '.join(lone[:6]))
+    if set(may) - needs:
+        bad.append('open names pictures that have their margin, or none: %s' % ', '.join(sorted(set(may) - needs)[:6]))
     if tight:
         bad.append('no 1-pixel margin round %d of %d figures: %s' % (len(tight), len(figs), ', '.join(tight[:6])))
     else:
@@ -233,7 +241,7 @@ def check(nex, mod):
         except ValueError as e:
             bad.append(str(e))
     return bad, '%d figures, %d with an outline, margin round all%s; %d palette entries free for painting' % (
-        len(figs), lined, ' but %s' % ', '.join(sorted(bare)) if bare else '', len(free(r)))
+        len(figs), lined, ' but %s' % ', '.join([*sorted(bare), *sorted(may)]) if bare or may else '', len(free(r)))
 
 
 def option(mod, out, name, say=print):
@@ -317,6 +325,12 @@ def selfcheck():
          'a pattern of no figure passed')
     few = types.SimpleNamespace(RECOLOUR={'roles': dict(r, count=2)}, paint_figures=lambda n: {'man': (2, [0, 1])})
     want(check(plain, few)[0] == [], 'data behind the counted patterns taken for a pattern')
+    o = types.SimpleNamespace(RECOLOUR={'roles': dict(r, open={'man:0': 'open along the shadow'})}, paint_figures=mod.paint_figures)
+    want(check(tight, o)[0] == [] and 'man:0' in check(tight, o)[1], 'a picture named as open refused')
+    given, small = got(dress(tight, o, {'*': {'outline': 3}})[0]), {(x - 10, y) for x, y in man}
+    want({p for p, v in given.items() if v == 3} == {p for p in figoutline.outline(small) if p[0] >= 0}, 'an open picture: not the outline its sprites hold')
+    want(any('have their margin' in x for x in check(plain, o)[0]), 'open: a picture with its margin passed')
+    want(problems(dict(r, open={'man:0': 'x'})) != [], 'open with no reason passed')
     refused('an outline with no margin', lambda: dress(tight, mod, {'*': {'outline': 3}}))
     refused('an unknown figure', lambda: dress(ring, mod, {'dog': {'body': 4}}))
     refused('a colour 16', lambda: dress(ring, mod, {'*': {'body': 16}}))
