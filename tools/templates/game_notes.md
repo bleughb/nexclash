@@ -27,6 +27,7 @@ Stage: <stage done, what is open>. Inputs: <file names, sha256 first 12, recordi
 - Player figure: <frame N, X0,Y0-X1,Y1: evidence that it is the player (the box fits it; for the colour sheet) | not told: why>
 - Figure outline: <mask | shape | none: evidence>
 - Clean scenery: <possible | not>: <kind of scenery; what decides it; possible: layer, pages, writers to hook (card patch.clean-scenery)>
+- New feature: <none | what the build does and the original does not, option or not, up to 60 characters for the player; one line each, the .nxc shows it>
 - Figure mask: <none | NAME frame N|all X0,Y0-X1,Y1 hole|body: evidence; one line per hole or part to settle>
 - Blitter evaluation: <used | not used because ...> (docs/DDMA.md).
 

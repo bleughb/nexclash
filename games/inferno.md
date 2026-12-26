@@ -19,6 +19,11 @@ Memory: copier window 80, driver 81, store 82-95, saves/SD 123, English 121/127 
   (owned cache 136-215, pinned 122, DDMA 216-223): check the build uses them before relying on them.
 Workflow: failed states, 1/10 sample, ONE gate (--jobs 6); JNext headless before hardware rounds.
 
+## New features
+- New feature: Pilots are saved to and loaded from the SD card
+- New feature: The pilot is saved by itself at each mission start
+- New feature: English text (option Language gives the Czech)
+
 ## Inputs and facts
 - Inferno.tzx: supplied tape, MD5 `335eec35a526f2044455cb87e8c77206`.
 - Inferno1.rzx: supplied level-1 recording, MD5 `4f19c037b054059f47e3301037a33f37`;
@@ -183,6 +188,7 @@ Workflow: failed states, 1/10 sample, ONE gate (--jobs 6); JNext headless before
   DMA/DDMA with current AND pending guards. Hooks keep the CALL stack; page 68 owns state/log/stack.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: Inferno JNext tape trap] JNext rewrites A at ROM PC 056B while its tape trap is on: new code in old tape ROM must avoid that PC. Hooks at 04C6/0574.
 - [card detect.routine-removal §Use / do not use] Skipping the copier kept game RAM equal (L1-4, L6) once
   LD A,R values were fed: exact R/IRQ/copier-RAM preservation was unneeded; disassembly found 9804 logic.
@@ -292,3 +298,6 @@ Workflow: failed states, 1/10 sample, ONE gate (--jobs 6); JNext headless before
 
 ## Stage log
 Moved to [inferno_stage_log.md](inferno_stage_log.md); new entries go at its top.
+
+## Lesson use
+- [none: only "New feature" lines were added]

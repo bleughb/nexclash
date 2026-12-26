@@ -5,6 +5,9 @@ Techniques: `patch.figure-glide`, `patch.whole-altrom-image`, `patch.restore-spe
 ## Next session
 Stage: B2 (verify, look) done after an independent emulator test of the same build; the whole-recording stamp (B3) and a board are open. Inputs: rec_snapshot.z80 sha256 61ddd881bbfb, rec.rzx sha256 53f2f328f8f8, 27490 frames replayed. Start with: `python tools/runner.py -d FOLDER next` (stage B3).
 
+## New features
+- New feature: Smooth movement instead of whole-cell jumps
+
 ## Snapshot and start (0b)
 48K; PC 60375 (0xEBD7); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: rec_snapshot.nex: tail at 0x5B42 (128 bytes no instruction read or wrote over the recording); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
 - Recording proof: 160/162 chunks of Venturama (1992)(Your Sinclair).z80 in the recording's start RAM (99%; needs 64): proved, the recording holds the file to process
@@ -130,6 +133,7 @@ Colour clash: figures take the cells of red, green and blue scenery (survey: 42.
 - Known, to be repaired in the next version: at a change of room the man comes one frame after the room in 33 of 49 changes, in the original in 18 of 49; at leaving he goes one frame early in at most 5 of 45.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: a clash number that counts the drawing of rooms] failed: the survey called the clash clear (42.7 %); what lies under each printed cell showed that figures almost never touch scenery: the gain is smooth steps. Cost: an hour
 - [local: two compiled BASIC games, one library] worked: its library named the printer
 

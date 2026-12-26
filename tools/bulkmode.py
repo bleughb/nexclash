@@ -423,6 +423,15 @@ def palette_problem(before_pic, after_pic, std=None, run=None, only=None, kept=(
 BLINK = 12                   # frames either side of a moment: an original attribute cell that changes within them blinks
 
 
+STAYS = 4                    # times RESTART while the screen is still the one of play: a long death scene, where a start key may quit
+
+
+def _still(a, b):
+    """Are two ULA screens the same scene: ROOM_MATCH or more of the cells that show something in either are alike."""
+    cells = [(x, y) for x, y in ((i % 32, i // 32) for i in range(768)) if _cell_seen(a, x, y) != (bytes(8), 0) or _cell_seen(b, x, y) != (bytes(8), 0)]
+    return sum(_cell_seen(a, x, y) == _cell_seen(b, x, y) for x, y in cells) >= ROOM_MATCH * len(cells)
+
+
 def blink_cells(attrs, at):
     """attrs: {frame: the original's 768 attribute bytes}, around a moment at frame `at`. -> the cells whose attribute blinks
     there: FLASH set, or another value at any frame within BLINK of the moment (power pills, a flashing prompt)."""
@@ -604,7 +613,7 @@ LOOK_ITEMS = (('a', 'it reached play'),
               ('f', 'sprite colours stand out from the background, in the original\'s palette, one fixed colour per figure type'),
               ('g', 'the HUD and scenery unchanged, no item coloured by attribute squares'),
               ('h', 'no gap of a figure filled in: between the legs, under an arm, inside a ring the scenery shows'))
-NO_SPRITE_DEFAULTS = (1, 3, 5)      # figures as sprites, sprite depth, sprites off (tools/trialchecks.py DEFAULTS)
+NO_SPRITE_DEFAULTS = (1, 3, 5)      # figures as sprites, sprite depth, figures shown (tools/trialchecks.py DEFAULTS)
 ROUTE_COVERS = (1, 3, 4, 5)         # what that route has nothing to do for: 4 is the colour of a converted figure
 NO_SPRITE_NA = ('c', 'd', 'e')      # the sprite items: not applicable to a build that converts no figure by design
 
@@ -757,6 +766,7 @@ class _Found(list):
         self.why = {}
 
 
+DEPTH_NEXT = 2               # the original's frames after a moment a reversed depth vote is asked again in
 DEPTH_SEEN = 0.2             # share of an overlap and its ring where the original differs from the build's scenery: its figures are there
 
 
@@ -804,8 +814,15 @@ def depth_votes(before_scr, layer, std=None, after_scr=None):
     return agree, rev
 
 
-def depth_problem(before_scr, layer, std=None, after_scr=None):
+def depth_problem(before_scr, layer, std=None, after_scr=None, next_scrs=()):
+    """A frame may end while the original is copying its picture to the screen, the front figure's box new and the rest old: a
+    reversed vote is no fault when one of the original's next frames (next_scrs) shows as many pixels the right way round and
+    hardly any reversed. A frame that only shows no vote (the figures moved on) excuses nothing."""
     a, r = depth_votes(before_scr, layer, std, after_scr)
+    for scr in next_scrs if r >= DEPTH_MIN and r > a else ():
+        a2, r2 = depth_votes(scr, layer, std, after_scr)
+        if a2 >= max(DEPTH_MIN, r) and r2 < DEPTH_MIN:
+            return None
     return ('the figures in front and behind are reversed against the original: %d overlap pixels show the back figure in '
             'front (%d agree); later-drawn figures go in front' % (r, a)) if r >= DEPTH_MIN and r > a else None
 
@@ -1112,16 +1129,51 @@ def _own_rims(part, sp):
 
 def own_lines(shots):
     """The figures (figlog.art()) whose edge line is the game's own at any moment: at another one the background may hide it.
-    -> {art: True, or 'mask': seen only where it could be the original's mask surround as well}"""
+    -> {art: True, or 'mask': seen only where it could be the original's mask surround as well}; .parts: [(pixels, the same)]
+    of those figures, for one the clip window cuts (_cut_own())."""
     from nexclash import figlog, figsplit
-    out = {}
+    out = _Own()
+    out.parts = []
     for s in shots:
         for part in _whole_parts(s.get('layer') or {}):
             sp = figsplit.split(part)
             is_ = sp.kind in ('outline', 'unsure') and _own_line(s, part, sp)
             if is_:
                 out[figlog.art(part)] = True if is_ is True else out.get(figlog.art(part), is_)
+                out.parts.append((part, is_))
     return out
+
+
+class _Own(dict):
+    """own_lines(): {art: True or 'mask'}; .parts."""
+    parts = ()
+
+
+def _cut_own(part, clip, own):
+    """A figure at the clip window's edge has another picture than the whole one: it is the game's own all the same when it is,
+    pixel for pixel and colour for colour, what the window leaves of a figure known so (or of its mirror image), CUT_LEAST of that
+    figure at least. -> True, 'mask' or None"""
+    if not clip or not part:
+        return None
+    inside = lambda p: clip[0] <= p[0] <= clip[2] and clip[1] <= p[1] <= clip[3]        # noqa: E731
+    x0, y0, x1, y1 = min(p[0] for p in part), min(p[1] for p in part), max(p[0] for p in part), max(p[1] for p in part)
+    if not (x0 <= clip[0] or y0 <= clip[1] or x1 >= clip[2] or y1 >= clip[3]):
+        return None
+    anchor, colour = next(iter(part.items()))
+    best = None
+    for whole, is_ in getattr(own, 'parts', ()):
+        if best is True or len(part) >= len(whole) or len(part) < CUT_LEAST * len(whole):
+            continue
+        for w in (whole, {(-x, y): c for (x, y), c in whole.items()}):
+            for (x, y), c in w.items():
+                if c != colour:
+                    continue
+                dx, dy = anchor[0] - x, anchor[1] - y
+                if all(part.get((i + dx, j + dy)) == k for (i, j), k in w.items() if inside((i + dx, j + dy))) and \
+                        sum(inside((i + dx, j + dy)) for i, j in w) == len(part):
+                    best = True if is_ is True else is_
+                    break
+    return best
 
 
 def outline_problems(layer, shot=None, own=None):
@@ -1157,7 +1209,7 @@ def outline_problems(layer, shot=None, own=None):
                 rest = [part[p] for p in s.line or () if p not in its[1]]
                 s.colours = frozenset(c for c in s.colours or () if rest.count(c) >= figsplit.PART * sum(k == 1 for k in figsplit.depth(part).values()))
             found.game[its[0]] = max(found.game.get(its[0], 0), n - len(s.diagonal) - len(s.thick))
-        is_ = own.get(figlog.art(part)) if own and s.kind in ('outline', 'unsure') else None
+        is_ = (own.get(figlog.art(part)) or _cut_own(part, getattr(layer, 'clip', None), own)) if s.kind in ('outline', 'unsure') else None
         if is_ == 'mask' and s.kind == 'outline' and s.depth == 1 and (s.diagonal or s.thick):
             s = figsplit.Split('unsure', part, 'a line with corners that the original has too: drawn by the game, or its mask\'s surround (then up, down, left, right only)')
         elif is_ is True:
@@ -2148,7 +2200,7 @@ def judge_items(shots, pace, answers, pace_why=None, see_through=False, no_sprit
                               '`- Figure mask: NAME frame N X0,Y0-X1,Y1 body: <evidence>`, or the game\'s own mask, `- Game mask:`, docs/BULK.md)'
                               % (s['frame'], at, len(fh), fh[0], fh.why[fh[0]], fh.first[fh[0]]))
         votes += sum(depth_votes(s['before_scr'], s['layer'], after_scr=s.get('after_scr')))
-        d = depth_problem(s['before_scr'], s['layer'], after_scr=s.get('after_scr'))
+        d = depth_problem(s['before_scr'], s['layer'], after_scr=s.get('after_scr'), next_scrs=s.get('before_next') or ())
         if d:
             items['d'].append('frame %d%s: %s' % (s['frame'], at, d))
         e = left_behind(s['before_scr'], s['layer'], s.get('after_scr'), see_through)
@@ -2799,11 +2851,12 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         if dyes:
             sim = dyes.attach(sim)
         shots, near = [], []                         # near: the best frame so far in the window after the pass count is met
-        keys_now, seen = list(sched), [0, 0, play_from]  # this side's schedule (pacerun.run reads it each frame); passes, when
-        #                                              they last rose, the frame the last start keys end
+        keys_now, seen = list(sched), [0, 0, play_from, None, None]  # this side's schedule (pacerun.run reads it each frame); passes,
+        #                                              when they last rose, the frame the last start keys end, the screens of the last two frames with a pass
 
         last = [None]
         att = {}                                     # the before side: its attributes around each moment (blink_cells)
+        nxt = {}                                     # ... and its screens of the DEPTH_NEXT frames after each (depth_problem)
         log = CellLog()                              # item g: whose colour changed where a figure has been
         log.wrote = dyes.wrote if dyes else None
         own = want is None and horizon is None
@@ -2813,6 +2866,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
                 dyes.now = f
             if own and any(abs(f - m) <= BLINK for m in marks):
                 att[f] = bytes(bank128.shown_screen(sim, st)[6144:6912])
+            if own and any(0 < f - m <= DEPTH_NEXT for m in marks):
+                nxt[f] = bytes(bank128.shown_screen(sim, st))
             if horizon is None and f >= play_from:
                 log.add(f, bank128.shown_screen(sim, st)[6144:6912], sprite_boxes(tap))
             if want is None and not shift and f >= play_from:  # the before side's own run: its colours at every frame in play
@@ -2827,8 +2882,11 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
             if at is not None and again and restart:
                 n = counts.get(at, 0)
                 if n != seen[0]:
-                    seen[0], seen[1] = n, f
-                elif n and f - seen[1] >= restart and f > seen[2]:       # played, then no pass: press the start keys again
+                    seen[0], seen[1] = n, f                  # (the pass that ends play may show the title at once: the one before)
+                    seen[3], seen[4] = seen[4], bytes(bank128.shown_screen(sim, st))
+                elif n and f - seen[1] >= restart and f > seen[2] and (        # played, then no pass: press the start keys again,
+                        f - seen[1] >= STAYS * restart or not (seen[3] and _still(seen[3], bank128.shown_screen(sim, st)))):
+                    #                                                             much later while the screen of play still stands
                     first = min(a for a, _, _ in again)
                     keys_now.extend((a - first + f + 1, b - first + f + 1, ks) for a, b, ks in again)
                     seen[1], seen[2] = f, max(b for _, b, _ in again) - first + f + 1
@@ -2869,7 +2927,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         if near and len(shots) < len(marks):         # the run ended inside a window: its best frame
             _, f, scr, layer, n = near.pop()
             shots.append((f, scr, layer, looksbs.draw_layer(looksbs.ula_picture(scr), layer), n, 'the run ended inside the window'))
-        shots = [x + (blink_cells(att, x[0]) if own else (), log) for x in shots]
+        shots = [x + (blink_cells(att, x[0]) if own else (), log,
+                      [nxt[f] for f in range(x[0] + 1, x[0] + 1 + DEPTH_NEXT) if f in nxt]) for x in shots]
         return shots
     before = side(plain, None)
     after = side(sprites, [s[4] for s in before], ref=before)
@@ -2905,7 +2964,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         shot = {'frame': b[0], 'before_scr': b[1], 'before_pic': b[3], 'passes': b[4] if at is not None else None,
                 'after_frame': a[0] if a else None, 'after_scr': a[1] if a else None, 'after_pic': a[3] if a else None,
                 'layer': a[2] if a else {}, 'control_phase': p, 'run_colours': sorted(run_colours),
-                'figures': figs, 'align': a[5] if a else None, 'blink': sorted(b[6]), 'cells_log': a[7] if a else None, 'before_log': b[7], 'rom_writes': rom_writes[0]}
+                'figures': figs, 'align': a[5] if a else None, 'blink': sorted(b[6]), 'cells_log': a[7] if a else None, 'before_log': b[7], 'rom_writes': rom_writes[0],
+                'before_next': b[8]}
         if mask_lines:
             shot['game_masks'] = masks
         shot['comparable'] = comparable(shot)
@@ -3508,9 +3568,10 @@ def flow_behind(build_start, frames=200):
     return [scenery_share(s['before_scr'], s['after_scr'], s['layer']) for s in shots]
 
 
-def title_again(restart=RESTART, frames=600, colour=0x30, controls=()):
+def title_again(restart=RESTART, frames=600, colour=0x30, controls=(), fall=0):
     """selfcheck: capture() of a made-up game that plays 60 passes after SPACE, then shows its title (another colour) and waits
-    for SPACE again; the sprite build plays in `colour`. -> shots."""
+    for SPACE again; the sprite build plays in `colour`. fall: instead, after each 60 passes the screen of play stands for that
+    many frames with no pass, and SPACE pressed then ends the game for a demo (the start key is the quit key). -> shots."""
     from nexclash import pacerun
     from skoolkit.simulator import Simulator
     from skoolkit import snapshot as sk
@@ -3524,6 +3585,11 @@ def title_again(restart=RESTART, frames=600, colour=0x30, controls=()):
                             0x76, 0xC5, 0xCD, 0x00, 0x90, 0xC1, 0x10, 0xF8, 0x18, 0xE7]
         # 9000: LD A,30 / 9002: LD HL,5800 / LD DE,5801 / LD BC,02FF / LD (HL),A / LDIR / RET
         m[0x9000:0x9010] = [0x3E, colour, 0x21, 0x00, 0x58, 0x11, 0x01, 0x58, 0x01, 0xFF, 0x02, 0x77, 0xED, 0xB0, 0xC9]
+        if fall:            # JP 8100: LD B,fall / f: HALT / LD A,7F / IN A,(FE) / RRA / JP NC,demo / DJNZ f / LD B,60 / JP play
+            m[0x8018:0x801B] = [0xC3, 0x00, 0x81]
+            m[0x8100:0x8112] = [0x06, fall, 0x76, 0x3E, 0x7F, 0xDB, 0xFE, 0x1F, 0xD2, 0x00, 0x82, 0x10, 0xF5, 0x06, 60,
+                                0xC3, 0x10, 0x80]
+            m[0x8200:0x8208] = [0x3E, 0x10, 0xCD, 0x02, 0x90, 0x76, 0x18, 0xFD]     # demo: another screen, for good
         return Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0})
     st = {'nr': {0x15: 1}, 'nrlog': [], 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'sel': 0}
     keep = pacerun.original_sim, globals()['booted'], sk.Snapshot.__dict__['get']
@@ -3997,6 +4063,19 @@ def selfcheck():
     kinds = lambda sh_, own_: [k for k, _, _ in outline_problems(sh_['layer'], sh_, own_)]       # noqa: E731
     got = [kinds(drawn, None), kinds(added, None), kinds(dark_, None), kinds(dark_, own_lines([drawn, dark_])), kinds(dark_, own_lines([added, dark_]))]
     want(got == [[], ['diagonal'], ['diagonal'], [], ['diagonal']], 'the game\'s own line against an added outline: %r' % got)
+    # the same figure cut by the play area's edge, on black: known by the whole one, also mirrored; with a pixel in another
+    # colour, or a figure never seen whole, it is judged
+    def cutshot(wrong=False, flip=False, clip=(0, 0, 111, 191)):
+        lay_ = Layer({((219 - x, y) if flip else (x, y)): c for (x, y), c in toon.items()})
+        for p_ in [p_ for p_ in lay_ if p_[0] > clip[2]]:
+            del lay_[p_]
+        lay_.clip = clip
+        if wrong:
+            lay_[(105, 101)] = (0, 205, 205)
+        return dict(dark_, layer=lay_)
+    known_ = own_lines([drawn])
+    got = [kinds(cutshot(), known_), kinds(cutshot(flip=True), known_), kinds(cutshot(wrong=True), known_), kinds(cutshot(), own_lines([added]))]
+    want(got[:2] == [[], []] and 'diagonal' in got[2] and 'diagonal' in got[3], 'a figure with its own line cut by the edge: %r' % got)
     # two figures that touch, a rim in each one's own colour: not judged; one figure with a rim in two foreign colours: a fault
     def pair(left, right, rim_l, rim_r):
         out_ = {}
@@ -4358,6 +4437,13 @@ def selfcheck():
     dshot = dict(shot, before_scr=deep, after_scr=plainbg, before_pic=looksbs.ula_picture(deep), layer=bad_d,
                  after_pic=looksbs.draw_layer(looksbs.ula_picture(plainbg), bad_d))
     want(judge_items([dshot], 1.0, a)[0]['d'], 'a reversed depth passed the look')
+    # the moment's frame ended inside the original's screen copy: its next frame shows the order right. A real reversal stays
+    # one: the next frames say the same, or show no overlap at all
+    mid_ = bytearray(deep)
+    for x_, y_ in front:
+        setbit(mid_, x_, y_, 1)
+    got = [bool(judge_items([dict(dshot, before_next=n_)], 1.0, a)[0]['d']) for n_ in ([bytes(mid_)], [deep, deep], [plainbg], [])]
+    want(got == [False, True, True, True], 'item d, a frame that ends inside the original\'s copy: %r' % got)
     # ... but scenery never votes (hudson_hawk, out of step: the build's two birds overlap on a wire where the original shows
     # the bare wire): no vote, where the old count read the wire as the back bird in front
     def rows(scr, ys, x0=0, x1=255):
@@ -4840,6 +4926,9 @@ def selfcheck():
     once, again_ = title_again(restart=0), title_again()
     late_ = title_again(colour=0x18, controls=(997,))        # another room: the control phase plays on past the title too
     want(late_[-1]['passes'] > 60, 'start keys again in a control phase: %r' % [s['passes'] for s in late_])
+    fell_ = title_again(frames=1200, fall=200)               # a long death scene: SPACE pressed in it would end the game
+    want(all(s['before_scr'][6144] == 0x30 for s in fell_) and max(s['passes'] for s in fell_) > 60,
+         'a long death scene was ended by the start keys: %r' % [(s['passes'], s['before_scr'][6144]) for s in fell_])
     want(once[-1]['passes'] == 60 and once[-1]['before_scr'][6144] == 0x28 and max(s['passes'] for s in again_) > 60
          and again_[1]['before_scr'][6144] == 0x30, 'start keys again after the title: %r / %r' % (
              [(s['passes'], s['before_scr'][6144]) for s in once], [(s['passes'], s['before_scr'][6144]) for s in again_]))

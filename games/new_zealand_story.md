@@ -7,6 +7,9 @@ test/The New Zealand Story 1.7 nxb/ in the project folder; evidence/2026-12-16-n
 Not stamped. Not played on a Next.
 Start with: the owner's play of the 1.7 test build (Hardware checklist), then publish with the loader that knows packs.
 
+## New features
+- New feature: Smooth scrolling (option)
+
 ## Inputs (the first tape-set game)
 - Start state = the record's snapshot: the 128K game loaded from Side A in an emulator, world 1 in memory, 500 frames
   into the title (port 7FFD bank 0, SP 0xFFFC); md5 737d576c. It is what `auto` detects (profile signature) and what
@@ -109,6 +112,7 @@ and off); a new life redraws the backdrop; title music and sound unchanged. 1.7:
 - Reference files: the start state and both tape sets go in specnext/reference/new_zealand_story/ (record paths).
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [kb lesson.original-time-by-running-it: this game's windows] Fit the original's update against the drawing routines' own time before writing a limiter: residual 0.4 ms of 70 here, so a simple
   K + constant follows the game; a fixed cap can only be right on average.
 - [kb lesson.nextreg-select-shared-state: this game's speed reads] An interrupt handler that selects NextREGs breaks any main-line OUT 0x243B / IN 0x253B: it latched NR 0x53's page as the speed, and the

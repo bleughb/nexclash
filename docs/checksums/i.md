@@ -4,7 +4,6 @@
 Every game's verified outputs (`selftest.py` rebuilds them; the record says how):
 
 - The Incredible Shrinking Fireman (incredible_shrinking_fireman-add-OPUS): `incredible_shrinking_fireman-add-OPUS.nex` 9acfda921f6bd72387f1bca61caec186, `incredible_shrinking_fireman-add-OPUS_sprites.nex` f0d136e446f1091be16b51b5de1a9cf9; verified 2026-12-02
-- The Incredible Shrinking Fireman (GPT6_ASTRA) (incredible_shrinking_fireman-add-GPT6_ASTRA): `incredible_shrinking_fireman_plain-add-GPT6_ASTRA.nex` 3b5fb60c50e7b2cc1391a02e0c2f4adb, `incredible_shrinking_fireman_sprites-add-GPT6_ASTRA.nex` a96d5d9b45de8e28eb59ac81d89fc4f2; verified 2026-12-02
 - Inferno (inferno): `inferno.nex` 3a6be198a4633848b1cea1f9e24fcefe; verified never
 - Ikari Warriors (48K form) (ikari_warriors): `ikari_warriors.nex` ac6de2c937b824f92167616d3aad6960, `ikari_warriors_sprites.nex` 3a063dfb187e60010525ea2528dd0985, `ikari_warriors_enhanced.nex` def27c350118aaee48b4216a3418d6da; verified 2026-12-02 (machine-played)
 - Into the Eagle's Nest (into_the_eagles_nest): `into_the_eagles_nest.nex` 9cb2840fd7312db1b793c6014703359d, `into_the_eagles_nest_loading.nex` c042ccfd28323cbdbe1a293b389bd48d, `into_the_eagles_nest_enhanced.nex` 829c1eba9bf1a785cfb407bcb717d688, `into_the_eagles_nest_enhanced_loading.nex` 0f84e47244f250c84cfe4efb202e72f3; verified 2026-12-02 (machine-played)
