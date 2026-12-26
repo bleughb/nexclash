@@ -302,6 +302,8 @@ def _check_tag(kind, arg, game_text, cs, ps, ctx):
         arg = arg.split(':')[0].strip()                     # [kb lesson.<id>: what this game adds]
         if not (arg in ids if ids is not None else re.fullmatch(r'lesson\.[a-z0-9-]+', arg)
                 and os.path.exists(os.path.join(KB, arg[7:] + '.json'))):
+            if not arg.startswith('lesson.'):
+                return 'a shared lesson is tagged with its whole id: [kb lesson.%s], not [kb %s]' % (arg, arg)
             return 'no shared lesson "%s" in docs/kb/lessons/ (add the file in the same change)' % arg
     elif kind == 'none':
         if not re.match(r':\s*\S.{6,}', arg):
@@ -494,7 +496,7 @@ def tag_targets(kind, arg):
     """The repo files a [card]/[tool]/[kb]/[doc] tag names (one of them must change with the lesson). -> list of paths."""
     arg = arg.strip()
     if kind == 'kb' or (kind == 'card' and arg.startswith('lesson.')):
-        return ['docs/kb/lessons/%s.json' % arg.split(':')[0].strip()[7:]]
+        return ['docs/kb/lessons/%s.json' % re.sub(r'^lesson\.', '', arg.split(':')[0].strip())]
     if kind == 'card':
         return ['docs/techniques/%s.md' % arg.split()[0]] if arg else []
     if kind == 'doc':
@@ -845,6 +847,9 @@ def selfcheck():
     for kind, arg, ok in (('card', 'lesson.a', True), ('card', 'lesson.a: here too', True), ('card', 'lesson.b', False)):
         if (_check_tag(kind, arg, '', {}, {}, {'kb': {'lesson.a'}}) is None) != ok:
             bad.append('a shared lesson tagged as a card: %r' % arg)
+    if tag_targets('kb', 'a-r-means-x') != ['docs/kb/lessons/a-r-means-x.json'] \
+            or '[kb lesson.a-r-means-x]' not in (_check_tag('kb', 'a-r-means-x', '', {}, {}, {'kb': set()}) or ''):
+        bad.append('a [kb] tag without "lesson.": the file name is cut or the form is not said')
     if 'needs a name' not in (_check_tag('tool', ' ', '', {}, {}, {}) or ''):
         bad.append('a bare [tool] tag: no plain message')
     for arg, ok in (('lesson.a', True), (' lesson.a: seen here too', True), ('lesson.b', False), ('', False)):
