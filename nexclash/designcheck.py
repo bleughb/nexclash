@@ -213,11 +213,25 @@ PROGRAM = {0x8000: ['EI', 'LD A,(23672)', 'HALT', 'LD HL,36864', 'LD DE,40960', 
                     'LD DE,31', 'ADD HL,DE', 'DJNZ 33297', 'RET']}
 
 
+def _play(folder, name, ram, frames, registers):
+    """A program played for some frames -> the path of its recording"""
+    from skoolkit.snapshot import write_snapshot
+    from . import rzx
+    from .machine import Machine
+    z80 = os.path.join(folder, name + '.z80')
+    write_snapshot(z80, list(ram), registers, ['im=1', 'iff=1', 'border=0'])
+    m, rows = Machine(z80), []
+    for _ in range(frames):
+        rows.append(m.frame())
+    out = os.path.join(folder, name + '.rzx')
+    with open(z80, 'rb') as f:
+        rzx.write_rzx(out, [(f.read(), rows)])
+    return out
+
+
 def made_up(folder, frames=40):
     """The program, played for some frames into a recording -> (its path, {instruction number of a block: address})"""
     from skoolkit.z80 import Assembler
-    from . import rzx
-    from .machine import Machine
     ram, at = bytearray(49152), {}
 
     def put(a, b):
@@ -234,16 +248,7 @@ def made_up(folder, frames=40):
         put(0x9400 + 64 * k, shape * 16)
         put(0x9420 + 64 * k, [~v & 255 & ~(v << 1) for v in shape] * 16)
     put(0x5800, ([0x38] * 12 + [0x47] * 2 + [0x38] * 18) * 2 + [0x38] * 704)
-    from skoolkit.snapshot import write_snapshot
-    z80 = os.path.join(folder, 'made_up.z80')
-    write_snapshot(z80, list(ram), ['pc=32768', 'sp=65000'], ['im=1', 'iff=1', 'border=0'])
-    m, rows = Machine(z80), []
-    for _ in range(frames):
-        rows.append(m.frame())
-    out = os.path.join(folder, 'made_up.rzx')
-    with open(z80, 'rb') as f:
-        rzx.write_rzx(out, [(f.read(), rows)])
-    return out, at
+    return _play(folder, 'made_up', ram, frames, ['pc=32768', 'sp=65000']), at
 
 
 def design_of(at):
@@ -323,6 +328,7 @@ def selfcheck():
                 pass
         bad += _stage_check(folder, quiet['design'], rec)
         bad += _core_check(rec)
+        bad += _slowdown_check(folder, quiet['design'])
     designsteps.HELD, designsteps.STATES, designsteps.RANDOM = full
     return bad
 
@@ -353,6 +359,69 @@ def _stage_check(folder, design, rec):
         bad.append('designcheck.stage: a design without a recording')
     if answered('- Design check edges: none seen, 0x9000\n', 'edges') != 'none seen, 0x9000' or answered('- Design check edges: <what>\n', 'edges'):
         bad.append('designcheck.answered: a line is misread')
+    return bad
+
+
+def _loop(folder, name, frames, wait='', busy=20, quiet=3, when=7):
+    """A made-up main loop at 0x8001 for the step slowdown: one pass in 8 (`when` = 7) draws 2,500 screen bytes, else 1,000 (39 T a
+    byte), runs `busy` rounds of game code, else `quiet` (4,127 T a round), and always beeps 200 times (31 T each). wait: '' none,
+    'halt' or 'poll' (the ROM's frame counter) first in each pass. -> the recording"""
+    from skoolkit.z80 import Assembler
+    ram = bytearray(49152)
+
+    def asm(a, lines):
+        for op in lines:
+            b = Assembler().assemble(op, a)
+            ram[a - 0x4000:a - 0x4000 + len(b)] = bytes(b)
+            a += len(b)
+        return a
+    head = {'': [], 'halt': ['HALT'], 'poll': ['LD HL,23672', 'LD A,(HL)', 'CP (HL)', 'JR Z,32773']}[wait]
+    a = asm(0x8000, ['EI'] + head + ['LD HL,36608', 'INC (HL)', 'LD A,(HL)', 'AND %d' % when, 'LD BC,1000', 'LD E,%d' % quiet])
+    a = asm(a, ['JR NZ,%d' % (a + 7), 'LD BC,2500', 'LD E,%d' % busy, 'CALL 33024', 'CALL 33056', 'CALL 33088', 'JP 32769'])
+    asm(0x8100, ['LD HL,16384', 'LD (HL),C', 'INC HL', 'DEC BC', 'LD A,B', 'OR C', 'JR NZ,33027', 'RET'])
+    asm(0x8120, ['LD D,0', 'DEC D', 'JR NZ,33058', 'LD (36864),A', 'DEC E', 'JR NZ,33056', 'RET'])
+    asm(0x8140, ['LD B,200', 'XOR 16', 'OUT (254),A', 'DJNZ 33090', 'RET'])
+    return _play(folder, name, ram, frames, ['pc=32768', 'sp=65000', 'iy=23610'])
+
+
+def _slowdown_check(folder, design):
+    """The step slowdown on made-up loops of known drawing, game and sound times: right figures, its plant, and when it cannot say."""
+    bad = []
+    path = os.path.join(folder, 'slow.json')
+
+    def ask(rec, loop=0x8001, plant=False):
+        q = dict(design, draws=[{'at': 0x8100, 'x': 0, 'y': 0, 'picture': 0}], hooks=[0x8100], loop=loop)
+        if loop is None:
+            del q['loop']
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(q, f)
+        d = Run(designfile.read(path, [rec]), os.path.join(folder, 'slow'), lambda s: None)
+        d.step('slowdown', plant)
+        return d.results[-1][1], d.results[-1][2], getattr(d, 'slowdown', None)
+
+    def want(what, ok, text):
+        if not ok:
+            bad.append('designcheck: slowdown, %s: %s' % (what, text[:400]))
+    rec = _loop(folder, 'loop', 340)
+    ok, text, f = ask(rec)
+    want('a busy loop is measured', ok is True and f, text)
+    if f:
+        kinds = {k: f['B'][k] - f['U'][k] for k in ('drawing', 'game', 'sound')}
+        # by hand: drawing 1,500 bytes more = 58,500 T, game 17 rounds more = 70,200 T, the beeps the same
+        want('drawing %(drawing).0f, game %(game).0f, sound %(sound).0f T more' % kinds,
+             abs(kinds['drawing'] - 58500) < 1500 and abs(kinds['game'] - 70200) < 1500 and abs(kinds['sound']) < 200, text)
+        want('the beeper is %.0f T' % f['U']['sound'], abs(f['U']['sound'] - 6200) < 200, text)
+        want('busy/usual %.2f, best case %.2f' % (f['ratio'], f['best']), 3.0 < f['ratio'] < 3.4 and 1.45 < f['best'] < 1.65, text)
+    want('its plant', ask(rec, plant=True)[0] is True, 'not caught')
+    ok, text, _ = ask(rec, None)
+    want('no "loop"', ok is None and '"loop"' in text, text)
+    ok, text, _ = ask(_loop(folder, 'short', 100))
+    want('too few passes', ok is None and 'only' in text, text)
+    ok, text, _ = ask(_loop(folder, 'even', 340, busy=3, when=0))
+    want('every pass alike', ok is None and 'no slowdown SEEN' in text, text)
+    for wait in ('halt', 'poll'):
+        ok, text, f = ask(_loop(folder, wait, 620 if wait == 'poll' else 340, wait), 0x8002 if wait == 'halt' else 0x8008)
+        want('a loop tied to the interrupt by %s' % wait, ok is True and f and f['locked'] > 0.95 and f['U']['waiting'] > 5000, text)
     return bad
 
 

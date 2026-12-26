@@ -45,6 +45,7 @@ A figure entry: `name`, `kind`, `picture` (address, list of them, or `{"first": 
 | `timing` `{"at", "first_t", "line_t", "new_t", "up"}`: the original's copy, T-states to its first line and for each line; `new_t` the design's | proof, faults |
 | `drawers` `[{"name", "entry", "key": [expressions], "t", "r", "must": [[key values]], "force": [{"b": 2}]}]`: T-states and opcode fetches by formula | rcount |
 | `model`: a Python file beside the design | below |
+| `loop`: the address every pass of the main loop reaches once; `routines` `{"0x9000": "sound: the engine noise"}` (`drawing`, `sound`, `waiting` or `game`) overrules the step's guess for a routine and all it calls; `in_play` | slowdown |
 
 A game that builds its pictures in a way no field covers brings a `model` file: functions there replace those of `Design` in nexclash/designfile.py
 with the same name (`stops`, `check`, `identities`, `kind_colours`, `own_colour`, `pictures`, `beam`, `in_play`), and `proof` says `{"model": true}`.
@@ -67,6 +68,7 @@ The required fields stay required.
 | colour, kinds | the original's colours of the player and of each kind; a wrong `colour` is a FAULT | |
 | keys | every key and half row from states in play | |
 | find | not a check: unused stretches of memory (only when named) | |
+| slowdown | not a proof: does the original slow down in busy scenes, and where the time goes (drawing, sound, game code, waiting, by routine). Information for the design, never a FAULT; CANNOT SAY without `loop`, under 200 passes in play, or when the recording never gets busy. Read STEP.txt; `?` marks a guess (nexclash/designstep_slowdown.py says how far to trust the times) | |
 
 A recording proves what it shows and no more. The replay has no slow memory: `designsim.M.slow(clock)` gives a machine with the 48K's waits for a timing question.
 A step of its own: `nexclash/designstep_NAME.py` with `run(d, plant)`; `--steps all` finds it. Self-check: `python -m nexclash.designcheck --selfcheck` (a made-up program).
