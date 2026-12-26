@@ -235,7 +235,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Three Weeks in Paradise (1985)(Mikro-Gen)(48K) | not yet | Beta | Dec 2026 |
 | Three Weeks in Paradise (1986)(Mikro-Gen)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29/Three%20Weeks%20in%20Paradise%20%281986%29%28Mikro-Gen%29%28128K%29.nxc) | Bronze | Nov 2026 |
 | Through the Trap Door (1987)(Piranha) | not yet | Bronze | Dec 2026 |
-| Thrust (1986)(Firebird) | not yet | Beta | Dec 2026 |
+| Thrust (1986)(Firebird) | not yet | Bronze | Dec 2026 |
 | Thunderbirds (1989)(Grandslam)(128K) | not yet | Beta | Dec 2026 |
 | Tir Na Nog (1984)(Gargoyle Games) | not yet | Beta | Dec 2026 |
 | Trantor - The Last Stormtrooper (1987)(Go!) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Trantor%20-%20The%20Last%20Stormtrooper%20%281987%29%28Go%21%29/Trantor%20-%20The%20Last%20Stormtrooper%20%281987%29%28Go%21%29.nxc) | Bronze | Nov 2026 |
