@@ -2599,20 +2599,17 @@
    "game": "Cobra",
    "doc": "cobra.md",
    "nex": {
-    "plain": "2fd2dd5c99cc70a18519c864d9615924",
-    "sprites": "4b4805014160d306de5330beb7186af7",
-    "enhanced": "7b36e3a6bfed7c69547fd501554ac263",
-    "scenery": "7e9f3fa27c6e7ab0875ee4d231340890",
-    "both": "65e24d367b136687d940b33ab500014a"
+    "plain": "c88cac8ca345bc9f4a4ea5c7a24e3496",
+    "sprites": "b1bd5acfad15c567d2a5a326903ad999",
+    "enhanced": "38dd33237b6f9224a4788a77028cd6ad",
+    "scenery": "cc78842bee637683c474fc8b017aeb67",
+    "both": "9dcbc257ea4712214a9a153714ec1c6d"
    },
    "proof": "rebuild only",
    "grade": "none",
    "mark": "beta",
    "speed": {
-    "text": "full speed",
-    "pace": 1.0,
-    "worst": 1.0,
-    "date": "2026-12-25"
+    "text": "speed not measured"
    },
    "variants": [
     {
@@ -2622,19 +2619,16 @@
      "args": [],
      "proof": "rebuild only",
      "nex": {
-      "plain": "2fd2dd5c99cc70a18519c864d9615924",
-      "sprites": "4b4805014160d306de5330beb7186af7",
-      "enhanced": "7b36e3a6bfed7c69547fd501554ac263",
-      "scenery": "7e9f3fa27c6e7ab0875ee4d231340890",
-      "both": "65e24d367b136687d940b33ab500014a"
+      "plain": "c88cac8ca345bc9f4a4ea5c7a24e3496",
+      "sprites": "b1bd5acfad15c567d2a5a326903ad999",
+      "enhanced": "38dd33237b6f9224a4788a77028cd6ad",
+      "scenery": "cc78842bee637683c474fc8b017aeb67",
+      "both": "9dcbc257ea4712214a9a153714ec1c6d"
      },
      "grade": "none",
      "mark": "beta",
      "speed": {
-      "text": "full speed",
-      "pace": 1.0,
-      "worst": 1.0,
-      "date": "2026-12-25"
+      "text": "speed not measured"
      }
     }
    ],
@@ -2644,11 +2638,11 @@
    "game": "Cobra",
    "doc": "cobra.md",
    "nex": {
-    "plain": "6cdefea89c689bee4456ed75b3609d10",
-    "sprites": "036b8cba57156d5fd3f8635fa625c763",
-    "enhanced": "ee27c03fed673ac39e661ba616b51d3a",
-    "scenery": "99d3e846bee9fe6c77e98afb4e66e669",
-    "both": "ba2831805cc752be366802b66f2a6bc9"
+    "plain": "86741b0995ce15fcebdb14e333755ef8",
+    "sprites": "cd659950f69d0cac06b9f5685db1349e",
+    "enhanced": "7afd449499c4a92c5c90261f030e3438",
+    "scenery": "137393a325547090b43c7426d5f23e01",
+    "both": "1f514f34e8c3fa132684cb4ee68ba8f7"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -2664,11 +2658,11 @@
      "args": [],
      "proof": "rebuild only",
      "nex": {
-      "plain": "6cdefea89c689bee4456ed75b3609d10",
-      "sprites": "036b8cba57156d5fd3f8635fa625c763",
-      "enhanced": "ee27c03fed673ac39e661ba616b51d3a",
-      "scenery": "99d3e846bee9fe6c77e98afb4e66e669",
-      "both": "ba2831805cc752be366802b66f2a6bc9"
+      "plain": "86741b0995ce15fcebdb14e333755ef8",
+      "sprites": "cd659950f69d0cac06b9f5685db1349e",
+      "enhanced": "7afd449499c4a92c5c90261f030e3438",
+      "scenery": "137393a325547090b43c7426d5f23e01",
+      "both": "1f514f34e8c3fa132684cb4ee68ba8f7"
      },
      "grade": "none",
      "mark": "beta",
@@ -2683,11 +2677,11 @@
    "game": "Cobra",
    "doc": "cobra.md",
    "nex": {
-    "plain": "c9deee45a979e930272a0a95ea43770e",
-    "sprites": "8684c3e5bcd7dcc691996f0a9b1de397",
-    "enhanced": "d6cfe792a067d80dab72214081cffaf1",
-    "scenery": "33205fc00ab0b09ceeffa817b481c36e",
-    "both": "3d58ad9df6de7ebc173f56a2fb803a2b"
+    "plain": "074ade00a3bb8d79864a02b545ea1409",
+    "sprites": "b113b7cca9dd914326fc9c9c193e8c7b",
+    "enhanced": "2c5448ebdb4b19bfda7e52e735803d07",
+    "scenery": "cfa84fb4714dafd15222a58eb4ce0971",
+    "both": "e3727a28e1312f13b1b87eb0374a0715"
    },
    "proof": "rebuild only",
    "grade": "none",
@@ -2703,11 +2697,11 @@
      "args": [],
      "proof": "rebuild only",
      "nex": {
-      "plain": "c9deee45a979e930272a0a95ea43770e",
-      "sprites": "8684c3e5bcd7dcc691996f0a9b1de397",
-      "enhanced": "d6cfe792a067d80dab72214081cffaf1",
-      "scenery": "33205fc00ab0b09ceeffa817b481c36e",
-      "both": "3d58ad9df6de7ebc173f56a2fb803a2b"
+      "plain": "074ade00a3bb8d79864a02b545ea1409",
+      "sprites": "b113b7cca9dd914326fc9c9c193e8c7b",
+      "enhanced": "2c5448ebdb4b19bfda7e52e735803d07",
+      "scenery": "cfa84fb4714dafd15222a58eb4ce0971",
+      "both": "e3727a28e1312f13b1b87eb0374a0715"
      },
      "grade": "none",
      "mark": "beta",
@@ -6867,10 +6861,10 @@
    "doc": "lunar_jetman.md",
    "nex": {
     "plain": "033e72dcbe37bb59d7e8041006b0e1bb",
-    "sprites": "c0ec7afef916748108c7a31fcc8ab5d4",
-    "sprites_loading": "c2c9ceff35befc30e067dcb2a5004868",
-    "enhanced": "1620d594d38d532f645c56078b2a1d97",
-    "enhanced_loading": "cc93802ae980417da3c4c9dae1af7aa3"
+    "sprites": "e304f33d7bd38a8c0432afe719bb6107",
+    "sprites_loading": "93485715e7aab4d3ee736e44bb0ac9ab",
+    "enhanced": "1eaa68075fed99c337ab7c2184c93309",
+    "enhanced_loading": "1dcc60aab42577ac4c524fc43d314891"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -6887,10 +6881,10 @@
      "proof": "differential",
      "nex": {
       "plain": "033e72dcbe37bb59d7e8041006b0e1bb",
-      "sprites": "c0ec7afef916748108c7a31fcc8ab5d4",
-      "sprites_loading": "c2c9ceff35befc30e067dcb2a5004868",
-      "enhanced": "1620d594d38d532f645c56078b2a1d97",
-      "enhanced_loading": "cc93802ae980417da3c4c9dae1af7aa3"
+      "sprites": "e304f33d7bd38a8c0432afe719bb6107",
+      "sprites_loading": "93485715e7aab4d3ee736e44bb0ac9ab",
+      "enhanced": "1eaa68075fed99c337ab7c2184c93309",
+      "enhanced_loading": "1dcc60aab42577ac4c524fc43d314891"
      },
      "grade": "human-played",
      "mark": "beta",
