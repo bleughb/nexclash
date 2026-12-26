@@ -5470,6 +5470,36 @@ def _early_static(ctx):
             return 'nexclash/%s.py never calls visiblecheck.report(): no verified stamp (docs/ENGINE_CONTRACT.md)' % engine
         return None
 
+    def notes_figure_lines(_):
+        return trialchecks.figure_lines_problem(notes, kept=True)
+
+    def features(_):
+        from nexclash import newfeat
+        return '; '.join(newfeat.problems(newfeat.features(notes))) or None if '- New feature:' in notes else None
+
+    def size(_):
+        p = os.path.join(ROOT, 'games', '%s.md' % slug)
+        n = doccheck.lf_size(p) - doccheck.lesson_bytes(p) if os.path.exists(p) else 0
+        return 'games/%s.md: %d bytes apart from its lesson sections, the most is %d' % (
+            slug, n, doccheck.GAME_BUDGET) if n > doccheck.GAME_BUDGET else None
+
+    def contract(_):
+        return '; '.join(doccheck.engine_one(engine)) or None if engine else None
+
+    def record_fields(_):
+        from nexclash import records
+        try:
+            rec = json.load(open(os.path.join(ROOT, 'docs', 'records', '%s.json' % slug), encoding='utf-8'))
+        except (OSError, ValueError):
+            return None
+        return '; '.join(records.include_problems(rec) + records.grade_problems(rec) + records.blocked_problems([rec])) or None
+
+    def lessons(_):
+        import learncheck
+        if os.path.abspath(learncheck.ROOT) != os.path.abspath(ROOT):
+            return None
+        return '; '.join([x for x in learncheck.check() if 'games/%s.md' % slug in x][:3]) or None
+
     def site_names(_):
         return _b1_files(ctx) if _exists(ctx, 'docs/sites/%s.json' % slug) else None    # no table: the build step says so
     return [('Blitter line', _b2_notes, 'WARN', NOT_BY_CHECK)] * b2_ + [
@@ -5483,6 +5513,13 @@ def _early_static(ctx):
         ('own bytes lines', own_bytes, 'FAIL', NOT_BY_CHECK), ('look moment lines', moments, 'WARN', NOT_BY_CHECK),
         ('paintable engine', paint, 'FAIL', 'the upload check refuses it'),
         ('visible colour', visible, 'WARN', 'B3\'s stamp refuses it'),
+        ('notes figure lines', notes_figure_lines, 'FAIL', NOT_BY_CHECK),
+        ('new feature lines', features, 'WARN', 'the upload check refuses it'),
+        ('notes size', size, 'WARN', 'the upload check refuses it'),
+        ('engine contract', contract, 'FAIL', 'the upload check refuses it'),
+        ('record fields', record_fields, 'WARN', 'the upload check refuses it'),
+        ('lessons', lessons, 'WARN', 'the upload check refuses it'),
+        ('template text', _notes_unfilled, 'WARN', 'B3 refuses it')] * 1 + [
         ('own rules', _own_rules, 'FAIL', NOT_BY_CHECK)]                    # last: `selftest --rules` takes the longest
 
 
@@ -7128,6 +7165,12 @@ def selfcheck_precheck():
         want(code == 1 and all('PRECHECK FAIL %s: ' % n in out for n in ('own bytes lines', 'colour rule', 'paintable engine'))
              and 'PRECHECK STOP' in out and 'reach, simulator' not in out and load(rd)['precheck']['result'] == 'FAIL',
              'three planted notes / engine faults were not all said, or the run went on: %s %s' % (code, out[-900:]))
+        open(notes, 'w', encoding='utf-8').write(text0 + '- See-through effect: unsure\n- New feature: %s\n%s\n' % ('x' * 61, 'y ' * 13000))
+        json.dump(dict(rec, engine='zed_unpaintable'), open(recp, 'w'))
+        code, out = go('precheck')
+        want(code == 1 and all('PRECHECK %s: ' % n in out for n in ('FAIL notes figure lines', 'FAIL engine contract', 'WARN new feature lines',
+                                                                    'WARN notes size')) and 'reach, simulator' not in out,
+             'planted upload faults (figure line, engine contract, feature line, notes size) not all said at the start: %s' % out[-1500:])
         code, out = go('precheck', '--anyway')
         want(code == 1 and 'PRECHECK STOP' not in out and 'reach, simulator' in out, '--anyway did not go on: %s' % out[-900:])
         json.dump(rec, open(recp, 'w'))
