@@ -1270,7 +1270,7 @@ def _original(mem, regs, stop, keys):
         read_port = staticmethod(p.read)
         write_port = staticmethod(lambda *a: None)
     sim.set_tracer(Tracer())
-    for _n in range(20000):
+    for _n in range(20000):      # not-address: a count of steps
         sim.opcodes[sim.memory[sim.registers[24]]]()
         if sim.registers[24] == stop:
             return list(sim.memory), list(sim.registers)
