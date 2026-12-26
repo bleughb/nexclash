@@ -55,6 +55,7 @@ RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': COLOURS, 'clear': Fa
                     'clear mask on NAME.outline takes the outline away, a colour puts it there; by picture: picture.CHECK.WxH.ROW.BYTE, eight '
                     'palette entries. Names: %s' % ', '.join(f[1] for f in FIGURES)}
 NAMES = [f[1] for f in FIGURES]
+RECOLOUR['roles'] = dict(made='the hook makes them from the game\'s picture', kinds=tuple(NAMES), body=LINES_, inside=INSIDE, outline=OUTLINE)
 STUB_BANK, SETUP_AT = 10, 0x1000        # not-address: the loader stub's bank, the setup code's place in it
 PAINT_BANKS = (13, 14)                  # not-address: whole banks for painted pictures, after the second half of the hook page's bank
 OUTL, PDIR, MAPS = 0x300, 0x310, 0x700  # not-address: places in the paint pages (the hook source has the same)
@@ -218,6 +219,23 @@ def recolour(nex, cmap):
     new.update({x: pages[1 + 2 * i] + pages[2 + 2 * i] for i, x in enumerate(PAINT_BANKS)})
     out, changed = rc.splice(nex, new)
     return out, {'banks changed': changed}
+
+
+def dress_figures(nex, rules):
+    """A paint file's "figures" section (nexclash/figpaint): a figure's own palette entries and its outline flag, nothing else."""
+    from . import figpaint
+    b, syms = rc.banks(nex), load_profile()['hooks']['syms']
+    at = SETUP_AT + int(syms['figpal'], 16) - int(syms['setup'], 16)
+    stub, code = bytearray(b[STUB_BANK]), bytearray(b[CODE_PAGE // 2])
+    old = default_palette()
+    for i, name in enumerate(NAMES):
+        for p, n in figpaint.rule_for(rules, name).items():
+            entry = RECOLOUR['roles'][p]
+            if p == 'outline':
+                code[0x2000 + OUTL + i] = 255 * (n > 0)         # not-address: the outline flags in the first paint page
+            if n:                           # the part's entry takes the colour that entry n has, or its own again
+                stub[at + 16 * i + entry] = old[16 * i + entry] if n == entry else stub[at + 16 * i + n]
+    return rc.splice(nex, {STUB_BANK: bytes(stub), CODE_PAGE // 2: bytes(code)})[0]
 
 
 def load_profile():
