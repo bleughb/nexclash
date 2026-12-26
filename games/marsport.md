@@ -5,7 +5,7 @@
 Techniques: `patch.pixel-ownership`
 
 ## Next session
-Version 1.1, 2026-12-24: plays on a Next (1.0 reset there at the first key); figures are whole when two creatures meet, no old pose stands over a new one, pillars in front of a figure are whole, the speed is the original's. Open: a play on a board.
+Version 1.2, 2026-12-26: the figures are black as in the original, the outline and the gaps inside in the room's own colour. Version 1.1, 2026-12-24: plays on a Next (1.0 reset there at the first key); figures are whole when two creatures meet, no old pose stands over a new one, pillars in front of a figure are whole, the speed is the original's. Open: a play on a board.
 
 ## Snapshot and start (0b)
 48K; PC 7997 (0x1F3D); IM 1, EI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: Marsport (1985)(Gargoyle Games).nex: tail at 0x5CBB (128 bytes no instruction read or wrote over the recording); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -38,7 +38,7 @@ Moving figures: yes (preview shows a walking astronaut and a second creature). G
 - Owner rule (2026-12-21, the owner's words, said about another game): "default shouldn't be see through". Every figure is solid inside its mask: the paper pixels inside the outline in the cell's paper colour, only pixels outside the mask transparent, and the later draw stays in front.
 - Owner look 2026-12-21 (failed): "clearly marsport needs an outline that matches the background colour"; then: "for marsport, the human inside the door can't be easily distinguished from the background - the outline can be an NXC decision option (on my default)".
 - Settled at 1.1 (pictures): 38 figures, 212 tiles of 16 x 16 in 4 pages, made at build time from the game's own graphics table (0xC58C; address, character rows, bytes a row, mirrored now). In the .z80 the table's addresses still lack 0xC98E and the masks 32-43 are stored the other way round; the game's start mends both. Body: the graphic and what its mask covers. The walking creature, the shot and the sparkle have no mask of their own shape: ink and outline only. NXC option `Outline off`: other pictures, no other code.
-- Settled at B2 (outline option), kept: The mask, not the figure's ink, defines solid; include the mask surround in the paper colour. The game's masks have none, so the build adds a line of 1 pixel. Black since 1.1, one fixed colour: 1.0 took the cell's paper.
+- Settled at B2 (outline option), kept: The mask, not the figure's ink, defines solid; include the mask surround in the paper colour. The game's masks have none, so the build adds a line of 1 pixel. The room's own paper since 1.2 (as 1.0; 1.1 had it black): from the game's colours of the next picture (0x6908), written when the room changes (asm `room`).
 - Settled at 1.1 (what is in front): objects of mode 1 are opaque blocks (pillars, pipes, door frames): each one drawn after a figure is noted as a rectangle in 4-pixel steps and cut out of the figures below it, outline and all.
 - Settled at 1.1 (the change-over): 0xA597 mirrors a graphic IN PLACE for each object that faces the other way, so nothing is read from the graphics at show time; the mirror flag is read at each draw and becomes the sprite's X mirror bit. The patterns go into the half of the pattern memory that is not on show, then the sprites change while the beam is on lines 80 to 299 (the play area is lines 0 to 79), and the game's own copy follows at 28 MHz ahead of the beam (least lead in the verify: 9.9 lines).
 - Settled at 1.1 (the shutter, 0xBD82 bit 4, step at 0xBD84): steps 1-11 show the picture 8 lines lower a step, 12 nothing, 13-21 higher: the sprites move and are clipped with it.
@@ -56,11 +56,11 @@ Moving figures: yes (preview shows a walking astronaut and a second creature). G
 - Default 1: met: every figure from 0xB288 (both callers) and the player from 0xAFFD (all eight entries) becomes a sprite. The alcove monster and items (graphics 23-29, 44, 121-126) are opaque blocks of the scenery and stay the game's own drawing.
 - Default 2: met: scenery (scrolled by 0x8138), the HUD, score and text stay on the ULA through the game's own copier.
 - Default 3: met: depth follows the game's draw order: a later figure has higher sprite numbers, an opaque block drawn later is cut out.
-- Default 4: met: one fixed colour a figure from a table in the build, never read from the screen.
-- Player colour: dark white
+- Default 4: met: every figure black, a table in the build, never read from the screen; only outline and gaps follow the room.
+- Player colour: game ink 0, bright 0: black on the room's one paper over the whole recording (bright red, yellow, green, white); owner 2026-12-26: "not every game should have a white character", "marsport would only need an outline on the figure i think?"
 - Player figure: every draw of 0xB0C1
-- Figure colours: fixed: walking creature (49-54) bright cyan, bell (55-60) bright green, ball (61-66) bright yellow, shot and sparkle (77-79) bright yellow; the player's own sparkle dark white. The original shows them black on the room's colour, and the shot in magenta squares, which stay as the game writes them.
-- Figure outline: mask: 1 pixel, black, above, below, left and right of the body; gaps between legs show the scenery. The option `Outline off` leaves it out.
+- Figure colours: fixed: every figure black, as in the original (1.1 gave them colours of their own); the shot stands in magenta squares, which stay as the game writes them.
+- Figure outline: mask: 1 pixel, the room's paper, above, below, left and right of the body; gaps between legs show the scenery. The option `Outline off` leaves it out.
 - NXC options: `Outline off`: only the pictures' pages differ, no place and no time.
 - Default 5: not covered: the owner's rule of 2026-12-23 replaces it: figures stay exactly as long as the original shows them, and go with the options page at 0xBB6A.
 - Clean scenery: possible: the scenery is drawn from object lists into the back buffer; the ULA holds the scenery and the figures
@@ -83,6 +83,8 @@ Moving figures: yes (preview shows a walking astronaut and a second creature). G
 - 1.1, when the sprites change: from the end of the copy to before it, below the play area. Why: a commit longer than a frame's rest left the old pose over the new picture.
 
 ## Lessons
+- [deferred Open: reconsider when the shared model can refuse a method set after it was made] failed: the Z80N instructions are bound when the model is made, so the palette check saw no write and could only fail; make a subclass, and let one planted fault prove that the check can pass and fail
+- [local: black figures on a room of one colour] worked: black as in the original, outline and gaps in the room's paper from the game's own colour byte: he stands out from the door behind him without a new colour. 1.1's white man was a needless change; the owner's words of 2026-12-21 had asked for exactly this outline
 - [local: Marsport's sprite X8 bit came from HL after HL was reused for the y sum in its own spr routine] failed: objects at x 248 and up showed at the left edge; the 2000-frame quick run had no object draw at all (the first comes after frame 10,000), a 40,000-frame scratch verify caught it (figure pixels with no sprite pixel, frame 10,387); cost one rebuild
 - [kb lesson.back-buffer-copy-and-sprite-commit-timing: the copier's last CALL wrapped by a stub] worked: the commit runs after the full copy because the site CALL now calls a stub that CALLs the copier, then the commit; 386 commits in 2000 frames, sprite layer equal to the live figures' visible pixels at every one
 - [kb lesson.incremental-draw-engines: overlay over a masked back buffer] worked: with the drawers unchanged, each sprite pixel is a recorded data pixel ANDed with the buffer byte at the commit, so later draws stay in front with no depth table; the verify's model (the original's loop run over a zeroed buffer, then the screen's ink) agrees at every commit
@@ -118,6 +120,7 @@ Moving figures: yes (preview shows a walking astronaut and a second creature). G
 - lesson.hook-routine-at-28mhz-in-one-window: used (B2: the show routine's copy at 28 MHz, one window to the commit's end)
 
 ## Stage log
+- 2026-12-26 1.2: figures black again, outline and gaps in the room's paper; hook `room`, its check and planted fault; all else as 1.1.
 - 2026-12-24 1.1: hooks rewritten (5 sites), pictures made at build time, Sinclair's ROM, fixed colours; 13 controls. The first whole-recording verify failed on time alone: 2 of 206,017 shows took 1.041 and 1.032 of the original's (limit 1.03); the check was changed, not the build (Pace: late shows).
 - 2026-12-21 back to B2 (owner look failed): paper outline round each figure as an NXC option, ON by default; controls outline missing; plane build with a register path for aligned and player figures.
 - 2026-12-21 stage 0 (intake: survey, gate, notes).

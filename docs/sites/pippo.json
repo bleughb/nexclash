@@ -41,6 +41,18 @@
    "note": "interrupts since the last copy"
   },
   {
+   "name": "local.board.colours",
+   "kind": "value",
+   "value": "0x9B2D",
+   "note": "a level's tile colours: the attribute byte of tile value 0-3 (0x9E15 LD HL,0x9B2D / LD C,(HL) writes it into a tile's 16 cells)"
+  },
+  {
+   "name": "local.board.map",
+   "kind": "value",
+   "value": "0x9B3B",
+   "note": "5 rows of 7 tiles: 0 a hole, else the tile's colour number (0x9CFA)"
+  },
+  {
    "name": "local.records",
    "kind": "value",
    "value": "0x9B00",

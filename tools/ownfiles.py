@@ -25,7 +25,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 LABEL = 'shared-files'
-VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'GAMES.md')   # nexclash/records.py VIEW_FILES (selfcheck: the same)
+VIEWS = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'GAMES.md') + tuple(
+    'docs/%s/%s.md' % (d, c) for d in ('status', 'checksums') for c in ('0-9',) + tuple('abcdefghijklmnopqrstuvwxyz'))   # nexclash/records.py VIEW_FILES (selfcheck: the same)
 GENERATED = VIEWS + ('docs/techniques/index.json',)                                # all a group's own commit may write
 GAME_LINE = re.compile(r'(?m)^Game: ([a-z0-9_]+)$')
 SHARED_TREES = ('tools/', '.github/', '.claude/')

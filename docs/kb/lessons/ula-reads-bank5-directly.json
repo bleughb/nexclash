@@ -4,7 +4,7 @@
  "claim": "The ULA reads bank 5 directly, so pages mapped over 0x4000-0x7FFF (slots 2/3) are invisible to it.",
  "evidence": [
   {
-   "game": "games/rainbow_islands.md",
+   "game": "games/rainbow_z80n_facts.md",
    "text": "Pages mapped over 0x4000-0x7FFF are invisible to the ULA; the original plotter draws into a canvas page (RAM page 29) that is discarded.",
    "shown_on": "unknown"
   }

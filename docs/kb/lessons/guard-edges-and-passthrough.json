@@ -10,7 +10,7 @@
    "shown_on": "simulator"
   },
   {
-   "game": "games/everyones_a_wally.md",
+   "game": "games/everyones_a_wally_updated.md",
    "text": "Unit tests: 2,664 plot cases, 3 commit cases; negative control detected 12/12.",
    "quote": "3 commit cases, negative control detected 12/12.",
    "shown_on": "simulator"

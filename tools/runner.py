@@ -40,6 +40,7 @@ import contextlib
 import fnmatch
 import glob
 import hashlib
+import importlib
 import io
 import json
 import os
@@ -1386,13 +1387,13 @@ def _player_sheet(ctx):
         png, why = None, '%s: %s' % (type(e).__name__, e)
     ctx['player_sheet'] = png or ''
     ctx.setdefault('report', []).append('PLAYER COLOUR SHEET: %s' % (png or 'none, %s; %s' % (
-        why, 'nobody is asked: the standing answers\' `Player colour:`, else dark white' if ctx['run'].get('mode') == 'bulk' else
+        why, 'nobody is asked: the standing answers\' `Player colour:`, else the notes\' own' if ctx['run'].get('mode') == 'bulk' else
         'ask the colour in words')))
     return None
 
 
 def _player_colour_answered(ctx, ans):
-    """The player's colour in the user's answer and in the notes are the same; no word about it is the default, dark white."""
+    """The player's colour in the user's answer and in the notes are the same; no word about it keeps the notes' default."""
     from nexclash import playercolour, playersheet
     sheet = playersheet.offered(os.path.join(ctx['rundir'], 'design'))
     pick, odd = playercolour.asked(ans, sheet), playercolour.unclear(ans, sheet)
@@ -1405,7 +1406,7 @@ def _player_colour_answered(ctx, ans):
                    % ((playercolour.name(pick), playercolour.NOTE_KEY) + pick))
     if not pick and isinstance(got, tuple) and got[0] == 'chosen':
         raise Need('the notes have a chosen player colour, but the `Approved:` line picks none: copy their words on it there if they gave any '
-                   '(`player colour ...`), else the player is dark white')
+                   '(`player colour ...`), else the player has the original\'s own colour, dark white where it has none')
 
 
 def _a1_approved(ctx):
@@ -2747,7 +2748,8 @@ def b2(ctx):
             Step(VIEWS_STEP, fn=_views_fresh),
             Step(RECORDING_STEP, fn=_recording),
             Step('each approved default (A1 step 3): the notes say `- Default N: met: <evidence: what the build does, where it shows>` for 2, '
-                 '3 and 4 (1 and 5: read from the build), or `- Default N: not covered: <why>`', fn=_b2_defaults),
+                 '3 and 4 (1: read from the build), `- Default 5: met: kept as the original: frame N <what is seen>` (or a sprites-off label), '
+                 'or `- Default N: not covered: <why>`', fn=_b2_defaults),
             Step(IM2_STEP + ' (the hook source, before the verify runs)', fn=lambda c: _im2_vector(c, reports=False))] + [
         _quick_verify(ctx, q) for q in ('2000', '20000')] + [
         Step(IM2_STEP + ' (the verify run\'s build report too)', fn=_im2_vector),
@@ -5850,7 +5852,7 @@ def selfcheck():
     from nexclash import records as recs_
     v_ = [(p, 9, 4) for p in recs_.VIEW_FILES]
     gen = lambda t: 'a\n%s\n%s\n%s\nb\n' % (recs_.GEN_BEGIN, t, recs_.GEN_END)      # noqa: E731
-    want(len(v_) == 4 and not foreign_files('zed', v_, {}, views=True) and len(foreign_files('zed', v_, {})) == 4
+    want(len(v_) >= 4 and not foreign_files('zed', v_, {}, views=True) and len(foreign_files('zed', v_, {})) == len(v_)
          and not foreign_files('zed', v_[:1], {}, {v_[0][0]: (gen('x'), gen('y'))}, views=True)
          and 'outside the part' in str(foreign_files('zed', v_[:1], {}, {v_[0][0]: (gen('x'), gen('y') + 'z')}, views=True))
          and foreign_files('zed', [('docs/profiles/other.json', 1, 0)], {}, views=True) and foreign_files('zed', [('docs/STATUS.md', 1, 0)], {}, views=True),
@@ -8328,10 +8330,27 @@ def selfcheck_path():
     return bad
 
 
+# --selfcheck: its parts in order, each on its own (`--part`): selftest runs them side by side (tools/sidecheck.py).
+SELFCHECK_PARTS = ('core', 'looksbs', 'pacerun', 'divergence', 'controls', 'discover', 'survey', 'wholescan', 'recproof')
+
+
+def selfcheck_part(name):
+    """One part of the self-check. -> failures. 'core' is selfcheck(), the runner's own; the others are the modules its steps
+    use: the before / after picture and GIF writer (B2 look), the pace simulator (B2 pace), test the tests (B2 divergence),
+    controls as data and the machine player's key effects, the A0 survey, whole-recording scans, the A0 recording proof."""
+    if name == 'core':
+        return selfcheck()
+    m = importlib.import_module('nexclash.' + name)
+    if name == 'looksbs':
+        return ['looksbs selfcheck'] if m.selfcheck() else []
+    return m.selfcheck()
+
+
 def main(argv=None, stages=None):
     stages = stages or STAGES
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--selfcheck', action='store_true')
+    ap.add_argument('--part', choices=SELFCHECK_PARTS, help='--selfcheck: one part of it')
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument('-d', '--dir', default=None, help='folder of RUN.json and journal.jsonl (default: current folder)')
     sub = ap.add_subparsers(dest='cmd')
@@ -8431,25 +8450,10 @@ def main(argv=None, stages=None):
     a = ap.parse_args(rest)
     a.dir = pre.dir
     if a.selfcheck:
-        r = selfcheck()
-        from nexclash import looksbs
-        if looksbs.selfcheck():             # the before / after picture and GIF writer (B2 look step)
-            r.append('looksbs selfcheck')
-        from nexclash import pacerun
-        r += pacerun.selfcheck()            # the pace simulator and its report (B2 pace step)
-        from nexclash import divergence
-        r += divergence.selfcheck()         # test the tests: a time-only build passes, each hook fault fails as one (B2 divergence step)
-        from nexclash import controls, discover
-        r += controls.selfcheck() + discover.selfcheck()   # controls as data (kb entry `controls`) and the machine player's key effects
-        from nexclash import survey
-        r += survey.selfcheck()             # the A0 survey: refusals and the back buffer writers' text
-        from nexclash import wholescan
-        r += wholescan.selfcheck()          # does the game use these bytes anywhere in a recording (the survey's tail and free memory, rom_paths)
-        from nexclash import recproof
-        r += recproof.selfcheck()           # the A0 recording proof: a recording of the file proves, another release's does not
+        r = [x for n in ([a.part] if a.part else SELFCHECK_PARTS) for x in selfcheck_part(n)]
         for x in r:
             print('FAIL ' + x)
-        print('runner selfcheck: %s' % ('FAIL' if r else 'PASS'))
+        print('runner selfcheck%s: %s' % (' part ' + a.part if a.part else '', 'FAIL' if r else 'PASS'))
         return 1 if r else 0
     if not a.cmd:
         ap.print_help()

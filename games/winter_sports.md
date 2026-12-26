@@ -12,6 +12,10 @@ the Bleepload re-release is not an accepted tape set (its SCREEN$ is inside the 
 
 Outputs: `winter_sports.nex` (plain, byte-identical to the hardware-tested file) and `winter_sports_sprites.nex`.
 
+## New features
+- New feature: Smooth downhill scrolling
+- New feature: Original pace (option)
+
 ## Sources (five files compared, 2026-11-22)
 - `.tap` = `[h].tzx`: the original release, standard 19-byte headers `wisp-1..6` (CODE, 32,824 bytes at 0x7500).
 - `.tzx` and `[a].tzx`: the Firebird "Silver Range" re-release with the Bleepload turbo loader; the two differ only in pulse
@@ -167,6 +171,7 @@ Tests per plugin (winter_sports_pace.PaceEvent.tests): the key script through th
 hardware test of events 1,3,4,5 and of the new Downhill default. Events keep their original colours; the Enhanced set changes Downhill only.
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: this game's pace] An event's pacing decides the smoothing: Downhill is free-running (an even cadence of halts at the original's mean fits), Bobsled paces itself with delay loops (a single halt, never a cadence), Ice Hockey and
   Speed Skating are draw- or logic-bound (halts chosen by measuring the mean interval). Measure the original's update interval over a run before choosing, and compare means within a few percent.
 - [local: this game's free memory] A zero run in a tape block is not free: Bobsled's and Ice Hockey's runs at 0x9E3D-0xABFF are written when the event starts (the snapshot is taken after that). Only use runs that stay zero through

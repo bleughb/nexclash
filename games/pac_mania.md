@@ -3,7 +3,7 @@
 Techniques: `detect.tracked-unit`, `patch.restore-speed`, `patch.preserve-r` (docs/records/pac_mania.json)
 
 ## Next session
-Stage: 4 (hardware + owner play)    State: v1.0 review build (2026-11-07), JNext and simulator only, never on a Next.
+Stage: 4 (hardware + owner play)    State: 1.1 (2026-12-26), JNext, OverSpec and simulator only, never on a Next.
 Inputs: pilot run folder runs/pac_mania: files128/pac_mania_128k.z80 (md5 e9cb908b), v1/rzx/pm_*.rzx (8 recordings),
 v1/files/start128.z80 (their start state), v1/files/pac_mania_128k-verified.pok. Handoff: runs/pac_mania/HANDOFF-V1.0.md.
 Start with: the owner's play of out/pac_mania_v1.0-menu.nex; then the hardware checklist below.
@@ -40,13 +40,18 @@ The ISR (IM 2, I 0xFD) pages bank 1 at 0xC000 for the music and bank 0 back: 7FF
 | 0x8A17 0x8A1B | LD (HL),A | NOP: no yellow cells; the room's fill stays |
 | 0x87AA 0x88E9 0x891B 0x7B9A | CALL 0xB090 | CALL e_bN: swaps the return address (same SP), blit, c_N commits all sprites from the game's own tables, JP back |
 | 0xB094 | CALL 0xAF1F | CALL e_hide: a blit not returning to c_N hides all 12 sprites |
-Hooks: alt ROM image 1 at 0x386E, 704 bytes; no DI / EI, no LD A,I; the ISR uses neither hooks nor NEXTREG. Every hook leaves R
-as the original reaches the same point (lib/hlib_r.asm: O = 0 at every exit, E = 3, N = 2, delta -5); the commit runs at
-28 MHz between HLIB_SPEED_IN / _OUT (lib/hlib_speed.asm), the caller's programmed speed restored. Hook RAM: 4 bytes at 0x5B70
+| 0xB097 | LD DE,0x4021 | CALL e_d: the caller's speed again, LD DE (1.1) |
+| 0xA901 | CALL 0xA93A | CALL e_s: 28 MHz, JP the sort (1.1) |
+| 0xA949 | LD A,(0xB335) | CALL e_t: the caller's speed again, LD A (1.1) |
+Hooks: alt ROM image 1 at 0x386E, 929 bytes; no DI / EI, no LD A,I; the ISR uses neither hooks nor NEXTREG. Every hook leaves R
+as the original reaches the same point (lib/hlib_r.asm: O = 0 at every exit; the deltas are in the asm); the commit runs at
+28 MHz (HLIB_SPEED_IN, lib/hlib_speed.asm), the caller's programmed speed restored. 1.1: two short stretches of the game's own
+code also run at 28 MHz, about 1,300 T a pass whatever the scene, to pay for the hooks: e_bN / e_hide to e_d (the blit's
+address sum), e_s to e_t (the sort's first copy, 48 bytes). Not the whole sort: its time grows with the figures. Hook RAM: 4 bytes at 0x5B70
 (128K system variables N_STR1 / HD_, zero in the file; a read trace over 3,000 frames of title and play shows no game read of
 0x5B00-0x5BFF at all, so NEXLOAD's printer buffer is harmless). Tail: 0x5E00-0x5E34, inside the save-under area 0x5CCB-, which
 the game writes before it reads (same trace). hlib_iff: not used (no interrupt state is read or changed). hlib_pace: not used
-(the build does no less work than the original; measured pace +0.4% to +0.5%, below).
+(measured pace below).
 26.11: the alt ROM image is the whole of Sinclair's 48K ROM plus the hooks (z80tonex ALTROM_FILL 'whole', bank 47), so the
 game's early IM 1 ISR and KEY-SCAN (0x0038-0x02D8, before it sets IM 2) run Sinclair's code on v2.09 and v2.10 alike.
 Sprites: slot n = n-th plotted (higher on top); 16x16 4-bit; 102 patterns: frames 0-85, 86-95 fruit score forms, 96-101 ghost score forms. Nibble 0 clear, 1 the figure's ink (palette offset), 2-14 fixed, 15 black paper. Clip window x 8-167, y 8-183. y from 0xB8 is y - 192.
@@ -70,21 +75,37 @@ Negatives (v1/work/neg.py): 10 broken builds, unit + 3,000 frames of replay.
 ## Results
 | Output | MD5 | Status |
 |---|---|---|
-| pac_mania_sprites.nex (default) | 431698a4d2e8a0a67ff50c44c4475b14 | 8 RZX IDENTICAL, unit PASS, boot OK (plain and NEXLOAD); JNext play; hardware untested |
-| pac_mania_enhanced.nex | acfbc75c7ce9d78840fec348ae2f2654 | same code; patterns + palette = the approved 2026-11-03 build |
-| pac_mania.nex (plain, starts at 0x7530) | 8763e062854c3f5d91f4e14083dd3bf4 | conversion only |
-Verify, 96,520 frames, all IDENTICAL: pm_first 3,669, pm_idle 7,340, pm_lives 8,546, pm_rounds 16,566 (rounds 0-19),
+| pac_mania_sprites.nex (default) | e4be5991e042acae5b23b88faf3d1ede | 1.1: first 4,000 frames of 8 RZX IDENTICAL, unit PASS, boot OK (plain and NEXLOAD); JNext and OverSpec play; hardware untested |
+| pac_mania_enhanced.nex | e6f3e7cfcfce3104cb4c1e867a2b77f2 | same code; patterns + palette = the approved 2026-11-03 build |
+| pac_mania.nex (plain, starts at 0x7530) | bc15fe9dcd3a22845f7dc4452728a257 | conversion only |
+Verify of 1.0, 96,520 frames, all IDENTICAL: pm_first 3,669, pm_idle 7,340, pm_lives 8,546, pm_rounds 16,566 (rounds 0-19),
 pm_l4 15,561, pm_l5 15,550, pm_b11 14,644, pm_b12 14,644. Hook low SP 0x5FDA. 7FFD only 0x10 / 0x11.
-Unit: 1,376 frame cases, 48 score forms, 13 count + 4 frame guards, inks, e_hide 2, hook cases 252 -> PASS.
-Negatives 10 of 10: patterns one pixel right, y one line down, Pac-Man's ink, height ignored, no hide, R one off after c1, R one
-off after e_hide (both desync the replay: the RNG reads R), c1 not restoring the speed, plotter writes left in, yellow cells
+Unit: 1,376 frame cases, 48 score forms, 13 count + 4 frame guards, inks, e_hide 2, hook cases 364 (1.0: 252) -> PASS.
+Negatives 14 of 14, now part of every verify with a recording (1.0: 10 by hand): patterns one pixel right, y one line down, Pac-Man's ink, height ignored, no hide, R one off after c1, R one
+off after e_hide, e_d and e_t (they desync the replay: the RNG reads R), c1 / e_d / e_t not restoring the speed, plotter writes left in, yellow cells
 left in.
-Pace (python -m nexclash.pace, JNext 1.1.104, original .z80 against the build, input keyed to updates, probe 0xA8FA, state
+Pace of 1.0 (python -m nexclash.pace, JNext 1.1.104, original .z80 against the build, input keyed to updates, probe 0xA8FA, state
 0xB36A-0xB36D + lives): seed 1 +0.50% (400 updates), seed 2 +1.03% (260, state diverged after), seed 3 -0.40% (480), round 2
 -0.30% (420), Enhanced +0.37% (600). Steady 20-update windows +0.1% to +1.4%; the large single windows are a pause landing in
 another window. AY writes per second equal (545-547).
 Real loader (.NEXCLASH, private card copies v2.09 and v2.10): default, Enhanced, five trainers, all: /tmp/NEXCLASH.NEX
 byte-exact, play reached, trainer bytes live, 0xB332 = 1.
+
+Pace of 1.1 (JNext, plain build against sprite build, same keys, pass 0xA8FA, up to the first difference; build slower: +):
+| Seed | 1.0 all / quiet / busy | 1.1 all / quiet / busy |
+|---|---|---|
+| 1 | +0.63 / +0.74 / +0.31 % | -0.44 / -0.29 / -0.74 % |
+| 2 | +0.19 / +0.92 / +0.20 % | -0.72 / -0.21 / -1.35 % |
+| 3 | +1.15 / +0.65 / -1.85 % | +0.27 / -0.05 / -0.43 % |
+Speed test 1.1: 1.0049, slower third 0.995 (1,379 frames, 375 updates). The 0.9437 noted for 1.0 on 2026-12-25 was a fault of the
+speed test: it counted updates after the two runs had parted.
+
+## Pace
+- Pace start: 300-308:1; 500-508:SPACE; 700-708:SPACE
+- Pace keys: Z, X, O, K, SPACE
+- Pace pass: 0xA8FA
+
+- Player colour: game ink 6, bright B: 1: the original paints Pac-Man's two cells wide yellow (0x46, 89DF); the build shows him so.
 
 ## Cheats (archive POK, the same for every release; each tested alone, v1/work/cheats.py)
 | Trainer | Address | Original -> value |
@@ -98,10 +119,11 @@ The panel shows at most five lives faces (the original's own).
 
 ## Open
 - Hardware: never run on a Next.
-- Pace: +0.4% to +0.5% steady (the R handling and the 3.5 MHz prologues of four hook calls an update); within +-2%.
 - Frames 68-73 and some ghost-eaten / fruit score forms were not reached by any recording: unit cases cover their pixels.
 
 ## Lessons
+- [local: the hooks' fixed cost paid by a fixed piece of the game's own work] worked: 48 bytes of LDIR and one address sum at 28 MHz, opened and closed at the game's own CALL and LD sites, so the fetch count and R stay; -0.6 % became +0.4 %.
+- [local: the speed test's generic keys] failed: they drift within 200 updates, and 0.9437 was the drift, not the build; pass 0xA8FA and the plain build beside it stay in step for 240 to 450 updates.
 - [kb lesson.nop-stores-keep-timing: a plotter with NOPed writes keeps every register and all timing] Removing only the store instructions made the patched run equal the original in every register at each frame boundary, bar A and F inside the plot and blit loops, which follow the bytes read.
 - [kb lesson.rzx-fetch-count-frames: a lockstep with fetches counted only outside hook ROM] Frames by RZX fetch count stay aligned when hooks run in ROM and each site keeps its fetch count (CALL for CALL, NOP for one-byte store). Whole-RAM, whole-register comparison per frame, 150 frames a second. Hold R across hooks if the game reads it.
 - [kb lesson.whole-recordings-find-rare-paths: scan --writers on one recording missed a run-time graphic] The first recording showed no writer in the graphics; a later one showed the score frame rewritten. The composite check found it, and a chase bot found the second one (ghost score) only after six recordings had passed. Treat "static graphics" as provisional until every recording has passed.
@@ -126,6 +148,10 @@ The panel shows at most five lives faces (the original's own).
 - detect.gameplay-screen-readers: helped: only save, plot, restore and blit read the buffer.
 - detect.tracked-unit: helped: one plot call draws one figure.
 
+## Lesson use
+- lesson.faster-view-copy-pays-for-hooks: no help: met after the 1.1 design; the same idea with a wait, here the fast piece is small enough to need none
+- lesson.jnext-execute-probe-fires-twice: helped: the meter named it when seed 1 of 1.0 parted at update 330
+
 ## Hardware checklist
 Not run on hardware. Check: loading screen while loading, title music (AY), M toggles music, sprites at the view's edges, figures
 entering at the top, Enhanced colours, a game over back to the title, all five cheats.
@@ -134,3 +160,5 @@ entering at the top, Enhanced colours, a game over back to the title, all five c
 2026-11-03 stages 0-3 (48K form), unattended.
 2026-11-07 v1.0: rebased on main 102091f; 128K release with AY; hooks restore R and speed (hlib_r, hlib_speed); 26.11 whole ROM
 image; Enhanced set from the approved map; 8 new 128K recordings, IDENTICAL; 10 negatives; JNext pace, loader, cheats.
+2026-12-26 1.1: speed 1.0049 (1.0: about 0.994): the blit's address sum and the sort's first copy at 28 MHz, the hooks' R work inside
+the fast part; new hooks e_d, e_s, e_t; negatives in the verify; Pac-Man's yellow checked: the original's own. Plain build in the record.
