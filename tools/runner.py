@@ -4889,6 +4889,40 @@ def cmd_next(a, stages):
     return code
 
 
+RUN_LOCK = 'CHECK.lock'
+
+
+def locked(fn, a, stages):
+    """One check or precheck for a run folder at a time: two started the same steps, each deleting the other's log."""
+    path = os.path.join(a.dir, RUN_LOCK)
+    if not os.path.isfile(os.path.join(a.dir, 'RUN.json')):
+        return fn(a, stages)
+    for _ in (1, 2):
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except FileExistsError:
+            try:
+                pid = int(open(path).read().strip() or 0)
+            except (OSError, ValueError):
+                pid = 0
+            if pid and _alive(pid):
+                print('%s: another check or precheck is running on this folder (process %d): wait for it. Nothing was counted '
+                      '(a left-over %s with no such process is taken over by itself)' % (a.cmd, pid, RUN_LOCK))
+                return 2
+            os.remove(path)
+    else:
+        print('%s: %s cannot be taken: try again' % (a.cmd, RUN_LOCK))
+        return 2
+    try:
+        os.write(fd, str(os.getpid()).encode())
+        os.close(fd)
+        return fn(a, stages)
+    finally:
+        if os.path.exists(path):
+            os.remove(path)
+
+
 def cmd_check(a, stages):
     t0 = time.time()
     run = load(a.dir)
@@ -6081,8 +6115,16 @@ def selfcheck():
         want(r['earlier_attempts'].get('F2', 0) >= 1 and 'Counted before a `back`' in text and 'F2 ' in text,
              'back forgot the attempts already counted: %s' % text)
         want(go('back', '--to', 'F2', '--reason', 'F2 passed on the stale build in out/')[0] == 2, 'back to the current stage accepted')
+        with open(os.path.join(tmp, RUN_LOCK), 'w') as fh:
+            fh.write(str(os.getpid()))               # a check that is still running
+        before = load(tmp)
+        code, text = go('check', '--timeout', '30')
+        want(code == 2 and 'another check' in text and load(tmp) == before, 'a second check ran beside the first: %s %s' % (code, text))
+        with open(os.path.join(tmp, RUN_LOCK), 'w') as fh:
+            fh.write('999999999')                    # left over: taken over
         code, text = go('check', '--timeout', '30')
         want(code == 0 and load(tmp)['stage'] == 'DONE', 'after back, the stage did not pass again: ' + text)
+        want(not os.path.exists(os.path.join(tmp, RUN_LOCK)), 'the lock stayed')
         # needs-human: a step builder that raises Need
         # journal: one line per command, scrubbed
         lines = [json.loads(l) for l in open(os.path.join(tmp, 'journal.jsonl'), encoding='utf-8')]
@@ -8504,6 +8546,8 @@ def main(argv=None, stages=None):
     if a.cmd == 'ownfiles':
         return cmd_ownfiles(a)
     a.dir = os.path.abspath(a.dir or os.getcwd())
+    if a.cmd in ('check', 'precheck'):
+        return locked({'check': cmd_check, 'precheck': cmd_precheck}[a.cmd], a, stages)
     return {'init': cmd_init, 'next': cmd_next, 'check': cmd_check, 'unpark': cmd_unpark, 'giveback': cmd_giveback, 'status': cmd_status, 'watch': cmd_watch, 'name': cmd_name, 'dis': cmd_dis, 'player': cmd_player, 'refs': cmd_refs, 'stop': cmd_stop,
             'session': cmd_session, 'report': cmd_report, 'mode': cmd_mode, 'batch-report': cmd_batch_report, 'back': cmd_back,
             'dryrun': cmd_dryrun, 'precheck': cmd_precheck}[a.cmd](a, stages)
