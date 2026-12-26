@@ -152,7 +152,7 @@ Then, per engine, track "player drawn" from the plotter's/eraser's own screen wr
   3. Depth: the game's own rule (behind what the original draws in front).
   4. Colours: one fixed colour per figure type, never read from the screen; player its own colour, else dark white; items
      in their own shape, no attribute squares; outline 1 px, 4-neighbour, one colour (BULK.md).
-  5. Menus, pause and message windows over the play area: Layer 2 and sprites off while up (step 4).
+  5. Menus, pause, windows: a figure shows exactly as long as the original shows it (step 4).
   ALWAYS ASK, no default yet (list what the preview shows): bullets, explosions, particles, beams and other
   effects (the PR lists what was done with each); anything the hooks cannot convert.
   A new standing answer from the user -> add it here with the date.
@@ -203,7 +203,7 @@ Before analysis and hook code: docs/LEARNING_CAPTURE.md 7 (gate, whole-recording
 | Hooks page memory in slot 0 | DI around paging; read IFF with LD A,I twice (NMOS quirk) |
 | Interrupts on at the hook sites | hooks never write IX/IY/I or IFF and keep SP on a stack with room, at EVERY instruction (the game's ISR may read them: Commando IY+7) |
 | Figure moves (redraw) | never hide at entry and show at exit (flicker): build the new image in other pattern memory, switch the attributes last |
-| Menu, pause or message window drawn in the ULA over the play area | wrap its routine: Layer 2 and sprites off (NEXTREG $69 / $15) while it is up, on at its return; NEXTREG keeps every register and flag (Trueno e_mnu). Switching them off also hides whatever the hooks removed from the ULA: plan what the user sees there |
+| Menu, pause or message window drawn in the ULA over the play area | wrap its routine: where it covers figures, Layer 2 and sprites off ($69 / $15), on at return; NEXTREG keeps every register and flag (Trueno e_mnu). Switching them off also hides whatever the hooks removed from the ULA: plan what the user sees there |
 | A screen shown without the normal screen build (end of a part, a special or clear mode) | clear or hide Layer 2 and the sprites on that path, or the old screen's layers stay over it (Trueno: access code screen, the dragon's screen) |
 | Code reaches the plotter past the hooked entry | search every CALL/JP to every plotter address: such figures bypass the hook and keep the original drawing path (Trueno: the dragon's energy bar via 0x82E4, its colours lost with the clean-attribute copy) |
 | Snapshot taken with the title or menu already on screen | a patch to drawing code does not show the first time: patch the snapshot's screen memory too (Trueno: a menu item removed) |
