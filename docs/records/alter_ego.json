@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "alter_ego_sprites.nex",
-   "md5": "68069b1794b24724aa8f63e3ef7d1bf0"
+   "md5": "e3fc144d5ba44a8261902088feff8f56"
   }
  },
  "repro": [],
@@ -138,7 +138,7 @@
    "docs/profiles/alter_ego.json": "29e54bcaaa4c5d4e",
    "docs/sites/alter_ego.json": "1bbad1ec2a5a7861",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
-   "nexclash/alter_ego.py": "df98608a8ca490ac",
+   "nexclash/alter_ego.py": "ea4bdf4c2926557c",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "44f7890e3c16fd7f",
    "nexclash/buildcore.py": "d743e17d853f8078",
@@ -183,8 +183,8 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "210926a2d98d550a",
-   "proof": "ab797aafee9667da",
+   "recipe": "de50cdf3277de8b1",
+   "proof": "e5babf2076f20778",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "3c70e2f89f2779b3"
   },
@@ -193,7 +193,7 @@
   "via": "registered"
  },
  "speed": {
-  "build": "68069b1794b24724aa8f63e3ef7d1bf0",
+  "build": "e3fc144d5ba44a8261902088feff8f56",
   "pace": 1.0,
   "worst": 0.9999,
   "how": "emulator (JNext), start + speed test against alter_ego.nex",
@@ -248,8 +248,8 @@
    {
     "version": "1.1",
     "date": null,
-    "build": "68069b1794b24724aa8f63e3ef7d1bf0",
-    "note": "the walker bright white, as in the original"
+    "build": "e3fc144d5ba44a8261902088feff8f56",
+    "note": "the walker and the alter ego bright white, as the original shows both"
    }
   ]
  }
