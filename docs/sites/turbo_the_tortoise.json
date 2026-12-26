@@ -1,0 +1,358 @@
+{
+ "game": "turbo_the_tortoise",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "main.loop",
+   "addr": "0xCCB6",
+   "bank": 0,
+   "bytes": "216540ed6307e6211fedcde0e5cdfad6",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "one pass of play: score, records moved, scroll, music, scenery into the buffer, figures, copy"
+  },
+  {
+   "name": "local.clean.view",
+   "addr": "0xCCE2",
+   "bank": 0,
+   "bytes": "cd30ea3a39edb7",
+   "mask": "ffffffffffffff",
+   "note": "the scenery is in the buffer, no figure yet: CALL to the music; not patched"
+  },
+  {
+   "name": "local.boss.behind",
+   "addr": "0xCCE5",
+   "bank": 0,
+   "bytes": "3a39edb72811dd2a3aedddcb00462807ddcb0076",
+   "mask": "ffffffffffffffffffffffffffffffffffffffff",
+   "note": "the record 0xED3A points to is drawn once by itself when 0xED39 is not 0 (a boss behind the others); not patched"
+  },
+  {
+   "name": "local.copy.call",
+   "addr": "0xCD05",
+   "bank": 0,
+   "bytes": "cd43ce3efddbfee6",
+   "mask": "ffffffffffffffff",
+   "note": "CALL 0xCE43, the copier, once a pass; patched: CALL e_copy"
+  },
+  {
+   "name": "local.wipe.level.end",
+   "addr": "0xCD27",
+   "bank": 0,
+   "bytes": "3e47cd8ce6",
+   "mask": "ffffffffff",
+   "note": "LD A,0x47 / CALL 0xE68C after a level end; not patched"
+  },
+  {
+   "name": "local.copier",
+   "addr": "0xCE43",
+   "bank": 0,
+   "bytes": "fb76f3211148dd2103f0d9ddf9f1",
+   "mask": "ffffffffffffffffffffffffffff",
+   "note": "EI / HALT / DI, then the copy of columns 3-28, lines 64-191, by the stack; not patched at its first bytes"
+  },
+  {
+   "name": "local.copy.first",
+   "addr": "0xCE46",
+   "bank": 0,
+   "bytes": "211148dd2103f0",
+   "mask": "ffffffffffffff",
+   "note": "LD HL,0x4811 / LD IX,0xF003: first instruction after the HALT; patched: JP e_show"
+  },
+  {
+   "name": "local.copy.next",
+   "addr": "0xCE49",
+   "bank": 0,
+   "bytes": "dd2103f0d9ddf9f1",
+   "mask": "ffffffffffffffff",
+   "note": "the copy after its first instruction"
+  },
+  {
+   "name": "local.copy.end",
+   "addr": "0xCF3F",
+   "bank": 0,
+   "bytes": "31eaedc9",
+   "mask": "ffffffff",
+   "note": "LD SP,0xEDEA / RET"
+  },
+  {
+   "name": "local.view.drawer",
+   "addr": "0xCF43",
+   "bank": 0,
+   "bytes": "2127ed3a2bed",
+   "mask": "ffffffffffff",
+   "note": "draws the clean view from the level map into the buffer; not patched"
+  },
+  {
+   "name": "local.figures.loop",
+   "addr": "0xE12D",
+   "bank": 0,
+   "bytes": "dd2100ae1120000610ddcb00462807ddcb0076cc48e1dd1910efc9",
+   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "note": "the 16 records of the table, in this order; not patched"
+  },
+  {
+   "name": "local.plotter.store",
+   "addr": "0xE166",
+   "bank": 0,
+   "bytes": "ed53e2e1",
+   "mask": "ffffffff",
+   "note": "LD (0xE1E2),DE: the plotter of a record into the CALL below; patched: LD (0xACFE),DE"
+  },
+  {
+   "name": "local.plotter.call",
+   "addr": "0xE1DD",
+   "bank": 0,
+   "bytes": "7e2c666f",
+   "mask": "ffffffff",
+   "note": "the last instructions before the CALL to the plotter: LD A,(HL) / INC L / LD H,(HL) / LD L,A; not patched"
+  },
+  {
+   "name": "local.figure.call",
+   "addr": "0xE1E1",
+   "bank": 0,
+   "bytes": "cd0000d9c97ab7",
+   "mask": "ff0000ffffffff",
+   "note": "CALL to the plotter, its address written by 0xE166 for every figure, EXX / RET; patched: JP e_fig"
+  },
+  {
+   "name": "local.figure.done",
+   "addr": "0xE1E4",
+   "bank": 0,
+   "bytes": "d9c97ab7f205e280",
+   "mask": "ffffffffffffffff",
+   "note": "back from the plotter: EXX / RET"
+  },
+  {
+   "name": "local.plot.r2",
+   "addr": "0xE3CE",
+   "bank": 0,
+   "bytes": "7ab7f2e2e380",
+   "mask": "ffffffffffff",
+   "note": "figure plotter, 16 dots wide; not patched"
+  },
+  {
+   "name": "local.plot.r3",
+   "addr": "0xE312",
+   "bank": 0,
+   "bytes": "7ab7f228e380",
+   "mask": "ffffffffffff",
+   "note": "figure plotter, 24 dots; not patched"
+  },
+  {
+   "name": "local.plot.r6",
+   "addr": "0xE1E6",
+   "bank": 0,
+   "bytes": "7ab7f205e280",
+   "mask": "ffffffffffff",
+   "note": "figure plotter, 48 dots; not patched"
+  },
+  {
+   "name": "local.stack.r6",
+   "addr": "0xE269",
+   "bank": 0,
+   "bytes": "0000c97ab7f28b",
+   "mask": "0000ffffffffff",
+   "note": "its own LD SP operand: the stack it came with; not patched"
+  },
+  {
+   "name": "local.plot.l2",
+   "addr": "0xE415",
+   "bank": 0,
+   "bytes": "7ab7f229e480",
+   "mask": "ffffffffffff",
+   "note": "figure plotter, 16 dots, mirrored; not patched"
+  },
+  {
+   "name": "local.plot.l3",
+   "addr": "0xE367",
+   "bank": 0,
+   "bytes": "7ab7f27de380",
+   "mask": "ffffffffffff",
+   "note": "figure plotter, 24 dots, mirrored; not patched"
+  },
+  {
+   "name": "local.plot.l6",
+   "addr": "0xE26C",
+   "bank": 0,
+   "bytes": "7ab7f28be280",
+   "mask": "ffffffffffff",
+   "note": "figure plotter, 48 dots, mirrored; not patched"
+  },
+  {
+   "name": "local.stack.l6",
+   "addr": "0xE30F",
+   "bank": 0,
+   "bytes": "0000c97ab7f228",
+   "mask": "0000ffffffffff",
+   "note": "its own LD SP operand: the stack it came with; not patched"
+  },
+  {
+   "name": "local.clear.start",
+   "addr": "0xE68C",
+   "bank": 0,
+   "bytes": "cdcde6210040",
+   "mask": "ffffffffffff",
+   "note": "the wipe: colour A everywhere, then even lines from the top and odd lines from the bottom; patched: JP e_wipe"
+  },
+  {
+   "name": "local.wipe.loop",
+   "addr": "0xE69B",
+   "bank": 0,
+   "bytes": "0b79b020fbd9",
+   "mask": "ffffffffffff",
+   "note": "the wait loop of a step of the wipe, count in BC"
+  },
+  {
+   "name": "local.wipe.step",
+   "addr": "0xE697",
+   "bank": 0,
+   "bytes": "d90180030b",
+   "mask": "ffffffffff",
+   "note": "a step of the wipe starts: EXX / LD BC,0x0380 / DEC BC; not patched"
+  },
+  {
+   "name": "local.colours",
+   "addr": "0xE6CD",
+   "bank": 0,
+   "bytes": "21005811015801ff0277edb0c9",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "the whole screen in the colour A"
+  },
+  {
+   "name": "local.level.load",
+   "addr": "0xE805",
+   "bank": 0,
+   "bytes": "dd2258e87bfe5d20597afe0020",
+   "mask": "ffffffffffffffffffffffffff",
+   "note": "a part of the level data out of its memory bank to IX, length DE; run by the build to get the pictures; not patched"
+  },
+  {
+   "name": "local.level.head.at",
+   "kind": "value",
+   "value": "0xB420",
+   "note": "the 0x5D bytes of a level pair's head go here; its second and third byte are the length of the rest"
+  },
+  {
+   "name": "local.level.head.length",
+   "kind": "value",
+   "value": "0x005D",
+   "note": "length of the head"
+  },
+  {
+   "name": "local.level.rest.at",
+   "kind": "value",
+   "value": "0x6C00",
+   "note": "the rest of the level pair (maps, tiles, pictures) is unpacked from here on"
+  },
+  {
+   "name": "local.zone",
+   "kind": "value",
+   "value": "0xED1C",
+   "note": "level pair, 1 to 3: which pictures are in memory"
+  },
+  {
+   "name": "local.part",
+   "kind": "value",
+   "value": "0xED1B",
+   "note": "part of the level pair"
+  },
+  {
+   "name": "local.scroll",
+   "kind": "value",
+   "value": "0xED2B",
+   "note": "left edge of the view in the level"
+  },
+  {
+   "name": "local.records",
+   "kind": "value",
+   "value": "0xAE00",
+   "note": "16 records of 32 bytes: 13 enemies and things, two shells, the hero"
+  },
+  {
+   "name": "local.hero",
+   "kind": "value",
+   "value": "0xAFE0",
+   "note": "the hero's record"
+  },
+  {
+   "name": "local.boss.flag",
+   "kind": "value",
+   "value": "0xED39",
+   "note": "not 0: a boss is drawn behind the others"
+  },
+  {
+   "name": "local.boss.record",
+   "kind": "value",
+   "value": "0xED3A",
+   "note": "the record of that boss"
+  },
+  {
+   "name": "local.plotters",
+   "kind": "value",
+   "value": "0xED00",
+   "note": "the six plotters' addresses"
+  },
+  {
+   "name": "local.plotter.word",
+   "kind": "value",
+   "value": "0xE1E2",
+   "note": "the address in the CALL to the plotter, in the original"
+  },
+  {
+   "name": "local.plotter.var",
+   "kind": "value",
+   "value": "0xACFE",
+   "note": "two bytes never used by the game: the plotter of the figure, in the build"
+  },
+  {
+   "name": "local.pictures.stay",
+   "kind": "value",
+   "value": "0xB400",
+   "note": "from here on pictures stay in memory in every level"
+  },
+  {
+   "name": "local.stack.top",
+   "kind": "value",
+   "value": "0xEDEA",
+   "note": "the stack where the copier is called: 14 bytes are all it has"
+  },
+  {
+   "name": "local.copy.source",
+   "kind": "value",
+   "value": "0x4811",
+   "note": "what the first instruction of the copy loads"
+  },
+  {
+   "name": "local.buffer",
+   "kind": "value",
+   "value": "0xF000",
+   "note": "32 columns x 128 lines: line y at + 256 x (y and 15) + 32 x (y / 16)"
+  },
+  {
+   "name": "local.wipe.wait",
+   "kind": "value",
+   "value": "0x0380",
+   "note": "turns of the wait of a step of the wipe, 26 T each"
+  },
+  {
+   "name": "local.wipe.last",
+   "kind": "value",
+   "value": "0x57E0",
+   "note": "the wipe starts at the screen's first and last line"
+  },
+  {
+   "name": "local.wipe.count",
+   "kind": "value",
+   "value": "0x0060",
+   "note": "steps of the wipe"
+  },
+  {
+   "name": "start.tail",
+   "kind": "value",
+   "value": "0xAC7B",
+   "note": "131 bytes never used by the game: the start-up tail"
+  }
+ ]
+}
