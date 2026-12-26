@@ -13,5 +13,5 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Navy SEALs (128K) (navy_seals): `navy_seals.nex` 12a19c61cc52822454a82fb2c168f144, `navy_seals_sprites.nex` e487fe9e7aa21a67cd78d25155141573; verified 2026-12-20
 - Navy Moves, part 1 (48K) (navy_moves): `navy_moves.nex` 007f1e9e011324a714297160fab2c914, `navy_moves_sprites.nex` 66dd8e8a03b51785670a94d4fe6cb7ce, `navy_moves_nooutline.nex` de12857bc0f08c6b3aae9f64bf6d2f55, `navy_moves_seethrough.nex` ed808b1fdc2015f3b8c2d9cf1cd5dd08; verified never
 - Nebulus (48K) (nebulus): `nebulus.nex` 7b4464d1e42aa0106d044e4333da7952, `nebulus_sprites.nex` 39cd9d980d7e1542e790f38b4753a2f3; verified never
-- Nether Earth (48K) (nether_earth): `nether_earth.nex` bc601e5995fd3cea2c94bede237f6b22, `nether_earth_sprites.nex` 61a2425aacff5ea8f4cbe2511ad011f3; verified 2026-12-22
+- Nether Earth (48K) (nether_earth): `nether_earth.nex` bc601e5995fd3cea2c94bede237f6b22, `nether_earth_sprites.nex` daf7cfc429ce9ed8a24fd62c16ff3baf; verified 2026-12-22
 <!-- end generated -->
