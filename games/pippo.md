@@ -110,6 +110,7 @@ Stage: B2 passed (beta); open: the owner's look, a board test, then B3. Start wi
 - [kb lesson.back-buffer-copy-and-sprite-commit-timing] failed: the sprites were set when the view's copy ended, near line 127 of the picture: a figure of the lowest row that changed its pose was torn for a frame (old top over new body). The checks compared states, not the beam. Now the hook waits for the picture's end (line 195) before it touches a sprite, and verify counts every sprite write inside lines 0-191 as a fault
 - [kb lesson.picture-worked-on-after-play] failed: after GAME OVER the game melts the picture's own pixels; sprites switched off there left the balls out of the melt for 11 frames or more. Painting the last view back into the screen in the same frame lets the game's melt take the figures by itself
 - [kb lesson.keep-drawing-behind-the-beam] failed: the rows of the picture change run at 28 MHz to pay for the cuts overtook the beam: every other frame showed two steps, joined at mid-height. Rows at the game's own speed, the time taken from the delay after them
+- [none: smooth movement is only named here for the player] process: the notes gained a list of new features.
 
 ## Friction
 - reuse: [none: the printed stage steps sufficed]

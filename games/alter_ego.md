@@ -107,6 +107,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - [local: one hook offset of this game] failed: the tall figures' pattern offset had the wrong sign (rows cut off above a figure are added to the sprite's y, not taken from it): every tall figure 6 lines high; the replay's model caught it at once.
 - [kb lesson.empty-the-graphics-replay-the-recording] worked: a build that only empties graphics adds no instruction, so the recording's input still fits: the whole recording plays on the emptied game, and its memory must equal the original's at every pass. That proves in one run that nothing reads figure pixels, better than a census of readers.
 - [local: menu options of this game's patch] process: a patch holds 4 menu options at most; the design planned 5 and one was dropped after the build.
+- [none: smooth walking and the joystick are only named here for the player] process: the notes gained a list of new features.
 
 ## Friction
 - reuse: [none: nothing to reuse from a survey of an unknown engine]
