@@ -78,7 +78,7 @@
   "engine_col": "thrust (thrust.md)",
   "build": "thrust_sprites.nex (ship, pod, shield and shots as sprites over the unchanged screen; the land scrolls between two pictures)",
   "software": "Verified against the recording",
-  "hardware": "Not tested.",
+  "hardware": "KS3: 1.1 (5790f146) played by the owner 2026-12-26, plays ok",
   "next": "A hardware round."
  },
  "checks": [
@@ -214,12 +214,16 @@
   "via": "registered"
  },
  "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-23",
-  "by": "stage B2",
+  "mark": "bronze",
+  "version": "1.1",
+  "date": "2026-12-26",
+  "by": "set",
   "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+   "who": "owner",
+   "date": "2026-12-26",
+   "machine": "KS3",
+   "build": "5790f146abc6376be086f8c0f148e782",
+   "output": "sprites"
   },
   "rules": {
    "ids": [
@@ -245,6 +249,24 @@
    "pace": 1.0,
    "b2": "2026-12-23"
   },
+  "board": [
+   {
+    "build": "5790f146abc6376be086f8c0f148e782",
+    "board": "KS3",
+    "date": "2026-12-26",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "5790f146abc6376be086f8c0f148e782",
+     "sprites_nooutline": "09d46ea413c30fff9a12988509f0710b",
+     "sprites_original": "c9886e1faf71e7a11fc9038e94e5f346",
+     "sprites_joystick": "f9ea08e65882bdc212398ba351c97056"
+    },
+    "sources": "576c5723bf02785c",
+    "note": "\"the other four on the card play ok\", i couldn't get to the blinking shield"
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -284,7 +306,22 @@
     "version": "1.1",
     "date": null,
     "build": "5790f146abc6376be086f8c0f148e782",
-    "note": "ship, pod, shield and own shots in the level's own colour, as in the original; the shield blinks"
+    "note": "ship, pod, shield and own shots in the level's own colour, as in the original; the shield blinks",
+    "builds": {
+     "sprites_nooutline": "09d46ea413c30fff9a12988509f0710b",
+     "sprites_original": "c9886e1faf71e7a11fc9038e94e5f346",
+     "sprites_joystick": "f9ea08e65882bdc212398ba351c97056"
+    },
+    "mark": "bronze",
+    "earned": "2026-12-26",
+    "by": "set",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-26",
+     "machine": "KS3",
+     "build": "5790f146abc6376be086f8c0f148e782",
+     "output": "sprites"
+    }
    }
   ]
  }
