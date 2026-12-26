@@ -1,0 +1,514 @@
+{
+ "game": "rod_land",
+ "machine": "128K",
+ "edition_of": null,
+ "register": true,
+ "sites": [
+  {
+   "name": "plotter.entry",
+   "addr": "0xA43D",
+   "bytes": "ed7375a6dd7e014f",
+   "mask": "ffff0000ffffffff",
+   "note": "24 x 24 figure plotter (players, enemies). Not patched: menu, name and bonus pages call it; in play its calls are left out by the hook at local.figures.start"
+  },
+  {
+   "name": "local.plotter16.entry",
+   "addr": "0xA1CE",
+   "bytes": "ed7345a2dd5e017b",
+   "mask": "ffff0000ffffffff",
+   "note": "16 x 16 figure plotter. Not patched: the EXTRA page calls it"
+  },
+  {
+   "name": "local.pass.flipped",
+   "addr": "0x98DE",
+   "bytes": "cd1694",
+   "mask": "ffffff",
+   "note": "in the pass, after the HALT and the change of screens (CALL 0x93AF at 0x98DB): CALL 0x9416, whose OUT shows the new screen. Patched: JP e_show (sprites and Layer 2 changed, then the same CALL)"
+  },
+  {
+   "name": "local.pass.music",
+   "addr": "0x98E1",
+   "bytes": "cd83ea",
+   "mask": "ffffff",
+   "note": "the pass goes on after the call at local.pass.flipped: CALL 0xEA83 (music, bank 6). e_show comes back here"
+  },
+  {
+   "name": "local.bank.music",
+   "addr": "0x9416",
+   "bytes": "0e163ab393b101fd7fed79c9",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "pages bank 6 with the shown-screen bit of 0x93B3: the OUT that changes the screen in play. e_show calls it. Not patched"
+  },
+  {
+   "name": "local.figures.start",
+   "addr": "0x99CE",
+   "bytes": "3ad897a7cadc99dd",
+   "mask": "ffffffffffffffff",
+   "note": "the pass, hidden screen put back: the figure calls start (ladders, players, 16 x 16, wands, enemies, balls, swing lines, blast). Patched: JP e_list, which makes the sprites and goes on at local.figures.done"
+  },
+  {
+   "name": "local.figures.done",
+   "addr": "0x9B41",
+   "bytes": "2ad198ed5bd59822d598ed53",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "after the last figure call: the old places of the records are moved on. e_list comes back here"
+  },
+  {
+   "name": "local.crocs.start",
+   "addr": "0xB74B",
+   "bytes": "dd21ccb7cd14b8dd",
+   "mask": "ffffffffffffffff",
+   "note": "scene 4: six LDIX / CALL 0xB814, a crocodile box each. Patched: JP e_crocs (boxes on the hidden Layer 2 picture)"
+  },
+  {
+   "name": "local.crocs.done",
+   "addr": "0xB775",
+   "bytes": "2accb7ed5bd4b722d4b7",
+   "mask": "ffffffffffffffffffff",
+   "note": "after the crocodiles: their old places are moved on. e_crocs comes back here"
+  },
+  {
+   "name": "local.boss.call",
+   "addr": "0xB895",
+   "bytes": "cd1fb6",
+   "mask": "ffffff",
+   "note": "scenes 13, 30, 35: CALL 0xB61F, the box copier. Patched: CALL e_boss (the box is on a ready Layer 2 picture)"
+  },
+  {
+   "name": "local.boss.after",
+   "addr": "0xB898",
+   "bytes": "2a11b6ed5b1bb622",
+   "mask": "ffffffffffffffff",
+   "note": "after the box copier returned"
+  },
+  {
+   "name": "local.scene.end",
+   "addr": "0x943B",
+   "bytes": "a7ca9b94",
+   "mask": "ffffffff",
+   "note": "a scene is over or the first one starts: AND A / JP Z,0x949B. Patched: JP e_new (the list not yet shown is dropped, as the original never shows its last picture)"
+  },
+  {
+   "name": "local.scene.next",
+   "addr": "0x943F",
+   "bytes": "cd3eb53a",
+   "mask": "ffffffff",
+   "note": "the dissolve of the old scene is called here; e_new comes back here"
+  },
+  {
+   "name": "local.scene.load",
+   "addr": "0x949B",
+   "bytes": "21a68822b5952100",
+   "mask": "ffffffffffffffff",
+   "note": "the scene loader (cell map, art, enemies or boss): e_new comes back here for a first scene; the build runs it in the simulator to unpack the pictures"
+  },
+  {
+   "name": "local.dissolve.call",
+   "addr": "0xB576",
+   "bytes": "cd84b5",
+   "mask": "ffffff",
+   "note": "the scene end calls the dissolve 0xB584. Patched: CALL e_fade (the figures dissolve with the picture and go at its end)"
+  },
+  {
+   "name": "local.dissolve.entry",
+   "addr": "0xB584",
+   "bytes": "2178002293b50e11",
+   "mask": "ff0000ff0000ffff",
+   "note": "the dissolve: 17 steps, a HALT each; the shown screen AND ROM bytes from 0x0078 on"
+  },
+  {
+   "name": "local.dissolve.step",
+   "addr": "0xB58C",
+   "bytes": "fb76",
+   "mask": "ffff",
+   "note": "a step of the dissolve: EI / HALT / DI or NOP (the game writes the third one: NOP on its pages, DI in play). Not patched"
+  },
+  {
+   "name": "local.dissolve.next",
+   "addr": "0xB5E4",
+   "bytes": "0dc28cb5",
+   "mask": "ffffffff",
+   "note": "the end of a step: DEC C / JP NZ,0xB58C. Patched: JP NZ,e_step"
+  },
+  {
+   "name": "local.dissolve.draw",
+   "addr": "0xB58F",
+   "bytes": "112048",
+   "mask": "ff0000",
+   "note": "the step after its HALT: LD DE,(the shown screen). e_step goes on here"
+  },
+  {
+   "name": "local.screen.shown",
+   "addr": "0x93B2",
+   "bytes": "3e00ee0832b393ca",
+   "mask": "ff00ffffffffffff",
+   "note": "the change of screens: LD A,n (n at 0x93B3 = bit 3 of 7FFD: the screen on show) / XOR 8. Not patched"
+  },
+  {
+   "name": "local.code.plot16",
+   "addr": "0xA1CE",
+   "bytes": "ed7345",
+   "mask": "ffffff",
+   "note": "the plots the hooks leave out: 16 x 16, 24 x 24, ladder, from here"
+  },
+  {
+   "name": "local.code.plots.end",
+   "addr": "0xA7BE",
+   "bytes": "47a9d7",
+   "mask": "ffffff",
+   "note": "... to here (a data table)"
+  },
+  {
+   "name": "local.code.ball",
+   "addr": "0xA7C6",
+   "bytes": "ed7324",
+   "mask": "ffffff",
+   "note": "the plot of balls and swing lines, from here"
+  },
+  {
+   "name": "local.code.ball.end",
+   "addr": "0xA827",
+   "bytes": "ff00ff",
+   "mask": "ffffff",
+   "note": "... to here"
+  },
+  {
+   "name": "local.code.wand",
+   "addr": "0xACA7",
+   "bytes": "ed732f",
+   "mask": "ffffff",
+   "note": "the wand plot, from here"
+  },
+  {
+   "name": "local.code.wand.end",
+   "addr": "0xAF00",
+   "bytes": "7344af",
+   "mask": "ffffff",
+   "note": "... to here"
+  },
+  {
+   "name": "local.code.blast",
+   "addr": "0xB004",
+   "bytes": "3ad198",
+   "mask": "ffffff",
+   "note": "the blast plot, from here"
+  },
+  {
+   "name": "local.code.blast.end",
+   "addr": "0xB14F",
+   "bytes": "214a4d",
+   "mask": "ffffff",
+   "note": "... to here"
+  },
+  {
+   "name": "local.code.box",
+   "addr": "0xB61F",
+   "bytes": "ed7300",
+   "mask": "ffffff",
+   "note": "the boss copier, from here"
+  },
+  {
+   "name": "local.code.box.end",
+   "addr": "0xB74B",
+   "bytes": "dd21cc",
+   "mask": "ffffff",
+   "note": "... to here"
+  },
+  {
+   "name": "local.code.croc",
+   "addr": "0xB814",
+   "bytes": "ed736a",
+   "mask": "ffffff",
+   "note": "the crocodile copier, from here"
+  },
+  {
+   "name": "local.code.croc.end",
+   "addr": "0xB88C",
+   "bytes": "32d8e4",
+   "mask": "ffffff",
+   "note": "... to here"
+  },
+  {
+   "name": "local.pass.entry",
+   "addr": "0x98DB",
+   "bytes": "cdaf93",
+   "mask": "ffffff",
+   "note": "a pass: CALL 0x93AF waits for the interrupt and changes the screens"
+  },
+  {
+   "name": "local.data.scene.number",
+   "addr": "0x94CF",
+   "kind": "data",
+   "bytes": "00",
+   "mask": "00",
+   "note": "operand of LD L,n: the scene, 0 to 34"
+  },
+  {
+   "name": "local.data.table24",
+   "addr": "0x8AFC",
+   "kind": "data",
+   "bytes": "00db90db20dcb0dc",
+   "mask": "ffffffffffffffff",
+   "note": "addresses of the 24 x 24 pictures (bank 7 or 5)"
+  },
+  {
+   "name": "local.data.table16",
+   "addr": "0x8A7A",
+   "kind": "data",
+   "bytes": "00c040c080c0c0c0",
+   "mask": "ffffffffffffffff",
+   "note": "addresses of the 16 x 16 pictures (bank 3)"
+  },
+  {
+   "name": "local.data.table.wand",
+   "addr": "0x8A01",
+   "kind": "data",
+   "bytes": "67aac7aa27ab87abe7ab47ac",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "addresses of the wand pictures"
+  },
+  {
+   "name": "local.data.table.ball",
+   "addr": "0xA7BE",
+   "kind": "data",
+   "bytes": "47a9d7a927a8b7a8",
+   "mask": "ffffffff00000000",
+   "note": "addresses of ball, spiked ball, swing lines (record byte 4 = offset); the game changes the third word in play between the two swing pictures"
+  },
+  {
+   "name": "local.data.art.swing1",
+   "addr": "0xA8B7",
+   "kind": "data",
+   "bytes": "800e7f00f801e006",
+   "mask": "ffffffffffffffff",
+   "note": "the swing lines, first picture (24 x 24, mask and ink pairs, every second line from the right)"
+  },
+  {
+   "name": "local.data.art.swing2",
+   "addr": "0xA827",
+   "kind": "data",
+   "bytes": "ff00ff00f003800c",
+   "mask": "ffffffffffffffff",
+   "note": "the swing lines, second picture"
+  },
+  {
+   "name": "local.data.table.boss",
+   "addr": "0xB5E9",
+   "kind": "data",
+   "bytes": "0069186a306b486c606d786e",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "addresses of the boss pictures, unpacked from 0x6900 on"
+  },
+  {
+   "name": "local.data.scene.sets",
+   "addr": "0xE640",
+   "bank": 6,
+   "kind": "data",
+   "bytes": "8cd8080400000000",
+   "mask": "ffffffffffffffff",
+   "note": "a scene: twice (address of a packed enemy set in bank 4, 2 bytes)"
+  },
+  {
+   "name": "local.data.art.blast",
+   "addr": "0xD040",
+   "bank": 3,
+   "kind": "data",
+   "bytes": "ff00ff00ff00ff00",
+   "mask": "ffffffffffffffff",
+   "note": "the blast, first picture (104 x 56, bank 3)"
+  },
+  {
+   "name": "local.data.art.blast2",
+   "addr": "0xD5F0",
+   "bank": 3,
+   "kind": "data",
+   "bytes": "ff00ff00ff00ff00",
+   "mask": "ffffffffffffffff",
+   "note": "the blast, second picture"
+  },
+  {
+   "name": "local.data.enemy.area",
+   "addr": "0x6900",
+   "kind": "data",
+   "bytes": "ffffffc0",
+   "mask": "00000000",
+   "note": "the unpacked enemies or boss of the scene: from here"
+  },
+  {
+   "name": "local.data.enemy.end",
+   "addr": "0x7F80",
+   "kind": "data",
+   "bytes": "00000000",
+   "mask": "00000000",
+   "note": "... to here"
+  },
+  {
+   "name": "local.data.stack.top",
+   "addr": "0x81FD",
+   "kind": "data",
+   "bytes": "70c3",
+   "mask": "0000",
+   "note": "top of the game's stack"
+  },
+  {
+   "name": "local.data.cells",
+   "addr": "0x8526",
+   "kind": "data",
+   "bytes": "0000",
+   "mask": "0000",
+   "note": "the scene's cell map: 16 x 11 cells of 16 x 16 dots, a code each"
+  },
+  {
+   "name": "local.data.cell.routines",
+   "addr": "0x8500",
+   "kind": "data",
+   "bytes": "508d",
+   "mask": "0000",
+   "note": "word at 0x8500 + code: the drawing routine of a 16 x 16 cell"
+  },
+  {
+   "name": "local.rec.ladder1",
+   "addr": "0x97D6",
+   "kind": "data",
+   "bytes": "00000000",
+   "mask": "00000000",
+   "note": "rising ladder of player one: cell row + 4, byte pair, active, pieces of 8 lines"
+  },
+  {
+   "name": "local.rec.ladder2",
+   "addr": "0x97F7",
+   "kind": "data",
+   "bytes": "00000000",
+   "mask": "00000000",
+   "note": "rising ladder of player two"
+  },
+  {
+   "name": "local.rec.player1",
+   "addr": "0x97CE",
+   "kind": "data",
+   "bytes": "00000000",
+   "mask": "00000000",
+   "note": "player one: line + 32, x / 2, picture, active"
+  },
+  {
+   "name": "local.rec.player2",
+   "addr": "0x97EF",
+   "kind": "data",
+   "bytes": "00000000",
+   "mask": "00000000",
+   "note": "player two"
+  },
+  {
+   "name": "local.rec.small",
+   "addr": "0x9863",
+   "kind": "data",
+   "bytes": "00000000",
+   "mask": "00000000",
+   "note": "ten 16 x 16 records, 11 bytes each: line + 32, x / 2, picture, active"
+  },
+  {
+   "name": "local.rec.wand1",
+   "addr": "0x97DE",
+   "kind": "data",
+   "bytes": "00000000",
+   "mask": "00000000",
+   "note": "wand of player one"
+  },
+  {
+   "name": "local.rec.wand2",
+   "addr": "0x97FF",
+   "kind": "data",
+   "bytes": "00000000",
+   "mask": "00000000",
+   "note": "wand of player two"
+  },
+  {
+   "name": "local.rec.enemies",
+   "addr": "0x9822",
+   "kind": "data",
+   "bytes": "00000000",
+   "mask": "00000000",
+   "note": "five enemies, 13 bytes each"
+  },
+  {
+   "name": "local.rec.ball1",
+   "addr": "0x9810",
+   "kind": "data",
+   "bytes": "0000000000",
+   "mask": "0000000000",
+   "note": "ball: line + 32, x / 2, active, -, offset in local.data.table.ball"
+  },
+  {
+   "name": "local.rec.ball2",
+   "addr": "0x9819",
+   "kind": "data",
+   "bytes": "0000000000",
+   "mask": "0000000000",
+   "note": "second ball"
+  },
+  {
+   "name": "local.rec.swing1",
+   "addr": "0x97E6",
+   "kind": "data",
+   "bytes": "0000000000",
+   "mask": "0000000000",
+   "note": "swing lines of player one"
+  },
+  {
+   "name": "local.rec.swing2",
+   "addr": "0x9807",
+   "kind": "data",
+   "bytes": "0000000000",
+   "mask": "0000000000",
+   "note": "swing lines of player two"
+  },
+  {
+   "name": "local.rec.blast",
+   "addr": "0x98D1",
+   "kind": "data",
+   "bytes": "000000",
+   "mask": "000000",
+   "note": "the blast: line + 32 (0: none), x / 2, picture"
+  },
+  {
+   "name": "local.rec.boss",
+   "addr": "0xB611",
+   "kind": "data",
+   "bytes": "0000000000",
+   "mask": "0000000000",
+   "note": "the boss box: line + 32, x / 2, picture, pairs of lines, width in bytes"
+  },
+  {
+   "name": "local.rec.crocs",
+   "addr": "0xB7CC",
+   "kind": "data",
+   "bytes": "000000",
+   "mask": "000000",
+   "note": "six crocodiles, 12 bytes each: line + 32, x / 2, picture"
+  },
+  {
+   "name": "local.data.dissolve.rom",
+   "addr": "0xB593",
+   "kind": "data",
+   "bytes": "0000",
+   "mask": "0000",
+   "note": "operand of LD HL,nn: the ROM byte the step starts at"
+  },
+  {
+   "name": "start.tail",
+   "addr": "0x5B00",
+   "kind": "data",
+   "bytes": "f5c501fd7f3a5c5b",
+   "mask": "0000000000000000",
+   "note": "the start-up tail stands here (printer buffer: no code of the game reads, writes or runs it)"
+  },
+  {
+   "name": "local.hook.state",
+   "addr": "0x8000",
+   "kind": "data",
+   "bytes": "00000000000000000000000000000000",
+   "mask": "ffffffffffffffffffffffffffffffff",
+   "note": "free bytes under the game's stack: 384 bytes never read, written or run; the hooks keep 32"
+  }
+ ]
+}
