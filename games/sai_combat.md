@@ -73,7 +73,7 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - Default 4: met: one fixed colour a kind: left man black (the ground's colour inside), right man bright red (his side's colour in the score panel), star bright white, hit mark bright red or bright green as the original's own ink. Provisional. One table, no hook knows a colour.
   CORRECTED 2026-12-26: was "left man dark white", is "left man black (the ground's colour inside)", proven by the screens of the recording and the standing colour rule.
   CORRECTED 2026-12-26: was "right man bright red", is black lines with the ground's colour inside, the same for both men; white body for the left man and red for the right only in the option `Coloured fighters` (paint tables).
-- Default 5: met: see Hide and Event.
+- Default 5: not covered: figures stay exactly as long as the original shows them
 - Player colour: black as drawn (game ink 0, bright 0), the ground's dark yellow inside; no outline by default
   CORRECTED 2026-12-26: was "dark white", is black lines on the dark yellow ground (84 %); the paragraph on Default 4 and the outline line read accordingly for the left man, proven by the screens of the recording and the standing rule (a character keeps the original's own colour). Outline and its margin stay switchable.
 - Player figure: frame 1492, 96,71-167,127: the left man, record 0x66BD, picture 42, stick and shadow in the box
