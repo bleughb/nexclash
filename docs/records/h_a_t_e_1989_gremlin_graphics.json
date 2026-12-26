@@ -60,22 +60,22 @@
   },
   "sprites": {
    "file": "h_a_t_e_1989_gremlin_graphics_sprites.nex",
-   "md5": "7826c856e71529ea2734da97dfbe7d2a"
+   "md5": "4fe2b076d56a9e2b37ad0bdeb061cba6"
   },
   "original": {
    "file": "h_a_t_e_1989_gremlin_graphics_original.nex",
-   "md5": "c1adc8286c0495547c984a3b745575a1"
+   "md5": "ecc1d882c832adcc9ec263a4cd7a421a"
   },
   "outline": {
    "file": "h_a_t_e_1989_gremlin_graphics_outline.nex",
-   "md5": "c48d503d12ca5c3b73f6716ec7a5903e"
+   "md5": "6121b9f804bc3ca5d328e216d85ac1f8"
   }
  },
  "repro": [],
  "status": {
   "title": "H.A.T.E. (48K)",
   "engine_col": "h_a_t_e_1989_gremlin_graphics (h_a_t_e_1989_gremlin_graphics.md)",
-  "build": "sprites (vehicles, enemies, cells, shots and explosions as hardware sprites, each kind in its own colour, changed in one border with the ground); original and outline are options of the same build",
+  "build": "sprites (vehicles, enemies, cells, shots and explosions as hardware sprites, dark white, his shots bright white, changed in one border with the ground); original and outline are options of the same build",
   "software": "Verified against the recording's first part (B2)",
   "hardware": "Not tested.",
   "next": "The whole recording (B3), a hardware round."
@@ -95,7 +95,7 @@
    "application": "h_a_t_e_1989_gremlin_graphics.pace",
    "id": "patch.pace-limiter",
    "revision": 3,
-   "target": "the copy, and drawing and putting back each figure: the original's time is waited out behind the copy",
+   "target": "the copy, and drawing each figure: the original's time is waited out behind the copy",
    "phases": []
   },
   {
@@ -119,17 +119,17 @@
     "games/h_a_t_e_1989_gremlin_graphics.md#results"
    ],
    "coverage": "the recording, every pass",
-   "result": "nothing reads the picture back; the game's list of figures may stay empty"
+   "result": "nothing reads the picture back; the figures need not be drawn into it"
   },
   "decision": "figures as hardware sprites over the game's own ring of ground and shadows",
   "next_experiment": "hardware: ground and sprites change together, figures whole at the window's edge"
  },
  "built_from": {
-  "sources": "aa4c708db39e2679",
+  "sources": "89612709dc92589a",
   "outputs": {
-   "sprites": "7826c856e71529ea2734da97dfbe7d2a",
-   "original": "c1adc8286c0495547c984a3b745575a1",
-   "outline": "c48d503d12ca5c3b73f6716ec7a5903e"
+   "sprites": "4fe2b076d56a9e2b37ad0bdeb061cba6",
+   "original": "ecc1d882c832adcc9ec263a4cd7a421a",
+   "outline": "6121b9f804bc3ca5d328e216d85ac1f8"
   }
  },
  "results": [
@@ -139,7 +139,7 @@
    "scope": "the recording's first 20,000 frames",
    "evidence": "games/h_a_t_e_1989_gremlin_graphics.md#results",
    "status": "pass",
-   "build": "7826c856"
+   "build": "4fe2b076"
   }
  ]
 }
