@@ -129,7 +129,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 ## Results
 - demonstrated (simulator): the recording's first 20,000 frames, 6 rooms: 2,304 boxes compared (registers, memory, screen, sprite layer), 1,012,782 figure dots, at most 15 sprites: IDENTICAL; time of the boxes 0.998 of the original. 180 unit cases with and without outlines pass; 21 broken builds caught.
 - demonstrated (JNext): play reached in all three builds; OverSpec playtest with keys: PLAYS.
-- Pause and dissolve: in the original's whole recording (166,732 frames) the dissolve starts at frames 59, 404, 652, 2161, 166328 and 166579, the pause never. The build's 20,000-frame replay meets no dissolve with figures on the screen; the pause and the dissolve over figures are tested by unit cases.
+- Pause and dissolve: in the original's whole recording (166,732 frames) the dissolve starts at frames 59, 404, 652, 2161, 166328 and 166579, the pause never. The build's 20,000-frame replay meets no dissolve with figures on the screen; OverSpec, this build, shows the figures dissolving with the room at a game over, as the plain build's room does. The pause is tested by unit cases only.
 - Look item h at frame 1111 (5 pixels) was the neighbouring skeleton's ink, not a fault: viking and skeleton share sprite tiles; see the Figure mask line.
 
 ## Engine (as built)
