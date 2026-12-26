@@ -1386,13 +1386,13 @@ def _player_sheet(ctx):
         png, why = None, '%s: %s' % (type(e).__name__, e)
     ctx['player_sheet'] = png or ''
     ctx.setdefault('report', []).append('PLAYER COLOUR SHEET: %s' % (png or 'none, %s; %s' % (
-        why, 'nobody is asked: the standing answers\' `Player colour:`, else dark white' if ctx['run'].get('mode') == 'bulk' else
+        why, 'nobody is asked: the standing answers\' `Player colour:`, else the notes\' own' if ctx['run'].get('mode') == 'bulk' else
         'ask the colour in words')))
     return None
 
 
 def _player_colour_answered(ctx, ans):
-    """The player's colour in the user's answer and in the notes are the same; no word about it is the default, dark white."""
+    """The player's colour in the user's answer and in the notes are the same; no word about it keeps the notes' default."""
     from nexclash import playercolour, playersheet
     sheet = playersheet.offered(os.path.join(ctx['rundir'], 'design'))
     pick, odd = playercolour.asked(ans, sheet), playercolour.unclear(ans, sheet)
@@ -1405,7 +1405,7 @@ def _player_colour_answered(ctx, ans):
                    % ((playercolour.name(pick), playercolour.NOTE_KEY) + pick))
     if not pick and isinstance(got, tuple) and got[0] == 'chosen':
         raise Need('the notes have a chosen player colour, but the `Approved:` line picks none: copy their words on it there if they gave any '
-                   '(`player colour ...`), else the player is dark white')
+                   '(`player colour ...`), else the player has the original\'s own colour, dark white where it has none')
 
 
 def _a1_approved(ctx):
@@ -5850,7 +5850,7 @@ def selfcheck():
     from nexclash import records as recs_
     v_ = [(p, 9, 4) for p in recs_.VIEW_FILES]
     gen = lambda t: 'a\n%s\n%s\n%s\nb\n' % (recs_.GEN_BEGIN, t, recs_.GEN_END)      # noqa: E731
-    want(len(v_) == 4 and not foreign_files('zed', v_, {}, views=True) and len(foreign_files('zed', v_, {})) == 4
+    want(len(v_) >= 4 and not foreign_files('zed', v_, {}, views=True) and len(foreign_files('zed', v_, {})) == len(v_)
          and not foreign_files('zed', v_[:1], {}, {v_[0][0]: (gen('x'), gen('y'))}, views=True)
          and 'outside the part' in str(foreign_files('zed', v_[:1], {}, {v_[0][0]: (gen('x'), gen('y') + 'z')}, views=True))
          and foreign_files('zed', [('docs/profiles/other.json', 1, 0)], {}, views=True) and foreign_files('zed', [('docs/STATUS.md', 1, 0)], {}, views=True),

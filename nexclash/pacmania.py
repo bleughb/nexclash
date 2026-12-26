@@ -37,7 +37,11 @@ NPAT = 102
 COUNT, ROOM, ORDER, RECS, SCROLL = 0xB335, 0xB336, 0xA982, 0xB3B4, 0xB3E6
 BUF = (0xE000, 0xF800)
 CALLS = {0x87AA: ('cd90b0', 'e_b1'), 0x88E9: ('cd90b0', 'e_b2'), 0x891B: ('cd90b0', 'e_b3'),
-         0x7B9A: ('cd90b0', 'e_b4'), 0xB094: ('cd1faf', 'e_hide')}
+         0x7B9A: ('cd90b0', 'e_b4'), 0xB094: ('cd1faf', 'e_hide'),
+         0xB097: ('112140', 'e_d'), 0xA901: ('cd3aa9', 'e_s'), 0xA949: ('3a35b3', 'e_t')}
+# the CPU speed around each hook: (28 MHz at its entry, at its exit); e_hide's entry: 28 MHz from e_bN only
+SPEEDS = {'e_b1': (0, 1), 'e_b2': (0, 1), 'e_b3': (0, 1), 'e_b4': (0, 1), 'e_hide': (None, 1), 'e_d': (1, 0), 'e_s': (0, 1), 'e_t': (1, 0),
+          'c1': (0, 0), 'c2': (0, 0), 'c3': (0, 0), 'c4': (0, 0)}
 PLOT_NOPS = (0xAEED, 0xAEF4, 0xAEFB)
 ATTR_NOPS = (0x8A17, 0x8A1B)
 EXITS = {0x87AD: 'play', 0x88EC: 'play', 0x891E: 'play', 0x7B9D: 'theatre'}
@@ -56,7 +60,8 @@ NOTE = ('Pac-Mania colour map (docs/COLOURS.md): key = graphics byte (hex addres
 RECOLOUR = {'game': RECORD, 'output': 'sprites', 'colours': 'docs/profiles/pac_mania_colours.json', 'clear': True,
             'note': NOTE}
 from .hooklib import CMP_R as CMP   # every register, R included; not T / MEMPTR
-HOOKS = ('e_b1', 'e_b2', 'e_b3', 'e_b4', 'e_hide', 'c1', 'c2', 'c3', 'c4')
+HOOKS = ('e_b1', 'e_b2', 'e_b3', 'e_b4', 'e_hide', 'e_d', 'e_s', 'e_t', 'c1', 'c2', 'c3', 'c4')
+V_SPEED = 0x5B73             # the caller's speed (asm V_SPEED)
 
 
 def load_colours():
@@ -363,7 +368,9 @@ class _Run:
         self.sp_low = 65536
         self.hook_regs = None
         self.hook_bad = 0
-        self.speed_in = None
+        self.speed_hook = None                   # SPEEDS of the hook that runs
+        self.speeds = {patch.syms[k]: v for k, v in SPEEDS.items()} if patch else {}
+        self.speed0 = speed
         self.speed_bad = 0
         self.rom0 = 0
         self.locked_writes = 0
@@ -456,14 +463,16 @@ class _Run:
         now = (R[8], R[9], R[10], R[11], R[14], R[26])     # IX, IY, I, IFF: nothing a hook may write
         if self.hook_regs is None:
             self.hook_regs = now
-            self.speed_in = self.ns.nr[7]
+            self.speed_hook = self.speeds.get(pc)
+            if self.speed_hook is None or self.speed_hook[0] is not None and self.ns.nr[7] != (3 if self.speed_hook[0] else self.speed0):
+                self.speed_bad += 1
         elif now != self.hook_regs:
             self.hook_bad += 1
         if R[12] < self.sp_low:
             self.sp_low = R[12]
 
     def hook_out(self):
-        if self.ns.nr[7] != self.speed_in:
+        if self.speed_hook is None or self.ns.nr[7] != (3 if self.speed_hook[1] else self.speed0):
             self.speed_bad += 1
         self.hook_regs = None
 
@@ -751,14 +760,15 @@ def _commit(patch, base, recs, count, sym='c1', room=0x45):
 
 
 EXIT_OF = {'e_b1': 0xB090, 'e_b2': 0xB090, 'e_b3': 0xB090, 'e_b4': 0xB090, 'e_hide': 0xAF1F,
-           'c1': 0x87AD, 'c2': 0x88EC, 'c3': 0x891E, 'c4': 0x7B9D}
+           'e_d': 0xB09A, 'e_s': 0xA93A, 'e_t': 0xA94C, 'c1': 0x87AD, 'c2': 0x88EC, 'c3': 0x891E, 'c4': 0x7B9D}
 
 
 def hook_case(patch, base, sym, speed, r0, recs=None, ret=None):
     """Run one hook from its entry to the address the original reaches at the same point (EXIT_OF), with NR 7 =
     speed and R = r0 coming in. -> (bad list, NextState). The original reaches that address with R as it was at the
     hook's entry (the CALL is the same; 0xB090 / 0xAF1F directly, 0x87AD.. straight from the blit's RET), so R must
-    come out as it went in; every other register too, but HL in e_b*'s return-address swap, and NR 7 = speed."""
+    come out as it went in; every other register too, but HL in e_b*'s return-address swap and what e_d / e_t load
+    for the game; NR 7 as SPEEDS says: 28 MHz, or `speed`, which a hook entered at 28 MHz finds in the latch."""
     from skoolkit.simulator import Simulator
     from . import z80n
     mem = bytearray(base)
@@ -771,10 +781,15 @@ def hook_case(patch, base, sym, speed, r0, recs=None, ret=None):
         mem[ORDER + 2 * i], mem[ORDER + 2 * i + 1] = ad & 255, ad >> 8
     sp = 0x5FE0
     mem[sp:sp + 4] = bytes((0x97, 0xB0, 0x00, 0x70)) if sym == 'e_hide' else bytes((0xAD, 0x87, 0x34, 0x12))
+    if sym in ('e_d', 'e_t'):
+        mem[sp:sp + 2] = EXIT_OF[sym].to_bytes(2, 'little')
     if ret is not None:
         mem[sp + 2], mem[sp + 3] = ret & 255, ret >> 8
+    fast = SPEEDS[sym][0] if SPEEDS[sym][0] is not None else ret is not None and ret < 0x4000
+    if fast:
+        mem[V_SPEED] = speed
     sim = Simulator(mem, {})
-    ns = NextState(speed)
+    ns = NextState(3 if fast else speed)
     z80n.install(sim, ns.nextreg)
 
     class Tr:
@@ -802,9 +817,13 @@ def hook_case(patch, base, sym, speed, r0, recs=None, ret=None):
         bad.append('exit 0x%04X, not 0x%04X' % (R[24], EXIT_OF[sym]))
     if R[15] != r0:
         bad.append('R 0x%02X, not 0x%02X' % (R[15], r0))
-    if ns.nr[7] != speed:
-        bad.append('speed %d, not %d' % (ns.nr[7], speed))
-    skip = {15, 24, 25, 29} | ({6, 7} if sym.startswith('e_b') else set())
+    if ns.nr[7] != (3 if SPEEDS[sym][1] else speed):
+        bad.append('speed %d after a call at %d' % (ns.nr[7], speed))
+    if mem[V_SPEED] != speed:
+        bad.append('speed latch %d, not %d' % (mem[V_SPEED], speed))
+    skip = {15, 24, 25, 29} | ({6, 7} if sym.startswith('e_b') else {4, 5, 12} if sym == 'e_d' else {0, 12} if sym == 'e_t' else set())
+    if sym == 'e_d' and (R[4], R[5], R[12]) != (0x40, 0x21, sp + 2) or sym == 'e_t' and (R[0], R[12]) != (mem[COUNT], sp + 2):
+        bad.append('not the instruction it stands for')
     diff = [i for i in CMP if i not in skip and R[i] != before[i]]
     if diff:
         bad.append('registers %s' % diff)
@@ -819,10 +838,10 @@ def hook_cases(patch, base):
     """Every hook at four incoming speeds and R values across the 7-bit wrap, with and without bit 7."""
     c = collections.Counter()
     ex = []
-    for sym in HOOKS:
+    for sym, ret in [(h, None) for h in HOOKS] + [('e_hide', patch.syms['c1'])]:
         for speed in range(4):
             for r0 in (0x00, 0x05, 0x7A, 0x7F, 0x80, 0xFB, 0xFF):
-                bad, _ = hook_case(patch, base, sym, speed, r0)
+                bad, _ = hook_case(patch, base, sym, speed, r0, ret=ret)
                 c['hook cases %s' % ('ok' if not bad else 'FAIL!')] += 1
                 if bad and len(ex) < 4:
                     ex.append((sym, speed, hex(r0), bad))
@@ -920,8 +939,8 @@ def unit_tests(patch, base, neg=()):
 
 def negative_patches(patch):
     """{name: broken copy}. Pattern shift; y one line down; Pac-Man's ink wrong; height ignored; no hide; R one
-    off after c1 / after e_hide; c1 not restoring the caller's speed; the plotter's writes left in; the yellow cells
-    left in."""
+    off after c1, e_hide, e_d, e_t; c1, e_d or e_t not restoring the caller's speed; the plotter's writes left in; the
+    yellow cells left in."""
     out = {}
     q = copy.copy(patch)
     p = bytearray(patch.pats)
@@ -946,11 +965,18 @@ def negative_patches(patch):
     out['sprite y one line down'] = rom('c620ed9236', 'c621ed9236')
     out['Pac-Man ink wrong'] = rom('3ee0', '3ec0')
     out['height above ground ignored'] = rom('9630', '0030')
-    out['no hide at a figure-free blit'] = rom('fe40380d', 'fe40180d')
-    rexit = 'f53e%02xcd%02x%02xf1' % (128 - 5, patch.syms['hlib_r_set'] & 255, patch.syms['hlib_r_set'] >> 8)
-    out['R one off after the commit (c1)'] = rom(rexit, rexit[:4] + '%02x' % (128 - 4) + rexit[6:], 4)
-    out['R one off after e_hide'] = rom(rexit, rexit[:4] + '%02x' % (128 - 6) + rexit[6:], 8)
-    out['speed not restored (c1 leaves 3.5 MHz)'] = rom('3a735bed9207', '3a745bed9207', 0)
+    out['no hide at a figure-free blit'] = rom('fe4038', 'fe4018')
+    rset = 'cd%02x%02xf1' % (patch.syms['hlib_r_set'] & 255, patch.syms['hlib_r_set'] >> 8)
+    delta = lambda n, by=1: ('f53e%02x' % (128 - n) + rset, 'f53e%02x' % (128 - n + by) + rset)
+    out['R one off after the commit (c1)'] = rom(*delta(23), 0)
+    out['R one off after e_hide'] = rom(*delta(5, -1))
+    out['R one off after e_d'] = rom(*delta(9))
+    out['R one off after e_t'] = rom(*delta(8))
+    slow = '3a%02x%02xed9207' % (V_SPEED & 255, V_SPEED >> 8)      # LD A,(the caller's speed); NEXTREG 7,A: c1-c4, e_d, e_t
+    keep = '3a%02x%02x' % ((V_SPEED + 1) & 255, V_SPEED >> 8) + 'ed9207'     # another byte
+    out['speed not restored (c1 leaves another speed)'] = rom(slow, keep, 0)
+    out['the blit stays at 28 MHz (e_d)'] = rom(slow, '3e0300ed9207', 4)
+    out['the sort stays at 28 MHz (e_t)'] = rom(slow, '3e0300ed9207', 5)
     z = copy.copy(patch)
     z.sites = [s for s in patch.sites if s[0] not in PLOT_NOPS]
     out['plotter writes left in'] = z
@@ -958,6 +984,21 @@ def negative_patches(patch):
     z.sites = [s for s in patch.sites if s[0] not in ATTR_NOPS]
     out['yellow cells left in'] = z
     return out
+
+
+def negative_check(patch, base, rzx_path, stop=3000):
+    """Each negative build against the hook cases, a few figure cases and `stop` frames of a recording -> [the names not caught]."""
+    missed = []
+    for name, z in negative_patches(patch).items():
+        if any(k.endswith('!') for k in hook_cases(z, base)[0]):
+            continue
+        try:
+            if any(k.endswith('!') for k in verify(z, rzx_path, stop=stop)[0]):
+                continue
+        except (RuntimeError, IndexError):       # the replay ran out of step
+            continue
+        missed.append(name)
+    return missed
 
 
 def negative_patch(patch):
@@ -1098,5 +1139,9 @@ def auto(a, z80, name, out, say):
     for k, v in u.items():
         if k.startswith('  '):
             say('          %s' % k)
+    if a.rzx:                                    # the play recording with rounds of several colours
+        missed = negative_check(patch, base, next((r for r in a.rzx if 'rounds' in r), a.rzx[0]))
+        ok = ok and not missed
+        say('Negatives : %d broken builds -> %s' % (len(negative_patches(patch)), 'all caught' if not missed else 'NOT CAUGHT %s' % missed))
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok

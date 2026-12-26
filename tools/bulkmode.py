@@ -233,14 +233,14 @@ def put_record(notes, answers):
 
 def put_player_colour(notes, answers, offered=()):
     """The standing answers' `Player colour:` key into the game's notes: -> (notes, a report line or None). It takes the place of
-    the default or of the game's own colour, not of a colour already chosen for this game, nor of `none` (no player figure). A key
+    the default dark white, never of the game's own colour, a colour already chosen for this game, or `none` (no player figure). A key
     that names no colour is said, and dark white stays: never a park."""
     from nexclash import playercolour
     words = (answers.get('keys') or {}).get(PLAYER_KEY)
     if not words:
         return notes, None
     got, pick = playercolour.setting(notes)[0], playercolour.read_colour(words, offered)
-    if got == 'none' or isinstance(got, tuple) and got[0] == 'chosen':
+    if got in ('none', 'by level') or isinstance(got, tuple):
         return notes, None
     if pick is None:
         return notes, 'the standing answers\' `%s: %s` names no one colour: dark white is used' % (PLAYER_KEY, words)
@@ -416,7 +416,7 @@ def palette_problem(before_pic, after_pic, std=None, run=None, only=None, kept=(
         return None
     return (('after colours the original never shows over the run: %s' if run else
              'after colours not in the original\'s palette of that moment: %s') % ', '.join(bad[:4])
-            + ' (choose one fixed colour per figure type from the original\'s palette, the player dark white; never read it '
+            + ' (choose one fixed colour per figure type from the original\'s palette, the player in its own, dark white only where it has none; never read it '
               'from the screen at run time)')
 
 
@@ -1012,7 +1012,7 @@ SCREEN_COLOUR = re.compile(
     r"|(?:what|as) the original shows (?:on|in|under) (?:the )?(?:screen|figure's cells|cells?|that cell)"
     r"|reads? the (?:ink|paper|colour) the original shows)\b")
 RULE_0422 = ('owner rule 2026-12-22 (docs/BULK.md "Figure colours, outlines and items"): one fixed colour per figure, never read '
-             'from the screen at run time; the main player\'s body dark white (Spectrum white, not bright); each other figure type '
+             'from the screen at run time; the main player\'s body in the original\'s own colour, dark white (Spectrum white, not bright) only where it has none; each other figure type '
              'one colour chosen once; a figure follows varying colours only where the game itself writes that figure\'s own colours '
              '(`- Figure colours: game: <figure>: <evidence>`)')
 
@@ -1906,7 +1906,7 @@ def c_part(text):
 
 def presence_faults(shots, rims, notes):
     """The two defaults a new build must show (owner, 2026-12-22): an outline when the sprites are single colour, and the main player
-    in the colour chosen for this game (playercolour.wanted(): dark white with no choice recorded). rims: how each figure's outline
+    in the colour chosen for this game (playercolour.wanted(): the original's own, dark white where the notes give none). rims: how each figure's outline
     read (figsplit.Split.kind). -> ([item c faults], {item: what could not be judged}, what is open about
     the player's colour, '' with no player figure). The game's notes can settle both:
     `- Figure outline: none: <evidence>`; `- Player colour: game ink N, bright B: <evidence>` or `none: <why>`. A line that cannot be
@@ -1939,11 +1939,13 @@ def presence_faults(shots, rims, notes):
     must = playercolour.wanted(own)
     if why and own is None:
         player = why
+    elif own == 'by level':
+        player = 'the game sets the player\'s colour by level: look that each level has its own'
     elif must:
         rgb = looksbs.STD[must[0] + 8 * must[1]]
         name = 'dark white' if must == (playercolour.DARK_WHITE, 0) else 'ink %d, bright %d' % must
         n = sum(any(colour_class(tuple(k)) == rgb for k in many(p)) for p in figs)
-        name += ', chosen for this game' if own and own[0] == 'chosen' else ', the default'
+        name += ', chosen for this game' if own and own[0] == 'chosen' else ', the game\'s own' if isinstance(own, tuple) else ', the default'
         player = ('%d of %d figures shown have it (%s), not confirmed as the player: look' % (n, len(figs), name) if n else
                   'no figure shown has it (%s), and which one is the player is not known: look' % name)
     return c, unsure, player
@@ -4099,7 +4101,8 @@ def selfcheck():
     keyed = lambda n_, w_: put_player_colour(note_ % n_, {'date': '2026-01-02', 'keys': {PLAYER_KEY: w_} if w_ else {}})      # noqa: E731
     want(keyed('dark white', 'bright yellow')[0] == note_ % 'chosen ink 6, bright 1: owner, 2026-01-02, "bright yellow"'
          and [keyed('dark white', w_)[0] == note_ % 'dark white' for w_ in ('', 'dark white', 'red or blue')] == [True] * 3
-         and keyed('dark white', 'red or blue')[1] and keyed('none: the view is from the cockpit', 'bright yellow')[0] == note_ % 'none: the view is from the cockpit',
+         and keyed('dark white', 'red or blue')[1] and keyed('none: the view is from the cockpit', 'bright yellow')[0] == note_ % 'none: the view is from the cockpit'
+         and keyed('game ink 1, bright 1: his cells hold it', 'bright yellow')[0] == note_ % 'game ink 1, bright 1: his cells hold it',
          'the player colour key: %r' % (keyed('dark white', 'bright yellow'),))
     from nexclash import figoutline as fo_
     rims_ = figlog.FigureLog(split_outline)                     # a black outline that turns white over the run: item c
@@ -4129,7 +4132,7 @@ def selfcheck():
     want(presence_faults([{'layer': blob}], _Rims(none=1), '- Figure outline: nothing: black on colour\n')[1]['c'].startswith('the figure outline'),
          'an outline line that cannot be read was passed over')
     want([''.join('-CFU'[k_ + 1 if v_ else 0] for k_, v_ in enumerate(x)) for x in got] ==
-         ['---', 'C--', '---', '---', '--U', '--U', '---', '---', '-FU', '--U'],      # `game ink`: the default stays dark white; C no outline, F a foreign colour, U the player's not judged
+         ['---', 'C--', '---', '---', '--U', '---', '---', '---', '-FU', '--U'],      # `game ink`: the default has the game's own colour; C no outline, F a foreign colour, U the player's not judged
          'the outline and player colour defaults: %r' % got)
     red_, yel_ = (205, 0, 0), (205, 205, 0)
     steady, varied = (judge_items([dict(shot, figures=walk(c))], 1.0, a) for c in ((red_, red_), (red_, yel_)))
