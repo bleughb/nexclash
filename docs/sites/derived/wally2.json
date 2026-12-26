@@ -1,9 +1,15 @@
 {
- "game": "Everyone's a Wally (updated)",
+ "game": "Everyone's a Wally, updated (Mikro-Gen, 48K code, 128K snapshot)",
  "machine": "128K",
  "edition_of": null,
  "derived": "from docs/profiles/everyones_a_wally_updated.json signature, docs/kb/games/everyones_a_wally_updated.json and the reference snapshot; reference only, no build dependency",
  "sites": [
+  {
+   "name": "local.sig_b0ed",
+   "addr": "0xB0ED",
+   "bytes": "ed733ba8fd66002e00cb3ccb1d19f9fd7e05",
+   "note": "profile signature"
+  },
   {
    "name": "local.plotter_b715",
    "addr": "0xB715",
