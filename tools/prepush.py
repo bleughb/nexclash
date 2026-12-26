@@ -348,6 +348,33 @@ def execute(steps, runner=run_cmd, verbose=False, say=_say):
     return failed, skipped, missing, time.time() - t0
 
 
+def message_problems(log):
+    """log: `git log --format=%x00%h%n%B` -> one line for each commit whose message names a folder on somebody's computer
+    (it cannot be taken back once pushed, and no CI step reads messages)."""
+    sys.path.insert(0, ROOT)
+    from nexclash import handback
+    out = []
+    for block in log.split('\x00')[1:]:
+        commit, _, text = block.partition('\n')
+        if handback._HOME.search(text) or handback._DRIVE.search(text):
+            out.append('commit %s: its message names a local path; reword it before the push' % commit.strip())
+    return out
+
+
+def check_messages(say=_say):
+    """The commits this branch adds to origin/main -> the failed labels."""
+    r = subprocess.run(['git', 'log', '--format=%x00%h%n%B', 'origin/main..HEAD'], cwd=ROOT, capture_output=True,
+                       text=True, encoding='utf-8', errors='replace')
+    if r.returncode:
+        say('SKIPPED commit messages: no origin/main here')
+        return []
+    probs = message_problems(r.stdout)
+    say('%-7s commit messages name no local path' % ('FAIL' if probs else 'PASS'))
+    for p in probs:
+        say('        ' + p)
+    return ['commit messages'] if probs else []
+
+
 def verdict(steps, failed, skipped, missing, secs):
     """-> (exit status, last lines): PASS only when every check CI makes ran here and passed."""
     word = 'FAIL' if failed else 'INCOMPLETE' if missing else 'PASS'
@@ -473,6 +500,10 @@ def selfcheck():
     want(len(doctored) == len(real) + 1, 'doctored workflow: %d steps, want %d' % (len(doctored), len(real) + 1))
     failed, _, _, _ = execute(doctored, lambda cmd: (1, 'no') if 'planted_extra' in cmd else (0, 'ok'), say=lambda ln: None)
     want(failed == ['doccheck / Planted extra step'], 'a failing added step is not a FAIL: %s' % failed)
+    planted = 'C:' + chr(92) + 'Users' + chr(92) + 'somebody' + chr(92) + 'games' + chr(92) + 'x.z80'
+    got = message_problems('\x00aaa1111\nMerge: kept the copy in %s\n\x00bbb2222\nA game. Docs: docs/CHECKS.md, https://example.org/a/b\n'
+                           'Co-Authored-By: A <a@b.c>\n' % planted)
+    want(len(got) == 1 and 'aaa1111' in got[0], 'commit messages with a local path: %s' % got)
     for b in bad:
         print('FAIL prepush selfcheck: ' + b)
     print('prepush selfcheck: %s' % ('OK' if not bad else 'FAILED'))
@@ -503,7 +534,8 @@ def main(argv):
         print('%-7s records views (--fix-views)%s' % ('PASS' if code == 0 else 'FAIL', '' if code == 0 else '\n' + out))
         if code:
             return 1
-    code, lines = verdict(steps, *execute(steps, verbose=a.verbose))
+    failed, skipped, missing, secs = execute(steps, verbose=a.verbose)
+    code, lines = verdict(steps, failed + check_messages(), skipped, missing, secs)
     print('\n'.join(lines + (['prepush: ' + rom_line()] if nextrom.LOUD in rom_line() else [])))
     return code
 
