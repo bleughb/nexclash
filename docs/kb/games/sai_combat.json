@@ -1,0 +1,480 @@
+{
+ "game": "sai_combat",
+ "schema": 1,
+ "machine": "48K",
+ "engine": "unknown",
+ "inputs": {
+  "z80": "bb0f8df09099c11a97ba48600894e1a1",
+  "rzx": [
+   "1e1e3788ed8201a5846490eed4b74c87"
+  ],
+  "coverage_revision": 8,
+  "args": [
+   15000,
+   null,
+   null,
+   6,
+   false
+  ]
+ },
+ "frames": 15001,
+ "model": "back buffer, block copy to the screen",
+ "pacing": "interrupts on",
+ "interrupts_accepted": 2064,
+ "source_buffers": {
+  "26900": [
+   [
+    36352,
+    38463,
+    6293680
+   ],
+   [
+    38912,
+    40959,
+    6293524
+   ],
+   [
+    26944,
+    27007,
+    22884
+   ]
+  ],
+  "29440": [
+   [
+    28864,
+    28927,
+    2155
+   ],
+   [
+    31488,
+    31551,
+    414
+   ]
+  ],
+  "30138": [
+   [
+    31488,
+    31551,
+    1093
+   ],
+   [
+    26304,
+    26367,
+    418
+   ]
+  ]
+ },
+ "coverage_gaps": 2,
+ "plain": {
+  "file": "Sai Combat (1986)(Mirrorsoft).nex",
+  "tail": "tail at 0x5C7A (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (184 bytes the game reads there, first 0x5B01)",
+  "boot": "OK (registers, RAM, ROM view, paging)"
+ },
+ "outcome": "analysed",
+ "routines": [
+  {
+   "routine": 26900,
+   "role": "screen copier",
+   "pixel_bytes": 6279168,
+   "attr_bytes": 213,
+   "block_copy_bytes": 6279168,
+   "calls": 3067,
+   "T_median": 226380,
+   "fingerprint": {
+    "n": 35,
+    "full": "fc3adcf5a8",
+    "win": [
+     "0670524ff5",
+     "0837c037b8",
+     "11ca65f0b5",
+     "1280e9e020",
+     "19c9e055a7",
+     "2f0b221798",
+     "426e1941f9",
+     "4aeddf41aa",
+     "4b2647b958",
+     "5628e10176",
+     "6c898127be",
+     "707bd543c1",
+     "7381147fa8",
+     "743595cda4",
+     "791d86385a",
+     "7f346765d5",
+     "8889a4f3f7",
+     "91166080d3",
+     "92528330ef",
+     "a0361deece",
+     "b096cd6062",
+     "b8b3699c49",
+     "bf417cf51c",
+     "c0e3974674",
+     "c4415ce7cc",
+     "dc6ddd5bbc",
+     "deda85ab5c",
+     "dfbb6c4793",
+     "ecf03a9b85"
+    ]
+   },
+   "callers": 4
+  },
+  {
+   "routine": 33799,
+   "role": "unknown",
+   "pixel_bytes": 28672,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 1342,
+   "T_median": 415,
+   "fingerprint": {
+    "n": 18,
+    "full": "b74214c36f",
+    "win": [
+     "50ddc3d76f",
+     "58e4871e1b",
+     "5e7646dfd5",
+     "807629cfac",
+     "87075ed7af",
+     "87cb1c4654",
+     "8c7be57333",
+     "a7aa4ad29e",
+     "a8cbf8ae0f",
+     "a919501ba1",
+     "d481d71c31",
+     "f58f1e1373",
+     "fc7f44ffb1"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 65222,
+   "role": "character printer",
+   "pixel_bytes": 3024,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 63,
+   "T_median": 4064,
+   "fingerprint": {
+    "n": 42,
+    "full": "55bb71a79a",
+    "win": [
+     "14b298ff7e",
+     "15898fe32e",
+     "25380b92f5",
+     "4691928c9d",
+     "50ddc3d76f",
+     "51e21ba4c3",
+     "53e9cdf17b",
+     "58e4871e1b",
+     "60b55e5607",
+     "667509feb8",
+     "6df59ccee0",
+     "807629cfac",
+     "81725e917b",
+     "87075ed7af",
+     "87cb1c4654",
+     "87e866f4d9",
+     "8c7be57333",
+     "93d48c2276",
+     "975674ec03",
+     "a8cbf8ae0f",
+     "a90670efe5",
+     "a919501ba1",
+     "a95bd306f6",
+     "b9b785badd",
+     "baacafa053",
+     "bcb76ffeac",
+     "ce6dc3a08a",
+     "cec4ba655e",
+     "d425088f4e",
+     "da926baac4",
+     "e2b3a8128a",
+     "e377bc2e99",
+     "e85e7ce2d1",
+     "f08f9eaacc",
+     "f58f1e1373",
+     "fc0c713ead",
+     "fe87d09e61"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 65237,
+   "role": "character printer",
+   "pixel_bytes": 3024,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 63,
+   "T_median": 2054,
+   "fingerprint": {
+    "n": 37,
+    "full": "21ee2de3ba",
+    "win": [
+     "14b298ff7e",
+     "15898fe32e",
+     "25380b92f5",
+     "4691928c9d",
+     "50ddc3d76f",
+     "51e21ba4c3",
+     "58e4871e1b",
+     "60b55e5607",
+     "667509feb8",
+     "6df59ccee0",
+     "807629cfac",
+     "81725e917b",
+     "87075ed7af",
+     "87cb1c4654",
+     "87e866f4d9",
+     "8c7be57333",
+     "93d48c2276",
+     "975674ec03",
+     "a8cbf8ae0f",
+     "a90670efe5",
+     "a919501ba1",
+     "a95bd306f6",
+     "b9b785badd",
+     "ce6dc3a08a",
+     "cec4ba655e",
+     "da926baac4",
+     "e2b3a8128a",
+     "e377bc2e99",
+     "e85e7ce2d1",
+     "f08f9eaacc",
+     "f58f1e1373",
+     "fc0c713ead"
+    ]
+   },
+   "callers": 1
+  },
+  {
+   "routine": 32519,
+   "role": "unknown",
+   "pixel_bytes": 2478,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 58,
+   "T_median": 5316,
+   "fingerprint": {
+    "n": 32,
+    "full": "7df4f3656f",
+    "win": [
+     "13b8ba6d88",
+     "2193309d65",
+     "3429db9a89",
+     "39a5cb0e8a",
+     "40171e727c",
+     "4e87ccd556",
+     "50d27e2d16",
+     "57ac4d3d41",
+     "58e4871e1b",
+     "5cde371552",
+     "5ece66b848",
+     "837472c030",
+     "8d3515e771",
+     "91408c5d3a",
+     "a8cbf8ae0f",
+     "b0d11eb86f",
+     "b4f194e932",
+     "c01bff9956",
+     "c2b386933a",
+     "c754f2668c",
+     "cba50e492e",
+     "d3a39acc89",
+     "d76ab79b0c",
+     "dcce67f813",
+     "e843fe5c18",
+     "f87a50ce67",
+     "fffc7b7b1f"
+    ]
+   },
+   "callers": 2
+  },
+  {
+   "routine": 32534,
+   "role": "unknown",
+   "pixel_bytes": 2394,
+   "attr_bytes": 0,
+   "block_copy_bytes": 0,
+   "calls": 57,
+   "T_median": 2724,
+   "fingerprint": {
+    "n": 27,
+    "full": "09482ac303",
+    "win": [
+     "13b8ba6d88",
+     "2193309d65",
+     "39a5cb0e8a",
+     "50d27e2d16",
+     "57ac4d3d41",
+     "58e4871e1b",
+     "5cde371552",
+     "5ece66b848",
+     "837472c030",
+     "8d3515e771",
+     "91408c5d3a",
+     "a8cbf8ae0f",
+     "b0d11eb86f",
+     "b4f194e932",
+     "c01bff9956",
+     "c2b386933a",
+     "c754f2668c",
+     "cba50e492e",
+     "d3a39acc89",
+     "dcce67f813",
+     "e843fe5c18",
+     "f87a50ce67"
+    ]
+   },
+   "callers": 1
+  }
+ ],
+ "measured": {
+  "frames": 15001,
+  "recordings": 1,
+  "whole": false,
+  "episodes": 1,
+  "ld_a_r_in_ram": [
+   1,
+   1
+  ],
+  "ld_a_r_run": {},
+  "r_uses": {},
+  "ld_r_a_run": {},
+  "interrupts_accepted": 2064,
+  "isr_slots": {
+   "0": "rx",
+   "2": "rw",
+   "3": "rw",
+   "4": "r",
+   "7": "r"
+  },
+  "attr_writes": 6753,
+  "pace": {
+   "busy": 468,
+   "spin": 1596
+  },
+  "spin_at_poll_loops": 0,
+  "pace_pcs": {
+   "spin 25158": 566,
+   "spin 31410": 375,
+   "spin 25157": 347,
+   "spin 25098": 66,
+   "busy 31884": 32,
+   "busy 31410": 18
+  },
+  "wait_gaps": {},
+  "tape": {
+   "ula_reads": 135337,
+   "edge_frames": 63,
+   "signal_frames": {
+    "32": 1,
+    "48": 50,
+    "64": 11
+   },
+   "rom_edge_runs": 5400,
+   "rom_edge_frames": 63
+  },
+  "compose": {
+   "over": 6320738
+  },
+  "xor_pcs": {},
+  "see": {},
+  "copies": {
+   "fresh": 3078608,
+   "static": 18401,
+   "zero": 3223729
+  },
+  "fresh_pcs": {
+   "26974": 3078604,
+   "33812": 2,
+   "25370": 1,
+   "32556": 1
+  },
+  "same_source": {
+   "unwritten": 8341,
+   "written": 3074320
+  },
+  "screen_reads": {
+   "attr draw": 91,
+   "attr open": 64,
+   "pixel copy": 14400
+  },
+  "screen_read_pcs": {
+   "attr open 1518": 64
+  }
+ },
+ "predicates": [
+  {
+   "predicate": "exec.game_reads_r",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "ld_a_r_in_ram_per_episode_start_end": [
+     1,
+     1
+    ],
+    "ld_a_r_executed": 0,
+    "ld_a_r_pcs": [],
+    "r_flag_pcs": [],
+    "r_random_pcs": [],
+    "r_other_pcs": [],
+    "r_dead_pcs": [],
+    "ld_r_a_pcs": [],
+    "r_pace_critical": false
+   }
+  },
+  {
+   "predicate": "mem.hook_page_slot_free",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "interrupts_accepted": 2064,
+    "isr_slots_touched": [
+     0,
+     2,
+     3,
+     4,
+     7
+    ],
+    "free_of_2_to_5": [
+     5
+    ]
+   }
+  },
+  {
+   "predicate": "render.paints_figure_attributes",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "attribute_writes": 6753
+   }
+  },
+  {
+   "predicate": "render.composition.xor",
+   "value": "unknown",
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "xor": 0,
+    "pixel_writes": 6320738,
+    "fresh": 0.9941,
+    "same": 0.9927
+   }
+  },
+  {
+   "predicate": "render.target.back_buffer",
+   "value": true,
+   "source": "survey",
+   "scope": "1 recording(s), 15001 frames (cut short)",
+   "basis": {
+    "copies": 3097009,
+    "same": 0.9927,
+    "fresh": 0.9941
+   }
+  }
+ ]
+}
