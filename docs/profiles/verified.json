@@ -4541,19 +4541,19 @@
    "doc": "fist_ii_the_legend_continues.md",
    "nex": {
     "plain": "20e4dafbee96b35a94f79c373f566185",
-    "sprites": "df127b520404d48f92c9eb1c81b14f3c",
-    "sprites_nooutline": "20842d928fded0c5efb2b4769be0aafa",
-    "sprites_clean": "671aec9929b5fe81ff117140cfb1f285",
-    "sprites_clean_nooutline": "0459ad2b8ccdd797e5975ac2c8c3a7c7"
+    "sprites": "f8872bfdbe3b036e7f269b48342b02f5",
+    "sprites_nooutline": "201dee222f3088e5f5f874cd7a029c45",
+    "sprites_clean": "a0c7fd25fef93edf9e50fa92f79b0a44",
+    "sprites_clean_nooutline": "dff5728157cc7c37d34476a16c7ceb01"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
    "speed": {
     "text": "full speed",
-    "pace": 1.0005,
-    "worst": 0.994,
-    "date": "2026-12-25"
+    "pace": 1.012,
+    "worst": 1.0056,
+    "date": "2026-12-26"
    },
    "variants": [
     {
@@ -4564,18 +4564,18 @@
      "proof": "differential",
      "nex": {
       "plain": "20e4dafbee96b35a94f79c373f566185",
-      "sprites": "df127b520404d48f92c9eb1c81b14f3c",
-      "sprites_nooutline": "20842d928fded0c5efb2b4769be0aafa",
-      "sprites_clean": "671aec9929b5fe81ff117140cfb1f285",
-      "sprites_clean_nooutline": "0459ad2b8ccdd797e5975ac2c8c3a7c7"
+      "sprites": "f8872bfdbe3b036e7f269b48342b02f5",
+      "sprites_nooutline": "201dee222f3088e5f5f874cd7a029c45",
+      "sprites_clean": "a0c7fd25fef93edf9e50fa92f79b0a44",
+      "sprites_clean_nooutline": "dff5728157cc7c37d34476a16c7ceb01"
      },
      "grade": "human-played",
      "mark": "bronze",
      "speed": {
       "text": "full speed",
-      "pace": 1.0005,
-      "worst": 0.994,
-      "date": "2026-12-25"
+      "pace": 1.012,
+      "worst": 1.0056,
+      "date": "2026-12-26"
      }
     }
    ]
@@ -7153,8 +7153,8 @@
    "doc": "marsport.md",
    "nex": {
     "plain": "600b9062f210262b5570c3902fb6d9ff",
-    "sprites": "5b974017172b495355d691e2336d4c9c",
-    "nooutline": "d35c7b494319054ead6956297ae086f9"
+    "sprites": "2ba0920827cb24c1348dd848b3a08e9c",
+    "nooutline": "0c0bd5232cf0f439305f22056850b841"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -7163,7 +7163,7 @@
     "text": "full speed",
     "pace": 1.0055,
     "worst": 1.0,
-    "date": "2026-12-25"
+    "date": "2026-12-26"
    },
    "variants": [
     {
@@ -7174,8 +7174,8 @@
      "proof": "differential",
      "nex": {
       "plain": "600b9062f210262b5570c3902fb6d9ff",
-      "sprites": "5b974017172b495355d691e2336d4c9c",
-      "nooutline": "d35c7b494319054ead6956297ae086f9"
+      "sprites": "2ba0920827cb24c1348dd848b3a08e9c",
+      "nooutline": "0c0bd5232cf0f439305f22056850b841"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -7183,7 +7183,7 @@
       "text": "full speed",
       "pace": 1.0055,
       "worst": 1.0,
-      "date": "2026-12-25"
+      "date": "2026-12-26"
      }
     }
    ]
@@ -11428,10 +11428,10 @@
    "doc": "thrust.md",
    "nex": {
     "plain": "23eaf62a1e211ffed84dd0ed1d811ca3",
-    "sprites": "5790f146abc6376be086f8c0f148e782",
-    "sprites_nooutline": "09d46ea413c30fff9a12988509f0710b",
-    "sprites_original": "c9886e1faf71e7a11fc9038e94e5f346",
-    "sprites_joystick": "f9ea08e65882bdc212398ba351c97056"
+    "sprites": "5296222578f45eeb102315929cfb2c43",
+    "sprites_nooutline": "713f7cec5d97812fa5b036c427b73934",
+    "sprites_original": "87a1979bf027520809de8a10364c8b8d",
+    "sprites_joystick": "681101f5406c087a9fb63272782e75c1"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -11451,10 +11451,10 @@
      "proof": "differential",
      "nex": {
       "plain": "23eaf62a1e211ffed84dd0ed1d811ca3",
-      "sprites": "5790f146abc6376be086f8c0f148e782",
-      "sprites_nooutline": "09d46ea413c30fff9a12988509f0710b",
-      "sprites_original": "c9886e1faf71e7a11fc9038e94e5f346",
-      "sprites_joystick": "f9ea08e65882bdc212398ba351c97056"
+      "sprites": "5296222578f45eeb102315929cfb2c43",
+      "sprites_nooutline": "713f7cec5d97812fa5b036c427b73934",
+      "sprites_original": "87a1979bf027520809de8a10364c8b8d",
+      "sprites_joystick": "681101f5406c087a9fb63272782e75c1"
      },
      "grade": "human-played",
      "mark": "bronze",

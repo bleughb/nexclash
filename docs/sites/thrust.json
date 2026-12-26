@@ -166,6 +166,48 @@
    "note": "0xC89C-0xC949: 174 zeros between the delay table (0xC88E, 14 bytes) and 0xC94A, untouched over the whole recording; the trampolines"
   },
   {
+   "name": "local.key.call",
+   "addr": "0xC48A",
+   "bytes": "cd16943a1b94",
+   "mask": "ffffffffffff",
+   "note": "CALL 0x9416, the only read of the player's keys. Its operand is t_keys while Kempston is chosen, else as here"
+  },
+  {
+   "name": "local.menu.line",
+   "addr": "0xFA2A",
+   "bytes": "cdf5faaf3208",
+   "mask": "ffffffffffff",
+   "note": "CALL 0xFAF5, the key screen's last line. Patched: CALL t_menu, that line and K...KEMPSTON"
+  },
+  {
+   "name": "local.menu.key",
+   "addr": "0xFA31",
+   "bytes": "3a085ca728fafe6e",
+   "mask": "ffffffffffffffff",
+   "note": "LD A,(0x5C08): the key screen waits for a key, n goes on, any other redefines. Patched: CALL t_poll, k chooses Kempston and reads as n"
+  },
+  {
+   "name": "local.page.key",
+   "addr": "0x9A78",
+   "bytes": "3a085ca728de",
+   "mask": "ffffffffffff",
+   "note": "LD A,(0x5C08) after a HALT: the high score page waits for a key. Patched: CALL t_start, k switches Kempston, its fire starts"
+  },
+  {
+   "name": "local.key.read",
+   "addr": "0x9416",
+   "bytes": "1805000000000006052148",
+   "mask": "ffff0000000000ffffffff",
+   "note": "the five keys of 0x9448 into 0x9418-0x941C; unpatched"
+  },
+  {
+   "name": "local.print",
+   "addr": "0xFAF5",
+   "bytes": "e5af323c5ce17e",
+   "mask": "ffffffffffffff",
+   "note": "prints (HL) up to 0xFF by RST 0x10; unpatched"
+  },
+  {
    "name": "local.ship.pictures",
    "kind": "value",
    "value": "0xD7A0",
@@ -446,6 +488,24 @@
    "kind": "value",
    "value": "0x9448",
    "note": "five pairs, the port's high byte and how far its bit is turned (from 1): thrust, two turns, shield, fire"
+  },
+  {
+   "name": "local.keys.now",
+   "kind": "value",
+   "value": "0x9418",
+   "note": "five flags, 0 = held: thrust, left, right, shield, fire"
+  },
+  {
+   "name": "local.last.key",
+   "kind": "value",
+   "value": "0x5C08",
+   "note": "the ROM's LAST-K"
+  },
+  {
+   "name": "local.letters",
+   "kind": "value",
+   "value": "0x5D4B",
+   "note": "the high score page's letters: 8 bytes a character from code 0 on, small letters and ` (blank)"
   }
  ]
 }
