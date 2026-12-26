@@ -341,6 +341,7 @@ def selfcheck():
         bad += _stage_check(folder, quiet['design'], rec)
         bad += _core_check(rec)
         bad += _slowdown_check(folder, quiet['design'])
+        bad += _figures_check(folder, quiet['design'])
     designsteps.HELD, designsteps.STATES, designsteps.RANDOM = full
     return bad
 
@@ -352,6 +353,7 @@ def _stage_check(folder, design, rec):
     """Stage A1 on the made-up design: passes, stops on a FAULT and on a missing file, and wants an answer to CANNOT SAY."""
     bad, base = [], os.path.join(folder, 'run')
     edges = '- Design check edges: no figure goes there\n'
+    edges += '- Design check list: no list in the made-up program\n- Design check hidden: its figures never reach the screen\n'
     loop = edges + '- Design check slowdown: a made-up loop\n'
     os.makedirs(os.path.join(base, 'design'))
     said = stage(base, '', [rec], lambda s: None) or ''
@@ -438,6 +440,83 @@ def _slowdown_check(folder, design):
         ok, text, f = ask(_loop(folder, wait, 620 if wait == 'poll' else 340, wait), 0x8002 if wait == 'halt' else 0x8008)
         want('a loop tied to the interrupt by %s' % wait, ok is True and f and f['locked'] > 0.95 and f['U']['waiting'] > 5000, text)
     return bad
+
+
+def _standing(folder, frames=90):
+    """A made-up program for the steps list and hidden: a figure that stands (drawn once, wiped in pass 40) and one that steps a byte
+    to the right every fourth pass. Its list at 0x9100 holds both at first and then only what changes, the one at 0x9110 always both. -> (recording, the wipe)"""
+    from skoolkit.z80 import Assembler
+    ram = bytearray(49152)
+
+    def asm(a, lines):
+        at = []
+        for op in lines:
+            b = Assembler().assemble(op, a)
+            ram[a - 0x4000:a - 0x4000 + len(b)] = bytes(b)
+            at.append(a)
+            a += len(b)
+        return at
+    asm(0x8100, ['LD DE,36864', 'LD B,8', 'LD A,(DE)', 'LD (HL),A', 'INC DE', 'INC H', 'DJNZ 33029', 'RET'])
+    asm(0x8120, ['LD B,8', 'LD (HL),0', 'INC H', 'DJNZ 33058', 'RET'])
+    wipe = asm(0x8140, ['LD B,8', 'LD (HL),0', 'INC H', 'DJNZ 33090', 'RET'])[1]
+    start = asm(0x8000, ['EI', 'LD HL,18452', 'CALL 33024'])
+    loop = start[-1] + 3
+    at = asm(loop, ['HALT', 'LD HL,37376', 'INC (HL)', 'LD A,(HL)', 'CP 40', 'JR NZ,%d' % (loop + 16), 'LD HL,18452', 'CALL 33088'])
+    a = at[-1] + 3
+    assert a == loop + 16
+    step = asm(a, ['LD A,(37376)', 'AND 3', 'JR NZ,%d' % (a + 26), 'LD A,(37377)', 'LD L,A', 'LD H,72', 'PUSH HL', 'CALL 33056', 'POP HL', 'INC L',
+                   'LD A,L', 'LD (37377),A', 'CALL 33024'])
+    a = step[-1] + 3
+    assert a == step[0] + 26
+    asm(a, ['LD A,(37377)', 'AND 31', 'ADD A,A', 'ADD A,A', 'ADD A,A', 'LD (37121),A', 'LD (37137),A', 'NOP', 'LD A,1', 'LD (37120),A', 'JP %d' % loop])
+    for k, v in enumerate((0xFF, 0x81, 0xBD, 0xA5, 0xA1, 0xBD, 0x81, 0xFF)):
+        ram[0x9000 - 0x4000 + k] = v
+    ram[0x1800:0x1B00] = bytes([0x38]) * 768
+    ram[0x9201 - 0x4000] = 0x80                          # the moving figure starts at line 96, column 0
+    for a, v in ((0x9100, (2, 0, 96, 160, 64)), (0x9110, (2, 0, 96, 160, 64))):
+        ram[a - 0x4000:a - 0x4000 + len(v)] = bytes(v)
+    return _play(folder, 'standing', ram, frames, ['pc=32768', 'sp=65000', 'iy=23610']), wipe
+
+
+def _figures_check(folder, design):
+    """The steps list and hidden on the made-up program of _standing: right, wrong, planted, and a design without the field."""
+    bad = []
+    path = os.path.join(folder, 'figures.json')
+    rec, wipe = _standing(folder)
+    q = dict(design, player='one', figures=[{'name': 'one', 'kind': 'one', 'picture': 0x9000, 'width': 1, 'lines': 8, 'planes': ['ink'], 'colour': 'black'}],
+             draws=[{'at': 0x8100, 'x': '(l & 31) * 8', 'y': '64 + (l >> 5) * 8', 'picture': 0x9000}])
+    q.pop('in_play')
+    # the list is read at the NOP near the loop's end
+    changes = {'at': _nop(rec), 'first': 0x9101, 'size': 2, 'count': 'peek(0x9100)', 'x': 'peek(ix)', 'y': 'peek(ix + 1)'}
+    full = dict(changes, first=0x9111, count='peek(0x9110)')
+    kept = dict(changes, kept={'width': 8, 'lines': 8})
+
+    def ask(step, value, plant=False):
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(dict(q, **({} if value is None else {step: value})), f)
+        d = Run(designfile.read(path, [rec]), os.path.join(folder, 'figures'), lambda s: None)
+        d.step(step, plant)
+        return d.results[-1][1], d.results[-1][2]
+    for step, what, value, plant, ok, word in (
+            ('list', 'a list of changes only', changes, False, False, 'no entry'),
+            ('list', 'a list of every figure', full, False, True, 'each with an entry'),
+            ('list', 'changes, the figures kept', kept, False, True, 'kept from the list'),
+            ('list', 'its plant', full, True, True, 'CAUGHT'),
+            ('list', 'no "list"', None, False, None, 'no "list"'),
+            ('hidden', 'the wipe declared', {hex(wipe): 'wiped'}, False, True, 'declared'),
+            ('hidden', 'the wipe not declared', {}, False, False, '0x%04X' % wipe),
+            ('hidden', 'its plant', {hex(wipe): 'wiped'}, True, True, 'CAUGHT'),
+            ('hidden', 'no "hidden"', None, False, None, 'no "hidden"')):
+        got = ask(step, value, plant)
+        if got[0] is not ok or word not in got[1]:
+            bad.append('designcheck: %s, %s: %s' % (step, what, got))
+    return bad
+
+
+def _nop(rec):
+    """The address of the NOP of _standing's loop"""
+    m = sim.openstart(rec)
+    return next(a for a in range(0x8010, 0x8100) if m.peek(a) == 0 and m.peek(a + 1) == 0x3E)
 
 
 def _core_check(rec):
