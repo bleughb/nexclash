@@ -289,6 +289,7 @@ class LunarJetmanPatch:
         self.extra_banks = {}
 
     def apply(self, snap):
+        self.keep_printer_buffer = any(snap.banks[5][0x1B00:0x1C00])    # the loader leaves its own bytes there
         ram = bytearray(snap.banks[5] + snap.banks[2] + snap.banks[0])
         if self.encrypted:
             if bytes(ram[0x5B80 - 0x4000:0x5B80 - 0x4000 + len(DECRYPTER)]) != DECRYPTER:
