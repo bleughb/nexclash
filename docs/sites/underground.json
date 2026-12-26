@@ -229,6 +229,20 @@
    "note": "where e_room goes on"
   },
   {
+   "name": "local.call.death_sound",
+   "addr": "0xD105",
+   "bytes": "cd9dd02a0dd9",
+   "mask": "ffffffffffff",
+   "note": "a death: the first sound, right after every cell of the room was turned bright green; patched: CALL e_flash"
+  },
+  {
+   "name": "local.sound.entry",
+   "addr": "0xD09D",
+   "bytes": "f3c5d5e5af",
+   "mask": "ffffffffff",
+   "note": "the sound e_flash goes on into"
+  },
+  {
    "name": "local.ending.clear",
    "addr": "0xD42E",
    "bytes": "210058110158",
