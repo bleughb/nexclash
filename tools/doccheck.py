@@ -335,6 +335,16 @@ def paint_contract(engines=None, defs=None, legacy=None, records=None, tested=bo
     return fail, warn
 
 
+def paint_one(engine, records=None):
+    """paint_contract() for one engine alone, as the upload check will judge it (runner precheck): [] for an engine from
+    before the rule (PAINT_LEGACY), else its failing lines."""
+    d = json.load(open(os.path.join(ROOT, PAINT_LEGACY), encoding='utf-8'))
+    if engine in d['engines']:
+        return []
+    fail, _ = paint_contract([engine], legacy=set(), unlined={engine} & set(d['outline']), records=records)
+    return [x for xs in fail.values() for x in xs]
+
+
 def paint_contract_selfcheck():
     """Negatives: a new sprite engine with no paint table fails; a full one, a NO_SPRITES one with its scenery map, a listed
     old one, one whose outline is no part yet and a board-tested one (shown RULES BEHIND) pass; a new one without the parts fails; a listed engine that now passes, and a listed name that is no

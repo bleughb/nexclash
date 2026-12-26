@@ -1050,6 +1050,60 @@ def _tail_addr(nex):
         return None
 
 
+def nexload_lost(nex, s):
+    """The addresses of the snapshot's bytes (s: z80tonex.Z80Snapshot) in 0x5B00-0x5BFF that the build holds at its start
+    without NEXLOAD and loses with it (the worst-case loader model)."""
+    tail = _tail_addr(nex)
+    plain, nl = boot(nex, s.pc, after=tail)['mem'], boot(nex, s.pc, nexload=True, after=tail)['mem']
+    return [a for a in range(0x5B00, 0x5C00) if nl[a] != s.read(a) and plain[a] == s.read(a)]
+
+
+def first_use(sim, addrs, frames, keys=(), phase=0):
+    """The ORIGINAL run free (sim, pacerun.original_sim; keys: a pacerun.schedule) for up to `frames` frames:
+    {address: ('runs' | 'reads', frame)} for those of addrs it runs or reads before it writes them. It ends with the first
+    frame that shows one (one is enough)."""
+    from .pacerun import run
+    left, used, frame = set(addrs), {}, [0]
+    base = type(sim.memory)
+
+    class Watched(base):
+        def __getitem__(self, a):
+            if a.__class__ is int and a in left:
+                left.discard(a)
+                used[a] = ('runs' if a == sim.registers[24] else 'reads', frame[0])
+            return base.__getitem__(self, a)
+
+        def __setitem__(self, a, v):
+            if a.__class__ is int:
+                left.discard(a)
+            base.__setitem__(self, a, v)
+
+    if base is list:
+        sim.memory = Watched(sim.memory)
+        sim.create_opcodes()                # the opcodes hold the memory they were made with
+    else:
+        sim.memory.__class__ = Watched      # a 128K machine's paged memory
+
+    def end(f, _counts):
+        frame[0] = f + 1
+        return bool(used) or not left
+    run(sim, frames, keys=keys, phase=phase, on_frame=end)
+    return used
+
+
+def first_use_selfcheck():
+    """A made-up program: it reads one byte before writing it, writes another first, and calls into a third."""
+    from skoolkit.simulator import Simulator
+    mem = [0] * 65536
+    code = bytes((0x3A, 0x10, 0x5B, 0x32, 0x11, 0x5B, 0x3A, 0x11, 0x5B, 0xCD, 0x20, 0x5B, 0x18, 0xFE))
+    mem[0x8000:0x8000 + len(code)] = code
+    mem[0x5B20] = 0xC9
+    sim = Simulator(mem, {'PC': 0x8000, 'SP': 0xF000}, {'iff': 0})
+    got = first_use(sim, (0x5B10, 0x5B11, 0x5B20, 0x5B30), 2)
+    want = {0x5B10: ('reads', 0), 0x5B20: ('runs', 0)}
+    return [] if got == want else ['first_use self-check: %r, expected %r' % (got, want)]
+
+
 def nexload_check(nex, z80):
     """The build booted to the snapshot's PC twice, with the printer buffer as NEXLOAD leaves it and without:
     -> (failures, warnings). A failure: the snapshot's stack is in 0x5B00-0x5BFF and its top 16 bytes (or up to
@@ -1058,16 +1112,12 @@ def nexload_check(nex, z80):
     other snapshot bytes there lost to NEXLOAD (harmless only if the game writes them before reading them), or a
     stack there with a start the boot model does not follow. keep_printer_buffer (z80tonex) puts them back."""
     s = zt.Z80Snapshot(z80)
-    want = bytes(s.read(a) for a in range(0x5B00, 0x5C00))
     stack = 0x5B00 <= s.sp < 0x5C00
     try:
-        tail = _tail_addr(nex)
-        m0, m1 = boot(nex, s.pc, after=tail)['mem'], boot(nex, s.pc, nexload=True, after=tail)['mem']
-        plain, nl = bytes(m0[a] for a in range(0x5B00, 0x5C00)), bytes(m1[a] for a in range(0x5B00, 0x5C00))
+        lost = [a - 0x5B00 for a in nexload_lost(nex, s)]
     except (ValueError, RuntimeError, KeyError) as e:
         return [], (['stack at 0x%04X in the printer buffer and the start not followed (%s): prove NEXLOAD keeps it'
                      % (s.sp, str(e)[:60])] if stack else [])
-    lost = [i for i in range(256) if nl[i] != want[i] and plain[i] == want[i]]
     top = range(s.sp - 0x5B00, min(256, s.sp - 0x5B00 + 16)) if stack else range(0)
     hit = [i for i in lost if i in top]
     fails = ['the stack at 0x%04X is in the printer buffer and NEXLOAD overwrites %d of its top bytes: '
