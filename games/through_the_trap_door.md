@@ -47,7 +47,7 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Default 1: met: every record with +10 bit 7 set is a figure, shown solid, on Layer 2 in place of hardware sprites, for the reason above; all callers of 0xB3B3 come from 0xB37F.
 - Default 2: met: scenery, doors, webs, panel (skulls and time, rows 22-23) and texts stay on the ULA.
 - Default 3: met: the original's order: layer from 0x85B6 down, list order inside a layer, scenery between figures kept.
-- Default 4: met: colours are the game's own, a byte for each cell of the picture, never from the screen: skeleton, ghost, skull bright white, Drutt yellow, bats green, spiders red, monsters as drawn. Berk's body dark white by the player rule, the game's blue as the option; all his other colours stay.
+- Default 4: met: colours are the game's own, a byte for each cell of the picture, never from the screen: skeleton, ghost, skull bright white, Drutt yellow, bats green, spiders red, monsters as drawn. Berk's body the game's own bright blue since 1.1 (dark white in 1.0).
 - Default 5: met: figures show as long as the original shows them, counted row by row with the beam: the picture changes in the pass in which the game draws it, with its own rows; where the game fills or recolours the screen without a pass, the hook shows bank 5, which is the original's picture.
 - Hide 0xD191: the original keeps its figures +0 frames (recording; nothing moving at its one call, 0xB6F7 after the last scene): all colours filled for the menu, bank 5 shown and Layer 2 off there
 - Hide 0xD150: the original keeps its figures +22 frames (recording): the first instruction of each round of 0xD14F, reached from 0x8F09 (some changes of place, the end of a level) and 0xD207 (not in the recording): the colours of all cells run on for 7 or 21 rounds, figures too; the hook shows bank 5 for it, so nothing is taken off
@@ -112,19 +112,20 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - Whole recording, two counts against the original's own cells, by no rule of the hooks (`Check.whole`): Berk's body in another colour than the build's, and figure pixels the original shows and the build does not: 0 and 0 in 13,730 passes (23,287,589 pixels, 13,343,227 of them Berk's body); the build before had 71 and 504
 - Pace: emulator meter (it has the 48K's waits on screen memory) 0.9938 over 600 updates, busy third 0.9933, quiet third 0.9936; simulator 1.00, from equal states 0.999.
 - Divergence check: no divergence in 220 passes.
-- Look moment 1: same room; Berk whole, dark white, the wall brick beside him not cut; Drutt stands solid before his feet; the bat's black square over the brick is gone
-- Look moment 2: same; skeleton with spread wings under the skull, the yellow pillar shows through its ribs; HELP bubble whole; Drutt at the open trap door, the worm on the floor, both whole
+- Look moment 1: same room; Berk whole (white in 1.0), the brick beside him not cut; Drutt stands solid before his feet; the bat's black square over the brick is gone
+- Look moment 2: same; skeleton with spread wings under the skull, the yellow pillar shows through its ribs; HELP bubble, Drutt and worm whole
 - Look moment 3: same; Drutt solid, the brick beside him whole (cut off in the original); trap door shut; nothing left of the skeleton, no trail
 - Look moment 4: same; Berk with his eyes shut in this pass, Drutt solid over a brick, the worm at Berk's foot; colours clear, no hole
 
 ## Lessons
-- [kb lesson.model-shares-the-hooks-source] failed: Berk blue in one flight (type byte with bit 7 set) and his wings cut (paper taken from the object's own cell below) passed every check: the model had the same two mistakes. A tester who fed the whole recording saw both; now counted from the game's own cells and its own pointer to Berk
-- [local: a model of the cells before any card] failed: the first model drew holes in Berk: cells with a paper of their own are body, not background; the colour byte tells them apart
+- [kb lesson.model-shares-the-hooks-source] failed: Berk blue in one flight (type byte with bit 7 set) and his wings cut (paper taken from the object's own cell below) passed every check: the model had the same two mistakes. The whole recording showed both; now counted from the game's own cells and pointer
+- [local: a model of the cells before any card] failed: the first model drew holes in Berk: cells with a paper of their own are body, not background
 - [kb lesson.do-nothing-build-answers-first] worked: a build that only copied the screen to bank 7 showed at once that interrupts are on in the listed file
-- [kb lesson.hook-site-read-as-data] failed: the hook place 0xB41F of the design is read by the game as data; only the scan of the patched bytes over the whole recording showed it; warning sign: a table pointer (0x85C8) near code
-- [kb lesson.snapshot-in-rom-isr-turns-interrupts-on] failed: the design said that no interrupt runs (true of the recording): the listed file starts inside the ROM's routine and leaves them on; warning sign: PC 0x0038 in the notes
+- [kb lesson.hook-site-read-as-data] failed: the hook place 0xB41F of the design is read by the game as data; the scan of the patched bytes over the recording showed it; warning sign: a table pointer (0x85C8) near code
+- [kb lesson.snapshot-in-rom-isr-turns-interrupts-on] failed: the design said that no interrupt runs: the listed file starts inside the ROM's routine and leaves them on; warning sign: PC 0x0038 in the notes
 - [local: a time estimate for the picture change] failed, then worked: fitted by eye it was up to 300 lines off in full rooms; counted from the T-states of the game's own loop it is within 25 lines of 1,500
-- [local: this game's own picture language walked branch by branch] worked: a small interpreter of the game's picture language found every cell the recording draws (0 of 2,370 missing) and 260 more
+- [local: this game's own picture language walked branch by branch] worked: a small interpreter of the game's picture language found all 2,370 cells the recording draws and 260 more
+- [local: the planted fault "Berk taken for another figure"] failed: it told by his white alone; with his own blue it went unseen, so it runs on a white Berk
 
 ## Friction
 - reuse: [none: a free-run preview with a key schedule to find start keys]
@@ -147,3 +148,4 @@ GATE: CHECK - 1 CALL site to a screen writer never reached (attribute only). Rea
 - 2026-12-23 stage A1 (design: scenery alone in bank 7, figures on Layer 2, the game draws into bank 5 as ever).
 - 2026-12-24 stage B1 (hooks, engine, verify against a model made from the original's cells).
 - 2026-12-24 stage B2 (hooks, engine, figure timing; beta).
+- 2026-12-26 1.1: Berk blue as in the original (owner: "he should stay blue"); no hook changed.
