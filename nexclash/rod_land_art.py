@@ -22,16 +22,18 @@ COLOURS = 'docs/profiles/rod_land_colours.json'
 INSIDE, LINE, BODY, NOTILE = 1, 2, 3, 0xFFFF        # not-address: pattern values, "no sprite here"
 FIXED8 = bytes.fromhex('E01CE71FFCB603A21416B4')    # pattern values 5-15: the paint colours (RRRGGGBB)
 
-# one fixed colour a kind (RRRGGGBB). The girl keeps the original's own colour, ink 7 bright 1 (owner 2026-12-26); the others
-# are told apart by colour, which is the build's gain: in the original every figure and the scenery are the same white.
-WHITE = 0xFF
-COLOUR = dict(player_one=WHITE, ladder=WHITE, front=WHITE, player_two=0x17, star=0xFD, wand=0xFC, swing=0xFC, ball=0xED, spiked_ball=0xE9,
-              blast=0xF0, cloud=0xEC, sweet=0xEC, gnome=0xED, letter_monster=0xEE, hurry_monster=0xF6, coin=0xF8, letter=0xEF, points=0x7D, bomb=0xF1, stone=0xF4,
-              drop=0x57, spark=0xFD, shot=0xFC, small_crocodile=0x59, small_whale=0x53, small_elephant=0xB2, small_letter_monster=0xEA,
-              melon=0x58, carrot=0xF5, cherry=0xE8, strawberry=0xE5, plum=0xAF,
-              cat=0xF0, clam=0x1A, shark=0x53, snake=0x78, tube_worm=0xEE, moth=0xF8, long_hair=0xC8, bat=0xAF, imp=0xE9, locust=0x98,
-              knight=0x1B, star_man=0xFD)
-BOSS8 = dict(crocodile=0x59, whale=0x53, elephant=0xB6, last_boss=0xC8)
+# one fixed colour a kind (RRRGGGBB), only colours the original's screen shows over the whole recording: white, yellow, green, cyan
+# and blue, bright and plain; no red and no magenta. The girl keeps her own, ink 7 bright 1 (owner 2026-12-26); the others are told
+# apart by colour, which is the build's gain: in the original every figure and the scenery are the same white. SKY is bright blue, one
+# step lighter: plain blue is lost on the black ground.
+WHITE, GREY, YELLOW, GOLD, GREEN, LEAF, CYAN, TEAL, SKY = 0xFF, 0xB6, 0xFC, 0xB4, 0x1C, 0x14, 0x1F, 0x16, 0x27
+COLOUR = dict(player_one=WHITE, ladder=WHITE, front=WHITE, player_two=CYAN, star=YELLOW, wand=YELLOW, swing=YELLOW, ball=GOLD, spiked_ball=GOLD,
+              blast=YELLOW, cloud=GREY, sweet=CYAN, gnome=LEAF, letter_monster=GREEN, hurry_monster=CYAN, coin=YELLOW, letter=CYAN, points=GREEN, bomb=GOLD, stone=GOLD,
+              drop=SKY, spark=YELLOW, shot=YELLOW, small_crocodile=GREEN, small_whale=SKY, small_elephant=GREY, small_letter_monster=GREEN,
+              melon=GREEN, carrot=GOLD, cherry=YELLOW, strawberry=CYAN, plum=SKY,
+              cat=GOLD, clam=TEAL, shark=SKY, snake=GREEN, tube_worm=CYAN, moth=YELLOW, long_hair=GOLD, bat=SKY, imp=CYAN, locust=GREEN,
+              knight=TEAL, star_man=YELLOW)
+BOSS8 = dict(crocodile=GREEN, whale=SKY, elephant=GREY, last_boss=GOLD)
 
 # the enemies' twelve picture sets, by the address of their packed data in bank 4
 SETS = ((0xD88C, 'cat'), (0xD228, 'clam'), (0xD570, 'shark'), (0xC1F8, 'snake'), (0xC778, 'tube_worm'), (0xC000, 'moth'),      # not-address: names in bank 4 data

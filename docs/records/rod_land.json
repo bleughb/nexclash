@@ -1,0 +1,160 @@
+{
+ "name": "rod_land",
+ "game": "Rod-Land (128K)",
+ "doc": "rod_land.md",
+ "engine": "rod_land",
+ "reference": "rod_land",
+ "inputs": {
+  "snapshot": {
+   "name": "rod_land.z80",
+   "md5": "68852c310431cbe73873e1a823c7d5c0",
+   "path": "rod_land/rod_land.z80",
+   "note": "the recording's own start snapshot (at the menu), as given to the runner"
+  },
+  "recordings": [
+   {
+    "name": "rod_land.rzx",
+    "md5": "0fc55deb8a4ff46c72ba075a04dbe81f",
+    "path": "rod_land/rod_land.rzx",
+    "role": "verify: menu, story and play from scene 1 on, all 35 scenes"
+   }
+  ]
+ },
+ "modules": [
+  "rod_land"
+ ],
+ "own_modules": [
+  "rod_land"
+ ],
+ "data": [
+  "asm/rod_land_hooks.asm",
+  "docs/profiles/rod_land.json",
+  "docs/sites/rod_land.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_r.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "rod_land.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: at every hook the original and the patched code from one state with real paging: registers (R included), memory, slots; at every change of screens and every dissolve step the whole play area composed (cells, Layer 2, sprites) against the original's screen, dot by dot"
+ },
+ "outputs": {
+  "plain": {
+   "file": "rod_land.nex",
+   "md5": "5cc1aff9030c10341f259baedd3d504e"
+  },
+  "sprites": {
+   "file": "rod_land_sprites.nex",
+   "md5": "b0ef226f24b5b9f68e88a5466d007923"
+  },
+  "sprites_nooutline": {
+   "file": "rod_land_nooutline.nex",
+   "md5": "f2aded53f5227344d853188476543a1f"
+  },
+  "sprites_white": {
+   "file": "rod_land_white.nex",
+   "md5": "137cf6ada3a6eada6d5004c6ae6a6aa1"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Rod-Land (128K)",
+  "engine_col": "rod_land (rod_land.md)",
+  "build": "rod_land_sprites.nex (figures as sprites, bosses on Layer 2, over the game's two screens)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:rod_land"
+ ],
+ "techniques": [
+  {
+   "application": "rod_land.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook gives back the R count of the plots it leaves out (the game reads R at 0xB152)",
+   "phases": []
+  },
+  {
+   "application": "rod_land.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside every hook, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "rod_land.pace",
+   "id": "patch.pace-limiter",
+   "revision": 1,
+   "target": "the time of the plots left out is waited for before the game goes on",
+   "phases": []
+  },
+  {
+   "application": "rod_land.show",
+   "id": "patch.display-atomic-switch",
+   "revision": 1,
+   "target": "sprites, Layer 2 and the game's screen change together in the top border",
+   "phases": []
+  },
+  {
+   "application": "rod_land.cache",
+   "id": "optimise.pattern-cache",
+   "revision": 1,
+   "target": "1,130 ready tiles in 128 places; a place no shown sprite uses takes the new one",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/rod_land.md"
+   ],
+   "coverage": "400 updates on an emulator with memory waits",
+   "result": "25.00 updates a second in the original and the build"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/rod_land.md"
+   ],
+   "coverage": "the whole recording",
+   "result": "nothing reads the figures' pixels back"
+  },
+  "decision": "sprites and Layer 2 over the unchanged two screens",
+  "next_experiment": "hardware: the figures show and go with the scene's dissolve"
+ },
+ "built_from": {
+  "sources": "a6ecc944cb5c9ac2",
+  "outputs": {
+   "sprites": "b0ef226f24b5b9f68e88a5466d007923",
+   "sprites_nooutline": "f2aded53f5227344d853188476543a1f",
+   "sprites_white": "137cf6ada3a6eada6d5004c6ae6a6aa1"
+  }
+ },
+ "results": [
+  {
+   "application": "rod_land.r",
+   "check": "the composed picture at every change of screens; registers and memory at every hook",
+   "scope": "the recording",
+   "evidence": "games/rod_land.md#build",
+   "status": "pass",
+   "build": "b0ef226f"
+  }
+ ]
+}

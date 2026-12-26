@@ -1,5 +1,7 @@
 # Rod-Land (128K, single-screen platform game with a wand and ladders)
 
+Techniques: `patch.preserve-r`, `patch.restore-speed`, `patch.pace-limiter`, `patch.display-atomic-switch`, `optimise.pattern-cache`
+
 ## Next session
 Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26 from the corrected design. Next: B3.
 
@@ -63,7 +65,7 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - Player figure: frame 1279, 101,105-122,126: record 0x97CE, pictures 0 to 24, the one the recorded keys move, wand in hand
 - Figure outline: shape: 1 pixel, up / down / left / right, black; every pattern has the margin (26 x 26, 18 x 18, 50 x 10, 106 x 58 dots), so the line is there or not without other sprites or code. Not on the ladder and not on the bosses' boxes
 - Mask used: the game's own, holes open as in the original
-- Figure colours: player one bright white (her own); player two bright sky blue; start sparkle light yellow; wand and swing lines yellow; balls light red; blast and small BOM / PAN clouds orange; coins gold; letters EXTRA pink; points light green; bombs and hot stones red to orange; drops sky blue; small crocodiles green, small whales blue, small elephants lilac. Bosses: crocodiles green, whale blue, elephant lilac, last boss dark red. Bonus boxes by fruit. Enemies by the source of their pictures (table 0xE640, bank 6: pictures 84 up, 104 up): 0xD88C cat orange, 0xD228 clam sea green, 0xD570 shark blue, 0xC1F8 snake green, 0xC778 tube worm pink, 0xC000 moth yellow, 0xDD18 long-haired one brick red, 0xCBB4 bat violet, 0xCF34 imp red, 0xE0B8 locust lime, 0xC4A0 knight cyan, 0xDA38 star light yellow. The time-out monster (pictures 63 to 72) light pink.
+- Figure colours: only colours the original's screen shows (whole recording: never red or magenta). Player one bright white (her own); player two, letters, sweets, time-out monster bright cyan; sparkle, wand, swing lines, blast, coins bright yellow; balls, bombs, hot stones gold (plain yellow); clouds light grey; points green; drops blue. Bosses and their small ones: crocodiles green, whale blue, elephant grey; last boss gold. Bonus boxes by fruit. Enemies by the source of their pictures (table 0xE640, bank 6: pictures 84 up, 104 up), never alike in a scene: 0xD88C cat gold, 0xD228 clam teal (plain cyan), 0xD570 shark blue, 0xC1F8 snake green, 0xC778 tube worm cyan, 0xC000 moth yellow, 0xDD18 long-haired one gold, 0xCBB4 bat blue, 0xCF34 imp cyan, 0xE0B8 locust green, 0xC4A0 knight teal, 0xDA38 star yellow
 - Pattern values: 0 transparent, 1 the inside (black dots the drawing encloses), 2 the outline (black dots round it), 3 and 4 the two body colours of the palette offset, 5 to 15 free for painting: 11 of 16, the same in every offset. No hook writes a palette entry while the game runs. Paint and outline change the pattern pages and the picture records only: no assembling, no code change.
 - Attribute squares: none needed: cells are 16 x 16 and sit on the squares, so flowers or platforms could get colours of their own later without clash (not built)
 - Items: coins, letters, fruit boxes, points are figures (sprites); fruit from flowers is a cell of the map and stays white
