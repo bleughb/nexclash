@@ -262,7 +262,8 @@ h_piece:
         call bypic
         ld a,c
 !neg_piece: call compose
-        ; the loop left out: rows x (OWE_ROW + bytes x OWE_BYTE / 8)
+        ; the loop left out: rows x (OWE_ROW + bytes x OWE_BYTE / 8), then half a unit a step of the game's walk to the
+        ; first byte (0x94C8, 19 T a step)
         ld a,(v_wide)
         ld b,a
         xor a
@@ -280,6 +281,10 @@ h_piece:
         ld hl,(v_owed)
 .sum:   add hl,de
         djnz .sum
+        ld a,(v_dst)
+        srl a
+        ld e,a
+        add hl,de
         ld (v_owed),hl
         LEAVE
         ; registers as the game's loops leave them
