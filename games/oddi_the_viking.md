@@ -127,7 +127,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 ## Results
 - demonstrated (simulator): the recording's first 20,000 frames, 6 rooms: 2,304 boxes compared (registers, memory, screen, sprite layer), 1,012,782 figure dots, at most 15 sprites: IDENTICAL; time of the boxes 0.998 of the original. 180 unit cases with and without outlines pass; 21 broken builds caught.
 - demonstrated (JNext): play reached in all three builds; OverSpec playtest with keys: PLAYS.
-- Pause and dissolve: the 20,000-frame replay shows neither (0 pauses, 0 dissolves). They are tested only by unit cases; not seen in a run of this build.
+- Pause and dissolve: in the original's whole recording (166,732 frames) the dissolve starts at frames 59, 404, 652, 2161, 166328 and 166579, the pause never. The build's 20,000-frame replay meets no dissolve with figures on the screen; the pause and the dissolve over figures are tested by unit cases.
 - Look item h at frame 1111 (5 pixels) was the neighbouring skeleton's ink, not a fault: viking and skeleton share sprite tiles; see the Figure mask line.
 
 ## Engine (as built)
@@ -138,7 +138,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 
 ## Pacing measurement
 - demonstrated (JNext): 60 updates, sprite build against plain: penalty -0.01 % (7.16 s both), game state equal at every update up to 74; free pre-check pace 1.0001.
-- A run asked for 400 updates also ended at 60: play did not go on under this key schedule (inferred: keys are changed by update, and a held key into a wall makes no update). No longer run is measured.
+- demonstrated (JNext), 400 updates asked with four other key orders: 160 updates, sprite build against plain, penalty -0.55 % (busiest third -0.35 %, longest interrupt gap 20.3 ms both), game state equal at every update up to 165; 60 updates, penalty -0.69 %. The other two orders gave 23 and 2 updates and no figure: a key held into a wall makes no update.
 
 ## Dependency investigation
 The trial of the route (Patch plan) drew no figure over the whole recording: the screen equals the clean room, memory differs only in the box and 5 dead bytes below SP. The verifier compares memory again at every hooked place.
