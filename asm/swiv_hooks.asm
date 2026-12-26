@@ -13,8 +13,8 @@
 ; - the time of all that was left out is added up as the game would have spent it and waited out behind the copy; R leaves
 ;   each hook as the original leaves it.
 ; Painting: the patterns (4 bits a dot, 1 dot of margin round every figure) and the palettes are data in the .nex: 1 line,
-; 2 and 4-6 insides, 3 outline, the rest free. At run time only the ground's colour is written, into entry 3 (outline) and
-; entry 2 (inside) of the palettes whose byte in GROUND3 / GROUND2 is 1 or 2.
+; 2 and 4-6 insides, 3 outline, the rest free. At run time only the ground's colour is written, into entry 2 (inside) of
+; the palettes whose byte in GROUND2 is 1 or 2.
 ; Memory: entries at SITE_LOCAL_FREE_STUB and behind the start-up tail (bank 5, unused by the game); this code in page 24 at
 ; slot 0 and its tables in page 25 at slot 1 while a hook runs (the game reads no ROM there); page 26 figures cut by a piece,
 ; 27 the shots' patterns, 28-33 the figures' patterns, 40-47 the four tape blocks.
@@ -38,8 +38,7 @@ WIN3    EQU 0x6000      ; not-address: slot 3, the page of cut figures
 INDEX   EQU 0x2000      ; not-address: bank 0 and areas 1-4: 64 words each, by the picture's page -> its pictures: low byte,
                         ; image, x, y of the image in it, rows; a low byte of 0xFF ends a list
 COST    EQU 0x2280      ; not-address: 4 widths x 16 bytes, masked, then the same for OR: see plot
-GROUND3 EQU 0x2300      ; not-address: 16 palettes: 1 or 2 = entry 3 takes the ground's colour under player 1 or 2
-GROUND2 EQU 0x2310      ; not-address: the same for entry 2
+GROUND2 EQU 0x2310      ; not-address: 16 palettes: 1 or 2 = entry 2 takes the ground's colour under player 1 or 2
 PAPERS  EQU 0x2320      ; not-address: 16 colours of two bytes: paper + 8 x bright
 IMAGES  EQU 0x2340      ; not-address: words -> an image: pieces, palette << 4, then x, y, page, address of each piece
 ; code page
@@ -509,6 +508,11 @@ neg_note:
         add a,(ix+7)
         add a,e
         ld (V_RR),a
+        push hl
+        push bc
+        call ring
+        pop bc
+        pop hl
         ld b,13
         jr .r
 .nr:    ld b,0
@@ -524,17 +528,54 @@ neg_note:
         add a,e
         add a,b
         add a,(ix+3)
-        sub 5
+        sub 7                   ; this hook's own
         call radd
         ld a,1
         ld (V_RES),a
         jp tick
 ; the game does it itself
-p_game: ld a,0x80 - 6
+p_game: ld a,0x80 - 8
         call radd
         xor a
         ld (V_RES),a
         jp tick
+
+; ring: the original takes more instructions for the rows whose clean picture lies at the end of the ring of lines: 4 for each
+; of the last two rows of 32 bytes, 11 for the first behind it. Added to V_RR
+ring:   ld hl,(SITE_LOCAL_VAR_VIEW)
+        ld de,0x8004            ; not-address: less the ring's start, 4 columns on
+        add hl,de
+        add hl,hl
+        add hl,hl
+        add hl,hl               ; H = the view's row in the ring
+        ld a,(V_HL)
+        cp 192
+        jr c,.l
+        ld a,191
+.l:     sub h
+        jr nc,.ok
+        cp 255
+        ret nz
+.ok:    ld l,a                  ; rows from the picture's first to the ring's last but one
+        ld a,(V_H)
+        ld h,a
+        ld de,V_RR
+        ld b,3
+.n:     ld a,l
+        dec a
+        cp h
+        jr nc,.no
+        ld c,4
+        ld a,b
+        dec a
+        jr nz,.a
+        ld c,11
+.a:     ld a,(de)
+        add a,c
+        ld (de),a
+.no:    inc l
+        djnz .n
+        ret
 
 ; addsa: DE = DE + A (signed). A lost
 addsa:  push bc
@@ -896,7 +937,7 @@ shots:  call beam
         ld a,16
         add de,a
         jr .n
-R_SHOT  EQU 9 - 5               ; the routine alone, less this hook's way in and out
+R_SHOT  EQU 9 - 6               ; the routine alone, less this hook's way in and out
 shotcost:
         db 5,61                 ; R of a list, of a shot, time of a shot in units of 4 T
         dw 124
@@ -1084,8 +1125,8 @@ neg_pay:
         ld hl,0
         ld (V_OWE),hl
         ret
-T_COPY  EQU 437
-R_COPY  EQU (10182 - 7) & 127
+T_COPY  EQU 434
+R_COPY  EQU (10182 - 2) & 127
 
 ; ground: A = a figure's line from the foot -> A = the paper there (paper + 8 x bright) from the game's own list of strips,
 ; 24 colours each
@@ -1130,7 +1171,7 @@ ground: ld c,a
         and 15
         ret
 
-; papers: A = the ground's paper -> the reserved palette entries whose byte in GROUND3, GROUND2 is L (1 or 2: whose)
+; papers: A = the ground's paper -> the reserved palette entries whose byte in GROUND2 is L (1 or 2: whose)
 papers: ld h,a
         ld a,l
         ld (V_WHO),a
@@ -1146,9 +1187,6 @@ papers: ld h,a
         ld a,(V_WHO)
         ld d,a
         nextreg 0x43,0x20
-        ld hl,GROUND3
-        ld e,3
-        call .row
         ld hl,GROUND2
         ld e,2
         call .row

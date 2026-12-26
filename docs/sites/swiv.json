@@ -244,6 +244,18 @@
    "bytes": "cdff6e06bfc5cd8abc",
    "mask": "ffffffffffffffffff",
    "note": "the call of it at the start of an area; its return address ends the run at the build"
+  },
+  {
+   "name": "local.var.restore",
+   "kind": "value",
+   "value": "0xB2D0",
+   "note": "the place in the list of plots to take out again"
+  },
+  {
+   "name": "local.restore.list",
+   "kind": "value",
+   "value": "0xB5D5",
+   "note": "the list: width, rows, place in the buffer (4 bytes each), ended by a zero word"
   }
  ]
 }
