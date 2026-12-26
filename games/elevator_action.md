@@ -57,7 +57,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Default 1: met: agent, spies, "100", heads, shots, numbers are sprites, solid.
 - Default 2: met: walls, doors, lifts, stairs, lamps, car, helicopter, rope, panel, texts stay on the ULA. The car (0xD7C4) and the helicopter are drawn once in cells of their own colours on black: no clash.
 - Default 3: met: spies in the order of their records, agent in front of them, then shots and numbers. The new cell of rope goes over the agent's head, as in the original; else no scenery is drawn over a figure; the banister is left out of the head's picture itself.
-- Default 4: met: one fixed colour a kind from a table: agent dark white (bright white advised, see below), spies bright red, "100" bright yellow, shots bright white. No screen cell is read. Provisional.
+- Default 4: met: one fixed colour a kind from a table: since 1.1 agent, "100" and shots bright blue as in the original, spies bright red (owner: "red is ok in this instance"). No screen cell is read.
 - Default 5: met: figures stay as long as the original shows them, see Hide and Event.
 - Hide 0xD81D: the original keeps its figures +0 frames (recording): this routine wipes the car's place and the screen.
 - Beam 0xAD45: sprites change above row 2, never inside the window; at 0xD81D wherever the beam stands, as the original's own wipe.
@@ -65,10 +65,10 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Figure colours: game: the number 100 to 500 on a red door: 0xC34E LD A,0xF2: red on yellow, flashing: the sprite is a box of 16 x 8 with both colours, swapped at the flash's pace
 - Attribute squares: none left: the number's two cells (0xC350, 0xC352) are no longer coloured, the agent's cells on the rope are the rope's yellow (0xC54B)
 - See-through effect: no: mask and ink (0xC7EC AND (HL), 0xC7EF OR (HL)): solid figures with a ring of paper; the default stands
-- Player colour: dark white
-- Player colour, look at it: dark white is the rule's default, but the lifts he rides in have that same colour (0x38): only his ring is seen there (run/design/choice.png, first and second look). Bright white is right for this game: it is on the outer stairs' walls only. Build both from one table entry, NXC option `Agent bright white` (and bright yellow); a person chooses the default from the picture.
+- Player colour: game ink 1, bright 1: 31 frames over all eight rounds: every wall, door, lift and floor cell has bright blue ink, so he is blue throughout
+- Outline and inside, since 1.1: this round's wall colour (owner: "a light blue sprite outline / with light blue fill in the translarent areas would be less jarring for all the sprites"): light blue, yellow, green, magenta, two rounds each, from the game's own byte 0xA31D, written when it changes (asm `wall`).
 - Player figure: frame 3100, 117,88-130,119: cell (0xA0E2), the one the keys move (0xA979 INC (HL)); the box is the ink of picture 0xE6CA
-- Figure outline: mask: the ring of paper in the pictures' own masks; ring pixels above, below, left and right of the ink stay, 1 pixel, black, one colour for all. The heads have no mask: ring from their ink. NXC option `No figure outlines`, off
+- Figure outline: mask: the ring of paper in the pictures' own masks; ring pixels above, below, left and right of the ink stay, 1 pixel, the walls' colour, one for all. The heads have no mask: ring from their ink. NXC option `No figure outlines`, off
 - Holes: the masks' own: between the legs open
 - Items: numbers and "100" are sprites
 - Paint names from the start: RECOLOUR (agent, spy, shot, number, hundred), COLOURS, colour_identity, scenery_map (tiles 0xE1B9, level map at (0xA0EB))
@@ -125,10 +125,11 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 ## Build (B1)
 - Engine `elevator_action`: figures drawn onto the ROM, notes, buffer to the screen by DMA and sprites right after the game's wait.
 - The picture is ready 64 lines after the interrupt at the latest (the window begins at line 79); the original shows a step in three pieces in three frames, the build whole in the first.
-- NXC options: `No figure outlines`, `Agent bright white`, `Agent bright yellow`.
+- NXC options: `No figure outlines`. (White and yellow agent dropped in 1.1: the light outline shows him on black.)
 - Not as the original, where its XOR leaves holes or halves: bits a shot leaves behind when it is drawn over a figure's or a number's cell are gone; two shots in one spot cancel each other there, the build shows the shot; a shot before a lift's cable is a hole there, white in the build; while the agent drops, a number of which he wipes one column stays whole, a cross of which he wipes a part goes; a spy kicked down before a door leaves scraps of himself round the "150" in the original, for a hundred pictures and more: gone in the build.
 
 ## Lessons
+- [local: a figure of lines without a body of its own, on walls of one colour a round] worked: owner's look: the outline and the inside in the walls' own colour keep the original's blue lines and hide the block a dark body made; the colour comes from the game's byte for the walls, never a screen cell. Sign: a white figure looks pasted on a coloured house.
 - [local: a hit forced by setting this game's flag] failed: no shot had hit, so there was no cross to stay behind; and the verifier excused every pixel near a shot, for the original's XOR. The independent tester lost real lives and saw it. Forced deaths must come by the game's own way: stand still, play at random from many states
 - [local: the GAME OVER box is cleared as two rectangles here] failed: a figure across the seam was cut twice from the uncut pattern, the second cut gave back what the first had taken; a cut pattern must be stored as the sprite's own
 - [local: a start file that holds the program lower than it runs] worked: patch it where it lies, the game's own move carries the patched bytes; the sites table holds the start file's addresses and one value for the distance.
@@ -160,3 +161,4 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - 2026-12-23 stage A1 (design: figures drawn into the ROM, sprites and a fast copy right after the interrupt, the slow copy stays for its music).
 - 2026-12-23 stage B1 (hooks, engine, forced scenes).
 - 2026-12-24 stage B2 (verifier with real deaths and still frames, look, B2 passed): survey skipped: survey done at stage 0, kept in the run folder.
+- 2026-12-26 1.1: the agent blue as in the original (owner: "not every game should have a white character"), outline and inside in the walls' colour.
