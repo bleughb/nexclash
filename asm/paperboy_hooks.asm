@@ -578,21 +578,21 @@ e_paper: ENTER
 neg_paper:
         call h_note
         LEAVE D_PAPER
-        jp SITE_PAPER_PLOTTER_ENTRY
+        jp SITE_LOCAL_PAPER_PLOTTER
 
 ; a paper that landed: drawn into the street for good
 e_land: ENTER
         call key8
         call h_lies
         LEAVE D_LAND
-        jp SITE_PAPER_PLOTTER_ENTRY
+        jp SITE_LOCAL_PAPER_PLOTTER
 
 ; a piece of the street drawn new (a broken window, a letter box)
 e_patch: ENTER
         call key8
         call h_over
         LEAVE D_PATCH
-        jp SITE_PAPER_PLOTTER_ENTRY
+        jp SITE_LOCAL_PAPER_PLOTTER
 
 ; the street has moved
 e_move: ENTER
@@ -633,7 +633,7 @@ e_copy: ENTER
         nextreg HW_NR_MMU0,ROMPG
         ret
 ; what the original's copy leaves: its last row's pointers
-END_AF  EQU 0xF788      ; not-address
+END_AF  EQU 0xF788      ; not-address: A and F after the last row
 END_DE  EQU SITE_BUFFER_BASE + ROWS * STRIDE - STRIDE - 1       ; not-address
 END_HL  EQU SITE_BUFFER_BASE + ROWS * STRIDE + COLS - 1         ; not-address
 rom_end:

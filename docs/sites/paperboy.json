@@ -12,10 +12,10 @@
    "note": "the 24 x 24 masked plotter: B = x, C = the lowest row, HL = the picture's offset from gfx.table (72 bytes ink, 72 mask, lowest row first); draws rows 25-143 only; ten callers; patched: JP e_plot"
   },
   {
-   "name": "paper.plotter.entry",
+   "name": "local.paper.plotter",
    "addr": "0xEC02",
-   "bytes": "11b2e919e5",
-   "mask": "ff0000ffff",
+   "bytes": "11b2e919e578cb38cb",
+   "mask": "ff0000ffffffffffff",
    "note": "the 8 x 8 masked plotter of the papers and street patches (its next bytes are rewritten by the game: 0xEC03); not patched, its three CALLs are"
   },
   {
@@ -24,13 +24,6 @@
    "bytes": "ed73ffed31d7570678211580",
    "mask": "ffffffffffffffffffffffff",
    "note": "copies 22 bytes x 120 rows of the back buffer to the window, the lowest row first, with PUSH; patched: JP e_copy, which does the whole copy"
-  },
-  {
-   "name": "copier.end",
-   "addr": "0xED66",
-   "bytes": "ed7bffedc9",
-   "mask": "ffffffffff",
-   "note": "LD SP,(0xEDFF) / RET: the end of the original's copy; not patched"
   },
   {
    "name": "main.loop",
@@ -104,10 +97,9 @@
   },
   {
    "name": "gfx.table",
-   "addr": "0x6850",
-   "bytes": "0000001e00003300002100006e80006dc00062b80031ba3c1f5d66044ec2019ed9007dd901bae103cd7201f19e00f9c800ff30007e580075a0002ac0001700000f00000700000000e1ffffc0ffff807fff803fff003fff0007ff000183800001c00000e00000fa0000fe0000fc0000f80000fc0000fe0001fe0007ff0003ff0007ff801fffc07fffe07ffff07ffff8ff",
-   "mask": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-   "note": "the pictures: 24 x 24 dots, ink then mask, 0x90 bytes each"
+   "note": "the pictures: 24 x 24 dots, ink then mask, 0x90 bytes each",
+   "kind": "value",
+   "value": "0x6850"
   },
   {
    "name": "local.paper.gfx",

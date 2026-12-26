@@ -62,7 +62,7 @@ scenery_map = scenerypaint.ula_map
 
 PLOT, PAPERC, LAND, PATCH, COPY, MOVE, CLEAR = (S('plotter.entry'), S('local.paper.call'), S('local.land.call'), S('local.patch.call'),
                                                 S('copier.entry'), S('local.scroll.done'), S('local.buffer.clear'))
-PAPERP, GFX, PGFX, BUF = S('paper.plotter.entry'), S('gfx.table'), S('local.paper.gfx'), S('buffer.base')
+PAPERP, GFX, PGFX, BUF = S('local.paper.plotter'), S('gfx.table'), S('local.paper.gfx'), S('buffer.base')
 HIT = S('local.hit.call') + 3
 SIGNS = {S('local.sign.%s.call' % x) + 3 for x in 'abc'}
 STEP, WTOP = S('local.step'), S('local.window.top')
@@ -74,7 +74,6 @@ SITES = {       # addr: (hook symbol, kind, opcode, where the original and the h
 }
 INTERIORS = tuple(a + k for a in SITES for k in (1, 2))
 CMP = list(range(24)) + [26, 27]        # every register, R included; not T and MEMPTR
-COPY_T = 64300                          # the original's copy with its waits (3.5 MHz T), docs in games/paperboy.md
 
 
 def load_profile():

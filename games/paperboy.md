@@ -18,7 +18,7 @@ Stage: B2. Engine nexclash/paperboy.py, asm/paperboy_hooks.asm, docs/sites/paper
 - Moving figures: yes (preview: the paperboy and street obstacles move over scrolling scenery). GATE: CHECK, 1 open CALL site below machine-played.
 - Gain: boy, people, cars and street are one cyan on black; in the lower right corner the boy turns half magenta. Own colours tell them apart; smoother steps can follow later.
 - Never surveyed: recording frames 15000 onwards (days after Tuesday, later obstacle course, high score entry); they were only looked at as pictures.
-- Open call 50634 -> 60677 (0xC5CA -> 0xED05): none. the survey reads screen copier from a code signature (read the code), 8606400 pixel / 0 attribute bytes; no machine search reached it. Disposition: entry (0xED05 is hooked at its entry; the call at 0xC5CA has no arguments and comes with the buffer cleared, `21 00 80` at 0xBBCC, or a crash picture: the same hook)
+- Open call 50634 -> 60677 (0xC5CA -> 0xED05): none. the survey reads screen copier from a code signature (read the code), 8606400 pixel / 0 attribute bytes; no machine search reached it. Disposition: entry 0xC5C7 CALL 0xC5E4 / 0xC5CA CALL 0xED05: the copier takes no arguments (it loads every register itself); hooked at its entry 0xED05 (copier.entry)
 - Machine-played calls: 1 (recording: aim.rzx, played_by machine; listed in survey/open_calls.json; a person's recording upgrades them)
 - Decision: suitable
 
