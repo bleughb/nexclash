@@ -1,0 +1,160 @@
+{
+ "name": "paperboy",
+ "game": "Paperboy (48K)",
+ "doc": "paperboy.md",
+ "engine": "paperboy",
+ "reference": "paperboy",
+ "inputs": {
+  "snapshot": {
+   "name": "paperboy.z80",
+   "md5": "ca9de7e4e7513c8b3453bfa9066ebfa3",
+   "path": "paperboy/paperboy.z80",
+   "note": "the file to process: at the title, the program the recording holds"
+  },
+  "recordings": [
+   {
+    "name": "paperboy.rzx",
+    "md5": "c560a8ed7e3e23f3c9d90459c44b92b4",
+    "path": "paperboy/paperboy.rzx",
+    "role": "verify: a game played by a person (41849 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "paperboy"
+ ],
+ "own_modules": [
+  "paperboy"
+ ],
+ "data": [
+  "asm/paperboy_hooks.asm",
+  "docs/profiles/paperboy.json",
+  "docs/sites/paperboy.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "paperboy.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 8,
+  "note": "auto: the replay with registers, R and RAM at every hook run; sprites, palettes, picture and beam at every copy; every picture, random passes and a painted map as unit cases"
+ },
+ "outputs": {
+  "plain": {
+   "file": "paperboy.nex",
+   "md5": "ec3a3bc75b6e018ddae83a8f569d9284"
+  },
+  "sprites": {
+   "file": "paperboy_sprites.nex",
+   "md5": "ec9d7d49b153c0204e52371de48421ff"
+  },
+  "no_outline": {
+   "file": "paperboy_nooutline.nex",
+   "md5": "7943d901e516d3fc7f22c707a64e6993"
+  },
+  "white_boy": {
+   "file": "paperboy_whiteboy.nex",
+   "md5": "b1bc67db431fdc76c731682d96ca71f3"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Paperboy (48K)",
+  "engine_col": "paperboy (paperboy.md)",
+  "build": "paperboy_sprites.nex (the boy and everything that moves in the street as sprites)",
+  "software": "Passed the checks of stage B2; the whole recording was not replayed",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:paperboy"
+ ],
+ "techniques": [
+  {
+   "application": "paperboy.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "the bare street and the sprites change in one stretch ahead of the beam",
+   "phases": []
+  },
+  {
+   "application": "paperboy.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the copy waits out the original's time less what the pass's hooks took",
+   "phases": []
+  },
+  {
+   "application": "paperboy.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the save and the copy, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "paperboy.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook gives R back as the original leaves it",
+   "phases": []
+  },
+  {
+   "application": "paperboy.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail at 0x5B00, put back from the alt ROM",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/paperboy.md"
+   ],
+   "coverage": "500 updates in the emulator",
+   "result": "no frame wait: the copy is padded to the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/paperboy.md"
+   ],
+   "coverage": "every reader of the back buffer over the recording",
+   "result": "the buffer holds the original's bytes at all times"
+  },
+  "decision": "sprites over the bare street, the game's memory unchanged",
+  "next_experiment": "hardware: the figures show, exit 0"
+ },
+ "built_from": {
+  "sources": "213b9bb655cb9e54",
+  "outputs": {
+   "sprites": "ec9d7d49b153c0204e52371de48421ff",
+   "no_outline": "7943d901e516d3fc7f22c707a64e6993",
+   "white_boy": "b1bc67db431fdc76c731682d96ca71f3"
+  }
+ },
+ "results": [
+  {
+   "application": "paperboy.commit",
+   "check": "sprites, palettes, picture and beam against the original's own drawing at every copy",
+   "scope": "the recording",
+   "evidence": "games/paperboy.md#results",
+   "status": "pass",
+   "build": "ec9d7d49"
+  }
+ ]
+}
