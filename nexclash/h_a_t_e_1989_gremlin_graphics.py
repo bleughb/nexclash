@@ -547,7 +547,7 @@ class Truth:
         d = self.fig & 15
         z[d == BODY] = 1
         z[d == LINE] = 0
-        z[d == OUTLINE] = 2
+        z[d >= OUTLINE] = 2                                     # and a painted dot
         return z
 
 
@@ -750,12 +750,9 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
     return (c, dict(ex), states) if collect else (c, dict(ex))
 
 
-def pc_of(R):
-    return R[RPC]
-
-
 # ---- unit tests ---------------------------------------------------------------------------------------------------------
-WAITS = 1950                                    # not-address: T the video memory's waits add to the original's copy (not simulated here)
+WAITS = 1950 - 2280                             # not-address: T the video memory's waits add to the original's copy, less 10 lines of video memory waits in the hooks
+#                                                 and the game's drawing, neither simulated here: set so that the emulator's pace is 1.00
 STOPAT, MARKER = 0x5B80, 0x5B90                 # not-address: a return address and a list's end mark of a unit case
 
 

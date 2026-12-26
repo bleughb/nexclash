@@ -173,8 +173,8 @@
   {
    "name": "start.tail",
    "kind": "value",
-   "value": "0xA000",
-   "note": "in the ring: the game fills it before it reads it (a new game and the demonstration), so the start-up tail may lie there"
+   "value": "0x6500",
+   "note": "the list of a pass's records (from here to the pictures): every pass writes it anew before it reads it, and nothing reads it before the first pass: the start-up tail may lie there"
   }
  ]
 }

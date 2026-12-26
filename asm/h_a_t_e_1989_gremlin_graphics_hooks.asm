@@ -81,7 +81,7 @@ T173    EQU 428 - OWN
 T131    EQU 151 - OWN
 T132    EQU 253 - OWN
         IFNDEF TCOPY
-TCOPY   EQU 7370                ; the original's copy: 102,703 to 103,653 T with memory waits
+TCOPY   EQU 7210                ; the original's copy (102,703 to 103,653 T with memory waits: 7370) less 10 lines: JNext measured a pass 0.9 % too long
         ENDIF
 v_list: ds 4 * (MAXF + 1),0     ; the noted figures: picture, column + 4, line + 32, an enemy's record
 v_pl:   ds 8 * MAXP,0           ; the patterns of the picture on show: x, y, attribute 2, cut, page, address, its copy is made
