@@ -2977,7 +2977,7 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
 EMU_JSON = os.path.join('pace', 'emulator.json')
 
 
-def emu_profile(start='', keys=None, at=''):
+def emu_profile(start='', keys=None, at='', state=''):
     """The JNext input profile (nexclash/jnext.py) from the pace report's inputs: `Pace start` keys at their frames, `Pace keys`
     as the directions of random play, `Pace pass` as the probe (none: the meter's main-loop detector). Held keys as the
     simulator's runs: read by pacerun.held_keys, its default when none are given; `first` = all of them held until the pass first
@@ -2995,12 +2995,15 @@ def emu_profile(start='', keys=None, at=''):
     prof['dirs'] = [jn(k) for k in pacerun.default_held(keys)]
     prof['first'] = list(prof['dirs'])
     prof.setdefault('play_from', last + 50)
+    if state:                                    # `Pace state`: the count starts at their first change, and stops where the runs part
+        prof['state'] = prof['align'] = ['0x%04X' % pacerun.addr(x.strip()) for x in state.split(',') if x.strip()]
+        prof['first'] = prof['dirs'][:1]         # one key: left and right together move nobody
     if at:
         prof['probe'] = '0x%04X' % pacerun.addr(at)          # A432 or 0xA432 in the notes
     return prof
 
 
-EMU_VERSION = 4             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run; 4: emu_drift)
+EMU_VERSION = 5             # raise it when the figure's meaning changes: a kept one is measured again (2: the whole run; 4: emu_drift; 5: no menu passes)
 THIRD_KEY = 'Pace third'
 
 
@@ -3097,7 +3100,7 @@ def thirds_open(rundir, notes=''):
     return None
 
 
-def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
+def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state=''):
     """B2, before the look: measure the sprite build against the original in the emulator meter (`python -m nexclash.pace`,
     headless JNext: $NEXCLASH_JNEXT or jnext on PATH, $NEXCLASH_JNEXT_CARD; docs/CHECKS.md), also when the simulator measured:
     its fixed 8 x model of a 28 MHz hook passes builds the emulator shows about 19 % slow (worst_pace gates on the worse of the
@@ -3119,9 +3122,9 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None):
     if not sprites:
         return put(None, 'no sprite build (*_sprites.nex) in FOLDER/out')
     try:
-        prof = emu_profile(start, keys, at)
+        prof = emu_profile(start, keys, at, state)
     except ValueError as e:
-        return put(None, 'Pace start / Pace keys / Pace pass: %s' % e)
+        return put(None, 'Pace start / Pace keys / Pace pass / Pace state: %s' % e)
     key = {'version': EMU_VERSION, 'build_md5': _md5(os.path.join(rundir, 'out', sprites[0])), 'original_md5': _md5(str(snapshot)),
            'inputs': json.loads(json.dumps(prof))}
     try:                                         # measured before with the same key: kept (a run that gave no ratio never is)
@@ -3217,12 +3220,13 @@ def jnext_reach(snapshot, nex, start='', keys=None, at='', out='.', updates=REAC
                        '--max-frames', str(prof.get('play_from', last) + frames)])
     for tag, prog in (('original', snapshot), ('build', nex)):
         try:
-            us = P.load(os.path.join(out, tag))[0]
+            us, cnt = P.load(os.path.join(out, tag))
         except OSError:
-            us = []
+            us, cnt = [], []
+        early = P.early(cnt)
         off = J.start_frame(str(prog))
         got[tag] = {'passes': len(us), 'first': us[0]['F'] - off if us else None,
-                    'before_start': sum(1 for r in us if r['F'] - off < last)}
+                    'before_start': early + sum(1 for r in us if r['F'] - off < last)}
     try:
         got['ratio'] = emu_ratio(json.load(open(os.path.join(out, 'pace.json'), encoding='utf-8')).get('result'))
     except (OSError, ValueError, AttributeError):
@@ -5078,6 +5082,8 @@ def selfcheck():
     pr = emu_profile('5-9:2; 40-44:K:FIRE', ['K:LEFT', 'K:RIGHT'], '0x8950')
     want(pr['start'] == [[5, '2', 5], [40, 'K:FIRE', 5]] and pr['dirs'] == ['K:LEFT', 'K:RIGHT'] and pr['probe'] == '0x8950'
          and pr['play_from'] == 94, 'emulator profile wrong: %r' % pr)
+    pr = emu_profile('5-9:2', ['K:LEFT', 'K:RIGHT'], '0x8950', '8496, 0x8497')
+    want(pr['state'] == pr['align'] == ['0x8496', '0x8497'] and pr['first'] == ['K:LEFT'], 'emulator pace, state bytes: %r' % pr)
     pr = emu_profile('5-9:SYM+M; 20-21:CAPS', ['SYM'])          # A224: SYM / CAPS alone are JNext matrix keys, not `sym`
     want(pr['start'] == [[5, 'm', 5], [5, '7,1', 5], [20, '0,0', 2]] and pr['dirs'] == ['7,1'], 'SYM / CAPS profile wrong: %r' % pr)
     # no `Pace keys`: the simulator's default held keys, not none (terramex: the dry run passed on them, the meter had no input);
@@ -5221,8 +5227,9 @@ def main(argv=None):
     p.add_argument('--start', default='', help='the notes\' `Pace start` keys')
     p.add_argument('--keys', default='', help='the notes\' `Pace keys` (comma separated)')
     p.add_argument('--pass', dest='at', default='', help='the notes\' `Pace pass` address (the meter\'s probe)')
+    p.add_argument('--state', default='', help='the notes\' `Pace state` addresses')
     a = ap.parse_args(argv)
-    return emu_pace(a.rundir, a.snapshot, a.start, a.keys, a.at)
+    return emu_pace(a.rundir, a.snapshot, a.start, a.keys, a.at, state=a.state)
 
 
 if __name__ == '__main__':

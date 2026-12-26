@@ -3421,7 +3421,7 @@ def _b2_out(ctx):
 def _emu_pace_argv(ctx):
     start, keys, at = _pace_inputs(ctx)
     return ['tools/bulkmode.py', 'emupace', ctx['rundir'], build_snapshot(ctx), '--start', start or '', '--keys', keys or '',
-            '--pass', at or '']
+            '--pass', at or '', '--state', _note_line(_notes(ctx) or '', 'Pace state') or '']
 
 
 PACE_FIX_STEP = ('a pace below the %.2f minimum is a fix this run makes, never a question: make the hooks faster from '
@@ -5672,7 +5672,7 @@ def cmd_precheck(a, stages):
         if miss:
             put('pace, emulator', 'FAIL' if need_emu else 'SKIP', 'not run: %s' % miss)
         else:
-            bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', _held(keys), at or '')
+            bulkmode.emu_pace(a.dir, build_snapshot(ctx), start or '', _held(keys), at or '', state=_note_line(_notes(ctx) or '', 'Pace state') or '')
         pace, src, _ = bulkmode.worst_pace(a.dir, ctx.get('pace_worst'), notes=_notes(ctx) or '')
         third = bulkmode.thirds_open(a.dir, _notes(ctx) or '')
         drift = bulkmode.drift_open(a.dir, md5s.get(os.path.basename(sprites[0])) if sprites else None, _notes(ctx) or '', ctx.get('pace_worst'))

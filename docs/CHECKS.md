@@ -43,14 +43,14 @@ time for the same updates, all / quiet third / busy third (by the original's tim
 window, penalty %; per second AY data writes (music tempo), port 0xFE writes, interrupts taken, hook time
 (NR 7 non-zero: every engine's hooks run at 28 MHz; pace waits count too), time with interrupts off (IFF1
 on 20 lines a frame), the longest gap between interrupts taken (a held-off music interrupt). With `state`
-addresses: lockstep checked at every update. No probe: the detector plays the original with JNext's
+addresses: lockstep checked at every update, more seeds if they part early. Counting opens at the last
+start key (`align`: at the first change of those bytes). No probe: the detector plays the original with JNext's
 profiler and picks the commonest once-per-update count (slower, ~1 min). Warns beyond +-`--limit` (2%: a
 build faster than the original misses the ORIGINAL target too) and on interrupts held off over 5 ms longer
 than in the original. ORIGINAL is the default pace target: a negative penalty means a hook needs the pace
 limiter (card patch.pace-limiter; new engines have it in asm/lib).
-Three Weeks, plain .nex control, probe 0xA8ED, 600 updates in lockstep: d386a699 **+11.38%** (busy third
-+11.30%, hook 9.1 ms an update), 25eab33d **+0.05%** (the approved hook-speed build; the pilot's own
-route measured +9.8% and +0.15%). Automatic probe (0x8B5D): d386a699 +10.94%.
+Three Weeks, plain .nex control, probe 0xA8ED, 600 updates in lockstep: d386a699 **+11.38%**, 25eab33d
+**+0.05%** (the approved hook-speed build). Automatic probe (0x8B5D): d386a699 +10.94%.
 
 ## flicker: every video frame (plan 11)
 `python -m nexclash.flicker BUILD.nex --original PLAIN.nex --profile P.json --from F --frames 300`
