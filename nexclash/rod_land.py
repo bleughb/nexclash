@@ -175,6 +175,7 @@ class Patch:
         if self.hooks:
             c, boss = self.compiled(snap.banks)
             self.edges = c['edges']
+            self.lines = None if self.ring else c['lines']
             self.extra_banks.update(art_banks(c, boss, self.white))
             b2 = bytearray(snap.banks[2])
             self.sites = [(a, bytes(b2[a - 0x8000:a - 0x8000 + len(n)]), n) for a, n in self.hook_sites()]      # not-address: where bank 2 stands
@@ -414,7 +415,7 @@ def screen_bits(page):
     return np.unpackbits(a, axis=1).astype(bool)
 
 
-def compose(ns, cells, edges=None):
+def compose(ns, cells, edges=None, lines=None):
     """-> (lit dots 192 x 256 of cells + Layer 2 + sprites, top sprite value (0 none), top sprite's palette offset, Layer 2 opaque)"""
     np = _np()
     lit = cells.copy()
@@ -433,6 +434,7 @@ def compose(ns, cells, edges=None):
     top = np.zeros((224, 288), np.uint8)
     off = np.zeros((224, 288), np.uint8)
     ring = np.zeros((224, 288), bool)
+    gone = np.zeros((224, 288), bool)
     pat = np.frombuffer(bytes(ns.pattern), np.uint8).reshape(128, 128)
     for a in ns.attrs:
         if not a[3] & 0x80:
@@ -450,18 +452,27 @@ def compose(ns, cells, edges=None):
         for i, j in (edges or {}).get(p.tobytes(), ()):
             r[j, i] = True
         ring[y:y + h, x:x + w][on] = r[:h, :w][on]
+        gone[y:y + h, x:x + w][on] = False      # drawn over an earlier sprite's left-out outline
+        for i, j in (lines or {}).get(p.tobytes(), ()):
+            if i < w and j < h:
+                gone[y + j, x + i] = True
     top, off, ring = top[32:, 32:], off[32:, 32:], ring[32:, 32:]
+    if lines is not None:
+        ring = gone[32:, 32:]                   # an outline left out, with no later sprite over it: what is under it shows
     lit = np.where(top > 0, top >= art.BODY, lit)
     return lit, top, off, l2, ring
 
 
-def picture_faults(ns, cells, want, edges=None):
+def picture_faults(ns, cells, want, edges=None, lines=None):
     """Dots of the play area that differ from the original's, but the outline the build adds outside a figure's box."""
     np = _np()
-    lit, top, off, l2, ring = compose(ns, cells, edges)
+    lit, top, off, l2, ring = compose(ns, cells, edges, lines)
     bad = lit != want
     bad[LINES:] = False
-    if edges is not None:
+    if lines is not None:                       # no outline: only a lit dot of the build where the outline would be
+        extra = int((bad & ring & lit).sum())
+        bad &= ~(ring & lit)
+    elif edges is not None:
         extra = int((bad & ring & want).sum())
         bad &= ~(ring & want)
     elif bad.any():                             # the dissolve's patterns: the outline next to a body dot
@@ -577,6 +588,16 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, look=None, star
         now = np.frombuffer(bytes(pages[page]), np.uint8)
         st['cells'][page][:0x1800][ok] = now[:0x1800][ok]               # not-address: the pixels
 
+    def cleared(pages, p):
+        """A scene's end: 0xB557-0xB573 has just written 0 to lines 0-175 of the screen not on show, then calls the dissolve
+        (0xB576). A byte a figure's mask had already made 0 shows no change, though the build's screen still held the cell's.
+        Taken only when all of those lines are 0."""
+        a = np.arange(0x1800)                                           # not-address: the pixels
+        at = ((a >> 5 & 0xC0) | (a >> 8 & 7) | (a >> 2 & 0x38)) < 176   # not-address: screen address bits, the lines cleared
+        now = np.frombuffer(bytes(pages[p]), np.uint8)[:0x1800]         # not-address: the pixels
+        if not now[at].any():
+            st['cells'][p][:0x1800][at] = 0                             # not-address: the pixels
+
     def dissolve():
         """The dissolve step under way, on the build's screen on show."""
         step, page = st['fade']
@@ -643,6 +664,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, look=None, star
         elif kind == 'f':
             st['step'] = 0
             st['fade'] = (0, 10 if not pages[4][SHOWN & 0x1FFF] else 14)                        # not-address: offset in its page
+            cleared(pages, 24 - st['fade'][1])
             c['dissolves with figures'] += 1
         elif kind == 's' and st['fade'] is not None:
             st['step'] += 1
@@ -653,7 +675,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, look=None, star
                 fl.append('figures stay after the dissolve')
         if kind == 'c' and po is not None:
             page = 14 if pages[4][SHOWN & 0x1FFF] else 10                                       # not-address: offset in its page
-            n, extra, lit, top, off, l2, bad = picture_faults(ns, screen_bits(st['cells'][page]), screen_bits(pages[page]), patch.edges)
+            n, extra, lit, top, off, l2, bad = picture_faults(ns, screen_bits(st['cells'][page]), screen_bits(pages[page]), patch.edges, patch.lines)
             c['pictures compared'] += 1
             c['outline dots over a lit dot of the original'] += extra
             dim = not pages[10][0x1800] & 0x40              # not-address: the first cell's bright bit, bank 5
@@ -713,7 +735,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, look=None, star
 # ---- unit cases and broken builds --------------------------------------------------------------------------------------------------
 
 # memory a left-out plot would have changed: the operands its own code writes at every call before it uses them
-PLOTS = tuple((S('local.code.' + a), S('local.code.' + b)) for a, b in (('plot16', 'plots.end'), ('ball.from', 'ball.to'), ('wand.from', 'wand.to'),
+PLOTS = tuple((S('local.code.' + a), S('local.code.' + b)) for a, b in (('plot16', 'plots.end'), ('ball.from', 'ball.to'), ('wand.from', 'blast.from'),
                                                                  ('blast.from', 'blast.to'), ('box.from', 'box.to'), ('croc.from', 'croc.to')))
 
 

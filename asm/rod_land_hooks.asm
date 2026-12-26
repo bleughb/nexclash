@@ -123,6 +123,7 @@ e_list: HLIB_R_IN
         ld a,(W_LS)                             ; the other list than the one on show
         xor high (W_LISTA ^ W_LISTB)
         ld (W_L),a
+        call keep
         ld hl,W_GEN
         inc (hl)
         jr nz,.g
@@ -425,7 +426,7 @@ blast:  ld a,(SITE_LOCAL_REC_BLAST)
         ld hl,3535
         ld a,(ix+2)
         or a
-        ld a,7666 & 0xFF
+        ld a,7666 - 3 & 0xFF                  ; less the 3 of its early return, which DELTA_L holds: its CALL has no test
         jr z,.p
         inc a
 .p:     call pay
@@ -678,6 +679,34 @@ send:   push bc
         EDUP
         jp nz,.o
         pop bc
+        ret
+
+; The list on show keeps its places: one made after it and never shown has marked some of them with its own number.
+; AF, B, DE, HL lost.
+keep:   ld a,(W_GEN)
+        ld hl,W_GSHOW
+        cp (hl)
+        ret z
+        ld a,(V_SHOWN)
+        or a
+        ret z
+        ld b,a
+        ld a,(W_LS)
+        ld h,a
+        ld l,3                                  ; each sprite's attribute 3: N5-N0; attribute 4: N6
+        ld d,high W_GENS
+.l:     ld a,(hl)
+        and 0x3F
+        add a,a
+        ld e,a
+        inc hl
+        bit 6,(hl)
+        jr z,.z
+        inc e
+.z:     ld a,(W_GSHOW)
+        ld (de),a
+        add hl,4
+        djnz .l
         ret
 
 ; -> A = a pattern place no sprite on show and none of this list uses, its old tile forgotten. Carry = none.
@@ -1409,6 +1438,7 @@ fade_dots:
         ldir
         ld a,(W_NF)
         ld (W_N),a
+        call keep
         ld hl,W_GEN
         inc (hl)
         jr nz,.g

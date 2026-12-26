@@ -318,9 +318,9 @@ class Tiles:
     """The patterns, each once. .add(values, x, y) -> its number, NOTILE when nothing is in it."""
 
     def __init__(self):
-        self.data, self.index, self.edges = [], {}, {}
+        self.data, self.index, self.edges, self.lines = [], {}, {}, {}
 
-    def add(self, val, x, y, edge=()):
+    def add(self, val, x, y, edge=(), line=()):
         t = bytearray(PATLEN)
         for r in range(16):
             for c in range(16):
@@ -329,6 +329,8 @@ class Tiles:
         t = bytes(t)
         ring = {(p - x, q - y) for p, q in edge if x <= p < x + 16 and y <= q < y + 16}
         self.edges[t] = self.edges.get(t, ring) & ring              # the outline's dots outside the game's own box, for the verifier
+        gone = {(p - x, q - y) for p, q in line if x <= p < x + 16 and y <= q < y + 16}
+        self.lines[t] = self.lines.get(t, gone) & gone              # where a build with no outline leaves the background
         if not any(t):
             return NOTILE
         if t not in self.index:
@@ -342,6 +344,7 @@ def compile_art(pics, extras, sets, cmap=None, ring=True):
     where, pal = palette()
     ts, used = Tiles(), set()
     val = lambda p: p.values(where[p.kind][1], ring, cmap, used)
+    gone = lambda p: () if ring else p.around & (p.mask | p.edge)          # the outline's dots, left out of this build
     rec = bytearray()
     for i, p in enumerate(pics):
         if p is None:
@@ -349,17 +352,17 @@ def compile_art(pics, extras, sets, cmap=None, ring=True):
             continue
         v = val(p)
         at = [(-1 + 16 * c, -1) for c in range(4)] if p.w == 48 else [(-1, -1), (15, -1), (-1, 15), (15, 15)]
-        rec += bytes([where[p.kind][0] << 4, 0]) + b''.join(ts.add(v, x, y, p.edge).to_bytes(2, 'little') for x, y in at)
+        rec += bytes([where[p.kind][0] << 4, 0]) + b''.join(ts.add(v, x, y, p.edge, gone(p)).to_bytes(2, 'little') for x, y in at)
     lists = []
     for p in extras['blast']:
         v = val(p)
-        lists.append(b''.join(ts.add(v, -1 + 16 * c, -1 + 16 * r, p.edge).to_bytes(2, 'little') for r in range(4) for c in range(7)))
-    one = lambda p: ts.add(val(p), 0, 0).to_bytes(2, 'little')
+        lists.append(b''.join(ts.add(v, -1 + 16 * c, -1 + 16 * r, p.edge, gone(p)).to_bytes(2, 'little') for r in range(4) for c in range(7)))
+    one = lambda p: ts.add(val(p), 0, 0, line=gone(p)).to_bytes(2, 'little')
     names = [a for a, _ in SETS]
     sc = b''.join((ID_SET + SETLEN * names.index(a) if a in names else 0).to_bytes(2, 'little') for q in sets for a in q)
     if cmap and set(cmap) - used:
         raise ValueError('unknown paint keys: %s' % sorted(set(cmap) - used)[:4])
-    return dict(tiles=ts.data, edges=ts.edges, records=bytes(rec), blast=lists, ladder=one(extras['ladder']) + one(extras['half']), front=one(extras['front']),
+    return dict(tiles=ts.data, edges=ts.edges, lines=ts.lines, records=bytes(rec), blast=lists, ladder=one(extras['ladder']) + one(extras['half']), front=one(extras['front']),
                 scenes=sc, palette=pal, attr={k: v[0] << 4 for k, v in where.items()})
 
 
