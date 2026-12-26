@@ -15,7 +15,12 @@
    "e_prepr": "0x308F",
    "e_stepl": "0x31E9",
    "e_stepr": "0x3181",
-   "glide": "0x34A5",
+   "gl_band": "0x3757",
+   "gl_on": "0x34A5",
+   "gl_sprites": "0x380A",
+   "gl_step": "0x388B",
+   "gl_tail": "0x35E0",
+   "gl_whose": "0x3584",
    "h_col": "0x2F34",
    "h_dark": "0x2FAA",
    "h_low": "0x2960",
@@ -25,12 +30,7 @@
    "h_row": "0x3339",
    "hlib_r_set": "0x2800",
    "rom_end": "0x39BE",
-   "setup": "0xD000",
-   "sm_band": "0x3757",
-   "sm_sprites": "0x380A",
-   "sm_step": "0x388B",
-   "sm_tail": "0x35E0",
-   "sm_whose": "0x3584"
+   "setup": "0xD000"
   },
   "assembled_with": "sjasmplus 1.24.0"
  },

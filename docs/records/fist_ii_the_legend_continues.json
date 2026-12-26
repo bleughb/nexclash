@@ -36,7 +36,9 @@
   "asm/lib/hlib_speed.asm",
   "asm/lib/hlib_r.asm",
   "asm/lib/clean_scenery_setup.asm",
-  "asm/lib/clean_scenery_ring.asm"
+  "asm/lib/clean_scenery_ring.asm",
+  "asm/lib/glide_setup.asm",
+  "asm/lib/glide.asm"
  ],
  "rebuild": {
   "args": [
