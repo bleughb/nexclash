@@ -84,6 +84,10 @@
   "sprites_outlines": {
    "file": "swiv_outlines.nex",
    "md5": "181e6a0da55440bd4f4ab41c66156d21"
+  },
+  "sprites_seethrough": {
+   "file": "swiv_seethrough.nex",
+   "md5": "77eb7fc6458819ddbebe7efc58757e6f"
   }
  },
  "repro": [],
@@ -147,10 +151,11 @@
   "next_experiment": "hardware: picture and sprites change together, the speed and the tape-free areas 3 and 4"
  },
  "built_from": {
-  "sources": "b9e75e2c862b46a3",
+  "sources": "81f9095f8d8c227e",
   "outputs": {
-   "sprites": "a7723fc975315c369d72d93c14668767",
-   "sprites_outlines": "0e751a34a93371099832fd6b69766ff3"
+   "sprites": "96bc0ba719c3daea12d671608eb55008",
+   "sprites_outlines": "181e6a0da55440bd4f4ab41c66156d21",
+   "sprites_seethrough": "77eb7fc6458819ddbebe7efc58757e6f"
   }
  },
  "results": [
@@ -160,7 +165,7 @@
    "scope": "both recordings and the forced scenes",
    "evidence": "games/swiv.md#build",
    "status": "pass",
-   "build": "a7723fc9"
+   "build": "96bc0ba7"
   }
  ]
 }

@@ -343,7 +343,8 @@ class Patch:
     max_tail = 0x70
     altrom = None
 
-    def __init__(self, tapes=(), cmap=None, outlines=False, hooks=True):
+    def __init__(self, tapes=(), cmap=None, outlines=False, hooks=True, original=False):
+        """original: the game draws every figure and shot itself, as it always did; only the tape's areas are carried (an NXC option)."""
         self.hooks, self.outlines, self.cmap = hooks, outlines, cmap or {}
         self.sites, self.extra_banks, self.stub_extra = [], {}, b''
         if not hooks:
@@ -357,6 +358,8 @@ class Patch:
         for name, sym in SITES.items():
             if name == 'local.tape.load' and not self.blocks:
                 continue                        # without the tape's blocks the game asks for its tape, as it always did
+            if original and name != 'local.tape.load':
+                continue
             self.sites.append((S(name), bytes.fromhex(T.sites[name]['bytes'])[:3], b'\xC3' + zt.w16(self.syms[sym]),
                                T.sites[name].get('bank')))
 
@@ -1658,6 +1661,20 @@ def boot_check(nex, z80, patch=None):
     return bad
 
 
+def original_differs(sprites, original, patch):
+    """The build with the game's own drawing against the sprite build: only the hook sites may differ, and there the game's own bytes
+    stand (all but the tape's). -> what is wrong, or None"""
+    from . import nextboot
+    (a, _, _), (b, _, _) = nextboot.load_nex(str(sprites)), nextboot.load_nex(str(original))
+    want = {k: bytearray(v) for k, v in a.items()}
+    for at, old, new, bank in patch.sites:
+        if at != S('local.tape.load'):
+            k = 5 if at < 2 * BANK else 2 if at < 3 * BANK else bank
+            want[k][at % BANK:at % BANK + len(old)] = old
+    odd = [k for k in want if bytes(want[k]) != bytes(b.get(k, b''))]
+    return 'banks %s differ from the sprite build at other places than the hooks' % odd if odd or set(a) != set(b) else None
+
+
 VIS_METHOD = ('the 24 x 24 colour cells of the play area at every copy: written by the game\'s own strips only, never by a figure (the banks are '
               'compared whole at every hook)')
 
@@ -1667,7 +1684,7 @@ def auto(a, z80, name, out, say):
     replay proof, the unit cases and the broken builds."""
     import concurrent.futures
     from pathlib import Path
-    from . import figoutline, runchecks, visiblecheck
+    from . import figoutline, runchecks, seethrough, visiblecheck
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     md5 = lambda f: hashlib.md5(Path(f).read_bytes()).hexdigest()       # noqa: E731
@@ -1678,7 +1695,8 @@ def auto(a, z80, name, out, say):
                             'NOT GIVEN: areas 1 and 2 only; the game asks for its tape at area 3 as it always did (--tape)'))
     ok = True
     todo = [('Plain', name + '.nex', PlainPatch()), ('Sprites', name + '_sprites.nex', Patch(tapes, cmap=load_colours())),
-            ('Outlines', name + '_outlines.nex', Patch(tapes, cmap=load_colours(), outlines=True))]
+            ('Outlines', name + '_outlines.nex', Patch(tapes, cmap=load_colours(), outlines=True)),
+            ('Original', name + '_seethrough.nex', Patch(tapes, cmap=load_colours(), original=True))]
     patch = None
     for label, file, p in todo:
         zt.convert(str(z80), str(out / file), TAIL_ADDR, True, quiet=True, patch=p, keep_printer_buffer=True)
@@ -1686,11 +1704,16 @@ def auto(a, z80, name, out, say):
         ok = ok and not bad
         say('%-10s: %s  %s  boot %s' % (label, file, md5(out / file), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
         patch = p if label == 'Sprites' else patch
+    odd = original_differs(out / (name + '_sprites.nex'), out / (name + '_seethrough.nex'), patch)
+    if odd:
+        ok = False
+        say('Original  : FAILED: %s' % odd)
     if recolour((out / (name + '_sprites.nex')).read_bytes(), {})[0] != (out / (name + '_sprites.nex')).read_bytes():
         ok = False
         say('Paint     : FAILED: an empty colour map does not give the build')
     (out / (name + '_outputs.json')).write_text(json.dumps(
-        {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle_on(name + '_outlines.nex')}, indent=1))
+        {'default': name + '_sprites.nex', 'plain': name + '.nex', 
+         'toggles': dict(figoutline.toggle_on(name + '_outlines.nex'), **seethrough.toggle(name + '_seethrough.nex'))}, indent=1))
     rzxs = [str(r) for r in (getattr(a, 'rzx', None) or [])]
     if not rzxs:
         say('Verify    : not requested; boot evidence only')
