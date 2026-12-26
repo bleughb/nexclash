@@ -12,7 +12,8 @@ is an NXC toggle (same length and layout; only the stub's bank differs).
   fixed keys are known by words (`- Controls: KEY function, ...`, or a controls record made from such a line) and it
   has no Kempston. No engine line. The NXC text tells it as a new feature. Keys the machine player only measured are
   not taken (a scrolling game reads reversed). A released game asks with `- Joystick build: shared`.
-- Route: a fixed mode when the keys are its layout, else `keys:`. The build differs only in the start-up stub.
+- Route: a fixed mode when the keys are its layout, else `keys:`, which waits for a test on a real Next (`KEYS_PROVEN`): until
+  then only a game with its own `- Joystick: keys:...` line gets it. The build differs only in the start-up stub.
 - `- Joystick: none: why` stops it; any `- Joystick:` route line decides it. The patch route needs one more line:
   `- Joystick sites: [bankN:]ADDR[:fire|all],...; org ADDR; ram ADDR` (no engine change; prove it with `trial`).
 - `runner.py precheck` warns when a new game with fixed keys has no option and no reason. Never a failure.

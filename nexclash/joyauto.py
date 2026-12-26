@@ -30,6 +30,7 @@ SITES_KEY = '- Joystick sites:'
 TRAMPOLINE, TRAMPOLINE_END = 0x0F00, 0x1000                # bank offsets in the stub bank: below stub_extra, unused
 FEATURE = 'Joystick support: an option, off by default'
 WORDS = ('kempston', 'sinclair', 'interface', 'cursor', 'protek', 'redefine', 'define')
+KEYS_PROVEN = False                                         # user-defined keys (core 3.01.10+) were seen to work on a real Next
 FIRE_WORDS = ('fire', 'jump', 'shoot', 'action')
 FROM_WORDS = (controls.PERSON, controls.TESTED, controls.FROM_CODE, controls.ASSISTANT)
 # what can follow IN A,($1F) in code that reads a joystick: CPL, AND n, BIT n,A, LD r,A, LD (nn),A, RRA, RRCA, OR, CP, INC A
@@ -170,6 +171,14 @@ def plan(found, record=None, notes=None):
     return 'unknown', None, why
 
 
+def held(opt, notes):
+    """Why the option is not made by itself, or None: no emulator here shows user-defined keys, so until a real Next has,
+    only a game whose own `- Joystick:` line asks gets them."""
+    if opt is not None and opt.route == 'keys' and not KEYS_PROVEN and joy.setting(notes or '')[0] is None:
+        return 'user-defined keys wait for a test on a real Next: write `- Joystick: %s: evidence` or take the patch route' % opt.text()
+    return None
+
+
 def report(found, record=None, notes=None):
     """The survey's section, as lines."""
     verdict, opt, why = plan(found, record, notes)
@@ -180,8 +189,7 @@ def report(found, record=None, notes=None):
              'patch': 'patch (%s)' % (opt.text() if opt else ''), 'unknown': 'not decided'}[verdict]
     out.append('- Route: %s. %s.' % (route, why))
     if verdict == 'mode':
-        out.append('- A new game gets this option by itself at packaging (off by default)%s.' % (
-            '; user-defined keys need core 3.01.10+ and no emulator here shows them: else the patch route' if opt.route == 'keys' else ''))
+        out.append('- %s.' % (held(opt, notes) or 'A new game gets this option by itself at packaging (off by default)'))
     return out
 
 
@@ -292,6 +300,9 @@ def add(z80, out, name, m, slug, notes, say, root=ROOT):
         if verdict not in ('mode', 'patch'):
             say('Joystick  : no option made (%s)' % why)
             return []
+        if held(opt, notes):
+            say('Joystick  : no option made (%s)' % held(opt, notes))
+            return []
         from . import z80tonex as zt
         snap = zt.Z80Snapshot(z80)
         made = {}
@@ -331,12 +342,14 @@ def notice(slug, z80, notes, toggles=(), root=ROOT):
     verdict, opt, why = for_game(slug, z80, notes or '', root=root)
     if verdict == 'not needed':
         return ('WARN', why) if 'confirm' in why else ('PASS', 'not needed: %s' % why)
+    if held(opt, notes):
+        return 'WARN', 'no joystick option: %s' % held(opt, notes)
     if verdict == 'mode':
         return 'PASS', 'packaging makes "%s" (%s)' % (opt.menu(), why)
     if verdict == 'patch':
         try:
             sites_line(notes)
-            return 'PASS', 'packaging makes "%s" by the patch route' % opt.menu()
+            return 'WARN', 'the build has no joystick option though the notes give the patch\'s sites: packaging\'s "Joystick" line says why'
         except ValueError as e:
             return 'WARN', 'no joystick option: %s' % e
     if re.search(r'(?im)^\s*(?:[-*]\s*)?Controls:.*\btyped\b', notes or ''):
@@ -408,8 +421,10 @@ def selfcheck():
         json.dump({'released': ['old']}, open(os.path.join(d, RELEASED), 'w'))
         notes = '- Controls: 6 left, 7 right, 8 down, 9 up, 0 fire\n'
         open(os.path.join(d, 'T_sprites.nex'), 'wb').write(base)
+        qaop = '- Controls: O left, P right\n'                      # planted: user-defined keys that nobody asked for
         for slug, text, want in (('old', notes, 0), ('new', notes, 1), ('old', notes + BUILD_KEY + '\n', 1),
-                                 ('new', notes + '- Joystick: none: no\n', 0)):
+                                 ('new', notes + '- Joystick: none: no\n', 0), ('new', qaop, 0),
+                                 ('new', qaop + '- Joystick: keys:right=P,left=O: made up\n', 1)):
             m = {'default': 'T_sprites.nex', 'loading': None, 'colours': {}, 'toggles': {}}
             got = add(z, d, 'T', m, slug, text, lambda s: None, root=d)
             if len(m['toggles']) != want or bool(got) != bool(want):
@@ -418,6 +433,8 @@ def selfcheck():
                 or notice('new', z, '- Joystick: none: typed game\n', root=d)[0] != 'PASS' \
                 or notice('old', z, '', root=d)[0] != 'SKIP':
             bad.append('the pre-check notice')
+        if notice('new', z, qaop, root=d)[0] != 'WARN' or notice('new', z, notes + '- Joystick: patch:right=P,left=O: x\n%s 0x8002; org 9000; ram 91F0\n' % SITES_KEY, root=d)[0] != 'WARN':
+            bad.append('an option that was not made was not said')
         # patch route: a site and free RAM; a used place is refused
         line = notes + '- Joystick: patch:right=P,left=O: made up\n'
         code = b'\x3E\xDF\xDB\xFE\x2F\x00\x00\x00'
