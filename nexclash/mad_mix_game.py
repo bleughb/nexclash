@@ -71,6 +71,8 @@ CMP = hooklib.CMP_R                                  # every register, R include
 DEAD = 80                                            # not-address: dead stack below SP at a compare point
 COLOURS = os.path.join(rc.HERE, 'docs', 'profiles', NAME + '_colours.json')
 RECOLOUR = dict(game=NAME, output='sprites', colours='docs/profiles/%s_colours.json' % NAME, clear=True,
+                # body: the figure's black lines; inside: its type's colour
+                roles=dict(banks=(PAT_BANK, PAT_BANK + 1), body=2, inside=1, outline=RING),
                 note='Key picture:row:byte (pictures 0-62 of the game\'s table, not mirrored; byte 0-2); nibbles index the type\'s 16 '
                      'colours: 1 its fixed colour, 2 black, 3-15 the Spectrum\'s.')
 scenery_map = scenerypaint.ula_map
@@ -145,7 +147,7 @@ def parts(peek):
     return out
 
 
-def patterns(peek, cmap=None, outline=True):
+def patterns(peek, cmap=None, outline=True, layout=None):
     """The 4-bit patterns, 128 bytes each, picture by picture: 1 the type's colour, 2 black, RING the outline; a colour map
     replaces pixels of the figure itself."""
     data = bytearray()
@@ -164,6 +166,9 @@ def patterns(peek, cmap=None, outline=True):
         if outline:
             px.update({p: RING for p in ring})
         data += bytes(-len(data) % (128 * PAGE_PARTS) if len(data) // 128 % PAGE_PARTS + len(cut) > PAGE_PARTS else 0)
+        if layout is not None:
+            first = len(data) // 128
+            layout['%s:%d' % (TYPES[TYPE_OF[n]], n)] = ('at', [(x, y, first + i) for i, (x, y) in enumerate(cut)])
         for x0, y0 in cut:
             for y in range(16):
                 for x in range(0, 16, 2):
@@ -273,7 +278,7 @@ class Patch:
             raise ValueError('the pictures are not the expected ones: %s' % _gfx(peek))
         if self.sprites:
             self.make(bytes(n).__add__(bytes(ram)).__getitem__)
-            self.extra_banks = {HOOK_PAGE // 2: self.page + bytes((0 if self.outline else 1,)) + bytes(SLOT1_N - 1), 
+            self.extra_banks = {HOOK_PAGE // 2: self.page + bytes(SLOT1_N),
                                 PAT_BANK: self.pats[:hwaddr.BANK_SIZE], PAT_BANK + 1: self.pats[hwaddr.BANK_SIZE:]}
         for a, old, new in self.sites:
             if bytes(ram[a - n:a - n + len(old)]) != old:
@@ -293,6 +298,13 @@ def colour_identity(peek):
     return dict(schema=1, game=NAME, engine=NAME, keys='picture:row:byte v1', geometry=None, inputs={'graphics': _gfx(peek)})
 
 
+def paint_figures(nex):
+    """The pictures of a build as their patterns (figpaint), laid out as patterns() lays them: 16 x 16 parts of each."""
+    out = {}
+    patterns(rc.nex_peek(nex), layout=out)
+    return out
+
+
 def recolour(nex, cmap):
     """A build of this engine with the colour map cmap: only the pattern banks change."""
     banks = rc.banks(nex)
@@ -300,7 +312,11 @@ def recolour(nex, cmap):
     if PAT_BANK not in banks or _gfx(peek) != GFX_MD5 or bytes(banks[HOOK_PAGE // 2][:len(load_profile()['hooks']['rom']) // 2]) != \
             bytes.fromhex(load_profile()['hooks']['rom']):
         raise ValueError('not a Mad Mix Game sprite build of this version')
-    outline = banks[HOOK_PAGE // 2][SLOT1_N] == 0        # the page behind the hooks, read by nothing on the Next
+    at = {}                                             # has it the outline (in any colour)? one outline dot of picture 0
+    patterns(peek, layout=at)
+    x, y = min(art(peek, 0)[3])
+    ox, oy, p = next(q for q in next(iter(at.values()))[1] if 0 <= x - q[0] < 16 and 0 <= y - q[1] < 16)
+    outline = banks[PAT_BANK][128 * p + 8 * (y - oy) + (x - ox) // 2] >> (0 if x - ox & 1 else 4) & 15 != 0
     new, n = patterns(peek, cmap, outline), hwaddr.BANK_SIZE
     out, changed = rc.splice(nex, {PAT_BANK: new[:n], PAT_BANK + 1: new[n:]})
     return out, {'banks changed': changed}
@@ -889,8 +905,8 @@ def build(z80, out, name, say=print):
     from . import z80tonex as zt
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     ok, first = True, None
-    for label, end, p in (('Plain', '.nex', Patch(sprites=False)), ('Sprites', '_sprites.nex', Patch()),
-                          ('No outline', '_nooutline.nex', Patch(outline=False))):
+    # the outline's on/off option: figpaint, from the patterns
+    for label, end, p in (('Plain', '.nex', Patch(sprites=False)), ('Sprites', '_sprites.nex', Patch())):
         path = os.path.join(str(out), name + end)
         zt.convert(str(z80), path, TAIL, True, quiet=True, patch=p)
         bad = boot_check(path, str(z80), p)
@@ -898,7 +914,7 @@ def build(z80, out, name, say=print):
         ok = ok and not bad
         first = p if label == 'Sprites' else first
     with open(os.path.join(str(out), name + '_outputs.json'), 'w') as f:
-        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle(name + '_nooutline.nex')}, f, indent=1)
+        json.dump({'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': {}}, f, indent=1)
     return ok, first
 
 
@@ -907,7 +923,7 @@ def auto(a, z80, name, out, say):
     say('Engine    : %s (queued figures: sprites shown after each view copy, the game\'s plotter kept running without effect)' % NAME)
     ok, patch = build(z80, out, name, say)
     say('Colours   : %s; lines black' % ', '.join('%s 0x%02X' % q for q in zip(TYPES, BODY)))
-    say('Outline   : bright white, 1 pixel, round every figure in place of the light surround the game clears; NXC option "%s"' % figoutline.MENU)
+    say('Outline   : bright white, 1 pixel, round every figure in place of the light surround the game clears')
     outcomes = {}
     for r in list(a.rzx or []):
         quick = getattr(a, 'quick', None)
