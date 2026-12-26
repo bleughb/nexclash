@@ -30,7 +30,7 @@
   "tail": "default tail (no recording to check it against)",
   "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/arc_of_yesod.json)",
  "routines": [
   {
    "routine": 48153,

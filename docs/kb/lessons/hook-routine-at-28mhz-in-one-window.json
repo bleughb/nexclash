@@ -25,6 +25,11 @@
    "shown_on": "jnext",
    "text": "Hooks on every figure cost 9 % of the speed (0.912). The first 5 rows of each figure in the engine's copy of the plotter body at 28 MHz, the rest at the caller's: 1.012 (3 rows 0.985, 7 rows 1.056). No window: cost and payment both come once a figure.",
    "quote": "The first 5 rows (FASTR) of each figure in the plotter body's copy now run at 28 MHz"
+  },
+  {
+   "game": "notes",
+   "text": "2026-12-26 frank_n_stein_re_booted: the plotter's own first part (record copies and a colour box, now in RAM) at 28 MHz pays for the hooks: levels with ten figures went from 4 % slower to 1 % faster, with no wait loop.",
+   "shown_on": "unknown"
   }
  ],
  "level": "observed",

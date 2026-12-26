@@ -28,7 +28,7 @@
   "tail": "tail at 0x5C20 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (38 bytes the game reads there, first 0x5B66)",
   "boot": "not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check)"
  },
- "outcome": "analysed",
+ "outcome": "converted (docs/records/pang.json)",
  "routines": [
   {
    "routine": 29649,
