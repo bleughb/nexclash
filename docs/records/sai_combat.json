@@ -57,23 +57,23 @@
  "outputs": {
   "plain": {
    "file": "sai_combat.nex",
-   "md5": "fc94fcbe1ea8c61697cbd5e38bacdf8a"
+   "md5": "999dc3cca513ce910614c39212de9fe3"
   },
   "sprites": {
    "file": "sai_combat_sprites.nex",
-   "md5": "9a96427949e9c86973ffce44cc9d40fa"
+   "md5": "24ec9e59a60a1a9873aff700d9a422f5"
   },
   "nooutline": {
    "file": "sai_combat_nooutline.nex",
-   "md5": "cf55ba1e7262d4a96d6653f4aea26c9b"
+   "md5": "6080b0a768f63a303671300188649606"
   },
   "coloured": {
    "file": "sai_combat_coloured.nex",
-   "md5": "c61ed4115e5524632c375abe91ab5e74"
+   "md5": "ddb4758e8754bc11b2453a8f49dc9665"
   },
   "coloured_nooutline": {
    "file": "sai_combat_coloured_nooutline.nex",
-   "md5": "338f981e57700b880991fe54e6de8f89"
+   "md5": "4edbc603c751f67fae6e544227c5dcdd"
   }
  },
  "repro": [],
@@ -130,12 +130,12 @@
   "next_experiment": "hardware: the figures show, exit 0"
  },
  "built_from": {
-  "sources": "aef581b37d438284",
+  "sources": "06c0e1924a7669f8",
   "outputs": {
-   "sprites": "9a96427949e9c86973ffce44cc9d40fa",
-   "nooutline": "cf55ba1e7262d4a96d6653f4aea26c9b",
-   "coloured": "c61ed4115e5524632c375abe91ab5e74",
-   "coloured_nooutline": "338f981e57700b880991fe54e6de8f89"
+   "sprites": "24ec9e59a60a1a9873aff700d9a422f5",
+   "nooutline": "6080b0a768f63a303671300188649606",
+   "coloured": "ddb4758e8754bc11b2453a8f49dc9665",
+   "coloured_nooutline": "4edbc603c751f67fae6e544227c5dcdd"
   }
  },
  "results": [
@@ -145,7 +145,7 @@
    "scope": "the whole recording, 45,387 frames",
    "evidence": "games/sai_combat.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "9a964279"
+   "build": "24ec9e59"
   }
  ]
 }

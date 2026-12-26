@@ -241,6 +241,7 @@ class Patch:
     name = 'Sai Combat fighters, star and hit mark -> hardware sprites over the game\'s own clean scene'
     hook_page_data = b''
     uses_printer_buffer = True           # the game runs code and keeps data at 0x5B00
+    keep_printer_buffer = True           # NextZXOS leaves its own bytes there: the stub puts the page back
 
     def __init__(self, snap, outline=True, coloured=False, prof=None, poke=None, cmap=None):
         """poke: {hook symbol: bytes} - a planted fault (negative control)."""
@@ -776,7 +777,7 @@ def auto(a, z80, name, out, say):
     say('Game      : %s' % name)
     say('Engine    : sai_combat (both fighters, star and hit mark as sprites over the game\'s own clean scene)')
     plain = os.path.join(str(out), name + '.nex')
-    conv = zt.convert(str(z80), plain, TAIL, True, quiet=True)
+    conv = zt.convert(str(z80), plain, TAIL, True, quiet=True, keep_printer_buffer=True)
     bad = check(plain, str(z80), None, (conv[1], conv[1] + len(conv[2])))
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     ok = not bad
