@@ -9,6 +9,12 @@
    "text": "The figure hook's DI window (plotter and sprites at 28 MHz) lost about 3 % of the interrupts and the game counts its passes in them: 253 passes to the original's 267. Taken at the hook's exit, 265 of 267 (0.99 in the simulator, the line base fixed to the Next's).",
    "quote": "a held-off interrupt taken at the exit through the IM 2 vector",
    "shown_on": "simulator"
+  },
+  {
+   "game": "games/nether_earth.md",
+   "text": "The redraw hook had no such take: its short upload window lost one interrupt in most busy passes, 11 frames a loop for 10 (0.947 in JNext, while the simulator read 1.00). With the take there too: 1.000. Every hook that holds interrupts off needs it.",
+   "quote": "the redraw hook takes a passed interrupt at its exit too",
+   "shown_on": "jnext"
   }
  ],
  "level": "observed",

@@ -485,25 +485,48 @@ def event(patch, alt, nm, pc, mem, R, c, speed=0):
         if ro is None:
             return ['original copier never returned']
         seen, inner = {}, nm.read_port
+        writes, nr_inner, late = [], nm.nextreg, []
+        vec = R[14] << 8 | 0xFF
+        isr = (mem[vec] | mem[(vec + 1) & 0xFFFF] << 8, sp)
 
         def read_port(regs, port):              # the video line as the hook reads it (NR 0x1E, then 0x1F)
             v = inner(regs, port)
             if port == hwaddr.PORT_NEXT_REG_DATA and nm.sel in (0x1E, 0x1F):
-                seen[nm.sel] = v
+                if len(writes) <= 1:            # before the copy: its speed
+                    seen[nm.sel] = v
+                elif nm.sel == 0x1F:            # after it: the window with interrupts off
+                    late.append((nm.now(), nm.R[26]))
             return v
-        writes, nr_inner = [], nm.nextreg
 
         def nextreg(reg, v):                    # the hook's NextReg writes in order (the copy's speed below)
             writes.append((reg, v))
             nr_inner(reg, v)
         nm.read_port, nm.nextreg = read_port, nextreg
         try:
-            rp, mp = _patched(patch, alt, nm, mem, R, pc, ret, (sp + 2) & 0xFFFF, speed=speed)
+            rp, mp = _patched(patch, alt, nm, mem, R, pc, ret, (sp + 2) & 0xFFFF, speed=speed, isr=isr)
         finally:
             del nm.read_port
             nm.nextreg = nr_inner
         if rp is None:
             return ['patched commit never returned']
+        replay = rp[24] == isr[0] and rp[12] == isr[1]
+        if len(late) < 2:
+            fl.append('commit without its two video line reads after the copy')
+        else:
+            k = lambda t: int((t - INT_LINE * LINE_T) // FRAME_T)
+            came = k(late[-1][0]) > k(late[0][0])
+            if late[0][1] or late[-1][1]:
+                fl.append('commit read the video line with interrupts on')
+            if replay != (bool(R[26]) and came):
+                fl.append('commit interrupt %s (caller IFF %d, the interrupt line %s in the window)' % (
+                    'taken when none was lost' if replay else 'lost, not taken at the exit', R[26], 'came' if came else 'not'))
+            if came:
+                c['commit windows over the interrupt line'] += 1
+        if replay:
+            c['commit interrupts taken at the exit'] += 1
+            if rp[26]:
+                fl.append('commit interrupt taken with interrupts on')
+            rp[24], rp[12], rp[26] = ret, (sp + 2) & 0xFFFF, R[26]
         bad = [i for i in CMP if ro[i] != rp[i]]
         if bad:
             fl.append('commit registers differ: %s' % [(i, ro[i], rp[i]) for i in bad[:4]])
@@ -794,6 +817,7 @@ BROKEN = {
     'earlier figures in front (sprite 0 on top)': {'neg_dep+3': b'\x01'},
     'copy at 28 MHz over the interrupt line': {'neg_fast': b'\xB7\x00\x00'},  # OR A / NOP NOP: never near
     'interrupt lost in the figure hook not taken': {'neg_rep': b'\x38\x00'},   # JR C,$+2: never taken at the exit
+    'interrupt lost in the redraw hook not taken': {'neg_late+1': b'\x20\x00'},   # JR NZ,$+2: never taken at the exit
 }
 
 
@@ -863,6 +887,8 @@ def _verify_rec(patch, r, quick, say, first):
     say('Interrupt : %d figure hooks spanned the frame interrupt\'s line with interrupts off; %d took it at their exit '
         '(the caller\'s interrupts on), each checked against the replay\'s place in the frame' % (
             c['figure windows over the interrupt line'], c['figure interrupts taken at the exit']))
+    say('            %d redraw hooks spanned it with interrupts off, %d took it at their exit' % (
+        c['commit windows over the interrupt line'], c['commit interrupts taken at the exit']))
     return not fails
 
 
