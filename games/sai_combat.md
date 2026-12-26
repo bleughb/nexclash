@@ -87,6 +87,12 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - Figure mask: picture 6 frame 0 18,7-43,26 body: the bare chest and arm; its mask hides all 204 pixels
 - Figure mask: picture 6 frame 0 2,32-37,52 body: the trousers; its mask hides all 268 pixels; the gap between the legs (142 pixels) is outside the mask and stays open. Rows count from the horizon line, 3 above his head, which touches him at frame 1121
 - Figure mask: picture 6 frame 0 18,10-45,31 body: chest and arm in that same count; its mask hides 243 of 244 pixels
+- Figure mask: picture 6 frame 0 1,54-7,56 body: the rear foot, same count; its mask hides all 16 pixels
+- Figure mask: picture 6 frame 0 28,53-37,56 body: the front foot, same count; its mask hides all 25 pixels
+- Figure mask: picture 6 frame 0 26,4-31,5 body: the headband, same count; its mask hides all 10 pixels
+- Figure mask: picture 6 frame 0 24,7-31,8 body: the face, same count; its mask hides all 16 pixels
+- Figure mask: picture 6 frame 0 18,23-21,29 body: the sleeve, same count; its mask hides all 16 pixels
+- Figure mask: picture 6 frame 0 44,29-47,31 body: the belt end, same count; its mask hides all 9 pixels
 - See-through effect: no: mask and ink; the default (solid) stands
 - Attribute squares: the hit mark's square and the star's hit square go (hooks 4 and 5); fighters never wrote colours
 - Figure colours: fixed: the game sets none for the fighters
