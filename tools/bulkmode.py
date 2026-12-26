@@ -423,6 +423,15 @@ def palette_problem(before_pic, after_pic, std=None, run=None, only=None, kept=(
 BLINK = 12                   # frames either side of a moment: an original attribute cell that changes within them blinks
 
 
+STAYS = 4                    # times RESTART while the screen is still the one of play: a long death scene, where a start key may quit
+
+
+def _still(a, b):
+    """Are two ULA screens the same scene: ROOM_MATCH or more of the cells that show something in either are alike."""
+    cells = [(x, y) for x, y in ((i % 32, i // 32) for i in range(768)) if _cell_seen(a, x, y) != (bytes(8), 0) or _cell_seen(b, x, y) != (bytes(8), 0)]
+    return sum(_cell_seen(a, x, y) == _cell_seen(b, x, y) for x, y in cells) >= ROOM_MATCH * len(cells)
+
+
 def blink_cells(attrs, at):
     """attrs: {frame: the original's 768 attribute bytes}, around a moment at frame `at`. -> the cells whose attribute blinks
     there: FLASH set, or another value at any frame within BLINK of the moment (power pills, a flashing prompt)."""
@@ -2842,8 +2851,8 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
         if dyes:
             sim = dyes.attach(sim)
         shots, near = [], []                         # near: the best frame so far in the window after the pass count is met
-        keys_now, seen = list(sched), [0, 0, play_from]  # this side's schedule (pacerun.run reads it each frame); passes, when
-        #                                              they last rose, the frame the last start keys end
+        keys_now, seen = list(sched), [0, 0, play_from, None, None]  # this side's schedule (pacerun.run reads it each frame); passes,
+        #                                              when they last rose, the frame the last start keys end, the screens of the last two frames with a pass
 
         last = [None]
         att = {}                                     # the before side: its attributes around each moment (blink_cells)
@@ -2873,8 +2882,11 @@ def capture(snapshot, plain, sprites, start='', keys=None, frames=None, moments=
             if at is not None and again and restart:
                 n = counts.get(at, 0)
                 if n != seen[0]:
-                    seen[0], seen[1] = n, f
-                elif n and f - seen[1] >= restart and f > seen[2]:       # played, then no pass: press the start keys again
+                    seen[0], seen[1] = n, f                  # (the pass that ends play may show the title at once: the one before)
+                    seen[3], seen[4] = seen[4], bytes(bank128.shown_screen(sim, st))
+                elif n and f - seen[1] >= restart and f > seen[2] and (        # played, then no pass: press the start keys again,
+                        f - seen[1] >= STAYS * restart or not (seen[3] and _still(seen[3], bank128.shown_screen(sim, st)))):
+                    #                                                             much later while the screen of play still stands
                     first = min(a for a, _, _ in again)
                     keys_now.extend((a - first + f + 1, b - first + f + 1, ks) for a, b, ks in again)
                     seen[1], seen[2] = f, max(b for _, b, _ in again) - first + f + 1
@@ -3556,9 +3568,10 @@ def flow_behind(build_start, frames=200):
     return [scenery_share(s['before_scr'], s['after_scr'], s['layer']) for s in shots]
 
 
-def title_again(restart=RESTART, frames=600, colour=0x30, controls=()):
+def title_again(restart=RESTART, frames=600, colour=0x30, controls=(), fall=0):
     """selfcheck: capture() of a made-up game that plays 60 passes after SPACE, then shows its title (another colour) and waits
-    for SPACE again; the sprite build plays in `colour`. -> shots."""
+    for SPACE again; the sprite build plays in `colour`. fall: instead, after each 60 passes the screen of play stands for that
+    many frames with no pass, and SPACE pressed then ends the game for a demo (the start key is the quit key). -> shots."""
     from nexclash import pacerun
     from skoolkit.simulator import Simulator
     from skoolkit import snapshot as sk
@@ -3572,6 +3585,11 @@ def title_again(restart=RESTART, frames=600, colour=0x30, controls=()):
                             0x76, 0xC5, 0xCD, 0x00, 0x90, 0xC1, 0x10, 0xF8, 0x18, 0xE7]
         # 9000: LD A,30 / 9002: LD HL,5800 / LD DE,5801 / LD BC,02FF / LD (HL),A / LDIR / RET
         m[0x9000:0x9010] = [0x3E, colour, 0x21, 0x00, 0x58, 0x11, 0x01, 0x58, 0x01, 0xFF, 0x02, 0x77, 0xED, 0xB0, 0xC9]
+        if fall:            # JP 8100: LD B,fall / f: HALT / LD A,7F / IN A,(FE) / RRA / JP NC,demo / DJNZ f / LD B,60 / JP play
+            m[0x8018:0x801B] = [0xC3, 0x00, 0x81]
+            m[0x8100:0x8112] = [0x06, fall, 0x76, 0x3E, 0x7F, 0xDB, 0xFE, 0x1F, 0xD2, 0x00, 0x82, 0x10, 0xF5, 0x06, 60,
+                                0xC3, 0x10, 0x80]
+            m[0x8200:0x8208] = [0x3E, 0x10, 0xCD, 0x02, 0x90, 0x76, 0x18, 0xFD]     # demo: another screen, for good
         return Simulator(m, {'PC': 0x8000, 'SP': 0xFF00}, {'im': 1, 'iff': 0})
     st = {'nr': {0x15: 1}, 'nrlog': [], 'mmu': [0xFF, 0xFF, 10, 11, 4, 5, 0, 1], 'sel': 0}
     keep = pacerun.original_sim, globals()['booted'], sk.Snapshot.__dict__['get']
@@ -4908,6 +4926,9 @@ def selfcheck():
     once, again_ = title_again(restart=0), title_again()
     late_ = title_again(colour=0x18, controls=(997,))        # another room: the control phase plays on past the title too
     want(late_[-1]['passes'] > 60, 'start keys again in a control phase: %r' % [s['passes'] for s in late_])
+    fell_ = title_again(frames=1200, fall=200)               # a long death scene: SPACE pressed in it would end the game
+    want(all(s['before_scr'][6144] == 0x30 for s in fell_) and max(s['passes'] for s in fell_) > 60,
+         'a long death scene was ended by the start keys: %r' % [(s['passes'], s['before_scr'][6144]) for s in fell_])
     want(once[-1]['passes'] == 60 and once[-1]['before_scr'][6144] == 0x28 and max(s['passes'] for s in again_) > 60
          and again_[1]['before_scr'][6144] == 0x30, 'start keys again after the title: %r / %r' % (
              [(s['passes'], s['before_scr'][6144]) for s in once], [(s['passes'], s['before_scr'][6144]) for s in again_]))
