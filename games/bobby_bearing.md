@@ -1,5 +1,7 @@
 # bobby_bearing (128K, isometric rolling-ball maze drawn into a back buffer)
 
+Techniques: `patch.scratch-redirect`, `patch.scenery-edge-masks`, `patch.restore-speed`
+
 ## Next session
 Stage: A1 (the design) closes with this check; B1 (the build) is open, in a fresh session. The design is a program: kinds.py (the table) and proof.py (one command), named in the run folder's RESUME.md. Inputs: bobby_bearing.z80 sha256 72cfb78e6546, bobby_bearing.rzx sha256 fdec22748507, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
 
@@ -110,10 +112,22 @@ Moving figures: yes (the player bearing, the other bearings and moving blocks in
 - Standing answers used: defaults of 2026-12-19
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
+## Results
+First 4,000 frames: 1,896 passes, registers, memory, screen and sprite layer equal; 408 unit cases pass; 15 planted faults caught. The whole recording is not yet run.
+
+## Pacing measurement
+Speed test of the first verified build (sprites 8995ab90, 2026-12-27): 0.763 of the plain conversion, worst third 0.708: far under 0.96, not releasable. Modelled extra per frame 24,600 T of 70,908 (first 1,500 frames): scenery hook 7,600, ball 6,000, copy 3,700, cell open 2,900, end of copy 2,700, pass 1,700. The design's paper count (the hooks give time back) was wrong: the ball, scenery and copy work goes dot by dot.
+
+## Dependency investigation
+The trial of the route (Patch plan) emptied every ball at the plotter over the whole recording: the screen equals the clean room, memory differs only in the game's buffer and shift room. The verifier repeats it at every hooked place.
+
 ## Lessons
 - [local: loading the tape in the simulator] worked: comparing told apart a menu the file lacks, a damaged run at 0xF6B1 and live variables from a patch; none was a patch.
 - [local: guessing the movement keys] failed: 6 to 9 did nothing in the default keyboard mode. Warning: the recording had paged the menu to another control first. Cost: one dry run.
 - [local: a picture number is not a figure] failed: a stunned Bobby wears his brothers' pictures and would have changed colour for a moment. Warning: force every state of the player and look at his colour. Cost: 15 minutes.
+- [local: the draw list holds only what changed] failed: sprites rebuilt from one pass's list lost every figure that had not moved; a second screen kept beside the game's fixed it. Warning: find out what a list leaves out before building from it. Cost: a redesign of the upload.
+- [local: a place word shared by two entries] failed: the question mark overwrites the word that held Bobby's place; his place is now kept where the entry is written. Warning: check who else writes the word. Cost: one run.
+- [local: counting hook time on paper] failed: the estimate said the hooks give time back, the speed test says 0.76. Warning: measure the hooks' T in the model before building on a budget. Cost: the dot-by-dot hooks must be rewritten.
 - [local: emptying a figure in the shift room] worked: the trial of the route needs no spare memory; it also showed that crushed balls are wider than the others.
 
 ## Friction
@@ -132,3 +146,4 @@ Moving figures: yes (the player bearing, the other bearings and moving blocks in
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
+- 2026-12-27 stage B1 work: verifier, unit cases and planted faults pass on 4,000 frames; record written; speed 0.763, open.

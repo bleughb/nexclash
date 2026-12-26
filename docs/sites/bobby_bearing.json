@@ -25,6 +25,7 @@
    "mask": "ffffffff",
    "note": "plots a 32 x 32 picture; patched LD BC -> JP e_scen"
   },
+  {"name": "local.copy.rect", "addr": "0x944C", "bytes": "19d106000e08", "mask": "ffffff00ffff", "note": "one rectangle of the copy starts; patched ADD HL,DE / POP DE -> JP e_copy (the count at 0x944F is the game's)"},
   {
    "name": "local.copy.done",
    "addr": "0x923D",
@@ -53,6 +54,7 @@
    "mask": "ffffffffffff",
    "note": "after Bobby's entry is made; patched CALL delay -> JP e_bob2"
   },
+  {"name": "local.entry.write", "addr": "0x82D5", "bytes": "73237223", "mask": "ffffffff", "note": "writes an entry's line and column; patched -> JP e_entry, which keeps the last one that is not the question mark's"},
   {
    "name": "local.end.wipe",
    "addr": "0x7D08",
@@ -60,6 +62,8 @@
    "mask": "ffffffff",
    "note": "the ending clears the buffer for its text; patched LD HL -> JP e_hide"
   },
+  {"name": "local.copy.rows", "kind": "value", "value": "0x944F", "note": "character rows of the rectangle (operand)"},
+  {"name": "local.copy.width", "kind": "value", "value": "0x9454", "note": "its bytes a line (operand)"},
   {
    "name": "local.plot.return",
    "kind": "value",
@@ -131,12 +135,6 @@
    "kind": "value",
    "value": "0xFE2F",
    "note": "0x6B while the question mark entry is made"
-  },
-  {
-   "name": "local.bobby.place",
-   "kind": "value",
-   "value": "0xFDE8",
-   "note": "line, column of Bobby"
   },
   {
    "name": "local.bobby.operand",

@@ -3,7 +3,9 @@
 ; The game composes every pass in a buffer (192 lines of 32 bytes) from a depth-sorted list and copies
 ; rectangles of it to the screen. Its ball plotter is skipped; the hook draws the ball into a second,
 ; 4 bits a pixel buffer instead (the pixel is the sprite's palette index), front scenery clears what it
-; covers, and when the rectangles are on the screen one box of 16 x 16 sprites a figure is made from it.
+; covers, and every rectangle the game copies to the screen is copied to a second screen as well: what a
+; pass does not copy keeps its old figure, as on the original's screen. When the rectangles are on the
+; screen, one 16 x 16 sprite is made from every tile of the second screen that holds anything.
 ;
 ; Code: alt ROM image 1 (0x2100-). While a hook draws: MMU slot 0 = a page of the second buffer
 ; (128 bytes a line, 64 lines a page), slot 2 = the hooks' state page (the ULA still shows bank 5,
@@ -13,6 +15,7 @@
         INCLUDE "lib/hlib_iff.asm"
 
 BUFPG   EQU 28                  ; three pages of the second buffer
+SCRPG   EQU 32                  ; three pages of the second screen
 STPG    EQU 31                  ; the state page (the NEX holds both, empty)
 VIEW    EQU SITE_LOCAL_VIEW_BUFFER
 MAXBOX  EQU 12                  ; figures a pass (the game shows at most five and a mark)
@@ -50,6 +53,11 @@ v_by    EQU ST+30               ; 2: its top line
 v_eo    EQU ST+32               ; 1: an opened cell meets a figure
 v_boxes EQU ST+0x40             ; MAXBOX * 4: offset (2), bytes wide, lines
 v_recs  EQU ST+0x80             ; MAXSPR * 4: x (2), y, pattern
+v_n     EQU ST+34               ; bytes a line of a copied rectangle
+v_line0 EQU ST+35               ; its first line
+v_last  EQU ST+36               ; 2: line, column of the last entry that was not the question mark
+v_tiles EQU ST+0x500            ; not-address: 16 across x 12 down: 1 = the tile may hold a figure
+v_lbuf  EQU ST+0x600            ; not-address: one line on its way from buffer to screen (128)
 v_splane EQU ST+0x200           ; 20 rows of 8 bytes: solid (1 spare byte each side)
 v_iplane EQU ST+0x300           ; not-address: the ink plane, a page on
 KINDTAB EQU ST+0x400            ; 4 kinds x 3: body, inside, outline (palette indices; 0 = not drawn)
@@ -79,6 +87,7 @@ KINDTAB EQU ST+0x400            ; 4 kinds x 3: body, inside, outline (palette in
         HLIB_IFF_EI
         ENDM
         MACRO PUSHALL
+        push ix                 ; the game keeps a place of its own in IX
         push af
         push bc
         push de
@@ -89,6 +98,7 @@ KINDTAB EQU ST+0x400            ; 4 kinds x 3: body, inside, outline (palette in
         pop de
         pop bc
         pop af
+        pop ix
         ENDM
 
 ; ---------------------------------------------------------------- the pass begins
@@ -209,10 +219,41 @@ chunk:                          ; HL = line (signed), C = byte column -> HL = ad
 ch_no:  scf
         ret
 
+schunk:                         ; chunk for the second screen
+        ld a,h
+        or a
+        jr nz,ch_no
+        ld a,l
+        cp 192
+        jr nc,ch_no
+        ld a,c
+        cp 32
+        jr nc,ch_no
+        ld a,l
+        rlca
+        rlca
+        and 3
+        add a,SCRPG
+        nextreg 0x50,a
+        ld a,l
+        and 63
+        srl a                   ; line * 128
+        ld h,a
+        ld a,0
+        rra
+        ld l,a
+        ld a,c
+        add a,a
+        add a,a
+        add a,l
+        ld l,a
+        or a
+        ret
+
 ; ---------------------------------------------------------------- a ball or a mark is plotted
 e_ball:                         ; at LD DE,0xFF00: HL = place in the buffer, (SP) = the plotter's caller
         PUSHALL
-        ld hl,8
+        ld hl,10
         add hl,sp
         ld a,(hl)
         inc hl
@@ -341,11 +382,12 @@ b_kind: ld (v_kind),a
 b_full: call planes
         call draw
         LEAVE
-        ; leave as the plotter does: BC = 0, HL 32 x lines on, DE past the pictures, A the last byte, flags of DEC C -> 0
+        ; leave as the plotter does: B = bytes wide, C = 0, HL 32 x lines on, DE past the pictures, A the last byte, flags of DEC C -> 0
         pop hl
         pop de
         pop bc
         pop af
+        pop ix
         ld bc,(SITE_LOCAL_PLOT_SIZE)      ; C = lines, B = bytes wide
         ld e,c
         ld d,32
@@ -382,7 +424,8 @@ b_full: call planes
         ld d,SITE_LOCAL_SHIFT_BUFFER>>8
         ex (sp),hl              ; HL = past the last line, (SP) = AF
         pop af
-        ld bc,0
+        ld bc,(SITE_LOCAL_PLOT_SIZE)
+        ld c,0
         ret
 
 b_game: POPALL
@@ -716,15 +759,126 @@ sc_out: LEAVE
         ld bc,0x0420            ; not-address: 4 bytes wide, 32 lines
         jp SITE_LOCAL_SCENERY_PLOT+3
 
+; ---------------------------------------------------------------- a rectangle goes to the screen
+e_copy:                         ; at ADD HL,DE / POP DE / LD B,rows: HL = buffer, DE = offset, (SP) = screen
+        add hl,de
+        pop de
+        push af
+        ld a,(SITE_LOCAL_COPY_ROWS)
+        ld b,a
+        pop af
+        PUSHALL
+        ENTER
+        ld hl,0
+        add hl,sp
+        inc hl
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; DE = the buffer address
+        ld hl,0x10000-VIEW
+        add hl,de
+        ex de,hl
+        call split
+        ld a,(v_row)
+        ld (v_line0),a
+        ld a,(v_col)
+        ld c,a
+        ld a,32
+        sub c
+        jp c,cp_out
+        jp z,cp_out
+        ld c,a                  ; C = bytes to the line's end
+        ld a,(SITE_LOCAL_COPY_WIDTH)
+        cp c
+        jr c,cp_w
+        ld a,c
+cp_w:   ld (v_w),a
+        add a,a
+        add a,a
+        ld (v_n),a
+        ld a,(SITE_LOCAL_COPY_ROWS)
+        add a,a
+        add a,a
+        add a,a
+        ld (v_h),a
+        ld (v_cnt),a
+cp_row: ld hl,(v_row)
+        ld a,(v_col)
+        ld c,a
+        call chunk
+        jr c,cp_next
+        ld de,v_lbuf
+        ld a,(v_n)
+        ld c,a
+        ld b,0
+        ldir
+        ld hl,(v_row)
+        ld a,(v_col)
+        ld c,a
+        call schunk
+        ex de,hl
+        ld hl,v_lbuf
+        ld a,(v_n)
+        ld c,a
+        ld b,0
+        ldir
+cp_next:ld hl,(v_row)
+        inc hl
+        ld (v_row),hl
+        ld hl,v_cnt
+        dec (hl)
+        jr nz,cp_row
+        ; the tiles the rectangle reaches
+        ld a,(v_col)
+        ld c,a
+        srl a
+        ld e,a                  ; E = first tile across
+        ld a,(v_w)
+        add a,c
+        dec a
+        srl a
+        sub e
+        inc a
+        ld d,a                  ; D = tiles across
+        ld a,(v_line0)
+        and 0xF0
+        add a,e
+        ld l,a                  ; L = first tile
+        ld a,(v_line0)
+        and 15
+        ld c,a
+        ld a,(v_h)
+        add a,c
+        add a,15
+        swapnib
+        and 15
+        ld b,a                  ; B = tiles down
+        ld h,v_tiles>>8
+cp_ty:  ld a,l
+        cp 192
+        jr nc,cp_out
+        push hl
+        ld c,d
+cp_tx:  ld (hl),1
+        inc l
+        dec c
+        jr nz,cp_tx
+        pop hl
+        ld a,l
+        add a,16
+        ld l,a
+        djnz cp_ty
+cp_out: LEAVE
+        POPALL
+        jp SITE_LOCAL_COPY_RECT+4
+
 ; ---------------------------------------------------------------- every rectangle is on the screen: the sprites
 e_end:
         PUSHALL
         ENTER
         xor a
         ld (v_inpass),a
-        ld a,(v_set)
-        xor 64
-        ld (v_set),a
         call sprites
         LEAVE
         POPALL
@@ -732,170 +886,116 @@ e_end:
         ld (SITE_LOCAL_LIST_COUNT),a
         jp SITE_LOCAL_COPY_DONE+4
 
-sprites:                        ; a box of 16 x 16 sprites a figure, patterns cut from the second buffer
+sprites:                        ; a 16 x 16 sprite for every tile of the second screen that holds something
+        ld a,(v_set)            ; always into the set that is not on show
+        xor 64
+        ld (v_set),a
         xor a
         ld (v_nrec),a
-        ld a,(v_nbox)
-        or a
-        jp z,attrs
-        ld (v_cnt),a
-        ld ix,v_boxes
-su_box: ld e,(ix+0)
-        ld d,(ix+1)
-        call split
-        ld a,(v_col)            ; the left pixel: the byte's first, less 2 (even, with the 1-pixel margin)
+        ld (v_i),a
+su_tile:ld a,(v_i)
         ld l,a
+        ld h,v_tiles>>8
+        ld a,(hl)
+        or a
+        jp z,su_next
+        ld a,(v_i)
+        ld c,a
+        and 0xF0
+        ld l,a                  ; L = the tile's first line
+        ld a,c
+        and 15
+        add a,a
+        ld c,a                  ; C = its first byte column
         ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,-2
-        ld (v_bx),hl
-        ld hl,(v_row)
-        dec hl
-        ld (v_by),hl
-        ld a,(ix+2)             ; sprites across: (8 * bytes + 4 + 15) / 16
-        add a,a
-        add a,a
-        add a,a
-        add a,19
-        swapnib
-        and 15
-        ld (v_nx),a
-        ld a,(ix+3)             ; down: (lines + 2 + 15) / 16
-        add a,17
-        swapnib
-        and 15
-        ld (v_ny),a
+        call schunk             ; 16 lines stay in one page
+        jp c,su_next
+        push hl
+        ld de,121               ; to the next line's first byte
+        ld b,16
         xor a
-        ld (v_ty),a
-su_ty:  xor a
-        ld (v_tx),a
-su_tx:  ld a,(v_nrec)
+su_scan:or (hl)
+        inc l
+        or (hl)
+        inc l
+        or (hl)
+        inc l
+        or (hl)
+        inc l
+        or (hl)
+        inc l
+        or (hl)
+        inc l
+        or (hl)
+        inc l
+        or (hl)
+        add hl,de
+        djnz su_scan
+        pop hl
+        or a
+        jr nz,su_used
+        ld a,(v_i)              ; empty: not looked at again until a rectangle reaches it
+        ld l,a
+        ld h,v_tiles>>8
+        ld (hl),0
+        jp su_next
+su_used:ld a,(v_nrec)
         cp MAXSPR
         jp nc,attrs
+        push hl
         ld e,a
         ld hl,v_set
-        add a,(hl)              ; the pattern
-        ld d,a
+        add a,(hl)
+        ld d,a                  ; D = the pattern
         ld a,e
         add a,a
         add a,a
         ld hl,v_recs
         add hl,a
-        ld a,(v_tx)
+        ld a,(v_i)
+        and 15
         swapnib                 ; x 16
-        push de
-        ld de,(v_bx)
-        add de,a
-        ld a,e
         add a,32
-        ld (hl),a
+        ld (hl),a               ; x
         inc hl
-        ld a,d
-        adc a,0
-        and 1
-        ld (hl),a
+        ld a,0
+        adc a,a
+        ld (hl),a               ; x bit 8
         inc hl
-        ld a,(v_ty)
-        swapnib
-        ld e,a
-        ld a,(v_by)
-        add a,e
+        ld a,(v_i)
+        and 0xF0
         add a,32
-        ld (hl),a
+        ld (hl),a               ; y
         inc hl
-        pop de
         ld (hl),d
-        ld a,(v_nrec)
-        inc a
-        ld (v_nrec),a
+        ld hl,v_nrec
+        inc (hl)
         ld a,d                  ; select the 4-bit pattern D
         srl a
         jr nc,su_sel
         or 0x80
 su_sel: ld bc,0x303B            ; not-address: the sprite slot port
         out (c),a
-        ld a,(v_ty)
-        swapnib
-        ld l,a
-        ld h,0
-        ld de,(v_by)
-        add hl,de               ; HL = the sprite's first line
-        ld a,(v_col)
-        add a,a
-        add a,a
-        dec a                   ; the byte of its first pixel
-        ld e,a
-        ld a,(v_tx)
-        add a,a
-        add a,a
-        add a,a
-        add a,e
-        ld e,a                  ; E = byte offset in the line (-1 ..)
-        ld d,16
-su_line:push hl
-        push de
-        ld a,h
-        or a
-        jr nz,su_blank
-        ld a,l
-        cp 192
-        jr nc,su_blank
-        rlca
-        rlca
-        and 3
-        add a,BUFPG
-        nextreg 0x50,a
-        ld a,l
-        and 63
-        srl a
-        ld h,a
-        ld a,0
-        rra
-        ld l,a
-        ld a,e
-        cp 0xFF                 ; a byte left of the screen: the line's first
-        jr nz,su_off
-        xor a
-su_off: add hl,a
-        ld c,0x5B               ; not-address: the sprite pattern port
-        outinb
-        outinb
-        outinb
-        outinb
-        outinb
-        outinb
-        outinb
-        outinb
-        jr su_done
-su_blank:
-        ld bc,0x005B            ; not-address: the sprite pattern port
-        xor a
-        ld e,8
-su_bl:  out (c),a
-        dec e
-        jr nz,su_bl
-su_done:pop de
         pop hl
-        inc hl
-        dec d
+        ld c,0x5B               ; not-address: the sprite pattern port
+        ld de,120
+        ld a,16
+su_line:outinb
+        outinb
+        outinb
+        outinb
+        outinb
+        outinb
+        outinb
+        outinb
+        add hl,de
+        dec a
         jr nz,su_line
-        ld hl,v_tx
+su_next:ld hl,v_i
         inc (hl)
-        ld a,(v_nx)
-        cp (hl)
-        jp nz,su_tx
-        ld hl,v_ty
-        inc (hl)
-        ld a,(v_ny)
-        cp (hl)
-        jp nz,su_ty
-        ld de,4
-        add ix,de
-        ld hl,v_cnt
-        dec (hl)
-        jp nz,su_box
+        ld a,(hl)
+        cp 192                  ; 12 rows of 16 tiles
+        jp nz,su_tile
 attrs:  ld bc,0x303B            ; not-address: the sprite slot port
         xor a
         out (c),a
@@ -951,9 +1051,6 @@ at_end: ld a,(v_nrec)
 e_open:                         ; at PUSH HL / PUSH DE / LD B,8: HL = screen, DE = buffer
         PUSHALL
         ENTER
-        ld a,(v_nbox)
-        or a
-        jr z,op_out
         ld hl,0
         add hl,sp
         inc hl
@@ -974,7 +1071,7 @@ e_open:                         ; at PUSH HL / PUSH DE / LD B,8: HL = screen, DE
 op_row: ld hl,(v_row)
         ld a,(v_col)
         ld c,a
-        call chunk
+        call schunk
         jr c,op_next
         ld b,4
 op_b:   ld a,(hl)
@@ -993,8 +1090,8 @@ op_next:ld hl,(v_row)
         jr nz,op_row
         ld a,(v_eo)
         or a
-        call nz,sprites         ; the same pattern set, cut anew
-op_out: LEAVE
+        call nz,sprites
+        LEAVE
         POPALL
         push hl
         push de
@@ -1002,18 +1099,27 @@ op_out: LEAVE
         jp SITE_LOCAL_CELL_OPEN+4
 
 ; ---------------------------------------------------------------- Bobby's own entry: its place is kept
-        MACRO KEEPPLACE
+e_entry:                        ; at LD (HL),E / INC HL / LD (HL),D: DE = the entry's line and column
         push af
-        push hl
         nextreg 0x52,STPG
         ld a,(SITE_LOCAL_MARK_FLAG)
-        cp 0x6B
-        jr z,.kp
-        ld hl,(SITE_LOCAL_BOBBY_PLACE)
-        ld (v_bob),hl
-.kp:    nextreg 0x52,10
-        pop hl
+        cp 0x6B                 ; the question mark over a stunned ball has an entry of its own
+        jr z,en_out
+        ld (v_last),de
+en_out: nextreg 0x52,10
         pop af
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        jp SITE_LOCAL_ENTRY_WRITE+3
+
+        MACRO KEEPPLACE         ; Bobby's entry is the last one kept
+        push hl
+        nextreg 0x52,STPG
+        ld hl,(v_last)
+        ld (v_bob),hl
+        nextreg 0x52,10
+        pop hl
         ENDM
 
 e_bob1:                         ; at LD DE,(0xFE42)
@@ -1028,16 +1134,13 @@ e_bob2:                         ; at CALL 0x7648
         ex (sp),hl
         jp SITE_LOCAL_DELAY
 
-; ---------------------------------------------------------------- the ending clears the buffer for its text: no figures
+; ---------------------------------------------------------------- the ending clears the buffer for its text
 e_hide:                         ; at LD HL,0xCDE7
         PUSHALL
         ENTER
         xor a
         ld (v_inpass),a
         call clear_boxes
-        xor a
-        ld (v_nrec),a
-        call attrs
         LEAVE
         POPALL
         ld hl,VIEW
@@ -1070,7 +1173,7 @@ st_h:   nextreg 0x34,a
         ret
 palette:                        ; 0 clear; bobby, brother, enemy, mark: body, inside, outline
         db 0x00
-        db 0xFF,0x00,0x00
+        db 0xB6,0x00,0x00       ; dark white: the ink of the game's own white
         db 0x1F,0x00,0x00
         db 0xE0,0x00,0x00
         db 0xFC,0x00,0x00
