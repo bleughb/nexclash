@@ -14,7 +14,7 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - Moving figures: yes. The player (the girl with the wand), several enemies, pickups and large bosses move over platforms and ladders.
 - GATE: CHECK - 1 CALL site never reached (0xB492). A report, not a stop.
 - Colour clash: none in the strict sense: the play area is one ink (bright white) on black for girl, enemies, bosses, flowers and platforms; the gain is telling them apart.
-- Open call 46226 -> 46468 (0xB492 -> 0xB584): none. the survey reads main loop (attribution blurred) from a code signature (read the code), 1170688 pixel / 0 attribute bytes; machine search: 146917 frames explored from 5 start(s); nearest code run: 172 bytes away at 46398 (0xB53E); prompts answered: 23. Disposition: end of the EXTRA screen (0xB3C4), forced at A1: fade 0xB584, no figure on show
+- Open call 46226 -> 46468 (0xB492 -> 0xB584): none. the survey reads main loop (attribution blurred) from a code signature (read the code), 1170688 pixel / 0 attribute bytes; machine search: 146917 frames explored from 5 start(s); nearest code run: 172 bytes away at 46398 (0xB53E); prompts answered: 23. Disposition: own-site: the dissolve's step (`local.dissolve.next`) is patched and goes on in the game's own code when no scene end began it (e_step: V_FADE 0); end of the EXTRA screen (0xB3C4), forced at A1: fade 0xB584, no figure on show
 - Machine-played calls: 0 (survey/open_calls.json)
 - Decision: suitable
 
