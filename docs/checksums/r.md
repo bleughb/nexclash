@@ -18,5 +18,6 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Ranarama (48K) (ranarama): `ranarama.nex` ac70ac074091f76c6468fb868f2ee569, `ranarama_sprites.nex` ddeef6e2d21f006f800d857df2a2b23b; verified 2026-12-20
 - Rebelstar - 1 Player (48K) (rebelstar): `rebelstar.nex` 23c8f5ef4425f46b85d28d5a8aca132e, `rebelstar_sprites.nex` f1e2854010e0cfa0d0a35548e06a5b1c, `rebelstar_faster_turns.nex` c1b18dbcf908a6c99a97183569a44281; verified never (machine-played)
 - Rex (128K) (rex): `rex.nex` 41095aa97441cd2a6210c22b09deb9b8, `rex_sprites.nex` 36830e0af73034efad7444c3eb497a8d; verified never (player unconfirmed)
+- Rod-Land (128K) (rod_land): `rod_land.nex` 5cc1aff9030c10341f259baedd3d504e, `rod_land_sprites.nex` f9c41f351e7ad530bb2c730e3f7149b6, `rod_land_nooutline.nex` e0339446868f34ae9e1a083f89f33d36, `rod_land_white.nex` 6c7595b0d33ec9a4e8acb80c17a028ad; verified 2026-12-27
 - The Rocky Horror Show (128K) (the_rocky_horror_show): `the_rocky_horror_show.nex` bdcfd72b0f24518c0e2083ecc1dd020e, `the_rocky_horror_show_sprites.nex` e79d5de7599b95578892e98edcc86a67, `the_rocky_horror_show_nooutline.nex` 32fedf095b11d6335e3e7835d106b28a, `the_rocky_horror_show_black.nex` 4f858d362f83b03b38abea97fdd1f291; verified 2026-12-27
 <!-- end generated -->
