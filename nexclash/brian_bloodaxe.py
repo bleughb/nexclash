@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 
-from . import enginekit, figmask, figoutline, hooklib, hwaddr, playercolour, runchecks, scenerypaint, seethrough
+from . import enginekit, figmask, figoutline, hooklib, hwaddr, runchecks, scenerypaint, seethrough
 from . import sitetable, tailplace, visiblecheck
 
 GAME = 'brian_bloodaxe'
@@ -65,7 +65,7 @@ RSP, RPC, RT = 12, 24, 25       # not-address: simulator register indexes
 NOTE = 'Brian Bloodaxe figure paint: one nibble per pixel of a graphics byte, 4-15 the paint colours'
 RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': 'docs/profiles/%s_colours.json' % GAME, 'clear': False, 'note': NOTE}
 COLOURS = RECOLOUR['colours']
-FIGURE_COLOURS = {'Brian': 'dark white', 'every object': "the colour byte of its own record (ink, or the paper where the "
+FIGURE_COLOURS = {'Brian': 'bright white, as in the original', 'every object': "the colour byte of its own record (ink, or the paper where the "
                   'graphic is drawn inside out)', 'thrown things': 'bright white', 'spikes': 'white', 'outline': 'black',
                   'closed gaps': 'black'}
 
@@ -169,7 +169,7 @@ def fetches(w, h):
     return (4 + h * (37 + 6 * w)) % 128
 
 
-def tables(peek, cmap=None, player=DARK_WHITE, turned=None):
+def tables(peek, cmap=None, player=BRIGHT_WHITE, turned=None):
     """-> (the data of page PG from SLOTS on, pattern bytes): the slots, the masks, the graphics' records."""
     page = bytearray(0x2000)
     off = lambda a: a - SLOT1
@@ -227,7 +227,7 @@ class Patch:
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside game memory
     plain_order = False                 # a negative control only: the mirrored pictures in the wrong order
 
-    def __init__(self, prof=None, rom_code=None, page_code=None, cmap=None, player=DARK_WHITE, outline=2, see=0):
+    def __init__(self, prof=None, rom_code=None, page_code=None, cmap=None, player=BRIGHT_WHITE, outline=2, see=0):
         """player: the colour of Brian; outline: 2, or 0 = none; see: 1 = no outline and no filled gap (the original's look)."""
         from .build import rom48
         self.prof = prof or load_profile()
@@ -306,8 +306,7 @@ def build(z80, out, name, say=print):
     for suffix, what, kw in (
             ('', 'Sprites   ', {}),
             ('_nooutline', figoutline.MENU, dict(outline=0)),
-            ('_seethrough', seethrough.MENU, dict(see=1)),
-            ('_brightplayer', playercolour.MENU, dict(player=BRIGHT_WHITE))):
+            ('_seethrough', seethrough.MENU, dict(see=1))):
         p = Patch(**kw)
         f = os.path.join(out, name + '_sprites%s.nex' % suffix)
         zt.convert(z80, f, None, True, quiet=True, patch=p)
@@ -320,7 +319,6 @@ def build(z80, out, name, say=print):
         say('%s: %s  %s  boot %s' % (what, os.path.basename(f), md5(f), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     toggles = dict(figoutline.toggle(files['_nooutline']))
     toggles.update(seethrough.toggle(files['_seethrough']))
-    toggles.update(playercolour.toggle(files['_brightplayer']))
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump({'default': files[''], 'plain': name + '.nex', 'toggles': toggles}, f, indent=1)
     return ok, first
@@ -547,7 +545,7 @@ class Model:
     """What the sprites must show, worked out from the game's plots alone (no hook code): the lit keys, the figures erased
     since the last pass, their pictures in their colours with the sea's cells left out."""
 
-    def __init__(self, player=DARK_WHITE):
+    def __init__(self, player=BRIGHT_WHITE):
         self.player, self.lit, self.last, self.wait, self.who = player, {}, None, [], 3
 
     def colour(self, get, n):
