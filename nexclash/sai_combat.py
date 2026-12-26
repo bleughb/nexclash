@@ -6,11 +6,12 @@ The game's plotters run unchanged, so its work page, registers and time are its 
 the original and, at each hook, runs original and patched code from the same state: registers, memory, and the picture
 (the patched screen with the sprites over it against the original screen, bit for bit).
 """
+import json
 import collections
 import hashlib
 import os
 
-from . import enginekit, hwaddr, runchecks, sitetable
+from . import enginekit, figoutline, hwaddr, runchecks, sitetable
 
 T = sitetable.load('sai_combat')
 S = T.site
@@ -38,7 +39,7 @@ EVENTS = {KEEP: ('keep', KEEP + 3), COPY: ('show', AFTER), STARCALL: ('star', ST
           HITON: ('hit on', HITON + 7), HITOFF: ('hit off', HITOFF + 5), ROW: ('row', ROW + 3)}
 # paint: palette entries of offset 0 (left man), 1 (right), 2 (star), 3, 4 (hit red, green); indexes 1-4 of each:
 # ink, body, outline, ink inside the body (RRRGGGBB). "Coloured fighters" changes these bytes and nothing else.
-PALETTE = bytes((0x00, 0xB4, 0x00, 0xB4, 0x00, 0xB4, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0xFF, 0xE0, 0xE0, 0x00, 0xE0,
+PALETTE = bytes((0x00, 0xB4, 0x00, 0xB4, 0x00, 0xB4, 0x00, 0x00, 0x00, 0x00, 0xB4, 0x00, 0xE0, 0xE0, 0x00, 0xE0,
                  0x1C, 0x1C, 0x00, 0x1C))
 COLOURED = bytes((0x00, 0xB6, 0x00, 0xB6, 0x00, 0xA0, 0x00, 0x00)) + PALETTE[8:]
 RECOLOUR = {'game': 'sai_combat', 'output': 'sprites', 'colours': None, 'clear': False}
@@ -109,10 +110,10 @@ def tiles(pix, outline):
     top = max(y for _, y in pix)
     cells = collections.defaultdict(lambda: bytearray(128))
     for (x, y), v in pix.items():
-        if v == 3 and not outline:
-            continue
         i, j = (x - bx0) // 16, (top - y) // 16
         c, px, py = cells[(i, j)], (x - bx0) % 16, (top - y) % 16
+        if v == 3 and not outline:          # the tile stays: the option `No figure outlines` changes pattern bytes only
+            continue
         c[py * 8 + px // 2] |= v << (0 if px & 1 else 4)
     return [(bx0 + 16 * i, 16 * j - top, bytes(cells[(i, j)])) for i, j in sorted(cells, key=lambda k: (k[1], k[0]))]
 
@@ -195,7 +196,7 @@ class Patch:
     hook_page_data = b''
     uses_printer_buffer = True           # the game runs code and keeps data at 0x5B00
 
-    def __init__(self, snap, outline=False, coloured=False, prof=None, poke=None):
+    def __init__(self, snap, outline=True, coloured=False, prof=None, poke=None):
         """poke: {hook symbol: bytes} - a planted fault (negative control)."""
         h = (prof or load_profile())['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
@@ -372,7 +373,7 @@ def _run(sim, stop, limit=1500000):                        # not-address: instru
 class Rig:
     """Original and patched code from one state to one common point; the Next's state lasts from event to event."""
 
-    def __init__(self, patch, outline=False):
+    def __init__(self, patch, outline=True):
         from . import hooklib
         from .z80n import install
         self.patch, self.outline = patch, outline
@@ -552,7 +553,7 @@ def _mem64(m):
     return bytearray(m[i] for i in range(65536))
 
 
-def verify(patch, rzx_path, stop=None, start=0, outline=False, collect=0, progress=None, first_fail=False):
+def verify(patch, rzx_path, stop=None, start=0, outline=True, collect=0, progress=None, first_fail=False):
     """Replay the recording on the original; every hook event from frame `start` checked. -> (Counter, examples, states)"""
     from .simrun import play_rzx
     c, ex, states = collections.Counter(), collections.defaultdict(list), []
@@ -587,6 +588,10 @@ def verify(patch, rzx_path, stop=None, start=0, outline=False, collect=0, progre
             if pc in EVENTS and h.frame >= start:
                 R = list(h.R)
                 mem = _mem64(h.mem)
+                if pc == KEEP:
+                    for rec in RECS:
+                        col = mem[rec] & 31
+                        c['man column %02d, byte +2 %+d' % (col, mem[rec + 2] - col)] += 1
                 if pc == KEEP and len(states) < collect:
                     states.append((R, bytes(mem)))
                 check_event(rig, c, mem, R, h.fail)
@@ -602,28 +607,67 @@ def verify(patch, rzx_path, stop=None, start=0, outline=False, collect=0, progre
     return c, dict(ex), states
 
 
-def unit_tests(patch, state, outline=False, columns=range(32), pictures=(1, 20, 42)):
-    """The whole view routine from 0x6923 with each man at every column, both facings, both men: the edges the
-    recording never reaches. The original's plotters are the truth."""
+# The columns a fighter can stand in. A record's byte +2 is the column of its address plus one (the two round starts at
+# 0x66CC and 0x67D9 hold 3 and 18), and only the two plotters change either: they step both together and stop when +2 is
+# 19 (0x66F6, 0x6803) or 2 (0x6702, 0x680F). So the address columns are 1 to 18. Outside them the original itself draws a
+# figure over the next text line (a mirrored one starts 13 columns to the right): no state of the game, not tested.
+MAN_COLUMNS = range(1, 19)
+
+
+def off_screen(mem, no, col, face):
+    """The data bytes of picture `no` that fall outside the 32 columns for a fighter whose address is column `col`: the
+    original writes them over the far edge of another line. -> [(mask address, ink address)]. A row's byte numbers run
+    from column `col` rightwards, or (facing 0, mirrored) from column col + 12 leftwards."""
+    peek = mem.__getitem__
+    a, k = _w(peek, PICTURES + 4 * no), _w(peek, PICTURES + 4 * no + 2)
+    n, a, out = peek(a), a + 1, []
+    for _ in range(n):
+        c, a = peek(a), a + 1
+        if not c:
+            continue
+        o, w = c & 15, c >> 4
+        for i in range(w):
+            x = col + o + i if face else col + 12 - o - i
+            if not 0 <= x <= 31:
+                out.append((k + i, a + i))
+        a, k = a + w, k + w
+    return out
+
+
+def unit_tests(patch, state, outline=True, columns=MAN_COLUMNS, pictures=range(1, 53)):
+    """The whole view routine from 0x6923 with each man in every column he can stand in, both facings, every picture:
+    the places the recording never reaches. The original's plotters are the truth.
+    One cure: a long blow at a side (picture 25 in column 1 or 18) is wider than the screen there, and the original puts
+    the rest on the far side of another line. The build leaves it out. The truth for such a case is the original's own
+    plotters on the same state with just those data bytes made empty (mask 0xFF, ink 0); the other man then stands in
+    picture 1, because both men read one picture table."""
     R0, mem = state
     rig = Rig(patch, outline)
     c, ex = collections.Counter(), []
     for no in pictures:
         for col in columns:
             for face in (0, 1):
-                m = bytearray(mem)
-                for w, rec in enumerate(RECS):
-                    cc = col if w == 0 else 31 - col
-                    a = S('local.work.view') + 0xE0 + (7 << 8) + cc     # not-address: the view's bottom line
-                    m[rec], m[rec + 1], m[rec + 2], m[rec + 3], m[rec + 6] = a & 255, a >> 8, cc, face, no
-                R = list(R0)
-                fl, o, p, _t = rig.event(m, R, stop=AFTER)
-                bad = rig.picture(o, p) if not fl else []
-                c['edge cases'] += 1
-                if fl or bad:
-                    c['edge cases FAIL!'] += 1
-                    if len(ex) < 6:
-                        ex.append((no, col, face, fl[:2], len(bad), bad[:2]))
+                cols = (col, columns[0] + columns[-1] - col)
+                wide = [w for w in (0, 1) if off_screen(mem, no, cols[w], face)]
+                for cut in wide or [None]:
+                    m = bytearray(mem)
+                    for w, rec in enumerate(RECS):
+                        cc = cols[w]
+                        a = S('local.work.view') + 0xE0 + (7 << 8) + cc     # not-address: the view's bottom line
+                        m[rec], m[rec + 1], m[rec + 2], m[rec + 3] = a & 255, a >> 8, cc + 1, face
+                        m[rec + 6] = no if cut in (None, w) else 1
+                    if cut is not None:
+                        for mask, ink in off_screen(mem, no, cols[cut], face):
+                            m[mask], m[ink] = 0xFF, 0
+                        c['edge cases cut at a side'] += 1
+                    R = list(R0)
+                    fl, o, p, _t = rig.event(m, R, stop=AFTER)
+                    bad = rig.picture(o, p) if not fl else []
+                    c['edge cases'] += 1
+                    if fl or bad:
+                        c['edge cases FAIL!'] += 1
+                        if len(ex) < 6:
+                            ex.append((no, col, face, fl[:2], len(bad), bad[:2]))
     return c, ex
 
 
@@ -659,17 +703,23 @@ def auto(a, z80, name, out, say):
     bad = check(plain, str(z80), None, (conv[1], conv[1] + len(conv[2])))
     say('Plain     : %s  %s  boot %s' % (os.path.basename(plain), md5(plain), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     ok = not bad
-    patch = None
-    for tail, kw in (('_sprites', {}), ('_sprites_outline', {'outline': True}), ('_sprites_coloured', {'coloured': True})):
+    patch, made = None, {}
+    for tail, kw in (('_sprites', {}), ('_nooutline', {'outline': False}), ('_coloured', {'coloured': True}),
+                     ('_coloured_nooutline', {'coloured': True, 'outline': False})):
         path = os.path.join(str(out), name + tail + '.nex')
         p, conv = build(z80, path, **kw)
         patch = patch or p
+        made[tail] = os.path.basename(path)
         bad = check(path, str(z80), p, (conv[1], conv[1] + len(conv[2])))
         say('Sprites   : %s  %s  boot %s' % (os.path.basename(path), md5(path), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
         ok = ok and not bad
+    both = lambda f: {'Coloured fighters': {'default': made[f], 'loading': None}}
+    with open(os.path.join(str(out), name + '_outputs.json'), 'w') as h:
+        json.dump(dict(default=made['_sprites'], plain=os.path.basename(plain), colours=both('_coloured'),
+                       toggles=figoutline.toggle(made['_nooutline'], colours=both('_coloured_nooutline')), other=[]), h, indent=1)
     say('Library   : %d tiles in %d pages' % (patch.tiles, len(patch.pages) - 1))
     for r in list(a.rzx or []):
-        c, ex, _states = verify(patch, r, stop=getattr(a, 'quick', None))
+        c, ex, states = verify(patch, r, stop=getattr(a, 'quick', None), collect=1)
         fails = {k: v for k, v in c.items() if k.endswith('!')}
         if not c['show']:
             fails['no copy of the view compared'] = 1
@@ -677,5 +727,9 @@ def auto(a, z80, name, out, say):
         say('Verify    : %s  %d frames, %s -> %s' % (os.path.basename(str(r)), c['frames'], dict(c),
                                                      'IDENTICAL' if not fails else 'FAILED %s' % dict(ex)))
         ok = ok and not fails
+        if states:                  # the columns the recording does not reach, each fighter picture in each
+            e, ex = unit_tests(patch, states[0])
+            say('Edges     : %s %s' % (dict(e), 'IDENTICAL' if not e['edge cases FAIL!'] else 'FAILED %s' % ex))
+            ok = ok and not e['edge cases FAIL!']
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok

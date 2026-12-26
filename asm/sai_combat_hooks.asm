@@ -664,7 +664,7 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
 ; indexes 1-4 of offsets 0-4: ink, body, outline, ink inside the body
 pals:   db 0x00,0xB4,0x00,0xB4                  ; left man: ink inside the body is body (his rule of drawing)
         db 0x00,0xB4,0x00,0x00                  ; right man: ink inside the body is black
-        db 0xFF,0xFF,0x00,0xFF                  ; star
+        db 0x00,0x00,0xB4,0x00                  ; star: black as drawn, its outline the ground's colour
         db 0xE0,0xE0,0x00,0xE0                  ; red
         db 0x1C,0x1C,0x00,0x1C                  ; green
 setup_end:

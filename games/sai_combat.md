@@ -70,14 +70,15 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - Default 1: met: both fighters, star and hit mark are sprites, solid.
 - Default 2: met: scenery, seated women, texts, scores, life marks, the star's shadow stay on the ULA.
 - Default 3: met: the game's own order of the two men; star and hit mark in front of them, as drawn.
-- Default 4: met: one fixed colour a kind: left man black (the ground's colour inside), right man bright red (his side's colour in the score panel), star bright white, hit mark bright red or bright green as the original's own ink. Provisional. One table, no hook knows a colour.
+- Default 4: met: one fixed colour a kind: left man black (the ground's colour inside), right man bright red (his side's colour in the score panel), star black as drawn (the ground's colour round it), hit mark bright red or bright green as the original's own ink. Provisional. One table, no hook knows a colour.
   CORRECTED 2026-12-26: was "left man dark white", is "left man black (the ground's colour inside)", proven by the screens of the recording and the standing colour rule.
   CORRECTED 2026-12-26: was "right man bright red", is black lines with the ground's colour inside, the same for both men; white body for the left man and red for the right only in the option `Coloured fighters` (paint tables).
 - Default 5: not covered: figures stay exactly as long as the original shows them
-- Player colour: black as drawn (game ink 0, bright 0), the ground's dark yellow inside; no outline by default
+- Player colour: black as drawn (game ink 0, bright 0), the ground's dark yellow inside, with a 1-pixel black outline by default (NXC option `No figure outlines`)
   CORRECTED 2026-12-26: was "dark white", is black lines on the dark yellow ground (84 %); the paragraph on Default 4 and the outline line read accordingly for the left man, proven by the screens of the recording and the standing rule (a character keeps the original's own colour). Outline and its margin stay switchable.
 - Player figure: frame 1492, 96,71-167,127: the left man, record 0x66BD, picture 42, stick and shadow in the box
-- Figure outline: mask: 1 pixel, black, above, below, left and right. The original already draws black lines round most of the body. NXC option `No figure outlines`, off
+- Figure outline: mask: 1 pixel, black, above, below, left and right. The original already draws black lines round most of the body; the outline closes the gaps. Default on; NXC option `No figure outlines`, off
+- New feature: No stray dots at the far edge after a long blow at a side
 - Holes: open: mask 1 without ink stays scenery (between the legs, under a jump)
 - See-through effect: no: mask and ink; the default (solid) stands
 - Attribute squares: the hit mark's square and the star's hit square go (hooks 4 and 5); fighters never wrote colours
@@ -118,6 +119,7 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - Event level end: 0x7D1B: 40 more passes, then a new scene.
 - Event ending: none: after the black belt come dans 1 to 8 over the same scenes without an end.
 - Not reached: none; all 53 pictures drawn, both men in both facings.
+- Columns a fighter can stand in: address columns 1 to 18. Byte +2 is that column plus one (round starts 0x66CC: 3, 0x67D9: 18) and only the two plotters change it, stopping at 19 (0x66F6, 0x6803) and 2 (0x6702, 0x680F). Picture 25 (pictures 9 and 46 are wide too, but fit) is wider than the screen in column 1 (mirrored) and 18: the original writes the rest over the far edge of another line, the build leaves it out. That the game brings picture 25 to a side is not proven; the recording does not.
 - Not understood: once in 115,682 forced pictures the right man had picture number 0 for two passes; the original then draws 256 entries past its table and fills the view with rubbish; why the number is 0 is not known. The build shows no right man for a number outside 1 to 52. The game's own plotter still runs, as in the original.
 - Biggest risk: the time of the original's LDIR under the beam, which hook 2 must give back by the line it started at (43,033 to 57,829 T), as the game has no other clock.
 - Design asks: effects, outlines, colour differs
@@ -131,8 +133,10 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - [local: simulator key probe, specific to this snapshot] worked: three ENTER presses with gaps reach a running bout.
 - [card: patch.display-atomic-switch] worked: a game that composes scene and figures in a work page: keep that page as it stands before the first figure, let the figure plotters run on, and send the kept copy: no redirect, no changed plotter, time and R exact.
 - [local: a stop on the edge of a recorded frame] failed: the replay reported one drawing twice, 10 pixels wrong in 2 pictures; the second report has to be dropped by its registers.
+- [local: edge states made up for a recording's gaps] failed: values the game cannot hold made the original draw rubbish and read as build faults; take each value's limits from the code that changes it.
 
 ## Friction
+- tool: the first edge test put each man in all 32 columns: 138 of 192 'failures' were the original drawing over the next line at columns the game cannot reach; a made-up state needs the code that limits each value first.
 - reuse: [none: no code written]
 - retries: [none: no attempt was lost to a toolkit mistake]
 - environment: [none: no git or harness workaround was needed]
@@ -148,3 +152,4 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
+- 2026-12-26 stage B1 (hooks, engine, replay and edge checks).
