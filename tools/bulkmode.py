@@ -3281,6 +3281,7 @@ def route_profile(prof, recording, start, at, state=''):
         return None, 'the recording was not read: %s' % str(e)[:100]
     if way.get('why'):
         return None, way['why']
+    # `first` is pressed before pass 1: only a key the player already held there, never one pressed later in the route
     return dict(prof, route=way, first=[jn(k) for k in way['first'][:1]]), way
 
 
@@ -3325,7 +3326,8 @@ def emu_pace(rundir, snapshot, start='', keys=None, at='', meter=None, state='',
     key = {'version': EMU_VERSION, 'build_md5': _md5(os.path.join(rundir, 'out', sprites[0])), 'original_md5': _md5(str(snapshot)),
            'inputs': json.loads(json.dumps(prof))}
     if recording:
-        key['recording'] = _md5(str(recording))
+        from nexclash import recorded
+        key['recording'] = [_md5(str(recording)), recorded.VERSION]     # the route is read from it
     try:                                         # measured before with the same key: kept (a run that gave no ratio never is)
         old = json.load(open(path, encoding='utf-8'))
         if old.get('ratio') is not None and all(old.get(k) == v for k, v in key.items()):

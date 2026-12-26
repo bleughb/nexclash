@@ -3304,7 +3304,7 @@ def _from_recording(ctx, at):
         return {}
     sys.path.insert(0, ROOT)
     from nexclash import pacerun, recorded
-    key = [os.path.getsize(path), int(os.path.getmtime(path)), at]
+    key = [os.path.getsize(path), int(os.path.getmtime(path)), at, recorded.VERSION]
     cache = os.path.join(ctx['rundir'], 'pace', 'recorded.json')
     try:
         kept = json.load(open(cache, encoding='utf-8'))
