@@ -1,0 +1,30 @@
+{
+ "id": "lesson.paint-by-picture-check",
+ "kind": "method",
+ "claim": "When a game turns, moves or exchanges its pictures in memory, find a picture's paint by a check of its own bytes (sum and sum of sums) taken at the plot, not by its address; the map then stays data that a paint file writes into the finished build.",
+ "limit": "Every picture needs its own check value: count collisions over all known pictures; a picture made half way (while the game turns it) keeps the default colours.",
+ "evidence": [
+  {
+   "game": "games/the_rocky_horror_show.md",
+   "text": "2026-12-26 (B1): 71 known pictures have 71 different checks; painted dot by dot in the finished build they pass the replay and the unit cases at the same speed, while hero and partner exchange pictures in memory.",
+   "shown_on": "emulator"
+  }
+ ],
+ "level": "observed",
+ "area": "design",
+ "facts": {},
+ "words": [
+  "paint",
+  "recolour",
+  "picture check",
+  "mirrored in memory",
+  "patterns built at run time"
+ ],
+ "enforced_by": [],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "A1",
+  "B1"
+ ]
+}

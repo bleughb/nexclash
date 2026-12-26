@@ -1,0 +1,339 @@
+{
+ "name": "the_rocky_horror_show",
+ "game": "The Rocky Horror Show (128K)",
+ "doc": "the_rocky_horror_show.md",
+ "engine": "the_rocky_horror_show",
+ "reference": "the_rocky_horror_show",
+ "inputs": {
+  "snapshot": {
+   "name": "the_rocky_horror_show.z80",
+   "md5": "b933e67666f06347f91f2a70bf70147b",
+   "path": "the_rocky_horror_show/the_rocky_horror_show.z80",
+   "note": "the recording's own start state, before the choice of the hero"
+  },
+  "recordings": [
+   {
+    "name": "the_rocky_horror_show.rzx",
+    "md5": "271351acc8cc6fa2363f5d3e78b49663",
+    "path": "the_rocky_horror_show/the_rocky_horror_show.rzx",
+    "role": "verify: the whole game played by a person, all rooms to the ending (47,609 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "the_rocky_horror_show"
+ ],
+ "own_modules": [
+  "the_rocky_horror_show"
+ ],
+ "data": [
+  "asm/the_rocky_horror_show_hooks.asm",
+  "docs/profiles/the_rocky_horror_show.json",
+  "docs/sites/the_rocky_horror_show.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "the_rocky_horror_show.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: every hooked site by the original's code and the build's from one state (registers with R, all memory, speed, paging); after every copy the sprite layer against a model made from the pictures in the original's memory, and the original's picture against the room plus the sprites, dot by dot; every interrupt; unit cases of every figure size, dot place, speed and beam place; a made-up paint file; 11 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "the_rocky_horror_show.nex",
+   "md5": "bdcfd72b0f24518c0e2083ecc1dd020e"
+  },
+  "sprites": {
+   "file": "the_rocky_horror_show_sprites.nex",
+   "md5": "e79d5de7599b95578892e98edcc86a67"
+  },
+  "sprites_nooutline": {
+   "file": "the_rocky_horror_show_nooutline.nex",
+   "md5": "32fedf095b11d6335e3e7835d106b28a"
+  },
+  "sprites_black": {
+   "file": "the_rocky_horror_show_black.nex",
+   "md5": "4f858d362f83b03b38abea97fdd1f291"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "The Rocky Horror Show (128K)",
+  "engine_col": "the_rocky_horror_show (the_rocky_horror_show.md)",
+  "build": "the_rocky_horror_show_sprites.nex (all people, the motorbike and the things of the last room as sprites in fixed colours)",
+  "software": "Verified against the recording",
+  "hardware": "Not tested.",
+  "next": "A hardware round, then B3."
+ },
+ "checks": [
+  "asm2profile:the_rocky_horror_show"
+ ],
+ "techniques": [
+  {
+   "application": "the_rocky_horror_show.plot",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R as the original's plot leaves it, from a table by size and dot place",
+   "phases": []
+  },
+  {
+   "application": "the_rocky_horror_show.show",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "all sprites change at one interrupt after the game's copy has begun",
+   "phases": []
+  },
+  {
+   "application": "the_rocky_horror_show.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks at 28 MHz, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/the_rocky_horror_show.md#build-b1-b2"
+   ],
+   "coverage": "every pass of the recording; the busiest place of ten rooms on an emulator",
+   "result": "the left-out plot's time is waited out: 0.995 to 1.003"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/the_rocky_horror_show.md#build-b1-b2"
+   ],
+   "coverage": "all game memory after every hook",
+   "result": "the game reads R for chance and its own work as its clock; both are kept"
+  },
+  "decision": "figures left out of the one plotter, sprites from the pictures in memory, pieces of the room cut them",
+  "next_experiment": "hardware: no torn figure while walking, the lift, the ending"
+ },
+ "built_from": {
+  "sources": "681175bc79a7dfaf",
+  "outputs": {
+   "sprites": "e79d5de7599b95578892e98edcc86a67",
+   "sprites_nooutline": "32fedf095b11d6335e3e7835d106b28a",
+   "sprites_black": "4f858d362f83b03b38abea97fdd1f291"
+  }
+ },
+ "results": [
+  {
+   "application": "the_rocky_horror_show.show",
+   "check": "registers with R, all game memory, the sprite layer and every dot of the picture after every copy",
+   "scope": "the recording and made-up cases",
+   "evidence": "games/the_rocky_horror_show.md#build-b1-b2",
+   "status": "pass",
+   "build": "e79d5de7"
+  }
+ ],
+ "speed": {
+  "build": "e79d5de7599b95578892e98edcc86a67",
+  "pace": 1.0217,
+  "worst": 0.9833,
+  "how": "emulator (JNext), start + speed test against the_rocky_horror_show.nex",
+  "frames": 1463,
+  "updates": 292,
+  "date": "2026-12-26"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-26",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "figure-holes-see-through",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "e79d5de7599b95578892e98edcc86a67",
+   "date": "2026-12-26",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 4 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"the rooms, panel, texts, lift, doors, objects and the speech box stay on the ULA\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "g": "items the notes keep on the ULA (\"the rooms, panel, texts, lift, doors, objects and the speech box stay on the ULA\"), where they have the game's attribute squar"
+   },
+   "pace": 1.0502,
+   "b2": "2026-12-26"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "e79d5de7599b95578892e98edcc86a67",
+    "note": "not recorded",
+    "builds": {
+     "sprites_nooutline": "32fedf095b11d6335e3e7835d106b28a",
+     "sprites_black": "4f858d362f83b03b38abea97fdd1f291"
+    },
+    "mark": "beta",
+    "earned": "2026-12-26",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/the_rocky_horror_show_hooks.asm": "27b3f17e879712e4",
+   "docs/profiles/the_rocky_horror_show.json": "9ffa13f7633d1d17",
+   "docs/sites/the_rocky_horror_show.json": "30a52df385770605",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/the_rocky_horror_show.py": "7c423ec235d95b60",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "d574ece4cb5bb49d",
+   "proof": "4b100588c4c51271",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "df0407873637c50d"
+  },
+  "date": "2026-12-26",
+  "accepted": "the_rocky_horror_show",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the 512 cells of the buffer that becomes the picture, before and after every figure's plot",
+   "checked": 6921728,
+   "figure": 0,
+   "original": 137189
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/the_rocky_horror_show_hooks.asm": "27b3f17e879712e4",
+   "docs/profiles/the_rocky_horror_show.json": "9ffa13f7633d1d17",
+   "docs/sites/the_rocky_horror_show.json": "30a52df385770605",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/the_rocky_horror_show.py": "7c423ec235d95b60",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "d574ece4cb5bb49d",
+   "proof": "4b100588c4c51271",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "df0407873637c50d"
+  },
+  "date": "2026-12-26",
+  "accepted": "the_rocky_horror_show",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the 512 cells of the buffer that becomes the picture, before and after every figure's plot",
+   "checked": 6921728,
+   "figure": 0,
+   "original": 137189
+  }
+ }
+}
