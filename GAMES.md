@@ -89,6 +89,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Firelord (1986)(Hewson Consultants) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Firelord%20%281986%29%28Hewson%20Consultants%29/Firelord%20%281986%29%28Hewson%20Consultants%29.nxc) | Bronze | Nov 2026 |
 | Fist II - The Legend Continues (1986)(Melbourne House) | not yet | Bronze | Dec 2026 |
 | Flying Shark (1987)(Firebird) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Flying%20Shark%20%281987%29%28Firebird%29/Flying%20Shark%20%281987%29%28Firebird%29.nxc) | Bronze | Nov 2026 |
+| Frank N Stein Re-booted (48K) | not yet | Beta | Dec 2026 |
 | Fred (1983)(Indescomp)(es) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Fred%20%281983%29%28Indescomp%29%28es%29/Fred.nxc) | Beta | Dec 2026 |
 | Freddy Hardest (1987)(Dinamic Software) | not yet | Beta | Dec 2026 |
 | Galaxians (1982)(Artic Computing) | not yet | Beta | Dec 2026 |
@@ -229,6 +230,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Strike Force Cobra (1986)(Piranha) | not yet | Beta | Dec 2026 |
 | Super Tank Simulator (1989)(Codemasters) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Super%20Tank%20Simulator%20%281989%29%28Codemasters%29/Super%20Tank%20Simulator%20%281989%29%28Codemasters%29.nxc) | Bronze | Nov 2026 |
 | Switchblade (1991)(Gremlin Graphics) | not yet | Beta | Dec 2026 |
+| SWIV (128K) | not yet | Beta | Dec 2026 |
 | Target - Renegade (1988)(Imagine)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Target%20-%20Renegade%20%281988%29%28Imagine%29%28128K%29/Target%20-%20Renegade%20%281988%29%28Imagine%29%28128K%29.nxc) | Beta | Oct 2026 |
 | Terra Cresta (1986)(Imagine)(128K) | not yet | Bronze | Dec 2026 |
 | Terramex (1987)(Grandslam Entertainments)(128K) | not yet | Beta | Dec 2026 |

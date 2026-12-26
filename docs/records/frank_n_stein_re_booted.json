@@ -1,0 +1,314 @@
+{
+ "name": "frank_n_stein_re_booted",
+ "game": "Frank N Stein Re-booted (Colin Stewart, 2011, 48K)",
+ "doc": "frank_n_stein_re_booted.md",
+ "engine": "frank_n_stein_re_booted",
+ "reference": "frank_n_stein_re_booted",
+ "inputs": {
+  "snapshot": {
+   "name": "frank_n_stein_re_booted.z80",
+   "md5": "9feaf81f5a5b5a6544e137072dae17f6",
+   "path": "frank_n_stein_re_booted/frank_n_stein_re_booted.z80",
+   "note": "the title screen, saved after loading the .tzx tape (MD5 a8091543ffc1c3e02a5ff811c3c4dcce)"
+  },
+  "recordings": [
+   {
+    "name": "frank_n_stein_re_booted.rzx",
+    "md5": "6b38e227b7a389743ad331bdd85a278b",
+    "path": "frank_n_stein_re_booted/frank_n_stein_re_booted.rzx",
+    "role": "verify: played by a machine: level 1, lives lost, game over, the title",
+    "played_by": "machine"
+   }
+  ]
+ },
+ "modules": [
+  "frank_n_stein_re_booted"
+ ],
+ "own_modules": [
+  "frank_n_stein_re_booted"
+ ],
+ "data": [
+  "asm/frank_n_stein_re_booted_hooks.asm",
+  "docs/profiles/frank_n_stein_re_booted.json",
+  "docs/sites/frank_n_stein_re_booted.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_iff.asm",
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "frank_n_stein_re_booted.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 8,
+  "note": "auto: at every hook the original and the build run from the same state and end the same (registers, all memory, the colours the game reads); the two screens differ only by the figures; the sprites on show against the game's own records; every picture at 4 speeds; 33 levels, deaths, both level ends and the end picture by force; negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "frank_n_stein_re_booted.nex",
+   "md5": "b0c9b0f601d99db37d1c3b29c26f04dd"
+  },
+  "sprites": {
+   "file": "frank_n_stein_re_booted_sprites.nex",
+   "md5": "594941f0d262a10150b31284cff4bd32"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Frank N Stein Re-booted (48K)",
+  "engine_col": "frank_n_stein_re_booted (frank_n_stein_re_booted.md)",
+  "build": "frank_n_stein_re_booted_sprites.nex (the player, creatures and barrels as solid sprites; the scenery keeps its colours)",
+  "software": "Verified against a machine-played recording of level 1 and forced scenes; no person's recording",
+  "hardware": "Not tested.",
+  "next": "A person's play through some levels, a hardware round."
+ },
+ "checks": [
+  "asm2profile:frank_n_stein_re_booted"
+ ],
+ "techniques": [
+  {
+   "application": "frank_n_stein_re_booted.colours",
+   "id": "patch.attribute-shadow",
+   "revision": 1,
+   "target": "the figures' colour boxes go to a shadow that the floor and wall tests read",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/frank_n_stein_re_booted.md#build-b1"
+   ],
+   "coverage": "500 passes each of levels 1, 2, 35 and 45 in an emulator, original against converted",
+   "result": "see games/frank_n_stein_re_booted.md Verify (B2)"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/frank_n_stein_re_booted.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "every caller of the mover, every writer and reader of the colours",
+   "result": "the game reads colours in five places through one address helper, and no pixels"
+  },
+  "decision": "figures as sprites, the mover runs on without its stores",
+  "next_experiment": "hardware: the figures show, no flicker, floors and deaths as before"
+ },
+ "plain_rom": "sinclair",
+ "built_from": {
+  "sources": "68204993a7a29bb6",
+  "outputs": {
+   "sprites": "594941f0d262a10150b31284cff4bd32"
+  }
+ },
+ "results": [
+  {
+   "application": "frank_n_stein_re_booted.colours",
+   "check": "the shadow against the original's colours and the sprites against the game's records at every hook",
+   "scope": "the recording and forced scenes",
+   "evidence": "games/frank_n_stein_re_booted.md#verify-b2",
+   "status": "pass",
+   "build": "594941f0"
+  }
+ ],
+ "rom_paths_known": [
+  {
+   "image": 1,
+   "from": "0x0000",
+   "to": "0x00FF",
+   "why": "sounds take these bytes as noise (nine places: data reads only, no code runs there); all nine read the build's copy of the 48K ROM's bytes at 0x3400 in the hooks' page, so the machine's own bytes are never seen (unit test: 16 sounds, every output at the same time on a ROM of other bytes)"
+  }
+ ],
+ "speed": {
+  "build": "594941f0d262a10150b31284cff4bd32",
+  "pace": 0.996,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-26"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-26",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on",
+    "taste-calls-as-options"
+   ],
+   "build": "594941f0d262a10150b31284cff4bd32",
+   "date": "2026-12-26",
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 450, (204, 95): look there)",
+    "player-colour": "4 of 16 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "items-no-attr-squares": "look item g: items the notes keep on the ULA (\"scenery, objects, signs, clock and texts stay on the ULA with their own colours at all times\"), where they have the game's attribute squares: convert them, or `- Attribute squares: kept: <reason and evidence>`",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 321 (build frame 337) at (69, 121))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 450, (204, 95): look there)",
+    "g": "items the notes keep on the ULA (\"scenery, objects, signs, clock and texts stay on the ULA with their own colours at all times\"), where they have the game's att",
+    "h": "the gaps of 1 of 5 figure(s), never told from the scenery in the sprite's place and pose (first frame 321 (build frame 337) at (69, 121))"
+   },
+   "pace": 0.996,
+   "b2": "2026-12-26"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "594941f0d262a10150b31284cff4bd32",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-26",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "checked": {
+  "deps": {
+   "asm/frank_n_stein_re_booted_hooks.asm": "3eec1a3b08db31f4",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/frank_n_stein_re_booted.json": "a51d01650d66882f",
+   "docs/sites/frank_n_stein_re_booted.json": "ee59f76dc3419099",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "437228caf4771e16",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "e69e7fc3ea135e27",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/frank_n_stein_re_booted.py": "aad4f66be8463611",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "4d672310e0acb360",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/seethrough.py": "dab1f6dd9c4f1d16",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "09f655671e17b666",
+   "proof": "10e6bd00b2b9f8a0",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "2c3fc70871b02828"
+  },
+  "date": "2026-12-27",
+  "accepted": "frank_n_stein_re_booted",
+  "via": "registered"
+ },
+ "verified": {
+  "deps": {
+   "asm/frank_n_stein_re_booted_hooks.asm": "3eec1a3b08db31f4",
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/frank_n_stein_re_booted.json": "a51d01650d66882f",
+   "docs/sites/frank_n_stein_re_booted.json": "ee59f76dc3419099",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/frank_n_stein_re_booted.py": "34cec951367264e2",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/seethrough.py": "dab1f6dd9c4f1d16",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "09f655671e17b666",
+   "proof": "10e6bd00b2b9f8a0",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "2c3fc70871b02828"
+  },
+  "date": "2026-12-26",
+  "accepted": "frank_n_stein_re_booted",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the screen's colour cells changed by each move of a figure, in the original and in the build",
+   "checked": 1096,
+   "figure": 0,
+   "original": 1096
+  }
+ }
+}
