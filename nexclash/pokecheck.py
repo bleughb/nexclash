@@ -133,13 +133,40 @@ def judge(mem, t, a, value=None):
     return ('SUSPICIOUS' if bad else 'value'), why
 
 
-def check(z80, rzx=None, pokes=(), stop=None, frames=None):
-    """pokes: [(name, address, bank or None[, value])] -> [(name, address, verdict, reasons)] after one replay."""
+JUMPS = {0xC3, 0xCD} | set(range(0xC2, 0x100, 8)) | set(range(0xC4, 0x100, 8))        # JP / CALL nn: byte 1 is the target
+
+
+def judge_site(mem, t, a):
+    """A hook or patch site in code, after the replay -> ('start' | 'target' | 'INSIDE' | 'never ran', text)."""
+    if t.ran[a]:
+        return 'start', 'an instruction ran from here'
+    for s in range(a - 1, a - 4, -1):
+        if 0 <= s and t.ran[s] and s + codescan.length(mem, s) > a:
+            if a == s + 1 and mem[s] in JUMPS:
+                return 'target', 'the target of the JP / CALL at 0x%04X, which ran' % s
+            return 'INSIDE', 'byte %d of the instruction at 0x%04X, which ran: a JP or CALL put here is not reached as code' % (a - s, s)
+    return 'never ran', 'no instruction ran here: an event the recording does not reach, or not code'
+
+
+def site_pokes(table):
+    """A site table's code sites -> [(name, address, bank or None)]."""
+    out = []
+    for x in table.data.get('sites') or []:
+        if x.get('kind', 'code') == 'code' and x.get('addr') is not None:
+            out.append((x['name'], table.site(x['name']), table.bank(x['name'])))
+    return out
+
+
+def check(z80, rzx=None, pokes=(), stop=None, frames=None, sites=False):
+    """pokes: [(name, address, bank or None[, value])] -> [(name, address, verdict, reasons)] after one replay. sites: they are
+    hook sites (judge_site), not POKEs."""
     from .simrun import run, addr_view
     from skoolkit.snapshot import Snapshot
     t = Tracker([p[1] for p in pokes], {p[1]: p[2] for p in pokes if p[2] is not None})
     run(z80, [rzx] if isinstance(rzx, str) else rzx, t, frames=frames, stop=stop)
     mem = t.sim.memory if t.sim is not None and len(t.sim.memory) == 0x10000 else addr_view(Snapshot.get(z80))
+    if sites:
+        return [(p[0], p[1]) + judge_site(mem, t, p[1]) for p in pokes]
     return [(p[0], p[1]) + judge(mem, t, p[1], p[3] if len(p) > 3 else None) for p in pokes]
 
 
@@ -195,6 +222,11 @@ def selfcheck():
     t.ran[0x8010] = 1
     if judge(mem, t, 0x8010, 0x00)[0] != 'code' or 'byte 0 (opcode)' not in judge(mem, t, 0x8010, 0)[1][0]:
         bad.append('pokecheck: NOP on an opcode byte %r' % (judge(mem, t, 0x8010, 0),))
+    mem[0x8020:0x8025] = [0x06, 0x05, 0xCD, 0x00, 0x90]                 # LD B,5 / CALL 0x9000
+    t.ran[0x8020] = t.ran[0x8022] = 1
+    got = [judge_site(mem, t, x)[0] for x in (0x8020, 0x8021, 0x8023, 0x8024, 0x8030)]
+    if got != ['start', 'INSIDE', 'target', 'INSIDE', 'never ran']:
+        bad.append('pokecheck: hook sites %r' % got)
     rows = pok_pokes('NInfinite lives\nZ 8 36864 0 3\nNPage\nM 3 49152 1 0\nZ 8 37120 0 0\nY\n')
     if rows != [('Infinite lives', 0x9000, None, 0), ('Page', 0xC000, 3, 1), ('Page', 0x9100, None, 0)]:
         bad.append('pokecheck: .pok lines %r' % rows)
@@ -210,6 +242,7 @@ def main(argv=None):
     ap.add_argument('--pok', help='a .pok file')
     ap.add_argument('--only', help='trainers to check, comma-separated, as the .pok names them')
     ap.add_argument('--poke', help='addresses, comma-separated (0x hex or decimal), each optionally =VALUE')
+    ap.add_argument('--sites', metavar='GAME', help='docs/sites/GAME.json: is each code site the first byte of an instruction that ran')
     ap.add_argument('--stop', type=int, help='frames per recording')
     ap.add_argument('--frames', type=int, help='free run frames without --rzx (default 500)')
     ap.add_argument('--selfcheck', action='store_true')
@@ -218,8 +251,16 @@ def main(argv=None):
         bad = selfcheck()
         print('pokecheck selfcheck %s' % ('OK' if not bad else 'FAIL %s' % bad))
         return 1 if bad else 0
-    if not a.z80 or not (a.pok or a.poke):
-        ap.error('give GAME.z80 and --pok FILE or --poke ADDR')
+    if not a.z80 or not (a.pok or a.poke or a.sites):
+        ap.error('give GAME.z80 and --pok FILE, --poke ADDR or --sites GAME')
+    if a.sites:
+        from . import sitetable
+        rows = check(a.z80, a.rzx, site_pokes(sitetable.load(a.sites)), a.stop, a.frames, sites=True)
+        for name, at, verdict, why in rows:
+            print('%-9s %s 0x%04X: %s' % (verdict, name, at, why))
+        n = sum(1 for r in rows if r[2] == 'INSIDE')
+        print('%d code site(s), %d inside an instruction, %d never ran' % (len(rows), n, sum(1 for r in rows if r[2] == 'never ran')))
+        return 1 if n else 0
     pokes = []
     if a.pok:
         with open(a.pok, encoding='latin-1') as f:

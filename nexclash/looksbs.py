@@ -28,6 +28,11 @@ STD = [(0, 0, 0), (0, 0, 205), (205, 0, 0), (205, 0, 205), (0, 205, 0), (0, 205,
        (0, 0, 0), (0, 0, 255), (255, 0, 0), (255, 0, 255), (0, 255, 0), (0, 255, 255), (255, 255, 0), (255, 255, 255)]
 
 
+# The ULA's colours on a Next as it starts (levels 0, 5 and 7 of 7): the 'before' of a pair is drawn with these, as the 'after'
+# side is; STD (205) is a picture of the original machine.
+NEXT16 = [tuple(182 if v == 205 else v for v in c) for c in STD]
+
+
 # ---- pictures: a flat bytearray of RGB, W x H ----
 def ula_picture(scr, ink16=None, paper16=None, flash=False):
     """A 6912-byte ULA screen -> a W*H*3 bytearray (bright from the attribute; ink16 / paper16: the 16 ULA colours)."""
@@ -336,7 +341,7 @@ def make(z80, rzx, out, build=None, jns=None, name=None, moments=1, scale=3, sam
         f, bscr = before[i]
         p, ascr, layer, i16, p16 = after[j]
         tag = name if moments == 1 else '%s_m%d' % (name, k + 1)
-        r = write_pair(out, tag, ula_picture(bscr), draw_layer(ula_picture(ascr, i16, p16), layer), scale)
+        r = write_pair(out, tag, *pair_pictures(bscr, ascr, i16, p16, layer), scale)
         r.update(before_frame=f, after_snapshot=os.path.basename(p), match=round(s, 3), sprite_pixels=len(layer))
         res['pairs'].append(r)
     if not res['pairs']:
@@ -360,6 +365,11 @@ def main(argv=None):
     r = make(a.z80, [a.rzx], a.out, a.build, a.jns, a.name, a.moments, a.scale, a.samples)
     print(json.dumps(r, indent=1))
     return 0
+
+
+def pair_pictures(bscr, ascr, i16, p16, layer):
+    """-> (before, after): the original's screen and the build's, both in the colours a Next shows."""
+    return ula_picture(bscr, NEXT16, NEXT16), draw_layer(ula_picture(ascr, i16, p16), layer)
 
 
 def selfcheck():
@@ -430,6 +440,13 @@ def selfcheck():
         want(all(os.path.isfile(r[k]) for k in ('before', 'after', 'gif')) and r['sizes']['gif'] > 100, 'write_pair files')
         w, h, fr, dl = gif_decode(open(r['gif'], 'rb').read())
         want((w, h) == (512, 384) and dl == [100, 100] and fr[0] != fr[1], 'GIF of the pair does not alternate')
+    # an unchanged screen in the Next's own colours looks the same before and after
+    s3 = bytearray(6912)
+    s3[0:6144] = bytes([0x0F]) * 6144
+    s3[6144:] = bytes([0x0A]) * 768                      # red ink on blue paper, not bright
+    nxt = [tuple((c >> b & 1) * v for b in (1, 2, 0)) for v in (182, 255) for c in range(8)]      # RGB333 levels 5 and 7
+    b3, a3 = pair_pictures(bytes(s3), bytes(s3), nxt, nxt, {})
+    want(b3 == a3, 'an unchanged screen differs between before and after (%r / %r)' % (tuple(b3[0:3]), tuple(a3[0:3])))
     print('looksbs selfcheck: %s' % ('OK' if ok else 'FAILED'))
     return 0 if ok else 1
 

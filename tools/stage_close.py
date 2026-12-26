@@ -189,16 +189,32 @@ def add_line(text, line):
     return text[:m.end()] + (body + nl if body else '') + line + nl + (nl if nxt else '') + text[end:]
 
 
-def notes_problems(game, text=None):
-    """The format problems of games/GAME.md (text: that notes text instead of the file), each with the expected form."""
+def diff_of(learncheck, rel):
+    """(the notes at the merge base, every changed path, the new lesson files), or None without a merge base."""
+    base = learncheck.merge_base()
+    paths = learncheck.changed_files(base) if base else None
+    if paths is None:
+        return None
+    added = [p for p in paths if learncheck.lesson_file(p) and not learncheck._at_base(base, p)]
+    return learncheck._at_base(base, rel), paths, added
+
+
+def notes_problems(game, text=None, diff=None):
+    """The problems of games/GAME.md that stage close would fail on, each with the expected form: the format, and for the
+    file itself (or a given diff) the rules of the change. text: that notes text instead of the file; diff: diff_of()'s
+    triple instead of git's."""
     sys.path.insert(0, os.path.join(ROOT, 'tools'))
     import doccheck
     import learncheck
     rel = 'games/%s.md' % game
     if text is None:
         text = open(os.path.join(ROOT, rel), encoding='utf-8', newline='').read()
+        diff = diff or diff_of(learncheck, rel)
     import notesfill
     bad = learncheck.notes_check(rel, text)
+    if diff:                                                    # a tag or a lesson file the full check refuses
+        old, paths, added = diff
+        bad += learncheck.change_problems(rel, old.replace('\r\n', '\n'), text.replace('\r\n', '\n'), paths, added)
     bad += [x for x in [notesfill.problem(rel, text)] if x]
     rec = os.path.join(ROOT, 'docs', 'records', game + '.json')
     if not os.path.isfile(rec) or learncheck.rules_apply(json.load(open(rec, encoding='utf-8'))):
@@ -269,6 +285,11 @@ def selfcheck():
     sk = argparse.Namespace(stage='1', note='n', hours=None, calls=None, rounds=None, retries=0, cause=[], no_survey='design only, no survey yet')
     if 'survey skipped: design only, no survey yet' not in log_line(sk, '2026-01-02') or cost_entry(sk, '2026-01-02')['survey_skipped'] != 'design only, no survey yet':
         bad.append('--no-survey reason not recorded')
+    lesson = '## Lessons\n- [tool tools/runner.py] failed: a planted lesson for a tool that is not changed\n'
+    reach = lambda paths: [x for x in notes_problems('g', lesson, ('', paths, [])) if 'not changed in this diff' in x]
+    if not reach({'games/g.md'}) or reach({'games/g.md', 'tools/runner.py'}):
+        bad.append('--dry-run passes a [tool] lesson whose tool the diff does not change (or refuses one it does): %r'
+                   % reach({'games/g.md'}))
     try:
         causes()
     except (OSError, ValueError, KeyError) as x:
