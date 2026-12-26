@@ -436,6 +436,7 @@ def compose(ns, cells, edges=None, lines=None):
     ring = np.zeros((224, 288), bool)
     gone = np.zeros((224, 288), bool)
     pat = np.frombuffer(bytes(ns.pattern), np.uint8).reshape(128, 128)
+    own = ns.pages[WORK]
     for a in ns.attrs:
         if not a[3] & 0x80:
             continue
@@ -453,7 +454,9 @@ def compose(ns, cells, edges=None, lines=None):
             r[j, i] = True
         ring[y:y + h, x:x + w][on] = r[:h, :w][on]
         gone[y:y + h, x:x + w][on] = False      # drawn over an earlier sprite's left-out outline
-        for i, j in (lines or {}).get(p.tobytes(), ()):
+        slot = (a[3] & 63) * 2 + (a[4] >> 6 & 1)
+        tile = own[0x600 + slot] | own[0x680 + slot] << 8            # not-address: asm W_OWNL, W_OWNH: the place's tile
+        for i, j in (lines[tile] if lines is not None and tile < len(lines) else ()):
             if i < w and j < h:
                 gone[y + j, x + i] = True
     top, off, ring = top[32:, 32:], off[32:, 32:], ring[32:, 32:]

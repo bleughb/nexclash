@@ -340,7 +340,7 @@ class Tiles:
     """The patterns, each once. .add(values, x, y) -> its number, NOTILE when nothing is in it."""
 
     def __init__(self):
-        self.data, self.index, self.edges, self.lines = [], {}, {}, {}
+        self.data, self.index, self.edges, self.lines = [], {}, {}, []
 
     def add(self, val, x, y, edge=(), line=(), room=()):
         t = bytearray(PATLEN)
@@ -352,14 +352,15 @@ class Tiles:
         ring = {(p - x, q - y) for p, q in edge if x <= p < x + 16 and y <= q < y + 16}
         self.edges[t] = self.edges.get(t, ring) & ring              # the outline's dots outside the game's own box, for the verifier
         gone = {(p - x, q - y) for p, q in line if x <= p < x + 16 and y <= q < y + 16}
-        self.lines[t] = self.lines.get(t, gone) & gone              # where the build leaves the background for a black dot
         need = frozenset((p - x, q - y) for p, q in room if x <= p < x + 16 and y <= q < y + 16)   # where an outline could go
-        if not any(t) and not need:
+        if not any(t) and not need and not gone:
             return NOTILE
-        if (t, need) not in self.index:             # one pattern only for figures that would outline it alike
-            self.index[t, need] = len(self.data)
+        key = t, need, frozenset(gone)
+        if key not in self.index:       # one tile only for figures that would outline it alike and leave the same dots out
+            self.index[key] = len(self.data)
             self.data.append(t)
-        return self.index[t, need]
+            self.lines.append(key[2])   # by tile number: where the build leaves the background for a black dot of the mask
+        return self.index[key]
 
 
 def compile_art(pics, extras, sets, cmap=None, ring=True):
