@@ -128,7 +128,7 @@ Later missions (separate loads, password RECOVERY), pause, game-over, password s
 ## Friction
 - reuse: [none: survey reused]
 - retries: [local: causes verifier-mistake (log sized from a short range, killed the first full run), design-change (K-window debt and attribute burst, see Design changes), environment (the builder's 0-updates was one shared card image, a pace-meter set-up fault); five full-verify runs in all, each failure is in a failed lesson]
-- environment: [none: none]
+- environment: [none: nothing new]
 - hand-rolled: [none: disassembly with sna2skool]
 - scratch: [local: probes p5.py, prof.py, prof2.py (free-span driver, two stack/time profilers) were dropped: hard-coded input paths and spans, their answers are in the Lessons and the verify's own counters]
 
