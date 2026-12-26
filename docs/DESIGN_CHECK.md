@@ -9,7 +9,7 @@ them before anything is built.
 One line a step. OK: proved over the whole recording. FAULT: the design is wrong there. CANNOT SAY: the design lacks what the step
 needs, or the recording never showed it; this is never an OK. NOT READY: a required fact is missing (named). Exit 0, 1, 3, 4.
 Details and pictures: `check/STEP.txt`, `check/*.png` beside the design (`--out DIR`). LOOK at identity.png.
-Stage A1 (`check`) runs the quick steps, proof, faults, edges, kinds and slowdown: NOT READY and FAULT stop it; each CANNOT SAY needs a line in the notes,
+Stage A1 (`check`) runs the quick steps, proof, faults, edges, kinds, hidden, list and slowdown: NOT READY and FAULT stop it; each CANNOT SAY needs a line in the notes,
 `- Design check STEP: <what you found yourself, with the address>`. A run begun before this step, and a route that converts no figure, are not asked.
 
 ## How to fill it in
@@ -45,10 +45,13 @@ A figure entry: `name`, `kind`, `picture` (address, list of them, or `{"first": 
 | `timing` `{"at", "first_t", "line_t", "new_t", "up"}`: the original's copy, T-states to its first line and for each line; `new_t` the design's | proof, faults |
 | `drawers` `[{"name", "entry", "key": [expressions], "t", "r", "must": [[key values]], "force": [{"b": 2}]}]`: T-states and opcode fetches by formula | rcount |
 | `model`: a Python file beside the design | below |
+| `list` (one entry for each thing in the game's own list of figures): `at` (where the design reads it), `first`, `size`, `count`; `x`, `y` (screen dot, top left) and `when` (it gives a sprite), with ix the entry's address; `near` (8); `kept` `{"x", "y", "width", "lines", "when"}` for a design that keeps a figure until the game writes its place again: the dots each entry writes | list |
+| `hidden` `{"0x8414": "what the design does there", "0x9100-0x91FF": "..", "ink": ".."}`: the places (the instruction that writes the screen; `ink`: ink = paper) that take a shown figure off; `{}` says there is none | hidden |
+| `figure_frames`: frames of each recording the two steps above replay (20000; 0: all) | list, hidden |
 | `loop`: the address every pass of the main loop reaches once; `routines` `{"0x9000": "sound: the engine noise"}` (`drawing`, `sound`, `waiting` or `game`) overrules the step's guess for a routine and all it calls; `in_play` | slowdown |
 
 A game that builds its pictures in a way no field covers brings a `model` file: functions there replace those of `Design` in nexclash/designfile.py
-with the same name (`stops`, `check`, `identities`, `kind_colours`, `own_colour`, `pictures`, `beam`, `in_play`), and `proof` says `{"model": true}`.
+with the same name (`stops`, `check`, `identities`, `kind_colours`, `own_colour`, `pictures`, `beam`, `in_play`, and `shape(m, picture)` -> (kind, ink, body, dots right, dots down) or None, the figure a draw puts up), and `proof` says `{"model": true}`.
 The required fields stay required.
 
 ## The steps
@@ -67,6 +70,8 @@ The required fields stay required.
 | changes | pictures of each large screen change, to be looked at | |
 | colour, kinds | the original's colours of the player and of each kind; a wrong `colour` is a FAULT | |
 | keys | every key and half row from states in play | |
+| list | each figure the original drew that stands on its screen dot for dot has an entry in what the design read before (or kept). A list of changes only fails: a figure standing still is not in it. Partly covered figures are not asked about. A design that takes figures at the draws has no `list`: say so in the notes. `kept` does not see a screen change outside the list (a new room): a kept place may stay too long | |
+| hidden | every place that takes a shown figure off the screen is in `hidden`. A figure drawn again close by moved and is not counted, so a hiding in the very frames of a move goes unseen; an end the recording never reaches is not covered | |
 | find | not a check: unused stretches of memory (only when named) | |
 | slowdown | not a proof: does the original slow down in busy scenes, and where the time goes (drawing, sound, game code, waiting, by routine). Information for the design, never a FAULT, and it stops stage A1 only when `loop` is missing; CANNOT SAY without `loop`, under 200 passes in play, or when the recording never gets busy. Read STEP.txt; `?` marks a guess (nexclash/designstep_slowdown.py says how far to trust the times) | |
 

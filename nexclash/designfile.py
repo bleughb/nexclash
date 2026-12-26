@@ -416,6 +416,15 @@ class Design:
     def check(self, fault, sink=None):
         return Check(self, fault, sink)
 
+    def shape(self, m, a):
+        """The figure a draw with the picture value `a` puts up now -> (kind, ink dots, body, dots right and down of x, y) or None
+        (the steps list and hidden). A model file replaces it for pictures no "figures" entry can say."""
+        f = self.by_picture.get(a)
+        if f is None:
+            return None
+        ink, body = f.decode(f.view(m), a)
+        return f.kind, ink, body, 0, 0
+
     def identities(self):
         """[(label, lit dots, body, colour, kind)] of every picture"""
         m = sim.openstart(self.RECS[0])
