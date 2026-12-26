@@ -5399,10 +5399,15 @@ def _early_static(ctx):
         if visiblecheck.applies(rec) and not rec.get('verified') and 'visiblecheck' not in src:
             return 'nexclash/%s.py never calls visiblecheck.report(): no verified stamp (docs/ENGINE_CONTRACT.md)' % engine
         return None
+
+    def site_names(_):
+        return _b1_files(ctx) if _exists(ctx, 'docs/sites/%s.json' % slug) else None    # no table: the build step says so
     return [('Blitter line', _b2_notes, 'WARN', NOT_BY_CHECK)] * b2_ + [
         ('card budget', _card_budget, 'WARN', NOT_BY_CHECK)] + [
         ('record', _b2_record, 'WARN', NOT_BY_CHECK), ('views', _views_fresh, 'WARN', NOT_BY_CHECK)] * b2_ + [
         ('approved defaults', _b2_defaults, 'WARN', NOT_BY_CHECK),
+        ('site names', site_names, 'FAIL', NOT_BY_CHECK),
+        ('open calls', _open_disposed, 'WARN', NOT_BY_CHECK),
         ('IM 2 vector', lambda c: _im2_vector(c, reports=False), 'FAIL', NOT_BY_CHECK),
         ('colour rule', colour_rule, 'FAIL', 'the upload check refuses it'),
         ('own bytes lines', own_bytes, 'FAIL', NOT_BY_CHECK), ('look moment lines', moments, 'WARN', NOT_BY_CHECK),
