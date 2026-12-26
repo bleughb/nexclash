@@ -4262,7 +4262,8 @@ def _start(argv, log, env=None):
     if env:
         kw['env'] = dict(os.environ, **env)
     if os.name == 'nt':
-        kw['creationflags'] = 0x00000008 | 0x00000200      # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        # not DETACHED_PROCESS: a job without any console opens an empty Terminal window for each program it starts
+        kw['creationflags'] = 0x08000000 | 0x00000200      # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
     else:
         kw['start_new_session'] = True
     PROCS[log] = subprocess.Popen(cmd, **kw)
@@ -7327,12 +7328,18 @@ def selfcheck_trials():
             c_ok = c_kept and c_msg and DROP_KEY in c_msg and routed(cc)
             cs_ = a0ctx(rec('edited2.rzx', os.path.join(t, 'edited_rec.z80')), os.path.join(t, 'edited_rec.z80'), gf, mode='single')
             s_msg = _a0_rzx_code(cs_, [[0x8000, 0x800F]])             # single mode: the `- Snapshot code:` line is asked, nothing dropped
-            blank = a0ctx(r_ok, gs, os.path.join(t, 'good.z80'))      # no start state named yet: proved, nothing to compare
-            blank['run']['snapshot'] = None
+            blank = a0ctx(r_ok, gs, gs)      # no start state named yet: proved, nothing to compare
+            blank['run'].update(snapshot=None, rzx_proof=None)
+            held_ = recproof.prove, globals()['_notes'], globals()['_a0_file']
+            recproof.prove = lambda p, z: {'ok': True, 'segment': 0, 'frame': 0, 'parts': 1, 'line': 'held'}
+            globals()['_notes'] = lambda ctx: ''
+            globals()['_a0_file'] = lambda ctx: (gs, None, None)
             try:
                 _a0_recording(blank)
             except KeyError as e:
                 want(False, 'A0: a run with no snapshot crashed on the recording proof: %s' % e)
+            finally:
+                recproof.prove, globals()['_notes'], globals()['_a0_file'] = held_
             sub = a0ctx(r_ok, gs, os.path.join(t, 'Game (named).tzx'))  # (5) the named file is absent: a substitute in its folder
             s_why = _a0_recording(sub)
             put('games/zed.md', a0_notes + '- File to process: game.z80: the tzx is absent; 165/165 code chunks of this z80 in the recording\n')
