@@ -749,36 +749,6 @@ def is_rainbow_z80n(snap):
 
 
 # ----------------------------------------------------------------------------
-# rainbow  (is_rainbow)
-# ----------------------------------------------------------------------------
-
-rainbow__HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def rainbow__profile_path():
-    for p in (os.path.join(rainbow__HERE, '..', 'docs', 'profiles', 'rainbow_islands.json'),
-              os.path.join(rainbow__HERE, 'rainbow_islands.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('rainbow_islands.json profile not found')
-
-
-def rainbow_load_profile():
-    return json.load(open(rainbow__profile_path()))
-
-
-def rainbow_identify_rb(mem):
-    """mem: 64K view with bank 0 at C000. True if the Rainbow Islands list walker is present."""
-    sg = rainbow_load_profile()['signature']
-    a, sig = sg['addr'], bytes.fromhex(sg['bytes'])
-    return bytes(mem[a:a + len(sig)]) == sig
-
-
-def is_rainbow(snap):
-    return snap.machine != '48K' and rainbow_identify_rb(mem64(snap))
-
-
-# ----------------------------------------------------------------------------
 # wally2  (is_wally2)
 # ----------------------------------------------------------------------------
 
@@ -802,38 +772,6 @@ def is_wally2(snap):
         if snap.machine == '48K':
             return wally2_identify(bytes(snap.memory[0:65536]))      # the clean release: auto wraps it (to128)
         return wally2_identify(wally2_mem64(snap))
-    except FileNotFoundError:
-        return False
-
-
-# ----------------------------------------------------------------------------
-# wally  (is_wally)
-# ----------------------------------------------------------------------------
-
-wally__HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def wally__profile_path():
-    for p in (os.path.join(wally__HERE, '..', 'docs', 'profiles', 'everyones_a_wally.json'),
-              os.path.join(wally__HERE, 'everyones_a_wally.json')):
-        if os.path.exists(p):
-            return p
-    raise FileNotFoundError('everyones_a_wally.json profile not found')
-
-
-def wally_load_profile():
-    return json.load(open(wally__profile_path()))
-
-
-def wally_identify_wally(mem):
-    sg = wally_load_profile()['signature']
-    a, sig = sg['addr'], bytes.fromhex(sg['bytes'])
-    return bytes(mem[a:a + len(sig)]) == sig
-
-
-def is_wally(snap):
-    try:
-        return snap.machine != '48K' and wally_identify_wally(mem64(snap))
     except FileNotFoundError:
         return False
 
@@ -1384,21 +1322,6 @@ def cyclone_load_profile():
 def is_cyclone(snap):
     try:
         return enginekit.signature_matches(snap, cyclone_load_profile(), '48K')
-    except (FileNotFoundError, KeyError):
-        return False
-
-
-# ----------------------------------------------------------------------------
-# incredible_shrinking_fireman_add_GPT6_ASTRA  (is_incredible_shrinking_fireman_add_GPT6_ASTRA)
-# ----------------------------------------------------------------------------
-
-def incredible_shrinking_fireman_add_GPT6_ASTRA_load_profile():
-    return enginekit.load_profile('incredible_shrinking_fireman-add-GPT6_ASTRA')
-
-
-def is_incredible_shrinking_fireman_add_GPT6_ASTRA(snap):
-    try:
-        return enginekit.signature_matches(snap, incredible_shrinking_fireman_add_GPT6_ASTRA_load_profile(), '48K')
     except (FileNotFoundError, KeyError):
         return False
 

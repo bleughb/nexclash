@@ -37,7 +37,7 @@ Layers - never mix their facts:
   $NEXCLASH_REFERENCE or ../specnext/reference (nexclash/common.py); shared files once in _common/.
   Each record (docs/records/<game>.json) names its files (path + MD5); selftest refuses a wrong MD5.
 - What a build reads (records `modules` / `data`): engines read their own docs/profiles/<game>.json
-  (chuckie, wally, rainbow, commando); the TID / Dizzy profiles in docs/profiles are documentation
+  (chuckie, wally2, commando); the TID / Dizzy profiles in docs/profiles are documentation
   of identify()'s result (builds recompute them; dizzy5_spellbound_dizzy.json feeds only the Dizzy V
   asm check); build.py reads nexclash/templates.json; nexclash.py reads nexclash/evidence.json
   (TID stack evidence) only when analysing, not in a `--decisions` rebuild.
@@ -225,7 +225,7 @@ sprite .nex -> verify (each RZX) -> report. Refuses instead of guessing.
 | dizzy1.py | Dizzy1Patch, verify, unit_tests, auto, capture / sheet / preview | Dizzy 1 XOR engine: every figure on Layer 2 via a 1-bit shadow screen (ULA ^ shadow = the original); the template for pure-XOR engines |
 | dizzy5.py | identify5, analyse5, patch class, verify5 (+ _converges) | Dizzy V engine (ISR-driven masked sprite); nexclash.py _auto_dizzy5 drives it |
 | dizzy6.py | layout, relocated_copy, Dizzy6Patch(prof, mem, tail, undo_size), first_access(rzx, lo, hi), mirror_selftest | 'tid_mirror' (Dizzy 6): TidPatch slot1 + unpatched plotter/eraser copy at 0x2000 for the mirror calls; nexclash.py _auto_dizzy6 drives it (analysis + first-access pass per RZX, tail in undo buffer, verify, 780-case mirror selftest) |
-| chuckie.py / wally.py / rainbow.py / commando.py / midres.py | engine modules: patch class, verify, unit tests, auto(...) | dedicated engines, one games/<game>.md each; harnesses stay per engine (C4) |
+| chuckie.py / wally2.py / rainbow_z80n.py / commando.py / midres.py | engine modules: patch class, verify, unit tests, auto(...) | dedicated engines, one games/<game>.md each; harnesses stay per engine (C4) |
 | simrun / snapinfo / memscan / isrinfo / drawcost / preview | see C4 | shared analysis commands inspect / scan / isr / cost / preview |
 | loader.py | prerun(rzx, test, out_z80) -> (path, frame, pc) | loader-stage snapshots: replay until test(mem) (engine live), finish LDIR, save state. MUST be present |
 | nextboot.py | boot(nex, pc), check(nex, z80, patch, tail) | simulated Next boot of a built .nex (MMU, legacy paging, $8C alt ROM, NEXTREG); run by every sprite build (`Boot` line; MISMATCH fails selftest) |
@@ -389,7 +389,7 @@ Hardware to confirm
 38. NEXLOAD overwrites the 48K printer buffer (0x5B00-0x5BFF: NextZXOS paging routines + system
    variables) after loading bank 5 (Match Day, hardware 2026-10-20: icons and team names lost, plain
    build too). Fixed per game by z80tonex `keep_printer_buffer` (opt-in, so no other output changed).
-   Untested, non-zero bytes there: dizzy1 (90; plays on hardware), wally/wally2 (26), jetpac (12), lode_runner
+   Untested, non-zero bytes there: dizzy1 (90; plays on hardware), wally2 (26), jetpac (12), lode_runner
    (4); turning it on changes MD5s (maintainers decide). NextZXOS 2.10 (2026-11-22) wrote only 0x5B00-0x5B65
    for JSW and Robin: the model stays whole-page (nextboot.NEXLOAD_PRINTER).
 

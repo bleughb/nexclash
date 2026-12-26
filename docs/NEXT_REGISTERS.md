@@ -101,7 +101,7 @@ References:
 What nexclash uses (NEXTREG does NOT change the register selected on port 0x243B, so a hook's
 NEXTREGs never disturb a game's own 0x243B/0x253B access): `NEXTREG n,n` (ED 91 reg val, 20 T) and `NEXTREG n,A` (ED 92 reg, 17 T) in
 every hook, stub and tail, and SWAPNIB (ED 23) in the Rainbow hooks only (since 4dce14af; simulated
-by rainbow._swapnib, exhaustive self-test + a SWAPNIB-as-NOP control). Nothing else (asm sources:
+by z80n.py, exhaustive self-test + a SWAPNIB-as-NOP control). Nothing else (asm sources:
 `grep -i -E "swapnib|mirror|mul |outinb|pixel|ldirx|ldix|test |bs[lr]"` asm/*.asm).
 
 BLOCK I/O FLAGS (documented): on the Next only ZF is reliable after INI/IND/INIR/INDR/OUTI/OUTD/OTIR/

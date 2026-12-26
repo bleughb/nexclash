@@ -3,7 +3,6 @@
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
 Every game's verified outputs (`selftest.py` rebuilds them; the record says how):
 
-- Rainbow Islands (128K) (rainbow): `rainbow.nex` 66d3262c22b7a3a7e38acb01b1146186, `rainbow_sprites.nex` 7a751370fc7422aa4f6d79ae73cec21b, `rainbow_sprites_diag.nex` 3bf9d2a3f51c18a39e2bc2c9e645d02e; verified 2026-10-13
 - Rainbow Islands (128K, Z80N) (rainbow_z80n): `rainbow_z80n.nex` 66d3262c22b7a3a7e38acb01b1146186, `rainbow_z80n_sprites.nex` 391128c5f5b6215c254661fd8e6951b1, `rainbow_z80n_sprites_diag.nex` fac541b2e36dc9f7df3e003a382def36; verified 2026-11-08
 - Rambo (rambo): `rambo.nex` 415bec0fff4c750e7e9847a3e42fbf9c, `rambo_sprites.nex` f2dcfb9dc70a9f334402faf098509032, `rambo_enhanced.nex` 42c234ddd73912b69e8954315ed1a422; verified 2026-12-02 (machine-played)
 - Renegade (128K) (renegade): `renegade.nex` 59c50d991f292728f95a59170196959c, `renegade_sprites.nex` 99f6d3abbb8f34ff8d6c1d28e6497b53, `renegade_sprites_nooutline.nex` 99f6d3abbb8f34ff8d6c1d28e6497b53, `renegade_sprites_blackoutline.nex` 4e9b74e76a5467ce4556bc04cb7366c2, `renegade_enhanced.nex` d032ec5d0286ad68d32fef2f96b4018f; verified 2026-12-02 (machine-played)

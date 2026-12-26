@@ -53,10 +53,8 @@ ENGINES = [
     ('nodes_of_yesod', 'is_nodes_of_yesod', None),
     ('arc_of_yesod', 'is_arc_of_yesod', None),
     ('pyjamarama', 'is_pyjamarama', None),
-    ('rainbow_z80n', 'is_rainbow_z80n', lambda a: getattr(a, 'engine', None) != 'rainbow'),  # Rainbow Islands (128K), Z80N
-    ('rainbow', 'is_rainbow', None),                                      # Rainbow Islands: deprecated (--engine rainbow)
-    ('wally2', 'is_wally2', lambda a: getattr(a, 'engine', None) != 'wally'),  # Everyone's a Wally, updated
-    ('wally', 'is_wally', None),                                          # Everyone's a Wally (frozen: --engine wally)
+    ('rainbow_z80n', 'is_rainbow_z80n', None),                            # Rainbow Islands (128K), Z80N
+    ('wally2', 'is_wally2', None),                                        # Everyone's a Wally, updated
     ('chuckie', 'is_chuckie', None),                                      # Chuckie Egg (48K)
     ('dan_dare', 'is_dan_dare', None),                                    # Dan Dare: Pilot of the Future (48K)
     ('rambo', 'is_rambo', None),                                          # Rambo (48K)
@@ -85,7 +83,6 @@ ENGINES = [
     ('matchday_v2', 'is_matchday_v2', lambda a: getattr(a, 'altrom_fill', None) == 'whole'),  # Match Day: opt-in rework of matchday
     ('matchday', 'is_matchday', None),                                    # Match Day (48K)
     ('cyclone', 'is_cyclone', None),                                      # Cyclone (48K)
-    ('incredible_shrinking_fireman_add_GPT6_ASTRA', 'is_incredible_shrinking_fireman_add_GPT6_ASTRA', lambda a: getattr(a, 'z80', '').endswith('-add-GPT6_ASTRA.z80')),
     ('incredible_shrinking_fireman_add_opus', 'is_incredible_shrinking_fireman_add_opus', None),  # The Incredible Shrinking Fireman (48K)
     ('atic_atac_v14', 'is_atic_atac_v14', None),                          # Atic Atac v1.4: opt-in rework (v1.3 + pace limiter; NEXCLASH_REWORK)
     ('atic_atac_v13', 'is_atic_atac_v13', None),                          # Atic Atac v1.3: opt-in rework of atic_atac (NEXCLASH_REWORK)

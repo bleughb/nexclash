@@ -67,7 +67,7 @@ def artifact_state(path):
 
 def output_paths(out, name, since=None):
     """(plain, sprite build) of a build in `out`: NAME.nex and NAME_sprites.nex, or the names its engine declared in
-    NAME_outputs.json (docs/ENGINE_CONTRACT.md "Outputs"; Fireman ASTRA). since: a declaration written before it is
+    NAME_outputs.json (docs/ENGINE_CONTRACT.md "Outputs"; Atic Atac v1.4). since: a declaration written before it is
     an earlier build's, not this one's (nxcout.manifest's rule), and is ignored."""
     plain, spr = name + '.nex', name + '_sprites.nex'
     decl = os.path.join(out, name + '_outputs.json')
@@ -79,7 +79,7 @@ def output_paths(out, name, since=None):
 
 def match_release(known, got):
     """The release of this snapshot whose outputs `got` ({kind: md5}) reproduces, or None. Every release counts: a
-    frozen or alternate release shares the snapshot (Everyone's a Wally, Fireman OPUS / ASTRA, Rainbow)."""
+    frozen or alternate release shares the snapshot (Jetpac v1.1, Atic Atac v1.3 / v1.4)."""
     variants = known.get('variants') or [dict(known, record=known.get('doc'), args=[])]
 
     def same(v):                                # its sprite build, and every other build it pins (a rework may pin no
