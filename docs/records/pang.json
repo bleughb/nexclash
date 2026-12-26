@@ -63,7 +63,7 @@
   },
   "sprites_nooutline": {
    "file": "pang_nooutline.nex",
-   "md5": "b77a44c3121d154a2b12629df911b223"
+   "md5": "53ee9e73be61dfd222dd10ebeb16065c"
   },
   "sprites_yellow": {
    "file": "pang_yellow.nex",
@@ -138,7 +138,7 @@
   "sources": "b8a85cee25e0df28",
   "outputs": {
    "sprites": "0ac348b7db5c78e38bcac57700bfddf6",
-   "sprites_nooutline": "b77a44c3121d154a2b12629df911b223",
+   "sprites_nooutline": "53ee9e73be61dfd222dd10ebeb16065c",
    "sprites_yellow": "cb659461af55466a77122427b6b0b289",
    "sprites_magenta": "c04f4a0dcb290f7aa8b124e9ee2a46ac"
   }
@@ -205,7 +205,7 @@
     "build": "0ac348b7db5c78e38bcac57700bfddf6",
     "note": "not recorded",
     "builds": {
-     "sprites_nooutline": "b77a44c3121d154a2b12629df911b223",
+     "sprites_nooutline": "53ee9e73be61dfd222dd10ebeb16065c",
      "sprites_yellow": "cb659461af55466a77122427b6b0b289",
      "sprites_magenta": "c04f4a0dcb290f7aa8b124e9ee2a46ac"
     },
@@ -227,7 +227,7 @@
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
    "nexclash/build.py": "44f7890e3c16fd7f",
-   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/buildcore.py": "d43da97be3050424",
    "nexclash/codescan.py": "cf8b5411c5c0e595",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "89a6e1bec1fb22c7",
@@ -240,16 +240,17 @@
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
    "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "30d9b752cc9dbcfd",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/pang.py": "170f9daacfff380d",
-   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/pang.py": "280ae2f9b1299c7e",
+   "nexclash/recolour.py": "982b91f047ba1217",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
    "nexclash/runchecks.py": "9184ae00fe371f50",
@@ -267,12 +268,12 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "f528c7c3064530ae",
-   "proof": "a428feb3b6c0d023",
+   "recipe": "bef64cd0685dc8da",
+   "proof": "66646063fe464f08",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "97bf15acc7552aa5"
   },
-  "date": "2026-12-25",
+  "date": "2026-12-26",
   "accepted": "pang",
   "via": "registered"
  }
