@@ -537,15 +537,36 @@ def site_addrs(sites):
     return sorted(set(out))
 
 
+def screen_png(scr):
+    """A 6912-byte ULA screen -> PNG bytes, 512x384. Written here: this file is one of games' dependencies, and the
+    picture tools (looksbs) bring a development-only module with them."""
+    import struct
+    import zlib
+    pal = bytes((255 if i & 8 else 205) * (i >> b & 1) for i in range(16) for b in (1, 2, 0))
+    rows = bytearray()
+    for y in range(192):
+        a = ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2)
+        row = bytearray(1)                                      # filter: none
+        for x in range(32):
+            at, bits = scr[6144 + y // 8 * 32 + x], scr[a + x]
+            for k in range(8):
+                row += bytes([(at >> 3 & 8) | (at & 7 if bits & (0x80 >> k) else at >> 3 & 7)]) * 2
+        rows += row * 2
+
+    def chunk(tag, data):
+        return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data))
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 512, 384, 8, 3, 0, 0, 0)) + chunk(b'PLTE', pal)
+            + chunk(b'IDAT', zlib.compress(bytes(rows))) + chunk(b'IEND', b''))
+
+
 def screen_note(sim, folder, who):
     """The screen the run ended on, saved in folder -> words for the fault line ('' without a folder)."""
     if not folder:
         return ''
-    from .looksbs import png_bytes, scaled, ula_picture
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, 'dryrun_%s.png' % who)
     with open(path, 'wb') as f:
-        f.write(png_bytes(*scaled(ula_picture(bytes(sim.memory[0x4000 + i] for i in range(6912))), 2)))
+        f.write(screen_png(bytes(sim.memory[0x4000 + i] for i in range(6912))))
     return '. The screen it ended on: %s' % path
 
 
