@@ -1,0 +1,166 @@
+{
+ "name": "swiv",
+ "game": "SWIV (128K)",
+ "doc": "swiv.md",
+ "engine": "swiv",
+ "reference": "swiv",
+ "inputs": {
+  "snapshot": {
+   "name": "swiv.z80",
+   "md5": "a7f1f17584ea055f36e2bf030e760fa2",
+   "path": "swiv/swiv.z80",
+   "note": "the game in play in area 1, from the start of the recording"
+  },
+  "recordings": [
+   {
+    "name": "swiv.rzx",
+    "md5": "8a923e7a530550344c9584ac520aed54",
+    "path": "swiv/swiv.rzx",
+    "role": "verify: areas 1 and 2 to the end, one player"
+   },
+   {
+    "name": "swiv2.rzx",
+    "md5": "e5f361af5eb0ec975af5b4f761677f01",
+    "path": "swiv/swiv2.rzx",
+    "role": "verify: areas 3 and 4 to the ending, the table of scores and the menu, one player"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "areas 3 and 4",
+    "files": [
+     {
+      "name": "swiv_areas34.tap",
+      "md5": "dbc69dc97ac8b1437aee89c831ca4530",
+      "path": "swiv/swiv_areas34.tap",
+      "note": "not a dump of a tape: the two blocks of areas 3 and 4 written to a .tap from the start of the second recording; the engine takes any tape that holds them, by content"
+     }
+    ]
+   }
+  ]
+ },
+ "modules": [
+  "swiv"
+ ],
+ "own_modules": [
+  "swiv"
+ ],
+ "data": [
+  "asm/swiv_hooks.asm",
+  "docs/profiles/swiv.json",
+  "docs/sites/swiv.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "swiv.rzx",
+   "swiv2.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: at every hook the original's code and the build's from one state (registers with R, all memory); at every copy of the picture each figure dot, shot dot, outline and ground colour of the sprite layer against the game's own pictures, and the raster line at which sprites change; every hook at every speed; registers behind each hook; two players, shields and triple shots forced; the fades and the closing picture; the tape hook for four areas; a painted figure; 8 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "swiv.nex",
+   "md5": "41baad69dab9d90193403ee9d3236820"
+  },
+  "sprites": {
+   "file": "swiv_sprites.nex",
+   "md5": "a7723fc975315c369d72d93c14668767"
+  },
+  "sprites_outlines": {
+   "file": "swiv_outlines.nex",
+   "md5": "0e751a34a93371099832fd6b69766ff3"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "SWIV (128K)",
+  "engine_col": "swiv (swiv.md)",
+  "build": "swiv_sprites.nex (players, enemies, explosions and shots as sprites in fixed colours; picture and sprites change together; all four areas without a tape)",
+  "software": "Verified against the recordings",
+  "hardware": "Not tested.",
+  "next": "The game's own tape file in place of the one made from the second recording; a hardware round; then B3."
+ },
+ "checks": [
+  "asm2profile:swiv"
+ ],
+ "techniques": [
+  {
+   "application": "swiv.show",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "buffer to the screen by a fast copy and all sprites in one border, before the beam reaches the window",
+   "phases": []
+  },
+  {
+   "application": "swiv.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks at 28 MHz, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "swiv.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R counted for every plot, its ground, the shots and the copy",
+   "phases": []
+  },
+  {
+   "application": "swiv.shots",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "first half only: the shots' XOR is left out and they become sprites",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/swiv.md#build"
+   ],
+   "coverage": "600 updates on an emulator, both builds side by side",
+   "result": "a pass lasts as long as the original's: the time saved is counted and waited out behind the copy"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/swiv.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "both recordings played again without any figure or shot",
+   "result": "the game reads no figure dot back"
+  },
+  "decision": "figures and shots noted at the one plotter and the three lists, shown as sprites with the fast copy in the border",
+  "next_experiment": "hardware: picture and sprites change together, the speed and the tape-free areas 3 and 4"
+ },
+ "built_from": {
+  "sources": "b9e75e2c862b46a3",
+  "outputs": {
+   "sprites": "a7723fc975315c369d72d93c14668767",
+   "sprites_outlines": "0e751a34a93371099832fd6b69766ff3"
+  }
+ },
+ "results": [
+  {
+   "application": "swiv.show",
+   "check": "registers, all game memory, every figure and shot dot of the sprite layer and the raster line of every change",
+   "scope": "both recordings and the forced scenes",
+   "evidence": "games/swiv.md#build",
+   "status": "pass",
+   "build": "a7723fc9"
+  }
+ ]
+}

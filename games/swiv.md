@@ -47,7 +47,7 @@ Moving figures: yes (player's helicopter, second player's jeep, helicopters, tan
 - Default 4: met: one fixed colour per kind, see Figure colours
 - Default 5: met: figures stay on show in a pause and at an area's end as in the original
 - Hide 0x6E40: the original keeps its figures +31 frames (recording): the fade goes over the 24 rows from the foot or from the top (R chooses), one row a frame, seven colours deep, and ends in black. The sprite window follows the last black row: its lower edge goes up by 8 lines a frame from the 6th frame on, or its upper edge down. The fade at an area's end comes 45 frames after the last picture (0x65E5), and the figures stay all that time.
-- Hide 0x649E: the original keeps its figures +12 frames (forced): at game over COLUMNS go black from both sides to the middle, two a step (loop to 0x64D6; L and 31 is the right one's place): the window closes with them. (The design said rows: wrong.)
+- Hide 0x649E: the original keeps its figures +12 frames (forced): at game over COLUMNS go black from both sides to the middle, two a step (loop to 0x64D6; L and 31 is the right one's place): the window closes with them. 
 - Hide 0x6480: the original keeps its figures +0 frames (recording): the screen is emptied; all sprites off
 - See-through effect: yes: the shots were XOR and changed over the ground; they become solid dots with a black line. All other figures have masks and blank their body; solid stays, the original look is an NXC option
 - Player colour: game ink 0, bright 0: black lines on the one paper of the ground (yellow, cyan, red, green, white) at every pass of both recordings; the inside is that paper, from the game's own list of strips (0xB2D6), as in the original; the second player's jeep the same, by code (0xC70E)
@@ -133,9 +133,12 @@ Moving figures: yes (player's helicopter, second player's jeep, helicopters, tan
 - hand-rolled: [deferred Open: reconsider when tools/mkrecord.py is next changed] the SPEC has no field for a tape set and a rerun drops one put in by hand: a wrapper added it.
 - scratch: [local: throwaway probes, nothing in them belongs to the toolkit] key census and screen dump scripts, dropped.
 
+## Open
+- tools/mkrecord.py: a tape set in the SPEC.
+
 ## Technique use
 - patch.restore-speed: used
-- patch.preserve-r: corrected: the restore's count is longer at the ring's end
+- patch.preserve-r: used
 - patch.display-atomic-switch: helped
 - patch.xor-overlay-keep-ula: used, first half only
 
