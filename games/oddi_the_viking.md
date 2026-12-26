@@ -3,7 +3,7 @@
 Techniques: `patch.scratch-redirect`, `patch.scenery-edge-masks`, `patch.pace-limiter`
 
 ## Next session
-Stage: B1 (the build), engine made and tested without the counted check. Next: the counted checks of B1, then B2. Inputs: oddi_the_viking.z80, oddi_the_viking.rzx (MD5 d8179d2e, 55360aa7). The hooks: asm/oddi_the_viking_hooks.asm; the verifier in nexclash/oddi_the_viking.py.
+Stage: B2 passed, beta 1.0. Next: a test on a board (the pause and the room's dissolve over figures too). Inputs: oddi_the_viking.z80, oddi_the_viking.rzx (MD5 d8179d2e, 55360aa7). The hooks: asm/oddi_the_viking_hooks.asm; the verifier in nexclash/oddi_the_viking.py.
 
 ## Snapshot and start (0b)
 128K; PC 56 (0x0038); IM 1, DI, I = 0x00; up to 30 bytes below the interrupted SP; border 0. Plain: oddi_the_viking.nex: tail at 0x652B (the survey's choice; NOT free: it lies in the clean-room buffer, see Memory scan); 0x5B00-0x5BFF kept (4 bytes the game reads there, first 0x5B5C); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
