@@ -184,7 +184,8 @@ def _parsed(path):
 
 # By-name imports a shared module makes on purpose and no build or verification runs: (importer, imported) -> why.
 # dma.py's command line is the QA check (python -m nexclash.dma), never reached from a build.
-BYNAME_OK = {('dma', 'dma_check'): 'QA command line, not part of the model'}
+BYNAME_OK = {('dma', 'dma_check'): 'QA command line, not part of the model',
+             ('controls', 'kb'): 'the self-check\'s kb-add test, never reached from a build'}
 _WRAPPERS = []
 
 
