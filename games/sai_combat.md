@@ -16,8 +16,8 @@ Plain .nex: built with the tail at 0x5C7A (its first byte is the top byte of the
 ## Suitability and coverage (stage 0)
 Moving figures: yes (two fighters; two seated onlookers animate). Clash measured SLIGHT (0.8% of frames): fighters take the scenery ink.
 GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never reached.
-- Open call 32185 -> 32519 (0x7DB9 -> 0x7F07): none. text printer (dan / score line), machine search did not reach it. Disposition: not yet (stage B1)
-- Open call 32188 -> 65222 (0x7DBC -> 0xFEC6): none. character printer by its code signature. Disposition: not yet (stage B1)
+- Open call 32185 -> 32519 (0x7DB9 -> 0x7F07): none. text printer (dan / score line), machine search did not reach it. Disposition: fallback: read in the code (after 0x7CF6): six digits of 7 lines each at 0x51A6 and 0x51B9, the two scores, lines 169-175 of the panel; no figure goes below the play area (line 143), so it stays on the ULA
+- Open call 32188 -> 65222 (0x7DBC -> 0xFEC6): none. character printer by its code signature. Disposition: fallback: read in the code: up to six 8-line marks and blanks at 0x50C6 and 0x50DA, lines 176-183 of the panel; it stays on the ULA
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
