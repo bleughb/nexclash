@@ -1,5 +1,5 @@
 """Sir Fred (Made in Spain, 1986, 48K) - engine 'sir_fred': every figure a hardware sprite over the game's own XOR
-pixels (patch.xor-overlay-keep-ula), in one fixed colour per figure (the hero dark white), its 1-pixel gaps black
+pixels (patch.xor-overlay-keep-ula), in one fixed colour per figure (the hero bright yellow), its 1-pixel gaps black
 (wider gaps see-through), inside a 1-pixel black outline (up, down, left, right; the shared NXC option `No figure outlines`
 turns the outline off). Facts and decisions: games/sir_fred.md; hooks: asm/sir_fred_hooks.asm;
 sites: docs/sites/sir_fred.json.
@@ -12,6 +12,7 @@ its rows (the asm's bwait, HOLDC). The room clear (local.room.clear) hides every
 figure without the mover. Two more ends without it: a blast's wipe and the closing curtain (HK, Model). The ULA keeps the game's own pixels and colours.
 """
 import collections
+import contextlib
 import functools
 import os
 
@@ -67,12 +68,12 @@ HK = {MOVER: ('e_mv', 4, 'mover'), CLEAR: ('e_clr', 3, 'clear'), WIPE: ('e_wip',
 SITE_NAMES = {MOVER: 'local.mover.entry', CLEAR: 'local.room.clear', WIPE: 'local.screen.wipe', BLAST: 'local.blast.done',
               CURTAIN: 'local.curtain.line'}
 INTER_SITE = {a + k: a for a, h in HK.items() for k in range(1, h[1])}
-# Colours (owner 2026-12-22: one colour a figure, the player dark white; games/sir_fred.md, Colours). Palette offsets:
-# ink + 8 x BRIGHT. Every graphic of the hero dark white (7): on land (the frame and the last frame) and swimming (two
+# Colours (one fixed colour a figure; the hero the original's bright yellow; games/sir_fred.md, Colours). Palette offsets:
+# ink + 8 x BRIGHT. Every graphic of the hero bright yellow (14): on land (the frame and the last frame) and swimming (two
 # halves of each); the second person, whom the game composes in the swimming buffer (24 rows, the swimmer's halves 16),
 # the bright yellow the original shows; every other graphic the colour its cells showed most over the whole recording,
 # fixed; a graphic not listed OTHER. Lines and outline colours: the asm's LINE_INK / OUTL_INK.
-HERO_COLOUR = 7
+HERO_COLOUR = 14
 OTHER_COLOUR = 14
 PERSON_COLOUR = 14
 GFX_COLOURS = {'local.gfx.f01': 14, 'local.gfx.f04': 10, 'local.gfx.f05': 14,
@@ -96,7 +97,7 @@ RECOLOUR = {'game': GAME, 'output': 'sprites', 'colours': COLOURS, 'clear': Fals
             'note': 'one fixed colour a figure type: hero, person, other, or a graphic f01-f22 of docs/sites/sir_fred.json'}
 PAINT_KEYS = ('hero', 'person', 'other') + tuple(sorted(k.rsplit('.', 1)[1] for k in GFX_COLOURS))
 scenery_map = scenerypaint.ula_map      # the rooms' colours are the screen's cells; their tiles go straight to the screen
-COLOUR_NOTE = ('fixed per figure, never read from the screen: the hero dark white (7) on land and swimming, every '
+COLOUR_NOTE = ('fixed per figure, never read from the screen: the hero bright yellow (14) on land and swimming, every '
                'other graphic one colour (the table in nexclash/sir_fred.py, GFX_COLOURS); 1-pixel gaps (lines) and the 1-pixel outline (up, down, '
                'left, right) black (the asm\'s LINE_INK, OUTL_INK); wider gaps see-through')
 
@@ -109,6 +110,9 @@ def gkey(de, rows):
 def colour(de, rows):
     """The palette offset of a figure drawn from graphic address de, rows high (fixed: never the screen's)."""
     cols, other = _drawn(rc.build_colours_path(COLOURS))
+    if _CONTROL:
+        m = {k: e[2][0] for k, e in _CONTROL[0].items()}
+        cols = {a: m.get(_KEY[a], c) for a, c in cols.items()}
     return cols.get(gkey(de, rows), other)
 
 
@@ -950,7 +954,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
             at = (h.get(PLACE), h.get(PLACE + 1)) if kind == 'mover' and h.get(PLACE) == R[7] and (
                 h.get(PLACE + 1) == R[6]) and R[5] | R[4] << 8 != GRAVE else None
             rows = R[3]
-            pg = h.ns.page                      # one colour a figure, the hero dark white (owner 2026-12-22)
+            pg = h.ns.page                      # one colour a figure, the hero bright yellow
             for i in range(min(pg[V_N], NLIVE)):
                 e = LIVE0 + 8 * i
                 de, pal = gkey(pg[e + 6] | pg[e + 7] << 8, pg[e + 2]), pg[e + 4]
@@ -962,7 +966,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0, outline=True):
                 if pg[e + 5]:
                     continue
                 if de in HERO and pal != hero:
-                    h.fail('the hero not dark white', (pal,))
+                    h.fail('the hero not bright yellow', (pal,))
                 if (pg[e], pg[e + 1]) == at and pg[e + 2] == rows and pal != hero:    # whatever graphic: a new state
                     h.fail('the figure at the hero\'s place in another colour', ('%04X' % de, pal))
             c['figure colours checked'] += min(pg[V_N], NLIVE)
@@ -1246,6 +1250,22 @@ NEGATIVES = (   # (name, hook label, replacement bytes): each must be caught by 
 )
 
 
+# The hero and the second person share bright yellow, so the fault that gives the second person the swimming hero's entry
+# changes no pixel by default: its control runs with the person painted another colour (build and model alike).
+PERSON_APART = {'person': [0, 0, [9] * 8]}
+_CONTROL = []                   # the colour map of the control running (the model's side), if it has its own
+
+
+@contextlib.contextmanager
+def _model_colours(paint):
+    """The model reads the control's colour map while the control runs."""
+    _CONTROL[:] = [paint] if paint else []
+    try:
+        yield
+    finally:
+        del _CONTROL[:]
+
+
 def negative_patches(patch):
     out = []
     for name, sym, new in NEGATIVES:
@@ -1260,7 +1280,10 @@ def negative_patches(patch):
         else:
             off = a - ROM_ORG
             rom[off:off + len(new)] = new
-        out.append((name, Patch(patch.prof, bytes(rom), bytes(page), page2_code=bytes(page2))))
+        paint = PERSON_APART if sym == 'neg_rows' else None
+        q = Patch(patch.prof, bytes(rom), bytes(page), cmap=paint, page2_code=bytes(page2))
+        q.paint = paint
+        out.append((name, q))
     q = Patch(patch.prof)                       # the 1.1 build's table: the hero in another colour while he swims
     st, tab = bytearray(q.state0), colour_table()
     for i in range(0, len(tab), 3):
@@ -1307,8 +1330,9 @@ def auto(a, z80, name, out, say):
         fails.update({'no outline: ' + k: v for k, v in co.items() if k.endswith('!')})
         outcomes = {}
         for nm, q in negative_patches(patch):
-            nc = verify(q, r, stop=min(quick or 1500, 1500))[0]
-            nu = unit_tests(q, states)
+            with _model_colours(getattr(q, 'paint', None)):
+                nc = verify(q, r, stop=min(quick or 1500, 1500))[0]
+                nu = unit_tests(q, states)
             outcomes[nm] = any(k.endswith('!') for k in nc) or any(k.endswith('FAIL!') for k in nu)
         runchecks.negatives(runchecks.RUN, outcomes)
         missed = [k for k, v in outcomes.items() if not v]
