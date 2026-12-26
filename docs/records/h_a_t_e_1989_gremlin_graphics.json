@@ -201,5 +201,67 @@
   "date": "2026-12-27",
   "accepted": "h_a_t_e_1989_gremlin_graphics",
   "via": "registered"
+ },
+ "speed": {
+  "build": "4fe2b076d56a9e2b37ad0bdeb061cba6",
+  "pace": 0.9926,
+  "how": "the pace step of its B2 check (simulator; emulator 0.9996)",
+  "date": "2026-12-27"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-27",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "4fe2b076d56a9e2b37ad0bdeb061cba6",
+   "date": "2026-12-27",
+   "not_met": {
+    "outline-default-on": "no `No figure outlines` option"
+   },
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 509, (63, 63): look there)",
+    "player-colour": "9 of 9 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline's shape: no figure shows it clearly (frame 411 (build frame 413): a line with corners that the original has too: drawn by the game, or its mask's surround (then up, down, left, right only)); whether the single-colour sprites have their outline (no figure shows it clearly)",
+    "figure-holes-see-through": "look item h: the gaps of 2 of 3 figure(s), never told from the scenery in the sprite's place and pose (first frame 411 (build frame 413) at (248, 20))"
+   },
+   "look_open": {
+    "c": "the outline's shape: no figure shows it clearly (frame 411 (build frame 413): a line with corners that the original has too: drawn by the game, or its mask's su",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 509, (63, 63): look there)",
+    "h": "the gaps of 2 of 3 figure(s), never told from the scenery in the sprite's place and pose (first frame 411 (build frame 413) at (248, 20))"
+   },
+   "pace": 0.9926,
+   "b2": "2026-12-27"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "4fe2b076d56a9e2b37ad0bdeb061cba6",
+    "note": "not recorded",
+    "builds": {
+     "original": "ecc1d882c832adcc9ec263a4cd7a421a",
+     "outline": "6121b9f804bc3ca5d328e216d85ac1f8"
+    },
+    "mark": "beta",
+    "earned": "2026-12-27",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }

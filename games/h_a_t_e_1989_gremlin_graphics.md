@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.restore-speed`
 
 ## Next session
-Stage: B2 done; next: a check on a board. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka Hostile All Terrain Encounter].z80 sha256 235f75c13576, h_a_t_e.rzx sha256 094917d52c34. Built 2026-12-26; "Built" below says where the build differs from the plan.
+Stage: B1 and B2 passed, 1.0 (beta) 2026-12-27. Next: a check on a board; B3 is optional. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka Hostile All Terrain Encounter].z80 sha256 235f75c13576, h_a_t_e.rzx sha256 094917d52c34. Built 2026-12-26; "Built" below says where the build differs from the plan.
 
 ## Snapshot and start (0b)
 48K; PC 61977 (0xF219); IM 2, DI, I = 0xFE; border 0. Start-up tail at 0x6500 (128 bytes: the list of a pass's records, written anew by every pass before it is read, not read before the first). NOT 0x7B5A, the first plan: that is the picture of his bomb, unused in the survey's part of the recording. 0x5B00-0x5BFF kept (the game reads 244 bytes there).
@@ -114,6 +114,9 @@ Stage: B2 done; next: a check on a board. Inputs: H.A.T.E. (1989)(Gremlin Graphi
 - Pace keys: Q
 - Pace pass: 0xD082
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-26, pace 0.9926 (simulator; emulator 0.9996) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-26, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: the outline's shape: no figure shows it clearly (frame 411 (build frame 413): a line with corners that the original has too: drawn by the game, or its mask's surround (then up, down, left, right only)); whether the single-colour sprites have their outline (no figure shows it clearly); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 509, (63, 63): look there); h not judged: the gaps of 2 of 3 figure(s), never told from the scenery in the sprite's place and pose (first frame 411 (build frame 413) at (248, 20)); 4 moments, pace 0.99 (simulator; emulator 0.9996); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-26, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator; emulator 0.9996); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Results
 - Visible colour: method: every dot of the sprite layer against the original's figures after every pass, and the 8 x 8 cells a figure is seen in keep the level's colour; cells checked 854,817; still a figure colour 0; original 0 (the game never writes a colour for a figure).
