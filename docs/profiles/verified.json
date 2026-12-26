@@ -1059,17 +1059,18 @@
    "doc": "avenger.md",
    "nex": {
     "plain": "b49c6f39b4f7645382e238ae70f56905",
-    "sprites": "04666caa8f3e8aa0c7532725c5409625",
-    "nooutline": "b42b01c92bee0574433bd3cfaf77a676",
-    "red": "7b92b5b109e89ff4d21f27c869f79bd2"
+    "sprites": "a55564d0d3c1167bc16b8a02c2c52bbb",
+    "nooutline": "52b3a3eeeeed2e290ce04c511895fb84",
+    "red": "ddb23af28d2e2f1a243befe69054b95a"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "beta",
    "speed": {
-    "text": "runs at 0.9818 of the original's speed",
-    "pace": 0.9818,
-    "date": "2026-12-24"
+    "text": "runs at 0.9998 of the original's speed",
+    "pace": 0.9998,
+    "worst": 0.9997,
+    "date": "2026-12-26"
    },
    "variants": [
     {
@@ -1080,16 +1081,17 @@
      "proof": "differential",
      "nex": {
       "plain": "b49c6f39b4f7645382e238ae70f56905",
-      "sprites": "04666caa8f3e8aa0c7532725c5409625",
-      "nooutline": "b42b01c92bee0574433bd3cfaf77a676",
-      "red": "7b92b5b109e89ff4d21f27c869f79bd2"
+      "sprites": "a55564d0d3c1167bc16b8a02c2c52bbb",
+      "nooutline": "52b3a3eeeeed2e290ce04c511895fb84",
+      "red": "ddb23af28d2e2f1a243befe69054b95a"
      },
      "grade": "human-played",
      "mark": "beta",
      "speed": {
-      "text": "runs at 0.9818 of the original's speed",
-      "pace": 0.9818,
-      "date": "2026-12-24"
+      "text": "runs at 0.9998 of the original's speed",
+      "pace": 0.9998,
+      "worst": 0.9997,
+      "date": "2026-12-26"
      }
     }
    ]
@@ -1275,7 +1277,7 @@
    "doc": "batman_the_movie.md",
    "nex": {
     "plain": "553ebfd19d575ba5b79e63dbe0640c14",
-    "sprites": "00f5f9ddd222aa094d4e2409199ae04f"
+    "sprites": "3b03caded104a70176c8b12113798cc1"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -1284,7 +1286,7 @@
     "text": "full speed",
     "pace": 1.0,
     "worst": 1.0,
-    "date": "2026-12-25"
+    "date": "2026-12-26"
    },
    "variants": [
     {
@@ -1295,7 +1297,7 @@
      "proof": "differential",
      "nex": {
       "plain": "553ebfd19d575ba5b79e63dbe0640c14",
-      "sprites": "00f5f9ddd222aa094d4e2409199ae04f"
+      "sprites": "3b03caded104a70176c8b12113798cc1"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -1303,7 +1305,7 @@
       "text": "full speed",
       "pace": 1.0,
       "worst": 1.0,
-      "date": "2026-12-25"
+      "date": "2026-12-26"
      }
     }
    ]
@@ -2897,8 +2899,8 @@
    "doc": "contact_sam_cruise.md",
    "nex": {
     "plain": "1a4ef64156c50fd4ac18691f8884288f",
-    "sprites": "519b076b3a55c30aaaa2c94ced15edc6",
-    "nooutline": "25a65cdb427901622e663e8ae94bf937"
+    "sprites": "ec5e6c5228c1c32542f6474d161e04f9",
+    "nooutline": "09676e5ea31ed44f4fd9dd0c3cb8b7ba"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -2907,7 +2909,7 @@
     "text": "full speed",
     "pace": 1.0,
     "worst": 0.9999,
-    "date": "2026-12-25"
+    "date": "2026-12-26"
    },
    "variants": [
     {
@@ -2918,8 +2920,8 @@
      "proof": "differential",
      "nex": {
       "plain": "1a4ef64156c50fd4ac18691f8884288f",
-      "sprites": "519b076b3a55c30aaaa2c94ced15edc6",
-      "nooutline": "25a65cdb427901622e663e8ae94bf937"
+      "sprites": "ec5e6c5228c1c32542f6474d161e04f9",
+      "nooutline": "09676e5ea31ed44f4fd9dd0c3cb8b7ba"
      },
      "grade": "human-played",
      "mark": "beta",
@@ -2927,7 +2929,7 @@
       "text": "full speed",
       "pace": 1.0,
       "worst": 0.9999,
-      "date": "2026-12-25"
+      "date": "2026-12-26"
      }
     }
    ]
