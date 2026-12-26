@@ -4,6 +4,8 @@
  "edition_of": null,
  "register": true,
  "sites": [
+  {"name": "local.plot.left", "addr": "0x66DB", "bytes": "3ac366e6c0a72828", "mask": "ffffffffffffffff", "note": "left man's figure plotter: runs unchanged, its picture is replaced at the copy"},
+  {"name": "local.plot.right", "addr": "0x67E8", "bytes": "3ad067e6c0a72828", "mask": "ffffffffffffffff", "note": "right man's figure plotter: runs unchanged, its picture is replaced at the copy"},
   {"name": "local.view.keep", "addr": "0x6923", "bytes": "3ac166fe", "mask": "ffffffff", "note": "LD A,(move1): first instruction after the clean scene and the women are in the work page"},
   {"name": "local.view.copy", "addr": "0x6955", "bytes": "110048210098010008edb0", "mask": "ffffffffffffffffffffff", "note": "the copy of the view to the screen (LD DE,LD HL,LD BC,LDIR)"},
   {"name": "local.view.after", "addr": "0x6960", "bytes": "fbc90000", "mask": "ffffffff", "note": "EI : RET behind the copy"},
