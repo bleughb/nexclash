@@ -1140,12 +1140,12 @@ def selfcheck_a1():
             or dict(under[0x8138]) != {0x87C9: 500}:
         bad.append('back buffer owners: %r %r' % (dict(own), dict(under)))
 
-    class Bb:                                              # copier 0x9000 shows 0xC000-0xC03F
-        src = {0x9000: collections.Counter({0xC000 >> 6: 50})}
+    class Bb:                                              # copier 0x9000 shows 0xC000-0xC07F
+        src = {0x9000: collections.Counter({0xC000 >> 6: 50, 0xC040 >> 6: 50})}
         ram = {0xC000 >> 6: collections.Counter({((0x87C9,), 0xB0D0): 300, ((0x87C9, 0x8138), 0x8170): 50, ((0x9000,), 0x9004): 9})}
         calls = {e: {} for e in ents}
     got = back_buffer_writers(Bb, [{'routine': 0x9000, 'pixel_bytes': 100, 'block_copy_bytes': 90}], {})
-    if not got or '(0xAFFD) 300 bytes into 0xC000-0xC03F (run under 0x87C9)' not in got[0] or '(0x87C9) 300' in got[0] \
+    if not got or '(0xAFFD) 300 bytes into 0xC000-0xC07F (run under 0x87C9)' not in got[0] or '(0x87C9) 300' in got[0] \
             or '(0x9000) 9' in got[0]:
         bad.append('back buffer writers: the drawer is not named over the frame that was running: %r' % got)
     # tile-layer map: compositor 0x9000 reads a 512-byte code map (0xFF = empty, codes 0-9) and 1K of tile graphics
