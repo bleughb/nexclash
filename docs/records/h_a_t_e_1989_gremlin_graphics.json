@@ -1,0 +1,341 @@
+{
+ "name": "h_a_t_e_1989_gremlin_graphics",
+ "game": "H.A.T.E. (Gremlin, 48K)",
+ "doc": "h_a_t_e_1989_gremlin_graphics.md",
+ "engine": "h_a_t_e_1989_gremlin_graphics",
+ "reference": "h_a_t_e_1989_gremlin_graphics",
+ "inputs": {
+  "snapshot": {
+   "name": "h_a_t_e_1989_gremlin_graphics.z80",
+   "md5": "037a7d45373d0dac4573af1ba016af14",
+   "path": "h_a_t_e_1989_gremlin_graphics/h_a_t_e_1989_gremlin_graphics.z80",
+   "note": "the file to process, at its menu"
+  },
+  "recordings": [
+   {
+    "name": "h_a_t_e.rzx",
+    "md5": "c40c83c54ae0a81c8aee581333bb7777",
+    "path": "h_a_t_e_1989_gremlin_graphics/h_a_t_e.rzx",
+    "role": "verify: levels 1 to 30, all ten landscapes three times, played by a person (99606 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "h_a_t_e_1989_gremlin_graphics"
+ ],
+ "own_modules": [
+  "h_a_t_e_1989_gremlin_graphics"
+ ],
+ "data": [
+  "asm/h_a_t_e_1989_gremlin_graphics_hooks.asm",
+  "docs/profiles/h_a_t_e_1989_gremlin_graphics.json",
+  "docs/sites/h_a_t_e_1989_gremlin_graphics.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "h_a_t_e.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto: every pass of the game's loop on the original and on the build's hooks from the same state: registers, memory, ground and shadows on the screen, every dot of the sprite layer, ground and figures together against the original's picture; every letter; every picture at places all over the window against the game's own plotter at four speeds, the copy against the beam, the time of a pass, a painted build, 8 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "h_a_t_e_1989_gremlin_graphics.nex",
+   "md5": "f687430f2383eed6714e98145a92e945"
+  },
+  "sprites": {
+   "file": "h_a_t_e_1989_gremlin_graphics_sprites.nex",
+   "md5": "4fe2b076d56a9e2b37ad0bdeb061cba6"
+  },
+  "original": {
+   "file": "h_a_t_e_1989_gremlin_graphics_original.nex",
+   "md5": "ecc1d882c832adcc9ec263a4cd7a421a"
+  },
+  "outline": {
+   "file": "h_a_t_e_1989_gremlin_graphics_outline.nex",
+   "md5": "6121b9f804bc3ca5d328e216d85ac1f8"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "H.A.T.E. (48K)",
+  "engine_col": "h_a_t_e_1989_gremlin_graphics (h_a_t_e_1989_gremlin_graphics.md)",
+  "build": "sprites (vehicles, enemies, cells, shots and explosions as hardware sprites, dark white, his shots bright white, changed in one border with the ground); original and outline are options of the same build",
+  "software": "Verified against the recording's first part (B2)",
+  "hardware": "Not tested.",
+  "next": "The whole recording (B3), a hardware round."
+ },
+ "checks": [
+  "asm2profile:h_a_t_e_1989_gremlin_graphics"
+ ],
+ "techniques": [
+  {
+   "application": "h_a_t_e_1989_gremlin_graphics.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "ground and sprites change in one border: patterns to the half not on show, then attributes and a fast copy of the game's ring",
+   "phases": []
+  },
+  {
+   "application": "h_a_t_e_1989_gremlin_graphics.pace",
+   "id": "patch.pace-limiter",
+   "revision": 3,
+   "target": "the copy, and drawing each figure: the original's time is waited out behind the copy",
+   "phases": []
+  },
+  {
+   "application": "h_a_t_e_1989_gremlin_graphics.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/h_a_t_e_1989_gremlin_graphics.md#results"
+   ],
+   "coverage": "a pass from every tenth line of the frame at two hook speeds; JNext side by side",
+   "result": "a pass has no clock but its own work; the hooks give back the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/h_a_t_e_1989_gremlin_graphics.md#results"
+   ],
+   "coverage": "the recording, every pass",
+   "result": "nothing reads the picture back; the figures need not be drawn into it"
+  },
+  "decision": "figures as hardware sprites over the game's own ring of ground and shadows",
+  "next_experiment": "hardware: ground and sprites change together, figures whole at the window's edge"
+ },
+ "built_from": {
+  "sources": "89612709dc92589a",
+  "outputs": {
+   "sprites": "4fe2b076d56a9e2b37ad0bdeb061cba6",
+   "original": "ecc1d882c832adcc9ec263a4cd7a421a",
+   "outline": "6121b9f804bc3ca5d328e216d85ac1f8"
+  }
+ },
+ "results": [
+  {
+   "application": "h_a_t_e_1989_gremlin_graphics.figures",
+   "check": "registers, memory, screen and every figure dot of the sprite layer against the original after every pass",
+   "scope": "the recording's first 20,000 frames",
+   "evidence": "games/h_a_t_e_1989_gremlin_graphics.md#results",
+   "status": "pass",
+   "build": "4fe2b076"
+  }
+ ],
+ "checked": {
+  "deps": {
+   "asm/h_a_t_e_1989_gremlin_graphics_hooks.asm": "7712e0ddea93cda2",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/h_a_t_e_1989_gremlin_graphics.json": "297590ed4633fd56",
+   "docs/sites/h_a_t_e_1989_gremlin_graphics.json": "79a5b22ff39a87a7",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "437228caf4771e16",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "e69e7fc3ea135e27",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/h_a_t_e_1989_gremlin_graphics.py": "26dc9a7b797972a1",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "4d672310e0acb360",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "72f2bfe2dcda7bf1",
+   "proof": "565d8c89e148dc06",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "c723f705ade9e5d4"
+  },
+  "date": "2026-12-27",
+  "accepted": "h_a_t_e_1989_gremlin_graphics",
+  "via": "registered",
+  "visible_colour": {
+   "method": "every dot of the sprite layer against the original's figures after every pass; the 8 x 8 cells it shows a figure in keep the level's colour",
+   "checked": 854817,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the game never writes a colour for a figure: figures are drawn in the colour of the level, in the original too"
+  }
+ },
+ "speed": {
+  "build": "4fe2b076d56a9e2b37ad0bdeb061cba6",
+  "pace": 0.9926,
+  "how": "the pace step of its B2 check (simulator; emulator 0.9996)",
+  "date": "2026-12-27"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-27",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required"
+   ],
+   "build": "4fe2b076d56a9e2b37ad0bdeb061cba6",
+   "date": "2026-12-27",
+   "not_met": {
+    "outline-default-on": "no `No figure outlines` option"
+   },
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 509, (63, 63): look there)",
+    "player-colour": "9 of 9 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline's shape: no figure shows it clearly (frame 411 (build frame 413): a line with corners that the original has too: drawn by the game, or its mask's surround (then up, down, left, right only)); whether the single-colour sprites have their outline (no figure shows it clearly)",
+    "figure-holes-see-through": "look item h: the gaps of 2 of 3 figure(s), never told from the scenery in the sprite's place and pose (first frame 411 (build frame 413) at (248, 20))"
+   },
+   "look_open": {
+    "c": "the outline's shape: no figure shows it clearly (frame 411 (build frame 413): a line with corners that the original has too: drawn by the game, or its mask's su",
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 509, (63, 63): look there)",
+    "h": "the gaps of 2 of 3 figure(s), never told from the scenery in the sprite's place and pose (first frame 411 (build frame 413) at (248, 20))"
+   },
+   "pace": 0.9926,
+   "b2": "2026-12-27"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "4fe2b076d56a9e2b37ad0bdeb061cba6",
+    "note": "not recorded",
+    "builds": {
+     "original": "ecc1d882c832adcc9ec263a4cd7a421a",
+     "outline": "6121b9f804bc3ca5d328e216d85ac1f8"
+    },
+    "mark": "beta",
+    "earned": "2026-12-27",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/h_a_t_e_1989_gremlin_graphics_hooks.asm": "7712e0ddea93cda2",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/h_a_t_e_1989_gremlin_graphics.json": "297590ed4633fd56",
+   "docs/sites/h_a_t_e_1989_gremlin_graphics.json": "79a5b22ff39a87a7",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "437228caf4771e16",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "e69e7fc3ea135e27",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/h_a_t_e_1989_gremlin_graphics.py": "26dc9a7b797972a1",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "4d672310e0acb360",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "72f2bfe2dcda7bf1",
+   "proof": "565d8c89e148dc06",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "c723f705ade9e5d4"
+  },
+  "date": "2026-12-27",
+  "accepted": "h_a_t_e_1989_gremlin_graphics",
+  "via": "registered",
+  "visible_colour": {
+   "method": "every dot of the sprite layer against the original's figures after every pass; the 8 x 8 cells it shows a figure in keep the level's colour",
+   "checked": 854817,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the game never writes a colour for a figure: figures are drawn in the colour of the level, in the original too"
+  }
+ }
+}

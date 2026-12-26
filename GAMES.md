@@ -105,6 +105,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Gunfright (1985)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Gunfright%20%281985%29%28Ultimate%20Play%20The%20Game%29/Gunfright%20%281985%29%28Ultimate%20Play%20The%20Game%29.nxc) | Bronze | Nov 2026 |
 | Gunrunner (1987)(Hewson Consultants) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Gunrunner%20%281987%29%28Hewson%20Consultants%29/Gunrunner%20%281987%29%28Hewson%20Consultants%29.nxc) | Bronze | Nov 2026 |
 | Gyroscope (1985)(Melbourne House) | not yet | Beta | Dec 2026 |
+| H.A.T.E. (48K) | not yet | Beta | Dec 2026 |
 | H.E.R.O. (1984)(Activision) | not yet | Beta | Dec 2026 |
 | Hard Drivin' (1989)(Domark)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Hard%20Drivin%27%20%281989%29%28Domark%29%28128K%29/Hard%20Drivin%27%20%281989%29%28Domark%29%28128K%29.nxc) | Silver | Nov 2026 |
 | Head over Heels (1987)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Head%20over%20Heels%20%281987%29%28Ocean%29%28128K%29/Head%20over%20Heels%20%281987%29%28Ocean%29%28128K%29%5Baka%20Foot%20and%20Mouth%5D.nxc) | Bronze | Nov 2026 |
@@ -200,6 +201,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Road Runner and Wile E. Coyote (1991)(Hi-Tec Software)(48-128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Road%20Runner%20and%20Wile%20E.%20Coyote%20%281991%29%28Hi-Tec%20Software%29%5B48-128K%5D/Road%20Runner%20and%20Wile%20E.%20Coyote%20%281991%29%28Hi-Tec%20Software%29%5B48-128K%5D.nxc) | Bronze | Nov 2026 |
 | Robin of the Wood (1985)(Odin Computer Graphics)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Robin%20of%20the%20Wood%20%281985%29%28Odin%20Computer%20Graphics%29/Robin%20of%20the%20Wood%20%281985%29%28Odin%20Computer%20Graphics%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
 | Robocop (1988)(Ocean)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Robocop%20%281988%29%28Ocean%29%5B128K%5D/Robocop%20%281988%29%28Ocean%29%5B128K%5D.nxc) | Silver | Dec 2026 |
+| Rod-Land (128K) | not yet | Beta | Dec 2026 |
 | Ruff and Reddy in the Space Adventure (1990)(Hi-Tec)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Ruff%20and%20Reddy%20in%20the%20Space%20Adventure%20%281990%29%28Hi-Tec%29%28128K%29/Ruff%20and%20Reddy%20in%20the%20Space%20Adventure%20%281990%29%28Hi-Tec%29%28128K%29.nxc) | Beta | Nov 2026 |
 | Sabre Wulf (1984)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Sabre%20Wulf%20%281984%29%28Ultimate%20Play%20The%20Game%29/Sabre%20Wulf%20%281984%29%28Ultimate%20Play%20The%20Game%29.nxc) | Beta | Nov 2026 |
 | Sacred Armour of Antiriad, The (1986)(Palace Software) | not yet | Bronze | Dec 2026 |
