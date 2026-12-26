@@ -373,7 +373,8 @@ What v2 adds:
   the copper or a $1E/$1F poll.
 
 ### 1.9 Owning the display over an unchanged engine (R-Type, 2026-11-17; cards in docs/techniques)
-Scroll: `patch.layer2-half-pixel-scroll` (640x256, two screens half a pixel apart). Scenery in front,
+Scroll: `patch.layer2-half-pixel-scroll` (640x256, two screens half a pixel apart); scenery left on the ULA,
+coarse steps glided: `patch.ula-half-pixel-scroll` (Dun Darach). Scenery in front,
 cut by its own pixels: `patch.scenery-edge-masks`; what the original hid: `detect.behind-scenery`.
 Coarse steps: `patch.figure-glide` (port 303B shared with uploads). Flash: `optimise.flash-palette-offset`.
 Stills: `patch.copper-palette-bands` (a 320x256 x 256 picture needs no Copper), entered by
