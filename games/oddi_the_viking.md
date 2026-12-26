@@ -123,6 +123,8 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Pace pass: 0x93B4
 - Standing answers used: defaults of 2026-12-19
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Look: agent-judged 2026-12-26, checklist a-h passed (a, b, c, d, e, f, g, h); d not judged: which figure is in front: no overlap at any moment tells it; h not judged: the gaps of 1 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 1411 (build frame 1406) at (131, 125)); 4 moments, pace 1.00 (emulator); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-26, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Results
 - demonstrated (simulator): the recording's first 20,000 frames, 6 rooms: 2,304 boxes compared (registers, memory, screen, sprite layer), 1,012,782 figure dots, at most 15 sprites: IDENTICAL; time of the boxes 0.998 of the original. 180 unit cases with and without outlines pass; 21 broken builds caught.

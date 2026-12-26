@@ -191,5 +191,60 @@
   "date": "2026-12-27",
   "accepted": "oddi_the_viking",
   "via": "registered"
+ },
+ "speed": {
+  "build": "b303795c42c50ad44c429bf3953a7eda",
+  "pace": 1.0,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-27"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-27",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "b303795c42c50ad44c429bf3953a7eda",
+   "date": "2026-12-27",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it",
+    "player-colour": "4 of 7 figures shown have it (dark white, the default), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 1411 (build frame 1406) at (131, 125))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it",
+    "h": "the gaps of 1 of 4 figure(s), never told from the scenery in the sprite's place and pose (first frame 1411 (build frame 1406) at (131, 125))"
+   },
+   "pace": 1.0,
+   "b2": "2026-12-27"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "b303795c42c50ad44c429bf3953a7eda",
+    "note": "not recorded",
+    "mark": "beta",
+    "earned": "2026-12-27",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
