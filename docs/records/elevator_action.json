@@ -73,7 +73,7 @@
   "engine_col": "elevator_action (elevator_action.md)",
   "build": "elevator_action_sprites.nex (agent, spies, shots and numbers as sprites in fixed colours with a 1-pixel outline; the picture shown whole in one frame)",
   "software": "Verified against the recording",
-  "hardware": "Not tested.",
+  "hardware": "KS3: 1.1 (6d024a76) played by the owner 2026-12-26, plays ok",
   "next": "A hardware round, then B3."
  },
  "checks": [
@@ -208,12 +208,16 @@
   "via": "registered"
  },
  "mark": {
-  "mark": "beta",
-  "version": "1.0",
-  "date": "2026-12-24",
-  "by": "stage B2",
+  "mark": "bronze",
+  "version": "1.1",
+  "date": "2026-12-26",
+  "by": "set",
   "evidence": {
-   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+   "who": "owner",
+   "date": "2026-12-26",
+   "machine": "KS3",
+   "build": "6d024a76e8a556907c39da67d012623c",
+   "output": "sprites"
   },
   "rules": {
    "ids": [
@@ -242,6 +246,22 @@
    "pace": 1.0014,
    "b2": "2026-12-24"
   },
+  "board": [
+   {
+    "build": "6d024a76e8a556907c39da67d012623c",
+    "board": "KS3",
+    "date": "2026-12-26",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "6d024a76e8a556907c39da67d012623c",
+     "sprites_nooutline": "74d14713828fee8cae4fdeee0b754c1e"
+    },
+    "sources": "bc96fd452cc4904d",
+    "note": "\"the other four on the card play ok\""
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -264,7 +284,20 @@
     "version": "1.1",
     "date": null,
     "build": "6d024a76e8a556907c39da67d012623c",
-    "note": "agent and shots blue as in the original; outline and inside in the colour of the round's walls"
+    "note": "agent and shots blue as in the original; outline and inside in the colour of the round's walls",
+    "builds": {
+     "sprites_nooutline": "74d14713828fee8cae4fdeee0b754c1e"
+    },
+    "mark": "bronze",
+    "earned": "2026-12-26",
+    "by": "set",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-26",
+     "machine": "KS3",
+     "build": "6d024a76e8a556907c39da67d012623c",
+     "output": "sprites"
+    }
    }
   ]
  }
