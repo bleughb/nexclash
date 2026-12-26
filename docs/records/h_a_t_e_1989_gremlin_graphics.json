@@ -174,7 +174,7 @@
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/machine.py": "b326108b6fbd9bb3",
    "nexclash/nextboot.py": "4d672310e0acb360",
-   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/nextmodel.py": "5a61d9a328ec9bfd",
    "nexclash/recolour.py": "982b91f047ba1217",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
@@ -182,7 +182,7 @@
    "nexclash/rzx.py": "40a794421a9c9ac8",
    "nexclash/scenerypaint.py": "43b09c6b48a42026",
    "nexclash/simrun.py": "88767168a349f976",
-   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sitetable.py": "86caf74b8ebee365",
    "nexclash/sk.py": "93c1f30d71c05d3c",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tailplace.py": "398743b1a733aab8",
@@ -190,7 +190,7 @@
    "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
    "nexclash/wholescan.py": "ce80a9d68b51d91f",
    "nexclash/z80n.py": "662fedf4fa6a2e4d",
-   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "nexclash/z80tonex.py": "af0ff07383929489",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
    "recipe": "72f2bfe2dcda7bf1",
@@ -200,14 +200,7 @@
   },
   "date": "2026-12-27",
   "accepted": "h_a_t_e_1989_gremlin_graphics",
-  "via": "registered",
-  "visible_colour": {
-   "method": "every dot of the sprite layer against the original's figures after every pass; the 8 x 8 cells it shows a figure in keep the level's colour",
-   "checked": 854817,
-   "figure": 0,
-   "original": 0,
-   "original_zero_reason": "the game never writes a colour for a figure: figures are drawn in the colour of the level, in the original too"
-  }
+  "via": "registered"
  },
  "speed": {
   "build": "4fe2b076d56a9e2b37ad0bdeb061cba6",

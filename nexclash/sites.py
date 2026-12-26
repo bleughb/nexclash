@@ -470,7 +470,15 @@ def main(argv=None):
             sib = t.data.get('siblings')
             if sib and not diff:
                 print('note: this table shares derived bytes with a sibling group (%s): a match means this game or one of them' % ', '.join(sib))
-            return 3 if diff else 0
+            # the table's own rules (vocabulary, one name the start of another): seconds here, minutes inside B1's check
+            voc = where if os.path.exists(os.path.join(where, 'vocabulary.json')) else ST.DIR
+            own = t.problems(ST.vocabulary(voc), ST.vocabulary_kinds(voc))
+            clash = ST.name_clash([x.get('name', '') for x in t.data.get('sites', [])])
+            own += ['site names %s and %s: one is the start of the other, which breaks the assembler defines' % clash] if clash else []
+            built = os.path.exists(os.path.join(where, '..', 'records', a[1] + '.json'))      # a finished game keeps its names
+            for p in own:
+                print('TABLE %s%s' % (p, ' (a note: this game has its record)' if built else ''))
+            return 3 if diff or own and not built else 0
     except FileNotFoundError as e:
         print('sites: %s' % e)
         return 1
@@ -768,6 +776,22 @@ def selfcheck():
     expect('a tag without a reason fails', run(files={'nexclash/syn_game.py': SYN_ENGINE + '\nFILL = 0x5555  # not-address:\n'}), 'without a reason')
     expect('a one-word tag fails', run(files={'nexclash/syn_game.py': SYN_ENGINE + '\nFILL = 0x5555  # not-address: size\n'}), 'without a reason')
     expect('an untagged size fails', run(files={'nexclash/syn_game.py': SYN_ENGINE + '\nFILL = 0x5555\n'}), 'literal 0x5555')
+    # ---- 8: `check` states the table rules B1 would refuse later
+    keep = globals()['_snapshot']
+    globals()['_snapshot'] = lambda p: _good_snap()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, 'sites'))
+            twice = [{'name': 'local.hud', 'addr': '0xA000', 'bytes': '01020304'}, {'name': 'local.hud_row', 'addr': '0xA000', 'bytes': '01020304'},
+                     {'name': 'figure.size', 'kind': 'code', 'addr': '0xA000', 'bytes': '01020304'}]
+            json.dump(clone(sites=twice), open(os.path.join(tmp, 'sites', 'zed.json'), 'w'))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = main(['check', 'zed', 'x', '--dir', os.path.join(tmp, 'sites')])
+            if code != 3 or 'one is the start' not in out.getvalue() or 'the vocabulary allows' not in out.getvalue():
+                bad.append('sites check is silent about the table rules: %s %s' % (code, out.getvalue()))
+    finally:
+        globals()['_snapshot'] = keep
     # ---- 7: the template for new engines (tools/templates/named_sites) stays valid and literal-free
     tdir = os.path.join(ROOT, 'tools', 'templates', 'named_sites')
     if os.path.isdir(tdir):

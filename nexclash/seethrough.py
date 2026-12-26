@@ -25,8 +25,11 @@ Evidence comes from three places, any of them missing: the survey's counts (from
 store instruction, else the coarse facts of an older survey), the original's own pictures at two moments (from_pictures():
 the colours a moved figure shows against the colours its cells had), and a figure's frames with the game's masks
 (from_masks()). line() gives the notes line the survey prints for A1 to copy into the Patch plan:
-`- See-through effect: yes|no|unsure: <figures, kinds, evidence>`; `yes` is kept as an NXC option.
+`- See-through effect: yes|no|unsure: <figures, kinds, evidence>`; `yes` is kept as an NXC option
+(`Solid figures` where the game's default is the see-through look).
 """
+import re
+
 from . import figmask
 
 NOTE_KEY = '- See-through effect:'
@@ -237,12 +240,21 @@ def setting(notes):
     return None, ''
 
 
+SOLID_MENU = 'Solid figures'      # the menu line of a game whose default IS the see-through look (`- See-through: yes: ...`)
+
+
+def option_needed(notes):
+    """The menu line that offers the other look: solid where the game's default is see-through, else the see-through one."""
+    return SOLID_MENU if re.search(r'(?im)^\s*-\s*See-through:\s*(?:yes|see-through)\b', notes or '') else MENU
+
+
 def option_problem(notes, menu_lines):
     """`- See-through effect: yes` needs the NXC option: -> a problem, or None. menu_lines: the build's toggle names."""
     word, _ = setting(notes)
-    if word == 'yes' and MENU not in (menu_lines or ()):
-        return ('`%s yes` but the build has no `%s` option: the effect is kept as an NXC option beside the solid default '
-                '(nexclash/seethrough.toggle)' % (NOTE_KEY, MENU))
+    need = option_needed(notes)
+    if word == 'yes' and need not in (menu_lines or ()):
+        return ('`%s yes` but the build has no `%s` option: the look that is not the default is kept as an NXC option%s'
+                % (NOTE_KEY, need, ' (nexclash/seethrough.toggle)' if need == MENU else ' (the default is see-through here)'))
     if word == 'unsure':
         return '`%s unsure` is not an answer: look at the original over scenery and write yes or no with what it shows' % NOTE_KEY
     return None
@@ -338,6 +350,9 @@ def selfcheck():
          and option_problem(yes, ['No figure outlines']) and not option_problem(yes, list(toggle('x.nex')))
          and option_problem(NOTE_KEY + ' unsure: x', []) and not option_problem(NOTE_KEY + ' no: none', []) and len(MENU) <= 25,
          'the notes line or its option read wrong')
+    own = '- See-through: yes: the original XORs the figures over scenery\n' + yes      # the default is the see-through look
+    want(not option_problem(own, [SOLID_MENU]) and option_problem(own, []) and option_problem(own, [MENU])
+         and option_problem(yes, [SOLID_MENU]), 'a see-through default asks for the solid option, a solid one for the see-through')
     return bad
 
 
