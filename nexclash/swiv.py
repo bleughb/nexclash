@@ -47,29 +47,29 @@ def load_profile():
 # ---------------------------------------------------------------------------------------------------- colours
 LINE, OUTLINE = 1, 3                            # entries of every figure's palette; the insides are 2, 4, 5 and 6; 7-15 are free
 rgb = lambda r, g, b: r << 6 | g << 3 | b       # noqa: E731  a Next colour, RRRGGGBBB
-BLACK, DARK, WHITE, ORANGE = 0, rgb(5, 5, 5), rgb(7, 7, 7), rgb(7, 4, 0)
-RED, PINK, BLUE, VIOLET = rgb(7, 1, 5), rgb(7, 4, 6), rgb(3, 4, 7), rgb(5, 3, 7)
-BROWN, STONE, OLIVE = rgb(5, 3, 1), rgb(5, 5, 4), rgb(4, 5, 1)
+# the figures take only colours the original shows (its panel and texts); (7, 1, 7): magenta, beside the Next's own transparent colour
+BLACK, DARK, WHITE = 0, rgb(5, 5, 5), rgb(7, 7, 7)
+RED, DARK_RED, MAGENTA = rgb(7, 0, 0), rgb(5, 0, 0), rgb(7, 1, 7)
 CLEAR = -1                                      # an outline that is not shown: its dots are see-through in the patterns
 GROUND = -2                                     # the ground's colour, from the game's own list of strips
 # kind -> (palette, entry of the inside, inside, outline)
 KINDS = {
     'player': (0, 2, GROUND, DARK), 'player2': (1, 2, GROUND, DARK), 'player2_gun': (1, 2, GROUND, DARK),
     'rotor': (2, 2, WHITE, CLEAR), 'icon': (2, 4, WHITE, CLEAR),
-    'explosion': (3, 2, ORANGE, CLEAR), 'flash': (3, 4, WHITE, CLEAR), 'shield': (3, 5, WHITE, CLEAR),
-    'helicopter': (5, 2, RED, CLEAR), 'gunship': (5, 4, RED, CLEAR), 'flyer': (5, 5, RED, CLEAR), 'flyer_nose': (5, 6, ORANGE, CLEAR),
-    'helicopter_2': (6, 2, BLUE, CLEAR),
-    'car': (7, 2, VIOLET, CLEAR), 'boat': (7, 4, VIOLET, CLEAR), 'truck': (7, 5, BROWN, CLEAR), 'hopper': (7, 6, BROWN, CLEAR),
-    'tank': (8, 2, OLIVE, CLEAR), 'tank_gun': (8, 4, OLIVE, CLEAR), 'small_tank': (8, 5, VIOLET, CLEAR),
-    'saucer': (9, 2, VIOLET, CLEAR), 'sea_mine': (9, 4, RED, CLEAR), 'missile': (9, 5, RED, CLEAR),
-    'homing_missile': (10, 2, RED, CLEAR), 'charge': (10, 4, ORANGE, CLEAR), 'beam': (10, 5, RED, CLEAR), 'dart': (10, 6, ORANGE, CLEAR),
-    'ball': (12, 6, ORANGE, CLEAR),
-    'pod': (11, 2, PINK, CLEAR), 'head': (11, 4, PINK, CLEAR), 'walker': (11, 5, PINK, CLEAR), 'big_walker': (11, 6, PINK, CLEAR),
-    'gun_pit': (12, 2, STONE, CLEAR), 'base_gun': (12, 4, RED, CLEAR),
-    'base_turret': (13, 2, VIOLET, CLEAR), 'round_turret': (13, 4, VIOLET, CLEAR),
+    'explosion': (3, 2, RED, BLACK), 'flash': (3, 4, WHITE, CLEAR), 'shield': (3, 5, WHITE, CLEAR),
+    'helicopter': (5, 2, MAGENTA, CLEAR), 'gunship': (5, 4, MAGENTA, CLEAR), 'flyer': (5, 5, MAGENTA, CLEAR), 'flyer_nose': (5, 6, RED, CLEAR),
+    'helicopter_2': (6, 2, WHITE, CLEAR),
+    'car': (7, 2, DARK_RED, CLEAR), 'boat': (7, 4, DARK_RED, CLEAR), 'truck': (7, 5, RED, CLEAR), 'hopper': (7, 6, RED, CLEAR),
+    'tank': (8, 2, DARK, CLEAR), 'tank_gun': (8, 4, DARK, CLEAR), 'small_tank': (8, 5, DARK_RED, CLEAR),
+    'saucer': (9, 2, DARK_RED, CLEAR), 'sea_mine': (9, 4, MAGENTA, CLEAR), 'missile': (9, 5, MAGENTA, CLEAR),
+    'homing_missile': (10, 2, MAGENTA, CLEAR), 'charge': (10, 4, WHITE, CLEAR), 'beam': (10, 5, MAGENTA, CLEAR), 'dart': (10, 6, WHITE, CLEAR),
+    'ball': (12, 6, RED, CLEAR),
+    'pod': (11, 2, MAGENTA, CLEAR), 'head': (11, 4, MAGENTA, CLEAR), 'walker': (11, 5, MAGENTA, CLEAR), 'big_walker': (11, 6, MAGENTA, CLEAR),
+    'gun_pit': (12, 2, DARK, CLEAR), 'base_gun': (12, 4, MAGENTA, CLEAR),
+    'base_turret': (13, 2, DARK_RED, CLEAR), 'round_turret': (13, 4, DARK_RED, CLEAR),
 }
 SHOT_PALETTE = 4
-SHOTS = {'own_shot': (2, WHITE, BLACK), 'enemy_shot': (4, ORANGE, BLACK), 'homing': (5, ORANGE, BLACK)}      # all with black round them
+SHOTS = {'own_shot': (2, WHITE, BLACK), 'enemy_shot': (4, MAGENTA, BLACK), 'homing': (5, MAGENTA, BLACK)}      # all with black round them
 OUTLINE_ON = {None: rgb(7, 7, 7)}               # the option's outline colour for the kinds that have none by default
 ULA = lambda c: rgb(*((7 if c & 8 else 5) if c & b else 0 for b in (2, 4, 1)))      # noqa: E731  one of the machine's 16 colours
 
@@ -81,14 +81,17 @@ def next2(c):
 
 def palettes(outlines=False):
     """-> ([256 colours], GROUND2): the sprites' palette and which inside entries follow the ground (1, 2: under which player)."""
-    pal, g2 = [0] * 256, bytearray(16)
+    pal, g2, shown = [0] * 256, bytearray(16), set()
     for kind, (p, e, inside, outline) in KINDS.items():
         pal[16 * p + LINE] = BLACK
         who = 2 if p == 1 else 1
         if inside == GROUND:
             g2[p], inside = who, DARK           # until the first copy writes it
         pal[16 * p + e] = inside
-        pal[16 * p + OUTLINE] = OUTLINE_ON[None] if outline == CLEAR else outline
+        if outline != CLEAR or 16 * p + OUTLINE not in shown:       # an outline the default shows keeps its colour in its palette
+            pal[16 * p + OUTLINE] = OUTLINE_ON[None] if outline == CLEAR else outline
+        if outline != CLEAR:
+            shown.add(16 * p + OUTLINE)
     for e, inside, line in SHOTS.values():
         pal[16 * SHOT_PALETTE + LINE], pal[16 * SHOT_PALETTE + e], pal[16 * SHOT_PALETTE + OUTLINE] = line, inside, WHITE
     return pal, bytes(g2)
