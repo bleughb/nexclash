@@ -3280,6 +3280,18 @@ def worst_pace(rundir, *sim, notes=''):
     return s, 'simulator' if e is None else 'simulator; emulator %.4f' % e, None
 
 
+SIM_FAR = 1.20               # the simulator against the emulator on one build: 0.759 and 0.641 (The Way of the Exploding Fist)
+
+
+def emu_needed(pace, source):
+    """Why the simulator's figure alone does not carry a build, or None: its fixed model of a 28 MHz hook has been 18 % off, so a figure
+    under PACE_MIN x SIM_FAR may stand for a build below the minimum. Needs the emulator meter."""
+    if source != 'simulator' or pace is None or not PACE_MIN <= pace < PACE_MIN * SIM_FAR:
+        return None
+    return 'pace %.4f is the simulator\'s alone, too near the %.2f minimum for its model (%d %% off on one build): the emulator meter has to measure it%s' % (
+        pace, PACE_MIN, round(100 * (SIM_FAR - 1)), ': ' + emu_missing() if emu_missing() else '')
+
+
 def write_pictures(shots, out):
     """Before / after PNGs and a flip GIF per moment in out (bulk_mN_*), for the owner's later batch look."""
     from nexclash import looksbs
@@ -5084,6 +5096,8 @@ def selfcheck():
          and pr['play_from'] == 94, 'emulator profile wrong: %r' % pr)
     pr = emu_profile('5-9:2', ['K:LEFT', 'K:RIGHT'], '0x8950', '8496, 0x8497')
     want(pr['state'] == pr['align'] == ['0x8496', '0x8497'] and pr['first'] == ['K:LEFT'], 'emulator pace, state bytes: %r' % pr)
+    near = [bool(emu_needed(*x_)) for x_ in ((0.97, 'simulator'), (1.10, 'simulator'), (1.17, 'simulator'), (0.90, 'simulator'), (0.97, 'simulator; emulator 0.9800'), (None, 'emulator'))]
+    want(near == [True, True, False, False, False, False], 'a simulator figure near the minimum: %r' % near)
     pr = emu_profile('5-9:SYM+M; 20-21:CAPS', ['SYM'])          # A224: SYM / CAPS alone are JNext matrix keys, not `sym`
     want(pr['start'] == [[5, 'm', 5], [5, '7,1', 5], [20, '0,0', 2]] and pr['dirs'] == ['7,1'], 'SYM / CAPS profile wrong: %r' % pr)
     # no `Pace keys`: the simulator's default held keys, not none (terramex: the dry run passed on them, the meter had no input);

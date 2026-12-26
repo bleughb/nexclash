@@ -168,7 +168,14 @@ original, keyed to the `Pace pass` probe (none: its detector), over the whole ru
 of it below 0.96 beside a good whole run may only mean that the two runs drifted into different games: B2 stops, not counted, until the
 notes explain it, `- Pace third: quiet 0.8707: drift: <update or frame, what differs there>`, or `slow: <where>`: then it counts as the pace. Two runs
 in different games (over the run or a third of it, over a frame an update more than the hooks take while the simulator gives 0.96 or more, or a beeper only one run plays) are no measurement, whatever the figure:
-B2 stops, no attempt, no park and no pass, until a maintainer decides for that build (`- Pace drift decided:`); no words excuse a whole run that did not drift. The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
+B2 stops, no attempt, no park and no pass, until a maintainer decides for that build (`- Pace drift decided:`); no words excuse a whole run that did not drift.
+A game with random numbers, or a pass that also runs before the figure's first step: `- Pace state: 0x8496, 0x8497` names bytes that follow play (the player's or a
+chaser's place). The meter then counts from their first change, compares only while they are equal in both runs and adds other keys' runs; too little of that is not measured.
+Passes of a title or menu before the last start key are never counted. The simulator's figure alone under 1.15 is no pass in bulk mode (it has been 18 % off): the emulator must
+measure. Another loop with its own HALT that the recording ran and that draws through a hook (a talking scene) is named and needs `- Pace loop: 0xHALT: 0.9871 <how>` or
+`- Pace loop: 0xHALT: not measured: <why its pace cannot suffer>`. A pad or pace window sized on the replay's clock is too short where the original draws with memory waits
+(all 128K games, contended pages): 1,106 lines on the replay, 1,333 to 1,347 on the machine (Laser Squad): size it with
+`python -m nexclash.pacerun ORIGINAL.z80 --time 0xROUTINE --start KEYS` (T with and without waits, 48K and 128K). The look and pace use the same start (`Pace start`, else the run's `--start-key`); the four
 moments come after the start schedule ends (`20-700:1` holds 1 to frame 700: no moment falls on the menu).
 Helpers that share one emulator set `$NEXCLASH_JNEXT_LOCK` to one lock file (for example `/srv/bulk/JNEXT.lock`): every JNext
 launch takes it just before the emulator starts and gives it back when the emulator exits, so a verify that never starts the

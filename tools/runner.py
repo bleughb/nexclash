@@ -3438,6 +3438,20 @@ LOOK_BULK_STEP = ('bulk: the look judged by the agent, never the owner: the chec
 PACE_PARK = 'still slower than the pace minimum'
 
 
+def _loops_open(ctx):
+    """pacerun.loops_open() on the run's snapshot, its survey and the game's sites (one of the three missing: nothing to say)."""
+    from nexclash import loopcheck, pacerun
+    try:
+        js = json.load(open(os.path.join(_survey_dir(ctx), 'survey.json'), encoding='utf-8'))
+        sites = json.load(open(os.path.join(ROOT, 'docs', 'sites', '%s.json' % ctx['slug']), encoding='utf-8'))['sites']
+        sim, snap = pacerun.original_sim(build_snapshot(ctx), allow128=True)
+    except Exception:           # noqa: BLE001 - a missing or unreadable input is another step's fail
+        return None
+    at, big = _pace_inputs(ctx)[2], js.get('machine') == '128K'
+    return pacerun.loops_open([sim.memory[i] for i in range(0x10000)], set(pacerun.site_addrs(sites)), loopcheck.ran_flags(
+        [js.get('executed')], big, snap.out7ffd & 7 if big else 0), pacerun.addr(at) if at else None, _notes(ctx) or '')
+
+
 def _b2_pace_fix(ctx):
     """B2, both modes: a pace under the minimum FAILs (not counted) with the PACE.txt plan, the verify rebuilds and the pace is
     measured again; after PACE_FIX_ROUNDS builds still short the game is parked (owner, 2026-12-22: "0.96 should be the minimum,
@@ -3464,7 +3478,12 @@ def _b2_pace_fix(ctx):
         run['pace_fix'] = state
         save(ctx['rundir'], run)
     if verdict == 'ok':
-        return bulkmode.thirds_open(ctx['rundir'], _notes(ctx) or '')
+        need = bulkmode.emu_needed(pace, source)
+        if need and _bulk(ctx) is not None:
+            return NotCounted(need)
+        if need:
+            print('WARNING: %s' % need)
+        return bulkmode.thirds_open(ctx['rundir'], _notes(ctx) or '') or _loops_open(ctx)
     _speed_flag(ctx, pace, source)
     if verdict == 'park':
         _park_question(ctx, ['%s: pace %.4f (%s) after %d builds of faster hooks, minimum %.2f. The game stops here; an unpark with '
@@ -6768,7 +6787,8 @@ def selfcheck_bulk():
              and f1b.startswith('pace fix, round 1 of 2') and f2.startswith('pace fix, round 2 of 2')
              and f3.startswith('PARK still slower than the pace minimum: pace 0.9300') and 'pace 0.93' in _note_line(t3, bulkmode.REVISIT)
              and 'pace 0.9300' in open(os.path.join(rd, 'QUESTIONS.md'), encoding='utf-8').read()
-             and pf(dict(b, pace_worst=0.97, run=load(rd))) == '' and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True))]
+             and pf(dict(b, pace_worst=1.17, run=load(rd))) == '' and pf(dict(b, pace_worst=0.97, run=dict(load(rd), mode='single'))) == ''
+             and isinstance(_b2_pace_fix(dict(b, pace_worst=0.97, run=load(rd))), NotCounted) and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True))]
              and PACE_FIX_STEP in [s_.show for s_ in b2(dict(b, preview=True, run=dict(run, mode='single')))],
              'bulk B2 pace fix: %r %r %r %r' % (f1[:80], f1b[:80], f2[:80], f3))
         # the simulator's figure does not hide the emulator meter's: the worse of the two meets the minimum, in the step and the flag

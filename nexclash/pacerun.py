@@ -540,6 +540,85 @@ def measure(z80, nex, sites=(), at=None, frames=FRAMES, keysets=((), None), syms
     return res
 
 
+def own_loops(mem, sites, ran, at=None):
+    """The loops of a game with a HALT of their own that reach a hooked site and are not the loop of the pass address `at`: scenes, messages, a
+    second game part. The pace is measured on one loop only; a hook's time can cost such a scene its pace unseen (La Corona Encantada: the pass at 1.00,
+    a talking scene at 0.91). Read from the code (nexclash/codescan.py), not run: the sites' own code backwards over every CALL and JP to it.
+    mem: 64K of the original; sites: hooked addresses; ran: 64K flags of what the recording ran (loopcheck.ran_flags of the survey): code
+    it never reached is not listed, and data that looks like code neither. -> [(loop's first address, its HALT, the hooked site it reaches)]"""
+    from . import codescan as cs
+    body, target = {}, {}
+
+    def walk(e):                                           # the routine's instructions that ran: falling through and by its jumps
+        got, todo = {}, [e]
+        while todo and len(got) < 400:
+            a = todo.pop() & 0xFFFF
+            if a in got or a < 0x4000 or not ran[a]:
+                continue
+            got[a] = b = bytes(mem[a + i & 0xFFFF] for i in range(cs.length(mem, a)))
+            t = cs._jump(mem, a, b[0])
+            todo += [] if t is None else [t]
+            if b[0] not in (0xC9, 0x18, 0xC3, 0xE9) and b not in (b'\xED\x45', b'\xED\x4D', b'\xDD\xE9', b'\xFD\xE9'):
+                todo.append(a + len(b))
+        return got
+
+    def of(e):                                             # one routine: {address: bytes}, every CALL target in it
+        if e not in body:
+            body[e] = walk(e)
+            target[e] = {b[1] | b[2] << 8 for b in body[e].values() if len(b) == 3 and (b[0] == 0xCD or b[0] & 0xC7 == 0xC4)}
+        return body[e]
+    entries = {mem[a + 1] | mem[a + 2] << 8 for a in range(0x4000, 0xFFFD) if mem[a] in (0xCD, 0xC3) or mem[a] & 0xC7 == 0xC4}
+    entries = {e for e in entries if e >= 0x4000 and ran[e]}
+    draws, halts = {}, {}                                  # entry: the hooked site it runs into; entry: the HALT it runs into
+    for e in entries:
+        for a, b in of(e).items():
+            if a in sites and at != a:
+                draws.setdefault(e, a)
+            if b == b'\x76':
+                halts.setdefault(e, a)
+    for kind in (draws, halts):
+        for _ in range(4):                                 # four calls deep
+            more = {e: next(kind[t] for t in target[e] if t in kind) for e in entries if e not in kind and any(t in kind for t in target[e])}
+            if not more:
+                break
+            kind.update(more)
+    out = {}                                               # by HALT: loops that share one wait are one scene
+    for e in sorted(entries):
+        code = body[e]
+        for a, b in code.items():                          # a jump back closes a loop
+            t = cs._jump(mem, a, b[0])
+            if t is None or t > a or t not in code:
+                continue
+            inside = {x: y for x, y in code.items() if t <= x <= a}
+            calls = [y[1] | y[2] << 8 for x, y in sorted(inside.items()) if len(y) == 3 and (y[0] == 0xCD or y[0] & 0xC7 == 0xC4)]
+            draw = next((x for x in inside if x in sites and x != at), None) or next((draws[c] for c in calls if c in draws), None)
+            halt = next((x for x, y in inside.items() if y == b'\x76'), None) or next((halts[c] for c in calls if c in halts), None)
+            main = at is not None and (at in inside or any(at in of(c) or at == c for c in calls if c >= 0x4000))
+            if draw and halt and not main:
+                out.setdefault(halt, (t, halt, draw))
+    return sorted(out.values())
+
+
+LOOP_KEY = 'Pace loop'
+
+
+def loops_open(mem, sites, ran, at, notes):
+    """The line that asks for the pace of every other loop (own_loops), or None: each needs `- Pace loop: 0x924E: 0.9871 <how measured>` (the
+    HALT's address; the figure is held to PACE_MIN) or `- Pace loop: 0x924E: not measured: <why its pace cannot suffer>` in the notes."""
+    said = {int(m.group(1), 16): m.group(2).strip() for m in re.finditer(r'(?mi)^\s*[-*]\s*%s:\s*0x([0-9a-f]{4})\s*:\s*(.+)$' % LOOP_KEY, notes or '')}
+    ask = []
+    for loop, halt, site in own_loops(mem, sites, ran, at):
+        text = said.get(halt, '')
+        m = re.match(r'(\d\.\d+)\s+\S', text)
+        if m and float(m.group(1)) < PACE_MIN:
+            return 'pace: the loop with its HALT at 0x%04X runs at %s of the original, below the %.2f minimum: make its hooks faster' % (halt, m.group(1), PACE_MIN)
+        if not m and not (text.lower().startswith('not measured:') and len(text.split()) >= 6):
+            ask.append('0x%04X (loop at 0x%04X, draws through the hook at 0x%04X)' % (halt, loop, site))
+    return ask and ('pace: measured on the loop of the pass address only; the recording also ran %d loop(s) with a HALT of their own that draw through a hook: %s. '
+                    'Measure each (`python -m nexclash.pace` with an address in that loop as the probe and start keys that lead there), then write `- %s: 0xHALT: '
+                    '0.9871 <how>`, or `- %s: 0xHALT: not measured: <why its pace cannot suffer>`' % (len(ask), '; '.join(ask), LOOP_KEY, LOOP_KEY)) or None
+
+
 HOOK_PAGE = 25               # the selfchecks' hook state page (any page that is not the game's)
 DRY_FRAMES = 600             # frames after the start keys the dry run watches
 DRY_EVERY = 8               # the pass must run at least once every this many frames on average, and in the last quarter
@@ -1177,7 +1256,7 @@ def selfcheck():
     if got != [INT_LINE, 311, 0, 247]:                    # hooks compare the line with 248 (cyclone, scooby_doo, rainbow)
         bad.append('pacerun: video line base: %r (the interrupt at line %d, the first pixel row 0)' % (got, INT_LINE))
     bad += _hook_page_check()
-    bad += _rom_writes_check() + _pages_check() + _waits_check()
+    bad += _rom_writes_check() + _pages_check() + _loops_check() + _waits_check()
     return bad
 
 
@@ -1237,6 +1316,35 @@ def _waits_check():
     got = [passes(cls, 0xA000), passes(cls, 0x4800, {8: 0x40}), passes(cls, 0x4800, {}), passes(cls, 0x4800, {7: 3})]
     if got != [plain, plain, real, passes(Simulator, 0x4800, {7: 3})]:
         bad.append(('memory waits where none are, or none on the Next at 3.5 MHz', plain, real, got))
+    return bad
+
+
+def _loops_check():
+    """own_loops() and loops_open(): the main loop calls the hooked plotter and waits; a scene has a HALT in a loop of its own round the same
+    plotter; a menu waits and draws nothing; the same scene bytes stand where nothing ran."""
+    mem = [0] * 65536
+
+    def put(a, *b):
+        mem[a:a + len(b)] = b
+    put(0x8000, 0xCD, 0x00, 0x90, 0x76, 0xCD, 0x00, 0x83, 0x18, 0xF7)          # main: CALL plotter, HALT, CALL scene, JR back
+    scene = (0xCD, 0x10, 0x90, 0xCD, 0x00, 0x90, 0x10, 0xF8, 0xC9)             # CALL wait, CALL plotter, DJNZ back, RET
+    put(0x8300, *scene)
+    put(0x8400, 0x76, 0x10, 0xFD, 0xC9)                                        # menu: HALT, DJNZ back, RET
+    put(0x8500, *scene)
+    put(0x8600, 0xC3, 0x00, 0x80, 0xCD, 0x00, 0x84, 0xCD, 0x00, 0x85)
+    put(0x9000, 0x3E, 0x01, 0xC9)                                              # the plotter, hooked at 0x9000
+    put(0x9010, 0x76, 0xC9)
+    ran = bytearray(65536)
+    for a, n in ((0x8000, 9), (0x8300, 9), (0x8400, 4), (0x9000, 3), (0x9010, 2)):
+        ran[a:a + n] = b'\x01' * n
+    bad, got = [], own_loops(mem, {0x9000}, ran, 0x8000)
+    if got != [(0x8300, 0x9010, 0x9000)]:
+        bad.append(('a scene with its own HALT', got))
+    said = lambda line: loops_open(mem, {0x9000}, ran, 0x8000, '- Pace pass: 0x8000\n' + line)    # noqa: E731
+    asked, ok, slow, why, short = (said(x) for x in ('', '- Pace loop: 0x9010: 0.9871 emulator, 400 updates\n', '- Pace loop: 0x9010: 0.9100 emulator\n',
+                                                     '- Pace loop: 0x9010: not measured: it only waits for a key\n', '- Pace loop: 0x9010: not measured: fine\n'))
+    if '0x9010 (loop at 0x8300' not in (asked or '') or ok or 'below the 0.96' not in (slow or '') or why or not short:
+        bad.append(('the notes answer for a loop', asked, ok, slow, why, short))
     return bad
 
 
