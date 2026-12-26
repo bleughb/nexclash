@@ -20,7 +20,7 @@
   "owns": {"hook_state": ["HLIB_V_STEADY"]},
   "examples": ["exolon"],
   "sources": ["owner decision 2026-12-27: an option, never the default (a game can rely on its slowdown)",
-              "asm/lib/hlib_steady.asm + nexclash/steady.py; pilot: asm/exolon_hooks.asm under HLIB_STEADY"]
+              "asm/lib/hlib_steady.asm + nexclash/steady.py; pilot on Exolon, not in a released build"]
 }
 ```
 
