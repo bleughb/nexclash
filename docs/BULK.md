@@ -376,6 +376,9 @@ display toggle that starts off, gives the build without it (`figoutline.toggle(<
 none offers `Figure outlines`, off (`figoutline.toggle_on(<build with>)`). Where the look is a taste call (an outline or the
 original's own see-through effect) both are built: the standing design is the default, the other an NXC option. The engine
 adds the entry to NAME_outputs.json "toggles" and says it in the A1 notes: `- Figure outline: mask|shape|none: <evidence>`.
+Since 2026-12-26 (owner: "outlines are optional in NXC so should be togglable", "the safest is to always allow for it") every
+figure's sprites keep a 1-pixel margin, outline or not, and the option is pattern data only: an engine with `RECOLOUR['roles']` and
+`paint_figures` (`nexclash/figpaint`) needs no toggle code, its build gets the twin and the menu line from the patterns.
 
 The original's own see-through effects are looked for, not guessed (`nexclash/seethrough`, a provisional rule): figures XORed
 or ORed over scenery, figures wearing the colours of the cells they cross, a mask that leaves scenery showing. The survey prints
