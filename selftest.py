@@ -456,7 +456,7 @@ def delivery_check(rec, out, lines, tapes):
 def recolour_guard(rec, out, lines, cmd, d):
     """Engines with recolour (nexclash/recolour.py guard): the game built again with an empty colour
     map; recolour must turn each build into the other byte for byte, so it never drifts from the builder."""
-    from nexclash import recolour as rc
+    from nexclash import figpaint, recolour as rc
     from nexclash import coloursheet as cs
     mod = rc.engines().get(rec['name'])
     if not mod or not mod.RECOLOUR.get('outputs', (mod.RECOLOUR.get('output'),)):
@@ -479,6 +479,10 @@ def recolour_guard(rec, out, lines, cmd, d):
         ok, info = rc.guard(open(p, 'rb').read(), open(pb, 'rb').read(), mod)
         lines.append('%-4s %s recolour %s: %s' % ('OK' if ok else 'FAIL', rec['name'], o, info))
         bad += not ok
+        if figpaint.roles(mod):                      # the engine declares its figures' parts (docs/ENGINE_CONTRACT.md)
+            wrong, facts = figpaint.check(open(p, 'rb').read(), mod)
+            lines.append('%-4s %s figure parts %s: %s' % ('FAIL' if wrong else 'OK', rec['name'], o, '; '.join(wrong) or facts))
+            bad += bool(wrong)
     return bad
 
 

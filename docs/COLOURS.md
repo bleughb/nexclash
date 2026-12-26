@@ -5,21 +5,18 @@ sprite build (stage 3); the user can then repaint without rebuilding the engine.
 
 - PALETTE STANDARD (Jon 2026-11-07; .nxc COLOUR-STANDARD.md). Nothing breaks for painters: sheet rules
   unchanged; new sheets pick colours from the master palette, the Next's standard 256 (RRRGGGBB;
-  `nexclash/master_palette.py`, with the nearest master). Why: one shade in every game; shades cost no
-  speed or memory, colours per figure do (15 per 4-bit sheet, the norm; 8-bit sprites or Layer 2 only
-  when needed). Default mode: the Spectrum's colours, all in the master. A shade outside it where it
+  `nexclash/master_palette.py`, with the nearest master). Shades cost no
+  speed or memory, colours per figure do (15 per 4-bit sheet, the norm; 8-bit or Layer 2 when needed). Default mode: the Spectrum's colours, all in the master. A shade outside it where it
   matters: say so in the patch notes. Existing games keep their colours until their next update;
   `tools/palette_check.py` lists them (warns, never fails).
 
-- COLOUR SHEET - every game from Midnight Resistance on (Dean, 2026-10-13). Colours are not
-  settled in words: the user paints them.
+- COLOUR SHEET - every game from Midnight Resistance on (Dean, 2026-10-13). The user paints the colours.
   - What to send (Dean 2026-10-14; rules of 2026-10-19, ALL games):
     - `<game>_PAINTING_SPRITES.png`: the fewest WHOLE figures that show every graphics byte
       (`coloursheet.choose`, then `write(..., unique=False)`), in the colours the build draws today.
       Shared pixels use one map entry: `read` prefers a changed copy over an unchanged
-      one and rejects conflicting paints. Partial figures looked corrupted; older engines
-      using unique=True remain in BRIEFING C2.
-    - `<game>_REFERENCE_ALL_SPRITES.png` (`unique=False`, every figure): to see the result; not read back.
+      one and rejects conflicting paints. Older engines using unique=True: BRIEFING C2.
+    - `<game>_REFERENCE_ALL_SPRITES.png` (`unique=False`, every figure): the result; not read back.
     - Items with their own colours (collectables, fruit): ONE COPY PER COLOUR the game draws them in,
       each painted apart (its own keys).
     - Many figures -> split: one sheet per level, one for the collectables, one for the player
@@ -27,12 +24,11 @@ sprite build (stage 3); the user can then repaint without rebuilding the engine.
       LEVEL1.., COLLECTABLES).
     - Join a figure's pieces by the GAME's own object (a hook in the routine that builds its draw
       list tags every piece), not by boxes that touch: two figures side by
-      side, or a figure next to a thrown weapon, were merged into one ("overlapping sprites").
+      side, or a figure next to a thrown weapon, were merged.
     - "Every level": the recordings must reach every level, boss and collectable; cut a whole-game
       playthrough into one RZX per level (`rzx.scan` / `rzx.cut`, replay with `rzx.trace`: LEARNINGS).
       Report coverage per level (graphics bytes drawn vs the level's data): a gap visible, not guessed.
-  - Sheet rules (Dean): 1:1 (one PNG pixel = one Spectrum pixel; an enlarged sheet is too big to
-    paint), multi-part figures JOINED as the game draws them, a row of 8x8 swatches of the sprite
+  - Sheet rules (Dean): 1:1 (one PNG pixel = one Spectrum pixel), multi-part figures JOINED as the game draws them, a row of 8x8 swatches of the sprite
     palette at the top, no text. 4bpp uses 1-15. For a wide palette, `all_swatches=True` wraps swatches.
     "Paintable only": inside a figure's box only
     the pixels the read-back uses are grey (or coloured); a part's gap, paper the engine cannot draw
@@ -51,9 +47,7 @@ sprite build (stage 3); the user can then repaint without rebuilding the engine.
     from a later recording, read into the same colours file.
   - Transparent and outline pixels: engines may draw opaque non-ink pixels (code 2: an outline, or
     Dizzy 1's enclosed paper, black by default). TRANSPARENT: `coloursheet.read(..., clear=True)`
-    reads the sheet's grey on an opaque pixel as transparent (Dean 2026-10-14: "there will always be
-    items that need them"). OUTLINES (Dean 2026-10-14: "borders will be required in MANY future
-    games"): give every bit of a plot's graphics bytes, paper bits as code 0, and write the sheets
+    reads the sheet's grey on an opaque pixel as transparent (Dean 2026-10-14). OUTLINES: give every bit of a plot's graphics bytes, paper bits as code 0, and write the sheets
     with `coloursheet.write(..., paint_clear=True)`; a paper bit with a colour nibble is then opaque
     in that colour (Dizzy 1: fill_mask).
   - Maps: indexes 0-15 use eight hex nibbles; wider entries use eight integers, never
@@ -66,6 +60,11 @@ sprite build (stage 3); the user can then repaint without rebuilding the engine.
     and cauldron (ring keys); CLI `python -m nexclash.<engine> sheet RZX`. A capture strips Fuse
     autosave snapshots first (rzxplay desyncs on them; midres.capture).
   - Where: the PNG and its `_layout.json` hold game graphics: specnext/reference/<game>/ only.
+- FIGURE PARTS (owner 2026-12-26: "it's essentially just painting"; nexclash/figpaint.py). Beside "entries" the colours json may
+  hold "figures": {"*": {"outline": 0}, "agent": {"outline": 9, "inside": 4, "body": 12}}: '*', a kind or kind:picture; entries
+  1-15, outline 0 = none, a number adds one where the margin is. A run-time colour (level, room) follows its own entry only: give
+  the part a free one and it stays fixed. Several body colours: "entries" per pixel. `recolour BUILD.nex MAP.json` applies it.
+
 - RECOLOUR - every engine with a colour sheet (Dean 2026-10-14: "ALL games have this easy
   ability"); shared half nexclash/recolour.py, steps in .claude/skills/recolour.
   - Routine use (one command): `python nexclash.py recolour BUILD.nex
@@ -75,8 +74,8 @@ sprite build (stage 3); the user can then repaint without rebuilding the engine.
     build default or empty; `--onto MAP` names it, `--replace` starts from the sheet's map. Pixel
     states (default / colour / transparent) merge three ways (`coloursheet.merge`), so an old sheet
     cannot wipe newer paint. Refused, nothing written: a pixel painted two ways, a pixel changed on
-    the sheet and since, a build no map reproduces, a sheet of another identity. Output, all or
-    nothing: .nex, colours json, both sheets redrawn from their OWN layouts (`coloursheet.redraw`,
+    the sheet and since, a build no map reproduces, a sheet of another identity. Output (all or
+    nothing): .nex, colours json, both sheets redrawn from their OWN layouts (`coloursheet.redraw`,
     no capture; a missing one is reported) + layouts, `_report.json`. A painting becomes the build
     default only by copying its `_colours.json` to docs/profiles/<record>_colours.json, then
     rebuild + verify + stamp.

@@ -146,6 +146,8 @@ def _cmd_auto(a):
     if eng_mod is not None:
         _AUTO['unpacked_pc'] = getattr(eng_mod, 'UNPACKED_PC', None)
         ok = eng_mod.auto(a, z80, name, out, say)
+        from nexclash import figpaint
+        figpaint.option(eng_mod, out, name, say)            # the outline on/off option, from the patterns alone
         finished = _finish(out, name, rep)
         return finished and ok is not False
     if s.machine != '48K' and len(s.ram()) > 49152:
