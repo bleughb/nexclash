@@ -503,7 +503,7 @@ def selfcheck():
     want(failed == ['doccheck / Planted extra step'], 'a failing added step is not a FAIL: %s' % failed)
     planted = 'C:' + chr(92) + 'Users' + chr(92) + 'somebody' + chr(92) + 'games' + chr(92) + 'x.z80'
     got = message_problems('\x00aaa1111\nMerge: kept the copy in %s\n\x00bbb2222\nA game. Docs: docs/CHECKS.md, https://example.org/a/b\n'
-                           'Co-Authored-By: A <a@b.c>\n' % planted)
+                           'Co-Authored-By: A <noreply@anthropic.com>\n' % planted)
     want(len(got) == 1 and 'aaa1111' in got[0], 'commit messages with a local path: %s' % got)
     for b in bad:
         print('FAIL prepush selfcheck: ' + b)

@@ -4602,6 +4602,42 @@
     }
    ]
   },
+  "9feaf81f5a5b5a6544e137072dae17f6": {
+   "game": "Frank N Stein Re-booted (Colin Stewart, 2011, 48K)",
+   "doc": "frank_n_stein_re_booted.md",
+   "nex": {
+    "plain": "b0c9b0f601d99db37d1c3b29c26f04dd",
+    "sprites": "594941f0d262a10150b31284cff4bd32"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.996 of the original's speed",
+    "pace": 0.996,
+    "date": "2026-12-26"
+   },
+   "variants": [
+    {
+     "record": "frank_n_stein_re_booted",
+     "game": "Frank N Stein Re-booted (Colin Stewart, 2011, 48K)",
+     "doc": "frank_n_stein_re_booted.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b0c9b0f601d99db37d1c3b29c26f04dd",
+      "sprites": "594941f0d262a10150b31284cff4bd32"
+     },
+     "grade": "machine-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.996 of the original's speed",
+      "pace": 0.996,
+      "date": "2026-12-26"
+     }
+    }
+   ]
+  },
   "19d41a3b558a17891b8dc62ecc6df973": {
    "game": "Fred",
    "doc": "fred.md",
@@ -9050,10 +9086,10 @@
    "doc": "pogo.md",
    "nex": {
     "plain": "b4e07dae7fae259bf8a6a1675a164492",
-    "sprites": "4fcb49ff0afdfd140c16cfae386d66d6",
-    "nooutline": "d8c17cb917bf11b54725c87736b4b33f",
-    "solid": "240e3cafc98ff3856d7f8cfd79bfea9e",
-    "solidmagenta": "d31d53c62330a0bb54127995885aed9a"
+    "sprites": "0024c304bc52affdccc5593c45b883f0",
+    "nooutline": "40a10a90ed54a8cf408cd5be0f163ebb",
+    "solid": "59d5c27b2c66230c6b33f48425caac98",
+    "solidmagenta": "13ca2664bb94c69c5a2336f6d096ac03"
    },
    "proof": "differential",
    "grade": "human-played",
@@ -9070,10 +9106,10 @@
      "proof": "differential",
      "nex": {
       "plain": "b4e07dae7fae259bf8a6a1675a164492",
-      "sprites": "4fcb49ff0afdfd140c16cfae386d66d6",
-      "nooutline": "d8c17cb917bf11b54725c87736b4b33f",
-      "solid": "240e3cafc98ff3856d7f8cfd79bfea9e",
-      "solidmagenta": "d31d53c62330a0bb54127995885aed9a"
+      "sprites": "0024c304bc52affdccc5593c45b883f0",
+      "nooutline": "40a10a90ed54a8cf408cd5be0f163ebb",
+      "solid": "59d5c27b2c66230c6b33f48425caac98",
+      "solidmagenta": "13ca2664bb94c69c5a2336f6d096ac03"
      },
      "grade": "human-played",
      "mark": "bronze",
@@ -9873,6 +9909,46 @@
     }
    ],
    "edition_of": "robocop"
+  },
+  "68852c310431cbe73873e1a823c7d5c0": {
+   "game": "Rod-Land (128K)",
+   "doc": "rod_land.md",
+   "nex": {
+    "plain": "5cc1aff9030c10341f259baedd3d504e",
+    "sprites": "f9c41f351e7ad530bb2c730e3f7149b6",
+    "sprites_nooutline": "e0339446868f34ae9e1a083f89f33d36",
+    "sprites_white": "6c7595b0d33ec9a4e8acb80c17a028ad"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0001,
+    "date": "2026-12-27"
+   },
+   "variants": [
+    {
+     "record": "rod_land",
+     "game": "Rod-Land (128K)",
+     "doc": "rod_land.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "5cc1aff9030c10341f259baedd3d504e",
+      "sprites": "f9c41f351e7ad530bb2c730e3f7149b6",
+      "sprites_nooutline": "e0339446868f34ae9e1a083f89f33d36",
+      "sprites_white": "6c7595b0d33ec9a4e8acb80c17a028ad"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0001,
+      "date": "2026-12-27"
+     }
+    }
+   ]
   },
   "4b6c490438881cb23d0993d4b32788a2": {
    "game": "Ruff and Reddy in the Space Adventure",
@@ -11079,6 +11155,46 @@
      "mark": "beta",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "a7f1f17584ea055f36e2bf030e760fa2": {
+   "game": "SWIV (128K)",
+   "doc": "swiv.md",
+   "nex": {
+    "plain": "41baad69dab9d90193403ee9d3236820",
+    "sprites": "96bc0ba719c3daea12d671608eb55008",
+    "sprites_outlines": "181e6a0da55440bd4f4ab41c66156d21",
+    "sprites_seethrough": "77eb7fc6458819ddbebe7efc58757e6f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0036,
+    "date": "2026-12-27"
+   },
+   "variants": [
+    {
+     "record": "swiv",
+     "game": "SWIV (128K)",
+     "doc": "swiv.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "41baad69dab9d90193403ee9d3236820",
+      "sprites": "96bc0ba719c3daea12d671608eb55008",
+      "sprites_outlines": "181e6a0da55440bd4f4ab41c66156d21",
+      "sprites_seethrough": "77eb7fc6458819ddbebe7efc58757e6f"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0036,
+      "date": "2026-12-27"
      }
     }
    ]
