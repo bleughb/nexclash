@@ -23,6 +23,10 @@ S = T.site
 PLOT, PLOTM, NUMBER = S('local.plot.jump'), S('local.mirror.jump'), S('local.plot.number')
 PLAYER, OBJECT, CLEAR = S('local.player.plot'), S('local.object.plot'), S('local.clear.call')
 MAIN, FIRST, ROOM, TEXT = S('main.loop'), S('local.pass.first'), S('screen.clear'), S('local.text.clear')
+HAT, HATPLOT, DEATHRET = S('local.death.hat'), S('local.death.hat_plot'), S('local.death.clear_ret')
+HAT0 = 240                      # not-address: DIR[HAT0 + n]: the helmet of graphic n (the asm's)
+PLSL = 31                       # not-address: the slot of Brian and of his helmet (the highest sprite numbers)
+HATROWS = 7                     # not-address: the rows of the helmet, set by the death at 0x6CF3
 IRQ, MUSIC, IRQEND = S('local.irq.body'), S('local.irq.music'), S('local.irq.end')
 MODE, PX, PLINE, PGFX = S('local.plotter.mode'), S('local.plot.x'), S('local.plot.line'), S('local.plot.graphic')
 PROWS, PWIDTH, PID, RCOL = S('local.plot.rows'), S('local.plot.width'), S('local.plot.id'), S('local.rec.colour')
@@ -46,6 +50,7 @@ CAPS = [4] * 16 + [8] * 4 + [12] * 2 + [0] * 9 + [6]   # sprites of slots 0-31; 
 # picture of 110. The ink is the ground, so the figure is the graphic's clear bits.
 INVERSE = {32, 34, 54, 55, 56, 57, 75, 97, 98, 99, 100, 101, 102, 105, 106, 109, 110, 138, 139, 140, 143, 156, 157, 158,
            165, 172, 197}
+CUT_MENU = 'Original cut killer'    # the NXC option: the killer stays cut by the death's clear, as in the original
 DARK_WHITE, BRIGHT_WHITE = 7, 15        # not-address: colours are ink + 8 when bright
 NEXT = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE3, 0x1C, 0x1F, 0xFC, 0xFF]
 PAINT = [1, 2, 3, 4, 5, 6, 7, 10, 12, 13, 14, 15]      # colours of pattern codes 4-15, the same for every figure
@@ -53,7 +58,7 @@ T_ROW, T_BYTE = 246, 46         # not-address: T states of the plotter a row and
 HK = {PLOT: ('e_plot', 3, 0xC3, 'plot', None), PLOTM: ('e_plotm', 3, 0xC3, 'plot', None),
       CLEAR: ('e_clear', 3, 0xCD, 'clear', CLEAR + 3), MAIN: ('e_pass', 3, 0xCD, 'pass', FIRST),
       ROOM: ('e_room', 3, 0xC3, 'room', ROOM + 3), TEXT: ('e_text', 4, 0xC3, 'text', TEXT + 4),
-      IRQ: ('e_isr', 3, 0xC3, 'irq', None)}
+      IRQ: ('e_isr', 3, 0xC3, 'irq', None), HAT: ('e_hat', 3, 0xCD, 'hat', HATPLOT)}
 # The text screen before the game: any key or joystick fire ends it (an addition, the original has none). {site: (label, opcode,
 # bytes)}; checked by text_cases(), which runs the whole screen, and not by event(): HALTs need their interrupts.
 TX = {'local.text.line_wait': ('e_txw', 0xCD, 3), 'local.text.end_wait': ('e_txw', 0xCD, 3), 'local.text.letter': ('e_txt', 0xCD, 5),
@@ -62,7 +67,7 @@ TEXT_LETTERS, TEXT_LAST = 151, 1265     # not-address: frames into the text scre
 IRQ_SAVED = 10                  # not-address: bytes the handler has pushed over its return address at IRQ
 SITE_NAMES = {PLOT: 'local.plot.jump', PLOTM: 'local.mirror.jump',
               CLEAR: 'local.clear.call', MAIN: 'main.loop', ROOM: 'screen.clear',
-              TEXT: 'local.text.clear', IRQ: 'local.irq.body'}
+              TEXT: 'local.text.clear', IRQ: 'local.irq.body', HAT: 'local.death.hat'}
 INTERIORS = tuple(a + k for a, h in HK.items() for k in range(1, h[1]))
 CMP = hooklib.CMP_R             # every register, R included, but T and MEMPTR
 DEAD = 40                       # not-address: stack bytes below SP the hooks may use
@@ -114,9 +119,10 @@ def mirror_sources(peek):
 _PICS = {}
 
 
-def picture(peek, n, cmap=None):
-    """Graphic n as the sprites show it (figure())."""
+def picture(peek, n, cmap=None, rows=0):
+    """Graphic n, or its top rows, as the sprites show it (figure())."""
     g, w, h = graphic(peek, n)
+    h = rows or h
     paint = {}
     for a in range(g, g + w * h):
         e = (cmap or {}).get('%04X' % a)
@@ -174,7 +180,7 @@ def fetches(w, h):
     return (4 + h * (37 + 6 * w)) % 128
 
 
-def tables(peek, cmap=None, player=BRIGHT_WHITE, turned=None):
+def tables(peek, cmap=None, player=BRIGHT_WHITE, turned=None, cut=0):
     """-> (the data of page PG from SLOTS on, pattern bytes): the slots, the masks, the graphics' records."""
     page = bytearray(0x2000)
     off = lambda a: a - SLOT1
@@ -189,14 +195,15 @@ def tables(peek, cmap=None, player=BRIGHT_WHITE, turned=None):
             cell = 0 if k == 0 else 1 if k < 9 else 2
             if not f >> (2 - cell) & 1:
                 page[off(MASKS) + 8 * f + k // 2] |= 0x0F if k & 1 else 0xF0
-    page[off(CONF):off(CONF) + 2] = bytes([player, BRIGHT_WHITE])
+    page[off(CONF):off(CONF) + 3] = bytes([player, BRIGHT_WHITE, cut])
     (at, end), pats, seen, turned = RECS[0], bytearray(), {}, turned if turned is not None else mirror_sources(peek)
-    for mir in (0, 1):
-        for n in range(1, COUNT + 1) if not mir else sorted(turned):
-            src = turned[n] if mir else n
+    wanted = [(n, n, 0, 0) for n in range(1, COUNT + 1)] + [(256 + n, turned[n], 1, 0) for n in sorted(turned)]
+    for index, src, mir, rows in wanted + [(HAT0 + n, n, 0, HATROWS) for n in range(1, 9)]:
             _g, w, h = graphic(peek, src)
-            pic = picture(peek, src, cmap)
+            h = rows or h
+            pic = picture(peek, src, cmap, rows)
             t = tiles(mirror(pic, w) if mir else pic)
+            n = index - 256 * mir
             if len(t) > max(CAPS):
                 raise ValueError('graphic %d needs %d sprites' % (n, len(t)))
             data = b''.join(d for _c, _r, d in t)
@@ -208,7 +215,7 @@ def tables(peek, cmap=None, player=BRIGHT_WHITE, turned=None):
                 at, end = RECS[1]
             if at + len(rec) > end:
                 raise ValueError('page %d is full' % PG)
-            page[off(DIR) + 2 * (n + 256 * mir):off(DIR) + 2 * (n + 256 * mir) + 2] = at.to_bytes(2, 'little')
+            page[off(DIR) + 2 * index:off(DIR) + 2 * index + 2] = at.to_bytes(2, 'little')
             page[off(at):off(at) + len(rec)] = rec
             at += len(rec)
     pats += bytes(-len(pats) % 0x2000)
@@ -232,7 +239,7 @@ class Patch:
     setup_call = 0xD000                 # not-address: the loader stub's own setup origin, outside game memory
     plain_order = False                 # a negative control only: the mirrored pictures in the wrong order
 
-    def __init__(self, prof=None, rom_code=None, page_code=None, cmap=None, player=BRIGHT_WHITE, outline=2, see=0):
+    def __init__(self, prof=None, rom_code=None, page_code=None, cmap=None, player=BRIGHT_WHITE, outline=2, see=0, cut=0):
         """player: the colour of Brian; outline: 2, or 0 = none; see: 1 = no outline and no filled gap (the original's look)."""
         from .build import rom48
         self.prof = prof or load_profile()
@@ -241,7 +248,7 @@ class Patch:
         self.rom_code = rom_code or bytes.fromhex(h['rom'])
         self.page_code = page_code or bytes.fromhex(h['page'])
         self.cmap = load_colours() if cmap is None else cmap
-        self.player, self.outline, self.see = player, outline, see
+        self.player, self.outline, self.see, self.cut = player, outline, see, cut
         self.setup = bytes.fromhex(h['setup'])
         self.stub_extra = self.setup + palette()
         self.tail_addr = S('start.tail')
@@ -269,7 +276,7 @@ class Patch:
 
     def make_tables(self, peek):
         turned = {n: n for n in mirror_sources(peek)} if self.plain_order else None
-        data, self.pats = tables(peek, self.cmap, self.player, turned)
+        data, self.pats = tables(peek, self.cmap, self.player, turned, self.cut)
         page = bytearray(self.page_code + data[len(self.page_code):])
         page[ROM_ORG - SLOT1:ROM_ORG - SLOT1 + len(self.rom_code)] = self.rom_code     # the interrupt finds e_isr here too
         self.hookpage = bytes(page)
@@ -313,7 +320,8 @@ def build(z80, out, name, say=print):
     for suffix, what, kw in (
             ('', 'Sprites   ', {}),
             ('_nooutline', figoutline.MENU, dict(outline=0)),
-            ('_seethrough', seethrough.MENU, dict(see=1))):
+            ('_seethrough', seethrough.MENU, dict(see=1)),
+            ('_cutkiller', CUT_MENU, dict(cut=1))):
         p = Patch(**kw)
         f = os.path.join(out, name + '_sprites%s.nex' % suffix)
         zt.convert(z80, f, None, True, quiet=True, patch=p)
@@ -326,6 +334,7 @@ def build(z80, out, name, say=print):
         say('%s: %s  %s  boot %s' % (what, os.path.basename(f), md5(f), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:200]))
     toggles = dict(figoutline.toggle(files['_nooutline']))
     toggles.update(seethrough.toggle(files['_seethrough']))
+    toggles[CUT_MENU] = files['_cutkiller']
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump({'default': files[''], 'plain': name + '.nex', 'toggles': toggles}, f, indent=1)
     return ok, first
@@ -365,6 +374,7 @@ def recolour(nex, cmap):
     if not set(new) <= set(have):
         raise ValueError('the painted patterns need more banks than the build has')
     p.player = have[PG // 2][CONF - SLOT1]
+    p.cut = have[PG // 2][CONF - SLOT1 + 2]     # the built option stays
     new = p.make_tables(peek)
     new.pop(ALT_PAGE // 2)
     out, changed = splice(nex, new)
@@ -552,8 +562,10 @@ class Model:
     """What the sprites must show, worked out from the game's plots alone (no hook code): the lit keys, the figures erased
     since the last pass, their pictures in their colours with the sea's cells left out."""
 
-    def __init__(self, player=BRIGHT_WHITE):
+    def __init__(self, player=BRIGHT_WHITE, keep=True):
+        """keep: the death's clear takes only Brian away, and his helmet falls as sprites in front."""
         self.player, self.lit, self.last, self.wait, self.who = player, {}, None, [], 3
+        self.keep = keep
 
     def colour(self, get, n):
         """-> the figure's colour, or None: the original shows nothing (ink and paper alike)."""
@@ -595,11 +607,30 @@ class Model:
         self.lit[key] = e
         return 'draw', key, e
 
-    def tile(self, get):
+    def hat(self, get):
+        """One step of the helmet's fall: the top rows of Brian's graphic (the plotter's rows say how many), over all."""
+        if not self.keep or get(PID) > 8:
+            return
+        x, y, n = get(PX) >> 3 & 31, get(PLINE), get(PID)
+        pic = {}
+        for (px, py), c in self.picture(get, n).items():
+            X, Y = 8 * x + px, y + py
+            if 0 <= X < 256 and 0 <= Y < 192:
+                a = get(hwaddr.ATTR + Y // 8 * 32 + X // 8)
+                if (a & 7) != (a >> 3 & 7) or not a & 7:
+                    pic[X, Y] = c
+        self.lit = {k: v for k, v in self.lit.items() if not v.get('hat')}
+        self.lit[x, y, n, 0] = dict(px=frozenset((X, Y, c, self.player) for (X, Y), c in pic.items()), who=1,
+                                    box=(x, y, get(PWIDTH), get(PROWS)), key=(x, y, n, 0), col=self.player, hat=True)
+
+    def tile(self, get, death=False):
+        """death: the clear is the one of the death."""
         x, y, w, h = get(PX) >> 3 & 31, get(PLINE), get(PWIDTH), get(PROWS)
         n = 0
         for e in list(self.lit.values()) + self.wait:
             ex, ey, ew, eh = e['box']
+            if death and self.keep and e['who'] != 1:
+                continue                                        # the killer and what is with it stay whole
             if (ex, ey) == (x, y) and get(MODE - 1) == 0x3E:    # not-address: the clear of its own box
                 self.lit = {k: v for k, v in self.lit.items() if v is not e}
                 self.wait = [v for v in self.wait if v is not e]
@@ -651,8 +682,12 @@ def event(patch, pc, get, R, ns, alt, psite, model):
     ev = None
     if figure:
         ev = model.plot(get, pc == PLOTM)
-    elif kind == 'plot' or kind == 'clear':
+    elif kind == 'plot':
         model.tile(get)
+    elif kind == 'clear':
+        model.tile(get, get(sp0) | get((sp0 + 1) & 0xFFFF) << 8 == DEATHRET)
+    elif kind == 'hat':
+        model.hat(get)
     elif kind == 'pass':
         model.flush()
     elif kind in ('room', 'text'):
@@ -768,7 +803,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
             c['segments'] += 1
             m = sim.memory
             patch.make_tables(lambda a: m[a])
-            h.ns, h.model = NextState(patch), Model(patch.player)
+            h.ns, h.model = NextState(patch), Model(patch.player, not patch.cut)
             want = collections.defaultdict(dict)    # opcode -> {pc: call}: the sites and the bytes inside them
             for a in HK:
                 want[m[a]][a] = lambda a=a: h.site(a)
@@ -840,7 +875,7 @@ def verify(patch, rzx_path, stop=None, progress=None, collect=0):
                 states.append((kind, pc, list(R), bytearray(h.sim.memory[a] for a in range(65536))))
             if fl:                              # one fault, not a chain of them: the sprites start again from the model
                 h.ns = NextState(patch)
-                h.model = Model(patch.player)
+                h.model = Model(patch.player, not patch.cut)
 
     hk = H()
     play_rzx(rzx_path, hk, stop=stop)
@@ -882,7 +917,7 @@ def unit_tests(patch, states, neg=False):
     psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
 
     def run(what, steps, speed, R, bare=False):
-        ns, model = NextState(patch, speed), Model(patch.player)
+        ns, model = NextState(patch, speed), Model(patch.player, not patch.cut)
         ns.var(V_CONT, 1 + (speed & 1))
         ns.line = speed * 97    # the wait with and without contention, from other lines
         fl = []
@@ -925,13 +960,6 @@ def unit_tests(patch, states, neg=False):
                 run('erase, pass', [(who, mem), (pc, mem), (pc, mem), (MAIN, mem)], speed, R)
                 run('clear', [(who, mem), (pc, mem), (CLEAR, clr)], speed, R)
                 run('tile', [(who, mem), (pc, mem), (PLOT, til), (pc, mem)], speed, R)
-                other = bytearray(mem)      # a death (0x6CEB): Brian's box beside or over his killer's is cleared, then the hat falls there
-                other[PX], other[PLINE] = (other[PX] + 8) & 255, max(0, other[PLINE] - 3)
-                hole = bytearray(other)
-                hole[MODE - 1:MODE + 1] = b'\x3e\x00'
-                hat = bytearray(other)
-                hat[MODE], hat[PROWS] = 0, 7
-                run('death', [(OBJECT, mem), (pc, mem), (PLAYER, other), (PLOT, other), (CLEAR, hole), (PLOT, hat), (MAIN, mem)], speed, R, True)
                 run('room', [(who, mem), (pc, mem), (ROOM, mem)], speed, R)
                 run('sea', [(who, sea_state(mem)), (pc, sea_state(mem)), (pc, sea_state(mem)), (who, mem), (pc, mem)], speed, R)
     first = next(((R, mem) for kind, _pc, R, mem in states if kind == 'draw'), None)
@@ -941,7 +969,81 @@ def unit_tests(patch, states, neg=False):
             run('every graphic', [(PLAYER if n <= 8 else OBJECT, mem), (PLOT, plot_state(mem, n))], 0, R)
         for n in sorted(mirror_sources(mem.__getitem__)):
             run('every mirrored graphic', [(OBJECT, mem), (PLOTM, plot_state(mem, n, True))], 0, R)
+    for kind, pc, R, mem in [s for s in states if s[0] == 'draw'][:6]:
+        for speed in hooklib.CLOCKS:
+            for k, v in death_case(patch, pc, R, mem, speed).items():
+                c[k] += v
     c.update(isr_cases(patch, first))
+    return c
+
+
+def death_case(patch, pc, R, mem, speed):
+    """A death (0x6CEB) over a figure: Brian drawn beside it and erased, his box cleared from 0x6C15 as the death calls it,
+    two steps of the helmet, the next room. Run with the default and with the option's build (the same hook code), and said
+    without the model: the default keeps the killer as it was and shows the helmet in front; the option shows neither; the new
+    room leaves nothing. -> Counter."""
+    c = collections.Counter()
+    alt = _alt(patch)
+    psite = {a + k: v for a, old, new in patch.sites for k, v in enumerate(new)}
+    brian = bytearray(mem)              # his picture over the killer's, a little right and up
+    g, w, h = graphic(mem.__getitem__, 1)
+    brian[PID], brian[PGFX], brian[PGFX + 1], brian[PWIDTH], brian[PROWS], brian[MODE] = 1, g & 255, g >> 8, w, h, XOR
+    brian[PX], brian[PLINE] = (mem[PX] + 8) & 255, max(0, mem[PLINE] - 3)
+    hole = bytearray(brian)
+    hole[MODE - 1:MODE + 1] = b'\x3e\x00'        # not-address: LD A,0: the clearing store
+    sp = R[RSP]
+    hole[sp], hole[sp + 1] = DEATHRET & 255, DEATHRET >> 8
+    for cut in (0, 1):
+        q = patch
+        if cut != patch.cut:
+            q = Patch(patch.prof, patch.rom_code, patch.page_code, patch.cmap, patch.player, patch.outline, patch.see, cut)
+            q.make_tables(mem.__getitem__)
+        ns, model = NextState(q, speed), Model(q.player, not cut)
+        ns.var(V_CONT, 1 + (speed & 1))
+        fl = []
+
+        def go(at, m, who=3):
+            r = list(R)
+            r[RPC] = at
+            model.who = who
+            if HK[at][3] == 'plot' and who < 3:
+                m = bytearray(m)
+                back = OBJ_RET if who == 2 else NOT_OBJ_RET
+                m[r[RSP]], m[r[RSP] + 1] = back & 255, back >> 8
+            fl.extend(event(q, at, m.__getitem__, r, ns, alt, psite, model)[0])
+
+        yellow = bytearray(mem)
+        yellow[RCOL] = 0x46                 # not-address: a record's bright yellow
+        go(pc, yellow, 2)
+        killer = ns.figures()
+        go(PLOT, brian, 1)
+        go(PLOT, brian, 1)
+        go(CLEAR, hole)
+        left = ns.figures()
+        if not killer:
+            fl.append('death: no killer drawn')
+        if not cut and left != killer:
+            fl.append('death: the killer is cut or Brian is left')
+        if cut and left:
+            fl.append('death, original look: a sprite still shown')
+        for step in range(2):
+            hat = bytearray(brian)
+            hat[PROWS], hat[PLINE] = HATROWS, brian[PLINE] + step
+            go(HAT, hat)
+            now = ns.figures()
+            helm = now.get(PLSL)
+            if not cut and (not helm or {s: f for s, f in now.items() if s != PLSL} != killer):
+                fl.append('death: the helmet is hidden or the killer changed')
+            elif not cut and min(y for _x, y, _c, _p in helm) > hat[PLINE]:
+                fl.append('death: the helmet did not fall with the game\'s own')
+            if cut and now:
+                fl.append('death, original look: a helmet sprite shown')
+        go(ROOM, mem)
+        if ns.figures():
+            fl.append('death: a sprite left after the room was redrawn')
+        c['death cases'] += 1
+        if fl:
+            c['death (%s): %s FAIL!' % ('original look' if cut else 'whole killer', fl[0])] += 1
     return c
 
 
@@ -1117,6 +1219,8 @@ NEGATIVES = (   # (name, code block, hook label, replacement bytes): each must b
     ('a new room leaves the sprites', 'rom', 'neg_room', b'\0\0\0'),
     ('the speed is not put back', 'rom', 'neg_speed', b'\0\0\0'),
     ('the sea does not hide a figure', 'page', 'neg_cut', None),
+    ('the death still cuts the killer', 'page', 'neg_keep', b'\xaf\0'),
+    ('the helmet is not shown', 'page', 'neg_hat', b'\xc9'),
     ('the patterns are upside down', 'pats', None, None),
     ('mirrored pictures in the plain order', 'order', None, None),
     ('text: a key held since the title ends it', 'rom', 'neg_txheld', b'\xfe\x00'),
@@ -1133,6 +1237,9 @@ def negative_patches(patch):
         if block == 'rom':
             o = patch.syms[sym] - ROM_ORG
             rom[o:o + len(new)] = new
+        elif block == 'page' and new:
+            o = patch.syms[sym] - SLOT1
+            page[o:o + len(new)] = new
         elif block == 'page':
             o = patch.syms[sym] - SLOT1 - 1
             page[o] = 0                         # AND (HL) before the store: gone
