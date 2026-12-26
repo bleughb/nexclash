@@ -33,7 +33,8 @@
   "dizzy_series",
   "tid128_colour",
   "sprites",
-  "tid_layer2"
+  "tid_layer2",
+  "tid_box"
  ],
  "own_modules": [
   "fwd128"
@@ -43,7 +44,9 @@
   "nexclash/templates.json",
   "nexclash/evidence.json",
   "asm/tid_layer2.asm",
-  "docs/profiles/tid_layer2.json"
+  "docs/profiles/tid_layer2.json",
+  "asm/dizzy_box_hooks.asm",
+  "docs/profiles/dizzy_box.json"
  ],
  "rebuild": {
   "args": [],
@@ -90,10 +93,10 @@
  "status": {
   "title": "Fantasy World Dizzy",
   "engine_col": "tid generic (fantasy_world_dizzy.md)",
-  "build": "1.5 test builds (2026-12-20, player report): reworks v15 (the default) and v15_enhanced (NEXCLASH_FWD_V15: Dizzy upside down in the upside-down world, kept beside message boxes clear of him); the painted 1.4 Enhanced colours recoloured onto v15_enhanced for the test copy",
+  "build": "1.6 (2026-12-26): reworks v16 (the default) and v16_enhanced: a window takes only its own bytes from Dizzy, so he stays beside item boxes as in the original; speed 0.9999 (below 1.00, flagged)",
   "software": "verified; 1.4 Enhanced in OverSpec (pace, flicker, 15-min soak, the .nxc end to end): games notes",
   "hardware": "KS3 (System/Next 26.11a): played by the owner 2026-11-27, good; 1.3 checked by the owner in OverSpec 2026-11-30, good",
-  "next": "1.5: package the .nxc (published menu, cheats, loading screen, both colour sets), the owner's look, hardware. Published: jattree/nxc 1.4 (b2edcbf)."
+  "next": "Package the 1.6 .nxc (published: 1.5); the owner's look; hardware."
  },
  "checked": {
   "deps": {
@@ -638,6 +641,148 @@
     "NEXCLASH_DIZZY_OBJECTS": "1",
     "NEXCLASH_FWD_V15": "1"
    }
+  },
+  {
+   "name": "v16",
+   "version": "1.6",
+   "snapshot": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80",
+   "args": [],
+   "inputs": [
+    {
+     "name": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80",
+     "md5": "2f84d85c52046a8b7a2ec6f2ebd415bc",
+     "path": "fantasy_world_dizzy/Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80"
+    },
+    {
+     "name": "fwd128_walk1.rzx",
+     "md5": "2ea8320807e3cf4be249466615a71b70",
+     "path": "fantasy_world_dizzy/fwd128_walk1.rzx"
+    },
+    {
+     "name": "fwd128_walk2.rzx",
+     "md5": "0569e9599e83d7d6dfc935e798b88771",
+     "path": "fantasy_world_dizzy/fwd128_walk2.rzx"
+    },
+    {
+     "name": "fwd128_walk3.rzx",
+     "md5": "9ac08c47f585a31db23d38964a41057b",
+     "path": "fantasy_world_dizzy/fwd128_walk3.rzx"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "fwd128",
+     "base": "Dean's generic TID build (build.TidPatch, templates.json slot1 hooks, identify's profile)",
+     "input": "the 128K release (AY music from bank 3 in the game ISR)",
+     "strategy": "altrom: hooks at 0x386E in alt ROM image 1 (Sinclair's ROM + the hook bytes); tail at 0x5B00 and the speed latch at 0x5BFF in the printer buffer the game never touches; plot hook at 28 MHz"
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "fwd128_walk1.rzx",
+     "fwd128_walk2.rzx",
+     "fwd128_walk3.rzx"
+    ]
+   },
+   "outputs": {
+    "plain": {
+     "file": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].nex",
+     "md5": "5c664b76785e20e2d52851aa17da064e"
+    },
+    "sprites": {
+     "file": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2]_sprites.nex",
+     "md5": "1547834791819923b5eeeca5d67cf815"
+    }
+   },
+   "proof": "3 recordings: selftest --verify PASSED on v16 and v16_enhanced; window check with an inventory open: v15 FAULT, v16 PASS. Speed 0.9999, below 1.00, flagged (JNext).",
+   "note": "The v1.6 window hook (NEXCLASH_DIZZY_BOX=1; found 2026-12-26: Dizzy vanished although he stood beside an item box): at every window the game draws, the hook takes from the sprites exactly the bytes the original's window routines store (lines, ropes, inside), rows and columns apart, so the gaps beside the frame keep him; a second window adds to the first; the next plot shows him whole. The copies use pattern places 124-127. nexclash/tid_box.py, asm/dizzy_box_hooks.asm.",
+   "env": {
+    "NEXCLASH_DIZZY_WHITE": "1",
+    "NEXCLASH_FWD_V15": "1",
+    "NEXCLASH_DIZZY_BOX": "1"
+   }
+  },
+  {
+   "name": "v16_enhanced",
+   "version": "1.6",
+   "snapshot": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80",
+   "args": [],
+   "inputs": [
+    {
+     "name": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80",
+     "md5": "2f84d85c52046a8b7a2ec6f2ebd415bc",
+     "path": "fantasy_world_dizzy/Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2].z80"
+    },
+    {
+     "name": "fwd128_walk1.rzx",
+     "md5": "2ea8320807e3cf4be249466615a71b70",
+     "path": "fantasy_world_dizzy/fwd128_walk1.rzx"
+    },
+    {
+     "name": "fwd128_walk2.rzx",
+     "md5": "0569e9599e83d7d6dfc935e798b88771",
+     "path": "fantasy_world_dizzy/fwd128_walk2.rzx"
+    },
+    {
+     "name": "fwd128_walk3.rzx",
+     "md5": "9ac08c47f585a31db23d38964a41057b",
+     "path": "fantasy_world_dizzy/fwd128_walk3.rzx"
+    },
+    {
+     "name": "colour-source.256",
+     "md5": "c052161bad97f56f6bd952c8012f10e9",
+     "path": "treasure_island_dizzy/colour-source.256",
+     "role": "Treasure Island Dizzy's Enhanced colour source (Jao Paulo, Spec256): its Dizzy carried; private, never committed"
+    },
+    {
+     "name": "source-palette.pal",
+     "md5": "b095dc99a047bab844b87b06657b0a7a",
+     "path": "treasure_island_dizzy/source-palette.pal",
+     "role": "its palette"
+    }
+   ],
+   "rebuild": {
+    "args": [
+     "--no-record"
+    ],
+    "decisions": {
+     "engine": "fwd128",
+     "base": "Dean's generic TID build (build.TidPatch, templates.json slot1 hooks, identify's profile)",
+     "input": "the 128K release (AY music from bank 3 in the game ISR)",
+     "strategy": "altrom: hooks at 0x386E in alt ROM image 1 (Sinclair's ROM + the hook bytes); tail at 0x5B00 and the speed latch at 0x5BFF in the printer buffer the game never touches; plot hook at 28 MHz"
+    }
+   },
+   "verify": {
+    "args": [
+     "--no-record"
+    ],
+    "rzx": [
+     "fwd128_walk1.rzx",
+     "fwd128_walk2.rzx",
+     "fwd128_walk3.rzx"
+    ]
+   },
+   "outputs": {
+    "sprites": {
+     "file": "Dizzy 3 - Fantasy World Dizzy (1989)(Code Masters)(128K)[a2][a2]_sprites.nex",
+     "md5": "a0b99a20cfb81895505fa53368c259bd"
+    }
+   },
+   "proof": "3 recordings: selftest --verify PASSED on v16 and v16_enhanced; window check with an inventory open: v15 FAULT, v16 PASS. Speed 0.9999, below 1.00, flagged (JNext).",
+   "note": "The v1.6 window hook of rework v16 (NEXCLASH_DIZZY_BOX=1) on rework v15_enhanced's Enhanced build; otherwise v15_enhanced's recipe.",
+   "env": {
+    "NEXCLASH_DIZZY_COLOURS": "colour-source.256",
+    "NEXCLASH_DIZZY_PALETTE": "source-palette.pal",
+    "NEXCLASH_DIZZY_OBJECTS": "1",
+    "NEXCLASH_FWD_V15": "1",
+    "NEXCLASH_DIZZY_BOX": "1"
+   }
   }
  ],
  "speed": {
@@ -649,6 +794,9 @@
   "updates": 535,
   "date": "2026-12-25"
  },
+ "checks": [
+  "asm2profile:dizzy_box"
+ ],
  "mark": {
   "mark": "bronze",
   "version": "1.3",
@@ -696,6 +844,12 @@
     "date": null,
     "build": "2f6e053f4e4ae12d4329553adbfdca28",
     "note": "rework v14_enhanced"
+   },
+   {
+    "version": "1.6",
+    "date": null,
+    "build": "1547834791819923b5eeeca5d67cf815",
+    "note": "rework v16, rework v16_enhanced: a window takes only its own bytes from Dizzy"
    }
   ]
  }

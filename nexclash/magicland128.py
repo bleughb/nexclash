@@ -34,6 +34,7 @@ from . import build as B
 from . import dizzy_series as DS
 from . import dizzy_sheets as DSH
 from . import sprites as S
+from . import tid_box as TB
 from . import tid_layer2 as TL
 from .verify import REGS as CMP        # registers compared (verify.py's: all but R, T, MEMPTR)
 from .detectors import magicland128_PROFILE as PROFILE
@@ -330,9 +331,10 @@ class PlainPrinter128(B._PlainCompact):
 class MagiclandPatch128(B.TidPatch):
     """Dean's TidPatch, strategy altrom, on the 128K release; the plot hook through the speed head / tail."""
 
-    def __init__(self, fix=None):
+    def __init__(self, fix=None, cut=None):
         super().__init__(dict(PROFILE), 'altrom', TAIL)
         self.fix = os.environ.get(V15_ENV) == '1' if fix is None else fix   # off: the v1.4 layout, byte-identical
+        self.cut = self.fix and TB.on() if cut is None else cut    # v1.6: a window takes exactly its own bytes (tid_box.py)
         self.name = "Magicland Dizzy 128K: Dizzy hardware sprite (Dean's TID build; whole alt ROM image; plot hook 28 MHz)"
         self.orig_sites = list(self.sites)
         self.dean_code = self.code                                 # Dean's relocated template (apply() starts from it)
@@ -371,19 +373,23 @@ class MagiclandPatch128(B.TidPatch):
         if code[jp] != 0xC3 or code[jp + 1:jp + 3] != bytes([PROFILE['plotter'] & 0xFF, PROFILE['plotter'] >> 8]):
             raise ValueError("Dean's plot hook does not end JP plotter at +0x53")
         w_head = org + len(code) + len(table)
-        w_tail = w_head + len(head(0, self.fix))
+        w_tail = w_head + len(head(0, self.fix and not self.cut))
         code[jp + 1:jp + 3] = bytes([w_tail & 0xFF, w_tail >> 8])
         self.code = bytes(code)
         self.table = table
         self.w_head, self.w_tail = w_head, w_tail
-        body = self.code + table + head(syms['T_PLOT'], self.fix) + tailw(PROFILE['plotter'])
+        self.box_syms = None
+        if self.cut:
+            wb, self.box_syms = TB.blob('ml', BOX_ORG, PROFILE, n)
+        body = self.code + table + head(self.box_syms['note'] if self.cut else syms['T_PLOT'], self.fix and not self.cut) + tailw(PROFILE['plotter'])
         self.w_box = self.w_state = None
         if self.fix:                                               # at the start of the image (no room by the hooks)
             self.w_box = BOX_ORG
-            wb, self.w_state = wrap_box(self.w_box, PROFILE)
+            if not self.cut:
+                wb, self.w_state = wrap_box(self.w_box, PROFILE)
         ps, bx = PROFILE['plot_site'], PROFILE['box'] if self.fix else None
         self.sites = [(a, old, (b'\xC3' + bytes([w_head & 0xFF, w_head >> 8])) if a == ps else
-                       (b'\xC3' + bytes([self.w_box & 0xFF, self.w_box >> 8])) if a == bx else new)
+                       (b'\xC3' + B._w(self.box_syms['box'] if self.cut else self.w_box)) if a == bx else new)
                       for a, old, new in self.orig_sites]
         for a, old, new in self.sites:
             ram[a - 0x4000:a - 0x4000 + len(new)] = new
@@ -435,7 +441,9 @@ def _patched(B_, patch, sites, applied, P0, nr15, attrs, p24=None, clip=None):
     list.__setitem__(B_.mem, slice(0x4000, 0x5800), P0)
     B_.nr[0x15] = nr15
     B_.attrs = collections.defaultdict(lambda: [0] * 5, {k: list(v) for k, v in attrs.items()})
-    if hasattr(B_, 'clip'):
+    if hasattr(B_, 'cut'):                            # v1.6 (tid_box.machine)
+        B_.put(p24)
+    elif hasattr(B_, 'clip'):
         B_.clip, B_.cidx = list(clip or CLIP_ALL), 0
         B_.p24 = list(p24 if p24 is not None else patch.page)
         B_.img = list(patch.page)
@@ -525,10 +533,10 @@ def verify(patch, rzx_path, stop=None, collect=0):
         excl.update(range(a, a + len(new)))
     hook = [0] * 8192
     pats = DS.kinds(patch, patch.extra_banks[11])     # ink / black per pixel (Enhanced: from the frames)
-    fix = getattr(patch, 'fix', False)
+    fix, cut = getattr(patch, 'fix', False), getattr(patch, 'cut', False)
     HOOKS = list(getattr(patch, 'hooks', None) or [(B.ALTROM_HOOKS[0], B.ALTROM_HOOKS[1])])
     # v1.5: the machine with slot 1, the clip window and the hook's stack modelled; older reworks as they were verified
-    A, B_ = _M(True, hook), _rw_machine([patch.box_area]) if fix else _M(False, hook)
+    A, B_ = _M(True, hook), (TB.machine(patch, [patch.box_area]) if cut else _rw_machine([patch.box_area])) if fix else _M(False, hook)
     A.mem.lo, A.mem.hi = lo, hi
     st = {'P': None, 'applied': 0, 'nr15': 0, 'attrs': {}, 'synced': False, 'sp0': None, 'drawn': False,
           'clip': list(CLIP_ALL), 'p24': list(patch.page), 'minsp': 0x10000}
@@ -550,7 +558,7 @@ def verify(patch, rzx_path, stop=None, collect=0):
             x = a[0] | ((a[2] & 1) << 8)
             y = a[1]
             p = ((a[3] & 0x3F) << 1) | ((a[4] >> 6) & 1)
-            pat = pats[p * 128:(p + 1) * 128]
+            pat = (m.pat if cut else pats)[p * 128:(p + 1) * 128]
             for yy in range(16):
                 for xx in range(16):
                     b = pat[yy * 8 + xx // 2]
@@ -582,6 +590,7 @@ def verify(patch, rzx_path, stop=None, collect=0):
         B_.load(snap, regs)
         pre = (st['nr15'], st['applied'], list(st['p24']), list(st['clip']), R[12])
         _patched(B_, patch, sites, st['applied'], P0, st['nr15'], st['attrs'], st['p24'], st['clip'])
+        was = TB.shown(B_) if cut and kind == 'box' and st['applied'] else {}
         A.run(ret_pc, ret_sp)
         B_.run(ret_pc, ret_sp)
         if fix:
@@ -591,7 +600,7 @@ def verify(patch, rzx_path, stop=None, collect=0):
                 B_.romw = 0
             if B_.mmu1 != 0xFF:
                 stats['SLOT 1 LEFT ON RAM PAGE 24 (' + kind + ')'] += 1
-            if kind == 'box' and R[12] < BOX_SP_MIN:
+            if kind == 'box' and not cut and R[12] < BOX_SP_MIN:
                 stats['box: SP under the hook\'s frame limit (hidden without the test)'] += 1
             st['p24'], st['clip'] = list(B_.p24), list(B_.clip)
         bad = [i for i in REGS if A.R[i] != B_.R[i]]
@@ -628,6 +637,8 @@ def verify(patch, rzx_path, stop=None, collect=0):
                 if not (0 <= x < 256 and 0 <= y < 192) or ((A.mem[a] >> (7 - (x & 7))) & 1) != (1 if c == 2 else 0) or c == 9:
                     wrong += 1
             stats['sprite pixel-perfect' if not (miss or wrong) else 'SPRITE PIXEL MISMATCH'] += 1
+        elif kind == 'box' and cut:                    # against the original's own window code and screen (tid_box.py)
+            stats[TB.judge(was, B_, TB.written(snap, regs, 'ml'), A.mem[0x4000:0x5800], A.mem.P, snap[0x4000:0x5800])] += 1
         elif kind == 'box' and fix:
             stats[box_verdict(patch, snap, pre, B_, sprite_px(B_))] += 1
         elif kind in ('box', 'wipe'):
@@ -945,7 +956,7 @@ def clock_matrix(patch, states):
     def run(site, clock):
         kind, pc, snap, regs, P0, applied, nr15, attrs, p24, clip = by[site]
         ret_pc, ret_sp = _ret(kind, snap, regs, pc)
-        B_ = _rw_machine([]) if fix else _M(False, [0] * 8192)
+        B_ = (TB.machine(patch, []) if patch.cut else _rw_machine([])) if fix else _M(False, [0] * 8192)
         B_.load(snap, regs)
         _patched(B_, patch, sites, applied, P0, nr15, attrs, p24, clip)
         B_.nr[7] = clock
@@ -1017,7 +1028,9 @@ def negatives(patch):
     out['hook frame table rotated'] = n
     out['ISR hook never hides Dizzy'] = _page_edit(patch, bytes.fromhex('ED911500C1F1C3'), b'\x00\x00\x00\x00', 'T_ISR')
     out['wipe hook leaves Dizzy visible'] = _page_edit(patch, bytes.fromhex('ED911500DD21'), b'\x00\x00\x00\x00', 'T_WIPE')
-    if getattr(patch, 'fix', False):                  # v1.5: the box wrapper's NEXTREG 0x15,0 (Dean's T_BOX is unused)
+    if getattr(patch, 'cut', False):
+        out['box hook leaves Dizzy whole'] = TB.idle(patch)
+    elif getattr(patch, 'fix', False):                # v1.5: the box wrapper's NEXTREG 0x15,0 (Dean's T_BOX is unused)
         out['box hook leaves Dizzy visible'] = _page_edit(patch, bytes.fromhex('ED911500211A0039'), b'\x00\x00\x00\x00',
                                                           'v1.5 box hook', patch.w_box)
     else:
@@ -1110,7 +1123,9 @@ def auto(a, z80, name, out, say):
                 'restore) caught at %d cases -> %s' % (len(st), ', '.join('0x%04X' % x for x in st), cm['cases'],
                                                        'PASS' if not badc else 'FAIL %s' % badc, c2,
                                                        'DETECTED' if c2 else 'NOT DETECTED!'))
-        if states and patch.fix:
+        if states and patch.cut:
+            ok = TB.cases_line(say, patch, states, 'ml', lambda s, x, y, k: plot_at(patch, s, x, y)) and ok
+        elif states and patch.fix:
             v = box_cases(patch, states)
             vn = box_cases(v15_negative(z80), states)
             bad15 = {k: x for k, x in v.items() if k.endswith('!')}
@@ -1124,6 +1139,17 @@ def auto(a, z80, name, out, say):
     say('Result    : %s' % (('PASSED with %d accepted pixel tests (the record lists them: a partial proof)' % n_accepted
                                 if n_accepted else 'PASSED') if ok else 'FAILED'))
     return ok
+
+
+def plot_at(patch, s, x, y):
+    """The patched plot from a captured plot state at another place (tid_box.cases) -> the machine after it."""
+    r = list(s[3])
+    r[5], r[7] = x, y
+    m = TB.machine(patch, [])
+    m.load(s[2], r)
+    _patched(m, patch, [(a, new) for a, old, new in patch.sites], s[5], s[4], s[6], s[7])
+    m.run(*_ret('plot', s[2], r, s[1]))
+    return m
 
 
 def v15_negative(z80):
@@ -1148,23 +1174,28 @@ TID_SPEC = {'title': 'Magicland Dizzy', 'frames': ('tid', 24644, 24722, 39),
 TID_SPEC_L2 = dict(TID_SPEC, fixed=('7a89c20147bf419f741143030bff1a45', {12: []}))
 # The v1.5 Enhanced build (rework v15_enhanced): the same banks, its hook bank also holds the box wrapper (wrap_box).
 TID_SPEC_L2_V15 = dict(TID_SPEC, fixed=('10680f7fc6def7e7dd0c409f4f1a00de', {12: []}))
-RECOLOUR = {'game': 'magicland_dizzy', 'rework': 'v15_enhanced', 'rework_outputs': ('sprites',), 'outputs': (),
+# The v1.6 Enhanced build (rework v16_enhanced): the same banks, its hook bank also holds the window hook (tid_box.py), which
+# keeps pattern places 124-127 for itself.
+TID_SPEC_L2_V16 = dict(TID_SPEC, fixed=('60083fd54d3bfb20856e7d26e45af87f', {12: []}), most=TB.FREE)
+RECOLOUR = {'game': 'magicland_dizzy', 'rework': 'v16_enhanced', 'rework_outputs': ('sprites',), 'outputs': (),
             'colours': 'docs/profiles/magicland_dizzy_colours.json', 'clear': False, 'note': DSH.NOTE,
             'default_hint': DSH.HINT}
 
 
 def _l2_spec(nex):
-    """The Layer 2 Enhanced spec whose hook bank this build holds (v1.5, else v1.4: its error names the mismatch)."""
-    try:
-        DSH.Tid(nex, TID_SPEC_L2_V15)
-        return TID_SPEC_L2_V15
-    except ValueError:
-        return TID_SPEC_L2
+    """The Layer 2 Enhanced spec whose hook bank this build holds (v1.6 or v1.5, else v1.4: its error names the mismatch)."""
+    for spec in (TID_SPEC_L2_V16, TID_SPEC_L2_V15):
+        try:
+            DSH.Tid(nex, spec)
+            return spec
+        except ValueError:
+            continue
+    return TID_SPEC_L2
 
 
 def recolour(nex, cmap):
     """The Enhanced build + a colour map -> (new .nex, info): Dizzy's patterns (bank 11), table and upload count; on a
-    v1.4 or v1.5 build also the object images' colour banks."""
+    v1.4 to v1.6 build also the object images' colour banks."""
     if TL.is_l2(nex, 'ml'):
         return DSH.l2_recolour(nex, _l2_spec(nex), 'ml', cmap)
     return DSH.Tid(nex, TID_SPEC).recolour(cmap)

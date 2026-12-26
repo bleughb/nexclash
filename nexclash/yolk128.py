@@ -44,6 +44,7 @@ from . import build as B
 from . import dizzy_series as DS
 from . import dizzy_sheets as DSH
 from . import sprites as S
+from . import tid_box as TB
 from . import tid_layer2 as TL
 from . import dizzy6 as D6
 from .verify import REGS as CMP        # registers compared (verify.py's: all but R, T, MEMPTR)
@@ -52,6 +53,7 @@ from .detectors import yolk128_load_profile as load_profile
 TAIL, TAIL_MAX = 0x5C00, 88    # Dean's 48K decision: the player's undo buffer (written by every plot before a read)
 STACK = (0x9B00, 0x9D00)        # the stack area (SP 0x9C8F-0x9C97 in play; the plotter's SP points at data elsewhere)
 CODE_END = 0x9C33               # the game's code ends at 0x9C32; 0x9C33-0x9C68 is the never-written stack filler
+BOX16_ORG = 0x2200              # v1.6: the window hook (tid_box.py) behind the mirror copy
 P24 = B.T['slot1']['page']      # RAM page 24: the alt ROM image's copy source, mapped at slot 1 by the trampoline
 DECISIONS = {'engine': 'yolk128', 'base': "Dean's tid_mirror build (dizzy6.py: build.TidPatch + the mirror copy)",
              'input': 'the 128K release (AY music from bank 3 in the game ISR)',
@@ -323,10 +325,11 @@ class PlainPrinter128(B._PlainCompact):
 class YolkPatch128(B.TidPatch):
     """Dean's TidPatch, strategy altrom, + his mirror copy (dizzy6.layout / relocated_copy) in the alt ROM image."""
 
-    def __init__(self, mem, fix=None):
+    def __init__(self, mem, fix=None, cut=None):
         prof = load_profile()
         super().__init__(prof, 'altrom', TAIL)
         self.fix = os.environ.get(V15_ENV) == '1' if fix is None else fix   # off: the v1.4 layout, byte-identical
+        self.cut = self.fix and TB.on() if cut is None else cut    # v1.6: a window takes exactly its own bytes (tid_box.py)
         self.name = ("Prince of the Yolkfolk 128K: Dizzy hardware sprite + the mirrored Dizzy on the ULA (Dean's "
                      "tid_mirror build; whole alt ROM image; plot hook 28 MHz)")
         self.lay = D6.layout(prof, mem)
@@ -377,18 +380,24 @@ class YolkPatch128(B.TidPatch):
         if code[jp] != 0xC3 or code[jp + 1:jp + 3] != B._w(P_):
             raise ValueError("Dean's plot hook does not end JP plotter at +0x53")
         w_head = org + len(code) + len(table)
-        w_tail = w_head + len(head(0, self.fix))
+        w_tail = w_head + len(head(0, self.fix and not self.cut))
         w_tramp = w_tail + TAILW_LEN
         code[jp + 1:jp + 3] = B._w(w_tail)
         self.code = bytes(code)
         self.table = table
         self.w_head, self.w_tail, self.w_tramp = w_head, w_tail, w_tramp
         sps = prof['eraser_spsave']
-        body = self.code + table + head(syms['T_PLOT'], self.fix) + tailw(P_) + tramp(self.copy_erase, sps)
+        self.box_syms = None
+        if self.cut:
+            wb, self.box_syms = TB.blob('yolk', BOX16_ORG, prof, n)
+        body = self.code + table + head(self.box_syms['note'] if self.cut else syms['T_PLOT'], self.fix and not self.cut) + tailw(P_) + tramp(self.copy_erase, sps)
         self.w_box = self.w_state = None
         if self.fix:                                               # after the mirror copy (no room by the hooks)
             self.w_box = D6.COPY_ORG + len(self.copy0)
-            wb, self.w_state = wrap_box(self.w_box, prof)
+            if self.cut:
+                self.w_box = BOX16_ORG
+            else:
+                wb, self.w_state = wrap_box(self.w_box, prof)
         end = bytes([0xED, 0x7B, sps & 0xFF, sps >> 8, 0xFB, 0xC9])
         cp = bytearray(self.copy0)
         if bytes(cp[-6:]) != end:
@@ -397,7 +406,7 @@ class YolkPatch128(B.TidPatch):
         self.copy = bytes(cp)
         ps = prof['plot_site']
         bx = prof['box'] if self.fix else None
-        self.sites = [(a, old, (b'\xC3' + B._w(w_head)) if a == ps else (b'\xC3' + B._w(self.w_box)) if a == bx else new)
+        self.sites = [(a, old, (b'\xC3' + B._w(w_head)) if a == ps else (b'\xC3' + B._w(self.box_syms['box'] if self.cut else self.w_box)) if a == bx else new)
                       for a, old, new in self.orig_sites]
         self.sites += [(self.lay['plot_call'], mirror[0][1], b'\xCD' + B._w(self.copy_plot)),
                        (self.lay['erase_call'], mirror[1][1], b'\xCD' + B._w(w_tramp))]
@@ -408,12 +417,15 @@ class YolkPatch128(B.TidPatch):
         if D6.COPY_ORG + len(self.copy) > org:
             raise ValueError('mirror copy overlaps the hooks')
         page[0:len(self.copy)] = self.copy
+        if self.cut and D6.COPY_ORG + len(self.copy) > self.w_box:
+            raise ValueError('mirror copy overlaps the v1.6 box hook')
         if self.fix:
             if self.w_box + len(wb) > org:
                 raise ValueError('the v1.5 box hook overlaps the hooks')
             page[self.w_box - 0x2000:self.w_box - 0x2000 + len(wb)] = wb
         self.page = bytes(page)
         self.hooks = hooks
+        self.box_area = (self.w_box, self.w_box + len(wb)) if self.fix else None
         self.altrom = (D6.COPY_ORG, hooks[1])                      # image 1: the copy + Dean's hooks over Sinclair's ROM
         self.slot1 = (P24, regblock)
         self.altrom0 = (0x2000, 0x2000)                            # image 0: the 128K ROM 0, no build bytes
@@ -452,7 +464,9 @@ def _patched(B_, patch, sites, applied, P0, nr15, attrs, p24=None, clip=None):
     list.__setitem__(B_.mem, slice(0x4000, 0x5800), P0)
     B_.nr[0x15] = nr15
     B_.attrs = collections.defaultdict(lambda: [0] * 5, {k: list(v) for k, v in attrs.items()})
-    if hasattr(B_, 'clip'):
+    if hasattr(B_, 'cut'):                            # v1.6 (tid_box.machine)
+        B_.put(p24)
+    elif hasattr(B_, 'clip'):
         B_.clip, B_.cidx = list(clip or CLIP_ALL), 0
     if hasattr(B_, 'p24'):
         B_.p24 = list(p24 if p24 is not None else patch.page)
@@ -547,7 +561,8 @@ def verify(patch, rzx_path, stop=None, collect=0):
         excl.update(range(a, a + len(new)))
     hook = [0] * 8192
     pats = DS.kinds(patch, patch.extra_banks[11])     # ink / black per pixel (Enhanced: from the frames)
-    A, B_ = _M(True, hook), _rw_machine(patch.hooks)
+    cut = getattr(patch, 'cut', False)
+    A, B_ = _M(True, hook), TB.machine(patch, [patch.hooks, patch.box_area], STACK[0]) if cut else _rw_machine(patch.hooks)
     A2 = _M(False, hook)
     A.mem.lo, A.mem.hi = lo, hi
     st = {'P': None, 'applied': 0, 'nr15': 0, 'attrs': {}, 'synced': False, 'sp0': None, 'drawn': False, 'clip': CLIP_ALL,
@@ -573,7 +588,7 @@ def verify(patch, rzx_path, stop=None, collect=0):
             x = a[0] | ((a[2] & 1) << 8)
             y = a[1]
             p = ((a[3] & 0x3F) << 1) | ((a[4] >> 6) & 1)
-            pat = pats[p * 128:(p + 1) * 128]
+            pat = (m.pat if cut else pats)[p * 128:(p + 1) * 128]
             for yy in range(16):
                 for xx in range(16):
                     b = pat[yy * 8 + xx // 2]
@@ -613,6 +628,7 @@ def verify(patch, rzx_path, stop=None, collect=0):
         B_.load(snap, regs)
         pre = (st['nr15'], st['applied'], list(st['p24']), list(st['clip']))
         _patched(B_, patch, sites, st['applied'], P0, st['nr15'], st['attrs'], st['p24'], st['clip'])
+        was = TB.shown(B_) if cut and kind == 'box' and st['applied'] else {}
         O.run(ret_pc, ret_sp)
         B_.run(ret_pc, ret_sp)
         st['minsp'] = min(st['minsp'], B_.minsp)
@@ -667,6 +683,8 @@ def verify(patch, rzx_path, stop=None, collect=0):
                 if not (0 <= x < 256 and 0 <= y < 192) or ((A.mem[a] >> (7 - (x & 7))) & 1) != (1 if c == 2 else 0) or c == 9:
                     wrong += 1
             stats['sprite pixel-perfect' if not (miss or wrong) else 'SPRITE PIXEL MISMATCH'] += 1
+        elif kind == 'box' and cut:                    # against the original's own window code and screen (tid_box.py)
+            stats[TB.judge(was, B_, TB.written(snap, regs, 'yolk'), A.mem[0x4000:0x5800], A.mem.P, snap[0x4000:0x5800])] += 1
         elif kind == 'box' and getattr(patch, 'fix', False):
             stats[box_verdict(patch, snap, pre, B_, sprite_px(B_))] += 1
         elif kind in ('box', 'wipe'):
@@ -946,6 +964,17 @@ def box_cases(patch, states):
     return c
 
 
+def plot_at(patch, s, x, y):
+    """The patched plot from a captured plot state at another place (tid_box.cases) -> the machine after it."""
+    r = list(s[3])
+    r[5], r[7] = x, y
+    m = TB.machine(patch, [])
+    m.load(s[2], r)
+    _patched(m, patch, [(a, new) for a, old, new in patch.sites], s[5], s[4], s[6], s[7])
+    m.run(*_ret('plot', s[2], r, s[1]))
+    return m
+
+
 def v15_negative(z80):
     """The v1.4 layout of the same build (Dean's box hook) for box_cases: it must fail the boxes clear of Dizzy."""
     from . import z80tonex as zt
@@ -987,7 +1016,7 @@ def clock_matrix(patch, states):
     def run(site, clock):
         kind, pc, snap, regs, P0, applied, nr15, attrs, p24, clip = by[site]
         ret_pc, ret_sp = _ret(kind, snap, regs, pc)
-        B_ = _rw_machine(patch.hooks)
+        B_ = TB.machine(patch, [patch.hooks]) if patch.cut else _rw_machine(patch.hooks)
         B_.load(snap, regs)
         _patched(B_, patch, sites, applied, P0, nr15, attrs, p24, clip)
         B_.nr[7] = clock
@@ -1059,7 +1088,9 @@ def negatives(patch):
     out['hook frame table rotated'] = n
     out['ISR hook never hides Dizzy'] = _page_edit(patch, bytes.fromhex('ED911500C1F1C3'), b'\x00\x00\x00\x00', 'T_ISR')
     out['wipe hook leaves Dizzy visible'] = _page_edit(patch, bytes.fromhex('ED911500DD21'), b'\x00\x00\x00\x00', 'T_WIPE')
-    if getattr(patch, 'fix', False):                  # v1.5: the box wrapper's NEXTREG 0x15,0 (Dean's T_BOX is unused)
+    if getattr(patch, 'cut', False):
+        out['box hook leaves Dizzy whole'] = TB.idle(patch)
+    elif getattr(patch, 'fix', False):                # v1.5: the box wrapper's NEXTREG 0x15,0 (Dean's T_BOX is unused)
         out['box hook leaves Dizzy visible'] = _page_edit(patch, bytes.fromhex('ED911500211A0039'), b'\x00\x00\x00\x00',
                                                           'v1.5 box hook', patch.w_box)
     else:
@@ -1158,7 +1189,9 @@ def auto(a, z80, name, out, say):
                 'restore) caught at %d cases -> %s' % (len(st), ', '.join('0x%04X' % x for x in st), cm['cases'],
                                                        'PASS' if not badc else 'FAIL %s' % badc, c2,
                                                        'DETECTED' if c2 else 'NOT DETECTED!'))
-        if states and patch.fix:
+        if states and patch.cut:
+            ok = TB.cases_line(say, patch, states, 'yolk', lambda s, x, y, k: plot_at(patch, s, x, y)) and ok
+        elif states and patch.fix:
             v = box_cases(patch, states)
             vn = box_cases(v15_negative(z80), states)
             bad15 = {k: x for k, x in v.items() if k.endswith('!')}
@@ -1187,23 +1220,28 @@ TID_SPEC = {'title': 'Prince of the Yolkfolk', 'frames': ('tid', 25849, 25927, 3
 TID_SPEC_L2 = dict(TID_SPEC, fixed=('1c3881b25d94625a174afb8451c5fa7b', {12: []}))
 # The v1.5 Enhanced build (rework v15_enhanced): the same banks, its hook bank also holds the box wrapper (wrap_box).
 TID_SPEC_L2_V15 = dict(TID_SPEC, fixed=('479e70e843b4960bfec498f8bd5694ba', {12: []}))
-RECOLOUR = {'game': 'dizzy6', 'rework': 'v15_enhanced', 'rework_outputs': ('sprites',), 'outputs': (),
+# The v1.6 Enhanced build (rework v16_enhanced): the same banks, its hook bank also holds the window hook (tid_box.py), which
+# keeps pattern places 124-127 for itself.
+TID_SPEC_L2_V16 = dict(TID_SPEC, fixed=('23ea86ef4ebf9cebf584cf1fd4aebf8e', {12: []}), most=TB.FREE)
+RECOLOUR = {'game': 'dizzy6', 'rework': 'v16_enhanced', 'rework_outputs': ('sprites',), 'outputs': (),
             'colours': 'docs/profiles/dizzy6_colours.json', 'clear': False, 'note': DSH.NOTE,
             'default_hint': DSH.HINT}
 
 
 def _l2_spec(nex):
-    """The Layer 2 Enhanced spec whose hook bank this build holds (v1.5, else v1.4: its error names the mismatch)."""
-    try:
-        DSH.Tid(nex, TID_SPEC_L2_V15)
-        return TID_SPEC_L2_V15
-    except ValueError:
-        return TID_SPEC_L2
+    """The Layer 2 Enhanced spec whose hook bank this build holds (v1.6 or v1.5, else v1.4: its error names the mismatch)."""
+    for spec in (TID_SPEC_L2_V16, TID_SPEC_L2_V15):
+        try:
+            DSH.Tid(nex, spec)
+            return spec
+        except ValueError:
+            continue
+    return TID_SPEC_L2
 
 
 def recolour(nex, cmap):
     """The Enhanced build + a colour map -> (new .nex, info): Dizzy's patterns (bank 11), table and upload count; on a
-    v1.4 or v1.5 build also the object images' colour banks."""
+    v1.4 to v1.6 build also the object images' colour banks."""
     if TL.is_l2(nex, 'yolk'):
         return DSH.l2_recolour(nex, _l2_spec(nex), 'yolk', cmap)
     return DSH.Tid(nex, TID_SPEC).recolour(cmap)
