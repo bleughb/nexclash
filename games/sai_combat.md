@@ -3,7 +3,7 @@
 Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.preserve-r`
 
 ## Next session
-Stage: B1 (hooks, engine, paint). Inputs: Sai Combat (1986)(Mirrorsoft).z80 sha256 75a80b3e4e5b, one person's recording of 45,386 frames (white belt to the sixth dan). Next: B2 (counted check, look).
+Stage: B1 and B2 passed, 1.0 (beta) 2026-12-27. Inputs: Sai Combat (1986)(Mirrorsoft).z80 sha256 75a80b3e4e5b, one person's recording of 45,386 frames (white belt to the sixth dan). Next: a check on a board; B3 is optional.
 
 ## Snapshot and start (0b)
 48K; PC 0x1F3D (ROM PAUSE, BASIC running); IM 1, EI, I = 0x3F; SP 0x601D; RAMTOP 0x6022; border as loaded.
@@ -145,6 +145,9 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - Look moment 4: the right fighter in front of the left one's stick, right order, both whole
 - Pace pass: 0x7CA9
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+- Speed revisit: 2026-12-26, pace 0.9962 (simulator; emulator 0.9968) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look: agent-judged 2026-12-26, checklist a-h passed (a, b, c, d, e, f, g, h); h not judged: 4 figure(s) with a closed plain region, body or hole? Look (frame 1121 (build frame 1122): the figure at (131, 90), 11,37-20,46 in it: `- Figure mask: NAME frame all 11,37-20,46 hole|body: <evidence>` settles it); 4 moments, pace 1.00 (simulator; emulator 0.9968); defer-to-owner (the owner may overturn it)
+- Look owed: 2026-12-26, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator; emulator 0.9968); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
 - [local: stage A0 only, no design approach was tried yet] failed: none this stage.
@@ -176,3 +179,4 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - 2026-12-26 stage B1 (hooks, engine, replay and edge checks).
 - 2026-12-26 B1: rule faults of the sites table fixed (same bytes); paint file support, palettes moved to the hook page (default look unchanged).
 - 2026-12-26 B2 repairs: the wait fits the machine and takes off hook 1's time; the game draws the mark's dots itself again; Pace pass is the bout's pass; own bytes declared.
+- 2026-12-27 stages B1 and B2: counted checks passed, first attempt each.

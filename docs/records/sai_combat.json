@@ -273,5 +273,64 @@
   "date": "2026-12-27",
   "accepted": "sai_combat",
   "via": "registered"
+ },
+ "speed": {
+  "build": "ac8b0fad77f8a7f0c38e31c7e65c8f0a",
+  "pace": 0.9961,
+  "how": "the pace step of its B2 check (simulator; emulator 0.9968)",
+  "date": "2026-12-27"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-27",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "sprite-colours-fixed",
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "ac8b0fad77f8a7f0c38e31c7e65c8f0a",
+   "date": "2026-12-27",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "player-colour": "9 of 9 figures shown have it (ink 0, bright 0, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: 4 figure(s) with a closed plain region, body or hole? Look (frame 1121 (build frame 1122): the figure at (131, 90), 11,37-20,46 in it: `- Figure mask: NAME frame all 11,37-20,46 hole|body: <evidence>` settles it)"
+   },
+   "look_open": {
+    "h": "4 figure(s) with a closed plain region, body or hole? Look (frame 1121 (build frame 1122): the figure at (131, 90), 11,37-20,46 in it: `- Figure mask: NAME fram"
+   },
+   "pace": 0.9961,
+   "b2": "2026-12-27"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "ac8b0fad77f8a7f0c38e31c7e65c8f0a",
+    "note": "not recorded",
+    "builds": {
+     "nooutline": "c71273b56ca51e0cdddd281eb2d6c275",
+     "coloured": "b3feba9120f57d72feb98aa392e4af51",
+     "coloured_nooutline": "3402ca9c5514a15a3330c6a62a9bc988"
+    },
+    "mark": "beta",
+    "earned": "2026-12-27",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
  }
 }
