@@ -31,7 +31,7 @@ MARGIN = 1
 
 # hook site -> its entry in the asm; a JP each
 SITES = {'plotter.entry': 'h_plot', 'local.shots.draw': 'h_shot', 'local.screen.copy': 'h_copy', 'local.fade.step': 'h_fade',
-         'screen.clear': 'h_cls', 'local.gameover.column': 'h_go', 'local.tape.load': 'h_tape'}
+         'screen.clear': 'h_cls', 'local.closing.column': 'h_go', 'local.tape.load': 'h_tape'}
 INTERIORS = tuple(S(n) + k for n in SITES for k in (1, 2))
 TAPE_BLOCKS = {4: 15568, 6: 16224}              # bank -> bytes the tape loader puts there for a pair of areas
 
@@ -834,8 +834,8 @@ def shot_dots(m):
     bank1, base = m.bank(1), S('local.shots.pictures') - PAGED
     word = lambda a: bank1[a] | bank1[a + 1] << 8       # noqa: E731
     out = []
-    for name, table, rows, count, lst in (('own_shot', 0, 2, 'own_count', 'own'), ('enemy_shot', 8, 4, 'enemy_count', 'enemy'),
-                                          ('homing', 16, 8, 'homing_count', 'homing')):
+    for name, table, rows, count, lst in (('own_shot', 0, 2, 'count_own', 'own'), ('enemy_shot', 8, 4, 'count_enemy', 'enemy'),
+                                          ('homing', 16, 8, 'count_homing', 'homing')):
         a = S('local.shots.' + lst)
         for _ in range(m[S('local.shots.' + count)]):
             while m[a] == 255:
@@ -861,7 +861,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
     back = [0]                               # R of the ground not put back: owed by the hooks, taken by the original
     view = (2, BUFFER[0] - 2 * BANK, BUFFER[1] - 2 * BANK)
     a = S('local.var.restore') - 2 * BANK
-    lists = (2, a, a + 2), (2, S('local.restore.list') - 2 * BANK, S('local.restore.list') - 2 * BANK + 4 * 48)
+    lists = (2, a, a + 2), (2, S('local.putback.list') - 2 * BANK, S('local.putback.list') - 2 * BANK + 4 * 48)
     sp_word = (2, S('local.var.sp') - 2 * BANK, S('local.var.sp') - 2 * BANK + 2)
 
     def on_frame_end(sim):
@@ -1016,7 +1016,7 @@ def restore_r(banks, o7, R, mo):
     key = rec
     if key not in _RESTORE_R:
         got = []
-        lst = S('local.restore.list')
+        lst = S('local.putback.list')
         for body in (b'', rec):
             m = Mem([mo.bank(b) for b in range(8)], 1)
             for k, v in enumerate(body + b'\0\0'):
@@ -1166,7 +1166,7 @@ def _nofail(c, name):
 
 SKIPS = lambda: ((2, BUFFER[0] - 2 * BANK, BUFFER[1] - 2 * BANK),      # noqa: E731
                  ((2, S('local.var.restore') - 2 * BANK, S('local.var.restore') - 2 * BANK + 2),
-                  (2, S('local.restore.list') - 2 * BANK, S('local.restore.list') - 2 * BANK + 4 * 48)),
+                  (2, S('local.putback.list') - 2 * BANK, S('local.putback.list') - 2 * BANK + 4 * 48)),
                  (2, S('local.var.sp') - 2 * BANK, S('local.var.sp') - 2 * BANK + 2))
 
 

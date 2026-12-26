@@ -219,7 +219,7 @@ h_go:   ld a,l
 .r:     ld a,d
         cpl
         ld d,a
-        jp SITE_LOCAL_GAMEOVER_COLUMN + 3
+        jp SITE_LOCAL_CLOSING_COLUMN + 3
 
 h_cls:  nextreg 0x15,0
         ld hl,HW_SCREEN
@@ -890,15 +890,15 @@ shots:  call beam
         xor a
         ld (V_RR),a
 .c:     ld de,(V_OWE)
-        ld ix,SITE_LOCAL_SHOTS_OWN_COUNT
+        ld ix,SITE_LOCAL_SHOTS_COUNT_OWN
         ld hl,SITE_LOCAL_SHOTS_OWN
         ld iy,shotcost
         call .list
-        ld ix,SITE_LOCAL_SHOTS_ENEMY_COUNT
+        ld ix,SITE_LOCAL_SHOTS_COUNT_ENEMY
         ld hl,SITE_LOCAL_SHOTS_ENEMY
         ld iy,shotcost + 4
         call .list
-        ld ix,SITE_LOCAL_SHOTS_HOMING_COUNT
+        ld ix,SITE_LOCAL_SHOTS_COUNT_HOMING
         ld hl,SITE_LOCAL_SHOTS_HOMING
         ld iy,shotcost + 8
         call .list
@@ -1325,15 +1325,15 @@ sprite: ld hl,(V_AP)
 
 ; ---- the shots of the game's three lists: fixed patterns, all in the shots' palette
 shotspr:
-        ld ix,SITE_LOCAL_SHOTS_OWN_COUNT
+        ld ix,SITE_LOCAL_SHOTS_COUNT_OWN
         ld hl,SITE_LOCAL_SHOTS_OWN
         ld de,(2 * HALF) << 8 | PAL_SHOT
         call .list
-        ld ix,SITE_LOCAL_SHOTS_ENEMY_COUNT
+        ld ix,SITE_LOCAL_SHOTS_COUNT_ENEMY
         ld hl,SITE_LOCAL_SHOTS_ENEMY
         inc d
         call .list
-        ld ix,SITE_LOCAL_SHOTS_HOMING_COUNT
+        ld ix,SITE_LOCAL_SHOTS_COUNT_HOMING
         ld hl,SITE_LOCAL_SHOTS_HOMING
         inc d
 .list:  ld a,(ix+0)

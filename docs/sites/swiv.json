@@ -65,7 +65,7 @@
    "note": "the screen emptied: LD HL,0x4000 / LDIR. Patched: JP to the hook (sprites off)"
   },
   {
-   "name": "local.gameover.column",
+   "name": "local.closing.column",
    "addr": "0x64D6",
    "bytes": "7a2f577bed445f2b0e18d97a2f577bed",
    "mask": "ffffffffffffffffffffffffffffffff",
@@ -148,19 +148,19 @@
    "note": "the fade's step, 6 downwards, 8 upwards"
   },
   {
-   "name": "local.shots.own_count",
+   "name": "local.shots.count_own",
    "kind": "value",
    "value": "0xB1EC",
    "note": "own shots"
   },
   {
-   "name": "local.shots.enemy_count",
+   "name": "local.shots.count_enemy",
    "kind": "value",
    "value": "0xB1EE",
    "note": "enemies' shots"
   },
   {
-   "name": "local.shots.homing_count",
+   "name": "local.shots.count_homing",
    "kind": "value",
    "value": "0xB1EF",
    "note": "homing shots"
@@ -252,7 +252,7 @@
    "note": "the place in the list of plots to take out again"
   },
   {
-   "name": "local.restore.list",
+   "name": "local.putback.list",
    "kind": "value",
    "value": "0xB5D5",
    "note": "the list: width, rows, place in the buffer (4 bytes each), ended by a zero word"
