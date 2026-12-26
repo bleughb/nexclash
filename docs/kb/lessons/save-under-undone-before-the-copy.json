@@ -13,6 +13,11 @@
    "game": "games/navy_moves.md",
    "text": "Not needed when one hook at the plotter's head can turn its own stores into loads for a figure and back for scenery (told by the return address): the buffer then holds scenery only at every copy, and the save-under works on clean bytes.",
    "shown_on": "simulator"
+  },
+  {
+   "game": "notes",
+   "text": "2026-12-27 h_a_t_e: leaving the game's figure list empty left ring, saved ground, list and registers different at every pass. Keeping the game's notes and saves, skipping only the drawing and taking the pass behind the put-back gave equal memory and registers.",
+   "shown_on": "unknown"
   }
  ],
  "level": "demonstrated",
@@ -27,7 +32,10 @@
   "back buffer",
   "composer",
   "clean copy",
-  "plots keep running"
+  "plots keep running",
+  "ring buffer",
+  "figure list",
+  "skip the drawing"
  ],
  "review": "source-checked",
  "as_of": "1.3.0",

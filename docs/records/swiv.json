@@ -1,0 +1,363 @@
+{
+ "name": "swiv",
+ "game": "SWIV (128K)",
+ "doc": "swiv.md",
+ "engine": "swiv",
+ "reference": "swiv",
+ "inputs": {
+  "snapshot": {
+   "name": "swiv.z80",
+   "md5": "a7f1f17584ea055f36e2bf030e760fa2",
+   "path": "swiv/swiv.z80",
+   "note": "the game in play in area 1, from the start of the recording"
+  },
+  "recordings": [
+   {
+    "name": "swiv.rzx",
+    "md5": "8a923e7a530550344c9584ac520aed54",
+    "path": "swiv/swiv.rzx",
+    "role": "verify: areas 1 and 2 to the end, one player"
+   },
+   {
+    "name": "swiv2.rzx",
+    "md5": "e5f361af5eb0ec975af5b4f761677f01",
+    "path": "swiv/swiv2.rzx",
+    "role": "verify: areas 3 and 4 to the ending, the table of scores and the menu, one player"
+   }
+  ],
+  "tapes": [
+   {
+    "set": "areas 3 and 4",
+    "files": [
+     {
+      "name": "swiv_areas34.tap",
+      "md5": "dbc69dc97ac8b1437aee89c831ca4530",
+      "path": "swiv/swiv_areas34.tap",
+      "note": "not a dump of a tape: the two blocks of areas 3 and 4 written to a .tap from the start of the second recording; the engine takes any tape that holds them, by content"
+     }
+    ]
+   }
+  ]
+ },
+ "modules": [
+  "swiv"
+ ],
+ "own_modules": [
+  "swiv"
+ ],
+ "data": [
+  "asm/swiv_hooks.asm",
+  "docs/profiles/swiv.json",
+  "docs/sites/swiv.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "swiv.rzx",
+   "swiv2.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 15,
+  "note": "auto: at every hook the original's code and the build's from one state (registers with R, all memory); at every copy of the picture each figure dot, shot dot, outline and ground colour of the sprite layer against the game's own pictures, and the raster line at which sprites change; every hook at every speed; registers behind each hook; two players, shields and triple shots forced; the fades and the closing picture; the tape hook for four areas; a painted figure; 8 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "swiv.nex",
+   "md5": "41baad69dab9d90193403ee9d3236820"
+  },
+  "sprites": {
+   "file": "swiv_sprites.nex",
+   "md5": "96bc0ba719c3daea12d671608eb55008"
+  },
+  "sprites_outlines": {
+   "file": "swiv_outlines.nex",
+   "md5": "181e6a0da55440bd4f4ab41c66156d21"
+  },
+  "sprites_seethrough": {
+   "file": "swiv_seethrough.nex",
+   "md5": "77eb7fc6458819ddbebe7efc58757e6f"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "SWIV (128K)",
+  "engine_col": "swiv (swiv.md)",
+  "build": "swiv_sprites.nex (players, enemies, explosions and shots as sprites in fixed colours; picture and sprites change together; all four areas without a tape)",
+  "software": "Verified against the recordings",
+  "hardware": "Not tested.",
+  "next": "The game's own tape file in place of the one made from the second recording; a hardware round; then B3."
+ },
+ "checks": [
+  "asm2profile:swiv"
+ ],
+ "techniques": [
+  {
+   "application": "swiv.show",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "buffer to the screen by a fast copy and all sprites in one border, before the beam reaches the window",
+   "phases": []
+  },
+  {
+   "application": "swiv.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "the hooks at 28 MHz, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "swiv.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "R counted for every plot, its ground, the shots and the copy",
+   "phases": []
+  },
+  {
+   "application": "swiv.shots",
+   "id": "patch.xor-overlay-keep-ula",
+   "revision": 3,
+   "target": "first half only: the shots' XOR is left out and they become sprites",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/swiv.md#build"
+   ],
+   "coverage": "600 updates on an emulator, both builds side by side",
+   "result": "a pass lasts as long as the original's: the time saved is counted and waited out behind the copy"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/swiv.md#patch-plan-standard-4-5"
+   ],
+   "coverage": "both recordings played again without any figure or shot",
+   "result": "the game reads no figure dot back"
+  },
+  "decision": "figures and shots noted at the one plotter and the three lists, shown as sprites with the fast copy in the border",
+  "next_experiment": "hardware: picture and sprites change together, the speed and the tape-free areas 3 and 4"
+ },
+ "built_from": {
+  "sources": "81f9095f8d8c227e",
+  "outputs": {
+   "sprites": "96bc0ba719c3daea12d671608eb55008",
+   "sprites_outlines": "181e6a0da55440bd4f4ab41c66156d21",
+   "sprites_seethrough": "77eb7fc6458819ddbebe7efc58757e6f"
+  }
+ },
+ "results": [
+  {
+   "application": "swiv.show",
+   "check": "registers, all game memory, every figure and shot dot of the sprite layer and the raster line of every change",
+   "scope": "both recordings and the forced scenes",
+   "evidence": "games/swiv.md#build",
+   "status": "pass",
+   "build": "96bc0ba7"
+  }
+ ],
+ "speed": {
+  "build": "96bc0ba719c3daea12d671608eb55008",
+  "pace": 1.0036,
+  "how": "the pace step of its B2 check (emulator)",
+  "date": "2026-12-27"
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-27",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "sprites-solid-depth",
+    "sprite-colours-fixed",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "taste-calls-as-options"
+   ],
+   "build": "96bc0ba719c3daea12d671608eb55008",
+   "date": "2026-12-27",
+   "not_met": {
+    "outline-default-on": "no `No figure outlines` option"
+   },
+   "not_judged": {
+    "player-colour": "35 of 35 figures shown have it (ink 0, bright 0, the game's own), not confirmed as the player: look",
+    "outline-1px-4way": "look item c: the outline of 1 of 7 figure(s), never read at any moment (first frame 1821 (build frame 1894) (original at interrupt phase +4999 T) at (59, 119): the edge's colour also goes on inside at 56 % of the places); the outline of 1 black figure(s) beside outlined ones (first frame 1821 (build frame 1894) (original at interrupt phase +4999 T) at (58, 114)): a black outline would look the same: look",
+    "figure-holes-see-through": "look item h: the gaps of 1 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 1521 (build frame 1557) at (95, 95))"
+   },
+   "look_open": {
+    "c": "the outline of 1 of 7 figure(s), never read at any moment (first frame 1821 (build frame 1894) (original at interrupt phase +4999 T) at (59, 119): the edge's co",
+    "h": "the gaps of 1 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 1521 (build frame 1557) at (95, 95))"
+   },
+   "pace": 1.0036,
+   "b2": "2026-12-27"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "96bc0ba719c3daea12d671608eb55008",
+    "note": "not recorded",
+    "builds": {
+     "sprites_outlines": "181e6a0da55440bd4f4ab41c66156d21",
+     "sprites_seethrough": "77eb7fc6458819ddbebe7efc58757e6f"
+    },
+    "mark": "beta",
+    "earned": "2026-12-27",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/swiv_hooks.asm": "40c54dd41a852257",
+   "docs/profiles/swiv.json": "8b46809393f41283",
+   "docs/sites/swiv.json": "c7fff7cb983c6b9b",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "437228caf4771e16",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "68a0e2befe8436a5",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "401a4383ab2138f9",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/seethrough.py": "dab1f6dd9c4f1d16",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/swiv.py": "db4da6a53d51d563",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/tapeset.py": "e6706b2d0a10e6f6",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "1668fd4d9c31278e",
+   "proof": "94ece1194b8f6d78",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "982d577303137bec"
+  },
+  "date": "2026-12-27",
+  "accepted": "swiv",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the 24 x 24 colour cells of the play area at every copy: written by the game's own strips only, never by a figure (the banks are compared whole at every hook)",
+   "checked": 19017792,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "the original draws black lines on the ground's one paper and writes no colour cell for a figure"
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/swiv_hooks.asm": "40c54dd41a852257",
+   "docs/profiles/swiv.json": "8b46809393f41283",
+   "docs/sites/swiv.json": "c7fff7cb983c6b9b",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "437228caf4771e16",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "cf61e180a1dfbc0d",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figmask.py": "0948d2cca8e63653",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "e69e7fc3ea135e27",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "4d672310e0acb360",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/seethrough.py": "dab1f6dd9c4f1d16",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/swiv.py": "db4da6a53d51d563",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/tapeset.py": "e6706b2d0a10e6f6",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "1668fd4d9c31278e",
+   "proof": "94ece1194b8f6d78",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "982d577303137bec"
+  },
+  "date": "2026-12-27",
+  "accepted": "swiv",
+  "via": "registered"
+ }
+}

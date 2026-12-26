@@ -4602,6 +4602,42 @@
     }
    ]
   },
+  "9feaf81f5a5b5a6544e137072dae17f6": {
+   "game": "Frank N Stein Re-booted (Colin Stewart, 2011, 48K)",
+   "doc": "frank_n_stein_re_booted.md",
+   "nex": {
+    "plain": "b0c9b0f601d99db37d1c3b29c26f04dd",
+    "sprites": "594941f0d262a10150b31284cff4bd32"
+   },
+   "proof": "differential",
+   "grade": "machine-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.996 of the original's speed",
+    "pace": 0.996,
+    "date": "2026-12-26"
+   },
+   "variants": [
+    {
+     "record": "frank_n_stein_re_booted",
+     "game": "Frank N Stein Re-booted (Colin Stewart, 2011, 48K)",
+     "doc": "frank_n_stein_re_booted.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "b0c9b0f601d99db37d1c3b29c26f04dd",
+      "sprites": "594941f0d262a10150b31284cff4bd32"
+     },
+     "grade": "machine-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.996 of the original's speed",
+      "pace": 0.996,
+      "date": "2026-12-26"
+     }
+    }
+   ]
+  },
   "19d41a3b558a17891b8dc62ecc6df973": {
    "game": "Fred",
    "doc": "fred.md",
@@ -11079,6 +11115,46 @@
      "mark": "beta",
      "speed": {
       "text": "speed not measured"
+     }
+    }
+   ]
+  },
+  "a7f1f17584ea055f36e2bf030e760fa2": {
+   "game": "SWIV (128K)",
+   "doc": "swiv.md",
+   "nex": {
+    "plain": "41baad69dab9d90193403ee9d3236820",
+    "sprites": "96bc0ba719c3daea12d671608eb55008",
+    "sprites_outlines": "181e6a0da55440bd4f4ab41c66156d21",
+    "sprites_seethrough": "77eb7fc6458819ddbebe7efc58757e6f"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "full speed",
+    "pace": 1.0036,
+    "date": "2026-12-27"
+   },
+   "variants": [
+    {
+     "record": "swiv",
+     "game": "SWIV (128K)",
+     "doc": "swiv.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "41baad69dab9d90193403ee9d3236820",
+      "sprites": "96bc0ba719c3daea12d671608eb55008",
+      "sprites_outlines": "181e6a0da55440bd4f4ab41c66156d21",
+      "sprites_seethrough": "77eb7fc6458819ddbebe7efc58757e6f"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "full speed",
+      "pace": 1.0036,
+      "date": "2026-12-27"
      }
     }
    ]
