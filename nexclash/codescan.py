@@ -276,6 +276,22 @@ def classify(mem, entry, nums):
         return 'unknown', 'code could not be read'
 
 
+def beeper(mem, entry):
+    """True when the routine's own code toggles the speaker: an OUT (0xFE),A with an XOR of bit 4 among the instructions
+    before it. Its long calls are the sound playing, not a main loop."""
+    ops = [b for _, b in walk(mem, entry)]
+    return any(b[:2] == b'\xd3\xfe' and any(p[0] == 0xEE and p[1] & 0x10 for p in ops[max(0, i - 4):i + 1])
+               for i, b in enumerate(ops))
+
+
+PRINTER_PORT = 0xFB          # ZX Printer (and what imitates it): IN / OUT (0xFB),A
+
+
+def printer_sites(mem, code):
+    """code: start addresses of executed instructions -> those that read or write the ZX Printer port."""
+    return sorted(a for a in code if mem[a] in (0xD3, 0xDB) and mem[(a + 1) & 0xFFFF] == PRINTER_PORT)
+
+
 # --- refs --------------------------------------------------------------------------------------------------------
 CODE = dict([(0xCD, 'CALL'), (0xC3, 'JP')] + [(0xC4 + 8 * i, 'CALL %s,' % c) for i, c in enumerate('NZ Z NC C PO PE P M'.split())]
             + [(0xC2 + 8 * i, 'JP %s,' % c) for i, c in enumerate('NZ Z NC C PO PE P M'.split())])
@@ -546,6 +562,10 @@ def selfcheck():
     got = delays(dl, [0x8000, 0x8003, 0x8009, 0x800C])
     want([(x[0], x[2]) for x in got] == [(0x8000, 0x8020)] and 'CALL at 0x8009' in got[0][1], 'codescan: a wait routine before a copy %r' % got)
     want(not delays(m(bytes.fromhex('0696 10fe c9'.replace(' ', ''))), [0x8002]), 'codescan: a delay with nothing after it')
+    want(beeper(m(bytes.fromhex('0650 ee10 d3fe 10fa c9'.replace(' ', ''))), 0x8000), 'codescan: beeper')
+    want(not beeper(m(bytes.fromhex('3e02 d3fe c9'.replace(' ', ''))), 0x8000), 'codescan: a border OUT read as a beeper')
+    pr = m(bytes.fromhex('dbfb d3fb d3fe c9'.replace(' ', '')))
+    want(printer_sites(pr, [0x8000, 0x8002, 0x8004]) == [0x8000, 0x8002], 'codescan: ZX Printer port sites')
     # self-modifying census: a write into the operand of an instruction that ran
     t = SmcTracker()
     t.on_write(0x9001, 5, 0x8000, None)

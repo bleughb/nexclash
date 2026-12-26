@@ -411,6 +411,11 @@ def findings(pt, it, n, routines):
         if r['role'] == 'unknown' and r['pixel_bytes']:
             r['role_basis'] = unknown_lead(r, _spans(pt.src.get(r['routine'], {}), top=1))
         if r['T_max'] and r['T_max'] > 20 * 69888:
+            if r.get('beeper'):                       # it plays a sound while it draws: long calls, no main loop
+                r['role'], r['role_basis'] = 'unknown', 'beeper: toggles the speaker; a blocking sound effect, not the main loop'
+                out.append('- %s: T max %d is over 20 frames and its code toggles the speaker: a blocking sound effect (with '
+                           'whatever it draws), not the main loop.' % (_h(r['routine']), r['T_max']))
+                continue
             r['role'], r['role_basis'] = 'main loop (attribution blurred)', 'T max over 20 frames'
             out.append('- %s: T max %d is over 20 frames - the main loop or a wait inside it; its row is the '
                        'shadow call stack blurring (check with `cost --at`), not a plotter.' % (_h(r['routine']), r['T_max']))
@@ -473,6 +478,12 @@ def code_findings(mem, sc, smc, is128, js):
                    'time added before it moves the picture (tearing, flicker); measure with the pace tools and keep the wait the '
                    'original length (lesson beam-chase-delay-before-screen-copy).' % '; '.join(
                        'wait at %s, then %s at %s' % (_h(a), what, _h(at)) for a, what, at in dl[:4]))
+    zp = codescan.printer_sites(mem, code)
+    c['printer_port'] = zp
+    if zp:
+        out.append('- ZX Printer: port 0xFB is read or written at %s (a printer copy routine, or other hardware on that port). '
+                   'The Next has no ZX Printer: see what the game offers there before the design keeps or drops it.'
+                   % ', '.join(_h(a) for a in zp[:6]))
     sm = smc.census(mem, ran) if smc is not None else []
     if is128:
         sm = [x for x in sm if x[0] < 0xC000]
@@ -745,6 +756,7 @@ def selfcheck():
     from skoolkit.snapshot import Snapshot
     bad, t = [], tempfile.mkdtemp(prefix='nexclash_survey_hw_')
 
+
     def z80(hw, banks, v3=True):
         h = bytearray(32 + (54 if v3 else 23))
         h[30:32] = (54 if v3 else 23).to_bytes(2, 'little')
@@ -786,6 +798,7 @@ def selfcheck():
     bad += selfcheck_batch(t)
     bad += selfcheck_whole(t)
     bad += selfcheck_a1()
+    bad += selfcheck_leads()
     for args, want in (((LONG + 1, None, False), True), ((LONG + 1, 5000, False), False), ((LONG + 1, None, True), False),
                        ((LONG, None, False), False)):
         if first_look(*args) is not want:
@@ -795,6 +808,32 @@ def selfcheck():
         fl[a] = 4
     if exec_ranges(fl, 4) != [[2, 5], [12, 12]] or exec_ranges(bytearray(4), 4) != []:
         bad.append('exec_ranges: %r' % exec_ranges(fl, 4))
+    return bad
+
+
+def selfcheck_leads():
+    """Planted cases of the survey's false leads (fast: no replay) -> failures."""
+    import types
+    bad = []
+
+    class Pt_none:
+        pix, src, ram = collections.Counter(), {}, {}
+    # a routine of long calls that toggles the speaker is a sound effect, not the main loop; one that does not still is
+    _, _js = findings(Pt_none, types.SimpleNamespace(count=100), 100, _rows := [
+        {'routine': r, 'pixel_bytes': 0, 'attr_bytes': 100, 'block_copy_bytes': 0, 'calls': 1, 'called_from_routines': {},
+         'T_max': 30 * 69888, 'role': 'unknown', 'beeper': b} for r, b in ((0x9000, True), (0x9100, False))])
+    if _rows[0]['role'] != 'unknown' or 'beeper' not in _rows[0]['role_basis'] or not _rows[1]['role'].startswith('main loop'):
+        bad.append('beeper routine called the main loop: %r' % [r['role'] for r in _rows])
+    mm = [0] * 0x10000
+    mm[0x8000:0x8005] = [0xDB, 0xFB, 0xD3, 0xFB, 0xC9]
+
+    class _Sc:
+        flags = bytearray(0x10000)
+    from .memscan import EXEC as _X
+    for a in (0x8000, 0x8002, 0x8004):
+        _Sc.flags[a] = _X
+    if not any('ZX Printer' in x and '0x8002' in x for x in code_findings(mm, _Sc, None, False, {})):
+        bad.append('ZX Printer port not surveyed')
     return bad
 
 
@@ -1489,6 +1528,7 @@ def survey(z80, rzx=None, out=None, stop=None, frames=None, keys=None, top=6, lo
     for info in routines:
         if isinstance(info['routine'], int) and info['routine'] >= 0x4000:
             info['role'], info['role_basis'] = codescan.classify(mem, info['routine'], info)
+            info['beeper'] = codescan.beeper(mem, info['routine'])
     f_lines, js['findings'] = findings(pt, it, n, routines)
     f_lines += tile_layer_maps(pt, routines, mem, js['findings'])
     f_lines += code_findings(mem, sc, smc, is128, js)
