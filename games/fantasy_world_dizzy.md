@@ -124,6 +124,7 @@ games/tid_engine.md "Every graphic in colour"). The default set stays v13 (1.3's
   music and speed as before; a cheat with Enhanced on. Default: as 1.3.
 
 ## v1.5: the upside-down world and the message boxes (2026-12-20, player report)
+Report: "in upside-down screens Dizzy walks on ceilings, when you use items Dizzy disappears, Dizzy is orange".
 Reproduced in OverSpec headless (--cold, fresh data folder), the published 1.4 against the plain .nex in the same
 state: Dizzy put in the well shaft (room 39, X 17, top) falls out of its bottom and the game turns the world over
 (room 23, "A STRANGE NEW WORLD!").

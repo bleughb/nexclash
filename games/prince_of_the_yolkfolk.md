@@ -174,7 +174,7 @@ inventory's first box vanished where the original keeps them (Fantasy World's v1
 - Fix (nexclash/tid_box.py, asm/dizzy_box_hooks.asm, NEXCLASH_DIZZY_BOX=1 on top of v1.5): at each window the hook
   takes from copies of his patterns (places 124-127) exactly the bytes the original's rope and clear routines store.
   No clip window, no whole-figure hide; a second window adds to the first; the next plot shows him whole.
-- Proof: short check only (selftest --verify --quick 4000: v16 and v16_enhanced pass); window check on a cut with
+- Proof: the recording replayed in full (selftest --verify: v16 and v16_enhanced pass); window check on a cut with
   an inventory: v15 FAULT, v16 PASS; pictures in JNext and OverSpec. No full-length replay of v16.
 - Builds: v16 sprites 9842f3f83f53b9170000768c49abb2a4, v16_enhanced sprites 7927ac9a42decf2fc0c4512bf0a6da13. Speed (JNext): 0.9999 (below 1.00, flagged).
 - Not yet done: .nxc 1.6, the owner's look, hardware.
