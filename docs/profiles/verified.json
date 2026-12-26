@@ -5340,6 +5340,46 @@
     }
    ]
   },
+  "037a7d45373d0dac4573af1ba016af14": {
+   "game": "H.A.T.E. (Gremlin, 48K)",
+   "doc": "h_a_t_e_1989_gremlin_graphics.md",
+   "nex": {
+    "plain": "f687430f2383eed6714e98145a92e945",
+    "sprites": "4fe2b076d56a9e2b37ad0bdeb061cba6",
+    "original": "ecc1d882c832adcc9ec263a4cd7a421a",
+    "outline": "6121b9f804bc3ca5d328e216d85ac1f8"
+   },
+   "proof": "differential",
+   "grade": "human-played",
+   "mark": "beta",
+   "speed": {
+    "text": "runs at 0.9926 of the original's speed",
+    "pace": 0.9926,
+    "date": "2026-12-27"
+   },
+   "variants": [
+    {
+     "record": "h_a_t_e_1989_gremlin_graphics",
+     "game": "H.A.T.E. (Gremlin, 48K)",
+     "doc": "h_a_t_e_1989_gremlin_graphics.md",
+     "args": [],
+     "proof": "differential",
+     "nex": {
+      "plain": "f687430f2383eed6714e98145a92e945",
+      "sprites": "4fe2b076d56a9e2b37ad0bdeb061cba6",
+      "original": "ecc1d882c832adcc9ec263a4cd7a421a",
+      "outline": "6121b9f804bc3ca5d328e216d85ac1f8"
+     },
+     "grade": "human-played",
+     "mark": "beta",
+     "speed": {
+      "text": "runs at 0.9926 of the original's speed",
+      "pace": 0.9926,
+      "date": "2026-12-27"
+     }
+    }
+   ]
+  },
   "2a562432b458a7fd413a1341c2d4f5ef": {
    "game": "H.E.R.O.",
    "doc": "h_e_r_o.md",
