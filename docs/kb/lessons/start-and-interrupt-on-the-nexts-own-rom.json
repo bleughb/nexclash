@@ -23,6 +23,11 @@
    "game": "games/antiquity_jones.md",
    "text": "A 128K game that goes back to its BASIC program at the first key: the ROM switch at 0x5B00 selects ROM 0, another program on NextZXOS, and the machine reset. 1.1 brings both of the 128K's ROMs (tailplace.bring_rom128) and plays through game over into a second game.",
    "shown_on": "jnext"
+  },
+  {
+   "game": "notes",
+   "text": "2026-12-26 frank_n_stein_re_booted: the plain build froze in the simulator at its first death sound: the game calls the ROM's BEEPER, which the Next's ROM continues in a second ROM. Where a game calls BEEPER, use `plain_rom: sinclair` from the start and compare both sides past a sound.",
+   "shown_on": "simulator"
   }
  ],
  "level": "observed",
@@ -35,7 +40,9 @@
   "0x386E",
   "NextZXOS ROM",
   "own ROM",
-  "interrupt slot 1"
+  "interrupt slot 1",
+  "BEEPER",
+  "plain_rom"
  ],
  "review": "extracted",
  "as_of": "1.3.0",
