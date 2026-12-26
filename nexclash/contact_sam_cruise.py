@@ -51,7 +51,7 @@ KINDS = {0: ('Sam', BLACK, DARK_WHITE), 1: ('Sam', BLACK, DARK_WHITE), 2: ('poli
          6: ('woman in a dress', BLACK, MAGENTA), 7: ('fat man', BLACK, CYAN), 8: ('man in a long coat', BLACK, YELLOW),
          9: ('woman with long hair', BLACK, RED), 10: ('woman with a hat', BLACK, B_CYAN),
          11: ('woman with a tall hat', BLACK, B_MAGENTA), 12: ('woman in a skirt', RED, DARK_WHITE),
-         13: ('man in a suit', MAGENTA, DARK_WHITE), 14: ('man in overalls', GREEN, DARK_WHITE), 15: ('bird', BLACK, DARK_WHITE)}
+         13: ('man in a suit', BLACK, DARK_WHITE), 14: ('man in overalls', GREEN, DARK_WHITE), 15: ('bird', BLACK, DARK_WHITE)}
 COLOUR_NAMES = {DARK_WHITE: 'dark white', BLUE_: 'blue', RED: 'red', MAGENTA: 'magenta', GREEN: 'green', CYAN: 'cyan',
                 YELLOW: 'yellow', B_MAGENTA: 'bright magenta', B_CYAN: 'bright cyan', B_YELLOW: 'bright yellow'}
 GROWER = 0x36                                   # not-address: the man who climbs out of the ground

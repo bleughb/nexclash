@@ -3,7 +3,7 @@
 <!-- generated from docs/records by `python -m nexclash.records views`: do not edit by hand -->
 Every game's verified outputs (`selftest.py` rebuilds them; the record says how):
 
-- Fantasy World Dizzy (fantasy_world_dizzy): `fantasy_world_dizzy.nex` 1f0c272a669c8d557f8ee21d8d7a93b9, `fantasy_world_dizzy_sprites.nex` 7e972f511ceb19c707b1e0358b7d4231, `fantasy_world_dizzy_sprites.nex --strategy printer` 51129bd72539e57939d4d4fa00584cd4; verified 2026-12-23 (machine-played)
+- Fantasy World Dizzy (fantasy_world_dizzy): `fantasy_world_dizzy.nex` 1f0c272a669c8d557f8ee21d8d7a93b9, `fantasy_world_dizzy_sprites.nex` 7e972f511ceb19c707b1e0358b7d4231, `fantasy_world_dizzy_sprites.nex --strategy printer` 51129bd72539e57939d4d4fa00584cd4; verified 2026-12-27 (machine-played)
 - Flying Shark (flying_shark): `flying_shark_sprites.nex` 62def398462731ce0e858bb73ab909b5; verified 2026-12-02 (machine-played)
 - Finders Keepers (finders_keepers): `finders_keepers.nex` b434bc905a813514567d3cbd38dbe670, `finders_keepers_sprites.nex` 6fb74817fa2c3c3263bdce1db6e82823; verified 2026-12-25 (machine-played)
 - Finders Keepers (finders_keepers_ed312117): `finders_keepers_ed312117.nex` fe006e6033625f8a63e13a11a526f305, `finders_keepers_ed312117_sprites.nex` cdd204f7ad1d780992cbffc8a15c58ab; verified never [edition of finders_keepers]
