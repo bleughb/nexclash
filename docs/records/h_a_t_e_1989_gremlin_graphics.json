@@ -1,0 +1,145 @@
+{
+ "name": "h_a_t_e_1989_gremlin_graphics",
+ "game": "H.A.T.E. (Gremlin, 48K)",
+ "doc": "h_a_t_e_1989_gremlin_graphics.md",
+ "engine": "h_a_t_e_1989_gremlin_graphics",
+ "reference": "h_a_t_e_1989_gremlin_graphics",
+ "inputs": {
+  "snapshot": {
+   "name": "h_a_t_e_1989_gremlin_graphics.z80",
+   "md5": "037a7d45373d0dac4573af1ba016af14",
+   "path": "h_a_t_e_1989_gremlin_graphics/h_a_t_e_1989_gremlin_graphics.z80",
+   "note": "the file to process, at its menu"
+  },
+  "recordings": [
+   {
+    "name": "h_a_t_e.rzx",
+    "md5": "c40c83c54ae0a81c8aee581333bb7777",
+    "path": "h_a_t_e_1989_gremlin_graphics/h_a_t_e.rzx",
+    "role": "verify: levels 1 to 30, all ten landscapes three times, played by a person (99606 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "h_a_t_e_1989_gremlin_graphics"
+ ],
+ "own_modules": [
+  "h_a_t_e_1989_gremlin_graphics"
+ ],
+ "data": [
+  "asm/h_a_t_e_1989_gremlin_graphics_hooks.asm",
+  "docs/profiles/h_a_t_e_1989_gremlin_graphics.json",
+  "docs/sites/h_a_t_e_1989_gremlin_graphics.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "h_a_t_e.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 60,
+  "note": "auto: every pass of the game's loop on the original and on the build's hooks from the same state: registers, memory, ground and shadows on the screen, every dot of the sprite layer, ground and figures together against the original's picture; every letter; every picture at places all over the window against the game's own plotter at four speeds, the copy against the beam, the time of a pass, a painted build, 8 negative controls"
+ },
+ "outputs": {
+  "plain": {
+   "file": "h_a_t_e_1989_gremlin_graphics.nex",
+   "md5": "f687430f2383eed6714e98145a92e945"
+  },
+  "sprites": {
+   "file": "h_a_t_e_1989_gremlin_graphics_sprites.nex",
+   "md5": "7826c856e71529ea2734da97dfbe7d2a"
+  },
+  "original": {
+   "file": "h_a_t_e_1989_gremlin_graphics_original.nex",
+   "md5": "c1adc8286c0495547c984a3b745575a1"
+  },
+  "outline": {
+   "file": "h_a_t_e_1989_gremlin_graphics_outline.nex",
+   "md5": "c48d503d12ca5c3b73f6716ec7a5903e"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "H.A.T.E. (48K)",
+  "engine_col": "h_a_t_e_1989_gremlin_graphics (h_a_t_e_1989_gremlin_graphics.md)",
+  "build": "sprites (vehicles, enemies, cells, shots and explosions as hardware sprites, each kind in its own colour, changed in one border with the ground); original and outline are options of the same build",
+  "software": "Verified against the recording's first part (B2)",
+  "hardware": "Not tested.",
+  "next": "The whole recording (B3), a hardware round."
+ },
+ "checks": [
+  "asm2profile:h_a_t_e_1989_gremlin_graphics"
+ ],
+ "techniques": [
+  {
+   "application": "h_a_t_e_1989_gremlin_graphics.figures",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "ground and sprites change in one border: patterns to the half not on show, then attributes and a fast copy of the game's ring",
+   "phases": []
+  },
+  {
+   "application": "h_a_t_e_1989_gremlin_graphics.pace",
+   "id": "patch.pace-limiter",
+   "revision": 3,
+   "target": "the copy, and drawing and putting back each figure: the original's time is waited out behind the copy",
+   "phases": []
+  },
+  {
+   "application": "h_a_t_e_1989_gremlin_graphics.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the hooks, the caller's speed back",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/h_a_t_e_1989_gremlin_graphics.md#results"
+   ],
+   "coverage": "a pass from every tenth line of the frame at two hook speeds; JNext side by side",
+   "result": "a pass has no clock but its own work; the hooks give back the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/h_a_t_e_1989_gremlin_graphics.md#results"
+   ],
+   "coverage": "the recording, every pass",
+   "result": "nothing reads the picture back; the game's list of figures may stay empty"
+  },
+  "decision": "figures as hardware sprites over the game's own ring of ground and shadows",
+  "next_experiment": "hardware: ground and sprites change together, figures whole at the window's edge"
+ },
+ "built_from": {
+  "sources": "c53b9bb25e4642f6",
+  "outputs": {
+   "sprites": "7826c856e71529ea2734da97dfbe7d2a",
+   "original": "c1adc8286c0495547c984a3b745575a1",
+   "outline": "c48d503d12ca5c3b73f6716ec7a5903e"
+  }
+ },
+ "results": [
+  {
+   "application": "h_a_t_e_1989_gremlin_graphics.figures",
+   "check": "registers, memory, screen and every figure dot of the sprite layer against the original after every pass",
+   "scope": "the recording's first 20,000 frames",
+   "evidence": "games/h_a_t_e_1989_gremlin_graphics.md#results",
+   "status": "pass",
+   "build": "7826c856"
+  }
+ ]
+}

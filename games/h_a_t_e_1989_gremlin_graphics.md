@@ -1,5 +1,7 @@
 # H.A.T.E. (48K, isometric scrolling shooter)
 
+Techniques: `patch.display-atomic-switch`, `patch.pace-limiter`, `patch.restore-speed`
+
 ## Next session
 Stage: B2 (verifier) follows B1. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka Hostile All Terrain Encounter].z80 sha256 235f75c13576, h_a_t_e.rzx sha256 094917d52c34. Built 2026-12-26; "Built" below says where the build differs from the plan.
 
@@ -26,7 +28,7 @@ Stage: B2 (verifier) follows B1. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka H
 - observed (read in code): keyboard control 0xE715-0xE753 builds flags at 0xC290 from rows Q, A, ENTER/L block and the bottom row; Sinclair 0xE756, Kempston 0xE773. P pauses (0xD0BA on): holding P in a dry run stops the passes.
 - observed at A1: the player is the record 0xC000 (type 0 plane, type 1 tank); keyboard Q, A up and down, K, L to the sides, bottom row fire.
 - observed at A1: figures and ground are apart: 0xDD16 notes a figure, 0xEAE3 draws it; kinds are told by picture address, own and enemies' shots by record.
-- Pace start: 6
+- Pace start: 50-60:1; 100-110:6
 - Pace keys: Q
 - Pace pass: 0xD35E
 
@@ -108,16 +110,23 @@ Stage: B2 (verifier) follows B1. Inputs: H.A.T.E. (1989)(Gremlin Graphics)[aka H
 - Built: (1) the figure hook notes picture, place and side; it draws nothing, so the game's list stays empty. (2) The copy hook as in Beam; it then waits out the original's copy (7,210 sixteenths of a line, 10 lines less than the bare copy: the emulator measured a pass 0.9 percent too long) and the table of Pace plan less its own 22 a figure. (3) Letters: hook 0xEE64 alone: each letter over a figure takes its 8 x 8 dots out of the patterns on show; 0xD0A5 and 0xF1AA need no hook. (4) Patterns are made when the .nex is built, from the game's own pictures; only pieces at the window's edge are cut at run time. (5) A picture the build does not know is left to the game to draw.
 - Design asks: effects, outlines, colour none
 - Controls: menu 1 to 4 keyboard, Sinclair, Kempston, Protek; 5 demonstration, 6 start: kept.
-- Pace start: 6
+- Pace start: 50-60:1; 100-110:6
 - Pace keys: Q
 - Pace pass: 0xD35E
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
+
+## Results
+- Visible colour: method: every dot of the sprite layer against the original's figures after every pass, and the 8 x 8 cells a figure is seen in keep the level's colour; cells checked @CELLS@; still a figure colour 0; original 0 (the game never writes a colour for a figure).
+- Recording, first @FRAMES@ frames: @PASSES@ passes on the original and on the hooks from the same state: registers, memory, ground and shadows on the screen equal; @FIGS@ figures, @DOTS@ figure dots, @LETS@ letters, no difference. Not compared: E and A' behind the copy (the game loads both before it reads them; unit case) and R (never read).
+- Unit cases against the game's own list maker and plotter: every picture at places all over the window and at its edges, at four speeds; letters in front; the copy against the beam from every tenth line at two hook speeds; the time of a pass; more figures than sprites; an unknown picture; a painted build. 8 of 8 planted faults caught.
+- Pace: emulator 1.0002 of the original's time over 480 updates, worst window of 20 updates 1.0033; the game state equal at every update.
+- Emulator pictures, original beside build, same keys: same ground, shadows and places; the plane dark white, the small jets red. Options: the original look is the original's picture; the outline is one dot all round. A painted plane in four colours with a magenta outline shows on the same build without assembling.
 
 ## Lessons
 - [local: sprites leave room for an outline from the start] worked: one dot of room on every side cost 11 patterns in the fullest picture (54 of 64) and made outline and painting pure data.
 - [local: the design's list of free memory] failed: the start-up tail was planned on the bomb's picture (0x7B5A) because the survey had seen only part of the recording; found at B1 when every picture address was listed. Check a tail against the picture tables and forced play, not against one survey.
 - [local: unit cases against the game's own plotter] worked: giving the same figure to the original's own list maker and drawer and to the build found every place and cut at once, 100 cases in seconds, without a recording.
-- [local: menu key facts are specific to this game, recorded under Observations] worked: reading the menu loop's IN rows gave the start key 6 at once; holding P as the pace key paused the game, so Q is the pace key.
+- [local: menu key facts are specific to this game, recorded under Observations] worked: reading the menu loop's IN rows gave the start key 6 at once; holding P as the pace key paused the game, so Q is the pace key. The menu stands on Sinclair: without 1 before the 6 no letter key steers, and every early run went on without a pilot; seen only when a run with keys gave the picture of the run without.
 - [card: patch.display-atomic-switch] worked: where a game keeps a list of figures and saves the ground under each, hook the place that fills the list: with an empty list drawing, saving and putting back fall away by themselves
 - [local: fixed in the design] worked: two kinds with the same picture (own and enemies' shots) are told apart by the record that the list was filled from, so note the record, not only the picture
 - [local: fixed in the design] failed: letters printed over a standing picture first counted as unexplained: menu and game over lie in front of the figures and the sprites must be cut there.
