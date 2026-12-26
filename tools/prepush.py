@@ -284,6 +284,7 @@ def env():
     e['PATH'] = os.pathsep.join(extra + [e.get('PATH', '')])
     for k in NO_DOWNLOAD:
         e.pop(k, None)
+    e.setdefault('NEXCLASH_CHECK_WORKERS', '2')          # selftest's side-by-side checks: this machine runs other work
     return e
 
 

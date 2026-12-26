@@ -34,7 +34,7 @@ V_DROP = 0x1E84                 # not-address: in that page: figures that found 
 NPLACE = 16
 FIELD = 128                     # lines of the play area
 SPECTRUM = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]
-BLACK, WHITE = 8, 7             # palette values: 1-7 the Spectrum inks, 8 black, 9-15 bright
+BLACK, BWHITE = 8, 15           # palette values: 1-7 the Spectrum inks, 8 black, 9-15 bright; BWHITE: the player
 
 GFX, POINTER, OBJTAB = S('gfx.table'), S('local.pointer.gfx'), S('local.object.table')
 NGFX, NPIC = 104, 105           # pictures of the table; and the menu's pointer
@@ -59,12 +59,15 @@ STORES = [S('local.store.' + n) for n in ('player_cell', 'player_right', 'player
                                           'creature_cell', 'creature_right', 'creature_middle', 'creature_left')]
 CELLS = [S('local.object.cells_top'), S('local.object.cells_bottom')]
 ROOM, ENDING, TITLE, WIPE = S('local.room.clear'), S('local.ending.clear'), S('local.title.clear'), S('local.wipe.step')
+FLASH = S('local.call.death_sound')     # a death: every cell of the room has just turned bright green
+SOUND = S('local.sound.entry')
+GREEN = 12                              # palette value: bright green
 JOY = S('local.joystick.port')
 JUMPS = {LISTP: ('e_listp', S('local.player.list.loop')), LISTC: ('e_listc', S('local.creature.list.loop')),
          ROOM: ('e_room', S('local.room.goes_on')), ENDING: ('e_ending', ENDING + 3), TITLE: ('e_title', TITLE + 3),
          WIPE: ('e_wipe', WIPE + 3)}                    # site: (hook, where both versions meet again)
 HIDES = (ROOM, ENDING, TITLE)
-INTERIORS = tuple(a + k for a in list(JUMPS) + list(CALLS) + [PIECE] for k in (1, 2))
+INTERIORS = tuple(a + k for a in list(JUMPS) + list(CALLS) + [PIECE, FLASH] for k in (1, 2))
 CMP = list(range(24)) + [26, 27]        # every register, R included; not T and MEMPTR
 
 
@@ -173,9 +176,12 @@ class Patch:
         h = self.prof['hooks']
         self.syms = {k: int(v, 16) for k, v in h['syms'].items()}
         code = bytearray(bytes.fromhex(h['rom']))
-        if not outline:                 # JR .edges -> JR .none
-            o = self.syms['h_show.opt'] - ROM_ORG
-            code[o + 1] = self.syms['h_show.none'] - self.syms['h_show.edges']
+        if not outline:                 # the four moves of the black copies out: each lies under its own figure
+            e = self.syms['h_show.edges'] - ROM_ORG
+            for o in (0, 4, 5, 9, 10, 14, 15, 19):
+                if code[e + o] not in (0x04, 0x05, 0x13, 0x1B):
+                    raise ValueError('h_show.edges is not the expected code')
+                code[e + o] = 0
         self.rom_code = bytes(code)
         self.stub_extra = bytes.fromhex(h['setup'])
         self.setup_call = SETUP_ORG
@@ -196,6 +202,7 @@ class Patch:
         self.sites = [(a, None, b'\xC3' + w(h_)) for a, (h_, _) in JUMPS.items()]
         self.sites += [(a, None, b'\xCD' + w(h_)) for a, (h_, _) in CALLS.items()] + [(PIECE, None, b'\xCD' + w('e_piece'))]
         self.sites += [(a, None, b'\xBE') for a in STORES] + [(a, None, bytes(4)) for a in CELLS]
+        self.sites.append((FLASH, None, b'\xCD' + w('e_flash')))
         self.sites.append((JOY + 1, None, b'\x1F'))
         self.extra_banks, self.hook_page_data = {}, b''
 
@@ -320,7 +327,7 @@ def _model():
     class Nm(NextModel):
         """The Next model, with the palette, the clip window and the auto-incrementing attribute registers."""
         def __init__(self, *a, **k):
-            self.pal, self.clip, self.at, self.wrote = [0] * 256, [0, 255, 0, 191], [0, 0], []
+            self.pal, self.clip, self.at, self.wrote = [0] * 512, [0, 255, 0, 191], [0, 0], []
             NextModel.__init__(self, *a, **k)
 
         def _attr(self, n, k, v):
@@ -331,7 +338,7 @@ def _model():
             if reg == 0x40:
                 self.at[0] = v
             elif reg == 0x41:
-                self.pal[self.at[0]] = v
+                self.pal[self.at[0] + (256 if self.nr.get(0x43, 0) & 0x40 else 0)] = v    # first or second palette
                 self.at[0] = (self.at[0] + 1) & 255
             elif reg == 0x1C and v & 2:
                 self.at[1] = 0
@@ -402,7 +409,7 @@ class Machine:
                     v = pat[i >> 1] >> (0 if i & 1 else 4) & 15
                     q = x + (i & 15), y + (i >> 4)
                     if v and nm.clip[0] <= q[0] <= nm.clip[1] and nm.clip[2] <= q[1] <= nm.clip[3]:
-                        out[q] = nm.pal[row * 16 + v]
+                        out[q] = nm.pal[row * 16 + v + (256 if nm.nr.get(0x43, 0) & 8 else 0)]
         return out
 
     def shown(self):
@@ -418,11 +425,13 @@ class Figures:
 
     def __init__(self, patch):
         self.patch, self.on, self.closed, self.pics = patch, {}, 0, {}
+        self.green = set()          # the figures that stood when the room turned green
 
     def switch(self, g, x, y, colour):
         if number_of(g) is None:
             return False
         k = (g, x, y)
+        self.green.discard(k)
         if k in self.on:
             del self.on[k]
             return False
@@ -447,11 +456,13 @@ class Figures:
                 self.pics[n] = {**{p: BLACK for p in ring}, **pix}
             kind = kind_of(n)
             c = (colour & 7) | (8 if colour & 0x40 else 0) or BLACK
-            c = WHITE if kind == 'player' else c
+            c = BWHITE if kind == 'player' else c
+            green = (g, x, y) in self.green
             for (i, j), v in self.pics[n].items() if x <= 240 else self.wrapped(n):
                 q = x + i, y + j
                 if lo <= q[0] <= hi and lo <= q[1] <= FIELD - 1 - lo:
-                    v = SPECTRUM[c if v == 1 and kind != 'object' else v]
+                    v = c if v == 1 and kind != 'object' else v
+                    v = SPECTRUM[GREEN if green and v != BLACK else v]
                     d = DEPTH[kind]
                     if depth.get(q, -1) < d:
                         depth[q], out[q] = d, {v}
@@ -510,17 +521,20 @@ def event(m, figs, pc, get, R, c):
     """One site of the replay on both machines, then the sprite layer against the original's figures."""
     c['events %s' % T_NAMES[pc]] += 1
     figs_on = None
-    if pc in JUMPS:
+    if pc == FLASH:
+        stop, sp, figs_on = SOUND + 5, None, True     # behind the sound's XOR A: A and F are its own
+        figs.green = set(figs.on)
+    elif pc in JUMPS:
         stop, sp = JUMPS[pc][1], None
         if pc in (LISTP, LISTC):
             for g, x, y, col in list_of(get, R[8] << 8 | R[9]):
                 figs.switch(g, x, y, col)
         elif pc in HIDES:
-            figs.on, figs.closed = {}, 0
+            figs.on, figs.closed, figs.green = {}, 0, set()
         else:
             figs.closed = 11 - get(R[12] + 1)
             if figs.closed >= 8:
-                figs.on, figs.closed = {}, 0
+                figs.on, figs.closed, figs.green = {}, 0, set()
         figs_on = True
     else:
         stop, sp = pc + 3, None
@@ -550,7 +564,7 @@ def event(m, figs, pc, get, R, c):
         c['most figures'] = max(c['most figures'], len(figs.on))
         if bad:
             fl.append('sprite layer: %d pixels differ, first %s: shown %s, wanted %s' % (len(bad), min(bad), got.get(min(bad)), want.get(min(bad))))
-    if pc not in HIDES and pc != WIPE:              # never change a sprite while the beam draws it
+    if pc not in HIDES and pc not in (WIPE, FLASH):     # never change a sprite while the beam draws it
         for n, line in nm.wrote:
             if was[n] != nm.attrs[n] and any(q[3] & 0x80 and q[1] - 33 <= line < q[1] - 15 for q in (was[n], nm.attrs[n])):
                 fl.append('a sprite changed with the beam on it: sprite %d, line %d' % (n, line))
@@ -637,7 +651,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None):
         for f in fl:
             fail(f.split(':')[0][:60], ('%04X' % pc, f[:200]))
 
-    n, err = rzx.trace(rzx_path, set(JUMPS) | set(CALLS) | {PLOT, PLOTC, PIECE} | set(CELLS), on_pc, stop=stop, on_frame_end=on_frame_end)
+    n, err = rzx.trace(rzx_path, set(JUMPS) | set(CALLS) | {PLOT, PLOTC, PIECE, FLASH} | set(CELLS), on_pc, stop=stop, on_frame_end=on_frame_end)
     c['frames'] = n
     if err:
         fail('replay desynchronised', (err[:80],))
@@ -757,6 +771,31 @@ def unit_tests(patch, states):
             pc = HIDES[k % 3]
             fl = [q for q in event(m, f, pc, mem0.__getitem__, _at(R0, pc), c) if 'speed' not in q or k % 4 == 0]
             ok('%s with figures on show' % T_NAMES[pc], fl or (['%d sprites left' % m.shown()] if m.shown() else []))
+    for way in (ROOM, TITLE, ENDING, WIPE):     # the green flash after a death, and every way out of it
+        m, f = Machine(patch), Figures(patch)
+        m.nm.set_speed(0)
+
+        def draw(name, g, x, y, col):
+            pc = S('local.call.' + name)
+            return event(m, f, pc, mem0.__getitem__, _at(R0, pc, g=g, x=x, y=y, c=col), c)
+        L = [(gfx_of(20 + 13 * k), 20 + 40 * k, 30, col) for k, col in enumerate((2, 7, 4, 5, 0x47))]   # 0x47: bright white, the puffs' own colour
+        fl = event(m, f, LISTC, _with_list(mem0, base[LISTC], L).__getitem__, _at(R0, LISTC, ix=base[LISTC]), c)
+        fl += draw('room_object', gfx_of(OBJECTS[0] + 4), 120, 80, 0)
+        fl += event(m, f, LISTP, _with_list(mem0, base[LISTP], [(gfx_of(2), 90, 70, 0x47)]).__getitem__, _at(R0, LISTP, ix=base[LISTP]), c)
+        ok('a crowd before the flash', fl)
+        ok('the green flash', event(m, f, FLASH, mem0.__getitem__, _at(R0, FLASH), c))
+        ok('a puff in the flash, white', draw('puff', gfx_of(15), 200, 90, 0x47))
+        if way == WIPE:
+            mem = bytearray(mem0)
+            mem[R0[12] + 1] = 3                 # eight steps done
+            fl = event(m, f, WIPE, bytes(mem).__getitem__, _at(R0, WIPE), c)
+        else:
+            fl = event(m, f, way, mem0.__getitem__, _at(R0, way), c)
+        ok('out of the flash', fl or (['%d sprites left' % m.shown()] if m.shown() else []))
+        fl = event(m, f, LISTC, _with_list(mem0, base[LISTC], L).__getitem__, _at(R0, LISTC, ix=base[LISTC]), c)
+        fl += draw('room_object', gfx_of(OBJECTS[0] + 4), 120, 80, 0)
+        fl += event(m, f, LISTP, _with_list(mem0, base[LISTP], [(gfx_of(2), 90, 70, 0x47)]).__getitem__, _at(R0, LISTP, ix=base[LISTP]), c)
+        ok('own colours after the flash', fl)
     m, f = Machine(patch), Figures(patch)
     for piece in range(8):
         R = _at(R0, PIECE, g=gfx_of(OBJECTS[0] + piece), x=48 + 16 * (piece % 5), y=152 + 16 * (piece // 5), c=0)
@@ -812,8 +851,13 @@ NEGATIVES = {
     'a list never shown': _byte('neg_list', b'\xC9\x00'),
     'a new room leaves the sprites': _byte('neg_clear', b'\x00\x00\x00'),
     'the window does not close with the wipe': _byte('neg_wipe', b'\xC9'),
+    'the figures keep their own colours in the green flash': _byte('e_flash', b'\x00' * 4),
+    'the figures stay green after the flash': _byte('neg_unflash', b'\x00' * 4),
+    'a bright white creature stays white in the green flash': _byte('h_switch.cre', b'\x00', 5),
     'sprites changed with the beam on them': _byte('h_beam', b'\xC9'),
     'the player in the draw\'s own colour': _byte('h_switch.white', b'\x00\x00'),
+    # LD A,E / AND 7 at h_switch.known made LD A,E / LD A,7: every creature white, whatever ink the game gives it
+    'a creature in another colour than the game\'s': _byte('h_switch', b'\x3E\x07', 32),
     'an outline two pixels thick': _thick,
 }
 
