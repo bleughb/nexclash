@@ -43,7 +43,8 @@ LINE, LINES = 228, 311          # not-address: T a line, lines a frame (128K)
 MAXSPR = 48
 
 SPECTRUM = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0xE7, 0x1C, 0x1F, 0xFC, 0xFF]   # colours 0-15
-BLACK, WHITE = 8, 7
+BLACK = 8
+HERO = 13                       # the hero's one colour: the bright cyan the game writes with his cells
 OUTLINE = BLACK                 # the 1-pixel outline of every figure: change it here
 PICKUP = 1                      # the pick-ups' ink in their own set of colours: the game's colour byte
 NAMES = {**dict.fromkeys(range(1, 5), 'hero'), 5: 'dagger', 6: 'arrow', 7: 'axe', 8: 'bolt', 9: 'skeleton', 10: 'skeleton',
@@ -55,7 +56,7 @@ MOVED = tuple(range(1, 5)) + (9, 10) + tuple(range(15, 22))
 COLOURS = os.path.join(_HERE, '..', 'docs', 'profiles', 'hobgoblin_colours.json')      # a painting read back; none yet
 RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': 'docs/profiles/hobgoblin_colours.json', 'clear': False,
             'note': 'Hobgoblin colour map (docs/COLOURS.md): key = tile pixel byte (hex address, check = its value), bit = '
-                    'pixel; a painted pixel of a figure takes the Spectrum colour given (1-15), the rest keep the kind\'s: '
+                    'pixel; a painted pixel of a figure takes the Spectrum colour given (1-15), the rest keep the kind\'s (keys outline, 1-15 or 0 none, and inside, 1-15: all figures): '
                     + ', '.join(sorted(set(NAMES.values())))}
 scenery_map = scenerypaint.ula_map
 
@@ -182,11 +183,12 @@ def figure_pixels(peek, left, pic, moved, cmap=None, outline=True):
         return {}
     kind = NAMES.get(pic)
     ring, inside = solid(ink)
-    out = dict.fromkeys(inside, BLACK)
-    if outline:
-        out.update(dict.fromkeys(ring, OUTLINE))
+    out = dict.fromkeys(inside, (cmap or {}).get('inside') or BLACK)
+    edge = (cmap or {}).get('outline', OUTLINE)     # 0: none
+    if outline and edge:
+        out.update(dict.fromkeys(ring, edge))
     for p, (a, bit, col) in ink.items():
-        v = WHITE if kind == 'hero' else PICKUP if kind == 'pickup' else col
+        v = HERO if kind == 'hero' else PICKUP if kind == 'pickup' else col
         e = (cmap or {}).get('%04X' % a)
         if e and e[0] == peek(a) and e[2][bit]:
             v = e[2][bit]
@@ -685,7 +687,8 @@ def picture(m, o, p, c, limit, pick, box=False):
     for n, (cell, page, code, attr) in enumerate(m.shown_cells):
         fig[cell] = attr
     black = (0,)
-    hero = {q for pic, px in m.model if NAMES[pic] == 'hero' for q, v in px.items() if v & 15 != BLACK}
+    paint = getattr(m, 'painted', False)    # with a paint map a figure's colours are the map's, not the original's
+    hero = {q for pic, px in m.model if paint or NAMES[pic] == 'hero' for q, v in px.items() if paint or v & 15 != BLACK}
     bad, held = collections.Counter(), 0
     for cy in range(VIEW[1] >> 3, (VIEW[3] >> 3) + 1):
         for cx in range(VIEW[0] >> 3, (VIEW[2] >> 3) + 1):
@@ -792,7 +795,7 @@ def picture_event(m, model, mem, R, c, pace=None):
     speed, beam = nm.nr.get(7, 0) & 3, m.beam
     sp = R[12]
     pick = m.pick = mem[S('local.pickup.colour')]
-    m.model = model.layer(mem.__getitem__)
+    m.model, m.painted = model.layer(mem.__getitem__), bool(model.patch.cmap)
     try:
         if not _run(so, COPY, sp, seen=seen) or not _run(sp_, COPY, sp):
             return ['the list was not made']

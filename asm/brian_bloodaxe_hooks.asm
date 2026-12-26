@@ -217,6 +217,24 @@ neg_speed:
         nextreg 0x51,G1
         ret
 
+; ---- the death's loop (0x6CEB): CALL the helmet's plain store -> CALL e_hat ------------------------------------------
+; The helmet is the top rows of Brian's graphic. It gets sprites of its own in Brian's slot (the highest numbers), so that
+; it falls in front of his killer, which is kept whole.
+e_hat:  push af
+        push bc
+        push de
+        push hl
+        nextreg 0x51,PG
+        call enter
+        call hat
+        ld c,RK_HAT
+        call leave
+        pop hl
+        pop de
+        pop bc
+        pop af
+        jp SITE_LOCAL_DEATH_HAT_PLOT
+
 ; ---- a tile, an effect or a clear through the plotter: the figures it writes over lose their sprites ------------
 ; e_clear goes the same number of instructions as e_plot to `tile`: one set of R constants serves both
 e_clear: push af                ; local.clear.call: CALL 0x5CF0 with the clearing store
@@ -533,6 +551,7 @@ RK_TILE  EQU 104
 RK_PASS  EQU 110
 RK_ISR   EQU 117
 RK_ISUM  EQU 6
+RK_HAT   EQU 94
 
 ; ==== page PG at slot 1 ======================================================================================
         ORG 0x2000              ; not-address: MMU slot 1, where a hook maps its page
@@ -543,7 +562,8 @@ SPRPAT  EQU 0x2980              ; not-address: pattern of sprite n
 MASKS   EQU 0x2A00              ; not-address: 8 x 8 bytes: AND masks of a pattern line for its three cells
 NEWPAT  EQU 0x2A40              ; not-address: patterns of the draw at hand (up to 12)
 VARS    EQU 0x2A50              ; not-address: the page code's own variables
-CONF    EQU 0x2A80              ; not-address: the build's choices: +0 player's colour, +1 a thrown thing's
+CONF    EQU 0x2A80              ; not-address: the build's choices: +0 player's colour, +1 a thrown thing's, +2 1 = the cut killer
+HAT0    EQU 240                 ; not-address: DIR[HAT0 + n]: the helmet (the top rows) of graphic n of 1 to 8
 DIR     EQU 0x2B00              ; not-address: graphic n (+256 mirrored): address of its record, 0 = none
 v_col   EQU VARS+0
 v_line  EQU VARS+1
@@ -562,6 +582,7 @@ v_tile  EQU VARS+17
 v_pat   EQU VARS+18
 v_y     EQU VARS+20
 v_ret   EQU VARS+22
+v_keep  EQU VARS+24             ; 1: the clear at hand is the death's: every figure but Brian stays
 
 ; one XOR plot. D = mirrored, HL = where the plotter's return address is. -> DE = its original length in lines, A = its
 ; instruction fetches. Everything else lost but the stack.
@@ -1185,7 +1206,8 @@ ca_l:   ld (hl),a
 
 ; the plotter writes a tile or clears a box (x, line, rows, width in its variables): a lit figure under it keeps its key
 ; (the game may still erase it) and loses its sprites; the clear of a figure's own box drops it whole
-taint:  ld a,(SITE_LOCAL_PLOT_X)
+taint:  call deathclr
+        ld a,(SITE_LOCAL_PLOT_X)
         rrca
         rrca
         rrca
@@ -1200,7 +1222,16 @@ ta_l:   ld a,(hl)
         jr z,ta_n
         push hl
         ld d,h
-        ld e,l
+        ld a,(v_keep)
+        or a
+        jr z,ta_any
+        ld a,l
+        add a,S_KIND
+        ld e,a
+        ld a,(de)
+        dec a                   ; the player's is kind 1
+        jp nz,ta_x
+ta_any: ld e,l
         inc e
         inc e
         ld a,(de)               ; its column
@@ -1272,6 +1303,85 @@ ta_n:   ld de,16
         dec b
         jp nz,ta_l
         ret
+
+; v_keep: is this the box clear of the death (LD A,0 stored, 0x6C15 called from the death at 0x6CEB)? The stack holds the
+; return into taint's caller, HL, DE, BC, AF, the return into 0x6C15 and that routine's own return.
+deathclr: xor a
+        ld (v_keep),a
+        ld a,(CONF+2)
+        or a
+        ret nz                  ; the original's look was asked for
+        ld a,(SITE_LOCAL_PLOTTER_MODE-1)
+        cp 0x3E                 ; not-address: LD A,n: the clearing store
+        ret nz
+        ld hl,14                ; this routine's own return is on top
+        add hl,sp
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld bc,SITE_LOCAL_DEATH_CLEAR_RET
+        sbc hl,bc               ; carry is clear after CP
+        ret nz
+neg_keep:
+        ld a,1
+        ld (v_keep),a
+        ret
+
+; one step of the helmet's fall: its sprites in Brian's slot, at the place the plain store is about to draw it
+hat:    ld a,(CONF+2)
+        or a
+        ret nz
+        ld a,(SITE_LOCAL_PLOT_ID)
+        ld (v_num),a
+        cp 9
+        ret nc
+        add a,HAT0
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld de,DIR
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld (v_rec),hl
+        or h
+        ret z
+        inc hl
+        ld a,(hl)
+        ld (v_n),a
+        ld a,(SITE_LOCAL_PLOT_X)
+        rrca
+        rrca
+        rrca
+        and 31
+        ld (v_col),a
+        ld a,(SITE_LOCAL_PLOT_LINE)
+        ld (v_line),a
+        xor a
+        ld (v_mir),a
+        inc a
+        ld (v_kind),a
+        ld a,(CONF)
+        swapnib
+        and 0xF0
+        ld (v_pal),a
+neg_hat:
+        ld hl,SLOTS+PLSL*16
+        ld (v_slot),hl
+        ld a,(hl)
+        or a
+        jr nz,ht_1
+        ld hl,V_LIT
+        inc (hl)
+ht_1:   call sea
+        ld (v_cut),a
+        call slotset
+        call upload
+        ld a,1
+        jp attrs
 
 ; A = 1 when a cell under the sprites (the picture and a pixel round it) has its ink and paper alike and not black: the
 ; sea, where the original shows nothing of a figure

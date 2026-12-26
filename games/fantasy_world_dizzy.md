@@ -20,6 +20,7 @@ Verified: dizzy3rzx 8,761 frames - 1,613 plots, 1,591 erases, 3,319 ISR, 44 wipe
 30,976 pixel tests unaffected: all identical (docs/VERIFICATION.md).
 
 ## Facts (addresses; engine routines described in tid_engine.md)
+- Figure plotters: 0xDD81-0xDEF1: the 128K release's object plotter
 - Plotter 56705, eraser 57020; plot site JP at 63940; undo buffer 57083; frame table 57183.
 - Room wipe 61865; box 62343; ISR hide call 63725; pixel test 64672.
 - No game logic reads the player's pixels (no virtual read: boxes overwrite the player).
@@ -175,6 +176,7 @@ state: Dizzy put in the well shaft (room 39, X 17, top) falls out of its bottom 
 ## Lessons
 - [local: one module, nexclash/tid_box.py, serves the three TID 128K games] A window over a hardware sprite: cut the covered bytes out of copies of its patterns. The sprite clip
   window cannot leave a hole, so hiding the rest of the figure was the fault (demonstrated: window check PASS).
+- [local: windowcheck] failed (v1.5): Dizzy hidden beside the CHOOSE ITEM box, 44 frames.
 - [local: a game can rewrite its own row table (Fantasy World's 0xF879 reverses rows 48-183): a plot hook that places
   sprites from the game's Y must read the table the plotter uses; the verifier caught it the moment a state reached it,
   but no recording left the castle, so `v15_cases` runs the game's own routine on captured states]

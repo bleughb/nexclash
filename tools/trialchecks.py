@@ -137,7 +137,7 @@ def im2_problem(regs, placed, original, reports=()):
 DEFAULTS = {1: 'every figure a sprite, solid inside its mask, from every caller of each plotter', 2: 'scenery, HUD, score and text stay on the ULA',
             3: 'depth: the original\'s draw order, later-drawn figures in front', 4: 'colour: one fixed colour per figure type, never read from the screen at run time, the player dark white, items '
                'in their own shape (no attribute squares), outline 1 px 4-neighbour one colour (docs/BULK.md, 2026-12-22)',
-            5: 'sprites off while menus, pause or message windows are up'}
+            5: 'a figure shows exactly as long as the original shows it (menus, pause, message windows)'}
 # within one line: a bare `- Default 3: met` must not take the next line as its evidence
 DEFAULT_LINE = re.compile(r'(?mi)^[ \t]*[-*][ \t]*Defaults?[ \t]+([1-5](?:[ \t]*(?:,|-|and|&|to)[ \t]*[1-5])*)[ \t]*:[ \t]*'
                           r'(met|not covered)\b[ \t:,-]*(.*)$')
@@ -220,6 +220,21 @@ def _nr15_off_labels(source):
     return got
 
 
+# Default 5: figures are shown exactly as long as the original shows them. A build that hides with the original has a sprites-off
+# label (default5_evidence); one whose figures stay as the original's do has none and says so with a moment and what is seen.
+KEPT5 = re.compile(r'(?i)^kept as the original\s*:\s*(.*\b(?:frames?\s+\d+|keys?\s+\S+).*)$')
+
+
+def default5_judge(word, text, labelled, why):
+    """-> (met, what the line shows). labelled / why: default5_evidence."""
+    if labelled:
+        return True, why
+    kept = KEPT5.match(text) if word == 'met' else None
+    if kept:
+        return True, 'kept as the original: ' + kept.group(1)
+    return False, '%s; a build that keeps its figures shown writes `- Default 5: met: kept as the original: frame N <what is seen>`' % why
+
+
 def default5_evidence(names, source=''):
     """Default 5: at least one site or hook label that turns the sprites off. names: sites table names and hook source
     labels; source: the hook source text. A label counts by a sprites-off name (HIDE_NAME) or by its own code writing
@@ -292,7 +307,7 @@ def defaults_check(notes, approved, evidence):
             continue
         word, text = noted.get(n, (None, ''))
         if n in evidence:
-            met, why = evidence[n]
+            met, why = default5_judge(word, text, *evidence[n]) if n == 5 else evidence[n]
             if met:
                 lines.append(head + 'MET: ' + why)
             elif word == 'not covered' and len(text) >= 12:
@@ -524,6 +539,12 @@ def selfcheck():
     lines, fail = defaults_check(full + '- Default 5: not covered: no hide hooks yet, owed to a later version\n', '2026-12-01, defaults',
                                  {1: ev1, 5: (False, 'no hide site')})
     want(fail is None and 'not covered' in lines[5], 'good: unmet default 5 named as not covered failed: %s' % fail)
+    kept = '- Default 5: met: kept as the original: frame 410 the figures stay beside the window\n'
+    lines, fail = defaults_check(full + kept, 'x', {1: ev1, 5: (False, 'no hide site')})
+    want(fail is None and 'kept as the original' in lines[5], 'good: figures kept as the original with a frame failed: %s' % fail)
+    for bad5 in ('- Default 5: met: kept as the original: trust me\n', '- Default 5: met: hidden with the original: a window at frame 9\n'):
+        _, fail = defaults_check(full + bad5, 'x', {1: ev1, 5: (False, 'no hide site')})
+        want(fail and fail.startswith('Default 5'), 'planted fault: %r met default 5' % bad5)
     _, fail = defaults_check(full + '- Default 5: met: we hide them somewhere\n', 'x', {1: ev1, 5: (False, 'no hide site')})
     want(fail and 'not evidence' in fail, 'bad: notes say met against the evidence passed')
     _, fail = defaults_check(full.replace('- Default 3: met: the build does this, see the look pictures\n', ''), 'x', {1: ev1, 5: (True, 'y')})

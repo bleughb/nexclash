@@ -5,6 +5,9 @@ Techniques: `patch.xor-overlay-keep-ula`, `patch.display-atomic-switch`, `patch.
 ## Next session
 B2 passed (2026-12-23), beta; 1.1: the level's colours, played on the KS3; 1.2 (52962225): Kempston. Open: 1.2 with a joystick on hardware, B3.
 
+## New features
+- New feature: Joystick plays the game's keys (option)
+
 ## Snapshot and start (0b)
 48K; PC 57 (0x0039); IM 1, DI, I = 0x3F; up to 16 bytes below the interrupted SP; border 0. Plain: thrust.nex: tail at 0x5B0F (128 bytes no instruction read or wrote over the recording); simulated boot: OK (registers, RAM, ROM view, paging).
 - Start-state warnings (survey): loader snapshot: a BASIC program is running (PC in ROM; its program is in memory). Handled by: does not stop play: the file free-runs into the game's key screen in the simulator (PC is in the ROM interrupt handler over running game code)
@@ -110,6 +113,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 ## Lessons
 - [kb lesson.kempston-beside-a-redefine-menu] worked: the joystick goes in behind the game's key read, on its flags, not on the port: redefined keys need no thought, one CALL to change. Sign: a table of ports and bits the player can rewrite
 - [local: the colour byte of this game's levels] worked: the figures' colour from the byte the level start writes, not at the wipe: the wipe comes before the byte (0x9A41, 0x9A44), so a hook there has the last level's colour. Sign: a colour that changes by level
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [kb lesson.overlay-scroll-carries-the-figure] failed: the design left the land's scroll alone; the block copy moves the figure's own lines with the land, so for a frame a second line figure stands a cell away from its sprite. Cost: two more hooks. Warning sign: a copier that takes more than a frame under figures that stay on the ULA
 - [kb lesson.overlay-scroll-carries-the-figure] worked: wait until the beam is under the play area, let the game's own copy, erase and redraw run at 28 MHz, wait out the original's time after it (a table by direction and by what is drawn): the scroll becomes one step, nothing in the game changes
 - [kb lesson.tail-place-needs-no-reader-either] failed: memory called free because 15,000 frames did not touch it was the gun table of the last levels; the count byte in front of it (0x9150, up to 33) said so. Warning sign: zeros right behind a table with a count
