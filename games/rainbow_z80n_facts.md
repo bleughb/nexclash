@@ -210,7 +210,7 @@ island + player + collectables, whole figures, default colours, collectables onc
    Catalogue (2026-09-30, rainbow.rzx 600 frames): player = pages D6-D9, stars = DC, enemies =
    runtime buffer 95-98 (the same page holds a different enemy per island) -> trace the routine
    that copies enemy graphics into 0x9500 and key the colour on its source.
-4. Headroom: 84 figure sprites, 67 items, 104 sprites in all seen; figures beyond 128 - items fall
+4. Headroom: 84 figure sprites, 72 items, 116 sprites in all seen (items now tiles); figures beyond 128 - items fall
    back to the ULA, items beyond 80 stay on the ULA as drawn.
 5. identify.py / signatures.json entry (auto detects by detectors.is_rainbow_z80n; `identify` says unknown).
 6. Boss RZX wanted (Fuse "Record from snapshot", autosave off): would verify LEFT4 against real
@@ -222,7 +222,11 @@ island + player + collectables, whole figures, default colours, collectables onc
 - [none: 2026-12-26, notes of the removed first engine sorted into this file and games/rainbow_z80n_design.md]
 
 ## Friction
-- [none: text moved, no build work]
+- reuse: [none: text moved, no build work]
+- retries: [none: text moved, no build work]
+- environment: [none: text moved, no build work]
+- hand-rolled: [none: text moved, no build work]
+- scratch: [none: text moved, no build work]
 
 ## Technique use
 - [none: text moved, no build work]

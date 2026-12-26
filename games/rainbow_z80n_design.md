@@ -142,7 +142,7 @@ then every further object masked; up to 4 objects in a cell seen (crossing rainb
 - RENDER END (tcommit, after the raster wait): shadow rows copied into the map (rows 6-25, columns
   4-35), $6E/$6F, clip y 48 .. 47 + N, $6B = 0x81; tilemap off when the scroll was not a multiple
   of 8 (never seen). Sprites-off hooks: $6B = 0 and $7F = 1 (cache flush at the next render start).
-- PROFILE `objects` (rainbow_islands.json; tables built by RainbowPatch): per code or range under
+- PROFILE `objects` (rainbow_z80n.json; tables built by RainbowPatch): per code or range under
   "opaque" / "masked": "group": "rainbow" | "item" (default item), "ula": true (cell left as the game
   draws it), "border": false, "ink": 0-7 + "bright": true (fixed colour); "background": {"tile":
   tile} draws another map tile under objects. Default: opaque 1-14 and masked 1-14 = rainbow.
@@ -274,7 +274,11 @@ Known non-game case: a 6-wide piece at column >= 27 wraps on the ULA, the sprite
 - [none: 2026-12-26, notes of the removed first engine sorted into this file and games/rainbow_z80n_facts.md]
 
 ## Friction
-- [none: text moved, no build work]
+- reuse: [none: text moved, no build work]
+- retries: [none: text moved, no build work]
+- environment: [none: text moved, no build work]
+- hand-rolled: [none: text moved, no build work]
+- scratch: [none: text moved, no build work]
 
 ## Technique use
 - [none: text moved, no build work]

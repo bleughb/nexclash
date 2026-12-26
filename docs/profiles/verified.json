@@ -4223,28 +4223,6 @@
       "worst": 1.0055,
       "date": "2026-12-25"
      }
-    },
-    {
-     "record": "wally",
-     "game": "Everyone's a Wally",
-     "doc": "everyones_a_wally.md",
-     "args": [
-      "--engine",
-      "wally"
-     ],
-     "proof": "differential",
-     "nex": {
-      "plain": "d4e66ebf9ea8c1ff3d6d758eb4786e04",
-      "sprites": "dac2ee8116d5e7fbcfa29dcd0853b2ba"
-     },
-     "grade": "human-played",
-     "mark": "beta",
-     "speed": {
-      "text": "full speed",
-      "pace": 1.0748,
-      "worst": 1.0698,
-      "date": "2026-12-25"
-     }
     }
    ]
   },
@@ -6122,22 +6100,6 @@
     "text": "speed not measured"
    },
    "variants": [
-    {
-     "record": "incredible_shrinking_fireman-add-GPT6_ASTRA",
-     "game": "The Incredible Shrinking Fireman (GPT6_ASTRA)",
-     "doc": "incredible_shrinking_fireman-add-GPT6_ASTRA.md",
-     "args": [],
-     "proof": "differential",
-     "nex": {
-      "plain": "3b5fb60c50e7b2cc1391a02e0c2f4adb",
-      "sprites": "a96d5d9b45de8e28eb59ac81d89fc4f2"
-     },
-     "grade": "human-played",
-     "mark": "bronze",
-     "speed": {
-      "text": "speed not measured"
-     }
-    },
     {
      "record": "incredible_shrinking_fireman-add-OPUS",
      "game": "The Incredible Shrinking Fireman",
@@ -9382,29 +9344,6 @@
     "date": "2026-12-25"
    },
    "variants": [
-    {
-     "record": "rainbow",
-     "game": "Rainbow Islands (128K)",
-     "doc": "rainbow_islands.md",
-     "args": [
-      "--engine",
-      "rainbow"
-     ],
-     "proof": "differential",
-     "nex": {
-      "plain": "66d3262c22b7a3a7e38acb01b1146186",
-      "sprites": "7a751370fc7422aa4f6d79ae73cec21b",
-      "diagnostic": "3bf9d2a3f51c18a39e2bc2c9e645d02e"
-     },
-     "grade": "human-played",
-     "mark": "bronze",
-     "speed": {
-      "text": "runs at 0.9032 of the original's speed",
-      "pace": 0.9032,
-      "worst": 0.8306,
-      "date": "2026-12-25"
-     }
-    },
     {
      "record": "rainbow_z80n",
      "game": "Rainbow Islands (128K, Z80N)",

@@ -145,7 +145,7 @@ Dedicated engines (below) never auto-record: they only use the recordings you pa
 `auto` writes GAME.nxc like `patch`; the .nex files named below need `--nex`.
 ### Everyone's a Wally (128K snapshot)
     python nexclash.py auto wally.z80 --rzx my_play.rzx
-Outputs wally.nex (plain) and wally_sprites.nex (gang members and masked objects as sprites).
+Outputs wally.nex (plain) and wally_sprites.nex (every figure on Layer 2, in one colour, outlined).
 
 ### Chuckie Egg
     python nexclash.py auto Chuckie_Egg.z80 --rzx Chuckie_Egg.rzx --no-record

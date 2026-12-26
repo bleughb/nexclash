@@ -1,7 +1,7 @@
 {
  "id": "lesson.owner-decisions-collectables-and-rainbows",
  "kind": "owner-rule",
- "claim": "Rainbow Islands owner decisions: white player with black outline, rainbows and collectables without border (rainbows had a 1-pixel one until 2026-10-19), collectables see-through round the object with their enclosed inside filled, objects behind figures, steady speed from the frame limiter.",
+ "claim": "Rainbow Islands owner decisions: white player with black outline; rainbows (since 2026-10-19) and collectables without border, collectables see-through; objects behind figures; steady speed from the frame limiter.",
  "limit": "The per-build hardware verdict ladder (tearing and item squares 10-11, black lines 10-12, smoother 10-22) is in the game note's table of hardware rounds.",
  "evidence": [
   {

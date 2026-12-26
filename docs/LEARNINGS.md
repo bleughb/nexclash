@@ -627,7 +627,7 @@ Grouped by question; add a new lesson to its group.
   its fade reads NextZXOS's ROM3 on the Next (6,423 bytes differ; ROM paths, 2026-11-04).
 
 ## 2.3 Our toolkit (nexclash) and host tools
-- A verifier that under-counts T hides beam races: rainbow.py's own NEXTREG handlers cost 0 T, so its
+- A verifier that under-counts T hides beam races: Rainbow's first engine had its own NEXTREG handlers cost 0 T, so its
   simulated raster line ran early and never hit the 255 -> 256 crossing between rsafe's $1E and $1F
   reads (Open 1b); rainbow_z80n with z80n.install (20 / 17 T) hit it in the first 2000 frames
   (2026-10-21) and its "frames over 20 ms" rose from none to 2 in rainbownew. Time every instruction
@@ -662,7 +662,7 @@ Grouped by question; add a new lesson to its group.
   edge checks, no seeding pass). A cache of computed masks did NOT pay: 157 distinct helicopter images
   in 682 renders, 27 % misses even with 26 entries - measure the key distribution before caching.
 - nextboot.check is a 48K check (expects 7FFD = 0x30 locked, bank 0): a 128K plain build needs its
-  engine's boot check (rainbow / midres / renegade.boot_check: the snapshot's 7FFD and MMU 6/7).
+  engine's boot check (bootcheck / renegade.boot_check: the snapshot's 7FFD and MMU 6/7).
 - Long replays: `rzx.trace(path, pcs, on_pc)` runs SkoolKit's C simulator with a Python hook at
   chosen PCs (~400 frames/s with Rainbow's 13 hooks; the Python simulator ~20x slower): the whole
   195k-frame playthrough in ~12 min. `rzx.scan` (a callback per frame, ~8,500 frames/s) finds
@@ -671,7 +671,7 @@ Grouped by question; add a new lesson to its group.
 - z80tonex 128K: leaves 7FFD unlocked; 1FFD=4 when 7FFD bit 4. Since 2026-09-28 it refuses a 128K
   tail ending above 0xBFFF (even with --tail) and never picks one; SP >= 0xC000 -> error asking
   for --tail. 48K output byte-identical to before.
-- nextboot.check is 48K-only; rainbow.boot_check is the 128K version (reuses nextboot.boot).
+- nextboot.check is 48K-only; bootcheck.boot_check is the 128K version (reuses nextboot.boot).
 - Frame-level questions over a whole RZX (what changed by the end of each frame): SkoolKit's C
   simulator with a patched RZXTracer.next_frame replays 53,543 frames in 4-8 s; the simrun /
   analysis commands run per-instruction Python hooks, ~100x slower (BRIEFING C2).
@@ -876,7 +876,7 @@ Grouped by question; add a new lesson to its group.
   where a sprite clips. Classify those unit cases as "not a game case" (Rainbow precedent; Chuckie
   player/duck x > 240, hens x = 248) - any real occurrence with pixels fails the RZX pixel check.
 - A check added to SHARED verification code for one engine can fail every other engine that
-  reuses it: Rainbow's "setup zeroes pattern RAM" (2026-09-29) went into rainbow.boot_check, which
+  reuses it: Rainbow's "setup zeroes pattern RAM" (2026-09-29) went into its boot check, which
   Wally also calls; Wally uploads full patterns, so its unchanged, hardware-proven build reported
   FAILED for 13 days, unseen because nobody re-ran it. Scope engine invariants to that engine and
   re-run every game after touching shared checks (selftest covers them now).

@@ -247,6 +247,11 @@ The redraw after a lost life took 124 frames against the original's 58; now 57 t
   RECOLOUR, so a copied engine module must drop it or it takes over the record's recolour guard (it did: "refused
   its own build").
 
+- [none: 2026-12-26, pointers to the removed first engine changed to its facts and design notes]
+
+## Lesson use
+- [none: a change of pointers; no lesson read]
+
 ## Friction
 - reuse: [local: add_screen.py's stub, the fourth engine copy (bank 32)] a shared stub is the maintainers' call.
 - retries: [none: the published sprites MD5 rebuilt first time in today's tree]

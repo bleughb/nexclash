@@ -235,6 +235,7 @@ quiet +0.40..+3.99, busy +1.59..+2.45, slowest stretch of 20 updates +5.7.
   differs can see a key one update off (Enhanced seed 3 parted at update 31). Keys given at the game's reads (profile inject) hold lockstep on every run.
 - [card patch.restore-speed §Use / do not use] Exits that hand back the plotter's A and flags restore the speed through
   a page byte (the card's A-saving form); the .pass exits restore before POP AF.
+- [none: 2026-12-26, the removed first version's facts added; nothing new learned]
 - [local: ED 5F at 0xEDCC straddles two instructions] failed: list R reads only from a walk of real instructions, not a byte scan.
 
 ## Technique use

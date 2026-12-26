@@ -1,8 +1,8 @@
 {
- "game": "Everyone's a Wally",
+ "game": "Everyone's a Wally (updated)",
  "machine": "128K",
  "edition_of": null,
- "derived": "from docs/profiles/wally.json signature, docs/kb/games/wally.json and the reference snapshot; reference only, no build dependency",
+ "derived": "from docs/profiles/everyones_a_wally_updated.json signature, docs/kb/games/everyones_a_wally_updated.json and the reference snapshot; reference only, no build dependency",
  "sites": [
   {
    "name": "local.plotter_b715",

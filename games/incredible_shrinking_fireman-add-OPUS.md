@@ -232,7 +232,7 @@ incredible_shrinking_fireman-add-OPUS_three_windows.png.
 - [card patch.restore-speed §Use / do not use] A hook whose state page is mapped only inside it: map it, then latch
   (spdin), and map it again at an exit where other pages were mapped (e_item after item).
 
-- [card patch.iff-safe-read §Recognise] Second version: a single `LD A,I` read off when an interrupt was accepted at its end;
+- [kb lesson.full-replay-exposes-iff-enabled-updates: the second version of this game] A single `LD A,I` read off when an interrupt was accepted at its end;
   Full replay exposed 19 IFF-enabled sprite updates: the entry state is
   explicitly saved and restored (observed, RZX). `hooklib.iff_audit` fails any such single read.
 - [local: a verifier of removed stores] Track removed bitmap differences at each actual store, diamond overwrites included;
@@ -242,6 +242,9 @@ incredible_shrinking_fireman-add-OPUS_three_windows.png.
 
 ## Technique use
 - patch.restore-speed: helped: one ROM routine (spdin) for the three entries (2026-11-07).
+
+## Lesson use
+- [none: notes of the removed second version added; no lesson read]
 
 ## Friction
 - reuse: [tool asm/lib/hlib_speed.asm] the latch's NR 7 read, as a ROM routine
