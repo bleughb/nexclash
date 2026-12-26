@@ -1091,15 +1091,15 @@ def automap_check(nex):
 START_STEPS = 300000         # instructions a set-up hook may take to hand over to the game
 
 
-def booted_sim(nex, pc, tail=True, sysrom=None):
+def booted_sim(nex, pc, tail=True, sysrom=None, contended=False):
     """The .nex booted by the Next model to the game's PC (the start-up tail first), every Z80N instruction installed. sysrom: the machine's 48K ROM.
-    -> (simulator, state)"""
-    from . import z80n
+    contended: in a simulator that notes the ULA's waits (sk.contended_simulator). -> (simulator, state)"""
+    from . import sk, z80n
     global _rw_simulator
     made, base = [], _rw_simulator
 
     def capture():                                  # boot() keeps its simulator to itself: keep the one it makes
-        cls = base()
+        cls = sk.contended_simulator(rw=True) if contended else base()
 
         class Kept(cls):
             def __init__(self, *a, **k):

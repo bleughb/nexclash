@@ -77,6 +77,14 @@ read back at the end. It worked on three games that keep clean tables in memory;
 Weak: the names of figures (use the sheet), waiting times, real speed, the order of events on the screen. Where there is a recording it
 stays the better judge of the final picture.
 
+## The pace in the divergence check
+
+The check runs twice. The first run gives the verdict; its clock has no ULA contention. The second has it (the 48K's pattern in the original, the
+Next's rule in the build: 3.5 MHz only, pages 10 and 11, NextReg 8 bit 6 = 0) and gives only the pace, because a hook held to the real time of a
+routine that copies the screen reads slow beside an original without waits. The report has both figures. When the second run lands in another
+verdict it says so in a `WITH THE ULA'S WAITS` line: read it, it may be a fault other keys would show; it is not counted. When it measured too
+little, the figure without the waits stays and the line says that. `the pace stands for N of M passes`: the rest had a hook call open.
+
 ## The build's own bytes (the divergence check)
 
 B2's divergence check compares all game memory and every register at each pass. A build that blanks the figure graphics and lets

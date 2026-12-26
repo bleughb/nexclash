@@ -1,0 +1,39 @@
+{
+ "id": "lesson.hold-to-real-time-needs-ula-waits",
+ "kind": "pitfall",
+ "claim": "A hook held to the original's real time reads too slow in a simulator without ULA contention: a screen copy loses up to about 18 % to the waits. Take hold targets and the pace from a clock that has them (sk.contended_simulator).",
+ "limit": "48K timing, 3.5 MHz. The divergence check's pace has the waits; the plain pace replay (pacerun) and the T counts of survey and cost have none. 128K originals: the emulator meter.",
+ "evidence": [
+  {
+   "game": "sessions",
+   "text": "The Sentinel, 2026-12-24: 124 single steps of its sideways slide read 0.838 of the original's speed in the divergence check. The original's steps replayed with contention: 128,460 T for 108,843 T; the emulator meter gave 1.000 for the run and 0.987 for the steps.",
+   "shown_on": "jnext"
+  },
+  {
+   "game": "docs/BULK.md",
+   "text": "The check runs once without the waits for its verdict, once with them for its pace: moving the clock of the only run moved where the keys land, and the verdicts of 4 of 54 builds with it, for no fault of theirs.",
+   "quote": "a hook held to the real time of a",
+   "shown_on": "simulator"
+  }
+ ],
+ "level": "observed",
+ "area": "method",
+ "enforced_by": [
+  "nexclash/divergence.py"
+ ],
+ "words": [
+  "pace",
+  "contention",
+  "ULA waits",
+  "hold",
+  "screen copy",
+  "divergence check",
+  "simulator"
+ ],
+ "review": "extracted",
+ "as_of": "1.5.0",
+ "stage": [
+  "B1",
+  "B2"
+ ]
+}
