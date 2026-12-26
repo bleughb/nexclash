@@ -496,6 +496,29 @@ def verify_languages(profile, data, game, colours):
                                  (language, colour or 'base graphics'))
 
 
+def clashes(spr, colours, toggles, needs=()):
+    """Options a player could turn on together although both change one byte of the build (the outline away and the original's own
+    drawing: both change the patterns): [(A, B)], nxc.py's names. make() lets one turn the other off (nxc.py --excludes); without
+    it nxc.py refuses the whole patch. spr: the main build; colours {SET: .nex}, toggles {NAME: .nex}."""
+    from nexclash import nxc
+    read = lambda f: open(f, 'rb').read()     # noqa: E731
+    main = read(spr)
+    was, opts = nxc.nex_banks(main), []
+    for kind, sets in (('colours', colours), ('toggle', toggles)):
+        for n, f in sets.items():
+            d = read(f)
+            if d[:512] != main[:512] or len(d) != len(main):
+                continue                        # a set with banks of its own: nxc.py's rules cannot name it
+            now, held = nxc.nex_banks(d), []
+            for b in was:
+                c = nxc.make_chunk(was[b], now[b])
+                held += [(b, *x) for x in nxc.spans(nxc.chunk_offsets(c))] if c is not None else []
+            opts.append((kind, n, sorted(held)))
+    tied = {frozenset(x) for x in needs}
+    return [('%s:%s' % x[:2], '%s:%s' % y[:2]) for i, x in enumerate(opts) for y in opts[i + 1:]
+            if 'toggle' in (x[0], y[0]) and frozenset((x[1], y[1])) not in tied and nxc.first_overlap(x[2], y[2])]
+
+
 def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=None, needs=()):
     """GAME.nxc from the sprite build, its colour sets {SET: .nex path}, its toggles {NAME: (.nex path, logic, what,
     {SET: .nex path})} and the .z80, through nxc.py make (+ import-pok); checks = the run's structured status (PRF1);
@@ -529,6 +552,9 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
         argv += ['--toggle-logic' if logic else '--toggle', '%s=%s' % (k, f)]
     for x, y in needs:
         argv += ['--needs', '%s=%s' % (x, y)]
+    apart = clashes(spr, colours, {k: x[0] for k, x in toggles.items()}, needs)
+    for x, y in apart:
+        argv += ['--excludes', '%s=%s' % (x, y)]
     if getattr(a, 'nxc_no_cap', False):        # the builder's options may all be on together (OPR1 with no rule)
         argv += ['--no-cap']
     argv += ['--title', t] if t else []
@@ -597,12 +623,15 @@ def make(a, z80, out, name, spr, rep, say, colours=None, toggles=None, checks=No
     need = dict(needs)                          # a toggle that needs a colour set is checked only with that set
     for k, (tf, _logic, _what, cs) in toggles.items():
         for c, g in [(None, tf)] + sorted(cs.items()):
-            if k in need and need[k] in colours and c != need[k]:
+            if k in need and need[k] in colours and c != need[k] or ('colours:%s' % c, 'toggle:%s' % k) in apart:
                 continue
             if nxc.apply(f, game=game, colours=c, toggles=[k]) != open(g, 'rb').read():
                 os.remove(dst)
                 raise ValueError('with toggle %s%s it does not give %s' % (k, ' and colour set %s' % c if c else '',
                                                                            os.path.basename(g)))
+    for x, y in apart:
+        say('NXC       : "%s" and "%s" change the same bytes: turning one on turns the other off' % tuple(
+            o.split(':', 1)[1] for o in (x, y)))
     acc = [l for l in _run(nxc, [dst]) if l.startswith('accepts')]
     say('NXC       : %s  %d bytes; applied to %s it gives %s exactly (MD5 %s)' % (
         os.path.basename(dst), len(f), os.path.basename(z80), os.path.basename(spr), spr_md5))
@@ -1133,6 +1162,7 @@ def selfcheck():
     if proof('Game      : x\n', 'no-such-md5', 'no-such-md5') != {'replay': 'not verified'}:
         bad.append('proof without a verification')
     bad += proof_selfcheck()
+    bad += clash_selfcheck()
     inf = b'fix_label=Colour clash fix\nnxb=g 1 2 3:4\nmark=beta\nnotes=n\n'
     if mark_inf1(inf, 'silver') != b'fix_label=Colour clash fix\nnxb=g 1 2 3:4\nmark=silver\nnotes=n\n' or \
             mark_inf1(b'notes=n\nversion=1.0\n', 'gold') != b'version=1.0\nmark=gold\nnotes=n\n' or b'mark' in mark_inf1(inf, ''):
@@ -1167,6 +1197,57 @@ def selfcheck():
                     os.environ.pop(k, None)
                 else:
                     os.environ[k] = v
+    return bad
+
+
+def clash_selfcheck():
+    """Two options that change one byte exclude each other in the patch, a third stays free; the pair on together is refused."""
+    from nexclash import nxc
+    head = bytearray(512)
+    head[:8], head[8], head[9] = b'NextV1.2', 0, 1
+    head[12:16], head[18 + 5] = b'\x00\x60\x00\x80', 1
+    old, bad = nxc.ZX0_DIR, []
+
+    def nex(*pokes):
+        d = bytearray(16384)
+        for at, v in pokes:
+            d[at] = v
+        return bytes(head) + bytes(d)
+    with tempfile.TemporaryDirectory() as d:
+        f = lambda n: os.path.join(d, n)     # noqa: E731
+        builds = {'main': nex((0x2000, 3), (0x2001, 3)), 'off': nex((0x2000, 0), (0x2001, 3)), 'old': nex(), 'far': nex((0x2000, 3), (0x2001, 3), (0x3000, 7))}
+        for n, b in builds.items():
+            open(f(n), 'wb').write(b)
+        got = clashes(f('main'), {'Painted': f('off')}, {'Off': f('off'), 'Old': f('old'), 'Far': f('far')})
+        if got != [('colours:Painted', 'toggle:Off'), ('colours:Painted', 'toggle:Old'), ('toggle:Off', 'toggle:Old')]:
+            bad.append(('option clashes', got))
+        if clashes(f('main'), {}, {'Off': f('off'), 'Old': f('old')}, [('Off', 'Old')]):
+            bad.append('option clashes: a pair where one needs the other')
+        try:
+            nxc.ZX0_DIR = zx0_dir()
+            game = bytes(16384 * 3 + 27)
+            open(f('g.sna'), 'wb').write(game)
+            args = ['make', f('main'), f('g.sna'), '-o', f('g.nxc'), '--proof', 'replay=not verified', '--patch-by', 'x']
+            for n in ('off', 'old', 'far'):
+                args += ['--toggle', '%s=%s' % (n.title(), f(n))]
+            for x, y in got[2:]:
+                args += ['--excludes', '%s=%s' % (x, y)]
+            _run(nxc, args)
+            p = open(f('g.nxc'), 'rb').read()
+            for n in ('off', 'old', 'far'):
+                if nxc.apply(p, game=game, toggles=[n.title()]) != builds[n]:
+                    bad.append('option clashes: %s alone is not its build' % n)
+            if nxc.apply(p, game=game, toggles=['Off', 'Far']) != nex((0x2001, 3), (0x3000, 7)):
+                bad.append('option clashes: two free options are not both on')
+            try:
+                nxc.apply(p, game=game, toggles=['Off', 'Old'])
+                bad.append('option clashes: two that change one byte were both on')
+            except ValueError:
+                pass
+        except (ValueError, OSError, RuntimeError, SystemExit) as e:
+            bad.append(('option clashes: the patch was refused', str(e)))
+        finally:
+            nxc.ZX0_DIR = old
     return bad
 
 
