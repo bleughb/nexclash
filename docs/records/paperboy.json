@@ -1,0 +1,361 @@
+{
+ "name": "paperboy",
+ "game": "Paperboy (48K)",
+ "doc": "paperboy.md",
+ "engine": "paperboy",
+ "reference": "paperboy",
+ "inputs": {
+  "snapshot": {
+   "name": "paperboy.z80",
+   "md5": "ca9de7e4e7513c8b3453bfa9066ebfa3",
+   "path": "paperboy/paperboy.z80",
+   "note": "the file to process: at the title, the program the recording holds"
+  },
+  "recordings": [
+   {
+    "name": "paperboy.rzx",
+    "md5": "c560a8ed7e3e23f3c9d90459c44b92b4",
+    "path": "paperboy/paperboy.rzx",
+    "role": "verify: a game played by a person (41849 frames)"
+   }
+  ]
+ },
+ "modules": [
+  "paperboy"
+ ],
+ "own_modules": [
+  "paperboy"
+ ],
+ "data": [
+  "asm/paperboy_hooks.asm",
+  "docs/profiles/paperboy.json",
+  "docs/sites/paperboy.json"
+ ],
+ "shared_data": [
+  "asm/lib/hlib_speed.asm",
+  "asm/lib/hlib_pace.asm",
+  "asm/lib/hlib_r.asm"
+ ],
+ "rebuild": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [],
+  "decisions": null
+ },
+ "verify": {
+  "args": [
+   "--no-record"
+  ],
+  "rzx": [
+   "paperboy.rzx"
+  ],
+  "auto_record": false,
+  "minutes": 8,
+  "note": "auto: the replay with registers, R and RAM at every hook run; sprites, palettes, picture and beam at every copy; every picture, random passes and a painted map as unit cases"
+ },
+ "outputs": {
+  "plain": {
+   "file": "paperboy.nex",
+   "md5": "ec3a3bc75b6e018ddae83a8f569d9284"
+  },
+  "sprites": {
+   "file": "paperboy_sprites.nex",
+   "md5": "ec9d7d49b153c0204e52371de48421ff"
+  },
+  "no_outline": {
+   "file": "paperboy_nooutline.nex",
+   "md5": "7943d901e516d3fc7f22c707a64e6993"
+  },
+  "white_boy": {
+   "file": "paperboy_whiteboy.nex",
+   "md5": "b1bc67db431fdc76c731682d96ca71f3"
+  }
+ },
+ "repro": [],
+ "status": {
+  "title": "Paperboy (48K)",
+  "engine_col": "paperboy (paperboy.md)",
+  "build": "paperboy_sprites.nex (the boy and everything that moves in the street as sprites)",
+  "software": "First 20,000 frames of the recording identical, speed and pictures passed, stage B2 passed; the whole recording replayed for the stamp",
+  "hardware": "Not tested.",
+  "next": "A hardware round."
+ },
+ "checks": [
+  "asm2profile:paperboy"
+ ],
+ "techniques": [
+  {
+   "application": "paperboy.commit",
+   "id": "patch.display-atomic-switch",
+   "revision": 3,
+   "target": "the bare street and the sprites change in one stretch ahead of the beam",
+   "phases": []
+  },
+  {
+   "application": "paperboy.pace",
+   "id": "patch.pace-limiter",
+   "revision": 5,
+   "target": "the copy waits out the original's time less what the pass's hooks took",
+   "phases": []
+  },
+  {
+   "application": "paperboy.speed",
+   "id": "patch.restore-speed",
+   "revision": 1,
+   "target": "28 MHz inside the save and the copy, the caller's speed back",
+   "phases": []
+  },
+  {
+   "application": "paperboy.r",
+   "id": "patch.preserve-r",
+   "revision": 3,
+   "target": "every hook gives R back as the original leaves it",
+   "phases": []
+  },
+  {
+   "application": "paperboy.tail",
+   "id": "patch.tail-restore",
+   "revision": 1,
+   "target": "the start-up tail at 0x5B00, put back from the alt ROM",
+   "phases": []
+  }
+ ],
+ "feasibility": {
+  "pacing": {
+   "evidence": [
+    "games/paperboy.md"
+   ],
+   "coverage": "500 updates in the emulator",
+   "result": "no frame wait: the copy is padded to the original's time"
+  },
+  "dependencies": {
+   "evidence": [
+    "games/paperboy.md"
+   ],
+   "coverage": "every reader of the back buffer over the recording",
+   "result": "the buffer holds the original's bytes at all times"
+  },
+  "decision": "sprites over the bare street, the game's memory unchanged",
+  "next_experiment": "hardware: the figures show, exit 0"
+ },
+ "built_from": {
+  "sources": "213b9bb655cb9e54",
+  "outputs": {
+   "sprites": "ec9d7d49b153c0204e52371de48421ff",
+   "no_outline": "7943d901e516d3fc7f22c707a64e6993",
+   "white_boy": "b1bc67db431fdc76c731682d96ca71f3"
+  }
+ },
+ "results": [
+  {
+   "application": "paperboy.commit",
+   "check": "sprites, palettes, picture and beam against the original's own drawing at every copy",
+   "scope": "the first 20,000 of 41,850 frames of the recording",
+   "evidence": "games/paperboy.md#results",
+   "status": "pass",
+   "build": "ec9d7d49"
+  }
+ ],
+ "speed": {
+  "build": "ec9d7d49b153c0204e52371de48421ff",
+  "pace": 1.0013,
+  "worst": 0.9987,
+  "how": "emulator (JNext), 500 updates in lockstep against paperboy.nex, the same keys",
+  "frames": 2592,
+  "updates": 500,
+  "date": "2026-12-26"
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/paperboy_hooks.asm": "61e524c8f8cc3cda",
+   "docs/profiles/paperboy.json": "6a4569f90edf42ed",
+   "docs/sites/paperboy.json": "1ba53d9d3d967933",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "437228caf4771e16",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "68a0e2befe8436a5",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "401a4383ab2138f9",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/paperboy.py": "085a8b58024ded62",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "375200fb68e14b6a",
+   "proof": "ae52f9e6ecf663b0",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "6bb011210411206d"
+  },
+  "date": "2026-12-27",
+  "accepted": "paperboy",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the screen attribute byte of every cell under a sprite pixel after each copy, build against original",
+   "checked": 140309,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "figures paint no colour cells in the original: the plotters write the back buffer only and the window's colours are set per street"
+  }
+ },
+ "mark": {
+  "mark": "beta",
+  "version": "1.0",
+  "date": "2026-12-26",
+  "by": "stage B2",
+  "evidence": {
+   "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+  },
+  "rules": {
+   "ids": [
+    "outline-1px-4way",
+    "items-no-attr-squares",
+    "pace-min-096",
+    "paint-required",
+    "outline-default-on"
+   ],
+   "build": "ec9d7d49b153c0204e52371de48421ff",
+   "date": "2026-12-26",
+   "na": {
+    "taste-calls-as-options": "the original has no see-through effect (notes)"
+   },
+   "not_judged": {
+    "sprites-solid-depth": "look item d: which figure is in front: no overlap at any moment tells it (two first meet at frame 718, (107, 140): look there)",
+    "sprite-colours-fixed": "look item f: 5 figure(s) only crossed cells whose ink is their colour (first at frame 679 (112, 135)): one read from the cell would look the same",
+    "player-colour": "6 of 13 figures shown have it (ink 5, bright 1, the game's own), not confirmed as the player: look",
+    "figure-holes-see-through": "look item h: the gaps of 4 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 965 (build frame 888) at (108, 154))"
+   },
+   "look_open": {
+    "d": "which figure is in front: no overlap at any moment tells it (two first meet at frame 718, (107, 140): look there)",
+    "f": "5 figure(s) only crossed cells whose ink is their colour (first at frame 679 (112, 135)): one read from the cell would look the same",
+    "h": "the gaps of 4 of 6 figure(s), never told from the scenery in the sprite's place and pose (first frame 965 (build frame 888) at (108, 154))"
+   },
+   "pace": 0.9877,
+   "b2": "2026-12-26"
+  },
+  "history": [
+   {
+    "version": "1.0",
+    "date": null,
+    "build": "ec9d7d49b153c0204e52371de48421ff",
+    "note": "not recorded",
+    "builds": {
+     "no_outline": "7943d901e516d3fc7f22c707a64e6993",
+     "white_boy": "b1bc67db431fdc76c731682d96ca71f3"
+    },
+    "mark": "beta",
+    "earned": "2026-12-26",
+    "by": "stage B2",
+    "evidence": {
+     "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
+    }
+   }
+  ]
+ },
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/paperboy_hooks.asm": "61e524c8f8cc3cda",
+   "docs/profiles/paperboy.json": "6a4569f90edf42ed",
+   "docs/sites/paperboy.json": "1ba53d9d3d967933",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "437228caf4771e16",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "68a0e2befe8436a5",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "401a4383ab2138f9",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/paperboy.py": "085a8b58024ded62",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "375200fb68e14b6a",
+   "proof": "ae52f9e6ecf663b0",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "6bb011210411206d"
+  },
+  "date": "2026-12-27",
+  "accepted": "paperboy",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the screen attribute byte of every cell under a sprite pixel after each copy, build against original",
+   "checked": 140309,
+   "figure": 0,
+   "original": 0,
+   "original_zero_reason": "figures paint no colour cells in the original: the plotters write the back buffer only and the window's colours are set per street"
+  }
+ }
+}

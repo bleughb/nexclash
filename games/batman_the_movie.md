@@ -68,7 +68,7 @@ Moving figures: yes (Batman, gunmen, level 2 cars and Batmobile in preview.png).
 - Figure mask: gunman frame all 13,20-24,34 body: his front trouser leg; the game's own mask (0xDFAB AND L over the part record 0x7C04) clears every pixel of it, and it lies inside his drawn lines
 - Player figure: not told: Batman stays near the middle while the view scrolls under him, so the frames never show him against known scenery (eight frames tried); he is the figure of the three layers drawn by 0xD838, the Batmobile and Batwing in the driving block
 - Figure outline: mask: the game's own mask clears a surround of paper round every part; trimmed to 1 pixel, up, down, left and right only, one fixed colour, dark white; at a joint of two parts the light stays the figure's own
-- Colours: the drawing is black in the game and stays black; the light inside a figure gets its kind's one fixed colour: Batman dark white; gunmen bright yellow; shots, bombs, gas bright white; stones and the rope ladder yellow; the Joker bright magenta; acid bright green; rats bright red. The outline is dark white for all. The kind goes by the picture's record number (KIND1, KIND5, KINDS in the engine), never by the screen. All but Batman's are agent-chosen, provisional.
+- Colours: the drawing is black in the game and stays black; the light inside a figure gets its kind's one fixed colour: Batman dark white; gunmen as Batman (black drawing, dark white inside; black in the original); shots, bombs, gas bright white; stones and the rope ladder yellow; the Joker bright magenta; acid bright green; rats bright red. The outline is dark white for all. The kind goes by the picture's record number (KIND1, KIND5, KINDS in the engine), never by the screen. All but Batman's and the gunmen's are agent-chosen, provisional.
 - Items: drops, splashes, stones, the ladder and shots are sprites with their own fixed colour; no figure routine writes a colour cell, so there are no attribute squares to remove
 - Paint: `RECOLOUR`, `COLOURS`, `colour_identity`, `scenery_map` from the first build; `scenery_map` reads the tile map the composer 0xDBA8 uses.
 - NXC options: `No figure outlines`; `Player in game colour` (bright cyan, the view's paper).
@@ -99,6 +99,7 @@ Moving figures: yes (Batman, gunmen, level 2 cars and Batmobile in preview.png).
 - Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [local: a colour chosen to tell enemies apart] failed: the gunmen got a yellow body; they are black in the original and are now drawn as Batman is.
 - [local: recording-start state of a multiload 128K game, one title only] worked: the 131 executed bytes differing from the menu-time dump were operands the game writes itself; reading each run against the self-modified list showed no trainer, so the recording was kept with a `- Snapshot code:` line.
 - [local: one title's recording dropped by the runner, reported to the toolkit's fault list] failed: bulk mode drops a person's recording for any executed byte that differs from the file to process, including the game's own self-modified operands when the dump and the recording start at different moments; cost one dropped survey and about 40 minutes.
 - [local: how this game was matched to a finished one; no shared file lists engines by shape] worked: the buffer address, the band layout and the part record were compared with the notes of finished back-buffer games; Robocop has all three, which gave the build plan without a feasibility study.
@@ -126,6 +127,7 @@ Moving figures: yes (Batman, gunmen, level 2 cars and Batmobile in preview.png).
 - lesson.back-buffer-displayed-frame: used, sprites are committed at the copy, not at the plot
 
 ## Stage log
+- 2026-12-26 1.1: the Joker's men black, as in the original.
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage 1 design (plotters, level blocks, pace and buffer readers read; nothing built).
 - 2026-12-23 stage B1 (hooks, engine, sites; levels 1 and 5): see Patch plan.

@@ -111,6 +111,7 @@ Plays in JNext 1.3.0; the edge needs hardware.
   fixed cost (h_clr's test and R fix for 10 objects an update, the speed switch at the caller's clock), not uploads.
 
 ## Lessons
+- [local: the start page] failed: left as the loader leaves it; NEXLOAD warning unread.
 - [doc docs/ENGINE_CONTRACT.md §Module names] The contract's `verify(patch, rzx, stop, ...)` is a module function:
   the pilot's work/verify.py ran from sys.argv with module globals, so the import made it one function (closures).
 - [local: inputs beside the snapshot] The build reads three files that are not recordings (the start state, the tape
@@ -265,5 +266,5 @@ Techniques: `patch.whole-altrom-image`, `optimise.pattern-cache`, `patch.preserv
 - 2026-11-08: pace: h_clr at the clear's entry with a skip, hides at 28 MHz, objn without a loop; replay pace in the
   verifier; full verify stamped. 0 user rounds.
 - 2026-11-08b: uploads: one pattern pool shared by tile content, attributes by port 0x57, the truck memo, objn table;
-  R kept and compared, the screen reads NOPed; pool check, plot check and negatives tid / evict / r1 / xorlive in the
-  verifier; full verify stamped. 0 user rounds.
+  full verify stamped. 0 user rounds.
+- 2026-12-26: 1.1: page 0x5B00 put back after loading.

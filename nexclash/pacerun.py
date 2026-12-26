@@ -397,6 +397,51 @@ def run(sim, frames, watch=(), keys=(), st=None, phase=0, hook_code=None, warm=0
     return {'counts': counts, 'busy': busy, 'idle': idle, 'hooks': hooks, 'dma': ports.dma, 'frames': frames}
 
 
+def first_use(sim, addrs, frames, keys=(), phase=0):
+    """The ORIGINAL run free (sim: original_sim; keys: a schedule) for up to `frames` frames:
+    {address: ('runs' | 'reads', frame)} for those of addrs it runs or reads before it writes them. It ends with the first
+    frame that shows one (one is enough)."""
+    left, used, frame = set(addrs), {}, [0]
+    base = type(sim.memory)
+
+    class Watched(base):
+        def __getitem__(self, a):
+            if a.__class__ is int and a in left:
+                left.discard(a)
+                used[a] = ('runs' if a == sim.registers[24] else 'reads', frame[0])
+            return base.__getitem__(self, a)
+
+        def __setitem__(self, a, v):
+            if a.__class__ is int:
+                left.discard(a)
+            base.__setitem__(self, a, v)
+
+    if base is list:
+        sim.memory = Watched(sim.memory)
+        sim.create_opcodes()                # the opcodes hold the memory they were made with
+    else:
+        sim.memory.__class__ = Watched      # a 128K machine's paged memory
+
+    def end(f, _counts):
+        frame[0] = f + 1
+        return bool(used) or not left
+    run(sim, frames, keys=keys, phase=phase, on_frame=end)
+    return used
+
+
+def first_use_selfcheck():
+    """A made-up program: it reads one byte before writing it, writes another first, and calls into a third."""
+    from skoolkit.simulator import Simulator
+    mem = [0] * 65536
+    code = bytes((0x3A, 0x10, 0x5B, 0x32, 0x11, 0x5B, 0x3A, 0x11, 0x5B, 0xCD, 0x20, 0x5B, 0x18, 0xFE))
+    mem[0x8000:0x8000 + len(code)] = code
+    mem[0x5B20] = 0xC9
+    sim = Simulator(mem, {'PC': 0x8000, 'SP': 0xF000}, {'iff': 0})
+    got = first_use(sim, (0x5B10, 0x5B11, 0x5B20, 0x5B30), 2)
+    want = {0x5B10: ('reads', 0), 0x5B20: ('runs', 0)}
+    return [] if got == want else ['first_use self-check: %r, expected %r' % (got, want)]
+
+
 def patched_sites(sites, snap, st):
     """Sites (docs/sites/<slug>.json entries with an addr) whose bytes the booted build changed: the hooked ones."""
     out = []
