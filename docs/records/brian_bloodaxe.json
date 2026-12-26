@@ -59,7 +59,7 @@
   },
   "sprites": {
    "file": "brian_bloodaxe_sprites.nex",
-   "md5": "dd60355ae5cacebe36690778d84aa296"
+   "md5": "d1e9adcb65a920d11d0e36891a88c05e"
   }
  },
  "repro": [],
@@ -68,8 +68,8 @@
   "engine_col": "brian_bloodaxe (brian_bloodaxe.md)",
   "build": "brian_bloodaxe_sprites.nex (Brian, the creatures and the items as solid sprites over the game's own pixels)",
   "software": "Passed the checks of stage B2; the whole recording was not replayed",
-  "hardware": "Not tested.",
-  "next": "A hardware round, then stage B3."
+  "hardware": "1.1 was played on a KS3 (2026-12-26, with remarks); 1.2 is not tested.",
+  "next": "1.2 on the board, then stage B3."
  },
  "checks": [
   "asm2profile:brian_bloodaxe"
@@ -126,13 +126,13 @@
  ],
  "checked": {
   "deps": {
-   "asm/brian_bloodaxe_hooks.asm": "d1281a332775f45c",
+   "asm/brian_bloodaxe_hooks.asm": "b66a1bf184a30c1b",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "docs/profiles/brian_bloodaxe.json": "ff5f522fbc43fbc7",
-   "docs/sites/brian_bloodaxe.json": "2e5c89978864d62e",
+   "docs/profiles/brian_bloodaxe.json": "2bd881a2fd52bc95",
+   "docs/sites/brian_bloodaxe.json": "9d5fdab714e916ea",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/brian_bloodaxe.py": "9b02cf328b5ecef1",
+   "nexclash/brian_bloodaxe.py": "e639de53b197905e",
    "nexclash/build.py": "44f7890e3c16fd7f",
    "nexclash/buildcore.py": "d743e17d853f8078",
    "nexclash/codescan.py": "cf8b5411c5c0e595",
@@ -176,17 +176,17 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "5b73041a399fd913",
-   "proof": "6d86c21b42dfc440",
+   "recipe": "48a76edcb6aa2f81",
+   "proof": "e82875e9bc378ec8",
    "rom": "e50ee485fb4a21d2",
-   "dispatch": "47e632c7f63d41e0"
+   "dispatch": "e030910fb42207d0"
   },
   "date": "2026-12-26",
   "accepted": "brian_bloodaxe",
   "via": "registered"
  },
  "speed": {
-  "build": "dd60355ae5cacebe36690778d84aa296",
+  "build": "d1e9adcb65a920d11d0e36891a88c05e",
   "pace": 0.9889,
   "how": "emulator (JNext), start + speed test against brian_bloodaxe.nex; worst third 0.9728",
   "date": "2026-12-26"
@@ -226,6 +226,22 @@
    "pace": 1.0015,
    "b2": "2026-12-23"
   },
+  "board": [
+   {
+    "build": "dd60355ae5cacebe36690778d84aa296",
+    "board": "KS3",
+    "date": "2026-12-26",
+    "result": "fail",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "dd60355ae5cacebe36690778d84aa296"
+    },
+    "sources": "da40c95a6f000597",
+    "sources_from": "source at the build not recorded",
+    "note": "1.1, playable, with remarks: \"main character never seems to appear, screen does switch between multiple rooms . doesn't seem to start proerply, until it does. Al;so when brian dies, his hat drops to the floor but the sprite that killed him half dissapears note for brian bloodaxe next revision - allow any key to skip the lengtthy wordy screen...\" Found for 1.2: both are the original's own ways (demo rooms without Brian; the death clears his box); the skip is in 1.2"
+   }
+  ],
   "history": [
    {
     "version": "1.0",
@@ -244,6 +260,12 @@
     "date": null,
     "build": "dd60355ae5cacebe36690778d84aa296",
     "note": "Brian bright white as in the original; the option for it is gone"
+   },
+   {
+    "version": "1.2",
+    "date": null,
+    "build": "d1e9adcb65a920d11d0e36891a88c05e",
+    "note": "any key or joystick fire skips the long text screen; the start and the death compared with the original: both its own way"
    }
   ]
  }

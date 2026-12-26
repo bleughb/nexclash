@@ -42,15 +42,13 @@ STATE, PAT_BANK, SLOT2 = 21, 20, 10                  # not-address: pages and a 
 ALT_PAGE, ALT_BANK = 24, 12                          # not-address: the ROM copy's pages, their bank
 PICS, TILES, VARS = 0x1000, 0x1400, 0x1800           # not-address: places in the hooks' page (asm)
 V_SPD, V_LAST, V_FULL = VARS + 11, VARS + 13, VARS + 26                              # not-address: places in the hooks' page (asm)
-KINDS = ('hero', 'guard', 'thing', 'thing_magenta', 'thing_yellow', 'thing_blue', 'poster')      # the palette offsets
+KINDS = ('hero', 'guard', 'thing', 'thing_magenta', 'thing_yellow', 'thing_blue', 'poster', 'hero_cave')      # the palette offsets
 HERO, GUARD, SWORD, THING, POSTER = range(5)         # what a picture is (asm: figure)
 INK, INSIDE, RING = 1, 2, 3                          # the pattern values; 4-15 paint
-LOOK = {'hero': (0xB6, 0, 0), 'guard': (0xA0, 0, 0), 'thing': (0, 0, 0xB6), 'thing_magenta': (0xA2, 0, 0), 'thing_yellow': (0xB4, 0, 0),
+LOOK = {'hero': (0, 0, 0xB6), 'hero_cave': (0x03, 0, 0), 'guard': (0xA0, 0, 0), 'thing': (0, 0, 0xB6), 'thing_magenta': (0xA2, 0, 0), 'thing_yellow': (0xB4, 0, 0),
         'thing_blue': (0x03, 0, 0), 'poster': (0, 0xB6, 0xB6)}                          # RRRGGGBB: lines, body, outline
-BLACK = {'hero': (0, 0, 0xFF)}                       # the options: the hero as the original has him, a white line round him
-RED = {'guard': (0xE0, 0, 0)}
-OPTIONS = (('Zorro black, white ring', '_black.nex', 'the hero black with a white line round him; the default build has him dark white', BLACK),
-           ('Guards bright red', '_red.nex', 'the guards bright red, a colour the original never shows; the default build has them dark red', RED))
+RED = {'guard': (0xE0, 0, 0)}                        # the option
+OPTIONS = (('Guards bright red', '_red.nex', 'the guards bright red, a colour the original never shows; the default build has them dark red', RED),)
 FIGINK = 0x47                                        # not-address: what a record's ink byte sets in a cell: ink and bright
 Y0, Y1 = 16, 192                                     # not-address: the room's lines
 CMP = hooklib.CMP_R                                  # every register, R included
@@ -524,7 +522,8 @@ class Original:
             x, y, t, ink = (m[RECORDS + RECN * i + k] for k in (2, 3, 5, 9))
             if y < 192:                              # not-address: lines
                 kind = kind_of(t)
-                pal = (0 if i == 1 else 1) if kind == SWORD else 6 if kind == POSTER else INK_PAL.get(ink & 7, 4) if kind == THING else kind
+                hero = 7 if ink & 7 == 1 else 0      # black, blue in the caves
+                pal = (hero if i == 1 else 1) if kind == SWORD else hero if kind == HERO else 6 if kind == POSTER else INK_PAL.get(ink & 7, 4) if kind == THING else kind
                 out.append((self.picture(m, t, x & 1), pal, 8 * ((x >> 1) - 32), y))
         return out
 
@@ -1167,6 +1166,7 @@ def negative_patches(patch, m):
             ('mirrored pictures not turned', _tables(patch, {PICS: bytes(pics)}, patch.pats), DIRECT),
             ('outline missing', _tables(patch, plain.tables, plain.data), DIRECT),
             ('a wrong figure colour', colour, play_),
+            ('the hero black in the caves too', _code(patch, 'show', b'\x16\x70', b'\x16\x00', state=True), DIRECT),
             ('the wanted place shown, not the present one', _code(patch, 'show', b'\xDD\x7E\x03', b'\xDD\x7E\x01', state=True), play_),
             ('R not given back', _code(patch, 'e_show', b'\xED\x4F', b'\x00\x00'), play_),
             ('the copy\'s registers lost', _code(patch, 'e_show', b'\xED\x5B', b'\xED\x4B'), play_)]
@@ -1191,7 +1191,7 @@ def build(z80, out, name, say=print):
     ok, first, toggles = True, None, dict(figoutline.toggle(name + '_nooutline.nex'))
     builds = [('Plain', '.nex', dict(sprites=False)), ('Sprites', '_sprites.nex', {}), ('No outline', '_nooutline.nex', dict(outline=False))]
     for menu, end, what, look in OPTIONS:
-        builds.append((menu.split()[-1].capitalize() if end == '_red.nex' else 'Black', end, dict(look=look)))
+        builds.append((menu.split()[-1].capitalize(), end, dict(look=look)))
         toggles[menu] = {'logic': False, 'what': what, 'default': name + end, 'loading': None, 'colours': {}}
     for label, end, how in builds:
         path = os.path.join(str(out), name + end)

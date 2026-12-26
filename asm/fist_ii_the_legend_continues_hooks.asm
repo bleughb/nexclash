@@ -11,6 +11,8 @@
 ;    ring of 32 map columns that scrolls with the game's copy. The option Clean scenery is data on the same ring (pages PG_OPT1/2).
 ; 4. The time account (debt): hooks book their cost in turns of 26 T; the scenery composer runs at 28 MHz and pays them back, and waits
 ;    out the rest of its own time at the game's speed.
+; 5. The outline has the main colour of the background where the player stands (`ground`): a table by place and map column, made with the
+;    build from the game's own maps, never a cell of the screen. It changes with a sprite list, below the view.
         DEVICE ZXSPECTRUMNEXT
 ROM_ORG EQU 0x2800                              ; not-address: the alt ROM image's hook origin
 HLIB_V_R EQU 0
@@ -69,6 +71,11 @@ E_DEBT  EQU 24                                  ; the time account, turns of 26 
 E_SPD   EQU 26                                  ; the caller's speed, in h_row and h_col
 E_RSV   EQU 27                                  ; R, in h_row
 E_DARK  EQU 28                                  ; 1: the view is black (game over, the end) until a place is painted
+E_GND   EQU 29                                  ; the outline's colour for this part of the place (the page holds the first)
+E_GSHW  EQU 30                                  ; the one on show
+E_GPND  EQU 31                                  ; the one in the list that waits
+E_AREA  EQU 32                                  ; the place on the screen
+E_NEW   EQU 33                                  ; 1: a new place, the colour holds at once, dead zone or not
 STATE   EQU 0x40                                ; 12 figures of 8 bytes: picture, flags, X (word), Y, noted, layer, palette
 NEWF    EQU 0xA0
 MARK    EQU 0x100                               ; a slot: bit 0 on show, bit 1 in the list that waits
@@ -76,6 +83,9 @@ SPATL   EQU 0x180
 SPATH   EQU 0x200
 PATS    EQU 0x300                               ; not-address: state page offset; a pattern's slot, 0xFF = none (two pages)
 PICS    EQU 0x800                               ; the pictures (build time): words, then records
+GROUND  EQU 0x1200                              ; page PG_HID: a word a place -> its columns: their number, a byte each (0-15, bit 7: near a border)
+GPAL    EQU 0x1F00                              ; page PG_HID: the outline's colour of each of the 16
+OUTL    EQU 3                                   ; the outline's entry in each figure's palette: the only one written while the game runs
 COPL    EQU 184                                 ; the Copper's line: the first below the view
 COPE    EQU 304                                 ; from COPL to here the list may run at once
 
@@ -278,6 +288,7 @@ commit:
         ld a,c
         or a
         ret z
+        call ground
 ; the list
 build:  ld bc,HW_PORT_NEXT_REG_SELECT           ; not while the Copper is at work (line COPL and the next)
 .b:     ld a,0x1E
@@ -318,6 +329,8 @@ build:  ld bc,HW_PORT_NEXT_REG_SELECT           ; not while the Copper is at wor
         djnz .fired
         ld a,(E_NPEND)
         ld (E_NSHOW),a
+        ld a,(E_GPND)
+        ld (E_GSHW),a
         jr .mk
 .late:  ld a,(E_LATE)
         inc a
@@ -410,7 +423,24 @@ build:  ld bc,HW_PORT_NEXT_REG_SELECT           ; not while the Copper is at wor
         nextreg 0x63,a
         djnz .wl
         pop bc
-.nw:    ld a,(E_GEN)
+.nw:    ld a,(E_GND)                            ; another colour of the outline: with this list (a list that was replaced never counts)
+        ld (E_GPND),a
+        ld hl,E_GSHW
+        cp (hl)
+        jr z,.gs
+        ld d,a
+        ld e,OUTL
+        ld b,8
+.gl:    nextreg 0x63,0x40
+        ld a,e
+        nextreg 0x63,a
+        add a,16
+        ld e,a
+        nextreg 0x63,0x41
+        ld a,d
+        nextreg 0x63,a
+        djnz .gl
+.gs:    ld a,(E_GEN)
         nextreg 0x63,0x7F                       ; the acknowledgement
         nextreg 0x63,a
         nextreg 0x63,0xFF                       ; HALT
@@ -458,6 +488,64 @@ build:  ld bc,HW_PORT_NEXT_REG_SELECT           ; not while the Copper is at wor
         nextreg 0x63,0                          ; no wait
         nextreg 0x63,0
 .arm:   nextreg 0x62,0x40                       ; once from the start
+        ret
+
+; The outline's colour: by the place and the map column under the player's middle, from the table. Near a border the colour stays as it is
+; (no change to and fro). Page PG_ENG in slot 0. AF, BC, DE, HL lost
+ground: ld a,(STATE)
+        or a
+        ret z                                   ; no player
+        ld a,(SITE_ROOM_STATE)
+        ld hl,E_AREA
+        cp (hl)
+        ret nz                                  ; the last step before a new place: the old one is still on the screen
+        ld hl,(STATE + 2)
+        ld de,-16                               ; 32 of the sprite's origin, 16 to his middle
+        add hl,de
+        ld b,5
+.x:     add hl,hl
+        djnz .x
+        ld c,h                                  ; the screen column (0 = -1)
+        dec c
+        ld a,(SITE_LOCAL_VIEW_LEFT)
+        add a,c
+        bit 7,c
+        jr z,.p
+        jr c,.p
+        xor a                                   ; left of the map
+.p:     ld c,a
+        ld a,(SITE_ROOM_STATE)
+        nextreg 0x50,PG_HID
+        add a,a
+        ld l,a
+        ld h,high GROUND
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a
+        ld a,c
+        cp (hl)
+        jr c,.in
+        ld a,(hl)
+        dec a
+.in:    inc hl
+        add hl,a
+        ld c,(hl)
+        ld a,c
+        and 15
+        ld l,a
+        ld h,high GPAL
+        ld b,(hl)
+        nextreg 0x50,PG_ENG
+        ld hl,E_NEW
+        ld a,(hl)
+        or a
+        jr nz,.set
+        bit 7,c
+        ret nz
+.set:   ld (hl),0
+        ld a,b
+        ld (E_GND),a
         ret
 
 ; A = 0-11 -> HL = the object's address; BC, DE kept
@@ -752,6 +840,10 @@ e_full: call SITE_SCREEN_CLEAR
         call sprites_off
         xor a
         ld (E_DARK),a
+        inc a
+        ld (E_NEW),a
+        ld a,(AREA)
+        ld (E_AREA),a
         nextreg 0x50,CR_PG1
         nextreg 0x1C,1                          ; Layer 2 is whole again
         nextreg 0x18,8
@@ -1189,16 +1281,27 @@ setup:  CS_SETUP pals, 6, 184
         ld a,(hl)
         inc hl
         nextreg 0x41,a
+        push hl                                 ; entries 4-15 of each figure: free for painting
+        push bc
+        ld hl,ppal
+        ld b,12
+.pp:    ld a,(hl)
+        inc hl
+        nextreg 0x41,a
+        djnz .pp
+        pop bc
+        pop hl
         ld a,c
         add a,16
         ld c,a
         djnz .p
-        nextreg 0x43,0
+        nextreg 0x43,0xA0                       ; palette writes go to the sprites from here on (the outline, by the Copper), one entry each
         ret
 hpal:   DB 0x00,0x80, 0x03,0x81, 0xFF,0x81, 0xFC,0x80
 pals:   DB 0xE3,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x00,0x03,0xE0,0xE7,0x1C,0x1F,0xFC,0xFF
         DB 0xE3,0xB4,0x16,0x14,0xA2,0xA0,0x02,0x00,0xFF,0xFC,0x1F,0x1C,0xE7,0xE0,0x03,0x00
 ; black line, body, outline: player, the last opponent, kinds 1-4, shadows, stars and animals
+ppal:   DB 0xA0,0xA2,0x14,0x16,0xB4,0xB6,0x03,0xE0,0xE7,0x1C,0x1F,0xFC
 spal:   DB 0,0xB6,0xB6, 0,0xFF,0xB6, 0,0xFC,0xB6, 0,0x1F,0xB6, 0,0xE0,0xB6, 0,0x03,0xB6, 0,0,0, 0,0xFF,0xB6
 setup_end:
         SAVEBIN "fist2_rom.bin",ROM_ORG,rom_end-ROM_ORG

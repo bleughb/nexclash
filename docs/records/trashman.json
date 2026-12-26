@@ -59,11 +59,11 @@
   },
   "sprites": {
    "file": "trashman_sprites.nex",
-   "md5": "d0e8756e3bbdb8993a482dc2e68218e5"
+   "md5": "ed1ff91474db5f47d446cf9ba490d3f4"
   },
   "nooutline": {
    "file": "trashman_nooutline.nex",
-   "md5": "f67746e512f810585bbbb0fd1711a501"
+   "md5": "f4e6956238439ec91b5c329b67954105"
   }
  },
  "repro": [],
@@ -145,12 +145,12 @@
    "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/figoutline.py": "380483662d9234dd",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/recolour.py": "868e8f96699d6e9a",
    "nexclash/recorder.py": "f88c159d655911f7",
@@ -163,7 +163,7 @@
    "nexclash/sk.py": "9ea6afb7e6841592",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tailplace.py": "398743b1a733aab8",
-   "nexclash/trashman.py": "23ec4ffd8bd43a9b",
+   "nexclash/trashman.py": "fe27b3fe19dc93ad",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
    "nexclash/wholescan.py": "ce80a9d68b51d91f",
@@ -171,23 +171,23 @@
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "4259fc4717df0990",
-   "proof": "1b16c6ab3d26bc5f",
+   "recipe": "313552fc89dc8dd6",
+   "proof": "bdf67b01eb064445",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "77793b90e1d084b1"
   },
-  "date": "2026-12-25",
+  "date": "2026-12-26",
   "accepted": "trashman",
   "via": "registered"
  },
  "speed": {
-  "build": "d0e8756e3bbdb8993a482dc2e68218e5",
+  "build": "ed1ff91474db5f47d446cf9ba490d3f4",
   "pace": 0.9971,
   "worst": 0.9917,
   "how": "emulator (JNext), start + speed test against trashman.nex",
   "frames": 1446,
   "updates": 1437,
-  "date": "2026-12-25"
+  "date": "2026-12-26"
  },
  "mark": {
   "mark": "beta",
@@ -255,6 +255,12 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "ed1ff91474db5f47d446cf9ba490d3f4",
+    "note": "the dustman and the dog bright white, as the original mostly shows them"
    }
   ]
  }
