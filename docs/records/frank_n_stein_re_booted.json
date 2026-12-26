@@ -206,7 +206,7 @@
    "nexclash/engines.py": "c61a20019a8bfc11",
    "nexclash/figmask.py": "0948d2cca8e63653",
    "nexclash/figoutline.py": "380483662d9234dd",
-   "nexclash/figpaint.py": "30d9b752cc9dbcfd",
+   "nexclash/figpaint.py": "68a0e2befe8436a5",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
    "nexclash/frank_n_stein_re_booted.py": "aad4f66be8463611",
    "nexclash/hooklib.py": "f14aeec0b04489da",
@@ -240,7 +240,7 @@
    "rom": "e50ee485fb4a21d2",
    "dispatch": "2c3fc70871b02828"
   },
-  "date": "2026-12-26",
+  "date": "2026-12-27",
   "accepted": "frank_n_stein_re_booted",
   "via": "registered"
  },
