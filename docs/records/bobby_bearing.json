@@ -141,7 +141,7 @@
    "docs/sites/bobby_bearing.json": "2255dcddc0a0daf2",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/bobby_bearing.py": "c53b326c33e6f9cf",
+   "nexclash/bobby_bearing.py": "8641f503c9bff8a1",
    "nexclash/build.py": "44f7890e3c16fd7f",
    "nexclash/buildcore.py": "437228caf4771e16",
    "nexclash/codescan.py": "bc08e40ae8817cec",
