@@ -66,7 +66,8 @@ Clash: CLEAR (22.3% of frames); the colour is cell-level.
 - See-through effect: no: the plotter masks (0xB482), and no scenery shows through the figures
 - Player colour: game ink 7, bright 1: 0xB4CF keeps the cell's bright, so he is bright white on a bright cell, dim on others; bright in 270,716 of 359,086 cell writes of the whole recording (75 %; the dog 18,740 of 26,314, 71 %). One fixed colour, both bright white
 - Player figure: frame 4612, 176,120-183,134: the man walking on the grass at the right-hand house, record 0xC36E, moved by the keys 5/6/7/8
-- Figure outline: mask: the people's own masks clear a line round them, trimmed to 1 pixel, 4 neighbours, black; the vehicles have no mask and get the same line from their shape (on the black road it cannot be seen); option `No figure outlines`
+- Figure outline: mask: the people's own masks clear a line round them, trimmed to 1 pixel, 4 neighbours, black; the vehicles have no mask and get the same line from their shape (on the black road it cannot be seen); option `No figure outlines`: pattern data alone (figpaint)
+- Paintable: people and vehicles lines 1, black inside 2, outline 3; 4-15 free.
 - Figure mask: none: the people's own masks are used, trimmed; the cars and the lorry are whole pictures on black road, black inside their outline is body; a cyclist is what differs from the pavement's pattern in his tiles, with the pixels inside it
 - Paint names: RECOLOUR and COLOURS keyed by figure type (DUSTMAN, DOG, CARS, LORRY, CYCLIST) and picture address, recolour(), colour_identity(), from the first build; scenery_map = scenerypaint.ula_map as the scenery hook, with the tile map 0x7080 as its source for a later painted street.
 - Joystick: none: the game offers Kempston, Interface 2 and cursor joysticks itself (menu keys 2, 3, 4; 0xB6E5 IN A,(31)); all kept.
@@ -106,6 +107,7 @@ Clash: CLEAR (22.3% of frames); the colour is cell-level.
 - [kb lesson.hidden-sprite-four-port-bytes: a hidden sprite takes four port bytes, not five] failed: attribute byte 3 without bit 6 ends the record, so five zero bytes a sprite shifted every later sprite. The model showed a wrong colour at the first replay.
 - [local: the game does read R, once, at 0xA59C to seed its random numbers] failed: the search for LD A,R began after that address. Search all code that runs, and give R back anyway.
 - [local: show the sprites after the wait, not before it] worked: written right after the people's drawing at 0xB0C7, still in the top border: nothing is a frame late.
+- [local: the outline option as a second build] worked: made from the patterns by figpaint it is byte for byte the engine's old second build.
 
 ## Open
 - A board test: the figures, the accident's flash and its text (no recording has one; seen on an emulator), nothing left behind at a flip and after play.
@@ -124,6 +126,7 @@ Clash: CLEAR (22.3% of frames); the colour is cell-level.
 - patch.restore-speed: used: every hook runs at 28 MHz and gives the caller's speed back (negative control: 28 MHz not given back).
 
 ## Lesson use
+- lesson.outline-is-paint-not-code: used
 - lesson.sprite-vs-pattern-limit: helped: 108 vehicle and 16 people patterns counted against 128 before the hooks were written.
 - lesson.negative-control-must-reach-path: helped: one control needed a moment after frame 2,000 and was missed in the short window; it now has a unit case.
 
@@ -134,3 +137,4 @@ Clash: CLEAR (22.3% of frames); the colour is cell-level.
 - 2026-12-23 stage B2 (vehicles' tiles emptied instead of a map hook, parked cars as sprites, R given back; verify, divergence and look passed on the first counted check): survey skipped: the survey was recorded at A0.
 - 2026-12-23 B2 again (figures stay behind the texts and through a flip, as on the original): survey skipped: the design's facts are the game's own code, read for the standing pictures.
 - 2026-12-26 1.1: dustman and dog bright white, as the original mostly.
+- 2026-12-27: outline and colours are paint; default build as before.

@@ -94,6 +94,7 @@ POD_LIMIT = 72                          # not-address: the pod's drawer draws no
 
 COLOURS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'profiles', ENGINE + '_colours.json')
 RECOLOUR = {'game': ENGINE, 'output': 'sprites', 'colours': COLOURS, 'clear': False,
+            'roles': dict(banks=(PAT_BANK,), body=1, inside=2, outline=3),
             'note': 'one fixed colour a figure kind (RRRGGGBB for all eight pixels): %s' % ', '.join(k[1] for k in KINDS)}
 PAINT_KEYS = {k[1]: 16 * i + 1 for i, k in enumerate(KINDS)}        # not-address: places in FIGPAL
 STUB_BANK, SETUP_AT = 10, 0x1000        # not-address: the loader stub's bank, the setup code's place in it
@@ -128,6 +129,20 @@ def colour_identity(peek):
             d.update(bytes(peek(S(k) + i) for i in range(len(T.expected(k)))))
     return {'schema': 1, 'game': ENGINE, 'engine': ENGINE, 'keys': 'figure kind, one RRRGGGBB colour (1)',
             'inputs': d.hexdigest(), 'geometry': None}
+
+
+def paint_figures(nex):
+    """The pictures of a build (figpaint): each image of the state page, its pieces' patterns and places."""
+    page = rc.banks(nex)[STUB_BANK][hwaddr.BANK_SIZE // 2:]
+    signed, out = lambda v: (v + 128 & 255) - 128, {}
+    for i in range(1, 256):
+        a = page[IMG_LO + i] | page[IMG_HI + i] << 8
+        if a < PIECES or not page[a]:
+            continue
+        pieces = [(signed(tx), signed(ty), (hi & 63) << 1 | lo >> 6 & 1) for tx, ty, hi, lo in
+                  (page[a + 4 + 4 * k:a + 8 + 4 * k] for k in range(page[a]))]
+        out['%s:%d' % (KINDS[page[a + 2] >> 4][1], i)] = ('at', pieces)
+    return out
 
 
 def recolour(nex, cmap):
@@ -1187,7 +1202,7 @@ def auto(a, z80, name, out, say):
     say('Sprites   : %s  %s  boot %s' % (os.path.basename(spr), md5(spr), 'OK' if not bad2 else 'MISMATCH %s' % str(bad2[:3])[:200]))
     ok = ok and not bad and not bad2
     toggles, options = {}, []
-    for mod, suffix, kw in ((figoutline, 'nooutline', {'outline': False}), (seethrough, 'original', {'original': True})):
+    for mod, suffix, kw in ((seethrough, 'original', {'original': True}),):
         f = os.path.join(out, '%s_%s.nex' % (name, suffix))
         p = Patch(**kw)
         zt.convert(z80, f, TAIL, True, quiet=True, patch=p)

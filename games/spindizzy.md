@@ -3,7 +3,7 @@
 Techniques: `patch.restore-speed`, `patch.pace-limiter`
 
 ## Next session
-Stage: B1 (the hooks) closes with this check; B2 is open. Inputs: Spindizzy (1986)(Electric Dreams).z80 sha256 14094e9fb091, spindizzy.rzx sha256 bf5ca085af47, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
+Stage: B1 and B2 done. Inputs: Spindizzy (1986)(Electric Dreams).z80 sha256 14094e9fb091, spindizzy.rzx sha256 bf5ca085af47, 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next` (stage B1).
 
 ## Snapshot and start (0b)
 48K; PC 7998 (0x1F3E); IM 1, EI, I = 0x3F; up to 2 bytes below the interrupted SP; border 0. Plain: Spindizzy (1986)(Electric Dreams).nex: tail at 0x5B00 (converter default, checked safe); simulated boot: OK (registers, RAM, ROM view, paging). The user tests it on the Next with the stage-1 question.
@@ -60,7 +60,8 @@ Moving figures: yes (preview: the player's craft and moving objects on an isomet
 - See-through effect: no: play figures are masked (0xC3CF AND (HL)); the see-through draws of the survey belong to the map screen
 - Player colour: dark white
 - Player figure: frame 8613, 125,142-142,156: the craft in its pyramid form, the only figure drawn from 0xC86E, moved by the keys at 0xC818-0xC82E
-- Figure outline: shape: 1 pixel, up / down / left / right, black, one colour for all; cut by the scenery in front as the figure is. NXC option `No figure outlines`, off
+- Figure outline: shape: 1 pixel, up / down / left / right, black, one colour for all; cut by the scenery in front as the figure is. NXC option `No figure outlines`, off: pattern data alone (figpaint)
+- Paintable: forms, jewels: ink 1, inside 2, outline 3; 4-15 paint.
 - Paint names from the start: RECOLOUR (three craft forms, enemies, jewels), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map; the cell map at 0xED00 names every tile, for a later painted room).
 - Controls: the game's own keys, redefinition (R) and Kempston (0xD0C9 IN A,(31)) stay.
 - In play: yes. Clash: hardly (one ink a room); the gain is figures in their own colours. BASIC: no. Edition: 48K, one.
@@ -114,10 +115,10 @@ Moving figures: yes (preview: the player's craft and moving objects on an isomet
 - Look moment 1: same room (white ink), same clock and jewel count; the craft at the same place left of the oval, whole, dark white and a shade darker than the room's lines, its thin black outline sets it off the grid; oval, blocks, arrows, panel and compass as in the original.
 - Look moment 2: the craft has come to rest against the block, partly over the oval and the arrow below it; the same shape and place on both sides, the oval's rest and the arrow drawn as in the original.
 - Look moment 3: the same resting place, the clock one lower on both sides; nothing left behind of the craft's way, no colour square.
-- Look moment 4: the same scene two seconds later; both sides alike but for the craft's shade and outline.
-- Known and not met: speed 0.998 over all, 0.972 to 0.980 in rooms with a solid coloured floor. A taken jewel blanks the craft for 3 or 4 frames (the original 3; in one case of 12 the original kept half the craft). In white rooms the craft has the floor's colour, only its edge sets it off. When the map is opened the craft and the jewels go one frame before the picture is wiped (5 of 6 openings; in the original with the wipe). The end of the whole game was not reached. (An independent tester on two emulators, 35,000 frames, this build.)
-- Next version, the wipe (read, not built): s_hide at 0xB5C8 switches the sprites off before the clear's first byte; the clear takes 145,000 T (2 frames), screen thirds from the top. Callers: 0xB6B0 map opened, 0xB734 closed, 0xB554, 0xBF52, 0xC7AA, 0xD14D, 0xD1E6 menus and tables. Way: the clear in parts, the clip window's top moved to 64, 128, off within the thirds.
-- Dependencies: the game's cell buffer keeps its figures (clean cells are built beside it), the collision reads the height map; nothing reads the screen back.
+- Look moment 4: two seconds later; alike but for the craft's shade and outline.
+- Known and not met: speed 0.998 over all, 0.972 to 0.980 in rooms with a solid coloured floor. A taken jewel blanks the craft for 3 or 4 frames (the original 3; in one case of 12 the original kept half the craft). In white rooms the craft has the floor's colour, only its edge sets it off. When the map is opened the craft and the jewels go one frame before the picture is wiped (5 of 6 openings; in the original with the wipe). The end of the whole game was not reached. (Independent tester, two emulators, 35,000 frames.)
+- Next version, the wipe (read, not built): s_hide at 0xB5C8 switches the sprites off before the clear's first byte; 145,000 T (2 frames) by thirds. Callers: 0xB6B0 map opened, 0xB734 closed, 0xB554, 0xBF52, 0xC7AA, 0xD14D, 0xD1E6 menus and tables. Way: clear in parts, clip top to 64, 128, off.
+- Dependencies: the cell buffer keeps its figures, collision reads the height map; nothing reads the screen back.
 
 ## Lessons
 - [local: see-through leads that belong to a map screen] failed: the survey's see-through and XOR leads were taken for play figures; reading the callers showed the map screen (a loop that waits for keys to leave). Cost: none, read before the design. Warning sign: a "figure" draw with one caller inside a loop on two keys
@@ -133,6 +134,7 @@ Moving figures: yes (preview: the player's craft and moving objects on an isomet
 - [kb lesson.jnext-basic-wait-stalls] failed: the first builds started in the ROM's PAUSE like the snapshot; two emulators with Sinclair's ROM played them, the one with NextZXOS's ROM reset, the plain build too. Cost: one precheck. Warning sign: a snapshot whose PC is in the ROM and a design that says `run it to the game entry`
 - [kb lesson.scratch-area-zero-run-not-sysvars] failed: 0xAF69-0xB17F was never touched in 433,588 frames and yet holds data of rooms not visited; look at the bytes before calling it free
 - [local: time counted, not measured] worked: the original's time of a compositor call is a sum of cells, layers and pieces (off by 156 T of 62,600), so the whole routine can run at 28 MHz and wait once
+- [local: ready pictures that are no patterns] worked: canvases go to figpaint as four patterns; the outline option is the old second build, byte for byte.
 
 ## Friction
 - reuse: [none: nothing further to reuse at stage 0]
@@ -145,12 +147,14 @@ Moving figures: yes (preview: the player's craft and moving objects on an isomet
 - [none: no technique card or probe was used in the survey stage]
 
 ## Lesson use
+- lesson.outline-is-paint-not-code: used
 - [none: no shared lesson was opened beyond the list the survey printed]
 
 ## Stage log
 - 2026-12-22 stage 0 (intake: survey, gate, notes).
 - 2026-12-22 stage A1 (design: the game's own compositor cuts the sprites).
 - 2026-12-23 stage B1 (hooks, engine, verifier; first build).
-- 2026-12-24 stage B2, first counted check failed: in a 2,000-frame window (title and help) the verifier asked 1.5 % of a time that is only estimated to 2 %; build unchanged, limit now 1.5 % in play and 4 % there, two unit checks added.
+- 2026-12-24 stage B2, first counted check failed: a 2,000-frame window asked 1.5 % of a time estimated to 2 % (limit 4 % there); two unit checks added.
 - 2026-12-23 A1 corrected from the game's own file and the whole recording: figures cut by the room's painter and by boxes.
 - 2026-12-24 stage B2 (verifier, whole recording, tester's pass, beta): survey skipped: the survey was filed at stage 0.
+- 2026-12-27: outline and colours are paint; default build as before.

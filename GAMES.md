@@ -31,6 +31,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Batman - The Movie (1989)(Ocean)(128K) | not yet | Beta | Dec 2026 |
 | Battlecar Marauder (1988)(Hewson Consultants)(128K) | not yet | Beta | Dec 2026 |
 | Beyond the Ice Palace (1988)(Elite Systems)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Beyond%20the%20Ice%20Palace%20%281988%29%28Elite%20Systems%29%28128K%29/Beyond%20the%20Ice%20Palace%20%281988%29%28Elite%20Systems%29%28128K%29.nxc) | Bronze | Nov 2026 |
+| Bobby Bearing (48K) | not yet | Beta | Dec 2026 |
 | Bomb Jack (1986)(Elite Systems) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Bomb%20Jack%20%281986%29%28Elite%20Systems%29/Bomb%20Jack%20%281986%29%28Elite%20Systems%29.nxc) | Bronze | Nov 2026 |
 | Booty (1984)(Firebird) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Booty%20%281984%29%28Firebird%29/Booty%20%281984%29%28Firebird%29.nxc) | Bronze | Nov 2026 |
 | Bounder (1986)(Gremlin Graphics) | not yet | Beta | Dec 2026 |
@@ -205,6 +206,7 @@ Builds, verification and hardware results: [STATUS.md](STATUS.md). Patches: [jat
 | Ruff and Reddy in the Space Adventure (1990)(Hi-Tec)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Ruff%20and%20Reddy%20in%20the%20Space%20Adventure%20%281990%29%28Hi-Tec%29%28128K%29/Ruff%20and%20Reddy%20in%20the%20Space%20Adventure%20%281990%29%28Hi-Tec%29%28128K%29.nxc) | Beta | Nov 2026 |
 | Sabre Wulf (1984)(Ultimate Play The Game) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Sabre%20Wulf%20%281984%29%28Ultimate%20Play%20The%20Game%29/Sabre%20Wulf%20%281984%29%28Ultimate%20Play%20The%20Game%29.nxc) | Beta | Nov 2026 |
 | Sacred Armour of Antiriad, The (1986)(Palace Software) | not yet | Bronze | Dec 2026 |
+| Sai Combat (48K) | not yet | Beta | Dec 2026 |
 | Samurai Warrior - The Battles of... Usagi Yojimbo (1988)(Firebird) | not yet | Beta | Dec 2026 |
 | Scooby Doo in the Castle Mystery (1986)(Elite Systems) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Scooby%20Doo%20in%20the%20Castle%20Mystery%20%281986%29%28Elite%20Systems%29/Scooby%20Doo%20in%20the%20Castle%20Mystery%20%281986%29%28Elite%20Systems%29.nxc) | Beta | Nov 2026 |
 | Seymour at the Movies (1991)(Codemasters)(128K) | [NXC](https://github.com/jattree/nxc/blob/main/patches/Seymour%20at%20the%20Movies%20%281991%29%28Codemasters%29%5B128K%5D/Seymour%20at%20the%20Movies%20%281991%29%28Codemasters%29%5B128K%5D.nxc) | Bronze | Nov 2026 |
