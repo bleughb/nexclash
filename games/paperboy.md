@@ -110,6 +110,7 @@ Next: a hardware round (B3's full replay of 41,850 frames was not made). Engine 
 - Event second game: like the first. Forced.
 - Event pause: the game has none.
 - Event box: text under the title (0xCE7F) stops play: figures stay, nothing is drawn in the window.
+- Default 5: not covered: no switch of its own is needed: the game has no pause and no window over the street, and before the menu, the blinds and the score page it copies an empty buffer, which takes every sprite off.
 - Event pick-up: the bundle (0xC398) is gone with the next copy; the bag is filled.
 - Event level end: 0xCB90: buffer cleared and copied, then blinds and the report page; no figure there.
 - Event ending: after Sunday 0xC5BF: the same, then the score page.
@@ -133,6 +134,11 @@ Next: a hardware round (B3's full replay of 41,850 frames was not made). Engine 
 - OverSpec: starts and plays over 1,500 frames; the boy rides on, the score goes from 0 to 500, papers are used up; van and bundle in their colours.
 - Divergence check: 245 passes, none; the time over its strict windows 0.993 of the original.
 - Painting proof: the boy in five colours, his outline white, the van without an outline, by a paint file on the finished file: 258 copies over 2,000 frames, no fault.
+
+- Look moment 1: build ec9d7d49: same street, score and bag; the boy solid bright cyan on the pavement at the same place; two papers on the drive white where the original has them cyan; the moving text under the title is not begun in the build's picture, which is 77 frames earlier (same pass of the game).
+- Look moment 2: build ec9d7d49: same street, four lives, bonus 400; the boy at the kerb as in the original; two papers in the air white, at the same places.
+- Look moment 3: build ec9d7d49: same street, bonus 1800; the boy beside two dustbins, a white paper on each side of them; nothing left behind.
+- Look moment 4: build ec9d7d49: same street, bonus 2550, bag empty; the crash sign at the same place, yellow where the original has it cyan; the boy is not shown in either.
 
 ## Lessons
 - [local: the free precheck names it at once, run it before B1's check too] failed: keys with spaces in the Pace keys line are read as one unknown key; the hook differential, the pace and the look then compare nothing. Commas
