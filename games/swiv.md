@@ -42,6 +42,7 @@ Moving figures: yes (player's helicopter, second player's jeep, helicopters, tan
 - Chosen: patch.restore-speed (28 MHz in the hooks, the caller's speed back); patch.preserve-r; patch.display-atomic-switch (scenery and sprites change in one border); patch.xor-overlay-keep-ula (only its first half: the shots drawn by XOR are left out and become sprites). Rejected: patch.layer2-scenery-ring (kept for the smooth redesign); optimise.pattern-cache.
 - Design, a pass: the game runs as it is. (1) 0xBDC9 jumps to a stub that tells a figure from a piece of a base by area and picture address (8923 of 170,068 plots are pieces). A piece is drawn by the game as before; a figure is noted, not drawn, nothing goes on the restore list; out through 0xBF0F. (2) A piece drawn after a figure stands before it (a tank that comes out of its gate): the figure's dots under it are cleared from the pattern. (3) 0xCE67: at the first call the three lists are read, the second does nothing. (4) 0xC0E2 to 0xC126 is replaced: see Beam. (5) The time and R of the left-out work are given back: see Build.
 - Default 1: met: players, enemies, rotors, explosions and all shots are hardware sprites with 4-bit patterns: at most 14 figures and 17 shots, 58 sprites in one picture. Two halves of 55 patterns and 18 fixed ones for the shots
+- Default 1: not covered: 0xC94C is inside plotter 0xBDC9, no site of its own
 - Default 2: met: the scrolling scenery, the bases with their gates and doors, the panel, texts and the coloured rows stay on the ULA
 - Default 3: met: the game's own order; gates and doors in front of a figure by cutting its pattern
 - Default 4: met: one fixed colour per kind, see Figure colours
@@ -104,7 +105,7 @@ Moving figures: yes (player's helicopter, second player's jeep, helicopters, tan
 - Not understood: none.
 - Design asks: effects, outlines, colour none
 - Controls: menu 1 to 4 chooses keys or two Sinclair sticks for each player (Q up, A down, P and ENTER to the sides, SPACE fire), H and J switch helicopter and jeep on and off: kept.
-- Pace start: the recording's start state
+- Pace start: 1200-1220:SPACE
 - Pace keys: SPACE
 - Pace pass: 0xC0D3
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
@@ -122,9 +123,10 @@ Moving figures: yes (player's helicopter, second player's jeep, helicopters, tan
 - [kb lesson.r-delta-per-path-of-the-original: rows count too] worked: a plotter's R count is a straight line in the rows for each width; where the game uses only the lowest bit of R, the parity is what must be right
 - [local: this game draws some figures by OR only] failed: the check took only their lines as the figure's cover and called the turrets' coloured inside stray; a full replay found it, a made case holds it
 - [local: this game's archive folder held a second recording] worked: it held the areas the first one stops before (same tape blocks); look for one before calling an area not reached
-- [local: this game's own end-of-game effect] failed: the design took the closing at game over for rows; it is columns. Two pictures of it, or the loop's step of 1 and 32, show that before the build
-- [local: this game's plotter writes back through IX] failed: the design's write at IX - 5 left out the bank: with the caller's bank it would have changed game code; found writing the hook, by the one byte of bank 3 that changes in play
-- [kb lesson.make-area-pictures-at-the-build: new] worked: run the game's own picture maker at the build and store painted 4-bit patterns: the hook only copies, every dot can take any colour, and pictures the recording never showed are found by comparing neighbours
+- [local: this game's own end-of-game effect] failed: the design took the closing at game over for rows; it is columns. Two pictures of it show that
+- [local: this game's plotter writes back through IX] failed: the design's write at IX - 5 left out the bank: with the caller's bank it would have changed game code
+- [kb lesson.make-area-pictures-at-the-build: new] worked: run the game's own picture maker at the build and store painted 4-bit patterns: the hook only copies, every dot can take any colour
+- [local: this engine dropped the paper rim] failed: with the rim it dropped one-dot holes shut in by lines; scenery showed there; now tested
 - [kb lesson.r-delta-per-path-of-the-original: rows count too] failed: one R constant a row for putting the ground back was off by 4 to 19 on figures at the end of the ring, where the original's loop takes a longer path; the replay found it at frame 310
 
 ## Friction

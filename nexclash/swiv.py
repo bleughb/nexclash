@@ -161,6 +161,18 @@ def four(z):
     return r & ~z
 
 
+def closed(cover, ink):
+    """The dots of paper in what a picture covers that its lines close in on every side (no way out up, down, left or right)."""
+    import numpy as np
+    free = np.pad(~ink, 1, constant_values=True)
+    seen = np.pad(~cover & ~ink, 1, constant_values=True)
+    while True:
+        more = four(seen) & free
+        if not more.any():
+            return (cover & ~ink) & ~seen[1:-1, 1:-1]
+        seen |= more
+
+
 def classes(raw, w, h, kind):
     """A picture's bytes (pairs mask, ink) -> the dots: 0 see-through, 1 line, 2 inside, 3 outline, with 2 dots round the box.
     The rim of paper colour that the masks add outside the line is not part of the drawing: it is the outline's place."""
@@ -180,7 +192,7 @@ def classes(raw, w, h, kind):
         for a in (-1, 0, 1):
             for b in (-1, 0, 1):
                 near |= np.roll(np.roll(out, a, 0), b, 1)
-        body = ~mask & ~ink & ~near
+        body = ~mask & ~ink & ~near | closed(~mask, ink)       # a small hole between the lines is paper in the original too
         line = ink | four(body)
     o = np.zeros(mask.shape, np.uint8)
     o[four(line | body)] = 3
@@ -1113,6 +1125,23 @@ def look(patch, st, truth, nm, m, fail, c):
                     bad += 1
     if bad:
         fail('a figure\'s lines are not in the sprites', (bad, len(truth.items)))
+    # the paper that a figure's own lines close in is solid: no scenery shows in it
+    for n in np.unique(top[v]):
+        if not n or owner[int(n)][0] in ('rotor', 'explosion'):
+            continue
+        kind, x, y, i, cov, ref, _ = owner[int(n)]
+        if ref[1] == 3 and ref[2] <= STRAY < ref[2] + 2 * i.size // 8:
+            continue
+        key = ('closed', i.shape, i.tobytes(), cov.tobytes())
+        if key not in truth.cache:
+            truth.cache[key] = closed(cov, i)
+        hole = np.zeros(top.shape, bool)
+        q = hole[max(0, y + M):y + M + i.shape[0], x + M:x + M + i.shape[1]]
+        q |= truth.cache[key][-q.shape[0]:, :q.shape[1]]
+        hole &= v & (top == n)
+        c['closed dots compared'] += int(hole.sum())
+        if (hole & (F == 0)).any():
+            fail('scenery shows in a hole that a figure\'s lines close in', (ref, int((hole & (F == 0)).sum())))
     reach = np.zeros(top.shape, bool)
     some, whole = top > 0, np.zeros(top.shape, bool)
     for kind, x, y, i, cov, _, _ in truth.items:        # the outline of a figure that a piece covers stays beside the piece
@@ -1495,7 +1524,7 @@ def paint_cases(patch):
 
 # ----------------------------------------------------------------------------------------------------------- broken builds
 NEGATIVES = ('no figure sent', 'pieces do not cut', 'no shots', 'R one off', 'sprites changed in the picture', 'another figure\'s colours',
-             'the ground\'s colour left out', 'the page not given back')
+             'the ground\'s colour left out', 'the page not given back', 'small holes left open')
 
 
 def negative_patch(patch, name):
@@ -1535,6 +1564,15 @@ def negative_patch(patch, name):
             raise ValueError('the broken build %r does not fit' % name)
         stub[at + 3] = CODE_PAGE
         q.code['stub1'] = bytes(stub)
+    elif name == 'small holes left open':
+        art, painted = patch.the_art, {}
+        for n, (_, _, dots) in enumerate(art.images):
+            z = art.nibbles(n, patch.outlines).copy()
+            z[(dots == 2) & ~four(dots != 1)] = 0       # one dot of paper with a line on all four sides
+            painted[n] = z
+        store = patterns(art, painted, patch.outlines).ljust(0x2000 * PAT_PAGES, b'\0')       # not-address: pages of 8K
+        for k in range(PAT_PAGES // 2):
+            q.extra_banks[PAT_PAGE // 2 + k] = store[BANK * k:BANK * k + BANK]
     else:
         raise ValueError(name)
     q.extra_banks[CODE_PAGE // 2] = bytes(bank)

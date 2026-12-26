@@ -79,11 +79,11 @@
   },
   "sprites": {
    "file": "swiv_sprites.nex",
-   "md5": "a7723fc975315c369d72d93c14668767"
+   "md5": "d619020d7173b0e4e88a5c902c11fc08"
   },
   "sprites_outlines": {
    "file": "swiv_outlines.nex",
-   "md5": "0e751a34a93371099832fd6b69766ff3"
+   "md5": "c9160a0198f552792eec5dfd1aca0bf4"
   }
  },
  "repro": [],
