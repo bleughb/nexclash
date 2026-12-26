@@ -12,6 +12,10 @@ An engine declares, and needs no other code for it:
   RECOLOUR['roles'] = dict(banks=(13,), body=1, inside=2, outline=3)     patterns from the first byte of the first bank;
       optional: at (first byte), count (how many patterns, when the bank holds other data behind them), bare = {kind: why it can have no outline (an opaque tile)}
   paint_figures(nex) -> {'kind' or 'kind:picture': (columns, [pattern numbers, by rows; None = no sprite there])}
+      or, sprites that lie on no grid: ('at', [(x, y, pattern number), ...]), dots from the figure's corner
+Patterns a hook makes while the game runs (no figure in the .nex to read): RECOLOUR['roles'] = dict(made='why', body=1, inside=2,
+outline=3), and dress_figures(nex, rules) -> .nex bytes instead of paint_figures: the engine's own way to the same rules, as data
+(its palettes, its outline flags); its figures' names come from RECOLOUR['roles']['kinds'].
 Patterns shared by pictures must be shared WITH their outline drawn (or their margin): two pictures that need different pixels
 in one pattern are refused by name.
 option() makes the NXC option from it (nexclash/figoutline), called for every such engine behind its auto (buildcore).
@@ -29,13 +33,15 @@ PAT = 128                                            # bytes of a 16 x 16 4-bit 
 def roles(mod):
     """The engine's declaration, or None (an engine from before it)."""
     r = (getattr(mod, 'RECOLOUR', None) or {}).get('roles')
-    return r if r and hasattr(mod, 'paint_figures') else None
+    return r if r and hasattr(mod, 'dress_figures' if 'made' in r else 'paint_figures') else None
 
 
 def problems(r):
     """What is wrong with a declaration."""
-    if not isinstance(r, dict) or not r.get('banks') or any(type(r.get(p)) is not int for p in PARTS):
-        return ["RECOLOUR['roles'] needs banks, body, inside, outline"]
+    if not isinstance(r, dict) or not (r.get('banks') or r.get('made')) or any(type(r.get(p)) is not int for p in PARTS):
+        return ["RECOLOUR['roles'] needs banks (or made), body, inside, outline"]
+    if 'made' in r and (r.get('banks') or len(str(r['made']).split()) < 3 or not r.get('kinds')):
+        return ['figure patterns made at run time need a reason of three words or more, the kinds, and no banks']
     v = [r[p] for p in PARTS]
     out = [] if all(1 <= n <= 15 for n in v) else ['a part is no palette entry 1-15']
     return out + ([] if len(set(v)) == 3 else ['body, inside and outline must be three entries: %s' % v])
@@ -64,31 +70,37 @@ def rule_for(rules, name):
     return out
 
 
-def pixels(data, cols, pats):
-    """A figure's {(x, y): palette entry}."""
+def pieces(fig):
+    """A figure's sprites as [(x, y, pattern)], from a grid or from placed ones."""
+    cols, pats = fig
+    if cols == 'at':
+        return [tuple(p) for p in pats]
+    return [(16 * (i % cols), 16 * (i // cols), p) for i, p in enumerate(pats) if p is not None]
+
+
+def pattern(data, p):
+    """A pattern's {(x, y): palette entry}."""
+    d = data[PAT * p:PAT * p + PAT]
+    if p < 0 or len(d) != PAT:
+        raise ValueError('pattern %d lies outside the pattern banks' % p)
+    return {(2 * (k & 7) + i, k >> 3): v for k, b in enumerate(d) if b for i, v in ((0, b >> 4), (1, b & 15)) if v}
+
+
+def pixels(data, fig):
+    """A figure's {(x, y): palette entry}; two sprites that hold one dot in two entries are refused."""
     out = {}
-    for i, p in enumerate(pats):
-        if p is None:
-            continue
-        ox, oy, d = 16 * (i % cols), 16 * (i // cols), data[PAT * p:PAT * p + PAT]
-        if len(d) != PAT:
-            raise ValueError('pattern %d lies outside the pattern banks' % p)
-        for k, b in enumerate(d):
-            if b:
-                x, y = ox + 2 * (k & 7), oy + (k >> 3)
-                if b >> 4:
-                    out[x, y] = b >> 4
-                if b & 15:
-                    out[x + 1, y] = b & 15
+    for ox, oy, p in pieces(fig):
+        for (x, y), v in pattern(data, p).items():
+            if out.setdefault((ox + x, oy + y), v) != v:
+                raise ValueError('pattern %d and another hold one dot in two colours' % p)
     return out
 
 
-def room(px, cols, pats, r):
+def room(px, fig, r):
     """The outline pixels of a figure that its sprites do not hold: empty = the 1-pixel margin is there."""
     body = {p for p, v in px.items() if v != r['outline']}
-    return sorted((x, y) for x, y in figoutline.outline(body)
-                  if not (0 <= x < 16 * cols and 0 <= y and (y // 16) * cols + x // 16 < len(pats)
-                          and pats[(y // 16) * cols + x // 16] is not None))
+    boxes = [(x, y) for x, y, _p in pieces(fig)]
+    return sorted((x, y) for x, y in figoutline.outline(body) if not any(0 <= x - a < 16 and 0 <= y - b < 16 for a, b in boxes))
 
 
 def apply(data, figures, r, rules):
@@ -99,20 +111,19 @@ def apply(data, figures, r, rules):
         if k != '*' and k not in kinds and k not in figures:
             raise ValueError('figures: this game has no "%s" (%s)' % (k, ', '.join(sorted(kinds))))
     out, done = bytearray(data), {}
-    for name, (cols, pats) in sorted(figures.items()):
+    for name, fig in sorted(figures.items()):
         rule = rule_for(rules, name)
-        px = pixels(data, cols, pats)
+        px = pixels(data, fig)
         new = {p: next((rule[q] for q in PARTS if v == r[q] and q in rule), v) for p, v in px.items()}
         if rule.get('outline') and name.split(':')[0] not in r.get('bare', {}) and r['outline'] not in px.values():
-            lost = room(px, cols, pats, r)
+            lost = room(px, fig, r)
             if lost:
                 raise ValueError('figures %s: no margin for an outline (%d pixels)' % (name, len(lost)))
             new.update((p, rule['outline']) for p in figoutline.outline(px))
-        for i, p in enumerate(pats):
-            if p is None:
-                continue
-            ox, oy = 16 * (i % cols), 16 * (i // cols)
-            d = bytes(new.get((ox + x, oy + y), 0) << 4 | new.get((ox + x + 1, oy + y), 0) for y in range(16) for x in range(0, 16, 2))
+        for ox, oy, p in pieces(fig):
+            own = pattern(data, p)                       # a dot another sprite of the figure holds stays that one's
+            dot = lambda x, y: new.get((ox + x, oy + y), 0) if (x, y) in own or (ox + x, oy + y) not in px else 0     # noqa: E731,B023
+            d = bytes(dot(x, y) << 4 | dot(x + 1, y) for y in range(16) for x in range(0, 16, 2))
             if done.setdefault(p, (d, name))[0] != d:
                 raise ValueError('figures %s and %s share a pattern: give both the same' % (done[p][1], name))
             out[PAT * p:PAT * p + PAT] = d
@@ -133,10 +144,40 @@ def dress(nex, mod, rules):
     r = roles(mod)
     if not r:
         raise ValueError('this engine declares no figure parts (docs/ENGINE_CONTRACT.md): the "figures" section cannot be used')
+    if 'made' in r:
+        check_rules(rules)
+        if set(k.split(':')[0] for k in rules) - {'*', *r['kinds']}:
+            raise ValueError('figures: this game has only %s' % ', '.join(sorted(r['kinds'])))
+        new = mod.dress_figures(nex, rules)
+        if len(new) != len(nex):
+            raise ValueError('dress_figures changed the size of the build')
+        old, now = rc.banks(nex), rc.banks(new)
+        return new, [b for b in sorted(old) if old[b] != now[b]]
     raw, at = _read(nex, r), r.get('at', 0)
     new = raw[:at] + apply(raw[at:], mod.paint_figures(nex), r, rules)
     size = len(raw) // len(r['banks'])
     return rc.splice(nex, {b: new[i * size:(i + 1) * size] for i, b in enumerate(r['banks'])})
+
+
+def _check_made(nex, mod, r):
+    """The same promises of an engine whose hooks make the patterns: each part changes alone, for all figures and for one."""
+    bad, last = [], {'*': {'outline': 0}}
+    try:
+        off = dress(nex, mod, last)[0]
+        on = dress(off, mod, {'*': {'outline': r['outline']}})[0]
+        if on == off:
+            bad.append('no figure can have an outline')
+        if dress(on, mod, last)[0] != off:
+            bad.append('the outline does not go as it came')
+        # any entry that shows a change: two of a figure's own may hold one colour
+        one = lambda who, p: next((x for n in range(1, 16) if n != r[p] for x in [dress(on, mod, {who: {p: n}})[0]] if x != on), on)     # noqa: E731
+        for who in ['*', *sorted(r['kinds'])]:
+            got = [one(who, p) for p in PARTS]
+            if len({on, *got}) != 4 and who not in r.get('bare', {}):
+                bad.append('%s: body, inside and outline do not change one by one' % who)
+    except ValueError as e:
+        bad.append(str(e))
+    return bad, '%d kinds, patterns made at run time (%s); %d palette entries free for painting' % (len(r['kinds']), r['made'], len(free(r)))
 
 
 def check(nex, mod):
@@ -148,17 +189,22 @@ def check(nex, mod):
     bad = problems(r)
     if bad:
         return bad, ''
+    if 'made' in r:
+        return _check_made(nex, mod, r)
     data, figs, bare = _read(nex, r)[r.get('at', 0):], mod.paint_figures(nex), r.get('bare', {})
     data = data[:PAT * r['count']] if 'count' in r else data
-    used = {p for _c, ps in figs.values() for p in ps if p is not None}
+    used = {p for f in figs.values() for _x, _y, p in pieces(f)}
     loose = [p for p in range(len(data) // PAT) if p not in used and any(data[PAT * p:PAT * p + PAT])]
     if loose:
         bad.append('patterns in no figure: %s' % loose[:8])
     tight, lined = [], 0
-    for name, (cols, ps) in sorted(figs.items()):
-        px = pixels(data, cols, ps)
+    for name, fig in sorted(figs.items()):
+        try:
+            px = pixels(data, fig)
+        except ValueError as e:
+            return bad + ['%s: %s' % (name, e)], ''
         lined += r['outline'] in px.values()
-        if name.split(':')[0] not in bare and room(px, cols, ps, r):
+        if name.split(':')[0] not in bare and room(px, fig, r):
             tight.append(name)
     if not figs:
         bad.append('no figure')
@@ -195,8 +241,11 @@ def option(mod, out, name, say=print):
         return None
     read = lambda f: open(os.path.join(out, f), 'rb').read()     # noqa: E731
     first = read(d['default'])
-    data = _read(first, r)[r.get('at', 0):]
-    lined = any(r['outline'] in pixels(data, c, p).values() for c, p in mod.paint_figures(first).values())
+    if 'made' in r:
+        lined = dress(first, mod, {'*': {'outline': 0}})[0] != first
+    else:
+        data = _read(first, r)[r.get('at', 0):]
+        lined = any(r['outline'] in pixels(data, f).values() for f in mod.paint_figures(first).values())
     word, rules = ('nooutline', {'*': {'outline': 0}}) if lined else ('outline', {'*': {'outline': r['outline']}})
 
     def twin(f):
@@ -237,7 +286,7 @@ def selfcheck():
     figs = {'man:0': (2, [0, 1]), 'tile': (1, [2])}
     mod = types.SimpleNamespace(RECOLOUR={'roles': r}, paint_figures=lambda n: figs)
     plain, ring = nex(px), nex({**px, **{p: 3 for p in figoutline.outline(man)}})
-    got = lambda n: pixels(_read(n, r), 2, [0, 1])     # noqa: E731
+    got = lambda n: pixels(_read(n, r), (2, [0, 1]))     # noqa: E731
     want(dress(ring, mod, {'*': {'outline': 0}})[0] == plain, 'outline not taken away')
     want(dress(plain, mod, {'*': {'outline': 3}})[0] == ring, 'outline not given')
     g = got(dress(ring, mod, {'*': {'outline': 9}, 'man': {'inside': 5}, 'man:0': {'body': 12}})[0])
@@ -264,6 +313,29 @@ def selfcheck():
     two = types.SimpleNamespace(RECOLOUR={'roles': r}, paint_figures=lambda n: {'a': (2, [0, 1]), 'b': (2, [0, 1])})
     refused('two colours in one shared pattern', lambda: dress(ring, two, {'a': {'body': 5}}))
     want(problems(dict(r, inside=3)) != [] and problems({'banks': (1,)}) != [], 'parts in one entry passed')
+    # sprites on no grid: the second one starts 14 dots on, two columns under the first; the same rules, the same way back
+    def placed(px, xs=(0, 14)):
+        d = b''.join(pack({(x - o, y): v for (x, y), v in px.items() if o <= x < o + 16 and (i == 0 or x >= 16)}, 1) for i, o in enumerate(xs))
+        hdr = bytearray(nex({})[:512])
+        return bytes(hdr) + (d + b'\x11' * PAT).ljust(16384, b'\0')
+    free_ = types.SimpleNamespace(RECOLOUR={'roles': r}, paint_figures=lambda n: {'man': ('at', [(0, 0, 0), (14, 0, 1)]), 'tile': (1, [2])})
+    line = {**px, **{p: 3 for p in figoutline.outline(man)}}
+    want(check(placed(line), free_)[0] == [] and dress(placed(line), free_, {'*': {'outline': 0}})[0] == placed(px), 'placed sprites: outline not taken away')
+    want(pixels(_read(dress(placed(px), free_, {'man': {'outline': 9}})[0], r), ('at', [(0, 0, 0), (14, 0, 1)])) ==
+         {p: 9 if v == 3 else v for p, v in line.items()}, 'placed sprites: outline not given')
+    gap = types.SimpleNamespace(RECOLOUR={'roles': r}, paint_figures=lambda n: {'man': ('at', [(0, 0, 0), (17, 0, 1)]), 'tile': (1, [2])})
+    want(any('margin' in x for x in check(placed(px, (0, 17)), gap)[0]), 'placed sprites with a gap in the margin passed')
+    # patterns made at run time: an engine whose data are three entries and a flag
+    def own(n, rules, parts=PARTS):
+        o = bytearray(n)
+        for q, v in rule_for(rules, 'man').items():
+            if q in parts:
+                o[512 + PARTS.index(q)] = v
+        return bytes(o)
+    m = dict(made='drawn by the hook', kinds=('man',), body=1, inside=2, outline=3)
+    want(problems(m) == [] and check(nex(px), types.SimpleNamespace(RECOLOUR={'roles': m}, dress_figures=own))[0] == [], 'patterns made at run time refused')
+    want(check(nex(px), types.SimpleNamespace(RECOLOUR={'roles': m}, dress_figures=lambda n, u: own(n, u, ('body', 'outline'))))[0] != [], 'a part that cannot be painted passed')
+    want(problems(dict(m, made='yes')) != [] and problems(dict(m, banks=(1,))) != [], 'patterns made at run time with no reason passed')
     # through recolour: the section beside the entries, taken off again by a map without it
     mod.recolour = lambda n, cmap: (ring, {'keys': sorted(cmap)})
     out, info = rc.repaint(mod, plain, {'k': [1, 0, [0] * 8], SECTION: {'*': {'outline': 0}}})

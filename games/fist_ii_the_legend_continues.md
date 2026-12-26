@@ -13,7 +13,7 @@ Stage: B2 passed on 2026-12-24 (beta); B3 is open. Inputs: fist_ii_the_legend_co
 - The column that leaves is kept in column 0 or 31, which the game neither shows nor reads; on Layer 2 the ring of 32 holds it. ULA clip 8-247.
 - Opponents, animals, stars go with the scenery. The player's body, head and shadow have their own offset: what the middle of body and head moved on the screen (-2 to 2: none).
 - New place, black view: no offset. The outline's colour goes with the list's first part and counts as shown only when that was.
-- `Original scroll steps`: one byte (`glide` 0), no way is ever set; the same code and time.
+- `Original scroll steps`: one byte (`gl_on` 0), no way is ever set; the same code and time.
 
 ## Snapshot and start (0b)
 128K; PC 62305 (0xF361); IM 1, DI, I = 0x00; up to 0 bytes below the interrupted SP; border 0. Plain: fist_ii_the_legend_continues.nex: tail at 0x5F16, put back before the game starts (restore_tail): the survey called these 128 bytes unused, but it had seen 15,001 frames; they are the opponents' moves, first run at frame 23,980; 0x5B00-0x5BFF kept (193 bytes the game reads there, first 0x5B00); simulated boot: the engine's own 128K boot check (boot_check).
@@ -148,8 +148,8 @@ Measured on the whole recording, from the address to the last frame that shows a
 - Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.04 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
-- [local: shared later with the other smooth scroller] worked: a Copper list over up to 12 frames as the clock of a smooth scroll, with interrupts off: scroll, Layer 2 and sprites go together, 1 pixel a frame.
-- [local: only this game sends its Copper list in two parts] failed: the first part ended with HALT; the second once came at line 23.7, after the Copper had passed line 23. Now the first part ends with the WAIT the second begins with.
+- [tool asm/lib/glide.asm] worked: a Copper list over up to 12 frames as the clock of a smooth scroll, with interrupts off: scroll, Layer 2 and sprites go together, 1 pixel a frame.
+- [tool nexclash.glidecheck] failed: the first part ended with HALT; the second once came at line 23.7, after the Copper had passed line 23. Now the first part ends with the WAIT the second begins with; the check refuses a list that halts with the view out of its place.
 - [local: a colour that follows the place, on a sprite list the Copper writes] worked: the palette entry goes with the sprite list and counts as shown only when the list was; a list replaced before its line loses nothing. 1,788 forced views, two broken builds caught.
 - [kb lesson.plot-off-screen-through-rom-rows: DE = 0 at the one call] worked: the picture routine draws into ROM instead of a scratch page: writes are lost, time and R stay exact. Evidence: 20,000 frames replayed, no desync.
 - [kb lesson.invisible-bitmap-ink-equals-paper: pillars and black walls] worked: cells with ink and paper of one colour hide a figure drawn in ink and paper: count them under the figures before a sprite goes in front. Over 10,000 here.
