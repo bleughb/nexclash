@@ -36,7 +36,7 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - View: the middle third, lines 64-127, whole width. 0x6914: clean scene 0x8E20 to the work page 0x9800 (both laid out like a screen third), the two seated women 0x97A0, the two fighters, then 0x6955 copies 2,048 bytes to 0x4800. Nothing scrolls; the scene is drawn once by 0x8351.
 - Records: 0x66BD (left man) and 0x67CA (right man): +0/1 work address of the bottom line, +2 column, +3 facing (0 = mirrored), +6 picture in bits 0-5; bits 6-7 ask for one step of a column, done by the plotter itself. The same after both plotters as inside them (18,772 of 18,772), so one look at 0x6955 is enough.
 - Order: 0x6923-0x6953: tables 0x6964 and 0x696E by the two moves decide who is drawn last, in front.
-- Pictures: table 0x658C + 4 x number: address of the rows, address of the mask. Rows from the bottom up: a count, then for each row a byte (first column, width x 16; 0 = empty) and the ink bytes; the mask bytes stand in one stream. Mirrored: from 13 columns to the right, going left. 1-52 the fighter, 53 the seated woman, drawn into a new scene by 0x612D; 686 tiles of 16 x 16 in all.
+- Pictures: table 0x658C + 4 x number: address of the rows, address of the mask. Rows from the bottom up: a count, then for each row a byte (first column, width x 16; 0 = empty) and the ink bytes; the mask bytes stand in one stream. Mirrored: from 13 columns to the right, going left. 1-52 the fighter, 53 the seated woman, drawn into a new scene by 0x612D; 642 tiles of 16 x 16 in all, each with a dot of room round the drawing.
   CORRECTED 2026-12-26: picture 53, the seated woman, decodes with the same format as the fighters (49 rows, up to 5 bytes, rows at 0xFDFB, mask at 0x7F53; drawn twice by 0x66DB, facing each way); the step that lists pictures had left it out.
 - Pixel rule: left man (work AND mask) OR (ink AND mask); right man (work AND mask) OR ink. Mask 0 = the body, light; ink = black lines, trousers' pattern, stick and shadow; mask 1 without ink = scenery.
 - Routine 0x66DB: figure plotter. Evidence: 0x674D LD (HL),A
@@ -50,14 +50,15 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - Design, hook 2 (0x6955-0x695F, 11 bytes, interrupts off): at 28 MHz: patterns of both men from the library to the half of sprite memory not on show (40 tiles at most, none left over from the last picture), the later-drawn man in front; wait for line 128 if the beam is between line 40 and there; copy the spare page to 0x4800; switch the sprites, star and hit mark off; wait out the original's 43,033 to 57,829 T (the LDIR under the beam: a table by the line it starts at); leave BC = 0, DE = 0x5000, HL = 0xA000, R as the original.
   OPEN 2026-12-26: the wait of 43,033 to 57,829 T is from a model of memory waits that no check has measured (the simulator used has none: 43,047 T flat from 0x6955 to its return). Measure it on an emulator with memory waits before the speed figure is trusted.
 - Design, hook 3 (the CALL 0x71B2 at 0x7173, interrupts on): runs 0x71B2, then puts the star's sprite at (0x70D3) with the picture 0x70B3 + 8 x (0x70D5+3). The game's own black star stays on the ULA exactly under it, the shadow stays on the ULA.
-- Design, hook 4 (0x631A becomes 0x7E, same time; 0x6328 LD (DE),A and 0x6329, 5 bytes, interrupts on): the hit mark is a sprite of the 8 bytes at 0x626C at the cell DE; its coloured square is not written; (0x626A) is.
+- Design, hook 4 (0x6328 LD (DE),A and 0x6329, 5 bytes, interrupts on): the hit mark is a sprite of the 8 bytes at 0x626C at the cell DE. The game still draws its black dots (0x631A runs: its A is compared), hidden under the sprite; its coloured square is not written; (0x626A) is.
 - Design, hook 5 (0x7380-0x7386, 7 bytes, and 0x73A2-0x73A6, 5 bytes): a star that hits: the original turns its cell red or green on bright yellow for the sound; here the star's sprite turns that colour and back; the second place still writes 0x30 as the original.
 - Design, hook 6 (0x8399 LD BC,0x0020 in 0x8351): in the second third the sprites' window loses the row of cells just painted, from the top; at the last row the sprites are off.
 - Which display lines: the original's copy starts anywhere (middle line 56) and takes 0.7 frames, first top lines of all cells, so it tears. The build changes the view in one go below line 128: figure rows against the original, none more than one frame off (one early 2,496, one late 50,714 of 236,417).
 - replay proof: 9386 pictures, 18772 figures (with 3500 stars and shadows, 164 sparks), 0 unexplained; changes 18 scenes, early 0, late 0 by more than one frame (figure rows one frame early 2496, one late 50714 of 236417); scenes forced: 53 runs of real play from 15 places and from the menu with every control, one and two players (115,682 pictures, 0 differ but one passage of the game itself: two passes with picture number 0, see Not understood), lost lives, game over, high score, quit, menu, second game; not reached: none; not understood: why the game once had picture number 0
 - Sprite memory: at most 40 tiles on show: two halves of 64 patterns in turn hold them with star and hit mark.
-- Library: made by the build from the game's table: 686 tiles of 2 bits a pixel, 64 bytes each: 43K in extra pages; mirrored by the sprite's own mirror bit.
+- Library: made by the build from the game's table: 642 tiles of 16 x 16 in 4 bits (128 bytes each: 80K) in extra pages; mirrored by the sprite's own mirror bit.
 - Pace: its own run time, no HALT: 197,000 to 418,000 T a pass, middle 234,000 (3.4 frames). The plotters run in full; hook 1 (5,400 T) and the patterns (14,000 T) come out of the copy's time (with memory waits 51,453 T or more in the 100 longest passes): in the middle 29,422 T are left; in 305 of 9,386 passes the wait for line 128 overruns by at most 1,479 T, 0.6% of a pass. Expected 1.00.
+- Pace, the wait: the first copy of a run is made by the game's own LDIR at 3.5 MHz and timed by the raster line: with memory waits the table is used from then on, without them (the toolkit's simulator, some emulators) 192 lines. Hook 1's own lines are timed each pass and taken off the wait.
 - Interrupts: IM 1, the ROM's handler; off from 0x6914 to 0x6960, on elsewhere. Hooks 3 to 6 keep them off for their own short time. No hook stands over EI, HALT or DI.
 - Paging: none, 48K.
 - ROM (checked 2026-12-26 over the whole recording): read by 0x6203, 0x712E, 0x7392, 0x782E, 0x7AAB and the interrupt; 0x03B5 run from 0x8004.
@@ -67,16 +68,16 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - Sound: delay loops on port 0xFE (0x61A8, 0x7396, ROM 0x03B5), none inside a hook: they run at 3.5 MHz.
 - Memory scan: 0x5D50-0x5FCF zeros: never read, written or run in the whole recording and nine runs of forced play: the place for the start-up tail. 0x5C78-0x5C7A is the ROM's frame counter.
 - Reads its own picture: no: the whole recording with the fighters taken out of the work page and of the screen at every pass: all memory equal at 8,654 places but three dead bytes under the stack (0x6001, 0x6002).
-- Build's own bytes: 0x6923-0x6925, 0x6955-0x695F, 0x7174-0x7175, 0x631A, 0x6328-0x632C, 0x7380-0x7386, 0x73A2-0x73A6, 0x8399-0x839B; nothing reads them.
+- Build's own bytes: 0x5F49-0x5F4E: written by 0x5E00-0x5F47; read by 0x5E00-0x5F47, 0x0000-0x07BF: the stubs' own variables (R, the mark's colour and cell) in RAM the game never reads or writes; the patched sites differ at the start and need no range.
 - Nearest finished game: fist_ii_the_legend_continues (two fighters over a still scene). Different here: the game's plotters run on and the picture before them is kept.
-- Default 1: met: both fighters, star and hit mark are sprites, solid.
+- Default 1: not covered: 0x71DD draws only the thrown star's shadow on the ground (its one caller is 0x7193), no figure: it stays on the screen. Both fighters, the star and the hit mark are sprites, solid.
 - Default 2: met: scenery, seated women, texts, scores, life marks, the star's shadow stay on the ULA.
 - Default 3: met: the game's own order of the two men; star and hit mark in front of them, as drawn.
 - Default 4: met: one fixed colour a kind: left man black (the ground's colour inside), right man bright red (his side's colour in the score panel), star black as drawn (the ground's colour round it), hit mark bright red or bright green as the original's own ink. Provisional. One table, no hook knows a colour.
   CORRECTED 2026-12-26: was "left man dark white", is "left man black (the ground's colour inside)", proven by the screens of the recording and the standing colour rule.
   CORRECTED 2026-12-26: was "right man bright red", is black lines with the ground's colour inside, the same for both men; white body for the left man and red for the right only in the option `Coloured fighters` (paint tables).
 - Default 5: not covered: figures stay exactly as long as the original shows them
-- Player colour: black as drawn (game ink 0, bright 0), the ground's dark yellow inside, with a 1-pixel black outline by default (NXC option `No figure outlines`)
+- Player colour: game ink 0, bright 0: the game draws both men as black lines (PAPER 6 INK 0 in the view, frame 1492); the ground's dark yellow inside, a 1-pixel black outline by default (NXC option `No figure outlines`)
   CORRECTED 2026-12-26: was "dark white", is black lines on the dark yellow ground (84 %); the paragraph on Default 4 and the outline line read accordingly for the left man, proven by the screens of the recording and the standing rule (a character keeps the original's own colour). Outline and its margin stay switchable.
 - Player figure: frame 1492, 96,71-167,127: the left man, record 0x66BD, picture 42, stick and shadow in the box
 - Figure outline: mask: 1 pixel, black, above, below, left and right. The original already draws black lines round most of the body; the outline closes the gaps. Default on; NXC option `No figure outlines`, off
@@ -101,7 +102,7 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - Draws 0x6339, 0x6379: the two seated women, stays.
 - Draws 0x691E, 0x695E: copies of the view, stays, scenery alone.
 - Draws 0x71E1: star, sprite; its shadow, stays.
-- Draws 0x631A-0x6328: hit mark, sprite; its square is left out.
+- Draws 0x631A-0x6328: hit mark, sprite over the game's own dots; its square is left out.
 - Draws 0x7386: the hit star's square, left out, the sprite turns colour.
 - Draws 0x73A5, 0x7CC8, 0x5B43, 0x6BC0: the ground's colour put back, stays.
 - Draws 0x83BA-0x83E5, 0x8414, 0x83F2, 0x8A21-0x8A29, 0x8A48, 0x8A89: new scene, its colours and the belt's name, erases the men row by row, stays.
@@ -127,7 +128,7 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - Design asks: effects, outlines, colour differs
 - Pace start: 50-59:ENTER; 400-420:ENTER; 800-820:ENTER
 - Pace keys: D
-- Pace pass: 0x6914
+- Pace pass: 0x7CA9
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
@@ -136,6 +137,8 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - [local: the display switch of this game's one copy at 0x6955] worked: a game that composes scene and figures in a work page: keep that page as it stands before the first figure, let the figure plotters run on, and send the kept copy: no redirect, no changed plotter, time and R exact.
 - [local: a stop on the edge of a recorded frame] failed: the replay reported one drawing twice, 10 pixels wrong in 2 pictures; the second report has to be dropped by its registers.
 - [local: edge states made up for a recording's gaps] failed: values the game cannot hold made the original draw rubbish and read as build faults; take each value's limits from the code that changes it.
+- [local: a snapshot taken inside a BASIC program whose game code sits at 0x5B00] failed: the .nex started with the loader's own bytes at 0x5B00-0x5BFF and the game, which runs code there (0x5B01), broke; fixed by keep_printer_buffer: the start stub puts the page back.
+- [local: a wait that stands in for the original's copy, whose length depends on memory waits] worked: the build times one real copy and picks the matching wait, so it keeps the original's pace with and without memory waits; a fixed table alone read 7 % slow in the simulator.
 
 ## Friction
 - reuse: [none: no code written]
@@ -157,3 +160,4 @@ GATE: CHECK - 2 CALL site(s) to these routines, in code that ran, were never rea
 - 2026-12-24 stage A1 (design, replay proof over the whole recording).
 - 2026-12-26 stage B1 (hooks, engine, replay and edge checks).
 - 2026-12-26 B1: rule faults of the sites table fixed (same bytes); paint file support, palettes moved to the hook page (default look unchanged).
+- 2026-12-26 B2 repairs: the wait fits the machine and takes off hook 1's time; the game draws the mark's dots itself again; Pace pass is the bout's pass; own bytes declared.

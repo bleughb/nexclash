@@ -17,7 +17,7 @@ from . import recolour as recolour_mod
 T = sitetable.load('sai_combat')
 S = T.site
 KEEP, COPY, AFTER, STARCALL = S('local.view.keep'), S('local.view.copy'), S('local.view.after'), S('local.star.call')
-MARKIN, MARKDRAW, MARKATTR = S('local.mark.enter'), S('local.mark.draw'), S('local.mark.attr')
+MARKIN, MARKATTR = S('local.mark.enter'), S('local.mark.attr')
 HITON, HITOFF, ROW = S('local.star.hit_on'), S('local.star.hit_off'), S('local.scene.row')
 STUB, TAIL = S('local.scratch.stubs'), S('local.start.tail')
 PICTURES, VSTACK = S('local.table.pictures'), S('local.verify.stack')
@@ -28,7 +28,7 @@ STUB_SIZE = 0x180                       # not-address: bytes kept for the stubs
 NPIC = 53                               # not-address: pictures 1-52 the fighter, 53 the seated woman
 PG_HOOK = 32                            # not-address: 8K page (asm)
 BANK0 = PG_HOOK // 2
-PINFO, TILES, KEPT, LINES, SMALL = 0x800, 0x9C0, 0x1000, 0x1800, 0x1A00    # not-address: offsets in the hook page (asm)
+PINFO, TILES, KEPT, LINES, SMALL = 0x800, 0x9C0, 0x1000, 0x1800, 0x1E80    # not-address: offsets in the hook page (asm)
 LBASE = 100                             # not-address: (asm)
 PALS, OUTLINED = 0x1C00, 0x1C00 + 75    # not-address: offsets in the hook page: the palettes (asm), then 1 = built with outlines
 PAGE = 0x2000                           # not-address: an 8K page
@@ -50,7 +50,10 @@ PAINTS = (0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0xE0, 0x1C, 0xFC, 0xFF)
 NAME = 'sai_combat'
 COLOURS = 'docs/profiles/sai_combat_colours.json'
 RECOLOUR = dict(game=NAME, output='sprites', colours=COLOURS, clear=True,
-                note='the figures\' patterns: key man|star|mark:picture:line:byte')
+                note='the figures\' patterns: key man|star|mark:picture:line:byte',
+                # pattern values: 1 the drawing, 2 the body's fill, 3 the outline, 4 ink inside the body; the bytes from
+                # SMALL in the hook page: two star pictures, the mark, spare, then the library pages
+                roles=dict(banks=tuple(range(BANK0, BANK0 + 6)), at=SMALL, body=1, inside=2, outline=3))
 
 
 def palettes(coloured=False):
@@ -151,6 +154,10 @@ def tiles(pix, outline, no=0, ent=None):
     if not outline:                     # a ring pixel: no value, its tile stays: the option changes pattern bytes only
         pix = {k: 0 if v == 3 else v for k, v in pix.items()}
     pix = painted('man', no, pix, ent)
+    for (x, y), v in list(pix.items()):
+        if v and v != 3:                # room for a painted outline round the drawing's own lines too: no value, its tile stays
+            for p in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                pix.setdefault(p, 0)
     bx0 = min(x for x, _ in pix)
     top = max(y for _, y in pix)
     cells = collections.defaultdict(lambda: bytearray(128))
@@ -281,7 +288,6 @@ class Patch:
             (KEEP, exp('local.view.keep'), call('s_keep', b'')),
             (COPY, exp('local.view.copy'), call('s_show', b'\x18\x06' + bytes(6))),
             (STARCALL, exp('local.star.call'), call('s_star', b'')),
-            (MARKDRAW, exp('local.mark.draw'), b'\x7E'),
             (MARKATTR, exp('local.mark.attr'), call('s_mark', bytes(2))),
             (HITON, exp('local.star.hit_on'), call('s_hon', bytes(4))),
             (HITOFF, exp('local.star.hit_off'), call('s_hoff', bytes(2))),
@@ -312,6 +318,27 @@ def recolour(nex, cmap):
     pages += [bytes(PAGE)] * (len(pages) & 1)
     out, changed = recolour_mod.splice(nex, {BANK0 + i // 2: pages[i] + pages[i + 1] for i in range(0, len(pages), 2)})
     return out, {'banks changed': changed}
+
+
+def paint_figures(nex):
+    """Every picture's patterns for a paint file's "figures" part -> {'kind:picture': ('at', [(x, y, pattern)])}; dots from the
+    picture's corner. Pattern 0 is at SMALL in the hook page (star, star, mark); the library pages follow it."""
+    banks = recolour_mod.banks(nex)
+    page, out = banks[BANK0][:PAGE], {}
+    lib = (PAGE - SMALL) // 128                  # not-address: patterns between SMALL and the first library page
+    s8 = lambda v: v - 256 if v > 127 else v     # noqa: E731
+    for no in range(1, NPIC + 1):
+        n, pg, al, ah, ll, lh = page[PINFO + 8 * no:PINFO + 8 * no + 6]
+        if not n:
+            continue
+        first = lib + 64 * (pg - PG_HOOK - 1) + ((al | ah << 8) - PAGE) // 128    # not-address: 64 patterns a page
+        lp = ll | lh << 8
+        at = [(s8(page[lp + 2 * i]), s8(page[lp + 2 * i + 1])) for i in range(n)]
+        x0, y0 = min(x for x, _ in at), min(y for _, y in at)
+        out['%s:%d' % ('man' if no < NPIC else 'woman', no)] = ('at', [(x - x0, y - y0, first + i) for i, (x, y) in enumerate(at)])
+    for i, name in enumerate(('star:0', 'star:1', 'mark:0')):
+        out[name] = ('at', [(0, 0, i)])
+    return out
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -451,6 +478,8 @@ class Rig:
         sim.registers[12], sim.registers[24] = VSTACK, patch.setup_call
         self.nx.start(sim, 0)
         _run(sim, 0)
+        # the recording is checked with the 48K's memory waits (the table of copy_t); the toolkit's own simulator has none
+        self.nx.pages[PG_HOOK][self.patch.syms['v_cont']] = 1
 
     def sim(self, mem, regs):
         sim = self.Sim(mem, {})
@@ -560,7 +589,9 @@ def check_event(rig, c, mem64, R, fail):
             fl.append('star or mark left on')
         if any(64 <= n < 128 for n in nx.writes):
             fl.append('sprites written with the beam on the view')
-        want = copy_t(R[25] % FRAME)
+        keepn = rig.patch.syms['v_keepn']
+        keepn = nx.pages[PG_HOOK][keepn] | nx.pages[PG_HOOK][keepn + 1] << 8
+        want = copy_t(R[25] % FRAME) - keepn * LINE     # the scene's keeping at hook 1 comes out of the wait
         d = int(t - want)
         c['time: passes over by 2 lines or more'] += d > 2 * LINE
         c['time: most T over'] = max(c['time: most T over'], d)

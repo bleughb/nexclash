@@ -61,19 +61,19 @@
   },
   "sprites": {
    "file": "sai_combat_sprites.nex",
-   "md5": "24ec9e59a60a1a9873aff700d9a422f5"
+   "md5": "ac8b0fad77f8a7f0c38e31c7e65c8f0a"
   },
   "nooutline": {
    "file": "sai_combat_nooutline.nex",
-   "md5": "6080b0a768f63a303671300188649606"
+   "md5": "c71273b56ca51e0cdddd281eb2d6c275"
   },
   "coloured": {
    "file": "sai_combat_coloured.nex",
-   "md5": "ddb4758e8754bc11b2453a8f49dc9665"
+   "md5": "b3feba9120f57d72feb98aa392e4af51"
   },
   "coloured_nooutline": {
    "file": "sai_combat_coloured_nooutline.nex",
-   "md5": "4edbc603c751f67fae6e544227c5dcdd"
+   "md5": "3402ca9c5514a15a3330c6a62a9bc988"
   }
  },
  "repro": [],
@@ -130,12 +130,12 @@
   "next_experiment": "hardware: the figures show, exit 0"
  },
  "built_from": {
-  "sources": "06c0e1924a7669f8",
+  "sources": "749b976814f916e1",
   "outputs": {
-   "sprites": "24ec9e59a60a1a9873aff700d9a422f5",
-   "nooutline": "6080b0a768f63a303671300188649606",
-   "coloured": "ddb4758e8754bc11b2453a8f49dc9665",
-   "coloured_nooutline": "4edbc603c751f67fae6e544227c5dcdd"
+   "sprites": "ac8b0fad77f8a7f0c38e31c7e65c8f0a",
+   "nooutline": "c71273b56ca51e0cdddd281eb2d6c275",
+   "coloured": "b3feba9120f57d72feb98aa392e4af51",
+   "coloured_nooutline": "3402ca9c5514a15a3330c6a62a9bc988"
   }
  },
  "results": [
@@ -145,7 +145,139 @@
    "scope": "the whole recording, 45,387 frames",
    "evidence": "games/sai_combat.md#patch-plan-standard-4-5",
    "status": "pass",
-   "build": "24ec9e59"
+   "build": "ac8b0fad"
   }
- ]
+ ],
+ "verified": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/sai_combat_hooks.asm": "59338516a34d5593",
+   "docs/profiles/sai_combat.json": "d17462f71a151048",
+   "docs/sites/sai_combat.json": "6a33ad5057396d69",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/sai_combat.py": "6f0820e2db254130",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "807b18e77a9d6c96",
+   "proof": "1ee664b42f910999",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "c1b82fb38338fe05"
+  },
+  "date": "2026-12-26",
+  "accepted": "sai_combat",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at each event where the original colours a square for a figure (the hit mark, the star's hit), that colour cell after the original's code and after the build's, each against the cell before the event",
+   "checked": 233,
+   "figure": 0,
+   "original": 233
+  }
+ },
+ "checked": {
+  "deps": {
+   "asm/lib/hlib_iff.asm": "b63b400926847660",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "asm/sai_combat_hooks.asm": "59338516a34d5593",
+   "docs/profiles/sai_combat.json": "d17462f71a151048",
+   "docs/sites/sai_combat.json": "6a33ad5057396d69",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "d743e17d853f8078",
+   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/sai_combat.py": "6f0820e2db254130",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "807b18e77a9d6c96",
+   "proof": "1ee664b42f910999",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "c1b82fb38338fe05"
+  },
+  "date": "2026-12-26",
+  "accepted": "sai_combat",
+  "via": "registered",
+  "visible_colour": {
+   "method": "at each event where the original colours a square for a figure (the hit mark, the star's hit), that colour cell after the original's code and after the build's, each against the cell before the event",
+   "checked": 233,
+   "figure": 0,
+   "original": 233
+  }
+ }
 }

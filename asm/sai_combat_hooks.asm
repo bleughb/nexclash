@@ -134,6 +134,7 @@ s_wipe: ld bc,0x20                             ; not-address: one row of cells
         WRAP h_wipe, D_WIPE
         ret
 
+        db 0                                   ; the last RET and the variables lie apart (the divergence check reads the byte after it)
 HLIB_V_R:
         ds 3
 v_a:    db 0
@@ -149,6 +150,8 @@ h_keep: ld (v_sp),sp
         push de
         push hl
         HLIB_SPEED_IN_SP
+        call rline                              ; this hook's own lines: h_show's wait is that much shorter
+        ld (v_k0),hl
         ld hl,SITE_LOCAL_WORK_VIEW
         ld de,KEPT
         ld bc,0x800                            ; not-address: a third's pixels
@@ -173,6 +176,10 @@ h_keep: ld (v_sp),sp
         xor a
 .set:
 !neg_order: ld (v_front),a
+        call rline
+        ld de,(v_k0)
+        call since
+        ld (v_keepn),hl
         HLIB_SPEED_OUT_SP
         pop hl
         pop de
@@ -201,6 +208,14 @@ rline:  ld bc,HW_PORT_NEXT_REG_SELECT
         and 1
         cp h
         jr nz,rline
+        ret
+
+; HL = the line now, DE = an earlier line -> HL = the lines between them
+since:  or a
+        sbc hl,de
+        ret nc
+        ld de,312                              ; not-address: lines of a 48K frame
+        add hl,de
         ret
 
 h_show: ld (v_sp),sp
@@ -263,11 +278,46 @@ h_show: ld (v_sp),sp
         jr c,.attr
         ld a,64
         call clip
+        ld a,(v_cont)
+        or a
+        jr nz,.known
+        ; the first time: the original's copy at 3.5 MHz, timed, says whether this machine has memory waits
+        HLIB_SPEED_OUT_SP                       ; the game's own speed, as for the original's copy
+        call rline
+        ld (v_k0),hl
         ld hl,KEPT
+        ld de,SITE_LOCAL_VIEW_SCREEN
+        ld bc,0x800                            ; not-address: a third's pixels
+        ldir
+        call rline
+        HLIB_SPEED_IN_SP                       ; BC and A only
+        ld de,(v_k0)
+        call since
+        push hl
+        ld hl,(v_k0)
+        ld de,LINES
+        add hl,de
+        ld a,(hl)
+        add a,LBASE - 19                       ; not-address: half the least difference between the two
+        pop hl
+        ld e,a
+        ld d,0
+        or a
+        sbc hl,de
+        ld a,1                                 ; 1: with memory waits
+        jr nc,.meas
+        inc a                                  ; 2: without
+.meas:  ld (v_cont),a
+        jr .done
+.known: ld hl,KEPT
         ld de,SITE_LOCAL_VIEW_SCREEN
         ld bc,0x800                            ; not-address: a third's pixels
 !neg_copy: ldir
         ; wait out the original copy: its length in lines by the line it started at
+        ld a,(v_cont)
+        ld hl,192                              ; not-address: lines of the copy without memory waits (43,008 T)
+        cp 2
+        jr z,.need
         ld hl,(v_line0)
         ld de,LINES
         add hl,de
@@ -275,19 +325,18 @@ h_show: ld (v_sp),sp
         ld h,0
         ld de,LBASE
         add hl,de
+.need:  ld de,(v_keepn)
+        or a
+        sbc hl,de
         ld (v_need),hl
 .wait:  call rline
         ld de,(v_line0)
-        or a
-        sbc hl,de
-        jr nc,.pos
-        ld de,312                              ; not-address: lines of a 48K frame
-        add hl,de
-.pos:   ld de,(v_need)
+        call since
+        ld de,(v_need)
         or a
         sbc hl,de
 !neg_wait: jr c,.wait
-        HLIB_SPEED_OUT_SP
+.done:  HLIB_SPEED_OUT_SP
 !neg_ix: pop ix
         ld sp,(v_sp)
         ret
@@ -612,6 +661,9 @@ v_y:    db 0
 v_x:    dw 0
 v_line0: dw 0
 v_need: dw 0
+v_k0:   dw 0
+v_keepn: dw 0
+v_cont: db 0                                   ; 0 not yet timed, 1 memory waits, 2 none
 list:   ds 40 * 5
 code_end:
         ASSERT code_end <= 0x07C0
@@ -651,7 +703,7 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
         ld a,PAT_STAR / 2
         ld bc,HW_PORT_SPRITE_SLOT
         out (c),a
-        ld hl,0x1A00                            ; not-address: the three small patterns in the hook page
+        ld hl,0x1E80                            ; not-address: the three small patterns, at the hook page's end (paint_figures)
         ld de,384                               ; not-address: 3 x 128
 .u:     ld a,(hl)
         out (0x5B),a
