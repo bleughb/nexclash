@@ -232,6 +232,24 @@
    "note": "pointer to the pod's place, the same form"
   },
   {
+   "name": "local.sky.colour",
+   "kind": "value",
+   "value": "0x6CEF",
+   "note": "the colour of this level's empty cells (0x9BAF, at each start of a level or life): 6, 4, 5, 7, 2, 3 for levels 1 to 6; ship, pod, shield, tether and shots are drawn in it. The land's cells have the same with BRIGHT, or 0x40 while unlit (0x6CCD)"
+  },
+  {
+   "name": "local.round",
+   "kind": "value",
+   "value": "0x5B0E",
+   "note": "the round, 1 to 24: the six levels four times, unlit land from 13"
+  },
+  {
+   "name": "local.round.start",
+   "kind": "value",
+   "value": "0x99A0",
+   "note": "CALL 0x9AF5, JP 0x9A02: the round of local.round is set up and begins; the forced rounds of the check start here"
+  },
+  {
    "name": "local.angle",
    "kind": "value",
    "value": "0x6D27",
@@ -289,7 +307,7 @@
    "name": "local.shield.turn",
    "kind": "value",
    "value": "0x88FB",
-   "note": "0 in the pass that draws the shield, 1 in the other"
+   "note": "turned by 0x88D2 in every pass with the shield held: 1 before the pass that draws the ring, 0 before the one that leaves it out"
   },
   {
    "name": "local.swings",

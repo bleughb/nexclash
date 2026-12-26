@@ -577,7 +577,8 @@ T_WIPE_FREE EQU 524             ; not-address
         out (0x57),a            ; not-address: the sprite attribute port
         ENDM
 ; shield, pod, ship: sprites 0-11
-figures: ld bc,HW_PORT_SPRITE_SLOT
+figures: call ink
+        ld bc,HW_PORT_SPRITE_SLOT
         xor a
         out (c),a
         ld de,(SITE_LOCAL_MID)  ; E = y up, D = x
@@ -593,6 +594,9 @@ figures: ld bc,HW_PORT_SPRITE_SLOT
         ld a,(SITE_LOCAL_SHIELD_KEY)
         or a
         jr nz,.noring
+        ld a,(SITE_LOCAL_SHIELD_TURN)   ; the game draws it every second pass: 1, this is the one
+        or a
+.negturn: jr z,.noring
         ld a,(SITE_LOCAL_ANGLE)
         ld l,a
         ld h,0
@@ -646,6 +650,31 @@ figures: ld bc,HW_PORT_SPRITE_SLOT
         ld e,C_SHIP
 
         jr quad
+
+; the lines of ship, pod, shield and own shots have the colour of this level's sky cells, as the original draws them: from the
+; game's own byte, written when it changes. AF, BC, DE, HL lost
+ink:    ld a,(SITE_LOCAL_SKY_COLOUR)
+        and 7
+        ld hl,V_INK
+        cp (hl)
+        ret z
+        ld (hl),a
+        ld e,a
+        ld d,0
+        ld hl,inks
+        add hl,de
+        ld c,(hl)
+        ld a,1                  ; not-address: entry 1 of the first four figure types
+        ld b,4
+.k:     nextreg 0x40,a
+        ld l,a
+        ld a,c
+        nextreg 0x41,a
+        ld a,l
+        add a,16
+        djnz .k
+        ret
+inks:   db 0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6     ; the Spectrum's colours, not bright
 
 ; B, C = the pod's middle. AF, DE, HL lost
 pod_place: ld de,(SITE_LOCAL_MID)
@@ -1065,6 +1094,7 @@ V_SEEN  EQU 0x3F14              ; not-address: the enemy shot in work was in the
 V_SLOT  EQU 0x3F15              ; not-address: the sprite being written
 V_PODON EQU 0x3F1A              ; not-address: the pod is on the screen
 V_EDGE  EQU 0x3F19              ; not-address: what V_SHOWN gets: 1, or 2 for an arm on the edge
+V_INK   EQU 0x3F1B              ; not-address: the colour the figures have now, 0-7
 V_DO    EQU 0x3F16              ; not-address: JP to what `walk` does with each record
 V_SHOWN EQU 0x3E00              ; not-address: a byte a sprite number: the shot is shown
 V_RET   EQU 0x3F12              ; not-address: the wipe's caller
@@ -1121,10 +1151,10 @@ up:     ld hl,0x6000            ; not-address: memory slot 3, setup only
         db 0,body,0x00,0x00,0x02,0xA0,0xA2,0x14,0x16,0xB4,0xB6,0xE0,0x1C,0x1F,0xFC,0xFF
         ENDM
 palette:
-        TYPE 0xB6               ; ship (the player): dark white
-        TYPE 0xFC               ; pod: bright yellow
-        TYPE 0x1F               ; shield: bright cyan
-        TYPE 0xFF               ; own shots: bright white
+        TYPE 0xB4               ; ship (the player): the first level's yellow; `ink` gives these four each level's colour
+        TYPE 0xB4               ; pod
+        TYPE 0xB4               ; shield
+        TYPE 0xB4               ; own shots
         TYPE 0xE0               ; enemy shots: bright red
 setup_end:
 
