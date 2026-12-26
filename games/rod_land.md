@@ -5,7 +5,7 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 
 ## Snapshot and start (0b)
 128K; PC 36036 (0x8CC4); IM 2, DI, I = 0x88; up to 36 bytes below the interrupted SP; border 0. Plain: start.nex: tail at 0x5B00 (printer buffer never used by the game); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
-- Start-state warnings (survey): snapshot may be taken mid bank swap: the stack returns to 0xC000+ with a CALL before it in bank 0, none in the paged bank 3; BANKM (0x5B5C) says bank 0, 7FFD has bank 3: saved between a 7FFD write and its BANKM copy, or the game keeps no BANKM. Handled by: the build starts from the file at the menu, or from the recording's first snapshot for tests: the run reads 0xC000+ by bank; the recording starts inside the interrupt handler, the listed snapshot is at the menu.
+- Start-state warnings (survey): snapshot may be taken mid bank swap (BANKM says bank 0, 7FFD has bank 3). Handled by: the build starts from the file at the menu, or for tests from the recording's first snapshot; the run reads 0xC000+ by bank.
 - Recording proof: 434/437 chunks of Rod-Land (1991)(Storm)(128K).z80 in the recording's start RAM (99%; needs 188): proved, the recording holds the file to process
 
 ## Suitability and coverage (stage 0)
@@ -46,7 +46,7 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - Routine 0xB392: attribute writer. Evidence: 0xB3A3 LD (HL),A
 - Routine 0xB584: other. Evidence: 0xB59D LD (DE),A
 - Routine 0xB53E: rectangle filler. Evidence: 0xB55C LD (DE),A
-- Chosen: patch.restore-speed (28 MHz in the hooks, the caller's speed back); patch.display-atomic-switch (figures, bosses and screen change in the border, right after the HALT); patch.preserve-r (0xB152 LD A,R makes the random number 0xB150). Rejected: patch.xor-overlay-keep-ula (nothing is drawn by XOR but the panel's colours). Changed in the build: optimise.pattern-cache is chosen (it was rejected for one pattern place a record): 1,130 different tiles do not fit in the 128 places.
+- Chosen: patch.restore-speed (28 MHz in the hooks, the caller's speed back); patch.display-atomic-switch (figures, bosses and screen change after the HALT); patch.preserve-r (0xB152 LD A,R makes the random number 0xB150). Rejected: patch.xor-overlay-keep-ula (nothing is drawn by XOR but the panel's colours). Changed in the build: optimise.pattern-cache is chosen: 1,130 different tiles do not fit in the 128 places.
 - Design, a pass (as built): the game draws cells only. 0x99CE jumps to e_list: it reads the records in the game's order, sends the patterns not yet in pattern memory to places no sprite on show uses, makes the sprite list, gives back the plots' time and R count and goes on at 0x9B41. 0xB895 (one boss box) sets a window on a ready Layer 2 picture; 0xB74B (six crocodiles) copies the boxes that changed into the hidden one of two Layer 2 pictures. 0x98DE jumps to e_show: after the HALT and before the OUT that changes the screens the attributes and Layer 2 change together. 0x943B drops the list not yet shown.
 - Design, the order: ULA cells, Layer 2 bosses, then sprites: the eight front cells of scene 30, ladders, player one, player two, 16 x 16 records, wands, enemies, balls, swing lines, blast: the later one in front.
 - Default 1: met: every figure as hardware sprites with 4-bit patterns out of a cache of 128 places (1,130 different tiles are ready in memory; most sprites in one picture 35 in the scenes measured); bosses on Layer 2, because they are up to 168 x 114 dots
@@ -60,24 +60,26 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - Player colour: game ink 7, bright 1: the girl is bright white on black in every scene (93 % of her lit dots over the whole recording; the other 7 % are the time when the game dims the whole play area, cells and all). Her own colour stays (0xFF).
 - Outline choice: black, 1 pixel: girl, ladders and platforms are the same bright white, and without the line she runs into them. The game's own masks draw nearly all of it.
 - Player figure: frame 1279, 101,105-122,126: record 0x97CE, pictures 0 to 24, the one the recorded keys move, wand in hand
-- Figure outline: shape: 1 pixel, up / down / left / right, black; every pattern has the margin (26 x 26, 18 x 18, 50 x 10, 106 x 58 dots), so the line is there or not without other sprites or code. Not on the ladder (it is scenery to be) and not on the bosses' boxes
+- Figure outline: shape: 1 pixel, up / down / left / right, black; every pattern has the margin (26 x 26, 18 x 18, 50 x 10, 106 x 58 dots), so the line is there or not without other sprites or code. Not on the ladder and not on the bosses' boxes
 - Mask used: the game's own, holes open as in the original
 - Figure colours: player one bright white (her own); player two bright sky blue; start sparkle light yellow; wand and swing lines yellow; balls light red; blast and small BOM / PAN clouds orange; coins gold; letters EXTRA pink; points light green; bombs and hot stones red to orange; drops sky blue; small crocodiles green, small whales blue, small elephants lilac. Bosses: crocodiles green, whale blue, elephant lilac, last boss dark red. Bonus boxes by fruit. Enemies by the source of their pictures (word in the scene's table 0xE640 of bank 6, first entry pictures 84 up, second 104 up): 0xD88C cat orange, 0xD228 clam sea green, 0xD570 shark blue, 0xC1F8 snake green, 0xC778 tube worm pink, 0xC000 moth yellow, 0xDD18 long-haired one brick red, 0xCBB4 bat violet, 0xCF34 imp red, 0xE0B8 locust lime, 0xC4A0 knight cyan, 0xDA38 star light yellow. The time-out monster (pictures 63 to 72) light pink.
 - Pattern values: 0 transparent, 1 the inside (black dots the drawing encloses), 2 the outline (black dots round it), 3 and 4 the two body colours of the palette offset, 5 to 15 free for painting: 11 of 16, the same in every offset. No hook writes a palette entry while the game runs. Paint and outline change the pattern pages and the picture records only: no assembling, no code change.
 - Attribute squares: none needed: cells are 16 x 16 and sit on the squares, so flowers or platforms could get colours of their own later without clash (not built)
 - Items: coins, letters, fruit boxes, points are figures (sprites); fruit from flowers is a cell of the map and stays white
 - Paint names from the start: RECOLOUR (player_one, player_two, sparkle, wand, swing, ball, spiked_ball, blast, cloud, fruit_box, coin, letter, points, bomb, stone, drop, small_crocodile, small_whale, small_elephant, crocodile, whale, elephant, last_boss, cat, clam, shark, snake, tube_worm, moth, long_hair, bat, imp, locust, knight, star), COLOURS, colour_identity, scenery_map (cells 0x8526, scene 0x94CF, art by code)
-- NXC options: no outline (built: the same file as a paint without the line); player one dark white, original look, no slowdown: not built
-- Clean scenery: possible: the hidden screen without the plots is the clean scene; over the whole recording map and item list alone give it dot for dot
+- NXC options: no outline (built: the same file as a paint without the line); Original colours (built: every figure bright white as in the original; only the sprite palette and the boss pictures' bytes differ, the patterns do not, so the two go together); player one dark white, no slowdown: not built
+- New feature: Each kind of figure has its own colour
+- Dimmed play area: a bonus time turns the bright bit of the play area over (0xB392, from 0xC558, back at 0xD882); e_show picks the first or second sprite and Layer 2 palettes (NextReg 0x43) by the first cell's bit, and set-up dims the second ones as the ULA dims white; the figures follow with the next change of screens
+- Clean scenery: possible: map and item list alone give the hidden screen without the plots, dot for dot over the whole recording
 - Smooth redesign: no, because no scene scrolls. Figures move every second frame by 2 dots or more and could glide at 50 a second later: every place is known a pass ahead
 - Reads its own picture: no: proved: all figures taken out of every picture of the recording, 67,896 frames run on alike (all other memory compared at 345 points)
 - Random numbers: 0xB152 LD A,R (0xB14F, several times a pass): the hook must add the R count of the plots it leaves out, else enemies choose other ways and the recording is lost. Instructions fetched by a plot, call to return, always the same: 24 x 24: 721 / 1681 / 2352 / 1681 for x & 3 = 0 / 1 / 2 / 3; 16 x 16: 461 / 942 / 1262 / 942; whole-byte 24 x 24: 578; crocodile 826; boss 25 + pairs of lines x (4 x width + 12); wand 358, cut 319 / 279 / 231 / 187 (x >> 2 = 32 / 3 / 2 / 35; count the other cut cases in the code); blast 7667 or 7666, 3 when off; ladder 19 + 84 x pieces.
 - Rewritten by the game in its drawing code: every plotter writes place, shift and SP into its own operands (0xA20C to 0xA42C, 0xA47A to 0xA72A, 0xA7BB, 0xA7F5 to 0xA825, 0xACDC to 0xAFCB, 0xB037 to 0xB14D); 0xA1F8, 0xA466, 0xA741, 0x8D3C (hidden screen, at the flip), 0x998F (boss path of the scene), 0xB621 and 0xB650-0xB6B2 (the box copier's length, 0xB6B6), 0x8DF7 to 0x91C6 (cell art of the scene), 0xB1B4 (text colour). No hook sits on one of them.
 - Beam: the HALT is at 0x93B0; the new screen is on 213 T after the interrupt in every pass measured, the first line comes at 14,364 T: everything changes in the border, no line early or late. The patterns must be up by then: at most 48 patterns of 128 bytes in one pass, about 36000 T of 113,000 at 28 MHz.
 - Blitter evaluation: CPU: patterns sent by the figure hook: 38 bytes a pass on average, at most 1,536 (4,000 frames of the recording), in blocks of 128, one tile each; a boss box is a window on a ready Layer 2 picture and copies nothing. T per call: figure list 36,131, change of screens 798, dissolve step 64,937. Not measured: bytes copied for the crocodile boxes (scene 4)
-- Pace plan: the game has no clock but this HALT, so the hook pays back what it saves. Original time of a plot with memory waits: 24 x 24: 5,393 / 10,065 / 12,839 / 10,100 T for x & 3 = 0 to 3; 16 x 16: 3,155 / 5,632 / 6,977 / 5,678; wand 2,367; whole-byte 24 x 24: 3,977; crocodile 7,304; blast 50,375; ladder about 595 a piece of 8 lines; boss 35.87 x pairs x width + 169 x pairs + 1,051. Pay the sum, less the hook's own time, before 0x9B41. With these numbers 388 of 390 measured passes take the frames of the original, pace 0.9975 (minimum 0.96).
+- Pace plan: the game has no clock but this HALT, so the hook pays back what it saves. Original time of a plot with memory waits: 24 x 24: 5,393 / 10,065 / 12,839 / 10,100 T for x & 3 = 0 to 3; 16 x 16: 3,155 / 5,632 / 6,977 / 5,678; wand 2,367; whole-byte 24 x 24: 3,977; crocodile 7,304; blast 50,375; ladder about 595 a piece of 8 lines; boss 35.87 x pairs x width + 169 x pairs + 1,051. Pay the sum, less the hook's own time, before 0x9B41. With these 388 of 390 measured passes keep the original's frames, pace 0.9975.
 - Interrupts: IM 2, I = 0x88, vector 0x88FF. In play interrupts are off but for the HALT and the vector points at a bare return (0x8CD8); music and effects run twice a pass from bank 6 (0xEA83). On menu and story pages the handler 0x8CC2 plays and pages bank 6 and back: no hook runs there.
-- Hook memory (as built): code in the alt ROM image from 0x2800 (the game reads ROM up to 0x2777 in the dissolve and nothing above); 48 bytes of state at 0x8000; the hooks' work page and tables in slots 2 and 3, patterns and pictures in slot 0, only inside a hook with interrupts off. 0x5B00-0x5DBF (start-up tail) and 0x8000-0x817F are never read, written or run by the game, but the first of them is not zeros in the file. 0x5DC0-0x62CF looks blank to the survey but holds pictures 64 to 72: not free.
+- Hook memory (as built): code in the alt ROM image from 0x2800 (the game reads ROM up to 0x2777 in the dissolve and nothing above); 48 bytes of state at 0x8000; the hooks' work page and tables in slots 2 and 3, patterns and pictures in slot 0, only inside a hook with interrupts off. 0x5B00-0x5DBF (start-up tail) and 0x8000-0x817F are never read, written or run by the game, but the first of them is not zeros in the file. 0x5DC0-0x62CF holds pictures 64 to 72: not free.
 - Free over the whole recording: 0x5B00-0x5DBF, 0x8000-0x817F, 0x7E60-0x7FFF.
 - Next pages: work and tables 2, patterns 20, bosses 18, crocodiles 5, two working Layer 2 pictures 12, dissolve 2, alt ROM 2.
 - Draws 0x8DB4-0x9217: cells of the map, stays.
@@ -98,8 +100,7 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - Draws 0xB59D-0xB5C0: dissolve, erases (see Hide).
 - Draws 0xFE63-0xFE78: colour flashes before a boss scene, stays.
 - Draws 0xEE26-0xEE4A: picture of the bonus page, stays.
-- Draws 0xF14A-0xF175, 0xF3C8-0xF41D, 0xF45E-0xF46D: story pictures and their text, stays.
-- Draws 0xF482-0xF579, 0xF686: title, menu and clearing of pages, stays.
+- Draws 0xF14A-0xF686: story pictures, title, menu, clearing of pages, stays.
 - Draws 0xF7F5-0xF7FA, 0xFBEA: page of the controls, stays.
 - Draws 0xFC36-0xFC3B: colours of the name page, stays.
 - Draws 0xBB85-0xBBA8, 0xBCED-0xBD3E: pictures unpacked and turned round at a scene start, buffer only, stays.
@@ -113,11 +114,11 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - Event second player: record 0x97EF. Forced in all 35 scenes, and alone.
 - Event pause: key 2 in play, 0xBDBF, called at 0xC3BA at the head of each pass: sound off, then it waits for the key to go, come and go again. Screens, records and the change of screens rest, so the sprites stay as they are: no hook.
 - Event time-out: when the scene's time runs out (counter at 0xC41B in bank 0) a monster comes, pictures 63 to 72, by the enemies' records: it has its own name (hurry_monster) and colour.
-- Event box: none in play.
+- Event box: none.
 - Event pick-up: the record goes, points figure 48 to 52; EXTRA complete: 0xC504, scene end, then page 0xB3C4 with its own white ball. Forced for player two; player one's is the same code at the other address.
 - Event level end: see room change; after scenes 2, 10, 34 and 35 story pages.
 - Event ending: story pages 0xF05E on, two pages that wait for ENTER, then scene 1 again: in the recording.
-- Replay proof: 30430 pictures, 187242 figures, 0 unexplained dots (67896 frames; every picture also equal to cell map + item list + figure table alone; 61898 play frames on show compared too; 35 scene ends with 595 dissolve steps, 0 differ); changes C 30395 (every one a screen flip in the border), 390 of them with memory waits: early E 0, late L 0 of 68640 lines (planned for the new pictures, nothing built); scenes forced: 25667 pictures, 174482 figures, 0 unexplained (all 35 scenes with two players and with one, second player alone, 104 lives lost, 4 games over, EXTRA complete, name page, second game); all figures taken out of the whole recording change nothing else
+- Replay proof: 30430 pictures, 187242 figures, 0 unexplained dots (67896 frames; every picture also equal to cell map + item list + figure table alone; 61898 play frames on show compared too; 35 scene ends with 595 dissolve steps, 0 differ); changes C 30395 (every one a screen flip in the border), 390 of them with memory waits: early E 0, late L 0 of 68640 lines; scenes forced: 25667 pictures, 174482 figures, 0 unexplained (all 35 scenes with two players and with one, second player alone, 104 lives lost, 4 games over, EXTRA complete, name page, second game); all figures taken out of the whole recording change nothing else
 - Not reached by the recording: pictures 20, 44, 47, 63 to 72; the left-cut wand cases x >> 2 = 0, 1, 4 and right-cut 33, 34, 36 (counted in the simulator for all 38 cases). Corrected: swing picture 0xA827 is played: the game changes the third word of the table 0xA7BE in play, the two swing pictures come 1,613 and 1,620 times.
 - Names of the table 0xA7BE, looked at in play: +0 the round ball (scenes 7, 9, 12), +2 the spiked ball (28, 33, 34), +4 the two pictures of the swing lines beside the girl when the wand holds an enemy.
 - Not understood: none.
@@ -129,6 +130,7 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
 
 ## Lessons
+- [local: this game only] worked: the bonus dimming is followed by second sprite and Layer 2 palettes, picked from one attribute byte
 - [card: patch.preserve-r] worked: count the instructions a plotter fetches, call to return, over the recording: here one number for each kind and shift, so the hook can give R back exactly
 - [card: patch.display-atomic-switch] worked: prove a double-buffered game with the model map + figure table = picture; a boss leaves traces in the hidden screen that a "clean screen before the plots" test takes for scenery
 - [tool: replay check] failed: a flip that waits in HALT belongs to the next frame; take the new picture after the HALT, not at the call, or passes of one frame look wrong
@@ -137,14 +139,14 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 - [tool: design check] failed: a design named a picture as never reached (0xA827), but the game changes the pointer to it in play; only a list of every pair of record place and picture address over the whole recording shows that. Found by the first picture compare in B1
 - [tool: design check] failed: a planned hook site (0xB58E) is a byte the game itself rewrites (DI in play, NOP on its pages); check every planned site for writes over the whole recording before the hook is written. Found by the first register compare in B1
 - [card: patch.preserve-r] failed: R counts of a plotter cut at the screen's edge were taken from the cases the recording shows; run the plotter in the simulator for every x case and picture instead. Found by the R compare in B1
-- [tool: replay check] worked: run the original and the hook from one state at each hook, and compare the composed picture at each change of screens: a wrong tile, a lost line and a wrong R each show at the first pass they happen in
+- [tool: replay check] worked: original and hook run from one state at each hook, the composed picture compared at each change of screens: a wrong tile, line or R shows at its first pass
 
 ## Friction
 - reuse: [none: nothing to reuse yet]
-- retries: [none: no attempt lost]
-- environment: [none: no workaround]
-- hand-rolled: [none: screens were read with the toolkit model and a small key script]
-- scratch: [none: key-press screen script dropped]
+- retries: [none]
+- environment: [none]
+- hand-rolled: [none]
+- scratch: [none]
 
 ## Technique use
 - patch.restore-speed: chosen in the design
@@ -159,4 +161,5 @@ Stage: B1 and B2 (hooks, engine nexclash/rod_land.py, verifier) built 2026-12-26
 ## Stage log
 - 2026-12-23 stage 0 (intake: survey, gate, notes).
 - 2026-12-24 stage A1 (design: figures as sprites, bosses on Layer 2, both changed with the game's screen flip; cells alone on the ULA).
+- 2026-12-26 build: figures dim with the play area; option Original colours; two sites of a range named .from and .to.
 - 2026-12-26 design corrected (player's own colour, table word 0xA7C2, wand and blast cases, pause, time-out monster), speed dummy, identity sheet.

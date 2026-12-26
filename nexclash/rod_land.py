@@ -89,7 +89,7 @@ def tables(c, extras_attr):
     return bytes(t)
 
 
-def art_banks(c, boss_pics):
+def art_banks(c, boss_pics, white=False):
     """{bank: bytes} of tables, patterns, boss pictures and crocodiles."""
     if len(c['tiles']) > MAXTILES:
         raise ValueError('%d different tiles, room for %d' % (len(c['tiles']), MAXTILES))
@@ -101,7 +101,7 @@ def art_banks(c, boss_pics):
     tiles = b''.join(c['tiles']).ljust(MAXTILES * art.PATLEN, b'\0')
     for i in range(0, len(tiles), PAGE):
         pages[PATPAGE + i // PAGE] = tiles[i:i + PAGE]
-    l2, croc = art.boss_banks(boss_pics)
+    l2, croc = art.boss_banks(boss_pics, white)
     for i, b in enumerate(l2):
         pages[2 * (BOSSBANK + i)], pages[2 * (BOSSBANK + i) + 1] = b[:PAGE], b[PAGE:]
     size = 3 * art.CROC_W * art.CROC_H                                              # three boxes a page
@@ -126,8 +126,8 @@ def pictures_of(banks):
 class Patch:
     name = 'Rod-Land: every figure -> hardware sprites, bosses -> Layer 2 (alt ROM hooks, 48 bytes of hook RAM under the stack)'
 
-    def __init__(self, hooks=True, rom_code=None, ring=True, cmap=None, leave=(), change=None):
-        self.hooks, self.ring, self.cmap = hooks, ring, cmap
+    def __init__(self, hooks=True, rom_code=None, ring=True, cmap=None, leave=(), change=None, white=False):
+        self.hooks, self.ring, self.cmap, self.white = hooks, ring, cmap, white
         self.leave, self.change = leave, change     # a negative's: sites not hooked, a change to the compiled art
         self.prof = load_profile() if hooks else None
         self.rom_code = (rom_code or bytes.fromhex(self.prof['hooks']['rom'])) if hooks else b''
@@ -135,7 +135,7 @@ class Patch:
         self.stub_extra = bytes.fromhex(self.prof['hooks']['setup']) if hooks else b''
         if hooks:
             at = self.syms['palette'] - self.syms['setup']
-            self.stub_extra = self.stub_extra[:at] + art.palette()[1] + self.stub_extra[at + 256:]
+            self.stub_extra = self.stub_extra[:at] + art.palette(white)[1] + self.stub_extra[at + 256:]
         self.setup_call = self.syms['setup'] if hooks else None
         self.hook_page_data = b''
         self.uses_printer_buffer = False
@@ -175,7 +175,7 @@ class Patch:
         if self.hooks:
             c, boss = self.compiled(snap.banks)
             self.edges = c['edges']
-            self.extra_banks.update(art_banks(c, boss))
+            self.extra_banks.update(art_banks(c, boss, self.white))
             b2 = bytearray(snap.banks[2])
             self.sites = [(a, bytes(b2[a - 0x8000:a - 0x8000 + len(n)]), n) for a, n in self.hook_sites()]      # not-address: where bank 2 stands
             for a, old, new in self.sites:
@@ -656,6 +656,10 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, look=None, star
             n, extra, lit, top, off, l2, bad = picture_faults(ns, screen_bits(st['cells'][page]), screen_bits(pages[page]), patch.edges)
             c['pictures compared'] += 1
             c['outline dots over a lit dot of the original'] += extra
+            dim = not pages[10][0x1800] & 0x40              # not-address: the first cell's bright bit, bank 5
+            c['pictures with dimmed sprites'] += dim
+            if ns.nr.get(0x43) != (0x2C if dim else 0x20):  # not-address: NextReg 0x43, the palettes in use
+                fail('c: the sprites are not dimmed with the play area', (dim, ns.nr.get(0x43)))
             c['most sprites'] = max(c['most sprites'], sum(1 for a in ns.attrs if a[3] & 0x80))
             c['pictures with a boss'] += bool(l2.any())
             if n:
@@ -709,8 +713,8 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, look=None, star
 # ---- unit cases and broken builds --------------------------------------------------------------------------------------------------
 
 # memory a left-out plot would have changed: the operands its own code writes at every call before it uses them
-PLOTS = tuple((S('local.code.' + a), S('local.code.' + b)) for a, b in (('plot16', 'plots.end'), ('ball', 'ball.end'), ('wand', 'wand.end'), ('blast', 'blast.end'),
-                                                                 ('box', 'box.end'), ('croc', 'croc.end')))
+PLOTS = tuple((S('local.code.' + a), S('local.code.' + b)) for a, b in (('plot16', 'plots.end'), ('ball.from', 'ball.to'), ('wand.from', 'wand.to'),
+                                                                 ('blast.from', 'blast.to'), ('box.from', 'box.to'), ('croc.from', 'croc.to')))
 
 
 def in_plots(p, i):
@@ -813,7 +817,8 @@ def _girl_off(c):
 
 FADE_FRAMES = 3300                              # not-address: frames: the recording's first dissolve with figures is at 3178
 NEGATIVES = ('sprites never shown', 'figures left on the screen', 'R not handed back', 'the girl in another colour',
-             'the swing lines\' picture word not read', 'figures stay whole in the dissolve')
+             'the swing lines\' picture word not read', 'figures stay whole in the dissolve', 'sprites not dimmed')
+DIM_FRAMES = (1800, 2100)                       # not-address: frames: the recording's first dimmed play area comes at 1937
 
 
 def negative_patches(patch=None):
@@ -824,7 +829,8 @@ def negative_patches(patch=None):
             (NEGATIVES[2], Patch(rom_code=_rom_with(b'\x3E\x53\xCD', b'\x3E\x50\xCD'))),                   # e_list: LD A,DELTA_L
             (NEGATIVES[3], Patch(change=_girl_off)),
             (NEGATIVES[4], Patch(rom_code=_rom_with(swing, b'\xFE\x00' + swing[2:]))),
-            (NEGATIVES[5], Patch(rom_code=_rom_with(b'\xE6\x0F\xCB\x11', b'\xE6\xFF\xCB\x11')))]           # fade_dots: AND 0x0F -> AND 0xFF
+            (NEGATIVES[5], Patch(rom_code=_rom_with(b'\xE6\x0F\xCB\x11', b'\xE6\xFF\xCB\x11'))),           # fade_dots: AND 0x0F -> AND 0xFF
+            (NEGATIVES[6], Patch(rom_code=_rom_with(b'\x3E\x2C\xED\x92\x43', b'\x3E\x20\xED\x92\x43')))]    # e_show: the first palettes always
 
 
 def applied(p, z80):
@@ -918,14 +924,18 @@ VIS_ZERO = ('every plot writes pixels only (memory compare at each hook: no attr
             'play area\'s cells, bright white on black, so no cell ever holds a figure\'s own colour')
 
 
+WHITE_MENU, WHITE_WHAT = 'Original colours', 'every figure bright white, as in the original'
+
+
 def auto(a, z80, name, out, say):
     from . import z80tonex as zt
     say('Game      : %s' % name)
     say('Engine    : %s (every figure -> sprites, bosses -> Layer 2, over the game\'s two screens; cells, panel and text stay on the ULA)' % ENGINE)
-    say('Colours   : the girl bright white as in the original; one fixed colour a kind; outlines 1 pixel, black')
+    say('Colours   : the girl bright white as in the original; one fixed colour a kind; outlines 1 pixel, black; dimmed with the play area')
     md5 = lambda p: hashlib.md5(open(p, 'rb').read()).hexdigest()
     ok, files = True, {}
-    for key, suffix, p in (('Plain', '', PlainPatch()), ('Sprites', '_sprites', Patch()), ('No outline', '_nooutline', Patch(ring=False))):
+    for key, suffix, p in (('Plain', '', PlainPatch()), ('Sprites', '_sprites', Patch()), ('No outline', '_nooutline', Patch(ring=False)),
+                           ('Original colours', '_white', Patch(white=True))):
         files[key] = os.path.join(out, name + suffix + '.nex')
         zt.convert(z80, files[key], TAIL, True, quiet=True, patch=p)
         bad = boot_check(files[key], z80, p)
@@ -937,8 +947,10 @@ def auto(a, z80, name, out, say):
     say('Outline   : taken off the finished build as paint, no assembling: %s' % ('the same file' if same else 'ANOTHER FILE'))
     with open(os.path.join(out, name + '_outputs.json'), 'w') as f:
         json.dump({'default': os.path.basename(files['Sprites']), 'plain': os.path.basename(files['Plain']),
-                   'toggles': figoutline.toggle(os.path.basename(files['No outline']))}, f, indent=1)
-    patch, plainer = applied(Patch(), z80), applied(Patch(ring=False), z80)
+                   'toggles': dict(figoutline.toggle(os.path.basename(files['No outline'])),
+                                   **{WHITE_MENU: {'logic': False, 'what': WHITE_WHAT, 'default': os.path.basename(files['Original colours']),
+                                                   'loading': None, 'colours': {}}})}, f, indent=1)
+    patch, plainer, white = applied(Patch(), z80), applied(Patch(ring=False), z80), applied(Patch(white=True), z80)
     outcomes = {}
     quick = getattr(a, 'quick', None)
     for r in list(a.rzx or []):
@@ -960,14 +972,14 @@ def auto(a, z80, name, out, say):
         vc = visiblecheck.report(runchecks.RUN, VIS_METHOD, c['visible cells checked'], 0, 0, VIS_ZERO)
         ok = ok and vc.get('status') != 'fail'
         say('Visible   : method %s; cells checked %d; still a figure colour 0; original 0 (%s)' % (VIS_METHOD, c['visible cells checked'], VIS_ZERO))
-        for label, p in (('outlines', patch), ('no outlines', plainer)):
+        for label, p in (('outlines', patch), ('no outlines', plainer), ('original colours', white)):
             u = unit_tests(p, states)
             uf = {k: v for k, v in u.items() if k.endswith('!')}
             ok = ok and not uf and u['cases'] > 0
             say('Unit      : %s: %d cases (collected states x 4 speeds, leftovers) -> %s' % (label, u['cases'], 'PASS' if not uf else 'FAIL %s' % uf))
         for n, p in negative_patches():
-            last = n == NEGATIVES[5]
-            nc, _ = verify(applied(p, z80), r, stop=FADE_FRAMES if last else min(quick or 2300, 2300), start=3100 if last else 1800)     # not-address: frames
+            a0, a1 = {NEGATIVES[5]: (3100, FADE_FRAMES), NEGATIVES[6]: DIM_FRAMES}.get(n, (1800, min(quick or 2300, 2300)))     # not-address: frames
+            nc, _ = verify(applied(p, z80), r, stop=a1, start=a0)
             k = sum(v for kk, v in nc.items() if kk.endswith('!'))
             got = bool(k) if nc['events'] else None
             outcomes[n] = True if outcomes.get(n) or got else got if outcomes.get(n) is None else outcomes[n]

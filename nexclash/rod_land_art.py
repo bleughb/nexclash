@@ -202,7 +202,7 @@ def pictures(banks):
         i, k = pairs(m7, a, 3, 24)
         out[ID_BUB + n] = Picture('B%d' % n, BUBS[n], 24, 24, dots(i), dots(k, True))
     blast = []
-    for n, a in enumerate((S('local.data.art.blast'), S('local.data.art.blast2'))):
+    for n, a in enumerate((S('local.data.art.blast.one'), S('local.data.art.blast.two'))):
         rows = [[m3(a + 2 * (y * 13 + i), 2) for i in range(13)] for y in range(56)]
         rows = [[q[::-1] for q in r[::-1]] if y & 1 else r for y, r in enumerate(rows)]    # every second line backwards, byte by byte
         blast.append(Picture('X%d' % n, 'blast', 104, 56, dots([bytes(q[1] for q in r) for r in rows]), dots([bytes(q[0] for q in r) for r in rows], True)))
@@ -276,7 +276,7 @@ def boss_bytes(row, colour):
     return bytes(colour if v >> (7 - b) & 1 else 0 for v in row for b in range(8))
 
 
-def boss_banks(pics):
+def boss_banks(pics, white=False):
     """-> (the Layer 2 pictures' banks [bytes], the crocodiles' page bytes)"""
     out = []
     for i, n in enumerate(L2_BANKS):
@@ -286,19 +286,20 @@ def boss_banks(pics):
                 kind, rows = pics[b]
                 for r, row in enumerate(rows):
                     o = (y + r) * 256 + x
-                    pic[o:o + 8 * len(row)] = boss_bytes(row, BOSS8[kind])
+                    pic[o:o + 8 * len(row)] = boss_bytes(row, WHITE if white else BOSS8[kind])
         out += [bytes(pic[k:k + BANK_N]) for k in range(0, len(pic), BANK_N)]
     croc = b''
     for n in CROC_PICS:
         kind, rows = pics[n]
-        croc += b''.join(boss_bytes(r, BOSS8[kind]) for r in rows)
+        croc += b''.join(boss_bytes(r, WHITE if white else BOSS8[kind]) for r in rows)
     return out, croc
 
 
 # ---- tiles, records, palette ---------------------------------------------------------------------------------------------------
 
-def palette():
-    """-> ({kind: (palette offset, pattern value)}, the 256 palette bytes): two body colours an offset, the paint colours in every one."""
+def palette(white=False):
+    """-> ({kind: (palette offset, pattern value)}, the 256 palette bytes): two body colours an offset, the paint colours in every one.
+    white: every body colour bright white, as the original draws its figures (the option "Original colours"; patterns unchanged)."""
     uniq = []
     for c in COLOUR.values():
         if c not in uniq:
@@ -308,7 +309,7 @@ def palette():
     where = {c: (i >> 1, BODY + (i & 1)) for i, c in enumerate(uniq)}
     pal = bytearray()
     for p in range(16):
-        two = [uniq[2 * p + i] if 2 * p + i < len(uniq) else 0 for i in (0, 1)]
+        two = [(WHITE if white else uniq[2 * p + i]) if 2 * p + i < len(uniq) else 0 for i in (0, 1)]
         pal += bytes([0, 0, 0] + two) + FIXED8
     return {k: where[c] for k, c in COLOUR.items()}, bytes(pal)
 

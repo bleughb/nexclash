@@ -742,6 +742,13 @@ e_show: HLIB_R_IN
 .on:    ld a,6                                  ; the hook's part at the caller's speed, 1/16 lines
         call hlib_debt_close
         PAGES_OUT
+        ; the game dims its whole play area by turning the bright bit of both screens over (0xB392): the second palettes
+        ld a,(0x5800)                           ; not-address: the first cell's colours, bank 5 in slot 2
+        and 0x40
+        ld a,0x20                               ; the first palettes
+        jr nz,.lit
+        ld a,0x2C                               ; the second ones for sprites and Layer 2
+.lit:   nextreg 0x43,a
         pop hl
         pop de
         ld a,DELTA_S
@@ -1589,6 +1596,23 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
         inc hl
         nextreg 0x41,a
         djnz .k
+        nextreg 0x43,0x60                       ; second sprite palette: the same colours dimmed
+        nextreg 0x40,0
+        ld hl,palette
+.d:     ld a,(hl)
+        inc hl
+        call dim
+        nextreg 0x41,a
+        djnz .d
+        nextreg 0x43,0x50                       ; second Layer 2 palette: index = colour, dimmed; the transparent one stays
+        nextreg 0x40,0
+.l:     ld a,b
+        cp 0xE3                                 ; not-address: Layer 2's transparent colour
+        call nz,dim
+        nextreg 0x41,a
+        inc b
+        jr nz,.l
+        nextreg 0x43,0x20
         nextreg 0x4B,0                          ; transparent index 0
         nextreg 0x14,0xE3                       ; Layer 2's transparent colour
         xor a
@@ -1603,6 +1627,13 @@ setup:  nextreg 0x43,0x20                       ; sprite palette 0, auto-increme
         nextreg 0x19,0
         nextreg 0x19,LINES - 1
         nextreg 0x15,0x01                       ; sprites on, over Layer 2 over the ULA
+        ret
+; a colour (RRRGGGBB) as the ULA dims white: 0xFF -> 0xB6
+dim:    ld c,a
+        srl a
+        and 0x49                                ; not-address: the top bit of each part, one place down
+        neg
+        add a,c
         ret
 palette: DS 256                                 ; the build fills it
 setup_end:

@@ -159,70 +159,70 @@
    "note": "... to here (a data table)"
   },
   {
-   "name": "local.code.ball",
+   "name": "local.code.ball.from",
    "addr": "0xA7C6",
    "bytes": "ed7324a8dd",
    "mask": "ffffffffff",
    "note": "the plot of balls and swing lines, from here"
   },
   {
-   "name": "local.code.ball.end",
+   "name": "local.code.ball.to",
    "addr": "0xA827",
    "bytes": "ff00ff00f0",
    "mask": "ffffffffff",
    "note": "... to here"
   },
   {
-   "name": "local.code.wand",
+   "name": "local.code.wand.from",
    "addr": "0xACA7",
    "bytes": "ed732faddd",
    "mask": "ffffffffff",
    "note": "the wand plot, from here"
   },
   {
-   "name": "local.code.wand.end",
+   "name": "local.code.wand.to",
    "addr": "0xAF00",
    "bytes": "7344af7d81",
    "mask": "ffffffffff",
    "note": "... to here"
   },
   {
-   "name": "local.code.blast",
+   "name": "local.code.blast.from",
    "addr": "0xB004",
    "bytes": "3ad198a7c8",
    "mask": "ffffffffff",
    "note": "the blast plot, from here"
   },
   {
-   "name": "local.code.blast.end",
+   "name": "local.code.blast.to",
    "addr": "0xB14F",
    "bytes": "214a4ded5f",
    "mask": "ffffffffff",
    "note": "... to here"
   },
   {
-   "name": "local.code.box",
+   "name": "local.code.box.from",
    "addr": "0xB61F",
    "bytes": "ed7300003a12b6e6",
    "mask": "ffff0000ffffffff",
    "note": "the boss copier, from here"
   },
   {
-   "name": "local.code.box.end",
+   "name": "local.code.box.to",
    "addr": "0xB74B",
    "bytes": "dd21ccb7cd",
    "mask": "ffffffffff",
    "note": "... to here"
   },
   {
-   "name": "local.code.croc",
+   "name": "local.code.croc.from",
    "addr": "0xB814",
    "bytes": "ed736ab8dd",
    "mask": "ffffffffff",
    "note": "the crocodile copier, from here"
   },
   {
-   "name": "local.code.croc.end",
+   "name": "local.code.croc.to",
    "addr": "0xB88C",
    "bytes": "32d8e4cd22",
    "mask": "ffffffffff",
@@ -307,7 +307,7 @@
    "note": "a scene: twice (address of a packed enemy set in bank 4, 2 bytes)"
   },
   {
-   "name": "local.data.art.blast",
+   "name": "local.data.art.blast.one",
    "addr": "0xD040",
    "bank": 3,
    "kind": "data",
@@ -316,7 +316,7 @@
    "note": "the blast, first picture (104 x 56, bank 3)"
   },
   {
-   "name": "local.data.art.blast2",
+   "name": "local.data.art.blast.two",
    "addr": "0xD5F0",
    "bank": 3,
    "kind": "data",
