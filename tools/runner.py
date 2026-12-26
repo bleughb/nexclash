@@ -5308,9 +5308,9 @@ def cmd_back(a, stages):
         keep_gaps(run, True)
     spent = run.setdefault('earlier_attempts', {})    # counted before a `back`: the limits start again, the count does not
     for st in gone:
-        run['passed'].pop(st, None)
-        if run['attempts'].get(st):
-            spent[st] = spent.get(st, 0) + run['attempts'][st]
+        counted = run['attempts'].get(st, 0) + bool(run['passed'].pop(st, None))     # fails, and the check that passed
+        if counted:
+            spent[st] = spent.get(st, 0) + counted
         run['attempts'][st] = 0
         run['fails'].pop(st, None)
         (run.get('fail_builds') or {}).pop(st, None)
