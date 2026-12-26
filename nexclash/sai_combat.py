@@ -13,6 +13,7 @@ import os
 
 from . import coloursheet, enginekit, figoutline, hwaddr, runchecks, sitetable, visiblecheck
 from . import recolour as recolour_mod
+from .hooklib import CMP_R as CMP                  # what is compared at a hook's end: all but T and MEMPTR
 
 T = sitetable.load('sai_combat')
 S = T.site
@@ -794,6 +795,19 @@ def plants():
             ('R one off', {'neg_r+1': bytes(((d_show + 1) & 127,))})]
 
 
+NEG_FRAMES = 1500                               # not-address: a planted fault is looked for here first, then in the whole recording
+
+
+def caught_plants(z80, recording):
+    """{planted fault: True if the replay finds it}"""
+    from . import z80tonex as zt
+    out = {}
+    for name, poke in plants():
+        bad = Patch(zt.Z80Snapshot(str(z80)), poke=poke)
+        out[name] = any(any(k.endswith('!') for k in verify(bad, recording, stop=stop, first_fail=True)[0]) for stop in (NEG_FRAMES, None))
+    return out
+
+
 def build(source, destination, **kw):
     from . import z80tonex as zt
     p = Patch(zt.Z80Snapshot(str(source)), **kw)
@@ -844,5 +858,9 @@ def auto(a, z80, name, out, say):
             e, ex = unit_tests(patch, states[0])
             say('Edges     : %s %s' % (dict(e), 'IDENTICAL' if not e['edge cases FAIL!'] else 'FAILED %s' % ex))
             ok = ok and not e['edge cases FAIL!']
+        neg = caught_plants(z80, r) if not fails else {}
+        runchecks.negatives(runchecks.RUN, neg, why='' if neg else 'the replay failed')
+        say('Negatives : %d of %d planted faults caught' % (sum(neg.values()), len(plants())))
+        ok = ok and len(neg) == len(plants()) and all(neg.values())
     say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
     return ok
