@@ -5,7 +5,7 @@ docs/sites/avenger.json ("register": true; no game address stands in this module
 The game composes each figure into tiles of its own (mask and picture over the scenery's tile, in the scenery's colour), puts
 them into the map and copies the map's window to the screen. The composer still runs in its own time; for the length of the
 copy the map gets back the bytes the composer kept, so the screen gets clean scenery. The figures come as sprites from the
-game's records, changed together with the view while the beam is below the window: the ink in one fixed colour a kind, details of paper black, the game's own ring of paper trimmed to
+game's records, changed together with the view while the beam is below the window: the ink in one fixed colour a kind, details of paper black (the black beast: dark white), the game's own ring of paper trimmed to
 a 1-pixel black outline (up, down, left, right). The things keep the changing ink the game gives them, on a white body.
 
 verify() replays the recording on the original; at the views it runs the original's code and the build's from the same state:
@@ -44,7 +44,7 @@ SPECTRUM = [0x00, 0x02, 0xA0, 0xA2, 0x14, 0x16, 0xB4, 0xB6, 0x00, 0x03, 0xE0, 0x
 BLACK, WHITE, BWHITE = 8, 7, 15
 OUTLINE = BLACK                 # the 1-pixel outline of every figure: change it here
 INK = 1                         # the things' ink in their own set of colours: the game's step
-KINDS = {'ninja': WHITE, 'axe_man': 10, 'beast': 11, 'swordsman': 13, 'ogre': 6, 'serpent': 12, 'spider': 3, 'bone_man': BWHITE,
+KINDS = {'ninja': WHITE, 'axe_man': 10, 'beast': BLACK, 'swordsman': 13, 'ogre': 6, 'serpent': 12, 'spider': 3, 'bone_man': BWHITE,
          'robed_man': 9, 'burst': 14, 'smoke': BWHITE, 'star': INK, 'thing': INK, 'unused': 14}
 LINED = ('burst', 'smoke', 'star')      # light with thin dark lines, as the game shows them on every floor: the paper has the colour
 RED = {32 + WHITE: 16 + 10, 10: 16 + 2}   # the option `Ninja bright red`: places in the hooks' colour list: the ninja's, the axe man's
@@ -155,7 +155,7 @@ def figure_pixels(peek, f, cmap=None, outline=True):
                 if q in rest and q not in seen:
                     seen.add(q)
                     todo.append(q)
-        out = dict.fromkeys(paper - seen, BLACK)
+        out = dict.fromkeys(paper - seen, WHITE if col == BLACK else BLACK)    # a black figure: light inside and rim
         ring = {p for p in out if any((p[0] + i, p[1] + j) in seen for i, j in N4)}
     if not outline:
         out = {p: v for p, v in out.items() if p not in ring}
