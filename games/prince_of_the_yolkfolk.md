@@ -1,16 +1,8 @@
 # Prince of the Yolkfolk (Dizzy 6) - engine `tid_mirror`
 
 ## Next session
-2026-12-21: v1.5 (reworks v15 / v15_enhanced, NEXCLASH_YOLK_V15=1): Dizzy kept beside the inventory boxes,
-the part of him a box leaves shown through the sprite clip window; verified and stamped; section "v1.5" below. Not
-packaged as .nxc yet (the 1.4 painting recoloured onto v15_enhanced is the packaging step). Open: hardware (the 1.5
-checklist), pace busy 0.9983 (below 1.00, flagged).
-
-2026-11-30: 1.4 test copy in ~/nxc-test/Prince of the Yolkfolk 1.4 test: Enhanced = rework v14_enhanced recoloured with the
-owner's painted sheets (Series, then this game's; every picture painted, the letters and digits left see-through
-for the game's own colours); the default is 1.3's. No record rebuilds the painted colours (a build that reads a map
-is a separate task): proof, pace and pictures in games/tid_engine.md "Painted Enhanced". Open: the owner's look,
-hardware (the 1.4 checklist below), the room-change flash (Lessons).
+2026-12-26: v1.6 (reworks v16 / v16_enhanced): section "v1.6" below. Published .nxc: 1.4 (1.5 was not packaged).
+Open: .nxc 1.6, the owner's look, hardware, speed 0.9999 (below 1.00, flagged).
 
 48K. Code: nexclash/dizzy6.py (TidPatch slot1 + unpatched plotter/eraser copy at 0x2000 for the
 mirror calls; nexclash.py _auto_dizzy6). Profile: docs/profiles/dizzy6_prince_of_the_yolkfolk.json.
@@ -176,7 +168,22 @@ inventory's first box vanished where the original keeps them (Fantasy World's v1
 - Hardware checklist (1.5): open the inventory with Dizzy at the box's edge: the part of him below the rope shows,
   nothing over the rope or the box; a box clear of him leaves him whole; no clipped Dizzy after the box closes.
 
+## v1.6: a window takes only its own bytes from Dizzy (2026-12-26)
+- Fault left in 1.5: the same box model as Magicland's (outer rope columns taken as solid; all of him hidden
+  where the kept part was no rectangle).
+- Fix (nexclash/tid_box.py, asm/dizzy_box_hooks.asm, NEXCLASH_DIZZY_BOX=1 on top of v1.5): at each window the hook
+  takes from copies of his patterns (places 124-127) exactly the bytes the original's rope and clear routines store.
+  No clip window, no whole-figure hide; a second window adds to the first; the next plot shows him whole.
+- Proof: the recording replayed in full (selftest --verify: v16 and v16_enhanced pass); window check on a cut with
+  an inventory: v15 FAULT, v16 PASS; pictures in JNext and OverSpec. No full-length replay of v16.
+- Builds: v16 sprites 9842f3f83f53b9170000768c49abb2a4, v16_enhanced sprites 7927ac9a42decf2fc0c4512bf0a6da13. Speed (JNext): 0.9999 (below 1.00, flagged).
+- Not yet done: .nxc 1.6, the owner's look, hardware.
+- Open: the same look fault (Dizzy hidden beside a window) is measured by nexclash.windowcheck in Crystal Kingdom
+  Dizzy (a few pixels), Spellbound Dizzy (dizzy5), Treasure Island Dizzy and Prince's own 48K build. Not repaired.
+
 ## Lessons
+- [kb lesson.clip-window-keeps-figure-part] failed: as Magicland's v1.6: one clip rectangle cannot follow a window's
+  frame. Cut the bytes from the patterns (nexclash/tid_box.py).
 - [kb lesson.clip-window-keeps-figure-part] A box that covers part of the figure: the sprite clip window shows the kept
   part (bounding box of the kept ink cells, else hide), the kept rectangle stored between the inventory's two boxes
   (demonstrated: tester PASS, 25 clipped boxes in the recordings).

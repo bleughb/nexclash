@@ -61,15 +61,15 @@
   },
   "sprites": {
    "file": "avenger_sprites.nex",
-   "md5": "04666caa8f3e8aa0c7532725c5409625"
+   "md5": "a55564d0d3c1167bc16b8a02c2c52bbb"
   },
   "nooutline": {
    "file": "avenger_nooutline.nex",
-   "md5": "b42b01c92bee0574433bd3cfaf77a676"
+   "md5": "52b3a3eeeeed2e290ce04c511895fb84"
   },
   "red": {
    "file": "avenger_red.nex",
-   "md5": "7b92b5b109e89ff4d21f27c869f79bd2"
+   "md5": "ddb23af28d2e2f1a243befe69054b95a"
   }
  },
  "repro": [],
@@ -158,10 +158,82 @@
   }
  ],
  "speed": {
-  "build": "04666caa8f3e8aa0c7532725c5409625",
-  "pace": 0.9818,
-  "how": "the pace step of its B2 check",
-  "date": "2026-12-24"
+  "build": "a55564d0d3c1167bc16b8a02c2c52bbb",
+  "pace": 0.9998,
+  "worst": 0.9997,
+  "how": "emulator (JNext), start + speed test against avenger.nex",
+  "frames": 1446,
+  "updates": 522,
+  "date": "2026-12-26"
+ },
+ "checked": {
+  "deps": {
+   "asm/avenger_hooks.asm": "17092054345d0e2e",
+   "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
+   "asm/lib/hlib_r.asm": "04f0e3d22e040e50",
+   "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
+   "docs/profiles/avenger.json": "8a934184e5846bbc",
+   "docs/sites/avenger.json": "8b97a101ba6cc59a",
+   "docs/sites/vocabulary.json": "4f71239d40ae13cf",
+   "nexclash/analyse.py": "8b96e88c2794773d",
+   "nexclash/avenger.py": "4fa1dd166e6f973b",
+   "nexclash/build.py": "44f7890e3c16fd7f",
+   "nexclash/buildcore.py": "437228caf4771e16",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
+   "nexclash/coloursheet.py": "86e523d262f680d2",
+   "nexclash/common.py": "89a6e1bec1fb22c7",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
+   "nexclash/dizzy5.py": "f004783ae34cc3c5",
+   "nexclash/dizzy_patch.py": "eafa5df58724c10b",
+   "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
+   "nexclash/dizzy_sheets.py": "7f251827037ae729",
+   "nexclash/dma.py": "d2269fe29b927362",
+   "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
+   "nexclash/engines.py": "c61a20019a8bfc11",
+   "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "68a0e2befe8436a5",
+   "nexclash/footprint.py": "7eb1e0ebfce5453e",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
+   "nexclash/hwaddr.py": "95579e46f2916186",
+   "nexclash/identify.py": "578e73ef2ca90c6a",
+   "nexclash/joystick.py": "897011e72387cb3b",
+   "nexclash/machine.py": "b326108b6fbd9bb3",
+   "nexclash/nextboot.py": "401a4383ab2138f9",
+   "nexclash/nextmodel.py": "96328f36fca9df99",
+   "nexclash/recolour.py": "982b91f047ba1217",
+   "nexclash/recorder.py": "f88c159d655911f7",
+   "nexclash/recstore.py": "2fd2e2d058933a42",
+   "nexclash/runchecks.py": "9184ae00fe371f50",
+   "nexclash/rzx.py": "40a794421a9c9ac8",
+   "nexclash/scenerypaint.py": "43b09c6b48a42026",
+   "nexclash/simpool.py": "73ed4a6afdf8df3c",
+   "nexclash/simrun.py": "88767168a349f976",
+   "nexclash/sitetable.py": "eaec55d910c6096e",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
+   "nexclash/sprites.py": "899f635303b25706",
+   "nexclash/tailplace.py": "398743b1a733aab8",
+   "nexclash/verify.py": "e49b2afbdf721760",
+   "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
+   "nexclash/wholescan.py": "ce80a9d68b51d91f",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
+   "nexclash/z80tonex.py": "850db77ec3c0ba84",
+   "skoolkit": "10.2",
+   "pillow": "13.0.0",
+   "recipe": "a3dfde4c83684edc",
+   "proof": "040402d31c898546",
+   "rom": "e50ee485fb4a21d2",
+   "dispatch": "30a1bee2eb9f1c96"
+  },
+  "date": "2026-12-27",
+  "accepted": "avenger",
+  "via": "registered",
+  "visible_colour": {
+   "method": "the screen attribute of every cell under a sprite pixel and of every cell of a thing after each copy, build against the colour of the tile under it (the map bytes the composer kept)",
+   "checked": 48255,
+   "figure": 0,
+   "original": 764,
+   "original_zero_reason": "no thing in the run: the other figures paint no colour cells"
+  }
  },
  "mark": {
   "mark": "beta",
@@ -228,10 +300,16 @@
     "evidence": {
      "reason": "B2 passed; B3 (the optional upgrade to silver) not run"
     }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "a55564d0d3c1167bc16b8a02c2c52bbb",
+    "note": "the hunched beast black, as in the original"
    }
   ]
  },
- "checked": {
+ "verified": {
   "deps": {
    "asm/avenger_hooks.asm": "17092054345d0e2e",
    "asm/lib/hlib_pace.asm": "c97fe10e5f90c420",
@@ -241,30 +319,31 @@
    "docs/sites/avenger.json": "8b97a101ba6cc59a",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
-   "nexclash/avenger.py": "fa5981954fb70252",
+   "nexclash/avenger.py": "4fa1dd166e6f973b",
    "nexclash/build.py": "44f7890e3c16fd7f",
-   "nexclash/buildcore.py": "d743e17d853f8078",
-   "nexclash/codescan.py": "cf8b5411c5c0e595",
+   "nexclash/buildcore.py": "437228caf4771e16",
+   "nexclash/codescan.py": "bc08e40ae8817cec",
    "nexclash/coloursheet.py": "86e523d262f680d2",
    "nexclash/common.py": "89a6e1bec1fb22c7",
-   "nexclash/detectors.py": "73e6e848a797eaa3",
+   "nexclash/detectors.py": "26a5bc7cef824da7",
    "nexclash/dizzy5.py": "f004783ae34cc3c5",
    "nexclash/dizzy_patch.py": "eafa5df58724c10b",
    "nexclash/dizzy_series.py": "12ecc07a13b3beaa",
    "nexclash/dizzy_sheets.py": "7f251827037ae729",
    "nexclash/dma.py": "d2269fe29b927362",
    "nexclash/enginekit.py": "05ce3ae9db7e7ce7",
-   "nexclash/engines.py": "4ff89be0268cb35a",
+   "nexclash/engines.py": "c61a20019a8bfc11",
    "nexclash/figoutline.py": "380483662d9234dd",
+   "nexclash/figpaint.py": "68a0e2befe8436a5",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hooklib.py": "f14aeec0b04489da",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nextboot.py": "401a4383ab2138f9",
    "nexclash/nextmodel.py": "96328f36fca9df99",
-   "nexclash/recolour.py": "868e8f96699d6e9a",
+   "nexclash/recolour.py": "982b91f047ba1217",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
    "nexclash/runchecks.py": "9184ae00fe371f50",
@@ -273,23 +352,30 @@
    "nexclash/simpool.py": "73ed4a6afdf8df3c",
    "nexclash/simrun.py": "88767168a349f976",
    "nexclash/sitetable.py": "eaec55d910c6096e",
-   "nexclash/sk.py": "9ea6afb7e6841592",
+   "nexclash/sk.py": "93c1f30d71c05d3c",
    "nexclash/sprites.py": "899f635303b25706",
    "nexclash/tailplace.py": "398743b1a733aab8",
    "nexclash/verify.py": "e49b2afbdf721760",
    "nexclash/visiblecheck.py": "1d0fa368ca9aa66b",
    "nexclash/wholescan.py": "ce80a9d68b51d91f",
-   "nexclash/z80n.py": "57cbd63fc23bc7ac",
+   "nexclash/z80n.py": "662fedf4fa6a2e4d",
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
    "pillow": "13.0.0",
-   "recipe": "05e68f4360a6415e",
-   "proof": "3b2d98c9674cf09c",
+   "recipe": "a3dfde4c83684edc",
+   "proof": "040402d31c898546",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "30a1bee2eb9f1c96"
   },
-  "date": "2026-12-25",
+  "date": "2026-12-27",
   "accepted": "avenger",
-  "via": "registered"
+  "via": "registered",
+  "visible_colour": {
+   "method": "the screen attribute of every cell under a sprite pixel and of every cell of a thing after each copy, build against the colour of the tile under it (the map bytes the composer kept)",
+   "checked": 48255,
+   "figure": 0,
+   "original": 764,
+   "original_zero_reason": "no thing in the run: the other figures paint no colour cells"
+  }
  }
 }
