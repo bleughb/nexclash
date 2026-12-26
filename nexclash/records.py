@@ -1633,6 +1633,38 @@ def mark_cell(rec):
     return m['mark'] + (' (%s)' % ', '.join(extra) if extra else '')
 
 
+def letter(r):
+    """The page a record stands on: the first letter or digit of its title (a leading "The" does not count)."""
+    t = re.sub(r'^the\s+', '', r.get('status', {}).get('title', r['game']).strip().lower())
+    c = next((x for x in t if x.isascii() and x.isalnum()), '0')
+    return '0-9' if c.isdigit() else c
+
+
+def by_letter(recs):
+    out = {c: [] for c in LETTERS}
+    for r in grouped(recs):
+        out[letter(r)].append(r)
+    return out
+
+
+def view_index(recs, folder, wanted=lambda r: True):
+    """The links to the letter pages, with how many games stand on each."""
+    n = {c: sum(1 for r in rs if wanted(r)) for c, rs in by_letter(recs).items()}
+    marks = {}
+    for r in recs:
+        if wanted(r):
+            m = (r.get('mark') or {}).get('mark') or 'no mark'
+            marks[m] = marks.get(m, 0) + 1
+    say = ', '.join('%d %s' % (marks[m], m) for m in ('gold', 'silver', 'bronze', 'beta', 'no mark') if m in marks)
+    return '\n'.join([GEN_BEGIN, '%d records: %s.' % (sum(n.values()), say), '', '| Page | Records |', '|---|---|']
+                     + ['| [%s](%s/%s.md) | %d |' % (c.upper(), folder, c, n[c]) for c in LETTERS] + [GEN_END])
+
+
+def view_page(kind, c, block):
+    """One letter page, generated whole."""
+    return '# %s: %s\n\n%s\n' % ({'status': 'Status', 'checksums': 'Checksums'}[kind], c.upper(), block)
+
+
 def view_status(recs):
     rows = ['| Game | Mark | Speed | Engine (file) | Sprite build | Software | Hardware | Next |', '|---|---|---|---|---|---|---|---|']
     for r in grouped(recs):
@@ -1920,12 +1952,16 @@ def _write_eol(path, text, eol):
         f.write(text.replace('\n', eol))
 
 
-VIEW_FILES = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'GAMES.md')    # what views() writes, all of it
+LETTERS = ('0-9',) + tuple('abcdefghijklmnopqrstuvwxyz')
+# what views() writes, all of it. One page a letter: GitHub stops showing a page near 512 KB, and thousands of games are to come.
+VIEW_FILES = ('STATUS.md', 'docs/VERIFICATION.md', 'docs/profiles/verified.json', 'GAMES.md') + tuple(
+    'docs/%s/%s.md' % (d, c) for d in ('status', 'checksums') for c in LETTERS)
+PAGE_LIMIT = 450000                        # bytes of a generated page: past it, split that letter
 
 
 def view_rest(path, text):
     """The hand-written rest of a view's text: what is outside its generated block ('' for a file that is generated whole)."""
-    if path.endswith('.json'):
+    if path.endswith('.json') or path.startswith(('docs/status/', 'docs/checksums/')):
         return ''
     return _replace_block(text.replace('\r\n', '\n'), '', '')
 
@@ -1941,14 +1977,20 @@ def views(check=False):
     stale = []
     paths = [os.path.join(ROOT, *p.split('/')) for p in VIEW_FILES]
     targets = [
-        (paths[0], lambda t: _replace_block(t, view_status(recs), '<!-- status table -->')),
+        (paths[0], lambda t: _replace_block(t, view_index(recs, 'docs/status', lambda r: r.get('in_status', True)), '<!-- status table -->')),
         (paths[1],
-         lambda t: _replace_block(t, view_checksums(recs), '<!-- checksum list -->')),
+         lambda t: _replace_block(t, view_index(recs, 'checksums'), '<!-- checksum list -->')),
         (paths[3], lambda t: _replace_block(t, view_games(recs, games_table()), '<!-- games table -->')),
     ]
+    for c, rs in by_letter(recs).items():
+        for kind, view in (('status', view_status), ('checksums', view_checksums)):
+            targets.append((os.path.join(ROOT, 'docs', kind, c + '.md'), lambda t, k=kind, c=c, b=view(rs): view_page(k, c, b)))
     for path, fn in targets:
-        old, eol = _read_keep_eol(path)
+        old, eol = _read_keep_eol(path) if os.path.exists(path) else (None, '\n')
         new = fn(old)
+        if len(new.encode('utf-8')) > PAGE_LIMIT:
+            raise SystemExit('records: %s would pass %d bytes, GitHub will soon not show it: split it further' % (
+                os.path.relpath(path, ROOT), PAGE_LIMIT))
         if new != old:
             stale.append(os.path.relpath(path, ROOT))
             if not check:

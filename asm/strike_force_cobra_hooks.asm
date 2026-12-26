@@ -69,7 +69,7 @@ V_RR    EQU VARS+58             ; R as a row hook began
 V_BC    EQU STACK-4             ; the game's registers as the hook began
 V_AF    EQU STACK-2
 STACKB  EQU 0x1FF0              ; not-address: in PG: the row hook's stack
-OUTL    EQU 0x01                ; not-address: the outline's colour (black, told from the black inside a figure)
+LINES   EQU 0x02                ; not-address: colours under it are outlines (0 a soldier's, 1 the others'), told from every pixel in a figure
 CVROW   EQU 0x20                ; not-address: slot 1: high byte of a canvas row
 L2ROW   EQU 0x60                ; not-address: slot 3: high byte of a Layer 2 row
 
@@ -325,8 +325,8 @@ canrow: ld (V_ROW),a
         ld d,a
         ld e,l
         ld a,(de)
-        cp OUTL
-        jr nz,.u
+        cp LINES
+        jr nc,.u
         ld a,TRANS
 .u:     ld (hl),a
         ld de,(V_DE)
@@ -382,7 +382,7 @@ cv_in:  push af                 ; the first row under the rectangle
         add a,a
         add a,a
         add a,a
-        ld d,0x20               ; not-address: JR NZ
+        ld d,0x30               ; not-address: JR NC
         jr nz,cv_la
         ld d,0x18               ; not-address: JR: no column left of it
 cv_la:  dec a
@@ -414,7 +414,7 @@ cv_la:  dec a
         ld b,0x18               ; not-address: JR
         jr z,cv_e
         xor a
-        ld b,0x20               ; not-address: JR NZ
+        ld b,0x30               ; not-address: JR NC
 cv_e:   ld (cv_inch),a
         ld a,b
         ld (cv_rj),a
@@ -429,14 +429,14 @@ cv_inch:nop
         ld sp,hl
         jp (ix)
 cdone:  ld a,(hl)
-        cp OUTL
-cv_rj:  jr nz,cv_ra
+        cp LINES
+cv_rj:  jr nc,cv_ra
         UNLINE
 cv_ra:  ld h,b
 cv_left:ld l,0
         ld a,(hl)
-        cp OUTL
-cv_lj:  jr nz,cv_lb
+        cp LINES
+cv_lj:  jr nc,cv_lb
         UNLINE
 cv_lb:  inc b
         bit 6,b
@@ -488,8 +488,8 @@ ringrow: call bothrow
         sub l
         ld b,a
 rr_p:   ld a,(hl)
-        cp OUTL
-        jr nz,rr_n
+        cp LINES
+        jr nc,rr_n
         UNLINE
 rr_n:   inc l
         djnz rr_p
@@ -498,17 +498,17 @@ rr_n:   inc l
 ; the pixel at HL (canvas), DE (Layer 2). A lost
         MACRO RINGPIX
         ld a,(hl)
-        cp OUTL
-        jr z,.w
+        cp LINES
+        jr c,.w
         ld a,(de)
-        cp OUTL
-        jr nz,.x                ; mostly: no outline on either
+        cp LINES
+        jr nc,.x                ; mostly: no outline on either
         ld a,(hl)               ; an outline goes: a figure's own pixel under it, or nothing
         jr .v
 .w:     ld a,(de)
         cp TRANS
         jr nz,.x
-        ld a,OUTL
+        ld a,(hl)
 .v:     ld (de),a
 .x:
         ENDM
@@ -1143,15 +1143,18 @@ setup:  nextreg 0x07,3          ; speed: start-up
         nextreg 0x43,0x10       ; Layer 2 palette 1 for writes, auto-increment on
         nextreg 0x40,0
         xor a
-.c:     cp OUTL
-        jr nz,.v
-        xor a
-        nextreg 0x41,a          ; the outline: black
-        ld a,OUTL
-        jr .n
-.v:     nextreg 0x41,a
-.n:     inc a
+.c:     nextreg 0x41,a
+        inc a
         jr nz,.c
+        ld hl,colours           ; the entries kept for the lines and the soldiers: each its own
+        ld b,5                  ; not-address: entries
+.k:     ld a,(hl)
+        nextreg 0x40,a
+        inc hl
+        ld a,(hl)
+        nextreg 0x41,a
+        inc hl
+        djnz .k
         nextreg 0x43,0
         nextreg 0x70,0          ; Layer 2 256 x 192, 8 bits a pixel
         nextreg 0x12,L2PG/2
@@ -1169,6 +1172,8 @@ setup:  nextreg 0x07,3          ; speed: start-up
         ld a,2
         out (c),a               ; shown: it is empty until the game draws a figure
         ret
+; five near blacks: 0 and 1 the outlines of the soldiers and of the others, 4 black in a figure, 0x20 a soldier's body, 0x24 his inside
+colours: db 0x00,0xB6, 0x01,0x00, 0x04,0x00, 0x20,0x00, 0x24,0xB6     ; not-address: entry, colour
 setup_end:
 
         SAVEBIN "sfc_rom.bin",0x386E,rom_end-0x386E
