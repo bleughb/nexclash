@@ -2314,6 +2314,11 @@ def tools_check(src, ci=False):
     print('%-4s tools: nxc - nexclash/nxc.py and tools/zx0 match their pins; PRF1, target, patch_by rules%s' % (
         'OK' if not nbad else 'FAIL', '' if not nbad else ' (%s)' % str(nbad)[:200]))
     cbad += len(nbad)
+    from nexclash import newfeat                # the notes' "- New feature:" lines in the .nxc
+    nbad = newfeat.selfcheck()
+    print('%-4s tools: nxc - new features of the notes are told in the patch, a missing or too long one fails, none: same bytes%s' % (
+        'OK' if not nbad else 'FAIL', '' if not nbad else ' (%s)' % str(nbad)[:200]))
+    cbad += len(nbad)
     from nexclash import hooklib                # shared hook library for new engines (asm/lib; refactor plan 26)
     for name, hbad in hooklib.selfcheck():
         if ci:

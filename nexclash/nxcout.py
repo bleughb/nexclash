@@ -16,7 +16,8 @@ publisher only from --publisher (the repository has no ZXDB); credit = nxc.py's 
 record's (a rework's own, Jet Pac v1.1) for a byte-identical recorded build, else 1.0; cheats from --pok or GAME.pok
 beside the .z80 (nxc.py import-pok); PRF1 replay = this run's Verify / Unit / Result / Checks lines, else the record
 (or rework) of a byte-identical verified build, else "not verified". INF1 mark = the game's shown check mark (tools/marks.py) when
-the build is byte-identical to the record's or a rework's, after the menu keys and nxb; a loader that does not know the key skips it. This run's structured check status
+the build is byte-identical to the record's or a rework's, after the menu keys and nxb; a loader that does not know the key skips it. The
+notes' "- New feature:" lines go into INF1 notes and the main line's help (nexclash/newfeat.py). This run's structured check status
 (NAME_checks.json) decides either way: an open check goes in PRF1 coverage ("this run's checks INCOMPLETE: ...";
 nxc.py has no checks key) and a record's proof then reads "historical:". The target = the .z80's own name (TOSEC style
 wanted: a note says when it is not) and its MD5, which nxc.py writes. What is packaged: the build's manifest()
@@ -768,6 +769,8 @@ def package(a):
                             {k: (os.path.join(out, f), {c: os.path.join(out, g) for c, g in cs.items()})
                              for k, (f, _lg, _w, cs) in tgl.items()}, sites, lines.append):
                         raise ValueError(x)
+                from . import newfeat               # the notes' "- New feature:" lines, for every packager
+                newfeat.told_in(produced, a, z80, lines.append)
                 destination = Path(out) / Path(produced).name
                 try:
                     patch_bytes = Path(produced).read_bytes()

@@ -5,6 +5,10 @@ Techniques: `patch.figure-glide`, `patch.display-atomic-switch`, `patch.restore-
 ## Next session
 Stage: B2 (full verifier) passed 2026-12-23, beta; next a board test and the owner's look, then B3. Inputs: alter_ego.z80 sha256 06e1ecce7778, alter_ego.rzx sha256 024e53c6ff91 (38392 frames, every room), 15001 frames surveyed. Start with: `python tools/runner.py -d FOLDER next`; engine nexclash/alter_ego.py, hooks asm/alter_ego_hooks.asm.
 
+## New features
+- New feature: Smooth walking, one pixel a frame
+- New feature: Joystick, Sinclair 1 (option)
+
 ## Snapshot and start (0b)
 128K; PC 65535 (0xFFFF); IM 2, DI, I = 0xFE; up to 26 bytes below the interrupted SP; border 0. Plain: alter_ego.nex: tail at 0x5CC0 (128 bytes no instruction read or wrote over the recording); 0x5B00-0x5BFF kept (3 bytes the game reads there, first 0x5B66); simulated boot: not run: nextboot.check models 48K start-up only (128K engines bring their own boot check, e.g. midres.boot_check). The user tests it on the Next with the stage-1 question.
 - Recording proof: 143/146 chunks of Alter Ego (2011)(RetroSouls)(RU)(en).tzx in the recording's start RAM (98%; needs 64): proved, the recording holds the file to process
@@ -95,6 +99,7 @@ GATE: OK - every CALL site to the top plot routines in code that ran was reached
 - Look owed: 2026-12-22, B2 passed on the agent-judged look (4 moments, pace 1.00 (emulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [local: this game keeps every figure in plain tables, one title only] worked: the pictures, places and counts of all rooms came from sampling those tables through the whole recording with the fast (C) simulator in seconds; the traced census was needed only for buffer readers and pass times.
 - [local: panel icons of this game only] worked: checking who else refers to a figure graphic before blanking it (`refs`) showed the panel drawing two of them, which blanking alone would have erased.
 

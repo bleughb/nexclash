@@ -7,6 +7,9 @@ Techniques: `patch.preserve-r`, `patch.pace-limiter`, `patch.restore-speed`
 ## Next session
 Stage: beta released (B2 passed 2026-12-21, after the owner's unpark "Yes, unpark Rebelstar"); both builds played on a KS3 by the owner 2026-12-22: f1e28540 (default) and c1b18dbc (Faster computer turns). Next: a later rebuild with the paint parts and faster hooks (pace 0.988 is flagged); then B3 (optional silver). Any rebuild is untested on hardware again. Inputs: Rebelstar - 1 Player (1986)(Firebird).z80 (record rebelstar.z80, md5 e50757c7), the machine recording (6001 frames). Start with: `python tools/marks.py flags rebelstar`.
 
+## New features
+- New feature: Faster computer turns (option)
+
 ## Hardware
 - 2026-12-22, KS3, rebelstar_sprites.nex f1e2854010e0cfa0d0a35548e06a5b1c (the default build): pass. Owner: "rebelstar plays well (all versions)".
 - 2026-12-22, KS3, rebelstar_faster_turns.nex c1b18dbcf908a6c99a97183569a44281 (the option Faster computer turns): pass, the same words.
@@ -69,6 +72,7 @@ Moving figures: likely (survey: pixel memory redrawn in 73% of the seconds analy
 - Look owed: 2026-12-21, B2 passed on the agent-judged look (4 moments, pace 0.99 (simulator); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, <their words>` line clears it
 
 ## Lessons
+- [none: only "New feature" lines were added, from facts these notes already held] process: nothing tried here; the lines tell the player what the build already did
 - [kb lesson.look-moment-out-of-step-own-screen: evidence added] failed: B2 look with units on screen: unit placement is random (R read in key-wait loops), so the build's units sat on other cells than the original's; item e failed every whole-tile opaque 16x16 sprite though each sat exactly on its own unit tile (ink pixels 1.00 over the build's ink, paper pixels 1.00 clear, 0.22-0.40 of all pixels). Sign: item e "the build's own screen none under it" on opaque tile sprites. Disposition: the toolkit takes the own-ink share over ink pixels only (paper over ink counts against); e passes. Cost: one held check, no attempt.
 - [kb lesson.hook-dead-registers-compare-at-return] worked: B2 char hook: AF, DE and HL are reloaded by the printer right after its three PUSHes, so the hook saves nothing; it runs the printer's +3 to +0x16 itself and resumes at +0x17 with every register the original's. 305 -> 130 T a print on average, hook time 1141 -> 491 T a frame; the verify compares at the printer's return, R delta unchanged in form (124). Applies where the next instructions overwrite the registers before any read.
 - [kb lesson.pace-pass-outside-hook-windows] failed: the first pace pass 0x83F6 (the tile drawer) also runs inside each padded redraw; the divergence trial found 72 hook side effects, every one SP 16 bytes deeper and R off inside the redraw wrapper, and a first version of the char hook that resumed at +3 with dead registers different was flagged too. Sign: SP and R named at a hook return inside the wrapper. Disposition: pass 0x8714 (the cursor's tile draw), PASS with one timing divergence; the char hook resumes after the reloads. Cost: two trial runs, no attempt.
