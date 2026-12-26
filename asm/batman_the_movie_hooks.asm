@@ -1206,7 +1206,7 @@ OUTLINE   EQU 0xB6                              ; not-address: dark white, every
         DB 0, 0x00, body, OUTLINE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         ENDM
 figpal: FIGSET 0xB6                             ; not-address: 0 Batman: dark white (the owner's player colour)
-        FIGSET 0xFC                             ; not-address: 1 the Joker's men: bright yellow
+        FIGSET 0xB6                             ; not-address: 1 the Joker's men: black as Batman
         FIGSET 0xFF                             ; not-address: 2 shots, bombs, sparks, gas: bright white
         FIGSET 0xB4                             ; not-address: 3 falling stones, ladder: yellow
         FIGSET 0xE7                             ; not-address: 4 the Joker: bright magenta
