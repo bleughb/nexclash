@@ -505,7 +505,7 @@ def step_changes(d, plant):
         said.pop(next(iter(said)))
     todo = [k for k in order if k not in said]
     if plant:
-        return planted(d, 'changes', todo, 'one declaration taken away -> %d kinds not looked at' % len(todo))
+        return planted(d, 'changes', todo, '%s -> %d kinds not looked at' % ('one declaration taken away' if d.conf.CHANGES else 'nothing declared', len(todo)))
     text = ', '.join('%s x%d%s' % (hx(k), kinds[k]['n'], ' "%s"' % said[k] if k in said else '') for k in order)
     if todo:
         return cannot(d, 'changes', '%d kinds of screen change, %d not yet looked at: LOOK at changes.png and say in "changes" what each does: %s' % (len(kinds), len(todo), text))
