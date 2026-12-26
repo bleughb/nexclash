@@ -55,7 +55,7 @@ GROUND = -2                                     # the ground's colour, from the 
 KINDS = {
     'player': (0, 2, GROUND, DARK), 'player2': (1, 2, GROUND, DARK), 'player2_gun': (1, 2, GROUND, DARK),
     'rotor': (2, 2, WHITE, CLEAR), 'icon': (2, 4, WHITE, CLEAR),
-    'explosion': (3, 2, ORANGE, CLEAR), 'flash': (3, 4, WHITE, CLEAR),
+    'explosion': (3, 2, ORANGE, CLEAR), 'flash': (3, 4, WHITE, CLEAR), 'shield': (3, 5, WHITE, CLEAR),
     'helicopter': (5, 2, RED, CLEAR), 'gunship': (5, 4, RED, CLEAR), 'flyer': (5, 5, RED, CLEAR), 'flyer_nose': (5, 6, ORANGE, CLEAR),
     'helicopter_2': (6, 2, BLUE, CLEAR),
     'car': (7, 2, VIOLET, CLEAR), 'boat': (7, 4, VIOLET, CLEAR), 'truck': (7, 5, BROWN, CLEAR), 'hopper': (7, 6, BROWN, CLEAR),
@@ -273,7 +273,7 @@ def shot_patterns(bank1):
 # and of putting the ground back under it (games/swiv.md, Pace plan)
 PLOT_T = {0: [(700, 93, 71, 16), (698, 136.8, 70, 23), (696, 181.4, 68, 30), (673, 223.2, 64, 37)],
           1: [(700, 95, 73, 17), (672, 133, 72, 23), (672, 170, 70, 29), (672, 205.2, 66, 35)]}
-BACK_T = [(345, 85, 40, 9), (340, 99, 38, 11), (325, 117, 36, 13), (304, 136, 33, 15)]
+BACK_T = [(345, 85, 38, 9), (340, 99, 38, 11), (325, 117, 36, 13), (304, 136, 33, 15)]
 HOOK_T = 250                                    # what a plot's hook spends outside its own count of lines, T
 
 
@@ -365,7 +365,7 @@ class Patch:
             b''.join(next2(c) for c in pal)
 
     def fill(self, banks, sp):
-        art = self.art(banks, sp)
+        art = self.the_art = self.art(banks, sp)
         pats, table, pal = self.data_banks(art)
         self.extra_banks = dict(pats)
         self.extra_banks[CODE_PAGE // 2] = self.code['page'].ljust(0x2000, b'\0') + table       # not-address: page size
@@ -594,7 +594,7 @@ class Model(hooklib.NextModel):
         super().__init__(sim, 0, t_line=LINE_T, lines=LINES, fast=FAST)
         self.st, self.real = st, st.real
         self.nr.update(st.nr)
-        self.nr[7] = 0
+        self.nr[7] = st.speed
         self.pattern, self.attrs, self.shown_now = st.pattern, st.attrs, None
         self.clip, self.t_attr = st.clip, []
         self.pal_at = 0
@@ -669,7 +669,7 @@ class State:
         self.nr, self.clip, self.clip_i, self.real = {0x15: 0}, [0, 255, 0, 191], 0, 0.0
         pal = patch.stub_extra[patch.syms['palette'] - patch.setup_call:][:512]
         self.palette = [pal[2 * i] << 1 | pal[2 * i + 1] & 1 for i in range(256)]
-        self.t_last = None
+        self.t_last, self.speed = None, 0       # speed: NextReg 7 as the game runs
 
     def v(self, name, n=1):
         at = self.patch.syms[name]
@@ -895,7 +895,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
     for site, name in NAMES.items():            # the original's own next instructions inside a site run once for each entry
         for k in (1, 2):
             n = inner[site + k]
-            if n and n != (c[name] if k in SEQUELS.get(site, ()) else 0):
+            if n and site != FADE and n != (c[name] if k in SEQUELS.get(site, ()) else 0):      # (the fade's own HALT comes again)
                 fail('jump into a hook', (hex(site + k), n, c[name]))
     c['figures or pieces left out'] = st.v('V_DROP')
     if st.v('V_DROP'):
@@ -903,7 +903,7 @@ def verify(patch, rzx_path, stop=None, collect=0, progress=None, start=0):
     return (c, dict(ex), states) if collect else (c, dict(ex))
 
 
-SEQUELS = {PLOT: (1, 2), FADE: (2,), OVER: (1, 2)}
+SEQUELS = {PLOT: (1, 2), OVER: (1, 2)}
 NAMES = {PLOT: 'plots', SHOT: 'shots', COPY: 'copies', FADE: 'fades', CLS: 'clears', OVER: 'game over', TAPE: 'tape', RESTORE: 'restores'}
 
 
@@ -937,7 +937,7 @@ def event(patch, st, truth, pc, R, banks, o7, ret, sp, fail, c, ex, back, skips)
     if pc == PLOT:
         what = truth.note(Mem(banks, o7), R)
         drawn = what != 'figure'
-    t0 = st.real
+    t0, was_on = st.real, st.nr.get(0x15, 0) & 1
     rp, mp, nm = run_patched(patch, st, banks, o7, R, stop, sp)
     for k, v in nm.c.items():
         if k.endswith('!'):
@@ -963,7 +963,7 @@ def event(patch, st, truth, pc, R, banks, o7, ret, sp, fail, c, ex, back, skips)
     else:
         regs = ()
     if any(ro[i] != rp[i] for i in regs) or ro[12] != rp[12] or bool(ro[26]) != bool(rp[26]) or mo.o7ffd != mp.o7ffd or \
-            nm.nr[7] != 0 or any(mp.slots[i] is not mp.rom for i in (0, 1)) or mp.slots[2] is not mp.pages[10] or \
+            nm.nr[7] != st.speed or any(mp.slots[i] is not mp.rom for i in (0, 1)) or mp.slots[2] is not mp.pages[10] or \
             mp.slots[3] is not mp.pages[11]:
         fail('registers or paging differ', (NAMES[pc], [i for i in range(28) if ro[i] != rp[i]]))
     owed = 0
@@ -994,7 +994,7 @@ def event(patch, st, truth, pc, R, banks, o7, ret, sp, fail, c, ex, back, skips)
     if pc == CLS and nm.nr.get(0x15, 1) & 1:
         fail('the emptied screen keeps the sprites')
     if pc in (FADE, OVER):
-        window(st, nm, pc, R, fail, c, Mem(banks, o7))
+        window(st, nm, pc, R, fail, c, Mem(banks, o7), was_on)
     return t, ro[25] - R[25]
 
 
@@ -1026,7 +1026,7 @@ def restore_r(banks, o7, R, mo):
     return _RESTORE_R[key]
 
 
-def window(st, nm, pc, R, fail, c, m):
+def window(st, nm, pc, R, fail, c, m, was_on):
     """The fade and the end of the game: every row or column that is black already is outside the sprites' window."""
     on = nm.nr.get(0x15, 0) & 1
     x1, x2, y1, y2 = st.clip
@@ -1039,6 +1039,8 @@ def window(st, nm, pc, R, fail, c, m):
         down = m[S('local.var.fade_way')] == 6
         want = {y for y in range(24) if (y >= a if down else y < a + 7)}
         got = {y // 8 for y in range(192) if on and y1 <= y <= y2}
+    if not was_on:                              # a page's fade: no sprites, and none come
+        want = set()
     if want != got:
         fail('the window does not follow the black', (NAMES[pc], sorted(want ^ got)[:6]))
     c['windows checked'] += 1
@@ -1086,11 +1088,19 @@ def look(patch, st, truth, nm, m, fail, c):
     if bad:
         fail('a figure\'s lines are not in the sprites', (bad, len(truth.items)))
     reach = np.zeros(top.shape, bool)
-    some = top > 0
+    some, whole = top > 0, np.zeros(top.shape, bool)
+    for kind, x, y, i, cov, _, _ in truth.items:        # the outline of a figure that a piece covers stays beside the piece
+        if kind is not None:
+            q = whole[max(0, y + M):y + M + i.shape[0], x + M:x + M + i.shape[1]]
+            q |= cov[-q.shape[0]:, :q.shape[1]]
     for dy in (-1, 0, 1):
         for dx in (-1, 0, 1):
             reach |= np.roll(np.roll(some, dy, 0), dx, 1)
-    stray = v & (F > 0) & ~reach
+    beside = np.zeros(top.shape, bool)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            beside |= np.roll(np.roll(whole, dy, 0), dx, 1)
+    stray = v & (F > 0) & ~np.where(F & 15 == OUTLINE, beside, reach)
     if stray.any():
         fail('sprite dots where the original has no figure', (int(stray.sum()), [int(q) for q in np.argwhere(stray)[0]]))
     c['sprite dots compared'] += int((v & (F > 0)).sum())
@@ -1129,3 +1139,423 @@ def look(patch, st, truth, nm, m, fail, c):
 
 
 STRAY = 0xD5F3                                  # not-address: a byte of bank 3 the original itself overwrites (games/swiv.md)
+
+
+# ----------------------------------------------------------------------------------------------------------- unit cases
+def _nofail(c, name):
+    ex = collections.defaultdict(list)
+
+    def fail(key, detail=()):
+        c['%s: %s!' % (name, key)] += 1
+        if len(ex[key]) < 3:
+            ex[key].append(detail)
+    return fail, ex
+
+
+SKIPS = lambda: ((2, BUFFER[0] - 2 * BANK, BUFFER[1] - 2 * BANK),      # noqa: E731
+                 ((2, S('local.var.restore') - 2 * BANK, S('local.var.restore') - 2 * BANK + 2),
+                  (2, S('local.restore.list') - 2 * BANK, S('local.restore.list') - 2 * BANK + 4 * 48)),
+                 (2, S('local.var.sp') - 2 * BANK, S('local.var.sp') - 2 * BANK + 2))
+
+
+def forced(patch, state, pokes, passes, seed, c, name):
+    """Play on from a kept state with the original's own code, with other keys and values than the recording: every site as in
+    verify. state: at a plot, so the first pass is left out."""
+    import random
+    pc, R, banks, o7, st, _ = state
+    st, truth, back, rnd = snapshot(st), Truth(patch), [0], random.Random(seed)
+    m = Mem(banks, o7)
+    for a, v in pokes:
+        m[a] = v
+    s = _machine(m, R, 'f')
+    ports, keys = Ports(s), [255] * 8
+
+    def read(regs, port, *a):
+        v = 255
+        if port & 1 == 0:
+            for k in range(8):
+                if not port >> 8 + k & 1:
+                    v &= keys[k]
+        return v
+    ports.read_port = read
+    s.set_tracer(ports)
+    fail, ex = _nofail(c, name)
+    ops, regs = s.opcodes, s.registers
+    done, on, n = 0, False, 0
+    st.t_last = None
+    while done < passes:
+        at = regs[24]
+        if at == S('local.pass'):
+            on = True
+            if m[S('local.var.state')]:
+                break                           # an area's end or the end of the game: pages with music, no pass
+            for k in range(8):
+                keys[k] = 255 if rnd.random() < 0.6 else 255 & ~(1 << rnd.randrange(5))
+        if on and at in NAMES and at not in (FADE, CLS, OVER, TAPE):
+            ret, sp = m[regs[12]] | m[(regs[12] + 1) & 0xFFFF] << 8, (regs[12] + 2) & 0xFFFF
+            event(patch, st, truth, at, list(regs), [m.bank(b) for b in range(8)], m.o7ffd, ret, sp, fail, c, ex, back, SKIPS())
+            c[NAMES[at]] += 1
+            done += at == COPY
+        ops[m[at]]()
+        n += 1
+        if n > 40 * 60000 * passes:
+            fail('the game stopped')
+            break
+    c['%s: passes' % name] += done
+    return ex
+
+
+def dead_registers(state, c):
+    """Behind each routine the hooks replace, the original runs on alike with other values in the registers the hooks lose."""
+    pc, R, banks, o7, _, _ = state
+    ret, sp = (COPY_END, R[12]) if pc == COPY else (banks[2][R[12] - 2 * BANK] | banks[2][R[12] + 1 - 2 * BANK] << 8, R[12] + 2)
+    ro, mo = run_original(banks, o7, R, ret, sp)
+    ends = []
+    for change in (False, True):
+        regs = list(ro)
+        if change:
+            for i in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 18, 19, 20, 21, 22, 23):
+                regs[i] = regs[i] * 7 + 77 & 255
+        r2, m2 = run_original([mo.bank(b) for b in range(8)], mo.o7ffd, regs, S('local.pass'))
+        ends.append([m2.bank(b) for b in range(8)])
+    if ends[0] != ends[1]:
+        c['registers after %s are read!' % NAMES[pc]] += 1
+    c['dead registers: cases'] += 1
+
+
+def unit_tests(patch, states):
+    """What the recordings do not reach, and every site at every speed."""
+    c = collections.Counter()
+    by = collections.defaultdict(list)
+    for x in states:
+        by[x[0]].append(x)
+    for pc in (PLOT, SHOT, COPY):
+        for x in by[pc][:2]:
+            for speed in range(4):              # the player's own speed choice comes back
+                st = snapshot(x[4])
+                st.speed = speed
+                m = Mem(x[2], x[3])
+                ret = m[x[1][12]] | m[x[1][12] + 1] << 8
+                fail, _ = _nofail(c, 'speed %d' % speed)
+                truth = Truth(patch)
+                truth.items = list(x[5])
+                rp, mp, nm = run_patched(patch, st, x[2], x[3], x[1], COPY_END if pc == COPY else ret, x[1][12] + (0 if pc == COPY else 2))
+                if nm.nr[7] != speed:
+                    fail('the clock is not given back', (hex(pc),))
+                c['every site, every speed: cases'] += 1
+        for x in by[pc][:3]:
+            dead_registers(x, c)
+    # two players, shields, double and triple shots; the last pokes put the first player at the four sides
+    var = lambda n: S('local.var.' + n)         # noqa: E731
+    two = [(var('lives_2'), 5), (var('blink_2'), 0), (var('playing_2'), 1)]
+    more = {'two players': two, 'shields and triple shots': two + [(var('shield'), 200), (var('shield') + 1, 200), (var('shots'), 2),
+                                                                   (var('shots') + 1, 2)]}
+    use = (by[PLOT] or [])[:4]
+    for k, x in enumerate(use):
+        for name, pokes in more.items():
+            forced(patch, x, pokes, 8, 10 * k + len(name), c, name)
+    c.update(fades(patch, states))
+    c.update(tape_cases(patch, states))
+    c.update(paint_cases(patch))
+    return c
+
+
+def fades(patch, states):
+    """Both ways of the fade and the closing columns at the end of the game: the original's own loops run step by step, and at each
+    step the sprites' window is held against the rows and columns that are black already."""
+    c = collections.Counter()
+    x = next((x for x in states if x[0] == COPY), None)
+    if x is None:
+        return c
+    attr = hwaddr.ATTR
+    for way in ('down', 'up', 'columns'):
+        m = Mem(x[2], x[3])
+        for a in range(attr, attr + hwaddr.ATTR_SIZE):
+            m[a] = 0x78 if a & 31 < 24 else 0x42      # white: seven steps to black, the most a colour takes
+        st = snapshot(x[4])
+        st.nr[0x15], st.clip, st.clip_i = 1, [0, 191, 0, 191], 0
+        fail, _ = _nofail(c, 'window ' + way)
+        R = list(x[1])
+        if way == 'columns':
+            R[24], site = S('local.gameover'), OVER
+        else:
+            m[S('local.var.fade_way')] = 6 if way == 'down' else 8
+            R[0], R[3], R[24], site = 0xFA if way == 'down' else 23, 31, FADE, FADE
+            R[8], R[9] = S('local.fade.back') >> 8, S('local.fade.back') & 255
+            m[FADE + 2] = 0                     # its HALT: no interrupt comes here
+        steps = 0
+        s = _machine(m, R, 'f')
+        Ports(s)
+        while steps < (11 if way == 'columns' else 31):
+            _go(s, site, None, 400000) if s.registers[24] != site or steps else None
+            regs = list(s.registers)
+            black = [[m[attr + 32 * y + q] & 0x3F == 0 for q in range(24)] for y in range(24)]
+            rp, mp, nm = run_patched(patch, st, [m.bank(b) for b in range(8)], m.o7ffd, regs, site + 3, None)
+            on, (x1, x2, y1, y2) = nm.nr.get(0x15, 0) & 1, st.clip
+            shown = [[bool(on and x1 <= 8 * q <= x2 and y1 <= 8 * y <= y2) for q in range(24)] for y in range(24)]
+            if any(shown[y][q] == black[y][q] for y in range(24) for q in range(24)):
+                fail('a black row or column shows sprites, or another hides them', (steps, x1, x2, y1, y2))
+            steps += 1
+            s = _machine(m, regs, 'f')
+            Ports(s)
+        c['window %s: steps' % way] += steps
+    return c
+
+
+def tape_cases(patch, states):
+    """The loader's hook for each area: the blocks and the three copies the original makes from the second one."""
+    c = collections.Counter()
+    x = next((x for x in states if x[0] == COPY), None)
+    if x is None or not patch.blocks:
+        return c
+    for area in (1, 2, 3, 4):
+        banks = [bytearray(b) for b in x[2]]
+        a = S('local.var.area')
+        banks[5][a - BANK] = area
+        for b in (4, 6):
+            banks[b][:TAPE_BLOCKS[b]] = bytes(TAPE_BLOCKS[b])
+        R = list(x[1])
+        R[24] = TAPE
+        ret = banks[2][R[12] - 2 * BANK] | banks[2][R[12] + 1 - 2 * BANK] << 8
+        fail, _ = _nofail(c, 'tape')
+        rp, m, nm = run_patched(patch, snapshot(x[4]), banks, x[3], R, ret, R[12] + 2)
+        for b, n in TAPE_BLOCKS.items():
+            want = patch.blocks[b] if area > 2 else patch.extra_banks[TAPE_PAGE // 2 + (b == 6)][:n]
+            if m.bank(b)[:n] != want or m.bank(b)[n:] != bytes(banks[b][n:]):
+                fail('a block is not in its bank', (area, b))
+        six = m.bank(6)
+        for name, at, n in (('name_a', 0x3DB0, 200), ('name_b', 0x3E78, 180), ('name_c', 0x3F2C, 45)):      # not-address: places in the block
+            to = S('local.tape.' + name)
+            if bytes(m[to + k] for k in range(n)) != six[at:at + n]:
+                fail('a copy from the second block differs', (area, name))
+        if m.o7ffd != 1 or m[S('local.var.page')] != 1 or not rp[26]:
+            fail('paging or interrupts after the loader', (area,))
+        c['tape: areas'] += 1
+    return c
+
+
+def proof_map(art, name='player-0-C000'):
+    """A throw-away colour map: one figure in bands of four colours, its outline in two colours, and none under it."""
+    n = [x[1] for x in art.images].index(name)
+    dots, out = art.images[n][2], {}
+    for y in range(dots.shape[0]):
+        for col in range((dots.shape[1] + 7) // 8):
+            row = dots[y, 8 * col:8 * col + 8].tolist()
+            v = [8 + (y // 5) % 4 if d == 2 else 12 if d == 3 and y < 14 else 0 for d in row] + [0] * (8 - len(row))
+            clear = sum(0x80 >> k for k, d in enumerate(row) if d == 3 and y >= 20)
+            if any(v) or clear:
+                out['%s:%d:%d' % (name, y, col)] = [check(art, n, y, col), 0, v, clear]
+    out['palette'] = {str(e): c for e, c in ((8, rgb(7, 0, 0)), (9, rgb(0, 7, 0)), (10, rgb(0, 3, 7)), (11, rgb(7, 7, 7)), (12, rgb(7, 0, 7)))}
+    return out
+
+
+def paint_cases(patch):
+    """Painting on the patterns: a map gives a figure several colours, changes its outline and takes it away, and nothing but data changes."""
+    c = collections.Counter()
+    pats, table, pal = patch.data_banks(patch.the_art)
+    p2 = Patch(patch.tapes, cmap=proof_map(patch.the_art), outlines=patch.outlines)
+    p2.blocks = patch.blocks
+    pats2, table2, pal2 = p2.data_banks(patch.the_art)
+    n = [x[1] for x in patch.the_art.images].index('player-0-C000')
+    mine = {p for _, _, p in patch.the_art.pieces[n]}
+    a, b = b''.join(pats.values()), b''.join(pats2.values())
+    diff = {i // 128 for i in range(len(a)) if a[i] != b[i]}
+    if not diff or not diff <= mine or table != table2 or pal == pal2:
+        c['painting changes more than the painted figure!'] += 1
+    c['painted patterns'] += len(diff)
+    return c
+
+
+# ----------------------------------------------------------------------------------------------------------- broken builds
+NEGATIVES = ('no figure sent', 'pieces do not cut', 'no shots', 'R one off', 'sprites changed in the picture', 'another figure\'s colours',
+             'the ground\'s colour left out', 'the page not given back')
+
+
+def negative_patch(patch, name):
+    """patch with one fault put in: each must be caught by verify or the unit cases."""
+    import copy
+    q = copy.copy(patch)
+    q.extra_banks, q.code = dict(patch.extra_banks), dict(patch.code)
+    bank = bytearray(q.extra_banks[CODE_PAGE // 2])
+    s = patch.syms
+
+    def put(at, old, new):
+        if bytes(bank[at:at + len(old)]) != old:
+            raise ValueError('the broken build %r does not fit: %s' % (name, bytes(bank[at:at + 4]).hex()))
+        bank[at:at + len(new)] = new
+    if name == 'no figure sent':
+        put(s['neg_figs'], b'\x28', b'\x18')
+    elif name == 'pieces do not cut':
+        put(s['neg_piece'], b'\x3A', b'\xAF\x00\x00')
+    elif name == 'no shots':
+        put(s['neg_shots'], b'\xCC', b'\x00\x00\x00')
+    elif name == 'R one off':
+        put(s['neg_r'], b'\x3E', bytes((0x3E, bank[s['neg_r'] + 1] + 1 & 127)))
+    elif name == 'sprites changed in the picture':
+        put(s['neg_beam'], b'\x2A', b'\x37\xC9')
+    elif name == 'another figure\'s colours':
+        at = 0x2000 + s['IMAGES'] - s['INDEX']  # not-address: the tables page in its bank
+        rec = bank[at] | bank[at + 1] << 8
+        at = rec + 1                            # the first image's palette
+        bank[at] ^= 0x50
+    elif name == 'the ground\'s colour left out':
+        at = 0x2000 + s['GROUND2'] - s['INDEX']     # not-address: the tables page in its bank
+        bank[at:at + 16] = bytes(16)
+    elif name == 'the page not given back':
+        stub = bytearray(q.code['stub1'])
+        at = s['s_out'] - s['stub1']
+        if stub[at:at + 4] != b'\xED\x91\x50\xFF':
+            raise ValueError('the broken build %r does not fit' % name)
+        stub[at + 3] = CODE_PAGE
+        q.code['stub1'] = bytes(stub)
+    else:
+        raise ValueError(name)
+    q.extra_banks[CODE_PAGE // 2] = bytes(bank)
+    return q
+
+
+def negative_patches(patch):
+    return {n: negative_patch(patch, n) for n in NEGATIVES}
+
+
+def _patched_from(z80, tapes, **how):
+    p = Patch(tapes, **how)
+    p.apply(zt.Z80Snapshot(str(z80)))
+    return p
+
+
+def _negative(args):
+    z80, tapes, name, rzx, stop, states = args
+    broken = negative_patch(_patched_from(z80, tapes), name)
+    try:
+        c = verify(broken, rzx, stop=stop)[0]
+        keys = sorted(k for k in c if k.endswith('!'))
+        if not keys:
+            c = collections.Counter()
+            use = [x for x in states if x[0] == PLOT]
+            for k, x in enumerate(use[:8]):
+                x = (*x[:4], _with_code(x[4], broken), x[5])
+                forced(broken, x, [], 6, k, c, 'forced')
+            keys = sorted(k for k in c if k.endswith('!'))
+    except (RuntimeError, KeyError, IndexError) as e:
+        keys = ['the run stopped: %s!' % str(e)[:60]]
+    return name, keys
+
+
+def _with_code(st, patch):
+    """A kept state's variables with a patch's own code and tables."""
+    q = snapshot(st)
+    code = bytearray(patch.extra_banks[CODE_PAGE // 2])
+    lo, hi = patch.syms['V_LAST'], patch.syms['beam']
+    code[lo:hi] = st.extra[CODE_PAGE][lo:hi]
+    code[patch.syms['ATTR']:0x2000] = st.extra[CODE_PAGE][patch.syms['ATTR']:0x2000]       # not-address: page size
+    q.extra[CODE_PAGE], q.extra[TABLE_PAGE] = code[:0x2000], code[0x2000:]
+    q.patch = patch
+    return q
+
+
+# ----------------------------------------------------------------------------------------------------------- boot check, auto
+def boot_check(nex, z80, patch=None):
+    """Boot the .nex in the Next model to the snapshot's PC: registers, the eight banks, the 48K the game sees, paging."""
+    import copy
+    from . import nextboot
+    s = zt.Z80Snapshot(str(z80))
+    if patch is not None:
+        copy.deepcopy(patch).apply(s)
+    st = nextboot.boot(str(nex), s.pc)
+    R, mem = st['R'], st['mem']
+    w = lambda h, l: R[h] * 256 + R[l]          # noqa: E731
+    got = [w(2, 3), w(4, 5), w(6, 7), w(0, 1), w(8, 9), w(10, 11), w(18, 19), w(20, 21), w(22, 23), w(16, 17), R[12], R[14], R[27], R[26]]
+    exp = [s.bc, s.de, s.hl, s.a * 256 + s.f, s.ix, s.iy, s.bc_, s.de_, s.hl_, s.a_ * 256 + s.f_, s.sp, s.i, s.im, s.iff1]
+    bad = [('register', i, g, e) for i, (g, e) in enumerate(zip(got, exp)) if g != e]
+    bad += [b for b in st['bad'] if b[0] != 'read of ROM 0']
+    banks, _, _ = nextboot.load_nex(str(nex))
+    bad += [('bank differs from the snapshot', b) for b in range(8) if bytes(banks[b]) != bytes(s.banks[b])]
+    ram = bytearray(s.banks[5] + s.banks[2] + s.banks[s.port7ffd & 7])
+    skip = set(range(TAIL_ADDR, TAIL_ADDR + Patch.max_tail))
+    if patch is not None:
+        at = patch.syms['stub1'] - BANK
+        ram[at:at + len(patch.code['stub1'])] = patch.code['stub1']
+    diffs = [a for a in range(BANK, 0x10000) if mem[a] != ram[a - BANK] and a not in skip]
+    if diffs:
+        bad.append(('RAM differs', len(diffs), ['%04X' % a for a in diffs[:6]]))
+    if st['p7ffd'] != s.port7ffd or st['p1ffd'] != 0:
+        bad.append(('paging', hex(st['p7ffd']), hex(st['p1ffd'])))
+    if st['nr'].get(0x8C, 0) != 0:              # not-address: a NextReg
+        bad.append(('$8C', st['nr'].get(0x8C)))
+    return bad
+
+
+VIS_METHOD = ('the 24 x 24 colour cells of the play area at every copy: written by the game\'s own strips only, never by a figure (the banks are '
+              'compared whole at every hook)')
+
+
+def auto(a, z80, name, out, say):
+    """nexclash.py auto: the plain conversion, the sprite build and the build with all outlines, each boot-checked; with --rzx the
+    replay proof, the unit cases and the broken builds."""
+    import concurrent.futures
+    from pathlib import Path
+    from . import figoutline, runchecks, visiblecheck
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    md5 = lambda f: hashlib.md5(Path(f).read_bytes()).hexdigest()       # noqa: E731
+    tapes = [str(t) for t in (getattr(a, 'tape', None) or [])]
+    say('Game      : SWIV (Storm, 1991, 128K)')
+    say('Engine    : swiv; every figure and shot a hardware sprite, changed together with the scenery behind the beam')
+    say('Tape      : %s' % ('areas 3 and 4 from the tape\'s two blocks: carried in the build, no tape is asked for' if tapes else
+                            'NOT GIVEN: areas 1 and 2 only; the game asks for its tape at area 3 as it always did (--tape)'))
+    ok = True
+    todo = [('Plain', name + '.nex', PlainPatch()), ('Sprites', name + '_sprites.nex', Patch(tapes)),
+            ('Outlines', name + '_outlines.nex', Patch(tapes, outlines=True))]
+    patch = None
+    for label, file, p in todo:
+        zt.convert(str(z80), str(out / file), TAIL_ADDR, True, quiet=True, patch=p, keep_printer_buffer=True)
+        bad = boot_check(out / file, z80, p if p.hooks else None)
+        ok = ok and not bad
+        say('%-10s: %s  %s  boot %s' % (label, file, md5(out / file), 'OK' if not bad else 'MISMATCH %s' % str(bad[:3])[:300]))
+        patch = p if label == 'Sprites' else patch
+    if recolour((out / (name + '_sprites.nex')).read_bytes(), {})[0] != (out / (name + '_sprites.nex')).read_bytes():
+        ok = False
+        say('Paint     : FAILED: an empty colour map does not give the build')
+    (out / (name + '_outputs.json')).write_text(json.dumps(
+        {'default': name + '_sprites.nex', 'plain': name + '.nex', 'toggles': figoutline.toggle_on(name + '_outlines.nex')}, indent=1))
+    rzxs = [str(r) for r in (getattr(a, 'rzx', None) or [])]
+    if not rzxs:
+        say('Verify    : not requested; boot evidence only')
+        say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+        return bool(ok)
+    quick = getattr(a, 'quick', None)
+    states, cells = [], 0
+    for path in rzxs:
+        c, ex, got = verify(patch, path, stop=quick, collect=4)
+        states += got
+        fail = {k: v for k, v in c.items() if k.endswith('!')}
+        ok = ok and not fail and c['passes'] > 0
+        cells += c['colour cells checked']
+        say('Verify    : %s %d frames%s: %d hooks run, %d passes, %d figures, %d pieces, %d shots, %d figure dots, %d sprite dots: %s' % (
+            Path(path).name, c['frames'], ' (stop %d)' % quick if quick else '', c['hooks run'], c['passes'], c['figure'], c['piece'],
+            c['shots compared'], c['figure dots compared'], c['sprite dots compared'], 'IDENTICAL' if not fail else 'FAILED %s' % fail))
+        say('            most sprites on show %d; ground\'s colours checked %d; %s' % (
+            c['most sprites on show'], c['ground colours checked'], ex.get('real T of a hook at 3.5 MHz')))
+        for k in fail:
+            say('            %s: %s' % (k, str(ex.get(k[:-1]))[:300]))
+    counts = unit_tests(patch, states)
+    fail = {k: v for k, v in counts.items() if k.endswith('!')}
+    need = all(counts.get(k) for k in ('every site, every speed: cases', 'dead registers: cases', 'two players: passes', 'window down: steps',
+                                       'window up: steps', 'window columns: steps', 'painted patterns'))
+    ok = ok and not fail and need
+    say('Unit      : %s: %s' % ('PASSED' if not fail and need else 'FAILED', {k: v for k, v in counts.items() if ':' in k or 'paint' in k}))
+    stop = min(quick or 1200, 1200)
+    with concurrent.futures.ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+        neg = list(pool.map(_negative, [(str(z80), tapes, n, rzxs[0], stop, states) for n in NEGATIVES]))
+    missed = [n for n, keys in neg if not keys]
+    ok = ok and not missed
+    runchecks.negatives(runchecks.RUN, {n: bool(keys) for n, keys in neg})
+    visiblecheck.report(runchecks.RUN, VIS_METHOD, cells, 0, 0,
+                        'the original draws black lines on the ground\'s one paper and writes no colour cell for a figure')
+    say('Negatives : %d of %d broken builds caught%s' % (len(neg) - len(missed), len(neg), '; MISSED %s' % missed if missed else ''))
+    for n, keys in neg:
+        say('            %s: %s' % (n, ', '.join(keys)[:150] or 'NOT CAUGHT'))
+    say('Visible   : %d colour cells, 0 with a figure\'s colour (the original: 0, it has no colour clash)' % cells)
+    say('Result    : %s' % ('PASSED' if ok else 'FAILED'))
+    return bool(ok)

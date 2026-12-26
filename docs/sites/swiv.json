@@ -256,6 +256,63 @@
    "kind": "value",
    "value": "0xB5D5",
    "note": "the list: width, rows, place in the buffer (4 bytes each), ended by a zero word"
+  },
+  {
+   "name": "local.pass",
+   "addr": "0xBBF6",
+   "bytes": "cd49653aaeb2b7c277bccd8a",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "the head of a pass of the play loop"
+  },
+  {
+   "name": "local.gameover",
+   "addr": "0x64B0",
+   "bytes": "21f75a11e0ff0e18d9210058",
+   "mask": "ffffffffffffffffffffffff",
+   "note": "game over: the closing columns start here (read only)"
+  },
+  {
+   "name": "local.fade.back",
+   "addr": "0x6E62",
+   "bytes": "3c10f9d606",
+   "mask": "ffffffffff",
+   "note": "the fade: where a row outside the screen goes on (read only)"
+  },
+  {
+   "name": "local.var.state",
+   "kind": "value",
+   "value": "0xB2AE",
+   "note": "0 play, 1 menu, 2 area ended, 3 next area, 4 table of scores"
+  },
+  {
+   "name": "local.var.lives_2",
+   "kind": "value",
+   "value": "0x75D4",
+   "note": "the second player's lives"
+  },
+  {
+   "name": "local.var.blink_2",
+   "kind": "value",
+   "value": "0x75E4",
+   "note": "counts while the second player cannot be hit"
+  },
+  {
+   "name": "local.var.playing_2",
+   "kind": "value",
+   "value": "0xB2C1",
+   "note": "1: the second player plays"
+  },
+  {
+   "name": "local.var.shield",
+   "kind": "value",
+   "value": "0x75E5",
+   "note": "shields of the two players, a count each"
+  },
+  {
+   "name": "local.var.shots",
+   "kind": "value",
+   "value": "0xB27F",
+   "note": "weapons of the two players: single, double, triple"
   }
  ]
 }

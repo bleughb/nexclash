@@ -1012,7 +1012,7 @@ neg_shots:
         ld (V_BUD),hl
 ; when: the last time the beam is out of the picture that still lets the copy end before the original's
 .look:  call tick
-        call .out
+        call neg_beam
         jr nc,.look
         ld de,LINES + 70
         ld hl,(V_ACC)
@@ -1022,17 +1022,9 @@ neg_shots:
         sbc hl,de
         jr nc,.go               ; no time for another frame
 .miss:  call tick               ; let this one pass
-        call .out
+        call neg_beam
         jr c,.miss
         jr .look
-.out:   ld hl,(V_LAST)          ; carry: the beam is in the border below the picture
-        ld de,-192
-        add hl,de
-        ret nc
-        ld de,-(300 - 192)
-        add hl,de
-        ccf
-        ret
 .go:    ld hl,V_G
         ld a,(V_G1)
         cp (hl)
@@ -1113,7 +1105,8 @@ neg_commit:
         or a
         jr z,.ph
         ld (hl),2
-.ph:    ld a,R_COPY
+.ph:
+neg_r:  ld a,R_COPY
         call radd
 neg_pay:
 .pay:   call tick               ; the time that is left
@@ -1124,6 +1117,15 @@ neg_pay:
         ld (V_ACC),hl
         ld hl,0
         ld (V_OWE),hl
+        ret
+neg_beam:
+        ld hl,(V_LAST)          ; carry: the beam is in the border below the picture
+        ld de,-192
+        add hl,de
+        ret nc
+        ld de,-(300 - 192)
+        add hl,de
+        ccf
         ret
 T_COPY  EQU 434
 R_COPY  EQU (10182 - 2) & 127
