@@ -65,6 +65,24 @@ record docs/records/incredible_shrinking_fireman-add-OPUS.json.
 - Attribute readers besides the painter: 0xCABF / 0xCAA2 (89856 / 59904 reads) - phase B: check
   whether they read cells the painter changed.
 
+## From the second version (engine `..._add_GPT6_ASTRA`, 2026-10-26 to 2026-12-26)
+A parallel build of the same dump, chosen only by a file name ending -add-GPT6_ASTRA.z80; removed 2026-12-26 (this one ships),
+last commit holding it: 82059f88. A file with that name now builds here.
+- Other route, same game: the plotter's XOR stores removed, 16 x 24 sprites without outline (two 16 x 16 patterns a figure), diamonds
+  white, the floor test answered by a virtual read (674,333 reads: a diamond's overwritten bytes rebuilt before the moving
+  images are XORed); the attribute painter kept, as its notes say gameplay reads the cells (the analysis below: no read sees one). Whole recording IDENTICAL, 2,705 unit
+  cases. It proves the pixels can go; this build needs no such proof (keeps every ULA write).
+- User 2026-10-26: "game runs ok" (machine and coverage not stated); before that: figures and collectables as sprites in front,
+  original colours, hidden on option / inventory screens, an identical pair cancels. Its own worry: the original's inks can
+  read badly on light scenery.
+- F and AF' are dead at the plot's end: scrambled at 27,883 plot ends, all RAM identical at every frame end.
+- Free in the whole recording: 0xF400-0xF41F, 0x5E40-0x5F3F; in ROM 0x386E-0x3CFF except the vector bytes 0x39FF-0x3A00.
+- 9 fireman and 172 enemy graphic / ink pairs are drawn in the recording; no right-edge clip or large jump in it. Sprites clip
+  at 256 px where the original plot can wrap: never seen in play.
+- Sprite update saves entry IFF, disables interrupts,
+  then restores entry IFF. The recording exercises 19 entries with interrupts enabled.
+- Speed never measured there. No painted sheet existed for it.
+
 ## Phase A question (sent 2026-10-25) - answers go here
 Planned: the three objects (fireman + both enemies, every caller) become hardware sprites in front
 of everything, no attribute painting (the scenery keeps its colours); scenery, collectables, HUD,
@@ -213,6 +231,14 @@ incredible_shrinking_fireman-add-OPUS_three_windows.png.
 ## Lessons
 - [card patch.restore-speed §Use / do not use] A hook whose state page is mapped only inside it: map it, then latch
   (spdin), and map it again at an exit where other pages were mapped (e_item after item).
+
+- [card patch.iff-safe-read §Recognise] Second version: a single `LD A,I` read off when an interrupt was accepted at its end;
+  Full replay exposed 19 IFF-enabled sprite updates: the entry state is
+  explicitly saved and restored (observed, RZX). `hooklib.iff_audit` fails any such single read.
+- [local: a verifier of removed stores] Track removed bitmap differences at each actual store, diamond overwrites included;
+  speculative updates at plot entry / end hid errors.
+- [local: a verifier's overlay classes] Classes made per event kept closures alive until an 8 GiB out-of-memory kill; stable
+  overlay types fixed it (about 360 MB).
 
 ## Technique use
 - patch.restore-speed: helped: one ROM routine (spdin) for the three entries (2026-11-07).

@@ -7,33 +7,28 @@ State: 69369c89 = bda21ab6 + overrun recovery ("Overrun recovery" below); full v
   2026-10-31; all 28 LeeBee rounds verified ("Status"). Not yet on a real Next. PR to main open.
 Inputs: specnext/reference/rainbow_islands/ (rainbow.z80, rainbow.rzx, rainbownew.rzx, leebee/)
 Start with: the user's hardware report on 69369c89 ("Hardware checklist" below).
-Read: this file ("Overrun recovery", "Speed ideas"), rainbow_islands.md only where pointed to.
+Read: this file ("Overrun recovery", "Speed ideas"), rainbow_z80n_facts.md / rainbow_z80n_design.md only where pointed to.
 Open: AY ticks of missed interrupts are not re-sent at the frame end (the queue catches up);
   hook speed ideas 1-4 not built.
 
-The Rainbow Islands entry going forward (user, 2026-10-21). Forked from engine `rainbow`
-(games/rainbow_islands.md, record `rainbow`), which is DEPRECATED: kept unchanged for reference only,
-built with `--engine rainbow`. Everything in games/rainbow_islands.md - game facts, memory map, Dean's
-decisions, hardware history, the open items - applies here unless this file says otherwise; read it
-first. This file lists only what differs.
+The Rainbow Islands entry going forward (user, 2026-10-21). Forked from the first engine `rainbow`, removed 2026-12-26
+(owner: retired versions go once their useful data is kept; last commit holding it: 82059f88). Game facts, memory map, Dean's
+decisions, earlier hardware rounds, open items: games/rainbow_z80n_facts.md; how the hooks work: games/rainbow_z80n_design.md.
 
 Inputs (private repo): specnext/reference/rainbow_islands/rainbow.z80 (4c98b980), rainbow.rzx
-(55046d18), rainbownew.rzx (47bb2b16), the LeeBee bookmarks - the same files as the deprecated
-version, not copied. Builds: specnext/reference/rainbow_z80n/.
+(55046d18), rainbownew.rzx (47bb2b16), the LeeBee bookmarks. Builds: specnext/reference/rainbow_z80n/.
 
-    python nexclash.py auto rainbow.z80 --rzx rainbow.rzx --rzx rainbownew.rzx   (rainbow_z80n is the default)
-    python nexclash.py auto rainbow.z80 --no-record --engine rainbow              (the deprecated version)
+    python nexclash.py auto rainbow.z80 --rzx rainbow.rzx --rzx rainbownew.rzx
 
 Code: nexclash/rainbow_z80n.py, asm/rainbow_z80n_hooks.asm, docs/profiles/rainbow_z80n.json (after any
 .asm edit: `python tools/asm2profile.py rainbow_z80n`), record docs/records/rainbow_z80n.json,
-dispatch: nexclash/engines.py (rainbow_z80n first; `--engine rainbow` = the deprecated engine, whose
-record's recipe passes it). nexclash/rainbow.py itself stays: commando, midres, wally, wally2 and
-renegade import its NextState / _machine / _run / _BankMem.
+dispatch: nexclash/engines.py. The model parts other 128K engines use (NextState, _machine, _run, _BankMem) are in
+nexclash/nextmodel.py, the boot check in nexclash/bootcheck.py.
 
-## What differs from `rainbow` (fork point = cf017271, 2026-10-21)
-1. Verifier: Z80N from nexclash/z80n.py (`z80n.install` in `_machine`) instead of rainbow.py's own
+## What differs from the first engine (fork point = cf017271, 2026-10-21)
+1. Verifier: Z80N from nexclash/z80n.py (`z80n.install` in `_machine`) instead of the first engine's own
    NEXTREG / SWAPNIB handlers. NEXTREG now costs 20 / 17 T (board-checked, tools/hwtests/z80ntest)
-   where rainbow.py counted 0 T: the simulated raster line (NextState.line, from T) and every T
+   where it counted 0 T: the simulated raster line (NextState.line, from T) and every T
    count in the reports (tsmax, long frames, speed) now include the hooks' 110 NEXTREG sites (MMU
    paging $50-$53 on every hook entry / exit), so they are no longer optimistic.
 2. Hooks: Z80N instructions where they replace a plain-Z80 sequence with the same result, every one
@@ -47,7 +42,7 @@ renegade import its NextState / _machine / _run / _BankMem.
    Page 26 code 32 bytes shorter. Not changed: the x64 / x8 address multiplications (a barrel shift
    would clobber DE / B that the code still uses; a plain-Z80 rewrite is faster anyway), OUTI
    pattern writes (OUTINB is the same 16 T), MIRTAB (still built; unused by the hooks now).
-3. Raster read fixed (rainbow_islands.md Open 1b): `rsafe` reads the line pair ($1E, $1F) until two
+3. Raster read fixed: `rsafe` reads the line pair ($1E, $1F) until two
    consecutive pairs agree. The deprecated engine read it once; a 255 -> 256 crossing between the two
    reads gives line 0. With NEXTREG timed, the first quick verify (2000 frames of rainbow.rzx) landed on
    that crossing once in 1416 renders ("render end: commit now / deferred"): the hook deferred a
@@ -88,7 +83,7 @@ Where Z80N / Next hardware could still help (analysis, nothing built): see "Spee
 
 ## Overrun recovery (2026-10-31, 69369c89)
 User: bda21ab6 "has significant slowdowns". Cause: the game frame runs inside the IM2 handler with
-interrupts off, at 28 MHz, one per LIMIT = 3 interrupts (rainbow_islands.md "Pacing"). A frame
+interrupts off, at 28 MHz, one per LIMIT = 3 interrupts (rainbow_z80n_design.md "Pacing"). A frame
 longer than one video frame (20 ms) loses the interrupt it spans; the limiter then counts from the
 next one, so that cycle takes 4 interrupts = a 1/50 s hitch, and music ticks bunch. Measured with
 the fixed T accounting (below) on 2000 frames, x 8/6.5 for the 28 MHz wait states (TECHNIQUES
@@ -205,7 +200,7 @@ pin rom3) are untouched and stay the default.
   4-7 show no dim squares round objects; islands 2-3 as Dean's; the ending; the loading screen.
 
 ## Open
-- Everything open in games/rainbow_islands.md (painted colours + recolour, bookmark verify of the
+- Everything open in games/rainbow_z80n_facts.md (painted colours + recolour, bookmark verify of the
   boss rounds, Dean's rework).
 - The simulated timing statistics (long frames, tsmax) with NEXTREG counted: compare with the
   deprecated engine's on the same recording.
