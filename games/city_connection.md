@@ -20,7 +20,7 @@ Stage: B2 passed (beta). B3 waits for the owner's look: `python tools/runner.py 
 - Decision: suitable
 
 ## Observations (basis; scope: this recording)
-- observed: 0x8100 copies the back buffer (0x8000-0x81FF area) to the screen, 99% of pixel bytes; 0x86FD copies attributes; 0x7C99 draws a whole view once; 0x8D07 and 0x96D7 and the interrupt handler compose into 0x8000-0x813F. 96 instruction bytes written during play (44 opcode): check patch sites. LD A,R used as a random number at 0x9636, 0x9D25, 0xA1A3, 0xA40B, 0xA7CD: keep R. Printer buffer 0x5B00-0x5BFF is read before written: keep_printer_buffer. Pace: frame wait; 15730 interrupts in 18799 frames. 48K, no paging.
+- observed: 0x8100 copies the back buffer (0x8000-0x81FF area) to the screen, 99% of pixel bytes; 0x86FD copies attributes; 0x7C99 draws a whole view once; 0x8D07 and 0x96D7 and the interrupt handler compose into 0x8000-0x813F. 96 instruction bytes written during play (44 opcode): check patch sites. LD A,R used as a random number at 0x9636, 0x9D25, 0xA1A3, 0xA40B, 0xA7CD: keep R. Printer buffer 0x5B00-0x5BFF is read before written: keep_printer_buffer. Pace: frame wait; 15730 interrupts in 18799 frames.
 - settled at A1: plotter, callers, copy (Patch plan). unknown: which of Z and M jumps.
 
 ## Patch plan (STANDARD 4-5)
@@ -48,13 +48,14 @@ Stage: B2 passed (beta). B3 waits for the owner's look: `python tools/runner.py 
 - Default 1: met: car, vans, cat, balloon, oil, spikes, cans and the car's pieces are sprites, solid; letters stay.
 - Default 2: met: street, roads, panel, letters stay on the ULA.
 - Default 3: met: the order the game draws in: car first, then balloon, vans, oil, spikes, cat, cans; roads in front of all.
-- Default 4: met: one fixed colour per figure kind from a table in the build (`KINDS`): car dark white, vans and spikes bright red, cat bright white, balloon and oil bright yellow, cans red; details and outline black. All are on show in the first city (the A1 list had bright magenta, shown nowhere, and dark yellow and magenta, shown only in later cities; bright yellow vans were hard to see on Egypt's yellow walls). No screen cell is read. Provisional.
+- Default 4: met: one fixed colour a figure kind from a table in the build (`KINDS`): since 1.1 the car black with dark white windows; vans and spikes bright red, cat bright white, balloon and oil bright yellow, cans red, their details black. No screen cell is read. Provisional.
+- Palette: the car's body, inside and outline are entries 1-3, the others' inside and outline 4 and 5, their bodies 6-9; 10-15 free: 6 for painting. No hook writes the palette after the start.
 - Default 5: met: figures stay as long as the original shows them: the sprites are made anew at every copy from what stands in the buffer it copies: under "PLAYER READY", on the bonus page, while the lost car's pieces fly.
 - Hide: none: the original never removes its figures but by copying a buffer without them: the sprites change with that copy (0x8152, measured on the recording: +1 frame, the frame the copy is first seen in); no other instruction takes one off, and the menu's own pages (0xFA54, 0xFA78) come after a copy of an empty page.
 - See-through effect: no: mask and picture (0x8AE2 AND (HL), then OR (HL)); the body is ink, only its colour is the street's
-- Player colour: dark white
+- Player colour: game ink 0, bright 0: the car takes the ink of its cells: black in London, Holland and China (61 % of all), white on India's blue. Black in every city
 - Player figure: frame 2349, 115,88-139,103: the car that faces the way O and P steer and drives along the roads
-- Figure outline: mask: the game's mask blanks a ring round the body; its pixels above, below, left and right of the body are the outline, 1 pixel, black, one colour for all. NXC option `No figure outlines`, off
+- Figure outline: mask: the game's mask blanks a ring round the body; its pixels above, below, left and right of the body are the outline, 1 pixel; dark white round the car (since 1.1, for India: black would be lost on its dark blue), black round the others. NXC option `No figure outlines`, off: pattern bytes only, same tiles
 - Figure mask: car frame 0 10,4-17,9 body: a window or a light; the game's mask blanks every pixel of it
 - Figure mask: car frame 3 14,4-21,9 body: a window or a light; the game's mask blanks every pixel of it
 - Figure mask: car frame 6 9,9-12,15 body: a window or a light; the game's mask blanks every pixel of it
@@ -86,7 +87,7 @@ Stage: B2 passed (beta). B3 waits for the owner's look: `python tools/runner.py 
 - Items: the cans are sprites; for the copy their cells (0x95F2 paints them red, on dark paper cyan) get the colour of the cell under them back, so no can leaves a square on the ULA
 - Attribute squares: none left
 - Paint names from the start: RECOLOUR (car, van, cat, balloon, oil, spike, can), COLOURS, colour_identity, scenery_map (scenerypaint.ula_map; streets are built from cells at 0x5F00 by 0x82AC-0x851B).
-- Controls: O left, P right, SPACE jumps, M throws oil (each pressed alone from a saved state on the road: SPACE lifts the car, M takes one from the OIL count; Z changed nothing); the menu's joystick choices are kept.
+- Controls: as under Snapshot above.
 - Rooms: a city is (0x802F) AND 3 (table 0xE2E0), and the menu offers two trails with other city data: London, Holland, India, China and Paris, Japan, Egypt, Sydney. The recording plays the first; the second was started by keys (`410-420:SPACE; 470-480:ENTER` in place of `450-460:ENTER`) and its four cities forced (at 0x7DC5 set 0x802F, go on at 0x7D06): the same pictures of car, vans, cat and balloon, no new drawing place. The 16 road plans at 0xBDC0 change only where the roads have gaps.
 - Clean scenery: not: the figures stay on the ULA under their sprites; an exchange during the copy (the A1 design) would make it possible
 - Smooth redesign: scrolls 8 pixels a pass at full speed, 4 to 7 frames a pass, both ways; the street is moved in the buffer by unrolled loops (0x88C3, 0x873E, 0x8793) and a new column drawn (0x83E7, 0x8468, 0x84DF) from cells at 0x5F00; far and near rows move at different speeds. The hook waits about 390 of the copy's 524 lines doing nothing: time for views between two passes; for them the street must be shown without its figures (as designed at A1: exchange them during the copy).
@@ -122,11 +123,11 @@ Stage: B2 passed (beta). B3 waits for the owner's look: `python tools/runner.py 
 - Pace pass: 0x814D
 - Pace third: quiet 0.8373: drift: updates 0 to 260 take the same frames in both; from 261 on two different games: the original loses its car at update 340 and counts READY (3 frames an update), the build still drives (6 to 8) and loses its own at 401
 - Approved by standing answers of 2026-12-19 (sha256 071cc36e4a1d0fe78cdf9539c38149499cf3d4312303f6069f63b657b738a5c3): 2026-12-19, "your list is good"
-- Look moment 1: London, the car flies nose up over the gap: the same picture in both, dark white, windows black, a thin black edge; the red cans stand clean on their roads. One can is on another road than in the original (its place comes from R)
-- Look moment 2: the lost car: bright red van and bright white cat at the original's places, the van a picture further on; the car's stones, dark white and whole, fly elsewhere (their paths come from R); one crosses the cat, no hole in either, nothing left behind
-- Look moment 3: PLAYER NO.1 READY 3.3: the white car waits on the same spot of the road, text, street and panel as in the original
-- Look moment 4: the car jumps over the red van, both whole and apart; the white cat under the bridge a few pixels on; cans, roads and scenery the same
-- Speed revisit: 2026-12-23, pace 0.9954 (simulator; emulator 1.0004) is below 1.00 of the original: it passes the 0.96 minimum, but the hooks are to be made faster when next open
+- Look moment 1: London, frame 1750 (original, 1.0, 1.1 from the original's buffer and the build's table): black car with yellow details in the original; 1.1 black, dark white windows and rim, clear on the skyline
+- Look moment 2: Holland, frame 8251: black car on green in the original and in 1.1; windows and outline read
+- Look moment 3: India, frame 11251: white in the original (blue cells); 1.1 black, the rim holds it off the building
+- Look moment 4: China, frame 15254: car nose up before the pagoda, black in both, whole and clear
+- Speed revisit: 2026-12-26, pace 0.9993 (JNext) is below 1.00 of the original: it passes the 0.96 minimum
 - Look owed: 2026-12-23, B2 passed on the agent-judged look (4 moments, pace 1.00 (simulator; emulator 1.0004); pictures in the run folder's look/); B3 waits for the owner's look; the owner's `- Look: YYYY-MM-DD, pass: <their words>` line clears it
 - Look: agent-judged 2026-12-23, checklist a-h passed (a, b, c, d, e, f, g, h); c not judged: frame 1161 (build frame 1163): the notes call a gap of car body, the build leaves one of that size and place open (at (99, 120)); the outline of 1 of 9 figure(s), never read at any moment (first frame 861 (build frame 857) at (119, 49)); d not judged: which figure is in front: no overlap at any moment tells it (two first meet at frame 891, (116, 46): look there); h not judged: the gaps of 7 of 10 figure(s), never told from the scenery in the sprite's place and pose (first frame 1161 (build frame 1163) at (124, 57)); 4 moments, pace 1.00 (simulator; emulator 1.0004); defer-to-owner (the owner may overturn it)
 
@@ -134,11 +135,13 @@ Stage: B2 passed (beta). B3 waits for the owner's look: `python tools/runner.py 
 - Whole recording (by hand, not B3's stamp): 18,798 frames, 2,750 copies, 9,667 figures: registers with R, all memory, screen, sprites (1,655,687 pixels against the plotter's own calls) and the original's picture (968,217 pixels of ink): nothing differs.
 - Free play with random keys (SPACE, the jump, among them) in all eight cities of both trails, with lost lives, READY and bonus pages (2,640 copies): nothing differs.
 - Visible colour: method: the attribute byte of every cell under a sprite pixel and of every can after each copy, against the game's own record of the cell; 44,352 cells checked, 0 hold a figure colour; the original had 4,007 (the cans).
+- 1.1, 4,000 frames: Short check on the recording (4,000 frames): PASSED, 597 copies, 2,242 figures IDENTICAL, 12 of 12 planted faults caught
 - Pace: a copy with its wait: original 117,400 T with memory waits, build within 323 T of it at 688 copies; JNext 1.000 over 480 updates, the simulator 0.995 from equal states.
 
 ## Lessons
+- [local: a player who takes the ink of his cells, one ink nearly everywhere] worked: the colour of most of the game (black), a light rim for the one city where it changes; colours are palette entries by part, so another choice is data only
 - [local: keys found by pressing each key from a saved state] worked: comparing each key against an idle run from the same saved state showed which keys the play reads (O, P, Z, M).
-- [local: a buffer the game also uses to test for touching figures] worked: figures cannot stay out of it; exchanging their cells with clean ones only for the copy keeps every other read as it was; found by the no-trace trial (436 frames differ) before any hook was planned
+- [local: a buffer the game also uses to test for touching figures] worked: figures cannot stay out of it; exchanging their cells with clean ones only for the copy keeps every other read as it was
 - [local: return addresses at one plotter] worked: one log at the plotter's common body over the whole recording told all eight kinds of figure apart by who called
 
 - [local: the picture sheet read with ink and mask the right way round] failed: the design called the figures black lines filled with the cell's paper; they are solid ink with details of paper. The mask was drawn in light blue where it KEEPS the scenery. Cost: the whole exchange of cells was planned for nothing; warning sign: the lost car's pieces are plainly solid. Draw ink, blanked and kept pixels as three marks before a figure is described
@@ -153,9 +156,9 @@ Stage: B2 passed (beta). B3 waits for the owner's look: `python tools/runner.py 
 ## Friction
 - reuse: [none: toolkit survey and machine player used as they are]
 - retries: [none: no counted attempt lost in this stage]
-- environment: [none: no network or harness workaround needed]
-- hand-rolled: [none: key meanings found by a short scratch script around nexclash.machine]
-- scratch: [none: scratch key-press scripts dropped, not needed again]
+- environment: [none: no workaround needed]
+- hand-rolled: [none: a short key script, dropped]
+- scratch: [none: scripts dropped]
 
 ## Technique use
 - patch.pixel-ownership: used: the sprite owns every pixel of the body, the ULA keeps the game's drawing
@@ -173,3 +176,4 @@ Stage: B2 passed (beta). B3 waits for the owner's look: `python tools/runner.py 
 - 2026-12-23 stage B1 (one hook at the copy; design changed: figures stay on the ULA under their sprites).
 - 2026-12-23 after B2: the warp forced; the car stood white on its black window for 6 frames: fixed.
 - 2026-12-24 stage B2 (one hook at the copy; a forced page showed a fade the recording never reaches).
+- 2026-12-26 1.1: the car black as in the original, dark white windows and rim.
