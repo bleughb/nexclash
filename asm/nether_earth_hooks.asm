@@ -221,22 +221,40 @@ neg_fast:
         HLIB_IFF_DI
         push af
         nextreg 0x07,3
+        call lined              ; interrupts off from here, as in the figure hook
+        push hl
 neg_flush:
         call g_flush            ; the open group's cells become sprites
 neg_commit:
         call commit
+        call lined
+        pop bc
+        scf
+        sbc hl,bc               ; NC: the interrupt's line came in the window
+        sbc a,a
+        ld b,a                  ; B = 0 it came, 0xFF not
         ld hl,9
         add hl,sp
         ld a,(hl)               ; the caller's speed (the word under the saved registers)
         nextreg 0x07,a
         pop af
-        HLIB_IFF_EI
-        pop hl
+        jp po,neg_late.di       ; the caller's interrupts off: none to take
+neg_late:
+        inc b
+        jr nz,.late             ; (B was 0)
+        ei
+.di:    pop hl
         pop bc
         pop af
         inc sp
         inc sp
         ret
+.late:  pop hl                  ; taken now, as at the figure hook's exit
+        pop bc
+        pop af
+        ex (sp),hl
+        push af
+        jp neg_rep.rep
 
 ; CF set when the frame interrupt (video line INT_LINE) is due within GUARD lines; A, F, B, C, D, E, H, L lost
 near_int:

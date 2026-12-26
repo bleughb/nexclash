@@ -60,7 +60,7 @@
   },
   "sprites": {
    "file": "nether_earth_sprites.nex",
-   "md5": "61a2425aacff5ea8f4cbe2511ad011f3"
+   "md5": "daf7cfc429ce9ed8a24fd62c16ff3baf"
   }
  },
  "repro": [],
@@ -485,8 +485,8 @@
   "deps": {
    "asm/lib/hlib_iff.asm": "b63b400926847660",
    "asm/lib/hlib_speed.asm": "f49c57146d2ffd01",
-   "asm/nether_earth_hooks.asm": "566a650787ade362",
-   "docs/profiles/nether_earth.json": "c82f8cbf2cc71db3",
+   "asm/nether_earth_hooks.asm": "dd482eaf980f0640",
+   "docs/profiles/nether_earth.json": "581f56f724c0de77",
    "docs/sites/nether_earth.json": "2378935058291c70",
    "docs/sites/vocabulary.json": "4f71239d40ae13cf",
    "nexclash/analyse.py": "8b96e88c2794773d",
@@ -504,13 +504,13 @@
    "nexclash/engines.py": "4ff89be0268cb35a",
    "nexclash/figoutline.py": "380483662d9234dd",
    "nexclash/footprint.py": "7eb1e0ebfce5453e",
-   "nexclash/hooklib.py": "deb18ede375a97f9",
+   "nexclash/hooklib.py": "5298a7cf62d6983f",
    "nexclash/hwaddr.py": "95579e46f2916186",
    "nexclash/identify.py": "578e73ef2ca90c6a",
    "nexclash/joystick.py": "897011e72387cb3b",
    "nexclash/machine.py": "b326108b6fbd9bb3",
-   "nexclash/nether_earth.py": "e1e386a23760be98",
-   "nexclash/nextboot.py": "04f1c5d74a4512af",
+   "nexclash/nether_earth.py": "b359cb370a2d8d92",
+   "nexclash/nextboot.py": "ab3f6d99a48ead04",
    "nexclash/nextmodel.py": "96328f36fca9df99",
    "nexclash/recorder.py": "f88c159d655911f7",
    "nexclash/recstore.py": "2fd2e2d058933a42",
@@ -528,8 +528,7 @@
    "nexclash/z80n.py": "57cbd63fc23bc7ac",
    "nexclash/z80tonex.py": "850db77ec3c0ba84",
    "skoolkit": "10.2",
-   "recipe": "2e6be3a0f9ef2028",
-   "proof": "61b0d9f3ec82a890",
+   "recipe": "fd52677e74923b43",
    "rom": "e50ee485fb4a21d2",
    "dispatch": "5aaec20487bcbc11"
   },
@@ -538,24 +537,24 @@
   "via": "registered"
  },
  "speed": {
-  "build": "61a2425aacff5ea8f4cbe2511ad011f3",
-  "pace": 0.947,
-  "worst": 0.9442,
+  "build": "daf7cfc429ce9ed8a24fd62c16ff3baf",
+  "pace": 1.0,
+  "worst": 0.9999,
   "how": "emulator (JNext), start + speed test against nether_earth.nex",
-  "frames": 1368,
-  "updates": 138,
+  "frames": 1448,
+  "updates": 146,
   "date": "2026-12-25"
  },
  "mark": {
   "mark": "bronze",
-  "version": "1.0",
-  "date": "2026-12-22",
+  "version": "1.1",
+  "date": "2026-12-26",
   "by": "set",
   "evidence": {
    "who": "owner",
-   "date": "2026-12-22",
+   "date": "2026-12-26",
    "machine": "KS3",
-   "build": "61a2425aacff5ea8f4cbe2511ad011f3",
+   "build": "daf7cfc429ce9ed8a24fd62c16ff3baf",
    "output": "sprites"
   },
   "rules": {
@@ -589,6 +588,19 @@
      "sprites": "61a2425aacff5ea8f4cbe2511ad011f3"
     },
     "sources": "03c6d61ad79c28d9"
+   },
+   {
+    "build": "daf7cfc429ce9ed8a24fd62c16ff3baf",
+    "board": "KS3",
+    "date": "2026-12-26",
+    "result": "pass",
+    "who": "owner",
+    "output": "sprites",
+    "builds": {
+     "sprites": "daf7cfc429ce9ed8a24fd62c16ff3baf"
+    },
+    "sources": "14108d97878b6882",
+    "note": "the other games play ok and should have a full pass"
    }
   ],
   "history": [
@@ -617,6 +629,22 @@
      "date": "2026-12-22",
      "machine": "KS3",
      "build": "61a2425aacff5ea8f4cbe2511ad011f3",
+     "output": "sprites"
+    }
+   },
+   {
+    "version": "1.1",
+    "date": null,
+    "build": "daf7cfc429ce9ed8a24fd62c16ff3baf",
+    "note": "the original's speed in busy scenes",
+    "mark": "bronze",
+    "earned": "2026-12-26",
+    "by": "set",
+    "evidence": {
+     "who": "owner",
+     "date": "2026-12-26",
+     "machine": "KS3",
+     "build": "daf7cfc429ce9ed8a24fd62c16ff3baf",
      "output": "sprites"
     }
    }

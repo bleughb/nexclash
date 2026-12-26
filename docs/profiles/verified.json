@@ -4439,7 +4439,7 @@
    "doc": "finders_keepers.md",
    "nex": {
     "plain": "b434bc905a813514567d3cbd38dbe670",
-    "sprites": "a97d01720fa00582ffccb5751a03f39f"
+    "sprites": "6fb74817fa2c3c3263bdce1db6e82823"
    },
    "proof": "differential",
    "grade": "machine-played",
@@ -4448,7 +4448,7 @@
     "text": "runs at 0.9978 of the original's speed",
     "pace": 0.9978,
     "worst": 0.9867,
-    "date": "2026-12-25"
+    "date": "2026-12-26"
    },
    "variants": [
     {
@@ -4459,7 +4459,7 @@
      "proof": "differential",
      "nex": {
       "plain": "b434bc905a813514567d3cbd38dbe670",
-      "sprites": "a97d01720fa00582ffccb5751a03f39f"
+      "sprites": "6fb74817fa2c3c3263bdce1db6e82823"
      },
      "grade": "machine-played",
      "mark": "bronze",
@@ -4467,7 +4467,7 @@
       "text": "runs at 0.9978 of the original's speed",
       "pace": 0.9978,
       "worst": 0.9867,
-      "date": "2026-12-25"
+      "date": "2026-12-26"
      }
     }
    ],
@@ -8092,15 +8092,15 @@
    "doc": "nether_earth.md",
    "nex": {
     "plain": "bc601e5995fd3cea2c94bede237f6b22",
-    "sprites": "61a2425aacff5ea8f4cbe2511ad011f3"
+    "sprites": "daf7cfc429ce9ed8a24fd62c16ff3baf"
    },
    "proof": "differential",
    "grade": "human-played",
    "mark": "bronze",
    "speed": {
-    "text": "runs at 0.947 of the original's speed",
-    "pace": 0.947,
-    "worst": 0.9442,
+    "text": "full speed",
+    "pace": 1.0,
+    "worst": 0.9999,
     "date": "2026-12-25"
    },
    "variants": [
@@ -8112,14 +8112,14 @@
      "proof": "differential",
      "nex": {
       "plain": "bc601e5995fd3cea2c94bede237f6b22",
-      "sprites": "61a2425aacff5ea8f4cbe2511ad011f3"
+      "sprites": "daf7cfc429ce9ed8a24fd62c16ff3baf"
      },
      "grade": "human-played",
      "mark": "bronze",
      "speed": {
-      "text": "runs at 0.947 of the original's speed",
-      "pace": 0.947,
-      "worst": 0.9442,
+      "text": "full speed",
+      "pace": 1.0,
+      "worst": 0.9999,
       "date": "2026-12-25"
      }
     }

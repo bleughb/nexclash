@@ -200,7 +200,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Winter Sports (winter_sports): `winter_sports.nex` 518144ff82bc534b5fa33a7df8d49176, `winter_sports_sprites.nex` dc0711f0a74c3e3025059010c99b0d5d; verified 2026-12-03 (machine-played)
 - Monty is Innocent (monty_is_innocent): `monty_is_innocent.nex` 673011349213f7feceff3f528bf9b4ea, `monty_is_innocent_sprites.nex` a776f3429f34364eb7263a1cde03b1c8; verified 2026-12-19
 - Monty is Innocent (monty_is_innocent_edadfc6e): `monty_is_innocent_edadfc6e.nex` a34e77cdf32fac0e0ad5bc7774fcb9cb, `monty_is_innocent_edadfc6e_sprites.nex` c5282d423b8116772b2687f7338d97a7; verified never [edition of monty_is_innocent]
-- Finders Keepers (finders_keepers): `finders_keepers.nex` b434bc905a813514567d3cbd38dbe670, `finders_keepers_sprites.nex` a97d01720fa00582ffccb5751a03f39f; verified 2026-12-25 (machine-played)
+- Finders Keepers (finders_keepers): `finders_keepers.nex` b434bc905a813514567d3cbd38dbe670, `finders_keepers_sprites.nex` 6fb74817fa2c3c3263bdce1db6e82823; verified 2026-12-25 (machine-played)
 - Finders Keepers (finders_keepers_ed312117): `finders_keepers_ed312117.nex` fe006e6033625f8a63e13a11a526f305, `finders_keepers_ed312117_sprites.nex` cdd204f7ad1d780992cbffc8a15c58ab; verified never [edition of finders_keepers]
 - Finders Keepers (finders_keepers_ed461b09): `finders_keepers_ed461b09.nex` 177944f8fbedfc0ab7a91d3ea5f6b7d1, `finders_keepers_ed461b09_sprites.nex` 327b363e639870bda819199bd45122fa; verified never [edition of finders_keepers]
 - Monty on the Run (monty_on_the_run): `monty_on_the_run.nex` 86c30493dbd683b5076dfa43098180bb, `monty_on_the_run_sprites.nex` bce409a337fd87c156ea6be355f97e0f; verified 2026-12-03
@@ -342,7 +342,7 @@ Every game's verified outputs (`selftest.py` rebuilds them; the record says how)
 - Ms. Pac-Man (128K) (ms_pac_man): `ms_pac_man.nex` 03611b1ca82657d004baaf57fa471bf4, `ms_pac_man_sprites.nex` 4f4abe8269f1d2cc36f57cbc801e4afb; verified never
 - Navy Moves, part 1 (48K) (navy_moves): `navy_moves.nex` 007f1e9e011324a714297160fab2c914, `navy_moves_sprites.nex` 66dd8e8a03b51785670a94d4fe6cb7ce, `navy_moves_nooutline.nex` de12857bc0f08c6b3aae9f64bf6d2f55, `navy_moves_seethrough.nex` ed808b1fdc2015f3b8c2d9cf1cd5dd08; verified never
 - Nebulus (48K) (nebulus): `nebulus.nex` 7b4464d1e42aa0106d044e4333da7952, `nebulus_sprites.nex` 39cd9d980d7e1542e790f38b4753a2f3; verified never
-- Nether Earth (48K) (nether_earth): `nether_earth.nex` bc601e5995fd3cea2c94bede237f6b22, `nether_earth_sprites.nex` 61a2425aacff5ea8f4cbe2511ad011f3; verified 2026-12-22
+- Nether Earth (48K) (nether_earth): `nether_earth.nex` bc601e5995fd3cea2c94bede237f6b22, `nether_earth_sprites.nex` daf7cfc429ce9ed8a24fd62c16ff3baf; verified 2026-12-22
 - Pang (128K) (pang): `pang.nex` b49112ee89b32d52f396da3188d5d5ab, `pang_sprites.nex` 0ac348b7db5c78e38bcac57700bfddf6, `pang_nooutline.nex` b77a44c3121d154a2b12629df911b223, `pang_yellow.nex` cb659461af55466a77122427b6b0b289, `pang_magenta.nex` c04f4a0dcb290f7aa8b124e9ee2a46ac; verified never
 - Phantomas (Dinamic, 1986, 48K) (phantomas): `phantomas.nex` d3d44b28f28db061aedf72d386b9eaca, `phantomas_sprites.nex` 17dc48698e4b0fe7ccf5bf88300eb7ee; verified never
 - Pinball Wizard (16K) (pinball): `pinball.nex` 618106007690c021a4718a48e2be1ed8, `pinball_sprites.nex` 00f788cc0d29a8dd7af1d1e269e2f914, `pinball_nooutline.nex` d5e7d83534041e36b020dc8ffef9005d, `pinball_seethrough.nex` bd58bf7aaea3f9db806ea5c01df3fad9, `pinball_blackball.nex` f2b7606d045151a77578334950f596c3; verified never
